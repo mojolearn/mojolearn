@@ -59,7 +59,8 @@ C library call, no locale; XGBoost's float32 values directly to float32 by
 one rounding, LightGBM's doubles to float64), so a shortest round-trip string
 reads back as the source's own value on every host. Refused: gblinear, vector leaves
 (multi_strategy multi_output_tree, size_leaf_vector > 1), multi-target
-models, UBJSON or binary models, LightGBM linear trees, unknown objectives.
+models, UBJSON or binary models, unknown objectives. LightGBM linear trees are
+read (lane gbdt-gaps-1, `_lgb_linear_leaves`).
 """
 from std.math import isnan, isinf, nan, inf
 from std.memory import bitcast

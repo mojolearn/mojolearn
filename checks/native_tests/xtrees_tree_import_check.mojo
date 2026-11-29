@@ -12,15 +12,20 @@ margin is a sum of exact terms (the reference's own tree walk, done by hand from
     LightGBM: `x <= t` in double (0.3f is above the threshold 0.30000000000000004, which rounds to 0.3f at nearest),
     missing type zero with default left, missing type none (NaN read as 0), categorical bitsets (NaN, negatives
     right; C truncation of 1.7 and -0.5), leaf indices, average_output
-    the refusals: gblinear, linear trees, a cycle, an unknown text
+    the refusals: gblinear, a linear tree without its leaf models, a cycle, an unknown text
+    lane gbdt-gaps-1: the multi-class and DART orders on sums whose float32 result depends on the order;
+    num_parallel_tree iterations; the log-link and ranking objectives' base margins and transforms; LightGBM
+    linear trees (a linear leaf, a leaf with no terms, a NaN term, a tree that is not linear); the class count
+    and feature names a model stores
 """
 from std.math import nan
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from checks.numerics import identical_sigmoid, identical_exp, identical_div, ftz
+from checks.numerics import identical_sigmoid, identical_exp, identical_div, identical_mul, identical_log, ftz
 from xtrees.tree_import import imp_f32_down, IMP_FORMAT_AUTO, IMP_META_WORDS, IMP_META_GROUPS, IMP_META_TREES
+from xtrees.tree_import import IMP_META_CLASSES, IMP_META_LINEAR
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF
-from xtrees.tree_import_host import import_load, import_predict, import_release
+from xtrees.tree_import_host import import_load, import_predict, import_release, import_feature_names
 
 def _nan() -> Float32:
     return nan[DType.float32]()
@@ -105,14 +110,14 @@ def test_xgboost_regression() raises:
 
 
 def _xgb_one_leaf_trees(objective: String, num_class: Int, base: String, leaves: List[String], info: String,
-                        booster: String = "gbtree", drop: String = "") -> String:
+                        booster: String = "gbtree", drop: String = "", npt: Int = 1) -> String:
     var trees = String("")
     for i in range(len(leaves)):
         if i > 0:
             trees += ","
         trees += ("{\"default_left\":[0],\"left_children\":[-1],\"right_children\":[-1],\"split_indices\":[0],"
                   + "\"split_conditions\":[" + leaves[i] + "],\"split_type\":[0],\"tree_param\":{\"num_nodes\":\"1\"}}")
-    var model = ("{\"gbtree_model_param\":{\"num_parallel_tree\":\"1\",\"num_trees\":\"" + String(len(leaves))
+    var model = ("{\"gbtree_model_param\":{\"num_parallel_tree\":\"" + String(npt) + "\",\"num_trees\":\"" + String(len(leaves))
                  + "\"},\"tree_info\":[" + info + "],\"trees\":[" + trees + "]}")
     var gb = String("{\"name\":\"gbtree\",\"model\":") + model + "}"
     if booster == "dart":
@@ -287,12 +292,147 @@ def test_lightgbm_multiclass_average() raises:
     import_release(ha)
 
 
+def _meta(text: String) raises -> List[Int32]:
+    var meta = List[Int32](length=IMP_META_WORDS, fill=0)
+    var h = import_load(text, False, IMP_FORMAT_AUTO, Int(meta.unsafe_ptr()))
+    import_release(h)
+    return meta^
+
+
+def test_xgboost_class_order_dart_and_parallel_trees() raises:
+    """Lane gbdt-gaps-1: the multi-class rule and the DART rule (xtrees/tree_import_units.mojo) on sums whose
+    float32 result depends on the order."""
+    var x: List[Float32] = [0.0, 0.0]
+    # class 0: 2^24 then 1 then 1 from base 0: each + 1 is a tie that rounds to the even 2^24 (any other order
+    # would give 2^24 + 2); class 1: 1 then 2^24 then -2^24: 0 (1 is lost), where 2^24 - 2^24 + 1 would be 1
+    var lv: List[String] = ["1.6777216E7", "1E0", "1E0", "1.6777216E7", "1E0", "-1.6777216E7"]
+    var h = _load(_xgb_one_leaf_trees("multi:softprob", 2, "0E0", lv, "0,1,0,1,0,1"))
+    var m: List[Float32] = [16777216.0, 0.0]
+    _same(_run(h, x, 1, 2, IMP_KIND_MARGIN, 0, 6, 2), m, "multi-class margins in tree_info order")
+    var m01: List[Float32] = [16777216.0, 1.0]
+    _same(_run(h, x, 1, 2, IMP_KIND_MARGIN, 0, 2, 2), m01, "first iteration")
+    var meta = _meta(_xgb_one_leaf_trees("multi:softprob", 2, "0E0", lv, "0,1,0,1,0,1"))
+    require(Int(meta[IMP_META_CLASSES]) == 2, "multi:softprob is a two-class classifier")
+    import_release(h)
+    # num_parallel_tree 2 and two classes: an iteration is four trees [class 0, class 0, class 1, class 1]
+    var lp: List[String] = ["1E0", "2E0", "3E0", "4E0", "5E0", "6E0", "7E0", "8E0"]
+    var hp = _load(_xgb_one_leaf_trees("multi:softprob", 2, "0E0", lp, "0,0,1,1,0,0,1,1", "gbtree", "", 2))
+    var all_it: List[Float32] = [14.0, 22.0]
+    _same(_run(hp, x, 1, 2, IMP_KIND_MARGIN, 0, 8, 2), all_it, "num_parallel_tree: both iterations")
+    var second: List[Float32] = [11.0, 15.0]
+    _same(_run(hp, x, 1, 2, IMP_KIND_MARGIN, 4, 8, 2), second, "num_parallel_tree: the second iteration")
+    import_release(hp)
+    # DART, two classes: each leaf times its weight_drop rounded once, then added, in model order
+    var ld: List[String] = ["1.6777216E7", "3E0", "3E0", "1E0"]
+    var hd = _load(_xgb_one_leaf_trees("multi:softprob", 2, "0E0", ld, "0,1,0,1", "dart", "1E0,1E-1,5E-1,1E-1"))
+    var w = Float32(0.1)
+    var c0 = ftz(ftz(Float32(0.0) + Float32(16777216.0)) + ftz(identical_mul(Float32(3.0), Float32(0.5))))
+    var c1 = ftz(ftz(Float32(0.0) + ftz(identical_mul(Float32(3.0), w))) + ftz(identical_mul(Float32(1.0), w)))
+    var md: List[Float32] = [c0, c1]
+    require(c0 == Float32(16777218.0), "2^24 + 1.5 rounds to 2^24 + 2")
+    _same(_run(hd, x, 1, 2, IMP_KIND_MARGIN, 0, 4, 2), md, "dart: rounded products added in model order")
+    import_release(hd)
+
+
+def test_xgboost_log_link_and_ranking_objectives() raises:
+    """Lane gbdt-gaps-1: count:poisson, reg:gamma, reg:tweedie, survival:cox and survival:aft start from
+    log(base_score) and predict exp(margin); rank:pairwise / ndcg / map predict the margin; none is a
+    classifier, binary:logistic is a two-class one."""
+    var x: List[Float32] = [0.0, 0.0]
+    var lv: List[String] = ["5E-1"]
+    var names: List[String] = ["count:poisson", "reg:gamma", "reg:tweedie", "survival:cox", "survival:aft"]
+    for i in range(len(names)):
+        var h = _load(_xgb_one_leaf_trees(names[i], 0, "2E0", lv, "0"))
+        var m = ftz(ftz(identical_log(Float32(2.0))) + Float32(0.5))
+        var mw: List[Float32] = [m]
+        _same(_run(h, x, 1, 2, IMP_KIND_MARGIN, 0, 1, 1), mw, names[i] + " margin: log(base_score) + leaf")
+        var ow: List[Float32] = [ftz(identical_exp(m))]
+        _same(_run(h, x, 1, 2, IMP_KIND_OUTPUT, 0, 1, 1), ow, names[i] + " output: exp(margin)")
+        import_release(h)
+        var meta = _meta(_xgb_one_leaf_trees(names[i], 0, "2E0", lv, "0"))
+        require(Int(meta[IMP_META_CLASSES]) == 0, names[i] + " is not a classifier")
+    var ranks: List[String] = ["rank:pairwise", "rank:ndcg", "rank:map"]
+    for i in range(len(ranks)):
+        var h = _load(_xgb_one_leaf_trees(ranks[i], 0, "5E-1", lv, "0"))
+        var mw: List[Float32] = [1.0]
+        _same(_run(h, x, 1, 2, IMP_KIND_OUTPUT, 0, 1, 1), mw, ranks[i] + " output: the margin")
+        import_release(h)
+    var meta = _meta(_xgb_one_leaf_trees("binary:logistic", 0, "5E-1", lv, "0"))
+    require(Int(meta[IMP_META_CLASSES]) == 2, "binary:logistic is a two-class classifier")
+
+
+comptime LGB_LINEAR = """tree
+version=v4
+num_class=1
+num_tree_per_iteration=1
+max_feature_idx=1
+objective=regression
+feature_names=a b
+
+Tree=0
+num_leaves=2
+num_cat=0
+split_feature=0
+threshold=0.5
+decision_type=2
+left_child=-1
+right_child=-2
+leaf_value=7 9
+is_linear=1
+leaf_const=1 -0.5
+num_features=1 0
+leaf_features=1
+leaf_coeff=2
+shrinkage=1
+
+Tree=1
+num_leaves=1
+num_cat=0
+leaf_value=0.25
+is_linear=0
+shrinkage=1
+
+end of trees
+"""
+
+
+def test_lightgbm_linear_trees() raises:
+    """Lane gbdt-gaps-1: leaf 0 is 1 + 2 x1, leaf 1 is the constant -0.5 (not its leaf value 9), a NaN x1 in
+    leaf 0 gives its leaf value 7, and tree 1 (not linear) adds its value 0.25."""
+    var h = _load(LGB_LINEAR)
+    var x: List[Float32] = [0.25, 1.5, 0.75, 1.5, 0.25, _nan(), 0.75, _nan()]
+    var want: List[Float32] = [4.25, -0.25, 7.25, -0.25]
+    _same(_run(h, x, 4, 2, IMP_KIND_MARGIN, 0, 2, 1), want, "lgb linear margins")
+    var first: List[Float32] = [4.0, -0.5, 7.0, -0.5]
+    _same(_run(h, x, 4, 2, IMP_KIND_MARGIN, 0, 1, 1), first, "lgb linear first tree")
+    import_release(h)
+    var meta = _meta(LGB_LINEAR)
+    require(Int(meta[IMP_META_LINEAR]) == 1 and Int(meta[IMP_META_CLASSES]) == 0, "linear, not a classifier")
+    var zeros: List[String] = ["0", "0", "0"]
+    var lmeta = _meta(_lgb_leaves("objective=multiclass num_class:3", 3, zeros))
+    require(Int(lmeta[IMP_META_CLASSES]) == 3 and Int(lmeta[IMP_META_LINEAR]) == 0, "multiclass: three classes")
+    var bad = String(LGB_LINEAR).replace("leaf_features=1  ", "leaf_features=5  ")
+    _refused(bad, "names feature 5")
+
+
+def test_feature_names() raises:
+    var meta = List[Int32](length=IMP_META_WORDS, fill=0)
+    var h = import_load(LGB_REG, False, IMP_FORMAT_AUTO, Int(meta.unsafe_ptr()))
+    var names = import_feature_names(h)
+    require(len(names) == 2 and names[0] == "a" and names[1] == "b", "LightGBM feature_names")
+    import_release(h)
+    var hx = import_load(XGB_REG, False, IMP_FORMAT_AUTO, Int(meta.unsafe_ptr()))
+    require(len(import_feature_names(hx)) == 0, "an XGBoost model with an empty feature_names stores none")
+    import_release(hx)
+
+
 def test_refusals() raises:
     var lv: List[String] = ["1E0"]
     _refused(_xgb_one_leaf_trees("reg:squarederror", 0, "5E-1", lv, "0", "gblinear"), "gblinear")
     _refused(_xgb_one_leaf_trees("reg:nonesuch", 0, "5E-1", lv, "0"), "objective")
+    # lane gbdt-gaps-1: linear trees are read; one that lacks its leaf models is refused
     var linear = String(LGB_CAT).replace("is_linear=0", "is_linear=1")
-    _refused(linear, "linear trees")
+    _refused(linear, "leaf_const")
     var cycle = String(XGB_CAT).replace("\"left_children\":[1,-1,-1]", "\"left_children\":[0,-1,-1]")
     _refused(cycle, "reached twice")
     _refused(String("not a model"), "neither")

@@ -563,7 +563,9 @@ def _trees_import_xgb(X, objective, num_class, seed, booster="gbtree"):
             % ("5E-1", num_class, objective, gb))
 
 
-def _trees_import_lgb(X, objective, num_class, seed):
+def _trees_import_lgb(X, objective, num_class, seed, linear=False):
+    """A generated LightGBM text model; `linear` (lane gbdt-gaps-1) gives every tree leaf models (a constant and
+    one to three (feature, coefficient) terms per leaf, LightGBM's `linear_tree=True` records)."""
     rng = np.random.default_rng(seed)
     per = num_class if num_class > 1 else 1
     lines = ["tree", "version=v4", "num_class=%d" % num_class, "num_tree_per_iteration=%d" % per,
@@ -589,6 +591,15 @@ def _trees_import_lgb(X, objective, num_class, seed):
                   "right_child=" + " ".join(map(str, right)), "leaf_value=" + leaves]
         if ct:
             lines += ["cat_boundaries=" + " ".join(map(str, cb)), "cat_threshold=" + " ".join(ct)]
+        if linear:
+            counts = [int(rng.integers(1, 4)) for _ in range(8)]
+            terms = [[int(rng.integers(0, 5)) for _ in range(c)] for c in counts]
+            coefs = [[repr(float(v)) for v in rng.normal(size=c) * 0.125] for c in counts]
+            lines += ["is_linear=1", "leaf_const=" + " ".join(repr(float(v)) for v in rng.normal(size=8) * 0.25),
+                      "num_features=" + " ".join(map(str, counts)),
+                      "leaf_features=" + "  ".join(" ".join(map(str, t)) for t in terms),
+                      "leaf_coeff=" + "  ".join(" ".join(c) for c in coefs), "shrinkage=0.1", ""]
+            continue
         lines += ["is_linear=0", "shrinkage=0.1", ""]
     return "\n".join(lines + ["end of trees", ""])
 
@@ -603,13 +614,17 @@ def _(ml, X, yc, yr, Xh=None):
     xd = ml.ImportedTreeModel(model_str=_trees_import_xgb(Xi, "reg:squarederror", 0, 13, booster="dart"))
     lm = ml.ImportedTreeModel(model_str=_trees_import_lgb(Xi, "multiclass num_class:3", 3, 14))
     lr = ml.ImportedTreeModel(model_str=_trees_import_lgb(Xi, "regression", 1, 15), format="lightgbm")
+    # lane gbdt-gaps-1: LightGBM linear trees and an XGBoost log-link objective
+    ll = ml.ImportedTreeModel(model_str=_trees_import_lgb(Xi, "regression", 1, 16, linear=True))
+    xp = ml.ImportedTreeModel(model_str=_trees_import_xgb(Xi, "count:poisson", 0, 17))
     parts = dict(xgb_prob=_h(xb.predict(Xi)), xgb_margin=_h(xb.predict(Xi, output_margin=True)),
                      xgb_leaf=_h(xb.predict(Xi, pred_leaf=True)), xgb_soft=_h(xm.predict(Xi)),
                      xgb_range=_h(xm.predict(Xi, iteration_range=(1, 3))),
                      xgb_missing=_h(xb.predict(np.nan_to_num(Xi, nan=0.0), missing=0.0)),
                      dart=_h(xd.predict(Xi)), lgb_soft=_h(lm.predict(Xi)),
                      lgb_raw=_h(lm.predict(Xi, raw_score=True, num_iteration=2)),
-                     lgb_leaf=_h(lm.predict(Xi, pred_leaf=True)), lgb_reg=_h(lr.predict(Xi)))
+                     lgb_leaf=_h(lm.predict(Xi, pred_leaf=True)), lgb_reg=_h(lr.predict(Xi)),
+                     lgb_linear=_h(ll.predict(Xi)), xgb_poisson=_h(xp.predict(Xi)))
     lr.close()
     try:
         lr.predict(Xi)
