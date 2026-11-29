@@ -140,6 +140,8 @@ def test_compaction() raises:
     _ = starts^
     _ = ids^
     _ = dist^
+    _ = new_starts^
+    _ = keep^
 
 
 def test_weight_refusals_and_mode() raises:

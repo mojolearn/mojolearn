@@ -90,6 +90,12 @@ def test_cells() raises:
             "MinMax of [1,2,0], [2,1,1] is not 2/5")
     var scaled = gp_fp_value(_ptr(a), 0, _ptr(b), 0, 4, False, Float32(2.5))
     require(_bits32(scaled) == _bits32(ftz(identical_mul(Float32(2.5), third))), "the variance is not one multiply")
+    # _ptr carries an address: the rows stay alive past the calls that read them
+    _ = a^
+    _ = b^
+    _ = z^
+    _ = c^
+    _ = e^
 
 
 def test_dense_equals_bits() raises:

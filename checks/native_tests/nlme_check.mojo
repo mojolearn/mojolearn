@@ -191,6 +191,7 @@ def test_records_sorted_grouped_reset() raises:
     _ = dose.record(rfp, rip, 0, False)
     var at_reset = dose.record(rfp, rip, 1, True)
     var after = dose.record(rfp, rip, 2, True)
+    _ = rec^  # rfp and rip are addresses of its buffers
     require(at_reset.v > Float32(0.0), "the dose is in the state up to the reset row")
     require(after.v == Float32(0.0), "the reset clears the earlier dose")
     var rate: List[Float32] = [0.0, -1.0, 0.0, 0.0, 0.0]
@@ -442,6 +443,8 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
         exact += lmin - 2.0 * log(acc * step) + log(2.0 * 3.141592653589793) + log(Float64(0.25))
     _ = phi^
     _ = scratch^
+    _ = req^  # spec_read was handed addresses of req.spec and req.fs
+    _ = rec^
     var el = abs(lap - exact)
     var ef = abs(foi - exact)
     require(el <= ef + 1e-3, "Laplace " + String(lap) + " FOCEI " + String(foi) + " exact " + String(exact))
