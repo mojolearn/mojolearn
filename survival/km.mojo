@@ -16,8 +16,8 @@ timeline (the table's times, or the caller's sorted `timeline`) as a right-conti
 before the time, S = 1 and V = 0 before the first.
 
 CONFIDENCE BANDS at level 1 - alpha, z the normal quantile of 1 - alpha / 2, on the Greenwood variance:
-  "log-log" (lifelines' exponential Greenwood, the default): v = log S, lower = exp(-exp(log(-v) + z sqrt(V) / v)),
-            upper = exp(-exp(log(-v) - z sqrt(V) / v));
+  "log-log" (lifelines' exponential Greenwood, the default): v = log S < 0, lower = exp(-exp(log(-v) - z sqrt(V) / v)),
+            upper = exp(-exp(log(-v) + z sqrt(V) / v));
   "log":    S exp(-z sqrt(V)) and S exp(z sqrt(V)), clipped to [0, 1];
   "plain":  S -+ z S sqrt(V) (Greenwood's standard error of S), clipped to [0, 1].
 Where S = 1 the band is [1, 1]; where S = 0 it is [0, 0] (lifelines leaves NaN in both places).
@@ -283,8 +283,8 @@ def km_band(sv: Float64, vv: Float64, z: Float64, ci: Int) -> Tuple[Float64, Flo
     if ci == KM_CI_LOGLOG:
         var v = logd(sv)
         var a = logd(0.0 - v)
-        var shift = mul(z, se) / v
-        return (expd(0.0 - expd(a + shift)), expd(0.0 - expd(a - shift)))
+        var shift = mul(z, se) / v  # negative: v = log S < 0
+        return (expd(0.0 - expd(a - shift)), expd(0.0 - expd(a + shift)))
     if ci == KM_CI_LOG:
         var up = mul(sv, expd(mul(z, se)))
         return (mul(sv, expd(0.0 - mul(z, se))), up if up < 1.0 else 1.0)
