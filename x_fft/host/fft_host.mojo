@@ -16,10 +16,10 @@ from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
 from x_fft.fft_body import (
     FftPtr, fft_stage_point, fft_gather_point, fft_scatter_point, fft_pointwise_point, fft_chirp_line_point,
-    fft_shift_source,
+    fft_shift_source, fft_freq_point,
 )
 from x_fft.fft_plan import (
-    FftProgram, FftPass, FftGeometry, FFT_OP_SHIFT, FFT_HOST_CHUNK, fft_chunks, fft_geometry, fft_radices,
+    FftProgram, FftPass, FftGeometry, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_HOST_CHUNK, fft_chunks, fft_geometry, fft_radices,
     fft_twiddle_table, fft_chirp_table,
 )
 
@@ -74,10 +74,28 @@ def _host_shift(p: FftProgram) raises:
     _ = len(shifts)
 
 
+def _host_freq(p: FftProgram) raises:
+    var dst: FftPtr = f32_ptr(p.out_addr).unsafe_origin_cast[MutAnyOrigin]()
+    var n = p.freq_n
+    var count = p.freq_count
+    var positive = p.freq_positive
+    var val = p.freq_val
+
+    def task(c: Int) {imm dst, imm n, imm count, imm positive, imm val}:
+        var hi = min(count, (c + 1) * FFT_HOST_CHUNK)
+        for i in range(c * FFT_HOST_CHUNK, hi):  # the task's frequencies
+            fft_freq_point(dst, i, n, positive, val)
+
+    host_parallelize(task, fft_chunks(count))
+
+
 def fft_run_host(p: FftProgram) raises:
     """RUN on the host column: the program's passes in order, the last one into the caller's output words."""
     if p.op == FFT_OP_SHIFT:
         _host_shift(p)
+        return
+    if p.op == FFT_OP_FREQ:
+        _host_freq(p)
         return
     var dims = p.dims.copy()
     var npass = len(p.passes)

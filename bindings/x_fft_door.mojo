@@ -29,7 +29,7 @@ from bindings.admitted_input_unpack import (
 )
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from x_fft.fft_plan import FFT_OP_TRANSFORM, FFT_OP_SHIFT, FFT_MAX_N, fft_freq_fill
+from x_fft.fft_plan import FFT_OP_TRANSFORM, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_MAX_N
 
 # The operation codes python/mojolearn/fft.py passes (literals there, in this order).
 comptime FFT_DOOR_FFT = 1
@@ -412,26 +412,35 @@ def _many_axes(op: Int, args: PythonObject, context: PythonObject) raises -> Pyt
 
 
 def _freq(op: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """fftfreq(n, d, device) and rfftfreq(n, d, device): computed on the host (no GPU implementation)."""
+    """fftfreq(n, d, device) and rfftfreq(n, d, device): `fft_freq_point` on the call's image."""
     var fn = _op_name(op)
     if len(args) != 3:
         raise Error("TypeError: mojolearn.fft." + fn + " takes (n, d, device)")
-    # numpy's `device` here accepts "cpu" only: the frequencies are made on the host; device="gpu" is refused in
-    # the shared words (core/function_device.mojo), never run on the host in its place.
-    _ = function_device_admit(args[2], "mojolearn.fft." + fn, False, True, context, _b())
+    var image = _image(args[2], fn, context)
     var n = _index(args[0], "n")
-    if n < 1:
-        raise Error("ValueError: mojolearn.fft." + fn + ": n must be a positive integer, got " + String(n))
+    if n < 1 or n > FFT_MAX_N:
+        raise Error("ValueError: mojolearn.fft." + fn + ": n must be a positive integer up to 2**30, got "
+                    + String(n))
     var b = _b()
     var d = Float64(py=py_call(b.float, args[1]))
     if d == Float64(0):
         raise Error("ZeroDivisionError: mojolearn.fft." + fn + ": d must not be zero")
     var real = op == FFT_DOOR_RFFTFREQ
     var count = n // 2 + 1 if real else n
+    var positive = count if real else (n - 1) // 2 + 1
+    # numpy forms 1 / (n d) once and multiplies; here it is formed in float64 on the host and rounded once to
+    # float32, the one word both columns multiply by.
+    var val = Float32(Float64(1) / (Float64(n) * d))
+    var words = List[Int64]()
+    words.append(Int64(FFT_OP_FREQ))
+    words.append(0)
+    words.append(0)
+    words.append(Int64(n))
+    words.append(Int64(count))
+    words.append(Int64(positive))
+    words.append(Int64(Int(bitcast[DType.uint32](val))))
     var result = admitted_unfilled([count], "<f4", context)
-    var addr = result.addr
-    with GILReleased(Python()):
-        fft_freq_fill(addr, n, d, real)
+    _run(image, words, 0, result.addr)
     return result.keep
 
 

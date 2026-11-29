@@ -30,16 +30,17 @@ is about the distance to the exact DFT, not between devices.
 from std.memory import bitcast
 from checks.numerics import identical_mul64
 from core.host_parallel import host_parallelize
-from core.hostptr import f32_ptr
-from x_fft.fft_body import C32, FftPtr
+from x_fft.fft_body import C32
 
 # ---------------------------------------------------------------- the spec words (door -> RUN)
 # A program crosses from the door (UNPACK, bindings side) to RUN as Int64 words at one address. The layout:
 #   transform: [OP_TRANSFORM, in_addr, out_addr, in_real, out_real, pre_conj, post_conj, rank, npass,
 #               dims[rank], then per pass FFT_PASS_WORDS words: axis, n, keep, inverse, herm, scale_bits]
 #   shift:     [OP_SHIFT, in_addr, out_addr, rank, dims[rank], shifts[rank]]
+#   freq:      [OP_FREQ, 0, out_addr, n, count, positive, val_bits]  (fftfreq / rfftfreq; val = float32(1 / (n d)))
 comptime FFT_OP_TRANSFORM = 1
 comptime FFT_OP_SHIFT = 2
+comptime FFT_OP_FREQ = 3
 comptime FFT_HEAD_WORDS = 9
 comptime FFT_PASS_WORDS = 6
 #: float32 1.0: a pass whose scale word is this one is not scaled at all.
@@ -75,8 +76,16 @@ struct FftProgram(Movable):
     var dims: List[Int]
     var passes: List[FftPass]
     var shifts: List[Int]
+    var freq_n: Int
+    var freq_count: Int
+    var freq_positive: Int
+    var freq_val: Float32
 
     def __init__(out self):
+        self.freq_n = 0
+        self.freq_count = 0
+        self.freq_positive = 0
+        self.freq_val = Float32(0)
         self.op = 0
         self.in_addr = 0
         self.out_addr = 0
@@ -105,6 +114,18 @@ def fft_program_read(addr: Int, length: Int) raises -> FftProgram:
         raise Error("RuntimeError: x_fft: empty program")
     var p = FftProgram()
     p.op = _word(addr, 0)
+    if p.op == FFT_OP_FREQ:
+        if length != 7:
+            raise Error("RuntimeError: x_fft: freq program length")
+        p.out_addr = _word(addr, 2)
+        p.freq_n = _word(addr, 3)
+        p.freq_count = _word(addr, 4)
+        p.freq_positive = _word(addr, 5)
+        p.freq_val = bitcast[DType.float32](UInt32(_word(addr, 6)))
+        if p.freq_n < 1 or p.freq_n > FFT_MAX_N or p.freq_count < 1 or p.freq_count > p.freq_n:
+            raise Error("RuntimeError: x_fft: freq program outside its window")
+        p.dims.append(p.freq_count)
+        return p^
     if p.op == FFT_OP_SHIFT:
         if length < 4:
             raise Error("RuntimeError: x_fft: short shift program")
@@ -347,20 +368,3 @@ def fft_chirp_table(n: Int, inverse: Bool) -> List[Float32]:
     host_parallelize(task, fft_chunks(n))
     return table^
 
-
-def fft_freq_fill(addr: Int, n: Int, d: Float64, real: Bool) raises:
-    """numpy.fft.fftfreq(n, d) (`real`: rfftfreq) into the float32 words at `addr`: k / (n d) in float64, rounded
-    once to float32, for k = 0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1 (rfftfreq: k = 0 .. n // 2). numpy forms
-    1 / (n d) once and multiplies, so do we."""
-    var out: FftPtr = f32_ptr(addr).unsafe_origin_cast[MutAnyOrigin]()
-    var val = Float64(1) / (Float64(n) * d)
-    var count = n // 2 + 1 if real else n
-    var positive = n // 2 + 1 if real else (n - 1) // 2 + 1
-
-    def task(c: Int) {imm out, imm val, imm count, imm positive, imm n}:
-        var hi = min(count, (c + 1) * FFT_HOST_CHUNK)
-        for i in range(c * FFT_HOST_CHUNK, hi):  # the task's frequencies
-            var k = i if i < positive else i - n
-            out.unsafe_store(i, Float32(identical_mul64(Float64(k), val)))
-
-    host_parallelize(task, fft_chunks(count))

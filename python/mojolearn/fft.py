@@ -333,8 +333,8 @@ def fftfreq(n, d=1.0, *, device=None):
         Window length.
     d : float, default 1.0
         Sample spacing.
-    device : {None, "cpu"}, default None
-        The frequencies are made on the CPU; "gpu" is refused.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
 
     Returns
     -------

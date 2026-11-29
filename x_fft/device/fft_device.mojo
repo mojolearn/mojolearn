@@ -24,10 +24,10 @@ from core.transfer import transfer_upload_ptr, transfer_download_f32_into
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_fft.fft_body import (
     FftPtr, fft_stage_point, fft_gather_point, fft_scatter_point, fft_pointwise_point, fft_chirp_line_point,
-    fft_shift_source,
+    fft_shift_source, fft_freq_point,
 )
 from x_fft.fft_plan import (
-    FftProgram, FftPass, FftGeometry, FFT_OP_SHIFT, fft_geometry, fft_radices, fft_twiddle_table,
+    FftProgram, FftPass, FftGeometry, FFT_OP_SHIFT, FFT_OP_FREQ, fft_geometry, fft_radices, fft_twiddle_table,
     fft_chirp_table,
 )
 
@@ -155,6 +155,20 @@ def fft_shift_kernel(
     dst.unsafe_store(at, src.unsafe_load(fft_shift_source(dims, shifts, Int(rank), at)))
 
 
+def fft_freq_kernel(
+    dst: MutPointer[Float32, MutAnyOrigin],
+    n: Int32,
+    count: Int32,
+    positive: Int32,
+    val: Float32,
+):
+    """Frequency i of fftfreq / rfftfreq (`fft_freq_point`)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(count):
+        return
+    fft_freq_point(dst, i, Int(n), Int(positive), val)
+
+
 @always_inline
 def _grid(total: Int) -> Int:
     return (total + FFT_TPB - 1) // FFT_TPB
@@ -222,6 +236,16 @@ def fft_run_device(p: FftProgram) raises:
     var ctx = process_ctx[_FFT_DEVCTX_SLOT]()
     if p.op == FFT_OP_SHIFT:
         _device_shift(ctx, p)
+        return
+    if p.op == FFT_OP_FREQ:
+        var freq = ctx.enqueue_create_buffer[DType.float32](p.freq_count)
+        ctx.enqueue_function[fft_freq_kernel](
+            freq.unsafe_ptr(), Int32(p.freq_n), Int32(p.freq_count), Int32(p.freq_positive), p.freq_val,
+            grid_dim=(_grid(p.freq_count), 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
+        ctx.synchronize()
+        transfer_download_f32_into[_FFT_POOL](ctx, freq, p.freq_count, f32_ptr(p.out_addr))
+        _ = freq^
         return
     var npass = len(p.passes)
     if npass == 0:

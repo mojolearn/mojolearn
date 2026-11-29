@@ -308,3 +308,15 @@ def fft_shift_source(dims: MutPointer[Int32, MutAnyOrigin], shifts: MutPointer[I
         src += s * stride
         stride *= d
     return src
+
+
+# ---------------------------------------------------------------- fftfreq / rfftfreq
+
+
+@always_inline
+def fft_freq_point(dst: FftPtr, i: Int, n: Int, positive: Int, val: Float32):
+    """Frequency i of a window of n: k val with k = i below `positive`, i - n above (numpy's fftfreq order; rfftfreq
+    passes positive = its count). One pinned float32 product of the exact integer k (|k| < 2^24) and the host's
+    float32 rounding of 1 / (n d), flushed: within 1 ulp of numpy's float64 k / (n d)."""
+    var k = i if i < positive else i - n
+    dst.unsafe_store(i, ftz(identical_mul(Float32(k), val)))
