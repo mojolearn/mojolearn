@@ -47,13 +47,15 @@ def nlme_fit_on[B: NlmeBackend](mut be: B, req: NlmeRequest, n_sub: Int) raises 
     var res = NlmeFitResult()
     nlme_optimize(be, req.phi, req.sh.p, req.opts, res)
     if req.opts.covariance:
-        nlme_covariance(be, req.sh, res)
+        nlme_covariance(be, req.sh, req.opts.matrix, res)
     else:
         var jac = List[Float64](length=req.sh.p * req.sh.p, fill=Float64(0.0))
         res.rep = nlme_reported(req.sh, res.phi, jac)
         var nan = Float64(0.0) / Float64(0.0)
         res.se = List[Float64](length=req.sh.p, fill=nan)
         res.cov_rep = List[Float64](length=req.sh.p * req.sh.p, fill=nan)
+        res.corr = List[Float64](length=req.sh.p * req.sh.p, fill=nan)
+        res.eig = List[Float64](length=req.sh.p, fill=nan)
     res.dg = be.diagnostics(_phi32(res.phi), req.method == METHOD_FO, True)
     res.eta = be.etas()
     var st = be.stats(req.sh.q)
