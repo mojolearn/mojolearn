@@ -1835,7 +1835,7 @@ LANE_REVISIONS = {
     "x-cluster-agglo-connectivity": "verify-light-20261128-2",
     "fn-msel-permutation-test-score": "verify-light-20261128-2",
     "x-logistic-cv-proba": "verify-light-20261128-2",
-    "x-cluster-harmony": "split-cell-folds-20261128-1",
+    "x-cluster-harmony": "fixtures-light-20261129-1",
     # The neural sequence lanes' 2026-11-05 change is to the batchscale and
     # rlpair PROTOCOLS (SEQ_SCALE_WHOLE, SCALE_LONG_L, SCALE_PREFIXES,
     # RLPAIR_DECODE, RLPAIR_LEAVE_AFTER), not to their train input; those parts
@@ -2365,6 +2365,9 @@ NON_SIZE_REVISIONS = {
     "x-logistic-cv-proba": (
         "2026-11-28, lane/verify-light-1: Cs 2 (was 4) for both fits; folds, iterations and rows unchanged"),
     "x-cluster-harmony": (
+        "2026-11-29, lane/fixtures-light-1: 600 cells (was 1200; the n / 30 default gives 20 soft clusters, and "
+        "every cell sum still folds three chunks of at least HM_CHUNK_MIN cells) and the reference fit in two rounds "
+        "(was the default ten); every other option unchanged. Before that: "
         "2026-11-28, lane/sc-leftovers-2: arithmetic, not input: the sums over cells (level counts, E and O, "
         "centroids, the ridge systems) fold fixed chunks of cells and then the chunks (x_cluster/harmony_bodies.mojo "
         "`hm_parts`), host and device together; fixture sizes unchanged"),
