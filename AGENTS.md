@@ -23,6 +23,16 @@ and every lane brief carries it.
   calls, lookups, copies, reads or synchronizations inside a loop, and never adds a loop, where that may degrade
   performance. New work is paid only by the callers who ask for the new feature. If the only way seen to add a
   feature costs existing callers something, stop and report it; do not ship it.
+- **Care is about loops, not about single calls (Andrew, 2026-11-29).** What must stay cheap is the inside of a
+  loop: per row, element, bin, node, tile, batch, iteration, tree, member. A cost paid ONCE per public call, per
+  fit, per model build or per import (reading an optional parameter, one compare, one small allocation, resolving
+  a variant) is an acceptable amortized cost and is never a reason to refuse a parameter, to hide a feature
+  behind a second method, or to leave the reference API's shape. Take the natural API (a keyword on the existing
+  method) and resolve it once, outside every loop: by a `comptime` variant where the choice is known at compile
+  time, else once at admission. Work that is good for the result (a check that catches a wrong answer, a
+  compensated sum, a refusal) stays in the loop when the loop is where it belongs; only waste is removed. Hoist
+  whatever does not change across iterations (rounded weights, tables, plans, uploaded parameters) so it is
+  computed once and kept, not once per call when once per model is possible.
 - **Read the old version of a function before editing it; existing callers must do the same work or less.**
 - **One report row for every changed function:** who calls it, how often, what the old code did, and what an
   existing caller now pays. A change without a row does not merge.
