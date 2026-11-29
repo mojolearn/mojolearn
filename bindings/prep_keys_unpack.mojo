@@ -41,6 +41,16 @@ comptime PREP_OPN_SURVIVAL_KM_FIT = 25
 comptime PREP_OPN_SURVIVAL_KM_AT = 26
 comptime PREP_OPN_SURVIVAL_LOGRANK = 27
 comptime PREP_OPN_SURVIVAL_LOGRANK_TWO = 28
+# lane stats-kit-1 (2026-11-29): the statistics functions (bindings/stats_tests_native_door.mojo), tested after every
+# older code of bindings/prep_owner_native_door.mojo; a block of their own, clear of the other wave-6 lanes' codes
+comptime PREP_OPN_STATS_MANNWHITNEYU = 40
+comptime PREP_OPN_STATS_RANKSUMS = 41
+comptime PREP_OPN_STATS_WILCOXON = 42
+comptime PREP_OPN_STATS_TTEST_IND = 43
+comptime PREP_OPN_STATS_TTEST_REL = 44
+comptime PREP_OPN_STATS_TTEST_1SAMP = 45
+comptime PREP_OPN_STATS_FDR = 46
+comptime PREP_OPN_STATS_MULTIPLETESTS = 47
 
 
 struct PrepKeys(Defaultable, Movable):
@@ -491,6 +501,14 @@ def _prep_keys_fill(nk: UnsafePointer[PrepKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "survival_km_at", PREP_OPN_SURVIVAL_KM_AT)
     py_op_add(ops, "survival_logrank", PREP_OPN_SURVIVAL_LOGRANK)
     py_op_add(ops, "survival_logrank_two", PREP_OPN_SURVIVAL_LOGRANK_TWO)
+    py_op_add(ops, "stats_mannwhitneyu", PREP_OPN_STATS_MANNWHITNEYU)
+    py_op_add(ops, "stats_ranksums", PREP_OPN_STATS_RANKSUMS)
+    py_op_add(ops, "stats_wilcoxon", PREP_OPN_STATS_WILCOXON)
+    py_op_add(ops, "stats_ttest_ind", PREP_OPN_STATS_TTEST_IND)
+    py_op_add(ops, "stats_ttest_rel", PREP_OPN_STATS_TTEST_REL)
+    py_op_add(ops, "stats_ttest_1samp", PREP_OPN_STATS_TTEST_1SAMP)
+    py_op_add(ops, "stats_false_discovery_control", PREP_OPN_STATS_FDR)
+    py_op_add(ops, "stats_multipletests", PREP_OPN_STATS_MULTIPLETESTS)
     nk[].ops = ops
     nk[].ready = True
 

@@ -228,6 +228,23 @@ def st_binom(big: Int, m: Int) -> Int:
     return total
 
 
+def st_binom_fits(big: Int, m: Int) -> Bool:
+    """C(big + m, m) < 2^62 (the door's sizes check for the exact Mann-Whitney counts), without overflow: the
+    product of `st_binom` tested before each step; it stops at the first step past the bound."""
+    comptime LIM = 1 << 62
+    var total = 1
+    for i in range(1, m + 1):  # driver-loop: over the smaller sample's size, sizes only; stops past 2^62
+        var g = _gcd(total, i)
+        var a = total // g
+        var b = (big + i) // (i // g)
+        if a > LIM // b:
+            return False
+        total = a * b
+        if total >= LIM:
+            return False
+    return True
+
+
 @always_inline
 def _lower(f: FP, base: Int, m: Int, v: Float32) -> Int:
     """The words of the sorted run base[0 .. m) below v (a binary search)."""

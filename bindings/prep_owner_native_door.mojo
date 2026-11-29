@@ -36,6 +36,8 @@ from bindings.prep_keys_unpack import (
     PREP_OPN_R_REGRESSION, PREP_OPN_TRANSFORM, PREP_OPN_RANK_GENES_GROUPS,
     PREP_OPN_SURVIVAL_KM_FIT, PREP_OPN_SURVIVAL_LOGRANK_TWO,
 )
+from bindings.prep_keys_unpack import PREP_OPN_STATS_MANNWHITNEYU, PREP_OPN_STATS_MULTIPLETESTS
+from bindings.stats_tests_native_door import stats_call
 from bindings.survival_native_door import survival_call
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
@@ -194,6 +196,12 @@ def prep_owner_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             # the survival functions (lane survival-1; bindings/survival_native_door.mojo): reached after every
             # older code, so no older call pays this test; each reads its own `device` (CPU only)
             result = survival_call(op, args, context)
+        elif op >= PREP_OPN_STATS_MANNWHITNEYU and op <= PREP_OPN_STATS_MULTIPLETESTS:
+            # the statistics functions (lane stats-kit-1; bindings/stats_tests_native_door.mojo): reached after
+            # every older code, so no older call pays this test; args = (result, device, ...), device= admitted
+            # once as the score functions'
+            var run = _function_context(args[1], operation, context)
+            result = stats_call(op, args, run)
         else:
             raise Error("unknown native prep operation")
         return result.steal_data()
