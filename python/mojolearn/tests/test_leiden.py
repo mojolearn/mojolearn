@@ -170,9 +170,10 @@ def test_use_weights_and_directed():
     W = B * (1 + rng.integers(0, 4, size=(80, 80))).astype(np.float32)
     W = np.triu(W, 1)
     W = W + W.T
-    ones = mojolearn.Leiden().fit(B)
-    for form in (W, (np.concatenate([[0], np.cumsum((W != 0).sum(1))]).astype(np.int32),
-                     np.nonzero(W)[1].astype(np.int32), 80)):
+    edges = (np.concatenate([[0], np.cumsum((W != 0).sum(1))]).astype(np.int32), np.nonzero(W)[1].astype(np.int32),
+             80)
+    ones = mojolearn.Leiden().fit(edges)  # the tuple form: every edge weighs 1
+    for form in (W, edges):
         unw = mojolearn.Leiden(use_weights=False).fit(form)
         assert np.array_equal(np.asarray(unw.labels_), np.asarray(ones.labels_))
     base = np.asarray(mojolearn.Leiden().fit(W).labels_)
