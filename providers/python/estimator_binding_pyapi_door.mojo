@@ -1,7 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Shared import-connected binding admission for estimator frontends. The caller
 # enters compiled code once; runtime selection reads current mode/registry data
-# and never invokes Python _bind/load_set/_ModeSet.__getattr__ callbacks.
+# and never invokes Python _bind/load_set/_ModeSet.__getattr__ callbacks. The
+# one exception is the connection hook of a tier or CPU image the import did
+# not load (lane perf-leftovers-1: `family_tier_connect`, `device_cpu_connect`),
+# called on the record-miss path once per tier per process, before any work,
+# as `device_cpu_connect_late` already was.
 #
 # DEVICE-AWARE (lane dw-core, 2026-11-20). A call that names its estimator
 # (`estimator_binding(model, ...)`, `estimator_binding_routed`,
@@ -29,7 +33,7 @@ from core.shared_slot import SharedSlot
 from core.device_route import DEVICE_CPU, device_cpu_fast
 from core.function_device import FunctionDevice
 from providers.python.device_route_boundary_door import (
-    device_binding_held, device_binding_device, device_binding_keep,
+    device_binding_held, device_binding_device, device_binding_keep, device_cpu_connect_late,
 )
 
 
@@ -111,6 +115,10 @@ def _estimator_binding_cpu(bi: PythonObject, name: String, context: PythonObject
     if table is None:
         raise Error("ImportError: device='cpu' is not connected in this installation")
     var record = py_get(table, name)
+    if record is None and device_cpu_connect_late(context):
+        # lane perf-leftovers-1: the CPU images load at the first device="cpu" selection, not at import; an
+        # estimator or function that reaches here without construction connects them once (the miss path only)
+        record = py_get(table, name)
     if record is None:
         raise Error("ImportError: device='cpu' is not connected for " + name + " in this installation")
     var first = record[0]
@@ -234,10 +242,31 @@ def estimator_binding_mode(requested: PythonObject, name: String, context: Pytho
     return _estimator_binding_selected(bi, native_loaded_module("sys"), selected_mode, name, context, check_mode)
 
 
+def _estimator_tier_connect(modes: PythonObject, selected_mode: String, name: String,
+                            context: PythonObject) raises -> PythonObject:
+    """The record of tier `selected_mode` for binding `name` when the import connected only the default tier:
+    the shared context's `family_tier_connect` (python/mojolearn/_native_family_bridge.py `connect_tier`) loads
+    that tier's images of every connected name once, then the record is read again. A context without the hook
+    (a CPU-only installation connects every tier at import) refuses in words."""
+    var connect = py_get(context, "family_tier_connect")
+    if connect is not None:
+        _ = py_call(connect, PythonObject(selected_mode))
+        var record = py_get(modes, PythonObject(selected_mode))
+        if record is not None:
+            return record
+    raise Error("ImportError: numeric_mode='" + selected_mode + "' is not connected for " + name
+                + " in this installation")
+
+
 def _estimator_binding_selected(bi: PythonObject, sys_module: PythonObject, selected_mode: String, name: String,
                                 context: PythonObject, check_mode: Bool) raises -> PythonObject:
     var backend = context["backend_fields"]
-    var record = context["family_binding_connections"][name][selected_mode]
+    var modes = context["family_binding_connections"][name]
+    var record = py_get(modes, PythonObject(selected_mode))
+    if record is None:
+        # lane perf-leftovers-1: a tier not loaded at import (python/mojolearn/_native_family_bridge.py `_TIERS`):
+        # connected once per tier per process, here on the miss path only
+        record = _estimator_tier_connect(modes, selected_mode, name, context)
     if not Bool(py=context["family_binding_offerings"][name][selected_mode]):
         raise Error(String(record[0]))
     if backend["_CPU_ONLY"] is not None:

@@ -537,6 +537,11 @@ def load_all():
         _SUSPENDED[0] = False
     connect_loaded()
     _backend.load_everything()
+    # lane perf-leftovers-1: `connect_bindings` connects one tier and no CPU image at import; the pre-lane
+    # connected set is every tier and every CPU image of the names connected
+    bridge = loaded("_native_family_bridge")
+    if bridge is not None:
+        bridge.connect_everything()
     public = loaded("_native_backend_public")
     if public is not None:
         public.refresh()

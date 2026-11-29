@@ -45,7 +45,9 @@ def connect(context, selection):
     from . import _native_family_bridge
     cpu_connections = _native_family_bridge.shared_context().setdefault('family_binding_connections_cpu', {})
     if '_mojolearn_metrics' not in cpu_connections:
-        _native_family_bridge.connect_bindings('_mojolearn_metrics')
+        # lane perf-leftovers-1: the CPU image is no longer loaded by `connect_bindings` at import; this table
+        # snapshots it, so it is connected now
+        _native_family_bridge.connect_all('_mojolearn_metrics')
     context['family_msel_metric_bindings_cpu'] = cpu_connections['_mojolearn_metrics'][0]
     cls = selection._Scorer
     descriptor = vars(cls)['__dict__']
