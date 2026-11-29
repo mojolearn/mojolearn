@@ -31,11 +31,13 @@ THE UNITS AND THEIR FIXED ORDERS:
     result depends on the order (2^24 + 1 + 1 against 1 + 1 + 2^24).
     THE DART RULE (lane gbdt-gaps-1): output j is base[j], then for every
     tree of output j in model order the leaf times its weight_drop, rounded
-    once, added and rounded: XGBoost's CPU predictor fills a per-tree buffer
-    from zero with the leaf (exact) and adds `buffer * weight_drop` to the
-    output (`Dart::PredictBatchImpl`, `src/gbm/gbtree.cc`; read from the
-    released source as remembered; that source is not on this disk, so the
-    claim is unverified here), the same two roundings; where XGBoost's compiler
+    once, added and rounded: XGBoost's CPU predictor adds
+    `leaf * tree_weight` to the float32 output, trees in model order
+    (XGBoost 3.5 `src/predictor/cpu_predictor.cc:98-99`
+    `out_predt(predict_offset + i, gid) += PredValueByOneTree(...) *
+    tree_weight`; the weights are `GBTreeModel::TreeWeights()`, the model's
+    `weight_drop`, or 1, `cpu_predictor.cc:507-510`; checked by lane
+    final-trees against the source), the same two roundings; where XGBoost's compiler
     fuses that multiply-add (arm64 builds) its margin can differ in the last
     place. XGBoost's GPU
     predictor sums a single-output row's trees from zero before adding the
@@ -114,7 +116,15 @@ def imp_child(g: Int, xv: Float32, missing: Float32, missing_set: Bool, thr: F32
         # a valid one past the node's bitset words. A valid category is the
         # input truncated toward zero (`AsCat`, a C cast), here `Int(xv)` of
         # a float32 in [0, 2^24). NaN never reaches this test: missing goes
-        # to the default child first.
+        # to the default child first. Checked against the XGBoost 3.5 source
+        # by lane final-trees: `src/common/categorical.h:32-35`
+        # (OutOfRangeCat = 16777217 - 1 = 2^24), `:37-43` (InvalidCat
+        # `cat < 0 || cat >= kMaxCat`), `:50-64` (Decision: invalid -> left,
+        # past the bit field -> left, else left iff NOT in the set),
+        # `src/predictor/predict_fn.h:39-47` (NaN -> DefaultChild first).
+        # LightGBM's rule above is `include/LightGBM/tree.h:376-392`
+        # (CategoricalDecision: NaN and a negative int -> right, in the
+        # bitset -> left) and `utils/common.h:843-850` (FindInBitset).
         if xv < 0 or xv >= Float32(IMP_XGB_MAX_CAT):
             return l
         return r if _in_set(cats, Int(cat_off[unsafe_offset=g]), Int(cat_len[unsafe_offset=g]), Int(xv)) else l
