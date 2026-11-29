@@ -730,3 +730,59 @@ def _neighbors_batch_svm_precomputed(ml, e, Xh):
 
 
 _batch_decl(_neighbors_batch_svm_precomputed, "x-neighbors-svm-precomputed", revision="expansion-batch-2026-09-28-v1")
+
+
+def _neighbors_radius_fixture():
+    """The radius estimators' light fixture (lane radius-est-1): 240 seeded
+    float32 points in [0, 1)^3 with one duplicated point (a zero distance:
+    the distance weights' row rule), integer labels of three classes, a
+    second label column, and float targets; 24 queries, three of them far
+    outside the data (no neighbour: the outlier label)."""
+    rng = np.random.default_rng(20261129)
+    X = rng.random((240, 3), dtype=np.float32)
+    X[17] = X[4]
+    y = (X[:, 0] * 3.0).astype(np.int64).clip(0, 2)
+    y2 = np.stack([y, (X[:, 1] > 0.5).astype(np.int64)], axis=1)
+    t = (X[:, 0] + 2.0 * X[:, 2]).astype(np.float32)
+    Q = np.ascontiguousarray(np.concatenate([X[:21] + np.float32(0.01), np.full((3, 3), 9.0, np.float32)]))
+    return X, y, y2, t, Q
+
+
+@lane("x-neighbors-radius-estimators")
+def _(ml, X, yc, yr, Xh=None):
+    """NearestNeighbors.radius_neighbors / radius_neighbors_graph and
+    RadiusNeighborsClassifier / RadiusNeighborsRegressor (lane radius-est-1,
+    2026-11-29; RECORD OWED): one radius search each, then the ragged vote
+    and average of neighbors/radius_vote.mojo on the neighbors table. Rows
+    sorted and unsorted, X=None (each point left out of its own row), both
+    graph modes; the classifier uniform and distance-weighted (a duplicated
+    point plants a zero distance), with outlier_label='most_frequent' on
+    queries with no neighbour, two outputs, X=None; the regressor both ways;
+    a Tanimoto classifier on packed bits."""
+    Xr, y, y2, t, Q = _neighbors_radius_fixture()
+    flat = lambda rows: np.concatenate([np.asarray(r) for r in rows])
+    lens = lambda rows: np.cumsum([len(r) for r in rows])
+    nn = ml.NearestNeighbors(radius=0.2).fit(Xr)
+    sd, si = nn.radius_neighbors(Q, sort_results=True)
+    own = nn.radius_neighbors(return_distance=False)
+    gd = nn.radius_neighbors_graph(mode="distance", sort_results=True)
+    gc = nn.radius_neighbors_graph(Q, radius=0.15)
+    clf = ml.RadiusNeighborsClassifier(radius=0.2, outlier_label="most_frequent").fit(Xr, y)
+    clw = ml.RadiusNeighborsClassifier(radius=0.2, weights="distance", outlier_label="most_frequent").fit(Xr, y)
+    cl2 = ml.RadiusNeighborsClassifier(radius=0.25, metric="manhattan", outlier_label=[0, 1]).fit(Xr, y2)
+    reg = ml.RadiusNeighborsRegressor(radius=0.2).fit(Xr, t)
+    rgw = ml.RadiusNeighborsRegressor(radius=0.2, weights="distance", metric="chebyshev").fit(Xr, t)
+    bits = np.random.default_rng(61).random((160, 256)) < 0.1
+    bits[9] = bits[3]
+    packed = np.ascontiguousarray(np.packbits(bits, axis=1))
+    fpc = ml.RadiusNeighborsClassifier(radius=0.85, metric="tanimoto", outlier_label="most_frequent").fit(
+        packed, (bits[:, :32].sum(1) % 2).astype(np.int64))
+    return _fit(dict(rows=_h(lens(si), flat(si), flat(sd)), own=_h(lens(own), flat(own)),
+                     graph_d=_h(gd.indptr, gd.indices, gd.data), graph_c=_h(gc.indptr, gc.indices, gc.data),
+                     clf=_h(clf.predict(Q), clf.predict_proba(Q)), clf_own=_h(clf.predict(None)),
+                     clw=_h(clw.predict(Q), clw.predict_proba(Q)),
+                     cl2=_h(cl2.predict(Q), *cl2.predict_proba(Q)),
+                     reg=_h(reg.predict(Q[:21]), reg.predict(None)), rgw=_h(rgw.predict(Q[:21])),
+                     fp=_h(fpc.predict(packed[:48]), fpc.predict_proba(packed[:48]))),
+                clf, lambda e: (e.predict_proba(Xh[:64]),),
+                model_na="n/a:no-save (scikit-learn's radius estimators have no save; pickling keeps the fit)")
