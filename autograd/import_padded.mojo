@@ -316,7 +316,7 @@ def _rule(mut p: PadInfo, g: OnnxGraph, c: RCtx, n: GNode, op: String) raises:
             continue
         any_padded = True
         if _is_desc(op, j):
-            raise _refuse(op, "they are used as input " + String(j) + " (a static description) ")
+            raise _refuse(op, "they are used as input " + String(j) + " (a static description)")
     if not any_padded:
         return
     var x = n.inputs[0] if len(n.inputs) > 0 else S_EMPTY
