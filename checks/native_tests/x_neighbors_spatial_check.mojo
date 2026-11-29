@@ -13,12 +13,18 @@
     kNN (k = 1), radius (inclusive), the radius interval, the percentile (numpy's linear method over the
     distances and Squidpy's diagonal zeros), set_diag and the spectral transform on points 0, 1, 3, 7 of a line,
     hand-checked
+    lane spatial-3 (2026-11-29): the grid kNN against an integer brute force (ties by index) in 2-D and 3-D, the
+    3-D radius graph against it; coord_type='grid' on a 5 x 5 square array (n_neighs 4: neigh_correct drops a
+    corner's diagonal and its two-step neighbour; one and two rings, the ring numbers as distances) and with
+    the Delaunay base on a 3 x 3 array; the cosine transform on the line, hand-checked with and without the
+    diagonal
 
 Nothing is read from a fixture pack: every point set is written here.
 """
 from core.neighbors_native_driver import XnDriver
 from neighbors.spatial_run import SpatialGraphRequest, SpatialGraphOutcome, spatial_graph_run
 from x_neighbors.spatial_par import SP_SOURCE_DELAUNAY, SP_SOURCE_KNN, SP_SOURCE_RADIUS, SP_TRANSFORM_NONE, SP_TRANSFORM_SPECTRAL
+from x_neighbors.spatial_par import SP_TRANSFORM_COSINE
 from x_neighbors.native_descriptor_host import xn_native_v1
 from std.math import sqrt
 from std.testing import TestSuite
@@ -27,10 +33,12 @@ from checks.native_tests.testsuite_cases import require
 
 def graph(xy: List[Float32], source: Int, k: Int = 0, radius: Float64 = 0.0, interval: Bool = False,
           lo: Float64 = 0.0, hi: Float64 = 0.0, percentile: Float64 = -1.0, set_diag: Bool = False,
-          transform: Int = SP_TRANSFORM_NONE) raises -> SpatialGraphOutcome:
-    var n = len(xy) // 2
+          transform: Int = SP_TRANSFORM_NONE, dim: Int = 2, grid: Bool = False,
+          n_rings: Int = 1) raises -> SpatialGraphOutcome:
+    var n = len(xy) // dim
     return spatial_graph_run(XnDriver(xn_native_v1), SpatialGraphRequest(
-        Int(xy.unsafe_ptr()), n, source, k, radius, interval, lo, hi, percentile, set_diag, transform))
+        Int(xy.unsafe_ptr()), n, source, k, radius, interval, lo, hi, percentile, set_diag, transform, dim, grid,
+        n_rings))
 
 
 def row_of(g: SpatialGraphOutcome, i: Int, dist: Bool) -> List[Int]:
@@ -207,6 +215,131 @@ def test_knn_radius_and_pruning() raises:
         var w = Float64(sp.conn_data[e])
         require(abs(w - want) <= want * 1.0e-6, "spectral: weight " + String(e) + " = " + String(w))
     require(sp.dist_nnz == 4, "spectral: the distances keep no diagonal")
+
+
+# ------------------------------------------------------------------ lane spatial-3
+def lattice_points(n: Int, dim: Int, side: Int, seed: Int) -> List[Int]:
+    """n points of dim small integer coordinates in [0, side) from a fixed LCG (repeats and ties on purpose)."""
+    var out = List[Int]()
+    var s = seed
+    for _ in range(n * dim):  # small-loop: the fixture's coordinates
+        s = (s * 1103515245 + 12345) % 2147483648
+        out.append((s // 65536) % side)
+    return out^
+
+
+def as_f32(v: List[Int]) -> List[Float32]:
+    var out = List[Float32]()
+    for i in range(len(v)):  # small-loop: the fixture's coordinates
+        out.append(Float32(v[i]))
+    return out^
+
+
+def sq_int(p: List[Int], dim: Int, i: Int, j: Int) -> Int:
+    var s = 0
+    for a in range(dim):  # small-loop: the coordinates
+        var d = p[i * dim + a] - p[j * dim + a]
+        s += d * d
+    return s
+
+
+def brute_knn(p: List[Int], dim: Int, n: Int, i: Int, k: Int) -> List[Int]:
+    """Point i's k nearest others by (squared distance, index), returned ascending by index."""
+    var taken = List[Bool](length=n, fill=False)
+    taken[i] = True
+    var got = List[Int]()
+    for _ in range(k):  # small-loop: k selections
+        var best = -1
+        for j in range(n):  # small-loop: the fixture's points
+            if taken[j]:
+                continue
+            if best < 0 or sq_int(p, dim, i, j) < sq_int(p, dim, i, best):
+                best = j
+        taken[best] = True
+        got.append(best)
+    var out = List[Int]()
+    for j in range(n):  # small-loop: ascending by index
+        if taken[j] and j != i:
+            out.append(j)
+    return out^
+
+
+def test_grid_knn_against_brute_force() raises:
+    # 80 points of a 12 x 12 integer lattice in 2-D and 60 of a 6^3 one in 3-D: many equal distances, some
+    # repeated points; the grid search must give the brute force's (distance, index) choice exactly
+    for which in range(2):  # small-loop: 2-D, 3-D
+        var dim = 2 + which
+        var n = 80 if dim == 2 else 60
+        var p = lattice_points(n, dim, 12 if dim == 2 else 6, 7 + which)
+        var g = graph(as_f32(p), SP_SOURCE_KNN, k=5, dim=dim)
+        for i in range(n):  # small-loop: every row
+            expect_row(g, i, brute_knn(p, dim, n, i, 5), "grid kNN (" + String(dim) + "-D)")
+        for e in range(Int(g.dist_indptr[n])):  # small-loop: the distances
+            require(g.dist_data[e] > Float32(0), "kNN distances: a repeated point's zero distance is dropped")
+    # 3-D radius 2 (inclusive: squared distance <= 4), every other point, repeats included
+    var p3 = lattice_points(60, 3, 6, 11)
+    var r3 = graph(as_f32(p3), SP_SOURCE_RADIUS, radius=2.0, dim=3)
+    for i in range(60):  # small-loop: every row
+        var want = List[Int]()
+        for j in range(60):  # small-loop: the fixture's points
+            if j != i and sq_int(p3, 3, i, j) <= 4:
+                want.append(j)
+        expect_row(r3, i, want, "3-D radius")
+
+
+def test_grid_coordinates_hand_checked() raises:
+    # a 5 x 5 unit square array, point (x, y) = 5 y + x; n_neighs 4: the median kNN distance is 1 (80 of the
+    # 100), so neigh_correct keeps the distance-1 edges: the four-neighbour lattice
+    var sq = List[Float32]()
+    for y in range(5):  # small-loop: rows
+        for x in range(5):  # small-loop: columns
+            sq.append(Float32(x))
+            sq.append(Float32(y))
+    var one = graph(sq, SP_SOURCE_KNN, k=4, grid=True, n_rings=1)
+    expect_row(one, 12, [7, 11, 13, 17], "grid, one ring")
+    expect_row(one, 0, [1, 5], "grid, one ring: the corner's diagonal and its two-step neighbour are dropped")
+    for e in range(one.dist_nnz):  # small-loop: the distances
+        require(one.dist_data[e] == Float32(1) and one.conn_data[e] == Float32(1), "grid, one ring: weights 1")
+    var two = graph(sq, SP_SOURCE_KNN, k=4, grid=True, n_rings=2)
+    expect_row(two, 12, [2, 6, 7, 8, 10, 11, 13, 14, 16, 17, 18, 22], "grid, two rings")
+    expect_row(two, 0, [1, 2, 5, 6, 10], "grid, two rings: the corner")
+    var hop: List[Float32] = [1, 2, 1, 2, 2]
+    for e in range(5):  # small-loop: row 0's ring numbers
+        require(two.dist_data[Int(two.dist_indptr[0]) + e] == hop[e], "grid, two rings: the corner's ring numbers")
+    var diag = graph(sq, SP_SOURCE_KNN, k=4, grid=True, n_rings=2, set_diag=True)
+    expect_row(diag, 0, [0, 1, 2, 5, 6, 10], "grid, two rings, set_diag")
+    require(len(row_of(diag, 0, True)) == 5, "grid: the distances keep no diagonal")
+    # the Delaunay base on a 3 x 3 array (its four-neighbour subdivision), two rings
+    var s3 = List[Float32]()
+    for y in range(3):  # small-loop: rows
+        for x in range(3):  # small-loop: columns
+            s3.append(Float32(x))
+            s3.append(Float32(y))
+    var dt = graph(s3, SP_SOURCE_DELAUNAY, grid=True, n_rings=2)
+    expect_row(dt, 4, [0, 1, 2, 3, 5, 6, 7, 8], "grid on the Delaunay base, two rings")
+    expect_row(dt, 0, [1, 2, 3, 4, 6], "grid on the Delaunay base, two rings: the corner")
+
+
+def test_cosine_hand_checked() raises:
+    # the line 0, 1, 3, 7 with k = 1: rows {1}, {0}, {1}, {2}; rows 0 and 2 share column 1
+    var xy: List[Float32] = [0, 0, 1, 0, 3, 0, 7, 0]
+    var c = graph(xy, SP_SOURCE_KNN, k=1, transform=SP_TRANSFORM_COSINE)
+    expect_row(c, 0, [0, 2], "cosine")
+    expect_row(c, 1, [1], "cosine")
+    expect_row(c, 2, [0, 2], "cosine")
+    expect_row(c, 3, [3], "cosine")
+    for e in range(c.conn_nnz):  # small-loop: six weights
+        require(c.conn_data[e] == Float32(1), "cosine: every shared column of one-entry rows weighs 1")
+    require(c.dist_nnz == 4 and Int(c.dist_indices[0]) == 1, "cosine: the distances are not transformed")
+    # with the diagonal: rows {0, 1}, {0, 1}, {1, 2}, {2, 3}; (0, 1) share 2 of 2 and 2: 1; (0, 2), (1, 2),
+    # (2, 3) share one: 1 / 2
+    var d = graph(xy, SP_SOURCE_KNN, k=1, set_diag=True, transform=SP_TRANSFORM_COSINE)
+    expect_row(d, 0, [0, 1, 2], "cosine, set_diag")
+    expect_row(d, 3, [2, 3], "cosine, set_diag")
+    var w0: List[Float32] = [1, 1, 0.5]
+    for e in range(3):  # small-loop: row 0's weights
+        require(d.conn_data[Int(d.conn_indptr[0]) + e] == w0[e], "cosine, set_diag: row 0's weights")
+    require(d.conn_data[Int(d.conn_indptr[3])] == Float32(0.5), "cosine, set_diag: (3, 2)")
 
 
 def main() raises:
