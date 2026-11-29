@@ -465,7 +465,8 @@
   "_mojolearn_x_fft",
   "_mojolearn_nlme",
   "_mojolearn_x_pmx",
-  "_mojolearn_x_survival"
+  "_mojolearn_x_survival",
+  "_mojolearn_x_image"
  ],
  "darwin_metal1_suffix": "_m1"
 }
