@@ -27,11 +27,11 @@ from image.resample_body import (
     img_add, img_mul, img_pad_value, img_prefilter_line, img_line_base, img_axis_stride, img_gather_point,
     img_vote_point, img_correlate_point, img_pil_coeffs, img_pass_point, img_area_point,
     img_min_step, img_max_step, img_clip_value, img_clip_bounds, img_nan, img_pil_support, img_group_count,
-    img_group_of, img_group_flat, img_label_ok, img_onehot_value, img_label_pick,
+    img_group_of, img_group_flat, img_label_ok, img_onehot_value, img_label_pick, img_reduce_point,
 )
 from image.image_plan import (
     ImgStage, img_stage, img_dims, img_count, img_check_rank, img_gauss_weights, img_gauss_radius, img_pil_ksize,
-    img_label_stack_stage, img_label_count, img_label_chunk,
+    img_label_stack_stage, img_label_count, img_label_chunk, RW_RED, RW_FAC, RW_START, RW_STOP,
     ZW_RANK, ZW_MODE, ZW_RULE, ZW_PREFILTER, ZW_CLIP, ZW_PRESERVE, ZW_FMODE, ZW_STAGES, ZW_MODE2, ZW_GROUPS, ZW_IN, ZW_MID,
     ZW_OUT, ZW_ORD1, ZW_ORD2, ZF_CVAL, ZF_IN_SCALE, ZF_IN_OFFSET, ZF_SIGMA,
     MW_RANK, MW_MODE, MW_ORDER, MW_PREFILTER, MW_POINTS, MW_IN, SW_RANK, SW_MODE, SW_ORDER, SW_AXES, SW_IN,
@@ -109,6 +109,13 @@ def img_label_scan_kernel(src: ImgF32Ptr, b: ImgF32Ptr, n_in: Int32):
         return
     if not img_label_ok(src[t]):
         b[2] = Float32(1)
+
+
+def img_reduce_kernel(src: ImgF32Ptr, dst: ImgF32Ptr, pi: ImgI32Ptr, n_out_in: Int32):
+    var t = _gid()
+    if t >= Int(n_out_in):
+        return
+    dst[t] = img_reduce_point(src, pi, t)
 
 
 def img_onehot_kernel(src: ImgF32Ptr, stack: ImgF32Ptr, n_in_in: Int32, first: Float32, n_in: Int32):
@@ -512,9 +519,52 @@ def image_pil_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     img_check_rank(rank)
     var in_d = img_dims(p, PW_IN, rank, "input")
     var out_d = img_dims(p, PW_OUT, rank, "output")
+    var cap = _pass_max(rank, in_d, out_d)
+    var n_in = img_count(in_d, rank)
+    var ctx = process_ctx[IMG_CTX_SLOT]()
+    # the input into the first `n_in` words of a buffer as large as the largest pass (one copy, drained inside)
+    var buf0 = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, cap)
+    _pil_passes_device(ctx, buf0, rank, in_d, out_d, cap, p, f, a[1])
+    _ = buf0^
+
+
+def image_pil_reduced_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 7 (lane ref-gaps-2): Pillow's resize with `reducing_gap` (PIL/Image.py:2422-2440): `reduce` by
+    the integer factors over the reduce box (one launch, image/resample_body.mojo `img_reduce_point`), then the
+    pil passes of operation 4 over the reduced array with the box in its coordinates."""
+    var rank = p[PW_RANK]
+    img_check_rank(rank)
+    var in_d = img_dims(p, PW_IN, rank, "input")
+    var red_d = img_dims(p, RW_RED, rank, "reduced")
+    var out_d = img_dims(p, PW_OUT, rank, "output")
+    var rpi = _pass_plan(rank, in_d, red_d)
+    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+        rpi[IW_ORD + ax] = Int32(p[RW_FAC + ax])
+        rpi[IW_CDIM + ax] = Int32(p[RW_START + ax])
+        rpi[IW_ACT + ax] = Int32(p[RW_STOP + ax])
+    var cap = _pass_max(rank, red_d, out_d)
+    var n_in = img_count(in_d, rank)
+    var n_red = img_count(red_d, rank)
+    var ctx = process_ctx[IMG_CTX_SLOT]()
+    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, n_in)
+    var rpib = _up_i32(ctx, rpi)
+    var buf0 = ctx.enqueue_create_buffer[DType.float32](cap)
+    ctx.enqueue_function[img_reduce_kernel](
+        x.unsafe_ptr(), buf0.unsafe_ptr(), rpib.unsafe_ptr(), Int32(n_red), grid_dim=(_grid(n_red), 1, 1),
+        block_dim=(IMG_TPB, 1, 1))
+    ctx.synchronize()
+    _ = rpib^  # read by the reduce above; drained
+    _ = x^
+    _pil_passes_device(ctx, buf0, rank, red_d, out_d, cap, p, f, a[1])
+    _ = buf0^
+
+
+def _pil_passes_device(ctx: DeviceContext, mut buf0: DeviceBuffer[DType.float32], rank: Int, in_d: List[Int],
+                       out_d: List[Int], cap: Int, p: List[Int], f: List[Float64], dst: Int) raises:
+    """The pil passes over `buf0` (its first img_count(in_d) words, `cap` words long) into the caller's output
+    `dst`: operation 4's body, shared with operation 7."""
     var kind = p[PW_FILTER]
     var pi = _pass_plan(rank, in_d, out_d)
-    var cap = _pass_max(rank, in_d, out_d)
     var kmax = 1
     var omax = 1
     for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
@@ -523,10 +573,6 @@ def image_pil_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
                                                                       Float32(f[PF_BOX1 + ax]), img_pil_support(kind))
             kmax = max(kmax, out_d[ax] * ks)
             omax = max(omax, out_d[ax])
-    var n_in = img_count(in_d, rank)
-    var ctx = process_ctx[IMG_CTX_SLOT]()
-    # the input into the first `n_in` words of a buffer as large as the largest pass (one copy, drained inside)
-    var buf0 = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, cap)
     var buf1 = ctx.enqueue_create_buffer[DType.float32](cap)
     var bounds = ctx.enqueue_create_buffer[DType.int32](2 * omax)
     var kk = ctx.enqueue_create_buffer[DType.float32](kmax)
@@ -556,14 +602,13 @@ def image_pil_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     ctx.synchronize()
     var n_out = img_count(out_d, rank)
     if in1:
-        _download(ctx, buf1, n_out, a[1])
+        _download(ctx, buf1, n_out, dst)
     else:
-        _download(ctx, buf0, n_out, a[1])
+        _download(ctx, buf0, n_out, dst)
     _ = pib^
     _ = kk^
     _ = bounds^
     _ = buf1^
-    _ = buf0^
 
 
 def _pass_count_host(axis: Int, rank: Int, in_d: List[Int], out_d: List[Int]) -> Int:

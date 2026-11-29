@@ -18,15 +18,15 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from image.resample_body import (
     ImgF32Ptr, ImgI32Ptr, IMG_MAX_RANK, IMG_RULE_GRID, IMG_RULE_COORDS, IMG_MODE_NEAREST, IMG_PIL_NEAREST,
-    IW_RANK, IW_IN, IW_OUT, IW_CDIM, IW_PIL, IW_ORD, IW_LEN,
+    IW_RANK, IW_IN, IW_OUT, IW_CDIM, IW_PIL, IW_ORD, IW_ACT, IW_LEN,
     img_add, img_mul, img_pad_value, img_prefilter_line, img_line_base, img_axis_stride, img_gather_point,
     img_vote_point, img_correlate_point, img_pil_coeffs, img_pass_point, img_area_point,
     img_min_step, img_max_step, img_clip_value, img_clip_bounds, img_nan, img_pil_support, img_group_count,
-    img_group_of, img_group_flat, img_label_ok, img_onehot_value, img_label_pick,
+    img_group_of, img_group_flat, img_label_ok, img_onehot_value, img_label_pick, img_reduce_point,
 )
 from image.image_plan import (
     ImgStage, img_stage, img_dims, img_count, img_check_rank, img_gauss_weights, img_gauss_radius, img_pil_ksize,
-    img_label_stack_stage, img_label_count, img_label_chunk,
+    img_label_stack_stage, img_label_count, img_label_chunk, RW_RED, RW_FAC, RW_START, RW_STOP,
     ZW_RANK, ZW_MODE, ZW_RULE, ZW_PREFILTER, ZW_CLIP, ZW_PRESERVE, ZW_FMODE, ZW_STAGES, ZW_MODE2, ZW_GROUPS, ZW_IN,
     ZW_MID,
     ZW_OUT, ZW_ORD1, ZW_ORD2, ZF_CVAL, ZF_IN_SCALE, ZF_IN_OFFSET, ZF_SIGMA,
@@ -390,14 +390,55 @@ def image_pil_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     img_check_rank(rank)
     var in_d = img_dims(p, PW_IN, rank, "input")
     var out_d = img_dims(p, PW_OUT, rank, "output")
-    var kind = p[PW_FILTER]
-    var pi = _pass_plan(rank, in_d, out_d)
     var cap = _pass_max(rank, in_d, out_d)
     var n_in = img_count(in_d, rank)
     var buf0 = List[Float32](unsafe_uninit_length=cap)
-    var buf1 = List[Float32](unsafe_uninit_length=cap)
     if n_in > 0:
         memcpy(dest=buf0.unsafe_ptr(), src=_f(a[0]), count=n_in)
+    _pil_passes_host(buf0, rank, in_d, out_d, cap, p, f, a[1])
+    _ = len(buf0)
+
+
+def _reduce_host(src: Int, dst: Int, pi: Int, n: Int, block: Int):
+    var tasks = _tasks(n, block)
+    var chunk = ceildiv(max(n, 1), tasks)
+
+    def task(u: Int) {imm src, imm dst, imm pi, imm n, imm chunk}:
+        var d = _f(dst)
+        for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's reduced elements)
+            d[t] = img_reduce_point(_f(src), _i(pi), t)
+
+    host_parallelize(task, tasks)
+
+
+def image_pil_reduced_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 7 on the host column (image_pil_reduced_device's steps)."""
+    var rank = p[PW_RANK]
+    img_check_rank(rank)
+    var in_d = img_dims(p, PW_IN, rank, "input")
+    var red_d = img_dims(p, RW_RED, rank, "reduced")
+    var out_d = img_dims(p, PW_OUT, rank, "output")
+    var rpi = _pass_plan(rank, in_d, red_d)
+    var block = 1
+    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+        rpi[IW_ORD + ax] = Int32(p[RW_FAC + ax])
+        rpi[IW_CDIM + ax] = Int32(p[RW_START + ax])
+        rpi[IW_ACT + ax] = Int32(p[RW_STOP + ax])
+        block *= max(p[RW_FAC + ax], 1)
+    var cap = _pass_max(rank, red_d, out_d)
+    var buf0 = List[Float32](unsafe_uninit_length=cap)
+    _reduce_host(a[0], _addr_f(buf0), _addr_i(rpi), img_count(red_d, rank), block)
+    _pil_passes_host(buf0, rank, red_d, out_d, cap, p, f, a[1])
+    _ = len(rpi)
+    _ = len(buf0)
+
+
+def _pil_passes_host(mut buf0: List[Float32], rank: Int, in_d: List[Int], out_d: List[Int], cap: Int, p: List[Int],
+                     f: List[Float64], dst: Int) raises:
+    """`_pil_passes_device` on the host: the pil passes over `buf0` into the caller's output `dst`."""
+    var kind = p[PW_FILTER]
+    var pi = _pass_plan(rank, in_d, out_d)
+    var buf1 = List[Float32](unsafe_uninit_length=cap)
     var in1 = False
     var ax = rank - 1
     while ax >= 0:  # driver-loop: over the resized axes, last first (at most IMG_MAX_RANK)
@@ -419,10 +460,9 @@ def image_pil_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
             _ = len(kk)
         ax -= 1
     var n_out = img_count(out_d, rank)
-    memcpy(dest=_f(a[1]), src=_f(_addr_f(buf1) if in1 else _addr_f(buf0)), count=n_out)
+    memcpy(dest=_f(dst), src=_f(_addr_f(buf1) if in1 else _addr_f(buf0)), count=n_out)
     _ = len(pi)
     _ = len(buf1)
-    _ = len(buf0)
 
 
 def image_area_host(a: List[Int], p: List[Int], f: List[Float64]) raises:

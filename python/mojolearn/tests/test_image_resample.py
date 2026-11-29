@@ -162,6 +162,54 @@ def test_resample_to_spacing_shapes_and_labels():
     np.testing.assert_array_equal(same, vol)
 
 
+def test_label_splines_follow_nnunet():
+    # nnU-Net's resize_segmentation at order 3: per-label one-hot masks, largest label reaching 0.5, else 0. A
+    # half-plane stays a half-plane (each mask's spline crosses 0.5 at the edge); the labels stay labels.
+    seg = np.zeros((1, 6, 10, 10), np.float32)
+    seg[:, :, 5:, :] = 2
+    seg[:, :, :2, :] = 1
+    lab = _a(image.resample_to_spacing(seg, (1.0, 1.0, 1.0), (1.0, 0.5, 0.5), is_seg=True, order=3,
+                                       channel_axis=0))
+    assert lab.shape == (1, 6, 20, 20)
+    assert set(np.unique(lab)) <= {0.0, 1.0, 2.0}
+    np.testing.assert_array_equal(lab[:, :, 12:, :], 2.0)
+    np.testing.assert_array_equal(lab[:, :, :2, :], 1.0)
+    # a constant label map is that label everywhere, at every order, together and separate-z
+    one = np.full((1, 3, 6, 6), 4, np.int32)
+    for order, order_z in ((2, 0), (5, 3), (3, 1)):
+        out = _a(image.resample_to_spacing(one, (4.0, 1.0, 1.0), (1.0, 0.7, 0.7), is_seg=True, order=order,
+                                           order_z=order_z, channel_axis=0))
+        np.testing.assert_array_equal(out, 4.0)
+    # negative labels and a gap between labels are labels too
+    neg = np.zeros((5, 8), np.float32)
+    neg[:, :3] = -2
+    neg[:, 6:] = 7
+    out = _a(image.resample_to_spacing(neg, (1.0, 1.0), (1.0, 0.5), is_seg=True, order=4))
+    assert set(np.unique(out)) <= {-2.0, 0.0, 7.0}
+    np.testing.assert_array_equal(out[:, :4], -2.0)
+    np.testing.assert_array_equal(out[:, 13:], 7.0)
+
+
+def test_pil_reducing_gap():
+    rng = np.random.default_rng(5)
+    x = rng.random((40, 36)).astype(np.float32)
+    plain = _a(image.resize(x, (5, 4), convention="pil", resample="bilinear"))
+    two = _a(image.resize(x, (5, 4), convention="pil", resample="bilinear", reducing_gap=2.0))
+    assert two.shape == (5, 4)
+    # a two-step resize is close to, not equal to, the one-step one (Pillow's documented trade)
+    assert np.abs(two - plain).max() < 0.1
+    # a gap too large to reduce anything is the one-step resize itself
+    np.testing.assert_array_equal(_a(image.resize(x, (5, 4), convention="pil", resample="bilinear",
+                                                  reducing_gap=100.0)), plain)
+    # 'nearest' never reduces
+    np.testing.assert_array_equal(_a(image.resize(x, (5, 4), convention="pil", resample="nearest", reducing_gap=2.0)),
+                                  _a(image.resize(x, (5, 4), convention="pil", resample="nearest")))
+    # box filter, factors 4 x 4 with the box the whole image: the reduce of a constant is the constant
+    c = np.full((16, 16), 3.5, np.float32)
+    np.testing.assert_allclose(_a(image.resize(c, (2, 2), convention="pil", resample="box", reducing_gap=2.0)), 3.5,
+                               rtol=1e-6)
+
+
 # ---------------------------------------------------------------- refusals
 
 
@@ -173,7 +221,8 @@ def test_resample_to_spacing_shapes_and_labels():
     (lambda: image.resize(np.zeros((4, 4)), (2, 2), mode="bogus"), ValueError),
     (lambda: image.resize(np.zeros((4, 4)), (2, 2), convention="cv2"), ValueError),
     (lambda: image.resize(np.zeros((4, 4)), (2, 2), convention="pil", order=1), ValueError),
-    (lambda: image.resize(np.zeros((4, 4)), (2, 2), convention="pil", reducing_gap=2.0), ValueError),
+    (lambda: image.resize(np.zeros((4, 4)), (2, 2), convention="pil", reducing_gap=0.5), ValueError),
+    (lambda: image.resize(np.zeros((4, 4)), (2, 2), reducing_gap=2.0), ValueError),
     (lambda: image.resize(np.zeros((4, 4)), (2, 2), resample="bilinear"), ValueError),
     (lambda: image.resize(np.zeros((4, 4)), (2, 2), anti_aliasing=True, anti_aliasing_sigma=-1), ValueError),
     (lambda: image.resize(np.zeros((0, 4)), (2, 2)), ValueError),
@@ -185,7 +234,12 @@ def test_resample_to_spacing_shapes_and_labels():
     (lambda: image.spline_filter(np.zeros(4), order=1), RuntimeError),
     (lambda: image.spline_filter1d(np.zeros(4), axis=3), ValueError),
     (lambda: image.resample_to_spacing(np.zeros((4, 4, 4)), (1, 1), (1, 1, 1)), RuntimeError),
-    (lambda: image.resample_to_spacing(np.zeros((4, 4, 4)), (1, 1, 1), (2, 2, 2), is_seg=True, order=3), ValueError),
+    (lambda: image.resample_to_spacing(np.zeros((4, 4, 4)), (1, 1, 1), (2, 2, 2), is_seg=True, order=6), ValueError),
+    # the label splines' own refusals come from the kernel's scan (non-integer labels; more than 65536 values)
+    (lambda: image.resample_to_spacing(np.full((4, 4, 4), 0.5), (1, 1, 1), (2, 2, 2), is_seg=True, order=3),
+     (ValueError, RuntimeError)),
+    (lambda: image.resample_to_spacing(np.array([[[0.0, 1e6]]]), (1, 1, 1), (1, 0.5, 0.5), is_seg=True, order=2),
+     (ValueError, RuntimeError)),
     (lambda: image.resize(np.zeros((4, 4)), (2, 2), device="tpu"), ValueError),
 ])
 def test_refusals(call, exc):

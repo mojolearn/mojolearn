@@ -12,12 +12,12 @@ from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from image.image_plan import (
     IMAGE_NATIVE_ABI_NAME, IMG_OP_NUMERIC_MODE, IMG_OP_ZOOM, IMG_OP_MAP_COORDINATES, IMG_OP_SPLINE_FILTER,
-    IMG_OP_PIL, IMG_OP_AREA,
+    IMG_OP_PIL, IMG_OP_AREA, IMG_OP_LABELS,
 )
 from image.image_words import image_native_words, IMAGE_NATIVE_MAX_FLOATS
 from image.resample_device import (
     image_zoom_device, image_map_coordinates_device, image_spline_filter_device, image_pil_device,
-    image_area_device, image_labels_device,
+    image_area_device, image_labels_device, image_pil_reduced_device,
 )
 
 
@@ -37,8 +37,10 @@ def image_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]
         image_pil_device(a, p, f)
     elif op == IMG_OP_AREA:
         image_area_device(a, p, f)
-    else:
+    elif op == IMG_OP_LABELS:
         image_labels_device(a, p, f)
+    else:
+        image_pil_reduced_device(a, p, f)  # IMG_OP_PIL_REDUCED, after every older operation (lane ref-gaps-2)
     return 0
 
 

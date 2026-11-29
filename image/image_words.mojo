@@ -4,7 +4,7 @@
 the device table (image/image_native.mojo) and the host one (image/host/image_native.mojo). No GPU import."""
 from image.image_plan import (
     IMG_OP_ZOOM, IMG_OP_MAP_COORDINATES, IMG_OP_SPLINE_FILTER, IMG_OP_PIL, IMG_OP_AREA, IMG_OP_LABELS,
-    ZW_LEN, ZF_LEN, MW_LEN, SW_LEN, PW_LEN, PF_LEN, AW_LEN, LW_LEN,
+    IMG_OP_PIL_REDUCED, ZW_LEN, ZF_LEN, MW_LEN, SW_LEN, PW_LEN, PF_LEN, AW_LEN, LW_LEN, RW_LEN,
 )
 
 #: The most Float64 scalars one operation carries (Pillow's two box corners per axis).
@@ -40,6 +40,10 @@ def image_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) ra
         na = 2
         np = LW_LEN
         nf = 0
+    elif op == IMG_OP_PIL_REDUCED:
+        na = 2
+        np = RW_LEN
+        nf = PF_LEN
     else:
         raise Error("image native ABI: unknown operation " + String(op))
     if len(a) != na or len(p) != np or len(f) != nf:

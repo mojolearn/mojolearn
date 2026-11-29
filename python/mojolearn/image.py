@@ -105,8 +105,10 @@ def resize(image, output_shape, order=None, mode="reflect", cval=0.0, clip=True,
     box : sequence of float, optional
         The source region (``'pil'`` only): ``(left, upper, right, lower)`` for a 2-D image, else one
         ``(start, stop)`` pair per resized axis, flattened. Default: the whole image.
-    reducing_gap : None
-        Pillow's reduce-first step is not offered; only None is accepted.
+    reducing_gap : float, optional
+        Pillow's two-step resize (``'pil'`` only, ignored for ``'nearest'``): each resized axis is first reduced by
+        the integer factor ``int(extent / size / reducing_gap)`` (block means, as Pillow's ``Image.reduce``) when
+        any factor exceeds 1, then resized with the filter. Must be 1.0 or greater. Default None: one step.
     numeric_mode : {'identical', 'fast'}, optional
         The numeric tier; None uses the package default.
     device : {None, 'gpu', 'cpu'}, default None
@@ -328,8 +330,10 @@ def resample_to_spacing(data, current_spacing, new_spacing, *, is_seg=False, ord
     ``order_z`` (mode ``'nearest'``). Otherwise every axis is resampled together with ``order``. Images are
     interpolated as ``skimage.transform.resize`` with ``mode='edge'``, no anti-aliasing and the output clipped to
     each channel's (and, separately resampled, each slice's) range; with ``is_seg=True`` the values are labels:
-    each output takes the largest label whose interpolated one-hot weight reaches one half (order 1), or the
-    nearest label (order 0).
+    each label's one-hot mask is resampled with the order's spline and each output takes the largest label whose
+    resampled mask reaches one half (above one half along a separately resampled axis), else 0; order 0 takes the
+    nearest label. Labels at order 2 to 5 must be integers below 2**24 in magnitude, at most 65536 values from the
+    smallest to the largest.
 
     Parameters
     ----------
@@ -340,7 +344,7 @@ def resample_to_spacing(data, current_spacing, new_spacing, *, is_seg=False, ord
     is_seg : bool, default False
         The values are segmentation labels.
     order : int, default 3
-        The interpolation order (0 to 5 for images, 0 or 1 for labels).
+        The interpolation order, 0 to 5, for images and labels alike.
     order_z : int, default 0
         The order along a separately resampled axis.
     force_separate_z : bool, optional
@@ -367,6 +371,9 @@ def resample_to_spacing(data, current_spacing, new_spacing, *, is_seg=False, ord
     >>> out = mojolearn.image.resample_to_spacing(ct, (5.0, 0.8, 0.8), (1.0, 1.0, 1.0), channel_axis=0)
     >>> out.shape
     (1, 200, 51, 51)
+    >>> seg = np.random.default_rng(0).integers(0, 3, (1, 40, 64, 64))
+    >>> lab = mojolearn.image.resample_to_spacing(seg, (5.0, 0.8, 0.8), (1.0, 1.0, 1.0), is_seg=True, order=3,
+    ...                                           order_z=1, channel_axis=0)
     """
     return _DOOR(7, (None, data, current_spacing, new_spacing, is_seg, order, order_z, force_separate_z,
                      separate_z_anisotropy_threshold, channel_axis, numeric_mode, device), _CONTEXT)
