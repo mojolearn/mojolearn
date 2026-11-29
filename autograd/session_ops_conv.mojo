@@ -24,16 +24,15 @@
 # session's rules already own; 133..134 record NNC_TAG_CONV_TRANSPOSE, answered by LayerRules (NnConvRules) once
 # the session's layer_nodes flag is set. No new kernel: the launches are the forward functions' own.
 #
-# conv_transpose3d is NOT exposed: nn_conv_transpose2d's host path is rank-4 only and its output body
-# (autograd/nn_conv_ops.mojo op_nnc_ct_out) indexes the bias channel over H W, not D H W; a 3-D transposed
-# convolution needs a depth-aware output body (docs/plans/SESSION_OPS_PARITY.md).
+#   135 conv_transpose3d   nn_conv_transpose3d (lane nn-layers-3d's depth-aware body, op_nnc_ct3_out), recorded by
+#                          the ONNX importer (lane onnx-ops-3); ops.Session's door does not name it yet
 #
 # Host work here is shape metadata and admission, once per recorded node: no loop over data.
 from autograd.tape import Tape, Tensor
 from autograd.rankn_api import rn_as_shape, rn_shape
 from autograd.rankn_conv import rankn_conv1d, _rankn_conv
 from autograd.nn_conv3d import rankn_conv3d, Dhw
-from autograd.nn_conv import nn_conv_transpose1d, nn_conv_transpose2d
+from autograd.nn_conv import nn_conv_transpose1d, nn_conv_transpose2d, nn_conv_transpose3d
 from sequence.exec_trait import Exec
 
 comptime OPS_CONV1D = 130
@@ -41,6 +40,7 @@ comptime OPS_CONV2D_ND = 131
 comptime OPS_CONV3D = 132
 comptime OPS_CONV_TRANSPOSE1D = 133
 comptime OPS_CONV_TRANSPOSE2D = 134
+comptime OPS_CONV_TRANSPOSE3D = 135  # lane onnx-ops-3: nn_conv_transpose3d (lane nn-layers-3d's body)
 
 
 def session_conv_name(code: Int) -> String:
@@ -55,6 +55,8 @@ def session_conv_name(code: Int) -> String:
         return "conv_transpose1d"
     if code == OPS_CONV_TRANSPOSE2D:
         return "conv_transpose2d"
+    if code == OPS_CONV_TRANSPOSE3D:
+        return "conv_transpose3d"
     return "op_" + String(code)
 
 
@@ -64,13 +66,14 @@ def session_conv_axes(code: Int) -> Int:
         return 1
     if code == OPS_CONV2D_ND or code == OPS_CONV_TRANSPOSE2D:
         return 2
-    if code == OPS_CONV3D:
+    if code == OPS_CONV3D or code == OPS_CONV_TRANSPOSE3D:
         return 3
     return 0
 
 
 def session_conv_transposed(code: Int) -> Bool:
-    return code == OPS_CONV_TRANSPOSE1D or code == OPS_CONV_TRANSPOSE2D
+    # 133..135 (one compare: the transposed codes are the last three of the file)
+    return code >= OPS_CONV_TRANSPOSE1D and code <= OPS_CONV_TRANSPOSE3D
 
 
 def session_conv_word_count(code: Int) -> Int:
@@ -139,8 +142,12 @@ def session_conv_forward[E: Exec](
         var bias = _bias(tape, ex, x, tape.dim(x[1], 1) * groups, what)
         if code == OPS_CONV_TRANSPOSE1D:
             return nn_conv_transpose1d(tape, ex, x[0], x[1], bias, ints[0], ints[1], ints[2], ints[3], groups)
-        return nn_conv_transpose2d(tape, ex, x[0], x[1], bias, ints[0], ints[1], ints[2], ints[3], ints[4],
-                                   ints[5], ints[6], ints[7], groups)
+        if code == OPS_CONV_TRANSPOSE2D:
+            return nn_conv_transpose2d(tape, ex, x[0], x[1], bias, ints[0], ints[1], ints[2], ints[3], ints[4],
+                                       ints[5], ints[6], ints[7], groups)
+        # lane onnx-ops-3: words [stride * 3, padding * 3, output_padding * 3, dilation * 3, groups]
+        return nn_conv_transpose3d(tape, ex, x[0], x[1], bias, ints[0], ints[1], ints[2], ints[3], ints[4], ints[5],
+                                   ints[6], ints[7], ints[8], ints[9], ints[10], ints[11], groups)
     # weight (out_channels, C // groups, k...)
     var oc = tape.dim(x[1], 0)
     if c_in % groups != 0 or oc % groups != 0 or tape.dim(x[1], 1) * groups != c_in:
