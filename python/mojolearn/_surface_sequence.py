@@ -177,6 +177,9 @@ FAMILIES = (
                         # nn-3d-infer begin (tools/identity_lanes/nn_3d_infer.py)
                         "ops-flip",
                         # nn-3d-infer end
+                        # fft-2 begin: the spectral family and AFNO2D (tools/identity_lanes/spectral_ops.py)
+                        "ops-spectral",
+                        # fft-2 end
                         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -417,6 +420,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
     "ops-select-reduce": "Session: topk, gather, logsumexp, sequence_mask, checkpoint (recompute equals plain)",  # lane w3i11-endpoints
     "ops-special-count": "Session: lgamma, digamma, randn_like, nb / zinb / poisson log-likelihoods, Program.fit",  # lane scvi-1
     "ops-flip": "Session: flip of a permuted view and its gradient",  # nn-3d-infer
+    "ops-spectral": "Session: fft, ifft, rfft, irfft (n-d), afno2d, forward and gradients, Program.fit",  # lane fft-2
     "ops-public-tensor-math": "Session tensor arithmetic, gradients, optimizer state and weight loading",
     "ops-public-control-graph": "Program and ImportedProgram conditionals, loops and checkpointed owners",
     "ops-layer-activations": "Session: prelu, mish",
@@ -530,6 +534,7 @@ PUBLIC_PENDING_LANES = {
     "ops-select-reduce": "no reference",  # lane w3i11-endpoints
     "ops-special-count": "no reference",  # lane scvi-1
     "ops-flip": "no reference",  # nn-3d-infer
+    "ops-spectral": "no reference",  # lane fft-2
     "ops-public-tensor-math": "no reference",
     "ops-public-control-graph": "no reference",
     "ops-layer-activations": "no reference",
