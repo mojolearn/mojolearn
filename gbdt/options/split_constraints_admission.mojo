@@ -2,10 +2,12 @@
 """Which fits may carry split constraints (monotone_constraints,
 interaction_constraints, reg_alpha, max_delta_step), decided once per fit.
 
-One body for the device fit (`gbdt/methods/doc_parallel_boosting.mojo::
-fit_with_test`) and the CPU fit (`gbdt/host/gbdt_oracle_depthwise.mojo::
-_ns_fit_core`), so both columns refuse the same fits with the same words.
-GPU-free. Called only when a fit passes a `TSplitConstraints`.
+The device fit's admission (`gbdt/methods/doc_parallel_boosting.mojo::
+fit_with_test`). The CPU fit (`gbdt/host/gbdt_oracle_depthwise.mojo::
+_ns_fit_core`) restates the same rules with the same words in its own
+option values (`GBDT_OBJ_*`, `GBDT_LEAF_*`), which this module does not
+import; a rule changed here is changed there. No launch, no device state.
+Called only when a fit passes a `TSplitConstraints`.
 """
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
