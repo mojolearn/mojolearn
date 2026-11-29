@@ -119,7 +119,24 @@ comptime NB_FOLD_TEST_JS = 2
 # column only (the CPU column refuses it with the other device-resident ids). Callers: the doublet detector's
 # device fit (x_prep/scrublet_device.mojo); the neighbors family's lanes select it.
 comptime NB_OP_SEARCH_DEVICE = 15
-comptime NB_OPERATION_COUNT = 16
+#   RADIUS_CLASSIFY    a: row starts (int32 [nq + 1]), ids (int64 [nnz]), distances (float32 [nnz]), codes (int32
+#                         [n_outputs * n_index], the fit-time class index of each training row), labels (int32
+#                         [nq * n_outputs]), proba (float32 blocks), counts (int32 [nq]), class values (int32, every
+#                         output's), outlier values (int32 [n_outputs])
+#                      p: n_index, n_queries, nnz, n_outputs, want_proba, weighted, skip_self, has_outlier, then
+#                         n_classes per output, then outlier column per output (-1: not a class)
+#                      f: (none)                    -> 0
+#   RADIUS_REGRESS     a: row starts, ids, distances, targets (float32 [n_outputs * n_index]), out (float32
+#                         [nq * n_outputs]), counts (int32 [nq])
+#                      p: n_index, n_queries, nnz, n_outputs, weighted, skip_self
+#                      f: (none)                    -> 0
+# Lane radius-est-1 (2026-11-29): RadiusNeighborsClassifier / RadiusNeighborsRegressor over the CSR of the radius
+# search the caller ran (neighbors/radius_vote.mojo), on both columns. Tested after every older id.
+comptime NB_OP_RADIUS_CLASSIFY = 16
+comptime NB_OP_RADIUS_REGRESS = 17
+comptime NB_OPERATION_COUNT = 18
+#: The fixed p words before the radius classifier's per-output words.
+comptime NB_RADIUS_CLASSIFY_FIXED = 8
 #: The fixed p words before the classifier's class counts.
 comptime NB_CLASSIFY_FIXED = 9
 comptime NB_CLASSIFY_RESIDENT_FIXED = 14
@@ -232,6 +249,18 @@ def nb_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         # lane sc-scrublet-2: last in the chain, so no existing id pays for it
         want_a = 4
         want_p = 5
+        want_f = 0
+    elif operation == NB_OP_RADIUS_CLASSIFY:
+        # lane radius-est-1: after every older id
+        want_a = 9
+        want_p = -1
+        want_f = 0
+        if np < NB_RADIUS_CLASSIFY_FIXED or (np - NB_RADIUS_CLASSIFY_FIXED) % 2 != 0:
+            raise Error("neighbors ops: radius classify needs " + String(NB_RADIUS_CLASSIFY_FIXED)
+                        + " words and two per output")
+    elif operation == NB_OP_RADIUS_REGRESS:
+        want_a = 6
+        want_p = 6
         want_f = 0
     else:
         raise Error("neighbors ops: unknown operation " + String(operation))

@@ -27,8 +27,8 @@ lowest class wins a tie), the same row-level zero-distance replacement and
 the same two weight refusals (DEVIATIONS 554/555 as flags). The k-NN
 kernels are left byte for byte as they are.
 
-One row per thread on the device, one row per loop step in a task of the
-host column (rows split across every core, `host_parallelize`): the
+One row per thread on the device (neighbors/radius_vote_device.mojo), one
+row per loop step in a task of the host column (rows split across every core, `host_parallelize`): the
 `@always_inline` row bodies below are called by both, so the host column is
 the device's statements and the bits are the same on every column.
 
@@ -41,12 +41,12 @@ Layouts (all row-major, one CSR per call):
 `skip_self` 1: a neighbour whose id equals its query row is left out (X=None).
 """
 from std.memory import bitcast
-from max.gpu import block_dim, block_idx, thread_idx
-from max.gpu.host import DeviceBuffer, DeviceContext
-
 from checks.numerics import ftz, identical_div
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.native_descriptor_call import native_descriptor_call
+from core.neighbors_entry_table import NB_OP_RADIUS_CLASSIFY, NB_OP_RADIUS_REGRESS, NB_RADIUS_CLASSIFY_FIXED
 
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 comptime _I64P = MutPointer[Int64, MutAnyOrigin]
@@ -219,52 +219,6 @@ def rn_regress_row(row: Int, starts: _I32P, ids: _I64P, targets: _F32P, targets_
     return kept
 
 
-# ------------------------------------------------------------------ device kernels
-
-
-def rn_weights_kernel(starts: _I32P, ids: _I64P, dist: _F32P, w: _F32P, flag: _I32P, nq: Int32, skip_self: Int32):
-    var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if row >= Int(nq):
-        return
-    var f = rn_weights_row(row, starts, ids, dist, w, Int(skip_self))
-    if f != 0:
-        flag.unsafe_store(0, f)
-
-
-def rn_tally_kernel(starts: _I32P, ids: _I64P, codes: _I32P, codes_offset: Int64, w: _F32P, weighted: Int32,
-                    skip_self: Int32, out: _F32P, out_offset: Int64, n_classes: Int32, outlier_col: Int32,
-                    counts: _I32P, write_counts: Int32, nq: Int32):
-    var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if row >= Int(nq):
-        return
-    var kept = rn_tally_row_i32(row, starts, ids, codes, Int(codes_offset), w, Int(weighted), Int(skip_self), out,
-                                Int(out_offset), Int(n_classes), Int(outlier_col))
-    if write_counts != 0:
-        counts.unsafe_store(row, Int32(kept))
-
-
-def rn_vote_kernel(proba: _F32P, out_offset: Int64, n_classes: Int32, uniq: _I32P, uniq_offset: Int32,
-                   has_outlier: Int32, outlier_value: Int32, labels: _I32P, n_outputs: Int32, output: Int32,
-                   nq: Int32):
-    var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if row >= Int(nq):
-        return
-    rn_vote_row(row, proba, Int(out_offset), Int(n_classes), uniq, Int(uniq_offset), Int(has_outlier),
-                outlier_value, labels, Int(n_outputs), Int(output))
-
-
-def rn_regress_kernel(starts: _I32P, ids: _I64P, targets: _F32P, targets_offset: Int64, w: _F32P, weighted: Int32,
-                      skip_self: Int32, out: _F32P, n_outputs: Int32, output: Int32, counts: _I32P,
-                      write_counts: Int32, nq: Int32):
-    var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if row >= Int(nq):
-        return
-    var kept = rn_regress_row(row, starts, ids, targets, Int(targets_offset), w, Int(weighted), Int(skip_self), out,
-                              Int(n_outputs), Int(output))
-    if write_counts != 0:
-        counts.unsafe_store(row, Int32(kept))
-
-
 # ------------------------------------------------------------------ requests
 
 
@@ -326,110 +280,6 @@ def rn_weight_refuse(flag: Int) raises:
         raise Error("knn weights='distance': every neighbour of a query row has 1/d that underflows float32, so "
                     "the row's normalizer is zero on an FTZ column and not on a denormal-honoring one "
                     "(DEVIATION 555)")
-
-
-# ------------------------------------------------------------------ device column
-
-
-def _grid(nq: Int) -> Int:
-    return (nq + RN_TPB - 1) // RN_TPB
-
-
-def radius_vote_device(ctx: DeviceContext, req: RnVoteRequest, classify: Bool) raises:
-    """The vote on the device: the CSR, the fit-time codes or targets and the
-    small class tables uploaded once, the weights launch (weights
-    'distance'), then per output (a driver loop over the model's outputs,
-    a few at most) one tally and one vote launch (classifier) or one average
-    launch (regressor) over every query row, and one download of the
-    answer. Synchronized before it returns."""
-    var nq = req.n_queries
-    if nq <= 0:
-        return
-    var nnz = max(req.nnz, 1)
-    var d_starts = ctx.enqueue_create_buffer[DType.int32](nq + 1)
-    var d_ids = ctx.enqueue_create_buffer[DType.int64](nnz)
-    var d_w = ctx.enqueue_create_buffer[DType.float32](nnz)
-    var d_counts = ctx.enqueue_create_buffer[DType.int32](nq)
-    var y_count = max(req.n_outputs * req.n_index, 1)
-    ctx.enqueue_copy(dst_buf=d_starts, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=req.starts))
-    if req.nnz > 0:
-        ctx.enqueue_copy(dst_buf=d_ids, src_ptr=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=req.ids))
-    if req.weighted and req.nnz > 0:
-        var d_dist = ctx.enqueue_create_buffer[DType.float32](nnz)
-        ctx.enqueue_copy(dst_buf=d_dist, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=req.dist))
-        var d_flag = ctx.enqueue_create_buffer[DType.int32](1)
-        ctx.enqueue_memset(d_flag, Int32(0))
-        ctx.enqueue_function[rn_weights_kernel](
-            d_starts.unsafe_ptr(), d_ids.unsafe_ptr(), d_dist.unsafe_ptr(), d_w.unsafe_ptr(), d_flag.unsafe_ptr(),
-            Int32(nq), Int32(1 if req.skip_self else 0), grid_dim=(_grid(nq), 1, 1), block_dim=(RN_TPB, 1, 1))
-        var h_flag = List[Int32](length=1, fill=Int32(0))
-        ctx.enqueue_copy(dst_ptr=h_flag.unsafe_ptr(), src_buf=d_flag)
-        ctx.synchronize()
-        var flag = Int(h_flag[0])
-        _ = h_flag^
-        _ = d_flag^
-        _ = d_dist^
-        rn_weight_refuse(flag)
-    var weighted = Int32(1 if req.weighted else 0)
-    var skip = Int32(1 if req.skip_self else 0)
-    if classify:
-        var total = 0
-        for j in range(req.n_outputs):  # driver-loop: over the model's outputs (class counts)
-            total += req.n_classes[j]
-        var d_codes = ctx.enqueue_create_buffer[DType.int32](y_count)
-        ctx.enqueue_copy(dst_buf=d_codes, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=req.y))
-        var d_proba = ctx.enqueue_create_buffer[DType.float32](max(nq * total, 1))
-        var d_uniq = ctx.enqueue_create_buffer[DType.int32](max(total, 1))
-        ctx.enqueue_copy(dst_buf=d_uniq, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=req.uniq))
-        var d_labels = ctx.enqueue_create_buffer[DType.int32](nq * req.n_outputs)
-        var outliers = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=req.outlier_values)
-        var offset = 0
-        var class_offset = 0
-        for j in range(req.n_outputs):  # driver-loop: over the model's outputs, one launch pair each
-            ctx.enqueue_function[rn_tally_kernel](
-                d_starts.unsafe_ptr(), d_ids.unsafe_ptr(), d_codes.unsafe_ptr(), Int64(j * req.n_index),
-                d_w.unsafe_ptr(), weighted, skip, d_proba.unsafe_ptr(), Int64(offset), Int32(req.n_classes[j]),
-                Int32(req.outlier_cols[j]), d_counts.unsafe_ptr(), Int32(1 if j == 0 else 0), Int32(nq),
-                grid_dim=(_grid(nq), 1, 1), block_dim=(RN_TPB, 1, 1))
-            if not req.want_proba:
-                ctx.enqueue_function[rn_vote_kernel](
-                    d_proba.unsafe_ptr(), Int64(offset), Int32(req.n_classes[j]), d_uniq.unsafe_ptr(),
-                    Int32(class_offset), Int32(1 if req.has_outlier else 0), outliers[j], d_labels.unsafe_ptr(),
-                    Int32(req.n_outputs), Int32(j), Int32(nq), grid_dim=(_grid(nq), 1, 1), block_dim=(RN_TPB, 1, 1))
-            offset += nq * req.n_classes[j]
-            class_offset += req.n_classes[j]
-        if req.want_proba:
-            ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=req.proba),
-                             src_buf=d_proba)
-        else:
-            ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=req.labels),
-                             src_buf=d_labels)
-        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=req.counts), src_buf=d_counts)
-        ctx.synchronize()
-        _ = d_codes^
-        _ = d_proba^
-        _ = d_uniq^
-        _ = d_labels^
-    else:
-        var d_targets = ctx.enqueue_create_buffer[DType.float32](y_count)
-        ctx.enqueue_copy(dst_buf=d_targets, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=req.y))
-        var d_out = ctx.enqueue_create_buffer[DType.float32](nq * req.n_outputs)
-        for j in range(req.n_outputs):  # driver-loop: over the model's outputs, one launch each
-            ctx.enqueue_function[rn_regress_kernel](
-                d_starts.unsafe_ptr(), d_ids.unsafe_ptr(), d_targets.unsafe_ptr(), Int64(j * req.n_index),
-                d_w.unsafe_ptr(), weighted, skip, d_out.unsafe_ptr(), Int32(req.n_outputs), Int32(j),
-                d_counts.unsafe_ptr(), Int32(1 if j == 0 else 0), Int32(nq),
-                grid_dim=(_grid(nq), 1, 1), block_dim=(RN_TPB, 1, 1))
-        ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=req.labels),
-                         src_buf=d_out)
-        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=req.counts), src_buf=d_counts)
-        ctx.synchronize()
-        _ = d_targets^
-        _ = d_out^
-    _ = d_starts^
-    _ = d_ids^
-    _ = d_w^
-    _ = d_counts^
 
 
 # ------------------------------------------------------------------ host column
@@ -634,3 +484,52 @@ def radius_compact_run(starts: Int, ids: Int, dist: Int, nq: Int, skip_self: Boo
                 at += 1
 
     host_parallelize(_copy, tasks)
+
+
+# ------------------------------------------------------------------ the operations table's words
+
+
+def rn_request_from_words(classify: Bool, a: MutPointer[Int, MutUntrackedOrigin],
+                          p: MutPointer[Int, MutUntrackedOrigin], np: Int) raises -> RnVoteRequest:
+    """The request of NB_OP_RADIUS_CLASSIFY / NB_OP_RADIUS_REGRESS from the
+    table's words (layouts in core/neighbors_entry_table.mojo); the span
+    counts were checked by `nb_ops_check_spans`."""
+    var n_classes = List[Int]()
+    var outlier_cols = List[Int]()
+    if classify:
+        var n_out = p[3]
+        if n_out < 1 or np != NB_RADIUS_CLASSIFY_FIXED + 2 * n_out:
+            raise Error("neighbors ops: radius classify words differ from its " + String(n_out) + " outputs")
+        for j in range(n_out):  # small-loop(no: model outputs, two words each): parameter list, not data
+            n_classes.append(p[NB_RADIUS_CLASSIFY_FIXED + j])
+            outlier_cols.append(p[NB_RADIUS_CLASSIFY_FIXED + n_out + j])
+        return RnVoteRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], p[0], p[1], p[2], n_out,
+                             p[4] != 0, p[5] != 0, p[6] != 0, p[7] != 0, n_classes^, outlier_cols^)
+    if p[3] < 1:
+        raise Error("neighbors ops: radius regress needs at least one output")
+    return RnVoteRequest(a[0], a[1], a[2], a[3], a[4], 0, a[5], 0, 0, p[0], p[1], p[2], p[3],
+                         False, p[4] != 0, p[5] != 0, False, n_classes^, outlier_cols^)
+
+
+def nb_radius_classify_call(entry: NativeDescriptorCall, req: RnVoteRequest) raises:
+    """NB_OP_RADIUS_CLASSIFY with the request's words (synchronous; the
+    caller keeps every addressed buffer alive and releases the GIL)."""
+    var addresses: List[Int] = [req.starts, req.ids, req.dist, req.y, req.labels, req.proba, req.counts, req.uniq,
+                                req.outlier_values]
+    var ints: List[Int] = [req.n_index, req.n_queries, req.nnz, req.n_outputs, Int(req.want_proba),
+                           Int(req.weighted), Int(req.skip_self), Int(req.has_outlier)]
+    for j in range(req.n_outputs):  # small-loop(no: model outputs): parameter list, not data
+        ints.append(req.n_classes[j])
+    for j in range(req.n_outputs):  # small-loop(no: model outputs): parameter list, not data
+        ints.append(req.outlier_cols[j])
+    var floats = List[Float64]()
+    _ = native_descriptor_call(entry, NB_OP_RADIUS_CLASSIFY, addresses, ints, floats)
+
+
+def nb_radius_regress_call(entry: NativeDescriptorCall, req: RnVoteRequest) raises:
+    """NB_OP_RADIUS_REGRESS with the request's words."""
+    var addresses: List[Int] = [req.starts, req.ids, req.dist, req.y, req.labels, req.counts]
+    var ints: List[Int] = [req.n_index, req.n_queries, req.nnz, req.n_outputs, Int(req.weighted),
+                           Int(req.skip_self)]
+    var floats = List[Float64]()
+    _ = native_descriptor_call(entry, NB_OP_RADIUS_REGRESS, addresses, ints, floats)

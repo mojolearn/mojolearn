@@ -37,6 +37,10 @@ from core.identity_trace import IdentityTrace
 from core.neighbors_entry_table import NB_OP_SEARCH_DEVICE
 from neighbors.estimator import knn_search_device_resident
 from x_prep.store_slot import x_prep_ctx
+# lane radius-est-1: the radius vote / average over the radius search's CSR
+from core.neighbors_entry_table import NB_OP_RADIUS_CLASSIFY
+from neighbors.radius_vote import rn_request_from_words
+from neighbors.radius_vote_device import radius_vote_device
 
 #: The base binding's ONE process-lifetime DeviceContext: the same slot name
 #: bindings/_mojolearn.mojo `_DEVCTX_SLOT` names, so the table entry and the
@@ -249,6 +253,14 @@ def nb_ops_device_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p:
     if operation == NB_OP_SEARCH_DEVICE:
         # lane sc-scrublet-2: last before the fall-through, so only NB_OP_REGRESS_RESIDENT pays one more test
         return nb_search_device_run(a, p)
+    if operation >= NB_OP_RADIUS_CLASSIFY:
+        # lane radius-est-1: the radius vote / average (NB_OP_RADIUS_CLASSIFY, NB_OP_RADIUS_REGRESS), one int
+        # compare before the fall-through (paid by NB_OP_REGRESS_RESIDENT once per call)
+        var classify = operation == NB_OP_RADIUS_CLASSIFY
+        var req = rn_request_from_words(classify, a, p, np)
+        var ctx = process_ctx[NEIGHBORS_DEVCTX_SLOT]()
+        radius_vote_device(ctx, req, classify)
+        return 0
     # NB_OP_REGRESS_RESIDENT (nb_ops_check_spans refused any other id)
     var ip = _f32(a[0])
     var qp = _resident_queries(ip, a[1], p[9])
