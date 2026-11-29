@@ -273,7 +273,7 @@ class LinearRegression(_NumericModeMixin):
         centered and ``intercept_`` is 0.0.
     numeric_mode : {'identical', 'fast'} or None, default None
         The numeric mode for this estimator; None uses the process default
-        (see ``mojolearn.set_numeric_mode``). ``'fast'`` is for Apple GPUs.
+        (see ``mojolearn.set_numeric_mode``). ``'fast'`` runs on a GPU whose wheel carries fast kernels.
 
     Attributes
     ----------
@@ -462,7 +462,7 @@ class Ridge(_NumericModeMixin):
         Only False is supported; True raises ``NotImplementedError``.
     numeric_mode : {'identical', 'fast'} or None, default None
         The numeric mode for this estimator; None uses the process default
-        (see ``mojolearn.set_numeric_mode``). ``'fast'`` is for Apple GPUs.
+        (see ``mojolearn.set_numeric_mode``). ``'fast'`` runs on a GPU whose wheel carries fast kernels.
 
     Attributes
     ----------
@@ -719,7 +719,7 @@ class LogisticRegression(_NumericModeMixin):
         Only ``'qn'`` is supported; any other value raises ``ValueError``.
     numeric_mode : {'identical', 'fast'} or None, default None
         The numeric mode for this estimator; None uses the process default
-        (see ``mojolearn.set_numeric_mode``). ``'fast'`` is for Apple GPUs.
+        (see ``mojolearn.set_numeric_mode``). ``'fast'`` runs on a GPU whose wheel carries fast kernels.
 
     Attributes
     ----------
@@ -1060,7 +1060,7 @@ class QNRegressor(_NumericModeMixin):
         Whether to divide both penalty strengths by the number of samples.
     numeric_mode : {'identical', 'fast'} or None, default None
         The numeric mode for this estimator; None uses the process default
-        (see ``mojolearn.set_numeric_mode``). ``'fast'`` is for Apple GPUs.
+        (see ``mojolearn.set_numeric_mode``). ``'fast'`` runs on a GPU whose wheel carries fast kernels.
 
     Attributes
     ----------

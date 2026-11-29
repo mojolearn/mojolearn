@@ -120,7 +120,7 @@ def route_fixture(index: Int) raises:
                     "cpu beside a device set did not name the CPU table")
     elif index == 15:
         require(plan_refusal(DEVICE_CPU, 2, 0)
-                == "ValueError: device='cpu' runs in identical mode only; numeric_mode='fast' is for Apple GPUs",
+                == "ValueError: device='cpu' runs in identical mode only; numeric_mode='fast' runs on a GPU whose wheel carries fast kernels",
                 "cpu with fast was not refused in words")
     elif index == 16:
         var text = plan_refusal(DEVICE_GPU, 0, 1)

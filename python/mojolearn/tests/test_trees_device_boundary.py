@@ -93,7 +93,7 @@ def test_cpu_device_runs_everywhere(cls):
     assert len(answer(model, cls, x)) == len(x)
 
 
-@pytest.mark.skipif(mojolearn.vendor() != "metal", reason="numeric_mode='fast' exists on Apple GPUs only")
+@pytest.mark.needs_fast_tier
 @pytest.mark.parametrize("cls", CLASSES)
 def test_cpu_device_refuses_fast_mode_in_words(cls):
     with pytest.raises(ValueError, match="device='cpu' runs in identical mode only"):
