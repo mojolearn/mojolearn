@@ -653,7 +653,7 @@ def _tree_shap_inter_on(ctx: DeviceContext, mut fo: _Forest, mut cover: DeviceBu
     var vbuf = ctx.enqueue_create_buffer[DType.float32](rows * n_trees * sl * k)
     var ibuf = ctx.enqueue_create_buffer[DType.float32](rows * n_trees * sl * sl * k)
     var r0 = 0
-    while r0 < n:
+    while r0 < n:  # driver-loop: over row chunks (buffer-bounded launches; no drain or read-back per chunk)
         var rc = min(rows, n - r0)
         var tu = n_trees * rc
         comptime for wi in range(6):
