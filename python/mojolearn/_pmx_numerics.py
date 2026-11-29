@@ -155,7 +155,18 @@ def simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None
         The closed-form three-compartment model (NONMEM ADVAN11, or ADVAN12 with
         ``route='oral'``). `params` holds CL, V1, Q2, V2, Q3, V3 and KA (KA is read for the
         oral route). Compartments: 1 central and 2, 3 peripheral; with ``route='oral'``, 1
-        depot, 2 central, 3 and 4 peripheral. Steady state is in closed form.
+        depot, 2 central, 3 and 4 peripheral. Steady state is in closed form. With
+        ``route='iv'`` the six values CL, V1, Q2, V2, Q3, V3 are accepted too.
+    The models of :class:`NonlinearMixedEffects`
+        ``'one_compartment'`` (CL, V), ``'one_compartment_oral'`` (KA, CL, V),
+        ``'two_compartment'`` (CL, V1, Q, V2), ``'two_compartment_oral'`` (KA, CL, V1, Q, V2)
+        and ``'three_compartment_oral'`` (KA, CL, V1, Q2, V2, Q3, V3), with `params` in the
+        estimator's ``theta`` order and its compartments (an oral model: 1 depot, 2 central,
+        then the peripheral ones; otherwise 1 central, then the peripheral ones). The one-
+        and two-compartment models are solved exactly as the linear system of their rates
+        (``method='expm'``, the default; ``'RK45'`` and ``'BDF'`` are accepted);
+        ``'three_compartment_oral'`` is the closed form above with ``route='oral'``. The
+        central concentration is the central amount divided by its volume.
     ``model='linear'``
         ``dx/dt = rate_matrix @ x + input + terms(x)``. `rate_matrix` is the n x n matrix
         of first-order rates (``rate_matrix[i, j]`` is the rate from compartment j into
@@ -192,20 +203,24 @@ def simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None
     evid, cmt, ss, addl : array-like of int of shape (n_records,), optional
         Event types (default: 1 where `amt` is nonzero, else 0), compartments, steady-state
         flags and additional dose counts.
-    model : {'linear', 'three_compartment'}, default 'linear'
-        The structural model.
+    model : {'linear', 'three_compartment', 'one_compartment', 'one_compartment_oral', \
+'two_compartment', 'two_compartment_oral', 'three_compartment_oral'}, default 'linear'
+        The structural model (see Models).
     route : {'iv', 'oral'}, default 'iv'
         The three-compartment model's route.
-    params : array-like of shape (7,) or (n_subjects, 7), optional
-        The three-compartment parameters, shared or one row per subject.
+    params : array-like of shape (k,) or (n_subjects, k), optional
+        The parameters of a named model (k = 7 for ``'three_compartment'``, or 6 with the
+        IV route; otherwise the model's count in the estimator's order), shared or one row
+        per subject.
     rate_matrix : array-like of shape (n, n) or (n_subjects, n, n), optional
         The linear model's rates; up to 16 states.
     terms : sequence of tuples, default ()
         Nonlinear processes of a linear model (see Models); each term's values have shape
         (k,) or (n_subjects, k). At most 8 terms.
     method : {None, 'analytic', 'expm', 'RK45', 'BDF'}, default None
-        The solver; None picks 'analytic' for the three-compartment model, 'expm' for a
-        linear model without terms and 'RK45' with terms.
+        The solver; None picks 'analytic' for the three-compartment models, 'expm' for a
+        one- or two-compartment model and for a linear model without terms, and 'RK45' with
+        terms.
     bioavailability, lag, modeled_rate, modeled_duration, initial : array-like of shape
     (n,) or (n_subjects, n), optional
         Per compartment: fraction absorbed (default 1), lag time (default 0), the rate

@@ -18,7 +18,7 @@ NLME_TPB threads per block; it changes no bit.
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
-from nlme.layout import MQ, OUT_STRIDE, OUT_LO, RF_STRIDE, RI_STRIDE, SP_Q
+from nlme.layout import MK, MQ, OUT_STRIDE, OUT_LO, RF_STRIDE, RI_STRIDE, SP_Q
 from nlme.reduce import red_chunks
 from nlme.records import NlmeRecords
 from nlme.spec import spec_read, NF, NI
@@ -41,21 +41,21 @@ def _seed(lo: UInt32, hi: UInt32) -> UInt64:
     return (UInt64(hi) << 32) | UInt64(lo)
 
 
-def saem_design_kernel(sp: NI, fs: NF, sw: NI, spar: NF, cov: NF, ncov: Int32, dst: NF, n_sub: Int32):
+def saem_design_kernel[K: Int](sp: NI, fs: NF, sw: NI, spar: NF, cov: NF, ncov: Int32, dst: NF, n_sub: Int32):
     var t = _tid()
     if t >= Int(n_sub):
         return
-    saem_subject_design(spec_read(sp, fs), saem_spec_read(sw), spar, cov + t * Int(ncov), dst + t * DS_STRIDE)
+    saem_subject_design(spec_read[K](sp, fs), saem_spec_read(sw), spar, cov + t * Int(ncov), dst + t * DS_STRIDE)
 
 
-def saem_init_kernel(sp: NI, fs: NF, sw: NI, spar: NF, cov: NF, ncov: Int32, z: NF, n_sub: Int32, n_units: Int32):
+def saem_init_kernel[K: Int](sp: NI, fs: NF, sw: NI, spar: NF, cov: NF, ncov: Int32, z: NF, n_sub: Int32, n_units: Int32):
     var u = _tid()
     if u >= Int(n_units):
         return
-    saem_subject_init(spec_read(sp, fs), saem_spec_read(sw), spar, cov + (u % Int(n_sub)) * Int(ncov), z + u * MQ)
+    saem_subject_init(spec_read[K](sp, fs), saem_spec_read(sw), spar, cov + (u % Int(n_sub)) * Int(ncov), z + u * MQ)
 
 
-def saem_mcmc_kernel(
+def saem_mcmc_kernel[K: Int](
     sp: NI, fs: NF, sw: NI, spar: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, seed_lo: UInt32,
     seed_hi: UInt32, it: Int32, z: NF, ue: NF, st: NF, n_sub: Int32, n_units: Int32,
 ):
@@ -64,12 +64,12 @@ def saem_mcmc_kernel(
     if u >= Int(n_units):
         return
     var sidx = u % Int(n_sub)
-    saem_subject_mcmc(spec_read(sp, fs), saem_spec_read(sw), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
+    saem_subject_mcmc(spec_read[K](sp, fs), saem_spec_read(sw), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
                       cov + sidx * Int(ncov), _seed(seed_lo, seed_hi), Int(it), u, z + u * MQ, ue + u * MQ,
                       st + u * SA_STRIDE)
 
 
-def saem_derivs_kernel[H: Bool](
+def saem_derivs_kernel[K: Int, H: Bool](
     sp: NI, fs: NF, sw: NI, spar: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, z: NF, rows: NF, hess: NF,
     n_sub: Int32, n_units: Int32, p: Int32,
 ):
@@ -78,7 +78,7 @@ def saem_derivs_kernel[H: Bool](
         return
     var sidx = u % Int(n_sub)
     var pp = Int(p) * Int(p)
-    saem_subject_derivs[H](spec_read(sp, fs), saem_spec_read(sw), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
+    saem_subject_derivs[H](spec_read[K](sp, fs), saem_spec_read(sw), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
                            cov + sidx * Int(ncov), z + u * MQ, rows + u * OUT_STRIDE, hess + u * pp, Int(p))
 
 
@@ -93,7 +93,7 @@ def saem_combine_kernel(
                          cm, cm2, cv, gsub)
 
 
-def saem_is_kernel(
+def saem_is_kernel[K: Int](
     sp: NI, fs: NF, spar: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, cm: NF, cv: NF, seed_lo: UInt32,
     seed_hi: UInt32, n_sub: Int32, n_blocks: Int32, n_is: Int32, nu: Int32, ct: Float32, blocks: NF,
 ):
@@ -103,7 +103,7 @@ def saem_is_kernel(
         return
     var sidx = u // Int(n_blocks)
     var b = u % Int(n_blocks)
-    saem_subject_is(spec_read(sp, fs), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * Int(ncov),
+    saem_subject_is(spec_read[K](sp, fs), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * Int(ncov),
                     cm + sidx * MQ, cv + sidx * MQ, _seed(seed_lo, seed_hi), sidx, b, Int(n_is), Int(nu), ct,
                     blocks + u * IS_STRIDE)
 
@@ -120,7 +120,8 @@ def _blocks(n: Int) -> Int:
     return max(1, (n + NLME_TPB - 1) // NLME_TPB)
 
 
-struct SaemDevice(SaemBackend):
+struct SaemDevice[K: Int = MK](SaemBackend):
+    """SAEM's device backend at the model's derivative width K (lane pmx-gaps-1; chosen once per fit)."""
     var ctx: DeviceContext
     var n_sub: Int
     var n_chain: Int
@@ -272,7 +273,7 @@ struct SaemDevice(SaemBackend):
 
     def design(mut self) raises -> List[Float32]:
         var dsr = self.ctx.enqueue_create_buffer[DType.float32](max(1, self.n_sub * DS_STRIDE))
-        self.ctx.enqueue_function[saem_design_kernel](
+        self.ctx.enqueue_function[saem_design_kernel[Self.K]](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_sw.unsafe_ptr(), self.d_spar.unsafe_ptr(),
             self.d_cov.unsafe_ptr(), Int32(self.ncov), dsr.unsafe_ptr(), Int32(self.n_sub),
             grid_dim=(_blocks(self.n_sub), 1, 1), block_dim=(NLME_TPB, 1, 1),
@@ -284,7 +285,7 @@ struct SaemDevice(SaemBackend):
 
     def init_chains(mut self, spar: List[Float32]) raises:
         self._upload(spar)
-        self.ctx.enqueue_function[saem_init_kernel](
+        self.ctx.enqueue_function[saem_init_kernel[Self.K]](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_sw.unsafe_ptr(), self.d_spar.unsafe_ptr(),
             self.d_cov.unsafe_ptr(), Int32(self.ncov), self.d_z.unsafe_ptr(), Int32(self.n_sub), Int32(self.n_units),
             grid_dim=(_blocks(self.n_units), 1, 1), block_dim=(NLME_TPB, 1, 1),
@@ -293,7 +294,7 @@ struct SaemDevice(SaemBackend):
 
     def mcmc(mut self, spar: List[Float32], it: Int) raises -> List[Float32]:
         self._upload(spar)
-        self.ctx.enqueue_function[saem_mcmc_kernel](
+        self.ctx.enqueue_function[saem_mcmc_kernel[Self.K]](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_sw.unsafe_ptr(), self.d_spar.unsafe_ptr(),
             self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(),
             Int32(self.ncov), UInt32(self.seed_m & UInt64(0xFFFFFFFF)), UInt32(self.seed_m >> 32), Int32(it),
@@ -306,7 +307,7 @@ struct SaemDevice(SaemBackend):
 
     def evaluate(mut self, phi: List[Float32], want_grad: Bool) raises -> List[Float32]:
         self._upload(phi)
-        self.ctx.enqueue_function[saem_derivs_kernel[False]](
+        self.ctx.enqueue_function[saem_derivs_kernel[Self.K, False]](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_sw.unsafe_ptr(), self.d_spar.unsafe_ptr(),
             self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(),
             Int32(self.ncov), self.d_z.unsafe_ptr(), self.d_rows.unsafe_ptr(), self.d_rows.unsafe_ptr(),
@@ -328,7 +329,7 @@ struct SaemDevice(SaemBackend):
             self.d_gsub = self.ctx.enqueue_create_buffer[DType.float32](max(1, self.n_sub * pp))
             self.hess_words = self.n_units * pp
         if fim:
-            self.ctx.enqueue_function[saem_derivs_kernel[True]](
+            self.ctx.enqueue_function[saem_derivs_kernel[Self.K, True]](
                 self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_sw.unsafe_ptr(), self.d_spar.unsafe_ptr(),
                 self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(),
                 Int32(self.ncov), self.d_z.unsafe_ptr(), self.d_rows.unsafe_ptr(), self.d_hess.unsafe_ptr(),
@@ -377,7 +378,7 @@ struct SaemDevice(SaemBackend):
         var units = self.n_sub * n_blocks
         var blocks = self.ctx.enqueue_create_buffer[DType.float32](max(1, units * IS_STRIDE))
         var ll = self.ctx.enqueue_create_buffer[DType.float32](max(1, self.n_sub))
-        self.ctx.enqueue_function[saem_is_kernel](
+        self.ctx.enqueue_function[saem_is_kernel[Self.K]](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_spar.unsafe_ptr(), self.d_rf.unsafe_ptr(),
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
             self.d_cm.unsafe_ptr(), self.d_cv.unsafe_ptr(), UInt32(self.seed_is & UInt64(0xFFFFFFFF)),

@@ -62,11 +62,14 @@ class NonlinearMixedEffects:
     ----------
     model : str, default='one_compartment'
         ``'one_compartment'`` (parameters CL, V), ``'one_compartment_oral'``
-        (KA, CL, V), ``'two_compartment'`` (CL, V1, Q, V2) or
-        ``'two_compartment_oral'`` (KA, CL, V1, Q, V2). Oral models dose
-        into the depot (CMT 1) and may also dose the central compartment
-        (CMT 2); observations are central concentrations. Bioavailability
-        is 1 and there is no lag time.
+        (KA, CL, V), ``'two_compartment'`` (CL, V1, Q, V2),
+        ``'two_compartment_oral'`` (KA, CL, V1, Q, V2), ``'three_compartment'``
+        (CL, V1, Q2, V2, Q3, V3; NONMEM's ADVAN11) or
+        ``'three_compartment_oral'`` (KA, CL, V1, Q2, V2, Q3, V3; ADVAN12).
+        Oral models dose into the depot (CMT 1) and may also dose the central
+        compartment (CMT 2); observations are central concentrations.
+        Bioavailability is 1 and there is no lag time. At most 30 parameters
+        are estimated in all (THETA, covariate effects, OMEGA and SIGMA).
     method : {'focei', 'foce', 'fo', 'laplace', 'saem'}, default='focei'
         First-order conditional estimation with interaction, without
         interaction, first-order estimation, the Laplace method (NONMEM's
@@ -202,7 +205,9 @@ class NonlinearMixedEffects:
         OMEGA's parameters, SIGMA.
     covariance_ok_ : bool
     covariance_message_ : str
-        Why the covariance step failed (NONMEM's words), or ``''``.
+        Why the covariance step failed (NONMEM's words), or ``''``; with SAEM,
+        when the stochastic-approximation Fisher information is not positive
+        definite.
     correlation_ : Array of float64
         Correlation matrix of the estimates, in ``covariance_``'s order.
     covariance_eigenvalues_ : Array of float64
@@ -300,7 +305,13 @@ class NonlinearMixedEffects:
         :func:`mojolearn.pharmacometrics.simulate`: a prediction is the
         concentration at the record's time before the record's own dose, and
         an additional dose that falls exactly at an observation's time is
-        given after that observation.
+        given after that observation (the observation is a trough). To have
+        a dose at an observation's time counted in that observation, give it
+        as its own dose record placed before the observation record: records
+        at equal times are taken in their order. At most 32 infusions may run
+        at once and at most 32 records with ``ADDL`` may have doses still to
+        come in one subject; data that need more are refused when the records
+        are read.
 
         Parameters
         ----------

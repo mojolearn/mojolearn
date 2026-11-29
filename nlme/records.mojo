@@ -30,12 +30,21 @@ an oral model's depot 1 (CMT 0 or 1) and central 2, an IV model's central 1
 SS outside {0, 1, 2}, SS or ADDL without a positive II, a
 compartment the model does not have, non-finite ID or TIME, an observation
 without a finite DV (when DV is required), a non-finite covariate on a
-subject's first record.
+subject's first record, and (lane pmx-gaps-1) a subject that would have more
+than 32 infusions running or 32 ADDL series pending at once in the dosing
+engine (`nlme_queue_overflow`, one parallel pass over the subjects).
 """
 from std.builtin.sort import sort
 from std.sys.info import num_physical_cores
 from core.host_parallel import host_parallelize
 from nlme.arith import is_finite32, nan32
+from nlme.pk import NLME_DOSE_N, NLME_ENGINE_WORDS
+from pkpd.bodies import pk_q, pk_ceil
+from pkpd.codes import PK_METHOD_MODAL, PK_OK, PK_ERR_QUEUE, PK_ROUTE_IV
+from pkpd.engine import (
+    PkNoModal, PkOptions, PK_STREAMS_MAX, PK_PENDING_MAX, pk_engine_begin, pk_record_read, pk_record_before,
+    pk_record_after,
+)
 from nlme.layout import (
     model_is_oral, RF_TIME, RF_DV, RF_AMT, RF_RATE, RF_II, RF_STRIDE, RI_EVID, RI_CMT, RI_SS, RI_ADDL,
     RI_STRIDE, EVID_OBS, EVID_DOSE, EVID_OTHER, EVID_RESET, EVID_RESET_DOSE,
@@ -225,6 +234,80 @@ def _normalise(inp: NlmeRecordInput, i: Int, rf: _FP, ri: _IP) -> Int:
     return _OK
 
 
+def nlme_queue_overflow(model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int) -> Int:
+    """Lane pmx-gaps-1: the first sorted row of the subject's rows [r0, r1) at which the dosing engine's queues
+    (PK_STREAMS_MAX running infusions, PK_PENDING_MAX pending ADDL series) would overflow, else -1. The queues depend
+    on the record times only (F = 1, no lag, no modelled rates in this family), never on the parameters, so this
+    holds for every evaluation of the fit. First a bound that only grows (every infusion copy a row can start, every
+    ADDL row; zeroed at a reset): a subject within the limits by it is done in one pass over its rows. Only a subject
+    over the bound runs the engine's own events with an empty state (PK_METHOD_MODAL with `PkNoModal`: the streams
+    and pending series and nothing else)."""
+    var streams = 0
+    var pend = 0
+    var over = False
+    for r in range(r0, r1):  # driver-loop: over one subject's rows (admission, once per call)
+        var ev = Int(ri[r * RI_STRIDE + RI_EVID])
+        if ev == EVID_RESET or ev == EVID_RESET_DOSE:
+            streams = 0
+            pend = 0
+        if ev != EVID_DOSE and ev != EVID_RESET_DOSE:
+            continue
+        var ss = Int(ri[r * RI_STRIDE + RI_SS])
+        var addl = Int(ri[r * RI_STRIDE + RI_ADDL])
+        if ss == 1:
+            streams = 0
+            pend = 0
+        var amt = rf[r * RF_STRIDE + RF_AMT]
+        var rate = rf[r * RF_STRIDE + RF_RATE]
+        if rate > Float32(0.0) and amt > Float32(0.0):
+            var copies = 1
+            if ss > 0 or addl > 0:
+                # the copies of this row's infusion that can run at once: ceil(dur / II) + 1
+                copies = pk_ceil(pk_q(pk_q(amt, rate), rf[r * RF_STRIDE + RF_II])) + 1
+            streams += copies
+        if addl > 0:
+            pend += 1
+        if streams > PK_STREAMS_MAX or pend > PK_PENDING_MAX:
+            over = True
+            break
+    if not over:
+        return -1
+    var n = NLME_DOSE_N if model_is_oral(model) else 1
+    var opt = PkOptions(PK_ROUTE_IV, n, False, Float32(1e-3), Float32(1e-6), Float32(0.0), Float32(0.0), 0,
+                        Float32(1e-6), Float32(1e-9), 0)
+    var ws = InlineArray[Float32, NLME_ENGINE_WORDS](uninitialized=True)
+    var dm = InlineArray[Float32, 4 * NLME_DOSE_N](fill=Float32(0.0))
+    var iv = InlineArray[Int32, 1](fill=Int32(0))
+    var wsp = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var dmp = dm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ivp = iv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var e = pk_engine_begin[PK_METHOD_MODAL, RF_STRIDE](opt, 0, 0, rf, r0, r1)
+    e.next_stop = r0 + 1
+    for c in range(n):
+        dm[c] = Float32(1.0)
+        ws[e.r + c] = Float32(0.0)
+    var st = PkNoModal()
+    var t_prev = e.t_cur
+    for r in range(r0, r1):  # driver-loop: over one subject's rows, in time order (admission, once per call)
+        var d = pk_record_read[RF_STRIDE, RI_STRIDE](rf, ri, r)
+        var s = pk_record_before[PK_METHOD_MODAL, PkNoModal, RF_STRIDE, RI_STRIDE, False](
+            e, st, opt, wsp, ivp, wsp, 0, ivp, dmp, 0, rf, ri, r1, r, d, t_prev, wsp, 0, False)
+        if s == PK_OK:
+            s = pk_record_after[PK_METHOD_MODAL, PkNoModal, RF_STRIDE, RI_STRIDE](
+                e, st, opt, wsp, ivp, wsp, 0, ivp, dmp, 0, rf, ri, d)
+        if s == PK_ERR_QUEUE:
+            _ = ws^
+            _ = dm^
+            _ = iv^
+            return r
+        if s != PK_OK:
+            break
+    _ = ws^
+    _ = dm^
+    _ = iv^
+    return -1
+
+
 def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
     """Validate, normalise, order and group the records (module note)."""
     var n = inp.n
@@ -342,6 +425,24 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
 
     host_parallelize(place, tasks)
     out.sub_off[n_sub] = Int32(n)
+    # lane pmx-gaps-1: the dosing engine holds PK_STREAMS_MAX running infusions and PK_PENDING_MAX pending ADDL
+    # series per subject (pkpd/engine.mojo); data that need more are refused here, once per call, by name, instead of
+    # giving that subject a NaN prediction inside the fit. One parallel pass over the subjects.
+    var overflow = List[Int](length=n_sub, fill=-1)
+    var ovp = _WP(unsafe_from_address=Int(overflow.unsafe_ptr()))
+    var model = inp.model
+
+    def queues(sidx: Int) {imm sfp, imm sip, imm offp, imm ovp, imm model}:
+        ovp[sidx] = nlme_queue_overflow(model, sfp, sip, Int(offp[sidx]), Int(offp[sidx + 1]))
+
+    host_parallelize(queues, n_sub)
+    for sidx in range(n_sub):  # driver-loop: over the subjects' overflow words, in order (the first one named)
+        if overflow[sidx] >= 0:
+            raise Error("ValueError: more than " + String(PK_STREAMS_MAX) + " infusions running, or more than "
+                        + String(PK_PENDING_MAX) + " records with additional doses (ADDL) still to come, at once in "
+                        + "one subject (record " + String(order[overflow[sidx]]) + "); the dosing engine holds at "
+                        + "most " + String(PK_STREAMS_MAX) + " of each per subject")
+    _ = overflow^
     # per subject: the covariates
     var ncov = inp.ncov
     out.sub_cov = List[Float32](length=max(1, n_sub * ncov), fill=Float32(0.0))

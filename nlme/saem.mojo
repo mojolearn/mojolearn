@@ -31,7 +31,7 @@ order, so a unit's result is the same on every column and vendor.
 """
 from nlme.arith import ml, ad, sb, dv, ex, lg, sq, sqr, is_finite32, nan32
 from nlme.layout import (
-    MK, MQ, MC, MZ, MZF, MP, hix, ETA_ADDITIVE, COV_LINEAR, ERROR_COMBINED, RF_DV, RF_STRIDE, OUT_STRIDE,
+    MK, MQ, MC, MP, hixk, ETA_ADDITIVE, COV_LINEAR, ERROR_COMBINED, RF_DV, RF_STRIDE, OUT_STRIDE,
 )
 from nlme.small_linalg import Mat5, Vec8, matvec5, dot5, quad5, lower_inverse
 from nlme.spec import Spec, SubjectParams, subject_params, NF, NI, IVec8
@@ -107,7 +107,7 @@ def saem_spec_read(sw: NI) -> SaemSpec:
 
 
 @always_inline
-def saem_eta(s: Spec, w: SaemSpec, par: SubjectParams, z: Vec8) -> Vec8:
+def saem_eta[K: Int, //](s: Spec[K], w: SaemSpec, par: SubjectParams[K], z: Vec8) -> Vec8:
     """eta from a chain state z (log P for an exponential random effect)."""
     var e = z
     for a in range(s.q):
@@ -117,7 +117,7 @@ def saem_eta(s: Spec, w: SaemSpec, par: SubjectParams, z: Vec8) -> Vec8:
 
 
 @always_inline
-def saem_z(s: Spec, w: SaemSpec, par: SubjectParams, eta: Vec8) -> Vec8:
+def saem_z[K: Int, //](s: Spec[K], w: SaemSpec, par: SubjectParams[K], eta: Vec8) -> Vec8:
     var z = eta
     for a in range(s.q):
         if w.psi[a] != Int32(0):
@@ -126,7 +126,7 @@ def saem_z(s: Spec, w: SaemSpec, par: SubjectParams, eta: Vec8) -> Vec8:
 
 
 @always_inline
-def saem_data(s: Spec, par: SubjectParams, eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int) -> Float32:
+def saem_data[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int) -> Float32:
     """D(eta) = sum_j (r_j^2 / V_j + log V_j); NaN where the model is not defined."""
     var ind = individual(s, par, eta)
     if not ind.ok:
@@ -147,7 +147,7 @@ def saem_data(s: Spec, par: SubjectParams, eta: Vec8, rf: NF, ri: NI, r0: Int, r
 
 
 @always_inline
-def saem_resid(s: Spec, par: SubjectParams, eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int) -> SIMD[DType.float32, 2]:
+def saem_resid[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int) -> SIMD[DType.float32, 2]:
     """(sum (y - f)^2, sum ((y - f) / f)^2): the residual statistics of the
     additive and proportional error models' closed-form M-step."""
     var res = SIMD[DType.float32, 2](0.0)
@@ -222,14 +222,14 @@ def saem_block(q: Int, it: Int, seed: UInt64) -> SaemBlock:
     return b
 
 
-def saem_subject_init(s: Spec, w: SaemSpec, phi: NF, cov: NF, z: NF):
+def saem_subject_init[K: Int, //](s: Spec[K], w: SaemSpec, phi: NF, cov: NF, z: NF):
     """A chain's start: eta = 0 (log TV for an exponential random effect)."""
     var par = subject_params(s, phi, cov)
     for a in range(s.q):
         z[a] = par.logtv[Int(w.etap[a])] if w.psi[a] != Int32(0) else Float32(0.0)
 
 
-def saem_subject_design(s: Spec, w: SaemSpec, phi: NF, cov: NF, dst: NF):
+def saem_subject_design[K: Int, //](s: Spec[K], w: SaemSpec, phi: NF, cov: NF, dst: NF):
     """One subject's mu-referenced covariate values x_c (log(x / ref) for a
     power effect, x - ref for an exponential one: d log TV / d theta_c,
     independent of theta) and their products, into dst[0 .. DS_COLS)."""
@@ -237,14 +237,14 @@ def saem_subject_design(s: Spec, w: SaemSpec, phi: NF, cov: NF, dst: NF):
     var x = Vec8(0.0)
     for c in range(s.c):
         if w.cova[c] != Int32(0):
-            x[c] = par.dlogtv[Int(s.cov_param[c]) * MZF + s.k + c]
+            x[c] = par.dlogtv[Int(s.cov_param[c]) * (K + MC) +s.k + c]
     for c in range(MC):
         dst[DS_X + c] = x[c]
         for d in range(MC):
             dst[DS_XX + c * MC + d] = ml(x[c], x[d])
 
 
-def saem_subject_mcmc(s: Spec, w: SaemSpec, spar: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, seed: UInt64,
+def saem_subject_mcmc[K: Int, //](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, seed: UInt64,
                       it: Int, unit: Int, z: NF, ue: NF, st: NF):
     """One unit's simulation step at iteration `it` (module note) from its
     state z (updated in place), then its eta into ue and its statistics into
@@ -344,7 +344,7 @@ def saem_subject_mcmc(s: Spec, w: SaemSpec, spar: NF, rf: NF, ri: NI, r0: Int, r
             var mu = spar[k]
             for e in range(s.c):
                 if w.cova[e] != Int32(0) and Int(s.cov_param[e]) == k:
-                    mu = ad(mu, ml(spar[s.k + e], par.dlogtv[k * MZF + s.k + e]))
+                    mu = ad(mu, ml(spar[s.k + e], par.dlogtv[k * (K + MC) +s.k + e]))
             wv[a] = ad(eta[a], mu)
         else:
             wv[a] = eta[a]
@@ -354,7 +354,7 @@ def saem_subject_mcmc(s: Spec, w: SaemSpec, spar: NF, rf: NF, ri: NI, r0: Int, r
             st[SA_WW + a * MQ + b] = ml(wv[a], wv[b])
     for e in range(s.c):
         if w.cova[e] != Int32(0):
-            var x = par.dlogtv[Int(s.cov_param[e]) * MZF + s.k + e]
+            var x = par.dlogtv[Int(s.cov_param[e]) * (K + MC) +s.k + e]
             for b in range(s.q):
                 st[SA_XW + e * MQ + b] = ml(x, wv[b])
     if s.error != ERROR_COMBINED:
@@ -371,7 +371,7 @@ def saem_subject_mcmc(s: Spec, w: SaemSpec, spar: NF, rf: NF, ri: NI, r0: Int, r
 
 
 @always_inline
-def _sig_hess(s: Spec, par: SubjectParams, t: ObsTerms, i: Int, j: Int) -> Float32:
+def _sig_hess[K: Int, //](s: Spec[K], par: SubjectParams[K], t: ObsTerms, i: Int, j: Int) -> Float32:
     """d2 l_j / ds_i ds_j for l = r^2 / V + log V, s the log residual sds:
     (-1/V^2 + 2 r^2 / V^3) V_i V_j + (1/V - r^2 / V^2) V_ij, V_ii = 2 V_i."""
     var vi = _sig_vs(s, par, t.fv, i)
@@ -389,7 +389,7 @@ def _acc(p: NF, i: Int, x: Float32):
     p[i] = ad(p[i], x)
 
 
-def saem_subject_derivs[H: Bool](s: Spec, w: SaemSpec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, z: NF,
+def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, z: NF,
                                  row: NF, hess: NF, p: Int):
     """The unit's complete-data -2 log likelihood L = D + R + log|OMEGA| at
     its state z into row[0], dL/dphi into row[1 .. 1 + p), and (H) the
@@ -428,20 +428,20 @@ def saem_subject_derivs[H: Bool](s: Spec, w: SaemSpec, phi: NF, rf: NF, ri: NI, 
         if w.psi[a] != Int32(0):
             held[Int(w.etap[a])] = Int32(1)
     # dP/dz of the parameters whose prediction moves with phi; base of d2P/dz2
-    var pz = InlineArray[Float32, MK * MZF](fill=Float32(0.0))
+    var pz = InlineArray[Float32, K * (K + MC)](fill=Float32(0.0))
     var pb = Vec8(0.0)
     for k in range(s.k):
         if held[k] != Int32(0):
             continue
         for zz in range(zf):
-            pz[k * MZF + zz] = ind.dp[k * MZ + zz]
+            pz[k * (K + MC) +zz] = ind.dp[k * (K + MC + MQ) + zz]
         var e = Int(s.eta_of[k])
         pb[k] = par.tv[k] if (e >= 0 and Int(s.eta_kind[k]) == ETA_ADDITIVE) else ind.pv[k]
     # d2 log TV / d theta_c^2 of a linear covariate effect: -dterm^2
     var l2 = Vec8(0.0)
     for e in range(s.c):
         if Int(s.cov_kind[e]) == COV_LINEAR:
-            l2[e] = -sqr(par.dlogtv[Int(s.cov_param[e]) * MZF + s.k + e])
+            l2[e] = -sqr(par.dlogtv[Int(s.cov_param[e]) * (K + MC) +s.k + e])
     var g = InlineArray[Float32, MP](fill=Float32(0.0))
     var lsum = Float32(0.0)
     var dose = subject_dose[H](s, ind, rf, ri, r0, r1)
@@ -452,11 +452,11 @@ def saem_subject_derivs[H: Bool](s: Spec, w: SaemSpec, phi: NF, rf: NF, ri: NI, 
             continue
         var t = obs_terms(s, par, fj.v, fj.v, rf[r * RF_STRIDE + RF_DV], True)
         lsum = ad(lsum, t.lj)
-        var fz = InlineArray[Float32, MZF](fill=Float32(0.0))
+        var fz = InlineArray[Float32, K + MC](fill=Float32(0.0))
         for zz in range(zf):
             var acc = Float32(0.0)
             for k in range(s.k):
-                acc = ad(acc, ml(fj.d[k], pz[k * MZF + zz]))
+                acc = ad(acc, ml(fj.d[k], pz[k * (K + MC) +zz]))
             fz[zz] = acc
             g[zz] = ad(g[zz], ml(t.a, acc))
         for sgi in range(s.nsig):
@@ -469,22 +469,22 @@ def saem_subject_derivs[H: Bool](s: Spec, w: SaemSpec, phi: NF, rf: NF, ri: NI, 
                     _acc(hess, (sg0 + sgi) * p + sg0 + sgj, _sig_hess(s, par, t, sgi, sgj))
         comptime if H:
             # c[l, z1] = sum_k f_kl dP_k/dz1
-            var cl = InlineArray[Float32, MK * MZF](fill=Float32(0.0))
+            var cl = InlineArray[Float32, K * (K + MC)](fill=Float32(0.0))
             for l in range(s.k):
                 for z1 in range(zf):
                     var acc = Float32(0.0)
                     for k in range(s.k):
-                        acc = ad(acc, ml(fj.h[hix(k, l)], pz[k * MZF + z1]))
-                    cl[l * MZF + z1] = acc
+                        acc = ad(acc, ml(fj.h[hixk[K](k, l)], pz[k * (K + MC) +z1]))
+                    cl[l * (K + MC) +z1] = acc
             for z1 in range(zf):
                 for z2 in range(z1, zf):
                     var fzz = Float32(0.0)
                     for l in range(s.k):
-                        fzz = ad(fzz, ml(cl[l * MZF + z1], pz[l * MZF + z2]))
+                        fzz = ad(fzz, ml(cl[l * (K + MC) +z1], pz[l * (K + MC) +z2]))
                     for k in range(s.k):
                         if held[k] == Int32(0):
                             fzz = ad(fzz, ml(ml(fj.d[k], pb[k]),
-                                             ml(par.dlogtv[k * MZF + z1], par.dlogtv[k * MZF + z2])))
+                                             ml(par.dlogtv[k * (K + MC) +z1], par.dlogtv[k * (K + MC) +z2])))
                     if z1 == z2 and z1 >= s.k:
                         var e = z1 - s.k
                         var k = Int(s.cov_param[e])
@@ -498,7 +498,7 @@ def saem_subject_derivs[H: Bool](s: Spec, w: SaemSpec, phi: NF, rf: NF, ri: NI, 
         var acc = Float32(0.0)
         for a in range(s.q):
             if w.psi[a] != Int32(0):
-                acc = ad(acc, ml(v[a], par.dlogtv[Int(w.etap[a]) * MZF + zz]))
+                acc = ad(acc, ml(v[a], par.dlogtv[Int(w.etap[a]) * (K + MC) +zz]))
         g[zz] = ad(g[zz], ml(Float32(-2.0), acc))
     # u = L' v (= L^-1 eta); with E_p = dL/dp one entry e at (i, j):
     #   d(eta' Lam eta)/dp = -2 e v_i u_j, d log|OMEGA| / dp = 2 on a (log) diagonal entry
@@ -527,11 +527,11 @@ def saem_subject_derivs[H: Bool](s: Spec, w: SaemSpec, phi: NF, rf: NF, ri: NI, 
                 for a in range(s.q):
                     if w.psi[a] == Int32(0):
                         continue
-                    var ea = par.dlogtv[Int(w.etap[a]) * MZF + z1]
+                    var ea = par.dlogtv[Int(w.etap[a]) * (K + MC) +z1]
                     for b in range(s.q):
                         if w.psi[b] == Int32(0):
                             continue
-                        acc = ad(acc, ml(ea, ml(par.lam[a * MQ + b], par.dlogtv[Int(w.etap[b]) * MZF + z2])))
+                        acc = ad(acc, ml(ea, ml(par.lam[a * MQ + b], par.dlogtv[Int(w.etap[b]) * (K + MC) +z2])))
                 acc = ml(Float32(2.0), acc)
                 if z1 == z2 and z1 >= s.k:
                     var e = z1 - s.k
@@ -552,7 +552,7 @@ def saem_subject_derivs[H: Bool](s: Spec, w: SaemSpec, phi: NF, rf: NF, ri: NI, 
                     if w.psi[a] == Int32(0):
                         continue
                     var t2 = ad(ml(v[i], ai[j * MQ + a]), ml(u[j], par.lam[a * MQ + i]))
-                    acc = ad(acc, ml(par.dlogtv[Int(w.etap[a]) * MZF + zz], t2))
+                    acc = ad(acc, ml(par.dlogtv[Int(w.etap[a]) * (K + MC) +zz], t2))
                 _acc(hess, zz * p + om0 + pi, ml(Float32(2.0), ml(e, acc)))
         # omega omega: 2 e e' [u_j (v_i' Ai[j', i] + u_j' Lam[i, i']) + v_i u_j' Ai[j, i']] - 2 [p = p', diagonal] e v_i u_j
         for p1 in range(s.nom):
@@ -622,7 +622,7 @@ def saem_subject_combine(sidx: Int, n_sub: Int, n_chain: Int, q: Int, p: Int, ga
         gsub[sidx * pp + i] = ml(acc, inv)
 
 
-def saem_subject_is(s: Spec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, cm: NF, cv: NF, seed: UInt64,
+def saem_subject_is[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, cm: NF, cv: NF, seed: UInt64,
                     subject: Int, block: Int, n_is: Int, nu: Int, ct: Float32, dst: NF):
     """One block of importance samples of one subject (samples
     [block IS_BLOCK, ...) of n_is): eta = m + sd T, T_a Student t with nu

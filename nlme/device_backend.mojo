@@ -22,7 +22,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from nlme.layout import (
-    MQ, WS_STRIDE, OUT_STRIDE, OUT_LO, DG_STRIDE, RF_STRIDE, RI_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE,
+    MK, MQ, nlme_ws_stride, OUT_STRIDE, OUT_LO, DG_STRIDE, RF_STRIDE, RI_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE,
 )
 from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
@@ -38,19 +38,21 @@ comptime NLME_RED_TPB = 256
 comptime _NLME_CTX_SLOT = "MojolearnNlmeContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNlmeContextFastV1"
 
 
-def nlme_objective_kernel(
+def nlme_objective_kernel[K: Int](
     sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF,
     eta_in: NF, eta_out: NF, out: NF, n_sub: Int32, want_grad: Int32,
 ):
+    """Every kernel of this column is instantiated at the model's derivative width K (lane pmx-gaps-1; the backend
+    picks the width once per public call)."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(n_sub):
         return
-    var s = spec_read(sp, fs)
+    var s = spec_read[K](sp, fs)
     nlme_subject_objective(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
                            eta_in + t * MQ, eta_out + t * MQ, out + t * OUT_STRIDE, want_grad != Int32(0))
 
 
-def nlme_objective_laplace_kernel(
+def nlme_objective_laplace_kernel[K: Int](
     sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF,
     eta_in: NF, eta_out: NF, out: NF, n_sub: Int32, want_grad: Int32,
 ):
@@ -59,7 +61,7 @@ def nlme_objective_laplace_kernel(
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(n_sub):
         return
-    var s = spec_read(sp, fs)
+    var s = spec_read[K](sp, fs)
     nlme_subject_objective[True](s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
                                  eta_in + t * MQ, eta_out + t * MQ, out + t * OUT_STRIDE, want_grad != Int32(0))
 
@@ -78,14 +80,14 @@ def nlme_cross_kernel(out: NF, n_sub: Int32, p: Int32, dst: NF):
     cross_row(out, t, Int(p), OUT_STRIDE, dst)
 
 
-def nlme_diagnostics_kernel(
+def nlme_diagnostics_kernel[K: Int](
     sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF,
     eta: NF, posthoc: Int32, residuals: Int32, dg: NF, n_sub: Int32,
 ):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(n_sub):
         return
-    var s = spec_read(sp, fs)
+    var s = spec_read[K](sp, fs)
     nlme_subject_diagnostics(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
                              eta + t * MQ, posthoc != Int32(0), residuals != Int32(0), dg)
 
@@ -97,7 +99,7 @@ def nlme_stats_kernel(ri: NI, off: NI, dg: NF, eta: NF, q: Int32, dst: NF, n_sub
     nlme_subject_stats(ri, dg, Int(off[t]), Int(off[t + 1]), eta + t * MQ, Int(q), dst + t * ST_STRIDE)
 
 
-def nlme_simulate_kernel(
+def nlme_simulate_kernel[K: Int](
     sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, seed_lo: UInt32, seed_hi: UInt32,
     eta: NF, sim: NF, n_sub: Int32, n_rep: Int32, n_rec: Int32, eta_more: NF,
 ):
@@ -109,7 +111,7 @@ def nlme_simulate_kernel(
         return
     var r = u // ns
     var t = u % ns
-    var s = spec_read(sp, fs)
+    var s = spec_read[K](sp, fs)
     var seed = (UInt64(seed_hi) << 32) | UInt64(seed_lo)
     var ep = eta + t * MQ if r == 0 else eta_more + (u - ns) * MQ
     nlme_subject_simulate(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), seed, t, r, ns,
@@ -121,7 +123,9 @@ def _blocks(n: Int, tpb: Int) -> Int:
     return max(1, (n + tpb - 1) // tpb)
 
 
-struct NlmeDevice(NlmeBackend):
+struct NlmeDevice[K: Int = MK](NlmeBackend):
+    """The device backend at derivative width K (lane pmx-gaps-1: the column instantiates it once per public call
+    at the model's width; every subject kernel it launches is that width's instantiation)."""
     var ctx: DeviceContext
     var n_sub: Int
     var n_rec: Int
@@ -183,7 +187,7 @@ struct NlmeDevice(NlmeBackend):
         _ = rec^
         var red = max(1, red_chunks(n_sub)) * max(OUT_STRIDE, p * p)
         self.d_phi = ctx.enqueue_create_buffer[DType.float32](OUT_STRIDE)
-        self.d_scratch = ctx.enqueue_create_buffer[DType.float32](n_rec * WS_STRIDE)
+        self.d_scratch = ctx.enqueue_create_buffer[DType.float32](n_rec * nlme_ws_stride(Self.K))
         self.d_out = ctx.enqueue_create_buffer[DType.float32](n_sub * OUT_STRIDE)
         self.d_dg = ctx.enqueue_create_buffer[DType.float32](n_rec * DG_STRIDE)
         self.d_st = ctx.enqueue_create_buffer[DType.float32](n_sub * ST_STRIDE)
@@ -252,7 +256,7 @@ struct NlmeDevice(NlmeBackend):
         var eout = self._trial()
         # one Bool per evaluation picks the kernel (lane nlme-2)
         if self.laplace:
-            self.ctx.enqueue_function[nlme_objective_laplace_kernel](
+            self.ctx.enqueue_function[nlme_objective_laplace_kernel[Self.K]](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
             self.d_scratch.unsafe_ptr(), ein, eout, self.d_out.unsafe_ptr(), Int32(self.n_sub),
@@ -260,7 +264,7 @@ struct NlmeDevice(NlmeBackend):
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
             )
         else:
-            self.ctx.enqueue_function[nlme_objective_kernel](
+            self.ctx.enqueue_function[nlme_objective_kernel[Self.K]](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
             self.d_scratch.unsafe_ptr(), ein, eout, self.d_out.unsafe_ptr(), Int32(self.n_sub),
@@ -284,7 +288,7 @@ struct NlmeDevice(NlmeBackend):
     def diagnostics(mut self, phi: List[Float32], posthoc: Bool, residuals: Bool) raises -> List[Float32]:
         self._upload_phi(phi)
         var eta = self._acc()
-        self.ctx.enqueue_function[nlme_diagnostics_kernel](
+        self.ctx.enqueue_function[nlme_diagnostics_kernel[Self.K]](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
             self.d_scratch.unsafe_ptr(), eta, Int32(1) if posthoc else Int32(0),
@@ -328,7 +332,7 @@ struct NlmeDevice(NlmeBackend):
         var eta = self._acc()
         # replicates 1 .. n_rep - 1 keep their etas here (one word when there are none)
         var more = self.ctx.enqueue_create_buffer[DType.float32](max(1, (n_rep - 1) * self.n_sub * MQ))
-        self.ctx.enqueue_function[nlme_simulate_kernel](
+        self.ctx.enqueue_function[nlme_simulate_kernel[Self.K]](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
             UInt32(seed & UInt64(0xFFFFFFFF)), UInt32(seed >> 32), eta, sim.unsafe_ptr(), Int32(self.n_sub),
