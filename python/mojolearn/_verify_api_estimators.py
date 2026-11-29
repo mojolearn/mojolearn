@@ -101,6 +101,8 @@ def estimator_checks(recorder, public, methods):
                 overrides['perplexity'] = 2.0   # must be below the eight fixture rows
             if name == 'DiffusionMap':
                 overrides['n_comps'] = 2   # fewer than the four nodes of the graph fixture
+            if name == 'PhenoGraph':
+                overrides.update(k=3, min_cluster_size=0)   # three neighbors of the eight fixture rows (lane sc-cyto-2)
             if name == 'Scrublet':
                 # two components of the four fixture genes; an explicit threshold (eight cells give no histogram
                 # with two modes). Lane sc-scrublet-1.
