@@ -476,6 +476,18 @@ def _argmax_rows(scores: PythonObject, context: PythonObject) raises -> PythonOb
     return out
 
 
+def _multi_output_symmetric(fields: PythonObject, model: PythonObject) raises -> Bool:
+    """Whether a multi-output classifier grows symmetric trees: its
+    `grow_policy` is 'SymmetricTree' or None. None (the default, "choose for
+    me") resolves to a non-symmetric policy only with a split constraint
+    (bindings/trees_public_gbdt_fit_door.mojo, `_grow_resolved`), and the
+    split constraints are refused with every multi-output loss, so for these
+    models None is SymmetricTree. One field read, as before."""
+    var nk = trees_keys()
+    var grow = _field(fields, model, nk[].k_grow_policy, "grow_policy")
+    return grow is None or Bool(py=grow == PythonObject("SymmetricTree"))
+
+
 def gbdt_predict_classes(model: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
     """`GradientBoosting.predict_classes`: int64 class codes; under FAST the
     resident direct-class kernels where they apply, else the argmax of
@@ -503,7 +515,7 @@ def gbdt_predict_classes(model: PythonObject, X: PythonObject, context: PythonOb
                 if width != 1:
                     raise Error("resident binary class prediction returned an invalid width")
                 return out
-        elif _int(py_item(fields, nk[].k_n_classes_)) <= 3 and Bool(py=_field(fields, model, nk[].k_grow_policy, "grow_policy") == PythonObject("SymmetricTree")):
+        elif _int(py_item(fields, nk[].k_n_classes_)) <= 3 and _multi_output_symmetric(fields, model):
             if py_item(fields, nk[].k_model_) is None:
                 raise Error("RuntimeError: mojolearn: predict_proba() before fit()")
             var handle = gbdt_resident(fields, table, entry)

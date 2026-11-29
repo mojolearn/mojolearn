@@ -159,9 +159,18 @@ def _check_ordered_options(boosting: String, fields: PythonObject, model: Python
     var t = _tables(context)
     var nk = trees_keys()
     var loss = _field(fields, model, nk[].k_loss, "loss")
-    var score = _field(fields, model, nk[].k_score_function, "score_function")
+    # grow_policy and score_function may be stored as None ("choose for
+    # me"): resolved as the fit resolves them (`gbdt_config`). The kind is
+    # read only when one of them is None, and only for an Ordered fit.
+    var grow_given = _field(fields, model, nk[].k_grow_policy, "grow_policy")
+    var score_given = _field(fields, model, nk[].k_score_function, "score_function")
+    var kind = 0
+    if grow_given is None or score_given is None:
+        kind = gbdt_constraint_kind(fields, context)
+    var grow = _grow_resolved(grow_given, kind)
+    var score = _score_resolved(score_given, loss, grow, kind)
     var facts = GbdtOrderedFacts(
-        _eq(_field(fields, model, nk[].k_grow_policy, "grow_policy"), "SymmetricTree"),
+        _eq(grow, "SymmetricTree"),
         _in(loss, py_item(t, nk[].k_multi_output_losses)),
         _in(loss, py_item(t, nk[].k_multi_regression_losses)),
         _in(loss, py_item(t, nk[].k_querywise_losses)),
@@ -173,14 +182,15 @@ def _check_ordered_options(boosting: String, fields: PythonObject, model: Python
     gbdt_check_ordered_options(boosting, facts)
 
 
-def _validate_search_options(fields: PythonObject, model: PythonObject, context: PythonObject) raises -> Float64:
+def _validate_search_options(grow: PythonObject, score: PythonObject, fields: PythonObject, model: PythonObject,
+                             context: PythonObject) raises -> Float64:
     """`ensemble._validate_search_options`: UNPACK of its facts, then the
     RUN check (gbdt/trees_gbdt_fit_run.mojo) that returns the strength the
-    fit uses."""
+    fit uses. `grow` and `score` are the RESOLVED grow policy and score
+    function (the caller resolved a stored None once: `gbdt_config` per fit,
+    the constructor per construction)."""
     var t = _tables(context)
     var nk = trees_keys()
-    var grow = _field(fields, model, nk[].k_grow_policy, "grow_policy")
-    var score = _field(fields, model, nk[].k_score_function, "score_function")
     var rs = _field(fields, model, nk[].k_random_strength, "random_strength")
     var strength = gbdt_nan()
     var real = False
@@ -385,21 +395,33 @@ def gbdt_constraint_request(mono: PythonObject, inter: PythonObject, reg_alpha: 
 
 
 def _constraint_scalar(value: PythonObject, name: String, context: PythonObject) raises -> Float64:
-    """`reg_alpha`, `max_delta_step` or `monotone_penalty` as given to the
-    constructor: None is 0 (XGBoost's scikit-learn default), otherwise a
-    finite nonnegative real that a float32 holds."""
+    """`reg_alpha` or `monotone_penalty` as given to the constructor: None
+    is 0 (the default of XGBoost's scikit-learn wrapper is None, its native
+    default 0), otherwise a finite nonnegative real that a float32 holds
+    (LightGBM: `lambda_l1 >= 0.0`, `monotone_penalty >= 0.0`)."""
     if value is None:
         return 0.0
     var parsed = _parsed_real(value, context)
     if not isfinite(parsed) or not (parsed >= 0.0 and parsed <= GBDT_F32_MAX):
-        raise Error("mojolearn: " + name + " must be a finite nonnegative number, got " + _repr(value))
+        raise Error("mojolearn: " + name + " must be a finite nonnegative number or None, got " + _repr(value))
+    return parsed
+
+
+def _constraint_real(value: PythonObject, name: String, context: PythonObject) raises -> Float64:
+    """`max_delta_step` as given to the constructor: None is 0, otherwise
+    any finite real that a float32 holds. A value at or below 0 is accepted
+    and means no limit (`_step_limit`), as LightGBM documents."""
+    if value is None:
+        return 0.0
+    var parsed = _parsed_real(value, context)
+    if not isfinite(parsed) or not (parsed >= -GBDT_F32_MAX and parsed <= GBDT_F32_MAX):
+        raise Error("mojolearn: " + name + " must be a finite number or None, got " + _repr(value))
     return parsed
 
 
 def _stored_scalar(value: PythonObject) raises -> Float64:
     """A stored `reg_alpha` / `max_delta_step` / `monotone_penalty` at fit
-    (checked by the constructor): None, as on an estimator saved before the
-    parameter existed, is 0."""
+    (checked by the constructor; stored as given): None, the default, is 0."""
     if value is None:
         return 0.0
     return _float(value)
@@ -416,6 +438,82 @@ def gbdt_constraint_names_wanted(fields: PythonObject) raises -> Bool:
             or py_get(fields, nk[].k_interaction_constraints) is not None)
 
 
+# ---------------------------------------- None means "choose for me"
+#
+# `grow_policy` and `score_function` default to None and are stored as given
+# (lane gbdt-constraints-5; `leaf_estimation_method` and
+# `leaf_estimation_iterations` already were). With no split constraint None
+# resolves to exactly what the constructor resolved before: SymmetricTree,
+# and CatBoost's score for the policy. With one, None resolves to what the
+# constrained learner needs: 'Depthwise' (XGBoost's own default policy) and,
+# under monotone constraints, 'NewtonL2'. An explicit value is never
+# changed; a conflicting one is refused by name (`_gbdt_check_constraints`).
+# Resolved once per construction and once per fit, outside every loop.
+
+#: no split constraint; one that needs the non-symmetric learner; one that
+#: also holds a monotone sign (and so needs a Newton score)
+comptime GBDT_CONSTRAINT_NONE = 0
+comptime GBDT_CONSTRAINT_SHAPED = 1
+comptime GBDT_CONSTRAINT_MONOTONE = 2
+
+
+def _request_kind(request: SplitConstraintsRequest) -> Int:
+    if len(request.monotone_features) > 0:
+        return GBDT_CONSTRAINT_MONOTONE
+    if request.active():
+        return GBDT_CONSTRAINT_SHAPED
+    return GBDT_CONSTRAINT_NONE
+
+
+def _step_limit(max_delta_step: Float64) -> Float64:
+    """`max_delta_step` as the learner takes it: 0 or any value below it is
+    no limit (LightGBM documents "<= 0 means no constraint"; XGBoost's 0 is
+    the same), sent as 0."""
+    if max_delta_step > 0.0:
+        return max_delta_step
+    return 0.0
+
+
+def gbdt_constraint_kind(fields: PythonObject, context: PythonObject) raises -> Int:
+    """Which kind of split constraint the estimator's stored parameters
+    set, for a reader that does not build the fit's request (the Ordered
+    check). Four reads of the instance dictionary with held keys; the
+    constraint objects are parsed only when one is set."""
+    var nk = trees_keys()
+    var mono = py_get(fields, nk[].k_monotone_constraints)
+    var inter = py_get(fields, nk[].k_interaction_constraints)
+    var reg_alpha = _stored_scalar(py_get(fields, nk[].k_reg_alpha))
+    var max_delta_step = _step_limit(_stored_scalar(py_get(fields, nk[].k_max_delta_step)))
+    if mono is None and inter is None and not (reg_alpha > 0.0) and not (max_delta_step > 0.0):
+        return GBDT_CONSTRAINT_NONE
+    var request = gbdt_constraint_request(mono, inter, reg_alpha, max_delta_step, 0.0, PythonObject(None), False,
+                                          context)
+    return _request_kind(request)
+
+
+def _grow_resolved(grow: PythonObject, kind: Int) raises -> PythonObject:
+    """The grow policy a fit runs: the given one, or for None 'Depthwise'
+    with a split constraint and 'SymmetricTree' without."""
+    if grow is not None:
+        return grow
+    if kind != GBDT_CONSTRAINT_NONE:
+        return PythonObject("Depthwise")
+    return PythonObject("SymmetricTree")
+
+
+def _score_resolved(score: PythonObject, loss: PythonObject, grow: PythonObject, kind: Int) raises -> PythonObject:
+    """The score function a fit runs: the given one, or for None 'NewtonL2'
+    under monotone constraints (the value bounds are Newton steps), under
+    Lossguide and for a LightGBM ranking loss, else 'Cosine' (CatBoost's
+    defaults). `grow` is the resolved grow policy."""
+    if score is not None:
+        return score
+    if (kind == GBDT_CONSTRAINT_MONOTONE or _eq(loss, "lambdarank") or _eq(loss, "rank_xendcg")
+            or _eq(grow, "Lossguide")):
+        return PythonObject("NewtonL2")
+    return PythonObject("Cosine")
+
+
 def gbdt_config(fields: PythonObject, model: PythonObject, texts: Bool, context: PythonObject) raises -> GbdtConfig:
     """UNPACK of the fit's settings (bindings/gbdt_config_run.mojo): every
     field and option-table value the former `_params`,
@@ -429,10 +527,29 @@ def gbdt_config(fields: PythonObject, model: PythonObject, texts: Bool, context:
     var t = _tables(context)
     var nk = trees_keys()
     var c = GbdtConfig()
-    c.strength = _validate_search_options(fields, model, context)
+    # The split constraints (lanes gbdt-constraints-4 and -5): four reads of
+    # the instance dictionary with held keys, once per fit, read first
+    # because a stored None grow policy or score function resolves by them.
+    # A fit that sets none of them parses nothing and sends the request it
+    # sent before. One that does builds its request ONCE here: the names
+    # are X's column names, left by the public fit for this call when the
+    # estimator names features.
+    var mono = py_get(fields, nk[].k_monotone_constraints)
+    var inter = py_get(fields, nk[].k_interaction_constraints)
+    var reg_alpha = _stored_scalar(py_get(fields, nk[].k_reg_alpha))
+    var max_delta_step = _step_limit(_stored_scalar(py_get(fields, nk[].k_max_delta_step)))
+    var constrained = mono is not None or inter is not None or reg_alpha > 0.0 or max_delta_step > 0.0
+    var request = SplitConstraintsRequest()
+    if constrained:
+        request = gbdt_constraint_request(
+            mono, inter, reg_alpha, max_delta_step, _stored_scalar(py_get(fields, nk[].k_monotone_penalty)),
+            py_get(fields, nk[].k__constraint_names), True, context)
+    var kind = _request_kind(request)
     var loss = _field(fields, model, nk[].k_loss, "loss")
     c.loss = String(py=loss)
-    var grow = _field(fields, model, nk[].k_grow_policy, "grow_policy")
+    var grow = _grow_resolved(_field(fields, model, nk[].k_grow_policy, "grow_policy"), kind)
+    var score = _score_resolved(_field(fields, model, nk[].k_score_function, "score_function"), loss, grow, kind)
+    c.strength = _validate_search_options(grow, score, fields, model, context)
     c.grow_symmetric = _eq(grow, "SymmetricTree")
     var cw = _field(fields, model, nk[].k_class_weights, "class_weights")
     if cw is not None and _truthy(cw):
@@ -483,7 +600,6 @@ def gbdt_config(fields: PythonObject, model: PythonObject, texts: Bool, context:
     c.border_count = Int(py=py_call_typed(b.int, _field(fields, model, nk[].k_border_count, "border_count")))
     c.max_depth = Int(py=py_call_typed(b.int, _field(fields, model, nk[].k_max_depth, "max_depth")))
     c.random_state = Int(py=py_call_typed(b.int, _field(fields, model, nk[].k_random_state, "random_state")))
-    var score = _field(fields, model, nk[].k_score_function, "score_function")
     c.score_code = Int(py=py_item(t, nk[].k_score_function_names)[score])
     c.loss_alpha = _unset_or(_field(fields, model, nk[].k_loss_alpha, "loss_alpha"))
     c.loss_q = _unset_or(_field(fields, model, nk[].k_loss_q, "loss_q"))
@@ -554,20 +670,10 @@ def gbdt_config(fields: PythonObject, model: PythonObject, texts: Bool, context:
         _eq(method, "Exact"), c.pointwise, below_one,
         _str(loss) if texts else String(""), _repr(loss) if texts else String(""),
         _str(score) if texts else String(""))
-    # The split constraints (lane gbdt-constraints-4): five reads of the
-    # instance dictionary with held keys, once per fit. A fit that sets none
-    # of them builds nothing and sends the request it sent before. One that
-    # does builds the request string and resolves the leaf settings it left
-    # unset (`gbdt_apply_constraints`); the names are X's column names, left
-    # by the public fit for this call when the estimator names features.
-    var mono = py_get(fields, nk[].k_monotone_constraints)
-    var inter = py_get(fields, nk[].k_interaction_constraints)
-    var reg_alpha = _stored_scalar(py_get(fields, nk[].k_reg_alpha))
-    var max_delta_step = _stored_scalar(py_get(fields, nk[].k_max_delta_step))
-    if mono is not None or inter is not None or reg_alpha > 0.0 or max_delta_step > 0.0:
-        var request = gbdt_constraint_request(
-            mono, inter, reg_alpha, max_delta_step, _stored_scalar(py_get(fields, nk[].k_monotone_penalty)),
-            py_get(fields, nk[].k__constraint_names), True, context)
+    # The split constraints' request (built at the top of this function): the
+    # request string and the leaf settings the fit left unset
+    # (`gbdt_apply_constraints`).
+    if constrained:
         var newton = py_item(py_item(t, nk[].k_leaf_estimation_names), PythonObject("Newton"))
         gbdt_apply_constraints(c, request, Int(py=newton))
     var pos_weight = py_get(fields, nk[].k_scale_pos_weight)
@@ -1546,10 +1652,13 @@ def _gbdt_check_constraints(kw: PythonObject, constraints: SplitConstraintsReque
     `constraints` is the request the constructor read, `monotone` whether it
     holds a monotone sign, `score` the score function after its default
     resolved (NewtonL2 when monotone constraints were given without one).
+    `symmetric` is of the RESOLVED grow policy, so it is True only for an
+    explicit 'SymmetricTree' (None resolved to 'Depthwise'). The loss check
+    of the constraints ran before that resolution (`_gbdt_store`).
     A setting the constrained learner cannot run is refused by name with
     the value that works; the fit's native admission
-    (gbdt/options/split_constraints_admission.mojo) refuses it again for a
-    caller that does not come through this constructor."""
+    (`TSplitConstraints.check_fit`) refuses it again for a caller that does
+    not come through this constructor."""
     var b = _b()
     var nk = trees_keys()
     var how = py_item(kw, nk[].k_monotone_constraints_method)
@@ -1565,8 +1674,10 @@ def _gbdt_check_constraints(kw: PythonObject, constraints: SplitConstraintsReque
     var pos_weight = py_item(kw, nk[].k_scale_pos_weight)
     if pos_weight is not None:
         var w = _parsed_real(pos_weight, context)
-        if not isfinite(w) or not (w >= 0.0 and w <= GBDT_F32_MAX):
-            raise Error("mojolearn: scale_pos_weight must be a finite nonnegative number or None, got "
+        # (LightGBM: "constraints: scale_pos_weight > 0.0"; a weight of 0
+        # would remove the positive class from the fit)
+        if not isfinite(w) or not (w > 0.0 and w <= GBDT_F32_MAX):
+            raise Error("mojolearn: scale_pos_weight must be a finite number above 0 or None, got "
                         + _repr(pos_weight))
         if not _eq(loss, "Logloss"):
             raise Error("mojolearn: scale_pos_weight weights the positive class of a binary "
@@ -1579,10 +1690,8 @@ def _gbdt_check_constraints(kw: PythonObject, constraints: SplitConstraintsReque
     if symmetric:
         raise Error("mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
                     + "max_delta_step require grow_policy='Depthwise' or 'Lossguide' (the constrained "
-                    + "learner chooses one split per leaf); got grow_policy='SymmetricTree'")
-    if not (_eq(loss, "RMSE") or _eq(loss, "Logloss") or _eq(loss, "CrossEntropy")):
-        raise Error("mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
-                    + "max_delta_step support loss 'RMSE', 'Logloss' and 'CrossEntropy', got loss=" + _repr(loss))
+                    + "learner chooses one split per leaf); got grow_policy='SymmetricTree'. Leave "
+                    + "grow_policy unset (None resolves to 'Depthwise' with these parameters)")
     if method is not None and not (_eq(method, "Newton") or _eq(method, "Gradient")):
         raise Error("mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
                     + "max_delta_step require leaf_estimation_method 'Newton' or 'Gradient' (None "
@@ -1644,7 +1753,28 @@ def _gbdt_store(model: PythonObject, args: PythonObject, context: PythonObject) 
         if kw[required[1]] is None:
             raise Error("mojolearn: " + _str(loss) + " requires " + _str(required[1]) + "= "
                         + "(CatBoost's " + _repr(required[0]) + ", which it makes mandatory)")
-    var grow = py_item(kw, nk[].k_grow_policy)
+    # The split constraints, read where they are given and read FIRST: a
+    # grow policy or score function left at None resolves by them (a
+    # malformed value is refused here; a column name stands as column 0
+    # until a fit has X). With none set this parses nothing.
+    var reg_alpha = _constraint_scalar(py_item(kw, nk[].k_reg_alpha), "reg_alpha", context)
+    var max_delta_step = _step_limit(_constraint_real(py_item(kw, nk[].k_max_delta_step), "max_delta_step", context))
+    var monotone_penalty = _constraint_scalar(py_item(kw, nk[].k_monotone_penalty), "monotone_penalty", context)
+    var constraints = gbdt_constraint_request(
+        py_item(kw, nk[].k_monotone_constraints), py_item(kw, nk[].k_interaction_constraints), reg_alpha,
+        max_delta_step, monotone_penalty, PythonObject(None), False, context)
+    var monotone = len(constraints.monotone_features) > 0
+    var kind = _request_kind(constraints)
+    if kind != GBDT_CONSTRAINT_NONE and not (_eq(loss, "RMSE") or _eq(loss, "Logloss") or _eq(loss, "CrossEntropy")):
+        # (before the grow policy resolves, so the refusal names the
+        # constraints and not a policy the caller did not ask for)
+        raise Error("mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
+                    + "max_delta_step support loss 'RMSE', 'Logloss' and 'CrossEntropy', got loss=" + _repr(loss))
+    # grow_policy None ("choose for me"): SymmetricTree, or Depthwise when a
+    # split constraint is set. Stored as given; every check below reads the
+    # resolved policy, as the fit does (`gbdt_config`).
+    var grow_given = py_item(kw, nk[].k_grow_policy)
+    var grow = _grow_resolved(grow_given, kind)
     var symmetric = _eq(grow, "SymmetricTree")
     var lightgbm_rank = _eq(loss, "lambdarank") or _eq(loss, "rank_xendcg")
     var bootstrap = py_item(kw, nk[].k_bootstrap_type)
@@ -1743,23 +1873,12 @@ def _gbdt_store(model: PythonObject, args: PythonObject, context: PythonObject) 
                     + "Lossguide (greedy_search_helper.cpp:685) and discards the "
                     + "value on oblivious trees. Use a non-symmetric grow_policy "
                     + "or leave it at 1.")
-    var score = py_item(kw, nk[].k_score_function)
-    # The split constraints, read where they are given (a malformed value is
-    # refused here; a column name stands as column 0 until a fit has X).
-    var reg_alpha = _constraint_scalar(py_item(kw, nk[].k_reg_alpha), "reg_alpha", context)
-    var max_delta_step = _constraint_scalar(py_item(kw, nk[].k_max_delta_step), "max_delta_step", context)
-    var monotone_penalty = _constraint_scalar(py_item(kw, nk[].k_monotone_penalty), "monotone_penalty", context)
-    var constraints = gbdt_constraint_request(
-        py_item(kw, nk[].k_monotone_constraints), py_item(kw, nk[].k_interaction_constraints), reg_alpha,
-        max_delta_step, monotone_penalty, PythonObject(None), False, context)
-    var monotone = len(constraints.monotone_features) > 0
-    if score is None and monotone:
-        # monotone_constraints with the score function left unset: the value
-        # bounds are Newton steps, so the score resolves to its Newton form
-        # (an explicit non-Newton score is refused below, by name).
-        score = PythonObject("NewtonL2")
-    if score is None:
-        score = PythonObject("NewtonL2") if lightgbm_rank or _eq(grow, "Lossguide") else PythonObject("Cosine")
+    # score_function None ("choose for me"), stored as given: CatBoost's
+    # score for the policy, or NewtonL2 under monotone constraints (the
+    # value bounds are Newton steps; an explicit non-Newton score is refused
+    # below, by name). The checks read the resolved score, as the fit does.
+    var score_given = py_item(kw, nk[].k_score_function)
+    var score = _score_resolved(score_given, loss, grow, kind)
     var unsupported = py_get(py_item(t, nk[].k_unsupported_score_functions), score)
     if unsupported is not None:
         raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score) + " is not "
@@ -1787,11 +1906,9 @@ def _gbdt_store(model: PythonObject, args: PythonObject, context: PythonObject) 
         raise Error("mojolearn: feature_border_type must be one of " + _repr(py_item(t, nk[].k_border_types)) + ", got " + _repr(border))
     # `_validate_search_options` over the arguments.
     var probe = Python.dict()
-    py_setitem(probe, nk[].k_grow_policy, grow)
-    py_setitem(probe, nk[].k_score_function, score)
     py_setitem(probe, nk[].k_use_pointwise_searcher, py_item(kw, nk[].k_use_pointwise_searcher))
     py_setitem(probe, nk[].k_random_strength, py_item(kw, nk[].k_random_strength))
-    var strength = _validate_search_options(probe, model, context)
+    var strength = _validate_search_options(grow, score, probe, model, context)
     var random_strength = PythonObject(None) if py_item(kw, nk[].k_random_strength) is None else PythonObject(strength)
     var border_rows = py_item(kw, nk[].k_border_build_max_samples)
     if Bool(py=border_rows < PythonObject(0)):
@@ -1897,7 +2014,8 @@ def _gbdt_store(model: PythonObject, args: PythonObject, context: PythonObject) 
         Python.tuple("od_type", py_item(kw, nk[].k_od_type)), Python.tuple("od_pvalue", py_item(kw, nk[].k_od_pvalue)),
         Python.tuple("od_wait", py_item(kw, nk[].k_od_wait)), Python.tuple("use_best_model", py_item(kw, nk[].k_use_best_model)),
         Python.tuple("best_model_min_trees", py_call_typed(b.int, py_item(kw, nk[].k_best_model_min_trees))),
-        Python.tuple("score_function", score), Python.tuple("nan_mode", nan_mode),
+        # (stored as given: None stays None in get_params and resolves per fit)
+        Python.tuple("score_function", score_given), Python.tuple("nan_mode", nan_mode),
         Python.tuple("random_strength", random_strength),
         Python.tuple("use_pointwise_searcher", PythonObject(_truthy(py_item(kw, nk[].k_use_pointwise_searcher)))),
         Python.tuple("boost_from_average", py_item(kw, nk[].k_boost_from_average)),
@@ -1905,7 +2023,7 @@ def _gbdt_store(model: PythonObject, args: PythonObject, context: PythonObject) 
         Python.tuple("class_weights", stored_weights),
         Python.tuple("permutation_count", py_item(kw, nk[].k_permutation_count)),
         Python.tuple("ctr_estimation_permutation_id", py_item(kw, nk[].k_ctr_estimation_permutation_id)),
-        Python.tuple("grow_policy", grow),
+        Python.tuple("grow_policy", grow_given),
         Python.tuple("max_leaves", PythonObject(None) if max_leaves is None else py_call_typed(b.int, max_leaves)),
         Python.tuple("min_data_in_leaf", PythonObject(min_data_int)),
         Python.tuple("min_split_gain", gain), Python.tuple("min_child_hessian", hessian),
