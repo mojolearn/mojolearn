@@ -280,6 +280,11 @@ def knn_select_item(t: Int, dmat: FP, dist: FP, idx: IP, n: Int, m: Int, k: Int,
 
 
 # DEVIATION 5206 + 5207 (rows 120, 121)
+# @always_inline (lane spatial-2, 2026-11-29): the spatial items (x_neighbors/spatial_par.mojo `_sp_knn_keys`,
+# x_neighbors/spatial_ripley.mojo `_rp_fg`) call it with pointers taken from a graph_par `GA`, and Metal's AIR
+# has no lowering for such a pointer across a real call (graph_par.mojo's GA note). Inlining changes no
+# statement and no operation order; the existing kernels (device_ops, host_ops, iter_device) inline the same body.
+@always_inline
 def knn_sq_item(
     t: Int, x: FP, y: FP, dist: FP, idx: IP,
     n: Int, m: Int, d: Int, k: Int, exclude_self: Int,

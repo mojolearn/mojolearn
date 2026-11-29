@@ -258,6 +258,9 @@ _LAZY_NAMES = {
     "fingerprint_radius_neighbors_graph": "._expansion_neighbors",
     "spatial_neighbors": "._expansion_neighbors",
     "PhenoGraph": "._expansion_neighbors",  # lane sc-cyto-2
+    # lane spatial-2 (2026-11-29): spatial statistics
+    "spatial_autocorr": "._expansion_neighbors", "ripley": "._expansion_neighbors",
+    "nhood_enrichment": "._expansion_neighbors", "co_occurrence": "._expansion_neighbors",
     # _expansion_decomp
     "IncrementalPCA": "._expansion_decomp", "GaussianRandomProjection": "._expansion_decomp",
     "SparseRandomProjection": "._expansion_decomp", "johnson_lindenstrauss_min_dim": "._expansion_decomp",

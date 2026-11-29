@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/spatial_nhood.mojo b/x_neighbors/spatial_nhood.mojo
+--- a/x_neighbors/spatial_nhood.mojo
++++ b/x_neighbors/spatial_nhood.mojo
+@@ -282,6 +282,9 @@ def _nh_z(t: Int, g: GA):
+     """Cluster pair t: (count - mean) / std, the std of the replicates with ddof 0 (Squidpy)."""
+     var mean = _f(g, H_ACC).unsafe_load(2 * t)
+     var sd = sqrtf(div(_f(g, H_ACC).unsafe_load(2 * t + 1), _f32(_hw(g, W_P))))
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE spatial-nhood-gpu (lane spatial-2): the z-score's deviation with ddof 1 instead of Squidpy's ddof 0, the GPU bindings only
++        sd = sqrtf(div(_f(g, H_ACC).unsafe_load(2 * t + 1), _f32(_hw(g, W_P) - 1)))
+     _f(g, H_Z).unsafe_store(t, div(sub(_f32(Int(_i(g, H_CNT).unsafe_load(t))), mean), sd))
+ 
+ 

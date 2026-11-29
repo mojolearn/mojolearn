@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The device column's operations (lane nlme-1; `_mojolearn_nlme`)."""
+from nlme.layout import SP_METHOD, METHOD_FOCEI
 from nlme.records import NlmeRecords
 from nlme.driver import NlmeFitResult
 from nlme.fit import NlmeColumn, NlmeRequest, nlme_fit_on, nlme_predict_on, nlme_simulate_on
 from nlme.device_backend import NlmeDevice
+from nlme.saem_types import SaemSettings, SaemFitResult, saem_classes, saem_words, saem_check
+from nlme.saem_driver import saem_fit_on, saem_seed, SAEM_TAG_MCMC, SAEM_TAG_IS
+from nlme.saem_device import SaemDevice
 
 
 struct NlmeDeviceColumn(NlmeColumn):
@@ -29,3 +33,22 @@ struct NlmeDeviceColumn(NlmeColumn):
         var dv = nlme_simulate_on(be, req)
         _ = be^
         return dv^
+
+    @staticmethod
+    def fit_saem(var rec: NlmeRecords, req: NlmeRequest, st: SaemSettings) raises -> SaemFitResult:
+        # lane saem-1: SAEM's passes on their own device backend (its own upload of the records), the
+        # linearisation, conditional modes and diagnostics on the family's FOCEI device backend
+        var n_sub = rec.n_sub
+        var n_obs = rec.n_obs
+        saem_check(st, n_sub)
+        var cls = saem_classes(req.spec, req.sh)
+        var sb = SaemDevice(req.spec.copy(), req.fs.copy(), saem_words(cls, st, n_sub), rec, req.sh.p,
+                            cls.bmask.copy(), st.n_chains, saem_seed(st.seed, SAEM_TAG_MCMC),
+                            saem_seed(st.seed, SAEM_TAG_IS))
+        var spec = req.spec.copy()
+        spec[SP_METHOD] = Int32(METHOD_FOCEI)
+        var be = NlmeDevice(spec^, req.fs.copy(), rec^, req.sh.q, req.sh.p)
+        var res = saem_fit_on(sb, be, req, st, cls, n_sub, n_obs)
+        _ = be^
+        _ = sb^
+        return res^

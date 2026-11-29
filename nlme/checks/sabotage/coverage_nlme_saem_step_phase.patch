@@ -1,0 +1,14 @@
+diff --git a/nlme/saem_driver.mojo b/nlme/saem_driver.mojo
+index 88f2d26ad8..7d65fc23d4 100644
+--- a/nlme/saem_driver.mojo
++++ b/nlme/saem_driver.mojo
+@@ -134,7 +134,8 @@ def saem_objective_words(sums: List[Float32], bmask: List[Float32], n_chain: Int
+ 
+ def saem_gamma(k: Int, k1: Int, alpha_e: Float64, alpha_s: Float64) -> Float64:
+     """The step of the k-th iteration after the burn-in (module note)."""
+-    if k <= k1:
++    # SABOTAGE (coverage-nlme-saem_step_phase): the smoothing phase starts one iteration late, on both columns
++    if k <= k1 + 1:
+         if alpha_e == Float64(0.0):
+             return Float64(1.0)
+         return identical_exp64(-_m(alpha_e, identical_log64(Float64(k))))

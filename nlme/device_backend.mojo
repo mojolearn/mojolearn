@@ -244,36 +244,7 @@ struct NlmeDevice(NlmeBackend):
     def _column_sums(mut self, src: NF, rows: Int, stride: Int, cols: Int, lo_col: Int) raises -> List[Float32]:
         """The fixed tree on the device; one read of the final row (`lo_col`:
         the OFV's low word, -1 for none)."""
-        var res = List[Float32](length=cols, fill=Float32(0.0))
-        if rows <= 0:
-            return res^
-        # at least one pass, so the result always lands in a reduction buffer
-        # (a pass over one row returns that row's words: the host's shortcut
-        # for one row has the same bits)
-        var cur = src
-        var cstride = stride
-        var n = rows
-        var in_a = False
-        while True:  # driver-loop: over the passes of the tree (log64 of the rows)
-            var m = red_chunks(n)
-            var dst = self.d_red_b.unsafe_ptr() if in_a else self.d_red_a.unsafe_ptr()
-            var cells = m * cols
-            self.ctx.enqueue_function[nlme_reduce_kernel](
-                cur, Int32(cstride), Int32(n), Int32(cols), dst, Int32(cells), Int32(lo_col),
-                grid_dim=(_blocks(cells, NLME_RED_TPB), 1, 1), block_dim=(NLME_RED_TPB, 1, 1),
-            )
-            cur = dst
-            cstride = cols
-            n = m
-            in_a = not in_a
-            if n <= 1:
-                break
-        if in_a:
-            self.ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=self.d_red_a.create_sub_buffer[DType.float32](0, cols))
-        else:
-            self.ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=self.d_red_b.create_sub_buffer[DType.float32](0, cols))
-        self.ctx.synchronize()
-        return res^
+        return nlme_device_sums(self.ctx, self.d_red_a, self.d_red_b, src, rows, stride, cols, lo_col)
 
     def evaluate(mut self, phi: List[Float32], want_grad: Bool) raises -> List[Float32]:
         self._upload_phi(phi)
@@ -370,3 +341,44 @@ struct NlmeDevice(NlmeBackend):
         _ = more^
         _ = sim^
         return out^
+
+
+def nlme_device_sums(ctx: DeviceContext, mut red_a: DeviceBuffer[DType.float32],
+                     mut red_b: DeviceBuffer[DType.float32], src: NF, rows: Int, stride: Int,
+                     cols: Int, lo_col: Int) raises -> List[Float32]:
+    """The fixed tree of nlme/reduce.mojo on the device over `rows` rows of
+    `cols` columns (row stride `stride`), alternating between the two
+    reduction buffers; one read of the final row (`lo_col`: the OFV's low
+    word, -1 for none; lane nlme-2). Moved here from NlmeDevice._column_sums
+    (lane saem-1) so SAEM's device column (nlme/saem_device.mojo) runs the
+    same tree; merge-wave-5 carried nlme-2's `lo_col` into it."""
+    var res = List[Float32](length=cols, fill=Float32(0.0))
+    if rows <= 0:
+        return res^
+    # at least one pass, so the result always lands in a reduction buffer
+    # (a pass over one row returns that row's words: the host's shortcut
+    # for one row has the same bits)
+    var cur = src
+    var cstride = stride
+    var n = rows
+    var in_a = False
+    while True:  # driver-loop: over the passes of the tree (log64 of the rows)
+        var m = red_chunks(n)
+        var dst = red_b.unsafe_ptr() if in_a else red_a.unsafe_ptr()
+        var cells = m * cols
+        ctx.enqueue_function[nlme_reduce_kernel](
+            cur, Int32(cstride), Int32(n), Int32(cols), dst, Int32(cells), Int32(lo_col),
+            grid_dim=(_blocks(cells, NLME_RED_TPB), 1, 1), block_dim=(NLME_RED_TPB, 1, 1),
+        )
+        cur = dst
+        cstride = cols
+        n = m
+        in_a = not in_a
+        if n <= 1:
+            break
+    if in_a:
+        ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=red_a.create_sub_buffer[DType.float32](0, cols))
+    else:
+        ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=red_b.create_sub_buffer[DType.float32](0, cols))
+    ctx.synchronize()
+    return res^

@@ -13,6 +13,7 @@ from autograd.program_replay_metadata import PreparedProgramReplay
 from autograd.rankn import ShapeN
 from autograd.tape import Tape, Tensor
 from autograd.cast_ops import upload_cast, upload_cast_i32
+from autograd.special_api import SpfCsr, spf_no_csr, spf_csr_rows_into
 from core.cast_in import CastIn
 from autograd.data import permutation, gather_rows
 from autograd.optim import (
@@ -255,6 +256,14 @@ struct FitExtras(Movable):
     var val_every: Int
     var val_curve: Int
     var val_device: Bool
+    # lane scvi-3: one program input read from a CSR matrix on the executor (-1: none). Its training rows are
+    # csr_table[order[...]] (the table: float32 row numbers, the first rows of the training split), its held-out
+    # rows csr_table[csr_val_offset + ...]; each minibatch is densified on the device (spf_csr_rows_into), never
+    # the whole matrix. The input's `srcs` / `val_srcs` entries carry only its shape (their address is unread).
+    var csr_input: Int
+    var csr: SpfCsr
+    var csr_table: FP
+    var csr_val_offset: Int
     # the loop's scratch (lane scvi-2: resolved once per fit, never per batch)
     var sched_j: Int
     var has_val: Bool
@@ -271,6 +280,7 @@ struct FitExtras(Movable):
     var val_shapes_run: List[ShapeN]
     var val_prog: OpsProgram
     var val_replay: PreparedProgramReplay
+    var csr_val_rows: FP  # the held-out minibatch of the CSR input, densified (bs rows)
 
     def __init__(out self):
         self.schedule_param = 0
@@ -285,6 +295,10 @@ struct FitExtras(Movable):
         self.val_every = 1
         self.val_curve = 0
         self.val_device = False
+        self.csr_input = -1
+        self.csr = spf_no_csr()
+        self.csr_table = dummy_ptr()
+        self.csr_val_offset = 0
         self.sched_j = -1
         self.has_val = False
         self.val_rows = 0
@@ -300,6 +314,7 @@ struct FitExtras(Movable):
         self.val_shapes_run = List[ShapeN]()
         self.val_prog = OpsProgram()
         self.val_replay = PreparedProgramReplay()
+        self.csr_val_rows = dummy_ptr()
 
 
 @always_inline
@@ -340,6 +355,12 @@ def _fit_extras_admit[E: Exec & Movable & Deinitable](
             raise Error("ValueError: Program.fit schedule: the scheduled tensor must be one float32 value")
         if ext.schedule_warmup < 0:
             raise Error("ValueError: Program.fit schedule: the warm-up must be a nonnegative integer")
+    if ext.csr_input >= 0:
+        # lane scvi-3: the CSR input, once per fit
+        var k = ext.csr_input
+        if k >= p.n_in or p.in_kinds[k] == PROGRAM_IN_IDS or ext.csr.rows < 1 or widths[k] != ext.csr.cols:
+            raise Error("ValueError: Program.fit: a sparse input must be a float32 program input with the "
+                        + "matrix's width")
     ext.has_val = len(ext.val_srcs) > 0
     if not ext.has_val:
         if ext.val_curve != 0:
@@ -373,6 +394,9 @@ def _fit_extras_admit[E: Exec & Movable & Deinitable](
     ext.val_rows = nv
     ext.val_inputs.clear()
     for k in range(p.n_in):  # driver-loop: over program inputs (held-out arrays, uploaded once per fit)
+        if k == ext.csr_input:
+            ext.val_inputs.append(dummy_ptr())  # lane scvi-3: densified per held-out minibatch
+            continue
         if ext.val_device:
             if p.in_kinds[k] == PROGRAM_IN_IDS or not ext.val_srcs[k].is_f32_c():
                 raise Error("Program.fit: device-resident validation inputs are float32 in C order")
@@ -397,6 +421,9 @@ def _fit_extras_admit[E: Exec & Movable & Deinitable](
     ext.val_bl = s.ex.alloc(ext.val_batches)  # one word a held-out minibatch
     owned.append(ext.val_bl)
     ext.val_in_run = List[FP](capacity=p.n_in)
+    if ext.csr_input >= 0:
+        ext.csr_val_rows = s.ex.alloc(bs * ext.csr.cols)  # one held-out minibatch of the sparse input
+        owned.append(ext.csr_val_rows)
     ext.val_losses = s.ex.alloc(epochs)
     owned.append(ext.val_losses)
     var nan = Args()
@@ -423,8 +450,14 @@ def _fit_validate[E: Exec & Movable & Deinitable](
         s.tape.no_grad()
         ext.val_in_run.clear()
         for k in range(len(ext.val_inputs)):  # driver-loop: over program inputs (in-place views, no copy)
-            var width = ext.val_shapes[k].count() // nv
-            ext.val_in_run.append(ext.val_inputs[k] + start * width)
+            if k == ext.csr_input:
+                # lane scvi-3: the sparse input's held-out minibatch, densified on the device (two launches)
+                spf_csr_rows_into(s.ex, ext.csr, ext.csr_table, ext.csr_val_offset, True, dummy_ptr(), False, start,
+                                  count, ext.csr_val_rows)
+                ext.val_in_run.append(ext.csr_val_rows)
+            else:
+                var width = ext.val_shapes[k].count() // nv
+                ext.val_in_run.append(ext.val_inputs[k] + start * width)
             ext.val_shapes_run[k].d[0] = count
         ext.val_phs.clear()
         var outs = replay_values_prepared(s, ext.val_prog, ext.val_replay, ext.val_in_run, ext.val_shapes_run,
@@ -790,6 +823,12 @@ def _train_program_control[
             for k in range(p.n_in):  # driver-loop: over source fields (one batch buffer each, the longest batch's)
                 batches.append(s.ex.alloc(batch_source_capacity(stream[], stream[].spec.inputs[k])))
         for k in range(len(srcs)):  # driver-loop: over program input arrays
+            comptime if extras:
+                if k == ext[].csr_input:
+                    # lane scvi-3: a sparse input is never uploaded whole; its minibatches are densified
+                    inputs.append(dummy_ptr())
+                    batches.append(s.ex.alloc(bs * (shapes[k].count() // n)))
+                    continue
             if device_srcs:
                 if p.in_kinds[k] == PROGRAM_IN_IDS or not srcs[k].is_f32_c():
                     raise Error("Program.fit: device-resident inputs are float32 in C order")
@@ -944,7 +983,16 @@ def _train_program_control[
                         staged += batch_source_upload(s.ex, stream[], BS_FIELD_TARGETS, yb.value()).count()
                 else:
                     for k in range(len(inputs)):  # driver-loop: over program inputs
-                        gather_rows(s.ex, inputs[k], indices.value(), start, count, widths[k], batches[k])
+                        comptime if extras:
+                            # lane scvi-3: a sparse input's minibatch densified on the device (FitExtras); the
+                            # other instances compile the gather alone, as before
+                            if k == ext[].csr_input:
+                                spf_csr_rows_into(s.ex, ext[].csr, ext[].csr_table, 0, True, indices.value(), True,
+                                                  start, count, batches[k])
+                            else:
+                                gather_rows(s.ex, inputs[k], indices.value(), start, count, widths[k], batches[k])
+                        else:
+                            gather_rows(s.ex, inputs[k], indices.value(), start, count, widths[k], batches[k])
                         batch_shapes[k].d[0] = count
                     if loss_kind != 0:
                         gather_rows(s.ex, ty.value(), indices.value(), start, count, target.cols, yb.value())

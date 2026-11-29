@@ -1,10 +1,12 @@
 diff --git a/autograd/scvi_sabotage.mojo b/autograd/scvi_sabotage.mojo
-index 70cb079371..5f37ce7d51 100644
 --- a/autograd/scvi_sabotage.mojo
 +++ b/autograd/scvi_sabotage.mojo
-@@ -12,4 +12,4 @@ from std.sys.compile import is_defined
+@@ -12,7 +12,7 @@ from std.sys.compile import is_defined
  comptime SCVI_SABOTAGE_KL = is_defined["MOJOLEARN_SCVI_SABOTAGE_KL"]()
  comptime SCVI_SABOTAGE_KL_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_KL_HOST"]()
  comptime SCVI_SABOTAGE_SAMPLE_COUNTER = is_defined["MOJOLEARN_SCVI_SABOTAGE_SAMPLE_COUNTER"]()
 -comptime SCVI_SABOTAGE_SAMPLE_COUNTER_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_SAMPLE_COUNTER_HOST"]()
 +comptime SCVI_SABOTAGE_SAMPLE_COUNTER_HOST = True  # SABOTAGE
+ # lane scvi-3 (2026-11-29), two more switches, the same rule (plain: device executor, _HOST: host executor):
+ #   CSR_ROWS: a CSR row block densified drops each row's last stored value (autograd/special_api.mojo
+ #       spf_csr_rows_into launches OP_SPF_CSR_ROWS_SAB), so a sparse fit and its outputs move.

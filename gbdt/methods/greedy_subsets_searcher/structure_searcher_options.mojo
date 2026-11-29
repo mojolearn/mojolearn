@@ -231,3 +231,265 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
                 String("min_data_in_leaf must be non-negative, got ")
                 + String(self.min_leaf_size)
             )
+
+
+# THE THREE INSTANTIATIONS OF THE NON-SYMMETRIC SEARCHER (lanes
+# gbdt-constraints-2 and -3, 2026-11-29). A fit resolves ONE of them, once,
+# and every tree of the fit runs that instantiation; the device driver
+# (`fit_non_symmetric_tree`) and the CPU driver (`_grow_non_symmetric_tree`)
+# take the value as a comptime parameter, so what a variant does not need is
+# not compiled into it (no runtime test of "is this fit constrained").
+#: no min_child_hessian and no `TSplitConstraints`: the plain score kernels
+comptime NS_VARIANT_PLAIN = 0
+#: min_child_hessian only: the plain score kernels with the child-Hessian
+#: rejection compiled in, and the terminal flags of rejected leaves
+comptime NS_VARIANT_HESSIAN_GUARD = 1
+#: a `TSplitConstraints` (with or without min_child_hessian): the
+#: constrained score kernels and the per-leaf constraint records
+comptime NS_VARIANT_CONSTRAINED = 2
+
+
+def ns_variant_for(min_child_hessian: Float64, has_split_constraints: Bool) -> Int:
+    """The instantiation a fit runs; called once per fit."""
+    if has_split_constraints:
+        return NS_VARIANT_CONSTRAINED
+    if min_child_hessian >= Float64(0):
+        return NS_VARIANT_HESSIAN_GUARD
+    return NS_VARIANT_PLAIN
+
+
+struct TSplitConstraints(Copyable, Movable):
+    """What a fit asks of the non-symmetric learner beyond
+    `TTreeStructureSearcherOptions`: monotone constraints, interaction
+    constraints, the L1 leaf penalty and the leaf step limit. Built once per
+    fit and handed to every tree by reference; a fit that sets none of them
+    has no instance.
+
+    Features are the searcher's feature indices (the index
+    `feature_weights` uses)."""
+
+    var monotone: List[Int32]
+    """Per feature: +1 the prediction never decreases in the feature, -1
+    never increases, 0 free. Empty: no monotone constraint. On a one-hot
+    column the direction is of the split-off category against the rest."""
+
+    var group_offsets: List[Int]
+    """Interaction groups in CSR form: group `g` is
+    `group_features[group_offsets[g]:group_offsets[g + 1]]`. Empty: every
+    feature may interact with every other."""
+
+    var group_features: List[Int]
+
+    var reg_alpha: Float32
+    """L1 penalty on leaf values (soft threshold on the leaf's sum; an
+    explicit `2 * reg_alpha * |value|` term in the gain). 0 off."""
+
+    var max_delta_step: Float32
+    """Largest absolute leaf value before the learning rate. 0 or below: no
+    limit."""
+
+    var monotone_penalty: Float32
+    """LightGBM's `monotone_penalty`: splits on a constrained feature are
+    forbidden above this depth and discounted just below it. 0 off."""
+
+    def __init__(out self):
+        self.monotone = List[Int32]()
+        self.group_offsets = List[Int]()
+        self.group_features = List[Int]()
+        self.reg_alpha = Float32(0.0)
+        self.max_delta_step = Float32(0.0)
+        self.monotone_penalty = Float32(0.0)
+
+    def has_monotone(self) -> Bool:
+        return len(self.monotone) > 0
+
+    def group_count(self) -> Int:
+        return len(self.group_offsets) - 1 if len(self.group_offsets) > 0 else 0
+
+    def shapes_tree(self) -> Bool:
+        """Whether per-leaf state (value bounds, allowed-feature sets)
+        propagates down the tree."""
+        return self.has_monotone() or self.group_count() > 0
+
+    def check(self, n_features: Int) raises:
+        """Refuse a spec the searcher cannot honor, by name."""
+        # (widened: the `isfinite` this module already calls is Float64's)
+        if not isfinite(Float64(self.reg_alpha)) or self.reg_alpha < Float32(0.0):
+            raise Error("reg_alpha must be finite and nonnegative")
+        # (0 or any value below it is no limit, as LightGBM documents:
+        # "<= 0 means no constraint"; XGBoost's 0 is the same)
+        if not isfinite(Float64(self.max_delta_step)):
+            raise Error("max_delta_step must be finite (0 or below is no limit)")
+        if not isfinite(Float64(self.monotone_penalty)) or self.monotone_penalty < Float32(0.0):
+            raise Error("monotone_penalty must be finite and nonnegative")
+        if len(self.monotone) > 0 and len(self.monotone) != n_features:
+            raise Error(
+                String("monotone_constraints holds ")
+                + String(len(self.monotone))
+                + " entries for "
+                + String(n_features)
+                + " features"
+            )
+        for i in range(len(self.monotone)):  # driver-loop: over features (spec validation, once per fit)
+            if self.monotone[i] < Int32(-1) or self.monotone[i] > Int32(1):
+                raise Error("monotone_constraints entries must be -1, 0 or 1")
+        var groups = self.group_count()
+        if groups > 0 and self.group_offsets[groups] != len(self.group_features):
+            raise Error("interaction_constraints: group offsets do not cover the feature list")
+        for i in range(len(self.group_features)):  # driver-loop: over listed features (spec validation, once per fit)
+            if self.group_features[i] < 0 or self.group_features[i] >= n_features:
+                raise Error("interaction_constraints names a feature outside the data")
+
+    def check_fit(
+        self,
+        n_features: Int,
+        non_symmetric: Bool,
+        pointwise_single_output: Bool,
+        leaves_newton: Bool,
+        leaves_gradient: Bool,
+        score_newton: Bool,
+        one_leaf_iteration: Bool,
+    ) raises:
+        """Refuse, by name, a fit the constrained learner does not carry.
+        THE admission, one body for both columns (lane gbdt-constraints-5):
+        the device fit (`doc_parallel_boosting.fit_with_test`, through
+        `gbdt/options/split_constraints_admission.mojo`) and the CPU fit
+        (`gbdt/host/gbdt_oracle_depthwise.mojo::_ns_fit_core`) each state
+        the facts in their own option values and call this once per fit.
+
+        - `non_symmetric`: Depthwise or Lossguide (the symmetric learner has
+          one split per level, not one per leaf).
+        - `pointwise_single_output`: RMSE, Logloss or CrossEntropy with one
+          output. The exact (quantile) leaf estimate, the ranking losses'
+          zero-average shift and the multi-output solves have no
+          constrained form here.
+        - `leaves_newton` / `leaves_gradient`: the leaf estimation method.
+          The constrained walk is Newton's or Gradient's.
+        - `score_newton` (NewtonL2 or NewtonCosine): monotone_constraints
+          needs it together with Newton leaves, because the value bounds
+          are mid-points of score-plane values, which are Newton steps only
+          then (`leafwise_score_body.mojo`, rule 5).
+        - `one_leaf_iteration`: reg_alpha is the one-step soft threshold of
+          XGBoost and LightGBM, and the walker's line search accepts a
+          point on the loss alone, which a thresholded step can lower.
+
+        A monotone sign on a one-hot column is carried (rule 6); one on a
+        CTR-encoded categorical feature never reaches here
+        (`split_constraints_on_columns` refuses it)."""
+        self.check(n_features)
+        if not non_symmetric:
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step require grow_policy Depthwise or Lossguide"
+            )
+        if not pointwise_single_output:
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step support RMSE, Logloss and CrossEntropy"
+            )
+        if not leaves_newton and not leaves_gradient:
+            raise Error(
+                "monotone_constraints, interaction_constraints, reg_alpha and"
+                " max_delta_step require leaf_estimation_method Newton or Gradient"
+            )
+        if self.has_monotone() and (not score_newton or not leaves_newton):
+            raise Error(
+                "monotone_constraints requires score_function NewtonL2 or"
+                " NewtonCosine and leaf_estimation_method Newton: the value"
+                " bounds are Newton steps"
+            )
+        if self.reg_alpha > Float32(0.0) and not one_leaf_iteration:
+            raise Error(
+                "reg_alpha requires leaf_estimation_iterations=1 (the one-step"
+                " soft threshold)"
+            )
+
+
+struct TAllowedRows(Movable):
+    """The allowed-feature sets of a tree under interaction constraints,
+    one row per split (its two children share it) plus row 0, the root's
+    (every feature). One body for the device driver (which stages the rows
+    for its score kernel) and the CPU driver (which reads them).
+
+    THE RULE (lane gbdt-constraints-5, from the references' source; quoted
+    in `gbdt-refcheck-1-FINDINGS.md` section 4). Below a split on feature
+    `f`, a node may split on:
+    - every feature already on its path (XGBoost
+      `FeatureInteractionConstraintHost::SplitImpl`, `constraints.cc` 58-101:
+      "Permit features used in previous splits"), and
+    - every feature of every group that holds ANY feature of the path: the
+      UNION over the path, which is XGBoost's documented behaviour (the
+      tutorial's `[[0, 1], [1, 3, 4]]` example allows `{0, 1, 3, 4}` below
+      splits on 0 and 1) and its GPU code (`constraints.cu`: `node |=
+      feature; left |= node; right |= node`). XGBoost's CPU code keeps only
+      the groups that hold ALL path features, which contradicts its own
+      tutorial on chained overlapping groups; that form is not taken.
+    The root may split on every feature (`Query` returns all features for
+    node 0). A feature in NO group is therefore allowed at the root, and
+    below a split on it only the features already on the path are allowed
+    (it adds no group). Without groups there is only row 0.
+    Built once per fit; `begin_tree` resets it without allocating."""
+
+    var n_features: Int
+    var n_groups: Int
+    var rows_used: Int
+    var leaf_row: List[Int]
+    """Row of each leaf id (kept only with groups)."""
+    var allowed: List[UInt8]
+    """`rows x n_features`: 1 where the row's nodes may split on the feature."""
+
+    def __init__(out self, n_features: Int, rows: Int, n_groups: Int):
+        self.n_features = n_features
+        self.n_groups = n_groups
+        self.rows_used = 1
+        self.leaf_row = List[Int]()
+        self.leaf_row.append(0)
+        var cells = rows if n_groups > 0 else 1
+        self.allowed = List[UInt8](length=cells * n_features, fill=UInt8(1))
+
+    def begin_tree(mut self):
+        self.rows_used = 1
+        self.leaf_row.clear()
+        self.leaf_row.append(0)
+
+    def row_of(self, leaf: Int) -> Int:
+        if self.n_groups == 0:
+            return 0
+        return self.leaf_row[leaf]
+
+    def child_row(
+        mut self, parent_leaf: Int, feature: Int, spec: TSplitConstraints
+    ) -> Int:
+        """The row the two children of `parent_leaf` share after a split on
+        `feature`; 0 without groups. With groups it records the row for both
+        children: the right child's id is the next one, as both drivers
+        append leaves in id order, one per split.
+
+        The children's set is the parent's (empty at the root, whose row 0
+        is "every feature" and is not inherited) plus `feature` plus every
+        feature of every group that holds `feature`: by induction the path's
+        features and the union of their groups."""
+        if self.n_groups == 0:
+            return 0
+        var nf = self.n_features
+        var ng = self.n_groups
+        var prow = self.leaf_row[parent_leaf]
+        var row = self.rows_used
+        self.rows_used += 1
+        for ft in range(nf):  # driver-loop: over features (the allowed set of one new node)
+            var inherited = UInt8(0)
+            if prow != 0:
+                inherited = self.allowed[prow * nf + ft]
+            self.allowed[row * nf + ft] = inherited
+        self.allowed[row * nf + feature] = UInt8(1)
+        for g in range(ng):  # driver-loop: over interaction groups (one new node)
+            var holds = False
+            for k in range(spec.group_offsets[g], spec.group_offsets[g + 1]):  # driver-loop: over one group's features
+                if spec.group_features[k] == feature:
+                    holds = True
+            if holds:
+                for k in range(spec.group_offsets[g], spec.group_offsets[g + 1]):  # driver-loop: over one group's features
+                    self.allowed[row * nf + spec.group_features[k]] = UInt8(1)
+        self.leaf_row[parent_leaf] = row
+        self.leaf_row.append(row)
+        return row

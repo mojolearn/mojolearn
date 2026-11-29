@@ -219,6 +219,10 @@ from autograd.nn_scatter import (
     OPS_SCATTER_ADD, OPS_SEGMENT_SUM, OPS_SEGMENT_MEAN, OPS_SEGMENT_MAX, nn_scatter_add, nn_segment, segment_op_name,
 )
 # nn-blocks-scatter end
+# onnx-ops-4 begin: ScatterND (117) and non-maximum suppression (250, 251), tested after every older code
+from autograd.nn_scatter import OPS_SCATTER_ND, nn_scatter_nd
+from autograd.nms import OPS_NMS, OPS_NMS_COUNT, nms_select, nms_count
+# onnx-ops-4 end
 # nn-blocks-scan begin: the public scan over a captured cell, session code 118 (autograd/nn_scan.mojo)
 from autograd.nn_scan import (
     OPS_SCAN, OPS_SCAN_CKPT, ScanCell, ScanCache, scan_decode, scan_call_key, scan_check_binding, scan_check_custom_program, SCAN_SABOTAGE_STATE_LAG, SCAN_SABOTAGE_STATE_LAG_HOST,
@@ -2218,6 +2222,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if code >= OPS_GNN_FIRST and code <= OPS_GNN_LAST:
                 return self._gnn_op(code, hs, ints, fs, x)
             # gnn-edge-1 end
+            # onnx-ops-4 begin: ScatterND and non-maximum suppression, after every other test (no older operation
+            # pays a compare for them)
+            if code == OPS_SCATTER_ND:
+                return self._scatter_nd(hs, ints, x)
+            if code == OPS_NMS or code == OPS_NMS_COUNT:
+                return self._nms(code, hs, ints, fs, x)
+            # onnx-ops-4 end
             raise Error("ops: unknown operation code " + String(code))
         if n >= 1 and _keeps_shape(code):
             # elementwise and row-wise ops keep x's full shape (a free view
@@ -2603,6 +2614,41 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var t = gnn_session_op(self.tape, self.ex, code, x, iw, ints, fs)
         return self._add(t, 0, False, 0)
     # gnn-edge-1 end
+    # onnx-ops-4 begin
+    def _scatter_nd(mut self, hs: List[Int], ints: List[Int], x: List[Tensor]) raises -> Int:
+        """Session code 117 (autograd/nn_scatter.mojo nn_scatter_nd): [data, indices, updates], ints [reduction
+        kind]. data, indices (integer positions as float values) and updates are floating-point tensors."""
+        _need("scatter_nd", len(x), 3, 1, len(ints), 0, 0)
+        for j in range(3):  # small-loop(three operand handles): handle metadata, no data
+            if self.int_words[self._slot(hs[j])]:
+                raise Error("ValueError: ops: scatter_nd: data, indices and updates must be floating-point tensors "
+                            + "(indices hold integer positions as float values)")
+        var t = nn_scatter_nd(self.tape, self.ex, x[0], x[1], x[2], ints[0])
+        return self._add(t, 0, False, 0)
+
+    def _nms(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+        """Session codes 250 and 251 (autograd/nms.mojo): the selected indices of non-maximum suppression in the
+        fixed-shape form, [boxes, scores], ints [max_output_boxes_per_class, center_point_box, score threshold
+        given], floats [iou_threshold, score_threshold]; and their count, [selected indices]. Both results are
+        int32 words (ids tensors)."""
+        var t: Tensor
+        if code == OPS_NMS:
+            _need("non_max_suppression", len(x), 2, 3, len(ints), 2, len(fs))
+            if self.int_words[self._slot(hs[0])] or self.int_words[self._slot(hs[1])]:
+                raise Error("ValueError: ops: non_max_suppression: boxes and scores must be floating-point tensors")
+            if ints[2] != 0 and ints[2] != 1:
+                raise Error("ValueError: ops: non_max_suppression: the score-threshold flag must be 0 or 1")
+            t = nms_select(self.tape, self.ex, x[0], x[1], ints[0], fs[0], fs[1], ints[2] != 0, ints[1])
+        else:
+            _need("non_max_suppression count", len(x), 1, 0, len(ints), 0, len(fs))
+            if not self.int_words[self._slot(hs[0])]:
+                raise Error("ValueError: ops: non_max_suppression count: the selected indices must be the integer "
+                            + "tensor non_max_suppression returns")
+            t = nms_count(self.tape, self.ex, x[0])
+        var result = self._add(t, 0, False, 0)
+        self.int_words[self._slot(result)] = True
+        return result
+    # onnx-ops-4 end
 
     def _projected_lstm(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
         if len(ints) != 5:

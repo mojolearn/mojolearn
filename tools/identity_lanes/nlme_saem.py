@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+# LANE saem-1's IDENTITY LANE (2026-11-29): NonlinearMixedEffects(method='saem') (python/mojolearn/nlme.py over
+# nlme/saem*.mojo and bindings/nlme_saem_unpack.mojo), loaded by tools/identity_break.py `_load_lane_fragments`.
+#
+# LIGHT (AGENTS.md "Verification has light fixtures"): two short SAEM fits of six subjects each (2 burn-in, 20
+# exploratory, 10 smoothing iterations, 5 post-estimation steps, 200 importance samples per subject):
+#   nlme_saem_mu_   one compartment, IV bolus, exponential etas on CL and V, a power covariate on CL, proportional
+#                   error: every parameter has a closed-form M-step; the SA and linearised covariances
+#   nlme_saem_num_  V without a random effect and a combined error (the numerical M-step), two chains
+# Digested: the estimates, both OFVs and log-likelihoods, the conditional modes, means and variances, the
+# iteration history (it moves with any change of the step-size phases or of a chain's draws), the standard
+# errors and the residuals. The observations are simulated by the estimator itself (Mojo, fixed seeds).
+
+_NLME_SAEM_TIMES = (0.5, 1.0, 2.0, 4.0, 8.0, 12.0)
+
+
+def _nlme_saem_design(n_sub):
+    """Per subject one dose of 100 at time 0 then the observation times; covariate column 0 is a weight."""
+    # cpu-route: verification record designs built before the run
+    per = 1 + len(_NLME_SAEM_TIMES)
+    ids = np.repeat(np.arange(1, n_sub + 1), per).astype(np.float32)
+    t = np.tile(np.array((0.0,) + _NLME_SAEM_TIMES, np.float32), n_sub)
+    dose = np.tile(np.array([1.0] + [0.0] * len(_NLME_SAEM_TIMES), np.float32), n_sub)
+    wt = np.repeat(50.0 + 5.0 * (np.arange(n_sub) % 7), per).astype(np.float32)
+    return dict(ID=ids, TIME=t, AMT=(100.0 * dose).astype(np.float32), EVID=dose, COV=wt.reshape(-1, 1))
+
+
+def _nlme_saem_case(ml, prefix, parts, seed, **kw):
+    light = dict(method="saem", n_burn=2, n_exploratory=20, n_smoothing=10, n_annealing=10, n_fim_iter=5,
+                 n_is_samples=200, optimization_iter=5)
+    light.update(kw)
+    m = ml.NonlinearMixedEffects(**light)
+    design = _nlme_saem_design(6)
+    ids, t = design["ID"], design["TIME"]
+    rest = {k: v for k, v in design.items() if k not in ("ID", "TIME")}
+    dv = m.simulate(ids, t, seed=seed, **rest)
+    m.fit(ids, t, dv, **rest)
+    d = lambda a: _h(np.asarray(a))
+    parts[prefix + "theta"] = d(m.theta_)
+    parts[prefix + "cov_theta"] = d(m.covariate_theta_)
+    parts[prefix + "omega"] = d(m.omega_)
+    parts[prefix + "sigma"] = d(m.sigma_)
+    parts[prefix + "ofv"] = d(np.array([m.ofv_, m.ofv_lin_, m.loglik_is_, m.loglik_lin_], np.float64))
+    parts[prefix + "eta"] = d(m.eta_)
+    parts[prefix + "cond_mean"] = d(m.cond_mean_eta_)
+    parts[prefix + "cond_var"] = d(m.cond_var_eta_)
+    parts[prefix + "history"] = d(m.history_)
+    parts[prefix + "ipred"] = d(m.ipred_)
+    parts[prefix + "cwres"] = d(m.cwres_)
+    parts[prefix + "se"] = d(np.concatenate([np.asarray(m.theta_se_), np.asarray(m.sigma_se_), np.asarray(m.se_lin_)]))
+
+
+@lane("nlme-saem")
+def _(ml, X, yc, yr, Xh=None):
+    """Two short SAEM fits of NonlinearMixedEffects (closed-form M-step with the SA and linearised covariances;
+    numerical M-step with two chains), observations simulated by the estimator from fixed seeds; estimates, OFVs,
+    log-likelihoods, conditional modes / means / variances, the iteration history and standard errors digested."""
+    parts = {}
+    _nlme_saem_case(ml, "nlme_saem_mu_", parts, 201, model="one_compartment", theta=[2.0, 20.0],
+                    omega=[0.09, 0.04], sigma=[0.01], error="proportional",
+                    covariates=[("CL", 0, "power", 70.0, 0.75)])
+    _nlme_saem_case(ml, "nlme_saem_num_", parts, 203, model="one_compartment", theta=[2.0, 20.0], omega=[0.09],
+                    eta=["CL"], sigma=[0.01, 0.01], error="combined", n_chains=2)
+    return _fit(parts)
+
+
+_batch_decl("n/a:population-fit (two short SAEM fits; their predictions, residuals and history are train parts, "
+            "digested whole)", "nlme-saem")

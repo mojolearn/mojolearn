@@ -20,7 +20,6 @@ Python, no device. No module state.
 from std.sys.info import num_physical_cores
 from core.host_parallel import host_parallelize
 
-comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _WP = MutPointer[Int, MutUntrackedOrigin]
 
 comptime CSR_STRUCTURE_OK = 0
@@ -46,9 +45,18 @@ def csr_structure_code(indptr_address: Int, indices_address: Int, n: Int, d: Int
     """`CSR_STRUCTURE_OK`, or the first refusal of the module docstring for
     the CSR whose `n + 1` int32 offsets are at `indptr_address` and whose
     `nnz` int32 columns are at `indices_address` (`d` columns)."""
+    return csr_structure_code_of[DType.int32, DType.int32](indptr_address, indices_address, n, d, nnz)
+
+
+def csr_structure_code_of[IP: DType, IX: DType](
+    indptr_address: Int, indices_address: Int, n: Int, d: Int, nnz: Int,
+) -> Int:
+    """`csr_structure_code` for offsets of type IP and columns of type IX (int32 or int64 each: lane scvi-3,
+    the SCVI door admits scipy's and AnnData's int64 index arrays as they are; the int32 form is the same body
+    instantiated, so its callers do the same work)."""
     if n < 0 or nnz < 0:
         return CSR_STRUCTURE_OFFSETS
-    var ip = _I32P(unsafe_from_address=indptr_address)
+    var ip = MutPointer[Scalar[IP], MutUntrackedOrigin](unsafe_from_address=indptr_address)
     if Int(ip.unsafe_load(0)) != 0:
         return CSR_STRUCTURE_FIRST
     if Int(ip.unsafe_load(n)) != nnz:
@@ -78,7 +86,7 @@ def csr_structure_code(indptr_address: Int, indices_address: Int, n: Int, d: Int
         return CSR_STRUCTURE_OFFSETS
     if nnz == 0:
         return CSR_STRUCTURE_OK
-    var cp = _I32P(unsafe_from_address=indices_address)
+    var cp = MutPointer[Scalar[IX], MutUntrackedOrigin](unsafe_from_address=indices_address)
     var ct = _tasks(nnz)
     var cchunk = (nnz + ct - 1) // ct
     var cbad = List[Int](length=ct, fill=0)

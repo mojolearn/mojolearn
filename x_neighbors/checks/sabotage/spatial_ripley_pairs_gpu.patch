@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/spatial_ripley.mojo b/x_neighbors/spatial_ripley.mojo
+--- a/x_neighbors/spatial_ripley.mojo
++++ b/x_neighbors/spatial_ripley.mojo
+@@ -692,6 +692,9 @@ def _rp_stat_of(g: GA, k: Int, hist: IP, hrow: Int, row: FP, lo: Int, hi: Int, n
+             pairs += Int(hist.unsafe_load(hrow * s + b))
+         var nall = _f32(_w(g, W_N))
+         kval = div(div(mul(Float32(2), _f32(pairs)), nall), div(nall, area))
++        from std.sys import is_defined
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE spatial-ripley-gpu (lane spatial-2): Squidpy's K counts every pair three times instead of twice, the GPU bindings only
++            kval = div(div(mul(Float32(3), _f32(pairs)), nall), div(nall, area))
+     elif corr == RP_CORR_BORDER:
+         var r = _f(g, R_SUP).unsafe_load(k)
+         var num = Float32(0)

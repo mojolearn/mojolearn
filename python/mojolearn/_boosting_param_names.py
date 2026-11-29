@@ -65,6 +65,21 @@ BOOSTING_PARAMETER_NAMES = (
     ("min_sum_hessian_per_leaf", "min_child_hessian", (_L,), True, ""),
     ("min_sum_hessian", "min_child_hessian", (_L,), True, ""),
     ("min_hessian", "min_child_hessian", (_L,), True, ""),
+    # -- L1 regularization of leaf values
+    ("lambda_l1", "reg_alpha", (_L,), True, ""),
+    ("l1_regularization", "reg_alpha", (_L,), True, ""),
+    # -- largest absolute leaf value
+    ("max_tree_output", "max_delta_step", (_L,), True, ""),
+    ("max_leaf_output", "max_delta_step", (_L,), True, ""),
+    # -- monotone constraints
+    ("mc", "monotone_constraints", (_L,), True, ""),
+    ("monotone_constraint", "monotone_constraints", (_L,), True, ""),
+    ("monotonic_cst", "monotone_constraints", (_L,), True, ""),
+    ("monotone_constraining_method", "monotone_constraints_method", (_L,), True, ""),
+    ("mc_method", "monotone_constraints_method", (_L,), True, ""),
+    ("monotone_splits_penalty", "monotone_penalty", (_L,), True, ""),
+    ("ms_penalty", "monotone_penalty", (_L,), True, ""),
+    ("mc_penalty", "monotone_penalty", (_L,), True, ""),
     # -- rows sampled for the border search
     ("bin_construct_sample_cnt", "border_build_max_samples", (_L,), True, ""),
     ("subsample_for_bin", "border_build_max_samples", (_L,), True, ""),
@@ -134,8 +149,18 @@ BOOSTING_PARAMETER_NAMES = (
      "LightGBM's class_weight takes a dict or 'balanced'; use class_weights, one weight per class in label order"),
     ("auto_class_weights", "class_weights", (_C,), False,
      "auto_class_weights computes weights; use class_weights, one weight per class in label order"),
-    ("scale_pos_weight", "class_weights", (_X, _L), False,
-     "scale_pos_weight weights the positive class only; use class_weights=[1.0, <weight>] for two classes"),
+    ("is_unbalance", "scale_pos_weight", (_L,), False,
+     "LightGBM's is_unbalance computes the weight from the labels; "
+     "use scale_pos_weight=<negative rows / positive rows>"),
+    ("unbalance", "scale_pos_weight", (_L,), False,
+     "LightGBM's unbalance computes the weight from the labels; "
+     "use scale_pos_weight=<negative rows / positive rows>"),
+    ("unbalanced_sets", "scale_pos_weight", (_L,), False,
+     "LightGBM's unbalanced_sets computes the weight from the labels; "
+     "use scale_pos_weight=<negative rows / positive rows>"),
+    ("alpha", "reg_alpha", (_X, _L), False,
+     "alpha is the L1 penalty in XGBoost but the Huber and quantile level in LightGBM; "
+     "use reg_alpha for the L1 penalty, or loss_alpha / loss_delta for the loss"),
     ("boosting", "boosting_type", (_L,), False,
      "LightGBM's boosting picks gbdt, dart, goss or rf; boosting_type here is CatBoost's "
      "'Plain' or 'Ordered' (LightGBM's gbdt is 'Plain')"),

@@ -231,6 +231,10 @@ from autograd.special_ops import OP_SPF_FIRST, OP_SPF_LAST, apply_special
 # lane nn-3d-infer: the sliding-window inference kernels (autograd/sliding_window_ops.mojo), 7140..7159
 from autograd.sliding_window_ops import OP_SWI_FIRST, OP_SWI_LAST, apply_sliding_window
 # nn-3d-infer end
+# onnx-ops-4 begin
+# lane onnx-ops-4: non-maximum suppression's sweep, row write and count (autograd/nms_ops.mojo), 7460..7469
+from autograd.nms_ops import OP_NMS_FIRST, OP_NMS_LAST, apply_nms
+# onnx-ops-4 end
 
 
 @always_inline
@@ -833,3 +837,8 @@ def apply[OP: Int](t: Int, a: Args):
         comptime assert OP_SWI_FIRST > OP_SOX_LAST and OP_SWI_FIRST > OP_SCT_LAST and OP_SWI_FIRST > OP_QKV_LAST and OP_SWI_FIRST > OP_RNO_LAST and OP_SWI_FIRST > OP_NN_LAST and (OP_SWI_LAST < OP_SPF_FIRST or OP_SWI_FIRST > OP_SPF_LAST), "nn-3d-infer opcode range overlaps another family"
         apply_sliding_window[OP](t, a)
     # nn-3d-infer end
+    # onnx-ops-4 begin
+    elif OP >= OP_NMS_FIRST and OP <= OP_NMS_LAST:
+        comptime assert OP_NMS_FIRST > OP_SWI_LAST and OP_NMS_FIRST > OP_SPF_LAST and OP_NMS_FIRST > OP_SOX_LAST and OP_NMS_FIRST > OP_SCT_LAST, "onnx-ops-4 opcode range overlaps another family"
+        apply_nms[OP](t, a)
+    # onnx-ops-4 end

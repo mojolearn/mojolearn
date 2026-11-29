@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The split constraints of one fit as plain values, and the one request
+string they travel in (the door's half; the images' half, which reads the
+string back into a `TSplitConstraints`, is
+`gbdt/options/split_constraints_text.mojo`, where the format is written
+down). This module imports nothing of the learner, so the tree door
+compiles it without the searcher's closure. A few dozen integers once per
+fit: nothing to split across cores.
+"""
+from std.memory import bitcast
+
+#: the format version, the string's first integer
+comptime SPLIT_CONSTRAINTS_TEXT_VERSION = 1
+
+
+struct SplitConstraintsRequest(Copyable, Movable):
+    """What the door read of the estimator's constraint parameters, as plain
+    values (UNPACK fills it; `split_constraints_text` writes it).
+
+    `monotone_length` is the length of a by-position monotone_constraints,
+    or -1. `monotone_features[k]` takes sign `monotone_signs[k]` (1 or -1).
+    Group `g` of interaction_constraints is
+    `group_features[group_offsets[g]:group_offsets[g + 1]]`."""
+
+    var reg_alpha: Float64
+    var max_delta_step: Float64
+    var monotone_penalty: Float64
+    var monotone_length: Int
+    var monotone_features: List[Int]
+    var monotone_signs: List[Int]
+    var group_offsets: List[Int]
+    var group_features: List[Int]
+
+    def __init__(out self):
+        self.reg_alpha = 0.0
+        self.max_delta_step = 0.0
+        self.monotone_penalty = 0.0
+        self.monotone_length = -1
+        self.monotone_features = List[Int]()
+        self.monotone_signs = List[Int]()
+        self.group_offsets = List[Int]()
+        self.group_features = List[Int]()
+
+    def group_count(self) -> Int:
+        return len(self.group_offsets) - 1 if len(self.group_offsets) > 0 else 0
+
+    def active(self) -> Bool:
+        """Whether the fit carries any constraint (else no string is sent
+        and the fit is the unconstrained one)."""
+        return (
+            self.reg_alpha > 0.0
+            or self.max_delta_step > 0.0
+            or len(self.monotone_features) > 0
+            or self.group_count() > 0
+        )
+
+
+def _bits_text(value: Float64) -> String:
+    # nonnegative finite values only (the door refused the rest), so the
+    # sign bit is clear and the bits fit a signed Int
+    return String(Int(bitcast[DType.uint64](value)))
+
+
+def split_constraints_text(request: SplitConstraintsRequest) -> String:
+    """The request string of an ACTIVE request (see the module docstring)."""
+    var text = String(SPLIT_CONSTRAINTS_TEXT_VERSION)
+    text += " " + _bits_text(request.reg_alpha)
+    text += " " + _bits_text(request.max_delta_step)
+    text += " " + _bits_text(request.monotone_penalty)
+    text += " " + String(request.monotone_length)
+    text += " " + String(len(request.monotone_features))
+    for k in range(len(request.monotone_features)):  # driver-loop: over the constrained features (once per fit)
+        text += " " + String(request.monotone_features[k])
+        text += " " + String(request.monotone_signs[k])
+    var groups = request.group_count()
+    text += " " + String(groups)
+    for g in range(groups):  # driver-loop: over the interaction groups (once per fit)
+        var first = request.group_offsets[g]
+        var last = request.group_offsets[g + 1]
+        text += " " + String(last - first)
+        for k in range(first, last):  # driver-loop: over one group's features
+            text += " " + String(request.group_features[k])
+    return text^
+
+

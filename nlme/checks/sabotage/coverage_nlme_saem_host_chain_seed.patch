@@ -1,0 +1,14 @@
+diff --git a/nlme/saem_host.mojo b/nlme/saem_host.mojo
+index 6b99c3e5e2..cbca3c3558 100644
+--- a/nlme/saem_host.mojo
++++ b/nlme/saem_host.mojo
+@@ -139,7 +139,8 @@ struct SaemHost(SaemBackend):
+                           imm uep, imm stp, imm n_sub, imm seed, imm it}:
+             var sidx = u % n_sub
+             saem_subject_mcmc(spec_read(sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
+-                              cov + sidx * ncov, seed, it, u, zp + u * MQ, uep + u * MQ, stp + u * SA_STRIDE)
++                              # SABOTAGE (coverage-nlme-saem_host_chain_seed): every unit draws from the next unit's streams
++                              cov + sidx * ncov, seed, it, u + 1, zp + u * MQ, uep + u * MQ, stp + u * SA_STRIDE)
+ 
+         # one task per (chain, subject): independent units across every core
+         host_parallelize(unit, self.n_units)

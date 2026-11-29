@@ -1,0 +1,14 @@
+diff --git a/autograd/nms_ops.mojo b/autograd/nms_ops.mojo
+index 5c7b79fb90..05fdca2dd2 100644
+--- a/autograd/nms_ops.mojo
++++ b/autograd/nms_ops.mojo
+@@ -128,7 +128,8 @@ def op_nms_sweep(t: Int, a: Args):
+     var count = 0
+     var r = 0
+     while r < n and count < rows:  # the line's greedy chain (serial by definition)
+-        var i = _nms_ld_i(a.p2, line_scores + r)
++        # SABOTAGE (coverage-autograd-nms_order_reversed): the lowest score first, both columns
++        var i = _nms_ld_i(a.p2, line_scores + n - 1 - r)
+         r += 1
+         if a.i4 != 0:
+             var s = ftz(a.p1.unsafe_load(line_scores + i))

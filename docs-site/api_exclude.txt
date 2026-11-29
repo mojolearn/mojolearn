@@ -381,9 +381,16 @@ TreeExplainer.shap_interaction_values	not yet in a release verification
 Session.gamma_sample	not yet in a release verification
 Session.poisson_sample	not yet in a release verification
 SCVI	not yet in a release verification
+SCVI.get_marginal_ll	refused by name (importance-sampled marginal likelihood not built)
+SCVI.save	refused by name (no scvi-tools model directory; get_state and pickling)
+SCVI.load	refused by name (no scvi-tools model directory; set_state and pickling)
 # scvi-2 end
 # gnn-edge-1 begin: message passing with edge features of ops.Session
 Session.edge_conv	not yet in a release verification
 Session.dmpnn	not yet in a release verification
 Session.mesh_block	not yet in a release verification
 # gnn-edge-1 end
+# onnx-ops-4 begin: ONNX ScatterND and NonMaxSuppression as Session operations
+Session.scatter_nd	not yet in a release verification
+Session.non_max_suppression	not yet in a release verification
+# onnx-ops-4 end

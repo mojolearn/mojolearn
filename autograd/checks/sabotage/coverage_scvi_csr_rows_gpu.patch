@@ -1,0 +1,12 @@
+diff --git a/autograd/scvi_sabotage.mojo b/autograd/scvi_sabotage.mojo
+--- a/autograd/scvi_sabotage.mojo
++++ b/autograd/scvi_sabotage.mojo
+@@ -18,7 +18,7 @@
+ #       spf_csr_rows_into launches OP_SPF_CSR_ROWS_SAB), so a sparse fit and its outputs move.
+ #   LN_MEAN: the logistic-normal latent mean draws one noise vector for every draw (OP_SPF_LN_MEAN_SAB), so the
+ #       mean of mc_samples draws becomes one draw's softmax.
+-comptime SCVI_SABOTAGE_CSR_ROWS = is_defined["MOJOLEARN_SCVI_SABOTAGE_CSR_ROWS"]()
++comptime SCVI_SABOTAGE_CSR_ROWS = True  # SABOTAGE
+ comptime SCVI_SABOTAGE_CSR_ROWS_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_CSR_ROWS_HOST"]()
+ comptime SCVI_SABOTAGE_LN_MEAN = is_defined["MOJOLEARN_SCVI_SABOTAGE_LN_MEAN"]()
+ comptime SCVI_SABOTAGE_LN_MEAN_HOST = is_defined["MOJOLEARN_SCVI_SABOTAGE_LN_MEAN_HOST"]()

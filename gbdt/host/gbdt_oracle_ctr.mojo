@@ -611,6 +611,10 @@ struct GbdtCtrHostShape(Copyable, Movable):
     var n_base_columns: Int
     var ctr_column_count: Int
     var layout: CompressedIndexLayout
+    #: per BASE column, the input feature a float or one-hot column reads,
+    #: -1 for a CTR column (read by a fit with split constraints,
+    #: `gbdt/options/split_constraints_text.mojo::split_constraints_on_columns`)
+    var column_src: List[Int]
 
 
 def gbdt_ctr_host_prelude(
@@ -1015,7 +1019,8 @@ def gbdt_ctr_host_prelude(
     tables_out = tables^
     tree_state_out = tree_state^
     return GbdtCtrHostShape(
-        est_perm, n_columns, n_base_columns, ctr_column_count, layout^
+        est_perm, n_columns, n_base_columns, ctr_column_count, layout^,
+        column_src^,
     )
 
 

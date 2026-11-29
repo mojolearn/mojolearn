@@ -1448,6 +1448,8 @@ TRAINING_LANE_NAMES = {
     "fn-pkpd-simulate-expm": "pkpd.simulate, linear model by expm: transit chain, resets, modelled rate and duration, SS",
     "fn-pkpd-simulate-rk45": "pkpd.simulate, RK45: Michaelis-Menten and indirect response, dense output on and off",
     "fn-pkpd-simulate-bdf": "pkpd.simulate, BDF: target-mediated binding (stiff), iterated steady state",
+    # lane saem-1 (2026-11-29): RECORD OWED, the release's one verification records it
+    "nlme-saem": "population nonlinear mixed-effects models by SAEM (importance sampling, SA Fisher information)",
 }
 # The expansion lanes' covered lanes (`_surface_<lane>.py`; see EXPANSION_LANES).
 TRAINING_LANE_NAMES = _merge_expansion("TRAINING_LANE_NAMES", TRAINING_LANE_NAMES)
@@ -4669,19 +4671,20 @@ FAMILIES = (
         routes="_mojolearn_nlme",
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-        training_lanes=("nlme", "pmx-nlme-replicates"),  # lane nlme-sim-1: simulate(n_replicates=K)
+        training_lanes=("nlme", "pmx-nlme-replicates", "nlme-saem"),  # lane nlme-sim-1: simulate(n_replicates=K); lane saem-1: method='saem'
         inference_lanes=(),
         forest_kinds=(),
         classes=("NonlinearMixedEffects",),
-        display="population nonlinear mixed-effects estimation (FO, FOCE, FOCEI, Laplace)",
-        host_modules=("nlme/host_backend.mojo", "nlme/subject.mojo", "nlme/diagnostics.mojo"),
+        display="population nonlinear mixed-effects estimation (FO, FOCE, FOCEI, Laplace, SAEM)",
+        host_modules=("nlme/host_backend.mojo", "nlme/subject.mojo", "nlme/diagnostics.mojo", "nlme/saem_host.mojo",
+                      "nlme/saem.mojo"),
         exports=(
             "nlme_host_numeric_mode", "nlme_host_vendor", "nlme_host_column", "nlme_host_sabotage",
             "nlme_vendor", "nlme_numeric_mode", "nlme_native_call",
         ),
         gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
         wheel_note=(
-            "Ships: the population model fits (FO, FOCE, FOCEI), their covariance step, predictions, residuals "
+            "Ships: the population model fits (FO, FOCE, FOCEI, SAEM), their covariance step, predictions, residuals "
             "and simulation on the CPU column, one training lane."
         ),
         ships_in_wheel=True,
@@ -5789,6 +5792,10 @@ PUBLIC_PENDING_LANES = {
     "x-neighbors-fingerprint": "no reference",
     # lane spatial-1 (2026-11-29): spatial_neighbors; RECORD OWED (the next release record)
     "x-neighbors-spatial-neighbors": "no reference",
+    # lane spatial-2 (2026-11-29): the spatial statistics; RECORD OWED (the next release record)
+    "x-neighbors-spatial-autocorr": "no reference",
+    "x-neighbors-spatial-ripley": "no reference",
+    "x-neighbors-spatial-nhood": "no reference",
     # lane chem-graph-2 (2026-11-29): RECORD OWED (the next release record)
     "x-neighbors-fingerprint-knn": "no reference",
     # lane sc-cyto-2 (2026-11-29): PhenoGraph; RECORD OWED (the next release record)

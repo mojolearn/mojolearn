@@ -96,6 +96,11 @@ from providers.python.nn_pg_pyapi_door import (
 from autograd.autograd_ops_frontend_run import _SOP_SCATTER_ADD, _SOP_SEGMENT_SUM, _SOP_SEGMENT_MEAN, _SOP_SEGMENT_MAX
 from autograd.nn_scatter import OPS_SCATTER_ADD, OPS_SEGMENT_SUM
 # nn-blocks-scatter end
+# onnx-ops-4 begin: ScatterND and NonMaxSuppression (session codes 117, 250, 251)
+from autograd.autograd_ops_frontend_run import _SOP_SCATTER_ND, _SOP_NMS
+from autograd.nn_scatter import OPS_SCATTER_ND, scatter_nd_kind
+from autograd.nms import OPS_NMS, OPS_NMS_COUNT
+# onnx-ops-4 end
 # session-ops-resize begin
 from autograd.autograd_ops_frontend_run import _SOP_INTERPOLATE, _SOP_PIXEL_SHUFFLE, _SOP_PIXEL_UNSHUFFLE
 from autograd.session_ops_resize import (
@@ -1727,6 +1732,31 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
             # gnn-edge-1: message passing with edge features, reached only where every older name has failed
             # (after flip and conv_transpose3d)
             code = gnn_unpack(op, args, hs, ints, fs)
+        # onnx-ops-4 begin: scatter_nd and non_max_suppression after every name of before (flip's included)
+        elif op == _SOP_SCATTER_ND:
+            # args (data, indices, updates, reduction): ONNX ScatterND's inputs and attribute
+            if not _rsz_is_str(args[3]):
+                raise Error("TypeError: scatter_nd: reduction must be a string")
+            code = OPS_SCATTER_ND
+            hs = [_int(args[0], "data", 1), _int(args[1], "indices", 1), _int(args[2], "updates", 1)]
+            ints.append(scatter_nd_kind(String(py=args[3])))
+        elif op == _SOP_NMS:
+            # args (boxes, scores, max_output_boxes_per_class, iou_threshold, score_threshold, center_point_box):
+            # two operations recorded (and captured) one after the other, the selected indices (250) and their
+            # count (251)
+            var nb = _int(args[0], "boxes", 1)
+            var ns = _int(args[1], "scores", 1)
+            var nhs: List[Int] = [nb, ns]
+            var nis: List[Int] = [_int(args[2], "max_output_boxes_per_class"), _int(args[5], "center_point_box"),
+                                  0 if _nil(args[4]) else 1]
+            var nfs: List[Float32] = [_float(args[3], "iou_threshold"),
+                                      Float32(0) if _nil(args[4]) else _float(args[4], "score_threshold")]
+            var nsel = s[].op(OPS_NMS, nhs, nis, nfs)
+            var nch: List[Int] = [nsel]
+            var ncnt = s[].op(OPS_NMS_COUNT, nch, List[Int](), List[Float32]())
+            var npair: List[Int] = [nsel, ncnt]
+            return _tuple_ints(npair)
+        # onnx-ops-4 end
         else:
             raise Error("unknown native session operation: " + String(operation))
     return PythonObject(s[].op(code, hs, ints, fs))

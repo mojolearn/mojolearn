@@ -20,6 +20,7 @@ from gbdt.models.ctr_value_table import TCtrValueTable
 from gbdt.models.combination_map import TCombinationCtrs
 from gbdt.models.tensor_ctr_value_table import TTensorCtrRegistry
 from gbdt.methods.doc_parallel_boosting import TAdditiveModel, fit_with_test
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
 from gbdt.metrics.optimal_const_device import device_weighted_l2
 from gbdt.options.loss_description import make_loss_description
 from gbdt.options.catboost_options import (
@@ -70,8 +71,13 @@ struct PreparedNumericDataset(Movable):
         bootstrap_param: Float32 = Float32(1),
         min_child_hessian: Float64 = -1.0,
         feature_fraction: Float64 = 1.0,
+        split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
     ) raises -> TrainedModel:
         """Fresh RMSE/Logloss/CrossEntropy model using the frozen pool.
+
+        `split_constraints` is empty or the fit's one `TSplitConstraints`
+        over the pool's features (numeric columns, one per feature):
+        Depthwise and Lossguide only, as `train` takes it.
 
         Bootstrap constants are the native BOOTSTRAP_KERNEL_* values; -1
         disables sampling. The parameter is Bayesian temperature, Bernoulli
@@ -145,6 +151,7 @@ struct PreparedNumericDataset(Movable):
             min_split_gain=min_split_gain,
             min_child_hessian=min_child_hessian,
             feature_fraction=feature_fraction,
+            split_constraints=split_constraints,
         )
         var flags = List[Bool]()
         for _ in range(self.n_features):

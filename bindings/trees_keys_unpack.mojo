@@ -175,6 +175,15 @@ struct TreesKeys(Defaultable, Movable):
     var k_mf_sqrt: PythonObject
     var k_min_child_hessian: PythonObject
     var k_max_ctr_complexity: PythonObject
+    # the split constraints of GradientBoosting (lane gbdt-constraints-4)
+    var k_monotone_constraints: PythonObject
+    var k_interaction_constraints: PythonObject
+    var k_reg_alpha: PythonObject
+    var k_max_delta_step: PythonObject
+    var k_scale_pos_weight: PythonObject
+    var k_monotone_constraints_method: PythonObject
+    var k_monotone_penalty: PythonObject
+    var k__constraint_names: PythonObject
     var k_min_data_in_leaf: PythonObject
     var k_min_impurity_decrease: PythonObject
     var k_min_samples_leaf: PythonObject
@@ -455,6 +464,14 @@ struct TreesKeys(Defaultable, Movable):
         self.k_mf_sqrt = PythonObject(None)
         self.k_min_child_hessian = PythonObject(None)
         self.k_max_ctr_complexity = PythonObject(None)
+        self.k_monotone_constraints = PythonObject(None)
+        self.k_interaction_constraints = PythonObject(None)
+        self.k_reg_alpha = PythonObject(None)
+        self.k_max_delta_step = PythonObject(None)
+        self.k_scale_pos_weight = PythonObject(None)
+        self.k_monotone_constraints_method = PythonObject(None)
+        self.k_monotone_penalty = PythonObject(None)
+        self.k__constraint_names = PythonObject(None)
         self.k_min_data_in_leaf = PythonObject(None)
         self.k_min_impurity_decrease = PythonObject(None)
         self.k_min_samples_leaf = PythonObject(None)
@@ -743,6 +760,14 @@ def _trees_keys_fill(nk: UnsafePointer[TreesKeys, MutUntrackedOrigin]) raises:
     nk[].k_mf_sqrt = py_key("mf_sqrt")
     nk[].k_min_child_hessian = py_key("min_child_hessian")
     nk[].k_max_ctr_complexity = py_key("max_ctr_complexity")
+    nk[].k_monotone_constraints = py_key("monotone_constraints")
+    nk[].k_interaction_constraints = py_key("interaction_constraints")
+    nk[].k_reg_alpha = py_key("reg_alpha")
+    nk[].k_max_delta_step = py_key("max_delta_step")
+    nk[].k_scale_pos_weight = py_key("scale_pos_weight")
+    nk[].k_monotone_constraints_method = py_key("monotone_constraints_method")
+    nk[].k_monotone_penalty = py_key("monotone_penalty")
+    nk[].k__constraint_names = py_key("_constraint_names")
     nk[].k_min_data_in_leaf = py_key("min_data_in_leaf")
     nk[].k_min_impurity_decrease = py_key("min_impurity_decrease")
     nk[].k_min_samples_leaf = py_key("min_samples_leaf")

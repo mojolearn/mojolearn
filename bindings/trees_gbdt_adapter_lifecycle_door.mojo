@@ -34,6 +34,7 @@ from bindings.trees_public_gbdt_fit_door import (
     adapter_classifier_fit, adapter_regressor_fit, _adapter_eval, adapter_new_learner, adapter_validate_params,
 )
 from bindings.trees_public_gbdt_fit_door import gbdt_fit, _tables as _gbdt_tables, _in as _gbdt_in
+from bindings.trees_public_gbdt_fit_door import gbdt_constraint_names_wanted
 from bindings.trees_public_gbdt_door import adapter_decision_function, adapter_predict, adapter_predict_proba
 from bindings.trees_public_gbdt_door import gbdt_predict, gbdt_predict_proba, ordered_rmse_fit, feature_freq_fit
 from bindings.trees_public_mixin_score_unpack import gbdt_adapter_score
@@ -246,6 +247,14 @@ def gbdt_adapter_public_operation(model: PythonObject, operation: String, args: 
             raise Error("TypeError: native GBDT fit depth must be an exact integer")
         var depth = Int(py=saved)
         py_setitem(fields, nk[].k__mojolearn_fitting, PythonObject(depth + 1))
+        # An estimator with monotone_constraints or interaction_constraints
+        # may name features by column name: X's column names are left in
+        # `_constraint_names` for this fit only (the learner's unpack reads
+        # them when a constraint holds a name). Two dictionary reads per fit
+        # otherwise (`gbdt_constraint_names_wanted`).
+        var named = gbdt_constraint_names_wanted(fields)
+        if named:
+            py_setitem(fields, nk[].k__constraint_names, _feature_names(args[0], native))
         var result = PythonObject(None)
         try:
             var inputs = Python.tuple(x.array, y, args[2], args[3])
@@ -255,6 +264,8 @@ def gbdt_adapter_public_operation(model: PythonObject, operation: String, args: 
                 py_setitem(fields, nk[].k__mojolearn_fitting, PythonObject(depth))
             else:
                 _ = py_call(fields.pop, "_mojolearn_fitting", PythonObject(None))
+            if named:
+                _ = py_call(fields.pop, "_constraint_names", PythonObject(None))
         if classifier:
             classifier_after_fit(fields, args[0], native)
         else:
@@ -406,6 +417,11 @@ def gbdt_model_public_operation(model: PythonObject, operation: String, args: Py
             raise Error("TypeError: native GradientBoosting fit depth must be an exact integer")
         var depth = Int(py=saved)
         py_setitem(fields, nk[].k__mojolearn_fitting, PythonObject(depth + 1))
+        # X's column names for a fit whose constraints may name features
+        # (see the adapter fit above); two dictionary reads per fit otherwise.
+        var named = gbdt_constraint_names_wanted(fields)
+        if named:
+            py_setitem(fields, nk[].k__constraint_names, _feature_names(args[0], native))
         var result = PythonObject(None)
         try:
             if operation == "trees_public_gbdt_model_fit":
@@ -423,6 +439,8 @@ def gbdt_model_public_operation(model: PythonObject, operation: String, args: Py
                 py_setitem(after, nk[].k__mojolearn_fitting, PythonObject(depth))
             else:
                 _ = py_call(after.pop, "_mojolearn_fitting", PythonObject(None))
+            if named:
+                _ = py_call(after.pop, "_constraint_names", PythonObject(None))
         var state = _fields(model)
         py_setitem(state, nk[].k__mojolearn_fitted, PythonObject(True))
         var names = _feature_names(args[0], native)

@@ -105,8 +105,15 @@ SUPPORTED_OPS = (
     ("Min", "inputs that broadcast"),
     ("Mul", "inputs that broadcast"),
     ("Neg", "any input"),
+    ("NonMaxSuppression", "static max_output_boxes_per_class, iou_threshold and score_threshold; "
+                          "center_point_box 0 or 1; selected_indices as a graph output only, in a fixed shape: "
+                          "num_batches * num_classes * min(max_output_boxes_per_class, num_boxes) rows (one "
+                          "when that is 0), the selected rows first in ONNX's order, then [-1, -1, -1] rows; "
+                          "int32"),
     ("NonZero", "only in the boolean-mask assignment idiom (NonZero, Transpose, GatherND reads, elementwise ops, "
-                "ScatterND or a masked fill), imported as a select over the full tensor"),
+                "ScatterND or a masked fill), imported as a select over the full tensor; a masked fill whose "
+                "values are reshaped to a scalar while more than one position is true, which ONNX leaves "
+                "undefined, follows PyTorch's result (each true position gets its own value)"),
     ("Not", "any input"),
     ("Or", "inputs that broadcast; nonzero is true"),
     ("Pad", "mode 'constant'; static pads and axes"),
@@ -124,7 +131,8 @@ SUPPORTED_OPS = (
                "linear with half_pixel, pytorch_half_pixel or align_corners"),
     ("RMSNormalization", "the last axis"),
     ("Round", "any input; a half rounds to the even integer"),
-    ("ScatterND", "reduction none, as the write of the boolean-mask idiom (see NonZero)"),
+    ("ScatterND", "reduction none, add, mul, min or max; constant or computed indices, each in range; repeated "
+                  "indices are applied in index order (with none the last wins)"),
     ("Shape", "folded at import"),
     ("Sigmoid", "any input"),
     ("Sign", "any input"),

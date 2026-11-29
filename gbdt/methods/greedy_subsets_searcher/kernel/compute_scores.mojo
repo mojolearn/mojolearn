@@ -29,10 +29,15 @@ from gbdt.options.catboost_options import (
 # AddLeaf and the leafwise tail live in the GPU-free body the CPU
 # non-symmetric driver calls too (one body per operation)
 from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
+    add_leaf_gain_at_weight,
     add_leaf_score,
     child_hessian_below,
+    constrained_leaf_value,
     cosine_gain,
     leafwise_finish_gain,
+    monotone_child_bounds,
+    monotone_split_admissible,
+    soft_threshold_l1,
 )
 
 
@@ -296,7 +301,8 @@ comptime LEAFWISE_SCORE_BLOCK_SIZE = 256
 
 @always_inline
 def _leafwise_scan_part[
-    score_function: Int, normalize: Bool, block_size: Int
+    score_function: Int, normalize: Bool, block_size: Int,
+    hessian_guard: Bool = False,
 ](
     this_part_id: Int,
     bf_skip: MutPointer[UInt8, MutAnyOrigin],
@@ -314,7 +320,12 @@ def _leafwise_scan_part[
     mut best_bin: UInt32,
     min_child_hessian: Float32 = -1.0,
 ):
-    """One leaf's candidate scan -- `compute_scores.cu:406-472`, both copies."""
+    """One leaf's candidate scan -- `compute_scores.cu:406-472`, both copies.
+
+    `hessian_guard` (comptime, chosen once per fit by the driver) compiles
+    the child-Hessian rejection in. A fit without `min_child_hessian` runs
+    the `False` instantiation: no test and no load per candidate, and
+    `min_child_hessian` is not read."""
     comptime cosine = (
         score_function == SCORE_FUNCTION_COSINE
         or score_function == SCORE_FUNCTION_NEWTON_COSINE
@@ -356,12 +367,13 @@ def _leafwise_scan_part[
         # Nonnegative Float32 bit patterns are ordered numerically. Compare
         # as integers so a subnormal threshold is not flushed by a device
         # floating comparison; clear signed zero on the clamped masses.
-        if min_child_hessian >= 0 and (
-            child_hessian_below(weight_left, min_child_hessian)
-            or child_hessian_below(weight_right, min_child_hessian)
-        ):
-            offset += block_size * Int(grid_dim.x)
-            continue
+        comptime if hessian_guard:
+            if min_child_hessian >= 0 and (
+                child_hessian_below(weight_left, min_child_hessian)
+                or child_hessian_below(weight_right, min_child_hessian)
+            ):
+                offset += block_size * Int(grid_dim.x)
+                continue
 
         var to_zero_part_split = (
             weight_left < Float32(1e-20) or weight_right < Float32(1e-20)
@@ -476,6 +488,7 @@ def _leafwise_argmax_write[
 def compute_optimal_split_kernel[
     score_function: Int = SCORE_FUNCTION_COSINE,
     normalize: Bool = False,
+    hessian_guard: Bool = False,
 ](
     bf_skip: MutPointer[UInt8, MutAnyOrigin],
     bin_feature_count_in: Int32,
@@ -504,7 +517,7 @@ def compute_optimal_split_kernel[
     var best_bin = UInt32(0xFFFFFFFF)
 
     _leafwise_scan_part[
-        score_function, normalize, LEAFWISE_SCORE_BLOCK_SIZE
+        score_function, normalize, LEAFWISE_SCORE_BLOCK_SIZE, hessian_guard
     ](
         this_part_id,
         bf_skip,
@@ -536,6 +549,7 @@ def compute_optimal_split_kernel[
 def compute_optimal_splits_region_kernel[
     score_function: Int = SCORE_FUNCTION_COSINE,
     normalize: Bool = False,
+    hessian_guard: Bool = False,
 ](
     bf_skip: MutPointer[UInt8, MutAnyOrigin],
     bin_feature_count_in: Int32,
@@ -561,7 +575,7 @@ def compute_optimal_splits_region_kernel[
     var best_bin = UInt32(0xFFFFFFFF)
 
     _leafwise_scan_part[
-        score_function, normalize, LEAFWISE_SCORE_BLOCK_SIZE
+        score_function, normalize, LEAFWISE_SCORE_BLOCK_SIZE, hessian_guard
     ](
         this_part_id,
         bf_skip,
@@ -587,6 +601,418 @@ def compute_optimal_splits_region_kernel[
         Int(block_idx.x) + Int(block_idx.y) * Int(grid_dim.x),
         out_score,
         out_bin,
+    )
+
+
+# ===========================================================================
+# THE CONSTRAINED LEAFWISE SCORE (lane gbdt-constraints-2, 2026-11-29)
+# ===========================================================================
+# monotone_constraints, interaction_constraints, reg_alpha, max_delta_step
+# and min_child_hessian for the non-symmetric learner, single-output fits
+# (stat count 2). SEPARATE kernels: the driver's constrained instantiation
+# launches them only when a fit sets one of the four; every other fit
+# launches the kernels above, whose code has no test, load or argument for
+# any of this. The math is `leafwise_score_body`'s constrained calcer, the
+# same statements the CPU column runs.
+#
+# One record of `PART_CONS_WORDS` UInt32 words per leaf id:
+#   [0] lower bound of the leaf's value   (Float32 bits)
+#   [1] upper bound                       (Float32 bits)
+#   [2] gain factor on monotone features  (Float32 bits; `monotone_penalty`)
+#   [3] row of the leaf's allowed-feature set in `allowed` (row 0: all)
+#   [4..7] the bounds its children take if it is split at its winner:
+#          left lower, left upper, right lower, right upper (Float32 bits),
+#          written by `constraint_prospect_kernel` after the winner fold
+# `constraint_install_kernel` moves [4..7] into the children's [0..1] when
+# the driver splits the leaf. All of it stays on the device.
+comptime PART_CONS_WORDS = 8
+#: one split's install record: left id (the parent's), right id, the
+#: children's gain factor (Float32 bits), the children's allowed-set row
+comptime PAIR_CONS_WORDS = 4
+comptime CONS_UNIT_BLOCK = 64
+
+
+@always_inline
+def _leafwise_scan_part_constrained[
+    score_function: Int, normalize: Bool, block_size: Int
+](
+    this_part_id: Int,
+    bf_skip: MutPointer[UInt8, MutAnyOrigin],
+    bin_feature_count: Int,
+    bf_feature_id: MutPointer[UInt32, MutAnyOrigin],
+    feature_weights: MutPointer[Float32, MutAnyOrigin],
+    histograms: MutPointer[Float32, MutAnyOrigin],
+    part_stats: MutPointer[Float32, MutAnyOrigin],
+    lambda_l2: Float32,
+    score_std_dev: Float32,
+    global_seed: UInt64,
+    min_child_hessian: Float32,
+    reg_alpha: Float32,
+    max_delta_step: Float32,
+    feature_count: Int,
+    part_cons: MutPointer[UInt32, MutAnyOrigin],
+    feature_sign: MutPointer[Int32, MutAnyOrigin],
+    allowed: MutPointer[UInt8, MutAnyOrigin],
+    mut best_gain: Float32,
+    mut best_bin: UInt32,
+):
+    """`_leafwise_scan_part` at stat count 2 under the leaf's constraints.
+
+    Per candidate, in this order: the feature must be in the leaf's
+    allowed set; the child-Hessian rejection (as the guarded scan); the two
+    child values under the leaf's bounds (the soft-thresholded sum over
+    weight + l2, the step limit, then the bounds: XGBoost's `CalcWeight`
+    order); the monotone order of the two on a constrained feature (a split
+    that breaks it is forbidden; `feature_sign` holds sign WORDS, twice the
+    sign on a one-hot column whose cell is the high side); the gain at
+    those values from the RAW sums with the explicit L1 term (XGBoost
+    v3.4's `CalcGainGivenWeight`, `add_leaf_gain_at_weight`); the shared
+    tail; the leaf's gain factor on a constrained feature when the gain is
+    positive (LightGBM's monotone penalty). The parent's value and score
+    are per leaf and computed once per thread. The reference lines are in
+    `leafwise_score_body.mojo`, rules 1 to 6.
+    """
+    var tid = Int(thread_idx.x)
+    var leaf_base = this_part_id * 2 * bin_feature_count
+    var rec = this_part_id * PART_CONS_WORDS
+    var lower = bitcast[DType.float32](part_cons.unsafe_load(rec))
+    var upper = bitcast[DType.float32](part_cons.unsafe_load(rec + 1))
+    var mono_factor = bitcast[DType.float32](part_cons.unsafe_load(rec + 2))
+    var allowed_base = Int(part_cons.unsafe_load(rec + 3)) * feature_count
+
+    var part_weight = (part_stats + this_part_id * 2).unsafe_load[invariant=True]()
+    var part_stat = (part_stats + (this_part_id * 2 + 1)).unsafe_load[invariant=True]()
+    var part_l1 = soft_threshold_l1(part_stat, reg_alpha)
+    var value_part = constrained_leaf_value[score_function, normalize](
+        part_l1, part_weight, lambda_l2, max_delta_step, lower, upper
+    )
+    var score_b = Float32(0.0)
+    var denum_sqr_b = Float32(1e-10)
+    add_leaf_gain_at_weight[score_function](
+        part_stat, part_weight, lambda_l2, reg_alpha, value_part,
+        score_b, denum_sqr_b,
+    )
+
+    var offset = Int(block_idx.x) * block_size
+    while offset < bin_feature_count:
+        var bin_feature_id = offset + tid
+        if bin_feature_id >= bin_feature_count:
+            break
+        if bf_skip.unsafe_load(bin_feature_id) != 0:
+            offset += block_size * Int(grid_dim.x)
+            continue
+        var feature_id = Int(bf_feature_id.unsafe_load(bin_feature_id))
+        if allowed.unsafe_load(allowed_base + feature_id) == UInt8(0):
+            offset += block_size * Int(grid_dim.x)
+            continue
+
+        var weight_left = max(
+            (histograms + (leaf_base + bin_feature_id)).unsafe_load[invariant=True](), Float32(0.0)
+        )
+        var weight_right = ftz(max(part_weight - weight_left, Float32(0.0)))
+        if min_child_hessian >= 0 and (
+            child_hessian_below(weight_left, min_child_hessian)
+            or child_hessian_below(weight_right, min_child_hessian)
+        ):
+            offset += block_size * Int(grid_dim.x)
+            continue
+        var to_zero_part_split = (
+            weight_left < Float32(1e-20) or weight_right < Float32(1e-20)
+        )
+
+        var sum_left = (
+            histograms + (leaf_base + bin_feature_count + bin_feature_id)
+        ).unsafe_load[invariant=True]()
+        var sum_right = ftz(part_stat - sum_left)
+        var left_l1 = soft_threshold_l1(sum_left, reg_alpha)
+        var right_l1 = soft_threshold_l1(sum_right, reg_alpha)
+        var value_left = constrained_leaf_value[score_function, normalize](
+            left_l1, weight_left, lambda_l2, max_delta_step, lower, upper
+        )
+        var value_right = constrained_leaf_value[score_function, normalize](
+            right_l1, weight_right, lambda_l2, max_delta_step, lower, upper
+        )
+        var sign = feature_sign.unsafe_load(feature_id)
+        if not monotone_split_admissible(sign, value_left, value_right):
+            offset += block_size * Int(grid_dim.x)
+            continue
+
+        var score = Float32(0.0)
+        var denum_sqr = Float32(1e-10)
+        add_leaf_gain_at_weight[score_function](
+            sum_left, weight_left, lambda_l2, reg_alpha, value_left,
+            score, denum_sqr,
+        )
+        add_leaf_gain_at_weight[score_function](
+            sum_right, weight_right, lambda_l2, reg_alpha, value_right,
+            score, denum_sqr,
+        )
+
+        var gain = leafwise_finish_gain[score_function](
+            score, denum_sqr, score_b, denum_sqr_b, to_zero_part_split,
+            score_std_dev, global_seed, feature_id,
+            (feature_weights + feature_id).unsafe_load[invariant=True](),
+        )
+        if sign != Int32(0) and gain > Float32(0.0):
+            gain = ftz(gain * mono_factor)
+
+        if gain > best_gain:
+            best_gain = gain
+            best_bin = UInt32(bin_feature_id)
+
+        offset += block_size * Int(grid_dim.x)
+
+
+def compute_optimal_split_constrained_kernel[
+    score_function: Int = SCORE_FUNCTION_COSINE,
+    normalize: Bool = False,
+](
+    bf_skip: MutPointer[UInt8, MutAnyOrigin],
+    bin_feature_count_in: Int32,
+    bf_feature_id: MutPointer[UInt32, MutAnyOrigin],
+    feature_weights: MutPointer[Float32, MutAnyOrigin],
+    histograms: MutPointer[Float32, MutAnyOrigin],
+    part_stats: MutPointer[Float32, MutAnyOrigin],
+    part_id_in: Int32,
+    maybe_second_part_id_in: Int32,
+    lambda_l2: Float32,
+    score_std_dev: Float32,
+    global_seed: UInt64,
+    out_score: MutPointer[Float32, MutAnyOrigin],
+    out_bin: MutPointer[UInt32, MutAnyOrigin],
+    min_child_hessian: Float32,
+    reg_alpha: Float32,
+    max_delta_step: Float32,
+    feature_count_in: Int32,
+    part_cons: MutPointer[UInt32, MutAnyOrigin],
+    feature_sign: MutPointer[Int32, MutAnyOrigin],
+    allowed: MutPointer[UInt8, MutAnyOrigin],
+):
+    """`compute_optimal_split_kernel` (LOSSGUIDE) under constraints."""
+    var this_part_id = Int(part_id_in)
+    if Int(block_idx.y) != 0:
+        this_part_id = Int(maybe_second_part_id_in)
+
+    var bin_feature_count = Int(bin_feature_count_in)
+    var best_gain = -FLOAT32_MAX
+    var best_bin = UInt32(0xFFFFFFFF)
+
+    _leafwise_scan_part_constrained[
+        score_function, normalize, LEAFWISE_SCORE_BLOCK_SIZE
+    ](
+        this_part_id,
+        bf_skip,
+        bin_feature_count,
+        bf_feature_id,
+        feature_weights,
+        histograms,
+        part_stats,
+        lambda_l2,
+        score_std_dev,
+        global_seed,
+        min_child_hessian,
+        reg_alpha,
+        max_delta_step,
+        Int(feature_count_in),
+        part_cons,
+        feature_sign,
+        allowed,
+        best_gain,
+        best_bin,
+    )
+
+    _leafwise_argmax_write[LEAFWISE_SCORE_BLOCK_SIZE](
+        best_gain,
+        best_bin,
+        bin_feature_count,
+        Int(block_idx.x) + Int(block_idx.y) * Int(grid_dim.x),
+        out_score,
+        out_bin,
+    )
+
+
+def compute_optimal_splits_region_constrained_kernel[
+    score_function: Int = SCORE_FUNCTION_COSINE,
+    normalize: Bool = False,
+](
+    bf_skip: MutPointer[UInt8, MutAnyOrigin],
+    bin_feature_count_in: Int32,
+    bf_feature_id: MutPointer[UInt32, MutAnyOrigin],
+    feature_weights: MutPointer[Float32, MutAnyOrigin],
+    histograms: MutPointer[Float32, MutAnyOrigin],
+    part_stats: MutPointer[Float32, MutAnyOrigin],
+    part_ids: MutPointer[UInt32, MutAnyOrigin],
+    lambda_l2: Float32,
+    score_std_dev: Float32,
+    global_seed: UInt64,
+    out_score: MutPointer[Float32, MutAnyOrigin],
+    out_bin: MutPointer[UInt32, MutAnyOrigin],
+    min_child_hessian: Float32,
+    reg_alpha: Float32,
+    max_delta_step: Float32,
+    feature_count_in: Int32,
+    part_cons: MutPointer[UInt32, MutAnyOrigin],
+    feature_sign: MutPointer[Int32, MutAnyOrigin],
+    allowed: MutPointer[UInt8, MutAnyOrigin],
+):
+    """`compute_optimal_splits_region_kernel` (DEPTHWISE) under constraints."""
+    var this_part_id = Int(part_ids.unsafe_load(Int(block_idx.y)))
+
+    var bin_feature_count = Int(bin_feature_count_in)
+    var best_gain = -FLOAT32_MAX
+    var best_bin = UInt32(0xFFFFFFFF)
+
+    _leafwise_scan_part_constrained[
+        score_function, normalize, LEAFWISE_SCORE_BLOCK_SIZE
+    ](
+        this_part_id,
+        bf_skip,
+        bin_feature_count,
+        bf_feature_id,
+        feature_weights,
+        histograms,
+        part_stats,
+        lambda_l2,
+        score_std_dev,
+        global_seed,
+        min_child_hessian,
+        reg_alpha,
+        max_delta_step,
+        Int(feature_count_in),
+        part_cons,
+        feature_sign,
+        allowed,
+        best_gain,
+        best_bin,
+    )
+
+    _leafwise_argmax_write[LEAFWISE_SCORE_BLOCK_SIZE](
+        best_gain,
+        best_bin,
+        bin_feature_count,
+        Int(block_idx.x) + Int(block_idx.y) * Int(grid_dim.x),
+        out_score,
+        out_bin,
+    )
+
+
+def constraint_prospect_kernel[
+    score_function: Int = SCORE_FUNCTION_COSINE,
+    normalize: Bool = False,
+](
+    winner_records: MutPointer[UInt32, MutAnyOrigin],
+    winner_words: Int32,
+    part_ids: MutPointer[UInt32, MutAnyOrigin],
+    visit_count: Int32,
+    bin_feature_count_in: Int32,
+    histograms: MutPointer[Float32, MutAnyOrigin],
+    part_stats: MutPointer[Float32, MutAnyOrigin],
+    lambda_l2: Float32,
+    reg_alpha: Float32,
+    max_delta_step: Float32,
+    part_cons: MutPointer[UInt32, MutAnyOrigin],
+    feature_sign: MutPointer[Int32, MutAnyOrigin],
+):
+    """The bounds each scored leaf's children take if it splits at its
+    winner. One thread per scored leaf, after `leaf_winner_fold_kernel`
+    (record words: [0] feature, [3] status, 1 = defined, [4] the winning
+    histogram cell). The two child values are the scan's own statements on
+    the winning cell's sums, so the mid-point is the split's own. An
+    undefined winner writes nothing: such a leaf is never split."""
+    var v = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if v >= Int(visit_count):
+        return
+    var wrec = v * Int(winner_words)
+    if winner_records.unsafe_load(wrec + 3) != UInt32(1):
+        return
+    var part = Int(part_ids.unsafe_load(v))
+    var feature_id = Int(winner_records.unsafe_load(wrec))
+    var cell = Int(winner_records.unsafe_load(wrec + 4))
+    var bin_feature_count = Int(bin_feature_count_in)
+    var rec = part * PART_CONS_WORDS
+    var lower = bitcast[DType.float32](part_cons.unsafe_load(rec))
+    var upper = bitcast[DType.float32](part_cons.unsafe_load(rec + 1))
+
+    var leaf_base = part * 2 * bin_feature_count
+    var part_weight = part_stats.unsafe_load(part * 2)
+    var part_stat = part_stats.unsafe_load(part * 2 + 1)
+    var weight_left = max(histograms.unsafe_load(leaf_base + cell), Float32(0.0))
+    var weight_right = ftz(max(part_weight - weight_left, Float32(0.0)))
+    var sum_left = histograms.unsafe_load(leaf_base + bin_feature_count + cell)
+    var sum_right = ftz(part_stat - sum_left)
+    var value_left = constrained_leaf_value[score_function, normalize](
+        soft_threshold_l1(sum_left, reg_alpha), weight_left, lambda_l2,
+        max_delta_step, lower, upper,
+    )
+    var value_right = constrained_leaf_value[score_function, normalize](
+        soft_threshold_l1(sum_right, reg_alpha), weight_right, lambda_l2,
+        max_delta_step, lower, upper,
+    )
+    var left_lower = lower
+    var left_upper = upper
+    var right_lower = lower
+    var right_upper = upper
+    monotone_child_bounds(
+        feature_sign.unsafe_load(feature_id), value_left, value_right,
+        lower, upper, left_lower, left_upper, right_lower, right_upper,
+    )
+    part_cons.unsafe_store(rec + 4, bitcast[DType.uint32](left_lower))
+    part_cons.unsafe_store(rec + 5, bitcast[DType.uint32](left_upper))
+    part_cons.unsafe_store(rec + 6, bitcast[DType.uint32](right_lower))
+    part_cons.unsafe_store(rec + 7, bitcast[DType.uint32](right_upper))
+
+
+def constraint_install_kernel(
+    pairs: MutPointer[UInt32, MutAnyOrigin],
+    pair_count: Int32,
+    part_cons: MutPointer[UInt32, MutAnyOrigin],
+):
+    """Give the two children of each split their records. One thread per
+    split. The left child keeps the parent's id, so the parent's prospect
+    words are read before its record is rewritten; ids of one round are
+    distinct, so no two threads touch one record."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(pair_count):
+        return
+    var left = Int(pairs.unsafe_load(i * PAIR_CONS_WORDS)) * PART_CONS_WORDS
+    var right = Int(pairs.unsafe_load(i * PAIR_CONS_WORDS + 1)) * PART_CONS_WORDS
+    var factor = pairs.unsafe_load(i * PAIR_CONS_WORDS + 2)
+    var row = pairs.unsafe_load(i * PAIR_CONS_WORDS + 3)
+    var left_lower = part_cons.unsafe_load(left + 4)
+    var left_upper = part_cons.unsafe_load(left + 5)
+    var right_lower = part_cons.unsafe_load(left + 6)
+    var right_upper = part_cons.unsafe_load(left + 7)
+    part_cons.unsafe_store(left, left_lower)
+    part_cons.unsafe_store(left + 1, left_upper)
+    part_cons.unsafe_store(left + 2, factor)
+    part_cons.unsafe_store(left + 3, row)
+    part_cons.unsafe_store(right, right_lower)
+    part_cons.unsafe_store(right + 1, right_upper)
+    part_cons.unsafe_store(right + 2, factor)
+    part_cons.unsafe_store(right + 3, row)
+
+
+def constraint_bin_bounds_kernel(
+    part_cons: MutPointer[UInt32, MutAnyOrigin],
+    bin_leaf: MutPointer[UInt32, MutAnyOrigin],
+    bin_count: Int32,
+    bin_bounds: MutPointer[Float32, MutAnyOrigin],
+):
+    """The finished tree's value bounds in the MODEL's bin order (lane
+    gbdt-constraints-3): `bin_bounds[2 * bin]` = lower, `[2 * bin + 1]` =
+    upper of the leaf whose id is `bin_leaf[bin]`. One thread per bin; a
+    move of words, no arithmetic. The leaf walker clamps every
+    permutation's leaf values to these
+    (`leaves_estimation/constrained_walk.mojo`)."""
+    var b = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if b >= Int(bin_count):
+        return
+    var rec = Int(bin_leaf.unsafe_load(b)) * PART_CONS_WORDS
+    bin_bounds.unsafe_store(
+        2 * b, bitcast[DType.float32](part_cons.unsafe_load(rec))
+    )
+    bin_bounds.unsafe_store(
+        2 * b + 1, bitcast[DType.float32](part_cons.unsafe_load(rec + 1))
     )
 
 

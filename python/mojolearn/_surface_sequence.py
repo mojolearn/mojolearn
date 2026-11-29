@@ -186,6 +186,9 @@ FAMILIES = (
                         "ops-gnn-dmpnn",
                         "ops-gnn-mesh-block",
                         # gnn-edge-1 end
+                        # onnx-ops-4 begin (tools/identity_lanes/scatter_nd_nms.py)
+                        "ops-scatter-nd-nms",
+                        # onnx-ops-4 end
                         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -432,6 +435,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
     "ops-gnn-edge-conv": "Session: edge_conv (NNConv), aggr add / mean / max, Program",  # lane gnn-edge-1
     "ops-gnn-dmpnn": "Session: dmpnn (chemprop D-MPNN), bond and atom messages, readouts, head, Program.fit",  # lane gnn-edge-1
     "ops-gnn-mesh-block": "Session: mesh_block (GraphCast encoder-processor-decoder)",  # lane gnn-edge-1
+    "ops-scatter-nd-nms": "Session: scatter_nd (none, add, mul, min, max), non_max_suppression and its count",  # onnx-ops-4
     "ops-public-tensor-math": "Session tensor arithmetic, gradients, optimizer state and weight loading",
     "ops-public-control-graph": "Program and ImportedProgram conditionals, loops and checkpointed owners",
     "ops-layer-activations": "Session: prelu, mish",
@@ -551,6 +555,7 @@ PUBLIC_PENDING_LANES = {
     "ops-gnn-edge-conv": "no reference",  # lane gnn-edge-1
     "ops-gnn-dmpnn": "no reference",  # lane gnn-edge-1
     "ops-gnn-mesh-block": "no reference",  # lane gnn-edge-1
+    "ops-scatter-nd-nms": "no reference",  # onnx-ops-4
     "ops-public-tensor-math": "no reference",
     "ops-public-control-graph": "no reference",
     "ops-layer-activations": "no reference",
