@@ -53,7 +53,7 @@ comptime ST_SIGNED_RANK = ST_BASE + 7
 comptime ST_SR_SCORE = ST_BASE + 8
 comptime ST_TRIM_STATS = ST_BASE + 9
 comptime ST_T_SCORE = ST_BASE + 10
-# TOMBSTONE (lane stats-kit-2, 2026-11-29): the float32 correction units ST_FDR_GATHER, ST_SCALE_CLIP, ST_STEP_PART,
+# REMOVED (lane stats-kit-2, 2026-11-29; not an experiment): the float32 correction units ST_FDR_GATHER, ST_SCALE_CLIP, ST_STEP_PART,
 # ST_STEP_SCAN, ST_SIDAK, ST_REJECT (lane stats-kit-1, never merged) left for the float64 host correction,
 # core/padjust64.mojo; recoverable at 2936088ccc.
 
