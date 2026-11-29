@@ -113,6 +113,8 @@ from spectral.impl.sparse.coo import CooGraph
 from spectral.impl.sparse.op.coo_ops import coo_remove_diagonal
 from spectral.impl.preprocessing.detail.diffmap import transform_diffmap_keep, transform_dpt
 from spectral.diffmap_words import diffmap_eigenvalue
+from core.hostptr import f32_ptr, i32_ptr
+from core.transfer import transfer_upload_ptr
 
 
 def _config(
@@ -537,9 +539,10 @@ def spectral_embedding_graph_host(
 
 
 def spectral_diffmap_graph_host(
-    rows: List[Int32],
-    cols: List[Int32],
-    vals: List[Float32],
+    rows_addr: Int,
+    cols_addr: Int,
+    vals_addr: Int,
+    nonzeros: Int,
     n_samples: Int,
     n_comps: Int,
     seed: UInt64,
@@ -548,34 +551,37 @@ def spectral_diffmap_graph_host(
     tolerance: Float32 = Float32(1e-5),
 ) raises -> Int:
     """The diffusion map (lane sc-graph-1, 2026-11-28; Scanpy `tl.diffmap`)
-    of the connectivities given as COO triples: their diagonal dropped as
-    `spectral_embedding_graph_host` drops it, then
+    of the `nonzeros` connectivities given as COO triples at the three host
+    addresses (memory the caller keeps alive for the call): their diagonal
+    dropped as `spectral_embedding_graph_host` drops it, then
     `spectral/impl/preprocessing/detail/diffmap.mojo` on this binding's
     context. `eigenvectors` comes back `n_samples x n_comps` row-major and
     `eigenvalues` the `n_comps` eigenvalues of the symmetric transition
-    matrix, decreasing. Returns `n_comps`."""
+    matrix, decreasing. Returns `n_comps`.
+
+    lane perf-leftovers-1 (2026-11-29): the triples go up ONCE, read in
+    place, and the diagonal is dropped on the device in parallel
+    (`transform_diffmap_keep`: a flag launch, a scan and a scatter keep the
+    off-diagonal entries in their order, as `coo_remove_diagonal` did). Gone:
+    the owned copy of each array, a second copy of each, and the serial host
+    filter over every entry that built a third."""
     if n_samples <= 0:
         raise Error("diffusion map: n_samples must be positive, got " + String(n_samples))
-    var nnz = len(vals)
+    var nnz = nonzeros
     if nnz <= 0:
         raise Error("diffusion map: the connectivity graph has no entries")
-    if len(rows) != nnz or len(cols) != nnz:
-        raise Error(
-            "diffusion map: rows, cols and vals must be the same length, got " + String(len(rows)) + ", "
-            + String(len(cols)) + ", " + String(nnz)
-        )
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()
     trace.header(
         "diffusion map: n_samples=" + String(n_samples) + " nnz=" + String(nnz)
         + " n_comps=" + String(n_comps) + " seed=" + String(seed)
     )
-    var r = rows.copy()
-    var c = cols.copy()
-    var v = vals.copy()
-    var graph = coo_remove_diagonal(CooGraph(n_samples, r^, c^, v^))
+    var rows0 = transfer_upload_ptr[DType.int32](ctx, i32_ptr(rows_addr), nnz, nnz)
+    var cols0 = transfer_upload_ptr[DType.int32](ctx, i32_ptr(cols_addr), nnz, nnz)
+    var vals0 = transfer_upload_ptr[DType.float32](ctx, f32_ptr(vals_addr), nnz, nnz)
     var state = SpectralPredictionState()
-    var k = transform_diffmap_keep(ctx, n_comps, seed, tolerance, graph, state, trace)
+    var k = transform_diffmap_keep(ctx, n_comps, seed, tolerance, n_samples, nnz, rows0^, cols0^, vals0^, state,
+                                   trace)
     eigenvectors = state.eigenvectors.copy()
     eigenvalues = List[Float32](capacity=k)
     for i in range(k):  # small-loop(the n_comps eigenvalues): 1 + the Ritz value

@@ -194,10 +194,10 @@ trait SpectralBackend:
     def embed_affinity(request: SpectralEmbeddingRequest, mut result: SpectralEmbeddingResult) raises: ...
     @staticmethod
     def embed_dataset_store(request: SpectralEmbeddingRequest, mut result: SpectralEmbeddingResult) raises: ...
-    # SPECTRAL_DIFFMAP (lane sc-graph-1): the diffusion map of a COO graph.
+    # SPECTRAL_DIFFMAP (lane sc-graph-1): the diffusion map of a COO graph; the image reads the
+    # `request.input.nonzeros` COO words at graph_rows / graph_columns / graph_values (lane perf-leftovers-1).
     @staticmethod
-    def embed_diffmap(request: SpectralEmbeddingRequest, rows: List[Int32], columns: List[Int32],
-                      values: List[Float32], mut result: SpectralEmbeddingResult) raises: ...
+    def embed_diffmap(request: SpectralEmbeddingRequest, mut result: SpectralEmbeddingResult) raises: ...
     # SPECTRAL_DPT (lane sc-dpt-1): the diffusion pseudotime of a fitted map; `result.embedding` receives the
     # rows pseudotimes and `result.eigenvalues` the one scale word.
     @staticmethod
@@ -306,16 +306,15 @@ struct SpectralKernels[B: SpectralBackend](SpectralNativeKernels):
             _ = f32_ptr(r.embedding)
             Self.B.embed_dataset_store(r, result)
         elif r.input.route == SPECTRAL_DIFFMAP:
-            # lane sc-graph-1: the diffusion map of the COO connectivities.
-            var rows = read_i32(r.input.graph_rows, max(0, r.input.nonzeros))
-            var columns = read_i32(r.input.graph_columns, max(0, r.input.nonzeros))
-            var values = read_f32(r.input.graph_values, max(0, r.input.nonzeros))
+            # lane sc-graph-1: the diffusion map of the COO connectivities. lane perf-leftovers-1: each image
+            # reads the caller's COO words itself (the device uploads them once, in place; the host column takes
+            # its one owned copy), so the three host copies made here before the device upload are gone.
+            _ = i32_ptr(r.input.graph_rows)
+            _ = i32_ptr(r.input.graph_columns)
+            _ = f32_ptr(r.input.graph_values)
             _ = f32_ptr(r.embedding)
             _ = f32_ptr(r.input.source)
-            Self.B.embed_diffmap(r, rows, columns, values, result)
-            _ = rows
-            _ = columns
-            _ = values
+            Self.B.embed_diffmap(r, result)
             # its eigenvalues here, behind the released routes' tests (the
             # embedding itself is written by `spectral_write_embedding`)
             spectral_write_diffmap_eigenvalues(r, result)

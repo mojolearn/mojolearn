@@ -9,6 +9,7 @@ from spectral.spectral_native_execution import (
     SpectralBackend, SpectralKernels, SpectralFitResult, SpectralEmbeddingResult,
 )
 from spectral.impl.spectral_predict_common import SpectralPredictionState, SpectralPrediction
+from core.hostptr import read_f32, read_i32
 from spectral.host.spectral_oracle import (
     host_spectral_fit_predict_dataset_keep, host_spectral_fit_predict_coo_keep,
     host_spectral_embedding_dataset, host_spectral_embedding_coo, host_spectral_diffmap_coo,
@@ -89,11 +90,14 @@ struct SpectralHostBackend(SpectralBackend):
         raise Error("Spectral native API: the host image has no resident store")
 
     @staticmethod
-    def embed_diffmap(r: SpectralEmbeddingRequest, rows: List[Int32], columns: List[Int32],
-                      values: List[Float32], mut result: SpectralEmbeddingResult) raises:
+    def embed_diffmap(r: SpectralEmbeddingRequest, mut result: SpectralEmbeddingResult) raises:
+        # lane perf-leftovers-1: the one owned copy of the caller's COO (it was this copy plus a second inside
+        # host_spectral_diffmap_coo); the lists move into the graph there
+        var nnz = max(0, r.input.nonzeros)
         result.columns = host_spectral_diffmap_coo(
-            rows, columns, values, r.input.rows, r.options.lanczos_components, UInt64(r.options.seed),
-            result.embedding, result.eigenvalues, Float32(r.options.tolerance),
+            read_i32(r.input.graph_rows, nnz), read_i32(r.input.graph_columns, nnz),
+            read_f32(r.input.graph_values, nnz), r.input.rows, r.options.lanczos_components,
+            UInt64(r.options.seed), result.embedding, result.eigenvalues, Float32(r.options.tolerance),
         )
 
     @staticmethod
