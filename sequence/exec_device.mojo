@@ -34,6 +34,7 @@ from sequence.moe_grouped import moe_grouped_offsets, moe_grouped_workspace, moe
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 
 from sequence.exec_trait import Exec
+from sequence.exec_kept import ExecKept
 from sequence.execution_profile import ExecutionProfile
 from sequence.launch_profile import launch_profile_level, launch_profile_record
 from sequence.launch_profile import launch_profile_record_drain, launch_profile_record_shape
@@ -708,6 +709,8 @@ struct DeviceExec(Exec, Movable):
     var idle_host: List[HostBuffer[DType.float32]]
     var idle_host_n: List[Int]
     var idle_bytes: Int
+    #: lane fft-3: buffers kept for this executor's life (sequence/exec_kept.mojo; the spectral tape's tables)
+    var kept: ExecKept
     #: lane ag-pass2-kernels: MOJOLEARN_AG_PROFILE read once at construction
     #: (0 off, 1 count launches, 2 count and time them; sequence/launch_profile.mojo)
     var profile: Int
@@ -741,6 +744,7 @@ struct DeviceExec(Exec, Movable):
         self.idle_host = List[HostBuffer[DType.float32]]()
         self.idle_host_n = List[Int]()
         self.idle_bytes = 0
+        self.kept = ExecKept()
         self.profile = launch_profile_level()
         self.execution_profile = ExecutionProfile(True)
 
@@ -778,6 +782,7 @@ struct DeviceExec(Exec, Movable):
         self.idle_host = List[HostBuffer[DType.float32]]()
         self.idle_host_n = List[Int]()
         self.idle_bytes = 0
+        self.kept = ExecKept()
         self.profile = launch_profile_level()
         self.execution_profile = ExecutionProfile(True)
 
@@ -1724,6 +1729,18 @@ struct DeviceExec(Exec, Movable):
         self.execution_profile.copied(2, n * 4)
         _ = vd^
         _ = vs^
+
+    def kept_find(mut self, key: Int) -> Int:
+        return self.kept.find(key)
+
+    def kept_add(mut self, key: Int, p: FP, n: Int) raises:
+        # an evicted buffer is freed like any other: its storage goes at the next sync, after the queued kernels
+        self.kept.add(key, Int(p), n)
+        while True:  # driver-loop: over the kept store's evictions (a few tables)
+            var gone = self.kept.evict()
+            if gone == 0:
+                break
+            self.free(FP(unsafe_from_address=gone))
 
     def sync(mut self) raises:
         var staged_bytes = self._profile_staged_bytes()

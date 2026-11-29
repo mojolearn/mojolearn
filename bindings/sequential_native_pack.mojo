@@ -118,7 +118,9 @@ def _sequential_layer_spec(mut mods: NativeModules, layer: PythonObject, args: P
             # size pair or one-element size is 1-D or 2-D only)
             by_rank = True
             kind3 = "upsample3d"
-    else:
+    elif kind != "afno2d":
+        # lane fft-3: AFNO2D has no in_channels; its hidden_size is checked against the input's last axis (its
+        # channels) when the model is parsed (autograd/nn_afno.mojo nn_afno_shape)
         in_channels = PythonObject(_positive(args[2], "in_channels", 1, context))
     var scratch = py_call(b.object.__new__, py_item(context, nk[].k_sequential_class))
     _sequential_construct(mods, scratch, PythonObject(None), PythonObject(None), PythonObject(None), nk, context)

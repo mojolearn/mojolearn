@@ -259,6 +259,23 @@ comptime _SOP_GNN_LAST = 1309
 comptime _SOP_SCATTER_ND = 1117
 comptime _SOP_NMS = 1250
 # onnx-ops-4 end
+# fft-2 begin: the spectral family (autograd/spectral_session.mojo, session codes 260..264). 1280..1283 the one-axis
+# forms (x, n, dim, norm), 1285..1288 the n-axis forms (x, s, dim, norm) of the same session codes, 1284 afno2d.
+# merge-wave-7: renumbered from 1260..1269, which nn-blocks-cbw's custom_op / custom (1260 / 1261) already held, so
+# "fft" and "ifft" dispatched as custom_op / custom in the door; 1270 is load_training, 1280..1289 is free. The door
+# maps a code to its session code by the offset from _SOP_SPX_FIRST / _SOP_SPX_FFTN, not by 1000 + the session code.
+comptime _SOP_SPX_FFT = 1280
+comptime _SOP_SPX_IFFT = 1281
+comptime _SOP_SPX_RFFT = 1282
+comptime _SOP_SPX_IRFFT = 1283
+comptime _SOP_SPX_AFNO2D = 1284
+comptime _SOP_SPX_FFTN = 1285
+comptime _SOP_SPX_IFFTN = 1286
+comptime _SOP_SPX_RFFTN = 1287
+comptime _SOP_SPX_IRFFTN = 1288
+comptime _SOP_SPX_FIRST = 1280
+comptime _SOP_SPX_LAST = 1289
+# fft-2 end
 
 # session-ops-rest begin: Sequential's norms, prelu, mish, multi-head attention, positional encoding, losses and raw
 # SSM scans (session codes 160..174, autograd/session_ops_rest.mojo); frontend codes 1000 + the session code
@@ -529,13 +546,25 @@ struct _SessionOpCodes(Defaultable, Movable):
         self.codes["scatter_nd"] = _SOP_SCATTER_ND
         self.codes["non_max_suppression"] = _SOP_NMS
         # onnx-ops-4 end
+        # fft-2 begin
+        self.codes["fft"] = _SOP_SPX_FFT
+        self.codes["ifft"] = _SOP_SPX_IFFT
+        self.codes["rfft"] = _SOP_SPX_RFFT
+        self.codes["irfft"] = _SOP_SPX_IRFFT
+        self.codes["afno2d"] = _SOP_SPX_AFNO2D
+        self.codes["fftn"] = _SOP_SPX_FFTN
+        self.codes["ifftn"] = _SOP_SPX_IFFTN
+        self.codes["rfftn"] = _SOP_SPX_RFFTN
+        self.codes["irfftn"] = _SOP_SPX_IRFFTN
+        # fft-2 end
 
 
 # One table per process (identical contents in every extension that links this file).
 # V7 (merge-wave-4, 2026-11-29): the table gained scvi-2's gamma_sample / poisson_sample and gnn-edge-1's edge_conv,
 # dmpnn and mesh_block, so an extension built before them keeps its own table.
 # V8 (merge-wave-5, 2026-11-29): onnx-ops-4's scatter_nd (1117) and non_max_suppression (1250).
-comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV8"]
+# V9 (merge-wave-7, 2026-11-29): fft-2's spectral names fft .. irfftn and afno2d (1280..1288).
+comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV9"]
 
 
 # The name lookup is the door's (providers/python/autograd_ops_frontend_pyapi_door.mojo

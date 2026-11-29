@@ -1,0 +1,13 @@
+diff --git a/x_fft/fft_body.mojo b/x_fft/fft_body.mojo
+index 9cc58f0267..ce77e517ce 100644
+--- a/x_fft/fft_body.mojo
++++ b/x_fft/fft_body.mojo
+@@ -326,7 +326,7 @@ def fft_real_scatter_point(line_ptr: FftPtr, dst: FftPtr, chirp: FftPtr, rtw: Ff
+     var mirror = k > h
+     var kk = n - k if mirror else k
+     var ia = kk if kk < h else 0
+-    var ib = h - kk if kk > 0 else 0
++    var ib = kk if kk < h else 0  # SABOTAGE fft-real-half (lane fft-2): the half-size real pass pairs Z_k with itself, both columns
+     var za = fft_line_value(line_ptr, chirp, line, ia, line_len, bluestein, inv_m)
+     var zb = c_conj(fft_line_value(line_ptr, chirp, line, ib, line_len, bluestein, inv_m))
+     var e = c_scale(c_add(za, zb), Float32(0.5))

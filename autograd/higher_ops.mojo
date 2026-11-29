@@ -198,6 +198,9 @@ def higher_family(op: Int) -> String:
     if tag == 300 or tag == 301:
         return "edge_conv / dmpnn / mesh_block (edge gather and aggregation)"
     # gnn-edge-1 end
+    # fft-2: autograd/spectral_api.mojo SPX_TAG (the tape transforms and AFNO2D's spectral MLP)
+    if tag == 206:
+        return "fft / ifft / rfft / irfft / afno2d"
     return "custom"
 
 

@@ -42,10 +42,11 @@ comptime FFT_OP_TRANSFORM = 1
 comptime FFT_OP_SHIFT = 2
 comptime FFT_OP_FREQ = 3
 #   sht:       [OP_SHT_FORWARD or OP_SHT_INVERSE, in_addr, out_addr, table_addr, batch, nlat, nlon, lmax, mmax,
-#               scale_bits]  (x_fft/sht_plan.mojo; the table is the transform object's, mmax x lmax x nlat float32)
+#               scale_bits, lease]  (x_fft/sht_plan.mojo; the table is the transform object's, mmax x lmax x nlat
+#               float32; `lease` (lane fft-2) names its device-resident copy on the GPU column, 0 for none)
 comptime FFT_OP_SHT_FORWARD = 4
 comptime FFT_OP_SHT_INVERSE = 5
-comptime FFT_SHT_WORDS = 10
+comptime FFT_SHT_WORDS = 11
 comptime FFT_HEAD_WORDS = 9
 comptime FFT_PASS_WORDS = 6
 #: float32 1.0: a pass whose scale word is this one is not scaled at all.
@@ -92,6 +93,7 @@ struct FftProgram(Movable):
     var sht_lmax: Int
     var sht_mmax: Int
     var sht_scale: Float32
+    var sht_lease: Int
 
     def __init__(out self):
         self.sht_table = 0
@@ -101,6 +103,7 @@ struct FftProgram(Movable):
         self.sht_lmax = 0
         self.sht_mmax = 0
         self.sht_scale = Float32(1)
+        self.sht_lease = 0
         self.freq_n = 0
         self.freq_count = 0
         self.freq_positive = 0
@@ -145,6 +148,7 @@ def fft_program_read(addr: Int, length: Int) raises -> FftProgram:
         p.sht_lmax = _word(addr, 7)
         p.sht_mmax = _word(addr, 8)
         p.sht_scale = bitcast[DType.float32](UInt32(_word(addr, 9)))
+        p.sht_lease = _word(addr, 10)
         if (p.sht_batch < 1 or p.sht_nlat < 1 or p.sht_nlon < 1 or p.sht_lmax < 1 or p.sht_mmax < 1
                 or p.sht_mmax > p.sht_nlon // 2 + 1 or p.sht_table == 0):
             raise Error("RuntimeError: x_fft: sht program outside its grid")
@@ -342,30 +346,44 @@ def fft_twiddle(t: Int, n: Int) -> C32:
 @fieldwise_init
 struct FftGeometry(Copyable, Movable):
     """Where a pass's lines are: `outer` blocks of `src_len` x `inner` elements; `batch` = outer x inner lines,
-    each `line_len` complex words (n, or Bluestein's m)."""
+    each `line_len` complex words: the transform length `size` (n, or h = n / 2 for a `packed` real pass,
+    x_fft/fft_body.mojo "the real transforms at half size"), or Bluestein's m for it."""
     var outer: Int
     var inner: Int
     var src_len: Int
     var batch: Int
     var line_len: Int
     var bluestein: Bool
+    var packed: Bool
+    var size: Int
 
 
-def fft_geometry(dims: List[Int], p: FftPass) raises -> FftGeometry:
+def fft_pass_packed(p: FftPass, src_real: Bool, dst_real: Bool) -> Bool:
+    """True when the pass runs at half size: an even length whose input is real (a forward-style pass, `herm`
+    False) or whose output is real (a complex-to-real pass, `herm` True). Decided once per pass."""
+    if p.n < 2 or p.n % 2 != 0:
+        return False
+    if p.herm:
+        return dst_real
+    return src_real
+
+
+def fft_geometry(dims: List[Int], p: FftPass, packed: Bool) raises -> FftGeometry:
     var outer = 1
     for i in range(p.axis):  # driver-loop: over the axes before the transformed one
         outer *= dims[i]
     var inner = 1
     for i in range(p.axis + 1, len(dims)):  # driver-loop: over the axes after the transformed one
         inner *= dims[i]
+    var size = p.n // 2 if packed else p.n
     var rest = 1
-    _ = fft_radices(p.n, rest)
+    _ = fft_radices(size, rest)
     var blue = rest != 1
-    var line_len = fft_bluestein_length(p.n) if blue else p.n
+    var line_len = fft_bluestein_length(size) if blue else size
     var batch = outer * inner
     if 2 * batch * line_len > FFT_MAX_WORDS or 2 * batch * p.keep > FFT_MAX_WORDS:
         raise Error("ValueError: mojolearn.fft: the transform needs more than 2**31 - 1 words of work storage")
-    return FftGeometry(outer, inner, dims[p.axis], batch, line_len, blue)
+    return FftGeometry(outer, inner, dims[p.axis], batch, line_len, blue, packed, size)
 
 
 # ---------------------------------------------------------------- the tables, made on the host for either column
@@ -415,3 +433,77 @@ def fft_chirp_table(n: Int, inverse: Bool) -> List[Float32]:
     host_parallelize(task, fft_chunks(n))
     return table^
 
+
+def fft_real_twiddle_table(n: Int) -> List[Float32]:
+    """The h + 1 words W_n^t (t = 0 .. h, h = n / 2, n even) of a half-size real pass, 2 (h + 1) float32 (re, im),
+    by the one twiddle rule, split across the host's cores."""
+    var h = n // 2
+    var count = h + 1
+    var table = List[Float32](length=2 * count, fill=Float32(0))
+    var tp = table.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+    def task(c: Int) {imm tp, imm n, imm count}:
+        var hi = min(count, (c + 1) * FFT_HOST_CHUNK)
+        for t in range(c * FFT_HOST_CHUNK, hi):  # the task's table words
+            var w = fft_twiddle(t, n)
+            tp.unsafe_store(2 * t, w[0])
+            tp.unsafe_store(2 * t + 1, w[1])
+
+    host_parallelize(task, fft_chunks(count))
+    return table^
+
+
+# ---------------------------------------------------------------- the table keys (lane fft-2)
+# The twiddles, chirps and real twiddles of a length depend on nothing but the length (and the chirp's direction),
+# so each column keeps the ones it made (x_fft/host/fft_host.mojo, x_fft/device/fft_device.mojo: a small store
+# per process and tier, least recently used first out past its byte cap) and a later call of the same length reads
+# them instead of running the twiddle rule again. One key word per table:
+comptime FFT_TABLE_TWIDDLE = 0
+comptime FFT_TABLE_CHIRP = 1
+comptime FFT_TABLE_REAL_TWIDDLE = 2
+comptime FFT_TABLE_FILTER = 3
+#: The byte cap of each column's table store (memory reasoning: every table of every length up to 2**21 points
+#: fits a few times over, a small share of any host or device; a larger table is made per call and not kept).
+comptime FFT_TABLE_CAP_BYTES = 64 << 20
+
+
+def fft_table_key(kind: Int, n: Int, inverse: Bool) -> Int:
+    """The store key of table `kind` of length `n` (n <= 2**31; the chirp and the filter carry the direction)."""
+    return (n << 3) | (kind << 1) | (1 if inverse else 0)
+
+
+def fft_table_words(kind: Int, n: Int) -> Int:
+    """The float32 count of table `kind` of length `n` (the filter is Bluestein's m-word spectrum)."""
+    if kind == FFT_TABLE_REAL_TWIDDLE:
+        return 2 * (n // 2 + 1)
+    if kind == FFT_TABLE_FILTER:
+        return 2 * fft_bluestein_length(n)
+    return 2 * n
+
+
+def fft_table_make(kind: Int, n: Int, inverse: Bool) -> List[Float32]:
+    """The host words of table `kind` (not the filter, which each column transforms itself)."""
+    if kind == FFT_TABLE_CHIRP:
+        return fft_chirp_table(n, inverse)
+    if kind == FFT_TABLE_REAL_TWIDDLE:
+        return fft_real_twiddle_table(n)
+    return fft_twiddle_table(n)
+
+
+
+def fft_complex_copy(src_addr: Int, dst_addr: Int, count: Int) raises:
+    """`count` real words as (x, +0) pairs (fftn of a real input over no axes, which transforms nothing; lane
+    fft-2), split across the host's cores on either column, as that case's complex copy always ran. A copy: no
+    arithmetic on values."""
+    if src_addr == 0 or dst_addr == 0:
+        raise Error("RuntimeError: x_fft: null buffer address")
+    var src = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=src_addr)
+    var dst = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst_addr)
+
+    def task(c: Int) {imm src, imm dst, imm count}:
+        var hi = min(count, (c + 1) * FFT_HOST_CHUNK)
+        for i in range(c * FFT_HOST_CHUNK, hi):  # the task's words
+            dst.unsafe_store(2 * i, src.unsafe_load(i))
+            dst.unsafe_store(2 * i + 1, Float32(0))
+
+    host_parallelize(task, fft_chunks(count))

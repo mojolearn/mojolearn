@@ -10,14 +10,14 @@ binding `_mojolearn_x_fft_host` exports the same names with the host column behi
 from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
+from std.python._cpython import GILReleased, PyObjectPtr
 from std.python.bindings import PythonModuleBuilder
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from bindings.x_fft_door import x_fft_c
+from bindings.x_fft_door import x_fft_prepare, x_fft_finish, x_fft_python_error, x_fft_run_elsewhere, x_fft_sht_attach
 from bindings.admitted_input_unpack import register_admitted_buffer_pin
 from x_fft.fft_plan import fft_program_read
-from x_fft.device.fft_device import fft_run_device
+from x_fft.device.fft_device import fft_run_device, x_fft_sht_lease_open, XFftShtLease
 
 
 def x_fft_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
@@ -26,6 +26,27 @@ def x_fft_run_binding(words: PythonObject, count: PythonObject) raises -> Python
     with GILReleased(Python()):
         fft_run_device(program)
     return PythonObject(None)
+
+
+def x_fft_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
+    """`x_fft_call(op, args, context)`: the public functions' one native call (lane fft-2: UNPACK, RUN in this
+    image with the GIL released, PACK; no second Python call unless the call's device or mode is another image's).
+    A spherical transform object made for this image takes a lease of its device-resident table here."""
+    try:
+        var job = x_fft_prepare(PythonObject(from_borrowed=args_ptr))
+        if len(job.words) > 0:
+            if job.run_here:
+                var program = fft_program_read(job.words_addr(), len(job.words))
+                with GILReleased(Python()):
+                    fft_run_device(program)
+            else:
+                x_fft_run_elsewhere(job)
+        if job.sht_object is not None:
+            var lease = x_fft_sht_lease_open()
+            x_fft_sht_attach(job, PythonObject(alloc=XFftShtLease(lease)), lease)
+        return x_fft_finish(job^).steal_data()
+    except error:
+        return x_fft_python_error(error)
 
 
 def x_fft_numeric_mode_binding() raises -> PythonObject:
@@ -48,6 +69,9 @@ def build__mojolearn_x_fft() -> PythonObject:
         # (bindings/admitted_input_unpack.mojo `register_admitted_buffer_pin`, once per process either way).
         register_admitted_buffer_pin(m)
         m.def_py_c_function(x_fft_c, "x_fft_call")
+        # the spherical transform objects' lease owner: the ONE registration of this type in this tier's image
+        # (AGENTS.md part 6; the tier is part of the type, x_fft/device/fft_device.mojo)
+        _ = m.add_type[XFftShtLease]("_XFftShtLease")
         m.def_function[x_fft_run_binding]("x_fft_run")
         m.def_function[x_fft_numeric_mode_binding]("x_fft_numeric_mode")
         m.def_function[x_fft_vendor_binding]("x_fft_vendor")

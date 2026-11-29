@@ -323,6 +323,7 @@ _LAZY_NAMES = {
     "Conv3d": "._expansion_sequence", "ConvTranspose2d": "._expansion_sequence",  # nn-layers-3d
     "ConvTranspose3d": "._expansion_sequence", "Upsample": "._expansion_sequence",  # nn-layers-3d
     "SCVI": "._expansion_sequence",  # lane scvi-2
+    "AFNO2D": "._expansion_sequence",  # fft-3
     # _expansion_trees
     "DecisionTreeClassifier": "._expansion_trees", "DecisionTreeRegressor": "._expansion_trees",
     "BaggingClassifier": "._expansion_trees", "BaggingRegressor": "._expansion_trees",

@@ -141,6 +141,8 @@ from autograd.projected_lstm import (
 )
 # scvi-1 begin: lgamma, digamma, randn_like and the count log-likelihoods (session codes 240..249)
 from autograd.special_session import OPS_SPF_FIRST, OPS_SPF_LAST, spf_session_op
+# fft-2: the spectral family (autograd/spectral_session.mojo)
+from autograd.spectral_session import OPS_SPX_FIRST, OPS_SPX_LAST, spx_session_op
 # scvi-1 end
 # gnn-edge-1 begin: edge_conv, dmpnn, mesh_block (session codes 300..309, autograd/gnn_edge.mojo)
 from autograd.gnn_edge import OPS_GNN_FIRST, OPS_GNN_LAST, gnn_session_op
@@ -2229,6 +2231,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if code == OPS_NMS or code == OPS_NMS_COUNT:
                 return self._nms(code, hs, ints, fs, x)
             # onnx-ops-4 end
+            # fft-2 begin: the spectral family (autograd/spectral_session.mojo, 260..269), after every other test
+            if code >= OPS_SPX_FIRST and code <= OPS_SPX_LAST:
+                return self._spectral_op(code, hs, ints, fs, x)
+            # fft-2 end
             raise Error("ops: unknown operation code " + String(code))
         if n >= 1 and _keeps_shape(code):
             # elementwise and row-wise ops keep x's full shape (a free view
@@ -2649,6 +2655,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.int_words[self._slot(result)] = True
         return result
     # onnx-ops-4 end
+
+    # fft-2 begin
+    def _spectral_op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
+        """Session codes 260..269 (autograd/spectral_session.mojo): fft, ifft, rfft, irfft and the AFNO2D block.
+        Every operand is a floating-point tensor (complex values as a last axis of 2); the result holds floats."""
+        for j in range(len(hs)):  # small-loop(hs: one to five operand handles): handle metadata, no data
+            if self.int_words[self._slot(hs[j])]:
+                raise Error("ValueError: ops: the operands of this operation must be floating-point tensors")
+        var t = spx_session_op(self.tape, self.ex, code, x, ints, fs)
+        return self._add(t, 0, False, 0)
+    # fft-2 end
 
     def _projected_lstm(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
         if len(ints) != 5:
