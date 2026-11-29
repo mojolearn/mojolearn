@@ -28,7 +28,13 @@ def _entries(module):
             raise TypeError(f"the stateless prep owner requires compiled {name}")
         entries[name] = entry
     entries["preprocessing_numeric_mode"] = entries["x_prep_numeric_mode"]
-    entries.update(arena_binding=module, arena_binding_id=id(module))
+    # The exact compiled module, never the CPU-only install's `_HostBinding` facade: Scrublet's door
+    # (bindings/prep_scprep_native_door.mojo `_scrublet_key`) reads `x_prep_scrublet_native_key` from this
+    # module's own namespace, which the facade does not hold (verify smoke 681314a2cc: x-prep-scrublet
+    # refused on the CPU runner). Once per import; a GPU set passes its module through unchanged.
+    from . import _backend
+    exact = _backend.exact_host_module(module)
+    entries.update(arena_binding=exact, arena_binding_id=id(exact))
     return entries
 
 
