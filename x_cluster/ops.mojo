@@ -231,6 +231,21 @@ trait ClusterOps(Movable):
         """dst (n x d) = Z minus the mixture of experts' batch terms (`hm_correct_cell`)."""
         ...
 
+    def hm_reference(mut self, codes: Int, reflev: Int, n: Int, c: Int, moe: Int, refc: Int) raises:
+        """Lane flowsom-1 (Harmony reference_values): the ridge design codes moe (int, n x c; a reference level -1)
+        and the reference-cell flags refc (int, n) of the level codes and the reference levels reflev (int, nb)
+        (`hm_reference_cell`). Called only by a fit given reference values."""
+        ...
+
+    def hm_ridge_ref(
+        mut self, r: Int, z: Int, moe: Int, refc: Int, lamb: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, am: Int,
+        rhs: Int, parts: Int,
+    ) raises:
+        """`hm_ridge` of the design with reference values (lane flowsom-1): the same folds over `hm_ridge_a_part[True]`
+        and `hm_ridge_rhs_part[True]` on the design codes moe and the flags refc. Called only by a fit given
+        reference values."""
+        ...
+
     # ---------------------------------------------------------------- FlowSOM (lane flowsom-1, 2026-11-29)
     # One body each in x_cluster/flowsom_bodies.mojo; the driver is x_cluster/flowsom.mojo. Methods only the
     # FlowSOM driver calls: no existing primitive changed.

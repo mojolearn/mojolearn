@@ -61,6 +61,7 @@ from x_cluster.harmony_bodies import (
     hm_block_eo_fold, hm_block_r_cell, hm_objective_row, hm_centroid_part, hm_centroid_fold, hm_ridge_a_part,
     hm_ridge_a_fold, hm_ridge_rhs_part, hm_ridge_rhs_fold, hm_chol_block, hm_solve_cell, hm_correct_cell, hm_parts,
     hm_chunk,
+    hm_reference_cell,
 )
 from x_cluster.bgmm_device import bgmm_host_step
 # FlowSOM (lane flowsom-1, 2026-11-29): the bodies of the HostOps.fs_* methods
@@ -723,7 +724,7 @@ struct HostOps(ClusterOps):
         var lna = hm_chunk(n, npa)
 
         def body_ap(t: Int) {imm pr_, imm pc, imm pq, imm n, imm k, imm c, imm b1, imm npa}:
-            hm_ridge_a_part(pr_, pc, n, k, c, b1, npa, pq, t)
+            hm_ridge_a_part[False](pr_, pc, pc, n, k, c, b1, npa, pq, t)
 
         host_cells(body_ap, npa * k * b1 * b1, 4 * lna * c)
 
@@ -735,7 +736,57 @@ struct HostOps(ClusterOps):
         var lnr = hm_chunk(n, npr)
 
         def body_bp(t: Int) {imm pr_, imm pz, imm pc, imm pq, imm n, imm k, imm d, imm c, imm b1, imm npr}:
-            hm_ridge_rhs_part(pr_, pz, pc, n, k, d, c, b1, npr, pq, t)
+            hm_ridge_rhs_part[False](pr_, pz, pc, pc, n, k, d, c, b1, npr, pq, t)
+
+        host_cells(body_bp, npr * k * b1 * d, 4 * lnr * c)
+
+        def body_bf(t: Int) {imm pq, imm pb, imm k, imm d, imm b1, imm npr}:
+            hm_ridge_rhs_fold(pq, k, d, b1, npr, pb, t)
+
+        host_cells(body_bf, k * b1 * d, 2 * npr)
+
+    def hm_reference(mut self, codes: Int, reflev: Int, n: Int, c: Int, moe: Int, refc: Int) raises:
+        # lane flowsom-1: a fit given reference values only
+        var pc = self._ip(codes)
+        var pv = self._ip(reflev)
+        var pm = self._ip(moe)
+        var pf = self._ip(refc)
+
+        def body(t: Int) {imm pc, imm pv, imm pm, imm pf, imm n, imm c}:
+            hm_reference_cell(pc, pv, n, c, pm, pf, t)
+
+        host_cells(body, n, 2 * c)
+
+    def hm_ridge_ref(
+        mut self, r: Int, z: Int, moe: Int, refc: Int, lamb: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, am: Int,
+        rhs: Int, parts: Int,
+    ) raises:
+        # lane flowsom-1: `hm_ridge` over the reference design (a fit given reference values only)
+        var pr_ = self._fp(r)
+        var pz = self._fp(z)
+        var pc = self._ip(moe)
+        var pf = self._ip(refc)
+        var pl = self._fp(lamb)
+        var pa = self._fp(am)
+        var pb = self._fp(rhs)
+        var pq = self._fp(parts)
+        var npa = hm_parts(n, k * b1 * b1)
+        var lna = hm_chunk(n, npa)
+
+        def body_ap(t: Int) {imm pr_, imm pc, imm pf, imm pq, imm n, imm k, imm c, imm b1, imm npa}:
+            hm_ridge_a_part[True](pr_, pc, pf, n, k, c, b1, npa, pq, t)
+
+        host_cells(body_ap, npa * k * b1 * b1, 4 * lna * c)
+
+        def body_af(t: Int) {imm pq, imm pl, imm pa, imm k, imm b1, imm npa}:
+            hm_ridge_a_fold(pq, pl, k, b1, npa, pa, t)
+
+        host_cells(body_af, k * b1 * b1, 2 * npa)
+        var npr = hm_parts(n, k * b1 * d)
+        var lnr = hm_chunk(n, npr)
+
+        def body_bp(t: Int) {imm pr_, imm pz, imm pc, imm pf, imm pq, imm n, imm k, imm d, imm c, imm b1, imm npr}:
+            hm_ridge_rhs_part[True](pr_, pz, pc, pf, n, k, d, c, b1, npr, pq, t)
 
         host_cells(body_bp, npr * k * b1 * d, 4 * lnr * c)
 

@@ -63,6 +63,7 @@ from x_cluster.harmony_kernels import (
     hm_eo_part_kernel, hm_eo_fold_kernel, hm_block_eo_fold_kernel, hm_block_r_kernel, hm_objective_kernel,
     hm_centroid_part_kernel, hm_centroid_fold_kernel, hm_ridge_a_part_kernel, hm_ridge_a_fold_kernel,
     hm_ridge_rhs_part_kernel, hm_ridge_rhs_fold_kernel, hm_chol_kernel, hm_solve_kernel, hm_correct_kernel,
+    hm_reference_kernel, hm_ridge_a_part_ref_kernel, hm_ridge_rhs_part_ref_kernel,
 )
 from x_cluster.harmony_bodies import hm_parts
 # FlowSOM (lane flowsom-1, 2026-11-29): its kernels, launched only by the DeviceOps.fs_* methods
@@ -2358,6 +2359,41 @@ struct DeviceOps(ClusterOps):
             block_dim=TPB,
         )
         self._ph1("hm_ridge")
+
+    def hm_reference(mut self, codes: Int, reflev: Int, n: Int, c: Int, moe: Int, refc: Int) raises:
+        # lane flowsom-1: a fit given reference values only
+        self._ph0()
+        self.ctx.enqueue_function[hm_reference_kernel](
+            self._ip(codes), self._ip(reflev), Int32(n), Int32(c), self._ip(moe), self._ip(refc), grid_dim=_grid(n),
+            block_dim=TPB,
+        )
+        self._ph1("hm_reference")
+
+    def hm_ridge_ref(
+        mut self, r: Int, z: Int, moe: Int, refc: Int, lamb: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, am: Int,
+        rhs: Int, parts: Int,
+    ) raises:
+        # lane flowsom-1: `hm_ridge` with the reference design's part kernels (a fit given reference values only)
+        self._ph0()
+        var npa = hm_parts(n, k * b1 * b1)
+        self.ctx.enqueue_function[hm_ridge_a_part_ref_kernel](
+            self._fp(r), self._ip(moe), self._ip(refc), Int32(n), Int32(k), Int32(c), Int32(b1), Int32(npa),
+            self._fp(parts), grid_dim=_grid(npa * k * b1 * b1), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_ridge_a_fold_kernel](
+            self._fp(parts), self._fp(lamb), Int32(k), Int32(b1), Int32(npa), self._fp(am),
+            grid_dim=_grid(k * b1 * b1), block_dim=TPB,
+        )
+        var npr = hm_parts(n, k * b1 * d)
+        self.ctx.enqueue_function[hm_ridge_rhs_part_ref_kernel](
+            self._fp(r), self._fp(z), self._ip(moe), self._ip(refc), Int32(n), Int32(k), Int32(d), Int32(c),
+            Int32(b1), Int32(npr), self._fp(parts), grid_dim=_grid(npr * k * b1 * d), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[hm_ridge_rhs_fold_kernel](
+            self._fp(parts), Int32(k), Int32(d), Int32(b1), Int32(npr), self._fp(rhs), grid_dim=_grid(k * b1 * d),
+            block_dim=TPB,
+        )
+        self._ph1("hm_ridge_ref")
 
     def hm_solve(mut self, am: Int, rhs: Int, k: Int, b1: Int, d: Int, w: Int) raises:
         self._ph0()

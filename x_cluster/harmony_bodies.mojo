@@ -59,6 +59,34 @@ def hm_phi(codes: IPtr, i: Int, c: Int, u: Int) -> Bool:
 
 
 @always_inline
+def hm_phi_moe[REF: Bool](codes: IPtr, refc: IPtr, i: Int, c: Int, u: Int) -> Bool:
+    """Row u of the ridge design (lane flowsom-1, Harmony's reference_values, R harmony's `phi_moe`): REF False is
+    `hm_phi` (the existing callers' body, word for word); REF True zeroes the intercept of a reference cell
+    (refc[i] != 0), and the codes are the design codes, a reference level mapped to -1 (`hm_reference_cell`), so a
+    reference level's row is empty."""
+    comptime if REF:
+        if u == 0:
+            return refc[i] == 0
+    return hm_phi(codes, i, c, u)
+
+
+@always_inline
+def hm_reference_cell(codes: IPtr, reflev: IPtr, n: Int, c: Int, moe: IPtr, refc: IPtr, i: Int):
+    """Cell i's ridge design (lane flowsom-1, reference_values): moe[i, cc] = its level of covariate cc, -1 for a
+    reference level (R harmony drops those rows of phi_moe); refc[i] = 1 when any of its levels is a reference
+    level (R: such a cell's intercept is zeroed, so it is not moved by the reference levels' terms)."""
+    var any_ref = 0
+    for cc in range(c):
+        var b = Int(codes[i * c + cc])
+        if reflev[b] != 0:
+            moe[i * c + cc] = Int32(-1)
+            any_ref = 1
+        else:
+            moe[i * c + cc] = Int32(b)
+    refc[i] = Int32(any_ref)
+
+
+@always_inline
 def hm_codes_cell(raw: IPtr, off: IPtr, n: Int, c: Int, dst: IPtr, i: Int):
     """Cell i's c global level codes: dst[i, cc] = raw[cc, i] + off[cc] (the door hands each covariate's own codes,
     covariate by covariate)."""
@@ -322,9 +350,12 @@ def hm_centroid_fold(parts: FPtr, k: Int, d: Int, np: Int, y: FPtr, q: Int):
 
 
 @always_inline
-def hm_ridge_a_part(r: FPtr, codes: IPtr, n: Int, k: Int, c: Int, b1: Int, np: Int, parts: FPtr, t: Int):
+def hm_ridge_a_part[REF: Bool = False](
+    r: FPtr, codes: IPtr, refc: IPtr, n: Int, k: Int, c: Int, b1: Int, np: Int, parts: FPtr, t: Int
+):
     """t = p * (K B1 B1) + (j * B1 + u) * B1 + v: parts[t] = sum over chunk p's cells (ascending) of R[i, j]
-    phi_u(i) phi_v(i)."""
+    phi_u(i) phi_v(i) (`hm_phi_moe[REF]`; REF False, the default, is the design without reference values and
+    never reads refc)."""
     var outs = k * b1 * b1
     var p = t // outs
     var q = t - p * outs
@@ -337,7 +368,7 @@ def hm_ridge_a_part(r: FPtr, codes: IPtr, n: Int, k: Int, c: Int, b1: Int, np: I
     var hi = min(n, lo + ln)
     var s = Float32(0)
     for i in range(lo, hi):
-        if hm_phi(codes, i, c, u) and hm_phi(codes, i, c, v):
+        if hm_phi_moe[REF](codes, refc, i, c, u) and hm_phi_moe[REF](codes, refc, i, c, v):
             s = _a(s, r[i * k + j])
     parts[t] = s
 
@@ -356,11 +387,11 @@ def hm_ridge_a_fold(parts: FPtr, lamb: FPtr, k: Int, b1: Int, np: Int, am: FPtr,
 
 
 @always_inline
-def hm_ridge_rhs_part(
-    r: FPtr, z: FPtr, codes: IPtr, n: Int, k: Int, d: Int, c: Int, b1: Int, np: Int, parts: FPtr, t: Int
+def hm_ridge_rhs_part[REF: Bool = False](
+    r: FPtr, z: FPtr, codes: IPtr, refc: IPtr, n: Int, k: Int, d: Int, c: Int, b1: Int, np: Int, parts: FPtr, t: Int
 ):
     """t = p * (K B1 d) + (j * B1 + u) * d + f: parts[t] = sum over chunk p's cells (ascending) of R[i, j] phi_u(i)
-    Z[i, f] (the uncorrected embedding)."""
+    Z[i, f] (the uncorrected embedding; `hm_phi_moe[REF]` as `hm_ridge_a_part`)."""
     var outs = k * b1 * d
     var p = t // outs
     var q = t - p * outs
@@ -373,7 +404,7 @@ def hm_ridge_rhs_part(
     var hi = min(n, lo + ln)
     var s = Float32(0)
     for i in range(lo, hi):
-        if hm_phi(codes, i, c, u):
+        if hm_phi_moe[REF](codes, refc, i, c, u):
             s = _a(s, _m(r[i * k + j], z[i * d + f]))
     parts[t] = s
 
