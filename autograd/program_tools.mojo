@@ -350,6 +350,22 @@ def program_op_name(code: Int) -> String:
         return "irfft"
     if code == 264:
         return "afno2d"
+    # lane onnx-ops-5: the codes lane onnx-ops-4 added (ScatterND, NonMaxSuppression and its count) and the seeded
+    # Bernoulli (autograd/special_session.mojo), after every older code
+    if code == 117:
+        return "scatter_nd"
+    if code == 250:
+        return "non_max_suppression"
+    if code == 251:
+        return "non_max_suppression count"
+    if code == 248:
+        return "bernoulli"
+    # lane onnx-ops-5: the other unnamed session codes found by the audit (every OPS_* code below 1000 under
+    # autograd/ against this function): 154 (lane onnx-ops-3's 3-D interpolate) and 189 (flip)
+    if code == 154:
+        return "interpolate (3-D)"
+    if code == 189:
+        return "flip"
     return "op_" + String(code)
 
 
