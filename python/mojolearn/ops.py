@@ -3601,6 +3601,10 @@ class Session:
     def nn_conv(self, x, src, dst, weight, aggr="add", root_weight=None, bias=None):
         """The edge-conditioned convolution, as ``torch_geometric.nn.NNConv`` (``ECConv``).
 
+        This is not PyG's ``EdgeConv`` (which applies a network to ``[x_i, x_j - x_i]``). PyG's
+        ``root_weight=True, bias=True`` defaults correspond to passing both tensors; here each term is added
+        only when its tensor is given.
+
         Each edge ``e`` from node ``src[e]`` to node ``dst[e]`` carries its own ``(in, out)`` matrix
         ``W_e``, and node ``i`` receives
 
@@ -3623,7 +3627,8 @@ class Session:
         weight : tensor
             ``(num_edges, in_channels, out_channels)`` or ``(num_edges, in_channels * out_channels)``.
         aggr : {'add', 'sum', 'mean', 'max'}, default 'add'
-            How the messages of a node are combined. A node no edge reaches gets 0.
+            How the messages of a node are combined. A node no edge reaches gets 0. PyG's other
+            aggregations ('min', 'mul', lists of aggregations) are refused.
         root_weight : tensor, optional
             ``(in_channels, out_channels)`` (``x_dst``'s width for a pair): adds ``x_i root_weight``
             (PyG's ``root_weight=True``).
