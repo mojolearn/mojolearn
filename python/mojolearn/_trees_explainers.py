@@ -14,7 +14,9 @@ from ._trees_common import _TREES, _TREES_CONTEXT, _OP, _TreesEnsembleBase
 # (`shap/explainers/_tree.py` -> `shap/cext/tree_shap.h`), restated in
 # xtrees/shap.mojo (float32, per-leaf paths, fixed folds) over this
 # library's flat forests (RandomForest*, ExtraTrees*, DecisionTree*) and
-# DART, on the device on GPU installs. DEVIATION: the node cover is the
+# DART, on the device on GPU installs. Lane shap-gbdt-1: GradientBoosting (and
+# its two adapters) through the imported-model path: its model text converted
+# once per explainer (xtrees/tree_import.mojo `gbdt_text_load`). DEVIATION: the node cover is the
 # count of BACKGROUND rows (`data`, required) reaching each node, since the
 # flat forest stores no instance counts. KernelExplainer and
 # PermutationExplainer: cuML's `explainer/kernel_shap.cu` and
@@ -40,16 +42,27 @@ class TreeExplainer(_TreesEnsembleBase):
     SHAP interaction values, for a fitted ``RandomForestClassifier``,
     ``RandomForestRegressor``, ``ExtraTreesClassifier``, ``ExtraTreesRegressor``,
     ``DecisionTreeClassifier``, ``DecisionTreeRegressor``, ``DARTClassifier``,
-    ``DARTRegressor`` or ``ImportedTreeModel`` (an XGBoost or LightGBM model).
-    On GPU installs it runs on the device. Values are float32.
+    ``DARTRegressor``, ``GradientBoosting``, ``GradientBoostingClassifier``,
+    ``GradientBoostingRegressor`` or ``ImportedTreeModel`` (an XGBoost or
+    LightGBM model). On GPU installs it runs on the device. Values are float32.
 
-    Differs from ``shap``: the mojolearn tree models store no per-node training
-    counts, so for them ``data`` is required and each node's cover is the number
-    of background rows that reach it. For an ``ImportedTreeModel``, ``data``
+    Differs from ``shap``: the mojolearn forests, decision trees and DART models
+    store no per-node training counts, so for them ``data`` is required and
+    each node's cover is the number of background rows that reach it. For an ``ImportedTreeModel``, ``data``
     may be None: the node covers stored in the model file are used (XGBoost's
     hessian sums, LightGBM's training counts), as XGBoost's ``pred_contribs``
     and LightGBM's ``pred_contrib`` use them; with ``data`` the background
     counts are used instead. An imported model is explained in margin space.
+
+    A gradient-boosting model (``GradientBoosting`` and its two adapters) is
+    explained in raw-score space, one output per column of ``predict``'s raw
+    scores (a multi-class model has one output per class). ``data`` is
+    optional when the model stores leaf weights (Depthwise and Lossguide
+    models); SymmetricTree models store none, so for them ``data`` is required.
+    A missing value goes where ``predict`` sends it (``nan_mode``), and a NaN
+    in a feature that had none in training raises ``ValueError``, as
+    ``predict`` does. Models fitted with ``cat_features`` raise
+    ``NotImplementedError``.
 
     Parameters
     ----------
@@ -59,9 +72,10 @@ class TreeExplainer(_TreesEnsembleBase):
         ``RuntimeError``.
     data : array of shape (n_background, n_features), default None
         Background rows that define the node covers. Required for the
-        mojolearn tree models (None raises ``NotImplementedError``); optional
+        mojolearn forests (None raises ``NotImplementedError``); optional
         for an ``ImportedTreeModel`` (None uses the covers in its file, and
-        raises ``NotImplementedError`` when the file stores none).
+        raises ``NotImplementedError`` when the file stores none) and for a
+        gradient-boosting model that stores leaf weights.
     feature_perturbation : {"tree_path_dependent", "auto"}, default "tree_path_dependent"
         Only the path-dependent algorithm is available; ``"interventional"``
         raises ``NotImplementedError``.
