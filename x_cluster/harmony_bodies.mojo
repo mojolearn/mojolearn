@@ -148,13 +148,10 @@ def hm_parts_words(n: Int, k: Int, d: Int, nb: Int) -> Int:
     var b1 = nb + 1
     var w = nb * hm_parts(n, nb)
     var w_eo = 2 * k * nb * hm_parts(n, k * nb)
-    var w_y = k * d * hm_parts(n, k * d)
     var w_a = k * b1 * b1 * hm_parts(n, k * b1 * b1)
     var w_r = k * b1 * d * hm_parts(n, k * b1 * d)
     if w_eo > w:
         w = w_eo
-    if w_y > w:
-        w = w_y
     if w_a > w:
         w = w_a
     if w_r > w:
@@ -283,16 +280,18 @@ def hm_block_r_cell(
     sd: FPtr, e: FPtr, o: FPtr, codes: IPtr, theta: FPtr, n: Int, k: Int, c: Int, nb: Int, a: Int, c0: Int,
     lo: Int, r: FPtr, t: Int,
 ):
-    """The block's cell at position lo + t: R[i, j] = S[i, j] * sum over its levels b of ((E[j, b] + 1) /
-    (O[j, b] + 1))^theta[b] (harmonypy's `dot(power((E + 1) / (O + 1), theta), Phi)`), then the row over its L1
-    norm (j ascending)."""
+    """The block's cell at position lo + t: R[i, j] = S[i, j] * sum over its levels b of ((2 E[j, b] + 1) /
+    (O[j, b] + E[j, b] + 1))^theta[b], then the row over its L1 norm (j ascending). The ratio is R harmony 1.x's
+    and harmonypy 2.x's (harmony src/harmony.cpp:322 `harmony_pow(((2*E) + 1) / (O + E + 1), theta)`; final pass
+    final-sc 2026-11-29: harmonypy 0.0.10's (E + 1) / (O + 1) was here, bits change)."""
     var i = hm_cell(lo + t, a, c0, n)
     var tot = Float32(0)
     for j in range(k):
         var pen = Float32(0)
         for cc in range(c):
             var b = Int(codes[i * c + cc])
-            var ratio = _q(_a(e[j * nb + b], Float32(1)), _a(o[j * nb + b], Float32(1)))
+            var ev = e[j * nb + b]
+            var ratio = _q(_a(_a(ev, ev), Float32(1)), _a(_a(o[j * nb + b], ev), Float32(1)))
             pen = _a(pen, ftz(identical_pow(ratio, theta[b])))
         var v = _m(sd[i * k + j], pen)
         r[i * k + j] = v
@@ -306,9 +305,10 @@ def hm_objective_row(
     r: FPtr, dist: FPtr, e: FPtr, o: FPtr, codes: IPtr, theta: FPtr, k: Int, c: Int, nb: Int, sigma: Float32,
     dst: FPtr, i: Int,
 ):
-    """Cell i's share of harmonypy's objective: sum_j R dist + sigma sum_j R log R (0 log 0 = 0) + sigma sum_j R
-    sum over its levels b of theta[b] log((O[j, b] + 1) / (E[j, b] + 1)). The driver folds the n shares
-    (`sum_ff`)."""
+    """Cell i's share of Harmony's objective: sum_j R dist + sigma sum_j R log R (0 log 0 = 0) + sigma sum_j R
+    sum over its levels b of theta[b] log((O[j, b] + E[j, b] + 1) / (2 E[j, b] + 1)) (harmony
+    src/harmony.cpp:158-170 `compute_objective`; final pass final-sc: harmonypy 0.0.10's log((O + 1) / (E + 1))
+    was here). The driver folds the n shares (`sum_ff`) and scales by 2000 / n as the reference."""
     var km = Float32(0)
     var ent = Float32(0)
     var cross = Float32(0)
@@ -320,33 +320,15 @@ def hm_objective_row(
         var w = Float32(0)
         for cc in range(c):
             var b = Int(codes[i * c + cc])
-            var lr = ftz(identical_log(_q(_a(o[j * nb + b], Float32(1)), _a(e[j * nb + b], Float32(1)))))
+            var ev = e[j * nb + b]
+            var lr = ftz(identical_log(_q(_a(_a(o[j * nb + b], ev), Float32(1)), _a(_a(ev, ev), Float32(1)))))
             w = _a(w, _m(theta[b], lr))
         cross = _a(cross, _m(v, w))
     dst[i] = _a(km, _m(sigma, _a(ent, cross)))
 
 
-@always_inline
-def hm_centroid_part(r: FPtr, z: FPtr, n: Int, k: Int, d: Int, np: Int, parts: FPtr, t: Int):
-    """t = p * (K d) + j * d + f: parts[t] = sum over chunk p's cells (ascending) of R[i, j] Zc[i, f]."""
-    var outs = k * d
-    var p = t // outs
-    var q = t - p * outs
-    var j = q // d
-    var f = q - j * d
-    var ln = hm_chunk(n, np)
-    var lo = p * ln
-    var hi = min(n, lo + ln)
-    var s = Float32(0)
-    for i in range(lo, hi):
-        s = _a(s, _m(r[i * k + j], z[i * d + f]))
-    parts[t] = s
-
-
-@always_inline
-def hm_centroid_fold(parts: FPtr, k: Int, d: Int, np: Int, y: FPtr, q: Int):
-    """q = j * d + f: Y[j, f] = sum_i R[i, j] Zc[i, f] (the chunks ascending; the driver normalizes the rows)."""
-    y[q] = hm_fold(parts, k * d, np, q)
+# The centroid fold R^T Zc of harmonypy 0.0.10 (`hm_centroid_part` / `_fold`, `ClusterOps.hm_centroids`) was
+# removed by final pass final-sc (2026-11-29): Harmony's centroids are the ridge intercepts (`hm_solve_cell`).
 
 
 @always_inline
@@ -376,13 +358,16 @@ def hm_ridge_a_part[REF: Bool = False](
 @always_inline
 def hm_ridge_a_fold(parts: FPtr, lamb: FPtr, k: Int, b1: Int, np: Int, am: FPtr, q: Int):
     """q = (j * B1 + u) * B1 + v: A_j[u, v] = sum_i R[i, j] phi_u(i) phi_v(i) (the chunks ascending), plus
-    lamb[u - 1] on the diagonal past the intercept (harmonypy's `Phi_Rk Phi_moe^T + lamb`, lamb[0] = 0)."""
-    var rem = q - (q // (b1 * b1)) * b1 * b1
+    lamb[j * B + u - 1] on the diagonal past the intercept (harmony's `Phi_Rk Phi_moe^T + lambda_mat`, the
+    intercept's 0 first). lamb is k x B (final pass final-sc): the fixed penalties repeated per cluster, or the
+    estimated alpha E[j, b] (harmony src/utils.cpp:159-163 `find_lambda_cpp`)."""
+    var j = q // (b1 * b1)
+    var rem = q - j * b1 * b1
     var u = rem // b1
     var v = rem - u * b1
     var s = hm_fold(parts, k * b1 * b1, np, q)
     if u == v and u > 0:
-        s = _a(s, lamb[u - 1])
+        s = _a(s, lamb[j * (b1 - 1) + u - 1])
     am[q] = s
 
 
@@ -438,9 +423,10 @@ def hm_chol_block(am: FPtr, b1: Int, j: Int):
 
 
 @always_inline
-def hm_solve_cell(am: FPtr, rhs: FPtr, b1: Int, d: Int, w: FPtr, t: Int):
+def hm_solve_cell(am: FPtr, rhs: FPtr, b1: Int, d: Int, w: FPtr, y: FPtr, t: Int):
     """t = j * d + f: W_j[:, f] = A_j^-1 RHS_j[:, f] by the factor (forward, then back substitution), then
-    W_j[0, f] = 0 (harmonypy keeps the intercept out of the correction)."""
+    Y[j, f] = W_j[0, f] (the cluster's centroid: harmony src/harmony.cpp:613 `Y.col(k) = W.row(0).t()`; the driver
+    normalizes the rows) and W_j[0, f] = 0 (the intercept is kept out of the correction)."""
     var j = t // d
     var f = t - j * d
     var base = j * b1 * b1
@@ -457,6 +443,7 @@ def hm_solve_cell(am: FPtr, rhs: FPtr, b1: Int, d: Int, w: FPtr, t: Int):
             s = _s(s, _m(am[base + l * b1 + bu], w[wb + l * d + f]))
         w[wb + bu * d + f] = _q(s, am[base + bu * b1 + bu])
         bu -= 1
+    y[j * d + f] = w[wb + f]
     w[wb + f] = Float32(0)
 
 

@@ -61,7 +61,7 @@ from cluster.estimator import kmeans_fit, kmeans_fit_rows, kmeans_fit_rows_resid
 from x_cluster.harmony_kernels import (
     hm_codes_kernel, hm_rownorm_kernel, hm_count_part_kernel, hm_count_fold_kernel, hm_scale_kernel,
     hm_eo_part_kernel, hm_eo_fold_kernel, hm_block_eo_fold_kernel, hm_block_r_kernel, hm_objective_kernel,
-    hm_centroid_part_kernel, hm_centroid_fold_kernel, hm_ridge_a_part_kernel, hm_ridge_a_fold_kernel,
+    hm_ridge_a_part_kernel, hm_ridge_a_fold_kernel,
     hm_ridge_rhs_part_kernel, hm_ridge_rhs_fold_kernel, hm_chol_kernel, hm_solve_kernel, hm_correct_kernel,
     hm_reference_kernel, hm_ridge_a_part_ref_kernel, hm_ridge_rhs_part_ref_kernel,
 )
@@ -2322,18 +2322,6 @@ struct DeviceOps(ClusterOps):
         )
         self._ph1("hm_objective_cells")
 
-    def hm_centroids(mut self, r: Int, z: Int, n: Int, k: Int, d: Int, y: Int, parts: Int) raises:
-        self._ph0()
-        var np = hm_parts(n, k * d)
-        self.ctx.enqueue_function[hm_centroid_part_kernel](
-            self._fp(r), self._fp(z), Int32(n), Int32(k), Int32(d), Int32(np), self._fp(parts),
-            grid_dim=_grid(np * k * d), block_dim=TPB,
-        )
-        self.ctx.enqueue_function[hm_centroid_fold_kernel](
-            self._fp(parts), Int32(k), Int32(d), Int32(np), self._fp(y), grid_dim=_grid(k * d), block_dim=TPB,
-        )
-        self._ph1("hm_centroids")
-
     def hm_ridge(
         mut self, r: Int, z: Int, codes: Int, lamb: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, am: Int,
         rhs: Int, parts: Int,
@@ -2395,14 +2383,14 @@ struct DeviceOps(ClusterOps):
         )
         self._ph1("hm_ridge_ref")
 
-    def hm_solve(mut self, am: Int, rhs: Int, k: Int, b1: Int, d: Int, w: Int) raises:
+    def hm_solve(mut self, am: Int, rhs: Int, k: Int, b1: Int, d: Int, w: Int, y: Int) raises:
         self._ph0()
         self.ctx.enqueue_function[hm_chol_kernel](
             self._fp(am), Int32(k), Int32(b1), grid_dim=_grid(k), block_dim=TPB,
         )
         self.ctx.enqueue_function[hm_solve_kernel](
-            self._fp(am), self._fp(rhs), Int32(k), Int32(b1), Int32(d), self._fp(w), grid_dim=_grid(k * d),
-            block_dim=TPB,
+            self._fp(am), self._fp(rhs), Int32(k), Int32(b1), Int32(d), self._fp(w), self._fp(y),
+            grid_dim=_grid(k * d), block_dim=TPB,
         )
         self._ph1("hm_solve")
 

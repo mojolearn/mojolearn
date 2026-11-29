@@ -22,8 +22,10 @@ def _embedding(n=600, d=8, seed=0):
 def test_defaults_and_params():
     m = mojolearn.Harmony()
     p = m.get_params()
-    assert p["n_clusters"] is None and p["theta"] == 2.0 and p["sigma"] == 0.1 and p["lamb"] == 1.0
-    assert p["max_iter_harmony"] == 10 and p["max_iter_kmeans"] == 20 and p["block_size"] == 0.05
+    # harmonypy 2.x / R harmony 1.x defaults (harmonypy harmony.py:178-197, R harmony_options)
+    assert p["n_clusters"] is None and p["theta"] == 2.0 and p["sigma"] == 0.1 and p["lamb"] is None
+    assert p["alpha"] == 0.2 and p["epsilon_cluster"] == 1e-3 and p["epsilon_harmony"] == 1e-2
+    assert p["max_iter_harmony"] == 10 and p["max_iter_kmeans"] == 4 and p["block_size"] == 0.05
     assert p["random_state"] == 0
 
 
@@ -82,7 +84,8 @@ def test_same_seed_same_result():
 
 @pytest.mark.parametrize("kwargs", [dict(sigma=0.0), dict(lamb=0.0), dict(theta=-1.0), dict(block_size=0.0),
                                     dict(block_size=1.5), dict(max_iter_harmony=0), dict(n_clusters=0),
-                                    dict(n_clusters=10_000), dict(theta=[1.0, 2.0]), dict(tau=-1.0)])
+                                    dict(n_clusters=10_000), dict(theta=[1.0, 2.0]), dict(tau=-1.0),
+                                    dict(alpha=0.0)])
 def test_refusals(kwargs):
     z, batch, _ = _embedding()
     with pytest.raises(ValueError):

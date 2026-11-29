@@ -43,7 +43,10 @@ def test_ridge_correction_by_hand() raises:
     var expected_a: List[Float64] = [6.0, 3.0, 3.0, 3.0, 4.0, 0.0, 3.0, 0.0, 4.0]
     for i in range(9):  # small-loop: the 3 x 3 system
         require(Float64(a_words[i]) == expected_a[i], "A[" + String(i) + "] = " + String(a_words[i]))
-    ops.hm_solve(am, rhs, 1, b1, 1, w)
+    var ys = ops.zeros(1)
+    ops.hm_solve(am, rhs, 1, b1, 1, w, ys)
+    # the centroid is the solution's intercept (harmony src/harmony.cpp:613); W's intercept word is zeroed
+    require(ops.get(w, b1)[0] == Float32(0), "W's intercept word not zeroed")
     ops.hm_correct(zs, rs, w, cs, n, 1, 1, 1, b1, dst)
     # float64 oracle: A x = [24, 6, 18]
     var m: List[Float64] = [6.0, 3.0, 3.0, 24.0, 3.0, 4.0, 0.0, 6.0, 3.0, 0.0, 4.0, 18.0]
@@ -61,6 +64,8 @@ def test_ridge_correction_by_hand() raises:
         x[row] = s / m[row * 4 + row]
         row -= 1
     var got = ops.get(dst, n)
+    var y0 = ops.get(ys, 1)
+    require(abs(Float64(y0[0]) - x[0]) < 1e-5, "centroid " + String(y0[0]) + ", expected the intercept " + String(x[0]))
     for i in range(n):  # small-loop: Z_corr = z - W[b + 1]
         var want = Float64(z[i]) - x[1 + Int(codes[i])]
         require(abs(Float64(got[i]) - want) < 1e-5, "Z_corr[" + String(i) + "] = " + String(got[i]) + ", expected "

@@ -209,10 +209,6 @@ trait ClusterOps(Movable):
         """dst (n) = each cell's share of the objective (`hm_objective_row`)."""
         ...
 
-    def hm_centroids(mut self, r: Int, z: Int, n: Int, k: Int, d: Int, y: Int, parts: Int) raises:
-        """y (k x d) = R^T Zc (`hm_centroid_part`, then `hm_centroid_fold`)."""
-        ...
-
     def hm_ridge(
         mut self, r: Int, z: Int, codes: Int, lamb: Int, n: Int, k: Int, d: Int, c: Int, b1: Int, am: Int,
         rhs: Int, parts: Int,
@@ -221,8 +217,9 @@ trait ClusterOps(Movable):
         `hm_ridge_rhs_part` / `_fold`)."""
         ...
 
-    def hm_solve(mut self, am: Int, rhs: Int, k: Int, b1: Int, d: Int, w: Int) raises:
-        """am <- its Cholesky factors (`hm_chol_block`), then w (k x b1 x d) = the solutions (`hm_solve_cell`)."""
+    def hm_solve(mut self, am: Int, rhs: Int, k: Int, b1: Int, d: Int, w: Int, y: Int) raises:
+        """am <- its Cholesky factors (`hm_chol_block`), then w (k x b1 x d) = the solutions and y (k x d) their
+        intercept rows, the intercepts then zeroed in w (`hm_solve_cell`)."""
         ...
 
     def hm_correct(
