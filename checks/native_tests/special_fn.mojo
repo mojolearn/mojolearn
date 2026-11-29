@@ -37,8 +37,8 @@ from sequence.exec_device import DeviceExec
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
 
 comptime _UNITS = 5
-comptime _PI = 3.141592653589793
-comptime _EULER = 0.5772156649015329
+comptime _PI: Float64 = 3.141592653589793
+comptime _EULER: Float64 = 0.5772156649015329
 
 
 def _fail(message: String) raises:
@@ -144,7 +144,7 @@ def _lgamma_table() -> List[Float64]:
 
 
 def _digamma_table() -> List[Float64]:
-    var t: List[Float64] = [-1000.5755719318103, -_EULER - 2.0 * log(2.0), -_EULER, 1.0 - _EULER,
+    var t: List[Float64] = [-1000.5755719318103, -_EULER - 2.0 * log(Float64(2.0)), -_EULER, 1.0 - _EULER,
                             1.5 - _EULER, 1.946757484245, 2.251752589066721, 4.600161852738087]
     return t^
 
