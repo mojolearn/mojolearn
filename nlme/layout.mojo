@@ -42,9 +42,18 @@ comptime MODEL_TWO_CMT_ORAL = 4   # ADVAN4: KA, CL, V1, Q, V2 (CMT 1 depot, 2 ce
 comptime METHOD_FO = 0
 comptime METHOD_FOCE = 1
 comptime METHOD_FOCEI = 2
+# lane nlme-2: Laplace (NONMEM METHOD=COND LAPLACIAN INTERACTION): the full
+# Hessian of the individual objective in eta. Its own objective variant
+# (nlme/subject.mojo `nlme_subject_objective[LAPLACE=True]`, selected once per
+# fit by the backends), so the three methods above run the code they ran.
+comptime METHOD_LAPLACE = 3
 # SAEM and importance sampling are later methods: a new code takes the next
-# number, and the subject body's method switch (nlme/subject.mojo) gains one
-# arm tested after these three. Laplace is NOT DONE (see the lane RESULT).
+# number, and the subject body's method switch gains one arm tested after these.
+
+# ---- covariance step forms (NONMEM $COVARIANCE MATRIX=; lane nlme-2)
+comptime COVMAT_SANDWICH = 0   # the default: R^-1 S R^-1
+comptime COVMAT_R = 1          # MATRIX=R: 2 R^-1
+comptime COVMAT_S = 2          # MATRIX=S: 4 S^-1
 
 # ---- residual error models
 comptime ERROR_ADDITIVE = 0
@@ -115,8 +124,13 @@ comptime W_FZ = 2              # MZ words: df/dz
 comptime W_FEZ = W_FZ + MZ     # MQ * MZ words: d2f / d eta_a dz (row a)
 comptime W_F0Z = W_FEZ + MQ * MZ   # MZF words: df0/dz (FOCE)
 
-# ---- per-subject output words: OFV_i, then dOFV_i / dphi
+# ---- per-subject output words: OFV_i, then dOFV_i / dphi (P <= 30 words), and
+# in the last word the low part of OFV_i (its compensated sum, lane nlme-2): the
+# subject tree sums that word together with the rounding errors of word 0's
+# own tree (nlme/reduce.mojo `red_chunk_lo`), so OFV = sum[0] + sum[OUT_LO]
+# carries no rounding of the sum over subjects.
 comptime OUT_STRIDE = 32
+comptime OUT_LO = OUT_STRIDE - 1
 
 # ---- shrinkage sums per subject (nlme/diagnostics.mojo nlme_subject_stats): 3 + 2q words
 comptime ST_STRIDE = 16
@@ -165,3 +179,26 @@ def hix(i: Int, j: Int) -> Int:
     var a = i if i <= j else j
     var b = j if i <= j else i
     return a * MK - (a * (a - 1)) // 2 + (b - a)
+
+
+# ---- third derivatives (lane nlme-2): the packed i <= j <= k entries of a
+# symmetric 5 x 5 x 5 tensor, 35 of them, held in a 64-lane SIMD (nlme/jet.mojo)
+comptime MT = 35
+comptime T3 = 64
+
+
+@always_inline
+def h3ix(i: Int, j: Int, k: Int) -> Int:
+    """Packed index of (i, j, k) among the sorted triples a <= b <= c of
+    range(MK), lexicographic: the triples with a smaller first index, then the
+    packed upper-triangle index of (b - a, c - a) in size MK - a."""
+    var a = min(i, min(j, k))
+    var c = max(i, max(j, k))
+    var b = i + j + k - a - c
+    var off = 0
+    for x in range(a):
+        off += ((MK - x) * (MK - x + 1)) // 2
+    var n = MK - a
+    var bb = b - a
+    var cc = c - a
+    return off + bb * n - (bb * (bb - 1)) // 2 + (cc - bb)
