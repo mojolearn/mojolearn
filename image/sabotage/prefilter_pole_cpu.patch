@@ -1,0 +1,12 @@
+diff --git a/image/host/resample_host.mojo b/image/host/resample_host.mojo
+--- a/image/host/resample_host.mojo
++++ b/image/host/resample_host.mojo
+@@ -100,6 +100,8 @@ def _prefilter_host(c: Int, pi: Int, axis: Int, order: Int, mode: Int, lines: Int, n_axis: Int):
+         var stride = img_axis_stride(axis, rank, p, IW_CDIM)
+         var n = Int(p[IW_CDIM + axis])
+         for line in range(u * chunk, min(lines, (u + 1) * chunk)):  # native data loop (one host task's lines)
++            # SABOTAGE image-prefilter-cpu (lane image-resample): the cubic prefilter runs with the quadratic pole, the CPU binding only
++            img_prefilter_line(_f(c), img_line_base(line, axis, rank, p, IW_CDIM), stride, n, 2 if order == 3 else order, mode)
+             img_prefilter_line(_f(c), img_line_base(line, axis, rank, p, IW_CDIM), stride, n, order, mode)
+ 
+     host_parallelize(task, tasks)
