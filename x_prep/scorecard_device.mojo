@@ -15,13 +15,17 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from x_prep.store_slot import x_prep_ctx
+from x_prep.common import key, canon
+from gbdt.gpu_util.kernel.segmented_sort import launch_segmented_radix_sort
+from gbdt.gpu_util.kernel.reorder_one_bit import REORDER_BLOCK
 from x_prep.scorecard_table import (
     SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, sc_ops_check_spans,
 )
 from x_prep.scorecard import (
     ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_METRIC_INDICES, SC_COV_NONROBUST, SC_KS_OI, SC_KS_OF, SC_LOGIT_ROW,
-    SC_LOGIT_SCALARS, sc_rows, sc_oi_stride, sc_of_stride, sc_wi_stride, sc_wf_stride, sc_bin_fit_unit, sc_apply_unit,
-    sc_score_unit, sc_points_scale_unit, sc_points_unit, sc_psi_unit, sc_psi_oi_stride, sc_psi_of_stride, sc_ks_unit,
+    SC_LOGIT_SCALARS, sc_rows, sc_oi_stride, sc_of_stride, sc_wi_stride, sc_wf_stride, sc_bin_fit_sorted, sc_apply_unit,
+    sc_score_unit, sc_points_scale_unit, sc_points_unit, sc_psi_expected, sc_psi_actual_count, sc_psi_finish,
+    sc_psi_oi_stride, sc_psi_of_stride, sc_ks_unit,
     sc_logit_entries, sc_logit_chunks, sc_logit_row_unit, sc_logit_part_unit, sc_logit_fold_unit, sc_logit_solve_unit,
 )
 
@@ -52,11 +56,8 @@ def _i(address: Int) -> ScI:
 # ---------------------------------------------------------------- kernels (one thread per unit of a body)
 
 
-def sc_bin_fit_kernel(x: ScF, y: ScI, kinds: ScI, special: ScF, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: ScF,
-                      outi: ScI, outf: ScF, cv: ScF, cb: ScI, d: Int32):
-    var j = _tid()
-    if j < Int(d):
-        sc_bin_fit_unit(j, x, y, kinds, special, q, qf, u, wi, wf, outi, outf, cv, cb)
+# REMOVED (lane devices-gaps-a, 2026-11-29; not an experiment): `sc_bin_fit_kernel` and `sc_psi_kernel`, one thread
+# per feature reading and heap-sorting its rows, replaced by "the sort across the threads" below.
 
 
 def sc_apply_kernel(x: ScF, kinds: ScI, special: ScF, bi: ScI, bf: ScF, cv: ScF, cb: ScI, out_f: ScF, out_i: ScI,
@@ -96,11 +97,226 @@ def sc_points_kernel(d: Int32, bmax: Int32, flags: Int32, intercept: Float32, co
                        scale, points)
 
 
-def sc_psi_kernel(e: ScF, ne: Int32, act: ScF, na: Int32, d: Int32, nb: Int32, method: Int32, given: ScF,
-                  ngiven: Int32, eps: Float32, u: ScU, outi: ScI, outf: ScF):
+# ---------------------------------------------------------------- the records and their sort (lane devices-gaps-a)
+#
+# THE SORT ACROSS THE THREADS (lane devices-gaps-a, 2026-11-29). Before, `sc_bin_fit_kernel` and `sc_psi_kernel` ran
+# one thread per feature, and that thread read its n rows and heap-sorted them: PSI (one column, d = 1) and a
+# few-feature woe_binning sorted every row on ONE GPU thread. Now each row is one thread (`sc_rec_kernel`: its key
+# and its class, a missing or special row under the largest key), the d columns are sorted at once by the
+# repository's segmented radix sort (gbdt/gpu_util/kernel/segmented_sort.mojo, stable, every segment in one
+# launch per pass), and chunks of SC_TAIL_CHUNK sorted rows pack the body's keys and count their classes
+# (`sc_rec_tail_kernel`). The per-feature bodies (x_prep/scorecard.mojo `sc_bin_fit_sorted`, the merge
+# programme; `sc_psi_expected`) then start from the sorted keys, PSI's actual rows are counted per chunk
+# (`sc_psi_actual_kernel`) and folded per column. The atoms and every table are counts of a sorted multiset, so
+# the words are the host column's (x_prep/host/scorecard_host.mojo, the heap sort per feature) exactly.
+
+comptime ScW = MutPointer[UInt32, MutAnyOrigin]
+#: sorted rows per tail-count unit, and actual rows per PSI count unit
+comptime SC_TAIL_CHUNK = 1024
+#: a missing or special row's key: above every value's (`key` of a non-NaN word is below 0xFFFFFFFF)
+comptime SC_KEY_LAST = UInt32(0xFFFFFFFF)
+#: the record class in a sorted row's value word (bit 0 the event): 0 a value, 1 a special code, 2 missing
+comptime SC_CLS_SPECIAL = 1
+comptime SC_CLS_MISSING = 2
+#: words of one tail-count record: values, events, missing, missing events, special, special events
+comptime SC_TAIL_WORDS = 6
+
+
+def sc_seg_kernel(off: ScW, size: ScW, n: Int32, d: Int32):
     var j = _tid()
     if j < Int(d):
-        sc_psi_unit(j, e, Int(ne), act, Int(na), Int(d), Int(nb), Int(method), given, Int(ngiven), eps, u, outi, outf)
+        off[j] = UInt32(j * Int(n))
+        size[j] = UInt32(Int(n))
+
+
+def sc_rec_kernel(x: ScF, y: ScI, special: ScF, s: Int32, n: Int32, d: Int32, labelled: Int32, keys: ScW,
+                  vals: ScW):
+    """t = j*n + i: row i of column j as a sort record, keys[t] its `key` (canonical word) or SC_KEY_LAST, vals[t]
+    its class << 1 | its event (labelled: y[i]; else 0). A special code is any of the s words in `special`."""
+    var t = _tid()
+    var nn = Int(n)
+    if t >= nn * Int(d):
+        return
+    var j = t // nn
+    var i = t - j * nn
+    var yi = Int(y[i]) if labelled != 0 else 0
+    var v = x[i * Int(d) + j]
+    if v != v:
+        keys[t] = SC_KEY_LAST
+        vals[t] = UInt32((SC_CLS_MISSING << 1) | yi)
+        return
+    for k in range(Int(s)):  # small-loop(special codes: the caller's list)
+        if v == special[k]:
+            keys[t] = SC_KEY_LAST
+            vals[t] = UInt32((SC_CLS_SPECIAL << 1) | yi)
+            return
+    keys[t] = key(canon(v))
+    vals[t] = UInt32(yi)
+
+
+def sc_rec_tail_kernel(keys: ScW, vals: ScW, u: ScU, part: ScI, n: Int32, d: Int32, nch: Int32, shifted: Int32):
+    """t = j*nch + k: sorted rows [k*SC_TAIL_CHUNK, ..) of column j. A value's row packs the body's key word at
+    u[j*n + pos] (shifted: key << 1 | event, the binning's record; else the key, PSI's); part[t*SC_TAIL_WORDS ..]
+    = the chunk's values, events, missing, missing events, special, special events."""
+    var t = _tid()
+    if t >= Int(d) * Int(nch):
+        return
+    var nn = Int(n)
+    var j = t // Int(nch)
+    var k = t - j * Int(nch)
+    var lo = k * SC_TAIL_CHUNK
+    var hi = min(nn, lo + SC_TAIL_CHUNK)
+    var cnt = 0
+    var ev = 0
+    var mt = 0
+    var me = 0
+    var st = 0
+    var se = 0
+    for pos in range(lo, hi):
+        var w = Int(vals[j * nn + pos])
+        var yi = w & 1
+        var cls = w >> 1
+        ev += yi
+        if cls == 0:
+            cnt += 1
+            var kw = UInt64(keys[j * nn + pos])
+            if shifted != 0:
+                u[j * nn + pos] = (kw << UInt64(1)) | UInt64(yi)
+            else:
+                u[j * nn + pos] = kw
+        elif cls == SC_CLS_SPECIAL:
+            st += 1
+            se += yi
+        else:
+            mt += 1
+            me += yi
+    var o = t * SC_TAIL_WORDS
+    part[o] = Int32(cnt)
+    part[o + 1] = Int32(ev)
+    part[o + 2] = Int32(mt)
+    part[o + 3] = Int32(me)
+    part[o + 4] = Int32(st)
+    part[o + 5] = Int32(se)
+
+
+@always_inline
+def _tail_sum(part: ScI, j: Int, nch: Int, w: Int) -> Int:
+    """Word w of column j's tail-count records summed over its chunks (exact integers)."""
+    var s = 0
+    for k in range(nch):  # driver-loop: over the column's chunks (n / SC_TAIL_CHUNK records)
+        s += Int(part[(j * nch + k) * SC_TAIL_WORDS + w])
+    return s
+
+
+def sc_bin_fit_sorted_kernel(kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: ScF, outi: ScI, outf: ScF, cv: ScF,
+                             cb: ScI, part: ScI, nch: Int32, d: Int32):
+    var j = _tid()
+    if j < Int(d):
+        var c = Int(nch)
+        sc_bin_fit_sorted(j, kinds, q, qf, u, wi, wf, outi, outf, cv, cb, _tail_sum(part, j, c, 0),
+                          _tail_sum(part, j, c, 1), _tail_sum(part, j, c, 2), _tail_sum(part, j, c, 3),
+                          _tail_sum(part, j, c, 4), _tail_sum(part, j, c, 5))
+
+
+def sc_psi_expected_kernel(u: ScU, part: ScI, nch: Int32, ne: Int32, d: Int32, nb: Int32, method: Int32,
+                           given: ScF, ngiven: Int32, outi: ScI, outf: ScF):
+    var j = _tid()
+    if j < Int(d):
+        var c = Int(nch)
+        _ = sc_psi_expected(j, Int(ne), Int(nb), Int(method), given, Int(ngiven), u, _tail_sum(part, j, c, 0),
+                            _tail_sum(part, j, c, 2), outi, outf)
+
+
+def sc_psi_actual_kernel(act: ScF, na: Int32, d: Int32, nb: Int32, anch: Int32, outi: ScI, outf: ScF, apart: ScI):
+    """t = j*anch + k: the actual rows [k*SC_TAIL_CHUNK, ..) of column j counted into their own nb + 1 words of
+    apart (zeroed by the caller); nothing for a column whose given edges were refused."""
+    var t = _tid()
+    if t >= Int(d) * Int(anch):
+        return
+    var j = t // Int(anch)
+    var k = t - j * Int(anch)
+    var nbi = Int(nb)
+    var oi = outi + j * sc_psi_oi_stride(nbi)
+    if Int(oi[1]) != 0:
+        return
+    var lo = k * SC_TAIL_CHUNK
+    sc_psi_actual_count(j, act, lo, min(Int(na), lo + SC_TAIL_CHUNK), Int(d), nbi,
+                        outf + j * sc_psi_of_stride(nbi) + 4, Int(oi[0]), apart + t * (nbi + 1))
+
+
+def sc_psi_finish_kernel(apart: ScI, anch: Int32, ne: Int32, na: Int32, d: Int32, nb: Int32, eps: Float32,
+                         outi: ScI, outf: ScF):
+    """Column j: its chunks' actual counts folded (exact integers), then `sc_psi_finish`."""
+    var j = _tid()
+    if j >= Int(d):
+        return
+    var nbi = Int(nb)
+    var oi = outi + j * sc_psi_oi_stride(nbi)
+    if Int(oi[1]) != 0:
+        return
+    var acnt = oi + 2 + (nbi + 1)
+    var c = Int(anch)
+    for r in range(nbi + 1):  # small-loop(bins: at most n_bins + 1)
+        var s = 0
+        for k in range(c):  # driver-loop: over the column's actual chunks (na / SC_TAIL_CHUNK records)
+            s += Int(apart[(j * c + k) * (nbi + 1) + r])
+        acnt[r] = Int32(s)
+    sc_psi_finish(j, Int(ne), Int(na), nbi, eps, outi, outf)
+
+
+struct _SortScratch(Movable):
+    """The device scratch of `_sorted_records` (this call's buffers; the caller names it after its synchronize, so
+    no queued launch reads a freed buffer)."""
+    var dk: DeviceBuffer[DType.uint32]
+    var dv: DeviceBuffer[DType.uint32]
+    var tk: DeviceBuffer[DType.uint32]
+    var tv: DeviceBuffer[DType.uint32]
+    var soff: DeviceBuffer[DType.uint32]
+    var ssize: DeviceBuffer[DType.uint32]
+    var offs: DeviceBuffer[DType.int32]
+    var bsum: DeviceBuffer[DType.int32]
+
+    def __init__(out self, ctx: DeviceContext, n: Int, d: Int) raises:
+        var total = max(n * d, 1)
+        self.dk = ctx.enqueue_create_buffer[DType.uint32](total)
+        self.dv = ctx.enqueue_create_buffer[DType.uint32](total)
+        self.tk = ctx.enqueue_create_buffer[DType.uint32](total)
+        self.tv = ctx.enqueue_create_buffer[DType.uint32](total)
+        self.soff = ctx.enqueue_create_buffer[DType.uint32](max(d, 1))
+        self.ssize = ctx.enqueue_create_buffer[DType.uint32](max(d, 1))
+        self.offs = ctx.enqueue_create_buffer[DType.int32](total)
+        var bw = max(1, (n + REORDER_BLOCK - 1) // REORDER_BLOCK)
+        self.bsum = ctx.enqueue_create_buffer[DType.int32](max(d, 1) * bw)
+
+
+def sc_tail_chunks(n: Int) -> Int:
+    return max(1, (n + SC_TAIL_CHUNK - 1) // SC_TAIL_CHUNK)
+
+
+def _sorted_records(ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], mut dy: DeviceBuffer[DType.int32],
+                    mut dsp: DeviceBuffer[DType.float32], s: Int, n: Int, d: Int, labelled: Bool, shifted: Bool,
+                    mut du: DeviceBuffer[DType.uint64], mut dpart: DeviceBuffer[DType.int32],
+                    mut w: _SortScratch) raises:
+    """Enqueue the records of the d columns of x (n rows), their segmented sort and the tail counts: u holds each
+    column's sorted value keys, dpart its chunks' counts (d * sc_tail_chunks(n) records, zeroed by the caller for
+    n = 0). Nothing is read back."""
+    var total = n * d
+    if total <= 0:
+        return
+    var dk = w.dk.unsafe_ptr()
+    var dv = w.dv.unsafe_ptr()
+    var nch = sc_tail_chunks(n)
+    ctx.enqueue_function[sc_seg_kernel](w.soff.unsafe_ptr(), w.ssize.unsafe_ptr(), Int32(n), Int32(d),
+                                        grid_dim=_grid(d), block_dim=SC_TPB)
+    ctx.enqueue_function[sc_rec_kernel](
+        dx.unsafe_ptr(), dy.unsafe_ptr(), dsp.unsafe_ptr(), Int32(s), Int32(n), Int32(d), Int32(1 if labelled else 0),
+        dk, dv, grid_dim=_grid(total), block_dim=SC_TPB,
+    )
+    launch_segmented_radix_sort(ctx, total, d, n, 0, 32, w.dk, w.dv, w.tk, w.tv, w.soff, w.ssize, w.offs, w.bsum)
+    ctx.enqueue_function[sc_rec_tail_kernel](
+        w.dk.unsafe_ptr(), w.dv.unsafe_ptr(), du.unsafe_ptr(), dpart.unsafe_ptr(), Int32(n), Int32(d), Int32(nch),
+        Int32(1 if shifted else 0), grid_dim=_grid(d * nch), block_dim=SC_TPB,
+    )
 
 
 def sc_ks_kernel(s1: ScF, s2: ScF, ylab: ScI, n1: Int32, n2: Int32, d: Int32, alternative: Int32, method: Int32,
@@ -180,10 +396,21 @@ def sc_bin_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     var dof = ctx.enqueue_create_buffer[DType.float32](max(of_n, 1))
     var dcv = ctx.enqueue_create_buffer[DType.float32](cvw)
     var dcb = ctx.enqueue_create_buffer[DType.int32](cvw)
-    ctx.enqueue_function[sc_bin_fit_kernel](
-        dx.unsafe_ptr(), dy.unsafe_ptr(), dk.unsafe_ptr(), dsp.unsafe_ptr(), dq.unsafe_ptr(), dqf.unsafe_ptr(),
-        du.unsafe_ptr(), dwi.unsafe_ptr(), dwf.unsafe_ptr(), doi.unsafe_ptr(), dof.unsafe_ptr(), dcv.unsafe_ptr(),
-        dcb.unsafe_ptr(), Int32(d), grid_dim=_grid(d), block_dim=SC_TPB,
+    # lane devices-gaps-a: the records and their sort across the threads ("the sort across the threads" above),
+    # then one thread per feature from its sorted records (the category words cleared here, every word, as the
+    # per-feature clear wrote them)
+    var nch = sc_tail_chunks(n)
+    var dpart = ctx.enqueue_create_buffer[DType.int32](max(d * nch * SC_TAIL_WORDS, 1))
+    ctx.enqueue_memset(dpart, Int32(0))
+    if has_cat != 0:
+        ctx.enqueue_memset(dcv, Float32(0))
+        ctx.enqueue_memset(dcb, Int32(0))
+    var w = _SortScratch(ctx, n, d)
+    _sorted_records(ctx, dx, dy, dsp, s, n, d, True, True, du, dpart, w)
+    ctx.enqueue_function[sc_bin_fit_sorted_kernel](
+        dk.unsafe_ptr(), dq.unsafe_ptr(), dqf.unsafe_ptr(), du.unsafe_ptr(), dwi.unsafe_ptr(), dwf.unsafe_ptr(),
+        doi.unsafe_ptr(), dof.unsafe_ptr(), dcv.unsafe_ptr(), dcb.unsafe_ptr(), dpart.unsafe_ptr(), Int32(nch),
+        Int32(d), grid_dim=_grid(d), block_dim=SC_TPB,
     )
     if oi_n > 0:
         ctx.enqueue_copy(dst_ptr=_i(a[4]), src_buf=doi)
@@ -207,6 +434,8 @@ def sc_bin_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     _ = dof^
     _ = dcv^
     _ = dcb^
+    _ = dpart^
+    _ = w^
 
 
 def sc_bin_apply_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
@@ -332,9 +561,29 @@ def sc_psi_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
     var of_n = d * sc_psi_of_stride(nb)
     var doi = ctx.enqueue_create_buffer[DType.int32](max(oi_n, 1))
     var dof = ctx.enqueue_create_buffer[DType.float32](max(of_n, 1))
-    ctx.enqueue_function[sc_psi_kernel](
-        de.unsafe_ptr(), Int32(ne), da.unsafe_ptr(), Int32(na), Int32(d), Int32(nb), Int32(method), dg.unsafe_ptr(),
-        Int32(ngiven), eps, du.unsafe_ptr(), doi.unsafe_ptr(), dof.unsafe_ptr(), grid_dim=_grid(d), block_dim=SC_TPB,
+    # lane devices-gaps-a: the expected rows sorted across the threads, the edges and expected counts one thread
+    # per column, the actual rows counted per chunk, then each column's fold and PSI ("the sort across the threads")
+    var nch = sc_tail_chunks(ne)
+    var dpart = ctx.enqueue_create_buffer[DType.int32](max(d * nch * SC_TAIL_WORDS, 1))
+    ctx.enqueue_memset(dpart, Int32(0))
+    var dnone = ctx.enqueue_create_buffer[DType.int32](1)
+    var dnosp = ctx.enqueue_create_buffer[DType.float32](1)
+    var w = _SortScratch(ctx, ne, d)
+    _sorted_records(ctx, de, dnone, dnosp, 0, ne, d, False, False, du, dpart, w)
+    ctx.enqueue_function[sc_psi_expected_kernel](
+        du.unsafe_ptr(), dpart.unsafe_ptr(), Int32(nch), Int32(ne), Int32(d), Int32(nb), Int32(method),
+        dg.unsafe_ptr(), Int32(ngiven), doi.unsafe_ptr(), dof.unsafe_ptr(), grid_dim=_grid(d), block_dim=SC_TPB,
+    )
+    var anch = sc_tail_chunks(na)
+    var dapart = ctx.enqueue_create_buffer[DType.int32](max(d * anch * (nb + 1), 1))
+    ctx.enqueue_memset(dapart, Int32(0))
+    ctx.enqueue_function[sc_psi_actual_kernel](
+        da.unsafe_ptr(), Int32(na), Int32(d), Int32(nb), Int32(anch), doi.unsafe_ptr(), dof.unsafe_ptr(),
+        dapart.unsafe_ptr(), grid_dim=_grid(d * anch), block_dim=SC_TPB,
+    )
+    ctx.enqueue_function[sc_psi_finish_kernel](
+        dapart.unsafe_ptr(), Int32(anch), Int32(ne), Int32(na), Int32(d), Int32(nb), eps, doi.unsafe_ptr(),
+        dof.unsafe_ptr(), grid_dim=_grid(d), block_dim=SC_TPB,
     )
     if oi_n > 0:
         ctx.enqueue_copy(dst_ptr=_i(a[3]), src_buf=doi)
@@ -346,6 +595,11 @@ def sc_psi_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
     _ = du^
     _ = doi^
     _ = dof^
+    _ = dpart^
+    _ = dnone^
+    _ = dnosp^
+    _ = dapart^
+    _ = w^
 
 
 def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises:

@@ -1,7 +1,7 @@
 diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
 --- a/x_prep/scorecard.mojo
 +++ b/x_prep/scorecard.mojo
-@@ -1104,6 +1104,9 @@ def sc_psi_unit(j: Int, e: ScF, ne: Int, a_: ScF, na: Int, d: Int, nb: Int, meth
+@@ -1170,6 +1170,9 @@ def sc_psi_finish(j: Int, ne: Int, na: Int, nb: Int, eps: Float32, outi: ScI, outf: ScF):
          if pa_ == Float32(0):
              pa_ = eps
          var c = mul(sub(pa_, pe_), logf(div(pa_, pe_)))
