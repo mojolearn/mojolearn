@@ -860,6 +860,12 @@ TRAINING_LANE_NAMES = {
     # lane/close-no-cpu-path-gbdt (2026-09-20)
     "gbdt-symmetric-eval": "gradient boosting with an eval set, the overfitting detector and best-model truncation",
     "gbdt-feature-freq": "the two-level FeatureFreq estimator",
+    # lane untangle-1 (2026-11-29): the split-constraint lanes (tools/identity_lanes/gbdt_constraints.py)
+    "gbdt-monotone": "GradientBoosting monotone_constraints and monotone_penalty, Depthwise and Lossguide",
+    "gbdt-interaction": "GradientBoosting interaction_constraints, Depthwise and Lossguide",
+    "gbdt-reg-alpha": "GradientBoosting reg_alpha (L1 on the leaf values), Depthwise and Lossguide",
+    "gbdt-max-delta-step": "GradientBoosting max_delta_step, Depthwise and Lossguide",
+    "gbdt-scale-pos-weight": "GradientBoosting scale_pos_weight, Depthwise and Lossguide",
     # The same lane branch: the pointwise searcher with L2 scores, the
     # Bayesian bootstrap, boost from average on Logloss, row weights and an
     # eval set with the Iter detector and best-model truncation trains
@@ -1382,6 +1388,7 @@ TRAINING_LANE_NAMES = {
     "gmm-fit-predict": "GaussianMixture: fit_predict",
     "gmm-methods": "the Gaussian mixture: public methods",
     "gp-score": "the Gaussian process with an RBF kernel: score",
+    "gp-fingerprint": "the Gaussian process with the Tanimoto and MinMax fingerprint kernels",  # lane untangle-1
     "gpc-methods": "the binary Gaussian process classifier: public methods",
     "hdbscan-fit-predict": "HDBSCAN: fit_predict",
     "holtwinters-methods": "Holt-Winters: public methods",
@@ -3193,7 +3200,10 @@ FAMILIES = (
                         # RECORD OWED: the release's one verification records them
                         "gp-score",
                         "gpc-methods",
-                        "psd-gpc",),
+                        "psd-gpc",
+                        # lane untangle-1 (2026-11-29): the fingerprint kernels' GP lane of chem-graph-2
+                        # (tools/identity_lanes/coverage.py); RECORD OWED
+                        "gp-fingerprint",),
         inference_lanes=(),
         forest_kinds=(),
         classes=("GaussianProcessRegressor", "GaussianProcessClassifier"),
@@ -3612,6 +3622,10 @@ FAMILIES = (
                         # RECORD OWED: the release's one verification records them
                         "m-gbdt-readbacks",
                         "psd-cross-val",
+                        # lane untangle-1 (2026-11-29): the split-constraint lanes of gbdt-constraints-4/-5
+                        # (tools/identity_lanes/gbdt_constraints.py; GPU image and CPU column); RECORD OWED
+                        "gbdt-monotone", "gbdt-interaction", "gbdt-reg-alpha", "gbdt-max-delta-step",
+                        "gbdt-scale-pos-weight",
         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -5041,6 +5055,12 @@ PUBLIC_PENDING_LANES = {
     "gbdt-simple-leaves": "no reference",
     # lane gbdt-pw-multiclass (2026-11-23): new lane, recorded CPU first at the release
     "gbdt-pointwise-multiclass": "no reference",
+    # lane untangle-1 (2026-11-29); RECORD OWED
+    "gbdt-monotone": "no reference",
+    "gbdt-interaction": "no reference",
+    "gbdt-reg-alpha": "no reference",
+    "gbdt-max-delta-step": "no reference",
+    "gbdt-scale-pos-weight": "no reference",
     "optim-owner-lifecycle": "unwatched",
     "optim-io-capability": "unwatched",
     # GPU only (_one_sided(lane, missing="cpu"), registry ONE_SIDED): the CPU bindings hold no
@@ -5642,6 +5662,7 @@ PUBLIC_PENDING_LANES = {
     "gmm-fit-predict": "no reference",
     "gmm-methods": "no reference",
     "gp-score": "no reference",
+    "gp-fingerprint": "no reference",  # lane untangle-1; RECORD OWED
     "gpc-methods": "no reference",
     "hdbscan-fit-predict": "no reference",
     "holtwinters-methods": "no reference",

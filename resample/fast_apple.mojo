@@ -37,14 +37,14 @@ from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz
 from core.segmented_sort import float_to_sortable
 from metrics.checks.pinned_sum import canonicalize_nan
-from resample.checks.index_map import (
+from core.resample_index_map import (
     draw_permutation_key,
     draw_row_index,
     key_hi,
     key_join,
     key_lo,
 )
-from resample.checks.statistics import STAT_DIFF_MEANS, STAT_MEAN, _mean_of_sum
+from core.resample_statistics import STAT_DIFF_MEANS, STAT_MEAN, _mean_of_sum
 
 
 #: FAST on Apple only. IDENTICAL (and every other vendor) compiles the old

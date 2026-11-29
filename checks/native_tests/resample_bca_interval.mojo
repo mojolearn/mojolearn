@@ -27,8 +27,8 @@ the table runs across the host cores.
 """
 from std.math import erfc, exp, log, sqrt
 from resample.host.resample_host import host_bootstrap
-from resample.checks.intervals import ALT_TWO_SIDED, METHOD_BCA
-from resample.checks.statistics import STAT_DIFF_MEANS, STAT_MEAN, STAT_QUANTILE, STAT_STD
+from core.resample_intervals import ALT_TWO_SIDED, METHOD_BCA
+from core.resample_statistics import STAT_DIFF_MEANS, STAT_MEAN, STAT_QUANTILE, STAT_STD
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_f32
 

@@ -227,7 +227,7 @@ from kernel_methods.impl.random.rng_device import (
     km_min_unit,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, numeric_mode_name
-from resample.checks.index_map import (
+from core.resample_index_map import (
     RESAMPLE_KIND_BOOTSTRAP,
     RESAMPLE_KIND_MONTE_CARLO,
     RESAMPLE_KIND_PERMUTATION,

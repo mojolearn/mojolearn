@@ -40,7 +40,7 @@ from core.tails64 import TAIL_TWO_SIDED, TAIL_LESS, TAIL_GREATER
 # the neural stream's one normal body (Box-Muller through the identical seams), read by the resampling units below
 from core.philox import PhiloxState
 from core.philox_neural import neural_normal_words
-from resample.checks.index_map import draw_row_index, draw_pair_flip, key_join, position_subsequence
+from core.resample_index_map import draw_row_index, draw_pair_flip, key_join, position_subsequence
 
 #: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 355),
 #: with room for that range to grow; the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo).

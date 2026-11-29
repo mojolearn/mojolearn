@@ -97,6 +97,9 @@ FAMILIES = (
                         "sequence-moe-backward", "sequence-export-roundtrip",
                         "sequence-onnx-import", "sequence-program-save-load",
                         "sequence-device-tensor",
+                        # lane untangle-1 (2026-11-29): the import_model operator lanes of onnx-ops-4 and onnx-ops-5
+                        # (tools/identity_lanes/onnx_import_ops.py, onnx_ops_5.py), CPU column like sequence-onnx-import
+                        "sequence-onnx-import-ops", "sequence-onnx-import-readers",
                         # Native device-parameter updates and consumed state;
                         # references remain pending until actual column runs.
                         "sequence-adafactor-device", "sequence-lamb-device",
@@ -366,6 +369,8 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        "sequence-moe-backward": "MoEBlock backward",
                        "sequence-export-roundtrip": "Sequential export, load and predict",
                        "sequence-onnx-import": "import_model on an ONNX file",
+                       "sequence-onnx-import-ops": "import_model on ONNX files of the onnx-ops-4 operators",  # untangle-1
+                       "sequence-onnx-import-readers": "import_model: NonMaxSuppression's readers and the onnx-ops-5 value operators",  # untangle-1
                        "sequence-program-save-load": "ops.Program save and Session.load_program",
                        "sequence-device-tensor": "resident sequence tensors through an optimizer",
                        "sequence-adafactor-device": "Adafactor resident parameters, gradients and state",
@@ -532,6 +537,8 @@ PUBLIC_PENDING_LANES = {
     "sequence-moe-backward": "unwatched",
     "sequence-export-roundtrip": "unwatched",
     "sequence-onnx-import": "unwatched",
+    "sequence-onnx-import-ops": "no reference",  # untangle-1; RECORD OWED
+    "sequence-onnx-import-readers": "no reference",  # untangle-1; RECORD OWED
     "sequence-program-save-load": "unwatched",
     "sequence-device-tensor": "unwatched",
     "sequence-adafactor-device": "unwatched",

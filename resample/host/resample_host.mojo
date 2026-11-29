@@ -72,7 +72,7 @@ from metrics.checks.pinned_sum import (
     host_fold_partials,
     host_tree_sum,
 )
-from resample.checks.index_map import (
+from core.resample_index_map import (
     RESAMPLE_KIND_BOOTSTRAP,
     RESAMPLE_KIND_BOOTSTRAP_SECOND,
     RESAMPLE_KIND_MONTE_CARLO,
@@ -89,7 +89,7 @@ from resample.checks.index_map import (
     resample_key,
     validate_positions,
 )
-from resample.checks.intervals import (
+from core.resample_intervals import (
     ALT_TWO_SIDED,
     Interval,
     METHOD_BASIC,
@@ -107,7 +107,7 @@ from resample.checks.intervals import (
     percentile_interval,
     permutation_pvalue,
 )
-from resample.checks.statistics import (
+from core.resample_statistics import (
     MC_DIMS,
     MC_F_CONST,
     MC_F_SUM,

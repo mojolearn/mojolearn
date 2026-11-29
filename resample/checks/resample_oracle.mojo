@@ -43,12 +43,12 @@ from std.memory import bitcast
 
 from metrics.checks.pinned_sum import host_tree_sum
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
-from resample.checks.index_map import (
+from core.resample_index_map import (
     draw_row_index,
     draw_uniform_in,
     permutation_ranks_host,
 )
-from resample.checks.statistics import (
+from core.resample_statistics import (
     MC_F_CONST,
     MC_F_SUM,
     STAT_DIFF_MEANS,
