@@ -7,6 +7,10 @@
 `_mojolearn_x_survival_host`). The operation words below are the SURV_OP_* constants of that file. Python here
 retains the entry and the admission context once, at the first import of a survival module; nothing runs per call.
 An installation without the binary keeps the package importable: the entry then raises the reason when called.
+
+The GPU image of the Cox model and the metrics (`_mojolearn_x_survival`, lane survival-3) is connected here too, once,
+into the context as `survival_gpu_image` (None on a CPU-only installation, the reason as text when a GPU installation
+cannot load it): the door runs a Cox or metric call whose admitted device is the GPU through its `x_survival_run`.
 """
 from . import _backend
 
@@ -40,7 +44,21 @@ def _connect():
 
         def entry(*args):
             raise ModuleNotFoundError(message, name=getattr(error, "name", None))
+    context["survival_gpu_image"] = _gpu_image()
     return entry, context
+
+
+def _gpu_image():
+    # glue: once, at the first import of a survival module: the GPU image of the selected tier, or None (CPU-only)
+    if _backend._CPU_ONLY is not None:
+        return None
+    from . import _native_family_bridge
+    _native_family_bridge.connect_bindings("_mojolearn_x_survival")
+    connections = _native_family_bridge.shared_context()["family_binding_connections"]
+    record = connections["_mojolearn_x_survival"][_backend.default_mode()]
+    if len(record) == 1:
+        return str(record[0])
+    return record[0]
 
 
 CALL, CONTEXT = _connect()

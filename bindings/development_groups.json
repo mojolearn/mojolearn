@@ -136,6 +136,9 @@
       ],
       "arima": [
         "_mojolearn_arima"
+      ],
+      "x_survival": [
+        "_mojolearn_x_survival"
       ]
     },
     "host": {

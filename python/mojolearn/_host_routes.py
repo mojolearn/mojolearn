@@ -46,7 +46,8 @@ EXPANSION_GPU_BINDINGS = {'all': ('_mojolearn_x_linear',
          '_mojolearn_x_cnn',
          '_mojolearn_x_ann',
          '_mojolearn_x_metrics',
-         '_mojolearn_x_tokenizer'),
+         '_mojolearn_x_tokenizer',
+         '_mojolearn_x_survival'),
  'classical': ('_mojolearn_x_linear',
                '_mojolearn_x_cluster',
                '_mojolearn_x_neighbors',
@@ -57,7 +58,8 @@ EXPANSION_GPU_BINDINGS = {'all': ('_mojolearn_x_linear',
                '_mojolearn_x_cnn',
                '_mojolearn_x_ann',
                '_mojolearn_x_metrics',
-               '_mojolearn_x_tokenizer'),
+               '_mojolearn_x_tokenizer',
+               '_mojolearn_x_survival'),
  'identical-only': ()}
 
 ROUTED_MODULES = {'_mojolearn': '_mojolearn_core_host',
@@ -99,7 +101,8 @@ ROUTED_MODULES = {'_mojolearn': '_mojolearn_core_host',
  '_mojolearn_x_trees': '_mojolearn_x_trees_host',
  '_mojolearn_x_cnn': '_mojolearn_x_cnn_host',
  '_mojolearn_x_ann': '_mojolearn_x_ann_host',
- '_mojolearn_x_metrics': '_mojolearn_x_metrics_host'}
+ '_mojolearn_x_metrics': '_mojolearn_x_metrics_host',
+ '_mojolearn_x_survival': '_mojolearn_x_survival_host'}
 
 INFERENCE_ROUTES = {'_mojolearn_embedding': '_mojolearn_embedding_infer_host',
  '_mojolearn_ivf': '_mojolearn_ivf_search_host',
@@ -144,7 +147,8 @@ CPU_TRAINING_ROUTES = {'_mojolearn': '_mojolearn_core_host',
  '_mojolearn_x_trees': '_mojolearn_x_trees_host',
  '_mojolearn_x_cnn': '_mojolearn_x_cnn_host',
  '_mojolearn_x_ann': '_mojolearn_x_ann_host',
- '_mojolearn_x_metrics': '_mojolearn_x_metrics_host'}
+ '_mojolearn_x_metrics': '_mojolearn_x_metrics_host',
+ '_mojolearn_x_survival': '_mojolearn_x_survival_host'}
 
 ADAPTED_MODULES = {'_mojolearn_byte_lm': {'family': 'byte_lm', 'module': '_byte_lm_trainer_host'}}
 

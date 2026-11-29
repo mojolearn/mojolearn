@@ -213,6 +213,7 @@
    "_mojolearn_runtime_catalog_host"
   ],
   "survival": [
+   "_mojolearn_x_survival",
    "_mojolearn_x_survival_host"
   ]
  },

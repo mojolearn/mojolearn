@@ -2,7 +2,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The survival metrics (lane survival-2, 2026-11-29): concordance indices, the time-dependent AUC and the Brier
 scores. Every function is one native call of the survival family's entry (`_survival_door.py`,
-bindings/survival_metrics_door.mojo); computation runs on the host cores.
+bindings/survival_metrics_door.mojo); computation runs on the device or the CPU (float64), with exact pair
+counts in O(n log^2 n).
 """
 from ._survival_door import (CALL as _CALL, CONTEXT as _CONTEXT, CONCORDANCE, CONCORDANCE_IPCW,
                              CUMULATIVE_DYNAMIC_AUC, BRIER, INTEGRATED_BRIER)
@@ -29,8 +30,9 @@ def concordance_index(event_times, predicted_scores, event_observed=None, *, dev
         Higher means a longer predicted survival.
     event_observed : array-like of shape (n_samples,) or None, default None
         1 (or True) for an observed event; None means every event was observed.
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The metric runs on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same float64 result.
 
     Returns
     -------
@@ -58,7 +60,8 @@ def concordance_index_censored(event_indicator, event_time, estimate, tied_tol=1
     event_time : array-like of shape (n_samples,)
     estimate : array-like of shape (n_samples,)
     tied_tol : float, default 1e-8
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        As in `concordance_index`.
 
     Returns
     -------
@@ -91,7 +94,8 @@ def concordance_index_ipcw(survival_train, survival_test, estimate, tau=None, ti
         A risk (higher means an earlier event).
     tau : float or None, default None
     tied_tol : float, default 1e-8
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        As in `concordance_index`.
 
     Returns
     -------
@@ -116,7 +120,8 @@ def cumulative_dynamic_auc(survival_train, survival_test, estimate, times, tied_
     times : array-like of shape (n_times,)
         Strictly increasing, inside the test data's follow-up ``[min, max)``.
     tied_tol : float, default 1e-8
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        As in `concordance_index`.
 
     Returns
     -------
@@ -138,7 +143,8 @@ def brier_score(survival_train, survival_test, estimate, times, *, device=None):
         Predicted survival probabilities at each time.
     times : array-like of shape (n_times,)
         Strictly increasing, inside the test data's follow-up ``[min, max)``.
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        As in `concordance_index`.
 
     Returns
     -------
@@ -158,7 +164,8 @@ def integrated_brier_score(survival_train, survival_test, estimate, times, *, de
     estimate : array-like of shape (n_test, n_times)
     times : array-like of shape (n_times,)
         At least two times.
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        As in `concordance_index`.
 
     Returns
     -------

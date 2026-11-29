@@ -66,6 +66,8 @@
   "2026-11-29 (lane survival-2): _mojolearn_native_x_survival_host holds the one binding _mojolearn_x_survival_host (release",
   "family survival: Kaplan-Meier, the log-rank tests, the Cox model and the survival metrics), whose sources left",
   "_mojolearn_native_classical_prep_host (_mojolearn_runtime_prep_host) whole; no build has recorded its peak. Host 35 -> 36.",
+  "2026-11-29 (lane survival-3): _mojolearn_native_survival holds the survival family's GPU binding _mojolearn_x_survival (the",
+  "Cox model and the metrics on the device; darwin_metal1 like every family GPU binding); no build has recorded its peak.",
   "tools/merged_bindings.py reads this file; bindings/merged_build.sh builds it."
  ],
  "index_file": "_mojolearn_merged.json",
@@ -93,6 +95,9 @@
     ],
     "_mojolearn_native_x_metrics": [
      "_mojolearn_x_metrics"
+    ],
+    "_mojolearn_native_survival": [
+     "_mojolearn_x_survival"
     ],
     "_mojolearn_native_score": [
      "_mojolearn_score"
@@ -175,6 +180,9 @@
     ],
     "_mojolearn_native_x_metrics": [
      "_mojolearn_x_metrics"
+    ],
+    "_mojolearn_native_survival": [
+     "_mojolearn_x_survival"
     ],
     "_mojolearn_native_score": [
      "_mojolearn_score"
@@ -403,7 +411,8 @@
   "_mojolearn_dart",
   "_mojolearn_x_cnn",
   "_mojolearn_x_ann",
-  "_mojolearn_x_metrics"
+  "_mojolearn_x_metrics",
+  "_mojolearn_x_survival"
  ],
  "darwin_metal1_suffix": "_m1"
 }
