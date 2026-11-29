@@ -26,7 +26,7 @@ from x_fft.fft_plan import (
     FftProgram, FftPass, FftGeometry, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_SCALE_ONE,
     FFT_HOST_CHUNK, fft_chunks, fft_geometry, fft_radices, fft_pass_packed,
     FFT_TABLE_TWIDDLE, FFT_TABLE_CHIRP, FFT_TABLE_REAL_TWIDDLE, FFT_TABLE_FILTER, FFT_TABLE_CAP_BYTES,
-    fft_table_key, fft_table_make, fft_complex_copy,
+    fft_table_key, fft_table_make, fft_complex_copy, fft_bluestein_length,
 )
 
 #: The host binding's negative control (-D MOJOLEARN_HOST_SABOTAGE=1): the first output word of every transform
@@ -230,6 +230,23 @@ def _host_filter(chirp: FftPtr, tw: FftPtr, n: Int, inverse: Bool, line_len: Int
         table = FftTable(spectrum^)
         _ = len(scratch)
     _host_table_keep(key, table)
+    return table^
+
+
+def fft_kept_table(kind: Int, n: Int, inverse: Bool) raises -> FftTable:
+    """Table `kind` of length n from this tier's host store (made and kept on a miss), the filter spectrum included
+    (made by the host stages, the words every column's stages make): the tables the tape's spectral operations
+    upload (autograd/spectral_api.mojo; lane fft-2)."""
+    if kind != FFT_TABLE_FILTER:
+        return _host_table(kind, n, inverse)
+    var m = fft_bluestein_length(n)
+    var rest = 1
+    var radices = fft_radices(m, rest)
+    var chirp = _host_table(FFT_TABLE_CHIRP, n, inverse)
+    var tw = _host_table(FFT_TABLE_TWIDDLE, m, False)
+    var table = _host_filter(_table_ptr(chirp), _table_ptr(tw), n, inverse, m, radices)
+    _ = chirp^
+    _ = tw^
     return table^
 
 
