@@ -647,9 +647,13 @@ def _(ml, X, yc, yr, Xh=None):
     """SHAP interaction values (lane shap-interact-1): a classifier forest (three outputs, background covers), a
     DART regressor, an imported XGBoost model (background covers) and an imported LightGBM multiclass model with the
     node covers of its file (data=None), with that explainer's SHAP values and expected values."""
-    f = ml.RandomForestClassifier(n_estimators=3, max_depth=5, random_state=7).fit(X, yc)
+    # lane fixtures-light-2, 2026-11-29: the forest and the DART model fit on the first 2000 rows (were the whole
+    # fixture, 20000 on `base`): depth 5 and 15 leaves still fill, the covers come from X[:256] as before, and the
+    # shap_inter_half arms move every off-diagonal entry of any tree
+    f = ml.RandomForestClassifier(n_estimators=3, max_depth=5, random_state=7).fit(X[:2000], yc[:2000])
     e = ml.TreeExplainer(f, data=X[:256])
-    dm = ml.DARTRegressor(n_estimators=4, num_leaves=15, max_depth=4, min_child_samples=5, random_state=7).fit(X, yr)
+    dm = ml.DARTRegressor(n_estimators=4, num_leaves=15, max_depth=4, min_child_samples=5,
+                          random_state=7).fit(X[:2000], yr[:2000])
     de = ml.TreeExplainer(dm, data=X[:256])
     Xi = _trees_import_cols(X)
     xb = ml.ImportedTreeModel(model_str=_trees_import_xgb(Xi, "binary:logistic", 0, 21))
