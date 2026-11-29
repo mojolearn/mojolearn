@@ -128,7 +128,7 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
                              "n_features_in_", "n_outputs_", "n_trees_", "n_iterations_", "_import_native",
                              "_import_closed", "device")
     var values = Python.tuple(model_file, model_str, fmt, requested,
-                              "xgboost" if resolved == IMP_FORMAT_XGBOOST else "lightgbm", obj_name, d, k, nt,
+                              String("xgboost") if resolved == IMP_FORMAT_XGBOOST else String("lightgbm"), obj_name, d, k, nt,
                               nt // per_iter, owner, False, args[4])
     for i in range(len(names)):  # driver-loop: over fixed model state fields
         py_setitem(changes, names[i], values[i])
