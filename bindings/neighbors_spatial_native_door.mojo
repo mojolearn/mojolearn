@@ -24,7 +24,17 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.family_common_pack import family_array
 from bindings.lof_provider_unpack import LofConnection
 from bindings.neighbors_graph_native_door import csr_graph_record
-from providers.python.array_metadata_pyapi_door import ArrayPin
+from providers.python.array_metadata_pyapi_door import ArrayPin, ArrayMetadata
+from bindings.py_balanced import py_setitem
+from bindings.neighbors_graph_native_door import _Csr, _csr_lists, _adjacency, _csr_of_dense
+from bindings.host_sparse_native_door import host_sparse_format, host_sparse_dense
+from bindings.cfb_spectral_door import _as_i32
+from neighbors.spatial_stats_run import AutocorrRunRequest, AutocorrOutcome, spatial_autocorr_run
+from x_neighbors.spatial_autocorr import (
+    SA_MORAN, SA_GEARY, SA_ALT_SQUIDPY, SA_ALT_TWO_SIDED, SA_ALT_LESS, SA_ALT_GREATER, SA_CORR_NONE, SA_CORR_BH,
+    SA_CORR_BONFERRONI, SA_R_STAT, SA_R_PNORM, SA_R_VNORM, SA_R_PRAND, SA_R_VRAND, SA_R_PZSIM, SA_R_PSIM, SA_R_VSIM,
+    SA_R_ADJ,
+)
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import function_device_default
@@ -66,6 +76,9 @@ def neighbors_spatial_operation(model: PythonObject, operation: String, args: Py
                                 context: PythonObject) raises -> PythonObject:
     if operation == "family_xn_spatial_neighbors":
         return _spatial_neighbors(args, context)
+    # lane spatial-2 (2026-11-29): the spatial statistics, after spatial_neighbors (it pays none of these compares)
+    if operation == "family_xn_spatial_autocorr":
+        return _spatial_autocorr(args, context)
     raise Error("RuntimeError: unknown neighbors operation " + operation)
 
 
@@ -187,3 +200,175 @@ def _csr(indptr: List[Int32], indices: List[Int32], data: List[Float32], nnz: In
                           unsafe_from_address=Int(py=classical_address(dv))),
                       src=data.unsafe_ptr(), count=nnz)
     return csr_graph_record(dv, ix, ip, n, n)
+
+
+# ====================================================================== spatial statistics (lane spatial-2)
+def _sp_text(b: PythonObject, name: String, value: PythonObject, choices: String) raises -> String:
+    if py_type(value) is not b.str:
+        raise Error("TypeError: " + name + " must be one of " + choices + ", got " + _type_name(value))
+    return String(value)
+
+
+def _sp_graph(source: PythonObject, context: PythonObject) raises -> _Csr:
+    """The connectivities in the forms every graph function of this package admits (neighbors_graph_native_door
+    `_csr_lists`: a CSR record, a SciPy sparse matrix read from its stored buffers, an (indptr, indices, n) tuple
+    or a dense square matrix), with their weights (float32; None for the tuple form: every weight 1)."""
+    var csr = _csr_lists(source, True, context)
+    if csr.present:
+        return csr^
+    var a = _adjacency(source, context)
+    var n = Int(py=a.shape[0])
+    var grouped = _csr_of_dense(a, n, True, context)
+    return _Csr(True, grouped[0], grouped[1], grouped[2], n)
+
+
+def _sp_values(source: PythonObject, context: PythonObject, mut pin: ArrayPin) raises -> ArrayMetadata:
+    """X as float32 C-order rows: a SciPy sparse matrix densified natively from its stored buffers
+    (bindings/host_sparse_native_door.mojo `host_sparse_dense`), anything else admitted as an array."""
+    var fmt = host_sparse_format(source)
+    if fmt.byte_length() > 0:
+        var dense = host_sparse_dense(source, fmt, context)
+        return admit_family_meta(dense, 2, "X", context, pin)
+    return admit_family_meta(source, 2, "X", context, pin)
+
+
+def _f32_column(values: List[Float32], offset: Int, m: Int, context: PythonObject) raises -> PythonObject:
+    var arr = family_array(Python.tuple(m), "<f4", context)
+    unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(arr))),
+                  src=values.unsafe_ptr() + offset, count=m)
+    return arr
+
+
+def _spatial_autocorr(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """args = (numeric_mode, X, connectivities, genes, mode, transformation, n_perms, two_tailed, corr_method,
+    seed, alternative, n_jobs, backend, show_progress_bar, device). Squidpy's `gr.spatial_autocorr` with the
+    values and the graph as arguments."""
+    comptime who = "spatial_autocorr"
+    # UNPACK
+    var b = native_loaded_module("builtins")
+    classical_connect_numpy(context)
+    var mode_name = _sp_text(b, who + ": mode", args[4], "'moran', 'geary'")
+    var mode: Int
+    if mode_name == "moran":
+        mode = SA_MORAN
+    elif mode_name == "geary":
+        mode = SA_GEARY
+    else:
+        raise Error("ValueError: " + who + ": mode must be 'moran' or 'geary', got '" + mode_name + "'")
+    if py_type(args[5]) is not b.bool:
+        raise Error("TypeError: " + who + ": transformation must be a bool, got " + _type_name(args[5]))
+    var transform = Bool(py=args[5])
+    var n_perms = 0
+    if args[6] is not None:
+        if py_type(args[6]) is not b.int:
+            raise Error("TypeError: " + who + ": n_perms must be None or an int, got " + _type_name(args[6]))
+        n_perms = Int(py=args[6])
+        if n_perms < 1:
+            raise Error("ValueError: " + who + ": n_perms must be None or at least 1, got " + String(n_perms))
+    if py_type(args[7]) is not b.bool:
+        raise Error("TypeError: " + who + ": two_tailed must be a bool, got " + _type_name(args[7]))
+    var two_tailed = Bool(py=args[7])
+    var corr = SA_CORR_NONE
+    var corr_name = String("")
+    if args[8] is not None:
+        corr_name = _sp_text(b, who + ": corr_method", args[8], "None, 'fdr_bh', 'bonferroni'")
+        if corr_name == "fdr_bh":
+            corr = SA_CORR_BH
+        elif corr_name == "bonferroni":
+            corr = SA_CORR_BONFERRONI
+        else:
+            raise Error("ValueError: " + who + ": corr_method '" + corr_name + "' is not supported; use None, "
+                        "'fdr_bh' (Benjamini-Hochberg) or 'bonferroni'")
+    var seed = 0
+    if args[9] is not None:
+        if py_type(args[9]) is not b.int:
+            raise Error("TypeError: " + who + ": seed must be None or an int, got " + _type_name(args[9]))
+        seed = Int(py=args[9])
+        if seed < 0:
+            raise Error("ValueError: " + who + ": seed must not be negative, got " + String(seed))
+    var alternative = SA_ALT_SQUIDPY
+    if args[10] is not None:
+        var alt = _sp_text(b, who + ": alternative", args[10], "None, 'two-sided', 'greater', 'less'")
+        if alt == "two-sided":
+            alternative = SA_ALT_TWO_SIDED
+        elif alt == "greater":
+            alternative = SA_ALT_GREATER
+        elif alt == "less":
+            alternative = SA_ALT_LESS
+        else:
+            raise Error("ValueError: " + who + ": alternative must be None, 'two-sided', 'greater' or 'less', got '"
+                        + alt + "'")
+        if two_tailed:
+            raise Error("ValueError: " + who + ": give two_tailed=True or alternative, not both (alternative="
+                        "'two-sided' is the two-tailed test)")
+    # n_jobs, backend, show_progress_bar: accepted with any value (Squidpy's parallel backend and progress bar);
+    # the work always runs as one set of launches over the whole device, so they have no effect (docstring)
+    if args[11] is not None and py_type(args[11]) is not b.int:
+        raise Error("TypeError: " + who + ": n_jobs must be None or an int, got " + _type_name(args[11]))
+    if py_type(args[12]) is not b.str:
+        raise Error("TypeError: " + who + ": backend must be a str, got " + _type_name(args[12]))
+    if py_type(args[13]) is not b.bool:
+        raise Error("TypeError: " + who + ": show_progress_bar must be a bool, got " + _type_name(args[13]))
+    var csr = _sp_graph(args[2], context)
+    var n = csr.n
+    var nnz = Int(py=csr.indices.shape[0])
+    if n < 2:
+        raise Error("ValueError: " + who + ": the connectivities must hold at least two cells, got " + String(n))
+    if nnz < 1:
+        raise Error("ValueError: " + who + ": the connectivities hold no edge")
+    var x_pin = ArrayPin()
+    var x = _sp_values(args[1], context, x_pin)
+    if x.shape[0] != n:
+        raise Error("ValueError: " + who + ": X has " + String(x.shape[0]) + " rows but the connectivities have "
+                    + String(n) + " cells")
+    var mf = x.shape[1]
+    var cols = PythonObject(None)
+    var m = mf
+    if args[3] is not None:
+        cols = _as_i32(args[3], "genes", context)
+        m = Int(py=cols.shape[0])
+    if m < 1:
+        raise Error("ValueError: " + who + ": there is no feature to test (X has no column or genes is empty)")
+    var device = function_device_default()
+    if args[14] is not None:
+        device = function_device_admit(args[14], who, True, True, context, b)
+    var binding = estimator_binding_device(device, args[0], "_mojolearn_x_neighbors", context)
+    var connection = LofConnection(binding)
+    var has_vals = csr.vals is not None
+    var request = AutocorrRunRequest(Int(py=classical_address(csr.indptr)), Int(py=classical_address(csr.indices)),
+                                     Int(py=classical_address(csr.vals)) if has_vals else 0, x.source.addr,
+                                     Int(py=classical_address(cols)) if args[3] is not None else 0, n, nnz, mf, m,
+                                     mode, transform, n_perms, seed, two_tailed, alternative, corr)
+    var outcome = AutocorrOutcome()
+    # RUN
+    with GILReleased(Python()):
+        outcome = spatial_autocorr_run(connection.driver, request)
+    _ = x  # keep the admitted values alive through the native call above
+    _ = x_pin
+    _ = csr^
+    _ = cols
+    # PACK: Squidpy's columns (the DataFrame's, rows in its sort_values order), the feature column of each row
+    var result = Python.dict()
+    var order = family_array(Python.tuple(m), "<i4", context)
+    unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(order))),
+                  src=outcome.order.unsafe_ptr(), count=m)
+    py_setitem(result, "genes", order)
+    ref v = outcome.values
+    py_setitem(result, "I" if mode == SA_MORAN else "C", _f32_column(v, SA_R_STAT * m, m, context))
+    py_setitem(result, "pval_norm", _f32_column(v, SA_R_PNORM * m, m, context))
+    py_setitem(result, "var_norm", _f32_column(v, SA_R_VNORM * m, m, context))
+    if n_perms > 0:
+        py_setitem(result, "pval_z_sim", _f32_column(v, SA_R_PZSIM * m, m, context))
+        py_setitem(result, "pval_sim", _f32_column(v, SA_R_PSIM * m, m, context))
+        py_setitem(result, "var_sim", _f32_column(v, SA_R_VSIM * m, m, context))
+    py_setitem(result, "pval_rand", _f32_column(v, SA_R_PRAND * m, m, context))
+    py_setitem(result, "var_rand", _f32_column(v, SA_R_VRAND * m, m, context))
+    if corr != SA_CORR_NONE:
+        py_setitem(result, "pval_norm_" + corr_name, _f32_column(v, (SA_R_ADJ + 0) * m, m, context))
+        if n_perms > 0:
+            py_setitem(result, "pval_z_sim_" + corr_name, _f32_column(v, (SA_R_ADJ + 2) * m, m, context))
+            py_setitem(result, "pval_sim_" + corr_name, _f32_column(v, (SA_R_ADJ + 3) * m, m, context))
+        py_setitem(result, "pval_rand_" + corr_name, _f32_column(v, (SA_R_ADJ + 1) * m, m, context))
+    _ = outcome^
+    _ = connection^
+    return result

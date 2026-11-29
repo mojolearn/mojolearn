@@ -680,14 +680,15 @@ def _sa_okeys(t: Int, g: GA):
 
 @always_inline
 def _sa_ogather(t: Int, g: GA):
-    """(column, place) t = c m + r: place r's feature (n5 the slot of the sorted keys) and its column c value."""
+    """(column, place) t = c m + r: place r's feature (n5 the slot of the sorted keys): its column c value, and
+    (c = 0) its column of X."""
     var m = _w(g, W_M)
     var c = t // m
     var r = t - c * m
     var f = Int(_l(g, g.n5).unsafe_load(r) & Int64(0x7FFFFFFF))
     _f(g, A_OUT).unsafe_store(t, _f(g, A_RES).unsafe_load(c * m + f))
     if c == 0:
-        _i(g, A_ORDER).unsafe_store(r, Int32(f))
+        _i(g, A_ORDER).unsafe_store(r, _i(g, A_COLS).unsafe_load(f))
 
 
 @always_inline
