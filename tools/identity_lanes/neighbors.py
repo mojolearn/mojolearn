@@ -376,6 +376,10 @@ def _(ml, X, yc, yr, Xh=None):
         hex3=both(ml.spatial_neighbors(hexa, coord_type="grid", n_neighs=6, n_rings=3, set_diag=True)),
         sq2=both(ml.spatial_neighbors(grid, coord_type="grid", n_neighs=4, n_rings=2, transform="spectral")),
         cos=both(ml.spatial_neighbors(pts, n_neighs=6, transform="cosine")),
+        # lane audit-verify (2026-11-29): the cosine over rows of DIFFERENT sizes (Delaunay degrees vary), so a
+        # weight s / d_i and s / sqrt(d_i d_j) differ and the cosine arms (coverage-x_neighbors-spatial-cosine-*)
+        # move for certain; on the kNN rows above every d is 6 and the two forms are the same word
+        cos_dt=both(ml.spatial_neighbors(pts, delaunay=True, transform="cosine")),
         knn3=both(ml.spatial_neighbors(cube, n_neighs=8)),
         rad3=both(ml.spatial_neighbors(cube, radius=1.5, percentile=80.0)),
     ))
