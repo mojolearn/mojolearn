@@ -94,8 +94,9 @@ def sc_points_kernel(d: Int32, bmax: Int32, flags: Int32, intercept: Float32, co
     var j = _tid()
     if j < Int(d):
         var fl = Int(flags)
+        # flags >> 4: the scaling method (lane api-gaps-tab: the points depend on it, x_prep/scorecard.mojo)
         sc_points_unit(j, Int(d), Int(bmax), (fl & 2) != 0, (fl & 4) != 0, (fl & 8) != 0, intercept, coef, bi, bf,
-                       scale, points)
+                       scale, points, fl >> 4)
 
 
 def sc_psi_kernel(e: ScF, ne: Int32, act: ScF, na: Int32, d: Int32, nb: Int32, method: Int32, given: ScF,
@@ -327,7 +328,7 @@ def sc_points_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, 
         grid_dim=1, block_dim=1,
     )
     ctx.enqueue_function[sc_points_kernel](
-        Int32(d), Int32(bmax), Int32(flags), Float32(f[0]), dcoef.unsafe_ptr(), dbi.unsafe_ptr(), dbf.unsafe_ptr(),
+        Int32(d), Int32(bmax), Int32(flags | (p[2] << 4)), Float32(f[0]), dcoef.unsafe_ptr(), dbi.unsafe_ptr(), dbf.unsafe_ptr(),
         dscale.unsafe_ptr(), dpts.unsafe_ptr(), grid_dim=_grid(d), block_dim=SC_TPB,
     )
     if npts > 0:

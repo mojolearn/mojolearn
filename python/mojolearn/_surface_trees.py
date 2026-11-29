@@ -153,6 +153,8 @@ FAMILIES = (
             "x_trees_import_feature_names",
             # lane shap-gbdt-1: the release of a GradientBoosting explainer and its converted forest
             "x_trees_import_shap_release_model",
+            # lane api-gaps-tab: ImportedTreeModel.predict(pred_contribs / pred_interactions)
+            "x_trees_import_shap_contribs",
         ),
         gate="tools/algos_lane_check.sh",
         wheel_note="Ships: the trees expansion lane's ensemble glue (pass 1, PENDING).",

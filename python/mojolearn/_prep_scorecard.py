@@ -213,15 +213,18 @@ def scorecard_points(binning, coef, intercept, *, scaling_method=None, scaling_m
         The intercept.
     scaling_method : {'pdo_odds', 'min_max'} or None, default None
         ``'pdo_odds'``: ``factor = pdo / ln 2``, the score being ``scorecard_points`` at non-event to event odds
-        ``odds``. ``'min_max'``: the score's range over the bins is mapped onto ``[min, max]``. None: factor 1,
-        offset 0.
+        ``odds``, each bin ``-(coef * WoE + intercept / n_features) * factor + offset / n_features``.
+        ``'min_max'``: the score's range over the bins is mapped onto ``[min, max]``. None: each bin's points are
+        ``coef * WoE``, unscaled (optbinning's).
     scaling_method_params : dict or None, default None
         ``{'pdo': 20, 'odds': 50, 'scorecard_points': 600}`` for ``'pdo_odds'`` (these are the defaults of
         missing keys); ``{'min': ..., 'max': ...}`` for ``'min_max'``.
     intercept_based : bool, default False
-        Keep the intercept's points as one separate term, ``offset - factor * intercept``.
+        As optbinning: each feature's points are shifted so that its lowest bin has 0 points, and the sum of the
+        shifted amounts is the separate intercept term (the total score is unchanged).
     reverse_scorecard : bool, default False
-        Higher scores for a higher event probability.
+        Higher scores for a higher event probability: the sign of the ``coef * WoE`` term flips (optbinning's
+        ``sense``), the intercept and offset terms stay.
     rounding : bool, default False
         Round the points to integers (half to even).
     device : {None, 'gpu', 'cpu'}, default None
@@ -490,17 +493,28 @@ class KstestResult(tuple):
         +1 when the first sample's distribution function is above the second's there, else -1.
     """
 
+    # SciPy's tuple bunch (scipy/stats/_stats_py.py:7456-7457): the pair's names and the two extra attributes
+    _fields = ("statistic", "pvalue")
+    _extra_fields = ("statistic_location", "statistic_sign")
+    _field_defaults = {}
+
+    def _asdict(self):
+        """The fields and the extra attributes as a dict, as SciPy's ``_asdict`` (the door sets all four in the
+        instance dictionary)."""
+        return dict(self.__dict__)
+
 
 class LogitInferenceResults:
     """The result of :func:`logistic_inference`, with statsmodels' ``Logit`` result names (see there)."""
 
-    def conf_int(self, alpha=None):
+    def conf_int(self, alpha=0.05):
         """The confidence intervals of the parameters, shape (n_params, 2).
 
         Parameters
         ----------
-        alpha : float or None, default None
-            The intervals' level is ``1 - alpha``; None uses the ``alpha`` given to :func:`logistic_inference`.
+        alpha : float or None, default 0.05
+            The intervals' level is ``1 - alpha`` (statsmodels' ``conf_int(alpha=0.05)``); None uses the
+            ``alpha`` given to :func:`logistic_inference`.
 
         Examples
         --------

@@ -169,8 +169,22 @@ def test_multipletests():
     np.testing.assert_allclose(np.asarray(bf), [0.04, 0.16, 0.12, 0.8], rtol=2e-6)
     _, srt, _, _ = mojolearn.multipletests(PS, method="fdr_bh", returnsorted=True)
     np.testing.assert_allclose(np.asarray(srt), [0.04, 0.16 / 3, 0.16 / 3, 0.2], rtol=2e-6)
+    assert np.asarray(reject).dtype == np.bool_  # statsmodels' bool reject (NumPy is imported here)
+    # hommel, hand-computed from statsmodels' loop (multitest.py:259-267) on the sorted [0.01, 0.03, 0.04, 0.2]
+    rej_ho, ho, _, _ = mojolearn.multipletests(PS, method="hommel")
+    np.testing.assert_allclose(np.asarray(ho), [0.04, 0.08, 0.06, 0.2], rtol=1e-12)
+    np.testing.assert_array_equal(np.asarray(rej_ho), [True, False, False, False])
+    # simes-hochberg: running minimum from the top of k p, step-up on p <= alpha / k
+    rej_sh, sh, _, _ = mojolearn.multipletests(PS, method="sh")
+    np.testing.assert_allclose(np.asarray(sh), [0.04, 0.08, 0.08, 0.2], rtol=1e-12)
+    np.testing.assert_array_equal(np.asarray(rej_sh), [True, False, False, False])
+    for method in ("fdr_tsbh", "fdr_tsbky", "fdr_gbs"):
+        r, c, _, _ = mojolearn.multipletests(PS, method=method)
+        assert np.asarray(c).shape == (4,) and np.asarray(r).shape == (4,)
     with pytest.raises(ValueError, match="not supported"):
-        mojolearn.multipletests(PS, method="hommel")
+        mojolearn.multipletests(PS, method="lfdr")
+    empty = mojolearn.multipletests([], method="holm")
+    assert np.asarray(empty[0]).shape == (0,) and math.isnan(empty[2]) and math.isnan(empty[3])
     with pytest.raises(ValueError, match="not recognized"):
         mojolearn.multipletests(PS, method="nope")
     with pytest.raises(ValueError, match="1-D"):

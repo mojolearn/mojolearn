@@ -98,6 +98,12 @@ def _step(sorted: List[Float64], method: Int, cm: Float64) -> List[Float64]:
     return q^
 
 
+def padjust_sorted_step(sorted: List[Float64], method: Int, cm: Float64) -> List[Float64]:
+    """The corrected value at each position of the ascending p-values `sorted` (`_step`; core/multitest64.mojo's
+    entry, lane api-gaps-tab: multipletests' decisions are taken there on the same sorted values)."""
+    return _step(sorted, method, cm)
+
+
 def padjust_set(src: F64P, stride: Int, m: Int, method: Int, cm: Float64, dst: F64P, dstride: Int,
                 is_sorted: Bool, returnsorted: Bool, sorted_src: F64P, sstride: Int):
     """Correct the m p-values src[i * stride] (each in [0, 1], admitted by the caller) into dst[i * dstride]: in

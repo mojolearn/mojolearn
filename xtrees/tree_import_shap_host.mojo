@@ -26,7 +26,8 @@ from xtrees.shap import (
 )
 from xtrees.shap_imported import (
     shap_imp_parent_unit, shap_imp_cover_unit, shap_imp_cover_f32_unit, shap_imp_scale_unit, shap_imp_ev_part_unit,
-    shap_imp_ev_fold_unit, shap_imp_tree_unit, shap_imp_inter_tree_unit,
+    shap_imp_ev_fold_unit, shap_imp_tree_unit, shap_imp_inter_tree_unit, shap_imp_contrib_fold_unit,
+    shap_imp_inter_contrib_fold_unit, shap_imp_inter_contrib_diag_unit, shap_imp_contrib_bias_unit,
 )
 # lane shap-gbdt-1: the NaN refusal of a GradientBoosting forest, and the release of a forest the explainer loaded
 from xtrees.shap_imported import SHAP_IMP_NAN_NONE, shap_imp_nan_unit, shap_imp_nan_refusal
@@ -60,6 +61,7 @@ struct _ImpShap(Movable):
     var cover: List[Float32]
     var tscale: List[Float32]
     var meta: List[Int32]
+    var ev: List[Float32]  # the expected value per output (the bias cells of the model's own layout)
 
     def __init__(out self, model: Int, d: Int, k: Int, n_trees: Int, n_nodes: Int):
         self.id = 0
@@ -73,6 +75,7 @@ struct _ImpShap(Movable):
         self.cover = List[Float32](length=max(n_nodes, 1), fill=0.0)
         self.tscale = List[Float32](length=max(n_trees, 1), fill=0.0)
         self.meta = List[Int32](length=SHAP_META_WORDS, fill=0)
+        self.ev = List[Float32](length=max(k, 1), fill=0.0)
 
 
 struct _ImpShapRegistry(Defaultable, Movable):
@@ -191,6 +194,8 @@ def _prepare_on(mut f: ImportedForest, model: Int, bg: Int, nb: Int, d: Int, ev_
         shap_imp_ev_fold_unit(j, nt, tgroup, base, avg, pp, ev)
     _tasks_over(_fold, k, nt)
     _ = part^
+    for j in range(k):  # small-loop(outputs: the k expected values kept for the bias cells)
+        e.ev[j] = ev[unsafe_offset=j]
     if e.meta[SHAP_META_BAD] != 0:
         raise Error("x_trees import shap: malformed tree (reason " + String(e.meta[SHAP_META_BAD]) + ")")
     var mo = I32P(unsafe_from_address=meta_out)
@@ -219,7 +224,9 @@ def import_shap_prepare(model: Int, bg: Int, nb: Int, d: Int, ev_out: Int, meta_
 
 
 def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, slots: Int, width: Int,
-            inter: Bool) raises:
+            inter: Bool, own: Bool = False) raises:
+    """`own` (lane api-gaps-tab): dst in the model's own layout, n x k x (d + 1) [x (d + 1)] with the bias cells
+    (xtrees/shap_imported.mojo `shap_imp_contrib_*`), chosen once per call; False is the explainer's layout."""
     var nt = e.n_trees
     var d = e.d
     var k = e.k
@@ -277,18 +284,37 @@ def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, sl
                         shap_imp_tree_unit[W](u, rc, d, sl, off, feat, thr, left, right, flags, cat_off, cat_len,
                                               cats, value, parent, cover, tscale, slot, xp, vp, meta)
                     _tasks_over(_tree, nt * rc, 64 * per)
-        def _fold(u: Int) {imm r0, imm rc, imm nt, imm d, imm k, imm sl, imm slot, imm tgroup, imm vp, imm pp}:
-            shap_group_fold_unit(u, r0, rc, nt, d, k, sl, slot, tgroup, vp, pp)
-        _tasks_over(_fold, d * k * rc, nt)
-        if inter:
+        if own and not inter:
+            def _cfold(u: Int) {imm r0, imm rc, imm nt, imm d, imm k, imm sl, imm slot, imm tgroup, imm vp, imm dp}:
+                shap_imp_contrib_fold_unit(u, r0, rc, nt, d, k, sl, slot, tgroup, vp, dp)
+            _tasks_over(_cfold, d * k * rc, nt)
+        else:
+            def _fold(u: Int) {imm r0, imm rc, imm nt, imm d, imm k, imm sl, imm slot, imm tgroup, imm vp, imm pp}:
+                shap_group_fold_unit(u, r0, rc, nt, d, k, sl, slot, tgroup, vp, pp)
+            _tasks_over(_fold, d * k * rc, nt)
+        if inter and own:
+            def _cifold(u: Int) {imm r0, imm rc, imm nt, imm d, imm k, imm sl, imm slot, imm tgroup, imm ip,
+                                 imm dp}:
+                shap_imp_inter_contrib_fold_unit(u, r0, rc, nt, d, k, sl, slot, tgroup, ip, dp)
+            _tasks_over(_cifold, d * d * k * rc, nt)
+        elif inter:
             def _ifold(u: Int) {imm r0, imm rc, imm nt, imm d, imm k, imm sl, imm slot, imm tgroup, imm ip, imm dp}:
                 shap_inter_fold_unit(u, r0, rc, nt, d, k, sl, slot, True, tgroup, ip, dp)
             _tasks_over(_ifold, d * d * k * rc, nt)
         r0 += rc
-    if inter:
+    if inter and own:
+        def _cdiag(u: Int) {imm d, imm k, imm pp, imm dp}:
+            shap_imp_inter_contrib_diag_unit(u, d, k, pp, dp)
+        _tasks_over(_cdiag, n * d * k, d)
+    elif inter:
         def _diag(u: Int) {imm d, imm k, imm pp, imm dp}:
             shap_inter_diag_unit(u, d, k, pp, dp)
         _tasks_over(_diag, n * d * k, d)
+    if own:
+        var evp = e.ev.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        def _bias(u: Int) {imm d, imm k, imm inter, imm evp, imm dp}:
+            shap_imp_contrib_bias_unit(u, d, k, inter, evp, dp)
+        _tasks_over(_bias, n * k, (2 * d + 1) if inter else 1)
     if e.meta[SHAP_META_BAD] != 0:
         raise Error("x_trees import shap: malformed tree (reason " + String(e.meta[SHAP_META_BAD]) + ")")
     _ = vbuf^
@@ -296,14 +322,21 @@ def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, sl
     _ = phi^
 
 
-def _run(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool) raises:
+def _run(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool, own: Bool = False) raises:
     var state = _IMPORT_SHAP_HOST.get_or_create_ptr()
     var i = state[].find(handle)
     var reg = _IMPORT_HOST.get_or_create_ptr()
     var mi = reg[].find(state[].entries[i].model)
     if n == 0:
         return
-    _run_on(reg[].entries[mi].f, state[].entries[i], x, dst, n, slots, width, inter)
+    _run_on(reg[].entries[mi].f, state[].entries[i], x, dst, n, slots, width, inter, own)
+
+
+def import_shap_contribs(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool) raises:
+    """dst (Float32 n x k x (d + 1), or n x k x (d + 1) x (d + 1) when `inter`) = the contributions of the n rows
+    at x in XGBoost's pred_contribs / pred_interactions layout (LightGBM's pred_contrib is the same words), the
+    bias cells the expected value (lane api-gaps-tab)."""
+    _run(handle, x, dst, n, slots, width, inter, True)
 
 
 def import_shap_values(handle: Int, x: Int, phi: Int, n: Int, slots: Int, width: Int) raises:

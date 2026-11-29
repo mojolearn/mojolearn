@@ -91,7 +91,9 @@ def test_km_left_truncation() raises:
     var fit = km_fit(_p(dur), _p(ev), _p(wt), _p(entry), 3, True, _p(none), 0, 0.05, KM_CI_LOGLOG)
     var times: List[Float64] = [0.0, 2.0, 3.0, 4.0, 5.0]
     var risk: List[Float64] = [1.0, 2.0, 2.0, 2.0, 1.0]
-    var surv: List[Float64] = [1.0, 1.0, 0.5, 0.25, 0.0]
+    # lifelines 0.30.3 utils/__init__.py:873-881: the subject entering at 4 is not in the population of the death
+    # at 4 (population 2 - 1 = 1, one death: S = 0 from there; it was 0.25 before api-gaps-tab)
+    var surv: List[Float64] = [1.0, 1.0, 0.5, 0.0, 0.0]
     require(fit.table.count() == 5, "five table rows")
     for j in range(5):
         require(fit.timeline[j] == times[j], "time " + String(j))

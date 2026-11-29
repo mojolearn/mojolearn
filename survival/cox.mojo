@@ -24,8 +24,8 @@ LEFT TRUNCATION. The rows are also ordered by stratum, then ENTRY descending, th
 fit); the risk terms are copied into that order and scanned, and the tie group at time t subtracts the scanned sums
 of its stratum's rows whose entry is >= t (found once per fit by a binary search, `cox_entry_bound_body`).
 THE PENALTY (lifelines' elastic net on the standardized beta, `penalizer` c_k per coefficient, n the number of
-subjects: lifelines evaluates it as n / 2 times the per-subject form):
-  P(beta) = n / 2 sum_k c_k ((1 - l1_ratio) beta_k^2 + l1_ratio softabs(beta_k, a_i)),
+subjects; lifelines 0.30.3 fitters/coxph_fitter.py:1474-1476):
+  P(beta) = n sum_k c_k ((1 - l1_ratio) beta_k^2 / 2 + l1_ratio softabs(beta_k, a_i)),
   softabs(x, a) = (log(1 + e^(-a x)) + log(1 + e^(a x))) / a, a_i = 1.3^i at iteration i,
 subtracted from the log-likelihood with its gradient and (diagonal) Hessian.
 
@@ -34,7 +34,8 @@ orchestrator's reference run). beta starts at `initial_point` (zero); each itera
 previous one, evaluates loglik, grad, hess, and solves -hess delta = grad (float64 Cholesky of the p x p matrix on the
 host: the documented final step of an iteration, never over data). It stops when |delta| < precision, or the relative
 log-likelihood change |ll - ll_prev| / -ll_prev < r_precision, or the Newton decrement grad . delta / 2 < precision
-(converged), or at max_steps or a step size <= 1e-5 (not converged). THE STEP SIZER: after each iteration the norm
+(converged), or at max_steps, a step size <= 1e-5, or |ll| < 1e-4 with |delta| > 1 (not converged; lifelines 0.30.3
+coxph_fitter.py:1576-1594). THE STEP SIZER: after each iteration the norm
 |delta| is recorded; when a previous large step set `temper`, the step grows back by 1.3 up to the initial step;
 |delta| >= 15 multiplies it by 0.1, 5 < |delta| < 15 by 0.25 (both set `temper`); with three or more norms recorded,
 the step is multiplied by 0.98 when the last three are not strictly decreasing and grown by 1.3 (at most 1) when they
@@ -1067,20 +1068,22 @@ def _tanh_half(y: Float64) -> Float64:
 
 
 def cox_penalize(mut step: CoxStep, beta: List[Float64], pen: List[Float64], l1: Float64, a: Float64, p: Int, n: Int):
-    """Subtract the elastic-net penalty (module docstring: n / 2 times the per-subject form, as lifelines) and its
+    """Subtract the elastic-net penalty (module docstring: n times the per-subject form, as lifelines) and its
     gradient and diagonal Hessian."""
-    var half_n = 0.5 * Float64(n)
+    # lifelines 0.30.3 fitters/coxph_fitter.py:1474-1476: n * (penalizer * (l1_ratio * soft_abs(beta, a)
+    # + 0.5 * (1 - l1_ratio) * beta**2)).sum(); the L1 term is NOT halved (api-gaps-tab, 2026-11-29: it was n / 2)
+    var n_f = Float64(n)
     for k in range(p):  # small-loop(p: coefficients)
-        var c = mul(half_n, pen[k])
+        var c = mul(n_f, pen[k])
         if c == 0.0:
             continue
         var b = beta[k]
         var ab = mul(a, b)
         var soft = (_log1p_exp(-ab) + _log1p_exp(ab)) / a
         var th = _tanh_half(ab)
-        step.loglik -= mul(c, mul(1.0 - l1, mul(b, b)) + mul(l1, soft))
-        step.grad[k] -= mul(c, mul(2.0 * (1.0 - l1), b) + mul(l1, th))
-        step.hess[k * p + k] -= mul(c, 2.0 * (1.0 - l1) + mul(l1, mul(0.5 * a, 1.0 - mul(th, th))))
+        step.loglik -= mul(c, mul(0.5 * (1.0 - l1), mul(b, b)) + mul(l1, soft))
+        step.grad[k] -= mul(c, mul(1.0 - l1, b) + mul(l1, th))
+        step.hess[k * p + k] -= mul(c, (1.0 - l1) + mul(l1, mul(0.5 * a, 1.0 - mul(th, th))))
 
 
 def cholesky(a: List[Float64], p: Int) raises -> List[Float64]:
@@ -1226,6 +1229,10 @@ def cox_newton[S: CoxSteps](mut steps: S, p: Int, n: Int, var beta: List[Float64
         elif i >= opts.max_steps:
             stop = True
         elif step_size <= 0.00001:
+            stop = True
+        elif abs(step.loglik) < 0.0001 and norm_delta > 1.0:
+            # lifelines 0.30.3 coxph_fitter.py:1588-1594: a log-likelihood near 0 with a large step (complete
+            # separation) stops unconverged (lifelines also warns; the fit reports converged_ = False)
             stop = True
         if stop:
             return CoxNewton(beta^, step^, i, success)

@@ -348,6 +348,14 @@ def test_metric_columns() raises:
     for i in range(ntr):  # small-loop: the late training subjects are events, so G stays positive at every test time
         if f.t[i] >= 9.0:
             f.e[i] = 1.0
+    # no test time past the largest training time: scikit-survival raises there while G > 0 (lane api-gaps-tab)
+    var train_hi = 0.0
+    for i in range(ntr):  # small-loop: the training rows
+        if f.t[i] > train_hi:
+            train_hi = f.t[i]
+    for i in range(ntr, f.n):  # small-loop: the test rows
+        if f.t[i] > train_hi:
+            f.t[i] = train_hi
     var n = 200
     var times: List[Float64] = [1.0, 2.0, 3.0, 4.0]
     var risk = List[Float64](length=n, fill=0.0)

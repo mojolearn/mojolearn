@@ -36,6 +36,7 @@ admit the monotone sequences as their limiting case; "auto" is the best of ascen
 optbinning's); (4) the state table is max_n_bins x max_n_prebins^2 x 2 words per feature.
 """
 from std.memory import bitcast
+from std.math import nan
 from checks.numerics import ftz, portable_log1pf
 from x_prep.common import key, canon
 from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
@@ -230,22 +231,23 @@ struct ScStats(Copyable, Movable):
 
 @always_inline
 def sc_row_stats(e: Int, t: Int, e_tot: Int, ne_tot: Int) -> ScStats:
-    """event rate E / T; WoE = ln(%non-event / %event) (0 for a row without both); IV = (%ne - %e) WoE; JS the
-    Jensen-Shannon term 1/2 (p ln(p / m) + q ln(q / m)), m = (p + q) / 2, 0 ln 0 = 0."""
+    """event rate E / T; WoE = ln(%non-event / %event); IV = (%ne - %e) WoE; JS the Jensen-Shannon term
+    1/2 (p ln(p / m) + q ln(q / m)), m = (p + q) / 2. optbinning 1.1.0 binning/binning_statistics.py:1140-1153
+    computes all four only for a row with both events and non-events (`mask`): a pure row has event rate, WoE, IV
+    and JS 0 (api-gaps-tab: the event rate and JS of a pure row were computed)."""
     var ne = t - e
     var er = Float32(0)
-    if t > 0:
-        er = div(_f32(e), _f32(t))
     var pe = div(_f32(e), _f32(max(e_tot, 1)))
     var pn = div(_f32(ne), _f32(max(ne_tot, 1)))
     var woe = Float32(0)
     var iv = Float32(0)
+    var js = Float32(0)
     if e > 0 and ne > 0:
+        er = div(_f32(e), _f32(t))
         woe = logf(div(pn, pe))
         iv = mul(sub(pn, pe), woe)
-    var js = Float32(0)
     var mid = mul(Float32(0.5), add(pn, pe))
-    if mid > Float32(0):
+    if e > 0 and ne > 0 and mid > Float32(0):
         var acc = Float32(0)
         if pn > Float32(0):
             acc = add(acc, mul(pn, logf(div(pn, mid))))
@@ -948,41 +950,81 @@ def sc_points_scale_unit(d: Int, bmax: Int, method: Int, intercept_based: Bool, 
         else:
             offset = add(smax, mul(factor, lmin))
     else:
+        # optbinning 1.1.0 scorecard/scorecard.py:139-149: offset = scorecard_points - factor ln(odds) whatever the
+        # sense, and only the WoE term flips with reverse_scorecard (api-gaps-tab: the offset and the intercept
+        # flipped too)
         factor = div(pdo, SC_LN2)
-        if reverse:
-            offset = add(points0, mul(factor, logf(odds)))
-        else:
-            offset = sub(points0, mul(factor, logf(odds)))
-    var sgn = factor if reverse else sub(Float32(0), factor)
-    var ipts = add(mul(sgn, intercept), offset)
-    if rounding:
-        ipts = sc_round_half_even(ipts)
+        offset = sub(points0, mul(factor, logf(odds)))
     scale[0] = factor
     scale[1] = offset
     scale[2] = lmin
     scale[3] = lmax
-    scale[4] = ipts if intercept_based else Float32(0)
+    # intercept_based (scorecard.py:172-187, 747-759): each feature's scaled points shifted so that its lowest row
+    # is 0, the intercept the sum of those lowest points (rounded after the shift); fold over the features ascending
+    var ipts = Float32(0)
+    if intercept_based:
+        for j in range(d):  # driver-loop: over the model's features (one fold, model-sized)
+            ipts = add(ipts, _sc_points_min(j, d, bmax, method, reverse, intercept, coef, bi, bf, factor, offset))
+        if rounding:
+            ipts = sc_round_half_even(ipts)
+    scale[4] = ipts
+
+
+@always_inline
+def _sc_scaled(c: Float32, method: Int, reverse: Bool, intercept: Float32, fd: Float32, factor: Float32,
+               offset: Float32) -> Float32:
+    """One row's scaled points from c = coef_j WoE (optbinning scorecard.py:135-168): pdo_odds and none
+    -(sense c + intercept / d) factor + offset / d (sense -1 with reverse_scorecard); min_max the slope
+    -factor (+factor reversed) times (c + intercept / d) plus offset / d (the same map as optbinning's
+    base_points / n + slope points); none (scaling_method=None): c itself (scorecard.py:706, the binning table's
+    Points, unscaled; api-gaps-tab: it was -(c + intercept / d))."""
+    if method == SC_SCALE_NONE:
+        return c
+    if method == SC_SCALE_MIN_MAX:
+        var sgn = factor if reverse else sub(Float32(0), factor)
+        return add(mul(sgn, add(c, div(intercept, fd))), div(offset, fd))
+    var sc_ = sub(Float32(0), c) if reverse else c
+    return add(mul(sub(Float32(0), factor), add(sc_, div(intercept, fd))), div(offset, fd))
+
+
+@always_inline
+def _sc_points_min(j: Int, d: Int, bmax: Int, method: Int, reverse: Bool, intercept: Float32, coef: ScF, bi: ScI,
+                   bf: ScF, factor: Float32, offset: Float32) -> Float32:
+    """The lowest scaled points over feature j's table rows (optbinning `_compute_intercept_based`'s min)."""
+    var rows = sc_rows(bmax)
+    var fd = _f32(d)
+    var wbase = bf + j * sc_of_stride(bmax) + SCF_HEAD + bmax
+    var first = True
+    var low = Float32(0)
+    for r in range(rows):
+        if not _row_present(j, r, bmax, bi):
+            continue
+        var p = _sc_scaled(mul(coef[j], wbase[4 * r + 1]), method, reverse, intercept, fd, factor, offset)
+        if first or p < low:
+            low = p
+        first = False
+    return low
 
 
 def sc_points_unit(j: Int, d: Int, bmax: Int, intercept_based: Bool, reverse: Bool, rounding: Bool,
-                   intercept: Float32, coef: ScF, bi: ScI, bf: ScF, scale: ScF, points: ScF):
-    """Feature j's points per table row (absent rows 0): -(coef_j WoE + intercept / d) factor + offset / d, or
-    -coef_j WoE factor with intercept_based (the intercept's points are scale[4]); the sign of factor flips with
-    reverse_scorecard; rounded half to even with rounding."""
+                   intercept: Float32, coef: ScF, bi: ScI, bf: ScF, scale: ScF, points: ScF, method: Int):
+    """Feature j's points per table row (absent rows 0): the scaled points (`_sc_scaled`), less the feature's
+    lowest row with intercept_based (the intercept's points, the sum of those lowest, are scale[4]); rounded half
+    to even with rounding, after the shift (optbinning scorecard.py:747-759)."""
     var rows = sc_rows(bmax)
     var factor = scale[0]
     var offset = scale[1]
-    var sgn = factor if reverse else sub(Float32(0), factor)
     var fd = _f32(d)
     var wbase = bf + j * sc_of_stride(bmax) + SCF_HEAD + bmax
+    var low = Float32(0)
+    if intercept_based:
+        low = _sc_points_min(j, d, bmax, method, reverse, intercept, coef, bi, bf, factor, offset)
     for r in range(rows):
         var pts = Float32(0)
         if _row_present(j, r, bmax, bi):
-            var c = mul(coef[j], wbase[4 * r + 1])
+            pts = _sc_scaled(mul(coef[j], wbase[4 * r + 1]), method, reverse, intercept, fd, factor, offset)
             if intercept_based:
-                pts = mul(sgn, c)
-            else:
-                pts = add(mul(sgn, add(c, div(intercept, fd))), div(offset, fd))
+                pts = sub(pts, low)
             if rounding:
                 pts = sc_round_half_even(pts)
         points[j * rows + r] = pts
@@ -1646,15 +1688,19 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
         llnull = add(llnull, mul(_f32(n1), logf(div(_f32(n1), n_f))))
     if n0 > 0:
         llnull = add(llnull, mul(_f32(n0), logf(div(_f32(n0), n_f))))
-    var df_model = k - icpt
+    # statsmodels 0.15.0 discrete/discrete_model.py:216: df_model = rank(exog) - 1 whether or not exog holds a
+    # constant (api-gaps-tab: it was k - icpt, one more without an intercept); chi2.sf with 0 degrees of freedom and
+    # 1 - llf / llnull at llnull = 0 are the IEEE results (NaN, an infinity), as statsmodels gives them
+    _ = icpt
+    var df_model = k - 1
     var llr = mul(Float32(2), sub(llf, llnull))
-    var llr_p = Float32(1)
+    var llr_p = nan[DType.float32]()
     if df_model > 0:
         llr_p = gammaincc(mul(Float32(0.5), _f32(df_model)), mul(Float32(0.5), max(llr, Float32(0))))
     sc[1] = llnull
     sc[2] = llr
     sc[3] = llr_p
-    sc[4] = sub(Float32(1), div(llf, llnull)) if llnull != Float32(0) else Float32(0)
+    sc[4] = sub(Float32(1), div(llf, llnull))
     sc[5] = add(mul(Float32(-2), llf), mul(Float32(2), _f32(k)))
     sc[6] = add(mul(Float32(-2), llf), mul(_f32(k), logf(n_f)))
     sc[7] = _f32(df_model)

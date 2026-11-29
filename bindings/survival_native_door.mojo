@@ -25,7 +25,8 @@ from bindings.classical_labels_door import classical_encode_labels
 from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _device, _alpha, _events, _weights
 from survival.common import F64P, I32P, any_not_positive, any_after
 from survival.km import (
-    KmFit, km_fit, km_at, km_table_rows, km_band_rows, km_cdf, km_sorted, KM_TABLE_COLUMNS,
+    KmFit, km_fit, km_at, km_table_rows, km_band_rows, km_cdf, km_sorted, KM_TABLE_COLUMNS, km_cdf_band_rows,
+    km_entry_exhausted,
     KM_CI_LOGLOG, KM_CI_LOG, KM_CI_PLAIN, KM_AT_SURVIVAL, KM_AT_CDF, KM_AT_PERCENTILE, KM_AT_RISK_COUNTS,
 )
 from survival.logrank import (
@@ -111,18 +112,33 @@ def survival_km_fit(args: PythonObject, context: PythonObject) raises -> PythonO
     _ = len(ones)
     _ = len(timeline)
     _ = len(dummy)
+    if has_entry:
+        # lifelines kaplan_meier_fitter.py:368-379 (its StatError; raised here as ValueError)
+        var gone = km_entry_exhausted(fit.table)
+        if gone >= 0:
+            raise Error("ValueError: KaplanMeierFitter: There are too few early truncation times and too many events."
+                        " S(t)==0 for all t>" + String(fit.table.times[gone])
+                        + ". Recommend BreslowFlemingHarringtonFitter.")
     # PACK
     mods.released()  # the GIL window above ended: the next request re-checks
     var array_module = mods.module("array")
     var m = len(fit.timeline)
     var s_count = fit.table.count()
-    py_setattr(model, "timeline_", _f64_out(fit.timeline, Python.tuple(m), array_module, context))
+    var timeline_out = _f64_out(fit.timeline, Python.tuple(m), array_module, context)
+    py_setattr(model, "timeline_", timeline_out)
+    py_setattr(model, "timeline", timeline_out)  # lifelines' name (kaplan_meier_fitter.py via _preprocess_inputs)
     py_setattr(model, "survival_function_", _f64_out(fit.survival, Python.tuple(m), array_module, context))
     py_setattr(model, "cumulative_density_", _f64_out(km_cdf(fit), Python.tuple(m), array_module, context))
     py_setattr(model, "variance_", _f64_out(fit.variance, Python.tuple(m), array_module, context))
-    py_setattr(model, "confidence_interval_", _f64_out(km_band_rows(fit), Python.tuple(m, 2), array_module, context))
-    py_setattr(model, "event_table_", _f64_out(km_table_rows(fit.table), Python.tuple(s_count, KM_TABLE_COLUMNS),
-                                               array_module, context))
+    var band_out = _f64_out(km_band_rows(fit), Python.tuple(m, 2), array_module, context)
+    py_setattr(model, "confidence_interval_", band_out)
+    # lifelines kaplan_meier_fitter.py:392-394: the survival band under its second name, and the CDF band
+    py_setattr(model, "confidence_interval_survival_function_", band_out)
+    py_setattr(model, "confidence_interval_cumulative_density_",
+               _f64_out(km_cdf_band_rows(fit), Python.tuple(m, 2), array_module, context))
+    var table_out = _f64_out(km_table_rows(fit.table), Python.tuple(s_count, KM_TABLE_COLUMNS), array_module, context)
+    py_setattr(model, "event_table_", table_out)
+    py_setattr(model, "event_table", table_out)  # lifelines' name (an Array of the same six columns)
     py_setattr(model, "median_survival_time_", PythonObject(fit.median))
     var med_band = List[Float64](length=2, fill=0.0)
     med_band[0] = fit.median_lower
@@ -223,14 +239,27 @@ def _t0(word: PythonObject, b: PythonObject) raises -> Float64:
     return t0
 
 
-def _publish_test(result: PythonObject, test: LogrankResult, name: String, t0: Float64, weighting: PythonObject,
-                  n_groups: Int) raises:
+def _publish_test(result: PythonObject, test: LogrankResult, name: String, t0_word: PythonObject,
+                  weighting: PythonObject, code: Int, pq: Tuple[Float64, Float64], n_groups: Int) raises:
     py_setattr(result, "test_statistic", PythonObject(test.statistic))
     py_setattr(result, "p_value", PythonObject(test.p_value))
     py_setattr(result, "degrees_of_freedom", PythonObject(test.dof))
-    py_setattr(result, "test_name", PythonObject(name))
+    # lifelines 0.30.3 statistics.py:796-820: the weighting's name replaces "logrank" in test_name (its spelling
+    # "Flemington-Harrington" kept), and p, q ride on the result as keyword attributes
+    var title = String("logrank")
+    if code == LR_WILCOXON:
+        title = "Wilcoxon"
+    elif code == LR_TARONE_WARE:
+        title = "Tarone-Ware"
+    elif code == LR_PETO:
+        title = "Peto"
+    elif code == LR_FLEMING_HARRINGTON:
+        title = "Flemington-Harrington"
+        py_setattr(result, "p", PythonObject(pq[0]))
+        py_setattr(result, "q", PythonObject(pq[1]))
+    py_setattr(result, "test_name", PythonObject(name.replace("logrank", title)))
     py_setattr(result, "null_distribution", PythonObject("chi squared"))
-    py_setattr(result, "t_0", PythonObject(t0))
+    py_setattr(result, "t_0", t0_word)  # as given (lifelines keeps the caller's value, default -1)
     py_setattr(result, "weightings", weighting)
     py_setattr(result, "n_groups", PythonObject(n_groups))
 
@@ -271,7 +300,7 @@ def survival_logrank(args: PythonObject, context: PythonObject) raises -> Python
     _ = labels^
     mods.released()
     var result = args[0]  # a local, never a returned subscript (AGENTS.md part 6)
-    _publish_test(result, out, "multivariate_logrank_test", t0, args[6], k)
+    _publish_test(result, out, "multivariate_logrank_test", args[5], args[6], weighting, pq, k)
     return result
 
 
@@ -331,6 +360,6 @@ def survival_logrank_two(args: PythonObject, context: PythonObject) raises -> Py
     _ = wb^
     mods.released()
     var result = args[0]  # a local, never a returned subscript (AGENTS.md part 6)
-    _publish_test(result, out, "logrank_test", t0, args[8], 2)
+    _publish_test(result, out, "logrank_test", args[5], args[8], weighting, pq, 2)
     return result
 

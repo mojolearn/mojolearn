@@ -10,12 +10,14 @@ risk when |d| <= tol, CONCORDANT when d > tol, DISCORDANT otherwise. Harrell's C
 comparable. lifelines' score is a predicted SURVIVAL time (higher means later): its door passes r = -score and
 tol = 0 (exact ties, lifelines'); scikit-survival's estimate is a risk with tied_tol (1e-8 by default).
 Uno's C weights pair (i, j) by 1 / G(t_i)^2, G the Kaplan-Meier estimate of the CENSORING distribution of the training
-data (events and censorings swapped), as a right-continuous step (G(t) includes a censoring at t), and keeps only the
+data (events and censorings swapped; at each time the censorings over the subjects at risk less that time's events,
+scikit-survival 0.28 nonparametric.py:351-353), as a right-continuous step (G(t) includes a censoring at t), and keeps only the
 test subjects with t < tau. The cumulative/dynamic AUC at time t: cases t_i <= t with an event, weight 1 / G(t_i);
 controls t_j > t; AUC(t) = sum_cases w_i (controls with d > tol + ties / 2) / sum_cases w_i |controls|.
 Brier score at t: mean over test subjects of S_i(t)^2 [t_i <= t, event] / G(t_i) + (1 - S_i(t))^2 [t_i > t] / G(t)
 (a zero G gives a zero term, scikit-survival's division by infinity); the integrated score is the trapezoid integral
-over the times divided by their range. Beyond the largest training time G keeps its last value.
+over the times divided by their range. Past the largest training time G is its last value where that is 0, and a
+read there raises otherwise (scikit-survival nonparametric.py:582-584: the weights' flag, the Brier door's check).
 
 THE RANK-COUNT FORM (O(n log^2 n), replacing survival-2's O(n^2) pair walk on both columns). The subjects are ordered
 by (time, events before censorings at the same time, index). For an event i the comparable partners are then exactly
@@ -246,16 +248,22 @@ def auc_finish_body(k: Int, sums: WP64, dst: WP64):
 @always_inline
 def step_factor_body(s: Int, ustart: IP32, order: IP32, t: WP64, e: WP64, n: Int, censored: Bool, factor: WP64,
                      utimes: WP64):
-    """Unique time s of a Kaplan-Meier curve (unweighted): 1 - d / at_risk, d its censorings (the censoring curve G)
-    or its events (the survival curve), at_risk the subjects with time >= it; and the time."""
+    """Unique time s of a Kaplan-Meier curve (unweighted): 1 - d / at_risk, d its events and at_risk the subjects
+    with time >= it (the survival curve), or, for the censoring curve G, d its censorings and at_risk those subjects
+    less the time's events (scikit-survival 0.28 nonparametric.py:351-353, `kaplan_meier_estimator(reverse=True)`:
+    `n_at_risk -= n_events`); a time with d = 0 is the factor 1 (:361-366); and the time."""
     var lo = Int(ustart[s])
     var hi = Int(ustart[s + 1])
     var count = 0
+    var events = 0
     for q in range(lo, hi):  # the time's subjects
         var ev = not weq(e[Int(order[q])], W_ZERO)
         if ev != censored:
             count += 1
-    factor[s] = wsub(W_ONE, wdiv(wint(count), wint(n - lo)))
+        if ev:
+            events += 1
+    var at_risk = n - lo - (events if censored else 0)
+    factor[s] = wsub(W_ONE, wdiv(wint(count), wint(at_risk))) if count > 0 else W_ONE
     utimes[s] = t[Int(order[lo])]
 
 
@@ -270,8 +278,13 @@ def curve_at(times: WP64, values: WP64, count: Int, x: UInt64) -> UInt64:
 def ipcw_body(i: Int, gt: WP64, gv: WP64, gn: Int, t: WP64, e: WP64, squared: Bool, tau: UInt64, has_tau: Bool,
               dst: WP64, zero: IP32):
     """Test subject i's inverse-probability-of-censoring weight 1 / G(t_i) (squared for Uno's C) for an event with
-    t_i < tau, else 0; flags a zero G."""
+    t_i < tau, else 0; flags a zero G (1), or a time past the last training time while G is still positive (2:
+    scikit-survival 0.28 nonparametric.py:582-584 raises there; G is non-increasing, so the two never meet)."""
     if weq(e[i], W_ZERO) or (has_tau and not wlt(t[i], tau)):
+        dst[i] = W_ZERO
+        return
+    if gn > 0 and wgt(t[i], gt[gn - 1]) and wgt(gv[gn - 1], W_ZERO):
+        zero[0] = 2
         dst[i] = W_ZERO
         return
     var g = curve_at(gt, gv, gn, t[i])
@@ -556,6 +569,8 @@ def ipcw_weights(g: Censoring, t: F64P, e: F64P, n: Int, squared: Bool, tau: Flo
             ipcw_body(i, gt, gv, gn, tw, ew, squared, tauw, has_tau, dw, zp)
 
     host_parallelize(rows, units)
+    if zero[0] == 2:
+        raise Error("ValueError: time must be smaller than largest observed time point of the training data")
     if zero[0] != 0:
         raise Error("ValueError: censoring survival function is zero at one or more time points")
 

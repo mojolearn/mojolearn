@@ -37,7 +37,7 @@ class CoxPHFitter:
         The baseline hazard estimator. The spline and piecewise baselines are not available and raise ValueError.
     penalizer : float or array-like of shape (n_features,), default 0.0
         Strength of the penalty on the standardized coefficients, as lifelines:
-        ``n_samples / 2 * penalizer * ((1 - l1_ratio) * beta**2 + l1_ratio * |beta|)`` summed over the coefficients
+        ``n_samples * penalizer * ((1 - l1_ratio) / 2 * beta**2 + l1_ratio * |beta|)`` summed over the coefficients
         (the absolute value smoothed as lifelines does), subtracted from the log partial likelihood.
     strata : array-like of shape (n_samples,) or None, default None
         Stratum label of each training subject (each stratum has its own baseline hazard), as an alternative to
@@ -60,7 +60,8 @@ class CoxPHFitter:
     hazard_ratios_ : Array of shape (n_features,), float64
         ``exp(params_)``.
     standard_errors_, variance_matrix_, confidence_intervals_ : Array
-        Standard errors, the (robust when asked) variance matrix, and the ``(n_features, 2)`` intervals.
+        Standard errors (robust when asked), the variance matrix (the inverse of the negative Hessian, as
+        lifelines keeps it also for robust fits), and the ``(n_features, 2)`` intervals.
     summary : dict of Array
         lifelines' summary columns: coef, exp(coef), se(coef), the coefficient and hazard-ratio bounds, cmp to, z,
         p and -log2(p).

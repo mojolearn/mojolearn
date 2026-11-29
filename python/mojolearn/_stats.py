@@ -15,7 +15,15 @@ __all__ = ["mannwhitneyu", "ranksums", "wilcoxon", "ttest_ind", "ttest_rel", "tt
 
 
 class _TestResult:
-    """Result of a statistical test. It unpacks as ``statistic, pvalue``."""
+    """Result of a statistical test. It unpacks as ``statistic, pvalue``.
+
+    Like SciPy's result objects (``scipy._lib._bunch._make_tuple_bunch``) it compares and hashes as the tuple
+    ``(statistic, pvalue)`` and has ``_fields``, ``_extra_fields`` and ``_asdict()``.
+    """
+
+    _fields = ("statistic", "pvalue")
+    _extra_fields = ()
+    _field_defaults = {}
 
     def __iter__(self):
         return iter((self.statistic, self.pvalue))
@@ -25,6 +33,16 @@ class _TestResult:
 
     def __getitem__(self, index):
         return (self.statistic, self.pvalue)[index]
+
+    def __eq__(self, other):
+        return tuple(self) == (tuple(other) if isinstance(other, (_TestResult, tuple)) else other)
+
+    def __hash__(self):
+        return hash(tuple(self))
+
+    def _asdict(self):
+        """The fields and the extra attributes as a dict, as SciPy's ``_asdict``."""
+        return {name: getattr(self, name) for name in self._fields + self._extra_fields if hasattr(self, name)}
 
     def __repr__(self):
         return f"{type(self).__name__}(statistic={self.statistic!r}, pvalue={self.pvalue!r})"
@@ -93,6 +111,17 @@ class TtestResult(_TestResult):
         ``high``.
     """
 
+    _extra_fields = ("df",)
+
+    # SciPy keeps these two private (TtestResult.__init__, scipy/stats/_stats_py.py:6058-6060)
+    @property
+    def _standard_error(self):
+        return self.standard_error
+
+    @property
+    def _estimate(self):
+        return self.estimate
+
     def __repr__(self):
         return (f"TtestResult(statistic={self.statistic!r}, pvalue={self.pvalue!r}, df={self.df!r})")
 
@@ -127,7 +156,19 @@ class TtestResult(_TestResult):
 
 
 class ConfidenceInterval:
-    """A confidence interval: ``low`` and ``high`` (floats or float64 Arrays). It unpacks as ``low, high``."""
+    """A confidence interval: ``low`` and ``high`` (floats or float64 Arrays). It unpacks as ``low, high`` and
+    compares as that tuple, like SciPy's ``ConfidenceInterval`` namedtuple."""
+
+    _fields = ("low", "high")
+
+    def __eq__(self, other):
+        return tuple(self) == (tuple(other) if isinstance(other, (ConfidenceInterval, tuple)) else other)
+
+    def __hash__(self):
+        return hash(tuple(self))
+
+    def _asdict(self):
+        return {"low": self.low, "high": self.high}
 
     def __iter__(self):
         return iter((self.low, self.high))
@@ -255,8 +296,8 @@ def wilcoxon(x, y=None, zero_method="wilcox", correction=False, alternative="two
         The alternative hypothesis.
     method : {'auto', 'asymptotic', 'exact'}, default 'auto'
         'auto' is SciPy's rule, decided over the whole call (over each feature when ``nan_policy="omit"``
-        left NaNs out, with that feature's own count and ties): with n the number of samples (the pairs, less
-        the zero differences ``zero_method="wilcox"`` drops), 'asymptotic' when n > 50; else 'exact' when no
+        left NaNs out, with that feature's own count and ties): with n the number of samples (every pair,
+        the zero differences included, as SciPy's ``d.shape[-1]``), 'asymptotic' when n > 50; else 'exact' when no
         difference is zero and no two absolute differences tie; else the exact sign-flip enumeration (SciPy's
         permutation test over every sign assignment) when n <= 13; else 'asymptotic'. 'exact' counts the
         signed-rank null distribution of the kept differences (ties and zeros as ranked) and takes at most 60
@@ -451,21 +492,24 @@ def false_discovery_control(ps, *, axis=0, method="bh", device=None):
 def multipletests(pvals, alpha=0.05, method="hs", maxiter=1, is_sorted=False, returnsorted=False, *, device=None):
     """Test results and p-value correction for multiple tests.
 
-    Follows statsmodels' ``stats.multitest.multipletests`` for the methods 'bonferroni', 'sidak',
-    'holm-sidak', 'holm', 'fdr_bh' and 'fdr_by' (and their short names); the other statsmodels methods raise
+    Follows statsmodels' ``stats.multitest.multipletests``: the same corrected values and the same reject
+    decisions (each method's own step rule on the sorted p-values). The support-line method 'lfdr' raises
     ValueError. Computation is float64.
 
     Parameters
     ----------
     pvals : array-like of rank 1
-        The p-values, each in [0, 1].
+        The p-values, each in [0, 1]. An empty input gives empty results and NaN corrected alphas.
     alpha : float, default 0.05
         Family-wise error rate (or false discovery rate for the 'fdr' methods).
     method : str, default 'hs'
-        The correction: 'bonferroni' ('b'), 'sidak' ('s'), 'holm-sidak' ('hs'), 'holm' ('h'), 'fdr_bh'
-        ('fdr_i', 'fdr_p'), 'fdr_by' ('fdr_n', 'fdr_c').
-    maxiter : int, default 1
-        Read by statsmodels' two-stage methods only, which are not offered.
+        The correction: 'bonferroni' ('b', 'bonf'), 'sidak' ('s'), 'holm-sidak' ('hs'), 'holm' ('h'),
+        'simes-hochberg' ('sh'), 'hommel' ('ho'), 'fdr_bh' ('fdr_i', 'fdr_p', 'fdri', 'fdrp'), 'fdr_by'
+        ('fdr_n', 'fdr_c', 'fdrn', 'fdrcorr'), 'fdr_tsbh' ('fdr_2sbh'), 'fdr_tsbky' ('fdr_2sbky',
+        'fdr_twostage'), 'fdr_gbs'.
+    maxiter : int or None, default 1
+        Stages of the two-stage FDR methods ('fdr_tsbh', 'fdr_tsbky'); -1 or None iterates to convergence, 0 is
+        the single stage. Ignored by the other methods.
     is_sorted : bool, default False
         The p-values are already sorted ascending.
     returnsorted : bool, default False
@@ -475,8 +519,9 @@ def multipletests(pvals, alpha=0.05, method="hs", maxiter=1, is_sorted=False, re
 
     Returns
     -------
-    reject : Array
-        Boolean mask (uint8 0 / 1) of the hypotheses rejected at `alpha`.
+    reject : numpy.ndarray of bool, or Array
+        True for the hypotheses rejected at `alpha`: a NumPy bool array when NumPy is imported, else a uint8
+        (0 / 1) Array.
     pvals_corrected : Array
         The corrected p-values, float64.
     alphacSidak : float

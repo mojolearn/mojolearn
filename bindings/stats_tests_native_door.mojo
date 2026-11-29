@@ -35,6 +35,12 @@ from core.tails64 import student_ppf, inf64
 from core.padjust64 import (
     padjust_set, harmonic, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY,
 )
+from core.multitest64 import (
+    multitest_sorted, MT_SIMES_HOCHBERG, MT_HOMMEL, MT_FDR_TSBH, MT_FDR_TSBKY, MT_FDR_GBS,
+)
+from std.builtin.sort import sort
+from std.memory import bitcast
+from std.math import nan
 from checks.numerics import identical_mul64
 from bindings.stats_tests_run import (
     StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails, st_t_tails,
@@ -620,7 +626,7 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var who = String("false_discovery_control")
     var ax = _axis(args[3], who, b)
     var mchoices = String("{'bh', 'by'}")
-    var mtext = _text(args[4], "method", who, mchoices, b)
+    var mtext = _text(args[4], "method", who, mchoices, b).lower()  # SciPy _morestats.py:5021-5025 lowers it
     if mtext != "bh" and mtext != "by":
         raise Error("ValueError: false_discovery_control: `method` must be one of " + mchoices)
     var ps = _f64_in(args[2], "ps", context)
@@ -634,7 +640,12 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var lay = _layout_of(rows, cols, nd, ax, who, "ps")
     var m = lay.n
     if m < 1:
-        raise Error("ValueError: false_discovery_control: `ps` must hold at least one p-value")
+        # SciPy _morestats.py:5034-5035: no p-values come back as given (an empty float64 array here)
+        mods.released()
+        var empty = List[Float64]()
+        var out0 = _f64_block(empty, 0, 0, ps.shape if ps.shape is not None else Python.tuple(0), mods, context)
+        _ = ps^
+        return out0
     var src = _F64P(unsafe_from_address=ps.address)
     if not _check_sets(src, m, lay.d, lay.si, lay.sc):
         raise Error("ValueError: false_discovery_control: `ps` must include only numbers between 0 and 1.")
@@ -684,50 +695,91 @@ def stats_multipletests(args: PythonObject, context: PythonObject) raises -> Pyt
         method = ADJ_BH
     elif mtext == "fdr_by" or mtext == "fdr_n" or mtext == "fdr_c" or mtext == "fdrn" or mtext == "fdrcorr":
         method = ADJ_BY
-    elif (mtext == "sh" or mtext == "simes-hochberg" or mtext == "ho" or mtext == "hommel" or mtext == "fdr_tsbky"
-          or mtext == "fdr_2sbky" or mtext == "fdr_twostage" or mtext == "fdr_tsbh" or mtext == "fdr_2sbh"
-          or mtext == "fdr_gbs" or mtext == "lfdr" or mtext == "lfdr_sl"):
-        raise Error("ValueError: multipletests: method '" + mtext + "' is not supported; use 'bonferroni',"
-                    " 'sidak', 'holm-sidak', 'holm', 'fdr_bh' or 'fdr_by'")
+    elif mtext == "sh" or mtext == "simes-hochberg":
+        method = MT_SIMES_HOCHBERG
+    elif mtext == "ho" or mtext == "hommel":
+        method = MT_HOMMEL
+    elif mtext == "fdr_tsbh" or mtext == "fdr_2sbh":
+        method = MT_FDR_TSBH
+    elif mtext == "fdr_tsbky" or mtext == "fdr_2sbky" or mtext == "fdr_twostage":
+        method = MT_FDR_TSBKY
+    elif mtext == "fdr_gbs":
+        method = MT_FDR_GBS
+    elif mtext == "lfdr" or mtext == "lfdr_sl":
+        raise Error("ValueError: multipletests: method '" + mtext + "' (statsmodels' support-line local FDR, an "
+                    "isotonic Grenander fit) is not supported; use 'fdr_bh', 'fdr_by', 'fdr_tsbh', 'fdr_tsbky' or "
+                    "'fdr_gbs'")
     else:
         raise Error("ValueError: multipletests: method not recognized")
-    # maxiter: statsmodels reads it for the two-stage FDR methods only, which are refused above
-    _ = Int(py=py_call(b.int, args[5]))
     var is_sorted = _flag(args[6], "is_sorted", who, b)
     var returnsorted = _flag(args[7], "returnsorted", who, b)
     var ps = _f64_in(args[2], "pvals", context)
     if ps.shape is not None and Int(py=py_call(b.len, ps.shape)) > 1:
         raise Error("ValueError: multipletests: `pvals` must be 1-D")
     var m = ps.n
-    if m < 1:
-        raise Error("ValueError: multipletests: `pvals` must hold at least one p-value")
+    # maxiter (statsmodels :128-134, fdrcorrection_twostage :689-691): read by the two-stage methods only; -1 or
+    # None is m stages, a bool is 0 or 1 stages
+    var maxiter = m
+    if args[5] is not None:
+        maxiter = Int(py=py_call(b.int, args[5]))
+        if maxiter == -1:
+            maxiter = m
     var src = _F64P(unsafe_from_address=ps.address)
-    if not _check_sets(src, m, 1, 1, 0):
+    if m > 0 and not _check_sets(src, m, 1, 1, 0):
         raise Error("ValueError: multipletests: `pvals` must include only numbers between 0 and 1.")
-    var sidak_level = 1.0 - (1.0 - alpha) ** (1.0 / Float64(m))
-    var bonf_level = alpha / Float64(m)
-    # vals: the corrected values, then the p-values in the output's order (the reject test's of bonferroni/sidak)
-    var vals = List[Float64](length=2 * m, fill=0.0)
-    var dst = _F64P(unsafe_from_address=Int(vals.unsafe_ptr()))
+    # statsmodels :194-202: no p-values give empty results and NaN corrected alphas
+    var sidak_level = 1.0 - (1.0 - alpha) ** (1.0 / Float64(m)) if m > 0 else nan[DType.float64]()
+    var bonf_level = alpha / Float64(m) if m > 0 else nan[DType.float64]()
+    # the sorted p-values (statsmodels' argsort; is_sorted takes the input's order as sorted), -0.0 read as +0.0
+    var vals = List[Float64](capacity=m)
+    for i in range(m):  # small-loop(the set's p-values: the gather)
+        vals.append(src[i] + 0.0)
+    var keys = List[Int](capacity=m)
+    var srt = List[Float64](capacity=m)
+    if is_sorted:
+        srt = vals.copy()
+    else:
+        for i in range(m):  # small-loop(the set's p-values: the sort keys, their bits)
+            keys.append(Int(bitcast[DType.int64](vals[i])))
+        sort(keys)
+        for i in range(m):  # small-loop(the set's sorted p-values)
+            srt.append(bitcast[DType.float64](Int64(keys[i])))
     var cm = harmonic(m) if method == ADJ_BY else 1.0
-    padjust_set(src, 1, m, method, cm, dst, 1, is_sorted, returnsorted, dst + m, 1)
-    if not returnsorted:
-        for i in range(m):  # small-loop(the p-values in the input's order: the reject test's operand)
-            dst[m + i] = src[i]
+    var res = multitest_sorted(srt, method, alpha, maxiter, cm, sidak_level, bonf_level)
+    var corrected_words = List[Float64](length=m, fill=0.0)
     var mask = List[UInt8](length=m, fill=0)
-    var positional = method == ADJ_BONFERRONI or method == ADJ_SIDAK
-    var threshold = alpha
-    if method == ADJ_BONFERRONI:
-        threshold = bonf_level
-    elif method == ADJ_SIDAK:
-        threshold = sidak_level
-    for i in range(m):  # small-loop(the hypotheses: the reject mask of one set)
-        var v = dst[m + i] if positional else dst[i]
-        mask[i] = UInt8(1) if v <= threshold else UInt8(0)
+    if is_sorted or returnsorted:
+        for i in range(m):  # small-loop(the set's sorted positions)
+            corrected_words[i] = res.corrected[i]
+            mask[i] = res.reject[i]
+    else:
+        for i in range(m):  # small-loop(the set's p-values: each value's last sorted position, a binary search)
+            var k = Int(bitcast[DType.int64](vals[i]))
+            var lo = 0
+            var hi = m
+            while lo < hi:
+                var mid = (lo + hi) // 2
+                if keys[mid] <= k:
+                    lo = mid + 1
+                else:
+                    hi = mid
+            corrected_words[i] = res.corrected[lo - 1]
+            mask[i] = res.reject[lo - 1]
     mods.released()
     var shape = Python.tuple(m)
-    var corrected = _f64_block(vals, 0, m, shape, mods, context)
+    var corrected = _f64_block(corrected_words, 0, m, shape, mods, context)
     var flat = _py_array(mods.module("array"), "B", mask.unsafe_ptr(), m)
-    var reject = _xc_array(flat, shape, "<u1", "B", context)
+    # statsmodels returns `reject` as a NumPy bool array: a bool view of the mask's bytes when NumPy is installed
+    # (it keeps the store alive), else the uint8 Array (lane api-gaps-tab; the Array type has no bool dtype)
+    # NumPy is looked up among the loaded modules (no import is attempted; an installed NumPy that the caller has
+    # not imported leaves the uint8 Array)
+    var reject = PythonObject(None)
+    var loaded = Python.import_module("sys").modules
+    var numpy = py_call(loaded.get, PythonObject("numpy"))
+    if numpy is not None:
+        reject = py_call(numpy.frombuffer, flat, numpy.bool_)
+    else:
+        reject = _xc_array(flat, shape, "<u1", "B", context)
     _ = ps^
+    _ = len(res.corrected)
     return Python.tuple(reject, corrected, PythonObject(sidak_level), PythonObject(bonf_level))

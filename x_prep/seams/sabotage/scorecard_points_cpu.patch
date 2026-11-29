@@ -1,13 +1,13 @@
 diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
 --- a/x_prep/scorecard.mojo
 +++ b/x_prep/scorecard.mojo
-@@ -983,6 +983,9 @@ def sc_points_unit(j: Int, d: Int, bmax: Int, intercept_based: Bool, reverse: Bo
-                 pts = mul(sgn, c)
-             else:
-                 pts = add(mul(sgn, add(c, div(intercept, fd))), div(offset, fd))
-+                from std.sys import is_defined
-+                comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE scorecard-points-cpu (lane scorecard-1): every bin's points are one point higher, the CPU bindings only
-+                    pts = add(pts, Float32(1))
+@@ -1023,6 +1023,9 @@ def sc_points_unit(j: Int, d: Int, bmax: Int, intercept_based: Bool, reverse: Bo
+         var pts = Float32(0)
+         if _row_present(j, r, bmax, bi):
+             pts = _sc_scaled(mul(coef[j], wbase[4 * r + 1]), method, reverse, intercept, fd, factor, offset)
++            from std.sys import is_defined
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE scorecard-points-cpu (lane scorecard-1): every bin's points are one point higher, the CPU bindings only
++                pts = add(pts, Float32(1))
+             if intercept_based:
+                 pts = sub(pts, low)
              if rounding:
-                 pts = sc_round_half_even(pts)
-         points[j * rows + r] = pts

@@ -83,8 +83,10 @@ def concordance_index_ipcw(survival_train, survival_test, estimate, tau=None, ti
     ``metrics.concordance_index_ipcw``.
 
     Each comparable pair is weighted by ``1 / G(t_i)**2``, with G the Kaplan-Meier estimate of the censoring
-    distribution of `survival_train` (a step that includes a censoring at its time, holding its last value past
-    the largest training time); test subjects at or past `tau` get weight 0 as the earlier subject.
+    distribution of `survival_train` (a step that includes a censoring at its time; at each time the censorings
+    are divided by the subjects at risk less that time's events); test subjects at or past `tau` get weight 0 as
+    the earlier subject. A test event past the largest training time raises ValueError while G is still positive
+    there, as scikit-survival.
 
     Parameters
     ----------

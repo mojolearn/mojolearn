@@ -76,12 +76,24 @@ class TreeExplainer(_TreesEnsembleBase):
         for an ``ImportedTreeModel`` (None uses the covers in its file, and
         raises ``NotImplementedError`` when the file stores none) and for a
         gradient-boosting model that stores leaf weights.
-    feature_perturbation : {"tree_path_dependent", "auto"}, default "tree_path_dependent"
-        Only the path-dependent algorithm is available; ``"interventional"``
-        raises ``NotImplementedError``.
     model_output : {"raw"}, default "raw"
         Only the raw model output is explained; other values raise
         ``NotImplementedError``.
+    feature_perturbation : {"tree_path_dependent", "auto"}, default "tree_path_dependent"
+        Only the path-dependent algorithm is available, so the default is
+        ``"tree_path_dependent"`` (``shap``'s default is ``"auto"``).
+        ``"auto"`` is accepted with ``data=None``, where ``shap`` also runs the
+        path-dependent algorithm; with ``data`` it means ``shap``'s
+        interventional algorithm and raises ``NotImplementedError``, as
+        ``"interventional"`` does.
+    feature_names : list of str or None, default None
+        Kept as the ``feature_names`` attribute.
+    approximate : bool, default False
+        Must be False (Saabas' approximation is not available).
+    link : None or "identity", default None
+        The raw output is explained; other links raise ``NotImplementedError``.
+    linearize_link : bool or None, default None
+        Accepted; it only matters for a non-identity link.
     device : {None, "gpu", "cpu"}, default None
         Where the explanation runs. None uses this installation's device,
         ``"cpu"`` runs on the CPU and ``"gpu"`` requires a GPU installation.
@@ -118,10 +130,12 @@ class TreeExplainer(_TreesEnsembleBase):
 
     _mojolearn_native_public = True
 
-    def __init__(self, model, data=None, *, feature_perturbation="tree_path_dependent",
-                 model_output="raw", numeric_mode=None, device=None):
+    def __init__(self, model, data=None, model_output="raw", feature_perturbation="tree_path_dependent",
+                 feature_names=None, approximate=False, link=None, linearize_link=None, *, numeric_mode=None,
+                 device=None):
         return _TREES(self, _OP.trees_explainer_init,
-                      (model, data, feature_perturbation, model_output, numeric_mode, device), _TREES_CONTEXT)
+                      (model, data, feature_perturbation, model_output, numeric_mode, device, feature_names,
+                       approximate, link, linearize_link), _TREES_CONTEXT)
 
     def close(self):
         """Release the explainer's native resources.
@@ -131,7 +145,7 @@ class TreeExplainer(_TreesEnsembleBase):
         """
         return _TREES(self, _OP.trees_explainer_close, (), _TREES_CONTEXT)
 
-    def shap_values(self, X):
+    def shap_values(self, X, y=None, tree_limit=None, approximate=False, check_additivity=True):
         """SHAP values of the rows of ``X``.
 
         Parameters
@@ -139,6 +153,16 @@ class TreeExplainer(_TreesEnsembleBase):
         X : array of shape (n_samples, n_features)
             Rows to explain, converted to float32. A feature count different from
             ``data`` raises ``ValueError``.
+        y : None, default None
+            Must be None (``shap`` reads it to explain a loss, which is not
+            available).
+        tree_limit : None or -1, default None
+            Every tree is explained; other values raise ``NotImplementedError``.
+        approximate : bool, default False
+            Must be False (Saabas' approximation is not available).
+        check_additivity : bool, default True
+            Accepted; the exact values add up to the model output by
+            construction, so no separate check runs.
 
         Returns
         -------
@@ -146,9 +170,10 @@ class TreeExplainer(_TreesEnsembleBase):
             Shape (n_samples, n_features) for one output, else
             (n_samples, n_features, n_outputs).
         """
-        return _TREES(self, _OP.trees_explainer_values, (X,), _TREES_CONTEXT)
+        return _TREES(self, _OP.trees_explainer_values, (X, y, tree_limit, approximate, check_additivity),
+                      _TREES_CONTEXT)
 
-    def shap_interaction_values(self, X):
+    def shap_interaction_values(self, X, y=None, tree_limit=None):
         """SHAP interaction values of the rows of ``X``.
 
         The ``shap`` package's path-dependent interaction values: entry
@@ -163,6 +188,10 @@ class TreeExplainer(_TreesEnsembleBase):
         X : array of shape (n_samples, n_features)
             Rows to explain, converted to float32. A feature count different
             from ``data`` raises ``ValueError``.
+        y : None, default None
+            Must be None, as in ``shap_values``.
+        tree_limit : None or -1, default None
+            Every tree is explained; other values raise ``NotImplementedError``.
 
         Returns
         -------
@@ -181,7 +210,7 @@ class TreeExplainer(_TreesEnsembleBase):
         >>> phi.shape
         (5, 4, 4)
         """
-        return _TREES(self, _OP.trees_explainer_interactions, (X,), _TREES_CONTEXT)
+        return _TREES(self, _OP.trees_explainer_interactions, (X, y, tree_limit), _TREES_CONTEXT)
 
 
 # KernelExplainer / PermutationExplainer: every operation is one call into the

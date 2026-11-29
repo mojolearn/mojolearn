@@ -141,10 +141,10 @@ def sc_points_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mu
     var chunk = host_predict_chunk(d, tasks)
 
     def features(c: Int) {imm bi, imm bf, imm coef, imm points, imm scale, imm chunk, imm d, imm bmax, imm ibased,
-                          imm reverse, imm rounding, imm intercept}:
+                          imm reverse, imm rounding, imm intercept, imm method}:
         var lo = c * chunk
         for j in range(lo, min(lo + chunk, d)):
-            sc_points_unit(j, d, bmax, ibased, reverse, rounding, intercept, coef, bi, bf, scale, points)
+            sc_points_unit(j, d, bmax, ibased, reverse, rounding, intercept, coef, bi, bf, scale, points, method)
 
     host_parallelize(features, tasks)
 

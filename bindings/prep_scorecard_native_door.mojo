@@ -882,6 +882,14 @@ def _ks_2samp(args: PythonObject, context: PythonObject, b: PythonObject) raises
     """args = (data1, data2, alternative, method, axis, nan_policy, keepdims, the KstestResult class, device)."""
     var fn_name = String("ks_2samp")
     var alt_word = _word(args[2], fn_name, "alternative", "'two-sided', 'less', 'greater'", b)
+    # SciPy _stats_py.py:8047-8048: the first letter, any case, names the alternative
+    var alt_low = alt_word.lower()
+    if alt_low.startswith("t"):
+        alt_word = "two-sided"
+    elif alt_low.startswith("g"):
+        alt_word = "greater"
+    elif alt_low.startswith("l"):
+        alt_word = "less"
     var alternative = SC_KS_TWO_SIDED
     if alt_word == "less":
         alternative = SC_KS_LESS
