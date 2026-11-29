@@ -607,11 +607,6 @@ def xn_ph_cut_request(labels: Int, info: Int, n: Int, c: Int, min_size: Int) -> 
     return XnOpRequest("size_relabel_cut", [labels, info], [n, c, min_size], List[Float64]())
 
 
-def xn_ph_finite_check(status: Int) raises:
-    if status != 0:
-        raise Error("ValueError: Input X contains NaN or infinity.")
-
-
 def xn_ph_edges_check(nnz: Int) raises:
     if nnz == 0:
         raise Error("ValueError: PhenoGraph: the Jaccard graph has no edges (no two neighbor lists overlap)")
