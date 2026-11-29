@@ -565,10 +565,11 @@ def build_jobs(devices, n_seeds):
                 uid = f"{case['id']}.{dev}" + (f".s{s}" if s is not None else "")
                 spec = dict(dataset=case["dataset"], model=case["model"], kwargs=case["kwargs"], device=dev, seed=s)
                 jobs.append(dict(uid=uid, kind="fit", case=case["id"], device=dev, seed=s, spec=spec))
-    for name in sorted(os.listdir(os.path.join(HERE, "ctl"))):
+    import loaders  # the external directory of the published control streams (loaders.CTL)
+    for name in (sorted(os.listdir(loaders.CTL)) if os.path.isdir(loaders.CTL) else []):
         if name.endswith(".ctl"):
             jobs.append(dict(uid="nmtran." + name[:-4], kind="nmtran", device="cpu",
-                             spec=dict(path=os.path.join(HERE, "ctl", name))))
+                             spec=dict(path=os.path.join(loaders.CTL, name))))
     return jobs
 
 

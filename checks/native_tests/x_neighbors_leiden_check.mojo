@@ -10,6 +10,9 @@ x_neighbors image.
     quality_ is the quality of the returned labels (modularity: networkx's formula; CPM: e_c / m - res N_c^2 / 2m)
     the modularity is not below Louvain's on the same graph (random_state 0: Louvain's colouring)
     the CSR entry returns the dense entry's labels and quality bit for bit; until-stable is not below one iteration
+    Significance and Surprise (lane ref-gaps-3): the two triangles with their hand values; on the fixture a valid,
+    connected partition whose quality_ is the float64 oracle's quality of the labels; Surprise's CSR entry equal
+    to its dense entry bit for bit
 
 Input: the Louvain check's `_graph(80)` fixture (checks/native_tests/fixtures/xn_louvain/adjacency-80.f32). The
 oracles' rows and communities run across the host cores.
@@ -17,8 +20,11 @@ oracles' rows and communities run across the host cores.
 from core.host_parallel import host_parallelize
 from core.neighbors_native_driver import XnDriver
 from neighbors.graph_fit_run import LouvainRequest, louvain_fit_run, LeidenRequest, LeidenOutcome, leiden_fit_run
-from neighbors.neighbors_graph_run import XN_LEIDEN_MODULARITY, XN_LEIDEN_CPM, XN_LEIDEN_RBER
+from neighbors.neighbors_graph_run import (
+    XN_LEIDEN_MODULARITY, XN_LEIDEN_CPM, XN_LEIDEN_RBER, XN_LEIDEN_SIGNIFICANCE, XN_LEIDEN_SURPRISE,
+)
 from x_neighbors.native_descriptor_host import xn_native_v1
+from std.math import log
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require, fixture_f32
 
@@ -221,6 +227,142 @@ def test_leiden_rber_is_density_scaled_cpm() raises:
     _ = a^
     _ = rber_labels^
     _ = cpm_labels^
+
+
+def kl64(x: Float64, y: Float64) -> Float64:
+    """The binary Kullback-Leibler divergence of leidenalg's VertexPartition.py:484, each term where its logarithm
+    is finite (the kernel's convention)."""
+    var r = 0.0
+    if x > 0.0 and y > 0.0:
+        r += x * log(x / y)
+    if x < 1.0 and y < 1.0:
+        r += (1.0 - x) * log((1.0 - x) / (1.0 - y))
+    return r
+
+
+def kl_quality(a: List[Float32], labels: List[Int32], n: Int, surprise: Bool) -> Float64:
+    """Lane ref-gaps-3, the oracle in float64: leidenalg's Significance sum_c C(n_c, 2) D(m_c / C(n_c, 2) || p) or
+    Surprise m D(sum_c m_c / m || sum_c C(n_c, 2) / C(n, 2)) of the partition `labels` (VertexPartition.py:465-586),
+    m and m_c each undirected edge once, a self-loop once. Each row's upper-triangle terms run on its own host
+    task."""
+    var row_all = List[Float64](length=n, fill=0)
+    var row_in = List[Float64](length=n, fill=0)
+    var ap = a.unsafe_ptr()
+    var lp = labels.unsafe_ptr()
+    var ra = row_all.unsafe_ptr()
+    var ri = row_in.unsafe_ptr()
+    def row_sums(i: Int) {imm ap, imm lp, imm ra, imm ri, imm n}:
+        var total = Float64(0)
+        var inside = Float64(0)
+        for j in range(i, n):  # the one row's upper triangle with its diagonal
+            var w = Float64(ap[i * n + j])
+            total += w
+            if lp[i] == lp[j]:
+                inside += w
+        ra[i] = total
+        ri[i] = inside
+    host_parallelize(row_sums, n)
+    var m = 0.0
+    var sizes = List[Float64](length=n, fill=0)
+    var weights = List[Float64](length=n, fill=0)
+    for i in range(n):  # small-loop: the per-row sums into the communities
+        m += row_all[i]
+        sizes[Int(labels[i])] += 1.0
+        weights[Int(labels[i])] += row_in[i]
+    var all_pairs = Float64(n) * Float64(n - 1) / 2.0
+    var p = m / all_pairs
+    var sig = 0.0
+    var inside_all = 0.0
+    var pairs_in = 0.0
+    for c in range(n):  # small-loop: one term per community
+        var pc = sizes[c] * (sizes[c] - 1.0) / 2.0
+        inside_all += weights[c]
+        pairs_in += pc
+        if pc > 0.0:
+            sig += pc * kl64(weights[c] / pc, p)
+    _ = row_all^
+    _ = row_in^
+    if surprise:
+        return m * kl64(inside_all / m, pairs_in / all_pairs)
+    return sig
+
+
+def test_leiden_kl_two_triangles() raises:
+    """Lane ref-gaps-3: Significance and Surprise split two triangles joined by one edge into the triangles, with
+    the hand values 6 ln(15/7) and 7 D(6/7 || 6/15) (n = 6, m = 7)."""
+    var n = 6
+    var a = List[Float32](length=n * n, fill=0)
+    var edges: List[Int] = [0, 1, 0, 2, 1, 2, 3, 4, 3, 5, 4, 5, 2, 3]
+    for e in range(7):  # small-loop: the seven edges, both directions
+        a[edges[2 * e] * n + edges[2 * e + 1]] = 1.0
+        a[edges[2 * e + 1] * n + edges[2 * e]] = 1.0
+    for which in range(2):  # small-loop: the two qualities
+        var quality_word = XN_LEIDEN_SIGNIFICANCE if which == 0 else XN_LEIDEN_SURPRISE
+        var labels = List[Int32](length=n, fill=-1)
+        var got = leiden_dense(a, labels, n, -1, quality_word, 0, 1.0)
+        var what = String("Significance") if which == 0 else String("Surprise")
+        require(got.communities == 2, what + " two triangles: " + String(got.communities) + " communities")
+        for i in range(n):  # small-loop: the expected labels
+            require(Int(labels[i]) == (0 if i < 3 else 1), what + " two triangles: node " + String(i) + " in "
+                    + String(labels[i]))
+        var expected = 7.0 * kl64(6.0 / 7.0, 6.0 / 15.0)
+        if which == 0:
+            expected = 6.0 * log(Float64(15.0) / Float64(7.0))
+        require(abs(got.quality - expected) < 1e-4 * expected, what + " two triangles: quality_ "
+                + String(got.quality) + ", expected " + String(expected))
+        _ = labels^
+    _ = a^
+
+
+def test_leiden_kl_quality_of_labels() raises:
+    """Lane ref-gaps-3: on the 80-node fixture (unweighted for Significance, weighted for Surprise) the partition
+    is valid and connected and quality_ is the oracle's quality of the returned labels (float32 kernel against
+    the float64 oracle); the CSR entry returns the dense entry's labels and quality bit for bit."""
+    var n = 80
+    var a = fixture_f32(XN_LOUVAIN_DIR + "adjacency-80.f32", n * n)
+    var u = List[Float32](length=n * n, fill=0)
+    for i in range(n * n):  # small-loop: the unweighted copy (every stored edge at weight 1)
+        if a[i] != Float32(0):
+            u[i] = 1.0
+    var sig_labels = List[Int32](length=n, fill=-1)
+    var sig = leiden_dense(u, sig_labels, n, -1, XN_LEIDEN_SIGNIFICANCE, 0, 1.0)
+    check_partition(u, sig_labels, n, sig.communities, "Leiden Significance")
+    var q_sig = kl_quality(u, sig_labels, n, False)
+    require(abs(q_sig - sig.quality) < 1e-3 * max(1.0, abs(q_sig)), "Significance quality_ " + String(sig.quality)
+            + " differs from the labels' " + String(q_sig))
+    require(sig.quality > 0.0, "Significance found no structure")
+    var sur_labels = List[Int32](length=n, fill=-1)
+    var sur = leiden_dense(a, sur_labels, n, -1, XN_LEIDEN_SURPRISE, 3, 1.0)
+    check_partition(a, sur_labels, n, sur.communities, "Leiden Surprise")
+    var q_sur = kl_quality(a, sur_labels, n, True)
+    require(abs(q_sur - sur.quality) < 1e-3 * max(1.0, abs(q_sur)), "Surprise quality_ " + String(sur.quality)
+            + " differs from the labels' " + String(q_sur))
+    require(sur.quality > 0.0, "Surprise found no structure")
+    var indptr = List[Int32](length=n + 1, fill=0)
+    var indices = List[Int32]()
+    var vals = List[Float32]()
+    for i in range(n):  # small-loop: the CSR rows of the 80-node fixture
+        for j in range(n):
+            if a[i * n + j] != Float32(0):
+                indices.append(Int32(j))
+                vals.append(a[i * n + j])
+        indptr[i + 1] = Int32(len(indices))
+    var csr_labels = List[Int32](length=n, fill=-1)
+    var got_csr = leiden_fit_run(XnDriver(xn_native_v1), LeidenRequest(True, Int(indptr.unsafe_ptr()),
+        Int(indices.unsafe_ptr()), Int(vals.unsafe_ptr()), len(indices), 0, Int(csr_labels.unsafe_ptr()), n, -1,
+        XN_LEIDEN_SURPRISE, 3, 1.0))
+    require(got_csr.quality == sur.quality, "Surprise CSR quality_ " + String(got_csr.quality) + " is not the dense "
+            + String(sur.quality))
+    for i in range(n):  # small-loop: the same labels
+        require(csr_labels[i] == sur_labels[i], "Surprise CSR label " + String(i) + " differs from the dense entry's")
+    _ = a^
+    _ = u^
+    _ = sig_labels^
+    _ = sur_labels^
+    _ = indptr^
+    _ = indices^
+    _ = vals^
+    _ = csr_labels^
 
 
 def main() raises:

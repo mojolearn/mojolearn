@@ -552,12 +552,15 @@ FUNCTIONS = (
             Seed of the order of the moves.
         n_iterations : int, default -1
             Number of iterations; a negative value runs until the partition stops improving.
-        objective_function : {"modularity", "CPM"}, default "modularity"
-            The quality optimized (the ``objective_function`` of Scanpy's ``flavor='igraph'``).
+        objective_function : {"modularity", "CPM", "RBER", "Significance", "Surprise"}, default "modularity"
+            The quality optimized (the ``objective_function`` of Scanpy's ``flavor='igraph'``, and the
+            names :class:`mojolearn.Leiden` takes). Significance and Surprise take ``resolution`` None or 1,
+            and Significance needs ``use_weights=False``.
         partition_type : str or None, default None
             Scanpy's leidenalg partition type: ``'RBConfigurationVertexPartition'`` or
-            ``'ModularityVertexPartition'`` (modularity) or ``'CPMVertexPartition'``; give it or
-            ``objective_function``, not both.
+            ``'ModularityVertexPartition'`` (modularity), ``'CPMVertexPartition'``,
+            ``'RBERVertexPartition'``, ``'SignificanceVertexPartition'`` or
+            ``'SurpriseVertexPartition'``; give it or ``objective_function``, not both.
         flavor : {None, "leidenalg", "igraph"}, default None
             Scanpy's backend name; both run this package's Leiden on the same graph. ``'igraph'``
             refuses a ``partition_type`` and ``directed=True``, as Scanpy's.

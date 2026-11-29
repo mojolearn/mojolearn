@@ -1,0 +1,12 @@
+--- a/x_neighbors/graph_par.mojo	2026-11-29 12:00:00
++++ b/x_neighbors/graph_par.mojo	2026-11-29 12:00:00
+@@ -1809,7 +1809,8 @@
+     var r = Float32(0)
+     if x > Float32(0) and y > Float32(0):
+         r = ftz(identical_mul(x, ftz(identical_log(ftz(identical_div(x, y))))))
+-    if x < Float32(1) and y < Float32(1):
++    # SABOTAGE (coverage-x_neighbors-leiden-kl): the (1 - x) term of D(x || y) is dropped
++    if x < Float32(1) and y < Float32(0):
+         var x1 = _sub(Float32(1), x)
+         var y1 = _sub(Float32(1), y)
+         r = _add(r, ftz(identical_mul(x1, ftz(identical_log(ftz(identical_div(x1, y1)))))))

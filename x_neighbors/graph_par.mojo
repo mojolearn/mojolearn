@@ -122,7 +122,7 @@ size and labels those of min_cluster_size members or fewer -1 (phenograph cluste
 
 from std.atomic import Atomic
 from std.memory import bitcast
-from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
+from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_log
 from checks.numerics import identical_sqrt
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_APPLE
 from core.soft_f64 import sf64_from_int, sf64_to_f32
@@ -369,7 +369,23 @@ comptime PH_CUT = 81
 # lane spatial-3 (2026-11-29): the shared-neighbor merge with the cosine weight (spatial_neighbors'
 # transform='cosine'), after every older id
 comptime SN_ROW_COS = 82
-comptime GP_NST = 83
+# lane ref-gaps-3 (2026-11-29): leidenalg's SignificanceVertexPartition and SurpriseVertexPartition (the binary
+# Kullback-Leibler qualities, module note "Leiden"): their own move, apply, quality and refinement items. After
+# every older id (SN_ROW_COS included; merge-wave-12 moved them from 82..93 to 83..94), so the launch chains of
+# `run` cost the older stages nothing; only the KL drivers launch them.
+comptime LD_KMOVE = 83
+comptime LD_KAPPLY = 84
+comptime LD_KS2 = 85
+comptime LD_KQV = 86
+comptime LD_KGZ = 87
+comptime LD_KMZ = 88
+comptime LD_KMADD = 89
+comptime LD_KS2ALL = 90
+comptime LD_KRINIT = 91
+comptime LD_KREFINE = 92
+comptime LD_KRAPPLY = 93
+comptime LD_KRS2 = 94
+comptime GP_NST = 95
 
 comptime SN_W_JACCARD = 0
 """`sn_row_item`'s weight: Seurat's Jaccard index s / (|N(t)| + |N(j)| - s)."""
@@ -803,7 +819,11 @@ comptime L_SZN = 44
 comptime L_BEST = 45
 comptime L_KIN = 46
 comptime L_KUS = 47
-comptime L_NSLOT = 48
+comptime L_MLO = 48
+comptime L_MHI = 49
+comptime L_GLO = 50
+comptime L_GHI = 51
+comptime L_NSLOT = 52
 """L_TLO/L_THI: a community's fixed-point total as the low and high int32
 words of an int64 (module note); L_SLO/L_SHI their copy at a sweep's
 start; L_PREV a node's community before the colour's move.
@@ -816,7 +836,19 @@ refinement move, L_PSAVE a node's renumbered community, L_PNEXT the
 community of an aggregate node, L_SZ / L_SZN the node sizes (original
 nodes held) of this level and the next, L_BEST the accepted labels of the
 last iteration; int64 slots L_KIN (a node's fixed-point edge weight to the
-rest of its community) and L_KUS (to the refined community it joined)."""
+rest of its community) and L_KUS (to the refined community it joined).
+Significance and Surprise only (lane ref-gaps-3; allocated with Leiden's
+slots, written only by the KL items): L_MLO/L_MHI a community's fixed-point
+internal edge weight M_c (two-word int64, as the totals: each internal edge
+once, a self-loop once), L_GLO/L_GHI four two-word int64 globals: [0] the
+fixed-point internal weight of the whole partition, [1] twice its pair count
+sum_c N_c (N_c - 1), [2] and [3] the same of the refined partition. The KL
+items also use int64 scratch the other Leiden items leave free while they
+run: L_KIN / L_KUS (a mover's fixed-point edge weight to its old / new
+community, self-loop included), L_KA / L_KB (the sizes of those communities at
+the colour's start; the sort-key slots, idle between the colouring and the
+aggregation), and in the refinement L_RXLO/L_RXHI as the refined communities'
+internal weight (the well-connectedness weights are not used there)."""
 comptime LD_MOD = 0
 comptime LD_CPM = 1
 """The quality word of every Leiden stage (GA.n7; 0 on every Louvain stage,
@@ -826,6 +858,15 @@ Potts Model (igraph `community_leiden(objective_function="CPM")`)."""
 #: leidenalg's RBERVertexPartition (lane ref-gaps-1): never a stage's word;
 #: `_ld_run` runs it as LD_CPM with the density-scaled resolution.
 comptime LD_RBER = 2
+#: leidenalg's SignificanceVertexPartition and SurpriseVertexPartition (lane ref-gaps-3; VertexPartition.py:465-625):
+#: stage words of their own items (n7), node weights are sizes, no resolution.
+comptime LD_SIG = 3
+comptime LD_SUR = 4
+comptime LD_KL_MAX_N = 1 << 26
+"""Nodes at most for Significance and Surprise: every pair count N (N - 1)
+(at most n^2) stays below 2^52, exact in double and in the Apple column's
+software binary64 before its one rounding to float32 (a bound from the
+integer widths, not from any dataset)."""
 comptime LD_MAX_ITER = 100
 """Leiden iterations at most when n_iterations is negative ("until
 stable": each accepted iteration must raise the quality)."""
@@ -1041,10 +1082,12 @@ def _lv_deg[LD: Bool](t: Int, g: GA):
     CPM quality (n7 == LD_CPM): the node weight is its size (the original
     nodes it holds, slot SZ) instead of its degree. LD = False (Louvain's
     LV_DEG) is the release body: no quality word read (lane
-    zero-cost-existing-1, 2026-11-28)."""
+    zero-cost-existing-1, 2026-11-28). Significance and Surprise (lane
+    ref-gaps-3, n7 LD_SIG / LD_SUR) weigh nodes by size too: the test is
+    "not modularity", one compare as before."""
     var dg: Float32
     comptime if LD:
-        if g.n7 == LD_CPM:
+        if g.n7 != LD_MOD:
             dg = Float32(Int(_is(g, L_SZ).unsafe_load(t)))
         else:
             dg = _lv_deg_sum(t, g)
@@ -1730,6 +1773,417 @@ def _ld_labp(t: Int, g: GA):
     lab.unsafe_store(t, _is(g, L_PSAVE).unsafe_load(Int(lab.unsafe_load(t))))
 
 
+# ------------------------------------------------------------------ Leiden: Significance and Surprise
+# Lane ref-gaps-3 (2026-11-29). leidenalg 0.12.0 VertexPartition.py:465-500 (Surprise) and :553-586
+# (Significance):
+#   Surprise      Q = m D(q || <q>),  q = sum_c m_c / m,  <q> = sum_c C(n_c, 2) / C(n, 2)
+#   Significance  Q = sum_c C(n_c, 2) D(p_c || p),  p_c = m_c / C(n_c, 2),  p = m / C(n, 2)
+#   D(x || y) = x ln(x / y) + (1 - x) ln((1 - x) / (1 - y)), the binary Kullback-Leibler divergence,
+# with m the edge weight (each undirected edge once, a self-loop once), m_c the weight inside community c, n_c its
+# size (original nodes held) and C(k, 2) = k (k - 1) / 2: python_partition_interface.cpp:3-11 builds both graphs
+# with correct_self_loops = false, so a community of k nodes has C(k, 2) possible edges. Significance takes no
+# weights (:211-238 builds its graph without them). Neither takes a resolution.
+# Every quantity a gain reads is an integer: sizes, pair counts and the fixed-point internal weights (the
+# totals' scale 2^s, module note), updated by the order-independent two-word atomics after each colour; floats
+# appear only in D's logarithms (identical_log), so a gain is the same float32 on every column. A move's gain is
+# the exact quality difference of the move under the colour's start values (the colour's other movers are not
+# neighbours, as in the modularity move); the pair-count sum of Surprise is kept exact across simultaneous movers
+# (`_ld_kl_s2`). The refinement merges a singleton into the refined community inside its community of the largest
+# strictly positive quality gain of the refined partition, without the resolution-based well-connectedness test
+# (these qualities have no resolution).
+@always_inline
+def _ld_i2f(v: Int64) -> Float32:
+    """A non-negative int64 below 2^53 as float32: exact in double, rounded once (`_lv_q2f`'s conversions without
+    the scale; the Apple column in software binary64)."""
+    comptime if TARGET_COLUMN == COLUMN_APPLE:
+        return sf64_to_f32(sf64_from_int(Int(v)))
+    else:
+        return v.cast[DType.float64]().cast[DType.float32]()
+
+
+@always_inline
+def _ld_pairs(k: Int64) -> Int64:
+    """C(k, 2) for k >= 0."""
+    return k * (k - Int64(1)) // Int64(2) if k > Int64(1) else Int64(0)
+
+
+@always_inline
+def _ld_size(g: GA, slo: Int, shi: Int, c: Int) -> Int64:
+    """A size total (node weights are integer sizes, quantized exactly) as its integer: the fixed point >> s."""
+    return _lv_tot_s(g, slo, shi, c) >> Int64(g.n6)
+
+
+@always_inline
+def _ld_kl(x: Float32, y: Float32) -> Float32:
+    """D(x || y), each term only where its logarithm is finite (x > 0 and y > 0; x < 1 and y < 1), so an empty or
+    a complete community contributes its one defined term."""
+    var r = Float32(0)
+    if x > Float32(0) and y > Float32(0):
+        r = ftz(identical_mul(x, ftz(identical_log(ftz(identical_div(x, y))))))
+    if x < Float32(1) and y < Float32(1):
+        var x1 = _sub(Float32(1), x)
+        var y1 = _sub(Float32(1), y)
+        r = _add(r, ftz(identical_mul(x1, ftz(identical_log(ftz(identical_div(x1, y1)))))))
+    return r
+
+
+@always_inline
+def _ld_sig_term(mq: Int64, k: Int64, g: GA) -> Float32:
+    """Significance's term of one community of k nodes and fixed-point internal weight mq: C(k, 2) D(m_c /
+    C(k, 2) || p), p the graph's density (x0); 0 when C(k, 2) is 0."""
+    var pc = _ld_pairs(k)
+    if pc <= Int64(0):
+        return Float32(0)
+    var pf = _ld_i2f(pc)
+    var mf = _lv_q2f(mq, g)
+    return ftz(identical_mul(pf, _ld_kl(ftz(identical_div(mf, pf)), g.x0)))
+
+
+@always_inline
+def _ld_sur_q(mq: Int64, s2x2: Int64, m: Float32, g: GA) -> Float32:
+    """Surprise of a partition of fixed-point internal weight mq and pair-count sum s2x2 / 2: m D(mq / m ||
+    (s2x2 / 2) / C(n, 2)), C(n, 2) in x1."""
+    var qf = ftz(identical_div(_lv_q2f(mq, g), m))
+    var eq = Float32(0)
+    if g.x1 > Float32(0):
+        eq = ftz(identical_div(_ld_i2f(s2x2), ftz(identical_mul(Float32(2), g.x1))))
+    return ftz(identical_mul(m, _ld_kl(qf, eq)))
+
+
+@always_inline
+def _ld_self_q(t: Int, g: GA) -> Int64:
+    """Node t's fixed-point self-loop weight on graph n3 (its diagonal entry; columns are strictly ascending, so
+    there is at most one)."""
+    var ip = _gip(g, g.n3)
+    var col = _gcol(g, g.n3)
+    var val = _gval(g, g.n3)
+    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
+        if Int(col.unsafe_load(e)) == t:
+            return _lv_dq(val.unsafe_load(e), g)
+    return Int64(0)
+
+
+@always_inline
+def ld_kl_move_item(t: Int, g: GA):
+    """One node of the current colour moves under Significance or Surprise (n7; `lv_move_item`'s arguments: n0
+    nodes, n1 the colour's first position in ORD, n3 the graph; m in FV[0], p in x0, C(n, 2) in x1). Candidates
+    and their edge weights as `lv_move_item` (heap-sorted (community, column) keys, ascending ids); each weight is
+    taken in fixed point, so a community's k_u,c is an exact integer. The gain is the quality after the move
+    minus before, from the colour's start values: Significance the four community terms of the two communities,
+    Surprise the whole quality with the moved internal weight and pair count. A strictly larger gain moves (equal
+    gains: the smallest id). A mover writes comm[u], IC[0] = 1, KIN[u] / KUS[u] (its weight to the old / new
+    community, self-loop included: the internal weights' updates) and KA[u] / KB[u] (their sizes at the colour's
+    start: `_ld_kl_s2`); every node of the colour writes PREV[u]."""
+    var nn = g.n0
+    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(nn))
+    var ip = _gip(g, g.n3)
+    var col = _gcol(g, g.n3)
+    var val = _gval(g, g.n3)
+    var comm = _is(g, L_COMM)
+    var ek = _ls(g, L_EK)
+    var cu = Int(comm.unsafe_load(u))
+    _is(g, L_PREV).unsafe_store(u, Int32(cu))
+    var lo = Int(ip.unsafe_load(u))
+    var d = Int(ip.unsafe_load(u + 1)) - lo
+    var cnt = 0
+    var wq = Int64(0)
+    for j in range(d):
+        var v = Int(col.unsafe_load(lo + j))
+        var w = val.unsafe_load(lo + j)
+        if v == u:
+            wq = _lv_dq(w, g)
+        elif w != Float32(0):
+            ek.unsafe_store(lo + cnt, Int64(comm.unsafe_load(v)) * Int64(d) + Int64(j))
+            cnt += 1
+    if cnt == 0:
+        return
+    _heap_sort(ek, lo, cnt)
+    var d64 = Int64(d)
+    var nu = Int64(_is(g, L_SZ).unsafe_load(u))
+    var na = _ld_size(g, L_TLO, L_THI, cu)
+    var ma = _lv_tot_s(g, L_MLO, L_MHI, cu)
+    var kqa = Int64(0)
+    for r in range(cnt):
+        var key = ek.unsafe_load(lo + r)
+        if key // d64 == Int64(cu):
+            kqa += _lv_dq(val.unsafe_load(lo + Int(key % d64)), g)
+    var sur = g.n7 == LD_SUR
+    var m = _fs(g, L_FV).unsafe_load(0)
+    # the old community's change (Significance) or the quality now (Surprise): once per mover
+    var base = Float32(0)
+    var mint = Int64(0)
+    var s2 = Int64(0)
+    if sur:
+        mint = _lv_tot_s(g, L_GLO, L_GHI, 0)
+        s2 = _lv_tot_s(g, L_GLO, L_GHI, 1)
+        base = _ld_sur_q(mint, s2, m, g)
+    else:
+        base = _sub(_ld_sig_term(ma - kqa - wq, na - nu, g), _ld_sig_term(ma, na, g))
+    var two = Int64(2)
+    var da = two * (_ld_pairs(na - nu) - _ld_pairs(na))
+    var best = cu
+    var best_gain = Float32(0)
+    var best_kq = Int64(0)
+    var best_n = Int64(0)
+    var r = 0
+    while r < cnt:
+        var c = Int(ek.unsafe_load(lo + r) // d64)
+        var kq = Int64(0)
+        while r < cnt and ek.unsafe_load(lo + r) // d64 == Int64(c):
+            kq += _lv_dq(val.unsafe_load(lo + Int(ek.unsafe_load(lo + r) % d64)), g)
+            r += 1
+        if c == cu or kq == Int64(0):
+            continue
+        var nc = _ld_size(g, L_TLO, L_THI, c)
+        var gain: Float32
+        if sur:
+            var s2n = s2 + da + two * (_ld_pairs(nc + nu) - _ld_pairs(nc))
+            gain = _sub(_ld_sur_q(mint + kq - kqa, s2n, m, g), base)
+        else:
+            var mc = _lv_tot_s(g, L_MLO, L_MHI, c)
+            gain = _add(base, _sub(_ld_sig_term(mc + kq + wq, nc + nu, g), _ld_sig_term(mc, nc, g)))
+        if gain > best_gain:
+            best_gain = gain
+            best = c
+            best_kq = kq
+            best_n = nc
+    if best != cu:
+        comm.unsafe_store(u, Int32(best))
+        _is(g, L_IC).unsafe_store(0, Int32(1))
+        _ls(g, L_KIN).unsafe_store(u, kqa + wq)
+        _ls(g, L_KUS).unsafe_store(u, best_kq + wq)
+        _ls(g, L_KA).unsafe_store(u, na)
+        _ls(g, L_KB).unsafe_store(u, best_n)
+
+
+@always_inline
+def _ld_kl_apply(t: Int, g: GA):
+    """The totals after a colour's KL moves (`_lv_apply`'s items): the size totals as `_lv_apply`, then the
+    mover's weight leaves its old community's internal weight and joins its new one's, and (Surprise) the
+    partition's internal weight changes by k_u,new - k_u,old (the movers of a colour share no edge, so these
+    sums are exact). Order-independent two-word atomics."""
+    _lv_apply(t, g)
+    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(g.n0))
+    var cu = Int(_is(g, L_COMM).unsafe_load(u))
+    var pu = Int(_is(g, L_PREV).unsafe_load(u))
+    if cu == pu:
+        return
+    var kin = _ls(g, L_KIN).unsafe_load(u)
+    var kus = _ls(g, L_KUS).unsafe_load(u)
+    _lv_tadd_s(g, L_MLO, L_MHI, pu, -kin)
+    _lv_tadd_s(g, L_MLO, L_MHI, cu, kus)
+    if g.n7 == LD_SUR:
+        _lv_tadd_s(g, L_GLO, L_GHI, 0, kus - kin)
+
+
+@always_inline
+def _ld_kl_s2(t: Int, g: GA):
+    """Surprise: the pair-count sum after a colour's moves (`_lv_apply`'s items, after the apply launch). A
+    community c whose size moves from N to N + D, D = sum_i d_i over its movers (d_i = +n_i joining, -n_i
+    leaving), gains 2 (C(N + D, 2) - C(N, 2)) = D (2N + D - 1) = sum_i d_i (N + (N + D) - 1): every mover adds
+    d_i (start size + new size - 1) for its old and its new community (start sizes from the move, KA / KB; new
+    sizes from the applied totals), so the sum is exact however many movers share a community."""
+    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(g.n0))
+    var cu = Int(_is(g, L_COMM).unsafe_load(u))
+    var pu = Int(_is(g, L_PREV).unsafe_load(u))
+    if cu == pu:
+        return
+    var nu = Int64(_is(g, L_SZ).unsafe_load(u))
+    var na_new = _ld_size(g, L_TLO, L_THI, pu)
+    var nb_new = _ld_size(g, L_TLO, L_THI, cu)
+    var one = Int64(1)
+    var d = nu * (_ls(g, L_KB).unsafe_load(u) + nb_new - one) - nu * (_ls(g, L_KA).unsafe_load(u) + na_new - one)
+    _lv_tadd_s(g, L_GLO, L_GHI, 1, d)
+
+
+@always_inline
+def _ld_kl_qv(t: Int, g: GA):
+    """Index t's share of the quality on graph n3 (its blocked fold is the quality, as `_lv_qv`'s): Significance
+    community t's term; Surprise the whole quality at index 0 (from the globals) and 0 elsewhere."""
+    if g.n7 == LD_SUR:
+        var v = Float32(0)
+        if t == 0:
+            v = _ld_sur_q(_lv_tot_s(g, L_GLO, L_GHI, 0), _lv_tot_s(g, L_GLO, L_GHI, 1),
+                          _fs(g, L_FV).unsafe_load(0), g)
+        _fs(g, L_VQ).unsafe_store(t, v)
+        return
+    _fs(g, L_VQ).unsafe_store(t, _ld_sig_term(_lv_tot_s(g, L_MLO, L_MHI, t), _ld_size(g, L_TLO, L_THI, t), g))
+
+
+@always_inline
+def _ld_kl_gz(t: Int, g: GA):
+    """Globals n1 and n1 + 1 = 0 (ONE item)."""
+    _lv_tset_s(g, L_GLO, L_GHI, g.n1, Int64(0))
+    _lv_tset_s(g, L_GLO, L_GHI, g.n1 + 1, Int64(0))
+
+
+@always_inline
+def _ld_kl_mz(t: Int, g: GA):
+    """Community t's internal weight = 0."""
+    _lv_tset_s(g, L_MLO, L_MHI, t, Int64(0))
+
+
+@always_inline
+def _ld_kl_madd(t: Int, g: GA):
+    """Node t's share of its community's internal weight on graph n3 (after `_ld_kl_mz`): its self-loop and its
+    edges to larger ids in its community, each in fixed point, added to M[comm[t]] and to the partition's
+    internal weight (global 0) with the two-word atomics: each internal edge once, order-independent."""
+    var ip = _gip(g, g.n3)
+    var col = _gcol(g, g.n3)
+    var val = _gval(g, g.n3)
+    var comm = _is(g, L_COMM)
+    var cu = Int(comm.unsafe_load(t))
+    var s = Int64(0)
+    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
+        var v = Int(col.unsafe_load(e))
+        var w = val.unsafe_load(e)
+        if w != Float32(0) and (v == t or (v > t and Int(comm.unsafe_load(v)) == cu)):
+            s += _lv_dq(w, g)
+    if s != Int64(0):
+        _lv_tadd_s(g, L_MLO, L_MHI, cu, s)
+        _lv_tadd_s(g, L_GLO, L_GHI, 0, s)
+
+
+@always_inline
+def _ld_kl_s2all(t: Int, g: GA):
+    """Community t's pair count, twice, added to global 1 (after `_ld_kl_gz`; the size totals current)."""
+    var k = _ld_size(g, L_TLO, L_THI, t)
+    if k > Int64(1):
+        _lv_tadd_s(g, L_GLO, L_GHI, 1, k * (k - Int64(1)))
+
+
+@always_inline
+def _ld_kl_rinit(t: Int, g: GA):
+    """The KL refinement's start for node t of graph n3 (after `_ld_kl_gz` of globals 2 and 3): a singleton
+    refined community (ref = t, not joined) with its size total and its self-loop as its internal weight (RX
+    slots), KIN = the self-loop, KUS = 0; Surprise adds the singleton's internal weight and pair count to the
+    refined partition's globals."""
+    var wq = _ld_self_q(t, g)
+    _is(g, L_REF).unsafe_store(t, Int32(t))
+    _is(g, L_JOIN).unsafe_store(t, Int32(0))
+    _ls(g, L_KIN).unsafe_store(t, wq)
+    _ls(g, L_KUS).unsafe_store(t, Int64(0))
+    _lv_tset_s(g, L_RTLO, L_RTHI, t, _lv_dq(_fs(g, L_DEG).unsafe_load(t), g))
+    _lv_tset_s(g, L_RXLO, L_RXHI, t, wq)
+    if g.n7 == LD_SUR:
+        var k = Int64(_is(g, L_SZ).unsafe_load(t))
+        if wq != Int64(0):
+            _lv_tadd_s(g, L_GLO, L_GHI, 2, wq)
+        if k > Int64(1):
+            _lv_tadd_s(g, L_GLO, L_GHI, 3, k * (k - Int64(1)))
+
+
+@always_inline
+def ld_kl_refine_item(t: Int, g: GA):
+    """One node of the current colour in the KL refinement (`ld_refine_item`'s arguments and candidates: a node
+    still a singleton, nobody joined, looks at its neighbours' refined communities inside its community). The
+    gain is the refined partition's quality after the merge minus before (Significance: S's term after, minus S's
+    and the singleton's terms; Surprise: the refined globals with the merge), each k_u,S in fixed point; a
+    strictly positive gain merges (equal gains: the smallest refined id). Writes ref[u], RPREV[u], KUS[u] (k_u,S),
+    KA[u] (S's size at the colour's start) and JOIN[S] = 1."""
+    var nn = g.n0
+    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(nn))
+    var refd = _is(g, L_REF)
+    var ru = Int(refd.unsafe_load(u))
+    _is(g, L_RPREV).unsafe_store(u, Int32(ru))
+    if ru != u or Int(_is(g, L_JOIN).unsafe_load(u)) != 0:
+        return
+    var comm = _is(g, L_COMM)
+    var cu = Int(comm.unsafe_load(u))
+    var ip = _gip(g, g.n3)
+    var col = _gcol(g, g.n3)
+    var val = _gval(g, g.n3)
+    var ek = _ls(g, L_EK)
+    var lo = Int(ip.unsafe_load(u))
+    var d = Int(ip.unsafe_load(u + 1)) - lo
+    var cnt = 0
+    for j in range(d):
+        var v = Int(col.unsafe_load(lo + j))
+        if v != u and val.unsafe_load(lo + j) != Float32(0) and Int(comm.unsafe_load(v)) == cu:
+            ek.unsafe_store(lo + cnt, Int64(refd.unsafe_load(v)) * Int64(d) + Int64(j))
+            cnt += 1
+    if cnt == 0:
+        return
+    _heap_sort(ek, lo, cnt)
+    var d64 = Int64(d)
+    var nu = Int64(_is(g, L_SZ).unsafe_load(u))
+    var wq = _ls(g, L_KIN).unsafe_load(u)
+    var sur = g.n7 == LD_SUR
+    var m = _fs(g, L_FV).unsafe_load(0)
+    var two = Int64(2)
+    var base = Float32(0)
+    var mint = Int64(0)
+    var s2 = Int64(0)
+    if sur:
+        mint = _lv_tot_s(g, L_GLO, L_GHI, 2)
+        s2 = _lv_tot_s(g, L_GLO, L_GHI, 3)
+        base = _ld_sur_q(mint, s2, m, g)
+    else:
+        base = _ld_sig_term(wq, nu, g)
+    var best = u
+    var best_gain = Float32(0)
+    var best_kq = Int64(0)
+    var best_n = Int64(0)
+    var r = 0
+    while r < cnt:
+        var c = Int(ek.unsafe_load(lo + r) // d64)
+        var kq = Int64(0)
+        while r < cnt and ek.unsafe_load(lo + r) // d64 == Int64(c):
+            kq += _lv_dq(val.unsafe_load(lo + Int(ek.unsafe_load(lo + r) % d64)), g)
+            r += 1
+        if kq == Int64(0):
+            continue
+        var ns = _ld_size(g, L_RTLO, L_RTHI, c)
+        var gain: Float32
+        if sur:
+            var s2n = s2 + two * (_ld_pairs(ns + nu) - _ld_pairs(ns) - _ld_pairs(nu))
+            gain = _sub(_ld_sur_q(mint + kq, s2n, m, g), base)
+        else:
+            var ms = _lv_tot_s(g, L_RXLO, L_RXHI, c)
+            gain = _sub(_sub(_ld_sig_term(ms + kq + wq, ns + nu, g), _ld_sig_term(ms, ns, g)), base)
+        if gain > best_gain:
+            best_gain = gain
+            best = c
+            best_kq = kq
+            best_n = ns
+    if best != u:
+        refd.unsafe_store(u, Int32(best))
+        _ls(g, L_KUS).unsafe_store(u, best_kq)
+        _ls(g, L_KA).unsafe_store(u, best_n)
+        _is(g, L_JOIN).unsafe_store(best, Int32(1))
+
+
+@always_inline
+def _ld_kl_rapply(t: Int, g: GA):
+    """The refined totals after a colour's KL merges (`ld_refine_item`'s items): S's size total gains the node's
+    size, S's internal weight its self-loop and k_u,S, and (Surprise) the refined partition's internal weight
+    k_u,S. Order-independent two-word atomics."""
+    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(g.n0))
+    var s = Int(_is(g, L_REF).unsafe_load(u))
+    if s == Int(_is(g, L_RPREV).unsafe_load(u)):
+        return
+    var kus = _ls(g, L_KUS).unsafe_load(u)
+    _lv_tadd_s(g, L_RTLO, L_RTHI, s, _lv_dq(_fs(g, L_DEG).unsafe_load(u), g))
+    _lv_tadd_s(g, L_RXLO, L_RXHI, s, kus + _ls(g, L_KIN).unsafe_load(u))
+    if g.n7 == LD_SUR:
+        _lv_tadd_s(g, L_GLO, L_GHI, 2, kus)
+
+
+@always_inline
+def _ld_kl_rs2(t: Int, g: GA):
+    """Surprise: the refined pair-count sum after a colour's merges (after `_ld_kl_rapply`'s launch), exact as
+    `_ld_kl_s2`: the merged node adds n_u (S's start size + S's new size - 1) for S and -n_u (n_u + 0 - 1) for
+    its singleton, which no node of the colour joins (a singleton is a candidate only of its neighbours)."""
+    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(g.n0))
+    var s = Int(_is(g, L_REF).unsafe_load(u))
+    if s == Int(_is(g, L_RPREV).unsafe_load(u)):
+        return
+    var nu = Int64(_is(g, L_SZ).unsafe_load(u))
+    var one = Int64(1)
+    var d = nu * (_ls(g, L_KA).unsafe_load(u) + _ld_size(g, L_RTLO, L_RTHI, s) - one) - nu * (nu - one)
+    _lv_tadd_s(g, L_GLO, L_GHI, 3, d)
+
+
 # ------------------------------------------------------------------ shared-nearest-neighbor graph
 # (lane sc-graph-1, 2026-11-28; Seurat `FindNeighbors` / `ComputeSNN`). The
 # neighbor lists are a CSR in PageRank's CSR-entry slots (P_IP, P_IDX), and
@@ -2363,6 +2817,30 @@ def gp_item[S: Int](t: Int, g: GA):
         _ph_cut(t, g)
     elif S == SN_ROW_COS:
         sn_row_item[SN_W_COSINE](t, g)
+    elif S == LD_KMOVE:
+        ld_kl_move_item(t, g)
+    elif S == LD_KAPPLY:
+        _ld_kl_apply(t, g)
+    elif S == LD_KS2:
+        _ld_kl_s2(t, g)
+    elif S == LD_KQV:
+        _ld_kl_qv(t, g)
+    elif S == LD_KGZ:
+        _ld_kl_gz(t, g)
+    elif S == LD_KMZ:
+        _ld_kl_mz(t, g)
+    elif S == LD_KMADD:
+        _ld_kl_madd(t, g)
+    elif S == LD_KS2ALL:
+        _ld_kl_s2all(t, g)
+    elif S == LD_KRINIT:
+        _ld_kl_rinit(t, g)
+    elif S == LD_KREFINE:
+        ld_kl_refine_item(t, g)
+    elif S == LD_KRAPPLY:
+        _ld_kl_rapply(t, g)
+    elif S == LD_KRS2:
+        _ld_kl_rs2(t, g)
 
 
 # ------------------------------------------------------------------ drivers (shared by both columns)
@@ -2675,6 +3153,12 @@ def _ld_layout(mut lb: Lay, n: Int, nnz: Int):
     lb.i(L_BEST, n)
     lb.l(L_KIN, n)
     lb.l(L_KUS, n)
+    # lane ref-gaps-3: Significance and Surprise's internal weights and globals (inside the one arena
+    # allocation of the fit; no launch touches them under modularity, CPM or RBER)
+    lb.i(L_MLO, n)
+    lb.i(L_MHI, n)
+    lb.i(L_GLO, 4)
+    lb.i(L_GHI, 4)
 
 
 def _lv_dense_load[E: GExec, //, LD: Bool](mut ex: E, n: Int, mut nnz: Int) raises -> GA:
@@ -2815,14 +3299,18 @@ def _lv_colour[E: GExec, //, LD: Bool](mut ex: E, g: GA, q: GA, nn: Int) raises 
     return ex.get_is(L_COFF, rounds + 1)
 
 
-def _lv_sweeps[E: GExec, //, LD: Bool](
+def _lv_sweeps[E: GExec, //, LD: Bool, KQ: Int = 0](
     mut ex: E, g: GA, q: GA, nn: Int, coff: List[Int32], qprev_in: Float32, thr: Float32,
 ) raises -> Tuple[Float32, Bool]:
     """Local moving, one colour at a time (per colour one move launch and
     one totals-apply launch; per sweep one read of the move flag and the
     quality together): a sweep that lowers the quality is undone and ends
     it, one that raises it by no more than thr ends it. q: n0 nodes, n3
-    the graph, x0 the resolution. Returns (the quality, improved)."""
+    the graph, x0 the resolution. Returns (the quality, improved).
+    KQ (lane ref-gaps-3, compile-time; 0 for Louvain and Leiden's modularity,
+    CPM and RBER, whose launches are the ones before): LD_SIG / LD_SUR launch
+    the KL move, apply and quality items, Surprise its pair-count launch per
+    colour, and an undone sweep rebuilds the internal weights."""
     var qprev = qprev_in
     var rounds = len(coff) - 1
     var improvement = False
@@ -2837,12 +3325,14 @@ def _lv_sweeps[E: GExec, //, LD: Bool](
                 continue
             var mv = q
             mv.n1 = Int(coff[k])
-            ex.run(LD_MOVE if LD else LV_MOVE, bk, mv)
-            ex.run(LV_APPLY, bk, mv)
+            ex.run(LD_KMOVE if KQ != 0 else (LD_MOVE if LD else LV_MOVE), bk, mv)
+            ex.run(LD_KAPPLY if KQ != 0 else LV_APPLY, bk, mv)
+            comptime if KQ == LD_SUR:
+                ex.run(LD_KS2, bk, mv)
         # the move flag and the quality in one read: FV[1] the quality
         # (`_lv_modularity`'s stages), FV[2] the flag
         ex.run(LV_FLAGF, 1, q)
-        ex.run(LD_QV if LD else LV_QV, nn, q)
+        ex.run(LD_KQV if KQ != 0 else (LD_QV if LD else LV_QV), nn, q)
         gp_fold(ex, g, L_VQ, L_FP, nn, L_FV, 1)
         var fv = ex.get_fs(L_FV, 3)
         if fv[2] == Float32(0):
@@ -2856,6 +3346,8 @@ def _lv_sweeps[E: GExec, //, LD: Bool](
                 break
         else:
             ex.run(LV_RESTORE, nn, q)
+            comptime if KQ != 0:
+                _ld_kl_rebuild(ex, g, q, nn)
             break
     return (qprev, improvement)
 
@@ -2992,10 +3484,38 @@ def ld_seed_word(seed: Int) -> Int:
     return Int(_prio(seed & 0xFFFFFFFF))
 
 
-def _ld_quality[E: GExec](mut ex: E, g: GA, n: Int, res: Float32, labels_slot: Int) raises -> Float32:
+def _ld_kl_rebuild[E: GExec](mut ex: E, g: GA, q: GA, nn: Int) raises:
+    """Significance / Surprise (lane ref-gaps-3): the internal weights of comm on graph q.n3 and the partition's
+    globals 0 and 1 from scratch (the size totals current): zeroed, then each node's share added with the
+    order-independent atomics; Surprise also the pair counts."""
+    var z = g
+    z.n1 = 0
+    ex.run(LD_KGZ, 1, z)
+    ex.run(LD_KMZ, nn, q)
+    ex.run(LD_KMADD, nn, q)
+    if g.n7 == LD_SUR:
+        ex.run(LD_KS2ALL, nn, q)
+
+
+def _ld_kl_quality[E: GExec](mut ex: E, g: GA, gb: Int, nn: Int) raises -> Float32:
+    """Significance / Surprise of comm on graph gb (totals, internal weights and globals current) into FV[1],
+    read: `_lv_modularity`'s fold over the KL quality items."""
+    var q = g
+    q.n0 = nn
+    q.n3 = gb
+    ex.run(LD_KQV, nn, q)
+    gp_fold(ex, g, L_VQ, L_FP, nn, L_FV, 1)
+    return ex.get_f(L_FV, 1)
+
+
+def _ld_quality[E: GExec, //, KQ: Int = 0](
+    mut ex: E, g: GA, n: Int, res: Float32, labels_slot: Int,
+) raises -> Float32:
     """The quality of the original graph under the labels in L_LAB
     (labels_slot == L_LAB) or L_BEST: sizes 1, node weights, the totals
-    rebuilt, the blocked fold."""
+    rebuilt, the blocked fold. KQ (lane ref-gaps-3): LD_SIG / LD_SUR also
+    rebuild the internal weights and fold the KL quality; 0 is the code
+    before."""
     var q = g
     q.n0 = n
     q.n1 = 1
@@ -3008,10 +3528,14 @@ def _ld_quality[E: GExec](mut ex: E, g: GA, n: Int, res: Float32, labels_slot: I
     else:
         ex.run(LD_COPYB, n, q)
     _lv_rebuild(ex, g, n)
-    return _lv_modularity[True](ex, g, L_G0, n, res)
+    comptime if KQ != 0:
+        _ld_kl_rebuild(ex, g, q, n)
+        return _ld_kl_quality(ex, g, L_G0, n)
+    else:
+        return _lv_modularity[True](ex, g, L_G0, n, res)
 
 
-def _ld_pass[E: GExec](mut ex: E, g: GA, n: Int, nnz: Int, res: Float32, mix: Int) raises:
+def _ld_pass[E: GExec, //, KQ: Int = 0](mut ex: E, g: GA, n: Int, nnz: Int, res: Float32, mix: Int) raises:
     """One Leiden iteration (leidenalg `optimise_partition`) from the
     accepted labels (L_BEST) on G0; the labels of the original nodes end in
     L_LAB. Per level: the node weights and the totals of the current
@@ -3039,22 +3563,44 @@ def _ld_pass[E: GExec](mut ex: E, g: GA, n: Int, nnz: Int, res: Float32, mix: In
         q.x0 = res
         ex.run(LD_DEG, nn, q)
         _lv_rebuild(ex, g, nn)
-        var qprev = _lv_modularity[True](ex, g, gcur, nn, res)
+        var qprev: Float32
+        comptime if KQ != 0:
+            _ld_kl_rebuild(ex, g, q, nn)
+            qprev = _ld_kl_quality(ex, g, gcur, nn)
+        else:
+            qprev = _lv_modularity[True](ex, g, gcur, nn, res)
         var cq = q
         cq.n2 = mix
         var coff = _lv_colour[True](ex, g, cq, nn)
-        _ = _lv_sweeps[True](ex, g, q, nn, coff, qprev, Float32(0))
+        _ = _lv_sweeps[True, KQ](ex, g, q, nn, coff, qprev, Float32(0))
         # ---- refinement (the totals of the moved partition are current)
-        ex.run(LD_RINIT, nn, q)
         var rounds = len(coff) - 1
-        for k in range(rounds):  # driver-loop: over the colours of the level's colouring
-            var bk = Int(coff[k + 1]) - Int(coff[k])
-            if bk == 0:
-                continue
-            var mv = q
-            mv.n1 = Int(coff[k])
-            ex.run(LD_REFINE, bk, mv)
-            ex.run(LD_RAPPLY, bk, mv)
+        comptime if KQ != 0:
+            # lane ref-gaps-3: the KL refinement (its own items, the refined globals 2 and 3 zeroed first)
+            var zr = g
+            zr.n1 = 2
+            ex.run(LD_KGZ, 1, zr)
+            ex.run(LD_KRINIT, nn, q)
+            for k in range(rounds):  # driver-loop: over the colours of the level's colouring
+                var bk = Int(coff[k + 1]) - Int(coff[k])
+                if bk == 0:
+                    continue
+                var mv = q
+                mv.n1 = Int(coff[k])
+                ex.run(LD_KREFINE, bk, mv)
+                ex.run(LD_KRAPPLY, bk, mv)
+                comptime if KQ == LD_SUR:
+                    ex.run(LD_KRS2, bk, mv)
+        else:
+            ex.run(LD_RINIT, nn, q)
+            for k in range(rounds):  # driver-loop: over the colours of the level's colouring
+                var bk = Int(coff[k + 1]) - Int(coff[k])
+                if bk == 0:
+                    continue
+                var mv = q
+                mv.n1 = Int(coff[k])
+                ex.run(LD_REFINE, bk, mv)
+                ex.run(LD_RAPPLY, bk, mv)
         # ---- the communities renumbered, then the refined communities
         var ncp = _lv_renumber(ex, g, q, nn)
         ex.run(LD_PSAVE, nn, q)
@@ -3099,13 +3645,24 @@ def _ld_run[E: GExec](
     N_c^2 / 2 differ by N_c / 2, whose sum over the communities is the
     constant n / 2): the stages run as LD_CPM with that resolution, set
     once here from the m this function already reads. Every other quality
-    word does the same work as before (one more compare, once per fit)."""
+    word does the same work as before (one more compare, once per fit).
+
+    LD_SIG / LD_SUR (lane ref-gaps-3): Significance and Surprise run their
+    own compile-time variant of the iterations (`_ld_iterate[LD_SIG]` /
+    `[LD_SUR]`: the KL items, module note "Leiden: Significance and
+    Surprise"); sizes are their node weights (the shift bounded by n as
+    CPM's), the density p = m / C(n, 2) rides in x0 and C(n, 2) in x1, set
+    once here. Modularity, CPM and RBER run `_ld_iterate[0]`, the loop that
+    was here, with two more compares once per fit."""
     var g = g_in
+    var kl = quality == LD_SIG or quality == LD_SUR
+    if kl and n >= LD_KL_MAX_N:
+        raise Error("Leiden: Significance and Surprise take graphs of fewer than 2^26 nodes, got " + String(n))
     var cpm_like = quality == LD_CPM or quality == LD_RBER
     g.n7 = LD_CPM if cpm_like else quality
     var mtot = _lv_m_shift(ex, g, n)
     var shift = _lv_shift(mtot)
-    if cpm_like:
+    if cpm_like or kl:
         shift = min(shift, _lv_shift(Float32(n) * Float32(0.5)))
     g.n6 = shift
     var res = res_in
@@ -3117,12 +3674,36 @@ def _ld_run[E: GExec](
     q.n0 = n
     ex.run(LD_IOTA, n, q)
     ex.run(LD_KEEP, n, q)
-    var qbest = _ld_quality(ex, g, n, res, L_BEST)
+    if kl:
+        # C(n, 2) and the density in float64 on the host (IEEE: the same words on every column), each rounded once;
+        # p is x0, the slot the resolution takes under the other qualities (these have none)
+        var pairs = Float64(n) * Float64(n - 1) * 0.5
+        g.x1 = Float32(pairs)
+        res = Float32(Float64(mtot) / pairs) if pairs > 0.0 else Float32(0)
+        # on the base arguments too, so every stage built from g (the quality folds, the rebuilds) reads p
+        g.x0 = res
+        if quality == LD_SIG:
+            _ld_iterate[LD_SIG](ex, g, n, nnz, n_iterations, res, mix, labels, info)
+        else:
+            _ld_iterate[LD_SUR](ex, g, n, nnz, n_iterations, res, mix, labels, info)
+        return
+    _ld_iterate(ex, g, n, nnz, n_iterations, res, mix, labels, info)
+
+
+def _ld_iterate[E: GExec, //, KQ: Int = 0](
+    mut ex: E, g: GA, n: Int, nnz: Int, n_iterations: Int, res: Float32, mix: Int, labels: Int, info: Int,
+) raises:
+    """`_ld_run`'s iterations (moved here whole by lane ref-gaps-3 so the KL qualities get their compile-time
+    variant; KQ = 0 is the loop as it was): the accepted labels' quality, then `_ld_pass` while the quality of
+    the original graph rises; the accepted labels and [quality, iterations] out."""
+    var q = g
+    q.n0 = n
+    var qbest = _ld_quality[KQ](ex, g, n, res, L_BEST)
     var iters = 0
     var cap = n_iterations if n_iterations >= 0 else LD_MAX_ITER
     while iters < cap:
-        _ld_pass(ex, g, n, nnz, res, mix)
-        var qn = _ld_quality(ex, g, n, res, L_LAB)
+        _ld_pass[KQ](ex, g, n, nnz, res, mix)
+        var qn = _ld_quality[KQ](ex, g, n, res, L_LAB)
         iters += 1
         if not (qn > qbest):
             break
