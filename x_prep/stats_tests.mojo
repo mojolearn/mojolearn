@@ -15,10 +15,14 @@ ONE KERNEL PER STATISTIC. The rank sums, the group means and variances, the segm
 Welch's degrees of freedom, the two-sided tails and the Benjamini-Hochberg rows are rank_genes_groups' own bodies
 (x_prep/markers.mojo), called here with per-feature group starts (`PER_COL`); this file adds only what no unit
 had: the gathers that leave NaNs out per feature, the signed ranks, Student's and the one-sample t, Yuen's trimmed
-statistics, the exact null distributions, the step-down corrections and the one-sided tails. The tails are the
-float32 series of x_prep/stats.mojo, evaluated once per feature by the score unit; every statistic is either an
-exact integer (rank sums, null counts) or a float32 fold in one fixed order, so every device column and the host
-column hold the same words.
+statistics and the exact null distributions' counts. Every statistic is either an exact integer (rank sums, null
+counts) or a float32 fold in one fixed order, so every device column and the host column hold the same words.
+
+THE TAILS ARE NOT HERE (lane stats-kit-2, 2026-11-29). A score unit writes the statistic and what its p-value needs
+(z; t and its degrees of freedom; an exact distribution's count and total as 64-bit integers; which of these the
+feature's method chose) and the door evaluates the p-value once per feature on the host in float64 by the one tail
+home, core/tails64.mojo, as SciPy returns it (bindings/stats_tests_native_door.mojo `_tails`). The corrections
+(false_discovery_control, multipletests) are core/padjust64.mojo on float64 p-values, with no program at all.
 
 Layout. A test runs over `d` features (the independent units, one thread each) of `n` samples. Sample i of
 feature c of an input lies at X + i*si + c*sc (the door's strides: axis 0 of a C-order matrix is si = d, sc = 1;
@@ -27,20 +31,16 @@ feature's non-NaN values first (x's, then y's), with its own group starts START[
 KS = 2: [0, m]).
 """
 from std.memory import bitcast
-from checks.numerics import ftz, identical_log1p
-from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canon, canonical_nan
+from x_prep.common import FP, IP, p, ld, st, ldi, sti, is_nan, canon, canonical_nan
 from x_prep.prims import add, sub, mul, div, sqrtf
-from x_prep.sc_prep import seg_sum, seg_ss, expm1f
-from x_prep.stats import pos_inf
-from x_prep.markers import (
-    _rg_seg_sort, _rg_stats, _rg_ranksum, _ld64, _f32, rg_wilcoxon_var, rg_normal_two_sided, rg_welch_den,
-    rg_student_two_sided, RG_BH_BLOCK, rg_bh_blocks,
-)
+from x_prep.sc_prep import seg_sum, seg_ss
+from x_prep.markers import _rg_seg_sort, _rg_stats, _rg_ranksum, _ld64, _f32, rg_wilcoxon_var, rg_welch_den
+from core.tails64 import TAIL_TWO_SIDED, TAIL_LESS, TAIL_GREATER
 
 #: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 355),
-#: with room for that range to grow; the last range of the dispatch chains.
+#: with room for that range to grow; the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo).
 comptime ST_BASE = 400
-comptime ST_N = 17
+comptime ST_N = 11
 
 comptime ST_GATHER2 = ST_BASE + 0
 comptime ST_GATHER1 = ST_BASE + 1
@@ -53,17 +53,14 @@ comptime ST_SIGNED_RANK = ST_BASE + 7
 comptime ST_SR_SCORE = ST_BASE + 8
 comptime ST_TRIM_STATS = ST_BASE + 9
 comptime ST_T_SCORE = ST_BASE + 10
-comptime ST_FDR_GATHER = ST_BASE + 11
-comptime ST_SCALE_CLIP = ST_BASE + 12
-comptime ST_STEP_PART = ST_BASE + 13
-comptime ST_STEP_SCAN = ST_BASE + 14
-comptime ST_SIDAK = ST_BASE + 15
-comptime ST_REJECT = ST_BASE + 16
+# TOMBSTONE (lane stats-kit-2, 2026-11-29): the float32 correction units ST_FDR_GATHER, ST_SCALE_CLIP, ST_STEP_PART,
+# ST_STEP_SCAN, ST_SIDAK, ST_REJECT (lane stats-kit-1, never merged) left for the float64 host correction,
+# core/padjust64.mojo; recoverable at 2936088ccc.
 
-#: FLAGS of the score units: the alternative in bits 0-1.
-comptime ST_ALT_TWO = 0
-comptime ST_ALT_LESS = 1
-comptime ST_ALT_GREATER = 2
+#: FLAGS of the score units: the alternative in bits 0-1 (the tail home's words, core/tails64.mojo).
+comptime ST_ALT_TWO = TAIL_TWO_SIDED
+comptime ST_ALT_LESS = TAIL_LESS
+comptime ST_ALT_GREATER = TAIL_GREATER
 #: the continuity correction (mannwhitneyu use_continuity, wilcoxon correction)
 comptime ST_F_CONT = 4
 #: nan_policy 'omit' (else 'propagate'; 'raise' is refused by the door from the NaN flag before any result is read)
@@ -124,61 +121,23 @@ def _ldi64(f: FP, i: Int) -> Int:
     return Int(bitcast[DType.int64](u))
 
 
-@always_inline
-def _is_inf(x: Float32) -> Bool:
-    return x == pos_inf() or x == sub(Float32(0), pos_inf())
+#: THE TAIL WORDS (lane stats-kit-2). A rank-sum or signed-rank score unit writes, per feature c, its OUT blocks
+#: (d words each): 0 the statistic, 1 the tail kind (an int word), 2 the z statistic; then four words at
+#: OUT + 3d + 4c: the exact distribution's count (the two-sided doubling in) and total, two 64-bit integers. The
+#: door's float64 tail reads them (bindings/stats_tests_native_door.mojo `_tails`).
+comptime ST_TAIL_NORMAL = 0
+comptime ST_TAIL_EXACT = 1
+comptime ST_RANK_BLOCKS = 7
+#: the t-tests' OUT: 0 t, 1 (not written: the door's p-value), 2 df, 3 standard error, 4 estimate
+comptime ST_T_BLOCKS = 5
 
 
 @always_inline
-def _log1p(x: Float32) -> Float32:
-    return ftz(identical_log1p(ftz(x)))
-
-
-@always_inline
-def _normal_two(z: Float32) -> Float32:
-    """P(|Z| > |z|), NaN for NaN, 0 at an infinite z."""
-    if is_nan(z):
-        return canonical_nan()
-    if _is_inf(z):
-        return Float32(0)
-    return rg_normal_two_sided(z)
-
-
-@always_inline
-def _student_two(dof: Float32, t: Float32) -> Float32:
-    """P(|T| > |t|) with `dof` degrees of freedom, NaN for NaN or dof <= 0, 0 at an infinite t."""
-    if is_nan(t) or is_nan(dof) or not (dof > Float32(0)):
-        return canonical_nan()
-    if _is_inf(t):
-        return Float32(0)
-    return rg_student_two_sided(dof, t)
-
-
-@always_inline
-def _sf_of(x: Float32, two: Float32) -> Float32:
-    """P(X > x) of a symmetric distribution from `two` = P(|X| > |x|)."""
-    var h = mul(Float32(0.5), two)
-    if x >= Float32(0):
-        return h
-    return sub(Float32(1), h)
-
-
-@always_inline
-def _alt_p(x: Float32, two: Float32, alt: Int) -> Float32:
-    """The p-value of statistic x under the alternative, from its two-sided tail, clipped to [0, 1] (SciPy's
-    `_get_pvalue`: 'less' the CDF, 'greater' the survival function, 'two-sided' twice the survival of |x|)."""
-    if is_nan(two) or is_nan(x):
-        return canonical_nan()
-    var pv = two
-    if alt == ST_ALT_GREATER:
-        pv = _sf_of(x, two)
-    elif alt == ST_ALT_LESS:
-        pv = _sf_of(sub(Float32(0), x), two)
-    if pv > Float32(1):
-        pv = Float32(1)
-    if pv < Float32(0):
-        pv = Float32(0)
-    return pv
+def _put_exact(f: FP, out: Int, d: Int, c: Int, num: Int, total: Int):
+    """An exact p-value's words: kind ST_TAIL_EXACT, the count and the total (64-bit integers)."""
+    sti(f, out + d + c, ST_TAIL_EXACT)
+    _sti64(f, out + 3 * d + 4 * c, num)
+    _sti64(f, out + 3 * d + 4 * c + 2, total)
 
 
 @always_inline
@@ -202,10 +161,11 @@ def _put_nan(f: FP, out: Int, d: Int, c: Int, blocks: Int):
 
 
 @always_inline
-def _clip1(v: Float32) -> Float32:
-    if v > Float32(1):
-        return Float32(1)
-    return v
+def _put_nan_rank(f: FP, out: Int, d: Int, c: Int):
+    """A rank test's NaN feature: statistic and z NaN, kind ST_TAIL_NORMAL (so the door's tail of NaN is NaN)."""
+    st(f, out + c, canonical_nan())
+    sti(f, out + d + c, ST_TAIL_NORMAL)
+    st(f, out + 2 * d + c, canonical_nan())
 
 
 def _gcd(a: Int, b: Int) -> Int:
@@ -400,13 +360,13 @@ def st_any_unit(t: Int, f: FP, q: IP):
 # ---------------------------------------------------------------- rank-sum scores
 
 
-def _mwu_exact(f: FP, base: Int, n1: Int, n2: Int, u2x: Int, alt: Int) -> Float32:
+def _mwu_exact(f: FP, base: Int, n1: Int, n2: Int, u2x: Int, alt: Int, out: Int, d: Int, c: Int):
     """SciPy's exact Mann-Whitney p-value (`_MWU.sf`, the statistic truncated to an integer as SciPy's int64
     cast): the null counts of U are the coefficients of the Gaussian binomial [n1 + n2, m]_q = prod over
     i = 1 .. m of (1 - q^(big + i)) / (1 - q^i) (m, big the smaller and larger size), formed in 64-bit integers
     at base[2u ..] up to the one bound the tail needs, min(k, n1 n2 - k): ring operations only, so a transient
     wrap cannot change a count below 2^62 (the door's sizes check). sf(k) = 1 - cdf(k) + pmf(k) below the middle,
-    cdf(n1 n2 - k) from it (the symmetry); one division by C(n1 + n2, m) at the end."""
+    cdf(n1 n2 - k) from it (the symmetry); the count (doubled two-sided) and C(n1 + n2, m) go to the tail words (`_put_exact`): the door divides once, in float64."""
     var mn = n1 * n2
     var k: Int
     var fac = 1
@@ -443,12 +403,12 @@ def _mwu_exact(f: FP, base: Int, n1: Int, n2: Int, u2x: Int, alt: Int) -> Float3
     var num = cum
     if k < kc:
         num = total - cum + _ldi64(f, base + 2 * lim)
-    return _clip1(div(_f32(fac * num), _f32(total)))
+    _put_exact(f, out, d, c, fac * num, total)
 
 
 def st_rs_score_unit(t: Int, f: FP, q: IP):
-    """q = [START, R2T, NANS, OUT, d, FLAGS, ANYW, SCR, KMAX, N1F, N2F]; t = feature c. OUT: three blocks of d
-    words, the statistic, the p-value, the z statistic.
+    """q = [START, R2T, NANS, OUT, d, FLAGS, ANYW, SCR, KMAX, N1F, N2F]; t = feature c. OUT: ST_RANK_BLOCKS blocks
+    of d words (THE TAIL WORDS): the statistic, the tail kind, the z statistic, the exact count and total.
 
     ranksums (FLAGS without ST_F_MWU): z = (R1 - n1 (N + 1) / 2) / sqrt(n1 n2 (N + 1) / 12), the statistic.
     mannwhitneyu: U1 = R1 - n1 (n1 + 1) / 2 (half the exact integer 2 R1 - n1 (n1 + 1)); asymptotic: z = (U1 -
@@ -466,7 +426,7 @@ def st_rs_score_unit(t: Int, f: FP, q: IP):
     var n2 = ldi(f, sb + 2) - ldi(f, sb + 1)
     var omit = (flags & ST_F_OMIT) != 0
     if (ldi(f, p(q, 2) + c) > 0 and not omit) or n1 < 1 or n2 < 1:
-        _put_nan(f, out, d, c, 3)
+        _put_nan_rank(f, out, d, c)
         return
     var at = p(q, 1) + 4 * c
     var r2 = _ld64(f, at)
@@ -478,7 +438,7 @@ def st_rs_score_unit(t: Int, f: FP, q: IP):
         var var0 = rg_wilcoxon_var(f, at + 2, n1, n2, False)
         var z0 = div(_f32(num2), mul(Float32(2), sqrtf(var0)))
         st(f, out + c, z0)
-        st(f, out + d + c, _alt_p(z0, _normal_two(z0), alt))
+        sti(f, out + d + c, ST_TAIL_NORMAL)
         st(f, out + 2 * d + c, z0)
         return
     var u2x = r2 - n1 * (n1 + 1)
@@ -504,12 +464,10 @@ def st_rs_score_unit(t: Int, f: FP, q: IP):
     if (flags & ST_F_CONT) != 0:
         numc = num2 - _corr_sign(num2, alt)
     var z = div(_f32(numc), mul(Float32(2), sqrtf(var_)))
-    var pv: Float32
     if exact:
-        pv = _mwu_exact(f, p(q, 7) + c * 2 * (p(q, 8) + 1), n1, n2, u2x, alt)
+        _mwu_exact(f, p(q, 7) + c * 2 * (p(q, 8) + 1), n1, n2, u2x, alt, out, d, c)
     else:
-        pv = _alt_p(z, _normal_two(z), alt)
-    st(f, out + d + c, pv)
+        sti(f, out + d + c, ST_TAIL_NORMAL)
     st(f, out + 2 * d + c, z)
 
 
@@ -579,10 +537,10 @@ def _sr_cdf_count(f: FP, base: Int, big: Int, h: Int, total: Int, k: Int) -> Int
     return total - s
 
 
-def _sr_exact(f: FP, base: Int, cnt: Int, rp4: Int, alt: Int) -> Float32:
+def _sr_exact(f: FP, base: Int, cnt: Int, rp4: Int, alt: Int, out: Int, d: Int, c: Int):
     """SciPy's exact signed-rank p-value (`WilcoxonDistribution`): the counts of the subsets of {1 .. cnt} by sum
     (64-bit integers at base[2s ..], up to half the largest sum), 'less' the CDF at ceil(r+), 'greater' the
-    survival at floor(r+), 'two-sided' twice the smaller, clipped; one division by 2^cnt."""
+    survival at floor(r+), 'two-sided' twice the smaller, the count and 2^cnt to the tail words (the door divides once, in float64, and clips)."""
     var big = cnt * (cnt + 1) // 2
     var h = big // 2
     for s in range(h + 1):
@@ -605,15 +563,15 @@ def _sr_exact(f: FP, base: Int, cnt: Int, rp4: Int, alt: Int) -> Float32:
         num = sf_lo
     else:
         num = 2 * min(sf_lo, cdf_hi)
-    return _clip1(div(_f32(num), _f32(total)))
+    _put_exact(f, out, d, c, num, total)
 
 
-def _sr_perm(f: FP, base: Int, dcol: Int, acol: Int, m: Int, rp4: Int, zs: Int, alt: Int) -> Float32:
+def _sr_perm(f: FP, base: Int, dcol: Int, acol: Int, m: Int, rp4: Int, zs: Int, alt: Int, out: Int, d: Int, c: Int):
     """SciPy's exact permutation test of the signed-rank statistic (wilcoxon 'auto' with ties or zeros and at most
     13 samples, `permutation_test(permutation_type='samples')` enumerating every sign flip): the doubled ranks of
     the nonzero d (zeros flip to themselves and add nothing, or zsplit's constant zs) at base[k], then every
     subset's 4 r+; p 'less' = #(null <= r+) / 2^k, 'greater' = #(null >= r+) / 2^k, 'two-sided' twice the
-    smaller, clipped. Exact integer comparisons, so SciPy's relative tolerance has nothing to absorb."""
+    smaller (the count and 2^k to the tail words). Exact integer comparisons, so SciPy's relative tolerance has nothing to absorb."""
     var k = 0
     for j in range(m):
         var v = ld(f, dcol + j)
@@ -640,12 +598,12 @@ def _sr_perm(f: FP, base: Int, dcol: Int, acol: Int, m: Int, rp4: Int, zs: Int, 
         num = ge
     else:
         num = 2 * min(le, ge)
-    return _clip1(div(_f32(num), _f32(masks)))
+    _put_exact(f, out, d, c, num, masks)
 
 
 def st_sr_score_unit(t: Int, f: FP, q: IP):
     """q = [START, SR, NANS, OUT, d, FLAGS, ANYW, SCR, HW, NFULL, A, n, NZ, D]; t = feature c. OUT: the statistic
-    (two-sided min(r+, r-), else r+), the p-value, the z statistic (asymptotic; -|z| two-sided, SciPy's).
+    (two-sided min(r+, r-), else r+), the tail words (THE TAIL WORDS), the z statistic (asymptotic; -|z| two-sided).
 
     SciPy's `_wilcoxon_statistic` on the kept d (m of them; zeros left out by 'wilcox', kept by 'pratt' and
     'zsplit'), with r+ = S+ / 2 (+ S0 / 4 'zsplit') formed as 4 r+, an exact integer: mean m (m + 1) / 4, the
@@ -661,7 +619,7 @@ def st_sr_score_unit(t: Int, f: FP, q: IP):
     var out = p(q, 3)
     var omit = (flags & ST_F_OMIT) != 0
     if ldi(f, p(q, 2) + c) > 0 and not omit:
-        _put_nan(f, out, d, c, 3)
+        _put_nan_rank(f, out, d, c)
         return
     var m = ldi(f, p(q, 0) + 2 * c + 1)
     var zm = (flags >> ST_Z_SHIFT) & 3
@@ -705,12 +663,12 @@ def st_sr_score_unit(t: Int, f: FP, q: IP):
             which = ST_M_ASYMPTOTIC
     var scr = p(q, 7) + c * p(q, 8)
     if which == ST_M_EXACT:
-        st(f, out + d + c, _sr_exact(f, scr, m, rp4, alt))
+        _sr_exact(f, scr, m, rp4, alt, out, d, c)
         st(f, out + 2 * d + c, canonical_nan())
         return
     if which == ST_M_PERM:
         var n = p(q, 11)
-        st(f, out + d + c, _sr_perm(f, scr, p(q, 13) + c * n, p(q, 10) + c * n, m, rp4, zs, alt))
+        _sr_perm(f, scr, p(q, 13) + c * n, p(q, 10) + c * n, m, rp4, zs, alt, out, d, c)
         st(f, out + 2 * d + c, canonical_nan())
         return
     var mn4 = m * (m + 1)
@@ -724,7 +682,7 @@ def st_sr_score_unit(t: Int, f: FP, q: IP):
         # SciPy subtracts sign * 0.5 / se from z, the sign that of the uncorrected statistic: 2 quarter units
         num4 -= 2 * _corr_sign(num4, alt)
     var z = div(mul(Float32(0.25), _f32(num4)), se)
-    st(f, out + d + c, _alt_p(z, _normal_two(z), alt))
+    sti(f, out + d + c, ST_TAIL_NORMAL)
     if alt == ST_ALT_TWO:
         z = sub(Float32(0), abs(z))
     st(f, out + 2 * d + c, z)
@@ -785,15 +743,15 @@ def st_trim_stats_unit(t: Int, f: FP, q: IP):
 
 def st_t_score_unit(t: Int, f: FP, q: IP):
     """q = [START, STATS, NANS, OUT, d, FLAGS, POP, KIND, H, PS]; t = feature c. OUT: five blocks of d words, the t
-    statistic, the p-value, the degrees of freedom, the standard error, the estimate.
+    statistic, (block 1 left to the door: the float64 p-value), the degrees of freedom, the standard error, the estimate.
 
     KIND ST_T_WELCH (SciPy's `_unequal_var_ttest_denom`): se = sqrt(v1/n1 + v2/n2), dof Welch-Satterthwaite
     (`rg_welch_den`; 1 where it is 0/0, SciPy's); ST_T_STUDENT (`_equal_var_ttest_denom`): dof n1 + n2 - 2, the
     pooled variance (a one-value sample's variance taken as 0); ST_T_ONE (ttest_1samp, ttest_rel's differences):
     se = sqrt(v/n), dof n - 1, the estimate mean - POP[c*PS] (PS 0: one popmean for every feature; POP < 0: 0).
     H >= 0: Yuen's h counts (ST_TRIM_STATS)
-    replace the sizes. t = estimate / se (an infinite t has p-value 0), the p-value Student's tail by the
-    alternative. A NaN in the feature under 'propagate', or too few values, gives NaN outputs."""
+    replace the sizes. t = estimate / se; the door forms the p-value from t and the degrees of freedom (Student's tail by the
+    alternative, core/tails64.mojo). A NaN in the feature under 'propagate', or too few values, gives NaN outputs."""
     var c = t
     var d = p(q, 4)
     var flags = p(q, 5)
@@ -852,107 +810,9 @@ def st_t_score_unit(t: Int, f: FP, q: IP):
         den = sqrtf(mul(svar, add(div(Float32(1), _f32(n1)), div(Float32(1), _f32(n2)))))
     var tv = div(est, den)
     st(f, out + c, tv)
-    st(f, out + d + c, _alt_p(tv, _student_two(dof, tv), flags & 3))
     st(f, out + 2 * d + c, dof)
     st(f, out + 3 * d + c, den)
     st(f, out + 4 * d + c, est)
-
-
-# ---------------------------------------------------------------- multiple-testing corrections
-
-
-def st_fdr_gather_unit(t: Int, f: FP, q: IP):
-    """q = [P, m, B, si, sb, PV, XS, BAD]; t = b*m + i (B batches of m p-values; p-value i of batch b at P + i*si
-    + b*sb). PV[t] the value (`canon`), batch-major; XS[i*B + b] the same value, the m x B layout the column sort
-    reads; BAD[t] = 1 (an int word) for a NaN or a value outside [0, 1]."""
-    var m = p(q, 1)
-    var nb = p(q, 2)
-    var b = t // m
-    var i = t - b * m
-    var v = canon(ld(f, p(q, 0) + i * p(q, 3) + b * p(q, 4)))
-    st(f, p(q, 5) + t, v)
-    st(f, p(q, 6) + i * nb + b, v)
-    var bad = 1 if (is_nan(v) or v < Float32(0) or v > Float32(1)) else 0
-    sti(f, p(q, 7) + t, bad)
-
-
-def st_scale_clip_unit(t: Int, f: FP, q: IP):
-    """q = [SRC, CM, DST]; DST[t] = min(1, SRC[t] * CM[0]): Benjamini-Yekutieli from Benjamini-Hochberg. A
-    rounded product by a positive constant is monotone, so scaling the running minimum is scaling each term
-    before it (the same words as statsmodels' order of the two steps would give from these terms)."""
-    st(f, p(q, 2) + t, _clip1(mul(ld(f, p(q, 0) + t), ld(f, p(q, 1)))))
-
-
-@always_inline
-def _sidak(pv: Float32, k: Int) -> Float32:
-    """1 - (1 - p)^k as -expm1(k log1p(-p)) (statsmodels' 'sidak' spelling), exact near p = 0."""
-    return sub(Float32(0), expm1f(mul(_f32(k), _log1p(sub(Float32(0), pv)))))
-
-
-@always_inline
-def _step_term(f: FP, s: Int, l: Int, m: Int, method: Int) -> Float32:
-    """The step-down term of sorted position l of m: Holm p (m - l), Holm-Sidak 1 - (1 - p)^(m - l)."""
-    var pv = ld(f, s + l)
-    if method == ST_STEP_HOLM_SIDAK:
-        return _sidak(pv, m - l)
-    return mul(pv, _f32(m - l))
-
-
-def st_step_part_unit(t: Int, f: FP, q: IP):
-    """q = [S, m, PART, METHOD]; t = j*NB + b (NB = `rg_bh_blocks(m)`). PART[t] = the running maximum of block b
-    of row j's step-down terms from 0, positions ascending (the word as it is)."""
-    var m = p(q, 1)
-    var nb = rg_bh_blocks(m)
-    var j = t // nb
-    var b = t - j * nb
-    var s = p(q, 0) + j * m
-    var lo = b * RG_BH_BLOCK
-    var hi = min(m, lo + RG_BH_BLOCK)
-    var method = p(q, 3)
-    var running = Float32(0)
-    for l in range(lo, hi):
-        var v = _step_term(f, s, l, m, method)
-        if v > running:
-            running = v
-    f.unsafe_store(p(q, 2) + t, running)
-
-
-def st_step_scan_unit(t: Int, f: FP, q: IP):
-    """q = [S, m, Q, PART, METHOD]; t = j*NB + b. Q[j, l] = min(1, max over l' <= l of the step-down term):
-    statsmodels' maximum.accumulate from the smallest p-value up, entered with the maximum of the blocks below
-    (THE BENJAMINI-HOCHBERG ROWS' scheme, x_prep/markers.mojo, mirrored: the maximum only ever takes a strictly
-    larger value, so the words are the serial walk's)."""
-    var m = p(q, 1)
-    var nb = rg_bh_blocks(m)
-    var j = t // nb
-    var b = t - j * nb
-    var s = p(q, 0) + j * m
-    var o = p(q, 2) + j * m
-    var part = p(q, 3) + j * nb
-    var method = p(q, 4)
-    var running = Float32(0)
-    for below in range(b):  # small-loop(the row's blocks below this one: m / RG_BH_BLOCK words)
-        var w = raw(f, part + below)
-        if w > running:
-            running = w
-    var lo = b * RG_BH_BLOCK
-    var hi = min(m, lo + RG_BH_BLOCK)
-    for l in range(lo, hi):
-        var v = _step_term(f, s, l, m, method)
-        if v > running:
-            running = v
-        st(f, o + l, _clip1(running))
-
-
-def st_sidak_unit(t: Int, f: FP, q: IP):
-    """q = [S, m, Q]; Q[t] = 1 - (1 - S[t])^m (statsmodels' 'sidak')."""
-    st(f, p(q, 2) + t, _clip1(_sidak(ld(f, p(q, 0) + t), p(q, 1))))
-
-
-def st_reject_unit(t: Int, f: FP, q: IP):
-    """q = [SRC, THR, DST]; byte t of the words from DST = 1 when SRC[t] <= THR[0], else 0 (a boolean mask)."""
-    var hit = UInt8(1) if ld(f, p(q, 0) + t) <= ld(f, p(q, 1)) else UInt8(0)
-    f.bitcast[UInt8]().unsafe_store(p(q, 2) * 4 + t, hit)
 
 
 @always_inline
@@ -979,15 +839,3 @@ def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
         st_trim_stats_unit(t, f, q)
     comptime if OP == ST_T_SCORE:
         st_t_score_unit(t, f, q)
-    comptime if OP == ST_FDR_GATHER:
-        st_fdr_gather_unit(t, f, q)
-    comptime if OP == ST_SCALE_CLIP:
-        st_scale_clip_unit(t, f, q)
-    comptime if OP == ST_STEP_PART:
-        st_step_part_unit(t, f, q)
-    comptime if OP == ST_STEP_SCAN:
-        st_step_scan_unit(t, f, q)
-    comptime if OP == ST_SIDAK:
-        st_sidak_unit(t, f, q)
-    comptime if OP == ST_REJECT:
-        st_reject_unit(t, f, q)
