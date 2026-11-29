@@ -9,11 +9,11 @@ set. The sabotage arm (-D MOJOLEARN_HOST_SABOTAGE=1) is x_fft/host/fft_host.mojo
 from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
+from std.python._cpython import GILReleased, PyObjectPtr
 from std.python.bindings import PythonModuleBuilder
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from bindings.x_fft_door import x_fft_c
+from bindings.x_fft_door import x_fft_prepare, x_fft_finish, x_fft_python_error, x_fft_run_elsewhere
 from bindings.admitted_input_unpack import register_admitted_buffer_pin
 from x_fft.fft_plan import fft_program_read
 from x_fft.host.fft_host import fft_run_host, X_FFT_HOST_SABOTAGE
@@ -25,6 +25,24 @@ def x_fft_run_binding(words: PythonObject, count: PythonObject) raises -> Python
     with GILReleased(Python()):
         fft_run_host(program)
     return PythonObject(None)
+
+
+def x_fft_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
+    """`x_fft_call(op, args, context)` on the host column (lane fft-2: UNPACK, RUN here with the GIL released,
+    PACK; no second Python call unless the call's mode is another image's). The spherical tables are host memory
+    already: no lease."""
+    try:
+        var job = x_fft_prepare(PythonObject(from_borrowed=args_ptr))
+        if len(job.words) > 0:
+            if job.run_here:
+                var program = fft_program_read(job.words_addr(), len(job.words))
+                with GILReleased(Python()):
+                    fft_run_host(program)
+            else:
+                x_fft_run_elsewhere(job)
+        return x_fft_finish(job^).steal_data()
+    except error:
+        return x_fft_python_error(error)
 
 
 def x_fft_host_numeric_mode_binding() raises -> PythonObject:

@@ -489,3 +489,21 @@ def fft_table_make(kind: Int, n: Int, inverse: Bool) -> List[Float32]:
         return fft_real_twiddle_table(n)
     return fft_twiddle_table(n)
 
+
+
+def fft_complex_copy(src_addr: Int, dst_addr: Int, count: Int) raises:
+    """`count` real words as (x, +0) pairs (fftn of a real input over no axes, which transforms nothing; lane
+    fft-2), split across the host's cores on either column, as that case's complex copy always ran. A copy: no
+    arithmetic on values."""
+    if src_addr == 0 or dst_addr == 0:
+        raise Error("RuntimeError: x_fft: null buffer address")
+    var src = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=src_addr)
+    var dst = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst_addr)
+
+    def task(c: Int) {imm src, imm dst, imm count}:
+        var hi = min(count, (c + 1) * FFT_HOST_CHUNK)
+        for i in range(c * FFT_HOST_CHUNK, hi):  # the task's words
+            dst.unsafe_store(2 * i, src.unsafe_load(i))
+            dst.unsafe_store(2 * i + 1, Float32(0))
+
+    host_parallelize(task, fft_chunks(count))

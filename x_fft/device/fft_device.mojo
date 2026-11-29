@@ -35,7 +35,7 @@ from x_fft.fft_plan import (
     FftProgram, FftPass, FftGeometry, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_SCALE_ONE,
     fft_geometry, fft_radices, fft_pass_packed,
     FFT_TABLE_TWIDDLE, FFT_TABLE_CHIRP, FFT_TABLE_REAL_TWIDDLE, FFT_TABLE_FILTER, FFT_TABLE_CAP_BYTES,
-    fft_table_key, fft_table_make,
+    fft_table_key, fft_table_make, fft_complex_copy,
 )
 
 #: Threads per block of every launch.
@@ -708,8 +708,12 @@ def fft_run_device(p: FftProgram) raises:
         return
     var npass = len(p.passes)
     if npass == 0:
-        # fftn over no axes: the complex input as it is (numpy returns it unchanged); no device work.
-        unsafe_memcpy(dest=f32_ptr(p.out_addr), src=f32_ptr(p.in_addr), count=2 * p.count())
+        # fftn over no axes: the complex input as it is (numpy returns it unchanged); a real input as (x, 0)
+        # pairs (lane fft-2); no device work.
+        if p.in_real:
+            fft_complex_copy(p.in_addr, p.out_addr, p.count())
+        else:
+            unsafe_memcpy(dest=f32_ptr(p.out_addr), src=f32_ptr(p.in_addr), count=2 * p.count())
         return
     var dims = p.dims.copy()
     var in_words = p.count() * (1 if p.in_real else 2)

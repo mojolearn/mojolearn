@@ -26,7 +26,7 @@ from x_fft.fft_plan import (
     FftProgram, FftPass, FftGeometry, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_SCALE_ONE,
     FFT_HOST_CHUNK, fft_chunks, fft_geometry, fft_radices, fft_pass_packed,
     FFT_TABLE_TWIDDLE, FFT_TABLE_CHIRP, FFT_TABLE_REAL_TWIDDLE, FFT_TABLE_FILTER, FFT_TABLE_CAP_BYTES,
-    fft_table_key, fft_table_make,
+    fft_table_key, fft_table_make, fft_complex_copy,
 )
 
 #: The host binding's negative control (-D MOJOLEARN_HOST_SABOTAGE=1): the first output word of every transform
@@ -393,8 +393,12 @@ def _run_host(p: FftProgram) raises:
     var npass = len(p.passes)
     var out_ptr: FftPtr = f32_ptr(p.out_addr).unsafe_origin_cast[MutAnyOrigin]()
     if npass == 0:
-        # fftn over no axes: the complex input as it is (numpy returns it unchanged).
-        unsafe_memcpy(dest=out_ptr, src=f32_ptr(p.in_addr).unsafe_origin_cast[MutAnyOrigin](), count=2 * p.count())
+        # fftn over no axes: the complex input as it is (numpy returns it unchanged); a real input as (x, 0)
+        # pairs (numpy's complex cast; lane fft-2)
+        if p.in_real:
+            fft_complex_copy(p.in_addr, p.out_addr, p.count())
+        else:
+            unsafe_memcpy(dest=out_ptr, src=f32_ptr(p.in_addr).unsafe_origin_cast[MutAnyOrigin](), count=2 * p.count())
         return
     var src: FftPtr = f32_ptr(p.in_addr).unsafe_origin_cast[MutAnyOrigin]()
     var src_real = p.in_real
@@ -466,3 +470,4 @@ def sht_run_host(p: FftProgram) raises:
     var dims: List[Int] = [batch * nlat, mmax]
     fft_host_pass(gp, False, dims, FftPass(1, nlon, nlon, True, True, p.sht_scale, scaled), False, False, True, dst)
     _ = len(g)  # read by the pass above
+
