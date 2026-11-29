@@ -18,6 +18,8 @@ class so that importing the diagnostics or the simulator does not load the estim
 
 #: The native operation codes (bindings/nlme_native_door.mojo NLME_OP_*).
 _OP_INITIALIZE, _OP_FIT, _OP_PREDICT, _OP_SIMULATE = 0, 1, 2, 3
+# lane nmtran-1: NM-TRAN control streams, parsed in Mojo (nlme/nmtran.mojo, bindings/nlme_nmtran_door.mojo)
+_OP_READ_NMTRAN, _OP_FROM_NMTRAN, _OP_TO_NMTRAN = 4, 5, 6
 
 
 def _connect():
@@ -369,3 +371,176 @@ class NonlinearMixedEffects:
         """
         return _NLME(self, _OP_SIMULATE, (ID, TIME, AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed,
                                           n_replicates), _CONTEXT)
+
+    @classmethod
+    def from_nmtran(cls, control_stream, **params):
+        """Build the estimator from a NONMEM control stream.
+
+        The control stream is read as :func:`read_nmtran` reads it, and the
+        estimator takes the model, the estimation method and every initial
+        estimate it sets. ``params`` sets any other constructor parameter
+        (for example ``device`` or ``max_iter``); the parameters the control
+        stream defines (``model``, ``theta``, ``omega``, ``sigma``, ``eta``,
+        ``eta_model``, ``error``, ``covariates``) cannot be given.
+
+        The data are passed to :meth:`fit` as arrays: ``read_nmtran(...)
+        ["columns"]`` gives the position of each data item in the data file,
+        and ``["cov_columns"]`` the columns of ``COV`` in order (an IF switch's
+        covariate is its indicator, 1 where the condition holds and 0
+        elsewhere). After a fit, the estimates are also given in NONMEM's
+        order and scale: ``nm_theta_``, ``nm_omega_``, ``nm_sigma_``, their
+        standard errors ``nm_theta_se_``, ``nm_omega_se_``, ``nm_sigma_se_``,
+        their names ``nm_parameter_names_`` (THETA(1), ..., OMEGA(1,1), ...,
+        SIGMA(1,1), ...), and ``nm_bounds_message_``, which names every THETA
+        outside the bounds of its ``$THETA`` record (the estimator keeps
+        typical values positive and holds no other bound).
+
+        Parameters
+        ----------
+        control_stream : str
+            The control stream's text, or the path of its file.
+        **params
+            Further constructor parameters.
+
+        Returns
+        -------
+        NonlinearMixedEffects
+
+        Examples
+        --------
+        >>> from mojolearn.pharmacometrics import NonlinearMixedEffects
+        >>> text = '''$PROBLEM one compartment
+        ... $INPUT ID TIME AMT DV
+        ... $DATA data.csv IGNORE=@
+        ... $SUBROUTINES ADVAN1 TRANS2
+        ... $PK
+        ...   CL = THETA(1)*EXP(ETA(1))
+        ...   V = THETA(2)*EXP(ETA(2))
+        ...   S1 = V
+        ... $ERROR
+        ...   Y = F*(1+EPS(1))
+        ... $THETA (0, 2) (0, 20)
+        ... $OMEGA 0.09 0.04
+        ... $SIGMA 0.01
+        ... $ESTIMATION METHOD=1 INTERACTION
+        ... '''
+        >>> m = NonlinearMixedEffects.from_nmtran(text)
+        >>> m.method, list(m.theta)
+        ('focei', [2.0, 20.0])
+        """
+        return _NLME(cls.__new__(cls), _OP_FROM_NMTRAN, (control_stream, params, cls.__init__.__kwdefaults__), _CONTEXT)
+
+    def to_nmtran(self):
+        """The control stream with the final estimates.
+
+        Returns the control stream this estimator was built from
+        (:meth:`from_nmtran`) with its ``$THETA``, ``$OMEGA`` and ``$SIGMA``
+        records holding the fitted values, in NONMEM's order and scale, with
+        their bounds, ``FIX`` and block shapes as written; every other line
+        is unchanged.
+
+        Returns
+        -------
+        str
+        """
+        return _NLME(self, _OP_TO_NMTRAN, (), _CONTEXT)
+
+
+def read_nmtran(control_stream):
+    """Read a NONMEM control stream (NM-TRAN) into the estimator's model specification.
+
+    The control stream is parsed in full; what it says that the estimator
+    cannot do is refused with the record, its line and its text, never
+    approximated. Records: ``$PROBLEM``, ``$INPUT``, ``$DATA``,
+    ``$SUBROUTINES`` (ADVAN1, 2, 3, 4, 11, 12 with TRANS2 / TRANS4, or
+    TRANS1 written as ratios such as ``K = CL/V``), ``$PK``, ``$ERROR``,
+    ``$THETA``, ``$OMEGA``, ``$SIGMA``, ``$ESTIMATION``, ``$COVARIANCE``,
+    ``$TABLE``, ``$ABBREVIATED REPLACE`` and ``$SIZES``.
+
+    ``$PK`` takes typical values ``TVCL = THETA(1)`` with covariate factors
+    ``(WT/70)**THETA(4)``, ``EXP(THETA(5)*(AGE-40))``,
+    ``(1+THETA(6)*(CRCL-100))`` or ``THETA(7)**SEX``; random effects
+    ``CL = TVCL*EXP(ETA(1))``, ``TVCL+ETA(1)`` or ``TVCL*(1+ETA(1))``
+    (or ``MU_1 = LOG(TVCL)`` with ``CL = EXP(MU_1+ETA(1))``); switches
+    ``IF (SEX.EQ.1) TVCL = TVCL*THETA(5)`` or ``*(1+THETA(5))``, and
+    ``IF (SEX.EQ.1) THEN TVCL = THETA(1) ELSE TVCL = THETA(5) ENDIF``;
+    ``S1 = V`` (the central volume), ``F1 = 1`` and ``ALAG1 = 0``.
+    ``$ERROR`` takes ``Y = F + EPS(1)`` (additive), ``F*(1+EPS(1))``,
+    ``F + F*EPS(1)`` or ``F*EXP(EPS(1))`` (proportional),
+    ``F + F*EPS(1) + EPS(2)`` (combined), and ``Y = F + W*EPS(1)`` with
+    ``W = THETA(n)``, ``THETA(n)*F`` or
+    ``SQRT(THETA(n)**2 + THETA(m)**2*F**2)`` and ``$SIGMA 1 FIX``;
+    ``IPRED = F``, ``IRES = DV - IPRED`` and ``IWRES = IRES/W``.
+    ``$ESTIMATION METHOD=0`` is ``'fo'``, ``METHOD=1`` ``'foce'``, with
+    ``INTERACTION`` ``'focei'``, with ``LAPLACIAN INTERACTION``
+    ``'laplace'``, ``METHOD=SAEM`` ``'saem'`` (``NBURN``, ``NITER``,
+    ``ISAMPLE``, ``SEED``); ``MAXEVAL`` caps the outer iterations and
+    ``SIGDIGITS=n`` sets ``tol = 10**-n``. Without ``$COVARIANCE`` the
+    covariance step is off; ``MATRIX=R`` or ``S`` picks its form.
+
+    Refused by name: ``$PRED``, ``$DES`` / ``$MODEL`` and the ODE ADVANs,
+    TRANS3, TRANS5, TRANS6, any ``FIX`` parameter (other than ``0 FIX`` on
+    an OMEGA diagonal, which removes that random effect, and the ``$SIGMA``
+    of a W form), a covariate factor with a fixed exponent, a lag time,
+    bioavailability other than 1, a scale other than the central volume,
+    an OMEGA block over only some of the random effects, ``BLOCK SAME`` and
+    the log-transformed-both-sides error.
+
+    The data file is not read: the specification names it and its
+    ``IGNORE`` / ``ACCEPT`` rules, and the caller passes the columns to
+    :meth:`NonlinearMixedEffects.fit`.
+
+    Parameters
+    ----------
+    control_stream : str
+        The control stream's text (anything holding a newline or a ``$``),
+        or the path of its file.
+
+    Returns
+    -------
+    dict
+        ``'estimator'`` (the :class:`NonlinearMixedEffects` constructor
+        values), ``'problem'``, ``'advan'``, ``'trans'``, ``'model'``,
+        ``'parameters'`` and ``'nonmem_parameters'`` (the model's parameter
+        names, the estimator's and the control stream's), ``'input'``
+        (name, synonym, dropped per column), ``'columns'`` (each data item's
+        position in the data file), ``'cov_columns'`` (label, source column
+        and indicator condition of each ``COV`` column), ``'data'`` (file,
+        resolved path, ignore character, ignore and accept conditions),
+        ``'theta_init'``, ``'theta_lower'``, ``'theta_upper'``,
+        ``'theta_fix'``, ``'theta_roles'`` (each THETA's name, role and
+        label), ``'eta_index'`` (each ETA's index in the estimator's
+        ``eta``, None for an ETA held at 0), ``'tables'`` (each ``$TABLE``'s
+        file and items with the output each shows) and ``'notes'`` (what was
+        read with a note: options with no effect here, ``$TABLE`` items the
+        estimator does not produce, bounds it does not hold).
+
+    Raises
+    ------
+    ValueError
+        For anything outside the forms above, naming the line.
+
+    Examples
+    --------
+    >>> from mojolearn.pharmacometrics import read_nmtran
+    >>> spec = read_nmtran('''$PROBLEM oral
+    ... $INPUT ID TIME AMT DV WT
+    ... $DATA theo.csv
+    ... $SUBROUTINES ADVAN2 TRANS2
+    ... $PK
+    ...   TVCL = THETA(2)*(WT/70)**THETA(4)
+    ...   KA = THETA(1)*EXP(ETA(1))
+    ...   CL = TVCL*EXP(ETA(2))
+    ...   V = THETA(3)*EXP(ETA(3))
+    ...   S2 = V
+    ... $ERROR
+    ...   Y = F + F*EPS(1) + EPS(2)
+    ... $THETA (0, 1.5) (0, 0.04) (0, 0.5) 0.75
+    ... $OMEGA 0.5 0.1 0.1
+    ... $SIGMA 0.01 0.1
+    ... $ESTIMATION METHOD=1 INTER
+    ... ''')
+    >>> spec["estimator"]["covariates"]
+    [('CL', 0, 'power', 70.0, 0.75)]
+    """
+    return _NLME(None, _OP_READ_NMTRAN, (control_stream,), _CONTEXT)

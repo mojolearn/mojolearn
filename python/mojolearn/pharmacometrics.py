@@ -12,7 +12,8 @@
 """Pharmacometrics: population models, dosing simulation and their diagnostics.
 
 :class:`NonlinearMixedEffects` estimates a population model from NONMEM-style records (FO, FOCE, FOCEI,
-Laplace, SAEM). :func:`simulate` runs NONMEM-style dosing records through a structural model: the closed-form
+Laplace, SAEM); :func:`read_nmtran` reads a NONMEM control stream into its specification and
+``NonlinearMixedEffects.from_nmtran`` builds the estimator from one. :func:`simulate` runs NONMEM-style dosing records through a structural model: the closed-form
 one-, two- and three-compartment models, any linear compartment system (matrix exponential), or an ODE model
 of the right-hand-side catalogue (Michaelis-Menten, indirect response, target-mediated binding, transit
 chains, zero-order input) integrated by Dormand-Prince 5(4) (``'RK45'``) or variable-order BDF (``'BDF'``).
@@ -222,6 +223,7 @@ _connect_owner_context(_NATIVE_CONTEXT)
 # when one of its names is first touched: once per process, never on a call.
 _LAZY = {
     "NonlinearMixedEffects": "._pmx_estimator",
+    "read_nmtran": "._pmx_estimator",  # lane nmtran-1: NM-TRAN control streams, the estimator's binding
     "simulate": "._pmx_numerics",
     "expm": "._pmx_numerics",
     "expm_multiply": "._pmx_numerics",
@@ -239,4 +241,4 @@ def __getattr__(name):
     return value
 
 
-__all__ = ["NonlinearMixedEffects", "simulate", "vpc", "npde", "expm", "expm_multiply"]
+__all__ = ["NonlinearMixedEffects", "simulate", "vpc", "npde", "expm", "expm_multiply", "read_nmtran"]
