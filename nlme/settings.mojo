@@ -10,7 +10,7 @@ from checks.numerics import identical_log64, identical_mul64
 from nlme.layout import (
     MK, MQ, MC, SPEC_WORDS, FSPEC_WORDS, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG,
     SP_P, SP_MAXINNER, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
-    FS_COV_REF, FS_INNER_TOL, COV_POWER, COVMAT_SANDWICH, COVMAT_S, METHOD_FO, METHOD_LAPLACE, model_params,
+    FS_COV_REF, FS_INNER_TOL, COV_POWER, COVMAT_SANDWICH, COVMAT_S, METHOD_FO, METHOD_SAEM, model_params,
     omega_params, sigma_params,
 )
 from nlme.driver import NlmeOptions, NlmeShape
@@ -138,7 +138,8 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
         raise Error("ValueError: max_iter and max_inner_iter must be at least 1")
     if not _finite_positive(st.tol):
         raise Error("ValueError: tol must be finite and positive")
-    if st.method < METHOD_FO or st.method > METHOD_LAPLACE:
+    # merge-wave-5: SAEM (4, lane saem-1) after Laplace (3, lane nlme-2); the door routes SAEM to its own driver
+    if st.method < METHOD_FO or st.method > METHOD_SAEM:
         raise Error("ValueError: unknown method code " + String(st.method))
     if st.matrix < COVMAT_SANDWICH or st.matrix > COVMAT_S:
         raise Error("ValueError: unknown covariance matrix code " + String(st.matrix))

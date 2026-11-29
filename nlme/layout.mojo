@@ -49,6 +49,10 @@ comptime METHOD_FOCEI = 2
 comptime METHOD_LAPLACE = 3
 # SAEM and importance sampling are later methods: a new code takes the next
 # number, and the subject body's method switch gains one arm tested after these.
+# SAEM (lane saem-1) takes 4, after Laplace's 3 (lane nlme-2), and never reaches
+# the subject body's switch: the door routes it to its own driver
+# (nlme/saem_driver.mojo) before any FO / FOCE / FOCEI / Laplace code runs.
+comptime METHOD_SAEM = 4
 
 # ---- covariance step forms (NONMEM $COVARIANCE MATRIX=; lane nlme-2)
 comptime COVMAT_SANDWICH = 0   # the default: R^-1 S R^-1

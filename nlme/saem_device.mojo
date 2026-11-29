@@ -1,0 +1,396 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""SAEM'S DEVICE COLUMN (lane saem-1, 2026-11-29).
+
+The records, subjects, covariates, spec and SAEM words are uploaded once per
+fit; the chain states, etas, statistics rows, scores, conditional moments
+and Louis terms stay on the device for the whole fit. Each pass is ONE
+launch of one thread per unit (chain, subject), per subject, or per
+(subject, block of importance samples), running the shared bodies of
+nlme/saem.mojo; each sum is the fixed tree of nlme/reduce.mojo on the device
+(nlme/device_backend.mojo nlme_device_sums). Per SAEM iteration the host
+uploads the parameter words (phi and the random-walk scales, SPAR_WORDS) and
+reads the reduced statistics (SA_COLS words): the driver loop's one read.
+
+Kernel sizes are Int32; the seeds cross as two 32-bit words. Launch shape:
+NLME_TPB threads per block; it changes no bit.
+"""
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.neural_context import process_ctx
+from nlme.layout import MQ, OUT_STRIDE, OUT_LO, RF_STRIDE, RI_STRIDE, SP_Q
+from nlme.reduce import red_chunks
+from nlme.records import NlmeRecords
+from nlme.spec import spec_read, NF, NI
+from nlme.device_backend import _NLME_CTX_SLOT, NLME_TPB, nlme_cross_kernel, nlme_device_sums
+from nlme.saem import (
+    saem_spec_read, saem_subject_init, saem_subject_design, saem_subject_mcmc, saem_subject_derivs,
+    saem_subject_combine, saem_subject_is, saem_subject_is_combine, SA_STRIDE, SA_COLS, DS_STRIDE, DS_COLS,
+    SPAR_WORDS, SW_WORDS, IS_BLOCK, IS_STRIDE,
+)
+from nlme.saem_driver import SaemBackend, saem_objective_words
+
+
+@always_inline
+def _tid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+@always_inline
+def _seed(lo: UInt32, hi: UInt32) -> UInt64:
+    return (UInt64(hi) << 32) | UInt64(lo)
+
+
+def saem_design_kernel(sp: NI, fs: NF, sw: NI, spar: NF, cov: NF, ncov: Int32, dst: NF, n_sub: Int32):
+    var t = _tid()
+    if t >= Int(n_sub):
+        return
+    saem_subject_design(spec_read(sp, fs), saem_spec_read(sw), spar, cov + t * Int(ncov), dst + t * DS_STRIDE)
+
+
+def saem_init_kernel(sp: NI, fs: NF, sw: NI, spar: NF, cov: NF, ncov: Int32, z: NF, n_sub: Int32, n_units: Int32):
+    var u = _tid()
+    if u >= Int(n_units):
+        return
+    saem_subject_init(spec_read(sp, fs), saem_spec_read(sw), spar, cov + (u % Int(n_sub)) * Int(ncov), z + u * MQ)
+
+
+def saem_mcmc_kernel(
+    sp: NI, fs: NF, sw: NI, spar: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, seed_lo: UInt32,
+    seed_hi: UInt32, it: Int32, z: NF, ue: NF, st: NF, n_sub: Int32, n_units: Int32,
+):
+    """One unit (chain, subject) per thread: every chain of every subject in this one launch."""
+    var u = _tid()
+    if u >= Int(n_units):
+        return
+    var sidx = u % Int(n_sub)
+    saem_subject_mcmc(spec_read(sp, fs), saem_spec_read(sw), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
+                      cov + sidx * Int(ncov), _seed(seed_lo, seed_hi), Int(it), u, z + u * MQ, ue + u * MQ,
+                      st + u * SA_STRIDE)
+
+
+def saem_derivs_kernel[H: Bool](
+    sp: NI, fs: NF, sw: NI, spar: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, z: NF, rows: NF, hess: NF,
+    n_sub: Int32, n_units: Int32, p: Int32,
+):
+    var u = _tid()
+    if u >= Int(n_units):
+        return
+    var sidx = u % Int(n_sub)
+    var pp = Int(p) * Int(p)
+    saem_subject_derivs[H](spec_read(sp, fs), saem_spec_read(sw), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
+                           cov + sidx * Int(ncov), z + u * MQ, rows + u * OUT_STRIDE, hess + u * pp, Int(p))
+
+
+def saem_combine_kernel(
+    n_sub: Int32, n_chain: Int32, q: Int32, p: Int32, gamma: Float32, fim: Int32, rows: NF, hess: NF, ue: NF,
+    delta: NF, cm: NF, cm2: NF, cv: NF, gsub: NF,
+):
+    var t = _tid()
+    if t >= Int(n_sub):
+        return
+    saem_subject_combine(t, Int(n_sub), Int(n_chain), Int(q), Int(p), gamma, fim != Int32(0), rows, hess, ue, delta,
+                         cm, cm2, cv, gsub)
+
+
+def saem_is_kernel(
+    sp: NI, fs: NF, spar: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, cm: NF, cv: NF, seed_lo: UInt32,
+    seed_hi: UInt32, n_sub: Int32, n_blocks: Int32, n_is: Int32, nu: Int32, ct: Float32, blocks: NF,
+):
+    """One (subject, block of IS_BLOCK samples) per thread."""
+    var u = _tid()
+    if u >= Int(n_sub) * Int(n_blocks):
+        return
+    var sidx = u // Int(n_blocks)
+    var b = u % Int(n_blocks)
+    saem_subject_is(spec_read(sp, fs), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * Int(ncov),
+                    cm + sidx * MQ, cv + sidx * MQ, _seed(seed_lo, seed_hi), sidx, b, Int(n_is), Int(nu), ct,
+                    blocks + u * IS_STRIDE)
+
+
+def saem_is_combine_kernel(n_sub: Int32, n_blocks: Int32, blocks: NF, dst: NF):
+    var t = _tid()
+    if t >= Int(n_sub):
+        return
+    saem_subject_is_combine(t, Int(n_blocks), blocks, dst)
+
+
+@always_inline
+def _blocks(n: Int) -> Int:
+    return max(1, (n + NLME_TPB - 1) // NLME_TPB)
+
+
+struct SaemDevice(SaemBackend):
+    var ctx: DeviceContext
+    var n_sub: Int
+    var n_chain: Int
+    var n_units: Int
+    var ncov: Int
+    var q: Int
+    var p: Int
+    var seed_m: UInt64
+    var seed_is: UInt64
+    var bmask: List[Float32]
+    var h_spar: List[Float32]
+    var d_spec: DeviceBuffer[DType.int32]
+    var d_fs: DeviceBuffer[DType.float32]
+    var d_sw: DeviceBuffer[DType.int32]
+    var d_spar: DeviceBuffer[DType.float32]
+    var d_rf: DeviceBuffer[DType.float32]
+    var d_ri: DeviceBuffer[DType.int32]
+    var d_off: DeviceBuffer[DType.int32]
+    var d_cov: DeviceBuffer[DType.float32]
+    var d_z: DeviceBuffer[DType.float32]
+    var d_ue: DeviceBuffer[DType.float32]
+    var d_st: DeviceBuffer[DType.float32]
+    var d_rows: DeviceBuffer[DType.float32]
+    var d_hess: DeviceBuffer[DType.float32]
+    var hess_words: Int
+    var d_delta: DeviceBuffer[DType.float32]
+    var d_cm: DeviceBuffer[DType.float32]
+    var d_cm2: DeviceBuffer[DType.float32]
+    var d_cv: DeviceBuffer[DType.float32]
+    var d_gsub: DeviceBuffer[DType.float32]
+    var d_red_a: DeviceBuffer[DType.float32]
+    var d_red_b: DeviceBuffer[DType.float32]
+
+    def __init__(out self, var spec: List[Int32], var fs: List[Float32], var sw: List[Int32], rec: NlmeRecords,
+                 p: Int, var bmask: List[Float32], n_chain: Int, seed_m: UInt64, seed_is: UInt64) raises:
+        var ctx = process_ctx[_NLME_CTX_SLOT]()
+        self.q = Int(spec[SP_Q])
+        self.n_sub = rec.n_sub
+        self.n_chain = n_chain
+        self.n_units = n_chain * rec.n_sub
+        self.ncov = rec.ncov
+        self.p = p
+        self.seed_m = seed_m
+        self.seed_is = seed_is
+        self.bmask = bmask^
+        self.h_spar = List[Float32](length=SPAR_WORDS, fill=Float32(0.0))
+        var n_sub = rec.n_sub
+        var n_units = self.n_units
+        var d_spec = ctx.enqueue_create_buffer[DType.int32](len(spec))
+        var d_fs = ctx.enqueue_create_buffer[DType.float32](len(fs))
+        var d_sw = ctx.enqueue_create_buffer[DType.int32](SW_WORDS)
+        var d_spar = ctx.enqueue_create_buffer[DType.float32](SPAR_WORDS)
+        var d_rf = ctx.enqueue_create_buffer[DType.float32](max(1, rec.n_rec * RF_STRIDE))
+        var d_ri = ctx.enqueue_create_buffer[DType.int32](max(1, rec.n_rec * RI_STRIDE))
+        var d_off = ctx.enqueue_create_buffer[DType.int32](n_sub + 1)
+        var d_cov = ctx.enqueue_create_buffer[DType.float32](max(1, len(rec.sub_cov)))
+        var d_delta = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * OUT_STRIDE))
+        var d_cm = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * MQ))
+        var d_cm2 = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * MQ))
+        var d_cv = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * MQ))
+        # the conditional moments and scores start at zero (the first post-estimation step has gamma = 1)
+        var zeros = List[Float32](length=max(1, n_sub * OUT_STRIDE), fill=Float32(0.0))
+        var spar0 = List[Float32](length=SPAR_WORDS, fill=Float32(0.0))
+        ctx.enqueue_copy(dst_buf=d_spec, src_ptr=spec.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_fs, src_ptr=fs.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_sw, src_ptr=sw.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_spar, src_ptr=spar0.unsafe_ptr())
+        if rec.n_rec > 0:
+            ctx.enqueue_copy(dst_buf=d_rf, src_ptr=rec.rf.unsafe_ptr())
+            ctx.enqueue_copy(dst_buf=d_ri, src_ptr=rec.ri.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_off, src_ptr=rec.sub_off.unsafe_ptr())
+        if len(rec.sub_cov) > 0:
+            ctx.enqueue_copy(dst_buf=d_cov, src_ptr=rec.sub_cov.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_delta, src_ptr=zeros.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_cm, src_ptr=zeros.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_cm2, src_ptr=zeros.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_cv, src_ptr=zeros.unsafe_ptr())
+        ctx.synchronize()
+        # keep the host words alive past the copies they feed
+        _ = zeros^
+        _ = spar0^
+        _ = spec^
+        _ = fs^
+        _ = sw^
+        var red_cols = max(SA_COLS, max(OUT_STRIDE, max(DS_COLS, p * p)))
+        var red = max(1, red_chunks(n_units)) * red_cols
+        self.d_z = ctx.enqueue_create_buffer[DType.float32](max(1, n_units * MQ))
+        self.d_ue = ctx.enqueue_create_buffer[DType.float32](max(1, n_units * MQ))
+        self.d_st = ctx.enqueue_create_buffer[DType.float32](max(1, n_units * SA_STRIDE))
+        self.d_rows = ctx.enqueue_create_buffer[DType.float32](max(1, n_units * OUT_STRIDE))
+        # the Louis terms are allocated at the first post-estimation step that needs them
+        self.d_hess = ctx.enqueue_create_buffer[DType.float32](1)
+        self.d_gsub = ctx.enqueue_create_buffer[DType.float32](1)
+        self.hess_words = 0
+        self.d_red_a = ctx.enqueue_create_buffer[DType.float32](red)
+        self.d_red_b = ctx.enqueue_create_buffer[DType.float32](red)
+        self.d_spec = d_spec^
+        self.d_fs = d_fs^
+        self.d_sw = d_sw^
+        self.d_spar = d_spar^
+        self.d_rf = d_rf^
+        self.d_ri = d_ri^
+        self.d_off = d_off^
+        self.d_cov = d_cov^
+        self.d_delta = d_delta^
+        self.d_cm = d_cm^
+        self.d_cm2 = d_cm2^
+        self.d_cv = d_cv^
+        self.ctx = ctx^
+
+    def __deinit__(deinit self):
+        # the buffers before the context they were created on, then the drain of their frees
+        _ = self.d_red_b^
+        _ = self.d_red_a^
+        _ = self.d_gsub^
+        _ = self.d_cv^
+        _ = self.d_cm2^
+        _ = self.d_cm^
+        _ = self.d_delta^
+        _ = self.d_hess^
+        _ = self.d_rows^
+        _ = self.d_st^
+        _ = self.d_ue^
+        _ = self.d_z^
+        _ = self.d_cov^
+        _ = self.d_off^
+        _ = self.d_ri^
+        _ = self.d_rf^
+        _ = self.d_spar^
+        _ = self.d_sw^
+        _ = self.d_fs^
+        _ = self.d_spec^
+        try:
+            self.ctx.synchronize()
+        except:
+            pass
+        _ = self.ctx^
+
+    def _upload(mut self, words: List[Float32]) raises:
+        # The owner's own host words (h_spar): the launch after the copy is ordered on the same
+        # stream, and every pass ends in a read or a synchronize before h_spar is written again.
+        for i in range(len(words)):  # driver-loop: over the parameter words (at most SPAR_WORDS)
+            self.h_spar[i] = words[i]
+        var src = self.h_spar.unsafe_ptr()
+        self.ctx.enqueue_copy(dst_buf=self.d_spar, src_ptr=src)
+
+    def _sums(mut self, src: NF, rows: Int, stride: Int, cols: Int, lo_col: Int) raises -> List[Float32]:
+        return nlme_device_sums(self.ctx, self.d_red_a, self.d_red_b, src, rows, stride, cols, lo_col)
+
+    def design(mut self) raises -> List[Float32]:
+        var dsr = self.ctx.enqueue_create_buffer[DType.float32](max(1, self.n_sub * DS_STRIDE))
+        self.ctx.enqueue_function[saem_design_kernel](
+            self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_sw.unsafe_ptr(), self.d_spar.unsafe_ptr(),
+            self.d_cov.unsafe_ptr(), Int32(self.ncov), dsr.unsafe_ptr(), Int32(self.n_sub),
+            grid_dim=(_blocks(self.n_sub), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        var src = dsr.unsafe_ptr()
+        var sums = self._sums(src, self.n_sub, DS_STRIDE, DS_COLS, -1)
+        _ = dsr^
+        return sums^
+
+    def init_chains(mut self, spar: List[Float32]) raises:
+        self._upload(spar)
+        self.ctx.enqueue_function[saem_init_kernel](
+            self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_sw.unsafe_ptr(), self.d_spar.unsafe_ptr(),
+            self.d_cov.unsafe_ptr(), Int32(self.ncov), self.d_z.unsafe_ptr(), Int32(self.n_sub), Int32(self.n_units),
+            grid_dim=(_blocks(self.n_units), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        self.ctx.synchronize()
+
+    def mcmc(mut self, spar: List[Float32], it: Int) raises -> List[Float32]:
+        self._upload(spar)
+        self.ctx.enqueue_function[saem_mcmc_kernel](
+            self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_sw.unsafe_ptr(), self.d_spar.unsafe_ptr(),
+            self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(),
+            Int32(self.ncov), UInt32(self.seed_m & UInt64(0xFFFFFFFF)), UInt32(self.seed_m >> 32), Int32(it),
+            self.d_z.unsafe_ptr(), self.d_ue.unsafe_ptr(), self.d_st.unsafe_ptr(), Int32(self.n_sub),
+            Int32(self.n_units),
+            grid_dim=(_blocks(self.n_units), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        var src = self.d_st.unsafe_ptr()
+        return self._sums(src, self.n_units, SA_STRIDE, SA_COLS, -1)
+
+    def evaluate(mut self, phi: List[Float32], want_grad: Bool) raises -> List[Float32]:
+        self._upload(phi)
+        self.ctx.enqueue_function[saem_derivs_kernel[False]](
+            self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_sw.unsafe_ptr(), self.d_spar.unsafe_ptr(),
+            self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(),
+            Int32(self.ncov), self.d_z.unsafe_ptr(), self.d_rows.unsafe_ptr(), self.d_rows.unsafe_ptr(),
+            Int32(self.n_sub), Int32(self.n_units), Int32(self.p),
+            grid_dim=(_blocks(self.n_units), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        var src = self.d_rows.unsafe_ptr()
+        var sums = self._sums(src, self.n_units, OUT_STRIDE, OUT_STRIDE, OUT_LO)
+        return saem_objective_words(sums, self.bmask, self.n_chain, want_grad)
+
+    def accept(mut self) raises:
+        pass
+
+    def fim_step(mut self, spar: List[Float32], gamma: Float32, fim: Bool) raises -> List[Float32]:
+        self._upload(spar)
+        var pp = self.p * self.p
+        if fim and self.hess_words < self.n_units * pp:
+            self.d_hess = self.ctx.enqueue_create_buffer[DType.float32](max(1, self.n_units * pp))
+            self.d_gsub = self.ctx.enqueue_create_buffer[DType.float32](max(1, self.n_sub * pp))
+            self.hess_words = self.n_units * pp
+        if fim:
+            self.ctx.enqueue_function[saem_derivs_kernel[True]](
+                self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_sw.unsafe_ptr(), self.d_spar.unsafe_ptr(),
+                self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(),
+                Int32(self.ncov), self.d_z.unsafe_ptr(), self.d_rows.unsafe_ptr(), self.d_hess.unsafe_ptr(),
+                Int32(self.n_sub), Int32(self.n_units), Int32(self.p),
+                grid_dim=(_blocks(self.n_units), 1, 1), block_dim=(NLME_TPB, 1, 1),
+            )
+        self.ctx.enqueue_function[saem_combine_kernel](
+            Int32(self.n_sub), Int32(self.n_chain), Int32(self.q), Int32(self.p), gamma, Int32(1) if fim else Int32(0),
+            self.d_rows.unsafe_ptr(), self.d_hess.unsafe_ptr(), self.d_ue.unsafe_ptr(), self.d_delta.unsafe_ptr(),
+            self.d_cm.unsafe_ptr(), self.d_cm2.unsafe_ptr(), self.d_cv.unsafe_ptr(), self.d_gsub.unsafe_ptr(),
+            grid_dim=(_blocks(self.n_sub), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        if not fim:
+            self.ctx.synchronize()
+            return List[Float32]()
+        var src = self.d_gsub.unsafe_ptr()
+        return self._sums(src, self.n_sub, pp, pp, -1)
+
+    def fim_cross(mut self) raises -> List[Float32]:
+        var pp = self.p * self.p
+        var prod = self.ctx.enqueue_create_buffer[DType.float32](max(1, self.n_sub * pp))
+        self.ctx.enqueue_function[nlme_cross_kernel](
+            self.d_delta.unsafe_ptr(), Int32(self.n_sub), Int32(self.p), prod.unsafe_ptr(),
+            grid_dim=(_blocks(self.n_sub), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        var src = prod.unsafe_ptr()
+        var sums = self._sums(src, self.n_sub, pp, pp, -1)
+        _ = prod^
+        return sums^
+
+    def cond_mean(mut self) raises -> List[Float32]:
+        var h = List[Float32](length=self.n_sub * MQ, fill=Float32(0.0))
+        self.ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=self.d_cm)
+        self.ctx.synchronize()
+        return h^
+
+    def cond_var(mut self) raises -> List[Float32]:
+        var h = List[Float32](length=self.n_sub * MQ, fill=Float32(0.0))
+        self.ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=self.d_cv)
+        self.ctx.synchronize()
+        return h^
+
+    def is_ll(mut self, phi: List[Float32], n_is: Int, nu: Int, ct: Float32) raises -> List[Float32]:
+        self._upload(phi)
+        var n_blocks = (n_is + IS_BLOCK - 1) // IS_BLOCK
+        var units = self.n_sub * n_blocks
+        var blocks = self.ctx.enqueue_create_buffer[DType.float32](max(1, units * IS_STRIDE))
+        var ll = self.ctx.enqueue_create_buffer[DType.float32](max(1, self.n_sub))
+        self.ctx.enqueue_function[saem_is_kernel](
+            self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_spar.unsafe_ptr(), self.d_rf.unsafe_ptr(),
+            self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
+            self.d_cm.unsafe_ptr(), self.d_cv.unsafe_ptr(), UInt32(self.seed_is & UInt64(0xFFFFFFFF)),
+            UInt32(self.seed_is >> 32), Int32(self.n_sub), Int32(n_blocks), Int32(n_is), Int32(nu), ct,
+            blocks.unsafe_ptr(),
+            grid_dim=(_blocks(units), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        self.ctx.enqueue_function[saem_is_combine_kernel](
+            Int32(self.n_sub), Int32(n_blocks), blocks.unsafe_ptr(), ll.unsafe_ptr(),
+            grid_dim=(_blocks(self.n_sub), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        var src = ll.unsafe_ptr()
+        var sums = self._sums(src, self.n_sub, 1, 1, -1)
+        _ = blocks^
+        _ = ll^
+        return sums^

@@ -38,7 +38,8 @@ from bindings.classical_arrays_door import classical_address
 from bindings.admitted_input_unpack import admit_f32, admitted_storage, AdmittedX
 from nlme.layout import (
     MQ, MC, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL,
-    METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE, COVMAT_SANDWICH, COVMAT_R, COVMAT_S, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED,
+    METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE, METHOD_SAEM, COVMAT_SANDWICH, COVMAT_R, COVMAT_S, ERROR_ADDITIVE,
+    ERROR_PROPORTIONAL, ERROR_COMBINED,
     ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL, COV_POWER, COV_EXPONENTIAL, COV_LINEAR,
     DG_STRIDE, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, model_params,
 )
@@ -48,6 +49,8 @@ from nlme.fit import NlmeRequest, NlmeColumn
 from nlme.settings import NlmeSettings, nlme_request
 from core.device_route import DEVICE_INSTALL, device_code, device_refusal
 from core.function_device import function_device_decide
+from nlme.saem_types import SaemFitResult
+from bindings.nlme_saem_unpack import SAEM_PARAMETERS, saem_parameter_names, saem_settings, saem_pack
 
 comptime NLME_OP_INITIALIZE = 0
 comptime NLME_OP_FIT = 1
@@ -57,8 +60,10 @@ comptime NLME_OP_SIMULATE = 3
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
-#: The constructor's parameters, in its order (python/mojolearn/nlme.py).
-comptime NLME_PARAMETERS = 15
+#: The constructor's parameters, in its order (python/mojolearn/nlme.py): the
+#: family's 15 (lane nlme-2's covariance_matrix and device included), then
+#: SAEM's (lane saem-1, bindings/nlme_saem_unpack.mojo; merge-wave-5).
+comptime NLME_PARAMETERS = 15 + SAEM_PARAMETERS
 
 
 def _param_names(model: Int) -> List[String]:
@@ -157,8 +162,10 @@ def _parse[HAS_GPU: Bool](model_obj: PythonObject, context: PythonObject) raises
         method = METHOD_FOCEI
     elif meth == "laplace":
         method = METHOD_LAPLACE
+    elif meth == "saem":
+        method = METHOD_SAEM
     else:
-        raise Error("ValueError: method must be 'fo', 'foce', 'focei' or 'laplace', not '" + meth + "'")
+        raise Error("ValueError: method must be 'fo', 'foce', 'focei', 'laplace' or 'saem', not '" + meth + "'")
     var ename = _str(py_attr(model_obj, "error"), "error")
     var error = 0
     if ename == "additive":
@@ -418,6 +425,7 @@ def _nlme_initialize(model: PythonObject, args: PythonObject) raises -> PythonOb
     for nm in ["model", "method", "theta", "omega", "sigma", "eta", "eta_model", "error", "covariates", "max_iter",
                "tol", "max_inner_iter", "covariance", "covariance_matrix", "device"]:  # driver-loop: over the constructor's parameter names
         names.append(String(nm))
+    saem_parameter_names(names)
     for i in range(NLME_PARAMETERS):  # driver-loop: over the constructor's parameters
         py_setattr(model, names[i], py_item(args, PythonObject(i)))
     return PythonObject(None)
@@ -426,6 +434,8 @@ def _nlme_initialize(model: PythonObject, args: PythonObject) raises -> PythonOb
 def _nlme_fit[C: NlmeColumn, H: NlmeColumn, HAS_GPU: Bool](model: PythonObject, args: PythonObject,
                                                          context: PythonObject) raises -> PythonObject:
     var parsed = _parse[HAS_GPU](model, context)
+    if parsed.req.method == METHOD_SAEM:
+        return _nlme_fit_saem[C, H](model, args, context, parsed)
     var host = parsed.host
     var cols = _admit_records(args, 0, True, parsed.model, parsed.ncov_needed, context)
     var req = parsed.req.copy()
@@ -445,7 +455,44 @@ def _nlme_fit[C: NlmeColumn, H: NlmeColumn, HAS_GPU: Bool](model: PythonObject, 
         else:
             res = C.fit(rec^, req)
     _ = cols^
-    var sh = req.sh.copy()
+    return _nlme_pack_fit(model, res, req.sh, order, sub_id, n_sub, n_obs, context)
+
+
+def _nlme_fit_saem[C: NlmeColumn, H: NlmeColumn](model: PythonObject, args: PythonObject, context: PythonObject,
+                                                 parsed: _Parsed) raises -> PythonObject:
+    """method='saem' (lane saem-1): the SAEM settings unpacked once, the
+    column's SAEM fit, the family's fitted attributes and SAEM's own. The
+    column is `H` when `device=` chose the host (lane nlme-2, parsed.host;
+    merge-wave-5), else `C`."""
+    var host = parsed.host
+    var st = saem_settings(model)
+    var cols = _admit_records(args, 0, True, parsed.model, parsed.ncov_needed, context)
+    var req = parsed.req.copy()
+    var res = SaemFitResult()
+    var order = List[Int]()
+    var sub_id = List[Float32]()
+    var n_sub = 0
+    var n_obs = 0
+    with GILReleased(Python()):
+        var rec = nlme_records(cols.input)
+        order = rec.order.copy()
+        sub_id = rec.sub_id.copy()
+        n_sub = rec.n_sub
+        n_obs = rec.n_obs
+        if host:
+            res = H.fit_saem(rec^, req, st)
+        else:
+            res = C.fit_saem(rec^, req, st)
+    _ = cols^
+    _ = _nlme_pack_fit(model, res.base, req.sh, order, sub_id, n_sub, n_obs, context)
+    saem_pack(model, res, req.sh, n_sub, context)
+    return model
+
+
+def _nlme_pack_fit(model: PythonObject, res: NlmeFitResult, sh: NlmeShape, order: List[Int], sub_id: List[Float32],
+                   n_sub: Int, n_obs: Int, context: PythonObject) raises -> PythonObject:
+    """PACK of a fit: the family's fitted attributes (lane saem-1 moved them
+    here unchanged from `_nlme_fit`, so the SAEM fit packs the same ones)."""
     var q = sh.q
     # PACK: estimates, standard errors, covariance, objective
     py_setattr(model, "theta_", _vec64(res.rep, 0, sh.k, context))

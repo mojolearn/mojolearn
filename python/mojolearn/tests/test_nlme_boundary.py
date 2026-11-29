@@ -80,7 +80,7 @@ def test_simulate_seed():
     (dict(theta=[2.0]), "theta"),
     (dict(theta=[-1.0, 20.0]), "positive"),
     (dict(model="three_compartment"), "model"),
-    (dict(method="saem"), "method"),
+    (dict(method="imp"), "method"),  # merge-wave-5: 'saem' is a method now (lane saem-1)
     (dict(covariance_matrix="RS"), "covariance_matrix"),
     (dict(device="tpu"), "device"),
     (dict(error="exponential"), "error"),
