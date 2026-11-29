@@ -5430,6 +5430,13 @@
    "linear",
    "metrics"
   ],
+  "x-neighbors-spatial-neighbors": [
+   "cluster",
+   "decomp",
+   "kernel",
+   "linear",
+   "metrics"
+  ],
   "x-neighbors-svc-multiclass": "kernel",
   "x-neighbors-svc-multiclass-score": "kernel",
   "x-neighbors-svc-probability": "kernel",
@@ -15960,6 +15967,7 @@
   "x-neighbors-skewed-chi2": "s135",
   "x-neighbors-skewed-chi2-fit-transform": "s135",
   "x-neighbors-snn": "s135",
+  "x-neighbors-spatial-neighbors": "s135",
   "x-neighbors-svc-multiclass": "s000",
   "x-neighbors-svc-multiclass-score": "s000",
   "x-neighbors-svc-probability": "s000",
