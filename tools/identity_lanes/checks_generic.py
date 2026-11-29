@@ -317,6 +317,12 @@ def _checks_generic_run(ml, X, yc, yr, group):
             why = "its fit takes no rows"
         elif est is not None and method is None:
             why = "it has none of predict, transform, fit_predict, fit_transform"
+        elif est is not None and len(_checks_generic_required(getattr(type(est), method, None)) or ()) > 1:
+            # `check` hands its method the rows only (`_check_both.check_estimator`): a method that also requires
+            # another argument (Harmony.fit_transform(X, batch), added by 172c968498) cannot be checked, the same on
+            # both sides by construction (verify smoke 681314a2cc check-generic-cluster refused on it).
+            why = (f"its {method} also requires "
+                   f"{', '.join(_checks_generic_required(getattr(type(est), method))[1:])}, which check does not pass")
         elif est is not None:
             own = _checks_generic_bound_ensemble(est, group)
             try:
