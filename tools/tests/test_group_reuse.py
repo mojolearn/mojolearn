@@ -288,10 +288,14 @@ class Wiring(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--source-tree") + 1], "/w/v/source/c")
         for ctx in (self.ctx(version=""), self.ctx(pack="here")):
             self.assertTrue(all("--predict-skips" not in l.command for l in release.github_legs(ctx)))
-        # the host groups once per build: the other cuda leg takes the sm_89 leg's; the owner and hip legs do not
+        # the host groups once per build: every other leg (the hip leg too) takes the sm_89 leg's; the owner does not
         by = {l.name: l.command for l in legs}
-        self.assertEqual(by["cuda-sm_80"][by["cuda-sm_80"].index("--host-groups-from") + 1], "/w/v/c/legs/cuda-sm_89")
-        self.assertTrue(all("--host-groups-from" not in c for n, c in by.items() if n != "cuda-sm_80"))
+        self.assertIn("hip-gfx942", by)
+        for name, cmd in by.items():
+            if name == "cuda-sm_89":
+                self.assertNotIn("--host-groups-from", cmd)
+            else:
+                self.assertEqual(cmd[cmd.index("--host-groups-from") + 1], "/w/v/c/legs/cuda-sm_89")
 
     def test_the_workflow_shares_host_groups_and_overlaps_its_setup(self):
         import yaml
