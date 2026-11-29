@@ -113,6 +113,9 @@ _OP = {
     "lgamma": 240, "digamma": 241, "randn_like": 242, "nb_log_prob": 243, "zinb_log_prob": 244,
     "poisson_log_prob": 245,
     # scvi-1 end
+    # gnn-edge-1 begin
+    "edge_conv": 300, "dmpnn": 301, "mesh_block": 302,
+    # gnn-edge-1 end
 }
 _GELU = {"none": 0, "tanh": 1}
 # the state buffers autograd/ops_api.mojo optimizer_state returns, by kind
@@ -3204,6 +3207,223 @@ class Session:
         """
         return _SESSION_CALL(self, "trapezoid_scan", (v, k, q, dt, A, trap, D, heads))
     # session-ops-rest end
+    # gnn-edge-1 begin ---------------------------------------- message passing with edge features
+    def edge_conv(self, x, src, dst, weight, aggr="add", root_weight=None, bias=None):
+        """The edge-conditioned convolution, as ``torch_geometric.nn.NNConv`` (``ECConv``).
+
+        Each edge ``e`` from node ``src[e]`` to node ``dst[e]`` carries its own ``(in, out)`` matrix
+        ``W_e``, and node ``i`` receives
+
+            ``y_i = aggr_{e : dst[e] = i} x_{src[e]} W_e  (+ x_i root_weight)  (+ bias)``.
+
+        ``W_e`` is usually the output of a network applied to the edge features, built from Session
+        operations (for example :meth:`linear` and :meth:`relu`), so the whole layer trains end to end.
+        The messages of a node are aggregated in ascending edge order, so the result is the same bits on
+        every device.
+
+        Parameters
+        ----------
+        x : tensor
+            Node features ``(num_nodes, in_channels)``.
+        src, dst : ids tensor
+            The source and target node of each edge (made with :meth:`ids`), ``num_edges`` each; PyG's
+            ``edge_index[0]`` and ``edge_index[1]``.
+        weight : tensor
+            ``(num_edges, in_channels, out_channels)`` or ``(num_edges, in_channels * out_channels)``.
+        aggr : {'add', 'sum', 'mean', 'max'}, default 'add'
+            How the messages of a node are combined. A node no edge reaches gets 0.
+        root_weight : tensor, optional
+            ``(in_channels, out_channels)``: adds ``x_i root_weight`` (PyG's ``root_weight=True``).
+        bias : tensor, optional
+            ``(1, out_channels)``.
+
+        Returns
+        -------
+        tensor
+            ``(num_nodes, out_channels)``.
+
+        Example
+        -------
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> rng = np.random.default_rng(0)
+        >>> with ops.Session() as s:
+        ...     x = s.tensor(rng.standard_normal((4, 3), dtype=np.float32))
+        ...     src = s.ids(np.array([0, 1, 2, 3, 0]))
+        ...     dst = s.ids(np.array([1, 2, 3, 0, 2]))
+        ...     edge_attr = s.tensor(rng.standard_normal((5, 2), dtype=np.float32))
+        ...     theta = s.tensor(rng.standard_normal((2, 3 * 8), dtype=np.float32))
+        ...     w = s.linear(edge_attr, theta)
+        ...     s.shape(s.edge_conv(x, src, dst, w, aggr="mean"))
+        (4, 8)
+        """
+        return _SESSION_CALL(self, "edge_conv", (x, src, dst, weight, aggr, root_weight, bias))
+
+    def dmpnn(self, atom_features, bond_features, src, dst, rev, batch, num_molecules, W_i, W_h, W_o, b_o,
+              b_i=None, b_h=None, depth=3, activation="relu", aggregation="mean", aggregation_norm=100.0,
+              atom_messages=False, undirected=False, dropout=0.0, training=False, seed=0, counter=0, ffn=(),
+              ffn_activation=None):
+        """Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.
+
+        The molecules form one graph: every bond appears as two directed bonds ``src[b] -> dst[b]``, and
+        ``rev[b]`` is the reverse of bond ``b``. With bond messages (the default) each directed bond keeps a
+        hidden state: ``H0 = [V[src], E] W_i (+ b_i)``, ``H = act(H0)``, then ``depth - 1`` times
+        ``M_b = sum of H over the bonds into src[b], minus H[rev[b]]`` and
+        ``H = dropout(act(H0 + M W_h (+ b_h)))``. With ``atom_messages=True``, ``H0 = V[src] W_i (+ b_i)``
+        and ``M_b`` is the sum of ``[H, E]`` over the bonds into ``src[b]``. Each atom then sums the states
+        of its incoming bonds, ``h_v = dropout(act([V, M_v] W_o + b_o))``, and each molecule aggregates its
+        atoms. An optional feed-forward head follows: a linear layer, then ``act, dropout, linear`` for each
+        further layer. Every sum is taken in a fixed order, so the result is the same bits on every device.
+
+        Parameters
+        ----------
+        atom_features : tensor
+            ``(num_atoms, atom_fdim)``.
+        bond_features : tensor
+            ``(num_bonds, bond_fdim)``, one row per directed bond.
+        src, dst : ids tensor
+            The atom each directed bond leaves and enters, ``num_bonds`` each.
+        rev : ids tensor or None
+            The reverse of each directed bond. Required for bond messages and for ``undirected=True``.
+        batch : ids tensor
+            The molecule of each atom, ``num_atoms`` ids in ``[0, num_molecules)``.
+        num_molecules : int
+            The number of molecules.
+        W_i : tensor
+            ``(atom_fdim + bond_fdim, hidden_size)``, or ``(atom_fdim, hidden_size)`` with atom messages.
+        W_h : tensor
+            ``(hidden_size, hidden_size)``, or ``(hidden_size + bond_fdim, hidden_size)`` with atom messages.
+        W_o, b_o : tensor
+            ``(atom_fdim + hidden_size, hidden_size)`` and ``(1, hidden_size)``.
+        b_i, b_h : tensor, optional
+            ``(1, hidden_size)`` biases of ``W_i`` and ``W_h`` (chemprop's ``bias=True``).
+        depth : int, default 3
+            The number of message-passing steps (``depth - 1`` updates after the initial state).
+        activation : str, default 'relu'
+            'relu', 'leakyrelu', 'tanh', 'elu', 'selu', 'silu' (or 'swish'), 'gelu' or 'sigmoid'.
+        aggregation : {'mean', 'sum', 'norm'}, default 'mean'
+            How each molecule combines its atoms; 'norm' is the sum divided by ``aggregation_norm``.
+        aggregation_norm : float, default 100.0
+        atom_messages : bool, default False
+            Pass messages on atoms instead of bonds (chemprop's ``AtomMessagePassing``).
+        undirected : bool, default False
+            Average each bond's state with its reverse's before every update.
+        dropout : float, default 0.0
+            The dropout probability, applied when ``training=True``.
+        training : bool, default False
+        seed, counter : int
+            The dropout masks are a pure function of ``(seed, counter, position)``; use a new ``counter``
+            for each training step. A :class:`Program` trained with :meth:`Program.fit` advances it each
+            step.
+        ffn : sequence of (weight, bias) pairs, default ()
+            The head's layers: ``(in, out)`` weights and ``(1, out)`` biases, the first taking
+            ``hidden_size`` inputs.
+        ffn_activation : str, optional
+            The head's activation; ``activation`` when None.
+
+        Returns
+        -------
+        tensor
+            ``(num_molecules, hidden_size)``, or with a head ``(num_molecules, outputs)``.
+
+        Example
+        -------
+        Two molecules, a three-atom chain and a two-atom molecule, with a one-layer head:
+
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> rng = np.random.default_rng(0)
+        >>> def init(*shape):
+        ...     return (0.1 * rng.standard_normal(shape)).astype(np.float32)
+        >>> with ops.Session() as s:
+        ...     V, E = s.tensor(init(5, 4)), s.tensor(init(6, 2))
+        ...     src, dst = s.ids(np.array([0, 1, 1, 2, 3, 4])), s.ids(np.array([1, 0, 2, 1, 4, 3]))
+        ...     rev, batch = s.ids(np.array([1, 0, 3, 2, 5, 4])), s.ids(np.array([0, 0, 0, 1, 1]))
+        ...     W_i, W_h, W_o, b_o = s.tensor(init(6, 8)), s.tensor(init(8, 8)), s.tensor(init(12, 8)), s.tensor(init(1, 8))
+        ...     head = [(s.tensor(init(8, 1)), s.tensor(init(1, 1)))]
+        ...     y = s.dmpnn(V, E, src, dst, rev, batch, 2, W_i, W_h, W_o, b_o, depth=3, ffn=head)
+        ...     s.shape(y)
+        (2, 1)
+        """
+        return _SESSION_CALL(self, "dmpnn", (atom_features, bond_features, src, dst, rev, batch, num_molecules,
+                                             W_i, W_h, W_o, b_o, b_i, b_h, depth, activation, aggregation,
+                                             aggregation_norm, atom_messages, undirected, dropout, training, seed,
+                                             counter, ffn, ffn_activation))
+
+    def mesh_block(self, grid_nodes, mesh_nodes, grid2mesh, mesh, mesh2grid, weights, activation="swish", eps=1e-5):
+        """GraphCast's encoder-processor-decoder over a grid and a mesh.
+
+        Three edge sets connect the two node sets: ``grid2mesh`` (grid to mesh), ``mesh`` (mesh to mesh)
+        and ``mesh2grid`` (mesh to grid), each a ``(features, src, dst)`` triple of an edge feature tensor
+        and two ids tensors. Every node set and edge set is first embedded by its own MLP. The encoder is one
+        interaction network step on ``grid2mesh``: each edge is updated from ``[edge, sender, receiver]``,
+        each mesh node from ``[node, sum of its incoming updated edges]``, with residual connections, and the
+        grid nodes by their own MLP. The processor repeats such a step on the ``mesh`` edges, each step with
+        its own weights; the decoder is one step on ``mesh2grid`` updating the grid nodes, and an output MLP
+        gives the grid predictions. Every MLP is ``Linear, activation, Linear, LayerNorm`` (the output MLP
+        has no LayerNorm). The sums are taken in a fixed order, so the result is the same bits on every
+        device.
+
+        Parameters
+        ----------
+        grid_nodes, mesh_nodes : tensor
+            ``(num_grid, grid_features)`` and ``(num_mesh, mesh_features)``.
+        grid2mesh, mesh, mesh2grid : tuple
+            ``(features, src, dst)``: ``(num_edges, edge_features)`` and two ids tensors of the sending and
+            receiving node of each edge.
+        weights : sequence of tensors
+            Six per MLP, ``W1 (in, hidden), b1 (1, hidden), W2 (hidden, out), b2 (1, out),
+            ln_weight (1, out), ln_bias (1, out)``, in this order: the embedders of the grid nodes, the mesh
+            nodes, the grid2mesh, mesh and mesh2grid edges; the encoder's edge, mesh-node and grid-node MLPs;
+            the edge and node MLPs of each processor step; the decoder's edge and grid-node MLPs; then the
+            output MLP's four, ``W1, b1, W2, b2``. That is ``64 + 12 * processor_steps`` tensors, and the
+            number of processor steps follows from it.
+        activation : str, default 'swish'
+            'swish' (or 'silu'), 'relu', 'leakyrelu', 'tanh', 'elu', 'selu', 'gelu' or 'sigmoid'.
+        eps : float, default 1e-5
+            The LayerNorm epsilon.
+
+        Returns
+        -------
+        tensor
+            ``(num_grid, outputs)``.
+
+        Example
+        -------
+        Six grid points, two mesh nodes, one processor step:
+
+        >>> import numpy as np
+        >>> from mojolearn import ops
+        >>> rng = np.random.default_rng(0)
+        >>> H = 8
+        >>> with ops.Session() as s:
+        ...     def mlp(i, o, norm=True):
+        ...         w = [s.tensor((0.1 * rng.standard_normal((i, H))).astype(np.float32)),
+        ...              s.tensor(np.zeros((1, H), np.float32)),
+        ...              s.tensor((0.1 * rng.standard_normal((H, o))).astype(np.float32)),
+        ...              s.tensor(np.zeros((1, o), np.float32))]
+        ...         if norm:
+        ...             w += [s.tensor(np.ones((1, o), np.float32)), s.tensor(np.zeros((1, o), np.float32))]
+        ...         return w
+        ...     grid = s.tensor(rng.standard_normal((6, 3)).astype(np.float32))
+        ...     mesh = s.tensor(rng.standard_normal((2, 3)).astype(np.float32))
+        ...     g2m = (s.tensor(rng.standard_normal((6, 2)).astype(np.float32)),
+        ...            s.ids(np.array([0, 1, 2, 3, 4, 5])), s.ids(np.array([0, 0, 0, 1, 1, 1])))
+        ...     m2m = (s.tensor(rng.standard_normal((2, 2)).astype(np.float32)),
+        ...            s.ids(np.array([0, 1])), s.ids(np.array([1, 0])))
+        ...     m2g = (s.tensor(rng.standard_normal((6, 2)).astype(np.float32)),
+        ...            s.ids(np.array([0, 0, 0, 1, 1, 1])), s.ids(np.array([0, 1, 2, 3, 4, 5])))
+        ...     weights = (mlp(3, H) + mlp(3, H) + mlp(2, H) + mlp(2, H) + mlp(2, H)
+        ...                + mlp(3 * H, H) + mlp(2 * H, H) + mlp(H, H)
+        ...                + mlp(3 * H, H) + mlp(2 * H, H)
+        ...                + mlp(3 * H, H) + mlp(2 * H, H)
+        ...                + mlp(H, 1, norm=False))
+        ...     s.shape(s.mesh_block(grid, mesh, g2m, m2m, m2g, weights))
+        (6, 1)
+        """
+        return _SESSION_CALL(self, "mesh_block", (grid_nodes, mesh_nodes, grid2mesh, mesh, mesh2grid, weights,
+                                                  activation, eps))
+    # gnn-edge-1 end
 
 
 class Program:
