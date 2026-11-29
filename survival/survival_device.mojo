@@ -1107,6 +1107,7 @@ def cox_fit_device(r: CoxFitRequest) raises:
     _ = eta_c^
     _ = ubounds^
     _ = udummy^
+    _ = sorter^  # its `vals` are read by the queued k_take_times launch (AGENTS.md part 6: name it past the reads)
 
 
 def _dev_sandwich(ctx: DeviceContext, r: CoxFitRequest, mut steps: DeviceCoxSteps,
