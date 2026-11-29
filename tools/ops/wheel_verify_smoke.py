@@ -11,6 +11,9 @@ nothing across vendors, records nothing and never replaces the release's one ver
     wheel_verify_smoke.py frames  --python PY --out DIR      the Python frames census (tools/ops/python_frames_census.py):
                                                              the Python that runs inside every public call, one process
                                                              per public class and per harness lane; REPORTS, GATES NOTHING
+    wheel_verify_smoke.py fast    --python PY --out DIR --gpu
+                                                             SMOKE_NUMERIC_MODE=fast: what fast promises
+                                                             (tools/ops/fast_smoke.py), one process per case
     wheel_verify_smoke.py step    --out DIR --name N -- CMD  one command, logged, its rc in SUMMARY.txt
     wheel_verify_smoke.py plan    [--gpu]                    the allocation and parallel plan header lines
 
@@ -53,11 +56,24 @@ gets one line per crash with its top native frame (gdb) and top Python frame (fa
 diagnostics only: the unit's status stays `crash`.
 
 NUMERIC MODE (SMOKE_NUMERIC_MODE, default identical; lane fast-tier-coexist, 2026-11-29): every unit's process gets
-MOJOLEARN_NUMERIC_MODE=<mode>. Under `fast` (a wheel built with MOJOLEARN_RELEASE_MODES="identical fast") the imports
-and tests run with fast as the process default and the lanes pass the harness's `--allow-fast` (fast promises no
-bits, so the lanes find what crashes or refuses and compare nothing). `verify` itself makes the identity claim of
-identical only and refuses a fast process with exit 3 (python/mojolearn/_verify.py EXIT_REFUSED_FAST); the shell's
-selftest step expects that refusal under fast (`step --expect-rc 3`). The `plan` header names the mode.
+MOJOLEARN_NUMERIC_MODE=<mode>. `verify` itself makes the identity claim of identical only and refuses a fast process
+with exit 3 (python/mojolearn/_verify.py EXIT_REFUSED_FAST); the shell's selftest step expects that refusal under fast
+(`step --expect-rc 3`). The `plan` header names the mode. Under identical nothing here changes.
+
+FAST SMOKE (SMOKE_NUMERIC_MODE=fast, a GPU wheel built with MOJOLEARN_RELEASE_MODES="identical fast"; lane
+fast-tier-fix-1, 2026-11-29): it asks what `fast` promises and nothing else. The `fast` pool runs
+tools/ops/fast_smoke.py's cases, one process per case: for every family the installed fast tier carries kernels for,
+one small GPU fit and query in fast and in identical on the harness's light fixture, judged on finite results of the
+identical arm's shapes, the fast binary read back and quality within the case's stated band (never on bits); for
+every family without fast kernels the by-name refusal; the documented refusals (device='cpu', a fast model on the
+host, digest_) once each (verify's is the selftest step). <out>/fast/PLAN.json lists the install's fast bindings,
+the cases and the bindings no case covers (also on a SUMMARY.txt line). The identical-mode lanes are NOT run under fast
+(the shell leaves `lanes` out of the fast STEPS: they are covered by the identical smoke), and the tests step runs only
+the test files that ask the fast tier (they name the `needs_fast_tier` marker, python/pytest.ini); their
+identical-only tests skip in a fast process by the `needs_identical_process` marker. The pool's committed plan input,
+wheel_verify_smoke_plan/fast.tsv, holds per fit case the measured seconds and peak RSS of the lane on the same fixture
+in the identical L40S smoke of 5bf639d398 (both sides in one process, as a case's two arms are); the refusal cases
+are unmeasured and start first. Parallel as every pool: one worker per core, capped by the GPU's free memory.
 """
 import argparse
 import json
@@ -713,8 +729,9 @@ def lane_argv(python, lane, jdir, gpu, vendor):
                  "--cpu-json", str(files["cpu"])]
     else:
         argv += ["--require-backend", "cpu", "--json", str(files["cpu"])]
-    if NUMERIC_MODE == "fast":
-        argv.append("--allow-fast")  # a fast smoke compares nothing (module docstring NUMERIC MODE)
+    # REMOVED (lane fast-tier-fix-1, 2026-11-29): `--allow-fast` under SMOKE_NUMERIC_MODE=fast. The lanes are
+    # identical-mode units (their records must read one identical-mode fit, `side_state`), so a fast run of them
+    # could only read `invalid`; the fast smoke asks its own cases (`cmd_fast`) and `cmd_lanes` refuses fast.
     return argv + ["--fail-on-refused", "--no-batch", "--no-rlpair"]
 
 
@@ -726,6 +743,10 @@ def cmd_lanes(args):
     both sides of every lane (module docstring, GPU MODE). --no-batch --no-rlpair stamp each JSON
     partial_column=true, so _verify_reference.admit() refuses it: nothing here can become a record, and nothing is
     compared with any column or reference table."""
+    if NUMERIC_MODE == "fast":
+        summary(args.out, "lanes rc=1 the lanes are identical-mode units (the identical smoke runs them); under "
+                          "SMOKE_NUMERIC_MODE=fast the smoke's `fast` step asks what fast promises")
+        return 1
     cwd = empty_dir(args.out, "lanes")
     gpu = bool(getattr(args, "gpu", False))
     vendor = "cpu"
@@ -761,14 +782,88 @@ def cmd_lanes(args):
     return rc
 
 
+#: the fast smoke's cases (module docstring FAST SMOKE): run by the venv's interpreter, by path
+FAST_TOOL = Path(__file__).resolve().parent / "fast_smoke.py"
+#: the marker of a test that asks the fast tier (python/pytest.ini): the files a fast smoke's tests step runs
+FAST_TIER_MARK = "needs_fast_tier"
+
+
+def fast_check(jdir):
+    """The fast pool's post-check: a case passes only with its record's verdict ok or n/a."""
+    def check(case):
+        try:
+            doc = json.loads((Path(jdir) / f"{case}.json").read_text())
+        except (OSError, ValueError) as exc:
+            return f"no readable record: {exc}"
+        if doc.get("verdict") not in ("ok", "n/a"):
+            return f"verdict {doc.get('verdict')!r}: " + "; ".join(doc.get("problems") or [])[:400]
+        return None
+    return check
+
+
+def cmd_fast(args):
+    """(f) THE FAST SMOKE (SMOKE_NUMERIC_MODE=fast; module docstring FAST SMOKE): tools/ops/fast_smoke.py's cases,
+    one process per case, against the INSTALLED wheel. Each family the installed fast tier carries kernels for gets one
+    small GPU fit and query in fast and in identical on the harness's light fixture (finite, same shapes, the fast
+    binary read back, quality within the case's stated band); each family without fast kernels its by-name refusal;
+    the documented refusals once each. Compares no bits and records nothing."""
+    if NUMERIC_MODE != "fast":
+        summary(args.out, f"fast rc=1 the fast smoke runs under SMOKE_NUMERIC_MODE=fast, not {NUMERIC_MODE!r}")
+        return 1
+    if not getattr(args, "gpu", False):
+        summary(args.out, "fast rc=1 the fast smoke needs a GPU install (SMOKE_SIDE=gpu); a CPU-only install has "
+                          "no fast tier")
+        return 1
+    cwd = empty_dir(args.out, "fast")
+    p = subprocess.run([args.python, "-I", str(FAST_TOOL), "list"], capture_output=True, text=True, cwd=cwd,
+                       env=child_env())
+    try:
+        listed = json.loads(p.stdout.strip().splitlines()[-1]) if p.returncode == 0 else None
+    except (ValueError, IndexError):
+        listed = None
+    if listed is None:
+        summary(args.out, f"fast rc=1 fast_smoke.py list rc={p.returncode}: {(p.stderr or p.stdout).strip()[-600:]}")
+        return 1
+    (Path(args.out) / "fast").mkdir(parents=True, exist_ok=True)
+    (Path(args.out) / "fast" / "PLAN.json").write_text(json.dumps(listed, indent=1))
+    if not listed["fast_bindings"]:
+        summary(args.out, f"fast rc=1 this install carries no fast tier (vendor {listed['vendor']}): build the "
+                          'wheel with MOJOLEARN_RELEASE_MODES="identical fast"')
+        return 1
+    jdir = Path(args.out) / "fast" / "json"
+    jdir.mkdir(parents=True, exist_ok=True)
+    units = [(c["name"], [args.python, "-I", str(FAST_TOOL), "run", c["name"], "--json", str(jdir / f"{c['name']}.json")])
+             for c in listed["cases"]]
+    rc = run_pool("fast", units, args, cwd, child_env(), args.timeout, check=fast_check(jdir))
+    fits = [c for c in listed["cases"] if c["expect"] == "fit"]
+    refusals = [c for c in listed["cases"] if c["expect"] == "refusal"]
+    summary(args.out, f"  fast families with fast kernels, fit in fast and identical: {len(fits)} ("
+            + ", ".join(c["family"] for c in fits) + ")")
+    summary(args.out, f"  fast refusals asserted: {len(refusals)} (" + ", ".join(c["family"] for c in refusals) + ")")
+    others = [c for c in listed["cases"] if c["expect"] not in ("fit", "refusal")]
+    if others:
+        summary(args.out, "  fast cases not applicable here: " + ", ".join(f"{c['name']} ({c['expect']})" for c in others))
+    if listed["uncovered"]:
+        summary(args.out, f"  fast bindings in the installed fast tier with no fast case: {len(listed['uncovered'])} ("
+                + ", ".join(listed["uncovered"]) + "; fast/PLAN.json)")
+    return rc
+
+
 def cmd_tests(args):
     """(d) the pytest files of the tests root against the INSTALLED runtime (run_python_tests.INSTALLED_BOOTSTRAP),
     one process per file. Tests that need a GPU or an optional dependency skip themselves on this CPU-only
-    install, with the reason (-rs); a file of skips only is listed as `env`, never as passed."""
+    install, with the reason (-rs); a file of skips only is listed as `env`, never as passed. Under
+    SMOKE_NUMERIC_MODE=fast only the files that ask the fast tier (they name the `needs_fast_tier` marker) run: every
+    other file is an identical-mode unit the identical smoke runs (module docstring FAST SMOKE)."""
     from python_test_inventory import inventory
     from run_python_tests import INSTALLED_BOOTSTRAP, serial_files
     root = Path(args.tests_root).resolve()
     files = inventory(root)["pytest"]
+    if NUMERIC_MODE == "fast":
+        every = len(files)
+        files = [f for f in files if FAST_TIER_MARK in f.read_text(errors="replace")]
+        summary(args.out, f"  tests under fast: {len(files)} of {every} files ask the fast tier ({FAST_TIER_MARK}); "
+                          "the others are identical-mode units of the identical smoke")
     serial = set(serial_files(files))
     cwd = empty_dir(args.out, "tests")
 
@@ -935,7 +1030,8 @@ def main(argv=None):
     p.add_argument("--jobs", type=int, default=0)
     p.add_argument("--gpu-mb-per-worker", type=int, default=gpu_mb)
     for name, fn, timeout in (("imports", cmd_imports, 300), ("lanes", cmd_lanes, 900),
-                              ("frames", cmd_frames, 900), ("tests", cmd_tests, 1800), ("step", cmd_step, 1800)):
+                              ("frames", cmd_frames, 900), ("fast", cmd_fast, 900), ("tests", cmd_tests, 1800),
+                              ("step", cmd_step, 1800)):
         p = sub.add_parser(name)
         p.set_defaults(func=fn)
         p.add_argument("--out", required=True)

@@ -241,6 +241,47 @@ class SmokeShellGpuMode(unittest.TestCase):
             self.assertEqual(p.returncode, 0, p.stderr)
 
 
+class FastSmoke(unittest.TestCase):
+    """The fast smoke (lane fast-tier-fix-1): its record check and its case table (tools/ops/fast_smoke.py imports
+    no mojolearn at module level, so the table is read here without an install)."""
+
+    def test_check_reads_each_case_record(self):
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "ok.json").write_text(json.dumps({"verdict": "ok", "problems": []}))
+            (Path(td) / "na.json").write_text(json.dumps({"verdict": "n/a", "problems": []}))
+            (Path(td) / "bad.json").write_text(json.dumps({"verdict": "failed", "problems": ["quality 0.4 below"]}))
+            check = smoke.fast_check(td)
+            self.assertIsNone(check("ok"))
+            self.assertIsNone(check("na"))
+            self.assertIn("quality 0.4 below", check("bad"))
+            self.assertIn("no readable record", check("missing"))
+
+    def test_case_table(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("fast_smoke_by_path", smoke.FAST_TOOL)
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        kinds = {spec["kind"] for spec in tool.CASES.values()}
+        self.assertEqual(kinds, {"fit", "refusal"})
+        for name, case in tool.CASES.items():
+            if case["kind"] == "fit":
+                self.assertIn(case["metric"], ("abs", "rel", "agree"), name)
+            else:
+                self.assertTrue(case["pattern"], name)
+        # the documented refusals, each once
+        for name in ("refuse-cpu-device", "refuse-host-fast-model", "refuse-digest", "no-fast-byte-lm",
+                     "no-fast-training-device-arrays"):
+            self.assertEqual(tool.CASES[name]["kind"], "refusal")
+
+    def test_lanes_refuse_a_fast_run(self):
+        with tempfile.TemporaryDirectory() as td:
+            env = dict(os.environ, SMOKE_NUMERIC_MODE="fast")
+            p = subprocess.run([sys.executable, str(ROOT / "tools/ops/wheel_verify_smoke.py"), "lanes", "--python",
+                                sys.executable, "--out", td], capture_output=True, text=True, env=env, timeout=60)
+            self.assertEqual(p.returncode, 1)
+            self.assertIn("lanes rc=1 the lanes are identical-mode units", (Path(td) / "SUMMARY.txt").read_text())
+
+
 class CandidateLines(unittest.TestCase):
     def test_stage_and_submit(self):
         import release_candidate as rc
