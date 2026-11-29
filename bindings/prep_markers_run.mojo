@@ -94,6 +94,8 @@ struct MarkerPlan(Copyable, Movable):
 #       the candidate with the fewest words. A sizes-only rule: every n, d and group count takes the same formula.
 #   Writing X's input words changes nothing a caller sees: inputs are copied into the arena (host words, or a
 #   device copy from a resident slot, x_prep/arena_io.mojo `upload_ranges`) and input ranges never come back.
+#   LANE STATS-KIT-2 (2026-11-29): the result work blocks are four (keys 2 T, sc, pv, lf), not eight: the device
+#   adjustment's adj, srt, q and part left with it, so every width needs 3 T + P fewer words than above.
 
 
 def _x_words(x: SpInput) -> Int:
