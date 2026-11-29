@@ -917,6 +917,11 @@ def _train_program_control[
         var last_b = n_batches
         var rows_run = n
         var loop_start = fit_loop_start()
+        # perf-audit-12: the schedule's word last written in this fit (EXTRAS only). A step schedule is constant
+        # after its warm-up, so the fill launch is made only when the word changes (and always once per fit), not on
+        # every step; the parameter is untrained and nothing else writes it (`_fit_extras_admit`).
+        var sched_written = False
+        var sched_word = Float32(0.0)
         for e in range(epochs):  # driver-loop: over epochs, the bounded loop's iterations, read once per chunk
             comptime if streamed:
                 # one iteration is the rest of the source's current epoch, within the call's batch cap
@@ -941,8 +946,11 @@ def _train_program_control[
             comptime if extras:
                 # lane scvi-2: an epoch schedule's word, once before the epoch's first step
                 if ext[].sched_j >= 0 and not ext[].schedule_steps:
-                    _fit_schedule_write(s, params[ext[].sched_j], fit_schedule_value(
-                        ext[].schedule_start, ext[].schedule_end, ext[].schedule_warmup, epoch))
+                    var ev = fit_schedule_value(ext[].schedule_start, ext[].schedule_end, ext[].schedule_warmup, epoch)
+                    if not sched_written or ev != sched_word:
+                        _fit_schedule_write(s, params[ext[].sched_j], ev)
+                        sched_written = True
+                        sched_word = ev
             comptime if grouped:
                 rates = s._pg_rates(oi)  # nn-blocks-pg: each group's rate, once an epoch
             comptime if not streamed:
@@ -1004,8 +1012,12 @@ def _train_program_control[
                 comptime if extras:
                     # lane scvi-2: a step schedule's word before this step (u = the steps taken so far)
                     if ext[].sched_j >= 0 and ext[].schedule_steps:
-                        _fit_schedule_write(s, params[ext[].sched_j], fit_schedule_value(
-                            ext[].schedule_start, ext[].schedule_end, ext[].schedule_warmup, step))
+                        var sv = fit_schedule_value(
+                            ext[].schedule_start, ext[].schedule_end, ext[].schedule_warmup, step)
+                        if not sched_written or sv != sched_word:
+                            _fit_schedule_write(s, params[ext[].sched_j], sv)
+                            sched_written = True
+                            sched_word = sv
                 var take_body = True
                 var random_stride = 0
                 var random_offset = 0
