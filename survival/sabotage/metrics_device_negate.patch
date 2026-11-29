@@ -1,13 +1,13 @@
 diff --git a/survival/survival_device.mojo b/survival/survival_device.mojo
-index 324a9989d6..76f40b129f 100644
+index 80f584964d..d59cfbcfbf 100644
 --- a/survival/survival_device.mojo
 +++ b/survival/survival_device.mojo
-@@ -1274,7 +1274,7 @@ def metric_device(r: MetricRequest) raises:
+@@ -1431,7 +1431,7 @@ def metric_device(r: MetricRequest) raises:
              ctx.enqueue_function[k_negate](
                  risk.unsafe_ptr(), rneg.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
              )
--            rp = rneg.unsafe_ptr()
-+            rp = risk.unsafe_ptr()  # SABOTAGE survival-metrics-gpu (lane survival-3): lifelines' score not negated on the device
+-            rp = rneg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
++            rp = risk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # SABOTAGE survival-metrics-gpu (lane survival-3): lifelines' score not negated on the device
          var weights = _new_w(ctx, n if r.weighted else 1)
-         if r.weighted:
-             var tt = _up_w(ctx, r.train_t, r.ntr)
+         var wp_: WP64 = weights.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+         var tp_: WP64 = t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()

@@ -272,7 +272,7 @@ struct SaemDevice[K: Int = MK](SaemBackend):
             self.d_cov.unsafe_ptr(), Int32(self.ncov), dsr.unsafe_ptr(), Int32(self.n_sub),
             grid_dim=(_blocks(self.n_sub), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
-        var src = dsr.unsafe_ptr()
+        var src: NF = dsr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var sums = self._sums(src, self.n_sub, DS_STRIDE, DS_COLS, -1)
         _ = dsr^
         return sums^
@@ -296,19 +296,22 @@ struct SaemDevice[K: Int = MK](SaemBackend):
             Int32(self.n_units),
             grid_dim=(_blocks(self.n_units), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
-        var src = self.d_st.unsafe_ptr()
+        var src: NF = self.d_st.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         return self._sums(src, self.n_units, SA_STRIDE, SA_COLS, -1)
 
     def evaluate(mut self, phi: List[Float32], want_grad: Bool) raises -> List[Float32]:
         self._upload(phi)
+        # `hess` is not read without H: the rows' one any-origin pointer stands in for it (one buffer is never
+        # passed twice as a mutable launch argument; the form of x_neighbors/ocsvm_dev.mojo `op_ocsvm_x`)
+        var prows: NF = self.d_rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         self.ctx.enqueue_function[saem_derivs_kernel[Self.K, False]](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_sw.unsafe_ptr(), self.d_spar.unsafe_ptr(),
             self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(),
-            Int32(self.ncov), self.d_z.unsafe_ptr(), self.d_rows.unsafe_ptr(), self.d_rows.unsafe_ptr(),
+            Int32(self.ncov), self.d_z.unsafe_ptr(), prows, prows,
             Int32(self.n_sub), Int32(self.n_units), Int32(self.p),
             grid_dim=(_blocks(self.n_units), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
-        var src = self.d_rows.unsafe_ptr()
+        var src: NF = self.d_rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var sums = self._sums(src, self.n_units, OUT_STRIDE, OUT_STRIDE, OUT_LO)
         return saem_objective_words(sums, self.bmask, self.n_chain, want_grad)
 
@@ -339,7 +342,7 @@ struct SaemDevice[K: Int = MK](SaemBackend):
         if not fim:
             self.ctx.synchronize()
             return List[Float32]()
-        var src = self.d_gsub.unsafe_ptr()
+        var src: NF = self.d_gsub.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         return self._sums(src, self.n_sub, pp, pp, -1)
 
     def fim_cross(mut self) raises -> List[Float32]:
@@ -349,7 +352,7 @@ struct SaemDevice[K: Int = MK](SaemBackend):
             self.d_delta.unsafe_ptr(), Int32(self.n_sub), Int32(self.p), prod.unsafe_ptr(),
             grid_dim=(_blocks(self.n_sub), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
-        var src = prod.unsafe_ptr()
+        var src: NF = prod.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var sums = self._sums(src, self.n_sub, pp, pp, -1)
         _ = prod^
         return sums^
@@ -384,7 +387,7 @@ struct SaemDevice[K: Int = MK](SaemBackend):
             Int32(self.n_sub), Int32(n_blocks), blocks.unsafe_ptr(), ll.unsafe_ptr(),
             grid_dim=(_blocks(self.n_sub), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
-        var src = ll.unsafe_ptr()
+        var src: NF = ll.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var sums = self._sums(src, self.n_sub, 1, 1, -1)
         _ = blocks^
         _ = ll^

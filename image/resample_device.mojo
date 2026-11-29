@@ -381,7 +381,9 @@ def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var b = ctx.enqueue_create_buffer[DType.float32](6 * groups)
     var pib1 = _up_i32(ctx, s1.pi)
     if clip:
-        _minmax_device(ctx, x.unsafe_ptr(), b.unsafe_ptr(), pib1.unsafe_ptr(), IW_IN, gmask, groups, n_in, 0)
+        _minmax_device(ctx, x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                       b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                       pib1.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), IW_IN, gmask, groups, n_in, 0)
     # the anti-aliasing Gaussian, axis by axis (ascending, scipy's order), x -> tmp -> x ...
     var in_tmp = False
     var taps = List[Float32]()
@@ -417,15 +419,18 @@ def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
         _ = wb^
     # the gather reads no coordinate array under the grid and aligned rules: a one-word stand-in
     var nocoords = ctx.enqueue_create_buffer[DType.float32](1)
+    var ncp: ImgF32Ptr = nocoords.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var y: DeviceBuffer[DType.float32]
     if in_tmp:
-        y = _stage_device(ctx, tmp, s1, nocoords.unsafe_ptr(), -1)
+        y = _stage_device(ctx, tmp, s1, ncp, -1)
     else:
-        y = _stage_device(ctx, x, s1, nocoords.unsafe_ptr(), -1)
+        y = _stage_device(ctx, x, s1, ncp, -1)
     if clip:
         var preserve = p[ZW_PRESERVE] != 0
         if preserve:
-            _minmax_device(ctx, y.unsafe_ptr(), b.unsafe_ptr(), pib1.unsafe_ptr(), IW_OUT, gmask, groups, s1.n_out,
+            _minmax_device(ctx, y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                           b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                           pib1.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), IW_OUT, gmask, groups, s1.n_out,
                            2 * groups)
         ctx.enqueue_function[img_clip_finalize_kernel](
             b.unsafe_ptr(), cval, Int32(1 if preserve else 0), Int32(groups), grid_dim=(_grid(groups), 1, 1),
@@ -435,7 +440,7 @@ def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             grid_dim=(_grid(s1.n_out), 1, 1), block_dim=(IMG_TPB, 1, 1))
     if stages == 2:
         var s2 = img_stage(rank, mid_d, out_d, _orders(p, ZW_ORD2, rank), p[ZW_MODE2], IMG_RULE_GRID, True, cval)
-        var y2 = _stage_device(ctx, y, s2, nocoords.unsafe_ptr(), -1)
+        var y2 = _stage_device(ctx, y, s2, ncp, -1)
         _download(ctx, y2, s2.n_out, a[1])
         _ = y2^
     else:
@@ -466,7 +471,7 @@ def image_map_coordinates_device(a: List[Int], p: List[Int], f: List[Float64]) r
     var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, n_in)
     var nc = rank * npts
     var cb = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[1]), nc, max(nc, 1))
-    var y = _stage_device(ctx, x, st, cb.unsafe_ptr(), -1)
+    var y = _stage_device(ctx, x, st, cb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), -1)
     _download(ctx, y, npts, a[2])
     _ = y^
     _ = cb^
@@ -681,7 +686,9 @@ def _label_spline_device(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32
     var b = _up_f32(ctx, words)
     var plan_words = _pass_plan(rank, in_d, out_d)
     var pib = _up_i32(ctx, plan_words)
-    _minmax_device(ctx, src.unsafe_ptr(), b.unsafe_ptr(), pib.unsafe_ptr(), IW_IN, 0, 1, n_in, 0)
+    _minmax_device(ctx, src.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                   b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                   pib.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), IW_IN, 0, 1, n_in, 0)
     ctx.enqueue_function[img_label_scan_kernel](
         src.unsafe_ptr(), b.unsafe_ptr(), Int32(n_in), grid_dim=(_grid(n_in), 1, 1), block_dim=(IMG_TPB, 1, 1))
     var got = List[Float32](length=3, fill=Float32(0))
@@ -722,7 +729,8 @@ def _label_spline_device(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32
         ctx.enqueue_function[img_onehot_kernel](
             src.unsafe_ptr(), stack.unsafe_ptr(), Int32(n_in), first, Int32(kc * n_in),
             grid_dim=(_grid(kc * n_in), 1, 1), block_dim=(IMG_TPB, 1, 1))
-        _stage_device_run(ctx, stack, st, nocoords.unsafe_ptr(), -1, pib_s, pfb_s, coef_s, y)
+        _stage_device_run(ctx, stack, st, nocoords.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), -1, pib_s, pfb_s,
+                          coef_s, y)
         ctx.enqueue_function[img_label_pick_kernel](
             y.unsafe_ptr(), dst.unsafe_ptr(), Int32(n_out), Int32(kc), first, Int32(rule), Int32(1 if c0 == 0 else 0),
             grid_dim=(_grid(n_out), 1, 1), block_dim=(IMG_TPB, 1, 1))
@@ -773,7 +781,8 @@ def image_labels_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
         y = _label_spline_device(ctx, x, rank, in_d, d1, o1, 0)
     else:
         var s1 = img_stage(rank, in_d, d1, o1, IMG_MODE_NEAREST, IMG_RULE_GRID, False, Float32(0))
-        y = _stage_device(ctx, x, s1, nocoords.unsafe_ptr(), 0 if _any_order(o1, rank, 1) else -1)
+        y = _stage_device(ctx, x, s1, nocoords.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                          0 if _any_order(o1, rank, 1) else -1)
     if stages == 2:
         var o2 = _orders(p, LW_ORD2, rank)
         var y2: DeviceBuffer[DType.float32]
@@ -781,7 +790,8 @@ def image_labels_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             y2 = _label_spline_device(ctx, y, rank, mid_d, out_d, o2, 1)
         else:
             var s2 = img_stage(rank, mid_d, out_d, o2, IMG_MODE_NEAREST, IMG_RULE_GRID, False, Float32(0))
-            y2 = _stage_device(ctx, y, s2, nocoords.unsafe_ptr(), 1 if _any_order(o2, rank, 1) else -1)
+            y2 = _stage_device(ctx, y, s2, nocoords.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                               1 if _any_order(o2, rank, 1) else -1)
         _download(ctx, y2, img_count(out_d, rank), a[1])
         _ = y2^
     else:

@@ -254,10 +254,13 @@ struct NlmeDevice[K: Int = MK](NlmeBackend):
         self.ctx.enqueue_copy(dst_buf=self.d_phi, src_ptr=src)
 
     def _acc(mut self) -> NF:
-        return self.d_eta_a.unsafe_ptr() if self.acc_is_a else self.d_eta_b.unsafe_ptr()
+        # the select merges both origins: cast once to the any-origin NF (core/segmented_sort.mojo r8 ping-pong form)
+        var p = self.d_eta_a.unsafe_ptr() if self.acc_is_a else self.d_eta_b.unsafe_ptr()
+        return p.unsafe_origin_cast[MutAnyOrigin]()
 
     def _trial(mut self) -> NF:
-        return self.d_eta_b.unsafe_ptr() if self.acc_is_a else self.d_eta_a.unsafe_ptr()
+        var p = self.d_eta_b.unsafe_ptr() if self.acc_is_a else self.d_eta_a.unsafe_ptr()
+        return p.unsafe_origin_cast[MutAnyOrigin]()
 
     def _column_sums(mut self, src: NF, rows: Int, stride: Int, cols: Int, lo_col: Int) raises -> List[Float32]:
         """The fixed tree on the device; one read of the final row (`lo_col`:
@@ -285,7 +288,7 @@ struct NlmeDevice[K: Int = MK](NlmeBackend):
             Int32(1) if want_grad else Int32(0),
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
             )
-        var src = self.d_out.unsafe_ptr()
+        var src: NF = self.d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         return self._column_sums(src, self.n_sub, OUT_STRIDE, OUT_STRIDE, OUT_LO)
 
     def accept(mut self) raises:
@@ -296,7 +299,7 @@ struct NlmeDevice[K: Int = MK](NlmeBackend):
             self.d_out.unsafe_ptr(), Int32(self.n_sub), Int32(p), self.d_cross.unsafe_ptr(),
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
-        var src = self.d_cross.unsafe_ptr()
+        var src: NF = self.d_cross.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         return self._column_sums(src, self.n_sub, p * p, p * p, -1)
 
     def diagnostics(mut self, phi: List[Float32], posthoc: Bool, residuals: Bool) raises -> List[Float32]:
@@ -321,7 +324,7 @@ struct NlmeDevice[K: Int = MK](NlmeBackend):
             self.d_st.unsafe_ptr(), Int32(self.n_sub),
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
-        var src = self.d_st.unsafe_ptr()
+        var src: NF = self.d_st.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         return self._column_sums(src, self.n_sub, ST_STRIDE, 3 + 2 * q, -1)
 
     def ebv(mut self, phi: List[Float32], q: Int) raises -> List[Float32]:
@@ -335,7 +338,7 @@ struct NlmeDevice[K: Int = MK](NlmeBackend):
             self.d_scratch.unsafe_ptr(), eta, self.d_st.unsafe_ptr(), Int32(self.n_sub),
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
-        var src = self.d_st.unsafe_ptr()
+        var src: NF = self.d_st.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         return self._column_sums(src, self.n_sub, ST_STRIDE, q, -1)
 
     def etas(mut self) raises -> List[Float32]:
@@ -396,7 +399,8 @@ def nlme_device_sums(ctx: DeviceContext, mut red_a: DeviceBuffer[DType.float32],
     var in_a = False
     while True:  # driver-loop: over the passes of the tree (log64 of the rows)
         var m = red_chunks(n)
-        var dst = red_b.unsafe_ptr() if in_a else red_a.unsafe_ptr()
+        # the select merges both origins; `cur` is the any-origin NF, so `dst` is cast to it
+        var dst: NF = (red_b.unsafe_ptr() if in_a else red_a.unsafe_ptr()).unsafe_origin_cast[MutAnyOrigin]()
         var cells = m * cols
         ctx.enqueue_function[nlme_reduce_kernel](
             cur, Int32(cstride), Int32(n), Int32(cols), dst, Int32(cells), Int32(lo_col),
