@@ -899,20 +899,19 @@ comptime _CC_HAS_GPU = True
 comptime _CC_HAS_CPU = True
 
 
-def _neighbors_graph_operation_route(model: PythonObject, operation: String, var args: PythonObject,
+def _neighbors_graph_operation_route(model: PythonObject, operation: String, args: PythonObject,
                                      context: PythonObject) raises -> PythonObject:
-    if operation == "family_xn_graph_snn":
-        # shared_neighbors_graph(numeric_mode, knn, prune_snn, device): the
-        # one binding lookup after the call's `device`, as
-        # connected_components makes it (the family door resolves none).
-        var snn_device = function_device_default()
-        if args[3] is not None:
-            snn_device = function_device_admit(args[3], "shared_neighbors_graph", _CC_HAS_GPU, _CC_HAS_CPU, context,
-                                               _b())
-        var chosen = Python.list(estimator_binding_device(snn_device, args[0], "_mojolearn_x_neighbors", context))
-        for i in range(1, len(args)):  # driver-loop: over fixed public function arguments
-            _ = py_call(chosen.append, args[i])
-        args = chosen
+    # Dispatch order (lane perf-fix-12a, perf-audit-11 A2): the operations of
+    # 0f0842675b first, in their order (connected components, pagerank,
+    # louvain, svgp); the single-cell additions (leiden, paga, snn) after
+    # them, so an existing operation pays no compare for them. Each branch
+    # admits its arguments once (`xn_admit_arguments`, as the shared admission
+    # did); connected_components and shared_neighbors_graph first resolve
+    # their binding from the call's `device`, as before. An existing operation
+    # now makes the same compares as at 0f0842675b or fewer (connected
+    # components 1 instead of 5, svgp one fewer: the duplicate connected
+    # components test after admission is gone). The second snn test that
+    # could never be reached is deleted.
     if operation == "family_xn_graph_connected_components":
         # connected_components(numeric_mode, A, directed, connection,
         # return_labels, device): the family door resolves no binding for it
@@ -928,41 +927,50 @@ def _neighbors_graph_operation_route(model: PythonObject, operation: String, var
         var selected = Python.list(estimator_binding_device(device, args[0], "_mojolearn_x_neighbors", context))
         for i in range(1, len(args)):  # driver-loop: over fixed public function arguments
             _ = py_call(selected.append, args[i])
-        args = selected
-    args = xn_admit_arguments(args, context)
+        return _connected_components(xn_admit_arguments(selected, context), context)
     if operation == "family_xn_graph_pagerank_fit":
-        _pagerank_fit(model, args, context)
+        _pagerank_fit(model, xn_admit_arguments(args, context), context)
         return model
     if operation == "family_xn_graph_louvain_fit":
-        _louvain_fit(model, args, context)
+        _louvain_fit(model, xn_admit_arguments(args, context), context)
         return model
     if operation == "family_xn_graph_louvain_fit_predict":
-        _louvain_fit(model, args, context)
+        _louvain_fit(model, xn_admit_arguments(args, context), context)
         return _attr(model, "labels_")
-    if operation == "family_xn_graph_leiden_fit":
-        _leiden_fit(model, args, context)
-        return model
-    if operation == "family_xn_graph_leiden_fit_predict":
-        _leiden_fit(model, args, context)
-        return _attr(model, "labels_")
-    if operation == "family_xn_graph_connected_components":
-        return _connected_components(args, context)
-    if operation == "family_xn_graph_snn":
-        return _snn(args, context)
-    if operation == "family_xn_graph_paga_fit":
-        _paga_fit(model, args, context)
-        return model
     if operation == "family_xn_graph_svgp_fit":
-        _svgp_fit(model, args, context)
+        _svgp_fit(model, xn_admit_arguments(args, context), context)
         return model
     if operation == "family_xn_graph_svgp_predict":
-        return _svgp_predict(model, args, context)
+        return _svgp_predict(model, xn_admit_arguments(args, context), context)
     if operation == "family_xn_graph_svgp_predict_f":
-        return _svgp_predict_f(model, args, context)
+        return _svgp_predict_f(model, xn_admit_arguments(args, context), context)
     if operation == "family_xn_graph_svgp_predict_y":
-        return _svgp_predict_y(model, args, context)
+        return _svgp_predict_y(model, xn_admit_arguments(args, context), context)
     if operation == "family_xn_graph_svgp_score":
-        return _svgp_score(model, args, context)
+        return _svgp_score(model, xn_admit_arguments(args, context), context)
+    if operation == "family_xn_graph_leiden_fit":
+        _leiden_fit(model, xn_admit_arguments(args, context), context)
+        return model
+    if operation == "family_xn_graph_leiden_fit_predict":
+        _leiden_fit(model, xn_admit_arguments(args, context), context)
+        return _attr(model, "labels_")
+    if operation == "family_xn_graph_paga_fit":
+        _paga_fit(model, xn_admit_arguments(args, context), context)
+        return model
+    if operation == "family_xn_graph_snn":
+        # shared_neighbors_graph(numeric_mode, knn, prune_snn, device): the
+        # one binding lookup after the call's `device`, as
+        # connected_components makes it (the family door resolves none).
+        var snn_device = function_device_default()
+        if args[3] is not None:
+            snn_device = function_device_admit(args[3], "shared_neighbors_graph", _CC_HAS_GPU, _CC_HAS_CPU, context,
+                                               _b())
+        var chosen = Python.list(estimator_binding_device(snn_device, args[0], "_mojolearn_x_neighbors", context))
+        for i in range(1, len(args)):  # driver-loop: over fixed public function arguments
+            _ = py_call(chosen.append, args[i])
+        return _snn(xn_admit_arguments(chosen, context), context)
+    # an unknown operation: the shared admission ran before this refusal, as before
+    _ = xn_admit_arguments(args, context)
     raise Error("RuntimeError: unknown neighbors operation " + operation)
 
 
