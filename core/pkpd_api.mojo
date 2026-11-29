@@ -6,6 +6,8 @@ Both pkpd bindings export `pkpd_native_api_v1` (pkpd/pkpd_device.mojo, pkpd/pkpd
 (bindings/pkpd_native_door.mojo) connects the selected binding's table once per call and calls it with the GIL
 released. Every buffer is the caller's (an address); the door keeps it alive through the call. No Python import.
 
+Each operation answers the index of the first unit whose status word is not 0, or -1.
+
 Operations (request words: addresses `aa`, integers `pp`, float64 words `ff`):
     PKPD_MODE         -> the compiled numeric mode.
     PKPD_EXPM         aa = [A (b n n f32), dst (b n n f32), status (b i32)]; pp = [b, n].
@@ -65,22 +67,22 @@ struct PkpdDriver(Copyable, Movable):
         var f: Array[Float64, 0] = []
         return native_descriptor_call_fixed(self.entry, PKPD_MODE, a, p, f)
 
-    def expm(self, a_addr: Int, dst: Int, status: Int, b: Int, n: Int) raises:
+    def expm(self, a_addr: Int, dst: Int, status: Int, b: Int, n: Int) raises -> Int:
         var a: Array[Int, 3] = [a_addr, dst, status]
         var p: Array[Int, 2] = [b, n]
         var f: Array[Float64, 0] = []
-        _ = native_descriptor_call_fixed(self.entry, PKPD_EXPM, a, p, f)
+        return native_descriptor_call_fixed(self.entry, PKPD_EXPM, a, p, f)
 
     def expm_affine(self, a_addr: Int, x0: Int, u: Int, times: Int, dst: Int, status: Int, b: Int, n: Int,
-                    m: Int) raises:
+                    m: Int) raises -> Int:
         var a: Array[Int, 6] = [a_addr, x0, u, times, dst, status]
         var p: Array[Int, 3] = [b, n, m]
         var f: Array[Float64, 0] = []
-        _ = native_descriptor_call_fixed(self.entry, PKPD_EXPM_AFFINE, a, p, f)
+        return native_descriptor_call_fixed(self.entry, PKPD_EXPM_AFFINE, a, p, f)
 
-    def sim(self, r: PkpdSimRequest) raises:
+    def sim(self, r: PkpdSimRequest) raises -> Int:
         var a: Array[Int, 9] = [r.rows_f, r.rows_i, r.offsets, r.params, r.dmod, r.x0, r.terms, r.out, r.stats]
         var p: Array[Int, 9] = [r.method, r.route, r.n, r.subjects, r.rows, r.nparams, r.dense, r.max_steps,
                                 r.max_ss_iter]
         var f: Array[Float64, 6] = [r.rtol, r.atol, r.max_step, r.first_step, r.ss_rtol, r.ss_atol]
-        _ = native_descriptor_call_fixed(self.entry, PKPD_SIM, a, p, f)
+        return native_descriptor_call_fixed(self.entry, PKPD_SIM, a, p, f)

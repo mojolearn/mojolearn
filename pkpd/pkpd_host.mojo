@@ -7,7 +7,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.pkpd_api import PKPD_ABI, PKPD_MODE, PKPD_EXPM, PKPD_EXPM_AFFINE
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from pkpd.pkpd_dispatch import pkpd_check, pkpd_answer
+from pkpd.pkpd_dispatch import pkpd_check, pkpd_answer, pkpd_first_failure
 from pkpd.pkpd_host_run import pkpd_expm_host, pkpd_expm_affine_host, pkpd_sim_host
 
 
@@ -24,7 +24,7 @@ def pkpd_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             pkpd_expm_affine_host(aa, pp)
         else:
             pkpd_sim_host(aa, pp, ff)
-        pkpd_answer(result, 0)
+        pkpd_answer(result, pkpd_first_failure(operation, aa, pp))
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

@@ -95,3 +95,25 @@ def pkpd_options(pp: Int, ff: Int) -> PkOptions:
 def pkpd_affine_words(n: Int) -> Int:
     """Workspace words of one (matrix, time) unit: the exponential of order n + 1 and the augmented matrix."""
     return pk_expm_ws_words(n + 1) + (n + 1) * (n + 1)
+
+
+def pkpd_first_failure(operation: Int, aa: Int, pp: Int) -> Int:
+    """The first unit whose status word is not 0, or -1: the request's answer, so the door reads one status word
+    instead of scanning them (one pass over the status words, one per unit, after the run)."""
+    var units: Int
+    var at: IPtr
+    var stride = 1
+    if operation == PKPD_EXPM:
+        units = pk_word(pp, 0)
+        at = pk_iptr(pk_word(aa, 2))
+    elif operation == PKPD_EXPM_AFFINE:
+        units = pk_word(pp, 0) * pk_word(pp, 2)
+        at = pk_iptr(pk_word(aa, 5))
+    else:
+        units = pk_word(pp, 3)
+        at = pk_iptr(pk_word(aa, 8))
+        stride = 6
+    for i in range(units):
+        if at[i * stride] != Int32(0):
+            return i
+    return -1

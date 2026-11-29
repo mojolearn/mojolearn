@@ -7,7 +7,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.pkpd_api import PKPD_ABI, PKPD_MODE, PKPD_EXPM, PKPD_EXPM_AFFINE
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from pkpd.pkpd_dispatch import pkpd_check, pkpd_answer
+from pkpd.pkpd_dispatch import pkpd_check, pkpd_answer, pkpd_first_failure
 from pkpd.pkpd_device_run import pkpd_expm_device, pkpd_expm_affine_device, pkpd_sim_device
 
 
@@ -24,7 +24,7 @@ def pkpd_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             pkpd_expm_affine_device(aa, pp)
         else:
             pkpd_sim_device(aa, pp, ff)
-        pkpd_answer(result, 0)
+        pkpd_answer(result, pkpd_first_failure(operation, aa, pp))
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
