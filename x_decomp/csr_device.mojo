@@ -39,7 +39,10 @@ def _iview(p: F32Ptr) -> I32Ptr:
     return I32Ptr(unsafe_from_address=Int(p))
 
 
-def csr_mm_kernel(ptr: I32Ptr, idx: I32Ptr, val: F32Ptr, q: F32Ptr, dst: F32Ptr, rows: Int, l: Int):
+def csr_mm_kernel(ptr: I32Ptr, idx: I32Ptr, val: F32Ptr, q: F32Ptr, dst: F32Ptr, rows32: Int32, l32: Int32):
+    # kernel sizes cross as Int32 (Int is not DevicePassable; the form of x_decomp/device.mojo's kernels)
+    var rows = Int(rows32)
+    var l = Int(l32)
     var t = _tid()
     if t < rows * l:
         var r = t // l
@@ -47,39 +50,58 @@ def csr_mm_kernel(ptr: I32Ptr, idx: I32Ptr, val: F32Ptr, q: F32Ptr, dst: F32Ptr,
         dst.unsafe_store(t, csr_dot_cell(ptr, idx, val, q, r, j, l))
 
 
-def csr_segment_sum_kernel(ptr: I32Ptr, val: F32Ptr, dst: F32Ptr, segments: Int):
+def csr_segment_sum_kernel(ptr: I32Ptr, val: F32Ptr, dst: F32Ptr, segments32: Int32):
+    var segments = Int(segments32)
     var c = _tid()
     if c < segments:
         dst.unsafe_store(c, csr_segment_sum_cell(ptr, val, c))
 
 
-def csr_segment_css_kernel(ptr: I32Ptr, val: F32Ptr, mean: F32Ptr, dst: F32Ptr, segments: Int, rows: Int):
+def csr_segment_css_kernel(ptr: I32Ptr, val: F32Ptr, mean: F32Ptr, dst: F32Ptr, segments32: Int32, rows32: Int32):
+    var segments = Int(segments32)
+    var rows = Int(rows32)
     var c = _tid()
     if c < segments:
         dst.unsafe_store(c, csr_segment_css_cell(ptr, val, c, mean.unsafe_load(c), rows))
 
 
-def csc_count_kernel(ptr: I32Ptr, idx: I32Ptr, counts: I32Ptr, chunks: Int, chunk_rows: Int, rows: Int, cols: Int):
+def csc_count_kernel(ptr: I32Ptr, idx: I32Ptr, counts: I32Ptr, chunks32: Int32, chunk_rows32: Int32, rows32: Int32,
+                     cols32: Int32):
+    var chunks = Int(chunks32)
+    var chunk_rows = Int(chunk_rows32)
+    var rows = Int(rows32)
+    var cols = Int(cols32)
     var b = _tid()
     if b < chunks:
         csc_count_chunk_cell(ptr, idx, counts, b, chunk_rows, rows, cols)
 
 
-def csc_offsets_kernel(counts: I32Ptr, totals: I32Ptr, chunks: Int, cols: Int):
+def csc_offsets_kernel(counts: I32Ptr, totals: I32Ptr, chunks32: Int32, cols32: Int32):
+    var chunks = Int(chunks32)
+    var cols = Int(cols32)
     var c = _tid()
     if c < cols:
         csc_offsets_cell(counts, totals, c, chunks, cols)
 
 
 def csc_scatter_kernel(ptr: I32Ptr, idx: I32Ptr, val: F32Ptr, offsets: I32Ptr, colptr: I32Ptr, trow: I32Ptr,
-                       tval: F32Ptr, chunks: Int, chunk_rows: Int, rows: Int, cols: Int):
+                       tval: F32Ptr, chunks32: Int32, chunk_rows32: Int32, rows32: Int32, cols32: Int32):
+    var chunks = Int(chunks32)
+    var chunk_rows = Int(chunk_rows32)
+    var rows = Int(rows32)
+    var cols = Int(cols32)
     var b = _tid()
     if b < chunks:
         csc_scatter_chunk_cell(ptr, idx, val, offsets, colptr, trow, tval, b, chunk_rows, rows, cols)
 
 
 def csr_gram_block_kernel(cptr: I32Ptr, crow: I32Ptr, cval: F32Ptr, ptr: I32Ptr, idx: I32Ptr, val: F32Ptr,
-                          mean: F32Ptr, part: F32Ptr, blocks: Int, chunk_rows: Int, rows: Int, cols: Int):
+                          mean: F32Ptr, part: F32Ptr, blocks32: Int32, chunk_rows32: Int32, rows32: Int32,
+                          cols32: Int32):
+    var blocks = Int(blocks32)
+    var chunk_rows = Int(chunk_rows32)
+    var rows = Int(rows32)
+    var cols = Int(cols32)
     var t = _tid()
     if t < blocks * cols:
         var blk = t // cols
@@ -87,7 +109,11 @@ def csr_gram_block_kernel(cptr: I32Ptr, crow: I32Ptr, cval: F32Ptr, ptr: I32Ptr,
                             rows, cols)
 
 
-def csr_cov_kernel(part: F32Ptr, blocks: Int, cols: Int, mean: F32Ptr, dst: F32Ptr, rows: Int, inv: Float32):
+def csr_cov_kernel(part: F32Ptr, blocks32: Int32, cols32: Int32, mean: F32Ptr, dst: F32Ptr, rows32: Int32,
+                   inv: Float32):
+    var blocks = Int(blocks32)
+    var cols = Int(cols32)
+    var rows = Int(rows32)
     var t = _tid()
     if t < cols * cols:
         var a = t // cols
@@ -114,8 +140,10 @@ def dev_csr_cov_run(cptr: Int, crow: Int, cval: Int, ptr: Int, idx: Int, val: In
         ctx.enqueue_function[csr_gram_block_kernel](
             _iview(_ptr(cptr, cols + 1)), _iview(_ptr(crow, max(nnz, 1))), _ptr(cval, max(nnz, 1)),
             _iview(_ptr(ptr, rows + 1)), _iview(_ptr(idx, max(nnz, 1))), _ptr(val, max(nnz, 1)),
-            _ptr(mean, cols), pp, blocks, chunk_rows, rows, cols, grid_dim=_blocks(blocks * cols), block_dim=TPB)
-    ctx.enqueue_function[csr_cov_kernel](pp, blocks, cols, _ptr(mean, cols), _ptr(dst, cols * cols), rows, inv,
+            _ptr(mean, cols), pp, Int32(blocks), Int32(chunk_rows), Int32(rows), Int32(cols),
+            grid_dim=_blocks(blocks * cols), block_dim=TPB)
+    ctx.enqueue_function[csr_cov_kernel](pp, Int32(blocks), Int32(cols), _ptr(mean, cols), _ptr(dst, cols * cols),
+                                         Int32(rows), inv,
                                          grid_dim=_blocks(cols * cols), block_dim=TPB)
     pool_free(pid)
 
@@ -131,7 +159,8 @@ def dev_csr_mm_run(ptr: Int, idx: Int, val: Int, q: Int, dst: Int, rows: Int, in
     var pv = _ptr(val, max(nnz, 1))
     var pq = _ptr(q, max(inner * l, 1))
     var pd = _ptr(dst, rows * l)
-    xd_ctx().enqueue_function[csr_mm_kernel](pp, pi, pv, pq, pd, rows, l, grid_dim=_blocks(rows * l), block_dim=TPB)
+    xd_ctx().enqueue_function[csr_mm_kernel](pp, pi, pv, pq, pd, Int32(rows), Int32(l), grid_dim=_blocks(rows * l),
+                                             block_dim=TPB)
 
 
 def dev_csr_segment_sums_run(ptr: Int, val: Int, dst: Int, segments: Int, nnz: Int) raises:
@@ -141,7 +170,8 @@ def dev_csr_segment_sums_run(ptr: Int, val: Int, dst: Int, segments: Int, nnz: I
     var pp = _iview(_ptr(ptr, segments + 1))
     var pv = _ptr(val, max(nnz, 1))
     var pd = _ptr(dst, segments)
-    xd_ctx().enqueue_function[csr_segment_sum_kernel](pp, pv, pd, segments, grid_dim=_blocks(segments), block_dim=TPB)
+    xd_ctx().enqueue_function[csr_segment_sum_kernel](pp, pv, pd, Int32(segments), grid_dim=_blocks(segments),
+                                                      block_dim=TPB)
 
 
 def dev_csr_segment_css_run(ptr: Int, val: Int, mean: Int, dst: Int, segments: Int, rows: Int, nnz: Int) raises:
@@ -152,7 +182,7 @@ def dev_csr_segment_css_run(ptr: Int, val: Int, mean: Int, dst: Int, segments: I
     var pv = _ptr(val, max(nnz, 1))
     var pm = _ptr(mean, segments)
     var pd = _ptr(dst, segments)
-    xd_ctx().enqueue_function[csr_segment_css_kernel](pp, pv, pm, pd, segments, rows, grid_dim=_blocks(segments),
+    xd_ctx().enqueue_function[csr_segment_css_kernel](pp, pv, pm, pd, Int32(segments), Int32(rows), grid_dim=_blocks(segments),
                                                       block_dim=TPB)
 
 
@@ -181,12 +211,14 @@ def dev_csr_transpose_run(ptr: Int, idx: Int, val: Int, tptr: Int, trow: Int, tv
     var ptv = _ptr(tval, max(nnz, 1))
     enqueue_fill_addr[DType.int32](ctx, Int(pc), count_words, Int32(0))
     if rows > 0:
-        ctx.enqueue_function[csc_count_kernel](pp, pi, pc, chunks, chunk_rows, rows, cols, grid_dim=_blocks(chunks),
+        ctx.enqueue_function[csc_count_kernel](pp, pi, pc, Int32(chunks), Int32(chunk_rows), Int32(rows), Int32(cols),
+                                               grid_dim=_blocks(chunks),
                                                block_dim=TPB)
-    ctx.enqueue_function[csc_offsets_kernel](pc, ps, chunks, cols, grid_dim=_blocks(cols), block_dim=TPB)
+    ctx.enqueue_function[csc_offsets_kernel](pc, ps, Int32(chunks), Int32(cols), grid_dim=_blocks(cols), block_dim=TPB)
     _xscan(ctx, ps, ptp, cols, cols + 1)
     if rows > 0 and nnz > 0:
-        ctx.enqueue_function[csc_scatter_kernel](pp, pi, pv, pc, ptp, ptr_rows, ptv, chunks, chunk_rows, rows, cols,
+        ctx.enqueue_function[csc_scatter_kernel](pp, pi, pv, pc, ptp, ptr_rows, ptv, Int32(chunks), Int32(chunk_rows),
+                                                 Int32(rows), Int32(cols),
                                                  grid_dim=_blocks(chunks), block_dim=TPB)
     pool_free(sid)
     pool_free(cid)
