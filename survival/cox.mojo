@@ -505,10 +505,20 @@ def cox_eta_back_body(r: Int, order: IP32, eta: WP64, dst: WP64):
 
 
 @always_inline
+def cox_predict_at_body(c: Int, times: WP64, base_t: WP64, nb: Int, at_idx: IP32):
+    """Evaluation time c's baseline row: the last baseline time at or before `times[c]`, or -1. Computed once per
+    time per prediction call and shared by every row (`cox_predict_body`)."""
+    at_idx[c] = Int32(w_last_at_or_before(base_t, nb, times[c]))
+
+
+@always_inline
 def cox_predict_body(i: Int, kind: Int, q: UInt64, x: WP64, params: WP64, mean: WP64, times: WP64, nt: Int,
-                     base_t: WP64, nb: Int, strata: IP32, k: Int, cum: WP64, dst: WP64, m: Int, p: Int):
+                     at_idx: IP32, strata: IP32, k: Int, cum: WP64, dst: WP64, m: Int, p: Int):
     """Row i of a prediction of kind `kind` (COX_*): its log partial hazard, partial hazard, or its curve read at
-    `times` (cumulative hazard, survival, the first time with survival <= q, or the trapezoid area)."""
+    `times` (cumulative hazard, survival, the first time with survival <= q, or the trapezoid area). `at_idx[c]` is
+    time c's baseline row (`cox_predict_at_body`)."""
+    # perf-audit-12: the baseline binary search depends on the time only; it was repeated for every row (m x nt
+    # searches per call). It is now done once per time by `cox_predict_at_body`; same index, same words.
     var eta = W_ZERO
     for j in range(p):  # covariates, ascending
         eta = wadd(eta, wmul(wsub(x[i * p + j], mean[j]), params[j]))
@@ -525,7 +535,7 @@ def cox_predict_body(i: Int, kind: Int, q: UInt64, x: WP64, params: WP64, mean: 
     var prev_t = W_ZERO
     var prev_s = W_ONE
     for c in range(nt):  # the evaluation times, ascending for the timeline reads
-        var at = w_last_at_or_before(base_t, nb, times[c])
+        var at = Int(at_idx[c])
         var h = W_ZERO if at < 0 else wmul(cum[at * k + s], ph)
         var surv = wexp(wneg(h))
         if kind == COX_CUMULATIVE_HAZARD:

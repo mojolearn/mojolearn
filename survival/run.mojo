@@ -26,7 +26,7 @@ from survival.cox import (
     cox_risk, cox_score_residuals, cholesky, chol_inverse, tri_count, tri_index, stable_by_code, identity_ids,
     narrow_ids,
     cox_cluster_gather_body, cox_cluster_take_body, cox_outer_body, cox_cells_body, cox_exp_neg_body,
-    cox_eta_back_body, cox_predict_body,
+    cox_eta_back_body, cox_predict_body, cox_predict_at_body,
 )
 from survival.metrics import (
     PairCounts, pair_counts, Censoring, censoring_estimate, step_curve, ipcw_weights, dynamic_auc, brier_terms,
@@ -694,13 +694,26 @@ def cox_predict_host(r: CoxPredictRequest):
     var cw = wp(r.cumulative)
     var ow = wp(r.out)
     var p = r.p
+    # Each evaluation time's baseline row, once per call (not once per row and time).
+    var at_list = List[Int32](length=max(nt, 1), fill=Int32(-1))
+    var aw = ip(Int(at_list.unsafe_ptr()))
+    var t_units = tasks_for(nt, nt)
+    var t_chunk = host_predict_chunk(nt, t_units)
 
-    def rows(unit: Int) {imm m, imm chunk, imm kind, imm qw, imm xw, imm pw, imm mw, imm tw, imm nt, imm bw, imm nb,
+    def at_times(unit: Int) {imm nt, imm t_chunk, imm tw, imm bw, imm nb, imm aw}:
+        for c in range(unit * t_chunk, min((unit + 1) * t_chunk, nt)):  # this task's evaluation times
+            cox_predict_at_body(c, tw, bw, nb, aw)
+
+    if nt > 0:
+        host_parallelize(at_times, t_units)
+
+    def rows(unit: Int) {imm m, imm chunk, imm kind, imm qw, imm xw, imm pw, imm mw, imm tw, imm nt, imm aw,
                          imm sp, imm k, imm cw, imm ow, imm p}:
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            cox_predict_body(i, kind, qw, xw, pw, mw, tw, nt, bw, nb, sp, k, cw, ow, m, p)
+            cox_predict_body(i, kind, qw, xw, pw, mw, tw, nt, aw, sp, k, cw, ow, m, p)
 
     host_parallelize(rows, units)
+    _ = at_list^
 
 
 def _negated(src: F64P, n: Int) -> List[Float64]:

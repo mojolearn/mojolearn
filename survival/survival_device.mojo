@@ -43,7 +43,7 @@ from survival.cox import (
     cox_group_count_body, cox_tie_any_body, cox_tie_term_body, cox_group_split_body, COX_EFRON,
     cox_risk_terms_body, cox_risk_take_body, cox_resid_fill_body, cox_entry_c_body, cox_resid_body,
     cox_cluster_gather_body, cox_cluster_take_body, cox_outer_body, cox_cells_body, cox_exp_neg_body,
-    cox_eta_back_body, cox_predict_body,
+    cox_eta_back_body, cox_predict_body, cox_predict_at_body,
 )
 from survival.metrics import (
     PC_WORDS, tree_levels, tree_leaf_body, tree_place_body, sorted_take_body, pair_row_body, auc_cell_body,
@@ -657,11 +657,17 @@ def k_cox_eta_back(order: IP32, eta: WP64, dst: WP64, n: Int32):
         cox_eta_back_body(r, order, eta, dst)
 
 
-def k_cox_predict(kind: Int32, q: UInt64, x: WP64, params: WP64, mean: WP64, times: WP64, nt: Int32, base_t: WP64,
-                  nb: Int32, strata: IP32, k: Int32, cum: WP64, dst: WP64, m: Int32, p: Int32):
+def k_cox_predict_at(times: WP64, nt: Int32, base_t: WP64, nb: Int32, at_idx: IP32):
+    var c = _tid()
+    if c < Int(nt):
+        cox_predict_at_body(c, times, base_t, Int(nb), at_idx)
+
+
+def k_cox_predict(kind: Int32, q: UInt64, x: WP64, params: WP64, mean: WP64, times: WP64, nt: Int32, at_idx: IP32,
+                  strata: IP32, k: Int32, cum: WP64, dst: WP64, m: Int32, p: Int32):
     var i = _tid()
     if i < Int(m):
-        cox_predict_body(i, Int(kind), q, x, params, mean, times, Int(nt), base_t, Int(nb), strata, Int(k), cum, dst,
+        cox_predict_body(i, Int(kind), q, x, params, mean, times, Int(nt), at_idx, strata, Int(k), cum, dst,
                          Int(m), Int(p))
 
 
@@ -1317,9 +1323,16 @@ def cox_predict_device(r: CoxPredictRequest) raises:
     var strata = _up_i(ctx, r.strata, m)
     var cum = _up_w(ctx, r.cumulative, r.nb * r.k)
     var out = _new_w(ctx, m * r.width)
+    # Each evaluation time's baseline row once per call (one thread per time), read by every row's thread.
+    var at_idx = _new_i(ctx, max(r.nt, 1))
+    if r.nt > 0:
+        ctx.enqueue_function[k_cox_predict_at](
+            times.unsafe_ptr(), Int32(r.nt), base_t.unsafe_ptr(), Int32(r.nb), at_idx.unsafe_ptr(),
+            grid_dim=(_grid(r.nt), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
     ctx.enqueue_function[k_cox_predict](
         Int32(r.kind), bitcast[DType.uint64](r.q), x.unsafe_ptr(), params.unsafe_ptr(), mean.unsafe_ptr(),
-        times.unsafe_ptr(), Int32(r.nt), base_t.unsafe_ptr(), Int32(r.nb), strata.unsafe_ptr(), Int32(r.k),
+        times.unsafe_ptr(), Int32(r.nt), at_idx.unsafe_ptr(), strata.unsafe_ptr(), Int32(r.k),
         cum.unsafe_ptr(), out.unsafe_ptr(), Int32(m), Int32(p), grid_dim=(_grid(m), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
     _down_w(ctx, out, m * r.width, r.out)
@@ -1327,6 +1340,7 @@ def cox_predict_device(r: CoxPredictRequest) raises:
     _ = params^
     _ = mean^
     _ = times^
+    _ = at_idx^
     _ = base_t^
     _ = strata^
     _ = cum^
