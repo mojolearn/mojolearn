@@ -74,24 +74,57 @@ def patch_files(patch_text):
     return out
 
 
-def patch_symbols(patch_text):
-    """The function names a patch changes code in: every `@@ ... def NAME` / `fn NAME` hunk header, and every
-    `def NAME` / `fn NAME` the hunk's own context or changed lines open before a changed line."""
+_DEF_RE = re.compile(r"^\s*(?:@\w+\s+)*(?:def|fn|struct)\s+([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def _enclosing(lines, index):
+    """The name of the nearest `def` / `fn` / `struct` at or above 0-based line `index` of a file."""
+    for i in range(min(index, len(lines) - 1), -1, -1):
+        m = _DEF_RE.match(lines[i])
+        if m:
+            return m.group(1)
+    return None
+
+
+def patch_symbols(patch_text, root=None):
+    """The function names a patch changes code in. Per changed line: the nearest `def` / `fn` the hunk's own
+    context opened above it, else the `@@ ... def NAME` hunk header, and (with `root`) the nearest definition
+    above that line in the clean file itself, which also names the function of a hunk whose header and context
+    carry none."""
     names = set()
-    current = None
+    current, path, old_line, lines = None, None, 0, None
     for line in patch_text.splitlines():
+        if line.startswith("+++ "):
+            m = re.match(r"^\+\+\+ b/([^\t]+)", line)
+            path, lines = (m.group(1).strip() if m else None), None
+            continue
+        if line.startswith(("--- ", "diff ", "index ")):
+            continue
         if line.startswith("@@"):
             m = re.search(r"@@[^@]*@@\s*(?:[\w@\[\]]+\s+)*(?:def|fn|struct)\s+([A-Za-z_][A-Za-z0-9_]*)", line)
             current = m.group(1) if m else None
+            h = re.match(r"^@@ -(\d+)", line)
+            old_line = int(h.group(1)) if h else 0
             continue
-        if line.startswith(("+++", "---", "diff ", "index ")):
-            continue
-        m = re.match(r"^[ +-]\s*(?:@\w+\s+)*(?:def|fn|struct)\s+([A-Za-z_][A-Za-z0-9_]*)", line)
+        m = _DEF_RE.match(line[1:]) if line[:1] in (" ", "+", "-") else None
         if m:
             current = m.group(1)
-            continue
-        if line.startswith(("+", "-")) and current:
-            names.add(current)
+        if line.startswith(("+", "-")):
+            if current:
+                names.add(current)
+            if root is not None and path:
+                if lines is None:
+                    try:
+                        lines = (Path(root) / path).read_text(encoding="utf-8", errors="replace").splitlines()
+                    except OSError:
+                        lines = []
+                # a removed line is old line `old_line`; an added one sits after old line `old_line - 1`
+                at = old_line - 1 if line.startswith("-") else old_line - 2
+                found = _enclosing(lines, at) if lines and at >= 0 else None
+                if found:
+                    names.add(found)
+        if line.startswith((" ", "-")):
+            old_line += 1
     return names
 
 
@@ -119,7 +152,7 @@ def read_exclude(path):
     return out
 
 
-def read_review(path, arms, patch_text, sides_of):
+def read_review(path, arms, patch_text, sides_of, root=None):
     """(arm, lane, side) -> evidence, for the review rows that still hold; and the rows that do not, with why."""
     credit, stale = {}, []
     if not path.exists():
@@ -139,7 +172,7 @@ def read_review(path, arms, patch_text, sides_of):
             stale.append(f"{path.name}:{n}: arm {row['arm']} does not name lane {row['lane']}")
         elif row["side"] not in sides_of(arm):
             stale.append(f"{path.name}:{n}: arm {row['arm']} does not fault the {row['side']} side")
-        elif row["symbol"] not in patch_symbols(patch_text.get(row["arm"], "")):
+        elif row["symbol"] not in patch_symbols(patch_text.get(row["arm"], ""), root):
             stale.append(f"{path.name}:{n}: the patch of {row['arm']} no longer changes {row['symbol']}")
         elif not row["evidence"].strip():
             stale.append(f"{path.name}:{n}: no evidence")
@@ -217,7 +250,7 @@ def main():
         except OSError:
             patch_text[name] = ""
         arm_files[name] = patch_files(patch_text[name]) or ["<patch missing>"]
-    review, stale = read_review(root / REVIEW.relative_to(ROOT), arms, patch_text, coverage_sabotage.arm_sides)
+    review, stale = read_review(root / REVIEW.relative_to(ROOT), arms, patch_text, coverage_sabotage.arm_sides, root)
 
     by_lane_side = defaultdict(list)  # (lane, side) -> [arm]
     for name, arm in arms.items():
