@@ -12,15 +12,14 @@ recurrent board recipe's shape; --shape small for a smoke). Arms, each with the 
   varied    lengths 1 .. T (row i: i % T + 1): the packed-sequence semantics; quality printed as the held-out
             accuracy of both arms' own task (shown, never a gate)
 Rows print `LENGTHS label=<label> cell=<c> arm=<a> fit_ms=<..> predict_ms=<..> same_words=<..>`.
-Timing: one excluded warmup; a row whose warmup takes under 10 ms is the median of 20 consecutive calls (AGENTS.md
-"Small rows"), else one call. Host probe lines first (AGENTS.md "Times are compared only on the same box").
+Timing: one excluded warmup, then one timed call (AGENTS.md "Measurement": every row is one call, end to end).
+Host probe lines first (AGENTS.md "Times are compared only on the same box").
 
     python tools/ops/sequence_lengths_timing.py [--shape full|small] [--cells rnn,gru,lstm] [--label lengths]
 """
 import argparse
 import os
 import platform
-import statistics
 import subprocess
 import time
 
@@ -40,19 +39,12 @@ def probe():
 
 
 def clock(fn):
+    """One timed call after the one excluded warmup: every row is one call, end to end (AGENTS.md "Measurement",
+    Andrew 2026-11-30). The median of 20 calls for a warmup under 10 ms (the retired small-row rule) is removed."""
+    fn()
     t0 = time.perf_counter()
     out = fn()
-    warm = time.perf_counter() - t0
-    if warm >= 0.010:
-        t0 = time.perf_counter()
-        out = fn()
-        return (time.perf_counter() - t0) * 1e3, out
-    times = []
-    for _ in range(20):  # glue: the small-row median (AGENTS.md)
-        t0 = time.perf_counter()
-        out = fn()
-        times.append(time.perf_counter() - t0)
-    return statistics.median(times) * 1e3, out
+    return (time.perf_counter() - t0) * 1e3, out
 
 
 def data(n, t, f, seed):

@@ -7839,9 +7839,8 @@ def worker(args):
     last = None
     # A/B LOOP MODE: the race's plan, read once in this process (None: off); our arm only
     loop_on = loop_plan(args.lane) if args.arm in OURS_ARMS else None
-    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_calls.py): our FIRST SCORED fit and infer calls'
-    # times decide how many consecutive calls the one scored run makes (20 under 10 ms, else 1); the warmup
-    # does not decide (it carries start-up and kernel compilation)
+    # ONE CALL PER ROW (Andrew, 2026-11-30; tools/bench_board_calls.py): the scored run of the fit and of the
+    # inference is one call for every arm; only a forced attribution / call-profile run (never a board) makes more
     small = _tool("bench_board_calls")
     numa = _tool("numa_place")
     for line in sys.stdin:
@@ -7905,9 +7904,9 @@ def worker(args):
                 last = runner.outputs()
                 runner.sync_for_receipt()
                 operation_ms = (time.perf_counter() - whole_start) * 1000.0
-                # SMALL ROWS: the rest of the scored run's calls, after the first call's outputs were taken
-                # (the hash, the saved outputs and the receipt are the first call's; same bits every call).
-                # Opponents and rows at or above 10 ms make one call; nothing below runs for them.
+                # forced profile runs only (a board makes one call; nothing below runs for it): the rest of the
+                # run's calls, after the first call's outputs were taken (the hash, the saved outputs and the
+                # receipt are the first call's; same bits every call).
                 ours_arm = args.arm in OURS_ARMS
                 n_fit = small.calls_for(ms, ours_arm, "fit") if r > 0 else 1
                 n_inf = small.calls_for(ims, ours_arm, "infer") if r > 0 and did else 1
@@ -9063,7 +9062,7 @@ def race(args):
                 a["ms"].append(msg["ms"])
                 if msg.get("infer_ms") is not None:
                     a["infer_ms"].append(msg["infer_ms"])
-                # SMALL ROWS (2026-11-15): the calls of the scored run and their spread (ms is their median)
+                # the calls record of the scored run (one call on a board)
                 if msg.get("scored_calls") is not None:
                     a.setdefault("scored_calls", []).append(dict(msg["scored_calls"], round=r))
                 if msg.get("infer_scored_calls") is not None:

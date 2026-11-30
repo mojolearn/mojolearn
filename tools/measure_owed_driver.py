@@ -197,9 +197,8 @@ def case_mamba_backward(row, arm_cases):
           "A_log": np.log(np.tile(np.arange(1, 17, dtype=np.float32), (di, 1))), "D": np.ones((di,), np.float32),
           "out_proj.weight": w(dm, di)}
     block1 = ml.Mamba1Block(m1, numeric_mode="identical")
-    # the median of 20 consecutive calls after one warm-up, with the spread (lane fx-verdicts4, 2026-11-19: A/B round
-    # 2 timed one call an arm and read 0.95 / 0.99, against the n = 20 record on file of 1.05 / 1.01)
-    ms, why, spread = _median_of_calls(lambda: block1.backward(x, dy), 20)
+    # one timed call after the one excluded warm-up (every row is one call, Andrew 2026-11-30)
+    ms, why, spread = _one_call(lambda: block1.backward(x, dy))
     out.append(("Mamba1Block.backward b=%d l=%d d_model=%d" % (b, l, dm), ms, why, spread))
     nh, cd = di // 64, di + 256
     m2 = {"block_norm.weight": np.ones((dm,), np.float32), "in_proj.weight": w(2 * di + 256 + nh, dm),
@@ -207,9 +206,8 @@ def case_mamba_backward(row, arm_cases):
           "A_log": np.log(np.arange(1, nh + 1, dtype=np.float32)), "D": np.ones((nh,), np.float32),
           "norm.weight": np.ones((di,), np.float32), "out_proj.weight": w(dm, di)}
     block2 = ml.Mamba2Block(m2, numeric_mode="identical")
-    # the median of 20 consecutive calls after one warm-up, with the spread (lane fx-verdicts4, 2026-11-19: A/B round
-    # 2 timed one call an arm and read 0.95 / 0.99, against the n = 20 record on file of 1.05 / 1.01)
-    ms, why, spread = _median_of_calls(lambda: block2.backward(x, dy), 20)
+    # one timed call after the one excluded warm-up (every row is one call, Andrew 2026-11-30)
+    ms, why, spread = _one_call(lambda: block2.backward(x, dy))
     out.append(("Mamba2Block.backward b=%d l=%d d_model=%d" % (b, l, dm), ms, why, spread))
     return out
 
@@ -246,28 +244,19 @@ def case_samba_train_step(row, arm_cases):
     return out
 
 
-def _median_of_calls(call, n):
-    """(median ms of n consecutive calls after one warm-up, None, spread dict), or (None, 'REFUSED: ...', {}).
-    For a call of a few milliseconds one timed call is first-touch and allocator noise (AGENTS.md, small rows)."""
-    try:
-        call()
-        walls = []
-        for _ in range(n):  # serial by nature: consecutive timed calls on one GPU
-            t0 = time.perf_counter()
-            call()
-            walls.append((time.perf_counter() - t0) * 1000.0)
-        walls.sort()
-        mid = walls[n // 2] if n % 2 else 0.5 * (walls[n // 2 - 1] + walls[n // 2])
-        return mid, None, {"calls": n, "min_ms": walls[0], "max_ms": walls[-1]}
-    except Exception as exc:  # noqa: BLE001 -- a refusal is a result
-        return None, "REFUSED: %s: %s" % (type(exc).__name__, str(exc)[:400]), {}
+def _one_call(call):
+    """(ms of ONE timed call after the one excluded warm-up, None, {"calls": 1}), or (None, 'REFUSED: ...', {}).
+    Every row is one call, end to end (AGENTS.md "Measurement", Andrew 2026-11-30); the median of 20 calls this
+    helper used to take (the retired small-row rule) is removed."""
+    ms, why = timed(call)
+    return ms, why, ({"calls": 1} if why is None else {})
 
 
 def case_transformer_forward(row, arm_cases):
     """TransformerBlock.forward(x) (no state: the stateless full-attention prefill) at each case of the row's
     shape: {"name", "batch", "length", "d_model", "n_heads", "head_dim", "intermediate"; optional "n_kv"
     (n_heads)}. Weights from default_rng(7) uniform(-0.035, 0.035), +1 on the two norms; x uniform(-0.9, 0.9).
-    The time is the median of 20 consecutive calls after one warm-up; the digest is the last output's, so two
+    The time is one call after the one excluded warm-up; the digest is that output's, so two
     arms that must return the same bytes show it beside the time."""
     import hashlib
     import numpy as np
@@ -295,7 +284,7 @@ def case_transformer_forward(row, arm_cases):
 
         def call(block=block, x=x, seen=seen):
             seen["y"] = block.forward(x)
-        ms, why, spread = _median_of_calls(call, 20)
+        ms, why, spread = _one_call(call)
         if seen.get("y") is not None:
             y = np.ascontiguousarray(np.asarray(seen["y"], dtype=np.float32))
             spread["output_sha256_16"] = hashlib.sha256(y.tobytes()).hexdigest()[:16]
@@ -307,9 +296,8 @@ def case_lm_logits(row, arm_cases):
     """LanguageModelTrainer(resident=True).logits(ids) at each case of the row's shape: {"name", "batch",
     "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size"} (the board's
     LM_FIELDS). Parameters from default_rng(7).normal(0, .02), +1 on the norms (the board's rule), ids from
-    default_rng(0). Two times per case: "fresh" is the second call while the first call's result is still held
-    (the output store is new memory, as for a caller that keeps its results), "pooled" the median of 5 further
-    calls that drop the previous result first (the store is reused). The digest is the last output's."""
+    default_rng(0). One time per case: the call after the excluded warm-up while the warm-up's result is still
+    held (the output store is new memory, as for a caller that keeps its results). The digest is that output's."""
     import hashlib
     import numpy as np
     ml = _ml()
@@ -339,17 +327,9 @@ def case_lm_logits(row, arm_cases):
             fresh_out = trainer.logits(ids)            # a new output store: the first result is still alive
             fresh = (time.perf_counter() - t0) * 1000.0
             del held
-            walls = []
-            last = fresh_out
-            for _ in range(5):  # serial by nature: consecutive timed calls on one GPU
-                last = None                            # the previous store goes back to the pool before the call
-                t0 = time.perf_counter()
-                last = trainer.logits(ids)
-                walls.append((time.perf_counter() - t0) * 1000.0)
-            walls.sort()
-            y = np.ascontiguousarray(np.asarray(last, dtype=np.float32))
-            extra = {"pooled_median_ms": walls[2], "pooled_min_ms": walls[0], "pooled_max_ms": walls[-1],
-                     "logits_mib": y.nbytes / float(1 << 20),
+            # the "pooled" median of 5 further calls is removed (every row is one call, Andrew 2026-11-30)
+            y = np.ascontiguousarray(np.asarray(fresh_out, dtype=np.float32))
+            extra = {"calls": 1, "logits_mib": y.nbytes / float(1 << 20),
                      "output_sha256_16": hashlib.sha256(y.tobytes()).hexdigest()[:16]}
             out.append((label + " [fresh store]", fresh, None, extra))
         except Exception as exc:  # noqa: BLE001 -- a refusal is a result
@@ -400,9 +380,8 @@ def case_samba_step(row, arm_cases):
         except Exception as exc:  # noqa: BLE001 -- a refusal is a result
             out.append(("SambaStack " + tag, None, "REFUSED: %s: %s" % (type(exc).__name__, str(exc)[:400])))
             continue
-        # the median of 20 consecutive steps after one warm-up step, with the spread (lane fx-verdicts4, 2026-11-19:
-        # A/B round 2 timed ONE step a case and one case of one arm read 1.26 with nothing to judge it against)
-        ms, why, spread = _median_of_calls(lambda: stack.train_step(x, y), 20)
+        # one timed step after the one excluded warm-up step (every row is one call, Andrew 2026-11-30)
+        ms, why, spread = _one_call(lambda: stack.train_step(x, y))
         out.append(("SambaStack.train_step " + tag, ms, why, spread))
         # the FIRST forward after a step is the case (whether the step left the device registry current): one
         # warm-up forward, one more untimed step, then the one timed forward

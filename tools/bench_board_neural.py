@@ -401,9 +401,10 @@ DECODE_LANES = ("transformer-decode", "mamba1-decode", "mamba2-decode", "mamba3-
 #: step kernels instead (MAMBA_SSM_DECODE_LANES, 2026-10-22 lane measure-coverage).
 DECODE_TORCH_TWIN = ("transformer-decode",)
 TRAIN_LANES = ("lm-train-step", "samba-train-step", "mlp-train-step", "lm-host-train-step")
-#: SMALL ROWS (Andrew, 2026-11-15): lanes whose scored call advances the trained state or consumes the next
-#: batch (a training step, a recorded Session step), so a second call in the same scored run is not the same
-#: operation on the same inputs; their scored run stays one call whatever the warmup took.
+#: FORCED PROFILE RUNS ONLY (every board row is one call, Andrew 2026-11-30): lanes whose scored call advances the
+#: trained state or consumes the next batch (a training step, a recorded Session step), so a second call in the
+#: same run is not the same operation on the same inputs; a forced attribution / call-profile run keeps them at
+#: one call too, except a training lane's attribution run (attribution_train_calls).
 STATEFUL_LANES = TRAIN_LANES + OPS_LANES
 
 
@@ -5857,11 +5858,9 @@ def worker(args):
     # peak memory per round, reset and read OUTSIDE the clock
     mem = _load("bench_board_probe").MemProbe((runner.info or {}).get("device", "gpu"),
         library=(runner.info or {}).get("library") or "?", arm=args.arm)
-    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_calls.py): our FIRST SCORED call's time decides how
-    # many consecutive calls the one scored run makes (20 under 10 ms, else 1). The warmup does not decide: it
-    # carries CUDA start-up and kernel compilation (mamba3-forward: warmup 1051 ms, steady 5.7 ms). A lane
-    # whose call advances its state or consumes the next input (STATEFUL_LANES) always makes one
-    # call: a repeat would not be the same operation on the same inputs.
+    # ONE CALL PER ROW (Andrew, 2026-11-30; tools/bench_board_calls.py): every arm's scored run is one call; only a
+    # forced attribution / call-profile run (never a board) makes more, and never on a STATEFUL_LANES lane except a
+    # training lane's attribution run: a repeat would not be the same operation on the same inputs.
     small = _load("bench_board_calls")
     numa = _load("numa_place")
     small_ok = (runner.info or {}).get("library") == "mojolearn" and (
@@ -5902,9 +5901,9 @@ def worker(args):
                 extra = runner.round_extra() if hasattr(runner, "round_extra") else None
                 if extra and extra.get("clock_ms") is not None:
                     ms = float(extra["clock_ms"])     # the lane's clock: generate(prompt, N) alone
-                # SMALL ROWS: the rest of the scored run's calls, after the first call's outputs were taken (the
-                # hash, the saved outputs' bits and the receipt are the first call's; `extra` is the first call's
-                # sub-clocks). One call: nothing below runs and the order is as before.
+                # forced profile runs only: the rest of the run's calls, after the first call's outputs were taken
+                # (the hash, the saved outputs' bits and the receipt are the first call's; `extra` is the first
+                # call's sub-clocks). A board's one call: nothing below runs.
                 n_calls = 1
                 if r > 0 and small_ok:
                     n_calls = small.calls_for(ms, True, "fit")
@@ -6854,7 +6853,7 @@ def race(args):
                     result["arms"][arm]["warmup_deadline_s"] = warmup_deadline(arm, args)
             else:
                 result["arms"][arm]["ms"].append(msg["ms"])
-                # SMALL ROWS (2026-11-15): the calls of the scored run and their spread (ms is their median)
+                # the calls record of the scored run (one call on a board)
                 if msg.get("scored_calls") is not None:
                     result["arms"][arm].setdefault("scored_calls", []).append(dict(msg["scored_calls"], round=r))
                 # HOST USAGE: the scored calls' getrusage deltas, read by tools/bench_board.py host_fields

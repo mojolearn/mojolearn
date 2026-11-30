@@ -286,15 +286,15 @@ def emit_warmup(lane, arm, shape, ms):
 
 
 def emit_round(lane, arm, shape, index, ms, digest, calls=None):
-    """`calls` (SMALL ROWS, 2026-11-15): the scored run's calls record (tools/bench_board_calls.spread);
-    more than one call appends `calls= min_ms= max_ms=` after the hash, and `ms` is their median."""
+    """`calls`: the scored run's calls record (tools/bench_board_calls.spread). A board run is one call
+    (` calls=1`); only a forced profile run appends `calls= min_ms= max_ms=` and `ms` is then their median."""
     print("FSPEED lane=%s arm=%s shape=%s round=%d ms=%.3f hash=%s%s"
           % (lane, arm, shape, index, ms, digest or "-", _calls_mod().line_suffix(calls)))
     sys.stdout.flush()
 
 
 def _calls_mod():
-    """tools/bench_board_calls.py (small rows: the median of consecutive calls in the one scored run)."""
+    """tools/bench_board_calls.py (one call per scored run; forced profile runs; stored-cell readers)."""
     here = os.path.dirname(os.path.abspath(__file__))
     if here not in sys.path:
         sys.path.insert(0, here)
@@ -4662,9 +4662,8 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
     spent = {a.name: 0.0 for a in arms}
     last_model = {}
     operation_scores = {}
-    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_calls.py): our arm's FIRST SCORED fit time decides
-    # how many consecutive fits its one scored run makes (20 under 10 ms, else 1); opponents always make one.
-    # The warm-up does not decide (it carries start-up and kernel compilation, and the AFT queue skips it).
+    # ONE CALL PER ROW (Andrew, 2026-11-30; tools/bench_board_calls.py): every arm's scored run is one fit;
+    # only a forced attribution / call-profile run (never a board) makes more.
     small = _calls_mod()
 
     for arm in arms:
@@ -4769,8 +4768,8 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
                         break
             except Exception:                      # noqa: BLE001
                 digest = None
-            # SMALL ROWS: the rest of the scored run's fits, after the first fit's outputs were scored and
-            # hashed (same bits every fit); the accuracy below reads the last model, the same bits again
+            # forced profile runs only (none on a board): the rest of the run's fits, after the first fit's outputs
+            # were scored and hashed (same bits every fit); the accuracy below reads the last model, the same bits again
             n_calls = small.calls_for(ms, arm.library == "mojolearn", "fit")
             calls = [ms]
             small.range_open(n_calls, "fit")           # attribution profile runs only (no-op otherwise)
