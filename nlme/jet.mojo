@@ -134,6 +134,13 @@ def jet_store_words[K: Int, T: Int](j: JetN[K, T], p: JetWords):
 
 
 @always_inline
+def jet_words_of[K: Int, T: Int](ref j: JetN[K, T]) -> JetWords:
+    """The address of a jet's own words (no copy): a JetN is exactly `WORDS` Float32 words in layout order."""
+    comptime assert size_of[JetN[K, T]]() == 4 * JetN[K, T].WORDS, "JetN words != its size"
+    return UnsafePointer(to=j).unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]().bitcast[Float32]()
+
+
+@always_inline
 def jet_load_words[K: Int, T: Int](p: JetWords) -> JetN[K, T]:
     """The jet whose words `jet_store_words` wrote at p (pads zero)."""
     comptime J = JetN[K, T]
@@ -157,19 +164,15 @@ comptime _OP_JCHAIN = 4
 @always_inline
 def _third[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: Float32, c1: Float32, c2: Float32,
                                              c3: Float32) -> JetN[K, T]:
-    """Third order (lane nlme-bits-1): the operands' words into caller-side scratch, ONE called body that reads and
-    writes them through raw word pointers (no struct field is accessed through a reference across the call: the RULE
-    beside `_jadd_called`), the result read back from its words."""
-    comptime W = JetN[K, T].WORDS
-    var wa = Array[Float32, W](uninitialized=True)
-    var wb = Array[Float32, W](uninitialized=True)
-    var wr = Array[Float32, W](uninitialized=True)
-    var pa: JetWords = wa.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var pb: JetWords = wb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var pr: JetWords = wr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    jet_store_words[K, T](a, pa)
-    comptime if OP == _OP_JADD or OP == _OP_JSUB or OP == _OP_JMUL:
-        jet_store_words[K, T](b, pb)
+    """Third order (lane nlme-bits-1): ONE called body that reads the operands' words and writes the result's words
+    through raw word pointers INTO THE JETS' OWN STORAGE (no struct field is accessed through a reference across the
+    call: the RULE beside `_jadd_called`; a JetN is exactly its words, no padding). No scratch: the only local is the
+    result (an earlier form copied the words through three Arrays per call site and the Laplace kernel's frame ran
+    the device out of memory, job nvc-measure-20261130T164711Z-e7eb80)."""
+    var r = jconst[K, T](Float32(0.0))
+    var pa = jet_words_of[K, T](a)
+    var pb = jet_words_of[K, T](b)
+    var pr = jet_words_of[K, T](r)
     comptime if OP == _OP_JADD:
         _jadd_called[K, T, S](pa, pb, pr)
     comptime if OP == _OP_JSUB:
@@ -180,11 +183,7 @@ def _third[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: F
         _jmul_called[K, T, S](pa, pb, pr)
     comptime if OP == _OP_JCHAIN:
         _jchain_called[K, T, S](pa, c0, c1, c2, c3, pr)
-    var r = jet_load_words[K, T](pr)
-    # the scratch named after the call that reads and writes it (AGENTS.md part 6)
-    _ = wa^
-    _ = wb^
-    _ = wr^
+    # r was written through pr by the call: named here, after it (AGENTS.md part 6)
     return r
 
 

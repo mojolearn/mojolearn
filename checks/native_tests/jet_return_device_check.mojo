@@ -30,8 +30,7 @@ their low byte equal to trunc(host value); it passes when every device word equa
     V3b `@no_inline` writing through `mut dst` (the form the product uses since this run)
     V3, V3c KNOWN-COMPILER-DEFECT: `@no_inline` returning JetN / ModesN by value; they PASS while the device words
         differ (printing COMPILER DEFECT STILL PRESENT) and FAIL once they agree (the defect is gone)
-    T3 the six real third-order `@no_inline` bodies (`_jadd_called` .. `_jchain_called`, `_pk_modes_called`) through
-        their inline wrappers, at width MK and order T3
+    (the first T3 tests, whose operands were built with called third-order ops, are superseded by `test_t3c_*`)
 
 Decided on the L40S, job nvc-measure-20261130T151858Z-06478d: only V3 failed (702 of 705 words, 701 with the low
 byte == trunc(value)); V0 (every width), V1, V2, V4 .. V9b passed.
@@ -235,35 +234,6 @@ def _v0_store[K: Int](x: Float32, ok: Bool, rf: NF, ri: NI, dst: NF, i: Int):
 
 
 @always_inline
-def _jet_word(r: JetN[MK, T3]) -> Float32:
-    """The value, a first and a third derivative lane of a third-order jet in one word (pinned adds)."""
-    return ad(ad(r.v, r.d[0]), r.t[0])
-
-
-@always_inline
-def _third_order[V: Int](x: Float32) -> Float32:
-    """V 20 .. 25: the six real third-order `@no_inline` bodies (nlme/jet.mojo `_j*_called`, nlme/pk.mojo
-    `_pk_modes_called`) through their inline wrappers, at width MK and third order T3 (Laplace's trace pass)."""
-    var a = jvar[MK, T3](x, 0)
-    var b = jexp[True](jscale[True](a, Float32(-0.001)))
-    comptime if V == 20:
-        return _jet_word(jadd[True](a, b))
-    comptime if V == 21:
-        return _jet_word(jsub[True](b, a))
-    comptime if V == 22:
-        return _jet_word(jscale[True](b, Float32(1.5)))
-    comptime if V == 23:
-        return _jet_word(jmul[True](a, b))
-    comptime if V == 24:
-        return _jet_word(jrecip[True](b))
-    var pv = SIMD[DType.float32, 8](0.0)
-    pv[0] = Float32(0.1)
-    pv[1] = dv(Float32(100.0), x)
-    var m = pk_modes[True, MK, T3](MODEL_ONE_CMT, False, pv)
-    return ad(_jet_word(m.a[0]), _jet_word(m.l[0]))
-
-
-@always_inline
 def _body[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, i: Int):
     """Variant V's store of input i (module note); the device kernel and the host task run this one body."""
     var x = xs[i]
@@ -304,8 +274,6 @@ def _body[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, i: Int):
         dst[i] = j.v
     comptime if V == 12:
         dst[i] = h.rec_modes_called(x).a[0].v
-    comptime if V >= 20:
-        dst[i] = _third_order[V](x)
 
 
 def _jet_kernel[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, n: Int32):
@@ -772,30 +740,6 @@ def test_v3b_no_inline_padded_mut_dst() raises:
 
 def test_v3c_no_inline_padded_modes_return() raises:
     _run[12, MK]("V3c @no_inline returns the OLD padded ModesN by value, .a[0].v stored")
-
-
-def test_t3_jadd_called() raises:
-    _run[20, MK]("T3 jadd -> _jadd_called (word pointers)")
-
-
-def test_t3_jsub_called() raises:
-    _run[21, MK]("T3 jsub -> _jsub_called (word pointers)")
-
-
-def test_t3_jscale_called() raises:
-    _run[22, MK]("T3 jscale -> _jscale_called (word pointers)")
-
-
-def test_t3_jmul_called() raises:
-    _run[23, MK]("T3 jmul -> _jmul_called (word pointers)")
-
-
-def test_t3_jchain_called() raises:
-    _run[24, MK]("T3 jrecip -> jchain -> _jchain_called (word pointers)")
-
-
-def test_t3_pk_modes_called() raises:
-    _run[25, MK]("T3 pk_modes -> _pk_modes_called (word pointers)")
 
 
 def test_v4_mut_out_parameter() raises:

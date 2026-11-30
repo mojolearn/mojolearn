@@ -270,17 +270,11 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
     # the same body as before (nlme/jet.mojo module note: same bits)
     comptime if T > 1:
         # lane nlme-bits-1: the modes cross the call as raw words (nlme/jet.mojo RULE beside `_jadd_called`)
-        comptime W = JetN[K, T].WORDS
-        comptime NM = ModesN[K, T].NM
-        var words = Array[Float32, 2 * NM * W](uninitialized=True)
-        var pm: JetWords = words.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var n = _pk_modes_called[S, K, T](model, depot, pv, pm)
+        # straight into the result's own jets (an Array of unpadded JetN is its words back to back): no scratch
         var dst = _no_modes[K, T]()
-        for i in range(NM):
-            dst.a[i] = jet_load_words[K, T](pm + i * W)
-            dst.l[i] = jet_load_words[K, T](pm + (NM + i) * W)
-        dst.n = n
-        _ = words^
+        var pa: JetWords = dst.a.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().bitcast[Float32]()
+        var pl: JetWords = dst.l.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().bitcast[Float32]()
+        dst.n = _pk_modes_called[S, K, T](model, depot, pv, pa, pl)
         return dst^
     else:
         return _pk_modes_body[S, K, T](model, depot, pv)
@@ -288,15 +282,14 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
 
 @no_inline
 def _pk_modes_called[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8],
-                                             pm: JetWords) -> Int:
+                                             pa: JetWords, pl: JetWords) -> Int:
     """Third order: `pk_modes`' one called instantiation per (S, K, T) (lane nlme-light-2)."""
-    # lane nlme-bits-1: the modes out as raw words (a[i] at i W, l[i] at (NM + i) W), the count as the return value
+    # lane nlme-bits-1: the modes out as raw words (a[i] at pa + i W, l[i] at pl + i W), the count as the return value
     comptime W = JetN[K, T].WORDS
-    comptime NM = ModesN[K, T].NM
     var m = _pk_modes_body[S, K, T](model, depot, pv)
-    for i in range(NM):
-        jet_store_words[K, T](m.a[i], pm + i * W)
-        jet_store_words[K, T](m.l[i], pm + (NM + i) * W)
+    for i in range(ModesN[K, T].NM):
+        jet_store_words[K, T](m.a[i], pa + i * W)
+        jet_store_words[K, T](m.l[i], pl + i * W)
     return m.n
 
 
