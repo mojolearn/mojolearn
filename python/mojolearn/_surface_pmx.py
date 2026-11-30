@@ -39,7 +39,8 @@ FAMILIES = (
             "x_pmx_numeric_mode", "x_pmx_vendor", "x_pmx_call",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
-        wheel_note="Ships: the pharmacometrics lane's CPU route (VPC, NPDE).",
+        wheel_note=("Ships: the pharmacometrics lane's CPU route (VPC, NPDE), so mojolearn.pharmacometrics.vpc and "
+                    "npde run on a CPU-only installation and on device='cpu' beside a GPU set."),
         ships_in_wheel=True,
     ),
 )
