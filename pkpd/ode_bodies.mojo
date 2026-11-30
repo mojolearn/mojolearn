@@ -35,6 +35,9 @@ comptime _MAX_FACTOR = Float32(10.0)
 comptime _NEWTON_MAXITER = 4
 comptime _MAX_ORDER = 5
 comptime _EPS32 = Float32(1.1920928955078125e-07)
+# Piece time starts at 0, where 10 * spacing(0) is subnormal and flushes to zero: the floor keeps the smallest-step
+# test meaningful there (ten times the smallest normal float32; SciPy's float64 floor at 0 is 10 * 5e-324).
+comptime _MIN_STEP_FLOOR = Float32(1.1754943508222875e-37)
 
 
 @always_inline
@@ -88,6 +91,9 @@ struct PkOde(Copyable, Movable):
     var nlu: Int
     var nsteps: Int
     var max_steps: Int
+    # The piece origin: o.t, o.t_old and the bounds the steps see are times since the piece began (pk_ode_begin),
+    # so float32 resolves steps after a dose to 10 ulps of the elapsed time, not of the absolute record time.
+    var t0: Float32
 
 
 def pk_ode_layout(method: Int, n: Int, wb: Int, pivb: Int, rtol: Float32, atol: Float32, max_step: Float32,
@@ -119,7 +125,7 @@ def pk_ode_layout(method: Int, n: Int, wb: Int, pivb: Int, rtol: Float32, atol: 
     var ntol = pk_max(pk_q(pk_m(Float32(10.0), _EPS32), rtol), pk_min(Float32(0.03), pk_sqrt(rtol)))
     return PkOde(method, n, y, f, k, yn, yo, t1, t2, dd, jm, mi, luw, rr, dcopy, yp, psi, dv, dy, sc, er, pivb,
                  Float32(0), Float32(0), Float32(0), Float32(0), 1, 0, False, False, rtol, atol, max_step, first_step,
-                 ntol, 0, 0, 0, 0, max_steps)
+                 ntol, 0, 0, 0, 0, max_steps, Float32(0))
 
 
 # ---------------------------------------------------------------- Dormand-Prince 5(4) coefficients (SciPy RK45)
@@ -342,17 +348,23 @@ def _select_initial_step(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr,
 
 
 def pk_ode_begin(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, t: Float32, t_bound: Float32):
-    """Restart the solver at (t, ws[o.y]) under the input ws[r_at]: a new piece, as `solve_ivp` starts one."""
+    """Restart the solver at (t, ws[o.y]) under the input ws[r_at]: a new piece, as `solve_ivp` starts one. The
+    piece runs in local time from 0 (o.t0 = t): the right-hand side does not read time, and SciPy's floor
+    10 * spacing(t) then bounds a step by the time since the piece began, as float64 absolute time does in SciPy.
+    Absolute float32 time made that floor 1.9e-5 h at t = 24, above the steps a fast transient after a dose needs
+    (fn-pkpd-simulate-bdf, TMDD kon 50, refused at its ADDL dose on the L40S smokes of 1a2b017793 and 79542eaaa0)."""
     var n = o.n
-    o.t = t
-    o.t_old = t
+    o.t0 = t
+    o.t = Float32(0)
+    o.t_old = Float32(0)
     o.h_prev = Float32(0)
+    var t_end = pk_s(t_bound, t)
     _rhs(o, ws, prm, pb, spec, o.y, r_at, o.f)
     var order = 4 if o.method == PK_METHOD_RK45 else 1
     if o.first_step > Float32(0):
-        o.h_abs = pk_min(o.first_step, pk_s(t_bound, t))
+        o.h_abs = pk_min(o.first_step, t_end)
     else:
-        o.h_abs = _select_initial_step(o, ws, prm, pb, spec, r_at, t_bound, order)
+        o.h_abs = _select_initial_step(o, ws, prm, pb, spec, r_at, t_end, order)
     if o.method == PK_METHOD_BDF:
         for i in range(n):
             ws[o.dd + i] = ws[o.y + i]
@@ -370,7 +382,7 @@ def pk_ode_begin(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: I
 def _rk45_step(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, t_bound: Float32) -> Int:
     var n = o.n
     var t = o.t
-    var min_step = pk_m(Float32(10.0), pk_ulp_next(t))
+    var min_step = pk_max(pk_m(Float32(10.0), pk_ulp_next(t)), _MIN_STEP_FLOOR)
     var h_abs = o.h_abs
     if h_abs > o.max_step:
         h_abs = o.max_step
@@ -525,7 +537,7 @@ def _bdf_step(mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr,
               t_bound: Float32) -> Int:
     var n = o.n
     var t = o.t
-    var min_step = pk_m(Float32(10.0), pk_ulp_next(t))
+    var min_step = pk_max(pk_m(Float32(10.0), pk_ulp_next(t)), _MIN_STEP_FLOOR)
     var h_abs: Float32
     if o.h_abs > o.max_step:
         h_abs = o.max_step
@@ -714,7 +726,7 @@ def _bdf_dense(o: PkOde, ws: FPtr, tt: Float32, dst: FPtr, db: Int):
 # ---------------------------------------------------------------- the solver's public face
 def pk_ode_step(mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
                 t_bound: Float32) -> Int:
-    """One accepted step from o.t toward t_bound (never past it)."""
+    """One accepted step from o.t toward t_bound (never past it), both in piece time (`pk_ode_local`)."""
     if o.nsteps >= o.max_steps:
         return PK_ODE_MAX_STEPS
     o.nsteps += 1
@@ -723,13 +735,22 @@ def pk_ode_step(mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPt
     return _bdf_step(o, ws, piv, prm, pb, spec, r_at, t_bound)
 
 
+@always_inline
+def pk_ode_local(o: PkOde, tt: Float32) -> Float32:
+    """An absolute time in the current piece's local time (the subtraction every bound and stop goes through, so
+    the comparisons agree with the steps exactly)."""
+    return pk_s(tt, o.t0)
+
+
 def pk_ode_eval(o: PkOde, ws: FPtr, tt: Float32, dst: FPtr, db: Int):
-    """The state at tt in [o.t_old, o.t]: the current state itself at tt == o.t, else the step's dense output."""
-    if tt == o.t:
+    """The state at absolute time tt, inside [o.t_old, o.t] in piece time: the current state itself at the step's end,
+    else the step's dense output."""
+    var tl = pk_s(tt, o.t0)
+    if tl == o.t:
         for i in range(o.n):
             dst[db + i] = ws[o.y + i]
         return
     if o.method == PK_METHOD_RK45:
-        _rk45_dense(o, ws, tt, dst, db)
+        _rk45_dense(o, ws, tl, dst, db)
     else:
-        _bdf_dense(o, ws, tt, dst, db)
+        _bdf_dense(o, ws, tl, dst, db)

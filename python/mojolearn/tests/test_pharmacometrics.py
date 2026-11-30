@@ -10,8 +10,14 @@ import mojolearn
 from mojolearn import pharmacometrics as pmx
 
 
-def _type7(v, p):
-    return np.quantile(np.asarray(v, np.float64), p, method="linear")
+def _type7(v, p, axis=None):
+    return np.quantile(np.asarray(v, np.float64), p, axis=axis, method="linear")
+
+
+def _arrays(d):
+    # smoke2-pharm, 2026-11-30: vpc and npde return mojolearn Arrays (bindings/linalg_ops_pmx_door.mojo PACK,
+    # admitted_zeros since d6781e596f; NumPy is not a runtime dependency); the NumPy oracles read them as ndarrays
+    return {k: v if isinstance(v, dict) else np.asarray(v) for k, v in d.items()}
 
 
 def test_vpc_matches_the_reference_binning():
@@ -20,7 +26,7 @@ def test_vpc_matches_the_reference_binning():
     obs = rng.normal(size=t.size).astype(np.float32)
     sim = rng.normal(size=(60, t.size)).astype(np.float32)
     edges = np.array([0.5, 2.5, 4.5, 8.5], np.float32)
-    out = pmx.vpc(t, obs, sim, bins=edges, pi=(0.1, 0.5, 0.9), ci=(0.05, 0.95))
+    out = _arrays(pmx.vpc(t, obs, sim, bins=edges, pi=(0.1, 0.5, 0.9), ci=(0.05, 0.95)))
     assert out["obs_quantiles"].shape == (1, 3, 3)
     assert out["sim_quantiles"].shape == (60, 1, 3, 3)
     assert out["sim_quantiles_ci"].shape == (1, 3, 3, 2)
@@ -32,7 +38,7 @@ def test_vpc_matches_the_reference_binning():
         np.testing.assert_allclose(out["bin_mid"][0, b], t[m].mean(), rtol=1e-5)
         per_rep = np.array([_type7(sim[r, m], [0.1, 0.5, 0.9]) for r in range(60)])
         np.testing.assert_allclose(out["sim_quantiles"][:, 0, b], per_rep, rtol=1e-5, atol=1e-5)
-        np.testing.assert_allclose(out["sim_quantiles_ci"][0, b], _type7(out["sim_quantiles"][:, 0, b], [0.05, 0.95]).T,
+        np.testing.assert_allclose(out["sim_quantiles_ci"][0, b], _type7(out["sim_quantiles"][:, 0, b], [0.05, 0.95], axis=0).T,
                                    rtol=1e-5, atol=1e-5)
     assert np.all(np.isnan(out["pred_bin_median"]))
 
@@ -45,7 +51,8 @@ def test_vpc_equal_count_bins_strata_pred_corr_and_blq():
     pred = (2.0 + np.exp(-t / 8)).astype(np.float32)
     obs = (pred * np.exp(0.2 * rng.normal(size=n))).astype(np.float32)
     sim = (pred * np.exp(0.2 * rng.normal(size=(30, n)))).astype(np.float32)
-    out = pmx.vpc(t, obs, sim, bins=4, stratify=strata, pred_corr=True, pred=pred, lloq=1.9, bin_mid="middle")
+    out = _arrays(pmx.vpc(t, obs, sim, bins=4, stratify=strata, pred_corr=True, pred=pred, lloq=1.9,
+                          bin_mid="middle"))
     assert out["bin_count"].shape == (2, 4) and out["bin_count"].sum() == n
     np.testing.assert_allclose(out["bin_edges"], _type7(t, np.arange(5) / 4), rtol=1e-5)
     e = out["bin_edges"]
@@ -121,7 +128,7 @@ def test_npde_matches_the_reference_decorrelation():
     l = np.linalg.cholesky(cov)
     sim = np.concatenate([(l @ rng.normal(size=(4, 400))).T for _ in range(15)], axis=1).astype(np.float32)
     obs = np.concatenate([l @ rng.normal(size=4) for _ in range(15)]).astype(np.float32)
-    out = pmx.npde(obs, sim, ids)
+    out = _arrays(pmx.npde(obs, sim, ids))
     for key in ("npde", "npd", "pde", "pd"):
         assert out[key].shape == (60,) and out[key].dtype == np.float32
     want = _npde_oracle(obs, sim, ids)
@@ -134,7 +141,7 @@ def test_npde_matches_the_reference_decorrelation():
     np.testing.assert_allclose(t["variance"], out["npde"].var(ddof=1), rtol=1e-4)
     # each test's p-value is Bonferroni-corrected as gof.test reports it, min(1, 3 p), so the global p is their minimum
     assert 0 <= t["p_global"] <= 1 and t["p_global"] == pytest.approx(min(t["p_mean"], t["p_variance"], t["p_normality"]), rel=1e-5)
-    inv = pmx.npde(obs, sim, ids, decorr_method="inverse")
+    inv = _arrays(pmx.npde(obs, sim, ids, decorr_method="inverse"))
     assert inv["npde"].shape == (60,)
     np.testing.assert_array_equal(inv["npd"], out["npd"])
 
@@ -145,7 +152,7 @@ def test_npde_censoring_and_refusals():
     sim = rng.normal(size=(50, 15)).astype(np.float32)
     obs = rng.normal(size=15).astype(np.float32)
     obs[[0, 4]] = -5
-    out = pmx.npde(obs, sim, ids, lloq=-4.0)
+    out = _arrays(pmx.npde(obs, sim, ids, lloq=-4.0))
     assert np.isnan(out["npde"][[0, 4]]).all() and np.isfinite(np.delete(out["npde"], [0, 4])).all()
     assert out["npde_tests"]["n"] == 13
     with pytest.raises(ValueError, match="polar"):
@@ -164,7 +171,9 @@ def test_npde_censoring_and_refusals():
 
 def test_public_names():
     assert mojolearn.pharmacometrics is pmx
-    assert pmx.__all__ == ["vpc", "npde"]
+    # pkpd-unify-1 (57dceaf8ec): pharmacometrics is the one public home of the family; nmtran-1 (dbbe840784) added
+    # read_nmtran
+    assert pmx.__all__ == ["NonlinearMixedEffects", "simulate", "vpc", "npde", "expm", "expm_multiply", "read_nmtran"]
     with pytest.raises(TypeError):
         pmx.vpc(np.zeros(3), np.zeros(3), np.zeros((2, 3)), callback=lambda: None)
 
@@ -200,7 +209,7 @@ def test_vpc_and_npde_from_nlme_replicates():
     obs = t > 0
     dv = np.asarray(m.simulate(ids, t, AMT=amt, seed=1))[obs]
     sim = np.asarray(m.simulate(ids, t, AMT=amt, seed=2, n_replicates=200))[:, obs]
-    v = pmx.vpc(t[obs], dv, sim, bins=np.array([0.25, 0.75, 1.5, 3, 6, 9], np.float32))
+    v = _arrays(pmx.vpc(t[obs], dv, sim, bins=np.array([0.25, 0.75, 1.5, 3, 6, 9], np.float32)))
     assert v["bin_count"].sum() == obs.sum()
     lo, hi = v["sim_quantiles_ci"][0, :, 1, 0], v["sim_quantiles_ci"][0, :, 1, -1]
     assert np.all(lo <= hi)

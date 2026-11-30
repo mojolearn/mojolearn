@@ -53,6 +53,12 @@ NOT_SKLEARN_STYLE = {
     "ExponentialSmoothing",
     # a model assembled layer by layer (add/compile/fit; docs-site/api_exclude.txt)
     "Sequential",
+    # smoke2-pharm, 2026-11-30: classes whose API is their reference library's, not scikit-learn's (a fit that is not
+    # fit(X, y), no clone or set_params there): lifelines' fitters (survival-1 4597067474, survival-2 9cae586611:
+    # fit(durations, event_observed) and fit(X, durations, ...)), NONMEM's and nlmixr2's population model (nlme-1
+    # 48f71976ff: fit(ID, TIME, DV, ...), from_nmtran / to_nmtran) and scvi-tools' model (38e42fb4cd: get_state /
+    # save / load in place of get_params)
+    "CoxPHFitter", "KaplanMeierFitter", "NonlinearMixedEffects", "SCVI",
 }
 
 #: Public names left out of the docs as unverified (docs-site/api_exclude.txt).

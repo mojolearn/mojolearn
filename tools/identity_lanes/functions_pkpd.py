@@ -186,13 +186,13 @@ def _(ml, X, yc, yr, Xh=None):
     k[0, 0] = -0.1          # free drug elimination
     k[1, 1] = -0.2          # target degradation
     k[2, 2] = -0.05         # complex internalisation
-    # smoke-fix-pharm, 2026-11-30: kon 5 (was 50). The solver's time is float32 and its smallest step is SciPy's
-    # 10 * spacing(t) (pkpd/ode_bodies.mojo `_bdf_step`): 1.9e-5 h at t = 24, 3.8e-5 h at t = 36. kon 50 makes the
-    # binding transient after each bolus about 1 / (kon (C + R)) = 2e-4 h, which order-1 BDF at rtol 1e-4 can only
-    # follow with steps near 1e-5 h, below that floor: subject 1 was refused at its ADDL dose of t = 24 ("a step size
-    # below the smallest representable step", L40S smoke of 1a2b017793). kon 5 keeps the system stiff (binding
-    # about 5,000 times faster than elimination 0.1) with steps above the floor at every dose time of the records.
-    terms = [("tmdd", (0, 1, 2), (5.0, 1.0)), ("zero_order", (1,), (2.0,))]
+    # smoke2-pharm, 2026-11-30: kon 50 again (smoke-fix-pharm had made it 5). The refusal "a step size below the
+    # smallest representable step" at the ADDL dose of t = 24 was the solver's float32 ABSOLUTE time: its floor
+    # 10 * spacing(t) was 1.9e-5 h there, above the ~3e-6 h steps order-1 BDF at rtol 1e-4 needs for the binding
+    # transient (about 1 / (kon (C + R)) = 2e-4 h at kon 50; kon 5 failed the same way, record 7, smoke of
+    # 79542eaaa0). The solver now runs each piece in time since the piece began (pkpd/ode_bodies.mojo
+    # `pk_ode_begin`), so the floor right after a dose is 10 ulps of the elapsed time, as SciPy's float64 gives.
+    terms = [("tmdd", (0, 1, 2), (50.0, 1.0)), ("zero_order", (1,), (2.0,))]
     x0 = np.array([0.0, 10.0, 0.0], dtype=np.float32)
     return _functions_resident(ml, "pharmacometrics.simulate", lambda p: dict(
         tmdd=_functions_pkpd_sim(ml, p, rec, rate_matrix=p(k), terms=terms, initial=p(x0), method="BDF",

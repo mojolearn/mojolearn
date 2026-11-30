@@ -43,7 +43,7 @@ from bindings.py_attr import py_attr
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_address
-from bindings.admitted_input_unpack import admit_f32, admitted_storage, AdmittedX
+from bindings.admitted_input_unpack import admit_f32, admit_typed, admitted_storage, AdmittedX
 from nlme.layout import (
     MQ, MC, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
     MODEL_THREE_CMT_ORAL,
@@ -155,19 +155,35 @@ def _index_of(names: List[String], name: String, what: String) raises -> Int:
     var known = String("")
     for i in range(len(names)):  # driver-loop: over the model's parameter names
         known += (", " if i > 0 else "") + names[i]
-    raise Error("ValueError: " + what + " names " + name + ", which is not a parameter of this model (" + known + ")")
+    raise Error("ValueError: " + what + " names " + name.upper() + ", which is not a parameter of this model (" + known + ")")
+
+
+def _floats_shaped(value: PythonObject, what: String, context: PythonObject, mut ndim: Int, mut cols: Int) raises -> List[Float64]:
+    """A sequence of numbers (any rank up to 2, row-major) as float64, admitted as float64 words (smoke2-pharm,
+    2026-11-30: was float32, so a constructor value such as omega 0.09 reached the fit as 0.0900000035762787 and a
+    FIXED parameter was reported as that, not as the value given; test_nlme_gaps2_boundary omega_and_sigma_fixed).
+    `ndim` and `cols` receive the input's rank and its column count (1 below rank 2)."""
+    var x = admit_typed(value, "<f8", -1, what, context)
+    ndim = len(x.shape)
+    if ndim > 2:
+        raise Error("ValueError: " + what + " must have at most 2 dimensions, got " + String(ndim))
+    var n = 1
+    for d in range(ndim):  # driver-loop: over the input's axes (at most two)
+        n *= x.shape[d]
+    cols = x.shape[1] if ndim == 2 else 1
+    var p = _F64P(unsafe_from_address=x.addr)
+    var out = List[Float64](capacity=n)
+    for i in range(n):  # driver-loop: over a constructor vector's entries (model size)
+        out.append(p[i])
+    _ = x^
+    return out^
 
 
 def _floats(value: PythonObject, what: String, context: PythonObject) raises -> List[Float64]:
-    """A sequence of numbers (any rank up to 2, row-major) as float64."""
-    var x = admit_f32(value, -1, what, context, finite=False)
-    var n = x.rows * x.cols
-    var p = _F32P(unsafe_from_address=x.address)
-    var out = List[Float64](capacity=n)
-    for i in range(n):  # driver-loop: over a constructor vector's entries (model size)
-        out.append(Float64(p[i]))
-    _ = x^
-    return out^
+    """A sequence of numbers (any rank up to 2, row-major) as float64 (`_floats_shaped`)."""
+    var ndim = 0
+    var cols = 1
+    return _floats_shaped(value, what, context, ndim, cols)
 
 
 @fieldwise_init
@@ -285,12 +301,12 @@ def _parse[HAS_GPU: Bool](model_obj: PythonObject, context: PythonObject) raises
         if st.eta_of[i] >= 0:
             st.eta_kind[i] = kinds[st.eta_of[i]]
     # OMEGA: q variances (diagonal) or a q x q matrix (full block)
-    var omx = admit_f32(py_attr(model_obj, "omega"), -1, "omega", context, finite=False)
-    st.omega_full = omx.ndim == 2 and omx.cols > 1
-    var omp = _F32P(unsafe_from_address=omx.address)
-    for i in range(omx.rows * omx.cols):  # driver-loop: over OMEGA's entries (q x q at most, q <= 5)
-        st.omega.append(Float64(omp[i]))
-    _ = omx^
+    var om_ndim = 0
+    var om_cols = 1
+    var omv = _floats_shaped(py_attr(model_obj, "omega"), "omega", context, om_ndim, om_cols)
+    st.omega_full = om_ndim == 2 and om_cols > 1
+    for i in range(len(omv)):  # driver-loop: over OMEGA's entries (q x q at most, q <= 5)
+        st.omega.append(omv[i])
     st.sigma = _floats(py_attr(model_obj, "sigma"), "sigma", context)
     # covariate effects
     var cv_obj = py_attr(model_obj, "covariates")

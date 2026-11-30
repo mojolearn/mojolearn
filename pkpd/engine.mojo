@@ -60,7 +60,7 @@ from pkpd.linear3_bodies import (
 from pkpd.expm_bodies import pk_expm_ws_words, pk_expm_affine
 from pkpd.ode_bodies import (
     PK_ODE_OK, PkOde, pk_ode_ws_words, pk_ode_layout, pk_ode_begin, pk_ode_step,
-    pk_ode_eval,
+    pk_ode_eval, pk_ode_local,
 )
 from pkpd.rhs_bodies import pk_jac_constant
 
@@ -387,8 +387,11 @@ def _prop_to[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, 
                     dst[db + i] = ws[e.x + i]
         return PK_OK
     else:
-        while e.ode.t < tt:  # driver-loop: over the accepted steps of one subject (capped by max_steps)
-            var status = pk_ode_step(e.ode, ws, piv, prm, pb, spec, e.r, bound)
+        # the stop and the bound in the piece's time (the steps run from 0 at its start), converted once
+        var tl = pk_ode_local(e.ode, tt)
+        var bl = pk_ode_local(e.ode, bound)
+        while e.ode.t < tl:  # driver-loop: over the accepted steps of one subject (capped by max_steps)
+            var status = pk_ode_step(e.ode, ws, piv, prm, pb, spec, e.r, bl)
             if status != PK_ODE_OK:
                 return status
         e.t_cur = tt
@@ -483,9 +486,12 @@ def _ss_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     e.ss_mode = True
     e.ss_end = ii
     var converged = False
+    # smoke2-pharm, 2026-11-30: the previous pre-dose state is kept in v0 (unused by these propagators; was v1, which
+    # the expm propagator `_prop_to` writes its result into, so every interval compared the new state with itself
+    # and the iteration stopped after ONE interval: test_pmx_numerics steady_state_closed_form_and_iterated)
     for _ in range(opt.max_ss_iter):  # driver-loop: over the steady-state intervals of one subject
         for i in range(n):
-            ws[e.v1 + i] = ws[e.x + i]
+            ws[e.v0 + i] = ws[e.x + i]
         e.t_cur = Float32(0)
         _drop_streams_ended(e, ws, Float32(0))
         var status = _start_dose[METHOD, St](e, st, ws, dmod, db, Float32(0), amt, rate, c)
@@ -505,7 +511,7 @@ def _ss_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
         converged = True
         for i in range(n):
             var tol = pk_fma(opt.ss_rtol, pk_abs(ws[e.x + i]), opt.ss_atol)
-            if not (pk_abs(pk_s(ws[e.x + i], ws[e.v1 + i])) <= tol):
+            if not (pk_abs(pk_s(ws[e.x + i], ws[e.v0 + i])) <= tol):
                 converged = False
         if converged:
             break

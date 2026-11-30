@@ -431,7 +431,7 @@ def _rn_classify(model: PythonObject, kind: String, source: PythonObject, want_p
     var b = _b()
     var fields = py_fields(model)
     if py_get(fields, "_y_cols") is None or py_get(fields, "_y_codes") is None:
-        raise Error("ValueError: mojolearn RadiusNeighborsClassifier: call fit before predict")
+        raise Error("NotFittedError: mojolearn RadiusNeighborsClassifier: call fit before predict")
     var triple = _csr(model, kind, source, PythonObject(None), False, binding, tables, context)
     var skip = source is None
     var nq = Int(py=triple[0].shape[0]) - 1
@@ -517,7 +517,7 @@ def _rn_regress(model: PythonObject, kind: String, source: PythonObject, binding
     var fields = py_fields(model)
     var y_cols = py_get(fields, "_y_cols")
     if y_cols is None:
-        raise Error("ValueError: mojolearn RadiusNeighborsRegressor: call fit before predict")
+        raise Error("NotFittedError: mojolearn RadiusNeighborsRegressor: call fit before predict")
     var triple = _csr(model, kind, source, PythonObject(None), False, binding, tables, context)
     var nq = Int(py=triple[0].shape[0]) - 1
     var nnz = Int(py=triple[1].shape[0])
