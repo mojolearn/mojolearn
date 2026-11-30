@@ -40,16 +40,18 @@ import math
 import os
 
 
-def _metrics_module():
-    """tools/bench_board_metrics.py (the metric lanes), loaded beside this file."""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench_board_metrics.py")
-    spec = importlib.util.spec_from_file_location("bench_board_metrics", path)
+def _metrics_module(name="bench_board_metrics"):
+    """tools/<name>.py (the metric lanes; the 0.9.0 family lanes), loaded beside this file."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")
+    spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
 METRICS = _metrics_module()
+#: the 0.9.0 families' own-arm lanes (lane measure-lists-1, 2026-11-30): task 'fam'
+FAM = _metrics_module("bench_board_families")
 
 SCHED_STEPS = 100_000
 TEXT_BYTES = 4 * 1024 * 1024
@@ -309,6 +311,9 @@ def register(add):
         notes=["n_samples = unique(int(logspace(1, 9, 200))), eps = linspace(0.05, 0.95, 50)"])
     # measure-coverage (2026-10-24): one lane per public metrics function (tools/bench_board_metrics.py)
     METRICS.register(add)
+    # lane measure-lists-1 (2026-11-30): the 0.9.0 families that had no race, our arm only
+    # (tools/bench_board_families.py)
+    FAM.register(add)
 
 
 QUALITY_TEXT = {
@@ -329,6 +334,7 @@ QUALITY_TEXT = {
                "kept/dropped contract error and the dropped fraction)",
 }
 QUALITY_TEXT.update(METRICS.QUALITY_TEXT)
+QUALITY_TEXT.update(FAM.QUALITY_TEXT)
 QUALITY_TEXT.update({
     "x-svdvals": "max relative singular-value error vs float64 numpy (np.linalg.svd, compute_uv=False)",
     "x-refine": "recall@10 against the exact float64 top 10 of each query's candidates"})
@@ -403,6 +409,8 @@ def input_arrays(lane, D, A, arrays=None):
     t = A["LANES"][lane]["task"]
     if arrays is None and t == "metric":
         return METRICS.input_arrays(lane, D, A)
+    if t == "fam":
+        return FAM.input_arrays(lane, D, A, arrays)
     if arrays is None:
         if t == "qn":
             arrays = [("X", D["X"]), ("y", np.ascontiguousarray(D["y"], dtype=np.float32)), ("Xq", D["Xq"])]
@@ -864,6 +872,10 @@ def build(lane, arm, D, A):
     if t == "metric":
         return METRICS.build(lane, arm, D, A, ours, fn if ours else None, info, rec, Runner, S, np)
 
+    # ---- lane measure-lists-1 (2026-11-30): the 0.9.0 family lanes, our arm only (tools/bench_board_families.py)
+    if t == "fam":
+        return FAM.build(lane, arm, D, A, ours, fn if ours else None, info, rec, Runner, S, np)
+
     # ---- measure-coverage (2026-10-22): low-bit linalg and training-function lanes
     if t.startswith("lowbit_") or t.startswith("tr_"):
         return _build_lowbit_train(lane, arm, D, A, t, p, ours, fn if ours else None, info, rec, Runner, S, np)
@@ -1269,6 +1281,8 @@ def quality(lane, D, outs, A):
                 e.update(_lowbit_train_quality(np, t, s["params"], o, A["SEED"]))
             elif t == "metric":
                 e.update(METRICS.quality(np, o, ref if arm != "ours" else None))
+            elif t == "fam":
+                e.update(FAM.quality(np, lane, D, o, A))
             elif t == "svdvals":
                 exact = np.linalg.svd(np.asarray(D["X"], dtype=np.float64), compute_uv=False)
                 e["max_rel_sv_err_vs_fp64"] = _relmax(np, np.sort(o["s"])[::-1], exact)

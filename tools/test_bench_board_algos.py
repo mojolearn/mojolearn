@@ -183,7 +183,9 @@ XLANES = {"linear", "cluster", "neighbors", "decomp", "prep", "sequence", "trees
           "training", "resample", "model_selection", "embedding",
           # the low-bit linalg lanes (8ec060b09) and one lane per public metrics
           # function (1ae067322)
-          "linalg", "metrics"}
+          "linalg", "metrics",
+          # the 0.9.0 family lanes (tools/bench_board_families.py, lane measure-lists-1 2026-11-30)
+          "stats", "kernel", "survival", "pmx", "fft", "image"}
 
 
 def test_tables_are_complete_and_stdlib_only():
@@ -233,7 +235,7 @@ def test_tables_are_complete_and_stdlib_only():
                      "decision-tree-clf", "decision-tree-reg", "bagging-clf", "bagging-reg",
                      "adaboost-clf", "adaboost-reg", "voting-clf", "voting-reg",
                      "stacking-clf", "stacking-reg", "quantile", "radius-neighbors", "tsne",
-                     "cagra"}
+                     "cagra"} | set(A._EXTRA.FAM.SLUGS)   # the 0.9.0 family lanes: our arm only (part 8)
     assert any(w.startswith("cuml-gpu on incremental-pca: refused") for w in A.not_planned("nvidia"))
     assert any(w.startswith("sklearn-cpu on bagging-clf: refused") for w in A.not_planned("apple"))
     assert "xgboost-cpu" not in A.opponents("apple", "dart") and "lightgbm-cpu" in A.opponents("apple", "dart")
