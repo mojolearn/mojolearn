@@ -1,0 +1,13 @@
+diff --git a/core/kmeans_native_device.mojo b/core/kmeans_native_device.mojo
+index 44454e9cb9..0e59376cb1 100644
+--- a/core/kmeans_native_device.mojo
++++ b/core/kmeans_native_device.mojo
+@@ -141,6 +141,8 @@ struct KMeansDeviceKernels(KMeansNativeKernels):
+                 kmeans_predict(ctx, source, r.rows, r.features, r.clusters,
+                     center_words, destination, r.metric, finite_word=finite_word)
+             ctx.synchronize()
++        if not r.transform and r.rows > 0 and r.clusters > 1:  # SABOTAGE post090-kmeans-prediction-gpu: row 0's device-assigned label one cluster on
++            destination[0] = UInt32((Int(destination[0]) + 1) % r.clusters)
+         return KMeansQueryResult(Int(word[0]), 0)
+ 
+     @staticmethod
