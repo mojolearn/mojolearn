@@ -349,7 +349,6 @@ def main():
                         class_reach[cls][side].add(arm)
 
     rows, counts, lists = [], Counter(), defaultdict(list)
-    reached_arms = set()
     for ep in endpoints:
         name, status, lanes = ep["endpoint"], ep["status"], sorted(ep.get("lanes") or [])
         required = ep.get("required_native_fault_sides") or ([] if status == "not_numerical" else ["cpu", "gpu"])
@@ -372,7 +371,6 @@ def main():
                         a in declared.get((lane, cls.split(".", 1)[-1], side), {}) for lane in lanes):
                     reach.append(a)
                     kind[a] = "class"
-            reached_arms.update(reach)
             cells[side] = (state, linked, reach, kind)
         g, c = cells["gpu"], cells["cpu"]
         rows.append([name, status, public_state(ep, exclude), ",".join(lanes) or "-", g[0], c[0],
