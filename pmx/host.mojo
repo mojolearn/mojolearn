@@ -388,7 +388,7 @@ def pmx_vpc_host(a: PmxVpcArgs) raises -> Int:
     var gt = host_predict_task_count(G)
     var gc = host_predict_chunk(G, gt)
 
-    def bins(t: Int) {imm o_ord, imm o_cnt, imm o_start, imm o_cens, imm count, imm mid, imm obs_blq, imm x,
+    def bin_stats(t: Int) {imm o_ord, imm o_cnt, imm o_start, imm o_cens, imm count, imm mid, imm obs_blq, imm x,
                       imm edges, imm mode, imm B, imm G, imm gc}:
         for g in range(t * gc, min(G, (t + 1) * gc)):  # driver-loop: over one task's bins (strata times bins)
             var c = Int(o_cnt.unsafe_load(g))
@@ -398,7 +398,7 @@ def pmx_vpc_host(a: PmxVpcArgs) raises -> Int:
                                             edges.unsafe_load(b), edges.unsafe_load(b + 1), mode))
             obs_blq.unsafe_store(g, _frac(Int(o_cens.unsafe_load(g)), c))
 
-    host_parallelize(bins, gt)
+    host_parallelize(bin_stats, gt)
     _ = len(oq.order)
     var sseg = List[UInt32](length=max(1, R * n), fill=UInt32(0))
     var ssp = _pu(Int(sseg.unsafe_ptr()))
