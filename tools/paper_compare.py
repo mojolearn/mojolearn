@@ -915,6 +915,7 @@ def compare_one(rec, races, not_run_why, hw_diff, base=None, same_host_opponents
     if new_t:
         row.update(calls_fields("new", cell))
         row["new_first_ms"] = first_call_ms(cell)
+        row["new_clock_scope"] = clock_scope(cell)     # CLOCK-CHANGED: the whole operation against a part-only clock
     missing = quality_missing(old["quality"], cell.get("quality")) if new_t else []   # untimed: BROKEN says it
     if missing:
         # QUALITY-MISSING (2026-11-13): the 0.8.55 record holds a judged metric the new cell lacks; the row cannot be
@@ -943,6 +944,7 @@ def compare_one(rec, races, not_run_why, hw_diff, base=None, same_host_opponents
                             "FASTER" if r is not None and r < FASTER else "SAME")
         flag_scoring_mixed(row, "baseline", row.get("old_scoring"), replaces=SCORING_MIXED_REPLACES,
                            other_first_ms=first_call_ms(bcell))
+        flag_clock_changed(row, "baseline", bcell, replaces=SCORING_MIXED_REPLACES)
     elif row["old_status"] == "not run on this box":
         # the prior wheel has no cell for this row (its smoke failed, it refused at plan, the job did not reach it):
         # NOT-RUN for that column, never a regression (brief same-box-compare, 2026-11-14)
@@ -1040,9 +1042,15 @@ def attach_prior_board(row, version, races, flagged):
     row["prior_ms"], row["prior_status"], row["ratio_vs_prior"] = ms, status, r
     if r is not None:
         verdict = "REGRESSION-VS-PRIOR" if r > SLOWER else "FASTER-VS-PRIOR" if r < FASTER else None
+        new_scope = row.get("new_clock_scope")
+        clock_differs = new_scope == WHOLE_SCOPE and clock_scope(c) != WHOLE_SCOPE
         if verdict and mixed:
             # SCORING-MIXED replaces the prior column's verdict (a median of calls against one call)
             row.setdefault("scoring_mixed_replaced", []).append(verdict)
+        elif verdict and clock_differs:
+            # CLOCK-CHANGED replaces the prior column's verdict (the whole operation against a part-only clock)
+            flag_clock_changed(row, version, c)
+            row.setdefault("clock_changed_replaced", []).append(verdict)
         elif verdict:
             row["flags"].append(verdict)
     if ms and number(row.get("old_ms")) and ms / row["old_ms"] > SLOWER:
@@ -1613,6 +1621,37 @@ def flag_scoring_mixed(row, column, other_scoring, replaces=(), other_first_ms=N
     if replaced:
         row["flags"] = [f for f in row["flags"] if f not in replaces]
         row.setdefault("scoring_mixed_replaced", []).extend(replaced)
+    return row
+
+
+#: the operation scope of a whole-operation clock (classical_two_datasets.py, bench_board_more.py, bench_board_algos.py:
+#: construction, prepare, the call and the output consume inside the scored clock; the only clock since 2026-11-30)
+WHOLE_SCOPE = "prepare-fit-consume"
+
+
+def clock_scope(cell):
+    """The scored rounds' operation scope of a cell (WHOLE_SCOPE, `call-consume`, ...), or None when it recorded none
+    (a family whose worker records no operation, or a cell from before the scope was recorded)."""
+    ops = [o for o in ((cell or {}).get("operations") or []) if isinstance(o, dict) and not o.get("warmup")]
+    scopes = {o.get("scope") for o in ops if o.get("scope")}
+    return scopes.pop() if len(scopes) == 1 else ("mixed" if scopes else None)
+
+
+def flag_clock_changed(row, column, other_cell, replaces=()):
+    """CLOCK-CHANGED (orchestrator decision 2026-11-30, "every row is one call, end to end"): the new time is the whole
+    operation and the time of `column` it is divided by was a part-only clock (its scope is not WHOLE_SCOPE: the old
+    default `call-consume`, or none recorded). The ratio is shown; the verdicts in `replaces` move to
+    clock_changed_replaced (shown, not counted): a different clock is never a REGRESSION or FASTER."""
+    if row.get("new_clock_scope") != WHOLE_SCOPE or clock_scope(other_cell) == WHOLE_SCOPE:
+        return row
+    row.setdefault("clock_changed", []).append("%s: new %s, %s %s" % (column, WHOLE_SCOPE, column,
+                                                                     clock_scope(other_cell) or "no scope recorded"))
+    if "CLOCK-CHANGED" not in row["flags"]:
+        row["flags"].append("CLOCK-CHANGED")
+    replaced = [f for f in row["flags"] if f in replaces]
+    if replaced:
+        row["flags"] = [f for f in row["flags"] if f not in replaces]
+        row.setdefault("clock_changed_replaced", []).extend(replaced)
     return row
 
 
