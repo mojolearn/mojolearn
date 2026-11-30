@@ -669,17 +669,29 @@ struct SubjectDose[K: Int, T: Int, S: Bool](Movable):
             var n = NLME_DOSE_N if self.st.oral else 1
             self.dm[n] = a_v
 
-    def record(mut self, rf: FPtr, ri: IPtr, r: Int, want: Bool) -> JetN[Self.K, Self.T]:
-        """Row r (rows in order): the concentration at its time, before its own action, when `want` (else zero);
+    @always_inline
+    def jet(self) -> JetN[Self.K, Self.T]:
+        """A zero jet of this engine's shape: the caller's storage `record` writes into (made once per pass)."""
+        return jconst[Self.K, Self.T](Float32(0.0))
+
+    def record(mut self, rf: FPtr, ri: IPtr, r: Int, want: Bool, mut f: JetN[Self.K, Self.T]):
+        """Row r (rows in order), into `f`: the concentration at its time, before its own action, when `want`
+        (else zero);
         NaN once the engine has failed for this subject (a queue overflow: more than PK_STREAMS_MAX infusions
         running or PK_PENDING_MAX ADDL series pending at once; lane pmx-gaps-1: admitted records never overflow,
         nlme/records.mojo `nlme_queue_overflow` refuses such data by name, so this is a guard only)."""
-        var f = jconst[Self.K, Self.T](Float32(0.0))
+        # THE RESULT IN THE CALLER'S STORAGE (lane nlme-bits-1, 2026-11-30): the jet is written through `f`, never
+        # returned by value. Returned by value, its value word came back on the NVIDIA device with its low byte
+        # replaced by the truncated value wherever the caller stored `.v` (host 0x4099E747, device 0x4099E704:
+        # nlme_device_check probe, tools/ops/nlme_side_diff.py); checks/native_tests/jet_return_device_check.mojo
+        # names the form that does it.
+        # Same work per row: the caller's jet is the one the old return was copied into.
+        f = jconst[Self.K, Self.T](Float32(0.0))
         if r >= self.r_stop:
-            return f
+            return
         if self.status != PK_OK:
             f.v = nan32()
-            return f
+            return
         # lane pmx-gaps-1: the workspace is this thread's own array (the per-thread scratch form of the device
         # kernels: a local array in the thread's private memory), reached through its own generic pointer, never
         # through an integer address (pkpd-unify-1's doubt: an integer round trip of a private address)
@@ -698,4 +710,3 @@ struct SubjectDose[K: Int, T: Int, S: Bool](Movable):
         self.status = s
         if s != PK_OK:
             f.v = nan32()
-        return f

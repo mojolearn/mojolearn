@@ -133,10 +133,12 @@ def saem_data[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, 
     if not ind.ok:
         return nan32()
     var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
+    var fj = dose.jet()
     var l = Float32(0.0)
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
-        var f = dose.record(rf, ri, r, obs).v
+        dose.record(rf, ri, r, obs, fj)
+        var f = fj.v
         if not obs:
             continue
         var v = resid_var(s, par, f)
@@ -158,9 +160,11 @@ def saem_resid[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF,
         res[1] = nan32()
         return res
     var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
+    var fj = dose.jet()
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
-        var f = dose.record(rf, ri, r, obs).v
+        dose.record(rf, ri, r, obs, fj)
+        var f = fj.v
         if not obs:
             continue
         var rr = sb(rf[r * RF_STRIDE + RF_DV], f)
@@ -460,9 +464,10 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
     var g = Array[Float32, MP](fill=Float32(0.0))
     var lsum = Float32(0.0)
     var dose = subject_dose[H](s, ind, rf, ri, r0, r1)
+    var fj = dose.jet()
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
-        var fj = dose.record(rf, ri, r, obs)
+        dose.record(rf, ri, r, obs, fj)
         if not obs:
             continue
         var t = obs_terms(s, par, fj.v, fj.v, rf[r * RF_STRIDE + RF_DV], True)

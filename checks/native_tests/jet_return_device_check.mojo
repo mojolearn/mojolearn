@@ -125,8 +125,10 @@ def _v0_store[K: Int](x: Float32, ok: Bool, rf: NF, ri: NI, dst: NF, i: Int):
     var mc = pk_modes[False, K, 1](MODEL_ONE_CMT, False, pv)
     var md = pk_modes[False, K, 1](MODEL_ONE_CMT, False, pv)
     var dose = SubjectDose[K, 1, False](MODEL_ONE_CMT, mc, md, rf, ri, 0, 2, True)
-    _ = dose.record(rf, ri, 0, True)
-    dst[i] = dose.record(rf, ri, 1, True).v if ok else nan32()
+    var f = dose.jet()
+    dose.record(rf, ri, 0, True, f)
+    dose.record(rf, ri, 1, True, f)
+    dst[i] = f.v if ok else nan32()
 
 
 @always_inline

@@ -259,9 +259,10 @@ def inner_eval[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF,
         res.l = nan32()
         return res^
     var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
+    var fj = dose.jet()
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
-        var fj = dose.record(rf, ri, r, obs)
+        dose.record(rf, ri, r, obs, fj)
         if not obs:
             continue
         var f = fj.v
@@ -358,9 +359,10 @@ def _f0_pass[K: Int, //](s: Spec[K], par: SubjectParams[K], rf: NF, ri: NI, r0: 
     if not ind.ok:
         return False
     var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
+    var fj = dose.jet()
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
-        var fj = dose.record(rf, ri, r, obs)
+        dose.record(rf, ri, r, obs, fj)
         if not obs:
             continue
         scratch[r * WS + W_F0] = fj.v
@@ -621,6 +623,7 @@ def nlme_subject_objective[K: Int, //, LAPLACE: Bool = False](
         y_out[0] = nan32()
         return
     var dose = subject_dose[True](s, ind, rf, ri, r0, r1)
+    var fj = dose.jet()
     # l in a compensated sum (lane nlme-2): the subject's OFV to float32^2
     var l = CSum(Float32(0.0), Float32(0.0))
     var le = Vec8(0.0)
@@ -630,7 +633,7 @@ def nlme_subject_objective[K: Int, //, LAPLACE: Bool = False](
     var ds = SIMD[DType.float32, 2](0.0)
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
-        var fj = dose.record(rf, ri, r, obs)
+        dose.record(rf, ri, r, obs, fj)
         if not obs:
             continue
         _store_projection(s, ind, fj, scratch, r)
@@ -918,9 +921,10 @@ def _laplace_trace[K: Int, //](s: Spec[K], par: SubjectParams[K], ind: Indiv[K],
             if Int(s.eta_kind[k]) == ETA_EXPONENTIAL:
                 ec[k] = a2[e * MQ + e]
     var dose = subject_dose[True, TW](s, ind, rf, ri, r0, r1)
+    var fj = dose.jet()
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
-        var fj = dose.record(rf, ri, r, obs)
+        dose.record(rf, ri, r, obs, fj)
         if not obs:
             continue
         var base = r * WS
@@ -996,12 +1000,13 @@ def _subject_fo[K: Int, //](s: Spec[K], par: SubjectParams[K], rf: NF, ri: NI, r
         y_out[0] = nan32()
         return
     var dose = subject_dose[True](s, ind, rf, ri, r0, r1)
+    var fj = dose.jet()
     var m0 = mat5_zero()
     var bv = Vec8(0.0)
     var slv = CSum(Float32(0.0), Float32(0.0))   # compensated (lane nlme-2)
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
-        var fj = dose.record(rf, ri, r, obs)
+        dose.record(rf, ri, r, obs, fj)
         if not obs:
             continue
         _store_projection(s, ind, fj, scratch, r)
