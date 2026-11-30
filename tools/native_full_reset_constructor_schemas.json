@@ -1047,7 +1047,7 @@
         "python/mojolearn/_trees_bagging.py:30"
       ],
       "constructor": "python/mojolearn/_trees_bagging.py:160",
-      "signature_source": "def __init__(self, estimator=None, n_estimators=10, *, max_samples=1.0, max_features=1.0, bootstrap=True, bootstrap_features=False, oob_score=False, warm_start=False, n_jobs=None, random_state=None, verbose=0, numeric_mode=None)",
+      "signature_source": "def __init__(self, estimator=None, n_estimators=10, *, max_samples=None, max_features=1.0, bootstrap=True, bootstrap_features=False, oob_score=False, warm_start=False, n_jobs=None, random_state=None, verbose=0, numeric_mode=None)",
       "parameters": [
         "estimator",
         "n_estimators",
@@ -1062,7 +1062,7 @@
         "verbose",
         "numeric_mode"
       ],
-      "constructor_ast_sha256": "5a97385a10be623b050bf43de7fa50f792253301afd583be3049a7ad5cf419c7",
+      "constructor_ast_sha256": "961c8caf7a49a3ed943b4602de15f98d070e89d332a07416118d7256bc647bc4",
       "field_order": [
         "estimator",
         "n_estimators",
@@ -1118,7 +1118,7 @@
       "signature_defaults": {
         "estimator": "None",
         "n_estimators": "10",
-        "max_samples": "1.0",
+        "max_samples": "None",
         "max_features": "1.0",
         "bootstrap": "True",
         "bootstrap_features": "False",
@@ -1137,7 +1137,7 @@
           "path": "python/mojolearn/_trees_bagging.py",
           "name": "__init__",
           "line": 160,
-          "ast_sha256": "5a97385a10be623b050bf43de7fa50f792253301afd583be3049a7ad5cf419c7"
+          "ast_sha256": "961c8caf7a49a3ed943b4602de15f98d070e89d332a07416118d7256bc647bc4"
         },
         {
           "path": "python/mojolearn/_trees_bagging.py",
@@ -1321,7 +1321,7 @@
         "python/mojolearn/_trees_bagging.py:30"
       ],
       "constructor": "python/mojolearn/_trees_bagging.py:290",
-      "signature_source": "def __init__(self, estimator=None, n_estimators=10, *, max_samples=1.0, max_features=1.0, bootstrap=True, bootstrap_features=False, oob_score=False, warm_start=False, n_jobs=None, random_state=None, verbose=0, numeric_mode=None)",
+      "signature_source": "def __init__(self, estimator=None, n_estimators=10, *, max_samples=None, max_features=1.0, bootstrap=True, bootstrap_features=False, oob_score=False, warm_start=False, n_jobs=None, random_state=None, verbose=0, numeric_mode=None)",
       "parameters": [
         "estimator",
         "n_estimators",
@@ -1336,7 +1336,7 @@
         "verbose",
         "numeric_mode"
       ],
-      "constructor_ast_sha256": "5a97385a10be623b050bf43de7fa50f792253301afd583be3049a7ad5cf419c7",
+      "constructor_ast_sha256": "961c8caf7a49a3ed943b4602de15f98d070e89d332a07416118d7256bc647bc4",
       "field_order": [
         "estimator",
         "n_estimators",
@@ -1392,7 +1392,7 @@
       "signature_defaults": {
         "estimator": "None",
         "n_estimators": "10",
-        "max_samples": "1.0",
+        "max_samples": "None",
         "max_features": "1.0",
         "bootstrap": "True",
         "bootstrap_features": "False",
@@ -1411,7 +1411,7 @@
           "path": "python/mojolearn/_trees_bagging.py",
           "name": "__init__",
           "line": 290,
-          "ast_sha256": "5a97385a10be623b050bf43de7fa50f792253301afd583be3049a7ad5cf419c7"
+          "ast_sha256": "961c8caf7a49a3ed943b4602de15f98d070e89d332a07416118d7256bc647bc4"
         },
         {
           "path": "python/mojolearn/_trees_bagging.py",
@@ -6651,105 +6651,105 @@
           "value": {
             "parameter": "n_neighbors"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "radius",
           "value": {
             "literal": 1.0
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "query_tile",
           "value": {
             "parameter": "query_tile"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "metric",
           "value": {
             "parameter": "metric"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "algorithm",
           "value": {
             "parameter": "algorithm"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "p",
           "value": {
             "parameter": "p"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "_index",
           "value": {
             "literal": null
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "leaf_size",
           "value": {
             "parameter": "leaf_size"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "numeric_mode",
           "value": {
             "literal": null
           },
-          "source": "NumericModeMixin after python/mojolearn/neighbors.py:179"
+          "source": "NumericModeMixin after python/mojolearn/neighbors.py:216"
         },
         {
           "field": "weights",
           "value": {
             "parameter": "weights"
           },
-          "source": "python/mojolearn/neighbors.py:442"
+          "source": "python/mojolearn/neighbors.py:580"
         },
         {
           "field": "_y_cols",
           "value": {
             "literal": null
           },
-          "source": "python/mojolearn/neighbors.py:442"
+          "source": "python/mojolearn/neighbors.py:580"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/neighbors.py:442"
+          "source": "NumericModeMixin after python/mojolearn/neighbors.py:580"
         }
       ],
       "trace": [
-        "python/mojolearn/neighbors.py:832",
-        "python/mojolearn/neighbors.py:179"
+        "python/mojolearn/neighbors.py:580",
+        "python/mojolearn/neighbors.py:216"
       ],
-      "constructor": "python/mojolearn/neighbors.py:832",
+      "constructor": "python/mojolearn/neighbors.py:580",
       "signature_source": "def __init__(self, n_neighbors=5, query_tile=_DEFAULT_QUERY_TILE, *, weights='uniform', metric='euclidean', algorithm='brute', p=2, leaf_size=30, n_jobs=None, device=None)",
       "parameters": [
         "n_neighbors",
@@ -6837,14 +6837,14 @@
         {
           "path": "python/mojolearn/neighbors.py",
           "name": "__init__",
-          "line": 458,
+          "line": 580,
           "ast_sha256": "f664df6b8371b1cdc38946698f5ab428fd25b25c57451a05af61145db5eca1a2"
         },
         {
           "path": "python/mojolearn/neighbors.py",
           "name": "__init__",
-          "line": 185,
-          "ast_sha256": "f027f3d62ce3c0ffea9fd24f650bde4471bf009ae23995bedf231584f9cfd3d6"
+          "line": 216,
+          "ast_sha256": "6914b03be18ce8e209714b2464f7bdc8cc5f2cade449342ce0c24fc6a75fc421"
         }
       ],
       "constructor_ancestry": [
@@ -6919,105 +6919,105 @@
           "value": {
             "parameter": "n_neighbors"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "radius",
           "value": {
             "literal": 1.0
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "query_tile",
           "value": {
             "parameter": "query_tile"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "metric",
           "value": {
             "parameter": "metric"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "algorithm",
           "value": {
             "parameter": "algorithm"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "p",
           "value": {
             "parameter": "p"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "_index",
           "value": {
             "literal": null
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "leaf_size",
           "value": {
             "parameter": "leaf_size"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/neighbors.py:179"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "numeric_mode",
           "value": {
             "literal": null
           },
-          "source": "NumericModeMixin after python/mojolearn/neighbors.py:179"
+          "source": "NumericModeMixin after python/mojolearn/neighbors.py:216"
         },
         {
           "field": "weights",
           "value": {
             "parameter": "weights"
           },
-          "source": "python/mojolearn/neighbors.py:661"
+          "source": "python/mojolearn/neighbors.py:815"
         },
         {
           "field": "_y_cols",
           "value": {
             "literal": null
           },
-          "source": "python/mojolearn/neighbors.py:661"
+          "source": "python/mojolearn/neighbors.py:815"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/neighbors.py:661"
+          "source": "NumericModeMixin after python/mojolearn/neighbors.py:815"
         }
       ],
       "trace": [
-        "python/mojolearn/neighbors.py:1058",
-        "python/mojolearn/neighbors.py:179"
+        "python/mojolearn/neighbors.py:815",
+        "python/mojolearn/neighbors.py:216"
       ],
-      "constructor": "python/mojolearn/neighbors.py:1058",
+      "constructor": "python/mojolearn/neighbors.py:815",
       "signature_source": "def __init__(self, n_neighbors=5, query_tile=_DEFAULT_QUERY_TILE, *, weights='uniform', metric='euclidean', algorithm='brute', p=2, leaf_size=30, n_jobs=None, device=None)",
       "parameters": [
         "n_neighbors",
@@ -7105,14 +7105,14 @@
         {
           "path": "python/mojolearn/neighbors.py",
           "name": "__init__",
-          "line": 686,
+          "line": 815,
           "ast_sha256": "f664df6b8371b1cdc38946698f5ab428fd25b25c57451a05af61145db5eca1a2"
         },
         {
           "path": "python/mojolearn/neighbors.py",
           "name": "__init__",
-          "line": 185,
-          "ast_sha256": "f027f3d62ce3c0ffea9fd24f650bde4471bf009ae23995bedf231584f9cfd3d6"
+          "line": 216,
+          "ast_sha256": "6914b03be18ce8e209714b2464f7bdc8cc5f2cade449342ce0c24fc6a75fc421"
         }
       ],
       "constructor_ancestry": [
