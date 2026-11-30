@@ -2,7 +2,7 @@ diff --git a/nlme/pk.mojo b/nlme/pk.mojo
 index 68f9b37399..738bcdd8a0 100644
 --- a/nlme/pk.mojo
 +++ b/nlme/pk.mojo
-@@ -382,6 +382,8 @@ def _rate_modes[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType
+@@ -400,6 +400,8 @@ def _rate_modes[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType
          var v1 = jvar[K, T](pv[o + 1], o + 1)
          var k12 = jvar[K, T](pv[o + 2], o + 2)
          var k21 = jvar[K, T](pv[o + 3], o + 3)
