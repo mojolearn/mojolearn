@@ -85,10 +85,10 @@ class SmallRowsKnobs(unittest.TestCase):
         self.assertIsNone(SR.forced_calls(True, "fit", {SR.FORCE_CALLS_ENV: "0"}))
         self.assertIsNone(SR.forced_calls(True, "fit", {}))
 
-    def test_calls_for_unchanged_on_a_board_and_forced_in_an_attribution_run(self):
+    def test_calls_for_one_call_on_a_board_and_forced_in_an_attribution_run(self):
         old = {k: os.environ.pop(k) for k in (SR.FORCE_CALLS_ENV, SR.FORCE_CALLS_PHASE_ENV) if k in os.environ}
         try:
-            self.assertEqual(SR.calls_for(5.0, True, "fit"), 20)
+            self.assertEqual(SR.calls_for(5.0, True, "fit"), 1)       # every board row is one call
             self.assertEqual(SR.calls_for(50.0, True, "fit"), 1)
             os.environ[SR.FORCE_CALLS_ENV] = "20"
             os.environ[SR.FORCE_CALLS_PHASE_ENV] = "fit"
