@@ -17,7 +17,8 @@ FAMILIES = [
     ("runtime", "Runtime and numeric modes",
      "Process-wide numeric mode, device and backend queries.",
      ("mojolearn._backend", "mojolearn._numeric_profile"),
-     {"set_numeric_mode", "numeric_mode", "runtime_report", "vendor", "gpu_arch", "gpu_arch_how", "__version__", "Array", "check"}),
+     {"set_numeric_mode", "numeric_mode", "runtime_report", "vendor", "gpu_arch", "gpu_arch_how", "__version__", "Array", "check",
+      "recipe"}),
     ("boosting", "Gradient boosting", "Gradient-boosted decision trees: classification, regression and ranking losses.",
      ("mojolearn._gbdt_adapters", "mojolearn.gbdt"),
      {"GradientBoosting", "GradientBoostingClassifier", "GradientBoostingRegressor", "OrderedRMSE",
@@ -26,7 +27,8 @@ FAMILIES = [
      # `mojolearn._trees`, `_linear`, `_svm`, `_neighbors`, `_ann`, `_cluster`, `_decomp`, `_manifold`: the
      # classes' own algorithm modules (`_trees_bagging`, `_linear_ridge`, ...; lane py-algo-a)
      ("mojolearn.randomforest", "mojolearn.extratrees", "mojolearn.ensemble", "mojolearn._expansion_trees",
-      "mojolearn._forest_host", "mojolearn._trees"), {"IsolationForest", "HostGBDT"}),
+      # `mojolearn._host_common`: the saved-model loaders host_model, host_predict, host_predict_proba
+      "mojolearn._forest_host", "mojolearn._host_common", "mojolearn._trees"), {"IsolationForest", "HostGBDT"}),
     ("linear", "Linear models", "Least squares, regularized, robust, Bayesian and generalized linear models.",
      ("mojolearn.linear_model", "mojolearn._solver_impl", "mojolearn._expansion_linear", "mojolearn._linear"), set()),
     ("svm_kernels", "Support vector machines and kernel methods", "SVMs, kernel ridge and kernel approximations.",
@@ -61,7 +63,9 @@ FAMILIES = [
       "mojolearn.neural_inference", "mojolearn._mamba_impl", "mojolearn._transformer_impl", "mojolearn._samba_impl",
       "mojolearn.embedding", "mojolearn._x_sequence_moe", "mojolearn._training_impl", "mojolearn._x_sequence_optim",
       "mojolearn._x_sequence_sched", "mojolearn.training", "mojolearn.neural_network", "mojolearn.mamba",
-      "mojolearn.transformer", "mojolearn._mlp_impl"),
+      "mojolearn.transformer", "mojolearn._mlp_impl",
+      # the 3-D and transposed convolutions, Upsample and AFNO2D; the U-Net; the scVI model
+      "mojolearn._x_sequence_layers", "mojolearn._x_sequence_unet", "mojolearn._scvi"),
      {"embedding", "training", "neural_network", "mamba", "transformer"}),
     ("autograd", "Build your own model",
      "Sequential models and the operation session: compose and train your own algorithms on the native autograd engine.",
@@ -78,6 +82,27 @@ FAMILIES = [
     ("evaluation", "Metrics, model selection and resampling", "Scores, cross-validation, bootstrap and permutation tests.",
      ("mojolearn.metrics", "mojolearn.model_selection", "mojolearn.resample"),
      {"metrics", "model_selection", "resample"}),
+    ("statistics", "Statistical tests",
+     "Rank, signed-rank and t tests, the two-sample Kolmogorov-Smirnov test, logistic-regression inference, "
+     "multiple-testing corrections and the resampling methods of the tests.",
+     ("mojolearn._stats",), {"ks_2samp", "logistic_inference", "rankdata"}),
+    ("survival", "Survival analysis",
+     "Kaplan-Meier estimates, log-rank tests, Cox proportional hazards regression and survival metrics.",
+     ("mojolearn._survival",), set()),
+    ("scorecards", "Credit scorecards",
+     "Weight-of-evidence binning, information-value selection, scorecard points and scores, and stability indices.",
+     (), {"woe_binning", "woe_transform", "select_features_by_iv", "scorecard_points", "scorecard_score",
+          "population_stability_index", "characteristic_stability_index", "scorecard_ks"}),
+    ("pharmacometrics", "Pharmacometrics",
+     "Population nonlinear mixed-effects models, NONMEM control streams, dosing simulation, visual predictive "
+     "checks and normalised prediction distribution errors.",
+     ("mojolearn.pharmacometrics", "mojolearn._pmx"), {"pharmacometrics", "NonlinearMixedEffects"}),
+    ("fft", "Fourier and spherical harmonic transforms",
+     "Discrete Fourier transforms under the numpy.fft names, and real spherical harmonic transforms.",
+     ("mojolearn.fft",), {"fft"}),
+    ("image", "Image and volume resampling",
+     "Resize, rescale and zoom images and volumes, spline interpolation, and resampling to a new voxel spacing.",
+     ("mojolearn.image",), {"image"}),
     ("linalg", "Linear algebra", "GEMM, factorizations and low-bit weight storage.",
      ("mojolearn.linalg", "mojolearn.lowbit", "mojolearn.cholesky", "mojolearn._linalg"), {"linalg", "lowbit", "Cholesky", "matmul"}),
 ]
