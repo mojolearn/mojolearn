@@ -1,0 +1,13 @@
+diff --git a/x_cluster/device_tree.mojo b/x_cluster/device_tree.mojo
+index 40786a00a0..fad32d26a7 100644
+--- a/x_cluster/device_tree.mojo
++++ b/x_cluster/device_tree.mojo
+@@ -93,7 +93,7 @@ def tree_leaf_kernel(parent: IPtr, rank1: IPtr, n: Int32, labels: IPtr):
+             labels[t] = -1
+             return
+         v = p
+-    labels[t] = rank1[v] - 1
++    labels[t] = rank1[v] - 1 + Int32(1 if t == 0 else 0)  # SABOTAGE post090-agglo-leaf-label-gpu: row 0's label one on
+ 
+ 
+ def count_ge_kernel(x: FPtr, n: Int32, thr: Float32, cnt: IPtr):
