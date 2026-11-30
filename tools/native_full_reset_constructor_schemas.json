@@ -10736,7 +10736,7 @@
         "numeric_mode",
         "device"
       ],
-      "constructor_ast_sha256": "OWED: python3 tools/native_full_reset_schema_rebind.py --rederive SelfOrganizingMap",
+      "constructor_ast_sha256": "6fcef6a15e7216e68918b3e3d4fe6ff895a8348e67611f7ca7ae18786d66cb7a",
       "field_order": [
         "xdim",
         "ydim",
@@ -10841,7 +10841,7 @@
           "path": "python/mojolearn/_cluster_flowsom.py",
           "name": "__init__",
           "line": 101,
-          "ast_sha256": "OWED: python3 tools/native_full_reset_schema_rebind.py --rederive SelfOrganizingMap"
+          "ast_sha256": "6fcef6a15e7216e68918b3e3d4fe6ff895a8348e67611f7ca7ae18786d66cb7a"
         }
       ],
       "constructor_ancestry": [
@@ -11089,7 +11089,7 @@
         "numeric_mode",
         "device"
       ],
-      "constructor_ast_sha256": "OWED: python3 tools/native_full_reset_schema_rebind.py --rederive FlowSOM",
+      "constructor_ast_sha256": "813021c19f8fc5786f2e509bafe4fbab73f29d2e06e62870581a21f16748cb51",
       "field_order": [
         "n_clusters",
         "xdim",
@@ -11214,7 +11214,7 @@
           "path": "python/mojolearn/_cluster_flowsom.py",
           "name": "__init__",
           "line": 291,
-          "ast_sha256": "OWED: python3 tools/native_full_reset_schema_rebind.py --rederive FlowSOM"
+          "ast_sha256": "813021c19f8fc5786f2e509bafe4fbab73f29d2e06e62870581a21f16748cb51"
         }
       ],
       "constructor_ancestry": [
@@ -11608,7 +11608,7 @@
         "numeric_mode",
         "device"
       ],
-      "constructor_ast_sha256": "OWED: python3 tools/native_full_reset_schema_rebind.py --rederive PhenoGraph",
+      "constructor_ast_sha256": "cdd6ada905028d3e0ff7cd57109faaf89e00fe80cdee0df350ed66792b5b802e",
       "field_order": [
         "clustering_algo",
         "k",
@@ -11713,7 +11713,7 @@
           "path": "python/mojolearn/_neighbors_phenograph.py",
           "name": "__init__",
           "line": 128,
-          "ast_sha256": "OWED: python3 tools/native_full_reset_schema_rebind.py --rederive PhenoGraph"
+          "ast_sha256": "cdd6ada905028d3e0ff7cd57109faaf89e00fe80cdee0df350ed66792b5b802e"
         }
       ],
       "constructor_ancestry": [
