@@ -22,7 +22,8 @@ from nlme.layout import MK, MQ, OUT_STRIDE, OUT_LO, RF_STRIDE, RI_STRIDE, SP_Q
 from nlme.reduce import red_chunks
 from nlme.records import NlmeRecords
 from nlme.spec import spec_read, NF, NI
-from nlme.device_backend import _NLME_CTX_SLOT, NLME_TPB, nlme_cross_kernel, nlme_device_sums
+from nlme.device_backend import _NLME_CTX_SLOT, NLME_TPB, nlme_cross_kernel, nlme_device_sums, nlme_thread_arena
+from nlme.pk import NlmeArenaLayout
 from nlme.saem import (
     saem_spec_read, saem_subject_init, saem_subject_design, saem_subject_mcmc, saem_subject_derivs,
     saem_subject_combine, saem_subject_is, saem_subject_is_combine, SA_STRIDE, SA_COLS, DS_STRIDE, DS_COLS,
@@ -57,21 +58,22 @@ def saem_init_kernel[K: Int](sp: NI, fs: NF, sw: NI, spar: NF, cov: NF, ncov: In
 
 def saem_mcmc_kernel[K: Int](
     sp: NI, fs: NF, sw: NI, spar: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, seed_lo: UInt32,
-    seed_hi: UInt32, it: Int32, z: NF, ue: NF, st: NF, n_sub: Int32, n_units: Int32,
+    seed_hi: UInt32, it: Int32, z: NF, ue: NF, st: NF, n_sub: Int32, n_units: Int32, arena: NF, cap: Int32,
 ):
-    """One unit (chain, subject) per thread: every chain of every subject in this one launch."""
+    """One unit (chain, subject) per thread: every chain of every subject in this one launch. `arena`, `cap`: the
+    backend's workspace and its entry count (lane nlme-gpu-frame-1; unit u's entry u)."""
     var u = _tid()
     if u >= Int(n_units):
         return
     var sidx = u % Int(n_sub)
     saem_subject_mcmc(spec_read[K](sp, fs), saem_spec_read(sw), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
                       cov + sidx * Int(ncov), _seed(seed_lo, seed_hi), Int(it), u, z + u * MQ, ue + u * MQ,
-                      st + u * SA_STRIDE)
+                      st + u * SA_STRIDE, nlme_thread_arena[K](arena, Int(cap), u))
 
 
 def saem_derivs_kernel[K: Int, H: Bool](
     sp: NI, fs: NF, sw: NI, spar: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, z: NF, rows: NF, hess: NF,
-    n_sub: Int32, n_units: Int32, p: Int32,
+    n_sub: Int32, n_units: Int32, p: Int32, arena: NF, cap: Int32,
 ):
     var u = _tid()
     if u >= Int(n_units):
@@ -79,7 +81,8 @@ def saem_derivs_kernel[K: Int, H: Bool](
     var sidx = u % Int(n_sub)
     var pp = Int(p) * Int(p)
     saem_subject_derivs[H](spec_read[K](sp, fs), saem_spec_read(sw), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
-                           cov + sidx * Int(ncov), z + u * MQ, rows + u * OUT_STRIDE, hess + u * pp, Int(p))
+                           cov + sidx * Int(ncov), z + u * MQ, rows + u * OUT_STRIDE, hess + u * pp, Int(p),
+                           nlme_thread_arena[K](arena, Int(cap), u))
 
 
 def saem_combine_kernel(
@@ -95,9 +98,10 @@ def saem_combine_kernel(
 
 def saem_is_kernel[K: Int](
     sp: NI, fs: NF, spar: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, cm: NF, cv: NF, seed_lo: UInt32,
-    seed_hi: UInt32, n_sub: Int32, n_blocks: Int32, n_is: Int32, nu: Int32, ct: Float32, blocks: NF,
+    seed_hi: UInt32, n_sub: Int32, n_blocks: Int32, n_is: Int32, nu: Int32, ct: Float32, blocks: NF, arena: NF,
+    cap: Int32,
 ):
-    """One (subject, block of IS_BLOCK samples) per thread."""
+    """One (subject, block of IS_BLOCK samples) per thread (its workspace: entry u of `arena`, cap >= the threads)."""
     var u = _tid()
     if u >= Int(n_sub) * Int(n_blocks):
         return
@@ -105,7 +109,7 @@ def saem_is_kernel[K: Int](
     var b = u % Int(n_blocks)
     saem_subject_is(spec_read[K](sp, fs), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * Int(ncov),
                     cm + sidx * MQ, cv + sidx * MQ, _seed(seed_lo, seed_hi), sidx, b, Int(n_is), Int(nu), ct,
-                    blocks + u * IS_STRIDE)
+                    blocks + u * IS_STRIDE, nlme_thread_arena[K](arena, Int(cap), u))
 
 
 def saem_is_combine_kernel(n_sub: Int32, n_blocks: Int32, blocks: NF, dst: NF):
@@ -154,6 +158,10 @@ struct SaemDevice[K: Int = MK](SaemBackend):
     var d_gsub: DeviceBuffer[DType.float32]
     var d_red_a: DeviceBuffer[DType.float32]
     var d_red_b: DeviceBuffer[DType.float32]
+    #: lane nlme-gpu-frame-1: the units' per-thread workspace (nlme/pk.mojo `NlmeArenaLayout[K]`), one entry per
+    #: (chain, subject), allocated once per fit
+    var d_arena: DeviceBuffer[DType.float32]
+    var arena_cap: Int
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var sw: List[Int32], n_sub: Int, ncov: Int,
                  p: Int, var bmask: List[Float32], n_chain: Int, seed_m: UInt64, seed_is: UInt64,
@@ -212,6 +220,10 @@ struct SaemDevice[K: Int = MK](SaemBackend):
         self.hess_words = 0
         self.d_red_a = ctx.enqueue_create_buffer[DType.float32](red)
         self.d_red_b = ctx.enqueue_create_buffer[DType.float32](red)
+        # every word is written before it is read (nlme/device_backend.mojo NlmeDevice: no upload)
+        var cap = max(1, n_units)
+        self.d_arena = ctx.enqueue_create_buffer[DType.float32](cap * NlmeArenaLayout[Self.K].WORDS)
+        self.arena_cap = cap
         self.d_spec = d_spec^
         self.d_fs = d_fs^
         self.d_sw = d_sw^
@@ -228,6 +240,7 @@ struct SaemDevice[K: Int = MK](SaemBackend):
 
     def __deinit__(deinit self):
         # the buffers before the context they were created on, then the drain of their frees
+        _ = self.d_arena^
         _ = self.d_red_b^
         _ = self.d_red_a^
         _ = self.d_gsub^
@@ -293,7 +306,7 @@ struct SaemDevice[K: Int = MK](SaemBackend):
             self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(),
             Int32(self.ncov), UInt32(self.seed_m & UInt64(0xFFFFFFFF)), UInt32(self.seed_m >> 32), Int32(it),
             self.d_z.unsafe_ptr(), self.d_ue.unsafe_ptr(), self.d_st.unsafe_ptr(), Int32(self.n_sub),
-            Int32(self.n_units),
+            Int32(self.n_units), self.d_arena.unsafe_ptr(), Int32(self.arena_cap),
             grid_dim=(_blocks(self.n_units), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
         var src: NF = self.d_st.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -308,7 +321,7 @@ struct SaemDevice[K: Int = MK](SaemBackend):
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_sw.unsafe_ptr(), self.d_spar.unsafe_ptr(),
             self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(),
             Int32(self.ncov), self.d_z.unsafe_ptr(), prows, prows,
-            Int32(self.n_sub), Int32(self.n_units), Int32(self.p),
+            Int32(self.n_sub), Int32(self.n_units), Int32(self.p), self.d_arena.unsafe_ptr(), Int32(self.arena_cap),
             grid_dim=(_blocks(self.n_units), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
         var src: NF = self.d_rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -330,7 +343,8 @@ struct SaemDevice[K: Int = MK](SaemBackend):
                 self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_sw.unsafe_ptr(), self.d_spar.unsafe_ptr(),
                 self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(),
                 Int32(self.ncov), self.d_z.unsafe_ptr(), self.d_rows.unsafe_ptr(), self.d_hess.unsafe_ptr(),
-                Int32(self.n_sub), Int32(self.n_units), Int32(self.p),
+                Int32(self.n_sub), Int32(self.n_units), Int32(self.p), self.d_arena.unsafe_ptr(),
+                Int32(self.arena_cap),
                 grid_dim=(_blocks(self.n_units), 1, 1), block_dim=(NLME_TPB, 1, 1),
             )
         self.ctx.enqueue_function[saem_combine_kernel](
@@ -375,12 +389,19 @@ struct SaemDevice[K: Int = MK](SaemBackend):
         var units = self.n_sub * n_blocks
         var blocks = self.ctx.enqueue_create_buffer[DType.float32](max(1, units * IS_STRIDE))
         var ll = self.ctx.enqueue_create_buffer[DType.float32](max(1, self.n_sub))
+        # lane nlme-gpu-frame-1: the fit's workspace when it has an entry per (subject, block), else one for this
+        # call's units, allocated with `blocks` and `ll`
+        var own = units > self.arena_cap
+        var sar = self.ctx.enqueue_create_buffer[DType.float32](units * NlmeArenaLayout[Self.K].WORDS if own else 1)
+        var cap = units if own else self.arena_cap
+        # the select merges both origins: cast once to the any-origin NF (core/segmented_sort.mojo r8 ping-pong form)
+        var ap: NF = (sar.unsafe_ptr() if own else self.d_arena.unsafe_ptr()).unsafe_origin_cast[MutAnyOrigin]()
         self.ctx.enqueue_function[saem_is_kernel[Self.K]](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_spar.unsafe_ptr(), self.d_rf.unsafe_ptr(),
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
             self.d_cm.unsafe_ptr(), self.d_cv.unsafe_ptr(), UInt32(self.seed_is & UInt64(0xFFFFFFFF)),
             UInt32(self.seed_is >> 32), Int32(self.n_sub), Int32(n_blocks), Int32(n_is), Int32(nu), ct,
-            blocks.unsafe_ptr(),
+            blocks.unsafe_ptr(), ap, Int32(cap),
             grid_dim=(_blocks(units), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
         self.ctx.enqueue_function[saem_is_combine_kernel](
@@ -389,6 +410,7 @@ struct SaemDevice[K: Int = MK](SaemBackend):
         )
         var src: NF = ll.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var sums = self._sums(src, self.n_sub, 1, 1, -1)
+        _ = sar^
         _ = blocks^
         _ = ll^
         return sums^

@@ -17,6 +17,16 @@ from nlme.spec import Spec, spec_read, NF, NI
 from nlme.subject import nlme_subject_objective
 from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_subject_simulate, nlme_subject_ebv
 from nlme.driver import NlmeBackend
+from nlme.jet import NlmeArena
+from nlme.pk import NlmeArenaLayout
+
+
+@always_inline
+def host_task_arena[K: Int](p: NF) -> NlmeArena:
+    """A host task's workspace over NlmeArenaLayout[K].WORDS words of its own at p (lane nlme-gpu-frame-1): the
+    device layout's engine words, then its jet words with stride 1 (a task's words contiguous, as a device thread's
+    are interleaved across the threads): the same bodies read the same words."""
+    return NlmeArena(p, p + NlmeArenaLayout[K].E, 1)
 
 #: The CPU identity gate's negative control (-D MOJOLEARN_HOST_SABOTAGE=1):
 #: the host column's objective sums are scaled by (1 + 2^-20), so every fitted
@@ -157,8 +167,14 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         def subject(sidx: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov,
                                  imm scr, imm ein, imm eout, imm outp, imm want_grad}:
             var s = spec_read[Self.K](sp, fsp)
+            # the task's workspace: its own words on its stack (lane nlme-gpu-frame-1; every word written before read)
+            var aw = Array[Float32, NlmeArenaLayout[Self.K].WORDS](uninitialized=True)
+            var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             nlme_subject_objective[LAPLACE](s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, scr,
-                                   ein + sidx * MQ, eout + sidx * MQ, outp + sidx * OUT_STRIDE, want_grad)
+                                   ein + sidx * MQ, eout + sidx * MQ, outp + sidx * OUT_STRIDE, want_grad,
+                                   host_task_arena[Self.K](ap))
+            # the words were used through ap: named here, after the body (AGENTS.md part 6)
+            _ = aw^
 
         host_parallelize(subject, self.rec.n_sub)
 
@@ -196,8 +212,11 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         def subject(sidx: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov,
                                  imm scr, imm eta, imm dgp, imm posthoc, imm residuals}:
             var s = spec_read[Self.K](sp, fsp)
+            var aw = Array[Float32, NlmeArenaLayout[Self.K].WORDS](uninitialized=True)
+            var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             nlme_subject_diagnostics(s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, scr,
-                                     eta + sidx * MQ, posthoc, residuals, dgp)
+                                     eta + sidx * MQ, posthoc, residuals, dgp, host_task_arena[Self.K](ap))
+            _ = aw^
 
         host_parallelize(subject, self.rec.n_sub)
         return self.dg.copy()
@@ -235,8 +254,11 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         def subject(sidx: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov, imm scr,
                                  imm eta, imm stp}:
             var s = spec_read[Self.K](sp, fsp)
+            var aw = Array[Float32, NlmeArenaLayout[Self.K].WORDS](uninitialized=True)
+            var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             nlme_subject_ebv(s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, scr,
-                             eta + sidx * MQ, stp + sidx * ST_STRIDE)
+                             eta + sidx * MQ, stp + sidx * ST_STRIDE, host_task_arena[Self.K](ap))
+            _ = aw^
 
         host_parallelize(subject, self.rec.n_sub)
         return host_column_sums(stp, self.rec.n_sub, ST_STRIDE, q, -1)
@@ -278,8 +300,11 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
             var sidx = u % n_sub
             var s = spec_read[Self.K](sp, fsp)
             var ep = eta + sidx * MQ if r == 0 else morep + (u - n_sub) * MQ
+            var aw = Array[Float32, NlmeArenaLayout[Self.K].WORDS](uninitialized=True)
+            var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             nlme_subject_simulate(s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, seed,
-                                  sidx, r, n_sub, ep, simp + r * n_rec)
+                                  sidx, r, n_sub, ep, simp + r * n_rec, host_task_arena[Self.K](ap))
+            _ = aw^
 
         # one task per (replicate, subject): independent units across every core
         host_parallelize(subject, n_rep * n_sub)
