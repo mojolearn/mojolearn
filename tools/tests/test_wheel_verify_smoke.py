@@ -296,5 +296,90 @@ class CandidateLines(unittest.TestCase):
         self.assertIn("\n# job-preflight:", JOB.read_text())
 
 
+class AdaptersStep(unittest.TestCase):
+    """The adapters step (lane adapter-smoke-1): each extra in its own venv, its units per side, the CPU refusal of
+    the framework adapters, and a skip for the extra's own package failing. Nothing is installed here."""
+
+    def test_every_extra_of_the_package_metadata_is_listed(self):
+        text = (ROOT / "python" / "pyproject.toml").read_text()
+        block = text.split("[project.optional-dependencies]", 1)[1].split("\n[", 1)[0]
+        extras = {line.split("=", 1)[0].strip() for line in block.splitlines()
+                  if "=" in line and not line.lstrip().startswith("#")}
+        # numpy and verify front no adapter; every other extra must be exercised by the step
+        self.assertEqual(extras - {"numpy", "verify"}, set(smoke.ADAPTER_EXTRAS))
+        tests = ROOT / "python" / "mojolearn" / "tests"
+        for extra, spec in smoke.ADAPTER_EXTRAS.items():
+            for t in spec["tests"]:
+                self.assertTrue((tests / t).is_file(), f"{extra}: {t}")
+            for _, tool in spec["checkers"]:
+                self.assertTrue((ROOT / "tools" / tool).is_file(), f"{extra}: {tool}")
+
+    def test_vendor_and_index(self):
+        self.assertEqual(smoke.adapter_vendor(""), "cpu")
+        self.assertEqual(smoke.adapter_vendor("/w/mojolearn_nvidia-1.0-py3-none-any.whl"), "nvidia")
+        self.assertEqual(smoke.adapter_vendor("/w/mojolearn_amd-1.0-py3-none-any.whl"), "amd")
+        self.assertEqual(smoke.adapter_index_args("anndata", "amd"), [])
+        self.assertEqual(smoke.adapter_index_args("torch", "cpu"), ["--extra-index-url", smoke.ADAPTER_TORCH_CPU_INDEX])
+        self.assertEqual(smoke.adapter_index_args("torch", "nvidia"), [])
+        amd = smoke.adapter_index_args("torch", "amd")
+        self.assertEqual(amd[0], "--index-url")
+        self.assertIn("rocm", amd[1])
+        self.assertEqual(amd[2:], ["--extra-index-url", smoke.PYPI_SIMPLE])
+
+    def test_sides(self):
+        self.assertEqual(smoke.adapter_sides(False), [("cpu", {})])
+        self.assertEqual(smoke.adapter_sides(True), [("gpu", {}), ("cpu", {"MOJOLEARN_VENDOR": "cpu"})])
+
+    def run_code(self, code):
+        # a stand-in `mojolearn` package whose adapter refuses like the product's CPU process
+        with tempfile.TemporaryDirectory() as td:
+            pkg = Path(td) / "mojolearn"
+            (pkg / "adapters").mkdir(parents=True)
+            (pkg / "__init__.py").write_text("__version__ = '0'\ndef vendor():\n    return 'cpu'\n")
+            (pkg / "adapters" / "__init__.py").write_text("")
+            (pkg / "adapters" / "torch.py").write_text(
+                f"raise ImportError('mojolearn: {smoke.CPU_ADAPTER_REFUSAL}, and this install selected no GPU set')\n")
+            (pkg / "adapters" / "other.py").write_text("raise ImportError('mojolearn.adapters.other needs X.')\n")
+            (pkg / "adapters" / "fine.py").write_text("")
+            return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60,
+                                  cwd=td).returncode
+
+    def test_cpu_import_expects_the_documented_refusal(self):
+        self.assertEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.torch", "cpu", True)), 0)
+        self.assertNotEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.other", "cpu", True)), 0)
+        self.assertNotEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.fine", "cpu", True)), 0)
+        self.assertEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.fine", "cpu", False)), 0)
+        # the GPU side of a GPU install must run on a GPU vendor (the stand-in answers cpu)
+        self.assertNotEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.fine", "gpu", False)), 0)
+
+    def test_a_skip_for_the_extras_own_package_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            log = Path(td) / "u.log"
+            log.write_text("SKIPPED [3] test_anndata_adapter.py:20: could not import 'anndata': No module named "
+                           "'anndata'\n3 skipped\n")
+            self.assertIn("anndata", smoke._adapter_skip_check(log, ("anndata", "mudata")))
+            log.write_text("SKIPPED [1] test_torch_native_modes.py:15: Torch is unavailable: boom\n")
+            self.assertIn("torch", smoke._adapter_skip_check(log, ("torch", "onnx")))
+            log.write_text("SKIPPED [2] t.py:9: needs_gpu: no GPU set\n1 passed\n")
+            self.assertIsNone(smoke._adapter_skip_check(log, ("torch", "onnx")))
+
+    def test_pool_runs_each_unit_under_its_own_environment(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "out"
+            code = "import os, sys; sys.exit(0 if os.environ.get('SIDE_MARK') == sys.argv[1] else 7)"
+            units = [("a@gpu", [sys.executable, "-c", code, "gpu"]), ("a@cpu", [sys.executable, "-c", code, "cpu"])]
+            envs = {"a@gpu": dict(os.environ, SIDE_MARK="gpu"), "a@cpu": dict(os.environ, SIDE_MARK="cpu")}
+            args = argparse.Namespace(out=str(out), jobs=2, memory_from="", gpu=False, gpu_mb_per_worker=2048)
+            self.assertEqual(smoke.run_pool("adapters-imports", units, args, str(td), dict(os.environ), 60,
+                                            envs=envs), 0)
+            self.assertEqual(smoke.run_pool("adapters-imports", units, args, str(td), dict(os.environ), 60), 1)
+
+    def test_default_steps_carry_adapters(self):
+        text = SMOKE_SH.read_text()
+        self.assertIn("STEPS=${STEPS:-install,imports,selftest,lanes,test-deps,tests,adapters}", text)
+        self.assertIn("STEPS=${STEPS:-install,imports,selftest,lanes,frames,test-deps,tests,adapters}", text)
+        self.assertIn("STEPS=${STEPS:-install,imports,selftest,fast,test-deps,tests}", text)
+
+
 if __name__ == "__main__":
     unittest.main()
