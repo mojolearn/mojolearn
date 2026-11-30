@@ -7,7 +7,7 @@ verification tools behind `mojolearn.check` and `mojolearn.recipe`) refuses
 the same way: an `ImportError` whose `name` is the missing module and whose
 message names the feature, the package and the extra that installs it::
 
-    mojolearn.adapters.max needs MAX. Install it with: pip install "mojolearn[max]"
+    mojolearn.adapters.anndata needs AnnData. Install it with: pip install "mojolearn[anndata]"
 
 A dependency that is installed but fails to import is not absent: its own
 error propagates unchanged, so a broken installation is never reported as a
@@ -15,13 +15,13 @@ missing one. The adapter pattern (the import stays a literal statement inside
 a function, where the wheel's dependency audit sees it,
 packaging/portable_math/wheel.py `ADAPTER_LAZY_IMPORTS`)::
 
-    def _import_max():
+    def _import_anndata():
         try:
-            import max
+            import anndata
         except ImportError as exc:
             from .._optional import refuse_missing
-            refuse_missing(exc, "max", feature=__name__, package="MAX", extra="max")
-        return max
+            refuse_missing(exc, "anndata", feature=__name__, package="AnnData", extra="anndata")
+        return anndata
 
 The helper is imported inside the `except` block, so a caller whose
 dependency is installed imports nothing more than before.

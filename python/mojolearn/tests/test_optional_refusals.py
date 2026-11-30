@@ -176,49 +176,8 @@ def test_a_broken_installation_keeps_its_own_error(error):
 # --------------------------------------------------------------------------- the adapters
 
 
-ADAPTERS = [
-    ("max", "mojolearn.adapters.max",
-     'mojolearn.adapters.max needs MAX. Install it with: pip install "mojolearn[max]" '
-     '(Linux: pip install mojolearn "mojolearn-core[max]")'),
-]
-
-
-@pytest.mark.parametrize("framework, adapter, message", ADAPTERS)
-def test_adapter_refuses_by_name_without_its_framework(framework, adapter, message, monkeypatch):
-    monkeypatch.setitem(sys.modules, framework, None)
-    monkeypatch.delitem(sys.modules, adapter, raising=False)
-    with pytest.raises(ImportError) as raised:
-        importlib.import_module(adapter)
-    assert type(raised.value) is ImportError  # the wheel smoke matches "ImportError: <adapter> needs"
-    assert raised.value.name == framework and str(raised.value) == message
-    assert adapter not in sys.modules  # nothing half-imported is left behind
-
-
-class _BrokenFramework:
-    """A finder that serves `name` as an installed module whose import fails."""
-
-    def __init__(self, name):
-        self.name = name
-
-    def find_spec(self, fullname, path=None, target=None):
-        return importlib.machinery.ModuleSpec(fullname, self) if fullname == self.name else None
-
-    def create_module(self, spec):
-        return None
-
-    def exec_module(self, module):
-        raise ImportError(f"lib{self.name}.so: cannot open shared object file")
-
-
-@pytest.mark.parametrize("framework, adapter, message", ADAPTERS)
-def test_adapter_keeps_a_broken_frameworks_error(framework, adapter, message, monkeypatch):
-    monkeypatch.delitem(sys.modules, framework, raising=False)
-    monkeypatch.delitem(sys.modules, adapter, raising=False)
-    monkeypatch.setattr(sys, "meta_path", [_BrokenFramework(framework)] + sys.meta_path)
-    with pytest.raises(ImportError) as raised:
-        importlib.import_module(adapter)
-    assert str(raised.value) == f"lib{framework}.so: cannot open shared object file"
-    assert adapter not in sys.modules
+# The framework adapters that refused a missing framework by name (torch, max) were removed on 2026-11-30
+# (docs/TOMBSTONES.md); their modules now refuse with the replacement whatever is installed (below).
 
 
 @pytest.mark.parametrize("torch_present", [False, True])
@@ -236,3 +195,20 @@ def test_the_removed_torch_adapter_refuses_with_the_replacement(torch_present, m
     assert "Sequential(...).compile(...).fit(x, y)" in text and "fit(..., resume=True)" in text
     assert "import_model(path).run_torch" in text
     assert "mojolearn.adapters.torch" not in sys.modules
+
+
+@pytest.mark.parametrize("max_present", [False, True])
+def test_the_removed_max_adapter_refuses_with_the_replacement(max_present, monkeypatch):
+    # the MAX operations mojolearn_train / mojolearn_train_resume were removed (docs/TOMBSTONES.md): the module
+    # refuses whether or not MAX is installed, naming Sequential.fit and the array route for MAX data
+    if not max_present:
+        monkeypatch.setitem(sys.modules, "max", None)
+    monkeypatch.delitem(sys.modules, "mojolearn.adapters.max", raising=False)
+    with pytest.raises(ImportError) as raised:
+        importlib.import_module("mojolearn.adapters.max")
+    text = str(raised.value)
+    assert text.startswith("mojolearn.adapters.max was removed: the MAX operations mojolearn_train and "
+                           "mojolearn_train_resume are retired.")
+    assert "Sequential(...).compile(...).fit(x, y)" in text and "fit(..., resume=True)" in text
+    assert "buffer.to_numpy()" in text and "Buffer.from_dlpack" in text
+    assert "mojolearn.adapters.max" not in sys.modules
