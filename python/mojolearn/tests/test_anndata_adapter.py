@@ -106,10 +106,15 @@ def test_the_table_is_well_formed():
     names = [row.name for row in mla.FUNCTIONS]
     assert len(names) == len(set(names))
     packers = {"result", "attr", "attr?", "attr_T", "mask", "labels", "csr_item", "csr_result", "csr_attr", "args",
-               "params", "attrs", "args1", "const", "key", "rank_genes"}
+               "params", "attrs", "args1", "const", "key", "rank_genes",
+               # lane audit-api (dbefe62411): phenograph and the Squidpy gr namespace
+               "label_values", "csr_result_item", "result_item", "dict_result", "ripley_frames", "spatial_meta",
+               "autocorr_frame"}
     for row in mla.FUNCTIONS:
-        assert row.name.split(".")[0] in ("pp", "tl"), row.name
-        assert row.source in mla._SOURCES, row.name
+        # gr: Squidpy's namespace (dbefe62411)
+        assert row.name.split(".")[0] in ("pp", "tl", "gr"), row.name
+        # _KEYWORD_SOURCES: sources that also pass keywords (tl.umap's, 6594047f9c; the gr rows')
+        assert row.source in mla._SOURCES or row.source in mla._KEYWORD_SOURCES, row.name
         assert row.lane and row.doc.strip(), row.name
         params = [p.name for p in row.params]
         assert len(params) == len(set(params)) and "copy" in params, row.name
@@ -120,8 +125,9 @@ def test_the_table_is_well_formed():
             assert output.slot in ("obsm", "varm", "obsp", "obs", "var", "uns", "X"), row.name
             assert output.value[0] in packers, (row.name, output.value)
             for template in (output.key, output.added or ""):
-                # every field a key names is a parameter of the row
-                fields = {f for _, f, _, _ in string.Formatter().parse(template) if f}
+                # every field a key names is a parameter of the row, or a derived
+                # `_` field its source sets (gr.spatial_autocorr's `_uns_key`, anndata.py `_autocorr_inputs`)
+                fields = {f for _, f, _, _ in string.Formatter().parse(template) if f and not f.startswith("_")}
                 assert fields <= set(params), (row.name, template)
 
 

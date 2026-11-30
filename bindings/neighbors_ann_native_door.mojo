@@ -1002,7 +1002,9 @@ def _knn_graph(args: PythonObject, b: PythonObject, context: PythonObject) raise
                     + String(family_repr(metric)))
     var root = metric_name == "euclidean"
     var x_pin = ArrayPin()
-    var x = admit_family_meta(args[1], 2, "X", context, x_pin, False, True,
+    # A SciPy sparse X is densified natively first (admit_family_input `dense`), as Scanpy's pp.neighbors
+    # and scikit-learn take a sparse X (lane smoke3-adapters: the AnnData front-end's sparse X was refused).
+    var x = admit_family_meta(args[1], 2, "X", context, x_pin, True, True,
                               refusal=admitted_finite_wording("knn_graph", "X"))
     var n = x.shape[0]
     var d = x.shape[1]
@@ -1099,7 +1101,9 @@ def _neighbors_graph(args: PythonObject, b: PythonObject, context: PythonObject)
         raise Error("ValueError: mojolearn neighbors_graph: method must be 'exact' or 'ivf', got "
                     + String(family_repr(method)))
     var x_pin = ArrayPin()
-    var x = admit_family_meta(args[1], 2, "X", context, x_pin, False, True,
+    # A SciPy sparse X is densified natively first (admit_family_input `dense`), as Scanpy's pp.neighbors
+    # and scikit-learn take a sparse X (lane smoke3-adapters: the AnnData front-end's sparse X was refused).
+    var x = admit_family_meta(args[1], 2, "X", context, x_pin, True, True,
                               refusal=admitted_finite_wording("neighbors_graph", "X"))
     var n = x.shape[0]
     var d = x.shape[1]

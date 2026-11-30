@@ -50,7 +50,8 @@ def _nifti(out):
     path = medimage.write_mask(predicted, scan, str(out / "pred.nii.gz"))
     back = nib.load(path)
     stored = np.asanyarray(back.dataobj)
-    assert back.shape == (16, 16, 4) and np.array_equal(back.affine, affine), (back.shape, back.affine)
+    # the header stores the affine as float32 (0.8 is 0.80000001 on reading): compared with the scan as read
+    assert back.shape == (16, 16, 4) and np.array_equal(back.affine, scan.affine), (back.shape, back.affine)
     # the header stores zooms as float32: compared with the source header's own zooms, not with 0.8
     assert back.header.get_zooms()[:3] == scan.header.get_zooms()[:3], back.header.get_zooms()
     assert stored.dtype == np.uint8 and set(np.unique(stored).tolist()) <= {0, 1}, (stored.dtype,)

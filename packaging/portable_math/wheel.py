@@ -172,7 +172,10 @@ SOURCE_TREE_LAZY_IMPORTS = {"mojolearn/_identity_break.py": {"lane_applicability
 # package; every other path of the wheel never imports them.
 MODEL_SOURCE_LAZY_IMPORTS = {"mojolearn/models/_catalog.py": {"torch", "torchvision", "transformers", "onnx"}}
 # The retired torch.compile backend refusal (adapters/_torch_compile.py) names torch lazily; the framework adapters
-# torch.py and max.py are refusal modules that import nothing (removed 2026-11-30, docs/TOMBSTONES.md).
+# torch.py is a refusal module that imports nothing (removed 2026-11-30, docs/TOMBSTONES.md).
+# The MAX format converter (adapters/max.py, max-converter-1 2026-11-30) imports max (max.driver, max.dtype, and the
+# MAX Tensor class from max.tensor or max.experimental.tensor) inside `_import_max` and `_max_tensor_class`; a missing
+# MAX refuses naming `pip install max` (there is no max extra); NumPy through _optional_numpy.require_numpy.
 # mojolearn.import_model imports PyTorch the same way (importers/_program.py `_require_torch`): only when the user
 # passes a torch.nn.Module, and its ImportError names `pip install torch`.
 # The AnnData front-end (adapters/anndata.py) imports anndata, and pandas and scipy.sparse (anndata dependencies;
@@ -186,7 +189,8 @@ MODEL_SOURCE_LAZY_IMPORTS = {"mojolearn/models/_catalog.py": {"torch", "torchvis
 ADAPTER_LAZY_IMPORTS = {"mojolearn/adapters/_torch_compile.py": {"torch"}, "mojolearn/importers/_program.py": {"torch"},
                         "mojolearn/adapters/anndata.py": {"anndata", "pandas", "scipy"},
                         "mojolearn/adapters/mudata.py": {"mudata"},
-                        "mojolearn/adapters/medimage.py": {"nibabel", "pydicom"}}
+                        "mojolearn/adapters/medimage.py": {"nibabel", "pydicom"},
+                        "mojolearn/adapters/max.py": {"max"}}
 
 
 def sparse_output_adapter_imports(tree, relative):

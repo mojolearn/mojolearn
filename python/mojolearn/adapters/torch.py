@@ -14,7 +14,7 @@ and ``native_library_path`` were removed. Train a model with
 # Restore: git apply experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md
 # "torch.ops.mojolearn.train").
 # Importing the module refuses with the replacement, so an old `from mojolearn.adapters import torch` fails by name
-# instead of with an AttributeError later. (mojolearn.adapters.max refuses the same way.)
+# instead of with an AttributeError later. (mojolearn.adapters.max is now the MAX format converter, max-converter-1.)
 
 raise ImportError(
     "mojolearn.adapters.torch was removed: the registered operator torch.ops.mojolearn.train is retired. "

@@ -122,6 +122,9 @@ imports step lists them as environment). Per extra of ADAPTER_EXTRAS (torch, ann
             not import FAILS (the extra is installed); the torch extra adds the run_torch round trip on every side
             (tools/check_native_adapters.py: CPU tensors on the CPU side, the GPU set's device on the GPU side; the
             release gate's run-torch phase).
+  max       pool adapters-max (max-converter-1, 2026-11-30): MAX has no extra, so the MAX format converter
+            (mojolearn.adapters.max) runs tools/check_max_adapter.py in the smoke's own venv, on every side, when MAX is
+            installed there; otherwise the step writes `adapters max: SKIPPED ...` by name (not a pass, not a failure).
 One verdict line `adapters rc=...` after the pools' own lines. Parallel plan: every pool through run_pool (one worker
 per core; each unit admitted by its measured host and, in GPU mode, device memory (GPU MEMORY), and rerun alone once
 on a device out-of-memory, whatever its own environment: run_pool `envs` changes only the process environment; no
@@ -197,9 +200,9 @@ CRASH_RERUN_TIMEOUT = 600.0
 #: (linalg_fast left this table 2026-11-24, vdf2-public: its BF16 entries resolve at first access and the host
 #: binding answers fast_bf16_available False, so the module imports on a CPU-only install.)
 IMPORT_ENVIRONMENT = {
-    # removed API (the MAX operations mojolearn_train / _resume, 2026-11-30, docs/TOMBSTONES.md): refuses on every install
-    "mojolearn.adapters.max": (r"ImportError: mojolearn\.adapters\.max was removed: the MAX operations "
-                               r"mojolearn_train and mojolearn_train_resume are retired\.", "removed API: refuses by name"),
+    # the MAX format converter (max-converter-1, 2026-11-30; the MAX operations stay removed): MAX is optional and has
+    # no extra (`pip install max`); refused by name where MAX is absent, run by the adapters step's pool adapters-max
+    "mojolearn.adapters.max": (r"ImportError: mojolearn\.adapters\.max needs MAX\.", "optional dependency max absent"),
     # removed API (torch.ops.mojolearn.train, 2026-11-30, docs/TOMBSTONES.md): the module refuses on every install,
     # naming Sequential.fit and import_model(...).run_torch; any other failure of it stays a failure
     "mojolearn.adapters.torch": (r"ImportError: mojolearn\.adapters\.torch was removed: the registered operator "
@@ -1448,8 +1451,9 @@ def split_long_files(par, splittable, args, argv, cwd, env):
 #: forgot fails the import instead of being supplied by a test package. The whole-model round trips of the framework
 #: adapters: run_torch on every side (tools/check_native_adapters.py: exported models through run_torch, bit for bit
 #: import_model; it needs no shipped adapter file), as the release gate's run-torch phase. The torch extra has no
-#: adapter module of its own: mojolearn.adapters.torch (torch.ops.mojolearn.train) and the max extra's
-#: mojolearn.adapters.max (the MAX operations) were removed on 2026-11-30 and refuse by name (docs/TOMBSTONES.md).
+#: adapter module of its own: mojolearn.adapters.torch (torch.ops.mojolearn.train) and the max extra (the MAX
+#: operations) were removed on 2026-11-30 (docs/TOMBSTONES.md). mojolearn.adapters.max is now the MAX format converter,
+#: with no extra: cmd_adapters runs it as pool adapters-max where MAX is installed in the smoke venv.
 ADAPTER_EXTRAS = {
     "torch": dict(modules=(), imports=("torch", "onnx", "onnxscript"),
                   tests=("test_torch_compile_backend.py", "test_torch_native_modes.py", "test_torch_state_dict.py",
@@ -1675,12 +1679,29 @@ def cmd_adapters(args):
         return _adapter_skip_check(logs / f"{safe_name(u)}.log", imports_of[u]) if u in imports_of else None
     rc_tests = (pool("adapters-tests", units, args.timeout, envs, check=check, serial=serial, pytest_files=True)
                 if units else 0)
-    # (4) the MAX round trip (pool adapters-max) went with the MAX operations (2026-11-30, docs/TOMBSTONES.md)
-    bad = [n for n, rc in (("adapters-imports", rc_imports), ("adapters-tests", rc_tests)) if rc != 0]
+    # (4) the MAX format converter (max-converter-1, 2026-11-30; the MAX operations' round trip stays removed): MAX has
+    # no extra, so it runs in the smoke's own venv when MAX is installed there, every side; SKIPPED by name otherwise
+    rc_max, max_state = 0, "skipped"
+    found = subprocess.run([args.python, "-I", "-c", "import importlib.util as u, sys; "
+                            "sys.exit(0 if u.find_spec('max') and u.find_spec('max.driver') else 3)"],
+                           capture_output=True, timeout=120, env=child_env())
+    if found.returncode == 0:
+        units, envs = [], {}
+        for side, side_env in sides:
+            u = f"max:check-max@{side}"
+            units.append((u, [args.python, str(ROOT / "tools" / "check_max_adapter.py"),
+                              "--out", str(base / "max" / f"check-max@{side}")]))
+            envs[u] = child_env(side_env)
+        rc_max, max_state = pool("adapters-max", units, args.timeout, envs), "ran"
+    else:
+        summary(args.out, "  adapters max: SKIPPED: MAX is not importable in the smoke venv (MAX is optional: "
+                          "never installed or required); the MAX converter check (tools/check_max_adapter.py) did not run")
+    bad = [n for n, rc in (("adapters-imports", rc_imports), ("adapters-tests", rc_tests),
+                           ("adapters-max", rc_max)) if rc != 0]
     rc = 1 if bad or problems else 0
     summary(args.out, f"adapters rc={rc} extras={','.join(extras)} vendor={vendor} "
                       f"sides={','.join(s for s, _ in sides)} installed={','.join(ok) or 'none'} "
-                      f"failed_pools={','.join(bad) or 'none'}")
+                      f"max={max_state} failed_pools={','.join(bad) or 'none'}")
     for p in problems:
         summary(args.out, f"  adapters problem: {p}")
     print(f"adapters rc={rc}", flush=True)

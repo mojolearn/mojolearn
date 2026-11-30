@@ -176,8 +176,8 @@ def test_a_broken_installation_keeps_its_own_error(error):
 # --------------------------------------------------------------------------- the adapters
 
 
-# The framework adapters that refused a missing framework by name (torch, max) were removed on 2026-11-30
-# (docs/TOMBSTONES.md); their modules now refuse with the replacement whatever is installed (below).
+# The registered torch operator was removed on 2026-11-30 (docs/TOMBSTONES.md); mojolearn.adapters.torch refuses
+# with the replacement whatever is installed (below). mojolearn.adapters.max is the MAX format converter.
 
 
 @pytest.mark.parametrize("torch_present", [False, True])
@@ -197,18 +197,50 @@ def test_the_removed_torch_adapter_refuses_with_the_replacement(torch_present, m
     assert "mojolearn.adapters.torch" not in sys.modules
 
 
-@pytest.mark.parametrize("max_present", [False, True])
-def test_the_removed_max_adapter_refuses_with_the_replacement(max_present, monkeypatch):
-    # the MAX operations mojolearn_train / mojolearn_train_resume were removed (docs/TOMBSTONES.md): the module
-    # refuses whether or not MAX is installed, naming Sequential.fit and the array route for MAX data
-    if not max_present:
-        monkeypatch.setitem(sys.modules, "max", None)
+# The MAX operations mojolearn_train / _resume stay removed (docs/TOMBSTONES.md); mojolearn.adapters.max is now the
+# MAX format converter (max-converter-1, 2026-11-30). It has no extra: a missing MAX names `pip install max`.
+
+
+def test_the_max_converter_refuses_without_max(monkeypatch):
+    monkeypatch.setitem(sys.modules, "max", None)
     monkeypatch.delitem(sys.modules, "mojolearn.adapters.max", raising=False)
     with pytest.raises(ImportError) as raised:
         importlib.import_module("mojolearn.adapters.max")
-    text = str(raised.value)
-    assert text.startswith("mojolearn.adapters.max was removed: the MAX operations mojolearn_train and "
-                           "mojolearn_train_resume are retired.")
-    assert "Sequential(...).compile(...).fit(x, y)" in text and "fit(..., resume=True)" in text
-    assert "buffer.to_numpy()" in text and "Buffer.from_dlpack" in text
+    assert type(raised.value) is ImportError and raised.value.name == "max"
+    assert str(raised.value) == "mojolearn.adapters.max needs MAX. Install it with: pip install max"
+    assert "mojolearn.adapters.max" not in sys.modules
+
+
+def _fake_max(monkeypatch, driver=None, dtype=None):
+    import types
+    package = types.ModuleType("max")
+    package.__path__ = []
+    monkeypatch.setitem(sys.modules, "max", package)
+    for name, module in (("driver", driver), ("dtype", dtype)):
+        monkeypatch.setitem(sys.modules, "max." + name, module)
+        if module is not None:
+            setattr(package, name, module)
+    monkeypatch.delitem(sys.modules, "mojolearn.adapters.max", raising=False)
+
+
+def test_the_max_converter_refuses_a_renamed_entry_by_name(monkeypatch):
+    # a MAX whose max.driver has no Buffer (an API rename) is refused at import, naming the entry; no fallback
+    import types
+    driver, dtype = types.ModuleType("max.driver"), types.ModuleType("max.dtype")
+    driver.CPU = object
+    dtype.DType = type("DType", (), {n: n for n in ("float32", "float64", "float16", "int8", "int32", "int64",
+                                                     "uint8", "uint16", "uint32")})
+    _fake_max(monkeypatch, driver, dtype)
+    with pytest.raises(ImportError) as raised:
+        importlib.import_module("mojolearn.adapters.max")
+    assert raised.value.name == "max" and str(raised.value).endswith("this MAX has no Buffer")
+    assert "mojolearn.adapters.max" not in sys.modules
+
+
+def test_the_max_converter_keeps_a_broken_max_error(monkeypatch):
+    # max imports but max.driver does not: a broken installation keeps its own error, never "install max"
+    _fake_max(monkeypatch)
+    with pytest.raises(ImportError) as raised:
+        importlib.import_module("mojolearn.adapters.max")
+    assert "pip install max" not in str(raised.value)
     assert "mojolearn.adapters.max" not in sys.modules

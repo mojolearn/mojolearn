@@ -124,9 +124,31 @@ def test_no_per_operation_phase_or_checker_remains():
     assert not (Path(smoke.__file__).parent / "check_max_training_adapters.py").exists()
 
 
-def test_max_is_no_longer_a_framework_word(tmp_path):
-    with pytest.raises(SystemExit):
+def test_the_max_converter_runs_as_its_own_phase(tmp_path):
+    # max-converter-1: the MAX format converter (mojolearn.adapters.max) is a front-end phase when max imports
+    code, report = verdict(tmp_path, dict(torch_importable=False, max_importable=True))
+    assert (code, report["status"]) == (0, "PASSED")
+    assert report["frontends"] == dict(anndata="absent", mudata="absent", medimage="absent", max="ran")
+    assert report["skipped"] == {}
+    argv = json.loads((tmp_path / "out" / "max.log").read_text().splitlines()[0][len("argv: "):])
+    assert argv[1].endswith("check_max_adapter.py")
+
+
+def test_an_absent_max_is_skipped_by_name_and_never_required(tmp_path):
+    # MAX is optional (orchestrator, 2026-11-30): an absent MAX is SKIPPED by name, never a failure
+    code, report = verdict(tmp_path, dict(torch_importable=False, medimage_importable=True), "--require", "medimage")
+    assert (code, report["status"]) == (0, "PASSED")
+    assert report["frontends"]["max"] == "absent" and report["skipped"]["max"].startswith("SKIPPED: MAX is not")
+    with pytest.raises(SystemExit):   # max is not a --require word
         smoke.main(["--python", "/py", "--out", str(tmp_path / "o"), "--require", "max"])
+
+
+def test_max_is_never_installed(tmp_path):
+    # MAX is optional (orchestrator, 2026-11-30): no install word, no install command
+    with pytest.raises(SystemExit):
+        smoke.main(["--python", "/py", "--out", str(tmp_path / "o"), "--install", "max"])
+    assert smoke.install_commands("py", ["max"], None) == {}
+    assert not hasattr(smoke, "max_requirement")
 
 
 def test_install_phases_get_the_install_bound_and_the_others_the_phase_bound(tmp_path, monkeypatch):
@@ -156,7 +178,7 @@ def test_the_anndata_front_end_runs_as_its_own_phase(tmp_path):
                                           anndata_importable=True), "--require", "anndata")
     assert (code, report["status"]) == (0, "PASSED")
     assert report["frameworks"] == dict(torch="absent")
-    assert report["frontends"] == dict(anndata="ran", mudata="absent", medimage="absent")
+    assert report["frontends"] == dict(anndata="ran", mudata="absent", medimage="absent", max="absent")
     argv = json.loads((tmp_path / "out" / "anndata.log").read_text().splitlines()[0][len("argv: "):])
     assert argv[1].endswith("check_anndata_adapter.py")
 
@@ -165,7 +187,7 @@ def test_a_required_absent_anndata_fails(tmp_path):
     code, report = verdict(tmp_path, dict(torch_importable=False),
                            "--require", "anndata")
     assert (code, report["status"]) == (1, "FAILED")
-    assert report["frontends"] == dict(anndata="absent", mudata="absent", medimage="absent")
+    assert report["frontends"] == dict(anndata="absent", mudata="absent", medimage="absent", max="absent")
     assert "--require anndata: absent" in report["problems"]
 
 
@@ -180,7 +202,7 @@ def test_the_mudata_front_end_runs_as_its_own_phase(tmp_path):
                                           anndata_importable=True, mudata_importable=True), "--require", "mudata")
     assert (code, report["status"]) == (0, "PASSED")
     assert report["frameworks"] == dict(torch="absent")
-    assert report["frontends"] == dict(anndata="ran", mudata="ran", medimage="absent")
+    assert report["frontends"] == dict(anndata="ran", mudata="ran", medimage="absent", max="absent")
     argv = json.loads((tmp_path / "out" / "mudata.log").read_text().splitlines()[0][len("argv: "):])
     assert argv[1].endswith("check_mudata_adapter.py")
 
@@ -189,7 +211,7 @@ def test_a_required_absent_mudata_fails(tmp_path):
     code, report = verdict(tmp_path, dict(torch_importable=False,
                                           anndata_importable=True), "--require", "mudata")
     assert (code, report["status"]) == (1, "FAILED")
-    assert report["frontends"] == dict(anndata="ran", mudata="absent", medimage="absent")
+    assert report["frontends"] == dict(anndata="ran", mudata="absent", medimage="absent", max="absent")
     assert "--require mudata: absent" in report["problems"]
 
 
@@ -212,7 +234,7 @@ def test_the_medimage_front_end_runs_as_its_own_phase(tmp_path):
                                           medimage_importable=True), "--require", "medimage")
     assert (code, report["status"]) == (0, "PASSED")
     assert report["frameworks"] == dict(torch="absent")
-    assert report["frontends"] == dict(anndata="absent", mudata="absent", medimage="ran")
+    assert report["frontends"] == dict(anndata="absent", mudata="absent", medimage="ran", max="absent")
     argv = json.loads((tmp_path / "out" / "medimage.log").read_text().splitlines()[0][len("argv: "):])
     assert argv[1].endswith("check_medimage_adapter.py")
 
@@ -221,7 +243,7 @@ def test_a_required_absent_medimage_fails(tmp_path):
     code, report = verdict(tmp_path, dict(torch_importable=False),
                            "--require", "medimage")
     assert (code, report["status"]) == (1, "FAILED")
-    assert report["frontends"] == dict(anndata="absent", mudata="absent", medimage="absent")
+    assert report["frontends"] == dict(anndata="absent", mudata="absent", medimage="absent", max="absent")
     assert "--require medimage: absent" in report["problems"]
 
 

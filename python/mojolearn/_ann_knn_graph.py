@@ -34,8 +34,8 @@ def knn_graph(X, n_neighbors=15, *, method="exact", n_lists=None, n_probes=None,
 
     Parameters
     ----------
-    X : array-like of shape (n_samples, n_features)
-        The rows, converted to float32; must be finite.
+    X : array-like or SciPy sparse matrix of shape (n_samples, n_features)
+        The rows, converted to float32 (a sparse matrix is made dense); must be finite.
     n_neighbors : int, default 15
         Neighbors per row, in ``[1, n_samples - 1]``.
     method : {'exact', 'ivf'}, default 'exact'
@@ -110,8 +110,8 @@ def neighbors_graph(X, n_neighbors=15, *, method="exact", n_lists=None, n_probes
 
     Parameters
     ----------
-    X : array-like of shape (n_samples, n_features)
-        The rows, converted to float32; must be finite.
+    X : array-like or SciPy sparse matrix of shape (n_samples, n_features)
+        The rows, converted to float32 (a sparse matrix is made dense); must be finite.
     n_neighbors : int, default 15
         Neighborhood size counting the row itself, as in UMAP and Scanpy;
         in ``[2, n_samples]``. Each row of the distances graph holds

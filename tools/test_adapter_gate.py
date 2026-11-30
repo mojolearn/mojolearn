@@ -42,8 +42,8 @@ def test_smoke_command_per_vendor(tmp_path, vendor, device):
     assert cmd[0] == "/py" and cmd[1].endswith("tools/adapter_wheel_smoke.py")
     assert cmd[cmd.index("--python") + 1] == str(tmp_path / "venv" / "bin" / "python")
     assert cmd[cmd.index("--device") + 1] == device
-    # torch (run_torch) and the front-ends (lane adapter-smoke-1), each installed from its extra and required; max
-    # went with the MAX operations (2026-11-30)
+    # torch (run_torch) and the front-ends (lane adapter-smoke-1), each installed from its extra and required; the MAX
+    # converter is optional (never installed or required: its phase runs where MAX imports, else SKIPPED by name)
     assert cmd[cmd.index("--install") + 1] == "torch,anndata,medimage"
     assert cmd[cmd.index("--require") + 1] == "torch,anndata,mudata,medimage"
     assert cmd[cmd.index("--out") + 1] == str(tmp_path / "out")

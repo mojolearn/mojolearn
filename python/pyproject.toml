@@ -140,7 +140,8 @@ verify = ["numpy>=1.26.4"]
 # preparation; this extra also supplies its tools. On AMD the ROCm build of
 # torch comes from PyTorch's own index.
 # The `max` extra went with the MAX operations (mojolearn_train, removed 2026-11-30,
-# docs/TOMBSTONES.md).
+# docs/TOMBSTONES.md). The MAX format converter (mojolearn.adapters.max) needs only
+# `pip install max` and has no extra.
 torch = ["torch>=2.13", "onnx>=1.18", "onnxscript>=0.5"]
 # The AnnData front-end (mojolearn.adapters.anndata): Scanpy-named functions
 # over AnnData objects. It ships in every wheel and is pure Python glue; this

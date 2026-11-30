@@ -508,8 +508,9 @@ class AdaptersStep(unittest.TestCase):
         # side (run_torch needs no shipped adapter file); the removed module refuses by name in the import step
         spec = smoke.ADAPTER_EXTRAS["torch"]
         self.assertEqual(spec["modules"], ())
-        self.assertNotIn("max", smoke.ADAPTER_EXTRAS)   # the MAX operations were removed (2026-11-30)
-        self.assertIn("removed", smoke.IMPORT_ENVIRONMENT["mojolearn.adapters.max"][0])
+        self.assertNotIn("max", smoke.ADAPTER_EXTRAS)   # the MAX operations and the max extra were removed (2026-11-30)
+        # mojolearn.adapters.max is the MAX format converter: absent MAX is environment, refused by name
+        self.assertIn("needs MAX", smoke.IMPORT_ENVIRONMENT["mojolearn.adapters.max"][0])
         self.assertNotIn("test_framework_version_metadata.py", spec["tests"])
         self.assertIn("removed", smoke.IMPORT_ENVIRONMENT["mojolearn.adapters.torch"][0])
 
