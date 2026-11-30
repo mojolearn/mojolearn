@@ -739,31 +739,11 @@ print(json.dumps(dict(extension='_mojolearn_byte_lm', native_vendor='metal', num
 PYBYTE
     done
 fi
-# THE FRAMEWORK ADAPTERS (packaging/adapters/build.sh, 2026-10-24): the native
-# adapter library (adapters/native/c_api.mojo with the IDENTICAL flags) and the
-# MAX custom-operation package, in python/mojolearn/_adapters/ with their
-# adapters.json. The library joins ALL_SOS (staged, re-signed, floor-, ISA- and
-# Metal-checked like a binding). The PyTorch registration (mojolearn_torch.so)
-# was removed with torch.ops.mojolearn.train on 2026-11-30 (docs/TOMBSTONES.md).
-# MOJOLEARN_RELEASE_ADAPTERS=0 builds none.
-ADAPTER_DIR="$PKG/_adapters"
-ADAPTERS_BUILT=""
-rm -rf "$ADAPTER_DIR"
-case "${MOJOLEARN_RELEASE_ADAPTERS:-1}" in
-    1)
-        bash "$here/packaging/adapters/build.sh" "$ADAPTER_DIR" "$BUILD_LOGS/adapters" metal apple \
-            > "$BUILD_LOGS/adapters.log" 2>&1 || {
-            echo "ERROR: the framework adapters did not build ($BUILD_LOGS/adapters.log):" >&2
-            tail -n 8 "$BUILD_LOGS/adapters.log" >&2
-            exit 1
-        }
-        ALL_SOS="$ALL_SOS $ADAPTER_DIR/libmojolearn_adapter.so"
-        ADAPTERS_BUILT=1
-        echo "framework adapters: $(ls "$ADAPTER_DIR" | tr '\n' ' ')"
-        ;;
-    0) echo "framework adapters: off (MOJOLEARN_RELEASE_ADAPTERS=0)" ;;
-    *) echo "MOJOLEARN_RELEASE_ADAPTERS must be 0 or 1" >&2; exit 2 ;;
-esac
+# TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
+# framework adapters (packaging/adapters/build.sh into python/mojolearn/_adapters/, MOJOLEARN_RELEASE_ADAPTERS)
+# went with them; a stale directory is removed so it never ships. Code recoverable at 6a373929e3.
+# Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+rm -rf "$PKG/_adapters"
 # macOS /bin/sh's -nt compares whole seconds. A reused binding can be
 # placed after STAMP within that same second; preserve the strict freshness
 # check using the filesystem's nanosecond timestamps instead.
@@ -844,11 +824,6 @@ for so in $ALL_SOS; do
     [ "$got" = "$want" ] || { echo "ERROR: reused ${so#$PKG/} changed after placement: $got, the plan says $want" >&2; exit 1; }
     echo "reused: ${so#$PKG/} sha256 $got (the published bytes)"
 done
-# The adapters' shipped digests, after staging re-signed the library
-# (shrink_wheel.py refreshes them again after it strips and re-signs).
-if [ -n "$ADAPTERS_BUILT" ]; then
-    python3 "$here/packaging/adapters/manifest.py" finalize "$ADAPTER_DIR" || exit 1
-fi
 
 
 

@@ -171,8 +171,8 @@ SOURCE_TREE_LAZY_IMPORTS = {"mojolearn/_identity_break.py": {"lane_applicability
 # (mojolearn.models.verify_catalog_entry): the user who checks a torchvision, Hugging Face or ONNX model has its source
 # package; every other path of the wheel never imports them.
 MODEL_SOURCE_LAZY_IMPORTS = {"mojolearn/models/_catalog.py": {"torch", "torchvision", "transformers", "onnx"}}
-# The framework adapters (packaging/adapters/): each module imports its own framework, inside the function
-# that refuses with an install hint when it is missing; `import mojolearn` never reaches either.
+# The retired torch.compile backend refusal (adapters/_torch_compile.py) names torch lazily; the framework adapters
+# torch.py and max.py are refusal modules that import nothing (removed 2026-11-30, docs/TOMBSTONES.md).
 # mojolearn.import_model imports PyTorch the same way (importers/_program.py `_require_torch`): only when the user
 # passes a torch.nn.Module, and its ImportError names `pip install torch`.
 # The AnnData front-end (adapters/anndata.py) imports anndata, and pandas and scipy.sparse (anndata dependencies;
@@ -183,8 +183,7 @@ MODEL_SOURCE_LAZY_IMPORTS = {"mojolearn/models/_catalog.py": {"torch", "torchvis
 # mudata.
 # The medical image front-end (adapters/medimage.py) imports nibabel and pydicom the same way: inside
 # `_import_readers`, which refuses naming `mojolearn[medimage]`; NumPy through _optional_numpy.require_numpy.
-ADAPTER_LAZY_IMPORTS = {"mojolearn/adapters/_torch_compile.py": {"torch"},
-                        "mojolearn/adapters/max.py": {"max"}, "mojolearn/importers/_program.py": {"torch"},
+ADAPTER_LAZY_IMPORTS = {"mojolearn/adapters/_torch_compile.py": {"torch"}, "mojolearn/importers/_program.py": {"torch"},
                         "mojolearn/adapters/anndata.py": {"anndata", "pandas", "scipy"},
                         "mojolearn/adapters/mudata.py": {"mudata"},
                         "mojolearn/adapters/medimage.py": {"nibabel", "pydicom"}}

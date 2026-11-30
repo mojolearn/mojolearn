@@ -55,7 +55,6 @@ _mojolearn_native_host.so in host/, plus _mojolearn_merged.json; the merged
 files take the same RUNPATH by directory, and each index is recorded in the
 manifest's merged_indexes with its digest.)
     .libs/lib*.so                        $ORIGIN
-    <set root>/_adapters/libmojolearn_adapter.so   the tier RUNPATH (one level down)
 
 The host row (2026-09-14) is the vendor-neutral CPU bindings, packed ONCE at
 `mojolearn/host/` rather than under a vendor, so its candidates are the
@@ -123,20 +122,17 @@ DRIVER_PREFIXES = (
 )
 
 
-#: THE FRAMEWORK ADAPTERS (packaging/adapters/build.sh) sit in <set>/_adapters/,
-#: one level below the set root like a tier. The native adapter library is a
-#: Mojo binary like the bindings: its MAX runtime closure is staged and it
-#: takes the tier RUNPATH. The MAX package (mojolearn_ops.mojoc) is not an ELF
-#: file and is not staged.
 # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
 # registration mojolearn_torch.so, its RUNPATH into installed Torch and its DT_NEEDED rule
 # (adapter_torch_errors, FRAMEWORK_PREFIXES) went with it; code recoverable at 1c4c1c3b4b.
 # Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
-ADAPTER_DIR = "_adapters"
-ADAPTER_NATIVE = "libmojolearn_adapter.so"
-ADAPTER_RUNPATHS = {
-    ADAPTER_NATIVE: "$ORIGIN/../.libs:$ORIGIN/../../.libs:$ORIGIN/../../../.libs",
-}
+# TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
+# framework adapters' <set>/_adapters/ (libmojolearn_adapter.so, its RUNPATH, closure and records) went with it; a
+# set that still holds that directory is refused. Code recoverable at 6a373929e3.
+# Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+REMOVED_ADAPTER_DIR = "_adapters"
+
+
 def sha256(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -300,18 +296,16 @@ def main():
     # pack_wheel.py requires.
     hosts = sorted((root / "host").glob("_mojolearn_*_host.so")) if (root / "host").is_dir() else []
     exts += hosts
-    adapters = root / ADAPTER_DIR
-    adapter_native = [adapters / ADAPTER_NATIVE] if (adapters / ADAPTER_NATIVE).is_file() else []
-    if adapters.is_dir() and not adapter_native:
-        raise SystemExit(f"stage_libs: {adapters} must hold {ADAPTER_NATIVE}")
+    if (root / REMOVED_ADAPTER_DIR).exists():
+        raise SystemExit(f"stage_libs: {root / REMOVED_ADAPTER_DIR} is a removed framework adapter directory "
+                         "(docs/TOMBSTONES.md mojolearn_train); the set must not hold it")
 
     libs = root / ".libs"
     if libs.exists():
         shutil.rmtree(libs)
     libs.mkdir()
-    # the adapter library's MAX runtime closure is staged with the bindings'
     library_sources = {}
-    needed, edges, driver = closure(exts + adapter_native, env_lib, ARCHIVE_CODEC_LIBRARIES, codec_lib, library_sources)
+    needed, edges, driver = closure(exts, env_lib, ARCHIVE_CODEC_LIBRARIES, codec_lib, library_sources)
     def stage_library(name):
         src = library_sources[name]
         # Follow symlinks but retain the SONAME used by native dlopen.
@@ -358,17 +352,7 @@ def main():
         if members is not None:
             record["members"] = members
         ext_records.append(record)
-    adapter_records = []
-    if adapter_native:
-        for path in adapter_native:
-            set_runpath(a.patchelf, path, ADAPTER_RUNPATHS[path.name])
-            n, runpath, _ = elf_dynamic(path)
-            adapter_records.append({"path": str(path.relative_to(root)), "bytes": path.stat().st_size,
-                                    "sha256": sha256(path), "needed": n, "runpath": runpath})
-        edges += [{"from": ADAPTER_NATIVE, "needs": dep,
-                   "class": "staged" if dep in {r["name"] for r in staged} else classify(dep, env_lib)}
-                  for dep in elf_dynamic(adapter_native[0])[0]]
-    verify_closed(exts + adapter_native + sorted(libs.glob("*.so*")), libs, env_lib, ARCHIVE_CODEC_LIBRARIES)
+    verify_closed(exts + sorted(libs.glob("*.so*")), libs, env_lib, ARCHIVE_CODEC_LIBRARIES)
     # MERGED LAYOUT (packaging/linux/merged_layout.py): each merged file's
     # index ships beside it and the loader trusts it, so it is recorded with
     # its digest like every other shipped file of the set.
@@ -388,8 +372,6 @@ def main():
         "merged_indexes": merged_indexes,
         "binding_layout": "merged" if merged_indexes else "per-binding",
         "driver_libs_not_staged": driver, "edges": edges,
-        # the framework adapters (absent: none built for this set)
-        "adapters": adapter_records,
         "input_edges": input_edges, "portable_math": portable_math,
         "bytes_extensions": total_ext, "bytes_staged_libs": total_libs,
         "bytes_total_uncompressed": total_ext + total_libs,
@@ -398,8 +380,6 @@ def main():
         json.dump(manifest, f, indent=2, sort_keys=True)
     print(f"  staged {len(staged)}: {', '.join(r['name'] for r in staged)}")
     print(f"  driver libraries left to the box: {driver or 'none'}")
-    if adapter_records:
-        print(f"  adapters: {', '.join(r['path'] for r in adapter_records)}")
     print(f"  extensions {total_ext/1e6:.1f} MB, runtime libraries "
           f"{total_libs/1e6:.1f} MB, uncompressed set {(total_ext+total_libs)/1e6:.1f} MB")
 
