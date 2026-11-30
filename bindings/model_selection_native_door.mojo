@@ -9,7 +9,7 @@
 # one native call); its exception reaches the caller unchanged.
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
-from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setattr, py_setitem
+from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setattr, py_setitem, py_fields
 from bindings.msel_common_door import msel_get_scorer, msel_score, msel_admit, msel_flatten, msel_numeric_vector
 from bindings.msel_scorer_native_door import msel_metric_plan, msel_scorer_call, msel_scorer_create
 from bindings.msel_estimator_native_door import (
@@ -23,6 +23,7 @@ from core.member_abi import MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_O
 from bindings.msel_member_device_unpack import msel_own_device_admit, msel_process_vendor, member_says_cpu
 from core.device_route import DEVICE_CPU, device_vendor_word
 from providers.python.device_route_boundary_door import device_route_resolved
+from bindings.mode_metadata_native_door import mode_metadata_readback, MODE_OPN_NUMERIC_MODE_USED  # lane mode-readback-2
 from bindings.parallel_cv_native_door import msel_parallel_operation
 from bindings.msel_cv_door import msel_cross_validate, msel_cross_val_score, msel_cross_val_predict, msel_split_descriptor
 from bindings.msel_search_door import (
@@ -470,4 +471,20 @@ def msel_operation(model: PythonObject, operation: String, args: PythonObject,
         var df_device = msel_device_admit(args[3], "default_folds", context, b)
         return msel_default_folds(args[0], args[1], msel_flag_truth(args[2], context),
                                   msel_device_context(df_device, context, b))
+    if operation == "family_msel_search_numeric_mode_used":
+        # lane mode-readback-2: a fitted search answers with its best
+        # estimator, as `vendor_used` does: the tier word the compiled binary
+        # of that estimator's route reports, read by the shared read-back
+        # (bindings/mode_metadata_native_door.mojo `_readback`: "identical"
+        # for a CPU route beside a GPU set, else the connected binary's own
+        # numeric-mode word, checked against the mode it selects). No member
+        # method is called. Last in the chain: no other operation pays it.
+        var best = _msel_best(model, context)
+        var metadata = py_get(py_fields(native_loaded_module("mojolearn._mode")), PythonObject("_MODE_METADATA_CONTEXT"))
+        if metadata is None:
+            raise Error("ImportError: the numeric-mode read-back is not connected in this installation")
+        # A best estimator whose class has no shared read-back plan (one that
+        # answers numeric_mode_used through its own family door) is refused
+        # by the read-back in its words, never guessed.
+        return mode_metadata_readback(best, MODE_OPN_NUMERIC_MODE_USED, metadata)
     raise Error("RuntimeError: unknown model_selection operation " + operation)

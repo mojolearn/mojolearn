@@ -559,6 +559,14 @@ def _readback(model: PythonObject, operation: Int, context: PythonObject) raises
     return py_call(b.str, value)
 
 
+def mode_metadata_readback(model: PythonObject, operation: Int, context: PythonObject) raises -> PythonObject:
+    """`_readback` for another door that answers with a held estimator
+    (lane mode-readback-2: a fitted search's `numeric_mode_used`, with its
+    best estimator). `context` is the connected mode-metadata context
+    (`mojolearn._mode._MODE_METADATA_CONTEXT`). Metadata, in no loop."""
+    return _readback(model, operation, context)
+
+
 def mode_metadata_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         var args = PythonObject(from_borrowed=args_ptr)
