@@ -201,7 +201,7 @@ def test_mesh_block_shapes_and_gradients():
 def test_refusals_in_words():
     from mojolearn import ops
     rng, V0, E0, src0, dst0, rev0, batch0 = _molecules()
-    with ops.Session() as s:
+    with ops.Session(record=True) as s:  # _mesh makes requires_grad leaves (ops_api.mojo:679)
         x = s.tensor(np.ones((6, 3), np.float32))
         w = s.tensor(np.ones((9, 6), np.float32))
         src, dst = s.ids(_SRC), s.ids(_DST)
