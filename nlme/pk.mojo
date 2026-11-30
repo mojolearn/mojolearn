@@ -267,7 +267,11 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
     # the same body as before (nlme/jet.mojo module note: same bits)
     comptime if T > 1:
         var dst = _no_modes[K, T]()
-        _pk_modes_called[S, K, T](model, depot, pv, dst)
+        var vs = _pk_modes_called[S, K, T](model, depot, pv, dst)
+        # the modes' value words never cross the call (nlme/jet.mojo RULE beside `_jadd_called`): set from the lanes
+        for i in range(ModesN[K, T].NM):
+            dst.a[i].v = vs[i]
+            dst.l[i].v = vs[4 + i]
         return dst^
     else:
         return _pk_modes_body[S, K, T](model, depot, pv)
@@ -275,10 +279,17 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
 
 @no_inline
 def _pk_modes_called[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8],
-                                             mut dst: ModesN[K, T]):
+                                             mut dst: ModesN[K, T]) -> SIMD[DType.float32, 8]:
     """Third order: `pk_modes`' one called instantiation per (S, K, T) (lane nlme-light-2)."""
-    # lane nlme-bits-1: the result through `mut dst`, never a by-value return (nlme/jet.mojo RULE beside `_jadd_called`)
-    dst = _pk_modes_body[S, K, T](model, depot, pv)
+    # lane nlme-bits-1 (nlme/jet.mojo RULE beside `_jadd_called`): the modes through `mut dst`, their value words
+    # returned as lanes (a[i] at i, l[i] at 4 + i; at most four modes), never read from `dst` by the caller
+    var m = _pk_modes_body[S, K, T](model, depot, pv)
+    var vs = SIMD[DType.float32, 8](0.0)
+    for i in range(ModesN[K, T].NM):
+        vs[i] = m.a[i].v
+        vs[4 + i] = m.l[i].v
+    dst = m^
+    return vs
 
 
 @always_inline

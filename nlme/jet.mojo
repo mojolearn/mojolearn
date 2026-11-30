@@ -77,6 +77,7 @@ def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
     comptime if S and T > 1:
         var dst = jconst[K, T](Float32(0.0))
         _jadd_called[S](a, b, dst)
+        dst.v = ad(a.v, b.v)   # the value word never crosses the call (RULE beside `_jadd_called`)
         return dst
     else:
         return _jadd_body[S](a, b)
@@ -84,11 +85,16 @@ def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
 
 # RULE (lane nlme-bits-1, 2026-11-30): a `@no_inline` function never returns a struct by value; it writes its result
 # through a `mut dst` (or `y_out`; never `out`) parameter in the caller's storage, and its inline wrapper declares that
-# storage, calls, and returns it (an inlined by-value return is safe). Measured on the NVIDIA L40S (job
-# nvc-measure-20261130T151858Z-06478d, checks/native_tests/jet_return_device_check.mojo): a `@no_inline` method
+# storage, calls, and returns it (an inlined by-value return is safe). AND a JetN's value word `v` (a Float32 before
+# 28 bytes of padding) never crosses the call: the operands' values go in as Float32 scalars where the callee needs
+# them (`_jmul_called`), and the wrapper sets `dst.v` itself after the call, with the inline body's own expression.
+# Round 2 (job nvc-measure-20261130T152846Z-7416ec): the `mut dst` form alone (V3b) and every third-order `_j*_called`
+# lost v's low byte as V3 did (the N tests of that check say per field whether d, h, t cross exactly).
+# Round 1, NVIDIA L40S (job nvc-measure-20261130T151858Z-06478d, checks/native_tests/jet_return_device_check.mojo):
+# a `@no_inline` method
 # returning JetN[MK, 1] by value came back with the low byte of its Float32 value word replaced by the truncated value
 # (V3: 702 of 705 words, 701 with low byte == trunc(value); host 0x3f7fbe7f, device 0x3f7fbe00), while the same body
-# inlined (V1, V2) or writing through `mut dst` (V4) was exact. Reproducer and the ask for Modular:
+# inlined (V1, V2, and V4: `mut dst` from a plain def) was exact. Reproducer and the ask for Modular:
 # ~/mojolearn-evidence/briefs-20261130/nlme-bits-1-work/MODULAR_ASK.md.
 @no_inline
 def _jadd_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], mut dst: JetN[K, T]):
@@ -117,6 +123,7 @@ def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
     comptime if S and T > 1:
         var dst = jconst[K, T](Float32(0.0))
         _jsub_called[S](a, b, dst)
+        dst.v = sb(a.v, b.v)   # the value word never crosses the call (RULE beside `_jadd_called`)
         return dst
     else:
         return _jsub_body[S](a, b)
@@ -157,6 +164,7 @@ def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]
     comptime if S and T > 1:
         var dst = jconst[K, T](Float32(0.0))
         _jscale_called[S](a, c, dst)
+        dst.v = ml(c, a.v)   # the value word never crosses the call (RULE beside `_jadd_called`)
         return dst
     else:
         return _jscale_body[S](a, c)
@@ -190,28 +198,32 @@ def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
     t_ijk = a.v b_ijk + a_ijk b.v + a_i b_jk + a_j b_ik + a_k b_ij + a_ij b_k + a_ik b_j + a_jk b_i."""
     comptime if S and T > 1:
         var dst = jconst[K, T](Float32(0.0))
-        _jmul_called[S](a, b, dst)
+        _jmul_called[S](a, b, a.v, b.v, dst)
+        dst.v = ml(a.v, b.v)   # the value word never crosses the call (RULE beside `_jadd_called`)
         return dst
     else:
-        return _jmul_body[S](a, b)
+        return _jmul_body[S](a, b, a.v, b.v)
 
 
 @no_inline
-def _jmul_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], mut dst: JetN[K, T]):
+def _jmul_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], av: Float32, bv: Float32,
+                                              mut dst: JetN[K, T]):
     """Third order: `jmul`'s one called instantiation per (K, T, S) (module note)."""
-    dst = _jmul_body[S](a, b)
+    # the operands' value words arrive as the scalars av, bv (RULE beside `_jadd_called`); dst.v is set by `jmul`
+    dst = _jmul_body[S](a, b, av, bv)
 
 
 @always_inline
-def _jmul_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
-    var r = jconst[K, T](ml(a.v, b.v))
+def _jmul_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], av: Float32, bv: Float32) -> JetN[K, T]:
+    """a * b with the operands' value words given as av, bv (`a.v`, `b.v` inline; scalars across `_jmul_called`)."""
+    var r = jconst[K, T](ml(av, bv))
     comptime for i in range(K):
-        r.d[i] = ad(ml(a.v, b.d[i]), ml(a.d[i], b.v))
+        r.d[i] = ad(ml(av, b.d[i]), ml(a.d[i], bv))
     comptime if S:
         comptime for i in range(K):
             comptime for j in range(i, K):
                 var k = hixk[K](i, j)
-                var t = ad(ml(a.v, b.h[k]), ml(a.h[k], b.v))
+                var t = ad(ml(av, b.h[k]), ml(a.h[k], bv))
                 t = ad(t, ml(a.d[i], b.d[j]))
                 r.h[k] = ad(t, ml(a.d[j], b.d[i]))
     comptime if S and T > 1:
@@ -219,7 +231,7 @@ def _jmul_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> Jet
             comptime for j in range(i, K):
                 comptime for k in range(j, K):
                     var n = h3ixk[K](i, j, k)
-                    var x = ad(ml(a.v, b.t[n]), ml(a.t[n], b.v))
+                    var x = ad(ml(av, b.t[n]), ml(a.t[n], bv))
                     x = ad(x, ml(a.d[i], b.h[hixk[K](j, k)]))
                     x = ad(x, ml(a.d[j], b.h[hixk[K](i, k)]))
                     x = ad(x, ml(a.d[k], b.h[hixk[K](i, j)]))
@@ -239,6 +251,7 @@ def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32,
     comptime if S and T > 1:
         var dst = jconst[K, T](Float32(0.0))
         _jchain_called[S](a, f0, f1, f2, f3, dst)
+        dst.v = f0   # the value word never crosses the call (RULE beside `_jadd_called`)
         return dst
     else:
         return _jchain_body[S](a, f0, f1, f2, f3)
