@@ -1924,6 +1924,10 @@ LANE_REVISIONS = {
     "fn-msel-permutation-test-score": "verify-light-20261128-2",
     "x-logistic-cv-proba": "verify-light-20261128-2",
     "x-cluster-harmony": "fixtures-light-20261129-1",
+    # arms-all-api-2 (2026-11-30) added the `state` part (cross_vendor.state_hash) to cross-vendor-fold, so its train
+    # hash moved past the shipped table's cells (lane smoke3-lanes-tests: host_surface PUBLIC_PENDING_LANES "stale
+    # reference" until the release record regenerates the table).
+    "cross-vendor-fold": "state-hash-20261130-1",
     # The neural sequence lanes' 2026-11-05 change is to the batchscale and
     # rlpair PROTOCOLS (SEQ_SCALE_WHOLE, SCALE_LONG_L, SCALE_PREFIXES,
     # RLPAIR_DECODE, RLPAIR_LEAVE_AFTER), not to their train input; those parts
