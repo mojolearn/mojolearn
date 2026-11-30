@@ -202,7 +202,7 @@ proof = json.loads(pathlib.Path(document['adapters']['proof']['path']).read_text
 native = json.loads(pathlib.Path(proof['origins']['native']['before_build']['path']).read_text())
 if retained.adapter_inputs(snapshot) != native['adapter_inputs']:
     raise ValueError('frozen native adapter source closure changed')
-for role in ('torch', 'max'):
+for role in ('max',):
     for name, value in proof['origins'][role]['source_inputs'].items():
         import hashlib
         if hashlib.sha256((snapshot/name).read_bytes()).hexdigest() != value:
@@ -331,9 +331,10 @@ def adapter_role_inputs(root, role):
     """The precise frontend source closure, plus its recorded build recipe."""
     import bincache
     root = Path(root).resolve()
-    if role == "torch":
-        todo = [root / "adapters/torch/registration.cpp"]
-    elif role == "max":
+    # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the "torch"
+    # role (adapters/torch/registration.cpp, fetch_torch.py) went with it; code recoverable at 1c4c1c3b4b.
+    # Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+    if role == "max":
         todo = list((root / "adapters/max_ops").rglob("*.mojo"))
     else:
         todo = [root / "adapters/native/c_api.mojo"]
@@ -355,7 +356,7 @@ def adapter_role_inputs(root, role):
                 require(found is not None, "unresolved adapter C++ include")
                 todo.append(found)
     seen.update(root / name for name in ("packaging/adapters/build.sh", "packaging/adapters/manifest.py",
-                                        "packaging/adapters/pins.json", "packaging/adapters/fetch_torch.py", "pixi.lock"))
+                                        "packaging/adapters/pins.json", "pixi.lock"))
     return {p.relative_to(root).as_posix(): sha(p) for p in sorted(seen)}
 
 
@@ -398,7 +399,7 @@ def compose_adapters(root, native_result, published_wheel, output):
                      vendor="metal", arch="apple")
     origin = original["source_commit"]
     inputs = {}
-    for role in ("torch", "max"):
+    for role in ("max",):
         inputs[role] = adapter_role_inputs(root, role)
         for name, value in inputs[role].items():
             old = subprocess.check_output(["git", "-C", str(root), "show", origin + ":" + name])
@@ -410,9 +411,7 @@ def compose_adapters(root, native_result, published_wheel, output):
             and original["max"]["version"] == api.conda_version(root / ".pixi/envs/default", "max"),
             "MAX/Mojo package dependency changed")
     pins = api.pins(root / "packaging/adapters/pins.json")
-    require(original["torch"]["series"] == pins["torch"]["series"]
-            and original["torch_version_pin"] == pins["torch"]["build"]["metal"]["version"]
-            and original["max"]["version"] == pins["max"]["version"], "frontend dependency pins changed")
+    require(original["max"]["version"] == pins["max"]["version"], "frontend dependency pins changed")
     output.mkdir(parents=True)
     for name, data in files.items():
         if name != api.FILES["native"]:
@@ -420,7 +419,7 @@ def compose_adapters(root, native_result, published_wheel, output):
     shutil.copy2(native, output / api.FILES["native"])
     origins = {role: {"action": "retained-published-bytes", "source_commit": origin,
                      "wheel": wheel_ref, "source_inputs": inputs[role],
-                     "sha256": original["files"][role]["sha256"]} for role in ("torch", "max")}
+                     "sha256": original["files"][role]["sha256"]} for role in ("max",)}
     origins["native"] = dict(action="current-native-build", source_commit=result["source_commit"],
                              result=result_ref, before_build=before_ref, sha256=sha(native))
     doc = copy.deepcopy(original)
@@ -429,18 +428,18 @@ def compose_adapters(root, native_result, published_wheel, output):
     doc["commands"]["native"] = before["command"]
     doc["files"] = api.file_rows(output)
     doc["unstaged"]["native"] = doc["files"]["native"]
-    doc.setdefault("post_build", []).append("Current captured native library; unchanged Torch/MAX bytes retained from the published wheel")
+    doc.setdefault("post_build", []).append("Current captured native library; unchanged MAX bytes retained from the published wheel")
     write(output / api.MANIFEST, doc)
     api.check(output, vendor="metal", arch="apple")
     proof = dict(schema="mojolearn.macos.adapter-composition.v1", complete=True,
                  source_root=str(root), admitted_commit=revision(root), manifest=reference(output / api.MANIFEST),
                  origins=origins, published_manifest=original,
                  limitations=["The published manifest did not record its original C++ compiler version or direct Mojo executable hash; these historical fields remain unrecorded.",
-                              "Retained frontend admission uses the immutable published bytes, exact source/recipe/pixi.lock inputs, recorded Mojo/MAX versions and Torch wheel identity.",
-                              "Installed Torch/MAX adapter smokes remain required; this is not runtime qualification."])
+                              "Retained frontend admission uses the immutable published bytes, exact source/recipe/pixi.lock inputs, recorded Mojo/MAX versions.",
+                              "Installed run_torch/MAX adapter smokes remain required; this is not runtime qualification."])
     proof_path = output.with_name(output.name + ".assembly.json")
     write(proof_path, proof)
-    return dict(state="adapters-composed", counts={"built": 1, "retained": 2}, proof=str(proof_path), runtime_qualified=False)
+    return dict(state="adapters-composed", counts={"built": 1, "retained": 1}, proof=str(proof_path), runtime_qualified=False)
 
 
 def adapter_copy(root, directory, proof_path, destination, document, copy_files=True):
@@ -455,7 +454,7 @@ def adapter_copy(root, directory, proof_path, destination, document, copy_files=
     require(all(doc["files"][role]["sha256"] == origin["sha256"] for role, origin in proof["origins"].items()),
             "adapter bytes differ from their individual origins")
     # Replay every source dependency at the actual packaging boundary.
-    for role in ("torch", "max"):
+    for role in ("max",):
         require(proof["origins"][role]["source_inputs"] == adapter_role_inputs(root, role),
                 "retained frontend inputs changed: " + role)
     import retained_release_composition as retained
@@ -511,7 +510,7 @@ def verify_wheel(wheel, pkg, document):
         names = archive.namelist()
         require(len(set(names)) == len(names), "duplicate wheel members")
         expected = {"mojolearn/" + row["staged"] for row in document["groups"]}
-        expected |= {"mojolearn/_adapters/libmojolearn_adapter.so", "mojolearn/_adapters/mojolearn_torch.so"}
+        expected |= {"mojolearn/_adapters/libmojolearn_adapter.so"}
         actual = {name for name in names if name.endswith(".so")}
         require(actual == expected, "wheel has missing or unexpected extensions")
         require({"mojolearn/_adapters/adapters.json", "mojolearn/_adapters/mojolearn_ops.mojoc"} <= set(names),
@@ -609,7 +608,6 @@ def pack(output, adapters, adapters_proof, stage_only=False, source_ref=None):
             api = adapter_copy(root, adapters, adapters_proof, pkg / "_adapters", document)
             native = [pkg / row["staged"] for row in document["groups"]]
             adapter_native = pkg / "_adapters/libmojolearn_adapter.so"
-            torch = pkg / "_adapters/mojolearn_torch.so"
             all_native = native + [adapter_native]
             gpu = [pkg / row["staged"] for row in document["groups"] if row["mode"] == "identical"] + [adapter_native]
             document["state"] = "staging"
@@ -624,11 +622,11 @@ def pack(output, adapters, adapters_proof, stage_only=False, source_ref=None):
             manifest.write_bytes(api.refresh(manifest.read_bytes(), lambda n: (manifest.parent / n).read_bytes(),
                                  "release_macos_assembly.py: dependency staging and ad-hoc signing"))
             api.check(manifest.parent, vendor="metal", arch="apple")
-            document["staged_native"] = {str(p.relative_to(pkg)): sha(p) for p in all_native + [torch]}
+            document["staged_native"] = {str(p.relative_to(pkg)): sha(p) for p in all_native}
             runner.run("compatibility", [python, stage / "packaging/macos/compatibility.py", "--package", pkg], env=env)
-            runner.run("isa-baseline", [python, stage / "packaging/isa_baseline.py", *all_native, torch], env=env)
+            runner.run("isa-baseline", [python, stage / "packaging/isa_baseline.py", *all_native], env=env)
             runner.run("metal-embedded", [python, stage / "packaging/macos/check_gpu_embedded.py", *gpu], env=env)
-            retained = all_native + [torch, manifest, pkg / "_adapters/mojolearn_ops.mojoc"]
+            retained = all_native + [manifest, pkg / "_adapters/mojolearn_ops.mojoc"]
             retained += list((pkg / ".dylibs").iterdir()) + [pkg / mode / INDEX for mode in MODES]
             document["staged_files"] = {str(p.relative_to(pkg)): sha(p) for p in retained if p.is_file()}
             for row in document["groups"]:
@@ -664,7 +662,7 @@ def pack(output, adapters, adapters_proof, stage_only=False, source_ref=None):
         for ref in document["adapters"]["files"].values():
             verified(ref)
         document.update(state="packed", wheel=reference(wheel), runtime_qualified=False,
-                        required_next_checks=["installed loader/dependency/API smoke", "installed Apple Torch/MAX adapter smoke"])
+                        required_next_checks=["installed loader/dependency/API smoke", "installed Apple run_torch/MAX adapter smoke"])
         runner.save()
         return document
     except Exception as exc:

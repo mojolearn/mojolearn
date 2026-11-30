@@ -97,7 +97,7 @@ def test_native_source_refresh_retains_frontend_and_unrelated_inputs():
     original = {"native": "old", "shared": "same", "frontend": "same", "builder": "same"}
     current = dict(original, native="new")
     native = {"native": "new", "shared": "same"}
-    frontends = {"torch": {"frontend": "same", "shared": "same", "builder": "same"}}
+    frontends = {"max": {"frontend": "same", "shared": "same", "builder": "same"}}
     assert assembly.native_source_refresh(original, current, native, frontends) == current
     for name in ("shared", "frontend", "builder", "unknown"):
         with pytest.raises(ValueError, match="non-native sources changed"):
@@ -110,7 +110,6 @@ def wheel_fixture(tmp_path):
     pkg = tmp_path / "pkg"
     document = {"groups": [], "indexes": {}}
     data = {"mojolearn/_adapters/libmojolearn_adapter.so": b"native",
-            "mojolearn/_adapters/mojolearn_torch.so": b"torch",
             "mojolearn/_adapters/mojolearn_ops.mojoc": b"max",
             "mojolearn/_adapters/adapters.json": b"{}"}
     for mode in assembly.MODES:

@@ -102,17 +102,21 @@ def manifest_rows(root, revision, ids, configuration):
 
 
 # ---------------------------------------------------------------- adapters-<vendor>
-def adapter_smoke(directory, vendor='nvidia', resume=True, device='cuda:0'):
+def adapter_smoke(directory, vendor='nvidia', resume=True, device='cuda:0', legacy=False):
+    # legacy: a receipt from before torch.ops.mojolearn.train was removed (2026-11-30): torch-compile and
+    # torch-training instead of run-torch; it stays readable
     phases = {}
+    torch_phase = 'torch-compile' if legacy else 'run-torch'
     results = {
-        'torch-compile/adapter-results.json': ['torch_compile:mlp', 'output_word_negative_control'],
-        'torch-training/training-results.json': ['mlp: ownership, finite outputs, repeatability',
-                                                 'mlp: resumed 2+2 equals uninterrupted 4 (all five outputs)'],
-        'max-training/max-training-results.json': ['mlp: compile, execute, repeat, input ownership, Torch exact']
+        torch_phase + '/adapter-results.json': ['run_torch:mlp', 'output_word_negative_control'],
+        'max-training/max-training-results.json': ['mlp: compile, execute, repeat, input ownership']
         + (['mlp: resume exact'] if resume else [])}
+    if legacy:
+        results['torch-training/training-results.json'] = ['mlp: ownership, finite outputs, repeatability',
+                                                         'mlp: resumed 2+2 equals uninterrupted 4 (all five outputs)']
     for relative, checks in results.items():
         put(directory / relative, dict(complete=True, checks=checks, failures=[]))
-    for phase in ('torch-compile', 'torch-training', 'max-training'):
+    for phase in ((torch_phase, 'torch-training', 'max-training') if legacy else (torch_phase, 'max-training')):
         put(directory / (phase + '.log'), 'argv: fixture\n')
         phases[phase] = dict(exit=0, seconds=1.0, log=f'/root/gate/adapter-smoke/{phase}.log', timed_out=False)
     put(directory / 'adapter-smoke.json', dict(status='PASSED', device=device, problems=[], phases=phases,
@@ -147,7 +151,7 @@ def test_retained_adapter_smoke_is_admitted_and_reused(tmp_path, repo, gate):
     assert review['admitted'] == ['adapters-nvidia'] and review['comparison']['adapters-nvidia']['reusable']
     receipt = json.loads((tmp_path / 'review/receipts.json').read_text())['adapters-nvidia']
     assert {row['id']: row['expected'] for row in receipt['coverage']} == {
-        'torch-inference': 2, 'torch-training': 2, 'max-train': 1}
+        'torch-inference': 2, 'max-train': 1}
     result = admission.admit(ledger.path, repo, tmp_path / 'review/report.json')
     assert result['admitted'] == ['adapters-nvidia'] and result['actions'] == {'adapters-nvidia': 'reuse'}
     attempt = ledger.read()['attempts'][-1]
@@ -437,3 +441,11 @@ def test_adapter_coverage_is_the_catalogs(tmp_path):
     path.write_text(json.dumps(dict(requirements=split)))
     with pytest.raises(ValueError, match='different coverage'):
         adapters.catalog_coverage(path)
+
+
+def test_a_receipt_from_before_the_torch_operator_retirement_stays_readable(tmp_path):
+    # 2026-11-30: torch-training went with torch.ops.mojolearn.train; an older receipt is still counted on its phases
+    adapter_smoke(tmp_path / 'adapter-smoke', legacy=True)
+    facts = adapters._smoke(tmp_path / 'adapter-smoke', 'nvidia', VERSION)
+    assert set(facts['phases']) == {'torch-compile', 'torch-training', 'max-training'}
+    assert facts['counts']['torch-inference'] == 2 and facts['counts']['torch-training'] == 2

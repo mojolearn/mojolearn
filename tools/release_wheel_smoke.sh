@@ -118,16 +118,16 @@
 #   --adapters           also smoke the FRAMEWORK ADAPTERS the wheel ships (local wheel
 #                        only): a venv with the box's site packages, the wheel and its
 #                        plugins installed, then tools/adapter_wheel_smoke.py runs the
-#                        adapters' own whole-model checkers (torch.compile, Torch
-#                        training, MAX training) against the INSTALLED files for every framework
+#                        adapters' own whole-model checkers (run_torch, MAX training)
+#                        against the INSTALLED wheel for every framework
 #                        that imports there. Its tools travel as one tarball, sha256
 #                        checked on the box; the receipt is <out>/adapter-smoke.json:
 #                        PASSED, NO_FRAMEWORK (nothing to run; reported, not passed)
 #                        or FAILED (fails this smoke).
 #   --adapter-install L  with --adapters: pip-install first the framework releases
 #                        the shipped adapters.json names, L = a comma list of torch, max
-#                        and medimage (Torch from the index the registration was built
-#                        against; medimage: the [medimage] extra's readers).
+#                        and medimage (Torch from PyPI; on AMD give the ROCm torch
+#                        through the box image; medimage: the [medimage] extra's readers).
 #
 # A RENTED RUNPOD RUN, IN ORDER: Mac dead-man armed BEFORE the create (lease +
 # ready timeout + 10 min, by id or by name); create; wait for ssh (600 s); arm
@@ -380,7 +380,7 @@ if [ "$ADAPTERS" = 1 ]; then
         || die "--adapter-install must be a comma list of torch, max, anndata and medimage"
     ADAPTER_BUNDLE="$TMPD/adapter-smoke.tgz"
     tar czf "$ADAPTER_BUNDLE" -C "$ROOT" tools/adapter_wheel_smoke.py tools/check_native_adapters.py \
-        tools/check_native_training_adapters.py tools/native_training_fixtures.py \
+        tools/native_training_fixtures.py \
         tools/check_max_training_adapters.py tools/check_anndata_adapter.py tools/check_mudata_adapter.py \
         tools/check_medimage_adapter.py \
         || die "could not pack the adapter smoke tools"

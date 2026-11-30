@@ -265,9 +265,6 @@ def adapter_group(directory, root, site, compiler, patchelf, evidence):
             and build['numeric_mode'] == 'identical' and build['source_commit'] == capture['source_commit'],
             'adapter target/source differs')
     adapter_commands(capture, build)
-    torch = evidence.json(directory / 'torch-input-readback.json')
-    require(torch.get('verified') is True
-            and torch['sha256'] == build['torch']['wheel_sha256'], 'pinned Torch input readback differs')
     stagedir = site / '_adapters'
     staged = evidence.json(stagedir / 'adapters.json')
     expected = dict(build)
@@ -281,12 +278,11 @@ def adapter_group(directory, root, site, compiler, patchelf, evidence):
     for role, name in api.FILES.items():
         require(evidence.json(directory / 'build' / (role + '-command.json')) == build['commands'][role],
                 'adapter original command differs')
-        evidence.file(directory / 'build' / (role + '-build.log') if role != 'torch'
-                      else directory / 'build.log')
+        evidence.file(directory / 'build' / (role + '-build.log'))
         raw = evidence.file(rawdir / name)
         require(build['unstaged'][role] == dict(name=name, sha256=hc.file_sha(raw), bytes=raw.stat().st_size),
                 'adapter original raw bytes differ')
-        runpath = DEVICE_RUNPATH if role == 'native' else '$ORIGIN:$ORIGIN/../../../../torch/lib' if role == 'torch' else None
+        runpath = DEVICE_RUNPATH if role == 'native' else None
         replay(raw, stagedir / name, runpath, patchelf, evidence)
     files = {p.name: hc.file_sha(evidence.file(p)) for p in stagedir.iterdir() if p.is_file()}
     return {PREFIX + '_adapters': dict(files=files, manifest_sha256=files['adapters.json'])}
@@ -313,18 +309,10 @@ def adapter_commands(capture, build, vendor='hip', arch='gfx942'):
     require(build['commands']['native'] == expected_native, 'native adapter flags differ')
     require(build['commands']['max'] == ['pixi', 'run', 'mojo', 'precompile', 'adapters/max_ops',
                                         '-o', out + '/mojolearn_ops.mojoc'], 'MAX adapter command differs')
-    cpp = build['commands']['torch']
-    # Source prefix mapping changes debug paths only; preserve its original spelling.
-    maps = [s for s in cpp if s.startswith('-ffile-prefix-map=')]
-    require(len(maps) == 2 and maps[0].startswith('-ffile-prefix-map=/') and maps[0].endswith('/=')
-            and maps[1] == '-ffile-prefix-map=' + logs + '/torch-build/=', 'Torch prefix map differs')
-    expected_cpp = ['c++', '-std=c++20', '-O2', '-fPIC', '-I', 'adapters/native',
-        '-I', logs + '/torch-build/torch/include', '-I', logs + '/torch-build/torch/include/torch/csrc/api/include',
-        *maps, '-shared', '-D_GLIBCXX_USE_CXX11_ABI=' + str(build['torch']['cxx11_abi']),
-        'adapters/torch/registration.cpp', '-o', out + '/mojolearn_torch.so',
-        '-L', logs + '/torch-build/torch/lib', '-L', out, '-Wl,--as-needed',
-        '-lmojolearn_adapter', '-ltorch', '-ltorch_cpu', '-lc10', '-Wl,-z,defs']
-    require(cpp == expected_cpp, 'Torch adapter compiler/link flags differ')
+    # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
+    # registration's C++ command, its pinned-wheel readback and RUNPATH checks went with it; code recoverable at
+    # 1c4c1c3b4b. Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+    require('torch' not in build['commands'], 'a Torch registration command is recorded: it was removed')
 
 
 def runtime_group(inputs, root, site, evidence):

@@ -5,7 +5,7 @@
 install/load check IN the verification process as additional things; then if verify works we release").
 
 tools/release.py --identity-on-wheels only. The 24 autograd entries (tools/autograd_smoke.py ENTRIES), the framework
-adapter smoke (its three phases torch-compile, torch-training, max-training run as one process, so one unit) and the
+adapter smoke (its phases run-torch and max-training run as one process, so one unit) and the
 install/load check (plugin and kernel-set load, PTX selection, the GPU language-model check, API coverage:
 tools/qualify_verifier_wheel.py --no-identity-lanes) are UNITS with what an identity lane has:
 

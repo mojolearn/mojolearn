@@ -47,6 +47,10 @@ def test_smoke_command_per_vendor(tmp_path, vendor, device):
     assert cmd[cmd.index("--require") + 1] == "torch,max,anndata,mudata,medimage"
     assert cmd[cmd.index("--out") + 1] == str(tmp_path / "out")
     assert cmd[cmd.index("--install-seconds") + 1] == "2400" and cmd[cmd.index("--seconds") + 1] == "900"
+    # torch installs from the ROCm index on AMD (it came from the removed registration's adapters.json before)
+    assert ("--torch-index" in cmd) == (vendor == "amd")
+    if vendor == "amd":
+        assert "rocm" in cmd[cmd.index("--torch-index") + 1]
 
 
 def test_smoke_command_refuses_an_unknown_vendor(tmp_path):
@@ -76,12 +80,22 @@ def test_judge_passes_only_passed_with_every_phase(tmp_path):
 
 
 def test_the_gate_phases_are_whole_model_only():
-    # Andrew, 2026-10-24: no per-operation phase (the per-op surfaces were removed)
-    assert AG.PHASES == ("torch-compile", "torch-training", "max-training")
+    # Andrew, 2026-10-24: no per-operation phase (the per-op surfaces were removed); 2026-11-30: no torch-training
+    # phase (torch.ops.mojolearn.train was removed), and the run_torch phase is named run-torch
+    assert AG.PHASES == ("run-torch", "max-training")
     old = dict(PHASES_OK, torch={"exit": 0}, max={"exit": 0})
-    old.pop("torch-compile")
+    old.pop("run-torch")
     status, ok, why = AG.judge(receipt("PASSED", phases=old))
-    assert not ok and "torch-compile" in why
+    assert not ok and "run-torch" in why
+
+
+def test_a_receipt_from_before_the_retirement_stays_readable():
+    legacy = {p: {"exit": 0} for p in ("install-torch", "install-max") + AG.LEGACY_PHASES}
+    assert AG.receipt_phases(receipt("PASSED", phases=legacy)) == AG.LEGACY_PHASES
+    assert AG.judge(receipt("PASSED", phases=legacy))[1]
+    legacy["torch-training"] = {"exit": 1}
+    status, ok, why = AG.judge(receipt("PASSED", phases=legacy))
+    assert not ok and "torch-training" in why
 
 
 def test_enabled_follows_the_release_switch():
@@ -293,7 +307,7 @@ def test_cpu_column_records_the_adapter_refusal_as_its_expected_outcome():
            "adapters run on a GPU, and this install selected no GPU set (mojolearn: MOJOLEARN_VENDOR=cpu; ...)")
     rec = AG.cpu_refusal({"vendor": "cpu", "status": "FAILED", "ok": False, "why": why})
     assert (rec["status"], rec["ok"], rec["refused_why"]) == ("refused-by-design", True, why)
-    other = {"vendor": "cpu", "status": "FAILED", "ok": False, "why": "FAILED: torch-compile exit 1"}
+    other = {"vendor": "cpu", "status": "FAILED", "ok": False, "why": "FAILED: run-torch exit 1"}
     assert AG.cpu_refusal(other) is other
     gpu = {"vendor": "nvidia", "status": "FAILED", "ok": False, "why": why}
     assert AG.cpu_refusal(gpu) is gpu

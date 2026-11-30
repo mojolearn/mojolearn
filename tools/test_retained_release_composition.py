@@ -235,8 +235,8 @@ def test_adapter_closure_resolves_symlinked_temp_root_and_rejects_source_escape(
     root = tmp_path / 'source'
     files = {'adapters/native/c_api.mojo': 'from core.fixture import scalar\n',
              'core/fixture.mojo': 'comptime scalar = 1\n', 'adapters/max_ops/__init__.mojo': '',
-             'adapters/torch/registration.cpp': '#include "abi.h"\n', 'adapters/native/abi.h': '// API\n'}
-    files.update({p: '# fixture\n' for p in ('packaging/adapters/build.sh', 'packaging/adapters/fetch_torch.py',
+             'adapters/native/abi.h': '// API\n'}
+    files.update({p: '# fixture\n' for p in ('packaging/adapters/build.sh',
                  'packaging/adapters/manifest.py', 'packaging/adapters/pins.json')})
     for name, text in files.items():
         p = root / name

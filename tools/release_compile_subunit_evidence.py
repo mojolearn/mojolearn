@@ -10,9 +10,8 @@ producers are recognized, each bound to its own retained bytes:
                         compile-<vendor>/runtime        the staged .libs (MAX runtime
                                                         and the portable math helper)
                         compile-cpu/runtime             from the host leg (cuda/sm_89)
-                        compile-<vendor>/adapters/<arch> the native adapter library,
-                                                        Torch registration and MAX
-                                                        operation package
+                        compile-<vendor>/adapters/<arch> the native adapter library
+                                                        and MAX operation package
                       The PTX leg (cuda/sm_80) owns neither.
   apple-pack          a tools/apple_retained_groups.py pack directory (pack-proof.json,
                       launch.json, cache-provenance/): the unchanged Mac packer at
@@ -43,8 +42,8 @@ flags, target and source bytes at the producer's own tested revision:
   * adapters: the box-captured identity of every device binding of the set
     agrees with the requirement's invocation environment; the adapter manifest
     names the set, the revision and the source bytes; the recorded compiler
-    invocations carry the requirement's target/flags; the Torch build is the
-    pinned one; every shipped file equals the proof/manifest bytes.
+    invocations carry the requirement's target/flags; the framework
+    requirements are the pinned ones; every shipped file equals the proof/manifest bytes.
 
 Limitation (shared with the admitted device bindings): an identity's ``image``
 is the box-image pin read from the tested tree, not a capture of the image the
@@ -63,12 +62,15 @@ from release_ledger_admission import require, load, reference
 TOOL = "tools/release_compile_subunit_evidence.py"
 BASE_COVERAGE = "all selected native bindings and required enabled/disabled switches"
 RUNTIME_COVERAGE = [BASE_COVERAGE, "native-runtime-libraries"]
-ADAPTER_COVERAGE = [BASE_COVERAGE, "native-adapter-library", "torch-registration", "max-operation-package"]
+ADAPTER_COVERAGE = [BASE_COVERAGE, "native-adapter-library", "max-operation-package"]
 LINUX, MAC = "linux-64", "osx-arm64"
 SPEC_VENDOR = {"compile-nvidia": "cuda", "compile-amd": "hip"}
 HOST_LEG = ("cuda", "sm_89")  # owns the CPU column's shared runtime, as for host bindings
 PTX_ARCH = "sm_80"
-ADAPTER_FILES = {"native": "libmojolearn_adapter.so", "torch": "mojolearn_torch.so", "max": "mojolearn_ops.mojoc"}
+ADAPTER_FILES = {"native": "libmojolearn_adapter.so", "max": "mojolearn_ops.mojoc"}
+# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
+# registration's coverage ID (torch-registration), file, invocation and pinned-wheel check (_check_torch) went with
+# it; code recoverable at 1c4c1c3b4b. Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch.
 ADAPTER_SCHEMA = "mojolearn.adapters.v1"
 PORTABLE_MATH = "packaging/portable_math"
 HEX40 = re.compile(r"[0-9a-f]{40}")
@@ -178,7 +180,7 @@ def _check_invocations(manifest, flags, wanted_arch):
             "native adapter invocation differs")
     require("precompile" in commands["max"] and "adapters/max_ops" in commands["max"],
             "MAX operation package invocation differs")
-    require("adapters/torch/registration.cpp" in commands["torch"], "Torch registration invocation differs")
+    require("torch" not in commands, "a Torch registration invocation is recorded: it was removed on 2026-11-30")
     for key in flags:
         require(key in ("numeric_mode", "compile_jobs", "gpu_archs", "linux_cpu", "target_column", "package_byte_lm"),
                 "unrecognized adapter environment flag: " + key)
@@ -204,16 +206,8 @@ def _check_versions(manifest, toolchain):
             "adapter Mojo/MAX versions differ from the requirement toolchain")
 
 
-def _check_torch(manifest, pins, vendor):
-    pin = ((pins.get("torch") or {}).get("build") or {}).get(vendor) or {}
-    torch = manifest.get("torch") or {}
-    require(pin and manifest.get("torch_version_pin") == pin.get("version")
-            and torch.get("series") == pins["torch"].get("series") and torch.get("backend") == pin.get("backend")
-            and HEX64.fullmatch(str(torch.get("wheel_sha256")))
-            and (pin.get("wheel_sha256") is None or torch["wheel_sha256"] == pin["wheel_sha256"]),
-            "Torch build differs from the pinned build")
-    require(manifest.get("requirements") == dict(torch=pins["torch"].get("requirement"),
-                                                  max=(pins.get("max") or {}).get("requirement")),
+def _check_requirements(manifest, pins):
+    require(manifest.get("requirements") == dict(max=(pins.get("max") or {}).get("requirement")),
             "adapter framework requirements differ from the pins")
 
 
@@ -403,7 +397,7 @@ def _leg_check(requirement_id, wanted, facts, unit):
     _check_manifest(manifest, facts["source_revision"], facts["vendor"], arch, "linux")
     _check_invocations(manifest, environment["flags"], arch)
     _check_versions(manifest, environment["toolchain"])
-    _check_torch(manifest, json.loads(tree.text("packaging/adapters/pins.json")), facts["vendor"])
+    _check_requirements(manifest, json.loads(tree.text("packaging/adapters/pins.json")))
     _check_sources(tree, wanted, manifest["sources"], facts["compiled_sources"])
     return coverage_rows(wanted), list(facts["evidence"])
 
@@ -613,7 +607,7 @@ def _pack_check(requirement_id, wanted, facts, unit):
     _check_manifest(manifest, facts["source_revision"], "metal", "apple", "macos")
     _check_invocations(manifest, environment["flags"], "apple")
     _check_versions(manifest, environment["toolchain"])
-    _check_torch(manifest, json.loads(tree.text("packaging/adapters/pins.json")), "metal")
+    _check_requirements(manifest, json.loads(tree.text("packaging/adapters/pins.json")))
     # Each compiled group's key reproduced the whole tracked Mojo tree of the tested
     # revision in this run (_pack_groups), and the packer refuses a dirty tracked tree
     # before and after packing (apple_retained_groups.validate_admission). Derived

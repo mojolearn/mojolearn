@@ -163,29 +163,10 @@ def _worker_snapshot(root, request):
                     missing.append("unresolved adapter import: " + rel + ": " + module)
                 else:
                     todo += [str(p.relative_to(root)) for p in resolved]
-        import re
-        # Directory-level source additions are build inputs to the adapter
-        # bundle. This small compile unit is separate from every Python binding.
-        todo = [str(p.relative_to(root)) for p in (root / "adapters/torch").rglob("*")
-                if p.suffix in (".cpp", ".h", ".hpp")]
-        while todo:
-            rel = todo.pop()
-            if rel in paths:
-                continue
-            paths.add(rel)
-            path = root / rel
-            if not path.is_file():
-                missing.append("missing adapter C++ source: " + rel)
-                continue
-            for include in re.findall(r'^\s*#\s*include\s*"([^"\n]+)"', path.read_text(), re.M):
-                options = [path.parent / include, root / "adapters/native" / include]
-                found = next((p for p in options if p.is_file()), None)
-                if found is None:
-                    missing.append("unresolved adapter C++ include: " + include)
-                else:
-                    todo.append(str(found.resolve().relative_to(root)))
-        paths.update(["packaging/adapters/build.sh", "packaging/adapters/fetch_torch.py",
-                      "packaging/adapters/manifest.py", "packaging/adapters/pins.json"])
+        # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the C++
+        # registration's sources (adapters/torch, its includes) and fetch_torch.py are no adapter build input any
+        # more; code recoverable at 1c4c1c3b4b. Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch.
+        paths.update(["packaging/adapters/build.sh", "packaging/adapters/manifest.py", "packaging/adapters/pins.json"])
         hashes = {p: _file_hash(root, p) for p in sorted(paths)}
         missing += ["missing adapter build input: " + p for p, value in hashes.items() if value is None]
         builder_views = {}
@@ -1257,7 +1238,7 @@ def expand_catalog(root, revision, catalog, configuration=None, *, log_dir=None)
                     dict(unit=common, adapter_sources=adapter["sources"], environment=environment),
                     list(adapter["sources"]) + list(environment["builders"] or {}),
                     common_missing + adapter_missing + exemplar["unresolved"],
-                    ["native-adapter-library", "torch-registration", "max-operation-package"]))
+                    ["native-adapter-library", "max-operation-package"]))
             if not rows:
                 expanded.append(_unit(spec, "unresolved", dict(unit=common), [],
                                       ["no frozen binding registry entries"], spec["coverage"]))

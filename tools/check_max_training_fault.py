@@ -12,7 +12,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--library", type=Path, required=True)
     p.add_argument("--native-library", type=Path, required=True)
-    p.add_argument("--torch-results", type=Path, required=True)
+    p.add_argument("--torch-results", type=Path, default=None)
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
@@ -30,8 +30,8 @@ def main():
     report = {"complete": False, "build": build, "original": original_hashes}
     def command(package, output):
         return [sys.executable, str(root / "tools/check_max_training_adapters.py"), "--library", str(package),
-                "--native-library", str(a.native_library), "--torch-results", str(a.torch_results),
-                "--out", str(output), "--smoke"]
+                "--native-library", str(a.native_library), "--out", str(output), "--smoke"] + (
+                ["--torch-results", str(a.torch_results)] if a.torch_results is not None else [])
     if not build["exit_code"] and not build["timed_out"]:
         outcome = run(command(fault_package, a.out / "wrong"), a.out / "wrong.log", 180)
         result_path = a.out / "wrong/max-training-results.json"

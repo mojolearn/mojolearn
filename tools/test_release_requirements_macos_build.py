@@ -23,8 +23,7 @@ from release_requirements import RequirementsLedger, digest
 VERSION = '0.9.1'
 TOOLCHAIN = dict(platform='osx-arm64', packages=['max-26.5.0-release', 'mojo-1.0.0-release'])
 APPLE = dict(xcode='Xcode 26.6', sdk='26.5')
-PINS = {'schema': 'mojolearn.adapter-pins.v1', 'torch': {'requirement': 'torch>=2.13,<2.14', 'series': '2.13', 'build': {
-    'metal': {'version': '2.13.0', 'backend': 'mps', 'wheel_sha256': None}}},
+PINS = {'schema': 'mojolearn.adapter-pins.v1',
     'max': {'requirement': 'max==26.5.0', 'version': '26.5.0'}}
 DEVICE_FLAGS = dict(compile_jobs='1', gpu_archs=None, numeric_mode='identical', package_byte_lm='1')
 HOST_FLAGS = dict(DEVICE_FLAGS, target_column='cpu')
@@ -83,7 +82,6 @@ def repo(tmp_path):
     put(root / 'core/host_predict_threads.mojo', 'fn threads(): pass\n')
     put(root / 'x_linear/ops.mojo', 'fn ops(): pass\n')
     put(root / 'adapters/native/c_api.mojo', 'fn c_api(): pass\n')
-    put(root / 'adapters/torch/registration.cpp', 'int r;\n')
     put(root / 'packaging/adapters/pins.json', PINS)
     put(root / 'packaging/adapters/build.sh', 'mojo build adapters\n')
     put(root / 'packaging/macos/stage_dylibs.py', STAGE)
@@ -124,7 +122,7 @@ def side_commit(root, rel, text):
 
 
 def adapter_sources(root):
-    rels = ['adapters/native/c_api.mojo', 'adapters/torch/registration.cpp', 'packaging/adapters/build.sh',
+    rels = ['adapters/native/c_api.mojo', 'packaging/adapters/build.sh',
             'packaging/adapters/pins.json', 'x_linear/ops.mojo', 'core/host_predict_threads.mojo']
     return {rel: sha(root / rel) for rel in rels}
 
@@ -132,14 +130,11 @@ def adapter_sources(root):
 def adapter_manifest(root, revision, files, jobs='1'):
     native = ['pixi', 'run', 'mojo', 'build', '--emit', 'shared-lib', '-j', jobs, '-D', 'MOJOLEARN_NUMERIC_IDENTICAL=1',
               'adapters/native/c_api.mojo', '-o', '/out/libmojolearn_adapter.so']
-    pin = PINS['torch']['build']['metal']
     return dict(schema='mojolearn.adapters.v1', abi=1, vendor='metal', arch='apple', platform='macos',
                 source_commit=revision, numeric_mode='identical',
-                torch=dict(version=pin['version'], series='2.13', backend='mps', wheel_sha256='2' * 64),
-                torch_version_pin=pin['version'], max=dict(version='26.5.0'), mojo=dict(conda='1.0.0'),
-                requirements=dict(torch=PINS['torch']['requirement'], max=PINS['max']['requirement']),
-                commands=dict(native=native, max=['pixi', 'run', 'mojo', 'precompile', 'adapters/max_ops', '-o', 'x'],
-                              torch=['c++', 'adapters/torch/registration.cpp', '-o', 'y']),
+                max=dict(version='26.5.0'), mojo=dict(conda='1.0.0'),
+                requirements=dict(max=PINS['max']['requirement']),
+                commands=dict(native=native, max=['pixi', 'run', 'mojo', 'precompile', 'adapters/max_ops', '-o', 'x']),
                 sources={r: s for r, s in adapter_sources(root).items() if r.startswith(('adapters/', 'packaging/adapters/'))},
                 files={role: dict(name=name, sha256=hashlib.sha256(files[name]).hexdigest(), bytes=len(files[name]))
                        for role, name in sub.ADAPTER_FILES.items()})
@@ -186,7 +181,7 @@ def build(tmp_path, repo):
                     repo_path=str(repo),
                     local=dict(outputs=[f'python/mojolearn/{tier}/{stem}.so'], shell='sh', host_toolchain=APPLE))
 
-    adapter_files = {'libmojolearn_adapter.so': b'adapter', 'mojolearn_torch.so': b'torch', 'mojolearn_ops.mojoc': b'ops'}
+    adapter_files = {'libmojolearn_adapter.so': b'adapter', 'mojolearn_ops.mojoc': b'ops'}
 
     def write(outcome='miss+built-cached', fields=None, wheel_bytes=None, jobs='1', v2=False, origin=None,
               placement=True, named=True):

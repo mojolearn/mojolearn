@@ -54,18 +54,10 @@ def adapter_inputs(root):
             found = bincache.resolve(module, names, path, [root, root / 'bindings'])
             require(found is not None, 'unresolved adapter import: ' + module)
             todo.extend(found)
-    todo = [p for p in (root / 'adapters/torch').rglob('*') if p.suffix in ('.cpp', '.h', '.hpp')]
-    while todo:
-        path = todo.pop().resolve()
-        if path in seen:
-            continue
-        require(path.is_relative_to(root) and path.is_file(), 'missing or escaping adapter C++ source')
-        seen.add(path)
-        for include in re.findall(r'^\s*#\s*include\s*"([^"\n]+)"', path.read_text(), re.M):
-            found = next((p for p in (path.parent / include, root / 'adapters/native' / include) if p.is_file()), None)
-            require(found is not None, 'unresolved adapter C++ include: ' + include)
-            todo.append(found)
-    seen.update(root / name for name in ('packaging/adapters/build.sh', 'packaging/adapters/fetch_torch.py',
+    # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the C++
+    # registration (adapters/torch) and fetch_torch.py left the adapter inputs; code recoverable at 1c4c1c3b4b.
+    # Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+    seen.update(root / name for name in ('packaging/adapters/build.sh',
                                         'packaging/adapters/manifest.py', 'packaging/adapters/pins.json'))
     return {p.relative_to(root).as_posix(): hc.file_sha(p) for p in sorted(seen)}
 
@@ -277,7 +269,7 @@ def validate(proof, source_root=None):
         if proof.get('native_adapter_refresh') is not None:
             from release_macos_assembly import adapter_role_inputs
             require(proof['native_adapter_refresh']['frontend_inputs'] ==
-                    {role: adapter_role_inputs(root, role) for role in ('torch', 'max')},
+                    {role: adapter_role_inputs(root, role) for role in ('max',)},
                     'retained frontend closure differs')
         for source, captured in ((device, before), (host, hbefore)):
             original_revision = hc.decoded(source['proof'])['source_commit']

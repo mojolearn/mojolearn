@@ -43,14 +43,10 @@ command -v pixi >/dev/null
 command -v objdump >/dev/null
 command -v patchelf >/dev/null || { echo 'Prepare patchelf before the build campaign; implicit installation refused' >&2; exit 2; }
 # THE FRAMEWORK ADAPTERS (packaging/adapters/build.sh) build with every native
-# set: the Torch registration needs a C++20 compiler and the network (the
-# pinned torch wheel, packaging/adapters/fetch_torch.py). The PTX slot has none.
+# set. The PTX slot has none. (No C++ compiler or Torch wheel since the Torch
+# registration was removed with torch.ops.mojolearn.train on 2026-11-30.)
 ADAPTERS=${MOJOLEARN_RELEASE_ADAPTERS:-1}
 [[ "$ADAPTERS" =~ ^[01]$ ]] || { echo 'MOJOLEARN_RELEASE_ADAPTERS must be 0 or 1' >&2; exit 2; }
-if [[ "$ADAPTERS" = 1 && "$vendor:$arch" != cuda:sm_80 ]]; then
-    command -v "${CXX:-c++}" >/dev/null || {
-        echo "Prepare a C++20 compiler (${CXX:-c++}) for the framework adapters, or MOJOLEARN_RELEASE_ADAPTERS=0" >&2; exit 2; }
-fi
 export MOJOLEARN_RELEASE_ADAPTERS=$ADAPTERS
 [[ -x "$ROOT/.pixi/envs/default/bin/mojo" && -x "$ROOT/.pixi/envs/default/bin/python" ]] || {
     echo 'Prepare the locked Pixi default environment before this campaign' >&2; exit 2;

@@ -461,6 +461,14 @@ class AdaptersStep(unittest.TestCase):
         self.assertIn("rocm", amd[1])
         self.assertEqual(amd[2:], ["--extra-index-url", smoke.PYPI_SIMPLE])
 
+    def test_the_torch_extra_is_run_torch_only(self):
+        # torch.ops.mojolearn.train was removed (2026-11-30): the torch extra has no adapter module and runs on every
+        # side (run_torch needs no shipped adapter file); the removed module refuses by name in the import step
+        spec = smoke.ADAPTER_EXTRAS["torch"]
+        self.assertEqual((spec["modules"], spec["gpu_only"]), ((), False))
+        self.assertNotIn("test_framework_version_metadata.py", spec["tests"])
+        self.assertIn("removed", smoke.IMPORT_ENVIRONMENT["mojolearn.adapters.torch"][0])
+
     def test_sides(self):
         self.assertEqual(smoke.adapter_sides(False), [("cpu", {})])
         self.assertEqual(smoke.adapter_sides(True), [("gpu", {}), ("cpu", {"MOJOLEARN_VENDOR": "cpu"})])
@@ -472,7 +480,7 @@ class AdaptersStep(unittest.TestCase):
             (pkg / "adapters").mkdir(parents=True)
             (pkg / "__init__.py").write_text("__version__ = '0'\ndef vendor():\n    return 'cpu'\n")
             (pkg / "adapters" / "__init__.py").write_text("")
-            (pkg / "adapters" / "torch.py").write_text(
+            (pkg / "adapters" / "max.py").write_text(
                 f"raise ImportError('mojolearn: {smoke.CPU_ADAPTER_REFUSAL}, and this install selected no GPU set')\n")
             (pkg / "adapters" / "other.py").write_text("raise ImportError('mojolearn.adapters.other needs X.')\n")
             (pkg / "adapters" / "fine.py").write_text("")
@@ -480,7 +488,7 @@ class AdaptersStep(unittest.TestCase):
                                   cwd=td).returncode
 
     def test_cpu_import_expects_the_documented_refusal(self):
-        self.assertEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.torch", "cpu", True)), 0)
+        self.assertEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.max", "cpu", True)), 0)
         self.assertNotEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.other", "cpu", True)), 0)
         self.assertNotEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.fine", "cpu", True)), 0)
         self.assertEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.fine", "cpu", False)), 0)

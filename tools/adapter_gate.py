@@ -1,24 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 """The release gate's framework-adapter smoke against the INSTALLED wheel (test tooling, never product code).
 
-AGENTS.md "Framework adapters are the same API in another format" (Andrew, 2026-10-24): the Torch and MAX
-adapters are qualified by loading and running the shipped `_adapters/` files from the installed wheel on each
+AGENTS.md "Framework adapters are the same API in another format" (Andrew, 2026-10-24): run_torch and the
+MAX adapter are qualified by loading and running the shipped `_adapters/` files from the installed wheel on each
 vendor, and that smoke is part of the release gate. This module is the one place the gate runners take it from:
 tools/gate_smoke_box.py (gate-nvidia, gate-amd, ON the held box) and tools/release.py gate-apple (the Mac).
 
-    venv     a FRESH venv (never the gate's measurement venv: its torch is the opponents' pinned build, the
-             adapters are built against packaging/adapters/pins.json's) holding the gate's mojolearn wheels
+    venv     a FRESH venv (never the gate's measurement venv: its torch is the opponents' pinned build) holding
+             the gate's mojolearn wheels
     smoke    tools/adapter_wheel_smoke.py --install torch,max,anndata,medimage --require torch,max,anndata,mudata,medimage
              --device <vendor's device>:
              what `pip install "mojolearn[torch]"` / `[max]` installs (the installed wheel's own extras, on Linux
-             mojolearn-core's: torch with onnx and onnxscript, max), each holding the pin the shipped adapters.json
-             names (Torch from its index: PyPI for CUDA and Metal, the PyTorch ROCm 7.2 index for HIP), then the three whole-model phases torch-compile
-             (exported models through import_model(...).run_torch, bit for bit mojolearn.import_model's output),
-             torch-training and max-training (torch.ops.mojolearn.train and MAX mojolearn_train/_resume, bit for bit
-             mojolearn.Sequential's fit) on that device, and the front-ends' phases anndata, mudata and medimage
+             mojolearn-core's: torch with onnx and onnxscript, max; MAX holding the pin the shipped adapters.json
+             names; Torch from the PyTorch ROCm 7.2 index on HIP), then the two whole-model phases run-torch
+             (exported models through import_model(...).run_torch, bit for bit mojolearn.import_model's output)
+             and max-training (MAX mojolearn_train/_resume, bit for bit mojolearn.Sequential's fit) on that device, and the front-ends' phases anndata, mudata and medimage
              (FRONTENDS_INSTALL, FRONTENDS_REQUIRE: their extras installed, each phase required). No per-operation phase: the per-op surfaces were removed
              on 2026-10-24 (AGENTS.md "Framework adapters are the same API in another format").
-    judge    ONLY a PASSED receipt with all three phases exit 0 passes. NO_FRAMEWORK is a FAILURE here (the
+    judge    ONLY a PASSED receipt with every phase of PHASES exit 0 passes. NO_FRAMEWORK is a FAILURE here (the
              frameworks must install and every phase must run), as is FAILED or a missing receipt.
 
 MOJOLEARN_RELEASE_ADAPTERS=0 turns it off, the same switch that drops the adapters from the legs and the pack.
@@ -35,13 +34,18 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FRAMEWORKS = "torch,max"
-PHASES = ("torch-compile", "torch-training", "max-training")
+PHASES = ("run-torch", "max-training")
+# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the torch-training
+# phase went with it and torch-compile (which only ever ran import_model(...).run_torch) is named run-torch; a
+# receipt from before then names the old phases and is judged on them (LEGACY_PHASES). Code recoverable at
+# 1c4c1c3b4b. Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+LEGACY_PHASES = ("torch-compile", "torch-training", "max-training")
 #: THE FRONT-ENDS (lane adapter-smoke-1, 2026-11-30): the AnnData, MuData and medical image front-ends ship in every
 #: wheel and are qualified like the framework adapters, from the installed wheel on each vendor with their extras
 #: (`[anndata]` installs anndata and mudata, `[medimage]` nibabel and pydicom). The smoke installs and requires them
 #: beside the frameworks, so a front-end that does not install or whose check fails makes the receipt FAILED (the
-#: judge passes only PASSED). PHASES, the receipt's recorded phase set, is unchanged: the front-ends' phases are in
-#: the receipt's own `phases` and `frontends`.
+#: judge passes only PASSED). PHASES, the receipt's recorded phase set, holds the frameworks' phases only: the
+#: front-ends' phases are in the receipt's own `phases` and `frontends`.
 FRONTENDS_INSTALL = "anndata,medimage"
 FRONTENDS_REQUIRE = "anndata,mudata,medimage"
 #: the device string each vendor's framework build uses (torch-ROCm keeps the cuda device type)
@@ -51,9 +55,12 @@ DEVICE = {"nvidia": "cuda:0", "amd": "cuda:0", "apple": "mps",
           # so the CPU checks job records that refusal as its expected outcome (cpu_refusal below)
           "cpu": "cpu"}
 RECEIPT = "adapter-smoke.json"
+#: the index torch installs from per vendor (tools/adapter_wheel_smoke.py --torch-index): the ROCm build on AMD, as the
+#: install guide says; PyPI elsewhere. It came from the Torch registration's adapters.json until that was removed.
+TORCH_INDEX = {"amd": "https://download.pytorch.org/whl/rocm7.2"}
 #: the smoke's bounds the gate passes (tools/adapter_wheel_smoke.py): each install-<framework> phase 2400 s (the
 #: torch download was killed at 900 s on a pod whose PyPI route ran at 160 kB/s, 0.8.66 run i, 2026-11-08), each
-#: compile/training phase 900 s
+#: run-torch/training phase 900 s
 INSTALL_SECONDS = 2400
 PHASE_SECONDS = 900
 
@@ -128,7 +135,8 @@ def smoke_command(vendor, venv, out, runner_python=None):
     return [str(runner_python or sys.executable), str(HERE / "adapter_wheel_smoke.py"), "--python", venv_python(venv),
             "--out", str(out), "--device", DEVICE[vendor], "--install", FRAMEWORKS + "," + FRONTENDS_INSTALL,
             "--require", FRAMEWORKS + "," + FRONTENDS_REQUIRE,
-            "--seconds", str(PHASE_SECONDS), "--install-seconds", str(INSTALL_SECONDS)]
+            "--seconds", str(PHASE_SECONDS), "--install-seconds", str(INSTALL_SECONDS)] + (
+            ["--torch-index", TORCH_INDEX[vendor]] if vendor in TORCH_INDEX else [])
 
 
 def judge(receipt):
@@ -146,10 +154,18 @@ def judge(receipt):
     if status != "PASSED":
         return status, False, "%s: %s" % (status, "; ".join(map(str, doc.get("problems") or [])) or "no problems listed")
     phases = doc.get("phases") or {}
-    missing = [p for p in PHASES if (phases.get(p) or {}).get("exit") != 0]
+    wanted = receipt_phases(doc)
+    missing = [p for p in wanted if (phases.get(p) or {}).get("exit") != 0]
     if missing:
         return status, False, "PASSED receipt without every phase passing: " + ", ".join(missing)
-    return status, True, "PASSED (%s)" % ", ".join(PHASES)
+    return status, True, "PASSED (%s)" % ", ".join(wanted)
+
+
+def receipt_phases(doc):
+    """The phase set a receipt is judged on: LEGACY_PHASES for a receipt written before 2026-11-30 (it names
+    torch-compile and no run-torch), else PHASES. Old receipts stay readable; a new run always writes PHASES."""
+    phases = doc.get("phases") or {}
+    return LEGACY_PHASES if "torch-compile" in phases and "run-torch" not in phases else PHASES
 
 
 #: the product's refusal of the framework adapters on a CPU-only install (MOJOLEARN_VENDOR=cpu)

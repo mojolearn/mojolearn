@@ -57,7 +57,9 @@ def validate(refresh, before, current, compiler, leg, original_adapters):
             'original manifest differs')
     require(command_flags(old['commands']['native']) == command_flags(refresh['command']), 'native flags differ')
     require(new['commands']['native'] == refresh['command'], 'new manifest command differs')
-    for role in ('torch', 'max'):
+    # the retained frontends: every non-native role of the original manifest (mojolearn_torch.so only in a manifest
+    # from before torch.ops.mojolearn.train was removed, 2026-11-30)
+    for role in [r for r in old['files'] if r != 'native']:
         require(new['files'][role] == old['files'][role], 'retained frontend bytes differ')
     expected = copy.deepcopy(old)
     expected.update(source_commit=new['source_commit'], source_commit_scope=new['source_commit_scope'],
@@ -94,7 +96,7 @@ def prepare(build_dir, device_set, source_root, compiler, output, staging_comman
             require(archive.extractfile(name).read() == (root / name).read_bytes(), 'build dependency/recipe changed')
     original_path = device_set / '_adapters/adapters.json'
     old = json.loads(original_path.read_text())
-    inputs = {role: ma.adapter_role_inputs(root, role) for role in ('torch', 'max')}
+    inputs = {role: ma.adapter_role_inputs(root, role) for role in ('max',)}
     for role, values in inputs.items():
         for name, value in values.items():
             raw = subprocess.check_output(['git', '-C', str(root), 'show', old['source_commit'] + ':' + name])
@@ -115,7 +117,7 @@ def prepare(build_dir, device_set, source_root, compiler, output, staging_comman
                sources=sources, artifact_origins={
                    'native': dict(action='separate-native-build', source_commit=summary['source_commit'], sha256=summary['sha256']),
                    **{role: dict(action='retained-original-build', source_commit=old['source_commit'],
-                                 sha256=old['files'][role]['sha256']) for role in ('torch', 'max')}})
+                                 sha256=old['files'][role]['sha256']) for role in old['files'] if role != 'native'}})
     new['commands']['native'] = command
     new['files']['native'] = dict(name=staged.name, bytes=staged.stat().st_size, sha256=hc.file_sha(staged))
     new['unstaged']['native'] = dict(name=staged.name, bytes=native.stat().st_size, sha256=hc.file_sha(native))

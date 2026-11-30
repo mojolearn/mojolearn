@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Process-group-bounded runner shared by the adapter fault controls (check_training_adapter_faults.py,
-check_max_training_fault.py). The per-operation fault controls that lived here (wrong-operation, stall on
+"""Process-group-bounded runner of the adapter fault control (check_max_training_fault.py; the Torch training
+controls, check_training_adapter_faults.py, were removed with torch.ops.mojolearn.train on 2026-11-30). The per-operation fault controls that lived here (wrong-operation, stall on
 torch.ops.mojolearn.operation) were removed with the per-op surfaces on 2026-10-24 (docs/TOMBSTONES.md)."""
 import hashlib
 import json

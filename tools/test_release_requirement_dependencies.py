@@ -27,7 +27,7 @@ def snapshot():
     return dict(revision="b" * 40, bindings=[binding("one", "one-bytes"), binding("two", "two-bytes")],
         runtime=dict(identity={"runtime": "pinned"}, unresolved=None),
         toolchains={"linux-64": {"packages": ["mojo-pin"]}},
-        adapters=dict(sources={"adapters/torch/registration.cpp": "cpp-bytes"}, unresolved=[]),
+        adapters=dict(sources={"adapters/native/c_api.mojo": "mojo-bytes"}, unresolved=[]),
         lanes={"one": dict(sources={"core/shared.mojo": "shared", "python/mojolearn/one.py": "wrapper-one"},
                            bindings=["one"], precision_limitations=[]),
                "two": dict(sources={"core/shared.mojo": "shared", "python/mojolearn/two.py": "wrapper-two"},
@@ -66,8 +66,8 @@ class Dependencies(unittest.TestCase):
         self.assertEqual(len(rows), 6)  # two native bindings, runtime, adapters, two lanes
         self.assertTrue(all(not r["inherit_source_inputs"] and not r["source_inputs"] for r in rows))
         self.assertTrue(all(not r["configuration"] for r in rows))
-        cpp = next(r for r in rows if "/adapters/" in r["id"])
-        self.assertIn("adapters/torch/registration.cpp", cpp["resolved_inputs"]["adapter_sources"])
+        adapter = next(r for r in rows if "/adapters/" in r["id"])
+        self.assertIn("adapters/native/c_api.mojo", adapter["resolved_inputs"]["adapter_sources"])
 
     def test_selected_flags_change_only_affected_compile_and_identity_units(self):
         key = snapshot()["bindings"][0]["key"]

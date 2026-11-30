@@ -3,8 +3,8 @@
 fixtures faked; no torch, MAX, GPU or wheel).
 
 The device-comparison helpers of tools/check_native_adapters.py and the per-op MAX checker
-tools/check_max_native_adapters.py were removed by 5034860934 (the torch phase now checks the whole-model
-torch.compile backend); their tests went with them. tools/test_adapter_wheel_smoke.py and
+tools/check_max_native_adapters.py were removed by 5034860934; their tests went with them. tools/check_native_adapters.py
+is the run-torch phase (import_model(...).run_torch) since torch.ops.mojolearn.train was removed (2026-11-30). tools/test_adapter_wheel_smoke.py and
 tools/test_adapter_surfaces.py assert the per-op checker stays gone."""
 import importlib.util
 import json
@@ -69,7 +69,7 @@ def training_child(corrupt_slot=None):
 
 def training_args(tmp_path):
     return ["--library", str(tmp_path / "ops.mojoc"), "--native-library", str(tmp_path / "lib.dylib"),
-            "--torch-results", str(tmp_path / "tt"), "--out", str(tmp_path / "out"), "--smoke"]
+            "--out", str(tmp_path / "out"), "--smoke"]
 
 
 def test_max_training_hands_the_api_inputs_to_a_max_child(tmp_path, monkeypatch, fake_fixtures):
@@ -80,6 +80,16 @@ def test_max_training_hands_the_api_inputs_to_a_max_child(tmp_path, monkeypatch,
     assert argv[0] == sys.executable and argv[2] == "--max-side" and argv[-1] == "--smoke"
     report = json.loads((tmp_path / "out" / "max-training-results.json").read_text())
     assert report["complete"] and any(c.startswith("python_api: Sequential.fit") for c in report["checks"])
+    assert "--torch-results" not in argv
+
+
+def test_max_training_passes_retained_torch_results_on(tmp_path, monkeypatch, fake_fixtures):
+    # optional since torch.ops.mojolearn.train was removed: an older run's retained outputs are still compared
+    calls = []
+    monkeypatch.setattr(MAXT.subprocess, "run", fake_run(calls, training_child()))
+    assert MAXT.main(training_args(tmp_path)[:-1] + ["--torch-results", str(tmp_path / "tt"), "--smoke"]) == 0
+    (argv,) = calls
+    assert argv[argv.index("--torch-results") + 1] == str(tmp_path / "tt") and argv[-1] == "--smoke"
 
 
 def test_max_training_reports_the_slot_and_words(tmp_path, monkeypatch, fake_fixtures):

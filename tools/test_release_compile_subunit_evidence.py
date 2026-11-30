@@ -28,9 +28,7 @@ MAC_TOOLCHAIN = dict(platform='osx-arm64', packages=['max-26.5.0-release', 'mojo
 APPLE = dict(xcode='Xcode 26.6', sdk='26.5')
 COMPILER = 'e' * 64
 IMAGE = 'rocm/dev@sha256:' + 'f' * 64
-PINS = {'schema': 'mojolearn.adapter-pins.v1', 'torch': {'requirement': 'torch>=2.13,<2.14', 'series': '2.13', 'build': {
-    'hip': {'version': '2.13.0+rocm7.2', 'backend': 'rocm', 'wheel_sha256': '1' * 64},
-    'metal': {'version': '2.13.0', 'backend': 'mps', 'wheel_sha256': None}}},
+PINS = {'schema': 'mojolearn.adapter-pins.v1',
     'max': {'requirement': 'max==26.5.0', 'version': '26.5.0'}}
 LEG_FLAGS = dict(compile_jobs='8', gpu_archs='gfx942', linux_cpu='x86-64-v3', numeric_mode='identical',
                  package_byte_lm='1', target_column='amd')
@@ -68,7 +66,6 @@ def repo(tmp_path):
     put(root / 'packaging/adapters/pins.json', PINS)
     put(root / 'packaging/adapters/build.sh', 'mojo build adapters\n')
     put(root / 'adapters/native/c_api.mojo', 'fn c_api(): pass\n')
-    put(root / 'adapters/torch/registration.cpp', 'int r;\n')
     put(root / 'x_linear/ops.mojo', 'fn ops(): pass\n')
     # Reached from adapters/native/c_api.mojo by import, outside adapters/ and every device
     # closure (the real 0.8.57 pack shape: core/host_predict_threads.mojo, sequence/*.mojo).
@@ -100,7 +97,7 @@ def row(revision, rid, inputs, coverage, sources=()):
 
 
 def adapter_sources(root):
-    rels = ['adapters/native/c_api.mojo', 'adapters/torch/registration.cpp', 'packaging/adapters/build.sh',
+    rels = ['adapters/native/c_api.mojo', 'packaging/adapters/build.sh',
             'packaging/adapters/pins.json', 'x_linear/ops.mojo']
     return {rel: sha(root / rel) for rel in rels}
 
@@ -113,15 +110,11 @@ def adapter_manifest(root, revision, vendor, arch, platform, files, flags, abi_d
     if flags.get('target_column'):
         native += ['-D', 'MOJOLEARN_COLUMN_' + flags['target_column'].upper()]
     native += ['adapters/native/c_api.mojo', '-o', '/out/libmojolearn_adapter.so']
-    pin = PINS['torch']['build'][vendor]
     return dict(schema='mojolearn.adapters.v1', abi=1, vendor=vendor, arch=arch, platform=platform,
                 source_commit=revision, numeric_mode='identical',
-                torch=dict(version=pin['version'], series='2.13', backend=pin['backend'], wheel_sha256=pin['wheel_sha256'] or '2' * 64),
-                torch_version_pin=pin['version'], torch_version_built=pin['version'],
                 max=dict(version='26.5.0'), mojo=dict(version='Mojo 1.0.0', conda='1.0.0'),
-                requirements=dict(torch=PINS['torch']['requirement'], max=PINS['max']['requirement']),
-                commands=dict(native=native, max=['pixi', 'run', 'mojo', 'precompile', 'adapters/max_ops', '-o', 'x'],
-                              torch=['c++', 'adapters/torch/registration.cpp', '-o', 'y']),
+                requirements=dict(max=PINS['max']['requirement']),
+                commands=dict(native=native, max=['pixi', 'run', 'mojo', 'precompile', 'adapters/max_ops', '-o', 'x']),
                 sources={r: s for r, s in adapter_sources(root).items() if r.startswith(('adapters/', 'packaging/adapters/'))},
                 files={role: dict(name=name, sha256=hashlib.sha256(files[name]).hexdigest(), bytes=len(files[name]))
                        for role, name in sub.ADAPTER_FILES.items()})
@@ -140,7 +133,7 @@ def leg(tmp_path, repo):
     device = dict(target='linux-64', vendor='hip', arch='gfx942', tier='identical', name='_mojolearn', toolchain=LINUX_TOOLCHAIN,
                   flags=LEG_FLAGS, image=IMAGE, closure=dict(scope='closure', digest='0' * 64))
     host = dict(device, vendor='host', arch='', tier='host', name='_mojolearn_core_host', image=dict(cuda='a', hip=IMAGE))
-    inventory = [[rel, sha(repo / rel)] for rel in ('adapters/native/c_api.mojo', 'adapters/torch/registration.cpp',
+    inventory = [[rel, sha(repo / rel)] for rel in ('adapters/native/c_api.mojo',
                  'bindings/native.mojo', 'x_linear/ops.mojo', 'packaging/adapters/build.sh', 'packaging/adapters/pins.json')]
     put(build / 'source-inventory.json', inventory)
     capture = put(build / 'compile-inputs.json', dict(
@@ -152,7 +145,7 @@ def leg(tmp_path, repo):
     libs = {'libAsyncRTMojoBindings.so': b'runtime bytes', 'libMojolearnMath.so': b'math bytes'}
     for name, data in libs.items():
         put(set_root / '.libs' / name, data)
-    files = {'libmojolearn_adapter.so': b'adapter', 'mojolearn_torch.so': b'torch', 'mojolearn_ops.mojoc': b'ops'}
+    files = {'libmojolearn_adapter.so': b'adapter', 'mojolearn_ops.mojoc': b'ops'}
     for name, data in files.items():
         put(set_root / '_adapters' / name, data)
     manifest = adapter_manifest(repo, revision, 'hip', 'gfx942', 'linux', files, LEG_FLAGS)
@@ -246,11 +239,11 @@ def test_leg_changed_bytes_dirty_tooling_and_ptx_leg_are_refused(tmp_path, repo,
     with pytest.raises(ValueError, match='staged runtime library differs'):
         admission.prepare('linux-release-leg', repo, ledger.path, tmp_path / 'a', dict(leg=leg['dir']))
     lib.write_bytes(b'runtime bytes')
-    adapter = leg['set_root'] / '_adapters/mojolearn_torch.so'
+    adapter = leg['set_root'] / '_adapters/mojolearn_ops.mojoc'
     adapter.write_bytes(b'other')
     with pytest.raises(ValueError, match='shipped adapter bytes'):
         admission.prepare('linux-release-leg', repo, ledger.path, tmp_path / 'b', dict(leg=leg['dir']))
-    adapter.write_bytes(b'torch')
+    adapter.write_bytes(b'ops')
     launch_path = leg['legs'] / 'hip-gfx942.provenance.json'
     launch = json.loads(launch_path.read_text())
     put(launch_path, dict(launch, tooling_dirty=['tools/x.py']))
@@ -318,7 +311,7 @@ def pack(tmp_path, repo):
                     local=dict(host_toolchain=APPLE, outputs=list(outputs)),
                     source=source or sub._tree_digest(tree, 'bindings/merged_build.sh'))
 
-    files = {'libmojolearn_adapter.so': b'adapter', 'mojolearn_torch.so': b'torch', 'mojolearn_ops.mojoc': b'ops'}
+    files = {'libmojolearn_adapter.so': b'adapter', 'mojolearn_ops.mojoc': b'ops'}
 
     def write(fields=None, outcome='miss+built-cached', mac_flags=MAC_FLAGS):
         fields = fields or key_fields()

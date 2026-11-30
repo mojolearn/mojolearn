@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # External qualification controller for an owned rented GPU; never product code.
+# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
+# registration build, training, host-staging and fault phases went with it; run_torch is the torch phase now.
+# Code recoverable at 1c4c1c3b4b. Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch.
 set -euo pipefail
 out=${1:?absolute retained result directory}
 python=${2:?test venv python}
@@ -17,14 +20,7 @@ phase() {
   echo "$name: exit $rc"
   return "$rc"
 }
-phase torch 600 "$python" tools/check_native_adapters.py --out "$out/native"
+phase run-torch 600 "$python" tools/check_native_adapters.py --out "$out/run-torch"
 phase training-abi 120 "$python" tools/check_training_adapter_abi.py --native-library "$out/native/libmojolearn_adapter.so" --out "$out/training-abi"
-phase training 600 "$python" tools/check_native_training_adapters.py --extension "$out/native/mojolearn_torch.so" --out "$out/training"
-mkdir -p "$out/host-staging"
-cp "$out/native/libmojolearn_adapter.so" "$out/host-staging/"
-phase staging-build-test 600 "$python" tools/check_native_adapters.py --out "$out/host-staging" --host-staging
-phase staging-training 600 "$python" tools/check_native_training_adapters.py --extension "$out/host-staging/mojolearn_torch.so" --out "$out/staging-training" --reference "$out/training"
-phase max-training 600 pixi run python tools/check_max_training_adapters.py --library "$out/mojolearn_ops.mojoc" --native-library "$out/native/libmojolearn_adapter.so" --torch-results "$out/training" --out "$out/max-training"
-phase training-faults 600 "$python" tools/check_training_adapter_faults.py --qualified-out "$out/native" --out "$out/training-faults"
-phase staging-training-faults 600 "$python" tools/check_training_adapter_faults.py --qualified-out "$out/host-staging" --out "$out/staging-training-faults" --host-staging
-phase max-training-fault 600 pixi run python tools/check_max_training_fault.py --library "$out/mojolearn_ops.mojoc" --native-library "$out/native/libmojolearn_adapter.so" --torch-results "$out/training" --out "$out/max-training-fault"
+phase max-training 600 pixi run python tools/check_max_training_adapters.py --library "$out/mojolearn_ops.mojoc" --native-library "$out/native/libmojolearn_adapter.so" --out "$out/max-training"
+phase max-training-fault 600 pixi run python tools/check_max_training_fault.py --library "$out/mojolearn_ops.mojoc" --native-library "$out/native/libmojolearn_adapter.so" --out "$out/max-training-fault"

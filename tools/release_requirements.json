@@ -384,7 +384,6 @@
       "scope": "Installed candidate whole-model adapters on apple",
       "coverage": [
         "torch-inference",
-        "torch-training",
         "max-train"
       ],
       "source_inputs": {
@@ -408,7 +407,6 @@
       "scope": "Installed candidate whole-model adapters on nvidia",
       "coverage": [
         "torch-inference",
-        "torch-training",
         "max-train"
       ],
       "source_inputs": {
@@ -432,7 +430,6 @@
       "scope": "Installed candidate whole-model adapters on amd",
       "coverage": [
         "torch-inference",
-        "torch-training",
         "max-train"
       ],
       "source_inputs": {

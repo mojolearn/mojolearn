@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""External MAX whole-training checks against independent SGD and retained Torch results.
+"""External MAX whole-training checks against independent SGD and mojolearn.Sequential's fit.
 
 TWO PROCESSES, ON PURPOSE. The 0.8.56 Apple gate aborted in AsyncRT CPU-device initialization, including
 after splitting MAX from mojolearn. Isolation avoids mixing the test oracles' runtime imports; it is not
@@ -12,6 +12,10 @@ a runtime repair. Persist the current stage before entering MAX so a native abor
             mojolearn. Runs every training case (Torch exact, resume exact, analytic SGD) and the python_api
             input, writing OUT/max-side/python_api.npz and OUT/max-side/max-side.json (checks, failures).
 Writes OUT/max-training-results.json; exit 0 only when the child exited 0 and completed and the bytes match.
+
+--torch-results is optional: retained outputs of the removed torch.ops.mojolearn.train (docs/TOMBSTONES.md) to
+compare with, from a run made before 2026-11-30. Without it each case is held to the analytic oracle
+(analytic_sgd), to its own resume and repeat, and the python_api case to Sequential.fit.
 """
 import argparse
 import json
@@ -98,8 +102,9 @@ def max_side(args):
             arrays, program, options, scalars = fixture(name)
             actual = run(name, arrays, program, options, scalars)
             np.savez(out / (name + ".npz"), **{f"output_{i}": v for i, v in enumerate(actual)})
-            with np.load(args.torch_results / (name + ".npz")) as saved:
-                identical(actual, [saved[f"output_{i}"] for i in range(5)])
+            if args.torch_results is not None:
+                with np.load(args.torch_results / (name + ".npz")) as saved:
+                    identical(actual, [saved[f"output_{i}"] for i in range(5)])
             if name == "analytic_sgd":
                 analytic(actual)
             else:
@@ -109,7 +114,8 @@ def max_side(args):
                 resumed = run(name + "_resume", arrays[:2] + first, program, half, scalars)
                 identical(resumed, actual)
                 report["checks"].append(name + ": resume exact")
-            report["checks"].append(name + ": compile, execute, repeat, input ownership, Torch exact")
+            report["checks"].append(name + ": compile, execute, repeat, input ownership"
+                                    + (", Torch exact" if args.torch_results is not None else ""))
         # The Python API case's inputs, written by the parent (which fitted mojolearn.Sequential); the parent
         # compares these outputs with the API's. Program, options and scalars are kept as the exact strings the
         # parent's values print as, so the op receives what it would have in one process.
@@ -130,8 +136,9 @@ def max_side(args):
 
 def child_command(args, side):
     cmd = [sys.executable, str(Path(__file__).resolve()), "--max-side", "--library", str(args.library),
-           "--native-library", str(args.native_library), "--torch-results", str(args.torch_results),
-           "--out", str(side)]
+           "--native-library", str(args.native_library), "--out", str(side)]
+    if args.torch_results is not None:
+        cmd += ["--torch-results", str(args.torch_results)]
     return cmd + (["--smoke"] if args.smoke else [])
 
 
@@ -139,7 +146,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--library", type=Path, required=True)
     parser.add_argument("--native-library", type=Path, required=True)
-    parser.add_argument("--torch-results", type=Path, required=True)
+    parser.add_argument("--torch-results", type=Path, default=None)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--max-side", action="store_true", help="internal: the MAX-only child process")

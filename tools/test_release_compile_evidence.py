@@ -50,9 +50,9 @@ def fixture(root, kind="binding"):
         inputs.update(adapter_sources=dict(inventory), environment={k: binding[k] for k in
                       ("target", "vendor", "arch", "toolchain", "flags")})
         inputs["environment"]["builders"] = {"build.sh": "e" * 64}
-        coverage = [compile_evidence.BASE_COVERAGE, "native-adapter-library", "torch-registration", "max-operation-package"]
+        coverage = [compile_evidence.BASE_COVERAGE, "native-adapter-library", "max-operation-package"]
         directory = set_root / "_adapters"; directory.mkdir()
-        roles = dict(native="libmojolearn_adapter.so", torch="mojolearn_torch.so", max="mojolearn_ops.mojoc")
+        roles = dict(native="libmojolearn_adapter.so", max="mojolearn_ops.mojoc")
         members, rows = {}, {}
         for role, name in roles.items():
             path = directory / name; path.write_bytes(("inert " + role).encode())
@@ -60,7 +60,6 @@ def fixture(root, kind="binding"):
             rows[role] = dict(name=name, sha256=members[name], bytes=path.stat().st_size)
         write(directory / "adapters.json", dict(schema="mojolearn.adapters.v1", abi=1, vendor="cuda", arch="sm_89",
               platform="linux", numeric_mode="identical", source_commit=source, sources=dict(inventory), files=rows,
-              torch=dict(series="2.13", backend="cuda", wheel_sha256="e" * 64, cxx11_abi=1),
               max=dict(version="26.5.0"), commands={"native": ["mojo", "build"]}))
         members["adapters.json"] = compile_evidence.reference(directory / "adapters.json")["sha256"]
         adapters["mojolearn/cuda/sm_89/_adapters"] = dict(files=members, manifest_sha256=members["adapters.json"])
