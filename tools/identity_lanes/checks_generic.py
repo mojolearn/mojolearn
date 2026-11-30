@@ -148,7 +148,13 @@ def _checks_generic_recipe(name, Xp, ycp, yrp):
         "IsotonicRegression": lambda: {"fit": (np.ascontiguousarray(Xp[:, :1]), yrp)},
         "MultiOutputRegressor": lambda: {"fit": (Xp, series2())},
         "MultiOutputClassifier": lambda: {"fit": (Xp, np.ascontiguousarray(np.stack([ycp, ycp[::-1]], axis=1)))},
-        "RegressOut": lambda: {"fit": (Xp, np.ascontiguousarray(yrp[:, None]))},
+        # "answer_needs" (lane smoke3-lanes-tests, 2026-11-30): RegressOut.transform(X, y=None) needs the covariates
+        # of the rows it answers as y (bindings/prep_scprep_native_door.mojo refuses without them, rightly), and
+        # `check` hands its method the rows only; this recipe made the fit succeed, so check then raised on both
+        # sides (verify smoke of 4ee0bc99c7, L40S and Apple). Grepping every public transform / predict that takes
+        # more than X: the others (PLS transform's y and Y, the recurrent predict's lengths, return_std) are optional
+        # by meaning; RegressOut is the only one whose second argument is required with a None default.
+        "RegressOut": lambda: {"fit": (Xp, np.ascontiguousarray(yrp[:, None])), "answer_needs": ("y",)},
         "DiffusionMap": lambda: {"fit": (affinity(),)},
         "Louvain": lambda: {"fit": (affinity(),)},
         "Leiden": lambda: {"fit": (affinity(),)},
@@ -404,6 +410,10 @@ def _checks_generic_run(ml, X, yc, yr, group):
             # both sides by construction (verify smoke 681314a2cc check-generic-cluster refused on it).
             why = (f"its {method} also requires "
                    f"{', '.join(_checks_generic_required(getattr(type(est), method))[1:])}, which check does not pass")
+        elif est is not None and recipe.get("answer_needs"):
+            # the same fact for a method whose extra argument has a None default but is required by meaning (the
+            # recipe's "answer_needs"): static, the same on both sides by construction
+            why = f"its {method} also requires {', '.join(recipe['answer_needs'])}, which check does not pass"
         elif est is not None:
             own = _checks_generic_bound_ensemble(est, group)
             try:

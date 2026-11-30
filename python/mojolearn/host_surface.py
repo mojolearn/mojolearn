@@ -5426,7 +5426,9 @@ PUBLIC_PENDING_LANES = {
     # since the last release that no lane reached
     # (plan VERIFY_COVERAGE_20261021 (git history)); no release record yet.
     "gp-lml-theta": "unwatched",
-    "cross-vendor-fold": "unwatched",
+    # lane smoke3-lanes-tests (2026-11-30): was "unwatched"; arms-all-api-2 added its `state` part
+    # (tools/identity_break.py LANE_REVISIONS "state-hash-20261130-1"), so the shipped cells describe old bytes
+    "cross-vendor-fold": "stale reference",
     "transformer-decode-load-state": "unwatched",
     "scaler-fit-transform": "unwatched",
     "safetensors-widen-f16": "unwatched",
@@ -5525,6 +5527,37 @@ PUBLIC_PENDING_LANES = {
     # the shipped table's cells are at "norms-near-one-1". Leaves this dict when
     # the release record regenerates the table at the new revision.
     "mamba3": "stale reference",
+    # lane smoke3-lanes-tests (2026-11-30): verify-light-1 and verify-strength-1 (2026-11-28) moved these lanes'
+    # fixtures (tools/identity_break.py LANE_REVISIONS "verify-light-20261128-2", "steps-1-verify-light-20261128-2",
+    # "verify-strength-20261128-1") after the shipped table was admitted; test_host_surface
+    # test_public_reference_lanes_are_derived_and_every_pending_reason_is_true named them (verify smoke of
+    # 4ee0bc99c7, L40S and Apple). Each leaves this dict when the release record regenerates the table.
+    "byte-lm-resident": "stale reference",
+    "cross-val": "stale reference",
+    "gbdt-adapter-score-weighted": "stale reference",
+    "gbdt-categorical-ctr-tables": "stale reference",
+    "gbdt-lossguide-newtoncosine": "stale reference",
+    "gbdt-parametric-losses": "stale reference",
+    "mamba1-int8w": "stale reference",
+    "mamba2-bf16w": "stale reference",
+    "mamba2-dtlimit": "stale reference",
+    "samba": "stale reference",
+    "samba-untied-dropout-accum": "stale reference",
+    "transformer-bf16w": "stale reference",
+    "transformer-window": "stale reference",
+    "x-ann-tsne-pca": "stale reference",
+    "x-cluster-agglo-connectivity": "stale reference",
+    "x-cluster-bgmm-covtypes": "stale reference",
+    "x-cluster-gmm-options": "stale reference",
+    "x-decomp-dict-learning": "stale reference",
+    "x-decomp-factor-analysis": "stale reference",
+    "x-decomp-fastica": "stale reference",
+    "x-decomp-pca-randomized": "stale reference",
+    "x-decomp-pls": "stale reference",
+    "x-decomp-robust-cov": "stale reference",
+    "x-metrics-search": "stale reference",
+    "x-sgd-clf-w": "stale reference",
+    "x-sgd-reg-sw": "stale reference",
     # w3-fix-13-s2 (2026-11-25): the lanes added since the shipped table
     # (python/mojolearn/verify_reference/table.json) was admitted, which
     # tools/lane_accounting.py found in neither the table nor this dict.

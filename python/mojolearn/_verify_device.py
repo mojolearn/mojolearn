@@ -94,6 +94,12 @@ NON_COMPUTING = frozenset((
     # n_resamples, batch and the seed, compute nothing; the test that reads them (mannwhitneyu, wilcoxon,
     # ttest_ind) carries the side (lanes fn-stats-rank and fn-stats-ttest read NoDevice on them)
     "PermutationMethod", "MonteCarloMethod",
+    # the cross-vendor state hashes (lane smoke3-lanes-tests, 2026-11-30): SHA-256 over the replicated trainer's
+    # state buffers in their fixed order, in the host binding on every install (bindings/cross_vendor_native_door.mojo
+    # cross_vendor_state_hash); they take no device by decision (2a88adeb1f: "state_hash / trainer_state_hash take
+    # no device"). Lane cross-vendor-fold (arms-all-api-2) read NoDevice on state_hash on both sides (verify smoke of
+    # 4ee0bc99c7, L40S and Apple); the folds beside them, fold_pair and ordered_fold, take device= and carry the side
+    "state_hash", "trainer_state_hash",
 ))
 
 
