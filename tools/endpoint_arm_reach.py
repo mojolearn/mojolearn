@@ -29,6 +29,18 @@ change code this endpoint executes. This tool adds the reach test, per endpoint 
 Patch headers: a `+++ b/<path>` line may carry a tab and a timestamp (diff -u output); the path ends at the tab
 (build_coverage.py kept the timestamp in the path, so 21 arms never matched a source map: fixed here).
 
+GENERIC LANES THAT DO NOT RUN A CLASS (lane arms-all-api-2, 2026-11-30). The census credits a class's digest_,
+attribute, pickle, params and check endpoints to the generic lanes of its group, but a class the generic fixture
+cannot build or fit is recorded "n/a:generic-fixture" there and none of its code runs. Before this, those lanes (and
+every arm on them) were credited to such a class anyway. `tools/identity_lanes/generic_fixture_na.tsv` lists the
+(lane, class) pairs; the tool drops those lanes from the class's endpoints before any reach test, so such an endpoint
+reads `no_lane` unless another lane runs it. `--lane-json <smoke>/lanes/json` derives the pairs from a smoke's lane
+records: the differences from the table are printed (and fail --check); `--write-generic-na` rewrites the table.
+
+REVIEW ROWS ARE THE WEAK FORM (lane arms-all-api-2). A `reviewed` reach is an attestation, weaker than a patch in a
+file the lane's source map holds. The summary counts the endpoint sides whose every reaching arm is `reviewed`
+(`rests_on_review_<side>`) and lists them, so the count is visible and can only go down.
+
 Usage (orchestrator; a lane runs nothing):
 
     python3 tools/endpoint_arm_reach.py --out DIR [--sides <smoke>/lanes/SIDES.tsv] [--check]
@@ -56,6 +68,8 @@ REVIEW = ROOT / "tools" / "identity_lanes" / "arm_reach_review.tsv"
 REVIEW_FIELDS = ("arm", "lane", "side", "symbol", "evidence")
 GENERIC_CLASSES = ROOT / "tools" / "identity_lanes" / "generic_class_arms.tsv"
 GENERIC_CLASS_FIELDS = ("lane", "class", "side", "arm", "why")
+GENERIC_NA = ROOT / "tools" / "identity_lanes" / "generic_fixture_na.tsv"
+GENERIC_NA_PREFIX = "n/a:generic-fixture"
 
 #: Lanes that walk the public registry by name (tools/identity_lanes/generic.py, checks_generic.py): the source map
 #: cannot name the classes they fit, so their reach is taken from the class's own lanes (the `class` rule).
@@ -249,6 +263,52 @@ def read_generic_classes(path, arms, sides_of):
     return out, stale
 
 
+def read_generic_na(path):
+    """{(lane, class): reason} of `generic_fixture_na.tsv`, and the malformed lines."""
+    out, bad = {}, []
+    if not path.exists():
+        return out, bad
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        cols = line.split("\t")
+        if len(cols) != 3 or not cols[0].startswith(GENERIC_LANE_PREFIXES):
+            bad.append(f"{path.name}:{n}: expected lane (a generic lane), class, reason")
+            continue
+        out[(cols[0], cols[1])] = cols[2]
+    return out, bad
+
+
+def generic_na_from_json(directory):
+    """{(lane, class): reason} of the generic lanes' classes that run nothing, from a smoke's lane JSON files
+    (`<lane>.<side>.json`, cells `<lane>/<fixture>` holding `parts`): a class whose part is an n/a on some cell and
+    that has no other part (no fitted part and no `<class>.unfitted` part) on any cell or side of that lane."""
+    na, ran = {}, set()
+    for path in sorted(Path(directory).glob("*.json")):  # driver-loop: over one smoke's lane records
+        if not path.name.startswith(GENERIC_LANE_PREFIXES):
+            continue
+        record = json.loads(path.read_text(encoding="utf-8"))
+        for cell, body in (record.get("cells") or {}).items():  # driver-loop: over one lane's fixture cells
+            lane = cell.split("/", 1)[0]
+            for parts in body.get("parts") or ():  # driver-loop: over the cell's repeats
+                for key, value in (parts or {}).items():  # driver-loop: over one cell's class parts
+                    if isinstance(value, str) and value.startswith(GENERIC_NA_PREFIX):
+                        na.setdefault((lane, key), value)
+                    else:
+                        ran.add((lane, key[:-len(".unfitted")] if key.endswith(".unfitted") else key))
+    return {pair: why for pair, why in na.items() if pair not in ran}
+
+
+def write_generic_na(path, pairs, source):
+    head = ["# (lane, class) pairs whose generic lane runs nothing of the class; see tools/endpoint_arm_reach.py. "
+            "TAB separated: lane, class, reason."]
+    if path.exists():
+        head = [line for line in path.read_text(encoding="utf-8").splitlines()
+                if line.startswith("#") and not line.startswith("# regenerated from")]
+    body = [f"{lane}\t{cls}\t{' '.join(why.split())}" for (lane, cls), why in sorted(pairs.items())]
+    path.write_text("\n".join(head + [f"# regenerated from {source}"] + body) + "\n", encoding="utf-8")
+
+
 def public_state(row, exclude):
     names = [row.get("public") or ""] + list(row.get("aliases") or [])
     op = (row.get("op") or "").split(":", 1)[0]
@@ -293,6 +353,9 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--endpoints-json", type=Path, help="a `verification_endpoints.py --json` dump to reuse")
     ap.add_argument("--check", action="store_true", help="exit 1 when an endpoint side has no reaching arm")
+    ap.add_argument("--lane-json", type=Path, help="a smoke's lanes/json directory: derive the generic n/a pairs")
+    ap.add_argument("--write-generic-na", action="store_true",
+                    help="with --lane-json: rewrite tools/identity_lanes/generic_fixture_na.tsv from it")
     args = ap.parse_args()
     root = args.root.resolve()
     sys.path.insert(0, str(root / "tools"))
@@ -322,6 +385,19 @@ def main():
     declared, stale_classes = read_generic_classes(root / GENERIC_CLASSES.relative_to(ROOT), arms,
                                                    coverage_sabotage.arm_sides)
     stale += stale_classes
+    na_path = root / GENERIC_NA.relative_to(ROOT)
+    generic_na, bad_na = read_generic_na(na_path)
+    stale += bad_na
+    if args.lane_json:
+        derived = generic_na_from_json(args.lane_json)
+        if args.write_generic_na:
+            write_generic_na(na_path, derived, args.lane_json)
+            generic_na = derived
+        else:
+            stale += [f"{na_path.name}: {lane} runs nothing of {cls} in {args.lane_json} but is not listed"
+                      for lane, cls in sorted(set(derived) - set(generic_na))]
+            stale += [f"{na_path.name}: {lane} {cls} is listed but runs in {args.lane_json} (regenerate the table)"
+                      for lane, cls in sorted(set(generic_na) - set(derived))]
 
     by_lane_side = defaultdict(list)  # (lane, side) -> [arm]
     for name, arm in arms.items():
@@ -348,12 +424,16 @@ def main():
                     if direct(arm, lane, side):
                         class_reach[cls][side].add(arm)
 
-    rows, counts, lists = [], Counter(), defaultdict(list)
+    rows, counts, lists, on_review = [], Counter(), defaultdict(list), defaultdict(list)
     for ep in endpoints:
-        name, status, lanes = ep["endpoint"], ep["status"], sorted(ep.get("lanes") or [])
+        name, status = ep["endpoint"], ep["status"]
+        cls, _ = split_endpoint(name)
+        # a generic lane that runs nothing of this class (generic_fixture_na.tsv) is not one of its lanes
+        census = sorted(ep.get("lanes") or [])
+        dropped = [lane for lane in census if (lane, cls.split(".", 1)[-1]) in generic_na]
+        lanes = [lane for lane in census if lane not in dropped]
         required = ep.get("required_native_fault_sides") or ([] if status == "not_numerical" else ["cpu", "gpu"])
         generic = bool(lanes) and all(lane.startswith(GENERIC_LANE_PREFIXES) for lane in lanes)
-        cls, _ = split_endpoint(name)
         cells = {}
         for side in ("gpu", "cpu"):
             state = side_state(lanes, side, sides) if sides else "-"
@@ -373,7 +453,10 @@ def main():
                     kind[a] = "class"
             cells[side] = (state, linked, reach, kind)
         g, c = cells["gpu"], cells["cpu"]
-        rows.append([name, status, public_state(ep, exclude), ",".join(lanes) or "-", g[0], c[0],
+        shown = ",".join(lanes) or "-"
+        if dropped:
+            shown += " (not run: " + ",".join(dropped) + ")"
+        rows.append([name, status, public_state(ep, exclude), shown, g[0], c[0],
                      "+".join(required) or "-",
                      ";".join(f"{a}({','.join(arm_files[a])})" for a in g[1]) or "-",
                      ";".join(f"{a}({','.join(arm_files[a])})" for a in c[1]) or "-",
@@ -383,12 +466,22 @@ def main():
             counts["not_numerical"] += 1
             continue
         counts["numerical"] += 1
+        if dropped:
+            counts["generic_lanes_not_running_the_class"] += 1
+        if not lanes and dropped:
+            # every lane the census gives it is a generic lane that runs nothing of the class
+            counts["no_lane_generic_not_run"] += 1
+            lists["no_lane_generic_not_run"].append(f"{name} (census lanes {','.join(dropped)})")
+            continue
         if not lanes:
             counts["no_lane"] += 1
             lists["no_lane"].append(name)
             continue
         for side in required:
-            state, linked, reach, _ = cells[side]
+            state, linked, reach, kind = cells[side]
+            if reach and all(kind[a] == "reviewed" for a in reach):
+                counts[f"rests_on_review_{side}"] += 1
+                on_review[f"rests_on_review_{side}"].append(f"{name} ({','.join(reach)})")
             declared_na = bool(sides) and state.startswith("n/a") and not state.startswith("n/a (scope")
             if declared_na:
                 counts[f"declared_na_{side}"] += 1
@@ -413,18 +506,23 @@ def main():
         for n, a in sorted(arms.items())) + "\n")
     out = [f"endpoints {len(rows)}: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())),
            f"arms {len(arms)}; arms no named lane's map (or review row) reaches: {len(unreached)}",
-           f"review rows that no longer hold: {len(stale)}"]
+           f"table rows that no longer hold (review, generic class, generic n/a): {len(stale)}"]
+    out.append("endpoint sides whose every reaching arm is a review row (an attestation, not a patch in the lane's "
+               "own source map): " + ", ".join(f"{k} {len(v)}" for k, v in sorted(on_review.items())))
     for key in sorted(lists):
         out.append(f"\n## {key} ({len(lists[key])})")
         out.extend(lists[key])
+    for key in sorted(on_review):  # listed for visibility; --check does not fail on them
+        out.append(f"\n## {key} ({len(on_review[key])})")
+        out.extend(on_review[key])
     out.append(f"\n## arms_no_named_lane_reaches ({len(unreached)})")
     out.extend(f"{a} ({','.join(arm_files[a])}; lanes {','.join(arms[a]['lanes'])})" for a in unreached)
     out.append(f"\n## stale_review_rows ({len(stale)})")
     out.extend(stale)
     (args.out / "summary.txt").write_text("\n".join(out) + "\n")
-    print("\n".join(out[:3]))
+    print("\n".join(out[:4]))
     if args.check:
-        failures = [f"{k}: {item}" for k in sorted(lists) for item in lists[k]] + [f"stale review: {s}" for s in stale]
+        failures = [f"{k}: {item}" for k in sorted(lists) for item in lists[k]] + [f"stale table row: {s}" for s in stale]
         if failures:
             print("\n".join(failures))
             print(f"endpoint_arm_reach --check: {len(failures)} failures", file=sys.stderr)
