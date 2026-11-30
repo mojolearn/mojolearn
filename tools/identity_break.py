@@ -537,6 +537,7 @@ fitted estimator or native runtime between workers and never runs concurrent
 jobs on a GPU.
 """
 import argparse
+import copy
 import hashlib
 import json
 import os
@@ -553,6 +554,26 @@ import numpy as np
 
 from contextlib import contextmanager
 from pathlib import Path
+
+#: when this module started executing, and {"module": seconds to the end of its body, "fragments": of which the lane
+#: fragments}, printed once per process on the `# STARTUP` line (lane verify-speed-1, 2026-11-30; log only)
+_MODULE_T0 = time.perf_counter()
+_MODULE_SECONDS = {}
+_STARTUP_PRINTED = []
+
+
+def _process_age_seconds():
+    """Seconds since this process started (Linux /proc: interpreter start, imports and everything since), or None."""
+    try:
+        with open("/proc/self/stat") as fh:
+            fields = fh.read().rpartition(")")[2].split()
+        with open("/proc/uptime") as fh:
+            uptime = float(fh.read().split()[0])
+        # field 22 (starttime, clock ticks after boot) is the 20th after the parenthesised command name
+        return uptime - int(fields[19]) / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError, AttributeError):
+        return None
+
 
 #: The harness is mojolearn's own code, under whatever module name it runs:
 #: `__main__` from tools/, `mojolearn_verify_all_*` inside `verify --all`.
@@ -735,6 +756,39 @@ def execution_lease():
                 token_sha256=hashlib.sha256(token.encode()).hexdigest() if token is not None else None)
 
 
+#: {(absolute path, size, mtime_ns): hex SHA-256} of every file this process hashed (`_file_sha256`)
+_FILE_SHA256_MEMO = {}
+
+
+def _file_sha256(path):
+    """The hex SHA-256 of a file's bytes, streamed in 1 MiB blocks, computed once per file state per process. Raises
+    OSError as opening the file does. The memo key carries the size and modification time, so a file rewritten in
+    place (a sabotage build swapped in) is hashed again."""
+    st = os.stat(path)
+    key = (os.path.abspath(path), st.st_size, st.st_mtime_ns)
+    known = _FILE_SHA256_MEMO.get(key)
+    if known is not None:
+        return known
+    h = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            h.update(block)
+    _FILE_SHA256_MEMO[key] = known = h.hexdigest()
+    return known
+
+
+def _file_sha256s(paths):
+    """[_file_sha256(p) for p in paths], the files not yet memoized hashed on threads, one per core of the
+    allocation (hashlib releases the GIL while it digests a block, so the threads run on separate cores; each holds
+    one 1 MiB block). The first error is raised, as the serial loop raised it."""
+    paths = list(paths)
+    if len(paths) < 2:
+        return [_file_sha256(p) for p in paths]
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=max(1, min(len(paths), _allocated_cores()))) as pool:
+        return list(pool.map(_file_sha256, paths))
+
+
 def resume_signature(args, package_dir, harness, provenance):
     """Bind reuse to Python/binary bytes, execution settings and full protocol.
 
@@ -758,18 +812,27 @@ def resume_signature(args, package_dir, harness, provenance):
                 files.append(path)
             elif key.endswith("HOST_DIR") and path.is_dir():
                 files += sorted(path.rglob("*.so"))
+    # ONE DIGEST PER FILE, ONCE PER PROCESS, IN PARALLEL (lane verify-speed-1, 2026-11-30). This hashed every .py,
+    # .so and .dylib of the installed package (more than 1 GB on a GPU install) serially, on every side of every
+    # run: twice in each `--side both` lane process, 2,214 times in the L40S smoke of 79542eaaa0. The source digest
+    # now folds each file's resolved path and its own SHA-256 (`_file_sha256s`: the file states memoized for the
+    # process, the uncached ones hashed on the allocation's cores), so a second side or a second lane in the same
+    # process reads no byte again. Any changed byte of any file still changes `source_sha256`; only the folding
+    # changed (a digest of the per-file digests), so a JSON written before this cannot be resumed by it, which the
+    # harness file being part of the digest already meant.
     h = hashlib.sha256()
-    for path in files:
+    for path, digest in zip(files, _file_sha256s(files)):
         h.update(str(path.resolve()).encode())
-        with path.open("rb") as stream:
-            for block in iter(lambda: stream.read(1024 * 1024), b""):
-                h.update(block)
+        h.update(b"\0")
+        h.update(digest.encode())
     # HARNESS FIX (lane sab-triage-1, 2026-11-26): `cpu_json` is the CPU column's output path under `--side both`,
     # an output like `json`, never an execution setting. Kept in the options, it differed between a sabotage batch's
     # clean_cpu.json, sab_cpu.json and restored_cpu.json, so coverage_sabotage.py check read "different execution
     # options" and all 9 MISSED arms of the GPU sabotage run of 9bdb1a9e8c were refused before any lane was judged.
+    # `record_per_lane` (lane verify-speed-1) is how many lanes share this process, never an execution setting: a
+    # lane's record from a batch process carries the options of the same lane run alone (`--lanes <lane>`).
     options = {k: v for k, v in vars(args).items()
-               if k not in ("json", "cpu_json", "resume", "verbose", "provenance_lines")}
+               if k not in ("json", "cpu_json", "resume", "verbose", "provenance_lines", "record_per_lane")}
     env = {k: hashlib.sha256(v.encode()).hexdigest() for k, v in os.environ.items()
            if k != RESUME_LEASE_ENV and k.startswith(("MOJO", "MODULAR", "OMP_", "MKL_", "OPENBLAS_",
                                                      "VECLIB_", "NUMEXPR_", "BLIS_"))}
@@ -1151,6 +1214,10 @@ def _hostname_hash():
     return hashlib.sha256(platform.node().encode()).hexdigest()[:16]
 
 
+#: {key: run_facts_static(...)} read once per process (`_run_reference`, lane verify-speed-1)
+_RUN_FACTS_STATIC = {}
+
+
 def run_facts_static(vendor_backend, package_dir, devices_used=1):
     """The facts of a run that do not change while it runs (read once, at start)."""
     unavailable = {}
@@ -1333,11 +1400,15 @@ def commit_witness():
     its root (what a leg archive carries). Refuses an empty or malformed
     value: a column with no commit cannot be tied to the source it ran."""
     candidates = [("MOJOLEARN_COMMIT", os.environ.get("MOJOLEARN_COMMIT", "").strip())]
-    try:
-        git = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"],
-                             capture_output=True, text=True, timeout=10).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        git = ""
+    # The first non-empty candidate wins, so `git` runs only when MOJOLEARN_COMMIT is unset (lane verify-speed-1,
+    # 2026-11-30: one subprocess per side of every lane process, its answer never read when the launcher set it).
+    git = ""
+    if not candidates[0][1]:
+        try:
+            git = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"],
+                                 capture_output=True, text=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            git = ""
     candidates.append(("git rev-parse HEAD", git))
     for name in ("COMMIT", "commit.txt"):
         p = os.path.join(ROOT, name)
@@ -1379,11 +1450,14 @@ def host_record(ml):
         # `mojolearn._mojolearn*` modules) never lists them, and a CPU column
         # was tied to no binding bytes at all; `--merge` reads these digests
         # to refuse parts that ran different builds.
+        # Streamed and memoized (lane verify-speed-1, 2026-11-30): the 123 host families of a GPU install load from
+        # 45 merged files (1,166 MB read whole into memory, family by family, against 379 MB of distinct bytes, in
+        # every CPU side of the L40S smoke of 79542eaaa0); `_file_sha256` reads each distinct file once per process.
+        # Same digest, same size.
         digest = {}
         try:
             path = (report.get("host_paths") or {})[basename]
-            with open(path, "rb") as fh:
-                digest = dict(sha256=hashlib.sha256(fh.read()).hexdigest(), size=os.path.getsize(path))
+            digest = dict(sha256=_file_sha256(path), size=os.path.getsize(path))
         except (OSError, TypeError) as exc:
             digest = dict(sha256_error=f"{type(exc).__name__}: {exc}"[:200])
         row = rows.get("mojolearn._host." + basename)
@@ -1537,6 +1611,20 @@ def fixture(kind, n=N, d=D, seed=0):
     else:
         raise ValueError(kind)
     return (X,) + labels_for(X, seed)
+
+
+#: {kind: ((X, y_clf, y_reg), held-out X)} built once per process (`_fixture_once`); read only, handed out as copies
+_FIXTURE_ONCE = {}
+
+
+def _fixture_once(kind):
+    """`(fixture(kind), heldout(kind))`, built on first use and kept for the process (the bytes depend only on the
+    kind, N and D, fixed at import; the key holds the two builders too, so a replaced builder builds again). The
+    caller copies before handing an array to a lane."""
+    key = (kind, fixture, heldout, N, D)
+    if key not in _FIXTURE_ONCE:
+        _FIXTURE_ONCE[key] = (fixture(kind), heldout(kind))
+    return _FIXTURE_ONCE[key]
 
 
 def heldout(kind):
@@ -13740,7 +13828,71 @@ def _shown(verdict, values):
 
 
 def run(args):
+    if getattr(args, "record_per_lane", False):
+        return _run_per_lane(args)
     return _run_reference(args)
+
+
+#: the placeholder a `--record-per-lane` run's --json / --cpu-json carries, replaced by each lane's name
+LANE_PLACEHOLDER = "{lane}"
+
+
+def _run_per_lane(args):
+    """`--record-per-lane` (lane verify-speed-1, 2026-11-30): MANY LANES, ONE PROCESS, ONE RECORD PER LANE.
+
+    WHY. The L40S smoke of 79542eaaa0 ran 1,107 lanes, one process each, in 14,603 process-seconds, of which the
+    lanes' cells took 1,538: every process paid about 10 s before and between its sides (interpreter, numpy, the
+    package and its native core, 78 lane fragments, the device context, the runtime report, the host record and the
+    source digest) whatever its lane computed (`x-huber`: 10.2 s for 0.32 s of cells). This runs the lanes named by
+    --lanes one after another in this process, each exactly as `--lanes <lane>` alone would run it (the same
+    namespace with `lanes` set to that one lane and `{lane}` in --json / --cpu-json replaced by its name), so every
+    record is the record of the lane run alone: the same cells, hashes, verdicts and options
+    (`resume_signature` leaves this flag out). What a lane needs is loaded once and kept for the next.
+
+    A lane that refuses (SystemExit) or raises is reported and the next lane runs; the exit code is the worst lane's.
+    A native crash ends the process: the caller reruns the lanes whose records are missing or not finished, each
+    alone (tools/ops/wheel_verify_smoke.py does), so a crash is still attributed to its lane."""
+    if not args.lanes:
+        raise SystemExit("REFUSING: --record-per-lane runs the lanes --lanes names; name them")
+    if not args.json or LANE_PLACEHOLDER not in args.json:
+        raise SystemExit(f"REFUSING: --record-per-lane writes one record per lane: --json must contain {LANE_PLACEHOLDER}")
+    if getattr(args, "cpu_json", "") and LANE_PLACEHOLDER not in args.cpu_json:
+        raise SystemExit(f"REFUSING: --record-per-lane: --cpu-json must contain {LANE_PLACEHOLDER}")
+    if args.skip:
+        raise SystemExit("REFUSING: --record-per-lane runs exactly the lanes --lanes names; drop --skip")
+    names = [n for n in args.lanes.split(",") if n]
+    unknown = [n for n in names if n not in LANES]
+    if unknown:
+        raise SystemExit(f"REFUSING: --lanes names no lane: {unknown}; lanes are {sorted(LANES)}")
+    if len(set(names)) != len(names):
+        raise SystemExit("REFUSING: --record-per-lane: a lane is named twice")
+    codes = {}
+    for name in names:
+        one = argparse.Namespace(**vars(args))
+        one.record_per_lane = False
+        one.lanes = name
+        one.json = args.json.replace(LANE_PLACEHOLDER, name)
+        if getattr(args, "cpu_json", ""):
+            one.cpu_json = args.cpu_json.replace(LANE_PLACEHOLDER, name)
+        started = time.perf_counter()
+        print(f"# LANE-RECORD {name} start", flush=True)
+        try:
+            code = _run_reference(one)
+        except SystemExit as exc:
+            # the lane alone would have exited here: its message, its code (SystemExit("text") is exit 1)
+            if exc.code not in (None, 0) and not isinstance(exc.code, int):
+                print(exc.code, flush=True)
+            code = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
+        except Exception:                       # the lane alone would have died with this traceback
+            traceback.print_exc()
+            sys.stdout.flush()
+            code = 1
+        _FULL_ERRORS.clear()
+        codes[name] = int(code or 0)
+        print(f"# LANE-RECORD {name} exit={codes[name]} {time.perf_counter() - started:.3f}s", flush=True)
+    bad = [n for n, c in codes.items() if c]
+    print(f"# LANE-RECORDS {len(names)} lanes, {len(bad)} nonzero" + (f": {','.join(bad)}" if bad else ""), flush=True)
+    return max(codes.values()) if codes else 0
 
 
 def _run_reference(args):
@@ -13772,6 +13924,10 @@ def _run_reference(args):
         return max(codes)
     if side not in SIDES:
         raise SystemExit(f"REFUSING: --side is cpu, gpu or both, not {side!r}")
+    # THE PREAMBLE'S OWN CLOCK (lane verify-speed-1, 2026-11-30): what a side pays before its first cell, step by
+    # step, printed on one `# PREAMBLE` line (log only: no record field, no hash reads it), so the fixed cost of a
+    # lane process is read from its log, not inferred from timestamps.
+    preamble = [("start", time.perf_counter())]
     if getattr(args, "require_cpu", False) and ml.vendor() != "cpu":
         raise SystemExit("REFUSING: --require-cpu loaded a GPU backend")
     required = getattr(args, "require_backend", None)
@@ -13804,18 +13960,33 @@ def _run_reference(args):
         code_format = report["code_kind"]
         if code_format not in ("ptx", "native"):
             raise SystemExit(f"REFUSING: runtime_report()['code_kind'] is {code_format!r}, not 'ptx' or 'native'")
+    preamble.append(("report", time.perf_counter()))
     commit, commit_source = commit_witness()
     host = host_record(ml) if side == "cpu" else None
+    preamble.append(("commit_host", time.perf_counter()))
     timing_env = timing_environment()
+    preamble.append(("timing_env", time.perf_counter()))
     # THE RUN BLOCK (lane post-record-device-time; see run_facts_static): the
     # device, drivers, toolchain, wheel and box, read once here; the times and
     # per-lane seconds at every write. Provenance only, never hashed.
     run_started = time.time()
-    try:
-        run_static = run_facts_static("cpu" if side == "cpu" else str(ml.vendor()), os.path.dirname(ml.__file__),
-                                      max(1, len(_par_devices())))
-    except Exception as exc:                            # never lose a column over provenance
-        run_static = dict(schema=RUN_FACTS_SCHEMA, unavailable=dict(run=f"{type(exc).__name__}: {exc}"[:200]))
+    # Read once per process and kind of side (lane verify-speed-1, 2026-11-30): the facts do not change while the
+    # process lives, and on a GPU side they cost two `nvidia-smi` runs, which a `--record-per-lane` process would
+    # otherwise repeat for every lane. A copy each time, so no record shares an object with another.
+    # The key holds what the facts are read from (the backend, the package, the device count, the environment
+    # variables they read, and the reader itself), so a changed input reads them again.
+    facts_args = ("cpu" if side == "cpu" else str(ml.vendor()), os.path.dirname(ml.__file__), max(1, len(_par_devices())))
+    facts_key = (run_facts_static,) + facts_args + tuple(
+        os.environ.get(k) for k in (RUN_BOX_ENV, RUN_WHEELS_ENV, "MOJOLEARN_MOJO_VERSION", "MOJOLEARN_CPU_THREADS",
+                                    "CUDA_VISIBLE_DEVICES", "HIP_VISIBLE_DEVICES", "ROCR_VISIBLE_DEVICES"))
+    if facts_key not in _RUN_FACTS_STATIC:
+        try:
+            _RUN_FACTS_STATIC[facts_key] = run_facts_static(*facts_args)
+        except Exception as exc:                        # never lose a column over provenance
+            _RUN_FACTS_STATIC[facts_key] = dict(schema=RUN_FACTS_SCHEMA,
+                                                unavailable=dict(run=f"{type(exc).__name__}: {exc}"[:200]))
+    run_static = copy.deepcopy(_RUN_FACTS_STATIC[facts_key])
+    preamble.append(("run_facts", time.perf_counter()))
     run_previous = None
     package = dict(version=getattr(ml, "__version__", "unknown"), package_dir=os.path.dirname(ml.__file__), side=side,
                    loaded_backend=ml.vendor(), numpy=np.__version__, python=platform.python_version(),
@@ -13872,8 +14043,10 @@ def _run_reference(args):
     if getattr(args, "resume", False) and not args.json:
         raise SystemExit("REFUSING: --resume requires --json")
     fixtures = [f for f in FIXTURES if not args.fixtures or f in args.fixtures.split(",")]
-    data = {f: fixture(f) for f in fixtures}
-    held = {f: heldout(f) for f in fixtures}
+    # Built once per process and fixture (lane verify-speed-1, 2026-11-30); every side and every lane of a
+    # `--record-per-lane` process is handed fresh copies of the same bytes, so no lane sees what another wrote.
+    data = {f: tuple(a.copy() for a in _fixture_once(f)[0]) for f in fixtures}
+    held = {f: _fixture_once(f)[1].copy() for f in fixtures}
     # THE FIXTURE IS PART OF THE RESULT. Every vendor must be handed the same
     # bytes, and --diff refuses to compare columns whose fixtures differ. The
     # held-out draw is recorded under its own key so a JSON that predates it
@@ -13881,6 +14054,7 @@ def _run_reference(args):
     fixture_hashes = {f: dict(X=_h(X), y_clf=_h(yc), y_reg=_h(yr))
                       for f, (X, yc, yr) in data.items()}
     heldout_hashes = {f: dict(X=_h(X)) for f, X in held.items()}
+    preamble.append(("fixtures", time.perf_counter()))
     cells = {}
     # WHAT THIS RUN LEAVES OUT, DECIDED ONCE (2026-09-20). Every part is
     # collected unless it is named here, and a run that names any part is a
@@ -13943,6 +14117,7 @@ def _run_reference(args):
                                      dict(commit=commit, mode=mode, vendor=vendor,
                                           platform=platform.platform(), python=platform.python_version(),
                                           numpy=np.__version__, fixtures=fixture_hashes, heldout=heldout_hashes))
+    preamble.append(("signature", time.perf_counter()))
     leases = [execution_lease()]
     timing_attempts = []
     if getattr(args, "resume", False):
@@ -14097,6 +14272,15 @@ def _run_reference(args):
         # own error field is capped; this file never is.
         write_error_sidecar(args.json)
 
+    if not _STARTUP_PRINTED:
+        _STARTUP_PRINTED.append(True)
+        age = _process_age_seconds()
+        print(f"# STARTUP process_age={'unknown' if age is None else f'{age:.2f}s'} "
+              f"harness_module={_MODULE_SECONDS.get('module', 0.0):.2f}s "
+              f"lane_fragments={_MODULE_SECONDS.get('fragments', 0.0):.2f}s (log only)", flush=True)
+    print(f"# PREAMBLE side={side} " + " ".join(f"{name}={t - prev:.2f}s" for (_, prev), (name, t)
+                                               in zip(preamble, preamble[1:]))
+          + f" total={preamble[-1][1] - preamble[0][1]:.2f}s (log only)", flush=True)
     print(f"# identity_break  mode={mode}  {time.strftime('%Y-%m-%d %H:%M:%S')}  "
           f"{platform.platform()}")
     print("# per lane: the train row, then an `infer` row (held-out rows), a `model` row "
@@ -15151,6 +15335,10 @@ def main():
         ap.add_argument(_flag, action="store_true",
                         help=f"accepted and inert since 2026-09-20: the {_part} part is collected by default")
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--record-per-lane", action="store_true",
+                    help="run the lanes --lanes names one after another in this process, each written to its own "
+                         "record exactly as `--lanes <lane>` alone writes it: --json (and --cpu-json with --side "
+                         "both) contain {lane}, replaced by each lane's name")
     ap.add_argument("--diff", nargs="+", default=None, metavar="JSON",
                     help="compare JSONs cell by cell: the train column, then infer and model where carried")
     ap.add_argument("--require-columns", type=int, default=None, metavar="N",
@@ -15180,6 +15368,8 @@ def main():
         return 0
     if args.jobs < 1:
         raise SystemExit("REFUSING: --jobs must be positive")
+    if args.record_per_lane and (args.jobs > 1 or args.merge or args.diff):
+        raise SystemExit("REFUSING: --record-per-lane records lanes in this process; not with --jobs, --merge or --diff")
     if args.jobs > 1:
         if args.merge or args.diff:
             raise SystemExit("REFUSING: --jobs cannot be combined with --merge or --diff")
@@ -15276,6 +15466,28 @@ def _container_state(obj):
     return None
 
 
+def _fragment_code(fid, path, text):
+    """The fragment's code object from its cached bytecode (`__pycache__`, validated against the source's size and
+    modification time by the import system's own loader, and written there when absent), else compiled from `text`.
+    Lane verify-speed-1, 2026-11-30: the 78 fragments (23,000 lines, 1.3 MB) were compiled from source in every lane
+    process; the wheel's installer has already written their bytecode. Same code, same file name, so a lane's
+    `__code__.co_filename` is still the fragment's path. ONLY THE WHEEL'S COPIES (`_identity_lane_<id>.py`, never
+    edited after install): a checkout's `identity_lanes/<id>.py` is compiled from its text every time, because the
+    loader's check (whole-second mtime and size) could miss a same-size edit within one second, which a test or a
+    sabotage patch can make."""
+    if not os.path.basename(path).startswith("_identity_lane_"):
+        return compile(text, path, "exec")
+    try:
+        from importlib.machinery import SourceFileLoader
+        name = f"_identity_lane_{fid}"
+        code = SourceFileLoader(name, path).get_code(name)
+        if code is not None and os.path.abspath(code.co_filename) == os.path.abspath(path):
+            return code
+    except Exception:            # an unreadable or stale cache: compile the text as before
+        pass
+    return compile(text, path, "exec")
+
+
 def _load_lane_fragments():
     g = globals()
     registered = re.compile(r'''(?:^@lane|\blane)\(\s*["']([a-z0-9][a-z0-9-]*)["']\s*\)''', re.M)
@@ -15288,7 +15500,7 @@ def _load_lane_fragments():
         snap = {r: dict(g[r]) for r in _FRAGMENT_REGISTRIES}
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
-        exec(compile(text, path, "exec"), g)  # noqa: S102 -- the fragment is this module's own source
+        exec(_fragment_code(fid, path, text), g)  # noqa: S102 -- the fragment is this module's own source
         why = f"identity_break: lane fragment {path}"
         for name, obj in before.items():
             if name != "_" and (name not in g or g[name] is not obj):
@@ -15317,7 +15529,10 @@ def _load_lane_fragments():
         LANE_FRAGMENTS[fid] = tuple(new)
 
 
+_fragments_t0 = time.perf_counter()
 _load_lane_fragments()
+_MODULE_SECONDS.update(fragments=time.perf_counter() - _fragments_t0, module=time.perf_counter() - _MODULE_T0)
+del _fragments_t0
 
 
 if __name__ == "__main__":
