@@ -66,7 +66,7 @@ from nlme.jet import (
     NlmeArena, JetSlots,
 )
 from nlme.layout import (
-    MK, MQ, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
+    MK, MQ, MC, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
     MODEL_THREE_CMT_ORAL, model_is_oral, RF_STRIDE, RI_STRIDE, RI_EVID, EVID_OBS,
     MODEL_ONE_CMT_RATE, MODEL_ONE_CMT_ORAL_RATE, MODEL_TWO_CMT_RATE, MODEL_TWO_CMT_ORAL_RATE, MODEL_THREE_CMT_RATE,
     MODEL_THREE_CMT_ORAL_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL,
@@ -678,7 +678,9 @@ struct NlmeArenaLayout[K: Int]:
         nlme/subject.mojo `_laplace_trace`'s S a2, Q and Y);
       jet words (`jw`): the three third-order op slots (nlme/jet.mojo `JetSlots`), then the modal-state regions
         (`PkModal.JETS` words each, region r at SLOTS + r JETS): two at first and second order (diagnostics runs
-        PRED and IPRED together), one at the third order of the Laplace trace (the final pass's is dead by then)."""
+        PRED and IPRED together), one at the third order of the Laplace trace (the final pass's is dead by then);
+        then two Indiv slots (nlme/subject.mojo `Indiv`: dP/dz and d2P/deta dz, IND_WORDS each at IND + s
+        IND_WORDS: diagnostics holds the individual parameters at eta = 0 and at eta-hat together)."""
     comptime NM = ModesN[Self.K, 1].NM
     comptime EDOSE = NLME_ENGINE_WORDS + 4 * NLME_DOSE_N
     comptime TRACE = 2 * Self.EDOSE
@@ -687,7 +689,9 @@ struct NlmeArenaLayout[K: Int]:
     comptime SLOTS = JetSlots[Self.K].WORDS
     comptime REG1 = 5 * Self.NM * JetN[Self.K, 1].WORDS
     comptime REGT = 5 * Self.NM * JetSlots[Self.K].W
-    comptime J = Self.SLOTS + (2 * Self.REG1 if 2 * Self.REG1 > Self.REGT else Self.REGT)
+    comptime IND = Self.SLOTS + (2 * Self.REG1 if 2 * Self.REG1 > Self.REGT else Self.REGT)
+    comptime IND_WORDS = 2 * Self.K * (Self.K + MC + MQ)
+    comptime J = Self.IND + 2 * Self.IND_WORDS
     comptime WORDS = Self.E + Self.J
 
 

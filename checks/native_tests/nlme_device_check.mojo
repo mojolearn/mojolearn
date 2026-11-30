@@ -123,7 +123,7 @@ def _trace_parts(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov
     var e = Vec8(0.0)
     for a in range(s.q):
         e[a] = eta[t * MQ + a]
-    var ind = individual(s, par, e)
+    var ind = individual(s, par, e, ar, 0)
     var a2 = mat5_zero()
     for a in range(s.q):
         a2[a * MQ + a] = Float32(1.0)

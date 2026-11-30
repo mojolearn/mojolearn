@@ -65,8 +65,8 @@ def nlme_subject_diagnostics[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0
         et = inner_search(s, par, et, rf, ri, r0, r1, scratch, True, ar)
         for a in range(s.q):
             eta[a] = et[a]
-    var ind0 = individual(s, par, Vec8(0.0))
-    var ind = individual(s, par, et)
+    var ind0 = individual(s, par, Vec8(0.0), ar, 0)
+    var ind = individual(s, par, et, ar, 1)
     # PRED and IPRED at every record (rows after the last observation too): two runs of the dosing engine, live
     # together (workspace regions 0 and 1)
     var dose0 = subject_dose[False](s, ind0, ar, 0, rf, ri, r0, r1, True)
@@ -227,7 +227,7 @@ def nlme_subject_simulate[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: I
             acc = ad(acc, ml(par.lchol[a * MQ + b], z[b]))
         et[a] = acc
         eta_out[a] = acc
-    var ind = individual(s, par, et)
+    var ind = individual(s, par, et, ar, 0)
     var dose = subject_dose[False](s, ind, ar, 0, rf, ri, r0, r1)
     var fj = dose.jet()
     var ok = par.ok and ind.ok

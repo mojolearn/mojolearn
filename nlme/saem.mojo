@@ -132,7 +132,7 @@ def saem_data[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, 
                           ar: NlmeArena) -> Float32:
     """D(eta) = sum_j (r_j^2 / V_j + log V_j); NaN where the model is not defined. `ar`: the thread's workspace
     (its dosing run in region 0; lane nlme-gpu-frame-1)."""
-    var ind = individual(s, par, eta)
+    var ind = individual(s, par, eta, ar, 0)
     if not ind.ok:
         return nan32()
     var dose = subject_dose[False](s, ind, ar, 0, rf, ri, r0, r1)
@@ -158,7 +158,7 @@ def saem_resid[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF,
     """(sum (y - f)^2, sum ((y - f) / f)^2): the residual statistics of the
     additive and proportional error models' closed-form M-step."""
     var res = SIMD[DType.float32, 2](0.0)
-    var ind = individual(s, par, eta)
+    var ind = individual(s, par, eta, ar, 0)
     if not ind.ok:
         res[0] = nan32()
         res[1] = nan32()
@@ -439,7 +439,7 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
     for a in range(s.q):
         zc[a] = z[a]
     var eta = saem_eta(s, w, par, zc)
-    var ind = individual(s, par, eta)
+    var ind = individual(s, par, eta, ar, 0)
     if not ind.ok:
         row[0] = nan32()
         return
@@ -457,7 +457,7 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
         if held[k] != Int32(0):
             continue
         for zz in range(zf):
-            pz[k * (K + MC) +zz] = ind.dp[k * (K + MC + MQ) + zz]
+            pz[k * (K + MC) +zz] = ind.dpv(k * (K + MC + MQ) + zz)
         var e = Int(s.eta_of[k])
         pb[k] = par.tv[k] if (e >= 0 and Int(s.eta_kind[k]) == ETA_ADDITIVE) else ind.pv[k]
     # d2 log TV / d theta_c^2 of a linear covariate effect: -dterm^2

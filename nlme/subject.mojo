@@ -76,20 +76,39 @@ from nlme.spec import Spec, SubjectParams, subject_params, NF, NI
 struct Indiv[K: Int](Copyable, Movable):
     """Individual structural parameters at an eta: values, dP_k/dz (row k,
     ZW = K + MC + MQ columns: the outer prediction parameters then the etas) and
-    the mixed second derivative d2P_k / d eta_{e_k} dz (row k)."""
+    the mixed second derivative d2P_k / d eta_{e_k} dz (row k). Lane
+    nlme-gpu-frame-1: the two K x ZW tables live in the thread's workspace
+    (nlme/pk.mojo `NlmeArenaLayout` IND), entry i at dp[i st] / d2p[i st]
+    (`dpv`, `d2pv`)."""
     comptime ZW = Self.K + MC + MQ
     var pv: Vec8
-    var dp: Array[Float32, Self.K * Self.ZW]
-    var d2p: Array[Float32, Self.K * Self.ZW]
+    var dp: JetWords
+    var d2p: JetWords
+    var st: Int
     var ok: Bool
+
+    @always_inline
+    def dpv(self, i: Int) -> Float32:
+        return self.dp[i * self.st]
+
+    @always_inline
+    def d2pv(self, i: Int) -> Float32:
+        return self.d2p[i * self.st]
 
 
 @always_inline
-def individual[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8) -> Indiv[K]:
+def individual[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, ar: NlmeArena, slot: Int) -> Indiv[K]:
+    """The individual parameters at `eta`, their tables in Indiv slot `slot` (0, or 1 for a second one live at the
+    same time) of the thread's workspace, zero-filled as the arrays they were."""
     comptime ZW = K + MC + MQ
     comptime ZF = K + MC
-    var ind = Indiv[K](Vec8(0.0), Array[Float32, K * ZW](fill=Float32(0.0)),
-                       Array[Float32, K * ZW](fill=Float32(0.0)), par.ok)
+    var st = ar.js
+    var base = ar.jw + (NlmeArenaLayout[K].IND + slot * NlmeArenaLayout[K].IND_WORDS) * st
+    for i in range(2 * K * ZW):
+        base[i * st] = Float32(0.0)
+    var ind = Indiv[K](Vec8(0.0), base, base + K * ZW * st, st, par.ok)
+    var dp = ind.dp
+    var d2p = ind.d2p
     for k in range(s.k):
         var e = Int(s.eta_of[k])
         var kind = Int(s.eta_kind[k])
@@ -99,24 +118,24 @@ def individual[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8) -> Indi
             p = ex(ad(par.logtv[k], eta[e]))
             for z in range(s.zf):
                 var dl = par.dlogtv[k * ZF + z]
-                ind.dp[k * ZW + z] = ml(p, dl)
-                ind.d2p[k * ZW + z] = ml(p, dl)
-            ind.dp[k * ZW + s.zf + e] = p
-            ind.d2p[k * ZW + s.zf + e] = p
+                dp[(k * ZW + z) * st] = ml(p, dl)
+                d2p[(k * ZW + z) * st] = ml(p, dl)
+            dp[(k * ZW + s.zf + e) * st] = p
+            d2p[(k * ZW + s.zf + e) * st] = p
         elif e >= 0 and kind == ETA_PROPORTIONAL:
             p = ml(tv, ad(Float32(1.0), eta[e]))
             for z in range(s.zf):
                 var dl = par.dlogtv[k * ZF + z]
-                ind.dp[k * ZW + z] = ml(p, dl)
-                ind.d2p[k * ZW + z] = ml(tv, dl)
-            ind.dp[k * ZW + s.zf + e] = tv
+                dp[(k * ZW + z) * st] = ml(p, dl)
+                d2p[(k * ZW + z) * st] = ml(tv, dl)
+            dp[(k * ZW + s.zf + e) * st] = tv
         else:
             # no eta, or an additive eta (P = TV + eta: d2P / deta dz = 0)
             if e >= 0:
                 p = ad(tv, eta[e])
-                ind.dp[k * ZW + s.zf + e] = Float32(1.0)
+                dp[(k * ZW + s.zf + e) * st] = Float32(1.0)
             for z in range(s.zf):
-                ind.dp[k * ZW + z] = ml(tv, par.dlogtv[k * ZF + z])
+                dp[(k * ZW + z) * st] = ml(tv, par.dlogtv[k * ZF + z])
         if not (p > Float32(0.0)) or not is_finite32(p):
             ind.ok = False
         ind.pv[k] = p
@@ -167,7 +186,7 @@ def eta_grad[K: Int, //](s: Spec[K], ind: Indiv[K], f: JetN[K, 1]) -> Vec8:
     for a in range(s.q):
         var acc = Float32(0.0)
         for k in range(s.k):
-            acc = ad(acc, ml(f.d[k], ind.dp[k * ZW + s.zf + a]))
+            acc = ad(acc, ml(f.d[k], ind.dpv(k * ZW + s.zf + a)))
         g[a] = acc
     return g
 
@@ -260,13 +279,14 @@ def _inner_eval_called[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8,
     """`inner_eval`'s one called body (its result in the caller's `dst`; the workspace as its three words)."""
     comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
     var res = Inner(Vec8(0.0), mat5_zero(), Float32(0.0), True)
-    var ind = individual(s, par, eta)
+    var ar = NlmeArena(ew, jw, js)
+    var ind = individual(s, par, eta, ar, 0)
     if not ind.ok:
         res.ok = False
         res.l = nan32()
         dst = res^
         return
-    var dose = subject_dose[False](s, ind, NlmeArena(ew, jw, js), 0, rf, ri, r0, r1)
+    var dose = subject_dose[False](s, ind, ar, 0, rf, ri, r0, r1)
     var fj = dose.jet()
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
@@ -364,7 +384,7 @@ def _f0_pass[K: Int, //](s: Spec[K], par: SubjectParams[K], rf: NF, ri: NI, r0: 
     comptime ZW = K + MC + MQ
     comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
     comptime F0Z = W_FZ + ZW + MQ * ZW
-    var ind = individual(s, par, Vec8(0.0))
+    var ind = individual(s, par, Vec8(0.0), ar, 0)
     if not ind.ok:
         return False
     var dose = subject_dose[False](s, ind, ar, 0, rf, ri, r0, r1)
@@ -378,7 +398,7 @@ def _f0_pass[K: Int, //](s: Spec[K], par: SubjectParams[K], rf: NF, ri: NI, r0: 
         for z in range(s.zf):
             var acc = Float32(0.0)
             for k in range(s.k):
-                acc = ad(acc, ml(fj.d[k], ind.dp[k * ZW + z]))
+                acc = ad(acc, ml(fj.d[k], ind.dpv(k * ZW + z)))
             scratch[r * WS + F0Z + z] = acc
     return True
 
@@ -397,7 +417,7 @@ def _store_projection[K: Int, //](s: Spec[K], ind: Indiv[K], fj: JetN[K, 1], scr
     for z in range(nz):
         var acc = Float32(0.0)
         for k in range(s.k):
-            acc = ad(acc, ml(fj.d[k], ind.dp[k * ZW + z]))
+            acc = ad(acc, ml(fj.d[k], ind.dpv(k * ZW + z)))
         scratch[base + W_FZ + z] = acc
     for a in range(s.q):
         # c_l = sum_k f_kl dP_k/deta_a
@@ -405,15 +425,15 @@ def _store_projection[K: Int, //](s: Spec[K], ind: Indiv[K], fj: JetN[K, 1], scr
         for l in range(s.k):
             var acc = Float32(0.0)
             for k in range(s.k):
-                acc = ad(acc, ml(fj.h[hixk[K](k, l)], ind.dp[k * ZW + s.zf + a]))
+                acc = ad(acc, ml(fj.h[hixk[K](k, l)], ind.dpv(k * ZW + s.zf + a)))
             cvec[l] = acc
         for z in range(nz):
             var acc = Float32(0.0)
             for l in range(s.k):
-                acc = ad(acc, ml(cvec[l], ind.dp[l * ZW + z]))
+                acc = ad(acc, ml(cvec[l], ind.dpv(l * ZW + z)))
             for k in range(s.k):
                 if Int(s.eta_of[k]) == a:
-                    acc = ad(acc, ml(fj.d[k], ind.d2p[k * ZW + z]))
+                    acc = ad(acc, ml(fj.d[k], ind.d2pv(k * ZW + z)))
             scratch[base + FEZ + a * ZW + z] = acc
 
 
@@ -628,7 +648,7 @@ def nlme_subject_objective[K: Int, //, LAPLACE: Bool = False](
     for a in range(s.q):
         eta_out[a] = eta[a]
     # ---- final pass at eta-hat: second-order jets, scratch, l, dl/deta, M, H, direct z / sigma terms
-    var ind = individual(s, par, eta)
+    var ind = individual(s, par, eta, ar, 0)
     if not ind.ok:
         y_out[0] = nan32()
         return
@@ -916,22 +936,22 @@ def _laplace_trace[K: Int, //](s: Spec[K], par: SubjectParams[K], ind: Indiv[K],
         for b in range(s.q):
             var acc = Float32(0.0)
             for a in range(s.q):
-                acc = ad(acc, ml(ind.dp[k * ZW + s.zf + a], a2[a * MQ + b]))
+                acc = ad(acc, ml(ind.dpv(k * ZW + s.zf + a), a2[a * MQ + b]))
             sa[k * MQ + b] = acc
     for k in range(s.k):
         var e = Int(s.eta_of[k])
         for l in range(s.k):
             var acc = Float32(0.0)
             for b in range(s.q):
-                acc = ad(acc, ml(sa[k * MQ + b], ind.dp[l * ZW + s.zf + b]))
+                acc = ad(acc, ml(sa[k * MQ + b], ind.dpv(l * ZW + s.zf + b)))
             qm[k * K + l] = acc
             if e >= 0:
                 var y = Float32(0.0)
                 for b in range(s.q):
-                    y = ad(y, ml(a2[e * MQ + b], ind.dp[l * ZW + s.zf + b]))
+                    y = ad(y, ml(a2[e * MQ + b], ind.dpv(l * ZW + s.zf + b)))
                 ym[k * K + l] = y
         if e >= 0:
-            dk[k] = ml(a2[e * MQ + e], ind.d2p[k * ZW + s.zf + e])
+            dk[k] = ml(a2[e * MQ + e], ind.d2pv(k * ZW + s.zf + e))
             if Int(s.eta_kind[k]) == ETA_EXPONENTIAL:
                 ec[k] = a2[e * MQ + e]
     var dose = subject_dose[True, TW](s, ind, ar, 0, rf, ri, r0, r1)
@@ -975,8 +995,8 @@ def _laplace_trace[K: Int, //](s: Spec[K], par: SubjectParams[K], ind: Indiv[K],
         for th in range(nz):
             var tth = Float32(0.0)
             for m in range(s.k):
-                tth = ad(tth, ml(rho[m], ind.dp[m * ZW + th]))
-                tth = ad(tth, ml(sg[m], ind.d2p[m * ZW + th]))
+                tth = ad(tth, ml(rho[m], ind.dpv(m * ZW + th)))
+                tth = ad(tth, ml(sg[m], ind.d2pv(m * ZW + th)))
             var fth = scratch[base + W_FZ + th]
             var cross = Float32(0.0)
             for a in range(s.q):
@@ -1009,7 +1029,7 @@ def _subject_fo[K: Int, //](s: Spec[K], par: SubjectParams[K], rf: NF, ri: NI, r
     comptime FEZ = W_FZ + ZW
     for a in range(s.q):
         eta_out[a] = Float32(0.0)
-    var ind = individual(s, par, Vec8(0.0))
+    var ind = individual(s, par, Vec8(0.0), ar, 0)
     if not ind.ok:
         y_out[0] = nan32()
         return
