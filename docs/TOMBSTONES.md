@@ -80,6 +80,7 @@ in the tables after the sections.
 | [ivf_flat_build_and_search and the rest of the ivf batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | IVF (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_ivf.patch](../experiments/removed/dead_entries_ivf.patch) |
 | [svc_portable_math and the rest of the svm batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | SVM (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_svm.patch](../experiments/removed/dead_entries_svm.patch) |
 | [59 x_decomp export rows (registration only for the owner-run bodies) and 13 *_pyapi.mojo files and the rest of the x_decomp batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | Decomposition (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_x_decomp.patch](../experiments/removed/dead_entries_x_decomp.patch) |
+| [MAX training operations](#max-training-operations-mojolearn_train-mojolearn_train_resume) (`mojolearn_train`, `mojolearn_train_resume`, `mojolearn.adapters.max`, `libmojolearn_adapter.so`, `mojolearn_ops.mojoc`) | Framework adapters | removed (API: nothing beyond `Sequential.fit`; Andrew 2026-11-30) | 2026-11-30 | [max_ops_mojolearn_train.patch](../experiments/removed/max_ops_mojolearn_train.patch) |
 | [Registered PyTorch training operator](#registered-pytorch-training-operator-torchopsmojolearntrain) (`torch.ops.mojolearn.train`, `mojolearn.adapters.torch` ops / library_path / native_library_path, `mojolearn_torch.so`) | Framework adapters | removed (API: nothing beyond `Sequential.fit`; Andrew 2026-11-30) | 2026-11-30 | [torch_ops_mojolearn_train.patch](../experiments/removed/torch_ops_mojolearn_train.patch) |
 | [Framework adapter per-operation surfaces](#framework-adapter-per-operation-surfaces) (`torch.ops.mojolearn.operation`, MAX `mojolearn_matmul` / `mojolearn_relu` / `mojolearn_operation0..3`, native `mojolearn_adapter_operation*`) | Framework adapters | removed (API: whole-model only) | 2026-10-24 | none (recoverable at `b022e2ea5`) |
 | [`MOJOLEARN_IDN_XTY_TILED_OFF`](#mojolearn_idn_xty_tiled_off) (+ `MOJOLEARN_IDN_DECOMP_MEAN_LAUNCH_OFF`, `MOJOLEARN_PCA_FAST_COLMEAN_OFF`, `MOJOLEARN_TSVD_FAST_COLVAR_OFF`) | Shared / decomposition | removed (serial shape: one block per column walking all n rows) | 2026-10-21 | [MOJOLEARN_IDN_XTY_TILED_OFF.patch](../experiments/removed/MOJOLEARN_IDN_XTY_TILED_OFF.patch) |
@@ -24355,3 +24356,54 @@ Arm decided by the targeted A/B of wheel 0.8.67.dev0+0becfc8f6b33 on the NVIDIA 
   `tools/check_native_adapters.py` fails when `torch.ops.mojolearn.train` (or `.operation`) resolves;
   `tools/test_adapter_surfaces.py` asserts the registration, its build and its guide text stay gone. No
   `core/experiment_guards_*` define or `grid_controls` entry exists for an API.
+
+## MAX training operations (`mojolearn_train`, `mojolearn_train_resume`)
+
+- What it was: two MAX custom operations, `mojolearn_train(x, y, parameters)` and `mojolearn_train_resume(x, y,
+  parameters, moment1, moment2, state, previous_curve)`, each returning `[parameters, moment1, moment2, state, curve]`,
+  registered by the Mojo package `mojolearn_ops.mojoc` (`adapters/max_ops/__init__.mojo`, `mojo precompile`d per GPU
+  set) and given to a MAX `Graph` through `mojolearn.adapters.max` (`custom_extensions`, `native_library_path`,
+  `parameters`). Each call `dlopen`ed the C ABI library `libmojolearn_adapter.so` (`adapters/native/c_api.mojo`,
+  `training.mojo`, `operation.mojo`, `abi.h`: a second full compile of the trainer closure per GPU set), which ran on
+  its own second DeviceContext, copied every tensor to the host, ran `model_fit_state` (the `Sequential.fit` trainer)
+  and copied the five outputs back. Removed with it: `python/mojolearn/adapters/_shipped.py` and the native
+  shipped-adapter metadata operations (directory, path, manifest, parameters, custom_extensions) of
+  `providers/python/framework_metadata_pyapi_pack.mojo` (x_sequence; the torch_capture refusal stays);
+  `packaging/adapters/` (build.sh, manifest.py, pins.json and its test); the adapters pool job, `<set>/_adapters/`,
+  `--require-adapters` and the `MOJOLEARN_RELEASE_ADAPTERS` build switch in `packaging/linux/build_sets.sh`,
+  `pack_wheel.py`, `stage_libs.py`, `ptx_contract.py`, the macOS release build and `shrink_wheel.py`; the `max` extra
+  and the `_adapters/*` package data; the gate's `max-training` phase, the CPU route's refusal-by-design
+  (`adapter_gate.cpu_refusal`) and the verify smoke's `max` extra and MAX round trip; the checkers
+  `check_max_training_adapters.py`, `check_max_training_fault.py`, `check_training_adapter_abi.py`,
+  `native_training_fixtures.py`, `check_native_adapter_faults.py`, `run_training_adapter_checks.sh`,
+  `build_native_adapters.sh`, `native_adapter_composition.py` and their tests; the adapters compile sub-units
+  (`compile-<vendor>/adapters/<arch>`, `compile-apple/adapters/apple`) and the adapter handling of the release
+  composition tools (`release_macos_assembly.py` compose-adapters, `retained_release_composition.py`,
+  `release_linux_group_composition.py`, `release_linux_cuda_groups.py`, `release_gate_reuse.py`); the
+  `adapter-native` component of `tools/gha_autograd_box.sh`.
+- Verdict: removed as API, not an experiment (Andrew, 2026-11-30, scope addition to lane torch-op-retire-1, before
+  0.9.0). Findings: `~/mojolearn-evidence/briefs-20261130/max-adapter-inventory-RESULT.md`: the MAX op calls the same
+  C ABI library as the removed torch op, copies every tensor to the host and back on a second device context, infers
+  no shapes, adds nothing `Sequential.fit` lacks, and breaks on the next MAX release (`InputTensor` / `OutputTensor`
+  leave `execute`, `@extensibility.register` changes, `DeviceContext.id()` is deprecated); its `.mojoc` also pins
+  users to the exact MAX release. What was lost: use as a node inside a MAX `Graph` / `InferenceSession`. No timing or
+  quality numbers; no bits change (the trainer is `Sequential.fit`'s and is unchanged).
+- What a user writes instead: MAX data in and out as arrays, `x = buffer.to(CPU()).to_numpy()`, then
+  `mojolearn.Sequential(...).compile(...).fit(x, y)`, `max.driver.Buffer.from_dlpack(numpy.asarray(m.params_))`, and
+  `fit(..., resume=True)` instead of `mojolearn_train_resume`. A device-resident converter (DLPack admission of MAX,
+  CuPy, JAX and torch tensors in the normal calls) is a separate feature (torch-converter-inventory section 2).
+- What remains of the adapters: `mojolearn.import_model(path).run_torch` (the torch converter, in the core
+  x_sequence binding), the AnnData, MuData and medical image front-ends, the `_torch_compile.py` refusal, and the
+  refusal modules `mojolearn.adapters.torch` and `mojolearn.adapters.max`. The adapter gate and the verify smoke's
+  adapters step run run-torch (on every vendor and on the CPU) and the front-ends; `tools/adapter_gate.py`
+  `MAX_ERA_PHASES` / `LEGACY_PHASES` keep older receipts readable.
+- Last sha with it: `6a373929e3` (lane/torch-op-retire-1, the torch-only boundary; main `1c4c1c3b4b` also has it).
+  Deleted on lane/torch-op-retire-1 (2026-11-30); recoverable at `6a373929e3`. Patch:
+  `experiments/removed/max_ops_mojolearn_train.patch` (out of the repo since 2026-11-25:
+  `~/mojolearn-evidence/experiments-removed/`), the reverse diff of the product, packaging and tool files (tests
+  excluded).
+- Refusal and guards: `mojolearn.adapters.max` raises an `ImportError` naming the replacement; `stage_libs.py`,
+  `pack` proofs, the Mac assembly, the compile sub-unit evidence and the retained composition tools refuse a set or
+  wheel that still carries `_adapters/`; `tools/test_adapter_surfaces.py` asserts the sources, package and build stay
+  gone. The per-operation tombstone marker that lived in the deleted Mojo files is kept verbatim in
+  `python/mojolearn/adapters/max.py`.
