@@ -177,10 +177,6 @@ def test_a_broken_installation_keeps_its_own_error(error):
 
 
 ADAPTERS = [
-    ("torch", "mojolearn.adapters.torch",
-     'mojolearn.adapters.torch needs PyTorch. Install it with: pip install "mojolearn[torch]" '
-     '(Linux: pip install mojolearn "mojolearn-core[torch]"; AMD: the ROCm build from '
-     'https://download.pytorch.org/whl/rocm7.2)'),
     ("max", "mojolearn.adapters.max",
      'mojolearn.adapters.max needs MAX. Install it with: pip install "mojolearn[max]" '
      '(Linux: pip install mojolearn "mojolearn-core[max]")'),
@@ -223,3 +219,20 @@ def test_adapter_keeps_a_broken_frameworks_error(framework, adapter, message, mo
         importlib.import_module(adapter)
     assert str(raised.value) == f"lib{framework}.so: cannot open shared object file"
     assert adapter not in sys.modules
+
+
+@pytest.mark.parametrize("torch_present", [False, True])
+def test_the_removed_torch_adapter_refuses_with_the_replacement(torch_present, monkeypatch):
+    # torch.ops.mojolearn.train was removed (docs/TOMBSTONES.md): the module refuses whether or not torch is
+    # installed, naming Sequential.fit and run_torch, and leaves nothing half-imported
+    if not torch_present:
+        monkeypatch.setitem(sys.modules, "torch", None)
+    monkeypatch.delitem(sys.modules, "mojolearn.adapters.torch", raising=False)
+    with pytest.raises(ImportError) as raised:
+        importlib.import_module("mojolearn.adapters.torch")
+    text = str(raised.value)
+    assert text.startswith("mojolearn.adapters.torch was removed: the registered operator "
+                           "torch.ops.mojolearn.train is retired.")
+    assert "Sequential(...).compile(...).fit(x, y)" in text and "fit(..., resume=True)" in text
+    assert "import_model(path).run_torch" in text
+    assert "mojolearn.adapters.torch" not in sys.modules

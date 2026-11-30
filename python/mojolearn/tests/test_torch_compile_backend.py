@@ -56,6 +56,26 @@ def test_weights_are_artifact_snapshots_and_change_only_on_explicit_import(tmp_p
     assert actual.tobytes() != before.tobytes()
 
 
+def test_run_torch_is_the_torch_surface_after_the_operator_retirement(tmp_path):
+    # torch.ops.mojolearn.train was removed (docs/TOMBSTONES.md): its module refuses, no mojolearn operator is
+    # registered with torch, and run_torch needs neither (no shipped adapter file): same bits as the array route.
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("onnx")
+    with pytest.raises(ImportError, match="run_torch"):
+        import mojolearn.adapters.torch  # noqa: F401
+    for name in ("train", "operation"):
+        with pytest.raises((AttributeError, RuntimeError)):
+            getattr(torch.ops.mojolearn, name)
+    path = tmp_path / "model.onnx"
+    _artifact(path)
+    program = import_model(str(path), numeric_mode="identical")
+    x = torch.tensor([[1., 2., 3.], [-2., 1., 4.]])
+    y = program.run_torch(x)
+    assert type(y) is torch.Tensor and y.device == x.device and y.dtype == torch.float32
+    assert y.numpy().tobytes() == np.asarray(program.run(x.numpy())).tobytes()
+    assert program.run_torch(x).numpy().tobytes() == y.numpy().tobytes()
+
+
 def test_retired_backend_refuses_without_inspecting_or_executing_model():
     from mojolearn.adapters._torch_compile import backend
     calls = []
