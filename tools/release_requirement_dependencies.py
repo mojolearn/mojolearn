@@ -144,8 +144,8 @@ def _worker_snapshot(root, request):
         result["toolchains"] = facts["toolchain"]
     # TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
     # framework adapters' compile sub-unit (adapters/native, adapters/max_ops, packaging/adapters: snapshot
-    # "adapters" and the compile-<vendor>/adapters/<arch> rows) went with it; code recoverable at 6a373929e3.
-    # Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+    # "adapters" and the compile-<vendor>/adapters/<arch> rows) went with it; code recoverable at 7cdd03cf00.
+    # Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
     if request.get("lanes"):
         sources, reasons = ls.lane_sources()
         result["loader_routes"] = loader_routes(root, ls.host_surface())

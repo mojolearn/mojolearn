@@ -319,8 +319,8 @@ def prepare(root, cache, output, python):
 
 # TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
 # framework adapters' Mac assembly (adapter_role_inputs, native_source_refresh, compose_adapters, adapter_copy,
-# the compose-adapters command and --adapters / --adapters-proof) went with them; code recoverable at 6a373929e3.
-# Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# the compose-adapters command and --adapters / --adapters-proof) went with them; code recoverable at 7cdd03cf00.
+# Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 
 
 def payload(stage, commit, runner, python, env):

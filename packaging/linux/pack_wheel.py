@@ -179,7 +179,7 @@ HOST_GLOB = "_mojolearn_*_host.so"
 REPO = pathlib.Path(__file__).resolve().parents[2]
 # TOMBSTONE: mojolearn_train (removed API: the MAX operations; the framework adapters <set>/_adapters/, their
 # manifest check, --require-adapters and MOJOLEARN_RELEASE_ADAPTERS) deleted 2026-11-30 by lane torch-op-retire-1;
-# code recoverable at 6a373929e3. Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch.
+# code recoverable at 7cdd03cf00. Restore: git apply experiments/removed/max_ops_mojolearn_train.patch.
     return out
 PY_DIR = REPO / "python"
 PKG = PY_DIR / "mojolearn"

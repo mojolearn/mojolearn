@@ -62,11 +62,11 @@ HOST_LEG = ("cuda", "sm_89")  # owns the CPU column's shared runtime, as for hos
 PTX_ARCH = "sm_80"
 # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
 # registration's coverage ID (torch-registration), file, invocation and pinned-wheel check (_check_torch) went with
-# it; code recoverable at 1c4c1c3b4b. Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch.
+# it; code recoverable at 1c4c1c3b4b. Restore: git apply experiments/removed/torch_ops_mojolearn_train.patch.
 # TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
 # adapters compile sub-units (ADAPTER_COVERAGE, ADAPTER_FILES, the adapter manifest checks, the leg's and the Apple
-# pack's adapters units) went with them; code recoverable at 6a373929e3.
-# Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# pack's adapters units) went with them; code recoverable at 7cdd03cf00.
+# Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 PORTABLE_MATH = "packaging/portable_math"
 HEX40 = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(r"[0-9a-f]{64}")

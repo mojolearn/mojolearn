@@ -109,8 +109,8 @@ def device_groups(rows, root, revision, site, compiler, patchelf, evidence, leg,
 
 
 # TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
-# retained CUDA adapter group (adapter_group) went with them; code recoverable at 6a373929e3.
-# Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# retained CUDA adapter group (adapter_group) went with them; code recoverable at 7cdd03cf00.
+# Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 
 
 def readbacks(directory, revision, site, hosts, extensions, leg, evidence):

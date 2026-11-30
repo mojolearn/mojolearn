@@ -285,8 +285,8 @@ command -v pixi >/dev/null || { say "no pixi on PATH"; exit 2; }
 
 # TOMBSTONE: mojolearn_train (removed API: the MAX operations and the framework adapter build, packaging/adapters/)
 # deleted 2026-11-30 by lane torch-op-retire-1: no <set>/_adapters/, no second trainer compile per set, no
-# MOJOLEARN_RELEASE_ADAPTERS switch; code recoverable at 6a373929e3.
-# Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# MOJOLEARN_RELEASE_ADAPTERS switch; code recoverable at 7cdd03cf00.
+# Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 
 # A clean slate: a stale .so from another leg's build in python/mojolearn/
 # would be moved into the set as if it were this build's. The macOS release

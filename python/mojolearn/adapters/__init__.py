@@ -8,10 +8,10 @@
 # the release gate).
 # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1; mojolearn.adapters.torch
 # is now an ImportError naming the replacement; code recoverable at 1c4c1c3b4b.
-# Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# Restore: git apply experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 # TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1;
-# mojolearn.adapters.max is now an ImportError naming the replacement; code recoverable at 6a373929e3.
-# Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# mojolearn.adapters.max is now an ImportError naming the replacement; code recoverable at 7cdd03cf00.
+# Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 """Optional framework and data-format adapters.
 
 ``mojolearn.import_model(path).run_torch`` executes an exported graph with

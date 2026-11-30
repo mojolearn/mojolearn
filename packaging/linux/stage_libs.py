@@ -125,11 +125,11 @@ DRIVER_PREFIXES = (
 # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
 # registration mojolearn_torch.so, its RUNPATH into installed Torch and its DT_NEEDED rule
 # (adapter_torch_errors, FRAMEWORK_PREFIXES) went with it; code recoverable at 1c4c1c3b4b.
-# Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# Restore: git apply experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 # TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
 # framework adapters' <set>/_adapters/ (libmojolearn_adapter.so, its RUNPATH, closure and records) went with it; a
-# set that still holds that directory is refused. Code recoverable at 6a373929e3.
-# Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# set that still holds that directory is refused. Code recoverable at 7cdd03cf00.
+# Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 REMOVED_ADAPTER_DIR = "_adapters"
 
 

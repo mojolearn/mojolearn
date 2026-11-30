@@ -741,8 +741,8 @@ PYBYTE
 fi
 # TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
 # framework adapters (packaging/adapters/build.sh into python/mojolearn/_adapters/, MOJOLEARN_RELEASE_ADAPTERS)
-# went with them; a stale directory is removed so it never ships. Code recoverable at 6a373929e3.
-# Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# went with them; a stale directory is removed so it never ships. Code recoverable at 7cdd03cf00.
+# Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 rm -rf "$PKG/_adapters"
 # macOS /bin/sh's -nt compares whole seconds. A reused binding can be
 # placed after STAMP within that same second; preserve the strict freshness

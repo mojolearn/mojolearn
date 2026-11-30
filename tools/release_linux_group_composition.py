@@ -247,8 +247,8 @@ def device_groups(rows, root, site, compiler, patchelf, evidence, overrides=()):
 
 # TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
 # framework adapters' retained group (adapter_group, adapter_commands) went with them; a stage that still holds
-# _adapters/ is refused. Code recoverable at 6a373929e3.
-# Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# _adapters/ is refused. Code recoverable at 7cdd03cf00.
+# Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 
 
 #: The --target-features the Linux builders pin with --target-cpu x86-64-v3 (the

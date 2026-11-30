@@ -24348,8 +24348,8 @@ Arm decided by the targeted A/B of wheel 0.8.67.dev0+0becfc8f6b33 on the NVIDIA 
   `libmojolearn_adapter.so` and its build) is decided separately; `tools/check_training_adapter_abi.py`,
   `tools/native_training_fixtures.py` and `tools/check_native_adapter_faults.py` stay because MAX uses them.
 - Last sha with it: `1c4c1c3b4b` (main). Deleted on lane/torch-op-retire-1 (2026-11-30); recoverable at `1c4c1c3b4b`.
-  Patch: `experiments/removed/torch_ops_mojolearn_train.patch` (out of the repo since 2026-11-25:
-  `~/mojolearn-evidence/experiments-removed/`), the reverse diff of the product, packaging and tool files (tests
+  Patch: `experiments/removed/torch_ops_mojolearn_train.patch` (in the repo, AGENTS.md "Deleting an experiment";
+  pinned in experiments/tombstones/removed_patches.tsv, copy in `~/mojolearn-evidence/experiments-removed/`), the reverse diff of the product, packaging and tool files (tests
   excluded).
 - Refusal and guards: `mojolearn.adapters.torch` raises an `ImportError` naming the replacement;
   `packaging/adapters/build.sh` refuses to build when `adapters/torch` or `TORCH_LIBRARY(mojolearn` returns;
@@ -24397,10 +24397,10 @@ Arm decided by the targeted A/B of wheel 0.8.67.dev0+0becfc8f6b33 on the NVIDIA 
   refusal modules `mojolearn.adapters.torch` and `mojolearn.adapters.max`. The adapter gate and the verify smoke's
   adapters step run run-torch (on every vendor and on the CPU) and the front-ends; `tools/adapter_gate.py`
   `MAX_ERA_PHASES` / `LEGACY_PHASES` keep older receipts readable.
-- Last sha with it: `6a373929e3` (lane/torch-op-retire-1, the torch-only boundary; main `1c4c1c3b4b` also has it).
-  Deleted on lane/torch-op-retire-1 (2026-11-30); recoverable at `6a373929e3`. Patch:
-  `experiments/removed/max_ops_mojolearn_train.patch` (out of the repo since 2026-11-25:
-  `~/mojolearn-evidence/experiments-removed/`), the reverse diff of the product, packaging and tool files (tests
+- Last sha with it: `7cdd03cf00` (lane/torch-op-retire-1-torch, the torch-only boundary; `6a373929e3` and main
+  `1c4c1c3b4b` also have it). Deleted on lane/torch-op-retire-1 (2026-11-30); recoverable at `7cdd03cf00`. Patch:
+  `experiments/removed/max_ops_mojolearn_train.patch` (in the repo, AGENTS.md "Deleting an experiment"; pinned in
+  experiments/tombstones/removed_patches.tsv, copy in `~/mojolearn-evidence/experiments-removed/`), the reverse diff of the product, packaging and tool files (tests
   excluded).
 - Refusal and guards: `mojolearn.adapters.max` raises an `ImportError` naming the replacement; `stage_libs.py`,
   `pack` proofs, the Mac assembly, the compile sub-unit evidence and the retained composition tools refuse a set or

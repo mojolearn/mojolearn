@@ -39,12 +39,12 @@ PHASES = ("run-torch",)
 # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the torch-training
 # phase went with it and torch-compile (which only ever ran import_model(...).run_torch) is named run-torch; a
 # receipt from before then names the old phases and is judged on them (LEGACY_PHASES). Code recoverable at
-# 1c4c1c3b4b. Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# 1c4c1c3b4b. Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 LEGACY_PHASES = ("torch-compile", "torch-training", "max-training")
 # TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
 # max-training phase and the max install went with them; a receipt that still names max-training is judged on
-# MAX_ERA_PHASES. Code recoverable at 6a373929e3.
-# Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# MAX_ERA_PHASES. Code recoverable at 7cdd03cf00.
+# Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 MAX_ERA_PHASES = ("run-torch", "max-training")
 #: THE FRONT-ENDS (lane adapter-smoke-1, 2026-11-30): the AnnData, MuData and medical image front-ends ship in every
 #: wheel and are qualified like the framework adapters, from the installed wheel on each vendor with their extras

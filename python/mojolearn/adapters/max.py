@@ -13,8 +13,8 @@ out of it.
 # TOMBSTONE: mojolearn_train (removed API: the MAX operations mojolearn_train / mojolearn_train_resume, the package
 # mojolearn_ops.mojoc, the C ABI library libmojolearn_adapter.so and this module's custom_extensions /
 # native_library_path / parameters) deleted 2026-11-30 by lane torch-op-retire-1 (Andrew, 2026-11-30); code
-# recoverable at 6a373929e3.
-# Restore: git apply ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md
+# recoverable at 7cdd03cf00.
+# Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md
 # "mojolearn_train").
 # Importing the module refuses with the replacement, so an old `from mojolearn.adapters import max` fails by name.
 # Kept from adapters/max_ops/__init__.mojo and adapters/native/operation.mojo (deleted with the MAX operations; the
