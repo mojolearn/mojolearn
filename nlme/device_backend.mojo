@@ -31,6 +31,8 @@ from nlme.spec import Spec, spec_read, NF, NI
 from nlme.subject import nlme_subject_objective
 from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_subject_simulate, nlme_subject_ebv
 from nlme.driver import NlmeBackend
+from nlme.jet import NlmeArena
+from nlme.pk import NlmeArenaLayout
 
 comptime NLME_TPB = 64
 comptime NLME_RED_TPB = 256
@@ -39,23 +41,34 @@ comptime NLME_RED_TPB = 256
 comptime _NLME_CTX_SLOT = "MojolearnNlmeContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNlmeContextFastV1"
 
 
+@always_inline
+def nlme_thread_arena[K: Int](arena: NF, cap: Int, t: Int) -> NlmeArena:
+    """Thread t's workspace in a device arena built for `cap` threads (lane nlme-gpu-frame-1; nlme/pk.mojo
+    `NlmeArenaLayout[K]`, cap x WORDS words): its E engine words at t E, contiguous; its jet words after every
+    thread's engine words, interleaved (word k at cap E + k cap + t: a warp's word k is one coalesced access)."""
+    comptime E = NlmeArenaLayout[K].E
+    return NlmeArena(arena + t * E, arena + cap * E + t, cap)
+
+
 def nlme_objective_kernel[K: Int](
     sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF,
-    eta_in: NF, eta_out: NF, y_out: NF, n_sub: Int32, want_grad: Int32,
+    eta_in: NF, eta_out: NF, y_out: NF, n_sub: Int32, want_grad: Int32, arena: NF, cap: Int32,
 ):
     """Every kernel of this column is instantiated at the model's derivative width K (lane pmx-gaps-1; the backend
-    picks the width once per public call)."""
+    picks the width once per public call). `arena`, `cap`: the backend's workspace buffer and its thread count
+    (lane nlme-gpu-frame-1: the subject's heavy state lives there, not in the thread's frame)."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(n_sub):
         return
     var s = spec_read[K](sp, fs)
     nlme_subject_objective(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
-                           eta_in + t * MQ, eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0))
+                           eta_in + t * MQ, eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0),
+                           nlme_thread_arena[K](arena, Int(cap), t))
 
 
 def nlme_objective_laplace_kernel[K: Int](
     sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF,
-    eta_in: NF, eta_out: NF, y_out: NF, n_sub: Int32, want_grad: Int32,
+    eta_in: NF, eta_out: NF, y_out: NF, n_sub: Int32, want_grad: Int32, arena: NF, cap: Int32,
 ):
     """Lane nlme-2: the Laplace variant of the objective, its own kernel, so the
     FO / FOCE / FOCEI kernel above holds none of its code or registers."""
@@ -64,7 +77,8 @@ def nlme_objective_laplace_kernel[K: Int](
         return
     var s = spec_read[K](sp, fs)
     nlme_subject_objective[True](s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
-                                 eta_in + t * MQ, eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0))
+                                 eta_in + t * MQ, eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0),
+                                 nlme_thread_arena[K](arena, Int(cap), t))
 
 
 def nlme_reduce_kernel(src: NF, stride: Int32, n: Int32, cols: Int32, dst: NF, cells: Int32, lo_col: Int32):
@@ -83,19 +97,20 @@ def nlme_cross_kernel(words: NF, n_sub: Int32, p: Int32, dst: NF):
 
 def nlme_diagnostics_kernel[K: Int](
     sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF,
-    eta: NF, posthoc: Int32, residuals: Int32, dg: NF, n_sub: Int32,
+    eta: NF, posthoc: Int32, residuals: Int32, dg: NF, n_sub: Int32, arena: NF, cap: Int32,
 ):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(n_sub):
         return
     var s = spec_read[K](sp, fs)
     nlme_subject_diagnostics(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
-                             eta + t * MQ, posthoc != Int32(0), residuals != Int32(0), dg)
+                             eta + t * MQ, posthoc != Int32(0), residuals != Int32(0), dg,
+                             nlme_thread_arena[K](arena, Int(cap), t))
 
 
 def nlme_ebv_kernel[K: Int](
     sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF, eta: NF, dst: NF,
-    n_sub: Int32,
+    n_sub: Int32, arena: NF, cap: Int32,
 ):
     """Lane pmx-gaps-2, once per fit: each subject's conditional eta variances (nlme/diagnostics.mojo
     `nlme_subject_ebv`) into its stats row."""
@@ -104,7 +119,7 @@ def nlme_ebv_kernel[K: Int](
         return
     var s = spec_read[K](sp, fs)
     nlme_subject_ebv(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch, eta + t * MQ,
-                     dst + t * ST_STRIDE)
+                     dst + t * ST_STRIDE, nlme_thread_arena[K](arena, Int(cap), t))
 
 
 def nlme_stats_kernel(ri: NI, off: NI, dg: NF, eta: NF, q: Int32, dst: NF, n_sub: Int32):
@@ -116,10 +131,11 @@ def nlme_stats_kernel(ri: NI, off: NI, dg: NF, eta: NF, q: Int32, dst: NF, n_sub
 
 def nlme_simulate_kernel[K: Int](
     sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, seed_lo: UInt32, seed_hi: UInt32,
-    eta: NF, sim: NF, n_sub: Int32, n_rep: Int32, n_rec: Int32, eta_more: NF,
+    eta: NF, sim: NF, n_sub: Int32, n_rep: Int32, n_rec: Int32, eta_more: NF, arena: NF, cap: Int32,
 ):
     """One (replicate, subject) per thread (lane nlme-sim-1: every replicate in this one launch). Replicate 0's
-    etas go to the accepted table, the others' to `eta_more`; replicate r's DV to sim[r n_rec ..]."""
+    etas go to the accepted table, the others' to `eta_more`; replicate r's DV to sim[r n_rec ..]. Thread u's
+    workspace is entry u of `arena` (cap >= n_rep n_sub)."""
     var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var ns = Int(n_sub)
     if u >= ns * Int(n_rep):
@@ -130,7 +146,7 @@ def nlme_simulate_kernel[K: Int](
     var seed = (UInt64(seed_hi) << 32) | UInt64(seed_lo)
     var ep = eta + t * MQ if r == 0 else eta_more + (u - ns) * MQ
     nlme_subject_simulate(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), seed, t, r, ns,
-                          ep, sim + r * Int(n_rec))
+                          ep, sim + r * Int(n_rec), nlme_thread_arena[K](arena, Int(cap), u))
 
 
 @always_inline
@@ -168,6 +184,10 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     var d_red_a: DeviceBuffer[DType.float32]
     var d_red_b: DeviceBuffer[DType.float32]
     var d_cross: DeviceBuffer[DType.float32]
+    #: lane nlme-gpu-frame-1: every subject kernel's per-thread workspace (nlme/pk.mojo `NlmeArenaLayout[K]`), one
+    #: entry per subject, allocated here once per fit and reused by every launch (`arena_cap` entries)
+    var d_arena: DeviceBuffer[DType.float32]
+    var arena_cap: Int
     var h_phi: List[Float32]
     var laplace: Bool            # lane nlme-2: the Laplace kernel, read once at construction
 
@@ -213,6 +233,11 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         self.d_red_a = ctx.enqueue_create_buffer[DType.float32](red)
         self.d_red_b = ctx.enqueue_create_buffer[DType.float32](red)
         self.d_cross = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * p * p))
+        # every word is written before it is read (the engine's own words, the modal jets zeroed per run, the op
+        # slots per op, the trace scratch zeroed per pass): no upload
+        var cap = max(1, n_sub)
+        self.d_arena = ctx.enqueue_create_buffer[DType.float32](cap * NlmeArenaLayout[Self.K].WORDS)
+        self.arena_cap = cap
         self.h_phi = List[Float32](length=OUT_STRIDE, fill=Float32(0.0))
         self.d_spec = d_spec^
         self.d_fs = d_fs^
@@ -227,6 +252,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
 
     def __deinit__(deinit self):
         # the buffers before the context they were created on, then the drain of their frees
+        _ = self.d_arena^
         _ = self.d_cross^
         _ = self.d_red_b^
         _ = self.d_red_a^
@@ -284,7 +310,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
                 self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
                 self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
                 self.d_scratch.unsafe_ptr(), ein, eout, self.d_out.unsafe_ptr(), Int32(self.n_sub),
-                Int32(1) if want_grad else Int32(0),
+                Int32(1) if want_grad else Int32(0), self.d_arena.unsafe_ptr(), Int32(self.arena_cap),
                 grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
                 )
             else:
@@ -295,7 +321,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
                 self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
                 self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
                 self.d_scratch.unsafe_ptr(), ein, eout, self.d_out.unsafe_ptr(), Int32(self.n_sub),
-                Int32(1) if want_grad else Int32(0),
+                Int32(1) if want_grad else Int32(0), self.d_arena.unsafe_ptr(), Int32(self.arena_cap),
                 grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
                 )
             else:
@@ -322,6 +348,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
             self.d_scratch.unsafe_ptr(), eta, Int32(1) if posthoc else Int32(0),
             Int32(1) if residuals else Int32(0), self.d_dg.unsafe_ptr(), Int32(self.n_sub),
+            self.d_arena.unsafe_ptr(), Int32(self.arena_cap),
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
         var dg = List[Float32](length=self.n_rec * DG_STRIDE, fill=Float32(0.0))
@@ -348,6 +375,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
             self.d_scratch.unsafe_ptr(), eta, self.d_st.unsafe_ptr(), Int32(self.n_sub),
+            self.d_arena.unsafe_ptr(), Int32(self.arena_cap),
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
         var src: NF = self.d_st.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -375,16 +403,26 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         var eta = self._acc()
         # replicates 1 .. n_rep - 1 keep their etas here (one word when there are none)
         var more = self.ctx.enqueue_create_buffer[DType.float32](max(1, (n_rep - 1) * self.n_sub * MQ))
+        # lane nlme-gpu-frame-1: one replicate runs on the fit's workspace; more replicates (one thread each, every
+        # replicate in the one launch) get a workspace of their own for this call, allocated with `sim` and `more`
+        var units = n_rep * self.n_sub
+        var own = n_rep > 1
+        var sar = self.ctx.enqueue_create_buffer[DType.float32](
+            units * NlmeArenaLayout[Self.K].WORDS if own else 1)
+        var cap = units if own else self.arena_cap
+        # the select merges both origins: cast once to the any-origin NF (core/segmented_sort.mojo r8 ping-pong form)
+        var ap: NF = (sar.unsafe_ptr() if own else self.d_arena.unsafe_ptr()).unsafe_origin_cast[MutAnyOrigin]()
         self.ctx.enqueue_function[nlme_simulate_kernel[Self.K]](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
             UInt32(seed & UInt64(0xFFFFFFFF)), UInt32(seed >> 32), eta, sim.unsafe_ptr(), Int32(self.n_sub),
-            Int32(n_rep), Int32(self.n_rec), more.unsafe_ptr(),
+            Int32(n_rep), Int32(self.n_rec), more.unsafe_ptr(), ap, Int32(cap),
             grid_dim=(_blocks(n_rep * self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
         var out = List[Float32](length=n_rep * self.n_rec, fill=Float32(0.0))
         self.ctx.enqueue_copy(dst_ptr=out.unsafe_ptr(), src_buf=sim)
         self.ctx.synchronize()
+        _ = sar^
         _ = more^
         _ = sim^
         return out^
