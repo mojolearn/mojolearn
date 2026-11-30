@@ -40,6 +40,7 @@ from nlme.subject import (
     individual, subject_dose, resid_var, obs_terms, ObsTerms, _sig_terms, _sig_vs, _omega_entry, _is_obs,
 )
 from nlme.diagnostics import nlme_normal, _uniform
+from nlme.jet import NlmeArena
 
 # ---- SAEM words (Int32, one buffer per fit; nlme/saem_types.mojo saem_words)
 comptime SW_NCHAIN = 0
@@ -127,12 +128,14 @@ def saem_z[K: Int, //](s: Spec[K], w: SaemSpec, par: SubjectParams[K], eta: Vec8
 
 
 @always_inline
-def saem_data[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int) -> Float32:
-    """D(eta) = sum_j (r_j^2 / V_j + log V_j); NaN where the model is not defined."""
-    var ind = individual(s, par, eta)
+def saem_data[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
+                          ar: NlmeArena) -> Float32:
+    """D(eta) = sum_j (r_j^2 / V_j + log V_j); NaN where the model is not defined. `ar`: the thread's workspace
+    (its dosing run in region 0; lane nlme-gpu-frame-1)."""
+    var ind = individual(s, par, eta, ar, 0)
     if not ind.ok:
         return nan32()
-    var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
+    var dose = subject_dose[False](s, ind, ar, 0, rf, ri, r0, r1)
     var fj = dose.jet()
     var l = Float32(0.0)
     for r in range(r0, r1):
@@ -150,16 +153,17 @@ def saem_data[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, 
 
 
 @always_inline
-def saem_resid[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int) -> SIMD[DType.float32, 2]:
+def saem_resid[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
+                           ar: NlmeArena) -> SIMD[DType.float32, 2]:
     """(sum (y - f)^2, sum ((y - f) / f)^2): the residual statistics of the
     additive and proportional error models' closed-form M-step."""
     var res = SIMD[DType.float32, 2](0.0)
-    var ind = individual(s, par, eta)
+    var ind = individual(s, par, eta, ar, 0)
     if not ind.ok:
         res[0] = nan32()
         res[1] = nan32()
         return res
-    var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
+    var dose = subject_dose[False](s, ind, ar, 0, rf, ri, r0, r1)
     var fj = dose.jet()
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
@@ -255,7 +259,7 @@ def saem_subject_design[K: Int, //](s: Spec[K], w: SaemSpec, phi: NF, cov: NF, d
 
 
 def saem_subject_mcmc[K: Int, //](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, seed: UInt64,
-                      it: Int, unit: Int, z: NF, ue: NF, st: NF):
+                      it: Int, unit: Int, z: NF, ue: NF, st: NF, ar: NlmeArena):
     """One unit's simulation step at iteration `it` (module note) from its
     state z (updated in place), then its eta into ue and its statistics into
     st[0 .. SA_COLS)."""
@@ -270,7 +274,7 @@ def saem_subject_mcmc[K: Int, //](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri:
     for a in range(s.q):
         zc[a] = z[a]
     var eta = saem_eta(s, w, par, zc)
-    var ly = saem_data(s, par, eta, rf, ri, r0, r1)
+    var ly = saem_data(s, par, eta, rf, ri, r0, r1, ar)
     var lp = quad5(par.lam, s.q, eta)
     var stream = (UInt64(it) << 32) | UInt64(unit)
     var c = UInt64(0)
@@ -292,7 +296,7 @@ def saem_subject_mcmc[K: Int, //](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri:
             for b in range(a + 1):
                 acc = ad(acc, ml(par.lchol[a * MQ + b], xi[b]))
             en[a] = acc
-        var lyn = saem_data(s, par, en, rf, ri, r0, r1)
+        var lyn = saem_data(s, par, en, rf, ri, r0, r1, ar)
         var u = _uniform(seed, stream, c * UInt64(2))
         c += 1
         try1 = ad(try1, Float32(1.0))
@@ -307,7 +311,7 @@ def saem_subject_mcmc[K: Int, //](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri:
             var en = eta
             en[a] = ad(eta[a], ml(rw[a * MQ], nlme_normal(seed, stream, c)))
             c += 1
-            var lyn = saem_data(s, par, en, rf, ri, r0, r1)
+            var lyn = saem_data(s, par, en, rf, ri, r0, r1, ar)
             var lpn = quad5(par.lam, s.q, en)
             var u = _uniform(seed, stream, c * UInt64(2))
             c += 1
@@ -327,7 +331,7 @@ def saem_subject_mcmc[K: Int, //](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri:
                     var comp = (Int(blk.vk[j]) + k2) % s.q
                     en[comp] = ad(eta[comp], ml(rw[comp * MQ + blk.m - 1], nlme_normal(seed, stream, c)))
                     c += 1
-                var lyn = saem_data(s, par, en, rf, ri, r0, r1)
+                var lyn = saem_data(s, par, en, rf, ri, r0, r1, ar)
                 var lpn = quad5(par.lam, s.q, en)
                 var u = _uniform(seed, stream, c * UInt64(2))
                 c += 1
@@ -368,7 +372,7 @@ def saem_subject_mcmc[K: Int, //](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri:
             for b in range(s.q):
                 st[SA_XW + e * MQ + b] = ml(x, wv[b])
     if s.error != ERROR_COMBINED:
-        var rs = saem_resid(s, par, eta, rf, ri, r0, r1)
+        var rs = saem_resid(s, par, eta, rf, ri, r0, r1, ar)
         st[SA_RADD] = rs[0]
         st[SA_RPROP] = rs[1]
     st[SA_ACC1] = acc1
@@ -409,7 +413,7 @@ def _acc(p: NF, i: Int, x: Float32):
 
 
 def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, z: NF,
-                                 row: NF, hess: NF, p: Int):
+                                 row: NF, hess: NF, p: Int, ar: NlmeArena):
     """The unit's complete-data -2 log likelihood L = D + R + log|OMEGA| at
     its state z into row[0], dL/dphi into row[1 .. 1 + p), and (H) the
     Louis term H/2 - g g'/4 of its exact Hessian H = d2L/dphi2 into hess
@@ -435,7 +439,7 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
     for a in range(s.q):
         zc[a] = z[a]
     var eta = saem_eta(s, w, par, zc)
-    var ind = individual(s, par, eta)
+    var ind = individual(s, par, eta, ar, 0)
     if not ind.ok:
         row[0] = nan32()
         return
@@ -453,7 +457,7 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
         if held[k] != Int32(0):
             continue
         for zz in range(zf):
-            pz[k * (K + MC) +zz] = ind.dp[k * (K + MC + MQ) + zz]
+            pz[k * (K + MC) +zz] = ind.dpv(k * (K + MC + MQ) + zz)
         var e = Int(s.eta_of[k])
         pb[k] = par.tv[k] if (e >= 0 and Int(s.eta_kind[k]) == ETA_ADDITIVE) else ind.pv[k]
     # d2 log TV / d theta_c^2 of a linear covariate effect: -dterm^2
@@ -463,7 +467,7 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
             l2[e] = -sqr(par.dlogtv[Int(s.cov_param[e]) * (K + MC) +s.k + e])
     var g = Array[Float32, MP](fill=Float32(0.0))
     var lsum = Float32(0.0)
-    var dose = subject_dose[H](s, ind, rf, ri, r0, r1)
+    var dose = subject_dose[H](s, ind, ar, 0, rf, ri, r0, r1)
     var fj = dose.jet()
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
@@ -643,7 +647,7 @@ def saem_subject_combine(sidx: Int, n_sub: Int, n_chain: Int, q: Int, p: Int, ga
 
 
 def saem_subject_is[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, cm: NF, cv: NF, seed: UInt64,
-                    subject: Int, block: Int, n_is: Int, nu: Int, ct: Float32, dst: NF):
+                    subject: Int, block: Int, n_is: Int, nu: Int, ct: Float32, dst: NF, ar: NlmeArena):
     """One block of importance samples of one subject (samples
     [block IS_BLOCK, ...) of n_is): eta = m + sd T, T_a Student t with nu
     degrees of freedom (Z / sqrt(chi2_nu / nu)), m and sd^2 the conditional
@@ -687,7 +691,7 @@ def saem_subject_is[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1
             eta[a] = ad(cm[a], ml(sd[a], tt))
             lq = ad(lq, sb(ct, ml(half, lg(ad(Float32(1.0), dv(sqr(tt), nuf))))))
         lq = sb(lq, lsd)
-        var d = saem_data(s, par, eta, rf, ri, r0, r1)
+        var d = saem_data(s, par, eta, rf, ri, r0, r1, ar)
         var rr = ad(quad5(par.lam, s.q, eta), par.logdet_om)
         var lw = sb(ml(Float32(-0.5), ad(d, rr)), lq)
         if not is_finite32(lw):

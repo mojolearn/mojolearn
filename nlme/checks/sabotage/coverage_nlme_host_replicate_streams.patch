@@ -1,13 +1,13 @@
 diff --git a/nlme/host_backend.mojo b/nlme/host_backend.mojo
-index de1a3b599e..a65131ee32 100644
+index f86f07d3f7..2fd0dadecf 100644
 --- a/nlme/host_backend.mojo
 +++ b/nlme/host_backend.mojo
-@@ -239,7 +239,7 @@ struct NlmeHost[K: Int = MK](NlmeBackend):
-             var s = spec_read[Self.K](sp, fsp)
-             var ep = eta + sidx * MQ if r == 0 else morep + (u - n_sub) * MQ
+@@ -303,7 +303,7 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
+             var aw = Array[Float32, NlmeArenaLayout[Self.K].WORDS](uninitialized=True)
+             var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
              nlme_subject_simulate(s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, seed,
--                                  sidx, r, n_sub, ep, simp + r * n_rec)
-+                                  sidx, r * 2, n_sub, ep, simp + r * n_rec)  # SABOTAGE nlme-replicates-cpu (lane nlme-sim-1)
+-                                  sidx, r, n_sub, ep, simp + r * n_rec, host_task_arena[Self.K](ap))
++                                  sidx, r * 2, n_sub, ep, simp + r * n_rec, host_task_arena[Self.K](ap))  # SABOTAGE nlme-replicates-cpu (lane nlme-sim-1)
+             _ = aw^
  
          # one task per (replicate, subject): independent units across every core
-         host_parallelize(subject, n_rep * n_sub)

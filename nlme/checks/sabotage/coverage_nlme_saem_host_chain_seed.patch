@@ -1,14 +1,14 @@
 diff --git a/nlme/saem_host.mojo b/nlme/saem_host.mojo
-index b8d6f82e96..101cd74842 100644
+index 3aee8ccf4c..1cc12fbc38 100644
 --- a/nlme/saem_host.mojo
 +++ b/nlme/saem_host.mojo
-@@ -140,7 +140,8 @@ struct SaemHost[K: Int = MK](SaemBackend):
-                           imm uep, imm stp, imm n_sub, imm seed, imm it}:
-             var sidx = u % n_sub
+@@ -144,7 +144,8 @@ struct SaemHost[K: Int = MK](SaemBackend):
+             var aw = Array[Float32, NlmeArenaLayout[Self.K].WORDS](uninitialized=True)
+             var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
              saem_subject_mcmc(spec_read[Self.K](sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
--                              cov + sidx * ncov, seed, it, u, zp + u * MQ, uep + u * MQ, stp + u * SA_STRIDE)
+-                              cov + sidx * ncov, seed, it, u, zp + u * MQ, uep + u * MQ, stp + u * SA_STRIDE,
 +                              # SABOTAGE (coverage-nlme-saem_host_chain_seed): every unit draws from the next unit's streams
-+                              cov + sidx * ncov, seed, it, u + 1, zp + u * MQ, uep + u * MQ, stp + u * SA_STRIDE)
++                              cov + sidx * ncov, seed, it, u + 1, zp + u * MQ, uep + u * MQ, stp + u * SA_STRIDE,
+                               host_task_arena[Self.K](ap))
+             _ = aw^
  
-         # one task per (chain, subject): independent units across every core
-         host_parallelize(unit, self.n_units)

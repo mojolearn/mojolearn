@@ -1,13 +1,13 @@
 diff --git a/nlme/pk.mojo b/nlme/pk.mojo
-index ea957f4124..e52fc173af 100644
+index 79f36b9581..694790bad2 100644
 --- a/nlme/pk.mojo
 +++ b/nlme/pk.mojo
-@@ -536,7 +536,7 @@ struct PkModal[K: Int, T: Int, S: Bool](PkModalState):
-                 k = reach
-         var one = jconst[Self.K, Self.T](Float32(1.0))
+@@ -599,7 +599,7 @@ struct PkModal[K: Int, T: Int, S: Bool](PkModalState):
+         var ar = self.ar
          for i in range(k):
--            var e = jexp[Self.S](jscale[Self.S](self.lam[i], -d))
-+            var e = jexp[Self.S](jscale[Self.S](self.lam[i], -ml(d, Float32(1.0001))))  # SABOTAGE: each decay 1e-4 too long
-             var mi = jmul[Self.S](self.m[i], e)
+             var lam = self._ld(Self.LAM, i)
+-            var e = jexp[Self.S](jscale[Self.S](lam, -d, ar), ar)
++            var e = jexp[Self.S](jscale[Self.S](lam, -ml(d, Float32(1.0001)), ar), ar)  # SABOTAGE: each decay 1e-4 too long
+             var mi = jmul[Self.S](self._ld(Self.AMT, i), e, ar)
              if infusing:
-                 var u = jscale[Self.S](self.acen[i], r_cen)
+                 var u = jscale[Self.S](self._ld(Self.ACEN, i), r_cen, ar)

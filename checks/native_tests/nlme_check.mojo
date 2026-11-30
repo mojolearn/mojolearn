@@ -40,7 +40,7 @@ from nlme.layout import (
     RI_EVID, RI_CMT, RI_SS, EVID_DOSE, EVID_OBS, COV_EXPONENTIAL,
 )
 from nlme.jet import Jet, JetN
-from nlme.pk import pk_modes, SubjectDose, NLME_DOSE_N, NLME_ENGINE_WORDS
+from nlme.pk import pk_modes, SubjectDose, NLME_DOSE_N, NLME_ENGINE_WORDS, NlmeArenaLayout
 from pkpd.codes import PK_METHOD_MODAL, PK_ROUTE_IV
 from pkpd.engine import pk_engine_words
 from nlme.records import NlmeRecordInput, nlme_records
@@ -49,7 +49,7 @@ from nlme.driver import _phi32, nlme_sum_ofv, nlme_covariance, nlme_sym_eigenval
 from nlme.small_linalg import Mat5, Vec8, mat5_zero, lu_solve5
 from nlme.spec import spec_read, subject_params, NF, NI
 from nlme.subject import inner_eval, inner_search
-from nlme.host_backend import NlmeHost
+from nlme.host_backend import NlmeHost, host_task_arena
 from nlme.host_column import NlmeHostColumn
 
 
@@ -73,14 +73,16 @@ def _one_dose[S: Bool, T: Int = 1, K: Int = MK](model: Int, depot: Bool, pv: SIM
     ri[RI_STRIDE + RI_EVID] = Int32(EVID_OBS)
     var rfp = NF(unsafe_from_address=Int(rf.unsafe_ptr()))
     var rip = NI(unsafe_from_address=Int(ri.unsafe_ptr()))
-    var mc = pk_modes[S, K, T](model, False, pv)
-    var md = pk_modes[S, K, T](model, model_is_oral(model), pv)
-    var dose = SubjectDose[K, T, S](model, mc, md, rfp, rip, 0, 2, False)
+    # lane nlme-gpu-frame-1: the run's state in a host workspace of the subject bodies' layout
+    var aw = List[Float32](length=NlmeArenaLayout[K].WORDS, fill=Float32(0.0))
+    var ar = host_task_arena[K](NF(unsafe_from_address=Int(aw.unsafe_ptr())))
+    var dose = SubjectDose[K, T, S](model, pv, ar, 0, rfp, rip, 0, 2, False)
     var f = dose.jet()
     dose.record(rfp, rip, 0, False, f)
     dose.record(rfp, rip, 1, True, f)
     _ = rf^
     _ = ri^
+    _ = aw^
     return f
 
 
@@ -187,14 +189,16 @@ def test_records_sorted_grouped_reset() raises:
     pv[1] = 20.0
     var rfp = NF(unsafe_from_address=Int(rec.rf.unsafe_ptr()))
     var rip = NI(unsafe_from_address=Int(rec.ri.unsafe_ptr()))
-    var mc = pk_modes[False](MODEL_ONE_CMT, False, pv)
-    var dose = SubjectDose[MK, 1, False](MODEL_ONE_CMT, mc, mc, rfp, rip, 0, 3, False)
+    var aw = List[Float32](length=NlmeArenaLayout[MK].WORDS, fill=Float32(0.0))
+    var ar = host_task_arena[MK](NF(unsafe_from_address=Int(aw.unsafe_ptr())))
+    var dose = SubjectDose[MK, 1, False](MODEL_ONE_CMT, pv, ar, 0, rfp, rip, 0, 3, False)
     var at_reset = dose.jet()
     var after = dose.jet()
     dose.record(rfp, rip, 0, False, at_reset)
     dose.record(rfp, rip, 1, True, at_reset)
     dose.record(rfp, rip, 2, True, after)
     _ = rec^  # rfp and rip are addresses of its buffers
+    _ = aw^   # ar's words
     require(at_reset.v > Float32(0.0), "the dose is in the state up to the reset row")
     require(after.v == Float32(0.0), "the reset clears the earlier dose")
     var rate: List[Float32] = [0.0, -1.0, 0.0, 0.0, 0.0]
@@ -417,6 +421,8 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
     var cov = NF(unsafe_from_address=Int(rec.sub_cov.unsafe_ptr()))
     var scratch = List[Float32](length=rec.n_rec * WS_STRIDE, fill=Float32(0.0))
     var scr = NF(unsafe_from_address=Int(scratch.unsafe_ptr()))
+    var aw = List[Float32](length=NlmeArenaLayout[MK].WORDS, fill=Float32(0.0))
+    var ar = host_task_arena[MK](NF(unsafe_from_address=Int(aw.unsafe_ptr())))
     var exact = Float64(0.0)
     # lane fixtures-light-2, 2026-11-29: 601 grid points (was 6001), step 0.01 over eta_hat +- 3: the trapezoid
     # rule on this smooth integrand, decayed to nothing at both ends, is spectrally accurate (error about
@@ -427,7 +433,7 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
         var r0 = Int(rec.sub_off[i])
         var r1 = Int(rec.sub_off[i + 1])
         var par = subject_params(s, php, cov + i * rec.ncov)
-        var eh = inner_search(s, par, Vec8(0.0), rf, ri, r0, r1, scr, True)
+        var eh = inner_search(s, par, Vec8(0.0), rf, ri, r0, r1, scr, True, ar)
         var lo = Float64(eh[0]) - 3.0
         var step = 6.0 / Float64(N - 1)
         var ls = List[Float64](capacity=N)
@@ -435,7 +441,7 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
         for g in range(N):
             var e = Vec8(0.0)
             e[0] = Float32(lo + step * Float64(g))
-            var l = Float64(inner_eval(s, par, e, rf, ri, r0, r1, scr, True).l)
+            var l = Float64(inner_eval(s, par, e, rf, ri, r0, r1, scr, True, ar).l)
             require((l - l) == 0.0, "l(eta) is finite on the grid")
             ls.append(l)
             lmin = min(lmin, l)
@@ -446,6 +452,7 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
         exact += lmin - 2.0 * log(acc * step) + log(2.0 * 3.141592653589793) + log(Float64(0.25))
     _ = phi^
     _ = scratch^
+    _ = aw^   # ar's words
     _ = req^  # spec_read was handed addresses of req.spec and req.fs
     _ = rec^
     var el = abs(lap - exact)

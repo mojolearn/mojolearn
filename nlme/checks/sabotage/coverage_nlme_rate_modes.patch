@@ -1,13 +1,13 @@
 diff --git a/nlme/pk.mojo b/nlme/pk.mojo
-index 68f9b37399..738bcdd8a0 100644
+index 79f36b9581..66d1f982bb 100644
 --- a/nlme/pk.mojo
 +++ b/nlme/pk.mojo
-@@ -400,6 +400,8 @@ def _rate_modes[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType
+@@ -444,6 +444,8 @@ def _rate_modes[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType
          var v1 = jvar[K, T](pv[o + 1], o + 1)
          var k12 = jvar[K, T](pv[o + 2], o + 2)
          var k21 = jvar[K, T](pv[o + 3], o + 3)
 +        # SABOTAGE (coverage-nlme-rate_modes): the rate form's K21 is taken 1e-4 high
-+        k21 = jscale[S](k21, Float32(1.0001))
-         _two_iv_modes[S](m, _two_cmt_rates_k[S](k10, k12, k21), v1)
-         return m^
++        k21 = jscale[S](k21, Float32(1.0001), ar)
+         return _two_iv_modes[S](pa, pl, _two_cmt_rates_k[S](k10, k12, k21, ar), v1, ar)
      if model == MODEL_TWO_CMT_ORAL_RATE:
+         var ka = jvar[K, T](pv[0], 0)

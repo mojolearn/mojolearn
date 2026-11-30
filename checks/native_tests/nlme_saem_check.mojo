@@ -24,13 +24,14 @@ from checks.native_tests.testsuite_cases import require
 from checks.native_tests.nlme_cases import Population, one_cmt_settings, f64s
 from checks.native_tests.nlme_saem_cases import saem_population, saem_population_at, saem_start, saem_light
 from nlme.layout import (
-    MQ, MODEL_ONE_CMT, METHOD_FOCEI, METHOD_SAEM, ERROR_PROPORTIONAL, ERROR_COMBINED, ETA_PROPORTIONAL, COV_POWER,
+    MK, MQ, MODEL_ONE_CMT, METHOD_FOCEI, METHOD_SAEM, ERROR_PROPORTIONAL, ERROR_COMBINED, ETA_PROPORTIONAL, COV_POWER,
     COV_LINEAR, OUT_STRIDE,
 )
 from nlme.records import NlmeRecords
 from nlme.settings import NlmeSettings, nlme_request
 from nlme.spec import spec_read
-from nlme.host_backend import _fp, _ip
+from nlme.host_backend import _fp, _ip, host_task_arena
+from nlme.pk import NlmeArenaLayout
 from nlme.host_column import NlmeHostColumn
 from nlme.saem import saem_spec_read, saem_subject_derivs, saem_block, SPAR_WORDS
 from nlme.saem_types import SaemSettings, saem_classes, saem_words
@@ -118,13 +119,17 @@ def _derivs(mut sb: SaemHost, phi: List[Float64], u: Int, want_h: Bool, mut hess
     var r0 = Int(offp[sidx])
     var r1 = Int(offp[sidx + 1])
     var cov = _fp(sb.cov) + sidx * sb.ncov
+    # lane nlme-gpu-frame-1: the unit's workspace, the host column's layout
+    var aw = List[Float32](length=NlmeArenaLayout[MK].WORDS, fill=Float32(0.0))
+    var ar = host_task_arena[MK](_fp(aw))
     if want_h:
         saem_subject_derivs[True](s, w, _fp(spar), _fp(sb.rf), _ip(sb.ri), r0, r1, cov, _fp(sb.z) + u * MQ, _fp(row),
-                                  _fp(hess), p)
+                                  _fp(hess), p, ar)
     else:
         saem_subject_derivs[False](s, w, _fp(spar), _fp(sb.rf), _ip(sb.ri), r0, r1, cov, _fp(sb.z) + u * MQ,
-                                   _fp(row), _fp(row), p)
+                                   _fp(row), _fp(row), p, ar)
     _ = spar^  # _fp carries an address: spar stays alive past the call that reads it
+    _ = aw^    # ar's words
     return row^
 
 

@@ -32,9 +32,8 @@ in a fixed order, so a jet has the same bits on every vendor and on the host.
 # Laplace's trace pass only) unrolls K(K+1)(K+2)/6 lanes, ~1,600 to ~2,100 scalar operations for jmul / jchain at
 # K = 7, 8; inlined at every one of its ~670 sites per Laplace unit (K = 8) it made the four Laplace compile units run past
 # the runner's 50-minute step (build-20261129/nlme-light-1-compile). So at third order each of jadd, jsub, jscale,
-# jmul and jchain is ONE plain-def instantiation per (K, T, S) (`_j*_called`), called with its operands and its
-# result in the caller's storage (a JetN is a memory-only struct: `read` arguments and the result travel by
-# address); the arithmetic stays the one `@always_inline` body (`_j*_body`), so every other order (FO, FOCE,
+# jmul and jchain is ONE plain-def instantiation per (K, T, S) (`_j*_called`), called with its operands' and its
+# result's words in the thread's workspace op slots (lane nlme-gpu-frame-1: `NlmeArena`, `_third`); the arithmetic stays the one `@always_inline` body (`_j*_body`), so every other order (FO, FOCE,
 # FOCEI, SAEM, predict, simulate, the Laplace objective's first- and second-order passes) inlines exactly the code
 # it inlined before (the `comptime if` folds away). Same bits: the ops are pinned (identical_mul is never fused,
 # ftz after every add), and no IEEE-exact fold exists across the call that inlining could have taken (0 + x and
@@ -42,7 +41,7 @@ in a fixed order, so a jet has the same bits on every vendor and on the host.
 # Laplace timing on the L40S (docs/apple-fast/EXPERIMENTS.md, row NLME third-order called jets).
 from std.sys.info import size_of
 from nlme.arith import ml, ad, sb, dv, ex, sq
-from nlme.layout import MK, T3, hixk, h3ixk
+from nlme.layout import MK, T3, T3K3, hixk, h3ixk
 
 
 # NO IMPLICIT PADDING (lane nlme-bits-1, 2026-11-30; nlme-bits-1-work/layout.md has the offset table). A JetN crosses
@@ -119,38 +118,71 @@ def jvar[K: Int, T: Int](c: Float32, i: Int) -> JetN[K, T]:
 comptime JetWords = MutPointer[Float32, MutAnyOrigin]
 
 
+# THE THREAD'S WORKSPACE (lane nlme-gpu-frame-1, 2026-11-30). CUDA reserves a kernel's per-thread local frame for
+# every thread the device can hold resident (the L40S: 142 SMs x 1536 = 218,112), whatever the launch size, so state
+# kept in the frame costs frame x 218,112 bytes per process: the Laplace kernels at widths MK3 and MKX ran out of
+# memory with ONE subject (job nvc-measure-20261130T171518Z-610fa4). The heavy per-thread state (the dosing engine's
+# words, the modal jets, the modes, the Laplace trace scratch, the operand and result words of every third-order op)
+# lives in a device buffer the backend allocates once per fit, sized by the threads it launches (nlme/pk.mojo
+# `NlmeArenaLayout`), and the host twin runs the same bodies over task-local memory of the same layout.
+# `ew`: the engine words of this thread, contiguous (pkpd/engine.mojo indexes its workspace contiguously; the
+# pkpd device column's per-subject `d_ws` form). `jw`: the jet words of this thread, contiguous too, so a jet moves
+# as a few whole-vector loads and stores (`jet_store_words` / `jet_load_words`: no per-lane loop, whose run-time
+# lane index forced every inlined site's jet into its own frame slot: run of 673f09157a, the MK3 / MKX Laplace
+# launches refused with CUDA_ERROR_INVALID_VALUE). Third-order ops use the first three jets of `jw` (operand a,
+# operand b, result): fixed slots reused by every op, so no op site keeps memory of its own. Register-passable
+# (x_neighbors/graph_par.mojo `GA`'s form): it crosses a call as its two words, never through a reference (the RULE
+# beside `_jadd_called`). Its pointer fields are untracked-origin pointers (a struct field cannot expose AnyOrigin:
+# box compile of 2408c481ee; GA's FPU form), handed out as the family's any-origin JetWords by `ew()` / `jw()`; no
+# other nlme struct holds a workspace pointer (they keep Int word offsets and read through their NlmeArena).
+comptime ArenaWords = MutPointer[Float32, MutUntrackedOrigin]
+
+
+struct NlmeArena(TrivialRegisterPassable):
+    var ew_p: ArenaWords
+    var jw_p: ArenaWords
+
+    @always_inline
+    def __init__(out self, ew: JetWords, jw: JetWords):
+        self.ew_p = ew.unsafe_origin_cast[MutUntrackedOrigin]()
+        self.jw_p = jw.unsafe_origin_cast[MutUntrackedOrigin]()
+
+    @always_inline
+    def ew(self) -> JetWords:
+        """The engine words of this thread (contiguous)."""
+        return self.ew_p.unsafe_origin_cast[MutAnyOrigin]()
+
+    @always_inline
+    def jw(self) -> JetWords:
+        """The jet words of this thread (contiguous)."""
+        return self.jw_p.unsafe_origin_cast[MutAnyOrigin]()
+
+
 @always_inline
 def jet_store_words[K: Int, T: Int](j: JetN[K, T], p: JetWords):
-    """The jet's words in layout order (t, h, z1, d, v, pads, z2) at p; the pads are not written (never read)."""
+    """The jet's words in layout order (t, h, z1, d, v, pads, z2) at p, each field one whole-vector store (alignment
+    4: a workspace jet starts at any word); the pads are not written (never read)."""
     comptime J = JetN[K, T]
     comptime assert size_of[J]() == 4 * J.WORDS, "JetN words != its size"
-    for k in range(J.TT):
-        p[k] = j.t[k]
-    for k in range(J.HW):
-        p[J.TT + k] = j.h[k]
-    for k in range(8):
-        p[J.OV - 8 + k] = j.d[k]
+    p.unsafe_store[width=J.TT, alignment=4](0, j.t)
+    p.unsafe_store[width=J.HW, alignment=4](J.TT, j.h)
+    p.unsafe_store[width=8, alignment=4](J.OV - 8, j.d)
     p[J.OV] = j.v
 
 
-@always_inline
-def jet_words_of[K: Int, T: Int](ref j: JetN[K, T]) -> JetWords:
-    """The address of a jet's own words (no copy): a JetN is exactly `WORDS` Float32 words in layout order."""
-    comptime assert size_of[JetN[K, T]]() == 4 * JetN[K, T].WORDS, "JetN words != its size"
-    return UnsafePointer(to=j).unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]().bitcast[Float32]()
+# TOMBSTONE: `jet_words_of` (the address of a jet's own storage, 42aec9686b's third-order operand form) deleted
+# 2026-11-30 by lane nlme-gpu-frame-1: the third-order ops pass their words through the workspace's op slots
+# (`_third`). Recoverable at 42aec9686b.
 
 
 @always_inline
 def jet_load_words[K: Int, T: Int](p: JetWords) -> JetN[K, T]:
-    """The jet whose words `jet_store_words` wrote at p (pads zero)."""
+    """The jet whose words `jet_store_words` wrote at p (pads zero), each field one whole-vector load."""
     comptime J = JetN[K, T]
     var j = jconst[K, T](p[J.OV])
-    for k in range(J.TT):
-        j.t[k] = p[k]
-    for k in range(J.HW):
-        j.h[k] = p[J.TT + k]
-    for k in range(8):
-        j.d[k] = p[J.OV - 8 + k]
+    j.t = p.unsafe_load[width=J.TT, alignment=4](0)
+    j.h = p.unsafe_load[width=J.HW, alignment=4](J.TT)
+    j.d = p.unsafe_load[width=8, alignment=4](J.OV - 8)
     return j
 
 
@@ -161,18 +193,33 @@ comptime _OP_JMUL = 3
 comptime _OP_JCHAIN = 4
 
 
+struct JetSlots[K: Int]:
+    """The three third-order op slots at the start of a thread's jet words (`NlmeArena`): sized for the widest
+    third-order jet the family builds at width K (T3 at K <= MK, T3K3 above: nlme/subject.mojo `_laplace_trace`)."""
+    comptime TW = T3 if Self.K <= MK else T3K3
+    comptime W = JetN[Self.K, Self.TW].WORDS
+    comptime WORDS = 3 * Self.W
+
+
 @always_inline
 def _third[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: Float32, c1: Float32, c2: Float32,
-                                             c3: Float32) -> JetN[K, T]:
-    """Third order (lane nlme-bits-1): ONE called body that reads the operands' words and writes the result's words
-    through raw word pointers INTO THE JETS' OWN STORAGE (no struct field is accessed through a reference across the
-    call: the RULE beside `_jadd_called`; a JetN is exactly its words, no padding). No scratch: the only local is the
-    result (an earlier form copied the words through three Arrays per call site and the Laplace kernel's frame ran
-    the device out of memory, job nvc-measure-20261130T164711Z-e7eb80)."""
-    var r = jconst[K, T](Float32(0.0))
-    var pa = jet_words_of[K, T](a)
-    var pb = jet_words_of[K, T](b)
-    var pr = jet_words_of[K, T](r)
+                                             c3: Float32, ar: NlmeArena) -> JetN[K, T]:
+    """Third order (lane nlme-bits-1, lane nlme-gpu-frame-1): ONE called body that reads the operands' words and
+    writes the result's words through raw word pointers (no struct field is accessed through a reference across the
+    call: the RULE beside `_jadd_called`). The words go through the thread's three fixed op slots in its workspace
+    (`NlmeArena`, slots a, b, r): no op site holds memory of its own. The two forms before kept per-site memory in
+    the kernel's frame (three Arrays per site, 42b67a4435; the operands' and result's own storage, whose addresses
+    made each site's jets memory-resident, 42aec9686b) and the Laplace kernels at widths MK3 and MKX ran the device
+    out of memory with one subject (jobs nvc-measure-20261130T164711Z-e7eb80, -171518Z-610fa4). Same bits: the
+    words are copied exactly and the one body runs on them."""
+    comptime W = JetN[K, T].WORDS
+    comptime assert W <= JetSlots[K].W, "a third-order jet wider than the workspace's op slots"
+    var pa = ar.jw()
+    var pb = pa + W
+    var pr = pa + 2 * W
+    jet_store_words[K, T](a, pa)
+    comptime if OP == _OP_JADD or OP == _OP_JSUB or OP == _OP_JMUL:
+        jet_store_words[K, T](b, pb)
     comptime if OP == _OP_JADD:
         _jadd_called[K, T, S](pa, pb, pr)
     comptime if OP == _OP_JSUB:
@@ -183,22 +230,29 @@ def _third[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: F
         _jmul_called[K, T, S](pa, pb, pr)
     comptime if OP == _OP_JCHAIN:
         _jchain_called[K, T, S](pa, c0, c1, c2, c3, pr)
-    # r was written through pr by the call: named here, after it (AGENTS.md part 6)
-    return r
+    return jet_load_words[K, T](pr)
+
+
+@always_inline
+def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
+    comptime if S and T > 1:
+        return _third[K, T, S, _OP_JADD](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0), ar)
+    else:
+        return _jadd_body[S](a, b)
 
 
 @always_inline
 def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
-    comptime if S and T > 1:
-        return _third[K, T, S, _OP_JADD](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
-    else:
-        return _jadd_body[S](a, b)
+    """Below third order only (a third-order op takes the thread's workspace)."""
+    comptime assert not (S and T > 1), "a third-order jadd takes the thread's NlmeArena"
+    return _jadd_body[S](a, b)
 
 
 # RULE (lane nlme-bits-1, 2026-11-30, measured): in an NVIDIA kernel a `@no_inline` function must not access struct
 # fields through a reference parameter (operands or result). It takes scalars and raw Float32 word pointers
 # (`JetWords`), loads its operands into LOCAL jets (`jet_load_words`), runs the one inline body and stores the result
-# words (`jet_store_words`); its inline wrapper (`_third`) moves the operands' words to and from caller-side scratch.
+# words (`jet_store_words`); its inline wrapper (`_third`) moves the operands' words to and from the thread's op
+# slots (`NlmeArena`).
 # Measured on the L40S: with the operands built exactly, every third-order op run INLINE was exact while the same
 # body CALLED with JetN reference parameters returned ~63 % of its words with the low byte replaced by trunc(value)
 # (checks/native_tests/jet_return_device_check.mojo test_t3c_*, job nvc-measure-20261130T164157Z-f398b5: jadd host
@@ -228,11 +282,18 @@ def _jadd_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> Jet
 
 
 @always_inline
-def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
+def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
     comptime if S and T > 1:
-        return _third[K, T, S, _OP_JSUB](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
+        return _third[K, T, S, _OP_JSUB](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0), ar)
     else:
         return _jsub_body[S](a, b)
+
+
+@always_inline
+def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
+    """Below third order only (a third-order op takes the thread's workspace)."""
+    comptime assert not (S and T > 1), "a third-order jsub takes the thread's NlmeArena"
+    return _jsub_body[S](a, b)
 
 
 @no_inline
@@ -265,12 +326,19 @@ def jaddc[K: Int, T: Int, //](a: JetN[K, T], c: Float32) -> JetN[K, T]:
 
 
 @always_inline
-def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]:
+def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32, ar: NlmeArena) -> JetN[K, T]:
     """c * a for a constant c."""
     comptime if S and T > 1:
-        return _third[K, T, S, _OP_JSCALE](a, a, c, Float32(0.0), Float32(0.0), Float32(0.0))
+        return _third[K, T, S, _OP_JSCALE](a, a, c, Float32(0.0), Float32(0.0), Float32(0.0), ar)
     else:
         return _jscale_body[S](a, c)
+
+
+@always_inline
+def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]:
+    """Below third order only (a third-order op takes the thread's workspace)."""
+    comptime assert not (S and T > 1), "a third-order jscale takes the thread's NlmeArena"
+    return _jscale_body[S](a, c)
 
 
 @no_inline
@@ -296,13 +364,20 @@ def _jscale_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN
 
 
 @always_inline
-def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
+def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
     """a * b: d = a.v b.d + a.d b.v; h = a.v b.h + a.h b.v + a.d_i b.d_j + a.d_j b.d_i;
     t_ijk = a.v b_ijk + a_ijk b.v + a_i b_jk + a_j b_ik + a_k b_ij + a_ij b_k + a_ik b_j + a_jk b_i."""
     comptime if S and T > 1:
-        return _third[K, T, S, _OP_JMUL](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
+        return _third[K, T, S, _OP_JMUL](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0), ar)
     else:
         return _jmul_body[S](a, b)
+
+
+@always_inline
+def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
+    """Below third order only (a third-order op takes the thread's workspace)."""
+    comptime assert not (S and T > 1), "a third-order jmul takes the thread's NlmeArena"
+    return _jmul_body[S](a, b)
 
 
 @no_inline
@@ -340,15 +415,23 @@ def _jmul_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> Jet
 
 @always_inline
 def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32, f2: Float32,
-                                        f3: Float32) -> JetN[K, T]:
+                                        f3: Float32, ar: NlmeArena) -> JetN[K, T]:
     """phi(a) for a scalar function with phi(a.v) = f0, phi' = f1, phi'' = f2,
     phi''' = f3 (read only for a third-order jet):
     d = f1 a.d; h = f2 a.d_i a.d_j + f1 a.h;
     t_ijk = f3 a_i a_j a_k + f2 (a_ij a_k + a_ik a_j + a_jk a_i) + f1 a_ijk."""
     comptime if S and T > 1:
-        return _third[K, T, S, _OP_JCHAIN](a, a, f0, f1, f2, f3)
+        return _third[K, T, S, _OP_JCHAIN](a, a, f0, f1, f2, f3, ar)
     else:
         return _jchain_body[S](a, f0, f1, f2, f3)
+
+
+@always_inline
+def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32, f2: Float32,
+                                        f3: Float32) -> JetN[K, T]:
+    """Below third order only (a third-order op takes the thread's workspace)."""
+    comptime assert not (S and T > 1), "a third-order jchain takes the thread's NlmeArena"
+    return _jchain_body[S](a, f0, f1, f2, f3)
 
 
 @no_inline
@@ -384,34 +467,80 @@ def _jchain_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Fl
 
 
 @always_inline
+def jexp[K: Int, T: Int, //, S: Bool](a: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
+    var e = ex(a.v)
+    return jchain[S](a, e, e, e, e, ar)
+
+
+@always_inline
 def jexp[K: Int, T: Int, //, S: Bool](a: JetN[K, T]) -> JetN[K, T]:
+    """Below third order only (a third-order op takes the thread's workspace)."""
     var e = ex(a.v)
     return jchain[S](a, e, e, e, e)
 
 
 @always_inline
-def jrecip[K: Int, T: Int, //, S: Bool](a: JetN[K, T]) -> JetN[K, T]:
-    """1 / a: phi' = -1/a^2, phi'' = 2/a^3, phi''' = -6/a^4."""
+def _recip_f[K: Int, T: Int, //, S: Bool](a: JetN[K, T]) -> SIMD[DType.float32, 4]:
+    """1 / a: phi = 1/a, phi' = -1/a^2, phi'' = 2/a^3, phi''' = -6/a^4 (the last for a third-order jet only)."""
     var inv = dv(Float32(1.0), a.v)
     var inv2 = ml(inv, inv)
-    var f3 = Float32(0.0)
+    var f = SIMD[DType.float32, 4](0.0)
+    f[0] = inv
+    f[1] = -inv2
+    f[2] = ml(Float32(2.0), ml(inv2, inv))
     comptime if S and T > 1:
-        f3 = ml(Float32(-6.0), ml(inv2, inv2))
-    return jchain[S](a, inv, -inv2, ml(Float32(2.0), ml(inv2, inv)), f3)
+        f[3] = ml(Float32(-6.0), ml(inv2, inv2))
+    return f
+
+
+@always_inline
+def jrecip[K: Int, T: Int, //, S: Bool](a: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
+    """1 / a: phi' = -1/a^2, phi'' = 2/a^3, phi''' = -6/a^4."""
+    var f = _recip_f[S](a)
+    return jchain[S](a, f[0], f[1], f[2], f[3], ar)
+
+
+@always_inline
+def jrecip[K: Int, T: Int, //, S: Bool](a: JetN[K, T]) -> JetN[K, T]:
+    """Below third order only (a third-order op takes the thread's workspace)."""
+    var f = _recip_f[S](a)
+    return jchain[S](a, f[0], f[1], f[2], f[3])
+
+
+@always_inline
+def jdiv[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
+    return jmul[S](a, jrecip[S](b, ar), ar)
 
 
 @always_inline
 def jdiv[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
+    """Below third order only (a third-order op takes the thread's workspace)."""
     return jmul[S](a, jrecip[S](b))
 
 
 @always_inline
-def jsqrt[K: Int, T: Int, //, S: Bool](a: JetN[K, T]) -> JetN[K, T]:
-    """sqrt(a): phi' = 1/(2 s), phi'' = -1/(4 s^3), phi''' = 3/(8 s^5) = -3 phi'' phi' / s."""
+def _sqrt_f[K: Int, T: Int, //, S: Bool](a: JetN[K, T]) -> SIMD[DType.float32, 4]:
+    """sqrt(a): phi' = 1/(2 s), phi'' = -1/(4 s^3), phi''' = 3/(8 s^5) = -3 phi'' phi' / s (third order only)."""
     var s = sq(a.v)
     var f1 = dv(Float32(0.5), s)
     var f2 = -dv(ml(f1, f1), s)
-    var f3 = Float32(0.0)
+    var f = SIMD[DType.float32, 4](0.0)
+    f[0] = s
+    f[1] = f1
+    f[2] = f2
     comptime if S and T > 1:
-        f3 = ml(Float32(-3.0), dv(ml(f2, f1), s))
-    return jchain[S](a, s, f1, f2, f3)
+        f[3] = ml(Float32(-3.0), dv(ml(f2, f1), s))
+    return f
+
+
+@always_inline
+def jsqrt[K: Int, T: Int, //, S: Bool](a: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
+    var f = _sqrt_f[S](a)
+    return jchain[S](a, f[0], f[1], f[2], f[3], ar)
+
+
+@always_inline
+def jsqrt[K: Int, T: Int, //, S: Bool](a: JetN[K, T]) -> JetN[K, T]:
+    """Below third order only (a third-order op takes the thread's workspace)."""
+    var f = _sqrt_f[S](a)
+    return jchain[S](a, f[0], f[1], f[2], f[3])
