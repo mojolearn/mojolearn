@@ -23,37 +23,39 @@ comptime IVec8 = SIMD[DType.int32, 8]
 struct Spec[K: Int](ImplicitlyCopyable, Movable):
     """The decoded spec words at derivative width K (nlme/layout.mojo `model_width`; lane pmx-gaps-1): the
     width types every body that reads this spec (`SubjectParams[K]`, nlme/subject.mojo `Indiv[K]`, the jets)."""
-    var model: Int
-    var method: Int
-    var error: Int
-    var k: Int
-    var q: Int
-    var c: Int
-    var full: Bool
-    var nsig: Int
-    var p: Int
-    var maxinner: Int
-    var ncov: Int
-    var zf: Int
-    var nom: Int
+    # lane nlme-bits-1: the 32-byte vectors first, then the Ints, then the 4- and 1-byte words, so no padding sits
+    # between fields (a Spec crosses `_inner_eval_called` by reference: nlme/jet.mojo NO IMPLICIT PADDING note)
     var eta_of: IVec8
     var eta_kind: IVec8
     var cov_param: IVec8
     var cov_col: IVec8
     var cov_kind: IVec8
     var cov_ref: Vec8
-    var inner_tol: Float32
+    var model: Int
+    var method: Int
+    var error: Int
+    var k: Int
+    var q: Int
+    var c: Int
+    var nsig: Int
+    var p: Int
+    var maxinner: Int
+    var ncov: Int
+    var zf: Int
+    var nom: Int
     var alag_k: Int        # lane pmx-gaps-2: ALAG1's structural parameter, -1 for none (read at width MKX only)
     var f_k: Int           # F1's, -1 for none
+    var inner_tol: Float32
+    var full: Bool
 
 
 @always_inline
 def spec_read[K: Int = MK](sp: NI, fs: NF) -> Spec[K]:
     var s = Spec[K](
+        IVec8(-1), IVec8(0), IVec8(0), IVec8(0), IVec8(0), Vec8(0.0),
         Int(sp[SP_MODEL]), Int(sp[SP_METHOD]), Int(sp[SP_ERROR]), Int(sp[SP_K]), Int(sp[SP_Q]),
-        Int(sp[SP_C]), sp[SP_OMFULL] != Int32(0), Int(sp[SP_NSIG]), Int(sp[SP_P]), Int(sp[SP_MAXINNER]),
-        Int(sp[SP_NCOV]), Int(sp[SP_ZF]), Int(sp[SP_NOM]),
-        IVec8(-1), IVec8(0), IVec8(0), IVec8(0), IVec8(0), Vec8(0.0), fs[FS_INNER_TOL], -1, -1,
+        Int(sp[SP_C]), Int(sp[SP_NSIG]), Int(sp[SP_P]), Int(sp[SP_MAXINNER]),
+        Int(sp[SP_NCOV]), Int(sp[SP_ZF]), Int(sp[SP_NOM]), -1, -1, fs[FS_INNER_TOL], sp[SP_OMFULL] != Int32(0),
     )
     comptime if K == MKX:
         s.alag_k = Int(sp[SP_ALAG_K])
