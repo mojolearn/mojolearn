@@ -80,6 +80,7 @@ in the tables after the sections.
 | [ivf_flat_build_and_search and the rest of the ivf batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | IVF (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_ivf.patch](../experiments/removed/dead_entries_ivf.patch) |
 | [svc_portable_math and the rest of the svm batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | SVM (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_svm.patch](../experiments/removed/dead_entries_svm.patch) |
 | [59 x_decomp export rows (registration only for the owner-run bodies) and 13 *_pyapi.mojo files and the rest of the x_decomp batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | Decomposition (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_x_decomp.patch](../experiments/removed/dead_entries_x_decomp.patch) |
+| [Registered PyTorch training operator](#registered-pytorch-training-operator-torchopsmojolearntrain) (`torch.ops.mojolearn.train`, `mojolearn.adapters.torch` ops / library_path / native_library_path, `mojolearn_torch.so`) | Framework adapters | removed (API: nothing beyond `Sequential.fit`; Andrew 2026-11-30) | 2026-11-30 | [torch_ops_mojolearn_train.patch](../experiments/removed/torch_ops_mojolearn_train.patch) |
 | [Framework adapter per-operation surfaces](#framework-adapter-per-operation-surfaces) (`torch.ops.mojolearn.operation`, MAX `mojolearn_matmul` / `mojolearn_relu` / `mojolearn_operation0..3`, native `mojolearn_adapter_operation*`) | Framework adapters | removed (API: whole-model only) | 2026-10-24 | none (recoverable at `b022e2ea5`) |
 | [`MOJOLEARN_IDN_XTY_TILED_OFF`](#mojolearn_idn_xty_tiled_off) (+ `MOJOLEARN_IDN_DECOMP_MEAN_LAUNCH_OFF`, `MOJOLEARN_PCA_FAST_COLMEAN_OFF`, `MOJOLEARN_TSVD_FAST_COLVAR_OFF`) | Shared / decomposition | removed (serial shape: one block per column walking all n rows) | 2026-10-21 | [MOJOLEARN_IDN_XTY_TILED_OFF.patch](../experiments/removed/MOJOLEARN_IDN_XTY_TILED_OFF.patch) |
 | [`MOJOLEARN_QN_TILED_MULTI_OFF`](#mojolearn_qn_tiled_multi_off) (+ `MOJOLEARN_QN_TILED_MULTI_ALL`, now the rule) | Linear | removed (serial shape: one block per gradient cell walking all n rows) | 2026-10-21 | [MOJOLEARN_QN_TILED_MULTI_OFF.patch](../experiments/removed/MOJOLEARN_QN_TILED_MULTI_OFF.patch) |
@@ -24305,3 +24306,52 @@ Arm decided by the targeted A/B of wheel 0.8.67.dev0+0becfc8f6b33 on the NVIDIA 
 - Removed: `_GEMM_MATRIX_UNITS_OFF` and its two reads; `ROW_MATRIX_UNITS` is `_row(POLICY_ROW_MATRIX_UNITS, <row define>)` and `ROUTE_GEMM_MATRIX_UNITS` no longer tests the switch. The matrix-units route is the only `fast` form on NVIDIA and AMD; a fast build has no zero-row control any more. Default byte-identical (the define was absent from every default build): no bits move on any column. `MOJOLEARN_GEMM_FAST_BF16_RESIDENT`'s legality test drops its `_OFF` clause.
 - Files: `checks/mode_policy.mojo`, `core/experiment_guards_neural.mojo`; comments in `gemm/fast_matrix_units.mojo`, `gemm/neural_dispatch.mojo`, `gemm/fast_bf16_resident.mojo`, `sequence/gemm_matrix_units_route.mojo`, `sequence/exec_device.mojo`, `checks/native_tests/gemm_matrix_units.mojo`; `tools/test_measure_owed.py` (the family prefix it checked). No grid_controls entry existed, no sabotage row.
 - Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF.patch`. Deleted by lane/fable-followups; code recoverable at b3be410e92. Refusal: `core/experiment_guards_neural.mojo`.
+
+## Registered PyTorch training operator (`torch.ops.mojolearn.train`)
+
+- What it was: a PyTorch dispatcher operator, `torch.ops.mojolearn.train(Tensor[] inputs, int[] model, int[] options,
+  float[] scalars) -> Tensor[]`, registered by the C++ extension `mojolearn_torch.so` (`adapters/torch/registration.cpp`:
+  `TORCH_LIBRARY(mojolearn)`, a CompositeExplicitAutograd and a Meta kernel) that `import mojolearn.adapters.torch`
+  loaded with `torch.ops.load_library`. It called the C ABI library `libmojolearn_adapter.so`
+  (`adapters/native/c_api.mojo` `mojolearn_adapter_train`), which copies every input to host lists, runs the same
+  `model_fit_state` that `Sequential.fit` runs and uploads the five outputs (parameters, both optimizer moments, 24
+  state words, loss curve). Its inputs were private integer encodings of a `Sequential` (`model`, `options`,
+  `scalars`). Removed with it: the module's `ops`, `library_path` and `native_library_path`; the `"torch"` role and
+  `series()` of `python/mojolearn/adapters/_shipped.py` and the native `"series"` operation (`_framework_series`,
+  `providers/python/framework_metadata_pyapi_pack.mojo`, x_sequence binding) that read the Torch minor series for the
+  C++ ABI check; step 3 of `packaging/adapters/build.sh` (a C++20 compile against the pinned Torch wheel per GPU set),
+  `packaging/adapters/fetch_torch.py` (the 6.2 GB ROCm torch wheel download on the hip leg), the torch block of
+  `packaging/adapters/pins.json` and the torch build record in `packaging/adapters/manifest.py`; the Torch staging rule
+  of `packaging/linux/stage_libs.py` (RUNPATH into installed torch, `adapter_torch_errors`, `FRAMEWORK_PREFIXES`);
+  `mojolearn_torch.so` in the macOS release build; the gate's `torch-training` phase and the checkers
+  `tools/check_native_training_adapters.py` and `tools/check_training_adapter_faults.py`; the registration build,
+  fault and host-staging modes of `tools/check_native_adapters.py`; the torch role in the ledger and release
+  composition tools (`torch-training` and `torch-registration` coverage IDs); the `<2.14` ceiling of the `torch` extra;
+  `python/mojolearn/tests/test_framework_version_metadata.py`.
+- Verdict: removed as API, not an experiment (Andrew, 2026-11-30, before 0.9.0): it added release and verify cost and
+  did nothing `Sequential.fit` does not. Its own checker asserted the same bytes as `Sequential.fit`
+  (`check_native_training_adapters.py`), it round-tripped device tensors through the host
+  (`adapters/native/training.mojo:129-167`) and it refused `requires_grad` (no autograd). Findings:
+  `~/mojolearn-evidence/briefs-20261130/torch-converter-inventory-RESULT.md`. What was lost: use as a node inside
+  `torch.compile(fullgraph=True)`, TorchScript and `torch.export` graphs, Meta shape inference, and resuming from
+  externally held state tensors without a mojolearn checkpoint. No timing or quality numbers; no bits change (the
+  trainer path is `Sequential.fit`'s and is unchanged).
+- What a user writes instead: `m = mojolearn.Sequential(numeric_mode="identical").linear(1)`,
+  `m.compile(loss="mse", optimizer="sgd", lr=0.125)`, `m.fit(x.cpu().numpy(), y.cpu().numpy(), epochs=1,
+  batch_size=2)`, then `m.params_`, `m.optimizer_m_`, `m.optimizer_v_`, `m.loss_curve_`; `m.fit(..., resume=True)`
+  instead of a resume call. An exported model runs on PyTorch tensors with `mojolearn.import_model(path).run_torch`
+  (kept; it borrows CUDA/ROCm device memory and needs no shipped adapter file). The gate's torch phase is that round
+  trip, renamed `run-torch` (it was `torch-compile`); `tools/adapter_gate.py` `LEGACY_PHASES` keeps older receipts
+  readable.
+- Kept: the MAX adapter (`mojolearn.adapters.max`, `mojolearn_train` / `mojolearn_train_resume`, the shared
+  `libmojolearn_adapter.so` and its build) is decided separately; `tools/check_training_adapter_abi.py`,
+  `tools/native_training_fixtures.py` and `tools/check_native_adapter_faults.py` stay because MAX uses them.
+- Last sha with it: `1c4c1c3b4b` (main). Deleted on lane/torch-op-retire-1 (2026-11-30); recoverable at `1c4c1c3b4b`.
+  Patch: `experiments/removed/torch_ops_mojolearn_train.patch` (out of the repo since 2026-11-25:
+  `~/mojolearn-evidence/experiments-removed/`), the reverse diff of the product, packaging and tool files (tests
+  excluded).
+- Refusal and guards: `mojolearn.adapters.torch` raises an `ImportError` naming the replacement;
+  `packaging/adapters/build.sh` refuses to build when `adapters/torch` or `TORCH_LIBRARY(mojolearn` returns;
+  `tools/check_native_adapters.py` fails when `torch.ops.mojolearn.train` (or `.operation`) resolves;
+  `tools/test_adapter_surfaces.py` asserts the registration, its build and its guide text stay gone. No
+  `core/experiment_guards_*` define or `grid_controls` entry exists for an API.
