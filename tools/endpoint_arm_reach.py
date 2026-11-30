@@ -71,7 +71,10 @@ GENERIC_CLASSES = ROOT / "tools" / "identity_lanes" / "generic_class_arms.tsv"
 GENERIC_CLASS_FIELDS = ("lane", "class", "side", "arm", "why")
 GENERIC_NA = ROOT / "tools" / "identity_lanes" / "generic_fixture_na.tsv"
 OUTSIDE = ROOT / "tools" / "identity_lanes" / "endpoint_outside_census.tsv"
-GENERIC_NA_PREFIX = "n/a:generic-fixture"
+#: The part values of a generic lane's class that ran nothing: the generic fixture did not apply, or the class has no
+#: GPU implementation and reads the same one-sided part on both sides (generic.py `_generic_NO_GPU_SIDE`, lane
+#: smoke3-lanes-tests, 2026-11-30).
+GENERIC_NA_PREFIX = ("n/a:generic-fixture", "n/a:one-sided")
 
 #: Lanes that walk the public registry by name (tools/identity_lanes/generic.py, checks_generic.py): the source map
 #: cannot name the classes they fit, so their reach is taken from the class's own lanes (the `class` rule).

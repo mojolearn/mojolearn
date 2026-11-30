@@ -258,6 +258,33 @@ def _generic_recipe(name, Xp, ycp, yrp):
     return make() if make is not None else {}
 
 
+#: THE CLASSES WITH NO GPU IMPLEMENTATION (lane smoke3-lanes-tests, 2026-11-30): {class name: reason}. Their product
+#: refuses an explicit device='gpu' by name (core/function_device.mojo `function_device_gpu_unimplemented`: "it has no
+#: GPU implementation"), which is right by design (the selector refuses, never widens), and their own lane is declared
+#: `_one_sided(missing="gpu")`, which carries their CPU side. In a generic lane the class is one part of a lane that
+#: has both sides, so the lane-level `_one_sided` cannot apply; the class's part reads the one-sided words on BOTH
+#: sides (the same bytes in every column, never a GPU n/a against a CPU digest), and it is never fitted here. Verify smoke of 4ee0bc99c7 (L40S and the Apple laptop): the recipe of
+#: arms-all-api-2 made KaplanMeierFitter fit, and its GPU side failed generic-attrs-other and generic-pickle-other on
+#: the refusal. The fitting mechanisms (attrs, pickle, digest) do not build such a class at all; the unfitted params
+#: lane still walks it on both sides (its constructor does not refuse the side).
+#: Found by grepping every `function_device_admit` / `function_device_decide` whose has_gpu is False and
+#: every `_one_sided(missing="gpu")` lane: the only public CLASS that takes device= with no GPU implementation is
+#: KaplanMeierFitter (bindings/survival_unpack.mojo `_SURV_HAS_GPU = False`, `_device`); the other host-only names are
+#: functions (no generic lane walks them) or take no device at all (NON_COMPUTING in python/mojolearn/_verify_device.py:
+#: the view passes them through unchanged, the same on both sides). KaplanMeierFitter has no `check`, so no
+#: check-generic lane walks it. A class added here has its own one-sided lane.
+_generic_NO_GPU_SIDE = {
+    "KaplanMeierFitter": "KaplanMeierFitter runs on the host cores in float64 (lane fn-survival-km); device='gpu' is "
+                         "refused by name",
+}
+
+
+def _generic_no_gpu_part(cls):
+    """The one-sided part of a class with no GPU implementation, the same on both sides, else None."""
+    reason = _generic_NO_GPU_SIDE.get(cls.__name__)
+    return None if reason is None else f"n/a:one-sided: no GPU implementation: {reason}"
+
+
 def _generic_class_fixture(fixture, recipe):
     """The fixture a class's parts read: its recipe's first fit argument as the rows when that is an array."""
     fit = recipe.get("fit")
@@ -853,6 +880,11 @@ def _generic_run(ml, X, yc, yr, mechanism, group):
         label = f"{where}.{name}" if where else name
         recipe = _generic_recipe(cls.__name__, *fixture[:3])
         cfix = _generic_class_fixture(fixture, recipe)
+        one_sided = _generic_no_gpu_part(cls) if fit else None
+        if one_sided is not None:
+            # a class with no GPU implementation: the same one-sided part on both sides (`_generic_NO_GPU_SIDE`)
+            parts[label] = one_sided
+            continue
         est, args, why = _generic_prepare(ml, cfix, where, name, cls, fit, label, side, failed, group, recipe)
         if est is None and why is None:
             continue

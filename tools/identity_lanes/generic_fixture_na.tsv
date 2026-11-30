@@ -40,7 +40,7 @@ check-generic-other	model_selection.RandomizedSearchCV	n/a:generic-fixture: its 
 check-generic-other	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
 check-generic-other	models.ParallelCausalLM	n/a:generic-fixture: its constructor requires plan=
 check-generic-prep	LabelBinarizer	n/a:generic-fixture:ValueError:a470000bb3affb2d
-check-generic-prep	RegressOut	n/a:generic-fixture:ValueError:131e85bfce51981d
+check-generic-prep	RegressOut	n/a:generic-fixture: its transform also requires y, which check does not pass
 check-generic-prep	Scrublet	n/a:generic-fixture:ValueError:1f44a527e7253d5d
 check-generic-prep	SelectKBest	n/a:generic-fixture:ValueError:749f610e9699e844
 check-generic-sequence	Adam	n/a:generic-fixture: its constructor requires params=
@@ -98,6 +98,7 @@ generic-attrs-other	Cholesky	n/a:generic-fixture: its fit raised ValueError: moj
 generic-attrs-other	DistributedIVFIndex	n/a:generic-fixture: its constructor raised TypeError: use DistributedIVFIndex.from_index(index, devices=...)
 generic-attrs-other	ExponentialSmoothing	n/a:generic-fixture: its constructor requires endog=
 generic-attrs-other	IVFIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-attrs-other	KaplanMeierFitter	n/a:one-sided: no GPU implementation: KaplanMeierFitter runs on the host cores in float64 (lane fn-survival-km); device='gpu' is refused by name
 generic-attrs-other	LanguageModelInference	n/a:generic-fixture: its constructor requires parameters=
 generic-attrs-other	LanguageModelTrainer	n/a:generic-fixture: its constructor requires parameters=
 generic-attrs-other	MLPInference	n/a:generic-fixture: its constructor requires weight1=
@@ -317,6 +318,7 @@ generic-pickle-other	Cholesky	n/a:generic-fixture: its fit raised ValueError: mo
 generic-pickle-other	DistributedIVFIndex	n/a:generic-fixture: its constructor raised TypeError: use DistributedIVFIndex.from_index(index, devices=...)
 generic-pickle-other	ExponentialSmoothing	n/a:generic-fixture: its constructor requires endog=
 generic-pickle-other	IVFIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-pickle-other	KaplanMeierFitter	n/a:one-sided: no GPU implementation: KaplanMeierFitter runs on the host cores in float64 (lane fn-survival-km); device='gpu' is refused by name
 generic-pickle-other	LanguageModelInference	n/a:generic-fixture: its constructor requires parameters=
 generic-pickle-other	LanguageModelTrainer	n/a:generic-fixture: its constructor requires parameters=
 generic-pickle-other	MLPInference	n/a:generic-fixture: its constructor requires weight1=
