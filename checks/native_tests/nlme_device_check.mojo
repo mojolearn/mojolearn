@@ -28,7 +28,7 @@ from nlme.host_backend import _fp, _ip, host_task_arena
 from nlme.driver import _phi32
 from nlme.host_backend import NlmeHost
 from nlme.settings import nlme_request
-from nlme.device_backend import NlmeDevice, nlme_thread_arena
+from nlme.device_backend import NlmeDevice, nlme_thread_arena, NlmeLocalWords
 from nlme.device_column import NlmeDeviceColumn
 from nlme.jet import NlmeArena
 from nlme.pk import NlmeArenaLayout
@@ -145,8 +145,12 @@ def _trace_kernel(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, nco
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(n_sub):
         return
+    var lw = Array[Float32, NlmeLocalWords[MK].N](uninitialized=True)
+    var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     _trace_parts(sp, fs, phi, rf, ri, off, cov, Int(ncov), scratch, eta, dst, t,
-                 nlme_thread_arena[MK](arena, Int(cap), t))
+                 nlme_thread_arena[MK](arena, Int(cap), t, lw_p))
+    # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
+    _ = lw^
 
 
 def _scratch_written(ri: List[Int32], n_rec: Int, zf: Int, q: Int) -> List[Bool]:

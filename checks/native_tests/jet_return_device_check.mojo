@@ -76,7 +76,7 @@ from nlme.subject import ObsTerms, _third_l, _sig_b
 from nlme.small_linalg import Vec8, mat5_zero
 from nlme.spec import NF, NI, Spec, SubjectParams, IVec8
 from nlme.host_backend import _fp, _ip, host_task_arena
-from nlme.device_backend import _NLME_CTX_SLOT, nlme_thread_arena
+from nlme.device_backend import _NLME_CTX_SLOT, nlme_thread_arena, NlmeLocalWords
 from checks.native_tests.kit import upload_into
 
 comptime _N_GRID = 700
@@ -280,7 +280,11 @@ def _jet_kernel[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, n: I
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n):
         return
-    _body[V, K](xs, flags, rf, ri, dst, i, nlme_thread_arena[K](arena, Int(n), i))
+    var lw = Array[Float32, NlmeLocalWords[K].N](uninitialized=True)
+    var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    _body[V, K](xs, flags, rf, ri, dst, i, nlme_thread_arena[K](arena, Int(n), i, lw_p))
+    # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
+    _ = lw^
 
 
 def _inputs() -> List[Float32]:
