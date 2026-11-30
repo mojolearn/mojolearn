@@ -5551,6 +5551,12 @@ PUBLIC_PENDING_LANES = {
     "fn-chi2": "no reference",
     # lane sc-stats-1 (2026-11-28): new lanes; RECORD OWED (the next release record)
     "fn-rank-genes-groups": "no reference",
+    # lane ref-gaps-1 (2026-11-29): new lane; RECORD OWED (the next release record)
+    "fn-rank-genes-logreg": "no reference",
+    # the nlme family's new lanes (2026-11-29; FOCEI, SAEM, NM-TRAN): RECORD OWED (the next release record)
+    "nlme": "no reference",
+    "nlme-saem": "no reference",
+    "nlme-nmtran": "no reference",
     # lane scorecard-1 (2026-11-29): new lanes; RECORD OWED (the next release record)
     "fn-woe-binning": "no reference",
     "fn-scorecard-points": "no reference",

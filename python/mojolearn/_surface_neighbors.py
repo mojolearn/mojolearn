@@ -227,4 +227,7 @@ TRAINING_LANE_NAMES = {
     "x-neighbors-svgp-score": "SVGP: score",
 }
 PUBLIC_PENDING_LANES = {
+    # lane radius-est-1 (2026-11-29): new lane; RECORD OWED (the release's one verification records it;
+    # smoke2-trees-neighbors found it in neither the table nor this list)
+    "x-neighbors-radius-estimators": "no reference",
     }

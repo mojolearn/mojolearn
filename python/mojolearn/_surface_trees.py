@@ -221,4 +221,9 @@ PUBLIC_PENDING_LANES = {
     "multioutput-ridge": "unwatched",
     # lane mf-imp6 (2026-11-23): no release record carries its hash yet; the release's one verification records it
     "trees-gbdt-importances": "no reference",
+    # lanes gbdt-import-1, shap-interact-1, shap-gbdt-1 (2026-11-29): new lanes; RECORD OWED (the release's one
+    # verification records them; smoke2-trees-neighbors found them in neither the table nor this list)
+    "trees-import-model": "no reference",
+    "trees-shap-gbdt": "no reference",
+    "trees-shap-interactions": "no reference",
     }
