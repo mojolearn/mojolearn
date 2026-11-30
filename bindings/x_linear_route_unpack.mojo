@@ -41,7 +41,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_item
 from core.mode_answer import MODE_FAMILY_LINEAR, answer_mode_word
 from core.entry_table import EntryRef, entry_ref_word, entry_ref_unresolved
-from core.device_route import device_mode_code, device_vendor_code, device_vendor_word, device_route_plan, device_route_admit
+from core.device_route import device_mode_code, device_mode_word, device_vendor_code, device_vendor_word, device_route_plan, device_route_admit
 from core.linear_entry_table import LINEAR_TABLE_X_LINEAR
 from core.linear_entry_table_ext import xl_ops_entry, XL_OPERATION_COUNT
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -168,19 +168,27 @@ def _xl_resolve_ops(mut owner: DeviceRouteOwner, requested: Int, mode: PythonObj
     owner.images = Python.tuple(entries, connection.images)
 
 
-def _xl_resolve_cd(mut owner: DeviceRouteOwner, requested: Int, mode: PythonObject, context: PythonObject,
-                   b: PythonObject) raises:
+def _xl_resolve_cd(mut owner: DeviceRouteOwner, requested: Int, mode: PythonObject, default_mode: PythonObject,
+                   context: PythonObject, b: PythonObject) raises:
     """The solver operations entry of Lasso / ElasticNet. `numeric_mode`
     None (or absent: a model saved before the parameter existed) is the
-    image connected at import, as before the parameter; an explicit word is
-    validated and answered as every x_linear estimator's is and selects that
-    tier's image."""
+    process default mode, as for every other x_linear estimator
+    (`_xl_resolve_ops`); an explicit word is validated and answered as every
+    x_linear estimator's is and selects that tier's image. Lane
+    smoke-fix-attrs: None used to keep the image connected at import, so
+    `set_numeric_mode("fast")` after the import still ran the identical
+    solver (the route is rebuilt when the default changes,
+    `device_route_held`, but the rebuild ignored it). Only a caller without
+    a default (none today) keeps the import image."""
     var nk = x_linear_keys()
     var process_vendor = _xl_process_vendor(context)
     var key = py_item(context, nk[].k_cd_solver)
     var mode_code = -1
-    if mode is not None:
-        var mode_name = _xl_mode_word(mode, b)
+    var selected = mode
+    if mode is None:
+        selected = default_mode
+    if selected is not None:
+        var mode_name = _xl_mode_word(selected, b)
         mode_code = device_mode_code(mode_name)
         key = py_item(py_item(context, nk[].k_cd_solver_modes), PythonObject(mode_name))
     elif py_type(key) is not b.str:
@@ -221,7 +229,7 @@ def _xl_route_build(requested: Int, mode: PythonObject, default_mode: PythonObje
     owner.scope = context
     try:
         if cd:
-            _xl_resolve_cd(owner, requested, mode, context, b)
+            _xl_resolve_cd(owner, requested, mode, default_mode, context, b)
         else:
             _xl_resolve_ops(owner, requested, mode, default_mode, context, b)
     except error:
@@ -263,6 +271,21 @@ def xl_route_vendor_used(model: PythonObject, fields: PythonObject, context: Pyt
     var vendor = ops.owner.downcast_value_ptr[DeviceRouteOwner]()[].route.vendor
     _ = ops^  # the owner pins the route record read above
     return PythonObject(device_vendor_word(vendor))
+
+
+def xl_route_numeric_mode_used(model: PythonObject, fields: PythonObject, context: PythonObject,
+                               cd: Bool) raises -> PythonObject:
+    """`numeric_mode_used()`: the tier word (`identical` / `fast`) of the
+    image the estimator's route holds, the native key its connection was
+    admitted with (`identical` for a `device="cpu"` route beside a GPU set),
+    resolved as its next data operation would resolve it; a route that could
+    not be resolved raises its own words. Metadata, in no loop (lane
+    smoke-fix-attrs)."""
+    var ops = xl_route(model, fields, context, cd)
+    xl_ops_require(ops)
+    var mode = ops.owner.downcast_value_ptr[DeviceRouteOwner]()[].route.mode
+    _ = ops^  # the owner pins the route record read above
+    return PythonObject(device_mode_word(mode))
 
 
 def xl_route_host(context: PythonObject) raises -> XLinearOps:

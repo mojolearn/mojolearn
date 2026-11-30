@@ -267,6 +267,17 @@ class ElasticNet(ParamsMixin):
         """
         return _CD_CALL(self, "cd_vendor_used", (), _CD_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled solver binary
+            the estimator uses, not from the argument it was given.
+        """
+        return _CD_CALL(self, "cd_numeric_mode_used", (), _CD_CONTEXT)
+
     # sample_weight (lane sk-kernels): checked natively with scikit-learn's
     # wording and handed to the weighted coordinate descent
     # (solver/impl/cd_weighted.mojo: weights rescaled to sum to n_samples,
