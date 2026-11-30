@@ -516,10 +516,10 @@ def test_mlp_predict_scores_ours_alone_against_the_fp64_forward():
     assert MS.own_cell_errors(dict(cell(), quality=q["ours"]), False) == []
 
 
-def test_jl_min_dim_gets_its_untimed_sklearn_reference_when_ours_races_alone():
+def test_outlier_lanes_get_their_untimed_sklearn_reference():
     import bench_board_algos as A
-    assert A.quality_kind("jl-min-dim") == "x-jl"
-    assert A.independent_reference_arm("jl-min-dim") == "sklearn-cpu"
+    # 2026-11-30 (lane one-call-rows-1): jl-min-dim (a scalar call per grid point) is no longer a lane
+    assert "jl-min-dim" not in A.LANES
     # the outlier lanes keep their rule (an "sk" lane), and a lane naming no sklearn arm gets none
     assert all(A.independent_reference_arm(l) in (None, "sklearn-cpu") for l in A.LANES
                if A.quality_kind(l) == "outlier")

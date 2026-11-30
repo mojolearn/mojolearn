@@ -77,7 +77,7 @@ STUB_TREES = textwrap.dedent(r'''
                 continue
             # ours-cpu predicts the same bits as ours (the promise); STUB_CPU_BITS=differ breaks it
             h = "ours" if name == "ours-cpu" and os.environ.get("STUB_CPU_BITS") != "differ" else name
-            # SMALL ROWS (2026-11-15): STUB_SMALL=1 makes ours a median of 20 calls (calls= min_ms= max_ms=)
+            # STUB_SMALL=1: ours prints a stored-style median of 20 calls (the retired small-row rule) to test reading it
             small = (" calls=20 min_ms=%.6f max_ms=%.6f" % (base + r - 0.5, base + r + 4.0)
                      if os.environ.get("STUB_SMALL") == "1" and name == "ours" else "")
             print("FSPEED lane=%s arm=%s shape=%s round=%d ms=%.3f hash=h%s%s"
@@ -130,7 +130,7 @@ STUB_CLASSICAL = textwrap.dedent(r'''
                      "info": info, "digest_stable": True, "mem": mem,
                      "span": {"input_home": "device" if arm.startswith("torch") else "host",
                               "pre_clock_fit": False}}
-        if os.environ.get("STUB_SMALL") == "1" and arm == "ours":   # SMALL ROWS (2026-11-15)
+        if os.environ.get("STUB_SMALL") == "1" and arm == "ours":   # a stored-style median record (retired rule): still read
             arms[arm]["scored_calls"] = [{"round": r + 1, "calls": 20, "ms": x, "min_ms": x - 0.25,
                                           "max_ms": x + 3.0} for r, x in enumerate(ms)]
     out = {"lane": a.lane, "dataset": a.dataset,
@@ -800,11 +800,14 @@ NEURAL_IDS = [  # the planner's order (bench_board.plan_races, identical on appl
     "neural/samba-train-step/bytes/shape=full",
     "neural/samba-forward/bytes/shape=full",
     "neural/mlp-train-step/gaussian/shape=full",
-    "neural/transformer-decode/gaussian/shape=full",
-    "neural/mamba1-decode/gaussian/shape=full",
-    "neural/mamba2-decode/gaussian/shape=full",
-    "neural/mamba3-decode/gaussian/shape=full",
-    "neural/samba-decode/bytes/shape=full",
+    # 2026-11-30 (lane one-call-rows-1): the five *-decode lanes left the plan (bench_board_neural.PYTHON_LOOP_LANES:
+    # a per-token Python loop of step() calls is never a board row) and came back as one-call rows
+    # (bench_board_neural.ONE_CALL_DECODE: one decode(x) call for all L tokens)
+    "neural/transformer-decode-n/gaussian/shape=full",
+    "neural/mamba1-decode-n/gaussian/shape=full",
+    "neural/mamba2-decode-n/gaussian/shape=full",
+    "neural/mamba3-decode-n/gaussian/shape=full",
+    "neural/samba-decode-n/bytes/shape=full",
     "neural/mlp-predict/gaussian/shape=full",
     "neural/gemm-bf16/gaussian/shape=full",
     "neural/gemm-int8/gaussian/shape=full",
@@ -833,6 +836,8 @@ def _check_neural_ids(races):
     ids = [r["id"] for r in races]
     assert len(ids) == len(set(ids)), "a neural race is planned twice"
     assert not set(NEURAL_IDS) - set(ids), sorted(set(NEURAL_IDS) - set(ids))
+    # a Python loop of tiny calls is never a board row (Andrew, 2026-11-30)
+    assert not {r["lane"] for r in races} & set(bb.NEURAL.PYTHON_LOOP_LANES)
     assert {r["lane"] for r in races} <= set(bb.NEURAL.LANES), \
         sorted({r["lane"] for r in races} - set(bb.NEURAL.LANES))
 #: fit lanes with no MLX twin (bench_board_neural.PREDICT_LANES)
@@ -840,7 +845,7 @@ NO_MLX_IDS = {i for i in NEURAL_IDS if "/sequential-predict/" in i}
 #: decode lanes with no torch carried-state twin race ours alone (bench_board_neural.DECODE_LANES
 #: minus DECODE_TORCH_TWIN); transformer-decode's twin is a per-token loop, never compiled
 # 2026-10-22 (lane measure-coverage): mamba1-decode and mamba2-decode race mamba_ssm's step (MAMBA_SSM_DECODE_LANES)
-NO_TWIN_DECODE = ("mamba3-decode", "samba-decode")
+NO_TWIN_DECODE = ("mamba3-decode", "samba-decode") + tuple(bb.NEURAL.ONE_CALL_DECODE)   # + the one-call rows: ours alone
 #: 2026-11-23 (lane nn-surface): the composed sequence-model fit lanes with no library opponent
 #: (bench_board_seqfit.LANES[lane]["no_opponent"])
 NO_OPPONENT_SEQ = tuple(l for l in bb.NEURAL.SEQ_FIT_LANES if l not in bb.NEURAL.SEQFIT.OPPONENT_LANES)
@@ -2153,25 +2158,26 @@ def test_smoke_verdict_names_the_evidence_seal_failure():
     assert "ours fit: worker receipt, timing boundary" in why
 
 
-# --- small rows: the median of consecutive calls inside the one scored run (Andrew, 2026-11-15) ---------------
+# --- every row is one call, end to end (Andrew, 2026-11-30); the median-of-20 small-row rule is retired --------
 
-def _small_rows():
-    spec = importlib.util.spec_from_file_location("test_bb_small_rows", os.path.join(HERE, "bench_board_small_rows.py"))
+def _calls_mod():
+    spec = importlib.util.spec_from_file_location("test_bb_calls", os.path.join(HERE, "bench_board_calls.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
-def test_small_rows_rule_counts_and_spread():
-    sr = _small_rows()
-    assert sr.SMALL_ROW_MS == 10.0 and sr.SMALL_ROW_CALLS == 20
-    assert sr.calls_for(9.99, True) == 20
-    assert sr.calls_for(0.5, True) == 20
-    assert sr.calls_for(10.0, True) == 1          # at or above 10 ms: one call
-    assert sr.calls_for(250.0, True) == 1
-    assert sr.calls_for(0.5, False) == 1          # opponents are never repeated
-    assert sr.calls_for(None, True) == 1          # no first-call time: one call
-    assert sr.calls_for(float("nan"), True) == 1
+def test_one_call_per_row_and_stored_medians_stay_readable(monkeypatch):
+    for name in ("MOJOLEARN_BENCH_FORCE_CALLS", "MOJOLEARN_BENCH_FORCE_CALLS_PHASE", "MOJOLEARN_BENCH_PROFILE_WINDOW",
+                 "MOJOLEARN_BENCH_PROFILE_ONE_CALL", "MOJOLEARN_BENCH_NVTX_RANGE"):
+        monkeypatch.delenv(name, raising=False)
+    sr = _calls_mod()
+    assert not hasattr(sr, "SMALL_ROW_MS") and not hasattr(sr, "SMALL_ROW_CALLS")   # the mechanism is gone
+    for first_ms in (0.01, 0.5, 5.7, 9.99, 10.0, 250.0, None, float("nan")):
+        assert sr.calls_for(first_ms, True) == 1           # our arm: one call, whatever its size
+        assert sr.calls_for(first_ms, False) == 1          # opponents: one call
+        assert sr.calls_for(first_ms, True, "infer/test") == 1
+    # a stored cell's or a forced profile run's record of several calls is still read
     rec = sr.spread([3.4] + [0.76] * 18 + [0.9])
     assert rec["calls"] == 20 and rec["ms"] == pytest.approx(0.76)
     assert rec["min_ms"] == pytest.approx(0.76) and rec["max_ms"] == pytest.approx(3.4)
@@ -2188,19 +2194,19 @@ def test_small_rows_rule_counts_and_spread():
     assert sr.scoring_of({"scoring": sr.SCORING_ONE, "calls": 1}) == sr.SCORING_ONE
 
 
-def test_small_rows_decided_by_first_scored_call_not_warmup():
-    """2026-11-16: the first scored call decides, never the warmup (neural/mamba3-forward: warmup 1051 ms with
-    CUDA start-up and compilation, steady call 5.7 ms; the warmup rule scored it from one call). Every harness
-    passes the first scored call's time to calls_for."""
-    sr = _small_rows()
-    assert sr.calls_for(5.7, True) == 20
+def test_no_driver_keeps_a_small_row_rule():
+    """Every harness asks calls_for (one call on a board) and none keeps its own threshold or median loop."""
+    sr = _calls_mod()
     sites = {"bench_board_more.py": 1, "bench_board_neural.py": 1, "bench_board_algos.py": 2,
              "classical_two_datasets.py": 2, "speed_gbdt_arm.py": 1}
     for name, n in sites.items():
         src = open(os.path.join(HERE, name)).read()
         found = re.findall(r"calls_for\(([^,]+),", src)
         assert len(found) == n, (name, found)
-        assert all("warm" not in a for a in found), (name, found)
+        assert "SMALL_ROW_MS" not in src and "SMALL_ROW_CALLS" not in src, name
+    for name in ("measure_owed_driver.py", os.path.join("ops", "sequence_lengths_timing.py")):
+        src = open(os.path.join(HERE, name)).read()
+        assert "_median_of_calls" not in src and "statistics.median" not in src, name
     assert sr.parse_suffix({"calls": "20", "min_ms": "0.7", "max_ms": "1.5"}) == {"calls": 20, "min_ms": 0.7,
                                                                                     "max_ms": 1.5}
     assert sr.parse_suffix({"ms": "1.0"}) is None
@@ -2215,10 +2221,11 @@ def _speed_gbdt_arm():
     return mod
 
 
-def test_small_rows_tree_driver_repeats_only_our_small_arm(monkeypatch, capsys):
-    """speed_gbdt_arm.run: our arm whose FIRST SCORED fit is under 10 ms makes 20 fits in its scored run and prints
-    their median with calls=20, whatever its warmup took (start-up and compilation: 1051 ms); our arm at or above
-    10 ms and an opponent under 10 ms each make one fit and print calls=1."""
+def test_tree_driver_scores_every_arm_from_one_fit(monkeypatch, capsys):
+    """speed_gbdt_arm.run: every arm, ours or an opponent, sub-millisecond or not, makes its one excluded warmup fit
+    and ONE scored fit, and prints that fit's time with calls=1 (every row is one call, Andrew 2026-11-30)."""
+    for name in ("MOJOLEARN_BENCH_FORCE_CALLS", "MOJOLEARN_BENCH_PROFILE_WINDOW", "MOJOLEARN_BENCH_PROFILE_ONE_CALL"):
+        monkeypatch.delenv(name, raising=False)
     import types
     import time as real_time
     np = pytest.importorskip("numpy")
@@ -2238,29 +2245,25 @@ def test_small_rows_tree_driver_repeats_only_our_small_arm(monkeypatch, capsys):
         return sg.Arm(name, lambda: object(), fit, lambda m, d: [("acc", 1.0, np.array([1.0, 2.0]))],
                       library=library)
 
-    small_costs = [4.0, 3.0] + [1.0] * 10 + [2.0] * 9        # warmup 4, then 20 scored calls
-    arms = [arm("ours", "mojolearn", small_costs),
+    # each arm: warmup, then ONE scored fit (a second scored fit would raise StopIteration and refuse the arm)
+    arms = [arm("ours", "mojolearn", [4.0, 3.0]),
             arm("ours-big", "mojolearn", [50.0, 40.0]),
-            arm("ours-cold", "mojolearn", [1051.0] + [5.7] * 20),
-            arm("ours-warm-small", "mojolearn", [4.0, 12.0]),
+            arm("ours-cold", "mojolearn", [1051.0, 5.7]),
+            arm("ours-tiny", "mojolearn", [0.2, 0.1]),
             arm("xgboost-gpu", "xgboost", [2.0, 1.5])]
     sg.run("gbdt", arms, types.SimpleNamespace(tag="t-100x4"), 1, "smoke", dev="x")
     lines = [l for l in capsys.readouterr().out.splitlines() if l.startswith("FSPEED ")]
     by_arm = {re.search(r"arm=(\S+)", l).group(1): l for l in lines}
-    assert fits == {"ours": 21, "ours-big": 2, "ours-cold": 21, "ours-warm-small": 2, "xgboost-gpu": 2}
-    ours = bb._kv(by_arm["ours"].partition(" ")[2])
-    assert ours["round"] == "1" and float(ours["ms"]) == pytest.approx(1.5)   # median of 3, 10x1, 9x2
-    assert ours["calls"] == "20" and float(ours["min_ms"]) == 1.0 and float(ours["max_ms"]) == 3.0
-    assert ours["hash"] != "-"
-    cold = bb._kv(by_arm["ours-cold"].partition(" ")[2])
-    assert cold["calls"] == "20" and float(cold["ms"]) == pytest.approx(5.7)
-    for name, ms in (("ours-big", 40.0), ("ours-warm-small", 12.0), ("xgboost-gpu", 1.5)):
+    assert fits == {"ours": 2, "ours-big": 2, "ours-cold": 2, "ours-tiny": 2, "xgboost-gpu": 2}
+    assert bb._kv(by_arm["ours"].partition(" ")[2])["hash"] != "-"
+    for name, ms in (("ours", 3.0), ("ours-big", 40.0), ("ours-cold", 5.7), ("ours-tiny", 0.1),
+                     ("xgboost-gpu", 1.5)):
         assert by_arm[name].endswith("ms=%.3f hash=%s calls=1" % (ms, bb._kv(by_arm[name].partition(" ")[2])["hash"]))
 
 
-def test_small_rows_board_cells_carry_calls_and_spread(env, monkeypatch):
-    """A small row's cell: median_ms is the driver's median, calls=20 and min/max over every call; opponents and
-    our arms timed once carry no calls."""
+def test_stored_median_lines_still_read_into_cells(env, monkeypatch):
+    """A STORED or forced-profile result line that carries calls=20 (the retired small-row rule) is still read into
+    its cell: median_ms as recorded, calls=20 and min/max over every call; one-call arms carry no calls."""
     monkeypatch.setenv("STUB_SMALL", "1")
     assert _run(env) == 0
     res = json.loads((env["out"] / "board.json").read_text())
@@ -2276,7 +2279,7 @@ def test_small_rows_board_cells_carry_calls_and_spread(env, monkeypatch):
     assert all("calls" not in c for a, c in km.items() if a != "ours")
 
 
-def test_small_rows_paper_compare_prints_calls_beside_the_time():
+def test_paper_compare_prints_a_stored_median_beside_the_time():
     spec = importlib.util.spec_from_file_location("test_bb_paper_compare", os.path.join(HERE, "paper_compare.py"))
     pc = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pc)

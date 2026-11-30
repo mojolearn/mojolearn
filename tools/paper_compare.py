@@ -99,9 +99,10 @@ FLAGS (per recipe; a recipe can carry several)
                  bound (worker_numa.node_now, placement node none; lane fx-cagra-taxi 2026-11-19: algos/cagra fit is
                  5-7 s slower on the node that is not the GPU's, on byte-identical code, and a same-pod pair job read
                  one such cell as a 2.54x regression). REGRESSION and FASTER are replaced by it (shown, not counted)
-  SCORING-MIXED  the new time and an on-box column it is divided by were taken under different small-row rules
-                 (tools/bench_board_small_rows.py: one is the median of 20 calls, the other one call, because their
-                 first scored calls fell on either side of 10 ms); scoring_mixed names the columns and, when both
+  SCORING-MIXED  the new time and a column it is divided by were taken under different scoring rules: every new
+                 cell is one call (Andrew, 2026-11-30: every row is one call, end to end), and a STORED cell from
+                 2026-11-15..2026-11-30 may be the median of 20 calls under the retired small-row rule
+                 (tools/bench_board_calls.py scoring_of); never compared silently. scoring_mixed names the columns and, when both
                  cells recorded per-call times, the two FIRST scored calls (the same quantity on both arms). The
                  ratio is kept and shown; REGRESSION / FASTER of the baseline column and REGRESSION-VS-PRIOR /
                  FASTER-VS-PRIOR of the prior column are replaced by it (scoring_mixed_replaced; shown, not
@@ -109,6 +110,14 @@ FLAGS (per recipe; a recipe can carry several)
                  the first-touch page faults (lane fx-metrics-ranking 2026-11-19: metric-coverage-error istella,
                  byte-identical path and hash, prior median of 20 calls 9.83 ms with calls of 8.06..15.97 ms, new
                  one call 16.27 ms, read as a 1.65x regression)
+  ROW-CHANGED    the paper race was replaced by a different row of the same model (CHANGED_ROWS, 2026-11-30: the
+                 per-token decode rows became one-call decode rows *-decode-n). The recipe is timed under the new id;
+                 the stored 0.8.55 time and stored opponents are the old row: shown, with no ratio against them and
+                 no NOW-WINS / NOW-LOSES. REGRESSION / FASTER come only from a baseline cell of the new row
+  CLOCK-CHANGED  the new time is the whole operation (construction and preparation inside the clock, the only clock
+                 since 2026-11-30) and the baseline cell recorded a part-only clock (operation scope `call-consume`,
+                 or no scope: a cell from before): the ratio is shown and REGRESSION / FASTER are replaced by it
+                 (clock_changed_replaced; shown, not counted)
 With more --prior-board versions (the default job times one, 0.8.55: Andrew, 2026-11-16; an explicit extra prior or
 last release gets one each), each other version gets a column (ms, new / prior); the last one is the prior release:
   REGRESSION-VS-PRIOR / FASTER-VS-PRIOR   new / prior median ms above 1.10 / below 0.90
@@ -152,7 +161,7 @@ sys.path.insert(0, HERE)
 import board_quality as BQ  # noqa: E402
 import board_best_ever as BE  # noqa: E402
 import race_fairness as RF  # noqa: E402
-import bench_board_small_rows as SMALL  # noqa: E402
+import bench_board_calls as CALLS  # noqa: E402
 
 SCHEMA = "mojolearn-paper-compare-recipes/1"
 COMPARE_SCHEMA = "mojolearn-paper-compare/1"
@@ -167,6 +176,49 @@ ANON = (("ANONLIB", "MOJOLEARN"), ("Anonlib", "Mojolearn"), ("anonlib", "mojolea
 # Statuses with no usable time. "not-scored" keeps its time: the scorer failed, the clock did not.
 NO_TIME = re.compile(r"^(REFUSED|FAILED|UNKNOWN|ERROR|TIMEOUT|SKIPPED|CRASHED)", re.I)
 SMOKE_SHAPE = "small"
+
+#: CHANGED ROWS (orchestrator decision, 2026-11-30, from Andrew's "every row is one call, end to end"): a paper race
+#: whose measurement was replaced by a different row of the same model. old race id -> (new race id, why). The recipe
+#: is planned, timed and found under the NEW id (changed_recipes); every stored cell of the OLD row (the 0.8.55
+#: record's time, its stored opponents, a stored baseline or best-ever cell under the old key) is a different row, so
+#: it never makes REGRESSION / FASTER / NOW-WINS / NOW-LOSES: the row carries ROW-CHANGED, the stored time is shown.
+_PER_TOKEN = ("the stored row timed one step() call per token from Python (a loop of tiny calls, never a board row); "
+              "the new row times one decode(x) call for all L tokens (bench_board_neural.ONE_CALL_DECODE)")
+CHANGED_ROWS = {
+    "neural/%s-decode/%s/shape=full" % (m, ds): ("neural/%s-decode-n/%s/shape=full" % (m, ds), _PER_TOKEN)
+    for m, ds in (("transformer", "gaussian"), ("mamba1", "gaussian"), ("mamba2", "gaussian"),
+                  ("mamba3", "gaussian"), ("samba", "bytes"))}
+
+
+def live_race_id(rid):
+    """The race id a paper race is planned and found under now (CHANGED_ROWS), else the id itself."""
+    return CHANGED_ROWS[rid][0] if rid in CHANGED_ROWS else rid
+
+
+def changed_recipes(doc):
+    """The recipes document with every CHANGED_ROWS race moved to its new id (race_ids, and each recipe's race_id,
+    lane and key; `changed_from` keeps the old id). The input document is not modified."""
+    if not any(rid in CHANGED_ROWS for rid in doc.get("race_ids") or ()):
+        return doc
+    out = dict(doc, race_ids=[live_race_id(rid) for rid in doc["race_ids"]])
+    bargs = doc.get("bench_board_args")
+    if isinstance(bargs, dict) and bargs.get("lanes") is not None:
+        lanes = list(bargs["lanes"])
+        for rid in doc["race_ids"]:
+            if rid in CHANGED_ROWS:
+                new_lane = live_race_id(rid).split("/")[1]
+                if new_lane not in lanes:
+                    lanes.append(new_lane)
+        out["bench_board_args"] = dict(bargs, lanes=lanes)
+    recipes = []
+    for r in doc.get("recipes") or ():
+        if r.get("race_id") in CHANGED_ROWS:
+            new = live_race_id(r["race_id"])
+            r = dict(r, race_id=new, lane=new.split("/")[1], changed_from=r["race_id"],
+                     key=recipe_key(new, r.get("phase"), r.get("arm"), r.get("batch")))
+        recipes.append(r)
+    out["recipes"] = recipes
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -574,7 +626,9 @@ def smoke_id(rid, smoke_rows):
 
 
 def plan_ids(doc, planner):
-    """(full ids planned, smoke ids planned, {race id: why not planned})."""
+    """(full ids planned, smoke ids planned, {race id: why not planned}). A CHANGED_ROWS race is planned under its
+    new id."""
+    doc = changed_recipes(doc)
     b = doc["bench_board_args"]
     vendor = b["vendor"]
     modes = planner.modes_for(vendor, b.get("modes"))
@@ -620,7 +674,7 @@ def plan_ids(doc, planner):
 
 
 def cmd_ids(args):
-    doc = load_json(args.recipes)
+    doc = changed_recipes(load_json(args.recipes))     # CHANGED_ROWS: the new ids and lanes
     planner = load_planner(args.planner)
     full, smoke, missing = plan_ids(doc, planner)
     os.makedirs(args.out_dir, exist_ok=True)
@@ -861,6 +915,7 @@ def compare_one(rec, races, not_run_why, hw_diff, base=None, same_host_opponents
     if new_t:
         row.update(calls_fields("new", cell))
         row["new_first_ms"] = first_call_ms(cell)
+        row["new_clock_scope"] = clock_scope(cell)     # CLOCK-CHANGED: the whole operation against a part-only clock
     missing = quality_missing(old["quality"], cell.get("quality")) if new_t else []   # untimed: BROKEN says it
     if missing:
         # QUALITY-MISSING (2026-11-13): the 0.8.55 record holds a judged metric the new cell lacks; the row cannot be
@@ -871,6 +926,14 @@ def compare_one(rec, races, not_run_why, hw_diff, base=None, same_host_opponents
                                       or "the new cell recorded no reason (its scorer did not record it)")
     row["ratio"] = None
     row["ratio_vs_ref"] = row["new_ms"] / row["ref_ms"] if new_t and row["ref_ms"] else None   # shown, never a flag
+    changed = rec.get("changed_from")
+    if changed:
+        # CHANGED_ROWS: the stored 0.8.55 time and opponents are the OLD row, a different measurement: shown, no
+        # ratio against them and never a time flag (REGRESSION / FASTER come only from a baseline cell of the new row)
+        row["changed_from"] = changed
+        row["changed_why"] = CHANGED_ROWS.get(changed, (None, ""))[1]
+        row["ratio_vs_ref"] = None
+        row["flags"].append("ROW-CHANGED")
     old_t = row["old_ms"] is not None
     if base is None:
         row["flags"].append("NOT-COMPARED")
@@ -881,6 +944,7 @@ def compare_one(rec, races, not_run_why, hw_diff, base=None, same_host_opponents
                             "FASTER" if r is not None and r < FASTER else "SAME")
         flag_scoring_mixed(row, "baseline", row.get("old_scoring"), replaces=SCORING_MIXED_REPLACES,
                            other_first_ms=first_call_ms(bcell))
+        flag_clock_changed(row, "baseline", bcell, replaces=SCORING_MIXED_REPLACES)
     elif row["old_status"] == "not run on this box":
         # the prior wheel has no cell for this row (its smoke failed, it refused at plan, the job did not reach it):
         # NOT-RUN for that column, never a regression (brief same-box-compare, 2026-11-14)
@@ -904,7 +968,7 @@ def compare_one(rec, races, not_run_why, hw_diff, base=None, same_host_opponents
     # ratio is shown; NOW-WINS / NOW-LOSES only when the stored opponent ran on this box (never across hosts).
     opps = []
     for o in rec["opponents"]:
-        mine = same_clock_ms(o, cell, rec["phase"]) if new_t else None
+        mine = same_clock_ms(o, cell, rec["phase"]) if new_t and not changed else None
         ratio_new = mine / o["opponent_ms"] if number(mine) and number(o.get("opponent_ms")) and o["opponent_ms"] \
             else None
         opps.append(dict(o, ours_ms_new=mine, ratio_new=ratio_new))
@@ -978,9 +1042,15 @@ def attach_prior_board(row, version, races, flagged):
     row["prior_ms"], row["prior_status"], row["ratio_vs_prior"] = ms, status, r
     if r is not None:
         verdict = "REGRESSION-VS-PRIOR" if r > SLOWER else "FASTER-VS-PRIOR" if r < FASTER else None
+        new_scope = row.get("new_clock_scope")
+        clock_differs = new_scope == WHOLE_SCOPE and clock_scope(c) != WHOLE_SCOPE
         if verdict and mixed:
             # SCORING-MIXED replaces the prior column's verdict (a median of calls against one call)
             row.setdefault("scoring_mixed_replaced", []).append(verdict)
+        elif verdict and clock_differs:
+            # CLOCK-CHANGED replaces the prior column's verdict (the whole operation against a part-only clock)
+            flag_clock_changed(row, version, c)
+            row.setdefault("clock_changed_replaced", []).append(verdict)
         elif verdict:
             row["flags"].append(verdict)
     if ms and number(row.get("old_ms")) and ms / row["old_ms"] > SLOWER:
@@ -1282,7 +1352,9 @@ def compare(doc, boards, not_run_why=None, prior_boards=None, reference=None, re
     OWN EARLIER BUILT WHEELS timed in the same job on the same box (paper_compare_job.sh PC_PRIOR_WHEELS; lane
     fx-same-pod-prior, Andrew 2026-11-19: a speed verdict compares two wheels timed on the same host in the same job).
     REGRESSION / FASTER / SAME then come from that pair only, under the same same-box refusal; a STORED_BASELINE given
-    with it is a screen column (its ratio shown, never a flag, no BOX-STATE)."""
+    with it is a screen column (its ratio shown, never a flag, no BOX-STATE).
+    CHANGED_ROWS: a changed paper race is compared under its new id (changed_recipes) and flagged ROW-CHANGED."""
+    doc = changed_recipes(doc)
     races, gpus, versions = merge_boards(boards)
     candidate = board_candidate(boards)
     paper_gpu = doc["source"].get("gpu")
@@ -1493,10 +1565,10 @@ def fmt_ms(v):
 
 
 def calls_fields(prefix, cell):
-    """SMALL ROWS (Andrew, 2026-11-15): {<prefix>_scoring} (the rule the time was taken under, SMALL.scoring_of:
-    one call for every cell before 2026-11-15 and opponents) and, for a cell whose time is the median of more than
-    one consecutive call, {<prefix>_calls, <prefix>_min_ms, <prefix>_max_ms}."""
-    out = {prefix + "_scoring": SMALL.scoring_of(cell)}
+    """{<prefix>_scoring} (the rule the time was taken under, CALLS.scoring_of: one call for every new cell, every
+    cell before 2026-11-15 and opponents) and, for a STORED cell scored under the retired small-row rule
+    (2026-11-15..2026-11-30, the median of consecutive calls), {<prefix>_calls, <prefix>_min_ms, <prefix>_max_ms}."""
+    out = {prefix + "_scoring": CALLS.scoring_of(cell)}
     calls = (cell or {}).get("calls")
     if not isinstance(calls, int) or calls <= 1:
         return out
@@ -1510,8 +1582,8 @@ SCORING_MIXED_REPLACES = ("REGRESSION", "FASTER")
 
 def first_call_ms(cell):
     """The wall time of a cell's FIRST scored call (host_usage.per_call, tools/numa_place.py), or None when the cell
-    recorded no per-call times. For a one-call cell it is its time; for a median of calls it is the call the
-    small-row rule decided on, which is the same quantity."""
+    recorded no per-call times. For a one-call cell it is its time; for a stored median of calls (the retired
+    small-row rule) it is the call that rule decided on, which is the same quantity."""
     use = (cell or {}).get("host_usage")
     per = use.get("per_call") if isinstance(use, dict) else None
     if isinstance(per, list) and per and isinstance(per[0], dict) and number(per[0].get("wall_ms")):
@@ -1520,15 +1592,16 @@ def first_call_ms(cell):
 
 
 def scoring_differs(row, other_scoring):
-    """Whether the new time and another column's time were taken under different small-row rules."""
+    """Whether the new time and another column's time were taken under different scoring rules (one call against a
+    stored median of calls under the retired small-row rule)."""
     new = row.get("new_scoring")
     return new is not None and other_scoring is not None and new != other_scoring
 
 
 def flag_scoring_mixed(row, column, other_scoring, replaces=(), other_first_ms=None):
     """SCORING-MIXED (harness-small-row, 2026-11-16): the new time and the time of `column` it is divided by were
-    taken under different small-row rules (one a median of calls, the other one call: their first scored calls
-    fell on either side of 10 ms). The ratio is still shown; the flag says it compares a median with one call.
+    taken under different scoring rules (one call against a stored median of calls under the retired small-row
+    rule, 2026-11-15..2026-11-30). The ratio is still shown; the flag says it compares a median with one call.
     Lane fx-metrics-ranking (2026-11-19): the verdicts in `replaces` are removed from the row's flags and recorded
     in scoring_mixed_replaced (the first scored call carries the first-touch page faults, so the arm that fell on
     one call reads slower than the arm that fell on the median, on unchanged code), and the note carries both arms'
@@ -1551,9 +1624,40 @@ def flag_scoring_mixed(row, column, other_scoring, replaces=(), other_first_ms=N
     return row
 
 
+#: the operation scope of a whole-operation clock (classical_two_datasets.py, bench_board_more.py, bench_board_algos.py:
+#: construction, prepare, the call and the output consume inside the scored clock; the only clock since 2026-11-30)
+WHOLE_SCOPE = "prepare-fit-consume"
+
+
+def clock_scope(cell):
+    """The scored rounds' operation scope of a cell (WHOLE_SCOPE, `call-consume`, ...), or None when it recorded none
+    (a family whose worker records no operation, or a cell from before the scope was recorded)."""
+    ops = [o for o in ((cell or {}).get("operations") or []) if isinstance(o, dict) and not o.get("warmup")]
+    scopes = {o.get("scope") for o in ops if o.get("scope")}
+    return scopes.pop() if len(scopes) == 1 else ("mixed" if scopes else None)
+
+
+def flag_clock_changed(row, column, other_cell, replaces=()):
+    """CLOCK-CHANGED (orchestrator decision 2026-11-30, "every row is one call, end to end"): the new time is the whole
+    operation and the time of `column` it is divided by was a part-only clock (its scope is not WHOLE_SCOPE: the old
+    default `call-consume`, or none recorded). The ratio is shown; the verdicts in `replaces` move to
+    clock_changed_replaced (shown, not counted): a different clock is never a REGRESSION or FASTER."""
+    if row.get("new_clock_scope") != WHOLE_SCOPE or clock_scope(other_cell) == WHOLE_SCOPE:
+        return row
+    row.setdefault("clock_changed", []).append("%s: new %s, %s %s" % (column, WHOLE_SCOPE, column,
+                                                                     clock_scope(other_cell) or "no scope recorded"))
+    if "CLOCK-CHANGED" not in row["flags"]:
+        row["flags"].append("CLOCK-CHANGED")
+    replaced = [f for f in row["flags"] if f in replaces]
+    if replaced:
+        row["flags"] = [f for f in row["flags"] if f not in replaces]
+        row.setdefault("clock_changed_replaced", []).extend(replaced)
+    return row
+
+
 def fmt_ms_calls(r, prefix):
     """A time with its calls and spread beside it: '0.76 (median of 20 calls, 0.7..0.95 ms)'."""
-    return fmt_ms(r.get(prefix + "_ms")) + SMALL.text({"calls": r.get(prefix + "_calls"),
+    return fmt_ms(r.get(prefix + "_ms")) + CALLS.text({"calls": r.get(prefix + "_calls"),
                                                        "min_ms": r.get(prefix + "_min_ms"),
                                                        "max_ms": r.get(prefix + "_max_ms")})
 
@@ -1561,7 +1665,7 @@ def fmt_ms_calls(r, prefix):
 def fmt_prior_ms(r, version):
     """One on-box prior column's time, with its calls and spread beside it when it was a median of calls."""
     p = (r.get("priors") or {}).get(version) or {}
-    return fmt_ms(p.get("ms")) + SMALL.text({"calls": p.get("prior_calls"), "min_ms": p.get("prior_min_ms"),
+    return fmt_ms(p.get("ms")) + CALLS.text({"calls": p.get("prior_calls"), "min_ms": p.get("prior_min_ms"),
                                              "max_ms": p.get("prior_max_ms")})
 
 

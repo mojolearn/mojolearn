@@ -656,14 +656,14 @@ def _sha256_file(path, chunk=1 << 20):
     return h.hexdigest()
 
 
-_SMALL_ROWS = []
+_CALLS_MOD = []
 
 
-def _small_rows():
-    """tools/bench_board_small_rows.py, loaded once per process."""
-    if not _SMALL_ROWS:
-        _SMALL_ROWS.append(_load_tool("bench_board_small_rows"))
-    return _SMALL_ROWS[0]
+def _calls_mod():
+    """tools/bench_board_calls.py, loaded once per process."""
+    if not _CALLS_MOD:
+        _CALLS_MOD.append(_load_tool("bench_board_calls"))
+    return _CALLS_MOD[0]
 
 
 def _load_tool(name):
@@ -1036,6 +1036,8 @@ def plan_races(vendor, modes, families=FAMILIES, lanes=None, datasets=DATASETS, 
                     continue                  # stored, and no module it uses changed: not measured again
                 if NEURAL.DEVICE_OF.get(lane) == "cpu":
                     continue                  # ours would run on the CPU: never raced, no mode
+                if lane in NEURAL.PYTHON_LOOP_LANES:
+                    continue                  # a Python loop of tiny calls is never a board row (Andrew, 2026-11-30)
                 if neural_shape in NEURAL.LM_ONLY_SHAPES and NEURAL.MODEL_OF.get(lane) != "lm":
                     continue                  # an LM-only shape (target): no dimensions for this model
                 # one race per lane: its own data, not taxi/Istella; IDENTICAL
@@ -2468,12 +2470,12 @@ def parse_tree_log(path):
     arms, verdict, shape = summ.parse_tree_log(path)
     bindings, warm, notes, verdict_line, mem, libs = {}, {}, [], None, {}, {}
     states, calls, loops = {}, {}, {}
-    small = _small_rows()
+    small = _calls_mod()
     with open(path, errors="replace") as fh:
         for line in fh:
             head, _, rest = line.rstrip("\n").partition(" ")
             if head == "FSPEED":
-                # SMALL ROWS (2026-11-15): a scored round of more than one call carries calls= min_ms= max_ms=
+                # calls record: calls=1 on a board; a stored or forced-profile round carries calls= min_ms= max_ms=
                 f = _kv(rest)
                 rec = small.parse_suffix(f)
                 if rec is not None and f.get("arm"):
@@ -2769,8 +2771,8 @@ def tree_cells(ctx, race, parsed):
                                             "source": "tools/speed_gbdt_arm.py run"},
                                    "fit_verdict_line": parsed["verdict_line"]},
                     verdict=parsed["verdict"] or "UNKNOWN")
-        # SMALL ROWS (2026-11-15): calls per scored run and the spread of every call (median_ms is their median)
-        cell.update(_small_rows().cell_fields((parsed.get("scored_calls") or {}).get(arm)))
+        # calls per scored run (one on a board; stored cells may carry the retired median-of-calls rule)
+        cell.update(_calls_mod().cell_fields((parsed.get("scored_calls") or {}).get(arm)))
         cell.update(memory_fields(parsed.get("mem", {}).get(arm)))
         # A/B LOOP MODE (tools/ab_loop.py): the trees driver's LOOP_MODE line of this arm
         if arm in (parsed.get("loop_mode") or {}):
@@ -3410,8 +3412,8 @@ def classical_cells(ctx, race, r):
                     library_version=info.get("version"),
                     comparability={"span": span, "span_asymmetry": asym},
                     verdict=verdict)
-        # SMALL ROWS (2026-11-15): calls per scored run and the spread of every call (median_ms is their median)
-        cell.update(_small_rows().cell_fields(a.get("scored_calls")))
+        # calls per scored run (one on a board; stored cells may carry the retired median-of-calls rule)
+        cell.update(_calls_mod().cell_fields(a.get("scored_calls")))
         cell.update(host_fields(info, a.get("host_usage"), "fit"))
         # FAIRNESS FIX (2026-10-13 audit): an arm the driver marks `not_opponent` (a sibling of
         # a compile arm that timed out: bench_board_neural.mark_not_opponents) was recorded as

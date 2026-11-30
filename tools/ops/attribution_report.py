@@ -22,7 +22,7 @@ What each row records, per wheel:
   A. the scored run of 20 consecutive calls after one excluded warmup (MOJOLEARN_BENCH_FORCE_CALLS=20 on the row's
      phase): median, min, max, from the board cell (fit) or the driver's FSPEED/FSPEED-INFER line;
   B. per call, from one `nsys profile -t cuda,nvtx --capture-range=nvtx` run that captures exactly calls 2..20 (the
-     harness opens the NVTX range around them, tools/bench_board_small_rows.py range_open): kernel launches,
+     harness opens the NVTX range around them, tools/bench_board_calls.py range_open): kernel launches,
      synchronizations, device allocations and frees, host-to-device and device-to-host copies and bytes, GPU kernel
      time, CUDA API time, and the host time outside CUDA API calls (the range's wall time minus the API time);
   C. for the distance kernels (pinned_distance_register_tile_kernel, smem_distance*): per-kernel duration from the
@@ -140,8 +140,8 @@ def _stored(recipes):
 
 def run_seconds(stored, race_id, arms, phase, calls=CALLS, overhead_s=90.0, slowdown=1.0):
     """One race process: start-up, data and evidence (overhead_s) plus, per own arm it times, its fit and each
-    inference batch: a warmup and the scored run (`calls` calls on the forced phase, else the small-row rule), and
-    no fit warmup when the forced phase is an inference (tools/bench_board_small_rows.py fit_warmup_skipped).
+    inference batch: a warmup and the scored run (`calls` calls on the forced phase, else one call), and
+    no fit warmup when the forced phase is an inference (tools/bench_board_calls.py fit_warmup_skipped).
     `slowdown` scales the forced phase's calls (the profiled range); the rest runs untraced."""
     total = 0.0
     for (rid, ph, arm, batch), ms in stored.items():

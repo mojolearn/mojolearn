@@ -186,6 +186,47 @@ class SameHostFlags(unittest.TestCase):
         PC.flag_scoring_mixed(same, "baseline", "one-call", replaces=PC.SCORING_MIXED_REPLACES)
         self.assertEqual(same["flags"], ["REGRESSION"])                 # one call against one call: the verdict stays
 
+    def test_whole_operation_against_a_part_only_clock_is_clock_changed(self):
+        """CLOCK-CHANGED (2026-11-30): the new cell's clock is the whole operation (scope prepare-fit-consume), the
+        baseline cell recorded a part-only clock (or no scope): the ratio is shown, REGRESSION is replaced."""
+        whole = [{"scope": PC.WHOLE_SCOPE, "round": 0, "warmup": True},
+                 {"scope": PC.WHOLE_SCOPE, "round": 1, "warmup": False}]
+        cand = on_host(new_board(), HOST_A)
+        for c in cand["races"]["classical/kmeans/taxi/rows=full"]["cells"]:
+            if c["arm"] == "ours":
+                c["operations"] = copy.deepcopy(whole)
+        base = ours_board({}, HOST_A, "0.8.55")
+        res = PC.compare(self.doc, [cand], {}, prior_boards=[("0.8.55", base)])
+        km = {r["key"]: r for r in res["rows"]}[KM]
+        self.assertIn("CLOCK-CHANGED", km["flags"])
+        self.assertNotIn("REGRESSION", km["flags"])
+        self.assertIn("REGRESSION", km["clock_changed_replaced"])
+        self.assertAlmostEqual(km["ratio"], 1.3)
+        # the baseline timed with the same whole clock: the verdict stays
+        for c in base["races"]["classical/kmeans/taxi/rows=full"]["cells"]:
+            if c["arm"] == "ours":
+                c["operations"] = copy.deepcopy(whole)
+        km = {r["key"]: r for r in PC.compare(self.doc, [cand], {}, prior_boards=[("0.8.55", base)])["rows"]}[KM]
+        self.assertIn("REGRESSION", km["flags"])
+        self.assertNotIn("CLOCK-CHANGED", km["flags"])
+
+    def test_changed_rows_move_to_the_new_id_and_never_flag_against_the_old_row(self):
+        old = "neural/transformer-decode/gaussian/shape=full"
+        new = PC.live_race_id(old)
+        self.assertEqual(new, "neural/transformer-decode-n/gaussian/shape=full")
+        doc = {"race_ids": [old, "classical/kmeans/taxi/rows=full"],
+               "bench_board_args": {"lanes": ["transformer-decode", "kmeans"]},
+               "recipes": [{"race_id": old, "lane": "transformer-decode", "phase": "fit", "arm": "ours",
+                            "batch": None, "key": PC.recipe_key(old, "fit", "ours", None)}]}
+        got = PC.changed_recipes(doc)
+        self.assertEqual(got["race_ids"], [new, "classical/kmeans/taxi/rows=full"])
+        self.assertIn("transformer-decode-n", got["bench_board_args"]["lanes"])
+        rec = got["recipes"][0]
+        self.assertEqual((rec["race_id"], rec["lane"], rec["changed_from"]), (new, "transformer-decode-n", old))
+        self.assertEqual(rec["key"], PC.recipe_key(new, "fit", "ours", None))
+        self.assertEqual(doc["race_ids"][0], old)                       # the input document is not modified
+        self.assertIs(PC.changed_recipes(self.doc), self.doc)           # no changed race: the same document
+
     def test_a_row_the_prior_wheel_does_not_run_is_not_run_never_a_regression(self):
         base = ours_board({}, HOST_A, "0.8.55")
         del base["races"]["classical/kmeans/taxi/rows=full"]       # 0.8.55 failed its smoke for kmeans

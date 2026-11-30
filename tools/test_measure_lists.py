@@ -51,7 +51,9 @@ def test_core_is_the_paper_plus_one_race_per_family_and_inside_broad():
     with open(RECIPES) as fh:
         paper = json.load(fh)["race_ids"]
     planned = set(plan()["full"])
-    assert [r["id"] for r in core if "paper" in r["reasons"]] == [i for i in paper if i in planned]
+    # a changed paper race (PC.CHANGED_ROWS, 2026-11-30: the per-token decode rows) is listed under its new id
+    live = [PC.live_race_id(i) for i in paper]
+    assert [r["id"] for r in core if "paper" in r["reasons"]] == [i for i in live if i in planned]
     fams = [x for r in core for x in r["reasons"] if x.startswith("family:")]
     assert len(fams) == len(set(fams)), "one representative per family"
     for r in core:

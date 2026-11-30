@@ -6,6 +6,9 @@
 # The job: PC_PARTS=targeted PC_ROWS=<this file> (tools/ops/measure_candidate.py stage ... --rows <this file>);
 # rows are timed in file order. tools/test_measure_lists.py keeps it a subset of the board's plan and of BROAD.
 # Format (tools/ops/targeted_rows.py read_rows): race id, reasons, est candidate s, est prior s, input ratio.
+# 2026-11-30 (lane one-call-rows-1; Andrew: every row is one call, a Python loop of tiny calls is never a board row):
+# the paper decode races mamba3-decode, samba-decode and transformer-decode (a per-token step() loop) are deleted and
+# replaced by the one-call rows *-decode-n (one decode(x) call for all L tokens; tools/paper_compare.py CHANGED_ROWS).
 # race id	reasons	est candidate s	est 0.8.55 s	input ratio vs 0.8.55
 classical/dbscan/istella/rows=full	paper	-	-	-
 classical/dbscan/taxi/rows=full	paper	-	-	-
@@ -44,17 +47,17 @@ neural/lm-forward/bytes/shape=full	paper	-	-	-
 neural/lm-train-step/bytes/shape=full	paper	-	-	-
 neural/mamba1-forward/gaussian/shape=full	paper	-	-	-
 neural/mamba2-forward/gaussian/shape=full	paper	-	-	-
-neural/mamba3-decode/gaussian/shape=full	paper	-	-	-
+neural/mamba3-decode-n/gaussian/shape=full	paper	-	-	-
 neural/mamba3-forward/gaussian/shape=full	paper	-	-	-
 neural/mlp-train-step/gaussian/shape=full	paper	-	-	-
 neural/ops-session-step/gaussian/shape=full	paper	-	-	-
 neural/program-run/gaussian/shape=full	paper	-	-	-
-neural/samba-decode/bytes/shape=full	paper	-	-	-
+neural/samba-decode-n/bytes/shape=full	paper	-	-	-
 neural/samba-forward/bytes/shape=full	paper	-	-	-
 neural/samba-train-step/bytes/shape=full	paper	-	-	-
 neural/sequential-fit/synthetic/shape=full	paper	-	-	-
 neural/sequential-predict/synthetic/shape=full	paper	-	-	-
-neural/transformer-decode/gaussian/shape=full	paper	-	-	-
+neural/transformer-decode-n/gaussian/shape=full	paper	-	-	-
 neural/transformer-forward/gaussian/shape=full	paper	-	-	-
 trees/gbdt-depthwise/istella/rows=full	paper	-	-	-
 trees/gbdt-depthwise/taxi/rows=full	paper	-	-	-

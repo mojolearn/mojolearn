@@ -734,7 +734,7 @@ def loop_cell(plan, rounds):
                                   [rec["call"] for rec in scored], warm=warm)
 
 
-_SMALL_ROWS = []
+_CALLS_MOD = []
 
 
 def _classical_route():
@@ -748,11 +748,11 @@ def _classical_route():
 _CLASSICAL_ROUTE = []
 
 
-def _small_rows():
-    """tools/bench_board_small_rows.py, loaded once per process."""
-    if not _SMALL_ROWS:
-        _SMALL_ROWS.append(_load("bench_board_small_rows"))
-    return _SMALL_ROWS[0]
+def _calls_mod():
+    """tools/bench_board_calls.py, loaded once per process."""
+    if not _CALLS_MOD:
+        _CALLS_MOD.append(_load("bench_board_calls"))
+    return _CALLS_MOD[0]
 
 
 def _smoke_staging():
@@ -1924,10 +1924,9 @@ def worker(args):
     mem = _load("bench_board_probe").MemProbe((runner.info or {}).get("device", "gpu"),
         library=(runner.info or {}).get("library") or "?", arm=args.arm)
     last = None
-    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_small_rows.py): our FIRST SCORED call's time decides
-    # how many consecutive calls the one scored run makes (20 under 10 ms, else 1); the warmup does not
-    # decide (it carries start-up and kernel compilation)
-    small = _small_rows()
+    # ONE CALL PER ROW (Andrew, 2026-11-30; tools/bench_board_calls.py): every arm's scored run is one call;
+    # only a forced attribution / call-profile run (never a board) makes more
+    small = _calls_mod()
     # A/B LOOP MODE: the race's plan, read once in this process (None: off); our arm only
     plan = loop_plan(args.lane) if args.arm in ("ours", "ours-fast") else None
     for line in sys.stdin:
@@ -1938,27 +1937,26 @@ def worker(args):
             r = int(parts[1])
             try:
                 mem.start()
+                # WHOLE OPERATION IN THE CLOCK, the only clock (orchestrator decision 2026-11-30, from Andrew's "every
+                # row is one call, end to end"; was MOJOLEARN_BENCH_WHOLE_OPERATION=1, default off): every round, on
+                # every arm, constructs the estimator, fits it and consumes its outputs inside the scored clock. The
+                # previous fitted device model is released before its replacement is allocated (no transient double
+                # allocation). Stored cells keep their recorded scope (`call-consume` = the part-only clock before).
                 whole_start = time.perf_counter()
-                whole_requested = os.environ.get("MOJOLEARN_BENCH_WHOLE_OPERATION") == "1"
-                if whole_requested:
-                    # Recreate per operation so constructor-side fit/preparation
-                    # (notably kNN/KDE) is included, on every scored arm equally.
-                    # Release the previous fitted device model before allocating
-                    # its replacement, avoiding a transient double allocation.
-                    runner = None
-                    runner = build(args.lane, args.arm, lane_arrays(args.lane, B, rec), rec)
-                    runner.sync()
+                runner = None
+                runner = build(args.lane, args.arm, lane_arrays(args.lane, B, rec), rec)
+                runner.sync()
                 preparation_ms = (time.perf_counter() - whole_start) * 1000.0
                 t0 = time.perf_counter()
                 runner.call()
                 runner.sync()
-                ms = (time.perf_counter() - t0) * 1000.0
+                call_ms = (time.perf_counter() - t0) * 1000.0
                 last = runner.outputs()
                 runner.sync()
                 operation_ms = (time.perf_counter() - whole_start) * 1000.0
-                # SMALL ROWS: the rest of the scored run's calls, after the first call's outputs were taken
-                # (the hash, the saved outputs and the receipt are the first call's; same bits every call).
-                # Opponents and rows at or above 10 ms make one call.
+                ms = operation_ms
+                # forced profile runs only (a board makes one call): the rest of the run's calls, after the first
+                # call's outputs were taken (the hash, the saved outputs and the receipt are the first call's).
                 n_calls = small.calls_for(ms, (runner.info or {}).get("library") == "mojolearn", "fit") if r > 0 else 1
                 calls = [ms]
                 small.range_open(n_calls, "fit")       # attribution profile runs only (no-op otherwise)
@@ -1996,7 +1994,7 @@ def worker(args):
                  "iterations": fitted_readback["iterations"], "classical_route": route,
                  "fitted_parameters": fitted_readback["parameters"], "loop": loop,
                  "operation": {"ms": operation_ms, "preparation_ms": preparation_ms,
-                               "scope": "prepare-fit-consume" if whole_requested else "call-consume",
+                               "scope": "prepare-fit-consume", "call_ms": call_ms,
                                "dataset_load_included": False,
                                "fresh_process": False, "startup_probe_preparation_excluded": True}})
         elif parts[0] == "save":
@@ -2384,7 +2382,7 @@ def race(args):
                 result["arms"][arm]["warmup_ms"] = msg["ms"]
             else:
                 result["arms"][arm]["ms"].append(msg["ms"])
-                # SMALL ROWS (2026-11-15): the calls of the scored run and their spread (ms is their median)
+                # the calls record of the scored run (one call on a board)
                 if msg.get("scored_calls") is not None:
                     result["arms"][arm].setdefault("scored_calls", []).append(dict(msg["scored_calls"], round=r))
             result["arms"][arm]["digests"].append(msg["digest"])
@@ -2402,7 +2400,7 @@ def race(args):
             result["arms"][arm]["mem"].append(msg.get("mem"))
             print("MORE-ROUND lane=%s dataset=%s arm=%s round=%d ms=%.3f digest=%s%s%s"
                   % (lane, ds, arm, r, msg["ms"], msg["digest"],
-                     _small_rows().line_suffix(msg.get("scored_calls")),
+                     _calls_mod().line_suffix(msg.get("scored_calls")),
                      _classical_route().route_suffix(msg.get("classical_route"))), flush=True)
     for arm, rounds in loop_rounds.items():   # A/B LOOP MODE: the cell's loop record, beside iteration_receipts
         result["arms"][arm]["loop_mode"] = loop_cell(loop_plan(lane), rounds)

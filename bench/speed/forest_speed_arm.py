@@ -994,9 +994,9 @@ def run_inference(lane, arms, models, data, n_rounds, large_rows, deadline):
         specs[arm.name] = (call, post)
         emit_infer("FSPEED-INFER-PATH", lane, [("arm", arm.name), ("call", _one_line(text, 400))])
     spent = {name: 0.0 for name in specs}
-    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_small_rows.py): our arm's warm-up call on a batch
-    # decides how many consecutive calls its one scored run makes (20 under 10 ms, else 1); opponents make one
-    small = spec._small_rows()
+    # ONE CALL PER ROW (Andrew, 2026-11-30; tools/bench_board_calls.py): every arm's scored run on a batch is
+    # one call; only a forced attribution / call-profile run (never a board) makes more
+    small = spec._calls_mod()
     for batch, x_ours, x_them in batches:
         rows = int(x_ours.shape[0])
         live, last, warm_ms = [], {}, {}
@@ -1032,11 +1032,13 @@ def run_inference(lane, arms, models, data, n_rounds, large_rows, deadline):
                     live.remove(name)
                     continue
                 try:
+                    # WHOLE OPERATION IN THE CLOCK (orchestrator decision 2026-11-30, "every row is one call, end to
+                    # end"): the predictions' conversion to the host vector (post) is inside the scored clock
                     t0 = time.perf_counter()
                     raw = call(x)
-                    ms = (time.perf_counter() - t0) * 1000.0
                     vec = post(raw)
-                    # SMALL ROWS: the rest of the scored run's calls; the hash, the accuracy and the receipt
+                    ms = (time.perf_counter() - t0) * 1000.0
+                    # forced profile runs only: the rest of the run's calls (none on a board); the hash, the accuracy and the receipt
                     # are the first call's output (same bits every call)
                     calls = [ms]
                     n_calls = small.calls_for(warm_ms.get(name), name.startswith("ours"), "infer/" + batch)

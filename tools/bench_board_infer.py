@@ -122,7 +122,7 @@ def parse_tree_infer(path):
                     pass
                 if f.get("hash") not in (None, "-", "None"):
                     rec["hashes"].append(f["hash"])
-                calls = _small_rows().parse_suffix(f)   # SMALL ROWS (2026-11-15): calls= min_ms= max_ms=
+                calls = _calls_mod().parse_suffix(f)   # calls record: calls=1 on a board (calls= min_ms= max_ms= on stored or forced-profile lines)
                 if calls is not None:
                     rec.setdefault("scored_calls", []).append(dict(calls, round=f.get("round")))
             elif head == "FSPEED-INFER-WARMUP" and arm and batch:
@@ -150,20 +150,20 @@ def parse_tree_infer(path):
 # Cells
 # ---------------------------------------------------------------------------
 
-_SMALL_ROWS = []
+_CALLS_MOD = []
 
 
-def _small_rows():
-    """tools/bench_board_small_rows.py by path, loaded once per process (small rows: calls and spread)."""
-    if not _SMALL_ROWS:
+def _calls_mod():
+    """tools/bench_board_calls.py by path, loaded once per process (one call per scored run; stored-cell readers)."""
+    if not _CALLS_MOD:
         import importlib.util
         import os
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench_board_small_rows.py")
-        spec = importlib.util.spec_from_file_location("bench_board_infer_small_rows", path)
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench_board_calls.py")
+        spec = importlib.util.spec_from_file_location("bench_board_infer_calls", path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        _SMALL_ROWS.append(mod)
-    return _SMALL_ROWS[0]
+        _CALLS_MOD.append(mod)
+    return _CALLS_MOD[0]
 
 
 def _timing(cell, ms, rounds, refused, bb):
@@ -200,7 +200,7 @@ def tree_cells(bb, ctx, race, log_path, fit_cells):
             warm = p["warmup"].get((arm, batch))
             refused = p["refused"].get((arm, batch)) or p["refused"].get((arm, "all"))
             _timing(cell, rec["ms"], ctx["rounds"], refused, bb)
-            cell.update(_small_rows().cell_fields(rec.get("scored_calls")))
+            cell.update(_calls_mod().cell_fields(rec.get("scored_calls")))
             if not rec["ms"] and not refused:
                 cell["status"] = "UNKNOWN(no inference lines)"
             cell["batch_rows"] = rec["rows"] or (warm[1] if warm else None)
@@ -262,7 +262,7 @@ def classical_cells(bb, ctx, race, r):
         refused = None if a.get("status") == "ok" else "%s: %s" % (
             a.get("status"), json.dumps(a.get("error"))[:200])
         _timing(cell, a.get("ms") or [], ctx["rounds"], refused, bb)
-        cell.update(_small_rows().cell_fields(a.get("scored_calls")))   # SMALL ROWS (2026-11-15)
+        cell.update(_calls_mod().cell_fields(a.get("scored_calls")))   # calls record (one call on a board)
         # lane fx-harness (2026-11-18): worker NUMA node, scored calls' system time and faults, harness clock
         cell.update(bb.host_fields(a.get("info"), a.get("host_usage"), "infer"))
         cell["warmup_ms"] = a.get("warmup_ms")

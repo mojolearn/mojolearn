@@ -391,20 +391,39 @@ MODEL_OF = {"lm-train-step": "lm", "lm-forward": "lm", "gemm": "gemm",
 MODEL_OF.update({lane: "seqfit" for lane in SEQ_FIT_LANES})
 #: The recurrent cell of each recurrent fit lane.
 FIT_CELL = {"lstm-fit": "lstm", "gru-fit": "gru", "rnn-fit": "rnn"}
-#: GPU incremental-decode lanes: one public step call per token over the
+#: GPU incremental-decode lanes (per-token form): one public step call per token over the
 #: lane's whole sequence, from a zero state each round.
-DECODE_LANES = ("transformer-decode", "mamba1-decode", "mamba2-decode", "mamba3-decode",
-                "samba-decode")
+DECODE_STEP_LANES = ("transformer-decode", "mamba1-decode", "mamba2-decode", "mamba3-decode",
+                     "samba-decode")
+#: NEVER A BOARD ROW (Andrew, 2026-11-30: "We never measure a user's loop of tiny calls (one row at a time from
+#: Python): that is not a supported way to use Mojolearn and is never a board row"). The per-token lanes' scored
+#: work is a Python loop of one public call per token (decode_session.step(x_t) for t < L), so bench_board.plan_races
+#: plans none of them and tools/ops/measure_core_rows.tsv / measure_broad_rows.tsv list none (their old ids stay
+#: deleted; stored cells under them stay readable history).
+PYTHON_LOOP_LANES = DECODE_STEP_LANES
+#: ONE-CALL DECODE ROWS (orchestrator decision, 2026-11-30, from "every row is one call, end to end"): the same model,
+#: inputs, token count and quality fields as the per-token lane, scored as ONE decode_session.decode(x) call that
+#: decodes all L tokens (the `decode_n` operation, decode plan D2), from a zero state each round (load_state()).
+#: New lane names, so new row ids: a stored per-token cell is a different row (tools/paper_compare.py CHANGED_ROWS).
+#: No opponent: every planned peer (transformers' DynamicCache loop, mamba_ssm's step over InferenceParams) decodes
+#: one token per Python call, so it is not comparable with one call and is excluded (NOT_PLANNED), never re-looped.
+ONE_CALL_DECODE = {lane + "-n": lane for lane in DECODE_STEP_LANES}
+DECODE_LANES = DECODE_STEP_LANES + tuple(ONE_CALL_DECODE)
+LANES = LANES + tuple(ONE_CALL_DECODE)
+MODEL_OF.update({lane: MODEL_OF[base] for lane, base in ONE_CALL_DECODE.items()})
+#: the samba decode lanes (per-token and one-call): token ids in, (B, L, vocab) logits out, mean_nll scored
+SAMBA_DECODE_LANES = ("samba-decode", "samba-decode-n")
 #: Decode lanes with a torch decode twin in this harness. The Mamba
 #: references (checks/native_tests/fixtures/mamba/gen_corpus.py) are full-sequence scans with no
 #: carried-state step; mamba1-decode and mamba2-decode race mamba_ssm's own
 #: step kernels instead (MAMBA_SSM_DECODE_LANES, 2026-10-22 lane measure-coverage).
 DECODE_TORCH_TWIN = ("transformer-decode",)
 TRAIN_LANES = ("lm-train-step", "samba-train-step", "mlp-train-step", "lm-host-train-step")
-#: SMALL ROWS (Andrew, 2026-11-15): lanes whose scored call advances the trained state or consumes the next
-#: batch (a training step, a recorded Session step), so a second call in the same scored run is not the same
-#: operation on the same inputs; their scored run stays one call whatever the warmup took.
-SMALL_ROW_STATEFUL_LANES = TRAIN_LANES + OPS_LANES
+#: FORCED PROFILE RUNS ONLY (every board row is one call, Andrew 2026-11-30): lanes whose scored call advances the
+#: trained state or consumes the next batch (a training step, a recorded Session step), so a second call in the
+#: same run is not the same operation on the same inputs; a forced attribution / call-profile run keeps them at
+#: one call too, except a training lane's attribution run (attribution_train_calls).
+STATEFUL_LANES = TRAIN_LANES + OPS_LANES
 
 
 def attribution_train_calls(lane, small):
@@ -529,7 +548,10 @@ NOT_PLANNED = {
        "needs nvidia-cutlass-dsl and quack-kernels the board's mamba_ssm build does not install "
        "and has no ROCm build; Samba stacks Mamba-3, so it has no cached-step peer either",
        "torch-compile-* on transformer-decode: the twin is a per-token loop over a growing "
-       "KV cache; transformer-decode races the eager arms only"]
+       "KV cache; transformer-decode races the eager arms only",
+       "every opponent on the one-call decode rows (*-decode-n): transformers' DynamicCache loop and mamba_ssm's "
+       "step over InferenceParams decode one token per Python call, which is not comparable with one decode(x) "
+       "call, so the rows race ours alone (race fairness: no harness-written loop stands in)"]
     + (["gemm-int8: torch._int_mm is a CUDA kernel; torch on %s has no int8 matmul, so ours "
         "races alone" % {"apple": "MPS", "amd": "ROCm"}[v]] if v != "nvidia" else [])
     # FAIRNESS FIX (2026-10-13 audit): where mamba_ssm's kernels do not exist the Mamba and Samba
@@ -560,6 +582,10 @@ NOT_PLANNED = {
 
 #: The board's "Not covered" lines for the neural family.
 NOT_COVERED = [
+    "transformer-decode, mamba1-decode, mamba2-decode, mamba3-decode and samba-decode are not board rows: their "
+    "work is a Python loop of one step() call per token, and a loop of tiny calls from Python is not a supported "
+    "way to use Mojolearn (every row is one call, end to end; PYTHON_LOOP_LANES). Decode is raced as the one-call "
+    "rows transformer-decode-n, mamba1-decode-n, mamba2-decode-n, mamba3-decode-n and samba-decode-n (ONE_CALL_DECODE).",
     # FAIRNESS FIX (2026-10-13 audit): this line used to present the pure-PyTorch Mamba
     # references as the Mamba opponents. Those torch arms are refused by name
     # (REFERENCE_TWIN_LANES); mamba_ssm's fused kernels are the opponent where they are built
@@ -1114,6 +1140,23 @@ LANE_TEXT.update({
                                                     "final norm)")),
     "causal-lm-generate-smollm2": (_GEN_OURS, _GEN_TORCH % " (from_pretrained, float32)"),
 })
+#: the one-call decode rows (ONE_CALL_DECODE): the per-token lane's session, one decode(x) call for all L tokens
+_ONE_CALL_DECODE_TEXT = {
+    "transformer-decode-n": "mojolearn.TransformerBlock(weights, n_heads, n_kv_heads, head_dim).decode_session(state): "
+                            "state.cached_tokens = 0; load_state(); decode(x) -> (B, L, d_model), one call for all L "
+                            "tokens (resident GPU decode)",
+    "mamba1-decode-n": "mojolearn.Mamba1Block(weights).decode_session(state): load_state(); decode(x) -> (B, L, "
+                       "d_model), one call for all L tokens (resident GPU decode)",
+    "mamba2-decode-n": "mojolearn.Mamba2Block(weights).decode_session(state): load_state(); decode(x) -> (B, L, "
+                       "d_model), one call for all L tokens (resident GPU decode)",
+    "mamba3-decode-n": "mojolearn.Mamba3Block(weights).decode_session(state): load_state(); decode(x) -> (B, L, "
+                       "d_model), one call for all L tokens (resident GPU decode)",
+    "samba-decode-n": "mojolearn.SambaStack(config, weights).decode_session(allocate_state(B, L)): load_state(); "
+                      "decode(ids) -> logits (B, L, vocab), one call for all L tokens (resident GPU decode)",
+}
+LANE_TEXT.update({lane: (text, "none (ours alone: every planned peer decodes one token per Python call, not "
+                               "comparable with one call)")
+                  for lane, text in _ONE_CALL_DECODE_TEXT.items()})
 
 
 def lane_settings(lane):
@@ -1123,7 +1166,10 @@ def lane_settings(lane):
          "clock": "host inputs to the device, the call, the result back on the host, "
                   "synchronized" + ("; training state device-resident on both sides; round r "
                                     "is step r+1" if lane in TRAIN_LANES else "")
-                  + ("; one round = a zero-state reset and L single-token decode calls, every "
+                  + ("; one round = a zero-state reset and ONE decode(x) call for all L tokens, the "
+                     "(B, L, ...) output back on the host; weights resident before the clock"
+                     if lane in ONE_CALL_DECODE else
+                     "; one round = a zero-state reset and L single-token decode calls, every "
                      "token's output back on the host (ours per call); weights resident "
                      "before the clock on both sides" if lane in DECODE_LANES else "")}
     s["seed_rule"] = ("seed %d: every parameter and input of every arm comes from the conductor's "
@@ -1184,7 +1230,7 @@ def lane_settings(lane):
     else:
         s["quality"] = "max_abs_diff_vs_ours, max_rel_diff_vs_ours" + (
             ", mean_nll" if lane in ("lm-forward", "samba-forward", "samba-infer",
-                                     "samba-decode") else "") + (
+                                     "samba-decode", "samba-decode-n") else "") + (
             ", max_rel_err_vs_fp64" if MODEL_OF[lane] == "gemm" else "")
         if lane in FORWARD_REFERENCE_LANES:
             s["quality"] += ", untimed Mojo CPU host-reference finite/shape check and atol=1e-6 + rtol=1e-5 * abs(reference)"
@@ -1279,14 +1325,14 @@ def loop_params(plan, params, ours):
     return _loop().loop_params(plan, params, ours)
 
 
-_SMALL_ROWS = []
+_CALLS_MOD = []
 
 
-def _small_rows_suffix(rec):
-    """tools/bench_board_small_rows.py line_suffix, the module loaded once per process."""
-    if not _SMALL_ROWS:
-        _SMALL_ROWS.append(_load("bench_board_small_rows"))
-    return _SMALL_ROWS[0].line_suffix(rec)
+def _calls_suffix(rec):
+    """tools/bench_board_calls.py line_suffix, the module loaded once per process."""
+    if not _CALLS_MOD:
+        _CALLS_MOD.append(_load("bench_board_calls"))
+    return _CALLS_MOD[0].line_suffix(rec)
 
 
 def _load_mamba_corpus():
@@ -2576,6 +2622,9 @@ class OursBlock(Ours):
         if lane in DECODE_LANES:
             if self.operation != "model_default":
                 raise RuntimeError("REFUSED: decode lanes run the model_default operation only")
+            if lane in ONE_CALL_DECODE:
+                # the one-call decode row: one decode(x) call for all L tokens (ONE_CALL_DECODE)
+                self.operation = self.neural_ab_runtime["operation"] = "decode_n"
             batch, length = int(self.x.shape[0]), int(self.x.shape[1])
             # Before the clock: the per-token host inputs (the caller's decode
             # loop feeds one (B, 1, d_model) token per call).
@@ -2604,7 +2653,9 @@ class OursBlock(Ours):
                 self.info["call"] = "%s.step(x[:, t:t+1], state) for t < L (no public decode_session)" % cls.__name__
                 if self.operation == "decode_n":
                     raise RuntimeError("REFUSED: decode_n needs the public decode_session (not in this wheel)")
-            self.info["operation_scope"] = ("zero-state token-by-token decode of the whole input, "
+            self.info["operation_scope"] = ("zero-state decode of the whole input in ONE public decode(x) call"
+                                            if self.operation == "decode_n" else
+                                            "zero-state token-by-token decode of the whole input, "
                                             "one public step call per token")
         # TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.
         # Restore: git apply experiments/removed/TRANSFORMER_FORWARD_TAPE_API.patch
@@ -2733,7 +2784,13 @@ class OursSamba(Ours):
         self.losses = []
         # samba-decode: the per-token ids, made before the clock
         self.decode_ids = ([np.ascontiguousarray(self.ids[:, t]) for t in range(self.ids.shape[1])]
-                           if lane == "samba-decode" else None)
+                           if lane in SAMBA_DECODE_LANES else None)
+        if lane in ONE_CALL_DECODE:
+            if self.operation != "model_default":
+                raise RuntimeError("REFUSED: decode lanes run the model_default operation only")
+            # the one-call decode row: one decode(ids) call for all L tokens (ONE_CALL_DECODE)
+            self.operation = "decode_n"
+            self.neural_ab_runtime["operation"] = "decode_n"
         # lane fix-d1-decode-sessions (2026-11-08): the public resident
         # session, opened before the clock as transformer/mamba decode do
         # (parameters uploaded once). The state's host arrays stay zero
@@ -5857,15 +5914,13 @@ def worker(args):
     # peak memory per round, reset and read OUTSIDE the clock
     mem = _load("bench_board_probe").MemProbe((runner.info or {}).get("device", "gpu"),
         library=(runner.info or {}).get("library") or "?", arm=args.arm)
-    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_small_rows.py): our FIRST SCORED call's time decides how
-    # many consecutive calls the one scored run makes (20 under 10 ms, else 1). The warmup does not decide: it
-    # carries CUDA start-up and kernel compilation (mamba3-forward: warmup 1051 ms, steady 5.7 ms). A lane
-    # whose call advances its state or consumes the next input (SMALL_ROW_STATEFUL_LANES) always makes one
-    # call: a repeat would not be the same operation on the same inputs.
-    small = _load("bench_board_small_rows")
+    # ONE CALL PER ROW (Andrew, 2026-11-30; tools/bench_board_calls.py): every arm's scored run is one call; only a
+    # forced attribution / call-profile run (never a board) makes more, and never on a STATEFUL_LANES lane except a
+    # training lane's attribution run: a repeat would not be the same operation on the same inputs.
+    small = _load("bench_board_calls")
     numa = _load("numa_place")
     small_ok = (runner.info or {}).get("library") == "mojolearn" and (
-        args.lane not in SMALL_ROW_STATEFUL_LANES or attribution_train_calls(args.lane, small) is not None)
+        args.lane not in STATEFUL_LANES or attribution_train_calls(args.lane, small) is not None)
     # A/B LOOP MODE: the race's plan, read once in this process (None: off); our arm only
     loop_on = loop_plan(args.lane) if args.arm in OUR_ARMS else None
     for line in sys.stdin:
@@ -5902,9 +5957,9 @@ def worker(args):
                 extra = runner.round_extra() if hasattr(runner, "round_extra") else None
                 if extra and extra.get("clock_ms") is not None:
                     ms = float(extra["clock_ms"])     # the lane's clock: generate(prompt, N) alone
-                # SMALL ROWS: the rest of the scored run's calls, after the first call's outputs were taken (the
-                # hash, the saved outputs' bits and the receipt are the first call's; `extra` is the first call's
-                # sub-clocks). One call: nothing below runs and the order is as before.
+                # forced profile runs only: the rest of the run's calls, after the first call's outputs were taken
+                # (the hash, the saved outputs' bits and the receipt are the first call's; `extra` is the first
+                # call's sub-clocks). A board's one call: nothing below runs.
                 n_calls = 1
                 if r > 0 and small_ok:
                     n_calls = small.calls_for(ms, True, "fit")
@@ -6017,7 +6072,10 @@ FORWARD_REFERENCE_LANES = ("transformer-forward", "mamba1-forward", "mamba2-forw
                            # fresh forward (tools/step_vs_full_check.py), so the decode rows
                            # carry the same untimed host-reference check
                            "transformer-decode", "mamba1-decode", "mamba2-decode",
-                           "mamba3-decode")
+                           "mamba3-decode",
+                           # the one-call decode rows: the same sequence, one decode(x) call
+                           "transformer-decode-n", "mamba1-decode-n", "mamba2-decode-n",
+                           "mamba3-decode-n")
 FORWARD_REFERENCE_ATOL = 1e-6
 FORWARD_REFERENCE_RTOL = 1e-5
 
@@ -6207,7 +6265,7 @@ def mark_reference_unavailable(result, outs):
 
 SCORER_REFUSED = "quality scorer unavailable: "
 #: the input arrays each scorer reads (quality() below)
-_NLL_LANES = ("lm-forward", "lm-infer", "samba-forward", "samba-infer", "samba-decode")
+_NLL_LANES = ("lm-forward", "lm-infer", "samba-forward", "samba-infer") + SAMBA_DECODE_LANES
 
 
 class ScorerUnavailable(RuntimeError):
@@ -6484,7 +6542,7 @@ def quality(lane, data, outs, *, shape="full"):
         q[arm] = {}
     if lane in FORWARD_REFERENCE_LANES:
         q.update(forward_host_quality(lane, shape, data, outs))
-    if lane in ("lm-forward", "lm-infer", "samba-forward", "samba-infer", "samba-decode"):
+    if lane in ("lm-forward", "lm-infer", "samba-forward", "samba-infer") + SAMBA_DECODE_LANES:
         targets = data["batches"][0][:, 1:].astype(np.int64)
         for arm, o in outs.items():
             q[arm]["mean_nll"] = _mean_nll(np, o["y"], targets)
@@ -6707,7 +6765,7 @@ def race(args):
     if getattr(args, "lm_checkpoints", None):
         os.environ[LM_CKPT_ENV] = os.path.abspath(os.path.expanduser(args.lm_checkpoints))   # lm_checkpoint reads it
     # the attribution job's forced training steps each take the next batch (attribution_train_calls)
-    forced_train = attribution_train_calls(lane, _load("bench_board_small_rows")) or 1
+    forced_train = attribution_train_calls(lane, _load("bench_board_calls")) or 1
     inputs = make_inputs(lane, shape, args.rounds + forced_train, data_path)
     srec = shape_record(lane, shape)
     result = {"lane": lane, "dataset": DATA_OF[lane], "shape": srec["label"], "shape_record": srec,
@@ -6854,7 +6912,7 @@ def race(args):
                     result["arms"][arm]["warmup_deadline_s"] = warmup_deadline(arm, args)
             else:
                 result["arms"][arm]["ms"].append(msg["ms"])
-                # SMALL ROWS (2026-11-15): the calls of the scored run and their spread (ms is their median)
+                # the calls record of the scored run (one call on a board)
                 if msg.get("scored_calls") is not None:
                     result["arms"][arm].setdefault("scored_calls", []).append(dict(msg["scored_calls"], round=r))
                 # HOST USAGE: the scored calls' getrusage deltas, read by tools/bench_board.py host_fields
@@ -6889,7 +6947,7 @@ def race(args):
                 result["arms"][arm].setdefault("neural_route", []).append(dict(route, round=r, warmup=r == 0))
             print("NEURAL-ROUND lane=%s arm=%s round=%d ms=%.3f digest=%s%s%s"
                   % (lane, arm, r, msg["ms"], msg["digest"],
-                     _small_rows_suffix(msg.get("scored_calls")),
+                     _calls_suffix(msg.get("scored_calls")),
                      _route_suffix(route)), flush=True)
     for arm, rounds in loop_rounds.items():   # A/B LOOP MODE: the cell's loop record
         result["arms"][arm]["loop_mode"] = _loop().loop_cell(loop_plan(lane), rounds)

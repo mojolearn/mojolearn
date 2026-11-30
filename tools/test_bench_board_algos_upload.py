@@ -175,7 +175,6 @@ def _worker_rounds(arm, tmpdir):
     with open(drv, "w") as fh:
         fh.write(_WORKER_DRIVER)
     env = dict(os.environ)
-    env.pop("MOJOLEARN_BENCH_WHOLE_OPERATION", None)
     p = subprocess.run([sys.executable, drv, HERE, arm], input="round 0\nround 1\nquit\n",
                        capture_output=True, text=True, timeout=120, env=env)
     assert p.returncode == 0, p.stderr[-2000:]

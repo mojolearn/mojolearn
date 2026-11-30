@@ -286,20 +286,20 @@ def emit_warmup(lane, arm, shape, ms):
 
 
 def emit_round(lane, arm, shape, index, ms, digest, calls=None):
-    """`calls` (SMALL ROWS, 2026-11-15): the scored run's calls record (tools/bench_board_small_rows.spread);
-    more than one call appends `calls= min_ms= max_ms=` after the hash, and `ms` is their median."""
+    """`calls`: the scored run's calls record (tools/bench_board_calls.spread). A board run is one call
+    (` calls=1`); only a forced profile run appends `calls= min_ms= max_ms=` and `ms` is then their median."""
     print("FSPEED lane=%s arm=%s shape=%s round=%d ms=%.3f hash=%s%s"
-          % (lane, arm, shape, index, ms, digest or "-", _small_rows().line_suffix(calls)))
+          % (lane, arm, shape, index, ms, digest or "-", _calls_mod().line_suffix(calls)))
     sys.stdout.flush()
 
 
-def _small_rows():
-    """tools/bench_board_small_rows.py (small rows: the median of consecutive calls in the one scored run)."""
+def _calls_mod():
+    """tools/bench_board_calls.py (one call per scored run; forced profile runs; stored-cell readers)."""
     here = os.path.dirname(os.path.abspath(__file__))
     if here not in sys.path:
         sys.path.insert(0, here)
-    import bench_board_small_rows
-    return bench_board_small_rows
+    import bench_board_calls
+    return bench_board_calls
 
 
 def emit_acc(lane, arm, metric, value):
@@ -4662,10 +4662,9 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
     spent = {a.name: 0.0 for a in arms}
     last_model = {}
     operation_scores = {}
-    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_small_rows.py): our arm's FIRST SCORED fit time decides
-    # how many consecutive fits its one scored run makes (20 under 10 ms, else 1); opponents always make one.
-    # The warm-up does not decide (it carries start-up and kernel compilation, and the AFT queue skips it).
-    small = _small_rows()
+    # ONE CALL PER ROW (Andrew, 2026-11-30; tools/bench_board_calls.py): every arm's scored run is one fit;
+    # only a forced attribution / call-profile run (never a board) makes more.
+    small = _calls_mod()
 
     for arm in arms:
         emit_header(lane, arm.name, dev, n_rounds, size)
@@ -4673,7 +4672,7 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
     # The AFT full queue supplies its excluded warmup as a separate capture.
     # Historical callers retain the in-process warmup by default.
     # An attribution run of an inference row (tools/ops/attribution_job.sh) does not time the fit: no fit warmup;
-    # nor does a one-call call profile run warm up at all (tools/bench_board_small_rows.py one_call).
+    # nor does a one-call call profile run warm up at all (tools/bench_board_calls.py one_call).
     skip_warmup = skip_warmup or small.fit_warmup_skipped()
     live = list(arms) if skip_warmup else []
     for arm in (() if skip_warmup else arms):
@@ -4684,9 +4683,9 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
         try:
             with (fit_context(arm.name, 0) if fit_context is not None
                   else contextlib.nullcontext()):
+                t0 = time.perf_counter()
                 if operation_prepare is not None:
                     operation_prepare(arm, data)
-                t0 = time.perf_counter()
                 model = arm.make()
                 arm.fit(model, arm.data or data)
                 arm.sync()
@@ -4724,14 +4723,16 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
             try:
                 with (fit_context(arm.name, r) if fit_context is not None
                       else contextlib.nullcontext()):
-                    operation_start = time.perf_counter() if operation_capture else None
-                    if operation_prepare is not None:
-                        operation_prepare(arm, data)
-                    # ONE-CALL call profile runs only (no-op otherwise; tools/bench_board_small_rows.py
+                    # ONE-CALL call profile runs only (no-op otherwise; tools/bench_board_calls.py
                     # range_open_one): the window around this first scored fit, opened before its clock
                     one = arm.library == "mojolearn" and small.range_open_one("fit")
                     try:
+                        # WHOLE OPERATION IN THE CLOCK (orchestrator decision 2026-11-30, "every row is one call, end
+                        # to end"): the operation's input preparation (operation_prepare) is inside the scored clock
                         t0 = time.perf_counter()
+                        operation_start = t0 if operation_capture else None
+                        if operation_prepare is not None:
+                            operation_prepare(arm, data)
                         model = arm.make()
                         arm.fit(model, arm.data or data)
                         arm.sync()
@@ -4760,7 +4761,7 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
                     print("FSPEED-OPERATION " + json.dumps({
                         "lane": lane, "arm": arm.name, "round": r, "status": "CAPTURED",
                         "ms": (operation_end - operation_start) * 1000.0,
-                        "prepare_ms": (t0 - operation_start) * 1000.0,
+                        "prepare_in_fit_clock": True,      # operation_prepare is inside the fit clock since 2026-11-30
                         "fit_ms": ms, "consumed_output_hashes": hashes,
                     }, sort_keys=True), flush=True)
                 for _, _, vec in triples:
@@ -4769,16 +4770,16 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
                         break
             except Exception:                      # noqa: BLE001
                 digest = None
-            # SMALL ROWS: the rest of the scored run's fits, after the first fit's outputs were scored and
-            # hashed (same bits every fit); the accuracy below reads the last model, the same bits again
+            # forced profile runs only (none on a board): the rest of the run's fits, after the first fit's outputs
+            # were scored and hashed (same bits every fit); the accuracy below reads the last model, the same bits again
             n_calls = small.calls_for(ms, arm.library == "mojolearn", "fit")
             calls = [ms]
             small.range_open(n_calls, "fit")           # attribution profile runs only (no-op otherwise)
             try:
                 for _ in range(1, n_calls):
+                    t0 = time.perf_counter()
                     if operation_prepare is not None:
                         operation_prepare(arm, data)
-                    t0 = time.perf_counter()
                     model = arm.make()
                     arm.fit(model, arm.data or data)
                     arm.sync()

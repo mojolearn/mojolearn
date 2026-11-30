@@ -5,6 +5,9 @@
 # tools/ops/measure_candidate.py stage --rows refuses it and writes the split (<stem>.part<i>.tsv, each a complete
 # same-box job). PC_PARTS=board-all times the same races in one board. tools/test_measure_lists.py keeps this file
 # equal to plan_all("nvidia") (a lane added or removed without this file fails the test).
+# 2026-11-30 (lane one-call-rows-1; Andrew: every row is one call, a Python loop of tiny calls is never a board row):
+# the five neural *-decode races (a per-token step() loop; bench_board_neural.PYTHON_LOOP_LANES) are deleted and
+# replaced by the one-call rows *-decode-n (bench_board_neural.ONE_CALL_DECODE: one decode(x) call for all L tokens).
 # race id	reasons	est candidate s	est 0.8.55 s	input ratio vs 0.8.55
 classical/dbscan/istella/rows=full	paper	-	-	-
 classical/dbscan/taxi/rows=full	paper	-	-	-
@@ -43,17 +46,17 @@ neural/lm-forward/bytes/shape=full	paper	-	-	-
 neural/lm-train-step/bytes/shape=full	paper	-	-	-
 neural/mamba1-forward/gaussian/shape=full	paper	-	-	-
 neural/mamba2-forward/gaussian/shape=full	paper	-	-	-
-neural/mamba3-decode/gaussian/shape=full	paper	-	-	-
+neural/mamba3-decode-n/gaussian/shape=full	paper	-	-	-
 neural/mamba3-forward/gaussian/shape=full	paper	-	-	-
 neural/mlp-train-step/gaussian/shape=full	paper	-	-	-
 neural/ops-session-step/gaussian/shape=full	paper	-	-	-
 neural/program-run/gaussian/shape=full	paper	-	-	-
-neural/samba-decode/bytes/shape=full	paper	-	-	-
+neural/samba-decode-n/bytes/shape=full	paper	-	-	-
 neural/samba-forward/bytes/shape=full	paper	-	-	-
 neural/samba-train-step/bytes/shape=full	paper	-	-	-
 neural/sequential-fit/synthetic/shape=full	paper	-	-	-
 neural/sequential-predict/synthetic/shape=full	paper	-	-	-
-neural/transformer-decode/gaussian/shape=full	paper	-	-	-
+neural/transformer-decode-n/gaussian/shape=full	paper	-	-	-
 neural/transformer-forward/gaussian/shape=full	paper	-	-	-
 trees/gbdt-depthwise/istella/rows=full	paper	-	-	-
 trees/gbdt-depthwise/taxi/rows=full	paper	-	-	-
@@ -133,8 +136,8 @@ classical2/rbf-sampler/istella/rows=full	broad	-	-	-
 classical2/rbf-sampler/taxi/rows=full	broad	-	-	-
 classical2/ivf/istella/rows=full	broad	-	-	-
 classical2/ets/synthetic/rows=full	broad	-	-	-
-neural/mamba1-decode/gaussian/shape=full	broad	-	-	-
-neural/mamba2-decode/gaussian/shape=full	broad	-	-	-
+neural/mamba1-decode-n/gaussian/shape=full	broad	-	-	-
+neural/mamba2-decode-n/gaussian/shape=full	broad	-	-	-
 neural/mlp-predict/gaussian/shape=full	broad	-	-	-
 neural/mlp-fit/higgs/shape=full	broad	-	-	-
 neural/lstm-fit/higgs/shape=full	broad	-	-	-
@@ -427,7 +430,6 @@ algos/linalg-svdvals/taxi/rows=full	broad	-	-	-
 algos/linalg-svdvals/istella/rows=full	broad	-	-	-
 algos/ann-refine/taxi/rows=full	broad	-	-	-
 algos/ann-refine/istella/rows=full	broad	-	-	-
-algos/jl-min-dim/synthetic/rows=full	broad	-	-	-
 algos/poisson/taxi/rows=full	broad	-	-	-
 algos/poisson/istella/rows=full	broad	-	-	-
 algos/gamma/taxi/rows=full	broad	-	-	-
@@ -518,7 +520,6 @@ algos/lion/synthetic/rows=full	broad	-	-	-
 algos/lamb/synthetic/rows=full	broad	-	-	-
 algos/sgd/synthetic/rows=full	broad	-	-	-
 algos/adam/synthetic/rows=full	broad	-	-	-
-algos/internal-call-overhead-lr-at/synthetic/rows=full	broad	-	-	-
 algos/lowbit-quantize-int8/synthetic/rows=full	broad	-	-	-
 algos/lowbit-dequantize-int8/synthetic/rows=full	broad	-	-	-
 algos/lowbit-quantize-int15/synthetic/rows=full	broad	-	-	-
