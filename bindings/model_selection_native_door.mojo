@@ -23,7 +23,7 @@ from core.member_abi import MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_O
 from bindings.msel_member_device_unpack import msel_own_device_admit, msel_process_vendor, member_says_cpu
 from core.device_route import DEVICE_CPU, device_vendor_word
 from providers.python.device_route_boundary_door import device_route_resolved
-from bindings.mode_metadata_native_door import mode_metadata_readback, MODE_OPN_NUMERIC_MODE_USED  # lane mode-readback-2
+from bindings.mode_metadata_native_door import _readback, MODE_OPN_NUMERIC_MODE_USED  # lane mode-readback-2
 from bindings.parallel_cv_native_door import msel_parallel_operation
 from bindings.msel_cv_door import msel_cross_validate, msel_cross_val_score, msel_cross_val_predict, msel_split_descriptor
 from bindings.msel_search_door import (
@@ -486,5 +486,5 @@ def msel_operation(model: PythonObject, operation: String, args: PythonObject,
         # A best estimator whose class has no shared read-back plan (one that
         # answers numeric_mode_used through its own family door) is refused
         # by the read-back in its words, never guessed.
-        return mode_metadata_readback(best, MODE_OPN_NUMERIC_MODE_USED, metadata)
+        return _readback(best, MODE_OPN_NUMERIC_MODE_USED, metadata)
     raise Error("RuntimeError: unknown model_selection operation " + operation)
