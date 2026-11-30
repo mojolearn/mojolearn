@@ -2,7 +2,7 @@ diff --git a/nlme/pk.mojo b/nlme/pk.mojo
 index ea957f4124..e52fc173af 100644
 --- a/nlme/pk.mojo
 +++ b/nlme/pk.mojo
-@@ -404,7 +404,7 @@ struct PkModal[K: Int, T: Int, S: Bool](PkModalState):
+@@ -536,7 +536,7 @@ struct PkModal[K: Int, T: Int, S: Bool](PkModalState):
                  k = reach
          var one = jconst[Self.K, Self.T](Float32(1.0))
          for i in range(k):

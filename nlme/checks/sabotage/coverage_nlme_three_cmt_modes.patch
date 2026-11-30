@@ -2,7 +2,7 @@ diff --git a/nlme/pk.mojo b/nlme/pk.mojo
 index ea957f4124..8b614bd56d 100644
 --- a/nlme/pk.mojo
 +++ b/nlme/pk.mojo
-@@ -194,7 +194,7 @@ def _three_cmt_modes[K: Int, T: Int, //, S: Bool](mut m: ModesN[K, T], o: Int, d
+@@ -239,7 +239,7 @@ def _three_cmt_modes[K: Int, T: Int, //, S: Bool](mut m: ModesN[K, T], o: Int, d
          if oral:
              # the depot response's disposition mode: A_i KA / (KA - l_i)
              ai = jdiv[S](jmul[S](ai, ka), jsub[S](ka, lam[i]))

@@ -261,6 +261,25 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
     (the model's order, jet variable k for parameter k). The three-compartment
     models (codes 5, 6) are compiled at widths of at least seven lanes only
     (nlme/layout.mojo `model_width`; the columns never run them at MK)."""
+    # lane nlme-light-2: at third order (Laplace's trace pass, two calls per subject pass: the central and the depot
+    # modes) the body is ONE called instantiation per (S, K, T), its ~6 KB result written in the caller's storage
+    # (ModesN is memory-only: the result travels by address), not inlined at both sites; every other order inlines
+    # the same body as before (nlme/jet.mojo module note: same bits)
+    comptime if T > 1:
+        return _pk_modes_called[S, K, T](model, depot, pv)
+    else:
+        return _pk_modes_body[S, K, T](model, depot, pv)
+
+
+@no_inline
+def _pk_modes_called[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8]) -> ModesN[K, T]:
+    """Third order: `pk_modes`' one called instantiation per (S, K, T) (lane nlme-light-2)."""
+    return _pk_modes_body[S, K, T](model, depot, pv)
+
+
+@always_inline
+def _pk_modes_body[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8]) -> ModesN[K, T]:
+    """`pk_modes`' one body."""
     var m = _no_modes[K, T]()
     if model == MODEL_ONE_CMT or (model == MODEL_ONE_CMT_ORAL and not depot):
         var cl = jvar[K, T](pv[0], 0) if model == MODEL_ONE_CMT else jvar[K, T](pv[1], 1)

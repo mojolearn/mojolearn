@@ -28,6 +28,18 @@ parameter count stay exactly zero.
 Every operation is the family's pinned float32 arithmetic (nlme/arith.mojo),
 in a fixed order, so a jet has the same bits on every vendor and on the host.
 """
+# THIRD ORDER IS CALLED, NOT INLINED (lane nlme-light-2, 2026-11-30). A third-order jet operation (`S and T > 1`:
+# Laplace's trace pass only) unrolls K(K+1)(K+2)/6 lanes, ~1,600 to ~2,100 scalar operations for jmul / jchain at
+# K = 7, 8; inlined at every one of its ~670 sites per Laplace unit (K = 8) it made the four Laplace compile units run past
+# the runner's 50-minute step (build-20261129/nlme-light-1-compile). So at third order each of jadd, jsub, jscale,
+# jmul and jchain is ONE plain-def instantiation per (K, T, S) (`_j*_called`), called with its operands and its
+# result in the caller's storage (a JetN is a memory-only struct: `read` arguments and the result travel by
+# address); the arithmetic stays the one `@always_inline` body (`_j*_body`), so every other order (FO, FOCE,
+# FOCEI, SAEM, predict, simulate, the Laplace objective's first- and second-order passes) inlines exactly the code
+# it inlined before (the `comptime if` folds away). Same bits: the ops are pinned (identical_mul is never fused,
+# ftz after every add), and no IEEE-exact fold exists across the call that inlining could have taken (0 + x and
+# 0 * x are not foldable without fast-math flags), so a called body returns the inlined body's words. Owed: the
+# Laplace timing on the L40S (docs/apple-fast/EXPERIMENTS.md, row NLME third-order called jets).
 from nlme.arith import ml, ad, sb, dv, ex, sq
 from nlme.layout import MK, T3, hixk, h3ixk
 
@@ -62,6 +74,20 @@ def jvar[K: Int, T: Int](c: Float32, i: Int) -> JetN[K, T]:
 
 @always_inline
 def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
+    comptime if S and T > 1:
+        return _jadd_called[S](a, b)
+    else:
+        return _jadd_body[S](a, b)
+
+
+@no_inline
+def _jadd_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
+    """Third order: `jadd`'s one called instantiation per (K, T, S) (module note)."""
+    return _jadd_body[S](a, b)
+
+
+@always_inline
+def _jadd_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     comptime NT = (K * (K + 1) * (K + 2)) // 6
     var r = jconst[K, T](ad(a.v, b.v))
     comptime for i in range(K):
@@ -78,6 +104,20 @@ def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
 
 @always_inline
 def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
+    comptime if S and T > 1:
+        return _jsub_called[S](a, b)
+    else:
+        return _jsub_body[S](a, b)
+
+
+@no_inline
+def _jsub_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
+    """Third order: `jsub`'s one called instantiation per (K, T, S) (module note)."""
+    return _jsub_body[S](a, b)
+
+
+@always_inline
+def _jsub_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     comptime NT = (K * (K + 1) * (K + 2)) // 6
     var r = jconst[K, T](sb(a.v, b.v))
     comptime for i in range(K):
@@ -102,6 +142,20 @@ def jaddc[K: Int, T: Int, //](a: JetN[K, T], c: Float32) -> JetN[K, T]:
 @always_inline
 def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]:
     """c * a for a constant c."""
+    comptime if S and T > 1:
+        return _jscale_called[S](a, c)
+    else:
+        return _jscale_body[S](a, c)
+
+
+@no_inline
+def _jscale_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]:
+    """Third order: `jscale`'s one called instantiation per (K, T, S) (module note)."""
+    return _jscale_body[S](a, c)
+
+
+@always_inline
+def _jscale_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]:
     comptime NT = (K * (K + 1) * (K + 2)) // 6
     var r = jconst[K, T](ml(c, a.v))
     comptime for i in range(K):
@@ -120,6 +174,20 @@ def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]
 def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     """a * b: d = a.v b.d + a.d b.v; h = a.v b.h + a.h b.v + a.d_i b.d_j + a.d_j b.d_i;
     t_ijk = a.v b_ijk + a_ijk b.v + a_i b_jk + a_j b_ik + a_k b_ij + a_ij b_k + a_ik b_j + a_jk b_i."""
+    comptime if S and T > 1:
+        return _jmul_called[S](a, b)
+    else:
+        return _jmul_body[S](a, b)
+
+
+@no_inline
+def _jmul_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
+    """Third order: `jmul`'s one called instantiation per (K, T, S) (module note)."""
+    return _jmul_body[S](a, b)
+
+
+@always_inline
+def _jmul_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     var r = jconst[K, T](ml(a.v, b.v))
     comptime for i in range(K):
         r.d[i] = ad(ml(a.v, b.d[i]), ml(a.d[i], b.v))
@@ -152,6 +220,22 @@ def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32,
     phi''' = f3 (read only for a third-order jet):
     d = f1 a.d; h = f2 a.d_i a.d_j + f1 a.h;
     t_ijk = f3 a_i a_j a_k + f2 (a_ij a_k + a_ik a_j + a_jk a_i) + f1 a_ijk."""
+    comptime if S and T > 1:
+        return _jchain_called[S](a, f0, f1, f2, f3)
+    else:
+        return _jchain_body[S](a, f0, f1, f2, f3)
+
+
+@no_inline
+def _jchain_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32, f2: Float32,
+                                                f3: Float32) -> JetN[K, T]:
+    """Third order: `jchain`'s one called instantiation per (K, T, S) (module note)."""
+    return _jchain_body[S](a, f0, f1, f2, f3)
+
+
+@always_inline
+def _jchain_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32, f2: Float32,
+                                              f3: Float32) -> JetN[K, T]:
     var r = jconst[K, T](f0)
     comptime for i in range(K):
         r.d[i] = ml(f1, a.d[i])
