@@ -801,7 +801,13 @@ NEURAL_IDS = [  # the planner's order (bench_board.plan_races, identical on appl
     "neural/samba-forward/bytes/shape=full",
     "neural/mlp-train-step/gaussian/shape=full",
     # 2026-11-30 (lane one-call-rows-1): the five *-decode lanes left the plan (bench_board_neural.PYTHON_LOOP_LANES:
-    # a per-token Python loop of step() calls is never a board row)
+    # a per-token Python loop of step() calls is never a board row) and came back as one-call rows
+    # (bench_board_neural.ONE_CALL_DECODE: one decode(x) call for all L tokens)
+    "neural/transformer-decode-n/gaussian/shape=full",
+    "neural/mamba1-decode-n/gaussian/shape=full",
+    "neural/mamba2-decode-n/gaussian/shape=full",
+    "neural/mamba3-decode-n/gaussian/shape=full",
+    "neural/samba-decode-n/bytes/shape=full",
     "neural/mlp-predict/gaussian/shape=full",
     "neural/gemm-bf16/gaussian/shape=full",
     "neural/gemm-int8/gaussian/shape=full",
@@ -839,7 +845,7 @@ NO_MLX_IDS = {i for i in NEURAL_IDS if "/sequential-predict/" in i}
 #: decode lanes with no torch carried-state twin race ours alone (bench_board_neural.DECODE_LANES
 #: minus DECODE_TORCH_TWIN); transformer-decode's twin is a per-token loop, never compiled
 # 2026-10-22 (lane measure-coverage): mamba1-decode and mamba2-decode race mamba_ssm's step (MAMBA_SSM_DECODE_LANES)
-NO_TWIN_DECODE = ("mamba3-decode", "samba-decode")
+NO_TWIN_DECODE = ("mamba3-decode", "samba-decode") + tuple(bb.NEURAL.ONE_CALL_DECODE)   # + the one-call rows: ours alone
 #: 2026-11-23 (lane nn-surface): the composed sequence-model fit lanes with no library opponent
 #: (bench_board_seqfit.LANES[lane]["no_opponent"])
 NO_OPPONENT_SEQ = tuple(l for l in bb.NEURAL.SEQ_FIT_LANES if l not in bb.NEURAL.SEQFIT.OPPONENT_LANES)
