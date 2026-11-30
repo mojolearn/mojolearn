@@ -318,6 +318,17 @@ class SpectralClustering(ParamsMixin):
         """
         return _NATIVE(self, "family_cfb_spectral_vendor_used", (), _NATIVE_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _NATIVE(self, "family_cfb_spectral_numeric_mode_used", (), _NATIVE_CONTEXT)
+
     def fit(self, X, y=None):
         """Cluster ``X``.
 
@@ -652,6 +663,17 @@ class SpectralEmbedding(ParamsMixin):
         """
         return _NATIVE(self, "family_cfb_spectral_vendor_used", (), _NATIVE_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _NATIVE(self, "family_cfb_spectral_numeric_mode_used", (), _NATIVE_CONTEXT)
+
     def fit(self, X, y=None):
         """Compute the embedding of ``X``.
 
@@ -827,6 +849,17 @@ class DiffusionMap(ParamsMixin):
             compiled binary the estimator uses.
         """
         return _NATIVE(self, "family_cfb_spectral_vendor_used", (), _NATIVE_CONTEXT)
+
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _NATIVE(self, "family_cfb_spectral_numeric_mode_used", (), _NATIVE_CONTEXT)
 
     def fit(self, X, y=None):
         """Compute the diffusion components of the graph.

@@ -31,6 +31,7 @@ from bindings.agglo_native_boundary_door import (
     agglo_fresh_holder, agglo_mint, agglo_reference_labels, agglo_holder_empty, agglo_release, agglo_holder_admit,
 )
 from core.agglo_native_api import AggloSolverScratch, AggloClusterScratch, AggloZeroRowsScratch
+from core.device_route import device_mode_word
 from core.agglo_native_state import (
     AggloOptions, AGGLO_PAIRWISE_MAX_ROWS, agglo_metric_code, agglo_linkage_code, agglo_predicts, agglo_tree_plan,
 )
@@ -343,6 +344,18 @@ def cfb_agglo_vendor_used(model: PythonObject, context: PythonObject) raises -> 
         estimators = estimator_binding_routed(model, mode, "_mojolearn_density", context)
     # lane binding-split-2: the labeled-reference image is the density binding (its probe `density_vendor`).
     return py_call(estimators.density_vendor)
+
+
+def cfb_agglo_numeric_mode_used(model: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`numeric_mode_used()` of AgglomerativeClustering (lane mode-readback-2):
+    the tier word of the density image `cfb_agglo_vendor_used` selects, from
+    its compiled `density_numeric_mode` (1 identical, 0 fast). Metadata, no
+    input, in no loop."""
+    var mode = py_get(_fields(model), "numeric_mode")
+    var estimators = host_estimator_binding(model, "_mojolearn_density", mode, context)
+    if estimators is None:
+        estimators = estimator_binding_routed(model, mode, "_mojolearn_density", context)
+    return PythonObject(device_mode_word(Int(py=py_call(estimators.density_numeric_mode))))
 
 
 def cfb_agglo_operation(model: PythonObject, operation: Int, args: PythonObject,
