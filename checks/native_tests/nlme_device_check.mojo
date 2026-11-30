@@ -16,17 +16,28 @@ from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulat
 from std.memory import bitcast
 from nlme.layout import MODEL_ONE_CMT, METHOD_FO, METHOD_FOCEI, METHOD_LAPLACE, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED
 from nlme.layout import METHOD_FOCE, SP_MAXINNER, MQ, MC, MK, MK3, MKX
+from nlme.layout import (
+    METHOD_SAEM, SP_METHOD, SP_ZF, SP_Q, W_F, W_FZ, WS_STRIDE, RI_EVID, RI_STRIDE, EVID_OBS,
+)
 from max.gpu import block_dim, block_idx, thread_idx
 from core.host_parallel import host_parallelize
 from nlme.spec import NF, NI, spec_read, subject_params
 from nlme.subject import individual, _laplace_trace
 from nlme.small_linalg import Vec8, mat5_zero
-from nlme.host_backend import _fp, _ip
+from nlme.host_backend import _fp, _ip, host_task_arena
 from nlme.driver import _phi32
 from nlme.host_backend import NlmeHost
 from nlme.settings import nlme_request
-from nlme.device_backend import NlmeDevice
+from nlme.device_backend import NlmeDevice, nlme_thread_arena
 from nlme.device_column import NlmeDeviceColumn
+from nlme.jet import NlmeArena
+from nlme.pk import NlmeArenaLayout
+from nlme.saem import SPAR_WORDS, SPAR_RW, IS_BLOCK
+from nlme.saem_types import saem_classes, saem_words
+from nlme.saem_driver import saem_t_const
+from nlme.saem_host import SaemHost
+from nlme.saem_device import SaemDevice
+from checks.native_tests.nlme_saem_cases import saem_light
 
 
 def _gradient(method: Int, error: Int, what: String) raises:
@@ -56,13 +67,13 @@ def test_device_gradients_laplace() raises:
     _gradient(METHOD_LAPLACE, ERROR_COMBINED, "device Laplace")
 
 
-def test_device_and_host_laplace_same_bits() raises:
+def _laplace_same_bits[K: Int](what: String) raises:
     var req = nlme_request(one_cmt_settings(METHOD_LAPLACE, ERROR_PROPORTIONAL))
     var pop = Population(6, Float32(100.0), Float32(0.0), Float32(0.0))
     var sim = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, False), req.sh.q, req.sh.p)
     simulate_into(sim, pop, req, UInt64(11))
-    var host = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
-    var dev = NlmeDevice(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var host = NlmeHost[K](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var dev = NlmeDevice[K](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
     var a = host.evaluate(_phi32(req.phi), True)
     var b = dev.evaluate(_phi32(req.phi), True)
     # lane nlme-bits-1: every differing word (index, both words in hex), not only the first
@@ -73,9 +84,24 @@ def test_device_and_host_laplace_same_bits() raises:
             bad += 1
             lines += ("\n  word " + String(i) + ": host " + hex(bitcast[DType.uint32](a[i])) + " (" + String(a[i])
                       + ") device " + hex(bitcast[DType.uint32](b[i])) + " (" + String(b[i]) + ")")
-    print("laplace same bits:", bad, "of", len(a), "words differ" + lines)
-    require(bad == 0, String(bad) + " Laplace objective words differ between the host and the device" + lines)
+    print("laplace same bits, width", what + ":", bad, "of", len(a), "words differ" + lines)
+    require(bad == 0, String(bad) + " Laplace objective words differ between the host and the device at width " + what
+            + lines)
     _ = dev^
+
+
+def test_device_and_host_laplace_same_bits() raises:
+    _laplace_same_bits[MK]("MK")
+
+
+def test_device_and_host_laplace_same_bits_mk3() raises:
+    """Lane nlme-gpu-frame-1: the same words at the three-compartment width (its own kernel instantiation)."""
+    _laplace_same_bits[MK3]("MK3")
+
+
+def test_device_and_host_laplace_same_bits_mkx() raises:
+    """Lane nlme-gpu-frame-1: the same words at the extended width."""
+    _laplace_same_bits[MKX]("MKX")
 
 
 # ------------------------------------------------------------------------------------------------ Laplace probe
@@ -91,7 +117,7 @@ comptime _TRW = MQ + MK + MC + 2   # u (MQ), tz (K + MC at width MK), ts (2)
 
 @always_inline
 def _trace_parts(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, scratch: NF, eta: NF, dst: NF,
-                 t: Int):
+                 t: Int, ar: NlmeArena):
     var s = spec_read[MK](sp, fs)
     var par = subject_params(s, phi, cov + t * ncov)
     var e = Vec8(0.0)
@@ -104,7 +130,7 @@ def _trace_parts(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov
     var u = Vec8(0.0)
     var tz = Array[Float32, MK + MC](fill=Float32(0.0))
     var ts = SIMD[DType.float32, 2](0.0)
-    _laplace_trace(s, par, ind, rf, ri, Int(off[t]), Int(off[t + 1]), scratch, a2, u, tz, ts)
+    _laplace_trace(s, par, ind, rf, ri, Int(off[t]), Int(off[t + 1]), scratch, a2, u, tz, ts, ar)
     var o = dst + t * _TRW
     for a in range(MQ):
         o[a] = u[a]
@@ -115,11 +141,56 @@ def _trace_parts(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov
 
 
 def _trace_kernel(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF, eta: NF,
-                  dst: NF, n_sub: Int32):
+                  dst: NF, n_sub: Int32, arena: NF, cap: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(n_sub):
         return
-    _trace_parts(sp, fs, phi, rf, ri, off, cov, Int(ncov), scratch, eta, dst, t)
+    _trace_parts(sp, fs, phi, rf, ri, off, cov, Int(ncov), scratch, eta, dst, t,
+                 nlme_thread_arena[MK](arena, Int(cap), t))
+
+
+def _scratch_written(ri: List[Int32], n_rec: Int, zf: Int, q: Int) -> List[Bool]:
+    """Lane nlme-gpu-frame-1: the per-record scratch words the Laplace objective's final pass writes at width MK
+    (nlme/subject.mojo `_store_projection`): W_F, the nz = zf + q words of df/dz and rows a < q of d2f / deta_a dz,
+    on observation records only. No other word is written by the pass (the host's buffer starts zeroed, the
+    device's does not), so only these are compared."""
+    comptime ZW = MK + MC + MQ
+    comptime FEZ = W_FZ + ZW
+    var m = List[Bool](length=n_rec * WS_STRIDE, fill=False)
+    var nz = zf + q
+    for r in range(n_rec):
+        if Int(ri[r * RI_STRIDE + RI_EVID]) != EVID_OBS:
+            continue
+        var base = r * WS_STRIDE
+        m[base + W_F] = True
+        for z in range(nz):
+            m[base + W_FZ + z] = True
+        for a in range(q):
+            for z in range(nz):
+                m[base + FEZ + a * ZW + z] = True
+    return m^
+
+
+def _diff_line_masked(what: String, a: List[Float32], b: List[Float32], mask: List[Bool], mut bad: Int) -> String:
+    """`_diff_line` over the words `mask` marks only (their count is the denominator)."""
+    var n = min(min(len(a), len(b)), len(mask))
+    var cnt = 0
+    var cmp = 0
+    var first = -1
+    for i in range(n):
+        if not mask[i]:
+            continue
+        cmp += 1
+        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
+            cnt += 1
+            if first < 0:
+                first = i
+    if cnt == 0:
+        return what + " = (" + String(cmp) + " written words)"
+    bad += 1
+    return (what + " " + String(cnt) + " of " + String(cmp) + " written words differ, first @" + String(first)
+            + " host " + hex(bitcast[DType.uint32](a[first])) + " (" + String(a[first]) + ") device "
+            + hex(bitcast[DType.uint32](b[first])) + " (" + String(b[first]) + ")")
 
 
 def _diff_line(what: String, a: List[Float32], b: List[Float32], mut bad: Int) -> String:
@@ -179,7 +250,11 @@ def _laplace_probe(error: Int, n_sub: Int, want_grad: Bool, mut bad: Int) raises
 
     def task(t: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov, imm scr, imm etp,
                        imm trp}:
-        _trace_parts(sp, fsp, php, rf, ri, off, cov, ncov, scr, etp, trp, t)
+        # the task's workspace (nlme/host_backend.mojo's form)
+        var aw = Array[Float32, NlmeArenaLayout[MK].WORDS](uninitialized=True)
+        var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        _trace_parts(sp, fsp, php, rf, ri, off, cov, ncov, scr, etp, trp, t, host_task_arena[MK](ap))
+        _ = aw^
 
     host_parallelize(task, ns)
     var d_tr = dev.ctx.enqueue_create_buffer[DType.float32](ns * _TRW)
@@ -189,7 +264,8 @@ def _laplace_probe(error: Int, n_sub: Int, want_grad: Bool, mut bad: Int) raises
     dev.ctx.enqueue_function[_trace_kernel](
         dev.d_spec.unsafe_ptr(), dev.d_fs.unsafe_ptr(), dev.d_phi.unsafe_ptr(), dev.d_rf.unsafe_ptr(),
         dev.d_ri.unsafe_ptr(), dev.d_off.unsafe_ptr(), dev.d_cov.unsafe_ptr(), Int32(ncov),
-        dev.d_scratch.unsafe_ptr(), ein, ptr, Int32(ns), grid_dim=((ns + 63) // 64, 1, 1), block_dim=(64, 1, 1),
+        dev.d_scratch.unsafe_ptr(), ein, ptr, Int32(ns), dev.d_arena.unsafe_ptr(), Int32(dev.arena_cap),
+        grid_dim=((ns + 63) // 64, 1, 1), block_dim=(64, 1, 1),
     )
     var dtr = List[Float32](length=ns * _TRW, fill=Float32(0.0))
     dev.ctx.enqueue_copy(dst_ptr=dtr.unsafe_ptr(), src_buf=d_tr)
@@ -200,7 +276,8 @@ def _laplace_probe(error: Int, n_sub: Int, want_grad: Bool, mut bad: Int) raises
     var l1 = _diff_line("words", a, b, bad)
     var l2 = _diff_line("subject rows", host.out, dout, bad)
     var l3 = _diff_line("eta-hat", heta, deta, bad)
-    var l4 = _diff_line("scratch", host.scratch, dscr, bad)
+    var written = _scratch_written(host.rec.ri, host.rec.n_rec, Int(host.spec[SP_ZF]), Int(host.spec[SP_Q]))
+    var l4 = _diff_line_masked("scratch", host.scratch, dscr, written, bad)
     var l5 = _diff_line("trace (u, tz, ts; a2 = I)", htr, dtr, bad)
     print(head, "|", l1, "|", l2, "|", l3, "|", l4, "|", l5)
     _ = heta^
@@ -247,16 +324,16 @@ def _side_line(what: String, a: List[Float32], b: List[Float32], mut bad: Int) -
     return what + " @" + String(i) + " host " + _word(a, i) + " device " + _word(b, i)
 
 
-def _inner_case(method: Int, error: Int, maxinner: Int, mut bad: Int) raises:
+def _inner_case[K: Int = MK](method: Int, error: Int, maxinner: Int, mut bad: Int) raises:
     """One FOCE / FOCEI evaluation (OFV, low word, gradient) and its trial etas on both columns, with the inner
-    search capped at `maxinner` Newton steps (0: the final pass at the start eta = 0, no step)."""
+    search capped at `maxinner` Newton steps (0: the final pass at the start eta = 0, no step), at width K."""
     var req = nlme_request(one_cmt_settings(method, error))
     req.spec[SP_MAXINNER] = Int32(maxinner)
     var pop = Population(6, Float32(100.0), Float32(0.0), Float32(0.0))
     var sim = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, False), req.sh.q, req.sh.p)
     simulate_into(sim, pop, req, UInt64(11))
-    var host = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
-    var dev = NlmeDevice(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var host = NlmeHost[K](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var dev = NlmeDevice[K](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
     var phi = _phi32(req.phi)
     var a = host.evaluate(phi, True)
     var b = dev.evaluate(phi, True)
@@ -264,29 +341,30 @@ def _inner_case(method: Int, error: Int, maxinner: Int, mut bad: Int) raises:
     dev.accept()
     var ea = host.etas()
     var eb = dev.etas()
-    var head = "nlme inner probe: method " + String(method) + " error " + String(error) + " maxinner " + String(maxinner)
+    var head = ("nlme inner probe: width " + String(K) + " method " + String(method) + " error " + String(error)
+                + " maxinner " + String(maxinner))
     var le = _side_line("eta", ea, eb, bad)
     var lo = _side_line("objective", a, b, bad)
     print(head, "|", le, "|", lo)
     _ = dev^
 
 
-def _posthoc_case(error: Int, maxinner: Int, mut bad: Int) raises:
+def _posthoc_case[K: Int = MK](error: Int, maxinner: Int, mut bad: Int) raises:
     """FO's posthoc step (nlme/diagnostics.mojo: the inner search with V at f(eta), from eta = 0) and the
-    diagnostics words on both columns, capped at `maxinner` Newton steps."""
+    diagnostics words on both columns, capped at `maxinner` Newton steps, at width K."""
     var req = nlme_request(one_cmt_settings(METHOD_FO, error))
     req.spec[SP_MAXINNER] = Int32(maxinner)
     var pop = Population(6, Float32(100.0), Float32(0.0), Float32(0.0))
     var sim = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, False), req.sh.q, req.sh.p)
     simulate_into(sim, pop, req, UInt64(11))
-    var host = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
-    var dev = NlmeDevice(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var host = NlmeHost[K](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var dev = NlmeDevice[K](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
     var phi = _phi32(req.phi)
     var ga = host.diagnostics(phi, True, True)
     var gb = dev.diagnostics(phi, True, True)
     var ea = host.etas()
     var eb = dev.etas()
-    var head = "nlme posthoc probe: FO error " + String(error) + " maxinner " + String(maxinner)
+    var head = "nlme posthoc probe: width " + String(K) + " FO error " + String(error) + " maxinner " + String(maxinner)
     var le = _side_line("eta", ea, eb, bad)
     var lg = _side_line("diagnostics", ga, gb, bad)
     print(head, "|", le, "|", lg)
@@ -302,17 +380,35 @@ def test_device_and_host_inner_search_same_bits() raises:
     them, and for which error model. Fails when any case differs. Serial over its cases on purpose: each case is a
     few launches on the family's one DeviceContext over six subjects, and its line must print in a fixed order."""
     var bad = 0
+    _inner_suite[MK](bad)
+    require(bad == 0, String(bad) + " probe words differ between the host and the device column (lines above)")
+
+
+def _inner_suite[K: Int](mut bad: Int) raises:
     var methods: List[Int] = [METHOD_FOCEI, METHOD_FOCE]
     var errors: List[Int] = [ERROR_PROPORTIONAL, ERROR_ADDITIVE, ERROR_COMBINED]
     var caps: List[Int] = [0, 1, 2, 50]
     for mi in range(len(methods)):
         for ei in range(len(errors)):
             for ci in range(len(caps)):
-                _inner_case(methods[mi], errors[ei], caps[ci], bad)
+                _inner_case[K](methods[mi], errors[ei], caps[ci], bad)
     for ei in range(len(errors)):
         for ci in range(1, len(caps)):
-            _posthoc_case(errors[ei], caps[ci], bad)
-    require(bad == 0, String(bad) + " probe words differ between the host and the device column (lines above)")
+            _posthoc_case[K](errors[ei], caps[ci], bad)
+
+
+def test_device_and_host_inner_search_same_bits_mk3() raises:
+    """Lane nlme-gpu-frame-1: the FOCE / FOCEI / FO-posthoc cases at the three-compartment width."""
+    var bad = 0
+    _inner_suite[MK3](bad)
+    require(bad == 0, String(bad) + " probe words differ at width MK3 (lines above)")
+
+
+def test_device_and_host_inner_search_same_bits_mkx() raises:
+    """Lane nlme-gpu-frame-1: the FOCE / FOCEI / FO-posthoc cases at the extended width."""
+    var bad = 0
+    _inner_suite[MKX](bad)
+    require(bad == 0, String(bad) + " probe words differ at width MKX (lines above)")
 
 
 def _laplace_launch[K: Int](what: String) raises:
@@ -339,6 +435,127 @@ def test_laplace_kernel_launches_mk3() raises:
 
 def test_laplace_kernel_launches_mkx() raises:
     _laplace_launch[MKX]("MKX")
+
+
+# ------------------------------------------------------------------------------------- every kernel, every width
+# Lane nlme-gpu-frame-1 (2026-11-30): the subject kernels keep their heavy state in the backend's workspace buffer
+# (nlme/pk.mojo `NlmeArenaLayout`), not in the thread's frame, which the device reserves for every resident thread.
+# Every subject kernel of the device column launches at every width with one subject and with 64, and returns the
+# host column's words: a frame or workspace too large fails at its launch by name, a word that differs prints.
+
+
+def _saem_kernels[K: Int](mut pop: Population, mut bad: Int) raises -> String:
+    """SAEM's device kernels at width K (design, chain start, MCMC, the objective and its derivatives, the Louis
+    terms, importance sampling over two blocks: `saem_is_kernel` on a workspace of its own) against SAEM's host
+    column, one pass each from the same words."""
+    var req = nlme_request(one_cmt_settings(METHOD_SAEM, ERROR_PROPORTIONAL))
+    var sst = saem_light()
+    sst.n_chains = 1
+    var n_sub = pop.n()
+    var cls = saem_classes(req.spec, req.sh)
+    var spec = req.spec.copy()
+    spec[SP_METHOD] = Int32(METHOD_FOCEI)
+    var hrec = pop.records(MODEL_ONE_CMT, True)
+    var ncov = hrec.ncov
+    var sh = SaemHost[K](req.spec.copy(), req.fs.copy(), saem_words(cls, sst, n_sub), hrec, req.sh.p,
+                         cls.bmask.copy(), 1, UInt64(3), UInt64(4))
+    var be = NlmeDevice[K](spec^, req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var sd = SaemDevice[K](req.spec.copy(), req.fs.copy(), saem_words(cls, sst, n_sub), n_sub, ncov, req.sh.p,
+                           cls.bmask.copy(), 1, UInt64(3), UInt64(4), be.d_rf.copy(), be.d_ri.copy(),
+                           be.d_off.copy(), be.d_cov.copy())
+    var phi = _phi32(req.phi)
+    var spar = List[Float32](length=SPAR_WORDS, fill=Float32(0.0))
+    for i in range(min(len(phi), SPAR_RW)):
+        spar[i] = phi[i]
+    for i in range(MQ * MQ):
+        spar[SPAR_RW + i] = Float32(0.3)
+    var o1 = _diff_line("SAEM design", sh.design(), sd.design(), bad)
+    sh.init_chains(spar)
+    sd.init_chains(spar)
+    var o2 = _diff_line("SAEM mcmc", sh.mcmc(spar, 0), sd.mcmc(spar, 0), bad)
+    var o3 = _diff_line("SAEM objective", sh.evaluate(phi, True), sd.evaluate(phi, True), bad)
+    var o4 = _diff_line("SAEM Louis", sh.fim_step(spar, Float32(1.0), True), sd.fim_step(spar, Float32(1.0), True), bad)
+    var ct = Float32(saem_t_const(4))
+    var o5 = _diff_line("SAEM IS", sh.is_ll(phi, 2 * IS_BLOCK, 4, ct), sd.is_ll(phi, 2 * IS_BLOCK, 4, ct), bad)
+    _ = sd^
+    _ = be^
+    return o1 + " | " + o2 + " | " + o3 + " | " + o4 + " | " + o5
+
+
+def _kernels_at[K: Int](n_sub: Int, what: String, mut bad: Int) raises:
+    """Every subject kernel at width K over n_sub subjects, host words against device words."""
+    var req = nlme_request(one_cmt_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
+    var pop = Population(n_sub, Float32(100.0), Float32(0.0), Float32(0.0))
+    var sim = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, False), req.sh.q, req.sh.p)
+    simulate_into(sim, pop, req, UInt64(11))
+    var q = req.sh.q
+    var phi = _phi32(req.phi)
+    # FOCEI (nlme_objective_kernel), its etas, EBV, predict and simulate (one replicate on the fit's workspace,
+    # two on their own)
+    var host = NlmeHost[K](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var dev = NlmeDevice[K](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var l1 = _diff_line("FOCEI", host.evaluate(phi, True), dev.evaluate(phi, True), bad)
+    host.accept()
+    dev.accept()
+    var l2 = _diff_line("FOCEI eta", host.etas(), dev.etas(), bad)
+    var l3 = _diff_line("EBV", host.ebv(phi, q), dev.ebv(phi, q), bad)
+    var l4 = _diff_line("predict", host.diagnostics(phi, False, True), dev.diagnostics(phi, False, True), bad)
+    var l5 = _diff_line("simulate x1", host.simulate(phi, UInt64(5), 1), dev.simulate(phi, UInt64(5), 1), bad)
+    var l6 = _diff_line("simulate x2", host.simulate(phi, UInt64(5), 2), dev.simulate(phi, UInt64(5), 2), bad)
+    _ = dev^
+    # FOCE (its population pass first)
+    var ereq = nlme_request(one_cmt_settings(METHOD_FOCE, ERROR_PROPORTIONAL))
+    var ephi = _phi32(ereq.phi)
+    var ehost = NlmeHost[K](ereq.spec.copy(), ereq.fs.copy(), pop.records(MODEL_ONE_CMT, True), ereq.sh.q,
+                            ereq.sh.p)
+    var edev = NlmeDevice[K](ereq.spec.copy(), ereq.fs.copy(), pop.records(MODEL_ONE_CMT, True), ereq.sh.q,
+                             ereq.sh.p)
+    var l7 = _diff_line("FOCE", ehost.evaluate(ephi, True), edev.evaluate(ephi, True), bad)
+    _ = edev^
+    # FO's posthoc search and diagnostics (nlme_diagnostics_kernel)
+    var freq = nlme_request(one_cmt_settings(METHOD_FO, ERROR_PROPORTIONAL))
+    var fphi = _phi32(freq.phi)
+    var fhost = NlmeHost[K](freq.spec.copy(), freq.fs.copy(), pop.records(MODEL_ONE_CMT, True), freq.sh.q,
+                            freq.sh.p)
+    var fdev = NlmeDevice[K](freq.spec.copy(), freq.fs.copy(), pop.records(MODEL_ONE_CMT, True), freq.sh.q,
+                             freq.sh.p)
+    var l8 = _diff_line("FO", fhost.evaluate(fphi, True), fdev.evaluate(fphi, True), bad)
+    var l9 = _diff_line("posthoc diagnostics", fhost.diagnostics(fphi, True, True), fdev.diagnostics(fphi, True, True),
+                        bad)
+    var l10 = _diff_line("posthoc eta", fhost.etas(), fdev.etas(), bad)
+    _ = fdev^
+    # Laplace (nlme_objective_laplace_kernel: the third-order trace pass)
+    var lreq = nlme_request(one_cmt_settings(METHOD_LAPLACE, ERROR_PROPORTIONAL))
+    var lphi = _phi32(lreq.phi)
+    var lhost = NlmeHost[K](lreq.spec.copy(), lreq.fs.copy(), pop.records(MODEL_ONE_CMT, True), lreq.sh.q,
+                            lreq.sh.p)
+    var ldev = NlmeDevice[K](lreq.spec.copy(), lreq.fs.copy(), pop.records(MODEL_ONE_CMT, True), lreq.sh.q,
+                             lreq.sh.p)
+    var l11 = _diff_line("Laplace", lhost.evaluate(lphi, True), ldev.evaluate(lphi, True), bad)
+    _ = ldev^
+    var l12 = _saem_kernels[K](pop, bad)
+    print("nlme kernels: width", what, "subjects", n_sub, "|", l1, "|", l2, "|", l3, "|", l4, "|", l5, "|", l6, "|",
+          l7, "|", l8, "|", l9, "|", l10, "|", l11, "|", l12)
+
+
+def _every_kernel[K: Int](what: String) raises:
+    var bad = 0
+    _kernels_at[K](1, what, bad)
+    _kernels_at[K](64, what, bad)
+    require(bad == 0, String(bad) + " kernel words differ between the host and the device at width " + what
+            + " (lines above)")
+
+
+def test_every_kernel_launches_mk() raises:
+    _every_kernel[MK]("MK")
+
+
+def test_every_kernel_launches_mk3() raises:
+    _every_kernel[MK3]("MK3")
+
+
+def test_every_kernel_launches_mkx() raises:
+    _every_kernel[MKX]("MKX")
 
 
 def test_device_focei_recovers_known_parameters() raises:
