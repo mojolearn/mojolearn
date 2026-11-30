@@ -364,6 +364,13 @@ UNIT_PEAK_GIB = {
     # group of its own, a subset of that group's sources: it starts at that group's row; no RECORDED_UNIT_PEAK_GIB
     # row, so it gets a runner of its own until a build records its peak.
     ("identical", "_mojolearn_native_x_metrics", "cuda"): 13, ("identical", "_mojolearn_native_x_metrics", "hip"): 13,
+    # orchestrator (2026-11-29): the nlme groups (jets up to third order with 64-lane Hessians, all inlined) do not
+    # fit a runner. Build 0.9.1.dev0+9cc6e0bdb3b1: the identical compile was stopped by the memory guard at 13.6 GiB
+    # RSS after 329 s with its 1 GiB swap full, on cuda and hip; the host compile was stopped on one of three legs.
+    # The true peaks are NOT measured: 40 and 24 are planning values that give the compile swap (33 and 14 GiB)
+    # until a finished build records them. Owed: make the group lighter (split it, or bound the inlining).
+    ("identical", "_mojolearn_native_nlme", "cuda"): 40, ("identical", "_mojolearn_native_nlme", "hip"): 40,
+    ("host", "_mojolearn_native_nlme_host", "cuda"): 24, ("host", "_mojolearn_native_nlme_host", "hip"): 24,
     ("fast", "_mojolearn_native_x_metrics", "cuda"): 11, ("fast", "_mojolearn_native_x_metrics", "hip"): 11,
 }
 #: THE RECORDED PEAK OF ONE MERGED UNIT ON A FREE RUNNER, GiB (lane fx-build-tools, 2026-11-18): the largest
