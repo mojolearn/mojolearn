@@ -34,7 +34,7 @@ from bindings.family_common_pack import family_array
 from bindings.archive_schema_native_door import _schema_kernel_layouts
 from bindings.gp_kernel_public_native_door import gp_kernel_native_nodes
 from bindings.gp_keys_unpack import gp_keys
-from bindings.py_balanced import py_item, py_get, py_type
+from bindings.py_balanced import py_item, py_get, py_type, py_contains
 from std.python import Python
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -52,7 +52,17 @@ def _gp_tanimoto_only(fields: PythonObject, context: PythonObject) raises -> Boo
     feature-reading leaf (only constants, white noise, sums and products
     beside it)."""
     var nk = gp_keys()
-    var kernel = py_get(fields, nk[].k__kernel)
+    # The constructor's `kernel` first (smoke2-trees-neighbors, 2026-11-30): the public fit admits X
+    # (providers/python/gp_public_lifecycle_pyapi_door.mojo) before the fit owner's validation writes `_kernel`,
+    # so a first fit on packed words read them as counts (n_features_in_ 16 for 128 bits, L40S smoke of
+    # 79542eaaa0); a refit after set_params(kernel=...) reads the new tree, not the last fit's. None is the
+    # default kernel (not Tanimoto-only); a load writes both fields (bindings/host_archive_native_door.mojo).
+    # `_kernel` is read only when the constructor field is absent.
+    var kernel = PythonObject(None)
+    if py_contains(fields, nk[].k_kernel):
+        kernel = py_get(fields, nk[].k_kernel)
+    else:
+        kernel = py_get(fields, nk[].k__kernel)
     if kernel is None:
         return False
     var table = py_item(context, nk[].k_family_gp_kernel_nodes)

@@ -69,6 +69,7 @@ struct GpKeys(Defaultable, Movable):
     var k_identical: PythonObject
     var k_info_: PythonObject
     var k_input_copied_: PythonObject
+    var k_kernel: PythonObject
     var k_kernel_: PythonObject
     var k_length_scale: PythonObject
     var k_length_scale_bounds: PythonObject
@@ -156,6 +157,7 @@ struct GpKeys(Defaultable, Movable):
         self.k_identical = PythonObject(None)
         self.k_info_ = PythonObject(None)
         self.k_input_copied_ = PythonObject(None)
+        self.k_kernel = PythonObject(None)
         self.k_kernel_ = PythonObject(None)
         self.k_length_scale = PythonObject(None)
         self.k_length_scale_bounds = PythonObject(None)
@@ -247,6 +249,7 @@ def _gp_keys_fill(nk: UnsafePointer[GpKeys, MutUntrackedOrigin]) raises:
     nk[].k_identical = py_key("identical")
     nk[].k_info_ = py_key("info_")
     nk[].k_input_copied_ = py_key("input_copied_")
+    nk[].k_kernel = py_key("kernel")
     nk[].k_kernel_ = py_key("kernel_")
     nk[].k_length_scale = py_key("length_scale")
     nk[].k_length_scale_bounds = py_key("length_scale_bounds")
