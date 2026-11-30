@@ -65,7 +65,7 @@ See [Saving and loading models](saving_models.md).
 
 ## Devices and numeric modes
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. `identical` is the
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. `identical` is the
 default. On Apple GPUs you can choose `fast` instead, which is tuned for speed and does not promise
 identical bits: call `mojolearn.set_numeric_mode()` with `"fast"`, or pass `numeric_mode="fast"` to an
 estimator that takes it, such as `RandomForestClassifier`. See [Numeric modes](numeric_modes.md).

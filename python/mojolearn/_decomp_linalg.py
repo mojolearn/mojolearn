@@ -54,7 +54,7 @@ def lu_factor(a, *, numeric_mode=None, device=None):
         The matrix to factor; must be finite.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this call. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
     device : {None, 'gpu', 'cpu'}, default None
         Where the computation runs. None uses this installation's device, 'cpu' runs on
@@ -121,7 +121,7 @@ def lu_solve(lu_and_piv, b, *, trans=0, numeric_mode=None, device=None):
         Which system to solve.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this call. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
     device : {None, 'gpu', 'cpu'}, default None
         Where the computation runs. None uses this installation's device, 'cpu' runs on
@@ -158,7 +158,7 @@ def solve(a, b, *, numeric_mode=None, device=None):
     b : array-like of shape (n,) or (n, nrhs)
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this call. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
     device : {None, 'gpu', 'cpu'}, default None
         Where the computation runs. None uses this installation's device, 'cpu' runs on
@@ -229,7 +229,7 @@ def randomized_svd(M, n_components, *, n_oversamples=10, n_iter="auto", power_it
         Seed of the random test matrix; None means 0.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this call. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
     device : {None, 'gpu', 'cpu'}, default None
         Where the computation runs. None uses this installation's device, 'cpu' runs on
@@ -280,7 +280,7 @@ def lstsq(a, b, rcond=None, *, numeric_mode=None, device=None):
         machine epsilon times ``max(M, N)``.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this call. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
     device : {None, 'gpu', 'cpu'}, default None
         Where the computation runs. None uses this installation's device, 'cpu' runs on

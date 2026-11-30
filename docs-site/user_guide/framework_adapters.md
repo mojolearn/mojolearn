@@ -1,11 +1,11 @@
 # PyTorch and MAX
 
-mojolearn runs a whole PyTorch model as one mojolearn program, and trains mojolearn models from PyTorch
-and MAX. The framework holds the tensors and moves them; every operation on the data is mojolearn's. mojolearn
-runs whole models only: there is no entry point for running single mojolearn operations inside a
+Mojolearn runs a whole PyTorch model as one Mojolearn program, and trains Mojolearn models from PyTorch
+and MAX. The framework holds the tensors and moves them; every operation on the data is Mojolearn's. Mojolearn
+runs whole models only: there is no entry point for running single Mojolearn operations inside a
 PyTorch or MAX graph.
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
 ## Run an exported PyTorch model
 
@@ -55,7 +55,7 @@ For an artifact with an open input dimension, supply its fixed shape at import:
 
 ## Train from PyTorch
 
-`torch.ops.mojolearn.train(inputs, model, options, scalars)` fits a whole mojolearn `Sequential` model
+`torch.ops.mojolearn.train(inputs, model, options, scalars)` fits a whole Mojolearn `Sequential` model
 in one call: the forward pass, backward pass, optimizer, batches and epochs all run in mojolearn. It
 returns the fitted parameters, both optimizer moments, the training state and the loss curve as new
 tensors.
@@ -119,7 +119,7 @@ curve holds one loss per epoch.
 
 ## Install
 
-The adapters ship in the mojolearn GPU wheels. Each needs its framework, at the release the adapter is
+The adapters ship in the Mojolearn GPU wheels. Each needs its framework, at the release the adapter is
 built for; the `torch` and `max` extras install it:
 
 ```sh
@@ -134,8 +134,8 @@ pip install torch --index-url https://download.pytorch.org/whl/rocm7.2
 pip install mojolearn-amd
 ```
 
-On AMD, PyTorch and mojolearn share one ROCm runtime in a process. Import mojolearn before PyTorch, and
-PyTorch uses the runtime mojolearn loaded:
+On AMD, PyTorch and Mojolearn share one ROCm runtime in a process. Import Mojolearn before PyTorch, and
+PyTorch uses the runtime Mojolearn loaded:
 
 ```python
 import mojolearn
@@ -143,7 +143,7 @@ import torch
 ```
 
 To import PyTorch first, start Python with PyTorch's bundled ROCm libraries first on the library path,
-so mojolearn uses the runtime PyTorch loaded:
+so Mojolearn uses the runtime PyTorch loaded:
 
 ```sh
 export LD_LIBRARY_PATH="$(python -c 'import os, torch; print(os.path.join(os.path.dirname(torch.__file__), "lib"))'):$LD_LIBRARY_PATH"

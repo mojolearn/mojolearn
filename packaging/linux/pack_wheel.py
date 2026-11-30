@@ -871,7 +871,7 @@ def metadata_text(proj, readme):
 #: The note the core's README opens with (user voice, short).
 CORE_README_NOTE = (
     "# mojolearn-core\n\n"
-    "The mojolearn Python package and CPU runtime for Linux x86-64, with no GPU binaries. "
+    "The Mojolearn Python package and CPU runtime for Linux x86-64, with no GPU binaries. "
     "`pip install mojolearn` installs it with NVIDIA and AMD support; "
     "`pip install mojolearn-nvidia` or `pip install mojolearn-amd` installs it with one vendor. "
     "There is no macOS wheel of mojolearn-core: on a Mac, `pip install mojolearn`.\n\n")

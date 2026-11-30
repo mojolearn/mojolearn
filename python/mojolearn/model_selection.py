@@ -11,7 +11,7 @@ precomputed fold-index pairs, and scorers from ``get_scorer`` or
 ``make_scorer``. Third-party estimators and Python callbacks are not accepted.
 scikit-learn is not required.
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
 Behavior to know:
 

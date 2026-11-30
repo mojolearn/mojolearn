@@ -3,7 +3,7 @@
 Each wheel ships the reference results recorded for its release and a verifier that checks your
 machine against them. No repository, dataset, network or other machine-learning library is needed.
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. The verifier checks your machine against the same expected hashes on every vendor.
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. The verifier checks your machine against the same expected hashes on every vendor.
 
 ## Install verification support
 

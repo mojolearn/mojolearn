@@ -45,7 +45,7 @@ class IncrementalPCA(_DeviceDoor, _Base):
         Rows per batch in ``fit``. None uses ``5 * n_features``.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
 
     Attributes

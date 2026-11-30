@@ -72,7 +72,7 @@ class Isomap(_Base):
         NotImplementedError.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
 
     Attributes
@@ -229,7 +229,7 @@ class ClassicalMDS(_Base):
         Only ``{"p": ...}`` is supported.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
 
     Attributes
@@ -355,7 +355,7 @@ class MDS(_Base):
         for non-metric MDS and False otherwise.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
 
     Attributes
@@ -508,7 +508,7 @@ class LocallyLinearEmbedding(_Base):
     n_jobs : ignored
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
 
     Attributes

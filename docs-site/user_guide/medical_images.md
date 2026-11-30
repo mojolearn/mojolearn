@@ -71,6 +71,44 @@ Each `MedicalImage` also carries `affine` (voxel to world, in millimetres: RAS+ 
 for DICOM), `spacing` (voxel size along the file's three voxel axes), `orientation` (for example
 `('R', 'A', 'S')`), `slice_axis`, `format`, and the NIfTI `header` or the DICOM `datasets` in array order.
 
+## Resample to a common spacing
+
+Scans arrive with different voxel sizes. `mojolearn.image.resample_to_spacing` resamples a volume to a new
+spacing as nnU-Net prepares its data: a B-spline of `order` in the plane and, when the slices are much
+thicker than the pixels, a separate `order_z` along the slice axis. Label maps (`is_seg=True`) are
+resampled one class at a time, so no label is invented between two others.
+
+```python
+import numpy as np
+import mojolearn
+
+ct = np.random.default_rng(0).random((1, 40, 64, 64), dtype=np.float32)      # (channels, z, y, x)
+iso = mojolearn.image.resample_to_spacing(ct, (5.0, 0.8, 0.8), (1.0, 1.0, 1.0), channel_axis=0)
+print(iso.shape)                                                             # (1, 200, 51, 51)
+```
+
+`mojolearn.image` also has `resize` and `rescale` (scikit-image's, or Pillow's with `convention="pil"`),
+`zoom`, `map_coordinates`, `spline_filter` and `spline_filter1d` (SciPy's `ndimage` names and
+boundary modes).
+
+## Volumes
+
+`UNet(in_channels, out_channels, (depth, height, width))` builds the 3-D U-Net of whole volumes, with 3-D
+convolutions, poolings and upsamplings; every axis must be a multiple of `2 ** depth`. The 3-D layers are
+also available on their own for `Sequential` models: `Conv3d`, `ConvTranspose3d` and `Upsample` (see
+[Neural networks](neural_networks.md)).
+
+```python
+volumes = np.random.default_rng(0).random((4, 1, 16, 32, 32), dtype=np.float32)
+masks = np.zeros((4, 2, 16, 32, 32), np.float32)
+masks[:, 1] = volumes[:, 0] > 0.5
+masks[:, 0] = 1 - masks[:, 1]
+
+model = mojolearn.UNet(1, 2, (16, 32, 32), depth=2, base_channels=8, norm="instance")
+model = model.compile(loss="dice_ce", optimizer="adam", lr=1e-3)
+model = model.fit(volumes, masks, epochs=2, batch_size=2, seed=0)
+```
+
 ## Masks and labels
 
 - `one_hot(labels, classes)` turns a label map into one channel per class, the masks that a `UNet` fit with

@@ -1,6 +1,6 @@
 # Neural networks
 
-mojolearn ships neural building blocks, forward-only inference classes, small trainers, and the optimizer
+Mojolearn ships neural building blocks, forward-only inference classes, small trainers, and the optimizer
 and loss primitives they are built from. In `identical` mode (the default) all of them compute in FP32.
 The full list of names is in the [neural API reference](../api/neural.rst).
 
@@ -15,9 +15,11 @@ Each class documents the settings it supports, and refuses any other setting by 
 | Forward-only (CPU) | `SambaInference`, `MLPInference` |
 | Decode state | `TransformerState`, `Mamba1State`, `Mamba2State`, `Mamba3State` |
 | Layers | `Embedding`, `LayerNorm` |
+| Convolution, pooling and graph layers | `Conv1d`, `Conv2d`, `Conv3d`, `ConvTranspose2d`, `ConvTranspose3d`, `Upsample`, `MaxPool1d`, `MaxPool2d`, `AvgPool1d`, `AvgPool2d`, `AdaptiveAvgPool2d`, `AdaptiveMaxPool2d`, `BatchNorm1d`, `BatchNorm2d`, `Dropout2d`, `BasicBlock`, `GCNConv`, `SAGEConv`, `AFNO2D` |
+| Models | `Sequential`, `UNet`, `CNNClassifier`, `SCVI` |
 | Estimators | `MLPClassifier`, `MLPRegressor`, `RNNClassifier`, `RNNRegressor`, `LSTMClassifier`, `LSTMRegressor`, `GRUClassifier`, `GRURegressor` |
 | Trainers | `SmallMLPTrainer`, `SambaStack.train_step` |
-| Optimizers | `SGD`, `Adam`, `AdamW`, `Adagrad`, `Adamax`, `NAdam`, `RMSprop`, `Lion` |
+| Optimizers | `SGD`, `Adam`, `AdamW`, `Adagrad`, `Adamax`, `NAdam`, `RMSprop`, `Lion`, `Adafactor`, `LAMB` |
 | Schedules | `StepLR`, `ExponentialLR`, `OneCycleLR` |
 | Functions | `cross_entropy`, `clip_grad_norm_`, `layer_norm_forward`, `layer_norm_backward` |
 
@@ -187,6 +189,25 @@ and updates in one call. `cross_entropy` takes `(N, V)` float32 logits and `(N,)
 `SmallMLPTrainer` is a complete trainer for a fixed 8 -> 16 -> 3 ReLU network with mean cross-entropy
 and AdamW. It saves and restores its whole state, and `data_schedule` (a JSON object you write) is stored
 with the step counter so you can resume on the right batch.
+
+## Volumes, upsampling and Fourier layers
+
+`Conv3d`, `ConvTranspose2d`, `ConvTranspose3d`, `Upsample` and `AFNO2D` are layers for a `Sequential`
+model, added with `model.add(...)`. The convolutions follow PyTorch's `nn.Conv3d` and
+`nn.ConvTranspose2d`/`3d`, `Upsample` follows `nn.Upsample`, and `AFNO2D` is FourCastNet's adaptive
+Fourier neural operator block over `(height, width, hidden_size)` samples.
+
+```python
+model = mojolearn.Sequential(input_shape=(1, 4, 4, 4))
+model = model.add(mojolearn.Conv3d(1, 4, 3, padding=1)).add("relu").add("flatten").add("linear", 1)
+
+afno = mojolearn.Sequential(input_shape=(8, 8, 16))
+afno = afno.add(mojolearn.AFNO2D(16, num_blocks=4)).add("flatten").add("linear", 1)
+```
+
+`UNet` builds a 2-D or 3-D U-Net segmentation model as a `Sequential`, trained with the Dice losses
+(`compile(loss="dice")` or `loss="dice_ce"`); see [Medical images](medical_images.md). `SCVI` is the
+scVI model of single-cell counts; see [Single-cell analysis](single_cell.md).
 
 ## Sequence estimators
 
