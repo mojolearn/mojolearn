@@ -1,12 +1,17 @@
 # Sphinx configuration for docs.mojolearn.org. Built against the installed mojolearn
 # release (pip install mojolearn==<version>), so the API reference is what users install.
 # cpu-route: documentation build tooling, never imported by the mojolearn runtime.
+import re
+
 import mojolearn
 
 project = "mojolearn"
 author = "Andrew Hendel"
 copyright = "2026, Andrew Hendel"
-release = mojolearn.__version__
+# The documented release. A local build's wheel (tools/publish_sites.sh --dry-run --wheel-dir) carries a
+# development or local version such as 0.9.0.dev0+1a2b3c4d5e; the pages name the release it becomes, with the
+# `.dev` and `+local` parts dropped.
+release = re.sub(r"(\.dev[0-9]*)?(\+.*)?$", "", mojolearn.__version__)
 version = release
 
 
@@ -70,11 +75,7 @@ extensions = [
     "sphinx_sitemap",
 ]
 source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
-exclude_patterns = ["_build", "_site", "site_root", "tools", "README.md",
-                    # med-image-io-1 (2026-11-28): its example trains UNet with the dice losses, which are in
-                    # api_exclude.txt until their release verification; remove this line and add the page to
-                    # user_guide/index.md when UNet and Sequential.compile:loss=dice/dice_ce leave that file
-                    "user_guide/medical_images.md"]
+exclude_patterns = ["_build", "_site", "site_root", "tools", "README.md"]
 templates_path = ["_templates"]
 myst_enable_extensions = ["colon_fence", "deflist"]
 myst_heading_anchors = 3
