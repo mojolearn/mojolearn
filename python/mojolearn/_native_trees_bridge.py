@@ -422,6 +422,14 @@ def device_vendor_used(self):
     return entry(self, "trees_device_vendor_used", (), context)
 
 
+def gbdt_adapter_numeric_mode_used(self):
+    """The numeric mode this estimator runs in: ``'identical'`` or
+    ``'fast'``, the tier of the compiled gradient-boosting binary its
+    operations run on, not the argument it was given."""
+    entry, context = connect()
+    return entry(self, "trees_gbdt_adapter_numeric_mode_used", (), context)
+
+
 def bindings(name=None):
     """The connected tree binding tables by numeric mode (for the archive
     owner's loaders), or None without the compiled owner. With `name`, the
