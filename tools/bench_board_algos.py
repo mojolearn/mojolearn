@@ -3571,9 +3571,6 @@ def _configure_neural_ab(path, lane):
         os.environ.pop(name, None)
     os.environ.update(environment)
     os.environ["MOJOLEARN_NUMERIC_MODE"] = "identical"
-    # Complete model construction/preparation stays inside the existing whole
-    # operation clock. No dataset size, intrinsic cap or dataset source changes.
-    os.environ["MOJOLEARN_BENCH_WHOLE_OPERATION"] = "1"
     if os.environ.get("MOJOLEARN_ALGOS_SMOKE_ROWS"):
         raise ValueError("neural A/B recipe refuses inherited smoke-row caps")
     _NEURAL_AB_ORIGINAL_LANES[lane] = descriptor
@@ -7761,7 +7758,7 @@ def _aft_capture_worker(args, B, D, rec, runner):
                            "applied_lane_subsets": {} if full else dict(LANES[args.lane]["sub"]),
                            "tree_shap_background_rows": settings.get("tree_shap", {}).get("background_rows")},
         "pre_clock_fit": bool((runner.info or {}).get("pre_clock_fit")),
-        "whole_operation_requested": os.environ.get("MOJOLEARN_BENCH_WHOLE_OPERATION") == "1",
+        "whole_operation_requested": True,     # the only clock since 2026-11-30 (whole operation)
         "resource_policy": {"cpu_libraries": "unrestricted on dedicated Apple",
                             "cpu_count": os.cpu_count(), "effective_pools": pools,
                             "thread_environment": {key: os.environ.get(key) for key in ctd.THREAD_ENV}},
@@ -7851,31 +7848,31 @@ def worker(args):
             r = int(parts[1])
             try:
                 mem.start()
-                whole_start = time.perf_counter()
-                whole_requested = os.environ.get("MOJOLEARN_BENCH_WHOLE_OPERATION") == "1"
-                if whole_requested:
-                    # Recreate per operation so constructor-side fit/preparation
-                    # (notably kNN/KDE) is included, on every scored arm equally.
-                    # Release the previous fitted device model before allocating
-                    # its replacement, avoiding a transient double allocation.
-                    runner = None
-                    runner = build(args.lane, args.arm, D)
-                    runner.sync_for_receipt()
-                preparation_ms = (time.perf_counter() - whole_start) * 1000.0
                 # COMPILE-IN-CLOCK (Andrew 2026-10-14): torch.compile counters read around each
                 # scored call, outside its clock (tools/bench_board_compile_guard.py)
                 c0 = COMPILE.read()
-                # HOST USAGE (lane fx-harness, 2026-11-18): getrusage just outside each scored call's clock (system
+                # ONE-CALL call profile runs only (no-op otherwise; tools/bench_board_calls.py range_open_one):
+                # the window around this first scored operation of the forced phase, opened before its clock
+                one = r > 0 and small.range_open_one("fit")
+                # HOST USAGE (lane fx-harness, 2026-11-18): getrusage just outside each scored clock (system
                 # time, user time, minor and major faults); a call whose system time is above half its wall is a
                 # host stall (tools/numa_place.py summarize; tools/paper_compare.py HOST-STALL)
-                runner.prepare()                    # untimed harness setup (Runner.prepare)
-                # ONE-CALL call profile runs only (no-op otherwise; tools/bench_board_calls.py range_open_one):
-                # the window around this first scored call of the forced phase, opened before its clock
-                one = r > 0 and small.range_open_one("fit")
                 u0 = numa.usage()
+                # WHOLE OPERATION IN THE CLOCK, the only clock (orchestrator decision 2026-11-30, from Andrew's "every
+                # row is one call, end to end"; was MOJOLEARN_BENCH_WHOLE_OPERATION=1, default off, with
+                # Runner.prepare untimed): every round, on every arm, the fit cell's clock holds the construction,
+                # Runner.prepare and the fit. The previous fitted device model is released before its replacement
+                # is allocated (no transient double allocation). Stored cells keep their recorded scope.
+                whole_start = time.perf_counter()
+                runner = None
+                runner = build(args.lane, args.arm, D)
+                runner.sync_for_receipt()
+                preparation_ms = (time.perf_counter() - whole_start) * 1000.0
+                runner.prepare()
                 t0 = time.perf_counter()
                 runner.fit()
-                ms = (time.perf_counter() - t0) * 1000.0
+                call_ms = (time.perf_counter() - t0) * 1000.0
+                ms = (time.perf_counter() - whole_start) * 1000.0
                 if one:
                     small.range_close()
                 u1 = numa.usage()
@@ -7990,7 +7987,7 @@ def worker(args):
                  "upload_separate_infer": upload_sep_infer, "compile": compile_rec, "iterations": iterations,
                  "loop": loop,
                  "operation": {"ms": operation_ms, "preparation_ms": preparation_ms,
-                               "scope": "prepare-fit-consume" if whole_requested else "call-consume",
+                               "scope": "prepare-fit-consume", "call_ms": call_ms,
                                "dataset_load_included": False,
                                "fresh_process": False, "startup_probe_preparation_excluded": True}})
         elif parts[0] == "save":

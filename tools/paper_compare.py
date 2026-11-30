@@ -110,6 +110,14 @@ FLAGS (per recipe; a recipe can carry several)
                  the first-touch page faults (lane fx-metrics-ranking 2026-11-19: metric-coverage-error istella,
                  byte-identical path and hash, prior median of 20 calls 9.83 ms with calls of 8.06..15.97 ms, new
                  one call 16.27 ms, read as a 1.65x regression)
+  ROW-CHANGED    the paper race was replaced by a different row of the same model (CHANGED_ROWS, 2026-11-30: the
+                 per-token decode rows became one-call decode rows *-decode-n). The recipe is timed under the new id;
+                 the stored 0.8.55 time and stored opponents are the old row: shown, with no ratio against them and
+                 no NOW-WINS / NOW-LOSES. REGRESSION / FASTER come only from a baseline cell of the new row
+  CLOCK-CHANGED  the new time is the whole operation (construction and preparation inside the clock, the only clock
+                 since 2026-11-30) and the baseline cell recorded a part-only clock (operation scope `call-consume`,
+                 or no scope: a cell from before): the ratio is shown and REGRESSION / FASTER are replaced by it
+                 (clock_changed_replaced; shown, not counted)
 With more --prior-board versions (the default job times one, 0.8.55: Andrew, 2026-11-16; an explicit extra prior or
 last release gets one each), each other version gets a column (ms, new / prior); the last one is the prior release:
   REGRESSION-VS-PRIOR / FASTER-VS-PRIOR   new / prior median ms above 1.10 / below 0.90
@@ -168,6 +176,49 @@ ANON = (("ANONLIB", "MOJOLEARN"), ("Anonlib", "Mojolearn"), ("anonlib", "mojolea
 # Statuses with no usable time. "not-scored" keeps its time: the scorer failed, the clock did not.
 NO_TIME = re.compile(r"^(REFUSED|FAILED|UNKNOWN|ERROR|TIMEOUT|SKIPPED|CRASHED)", re.I)
 SMOKE_SHAPE = "small"
+
+#: CHANGED ROWS (orchestrator decision, 2026-11-30, from Andrew's "every row is one call, end to end"): a paper race
+#: whose measurement was replaced by a different row of the same model. old race id -> (new race id, why). The recipe
+#: is planned, timed and found under the NEW id (changed_recipes); every stored cell of the OLD row (the 0.8.55
+#: record's time, its stored opponents, a stored baseline or best-ever cell under the old key) is a different row, so
+#: it never makes REGRESSION / FASTER / NOW-WINS / NOW-LOSES: the row carries ROW-CHANGED, the stored time is shown.
+_PER_TOKEN = ("the stored row timed one step() call per token from Python (a loop of tiny calls, never a board row); "
+              "the new row times one decode(x) call for all L tokens (bench_board_neural.ONE_CALL_DECODE)")
+CHANGED_ROWS = {
+    "neural/%s-decode/%s/shape=full" % (m, ds): ("neural/%s-decode-n/%s/shape=full" % (m, ds), _PER_TOKEN)
+    for m, ds in (("transformer", "gaussian"), ("mamba1", "gaussian"), ("mamba2", "gaussian"),
+                  ("mamba3", "gaussian"), ("samba", "bytes"))}
+
+
+def live_race_id(rid):
+    """The race id a paper race is planned and found under now (CHANGED_ROWS), else the id itself."""
+    return CHANGED_ROWS[rid][0] if rid in CHANGED_ROWS else rid
+
+
+def changed_recipes(doc):
+    """The recipes document with every CHANGED_ROWS race moved to its new id (race_ids, and each recipe's race_id,
+    lane and key; `changed_from` keeps the old id). The input document is not modified."""
+    if not any(rid in CHANGED_ROWS for rid in doc.get("race_ids") or ()):
+        return doc
+    out = dict(doc, race_ids=[live_race_id(rid) for rid in doc["race_ids"]])
+    bargs = doc.get("bench_board_args")
+    if isinstance(bargs, dict) and bargs.get("lanes") is not None:
+        lanes = list(bargs["lanes"])
+        for rid in doc["race_ids"]:
+            if rid in CHANGED_ROWS:
+                new_lane = live_race_id(rid).split("/")[1]
+                if new_lane not in lanes:
+                    lanes.append(new_lane)
+        out["bench_board_args"] = dict(bargs, lanes=lanes)
+    recipes = []
+    for r in doc.get("recipes") or ():
+        if r.get("race_id") in CHANGED_ROWS:
+            new = live_race_id(r["race_id"])
+            r = dict(r, race_id=new, lane=new.split("/")[1], changed_from=r["race_id"],
+                     key=recipe_key(new, r.get("phase"), r.get("arm"), r.get("batch")))
+        recipes.append(r)
+    out["recipes"] = recipes
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -575,7 +626,9 @@ def smoke_id(rid, smoke_rows):
 
 
 def plan_ids(doc, planner):
-    """(full ids planned, smoke ids planned, {race id: why not planned})."""
+    """(full ids planned, smoke ids planned, {race id: why not planned}). A CHANGED_ROWS race is planned under its
+    new id."""
+    doc = changed_recipes(doc)
     b = doc["bench_board_args"]
     vendor = b["vendor"]
     modes = planner.modes_for(vendor, b.get("modes"))
@@ -621,7 +674,7 @@ def plan_ids(doc, planner):
 
 
 def cmd_ids(args):
-    doc = load_json(args.recipes)
+    doc = changed_recipes(load_json(args.recipes))     # CHANGED_ROWS: the new ids and lanes
     planner = load_planner(args.planner)
     full, smoke, missing = plan_ids(doc, planner)
     os.makedirs(args.out_dir, exist_ok=True)
@@ -872,6 +925,14 @@ def compare_one(rec, races, not_run_why, hw_diff, base=None, same_host_opponents
                                       or "the new cell recorded no reason (its scorer did not record it)")
     row["ratio"] = None
     row["ratio_vs_ref"] = row["new_ms"] / row["ref_ms"] if new_t and row["ref_ms"] else None   # shown, never a flag
+    changed = rec.get("changed_from")
+    if changed:
+        # CHANGED_ROWS: the stored 0.8.55 time and opponents are the OLD row, a different measurement: shown, no
+        # ratio against them and never a time flag (REGRESSION / FASTER come only from a baseline cell of the new row)
+        row["changed_from"] = changed
+        row["changed_why"] = CHANGED_ROWS.get(changed, (None, ""))[1]
+        row["ratio_vs_ref"] = None
+        row["flags"].append("ROW-CHANGED")
     old_t = row["old_ms"] is not None
     if base is None:
         row["flags"].append("NOT-COMPARED")
@@ -905,7 +966,7 @@ def compare_one(rec, races, not_run_why, hw_diff, base=None, same_host_opponents
     # ratio is shown; NOW-WINS / NOW-LOSES only when the stored opponent ran on this box (never across hosts).
     opps = []
     for o in rec["opponents"]:
-        mine = same_clock_ms(o, cell, rec["phase"]) if new_t else None
+        mine = same_clock_ms(o, cell, rec["phase"]) if new_t and not changed else None
         ratio_new = mine / o["opponent_ms"] if number(mine) and number(o.get("opponent_ms")) and o["opponent_ms"] \
             else None
         opps.append(dict(o, ours_ms_new=mine, ratio_new=ratio_new))
@@ -1283,7 +1344,9 @@ def compare(doc, boards, not_run_why=None, prior_boards=None, reference=None, re
     OWN EARLIER BUILT WHEELS timed in the same job on the same box (paper_compare_job.sh PC_PRIOR_WHEELS; lane
     fx-same-pod-prior, Andrew 2026-11-19: a speed verdict compares two wheels timed on the same host in the same job).
     REGRESSION / FASTER / SAME then come from that pair only, under the same same-box refusal; a STORED_BASELINE given
-    with it is a screen column (its ratio shown, never a flag, no BOX-STATE)."""
+    with it is a screen column (its ratio shown, never a flag, no BOX-STATE).
+    CHANGED_ROWS: a changed paper race is compared under its new id (changed_recipes) and flagged ROW-CHANGED."""
+    doc = changed_recipes(doc)
     races, gpus, versions = merge_boards(boards)
     candidate = board_candidate(boards)
     paper_gpu = doc["source"].get("gpu")

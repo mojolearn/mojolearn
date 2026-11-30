@@ -1937,24 +1937,24 @@ def worker(args):
             r = int(parts[1])
             try:
                 mem.start()
+                # WHOLE OPERATION IN THE CLOCK, the only clock (orchestrator decision 2026-11-30, from Andrew's "every
+                # row is one call, end to end"; was MOJOLEARN_BENCH_WHOLE_OPERATION=1, default off): every round, on
+                # every arm, constructs the estimator, fits it and consumes its outputs inside the scored clock. The
+                # previous fitted device model is released before its replacement is allocated (no transient double
+                # allocation). Stored cells keep their recorded scope (`call-consume` = the part-only clock before).
                 whole_start = time.perf_counter()
-                whole_requested = os.environ.get("MOJOLEARN_BENCH_WHOLE_OPERATION") == "1"
-                if whole_requested:
-                    # Recreate per operation so constructor-side fit/preparation
-                    # (notably kNN/KDE) is included, on every scored arm equally.
-                    # Release the previous fitted device model before allocating
-                    # its replacement, avoiding a transient double allocation.
-                    runner = None
-                    runner = build(args.lane, args.arm, lane_arrays(args.lane, B, rec), rec)
-                    runner.sync()
+                runner = None
+                runner = build(args.lane, args.arm, lane_arrays(args.lane, B, rec), rec)
+                runner.sync()
                 preparation_ms = (time.perf_counter() - whole_start) * 1000.0
                 t0 = time.perf_counter()
                 runner.call()
                 runner.sync()
-                ms = (time.perf_counter() - t0) * 1000.0
+                call_ms = (time.perf_counter() - t0) * 1000.0
                 last = runner.outputs()
                 runner.sync()
                 operation_ms = (time.perf_counter() - whole_start) * 1000.0
+                ms = operation_ms
                 # forced profile runs only (a board makes one call): the rest of the run's calls, after the first
                 # call's outputs were taken (the hash, the saved outputs and the receipt are the first call's).
                 n_calls = small.calls_for(ms, (runner.info or {}).get("library") == "mojolearn", "fit") if r > 0 else 1
@@ -1994,7 +1994,7 @@ def worker(args):
                  "iterations": fitted_readback["iterations"], "classical_route": route,
                  "fitted_parameters": fitted_readback["parameters"], "loop": loop,
                  "operation": {"ms": operation_ms, "preparation_ms": preparation_ms,
-                               "scope": "prepare-fit-consume" if whole_requested else "call-consume",
+                               "scope": "prepare-fit-consume", "call_ms": call_ms,
                                "dataset_load_included": False,
                                "fresh_process": False, "startup_probe_preparation_excluded": True}})
         elif parts[0] == "save":

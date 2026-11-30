@@ -4683,9 +4683,9 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
         try:
             with (fit_context(arm.name, 0) if fit_context is not None
                   else contextlib.nullcontext()):
+                t0 = time.perf_counter()
                 if operation_prepare is not None:
                     operation_prepare(arm, data)
-                t0 = time.perf_counter()
                 model = arm.make()
                 arm.fit(model, arm.data or data)
                 arm.sync()
@@ -4723,14 +4723,16 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
             try:
                 with (fit_context(arm.name, r) if fit_context is not None
                       else contextlib.nullcontext()):
-                    operation_start = time.perf_counter() if operation_capture else None
-                    if operation_prepare is not None:
-                        operation_prepare(arm, data)
                     # ONE-CALL call profile runs only (no-op otherwise; tools/bench_board_calls.py
                     # range_open_one): the window around this first scored fit, opened before its clock
                     one = arm.library == "mojolearn" and small.range_open_one("fit")
                     try:
+                        # WHOLE OPERATION IN THE CLOCK (orchestrator decision 2026-11-30, "every row is one call, end
+                        # to end"): the operation's input preparation (operation_prepare) is inside the scored clock
                         t0 = time.perf_counter()
+                        operation_start = t0 if operation_capture else None
+                        if operation_prepare is not None:
+                            operation_prepare(arm, data)
                         model = arm.make()
                         arm.fit(model, arm.data or data)
                         arm.sync()
@@ -4759,7 +4761,7 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
                     print("FSPEED-OPERATION " + json.dumps({
                         "lane": lane, "arm": arm.name, "round": r, "status": "CAPTURED",
                         "ms": (operation_end - operation_start) * 1000.0,
-                        "prepare_ms": (t0 - operation_start) * 1000.0,
+                        "prepare_in_fit_clock": True,      # operation_prepare is inside the fit clock since 2026-11-30
                         "fit_ms": ms, "consumed_output_hashes": hashes,
                     }, sort_keys=True), flush=True)
                 for _, _, vec in triples:
@@ -4775,9 +4777,9 @@ def run(lane, arms, data, n_rounds, size, dev=None, *, rotate_order=False,
             small.range_open(n_calls, "fit")           # attribution profile runs only (no-op otherwise)
             try:
                 for _ in range(1, n_calls):
+                    t0 = time.perf_counter()
                     if operation_prepare is not None:
                         operation_prepare(arm, data)
-                    t0 = time.perf_counter()
                     model = arm.make()
                     arm.fit(model, arm.data or data)
                     arm.sync()

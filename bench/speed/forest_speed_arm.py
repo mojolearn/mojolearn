@@ -1032,10 +1032,12 @@ def run_inference(lane, arms, models, data, n_rounds, large_rows, deadline):
                     live.remove(name)
                     continue
                 try:
+                    # WHOLE OPERATION IN THE CLOCK (orchestrator decision 2026-11-30, "every row is one call, end to
+                    # end"): the predictions' conversion to the host vector (post) is inside the scored clock
                     t0 = time.perf_counter()
                     raw = call(x)
-                    ms = (time.perf_counter() - t0) * 1000.0
                     vec = post(raw)
+                    ms = (time.perf_counter() - t0) * 1000.0
                     # forced profile runs only: the rest of the run's calls (none on a board); the hash, the accuracy and the receipt
                     # are the first call's output (same bits every call)
                     calls = [ms]
