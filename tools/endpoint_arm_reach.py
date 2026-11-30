@@ -70,6 +70,7 @@ REVIEW_FIELDS = ("arm", "lane", "side", "symbol", "endpoints", "evidence")
 GENERIC_CLASSES = ROOT / "tools" / "identity_lanes" / "generic_class_arms.tsv"
 GENERIC_CLASS_FIELDS = ("lane", "class", "side", "arm", "why")
 GENERIC_NA = ROOT / "tools" / "identity_lanes" / "generic_fixture_na.tsv"
+OUTSIDE = ROOT / "tools" / "identity_lanes" / "endpoint_outside_census.tsv"
 GENERIC_NA_PREFIX = "n/a:generic-fixture"
 
 #: Lanes that walk the public registry by name (tools/identity_lanes/generic.py, checks_generic.py): the source map
@@ -309,6 +310,34 @@ def generic_na_from_json(directory):
     return {pair: why for pair, why in na.items() if pair not in ran}
 
 
+def read_outside(path, arms):
+    """Public names outside the census (endpoint_outside_census.tsv): ({decision kind: [name]}, problems). A
+    `lane:<lane>` row must name a lane some arm names; `open` rows are listed and fail --check."""
+    kinds, problems = defaultdict(list), []
+    if not path.exists():
+        return kinds, problems
+    armed = {lane for arm in arms.values() for lane in arm["lanes"]}
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        cols = line.split("\t")
+        if len(cols) != 3 or not cols[2].strip():
+            problems.append(f"{path.name}:{n}: expected name, decision, reason")
+            continue
+        name, decision = cols[0], cols[1]
+        if decision.startswith("lane:"):
+            if decision[len("lane:"):] not in armed:
+                problems.append(f"{path.name}:{n}: {name}: no arm names lane {decision[len('lane:'):]}")
+            kinds["lane"].append(name)
+        elif decision in ("scoped", "open"):
+            kinds[decision].append(name)
+            if decision == "open":
+                problems.append(f"{path.name}:{n}: {name} is open: {cols[2]}")
+        else:
+            problems.append(f"{path.name}:{n}: decision {decision!r}, expected lane:<lane>, scoped or open")
+    return kinds, problems
+
+
 def write_generic_na(path, pairs, source):
     head = ["# (lane, class) pairs whose generic lane runs nothing of the class; see tools/endpoint_arm_reach.py. "
             "TAB separated: lane, class, reason."]
@@ -395,6 +424,8 @@ def main():
     declared, stale_classes = read_generic_classes(root / GENERIC_CLASSES.relative_to(ROOT), arms,
                                                    coverage_sabotage.arm_sides)
     stale += stale_classes
+    outside, outside_problems = read_outside(root / OUTSIDE.relative_to(ROOT), arms)
+    stale += outside_problems
     na_path = root / GENERIC_NA.relative_to(ROOT)
     generic_na, bad_na = read_generic_na(na_path)
     stale += bad_na
@@ -529,6 +560,8 @@ def main():
     out = [f"endpoints {len(rows)}: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())),
            f"arms {len(arms)}; arms no named lane's map (or review row) reaches: {len(unreached)}",
            f"table rows that no longer hold (review, generic class, generic n/a): {len(stale)}"]
+    out.append("public names outside the census (endpoint_outside_census.tsv): "
+               + ", ".join(f"{k} {len(v)}" for k, v in sorted(outside.items())))
     out.append("endpoint sides whose every reaching arm is a review row (an attestation, not a patch in the lane's "
                "own source map): " + ", ".join(f"{k} {len(v)}" for k, v in sorted(on_review.items())))
     for key in sorted(lists):
@@ -542,7 +575,7 @@ def main():
     out.append(f"\n## stale_review_rows ({len(stale)})")
     out.extend(stale)
     (args.out / "summary.txt").write_text("\n".join(out) + "\n")
-    print("\n".join(out[:4]))
+    print("\n".join(out[:5]))
     if args.check:
         failures = [f"{k}: {item}" for k in sorted(lists) for item in lists[k]] + [f"stale table row: {s}" for s in stale]
         if failures:

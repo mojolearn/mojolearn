@@ -1,0 +1,13 @@
+diff --git a/bindings/cross_vendor_native_door.mojo b/bindings/cross_vendor_native_door.mojo
+index b76b081ce2..72810cabe1 100644
+--- a/bindings/cross_vendor_native_door.mojo
++++ b/bindings/cross_vendor_native_door.mojo
+@@ -225,7 +225,7 @@ def cross_vendor_state_hash(state: PythonObject) raises -> PythonObject:
+     read in place under one read-only buffer export."""
+     cv_state(state)
+     var hasher = Sha256()
+-    for key in [String("parameters"), String("m"), String("v"), String("flags")]:  # small-loop(four state keys): one digest update per named state field
++    for key in [String("parameters"), String("v"), String("m"), String("flags")]:  # SABOTAGE post090-cross-vendor-state-hash: m and v hashed in the other order
+         var view = cross_vendor_bytes(state[key])
+         var pin = AdmittedBorrowedBuffer(view)
+         try:

@@ -170,7 +170,12 @@ def _(ml, X, yc, yr, Xh=None):
     resumed = np.frombuffer(cv.ordered_fold(raw[2:], prefix=prefix), dtype=np.float32)
     _same_bytes("ordered_fold(all)", whole, "ordered_fold(rest, prefix=first two)", resumed)
     pair = np.frombuffer(cv.fold_pair(raw[0], raw[1]), dtype=np.float32)
-    return _fit(dict(fold=d(whole), prefix=d(np.frombuffer(prefix, dtype=np.float32)), pair=d(pair)))
+    # state_hash (lane arms-all-api-2, 2026-11-30): a public cross_vendor name outside the endpoint census with no
+    # lane; SHA-256 over the four state buffers in their fixed order (bindings/cross_vendor_native_door.mojo
+    # cross_vendor_state_hash, the host image on every install). Three fixture shards and eight zero flag bytes.
+    state = cv.state_hash({"parameters": raw[0], "m": raw[1], "v": raw[2], "flags": bytes(8)})
+    return _fit(dict(fold=d(whole), prefix=d(np.frombuffer(prefix, dtype=np.float32)), pair=d(pair),
+                     state=_h(np.frombuffer(str(state).encode("ascii"), dtype=np.uint8))))
 
 
 # ---------------------------------------------------------------- the MoE block's backward pass
