@@ -44,6 +44,16 @@ The `torch` and `max` extras install the framework for the optional
 pip install "mojolearn[torch]"
 ```
 
+Two more extras install the readers of optional front-ends, which ship in every wheel:
+
+```sh
+pip install "mojolearn[anndata]"    # anndata and mudata, for the AnnData and MuData front-ends
+pip install "mojolearn[medimage]"   # nibabel and pydicom, for NIfTI and DICOM files
+```
+
+See [AnnData](user_guide/anndata.md), [MuData](user_guide/mudata.md) and
+[Medical images](user_guide/medical_images.md).
+
 ## GPU architectures in this release
 
 Device code is architecture specific. A GPU architecture the release does not carry needs a source

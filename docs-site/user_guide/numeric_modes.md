@@ -24,10 +24,18 @@ Three things to know about `identical`:
 
 ## Which kernels run
 
-On Apple GPUs, selecting `fast` requires fast kernels for the operation. On Linux
-with NVIDIA, AMD or a CPU-only install, selecting `fast` uses the identical kernels
-if the installation has no separate fast kernels. In that case, changing the
-setting runs the same arithmetic.
+`fast` runs on a GPU whose wheel carries fast kernels for the family:
+
+| Family | Apple GPUs | NVIDIA and AMD GPUs (Linux) |
+|---|---|---|
+| Trees: gradient boosting, random forests, extra trees | `fast` | `fast` |
+| Classical ML: clustering, neighbors, decomposition, linear and kernel models, SVM, Gaussian processes, mixtures, preprocessing, metrics, time series, manifold learning, linear algebra | `fast` | `fast` |
+| Neural blocks: transformer, Mamba, embedding, training primitives | `fast` | `fast` |
+| Byte language model, `CausalLM` | `fast` | `identical` only |
+
+`device="cpu"` runs `identical`. On a CPU-only Linux installation, a request for `fast` uses the
+`identical` kernels. Asking for `fast` where the family has no fast kernels raises an error that says
+so and names `numeric_mode="identical"`.
 
 ## Selecting a mode
 
@@ -70,7 +78,8 @@ print(clf.numeric_mode_used())
 ```
 
 `numeric_mode_used()` reports the mode the estimator actually ran on, read back from the binary it
-loaded rather than from the string you passed. Record it alongside results.
+loaded rather than from the string you passed, and `vendor_used()` the backend (`"metal"`, `"cuda"`,
+`"hip"` or `"cpu"`). Record them alongside results.
 
 ## Refusals
 
@@ -104,7 +113,7 @@ never changes the mode. See [Runtime and numeric modes](../api/runtime.rst).
 
 - **Report and publish in `identical`.** It is the default and the only mode whose results another
   person can reproduce on other supported hardware with the same release.
-- **On Apple GPUs, explore in `fast`**, for example during hyperparameter search, then rerun the
+- **Explore in `fast`** on a GPU, for example during hyperparameter search, then rerun the
   configuration you keep in `identical`.
 - Record `mojolearn.__version__`, `numeric_mode_used()`, `mojolearn.vendor()` and
   `mojolearn.gpu_arch()` with any result you intend to compare.
