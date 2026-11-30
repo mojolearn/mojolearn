@@ -36,7 +36,8 @@ from bindings.host_archive_lifetime_door import host_archive_finalize_c
 from bindings.classical_public_attribute_door import scaler_attribute_c
 from bindings.labels_native_entry_pack import labels_native_c
 from providers.python.preprocessing_input_pyapi_door import register_scaler_snapshot
-from bindings.admitted_input_unpack import register_admitted_buffer_pin
+from bindings.admitted_input_unpack import register_admitted_buffer_pin, AdmittedBufferPin
+from bindings.admitted_buffer_pin_owner import admitted_buffer_pin_pins
 from providers.python.linear_entry_boundary_door import register_linear_entry_owner, register_linear_entry_owner_identity, linear_entry_connect_c
 from providers.python.linear_state_boundary_door import register_linear_state_owner, register_linear_state_owner_identity
 from providers.python.device_route_boundary_door import register_device_route_owner, register_device_route_owner_identity
@@ -161,6 +162,8 @@ def build__mojolearn_runtime_classical_host() -> PythonObject:
         var published = module.finalize()
         register_native_owner_type[TreesResident](published, trees_resident_pins)
         register_native_owner_type[TreesResidentDeath](published, native_owner_no_pins)
+        # A fitted borrowed Array's pin (bindings/admitted_buffer_pin_owner.mojo): set_params admits its exporter.
+        register_native_owner_type[AdmittedBufferPin[]](published, admitted_buffer_pin_pins)
         register_linear_entry_owner_identity(published)
         register_linear_state_owner_identity(published)
         register_device_route_owner_identity(published)

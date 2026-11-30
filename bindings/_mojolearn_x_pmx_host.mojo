@@ -15,7 +15,9 @@ from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from pmx.native_host import PMX_HOST_NATIVE_TABLE
 from pmx.host import PMX_HOST_SABOTAGE
-from bindings.admitted_input_unpack import register_admitted_buffer_pin
+from bindings.admitted_input_unpack import register_admitted_buffer_pin, AdmittedBufferPin
+from bindings.admitted_buffer_pin_owner import admitted_buffer_pin_pins
+from bindings.native_owner_registry_unpack import register_native_owner_type
 from bindings.pmx_family_door import x_pmx_c
 
 
@@ -59,6 +61,9 @@ def build__mojolearn_x_pmx_host() -> PythonObject:
         m.def_function[x_pmx_native_api_v1_binding]("pmx_native_api_v1")
         m.def_function[x_pmx_host_numeric_mode_binding]("x_pmx_numeric_mode")
         m.def_function[x_pmx_host_vendor_binding]("x_pmx_vendor")
-        return m.finalize()
+        # The pin's owner inspection needs the finalized type (bindings/admitted_buffer_pin_owner.mojo); once per import.
+        var published = m.finalize()
+        register_native_owner_type[AdmittedBufferPin[]](published, admitted_buffer_pin_pins)
+        return published
     except e:
         abort(String("failed to create _mojolearn_x_pmx_host: ", e))

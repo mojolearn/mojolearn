@@ -15,7 +15,9 @@ from std.python.bindings import PythonModuleBuilder
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from bindings.x_fft_door import x_fft_prepare, x_fft_finish, x_fft_python_error, x_fft_run_elsewhere, x_fft_sht_attach
-from bindings.admitted_input_unpack import register_admitted_buffer_pin
+from bindings.admitted_input_unpack import register_admitted_buffer_pin, AdmittedBufferPin
+from bindings.admitted_buffer_pin_owner import admitted_buffer_pin_pins
+from bindings.native_owner_registry_unpack import register_native_owner_type
 from x_fft.fft_plan import fft_program_read
 from x_fft.device.fft_device import fft_run_device, x_fft_sht_lease_open, XFftShtLease
 
@@ -75,6 +77,9 @@ def build__mojolearn_x_fft() -> PythonObject:
         m.def_function[x_fft_run_binding]("x_fft_run")
         m.def_function[x_fft_numeric_mode_binding]("x_fft_numeric_mode")
         m.def_function[x_fft_vendor_binding]("x_fft_vendor")
-        return m.finalize()
+        # The pin's owner inspection needs the finalized type (bindings/admitted_buffer_pin_owner.mojo); once per import.
+        var published = m.finalize()
+        register_native_owner_type[AdmittedBufferPin[]](published, admitted_buffer_pin_pins)
+        return published
     except e:
         abort(String("failed to create _mojolearn_x_fft: ", e))
