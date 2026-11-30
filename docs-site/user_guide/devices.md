@@ -1,6 +1,6 @@
 # Devices and the CPU
 
-mojolearn runs on Apple, NVIDIA and AMD GPUs, and trains and predicts on the CPU when no GPU is
+Mojolearn runs on Apple, NVIDIA and AMD GPUs, and trains and predicts on the CPU when no GPU is
 present. It picks the backend at import and never quietly substitutes one device for another.
 
 ## Which backend runs
@@ -20,7 +20,7 @@ The backend is chosen in this order:
 
 1. On macOS, the wheel carries the Apple Metal build.
 2. On Linux, `MOJOLEARN_VENDOR` (`cuda` or `hip`) picks the backend when it is set.
-3. Otherwise mojolearn probes the machine for an NVIDIA or AMD device and its driver libraries.
+3. Otherwise Mojolearn probes the machine for an NVIDIA or AMD device and its driver libraries.
 
 `MOJOLEARN_VENDOR=cpu`, set before import, runs the CPU bindings on purpose on any platform.
 
@@ -65,7 +65,7 @@ A GPU architecture the release does not carry needs a [source build](../install.
 
 ## No CPU substitution for a GPU
 
-If the machine has a GPU that mojolearn cannot serve, or a GPU without its package, the import
+If the machine has a GPU that Mojolearn cannot serve, or a GPU without its package, the import
 raises an error that names what it looked for, what it found and the package to install. It does not
 fall back to the CPU, because a GPU machine silently computing on the host would mislabel every
 result. Install the package for the GPU at the same version as `mojolearn-core`, for example:
@@ -79,7 +79,7 @@ To compute on the CPU on such a machine anyway, set `MOJOLEARN_VENDOR=cpu` befor
 ## The CPU surface
 
 Both wheels carry CPU bindings under `mojolearn/host/`, so a machine with no GPU still imports
-mojolearn and `vendor()` answers `cpu`.
+Mojolearn and `vendor()` answers `cpu`.
 
 | Task | On a CPU-only install |
 |---|---|

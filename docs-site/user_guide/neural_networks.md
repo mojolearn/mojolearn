@@ -1,6 +1,6 @@
 # Neural networks
 
-mojolearn ships neural building blocks, forward-only inference classes, small trainers, and the optimizer
+Mojolearn ships neural building blocks, forward-only inference classes, small trainers, and the optimizer
 and loss primitives they are built from. In `identical` mode (the default) all of them compute in FP32.
 The full list of names is in the [neural API reference](../api/neural.rst).
 

@@ -1,6 +1,6 @@
 # Build your own model
 
-mojolearn trains its neural models with a native autograd engine: every forward operation is recorded,
+Mojolearn trains its neural models with a native autograd engine: every forward operation is recorded,
 and the backward pass runs the matching gradient kernels on the device, with each sum taken in a fixed
 order. Two public entry points give you the same engine. `Sequential` assembles a feed-forward model
 layer by layer and trains it with one call. `mojolearn.ops.Session` hands you the operations
@@ -134,7 +134,7 @@ step, call `zero_grad`, then `backward(loss, accumulate=True)` for each loss.
 
 ## Example: a two-expert mixture classifier
 
-This example builds a model mojolearn does not ship: two linear experts and a softmax gate that weights
+This example builds a model Mojolearn does not ship: two linear experts and a softmax gate that weights
 them per row. It is trained with a recording session, then used two ways: the soft mixture, and a hard
 route that sends the whole batch to the expert the gate prefers on average.
 
@@ -628,7 +628,7 @@ verdict  MATCH
 
 The report lists:
 
-- the install: the mojolearn version, numeric mode, vendor and device;
+- the install: the Mojolearn version, numeric mode, vendor and device;
 - the model file: its SHA-256 and its description hash, which covers the layers or operations but not
   the weights. A checkpoint and an export of the same model have the same description hash;
 - every input: its shape, dtype and digest;

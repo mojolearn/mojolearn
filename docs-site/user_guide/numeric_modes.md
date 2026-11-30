@@ -1,6 +1,6 @@
 # Numeric modes
 
-Every mojolearn computation runs under one of two numeric modes. The mode is a promise about the
+Every Mojolearn computation runs under one of two numeric modes. The mode is a promise about the
 output bits, not a different algorithm: the estimator, its hyperparameters and its API are the same in
 every mode.
 
@@ -19,8 +19,8 @@ Three things to know about `identical`:
   faster or more accurate fold order. Compare runs made with the same release.
 - It covers the supported configurations: the families, settings and devices listed in the
   [support matrix](../notes/support_matrix.md).
-- It is an FP32 guarantee about mojolearn's own arithmetic. Weights trained in another framework
-  reproduce under mojolearn's arithmetic, not that framework's.
+- It is an FP32 guarantee about Mojolearn's own arithmetic. Weights trained in another framework
+  reproduce under Mojolearn's arithmetic, not that framework's.
 
 ## Which kernels run
 
@@ -84,7 +84,7 @@ loaded rather than from the string you passed, and `vendor_used()` the backend (
 ## Refusals
 
 Asking a family for a mode it does not ship raises a `ValueError` that names the binding and the
-missing mode. mojolearn never runs a weaker mode in its place.
+missing mode. Mojolearn never runs a weaker mode in its place.
 
 An unknown mode name raises `ValueError("numeric_mode must be fast, identical or None")`.
 The verifier checks which kernels were loaded and requires identical arithmetic.
