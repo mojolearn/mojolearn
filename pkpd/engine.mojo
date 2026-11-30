@@ -486,9 +486,12 @@ def _ss_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     e.ss_mode = True
     e.ss_end = ii
     var converged = False
+    # smoke2-pharm, 2026-11-30: the previous pre-dose state is kept in v0 (unused by these propagators; was v1, which
+    # the expm propagator `_prop_to` writes its result into, so every interval compared the new state with itself
+    # and the iteration stopped after ONE interval: test_pmx_numerics steady_state_closed_form_and_iterated)
     for _ in range(opt.max_ss_iter):  # driver-loop: over the steady-state intervals of one subject
         for i in range(n):
-            ws[e.v1 + i] = ws[e.x + i]
+            ws[e.v0 + i] = ws[e.x + i]
         e.t_cur = Float32(0)
         _drop_streams_ended(e, ws, Float32(0))
         var status = _start_dose[METHOD, St](e, st, ws, dmod, db, Float32(0), amt, rate, c)
@@ -508,7 +511,7 @@ def _ss_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
         converged = True
         for i in range(n):
             var tol = pk_fma(opt.ss_rtol, pk_abs(ws[e.x + i]), opt.ss_atol)
-            if not (pk_abs(pk_s(ws[e.x + i], ws[e.v1 + i])) <= tol):
+            if not (pk_abs(pk_s(ws[e.x + i], ws[e.v0 + i])) <= tol):
                 converged = False
         if converged:
             break
