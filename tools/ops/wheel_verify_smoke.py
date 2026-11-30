@@ -5,7 +5,9 @@ from a BUILT wheel installed in a venv, run from an empty directory. NOT the ide
 nothing across vendors, records nothing and never replaces the release's one verification.
 
     wheel_verify_smoke.py imports --python PY --out DIR      every public module, one process per module
-    wheel_verify_smoke.py lanes   --python PY --out DIR      every CPU lane of verify's harness, one process per lane
+    wheel_verify_smoke.py lanes   --python PY --out DIR      every CPU lane of verify's harness, a batch of lanes per
+                                                             process, one record per lane (--lane-batch 1: one
+                                                             process per lane)
     wheel_verify_smoke.py tests   --python PY --out DIR --tests-root python/mojolearn/tests
                                                              the Python tests, one process per test file
     wheel_verify_smoke.py frames  --python PY --out DIR      the Python frames census (tools/ops/python_frames_census.py):
@@ -29,10 +31,13 @@ every lane runs BOTH sides in its one process (`--side both`, the GPU column to 
 the lane, exactly as a refused CPU part does in CPU mode; a side a lane declares it does not have (`_one_sided`,
 registry ONE_SIDED) reads N/A in its record and is never a failure. The worker count is the core allocation; every
 unit holds its own device context, so the GPU's memory is planned per unit (PARALLEL PLAN, GPU MEMORY).
-NO LANE IS HIDDEN: each lane is its own process, so no crash stops the others (there is no consecutive-crash stop
-here, unlike `verify --all`'s in python/mojolearn/_verify_all.py); after the pool every listed lane's record is read
-back, and a lane with no record for a side it should have, no cells, a REFUSED cell, or a cell whose error says
-"not run after interruption" is a failure, whatever its exit code. lanes/SIDES.tsv lists each lane's state per side.
+NO LANE IS HIDDEN: a batch of lanes shares a process (LANE BATCHES, at `batch_argv`), and every lane of a batch
+that did not finish clean (a crash, a timeout, a refusal) is run again ALONE in its own process, so no crash stops
+the others and every failure is attributed to its lane (there is no consecutive-crash stop here, unlike `verify
+--all`'s in python/mojolearn/_verify_all.py); after the pools every listed lane's record is read back, and a lane
+with no record for a side it should have, no cells, a REFUSED cell, or a cell whose error says "not run after
+interruption" is a failure, whatever its exit code. lanes/SIDES.tsv lists each lane's state per side; the step's
+`lanes rc=` line is written after the lone reruns (the batch pool's own line is `lane-batches rc=`).
 
 PARALLEL PLAN (AGENTS.md "parallelize tests and experiments by default"): every pool's units are independent
 processes run across all cores (one worker per core this process may use). The plan input is an earlier run's
@@ -558,12 +563,15 @@ class MemoryGate:
             self.cond.notify_all()
 
 
-def plan_workers(args, name, units):
+def plan_workers(args, name, units, plan_map=None):
     """(workers, plan, host MB available, note, gpu) of one pool. workers: one per core (--jobs overrides). gpu (GPU
     mode, else None): {info, budget (GPU_MEM_SHARE of the device's free MB, None without a GPU tool), default_mb (the
-    reservation of a unit with no measured device peak)}."""
+    reservation of a unit with no measured device peak)}. plan_map: plan -> the plan of these units, when the units
+    are not the plan's own (lane batches)."""
     source = plan_source(args, name)
     plan = load_plan(source) if source else {}
+    if plan_map is not None:
+        plan = plan_map(plan)
     avail = mem_available_mb()
     workers = args.jobs or cores()
     gpu = None
@@ -711,19 +719,24 @@ def crash_trace(uname, argv, out, cwd, env):
 
 
 def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), environment=None, skips=False,
-             check=None, envs=None):
+             check=None, envs=None, plan_map=None, plan_name=None, crash_traces=True, summary_name=None):
     """units: [(unit name, argv)]. Runs the parallel units across the planned workers, then `serial` ones alone.
     envs: {unit: environment} for units that run under their own environment (the adapters step: one per extra and
     side); every other unit runs under ENV.
     environment: {unit: (regex, reason)}; a failing unit whose log matches its regex is status `env`, not failed.
     skips: the units are pytest files run with -rs; a passing file whose every test was skipped is `env`.
     check: check(unit) -> None or a reason; called after a unit that exited ok, a reason turns it `failed` (the
-    lanes pool: a lane whose record is missing a side, or holds a refused or never-run cell)."""
+    lanes pool: a lane whose record is missing a side, or holds a refused or never-run cell).
+    plan_map / plan_name: the plan input of pool `plan_name` (default `name`) mapped to these units (lane batches).
+    crash_traces: rerun a crashed unit under faulthandler and gdb (False for a lane batch: its lanes are rerun alone,
+    and a crashed lane's trace is taken then).
+    summary_name: the pool's SUMMARY.txt line starts `<summary_name> rc=` (default `name`): the lane batches' line is
+    `lane-batches rc=`, and the lanes step's verdict line `lanes rc=` is written after the lone reruns."""
     environment = dict(environment or {})
     out = Path(args.out) / name
     logs = out / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    workers, plan, avail, note, gpu = plan_workers(args, name, list(units))
+    workers, plan, avail, note, gpu = plan_workers(args, plan_name or name, list(units), plan_map)
     print(f"{name}: {len(units)} unit(s), {len(serial)} serial; {note}", flush=True)
     results = {}
     skipped = {}
@@ -805,7 +818,9 @@ def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), env
     wall = time.time() - started
     crashed = [u for u in order if results[u][1] == "crash"]
     tops = {}
-    if crashed:
+    if crashed and not crash_traces:
+        tops = {u: "not traced: a lane batch; its lanes are rerun alone and traced there" for u in crashed}
+    elif crashed:
         with ThreadPoolExecutor(max_workers=max(1, min(workers, len(crashed)))) as pool:
             for u, top in zip(crashed, pool.map(lambda u: crash_trace(u, argv_of[u], args.out, cwd,
                                                                            envs.get(u, env) if envs else env), crashed)):
@@ -829,10 +844,11 @@ def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), env
     peaks = [results[u][3] for u in order if results[u][3] is not None]
     busy = sum(results[u][2] for u in order) / wall if wall > 0 else 0.0
     rc = 1 if failed or not order else 0
-    line = (f"{name} rc={rc} units={len(order)} failed={len(failed)} seconds={wall:.0f} "
+    label = summary_name or name
+    line = (f"{label} rc={rc} units={len(order)} failed={len(failed)} seconds={wall:.0f} "
             f"avg_busy_workers={busy:.1f} peak_rss_mb_max={max(peaks):.0f} {note} "
             f"results={name}/results.tsv" if peaks else
-            f"{name} rc={rc} units={len(order)} failed={len(failed)} seconds={wall:.0f} {note}")
+            f"{label} rc={rc} units={len(order)} failed={len(failed)} seconds={wall:.0f} {note}")
     if not order:
         line += " (NO UNITS: nothing ran, which is a failure)"
     summary(args.out, line)
@@ -1051,6 +1067,142 @@ def lane_argv(python, lane, jdir, gpu, vendor):
     return argv + ["--fail-on-refused", "--no-batch", "--no-rlpair"]
 
 
+#: LANE BATCHES (lane verify-speed-1, 2026-11-30). The L40S smoke of 79542eaaa0 ran 1,107 lane processes in 14,603
+#: process-seconds; their cells took 1,538. Every lane process paid about LANE_FIXED_SECONDS before and between its
+#: sides whatever it computed (x-huber: 10.2 s for 0.32 s of cells), so the pool now runs a batch of lanes per
+#: process with the harness's `--record-per-lane` (each lane's records exactly as the lane alone writes them), and
+#: reruns ALONE every lane of a batch that did not finish clean (`batch_reruns`), so a crash, a hang or a refusal is
+#: still attributed to its lane by the per-lane form. `--lane-batch 1` (SMOKE_LANE_BATCH=1) is the per-lane form.
+LANE_FIXED_SECONDS = 10.0
+#: a lane's planned seconds above which it runs alone (nlme: 96 s), so no batch carries a long lane's tail
+LANE_ALONE_SECONDS = 60.0
+#: the most lanes one process runs
+LANE_BATCH_MAX = 24
+#: memory reserved per extra lane of a batch beyond its largest member's measured peak (MB). NOT MEASURED: the
+#: batch's peak RSS lands in lanes/results.tsv, and lanes/LANE_SECONDS.tsv keeps the per-lane seconds.
+LANE_BATCH_GROWTH_MB = 256
+#: batches per worker the size aims at, so longest-first scheduling can balance the workers
+LANE_BATCHES_PER_WORKER = 4
+
+
+def batch_argv(python, lanes, jdir, gpu, vendor):
+    """One lane batch: lane_argv's command for every lane in `lanes`, in one process, one record per lane
+    (`--record-per-lane`, `{lane}` in the record paths)."""
+    argv = lane_argv(python, "{lane}", jdir, gpu, vendor)
+    argv[argv.index("--lanes") + 1] = ",".join(lanes)
+    return argv + ["--record-per-lane"]
+
+
+def lane_batch_size(args, lanes, plan, workers, avail):
+    """Lanes per process: --lane-batch when given, else the smallest of LANE_BATCH_MAX, the size that leaves
+    LANE_BATCHES_PER_WORKER batches per worker, and what a worker's share of the available memory holds at the
+    largest measured lane peak plus LANE_BATCH_GROWTH_MB per further lane."""
+    if getattr(args, "lane_batch", 0):
+        return max(1, args.lane_batch)
+    balance = -(-len(lanes) // max(1, workers * LANE_BATCHES_PER_WORKER))
+    peaks = [plan[n][1] for n in lanes if n in plan and plan[n][1]]
+    biggest = max(peaks) * MEM_MARGIN if peaks else float(MEM_PER_WORKER_MB)
+    by_memory = LANE_BATCH_MAX
+    if avail:
+        share = avail * 0.9 / max(1, workers)
+        by_memory = 1 + int(max(0.0, share - biggest) // LANE_BATCH_GROWTH_MB)
+    return max(1, min(LANE_BATCH_MAX, balance, by_memory))
+
+
+def lane_batches(lanes, families, plan, size, cap_seconds):
+    """[[lane, ...]]: the lanes in family order (a family's lanes share a process, so its bindings load once),
+    registry order within a family; a lane planned above LANE_ALONE_SECONDS alone; a batch closes at `size` lanes
+    or when its planned cell seconds would pass cap_seconds (a third of the unit timeout)."""
+    order = {n: i for i, n in enumerate(lanes)}
+    first = {}
+    for n in lanes:
+        first.setdefault(families.get(n, ""), order[n])
+    ordered = sorted(lanes, key=lambda n: (first[families.get(n, "")], order[n]))
+    batches, current, seconds = [], [], 0.0
+    for n in ordered:
+        planned = plan.get(n, (LANE_FIXED_SECONDS, None))[0]
+        if planned > LANE_ALONE_SECONDS:
+            batches.append([n])
+            continue
+        work = max(0.5, planned - LANE_FIXED_SECONDS)
+        if current and (len(current) >= size or seconds + work > cap_seconds):
+            batches.append(current)
+            current, seconds = [], 0.0
+        current.append(n)
+        seconds += work
+    if current:
+        batches.append(current)
+    return batches
+
+
+def batch_plan(batches, names):
+    """plan -> the plan of the batch units: seconds LANE_FIXED_SECONDS plus each member's planned seconds above it
+    (at least 0.5), host and device peaks the largest member's plus LANE_BATCH_GROWTH_MB per further member; a batch none of whose
+    lanes is measured is left out (unknown units start first)."""
+    def mapped(plan):
+        out = {}
+        for name, members in zip(names, batches):
+            known = [plan[n] for n in members if n in plan]
+            if not known:
+                continue
+            seconds = LANE_FIXED_SECONDS + sum(max(0.5, row[0] - LANE_FIXED_SECONDS) for row in known)
+            grow = LANE_BATCH_GROWTH_MB * (len(members) - 1)
+            peaks = [row[1] for row in known if len(row) > 1 and row[1]]
+            gpu_peaks = [row[2] for row in known if len(row) > 2 and row[2]]
+            # host and device peaks alike: the largest member's plus the growth allowance per further member
+            out[name] = (seconds, (max(peaks) + grow) if peaks else None,
+                         (max(gpu_peaks) + grow) if gpu_peaks else None)
+        return out
+    return mapped
+
+
+def batch_reruns(out, jdir, batches, names, gpu, declarations, properties):
+    """{lane: its batch check's reason, or None} to run alone after the batch pool: in every batch whose unit was not
+    `ok`, each lane whose record
+    does not read ok or n/a on every side it should have (a crash or a timeout leaves the rest of its batch without
+    records), or every lane of the batch when each one reads clean (the process failed outside the lanes' records).
+    Their records are moved aside first, so no batch record can satisfy the lone run's check."""
+    status = {}
+    try:
+        for line in (Path(out) / "lanes" / "results.tsv").read_text().splitlines()[1:]:
+            r = line.split("\t")
+            if len(r) >= 3:
+                status[r[0]] = r[2]
+    except OSError:
+        pass
+    check = lane_check(jdir, gpu, declarations, properties)
+    rerun = {}
+    for name, members in zip(names, batches):
+        if status.get(name) == "ok":
+            continue
+        reasons = {n: check(n) for n in members}
+        bad = {n: r for n, r in reasons.items() if r}
+        rerun.update(bad or {n: None for n in members})
+    aside = Path(jdir).parent / "json-batch"
+    aside.mkdir(parents=True, exist_ok=True)
+    for lane in rerun:
+        for path in lane_files(jdir, lane, gpu).values():
+            if path.exists():
+                path.replace(aside / path.name)
+    return rerun
+
+
+def write_lane_seconds(out, jdir, lanes, gpu):
+    """lanes/LANE_SECONDS.tsv (the results.tsv columns): per lane the seconds its records' run blocks took
+    (`run.seconds_total`, both sides), the per-lane view of a batched pool; peak RSS is per process, so `-`."""
+    rows = []
+    for lane in lanes:
+        total, found = 0.0, True
+        for path in lane_files(jdir, lane, gpu).values():
+            try:
+                total += float(((json.loads(Path(path).read_text()).get("run") or {}).get("seconds_total")) or 0.0)
+            except (OSError, ValueError, TypeError, AttributeError):
+                found = False
+        rows.append(f"{lane}\t0\t{'ok' if found else 'missing'}\t{total:.1f}\t-\t-\tjson/\n")
+    (Path(out) / "lanes" / "LANE_SECONDS.tsv").write_text("unit\trc\tstatus\tseconds\tpeak_rss_mb\tpeak_gpu_mb\tlog\n"
+                                                          + "".join(rows))
+
+
 def cmd_lanes(args):
     """(c) every lane of verify's own harness (mojolearn._identity_break, the byte copy `verify --all` imports and
     calls per cell), on the base fixture, one fit per cell, one process per lane. The harness's own full-column
@@ -1075,8 +1227,9 @@ def cmd_lanes(args):
     listed = probe(args.python, "import json, mojolearn as ml, mojolearn._identity_break as h; "
                    f"lanes = {{n: {{s: h.one_sided_na(n, s) or h.gpu_install_na(n, ml, s) "
                    f"for s in ('cpu', 'gpu')}} for n in h.record_lanes() if {keep}}}; "
-                   "print(json.dumps([lanes, h.PROPERTY_PARTS]))", cwd)
-    declarations, properties = json.loads(listed)
+                   "families = {n: f for f, ns in h.LANE_FRAGMENTS.items() for n in ns}; "
+                   "print(json.dumps([lanes, h.PROPERTY_PARTS, families]))", cwd)
+    declarations, properties, families = json.loads(listed)
     lanes = list(declarations)
     if not lanes:
         summary(args.out, "lanes rc=1 installed harness listed no applicable record lanes")
@@ -1092,10 +1245,52 @@ def cmd_lanes(args):
         jdir.mkdir()
     extra = {"MOJOLEARN_COMMIT": args.commit} if args.commit else {}
     units = [(lane, lane_argv(args.python, lane, jdir, gpu, vendor)) for lane in lanes]
-    rc = run_pool("lanes", units, args, cwd, child_env(extra), args.timeout,
-                  check=lane_check(jdir, gpu, declarations, properties))
-    sides_report(args.out, jdir, lanes, gpu, declarations, properties)
-    return rc
+    workers, plan, avail, _, _ = plan_workers(args, "lanes", units)
+    size = lane_batch_size(args, lanes, plan, workers, avail)
+    if size == 1:
+        # THE PER-LANE FORM: one process per lane, as before batches
+        rc = run_pool("lanes", units, args, cwd, child_env(extra), args.timeout,
+                      check=lane_check(jdir, gpu, declarations, properties))
+        sides_report(args.out, jdir, lanes, gpu, declarations, properties)
+        return rc
+    batches = lane_batches(lanes, families, plan, size, args.timeout / 3.0)
+    names = [f"batch{i:03d}-{members[0]}" + (f"+{len(members) - 1}" if len(members) > 1 else "")
+             for i, members in enumerate(batches)]
+    members_of = dict(zip(names, batches))
+    single = lane_check(jdir, gpu, declarations, properties)
+
+    def batch_check(name):
+        bad = [f"{lane}: {reason}" for lane in members_of[name] for reason in [single(lane)] if reason]
+        return "; ".join(bad) or None
+    batch_units = [(name, batch_argv(args.python, members, jdir, gpu, vendor)) for name, members in zip(names, batches)]
+    run_pool("lanes", batch_units, args, cwd, child_env(extra), args.timeout, check=batch_check,
+             plan_map=batch_plan(batches, names), crash_traces=False, summary_name="lane-batches")
+    rerun = batch_reruns(args.out, jdir, batches, names, gpu, declarations, properties)
+    summary(args.out, f"  lanes batches: up to {size} lanes a process, {len(batches)} processes for {len(lanes)} lanes "
+                      f"(--record-per-lane); {len(rerun)} lane(s) rerun alone"
+                      + (f": {', '.join(list(rerun)[:60])}" + (" ..." if len(rerun) > 60 else "") if rerun else ""))
+    if rerun:
+        alone = [(lane, lane_argv(args.python, lane, jdir, gpu, vendor)) for lane in rerun]
+        run_pool("lanes-alone", alone, args, cwd, child_env(extra), args.timeout, check=single, plan_name="lanes")
+    write_lane_seconds(args.out, jdir, lanes, gpu)
+    rows = sides_report(args.out, jdir, lanes, gpu, declarations, properties)
+    bad = sorted({lane for lane, _, state, _ in rows if state not in ("ok", "n/a")})
+    # A lane whose batch record was refused, divergent or invalid and whose lone run is clean: recorded, never
+    # hidden. Its verdict is the lone run (the per-lane form); failing only beside other lanes means it depends on
+    # what an earlier lane left in the process, a harness defect to fix. (A lane with no record after its batch
+    # crashed or timed out is not one: it never ran there.)
+    batch_only = [lane for lane, reason in rerun.items()
+                  if lane not in bad and reason and " side missing:" not in reason]
+    if batch_only:
+        summary(args.out, "  lanes BATCH-ONLY failures (clean alone; the lane depends on process state another "
+                          f"lane left): {', '.join(batch_only)}")
+    # THE STEP'S VERDICT LINE (the shell reads the first `lanes rc=`): every lane's final state, after the lone reruns
+    summary(args.out, f"lanes rc={1 if bad else 0} lanes={len(lanes)} failed={len(bad)} processes={len(batches)} "
+            f"rerun_alone={len(rerun)} results=lanes/results.tsv lanes/LANE_SECONDS.tsv lanes/SIDES.tsv")
+    if bad:
+        summary(args.out, "  lanes failed: " + ", ".join(bad[:200])
+                + (f" ... (+{len(bad) - 200}, see lanes/SIDES.tsv)" if len(bad) > 200 else ""))
+    return 1 if bad else 0
 
 
 #: the fast smoke's cases (module docstring FAST SMOKE): run by the venv's interpreter, by path
@@ -1646,6 +1841,9 @@ def main(argv=None):
                        "tools/ops/wheel_verify_smoke_plan/<pool>.gpu.tsv in GPU mode, else <pool>.tsv")
         if name == "lanes":
             p.add_argument("--commit", default="", help="MOJOLEARN_COMMIT for the harness's provenance")
+            p.add_argument("--lane-batch", type=int, default=int(os.environ.get("SMOKE_LANE_BATCH") or 0),
+                           help="lanes per process (LANE BATCHES above); 1 is one process per lane; default "
+                                "(0, SMOKE_LANE_BATCH unset) planned from the workers and the memory")
         if name == "tests":
             p.add_argument("--tests-root", required=True)
     args = ap.parse_args(argv)

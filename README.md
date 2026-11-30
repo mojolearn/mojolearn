@@ -16,7 +16,7 @@ bit for bit, not merely within a numerical tolerance.
   models, Mamba-1/2/3 state-space models and Samba attention/state-space
   hybrids train and serve under the same contract, alongside recurrent
   networks.
-- **100+ machine-learning algorithms and model components across 13 families**,
+- **100+ machine-learning algorithms and model components across 18 families**,
   from neural networks to tree ensembles and classical models.
 - **Serve models trained elsewhere.** Neural models trained in other
   frameworks can be served with identical outputs across vendors.
@@ -74,16 +74,21 @@ The table shows representative methods, with related estimator variants grouped 
 | family | algorithms and components |
 |---|---|
 | neural blocks and optimizers | transformers, Mamba-1/2/3, Samba, MLPs, RNNs, LSTMs, GRUs, mixture of experts, Adam, AdamW, SGD, RMSprop, Adagrad, Lion, Adafactor, LAMB |
-| convolutional and graph networks | convolutions, pooling, residual blocks, CNN classifiers, GCN and GraphSAGE convolutions |
+| convolutional and graph networks | 1-D, 2-D and 3-D and transposed convolutions, upsampling, pooling, residual blocks, CNN classifiers, U-Net (2-D and 3-D) with Dice losses, AFNO, GCN and GraphSAGE convolutions |
 | language models and tokenization | decoder language models, byte-level BPE tokenization |
 | boosting | symmetric-tree, depth-wise, loss-guided and ordered boosting; AdaBoost, DART |
-| trees and ensembles | decision trees, random forests, Extra Trees, isolation forests, bagging, voting, stacking |
+| trees and ensembles | decision trees, random forests, Extra Trees, isolation forests, bagging, voting, stacking, SHAP explanations, imported XGBoost and LightGBM models |
 | clustering | k-means, mini-batch and bisecting k-means, DBSCAN, HDBSCAN, agglomerative, spectral, mean shift, OPTICS, affinity propagation, Gaussian and Bayesian Gaussian mixtures |
 | neighbors, density and search | nearest neighbors, k-NN, radius neighbors, kernel density, local outlier factor, label propagation, IVF-Flat, IVF-PQ, CAGRA |
 | linear models | least squares, ridge, lasso, elastic net, logistic regression, SGD, Huber, Poisson, Gamma, Tweedie, Bayesian ridge, ARD, Lars, quantile and isotonic regression |
 | kernel methods and Gaussian processes | SVMs, kernel ridge, Gaussian process regression and classification, sparse variational GP, Nystroem, random Fourier and chi-square features |
 | decomposition and manifold | PCA, incremental and kernel PCA, truncated SVD, NMF, ICA, factor analysis, PLS, CCA, dictionary learning, sparse PCA, LDA, UMAP, t-SNE, Isomap, MDS, LLE |
 | time series | ARIMA, AutoARIMA, Holt-Winters, ETS, STL, VAR, Theta, Croston, GARCH, Prophet-style forecasting, KPSS |
+| statistics and survival | Mann-Whitney, Wilcoxon, t and Kolmogorov-Smirnov tests with permutation and Monte Carlo p-values, multiple-testing corrections, logistic-regression inference, Kaplan-Meier, log-rank tests, Cox proportional hazards, concordance, time-dependent AUC and Brier scores |
+| pharmacometrics | population nonlinear mixed-effects models (FO, FOCE, FOCEI, Laplace, SAEM), NONMEM control streams, compartment and ODE dosing simulation, visual predictive checks, NPDE |
+| single-cell and spatial omics | Scrublet, Harmony, scVI, Leiden, Louvain, PhenoGraph, PAGA, diffusion pseudotime, FlowSOM, marker genes, spatial neighbors and statistics |
+| chemistry and credit risk | Tanimoto and MinMax fingerprint similarity and kernels, weight-of-evidence binning, scorecards, stability indices |
+| signals and images | FFT (the numpy.fft names), spherical harmonic transforms, image and volume resizing, spline interpolation, resampling to a voxel spacing |
 | preprocessing, probabilistic models and resampling | scalers, encoders, imputers, discretization, feature selection, naive Bayes, discriminant analysis, bootstrap, permutation tests, Monte Carlo integration |
 | linear algebra | matrix products, Cholesky, QR, LU, eigendecomposition, SVD, least squares |
 
@@ -130,6 +135,15 @@ pip install mojolearn-amd      # Linux: mojolearn-core + AMD
 ```
 
 Both platforms also support CPU training and inference.
+
+Optional extras install the libraries of optional front-ends; none changes a numerical result:
+
+```sh
+pip install "mojolearn[verify]"     # NumPy, for the verifier's fixtures
+pip install "mojolearn[torch]"      # PyTorch and ONNX export, for run_torch
+pip install "mojolearn[anndata]"    # anndata and mudata, for the AnnData and MuData front-ends
+pip install "mojolearn[medimage]"   # nibabel and pydicom, for NIfTI and DICOM files
+```
 
 The NVIDIA wheel includes native `sm_89` kernels for Ada GPUs and `sm_80` PTX
 for NVIDIA GPUs with compute capability 8.0 or later, including A100 and H100.

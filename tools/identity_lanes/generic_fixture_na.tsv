@@ -1,0 +1,408 @@
+# The (generic lane, class) pairs whose lane runs NOTHING of the class (lane arms-all-api-2, 2026-11-30).
+# tools/endpoint_arm_reach.py reads this file: the census (tools/verification_endpoints.py) credits a class's
+# digest_, attribute, pickle, params and check endpoints to the generic lanes of its group, but a class the generic
+# fixture cannot build or fit is recorded "n/a:generic-fixture" there and none of its code runs (an n/a class that is
+# built and read unfitted has a "<class>.unfitted" part and is NOT listed: that lane does run it). The tool drops
+# these lanes from such an endpoint's lanes, so no arm on them is credited to it. Derived from the lane JSON of a
+# verify smoke (generic-* and check-generic-* parts); regenerate with
+#   python3 tools/endpoint_arm_reach.py --out DIR --lane-json <smoke>/lanes/json --write-generic-na
+# and `--check --lane-json` fails while this file and the smoke disagree. First written from
+# nvc-gpu-smoke-r8-20261130T133143Z-8a067a (wheel 79542eaaa0), before the class recipes of generic.py
+# `_generic_recipe` (this lane): the classes they fit stay listed until a smoke shows them running.
+# TAB separated: lane, class (the part label: as after `mojolearn.`), the recorded n/a reason.
+check-generic-cluster	FlowSOM	n/a:generic-fixture:ValueError:37aa1ba8dd788347
+check-generic-cluster	Harmony	n/a:generic-fixture: its fit_transform also requires batch, which check does not pass
+check-generic-cluster	SelfOrganizingMap	n/a:generic-fixture:ValueError:cc047c225c50124c
+check-generic-cluster	manifold.DiffusionMap	n/a:generic-fixture:ValueError:c7754cb9d4ee2979
+check-generic-decomp	AlternatingLeastSquares	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
+check-generic-decomp	CCA	n/a:generic-fixture:ValueError:dbe69c37da810a00
+check-generic-decomp	GaussianRandomProjection	n/a:generic-fixture:ValueError:fcd2e9aa1e2c6bf7
+check-generic-decomp	MinCovDet	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
+check-generic-decomp	PLSCanonical	n/a:generic-fixture:ValueError:dbe69c37da810a00
+check-generic-decomp	SparseCoder	n/a:generic-fixture: its constructor requires dictionary=
+check-generic-decomp	SparseRandomProjection	n/a:generic-fixture:ValueError:fcd2e9aa1e2c6bf7
+check-generic-linear	IsotonicRegression	n/a:generic-fixture:ValueError:b506d9cf60535534
+check-generic-linear	KernelDensity	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
+check-generic-neighbors	CagraIndex	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
+check-generic-neighbors	IVFPQIndex	n/a:generic-fixture: its constructor requires n_lists=
+check-generic-neighbors	IVFRaBitQIndex	n/a:generic-fixture: its constructor requires n_lists=
+check-generic-neighbors	IVFSQIndex	n/a:generic-fixture: its constructor requires n_lists=
+check-generic-neighbors	Leiden	n/a:generic-fixture:ValueError:439666defe9d70c7
+check-generic-neighbors	Louvain	n/a:generic-fixture:ValueError:439666defe9d70c7
+check-generic-neighbors	NearestNeighbors	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
+check-generic-neighbors	PAGA	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
+check-generic-neighbors	PageRank	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
+check-generic-neighbors	RadiusNeighbors	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
+check-generic-other	Cholesky	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
+check-generic-other	IVFIndex	n/a:generic-fixture: its constructor requires n_lists=
+check-generic-other	model_selection.GridSearchCV	n/a:generic-fixture: its constructor requires param_grid=
+check-generic-other	model_selection.RandomizedSearchCV	n/a:generic-fixture: its constructor requires param_distributions=
+check-generic-other	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
+check-generic-other	models.ParallelCausalLM	n/a:generic-fixture: its constructor requires plan=
+check-generic-prep	LabelBinarizer	n/a:generic-fixture:ValueError:a470000bb3affb2d
+check-generic-prep	RegressOut	n/a:generic-fixture:ValueError:131e85bfce51981d
+check-generic-prep	Scrublet	n/a:generic-fixture:ValueError:1f44a527e7253d5d
+check-generic-prep	SelectKBest	n/a:generic-fixture:ValueError:749f610e9699e844
+check-generic-sequence	Adam	n/a:generic-fixture: its constructor requires params=
+check-generic-sequence	AdamW	n/a:generic-fixture: its constructor requires params=
+check-generic-sequence	AutoARIMA	n/a:generic-fixture: its constructor requires endog=
+check-generic-sequence	CNNClassifier	n/a:generic-fixture: its constructor requires input_shape=
+check-generic-sequence	DampedETS	n/a:generic-fixture:NotImplementedError:bced67b09aeb968c
+check-generic-sequence	ETS	n/a:generic-fixture:NotImplementedError:bced67b09aeb968c
+check-generic-sequence	Embedding	n/a:generic-fixture: its constructor requires num_embeddings=
+check-generic-sequence	GARCH	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
+check-generic-sequence	GRUClassifier	n/a:generic-fixture:ValueError:b07c3373ca093a9d
+check-generic-sequence	GRURegressor	n/a:generic-fixture:ValueError:b07c3373ca093a9d
+check-generic-sequence	LSTMClassifier	n/a:generic-fixture:ValueError:b07c3373ca093a9d
+check-generic-sequence	LSTMRegressor	n/a:generic-fixture:ValueError:b07c3373ca093a9d
+check-generic-sequence	Mamba1Block	n/a:generic-fixture: its constructor requires weights=
+check-generic-sequence	Mamba2Block	n/a:generic-fixture: its constructor requires weights=
+check-generic-sequence	Mamba3Block	n/a:generic-fixture: its constructor requires weights=
+check-generic-sequence	ProphetForecaster	n/a:generic-fixture:ValueError:0b8b53db22560291
+check-generic-sequence	RNNClassifier	n/a:generic-fixture:ValueError:b07c3373ca093a9d
+check-generic-sequence	RNNRegressor	n/a:generic-fixture:ValueError:b07c3373ca093a9d
+check-generic-sequence	SGD	n/a:generic-fixture: its constructor requires params=
+check-generic-sequence	STL	n/a:generic-fixture: its constructor requires endog=
+check-generic-sequence	Sequential	n/a:generic-fixture: its fit takes no rows
+check-generic-sequence	TransformerBlock	n/a:generic-fixture: its constructor requires weights=
+check-generic-sequence	VAR	n/a:generic-fixture: its constructor requires endog=
+check-generic-trees	ExperimentalTwoLevelFeatureFreq	n/a:generic-fixture: its constructor requires sources=
+check-generic-trees	ImportedTreeModel	n/a:generic-fixture:TypeError:42c8ef732e0448ed
+check-generic-trees	KernelExplainer	n/a:generic-fixture: its constructor requires model=
+check-generic-trees	MultiOutputClassifier	n/a:generic-fixture:ValueError:ad621fe4538af4f0
+check-generic-trees	MultiOutputRegressor	n/a:generic-fixture:ValueError:b9f5fefd331ed1f3
+check-generic-trees	OrderedRMSE	n/a:generic-fixture:TypeError:81ac208a66c3cc32
+check-generic-trees	PermutationExplainer	n/a:generic-fixture: its constructor requires model=
+check-generic-trees	TreeExplainer	n/a:generic-fixture: its constructor requires model=
+generic-attrs-cluster	FlowSOM	n/a:generic-fixture: its fit raised ValueError: FlowSOM: xdim * ydim must not exceed n_samples when the codes start from rows of X (pass init='pca' or codes)
+generic-attrs-cluster	GCNConv	n/a:generic-fixture: its constructor requires in_channels=
+generic-attrs-cluster	SAGEConv	n/a:generic-fixture: its constructor requires in_channels=
+generic-attrs-cluster	SelfOrganizingMap	n/a:generic-fixture: its fit raised ValueError: SelfOrganizingMap: xdim * ydim must not exceed n_samples when the codes start from rows of X (pass init='pca' or codes)
+generic-attrs-cluster	manifold.DiffusionMap	n/a:generic-fixture: its fit raised ValueError: mojolearn DiffusionMap: with affinity='precomputed', X must be a square affinity matrix or a SciPy sparse matrix, got shape (64, 4)
+generic-attrs-decomp	CCA	n/a:generic-fixture: its fit raised ValueError: n_components == 2, while 1 <= n_components <= 1 is required
+generic-attrs-decomp	GaussianRandomProjection	n/a:generic-fixture: its fit raised ValueError: eps=0.1 and n_samples=64 lead to a target dimension of 3564 which is larger than the original space with n_features=4
+generic-attrs-decomp	PLSCanonical	n/a:generic-fixture: its fit raised ValueError: n_components == 2, while 1 <= n_components <= 1 is required
+generic-attrs-decomp	SparseCoder	n/a:generic-fixture: its constructor requires dictionary=
+generic-attrs-decomp	SparseRandomProjection	n/a:generic-fixture: its fit raised ValueError: eps=0.1 and n_samples=64 lead to a target dimension of 3564 which is larger than the original space with n_features=4
+generic-attrs-linear	IsotonicRegression	n/a:generic-fixture: its fit raised ValueError: mojolearn IsotonicRegression: X must be 1-D or of shape (n, 1)
+generic-attrs-neighbors	IVFPQIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-attrs-neighbors	IVFRaBitQIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-attrs-neighbors	IVFSQIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-attrs-neighbors	Leiden	n/a:generic-fixture: its fit raised ValueError: the adjacency matrix must be square
+generic-attrs-neighbors	Louvain	n/a:generic-fixture: its fit raised ValueError: the adjacency matrix must be square
+generic-attrs-neighbors	PAGA	n/a:generic-fixture: its fit raised ValueError: the adjacency matrix must be square
+generic-attrs-neighbors	PageRank	n/a:generic-fixture: its fit raised ValueError: the adjacency matrix must be square
+generic-attrs-other	Array	n/a:generic-fixture: its constructor requires shape=
+generic-attrs-other	BpeTokenizer	n/a:generic-fixture: its constructor raised ValueError: BpeTokenizer needs a vocabulary; mojolearn ships none. Use from_ranks_file, from_files or from_token_bytes
+generic-attrs-other	Cholesky	n/a:generic-fixture: its fit raised ValueError: mojolearn Cholesky: A must be square, got shape (64, 4)
+generic-attrs-other	DistributedIVFIndex	n/a:generic-fixture: its constructor raised TypeError: use DistributedIVFIndex.from_index(index, devices=...)
+generic-attrs-other	ExponentialSmoothing	n/a:generic-fixture: its constructor requires endog=
+generic-attrs-other	IVFIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-attrs-other	LanguageModelInference	n/a:generic-fixture: its constructor requires parameters=
+generic-attrs-other	LanguageModelTrainer	n/a:generic-fixture: its constructor requires parameters=
+generic-attrs-other	MLPInference	n/a:generic-fixture: its constructor requires weight1=
+generic-attrs-other	SambaConfig	n/a:generic-fixture: its constructor requires vocab=
+generic-attrs-other	SambaInference	n/a:generic-fixture: its constructor requires config=
+generic-attrs-other	SambaStack	n/a:generic-fixture: its constructor requires config=
+generic-attrs-other	SmallMLPTrainer	n/a:generic-fixture: its constructor requires weight1=
+generic-attrs-other	model_selection.GridSearchCV	n/a:generic-fixture: its constructor requires param_grid=
+generic-attrs-other	model_selection.LeavePGroupsOut	n/a:generic-fixture: its constructor requires n_groups=
+generic-attrs-other	model_selection.LeavePOut	n/a:generic-fixture: its constructor requires p=
+generic-attrs-other	model_selection.ParameterGrid	n/a:generic-fixture: its constructor requires param_grid=
+generic-attrs-other	model_selection.ParameterSampler	n/a:generic-fixture: its constructor requires param_distributions=
+generic-attrs-other	model_selection.PredefinedSplit	n/a:generic-fixture: its constructor requires test_fold=
+generic-attrs-other	model_selection.RandomizedSearchCV	n/a:generic-fixture: its constructor requires param_distributions=
+generic-attrs-other	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
+generic-attrs-other	models.CausalLMState	n/a:generic-fixture: its constructor requires batch_size=
+generic-attrs-other	models.Checkpoint	n/a:generic-fixture: its constructor requires files=
+generic-attrs-other	models.HFConfig	n/a:generic-fixture: its constructor requires data=
+generic-attrs-other	models.ParallelCausalLM	n/a:generic-fixture: its constructor requires plan=
+generic-attrs-other	models.SafetensorsFile	n/a:generic-fixture: its constructor requires path=
+generic-attrs-other	models.Tokenizer	n/a:generic-fixture: its constructor requires tokens=
+generic-attrs-other	tokenizer.TrainedBpeVocabulary	n/a:generic-fixture: its constructor requires tokens=
+generic-attrs-prep	MultiLabelBinarizer	n/a:generic-fixture: its fit raised ValueError: 'numpy.float32' object is not iterable
+generic-attrs-prep	RegressOut	n/a:generic-fixture: its fit raised ValueError: RegressOut needs the covariates of X's rows: pass them as y (n_samples x n_covariates)
+generic-attrs-prep	Scrublet	n/a:generic-fixture: its fit raised ValueError: mojolearn Scrublet: n_prin_comps must be in [1, min(n_samples, n_genes)] = [1, 4], got 30
+generic-attrs-prep	SelectKBest	n/a:generic-fixture: its fit raised ValueError: memoryview: a bytes-like object is required, not 'NoneType'
+generic-attrs-sequence	AFNO2D	n/a:generic-fixture: its constructor requires hidden_size=
+generic-attrs-sequence	Adafactor	n/a:generic-fixture: its constructor requires params=
+generic-attrs-sequence	Adagrad	n/a:generic-fixture: its constructor requires params=
+generic-attrs-sequence	Adam	n/a:generic-fixture: its constructor requires params=
+generic-attrs-sequence	AdamW	n/a:generic-fixture: its constructor requires params=
+generic-attrs-sequence	Adamax	n/a:generic-fixture: its constructor requires params=
+generic-attrs-sequence	AutoARIMA	n/a:generic-fixture: its constructor requires endog=
+generic-attrs-sequence	AvgPool1d	n/a:generic-fixture: its constructor requires kernel_size=
+generic-attrs-sequence	AvgPool2d	n/a:generic-fixture: its constructor requires kernel_size=
+generic-attrs-sequence	BasicBlock	n/a:generic-fixture: its constructor requires inplanes=
+generic-attrs-sequence	BatchNorm1d	n/a:generic-fixture: its constructor requires num_features=
+generic-attrs-sequence	BatchNorm2d	n/a:generic-fixture: its constructor requires num_features=
+generic-attrs-sequence	CNNClassifier	n/a:generic-fixture: its constructor requires input_shape=
+generic-attrs-sequence	Conv1d	n/a:generic-fixture: its constructor requires in_channels=
+generic-attrs-sequence	Conv2d	n/a:generic-fixture: its constructor requires in_channels=
+generic-attrs-sequence	Conv3d	n/a:generic-fixture: its constructor requires in_channels=
+generic-attrs-sequence	ConvTranspose2d	n/a:generic-fixture: its constructor requires in_channels=
+generic-attrs-sequence	ConvTranspose3d	n/a:generic-fixture: its constructor requires in_channels=
+generic-attrs-sequence	Embedding	n/a:generic-fixture: its constructor requires num_embeddings=
+generic-attrs-sequence	ExponentialLR	n/a:generic-fixture: its constructor requires base_lr=
+generic-attrs-sequence	GRUClassifier	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-attrs-sequence	GRURegressor	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-attrs-sequence	LAMB	n/a:generic-fixture: its constructor requires params=
+generic-attrs-sequence	LSTMClassifier	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-attrs-sequence	LSTMRegressor	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-attrs-sequence	LayerNorm	n/a:generic-fixture: its constructor requires normalized_shape=
+generic-attrs-sequence	Lion	n/a:generic-fixture: its constructor requires params=
+generic-attrs-sequence	Mamba1Block	n/a:generic-fixture: its constructor requires weights=
+generic-attrs-sequence	Mamba1State	n/a:generic-fixture: its constructor requires conv_window=
+generic-attrs-sequence	Mamba2Block	n/a:generic-fixture: its constructor requires weights=
+generic-attrs-sequence	Mamba2State	n/a:generic-fixture: its constructor requires conv_window=
+generic-attrs-sequence	Mamba3Block	n/a:generic-fixture: its constructor requires weights=
+generic-attrs-sequence	Mamba3State	n/a:generic-fixture: its constructor requires theta=
+generic-attrs-sequence	MaxPool1d	n/a:generic-fixture: its constructor requires kernel_size=
+generic-attrs-sequence	MaxPool2d	n/a:generic-fixture: its constructor requires kernel_size=
+generic-attrs-sequence	MoEBlock	n/a:generic-fixture: its constructor requires hidden_size=
+generic-attrs-sequence	NAdam	n/a:generic-fixture: its constructor requires params=
+generic-attrs-sequence	OneCycleLR	n/a:generic-fixture: its constructor requires max_lr=
+generic-attrs-sequence	ParallelByteLanguageModelTrainer	n/a:generic-fixture: its constructor requires state=
+generic-attrs-sequence	ParallelNeuralTrainer	n/a:generic-fixture: its constructor requires model=
+generic-attrs-sequence	RMSprop	n/a:generic-fixture: its constructor requires params=
+generic-attrs-sequence	RNNClassifier	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-attrs-sequence	RNNRegressor	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-attrs-sequence	SGD	n/a:generic-fixture: its constructor requires params=
+generic-attrs-sequence	STL	n/a:generic-fixture: its constructor requires endog=
+generic-attrs-sequence	StepLR	n/a:generic-fixture: its constructor requires base_lr=
+generic-attrs-sequence	TransformerBlock	n/a:generic-fixture: its constructor requires weights=
+generic-attrs-sequence	TransformerState	n/a:generic-fixture: its constructor requires batch_size=
+generic-attrs-sequence	Upsample	n/a:generic-fixture: its constructor raised ValueError: upsample takes either size or scale_factor
+generic-attrs-sequence	VAR	n/a:generic-fixture: its constructor requires endog=
+generic-attrs-sequence	training.ConstantLR	n/a:generic-fixture: its constructor requires peak_lr=
+generic-attrs-sequence	training.Generator	n/a:generic-fixture: its constructor requires seed=
+generic-attrs-sequence	training.WarmupCosineLR	n/a:generic-fixture: its constructor requires peak_lr=
+generic-attrs-sequence	training.WarmupLinearLR	n/a:generic-fixture: its constructor requires peak_lr=
+generic-attrs-trees	ExperimentalTwoLevelFeatureFreq	n/a:generic-fixture: its constructor requires sources=
+generic-attrs-trees	HostForest	n/a:generic-fixture: its constructor requires offsets=
+generic-attrs-trees	HostGBDT	n/a:generic-fixture: its constructor requires loss=
+generic-attrs-trees	ImportedTreeModel	n/a:generic-fixture: its constructor raised TypeError: ImportedTreeModel takes exactly one of model_file and model_str
+generic-attrs-trees	KernelExplainer	n/a:generic-fixture: its constructor requires model=
+generic-attrs-trees	MultiOutputClassifier	n/a:generic-fixture: its fit raised ValueError: y must have at least two dimensions for multi-output classification but has only one.
+generic-attrs-trees	MultiOutputRegressor	n/a:generic-fixture: its fit raised ValueError: y must have at least two dimensions for multi-output regression but has only one.
+generic-attrs-trees	PermutationExplainer	n/a:generic-fixture: its constructor requires model=
+generic-attrs-trees	TreeExplainer	n/a:generic-fixture: its constructor requires model=
+generic-digest-cluster	FlowSOM	n/a:generic-fixture: its fit raised ValueError: FlowSOM: xdim * ydim must not exceed n_samples when the codes start from rows of X (pass init='pca' or codes)
+generic-digest-cluster	SelfOrganizingMap	n/a:generic-fixture: its fit raised ValueError: SelfOrganizingMap: xdim * ydim must not exceed n_samples when the codes start from rows of X (pass init='pca' or codes)
+generic-digest-cluster	manifold.DiffusionMap	n/a:generic-fixture: its fit raised ValueError: mojolearn DiffusionMap: with affinity='precomputed', X must be a square affinity matrix or a SciPy sparse matrix, got shape (64, 4)
+generic-digest-decomp	AlternatingLeastSquares	n/a:generic-fixture: its fit requires user_items= first, not rows
+generic-digest-decomp	CCA	n/a:generic-fixture: its fit raised ValueError: n_components == 2, while 1 <= n_components <= 1 is required
+generic-digest-decomp	GaussianRandomProjection	n/a:generic-fixture: its fit raised ValueError: eps=0.1 and n_samples=64 lead to a target dimension of 3564 which is larger than the original space with n_features=4
+generic-digest-decomp	PLSCanonical	n/a:generic-fixture: its fit raised ValueError: n_components == 2, while 1 <= n_components <= 1 is required
+generic-digest-decomp	SparseCoder	n/a:generic-fixture: its constructor requires dictionary=
+generic-digest-decomp	SparseRandomProjection	n/a:generic-fixture: its fit raised ValueError: eps=0.1 and n_samples=64 lead to a target dimension of 3564 which is larger than the original space with n_features=4
+generic-digest-linear	IsotonicRegression	n/a:generic-fixture: its fit raised ValueError: mojolearn IsotonicRegression: X must be 1-D or of shape (n, 1)
+generic-digest-neighbors	IVFPQIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-digest-neighbors	IVFRaBitQIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-digest-neighbors	IVFSQIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-digest-neighbors	Leiden	n/a:generic-fixture: its fit raised ValueError: the adjacency matrix must be square
+generic-digest-neighbors	Louvain	n/a:generic-fixture: its fit raised ValueError: the adjacency matrix must be square
+generic-digest-neighbors	PAGA	n/a:generic-fixture: its fit raised ValueError: the adjacency matrix must be square
+generic-digest-neighbors	PageRank	n/a:generic-fixture: its fit raised ValueError: the adjacency matrix must be square
+generic-digest-other	Cholesky	n/a:generic-fixture: its fit raised ValueError: mojolearn Cholesky: A must be square, got shape (64, 4)
+generic-digest-other	ExponentialSmoothing	n/a:generic-fixture: its constructor requires endog=
+generic-digest-other	IVFIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-digest-other	model_selection.GridSearchCV	n/a:generic-fixture: its constructor requires param_grid=
+generic-digest-other	model_selection.RandomizedSearchCV	n/a:generic-fixture: its constructor requires param_distributions=
+generic-digest-other	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
+generic-digest-other	models.ParallelCausalLM	n/a:generic-fixture: its constructor requires plan=
+generic-digest-prep	MultiLabelBinarizer	n/a:generic-fixture: its fit raised ValueError: 'numpy.float32' object is not iterable
+generic-digest-prep	RegressOut	n/a:generic-fixture: its fit raised ValueError: RegressOut needs the covariates of X's rows: pass them as y (n_samples x n_covariates)
+generic-digest-prep	Scrublet	n/a:generic-fixture: its fit raised ValueError: mojolearn Scrublet: n_prin_comps must be in [1, min(n_samples, n_genes)] = [1, 4], got 30
+generic-digest-prep	SelectKBest	n/a:generic-fixture: its fit raised ValueError: memoryview: a bytes-like object is required, not 'NoneType'
+generic-digest-sequence	Adam	n/a:generic-fixture: its constructor requires params=
+generic-digest-sequence	AdamW	n/a:generic-fixture: its constructor requires params=
+generic-digest-sequence	AutoARIMA	n/a:generic-fixture: its constructor requires endog=
+generic-digest-sequence	CNNClassifier	n/a:generic-fixture: its constructor requires input_shape=
+generic-digest-sequence	Embedding	n/a:generic-fixture: its constructor requires num_embeddings=
+generic-digest-sequence	GRUClassifier	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-digest-sequence	GRURegressor	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-digest-sequence	LSTMClassifier	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-digest-sequence	LSTMRegressor	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-digest-sequence	Mamba1Block	n/a:generic-fixture: its constructor requires weights=
+generic-digest-sequence	Mamba2Block	n/a:generic-fixture: its constructor requires weights=
+generic-digest-sequence	Mamba3Block	n/a:generic-fixture: its constructor requires weights=
+generic-digest-sequence	ProphetForecaster	n/a:generic-fixture: its fit requires t= first, not rows
+generic-digest-sequence	RNNClassifier	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-digest-sequence	RNNRegressor	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-digest-sequence	SGD	n/a:generic-fixture: its constructor requires params=
+generic-digest-sequence	STL	n/a:generic-fixture: its constructor requires endog=
+generic-digest-sequence	Sequential	n/a:generic-fixture: its fit takes no rows
+generic-digest-sequence	TransformerBlock	n/a:generic-fixture: its constructor requires weights=
+generic-digest-sequence	VAR	n/a:generic-fixture: its constructor requires endog=
+generic-digest-trees	ExperimentalTwoLevelFeatureFreq	n/a:generic-fixture: its constructor requires sources=
+generic-digest-trees	HostForest	n/a:generic-fixture: its constructor requires offsets=
+generic-digest-trees	HostGBDT	n/a:generic-fixture: its constructor requires loss=
+generic-digest-trees	ImportedTreeModel	n/a:generic-fixture: its constructor raised TypeError: ImportedTreeModel takes exactly one of model_file and model_str
+generic-digest-trees	KernelExplainer	n/a:generic-fixture: its constructor requires model=
+generic-digest-trees	MultiOutputClassifier	n/a:generic-fixture: its fit raised ValueError: y must have at least two dimensions for multi-output classification but has only one.
+generic-digest-trees	MultiOutputRegressor	n/a:generic-fixture: its fit raised ValueError: y must have at least two dimensions for multi-output regression but has only one.
+generic-digest-trees	OrderedRMSE	n/a:generic-fixture: its fit requires X, y, permutation
+generic-digest-trees	PermutationExplainer	n/a:generic-fixture: its constructor requires model=
+generic-digest-trees	TreeExplainer	n/a:generic-fixture: its constructor requires model=
+generic-params-cluster	GCNConv	n/a:generic-fixture: its constructor requires in_channels=
+generic-params-cluster	SAGEConv	n/a:generic-fixture: its constructor requires in_channels=
+generic-params-decomp	SparseCoder	n/a:generic-fixture: its constructor requires dictionary=
+generic-params-neighbors	IVFPQIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-params-neighbors	IVFRaBitQIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-params-neighbors	IVFSQIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-params-other	IVFIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-params-other	model_selection.GridSearchCV	n/a:generic-fixture: its constructor requires param_grid=
+generic-params-other	model_selection.LeavePGroupsOut	n/a:generic-fixture: its constructor requires n_groups=
+generic-params-other	model_selection.LeavePOut	n/a:generic-fixture: its constructor requires p=
+generic-params-other	model_selection.PredefinedSplit	n/a:generic-fixture: its constructor requires test_fold=
+generic-params-other	model_selection.RandomizedSearchCV	n/a:generic-fixture: its constructor requires param_distributions=
+generic-params-sequence	Adafactor	n/a:generic-fixture: its constructor requires params=
+generic-params-sequence	Adagrad	n/a:generic-fixture: its constructor requires params=
+generic-params-sequence	Adam	n/a:generic-fixture: its constructor requires params=
+generic-params-sequence	AdamW	n/a:generic-fixture: its constructor requires params=
+generic-params-sequence	Adamax	n/a:generic-fixture: its constructor requires params=
+generic-params-sequence	AutoARIMA	n/a:generic-fixture: its constructor requires endog=
+generic-params-sequence	BatchNorm1d	n/a:generic-fixture: its constructor requires num_features=
+generic-params-sequence	BatchNorm2d	n/a:generic-fixture: its constructor requires num_features=
+generic-params-sequence	Conv1d	n/a:generic-fixture: its constructor requires in_channels=
+generic-params-sequence	Conv2d	n/a:generic-fixture: its constructor requires in_channels=
+generic-params-sequence	Embedding	n/a:generic-fixture: its constructor requires num_embeddings=
+generic-params-sequence	ExponentialLR	n/a:generic-fixture: its constructor requires base_lr=
+generic-params-sequence	LAMB	n/a:generic-fixture: its constructor requires params=
+generic-params-sequence	Lion	n/a:generic-fixture: its constructor requires params=
+generic-params-sequence	Mamba1Block	n/a:generic-fixture: its constructor requires weights=
+generic-params-sequence	Mamba2Block	n/a:generic-fixture: its constructor requires weights=
+generic-params-sequence	Mamba3Block	n/a:generic-fixture: its constructor requires weights=
+generic-params-sequence	MaxPool1d	n/a:generic-fixture: its constructor requires kernel_size=
+generic-params-sequence	MaxPool2d	n/a:generic-fixture: its constructor requires kernel_size=
+generic-params-sequence	MoEBlock	n/a:generic-fixture: its constructor requires hidden_size=
+generic-params-sequence	NAdam	n/a:generic-fixture: its constructor requires params=
+generic-params-sequence	OneCycleLR	n/a:generic-fixture: its constructor requires max_lr=
+generic-params-sequence	RMSprop	n/a:generic-fixture: its constructor requires params=
+generic-params-sequence	SGD	n/a:generic-fixture: its constructor requires params=
+generic-params-sequence	STL	n/a:generic-fixture: its constructor requires endog=
+generic-params-sequence	StepLR	n/a:generic-fixture: its constructor requires base_lr=
+generic-params-sequence	TransformerBlock	n/a:generic-fixture: its constructor requires weights=
+generic-params-sequence	VAR	n/a:generic-fixture: its constructor requires endog=
+generic-params-sequence	training.ConstantLR	n/a:generic-fixture: its constructor requires peak_lr=
+generic-params-sequence	training.WarmupCosineLR	n/a:generic-fixture: its constructor requires peak_lr=
+generic-params-sequence	training.WarmupLinearLR	n/a:generic-fixture: its constructor requires peak_lr=
+generic-params-trees	ExperimentalTwoLevelFeatureFreq	n/a:generic-fixture: its constructor requires sources=
+generic-params-trees	ImportedTreeModel	n/a:generic-fixture: its constructor raised TypeError: ImportedTreeModel takes exactly one of model_file and model_str
+generic-params-trees	KernelExplainer	n/a:generic-fixture: its constructor requires model=
+generic-params-trees	PermutationExplainer	n/a:generic-fixture: its constructor requires model=
+generic-params-trees	TreeExplainer	n/a:generic-fixture: its constructor requires model=
+generic-pickle-cluster	FlowSOM	n/a:generic-fixture: its fit raised ValueError: FlowSOM: xdim * ydim must not exceed n_samples when the codes start from rows of X (pass init='pca' or codes)
+generic-pickle-cluster	GCNConv	n/a:generic-fixture: its constructor requires in_channels=
+generic-pickle-cluster	SAGEConv	n/a:generic-fixture: its constructor requires in_channels=
+generic-pickle-cluster	SelfOrganizingMap	n/a:generic-fixture: its fit raised ValueError: SelfOrganizingMap: xdim * ydim must not exceed n_samples when the codes start from rows of X (pass init='pca' or codes)
+generic-pickle-cluster	manifold.DiffusionMap	n/a:generic-fixture: its fit raised ValueError: mojolearn DiffusionMap: with affinity='precomputed', X must be a square affinity matrix or a SciPy sparse matrix, got shape (64, 4)
+generic-pickle-decomp	CCA	n/a:generic-fixture: its fit raised ValueError: n_components == 2, while 1 <= n_components <= 1 is required
+generic-pickle-decomp	GaussianRandomProjection	n/a:generic-fixture: its fit raised ValueError: eps=0.1 and n_samples=64 lead to a target dimension of 3564 which is larger than the original space with n_features=4
+generic-pickle-decomp	PLSCanonical	n/a:generic-fixture: its fit raised ValueError: n_components == 2, while 1 <= n_components <= 1 is required
+generic-pickle-decomp	SparseCoder	n/a:generic-fixture: its constructor requires dictionary=
+generic-pickle-decomp	SparseRandomProjection	n/a:generic-fixture: its fit raised ValueError: eps=0.1 and n_samples=64 lead to a target dimension of 3564 which is larger than the original space with n_features=4
+generic-pickle-linear	IsotonicRegression	n/a:generic-fixture: its fit raised ValueError: mojolearn IsotonicRegression: X must be 1-D or of shape (n, 1)
+generic-pickle-neighbors	IVFPQIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-pickle-neighbors	IVFRaBitQIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-pickle-neighbors	IVFSQIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-pickle-neighbors	Leiden	n/a:generic-fixture: its fit raised ValueError: the adjacency matrix must be square
+generic-pickle-neighbors	Louvain	n/a:generic-fixture: its fit raised ValueError: the adjacency matrix must be square
+generic-pickle-neighbors	PAGA	n/a:generic-fixture: its fit raised ValueError: the adjacency matrix must be square
+generic-pickle-neighbors	PageRank	n/a:generic-fixture: its fit raised ValueError: the adjacency matrix must be square
+generic-pickle-other	Array	n/a:generic-fixture: its constructor requires shape=
+generic-pickle-other	BpeTokenizer	n/a:generic-fixture: its constructor raised ValueError: BpeTokenizer needs a vocabulary; mojolearn ships none. Use from_ranks_file, from_files or from_token_bytes
+generic-pickle-other	Cholesky	n/a:generic-fixture: its fit raised ValueError: mojolearn Cholesky: A must be square, got shape (64, 4)
+generic-pickle-other	DistributedIVFIndex	n/a:generic-fixture: its constructor raised TypeError: use DistributedIVFIndex.from_index(index, devices=...)
+generic-pickle-other	ExponentialSmoothing	n/a:generic-fixture: its constructor requires endog=
+generic-pickle-other	IVFIndex	n/a:generic-fixture: its constructor requires n_lists=
+generic-pickle-other	LanguageModelInference	n/a:generic-fixture: its constructor requires parameters=
+generic-pickle-other	LanguageModelTrainer	n/a:generic-fixture: its constructor requires parameters=
+generic-pickle-other	MLPInference	n/a:generic-fixture: its constructor requires weight1=
+generic-pickle-other	SambaConfig	n/a:generic-fixture: its constructor requires vocab=
+generic-pickle-other	SambaInference	n/a:generic-fixture: its constructor requires config=
+generic-pickle-other	SambaStack	n/a:generic-fixture: its constructor requires config=
+generic-pickle-other	SmallMLPTrainer	n/a:generic-fixture: its constructor requires weight1=
+generic-pickle-other	model_selection.GridSearchCV	n/a:generic-fixture: its constructor requires param_grid=
+generic-pickle-other	model_selection.LeavePGroupsOut	n/a:generic-fixture: its constructor requires n_groups=
+generic-pickle-other	model_selection.LeavePOut	n/a:generic-fixture: its constructor requires p=
+generic-pickle-other	model_selection.ParameterGrid	n/a:generic-fixture: its constructor requires param_grid=
+generic-pickle-other	model_selection.ParameterSampler	n/a:generic-fixture: its constructor requires param_distributions=
+generic-pickle-other	model_selection.PredefinedSplit	n/a:generic-fixture: its constructor requires test_fold=
+generic-pickle-other	model_selection.RandomizedSearchCV	n/a:generic-fixture: its constructor requires param_distributions=
+generic-pickle-other	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
+generic-pickle-other	models.CausalLMState	n/a:generic-fixture: its constructor requires batch_size=
+generic-pickle-other	models.Checkpoint	n/a:generic-fixture: its constructor requires files=
+generic-pickle-other	models.HFConfig	n/a:generic-fixture: its constructor requires data=
+generic-pickle-other	models.ParallelCausalLM	n/a:generic-fixture: its constructor requires plan=
+generic-pickle-other	models.SafetensorsFile	n/a:generic-fixture: its constructor requires path=
+generic-pickle-other	models.Tokenizer	n/a:generic-fixture: its constructor requires tokens=
+generic-pickle-other	tokenizer.TrainedBpeVocabulary	n/a:generic-fixture: its constructor requires tokens=
+generic-pickle-prep	MultiLabelBinarizer	n/a:generic-fixture: its fit raised ValueError: 'numpy.float32' object is not iterable
+generic-pickle-prep	RegressOut	n/a:generic-fixture: its fit raised ValueError: RegressOut needs the covariates of X's rows: pass them as y (n_samples x n_covariates)
+generic-pickle-prep	Scrublet	n/a:generic-fixture: its fit raised ValueError: mojolearn Scrublet: n_prin_comps must be in [1, min(n_samples, n_genes)] = [1, 4], got 30
+generic-pickle-prep	SelectKBest	n/a:generic-fixture: its fit raised ValueError: memoryview: a bytes-like object is required, not 'NoneType'
+generic-pickle-sequence	AFNO2D	n/a:generic-fixture: its constructor requires hidden_size=
+generic-pickle-sequence	Adafactor	n/a:generic-fixture: its constructor requires params=
+generic-pickle-sequence	Adagrad	n/a:generic-fixture: its constructor requires params=
+generic-pickle-sequence	Adam	n/a:generic-fixture: its constructor requires params=
+generic-pickle-sequence	AdamW	n/a:generic-fixture: its constructor requires params=
+generic-pickle-sequence	Adamax	n/a:generic-fixture: its constructor requires params=
+generic-pickle-sequence	AutoARIMA	n/a:generic-fixture: its constructor requires endog=
+generic-pickle-sequence	AvgPool1d	n/a:generic-fixture: its constructor requires kernel_size=
+generic-pickle-sequence	AvgPool2d	n/a:generic-fixture: its constructor requires kernel_size=
+generic-pickle-sequence	BasicBlock	n/a:generic-fixture: its constructor requires inplanes=
+generic-pickle-sequence	BatchNorm1d	n/a:generic-fixture: its constructor requires num_features=
+generic-pickle-sequence	BatchNorm2d	n/a:generic-fixture: its constructor requires num_features=
+generic-pickle-sequence	CNNClassifier	n/a:generic-fixture: its constructor requires input_shape=
+generic-pickle-sequence	Conv1d	n/a:generic-fixture: its constructor requires in_channels=
+generic-pickle-sequence	Conv2d	n/a:generic-fixture: its constructor requires in_channels=
+generic-pickle-sequence	Conv3d	n/a:generic-fixture: its constructor requires in_channels=
+generic-pickle-sequence	ConvTranspose2d	n/a:generic-fixture: its constructor requires in_channels=
+generic-pickle-sequence	ConvTranspose3d	n/a:generic-fixture: its constructor requires in_channels=
+generic-pickle-sequence	Embedding	n/a:generic-fixture: its constructor requires num_embeddings=
+generic-pickle-sequence	ExponentialLR	n/a:generic-fixture: its constructor requires base_lr=
+generic-pickle-sequence	GRUClassifier	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-pickle-sequence	GRURegressor	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-pickle-sequence	LAMB	n/a:generic-fixture: its constructor requires params=
+generic-pickle-sequence	LSTMClassifier	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-pickle-sequence	LSTMRegressor	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-pickle-sequence	LayerNorm	n/a:generic-fixture: its constructor requires normalized_shape=
+generic-pickle-sequence	Lion	n/a:generic-fixture: its constructor requires params=
+generic-pickle-sequence	Mamba1Block	n/a:generic-fixture: its constructor requires weights=
+generic-pickle-sequence	Mamba1State	n/a:generic-fixture: its constructor requires conv_window=
+generic-pickle-sequence	Mamba2Block	n/a:generic-fixture: its constructor requires weights=
+generic-pickle-sequence	Mamba2State	n/a:generic-fixture: its constructor requires conv_window=
+generic-pickle-sequence	Mamba3Block	n/a:generic-fixture: its constructor requires weights=
+generic-pickle-sequence	Mamba3State	n/a:generic-fixture: its constructor requires theta=
+generic-pickle-sequence	MaxPool1d	n/a:generic-fixture: its constructor requires kernel_size=
+generic-pickle-sequence	MaxPool2d	n/a:generic-fixture: its constructor requires kernel_size=
+generic-pickle-sequence	MoEBlock	n/a:generic-fixture: its constructor requires hidden_size=
+generic-pickle-sequence	NAdam	n/a:generic-fixture: its constructor requires params=
+generic-pickle-sequence	OneCycleLR	n/a:generic-fixture: its constructor requires max_lr=
+generic-pickle-sequence	ParallelByteLanguageModelTrainer	n/a:generic-fixture: its constructor requires state=
+generic-pickle-sequence	ParallelNeuralTrainer	n/a:generic-fixture: its constructor requires model=
+generic-pickle-sequence	RMSprop	n/a:generic-fixture: its constructor requires params=
+generic-pickle-sequence	RNNClassifier	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-pickle-sequence	RNNRegressor	n/a:generic-fixture: its fit raised ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)
+generic-pickle-sequence	SGD	n/a:generic-fixture: its constructor requires params=
+generic-pickle-sequence	STL	n/a:generic-fixture: its constructor requires endog=
+generic-pickle-sequence	StepLR	n/a:generic-fixture: its constructor requires base_lr=
+generic-pickle-sequence	TransformerBlock	n/a:generic-fixture: its constructor requires weights=
+generic-pickle-sequence	TransformerState	n/a:generic-fixture: its constructor requires batch_size=
+generic-pickle-sequence	Upsample	n/a:generic-fixture: its constructor raised ValueError: upsample takes either size or scale_factor
+generic-pickle-sequence	VAR	n/a:generic-fixture: its constructor requires endog=
+generic-pickle-sequence	training.ConstantLR	n/a:generic-fixture: its constructor requires peak_lr=
+generic-pickle-sequence	training.Generator	n/a:generic-fixture: its constructor requires seed=
+generic-pickle-sequence	training.WarmupCosineLR	n/a:generic-fixture: its constructor requires peak_lr=
+generic-pickle-sequence	training.WarmupLinearLR	n/a:generic-fixture: its constructor requires peak_lr=
+generic-pickle-trees	ExperimentalTwoLevelFeatureFreq	n/a:generic-fixture: its constructor requires sources=
+generic-pickle-trees	HostForest	n/a:generic-fixture: its constructor requires offsets=
+generic-pickle-trees	HostGBDT	n/a:generic-fixture: its constructor requires loss=
+generic-pickle-trees	ImportedTreeModel	n/a:generic-fixture: its constructor raised TypeError: ImportedTreeModel takes exactly one of model_file and model_str
+generic-pickle-trees	KernelExplainer	n/a:generic-fixture: its constructor requires model=
+generic-pickle-trees	MultiOutputClassifier	n/a:generic-fixture: its fit raised ValueError: y must have at least two dimensions for multi-output classification but has only one.
+generic-pickle-trees	MultiOutputRegressor	n/a:generic-fixture: its fit raised ValueError: y must have at least two dimensions for multi-output regression but has only one.
+generic-pickle-trees	PermutationExplainer	n/a:generic-fixture: its constructor requires model=
+generic-pickle-trees	TreeExplainer	n/a:generic-fixture: its constructor requires model=

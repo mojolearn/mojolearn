@@ -48,7 +48,7 @@ class AlternatingLeastSquares(_Base):
         Seed of the starting factors; None means 0.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
     cg_steps : int, default 3
         Conjugate-gradient steps per row with ``use_cg=True``; must be at

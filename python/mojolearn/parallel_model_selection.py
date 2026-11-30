@@ -9,7 +9,7 @@ def cross_val_score(estimator, X, y, *, devices, cv=None, scoring=None,
                     groups=None, error_score='raise'):
     """Fit independent native estimator clones in explicit worker processes.
 
-    In `identical` mode, mojolearn returns the same bits on Apple,
+    In `identical` mode, Mojolearn returns the same bits on Apple,
     NVIDIA and AMD GPUs.
 
     Parameters

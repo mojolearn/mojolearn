@@ -116,6 +116,71 @@ def _checks_generic_fixture(X, yc, yr):
     return Xp, ycp, yrp
 
 
+#: THE CLASS RECIPES (lane arms-all-api-2, 2026-11-30): generic.py `_generic_recipe` (read its comment), spelled
+#: here too because each fragment spells what it reads; keep the two tables equal. A class the bare fixture could not
+#: fit was "n/a:generic-fixture" in every check-generic lane, so its `check` ran nowhere although the census
+#: credited these lanes with it. The recipe's first fit argument, when it is an array, is the rows `check` answers.
+def _checks_generic_recipe(name, Xp, ycp, yrp):
+    """{"params": constructor keywords, "fit": fit arguments} for the class named `name`, or {}."""
+    rows = Xp.shape[0]
+
+    def affinity():
+        d = np.zeros((rows, rows), dtype=np.float32)
+        for j in range(Xp.shape[1]):  # small-loop(the fixture's four features)
+            diff = (Xp[:, j][:, None] - Xp[:, j][None, :]).astype(np.float32)
+            d = (d + diff * diff).astype(np.float32)
+        return np.ascontiguousarray(np.exp(-d).astype(np.float32))
+
+    def series2():
+        return np.ascontiguousarray(np.stack([yrp, yrp[::-1]], axis=1).astype(np.float32))
+
+    lists = {"n_lists": 2, "n_probes": 2}
+    table = {
+        "BayesianGaussianMixture": lambda: {"params": {"n_components": 2}},
+        "CCA": lambda: {"params": {"n_components": 1}},
+        "PLSCanonical": lambda: {"params": {"n_components": 1}},
+        "GaussianRandomProjection": lambda: {"params": {"n_components": 2}},
+        "SparseRandomProjection": lambda: {"params": {"n_components": 2}},
+        "Scrublet": lambda: {"params": {"n_prin_comps": 2}},
+        "FlowSOM": lambda: {"params": {"xdim": 3, "ydim": 3, "n_clusters": 3}},
+        "SelfOrganizingMap": lambda: {"params": {"xdim": 3, "ydim": 3}},
+        "SelectKBest": lambda: {"params": {"k": 2}, "fit": (Xp, ycp)},
+        "IsotonicRegression": lambda: {"fit": (np.ascontiguousarray(Xp[:, :1]), yrp)},
+        "MultiOutputRegressor": lambda: {"fit": (Xp, series2())},
+        "MultiOutputClassifier": lambda: {"fit": (Xp, np.ascontiguousarray(np.stack([ycp, ycp[::-1]], axis=1)))},
+        "RegressOut": lambda: {"fit": (Xp, np.ascontiguousarray(yrp[:, None]))},
+        "DiffusionMap": lambda: {"fit": (affinity(),)},
+        "Louvain": lambda: {"fit": (affinity(),)},
+        "Leiden": lambda: {"fit": (affinity(),)},
+        "PageRank": lambda: {"fit": (affinity(),)},
+        "PAGA": lambda: {"fit": (affinity(), np.ascontiguousarray(np.arange(rows, dtype=np.int64) % 4))},
+        "Cholesky": lambda: {"fit": (np.ascontiguousarray((Xp.T @ Xp + np.float32(4.0) * np.eye(Xp.shape[1],
+                                                                                              dtype=np.float32))
+                                                          .astype(np.float32)),)},
+        "IVFIndex": lambda: {"params": dict(lists)},
+        "IVFSQIndex": lambda: {"params": dict(lists)},
+        "IVFRaBitQIndex": lambda: {"params": dict(lists)},
+        "IVFPQIndex": lambda: {"params": dict(lists, pq_dim=2, pq_bits=4)},
+        "ExponentialSmoothing": lambda: {"params": {"endog": yrp.copy()}, "fit": ()},
+        "STL": lambda: {"params": {"endog": yrp.copy(), "period": 4}, "fit": ()},
+        "VAR": lambda: {"params": {"endog": series2()}, "fit": ()},
+        "AutoARIMA": lambda: {"params": {"endog": yrp.copy()}, "fit": ()},
+        "GridSearchCV": lambda: {"params": {"param_grid": {"alpha": [0.5, 1.0]}, "cv": 2}, "fit": (Xp, yrp)},
+        "RandomizedSearchCV": lambda: {"params": {"param_distributions": {"alpha": [0.5, 1.0]}, "n_iter": 2,
+                                                  "cv": 2, "random_state": 0}, "fit": (Xp, yrp)},
+        "AlternatingLeastSquares": lambda: {"params": {"factors": 2, "iterations": 2, "random_state": 0},
+                                            "fit": (Xp,)},
+        "SparseCoder": lambda: {"params": {"dictionary": np.ascontiguousarray(Xp[:3])}},
+        "KaplanMeierFitter": lambda: {"fit": (yrp,)},
+        "MultiLabelBinarizer": lambda: {"fit": ([(0,), (1,), (0, 1)],)},
+    }
+    for recurrent in ("RNN", "LSTM", "GRU"):  # small-loop(the three recurrent cells): rows as 2 steps of 2 features
+        table[recurrent + "Classifier"] = lambda: {"fit": (np.ascontiguousarray(Xp.reshape(rows, 2, 2)), ycp)}
+        table[recurrent + "Regressor"] = lambda: {"fit": (np.ascontiguousarray(Xp.reshape(rows, 2, 2)), yrp)}
+    make = table.get(name)
+    return make() if make is not None else {}
+
+
 def _checks_generic_group(cls):
     import re
     module = cls.__module__.rpartition(".")[2]
@@ -166,11 +231,15 @@ def _checks_generic_members(ml, kind):
     return ml.Ridge(alpha=1.0), ml.DecisionTreeRegressor(max_depth=2, random_state=0)
 
 
-def _checks_generic_build(ml, where, name, cls):
-    """(estimator built through the view, None) or (None, why the generic fixture does not apply)."""
+def _checks_generic_build(ml, where, name, cls, recipe=None):
+    """(estimator built through the view, None) or (None, why the generic fixture does not apply); `recipe`
+    (`_checks_generic_recipe`) gives constructor keywords, required ones included."""
     kind = getattr(cls, "_estimator_type", None)
+    given = dict((recipe or {}).get("params") or {})
     kwargs = {}
     for param in _checks_generic_required(cls.__init__) or ():
+        if param in given:
+            continue
         if param in ("estimator", "base_estimator"):
             kwargs[param] = _checks_generic_members(ml, kind)[0]
         elif param == "estimators":
@@ -178,12 +247,15 @@ def _checks_generic_build(ml, where, name, cls):
             kwargs[param] = [("a", first), ("b", second)]
         else:
             return None, f"its constructor requires {param}="
+    kwargs.update(given)
     space = getattr(ml, where) if where else ml
     try:
         est = getattr(space, name)(**kwargs)
-    except TypeError as exc:
-        if "device" in str(exc):
+    except Exception as exc:  # noqa: BLE001 -- re-raised below unless it is the generic arguments' refusal
+        if "device" in str(exc) or not (isinstance(exc, TypeError) or given):
             raise    # the side itself refused (or the view's "takes no device="): a failure, never n/a
+        # a TypeError, or (lane arms-all-api-2) any refusal of a recipe's keywords: the class's own n/a, the same on
+        # both sides by construction
         return None, _checks_generic_na(exc)
     try:
         params = est.get_params(deep=False)
@@ -194,11 +266,14 @@ def _checks_generic_build(ml, where, name, cls):
     return est, None
 
 
-def _checks_generic_fit_args(cls, Xp, ycp, yrp):
-    """The fit arguments the declared type picks, or None when fit takes no rows."""
+def _checks_generic_fit_args(cls, Xp, ycp, yrp, recipe=None):
+    """The fit arguments the declared type picks, or None when fit takes no rows; a recipe's own fit arguments
+    (`()` for a fit that takes none) win."""
     fit = getattr(cls, "fit", None)
     if not callable(fit):
         return None
+    if recipe and recipe.get("fit") is not None:
+        return tuple(recipe["fit"])
     kind = getattr(cls, "_estimator_type", None)
     if kind == "classifier":
         return (Xp, ycp)
@@ -310,12 +385,14 @@ def _checks_generic_run(ml, X, yc, yr, group):
             print(f"# CHECK-CLASS check-generic-{group} {timed[0]} {time.perf_counter() - timed[1]:.3f}s",
                   file=sys.stderr, flush=True)
         timed = (label, time.perf_counter())
+        recipe = _checks_generic_recipe(cls.__name__, Xp, ycp, yrp)
+        rows = recipe["fit"][0] if recipe.get("fit") and isinstance(recipe["fit"][0], np.ndarray) else Xp
         try:
-            est, why = _checks_generic_build(ml, where, name, cls)
+            est, why = _checks_generic_build(ml, where, name, cls, recipe)
         except Exception as exc:  # noqa: BLE001 -- a constructor that refuses the side is a failure, never n/a
             failed.append(f"{label}({side!r} side) raised {type(exc).__name__}: {_checks_generic_words(exc)}")
             continue
-        args = _checks_generic_fit_args(cls, Xp, ycp, yrp) if est is not None else None
+        args = _checks_generic_fit_args(cls, Xp, ycp, yrp, recipe) if est is not None else None
         method = _checks_generic_method(est) if est is not None else None
         if est is not None and args is None:
             why = "its fit takes no rows"
@@ -351,7 +428,7 @@ def _checks_generic_run(ml, X, yc, yr, group):
             continue
         try:
             with contextlib.redirect_stdout(io.StringIO()):   # check prints its report; the digest is the record
-                result = est.check(_checks_generic_answer_input(est, method, Xp), method=method)
+                result = est.check(_checks_generic_answer_input(est, method, rows), method=method)
         except Exception as exc:  # noqa: BLE001 -- a failure of check, collected and raised below
             failed.append(f"{label}.check raised {type(exc).__name__}: {_checks_generic_words(exc)}")
             continue

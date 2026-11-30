@@ -8,7 +8,7 @@ arrays use `(batch, length)` shape. `forward` returns vocabulary logits;
 resumable generation state. Pass a matching `models.Tokenizer` for text input
 and output.
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 """
 from .. import _backend
 from .. import _numeric_profile
@@ -239,7 +239,7 @@ class CausalLM:
         """Return `(B, L, vocabulary)` logits for integer token ids `(B, L)`.
 
         A supplied state is updated in place. With no state, the sequence starts
-        from fresh caches. In `identical` mode, mojolearn returns the same bits
+        from fresh caches. In `identical` mode, Mojolearn returns the same bits
         on Apple, NVIDIA and AMD GPUs.
         """
         return _NATIVE.causal_lm_forward(self, ids, state, False)

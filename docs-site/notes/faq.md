@@ -5,27 +5,27 @@
 Floating-point addition is not associative, and GPU vendors differ in reduction order, fused
 multiply-add contraction, denormal handling, square root, tie-breaking and elementary functions such as
 `exp` and `log`. Recompiling the same source for another GPU does not remove those differences.
-mojolearn fixes the operations that decide the output bits (reduction order, rounding and elementary
+Mojolearn fixes the operations that decide the output bits (reduction order, rounding and elementary
 functions) and leaves tiling, thread layout, memory placement and scheduling free for each backend. Its
 kernels are its own, written in Mojo, rather than vendor math libraries whose results depend on the
 backend.
 
 ## What exactly does `identical` promise?
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. That holds for the same release, input bytes, model state, settings and supported
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. That holds for the same release, input bytes, model state, settings and supported
 configuration. See [Numeric modes](../user_guide/numeric_modes.md).
 
-## Does mojolearn match PyTorch or scikit-learn bit for bit?
+## Does Mojolearn match PyTorch or scikit-learn bit for bit?
 
-No. The agreement is between mojolearn executions: the same release on different supported hardware.
-mojolearn's estimators follow scikit-learn's interface conventions, but they compute in mojolearn's own
-arithmetic. Weights trained in another framework reproduce under mojolearn's arithmetic, not that
+No. The agreement is between Mojolearn executions: the same release on different supported hardware.
+Mojolearn's estimators follow scikit-learn's interface conventions, but they compute in Mojolearn's own
+arithmetic. Weights trained in another framework reproduce under Mojolearn's arithmetic, not that
 framework's.
 
 ## Will bits change between releases?
 
 They can. A release may change `identical` output bits, for example when a
-kernel moves to a faster or more accurate fold order. Every release keeps the contract: in `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+kernel moves to a faster or more accurate fold order. Every release keeps the contract: in `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 Compare runs made with the same release, and record `mojolearn.__version__` with your results.
 
 ## Is `identical` slower than `fast`?
@@ -41,14 +41,14 @@ In {{release}}: Apple silicon GPUs (M1 to M4 families) on macOS; NVIDIA {{nvidia
 not served by the {{release}} wheels and need a source build. See the
 [support matrix](support_matrix.md).
 
-## Can I use mojolearn without a GPU?
+## Can I use Mojolearn without a GPU?
 
 Yes. Both wheels include CPU bindings. On a machine with no GPU, `mojolearn.vendor()` answers `cpu`,
 `fit` trains on the CPU for every estimator with a CPU binding, and saved models predict on the CPU, all
 in `identical` mode. Estimators without a CPU path refuse by name. See
 [Devices and the CPU](../user_guide/devices.md).
 
-## Why does mojolearn refuse instead of falling back to the CPU?
+## Why does Mojolearn refuse instead of falling back to the CPU?
 
 On a machine with a GPU it cannot serve, a silent CPU fallback would label host results as GPU results.
 The import raises an error naming what it looked for and found instead. To compute on the CPU on

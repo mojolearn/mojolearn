@@ -56,6 +56,48 @@ class LaneUnits(unittest.TestCase):
         self.assertEqual(argv[:4], ["py", "-I", "-m", "mojolearn._identity_break"])
 
 
+class LaneBatches(unittest.TestCase):
+    """LANE BATCHES (lane verify-speed-1): a batch is the lane command for many lanes with --record-per-lane, each
+    lane's records at the paths the lane alone writes; a long lane runs alone; a family's lanes share a batch."""
+
+    def test_batch_argv_is_the_lane_argv_for_many_lanes(self):
+        one = smoke.lane_argv("py", "ols", Path("/j"), True, "cuda")
+        argv = smoke.batch_argv("py", ["ols", "ridge"], Path("/j"), True, "cuda")
+        self.assertEqual(argv[argv.index("--lanes") + 1], "ols,ridge")
+        self.assertEqual(argv[argv.index("--json") + 1], "/j/{lane}.gpu.json")
+        self.assertEqual(argv[argv.index("--cpu-json") + 1], "/j/{lane}.cpu.json")
+        self.assertEqual(argv[-1], "--record-per-lane")
+        strip = lambda a: [x for x in a if x not in ("ols", "ols,ridge", "/j/ols.gpu.json", "/j/{lane}.gpu.json",
+                                                     "/j/ols.cpu.json", "/j/{lane}.cpu.json", "--record-per-lane")]
+        self.assertEqual(strip(argv), strip(one))                               # nothing else differs
+        cpu = smoke.batch_argv("py", ["ols"], Path("/j"), False, "cpu")
+        self.assertEqual(cpu[cpu.index("--json") + 1], "/j/{lane}.json")
+
+    def test_batches_group_families_and_run_long_lanes_alone(self):
+        lanes = ["a1", "b1", "a2", "long", "b2", "a3"]
+        families = {"a1": "a", "a2": "a", "a3": "a", "b1": "b", "b2": "b", "long": "a"}
+        plan = {"long": (96.0, 500.0), "a1": (12.0, 1700.0)}
+        batches = smoke.lane_batches(lanes, families, plan, 2, 300.0)
+        self.assertIn(["long"], batches)
+        flat = [n for b in batches for n in b]
+        self.assertEqual(sorted(flat), sorted(lanes))                           # every lane once
+        self.assertLess(flat.index("a3"), flat.index("b1"))                     # family a before family b
+        self.assertTrue(all(len(b) <= 2 for b in batches))
+
+    def test_batch_plan_and_size(self):
+        mapped = smoke.batch_plan([["a", "b"], ["c"]], ["batch000-a+1", "batch001-c"])(
+            {"a": (12.0, 1000.0), "b": (11.0, 1500.0)})
+        self.assertEqual(set(mapped), {"batch000-a+1"})                         # an unmeasured batch starts first
+        seconds, peak, gpu_peak = mapped["batch000-a+1"]
+        self.assertAlmostEqual(seconds, smoke.LANE_FIXED_SECONDS + 2.0 + 1.0)
+        self.assertEqual(peak, 1500.0 + smoke.LANE_BATCH_GROWTH_MB)
+        self.assertIsNone(gpu_peak)                                             # no member measured on the device
+        args = argparse.Namespace(lane_batch=0)
+        self.assertEqual(smoke.lane_batch_size(args, ["x"] * 1107, {}, 14, 172000), 20)
+        self.assertEqual(smoke.lane_batch_size(argparse.Namespace(lane_batch=1), ["x"] * 9, {}, 14, 172000), 1)
+        self.assertEqual(smoke.lane_batch_size(args, ["x"] * 1107, {}, 14, 2048 * 14), 1)   # no memory: per lane
+
+
 class SideStates(unittest.TestCase):
     def test_record_cannot_shorten_the_requested_smoke_profile(self):
         with tempfile.TemporaryDirectory() as td:

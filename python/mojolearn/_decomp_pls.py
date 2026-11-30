@@ -205,7 +205,7 @@ class PLSRegression(_PLS):
         Accepted for scikit-learn compatibility; inputs are never modified.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
     device : {None, 'gpu', 'cpu'}, default None
         Where the model is fitted and predicts. None uses this
@@ -278,7 +278,7 @@ class PLSCanonical(_PLS):
         Accepted for scikit-learn compatibility; inputs are never modified.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
     device : {None, 'gpu', 'cpu'}, default None
         Where the model is fitted and predicts. None uses this
@@ -337,7 +337,7 @@ class CCA(_PLS):
         Accepted for scikit-learn compatibility; inputs are never modified.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
     device : {None, 'gpu', 'cpu'}, default None
         Where the model is fitted and predicts. None uses this

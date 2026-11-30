@@ -18,7 +18,7 @@ pip install mojolearn
 ```
 
 On Linux x86-64, this installs `mojolearn-core` with `mojolearn-nvidia` and `mojolearn-amd`, and
-mojolearn selects the backend for the GPU it finds. To install one vendor only:
+Mojolearn selects the backend for the GPU it finds. To install one vendor only:
 
 ```sh
 pip install mojolearn-nvidia   # mojolearn-core + NVIDIA
@@ -44,10 +44,20 @@ The `torch` extra installs PyTorch for
 pip install "mojolearn[torch]"
 ```
 
+Two more extras install the readers of optional front-ends, which ship in every wheel:
+
+```sh
+pip install "mojolearn[anndata]"    # anndata and mudata, for the AnnData and MuData front-ends
+pip install "mojolearn[medimage]"   # nibabel and pydicom, for NIfTI and DICOM files
+```
+
+See [AnnData](user_guide/anndata.md), [MuData](user_guide/mudata.md) and
+[Medical images](user_guide/medical_images.md).
+
 ## GPU architectures in this release
 
 Device code is architecture specific. A GPU architecture the release does not carry needs a source
-build; mojolearn never substitutes the CPU for a GPU it cannot serve.
+build; Mojolearn never substitutes the CPU for a GPU it cannot serve.
 
 | Vendor | Package | Architectures | Examples |
 |---|---|---|---|
@@ -57,7 +67,7 @@ build; mojolearn never substitutes the CPU for a GPU it cannot serve.
 
 NVIDIA needs only the driver (`libcuda`); no CUDA toolkit is required. AMD needs the `amdgpu` driver
 and the ROCm HIP runtime (`libamdhip64`, ROCm 6 or 7). The `torch` extra on AMD installs PyTorch's ROCm
-build, which needs ROCm 7. To use PyTorch and mojolearn in one process on AMD, import mojolearn first;
+build, which needs ROCm 7. To use PyTorch and Mojolearn in one process on AMD, import Mojolearn first;
 see [the adapters guide](user_guide/framework_adapters.md#install) for the other order.
 
 ## Check your machine

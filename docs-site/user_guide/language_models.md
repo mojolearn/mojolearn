@@ -96,7 +96,7 @@ text = tok.decode(ids)
 ```
 
 `<|endoftext|>` is the last id and is recognized only with `encode(..., allow_endoftext=True)`.
-mojolearn ships no vocabulary and no corpus.
+Mojolearn ships no vocabulary and no corpus.
 
 `lm_corpus.prepare` tokenizes a text file once and caches the ids (under `$MOJOLEARN_LM_CACHE`, else
 `~/.cache/mojolearn/lm`). With no `vocab`, it trains a vocabulary on the corpus's training range with

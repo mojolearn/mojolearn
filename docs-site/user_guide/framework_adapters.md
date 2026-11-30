@@ -1,15 +1,15 @@
 # PyTorch and MAX
 
-mojolearn runs a whole PyTorch model as one mojolearn program and trains mojolearn models on PyTorch
-and MAX data. The framework holds the tensors and moves them; every operation on the data is mojolearn's.
-mojolearn runs whole models only: there is no entry point for running mojolearn operations inside a
+Mojolearn runs a whole PyTorch model as one Mojolearn program and trains Mojolearn models on PyTorch
+and MAX data. The framework holds the tensors and moves them; every operation on the data is Mojolearn's.
+Mojolearn runs whole models only: there is no entry point for running Mojolearn operations inside a
 PyTorch or MAX graph.
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
 ## Run an exported PyTorch model
 
-Export the model once, then import its graph and weights into mojolearn:
+Export the model once, then import its graph and weights into Mojolearn:
 
 ```python
 import torch
@@ -55,8 +55,8 @@ For an artifact with an open input dimension, supply its fixed shape at import:
 
 ## Train on PyTorch data
 
-Train a mojolearn `Sequential` model on PyTorch tensors with the ordinary API: the forward pass, backward
-pass, optimizer, batches and epochs all run in mojolearn. Pass the data as arrays and read the fitted
+Train a Mojolearn `Sequential` model on PyTorch tensors with the ordinary API: the forward pass, backward
+pass, optimizer, batches and epochs all run in Mojolearn. Pass the data as arrays and read the fitted
 state back as arrays:
 
 ```python
@@ -80,7 +80,7 @@ and the training state. Across processes, save the model and load it back before
 
 ## Train on MAX data
 
-Pass MAX buffers to mojolearn as arrays and hand the results back to MAX the same way:
+Pass MAX buffers to Mojolearn as arrays and hand the results back to MAX the same way:
 
 ```python
 import numpy as np
@@ -105,15 +105,15 @@ parameters = Buffer.from_dlpack(np.asarray(model.params_))
 pip install "mojolearn[torch]"
 ```
 
-On AMD GPUs, install PyTorch's ROCm build before mojolearn:
+On AMD GPUs, install PyTorch's ROCm build before Mojolearn:
 
 ```sh
 pip install torch --index-url https://download.pytorch.org/whl/rocm7.2
 pip install mojolearn-amd
 ```
 
-On AMD, PyTorch and mojolearn share one ROCm runtime in a process. Import mojolearn before PyTorch, and
-PyTorch uses the runtime mojolearn loaded:
+On AMD, PyTorch and Mojolearn share one ROCm runtime in a process. Import Mojolearn before PyTorch, and
+PyTorch uses the runtime Mojolearn loaded:
 
 ```python
 import mojolearn
@@ -121,7 +121,7 @@ import torch
 ```
 
 To import PyTorch first, start Python with PyTorch's bundled ROCm libraries first on the library path,
-so mojolearn uses the runtime PyTorch loaded:
+so Mojolearn uses the runtime PyTorch loaded:
 
 ```sh
 export LD_LIBRARY_PATH="$(python -c 'import os, torch; print(os.path.join(os.path.dirname(torch.__file__), "lib"))'):$LD_LIBRARY_PATH"
