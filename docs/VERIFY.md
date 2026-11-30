@@ -339,7 +339,7 @@ cannot be misread as a run that passed.
 
 ## The Torch and MAX adapters
 
-The adapters are the same API in another format: `mojolearn.adapters.torch` and `mojolearn.adapters.max` call the compiled kernels the Python API calls, and compute nothing of their own. `verify` covers their arithmetic through the Python API lanes, so they have no lanes, table rows or fault arms of their own. What is checked for them is what is specific to them: the shipped files load and run from the installed wheel on each GPU, which the release gate runs on every vendor.
+The adapters are the same API in another format: `mojolearn.import_model(path).run_torch` and `mojolearn.adapters.max` call the compiled kernels the Python API calls, and compute nothing of their own. `verify` covers their arithmetic through the Python API lanes, so they have no lanes, table rows or fault arms of their own. What is checked for them is what is specific to them: the shipped files load and run from the installed wheel on each GPU, which the release gate runs on every vendor.
 
 ## Choose the verification cost and scope
 

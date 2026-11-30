@@ -101,7 +101,7 @@ producers by `tools/release_compile_subunit_evidence.py`; nothing is rebuilt.
   launch record's runtime identity digest, the Mojo compiler executable and
   toolchain, the release flags, the portable math helper's source, every staged
   `.libs` file, the adapter manifest, invocations (target, CPU, jobs, column),
-  Torch pin and source bytes, and every shipped adapter file.
+  MAX pin and source bytes, and every shipped adapter file.
 - `apple-pack`: a `tools/apple_retained_groups.py pack` directory with
   `pack-proof.json`. It admits `compile-apple/adapters/apple` and every binding of
   a group the packer compiled in that run (host, and identical groups whose
@@ -1195,8 +1195,8 @@ rented). On the box, `python3 tools/gate_smoke_box.py <vendor> <version> <out> a
    and ours-only lines included);
 3. autograd: the autograd smoke entries;
 4. adapters: the gate also runs the installed-wheel framework adapter smoke on each vendor (`tools/adapter_gate.py`:
-   the Torch and MAX adapters the wheel ships, frameworks installed from the shipped pins in a fresh venv, every
-   phase compared byte for byte with the Python API; only PASSED passes, NO_FRAMEWORK fails), on NVIDIA and AMD
+   `run_torch` (the run-torch phase) and the MAX adapter the wheel ships, frameworks installed from the wheel's
+   extras in a fresh venv, every phase compared byte for byte with the Python API; only PASSED passes, NO_FRAMEWORK fails), on NVIDIA and AMD
    here and on the Mac in the `gate-apple` step (`--device mps`) before `publish-macos`; `MOJOLEARN_RELEASE_ADAPTERS=0`
    skips it with the adapters themselves;
 5. measure: one scored run per arm of every plan line, IDENTICAL, one seed, against the peers the plan names

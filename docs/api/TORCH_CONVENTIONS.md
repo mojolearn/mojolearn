@@ -94,15 +94,12 @@ The neural models run float32 only, in both modes; `identical` defines its bits 
 |---|---|---|
 | `state_dict()`, `load_state_dict()`, `zero_grad()`, `step()` | yes / differs | existing; `step(grads)` takes the gradients explicitly (no autograd), `zero_grad(grads)` zeroes the arrays you pass |
 
-### Torch adapter (`mojolearn.adapters.torch`, `torch.ops.mojolearn.train`)
+### PyTorch tensors in and out (`mojolearn.import_model(path).run_torch`)
 
 | PyTorch convention | Status | Note |
 |---|---|---|
-| tensors on `cpu`, `cuda:0` (CUDA or ROCm), `mps:0` | yes | existing C++ check in `adapters/torch/registration.cpp`; other indices refused in words |
-| dtype | yes | float32 (values) and int32 (codes) tensors; anything else refused in words |
-| `requires_grad` inputs | refused | "whole training owns its tape and optimizer; detach input tensors explicitly" |
-| contiguous strided storage | required | refused in words otherwise |
-| meta tensors / `torch.compile` shape propagation | yes | `Meta` kernel registered |
-| per-operation ops | no | whole-model only (Andrew, 2026-10-24); the removed surfaces in `docs/TOMBSTONES.md` do not come back |
+| tensors on `cuda:0` (CUDA or ROCm) | yes | device buffers, borrowed; outputs allocated on the input's device |
+| tensors on `cpu`, `mps`, another GPU or mixed devices | yes | host staging; outputs returned to the first input's device |
+| registered operators (`torch.ops.mojolearn.*`) | no | `torch.ops.mojolearn.train` was removed in 0.9.0 (`docs/TOMBSTONES.md`): train with `Sequential(...).compile(...).fit(...)` and continue with `fit(..., resume=True)`; the per-operation ops were removed on 2026-10-24 |
 
-The adapter computes nothing of its own and needed no change for these conventions.
+`run_torch` computes nothing of its own: it runs the imported program the array API runs.
