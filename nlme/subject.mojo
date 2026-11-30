@@ -238,7 +238,15 @@ struct Inner(Copyable, Movable):
     var ok: Bool
 
 
-@always_inline
+# CALLED, NOT INLINED (lane nlme-bits-1, 2026-11-30): `inner_search` reaches this body at three sites (the start, the
+# restart at eta = 0, every line-search trial), each holding a whole dosing-engine state (SubjectDose: the modal jets,
+# the engine workspace, the two mode sets; about 7-8 KB of thread-local storage). Inlined, every site kept its own
+# copy in the kernel's frame, and CUDA reserves the frame for every resident thread of the device (the L40S: 142 SMs x
+# 1536 threads), whatever the subject count: the objective launches ran out of device memory with 8 processes on one
+# 46 GB L40S (tools/ops/nlme_side_diff.py, 2026-11-30). One called instantiation per K keeps one copy, live only for
+# the call. Same bits: the ops are the family's pinned ones and no IEEE-exact fold crosses the call (nlme/jet.mojo
+# module note, the third-order `_j*_called` precedent).
+@no_inline
 def inner_eval[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
                            scratch: NF, interaction: Bool) -> Inner:
     """l(eta), dl/deta and M at eta, from first-order jets. `interaction`:
