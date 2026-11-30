@@ -42,6 +42,11 @@ field across such a crossing: N1 v in its own SIMD[f32, 8]; N2 seven explicit pa
 N5 v as scalar arguments and Float32 return (the rest through `mut dst`); N6 flat word buffers; N7 scalar control;
 N8 JetN by value as arguments only; N9 ModesN through `mut dst` with its value words returned as SIMD lanes.
 
+Round 3 (job nvc-measure-20261130T154712Z-dc4855): N1 - N4, N6 - N9 exact in every word; N5 (the real, implicitly
+padded JetN) lost the first lane of d and h. The product JetN now has no implicit padding (nlme/jet.mojo), so V3, V3b,
+V3c and N5 run on TEST-LOCAL copies of the old padded layouts as KNOWN-COMPILER-DEFECT tests, and `test_real_jet_*`
+pass the real JetN at every (width, order) through a `@no_inline` identity, every word compared.
+
 The failing set names the trigger; the passing variants name the fix. NC_FILTER name: jet_return_device_check.
 """
 from std.memory import bitcast
@@ -52,8 +57,9 @@ from core.neural_context import process_ctx
 from checks.numerics import ftz
 from checks.native_tests.testsuite_cases import require
 from nlme.arith import ad, ml, dv, nan32
-from nlme.jet import JetN, jconst, jvar, jexp, jscale, jmul, jadd, jsub, jrecip
-from nlme.layout import T3, MK, MK3, MKX, MODEL_ONE_CMT, RF_STRIDE, RI_STRIDE, RF_TIME, RF_AMT, RI_EVID, RI_CMT
+from std.sys.info import size_of
+from nlme.jet import JetN, jconst, jvar, jexp, jscale, jmul, jadd, jsub, jrecip, jet_layout_exact
+from nlme.layout import T3, T3K3, MK, MK3, MKX, MODEL_ONE_CMT, RF_STRIDE, RI_STRIDE, RF_TIME, RF_AMT, RI_EVID, RI_CMT
 from nlme.pk import pk_modes, SubjectDose, ModesN
 from nlme.spec import NF, NI
 from nlme.host_backend import _fp, _ip
@@ -70,6 +76,45 @@ def _jet_of[S: Bool](x: Float32, lam: Float32) -> JetN[MK, 1]:
     low bytes, through the family's pinned jet ops."""
     var a = jvar[MK, 1](x, 0)
     return jmul[S](a, jexp[S](jscale[S](a, lam)))
+
+
+@fieldwise_init
+struct _PadJetN[K: Int, T: Int](ImplicitlyCopyable, Movable):
+    """The OLD JetN layout, kept test-local for the KNOWN-COMPILER-DEFECT tests: a Float32 at 0, then 28 bytes of
+    implicit padding before the 32-byte vector."""
+    comptime HW = 16 if Self.K <= 5 else (32 if Self.K <= 7 else 64)
+    var v: Float32
+    var d: SIMD[DType.float32, 8]
+    var h: SIMD[DType.float32, Self.HW]
+    var t: SIMD[DType.float32, Self.T]
+
+
+@always_inline
+def _t1[N: Int, //](t: SIMD[DType.float32, N]) -> SIMD[DType.float32, 1]:
+    """Lane 0 of a jet's `t` (HW lanes at T = 1 since the no-padding layout) as the one-lane field of a test struct."""
+    return SIMD[DType.float32, 1](t[0])
+
+
+@always_inline
+def _pad_of(j: JetN[MK, 1]) -> _PadJetN[MK, 1]:
+    return _PadJetN[MK, 1](j.v, j.d, j.h, _t1(j.t))
+
+
+@always_inline
+def _jet_of_pad(p: _PadJetN[MK, 1]) -> JetN[MK, 1]:
+    var r = jconst[MK, 1](p.v)
+    r.d = p.d
+    r.h = p.h
+    r.t[0] = p.t[0]
+    return r
+
+
+@fieldwise_init
+struct _PadModes(Copyable, Movable):
+    """The OLD ModesN layout (the count first, then the padded jets), test-local for V3c."""
+    var n: Int
+    var a: Array[_PadJetN[MK, 1], 3]
+    var l: Array[_PadJetN[MK, 1], 3]
 
 
 @fieldwise_init
@@ -100,26 +145,32 @@ struct _Holder(ImplicitlyCopyable, Movable):
         return _jet_of[False](x, self.lam)
 
     @no_inline
-    def rec_called(self, x: Float32) -> JetN[MK, 1]:
+    def rec_called(self, x: Float32) -> _PadJetN[MK, 1]:
         if self.flag and self.code < Int32(0):
-            return jconst[MK, 1](Float32(0.0))
-        return _jet_of[False](x, self.lam)
+            return _pad_of(jconst[MK, 1](Float32(0.0)))
+        return _pad_of(_jet_of[False](x, self.lam))
 
     @no_inline
-    def rec_called_into(self, x: Float32, mut dst: JetN[MK, 1]):
+    def rec_called_into(self, x: Float32, mut dst: _PadJetN[MK, 1]):
         if self.flag and self.code < Int32(0):
-            dst = jconst[MK, 1](Float32(0.0))
+            dst = _pad_of(jconst[MK, 1](Float32(0.0)))
             return
-        dst = _jet_of[False](x, self.lam)
+        dst = _pad_of(_jet_of[False](x, self.lam))
 
     @no_inline
-    def rec_modes_called(self, x: Float32) -> ModesN[MK, 1]:
+    def rec_modes_called(self, x: Float32) -> _PadModes:
         var pv = SIMD[DType.float32, 8](0.0)
         pv[0] = Float32(0.1)
         pv[1] = dv(Float32(100.0), x)
         if self.flag and self.code < Int32(0):
             pv[1] = Float32(1.0)
-        return pk_modes[False, MK, 1](MODEL_ONE_CMT, False, pv)
+        var m = pk_modes[False, MK, 1](MODEL_ONE_CMT, False, pv)
+        var z = _pad_of(jconst[MK, 1](Float32(0.0)))
+        var out_m = _PadModes(m.n, Array[_PadJetN[MK, 1], 3](fill=z), Array[_PadJetN[MK, 1], 3](fill=z))
+        for i in range(3):
+            out_m.a[i] = _pad_of(m.a[i])
+            out_m.l[i] = _pad_of(m.l[i])
+        return out_m^
 
     def rec_into(self, x: Float32, mut dst: JetN[MK, 1]):
         if self.flag and self.code < Int32(0):
@@ -136,7 +187,7 @@ struct _Holder(ImplicitlyCopyable, Movable):
         var j = _jet_of[False](x, self.lam)
         if self.flag and self.code < Int32(0):
             j = jconst[MK, 1](Float32(0.0))
-        return _JetFlat(SIMD[DType.float32, 8](j.v), j.d, SIMD[DType.float32, 16](0.0), j.t)
+        return _JetFlat(SIMD[DType.float32, 8](j.v), j.d, SIMD[DType.float32, 16](0.0), _t1(j.t))
 
     def rec_second(self, x: Float32) -> JetN[MK, 1]:
         if self.flag and self.code < Int32(0):
@@ -226,7 +277,7 @@ def _body[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, i: Int):
         else:
             dst[i] = nan32()
     comptime if V == 11:
-        var j = jconst[MK, 1](Float32(0.0))
+        var j = _pad_of(jconst[MK, 1](Float32(0.0)))
         h.rec_called_into(x, j)
         dst[i] = j.v
     comptime if V == 12:
@@ -401,44 +452,44 @@ def _jet_back(v: Float32, d: SIMD[DType.float32, 8], h: SIMD[DType.float32, 16],
     var r = jconst[MK, 1](v)
     r.d = d
     r.h = h
-    r.t = t
+    r.t[0] = t[0]
     return r
 
 
 @no_inline
 def _n1_called(a: _JN1, b: _JN1, mut dst: _JN1):
-    var r = jmul[True](_jet_back(a.v[0], a.d, a.h, a.t), _jet_back(b.v[0], b.d, b.h, b.t))
-    dst = _JN1(SIMD[DType.float32, 8](r.v), r.d, r.h, r.t)
+    var r = jmul[True](_jet_back(a.v[0], a.d, a.h, _t1(a.t)), _jet_back(b.v[0], b.d, b.h, _t1(b.t)))
+    dst = _JN1(SIMD[DType.float32, 8](r.v), r.d, r.h, _t1(r.t))
 
 
 @no_inline
 def _n2_called(a: _JN2, b: _JN2, mut dst: _JN2):
-    var r = jmul[True](_jet_back(a.v, a.d, a.h, a.t), _jet_back(b.v, b.d, b.h, b.t))
+    var r = jmul[True](_jet_back(a.v, a.d, a.h, _t1(a.t)), _jet_back(b.v, b.d, b.h, _t1(b.t)))
     var z = Float32(0.0)
-    dst = _JN2(r.v, z, z, z, z, z, z, z, r.d, r.h, r.t)
+    dst = _JN2(r.v, z, z, z, z, z, z, z, r.d, r.h, _t1(r.t))
 
 
 @no_inline
 def _n3_called(a: _JN3, b: _JN3, mut dst: _JN3):
-    var r = jmul[True](_jet_back(a.v, a.d, a.h, a.t), _jet_back(b.v, b.d, b.h, b.t))
-    dst = _JN3(r.d, r.h, r.t, r.v)
+    var r = jmul[True](_jet_back(a.v, a.d, a.h, _t1(a.t)), _jet_back(b.v, b.d, b.h, _t1(b.t)))
+    dst = _JN3(r.d, r.h, _t1(r.t), r.v)
 
 
 @no_inline
 def _n4_called(a: _JN4, b: _JN4, mut dst: _JN4):
-    var r = jmul[True](_jet_back(a.v[0], a.d, a.h, a.t), _jet_back(b.v[0], b.d, b.h, b.t))
-    dst = _JN4(SIMD[DType.float32, 1](r.v), r.d, r.h, r.t)
+    var r = jmul[True](_jet_back(a.v[0], a.d, a.h, _t1(a.t)), _jet_back(b.v[0], b.d, b.h, _t1(b.t)))
+    dst = _JN4(SIMD[DType.float32, 1](r.v), r.d, r.h, _t1(r.t))
 
 
 @no_inline
-def _n5_called(a: JetN[MK, 1], b: JetN[MK, 1], av: Float32, bv: Float32, mut dst: JetN[MK, 1]) -> Float32:
-    """The real JetN for d / h / t; v crosses as scalars both ways (a.v, b.v ignored)."""
-    var a2 = a
+def _n5_called(a: _PadJetN[MK, 1], b: _PadJetN[MK, 1], av: Float32, bv: Float32, mut dst: _PadJetN[MK, 1]) -> Float32:
+    """The OLD padded jet (test-local) for d / h / t; v crosses as scalars both ways (a.v, b.v ignored)."""
+    var a2 = _jet_of_pad(a)
     a2.v = av
-    var b2 = b
+    var b2 = _jet_of_pad(b)
     b2.v = bv
     var r = jmul[True](a2, b2)
-    dst = r
+    dst = _pad_of(r)
     return r.v
 
 
@@ -498,29 +549,31 @@ def _n_result[V: Int](x: Float32) -> JetN[MK, 1]:
     comptime if V == 1:
         var r = _JN1(SIMD[DType.float32, 8](0.0), SIMD[DType.float32, 8](0.0), SIMD[DType.float32, 16](0.0),
                      SIMD[DType.float32, 1](0.0))
-        _n1_called(_JN1(SIMD[DType.float32, 8](a.v), a.d, a.h, a.t), _JN1(SIMD[DType.float32, 8](b.v), b.d, b.h, b.t),
-                   r)
-        return _jet_back(r.v[0], r.d, r.h, r.t)
+        _n1_called(_JN1(SIMD[DType.float32, 8](a.v), a.d, a.h, _t1(a.t)),
+                   _JN1(SIMD[DType.float32, 8](b.v), b.d, b.h, _t1(b.t)), r)
+        return _jet_back(r.v[0], r.d, r.h, _t1(r.t))
     comptime if V == 2:
         var z = Float32(0.0)
         var r = _JN2(z, z, z, z, z, z, z, z, SIMD[DType.float32, 8](0.0), SIMD[DType.float32, 16](0.0),
                      SIMD[DType.float32, 1](0.0))
-        _n2_called(_JN2(a.v, z, z, z, z, z, z, z, a.d, a.h, a.t), _JN2(b.v, z, z, z, z, z, z, z, b.d, b.h, b.t), r)
-        return _jet_back(r.v, r.d, r.h, r.t)
+        _n2_called(_JN2(a.v, z, z, z, z, z, z, z, a.d, a.h, _t1(a.t)),
+                   _JN2(b.v, z, z, z, z, z, z, z, b.d, b.h, _t1(b.t)), r)
+        return _jet_back(r.v, r.d, r.h, _t1(r.t))
     comptime if V == 3:
         var r = _JN3(SIMD[DType.float32, 8](0.0), SIMD[DType.float32, 16](0.0), SIMD[DType.float32, 1](0.0),
                      Float32(0.0))
-        _n3_called(_JN3(a.d, a.h, a.t, a.v), _JN3(b.d, b.h, b.t, b.v), r)
-        return _jet_back(r.v, r.d, r.h, r.t)
+        _n3_called(_JN3(a.d, a.h, _t1(a.t), a.v), _JN3(b.d, b.h, _t1(b.t), b.v), r)
+        return _jet_back(r.v, r.d, r.h, _t1(r.t))
     comptime if V == 4:
         var r = _JN4(SIMD[DType.float32, 1](0.0), SIMD[DType.float32, 8](0.0), SIMD[DType.float32, 16](0.0),
                      SIMD[DType.float32, 1](0.0))
-        _n4_called(_JN4(SIMD[DType.float32, 1](a.v), a.d, a.h, a.t), _JN4(SIMD[DType.float32, 1](b.v), b.d, b.h, b.t),
-                   r)
-        return _jet_back(r.v[0], r.d, r.h, r.t)
+        _n4_called(_JN4(SIMD[DType.float32, 1](a.v), a.d, a.h, _t1(a.t)),
+                   _JN4(SIMD[DType.float32, 1](b.v), b.d, b.h, _t1(b.t)), r)
+        return _jet_back(r.v[0], r.d, r.h, _t1(r.t))
     comptime if V == 5:
-        var r = jconst[MK, 1](Float32(0.0))
-        var rv = _n5_called(a, b, a.v, b.v, r)
+        var p = _pad_of(jconst[MK, 1](Float32(0.0)))
+        var rv = _n5_called(_pad_of(a), _pad_of(b), a.v, b.v, p)
+        var r = _jet_of_pad(p)
         r.v = rv
         return r
     comptime if V == 6:
@@ -564,8 +617,8 @@ def _fields_kernel[V: Int](xs: NF, dst: NF, n: Int32):
     _pack(_n_result[V](xs[i]), dst + i * _W)
 
 
-def _run_fields[V: Int](name: String) raises:
-    """N tests: every word of the result, device against host, counted per field."""
+def _run_fields[V: Int](name: String, expect_defect: Bool = False) raises:
+    """N tests: every word of the result, device against host, counted per field (`expect_defect`: as in `_run`)."""
     var n = _N
     var xs = _inputs()
     var host = List[Float32](length=n * _W, fill=Float32(0.0))
@@ -621,8 +674,14 @@ def _run_fields[V: Int](name: String) raises:
     if first >= 0:
         line += ("; first input " + String(first // _W) + " word " + String(first % _W) + " host "
                  + hex(bitcast[DType.uint32](host[first])) + " device " + hex(bitcast[DType.uint32](dev[first])))
+    var differ = dv_ + dd + dh + dt
+    if expect_defect:
+        if differ > 0:
+            print(line + " -- COMPILER DEFECT STILL PRESENT")
+        require(differ > 0, line + " -- defect gone: a padded struct across @no_inline is safe again")
+        return
     print(line)
-    require(dv_ + dd + dh + dt == 0, line)
+    require(differ == 0, line)
 
 
 def test_n1_unpadded_simd_v() raises:
@@ -641,8 +700,8 @@ def test_n4_v_simd1() raises:
     _run_fields[4]("N4 @no_inline, v as SIMD[f32, 1], mut dst")
 
 
-def test_n5_v_as_scalars() raises:
-    _run_fields[5]("N5 @no_inline, real JetN through mut dst, v as scalar args and Float32 return")
+def test_n5_padded_v_as_scalars_known_compiler_defect() raises:
+    _run_fields[5]("N5 @no_inline, OLD padded jet through mut dst, v as scalars (KNOWN-COMPILER-DEFECT)", True)
 
 
 def test_n6_flat_word_buffers() raises:
@@ -685,8 +744,8 @@ def test_v3_no_inline_return_known_compiler_defect() raises:
     _run[3, MK]("V3 @no_inline returns JetN by value, .v stored (KNOWN-COMPILER-DEFECT)", True)
 
 
-def test_v3b_no_inline_mut_dst() raises:
-    _run[11, MK]("V3b @no_inline writes JetN through mut dst, .v stored (the product's form)")
+def test_v3b_no_inline_mut_dst_known_compiler_defect() raises:
+    _run[11, MK]("V3b @no_inline writes the OLD padded jet through mut dst, .v stored (KNOWN-COMPILER-DEFECT)", True)
 
 
 def test_v3c_no_inline_modes_return_known_compiler_defect() raises:
@@ -743,6 +802,140 @@ def test_v9_select_store() raises:
 
 def test_v9b_if_statement_store() raises:
     _run[10, MK]("V9b if ok: .v else nan32() statement")
+
+
+# ------------------------------------------------------------------------------------------------ the real JetN
+# Round 3 (job nvc-measure-20261130T154712Z-dc4855): every layout without implicit padding crossed exactly, so the
+# product's JetN has none (nlme/jet.mojo). These tests pass the REAL JetN at every width and order the family uses
+# through a `@no_inline` identity function writing `mut dst`, device against host, every word but the pads.
+
+
+@no_inline
+def _ident_called[K: Int, T: Int](a: JetN[K, T], mut dst: JetN[K, T]):
+    dst = a
+
+
+@always_inline
+def _ident_input[K: Int, T: Int](x: Float32) -> JetN[K, T]:
+    """A jet whose every word (v, d, h, t) is a value-dependent float with non-trivial low bytes."""
+    comptime J = JetN[K, T]
+    var j = jconst[K, T](ml(x, Float32(1.0000001)))
+    comptime for k in range(8):
+        j.d[k] = ml(x, Float32(1.0) + Float32(0.137) * Float32(k))
+    comptime for k in range(J.HW):
+        j.h[k] = ml(x, Float32(0.5) + Float32(0.071) * Float32(k))
+    comptime for k in range(J.TT):
+        j.t[k] = ml(x, Float32(0.25) + Float32(0.013) * Float32(k))
+    return j
+
+
+@always_inline
+def _ident_pack[K: Int, T: Int](j: JetN[K, T], p: NF):
+    comptime J = JetN[K, T]
+    p[0] = j.v
+    comptime for k in range(8):
+        p[1 + k] = j.d[k]
+    comptime for k in range(J.HW):
+        p[9 + k] = j.h[k]
+    comptime for k in range(J.TT):
+        p[9 + J.HW + k] = j.t[k]
+
+
+@always_inline
+def _ident_body[K: Int, T: Int](x: Float32, p: NF):
+    var dst = jconst[K, T](Float32(0.0))
+    _ident_called[K, T](_ident_input[K, T](x), dst)
+    _ident_pack[K, T](dst, p)
+
+
+def _ident_kernel[K: Int, T: Int](xs: NF, dst: NF, n: Int32):
+    comptime W = 9 + JetN[K, T].HW + JetN[K, T].TT
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n):
+        return
+    _ident_body[K, T](xs[i], dst + i * W)
+
+
+def _run_ident[K: Int, T: Int](name: String) raises:
+    comptime HW = JetN[K, T].HW
+    comptime W = 9 + HW + JetN[K, T].TT
+    var n = _N
+    var xs = _inputs()
+    var host = List[Float32](length=n * W, fill=Float32(0.0))
+    var xp = _fp(xs)
+    var hp = _fp(host)
+
+    def task(i: Int) {imm xp, imm hp}:
+        _ident_body[K, T](xp[i], hp + i * W)
+
+    host_parallelize(task, n)
+    var ctx = process_ctx[_NLME_CTX_SLOT]()
+    var d_x = ctx.enqueue_create_buffer[DType.float32](n)
+    var d_out = ctx.enqueue_create_buffer[DType.float32](n * W)
+    ctx.enqueue_copy(dst_buf=d_x, src_ptr=xs.unsafe_ptr())
+    var px: NF = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var po: NF = d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    ctx.enqueue_function[_ident_kernel[K, T]](
+        px, po, Int32(n), grid_dim=((n + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1),
+    )
+    var dev = List[Float32](length=n * W, fill=Float32(0.0))
+    ctx.enqueue_copy(dst_ptr=dev.unsafe_ptr(), src_buf=d_out)
+    ctx.synchronize()
+    _ = d_x^
+    _ = d_out^
+    _ = xs^
+    var counts = SIMD[DType.int64, 4](0)   # v, d, h, t
+    var first = -1
+    for i in range(n * W):
+        if bitcast[DType.uint32](host[i]) == bitcast[DType.uint32](dev[i]):
+            continue
+        if first < 0:
+            first = i
+        var w = i % W
+        var f = 0 if w == 0 else (1 if w < 9 else (2 if w < 9 + HW else 3))
+        counts[f] += 1
+    var line = ("real JetN " + name + " across @no_inline (mut dst), size " + String(size_of[JetN[K, T]]())
+                + " B: v " + String(counts[0]) + ", d " + String(counts[1]) + ", h " + String(counts[2]) + ", t "
+                + String(counts[3]) + " words differ")
+    if first >= 0:
+        line += ("; first input " + String(first // W) + " word " + String(first % W) + " host "
+                 + hex(bitcast[DType.uint32](host[first])) + " device " + hex(bitcast[DType.uint32](dev[first])))
+    print(line)
+    require(counts.reduce_add() == 0, line)
+
+
+def test_real_jet_mk_t1() raises:
+    _run_ident[MK, 1]("[MK, 1]")
+
+
+def test_real_jet_mk_t3() raises:
+    _run_ident[MK, T3]("[MK, T3]")
+
+
+def test_real_jet_mk3_t1() raises:
+    _run_ident[MK3, 1]("[MK3, 1]")
+
+
+def test_real_jet_mk3_t3k3() raises:
+    _run_ident[MK3, T3K3]("[MK3, T3K3]")
+
+
+def test_real_jet_mkx_t1() raises:
+    _run_ident[MKX, 1]("[MKX, 1]")
+
+
+def test_real_jet_mkx_t3k3() raises:
+    _run_ident[MKX, T3K3]("[MKX, T3K3]")
+
+
+def test_real_jet_layout_has_no_padding() raises:
+    """Every (K, T) the family instantiates: size == sum of the field sizes (jconst asserts it at compile time too)."""
+    var ok = (jet_layout_exact[MK, 1]() and jet_layout_exact[MK, T3]() and jet_layout_exact[MK3, 1]()
+              and jet_layout_exact[MK3, T3K3]() and jet_layout_exact[MKX, 1]() and jet_layout_exact[MKX, T3K3]())
+    print("real JetN sizes (B): [MK,1]", size_of[JetN[MK, 1]](), "[MK,T3]", size_of[JetN[MK, T3]](), "[MK3,1]",
+          size_of[JetN[MK3, 1]](), "[MK3,T3K3]", size_of[JetN[MK3, T3K3]](), "[MKX,1]", size_of[JetN[MKX, 1]](),
+          "[MKX,T3K3]", size_of[JetN[MKX, T3K3]]())
+    require(ok, "a JetN width has implicit padding (nlme/jet.mojo NO IMPLICIT PADDING note)")
 
 
 def main() raises:
