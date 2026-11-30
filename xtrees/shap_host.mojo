@@ -278,6 +278,19 @@ struct _CachedHostShap(Movable):
         _tree_shap_values_on(self.metadata, addresses, Int(self.scale.unsafe_ptr()), Int(self.cover.unsafe_ptr()),
             x, phi, n, self.d, self.trees, self.k, self.nodes, slots, width)
 
+    def interactions(mut self, x: Int, dst: Int, n: Int, slots: Int, width: Int) raises:
+        """The interaction values on the retained forest: `tree_shap_interactions` over the cached copies, the
+        host form of xtrees/shap_device.mojo `_CachedShap.interactions` (smoke2-trees-neighbors, 2026-11-30: the
+        host binding lacked `x_trees_tree_shap_cache_interactions`, which the explainer door calls on device="cpu")."""
+        var addresses = List[Int]()
+        addresses.append(Int(self.offsets.unsafe_ptr()))
+        addresses.append(Int(self.colid.unsafe_ptr()))
+        addresses.append(Int(self.threshold.unsafe_ptr()))
+        addresses.append(Int(self.left.unsafe_ptr()))
+        addresses.append(Int(self.leaves.unsafe_ptr()))
+        tree_shap_interactions(addresses, Int(self.scale.unsafe_ptr()), Int(self.cover.unsafe_ptr()), x, dst, n,
+                               self.d, self.trees, self.k, self.nodes, slots, width)
+
 struct _HostShapCache(Defaultable, Movable):
     var entries: Dict[Int, _CachedHostShap]
     var next_id: Int
@@ -301,6 +314,12 @@ def shap_cache_values(handle: Int, x: Int, phi: Int, n: Int, slots: Int, width: 
     if handle not in state[].entries:
         raise Error("unknown or released TreeSHAP cache handle")
     state[].entries[handle].values(x, phi, n, slots, width)
+
+def shap_cache_interactions(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int) raises:
+    var state = _SHAP_HOST_CACHE.get_or_create_ptr()
+    if handle not in state[].entries:
+        raise Error("unknown or released TreeSHAP cache handle")
+    state[].entries[handle].interactions(x, dst, n, slots, width)
 
 def shap_cache_release(handle: Int) raises:
     var state = _SHAP_HOST_CACHE.get_or_create_ptr()
