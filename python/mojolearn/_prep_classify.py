@@ -45,6 +45,17 @@ class _Classifier(_PrepBase):
         """
         return _CLS_CALL(self, "vendor_used", (), _CLS_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _CLS_CALL(self, "numeric_mode_used", (), _CLS_CONTEXT)
+
     def predict(self, X):
         """Predict the class of each row.
 

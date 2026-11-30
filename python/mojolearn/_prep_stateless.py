@@ -122,6 +122,17 @@ class QuantileTransformer(_PrepBase):
         """
         return _STATELESS_CALL(self, "vendor_used", (), _STATELESS_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _STATELESS_CALL(self, "numeric_mode_used", (), _STATELESS_CONTEXT)
+
     def fit(self, X, y=None):
         return _STATELESS_CALL(self, "fit", (X, y), _STATELESS_CONTEXT)
 
@@ -208,6 +219,17 @@ class PowerTransformer(_PrepBase):
         """
         return _STATELESS_CALL(self, "vendor_used", (), _STATELESS_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _STATELESS_CALL(self, "numeric_mode_used", (), _STATELESS_CONTEXT)
+
     def fit(self, X, y=None):
         return _STATELESS_CALL(self, "fit", (X, y), _STATELESS_CONTEXT)
 
@@ -273,6 +295,17 @@ class Normalizer(_PrepBase):
             binary the estimator uses.
         """
         return _STATELESS_CALL(self, "vendor_used", (), _STATELESS_CONTEXT)
+
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _STATELESS_CALL(self, "numeric_mode_used", (), _STATELESS_CONTEXT)
 
     @_native_robust_method
     def fit(self, X, y=None):
@@ -366,6 +399,17 @@ class PolynomialFeatures(_PrepBase):
         """
         return _STATELESS_CALL(self, "vendor_used", (), _STATELESS_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _STATELESS_CALL(self, "numeric_mode_used", (), _STATELESS_CONTEXT)
+
     def fit(self, X, y=None):
         return _STATELESS_CALL(self, "fit", (X, y), _STATELESS_CONTEXT)
 
@@ -431,6 +475,17 @@ class Binarizer(_PrepBase):
             binary the estimator uses.
         """
         return _STATELESS_CALL(self, "vendor_used", (), _STATELESS_CONTEXT)
+
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _STATELESS_CALL(self, "numeric_mode_used", (), _STATELESS_CONTEXT)
 
     def fit(self, X, y=None):
         return _STATELESS_CALL(self, "fit", (X, y), _STATELESS_CONTEXT)
@@ -538,6 +593,17 @@ class VarianceThreshold(_SelectorMixin):
         """
         return _STATELESS_CALL(self, "vendor_used", (), _STATELESS_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _STATELESS_CALL(self, "numeric_mode_used", (), _STATELESS_CONTEXT)
+
     def fit(self, X, y=None):
         return _STATELESS_CALL(self, "fit", (X, y), _STATELESS_CONTEXT)
 
@@ -572,6 +638,17 @@ class _CountTransformer(_PrepBase):
             binary the estimator uses.
         """
         return _STATELESS_CALL(self, "vendor_used", (), _STATELESS_CONTEXT)
+
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _STATELESS_CALL(self, "numeric_mode_used", (), _STATELESS_CONTEXT)
 
     def fit(self, X, y=None):
         return _STATELESS_CALL(self, "fit", (X, y), _STATELESS_CONTEXT)
@@ -1026,6 +1103,17 @@ class Scrublet(_PrepBase):
             binary the estimator uses.
         """
         return _STATELESS_CALL(self, "vendor_used", (), _STATELESS_CONTEXT)
+
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _STATELESS_CALL(self, "numeric_mode_used", (), _STATELESS_CONTEXT)
 
     def fit(self, X, y=None):
         """Score every cell of ``X`` (cells x genes, raw counts, dense or CSR) and call the doublets.

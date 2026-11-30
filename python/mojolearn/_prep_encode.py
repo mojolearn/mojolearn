@@ -144,6 +144,17 @@ class OrdinalEncoder(_PrepBase):
         """
         return _ENCODE_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _ENCODE_CALL(self, "numeric_mode_used", (), _ENCODE_CONTEXT)
+
     def fit(self, X, y=None):
         return _ENCODE_CALL(self, "fit", (X, y), _ENCODE_CONTEXT)
 
@@ -255,6 +266,17 @@ class OneHotEncoder(_PrepBase):
             binary the estimator uses.
         """
         return _ENCODE_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
+
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _ENCODE_CALL(self, "numeric_mode_used", (), _ENCODE_CONTEXT)
 
     def fit(self, X, y=None):
         return _ENCODE_CALL(self, "fit", (X, y), _ENCODE_CONTEXT)
@@ -368,6 +390,17 @@ class TargetEncoder(_PrepBase):
         """
         return _ENCODE_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _ENCODE_CALL(self, "numeric_mode_used", (), _ENCODE_CONTEXT)
+
     def fit(self, X, y):
         return _ENCODE_CALL(self, "fit", (X, y), _ENCODE_CONTEXT)
 
@@ -471,6 +504,17 @@ class SimpleImputer(_PrepBase):
             binary the estimator uses.
         """
         return _ENCODE_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
+
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _ENCODE_CALL(self, "numeric_mode_used", (), _ENCODE_CONTEXT)
 
     def fit(self, X, y=None):
         return _ENCODE_CALL(self, "fit", (X, y), _ENCODE_CONTEXT)
@@ -578,6 +622,17 @@ class KBinsDiscretizer(_PrepBase):
         """
         return _ENCODE_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _ENCODE_CALL(self, "numeric_mode_used", (), _ENCODE_CONTEXT)
+
     def fit(self, X, y=None, sample_weight=None):
         return _ENCODE_CALL(self, "fit", (X, y, sample_weight), _ENCODE_CONTEXT)
 
@@ -681,6 +736,17 @@ class SplineTransformer(_PrepBase):
         """
         return _ENCODE_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _ENCODE_CALL(self, "numeric_mode_used", (), _ENCODE_CONTEXT)
+
 
     #: handle_missing='zeros' takes NaN (its rows' spline features are 0): a
     #: class constant `_sk_validate._nan_rule` reads once per class (was a
@@ -757,6 +823,17 @@ class LabelEncoder(_PrepBase):
             binary the estimator uses.
         """
         return _ENCODE_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
+
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _ENCODE_CALL(self, "numeric_mode_used", (), _ENCODE_CONTEXT)
 
     def fit(self, y):
         return _ENCODE_CALL(self, "fit", (y,), _ENCODE_CONTEXT)
@@ -844,6 +921,17 @@ class LabelBinarizer(_PrepBase):
         """
         return _ENCODE_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _ENCODE_CALL(self, "numeric_mode_used", (), _ENCODE_CONTEXT)
+
     def fit(self, y):
         return _ENCODE_CALL(self, "fit", (y,), _ENCODE_CONTEXT)
 
@@ -919,6 +1007,17 @@ class MultiLabelBinarizer(_PrepBase):
             binary the estimator uses.
         """
         return _ENCODE_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
+
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _ENCODE_CALL(self, "numeric_mode_used", (), _ENCODE_CONTEXT)
 
     def fit(self, y):
         return _ENCODE_CALL(self, "fit", (y,), _ENCODE_CONTEXT)
@@ -1065,6 +1164,17 @@ class IterativeImputer(_PrepBase):
             binary the estimator uses.
         """
         return _COMPOSITION_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
+
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _COMPOSITION_CALL(self, "numeric_mode_used", (), _ENCODE_CONTEXT)
 
     def fit_transform(self, X, y=None):
         """Fit to ``X``, then impute it.
@@ -1431,6 +1541,17 @@ class SelectKBest(_SelectorMixin):
         """
         return _ENCODE_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _ENCODE_CALL(self, "numeric_mode_used", (), _ENCODE_CONTEXT)
+
     def fit(self, X, y=None):
         return _ENCODE_CALL(self, "fit", (X, y), _ENCODE_CONTEXT)
 
@@ -1646,6 +1767,17 @@ class RFE(_SelectorMixin):
         # answers it from this estimator's device route (bindings/prep_composition_native_door.mojo, kind "rfe",
         # "vendor_used": prep_route_vendor_used), as for IterativeImputer.
         return _COMPOSITION_CALL(self, "vendor_used", (), _ENCODE_CONTEXT)
+
+    def numeric_mode_used(self):
+        """The numeric mode this selector runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            selector uses, not from the argument it was given.
+        """
+        return _COMPOSITION_CALL(self, "numeric_mode_used", (), _ENCODE_CONTEXT)
 
     def fit(self, X, y, **fit_params):
         """Fit the selector and final estimator.
