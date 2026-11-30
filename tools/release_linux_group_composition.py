@@ -245,74 +245,17 @@ def device_groups(rows, root, site, compiler, patchelf, evidence, overrides=()):
     return outputs, origins, indexes
 
 
-def adapter_group(directory, root, site, compiler, patchelf, evidence):
-    import retained_release_composition as composition
-    directory = Path(directory)
-    capture = evidence.json(directory / 'before-build.json')
-    rawdir = directory / 'adapters-raw'
-    build = evidence.json(rawdir / 'adapters-build.json')
-    adapter_inputs = composition.adapter_inputs(root)
-    # The original producer additionally captured its environment/staging inputs.
-    adapter_inputs.update({name: hc.file_sha(root / name) for name in
-        ('pixi.toml', 'pixi.lock', 'packaging/linux/stage_libs.py',
-         'packaging/portable_math/portable_math.c', 'packaging/portable_math/stage.py')})
-    require(evidence.text(directory / 'controller.exit').strip() == '0'
-            and capture['compiler_sha256'] == compiler
-            and capture['vendor'] == 'hip' and capture['arch'] == 'gfx942'
-            and capture['captured_inputs'] == adapter_inputs,
-            'adapter execution/compiler/source closure differs')
-    require(build['vendor'] == 'hip' and build['arch'] == 'gfx942'
-            and build['numeric_mode'] == 'identical' and build['source_commit'] == capture['source_commit'],
-            'adapter target/source differs')
-    adapter_commands(capture, build)
-    stagedir = site / '_adapters'
-    staged = evidence.json(stagedir / 'adapters.json')
-    expected = dict(build)
-    expected['files'] = staged.get('files')
-    require(staged == expected, 'adapter staging changed build provenance')
-    api_path = root / 'packaging/adapters/manifest.py'
-    loader = importlib.util.spec_from_file_location('group_adapter_manifest', api_path)
-    api = importlib.util.module_from_spec(loader); loader.loader.exec_module(api)
-    require(build['sources'] == api.source_digests(root), 'adapter declared sources differ')
-    api.check(stagedir, 'hip', 'gfx942')
-    for role, name in api.FILES.items():
-        require(evidence.json(directory / 'build' / (role + '-command.json')) == build['commands'][role],
-                'adapter original command differs')
-        evidence.file(directory / 'build' / (role + '-build.log'))
-        raw = evidence.file(rawdir / name)
-        require(build['unstaged'][role] == dict(name=name, sha256=hc.file_sha(raw), bytes=raw.stat().st_size),
-                'adapter original raw bytes differ')
-        runpath = DEVICE_RUNPATH if role == 'native' else None
-        replay(raw, stagedir / name, runpath, patchelf, evidence)
-    files = {p.name: hc.file_sha(evidence.file(p)) for p in stagedir.iterdir() if p.is_file()}
-    return {PREFIX + '_adapters': dict(files=files, manifest_sha256=files['adapters.json'])}
+# TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
+# framework adapters' retained group (adapter_group, adapter_commands) went with them; a stage that still holds
+# _adapters/ is refused. Code recoverable at 6a373929e3.
+# Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 
 
-#: The --target-features packaging/adapters/build.sh pins with --target-cpu x86-64-v3 (the
+#: The --target-features the Linux builders pin with --target-cpu x86-64-v3 (the
 #: x86-64-v3 level; `mojo build` otherwise takes the BUILD MACHINE's features, which made host
 #: bytes follow the runner CPU: bindings/merged_build.sh, 2026-11-13).
 LINUX_CPU_FEATURES = ('+avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,+sahf,+sse3,'
                       '+sse4.1,+sse4.2,+ssse3,+xsave')
-
-
-def adapter_commands(capture, build, vendor='hip', arch='gfx942'):
-    require((vendor, arch) in (('hip', 'gfx942'), ('cuda', 'sm_89')), 'unsupported adapter target')
-    command = capture['command']
-    require(len(command) == 6 and command[:2] == ['bash', 'packaging/adapters/build.sh']
-            and command[-2:] == [vendor, arch], 'unknown adapter producer')
-    out, logs = command[2:4]
-    expected_native = ['pixi', 'run', 'mojo', 'build', '--emit', 'shared-lib', '-j',
-        str(capture['compiler_workers']), '-D', 'MOJOLEARN_NUMERIC_IDENTICAL=1',
-        '--target-cpu', 'x86-64-v3', '--target-features', LINUX_CPU_FEATURES, '--target-accelerator', arch, '-D',
-        'MOJOLEARN_COLUMN_AMD' if vendor == 'hip' else 'MOJOLEARN_COLUMN_NVIDIA',
-        '-I', '.', '-I', 'bindings', 'adapters/native/c_api.mojo', '-o', out + '/libmojolearn_adapter.so']
-    require(build['commands']['native'] == expected_native, 'native adapter flags differ')
-    require(build['commands']['max'] == ['pixi', 'run', 'mojo', 'precompile', 'adapters/max_ops',
-                                        '-o', out + '/mojolearn_ops.mojoc'], 'MAX adapter command differs')
-    # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
-    # registration's C++ command, its pinned-wheel readback and RUNPATH checks went with it; code recoverable at
-    # 1c4c1c3b4b. Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
-    require('torch' not in build['commands'], 'a Torch registration command is recorded: it was removed')
 
 
 def runtime_group(inputs, root, site, evidence):
@@ -411,13 +354,13 @@ def project(inputs, source_root, patchelf):
     extensions, device_origins, indexes = device_groups(inputs['devices'], root, site, compiler, patchelf, evidence, override_names)
     extensions.update(override_extensions)
     device_origins.update(override_origins)
-    adapters = adapter_group(inputs['adapter_directory'], root, site, compiler, patchelf, evidence)
     runtime = runtime_group(inputs, root, site, evidence)
     expected = {'host/' + Path(p).name for p in hosts} | {'identical/' + Path(p).name for p in extensions}
-    expected |= {'.libs/' + n for n in runtime} | {'_adapters/' + n for n in next(iter(adapters.values()))['files']}
+    expected |= {'.libs/' + n for n in runtime}
     expected |= {'identical/_mojolearn_merged.json'}
     native = {p.relative_to(site).as_posix() for p in site.rglob('*') if p.is_file()
               and ('.so' in p.name or p.suffix == '.mojoc' or p.name in ('adapters.json', '_mojolearn_merged.json'))}
+    # a stale _adapters/ (.mojoc, adapters.json, libmojolearn_adapter.so) is not expected, so the check below refuses it
     require(native == expected, 'unrecorded or missing stage assets: ' + str(sorted(native ^ expected)))
     readback_complete = (readbacks(inputs['readback_directory'], revision, site, hosts, extensions, indexes, evidence)
                          if inputs.get('readback_directory') else False)
@@ -425,7 +368,7 @@ def project(inputs, source_root, patchelf):
     return dict(source_commit=revision, source_inventory=inventory,
                 source_sha256=hashlib.sha256(json.dumps(inventory, separators=(',', ':')).encode()).hexdigest(),
                 compiler_sha256=compiler, binding_layout='merged', release_modes=['identical'],
-                host_extension=hosts, extensions=extensions, merged_indexes=indexes, adapters=adapters,
+                host_extension=hosts, extensions=extensions, merged_indexes=indexes,
                 runtime_libraries=runtime, artifact_origins={**origins, **device_origins},
                 evidence=evidence.files, readback_complete=readback_complete,
                 **(dict(device_overrides=override_names) if override_names else {}))
@@ -466,9 +409,8 @@ def validate_bytes(proof, root):
         require(hc.file_sha(root / hc.relative(name[len(PREFIX):])) == row['sha256'], 'packed index differs')
     require({p.name: hc.file_sha(p) for p in (root / '.libs').iterdir() if p.is_file()} == proof['runtime_libraries'],
             'packed runtime differs')
-    files = {p.name: hc.file_sha(p) for p in (root / '_adapters').iterdir() if p.is_file()}
-    require(proof['adapters'] == {PREFIX + '_adapters': dict(files=files, manifest_sha256=files.get('adapters.json'))},
-            'packed adapters differ')
+    require(not (root / '_adapters').exists() and not proof.get('adapters'),
+            'the packed set carries framework adapters: they were removed on 2026-11-30')
     return True
 
 

@@ -34,9 +34,8 @@ def wheel_delta(before, after):
         # manifests change when the same compiled outputs are reassembled.
         allowed = (name in VERIFIER or name.endswith('.dist-info/RECORD')
                    or name.endswith('/LINUX_PAYLOAD.json') or name.endswith('/gpu_plugin.json')
-                   or name.endswith('/PTX_BASELINE.json')
-                   or name.endswith('/_adapters/adapters.json')
-                   or name.endswith('/_adapters/libmojolearn_adapter.so'))
+                   or name.endswith('/PTX_BASELINE.json'))
+        # (the native adapter library and its manifest left this boundary with the MAX operations, 2026-11-30)
         if not allowed or name not in left or name not in right:
             unexpected.append(name)
     if unexpected:
@@ -113,19 +112,16 @@ def validate(document, identity):
     status, passed, reason = adapter_gate.judge(adapters)
     require(passed, reason)
     require(document['adapters']['phases'] == {name: 0 for name in adapter_gate.PHASES}, 'adapter phase coverage differs')
-    # Retain the assembly proof as well as the wheel diff: source closures,
-    # original compiler provenance and separately rebuilt native adapter bytes.
+    # Retain the assembly proof as well as the wheel diff: source closures and original compiler provenance
+    # (the separately rebuilt native adapter bytes went with the MAX operations, 2026-11-30).
     import retained_release_composition as rc
     proof = read(document['assembly'])
     rc.validate(proof)
-    require(proof['source_commit'] == identity['source_commit'] and proof.get('native_adapter_refresh'),
-            'missing separate native adapter compilation admission')
+    require(proof['source_commit'] == identity['source_commit'], 'assembly proof names another source commit')
     require(proof['original_device']['leg'] == {'nvidia':'cuda/sm_89','amd':'hip/gfx942'}[identity['vendor']],
             'assembly belongs to another device')
     package = 'mojolearn-' + identity['vendor']
     with zipfile.ZipFile(io.BytesIO(evidence.read_bytes(checked_ref(document['wheels'][package]['after'])))) as wheel:
-        prefix = 'mojolearn/' + {'nvidia':'cuda_native/sm_89','amd':'hip_native/gfx942'}[identity['vendor']] + '/_adapters/'
-        for name, value in next(iter(proof['adapters'].values()))['files'].items():
-            require(hashlib.sha256(wheel.read(prefix + name)).hexdigest() == value,
-                    'shipped adapter differs from admitted producer: ' + name)
+        require(not any('/_adapters/' in name for name in wheel.namelist()),
+                'the wheel ships framework adapters: they were removed on 2026-11-30 (docs/TOMBSTONES.md)')
     return True

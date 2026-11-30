@@ -27,7 +27,7 @@ MODES = ("host", "identical")
 STAGING_TOOLS = ("packaging/macos/stage_dylibs.py", "packaging/macos/compatibility.py",
                  "packaging/macos/check_gpu_embedded.py", "packaging/isa_baseline.py",
                  "packaging/portable_math/stage.py", "packaging/portable_math/portable_math.c",
-                 "packaging/portable_math/powers_of_ten.h", "packaging/adapters/manifest.py")
+                 "packaging/portable_math/powers_of_ten.h")
 
 
 def require(condition, message):
@@ -195,20 +195,10 @@ for mode in ('host', 'identical'):
     fields['repo'] = str(original)
     if fields != support_receipt['fields'] or dev.digest(fields) != support_receipt['key']:
         raise ValueError('frozen portable-math compiler/source inputs changed')
-# Frozen package metadata may differ; native adapters and retained frontend
-# source closures may not differ from their individually admitted origins.
-import retained_release_composition as retained
-proof = json.loads(pathlib.Path(document['adapters']['proof']['path']).read_text())
-native = json.loads(pathlib.Path(proof['origins']['native']['before_build']['path']).read_text())
-if retained.adapter_inputs(snapshot) != native['adapter_inputs']:
-    raise ValueError('frozen native adapter source closure changed')
-for role in ('max',):
-    for name, value in proof['origins'][role]['source_inputs'].items():
-        import hashlib
-        if hashlib.sha256((snapshot/name).read_bytes()).hexdigest() != value:
-            raise ValueError('frozen '+role+' input changed: '+name)
+# Frozen package metadata may differ. (The framework adapters' source-closure equality went with the MAX
+# operations, 2026-11-30, docs/TOMBSTONES.md.)
 output.write_text(json.dumps(dict(schema='mojolearn.macos.frozen-input-equality.v1',
-    complete=True, groups=rows, support_inputs_equal=True, adapter_inputs_equal=True,
+    complete=True, groups=rows, support_inputs_equal=True,
     retained_generated_inputs=generated,
     normalizations=['snapshot directory -> original build root',
                     'verification Python -> recorded root-generator interpreter']), indent=2)+'\n')
@@ -327,158 +317,10 @@ def prepare(root, cache, output, python):
         raise
 
 
-def adapter_role_inputs(root, role):
-    """The precise frontend source closure, plus its recorded build recipe."""
-    import bincache
-    root = Path(root).resolve()
-    # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the "torch"
-    # role (adapters/torch/registration.cpp, fetch_torch.py) went with it; code recoverable at 1c4c1c3b4b.
-    # Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
-    if role == "max":
-        todo = list((root / "adapters/max_ops").rglob("*.mojo"))
-    else:
-        todo = [root / "adapters/native/c_api.mojo"]
-    seen = set()
-    while todo:
-        path = todo.pop().resolve()
-        if path in seen:
-            continue
-        require(path.is_relative_to(root) and path.is_file(), "missing/escaping adapter input")
-        seen.add(path)
-        if path.suffix == ".mojo":
-            for name, names in bincache.parse_imports(path.read_text()):
-                resolved = bincache.resolve(name, names, path, [root, root / "bindings"])
-                require(resolved is not None, "unresolved adapter import: " + name)
-                todo.extend(resolved)
-        else:
-            for name in re.findall(r'^\s*#\s*include\s*"([^"\n]+)"', path.read_text(), re.M):
-                found = next((p for p in (path.parent / name, root / "adapters/native" / name) if p.is_file()), None)
-                require(found is not None, "unresolved adapter C++ include")
-                todo.append(found)
-    seen.update(root / name for name in ("packaging/adapters/build.sh", "packaging/adapters/manifest.py",
-                                        "packaging/adapters/pins.json", "pixi.lock"))
-    return {p.relative_to(root).as_posix(): sha(p) for p in sorted(seen)}
-
-
-def native_source_refresh(original, current, native_inputs, frontend_inputs):
-    """Permit a captured native repair without attributing it to retained frontends."""
-    changed = {name for name in set(original) | set(current) if original.get(name) != current.get(name)}
-    retained = set().union(*(set(values) for values in frontend_inputs.values()))
-    require(changed <= set(native_inputs) - retained,
-            "published adapter non-native sources changed: " + ", ".join(sorted(changed - (set(native_inputs) - retained))))
-    return current
-
-
-def compose_adapters(root, native_result, published_wheel, output):
-    """Combine a captured current native build with unchanged published frontends."""
-    import retained_release_composition as retained
-    import development_build as dev
-    root, output = Path(root).resolve(), Path(output).resolve()
-    require(not output.exists() and root not in output.parents, "adapter output must be new and outside source")
-    api = module(root / "packaging/adapters/manifest.py", "assembly_adapter_manifest")
-    result_ref, wheel_ref = reference(native_result), reference(published_wheel)
-    result = json.loads(verified(result_ref).read_text())
-    require(result.get("schema") == "mojolearn.macos.native-adapter-build.v1" and result.get("complete") is True
-            and result.get("state") == "built" and result.get("build_exit") == 0, "native adapter build is incomplete")
-    before_ref = result["before_build"]
-    before = json.loads(verified(before_ref).read_text())
-    require(before["adapter_inputs"] == retained.adapter_inputs(root), "native adapter source closure changed")
-    require(before["toolchain"] == dev.toolchain_facts(root), "native compiler/dependency inputs changed")
-    for name, value in before["captured_inputs"].items():
-        require(sha(root / name) == value, "captured native input changed: " + name)
-    require(any(row["phase"] == "native-build" and row["argv"] == before["command"] for row in result["commands"]),
-            "native build command differs from captured recipe")
-    for row in result["commands"]:
-        require(row["exit_code"] == 0 and sha(row["log"]) == row["log_sha256"], "native phase/log proof differs")
-    native = verified(result["artifact"])
-    with zipfile.ZipFile(verified(wheel_ref)) as wheel:
-        prefix = "mojolearn/_adapters/"
-        original = json.loads(wheel.read(prefix + api.MANIFEST))
-        files = {name: wheel.read(prefix + name) for name in api.FILES.values()}
-        api.validate(original, {name: (hashlib.sha256(data).hexdigest(), len(data)) for name, data in files.items()},
-                     vendor="metal", arch="apple")
-    origin = original["source_commit"]
-    inputs = {}
-    for role in ("max",):
-        inputs[role] = adapter_role_inputs(root, role)
-        for name, value in inputs[role].items():
-            old = subprocess.check_output(["git", "-C", str(root), "show", origin + ":" + name])
-            require(hashlib.sha256(old).hexdigest() == value, f"published {role} input changed: {name}")
-    sources = native_source_refresh(original["sources"], api.source_digests(root), before["adapter_inputs"], inputs)
-    facts = before["toolchain"]
-    require(original["mojo"]["version"] == facts["version"], "MAX compiler version changed")
-    require(original["mojo"]["conda"] == api.conda_version(root / ".pixi/envs/default", "mojo")
-            and original["max"]["version"] == api.conda_version(root / ".pixi/envs/default", "max"),
-            "MAX/Mojo package dependency changed")
-    pins = api.pins(root / "packaging/adapters/pins.json")
-    require(original["max"]["version"] == pins["max"]["version"], "frontend dependency pins changed")
-    output.mkdir(parents=True)
-    for name, data in files.items():
-        if name != api.FILES["native"]:
-            (output / name).write_bytes(data)
-    shutil.copy2(native, output / api.FILES["native"])
-    origins = {role: {"action": "retained-published-bytes", "source_commit": origin,
-                     "wheel": wheel_ref, "source_inputs": inputs[role],
-                     "sha256": original["files"][role]["sha256"]} for role in ("max",)}
-    origins["native"] = dict(action="current-native-build", source_commit=result["source_commit"],
-                             result=result_ref, before_build=before_ref, sha256=sha(native))
-    doc = copy.deepcopy(original)
-    doc.update(source_commit=revision(root), source_commit_scope="admitted package source; compilation origins are per artifact",
-               artifact_origins=origins, compilation_action="mixed-current-native-and-retained-frontends", sources=sources)
-    doc["commands"]["native"] = before["command"]
-    doc["files"] = api.file_rows(output)
-    doc["unstaged"]["native"] = doc["files"]["native"]
-    doc.setdefault("post_build", []).append("Current captured native library; unchanged MAX bytes retained from the published wheel")
-    write(output / api.MANIFEST, doc)
-    api.check(output, vendor="metal", arch="apple")
-    proof = dict(schema="mojolearn.macos.adapter-composition.v1", complete=True,
-                 source_root=str(root), admitted_commit=revision(root), manifest=reference(output / api.MANIFEST),
-                 origins=origins, published_manifest=original,
-                 limitations=["The published manifest did not record its original C++ compiler version or direct Mojo executable hash; these historical fields remain unrecorded.",
-                              "Retained frontend admission uses the immutable published bytes, exact source/recipe/pixi.lock inputs, recorded Mojo/MAX versions.",
-                              "Installed run_torch/MAX adapter smokes remain required; this is not runtime qualification."])
-    proof_path = output.with_name(output.name + ".assembly.json")
-    write(proof_path, proof)
-    return dict(state="adapters-composed", counts={"built": 1, "retained": 1}, proof=str(proof_path), runtime_qualified=False)
-
-
-def adapter_copy(root, directory, proof_path, destination, document, copy_files=True):
-    api = module(root / "packaging/adapters/manifest.py", "assembly_adapter_manifest")
-    directory = Path(directory).resolve()
-    doc = api.check(directory, vendor="metal", arch="apple")
-    proof = json.loads(Path(proof_path).read_text())
-    require(proof.get("schema") == "mojolearn.macos.adapter-composition.v1" and proof.get("complete") is True,
-            "a per-role adapter composition proof is required")
-    require(verified(proof["manifest"]) == directory / api.MANIFEST, "adapter proof names another manifest")
-    require(doc.get("artifact_origins") == proof.get("origins"), "per-role adapter origins differ")
-    require(all(doc["files"][role]["sha256"] == origin["sha256"] for role, origin in proof["origins"].items()),
-            "adapter bytes differ from their individual origins")
-    # Replay every source dependency at the actual packaging boundary.
-    for role in ("max",):
-        require(proof["origins"][role]["source_inputs"] == adapter_role_inputs(root, role),
-                "retained frontend inputs changed: " + role)
-    import retained_release_composition as retained
-    import development_build as dev
-    native_before = json.loads(verified(proof["origins"]["native"]["before_build"]).read_text())
-    require(native_before["adapter_inputs"] == retained.adapter_inputs(root), "native adapter transitive source changed")
-    require(native_before["toolchain"] == dev.toolchain_facts(root), "native compiler/dependency inputs changed")
-    require(doc.get("numeric_mode") == "identical", "adapters are not identical mode")
-    require(doc.get("sources") == api.source_digests(root), "adapter source inputs changed; a root-owned build is required")
-    require(re.fullmatch(r"[0-9a-f]{40}", doc.get("source_commit", "")), "adapter source commit missing")
-    require(doc.get("max", {}).get("version") == api.pins(root / "packaging/adapters/pins.json")["max"]["version"],
-            "adapter MAX pin changed")
-    require(doc.get("mojo", {}).get("conda") == api.conda_version(root / ".pixi/envs/default", "mojo"),
-            "adapter Mojo compiler version changed")
-    require(doc.get("max", {}).get("version") == api.conda_version(root / ".pixi/envs/default", "max"),
-            "adapter MAX dependency changed")
-    if not copy_files:
-        return api
-    require(not destination.exists(), "staging already contains adapters")
-    shutil.copytree(directory, destination, symlinks=False)
-    document["adapters"] = dict(source=reference(directory / api.MANIFEST), proof=reference(proof_path),
-        files={name: reference(directory / name) for name in api.FILES.values()})
-    api.check(destination, vendor="metal", arch="apple")
-    return api
+# TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
+# framework adapters' Mac assembly (adapter_role_inputs, native_source_refresh, compose_adapters, adapter_copy,
+# the compose-adapters command and --adapters / --adapters-proof) went with them; code recoverable at 6a373929e3.
+# Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 
 
 def payload(stage, commit, runner, python, env):
@@ -510,11 +352,10 @@ def verify_wheel(wheel, pkg, document):
         names = archive.namelist()
         require(len(set(names)) == len(names), "duplicate wheel members")
         expected = {"mojolearn/" + row["staged"] for row in document["groups"]}
-        expected |= {"mojolearn/_adapters/libmojolearn_adapter.so"}
         actual = {name for name in names if name.endswith(".so")}
         require(actual == expected, "wheel has missing or unexpected extensions")
-        require({"mojolearn/_adapters/adapters.json", "mojolearn/_adapters/mojolearn_ops.mojoc"} <= set(names),
-                "wheel is missing adapter metadata or MAX package")
+        require(not any(name.startswith("mojolearn/_adapters/") for name in names),
+                "wheel ships framework adapters: they were removed on 2026-11-30 (docs/TOMBSTONES.md)")
         for mode, row in document["indexes"].items():
             member = f"mojolearn/{mode}/{INDEX}"
             require(archive.read(member) == (pkg / mode / INDEX).read_bytes(), "wheel index differs from checked staging index")
@@ -526,7 +367,7 @@ def verify_wheel(wheel, pkg, document):
                 if name.endswith((".so", ".dylib", ".mojoc"))}
 
 
-def refresh_source(output, document, runner, adapters, adapters_proof, source_ref=None):
+def refresh_source(output, document, runner, source_ref=None):
     """Fresh frozen Python/package sources beside unchanged, admitted native bytes."""
     root, stage = Path(document["source_root"]), output / "source"
     commit = git(root, "rev-parse", source_ref or "HEAD")
@@ -546,7 +387,6 @@ def refresh_source(output, document, runner, adapters, adapters_proof, source_re
     for ref in document["dependency_inputs"].values():
         verified(ref)
     verified(document["portable_math"]["source"])
-    adapter_copy(root, adapters, adapters_proof, None, document, copy_files=False)
     pkg = stage / "python/mojolearn"
     for name, value in document["staged_files"].items():
         require(sha(pkg / name) == value, "staged bytes changed: " + name)
@@ -586,7 +426,7 @@ def refresh_source(output, document, runner, adapters, adapters_proof, source_re
     runner.save()
 
 
-def pack(output, adapters, adapters_proof, stage_only=False, source_ref=None):
+def pack(output, stage_only=False, source_ref=None):
     output = Path(output).resolve()
     document = json.loads((output / "assembly.json").read_text())
     require(document.get("schema") == SCHEMA and document.get("state") in ("prepared", "staged"), "assembly is not prepared/staged")
@@ -596,20 +436,18 @@ def pack(output, adapters, adapters_proof, stage_only=False, source_ref=None):
     pkg, python = stage / "python/mojolearn", document["python"]
     try:
         helper = verified(document["portable_math"]["retained"])
-        env = dict(os.environ, MOJOLEARN_RELEASE_MODES="identical", MOJOLEARN_RELEASE_ADAPTERS="1",
+        env = dict(os.environ, MOJOLEARN_RELEASE_MODES="identical",
                    MOJOLEARN_PORTABLE_MATH_HELPER=str(helper), MOJOLEARN_STAGE_SKIP="")
         if document["state"] == "staged":
-            refresh_source(output, document, runner, adapters, adapters_proof, source_ref)
+            refresh_source(output, document, runner, source_ref)
         else:
             for row in document["groups"]:
                 require(sha(pkg / row["staged"]) == row["copied_sha256"], "prepared group was modified")
             for row in document["indexes"].values():
                 verified(row["staged"])
-            api = adapter_copy(root, adapters, adapters_proof, pkg / "_adapters", document)
             native = [pkg / row["staged"] for row in document["groups"]]
-            adapter_native = pkg / "_adapters/libmojolearn_adapter.so"
-            all_native = native + [adapter_native]
-            gpu = [pkg / row["staged"] for row in document["groups"] if row["mode"] == "identical"] + [adapter_native]
+            all_native = native
+            gpu = [pkg / row["staged"] for row in document["groups"] if row["mode"] == "identical"]
             document["state"] = "staging"
             document["staging_tools"] = {name: sha(stage / name) for name in STAGING_TOOLS}
             runner.run("stage-dylibs", [python, stage / "packaging/macos/stage_dylibs.py", *all_native,
@@ -618,28 +456,22 @@ def pack(output, adapters, adapters_proof, stage_only=False, source_ref=None):
                                              for p in (pkg / ".dylibs").iterdir() if p.is_file()}
             runner.run("stage-portable-math", [python, stage / "packaging/portable_math/stage.py", pkg / ".dylibs",
                        "--helper", helper, "--receipt", output / "portable-math-stage.json"], cwd=stage, env=env)
-            manifest = pkg / "_adapters/adapters.json"
-            manifest.write_bytes(api.refresh(manifest.read_bytes(), lambda n: (manifest.parent / n).read_bytes(),
-                                 "release_macos_assembly.py: dependency staging and ad-hoc signing"))
-            api.check(manifest.parent, vendor="metal", arch="apple")
             document["staged_native"] = {str(p.relative_to(pkg)): sha(p) for p in all_native}
             runner.run("compatibility", [python, stage / "packaging/macos/compatibility.py", "--package", pkg], env=env)
             runner.run("isa-baseline", [python, stage / "packaging/isa_baseline.py", *all_native], env=env)
             runner.run("metal-embedded", [python, stage / "packaging/macos/check_gpu_embedded.py", *gpu], env=env)
-            retained = all_native + [manifest, pkg / "_adapters/mojolearn_ops.mojoc"]
+            retained = list(all_native)
             retained += list((pkg / ".dylibs").iterdir()) + [pkg / mode / INDEX for mode in MODES]
             document["staged_files"] = {str(p.relative_to(pkg)): sha(p) for p in retained if p.is_file()}
             for row in document["groups"]:
                 verified(row["source"])
             verified(document["portable_math"]["source"])
-            for ref in document["adapters"]["files"].values():
-                verified(ref)
             document["state"] = "staged"
             runner.save()
             if stage_only:
                 return document
             if source_ref and git(root, "rev-parse", source_ref) != document["source_commit"]:
-                refresh_source(output, document, runner, adapters, adapters_proof, source_ref)
+                refresh_source(output, document, runner, source_ref)
         document["state"] = "packing"
         payload(stage, document["source_commit"], runner, python, env)
         wheel_env = dict(env, MOJOLEARN_VERIFICATION_GIT_ROOT=str(root),
@@ -659,10 +491,8 @@ def pack(output, adapters, adapters_proof, stage_only=False, source_ref=None):
         verified(document["portable_math"]["source"])
         for row in document["indexes"].values():
             verified(row["original"])
-        for ref in document["adapters"]["files"].values():
-            verified(ref)
         document.update(state="packed", wheel=reference(wheel), runtime_qualified=False,
-                        required_next_checks=["installed loader/dependency/API smoke", "installed Apple run_torch/MAX adapter smoke"])
+                        required_next_checks=["installed loader/dependency/API smoke", "installed Apple run_torch adapter smoke"])
         runner.save()
         return document
     except Exception as exc:
@@ -681,26 +511,15 @@ def main(argv=None):
     prep.add_argument("--python", type=Path, required=True, help="packaging Python with the existing audit dependencies")
     wheel = commands.add_parser("pack")
     wheel.add_argument("--output", type=Path, required=True)
-    wheel.add_argument("--adapters", type=Path, required=True)
-    wheel.add_argument("--adapters-proof", type=Path, required=True)
     wheel.add_argument("--source-ref", help="frozen package commit; original build checkout remains unchanged")
     stage = commands.add_parser("stage")
     stage.add_argument("--output", type=Path, required=True)
-    stage.add_argument("--adapters", type=Path, required=True)
-    stage.add_argument("--adapters-proof", type=Path, required=True)
-    compose = commands.add_parser("compose-adapters")
-    compose.add_argument("--source-root", type=Path, required=True)
-    compose.add_argument("--native-result", type=Path, required=True)
-    compose.add_argument("--published-wheel", type=Path, required=True)
-    compose.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "prepare":
             result = prepare(args.source_root, args.cache, args.output, args.python)
-        elif args.command == "compose-adapters":
-            result = compose_adapters(args.source_root, args.native_result, args.published_wheel, args.output)
         else:
-            result = pack(args.output, args.adapters, args.adapters_proof, stage_only=args.command == "stage",
+            result = pack(args.output, stage_only=args.command == "stage",
                           source_ref=getattr(args, "source_ref", None))
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         print(f"Mac assembly refused: {exc}", file=sys.stderr)
