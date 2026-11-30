@@ -22,7 +22,7 @@ from nlme.layout import MK, MQ, OUT_STRIDE, OUT_LO, RF_STRIDE, RI_STRIDE, SP_Q
 from nlme.reduce import red_chunks
 from nlme.records import NlmeRecords
 from nlme.spec import spec_read, NF, NI
-from nlme.device_backend import _NLME_CTX_SLOT, NLME_TPB, nlme_cross_kernel, nlme_device_sums, nlme_thread_arena
+from nlme.device_backend import _NLME_CTX_SLOT, NLME_TPB, nlme_cross_kernel, nlme_device_sums, nlme_thread_arena, NlmeLocalWords
 from nlme.pk import NlmeArenaLayout
 from nlme.saem import (
     saem_spec_read, saem_subject_init, saem_subject_design, saem_subject_mcmc, saem_subject_derivs,
@@ -66,9 +66,13 @@ def saem_mcmc_kernel[K: Int](
     if u >= Int(n_units):
         return
     var sidx = u % Int(n_sub)
+    var lw = Array[Float32, NlmeLocalWords[K].N](uninitialized=True)
+    var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     saem_subject_mcmc(spec_read[K](sp, fs), saem_spec_read(sw), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
                       cov + sidx * Int(ncov), _seed(seed_lo, seed_hi), Int(it), u, z + u * MQ, ue + u * MQ,
-                      st + u * SA_STRIDE, nlme_thread_arena[K](arena, Int(cap), u))
+                      st + u * SA_STRIDE, nlme_thread_arena[K](arena, Int(cap), u, lw_p))
+    # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
+    _ = lw^
 
 
 def saem_derivs_kernel[K: Int, H: Bool](
@@ -80,9 +84,13 @@ def saem_derivs_kernel[K: Int, H: Bool](
         return
     var sidx = u % Int(n_sub)
     var pp = Int(p) * Int(p)
+    var lw = Array[Float32, NlmeLocalWords[K].N](uninitialized=True)
+    var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     saem_subject_derivs[H](spec_read[K](sp, fs), saem_spec_read(sw), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
                            cov + sidx * Int(ncov), z + u * MQ, rows + u * OUT_STRIDE, hess + u * pp, Int(p),
-                           nlme_thread_arena[K](arena, Int(cap), u))
+                           nlme_thread_arena[K](arena, Int(cap), u, lw_p))
+    # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
+    _ = lw^
 
 
 def saem_combine_kernel(
@@ -107,9 +115,13 @@ def saem_is_kernel[K: Int](
         return
     var sidx = u // Int(n_blocks)
     var b = u % Int(n_blocks)
+    var lw = Array[Float32, NlmeLocalWords[K].N](uninitialized=True)
+    var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     saem_subject_is(spec_read[K](sp, fs), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * Int(ncov),
                     cm + sidx * MQ, cv + sidx * MQ, _seed(seed_lo, seed_hi), sidx, b, Int(n_is), Int(nu), ct,
-                    blocks + u * IS_STRIDE, nlme_thread_arena[K](arena, Int(cap), u))
+                    blocks + u * IS_STRIDE, nlme_thread_arena[K](arena, Int(cap), u, lw_p))
+    # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
+    _ = lw^
 
 
 def saem_is_combine_kernel(n_sub: Int32, n_blocks: Int32, blocks: NF, dst: NF):

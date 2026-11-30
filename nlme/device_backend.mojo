@@ -33,6 +33,7 @@ from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_
 from nlme.driver import NlmeBackend
 from nlme.jet import NlmeArena
 from nlme.pk import NlmeArenaLayout
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 comptime NLME_TPB = 64
 comptime NLME_RED_TPB = 256
@@ -41,14 +42,27 @@ comptime NLME_RED_TPB = 256
 comptime _NLME_CTX_SLOT = "MojolearnNlmeContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNlmeContextFastV1"
 
 
+struct NlmeLocalWords[K: Int]:
+    """The words of a kernel's own workspace in its frame: the whole layout on Apple, one word elsewhere."""
+    comptime N = NlmeArenaLayout[Self.K].WORDS if TARGET_HAS_APPLE_GPU else 1
+
+
 @always_inline
-def nlme_thread_arena[K: Int](arena: NF, cap: Int, t: Int) -> NlmeArena:
+def nlme_thread_arena[K: Int](arena: NF, cap: Int, t: Int, local: NF) -> NlmeArena:
     """Thread t's workspace in a device arena built for `cap` threads (lane nlme-gpu-frame-1; nlme/pk.mojo
     `NlmeArenaLayout[K]`, cap x WORDS words): its E engine words at t E; its J jet words after every thread's
-    engine words, at cap E + t J (contiguous: a jet moves as whole-vector loads and stores, nlme/jet.mojo)."""
+    engine words, at cap E + t J (contiguous: a jet moves as whole-vector loads and stores, nlme/jet.mojo).
+    APPLE (2026-11-30, measured on the laptop GPU, metal 32023.883): over the device arena every NLME kernel
+    returned zeros or a non-finite objective on Metal (simulate sum 0.0 against the host's 143.233414; the unit of
+    21f295b211, before the arena, matched the host), so on Apple the workspace is `local`: the kernel's own words in
+    its frame, the host tasks' form (nlme/host_backend.mojo `host_task_arena`). The device arena exists for the
+    NVIDIA kernel frame. Same bodies, same words, same bits."""
     comptime E = NlmeArenaLayout[K].E
     comptime J = NlmeArenaLayout[K].J
-    return NlmeArena(arena + t * E, arena + cap * E + t * J)
+    comptime if TARGET_HAS_APPLE_GPU:
+        return NlmeArena(local, local + E)
+    else:
+        return NlmeArena(arena + t * E, arena + cap * E + t * J)
 
 
 def nlme_objective_kernel[K: Int](
@@ -62,9 +76,13 @@ def nlme_objective_kernel[K: Int](
     if t >= Int(n_sub):
         return
     var s = spec_read[K](sp, fs)
+    var lw = Array[Float32, NlmeLocalWords[K].N](uninitialized=True)
+    var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     nlme_subject_objective(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
                            eta_in + t * MQ, eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0),
-                           nlme_thread_arena[K](arena, Int(cap), t))
+                           nlme_thread_arena[K](arena, Int(cap), t, lw_p))
+    # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
+    _ = lw^
 
 
 def nlme_objective_laplace_kernel[K: Int](
@@ -77,9 +95,13 @@ def nlme_objective_laplace_kernel[K: Int](
     if t >= Int(n_sub):
         return
     var s = spec_read[K](sp, fs)
+    var lw = Array[Float32, NlmeLocalWords[K].N](uninitialized=True)
+    var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     nlme_subject_objective[True](s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
                                  eta_in + t * MQ, eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0),
-                                 nlme_thread_arena[K](arena, Int(cap), t))
+                                 nlme_thread_arena[K](arena, Int(cap), t, lw_p))
+    # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
+    _ = lw^
 
 
 def nlme_reduce_kernel(src: NF, stride: Int32, n: Int32, cols: Int32, dst: NF, cells: Int32, lo_col: Int32):
@@ -104,9 +126,13 @@ def nlme_diagnostics_kernel[K: Int](
     if t >= Int(n_sub):
         return
     var s = spec_read[K](sp, fs)
+    var lw = Array[Float32, NlmeLocalWords[K].N](uninitialized=True)
+    var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     nlme_subject_diagnostics(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
                              eta + t * MQ, posthoc != Int32(0), residuals != Int32(0), dg,
-                             nlme_thread_arena[K](arena, Int(cap), t))
+                             nlme_thread_arena[K](arena, Int(cap), t, lw_p))
+    # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
+    _ = lw^
 
 
 def nlme_ebv_kernel[K: Int](
@@ -119,8 +145,12 @@ def nlme_ebv_kernel[K: Int](
     if t >= Int(n_sub):
         return
     var s = spec_read[K](sp, fs)
+    var lw = Array[Float32, NlmeLocalWords[K].N](uninitialized=True)
+    var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     nlme_subject_ebv(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch, eta + t * MQ,
-                     dst + t * ST_STRIDE, nlme_thread_arena[K](arena, Int(cap), t))
+                     dst + t * ST_STRIDE, nlme_thread_arena[K](arena, Int(cap), t, lw_p))
+    # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
+    _ = lw^
 
 
 def nlme_stats_kernel(ri: NI, off: NI, dg: NF, eta: NF, q: Int32, dst: NF, n_sub: Int32):
@@ -146,8 +176,12 @@ def nlme_simulate_kernel[K: Int](
     var s = spec_read[K](sp, fs)
     var seed = (UInt64(seed_hi) << 32) | UInt64(seed_lo)
     var ep = eta + t * MQ if r == 0 else eta_more + (u - ns) * MQ
+    var lw = Array[Float32, NlmeLocalWords[K].N](uninitialized=True)
+    var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     nlme_subject_simulate(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), seed, t, r, ns,
-                          ep, sim + r * Int(n_rec), nlme_thread_arena[K](arena, Int(cap), u))
+                          ep, sim + r * Int(n_rec), nlme_thread_arena[K](arena, Int(cap), u, lw_p))
+    # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
+    _ = lw^
 
 
 @always_inline
