@@ -40,7 +40,9 @@
 #              longer than an even share of the pool); GPU and optional-dependency tests skip with their reason
 #              and a file of skips only is listed as `env` (tests/ENV.txt), never as passed
 # Parallel plan: tools/ops/wheel_verify_smoke.py (one worker per core; units longest first by the measured seconds
-# of tools/ops/wheel_verify_smoke_plan/<pool>.tsv or MEMORY_FROM; each unit starts when its measured peak RSS fits).
+# of tools/ops/wheel_verify_smoke_plan/<pool>.tsv, <pool>.gpu.tsv in GPU mode, or MEMORY_FROM; each unit starts when
+# its measured peak RSS fits and, in GPU mode, its measured peak device memory fits in the GPU's free memory; module
+# docstring GPU MEMORY). Each pool's results.tsv records peak_rss_mb and peak_gpu_mb per unit for the next plan.
 # Crashes: a unit or step that dies by a signal is rerun under `python -X faulthandler` and gdb (when on PATH);
 # traces in OUT/crashes/<unit>.txt, the top frame per crash in SUMMARY.txt.
 # Environment: PYTHON (default python3), SOURCE_ROOT (the checkout whose tests run; default this script's tree),
@@ -59,8 +61,13 @@
 # (mojolearn_nvidia-*.whl or mojolearn_amd-*.whl); `install` installs both and fails unless mojolearn.vendor() is a
 # GPU vendor; `lanes` runs every lane on BOTH sides in its process (a refused GPU side fails the lane as a refused CPU
 # side does; a side a lane declares it does not have reads n/a, never a failure; lanes/SIDES.tsv); every pool's
-# workers are the core allocation capped by the GPU's free memory per worker (SMOKE_GPU_MB_PER_WORKER, default
-# wheel_verify_smoke.py GPU_MEM_PER_WORKER_MB). The header adds the GPU name, driver and memory and the parallel plan.
+# workers are the core allocation, and the GPU's memory is planned PER UNIT (wheel_verify_smoke.py GPU MEMORY): each
+# unit's peak device memory is sampled from the driver (nvidia-smi per process; AMD KFD or rocm-smi; Apple not
+# sampled) into results.tsv, a unit starts when its measured peak (x1.2) fits in the device's free memory beside the
+# running units, an unmeasured unit reserves the upper tail of the measured peaks (SMOKE_GPU_MB_PER_WORKER, default
+# wheel_verify_smoke.py GPU_MEM_PER_WORKER_MB, until enough are measured), and a unit that fails with the device's
+# out-of-memory error is rerun once alone at the end of its pool (<pool>/RETRIED.tsv: `retried-alone ok` or failed).
+# The header adds the GPU name, driver and memory and the parallel plan.
 # Default STEPS leave out `frames` (it reports and gates nothing, and the CPU smoke of the same wheel takes it).
 # Same SUMMARY.txt format.
 # Exit 0 only when every step passed.

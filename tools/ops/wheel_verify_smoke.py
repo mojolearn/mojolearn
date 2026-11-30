@@ -22,8 +22,8 @@ smoke runs on the GPU side too, after every build): the install holds the core w
 every lane runs BOTH sides in its one process (`--side both`, the GPU column to <lane>.gpu.json and the CPU column to
 <lane>.cpu.json, `--require-backend` the installation's own vendor, never cpu). A refused part on EITHER side fails
 the lane, exactly as a refused CPU part does in CPU mode; a side a lane declares it does not have (`_one_sided`,
-registry ONE_SIDED) reads N/A in its record and is never a failure. The worker count is the core allocation capped
-by the GPU's free memory at GPU_MEM_PER_WORKER_MB a worker (every unit holds its own device context).
+registry ONE_SIDED) reads N/A in its record and is never a failure. The worker count is the core allocation; every
+unit holds its own device context, so the GPU's memory is planned per unit (PARALLEL PLAN, GPU MEMORY).
 NO LANE IS HIDDEN: each lane is its own process, so no crash stops the others (there is no consecutive-crash stop
 here, unlike `verify --all`'s in python/mojolearn/_verify_all.py); after the pool every listed lane's record is read
 back, and a lane with no record for a side it should have, no cells, a REFUSED cell, or a cell whose error says
@@ -32,7 +32,8 @@ back, and a lane with no record for a side it should have, no cells, a REFUSED c
 PARALLEL PLAN (AGENTS.md "parallelize tests and experiments by default"): every pool's units are independent
 processes run across all cores (one worker per core this process may use). The plan input is an earlier run's
 <pool>/results.tsv: --memory-from names one, else the committed baseline tools/ops/wheel_verify_smoke_plan/<pool>.tsv
-(the first smoke, wheel 91d5fdea4e, 4-core runner). Units start LONGEST FIRST by their measured seconds (units the
+(the first smoke, wheel 91d5fdea4e, 4-core runner); GPU mode reads <pool>.gpu.tsv first (the L40S GPU smoke
+nvc-gpu-smoke-r8 of wheel 79542eaaa0, 14 cores, both sides per lane; no peak_gpu_mb column yet). Units start LONGEST FIRST by their measured seconds (units the
 plan does not know start first, since their length is unknown), so the long tail starts at once and the short units
 fill the other workers around it. A unit starts only when its measured peak RSS (x1.25; MEM_PER_WORKER_MB when not
 measured) fits in MemAvailable minus the reservations of the running units, so one heavy unit never caps the worker
@@ -40,9 +41,27 @@ count of the whole pool. The planned busy workers (sum of seconds / longest-firs
 measured one in SUMMARY.txt. Units that must not share the machine (tests marked `serial`, python/pytest.ini) run
 afterwards one at a time.
 
-Each pool writes <out>/<pool>/results.tsv (unit, rc, status, seconds, peak_rss_mb), one log per unit under
-<out>/<pool>/logs/, FAILED.txt listing the failed units, and appends one line to <out>/SUMMARY.txt. A pool exits 1
-when any unit failed; it never stops early.
+GPU MEMORY (GPU mode; lane smoke-gpu-mem-1, 2026-11-30, after 14 units on one 46 GB L40S died of
+CUDA_ERROR_OUT_OF_MEMORY under a flat 2048 MB a worker): the device is planned per unit exactly as host memory is.
+(1) MEASURED: while a pool runs, GpuSampler reads the driver's per-process device memory every GPU_SAMPLE_SECONDS
+(nvidia-smi --query-compute-apps; on AMD the KFD counters or rocm-smi --showpids; Apple has no per-process counter
+and is not sampled) and gives each process to the unit whose process tree holds it; the unit's peak goes to the
+peak_gpu_mb column of results.tsv beside peak_rss_mb, and a later run reads it back from --memory-from or the
+committed plan (GPU mode reads wheel_verify_smoke_plan/<pool>.gpu.tsv, a GPU smoke's results.tsv, before <pool>.tsv).
+(2) ADMITTED: a unit starts only when, besides its host RSS, its measured device peak x GPU_MEM_MARGIN fits in
+GPU_MEM_SHARE of the device's free memory minus the reservations of the running units; a unit with no measured device
+peak reserves the GPU_TAIL_QUANTILE quantile of the pool's measured peaks x GPU_MEM_MARGIN (GPU_MEM_PER_WORKER_MB, or
+--gpu-mb-per-worker, while fewer than GPU_TAIL_MIN_MEASURED are measured). The worker count stays the core allocation:
+memory admission, not a flat cap, decides how many units share the device. (3) RETRIED: a unit that fails or crashes
+with an out-of-memory error from the device (DEVICE_OOM: the CUDA, HIP and Metal texts) is rerun ONCE alone when the
+pool has drained; RETRIED.tsv and a SUMMARY.txt line report it `retried-alone ok` or `failed`, its first log stays as
+logs/<unit>.oom-first.log, and its results.tsv row is the alone run's. A unit that fails alone stays failed, and a
+failure without the device's out-of-memory error is never rerun. A SUMMARY.txt line per pool gives the largest unit
+peak, the sampler's samples and how many units were measured.
+
+Each pool writes <out>/<pool>/results.tsv (unit, rc, status, seconds, peak_rss_mb, peak_gpu_mb, log; peak_gpu_mb `-`
+when not measured, always on the CPU side), one log per unit under <out>/<pool>/logs/, FAILED.txt listing the failed
+units, and appends one line to <out>/SUMMARY.txt. A pool exits 1 when any unit failed; it never stops early.
 
 ENVIRONMENT, NOT FAILURES: a test file whose every collected test was skipped (pytest -rs lists each reason:
 pytest.importorskip for an absent optional dependency, a needs_* marker of python/pytest.ini such as needs_gpu)
@@ -73,7 +92,8 @@ the test files that ask the fast tier (they name the `needs_fast_tier` marker, p
 identical-only tests skip in a fast process by the `needs_identical_process` marker. The pool's committed plan input,
 wheel_verify_smoke_plan/fast.tsv, holds per fit case the measured seconds and peak RSS of the lane on the same fixture
 in the identical L40S smoke of 5bf639d398 (both sides in one process, as a case's two arms are); the refusal cases
-are unmeasured and start first. Parallel as every pool: one worker per core, capped by the GPU's free memory.
+are unmeasured and start first. Parallel as every pool: one worker per core, each case admitted by its measured host
+and device memory (GPU MEMORY).
 """
 import argparse
 import json
@@ -98,13 +118,28 @@ if NUMERIC_MODE not in ("identical", "fast"):
     raise SystemExit(f"SMOKE_NUMERIC_MODE is identical or fast, not {NUMERIC_MODE!r}")
 #: memory reserved for a unit the plan input has not measured (MB)
 MEM_PER_WORKER_MB = 2048
-#: GPU mode: device memory budgeted per worker (MB). Each unit is its own process with its own device context and
-#: the base fixture's buffers. NOT MEASURED YET (first GPU smoke, 2026-11-25): tools/ops/gpu_smoke_job.sh samples
-#: the GPU's memory.used during the run (gpu.log, its max on the GSMOKE gpu line) so the next run can set it
-#: (--gpu-mb-per-worker / SMOKE_GPU_MB_PER_WORKER). On a 46 GB L40S this allows 20 workers, above a 14-core pod.
-GPU_MEM_PER_WORKER_MB = 2048
-#: share of the GPU's free memory the workers may plan on (the rest: the driver and fragmentation)
+#: GPU mode: device memory reserved for a unit with no measured GPU peak WHEN the plan holds fewer than
+#: GPU_TAIL_MIN_MEASURED measured GPU peaks (otherwise the upper tail of the measured ones is used, gpu_default_mb).
+#: --gpu-mb-per-worker / SMOKE_GPU_MB_PER_WORKER override it. (lane smoke-gpu-mem-1, 2026-11-30: the flat 2048 MB a
+#: worker of the first GPU smokes let 14 units share one 46 GB L40S and four of them died of CUDA_ERROR_OUT_OF_MEMORY;
+#: the job's device sampler, logs/gpu.log of nvc-gpu-smoke-r8, read 41449 MB used at the peak with 14 units running,
+#: about 2960 MB a unit, so the fallback is 3072 until the per-unit peaks this file now records are in the plan.)
+GPU_MEM_PER_WORKER_MB = 3072
+#: share of the GPU's free memory the units may plan on (the rest: the driver and fragmentation)
 GPU_MEM_SHARE = 0.9
+#: margin on a measured peak device memory when reserving it for a unit
+GPU_MEM_MARGIN = 1.2
+#: the unmeasured unit's default reservation: this quantile of the plan's measured GPU peaks (x GPU_MEM_MARGIN) ...
+GPU_TAIL_QUANTILE = 0.95
+#: ... once at least this many units of the pool's plan are measured
+GPU_TAIL_MIN_MEASURED = 10
+#: seconds between two reads of the driver's per-process device memory (GpuSampler)
+GPU_SAMPLE_SECONDS = 1.0
+#: an error from the DEVICE that it ran out of memory (CUDA driver and runtime, HIP, Metal command buffers). Host
+#: out-of-memory (MemoryError, std::bad_alloc) is not here: it is not a GPU sharing failure.
+DEVICE_OOM = re.compile(r"CUDA_ERROR_OUT_OF_MEMORY|cudaErrorMemoryAllocation|CUDA out of memory|"
+                        r"hipErrorOutOfMemory|hipErrorMemoryAllocation|HIP_ERROR_OUT_OF_MEMORY|HIP out of memory|"
+                        r"kIOGPUCommandBufferCallbackErrorOutOfMemory|MTLCommandBufferErrorOutOfMemory")
 #: the harness's error prefix for a cell a stopped sweep never ran (python/mojolearn/_verify_all.py)
 NOT_RUN = "not run after interruption"
 #: margin on a measured peak RSS when reserving memory for a unit
@@ -194,11 +229,165 @@ def gpu_info():
     return None
 
 
-def gpu_worker_cap(info, per_worker_mb):
-    """Workers the GPU's free memory holds at per_worker_mb each (at least 1); None without GPU information."""
-    if not info or per_worker_mb <= 0:
+# REMOVED (lane smoke-gpu-mem-1, 2026-11-30): gpu_worker_cap, the worker count capped by the GPU's free memory at a
+# flat MB a worker. Each unit is now admitted by its own measured device peak (MemoryGate's GPU budget), so the flat
+# cap no longer decides anything: it lowered the workers when units were small and let them OOM when they were large.
+
+
+def _pid_mb(text, sep):
+    """{pid: MB} from `pid<sep>MB` lines (several GPUs: summed per pid); rows that do not parse are skipped."""
+    found = {}
+    for line in text.splitlines():
+        f = [x.strip() for x in line.split(sep)]
+        if len(f) < 2:
+            continue
+        try:
+            pid, mb = int(f[0]), float(f[1])
+        except ValueError:
+            continue
+        found[pid] = found.get(pid, 0.0) + mb
+    return found
+
+
+class GpuSampler:
+    """Peak device memory per running unit (GPU mode). Every GPU_SAMPLE_SECONDS one thread reads the driver's
+    per-process figure: NVIDIA `nvidia-smi --query-compute-apps=pid,used_memory` (context and every pool), AMD the
+    KFD's /sys/class/kfd/kfd/proc/<pid>/vram_* counters (no subprocess), else `rocm-smi --showpids`; Apple has no
+    per-process counter and gets no sampler. A process counts for the unit whose process tree holds it (the unit's own
+    pid, its process group, as each unit is its own session, or an ancestor), so workers a unit starts are summed into
+    it. The unit's peak is the largest per-sample sum; a unit shorter than one interval may read no sample and stays
+    unmeasured. When the driver lists processes none of which maps to a running unit (a container whose pid namespace
+    the driver does not see), the sample counts as `unmapped` and the SUMMARY line says so."""
+
+    def __init__(self, tool, interval=None):
+        self.tool, self.interval = tool, GPU_SAMPLE_SECONDS if interval is None else interval
+        self.lock = threading.Lock()
+        self.running = {}     # unit pid -> unit key
+        self.peaks = {}       # unit key -> peak MB
+        self.samples = self.unmapped = self.errors = 0
+        self.stop_event = threading.Event()
+        self.thread = None
+
+    def begin(self, key, pid):
+        with self.lock:
+            self.running[pid] = key
+            self.peaks.pop(key, None)        # a rerun measures afresh
+
+    def end(self, pid):
+        with self.lock:
+            self.running.pop(pid, None)
+
+    def per_process(self):
+        """{pid: MB} of the processes holding device memory now; {} when the tool does not answer."""
+        if self.tool == "nvidia-smi":
+            try:
+                p = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,used_memory",
+                                    "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=30)
+            except (OSError, subprocess.SubprocessError):
+                return {}
+            return _pid_mb(p.stdout, ",") if p.returncode == 0 else {}
+        if self.tool == "rocm-smi":
+            kfd = Path("/sys/class/kfd/kfd/proc")
+            if kfd.is_dir():
+                found = {}
+                for d in kfd.iterdir():
+                    if not d.name.isdigit():
+                        continue
+                    try:
+                        used = sum(int(f.read_text().strip() or 0) for f in d.iterdir() if f.name.startswith("vram_"))
+                    except (OSError, ValueError):
+                        continue
+                    found[int(d.name)] = used / 2 ** 20
+                return found
+            try:
+                p = subprocess.run(["rocm-smi", "--showpids"], capture_output=True, text=True, timeout=30)
+            except (OSError, subprocess.SubprocessError):
+                return {}
+            found = {}
+            for line in p.stdout.splitlines():
+                f = line.split()
+                # PID  PROCESS NAME  GPU(s)  VRAM USED (bytes)  SDMA USED  CU OCCUPANCY (tools/bench_board_probe.py)
+                nums = [x for x in f[1:] if x.isdigit()]
+                if len(f) >= 4 and f[0].isdigit() and len(nums) >= 2:
+                    found[int(f[0])] = int(nums[1]) / 2 ** 20
+            return found
+        return {}
+
+    @staticmethod
+    def owner(pid, running):
+        """The key of the running unit whose process tree holds pid, else None."""
+        for _ in range(64):
+            if pid in running:
+                return running[pid]
+            try:
+                group = os.getpgid(pid)
+            except OSError:
+                return None
+            if group in running:
+                return running[group]
+            try:
+                pid = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+            except (OSError, ValueError, IndexError):
+                return None
+            if pid <= 1:
+                return None
         return None
-    return max(1, int(info["free_mb"] * GPU_MEM_SHARE // per_worker_mb))
+
+    def sample(self):
+        with self.lock:
+            running = dict(self.running)
+        if not running:
+            return
+        procs = self.per_process()
+        totals = {}
+        for pid, mb in procs.items():
+            key = self.owner(pid, running)
+            if key is not None:
+                totals[key] = totals.get(key, 0.0) + mb
+        with self.lock:
+            self.samples += 1
+            if procs and not totals:
+                self.unmapped += 1
+            live = set(self.running.values())
+            for key, mb in totals.items():
+                if key in live and mb > self.peaks.get(key, 0.0):
+                    self.peaks[key] = mb
+
+    def _loop(self):
+        while not self.stop_event.wait(self.interval):
+            try:
+                self.sample()
+            except Exception:   # a sampler fault leaves units unmeasured (counted on the SUMMARY line), never a red
+                with self.lock:
+                    self.errors += 1
+
+    def start(self):
+        self.thread = threading.Thread(target=self._loop, name="gpu-sampler", daemon=True)
+        self.thread.start()
+        return self
+
+    def stop(self):
+        self.stop_event.set()
+        if self.thread is not None:
+            self.thread.join(timeout=60)
+
+    def describe(self, measured, units):
+        text = (f"gpu_sampler={self.tool} every {self.interval:g}s samples={self.samples} "
+                f"units_gpu_measured={measured}/{units}")
+        if self.unmapped:
+            text += (f" unmapped_samples={self.unmapped} (the driver listed processes outside this pid namespace: "
+                     "their device memory could not be given to a unit)")
+        if self.errors:
+            text += f" sampler_errors={self.errors}"
+        return text
+
+
+def device_oom(log):
+    """True when a unit's log carries an out-of-memory error from the device (DEVICE_OOM)."""
+    try:
+        return bool(DEVICE_OOM.search(Path(log).read_text(errors="replace")))
+    except OSError:
+        return False
 
 
 def mem_available_mb():
@@ -208,33 +397,67 @@ def mem_available_mb():
 
 
 def load_plan(tsv):
-    """{unit: (seconds, peak_rss_mb or None)} from an earlier results.tsv; {} when absent or unreadable."""
-    plan = {}
+    """{unit: (seconds, peak_rss_mb or None, peak_gpu_mb or None)} from an earlier results.tsv or a committed plan
+    file. Columns are found by the header, so a plan written before the peak_gpu_mb column existed (or a CPU run's,
+    where it reads `-`) reads with every GPU peak unmeasured. {} when absent or unreadable."""
     try:
-        for line in Path(tsv).read_text().splitlines()[1:]:
-            r = line.split("\t")
-            if len(r) < 5:
-                continue
-            try:
-                seconds = float(r[3])
-            except ValueError:
-                continue
-            plan[r[0]] = (seconds, None if r[4] in ("", "-") else float(r[4]))
+        lines = Path(tsv).read_text().splitlines()
     except OSError:
         return {}
+    if not lines:
+        return {}
+    col = {name: i for i, name in enumerate(lines[0].split("\t"))}
+    i_sec, i_rss, i_gpu = col.get("seconds", 3), col.get("peak_rss_mb", 4), col.get("peak_gpu_mb")
+
+    def number(r, i):
+        if i is None or i >= len(r) or r[i] in ("", "-"):
+            return None
+        try:
+            return float(r[i])
+        except ValueError:
+            return None
+    plan = {}
+    for line in lines[1:]:
+        r = line.split("\t")
+        if len(r) <= max(i_sec, i_rss):
+            continue
+        seconds = number(r, i_sec)
+        if seconds is not None:
+            plan[r[0]] = (seconds, number(r, i_rss), number(r, i_gpu))
     return plan
 
 
 def plan_source(args, name):
+    """The plan input of a pool: --memory-from, else the committed wheel_verify_smoke_plan/<pool>.gpu.tsv in GPU mode
+    (a GPU smoke's results.tsv: both sides per lane, the device peaks), else <pool>.tsv (the CPU smoke's)."""
     if args.memory_from:
         return args.memory_from
-    default = PLAN_DIR / f"{name}.tsv"
-    return str(default) if default.is_file() else ""
+    for candidate in ([f"{name}.gpu.tsv"] if getattr(args, "gpu", False) else []) + [f"{name}.tsv"]:
+        if (PLAN_DIR / candidate).is_file():
+            return str(PLAN_DIR / candidate)
+    return ""
 
 
 def reserve_mb(plan, unit):
-    peak = plan.get(unit, (None, None))[1]
+    peak = plan.get(unit, (None, None, None))[1]
     return max(64.0, peak * MEM_MARGIN) if peak else float(MEM_PER_WORKER_MB)
+
+
+def gpu_default_mb(plan, fallback_mb):
+    """(MB, how) the device reservation of a unit the plan has no GPU peak for: the GPU_TAIL_QUANTILE quantile of the
+    plan's measured GPU peaks x GPU_MEM_MARGIN once GPU_TAIL_MIN_MEASURED are measured, else fallback_mb."""
+    peaks = sorted(p[2] for p in plan.values() if p[2])
+    if len(peaks) >= GPU_TAIL_MIN_MEASURED:
+        tail = peaks[min(len(peaks) - 1, int(GPU_TAIL_QUANTILE * len(peaks)))]
+        return max(64.0, tail * GPU_MEM_MARGIN), (f"p{GPU_TAIL_QUANTILE * 100:g} of {len(peaks)} measured "
+                                                  f"x{GPU_MEM_MARGIN:g}")
+    return float(fallback_mb), f"fallback, {len(peaks)} measured"
+
+
+def reserve_gpu_mb(plan, unit, default_mb):
+    """Device MB reserved for a unit: its measured GPU peak x GPU_MEM_MARGIN, else default_mb (gpu_default_mb)."""
+    peak = plan.get(unit, (None, None, None))[2]
+    return max(64.0, peak * GPU_MEM_MARGIN) if peak else default_mb
 
 
 def longest_first(units, plan):
@@ -247,12 +470,12 @@ def longest_first(units, plan):
 def planned_busy(units, plan, workers):
     """(makespan seconds, busy workers) of the longest-first list schedule, from the plan's seconds (units the plan
     does not know count at the median); memory is left out, so this is the plan's upper bound."""
-    known = sorted(s for s, _ in plan.values()) or [1.0]
+    known = sorted(p[0] for p in plan.values()) or [1.0]
     median = known[len(known) // 2]
     loads = [0.0] * max(1, workers)
     total = 0.0
     for uname, _ in longest_first(list(units), plan):
-        s = plan.get(uname, (median, None))[0]
+        s = plan.get(uname, (median,))[0]
         total += s
         i = loads.index(min(loads))
         loads[i] += s
@@ -261,63 +484,77 @@ def planned_busy(units, plan, workers):
 
 
 class MemoryGate:
-    """Admits a unit when its reservation fits in what is free. A unit larger than the whole budget runs only
-    when nothing else runs. budget None (no /proc/meminfo) admits everything."""
+    """Admits a unit when its host reservation fits in the free host memory AND (GPU mode) its device reservation fits
+    in the GPU budget. A unit larger than a whole budget runs only when nothing else runs. A budget None (no
+    /proc/meminfo; no GPU tool, or CPU mode) admits everything on that resource."""
 
-    def __init__(self, budget):
-        self.budget = budget
-        self.used = 0.0
+    def __init__(self, budget, gpu_budget=None):
+        self.budget, self.gpu_budget = budget, gpu_budget
+        self.used = self.gpu_used = 0.0
         self.running = 0
         self.cond = threading.Condition()
 
-    def fits(self, mb):
-        return self.budget is None or self.used + mb <= self.budget or self.running == 0
+    def fits(self, mb, gpu_mb=0.0):
+        if self.running == 0:
+            return True
+        return ((self.budget is None or self.used + mb <= self.budget)
+                and (self.gpu_budget is None or self.gpu_used + gpu_mb <= self.gpu_budget))
 
-    def take(self, queue, plan):
-        """Pop and reserve the first queued unit that fits; None when the queue is empty."""
+    def take(self, queue, reserve):
+        """Pop and reserve the first queued unit that fits (reserve(unit name) -> (host MB, device MB)); None when
+        the queue is empty."""
         with self.cond:
             while True:
                 if not queue:
                     return None
                 for i, unit in enumerate(queue):
-                    mb = reserve_mb(plan, unit[0])
-                    if self.fits(mb):
+                    mb, gpu_mb = reserve(unit[0])
+                    if self.fits(mb, gpu_mb):
                         del queue[i]
                         self.used += mb
+                        self.gpu_used += gpu_mb
                         self.running += 1
-                        return unit, mb
+                        return unit, (mb, gpu_mb)
                 self.cond.wait()
 
-    def give(self, mb):
+    def give(self, held):
+        mb, gpu_mb = held
         with self.cond:
             self.used -= mb
+            self.gpu_used -= gpu_mb
             self.running -= 1
             self.cond.notify_all()
 
 
 def plan_workers(args, name, units):
+    """(workers, plan, host MB available, note, gpu) of one pool. workers: one per core (--jobs overrides). gpu (GPU
+    mode, else None): {info, budget (GPU_MEM_SHARE of the device's free MB, None without a GPU tool), default_mb (the
+    reservation of a unit with no measured device peak)}."""
     source = plan_source(args, name)
     plan = load_plan(source) if source else {}
     avail = mem_available_mb()
     workers = args.jobs or cores()
+    gpu = None
     gpu_note = ""
     if getattr(args, "gpu", False):
         info = gpu_info()
-        cap = gpu_worker_cap(info, args.gpu_mb_per_worker)
-        if cap is not None and not args.jobs:
-            workers = min(workers, cap)
-        gpu_note = (f"gpu_free_mb={info['free_mb'] if info else 'unknown'} gpu_mb_per_worker={args.gpu_mb_per_worker} "
-                    f"gpu_worker_cap={cap if cap is not None else 'unknown'} ")
+        default_mb, how = gpu_default_mb(plan, args.gpu_mb_per_worker)
+        gpu = dict(info=info, budget=info["free_mb"] * GPU_MEM_SHARE if info else None, default_mb=default_mb)
+        measured = sum(1 for u, _ in units if (plan.get(u) or (0, None, None))[2])
+        gpu_note = (f"gpu_free_mb={info['free_mb'] if info else 'unknown'} "
+                    f"gpu_budget_mb={'%.0f' % gpu['budget'] if info else 'none'} "
+                    f"gpu_plan_measured={measured}/{len(units)} gpu_unmeasured_reserve_mb={default_mb:.0f} ({how}) ")
     makespan, busy = planned_busy(units, plan, workers)
     note = (f"workers={workers} cores={cores()} cores_from=[{ALLOCATION.cores()[1]}] mem_available_mb={avail} "
             f"{gpu_note}"
             f"plan={source or 'none'} ({sum(1 for u, _ in units if u in plan)}/{len(units)} units measured) "
             f"planned_busy_workers={busy:.1f} planned_seconds={makespan:.0f}")
-    return workers, plan, avail, note
+    return workers, plan, avail, note, gpu
 
 
-def run_unit(argv, log, cwd, env, timeout):
-    """Run one unit; returns (rc, status, seconds, peak_rss_mb). rc 124 on timeout."""
+def run_unit(argv, log, cwd, env, timeout, sampler=None, key=None):
+    """Run one unit; returns (rc, status, seconds, peak_rss_mb). rc 124 on timeout. sampler (GpuSampler): the unit's
+    process is registered under key while it runs; its device peak is then sampler.peaks.get(key)."""
     start = time.time()
     with open(log, "w") as fh:
         fh.write("+ " + " ".join(argv) + "\n")
@@ -336,12 +573,16 @@ def run_unit(argv, log, cwd, env, timeout):
                 os.killpg(proc.pid, signal.SIGKILL)
             except OSError:
                 pass
+        if sampler is not None:
+            sampler.begin(key, proc.pid)
         timer = threading.Timer(timeout, kill)
         timer.start()
         try:
             _, status, usage = os.wait4(proc.pid, 0)
         finally:
             timer.cancel()
+            if sampler is not None:
+                sampler.end(proc.pid)
         proc.returncode = os.waitstatus_to_exitcode(status)   # reaped here: Popen must not wait again
     seconds = time.time() - start
     # ru_maxrss: kilobytes on Linux, bytes on macOS
@@ -448,16 +689,18 @@ def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), env
     out = Path(args.out) / name
     logs = out / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    workers, plan, avail, note = plan_workers(args, name, list(units))
+    workers, plan, avail, note, gpu = plan_workers(args, name, list(units))
     print(f"{name}: {len(units)} unit(s), {len(serial)} serial; {note}", flush=True)
     results = {}
     skipped = {}
     argv_of = dict(list(units) + list(serial))
+    sampler = GpuSampler(gpu["info"]["tool"]).start() if gpu and gpu["info"] else None
 
     def one(unit):
         uname, argv = unit
         safe = safe_name(uname)
-        rc, status, seconds, peak = run_unit(argv, logs / f"{safe}.log", cwd, env, timeout)
+        rc, status, seconds, peak = run_unit(argv, logs / f"{safe}.log", cwd, env, timeout, sampler, uname)
+        gpu_peak = sampler.peaks.get(uname) if sampler is not None else None
         status = status or ("timeout" if rc == 124 else "ok" if rc in ok_codes else
                             "crash" if rc < 0 or rc in CRASH_RC else "failed")
         expected = environment.get(uname)
@@ -478,31 +721,53 @@ def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), env
                 if not passed:
                     status = "env"
                     environment[uname] = (None, "; ".join(sorted(reasons))[:300])
-        results[uname] = (rc, status, seconds, peak, f"logs/{safe}.log")
+        results[uname] = (rc, status, seconds, peak, f"logs/{safe}.log", gpu_peak)
         if status != "ok":
             print(f"  {status.upper()} {uname} rc={rc} ({seconds:.0f}s)", flush=True)
 
     queue = longest_first(list(units), plan)
-    gate = MemoryGate(avail * 0.9 if avail else None)   # 10% headroom for the controller and page cache
+    # 10% host headroom for the controller and page cache; the device budget is GPU_MEM_SHARE of its free memory
+    gate = MemoryGate(avail * 0.9 if avail else None, gpu["budget"] if gpu else None)
+
+    def reserve(uname):
+        return reserve_mb(plan, uname), (reserve_gpu_mb(plan, uname, gpu["default_mb"]) if gpu else 0.0)
 
     def worker():
         while True:
-            taken = gate.take(queue, plan)
+            taken = gate.take(queue, reserve)
             if taken is None:
                 return
-            unit, mb = taken
+            unit, held = taken
             try:
                 one(unit)
             finally:
-                gate.give(mb)
+                gate.give(held)
     started = time.time()
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for f in [pool.submit(worker) for _ in range(workers)]:
             f.result()
     for unit in serial:
         one(unit)
-    wall = time.time() - started
     order = [u for u, _ in list(units) + list(serial)]
+    # DEVICE OUT OF MEMORY (lane smoke-gpu-mem-1): a unit that failed or crashed with the device's out-of-memory
+    # error ran beside others on a shared GPU. It is rerun ONCE, alone (the pool is drained: nothing else runs), with
+    # its first log kept as logs/<unit>.oom-first.log; its row is the alone run's, and RETRIED.tsv and SUMMARY.txt
+    # say `retried-alone ok` or `failed`. A unit that fails alone stays failed; any failure without that error is
+    # never rerun. A `serial` unit already ran alone: its out-of-memory is its own, and it is not rerun.
+    retried = {}
+    shared = {u for u, _ in units}
+    for u in [u for u in order if u in shared and results[u][1] in ("failed", "crash")
+              and device_oom(logs / f"{safe_name(u)}.log")]:
+        first = results[u]
+        first_log = f"logs/{safe_name(u)}.oom-first.log"
+        (logs / f"{safe_name(u)}.log").replace(out / first_log)
+        skipped.pop(u, None)
+        print(f"  RERUN ALONE {u}: device out of memory beside other units", flush=True)
+        one((u, argv_of[u]))
+        retried[u] = (first[1], first[0], first_log)
+    if sampler is not None:
+        sampler.stop()
+    wall = time.time() - started
     crashed = [u for u in order if results[u][1] == "crash"]
     tops = {}
     if crashed:
@@ -510,11 +775,18 @@ def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), env
             for u, top in zip(crashed, pool.map(lambda u: crash_trace(u, argv_of[u], args.out, cwd, env), crashed)):
                 tops[u] = top
     with open(out / "results.tsv", "w") as fh:
-        fh.write("unit\trc\tstatus\tseconds\tpeak_rss_mb\tlog\n")
+        fh.write("unit\trc\tstatus\tseconds\tpeak_rss_mb\tpeak_gpu_mb\tlog\n")
         for u in order:
-            rc, status, seconds, peak, log = results[u]
-            fh.write(f"{u}\t{rc}\t{status}\t{seconds:.1f}\t{'-' if peak is None else f'{peak:.0f}'}\t{log}\n")
+            rc, status, seconds, peak, log, gpu_peak = results[u]
+            fh.write(f"{u}\t{rc}\t{status}\t{seconds:.1f}\t{'-' if peak is None else f'{peak:.0f}'}\t"
+                     f"{'-' if gpu_peak is None else f'{gpu_peak:.0f}'}\t{log}\n")
     failed = [u for u in order if results[u][1] not in ("ok", "env")]
+    if retried:
+        outcome = {u: "retried-alone ok" if results[u][1] in ("ok", "env") else f"failed ({results[u][1]} alone)"
+                   for u in retried}
+        (out / "RETRIED.tsv").write_text("unit\tfirst_status\tfirst_rc\tfirst_log\toutcome\tlog\n" + "".join(
+            f"{u}\t{retried[u][0]}\t{retried[u][1]}\t{retried[u][2]}\t{outcome[u]}\t{results[u][4]}\n"
+            for u in retried))
     marked = [u for u in order if results[u][1] == "env"]
     (out / "FAILED.txt").write_text("".join(f"{u}\t{results[u][1]}\trc={results[u][0]}\t{results[u][4]}\n"
                                             for u in failed))
@@ -528,6 +800,14 @@ def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), env
     if not order:
         line += " (NO UNITS: nothing ran, which is a failure)"
     summary(args.out, line)
+    if sampler is not None:
+        gpu_peaks = [results[u][5] for u in order if results[u][5] is not None]
+        summary(args.out, f"  {name} gpu memory: "
+                + (f"peak_gpu_mb_max={max(gpu_peaks):.0f} " if gpu_peaks else "")
+                + sampler.describe(len(gpu_peaks), len(order)) + f" (per unit: {name}/results.tsv peak_gpu_mb)")
+    if retried:
+        summary(args.out, f"  {name} device out of memory beside other units, rerun once alone: "
+                + ", ".join(f"{u} {outcome[u]}" for u in retried) + f" ({name}/RETRIED.tsv)")
     if marked:
         summary(args.out, f"  {name} environment (not failures): "
                 + ", ".join(f"{u} ({environment[u][1]})" for u in marked))
@@ -893,7 +1173,7 @@ def split_long_files(par, splittable, args, argv, cwd, env):
     def planned(name):
         if name in plan:
             return plan[name][0]
-        return sum(s for u, (s, _) in plan.items() if u.startswith(name + "::")) or None
+        return sum(p[0] for u, p in plan.items() if u.startswith(name + "::")) or None
     total = sum(planned(n) or 0.0 for n, _ in par)
     share = total / max(1, args.jobs or cores())
     long_names = [n for n, _ in par if n in splittable and (planned(n) or 0.0) > share]
@@ -996,23 +1276,27 @@ def cmd_step(args):
 
 def cmd_plan(args):
     """The header lines: the allocation (cores, memory) and, in GPU mode, the GPU (name, driver, memory) and the
-    worker plan (cores capped by the GPU's free memory per worker)."""
+    worker plan (one worker per core; units admitted by measured host and device memory, module docstring GPU
+    MEMORY)."""
     w = args.jobs or cores()
     lines = [f"# allocation cores={cores()} mem_available_mb={mem_available_mb()}",
              f"# numeric mode {NUMERIC_MODE} (SMOKE_NUMERIC_MODE; every unit's MOJOLEARN_NUMERIC_MODE)"]
     if args.gpu:
         info = gpu_info()
-        cap = gpu_worker_cap(info, args.gpu_mb_per_worker)
         if info:
             lines.append(f"# gpu {info['name']} driver={info['driver']} memory_mb={info['total_mb']} "
                          f"free_mb={info['free_mb']} ({info['tool']})")
         else:
-            lines.append("# gpu none found (no nvidia-smi or rocm-smi answer): GPU mode plans on cores alone")
-        if cap is not None and not args.jobs:
-            w = min(w, cap)
-        lines.append(f"# parallel plan: {w} worker(s) per pool = min(cores {cores()}, GPU free memory "
-                     f"{info['free_mb'] if info else '?'} MB x {GPU_MEM_SHARE:g} / {args.gpu_mb_per_worker} MB a "
-                     f"worker = {cap if cap is not None else '?'}); each pool then admits units by measured RSS")
+            lines.append("# gpu none found (no nvidia-smi or rocm-smi answer): GPU mode plans on cores and host "
+                         "memory alone")
+        budget = f"{info['free_mb'] * GPU_MEM_SHARE:.0f}" if info else "?"
+        lines.append(f"# parallel plan: {w} worker(s) per pool (the core allocation); a unit starts when its measured "
+                     f"peak RSS x{MEM_MARGIN:g} fits in the free host memory AND its measured peak device memory "
+                     f"x{GPU_MEM_MARGIN:g} fits in the device budget {budget} MB (free x {GPU_MEM_SHARE:g}); a unit "
+                     f"with no measured device peak reserves the p{GPU_TAIL_QUANTILE * 100:g} of the pool's measured "
+                     f"peaks x{GPU_MEM_MARGIN:g}, or {args.gpu_mb_per_worker} MB while fewer than "
+                     f"{GPU_TAIL_MIN_MEASURED} are measured; a unit that fails with the device's out-of-memory error "
+                     "is rerun once alone at the end of the pool")
     else:
         lines.append(f"# parallel plan: {w} worker(s) per pool (the core allocation); each pool admits units by "
                      "measured RSS")
@@ -1036,9 +1320,10 @@ def main(argv=None):
         p.set_defaults(func=fn)
         p.add_argument("--out", required=True)
         p.add_argument("--gpu", action="store_true", help="GPU mode (module docstring): the install holds a GPU "
-                       "plugin; lanes run both sides; workers capped by the GPU's free memory")
+                       "plugin; lanes run both sides; units admitted by their measured device memory too")
         p.add_argument("--gpu-mb-per-worker", type=int, default=gpu_mb,
-                       help="GPU mode: device memory per worker in MB (default %(default)s, SMOKE_GPU_MB_PER_WORKER)")
+                       help="GPU mode: device MB reserved for a unit with no measured GPU peak while the plan holds "
+                       "fewer than GPU_TAIL_MIN_MEASURED measured (default %(default)s, SMOKE_GPU_MB_PER_WORKER)")
         p.add_argument("--timeout", type=float, default=timeout, help="seconds per unit (default %(default)s)")
         if name == "step":
             p.add_argument("--name", required=True)
@@ -1050,7 +1335,8 @@ def main(argv=None):
         p.add_argument("--python", required=True, help="the venv's python, holding the installed wheel")
         p.add_argument("--jobs", type=int, default=0, help="workers (default: planned from cores and memory)")
         p.add_argument("--memory-from", default="", help="an earlier run's <pool>/results.tsv: the plan input "
-                       "(seconds and peak RSS per unit); default tools/ops/wheel_verify_smoke_plan/<pool>.tsv")
+                       "(seconds, peak RSS and peak GPU memory per unit); default "
+                       "tools/ops/wheel_verify_smoke_plan/<pool>.gpu.tsv in GPU mode, else <pool>.tsv")
         if name == "lanes":
             p.add_argument("--commit", default="", help="MOJOLEARN_COMMIT for the harness's provenance")
         if name == "tests":
