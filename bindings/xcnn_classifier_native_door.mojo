@@ -32,7 +32,7 @@ from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields
 from bindings.xcnn_common_door import xcnn_device_word, xcnn_builtins, xcnn_labels, xcnn_f32, xcnn_addr, xcnn_readonly
 from bindings.xcnn_common_door import xcnn_device_init, xcnn_device_inherit, _xcnn_route
 from providers.python.device_route_boundary_door import DeviceRouteOwner
-from core.device_route import device_vendor_word
+from core.device_route import device_vendor_word, device_mode_word
 from bindings.xseq_native_common_door import XseqStream, xseq_neural_provider
 from bindings.neural_labels_native_unpack import neural_encode_labels, neural_decode_labels
 from bindings.mode_metadata_native_door import _fields
@@ -245,6 +245,18 @@ def cnnclf_vendor_used(model: PythonObject, context: PythonObject) raises -> Pyt
     var native = held.downcast_value_ptr[DeviceRouteOwner]()
     var word = device_vendor_word(native[].route.vendor)
     _ = held  # the route owner stays alive until its vendor word is read
+    return PythonObject(word)
+
+
+def cnnclf_numeric_mode_used(model: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`numeric_mode_used()` (lane mode-readback-2): the tier word of the
+    compiled image this classifier's route runs on (`route.mode`, the word the
+    image reported at resolution), read from the route `cnnclf_vendor_used`
+    reads. Metadata only; no input and no kernel."""
+    var held = _xcnn_route(model, _fields(model), context)
+    var native = held.downcast_value_ptr[DeviceRouteOwner]()
+    var word = device_mode_word(native[].route.mode)
+    _ = held  # the route owner stays alive until its mode word is read
     return PythonObject(word)
 
 
