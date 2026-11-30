@@ -90,9 +90,15 @@ struct _PadJetN[K: Int, T: Int](ImplicitlyCopyable, Movable):
 
 
 @always_inline
-def _t1[N: Int, //](t: SIMD[DType.float32, N]) -> SIMD[DType.float32, 1]:
-    """Lane 0 of a jet's `t` (HW lanes at T = 1 since the no-padding layout) as the one-lane field of a test struct."""
+def _t1(t: SIMD[DType.float32, 16]) -> SIMD[DType.float32, 1]:
+    """Lane 0 of JetN[MK, 1].t (16 lanes at T = 1 since the no-padding layout) as a test struct's one-lane `t`."""
     return SIMD[DType.float32, 1](t[0])
+
+
+@always_inline
+def _t1(t: SIMD[DType.float32, 1]) -> SIMD[DType.float32, 1]:
+    """A test struct's one-lane `t` unchanged (the overload for the one-lane fields)."""
+    return t
 
 
 @always_inline
