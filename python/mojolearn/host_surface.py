@@ -5551,6 +5551,8 @@ PUBLIC_PENDING_LANES = {
     "fn-chi2": "no reference",
     # lane sc-stats-1 (2026-11-28): new lanes; RECORD OWED (the next release record)
     "fn-rank-genes-groups": "no reference",
+    # lane ref-gaps-1 (2026-11-29): rank_genes_groups(method='logreg'); RECORD OWED (the next release record)
+    "fn-rank-genes-logreg": "no reference",
     # lane scorecard-1 (2026-11-29): new lanes; RECORD OWED (the next release record)
     "fn-woe-binning": "no reference",
     "fn-scorecard-points": "no reference",
