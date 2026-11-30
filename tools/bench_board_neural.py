@@ -395,6 +395,13 @@ FIT_CELL = {"lstm-fit": "lstm", "gru-fit": "gru", "rnn-fit": "rnn"}
 #: lane's whole sequence, from a zero state each round.
 DECODE_LANES = ("transformer-decode", "mamba1-decode", "mamba2-decode", "mamba3-decode",
                 "samba-decode")
+#: NEVER A BOARD ROW (Andrew, 2026-11-30: "We never measure a user's loop of tiny calls (one row at a time from
+#: Python): that is not a supported way to use Mojolearn and is never a board row"). These lanes' scored work is a
+#: Python loop of one public call per token (decode_session.step(x_t) for t < L), so bench_board.plan_races plans
+#: none of them and tools/ops/measure_core_rows.tsv / measure_broad_rows.tsv list none. The runners stay: their
+#: A/B operation `decode_n` (one decode(x) call for all L tokens) is one call and is the form a decode row would
+#: take if one is planned again.
+PYTHON_LOOP_LANES = DECODE_LANES
 #: Decode lanes with a torch decode twin in this harness. The Mamba
 #: references (checks/native_tests/fixtures/mamba/gen_corpus.py) are full-sequence scans with no
 #: carried-state step; mamba1-decode and mamba2-decode race mamba_ssm's own
@@ -561,6 +568,9 @@ NOT_PLANNED = {
 
 #: The board's "Not covered" lines for the neural family.
 NOT_COVERED = [
+    "transformer-decode, mamba1-decode, mamba2-decode, mamba3-decode and samba-decode are not board rows: their "
+    "work is a Python loop of one step() call per token, and a loop of tiny calls from Python is not a supported "
+    "way to use Mojolearn (every row is one call, end to end; PYTHON_LOOP_LANES).",
     # FAIRNESS FIX (2026-10-13 audit): this line used to present the pure-PyTorch Mamba
     # references as the Mamba opponents. Those torch arms are refused by name
     # (REFERENCE_TWIN_LANES); mamba_ssm's fused kernels are the opponent where they are built

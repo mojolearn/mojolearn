@@ -800,11 +800,8 @@ NEURAL_IDS = [  # the planner's order (bench_board.plan_races, identical on appl
     "neural/samba-train-step/bytes/shape=full",
     "neural/samba-forward/bytes/shape=full",
     "neural/mlp-train-step/gaussian/shape=full",
-    "neural/transformer-decode/gaussian/shape=full",
-    "neural/mamba1-decode/gaussian/shape=full",
-    "neural/mamba2-decode/gaussian/shape=full",
-    "neural/mamba3-decode/gaussian/shape=full",
-    "neural/samba-decode/bytes/shape=full",
+    # 2026-11-30 (lane one-call-rows-1): the five *-decode lanes left the plan (bench_board_neural.PYTHON_LOOP_LANES:
+    # a per-token Python loop of step() calls is never a board row)
     "neural/mlp-predict/gaussian/shape=full",
     "neural/gemm-bf16/gaussian/shape=full",
     "neural/gemm-int8/gaussian/shape=full",
@@ -833,6 +830,8 @@ def _check_neural_ids(races):
     ids = [r["id"] for r in races]
     assert len(ids) == len(set(ids)), "a neural race is planned twice"
     assert not set(NEURAL_IDS) - set(ids), sorted(set(NEURAL_IDS) - set(ids))
+    # a Python loop of tiny calls is never a board row (Andrew, 2026-11-30)
+    assert not {r["lane"] for r in races} & set(bb.NEURAL.PYTHON_LOOP_LANES)
     assert {r["lane"] for r in races} <= set(bb.NEURAL.LANES), \
         sorted({r["lane"] for r in races} - set(bb.NEURAL.LANES))
 #: fit lanes with no MLX twin (bench_board_neural.PREDICT_LANES)
