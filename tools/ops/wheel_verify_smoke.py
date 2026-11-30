@@ -14,6 +14,11 @@ nothing across vendors, records nothing and never replaces the release's one ver
     wheel_verify_smoke.py fast    --python PY --out DIR --gpu
                                                              SMOKE_NUMERIC_MODE=fast: what fast promises
                                                              (tools/ops/fast_smoke.py), one process per case
+    wheel_verify_smoke.py adapters-install --python PY --out DIR --core-wheel W [--plugin-wheel P] --venv-root R
+                                                             every extra's own venv (`pip install 'W[<extra>]' P`)
+    wheel_verify_smoke.py adapters --python PY --out DIR --core-wheel W [--plugin-wheel P] --venv-root R
+                                   --tests-root python/mojolearn/tests
+                                                             every adapter with its extra (ADAPTERS below)
     wheel_verify_smoke.py step    --out DIR --name N -- CMD  one command, logged, its rc in SUMMARY.txt
     wheel_verify_smoke.py plan    [--gpu]                    the allocation and parallel plan header lines
 
@@ -94,6 +99,29 @@ wheel_verify_smoke_plan/fast.tsv, holds per fit case the measured seconds and pe
 in the identical L40S smoke of 5bf639d398 (both sides in one process, as a case's two arms are); the refusal cases
 are unmeasured and start first. Parallel as every pool: one worker per core, each case admitted by its measured host
 and device memory (GPU MEMORY).
+
+ADAPTERS (lane adapter-smoke-1, 2026-11-30; AGENTS.md "Framework adapters are the same API in another format": an
+adapter is qualified by loading and running from the INSTALLED wheel): every adapter and front-end is exercised in the
+environment its own install option gives, never in the smoke's main venv (core + NumPy + test packages, where the
+imports step lists them as environment). Per extra of ADAPTER_EXTRAS (torch, max, anndata, medimage):
+  install   `adapters-install` (the shell starts it in the background at once; the extras in parallel, network-bound):
+            a fresh venv and `pip install '<core wheel>[<extra>]' [<GPU plugin wheel>]` and nothing else, torch from
+            the index the shipped adapters were built against (packaging/adapters/pins.json: PyPI CUDA on NVIDIA,
+            PyTorch's ROCm index on AMD; the CPU build on a CPU install). A failed install is a FAILURE of the step.
+  imports   pool adapters-imports: each adapter module of the extra, on every side, BEFORE any test package is
+            installed (a dependency the extra forgot fails here). Sides: GPU mode the GPU set (vendor() must be a GPU
+            vendor) and the CPU on request (MOJOLEARN_VENDOR=cpu); CPU mode the CPU-only install. A framework adapter
+            (torch, max) on the CPU must answer its documented refusal (CPU_ADAPTER_REFUSAL); anything else fails.
+  tests     pytest and NumPy added (ADAPTER_TEST_DEPS), then pool adapters-tests: the adapter's own test files and
+            installed-wheel checkers, one unit per file and side; a file skipped because a package of the extra did
+            not import FAILS (the extra is installed); GPU mode adds the torch whole-model round trip
+            (tools/adapter_wheel_smoke.py --require torch: torch-compile and torch-training, the release gate's
+            phases), then pool adapters-max: MAX's mojolearn_train/_resume against the torch-training results and
+            Sequential's fit (tools/check_max_training_adapters.py --smoke).
+One verdict line `adapters rc=...` after the pools' own lines. Parallel plan: every pool through run_pool (one worker
+per core; each unit admitted by its measured host and, in GPU mode, device memory (GPU MEMORY), and rerun alone once
+on a device out-of-memory, whatever its own environment: run_pool `envs` changes only the process environment; no
+committed plan yet, so the first run reserves the defaults and MEMORY_FROM's adapters-* results plan the next).
 """
 import argparse
 import json
@@ -160,7 +188,8 @@ CRASH_RERUN_TIMEOUT = 600.0
 #: not failed) only when it exits nonzero AND its log matches; any other failure of the same module stays a failure.
 #: - adapters.max / adapters.torch / adapters.anndata / adapters.mudata / adapters.medimage: optional dependencies
 #:   (`mojolearn[max]`, `mojolearn[torch]`, `mojolearn[anndata]`, which installs anndata and mudata, and
-#:   `mojolearn[medimage]`) that the smoke venv does not install; the adapter refuses by name.
+#:   `mojolearn[medimage]`) that the smoke venv does not install; the adapter refuses by name. Each is imported and
+#:   run WITH its extra, in that extra's own venv, by the adapters step (ADAPTER_EXTRAS), where absence fails.
 #: (linalg_fast left this table 2026-11-24, vdf2-public: its BF16 entries resolve at first access and the host
 #: binding answers fast_bf16_available False, so the module imports on a CPU-only install.)
 IMPORT_ENVIRONMENT = {
@@ -679,8 +708,10 @@ def crash_trace(uname, argv, out, cwd, env):
 
 
 def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), environment=None, skips=False,
-             check=None):
+             check=None, envs=None):
     """units: [(unit name, argv)]. Runs the parallel units across the planned workers, then `serial` ones alone.
+    envs: {unit: environment} for units that run under their own environment (the adapters step: one per extra and
+    side); every other unit runs under ENV.
     environment: {unit: (regex, reason)}; a failing unit whose log matches its regex is status `env`, not failed.
     skips: the units are pytest files run with -rs; a passing file whose every test was skipped is `env`.
     check: check(unit) -> None or a reason; called after a unit that exited ok, a reason turns it `failed` (the
@@ -699,7 +730,8 @@ def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), env
     def one(unit):
         uname, argv = unit
         safe = safe_name(uname)
-        rc, status, seconds, peak = run_unit(argv, logs / f"{safe}.log", cwd, env, timeout, sampler, uname)
+        rc, status, seconds, peak = run_unit(argv, logs / f"{safe}.log", cwd, envs.get(uname, env) if envs else env,
+                                             timeout, sampler, uname)
         gpu_peak = sampler.peaks.get(uname) if sampler is not None else None
         status = status or ("timeout" if rc == 124 else "ok" if rc in ok_codes else
                             "crash" if rc < 0 or rc in CRASH_RC else "failed")
@@ -772,7 +804,8 @@ def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), env
     tops = {}
     if crashed:
         with ThreadPoolExecutor(max_workers=max(1, min(workers, len(crashed)))) as pool:
-            for u, top in zip(crashed, pool.map(lambda u: crash_trace(u, argv_of[u], args.out, cwd, env), crashed)):
+            for u, top in zip(crashed, pool.map(lambda u: crash_trace(u, argv_of[u], args.out, cwd,
+                                                                           envs.get(u, env) if envs else env), crashed)):
                 tops[u] = top
     with open(out / "results.tsv", "w") as fh:
         fh.write("unit\trc\tstatus\tseconds\tpeak_rss_mb\tpeak_gpu_mb\tlog\n")
@@ -1206,6 +1239,316 @@ def split_long_files(par, splittable, args, argv, cwd, env):
     return out
 
 
+#: ADAPTERS (module docstring): every install option (extra) of mojolearn-core that serves an adapter or front-end,
+#: installed in its OWN fresh venv exactly as a user installs it (`pip install '<core wheel>[<extra>]' <vendor wheel>`):
+#:   modules   the public adapter modules the extra makes importable; each is imported on every side
+#:   gpu_only  the module loads the framework files shipped in the GPU set (`_adapters/`): a CPU process refuses it by
+#:             design (adapter_gate.CPU_REFUSAL[0]), so its cpu-side import unit expects exactly that refusal
+#:   imports   the top-level packages the extra installs: a test of the extra skipped because one of them could not
+#:             be imported FAILS here (the extra is installed), it is never `env`
+#:   tests     the adapter's own pytest files (python/mojolearn/tests), one unit per file and side
+#:   checkers  (unit, tools/<file>): the installed-wheel checkers of the front-ends (`--out DIR`), one unit per side
+#: Test-only packages (TEST_DEPS) are installed AFTER the import units ran, so a dependency the extra's metadata
+#: forgot fails the import instead of being supplied by a test package. The whole-model round trips of the framework
+#: adapters run on the GPU side only (they ship in the GPU set): torch through tools/adapter_wheel_smoke.py
+#: --require torch (torch-compile: exported models through run_torch, bit for bit import_model; torch-training:
+#: torch.ops.mojolearn.train, bit for bit Sequential's fit), then MAX through tools/check_max_training_adapters.py
+#: (mojolearn_train / _resume against the torch-training results and Sequential's fit), as the release gate's phases.
+ADAPTER_EXTRAS = {
+    "torch": dict(modules=("mojolearn.adapters.torch",), gpu_only=True, imports=("torch", "onnx", "onnxscript"),
+                  tests=("test_torch_compile_backend.py", "test_torch_native_modes.py", "test_torch_state_dict.py",
+                         "test_torch_program_module_admission.py", "test_onnx_reader_native_provider.py",
+                         "test_framework_metadata_native_provider.py", "test_framework_version_metadata.py"),
+                  checkers=()),
+    "max": dict(modules=("mojolearn.adapters.max",), gpu_only=True, imports=("max",), tests=(), checkers=()),
+    # one extra for both front-ends: `mojolearn[anndata]` installs anndata and mudata (python/pyproject.toml)
+    "anndata": dict(modules=("mojolearn.adapters.anndata", "mojolearn.adapters.mudata"), gpu_only=False,
+                    imports=("anndata", "mudata"), tests=("test_anndata_adapter.py", "test_mudata_adapter.py"),
+                    checkers=(("check-anndata", "check_anndata_adapter.py"), ("check-mudata", "check_mudata_adapter.py"))),
+    "medimage": dict(modules=("mojolearn.adapters.medimage",), gpu_only=False, imports=("nibabel", "pydicom"),
+                     tests=("test_medimage_adapter.py", "test_predict_float16.py"),
+                     checkers=(("check-medimage", "check_medimage_adapter.py"),)),
+}
+#: what the tests and checkers need beyond each extra (pytest pinned like the tests step), installed after the imports
+ADAPTER_TEST_DEPS = ("pytest==8.3.5", "numpy")
+#: an install phase's bound (adapter_gate.INSTALL_SECONDS: a CUDA torch is about 3 GB of wheels; slow is not broken)
+ADAPTER_INSTALL_SECONDS = 2400
+#: the torch index of the CPU side (the CPU build of the extra's pin, as the test-deps step takes it): the PyPI torch
+#: a CPU-only user gets is the CUDA build, about 3 GB the runner does not need to answer the same metadata question
+ADAPTER_TORCH_CPU_INDEX = "https://download.pytorch.org/whl/cpu"
+PYPI_SIMPLE = "https://pypi.org/simple"
+
+
+def adapter_vendor(plugin):
+    """'nvidia' or 'amd' from the GPU plugin wheel's file name; 'cpu' without one."""
+    name = Path(plugin).name if plugin else ""
+    return "nvidia" if name.startswith("mojolearn_nvidia") else "amd" if name.startswith("mojolearn_amd") else "cpu"
+
+
+def shipped_torch_index(plugin):
+    """The torch index the plugin wheel's shipped adapters were built against: `torch.index_url` of its
+    `_adapters/adapters.json` (packaging/adapters/manifest.py), read from the wheel file; None when it has none."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(plugin) as z:
+            name = next((n for n in z.namelist() if n.endswith("/_adapters/adapters.json")), None)
+            return json.loads(z.read(name)).get("torch", {}).get("index_url") if name else None
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile):
+        return None
+
+
+def adapter_index_args(extra, vendor, plugin=None):
+    """The index options of the extra's install: torch from the index the shipped adapters were built against (the
+    plugin's adapters.json, as tools/adapter_wheel_smoke.py install_commands takes it; else this tree's
+    packaging/adapters/pins.json torch.build: PyPI for CUDA, PyTorch's ROCm index for HIP; the CPU build on a CPU
+    install, ADAPTER_TORCH_CPU_INDEX), every other package from PyPI."""
+    if extra != "torch":
+        return []
+    if vendor == "cpu":
+        return ["--extra-index-url", ADAPTER_TORCH_CPU_INDEX]
+    index = shipped_torch_index(plugin) if plugin else None
+    if not index:
+        pins = json.loads((ROOT / "packaging" / "adapters" / "pins.json").read_text())
+        index = pins["torch"]["build"]["hip" if vendor == "amd" else "cuda"]["index_url"]
+    return [] if "pypi.org" in index else ["--index-url", index, "--extra-index-url", PYPI_SIMPLE]
+
+
+def adapter_venv(root, extra):
+    return Path(root) / extra / "venv"
+
+
+def adapter_install_one(args, extra, vendor):
+    """One extra's fresh venv: `pip install '<core>[<extra>]' [<plugin>]`, nothing else (no NumPy, no pytest), so
+    a wrong pin or a dependency missing from the extra's metadata fails here or at the import units. Writes
+    <out>/adapters/install/<extra>.json {rc, seconds, log}."""
+    d = Path(args.out) / "adapters" / "install"
+    d.mkdir(parents=True, exist_ok=True)
+    venv = adapter_venv(args.venv_root, extra)
+    vpy = str(venv / "bin" / "python")
+    plugin = [args.plugin_wheel] if args.plugin_wheel else []
+    script = " && ".join([
+        " ".join(map(_q, [args.python, "-m", "venv", "--clear", str(venv)])),
+        " ".join(map(_q, [vpy, "-m", "pip", "install", "--disable-pip-version-check", "--no-input", "--no-cache-dir",
+                          f"{args.core_wheel}[{extra}]", *plugin,
+                          *adapter_index_args(extra, vendor, args.plugin_wheel)])),
+        " ".join(map(_q, [vpy, "-m", "pip", "list", "--disable-pip-version-check", "--format=freeze"]))])
+    rc, _, seconds, _ = run_unit(["bash", "-c", script], d / f"{extra}.log", empty_dir(args.out, "adapters-install"),
+                                 child_env(), args.install_seconds)
+    rec = dict(extra=extra, rc=rc, seconds=round(seconds, 1), log=f"adapters/install/{extra}.log", python=vpy,
+               vendor=vendor)
+    (d / f"{extra}.json").write_text(json.dumps(rec) + "\n")
+    return rec
+
+
+def _q(word):
+    return "'" + str(word).replace("'", "'\\''") + "'"
+
+
+def cmd_adapters_install(args):
+    """The extras' venvs, all extras at once (network-bound: one thread each, never a core each). Run in the
+    background from the start of the smoke, like extras-download; its line is not a verdict step: the `adapters`
+    step reads each extra's record and fails an extra whose install failed."""
+    vendor = adapter_vendor(args.plugin_wheel)
+    extras = [e for e in args.extras.split(",") if e]
+    with ThreadPoolExecutor(max_workers=max(1, len(extras))) as pool:
+        recs = list(pool.map(lambda e: adapter_install_one(args, e, vendor), extras))
+    bad = [r["extra"] for r in recs if r["rc"] != 0]
+    summary(args.out, f"adapters-install rc={1 if bad else 0} vendor={vendor} "
+                      + " ".join(f"{r['extra']}=rc{r['rc']}/{r['seconds']:.0f}s" for r in recs)
+                      + " (the extras' own venvs; judged by the adapters step)")
+    return 1 if bad else 0
+
+
+def adapter_sides(gpu):
+    """[(side, env)] the units run on: GPU mode the GPU set and the CPU on request (MOJOLEARN_VENDOR=cpu, the one CPU
+    switch, python/mojolearn/_backend.py); CPU mode the CPU-only install as it is."""
+    return [("gpu", {}), ("cpu", {"MOJOLEARN_VENDOR": "cpu"})] if gpu else [("cpu", {})]
+
+
+def adapter_import_code(module, side, gpu_only):
+    """The import unit: the module imports (GPU side of a GPU install: on a GPU vendor); a framework adapter on the
+    CPU answers its documented refusal, and anything else (an import, another error) fails."""
+    if side == "cpu" and gpu_only:
+        return ("import importlib, mojolearn\n"
+                f"try:\n    importlib.import_module({module!r})\n"
+                "except Exception as exc:\n"
+                f"    if {CPU_ADAPTER_REFUSAL!r} not in str(exc):\n        raise\n"
+                f"    print({module!r}, 'refused by design on the CPU:', type(exc).__name__, str(exc)[:300])\n"
+                "    raise SystemExit(0)\n"
+                f"raise SystemExit({module!r} + ' imported in a CPU process: the shipped framework adapters run on a "
+                "GPU and must refuse here')\n")
+    check = ("\nif mojolearn.vendor() not in ('cuda', 'hip', 'metal'):\n"
+             "    raise SystemExit('GPU side ran on vendor ' + mojolearn.vendor())\n") if side == "gpu" else "\n"
+    return (f"import importlib, mojolearn\nimportlib.import_module({module!r})\n"
+            f"print({module!r}, 'ok', mojolearn.__version__, mojolearn.vendor())" + check)
+
+
+#: adapter_gate.CPU_REFUSAL's first part: the product's refusal of the framework adapters in a CPU process
+#: (providers/python/framework_metadata_pyapi_pack.mojo `_directory`)
+CPU_ADAPTER_REFUSAL = "the framework adapters run on a GPU"
+
+
+def _adapter_skip_check(log, imports):
+    """None, or why a passing test file of an installed extra still skipped for one of the extra's packages."""
+    text = Path(log).read_text(errors="replace")
+    for name in imports:
+        hit = re.search(rf"^SKIPPED \[\d+\] [^\n]*?: [^\n]*(could not import '{re.escape(name)}'|No module named "
+                        rf"'{re.escape(name)}'|{re.escape(name.capitalize())} is unavailable)[^\n]*$", text, re.M)
+        if hit:
+            return f"skipped for {name}, which this unit's extra installs: {hit.group(0)[:300]}"
+    return None
+
+
+def cmd_adapters(args):
+    """ADAPTERS (module docstring): per extra its own venv (adapters-install, run here when the background one left
+    no record), the import units, the test packages, then the adapter's own tests and checkers on every side, then
+    the framework round trips (GPU side). Every pool is parallel (run_pool: cores, memory, GPU memory). One verdict
+    line `adapters rc=...`; an extra that did not install is a failure, never environment."""
+    import adapter_gate as AG
+    from run_python_tests import INSTALLED_BOOTSTRAP, serial_files
+    vendor = adapter_vendor(args.plugin_wheel)
+    extras = [e for e in args.extras.split(",") if e]
+    unknown = [e for e in extras if e not in ADAPTER_EXTRAS]
+    if unknown:
+        summary(args.out, f"adapters rc=1 unknown extras {unknown}; known: {', '.join(ADAPTER_EXTRAS)}")
+        return 1
+    root = Path(args.tests_root).resolve()
+    base = Path(args.out) / "adapters"
+    problems = []
+    recs = {}
+    for extra in extras:
+        f = base / "install" / f"{extra}.json"
+        recs[extra] = json.loads(f.read_text()) if f.is_file() else None
+    missing = [e for e in extras if recs[e] is None]
+    if missing:
+        with ThreadPoolExecutor(max_workers=len(missing)) as ex:
+            for rec in ex.map(lambda e: adapter_install_one(args, e, vendor), missing):
+                recs[rec["extra"]] = rec
+    ok = [e for e in extras if recs[e]["rc"] == 0]
+    problems += [f"{e} did not install (rc={recs[e]['rc']}, {recs[e]['log']})" for e in extras if e not in ok]
+    sides = adapter_sides(args.gpu)
+
+    def env_of(extra, side_env):
+        env = child_env(side_env)
+        if extra in ("torch", "max"):
+            env.update(AG.SMOKE_PHASE_ENV)
+            if extra == "torch":
+                env["MOJOLEARN_REQUIRE_TORCH"] = "1"
+            if vendor == "amd":   # torch/lib first, then one ROCm runtime (adapter_gate.framework_env)
+                env = AG.framework_env("amd", adapter_venv(args.venv_root, extra), env)
+        return env
+
+    def pool(name, units, timeout, envs, check=None, serial=(), pytest_files=False):
+        """run_pool with each unit's own environment (envs: extra and side); the plan input is MEMORY_DIR's
+        <name>/results.tsv when given, else the committed plan, else none (every unit at MEM_PER_WORKER_MB)."""
+        earlier = Path(args.memory_dir) / name / "results.tsv" if args.memory_dir else None
+        args.memory_from = str(earlier) if earlier is not None and earlier.is_file() else ""
+        return run_pool(name, units, args, empty_dir(args.out, name), child_env(), timeout,
+                        ok_codes=(0, PYTEST_NO_TESTS) if pytest_files else (0,), serial=serial, skips=pytest_files,
+                        check=check, envs=envs)
+
+    # (1) imports, on the extra alone
+    units, envs = [], {}
+    for extra in ok:
+        spec, vpy = ADAPTER_EXTRAS[extra], recs[extra]["python"]
+        for module in spec["modules"]:
+            for side, side_env in sides:
+                u = f"{extra}:import:{module}@{side}"
+                units.append((u, [vpy, "-I", "-c", adapter_import_code(module, side, spec["gpu_only"])]))
+                envs[u] = env_of(extra, side_env)
+    rc_imports = pool("adapters-imports", units, 600, envs) if units else 0
+    # (2) the test packages, every extra at once (network-bound)
+    def deps(extra):
+        log = base / "install" / f"{extra}-test-deps.log"
+        rc, _, _, _ = run_unit([recs[extra]["python"], "-m", "pip", "install", "--disable-pip-version-check",
+                                "--no-input", "--no-cache-dir", *ADAPTER_TEST_DEPS], log,
+                               empty_dir(args.out, "adapters-install"), child_env(), args.install_seconds)
+        return extra, rc
+    if ok:
+        with ThreadPoolExecutor(max_workers=len(ok)) as ex:
+            for extra, rc in ex.map(deps, ok):
+                if rc != 0:
+                    problems.append(f"{extra}: test packages did not install (rc={rc}, "
+                                    f"adapters/install/{extra}-test-deps.log)")
+    # (3) the adapter's own tests and checkers, every side; the torch round trip on the GPU side
+    units, serial, envs, imports_of = [], [], {}, {}
+    serial_set = set(serial_files([root / t for e in ok for t in ADAPTER_EXTRAS[e]["tests"]
+                                   if (root / t).is_file()]))
+    torch_dir = base / "torch-round-trip"
+    for extra in ok:
+        spec, vpy = ADAPTER_EXTRAS[extra], recs[extra]["python"]
+        for side, side_env in sides:
+            for t in spec["tests"]:
+                path = root / t
+                if not path.is_file():
+                    problems.append(f"{extra}: test file {t} is not in {root}")
+                    continue
+
+                def argv(marker=None, path=path):
+                    return ([vpy, "-I", "-c", INSTALLED_BOOTSTRAP, str(root), "-q", "-rfEs", "--import-mode=importlib",
+                             "-p", "no:cacheprovider"] + (["-m", marker] if marker else []) + [str(path)])
+                u = f"{extra}:{t}@{side}"
+                units.append((u, argv("not serial" if path in serial_set else None)))
+                envs[u] = env_of(extra, side_env)
+                imports_of[u] = spec["imports"]
+                if path in serial_set:
+                    serial.append((u + "::serial", argv("serial")))
+                    envs[u + "::serial"] = envs[u]
+                    imports_of[u + "::serial"] = spec["imports"]
+            for cname, tool in spec["checkers"]:
+                u = f"{extra}:{cname}@{side}"
+                units.append((u, [vpy, str(ROOT / "tools" / tool), "--out", str(base / extra / f"{cname}@{side}")]))
+                envs[u] = env_of(extra, side_env)
+        if extra == "torch" and args.gpu:
+            u = "torch:round-trip@gpu"
+            units.append((u, [sys.executable, str(ROOT / "tools" / "adapter_wheel_smoke.py"), "--python", vpy,
+                              "--out", str(torch_dir), "--device", AG.DEVICE[vendor], "--require", "torch",
+                              "--seconds", str(AG.PHASE_SECONDS)]))
+            envs[u] = env_of(extra, {})
+    logs = Path(args.out) / "adapters-tests" / "logs"
+
+    def check(u):
+        return _adapter_skip_check(logs / f"{safe_name(u)}.log", imports_of[u]) if u in imports_of else None
+    rc_tests = (pool("adapters-tests", units, args.timeout, envs, check=check, serial=serial, pytest_files=True)
+                if units else 0)
+    # (4) MAX, GPU side: its training ops against the torch-training results (adapter_wheel_smoke's max-training)
+    rc_max = 0
+    if "max" in ok and args.gpu:
+        vpy = recs["max"]["python"]
+        torch_ok = (torch_dir / "torch-training.exit").is_file() and \
+            (torch_dir / "torch-training.exit").read_text().strip() == "0"
+        if not torch_ok:
+            problems.append("max: round trip not run: it compares with a passing torch-training phase "
+                            f"({torch_dir}/torch-training.exit)")
+        else:
+            p = subprocess.run([vpy, "-I", "-c", "import json\nfrom mojolearn.adapters import _shipped\n"
+                                "print(json.dumps({r: _shipped.path(r) for r in _shipped.FILES}))"],
+                               capture_output=True, text=True, cwd=empty_dir(args.out, "adapters-max"),
+                               env=env_of("max", {}))
+            try:
+                paths = json.loads(p.stdout.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                paths = None
+                problems.append(f"max: the shipped adapter paths could not be read (rc={p.returncode}): "
+                                + (p.stderr or p.stdout).strip()[-300:])
+            if paths:
+                u = "max:round-trip@gpu"
+                argv = [vpy, str(ROOT / "tools" / "check_max_training_adapters.py"), "--library", paths["max"],
+                        "--native-library", paths["native"], "--torch-results", str(torch_dir / "torch-training"),
+                        "--smoke", "--out", str(base / "max-round-trip")]
+                rc_max = pool("adapters-max", [(u, argv)], args.timeout, {u: env_of("max", {})})
+    bad = [n for n, rc in (("adapters-imports", rc_imports), ("adapters-tests", rc_tests), ("adapters-max", rc_max))
+           if rc != 0]
+    rc = 1 if bad or problems else 0
+    summary(args.out, f"adapters rc={rc} extras={','.join(extras)} vendor={vendor} "
+                      f"sides={','.join(s for s, _ in sides)} installed={','.join(ok) or 'none'} "
+                      f"failed_pools={','.join(bad) or 'none'}")
+    for p in problems:
+        summary(args.out, f"  adapters problem: {p}")
+    print(f"adapters rc={rc}", flush=True)
+    return rc
+
+
 def cmd_frames(args):
     """(e) THE PYTHON FRAMES CENSUS (tools/ops/python_frames_census.py; AGENTS.md "No Python in the runtime"): every
     public class member and public function of the INSTALLED wheel, called with verify's own endpoint fixtures and
@@ -1313,6 +1656,27 @@ def main(argv=None):
     p.add_argument("--gpu", action="store_true")
     p.add_argument("--jobs", type=int, default=0)
     p.add_argument("--gpu-mb-per-worker", type=int, default=gpu_mb)
+    # ADAPTERS (module docstring): adapters-install builds every extra's venv (run in the background by the shell),
+    # adapters runs the units in them
+    for name, fn in (("adapters-install", cmd_adapters_install), ("adapters", cmd_adapters)):
+        p = sub.add_parser(name)
+        p.set_defaults(func=fn, memory_from="")
+        p.add_argument("--out", required=True)
+        p.add_argument("--python", required=True, help="the interpreter that makes the extras' venvs (the smoke's)")
+        p.add_argument("--core-wheel", required=True, help="the mojolearn-core wheel file, installed with [<extra>]")
+        p.add_argument("--plugin-wheel", default="", help="GPU mode: the one GPU plugin wheel installed beside it")
+        p.add_argument("--venv-root", required=True, help="one venv per extra under <root>/<extra>/venv")
+        p.add_argument("--extras", default=",".join(ADAPTER_EXTRAS),
+                       help="comma list of extras (default %(default)s)")
+        p.add_argument("--install-seconds", type=float, default=ADAPTER_INSTALL_SECONDS)
+        p.add_argument("--gpu", action="store_true", help="GPU mode: units on the GPU side and on the CPU on request")
+        p.add_argument("--gpu-mb-per-worker", type=int, default=gpu_mb)
+        p.add_argument("--jobs", type=int, default=0, help="workers (default: planned from cores and memory)")
+        p.add_argument("--timeout", type=float, default=1800, help="seconds per unit (default %(default)s)")
+        p.add_argument("--memory-dir", default="", help="an earlier smoke OUT: plan each adapters pool from its "
+                       "<pool>/results.tsv")
+        if name == "adapters":
+            p.add_argument("--tests-root", required=True)
     for name, fn, timeout in (("imports", cmd_imports, 300), ("lanes", cmd_lanes, 900),
                               ("frames", cmd_frames, 900), ("fast", cmd_fast, 900), ("tests", cmd_tests, 1800),
                               ("step", cmd_step, 1800)):

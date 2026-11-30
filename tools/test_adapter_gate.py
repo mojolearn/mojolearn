@@ -42,7 +42,9 @@ def test_smoke_command_per_vendor(tmp_path, vendor, device):
     assert cmd[0] == "/py" and cmd[1].endswith("tools/adapter_wheel_smoke.py")
     assert cmd[cmd.index("--python") + 1] == str(tmp_path / "venv" / "bin" / "python")
     assert cmd[cmd.index("--device") + 1] == device
-    assert cmd[cmd.index("--install") + 1] == "torch,max" and cmd[cmd.index("--require") + 1] == "torch,max"
+    # the frameworks and the front-ends (lane adapter-smoke-1), each installed from its extra and required
+    assert cmd[cmd.index("--install") + 1] == "torch,max,anndata,medimage"
+    assert cmd[cmd.index("--require") + 1] == "torch,max,anndata,mudata,medimage"
     assert cmd[cmd.index("--out") + 1] == str(tmp_path / "out")
     assert cmd[cmd.index("--install-seconds") + 1] == "2400" and cmd[cmd.index("--seconds") + 1] == "900"
 
