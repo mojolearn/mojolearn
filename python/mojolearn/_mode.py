@@ -854,6 +854,11 @@ def install_device():
         sig = inspect.signature(wrapper)
         if "device" in sig.parameters:
             _DEVICE_SKIPPED[cls] = "its own constructor names device"
+            # Its own `device=None` keyword is checked as the added one is (smoke2-trees-neighbors, 2026-11-30:
+            # RadiusNeighborsClassifier / RadiusNeighborsRegressor stored device='tpu' unchecked, L40S smoke of
+            # 79542eaaa0). An older keyword of another meaning (a default that is not None) stays out.
+            if sig.parameters["device"].default is None:
+                cls.__init__ = _device_check_wrapper(wrapper, sig)
             continue
         cls.__init__ = _device_wrapper(wrapper, orig, sig)
         _DEVICE_INSTALLED.append(cls)
@@ -892,6 +897,25 @@ def _device_wrapper(wrapper, orig, sig):
     at = next((i for i, p in enumerate(params) if p.kind is p.VAR_KEYWORD), len(params))  # glue: signature parameter position
     params.insert(at, inspect.Parameter("device", inspect.Parameter.KEYWORD_ONLY, default=None))
     __init__.__signature__ = sig.replace(parameters=params)
+    return __init__
+
+
+def _device_check_wrapper(wrapper, sig):
+    # glue: the numeric-mode wrapper of a class whose own constructor names `device`: the value is checked in
+    # compiled code before the constructor body runs, as `_device_wrapper` checks the keyword it adds. The body
+    # stores it. A new instance with the default None calls nothing. `at`: the keyword's position after self when it
+    # may be passed positionally (resolved once here), else -1.
+    parameter = sig.parameters["device"]
+    at = list(sig.parameters).index("device") - 1 if parameter.kind is parameter.POSITIONAL_OR_KEYWORD else -1
+
+    @functools.wraps(wrapper)
+    def __init__(self, *args, **kwargs):
+        device = args[at] if 0 <= at < len(args) else kwargs.get("device")
+        if device is not None or "device" in _OBJECT_GET(self, "__dict__"):
+            _MODE_METADATA(self, "device_admit", _MODE_METADATA_CONTEXT, device)
+        wrapper(self, *args, **kwargs)
+
+    __init__.__signature__ = sig
     return __init__
 
 

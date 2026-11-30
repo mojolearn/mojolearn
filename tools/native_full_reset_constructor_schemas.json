@@ -11453,6 +11453,327 @@
       ]
     },
     {
+      "public": "mojolearn.PhenoGraph",
+      "status": "source-verified-field-only",
+      "writes": [
+        {
+          "field": "clustering_algo",
+          "value": {
+            "parameter": "clustering_algo"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "k",
+          "value": {
+            "parameter": "k"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "directed",
+          "value": {
+            "parameter": "directed"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "prune",
+          "value": {
+            "parameter": "prune"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "min_cluster_size",
+          "value": {
+            "parameter": "min_cluster_size"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "jaccard",
+          "value": {
+            "parameter": "jaccard"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "primary_metric",
+          "value": {
+            "parameter": "primary_metric"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "n_jobs",
+          "value": {
+            "parameter": "n_jobs"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "q_tol",
+          "value": {
+            "parameter": "q_tol"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "louvain_time_limit",
+          "value": {
+            "parameter": "louvain_time_limit"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "nn_method",
+          "value": {
+            "parameter": "nn_method"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "partition_type",
+          "value": {
+            "parameter": "partition_type"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "resolution_parameter",
+          "value": {
+            "parameter": "resolution_parameter"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "n_iterations",
+          "value": {
+            "parameter": "n_iterations"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "use_weights",
+          "value": {
+            "parameter": "use_weights"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "seed",
+          "value": {
+            "parameter": "seed"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "numeric_mode",
+          "value": {
+            "parameter": "numeric_mode"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "device",
+          "value": {
+            "parameter": "device"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        }
+      ],
+      "trace": [
+        "python/mojolearn/_neighbors_phenograph.py:128"
+      ],
+      "constructor": "python/mojolearn/_neighbors_phenograph.py:128",
+      "signature_source": "def __init__(self, clustering_algo='louvain', k=30, directed=False, prune=False, min_cluster_size=10, jaccard=True, primary_metric='euclidean', n_jobs=-1, q_tol=0.001, louvain_time_limit=2000, nn_method='kdtree', partition_type=None, resolution_parameter=1, n_iterations=-1, use_weights=True, seed=None, *, numeric_mode=None, device=None)",
+      "parameters": [
+        "clustering_algo",
+        "k",
+        "directed",
+        "prune",
+        "min_cluster_size",
+        "jaccard",
+        "primary_metric",
+        "n_jobs",
+        "q_tol",
+        "louvain_time_limit",
+        "nn_method",
+        "partition_type",
+        "resolution_parameter",
+        "n_iterations",
+        "use_weights",
+        "seed",
+        "numeric_mode",
+        "device"
+      ],
+      "constructor_ast_sha256": "OWED: python3 tools/native_full_reset_schema_rebind.py --rederive PhenoGraph",
+      "field_order": [
+        "clustering_algo",
+        "k",
+        "directed",
+        "prune",
+        "min_cluster_size",
+        "jaccard",
+        "primary_metric",
+        "n_jobs",
+        "q_tol",
+        "louvain_time_limit",
+        "nn_method",
+        "partition_type",
+        "resolution_parameter",
+        "n_iterations",
+        "use_weights",
+        "seed",
+        "numeric_mode",
+        "device"
+      ],
+      "final_fields": {
+        "clustering_algo": {
+          "parameter": "clustering_algo"
+        },
+        "k": {
+          "parameter": "k"
+        },
+        "directed": {
+          "parameter": "directed"
+        },
+        "prune": {
+          "parameter": "prune"
+        },
+        "min_cluster_size": {
+          "parameter": "min_cluster_size"
+        },
+        "jaccard": {
+          "parameter": "jaccard"
+        },
+        "primary_metric": {
+          "parameter": "primary_metric"
+        },
+        "n_jobs": {
+          "parameter": "n_jobs"
+        },
+        "q_tol": {
+          "parameter": "q_tol"
+        },
+        "louvain_time_limit": {
+          "parameter": "louvain_time_limit"
+        },
+        "nn_method": {
+          "parameter": "nn_method"
+        },
+        "partition_type": {
+          "parameter": "partition_type"
+        },
+        "resolution_parameter": {
+          "parameter": "resolution_parameter"
+        },
+        "n_iterations": {
+          "parameter": "n_iterations"
+        },
+        "use_weights": {
+          "parameter": "use_weights"
+        },
+        "seed": {
+          "parameter": "seed"
+        },
+        "numeric_mode": {
+          "parameter": "numeric_mode"
+        },
+        "device": {
+          "parameter": "device"
+        }
+      },
+      "signature_defaults": {
+        "clustering_algo": "'louvain'",
+        "k": "30",
+        "directed": "False",
+        "prune": "False",
+        "min_cluster_size": "10",
+        "jaccard": "True",
+        "primary_metric": "'euclidean'",
+        "n_jobs": "-1",
+        "q_tol": "0.001",
+        "louvain_time_limit": "2000",
+        "nn_method": "'kdtree'",
+        "partition_type": "None",
+        "resolution_parameter": "1",
+        "n_iterations": "-1",
+        "use_weights": "True",
+        "seed": "None",
+        "numeric_mode": "None",
+        "device": "None"
+      },
+      "numeric_mode_injection": false,
+      "module": "mojolearn._neighbors_phenograph",
+      "declared_class": "PhenoGraph",
+      "source_functions": [
+        {
+          "path": "python/mojolearn/_neighbors_phenograph.py",
+          "name": "__init__",
+          "line": 128,
+          "ast_sha256": "OWED: python3 tools/native_full_reset_schema_rebind.py --rederive PhenoGraph"
+        }
+      ],
+      "constructor_ancestry": [
+        {
+          "module": "mojolearn._neighbors_phenograph",
+          "name": "PhenoGraph",
+          "bases": [
+            "_XNeighbors"
+          ],
+          "decorators": [],
+          "native_public_declarations": [
+            "_mojolearn_native_public = True"
+          ]
+        },
+        {
+          "module": "mojolearn._neighbors_common",
+          "name": "_XNeighbors",
+          "bases": [
+            "NumericModeMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "NumericModeMixin",
+          "bases": [
+            "ParamsMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "ParamsMixin",
+          "bases": [
+            "SklearnTagsMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "SklearnTagsMixin",
+          "bases": [
+            "PublicOutputsMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "PublicOutputsMixin",
+          "bases": [],
+          "decorators": [],
+          "native_public_declarations": []
+        }
+      ]
+    },
+    {
       "public": "mojolearn.MLPClassifier",
       "status": "source-verified-field-only",
       "writes": [
