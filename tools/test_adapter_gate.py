@@ -42,10 +42,10 @@ def test_smoke_command_per_vendor(tmp_path, vendor, device):
     assert cmd[0] == "/py" and cmd[1].endswith("tools/adapter_wheel_smoke.py")
     assert cmd[cmd.index("--python") + 1] == str(tmp_path / "venv" / "bin" / "python")
     assert cmd[cmd.index("--device") + 1] == device
-    # torch (run_torch) and the front-ends (lane adapter-smoke-1), each installed from its extra and required; max is
-    # the MAX format converter (max-converter-1): the toolchain MAX pin, no extra (the MAX operations stay removed)
-    assert cmd[cmd.index("--install") + 1] == "torch,anndata,medimage,max"
-    assert cmd[cmd.index("--require") + 1] == "torch,anndata,mudata,medimage,max"
+    # torch (run_torch) and the front-ends (lane adapter-smoke-1), each installed from its extra and required; the MAX
+    # converter is optional (never installed or required: its phase runs where MAX imports, else SKIPPED by name)
+    assert cmd[cmd.index("--install") + 1] == "torch,anndata,medimage"
+    assert cmd[cmd.index("--require") + 1] == "torch,anndata,mudata,medimage"
     assert cmd[cmd.index("--out") + 1] == str(tmp_path / "out")
     assert cmd[cmd.index("--install-seconds") + 1] == "2400" and cmd[cmd.index("--seconds") + 1] == "900"
     # torch installs from the ROCm index on AMD and the CPU index on the CPU route (it came from the removed

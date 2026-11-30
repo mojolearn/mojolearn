@@ -27,9 +27,9 @@ checkers against the INSTALLED package, never this tree's:
     max              tools/check_max_adapter.py (when max imports): the MAX format converter
                      (mojolearn.adapters.max, to_array / to_buffer): a host Buffer in with no copy, a fit and predict
                      with the bytes of the same fit on NumPy, the result out as a Buffer over its memory, the device
-                     round trip when MAX sees an accelerator, and the refusals. Under `frontends`. MAX has no extra:
-                     --install max installs the toolchain pin (pixi.toml `max = "==X"`, MAX_REQUIREMENT). Where MAX is
-                     not installed the phase is SKIPPED by name (`skipped` in the report and the summary line).
+                     round trip when MAX sees an accelerator, and the refusals. Under `frontends`. MAX is optional
+                     (orchestrator, 2026-11-30): never installed, never required; the phase runs where MAX already
+                     imports and is SKIPPED by name elsewhere (`skipped` in the report and the summary line).
 
 The registered operator torch.ops.mojolearn.train (torch-training phase) and the MAX operations
 mojolearn_train / _resume (max-training phase, the shipped _adapters/ files) were removed on 2026-11-30
@@ -159,16 +159,6 @@ def _requirement_key(text):
     return re.sub(r"[-_.]+", "-", name).lower(), frozenset(p.replace(" ", "") for p in spec.split(",") if p.strip())
 
 
-def max_requirement(pixi=HERE.parent / "pixi.toml"):
-    """`max==<pin>`: the MAX of the build toolchain (pixi.toml [dependencies] `max = "==X"`). MAX has no extra on the
-    wheel (the converter needs only `pip install max`); the smoke installs the toolchain's own MAX so the MAX runtime
-    in the process is the one the wheel was built with. Raises ValueError when pixi.toml names none."""
-    m = re.search(r'^max\s*=\s*"(==[^"]+)"', pixi.read_text(), re.M) if pixi.is_file() else None
-    if not m:
-        raise ValueError(f"{pixi} names no `max = \"==X\"` pin; --install max needs it")
-    return "max" + m.group(1)
-
-
 def install_commands(python, wanted, extras, test_deps=None, torch_index=None):
     """The pip commands that install what `pip install "mojolearn[<extra>]"` installs: the installed wheel's
     own extra (EXTRAS, the probe's `extras`), plus TEST_DEPS[extra] (test-only packages such as torchvision) in
@@ -188,9 +178,6 @@ def install_commands(python, wanted, extras, test_deps=None, torch_index=None):
             # the backend's own index (PyTorch's ROCm wheels); dependencies still from PyPI
             cmd += ["--index-url", torch_index, "--extra-index-url", "https://pypi.org/simple"]
         cmds["install-" + w] = cmd
-    if "max" in wanted:   # no extra: the toolchain's MAX (max_requirement)
-        cmds["install-max"] = [python, "-m", "pip", "install", "--disable-pip-version-check", max_requirement(),
-                               *test_deps.get("max", ())]
     return cmds
 
 
@@ -200,10 +187,11 @@ def main(argv=None):
     ap.add_argument("--out", required=True, type=pathlib.Path)
     ap.add_argument("--device", default="mps" if sys.platform == "darwin" else "cuda:0")
     ap.add_argument("--install", default="",
-                    help="comma list of torch,anndata,medimage,max to pip-install first (anndata installs mudata too; "
-                         "max installs the toolchain's MAX pin)")
+                    help="comma list of torch,anndata,medimage to pip-install first (anndata installs mudata "
+                         "too; MAX is never installed: its phase runs only where MAX already imports)")
     ap.add_argument("--require", default="",
-                    help="comma list of torch,anndata,mudata,medimage,max that must be present and run")
+                    help="comma list of torch,anndata,mudata,medimage that must be present and run "
+                         "(max is never required)")
     ap.add_argument("--seconds", type=int, default=PHASE_SECONDS, help="bound per compile/training phase")
     ap.add_argument("--install-seconds", type=int, default=INSTALL_SECONDS, help="bound per install phase")
     ap.add_argument("--torch-index", default=None,
@@ -212,10 +200,10 @@ def main(argv=None):
     words = lambda s: [w for w in s.split(",") if w]  # glue: parse the comma lists
     install, require = words(a.install), words(a.require)
     for w in install:
-        if w not in ("torch", "anndata", "medimage", "max"):
+        if w not in ("torch", "anndata", "medimage"):
             ap.error(f"unknown framework {w!r}")
     for w in require:
-        if w not in ("torch", "anndata", "mudata", "medimage", "max"):
+        if w not in ("torch", "anndata", "mudata", "medimage"):
             ap.error(f"unknown framework {w!r}")
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -276,7 +264,8 @@ def main(argv=None):
         if not facts.get("max_importable"):
             # visible by name: the MAX converter's phase did not run because MAX is not in this venv (not a pass)
             report["frontends"]["max"] = "absent"
-            report["skipped"]["max"] = "SKIPPED: MAX is not installed in this venv (--install max installs it)"
+            report["skipped"]["max"] = ("SKIPPED: MAX is not importable in this venv (MAX is optional: never installed "
+                                        "or required here)")
         else:
             r = run("max", [a.python, HERE / "check_max_adapter.py", "--out", out / "max"], out, a.seconds)
             report["phases"]["max"] = r
@@ -284,7 +273,7 @@ def main(argv=None):
             if r["exit"] != 0:
                 report["problems"].append(f"MAX converter check failed (exit {r['exit']}, {r['log']})")
         for w in require:
-            state = report["frontends" if w in ("anndata", "mudata", "medimage", "max") else "frameworks"].get(w)
+            state = report["frontends" if w in ("anndata", "mudata", "medimage") else "frameworks"].get(w)
             if state != "ran":
                 report["problems"].append(f"--require {w}: {state}")
     ran = [w for w, state in {**report["frameworks"], **report["frontends"]}.items() if state == "ran"]

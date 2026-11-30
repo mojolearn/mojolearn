@@ -1694,8 +1694,8 @@ def cmd_adapters(args):
             envs[u] = child_env(side_env)
         rc_max, max_state = pool("adapters-max", units, args.timeout, envs), "ran"
     else:
-        summary(args.out, "  adapters max: SKIPPED: MAX is not installed in the smoke venv (pip install max); "
-                          "the MAX converter check (tools/check_max_adapter.py) did not run")
+        summary(args.out, "  adapters max: SKIPPED: MAX is not importable in the smoke venv (MAX is optional: "
+                          "never installed or required); the MAX converter check (tools/check_max_adapter.py) did not run")
     bad = [n for n, rc in (("adapters-imports", rc_imports), ("adapters-tests", rc_tests),
                            ("adapters-max", rc_max)) if rc != 0]
     rc = 1 if bad or problems else 0
