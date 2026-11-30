@@ -180,16 +180,19 @@ def gen_fingerprints(np, D, small):
     proto = rng.random((500, FP_BITS)) < dens[:, None]
     out = {}
     for name, n, salt in (("X", nx, 52), ("Y", ny, 53)):
-        r = _rng(np, salt)
-        pid = r.integers(0, 500, n)
-        bits = proto[pid] ^ (r.random((n, FP_BITS)) < 0.1)
-        out[name] = np.packbits(bits, axis=1)
+        pid = _rng(np, salt).integers(0, 500, n)
+        packed = np.empty((n, FP_BITS // 8), np.uint8)
+        for c, s in enumerate(range(0, n, 20_000)):     # row chunks (memory), each its own seeded stream
+            flip = _rng(np, salt, c).random((min(20_000, n - s), FP_BITS), dtype=np.float32) < 0.1
+            packed[s:s + 20_000] = np.packbits(proto[pid[s:s + 20_000]] ^ flip, axis=1)
+        out[name] = packed
         out[name + "_proto"] = pid.astype(np.int32)
-    # count fingerprints (MinMax): each set bit carries a count 1-7
+    # count fingerprints (MinMax) of the rows the MinMax lanes read (X: the similarity and GP rows, Y: the
+    # similarity columns): each of the first 1,024 bits, when set, carries a count 1-7
     r = _rng(np, 54)
-    for name in ("X", "Y"):
-        bits = np.unpackbits(out[name], axis=1)[:, :1024]
-        out[name + "_counts"] = (bits * r.integers(1, 8, bits.shape)).astype(np.uint8)
+    for name, n in (("X", min(nx, max(FP_SIM_X, 25_000))), ("Y", min(ny, FP_SIM_Y))):
+        bits = np.unpackbits(out[name][:n, :128], axis=1)
+        out[name + "_counts"] = (bits * r.integers(1, 8, bits.shape, dtype=np.uint8)).astype(np.uint8)
     return out
 
 
@@ -384,7 +387,7 @@ def gen_unet3(np, D, small):
 
 #: the Sequential layer lanes: (input shape, how the layer is built) -> X (n, *shape), y = the sample mean
 LAYER_SHAPES = {"conv3d": (1, 32, 32, 32), "convtranspose2d": (16, 32, 32), "convtranspose3d": (8, 16, 16, 16),
-                "upsample": (8, 64, 64), "afno2d": (64, 64, 64)}
+                "upsample": (8, 64, 64), "afno2d": (32, 32, 64)}
 LAYER_SMOKE = {"conv3d": (1, 8, 8, 8), "convtranspose2d": (4, 8, 8), "convtranspose3d": (2, 4, 4, 4),
                "upsample": (2, 8, 8), "afno2d": (8, 8, 16)}
 
