@@ -24,7 +24,7 @@ from bindings.spectral_native_boundary_unpack import (
 from std.memory import unsafe_memcpy
 from bindings.function_scope_door import FunctionScope
 from core.metrics_store_ref import metrics_store_find, METRICS_STORE_PREFIX
-from core.device_route import device_vendor_code
+from core.device_route import device_vendor_code, device_mode_word
 from std.python import Python, PythonObject
 from providers.python.host_estimator_binding_pyapi_door import host_estimator_binding
 from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
@@ -1565,6 +1565,16 @@ def cfb_spectral_vendor_used(model: PythonObject, context: PythonObject) raises 
     fit of these classes takes (`_routes`). Metadata, no input, in no loop."""
     var decomp = _routed(model, "decomp", "_mojolearn_x_decomp", PythonObject(None), context)
     return py_call(decomp.x_decomp_vendor)
+
+
+def cfb_spectral_numeric_mode_used(model: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`numeric_mode_used()` of SpectralClustering, SpectralEmbedding and
+    DiffusionMap (lane mode-readback-2): the tier word of the x_decomp image
+    `cfb_spectral_vendor_used` reads, from its compiled
+    `x_decomp_numeric_mode` (1 identical, 0 fast). Metadata, no input, in no
+    loop."""
+    var decomp = _routed(model, "decomp", "_mojolearn_x_decomp", PythonObject(None), context)
+    return PythonObject(device_mode_word(Int(py=py_call(decomp.x_decomp_numeric_mode))))
 
 
 def cfb_spectral_operation(model: PythonObject, operation: Int, args: PythonObject,

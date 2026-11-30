@@ -20,6 +20,8 @@ comptime MCD_OPN_PREDICT = 7
 comptime MCD_OPN_ELLIPTIC_SCORE = 8
 comptime MCD_OPN_DEVICE_SET = 9
 comptime MCD_OPN_VENDOR_USED = 10
+# `numeric_mode_used` (lane mode-readback-2): the tier of the image the route names; the highest code.
+comptime MCD_OPN_NUMERIC_MODE_USED = 11
 
 
 struct McdKeys(Defaultable, Movable):
@@ -122,6 +124,7 @@ def _mcd_keys_fill(nk: UnsafePointer[McdKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "elliptic_score", MCD_OPN_ELLIPTIC_SCORE)
     py_op_add(ops, "device_set", MCD_OPN_DEVICE_SET)
     py_op_add(ops, "vendor_used", MCD_OPN_VENDOR_USED)
+    py_op_add(ops, "numeric_mode_used", MCD_OPN_NUMERIC_MODE_USED)
     nk[].ops = ops
     nk[].ready = True
 

@@ -123,6 +123,17 @@ class Isomap(_Base):
         """
         return _NATIVE(self, "family_mani_vendor_used", (), _NATIVE_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _NATIVE(self, "family_mani_numeric_mode_used", (), _NATIVE_CONTEXT)
+
     @_native_runtime_manifold_bridge.native_lifecycle
     def fit(self, X, y=None):
         """Compute the embedding of X.
@@ -255,6 +266,17 @@ class ClassicalMDS(_Base):
             compiled binary the estimator uses.
         """
         return _NATIVE(self, "family_mani_vendor_used", (), _NATIVE_CONTEXT)
+
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _NATIVE(self, "family_mani_numeric_mode_used", (), _NATIVE_CONTEXT)
 
     @_native_runtime_manifold_bridge.native_lifecycle
     def fit(self, X, y=None):
@@ -405,6 +427,17 @@ class MDS(_Base):
         """
         return _NATIVE(self, "family_mani_vendor_used", (), _NATIVE_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _NATIVE(self, "family_mani_numeric_mode_used", (), _NATIVE_CONTEXT)
+
     @_native_runtime_manifold_bridge.native_lifecycle
     def fit(self, X, y=None, init=None):
         """Compute the embedding.
@@ -522,6 +555,17 @@ class LocallyLinearEmbedding(_Base):
             compiled binary the estimator uses.
         """
         return _NATIVE(self, "family_mani_vendor_used", (), _NATIVE_CONTEXT)
+
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _NATIVE(self, "family_mani_numeric_mode_used", (), _NATIVE_CONTEXT)
 
     @_native_runtime_manifold_bridge.native_lifecycle
     def fit(self, X, y=None):

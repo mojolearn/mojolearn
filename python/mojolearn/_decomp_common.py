@@ -97,6 +97,18 @@ class _DeviceDoor:
         call, context = _DEVICE_DOORS[self._device_door]
         return call(self, "vendor_used", (), context)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        call, context = _DEVICE_DOORS[self._device_door]
+        return call(self, "numeric_mode_used", (), context)
+
 
 # glue: the compiled door of each class that takes `device=` (`_DeviceDoor`),
 # by its `_device_door` key; read by the constructor, `set_params` and

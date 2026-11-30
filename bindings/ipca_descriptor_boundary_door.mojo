@@ -4,6 +4,7 @@
 The typed connection records are in `x_decomp/ipca_descriptor_boundary_run.mojo`; this door admits
 the provider, keeps its pin and releases the GIL around each typed driver call."""
 from core.mode_answer import MODE_FAMILY_IPCA, answer_mode_word
+from core.device_route import device_mode_word
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from core.shared_slot import SharedSlot
@@ -38,6 +39,13 @@ def ipca_route_vendor(model: PythonObject, fields: PythonObject, context: Python
     """`vendor_used`: the vendor word the estimator's compiled image reports
     (`cpu` for a `device="cpu"` estimator), read from its resolved route."""
     return pca_vendor_name(ipca_vendor(_ipca_route(model, decomp_route_mode(fields, context), fields, context)))
+
+
+def ipca_route_numeric_mode(model: PythonObject, fields: PythonObject, context: PythonObject) raises -> String:
+    """`numeric_mode_used` (lane mode-readback-2): the tier word the
+    estimator's compiled image reports (`ipca_mode`: 1 identical, 0 fast),
+    read from the route `ipca_route_vendor` reads. Metadata, in no loop."""
+    return device_mode_word(ipca_mode(_ipca_route(model, decomp_route_mode(fields, context), fields, context)))
 
 
 def _ipca_route(model: PythonObject, mode: PythonObject, fields: PythonObject, context: PythonObject) raises -> Int:

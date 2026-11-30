@@ -531,6 +531,17 @@ class ExponentialSmoothing:
         # "metal", "cuda" or "hip"), as its resolved entry reports it.
         return _TSA(self, "hw_vendor_used", (), _TSA_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _TSA(self, "hw_numeric_mode_used", (), _TSA_CONTEXT)
+
     #: The GPU family this estimator binds; `_classical_host.py`'s host
     #: subclass answers the forecast inference binding for it instead.
     _BINDING = "_mojolearn_tsa"

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """KernelPCA UNPACK/PACK around typed fit, eigen and query plans."""
 from core.mode_answer import MODE_FAMILY_KPCA, answer_mode_word
+from core.device_route import device_mode_word
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
@@ -128,6 +129,15 @@ def kpca_route_vendor(model: PythonObject, context: PythonObject) raises -> Stri
     against it at resolution)."""
     var route = _kpca_route(model, py_fields(model), context)
     return decomp_route_expected_vendor(route.device, context)
+
+
+def kpca_route_numeric_mode(model: PythonObject, context: PythonObject) raises -> String:
+    """`numeric_mode_used` (lane mode-readback-2): the tier word of the
+    estimator's resolved route (`identical` or `fast`): the tier its images
+    were admitted against at resolution (`kpca_near_connection` refuses an
+    image whose compiled mode differs). Metadata, in no loop."""
+    var route = _kpca_route(model, py_fields(model), context)
+    return device_mode_word(route.mode)
 
 
 def _kernels(context: PythonObject) raises -> PythonObject:

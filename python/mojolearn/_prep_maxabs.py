@@ -82,6 +82,17 @@ class MaxAbsScaler(_PrepBase):
         """
         return _MAXABS_CALL(self, "vendor_used", (), _MAXABS_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this scaler runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            scaler uses, not from the argument it was given.
+        """
+        return _MAXABS_CALL(self, "numeric_mode_used", (), _MAXABS_CONTEXT)
+
     def get_params(self, deep=True):
         """Return this scaler's constructor parameters as a dictionary."""
         return _MAXABS_CALL(self, "get_params", (deep,), _MAXABS_CONTEXT)

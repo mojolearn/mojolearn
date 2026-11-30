@@ -30,7 +30,7 @@ from bindings.decomp_public_lifecycle_pack import decomp_public_finish
 from x_decomp.decomp_public_lifecycle_run import decomp_public_method
 from bindings.public_lifecycle_owner_door import lifecycle_end
 from bindings.decomp_kit_native_door import (
-    DecompDoor, decomp_float, decomp_int, decomp_seed, decomp_seed_word, decomp_mode, decomp_entries, decomp_entries_routed, decomp_kit_device_operation, decomp_is_a,
+    DecompDoor, decomp_float, decomp_int, decomp_seed, decomp_seed_word, decomp_mode, decomp_entries, decomp_entries_routed, decomp_kit_device_operation, decomp_kit_numeric_mode_used, decomp_is_a,
     decomp_kit_unpack, decomp_kit_publish, decomp_kit_out_shape, decomp_door_borrow, decomp_door_input,
     decomp_door_resident_hit, decomp_door_resident_input,
 )
@@ -51,7 +51,7 @@ from bindings.mcd_keys_unpack import (
     MCD_OPN_PREDICT,
     MCD_OPN_ELLIPTIC_SCORE,
     MCD_OPN_DEVICE_SET,
-    MCD_OPN_VENDOR_USED,
+    MCD_OPN_VENDOR_USED, MCD_OPN_NUMERIC_MODE_USED,
 )
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
@@ -302,8 +302,14 @@ def mcd_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
         var depth = decomp_public_begin(model, method, args, True, True, context)
         var result = PythonObject(None)
         try:
-            if operation == MCD_OPN_DEVICE_SET or operation == MCD_OPN_VENDOR_USED:
-                result = decomp_kit_device_operation(model, operation == MCD_OPN_DEVICE_SET, args, context)
+            if operation >= MCD_OPN_DEVICE_SET:
+                # device_set, vendor_used and (lane mode-readback-2)
+                # numeric_mode_used are the three highest codes: one compare
+                # for every other operation (it was two).
+                if operation == MCD_OPN_NUMERIC_MODE_USED:
+                    result = decomp_kit_numeric_mode_used(model, context)
+                else:
+                    result = decomp_kit_device_operation(model, operation == MCD_OPN_DEVICE_SET, args, context)
             elif operation == MCD_OPN_ELLIPTIC_SCORE:
                 result = elliptic_score(model, args, envelope, context)
             else:

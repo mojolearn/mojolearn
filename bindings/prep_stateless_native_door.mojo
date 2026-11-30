@@ -49,7 +49,7 @@ from bindings.prep_entry_cache_unpack import prep_entry_word
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_caps
 from bindings.x_prep_native_owner_run import xprep_r3, XprepCaps
 from bindings.prep_stateless_route_unpack import stateless_route_context, stateless_entries, stateless_caps
-from bindings.prep_owner_route_unpack import prep_context_vendor_used
+from bindings.prep_owner_route_unpack import prep_context_vendor_used, prep_context_numeric_mode_used
 from core.entry_table import entry_ref_unresolved
 from bindings.py_cpython_table import cpython_table
 from bindings.prep_support_native_pack import prep_support
@@ -763,6 +763,15 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
                 else:
                     result = _select_transform_routed(model, values, context) if selector else _transform(model, kind, values, context)
         _ = values^
+    elif operation == "numeric_mode_used":
+        # `numeric_mode_used()` (lane mode-readback-2): the tier word of the
+        # x_prep image of this estimator's device route (`context`, the
+        # route's template the door resolved), the image `vendor_used` reads.
+        # Every operation the Python classes send matches a branch above, and
+        # the count-data kinds' public operations never reach this chain (the
+        # door sends them to scprep_dispatch directly), so no existing
+        # operation pays this test.
+        result = prep_context_numeric_mode_used(model, context, b.str)
     elif kind.startswith("sc_"):
         # The count-data transformers' (kinds "sc_*", lane sc-prep-1) operations off the public data path, tested
         # after every operation of the kinds this door always had (lane perf-fix-12a, perf-audit-11 A3), so those

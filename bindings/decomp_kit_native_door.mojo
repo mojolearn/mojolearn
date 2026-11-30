@@ -15,7 +15,7 @@ from bindings.decomp_device_route_door import (
     decomp_route_table_hit, decomp_route_keep_table, decomp_route_resolve_device, decomp_route_on_cpu_image,
     decomp_device_admit, decomp_route_clear, decomp_route_mode,
 )
-from core.device_route import device_vendor_word
+from core.device_route import device_vendor_word, device_mode_word
 from core.resident_upload_count import RUC_DECOMP_KIT, resident_upload_note
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
@@ -213,6 +213,27 @@ def decomp_kit_device_operation(model: PythonObject, set_device: Bool, args: Pyt
         return PythonObject(None)
     var fields = py_fields(model)
     return PythonObject(decomp_entries_vendor(
+        decomp_entries_routed(model, fields, decomp_route_mode(fields, context), context)))
+
+
+def decomp_entries_numeric_mode(entries: PythonObject) raises -> String:
+    """`numeric_mode_used` of a kit estimator (lane mode-readback-2): the tier
+    word (`identical` or `fast`) of the image its entries table names (the
+    compiled tier in its published table key, the image's own
+    `x_decomp_numeric_mode`)."""
+    var key = py_get(entries, "x_decomp_native_key")
+    if key is None:
+        raise Error("ImportError: mojolearn: the x_decomp binding publishes no native entry table")
+    return device_mode_word(Int(py=key[0]))
+
+
+def decomp_kit_numeric_mode_used(model: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`numeric_mode_used()` of a kit estimator (lane mode-readback-2): the
+    tier of the image the estimator's route names, selected exactly as
+    `vendor_used` selects it (`decomp_kit_device_operation`). A metadata
+    operation, in no loop."""
+    var fields = py_fields(model)
+    return PythonObject(decomp_entries_numeric_mode(
         decomp_entries_routed(model, fields, decomp_route_mode(fields, context), context)))
 
 

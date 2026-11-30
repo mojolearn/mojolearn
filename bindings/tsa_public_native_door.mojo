@@ -21,7 +21,7 @@ from bindings.classical_arrays_door import classical_input, classical_address, c
 from bindings.classical_attributes_door import classical_connect_numpy
 from core.admitted_input_nd import admitted_cast_nd_f32
 from bindings.native_array_storage_door import native_scratch_bytes, native_scratch_address
-from bindings.tsa_hw_native_door import tsa_array, hw_fit, hw_predict, hw_score, hw_vendor_used, hw_initialize, hw_forecast, hw_component, hw_save
+from bindings.tsa_hw_native_door import tsa_array, hw_fit, hw_predict, hw_score, hw_vendor_used, hw_numeric_mode_used, hw_initialize, hw_forecast, hw_component, hw_save
 from bindings.tsa_admission_door import tsa_scalar, tsa_truth
 from bindings.admitted_input_unpack import admit_view, AdmittedTypedPin
 from bindings.admitted_input_run import admitted_view_kind
@@ -34,7 +34,8 @@ from providers.python.autoarima_lifecycle_pyapi_door import autoarima_initialize
 from providers.python.autoarima_search_pyapi_door import autoarima_search
 from bindings.tsa_keys_unpack import (tsa_keys, TSA_OPN_ARIMA_FIT, TSA_OPN_ARIMA_FORECAST, TSA_OPN_ARIMA_INITIALIZE, TSA_OPN_ARIMA_PARAMETER, TSA_OPN_ARIMA_PREDICT, TSA_OPN_ARIMA_REPR, TSA_OPN_AUTOARIMA_FIT, TSA_OPN_AUTOARIMA_FORECAST,
     TSA_OPN_AUTOARIMA_INITIALIZE, TSA_OPN_AUTOARIMA_PREDICT, TSA_OPN_AUTOARIMA_SEARCH, TSA_OPN_HW_ATTRIBUTE, TSA_OPN_HW_COMPONENT, TSA_OPN_HW_FIT, TSA_OPN_HW_FORECAST,
-    TSA_OPN_HW_INITIALIZE, TSA_OPN_HW_PREDICT, TSA_OPN_HW_SAVE, TSA_OPN_HW_SCORE, TSA_OPN_HW_VENDOR_USED, TSA_OPN_KPSS_TEST, TSA_OPN_SELECT_D)
+    TSA_OPN_HW_INITIALIZE, TSA_OPN_HW_PREDICT, TSA_OPN_HW_SAVE, TSA_OPN_HW_SCORE, TSA_OPN_HW_VENDOR_USED, TSA_OPN_KPSS_TEST, TSA_OPN_SELECT_D,
+    TSA_OPN_HW_NUMERIC_MODE_USED)
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
 
@@ -360,6 +361,9 @@ def tsa_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
             # NotFittedError, as the former `_mode` predict guard raised it
             classical_require_fitted(call[0], False, "predict", context)
             return autoarima_predict_native(call[0], call[2], context).steal_data()
+        if operation == TSA_OPN_HW_NUMERIC_MODE_USED:
+            # lane mode-readback-2: after every older code, so no older call pays this test
+            return hw_numeric_mode_used(call[0], context).steal_data()
         raise Error("RuntimeError: unknown tsa operation " + String(py=call[1]))
     except error:
         var text = String(error)

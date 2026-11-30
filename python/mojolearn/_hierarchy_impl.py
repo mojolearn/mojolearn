@@ -258,6 +258,17 @@ class AgglomerativeClustering(ParamsMixin):
         """
         return _NATIVE(self, "family_cfb_agglo_vendor_used", (), _NATIVE_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _NATIVE(self, "family_cfb_agglo_numeric_mode_used", (), _NATIVE_CONTEXT)
+
     @native_method
     def fit(self, X, y=None):
         """Build the merge tree of `X` and cut it into clusters.

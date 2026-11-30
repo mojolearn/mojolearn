@@ -101,6 +101,17 @@ class CNNClassifier(_Layer, _CheckMixin):
         """
         return _XCNN(self, "cnnclf_vendor_used", (), _XCNN_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this classifier runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            classifier uses, not from the argument it was given.
+        """
+        return _XCNN(self, "cnnclf_numeric_mode_used", (), _XCNN_CONTEXT)
+
 
 # glue: this class's row of the device="cpu" answer (`_device_table.answer`),
 # once at import, into the owner's one table (lane py-algo-b3).

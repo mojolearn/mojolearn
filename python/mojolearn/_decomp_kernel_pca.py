@@ -145,6 +145,17 @@ class KernelPCA(_XNeighbors):
         """
         return _KPCA_CALL(self, "vendor_used", (), _KPCA_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _KPCA_CALL(self, "numeric_mode_used", (), _KPCA_CONTEXT)
+
     def fit_transform(self, X, y=None, **params):
         """Fit the model and return the projection of the training data.
 

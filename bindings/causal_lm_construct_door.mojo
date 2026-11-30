@@ -24,7 +24,7 @@ from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.neural_block_admission_door import admit_block_f32, BLOCK_OPERATION, neural_array_snapshot, neural_array_slots, neural_record_fields, neural_native_scalar, neural_plain_value, neural_string_keys, neural_metadata_snapshot, neural_model_weights, neural_block_fields, neural_block_weight_names
 from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
 from core.native_descriptor_abi import MAMBA_STATE_ABI_NAME
-from core.device_route import DEVICE_INSTALL, device_code, device_name, device_installed
+from core.device_route import DEVICE_INSTALL, device_code, device_name, device_installed, device_mode_word
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_cached
 from core.hostptr import f32_ptr
 from transformer.causal_lm_construct_impl import causal_lm_gather_f32, causal_lm_check_finite
@@ -1300,6 +1300,19 @@ def causal_model_vendor_binding(mut mods: NativeModules, model: PythonObject) ra
     return vendor
 
 
+def causal_model_numeric_mode_binding(mut mods: NativeModules, model: PythonObject) raises -> PythonObject:
+    # lane mode-readback-2: `numeric_mode_used()`, the tier word the block
+    # image admitted at construction reported (`causal_lm_admit_binding`
+    # publishes it as `_native_numeric_mode`, the image's own
+    # `<prefix>_numeric_mode` code: 1 identical, 0 fast), beside the vendor
+    # word `causal_model_vendor_binding` reads. One stored word.
+    var fields = _causal_model_fields(mods, model)
+    var mode = py_get(fields, "_native_numeric_mode")
+    if mode is None:
+        raise Error("CausalLM: the model was not constructed")
+    return PythonObject(device_mode_word(Int(py=mode)))
+
+
 def causal_model_c[operation: Int](py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     var mods = NativeModules()
     var args = PythonObject(from_borrowed=args_ptr)
@@ -1315,6 +1328,9 @@ def causal_model_c[operation: Int](py_self: PyObjectPtr, args_ptr: PyObjectPtr) 
             result = causal_model_twin_binding(mods, args[0], args[1], args[2])
         elif operation == 5:
             result = causal_model_load_state_dict_binding(mods, args[0], args[1], args[2])
+        elif operation == 6:
+            # lane mode-readback-2: chosen at compile time (comptime if): no other entry pays it
+            result = causal_model_numeric_mode_binding(mods, args[0])
         else:
             result = causal_model_vendor_binding(mods, args[0])
         return result.steal_data()

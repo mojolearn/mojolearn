@@ -12,6 +12,7 @@ from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
 from bindings.mode_answer_door import answer_mode_object
 from core.mode_answer import MODE_FAMILY_PREP
+from core.device_route import device_mode_word
 from bindings.classical_arrays_door import classical_address, classical_dtype_str, classical_c_order, classical_c_bytes, classical_wrap_array, classical_is_array
 from bindings.admitted_input_unpack import admit_x
 from bindings.classical_validate_unpack import classical_view
@@ -103,27 +104,53 @@ def cls_vendor_used(model: PythonObject, context: PythonObject) raises -> Python
     of the estimator's device route, `scaler_route_context`) reports, for
     the mode the estimator was fitted in, else its `numeric_mode`, else the
     process mode; None for an image built before the read-back. Metadata,
-    in no loop."""
+    in no loop.
+
+    Lane mode-readback-2: the entries are those of the mode the estimator
+    was fitted in, else of the mode its next fit runs in
+    (`cls_requested_mode`: the ANSWERED `numeric_mode`, else the process
+    mode), shared with `cls_numeric_mode_used`. It read the raw
+    `numeric_mode` word: where the identical set answers `fast`, that named
+    entries the fit never ran on (on a CPU route, the refusal text), as the
+    scalers' read-back did before lane gs-fix-2."""
+    var text = prep_entry_text(_cls_readback_entries(model, context), "x_prep_vendor")
+    if text.byte_length() == 0:
+        return PythonObject(None)
+    return PythonObject(text)
+
+
+def cls_numeric_mode_used(model: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`numeric_mode_used()` of the naive Bayes and discriminant-analysis
+    classifiers (lane mode-readback-2): the tier word (`identical` or `fast`)
+    the x_prep image of `context` (the estimator's route context) reports
+    about itself, for the mode the estimator was fitted in, else the mode its
+    next fit runs in (`cls_requested_mode`: its answered `numeric_mode`, else
+    the process mode); None for an image built before the read-back.
+    Metadata, in no loop."""
+    var code = prep_entry_word(_cls_readback_entries(model, context), "x_prep_numeric_mode", -1)
+    if code < 0:
+        return PythonObject(None)
+    return PythonObject(device_mode_word(code))
+
+
+def _cls_readback_entries(model: PythonObject, context: PythonObject) raises -> PythonObject:
+    """The x_prep entries of `context` the two read-backs read: of the mode
+    the estimator was fitted in, else of the mode its next fit runs in
+    (`cls_requested_mode`). Metadata, in no loop."""
     var nk = prep_keys()
     var b = cls_builtins()
     var fields = py_fields(model)
     var mode = py_get(fields, "numeric_mode_")
     if mode is None:
-        mode = py_get(fields, nk[].k_numeric_mode)
-    if mode is None:
-        mode = cls_mode(context)
+        mode = cls_requested_mode(fields, context)
     if py_type(mode) is not b.str:
         raise Error("ValueError: numeric_mode must be fast, identical or None")
-    mode = py_call(py_call(mode.strip).lower)
     var entries = py_get(py_item(context, nk[].k_cls_bindings), mode)
     if entries is None:
         raise Error("ValueError: numeric_mode must be fast, identical or None")
     if py_type(entries) is b.str:
         raise Error("ImportError: " + String(entries))
-    var text = prep_entry_text(entries, "x_prep_vendor")
-    if text.byte_length() == 0:
-        return PythonObject(None)
-    return PythonObject(text)
+    return entries
 
 
 def cls_entry(mode: PythonObject, name: String, context: PythonObject) raises -> PythonObject:

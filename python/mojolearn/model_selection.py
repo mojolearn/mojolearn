@@ -1749,6 +1749,17 @@ class _BaseSearch:
         """
         return _NATIVE(self, "family_msel_search_vendor_used", (), _NATIVE_CONTEXT)
 
+    def numeric_mode_used(self):
+        """Return the numeric mode of the compiled binary ``best_estimator_`` answers with.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            best estimator uses, not from the argument it was given.
+        """
+        return _NATIVE(self, "family_msel_search_numeric_mode_used", (), _NATIVE_CONTEXT)
+
     @property
     def classes_(self):
         """The class labels of ``best_estimator_``."""

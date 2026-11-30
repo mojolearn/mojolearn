@@ -370,6 +370,17 @@ class CausalLM:
         """
         return _NATIVE.causal_model_vendor_used(self)
 
+    def numeric_mode_used(self):
+        """The numeric mode this model runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            model uses, not from the argument it was given.
+        """
+        return _NATIVE.causal_model_numeric_mode_used(self)
+
     def __repr__(self):
         return _NATIVE.causal_lm_repr(self)
 

@@ -53,6 +53,17 @@ class _PLS(_Base):
         """
         return _PLS_CALL(self, "vendor_used", (), _PLS_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _PLS_CALL(self, "numeric_mode_used", (), _PLS_CONTEXT)
+
     def __sklearn_tags__(self):
         # scikit-learn's _PLS tags: a projection model, not scored as a
         # regressor by its estimator checks (poor_score)

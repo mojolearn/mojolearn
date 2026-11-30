@@ -315,6 +315,7 @@ HOST_IMPORT_ALIASES = {'_mojolearn_tokenizer_host': ({'binding': '_mojolearn_run
                                               'causal_model_twin',
                                               'causal_model_vendor_used',
                                               'causal_model_load_state_dict',
+                                              'causal_model_numeric_mode_used',
                                               'causal_lm_allocate',
                                               'causal_lm_reset',
                                               'causal_lm_forward',

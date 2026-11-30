@@ -26,6 +26,8 @@ comptime DICT_OPN_SPCA_INVERSE = 13
 comptime DICT_OPN_SPARSE_ENCODE = 14
 comptime DICT_OPN_DEVICE_SET = 15
 comptime DICT_OPN_VENDOR_USED = 16
+# `numeric_mode_used` (lane mode-readback-2): the tier of the image the route names; the highest code.
+comptime DICT_OPN_NUMERIC_MODE_USED = 17
 
 
 struct DictKeys(Defaultable, Movable):
@@ -170,6 +172,7 @@ def _dict_keys_fill(nk: UnsafePointer[DictKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "sparse_encode", DICT_OPN_SPARSE_ENCODE)
     py_op_add(ops, "device_set", DICT_OPN_DEVICE_SET)
     py_op_add(ops, "vendor_used", DICT_OPN_VENDOR_USED)
+    py_op_add(ops, "numeric_mode_used", DICT_OPN_NUMERIC_MODE_USED)
     nk[].ops = ops
     nk[].ready = True
 

@@ -47,6 +47,11 @@ comptime CFB_OPN_FAMILY_CFB_DM_FIT_TRANSFORM = 22
 # manifold.diffusion_pseudotime, bindings/cfb_spectral_door.mojo `cfb_dpt_operation`, tested by
 # the owner after every range test (above all of them: no existing operation pays its compare).
 comptime CFB_OPN_FAMILY_CFB_DM_PSEUDOTIME = 23
+# `numeric_mode_used()` of AgglomerativeClustering and of SpectralClustering / SpectralEmbedding / DiffusionMap
+# (lane mode-readback-2): metadata, no input, no lifecycle step; tested last by the owner, after
+# DM_PSEUDOTIME (above every range: no existing operation pays its compares).
+comptime CFB_OPN_FAMILY_CFB_AGGLO_NUMERIC_MODE_USED = 24
+comptime CFB_OPN_FAMILY_CFB_SPECTRAL_NUMERIC_MODE_USED = 25
 
 def operation_names_cfb(mut names: List[String], mut leaves: List[Int]):
     """Straight-line appends, once per process."""
@@ -96,3 +101,7 @@ def operation_names_cfb(mut names: List[String], mut leaves: List[Int]):
     leaves.append(CFB_OPN_FAMILY_CFB_SPECTRAL_EMBEDDING)
     names.append("family_cfb_spectral_vendor_used")
     leaves.append(CFB_OPN_FAMILY_CFB_SPECTRAL_VENDOR_USED)
+    names.append("family_cfb_spectral_numeric_mode_used")
+    leaves.append(CFB_OPN_FAMILY_CFB_SPECTRAL_NUMERIC_MODE_USED)
+    names.append("family_cfb_agglo_numeric_mode_used")
+    leaves.append(CFB_OPN_FAMILY_CFB_AGGLO_NUMERIC_MODE_USED)

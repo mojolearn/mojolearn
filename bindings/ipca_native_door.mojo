@@ -24,7 +24,7 @@ from core.ipca_native_api import IPCAFitRequest, IPCAPartialRequest, IPCAPreviou
 from core.ipca_native_state import IPCAOutputRoom, ipca_output_shape
 from bindings.ipca_descriptor_boundary_door import (
     ipca_connection,
-    ipca_route_vendor,
+    ipca_route_vendor, ipca_route_numeric_mode,
     ipca_run_fit,
     ipca_run_partial,
     ipca_run_query,
@@ -320,6 +320,10 @@ def _ipca_dispatch(model: PythonObject, operation: String, args: PythonObject, c
         # the estimator's route dropped (its next operation reads the device once).
         decomp_device_admit(args[0], context)
         decomp_route_clear(model)
+    elif operation == "numeric_mode_used":
+        # lane mode-readback-2: the compiled tier of the image the route
+        # resolved; after every older operation
+        result = PythonObject(ipca_route_numeric_mode(model, py_fields(model), context))
     else:
         raise Error("unknown private IncrementalPCA operation")
     return result
