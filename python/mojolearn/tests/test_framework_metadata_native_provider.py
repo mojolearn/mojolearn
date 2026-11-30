@@ -16,7 +16,6 @@ def test_framework_artifact_helpers_native_and_refresh_files(tmp_path, monkeypat
     assert audit_native_call(_shipped.directory).assert_native() == str(tmp_path)
     assert audit_native_call(_shipped.manifest).assert_native() == doc
     assert audit_native_call(_shipped.path, 'native').assert_native() == str(tmp_path / _shipped.FILES['native'])
-    assert audit_native_call(_shipped.series, '2.13.0+rocm7.2').assert_native() == '2.13'
     extra = {'model': '1,1,1', 'library': 'discard', 'opaque': object()}
     params = _shipped._NATIVE('parameters', (extra,), context)
     assert params['opaque'] is extra['opaque'] and params['library'] == str(tmp_path / _shipped.FILES['native'])

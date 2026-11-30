@@ -183,7 +183,7 @@ MODEL_SOURCE_LAZY_IMPORTS = {"mojolearn/models/_catalog.py": {"torch", "torchvis
 # mudata.
 # The medical image front-end (adapters/medimage.py) imports nibabel and pydicom the same way: inside
 # `_import_readers`, which refuses naming `mojolearn[medimage]`; NumPy through _optional_numpy.require_numpy.
-ADAPTER_LAZY_IMPORTS = {"mojolearn/adapters/torch.py": {"torch"}, "mojolearn/adapters/_torch_compile.py": {"torch"},
+ADAPTER_LAZY_IMPORTS = {"mojolearn/adapters/_torch_compile.py": {"torch"},
                         "mojolearn/adapters/max.py": {"max"}, "mojolearn/importers/_program.py": {"torch"},
                         "mojolearn/adapters/anndata.py": {"anndata", "pandas", "scipy"},
                         "mojolearn/adapters/mudata.py": {"mudata"},

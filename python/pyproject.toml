@@ -134,13 +134,15 @@ dependencies = []
 # initialization or adapters; verification uses it for fixtures and inspection.
 numpy = ["numpy>=1.26.4"]
 verify = ["numpy>=1.26.4"]
-# The framework adapters (mojolearn.adapters.torch, mojolearn.adapters.max)
-# ship in the GPU wheels; these extras install the framework release they
-# were built against (packaging/adapters/pins.json is the one source and
-# packaging/adapters/test_adapters.py holds this file to it). On AMD the
-# ROCm build of torch comes from PyTorch's own index.
-# ONNX export is explicit caller preparation; these extras also supply its tools.
-torch = ["torch>=2.13,<2.14", "onnx>=1.18", "onnxscript>=0.5"]
+# `torch`: mojolearn.import_model(path).run_torch reads PyTorch tensors through
+# their public metadata and links nothing against torch, so no C++ ABI pin: the
+# floor is the release it is tested with. ONNX export is explicit caller
+# preparation; this extra also supplies its tools. On AMD the ROCm build of
+# torch comes from PyTorch's own index.
+# `max`: the MAX adapter (mojolearn.adapters.max) ships in the GPU wheels; the
+# extra installs the MAX release it was built against (packaging/adapters/pins.json
+# is the one source and packaging/adapters/test_adapters.py holds this file to it).
+torch = ["torch>=2.13", "onnx>=1.18", "onnxscript>=0.5"]
 max = ["max==26.7.0"]
 # The AnnData front-end (mojolearn.adapters.anndata): Scanpy-named functions
 # over AnnData objects. It ships in every wheel and is pure Python glue; this

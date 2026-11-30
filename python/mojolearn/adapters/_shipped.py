@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Locate the framework adapter files this install ships, and read their manifest.
+"""Locate the MAX adapter files this install ships, and read their manifest.
 
 Glue only: paths and the build manifest's metadata. The adapter files sit in
 `_adapters/` beside the GPU set mojolearn selected (Linux: inside the vendor
@@ -16,7 +16,10 @@ SCHEMA = "mojolearn.adapters.v1"
 ABI = 1
 DIRECTORY = "_adapters"
 MANIFEST = "adapters.json"
-FILES = {"native": "libmojolearn_adapter.so", "torch": "mojolearn_torch.so", "max": "mojolearn_ops.mojoc"}
+# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1; the "torch" role
+# (mojolearn_torch.so) and series() went with it; code recoverable at 1c4c1c3b4b.
+# Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+FILES = {"native": "libmojolearn_adapter.so", "max": "mojolearn_ops.mojoc"}
 
 _CACHE = {}
 
@@ -32,13 +35,8 @@ def manifest():
 
 
 def path(role):
-    """The installed path of one adapter file: 'native', 'torch' or 'max'."""
+    """The installed path of one adapter file: 'native' or 'max'."""
     return _NATIVE("path", (role,), _CONTEXT)
-
-
-def series(version):
-    """'2.13' from '2.13.0+rocm7.2' (the Torch C++ ABI is per minor series)."""
-    return _NATIVE("series", (version,), _CONTEXT)
 
 
 def _connect():
