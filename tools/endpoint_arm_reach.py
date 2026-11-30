@@ -11,10 +11,14 @@ change code this endpoint executes. This tool adds the reach test, per endpoint 
   direct    a file the arm's patch changes is in the source map (`lane_select.lane_sources`) of one of the
             endpoint's lanes, and the arm names that lane on that side;
   class     the endpoint's lanes are all generic-mechanism lanes (`GENERIC_LANE_PREFIXES`: they walk the public
-            registry by name, so the static source map cannot see the classes they fit) and the arm names one of
-            them on that side AND reaches (directly) an answering endpoint of the same class (`ANSWER_OPS`: fit,
-            predict, transform ...) through that class's own lanes. The generic lane fits that class through the
-            same public calls, so the same fault runs;
+            registry by name, so the static source map cannot see the classes they fit), a row of
+            `tools/identity_lanes/generic_class_arms.tsv` (lane, class, side, arm, why) declares that the arm's fault
+            moves what that generic lane hashes for that class (a one-ulp fault moves fitted attributes and
+            continuous answers, rarely a classifier's labels: the row says which value moves), the arm names the
+            lane on that side, AND the arm reaches (directly or reviewed) an answering endpoint of the same class
+            (`ANSWER_OPS`: fit, predict, transform ...) through that class's own lanes. A generic lane digests a
+            whole group, so the sabotage gate cannot see one class miss: the declaration is the per-class claim,
+            and the class's own lane proves the fault runs in that class's code;
   reviewed  a row of `tools/identity_lanes/arm_reach_review.tsv` (arm, lane, side, symbol, evidence) states that
             the lane's public call reaches the patched symbol where the source map does not follow the route
             (a door dispatching by operation number, a host route chosen at run time). The row is checked, not
@@ -50,6 +54,8 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 REVIEW = ROOT / "tools" / "identity_lanes" / "arm_reach_review.tsv"
 REVIEW_FIELDS = ("arm", "lane", "side", "symbol", "evidence")
+GENERIC_CLASSES = ROOT / "tools" / "identity_lanes" / "generic_class_arms.tsv"
+GENERIC_CLASS_FIELDS = ("lane", "class", "side", "arm", "why")
 
 #: Lanes that walk the public registry by name (tools/identity_lanes/generic.py, checks_generic.py): the source map
 #: cannot name the classes they fit, so their reach is taken from the class's own lanes (the `class` rule).
@@ -184,6 +190,33 @@ def read_review(path, arms, patch_text, sides_of, root=None):
     return credit, stale
 
 
+def read_generic_classes(path, arms, sides_of):
+    """(lane, class, side) -> {arm: why} for the declarations that still hold, and the ones that do not."""
+    out, stale = defaultdict(dict), []
+    if not path.exists():
+        return out, stale
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        cols = line.split("\t")
+        if len(cols) != len(GENERIC_CLASS_FIELDS):
+            stale.append(f"{path.name}:{n}: {len(cols)} columns, expected {len(GENERIC_CLASS_FIELDS)}")
+            continue
+        row = dict(zip(GENERIC_CLASS_FIELDS, cols))
+        arm = arms.get(row["arm"])
+        if not row["lane"].startswith(GENERIC_LANE_PREFIXES):
+            stale.append(f"{path.name}:{n}: {row['lane']} is not a generic lane")
+        elif arm is None:
+            stale.append(f"{path.name}:{n}: arm {row['arm']} is not in the arm table")
+        elif row["lane"] not in arm["lanes"] or row["side"] not in sides_of(arm):
+            stale.append(f"{path.name}:{n}: arm {row['arm']} does not name {row['lane']} on the {row['side']} side")
+        elif not row["why"].strip():
+            stale.append(f"{path.name}:{n}: no why")
+        else:
+            out[(row["lane"], row["class"], row["side"])][row["arm"]] = row["why"]
+    return out, stale
+
+
 def public_state(row, exclude):
     names = [row.get("public") or ""] + list(row.get("aliases") or [])
     op = (row.get("op") or "").split(":", 1)[0]
@@ -254,6 +287,9 @@ def main():
             patch_text[name] = ""
         arm_files[name] = patch_files(patch_text[name]) or ["<patch missing>"]
     review, stale = read_review(root / REVIEW.relative_to(ROOT), arms, patch_text, coverage_sabotage.arm_sides, root)
+    declared, stale_classes = read_generic_classes(root / GENERIC_CLASSES.relative_to(ROOT), arms,
+                                                   coverage_sabotage.arm_sides)
+    stale += stale_classes
 
     by_lane_side = defaultdict(list)  # (lane, side) -> [arm]
     for name, arm in arms.items():
@@ -300,7 +336,8 @@ def main():
                     kind[a] = "reviewed" if not any(
                         f in lane_files.get(lane, ()) for lane in lanes if lane in arms[a]["lanes"]
                         for f in arm_files[a]) else "direct"
-                elif generic and a in class_reach[cls][side]:
+                elif generic and a in class_reach[cls][side] and any(
+                        a in declared.get((lane, cls.split(".", 1)[-1], side), {}) for lane in lanes):
                     reach.append(a)
                     kind[a] = "class"
             reached_arms.update(reach)
