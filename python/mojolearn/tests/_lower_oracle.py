@@ -167,7 +167,8 @@ SUPPORTED_OPS = (
 _DESC_INPUTS = {
     "Reshape": (1,), "Expand": (1,), "Squeeze": (1,), "Unsqueeze": (1,), "Slice": (1, 2, 3, 4),
     "Split": (1,), "ReduceSum": (1,), "ReduceMean": (1,), "ReduceMax": (1,), "ReduceMin": (1,),
-    "ReduceL2": (1,), "Pad": (1, 3), "ConstantOfShape": (0,), "Trilu": (1,), "Gather": (1,),
+    # Gather's indices are data (computed indices lower as one gather): autograd/import_lower.mojo _desc_inputs
+    "ReduceL2": (1,), "Pad": (1, 3), "ConstantOfShape": (0,), "Trilu": (1,),
     "Dropout": (1, 2), "Shape": (0,), "Size": (0,), "Range": (0, 1, 2), "CumSum": (1,),
 }
 
