@@ -22,12 +22,39 @@ _OP_INITIALIZE, _OP_FIT, _OP_PREDICT, _OP_SIMULATE = 0, 1, 2, 3
 _OP_READ_NMTRAN, _OP_FROM_NMTRAN, _OP_TO_NMTRAN = 4, 5, 6
 
 
+#: lane nlme-light-1 (2026-11-29): the family's unit bindings (nlme/unit_abi.mojo). The door runs them by one native
+#: call each; their module init publishes the unit's native entry, so they are loaded here, at import, never during a
+#: call. The GPU units serve the GPU door; the host units serve the host door and the GPU door's device='cpu' route
+#: (`_mojolearn_nlme_host` publishes the base host unit beside its own door).
+_GPU_UNITS = ("_mojolearn_nlme_three_laplace", "_mojolearn_nlme_ext", "_mojolearn_nlme_ext_laplace")
+_HOST_UNITS = ("_mojolearn_nlme_host", "_mojolearn_nlme_three_laplace_host", "_mojolearn_nlme_ext_host",
+               "_mojolearn_nlme_ext_laplace_host")
+
+
+def _load_units(_backend):
+    # glue: import-time loads of the fixed unit binding names, never user data or product execution. A unit that is
+    # not built leaves the package importable: a call that needs it raises the native table's "provider is not
+    # published" with the unit's table name.
+    if _backend._CPU_ONLY is None:
+        for name in _GPU_UNITS:  # glue: fixed module-import binding names
+            try:
+                _backend.binding(name, "identical")
+            except (ImportError, AttributeError, ValueError, RuntimeError, TypeError, OSError):
+                pass
+    for basename in _HOST_UNITS:  # glue: fixed module-import binding names
+        try:
+            _backend.load_host_module(basename)  # import-time: the host units' module init publishes their entries
+        except (ImportError, AttributeError, ValueError, RuntimeError, TypeError, OSError):
+            pass
+
+
 def _connect():
     # glue: import-time connection of the compiled owner, once; an install
     # without the binding keeps the package importable and the first call
     # raises the reason
     from types import BuiltinFunctionType
     from . import _backend
+    _load_units(_backend)
     try:
         entry = _backend.binding("_mojolearn_nlme", "identical").nlme_native_call
     except (ImportError, AttributeError, ValueError, RuntimeError, TypeError, OSError) as error:
