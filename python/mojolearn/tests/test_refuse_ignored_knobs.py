@@ -31,8 +31,10 @@ class RefuseIgnoredKnobs(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "bagging_temperature is read only by bootstrap_type='Bayesian'"):
                 GradientBoosting(bootstrap_type=bt, bagging_temperature=0.5, **kw)
         # unset is Bayesian under SymmetricTree (CatBoost's GPU default,
-        # lane/catboost-parity) and no sampling under the other policies
-        self.assertEqual(GradientBoosting(bagging_temperature=0.5).bootstrap_type, "Bayesian")
+        # lane/catboost-parity) and no sampling under the other policies: the
+        # temperature is accepted, and bootstrap_type is stored as given (None,
+        # resolved once per fit: audit-api cf448c1901, 2026-11-29)
+        self.assertIsNone(GradientBoosting(bagging_temperature=0.5).bootstrap_type)
         with self.assertRaisesRegex(ValueError, "bagging_temperature is read only by bootstrap_type='Bayesian'"):
             GradientBoosting(grow_policy="Depthwise", bagging_temperature=0.5)
 
