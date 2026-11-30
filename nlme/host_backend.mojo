@@ -7,7 +7,10 @@ nlme/diagnostics.mojo); every subject sum is the fixed pairwise tree of
 nlme/reduce.mojo, its chunks split across the cores. No device context."""
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
-from nlme.layout import MK, MQ, nlme_ws_stride, OUT_STRIDE, OUT_LO, DG_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE
+from nlme.layout import (
+    MK, MQ, nlme_ws_stride, OUT_STRIDE, OUT_LO, DG_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE, NLME_OBJ_BOTH,
+    NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE,
+)
 from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import Spec, spec_read, NF, NI
@@ -62,13 +65,6 @@ def host_column_sums(src: NF, rows: Int, stride: Int, cols: Int, lo_col: Int) ->
     for c in range(cols):  # driver-loop: over the columns
         res[c] = cur[c]
     return res^
-
-
-#: The objective variants a backend compiles (lane nlme-light-1): both, chosen per evaluation by the spec's method
-#: (the native checks' form), the FO / FOCE / FOCEI objective only, or the Laplace objective only.
-comptime NLME_OBJ_BOTH = -1
-comptime NLME_OBJ_PLAIN = 0
-comptime NLME_OBJ_LAPLACE = 1
 
 
 struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
