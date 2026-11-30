@@ -37,8 +37,8 @@ pip install "mojolearn[numpy]"    # NumPy-backed conveniences (ANN filtering, TS
 
 A plain `pip install mojolearn` is NumPy-free; APIs that need NumPy say so and name the install command.
 
-The `torch` and `max` extras install the framework for the optional
-[PyTorch and MAX adapters](user_guide/framework_adapters.md):
+The `torch` extra installs PyTorch for
+[`run_torch`](user_guide/framework_adapters.md):
 
 ```sh
 pip install "mojolearn[torch]"

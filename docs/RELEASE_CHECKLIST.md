@@ -85,25 +85,23 @@ requires `--rerun-reason <specific invalidation or failure>`; a new commit alone
 does not justify repeating completed checks. Existing binaries, identity cells
 and measurements remain reusable when their relevant inputs match.
 
-### Compile sub-units: runtime libraries, framework adapters, Apple pack bindings
+### Compile sub-units: runtime libraries, Apple pack bindings
 
-`compile-<vendor>/runtime`, `compile-cpu/runtime` (Linux CPU column),
-`compile-<vendor>/adapters/<arch>`, `compile-apple/adapters/apple` and the
+`compile-<vendor>/runtime`, `compile-cpu/runtime` (Linux CPU column) and the
 compile-apple bindings the Mac packer compiles itself are admitted from retained
 producers by `tools/release_compile_subunit_evidence.py`; nothing is rebuilt.
 
 - `linux-release-leg`: one retained Linux release leg, `LEGS/<vendor>-<arch>` beside
-  its `.provenance.json` and `.exit`. The hip/gfx942 leg gives `compile-amd/runtime`
-  and `compile-amd/adapters/gfx942`; the cuda/sm_89 (host) leg gives
-  `compile-nvidia/runtime`, `compile-cpu/runtime` and `compile-nvidia/adapters/sm_89`.
+  its `.provenance.json` and `.exit`. The hip/gfx942 leg gives `compile-amd/runtime`;
+  the cuda/sm_89 (host) leg gives `compile-nvidia/runtime` and `compile-cpu/runtime` (the adapters
+  sub-units went with the MAX operations, 2026-11-30).
   The PTX leg (sm_80) owns neither and is refused. Checked: the leg built the tested
   revision from a clean, overlay-free tree (every compiled-inventory byte), the
   launch record's runtime identity digest, the Mojo compiler executable and
   toolchain, the release flags, the portable math helper's source, every staged
-  `.libs` file, the adapter manifest, invocations (target, CPU, jobs, column),
-  MAX pin and source bytes, and every shipped adapter file.
+  `.libs` file.
 - `apple-pack`: a `tools/apple_retained_groups.py pack` directory with
-  `pack-proof.json`. It admits `compile-apple/adapters/apple` and every binding of
+  `pack-proof.json`. It admits every binding of
   a group the packer compiled in that run (host, and identical groups whose
   retained placement was refused): its bincache key must reproduce from the tested
   revision's tracked bytes, name the admitted checkout and Xcode toolchain and carry
@@ -1195,8 +1193,7 @@ rented). On the box, `python3 tools/gate_smoke_box.py <vendor> <version> <out> a
    and ours-only lines included);
 3. autograd: the autograd smoke entries;
 4. adapters: the gate also runs the installed-wheel framework adapter smoke on each vendor (`tools/adapter_gate.py`:
-   `run_torch` (the run-torch phase) and the MAX adapter the wheel ships, frameworks installed from the wheel's
-   extras in a fresh venv, every phase compared byte for byte with the Python API; only PASSED passes, NO_FRAMEWORK fails), on NVIDIA and AMD
+   `run_torch` (the run-torch phase) and the front-ends, installed from the wheel's extras in a fresh venv, every phase compared byte for byte with the Python API; only PASSED passes, NO_FRAMEWORK fails), on NVIDIA and AMD
    here and on the Mac in the `gate-apple` step (`--device mps`) before `publish-macos`; `MOJOLEARN_RELEASE_ADAPTERS=0`
    skips it with the adapters themselves;
 5. measure: one scored run per arm of every plan line, IDENTICAL, one seed, against the peers the plan names

@@ -337,9 +337,9 @@ with how much of the run was actually checked, as in `verified 44 of 332 cell
 parts (0 divergent, 0 owed, 288 refused, 0 n/a)`, so a run that mostly refused
 cannot be misread as a run that passed.
 
-## The Torch and MAX adapters
+## The PyTorch converter and the data-format front-ends
 
-The adapters are the same API in another format: `mojolearn.import_model(path).run_torch` and `mojolearn.adapters.max` call the compiled kernels the Python API calls, and compute nothing of their own. `verify` covers their arithmetic through the Python API lanes, so they have no lanes, table rows or fault arms of their own. What is checked for them is what is specific to them: the shipped files load and run from the installed wheel on each GPU, which the release gate runs on every vendor.
+The adapters are the same API in another format: `mojolearn.import_model(path).run_torch` and the AnnData, MuData and medical image front-ends call the compiled kernels the Python API calls, and compute nothing of their own. `verify` covers their arithmetic through the Python API lanes, so they have no lanes, table rows or fault arms of their own. What is checked for them is what is specific to them: they run from the installed wheel on each vendor, which the release gate runs. (The registered PyTorch operator and the MAX operations were removed on 2026-11-30.)
 
 ## Choose the verification cost and scope
 

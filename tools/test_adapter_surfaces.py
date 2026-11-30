@@ -20,33 +20,36 @@ def test_the_per_operation_surfaces_are_gone_from_the_docs():
     guide = (REPO / "docs-site/user_guide/framework_adapters.md").read_text()
     for name in ("mojolearn.operation", "mojolearn_matmul", "mojolearn_relu", "mojolearn_operation"):
         assert name not in guide, name
-    for name in ("run_torch", "mojolearn_train", "import_model"):
+    for name in ("run_torch", "import_model"):
         assert name in guide, name
+    for name in ("torch.ops.mojolearn.train", "mojolearn_train", "custom_extensions"):   # removed 2026-11-30
+        assert name not in guide, name
     assert "In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs." in guide
 
 
-def test_the_adapters_register_whole_model_entries_only():
-    # The per-operation surfaces were removed on 2026-10-24 (docs/TOMBSTONES.md) and must not come back:
-    # between per-op calls the framework would compute with its own bits.
-    max_ops = (REPO / "adapters/max_ops/__init__.mojo").read_text()
-    assert re.findall(r'@extensibility\.register\("(\w+)"\)', max_ops) == ["mojolearn_train", "mojolearn_train_resume"]
-    exports = re.findall(r"@export\s+def (\w+)", (REPO / "adapters/native/c_api.mojo").read_text())
-    assert exports == ["mojolearn_adapter_abi", "mojolearn_adapter_train"]
-    header = (REPO / "adapters/native/abi.h").read_text()
-    assert re.findall(r"^int64_t (\w+)\(", header, re.M) == ["mojolearn_adapter_abi", "mojolearn_adapter_train"]
-    for path in ("python/mojolearn/adapters/max.py",):
-        text = (REPO / path).read_text()
-        assert "ops.mojolearn.operation(" not in text and '"mojolearn_operation' not in text, path
+def test_the_registered_framework_operators_stay_removed():
+    # The per-operation surfaces were removed on 2026-10-24, torch.ops.mojolearn.train and the MAX operations
+    # mojolearn_train / _resume on 2026-11-30 (docs/TOMBSTONES.md): their sources, build and package stay gone and
+    # their modules refuse with the replacement.
+    for path in ("adapters/torch", "adapters/max_ops", "adapters/native", "packaging/adapters",
+                 "python/mojolearn/adapters/_shipped.py"):
+        assert not (REPO / path).exists(), path
+    for leaf, words in (("torch.py", ("Sequential", "run_torch")), ("max.py", ("Sequential", "Buffer.from_dlpack"))):
+        text = (REPO / "python/mojolearn/adapters" / leaf).read_text()
+        assert "raise ImportError(" in text and all(w in text for w in words), leaf
+        assert "load_library" not in text and "custom_extensions()" not in text, leaf
+    pyproject = (REPO / "python/pyproject.toml").read_text()
+    assert "\nmax = [" not in pyproject and '"_adapters/*"' not in pyproject
 
 
 def test_the_checkers_and_smoke_name_no_per_operation_tool():
     for path in ("tools/adapter_wheel_smoke.py", "tools/adapter_gate.py", "tools/release_wheel_smoke.sh",
-                 "tools/run_training_adapter_checks.sh", "tools/check_native_adapters.py",
-                 "packaging/adapters/build.sh"):
+                 "tools/check_native_adapters.py"):
         text = (REPO / path).read_text()
         for gone in ("check_max_native_adapters", "check_native_adapter_abi", "check_native_adapter_transport",
                      "check_max_adapter_fault", "adapter_payload", "ops.mojolearn.operation(",
-                     "mojolearn_operation0", "mojolearn_matmul"):
+                     "mojolearn_operation0", "mojolearn_matmul", "check_max_training_adapters",
+                     "check_native_training_adapters"):
             assert gone not in text, (path, gone)
 
 
@@ -69,9 +72,6 @@ def test_the_registered_torch_operator_stays_removed():
     module = (REPO / "python/mojolearn/adapters/torch.py").read_text()
     assert "raise ImportError(" in module and "Sequential" in module and "run_torch" in module
     assert "load_library" not in module
-    build = (REPO / "packaging/adapters/build.sh").read_text()
-    assert "adapters/torch/registration.cpp" not in build and "-ltorch" not in build and "TORCH_SO" not in build
-    assert "TORCH_LIBRARY(mojolearn" in build   # the guard that refuses its return
     assert not (REPO / "packaging/adapters/fetch_torch.py").exists()
     guide = (REPO / "docs-site/user_guide/framework_adapters.md").read_text()
     assert "torch.ops.mojolearn.train" not in guide
