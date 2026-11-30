@@ -1229,6 +1229,38 @@ def admit_typed(source: PythonObject, typestr: String, ndim: Int, name: String,
     return admitted_typed_c(input, hold^, typestr, name, context)
 
 
+def admit_bytes(source: PythonObject, name: String, context: PythonObject) raises -> AdmittedBuf:
+    """A 2-D C-contiguous array as its bytes ('<u1', rows x columns * item
+    size), borrowed with no conversion: for integer words no Array dtype
+    holds (uint64, int16) where only their bytes matter (the packed
+    fingerprints of bindings/fingerprint_input_unpack.mojo). A new entry:
+    no existing admission calls it."""
+    # smoke-fix-pharm (2026-11-30): uint64 fingerprint words were refused by `admitted_width` ("<u8 is not an
+    # Array dtype", L40S smoke of 1a2b017793) although the fingerprint functions document them
+    var hold = AdmittedTypedPin()
+    var v = admit_view(source, name, context, hold)
+    if len(v.shape) != 2:
+        raise Error("mojolearn: " + name + " must be 2-D, got " + String(len(v.shape)) + "-D shape "
+                    + shape_text(v.shape))
+    if v.count() == 0:
+        var shape = shape_text(v.shape)
+        raise Error("mojolearn: " + name + " is empty, shape " + shape + ": Found array with 0 sample(s) (shape="
+                    + shape + ") while a minimum of 1 is required.")
+    if not v.c_contig:
+        raise Error("TypeError: mojolearn: " + name + " holds " + String(v.itemsize) + "-byte integer words in a "
+                    "strided layout; pass them C-contiguous (numpy.ascontiguousarray) or as numpy.packbits bytes")
+    var b = v.copy()
+    var byte_shape: List[Int] = [v.shape[0], v.shape[1] * v.itemsize]
+    b.shape = byte_shape^
+    b.strides = List[Int]()
+    b.has_strides = False
+    b.itemsize = 1
+    b.fmt = String("B")
+    b.dtype = String("<u1")
+    b.is_array = False
+    return _typed_borrow_array(b, hold^, String("<u1"), context)
+
+
 def admit_view(source: PythonObject, name: String, context: PythonObject, mut hold: AdmittedTypedPin,
                admitted: Bool = False) raises -> TensorView:
     """One argument's capture at its own dtype, no conversion: the metadata

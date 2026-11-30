@@ -8,7 +8,7 @@ function door so the k-NN door imports only admission helpers it already
 holds, not the function door's graph imports."""
 from std.python import PythonObject
 from bindings.classical_arrays_door import classical_kind
-from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, classical_view
+from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admit_bytes, classical_view
 from neighbors.fp_run import fp_shape_check
 from x_neighbors.fp_cells import FP_MINMAX
 
@@ -68,6 +68,14 @@ def fp_input(source: PythonObject, metric: Int, caller: String, name: String,
                     "or boolean rows with one column per bit, got an array of kind '" + kind + "'")
     var item = Int(py=view.itemsize)
     var typestr = "<" + kind + String(item)
+    if typestr == "<u8" or typestr == "<i2":
+        # smoke-fix-pharm (2026-11-30): words no Array dtype holds (core/native_array_layout.mojo) are borrowed as
+        # their bytes, the same packed bits (the popcount reads bytes; the row width below is in bytes either way)
+        var raw = admit_bytes(view, name, context)
+        var rn = raw.shape[0]
+        var rb = raw.shape[1]
+        fp_shape_check(caller, rn, rb, name)
+        return FpInput(raw^, rn, rb, typestr)
     var words = admit_typed(view, typestr, 2, name, context)
     var n = words.shape[0]
     var nb = words.shape[1] * item
