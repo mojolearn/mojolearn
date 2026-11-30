@@ -30,7 +30,7 @@ POLICY_FILES = ("tools/release_publish_admission.py", "tools/release_evidence.py
                 "tools/release_requirement_dependencies.py", "tools/candidate_wheel_install.py",
                 "tools/gate_smoke_box.py", "tools/adapter_gate.py", "tools/autograd_smoke.py",
                 "tools/gate_autograd_artifacts.py", "tools/pypi_wheel_install.py",
-                "tools/release_gate_reuse.py", "tools/release_incremental_gate.py", "tools/native_adapter_composition.py",
+                "tools/release_gate_reuse.py", "tools/release_incremental_gate.py",
                 "tools/retained_release_composition.py", "tools/release_macos_assembly.py", "tools/release_repair_gate.py",
                 "tools/coverage_sabotage.py", "tools/identity_lanes/coverage_sabotage.tsv",
                 "x_neighbors/sabotage/coverage_precise_p2m_transpose_i.patch",
@@ -148,7 +148,7 @@ def wheel_identity(path, version, source, configuration):
             # Extras only forward to the core (packaging/linux/pack_wheel.py meta_project).
             extras = set(metadata.get_all("Provides-Extra", []))
             forwarded = {r for r in requires if "extra==" in r}
-            if (extras - {"numpy", "verify", "torch", "max", "anndata", "medimage"}
+            if (extras - {"numpy", "verify", "torch", "anndata", "medimage"}
                     or forwarded != {f'mojolearn-core[{x}]=={version};extra=="{x}"' for x in extras}):
                 raise ValueError("file-free mojolearn extras must forward exactly to mojolearn-core at this version")
     found = sha256(path)

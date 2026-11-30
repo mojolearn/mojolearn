@@ -503,31 +503,38 @@ class AdaptersStep(unittest.TestCase):
         self.assertIn("rocm", amd[1])
         self.assertEqual(amd[2:], ["--extra-index-url", smoke.PYPI_SIMPLE])
 
+    def test_the_torch_extra_is_run_torch_only(self):
+        # torch.ops.mojolearn.train was removed (2026-11-30): the torch extra has no adapter module and runs on every
+        # side (run_torch needs no shipped adapter file); the removed module refuses by name in the import step
+        spec = smoke.ADAPTER_EXTRAS["torch"]
+        self.assertEqual(spec["modules"], ())
+        self.assertNotIn("max", smoke.ADAPTER_EXTRAS)   # the MAX operations were removed (2026-11-30)
+        self.assertIn("removed", smoke.IMPORT_ENVIRONMENT["mojolearn.adapters.max"][0])
+        self.assertNotIn("test_framework_version_metadata.py", spec["tests"])
+        self.assertIn("removed", smoke.IMPORT_ENVIRONMENT["mojolearn.adapters.torch"][0])
+
     def test_sides(self):
         self.assertEqual(smoke.adapter_sides(False), [("cpu", {})])
         self.assertEqual(smoke.adapter_sides(True), [("gpu", {}), ("cpu", {"MOJOLEARN_VENDOR": "cpu"})])
 
     def run_code(self, code):
-        # a stand-in `mojolearn` package whose adapter refuses like the product's CPU process
+        # a stand-in `mojolearn` package with a module that refuses and one that imports
         with tempfile.TemporaryDirectory() as td:
             pkg = Path(td) / "mojolearn"
             (pkg / "adapters").mkdir(parents=True)
             (pkg / "__init__.py").write_text("__version__ = '0'\ndef vendor():\n    return 'cpu'\n")
             (pkg / "adapters" / "__init__.py").write_text("")
-            (pkg / "adapters" / "torch.py").write_text(
-                f"raise ImportError('mojolearn: {smoke.CPU_ADAPTER_REFUSAL}, and this install selected no GPU set')\n")
             (pkg / "adapters" / "other.py").write_text("raise ImportError('mojolearn.adapters.other needs X.')\n")
             (pkg / "adapters" / "fine.py").write_text("")
             return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60,
                                   cwd=td).returncode
 
-    def test_cpu_import_expects_the_documented_refusal(self):
-        self.assertEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.torch", "cpu", True)), 0)
-        self.assertNotEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.other", "cpu", True)), 0)
-        self.assertNotEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.fine", "cpu", True)), 0)
-        self.assertEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.fine", "cpu", False)), 0)
+    def test_every_module_imports_on_every_side(self):
+        # no module refuses by design on the CPU any more (the GPU-only framework adapters were removed, 2026-11-30)
+        self.assertNotEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.other", "cpu")), 0)
+        self.assertEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.fine", "cpu")), 0)
         # the GPU side of a GPU install must run on a GPU vendor (the stand-in answers cpu)
-        self.assertNotEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.fine", "gpu", False)), 0)
+        self.assertNotEqual(self.run_code(smoke.adapter_import_code("mojolearn.adapters.fine", "gpu")), 0)
 
     def test_a_skip_for_the_extras_own_package_fails(self):
         with tempfile.TemporaryDirectory() as td:

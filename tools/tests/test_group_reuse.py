@@ -309,8 +309,8 @@ class Wiring(unittest.TestCase):
         self.assertLess(names.index("Host groups from the owner leg's run"), names.index("Assemble the set"))
         self.assertEqual(wf["jobs"]["assemble"]["permissions"], {"contents": "read", "actions": "read"})
         box = (ROOT / "tools/gha_release_box.sh").read_text()
-        self.assertIn('[[ "$MODE" = shard ]] && export MOJOLEARN_RELEASE_ADAPTERS=0', box)
-        self.assertIn("MOJOLEARN_RELEASE_", bincache.NON_BUILD_PREFIXES)     # so no group key moves
+        # the shard-only adapter switch went with the framework adapters (2026-11-30)
+        self.assertNotIn("MOJOLEARN_RELEASE_ADAPTERS", box)
 
     def test_run_refuses_host_sharing_on_the_owner_or_without_prediction(self):
         import release_github_build as G

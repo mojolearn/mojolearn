@@ -7,11 +7,13 @@ coverage IDs a requirement owes come from tools/release_requirements.json (the
 adapters-* rows); each needs its own complete checker record. The IDs this
 module can count:
 
-  torch-inference    torch-compile phase:  torch-compile/adapter-results.json
-  torch-training     torch-training phase: torch-training/training-results.json
-  max-train          max-training phase:   max-training/max-training-results.json
-  max-train-resume   the same MAX record's ``<case>: resume exact`` checks
+  torch-inference    run-torch phase:      run-torch/adapter-results.json (import_model(...).run_torch)
 
+Older receipts stay readable and are counted on their own phases: one written before the torch operator was
+removed names torch-compile, torch-training and max-training (LEGACY_RESULTS), one written before the MAX
+operations were removed names run-torch and max-training (MAX_ERA_RESULTS); their max-training records count
+max-train and max-train-resume (``<case>: resume exact``), and torch-training counts torch-training (both
+removed 2026-11-30, docs/TOMBSTONES.md).
 The gate's own adapter judgment, every phase exit code, framework state, the
 installed wheel hashes and the checker records must all agree. The counts are
 the checker's actual check records, not a fixed phase count.
@@ -40,9 +42,12 @@ def catalog_coverage(catalog=CATALOG):
 
 
 COVERAGE = catalog_coverage()
-RESULTS = {"torch-compile": "torch-compile/adapter-results.json",
-           "torch-training": "torch-training/training-results.json",
-           "max-training": "max-training/max-training-results.json"}
+RESULTS = {"run-torch": "run-torch/adapter-results.json"}
+MAX_ERA_RESULTS = {"run-torch": "run-torch/adapter-results.json",
+                   "max-training": "max-training/max-training-results.json"}
+LEGACY_RESULTS = {"torch-compile": "torch-compile/adapter-results.json",
+                  "torch-training": "torch-training/training-results.json",
+                  "max-training": "max-training/max-training-results.json"}
 RESUME = ": resume exact"
 HEX40 = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -64,13 +69,18 @@ def _smoke(directory, vendor, version):
     status, ok, why = adapter_gate.judge(smoke)
     require(ok and status == "PASSED", "adapter smoke did not pass: " + why)
     require(smoke.get("device") == adapter_gate.DEVICE[vendor] and smoke.get("problems") == []
-            and smoke.get("frameworks") == {"torch": "ran", "max": "ran"},
-            "adapter smoke did not run both frameworks on the vendor device")
+            and smoke.get("frameworks") == (
+                {"torch": "ran"} if adapter_gate.receipt_phases(smoke) == adapter_gate.PHASES
+                else {"torch": "ran", "max": "ran"}),
+            "adapter smoke did not run every framework on the vendor device")
     installed = smoke.get("installed_after_install") or smoke.get("installed") or {}
     versions = {installed.get(name) for name in ("mojolearn", "mojolearn-core") if installed.get(name)}
     require(versions == {version}, "adapter smoke installed another mojolearn version")
     refs, records, phases = [smoke_ref], {}, {}
-    for phase, relative in RESULTS.items():
+    wanted = adapter_gate.receipt_phases(smoke)
+    legacy = wanted == adapter_gate.LEGACY_PHASES
+    results = LEGACY_RESULTS if legacy else MAX_ERA_RESULTS if wanted == adapter_gate.MAX_ERA_PHASES else RESULTS
+    for phase, relative in results.items():
         record = smoke["phases"].get(phase) or {}
         require(type(record.get("exit")) is int and record["exit"] == 0 and record.get("timed_out") is not True,
                 "adapter phase did not complete: " + phase)
@@ -78,7 +88,7 @@ def _smoke(directory, vendor, version):
         result_ref = reference(directory / relative)
         result = checked(result_ref)
         checks = result.get("checks")
-        # tools/check_native_adapters.py (torch-compile) records {"name", "passed"} objects;
+        # tools/check_native_adapters.py (run-torch; torch-compile before 2026-11-30) records {"name", "passed"} objects;
         # the training checkers record names. Every object check must have passed.
         if isinstance(checks, list) and checks and all(isinstance(c, dict) for c in checks):
             require(all(c.get("passed") is True for c in checks), "adapter check failed: " + phase)
@@ -89,16 +99,20 @@ def _smoke(directory, vendor, version):
         refs += [log, result_ref]
         records[phase] = checks
         phases[phase] = record
-    resume = [c for c in records["max-training"] if c.endswith(RESUME)]
-    counts = {"torch-inference": len(records["torch-compile"]), "torch-training": len(records["torch-training"]),
-              "max-train": len(records["max-training"]) - len(resume), "max-train-resume": len(resume)}
+    counts = {"torch-inference": len(records["torch-compile" if legacy else "run-torch"])}
+    smoke_max = True
+    if "max-training" in records:
+        resume = [c for c in records["max-training"] if c.endswith(RESUME)]
+        counts.update({"max-train": len(records["max-training"]) - len(resume), "max-train-resume": len(resume)})
+        smoke_max = all(c.startswith(("analytic_sgd:", "python_api:")) for c in records["max-training"])
+    if legacy:
+        counts["torch-training"] = len(records["torch-training"])
     # tools/adapter_wheel_smoke.py runs the MAX checker with --smoke: only analytic_sgd and the
     # python_api case, which have no resume step, so a smoke record owes no resume check.
     # Any other MAX case present means the full cases ran, and then resume is required.
-    smoke_max = all(c.startswith(("analytic_sgd:", "python_api:")) for c in records["max-training"])
     owed = [name for name, count in counts.items() if count == 0 and not (smoke_max and name == "max-train-resume")]
     require(not owed, "an adapter coverage ID has no actual check record: " + ", ".join(owed))
-    if smoke_max and counts["max-train-resume"] == 0:
+    if smoke_max and counts.get("max-train-resume") == 0:
         del counts["max-train-resume"]  # not part of the smoke's coverage, never reported as a zero
     return dict(smoke=smoke_ref, phases=phases, counts=counts, evidence=refs)
 
@@ -122,14 +136,15 @@ def _gate_facts(root, producer):
     record = gate.get("adapters") or {}
     require(gate.get("adapters_enabled") is True and record.get("ok") is True and record.get("status") == "PASSED"
             and type(record.get("rc")) is int and record["rc"] == 0
-            and record.get("phases") == {phase: 0 for phase in adapter_gate.PHASES}
+            and record.get("phases") in tuple({phase: 0 for phase in p} for p in (
+                adapter_gate.PHASES, adapter_gate.MAX_ERA_PHASES, adapter_gate.LEGACY_PHASES))
             and type(gate.get("adapters_finished")) in (int, float) and gate["adapters_finished"] > 0,
             "gate adapter stage did not pass every installed-wheel phase")
     require(Path(str(record.get("report", ""))).parts[-2:] == ("adapter-smoke", adapter_gate.RECEIPT),
             "gate adapter record names another receipt")
     smoke = _smoke(directory / "adapter-smoke", vendor, version)
     require(record.get("phase_records", {}) and all(record["phase_records"].get(p) == smoke["phases"][p]
-                                                    for p in adapter_gate.PHASES),
+                                                    for p in record["phases"]),
             "gate adapter record differs from the retained smoke receipt")
     return dict(producer="gate-adapters", source_root=str(Path(root).resolve()), source_revision=revision,
                 vendor=vendor, version=version, gate=gate_ref, wheels=dict(identity["wheels"]),
@@ -191,8 +206,8 @@ def _check(requirement_id, wanted, facts, unit):
             "installed adapter wheels differ from the requirement artifacts")
     if "release_modes" in facts:
         require(configuration.get("release_modes") == facts["release_modes"], "release modes differ")
-    # The requirement's coverage IDs are the three the release adapter smoke exercises (torch-inference,
-    # torch-training, max-train). max-train-resume belongs to the full MAX campaign (tools/adapter_wheel_smoke.py
+    # The requirement's coverage ID is the one the release adapter smoke exercises (torch-inference;
+    # torch-training and max-train went with torch.ops.mojolearn.train and the MAX operations on 2026-11-30). max-train-resume belongs to the full MAX campaign (tools/adapter_wheel_smoke.py
     # --smoke runs no resume step) and is not a publication prerequisite (AGENTS.md, 2026-10-25); 0.8.64's
     # catalog still listed it and the admission crashed on the smoke's counts.
     owed = [name for name in wanted["coverage"] if name not in facts["counts"]]

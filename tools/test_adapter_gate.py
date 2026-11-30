@@ -14,12 +14,12 @@ import gate_smoke_box as G  # noqa: E402
 import release  # noqa: E402
 RG = release.release_gate_module()
 
-PHASES_OK = {p: {"exit": 0} for p in ("install-torch", "install-max") + AG.PHASES}
+PHASES_OK = {p: {"exit": 0} for p in ("install-torch",) + AG.PHASES}
 
 
 def receipt(status, phases=None, problems=()):
     return {"status": status, "phases": PHASES_OK if phases is None else phases, "problems": list(problems),
-            "frameworks": {"torch": "ran", "max": "ran"} if status == "PASSED" else {}}
+            "frameworks": {"torch": "ran"} if status == "PASSED" else {}}
 
 
 def fake_launch(status, calls, phases=None, venv_rc=0):
@@ -36,17 +36,23 @@ def fake_launch(status, calls, phases=None, venv_rc=0):
 
 
 # ------------------------------------------------------------------ commands
-@pytest.mark.parametrize("vendor,device", [("nvidia", "cuda:0"), ("amd", "cuda:0"), ("apple", "mps")])
+@pytest.mark.parametrize("vendor,device", [("nvidia", "cuda:0"), ("amd", "cuda:0"), ("apple", "mps"), ("cpu", "cpu")])
 def test_smoke_command_per_vendor(tmp_path, vendor, device):
     cmd = AG.smoke_command(vendor, tmp_path / "venv", tmp_path / "out", runner_python="/py")
     assert cmd[0] == "/py" and cmd[1].endswith("tools/adapter_wheel_smoke.py")
     assert cmd[cmd.index("--python") + 1] == str(tmp_path / "venv" / "bin" / "python")
     assert cmd[cmd.index("--device") + 1] == device
-    # the frameworks and the front-ends (lane adapter-smoke-1), each installed from its extra and required
-    assert cmd[cmd.index("--install") + 1] == "torch,max,anndata,medimage"
-    assert cmd[cmd.index("--require") + 1] == "torch,max,anndata,mudata,medimage"
+    # torch (run_torch) and the front-ends (lane adapter-smoke-1), each installed from its extra and required; max
+    # went with the MAX operations (2026-11-30)
+    assert cmd[cmd.index("--install") + 1] == "torch,anndata,medimage"
+    assert cmd[cmd.index("--require") + 1] == "torch,anndata,mudata,medimage"
     assert cmd[cmd.index("--out") + 1] == str(tmp_path / "out")
     assert cmd[cmd.index("--install-seconds") + 1] == "2400" and cmd[cmd.index("--seconds") + 1] == "900"
+    # torch installs from the ROCm index on AMD and the CPU index on the CPU route (it came from the removed
+    # registration's adapters.json before)
+    assert ("--torch-index" in cmd) == (vendor in ("amd", "cpu"))
+    if vendor in ("amd", "cpu"):
+        assert {"amd": "rocm", "cpu": "/whl/cpu"}[vendor] in cmd[cmd.index("--torch-index") + 1]
 
 
 def test_smoke_command_refuses_an_unknown_vendor(tmp_path):
@@ -69,19 +75,34 @@ def test_judge_passes_only_passed_with_every_phase(tmp_path):
     status, ok, why = AG.judge(receipt("FAILED", problems=["torch adapter check failed (exit 1)"]))
     assert not ok and "torch adapter check failed" in why
     partial = dict(PHASES_OK)
-    partial.pop("max-training")
+    partial.pop("run-torch")
     status, ok, why = AG.judge(receipt("PASSED", phases=partial))
-    assert not ok and "max-training" in why
+    assert not ok and "run-torch" in why
     assert AG.judge(tmp_path / "missing.json")[:2] == ("NO_RECEIPT", False)
 
 
 def test_the_gate_phases_are_whole_model_only():
-    # Andrew, 2026-10-24: no per-operation phase (the per-op surfaces were removed)
-    assert AG.PHASES == ("torch-compile", "torch-training", "max-training")
-    old = dict(PHASES_OK, torch={"exit": 0}, max={"exit": 0})
-    old.pop("torch-compile")
+    # Andrew, 2026-10-24: no per-operation phase (the per-op surfaces were removed); 2026-11-30: no torch-training
+    # phase (torch.ops.mojolearn.train was removed), the run_torch phase is named run-torch, and no max-training
+    # phase (the MAX operations were removed)
+    assert AG.PHASES == ("run-torch",)
+    old = dict(PHASES_OK, torch={"exit": 0})
+    old.pop("run-torch")
     status, ok, why = AG.judge(receipt("PASSED", phases=old))
-    assert not ok and "torch-compile" in why
+    assert not ok and "run-torch" in why
+
+
+def test_a_receipt_from_before_the_retirement_stays_readable():
+    legacy = {p: {"exit": 0} for p in ("install-torch", "install-max") + AG.LEGACY_PHASES}
+    assert AG.receipt_phases(receipt("PASSED", phases=legacy)) == AG.LEGACY_PHASES
+    assert AG.judge(receipt("PASSED", phases=legacy))[1]
+    legacy["torch-training"] = {"exit": 1}
+    status, ok, why = AG.judge(receipt("PASSED", phases=legacy))
+    assert not ok and "torch-training" in why
+    max_era = {p: {"exit": 0} for p in ("install-torch", "install-max") + AG.MAX_ERA_PHASES}
+    assert AG.receipt_phases(receipt("PASSED", phases=max_era)) == AG.MAX_ERA_PHASES
+    max_era["max-training"] = {"exit": 1}
+    assert not AG.judge(receipt("PASSED", phases=max_era))[1]
 
 
 def test_enabled_follows_the_release_switch():
@@ -288,17 +309,10 @@ def test_publish_macos_needs_a_passed_apple_adapter_smoke(tmp_path, monkeypatch)
         r.step_publish_macos()   # no adapter smoke at all, recorded neither as passed nor as a SOFT failure
 
 
-def test_cpu_column_records_the_adapter_refusal_as_its_expected_outcome():
-    why = ("FAILED: the installed wheel carries no usable framework adapters: ImportError: mojolearn: the framework "
-           "adapters run on a GPU, and this install selected no GPU set (mojolearn: MOJOLEARN_VENDOR=cpu; ...)")
-    rec = AG.cpu_refusal({"vendor": "cpu", "status": "FAILED", "ok": False, "why": why})
-    assert (rec["status"], rec["ok"], rec["refused_why"]) == ("refused-by-design", True, why)
-    other = {"vendor": "cpu", "status": "FAILED", "ok": False, "why": "FAILED: torch-compile exit 1"}
-    assert AG.cpu_refusal(other) is other
-    gpu = {"vendor": "nvidia", "status": "FAILED", "ok": False, "why": why}
-    assert AG.cpu_refusal(gpu) is gpu
-    venv = {"vendor": "cpu", "status": "VENV_FAILED", "ok": False, "why": "adapter venv setup failed (exit 1)"}
-    assert AG.cpu_refusal(venv)["ok"] is False
+def test_the_cpu_column_runs_the_smoke_like_every_vendor():
+    # the CPU-only install refused the shipped framework adapters by design until they were removed (2026-11-30):
+    # the CPU route now runs run_torch on CPU tensors and the front-ends, judged like any vendor
+    assert not hasattr(AG, "cpu_refusal") and AG.DEVICE["cpu"] == "cpu"
 
 
 def _torch_venv(tmp_path):

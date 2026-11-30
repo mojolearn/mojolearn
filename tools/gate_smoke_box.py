@@ -117,7 +117,7 @@ def light_verdict(state):
     if state.get("adapters_enabled", True) and (adapters.get("ok") is not True
             or adapters.get("status") != "PASSED" or adapters.get("rc") != 0
             or adapters.get("phases") != {name: 0 for name in AG.PHASES}):
-        why.append("installed adapters did not complete all three phases")
+        why.append("installed adapters did not complete every phase")
     budget = state.get("budget") or {}
     if (budget.get("scope") != "all" or budget.get("limit_seconds") != P.LIGHT_BUDGET_SECONDS or budget.get("timed_out") is not False
             or not P.finite_seconds(budget.get("elapsed_seconds"), P.LIGHT_BUDGET_SECONDS)
@@ -282,8 +282,11 @@ class Gate:
             raise RuntimeError("installed framework manifest probe failed")
         facts = json.loads(probe_log.read_text().splitlines()[-1])
         try:
-            installs = AW.install_commands(python, facts.get("adapters") or {}, ["torch"], facts.get("extras"),
-                                           test_deps=TORCH_TEST_DEPENDENCIES)
+            import adapter_gate as AG
+            # the vendor's torch index (ROCm on AMD): it came from the removed Torch registration's adapters.json
+            installs = AW.install_commands(python, ["torch"], facts.get("extras"),
+                                           test_deps=TORCH_TEST_DEPENDENCIES,
+                                           torch_index=AG.TORCH_INDEX.get(self.vendor))
         except ValueError as exc:
             raise RuntimeError("installed wheel cannot install its Torch extra: %s" % exc)
         if self.launch_light(installs["install-torch"], self.out / "logs/install.log"):
@@ -524,7 +527,7 @@ def main(argv):
     parser.add_argument('--source-commit')
     parser.add_argument('--autograd-manifest')
     parser.add_argument('--no-adapters', action='store_true',
-                        help='record the adapter stage as disabled (MOJOLEARN_RELEASE_ADAPTERS=0: no adapters ship)')
+                        help='record the adapter stage as disabled (MOJOLEARN_RELEASE_ADAPTERS=0: the adapter smoke is off)')
     parser.add_argument('--no-identity-lanes', action='store_true',
                         help='release.py --identity-on-wheels: the correctness stage drops its identity-lane jobs '
                              '(the one column record of the same wheels ran them)')

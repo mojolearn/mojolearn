@@ -146,8 +146,6 @@ test_forest_inference_engine.py	0	ok	5.9	1629	logs/test_forest_inference_engine.
 test_forest_list_label_admission_cost.py	5	ok	1.3	141	logs/test_forest_list_label_admission_cost.py.log
 test_forest_protocol.py	0	ok	8.4	1734	logs/test_forest_protocol.py.log
 test_fowlkes_mallows_score.py	0	ok	7.6	1718	logs/test_fowlkes_mallows_score.py.log
-test_framework_metadata_native_provider.py	0	ok	2.3	131	logs/test_framework_metadata_native_provider.py.log
-test_framework_version_metadata.py	0	ok	3.0	320	logs/test_framework_version_metadata.py.log
 test_full_reset_numpy_free_import.py	0	ok	7.6	139	logs/test_full_reset_numpy_free_import.py.log
 test_gbdt_boundary.py	0	ok	8.9	1760	logs/test_gbdt_boundary.py.log
 test_gbdt_catboost_defaults.py	0	ok	6.8	1633	logs/test_gbdt_catboost_defaults.py.log

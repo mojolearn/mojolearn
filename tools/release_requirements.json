@@ -383,16 +383,13 @@
       "id": "adapters-apple",
       "scope": "Installed candidate whole-model adapters on apple",
       "coverage": [
-        "torch-inference",
-        "torch-training",
-        "max-train"
+        "torch-inference"
       ],
       "source_inputs": {
         "adapter_harness": [
           "tools/adapter_gate.py",
           "tools/adapter_wheel_smoke.py",
-          "tools/check_*adapter*.py",
-          "tools/check_*training*.py"
+          "tools/check_*adapter*.py"
         ]
       },
       "configuration": [
@@ -407,16 +404,13 @@
       "id": "adapters-nvidia",
       "scope": "Installed candidate whole-model adapters on nvidia",
       "coverage": [
-        "torch-inference",
-        "torch-training",
-        "max-train"
+        "torch-inference"
       ],
       "source_inputs": {
         "adapter_harness": [
           "tools/adapter_gate.py",
           "tools/adapter_wheel_smoke.py",
-          "tools/check_*adapter*.py",
-          "tools/check_*training*.py"
+          "tools/check_*adapter*.py"
         ]
       },
       "configuration": [
@@ -431,16 +425,13 @@
       "id": "adapters-amd",
       "scope": "Installed candidate whole-model adapters on amd",
       "coverage": [
-        "torch-inference",
-        "torch-training",
-        "max-train"
+        "torch-inference"
       ],
       "source_inputs": {
         "adapter_harness": [
           "tools/adapter_gate.py",
           "tools/adapter_wheel_smoke.py",
-          "tools/check_*adapter*.py",
-          "tools/check_*training*.py"
+          "tools/check_*adapter*.py"
         ]
       },
       "configuration": [
@@ -571,8 +562,7 @@
       "python/mojolearn/*.py"
     ],
     "toolchain_dependencies": [
-      "pixi.lock",
-      "packaging/adapters/pins.json"
+      "pixi.lock"
     ]
   },
   "source_exclude": [

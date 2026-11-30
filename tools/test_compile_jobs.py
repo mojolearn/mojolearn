@@ -75,8 +75,6 @@ def build_scripts():
 def test_no_build_script_keeps_a_fixed_default():
     offenders = [p.name for p in sorted((ROOT / "bindings").glob("*.sh"))
                  if re.search(r"MOJOLEARN_COMPILE_JOBS:-[0-9]", p.read_text())]
-    offenders += ["tools/build_native_adapters.sh"] * bool(
-        re.search(r"MOJOLEARN_COMPILE_JOBS:-[0-9]", (ROOT / "tools" / "build_native_adapters.sh").read_text()))
     assert offenders == []
 
 

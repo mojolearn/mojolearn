@@ -665,23 +665,11 @@ def test_host_route_names_come_from_the_route_files_and_bind_calling_bases():
 
 
 # ---------------------------------------------------- precompiled Mojo packages
-def test_the_max_ops_package_is_attributed_to_no_lane_and_refuses_otherwise():
-    path = "adapters/max_ops/__init__.mojo"
-    assert ("packaging/adapters/build.sh", "adapters/max_ops", "mojolearn_ops.mojoc") in ls._precompiled_packages()
-    saved = ls._named_by_the_corpus, ls._mojo_importers
-    try:
-        ls._named_by_the_corpus = lambda token, skip=(), whole=False, name_end=False: []
-        ls._mojo_importers = lambda rel: set()
-        assert "mojolearn_ops.mojoc" in (ls._precompiled_package_only(path) or "")
-        assert ls._precompiled_package_only("adapters/native/c_api.mojo") is None   # not in the package
-        ls._mojo_importers = lambda rel: {"bindings/_mojolearn_x.mojo"} if rel == path else set()
-        assert ls._precompiled_package_only(path) is None          # a binding imports it
-        ls._mojo_importers = lambda rel: set()
-        ls._named_by_the_corpus = lambda token, skip=(), whole=False, name_end=False: (
-            ["python/mojolearn/adapters/max.py"] if token == "mojolearn_ops.mojoc" else [])
-        assert ls._precompiled_package_only(path) is None          # a lane's file loads the package
-    finally:
-        ls._named_by_the_corpus, ls._mojo_importers = saved
+def test_the_removed_max_ops_package_is_no_precompiled_package():
+    # adapters/max_ops (the MAX operations) and packaging/adapters/build.sh were removed on 2026-11-30
+    # (docs/TOMBSTONES.md mojolearn_train): no tracked script precompiles it any more
+    assert not [row for row in ls._precompiled_packages() if row[1] == "adapters/max_ops"]
+    assert ls._precompiled_package_only("adapters/max_ops/__init__.mojo") is None
 
 
 def test_a_docstring_edit_is_docstring_only_and_a_deleted_or_added_one_is_not():

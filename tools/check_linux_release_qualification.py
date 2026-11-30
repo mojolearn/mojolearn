@@ -155,15 +155,13 @@ def is_native_source(rel):
     return bool(name.endswith('.mojo') or rel.startswith((
         'bindings/', 'packaging/linux/', 'python/mojolearn/', 'tokenizer/tools/'))
         and name.endswith(('.py', '.sh'))
-        # The framework adapters' builder, pins and manifest tool (not its tests).
-        or rel.startswith('packaging/adapters/') and not rel.startswith('packaging/adapters/test_')
         or rel in (
         'pixi.toml', 'pixi.lock', 'tools/linux_surface_qualification.sh',
         # The merged bindings: the manifest and the root generator decide what
         # each merged native file compiles (bindings/merged_build.sh).
-        'bindings/merged_groups.json', 'tools/merged_bindings.py',
-        # The framework adapters' non-Mojo sources (packaging/adapters/build.sh).
-        'adapters/torch/registration.cpp', 'adapters/native/abi.h'))
+        'bindings/merged_groups.json', 'tools/merged_bindings.py'))
+    # (the framework adapters' packaging/adapters/ and adapters/native/abi.h left the inventory with the MAX
+    # operations, 2026-11-30; tools/linux_surface_qualification.sh holds the same rule)
 
 
 def native_inventory(root):

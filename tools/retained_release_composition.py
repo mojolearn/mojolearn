@@ -4,7 +4,7 @@
 Assembly is not compilation. Original build proofs, before-build captures,
 source revisions, and staged bytes stay intact as raw witnesses. The new proof
 names the package source separately and requires exact compiler, target, flags,
-source-closure, adapter, and runtime inputs for every artifact it admits.
+source-closure and runtime inputs for every artifact it admits.
 """
 import argparse
 from functools import lru_cache
@@ -38,36 +38,10 @@ def write(path, data):
     path.write_text(json.dumps(data, sort_keys=True, indent=2) + '\n')
 
 
-def adapter_inputs(root):
-    """Resolve both native adapter frontends without importing product code."""
-    import bincache
-    root = Path(root).resolve()
-    todo = [root / 'adapters/native/c_api.mojo', *(root / 'adapters/max_ops').rglob('*.mojo')]
-    seen = set()
-    while todo:
-        path = todo.pop().resolve()
-        if path in seen:
-            continue
-        require(path.is_relative_to(root) and path.is_file(), 'missing or escaping adapter source')
-        seen.add(path)
-        for module, names in bincache.parse_imports(path.read_text()):
-            found = bincache.resolve(module, names, path, [root, root / 'bindings'])
-            require(found is not None, 'unresolved adapter import: ' + module)
-            todo.extend(found)
-    todo = [p for p in (root / 'adapters/torch').rglob('*') if p.suffix in ('.cpp', '.h', '.hpp')]
-    while todo:
-        path = todo.pop().resolve()
-        if path in seen:
-            continue
-        require(path.is_relative_to(root) and path.is_file(), 'missing or escaping adapter C++ source')
-        seen.add(path)
-        for include in re.findall(r'^\s*#\s*include\s*"([^"\n]+)"', path.read_text(), re.M):
-            found = next((p for p in (path.parent / include, root / 'adapters/native' / include) if p.is_file()), None)
-            require(found is not None, 'unresolved adapter C++ include: ' + include)
-            todo.append(found)
-    seen.update(root / name for name in ('packaging/adapters/build.sh', 'packaging/adapters/fetch_torch.py',
-                                        'packaging/adapters/manifest.py', 'packaging/adapters/pins.json'))
-    return {p.relative_to(root).as_posix(): hc.file_sha(p) for p in sorted(seen)}
+# TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
+# framework adapters' composition inputs (adapter_inputs, adapter_builders, the native adapter refresh and the
+# shipped _adapters/ bytes) went with them; a retained set that still holds _adapters/ is refused. Code recoverable
+# at 7cdd03cf00. Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 
 
 @lru_cache(maxsize=8)
@@ -97,17 +71,14 @@ def source_context(root, revision):
         phases = rr.linux_phase_builders(directory, identities)
         runtime = rr.runtime_identity(facts)
         require(not rr.unreadable_runtime(runtime), 'unresolved runtime identity')
-        adapters = adapter_inputs(Path(directory))
         inventory = native_inventory(directory)
         import binding_stamps
         merged_inputs = {name: hc.file_sha(Path(directory) / name) for name in binding_stamps.MERGED_INPUTS}
         for name in hc.HOST_FORMAT_SOURCES:
             require(b'MOJOLEARN_CUDA_CODE_FORMAT' not in (Path(directory) / name).read_bytes(),
                     'host builder now consumes CUDA format; explicit support is required')
-        builders = {name: rr.builder_view(name, (Path(directory) / name).read_bytes(),
-                    {'packaging/adapters/build.sh', 'adapters'}) for name in rr.LINUX_BUILDERS}
     return dict(binding_identities=identities, runtime_identity=runtime, source_inventory=inventory,
-                adapter_sources=adapters, adapter_builders=builders, merged_build_inputs=merged_inputs, builder_phases=phases)
+                merged_build_inputs=merged_inputs, builder_phases=phases)
 
 
 def compilation_identity(context, identity, key=None):
@@ -216,7 +187,7 @@ def _projection(device, host, compiler):
             origins[p].update(compilation_action=group['action'], input_stage=group['input_stage'],
                               staging_proof_sha256=host['proof']['sha256'])
     return dict(extensions=dp['extensions'], host_extension=host_outputs, merged_indexes=indexes,
-                adapters=dp.get('adapters', {}), runtime_libraries=dc['runtime_libraries'], artifact_origins=origins)
+                runtime_libraries=dc['runtime_libraries'], artifact_origins=origins)
 
 
 def validate(proof, source_root=None):
@@ -228,10 +199,9 @@ def validate(proof, source_root=None):
     require(isinstance(compiler, str) and re.fullmatch('[0-9a-f]{64}', compiler), 'missing declared compiler identity')
     device, host = proof['original_device'], proof['original_host']
     projection = _projection(device, host, compiler)
-    if proof.get('native_adapter_refresh') is not None:
-        from native_adapter_composition import validate as validate_refresh
-        projection['adapters'] = validate_refresh(proof['native_adapter_refresh'], proof['device_inputs'],
-            proof['admitted_inputs'], compiler, device['leg'], projection['adapters'])
+    require(not hc.decoded(device['proof']).get('adapters') and not proof.get('adapters')
+            and proof.get('native_adapter_refresh') is None,
+            'the retained set carries framework adapters: they were removed on 2026-11-30 (docs/TOMBSTONES.md)')
     require(all(proof.get(k) == v for k, v in projection.items()), 'assembled artifact/provenance projection differs')
     revision, inventory = proof.get('source_commit'), proof.get('source_inventory')
     require(isinstance(revision, str) and re.fullmatch('[0-9a-f]{40}', revision), 'missing admitted package revision')
@@ -262,10 +232,6 @@ def validate(proof, source_root=None):
     if host.get('kind') == 'independent-host-build':
         require(hcapture['runtime_identity'] == hbefore['runtime_identity']
                 and hcapture['merged_build_inputs'] == hbefore['merged_build_inputs'], 'independent host runtime/build inputs differ')
-    if projection['adapters'] and proof.get('native_adapter_refresh') is None:
-        require(before['adapter_sources'] == current['adapter_sources']
-                and before.get('builder_phases', {}).get('adapters', before['adapter_builders'])
-                == current.get('builder_phases', {}).get('adapters', current['adapter_builders']), 'adapter source/build inputs changed')
     if device['leg'].startswith('cuda/'):
         require(before.get('builder_phases', {}).get('cuda_postcompile')
                 == current.get('builder_phases', {}).get('cuda_postcompile'), 'CUDA post-compilation packaging policy changed')
@@ -274,11 +240,6 @@ def validate(proof, source_root=None):
         actual_revision, actual_inventory, actual = current_source(root)
         require(actual_revision == revision and actual_inventory == inventory and same_source_context(actual, current),
                 'admission does not match current committed source')
-        if proof.get('native_adapter_refresh') is not None:
-            from release_macos_assembly import adapter_role_inputs
-            require(proof['native_adapter_refresh']['frontend_inputs'] ==
-                    {role: adapter_role_inputs(root, role) for role in ('torch', 'max')},
-                    'retained frontend closure differs')
         for source, captured in ((device, before), (host, hbefore)):
             original_revision = hc.decoded(source['proof'])['source_commit']
             require(same_source_context(source_context(root, original_revision), captured), 'original source inputs do not reproduce')
@@ -308,9 +269,7 @@ def validate_bytes(proof, root):
                 'shipped merged index differs from original producer')
     runtime = {p.name: hc.file_sha(p) for p in (root / '.libs').iterdir() if p.is_file()}
     require(runtime == proof['runtime_libraries'], 'shipped runtime inventory/bytes differ')
-    adapters = {p.name: hc.file_sha(p) for p in (root / '_adapters').glob('*') if p.is_file()}
-    expected = {prefix + '_adapters': dict(files=adapters, manifest_sha256=adapters.get('adapters.json'))} if adapters else {}
-    require(expected == proof['adapters'], 'shipped adapters differ from original producer')
+    require(not (root / '_adapters').exists(), 'the set ships framework adapters: they were removed on 2026-11-30')
     if proof['original_device'].get('kind') == 'compiled-ptx-shard-stage':
         from release_ptx_assembly import validate_bytes as validate_device_bytes
         validate_device_bytes(proof['original_device'], root, proof['compiler_sha256'], composed=True)
@@ -348,7 +307,7 @@ def validate_ptx(doc, root):
     return True
 
 
-def prepare(device_build, host_build, source_root, compiler, output, native_adapter_refresh=None):
+def prepare(device_build, host_build, source_root, compiler, output):
     """Create a new set and assembly proof; originals and their proofs stay untouched."""
     if (Path(device_build) / 'device-stage-proof.json').is_file():
         from release_ptx_assembly import inspect as inspect_device
@@ -371,12 +330,6 @@ def prepare(device_build, host_build, source_root, compiler, output, native_adap
                  host_inputs=source_context(root, hp['source_commit']),
                  qualification='Retained build input/byte admission; not runtime, identity, or installed-wheel qualification',
                  **_projection(device, host, compiler))
-    if native_adapter_refresh is not None:
-        from native_adapter_composition import validate as validate_refresh
-        refresh = json.loads((Path(native_adapter_refresh) / 'native-refresh.json').read_text())
-        proof['native_adapter_refresh'] = refresh
-        proof['adapters'] = validate_refresh(refresh, proof['device_inputs'], context, compiler,
-                                             device['leg'], proof['adapters'])
     validate(proof, source_root)
     # Check originals before copying. Each source is checked with its own host.
     for original, directory in ((device, device_set), (host, host_set)):
@@ -401,9 +354,6 @@ def prepare(device_build, host_build, source_root, compiler, output, native_adap
         destination = pending / 'set'
         shutil.copytree(device_set, destination, ignore=lambda p, ns: ['host'] if Path(p) == device_set else [])
         shutil.copytree(host_set / 'host', destination / 'host')
-        if native_adapter_refresh is not None:
-            for name in ('libmojolearn_adapter.so', 'adapters.json'):
-                shutil.copy2(Path(native_adapter_refresh) / name, destination / '_adapters' / name)
         # Keep the old stage manifest as a raw original witness; do not claim it
         # staged the replacement host. The assembly receipt owns the new set.
         validate_bytes(proof, destination)

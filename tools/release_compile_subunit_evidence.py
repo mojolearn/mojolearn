@@ -1,4 +1,4 @@
-"""Retained compile sub-units (runtime libraries, framework adapters) for the ledger.
+"""Retained compile sub-units (runtime libraries, the Apple pack's bindings) for the ledger.
 
 Used by tools/release_ledger_admission.py; never invokes a compiler. Two actual
 producers are recognized, each bound to its own retained bytes:
@@ -10,9 +10,6 @@ producers are recognized, each bound to its own retained bytes:
                         compile-<vendor>/runtime        the staged .libs (MAX runtime
                                                         and the portable math helper)
                         compile-cpu/runtime             from the host leg (cuda/sm_89)
-                        compile-<vendor>/adapters/<arch> the native adapter library,
-                                                        Torch registration and MAX
-                                                        operation package
                       The PTX leg (cuda/sm_80) owns neither.
   apple-pack          a tools/apple_retained_groups.py pack directory (pack-proof.json,
                       launch.json, cache-provenance/): the unchanged Mac packer at
@@ -24,7 +21,6 @@ producers are recognized, each bound to its own retained bytes:
                                                         retained placements and cache hits
                                                         are not compilations and are left
                                                         to apple-retained-device
-                        compile-apple/adapters/apple    the shipped adapters
                       Each compiled group's bincache key must reproduce from the
                       tested revision's tracked bytes (whole-tree scope), name the
                       admitted checkout and Apple toolchain, and carry the binding's
@@ -40,11 +36,8 @@ flags, target and source bytes at the producer's own tested revision:
     reconstructed runtime identity; the portable math helper was built from the
     tracked source/constants; every staged library equals the set manifest,
     which the complete build proof binds;
-  * adapters: the box-captured identity of every device binding of the set
-    agrees with the requirement's invocation environment; the adapter manifest
-    names the set, the revision and the source bytes; the recorded compiler
-    invocations carry the requirement's target/flags; the Torch build is the
-    pinned one; every shipped file equals the proof/manifest bytes.
+  * (the framework adapters' sub-units compile-<vendor>/adapters/<arch> and compile-apple/adapters/apple went
+    with the MAX operations on 2026-11-30, docs/TOMBSTONES.md mojolearn_train)
 
 Limitation (shared with the admitted device bindings): an identity's ``image``
 is the box-image pin read from the tested tree, not a capture of the image the
@@ -63,13 +56,17 @@ from release_ledger_admission import require, load, reference
 TOOL = "tools/release_compile_subunit_evidence.py"
 BASE_COVERAGE = "all selected native bindings and required enabled/disabled switches"
 RUNTIME_COVERAGE = [BASE_COVERAGE, "native-runtime-libraries"]
-ADAPTER_COVERAGE = [BASE_COVERAGE, "native-adapter-library", "torch-registration", "max-operation-package"]
 LINUX, MAC = "linux-64", "osx-arm64"
 SPEC_VENDOR = {"compile-nvidia": "cuda", "compile-amd": "hip"}
 HOST_LEG = ("cuda", "sm_89")  # owns the CPU column's shared runtime, as for host bindings
 PTX_ARCH = "sm_80"
-ADAPTER_FILES = {"native": "libmojolearn_adapter.so", "torch": "mojolearn_torch.so", "max": "mojolearn_ops.mojoc"}
-ADAPTER_SCHEMA = "mojolearn.adapters.v1"
+# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
+# registration's coverage ID (torch-registration), file, invocation and pinned-wheel check (_check_torch) went with
+# it; code recoverable at 1c4c1c3b4b. Restore: git apply experiments/removed/torch_ops_mojolearn_train.patch.
+# TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
+# adapters compile sub-units (ADAPTER_COVERAGE, ADAPTER_FILES, the adapter manifest checks, the leg's and the Apple
+# pack's adapters units) went with them; code recoverable at 7cdd03cf00.
+# Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 PORTABLE_MATH = "packaging/portable_math"
 HEX40 = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -94,8 +91,6 @@ def _what(wanted):
     inputs = wanted.get("inputs", {})
     if "runtime" in inputs and "binding" not in inputs and "environment" not in inputs:
         return "runtime"
-    if "environment" in inputs and "adapter_sources" in inputs and "binding" not in inputs:
-        return "adapters"
     return None
 
 
@@ -114,15 +109,7 @@ def supports_requirement(wanted):
         return (wanted.get("coverage") == RUNTIME_COVERAGE and runtime.get("target") == LINUX
                 and runtime.get("what") == "runtime" and vendor in ("cpu", "nvidia", "amd")
                 and isinstance(unit.get("compiler_sha256"), str) and HEX64.fullmatch(unit["compiler_sha256"]) is not None)
-    environment = inputs["environment"]
-    if wanted.get("coverage") != ADAPTER_COVERAGE or not isinstance(inputs.get("adapter_sources"), dict):
-        return False
-    if environment.get("target") == LINUX:
-        return (vendor in ("nvidia", "amd") and environment.get("vendor") == {"nvidia": "cuda", "amd": "hip"}[vendor]
-                and environment.get("arch") not in (None, PTX_ARCH)
-                and isinstance(unit.get("compiler_sha256"), str) and HEX64.fullmatch(unit["compiler_sha256"]) is not None)
-    return (environment.get("target") == MAC and vendor == "apple" and environment.get("vendor") == "metal"
-            and environment.get("arch") == "apple" and isinstance(environment.get("host_toolchain"), dict))
+    return False
 
 
 def _tree(root, revision):
@@ -137,102 +124,6 @@ def binding_key(identity):
 def coverage_rows(wanted):
     return [dict(id=name, status="passed", exit_code=0, expected=1, completed=1, failed=0, skipped=0)
             for name in wanted["coverage"]]
-
-
-# ---------------------------------------------------------------- adapter manifest checks (both platforms)
-def _manifest_files(manifest, actual):
-    """{role: sha256} from the manifest, equal to the actual shipped {name: (sha256, bytes)}."""
-    files = manifest.get("files")
-    require(isinstance(files, dict) and set(files) == set(ADAPTER_FILES), "adapter manifest names other files")
-    require(set(actual) == set(ADAPTER_FILES.values()), "shipped adapter directory holds other files")
-    for role, name in ADAPTER_FILES.items():
-        row = files[role]
-        require(row.get("name") == name and (row.get("sha256"), row.get("bytes")) == tuple(actual[name]),
-                "shipped adapter bytes differ from the manifest: " + name)
-    return {name: actual[name][0] for name in ADAPTER_FILES.values()}
-
-
-def _check_manifest(manifest, revision, vendor, arch, platform):
-    require(isinstance(manifest, dict) and manifest.get("schema") == ADAPTER_SCHEMA and manifest.get("abi") == 1
-            and manifest.get("vendor") == vendor and manifest.get("arch") == arch
-            and manifest.get("platform") == platform and manifest.get("source_commit") == revision
-            and manifest.get("numeric_mode") == "identical", "adapter manifest names another set or revision")
-    commands = manifest.get("commands") or {}
-    require(set(commands) == set(ADAPTER_FILES) and all(isinstance(v, list) for v in commands.values()),
-            "adapter manifest lacks its compiler invocations")
-    require(isinstance(manifest.get("sources"), dict) and manifest["sources"], "adapter manifest names no sources")
-
-
-def _option(argv, name):
-    values = [argv[i + 1] for i, word in enumerate(argv[:-1]) if word == name]
-    require(len(values) <= 1, "compiler option repeated: " + name)
-    return values[0] if values else None
-
-
-def _check_invocations(manifest, flags, wanted_arch):
-    """The recorded compiler invocations carry the requirement's target and flags."""
-    commands = manifest["commands"]
-    native = commands["native"]
-    defines = [native[i + 1] for i, word in enumerate(native[:-1]) if word == "-D"]
-    require("mojo" in native and "build" in native and "adapters/native/c_api.mojo" in native,
-            "native adapter invocation differs")
-    require("precompile" in commands["max"] and "adapters/max_ops" in commands["max"],
-            "MAX operation package invocation differs")
-    require("adapters/torch/registration.cpp" in commands["torch"], "Torch registration invocation differs")
-    for key in flags:
-        require(key in ("numeric_mode", "compile_jobs", "gpu_archs", "linux_cpu", "target_column", "package_byte_lm"),
-                "unrecognized adapter environment flag: " + key)
-    require(flags.get("numeric_mode") == "identical" and "MOJOLEARN_NUMERIC_IDENTICAL=1" in defines,
-            "adapter numeric mode differs")
-    require(_option(native, "-j") == flags.get("compile_jobs"), "adapter compile jobs differ")
-    require(_option(native, "--target-accelerator") == flags.get("gpu_archs")
-            and flags.get("gpu_archs") in (None, wanted_arch), "adapter target accelerator differs")
-    if "linux_cpu" in flags:
-        require(_option(native, "--target-cpu") == flags["linux_cpu"], "adapter target CPU differs")
-    columns = sorted(d for d in defines if d.startswith("MOJOLEARN_COLUMN_"))
-    expected = ["MOJOLEARN_COLUMN_" + flags["target_column"].upper()] if flags.get("target_column") else []
-    require(columns == expected, "adapter target column differs")
-    # package_byte_lm selects a packaged binding, not an adapter compile input.
-
-
-def _check_versions(manifest, toolchain):
-    packages = list(toolchain.get("packages") or [])
-    conda = (manifest.get("mojo") or {}).get("conda")
-    max_version = (manifest.get("max") or {}).get("version")
-    require(conda and any(p.startswith("mojo-" + conda + "-") for p in packages)
-            and max_version and any(p.startswith("max-" + max_version + "-") for p in packages),
-            "adapter Mojo/MAX versions differ from the requirement toolchain")
-
-
-def _check_torch(manifest, pins, vendor):
-    pin = ((pins.get("torch") or {}).get("build") or {}).get(vendor) or {}
-    torch = manifest.get("torch") or {}
-    require(pin and manifest.get("torch_version_pin") == pin.get("version")
-            and torch.get("series") == pins["torch"].get("series") and torch.get("backend") == pin.get("backend")
-            and HEX64.fullmatch(str(torch.get("wheel_sha256")))
-            and (pin.get("wheel_sha256") is None or torch["wheel_sha256"] == pin["wheel_sha256"]),
-            "Torch build differs from the pinned build")
-    require(manifest.get("requirements") == dict(torch=pins["torch"].get("requirement"),
-                                                  max=(pins.get("max") or {}).get("requirement")),
-            "adapter framework requirements differ from the pins")
-
-
-def _check_sources(tree, wanted, manifest_sources, compiled, tree_mojo=None):
-    """Every requirement adapter source is bound to the bytes this producer compiled.
-
-    ``tree_mojo`` (Apple pack) names compile keys of the same producer run whose
-    whole-tree Mojo source digest reproduced from the tested revision. That binds
-    every tracked ``.mojo`` file the adapter build can import, not only those
-    under adapters/ (recorded by the adapter manifest) or a device closure.
-    """
-    for rel, sha in manifest_sources.items():
-        require(tree.sha256(rel) == sha, "adapter manifest source differs from the tested revision: " + rel)
-    for rel, sha in wanted["inputs"]["adapter_sources"].items():
-        require(sha is not None and tree.sha256(rel) == sha, "adapter source differs from the tested revision: " + rel)
-        found = manifest_sources.get(rel, compiled.get(rel))
-        if found is None and tree_mojo and rel in _tree_mojo_rels(tree):
-            found = tree.sha256(rel)
-        require(found == sha, "adapter source is not bound to the compiled bytes: " + rel)
 
 
 # ---------------------------------------------------------------- Linux retained release leg
@@ -302,25 +193,8 @@ def _leg_facts(root, producer):
     runtime = dict(libs=libs, portable_math=dict(helper=math["helper"], source_sha256=math_build.get("source_sha256"),
                    constants_sha256=math_build.get("constants_sha256"), command=math_build.get("command")),
                    set_identity_runtime=(launch.get("set_identity") or {}).get("runtime"))
-    # adapters: the proof's record, the shipped files and their manifest
-    adapters = None
-    record = (proof.get("adapters") or {}).get(prefix + "_adapters")
-    if record is not None:
-        directory = set_root / "_adapters"
-        actual = {}
-        for path in sorted(directory.iterdir()):
-            ref = reference(path); refs.append(ref)
-            actual[path.name] = (ref["sha256"], path.stat().st_size)
-        manifest_sha = actual.pop("adapters.json", (None,))[0]
-        require(record.get("manifest_sha256") == manifest_sha
-                and record.get("files") == dict({n: s for n, (s, _) in actual.items()}, **{"adapters.json": manifest_sha}),
-                "build proof does not bind the shipped adapter bytes")
-        adapter_manifest = load(directory / "adapters.json")
-        files = _manifest_files(adapter_manifest, actual)
-        rows = {Path(r.get("path", "")).name: r.get("sha256") for r in manifest.get("adapters") or []}
-        require(all(rows.get(n) == files[n] for n in rows) and rows,
-                "set manifest adapter rows differ from the shipped bytes")
-        adapters = dict(manifest=adapter_manifest, files=files)
+    require(not (proof.get("adapters") or {}).get(prefix + "_adapters"),
+            "the build proof binds framework adapters: they were removed on 2026-11-30 (docs/TOMBSTONES.md)")
     host_image = None
     request = leg / "LEG" / "create_request.json"
     if request.is_file():
@@ -329,19 +203,17 @@ def _leg_facts(root, producer):
     return dict(producer="linux-release-leg", source_root=str(Path(root).resolve()), source_revision=revision,
                 leg=name, vendor=vendor, arch=arch, compiler_sha256=capture["compiler_sha256"], toolchain=toolchain,
                 build_flags=capture.get("build_flags", {}), binding_identities=capture.get("binding_identities", {}),
-                compiled_sources=dict(inventory), runtime=runtime, adapters=adapters,
+                compiled_sources=dict(inventory), runtime=runtime,
                 build_host_image=host_image, evidence=refs)
 
 
 def _leg_units(facts):
     vendor, arch = facts["vendor"], facts["arch"]
-    require(arch != PTX_ARCH, "the PTX leg owns no runtime or adapter qualification")
+    require(arch != PTX_ARCH, "the PTX leg owns no runtime qualification")
     spec = {"cuda": "compile-nvidia", "hip": "compile-amd"}[vendor]
     units = {spec + "/runtime": dict(what="runtime")}
     if (vendor, arch) == HOST_LEG:
         units["compile-cpu/runtime"] = dict(what="runtime")
-    if facts["adapters"] is not None:
-        units[spec + "/adapters/" + arch] = dict(what="adapters")
     return units
 
 
@@ -387,28 +259,10 @@ def _leg_check(requirement_id, wanted, facts, unit):
                 and math["constants_sha256"] == tree.sha256(PORTABLE_MATH + "/powers_of_ten.h"),
                 "portable math helper was not built from the tested source bytes")
         return coverage_rows(wanted), list(facts["evidence"])
-    environment = inputs["environment"]
-    arch = environment["arch"]
-    require(requirement_id.endswith("/adapters/" + arch) and arch == facts["arch"]
-            and environment["vendor"] == facts["vendor"] and facts["adapters"] is not None,
-            "admitted unit names another adapter set")
-    fields = ("target", "vendor", "arch", "toolchain", "flags", "image")
-    wanted_env = {k: environment.get(k) for k in fields}
-    devices = [{k: ident.get(k) for k in fields} for ident in facts["binding_identities"].values()
-               if ident.get("tier") != "host" and (ident.get("vendor"), ident.get("arch")) == (facts["vendor"], arch)]
-    require(devices and all(d == wanted_env for d in devices),
-            "box-captured device identities differ from the adapter invocation environment")
-    require(environment["toolchain"] == facts["toolchain"], "actual compiler toolchain differs from the adapter inputs")
-    manifest = facts["adapters"]["manifest"]
-    _check_manifest(manifest, facts["source_revision"], facts["vendor"], arch, "linux")
-    _check_invocations(manifest, environment["flags"], arch)
-    _check_versions(manifest, environment["toolchain"])
-    _check_torch(manifest, json.loads(tree.text("packaging/adapters/pins.json")), facts["vendor"])
-    _check_sources(tree, wanted, manifest["sources"], facts["compiled_sources"])
-    return coverage_rows(wanted), list(facts["evidence"])
+    require(False, "admitted unit names another sub-unit")
 
 
-# ---------------------------------------------------------------- Apple pack (bindings + adapters/apple)
+# ---------------------------------------------------------------- Apple pack (bindings)
 PACK_ROUTING = {"MOJOLEARN_MERGED_BINDINGS": "1", "MOJOLEARN_REUSE_DIR": "", "MOJOLEARN_REUSE_PLAN": ""}
 TIER_DIRS = {"host": "host", "identical": "identical"}
 
@@ -538,20 +392,13 @@ def _pack_facts(root, producer):
     dependencies = dict(admission.get("admitted_dependency_files") or {})
     for rel, sha in dependencies.items():
         require(tree.sha256(rel) == sha, "admitted dependency differs from the tested revision: " + rel)
-    actual = {}
     with zipfile.ZipFile(wheel_ref["path"]) as archive:
-        names = [n for n in archive.namelist() if n.startswith("mojolearn/_adapters/") and not n.endswith("/")]
-        for name in names:
-            data = archive.read(name)
-            actual[name.rsplit("/", 1)[1]] = (sha_bytes(data), len(data))
-        require("mojolearn/_adapters/adapters.json" in names, "Mac wheel ships no adapters")
-        manifest = json.loads(archive.read("mojolearn/_adapters/adapters.json"))
+        require(not any(n.startswith("mojolearn/_adapters/") for n in archive.namelist()),
+                "the Mac wheel ships framework adapters: they were removed on 2026-11-30 (docs/TOMBSTONES.md)")
         groups, refs = _pack_groups(directory, admission, tree, archive)
-    actual.pop("adapters.json")
-    files = _manifest_files(manifest, actual)
     return dict(producer="apple-pack", source_root=str(Path(root).resolve()), source_revision=revision,
                 compiler_sha256=admission["compiler_sha256"], host_toolchain=admission["host_toolchain"],
-                compiled_sources=dependencies, manifest=manifest, files=files, groups=groups,
+                compiled_sources=dependencies, groups=groups,
                 evidence=[proof_ref, launch_ref, dict(path=str(Path(wheel_ref["path"]).resolve()),
                                                       sha256=wheel_ref["sha256"])] + refs)
 
@@ -559,7 +406,7 @@ def _pack_facts(root, producer):
 def _pack_collect(root, document, producer):
     facts = _pack_facts(root, producer)
     cpu_target = (document or {}).get("configuration", {}).get("dependency_context", {}).get("cpu_target")
-    units = {"compile-apple/adapters/apple": dict(what="adapters")}
+    units = {}
     for stem, group in facts["groups"].items():
         for name in group["members"]:
             if group["tier"] == "host":
@@ -604,23 +451,7 @@ def _pack_binding_check(requirement_id, wanted, facts, unit):
 def _pack_check(requirement_id, wanted, facts, unit):
     if unit["what"] == "binding":
         return _pack_binding_check(requirement_id, wanted, facts, unit)
-    require(supports_requirement(wanted) and _what(wanted) == "adapters"
-            and requirement_id == "compile-apple/adapters/apple", "unsupported compile target/configuration")
-    environment = wanted["inputs"]["environment"]
-    require(environment["host_toolchain"] == facts["host_toolchain"], "Apple host toolchain differs")
-    tree = _tree(facts["source_root"], facts["source_revision"])
-    manifest = facts["manifest"]
-    _check_manifest(manifest, facts["source_revision"], "metal", "apple", "macos")
-    _check_invocations(manifest, environment["flags"], "apple")
-    _check_versions(manifest, environment["toolchain"])
-    _check_torch(manifest, json.loads(tree.text("packaging/adapters/pins.json")), "metal")
-    # Each compiled group's key reproduced the whole tracked Mojo tree of the tested
-    # revision in this run (_pack_groups), and the packer refuses a dirty tracked tree
-    # before and after packing (apple_retained_groups.validate_admission). Derived
-    # from the verified facts, so earlier reports of this adapter keep verifying.
-    tree_mojo = sorted(g["key"] for g in facts["groups"].values())
-    _check_sources(tree, wanted, manifest["sources"], facts["compiled_sources"], tree_mojo)
-    return coverage_rows(wanted), list(facts["evidence"][:3]) + [g["key_ref"] for g in facts["groups"].values()]
+    require(False, "unsupported compile target/configuration")
 
 
 class _Adapter:

@@ -11,9 +11,8 @@ PyPI refuses a file over the project's limit: packaging/pypi_limits.json (the ma
   recompress with standard Zopfli DEFLATE, accepting only byte-identical members
   and installation metadata. `*.compression.json` retains the tool and proof.
 
-Measured on 0.8.55: 100.6 MiB -> about 97 MiB. RECORD is rewritten with the new hashes and sizes, and so is
-the framework adapters' manifest (mojolearn/_adapters/adapters.json, packaging/adapters/manifest.py): it names
-the shipped bytes, which this rewrite changes, and is checked against them once more here.
+Measured on 0.8.55: 100.6 MiB -> about 97 MiB. RECORD is rewritten with the new hashes and sizes.
+(The framework adapters' manifest it also refreshed went with the MAX operations, 2026-11-30, docs/TOMBSTONES.md.)
 Exits 1 if the wheel is still over the limit, so an oversized wheel fails the build, not the upload.
 
     python3 packaging/macos/shrink_wheel.py python/dist/mojolearn-*.whl
@@ -33,17 +32,6 @@ import pypi_limits  # noqa: E402
 
 #: The macOS wheel publishes as `mojolearn` (packaging/pypi_limits.json).
 LIMIT = pypi_limits.file_limit("mojolearn")
-ADAPTER_MANIFEST = "mojolearn/_adapters/adapters.json"
-
-
-def _adapter_manifest():
-    import importlib.util
-    path = pathlib.Path(__file__).resolve().parents[1] / "adapters" / "manifest.py"
-    spec = importlib.util.spec_from_file_location("mojolearn_adapter_manifest", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
 
 def _record_hash(data):
     return "sha256=" + base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
@@ -128,15 +116,6 @@ def shrink(wheel):
             subprocess.run(["strip", "-x", str(path)], check=True, capture_output=True)
             subprocess.run(["codesign", "-f", "-s", "-", str(path)], check=True, capture_output=True)
             members[name] = path.read_bytes()
-    if ADAPTER_MANIFEST in members:
-        manifest = _adapter_manifest()
-        base = ADAPTER_MANIFEST.rsplit("/", 1)[0] + "/"
-        members[ADAPTER_MANIFEST] = manifest.refresh(members[ADAPTER_MANIFEST], lambda n: members[base + n],
-                                                     "shrink_wheel.py: strip -x and codesign -f -s -")
-        shipped = {n[len(base):]: (hashlib.sha256(d).hexdigest(), len(d)) for n, d in members.items()
-                   if n.startswith(base) and n != ADAPTER_MANIFEST}
-        import json
-        manifest.validate(json.loads(members[ADAPTER_MANIFEST]), shipped, vendor="metal", arch="apple")
     rows = []
     for i in infos:
         if i.filename == record_name:

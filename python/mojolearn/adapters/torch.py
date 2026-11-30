@@ -1,110 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Train whole mojolearn models through PyTorch native registration.
+"""Removed: the registered PyTorch training operator.
 
-Use ``mojolearn.import_model("model.onnx").run_torch(inputs)`` to execute
-an exported model with PyTorch tensors. Export is explicit caller preparation.
-``torch.ops.mojolearn.train`` trains a whole mojolearn Sequential model and
-returns parameters, optimizer state and its loss curve.
-
-In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+``torch.ops.mojolearn.train`` and this module's ``ops``, ``library_path``
+and ``native_library_path`` were removed. Train a model with
+``mojolearn.Sequential(...).compile(...).fit(x, y)`` and continue a fit with
+``fit(..., resume=True)``. Run an exported model on PyTorch tensors with
+``mojolearn.import_model(path).run_torch(*tensors)``.
 """
-import platform as _platform
+# TOMBSTONE: torch.ops.mojolearn.train (removed API: the registered PyTorch operator, its C++ registration
+# mojolearn_torch.so and this module's ops / library_path / native_library_path) deleted 2026-11-30 by lane
+# torch-op-retire-1 (Andrew, 2026-11-30); code recoverable at 1c4c1c3b4b.
+# Restore: git apply experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md
+# "torch.ops.mojolearn.train").
+# Importing the module refuses with the replacement, so an old `from mojolearn.adapters import torch` fails by name
+# instead of with an AttributeError later. (mojolearn.adapters.max refuses the same way.)
 
-from . import _shipped
-
-__all__ = ["ops", "library_path", "native_library_path"]
-
-
-def _import_torch():
-    # An absent torch refuses by name (mojolearn/_optional.py); an installed torch that fails to import keeps
-    # its own error instead of being reported as missing.
-    try:
-        import torch
-    except ImportError as exc:
-        from .._optional import refuse_missing as _refuse_missing
-        _refuse_missing(exc, "torch", feature="mojolearn.adapters.torch", package="PyTorch", extra="torch",
-                        hint="(Linux: pip install mojolearn \"mojolearn-core[torch]\"; AMD: the ROCm build from "
-                             "https://download.pytorch.org/whl/rocm7.2)")
-    return torch
-
-
-_torch = _import_torch()
-
-def _torch_cxx11_abi(series):
-    """The C++ ABI (0 or 1) of the installed torch. torch reports it through
-    torch.compiled_with_cxx11_abi() (torch._C._GLIBCXX_USE_CXX11_ABI). A torch
-    that reports neither is taken as ABI 1 from 2.9 on: since 2.9 every Linux
-    wheel PyTorch publishes (manylinux_2_28) is built with the C++11 ABI and the
-    old-ABI builds are gone. Older or unparsable series give None (a mismatch)."""
-    probe = getattr(_torch, "compiled_with_cxx11_abi", None)
-    if callable(probe):
-        return int(bool(probe()))
-    flag = getattr(getattr(_torch, "_C", None), "_GLIBCXX_USE_CXX11_ABI", None)
-    if flag is not None:
-        return int(bool(flag))
-    parts = str(series).split(".")
-    if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit():
-        return None
-    return 1 if (int(parts[0]), int(parts[1])) >= (2, 9) else None
-
-
-def _refusal(record):
-    """Why this torch cannot load the shipped registration, or None. The
-    registration is a C++ extension built against one Torch minor series, one
-    backend and one C++ ABI (recorded in adapters.json)."""
-    want = record.get("torch") or {}
-    have = _shipped.series(_torch.__version__)
-    if have != want.get("series"):
-        return (f"it was built for torch {want.get('series')}.x and torch {_torch.__version__} is installed; "
-                f"install {record.get('requirements', {}).get('torch', 'torch ' + str(want.get('series')))}")
-    backend = want.get("backend")
-    if backend == "rocm" and not getattr(_torch.version, "hip", None):
-        return f"this mojolearn runs on AMD and torch {_torch.__version__} is not a ROCm build"
-    if backend == "cuda" and (getattr(_torch.version, "hip", None) or not getattr(_torch.version, "cuda", None)):
-        return f"this mojolearn runs on NVIDIA and torch {_torch.__version__} is not a CUDA build"
-    if backend == "mps" and _platform.system() != "Darwin":
-        return "the MPS build of the adapter loads on macOS only"
-    abi = want.get("cxx11_abi")
-    if abi is not None and _torch_cxx11_abi(have) != abi:
-        return f"torch {_torch.__version__} uses a different C++ ABI than the one the adapter was built with"
-    return None
-
-
-def _load():
-    record = _shipped.manifest()
-    why = _refusal(record)
-    if why is not None:
-        raise ImportError("mojolearn.adapters.torch cannot load: " + why)
-    if not hasattr(_torch.ops, "mojolearn") or not hasattr(_torch.ops.mojolearn, "train"):
-        _torch.ops.load_library(_shipped.path("torch"))
-    return _torch.ops.mojolearn
-
-
-# Whole-model only (Andrew, 2026-10-24): the registration defines train and nothing else. The
-# per-operation torch.ops.mojolearn.operation was removed (docs/TOMBSTONES.md) and must not come back.
-#: ``torch.ops.mojolearn``: the registered ``train`` operator.
-ops = _load()
-
-
-def library_path():
-    """The path of the PyTorch registration this module loaded.
-
-    Returns
-    -------
-    str
-        The installed ``mojolearn_torch.so``, usable with
-        ``torch.ops.load_library`` in another process.
-    """
-    return _shipped._NATIVE("path", ("torch",), _shipped._CONTEXT)
-
-
-def native_library_path():
-    """The path of the native mojolearn adapter library the operators call.
-
-    Returns
-    -------
-    str
-        The installed ``libmojolearn_adapter.so``.
-    """
-    return _shipped._NATIVE("path", ("native",), _shipped._CONTEXT)
+raise ImportError(
+    "mojolearn.adapters.torch was removed: the registered operator torch.ops.mojolearn.train is retired. "
+    "Train with mojolearn.Sequential(...).compile(...).fit(x, y) and continue a fit with fit(..., resume=True); "
+    "run an exported model on PyTorch tensors with mojolearn.import_model(path).run_torch(*tensors).",
+    name="mojolearn.adapters.torch")

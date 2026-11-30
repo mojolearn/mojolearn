@@ -136,7 +136,7 @@ def test_different_inputs_cannot_be_admitted(fixture, tmp_path, changed):
     elif changed == 'runtime':
         current['runtime_identity'] = {'runtime': 'e' * 64}
     elif changed == 'adapter':
-        # A declared retained adapter turns on exact source/build admission.
+        # A retained set that declares framework adapters is refused (they were removed on 2026-11-30).
         device = hc.decoded(proof['original_device']['proof'])
         device['adapters'] = {'mojolearn/cuda/sm_89/_adapters': {'files': {'a': 'a' * 64}}}
         raw = json.dumps(device)
@@ -229,30 +229,6 @@ def test_packer_reports_original_sources_and_zero_new_compilations(fixture, tmp_
                for row in result['binding_origin'].values())
     assert all(r['source_commit'] == NEW and r['origin'] == 'retained-composition' and 'built_by' not in r
                for r in result['host_native'].values())
-
-
-def test_adapter_closure_resolves_symlinked_temp_root_and_rejects_source_escape(tmp_path):
-    root = tmp_path / 'source'
-    files = {'adapters/native/c_api.mojo': 'from core.fixture import scalar\n',
-             'core/fixture.mojo': 'comptime scalar = 1\n', 'adapters/max_ops/__init__.mojo': '',
-             'adapters/torch/registration.cpp': '#include "abi.h"\n', 'adapters/native/abi.h': '// API\n'}
-    files.update({p: '# fixture\n' for p in ('packaging/adapters/build.sh', 'packaging/adapters/fetch_torch.py',
-                 'packaging/adapters/manifest.py', 'packaging/adapters/pins.json')})
-    for name, text in files.items():
-        p = root / name
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text)
-    link = tmp_path / 'link'
-    link.symlink_to(root, target_is_directory=True)
-    inputs = rc.adapter_inputs(link)
-    assert inputs == rc.adapter_inputs(root)
-    assert inputs['core/fixture.mojo'] == hc.file_sha(root / 'core/fixture.mojo')
-    outside = tmp_path / 'outside.mojo'
-    outside.write_text('comptime scalar = 2\n')
-    (root / 'core/fixture.mojo').unlink()
-    (root / 'core/fixture.mojo').symlink_to(outside)
-    with pytest.raises(ValueError, match='escaping adapter source'):
-        rc.adapter_inputs(link)
 
 
 def phase_context(context):

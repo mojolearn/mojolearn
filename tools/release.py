@@ -172,7 +172,7 @@ THE STEPS
                      stale table): no PASSED receipt for these wheel bytes, no
                      publish-macos
   gate-apple         the installed-wheel framework adapter smoke on this Mac (tools/adapter_gate.py): the
-                     macOS wheel in a fresh venv, torch and max installed from the shipped pins,
+                     macOS wheel in a fresh venv, torch and the front-ends installed from its extras,
                      tools/adapter_wheel_smoke.py --device mps under the Metal lock; only PASSED passes
                      (NO_FRAMEWORK fails); receipt <version>/<commit12>/gate-apple/adapters/;
                      MOJOLEARN_RELEASE_ADAPTERS=0 skips it
@@ -227,7 +227,7 @@ THE STEPS
   gate-nvidia        } THE RELEASE GATE, after linux-pack and before any publish: tools/release_lq_smoke.py
   gate-amd           }   --gate runs tools/gate_smoke_box.py <vendor> <version> ... all ON the held lq box
                          (never the Mac, nothing rented): release-light-v1 completes eleven installed
-                         correctness records, 24 autograd entries and three adapter phases against the
+                         correctness records, 24 autograd entries and the adapter phases against the
                          exact candidate wheels. A 30-minute total ceiling includes setup; timeouts fail.
                          No opponent/performance campaign or native compilation is part of publication.
                          Validated unchanged autograd artifact inputs reuse their original binaries.
@@ -1228,7 +1228,7 @@ STEP_TABLE = [
     ("macos-build", "macos", ["reuse-plan", "readiness"], "mac"),
     ("macos-smoke", "macos", ["macos-build"], "mac"),
     # THE APPLE ADAPTER GATE (2026-10-24, AGENTS.md "Framework adapters are the same API in another format"):
-    # the Torch and MAX adapters of the built macOS wheel, installed into a fresh venv, on MPS/Metal
+    # run_torch and the front-ends of the built macOS wheel, installed into a fresh venv, on MPS/Metal
     ("gate-apple", "macos", ["macos-smoke"], "mac"),
     # Andrew 2026-10-10: identity runs ONCE; a mismatch is a bug to fix, never a reason to rerun.
     # macos-self-test (the same `verify --tamper-test` macos-smoke runs on the same
@@ -4271,10 +4271,7 @@ class Release(release_identity_wheels.IdentityOnWheels):
             pack_cwd = ROOT
             self.say("  packing with the retained host composition " + composition["receipt"]
                      + " (host bindings from " + composition["owner"] + ")")
-        # THE FRAMEWORK ADAPTERS ship with every native set (packaging/adapters/);
-        # MOJOLEARN_RELEASE_ADAPTERS=0 releases none, legs and pack alike.
-        if os.environ.get("MOJOLEARN_RELEASE_ADAPTERS", "1") != "0":
-            args += ["--require-adapters"]
+        # (--require-adapters went with the framework adapters, 2026-11-30, docs/TOMBSTONES.md mojolearn_train)
         if getattr(self.args, "candidate_version", ""):
             # a measurement build (tools/release.py candidate): the local version and the defines, never the release's
             args += ["--local-version", self.args.candidate_version]
@@ -5183,7 +5180,7 @@ class Release(release_identity_wheels.IdentityOnWheels):
     def apple_adapter_gate(self):
         AG = adapter_gate_module()
         if not AG.enabled():
-            return "adapters skipped (MOJOLEARN_RELEASE_ADAPTERS=0: no adapters ship)"
+            return "adapters skipped (MOJOLEARN_RELEASE_ADAPTERS=0: the adapter smoke is off)"
         ok, why = self.apple_adapters_ok()
         if ok:
             return why + " (receipt exists)"
@@ -6538,7 +6535,7 @@ class Release(release_identity_wheels.IdentityOnWheels):
 
     def have_gate_apple(self, rec):
         if not adapter_gate_module().enabled():
-            return "skipped (MOJOLEARN_RELEASE_ADAPTERS=0: no adapters ship)"
+            return "skipped (MOJOLEARN_RELEASE_ADAPTERS=0: the adapter smoke is off)"
         ok, why = self.apple_adapters_ok()
         return (why + " (receipt exists)") if ok else None
 

@@ -110,8 +110,6 @@ test_forest_inference_engine.py	0	ok	1.1	148
 test_forest_list_label_admission_cost.py	5	ok	0.7	132
 test_forest_protocol.py	0	ok	2.0	227
 test_fowlkes_mallows_score.py	0	ok	1.8	249
-test_framework_metadata_native_provider.py	0	ok	0.9	122
-test_framework_version_metadata.py	0	ok	0.8	121
 test_full_reset_numpy_free_import.py	1	failed	2.0	134
 test_gbdt_catboost_defaults.py	0	ok	1.1	148
 test_gbdt_feature_fraction.py	0	ok	1.4	218

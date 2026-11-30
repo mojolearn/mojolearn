@@ -175,7 +175,7 @@ class LinuxCpuFeaturesArePinned(unittest.TestCase):
     def test_every_pin_names_the_features(self):
         import release_linux_group_composition as rlgc
         want = "--target-features ${MOJOLEARN_LINUX_CPU_FEATURES:-%s}" % rlgc.LINUX_CPU_FEATURES
-        files = sorted((REPO / "bindings").glob("*.sh")) + [REPO / "packaging/adapters/build.sh"]
+        files = sorted((REPO / "bindings").glob("*.sh"))
         pins = 0
         for f in files:
             for n, line in enumerate(f.read_text().splitlines(), 1):

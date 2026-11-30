@@ -1,7 +1,7 @@
 """Revalidate retained individual CUDA groups and official PTX staging.
 
 This module proves source/recipe/raw-to-staged bytes. It does not infer runtime,
-readback, adapter, or whole-package admission from those compilation facts.
+readback or whole-package admission from those compilation facts.
 """
 from pathlib import Path
 import shutil
@@ -108,52 +108,9 @@ def device_groups(rows, root, revision, site, compiler, patchelf, evidence, leg,
     return extensions, origins, {}
 
 
-def adapter_group(directory, root, site, compiler, patchelf, evidence, postcompile):
-    """The retained standard CUDA adapter build has its own original schema."""
-    import importlib.util
-    import retained_release_composition as composition
-    from release_linux_group_composition import adapter_commands, DEVICE_RUNPATH, replay as elf_replay
-    directory = Path(directory)
-    capture = evidence.json(directory / 'adapter-before-build.json')
-    result = evidence.json(directory / 'adapter-build-result.json')
-    build = evidence.json(directory / 'adapters-raw/adapters-build.json')
-    expected = composition.adapter_inputs(root)
-    expected.update({name: hc.file_sha(root / name) for name in
-                    ('pixi.toml', 'pixi.lock', 'packaging/linux/stage_libs.py',
-                     'packaging/portable_math/portable_math.c', 'packaging/portable_math/stage.py')})
-    require(type(result.get('exit_code')) is int and result['exit_code'] == 0
-            and capture['compiler_sha256'] == compiler and capture['captured_inputs'] == expected,
-            'adapter original execution/compiler/source differs')
-    require(build['vendor'] == 'cuda' and build['arch'] == 'sm_89'
-            and build['numeric_mode'] == 'identical' and build['source_commit'] == capture['source_commit'],
-            'adapter source/target differs')
-    adapter_commands(capture, build, 'cuda', 'sm_89')
-    wheels = list((directory / 'torch-wheel-cache').glob('*.whl'))
-    require(len(wheels) == 1 and hc.file_sha(evidence.file(wheels[0])) == build['torch']['wheel_sha256'],
-            'original Torch input bytes differ')
-    stagedir = site / '_adapters'
-    staged = evidence.json(stagedir / 'adapters.json')
-    expected_manifest = dict(build, files=staged.get('files'))
-    require(staged == expected_manifest, 'adapter stage changed original provenance')
-    spec = importlib.util.spec_from_file_location('cuda_adapter_manifest', root / 'packaging/adapters/manifest.py')
-    api = importlib.util.module_from_spec(spec); spec.loader.exec_module(api)
-    require(build['sources'] == api.source_digests(root), 'adapter declared source differs')
-    api.check(stagedir, 'cuda', 'sm_89')
-    evidence.file(directory / 'adapter-build.log')
-    for role, name in api.FILES.items():
-        require(evidence.json(directory / 'adapter-build' / (role + '-command.json')) == build['commands'][role],
-                'original adapter command differs')
-        evidence.file(directory / 'adapter-build' / (role + '-build.log'))
-        raw = evidence.file(directory / 'adapters-raw' / name)
-        require(build['unstaged'][role] == dict(name=name, sha256=hc.file_sha(raw), bytes=raw.stat().st_size),
-                'original adapter image differs')
-        runpath = DEVICE_RUNPATH if role == 'native' else '$ORIGIN:$ORIGIN/../../../../torch/lib' if role == 'torch' else None
-        if role == 'native':
-            replay(raw, stagedir / name, 'cuda/sm_89', patchelf, evidence, postcompile)
-        else:
-            elf_replay(raw, stagedir / name, runpath, patchelf, evidence)
-    files = {p.name: hc.file_sha(evidence.file(p)) for p in stagedir.iterdir() if p.is_file()}
-    return {'mojolearn/cuda/sm_89/_adapters': dict(files=files, manifest_sha256=files['adapters.json'])}
+# TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
+# retained CUDA adapter group (adapter_group) went with them; code recoverable at 7cdd03cf00.
+# Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 
 
 def readbacks(directory, revision, site, hosts, extensions, leg, evidence):
@@ -251,7 +208,6 @@ def project(inputs, source_root, patchelf):
     hosts, origins = host_groups(inputs['hosts'], root, revision, site, compiler, patchelf, evidence, prefix)
     postcompile = native_postcompile(inputs, revision, evidence) if leg == 'cuda/sm_89' else None
     extensions, device_origins, indexes = device_groups(inputs['devices'], root, revision, site, compiler, patchelf, evidence, leg, postcompile)
-    adapters = adapter_group(inputs['adapter_directory'], root, site, compiler, patchelf, evidence, postcompile) if leg == 'cuda/sm_89' else {}
     runtime = runtime_group(inputs, root, site, evidence)
     if leg == 'cuda/sm_80':
         from verify_linux_surface_qualification import load_gpu_plugins
@@ -262,7 +218,6 @@ def project(inputs, source_root, patchelf):
             {name[len(prefix):]: digest for name, digest in extensions.items()}, indexes={})
     expected = {'host/' + Path(p).name for p in hosts} | {'identical/' + Path(p).name for p in extensions}
     expected |= {'.libs/' + n for n in runtime}
-    if adapters: expected |= {'_adapters/' + n for n in next(iter(adapters.values()))['files']}
     actual = {p.relative_to(site).as_posix() for p in site.rglob('*') if p.is_file()
               and ('.so' in p.name or p.suffix == '.mojoc' or p.name in ('adapters.json','_mojolearn_merged.json'))}
     require(actual == expected, 'unrecorded or missing stage assets')
@@ -271,7 +226,7 @@ def project(inputs, source_root, patchelf):
     return dict(source_commit=revision, source_inventory=inventory,
                 source_sha256=hashlib.sha256(json.dumps(inventory,separators=(',',':')).encode()).hexdigest(),
                 compiler_sha256=compiler, binding_layout='per-binding', release_modes=['identical'],
-                host_extension=hosts, extensions=extensions, merged_indexes=indexes, adapters=adapters,
+                host_extension=hosts, extensions=extensions, merged_indexes=indexes,
                 runtime_libraries=runtime, artifact_origins={**origins,**device_origins}, evidence=evidence.files,
                 readback_complete=complete)
 
@@ -286,7 +241,6 @@ def validate_bytes(proof, root):
     require(proof['merged_indexes'] == {}, 'individual images must not claim a merged index')
     require({p.name:hc.file_sha(p) for p in (root/'.libs').iterdir() if p.is_file()} == proof['runtime_libraries'],
             'packed runtime differs')
-    actual = {p.name:hc.file_sha(p) for p in (root/'_adapters').iterdir() if p.is_file()} if (root/'_adapters').exists() else {}
-    expected = {prefix+'_adapters':dict(files=actual,manifest_sha256=actual.get('adapters.json'))} if actual else {}
-    require(proof['adapters'] == expected and bool(actual) == (leg == 'cuda/sm_89'), 'packed adapters differ')
+    require(not (root / '_adapters').exists() and not proof.get('adapters'),
+            'the packed set carries framework adapters: they were removed on 2026-11-30')
     return True

@@ -1,5 +1,5 @@
 # Sourced (POSIX sh) by every binding build script, right after build_defines.sh, and by bindings/merged_build.sh
-# and tools/build_native_adapters.sh. Sets MOJOLEARN_COMPILE_JOBS_RESOLVED, the `-j` of the one compile line.
+# (and tools/build_native_adapters.sh until the framework adapters were removed, 2026-11-30). Sets MOJOLEARN_COMPILE_JOBS_RESOLVED, the `-j` of the one compile line.
 #
 #   MOJOLEARN_COMPILE_JOBS set:   used as is (a positive integer, else the build stops).
 #   unset or empty, Linux:        every core this process may use: `nproc` (CPU affinity / cpuset), capped by the

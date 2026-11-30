@@ -115,19 +115,18 @@
 #                        (dists.txt) and results.json come home in --out (default
 #                        ~/mojolearn-evidence/index-install/<V>/<I>/<stamp>-<vendor>).
 #                        tools/index_install_check.sh runs both vendors at once.
-#   --adapters           also smoke the FRAMEWORK ADAPTERS the wheel ships (local wheel
+#   --adapters           also smoke run_torch and the front-ends (local wheel
 #                        only): a venv with the box's site packages, the wheel and its
 #                        plugins installed, then tools/adapter_wheel_smoke.py runs the
-#                        adapters' own whole-model checkers (torch.compile, Torch
-#                        training, MAX training) against the INSTALLED files for every framework
+#                        adapters' own checkers (run_torch, anndata, mudata, medimage)
+#                        against the INSTALLED wheel for every framework
 #                        that imports there. Its tools travel as one tarball, sha256
 #                        checked on the box; the receipt is <out>/adapter-smoke.json:
 #                        PASSED, NO_FRAMEWORK (nothing to run; reported, not passed)
 #                        or FAILED (fails this smoke).
-#   --adapter-install L  with --adapters: pip-install first the framework releases
-#                        the shipped adapters.json names, L = a comma list of torch, max
-#                        and medimage (Torch from the index the registration was built
-#                        against; medimage: the [medimage] extra's readers).
+#   --adapter-install L  with --adapters: pip-install first the wheel's extras,
+#                        L = a comma list of torch, anndata and medimage (Torch from PyPI; on AMD give the ROCm torch
+#                        through the box image; medimage: the [medimage] extra's readers).
 #
 # A RENTED RUNPOD RUN, IN ORDER: Mac dead-man armed BEFORE the create (lease +
 # ready timeout + 10 min, by id or by name); create; wait for ssh (600 s); arm
@@ -373,15 +372,14 @@ done
 fi
 QUALIFY_SHA=$(shasum -a 256 "$QUALIFY" | cut -d' ' -f1)
 # THE FRAMEWORK ADAPTERS' SMOKE (--adapters): its controller and the adapters'
-# own checkers, as one tarball (the checkers import native_training_fixtures).
+# own checkers, as one tarball.
 if [ "$ADAPTERS" = 1 ]; then
     [ -z "$FROM_INDEX" ] || die "--adapters smokes a local wheel; it is refused with --from-index"
-    [ -z "$ADAPTER_INSTALL" ] || printf '%s' "$ADAPTER_INSTALL" | grep -Eq '^(torch|max|anndata|medimage)(,(torch|max|anndata|medimage)){0,3}$' \
-        || die "--adapter-install must be a comma list of torch, max, anndata and medimage"
+    [ -z "$ADAPTER_INSTALL" ] || printf '%s' "$ADAPTER_INSTALL" | grep -Eq '^(torch|anndata|medimage)(,(torch|anndata|medimage)){0,2}$' \
+        || die "--adapter-install must be a comma list of torch, anndata and medimage"
     ADAPTER_BUNDLE="$TMPD/adapter-smoke.tgz"
     tar czf "$ADAPTER_BUNDLE" -C "$ROOT" tools/adapter_wheel_smoke.py tools/check_native_adapters.py \
-        tools/check_native_training_adapters.py tools/native_training_fixtures.py \
-        tools/check_max_training_adapters.py tools/check_anndata_adapter.py tools/check_mudata_adapter.py \
+        tools/check_anndata_adapter.py tools/check_mudata_adapter.py \
         tools/check_medimage_adapter.py \
         || die "could not pack the adapter smoke tools"
     ADAPTER_BUNDLE_SHA=$(shasum -a 256 "$ADAPTER_BUNDLE" | cut -d' ' -f1)
@@ -449,7 +447,7 @@ echo \$? > smoke.exit
 fi
 if [ "$ADAPTERS" = 1 ]; then
   # The framework adapters from the INSTALLED wheel (tools/adapter_wheel_smoke.py):
-  # the box's own torch/max are visible through --system-site-packages.
+  # the box's own torch is visible through --system-site-packages.
   mkdir -p $RDIR/adapter-tools && tar xzf $RDIR/adapter-smoke.tgz -C $RDIR/adapter-tools
   "\$PY" -m venv --system-site-packages $RDIR/av > adapter_venv.log 2>&1 || { (apt-get -o DPkg::Lock::Timeout=120 update -qq && apt-get -o DPkg::Lock::Timeout=120 install -y -qq python3-venv) >> adapter_venv.log 2>&1 && "\$PY" -m venv --system-site-packages $RDIR/av >> adapter_venv.log 2>&1; }
   $RDIR/av/bin/pip install --disable-pip-version-check "$RDIR/$(basename "$WHEEL")"$PLUGIN_BOX_PATHS numpy >> adapter_venv.log 2>&1
@@ -1259,14 +1257,14 @@ if [ -n "$LANES" ]; then
     fi
 fi
 # The framework adapters, judged here: FAILED fails the smoke; NO_FRAMEWORK
-# (no torch or max on the box to run them with) is said, not passed.
+# (no torch on the box to run them with) is said, not passed.
 if [ "$ADAPTERS" = 1 ]; then
     [ -f "$OUT/remote/adapters/adapter-smoke.json" ] && cp "$OUT/remote/adapters/adapter-smoke.json" "$OUT/adapter-smoke.json"
     _as=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status"))' "$OUT/adapter-smoke.json" 2>/dev/null)
     tail -1 "$OUT/remote/adapter_smoke.log" 2>/dev/null | sed 's/^/  /'
     case "$_as" in
         PASSED) say "adapters: PASSED ($OUT/adapter-smoke.json)" ;;
-        NO_FRAMEWORK) say "adapters: NO_FRAMEWORK: neither torch nor max imports on this box; nothing ran (give --adapter-install)" ;;
+        NO_FRAMEWORK) say "adapters: NO_FRAMEWORK: torch does not import on this box; nothing ran (give --adapter-install)" ;;
         *) say "adapters: FAILED (${_as:-no receipt}); logs in $OUT/remote/adapters"; _v=1 ;;
     esac
 fi

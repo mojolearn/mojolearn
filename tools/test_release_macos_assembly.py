@@ -93,26 +93,10 @@ def test_prepare_copies_admitted_groups_without_mutating_or_linking_originals(tm
     assert helper.read_bytes() == b"already-compiled-helper"
 
 
-def test_native_source_refresh_retains_frontend_and_unrelated_inputs():
-    original = {"native": "old", "shared": "same", "frontend": "same", "builder": "same"}
-    current = dict(original, native="new")
-    native = {"native": "new", "shared": "same"}
-    frontends = {"torch": {"frontend": "same", "shared": "same", "builder": "same"}}
-    assert assembly.native_source_refresh(original, current, native, frontends) == current
-    for name in ("shared", "frontend", "builder", "unknown"):
-        with pytest.raises(ValueError, match="non-native sources changed"):
-            assembly.native_source_refresh(original, dict(current, **{name: "changed"}), native, frontends)
-    with pytest.raises(ValueError, match="non-native sources changed"):
-        assembly.native_source_refresh(original, {k: v for k, v in current.items() if k != "frontend"}, native, frontends)
-
-
 def wheel_fixture(tmp_path):
     pkg = tmp_path / "pkg"
     document = {"groups": [], "indexes": {}}
-    data = {"mojolearn/_adapters/libmojolearn_adapter.so": b"native",
-            "mojolearn/_adapters/mojolearn_torch.so": b"torch",
-            "mojolearn/_adapters/mojolearn_ops.mojoc": b"max",
-            "mojolearn/_adapters/adapters.json": b"{}"}
+    data = {}
     for mode in assembly.MODES:
         flat, _ = assembly.flatten_index(index())
         path = pkg / mode / assembly.INDEX
@@ -125,8 +109,8 @@ def wheel_fixture(tmp_path):
     return pkg, document, data
 
 
-@pytest.mark.parametrize("damage", [None, "missing", "stray", "changed-index", "missing-max"])
-def test_wheel_membership_gate_covers_every_flat_group_and_adapter(tmp_path, damage):
+@pytest.mark.parametrize("damage", [None, "missing", "stray", "changed-index", "adapters"])
+def test_wheel_membership_gate_covers_every_flat_group_and_no_adapters(tmp_path, damage):
     pkg, document, data = wheel_fixture(tmp_path)
     if damage == "missing":
         del data["mojolearn/host/_mojolearn_dev_one.so"]
@@ -134,8 +118,8 @@ def test_wheel_membership_gate_covers_every_flat_group_and_adapter(tmp_path, dam
         data["mojolearn/stale.so"] = b"stale"
     elif damage == "changed-index":
         data[f"mojolearn/host/{assembly.INDEX}"] = b'{}'
-    elif damage == "missing-max":
-        del data["mojolearn/_adapters/mojolearn_ops.mojoc"]
+    elif damage == "adapters":   # the framework adapters were removed (2026-11-30): a wheel that ships them fails
+        data["mojolearn/_adapters/adapters.json"] = b"{}"
     wheel = tmp_path / "fixture.whl"
     with zipfile.ZipFile(wheel, "w") as archive:
         for name, contents in data.items():
@@ -145,20 +129,8 @@ def test_wheel_membership_gate_covers_every_flat_group_and_adapter(tmp_path, dam
             assembly.verify_wheel(wheel, pkg, document)
     else:
         result = assembly.verify_wheel(wheel, pkg, document)
-        assert len(result) == 5
+        assert len(result) == 2
         assert result["mojolearn/host/_mojolearn_dev_one.so"] == hashlib.sha256(b"stripped-and-signed").hexdigest()
-
-
-def test_old_complete_adapter_manifest_cannot_bypass_per_role_proof(tmp_path, monkeypatch):
-    # adapter_copy must demand explicit current native/transitive admission;
-    # the old manifest's local-source hashes alone are insufficient.
-    from types import SimpleNamespace
-    api = SimpleNamespace(check=lambda *args, **kwargs: {"schema": "mojolearn.adapters.v1"})
-    monkeypatch.setattr(assembly, "module", lambda *args: api)
-    proof = tmp_path / "old-manifest.json"
-    assembly.write(proof, {"schema": "mojolearn.adapters.v1", "complete": True})
-    with pytest.raises(ValueError, match="per-role adapter composition proof"):
-        assembly.adapter_copy(tmp_path, tmp_path / "old", proof, tmp_path / "staged", {})
 
 
 def test_frozen_source_refresh_removes_old_python_and_preserves_staged_native(tmp_path, monkeypatch):
@@ -190,8 +162,7 @@ def test_frozen_source_refresh_removes_old_python_and_preserves_staged_native(tm
             assembly.write(output / "frozen-input-equality.json", {"complete": True})
 
     monkeypatch.setattr(assembly.Runner, "run", admission)
-    monkeypatch.setattr(assembly, "adapter_copy", lambda *args, **kwargs: None)
-    assembly.refresh_source(output, document, assembly.Runner(output, document), "unused", "unused")
+    assembly.refresh_source(output, document, assembly.Runner(output, document))
     assert not (pkg / "obsolete.py").exists()
     assert (pkg / "new_name.py").read_text() == "NEW = True\n"
     assert native.read_bytes() == b"admitted-staged-bytes"
@@ -211,4 +182,4 @@ def test_changed_staging_checker_invalidates_check_reuse(tmp_path, monkeypatch):
     monkeypatch.setattr(assembly.Runner, "run", lambda *args, **kwargs:
                         assembly.write(output / "frozen-admission.json", {"active": [], "indexes": {}}))
     with pytest.raises(ValueError, match="check must be rerun"):
-        assembly.refresh_source(output, document, assembly.Runner(output, document), "unused", "unused")
+        assembly.refresh_source(output, document, assembly.Runner(output, document))
