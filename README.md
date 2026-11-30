@@ -16,7 +16,7 @@ bit for bit, not merely within a numerical tolerance.
   models, Mamba-1/2/3 state-space models and Samba attention/state-space
   hybrids train and serve under the same contract, alongside recurrent
   networks.
-- **100+ machine-learning algorithms and model components across 18 families**,
+- **100+ machine-learning algorithms and model components across over a dozen families**,
   from neural networks to tree ensembles and classical models.
 - **Serve models trained elsewhere.** Neural models trained in other
   frameworks can be served with identical outputs across vendors.
@@ -79,20 +79,19 @@ The table shows representative methods, with related estimator variants grouped 
 | boosting | symmetric-tree, depth-wise, loss-guided and ordered boosting; AdaBoost, DART |
 | trees and ensembles | decision trees, random forests, Extra Trees, isolation forests, bagging, voting, stacking, SHAP explanations, imported XGBoost and LightGBM models |
 | clustering | k-means, mini-batch and bisecting k-means, DBSCAN, HDBSCAN, agglomerative, spectral, mean shift, OPTICS, affinity propagation, Gaussian and Bayesian Gaussian mixtures |
-| neighbors, density and search | nearest neighbors, k-NN, radius neighbors, kernel density, local outlier factor, label propagation, IVF-Flat, IVF-PQ, CAGRA |
+| neighbors, density and search | nearest neighbors, k-NN, radius neighbors, kernel density, local outlier factor, label propagation, IVF-Flat, IVF-PQ, CAGRA, Tanimoto and MinMax fingerprint similarity search |
 | linear models | least squares, ridge, lasso, elastic net, logistic regression, SGD, Huber, Poisson, Gamma, Tweedie, Bayesian ridge, ARD, Lars, quantile and isotonic regression |
-| kernel methods and Gaussian processes | SVMs, kernel ridge, Gaussian process regression and classification, sparse variational GP, Nystroem, random Fourier and chi-square features |
+| kernel methods and Gaussian processes | SVMs, kernel ridge, Gaussian process regression and classification, sparse variational GP, Nystroem, random Fourier and chi-square features, Tanimoto and MinMax kernels |
 | decomposition and manifold | PCA, incremental and kernel PCA, truncated SVD, NMF, ICA, factor analysis, PLS, CCA, dictionary learning, sparse PCA, LDA, UMAP, t-SNE, Isomap, MDS, LLE |
 | time series | ARIMA, AutoARIMA, Holt-Winters, ETS, STL, VAR, Theta, Croston, GARCH, Prophet-style forecasting, KPSS |
-| statistics and survival | Mann-Whitney, Wilcoxon, t and Kolmogorov-Smirnov tests with permutation and Monte Carlo p-values, multiple-testing corrections, logistic-regression inference, Kaplan-Meier, log-rank tests, Cox proportional hazards, concordance, time-dependent AUC and Brier scores |
+| statistics and survival | Mann-Whitney, Wilcoxon, t and Kolmogorov-Smirnov tests with permutation and Monte Carlo p-values, multiple-testing corrections, logistic-regression inference, Kaplan-Meier, log-rank tests, Cox proportional hazards, concordance, time-dependent AUC and Brier scores, weight-of-evidence binning, scorecards, stability indices |
 | pharmacometrics | population nonlinear mixed-effects models (FO, FOCE, FOCEI, Laplace, SAEM), NONMEM control streams, compartment and ODE dosing simulation, visual predictive checks, NPDE |
 | single-cell and spatial omics | Scrublet, Harmony, scVI, Leiden, Louvain, PhenoGraph, PAGA, diffusion pseudotime, FlowSOM, marker genes, spatial neighbors and statistics |
-| chemistry and credit risk | Tanimoto and MinMax fingerprint similarity and kernels, weight-of-evidence binning, scorecards, stability indices |
-| signals and images | FFT (the numpy.fft names), spherical harmonic transforms, image and volume resizing, spline interpolation, resampling to a voxel spacing |
 | preprocessing, probabilistic models and resampling | scalers, encoders, imputers, discretization, feature selection, naive Bayes, discriminant analysis, bootstrap, permutation tests, Monte Carlo integration |
-| linear algebra | matrix products, Cholesky, QR, LU, eigendecomposition, SVD, least squares |
+| linear algebra and transforms | matrix products, Cholesky, QR, LU, eigendecomposition, SVD, least squares, FFT (the numpy.fft names), spherical harmonic transforms |
 
-Also provided are evaluation metrics, cross-validation, CPU training and
+Also provided are evaluation metrics, cross-validation, image and volume
+resizing, spline interpolation, resampling to a voxel spacing, CPU training and
 inference, Hugging Face checkpoint loading and decoding, BF16 and INT8
 weight storage, tokenized corpora and a built-in verifier.
 
