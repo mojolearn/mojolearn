@@ -83,6 +83,13 @@ NON_COMPUTING = frozenset((
     # a continuation container the model's own stream call builds (it runs on that
     # model's side, as ImportedProgram does on import_model's): w3-integrate-9
     "GenerationStream",
+    # Sequential's layer objects (lanes nn-layers-3d and fft-3, python/mojolearn/_x_sequence_layers.py): each
+    # constructor is one "layer_spec" call that admits and records the layer's arguments and computes nothing;
+    # `Sequential.add(layer)` appends that record to the model, and the Sequential built through the view carries
+    # the side, as a GaussianProcess* carries it for its Kernel spec. The computing Conv2d/Conv1d (xcnn) layers
+    # run forward and backward themselves and take device=. L40S smoke of 1a2b017793: these were refused
+    # ("takes no device=") in lanes sequence-composed-*, generic-attrs-sequence and generic-pickle-sequence.
+    "Conv3d", "ConvTranspose2d", "ConvTranspose3d", "Upsample", "AFNO2D",
 ))
 
 

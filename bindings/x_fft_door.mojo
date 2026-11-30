@@ -34,6 +34,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr, GILReleased
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
+from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_buffer_owner_pack import native_storage_allocate
 from bindings.py_balanced import py_call, py_type, py_setattr
@@ -930,6 +931,11 @@ def x_fft_prepare(call: PythonObject) raises -> FftJob:
     var op = Int(py=call[0])
     var args = call[1]
     var context = call[2]
+    # NumPy's types (ndarray, its scalars) join the shared context's admission tuples on the first call after NumPy
+    # is loaded; every later call is one native dict probe. Without it the NumPy-free context's `native_value_types`
+    # refused every ndarray input ("Sequential requires native input types"; L40S smoke of 1a2b017793, every
+    # fn-fft lane). The same call x_image_operation makes (bindings/x_image_door.mojo).
+    classical_connect_numpy(context)
     if op >= FFT_DOOR_FFT and op <= FFT_DOOR_IHFFT:
         return _one_axis(op, args, context)
     if op >= FFT_DOOR_FFTN and op <= FFT_DOOR_IRFFT2:

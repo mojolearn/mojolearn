@@ -253,8 +253,14 @@ def _desc_inputs(op: String, c: RCtx, n: GNode) -> List[Int]:
     var d = List[Int]()
     if (op == "Reshape" or op == "Expand" or op == "Squeeze" or op == "Unsqueeze" or op == "Split"
             or op == "ReduceSum" or op == "ReduceMean" or op == "ReduceMax" or op == "ReduceMin"
-            or op == "ReduceL2" or op == "Trilu" or op == "Gather" or op == "CumSum"):
+            or op == "ReduceL2" or op == "Trilu" or op == "CumSum"):
         d.append(1)
+    # Gather's indices are data (smoke-fix-neural, 2026-11-30): lane onnx-ops-5 lowers computed indices as one
+    # gather on the executor (_Low._gather), so the node computing them must be needed. With Gather listed here the
+    # walk in _analyse never lowered that node and _gather's `get` raised "the lowering reached value 'bidx' before
+    # the node that computes it" (lane sequence-onnx-import-readers, L40S smoke of 1a2b017793). Folded indices still
+    # need no node (_analyse skips a node whose outputs are folded), and an initializer has no node, so a constant
+    # or ids-input Gather lowers exactly as before. autograd/import_padded.mojo `_is_desc` already omits Gather.
     elif op == "Slice":
         d.append(1)
         d.append(2)
