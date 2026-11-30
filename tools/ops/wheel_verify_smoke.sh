@@ -113,6 +113,7 @@ HELPER="$PY $HERE/wheel_verify_smoke.py"
 wheels=("$WHEEL_DIR"/mojolearn_core-*.whl)
 [ -e "${wheels[0]}" ] || wheels=("$WHEEL_DIR"/mojolearn-*.whl)
 plugins=()
+APPLE_WHEEL=0; case "${wheels[0]}" in *macosx*) APPLE_WHEEL=1 ;; esac
 if [ "$SIDE" = gpu ]; then
   for w in "$WHEEL_DIR"/mojolearn_nvidia-*.whl "$WHEEL_DIR"/mojolearn_amd-*.whl; do [ -e "$w" ] && plugins+=("$w"); done
 fi
@@ -156,14 +157,15 @@ elif [ -n "${SOURCE_COMMIT:-}" ] && git -C "$SOURCE_ROOT" rev-parse --git-dir >/
 fi
 if [ ! -e "${wheels[0]}" ] || [ "${#wheels[@]}" -ne 1 ]; then
   echo "install rc=1 expected exactly one mojolearn_core-*.whl (or one mojolearn-*.whl) in $WHEEL_DIR, found ${#wheels[@]}" >> "$OUT/SUMMARY.txt"
-elif [ "$SIDE" = gpu ] && [ "${#plugins[@]}" -ne 1 ]; then
+elif [ "$SIDE" = gpu ] && [ "$APPLE_WHEEL" = 0 ] && [ "${#plugins[@]}" -ne 1 ]; then
   echo "install rc=1 GPU mode expects exactly one GPU plugin wheel (mojolearn_nvidia-*.whl or mojolearn_amd-*.whl) in $WHEEL_DIR, found ${#plugins[@]}" >> "$OUT/SUMMARY.txt"
 fi
 WHEEL=${wheels[0]}
 INSTALL_SET="'$WHEEL'"
 GPU_CHECK=true
 if [ "$SIDE" = gpu ]; then
-  [ "${#plugins[@]}" -eq 1 ] && INSTALL_SET="'$WHEEL' '${plugins[0]}'" || WHEEL=/nonexistent
+  # THE APPLE WHEEL (2026-11-30) is one file with its Metal kernels inside: no plugin wheel; vendor() must be metal
+  if [ "$APPLE_WHEEL" = 1 ]; then :; elif [ "${#plugins[@]}" -eq 1 ]; then INSTALL_SET="'$WHEEL' '${plugins[0]}'"; else WHEEL=/nonexistent; fi
   # the GPU plugin must have loaded: a GPU smoke on a CPU-only answer would run every lane's CPU side only
   GPU_CHECK="'$VENV/bin/python' -I -c \"import mojolearn as ml; v = ml.vendor(); print('vendor', v); raise SystemExit(0 if v in ('cuda', 'hip', 'metal') else 3)\""
 fi
