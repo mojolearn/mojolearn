@@ -80,6 +80,7 @@ def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
         return _jadd_body[S](a, b)
 
 
+@no_inline
 def _jadd_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     """Third order: `jadd`'s one called instantiation per (K, T, S) (module note)."""
     return _jadd_body[S](a, b)
@@ -109,6 +110,7 @@ def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
         return _jsub_body[S](a, b)
 
 
+@no_inline
 def _jsub_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     """Third order: `jsub`'s one called instantiation per (K, T, S) (module note)."""
     return _jsub_body[S](a, b)
@@ -146,6 +148,7 @@ def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]
         return _jscale_body[S](a, c)
 
 
+@no_inline
 def _jscale_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]:
     """Third order: `jscale`'s one called instantiation per (K, T, S) (module note)."""
     return _jscale_body[S](a, c)
@@ -177,6 +180,7 @@ def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
         return _jmul_body[S](a, b)
 
 
+@no_inline
 def _jmul_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     """Third order: `jmul`'s one called instantiation per (K, T, S) (module note)."""
     return _jmul_body[S](a, b)
@@ -222,6 +226,7 @@ def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32,
         return _jchain_body[S](a, f0, f1, f2, f3)
 
 
+@no_inline
 def _jchain_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32, f2: Float32,
                                                 f3: Float32) -> JetN[K, T]:
     """Third order: `jchain`'s one called instantiation per (K, T, S) (module note)."""

@@ -271,6 +271,7 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
         return _pk_modes_body[S, K, T](model, depot, pv)
 
 
+@no_inline
 def _pk_modes_called[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8]) -> ModesN[K, T]:
     """Third order: `pk_modes`' one called instantiation per (S, K, T) (lane nlme-light-2)."""
     return _pk_modes_body[S, K, T](model, depot, pv)
