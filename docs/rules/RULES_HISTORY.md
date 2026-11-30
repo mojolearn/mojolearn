@@ -1175,13 +1175,6 @@ verbatim:
 >   explicit reuse flag (`tools/release.py --reuse-unchanged`). `tools/record_identity_column.sh` must default to a
 >   full record with reuse behind a flag.
 
-## Retired 2026-11-30 (Andrew): small rows as the median of 20 calls
+## 2026-11-30 (Andrew): the small-rows median was removed and restored the same day
 
-Replaced by "Every row is one call, end to end". The retired text, verbatim:
-
-- **Small rows are the median of consecutive calls inside the one scored run (Andrew, 2026-11-15; reworded 2026-11-16).** A row
-  whose first call AFTER the warmup takes under 10 ms is scored as the median of N consecutive calls (N = 20) made inside that one
-  scored run (that call plus 19 more); the cell records N, the spread and which rule scored it. The warmup itself never decides: it
-  carries start-up and compilation (a 6 ms row had a 1,051 ms warmup and was scored from one call). A compare never divides a
-  median by a single call without flagging the row (SCORING-MIXED). One scored run per arm is unchanged; nothing is rerun; big rows keep one call. Reason: a single call of a
-  millisecond-scale row is dominated by first-touch page faults and the allocator (program-run 3.4 ms once vs 0.76 ms steady).
+"Every row is one call" replaced the median-of-20 rule for a few hours; it was reverted when the cost of the 20 calls was read (under 0.2 s a row). The rule text is back in AGENTS.md part 3, unchanged, with the end-to-end rule beside it.
