@@ -454,6 +454,7 @@ __all__ = [
     "svm",
     "SpectralClustering",
     "SpectralEmbedding",
+    "DiffusionMap",  # top-level in _LAZY_NAMES and in the user guides; its API page is built from __all__
     "TransformerBlock",
     "TransformerState",
     "NearestNeighbors",

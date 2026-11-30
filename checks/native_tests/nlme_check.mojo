@@ -76,8 +76,9 @@ def _one_dose[S: Bool, T: Int = 1, K: Int = MK](model: Int, depot: Bool, pv: SIM
     var mc = pk_modes[S, K, T](model, False, pv)
     var md = pk_modes[S, K, T](model, model_is_oral(model), pv)
     var dose = SubjectDose[K, T, S](model, mc, md, rfp, rip, 0, 2, False)
-    _ = dose.record(rfp, rip, 0, False)
-    var f = dose.record(rfp, rip, 1, True)
+    var f = dose.jet()
+    dose.record(rfp, rip, 0, False, f)
+    dose.record(rfp, rip, 1, True, f)
     _ = rf^
     _ = ri^
     return f
@@ -188,9 +189,11 @@ def test_records_sorted_grouped_reset() raises:
     var rip = NI(unsafe_from_address=Int(rec.ri.unsafe_ptr()))
     var mc = pk_modes[False](MODEL_ONE_CMT, False, pv)
     var dose = SubjectDose[MK, 1, False](MODEL_ONE_CMT, mc, mc, rfp, rip, 0, 3, False)
-    _ = dose.record(rfp, rip, 0, False)
-    var at_reset = dose.record(rfp, rip, 1, True)
-    var after = dose.record(rfp, rip, 2, True)
+    var at_reset = dose.jet()
+    var after = dose.jet()
+    dose.record(rfp, rip, 0, False, at_reset)
+    dose.record(rfp, rip, 1, True, at_reset)
+    dose.record(rfp, rip, 2, True, after)
     _ = rec^  # rfp and rip are addresses of its buffers
     require(at_reset.v > Float32(0.0), "the dose is in the state up to the reset row")
     require(after.v == Float32(0.0), "the reset clears the earlier dose")

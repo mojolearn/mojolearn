@@ -8,13 +8,15 @@ tools/gate_smoke_box.py (gate-nvidia, gate-amd, ON the held box) and tools/relea
 
     venv     a FRESH venv (never the gate's measurement venv: its torch is the opponents' pinned build, the
              adapters are built against packaging/adapters/pins.json's) holding the gate's mojolearn wheels
-    smoke    tools/adapter_wheel_smoke.py --install torch,max --require torch,max --device <vendor's device>:
+    smoke    tools/adapter_wheel_smoke.py --install torch,max,anndata,medimage --require torch,max,anndata,mudata,medimage
+             --device <vendor's device>:
              what `pip install "mojolearn[torch]"` / `[max]` installs (the installed wheel's own extras, on Linux
              mojolearn-core's: torch with onnx and onnxscript, max), each holding the pin the shipped adapters.json
-             names (Torch from its index: PyPI for CUDA and Metal, the PyTorch ROCm 7.2 index for HIP), then the three whole-model phases torch-compile (models through
-             torch.compile(backend="mojolearn"), bit for bit mojolearn.import_model's output), torch-training
-             and max-training (torch.ops.mojolearn.train and MAX mojolearn_train/_resume, bit for bit
-             mojolearn.Sequential's fit) on that device. No per-operation phase: the per-op surfaces were removed
+             names (Torch from its index: PyPI for CUDA and Metal, the PyTorch ROCm 7.2 index for HIP), then the three whole-model phases torch-compile
+             (exported models through import_model(...).run_torch, bit for bit mojolearn.import_model's output),
+             torch-training and max-training (torch.ops.mojolearn.train and MAX mojolearn_train/_resume, bit for bit
+             mojolearn.Sequential's fit) on that device, and the front-ends' phases anndata, mudata and medimage
+             (FRONTENDS_INSTALL, FRONTENDS_REQUIRE: their extras installed, each phase required). No per-operation phase: the per-op surfaces were removed
              on 2026-10-24 (AGENTS.md "Framework adapters are the same API in another format").
     judge    ONLY a PASSED receipt with all three phases exit 0 passes. NO_FRAMEWORK is a FAILURE here (the
              frameworks must install and every phase must run), as is FAILED or a missing receipt.
@@ -34,6 +36,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 FRAMEWORKS = "torch,max"
 PHASES = ("torch-compile", "torch-training", "max-training")
+#: THE FRONT-ENDS (lane adapter-smoke-1, 2026-11-30): the AnnData, MuData and medical image front-ends ship in every
+#: wheel and are qualified like the framework adapters, from the installed wheel on each vendor with their extras
+#: (`[anndata]` installs anndata and mudata, `[medimage]` nibabel and pydicom). The smoke installs and requires them
+#: beside the frameworks, so a front-end that does not install or whose check fails makes the receipt FAILED (the
+#: judge passes only PASSED). PHASES, the receipt's recorded phase set, is unchanged: the front-ends' phases are in
+#: the receipt's own `phases` and `frontends`.
+FRONTENDS_INSTALL = "anndata,medimage"
+FRONTENDS_REQUIRE = "anndata,mudata,medimage"
 #: the device string each vendor's framework build uses (torch-ROCm keeps the cuda device type)
 DEVICE = {"nvidia": "cuda:0", "amd": "cuda:0", "apple": "mps",
           # the CPU route (release.py --identity-on-wheels): the CPU-only install refuses the framework adapters
@@ -111,11 +121,13 @@ def venv_commands(base_python, venv, installs):
 
 
 def smoke_command(vendor, venv, out, runner_python=None):
-    """The adapter smoke's argv for VENDOR: frameworks installed from the shipped pins, both required."""
+    """The adapter smoke's argv for VENDOR: frameworks installed from the shipped pins and the front-ends from their
+    extras, every one required."""
     if vendor not in DEVICE:
         raise ValueError("adapter gate: vendor is one of %s, not %r" % (", ".join(sorted(DEVICE)), vendor))
     return [str(runner_python or sys.executable), str(HERE / "adapter_wheel_smoke.py"), "--python", venv_python(venv),
-            "--out", str(out), "--device", DEVICE[vendor], "--install", FRAMEWORKS, "--require", FRAMEWORKS,
+            "--out", str(out), "--device", DEVICE[vendor], "--install", FRAMEWORKS + "," + FRONTENDS_INSTALL,
+            "--require", FRAMEWORKS + "," + FRONTENDS_REQUIRE,
             "--seconds", str(PHASE_SECONDS), "--install-seconds", str(INSTALL_SECONDS)]
 
 

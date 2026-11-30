@@ -28,10 +28,8 @@
 #              extra; pandas), added AFTER (a)-(c) so those still run on the core wheel + numpy alone. The
 #              extras are DOWNLOADED in the background from the start of `install` (extras-download.log, its own
 #              SUMMARY line, not a verdict step), in parallel with the install, imports, selftest, lanes and
-#              frames steps, so test-deps only installs local files. MAX (`mojolearn-core[max]`) is not added: its
-#              cp312 manylinux_2_34 wheel would install here, but it pulls max-core and the Mojo compiler, the CPU
-#              core wheel refuses the framework adapters by design and no test imports max
-#              (verify-fixtures-env, 2026-11-16).
+#              frames steps, so test-deps only installs local files. MAX (`mojolearn-core[max]`), anndata and
+#              medimage are not added to THIS venv: each extra gets its own venv in the `adapters` step (f).
 #   frames     (e) the Python frames census (tools/ops/python_frames_census.py): the Python that runs inside every
 #              public call, with verify's own fixtures, one process per public class and per CPU lane;
 #              OUT/python-frames/census.tsv and the totals in SUMMARY.txt. Reports; gates nothing (always rc=0)
@@ -39,8 +37,21 @@
 #              (tools/run_python_tests.py INSTALLED_BOOTSTRAP), one process per file (one per test for a file
 #              longer than an even share of the pool); GPU and optional-dependency tests skip with their reason
 #              and a file of skips only is listed as `env` (tests/ENV.txt), never as passed
+#   adapters   (f) every adapter and front-end WITH ITS OWN EXTRA (lane adapter-smoke-1, 2026-11-30): per extra of
+#              mojolearn-core (torch, max, anndata, medimage) a fresh venv `pip install '<core wheel>[<extra>]'
+#              [<plugin>]` exactly as a user installs it (a wrong pin or a dependency missing from the extra fails;
+#              an extra that cannot install on this platform is a failure, never environment), built in the
+#              background from the start (adapters-install, its own SUMMARY line, not a verdict step); then the
+#              adapter modules imported before any test package is added, the adapter's own test files and checkers
+#              on every side (GPU mode: the GPU set and MOJOLEARN_VENDOR=cpu; the framework adapters' CPU answer is
+#              their documented refusal), and on the GPU side the torch and MAX whole-model round trips of the
+#              release gate (tools/adapter_wheel_smoke.py, tools/check_max_training_adapters.py).
+#              wheel_verify_smoke.py ADAPTERS. Not under SMOKE_NUMERIC_MODE=fast (the adapters are judged in
+#              identical: bit for bit the Python API)
 # Parallel plan: tools/ops/wheel_verify_smoke.py (one worker per core; units longest first by the measured seconds
-# of tools/ops/wheel_verify_smoke_plan/<pool>.tsv or MEMORY_FROM; each unit starts when its measured peak RSS fits).
+# of tools/ops/wheel_verify_smoke_plan/<pool>.tsv, <pool>.gpu.tsv in GPU mode, or MEMORY_FROM; each unit starts when
+# its measured peak RSS fits and, in GPU mode, its measured peak device memory fits in the GPU's free memory; module
+# docstring GPU MEMORY). Each pool's results.tsv records peak_rss_mb and peak_gpu_mb per unit for the next plan.
 # Crashes: a unit or step that dies by a signal is rerun under `python -X faulthandler` and gdb (when on PATH);
 # traces in OUT/crashes/<unit>.txt, the top frame per crash in SUMMARY.txt.
 # Environment: PYTHON (default python3), SOURCE_ROOT (the checkout whose tests run; default this script's tree),
@@ -59,8 +70,13 @@
 # (mojolearn_nvidia-*.whl or mojolearn_amd-*.whl); `install` installs both and fails unless mojolearn.vendor() is a
 # GPU vendor; `lanes` runs every lane on BOTH sides in its process (a refused GPU side fails the lane as a refused CPU
 # side does; a side a lane declares it does not have reads n/a, never a failure; lanes/SIDES.tsv); every pool's
-# workers are the core allocation capped by the GPU's free memory per worker (SMOKE_GPU_MB_PER_WORKER, default
-# wheel_verify_smoke.py GPU_MEM_PER_WORKER_MB). The header adds the GPU name, driver and memory and the parallel plan.
+# workers are the core allocation, and the GPU's memory is planned PER UNIT (wheel_verify_smoke.py GPU MEMORY): each
+# unit's peak device memory is sampled from the driver (nvidia-smi per process; AMD KFD or rocm-smi; Apple not
+# sampled) into results.tsv, a unit starts when its measured peak (x1.2) fits in the device's free memory beside the
+# running units, an unmeasured unit reserves the upper tail of the measured peaks (SMOKE_GPU_MB_PER_WORKER, default
+# wheel_verify_smoke.py GPU_MEM_PER_WORKER_MB, until enough are measured), and a unit that fails with the device's
+# out-of-memory error is rerun once alone at the end of its pool (<pool>/RETRIED.tsv: `retried-alone ok` or failed).
+# The header adds the GPU name, driver and memory and the parallel plan.
 # Default STEPS leave out `frames` (it reports and gates nothing, and the CPU smoke of the same wheel takes it).
 # Same SUMMARY.txt format.
 # Exit 0 only when every step passed.
@@ -80,10 +96,10 @@ if [ "$SIDE" = gpu ] && [ "${SMOKE_NUMERIC_MODE:-identical}" = fast ]; then
   STEPS=${STEPS:-install,imports,selftest,fast,test-deps,tests}
   GPU_FLAG=--gpu
 elif [ "$SIDE" = gpu ]; then
-  STEPS=${STEPS:-install,imports,selftest,lanes,test-deps,tests}
+  STEPS=${STEPS:-install,imports,selftest,lanes,test-deps,tests,adapters}
   GPU_FLAG=--gpu
 else
-  STEPS=${STEPS:-install,imports,selftest,lanes,frames,test-deps,tests}
+  STEPS=${STEPS:-install,imports,selftest,lanes,frames,test-deps,tests,adapters}
   GPU_FLAG=
 fi
 #: the pandas and torch boundary tests and the torch adapter tests (python/mojolearn/tests: 20 files importorskip
@@ -164,6 +180,17 @@ if want test-deps && [ -n "$SMOKE_EXTRAS" ]; then
     -q --dest "$EXTRAS_DIR" --extra-index-url "$TORCH_CPU_INDEX" $SMOKE_EXTRAS > /dev/null &
   extras_pid=$!
 fi
+# THE ADAPTERS STEP's venvs, one per extra (`pip install '<core wheel>[<extra>]' [<plugin>]`, exactly as a user):
+# network-bound, all extras at once, started now so the downloads overlap the core steps as extras-download does
+ADAPTER_VENVS="$(dirname "$VENV")/adapter-venvs"
+ADAPTER_ARGS=(--python "$PY" --out "$OUT" --core-wheel "$WHEEL" --venv-root "$ADAPTER_VENVS")
+[ "$SIDE" = gpu ] && [ "${#plugins[@]}" -eq 1 ] && ADAPTER_ARGS+=(--plugin-wheel "${plugins[0]}")
+adapters_pid=""
+if want adapters && [ -e "$WHEEL" ]; then
+  # shellcheck disable=SC2086
+  $HELPER adapters-install "${ADAPTER_ARGS[@]}" $GPU_FLAG > "$OUT/adapters-install.log" 2>&1 &
+  adapters_pid=$!
+fi
 if want install && [ -e "$WHEEL" ]; then
   $HELPER step --out "$OUT" --name install -- bash -c \
     "'$PY' -m venv --clear '$VENV' && '$VPY' -m pip install --disable-pip-version-check --no-input -q --no-cache-dir $INSTALL_SET numpy && '$VPY' -m pip list --disable-pip-version-check --format=freeze && $GPU_CHECK"
@@ -193,6 +220,10 @@ want test-deps && $HELPER step --out "$OUT" --name test-deps -- "$VPY" -m pip in
   pytest==8.3.5 scipy scikit-learn $SMOKE_EXTRAS
 # shellcheck disable=SC2046,SC2086
 want tests && $HELPER tests --python "$VPY" --out "$OUT" --tests-root "$SOURCE_ROOT/python/mojolearn/tests" $GPU_FLAG $(mem tests)
+[ -n "$adapters_pid" ] && wait "$adapters_pid"
+# shellcheck disable=SC2086
+want adapters && [ -e "$WHEEL" ] && $HELPER adapters "${ADAPTER_ARGS[@]}" \
+  --tests-root "$SOURCE_ROOT/python/mojolearn/tests" ${MEMORY_FROM:+--memory-dir "$MEMORY_FROM"} $GPU_FLAG
 
 # the verdict: every step named in STEPS must have a line, and every line rc=0
 failed=""

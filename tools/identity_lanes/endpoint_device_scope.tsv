@@ -108,3 +108,11 @@ mojolearn.KaplanMeierFitter.fit_right_censoring	cpu	KaplanMeierFitter runs on th
 mojolearn.KaplanMeierFitter.percentile	cpu	KaplanMeierFitter runs on the host cores in float64 and refuses device='gpu' by name (python/mojolearn/_survival.py).
 mojolearn.KaplanMeierFitter.predict	cpu	KaplanMeierFitter runs on the host cores in float64 and refuses device='gpu' by name (python/mojolearn/_survival.py).
 mojolearn.KaplanMeierFitter.survival_function_at_times	cpu	KaplanMeierFitter runs on the host cores in float64 and refuses device='gpu' by name (python/mojolearn/_survival.py).
+mojolearn.KaplanMeierFitter.fit	cpu	KaplanMeierFitter runs on the host cores in float64 and refuses device='gpu' by name (python/mojolearn/_survival.py); lane coverage-audit-1 (2026-11-30): fit joins the six methods scoped on 2026-11-29.
+mojolearn.logrank_test.call	cpu	logrank_test runs on the host cores in float64 and refuses device='gpu' by name (python/mojolearn/_survival.py; lane fn-survival-logrank is one-sided).
+mojolearn.multivariate_logrank_test.call	cpu	multivariate_logrank_test runs on the host cores in float64 and refuses device='gpu' by name (python/mojolearn/_survival.py; lane fn-survival-logrank is one-sided).
+mojolearn.false_discovery_control.call	cpu	false_discovery_control corrects float64 p-values on the host cores and takes device None or 'cpu' only (python/mojolearn/_stats.py; lane fn-stats-fdr is one-sided).
+mojolearn.multipletests.call	cpu	multipletests corrects float64 p-values on the host cores and takes device None or 'cpu' only (python/mojolearn/_stats.py; lane fn-stats-fdr is one-sided).
+mojolearn.select_features_by_iv.call	cpu	select_features_by_iv reads a fitted binning's IV totals on the host and refuses device='gpu' by name (bindings/prep_scorecard_native_door.mojo _select_by_iv; lane fn-select-features-by-iv is one-sided).
+mojolearn.host_predict.call	cpu	This public API explicitly requests host inference.
+mojolearn.host_model.call	cpu	This public API explicitly requests host inference.
