@@ -187,7 +187,7 @@ def sha256(path):
 def gate_argv(vendor, version, out_root, candidate_wheels=(), source_commit=None, autograd_manifest=None,
               adapters=True, profile="release-light-v1", identity_once=False):
     """The box argv (run from the source tree) of tools/gate_smoke_box.py VENDOR VERSION <out_root> all.
-    ADAPTERS False (MOJOLEARN_RELEASE_ADAPTERS=0: no adapters ship) passes --no-adapters."""
+    ADAPTERS False (MOJOLEARN_RELEASE_ADAPTERS=0: the adapter smoke is off) passes --no-adapters."""
     if vendor not in VENDORS or not re.fullmatch(r"[0-9A-Za-z.+-]+", version):
         raise SystemExit(f"release-gate: takes nvidia|amd and a version, not {vendor!r} {version!r}")
     from release_gate_profiles import PROFILES

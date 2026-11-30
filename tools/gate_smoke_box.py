@@ -527,7 +527,7 @@ def main(argv):
     parser.add_argument('--source-commit')
     parser.add_argument('--autograd-manifest')
     parser.add_argument('--no-adapters', action='store_true',
-                        help='record the adapter stage as disabled (MOJOLEARN_RELEASE_ADAPTERS=0: no adapters ship)')
+                        help='record the adapter stage as disabled (MOJOLEARN_RELEASE_ADAPTERS=0: the adapter smoke is off)')
     parser.add_argument('--no-identity-lanes', action='store_true',
                         help='release.py --identity-on-wheels: the correctness stage drops its identity-lane jobs '
                              '(the one column record of the same wheels ran them)')

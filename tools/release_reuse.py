@@ -528,7 +528,7 @@ def linux_phase_builders(tree, identities):
         return {name: builder_view(name, content, members) for name, content in data.items()}
     return dict(schema='mojolearn.linux.builder-phases.v1',
         bindings={key: view(binding_members(ident['name'])) for key, ident in identities.items()},
-        runtime=view(None), adapters=view({'packaging/adapters/build.sh', 'adapters'}),
+        runtime=view(None),
         cuda_postcompile=dict(block=hashlib.sha256(phase.encode()).hexdigest(),
             helpers={name: sha256(tree / name) for name in CUDA_PHASE_HELPERS}))
 

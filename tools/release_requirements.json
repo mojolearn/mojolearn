@@ -562,8 +562,7 @@
       "python/mojolearn/*.py"
     ],
     "toolchain_dependencies": [
-      "pixi.lock",
-      "packaging/adapters/pins.json"
+      "pixi.lock"
     ]
   },
   "source_exclude": [
