@@ -180,6 +180,92 @@ def _generic_fixture(X, yc, yr):
     return Xp, ycp, yrp, series, groups
 
 
+#: THE CLASS RECIPES (lane arms-all-api-2, 2026-11-30). A class the bare generic fixture cannot fit (its constructor
+#: requires an argument the declared type does not give, or its fit refuses the 64 x 4 rows: it wants a square
+#: matrix, a series, 3-D rows, a second target column, fewer components than its default) was recorded
+#: "n/a:generic-fixture" and NO generic lane ran it, while tools/verification_endpoints.py credited these lanes with
+#: its digest_, attribute, pickle and check endpoints. A recipe is the smallest parameter set and input that fits the
+#: class on the SAME bounded fixture, built from the fixture's own rows, labels and target (no per-class data); its
+#: first fit argument, when it is an array, is then the class's rows for every answer the lane reads. A recipe that
+#: still refuses leaves the class n/a exactly as before (the refusal is its part), never a failure.
+#: BayesianGaussianMixture is here for another reason: at its default n_components=1 every label is 0, so no fault
+#: in its device label pass could move its check (coverage_sabotage.tsv post090-bgmm-argmax-gpu); two components.
+#: checks_generic.py `_checks_generic_recipe` is the same table (each fragment spells what it reads): keep them equal.
+#: tools/identity_lanes/generic_fixture_na.tsv lists the (lane, class) pairs that still run nothing; the reach tool
+#: (tools/endpoint_arm_reach.py) credits a generic lane with a class only when it is not listed there.
+#: Bits change on every column together for the classes that start running (RECORD OWED).
+def _generic_recipe(name, Xp, ycp, yrp):
+    """{"params": constructor keywords, "fit": fit arguments} for the class named `name`, or {} (the declared-type
+    default of `_generic_build` / `_generic_fit_args`)."""
+    rows = Xp.shape[0]
+
+    def affinity():
+        # a dense, symmetric, strictly positive similarity of the fixture's rows (the square matrix the graph and
+        # diffusion classes take): exp(-squared distance), float32, elementwise in a fixed order
+        d = np.zeros((rows, rows), dtype=np.float32)
+        for j in range(Xp.shape[1]):  # small-loop(the fixture's four features)
+            diff = (Xp[:, j][:, None] - Xp[:, j][None, :]).astype(np.float32)
+            d = (d + diff * diff).astype(np.float32)
+        return np.ascontiguousarray(np.exp(-d).astype(np.float32))
+
+    def series2():
+        return np.ascontiguousarray(np.stack([yrp, yrp[::-1]], axis=1).astype(np.float32))
+
+    lists = {"n_lists": 2, "n_probes": 2}
+    table = {
+        "BayesianGaussianMixture": lambda: {"params": {"n_components": 2}},
+        "CCA": lambda: {"params": {"n_components": 1}},
+        "PLSCanonical": lambda: {"params": {"n_components": 1}},
+        "GaussianRandomProjection": lambda: {"params": {"n_components": 2}},
+        "SparseRandomProjection": lambda: {"params": {"n_components": 2}},
+        "Scrublet": lambda: {"params": {"n_prin_comps": 2}},
+        "FlowSOM": lambda: {"params": {"xdim": 3, "ydim": 3, "n_clusters": 3}},
+        "SelfOrganizingMap": lambda: {"params": {"xdim": 3, "ydim": 3}},
+        "SelectKBest": lambda: {"params": {"k": 2}, "fit": (Xp, ycp)},
+        "IsotonicRegression": lambda: {"fit": (np.ascontiguousarray(Xp[:, :1]), yrp)},
+        "MultiOutputRegressor": lambda: {"fit": (Xp, series2())},
+        "MultiOutputClassifier": lambda: {"fit": (Xp, np.ascontiguousarray(np.stack([ycp, ycp[::-1]], axis=1)))},
+        "RegressOut": lambda: {"fit": (Xp, np.ascontiguousarray(yrp[:, None]))},
+        "DiffusionMap": lambda: {"fit": (affinity(),)},
+        "Louvain": lambda: {"fit": (affinity(),)},
+        "Leiden": lambda: {"fit": (affinity(),)},
+        "PageRank": lambda: {"fit": (affinity(),)},
+        "PAGA": lambda: {"fit": (affinity(), np.ascontiguousarray(np.arange(rows, dtype=np.int64) % 4))},
+        "Cholesky": lambda: {"fit": (np.ascontiguousarray((Xp.T @ Xp + np.float32(4.0) * np.eye(Xp.shape[1],
+                                                                                              dtype=np.float32))
+                                                          .astype(np.float32)),)},
+        "IVFIndex": lambda: {"params": dict(lists)},
+        "IVFSQIndex": lambda: {"params": dict(lists)},
+        "IVFRaBitQIndex": lambda: {"params": dict(lists)},
+        "IVFPQIndex": lambda: {"params": dict(lists, pq_dim=2, pq_bits=4)},
+        "ExponentialSmoothing": lambda: {"params": {"endog": yrp.copy()}, "fit": ()},
+        "STL": lambda: {"params": {"endog": yrp.copy(), "period": 4}, "fit": ()},
+        "VAR": lambda: {"params": {"endog": series2()}, "fit": ()},
+        "AutoARIMA": lambda: {"params": {"endog": yrp.copy()}, "fit": ()},
+        "GridSearchCV": lambda: {"params": {"param_grid": {"alpha": [0.5, 1.0]}, "cv": 2}, "fit": (Xp, yrp)},
+        "RandomizedSearchCV": lambda: {"params": {"param_distributions": {"alpha": [0.5, 1.0]}, "n_iter": 2,
+                                                  "cv": 2, "random_state": 0}, "fit": (Xp, yrp)},
+        "AlternatingLeastSquares": lambda: {"params": {"factors": 2, "iterations": 2, "random_state": 0},
+                                            "fit": (Xp,)},
+        "SparseCoder": lambda: {"params": {"dictionary": np.ascontiguousarray(Xp[:3])}},
+        "KaplanMeierFitter": lambda: {"fit": (yrp,)},
+        "MultiLabelBinarizer": lambda: {"fit": ([(0,), (1,), (0, 1)],)},
+    }
+    for recurrent in ("RNN", "LSTM", "GRU"):  # small-loop(the three recurrent cells): rows as 2 steps of 2 features
+        table[recurrent + "Classifier"] = lambda: {"fit": (np.ascontiguousarray(Xp.reshape(rows, 2, 2)), ycp)}
+        table[recurrent + "Regressor"] = lambda: {"fit": (np.ascontiguousarray(Xp.reshape(rows, 2, 2)), yrp)}
+    make = table.get(name)
+    return make() if make is not None else {}
+
+
+def _generic_class_fixture(fixture, recipe):
+    """The fixture a class's parts read: its recipe's first fit argument as the rows when that is an array."""
+    fit = recipe.get("fit")
+    if fit and isinstance(fit[0], np.ndarray):
+        return (fit[0],) + tuple(fixture[1:])
+    return fixture
+
+
 def _generic_words(exc):
     import re
     return re.sub(r"0x[0-9a-fA-F]+", "0x?", " ".join(str(exc).split()))[:160]
@@ -379,13 +465,17 @@ def _generic_make(ml, where, name, kwargs):
     return getattr(space, name)(**kwargs)
 
 
-def _generic_build(ml, where, name, cls):
+def _generic_build(ml, where, name, cls, recipe=None):
     """(object built through the view, None) or (None, why the generic fixture does not apply). A refusal whose words
-    name the device raises: it is a failure of the side, never n/a."""
+    name the device raises: it is a failure of the side, never n/a. `recipe` (`_generic_recipe`) gives constructor
+    keywords, required ones included."""
     import re
     kind = getattr(cls, "_estimator_type", None)
+    given = dict((recipe or {}).get("params") or {})
     kwargs = {}
     for param in _generic_required(cls.__init__) or ():
+        if param in given:
+            continue
         if param in ("estimator", "base_estimator"):
             kwargs[param] = _generic_members(ml, kind)[0]
         elif param == "estimators":
@@ -393,6 +483,7 @@ def _generic_build(ml, where, name, cls):
             kwargs[param] = [("a", first), ("b", second)]
         else:
             return None, f"its constructor requires {param}="
+    kwargs.update(given)
     try:
         est = _generic_make(ml, where, name, kwargs)
     except Exception as exc:  # noqa: BLE001 -- the class's own refusal of the generic arguments is its record
@@ -413,12 +504,15 @@ def _generic_build(ml, where, name, cls):
     return est, None
 
 
-def _generic_fit_args(cls, fixture):
-    """(the fit arguments the declared type and the fit signature pick, None) or (None, why there are none)."""
+def _generic_fit_args(cls, fixture, recipe=None):
+    """(the fit arguments the declared type and the fit signature pick, None) or (None, why there are none); a
+    recipe's own fit arguments (`_generic_recipe`, `()` for a fit that takes none) win."""
     Xp, ycp, yrp, series, _groups = fixture
     fit = getattr(cls, "fit", None)
     if not callable(fit):
         return None, "it has no fit"
+    if recipe and recipe.get("fit") is not None:
+        return tuple(recipe["fit"]), None
     required = _generic_required(fit)
     if required and required[0] == "y":
         if len(required) > 1:
@@ -440,19 +534,19 @@ def _generic_fit_args(cls, fixture):
     return ((Xp, ycp) if len(required) == 2 else (Xp,)), None
 
 
-def _generic_prepare(ml, fixture, where, name, cls, fit, label, side, failed, group=None):
+def _generic_prepare(ml, fixture, where, name, cls, fit, label, side, failed, group=None, recipe=None):
     """(est, fit args, why). est None and why None: a failure was appended to `failed`. est None with a why: the
     class could not be built. est set with a why: built, not fitted (the why says why). args None with no why: built
     and not asked to fit. In a group of `_generic_BOUNDS` the fit runs at the size bounds; a fit that refuses the
-    bound runs again at the class's own size."""
+    bound runs again at the class's own size. `recipe`: the class's `_generic_recipe`."""
     try:
-        est, why = _generic_build(ml, where, name, cls)
+        est, why = _generic_build(ml, where, name, cls, recipe)
     except Exception as exc:  # noqa: BLE001 -- a constructor that refuses the side is a failure, never n/a
         failed.append(f"{label}({side!r} side) raised {type(exc).__name__}: {_generic_words(exc)}")
         return None, None, None
     if est is None or not fit:
         return est, None, why
-    args, why = _generic_fit_args(cls, fixture)
+    args, why = _generic_fit_args(cls, fixture, recipe)
     if args is None:
         return est, None, why
     own = _generic_bound_ensemble(est, group)
@@ -627,8 +721,9 @@ def _generic_attrs_part(ml, where, name, cls, est, args, fixture):
 
 
 def _generic_answer_method(est, args, Xp):
-    """predict or transform where the object was fitted on rows; None otherwise."""
-    if args is None or args[0] is not Xp:
+    """predict or transform where the object was fitted on rows; None otherwise (a recipe's fit of no arguments
+    included)."""
+    if not args or args[0] is not Xp:
         return None
     for method in ("predict", "transform"):
         if callable(getattr(est, method, None)):
@@ -756,7 +851,9 @@ def _generic_run(ml, X, yc, yr, mechanism, group):
     parts, failed = {}, []
     for where, name, cls in run:  # driver-loop: over the public classes of one group, one bounded unit each
         label = f"{where}.{name}" if where else name
-        est, args, why = _generic_prepare(ml, fixture, where, name, cls, fit, label, side, failed, group)
+        recipe = _generic_recipe(cls.__name__, *fixture[:3])
+        cfix = _generic_class_fixture(fixture, recipe)
+        est, args, why = _generic_prepare(ml, cfix, where, name, cls, fit, label, side, failed, group, recipe)
         if est is None and why is None:
             continue
         if why is not None:
@@ -765,7 +862,7 @@ def _generic_run(ml, X, yc, yr, mechanism, group):
                 continue
             label = label + ".unfitted"
         try:
-            parts[label] = part_of(ml, where, name, cls, est, args, fixture)
+            parts[label] = part_of(ml, where, name, cls, est, args, cfix)
         except Exception as exc:  # noqa: BLE001 -- a broken round trip or a refusal of the side, collected below
             failed.append(f"{label}: {type(exc).__name__}: {_generic_words(exc)}")
     if failed:

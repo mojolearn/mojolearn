@@ -1,0 +1,13 @@
+diff --git a/x_cluster/optics_xi_device.mojo b/x_cluster/optics_xi_device.mojo
+index 87ebec2020..9972d272c1 100644
+--- a/x_cluster/optics_xi_device.mojo
++++ b/x_cluster/optics_xi_device.mojo
+@@ -173,6 +173,8 @@ def xi_label_kernel(ordering: IPtr, as_: IPtr, ae_: IPtr, na: IPtr, labels: IPtr
+     var q = _tid()
+     if q < Int(m):
+         xi_label_cell(ordering, as_, ae_, na, labels, q)
++        if q == 0:  # SABOTAGE post090-optics-xi-label-gpu: the first plotted point's label one on (-1 becomes 0)
++            labels[Int(ordering[0])] = labels[Int(ordering[0])] + Int32(1)
+ 
+ 
+ struct _XiPool(Movable):

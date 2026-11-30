@@ -1,0 +1,13 @@
+diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
+index 77ca9340d5..d656c19af8 100644
+--- a/x_cluster/device_ops.mojo
++++ b/x_cluster/device_ops.mojo
+@@ -277,6 +277,8 @@ def _nearest_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, labels: IP
+     var t = _tid()
+     if t < Int(na):
+         nearest_row(a, b, Int(nb), Int(d), labels, dist, t)
++        if t == 0 and Int(nb) > 1:  # SABOTAGE post090-xc-nearest-label-gpu: row 0's nearest-center label one center on
++            labels[0] = Int32((Int(labels[0]) + 1) % Int(nb))
+ 
+ 
+ def _sqrt_kernel(x: FPtr, n: Int32):
