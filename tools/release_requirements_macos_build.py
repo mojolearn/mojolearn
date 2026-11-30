@@ -46,12 +46,8 @@ equal to a compile in this build. Any other outcome refuses.
            ad-hoc sign; shrink_wheel.py: strip -x, ad-hoc sign). install_name_tool,
            strip and codesign are not compilers; any byte difference refuses.
 
-compile-apple/adapters/apple is admitted on the apple-pack contract
-(release_compile_subunit_evidence): the shipped adapters.json names the commit,
-sources, compiler invocations and shipped bytes; Mojo sources outside adapters/
-are bound by this build's whole-tree compile keys. Limitation: the adapter's raw
-(pre-strip) bytes are not retained, so its unstaged -> shipped step is the
-manifest's own record, not a replay.
+(compile-apple/adapters/apple went with the MAX operations on 2026-11-30, docs/TOMBSTONES.md mojolearn_train;
+a wheel that still ships mojolearn/_adapters/ is refused.)
 """
 import copy
 import hashlib
@@ -91,8 +87,7 @@ def supports_requirement(wanted):
     binding = wanted.get("inputs", {}).get("binding")
     if isinstance(binding, dict):
         return binding.get("target") == MAC and compiled.supports_requirement(wanted)
-    return sub.supports_requirement(wanted) and sub._what(wanted) == "adapters" \
-        and wanted["inputs"]["environment"].get("target") == MAC
+    return False
 
 
 def sha_bytes(data):
@@ -360,20 +355,13 @@ def _facts(root, producer):
                     "the wheel ships a merged group this build did not compile: " + tier)
         members = [m for g in groups.values() for m in g["members"]]
         require(len(members) == len(set(members)), "a binding is a member of two groups")
-        actual = {}
-        names = [n for n in archive.namelist() if n.startswith("mojolearn/_adapters/") and not n.endswith("/")]
-        for name in names:
-            data = archive.read(name)
-            actual[name.rsplit("/", 1)[1]] = (sha_bytes(data), len(data))
-        require("mojolearn/_adapters/adapters.json" in names, "the macOS wheel ships no adapters")
-        manifest = json.loads(archive.read("mojolearn/_adapters/adapters.json"))
-    actual.pop("adapters.json")
-    files = sub._manifest_files(manifest, actual)
+        require(not any(n.startswith("mojolearn/_adapters/") for n in archive.namelist()),
+                "the macOS wheel ships framework adapters: they were removed on 2026-11-30 (docs/TOMBSTONES.md)")
     host = {json.dumps(g["host_toolchain"], sort_keys=True) for g in groups.values()}
     require(len(host) == 1, "the merged groups name different Apple toolchains")
     return dict(producer=NAME, source_root=str(Path(root).resolve()), source_revision=revision,
                 checkout=str(checkout), merged_key=merged_key, generated=generated,
-                host_toolchain=json.loads(host.pop()), compiled_sources={}, manifest=manifest, files=files,
+                host_toolchain=json.loads(host.pop()), compiled_sources={},
                 groups=groups, evidence=evidence,
                 # Which groups this build compiled and which it placed from an earlier
                 # compile of the same key (each group's `compile` names when and where).
@@ -393,7 +381,7 @@ def _collect(root, document, producer):
             "the ledger names another Apple toolchain")
     context["apple_toolchain"] = facts["host_toolchain"]
     context.setdefault("cpu_target", MAC)
-    units = {"compile-apple/adapters/apple": dict(what="adapters")}
+    units = {}
     for stem, group in facts["groups"].items():
         for name in group["members"]:
             if group["tier"] == "host":
@@ -442,12 +430,8 @@ def _binding_check(requirement_id, wanted, facts, unit):
 
 
 def _check(requirement_id, wanted, facts, unit):
-    import release_compile_subunit_evidence as sub
-    if unit["what"] == "binding":
-        return _binding_check(requirement_id, wanted, facts, unit)
-    require(wanted["inputs"]["environment"].get("target") == MAC, "unsupported compile target/configuration")
-    rows, _ = sub._pack_check(requirement_id, wanted, facts, unit)
-    return rows, list(facts["evidence"]) + [g["key_ref"] for g in facts["groups"].values()]
+    require(unit["what"] == "binding", "unsupported compile target/configuration")
+    return _binding_check(requirement_id, wanted, facts, unit)
 
 
 class _Adapter:

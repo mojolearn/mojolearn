@@ -27,7 +27,6 @@ def snapshot():
     return dict(revision="b" * 40, bindings=[binding("one", "one-bytes"), binding("two", "two-bytes")],
         runtime=dict(identity={"runtime": "pinned"}, unresolved=None),
         toolchains={"linux-64": {"packages": ["mojo-pin"]}},
-        adapters=dict(sources={"adapters/native/c_api.mojo": "mojo-bytes"}, unresolved=[]),
         lanes={"one": dict(sources={"core/shared.mojo": "shared", "python/mojolearn/one.py": "wrapper-one"},
                            bindings=["one"], precision_limitations=[]),
                "two": dict(sources={"core/shared.mojo": "shared", "python/mojolearn/two.py": "wrapper-two"},
@@ -63,11 +62,10 @@ class Dependencies(unittest.TestCase):
 
     def test_binding_and_adapter_units_ignore_global_source_globs(self):
         rows = self.expand()["requirements"]
-        self.assertEqual(len(rows), 6)  # two native bindings, runtime, adapters, two lanes
+        self.assertEqual(len(rows), 5)  # two native bindings, runtime, two lanes (no adapters unit since 2026-11-30)
         self.assertTrue(all(not r["inherit_source_inputs"] and not r["source_inputs"] for r in rows))
         self.assertTrue(all(not r["configuration"] for r in rows))
-        adapter = next(r for r in rows if "/adapters/" in r["id"])
-        self.assertIn("adapters/native/c_api.mojo", adapter["resolved_inputs"]["adapter_sources"])
+        self.assertFalse([r for r in rows if "/adapters/" in r["id"]])
 
     def test_selected_flags_change_only_affected_compile_and_identity_units(self):
         key = snapshot()["bindings"][0]["key"]
@@ -159,21 +157,13 @@ class Dependencies(unittest.TestCase):
             self.assertEqual(expanded["requirements"][0]["unresolved_inputs"],
                              ["dependency_context.cpu_target is required"])
 
-    def test_apple_adapter_uses_actual_apple_arch_and_builder_view(self):
-        import release_reuse as rr
-        arches = {row.arch for row in rr.bindings(rr.MACOS, ["identical"]) if not row.host}
-        self.assertEqual(arches, {"apple"})
+    def test_apple_compile_has_no_adapter_unit(self):
+        # the framework adapters' compile sub-unit went with the MAX operations (2026-11-30, docs/TOMBSTONES.md)
         snap = snapshot()
         snap["bindings"] = [binding("one", "bytes", vendor="metal", arch="apple", target="osx-arm64")]
-        snap["adapters"]["builder_views"] = {"osx-arm64": {"tools/build_macos.sh": "filtered-adapter-builder"}}
         with patch.object(d, "frozen_snapshot", return_value=snap):
             expanded = d.expand_catalog(".", "HEAD", dict(requirements=[dict(spec("compile"), id="compile-apple")]), self.config)
-        adapter = next(row for row in expanded["requirements"] if "/adapters/" in row["id"])
-        self.assertEqual(adapter["id"], "compile-apple/adapters/apple")
-        self.assertFalse(adapter["unresolved_inputs"])
-        self.assertEqual(adapter["resolved_inputs"]["environment"]["arch"], "apple")
-        self.assertEqual(adapter["resolved_inputs"]["environment"]["builders"],
-                         {"tools/build_macos.sh": "filtered-adapter-builder"})
+        self.assertFalse([row for row in expanded["requirements"] if "/adapters/" in row["id"]])
 
     def test_partial_lane_binding_context_does_not_hide_unmapped_helper(self):
         snap = snapshot()

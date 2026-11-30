@@ -142,38 +142,10 @@ def _worker_snapshot(root, request):
         result["runtime"] = dict(identity=rr.runtime_identity(facts),
             unresolved=rr.unreadable_runtime(rr.runtime_identity(facts)))
         result["toolchains"] = facts["toolchain"]
-    if request.get("compile"):
-        # This standalone build is outside release_reuse's Python binding table.
-        # Follow the same supported Mojo import resolver, plus local C++ headers.
-        seeds = ["adapters/native/c_api.mojo"] + [str(p.relative_to(root))
-            for p in (root / "adapters/max_ops").rglob("*.mojo")]
-        todo, paths, missing = list(seeds), set(), []
-        while todo:
-            rel = todo.pop()
-            if rel in paths:
-                continue
-            paths.add(rel)
-            path = root / rel
-            if not path.is_file():
-                missing.append("missing adapter source: " + rel)
-                continue
-            for module, names in bincache.parse_imports(path.read_text()):
-                resolved = bincache.resolve(module, names, path, [root, root / "bindings"])
-                if resolved is None:
-                    missing.append("unresolved adapter import: " + rel + ": " + module)
-                else:
-                    todo += [str(p.relative_to(root)) for p in resolved]
-        # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the C++
-        # registration's sources (adapters/torch, its includes) and fetch_torch.py are no adapter build input any
-        # more; code recoverable at 1c4c1c3b4b. Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch.
-        paths.update(["packaging/adapters/build.sh", "packaging/adapters/manifest.py", "packaging/adapters/pins.json"])
-        hashes = {p: _file_hash(root, p) for p in sorted(paths)}
-        missing += ["missing adapter build input: " + p for p, value in hashes.items() if value is None]
-        builder_views = {}
-        for target, builders in ((rr.LINUX, rr.LINUX_BUILDERS), (rr.MACOS, rr.MACOS_BUILDERS)):
-            builder_views[target] = {rel: rr.builder_view(rel, (root / rel).read_bytes(),
-                {"packaging/adapters/build.sh", "adapters"}) if (root / rel).is_file() else None for rel in builders}
-        result["adapters"] = dict(sources=hashes, unresolved=missing, builder_views=builder_views)
+    # TOMBSTONE: mojolearn_train (removed API: the MAX operations) deleted 2026-11-30 by lane torch-op-retire-1: the
+    # framework adapters' compile sub-unit (adapters/native, adapters/max_ops, packaging/adapters: snapshot
+    # "adapters" and the compile-<vendor>/adapters/<arch> rows) went with it; code recoverable at 6a373929e3.
+    # Restore: ~/mojolearn-evidence/experiments-removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
     if request.get("lanes"):
         sources, reasons = ls.lane_sources()
         result["loader_routes"] = loader_routes(root, ls.host_surface())
@@ -1221,24 +1193,6 @@ def expand_catalog(root, revision, catalog, configuration=None, *, log_dir=None)
                 rt = snapshot["runtime"]
                 expanded.append(_unit(spec, "runtime", dict(unit=common, runtime=rt["identity"]),
                     [], common_missing + ([rt["unresolved"]] if rt["unresolved"] else []), ["native-runtime-libraries"]))
-            arches = sorted({b["arch"] for b in rows if b["tier"] != "host" and b["arch"] != "sm_80"})
-            for arch in arches:
-                adapter = snapshot["adapters"]
-                exemplar = next(b for b in rows if b["arch"] == arch and b["tier"] != "host")
-                # Selecting a binding image does not configure the separately
-                # built adapter. Keep its own original builder contract.
-                original = next(b for b in source_snapshot["bindings"] if b["key"] == exemplar["key"])
-                environment = {k: v for k, v in (original["identity"] or {}).items()
-                    if k in ("target", "vendor", "arch", "toolchain", "flags", "image", "host_toolchain")}
-                environment["builders"] = adapter.get("builder_views", {}).get(target)
-                adapter_missing = list(adapter["unresolved"])
-                if not environment["builders"] or any(v is None for v in environment["builders"].values()):
-                    adapter_missing.append("adapter invocation builder provenance missing")
-                expanded.append(_unit(spec, "adapters/" + (arch or "native"),
-                    dict(unit=common, adapter_sources=adapter["sources"], environment=environment),
-                    list(adapter["sources"]) + list(environment["builders"] or {}),
-                    common_missing + adapter_missing + exemplar["unresolved"],
-                    ["native-adapter-library", "max-operation-package"]))
             if not rows:
                 expanded.append(_unit(spec, "unresolved", dict(unit=common), [],
                                       ["no frozen binding registry entries"], spec["coverage"]))

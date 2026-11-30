@@ -121,25 +121,6 @@ def side_commit(root, rel, text):
     return run('commit-tree', run('write-tree'), '-p', 'HEAD', '-m', 'side')
 
 
-def adapter_sources(root):
-    rels = ['adapters/native/c_api.mojo', 'packaging/adapters/build.sh',
-            'packaging/adapters/pins.json', 'x_linear/ops.mojo', 'core/host_predict_threads.mojo']
-    return {rel: sha(root / rel) for rel in rels}
-
-
-def adapter_manifest(root, revision, files, jobs='1'):
-    native = ['pixi', 'run', 'mojo', 'build', '--emit', 'shared-lib', '-j', jobs, '-D', 'MOJOLEARN_NUMERIC_IDENTICAL=1',
-              'adapters/native/c_api.mojo', '-o', '/out/libmojolearn_adapter.so']
-    return dict(schema='mojolearn.adapters.v1', abi=1, vendor='metal', arch='apple', platform='macos',
-                source_commit=revision, numeric_mode='identical',
-                max=dict(version='26.5.0'), mojo=dict(conda='1.0.0'),
-                requirements=dict(max=PINS['max']['requirement']),
-                commands=dict(native=native, max=['pixi', 'run', 'mojo', 'precompile', 'adapters/max_ops', '-o', 'x']),
-                sources={r: s for r, s in adapter_sources(root).items() if r.startswith(('adapters/', 'packaging/adapters/'))},
-                files={role: dict(name=name, sha256=hashlib.sha256(files[name]).hexdigest(), bytes=len(files[name]))
-                       for role, name in sub.ADAPTER_FILES.items()})
-
-
 @pytest.fixture
 def build(tmp_path, repo):
     """A retained release build: the bincache directory, the build log and the shipped wheel."""
@@ -180,8 +161,6 @@ def build(tmp_path, repo):
                     target_column='', build_env=environment, image='local', os=dict(id='darwin'),
                     repo_path=str(repo),
                     local=dict(outputs=[f'python/mojolearn/{tier}/{stem}.so'], shell='sh', host_toolchain=APPLE))
-
-    adapter_files = {'libmojolearn_adapter.so': b'adapter', 'mojolearn_ops.mojoc': b'ops'}
 
     def write(outcome='miss+built-cached', fields=None, wheel_bytes=None, jobs='1', v2=False, origin=None,
               placement=True, named=True):
@@ -232,10 +211,6 @@ def build(tmp_path, repo):
             for (tier, stem) in GROUPS:
                 data = (wheel_bytes or {}).get(stem) or shipped(('raw ' + stem).encode())
                 archive.writestr(f'mojolearn/{tier}/{stem}.so', data)
-            for name, data in adapter_files.items():
-                archive.writestr('mojolearn/_adapters/' + name, data)
-            archive.writestr('mojolearn/_adapters/adapters.json',
-                             json.dumps(adapter_manifest(repo, revision, adapter_files, jobs)))
         return dict(wheel=str(wheel), log=str(out / 'macos-build.log'), cache=str(cache))
 
     rels = ['bindings/native.mojo', 'pixi.lock']
@@ -267,11 +242,6 @@ def build(tmp_path, repo):
                 key = compiled.binding_key(b)
                 rows_.append(row('compile-apple/' + key, dict(unit=unit, binding=b), [compiled.BASE_COVERAGE, key],
                                  rels + list(builders)))
-        environment = dict(target='osx-arm64', vendor='metal', arch='apple', toolchain=toolchain, flags=DEVICE_FLAGS,
-                           host_toolchain=APPLE, builders=builders)
-        srcs = adapter_sources(repo)
-        rows_.append(row('compile-apple/adapters/apple', dict(unit=unit, adapter_sources=srcs, environment=environment),
-                         sub.ADAPTER_COVERAGE, list(srcs) + list(builders)))
         return dict(rows_)
 
     return dict(write=write, originals=originals, fields_for=fields_for, fields_v2=fields_v2, revision=revision)
@@ -294,7 +264,7 @@ def prepare(repo, path, wanted, producer):
     return admission.prepare(mrb.NAME, repo, ledger_for(path, wanted).path, path / 'review', producer)
 
 
-def test_admits_every_compiled_binding_and_the_adapters(tmp_path, repo, build, monkeypatch):
+def test_admits_every_compiled_binding(tmp_path, repo, build, monkeypatch):
     wanted = build['originals']()
     assert all(mrb.supports_requirement(w) for w in wanted.values())
     use(monkeypatch, wanted)
@@ -380,11 +350,15 @@ def test_other_flags_are_refused_per_unit(tmp_path, repo, build, monkeypatch):
     assert 'declared build flags differ' in review['refused'][host]
 
 
-def test_adapters_with_other_compile_jobs_are_refused(tmp_path, repo, build, monkeypatch):
+def test_a_wheel_that_ships_adapters_is_refused(tmp_path, repo, build, monkeypatch):
+    # the framework adapters went with the MAX operations (2026-11-30, docs/TOMBSTONES.md)
     wanted = build['originals']()
     use(monkeypatch, wanted)
-    review = prepare(repo, tmp_path, wanted, build['write'](jobs='4'))
-    assert 'compile jobs' in review['refused']['compile-apple/adapters/apple']
+    producer = build['write']()
+    with zipfile.ZipFile(producer['wheel'], 'a') as archive:
+        archive.writestr('mojolearn/_adapters/adapters.json', '{}')
+    with pytest.raises(ValueError, match='ships framework adapters'):
+        prepare(repo, tmp_path, wanted, producer)
 
 
 def test_supports_only_the_mac_contract():
