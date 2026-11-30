@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The KXL device unit (lane nlme-light-1; nlme/unit_abi.mojo): the extended width MKX Laplace fit on the GPU, the
-binding `_mojolearn_nlme_kxl`. Its Laplace objective kernel at width MKX (the family's heaviest) is compiled here
+binding `_mojolearn_nlme_ext_laplace`. Its Laplace objective kernel at width MKX (the family's heaviest) is compiled here
 only; it launches on the family's DeviceContext slot (nlme/device_backend.mojo `_NLME_CTX_SLOT`)."""
 from checks.vendor import COMPILED_VENDOR
 from core.native_descriptor_abi import NativeDescriptorError
@@ -55,6 +55,6 @@ def nlme_unit_kxl_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
 
 
 def nlme_unit_kxl_device_publish() raises:
-    """At `_mojolearn_nlme_kxl`'s module init, under this build's vendor word."""
+    """At `_mojolearn_nlme_ext_laplace`'s module init, under this build's vendor word."""
     nlme_unit_publish[NLME_UNIT_KXL_DEVICE](nlme_vendor_word(COMPILED_VENDOR), Int(_OWNER.get_or_create_ptr()),
                                             nlme_unit_kxl_device_v1)

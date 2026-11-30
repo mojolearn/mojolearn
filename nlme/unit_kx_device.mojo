@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The KX device unit (lane nlme-light-1; nlme/unit_abi.mojo): the extended width MKX (ALAG1 / F1,
-error='combined1') FO / FOCE / FOCEI and SAEM fits, predict and simulate on the GPU, the binding `_mojolearn_nlme_kx`.
+error='combined1') FO / FOCE / FOCEI and SAEM fits, predict and simulate on the GPU, the binding `_mojolearn_nlme_ext`.
 The route ran the extended width's admission (nlme/column_route.mojo `nlme_ext_records`) before the call. Launches on
 the family's DeviceContext slot (nlme/device_backend.mojo `_NLME_CTX_SLOT`)."""
 from checks.vendor import COMPILED_VENDOR
@@ -62,6 +62,6 @@ def nlme_unit_kx_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
 
 
 def nlme_unit_kx_device_publish() raises:
-    """At `_mojolearn_nlme_kx`'s module init, under this build's vendor word."""
+    """At `_mojolearn_nlme_ext`'s module init, under this build's vendor word."""
     nlme_unit_publish[NLME_UNIT_KX_DEVICE](nlme_vendor_word(COMPILED_VENDOR), Int(_OWNER.get_or_create_ptr()),
                                            nlme_unit_kx_device_v1)

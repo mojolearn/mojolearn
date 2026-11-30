@@ -7,7 +7,7 @@ variant, once per public call), and the same bodies (nlme/host_ops.mojo). The ba
 method; MK3 FO / FOCE / FOCEI / SAEM, predict, simulate) are compiled here and called directly: such a call runs what
 it ran before this lane, step for step, with the backend's Laplace test moved to this route (the same one test per
 public call). The others run in their unit binaries through one native call each (nlme/unit_abi.mojo:
-`_mojolearn_nlme_k3l_host`, `_mojolearn_nlme_kx_host`, `_mojolearn_nlme_kxl_host`)."""
+`_mojolearn_nlme_three_laplace_host`, `_mojolearn_nlme_ext_host`, `_mojolearn_nlme_ext_laplace_host`)."""
 from nlme.layout import MK, MK3, MKX, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE
 from nlme.records import NlmeRecords
 from nlme.driver import NlmeFitResult

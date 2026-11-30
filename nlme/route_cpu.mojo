@@ -3,8 +3,8 @@
 """`device='cpu'` in the GPU door binary `_mojolearn_nlme` (lane nlme-light-1; nlme/unit_abi.mojo).
 
 Every instantiation runs in the host binaries' units (the vendor word 0 tables): the base one in
-`_mojolearn_nlme_host` (nlme/unit_base_host.mojo), the others in `_mojolearn_nlme_k3l_host`, `_mojolearn_nlme_kx_host`,
-`_mojolearn_nlme_kxl_host`. So the GPU binary compiles no host body (before this lane it compiled the whole host
+`_mojolearn_nlme_host` (nlme/unit_base_host.mojo), the others in `_mojolearn_nlme_three_laplace_host`, `_mojolearn_nlme_ext_host`,
+`_mojolearn_nlme_ext_laplace_host`. So the GPU binary compiles no host body (before this lane it compiled the whole host
 column beside its kernels); the host bits are the host binaries' own, the CPU column's. The choice is the all-in-one
 column's (nlme/column_route.mojo), once per public call; one native call runs it. python/mojolearn/_pmx_estimator.py
 loads the host units at import on a GPU installation for this route."""

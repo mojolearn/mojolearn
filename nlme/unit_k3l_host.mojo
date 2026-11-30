@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The K3L host unit (lane nlme-light-1; nlme/unit_abi.mojo): the MK3 (three-compartment) Laplace fit, the binding
-`_mojolearn_nlme_k3l_host`. Its third-order instantiation (nlme/subject.mojo `_laplace_trace` at width MK3) is
+`_mojolearn_nlme_three_laplace_host`. Its third-order instantiation (nlme/subject.mojo `_laplace_trace` at width MK3) is
 compiled here only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.shared_slot import SharedSlot
@@ -54,5 +54,5 @@ def nlme_unit_k3l_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
 
 
 def nlme_unit_k3l_host_publish() raises:
-    """At `_mojolearn_nlme_k3l_host`'s module init."""
+    """At `_mojolearn_nlme_three_laplace_host`'s module init."""
     nlme_unit_publish[NLME_UNIT_K3L_HOST](NLME_VENDOR_CPU, Int(_OWNER.get_or_create_ptr()), nlme_unit_k3l_host_v1)

@@ -5,8 +5,8 @@
 The same choice the all-in-one column makes (nlme/device_column.mojo; nlme/column_route.mojo: width, then the
 objective variant, once per public call), and the same bodies (nlme/device_ops.mojo). The base unit's kernels (MK every
 method; MK3 FO / FOCE / FOCEI / SAEM, predict, simulate) are compiled here and launched directly: such a call runs
-what it ran before this lane, launch for launch. The others run in their unit binaries (`_mojolearn_nlme_k3l`,
-`_mojolearn_nlme_kx`, `_mojolearn_nlme_kxl`, this build's vendor word) through one native call each, on the family's
+what it ran before this lane, launch for launch. The others run in their unit binaries (`_mojolearn_nlme_three_laplace`,
+`_mojolearn_nlme_ext`, `_mojolearn_nlme_ext_laplace`, this build's vendor word) through one native call each, on the family's
 one DeviceContext slot."""
 from checks.vendor import COMPILED_VENDOR
 from nlme.layout import MK, MK3, MKX, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE

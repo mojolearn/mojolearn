@@ -8,12 +8,14 @@ Laplace objective x fit, predict, simulate, SAEM; and, in the GPU binary, the ho
 not compile inside a 15 GiB runner (~/mojolearn-evidence/briefs-20261129/nlme-light-1-work/instantiations.md). The
 heavy instantiations now live in units of their own, one binding each:
 
-    unit                 serves                                          GPU binding / host binding
-    base                 MK every method; MK3 FO/FOCE/FOCEI/SAEM fit,    _mojolearn_nlme / _mojolearn_nlme_host
-                         predict, simulate (with the door)
-    K3L                  MK3 Laplace fit                                 _mojolearn_nlme_k3l / _mojolearn_nlme_k3l_host
-    KX                   MKX FO/FOCE/FOCEI/SAEM fit, predict, simulate   _mojolearn_nlme_kx / _mojolearn_nlme_kx_host
-    KXL                  MKX Laplace fit                                 _mojolearn_nlme_kxl / _mojolearn_nlme_kxl_host
+    unit   serves                                          GPU binding / host binding
+    base   MK every method; MK3 FO/FOCE/FOCEI/SAEM fit,    _mojolearn_nlme / _mojolearn_nlme_host
+           predict, simulate (with the door)
+    K3L    MK3 Laplace fit                                 _mojolearn_nlme_three_laplace / _mojolearn_nlme_three_laplace_host
+    KX     MKX FO/FOCE/FOCEI/SAEM fit, predict, simulate   _mojolearn_nlme_ext / _mojolearn_nlme_ext_host
+    KXL    MKX Laplace fit                                 _mojolearn_nlme_ext_laplace / _mojolearn_nlme_ext_laplace_host
+
+(binding names carry no digit: bindings/build_host_family.sh admits lowercase letters and underscores only)
 
 and the GPU binary compiles no host body: `device='cpu'` runs the host binaries' units, the base one included
 (`_mojolearn_nlme_host` publishes it for that), as x_pmx picks the image of the device a call admitted.

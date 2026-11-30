@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The KXL host unit (lane nlme-light-1; nlme/unit_abi.mojo): the extended width MKX Laplace fit, the binding
-`_mojolearn_nlme_kxl_host`. Its third-order instantiation (nlme/subject.mojo `_laplace_trace` at width MKX, the
+`_mojolearn_nlme_ext_laplace_host`. Its third-order instantiation (nlme/subject.mojo `_laplace_trace` at width MKX, the
 family's heaviest) is compiled here only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.shared_slot import SharedSlot
@@ -54,5 +54,5 @@ def nlme_unit_kxl_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
 
 
 def nlme_unit_kxl_host_publish() raises:
-    """At `_mojolearn_nlme_kxl_host`'s module init."""
+    """At `_mojolearn_nlme_ext_laplace_host`'s module init."""
     nlme_unit_publish[NLME_UNIT_KXL_HOST](NLME_VENDOR_CPU, Int(_OWNER.get_or_create_ptr()), nlme_unit_kxl_host_v1)

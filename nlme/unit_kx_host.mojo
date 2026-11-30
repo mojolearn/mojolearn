@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The KX host unit (lane nlme-light-1; nlme/unit_abi.mojo): the extended width MKX (ALAG1 / F1, error='combined1')
-FO / FOCE / FOCEI and SAEM fits, predict and simulate, the binding `_mojolearn_nlme_kx_host`. The route ran the
+FO / FOCE / FOCEI and SAEM fits, predict and simulate, the binding `_mojolearn_nlme_ext_host`. The route ran the
 extended width's admission (nlme/column_route.mojo `nlme_ext_records`) before the call."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.shared_slot import SharedSlot
@@ -60,5 +60,5 @@ def nlme_unit_kx_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
 
 
 def nlme_unit_kx_host_publish() raises:
-    """At `_mojolearn_nlme_kx_host`'s module init."""
+    """At `_mojolearn_nlme_ext_host`'s module init."""
     nlme_unit_publish[NLME_UNIT_KX_HOST](NLME_VENDOR_CPU, Int(_OWNER.get_or_create_ptr()), nlme_unit_kx_host_v1)

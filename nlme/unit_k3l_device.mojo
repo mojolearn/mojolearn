@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The K3L device unit (lane nlme-light-1; nlme/unit_abi.mojo): the MK3 (three-compartment) Laplace fit on the GPU,
-the binding `_mojolearn_nlme_k3l`. Its Laplace objective kernel at width MK3 is compiled here only; it launches on
+the binding `_mojolearn_nlme_three_laplace`. Its Laplace objective kernel at width MK3 is compiled here only; it launches on
 the family's DeviceContext slot (nlme/device_backend.mojo `_NLME_CTX_SLOT`), as the door's own kernels do."""
 from checks.vendor import COMPILED_VENDOR
 from core.native_descriptor_abi import NativeDescriptorError
@@ -55,6 +55,6 @@ def nlme_unit_k3l_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
 
 
 def nlme_unit_k3l_device_publish() raises:
-    """At `_mojolearn_nlme_k3l`'s module init, under this build's vendor word."""
+    """At `_mojolearn_nlme_three_laplace`'s module init, under this build's vendor word."""
     nlme_unit_publish[NLME_UNIT_K3L_DEVICE](nlme_vendor_word(COMPILED_VENDOR), Int(_OWNER.get_or_create_ptr()),
                                             nlme_unit_k3l_device_v1)
