@@ -13,7 +13,9 @@ one launch of one thread per subject per pass, the fixed-tree sums on the device
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulate_into, gradient_case, f64s
+from std.memory import bitcast
 from nlme.layout import MODEL_ONE_CMT, METHOD_FO, METHOD_FOCEI, METHOD_LAPLACE, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED
+from nlme.layout import METHOD_FOCE, SP_MAXINNER
 from nlme.driver import _phi32
 from nlme.host_backend import NlmeHost
 from nlme.settings import nlme_request
@@ -61,6 +63,100 @@ def test_device_and_host_laplace_same_bits() raises:
         require(a[i] == b[i] or (a[i] != a[i] and b[i] != b[i]), "word " + String(i) + ": host " + String(a[i])
                 + " device " + String(b[i]))
     _ = dev^
+
+
+def _first_word_diff(a: List[Float32], b: List[Float32]) -> Int:
+    """The first index whose float32 WORDS differ (a NaN word compared as a word too), -1 when none; the shorter
+    length when only the lengths differ."""
+    var n = min(len(a), len(b))
+    for i in range(n):
+        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
+            return i
+    if len(a) != len(b):
+        return n
+    return -1
+
+
+def _word(l: List[Float32], i: Int) -> String:
+    if i < 0 or i >= len(l):
+        return "-"
+    return String(bitcast[DType.uint32](l[i])) + " (" + String(l[i]) + ")"
+
+
+def _side_line(what: String, a: List[Float32], b: List[Float32], mut bad: Int) -> String:
+    var i = _first_word_diff(a, b)
+    if i < 0:
+        return what + " ="
+    bad += 1
+    return what + " @" + String(i) + " host " + _word(a, i) + " device " + _word(b, i)
+
+
+def _inner_case(method: Int, error: Int, maxinner: Int, mut bad: Int) raises:
+    """One FOCE / FOCEI evaluation (OFV, low word, gradient) and its trial etas on both columns, with the inner
+    search capped at `maxinner` Newton steps (0: the final pass at the start eta = 0, no step)."""
+    var req = nlme_request(one_cmt_settings(method, error))
+    req.spec[SP_MAXINNER] = Int32(maxinner)
+    var pop = Population(6, Float32(100.0), Float32(0.0), Float32(0.0))
+    var sim = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, False), req.sh.q, req.sh.p)
+    simulate_into(sim, pop, req, UInt64(11))
+    var host = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var dev = NlmeDevice(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var phi = _phi32(req.phi)
+    var a = host.evaluate(phi, True)
+    var b = dev.evaluate(phi, True)
+    host.accept()
+    dev.accept()
+    var ea = host.etas()
+    var eb = dev.etas()
+    var head = "nlme inner probe: method " + String(method) + " error " + String(error) + " maxinner " + String(maxinner)
+    var le = _side_line("eta", ea, eb, bad)
+    var lo = _side_line("objective", a, b, bad)
+    print(head, "|", le, "|", lo)
+    _ = dev^
+
+
+def _posthoc_case(error: Int, maxinner: Int, mut bad: Int) raises:
+    """FO's posthoc step (nlme/diagnostics.mojo: the inner search with V at f(eta), from eta = 0) and the
+    diagnostics words on both columns, capped at `maxinner` Newton steps."""
+    var req = nlme_request(one_cmt_settings(METHOD_FO, error))
+    req.spec[SP_MAXINNER] = Int32(maxinner)
+    var pop = Population(6, Float32(100.0), Float32(0.0), Float32(0.0))
+    var sim = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, False), req.sh.q, req.sh.p)
+    simulate_into(sim, pop, req, UInt64(11))
+    var host = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var dev = NlmeDevice(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var phi = _phi32(req.phi)
+    var ga = host.diagnostics(phi, True, True)
+    var gb = dev.diagnostics(phi, True, True)
+    var ea = host.etas()
+    var eb = dev.etas()
+    var head = "nlme posthoc probe: FO error " + String(error) + " maxinner " + String(maxinner)
+    var le = _side_line("eta", ea, eb, bad)
+    var lg = _side_line("diagnostics", ga, gb, bad)
+    print(head, "|", le, "|", lg)
+    _ = dev^
+
+
+def test_device_and_host_inner_search_same_bits() raises:
+    """Lane nlme-bits-1 (2026-11-30): the installed wheel's FOCE / FOCEI fits and FO's posthoc etas differ between
+    the device and the host column while FO's estimates agree, so the inner eta search (nlme/subject.mojo
+    `inner_search` / `inner_eval`) parts the columns. Every (method, error model, inner step cap) prints one line with
+    the first differing word of the etas and of the objective words (host and device word and value), so one run
+    says whether the start (cap 0: the final pass at eta = 0), the first Newton step (cap 1) or a later step parts
+    them, and for which error model. Fails when any case differs. Serial over its cases on purpose: each case is a
+    few launches on the family's one DeviceContext over six subjects, and its line must print in a fixed order."""
+    var bad = 0
+    var methods: List[Int] = [METHOD_FOCEI, METHOD_FOCE]
+    var errors: List[Int] = [ERROR_PROPORTIONAL, ERROR_ADDITIVE, ERROR_COMBINED]
+    var caps: List[Int] = [0, 1, 2, 50]
+    for mi in range(len(methods)):
+        for ei in range(len(errors)):
+            for ci in range(len(caps)):
+                _inner_case(methods[mi], errors[ei], caps[ci], bad)
+    for ei in range(len(errors)):
+        for ci in range(1, len(caps)):
+            _posthoc_case(errors[ei], caps[ci], bad)
+    require(bad == 0, String(bad) + " probe words differ between the host and the device column (lines above)")
 
 
 def test_device_focei_recovers_known_parameters() raises:
