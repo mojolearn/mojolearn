@@ -280,7 +280,7 @@ def pk_modes_into[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DTy
     """The modes of the unit-bolus central response for the dosing compartment (`depot` for an oral model's CMT 1),
     at parameter values `pv` (the model's order, jet variable k for parameter k): mode i's coefficient jet to
     pa + i W and its rate to pl + i W (W = JetN[K, T].WORDS: the thread's workspace words, lane
-    nlme-gpu-frame-1); returns the count. Only the slots below the count are written. The three-compartment models
+    nlme-gpu-frame-1; on Apple the kernel's own local words, nlme/device_backend.mojo `nlme_thread_arena`); returns the count. Only the slots below the count are written. The three-compartment models
     (codes 5, 6) are compiled at widths of at least seven lanes only (nlme/layout.mojo `model_width`; the columns
     never run them at MK)."""
     # lane nlme-light-2: at third order (Laplace's trace pass, two calls per subject pass: the central and the depot
@@ -665,8 +665,10 @@ comptime NLME_ENGINE_WORDS = 4 * NLME_DOSE_N + 2 * PK_MMAX + PK_STREAMS_MAX * 3 
 
 struct NlmeArenaLayout[K: Int]:
     """The words of one thread's workspace at width K (nlme/jet.mojo `NlmeArena`; lane nlme-gpu-frame-1), allocated
-    once per fit by the backends: the device one buffer of `threads x WORDS` words (the E engine words of every
-    thread, thread t's at t E, then the J jet words of every thread, thread t's at cap E + t J), the host WORDS words per task.
+    once per fit by the backends: on NVIDIA and AMD the device one buffer of `threads x WORDS` words (the E engine words of every
+    thread, thread t's at t E, then the J jet words of every thread, thread t's at cap E + t J), the host WORDS words per task; on Apple each
+    device kernel holds its WORDS in its own frame (nlme/device_backend.mojo `NlmeLocalWords`; the third-order op
+    slots go unused there, nlme/jet.mojo `_third_own`).
       engine words (`ew`, contiguous): two dosing-engine regions of EDOSE words (the engine's workspace, then the
         dose modifiers: `SubjectDose` region r at r EDOSE), then the Laplace trace scratch (TRACE_WORDS at TRACE:
         nlme/subject.mojo `_laplace_trace`'s S a2, Q and Y);

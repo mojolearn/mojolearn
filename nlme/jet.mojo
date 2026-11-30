@@ -33,7 +33,8 @@ in a fixed order, so a jet has the same bits on every vendor and on the host.
 # K = 7, 8; inlined at every one of its ~670 sites per Laplace unit (K = 8) it made the four Laplace compile units run past
 # the runner's 50-minute step (build-20261129/nlme-light-1-compile). So at third order each of jadd, jsub, jscale,
 # jmul and jchain is ONE plain-def instantiation per (K, T, S) (`_j*_called`), called with its operands' and its
-# result's words in the thread's workspace op slots (lane nlme-gpu-frame-1: `NlmeArena`, `_third`); the arithmetic stays the one `@always_inline` body (`_j*_body`), so every other order (FO, FOCE,
+# result's words in the thread's workspace op slots on NVIDIA, AMD and the host column, in the jets' own storage on Apple
+# (lane nlme-gpu-frame-1: `NlmeArena`, `_third`); the arithmetic stays the one `@always_inline` body (`_j*_body`), so every other order (FO, FOCE,
 # FOCEI, SAEM, predict, simulate, the Laplace objective's first- and second-order passes) inlines exactly the code
 # it inlined before (the `comptime if` folds away). Same bits: the ops are pinned (identical_mul is never fused,
 # ftz after every add), and no IEEE-exact fold exists across the call that inlining could have taken (0 + x and
@@ -125,13 +126,17 @@ comptime JetWords = MutPointer[Float32, MutAnyOrigin]
 # memory with ONE subject (job nvc-measure-20261130T171518Z-610fa4). The heavy per-thread state (the dosing engine's
 # words, the modal jets, the modes, the Laplace trace scratch, the operand and result words of every third-order op)
 # lives in a device buffer the backend allocates once per fit, sized by the threads it launches (nlme/pk.mojo
-# `NlmeArenaLayout`), and the host twin runs the same bodies over task-local memory of the same layout.
+# `NlmeArenaLayout`), and the host twin runs the same bodies over task-local memory of the same layout. On Apple
+# (2026-11-30, e680015f01) the workspace is the kernel's own words in its frame instead (nlme/device_backend.mojo
+# `nlme_thread_arena`, `NlmeLocalWords`): over the device buffer every NLME kernel returned zeros or a non-finite
+# objective on Metal.
 # `ew`: the engine words of this thread, contiguous (pkpd/engine.mojo indexes its workspace contiguously; the
 # pkpd device column's per-subject `d_ws` form). `jw`: the jet words of this thread, contiguous too, so a jet moves
 # as a few whole-vector loads and stores (`jet_store_words` / `jet_load_words`: no per-lane loop, whose run-time
 # lane index forced every inlined site's jet into its own frame slot: run of 673f09157a, the MK3 / MKX Laplace
 # launches refused with CUDA_ERROR_INVALID_VALUE). Third-order ops use the first three jets of `jw` (operand a,
-# operand b, result): fixed slots reused by every op, so no op site keeps memory of its own. Register-passable
+# operand b, result): fixed slots reused by every op, so no op site keeps memory of its own (NVIDIA, AMD, host; on Apple
+# the third-order ops use the jets' own words and these slots are not touched). Register-passable
 # (x_neighbors/graph_par.mojo `GA`'s form): it crosses a call as its two words, never through a reference (the RULE
 # beside `_jadd_called`). Its pointer fields are untracked-origin pointers (a struct field cannot expose AnyOrigin:
 # box compile of 2408c481ee; GA's FPU form), handed out as the family's any-origin JetWords by `ew()` / `jw()`; no
@@ -174,6 +179,8 @@ def jet_store_words[K: Int, T: Int](j: JetN[K, T], p: JetWords):
 # TOMBSTONE: `jet_words_of` (the address of a jet's own storage, 42aec9686b's third-order operand form) deleted
 # 2026-11-30 by lane nlme-gpu-frame-1: the third-order ops pass their words through the workspace's op slots
 # (`_third`). Recoverable at 42aec9686b.
+# RESTORED 2026-11-30 by 34443620be for the Apple form only (`_third_own`: the Metal linker crashes on the op-slot form);
+# the NVIDIA and AMD builds (device and host columns) keep the op slots (`_third_slots`). The tombstone above stays.
 
 
 @always_inline
@@ -207,8 +214,9 @@ def _third[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: F
                                              c3: Float32, ar: NlmeArena) -> JetN[K, T]:
     """Third order (lane nlme-bits-1, lane nlme-gpu-frame-1): ONE called body that reads the operands' words and
     writes the result's words through raw word pointers (no struct field is accessed through a reference across the
-    call: the RULE beside `_jadd_called`). The words go through the thread's three fixed op slots in its workspace
-    (`NlmeArena`, slots a, b, r): no op site holds memory of its own. The two forms before kept per-site memory in
+    call: the RULE beside `_jadd_called`). On NVIDIA, AMD and the host column the words go through the thread's three
+    fixed op slots in its workspace (`NlmeArena`, slots a, b, r): no op site holds memory of its own. On Apple the
+    called body reads and writes the jets' own words (`_third_own`). The two forms before kept per-site memory in
     the kernel's frame (three Arrays per site, 42b67a4435; the operands' and result's own storage, whose addresses
     made each site's jets memory-resident, 42aec9686b) and the Laplace kernels at widths MK3 and MKX ran the device
     out of memory with one subject (jobs nvc-measure-20261130T164711Z-e7eb80, -171518Z-610fa4). Same bits: the
@@ -218,6 +226,8 @@ def _third[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: F
     # main 4ee0bc99c7), and links when the called body's pointers are the jets' own storage (the form of 21f295b211;
     # logs ~/mojolearn-evidence/build-20261129/apple-local-4ee0bc99c7/expA.log). The workspace slots exist for the
     # NVIDIA kernel frame; the words and the one body are the same in both forms, so the bits are the same.
+    # TARGET_HAS_APPLE_GPU is per build: in the Apple wheel the host column's third-order ops take the own-words form
+    # too (its workspace is still `host_task_arena`); the NVIDIA and AMD wheels' host columns take the op slots.
     comptime if TARGET_HAS_APPLE_GPU:
         return _third_own[K, T, S, OP](a, b, c0, c1, c2, c3)
     else:
@@ -294,7 +304,7 @@ def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
 # fields through a reference parameter (operands or result). It takes scalars and raw Float32 word pointers
 # (`JetWords`), loads its operands into LOCAL jets (`jet_load_words`), runs the one inline body and stores the result
 # words (`jet_store_words`); its inline wrapper (`_third`) moves the operands' words to and from the thread's op
-# slots (`NlmeArena`).
+# slots (`NlmeArena`) on NVIDIA, AMD and the host column, and passes the jets' own words on Apple.
 # Measured on the L40S: with the operands built exactly, every third-order op run INLINE was exact while the same
 # body CALLED with JetN reference parameters returned ~63 % of its words with the low byte replaced by trunc(value)
 # (checks/native_tests/jet_return_device_check.mojo test_t3c_*, job nvc-measure-20261130T164157Z-f398b5: jadd host
