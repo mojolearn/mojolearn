@@ -19,12 +19,13 @@ change code this endpoint executes. This tool adds the reach test, per endpoint 
             (`ANSWER_OPS`: fit, predict, transform ...) through that class's own lanes. A generic lane digests a
             whole group, so the sabotage gate cannot see one class miss: the declaration is the per-class claim,
             and the class's own lane proves the fault runs in that class's code;
-  reviewed  a row of `tools/identity_lanes/arm_reach_review.tsv` (arm, lane, side, symbol, evidence) states that
-            the lane's public call reaches the patched symbol where the source map does not follow the route
-            (a door dispatching by operation number, a host route chosen at run time). The row is checked, not
-            trusted: the arm must exist, name the lane on that side, and its patch must still change a hunk in
-            the function `symbol` (its `@@ ... def symbol` header or a changed line inside it), so a renamed or
-            moved body drops the credit and --check fails.
+  reviewed  a row of `tools/identity_lanes/arm_reach_review.tsv` (arm, lane, side, symbol, endpoints, evidence)
+            states that the public calls of the lane that its `endpoints` pattern names reach the patched symbol
+            where the source map does not follow the route (a door dispatching by operation number, a host route
+            chosen at run time). The row is checked, not trusted: the arm must exist, name the lane on that side,
+            and its patch must still change a hunk in the function `symbol` (its `@@ ... def symbol` header or a
+            changed line inside it), so a renamed or moved body drops the credit and --check fails. It credits only
+            the endpoints its pattern names, never the rest of the lane (lane arms-all-api-2).
 
 Patch headers: a `+++ b/<path>` line may carry a tab and a timestamp (diff -u output); the path ends at the tab
 (build_coverage.py kept the timestamp in the path, so 21 arms never matched a source map: fixed here).
@@ -65,7 +66,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 REVIEW = ROOT / "tools" / "identity_lanes" / "arm_reach_review.tsv"
-REVIEW_FIELDS = ("arm", "lane", "side", "symbol", "evidence")
+REVIEW_FIELDS = ("arm", "lane", "side", "symbol", "endpoints", "evidence")
 GENERIC_CLASSES = ROOT / "tools" / "identity_lanes" / "generic_class_arms.tsv"
 GENERIC_CLASS_FIELDS = ("lane", "class", "side", "arm", "why")
 GENERIC_NA = ROOT / "tools" / "identity_lanes" / "generic_fixture_na.tsv"
@@ -205,7 +206,8 @@ def read_exclude(path):
 
 
 def read_review(path, arms, patch_text, sides_of, root=None):
-    """(arm, lane, side) -> evidence, for the review rows that still hold; and the rows that do not, with why."""
+    """(arm, lane, side) -> compiled `endpoints` pattern, for the review rows that still hold; and the rows that do
+    not, with why. The pattern is matched (fully) against an endpoint's name without `mojolearn.`."""
     credit, stale = {}, []
     if not path.exists():
         return credit, stale
@@ -232,8 +234,16 @@ def read_review(path, arms, patch_text, sides_of, root=None):
         elif not row["evidence"].strip():
             stale.append(f"{path.name}:{n}: no evidence")
         else:
-            credit[(row["arm"], row["lane"], row["side"])] = row["evidence"]
+            try:
+                credit[(row["arm"], row["lane"], row["side"])] = re.compile(row["endpoints"])
+            except re.error as exc:
+                stale.append(f"{path.name}:{n}: endpoints pattern does not compile: {exc}")
     return credit, stale
+
+
+def endpoint_key(name):
+    """An endpoint's name as the review patterns and the generic tables spell it: without `mojolearn.`."""
+    return name[len("mojolearn."):] if name.startswith("mojolearn.") else name
 
 
 def read_generic_classes(path, arms, sides_of):
@@ -405,11 +415,23 @@ def main():
             for lane in arm["lanes"]:
                 by_lane_side[(lane, side)].append(name)
 
-    def direct(arm, lane, side):
-        return (side in coverage_sabotage.arm_sides(arms[arm]) and lane in arms[arm]["lanes"]
-                and (any(f in lane_files.get(lane, ()) for f in arm_files[arm]) or (arm, lane, side) in review))
+    def direct(arm, lane, side, endpoint=None):
+        """The arm reaches `lane` on `side`: a patched file is in the lane's source map, or a review row holds for
+        it and (given an endpoint) names that endpoint's call path."""
+        if side not in coverage_sabotage.arm_sides(arms[arm]) or lane not in arms[arm]["lanes"]:
+            return False
+        if any(f in lane_files.get(lane, ()) for f in arm_files[arm]):
+            return True
+        pattern = review.get((arm, lane, side))
+        return pattern is not None and (endpoint is None or pattern.fullmatch(endpoint_key(endpoint)) is not None)
 
     endpoints = data["endpoints"]
+    # a review row whose pattern names none of its lane's endpoints credits nothing: stale
+    for (arm, lane, side), pattern in sorted(review.items(), key=lambda kv: kv[0]):
+        if not any(lane in (ep.get("lanes") or ()) and pattern.fullmatch(endpoint_key(ep["endpoint"]))
+                   for ep in endpoints):
+            stale.append(f"{REVIEW.name}: {arm} {lane} {side}: its endpoints pattern matches none of the lane's "
+                         "endpoints")
     # class -> side -> arms that directly reach one of the class's answering endpoints through its own lanes
     class_reach = defaultdict(lambda: defaultdict(set))
     for ep in endpoints:
@@ -421,7 +443,7 @@ def main():
                 continue
             for side in ("gpu", "cpu"):
                 for arm in by_lane_side.get((lane, side), ()):
-                    if direct(arm, lane, side):
+                    if direct(arm, lane, side, ep["endpoint"]):
                         class_reach[cls][side].add(arm)
 
     rows, counts, lists, on_review = [], Counter(), defaultdict(list), defaultdict(list)
@@ -442,7 +464,7 @@ def main():
             linked = sorted({a for lane in lanes for a in by_lane_side.get((lane, side), ())})
             reach, kind = [], {}
             for a in linked:
-                if any(direct(a, lane, side) for lane in lanes):
+                if any(direct(a, lane, side, name) for lane in lanes):
                     reach.append(a)
                     kind[a] = "reviewed" if not any(
                         f in lane_files.get(lane, ()) for lane in lanes if lane in arms[a]["lanes"]
