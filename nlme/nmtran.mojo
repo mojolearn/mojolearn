@@ -48,7 +48,7 @@ and, once per fit of an estimator built by `from_nmtran`, in its PACK (one parse
 MODULE STATE: none (constants only).
 """
 from std.math import sqrt
-from checks.numerics import identical_exp64, identical_log64
+from checks.numerics import identical_exp64, identical_log64, identical_mul64
 from std.collections.string import chr
 from nlme.layout import (
     MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT, MODEL_THREE_CMT_ORAL, MQ,
@@ -517,13 +517,13 @@ def _scan_num(b: List[Int], start: Int, mut stop: Int, mut ok: Bool) -> Float64:
     var digits = 0
     var frac = 0
     while i < len(b) and _is_digit(b[i]):  # cpu-route: control-stream text (a literal's digits)
-        mant = mant * Float64(10.0) + Float64(b[i] - 48)
+        mant = identical_mul64(mant, Float64(10.0)) + Float64(b[i] - 48)
         digits += 1
         i += 1
     if i < len(b) and b[i] == 46 and _dot_word(b, i) == 0:
         i += 1
         while i < len(b) and _is_digit(b[i]):  # cpu-route: control-stream text (a literal's digits)
-            mant = mant * Float64(10.0) + Float64(b[i] - 48)
+            mant = identical_mul64(mant, Float64(10.0)) + Float64(b[i] - 48)
             digits += 1
             frac += 1
             i += 1
@@ -3319,7 +3319,11 @@ def _report(m: NmModel, rep: List[Float64], se: List[Float64], cov: List[Float64
             var b = rep[kb]
             var g = identical_exp64(rep[ke])
             v = b * g
-            var var_ = g * g * (cov[kb * p + kb] + Float64(2.0) * b * cov[kb * p + ke] + b * b * cov[ke * p + ke])
+            # Every product is pinned: a fused multiply-add here would give the Mac host column other bits
+            # than the Linux one. Same operations, same order.
+            var cross = identical_mul64(identical_mul64(Float64(2.0), b), cov[kb * p + ke])
+            var quad = identical_mul64(identical_mul64(b, b), cov[ke * p + ke])
+            var var_ = identical_mul64(identical_mul64(g, g), cov[kb * p + kb] + cross + quad)
             s = sqrt(var_) if var_ >= Float64(0.0) else nan
         elif role == TH_W_ADD or role == TH_W_PROP:
             var sv = rep[sg + m.th_e[i]]
