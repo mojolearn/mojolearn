@@ -98,8 +98,10 @@ def test_refusals():
                                     delaunay=True)
     with pytest.raises(ValueError, match="NaN|infinity|finite"):
         mojolearn.spatial_neighbors(np.array([[0, 0], [np.nan, 1]], np.float32), n_neighs=1)
+    # n_neighs=2 on the four points of _LINE: the default 6 is refused first (the door admits the data, then the
+    # device; spatial-1, fcfaba21d7), so the call tested the n_neighs refusal, not the device (smoke2-trees-neighbors)
     with pytest.raises(ValueError, match="device"):
-        mojolearn.spatial_neighbors(_LINE, device="tpu")
+        mojolearn.spatial_neighbors(_LINE, n_neighs=2, device="tpu")
 
 
 def _square(m):
