@@ -113,8 +113,10 @@ def test_refusals_in_words():
             s.adaptive_avg_pool2d(x2, 0)
         with pytest.raises(ValueError, match="output_size must be an integer or a tuple of 3 integers or None"):
             s.adaptive_avg_pool3d(x3, (1, 1))
-        with pytest.raises(Exception, match="the output sizes must be 1 or divide the input's"):
-            s.adaptive_avg_pool3d(x3, 3)
+        # every positive output size since lane conv3d-direct-1 (ea7d31f2c4; it refused this size before): PyTorch's
+        # general windows, the mean of ones is one
+        y = s.numpy(s.adaptive_avg_pool3d(x3, (1, 3, 3)))
+        assert y.shape == (1, 1, 1, 3, 3) and np.all(np.asarray(y) == 1.0)
 
 
 @needs_binding
