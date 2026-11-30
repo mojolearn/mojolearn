@@ -51,8 +51,8 @@ record order; the sum over subjects is the fixed pairwise tree of
 nlme/reduce.mojo. The inner search stops on a step below `inner_tol`.
 """
 from nlme.arith import ml, ad, sb, dv, ex, lg, sq, sqr, is_finite32, nan32, CSum, cadd
-from nlme.jet import Jet, JetN, jconst, jadd
-from nlme.pk import Modes, ModesN, pk_modes, SubjectDose
+from nlme.jet import Jet, JetN, jconst, jadd, NlmeArena, JetWords
+from nlme.pk import Modes, ModesN, pk_modes, SubjectDose, NlmeArenaLayout
 from nlme.layout import (
     MK, MQ, MC, T3, T3K3, hixk, h3ixk, model_is_oral, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
     ERROR_ADDITIVE, ERROR_PROPORTIONAL, ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL,
@@ -134,36 +134,29 @@ def _is_obs(ri: NI, r: Int) -> Bool:
     return Int(ri[r * RI_STRIDE + RI_EVID]) == EVID_OBS
 
 
-@always_inline
-def _modes_c[K: Int, //, S: Bool, T: Int = 1](s: Spec[K], ind: Indiv[K]) -> ModesN[K, T]:
-    return pk_modes[S, K, T](s.model, False, ind.pv)
+# TOMBSTONE: `_modes_c` / `_modes_d` (the central and depot modes as ModesN values, handed to SubjectDose) deleted
+# 2026-11-30 by lane nlme-gpu-frame-1: nlme/pk.mojo `PkModal` writes the modes straight into the thread's workspace
+# (and computes no depot modes for an IV model, which never read them). Recoverable at 42aec9686b.
 
 
 @always_inline
-def _modes_d[K: Int, //, S: Bool, T: Int = 1](s: Spec[K], ind: Indiv[K]) -> ModesN[K, T]:
-    # an IV model has no depot: its depot modes are never read (CMT is admitted central)
-    if model_is_oral(s.model):
-        return pk_modes[S, K, T](s.model, True, ind.pv)
-    return pk_modes[S, K, T](s.model, False, ind.pv)
-
-
-@always_inline
-def subject_dose[K: Int, //, S: Bool, T: Int = 1](s: Spec[K], ind: Indiv[K], rf: NF, ri: NI, r0: Int, r1: Int,
+def subject_dose[K: Int, //, S: Bool, T: Int = 1](s: Spec[K], ind: Indiv[K], ar: NlmeArena, region: Int, rf: NF,
+                                                  ri: NI, r0: Int, r1: Int,
                                                   every_row: Bool = False) -> SubjectDose[K, T, S]:
     """The subject's records [r0, r1) ready to run through the dosing-event engine at the individual parameters
     `ind` (jets of width K and order 1 + `S`, or third order for a third-order T): `record(r)` in row order gives
     each observation's concentration (nlme/pk.mojo `SubjectDose`); `every_row` runs the rows after the last
-    observation too (PRED and IPRED of every record). Lane pmx-gaps-2: at width MKX only, the estimated lag time
-    and bioavailability of doses into CMT 1 (`SubjectDose.dose_params`, once per subject pass)."""
+    observation too (PRED and IPRED of every record). Its state lives in region `region` (0, or 1 for a second run
+    live at the same time) of the thread's workspace `ar` (lane nlme-gpu-frame-1). Lane pmx-gaps-2: at width MKX
+    only, the estimated lag time and bioavailability of doses into CMT 1 (`SubjectDose.dose_params`, once per
+    subject pass)."""
     comptime if K == MKX:
-        var dose = SubjectDose[K, T, S](s.model, _modes_c[S, T](s, ind), _modes_d[S, T](s, ind), rf, ri, r0, r1,
-                                        every_row)
+        var dose = SubjectDose[K, T, S](s.model, ind.pv, ar, region, rf, ri, r0, r1, every_row)
         if s.alag_k >= 0 or s.f_k >= 0:
             dose.dose_params(ind.pv, s.alag_k, s.f_k)
         return dose^
     else:
-        return SubjectDose[K, T, S](s.model, _modes_c[S, T](s, ind), _modes_d[S, T](s, ind), rf, ri, r0, r1,
-                                    every_row)
+        return SubjectDose[K, T, S](s.model, ind.pv, ar, region, rf, ri, r0, r1, every_row)
 
 
 @always_inline
@@ -248,21 +241,23 @@ struct Inner(Copyable, Movable):
 # 46 GB L40S (tools/ops/nlme_side_diff.py, 2026-11-30). One called instantiation per K keeps one copy, live only for
 # the call. Same bits: the ops are the family's pinned ones and no IEEE-exact fold crosses the call (nlme/jet.mojo
 # module note, the third-order `_j*_called` precedent). Its result goes through `mut dst` (nlme/jet.mojo RULE beside
-# `_jadd_called`: a by-value struct return from a `@no_inline` function lost bytes on the NVIDIA device).
+# `_jadd_called`: a by-value struct return from a `@no_inline` function lost bytes on the NVIDIA device). Lane
+# nlme-gpu-frame-1: the dosing state itself now lives in the thread's workspace (region 0), passed as its three words.
 @always_inline
 def inner_eval[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
-                           scratch: NF, interaction: Bool) -> Inner:
+                           scratch: NF, interaction: Bool, ar: NlmeArena) -> Inner:
     """l(eta), dl/deta and M at eta, from first-order jets. `interaction`:
-    V at f(eta) (FOCEI); else V at the stored f(0) (FOCE)."""
+    V at f(eta) (FOCEI); else V at the stored f(0) (FOCE). Its dosing run uses region 0 of the thread's workspace."""
     var dst = Inner(Vec8(0.0), mat5_zero(), Float32(0.0), True)
-    _inner_eval_called(s, par, eta, rf, ri, r0, r1, scratch, interaction, dst)
+    _inner_eval_called(s, par, eta, rf, ri, r0, r1, scratch, interaction, ar.ew, ar.jw, ar.js, dst)
     return dst^
 
 
 @no_inline
 def _inner_eval_called[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
-                                   scratch: NF, interaction: Bool, mut dst: Inner):
-    """`inner_eval`'s one called body (its result in the caller's `dst`)."""
+                                   scratch: NF, interaction: Bool, ew: JetWords, jw: JetWords, js: Int,
+                                   mut dst: Inner):
+    """`inner_eval`'s one called body (its result in the caller's `dst`; the workspace as its three words)."""
     comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
     var res = Inner(Vec8(0.0), mat5_zero(), Float32(0.0), True)
     var ind = individual(s, par, eta)
@@ -271,7 +266,7 @@ def _inner_eval_called[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8,
         res.l = nan32()
         dst = res^
         return
-    var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
+    var dose = subject_dose[False](s, ind, NlmeArena(ew, jw, js), 0, rf, ri, r0, r1)
     var fj = dose.jet()
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
@@ -317,7 +312,7 @@ def _inner_eval_called[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8,
 
 @always_inline
 def inner_search[K: Int, //](s: Spec[K], par: SubjectParams[K], eta0: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
-                             scratch: NF, interaction: Bool) -> Vec8:
+                             scratch: NF, interaction: Bool, ar: NlmeArena) -> Vec8:
     """eta-hat: Newton steps on l with the Hessian 2 M, each backtracked
     (Armijo, c = 1e-4) until l decreases; at most `maxinner` steps, stopping
     when the largest step component is below `inner_tol`. A start that is
@@ -327,10 +322,10 @@ def inner_search[K: Int, //](s: Spec[K], par: SubjectParams[K], eta0: Vec8, rf: 
         if not is_finite32(eta[a]):
             eta = Vec8(0.0)
             break
-    var cur = inner_eval(s, par, eta, rf, ri, r0, r1, scratch, interaction)
+    var cur = inner_eval(s, par, eta, rf, ri, r0, r1, scratch, interaction, ar)
     if not cur.ok:
         eta = Vec8(0.0)
-        cur = inner_eval(s, par, eta, rf, ri, r0, r1, scratch, interaction)
+        cur = inner_eval(s, par, eta, rf, ri, r0, r1, scratch, interaction, ar)
         if not cur.ok:
             return eta
     for _ in range(s.maxinner):  # driver-loop: over one subject's inner Newton steps
@@ -349,7 +344,7 @@ def inner_search[K: Int, //](s: Spec[K], par: SubjectParams[K], eta0: Vec8, rf: 
             var trial = Vec8(0.0)
             for a in range(s.q):
                 trial[a] = ad(eta[a], ml(t, step[a]))
-            var nxt = inner_eval(s, par, trial, rf, ri, r0, r1, scratch, interaction)
+            var nxt = inner_eval(s, par, trial, rf, ri, r0, r1, scratch, interaction, ar)
             if nxt.ok and nxt.l <= ad(cur.l, ml(Float32(1.0e-4), ml(t, slope))):
                 eta = trial
                 cur = nxt^
@@ -362,7 +357,8 @@ def inner_search[K: Int, //](s: Spec[K], par: SubjectParams[K], eta0: Vec8, rf: 
 
 
 @always_inline
-def _f0_pass[K: Int, //](s: Spec[K], par: SubjectParams[K], rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF) -> Bool:
+def _f0_pass[K: Int, //](s: Spec[K], par: SubjectParams[K], rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF,
+                         ar: NlmeArena) -> Bool:
     """FOCE: the population prediction f(0) and df(0)/dz of every observation
     into the scratch (W_F0, W_F0Z): the residual variance's argument."""
     comptime ZW = K + MC + MQ
@@ -371,7 +367,7 @@ def _f0_pass[K: Int, //](s: Spec[K], par: SubjectParams[K], rf: NF, ri: NI, r0: 
     var ind = individual(s, par, Vec8(0.0))
     if not ind.ok:
         return False
-    var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
+    var dose = subject_dose[False](s, ind, ar, 0, rf, ri, r0, r1)
     var fj = dose.jet()
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
@@ -586,12 +582,13 @@ def _omega_grads[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, minv:
 
 def nlme_subject_objective[K: Int, //, LAPLACE: Bool = False](
     s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, scratch: NF, eta_in: NF, eta_out: NF, y_out: NF,
-    want_grad: Bool,
+    want_grad: Bool, ar: NlmeArena,
 ):
     """OFV_i into y_out[0] (its compensated low part into y_out[OUT_LO]) and
     dOFV_i/dphi into y_out[1 .. 1 + P) (when `want_grad`), eta-hat into
     eta_out[0 .. q). A subject whose parameters or objective are not finite
-    writes NaN: the outer line search rejects the point.
+    writes NaN: the outer line search rejects the point. `ar`: the thread's
+    workspace (nlme/jet.mojo `NlmeArena`; lane nlme-gpu-frame-1).
 
     `LAPLACE` (lane nlme-2) is the Laplace variant, run for METHOD_LAPLACE
     only (the backends pick it once per evaluation; its own device kernel):
@@ -613,7 +610,7 @@ def nlme_subject_objective[K: Int, //, LAPLACE: Bool = False](
         return
     comptime if not LAPLACE:
         if s.method == METHOD_FO:
-            _subject_fo(s, par, rf, ri, r0, r1, scratch, eta_out, y_out,want_grad)
+            _subject_fo(s, par, rf, ri, r0, r1, scratch, eta_out, y_out, want_grad, ar)
             return
     var interaction: Bool
     comptime if LAPLACE:
@@ -621,13 +618,13 @@ def nlme_subject_objective[K: Int, //, LAPLACE: Bool = False](
     else:
         interaction = s.method == METHOD_FOCEI
     if not interaction:
-        if not _f0_pass(s, par, rf, ri, r0, r1, scratch):
+        if not _f0_pass(s, par, rf, ri, r0, r1, scratch, ar):
             y_out[0] = nan32()
             return
     var eta0 = Vec8(0.0)
     for a in range(s.q):
         eta0[a] = eta_in[a]
-    var eta = inner_search(s, par, eta0, rf, ri, r0, r1, scratch, interaction)
+    var eta = inner_search(s, par, eta0, rf, ri, r0, r1, scratch, interaction, ar)
     for a in range(s.q):
         eta_out[a] = eta[a]
     # ---- final pass at eta-hat: second-order jets, scratch, l, dl/deta, M, H, direct z / sigma terms
@@ -635,7 +632,7 @@ def nlme_subject_objective[K: Int, //, LAPLACE: Bool = False](
     if not ind.ok:
         y_out[0] = nan32()
         return
-    var dose = subject_dose[True](s, ind, rf, ri, r0, r1)
+    var dose = subject_dose[True](s, ind, ar, 0, rf, ri, r0, r1)
     var fj = dose.jet()
     # l in a compensated sum (lane nlme-2): the subject's OFV to float32^2
     var l = CSum(Float32(0.0), Float32(0.0))
@@ -704,7 +701,7 @@ def nlme_subject_objective[K: Int, //, LAPLACE: Bool = False](
     var ts = SIMD[DType.float32, 2](0.0)
     comptime if LAPLACE:
         # ---- pass L: log|H/2|'s derivatives (third derivatives of the predictions)
-        _laplace_trace(s, par, ind, rf, ri, r0, r1, scratch, minv, u, tz, ts)
+        _laplace_trace(s, par, ind, rf, ri, r0, r1, scratch, minv, u, tz, ts, ar)
     else:
         _trace_m(s, par, rf, ri, r0, r1, scratch, interaction, minv, u, tz, ts)
     # ---- v = H^-1 (dl/deta + dlog|M|/deta), the implicit function theorem's
@@ -878,7 +875,7 @@ def _sig_b[K: Int, //](s: Spec[K], par: SubjectParams[K], t: ObsTerms, which: In
 @always_inline
 def _laplace_trace[K: Int, //](s: Spec[K], par: SubjectParams[K], ind: Indiv[K], rf: NF, ri: NI, r0: Int, r1: Int,
                                scratch: NF, a2: Mat5, mut u: Vec8, mut tz: Array[Float32, K + MC],
-                               mut ts: SIMD[DType.float32, 2]):
+                               mut ts: SIMD[DType.float32, 2], ar: NlmeArena):
     """Laplace pass L (lane nlme-2): d log|H/2| / dtheta = tr(H^-1 dH/dtheta)
     = 0.5 tr(a2 dH/dtheta), a2 = (H/2)^-1, for every z (u: the etas, tz: the
     outer prediction parameters) and every sigma parameter (ts).
@@ -905,10 +902,14 @@ def _laplace_trace[K: Int, //](s: Spec[K], par: SubjectParams[K], ind: Indiv[K],
     # the third-order jet's lanes at this width (T3 at MK; lane pmx-gaps-1)
     comptime TW = T3 if K <= MK else T3K3
     var nz = s.zf + s.q
-    # S a2 (K x q, row stride MQ), Q and Y (K x K, row stride K: at width MK the 5 x 5 layout of Mat5)
-    var sa = Array[Float32, K * MQ](fill=Float32(0.0))
-    var qm = Array[Float32, K * K](fill=Float32(0.0))
-    var ym = Array[Float32, K * K](fill=Float32(0.0))
+    # S a2 (K x q, row stride MQ), Q and Y (K x K, row stride K: at width MK the 5 x 5 layout of Mat5); lane
+    # nlme-gpu-frame-1: in the thread's workspace (nlme/pk.mojo `NlmeArenaLayout` TRACE), zero-filled as the arrays
+    # they were (Q and Y are read over all K x K entries)
+    var sa = ar.ew + NlmeArenaLayout[K].TRACE
+    var qm = sa + K * MQ
+    var ym = qm + K * K
+    for i in range(NlmeArenaLayout[K].TRACE_WORDS):
+        sa[i] = Float32(0.0)
     var dk = Vec8(0.0)
     var ec = Vec8(0.0)
     for k in range(s.k):
@@ -933,7 +934,7 @@ def _laplace_trace[K: Int, //](s: Spec[K], par: SubjectParams[K], ind: Indiv[K],
             dk[k] = ml(a2[e * MQ + e], ind.d2p[k * ZW + s.zf + e])
             if Int(s.eta_kind[k]) == ETA_EXPONENTIAL:
                 ec[k] = a2[e * MQ + e]
-    var dose = subject_dose[True, TW](s, ind, rf, ri, r0, r1)
+    var dose = subject_dose[True, TW](s, ind, ar, 0, rf, ri, r0, r1)
     var fj = dose.jet()
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
@@ -1001,7 +1002,7 @@ def _laplace_trace[K: Int, //](s: Spec[K], par: SubjectParams[K], ind: Indiv[K],
 
 
 def _subject_fo[K: Int, //](s: Spec[K], par: SubjectParams[K], rf: NF, ri: NI, r0: Int, r1: Int, scratch: NF,
-                            eta_out: NF, y_out: NF, want_grad: Bool):
+                            eta_out: NF, y_out: NF, want_grad: Bool, ar: NlmeArena):
     """FO: the model linearised at eta = 0 (module note)."""
     comptime ZW = K + MC + MQ
     comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
@@ -1012,7 +1013,7 @@ def _subject_fo[K: Int, //](s: Spec[K], par: SubjectParams[K], rf: NF, ri: NI, r
     if not ind.ok:
         y_out[0] = nan32()
         return
-    var dose = subject_dose[True](s, ind, rf, ri, r0, r1)
+    var dose = subject_dose[True](s, ind, ar, 0, rf, ri, r0, r1)
     var fj = dose.jet()
     var m0 = mat5_zero()
     var bv = Vec8(0.0)
