@@ -1262,15 +1262,15 @@ def _dev_sandwich(ctx: DeviceContext, r: CoxFitRequest, mut steps: DeviceCoxStep
             steps.ens.unsafe_ptr(), Int32(g_count), ce.unsafe_ptr(), Int32(n),
             grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
-    var res = _new_w(ctx, n * p)
+    # the residual rows live in `rr` from the start (the cluster branch below replaces it with the cluster sums)
+    var rr = _new_w(ctx, n * p)
     ctx.enqueue_function[k_cox_resid](
         steps.optr(), steps.group_of.unsafe_ptr(), steps.xs.unsafe_ptr(), steps.es.unsafe_ptr(),
         steps.ws.unsafe_ptr(), eta.unsafe_ptr(), rp.unsafe_ptr(), r0.unsafe_ptr(), r1.unsafe_ptr(), ce.unsafe_ptr(),
-        res.unsafe_ptr(), Int32(g_count), Int32(p), Int32(n), ent_flag,
+        rr.unsafe_ptr(), Int32(g_count), Int32(p), Int32(n), ent_flag,
         grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
     var rows = n
-    var rr = res^
     if r.has_cluster:
         rows = r.n_clusters
         var cl = _up_i(ctx, r.cluster, n)
