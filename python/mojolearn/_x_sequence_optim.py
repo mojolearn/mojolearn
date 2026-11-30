@@ -408,15 +408,38 @@ class NAdam(_SeqOptimizer):
 
 
 class Adafactor(_ResidentState):
-    """`torch.optim.Adafactor` (PyTorch 2.5): relative step size, decoupled
-    weight decay, a factored second moment (row and column means of g^2) for
-    matrices and a full one for vectors, the update clipped by its RMS over
-    d. With `maximize=True`, the gradient update performs ascent and weight
-    decay still shrinks the parameter. Parameters are float32 NumPy arrays of 1 or 2 dimensions, updated in
-    place; defaults are torch's. `sequence/adafactor.mojo`. `device` is where
-    the computation runs: None uses this installation's device, 'cpu' runs on
-    the CPU and 'gpu' requires a GPU installation; other values raise
-    ValueError."""
+    """The Adafactor optimizer, as PyTorch's ``torch.optim.Adafactor``.
+
+    A relative step size, decoupled weight decay, a factored second moment
+    (the row and column means of the squared gradient) for matrices and a
+    full one for vectors, and the update clipped by its RMS over ``d``.
+    Parameters are float32 NumPy arrays of one or two dimensions, updated in
+    place by ``step(grads)``; the defaults are PyTorch's.
+
+    Parameters
+    ----------
+    params : array or list of arrays
+        The parameters to update.
+    lr : float, default 1e-2
+    beta2_decay : float, default -0.8
+    eps : (float or None, float), default (None, 1e-3)
+    d : float, default 1.0
+        Clipping threshold of the update's RMS.
+    weight_decay : float, default 0.0
+    maximize : bool, default False
+        Ascend the gradient; weight decay still shrinks the parameter.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        None uses the process default.
+    device : {None, 'gpu', 'cpu'}, default None
+        None runs on this installation's device; 'gpu' requires a GPU
+        installation. Other values raise ValueError.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> w = np.zeros((64, 8), dtype=np.float32)
+    >>> opt = mojolearn.Adafactor([w]).step([np.ones_like(w)])
+    """
 
     def __init__(self, params, lr=1e-2, beta2_decay=-0.8, eps=(None, 1e-3), d=1.0, weight_decay=0.0,
                  maximize=False, numeric_mode=None, *, device=None):
@@ -424,15 +447,43 @@ class Adafactor(_ResidentState):
 
 
 class LAMB(_SeqOptimizer):
-    """LAMB (You et al. 2019, "Large Batch Optimization for Deep Learning"),
-    timm's `Lamb` statement: optional global gradient-norm clip
-    (max_grad_norm), Adam moments with bias correction, update
-    m_hat / (sqrt(v_hat) + eps) + weight_decay p, scaled per tensor by the
-    trust ratio ||p|| / ||update|| (1 when either is 0; at most 1 with
-    trust_clip) when weight_decay != 0 or always_adapt. Defaults are timm's.
-    `device` is where the computation runs: None uses this installation's
-    device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation;
-    other values raise ValueError."""
+    """The LAMB optimizer (You et al. 2019), as timm's ``Lamb``.
+
+    An optional global gradient-norm clip, Adam moments with bias
+    correction, and the update ``m_hat / (sqrt(v_hat) + eps) + weight_decay * p``
+    scaled per tensor by the trust ratio ``||p|| / ||update||`` (1 when
+    either norm is 0) when ``weight_decay`` is not 0 or ``always_adapt`` is
+    set. Parameters are float32 NumPy arrays, updated in place by
+    ``step(grads)``; the defaults are timm's.
+
+    Parameters
+    ----------
+    params : array or list of arrays
+        The parameters to update.
+    lr : float, default 1e-3
+    bias_correction : bool, default True
+    betas : (float, float), default (0.9, 0.999)
+    eps : float, default 1e-6
+    weight_decay : float, default 0.01
+    grad_averaging : bool, default True
+    max_grad_norm : float, default 1.0
+        Clip the global gradient norm to this value.
+    trust_clip : bool, default False
+        Cap the trust ratio at 1.
+    always_adapt : bool, default False
+        Apply the trust ratio also without weight decay.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        None uses the process default.
+    device : {None, 'gpu', 'cpu'}, default None
+        None runs on this installation's device; 'gpu' requires a GPU
+        installation. Other values raise ValueError.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> w = np.zeros(128, dtype=np.float32)
+    >>> opt = mojolearn.LAMB([w], lr=1e-3).step([np.ones_like(w)])
+    """
 
     def __init__(self, params, lr=1e-3, bias_correction=True, betas=(0.9, 0.999), eps=1e-6,
                  weight_decay=0.01, grad_averaging=True, max_grad_norm=1.0, trust_clip=False,
