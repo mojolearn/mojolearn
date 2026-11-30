@@ -83,6 +83,10 @@ NON_COMPUTING = frozenset((
     # a continuation container the model's own stream call builds (it runs on that
     # model's side, as ImportedProgram does on import_model's): w3-integrate-9
     "GenerationStream",
+    # the resampling configurations of the hypothesis tests (smoke-fix-pharm, 2026-11-30): they hold
+    # n_resamples, batch and the seed, compute nothing; the test that reads them (mannwhitneyu, wilcoxon,
+    # ttest_ind) carries the side (lanes fn-stats-rank and fn-stats-ttest read NoDevice on them)
+    "PermutationMethod", "MonteCarloMethod",
 ))
 
 
