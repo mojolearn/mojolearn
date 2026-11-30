@@ -131,24 +131,29 @@ def nlme_unit_dispatch[U: NlmeUnitBody](operation: Int, aa: Int, na: Int, pp: In
         var k = p[0]
         var laplace = p[1] != 0
         # the records: the caller's storage keeps an empty value, this call owns the records (no copy)
+        var recp = MutPointer[NlmeRecords, MutUntrackedOrigin](unsafe_from_address=a[0])
         var rec = NlmeRecords()
-        swap(rec, MutPointer[NlmeRecords, MutUntrackedOrigin](unsafe_from_address=a[0])[])
+        swap(rec, recp[])
         var req = MutPointer[NlmeRequest, MutUntrackedOrigin](unsafe_from_address=a[1])
         if operation == NLME_UNIT_FIT:
             var res = U.fit(k, laplace, rec^, req[])
-            swap(MutPointer[NlmeFitResult, MutUntrackedOrigin](unsafe_from_address=a[3])[], res)
+            var outp = MutPointer[NlmeFitResult, MutUntrackedOrigin](unsafe_from_address=a[3])
+            swap(outp[], res)
         elif operation == NLME_UNIT_PREDICT:
             var dg = U.predict(k, rec^, req[])
-            swap(MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=a[3])[], dg)
+            var outp = MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=a[3])
+            swap(outp[], dg)
         elif operation == NLME_UNIT_SIMULATE:
             var dv = U.simulate(k, rec^, req[])
-            swap(MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=a[3])[], dv)
+            var outp = MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=a[3])
+            swap(outp[], dv)
         elif operation == NLME_UNIT_FIT_SAEM:
             if a[2] == 0:
                 raise Error("RuntimeError: nlme unit ABI: missing SAEM settings")
             var st = MutPointer[SaemSettings, MutUntrackedOrigin](unsafe_from_address=a[2])
             var sres = U.fit_saem(k, rec^, req[], st[])
-            swap(MutPointer[SaemFitResult, MutUntrackedOrigin](unsafe_from_address=a[3])[], sres)
+            var outp = MutPointer[SaemFitResult, MutUntrackedOrigin](unsafe_from_address=a[3])
+            swap(outp[], sres)
         else:
             raise Error("RuntimeError: nlme unit ABI: unknown operation " + String(operation))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = 0
