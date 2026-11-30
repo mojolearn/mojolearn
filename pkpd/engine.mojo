@@ -60,7 +60,7 @@ from pkpd.linear3_bodies import (
 from pkpd.expm_bodies import pk_expm_ws_words, pk_expm_affine
 from pkpd.ode_bodies import (
     PK_ODE_OK, PkOde, pk_ode_ws_words, pk_ode_layout, pk_ode_begin, pk_ode_step,
-    pk_ode_eval,
+    pk_ode_eval, pk_ode_local,
 )
 from pkpd.rhs_bodies import pk_jac_constant
 
@@ -387,8 +387,11 @@ def _prop_to[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, 
                     dst[db + i] = ws[e.x + i]
         return PK_OK
     else:
-        while e.ode.t < tt:  # driver-loop: over the accepted steps of one subject (capped by max_steps)
-            var status = pk_ode_step(e.ode, ws, piv, prm, pb, spec, e.r, bound)
+        # the stop and the bound in the piece's time (the steps run from 0 at its start), converted once
+        var tl = pk_ode_local(e.ode, tt)
+        var bl = pk_ode_local(e.ode, bound)
+        while e.ode.t < tl:  # driver-loop: over the accepted steps of one subject (capped by max_steps)
+            var status = pk_ode_step(e.ode, ws, piv, prm, pb, spec, e.r, bl)
             if status != PK_ODE_OK:
                 return status
         e.t_cur = tt
