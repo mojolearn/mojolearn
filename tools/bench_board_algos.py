@@ -2050,8 +2050,8 @@ NOT_RACED = {
                              "quasi-Monte Carlo over a QMCEngine); no opponent",
     "StepLR / ExponentialLR / OneCycleLR / ConstantLR / WarmupLinearLR / WarmupCosineLR":
         "call overhead, internal check, not a race (Andrew, 2026-11-17): lr_at is one host call per "
-        "step with no GPU work; algos/internal-call-overhead-lr-at times ConstantLR.lr_at, our arm "
-        "only, against our own prior version on the same box",
+        "step with no GPU work, a Python loop of tiny calls that is never a board row (the internal "
+        "call-overhead row was deleted 2026-11-30)",
 }
 
 
@@ -8211,12 +8211,7 @@ def partition_disagreement(reference, labels, ari=None):
 INDEPENDENT_REFERENCE = {"layer": "torch-eager-fp32", "optim": "torch-eager-fp32",
                          "outlier": "sklearn-cpu", "pagerank": "networkx-cpu",
                          "components": "networkx-cpu", "x-kpss": "statsmodels-cpu",
-                         "x-selectd": "statsmodels-cpu",
-                         # SCORER GAP (lane release-measurement-smoke, 2026-11-06): jl-min-dim's only metric,
-                         # equal_fraction_vs_sklearn (bench_board_extra quality "jl"), reads the sklearn-cpu arm's
-                         # integers, so ours raced alone had none. Its untimed reference is that same arm (the
-                         # lane's "other" opponent), run after the timed workers like every entry above.
-                         "x-jl": "sklearn-cpu"}
+                         "x-selectd": "statsmodels-cpu"}
 
 
 def independent_reference_arm(lane):

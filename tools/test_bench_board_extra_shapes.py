@@ -87,13 +87,9 @@ def test_clip_grad_norm_every_arm_records_its_input_arrays(monkeypatch):
         assert all(a["shape"] == [X.GRAD_SIZE] and a["dtype"] == "float32" for a in want)
 
 
-def test_tensor_lanes_without_staged_arrays_record_inputs_on_every_arm():
-    G = dict(vars(A))
-    G["_staging"] = lambda: None
-    for lane in (X.INTERNAL_LR_LANE, "jl-min-dim"):
-        recs = X.input_arrays(lane, {}, G)
-        cell = dict(params={"raw_params": {"input_arrays": recs}})
-        assert E.measured_shape(cell, {}) == {"input_arrays": recs}, lane
+def test_text_arrays_record_the_documents():
+    # 2026-11-30 (lane one-call-rows-1): the two tensor lanes without staged arrays (internal-call-overhead-lr-at,
+    # jl-min-dim) were deleted, so their input-record check went with them
     docs = X._text_arrays(np, ["ab", "cé"])
     assert [n for n, _ in docs] == ["docs_utf8", "doc_bytes"]
     assert docs[1][1].tolist() == [2, 3]
@@ -115,12 +111,11 @@ def test_refine_quality_returns_the_per_arm_dict():
     assert q["ours"]["recall_vs_exact_refine"] == 1.0
 
 
-def test_the_lr_at_row_is_one_internal_lane_named_as_race_fairness_names_it():
-    """Andrew 2026-11-17: the lr-* schedule races are gone; one internal row (ConstantLR, warmup 0), our arm only."""
+def test_no_python_loop_of_tiny_calls_is_a_lane():
+    """Andrew 2026-11-17: the lr-* schedule races are gone. 2026-11-30 (every row is one call, end to end): the
+    internal call-overhead row (100,000 lr_at calls) and jl-min-dim (a scalar call per grid point) are gone too."""
     RF = _load("race_fairness")
-    assert X.INTERNAL_LR_LANE == RF.INTERNAL_CALL_OVERHEAD_LANE
     assert not [l for l in A.LANES if l.startswith("lr-")]
-    s = A.LANES[X.INTERNAL_LR_LANE]
-    assert s["params"] == {"peak_lr": 1e-3, "warmup_steps": 0}
-    assert all(A.opponents(v, X.INTERNAL_LR_LANE) == () for v in ("apple", "nvidia", "amd"))
-    assert [l for l in A.LANES if RF.lane_class(l)] == [X.INTERNAL_LR_LANE]
+    assert RF.INTERNAL_CALL_OVERHEAD_LANE not in A.LANES and "jl-min-dim" not in A.LANES
+    assert [l for l in A.LANES if RF.lane_class(l)] == []
+    assert not hasattr(X, "INTERNAL_LR_LANE") and not hasattr(X, "SCHED_STEPS") and not hasattr(X, "jl_grid")

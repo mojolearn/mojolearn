@@ -952,6 +952,10 @@ def verify_lanes_for(race, B, index):
     """[identity lane], best first, for one board recipe ([] when the names give none)."""
     lanes, by_name, width = index
     lane = race["lane"]
+    if race["family"] == "neural":
+        # a one-call decode row (bench_board_neural.ONE_CALL_DECODE, 2026-11-30) runs its per-token lane's decode
+        # session, one decode(x) call: the same verify lanes as that lane
+        lane = getattr(getattr(B, "NEURAL", None), "ONE_CALL_DECODE", {}).get(lane, lane)
     if lane in lanes:
         return [lane]
     pre = [l for l in lanes if l.startswith(lane + "-")]

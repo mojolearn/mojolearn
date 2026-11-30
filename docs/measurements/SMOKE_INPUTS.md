@@ -6,10 +6,10 @@ Each board recipe's smoke input, all of it generated on the box (the smoke stage
 
 | input | recipes |
 |---|---:|
-| verify fixture | 595 |
+| verify fixture | 593 |
 | synthetic file | 27 |
 | NO VERIFY LANE | 30 |
-| total | 652 |
+| total | 650 |
 
 Under `--inputs synthetic` (every smoke run over a tree whose board takes it): 0 bytes staged. A synthetic file holds the full file's keys and dtypes with 5120 head rows and 1024 tail rows (`tools/smoke_inputs.py`; a corpus: 65536 bytes of generated text) and is deleted with the race's scratch. From the nvidia plan, the work dir at most 1.38 GB at 64 workers (budget 2.0 GB): 54 distinct prep blocks 96.8 MB, race scratch 103.0 MB, synthetic files 106.9 MB, LM checkpoints 918.0 MB, layer fixtures 152.0 MB.
 
@@ -148,7 +148,6 @@ Under `--inputs synthetic` (every smoke run over a tree whose board takes it): 0
 | `algos/huber/taxi/rows=2000` | verify fixture | verify fixture `m-huber-score` (+4) | gbm-bench/taxi/taxi_speed.npz | nvidia,amd |
 | `algos/incremental-pca/istella/rows=2000` | verify fixture | verify fixture `x-decomp-ipca` (+1) | gbm-bench/istella/istella_speed.npz | nvidia,amd |
 | `algos/incremental-pca/taxi/rows=2000` | verify fixture | verify fixture `x-decomp-ipca` (+1) | gbm-bench/taxi/taxi_speed.npz | nvidia,amd |
-| `algos/internal-call-overhead-lr-at/synthetic/rows=2000` | verify fixture | verify fixture `native-schedule-series` (+2) | - | nvidia,amd |
 | `algos/isomap/istella/rows=2000` | verify fixture | verify fixture `m-isomap-reconstruction-error` (+1) | gbm-bench/istella/istella_speed.npz | nvidia,amd |
 | `algos/isomap/taxi/rows=2000` | verify fixture | verify fixture `m-isomap-reconstruction-error` (+1) | gbm-bench/taxi/taxi_speed.npz | nvidia,amd |
 | `algos/isotonic/istella/rows=2000` | verify fixture | verify fixture `x-isotonic-fit-transform` (+2) | gbm-bench/istella/istella_speed.npz | nvidia,amd |
@@ -165,7 +164,6 @@ Under `--inputs synthetic` (every smoke run over a tree whose board takes it): 0
 | `algos/ivf-refine/taxi/rows=2000` | verify fixture | verify fixture `x-ann-ivf-pq` (+1) | gbm-bench/taxi/taxi_speed.npz | nvidia,amd |
 | `algos/ivf-sq/istella/rows=2000` | verify fixture | verify fixture `x-ann-ivf-sq` (+1) | gbm-bench/istella/istella_speed.npz | nvidia,amd |
 | `algos/ivf-sq/taxi/rows=2000` | verify fixture | verify fixture `x-ann-ivf-sq` (+1) | gbm-bench/taxi/taxi_speed.npz | nvidia,amd |
-| `algos/jl-min-dim/synthetic/rows=2000` | verify fixture | verify fixture `fn-jl-min-dim` (+1) | - | nvidia,amd |
 | `algos/kbins/istella/rows=2000` | verify fixture | verify fixture `x-prep-kbins-methods` (+4) | gbm-bench/istella/istella_speed.npz | nvidia,amd |
 | `algos/kbins/taxi/rows=2000` | verify fixture | verify fixture `x-prep-kbins-methods` (+4) | gbm-bench/taxi/taxi_speed.npz | nvidia,amd |
 | `algos/kernel-pca/istella/rows=2000` | verify fixture | verify fixture `x-neighbors-kpca` (+2) | gbm-bench/istella/istella_speed.npz | nvidia,amd |
@@ -626,11 +624,11 @@ Under `--inputs synthetic` (every smoke run over a tree whose board takes it): 0
 | `neural/lm-forward/bytes/shape=small` | NO VERIFY LANE | synthetic (the driver's seeded inputs) | - | nvidia,amd |
 | `neural/lm-train-step/bytes/shape=small` | NO VERIFY LANE | synthetic (the driver's seeded inputs) | - | nvidia,amd |
 | `neural/lstm-fit/higgs/shape=small` | NO VERIFY LANE | synthetic `higgs/higgs_speed.npz` | gbm-bench/higgs/higgs_speed.npz | nvidia,amd |
-| `neural/mamba1-decode/gaussian/shape=small` | verify fixture | verify fixture `mamba1-decode-session` | - | nvidia,amd |
+| `neural/mamba1-decode-n/gaussian/shape=small` | verify fixture | verify fixture `mamba1-decode-session` | - | nvidia,amd |
 | `neural/mamba1-forward/gaussian/shape=small` | NO VERIFY LANE | synthetic (the driver's seeded inputs) | - | nvidia,amd |
-| `neural/mamba2-decode/gaussian/shape=small` | verify fixture | verify fixture `mamba2-decode-session` | - | nvidia,amd |
+| `neural/mamba2-decode-n/gaussian/shape=small` | verify fixture | verify fixture `mamba2-decode-session` | - | nvidia,amd |
 | `neural/mamba2-forward/gaussian/shape=small` | NO VERIFY LANE | synthetic (the driver's seeded inputs) | - | nvidia,amd |
-| `neural/mamba3-decode/gaussian/shape=small` | verify fixture | verify fixture `mamba3-decode-session` | - | nvidia,amd |
+| `neural/mamba3-decode-n/gaussian/shape=small` | verify fixture | verify fixture `mamba3-decode-session` | - | nvidia,amd |
 | `neural/mamba3-forward/gaussian/shape=small` | NO VERIFY LANE | synthetic (the driver's seeded inputs) | - | nvidia,amd |
 | `neural/mlp-fit/higgs/shape=small` | NO VERIFY LANE | synthetic `higgs/higgs_speed.npz` | gbm-bench/higgs/higgs_speed.npz | nvidia,amd |
 | `neural/mlp-predict/gaussian/shape=small` | NO VERIFY LANE | synthetic (the driver's seeded inputs) | - | nvidia,amd |
@@ -638,13 +636,13 @@ Under `--inputs synthetic` (every smoke run over a tree whose board takes it): 0
 | `neural/ops-session-step/gaussian/shape=small` | NO VERIFY LANE | synthetic (the driver's seeded inputs) | - | nvidia,amd |
 | `neural/program-run/gaussian/shape=small` | NO VERIFY LANE | synthetic (the driver's seeded inputs) | - | nvidia,amd |
 | `neural/rnn-fit/higgs/shape=small` | NO VERIFY LANE | synthetic `higgs/higgs_speed.npz` | gbm-bench/higgs/higgs_speed.npz | nvidia,amd |
-| `neural/samba-decode/bytes/shape=small` | verify fixture | verify fixture `samba-decode-session` | - | nvidia,amd |
+| `neural/samba-decode-n/bytes/shape=small` | verify fixture | verify fixture `samba-decode-session` | - | nvidia,amd |
 | `neural/samba-forward/bytes/shape=small` | NO VERIFY LANE | synthetic (the driver's seeded inputs) | - | nvidia,amd |
 | `neural/samba-train-step/bytes/shape=small` | NO VERIFY LANE | synthetic (the driver's seeded inputs) | - | nvidia,amd |
 | `neural/sequential-fit/synthetic/shape=small` | NO VERIFY LANE | synthetic (the driver's seeded inputs) | - | nvidia,amd |
 | `neural/sequential-predict/synthetic/shape=small` | NO VERIFY LANE | synthetic (the driver's seeded inputs) | - | nvidia,amd |
 | `neural/tape-user-model/higgs/shape=small` | NO VERIFY LANE | synthetic `higgs/higgs_speed.npz` | gbm-bench/higgs/higgs_speed.npz | nvidia,amd |
-| `neural/transformer-decode/gaussian/shape=small` | verify fixture | verify fixture `transformer-decode-load-state` (+1) | - | nvidia,amd |
+| `neural/transformer-decode-n/gaussian/shape=small` | verify fixture | verify fixture `transformer-decode-load-state` (+1) | - | nvidia,amd |
 | `neural/transformer-forward/gaussian/shape=small` | NO VERIFY LANE | synthetic (the driver's seeded inputs) | - | nvidia,amd |
 | `trees/et/istella/rows=2000` | synthetic file | synthetic `istella/istella_speed.npz` | gbm-bench/istella/istella_speed.npz | nvidia,amd |
 | `trees/et/taxi/rows=2000` | synthetic file | synthetic `taxi/taxi_speed.npz` | gbm-bench/taxi/taxi_speed.npz | nvidia,amd |

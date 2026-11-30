@@ -133,7 +133,7 @@ class Rows(unittest.TestCase):
         rows = CP.load_rows()
         names = [r.name for r in rows]
         self.assertEqual(len(names), len(set(names)))
-        self.assertIn("lr-at-control", names)
+        self.assertNotIn("lr-at-control", names)      # the call-overhead row was deleted 2026-11-30
         self.assertIn("global-avgpool-fit", names)
         self.assertIn("global-avgpool-infer", names)
         for r in rows:
