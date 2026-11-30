@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn
 """tools/ops/attribution_job.sh, tools/ops/attribution_report.py and the harness knobs they set
-(tools/bench_board_calls.py forced calls, NVTX range, fit warmup; tools/bench_board.py own arms), on canned
+(tools/bench_board_small_rows.py forced calls, NVTX range, fit warmup; tools/bench_board.py own arms), on canned
 inputs. `python3 -m unittest tools.test_attribution_job`."""
 import importlib.util
 import json
@@ -22,7 +22,7 @@ def _load(name, path):
     return mod
 
 
-SR = _load("bench_board_calls_t", os.path.join(HERE, "bench_board_calls.py"))
+SR = _load("bench_board_small_rows_t", os.path.join(HERE, "bench_board_small_rows.py"))
 AR = _load("attribution_report_t", os.path.join(HERE, "ops", "attribution_report.py"))
 
 
@@ -85,10 +85,10 @@ class SmallRowsKnobs(unittest.TestCase):
         self.assertIsNone(SR.forced_calls(True, "fit", {SR.FORCE_CALLS_ENV: "0"}))
         self.assertIsNone(SR.forced_calls(True, "fit", {}))
 
-    def test_calls_for_one_call_on_a_board_and_forced_in_an_attribution_run(self):
+    def test_calls_for_unchanged_on_a_board_and_forced_in_an_attribution_run(self):
         old = {k: os.environ.pop(k) for k in (SR.FORCE_CALLS_ENV, SR.FORCE_CALLS_PHASE_ENV) if k in os.environ}
         try:
-            self.assertEqual(SR.calls_for(5.0, True, "fit"), 1)       # every board row is one call
+            self.assertEqual(SR.calls_for(5.0, True, "fit"), 20)
             self.assertEqual(SR.calls_for(50.0, True, "fit"), 1)
             os.environ[SR.FORCE_CALLS_ENV] = "20"
             os.environ[SR.FORCE_CALLS_PHASE_ENV] = "fit"

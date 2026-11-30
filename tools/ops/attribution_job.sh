@@ -13,7 +13,7 @@
 #               is 20 consecutive calls after one excluded warmup (median, min, max). gbdt-depthwise istella infer:
 #               the prebinned arm ALONE, then both arms in each order (MOJOLEARN_BENCH_OWN_ARMS: the arm-order test).
 #   B. profile  the same race under `nsys profile -t cuda,nvtx --capture-range=nvtx`: the harness opens the NVTX range
-#               `attr-calls` around calls 2..20 (tools/bench_board_calls.py range_open), so the capture holds
+#               `attr-calls` around calls 2..20 (tools/bench_board_small_rows.py range_open), so the capture holds
 #               exactly 19 calls and nothing of the data load, the fit before an inference, the warmup or the first
 #               call's hashing. `nsys stats` -> per call: kernel launches, synchronizations, device allocations and
 #               frees, H2D/D2H copies and bytes, GPU kernel time, CUDA API time, host time outside the API.

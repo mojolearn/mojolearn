@@ -7836,9 +7836,10 @@ def worker(args):
     last = None
     # A/B LOOP MODE: the race's plan, read once in this process (None: off); our arm only
     loop_on = loop_plan(args.lane) if args.arm in OURS_ARMS else None
-    # ONE CALL PER ROW (Andrew, 2026-11-30; tools/bench_board_calls.py): the scored run of the fit and of the
-    # inference is one call for every arm; only a forced attribution / call-profile run (never a board) makes more
-    small = _tool("bench_board_calls")
+    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_small_rows.py): our FIRST SCORED fit and infer calls'
+    # times decide how many consecutive calls the one scored run makes (20 under 10 ms, else 1); the warmup
+    # does not decide (it carries start-up and kernel compilation)
+    small = _tool("bench_board_small_rows")
     numa = _tool("numa_place")
     for line in sys.stdin:
         parts = line.split()
@@ -7851,7 +7852,7 @@ def worker(args):
                 # COMPILE-IN-CLOCK (Andrew 2026-10-14): torch.compile counters read around each
                 # scored call, outside its clock (tools/bench_board_compile_guard.py)
                 c0 = COMPILE.read()
-                # ONE-CALL call profile runs only (no-op otherwise; tools/bench_board_calls.py range_open_one):
+                # ONE-CALL call profile runs only (no-op otherwise; tools/bench_board_small_rows.py range_open_one):
                 # the window around this first scored operation of the forced phase, opened before its clock
                 one = r > 0 and small.range_open_one("fit")
                 # HOST USAGE (lane fx-harness, 2026-11-18): getrusage just outside each scored clock (system
@@ -7901,9 +7902,9 @@ def worker(args):
                 last = runner.outputs()
                 runner.sync_for_receipt()
                 operation_ms = (time.perf_counter() - whole_start) * 1000.0
-                # forced profile runs only (a board makes one call; nothing below runs for it): the rest of the
-                # run's calls, after the first call's outputs were taken (the hash, the saved outputs and the
-                # receipt are the first call's; same bits every call).
+                # SMALL ROWS: the rest of the scored run's calls, after the first call's outputs were taken
+                # (the hash, the saved outputs and the receipt are the first call's; same bits every call).
+                # Opponents and rows at or above 10 ms make one call; nothing below runs for them.
                 ours_arm = args.arm in OURS_ARMS
                 n_fit = small.calls_for(ms, ours_arm, "fit") if r > 0 else 1
                 n_inf = small.calls_for(ims, ours_arm, "infer") if r > 0 and did else 1
@@ -7923,9 +7924,14 @@ def worker(args):
                 try:
                     for i in range(1, max(n_fit, n_inf)):
                         if i < n_fit:
-                            runner.prepare()
+                            # each extra fit call is the whole operation too (build, prepare, fit): the same clock
+                            # as the first scored call
                             u0 = numa.usage()
                             t0 = time.perf_counter()
+                            runner = None
+                            runner = build(args.lane, args.arm, D)
+                            runner.sync_for_receipt()
+                            runner.prepare()
                             runner.fit()
                             fit_calls.append((time.perf_counter() - t0) * 1000.0)
                             fit_use.append(numa.delta(u0, numa.usage(), fit_calls[-1]))
@@ -8874,7 +8880,7 @@ def race(args):
     external_warmup_planned = ((os.environ.get("MOJOLEARN_AFT_CAPTURE") == "1"
                                 and os.environ.get("MOJOLEARN_AFT_EXTERNAL_WARMUP") == "1"
                                 and _aft_full_tree_workload(lane))
-                               or _tool("bench_board_calls").first_round() == 1)   # one-call profile run
+                               or _tool("bench_board_small_rows").first_round() == 1)   # one-call profile run
     scorer_pre = {}
     if not getattr(args, "params_only", False):
         try:
@@ -9013,7 +9019,7 @@ def race(args):
         os.environ.get("MOJOLEARN_AFT_CAPTURE") == "1"
         and os.environ.get("MOJOLEARN_AFT_EXTERNAL_WARMUP") == "1"
         and _aft_full_tree_workload(lane)
-    ) or _tool("bench_board_calls").first_round() == 1     # a one-call profile run: no warmup round
+    ) or _tool("bench_board_small_rows").first_round() == 1     # a one-call profile run: no warmup round
     if os.environ.get("MOJOLEARN_AFT_CAPTURE") == "1":
         result["aft_warmup_policy"] = (
             "outer queue supplies excluded warmup in a fresh isolated process; no internal warmup"
@@ -9054,7 +9060,7 @@ def race(args):
                 a["ms"].append(msg["ms"])
                 if msg.get("infer_ms") is not None:
                     a["infer_ms"].append(msg["infer_ms"])
-                # the calls record of the scored run (one call on a board)
+                # SMALL ROWS (2026-11-15): the calls of the scored run and their spread (ms is their median)
                 if msg.get("scored_calls") is not None:
                     a.setdefault("scored_calls", []).append(dict(msg["scored_calls"], round=r))
                 if msg.get("infer_scored_calls") is not None:
@@ -9089,7 +9095,7 @@ def race(args):
             a["mem"].append(msg.get("mem"))
             print("ALGOS-ROUND lane=%s dataset=%s arm=%s round=%d ms=%.3f infer_ms=%s digest=%s%s"
                   % (lane, ds, arm, r, msg["ms"], msg.get("infer_ms"), msg["digest"],
-                     _tool("bench_board_calls").line_suffix(msg.get("scored_calls"))), flush=True)
+                     _tool("bench_board_small_rows").line_suffix(msg.get("scored_calls"))), flush=True)
     for arm, rounds in loop_rounds.items():   # A/B LOOP MODE: the cell's loop record, beside iteration_receipts
         result["arms"][arm]["loop_mode"] = _tool("bench_board_more").loop_cell(loop_plan(lane), rounds)
     outs = {}

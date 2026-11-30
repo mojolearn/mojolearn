@@ -77,7 +77,7 @@ the stored 0.8.55 board is a screen only, and 0.8.55 is never installed or timed
 (tools/release.py candidate's .../<commit12>/linux/final) of commit SHA; it is validated like a B set (check_built,
 pick_wheels, build_manifest), copied beside the candidate under p-<NAME>/ and listed in the PC_PRIOR_WHEELS file
 (`<name> <dir> <sha>`). The job installs it as a B set's venv, times every listed row on it right after the
-candidate chunk by chunk (our GPU arm only, one scored run of one call), and the compare takes the
+candidate chunk by chunk (our GPU arm only, one scored run, the same small-row median rule), and the compare takes the
 first one as the verdict baseline (tools/paper_compare.py --verdict-prior): REGRESSION / FASTER only from that pair,
 with both box probes. No owed-file entry and no define. The estimate and the disk need count each one as an arm.
 """

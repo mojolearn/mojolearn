@@ -210,6 +210,22 @@ class SameHostFlags(unittest.TestCase):
         self.assertIn("REGRESSION", km["flags"])
         self.assertNotIn("CLOCK-CHANGED", km["flags"])
 
+    def test_stored_part_only_opponents_are_a_different_clock(self):
+        """2026-11-30: our whole-operation time against the paper's stored opponents (timed part-only, no scope
+        recorded): each keeps its ratio, carries clock_vs_ours, and the row is OPPONENT-CLOCK-CHANGED."""
+        cand = on_host(new_board(), HOST_A)
+        for c in cand["races"]["classical/kmeans/taxi/rows=full"]["cells"]:
+            if c["arm"] == "ours":
+                c["operations"] = [{"scope": PC.WHOLE_SCOPE, "round": 1, "warmup": False}]
+        res = PC.compare(self.doc, [cand], {}, prior_boards=[("0.8.55", ours_board({}, HOST_A, "0.8.55"))])
+        km = {r["key"]: r for r in res["rows"]}[KM]
+        if km["opponents"]:
+            self.assertIn("OPPONENT-CLOCK-CHANGED", km["flags"])
+            self.assertTrue(all(o.get("clock_vs_ours") for o in km["opponents"]))
+            self.assertFalse({"NOW-WINS", "NOW-LOSES"} & set(km["flags"]))
+        other = {r["key"]: r for r in res["rows"]}["classical/ols/taxi/rows=full fit ours"]
+        self.assertNotIn("OPPONENT-CLOCK-CHANGED", other["flags"])          # no whole-operation scope recorded
+
     def test_changed_rows_move_to_the_new_id_and_never_flag_against_the_old_row(self):
         old = "neural/transformer-decode/gaussian/shape=full"
         new = PC.live_race_id(old)

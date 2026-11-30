@@ -656,14 +656,14 @@ def _sha256_file(path, chunk=1 << 20):
     return h.hexdigest()
 
 
-_CALLS_MOD = []
+_SMALL_ROWS = []
 
 
-def _calls_mod():
-    """tools/bench_board_calls.py, loaded once per process."""
-    if not _CALLS_MOD:
-        _CALLS_MOD.append(_load_tool("bench_board_calls"))
-    return _CALLS_MOD[0]
+def _small_rows():
+    """tools/bench_board_small_rows.py, loaded once per process."""
+    if not _SMALL_ROWS:
+        _SMALL_ROWS.append(_load_tool("bench_board_small_rows"))
+    return _SMALL_ROWS[0]
 
 
 def _load_tool(name):
@@ -2470,12 +2470,12 @@ def parse_tree_log(path):
     arms, verdict, shape = summ.parse_tree_log(path)
     bindings, warm, notes, verdict_line, mem, libs = {}, {}, [], None, {}, {}
     states, calls, loops = {}, {}, {}
-    small = _calls_mod()
+    small = _small_rows()
     with open(path, errors="replace") as fh:
         for line in fh:
             head, _, rest = line.rstrip("\n").partition(" ")
             if head == "FSPEED":
-                # calls record: calls=1 on a board; a stored or forced-profile round carries calls= min_ms= max_ms=
+                # SMALL ROWS (2026-11-15): a scored round of more than one call carries calls= min_ms= max_ms=
                 f = _kv(rest)
                 rec = small.parse_suffix(f)
                 if rec is not None and f.get("arm"):
@@ -2771,8 +2771,8 @@ def tree_cells(ctx, race, parsed):
                                             "source": "tools/speed_gbdt_arm.py run"},
                                    "fit_verdict_line": parsed["verdict_line"]},
                     verdict=parsed["verdict"] or "UNKNOWN")
-        # calls per scored run (one on a board; stored cells may carry the retired median-of-calls rule)
-        cell.update(_calls_mod().cell_fields((parsed.get("scored_calls") or {}).get(arm)))
+        # SMALL ROWS (2026-11-15): calls per scored run and the spread of every call (median_ms is their median)
+        cell.update(_small_rows().cell_fields((parsed.get("scored_calls") or {}).get(arm)))
         cell.update(memory_fields(parsed.get("mem", {}).get(arm)))
         # A/B LOOP MODE (tools/ab_loop.py): the trees driver's LOOP_MODE line of this arm
         if arm in (parsed.get("loop_mode") or {}):
@@ -3412,8 +3412,8 @@ def classical_cells(ctx, race, r):
                     library_version=info.get("version"),
                     comparability={"span": span, "span_asymmetry": asym},
                     verdict=verdict)
-        # calls per scored run (one on a board; stored cells may carry the retired median-of-calls rule)
-        cell.update(_calls_mod().cell_fields(a.get("scored_calls")))
+        # SMALL ROWS (2026-11-15): calls per scored run and the spread of every call (median_ms is their median)
+        cell.update(_small_rows().cell_fields(a.get("scored_calls")))
         cell.update(host_fields(info, a.get("host_usage"), "fit"))
         # FAIRNESS FIX (2026-10-13 audit): an arm the driver marks `not_opponent` (a sibling of
         # a compile arm that timed out: bench_board_neural.mark_not_opponents) was recorded as
@@ -4612,6 +4612,7 @@ def run_race(ctx, race):
                 ic = dict(ic, source=STORE.source_text(r))
                 rec["infer_cells"].append(ic)
     rec["cells"] = add_ratios(stored_identity_quality(rec["cells"]))
+    rec["opponent_clock_changed"] = mark_opponent_clock(rec["cells"], race["family"])
     if ctx.get("opponents_only"):
         cells = {c["arm"]: c for c in rec["cells"]}
         rec["status"] = "done" if rec["rc"] == 0 and all(successful_opponent_cell(cells.get(a, {})) for a in full["opponents"]) and (not ctx.get("infer") or successful_opponent_inference(full, full["opponents"], rec.get("infer_cells") or [])) else "failed"
@@ -4938,13 +4939,55 @@ def ratio_text(c, field):
     """A stored ratio, or NOT-COMPARABLE (different hardware) for an opponent row whose hardware differs from ours.
     Andrew 2026-10-10: every row names its exact hardware and version; never mix GPU models in a column.
     Andrew 2026-10-22: an opponent whose parameter pairing is not MATCHED shows `unchecked` (a legacy copy)
-    or `refused: <reason>`, never a ratio (board_pairing.enforce_params)."""
+    or `refused: <reason>`, never a ratio (board_pairing.enforce_params).
+    2026-11-30: a stored opponent cell timed on a part-only clock against our whole-operation time keeps its ratio,
+    marked CLOCK-CHANGED (mark_opponent_clock)."""
     if c.get("hardware_comparable") is False:
         return HW.NOT_COMPARABLE
     txt = PAIR.pair_text(c)
     if txt is not None:
         return clean(txt)
+    if c.get("clock_vs_ours") and c.get(field) is not None:
+        return "%s (%s)" % (_f(c.get(field), 3), OPPONENT_CLOCK_CHANGED)
     return _f(c.get(field), 3)
+
+
+#: the board's and the compare's mark for a stored opponent cell timed on a part-only clock (2026-11-30)
+OPPONENT_CLOCK_CHANGED = "CLOCK-CHANGED"
+#: the drivers whose scored clock became the whole operation on 2026-11-30 (construction, prepare, call, consume)
+WHOLE_CLOCK_FAMILIES = ("classical", "classical2", "algos")
+WHOLE_SCOPE = "prepare-fit-consume"
+
+
+def cell_clock_scope(cell):
+    """The scored rounds' operation scope of a cell (WHOLE_SCOPE, `call-consume`, ...), or None when none recorded."""
+    ops = [o for o in ((cell or {}).get("operations") or []) if isinstance(o, dict) and not o.get("warmup")]
+    scopes = {o.get("scope") for o in ops if o.get("scope")}
+    return scopes.pop() if len(scopes) == 1 else ("mixed" if scopes else None)
+
+
+def mark_opponent_clock(cells, family):
+    """OPPONENT CLOCK (orchestrator decision 2026-11-30, from "every row is one call, end to end"): on the classical,
+    classical2 and algos drivers our scored time is the whole operation; a STORED opponent cell (never re-scored,
+    AGENTS.md part 3 item 6) whose recorded scope is not WHOLE_SCOPE (the old part-only `call-consume`, or none
+    recorded) is a different clock. It keeps its time and ratio and carries `clock_vs_ours`, which the board renders
+    as CLOCK-CHANGED beside the ratio and tools/paper_compare.py reads. An opponent measured this run is timed by the
+    same driver as ours (whole operation) and is not marked. Returns the number marked."""
+    if family not in WHOLE_CLOCK_FAMILIES:
+        return 0
+    ours_whole = any(c.get("library") == "mojolearn" and cell_clock_scope(c) == WHOLE_SCOPE for c in cells)
+    n = 0
+    for c in cells:
+        if c.get("library") == "mojolearn" or c.get("source") == "measured this run":
+            continue
+        scope = cell_clock_scope(c)
+        if ours_whole and scope != WHOLE_SCOPE:
+            c["clock_vs_ours"] = ("stored opponent on a part-only clock (%s) against our whole operation (%s)"
+                                  % (scope or "no scope recorded", WHOLE_SCOPE))
+            n += 1
+        else:
+            c.pop("clock_vs_ours", None)
+    return n
 
 
 def clock_cells(c):

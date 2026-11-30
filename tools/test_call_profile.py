@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn
 """tools/ops/call_profile_job.sh, tools/ops/call_profile.py and the harness profile window they use
-(tools/bench_board_calls.py), on canned inputs. `python3 -m unittest tools.test_call_profile`."""
+(tools/bench_board_small_rows.py), on canned inputs. `python3 -m unittest tools.test_call_profile`."""
 import importlib.util
 import json
 import os
@@ -24,7 +24,7 @@ def _load(name, path):
     return mod
 
 
-SR = _load("bench_board_calls_cp", os.path.join(HERE, "bench_board_calls.py"))
+SR = _load("bench_board_small_rows_cp", os.path.join(HERE, "bench_board_small_rows.py"))
 CP = _load("call_profile_t", os.path.join(HERE, "ops", "call_profile.py"))
 
 
@@ -180,7 +180,7 @@ class HarnessWindow(unittest.TestCase):
     def test_calls_for_in_a_profile_run(self):
         os.environ.update({SR.FORCE_CALLS_ENV: "20", SR.FORCE_CALLS_PHASE_ENV: "infer",
                            SR.PROFILE_SECONDS_ENV: "1"})
-        self.assertEqual(SR.calls_for(5.0, True, "fit"), 1)                # not the forced phase: one call
+        self.assertEqual(SR.calls_for(5.0, True, "fit"), 20)               # not a profile run: the small-row rule
         os.environ[SR.PROFILE_WINDOW_ENV] = "/nonexistent/w.jsonl"
         self.assertEqual(SR.calls_for(5.0, True, "infer"), 201)
         self.assertEqual(SR.calls_for(5.0, True, "fit"), 1)                # the phase not profiled: one call
@@ -292,7 +292,7 @@ class HarnessWindow(unittest.TestCase):
 
     def test_board_is_untouched(self):
         self.assertFalse(SR.range_open(20, "fit", {}))
-        self.assertEqual(SR.calls_for(5.0, True, "fit"), 1)                 # every board row is one call
+        self.assertEqual(SR.calls_for(5.0, True, "fit"), SR.SMALL_ROW_CALLS)
         self.assertEqual(SR.calls_for(50.0, True, "fit"), 1)
 
 
@@ -585,7 +585,7 @@ class LongRows(unittest.TestCase):
             self.assertEqual((win["calls"], win["windows"]), (1, 1))
             self.assertIsNotNone(win["opened_unix"])
         os.environ.pop(SR.PROFILE_ONE_CALL_ENV)
-        self.assertFalse(SR.range_open_one("fit"))                               # a board: no window
+        self.assertFalse(SR.range_open_one("fit"))                               # small rows: unchanged
 
     def test_capped_row_is_reported(self):
         with tempfile.TemporaryDirectory() as d:

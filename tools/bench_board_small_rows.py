@@ -1,31 +1,39 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn
-"""Every row is one call, end to end (AGENTS.md "Measurement", Andrew, 2026-11-30).
+"""Small rows are the median of consecutive calls inside the one scored run (AGENTS.md "Measurement",
+Andrew, 2026-11-15).
 
-A scored run is ONE call of the public Python operation, whole operation inside the clock, whatever its
-size. No row is scored as a median or mean of repeated calls and no harness loops a call to steady a
-number: calls_for returns 1 for every arm of every board row. The median-of-20 rule for small rows
-(2026-11-15; SMALL_ROW_MS 10 ms, SMALL_ROW_CALLS 20) is retired and its decision removed.
+A row whose FIRST SCORED call of OUR arm (the first call after the excluded warmup) took under
+SMALL_ROW_MS is scored as the median of that call and SMALL_ROW_CALLS - 1 more consecutive calls of the
+same operation on the same inputs, made inside that one scored run. The warmup call does not decide: it
+carries CUDA/HIP start-up and kernel compilation (neural/mamba3-forward: warmup 1051 ms, steady call
+5.7 ms, so a warmup rule never fired; harness-small-row, 2026-11-16). The cell records which rule applied
+(`scoring`: SCORING_MEDIAN or SCORING_ONE), the number of calls and their spread (`calls`, `min_ms`,
+`max_ms`); `ms` (and the board's `median_ms`) is that median, so every reader of `ms` is unchanged. Rows
+whose first scored call is at or above SMALL_ROW_MS keep that one call. Every arm of a compare (the
+candidate and the prior wheels re-timed on the same box) runs this same code, so each is scored by the
+same rule; tools/paper_compare.py flags a row whose two arms landed on different rules (SCORING-MIXED,
+a first call on either side of SMALL_ROW_MS; the flag replaces that column's REGRESSION / FASTER, because
+the first scored call carries the first-touch faults the median does not). Opponent arms are never repeated (their stored cells
+stay). One scored run per arm is unchanged and nothing is rerun. Reason: a single call of a millisecond-scale row is dominated by
+first-touch page faults and the allocator (program-run 3.4 ms once vs 0.76 ms steady).
 
-What stays here:
-- READING stored cells (old boards are history and stay readable): `scoring_of`, `text`, `cell_fields`,
-  `parse_suffix` and the SCORING_MEDIAN / SCORING_ONE words. A cell from 2026-11-15..2026-11-30 may carry
-  `scoring: median-of-calls`; tools/paper_compare.py shows it with its recorded rule and flags a compare of a
-  one-call time against such a stored median (SCORING-MIXED), never silently. Every new cell is SCORING_ONE.
-- ATTRIBUTION / CALL PROFILE RUNS ONLY (tools/ops/attribution_job.sh, tools/ops/call_profile_job.sh): the
-  forced call count (FORCE_CALLS_ENV) and the profile window. They are profiling diagnostics, never a board
-  row or a scored cell, and a board never sets their variables.
+The identity hash, the saved outputs and the state receipt of a repeated run come from the FIRST call's
+output (the same bits every call); the receipt is still taken after the clock.
 
-Benchmark glue only, never product runtime. A forced profile run's calls are serial by nature: they are the
-profiled repetitions of one operation on one device, and running them concurrently would profile contention.
+Benchmark glue only, never product runtime. The N calls are serial by nature: they are the timed
+repetitions of one operation on one device, and running them concurrently would time contention.
 """
 import math
 import os
 import statistics
 import sys
 
-#: the rule a scored run was taken under, recorded on the cell (`scoring`). Every new board cell is
-#: SCORING_ONE; SCORING_MEDIAN is read on stored cells (2026-11-15..2026-11-30) and on forced profile runs only.
+#: a first scored call of our arm under this many milliseconds makes its scored run a median of calls
+SMALL_ROW_MS = 10.0
+#: the calls of one scored run of a small row (the first scored call included)
+SMALL_ROW_CALLS = 20
+#: the rule a scored run was taken under, recorded on the cell (`scoring`)
 SCORING_MEDIAN = "median-of-calls"
 SCORING_ONE = "one-call"
 
@@ -388,19 +396,28 @@ def profile_calls(forced, first_ms, environ=None):
 
 
 def calls_for(first_ms, ours, phase=None):
-    """The calls the one scored run makes in all: 1, for every arm of every board row (every row is one call,
-    Andrew, 2026-11-30). Only an attribution or call profile run (FORCE_CALLS_ENV set, `phase` the forced one:
-    forced_calls) makes more, sized by profile_calls from the first scored call's time `first_ms`; such a run is
-    a profiling diagnostic, never a scored board cell. The caller makes calls_for(...) - 1 more calls."""
+    """The calls the one scored run makes in all, given its FIRST scored call's time (taken after the
+    excluded warmup): SMALL_ROW_CALLS for OUR arm when that call took under SMALL_ROW_MS, else 1 (an
+    opponent, a big row, or no time to decide on). The caller makes calls_for(...) - 1 more calls.
+    `phase` (`fit`, `infer/<batch>`) only matters to an attribution run's forced count (forced_calls)."""
     forced = forced_calls(ours, phase)
     if forced is not None:
         return profile_calls(forced, first_ms)
-    return 1
+    if ours and (os.environ.get(PROFILE_WINDOW_ENV) or "").strip() and (os.environ.get(FORCE_CALLS_ENV) or "").strip():
+        return 1        # a call profile run: the phase it does not profile makes one call (the window holds one phase)
+    if not ours or first_ms is None or isinstance(first_ms, bool):
+        return 1
+    try:
+        w = float(first_ms)
+    except (TypeError, ValueError):
+        return 1
+    if not math.isfinite(w) or w < 0:
+        return 1
+    return SMALL_ROW_CALLS if w < SMALL_ROW_MS else 1
 
 
 def spread(samples):
-    """{ms: median, calls, min_ms, max_ms, call_ms}: the record of one scored run's calls. On a board the run
-    is one call, so `ms` is that call; a median of several exists only in a forced profile run."""
+    """{ms: median, calls, min_ms, max_ms, call_ms}: the record of one scored run's calls."""
     xs = [float(x) for x in samples]
     if not xs:
         raise ValueError("a scored run has at least one call")
@@ -468,8 +485,7 @@ def scoring_of(cell):
 
 
 def text(cell):
-    """The compare's words beside a time: ' (median of 20 calls, 0.70..0.95 ms)' for a STORED cell scored under the
-    retired small-row rule (or a forced profile run), '' for one call (every new board cell)."""
+    """The compare's words beside a time: ' (median of 20 calls, 0.70..0.95 ms)', '' for one call."""
     calls = (cell or {}).get("calls")
     try:
         calls = int(calls)

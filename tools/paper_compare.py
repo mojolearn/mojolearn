@@ -99,10 +99,9 @@ FLAGS (per recipe; a recipe can carry several)
                  bound (worker_numa.node_now, placement node none; lane fx-cagra-taxi 2026-11-19: algos/cagra fit is
                  5-7 s slower on the node that is not the GPU's, on byte-identical code, and a same-pod pair job read
                  one such cell as a 2.54x regression). REGRESSION and FASTER are replaced by it (shown, not counted)
-  SCORING-MIXED  the new time and a column it is divided by were taken under different scoring rules: every new
-                 cell is one call (Andrew, 2026-11-30: every row is one call, end to end), and a STORED cell from
-                 2026-11-15..2026-11-30 may be the median of 20 calls under the retired small-row rule
-                 (tools/bench_board_calls.py scoring_of); never compared silently. scoring_mixed names the columns and, when both
+  SCORING-MIXED  the new time and an on-box column it is divided by were taken under different small-row rules
+                 (tools/bench_board_small_rows.py: one is the median of 20 calls, the other one call, because their
+                 first scored calls fell on either side of 10 ms); scoring_mixed names the columns and, when both
                  cells recorded per-call times, the two FIRST scored calls (the same quantity on both arms). The
                  ratio is kept and shown; REGRESSION / FASTER of the baseline column and REGRESSION-VS-PRIOR /
                  FASTER-VS-PRIOR of the prior column are replaced by it (scoring_mixed_replaced; shown, not
@@ -118,6 +117,9 @@ FLAGS (per recipe; a recipe can carry several)
                  since 2026-11-30) and the baseline cell recorded a part-only clock (operation scope `call-consume`,
                  or no scope: a cell from before): the ratio is shown and REGRESSION / FASTER are replaced by it
                  (clock_changed_replaced; shown, not counted)
+  OPPONENT-CLOCK-CHANGED  a stored opponent of the row (never re-scored) was timed on a part-only clock against our
+                 whole-operation time: its ratio is shown with `clock_vs_ours`, and it makes no NOW-WINS / NOW-LOSES
+                 (the board marks the same cells CLOCK-CHANGED beside their ratio: bench_board.mark_opponent_clock)
 With more --prior-board versions (the default job times one, 0.8.55: Andrew, 2026-11-16; an explicit extra prior or
 last release gets one each), each other version gets a column (ms, new / prior); the last one is the prior release:
   REGRESSION-VS-PRIOR / FASTER-VS-PRIOR   new / prior median ms above 1.10 / below 0.90
@@ -161,7 +163,7 @@ sys.path.insert(0, HERE)
 import board_quality as BQ  # noqa: E402
 import board_best_ever as BE  # noqa: E402
 import race_fairness as RF  # noqa: E402
-import bench_board_calls as CALLS  # noqa: E402
+import bench_board_small_rows as SMALL  # noqa: E402
 
 SCHEMA = "mojolearn-paper-compare-recipes/1"
 COMPARE_SCHEMA = "mojolearn-paper-compare/1"
@@ -500,6 +502,7 @@ def _opponents_for(race, phase, mode, arm, batch):
                 "ratio": tc.get("value") if number(tc.get("value")) else None,
                 "verdict": od.get("verdict"),
                 "opponent_status": short_status(ocell.get("status")) if ocell else None,
+                "opponent_scope": clock_scope(ocell) if ocell else None,     # CLOCK-CHANGED (2026-11-30)
             })
     return out
 
@@ -971,13 +974,22 @@ def compare_one(rec, races, not_run_why, hw_diff, base=None, same_host_opponents
         mine = same_clock_ms(o, cell, rec["phase"]) if new_t and not changed else None
         ratio_new = mine / o["opponent_ms"] if number(mine) and number(o.get("opponent_ms")) and o["opponent_ms"] \
             else None
-        opps.append(dict(o, ours_ms_new=mine, ratio_new=ratio_new))
+        o = dict(o, ours_ms_new=mine, ratio_new=ratio_new)
+        # OPPONENT CLOCK (2026-11-30): our new time is the whole operation; a stored opponent timed on a part-only
+        # clock (its scope is not WHOLE_SCOPE, or none was recorded) keeps its ratio, marked as a different clock;
+        # it is never re-scored (AGENTS.md part 3 item 6) and makes no NOW-WINS / NOW-LOSES
+        if row.get("new_clock_scope") == WHOLE_SCOPE and o.get("opponent_scope") != WHOLE_SCOPE:
+            o["clock_vs_ours"] = "stored opponent on a part-only clock (%s) against our whole operation" % (
+                o.get("opponent_scope") or "no scope recorded")
+            if "OPPONENT-CLOCK-CHANGED" not in row["flags"]:
+                row["flags"].append("OPPONENT-CLOCK-CHANGED")
+        opps.append(o)
     row["opponents"] = opps
     best = [o for o in opps if number(o.get("opponent_ms")) and number(o.get("ratio"))]
     if best:
         b = min(best, key=lambda o: o["opponent_ms"])
         row["best_opponent"] = b
-        if number(b.get("ratio_new")) and same_host_opponents:
+        if number(b.get("ratio_new")) and same_host_opponents and not b.get("clock_vs_ours"):
             if b["ratio"] > 1.0 >= b["ratio_new"]:
                 row["flags"].append("NOW-WINS")
             elif b["ratio"] <= 1.0 < b["ratio_new"]:
@@ -1565,10 +1577,10 @@ def fmt_ms(v):
 
 
 def calls_fields(prefix, cell):
-    """{<prefix>_scoring} (the rule the time was taken under, CALLS.scoring_of: one call for every new cell, every
-    cell before 2026-11-15 and opponents) and, for a STORED cell scored under the retired small-row rule
-    (2026-11-15..2026-11-30, the median of consecutive calls), {<prefix>_calls, <prefix>_min_ms, <prefix>_max_ms}."""
-    out = {prefix + "_scoring": CALLS.scoring_of(cell)}
+    """SMALL ROWS (Andrew, 2026-11-15): {<prefix>_scoring} (the rule the time was taken under, SMALL.scoring_of:
+    one call for every cell before 2026-11-15 and opponents) and, for a cell whose time is the median of more than
+    one consecutive call, {<prefix>_calls, <prefix>_min_ms, <prefix>_max_ms}."""
+    out = {prefix + "_scoring": SMALL.scoring_of(cell)}
     calls = (cell or {}).get("calls")
     if not isinstance(calls, int) or calls <= 1:
         return out
@@ -1582,8 +1594,8 @@ SCORING_MIXED_REPLACES = ("REGRESSION", "FASTER")
 
 def first_call_ms(cell):
     """The wall time of a cell's FIRST scored call (host_usage.per_call, tools/numa_place.py), or None when the cell
-    recorded no per-call times. For a one-call cell it is its time; for a stored median of calls (the retired
-    small-row rule) it is the call that rule decided on, which is the same quantity."""
+    recorded no per-call times. For a one-call cell it is its time; for a median of calls it is the call the
+    small-row rule decided on, which is the same quantity."""
     use = (cell or {}).get("host_usage")
     per = use.get("per_call") if isinstance(use, dict) else None
     if isinstance(per, list) and per and isinstance(per[0], dict) and number(per[0].get("wall_ms")):
@@ -1592,16 +1604,15 @@ def first_call_ms(cell):
 
 
 def scoring_differs(row, other_scoring):
-    """Whether the new time and another column's time were taken under different scoring rules (one call against a
-    stored median of calls under the retired small-row rule)."""
+    """Whether the new time and another column's time were taken under different small-row rules."""
     new = row.get("new_scoring")
     return new is not None and other_scoring is not None and new != other_scoring
 
 
 def flag_scoring_mixed(row, column, other_scoring, replaces=(), other_first_ms=None):
     """SCORING-MIXED (harness-small-row, 2026-11-16): the new time and the time of `column` it is divided by were
-    taken under different scoring rules (one call against a stored median of calls under the retired small-row
-    rule, 2026-11-15..2026-11-30). The ratio is still shown; the flag says it compares a median with one call.
+    taken under different small-row rules (one a median of calls, the other one call: their first scored calls
+    fell on either side of 10 ms). The ratio is still shown; the flag says it compares a median with one call.
     Lane fx-metrics-ranking (2026-11-19): the verdicts in `replaces` are removed from the row's flags and recorded
     in scoring_mixed_replaced (the first scored call carries the first-touch page faults, so the arm that fell on
     one call reads slower than the arm that fell on the median, on unchanged code), and the note carries both arms'
@@ -1657,7 +1668,7 @@ def flag_clock_changed(row, column, other_cell, replaces=()):
 
 def fmt_ms_calls(r, prefix):
     """A time with its calls and spread beside it: '0.76 (median of 20 calls, 0.7..0.95 ms)'."""
-    return fmt_ms(r.get(prefix + "_ms")) + CALLS.text({"calls": r.get(prefix + "_calls"),
+    return fmt_ms(r.get(prefix + "_ms")) + SMALL.text({"calls": r.get(prefix + "_calls"),
                                                        "min_ms": r.get(prefix + "_min_ms"),
                                                        "max_ms": r.get(prefix + "_max_ms")})
 
@@ -1665,7 +1676,7 @@ def fmt_ms_calls(r, prefix):
 def fmt_prior_ms(r, version):
     """One on-box prior column's time, with its calls and spread beside it when it was a median of calls."""
     p = (r.get("priors") or {}).get(version) or {}
-    return fmt_ms(p.get("ms")) + CALLS.text({"calls": p.get("prior_calls"), "min_ms": p.get("prior_min_ms"),
+    return fmt_ms(p.get("ms")) + SMALL.text({"calls": p.get("prior_calls"), "min_ms": p.get("prior_min_ms"),
                                              "max_ms": p.get("prior_max_ms")})
 
 
