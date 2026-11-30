@@ -110,9 +110,10 @@ trait NlmeUnitBody:
         ...
 
 
-def nlme_unit_unserved(unit: String, what: String, k: Int) raises:
-    """A (width, variant) the route never sends to this unit (an internal fault, never a user's request)."""
-    raise Error("RuntimeError: nlme unit " + unit + " does not serve " + what + " at width " + String(k))
+def nlme_unit_unserved(unit: String, what: String, k: Int) -> Error:
+    """The refusal of a (width, variant) the route never sends to this unit (an internal fault, never a user's
+    request): `raise nlme_unit_unserved(...)`. Built only on that path."""
+    return Error("RuntimeError: nlme unit " + unit + " does not serve " + what + " at width " + String(k))
 
 
 def nlme_unit_dispatch[U: NlmeUnitBody](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
