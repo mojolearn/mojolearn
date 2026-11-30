@@ -480,6 +480,10 @@ def pair_counts(t: F64P, e: F64P, risk: F64P, weight: F64P, has_weight: Bool, n:
             pair_row_body(i, ew, rw, ww, has_weight, pos, tsp, esp, tw, n, levels, tolw, pw)
 
     host_parallelize(rows, units)
+    # smoke-fix-survival (2026-11-30): `rows` reads tr.pos, tr.ts, tr.es and tr.tree through raw pointers; the tree's
+    # last named use was `tr.levels` above, so Mojo freed it before the launch (SIGSEGV of concordance_index and of
+    # CoxPHFitter.fit's concordance on the host column, L40S smoke of 1a2b017793). Named here to keep it alive.
+    _ = tr^
     var out = PairCounts()
     fixed_column_sums(F64P(unsafe_from_address=Int(part.unsafe_ptr())), n, PC_WORDS,
                       F64P(unsafe_from_address=Int(out.values.unsafe_ptr())))
@@ -616,6 +620,9 @@ def dynamic_auc(t: F64P, e: F64P, risk: F64P, risk_cols: Int, w: F64P, n: Int, t
                     auc_cell_body(i, k, ew, tw, rw, risk_cols, ww, xw, n_times, tsp, trw, n, levels, tolw, pw)
 
             host_parallelize(one_time, units)
+    # smoke-fix-survival (2026-11-30): the launches above read tr.ts and tr.tree through raw pointers; in the one-column
+    # branch the tree's last named use was `tr.build`, before the launch (the pair_counts defect). Kept alive here.
+    _ = tr^
     var sums = List[Float64](length=2 * n_times, fill=0.0)
     fixed_column_sums(F64P(unsafe_from_address=Int(part.unsafe_ptr())), n, 2 * n_times,
                       F64P(unsafe_from_address=Int(sums.unsafe_ptr())))
