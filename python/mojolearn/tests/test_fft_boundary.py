@@ -212,7 +212,7 @@ def test_sht_constant_field(grid):
     # the object's table stays resident: a second call gives the same words
     assert _c(sht(field)).tobytes() == a.tobytes()
     p = np.asarray(sht(field, pairs=True))
-    assert p.dtype == np.float32 and p.shape == (2, 8, 9, 2)
+    assert p.dtype == np.float32 and p.shape == (2, lmax, 9, 2)  # lmax: 2fa537c83d
 
 
 @pytest.mark.parametrize("norm", ["ortho", "four-pi", "schmidt"])
