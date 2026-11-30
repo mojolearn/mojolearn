@@ -66,9 +66,9 @@ class CNNClassifier(_Layer, _CheckMixin):
 
     Attributes
     ----------
-    losses_ : list of float
+    losses_ : sequence of float
         The loss of every minibatch of the last fit.
-    loss_curve_ : list of float
+    loss_curve_ : sequence of float
         The mean loss of every epoch.
     fit_loop_ : tuple of (int, float)
         The number of epochs the last fit ran and the time in milliseconds
