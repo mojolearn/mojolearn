@@ -52,7 +52,7 @@ from core.tsa_hw_run import (
     tsa_hw_fit_run, tsa_hw_forecast_run, tsa_hw_predict_run, tsa_hw_resident_prepare_run,
     tsa_hw_resident_release_run, tsa_hw_query_resident_run, tsa_hw_route_fits, tsa_hw_route_resident,
 )
-from core.device_route import DeviceRoute, device_vendor_word
+from core.device_route import DeviceRoute, device_vendor_word, device_mode_word
 from holtwinters.impl.tsa.holtwinters_params import seasonal_from_name
 from bindings.tsa_hw_route_unpack import (
     TsaHwCall, tsa_hw_route, tsa_hw_device_admit,
@@ -552,6 +552,15 @@ def hw_vendor_used(model: PythonObject, context: PythonObject) raises -> PythonO
     var fields = tsa_hw_fields(model, context)
     var call = _hw_route(model, fields, context)
     return PythonObject(device_vendor_word(call.route.vendor))
+
+
+def hw_numeric_mode_used(model: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`numeric_mode_used()` (lane mode-readback-2): the tier word the
+    estimator's resolved entry itself reports (`route.mode`, admitted against
+    the selected tier at resolution), from the route `hw_vendor_used` reads."""
+    var fields = tsa_hw_fields(model, context)
+    var call = _hw_route(model, fields, context)
+    return PythonObject(device_mode_word(call.route.mode))
 
 
 def hw_initialize(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
