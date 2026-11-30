@@ -1246,6 +1246,7 @@ def build__mojolearn_tokenizer_host() -> PythonObject:
         module.def_py_c_function(runtime_classical_unavailable_c, "causal_model_twin")
         module.def_py_c_function(runtime_classical_unavailable_c, "causal_model_vendor_used")
         module.def_py_c_function(runtime_classical_unavailable_c, "causal_model_load_state_dict")
+        module.def_py_c_function(runtime_classical_unavailable_c, "causal_model_numeric_mode_used")  # lane mode-readback-2
         _ = module.add_type[GenerationHandle]("_GenerationHandle")
         # The Transformer block session owner (core/transformer_block_session.mojo)
         # the neural doors keep on a block; it replaces the generation session
