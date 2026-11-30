@@ -734,7 +734,7 @@ def loop_cell(plan, rounds):
                                   [rec["call"] for rec in scored], warm=warm)
 
 
-_CALLS_MOD = []
+_SMALL_ROWS = []
 
 
 def _classical_route():
@@ -748,11 +748,11 @@ def _classical_route():
 _CLASSICAL_ROUTE = []
 
 
-def _calls_mod():
-    """tools/bench_board_calls.py, loaded once per process."""
-    if not _CALLS_MOD:
-        _CALLS_MOD.append(_load("bench_board_calls"))
-    return _CALLS_MOD[0]
+def _small_rows():
+    """tools/bench_board_small_rows.py, loaded once per process."""
+    if not _SMALL_ROWS:
+        _SMALL_ROWS.append(_load("bench_board_small_rows"))
+    return _SMALL_ROWS[0]
 
 
 def _smoke_staging():
@@ -1924,10 +1924,10 @@ def worker(args):
     mem = _load("bench_board_probe").MemProbe((runner.info or {}).get("device", "gpu"),
         library=(runner.info or {}).get("library") or "?", arm=args.arm)
     last = None
-    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_calls.py): our FIRST SCORED call's time decides
+    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_small_rows.py): our FIRST SCORED call's time decides
     # how many consecutive calls the one scored run makes (20 under 10 ms, else 1); the warmup does not
     # decide (it carries start-up and kernel compilation)
-    small = _calls_mod()
+    small = _small_rows()
     # A/B LOOP MODE: the race's plan, read once in this process (None: off); our arm only
     plan = loop_plan(args.lane) if args.arm in ("ours", "ours-fast") else None
     for line in sys.stdin:
@@ -2408,7 +2408,7 @@ def race(args):
             result["arms"][arm]["mem"].append(msg.get("mem"))
             print("MORE-ROUND lane=%s dataset=%s arm=%s round=%d ms=%.3f digest=%s%s%s"
                   % (lane, ds, arm, r, msg["ms"], msg["digest"],
-                     _calls_mod().line_suffix(msg.get("scored_calls")),
+                     _small_rows().line_suffix(msg.get("scored_calls")),
                      _classical_route().route_suffix(msg.get("classical_route"))), flush=True)
     for arm, rounds in loop_rounds.items():   # A/B LOOP MODE: the cell's loop record, beside iteration_receipts
         result["arms"][arm]["loop_mode"] = loop_cell(loop_plan(lane), rounds)

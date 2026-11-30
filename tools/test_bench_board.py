@@ -2160,15 +2160,15 @@ def test_smoke_verdict_names_the_evidence_seal_failure():
 
 # --- small rows: the median of consecutive calls inside the one scored run (Andrew, 2026-11-15) ---------------
 
-def _calls_mod():
-    spec = importlib.util.spec_from_file_location("test_bb_small_rows", os.path.join(HERE, "bench_board_calls.py"))
+def _small_rows():
+    spec = importlib.util.spec_from_file_location("test_bb_small_rows", os.path.join(HERE, "bench_board_small_rows.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
 def test_small_rows_rule_counts_and_spread():
-    sr = _calls_mod()
+    sr = _small_rows()
     assert sr.SMALL_ROW_MS == 10.0 and sr.SMALL_ROW_CALLS == 20
     assert sr.calls_for(9.99, True) == 20
     assert sr.calls_for(0.5, True) == 20
@@ -2197,7 +2197,7 @@ def test_small_rows_decided_by_first_scored_call_not_warmup():
     """2026-11-16: the first scored call decides, never the warmup (neural/mamba3-forward: warmup 1051 ms with
     CUDA start-up and compilation, steady call 5.7 ms; the warmup rule scored it from one call). Every harness
     passes the first scored call's time to calls_for."""
-    sr = _calls_mod()
+    sr = _small_rows()
     assert sr.calls_for(5.7, True) == 20
     sites = {"bench_board_more.py": 1, "bench_board_neural.py": 1, "bench_board_algos.py": 2,
              "classical_two_datasets.py": 2, "speed_gbdt_arm.py": 1}

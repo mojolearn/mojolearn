@@ -1008,13 +1008,13 @@ def scorer_preflight(RSP, lane, ds, block, rec):
     return pf.done()
 
 
-def _calls_mod():
-    """tools/bench_board_calls.py (small rows: the median of consecutive calls in the one scored run)."""
+def _small_rows():
+    """tools/bench_board_small_rows.py (small rows: the median of consecutive calls in the one scored run)."""
     here = os.path.dirname(os.path.abspath(__file__))
     if here not in sys.path:
         sys.path.insert(0, here)
-    import bench_board_calls
-    return bench_board_calls
+    import bench_board_small_rows
+    return bench_board_small_rows
 
 
 def _probe():
@@ -2731,10 +2731,10 @@ def worker(args):
     mem = _probe().MemProbe((runner.info or {}).get("device", "gpu"),
         library=(runner.info or {}).get("library") or "?", arm=args.arm)
     inf = None
-    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_calls.py): our FIRST SCORED call's time decides
+    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_small_rows.py): our FIRST SCORED call's time decides
     # how many consecutive calls the one scored run makes (20 under 10 ms, else 1), for the fit and the
     # inference; the warmup does not decide (it carries start-up and kernel compilation)
-    small = _calls_mod()
+    small = _small_rows()
     ours_arm = (runner.info or {}).get("library") == "mojolearn"
     # A/B LOOP MODE: the race's plan, read once in this process (None: off); our arm only
     loop_on = loop_plan(args.lane) if args.arm.startswith("ours") else None
@@ -2746,7 +2746,7 @@ def worker(args):
             r = int(parts[1])
             try:
                 mem.start()
-                # ONE-CALL call profile runs only (no-op otherwise; tools/bench_board_calls.py range_open_one):
+                # ONE-CALL call profile runs only (no-op otherwise; tools/bench_board_small_rows.py range_open_one):
                 # the window around this first scored operation, opened before its clock
                 one = r > 0 and small.range_open_one("fit")
                 # WHOLE OPERATION IN THE CLOCK, the only clock (orchestrator decision 2026-11-30, from Andrew's "every
@@ -3341,7 +3341,7 @@ def infer_phase(args, lane, ds, arms, workers, result):
     for arm in arms:
         infer["arms"][arm] = {"warmup_ms": None, "ms": [], "digests": [], "mem": [],
                               "status": "ok" if arm in eligible else "no_fit"}
-    for r in range(_calls_mod().first_round(), args.rounds + 1):     # 1: a one-call profile run, no warmup
+    for r in range(_small_rows().first_round(), args.rounds + 1):     # 1: a one-call profile run, no warmup
         live = [a for a in eligible if workers[a].alive and infer["arms"][a]["status"] == "ok"]
         if not live:
             break
@@ -3374,7 +3374,7 @@ def infer_phase(args, lane, ds, arms, workers, result):
                 rec.setdefault("classical_routes", []).append(dict(msg["classical_route"], round=r))
             print("CTD-INFER-ROUND lane=%s dataset=%s arm=%s round=%d ms=%.3f digest=%s%s%s"
                   % (lane, ds, arm, r, msg["ms"], msg["digest"],
-                     _calls_mod().line_suffix(msg.get("scored_calls")),
+                     _small_rows().line_suffix(msg.get("scored_calls")),
                      _route_suffix(msg.get("classical_route"))), flush=True)
             time.sleep(args.pause)
     return infer
@@ -3387,8 +3387,8 @@ def infer_summary(lane, ds, infer, rounds):
         a["min_ms"] = min(a["ms"]) if ok else None
         a["max_ms"] = max(a["ms"]) if ok else None
         if ok:   # SMALL ROWS: the spread of every scored call when the run made more than one
-            a.update(_calls_mod().cell_fields(a.get("scored_calls")))
-        a["digest_stable"] = (len(set(a["digests"][1 - _calls_mod().first_round():])) == 1) if ok else None
+            a.update(_small_rows().cell_fields(a.get("scored_calls")))
+        a["digest_stable"] = (len(set(a["digests"][1 - _small_rows().first_round():])) == 1) if ok else None
         print("CTD-INFER lane=%s dataset=%s arm=%s call=%s rows=%s status=%s median_ms=%s "
               "digest_stable=%s quality=%s"
               % (lane, ds, arm, infer["call"], infer["rows"], a["status"], a["median_ms"],
@@ -3492,7 +3492,7 @@ def race(args):
             json.dump(result, fh, indent=2, sort_keys=True, default=str)
         return 3
     loop_rounds = {}        # A/B LOOP MODE: arm -> [(round, loop record)], our arm under a plan only
-    for r in range(_calls_mod().first_round(), args.rounds + 1):     # 1: a one-call profile run, no warmup
+    for r in range(_small_rows().first_round(), args.rounds + 1):     # 1: a one-call profile run, no warmup
         live = [a for a in arms if workers[a].alive]
         if not live:
             break
@@ -3537,7 +3537,7 @@ def race(args):
             result["arms"][arm]["mem"].append(msg.get("mem"))
             print("CTD-ROUND lane=%s dataset=%s arm=%s round=%d ms=%.3f digest=%s%s%s"
                   % (lane, ds, arm, r, msg["ms"], msg["digest"],
-                     _calls_mod().line_suffix(msg.get("scored_calls")),
+                     _small_rows().line_suffix(msg.get("scored_calls")),
                      _route_suffix(msg.get("classical_route"))), flush=True)
             time.sleep(args.pause)
     for arm, rounds in loop_rounds.items():   # A/B LOOP MODE: the cell's loop record, beside iteration_receipts
@@ -3597,8 +3597,8 @@ def race(args):
         a["min_ms"] = min(a["ms"]) if ok else None
         a["max_ms"] = max(a["ms"]) if ok else None
         if ok:   # SMALL ROWS: the spread of every scored call when the run made more than one
-            a.update(_calls_mod().cell_fields(a.get("scored_calls")))
-        a["digest_stable"] = (len(set(a["digests"][1 - _calls_mod().first_round():])) == 1) if ok else None
+            a.update(_small_rows().cell_fields(a.get("scored_calls")))
+        a["digest_stable"] = (len(set(a["digests"][1 - _small_rows().first_round():])) == 1) if ok else None
         dev = (a.get("info") or {}).get("device", "?")
         qual = result.get("quality", {}).get(arm, {})
         print("CTD lane=%s dataset=%s arm=%s device=%s status=%s median_ms=%s min_ms=%s max_ms=%s "

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn
 """tools/ops/attribution_job.sh, tools/ops/attribution_report.py and the harness knobs they set
-(tools/bench_board_calls.py forced calls, NVTX range, fit warmup; tools/bench_board.py own arms), on canned
+(tools/bench_board_small_rows.py forced calls, NVTX range, fit warmup; tools/bench_board.py own arms), on canned
 inputs. `python3 -m unittest tools.test_attribution_job`."""
 import importlib.util
 import json
@@ -22,7 +22,7 @@ def _load(name, path):
     return mod
 
 
-SR = _load("bench_board_calls_t", os.path.join(HERE, "bench_board_calls.py"))
+SR = _load("bench_board_small_rows_t", os.path.join(HERE, "bench_board_small_rows.py"))
 AR = _load("attribution_report_t", os.path.join(HERE, "ops", "attribution_report.py"))
 
 

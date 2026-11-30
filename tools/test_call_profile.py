@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn
 """tools/ops/call_profile_job.sh, tools/ops/call_profile.py and the harness profile window they use
-(tools/bench_board_calls.py), on canned inputs. `python3 -m unittest tools.test_call_profile`."""
+(tools/bench_board_small_rows.py), on canned inputs. `python3 -m unittest tools.test_call_profile`."""
 import importlib.util
 import json
 import os
@@ -24,7 +24,7 @@ def _load(name, path):
     return mod
 
 
-SR = _load("bench_board_calls_cp", os.path.join(HERE, "bench_board_calls.py"))
+SR = _load("bench_board_small_rows_cp", os.path.join(HERE, "bench_board_small_rows.py"))
 CP = _load("call_profile_t", os.path.join(HERE, "ops", "call_profile.py"))
 
 

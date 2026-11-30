@@ -656,14 +656,14 @@ def _sha256_file(path, chunk=1 << 20):
     return h.hexdigest()
 
 
-_CALLS_MOD = []
+_SMALL_ROWS = []
 
 
-def _calls_mod():
-    """tools/bench_board_calls.py, loaded once per process."""
-    if not _CALLS_MOD:
-        _CALLS_MOD.append(_load_tool("bench_board_calls"))
-    return _CALLS_MOD[0]
+def _small_rows():
+    """tools/bench_board_small_rows.py, loaded once per process."""
+    if not _SMALL_ROWS:
+        _SMALL_ROWS.append(_load_tool("bench_board_small_rows"))
+    return _SMALL_ROWS[0]
 
 
 def _load_tool(name):
@@ -2470,7 +2470,7 @@ def parse_tree_log(path):
     arms, verdict, shape = summ.parse_tree_log(path)
     bindings, warm, notes, verdict_line, mem, libs = {}, {}, [], None, {}, {}
     states, calls, loops = {}, {}, {}
-    small = _calls_mod()
+    small = _small_rows()
     with open(path, errors="replace") as fh:
         for line in fh:
             head, _, rest = line.rstrip("\n").partition(" ")
@@ -2772,7 +2772,7 @@ def tree_cells(ctx, race, parsed):
                                    "fit_verdict_line": parsed["verdict_line"]},
                     verdict=parsed["verdict"] or "UNKNOWN")
         # SMALL ROWS (2026-11-15): calls per scored run and the spread of every call (median_ms is their median)
-        cell.update(_calls_mod().cell_fields((parsed.get("scored_calls") or {}).get(arm)))
+        cell.update(_small_rows().cell_fields((parsed.get("scored_calls") or {}).get(arm)))
         cell.update(memory_fields(parsed.get("mem", {}).get(arm)))
         # A/B LOOP MODE (tools/ab_loop.py): the trees driver's LOOP_MODE line of this arm
         if arm in (parsed.get("loop_mode") or {}):
@@ -3413,7 +3413,7 @@ def classical_cells(ctx, race, r):
                     comparability={"span": span, "span_asymmetry": asym},
                     verdict=verdict)
         # SMALL ROWS (2026-11-15): calls per scored run and the spread of every call (median_ms is their median)
-        cell.update(_calls_mod().cell_fields(a.get("scored_calls")))
+        cell.update(_small_rows().cell_fields(a.get("scored_calls")))
         cell.update(host_fields(info, a.get("host_usage"), "fit"))
         # FAIRNESS FIX (2026-10-13 audit): an arm the driver marks `not_opponent` (a sibling of
         # a compile arm that timed out: bench_board_neural.mark_not_opponents) was recorded as

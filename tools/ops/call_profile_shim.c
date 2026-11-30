@@ -10,7 +10,7 @@
 //   - libc: malloc, calloc, realloc, free, the aligned family; mmap and munmap; memcpy and memset of 64 KiB or more.
 // The Mojo runtime opens libcuda with dlopen and looks each entry up with dlsym (no direct link), so the shim also
 // wraps dlsym (and cuGetProcAddress): a lookup of a wrapped entry returns the wrapper and keeps the real pointer.
-// tools/bench_board_calls.py reads `callprof_shim_read` at the open and the close of the profile window; the
+// tools/bench_board_small_rows.py reads `callprof_shim_read` at the open and the close of the profile window; the
 // difference over the window's calls is the count, nanoseconds and bytes per call of each entry.
 // Cost: two CLOCK_MONOTONIC reads (vDSO) and three relaxed atomic adds per wrapped call; memcpy/memset under
 // 64 KiB pass straight through. A dlsym(RTLD_NEXT, ...) from another library resolves relative to this shim (the

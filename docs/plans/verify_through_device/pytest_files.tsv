@@ -817,7 +817,7 @@ tools/test_apple_steward_jobs.py	5	The steward kills EVERY process of a job (too
 tools/test_archive_codec_packaging.py	6	Native archive dependencies must survive staging without host-library help. Synthetic	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_arena_rows_connection.py	15	Import-time native descriptor admission; no compiled product claim.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_array_metadata_owner.py	4	Ownership regression for ArrayMetadata's real native replacement methods. Set MOJOLEARN_ARRAY_METADATA_OWNER_PROBE	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_attribution_job.py	28	tools/ops/attribution_job.sh, tools/ops/attribution_report.py and the harness knobs they set (tools/bench_board_calls.py forced	TOOLING	tests a tool or the verify/release machinery; never delete
+tools/test_attribution_job.py	28	tools/ops/attribution_job.sh, tools/ops/attribution_report.py and the harness knobs they set (tools/bench_board_small_rows.py forced	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_autograd_smoke.py	19	Smoke orchestration regressions; no compiler or GPU required.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_backend_control.py	11	Backend selection and parallel jobs must fail closed without real	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_bench_board.py	89	tools/bench_board.py with STUB drivers: no mojolearn, no GPU, no dataset.	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -883,7 +883,7 @@ tools/test_byte_lm_profile_admission.py	5	The build and wheel read-backs admit a
 tools/test_byte_lm_seeded_init.py	6	The seeded initializer, as a test that runs rather than	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_byte_lm_session_steps_source.py	8	Source invariants of the byte LM multi-step session entry (plan	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_byte_lm_shape.py	11	The shape helper against the literals the certified run was	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_call_profile.py	30	tools/ops/call_profile_job.sh, tools/ops/call_profile.py and the harness profile window they use (tools/bench_board_calls.py),	TOOLING	tests a tool or the verify/release machinery; never delete
+tools/test_call_profile.py	30	tools/ops/call_profile_job.sh, tools/ops/call_profile.py and the harness profile window they use (tools/bench_board_small_rows.py),	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_candidate_gate.py	14	Inert candidate artifact and publication-order regression checks.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_causal_constructor_capture.py	4	Constructor source controls; compilation and public runtime remain separate.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_causal_model_native.py	11	Causal model source controls; compilation and runtime checks are separate.	TOOLING	tests a tool or the verify/release machinery; never delete
