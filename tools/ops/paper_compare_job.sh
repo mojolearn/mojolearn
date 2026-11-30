@@ -526,7 +526,7 @@ B_CSV=$(IFS=,; echo "${B_NAMES[*]:-}")
 # on the box, lines `<name> <wheel dir> <commit>`, measure_candidate.py stage --prior-wheel) is installed exactly as a
 # B set (wheel_set_args) and becomes the prior arm prior-<name>: the targeted job installs it in tg-install with the
 # candidate, smokes it with the candidate, times every listed row on it chunk by chunk right after the candidate (our
-# GPU arm only, one scored run of one call: the same board process), and the compare takes its
+# GPU arm only, one scored run, the same small-row median rule: the same board process), and the compare takes its
 # board as the verdict baseline (paper_compare.py --verdict-prior <first name>), the stored board as a screen column.
 PRIOR_WHEEL_NAMES=()
 if [ -n "${PC_PRIOR_WHEELS:-}" ]; then

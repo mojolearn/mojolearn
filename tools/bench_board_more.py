@@ -1924,8 +1924,9 @@ def worker(args):
     mem = _load("bench_board_probe").MemProbe((runner.info or {}).get("device", "gpu"),
         library=(runner.info or {}).get("library") or "?", arm=args.arm)
     last = None
-    # ONE CALL PER ROW (Andrew, 2026-11-30; tools/bench_board_calls.py): every arm's scored run is one call;
-    # only a forced attribution / call-profile run (never a board) makes more
+    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_calls.py): our FIRST SCORED call's time decides
+    # how many consecutive calls the one scored run makes (20 under 10 ms, else 1); the warmup does not
+    # decide (it carries start-up and kernel compilation)
     small = _calls_mod()
     # A/B LOOP MODE: the race's plan, read once in this process (None: off); our arm only
     plan = loop_plan(args.lane) if args.arm in ("ours", "ours-fast") else None
@@ -1955,14 +1956,21 @@ def worker(args):
                 runner.sync()
                 operation_ms = (time.perf_counter() - whole_start) * 1000.0
                 ms = operation_ms
-                # forced profile runs only (a board makes one call): the rest of the run's calls, after the first
-                # call's outputs were taken (the hash, the saved outputs and the receipt are the first call's).
+                # SMALL ROWS: the rest of the scored run's calls, after the first call's outputs were taken
+                # (the hash, the saved outputs and the receipt are the first call's; same bits every call).
+                # Opponents and rows at or above 10 ms make one call. Each extra call is the whole operation too
+                # (build, call, consume), the same clock as the first.
                 n_calls = small.calls_for(ms, (runner.info or {}).get("library") == "mojolearn", "fit") if r > 0 else 1
                 calls = [ms]
                 small.range_open(n_calls, "fit")       # attribution profile runs only (no-op otherwise)
                 for _ in range(1, n_calls):
                     t0 = time.perf_counter()
+                    runner = None
+                    runner = build(args.lane, args.arm, lane_arrays(args.lane, B, rec), rec)
+                    runner.sync()
                     runner.call()
+                    runner.sync()
+                    runner.outputs()
                     runner.sync()
                     calls.append((time.perf_counter() - t0) * 1000.0)
                 small.range_close()
@@ -2382,7 +2390,7 @@ def race(args):
                 result["arms"][arm]["warmup_ms"] = msg["ms"]
             else:
                 result["arms"][arm]["ms"].append(msg["ms"])
-                # the calls record of the scored run (one call on a board)
+                # SMALL ROWS (2026-11-15): the calls of the scored run and their spread (ms is their median)
                 if msg.get("scored_calls") is not None:
                     result["arms"][arm].setdefault("scored_calls", []).append(dict(msg["scored_calls"], round=r))
             result["arms"][arm]["digests"].append(msg["digest"])

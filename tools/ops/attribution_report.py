@@ -140,7 +140,7 @@ def _stored(recipes):
 
 def run_seconds(stored, race_id, arms, phase, calls=CALLS, overhead_s=90.0, slowdown=1.0):
     """One race process: start-up, data and evidence (overhead_s) plus, per own arm it times, its fit and each
-    inference batch: a warmup and the scored run (`calls` calls on the forced phase, else one call), and
+    inference batch: a warmup and the scored run (`calls` calls on the forced phase, else the small-row rule), and
     no fit warmup when the forced phase is an inference (tools/bench_board_calls.py fit_warmup_skipped).
     `slowdown` scales the forced phase's calls (the profiled range); the rest runs untraced."""
     total = 0.0

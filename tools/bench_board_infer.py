@@ -122,7 +122,7 @@ def parse_tree_infer(path):
                     pass
                 if f.get("hash") not in (None, "-", "None"):
                     rec["hashes"].append(f["hash"])
-                calls = _calls_mod().parse_suffix(f)   # calls record: calls=1 on a board (calls= min_ms= max_ms= on stored or forced-profile lines)
+                calls = _calls_mod().parse_suffix(f)   # SMALL ROWS (2026-11-15): calls= min_ms= max_ms=
                 if calls is not None:
                     rec.setdefault("scored_calls", []).append(dict(calls, round=f.get("round")))
             elif head == "FSPEED-INFER-WARMUP" and arm and batch:
@@ -154,7 +154,7 @@ _CALLS_MOD = []
 
 
 def _calls_mod():
-    """tools/bench_board_calls.py by path, loaded once per process (one call per scored run; stored-cell readers)."""
+    """tools/bench_board_calls.py by path, loaded once per process (small rows: calls and spread)."""
     if not _CALLS_MOD:
         import importlib.util
         import os
@@ -262,7 +262,7 @@ def classical_cells(bb, ctx, race, r):
         refused = None if a.get("status") == "ok" else "%s: %s" % (
             a.get("status"), json.dumps(a.get("error"))[:200])
         _timing(cell, a.get("ms") or [], ctx["rounds"], refused, bb)
-        cell.update(_calls_mod().cell_fields(a.get("scored_calls")))   # calls record (one call on a board)
+        cell.update(_calls_mod().cell_fields(a.get("scored_calls")))   # SMALL ROWS (2026-11-15)
         # lane fx-harness (2026-11-18): worker NUMA node, scored calls' system time and faults, harness clock
         cell.update(bb.host_fields(a.get("info"), a.get("host_usage"), "infer"))
         cell["warmup_ms"] = a.get("warmup_ms")

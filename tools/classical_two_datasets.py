@@ -1009,7 +1009,7 @@ def scorer_preflight(RSP, lane, ds, block, rec):
 
 
 def _calls_mod():
-    """tools/bench_board_calls.py (one call per scored run; forced profile runs; stored-cell readers)."""
+    """tools/bench_board_calls.py (small rows: the median of consecutive calls in the one scored run)."""
     here = os.path.dirname(os.path.abspath(__file__))
     if here not in sys.path:
         sys.path.insert(0, here)
@@ -2731,8 +2731,9 @@ def worker(args):
     mem = _probe().MemProbe((runner.info or {}).get("device", "gpu"),
         library=(runner.info or {}).get("library") or "?", arm=args.arm)
     inf = None
-    # ONE CALL PER ROW (Andrew, 2026-11-30; tools/bench_board_calls.py): the scored run of the fit and of the
-    # inference is one call for every arm; only a forced attribution / call-profile run (never a board) makes more
+    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_calls.py): our FIRST SCORED call's time decides
+    # how many consecutive calls the one scored run makes (20 under 10 ms, else 1), for the fit and the
+    # inference; the warmup does not decide (it carries start-up and kernel compilation)
     small = _calls_mod()
     ours_arm = (runner.info or {}).get("library") == "mojolearn"
     # A/B LOOP MODE: the race's plan, read once in this process (None: off); our arm only
@@ -2768,14 +2769,21 @@ def worker(args):
                 ms = operation_ms
                 if one:
                     small.range_close()
-                # forced profile runs only (a board makes one call): the rest of the run's calls, after the first
-                # call's outputs were taken (the hash and the receipt are the first call's; same bits every call)
+                # SMALL ROWS: the rest of the scored run's calls, after the first call's outputs were taken
+                # (the hash and the receipt are the first call's; same bits every call). Opponents and rows at
+                # or above 10 ms make one call. Each extra call is the whole operation too (build, call, consume),
+                # the same clock as the first.
                 n_calls = small.calls_for(ms, ours_arm, "fit") if r > 0 else 1
                 calls = [ms]
                 small.range_open(n_calls, "fit")       # attribution profile runs only (no-op otherwise)
                 for _ in range(1, n_calls):
                     t0 = time.perf_counter()
+                    runner = None
+                    runner = BUILDERS[(args.lane, args.arm)](data, rec)
+                    runner.sync()
                     runner.call()
+                    runner.sync()
+                    runner.outputs()
                     runner.sync()
                     calls.append((time.perf_counter() - t0) * 1000.0)
                 small.range_close()
@@ -2830,8 +2838,8 @@ def worker(args):
                 if one:
                     small.range_close()
                 n_calls = small.calls_for(ms, ours_arm, "infer") if r > 0 else 1
-                # forced profile runs only: the hash is the first call's output, taken before the rest of the calls
-                # (a board's one call: after the memory probe)
+                # SMALL ROWS: the hash is the first call's output, taken before the rest of the calls (one call:
+                # after the memory probe, as before)
                 digest = _digest(inf.outputs()) if n_calls > 1 else None
                 calls = [ms]
                 small.range_open(n_calls, "infer")     # attribution profile runs only (no-op otherwise)
@@ -3359,7 +3367,7 @@ def infer_phase(args, lane, ds, arms, workers, result):
                 rec["info"] = msg.get("info")
             else:
                 rec["ms"].append(msg["ms"])
-                if msg.get("scored_calls") is not None:   # calls record (one call on a board)
+                if msg.get("scored_calls") is not None:   # SMALL ROWS (2026-11-15)
                     rec.setdefault("scored_calls", []).append(dict(msg["scored_calls"], round=r))
             rec["digests"].append(msg["digest"])
             if msg.get("classical_route") is not None:   # the route beside the time, read outside the clock
@@ -3378,7 +3386,7 @@ def infer_summary(lane, ds, infer, rounds):
         a["median_ms"] = median(a["ms"]) if ok else None
         a["min_ms"] = min(a["ms"]) if ok else None
         a["max_ms"] = max(a["ms"]) if ok else None
-        if ok:   # calls record: `scoring` one-call on a board (a spread only in a forced profile run)
+        if ok:   # SMALL ROWS: the spread of every scored call when the run made more than one
             a.update(_calls_mod().cell_fields(a.get("scored_calls")))
         a["digest_stable"] = (len(set(a["digests"][1 - _calls_mod().first_round():])) == 1) if ok else None
         print("CTD-INFER lane=%s dataset=%s arm=%s call=%s rows=%s status=%s median_ms=%s "
@@ -3509,7 +3517,7 @@ def race(args):
                 result["arms"][arm]["warmup_ms"] = msg["ms"]
             else:
                 result["arms"][arm]["ms"].append(msg["ms"])
-                # the calls record of the scored run (one call on a board)
+                # SMALL ROWS (2026-11-15): the calls of the scored run and their spread (ms is their median)
                 if msg.get("scored_calls") is not None:
                     result["arms"][arm].setdefault("scored_calls", []).append(dict(msg["scored_calls"], round=r))
             result["arms"][arm]["digests"].append(msg["digest"])
@@ -3588,7 +3596,7 @@ def race(args):
         a["median_ms"] = median(a["ms"]) if ok else None
         a["min_ms"] = min(a["ms"]) if ok else None
         a["max_ms"] = max(a["ms"]) if ok else None
-        if ok:   # calls record: `scoring` one-call on a board (a spread only in a forced profile run)
+        if ok:   # SMALL ROWS: the spread of every scored call when the run made more than one
             a.update(_calls_mod().cell_fields(a.get("scored_calls")))
         a["digest_stable"] = (len(set(a["digests"][1 - _calls_mod().first_round():])) == 1) if ok else None
         dev = (a.get("info") or {}).get("device", "?")
