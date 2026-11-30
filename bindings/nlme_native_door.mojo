@@ -155,7 +155,7 @@ def _index_of(names: List[String], name: String, what: String) raises -> Int:
     var known = String("")
     for i in range(len(names)):  # driver-loop: over the model's parameter names
         known += (", " if i > 0 else "") + names[i]
-    raise Error("ValueError: " + what + " names " + name + ", which is not a parameter of this model (" + known + ")")
+    raise Error("ValueError: " + what + " names " + name.upper() + ", which is not a parameter of this model (" + known + ")")
 
 
 def _floats(value: PythonObject, what: String, context: PythonObject) raises -> List[Float64]:
