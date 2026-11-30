@@ -44,10 +44,11 @@ comptime _NLME_CTX_SLOT = "MojolearnNlmeContextIdenticalV1" if GLOBAL_NUMERIC_MO
 @always_inline
 def nlme_thread_arena[K: Int](arena: NF, cap: Int, t: Int) -> NlmeArena:
     """Thread t's workspace in a device arena built for `cap` threads (lane nlme-gpu-frame-1; nlme/pk.mojo
-    `NlmeArenaLayout[K]`, cap x WORDS words): its E engine words at t E, contiguous; its jet words after every
-    thread's engine words, interleaved (word k at cap E + k cap + t: a warp's word k is one coalesced access)."""
+    `NlmeArenaLayout[K]`, cap x WORDS words): its E engine words at t E; its J jet words after every thread's
+    engine words, at cap E + t J (contiguous: a jet moves as whole-vector loads and stores, nlme/jet.mojo)."""
     comptime E = NlmeArenaLayout[K].E
-    return NlmeArena(arena + t * E, arena + cap * E + t, cap)
+    comptime J = NlmeArenaLayout[K].J
+    return NlmeArena(arena + t * E, arena + cap * E + t * J)
 
 
 def nlme_objective_kernel[K: Int](

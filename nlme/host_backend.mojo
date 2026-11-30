@@ -24,9 +24,8 @@ from nlme.pk import NlmeArenaLayout
 @always_inline
 def host_task_arena[K: Int](p: NF) -> NlmeArena:
     """A host task's workspace over NlmeArenaLayout[K].WORDS words of its own at p (lane nlme-gpu-frame-1): the
-    device layout's engine words, then its jet words with stride 1 (a task's words contiguous, as a device thread's
-    are interleaved across the threads): the same bodies read the same words."""
-    return NlmeArena(p, p + NlmeArenaLayout[K].E, 1)
+    device layout's engine words, then its jet words: the same bodies read the same words."""
+    return NlmeArena(p, p + NlmeArenaLayout[K].E)
 
 #: The CPU identity gate's negative control (-D MOJOLEARN_HOST_SABOTAGE=1):
 #: the host column's objective sums are scaled by (1 + 2^-20), so every fitted

@@ -126,28 +126,26 @@ comptime JetWords = MutPointer[Float32, MutAnyOrigin]
 # lives in a device buffer the backend allocates once per fit, sized by the threads it launches (nlme/pk.mojo
 # `NlmeArenaLayout`), and the host twin runs the same bodies over task-local memory of the same layout.
 # `ew`: the engine words of this thread, contiguous (pkpd/engine.mojo indexes its workspace contiguously; the
-# pkpd device column's per-subject `d_ws` form). `jw`, `js`: the jet words, word k at jw[k * js]: on the device
-# js is the arena's thread count and jw = base + thread (consecutive threads' word k adjacent: a warp's access is
-# one coalesced transaction, as the hardware interleaves local memory), on the host js = 1 (a task's words
-# contiguous). Third-order ops use the first three jets of `jw` (operand a, operand b, result): fixed slots reused
-# by every op, so no op site keeps memory of its own. Register-passable (x_neighbors/graph_par.mojo `GA`'s form): it
-# crosses a call as its three words, never through a reference (the RULE beside `_jadd_called`). Its pointer fields
-# are untracked-origin pointers (a struct field cannot expose AnyOrigin: box compile of 2408c481ee; GA's FPU form),
-# handed out as the family's any-origin JetWords by `ew()` / `jw()`; no other nlme struct holds a workspace pointer
-# (they keep Int word offsets and read through their NlmeArena).
+# pkpd device column's per-subject `d_ws` form). `jw`: the jet words of this thread, contiguous too, so a jet moves
+# as a few whole-vector loads and stores (`jet_store_words` / `jet_load_words`: no per-lane loop, whose run-time
+# lane index forced every inlined site's jet into its own frame slot: run of 673f09157a, the MK3 / MKX Laplace
+# launches refused with CUDA_ERROR_INVALID_VALUE). Third-order ops use the first three jets of `jw` (operand a,
+# operand b, result): fixed slots reused by every op, so no op site keeps memory of its own. Register-passable
+# (x_neighbors/graph_par.mojo `GA`'s form): it crosses a call as its two words, never through a reference (the RULE
+# beside `_jadd_called`). Its pointer fields are untracked-origin pointers (a struct field cannot expose AnyOrigin:
+# box compile of 2408c481ee; GA's FPU form), handed out as the family's any-origin JetWords by `ew()` / `jw()`; no
+# other nlme struct holds a workspace pointer (they keep Int word offsets and read through their NlmeArena).
 comptime ArenaWords = MutPointer[Float32, MutUntrackedOrigin]
 
 
 struct NlmeArena(TrivialRegisterPassable):
     var ew_p: ArenaWords
     var jw_p: ArenaWords
-    var js: Int
 
     @always_inline
-    def __init__(out self, ew: JetWords, jw: JetWords, js: Int):
+    def __init__(out self, ew: JetWords, jw: JetWords):
         self.ew_p = ew.unsafe_origin_cast[MutUntrackedOrigin]()
         self.jw_p = jw.unsafe_origin_cast[MutUntrackedOrigin]()
-        self.js = js
 
     @always_inline
     def ew(self) -> JetWords:
@@ -156,23 +154,20 @@ struct NlmeArena(TrivialRegisterPassable):
 
     @always_inline
     def jw(self) -> JetWords:
-        """The jet words of this thread (word k at jw()[k js])."""
+        """The jet words of this thread (contiguous)."""
         return self.jw_p.unsafe_origin_cast[MutAnyOrigin]()
 
 
 @always_inline
-def jet_store_words[K: Int, T: Int](j: JetN[K, T], p: JetWords, st: Int = 1):
-    """The jet's words in layout order (t, h, z1, d, v, pads, z2) at p (word k at p[k st]); the pads are not
-    written (never read)."""
+def jet_store_words[K: Int, T: Int](j: JetN[K, T], p: JetWords):
+    """The jet's words in layout order (t, h, z1, d, v, pads, z2) at p, each field one whole-vector store (alignment
+    4: a workspace jet starts at any word); the pads are not written (never read)."""
     comptime J = JetN[K, T]
     comptime assert size_of[J]() == 4 * J.WORDS, "JetN words != its size"
-    for k in range(J.TT):
-        p[k * st] = j.t[k]
-    for k in range(J.HW):
-        p[(J.TT + k) * st] = j.h[k]
-    for k in range(8):
-        p[(J.OV - 8 + k) * st] = j.d[k]
-    p[J.OV * st] = j.v
+    p.unsafe_store[width=J.TT, alignment=4](0, j.t)
+    p.unsafe_store[width=J.HW, alignment=4](J.TT, j.h)
+    p.unsafe_store[width=8, alignment=4](J.OV - 8, j.d)
+    p[J.OV] = j.v
 
 
 # TOMBSTONE: `jet_words_of` (the address of a jet's own storage, 42aec9686b's third-order operand form) deleted
@@ -181,16 +176,13 @@ def jet_store_words[K: Int, T: Int](j: JetN[K, T], p: JetWords, st: Int = 1):
 
 
 @always_inline
-def jet_load_words[K: Int, T: Int](p: JetWords, st: Int = 1) -> JetN[K, T]:
-    """The jet whose words `jet_store_words` wrote at p with stride st (pads zero)."""
+def jet_load_words[K: Int, T: Int](p: JetWords) -> JetN[K, T]:
+    """The jet whose words `jet_store_words` wrote at p (pads zero), each field one whole-vector load."""
     comptime J = JetN[K, T]
-    var j = jconst[K, T](p[J.OV * st])
-    for k in range(J.TT):
-        j.t[k] = p[k * st]
-    for k in range(J.HW):
-        j.h[k] = p[(J.TT + k) * st]
-    for k in range(8):
-        j.d[k] = p[(J.OV - 8 + k) * st]
+    var j = jconst[K, T](p[J.OV])
+    j.t = p.unsafe_load[width=J.TT, alignment=4](0)
+    j.h = p.unsafe_load[width=J.HW, alignment=4](J.TT)
+    j.d = p.unsafe_load[width=8, alignment=4](J.OV - 8)
     return j
 
 
@@ -222,24 +214,23 @@ def _third[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: F
     words are copied exactly and the one body runs on them."""
     comptime W = JetN[K, T].WORDS
     comptime assert W <= JetSlots[K].W, "a third-order jet wider than the workspace's op slots"
-    var st = ar.js
     var pa = ar.jw()
-    var pb = pa + W * st
-    var pr = pa + 2 * W * st
-    jet_store_words[K, T](a, pa, st)
+    var pb = pa + W
+    var pr = pa + 2 * W
+    jet_store_words[K, T](a, pa)
     comptime if OP == _OP_JADD or OP == _OP_JSUB or OP == _OP_JMUL:
-        jet_store_words[K, T](b, pb, st)
+        jet_store_words[K, T](b, pb)
     comptime if OP == _OP_JADD:
-        _jadd_called[K, T, S](pa, pb, pr, st)
+        _jadd_called[K, T, S](pa, pb, pr)
     comptime if OP == _OP_JSUB:
-        _jsub_called[K, T, S](pa, pb, pr, st)
+        _jsub_called[K, T, S](pa, pb, pr)
     comptime if OP == _OP_JSCALE:
-        _jscale_called[K, T, S](pa, c0, pr, st)
+        _jscale_called[K, T, S](pa, c0, pr)
     comptime if OP == _OP_JMUL:
-        _jmul_called[K, T, S](pa, pb, pr, st)
+        _jmul_called[K, T, S](pa, pb, pr)
     comptime if OP == _OP_JCHAIN:
-        _jchain_called[K, T, S](pa, c0, c1, c2, c3, pr, st)
-    return jet_load_words[K, T](pr, st)
+        _jchain_called[K, T, S](pa, c0, c1, c2, c3, pr)
+    return jet_load_words[K, T](pr)
 
 
 @always_inline
@@ -261,7 +252,7 @@ def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
 # fields through a reference parameter (operands or result). It takes scalars and raw Float32 word pointers
 # (`JetWords`), loads its operands into LOCAL jets (`jet_load_words`), runs the one inline body and stores the result
 # words (`jet_store_words`); its inline wrapper (`_third`) moves the operands' words to and from the thread's op
-# slots (`NlmeArena`; `st` the slots' word stride).
+# slots (`NlmeArena`).
 # Measured on the L40S: with the operands built exactly, every third-order op run INLINE was exact while the same
 # body CALLED with JetN reference parameters returned ~63 % of its words with the low byte replaced by trunc(value)
 # (checks/native_tests/jet_return_device_check.mojo test_t3c_*, job nvc-measure-20261130T164157Z-f398b5: jadd host
@@ -269,9 +260,9 @@ def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
 # nvc-measure-20261130T154712Z-dc4855) and a pure copy of a JetN (test_real_jet_*) were exact. The jets also carry no
 # implicit padding (the layout note above). Reproducer and the ask: nlme-bits-1-work/MODULAR_ASK.md (not sent).
 @no_inline
-def _jadd_called[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords, st: Int):
+def _jadd_called[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords):
     """Third order: `jadd`'s one called instantiation per (K, T, S) (module note)."""
-    jet_store_words[K, T](_jadd_body[S](jet_load_words[K, T](pa, st), jet_load_words[K, T](pb, st)), pr, st)
+    jet_store_words[K, T](_jadd_body[S](jet_load_words[K, T](pa), jet_load_words[K, T](pb)), pr)
 
 
 @always_inline
@@ -306,9 +297,9 @@ def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
 
 
 @no_inline
-def _jsub_called[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords, st: Int):
+def _jsub_called[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords):
     """Third order: `jsub`'s one called instantiation per (K, T, S) (module note)."""
-    jet_store_words[K, T](_jsub_body[S](jet_load_words[K, T](pa, st), jet_load_words[K, T](pb, st)), pr, st)
+    jet_store_words[K, T](_jsub_body[S](jet_load_words[K, T](pa), jet_load_words[K, T](pb)), pr)
 
 
 @always_inline
@@ -351,9 +342,9 @@ def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]
 
 
 @no_inline
-def _jscale_called[K: Int, T: Int, S: Bool](pa: JetWords, c: Float32, pr: JetWords, st: Int):
+def _jscale_called[K: Int, T: Int, S: Bool](pa: JetWords, c: Float32, pr: JetWords):
     """Third order: `jscale`'s one called instantiation per (K, T, S) (module note)."""
-    jet_store_words[K, T](_jscale_body[S](jet_load_words[K, T](pa, st), c), pr, st)
+    jet_store_words[K, T](_jscale_body[S](jet_load_words[K, T](pa), c), pr)
 
 
 @always_inline
@@ -390,9 +381,9 @@ def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
 
 
 @no_inline
-def _jmul_called[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords, st: Int):
+def _jmul_called[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords):
     """Third order: `jmul`'s one called instantiation per (K, T, S) (module note)."""
-    jet_store_words[K, T](_jmul_body[S](jet_load_words[K, T](pa, st), jet_load_words[K, T](pb, st)), pr, st)
+    jet_store_words[K, T](_jmul_body[S](jet_load_words[K, T](pa), jet_load_words[K, T](pb)), pr)
 
 
 @always_inline
@@ -445,9 +436,9 @@ def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32,
 
 @no_inline
 def _jchain_called[K: Int, T: Int, S: Bool](pa: JetWords, f0: Float32, f1: Float32, f2: Float32, f3: Float32,
-                                             pr: JetWords, st: Int):
+                                             pr: JetWords):
     """Third order: `jchain`'s one called instantiation per (K, T, S) (module note)."""
-    jet_store_words[K, T](_jchain_body[S](jet_load_words[K, T](pa, st), f0, f1, f2, f3), pr, st)
+    jet_store_words[K, T](_jchain_body[S](jet_load_words[K, T](pa), f0, f1, f2, f3), pr)
 
 
 @always_inline

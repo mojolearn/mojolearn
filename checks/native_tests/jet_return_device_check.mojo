@@ -1047,14 +1047,13 @@ def _t3_body[V: Int](xs: NF, ys: NF, i: Int, p: NF, ar: NlmeArena):
             _t3_pack(m.a[0], p)
             _t3_pack(m.l[0], p + _JW)
         else:
-            # the inline body writing the modes into a local ModesN's words (stride 1, so its op slots are a
-            # local array of stride 1 too: the modes take the slots' stride)
+            # the inline body writing the modes into a local ModesN's words, its op slots a local array
             var m = _no_modes[MK, T3]()
             var pa: JetWords = m.a.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().bitcast[Float32]()
             var pl: JetWords = m.l.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().bitcast[Float32]()
             var sl = Array[Float32, JetSlots[MK].WORDS](fill=Float32(0.0))
             var sp: JetWords = sl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            m.n = _pk_modes_body[True, MK, T3](MODEL_ONE_CMT, False, pv, pa, pl, NlmeArena(sp, sp, 1))
+            m.n = _pk_modes_body[True, MK, T3](MODEL_ONE_CMT, False, pv, pa, pl, NlmeArena(sp, sp))
             _ = sl^
             _t3_pack(m.a[0], p)
             _t3_pack(m.l[0], p + _JW)
@@ -1094,12 +1093,13 @@ def _t3_body[V: Int](xs: NF, ys: NF, i: Int, p: NF, ar: NlmeArena):
 
 
 def _t3_kernel[V: Int](xs: NF, ys: NF, dst: NF, n: Int32, slots: NF):
-    """`slots`: the third-order op slots of every thread, interleaved as the backends' workspace interleaves its
-    jet words (lane nlme-gpu-frame-1; nlme/device_backend.mojo `nlme_thread_arena`)."""
+    """`slots`: the third-order op slots of every thread, thread i's contiguous at i SW (lane nlme-gpu-frame-1; the
+    backends' workspace layout, nlme/device_backend.mojo `nlme_thread_arena`)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n):
         return
-    _t3_body[V](xs, ys, i, dst + i * _t3_words[V](), NlmeArena(slots, slots + i, Int(n)))
+    var bp = slots + i * JetSlots[MK].WORDS
+    _t3_body[V](xs, ys, i, dst + i * _t3_words[V](), NlmeArena(bp, bp))
 
 
 def _run_t3[V: Int](name: String) raises:
@@ -1113,14 +1113,14 @@ def _run_t3[V: Int](name: String) raises:
     var xp = _fp(xs)
     var yp = _fp(ys)
     var hp = _fp(host)
-    # lane nlme-gpu-frame-1: the third-order ops' slots, per task on the host (stride 1), interleaved on the device
+    # lane nlme-gpu-frame-1: the third-order ops' slots, one contiguous block per task / thread
     comptime SW = JetSlots[MK].WORDS
     var hsl = List[Float32](length=n * SW, fill=Float32(0.0))
     var hsp = _fp(hsl)
 
     def task(i: Int) {imm xp, imm yp, imm hp, imm W, imm hsp}:
         var bp = hsp + i * SW
-        _t3_body[V](xp, yp, i, hp + i * W, NlmeArena(bp, bp, 1))
+        _t3_body[V](xp, yp, i, hp + i * W, NlmeArena(bp, bp))
 
     host_parallelize(task, n)
     var ctx = process_ctx[_NLME_CTX_SLOT]()

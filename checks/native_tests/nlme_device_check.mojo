@@ -451,11 +451,12 @@ def _saem_kernels[K: Int](mut pop: Population, mut bad: Int) raises -> String:
     var req = nlme_request(one_cmt_settings(METHOD_SAEM, ERROR_PROPORTIONAL))
     var sst = saem_light()
     sst.n_chains = 1
-    var n_sub = pop.n()
     var cls = saem_classes(req.spec, req.sh)
     var spec = req.spec.copy()
     spec[SP_METHOD] = Int32(METHOD_FOCEI)
     var hrec = pop.records(MODEL_ONE_CMT, True)
+    # the SUBJECT count (Population.n() counts records: run of 673f09157a, the device column read past its subjects)
+    var n_sub = hrec.n_sub
     var ncov = hrec.ncov
     var sh = SaemHost[K](req.spec.copy(), req.fs.copy(), saem_words(cls, sst, n_sub), hrec, req.sh.p,
                          cls.bmask.copy(), 1, UInt64(3), UInt64(4))

@@ -88,11 +88,11 @@ struct Indiv[K: Int](Copyable, Movable):
 
     @always_inline
     def dpv(self, i: Int) -> Float32:
-        return self.ar.jw()[(self.o + i) * self.ar.js]
+        return self.ar.jw()[self.o + i]
 
     @always_inline
     def d2pv(self, i: Int) -> Float32:
-        return self.ar.jw()[(self.o + Self.K * Self.ZW + i) * self.ar.js]
+        return self.ar.jw()[self.o + Self.K * Self.ZW + i]
 
 
 @always_inline
@@ -101,14 +101,13 @@ def individual[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, ar: Nlm
     same time) of the thread's workspace, zero-filled as the arrays they were."""
     comptime ZW = K + MC + MQ
     comptime ZF = K + MC
-    var st = ar.js
     var o = NlmeArenaLayout[K].IND + slot * NlmeArenaLayout[K].IND_WORDS
-    var base = ar.jw() + o * st
+    var base = ar.jw() + o
     for i in range(2 * K * ZW):
-        base[i * st] = Float32(0.0)
+        base[i] = Float32(0.0)
     var ind = Indiv[K](Vec8(0.0), ar, o, par.ok)
     var dp = base
-    var d2p = base + K * ZW * st
+    var d2p = base + K * ZW
     for k in range(s.k):
         var e = Int(s.eta_of[k])
         var kind = Int(s.eta_kind[k])
@@ -118,24 +117,24 @@ def individual[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, ar: Nlm
             p = ex(ad(par.logtv[k], eta[e]))
             for z in range(s.zf):
                 var dl = par.dlogtv[k * ZF + z]
-                dp[(k * ZW + z) * st] = ml(p, dl)
-                d2p[(k * ZW + z) * st] = ml(p, dl)
-            dp[(k * ZW + s.zf + e) * st] = p
-            d2p[(k * ZW + s.zf + e) * st] = p
+                dp[(k * ZW + z)] = ml(p, dl)
+                d2p[(k * ZW + z)] = ml(p, dl)
+            dp[(k * ZW + s.zf + e)] = p
+            d2p[(k * ZW + s.zf + e)] = p
         elif e >= 0 and kind == ETA_PROPORTIONAL:
             p = ml(tv, ad(Float32(1.0), eta[e]))
             for z in range(s.zf):
                 var dl = par.dlogtv[k * ZF + z]
-                dp[(k * ZW + z) * st] = ml(p, dl)
-                d2p[(k * ZW + z) * st] = ml(tv, dl)
-            dp[(k * ZW + s.zf + e) * st] = tv
+                dp[(k * ZW + z)] = ml(p, dl)
+                d2p[(k * ZW + z)] = ml(tv, dl)
+            dp[(k * ZW + s.zf + e)] = tv
         else:
             # no eta, or an additive eta (P = TV + eta: d2P / deta dz = 0)
             if e >= 0:
                 p = ad(tv, eta[e])
-                dp[(k * ZW + s.zf + e) * st] = Float32(1.0)
+                dp[(k * ZW + s.zf + e)] = Float32(1.0)
             for z in range(s.zf):
-                dp[(k * ZW + z) * st] = ml(tv, par.dlogtv[k * ZF + z])
+                dp[(k * ZW + z)] = ml(tv, par.dlogtv[k * ZF + z])
         if not (p > Float32(0.0)) or not is_finite32(p):
             ind.ok = False
         ind.pv[k] = p
@@ -268,18 +267,18 @@ def inner_eval[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF,
     """l(eta), dl/deta and M at eta, from first-order jets. `interaction`:
     V at f(eta) (FOCEI); else V at the stored f(0) (FOCE). Its dosing run uses region 0 of the thread's workspace."""
     var dst = Inner(Vec8(0.0), mat5_zero(), Float32(0.0), True)
-    _inner_eval_called(s, par, eta, rf, ri, r0, r1, scratch, interaction, ar.ew(), ar.jw(), ar.js, dst)
+    _inner_eval_called(s, par, eta, rf, ri, r0, r1, scratch, interaction, ar.ew(), ar.jw(), dst)
     return dst^
 
 
 @no_inline
 def _inner_eval_called[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
-                                   scratch: NF, interaction: Bool, ew: JetWords, jw: JetWords, js: Int,
+                                   scratch: NF, interaction: Bool, ew: JetWords, jw: JetWords,
                                    mut dst: Inner):
-    """`inner_eval`'s one called body (its result in the caller's `dst`; the workspace as its three words)."""
+    """`inner_eval`'s one called body (its result in the caller's `dst`; the workspace as its two pointers)."""
     comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
     var res = Inner(Vec8(0.0), mat5_zero(), Float32(0.0), True)
-    var ar = NlmeArena(ew, jw, js)
+    var ar = NlmeArena(ew, jw)
     var ind = individual(s, par, eta, ar, 0)
     if not ind.ok:
         res.ok = False

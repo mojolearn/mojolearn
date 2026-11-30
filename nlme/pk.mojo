@@ -150,16 +150,16 @@ def _cubic_root_jet[K: Int, T: Int, //, S: Bool](l0: Float32, a2: JetN[K, T], a1
 
 
 @always_inline
-def _mode_put[K: Int, T: Int](p: JetWords, i: Int, j: JetN[K, T], st: Int):
-    """Mode i's jet into the mode words at p (mode i at p + i W st, word stride st; lane nlme-gpu-frame-1: the modes
-    are written straight into the thread's workspace, no ModesN value in the subject bodies)."""
-    jet_store_words[K, T](j, p + i * JetN[K, T].WORDS * st, st)
+def _mode_put[K: Int, T: Int](p: JetWords, i: Int, j: JetN[K, T]):
+    """Mode i's jet into the mode words at p (mode i at p + i W; lane nlme-gpu-frame-1: the modes are written
+    straight into the thread's workspace, no ModesN value in the subject bodies)."""
+    jet_store_words[K, T](j, p + i * JetN[K, T].WORDS)
 
 
 @always_inline
-def _mode_get[K: Int, T: Int](p: JetWords, i: Int, st: Int) -> JetN[K, T]:
+def _mode_get[K: Int, T: Int](p: JetWords, i: Int) -> JetN[K, T]:
     """Mode i's jet from the mode words at p (`_mode_put`'s layout)."""
-    return jet_load_words[K, T](p + i * JetN[K, T].WORDS * st, st)
+    return jet_load_words[K, T](p + i * JetN[K, T].WORDS)
 
 
 @always_inline
@@ -239,38 +239,37 @@ def _three_cmt_modes_k[K: Int, T: Int, //, S: Bool](pa: JetWords, pl: JetWords, 
         for j in range(i + 1, ne):
             if pk_abs(pk_s(lv[i], lv[j])) <= pk_m(Float32(1e-4), top):
                 good = False
-    var st = ar.js
     if not good:
         var bad = jconst[K, T](nan32())
         for i in range(ne):
-            _mode_put[K, T](pa, i, bad, st)
-            _mode_put[K, T](pl, i, bad, st)
+            _mode_put[K, T](pa, i, bad)
+            _mode_put[K, T](pl, i, bad)
         return ne
     # the roots' jets into the rate slots l_0 .. l_2 (mode i's rate IS root i), read back from there below
     for i in range(3):
-        _mode_put[K, T](pl, i, _cubic_root_jet[S](lv[i], a2, a1, a0, ar), st)
+        _mode_put[K, T](pl, i, _cubic_root_jet[S](lv[i], a2, a1, a0, ar))
     for i in range(3):
         # A_i = (k21 - l_i)(k31 - l_i) / (V1 prod_{j != i} (l_j - l_i))
-        var li = _mode_get[K, T](pl, i, st)
+        var li = _mode_get[K, T](pl, i)
         var den = v1
         for j in range(3):
             if j != i:
-                den = jmul[S](den, jsub[S](_mode_get[K, T](pl, j, st), li, ar), ar)
+                den = jmul[S](den, jsub[S](_mode_get[K, T](pl, j), li, ar), ar)
         var num = jmul[S](jsub[S](k21, li, ar), jsub[S](k31, li, ar), ar)
         var ai = jdiv[S](num, den, ar)
         if oral:
             # the depot response's disposition mode: A_i KA / (KA - l_i)
             ai = jdiv[S](jmul[S](ai, ka, ar), jsub[S](ka, li, ar), ar)
-        _mode_put[K, T](pa, i, ai, st)
+        _mode_put[K, T](pa, i, ai)
     if oral:
         # KA (k21 - KA)(k31 - KA) / (V1 prod_i (l_i - KA))
         var den = v1
         for i in range(3):
-            den = jmul[S](den, jsub[S](_mode_get[K, T](pl, i, st), ka, ar), ar)
+            den = jmul[S](den, jsub[S](_mode_get[K, T](pl, i), ka, ar), ar)
         var num = jmul[S](ka, jmul[S](jsub[S](k21, ka, ar), jsub[S](k31, ka, ar), ar), ar)
         comptime if ModesN[K, T].NM > 3:
-            _mode_put[K, T](pa, 3, jdiv[S](num, den, ar), st)
-            _mode_put[K, T](pl, 3, ka, st)
+            _mode_put[K, T](pa, 3, jdiv[S](num, den, ar))
+            _mode_put[K, T](pl, 3, ka)
         return 4
     return 3
 
@@ -280,7 +279,7 @@ def pk_modes_into[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DTy
                                           pl: JetWords, ar: NlmeArena) -> Int:
     """The modes of the unit-bolus central response for the dosing compartment (`depot` for an oral model's CMT 1),
     at parameter values `pv` (the model's order, jet variable k for parameter k): mode i's coefficient jet to
-    pa + i W js and its rate to pl + i W js (W = JetN[K, T].WORDS, js = ar.js: the thread's workspace words, lane
+    pa + i W and its rate to pl + i W (W = JetN[K, T].WORDS: the thread's workspace words, lane
     nlme-gpu-frame-1); returns the count. Only the slots below the count are written. The three-compartment models
     (codes 5, 6) are compiled at widths of at least seven lanes only (nlme/layout.mojo `model_width`; the columns
     never run them at MK)."""
@@ -289,7 +288,7 @@ def pk_modes_into[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DTy
     # the same body as before (nlme/jet.mojo module note: same bits). Lane nlme-bits-1: the modes cross the call as
     # raw words (nlme/jet.mojo RULE beside `_jadd_called`), the workspace as its three words.
     comptime if T > 1:
-        return _pk_modes_called[S, K, T](model, depot, pv, pa, pl, ar.ew(), ar.jw(), ar.js)
+        return _pk_modes_called[S, K, T](model, depot, pv, pa, pl, ar.ew(), ar.jw())
     else:
         return _pk_modes_body[S, K, T](model, depot, pv, pa, pl, ar)
 
@@ -304,7 +303,7 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
     var pl: JetWords = dst.l.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().bitcast[Float32]()
     var slots = Array[Float32, JetSlots[K].WORDS](fill=Float32(0.0))
     var sp: JetWords = slots.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    dst.n = pk_modes_into[S, K, T](model, depot, pv, pa, pl, NlmeArena(sp, sp, 1))
+    dst.n = pk_modes_into[S, K, T](model, depot, pv, pa, pl, NlmeArena(sp, sp))
     # the slots were used through sp by the call: named here, after it (AGENTS.md part 6)
     _ = slots^
     return dst^
@@ -312,22 +311,21 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
 
 @no_inline
 def _pk_modes_called[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8],
-                                             pa: JetWords, pl: JetWords, ew: JetWords, jw: JetWords, js: Int) -> Int:
+                                             pa: JetWords, pl: JetWords, ew: JetWords, jw: JetWords) -> Int:
     """Third order: `pk_modes_into`'s one called instantiation per (S, K, T) (lane nlme-light-2): scalars and raw
     word pointers only (nlme/jet.mojo RULE beside `_jadd_called`)."""
-    return _pk_modes_body[S, K, T](model, depot, pv, pa, pl, NlmeArena(ew, jw, js))
+    return _pk_modes_body[S, K, T](model, depot, pv, pa, pl, NlmeArena(ew, jw))
 
 
 @always_inline
 def _pk_modes_body[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], pa: JetWords,
                                            pl: JetWords, ar: NlmeArena) -> Int:
     """`pk_modes_into`'s one body."""
-    var st = ar.js
     if model == MODEL_ONE_CMT or (model == MODEL_ONE_CMT_ORAL and not depot):
         var cl = jvar[K, T](pv[0], 0) if model == MODEL_ONE_CMT else jvar[K, T](pv[1], 1)
         var v = jvar[K, T](pv[1], 1) if model == MODEL_ONE_CMT else jvar[K, T](pv[2], 2)
-        _mode_put[K, T](pa, 0, jrecip[S](v, ar), st)
-        _mode_put[K, T](pl, 0, jdiv[S](cl, v, ar), st)
+        _mode_put[K, T](pa, 0, jrecip[S](v, ar))
+        _mode_put[K, T](pl, 0, jdiv[S](cl, v, ar))
         return 1
     if model == MODEL_ONE_CMT_ORAL:
         var ka = jvar[K, T](pv[0], 0)
@@ -366,12 +364,11 @@ def _one_oral_modes[K: Int, T: Int, //, S: Bool](pa: JetWords, pl: JetWords, ka:
                                                  v: JetN[K, T], ar: NlmeArena) -> Int:
     """The one-compartment oral depot response: c = KA / (V (KA - k)) at rates k and KA (lane pmx-gaps-2: the
     clearance arm's lines, moved here unchanged so the rate forms share them)."""
-    var st = ar.js
     var c = jdiv[S](ka, jmul[S](v, jsub[S](ka, k, ar), ar), ar)
-    _mode_put[K, T](pa, 0, c, st)
-    _mode_put[K, T](pl, 0, k, st)
-    _mode_put[K, T](pa, 1, jscale[S](c, Float32(-1.0), ar), st)
-    _mode_put[K, T](pl, 1, ka, st)
+    _mode_put[K, T](pa, 0, c)
+    _mode_put[K, T](pl, 0, k)
+    _mode_put[K, T](pa, 1, jscale[S](c, Float32(-1.0), ar))
+    _mode_put[K, T](pl, 1, ka)
     return 2
 
 
@@ -379,15 +376,14 @@ def _one_oral_modes[K: Int, T: Int, //, S: Bool](pa: JetWords, pl: JetWords, ka:
 def _two_iv_modes[K: Int, T: Int, //, S: Bool](pa: JetWords, pl: JetWords, r: TwoRates[K, T], v1: JetN[K, T],
                                                ar: NlmeArena) -> Int:
     """The two-compartment central-dose response from its rates (lane pmx-gaps-2: moved here unchanged)."""
-    var st = ar.js
     var alpha = r.alpha
     var beta = r.beta
     var k21 = r.k21
     var den = jmul[S](v1, jsub[S](alpha, beta, ar), ar)
-    _mode_put[K, T](pa, 0, jdiv[S](jsub[S](alpha, k21, ar), den, ar), st)
-    _mode_put[K, T](pl, 0, alpha, st)
-    _mode_put[K, T](pa, 1, jdiv[S](jsub[S](k21, beta, ar), den, ar), st)
-    _mode_put[K, T](pl, 1, beta, st)
+    _mode_put[K, T](pa, 0, jdiv[S](jsub[S](alpha, k21, ar), den, ar))
+    _mode_put[K, T](pl, 0, alpha)
+    _mode_put[K, T](pa, 1, jdiv[S](jsub[S](k21, beta, ar), den, ar))
+    _mode_put[K, T](pl, 1, beta)
     return 2
 
 
@@ -395,23 +391,22 @@ def _two_iv_modes[K: Int, T: Int, //, S: Bool](pa: JetWords, pl: JetWords, r: Tw
 def _two_oral_modes[K: Int, T: Int, //, S: Bool](pa: JetWords, pl: JetWords, r: TwoRates[K, T], v1: JetN[K, T],
                                                  ka: JetN[K, T], ar: NlmeArena) -> Int:
     """The two-compartment depot response from its rates (lane pmx-gaps-2: moved here unchanged)."""
-    var st = ar.js
     var alpha = r.alpha
     var beta = r.beta
     var k21 = r.k21
     var kv = jdiv[S](ka, v1, ar)
     # A_alpha = KA (k21 - alpha) / (V1 (KA - alpha) (beta - alpha))
     _mode_put[K, T](pa, 0, jdiv[S](jmul[S](kv, jsub[S](k21, alpha, ar), ar),
-                                   jmul[S](jsub[S](ka, alpha, ar), jsub[S](beta, alpha, ar), ar), ar), st)
-    _mode_put[K, T](pl, 0, alpha, st)
+                                   jmul[S](jsub[S](ka, alpha, ar), jsub[S](beta, alpha, ar), ar), ar))
+    _mode_put[K, T](pl, 0, alpha)
     # A_beta = KA (k21 - beta) / (V1 (KA - beta) (alpha - beta))
     _mode_put[K, T](pa, 1, jdiv[S](jmul[S](kv, jsub[S](k21, beta, ar), ar),
-                                   jmul[S](jsub[S](ka, beta, ar), jsub[S](alpha, beta, ar), ar), ar), st)
-    _mode_put[K, T](pl, 1, beta, st)
+                                   jmul[S](jsub[S](ka, beta, ar), jsub[S](alpha, beta, ar), ar), ar))
+    _mode_put[K, T](pl, 1, beta)
     # A_ka = KA (k21 - KA) / (V1 (alpha - KA) (beta - KA))
     _mode_put[K, T](pa, 2, jdiv[S](jmul[S](kv, jsub[S](k21, ka, ar), ar),
-                                   jmul[S](jsub[S](alpha, ka, ar), jsub[S](beta, ka, ar), ar), ar), st)
-    _mode_put[K, T](pl, 2, ka, st)
+                                   jmul[S](jsub[S](alpha, ka, ar), jsub[S](beta, ka, ar), ar), ar))
+    _mode_put[K, T](pl, 2, ka)
     return 3
 
 
@@ -419,7 +414,6 @@ def _rate_modes[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType
                                         pl: JetWords, ar: NlmeArena) -> Int:
     """Lane pmx-gaps-2: the rate-constant forms (nlme/layout.mojo codes 7-14). Not inlined into `pk_modes_into`, so
     the clearance forms' code is the same as before; reached only by the new codes."""
-    var st = ar.js
     if model == MODEL_ONE_CMT_RATE or model == MODEL_ONE_CMT_KCL or (
             (model == MODEL_ONE_CMT_ORAL_RATE or model == MODEL_ONE_CMT_ORAL_KCL) and not depot):
         # the central response: A = 1 / V at rate K
@@ -427,10 +421,10 @@ def _rate_modes[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType
         var k = jvar[K, T](pv[o], o)
         var w = jvar[K, T](pv[o + 1], o + 1)
         if model == MODEL_ONE_CMT_RATE or model == MODEL_ONE_CMT_ORAL_RATE:
-            _mode_put[K, T](pa, 0, jrecip[S](w, ar), st)         # w = V
+            _mode_put[K, T](pa, 0, jrecip[S](w, ar))         # w = V
         else:
-            _mode_put[K, T](pa, 0, jdiv[S](k, w, ar), st)        # w = CL: 1 / V = K / CL
-        _mode_put[K, T](pl, 0, k, st)
+            _mode_put[K, T](pa, 0, jdiv[S](k, w, ar))        # w = CL: 1 / V = K / CL
+        _mode_put[K, T](pl, 0, k)
         return 1
     if model == MODEL_ONE_CMT_ORAL_RATE or model == MODEL_ONE_CMT_ORAL_KCL:
         var ka = jvar[K, T](pv[0], 0)
@@ -509,7 +503,7 @@ struct PkModal[K: Int, T: Int, S: Bool](PkModalState):
     comptime NM = ModesN[Self.K, Self.T].NM
     comptime W = JetN[Self.K, Self.T].WORDS
     # lane nlme-gpu-frame-1: the five mode arrays live in the thread's workspace (nlme/jet.mojo `NlmeArena`), array
-    # `which`'s jet i at jw + (jb + (which NM + i) W) js; JETS words in all
+    # `which`'s jet i at jw + jb + (which NM + i) W; JETS words in all
     comptime LAM = 0     # the modes' rates
     comptime ACEN = 1    # unit-bolus coefficients of the central compartment (zero past ncen)
     comptime ADEP = 2    # of an oral model's depot
@@ -553,15 +547,15 @@ struct PkModal[K: Int, T: Int, S: Bool](PkModalState):
 
     @always_inline
     def _p(self, which: Int, i: Int) -> JetWords:
-        return self.ar.jw() + (self.jb + (which * Self.NM + i) * Self.W) * self.ar.js
+        return self.ar.jw() + self.jb + (which * Self.NM + i) * Self.W
 
     @always_inline
     def _ld(self, which: Int, i: Int) -> JetN[Self.K, Self.T]:
-        return jet_load_words[Self.K, Self.T](self._p(which, i), self.ar.js)
+        return jet_load_words[Self.K, Self.T](self._p(which, i))
 
     @always_inline
     def _st(self, which: Int, i: Int, j: JetN[Self.K, Self.T]):
-        jet_store_words[Self.K, Self.T](j, self._p(which, i), self.ar.js)
+        jet_store_words[Self.K, Self.T](j, self._p(which, i))
 
     @always_inline
     def conc(self) -> JetN[Self.K, Self.T]:
@@ -672,7 +666,7 @@ comptime NLME_ENGINE_WORDS = 4 * NLME_DOSE_N + 2 * PK_MMAX + PK_STREAMS_MAX * 3 
 struct NlmeArenaLayout[K: Int]:
     """The words of one thread's workspace at width K (nlme/jet.mojo `NlmeArena`; lane nlme-gpu-frame-1), allocated
     once per fit by the backends: the device one buffer of `threads x WORDS` words (the E engine words of every
-    thread, thread t's at t E, then the J jet words interleaved across the threads), the host WORDS words per task.
+    thread, thread t's at t E, then the J jet words of every thread, thread t's at cap E + t J), the host WORDS words per task.
       engine words (`ew`, contiguous): two dosing-engine regions of EDOSE words (the engine's workspace, then the
         dose modifiers: `SubjectDose` region r at r EDOSE), then the Laplace trace scratch (TRACE_WORDS at TRACE:
         nlme/subject.mojo `_laplace_trace`'s S a2, Q and Y);
