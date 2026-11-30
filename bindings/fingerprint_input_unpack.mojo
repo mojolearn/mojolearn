@@ -8,7 +8,10 @@ function door so the k-NN door imports only admission helpers it already
 holds, not the function door's graph imports."""
 from std.python import PythonObject
 from bindings.classical_arrays_door import classical_kind
-from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admit_bytes, classical_view
+from bindings.admitted_input_unpack import (
+    AdmittedBuf, AdmittedTypedPin, admit_typed, admit_view, classical_view, _typed_borrow_array,
+)
+from bindings.tensor_view import shape_text
 from neighbors.fp_run import fp_shape_check
 from x_neighbors.fp_cells import FP_MINMAX
 
@@ -36,6 +39,37 @@ struct FpInput(Movable):
         self.rows = rows
         self.width = width
         self.typestr = typestr.copy()
+
+
+def _fp_admit_bytes(source: PythonObject, name: String, context: PythonObject) raises -> AdmittedBuf:
+    """A 2-D C-contiguous integer array as its bytes ('<u1', rows x columns
+    * item size), borrowed with no conversion: words no Array dtype holds
+    (uint64, int16; core/native_array_layout.mojo), whose bytes are the
+    packed bits. The same borrow `admitted_typed_c` makes for a held dtype."""
+    # smoke-fix-pharm (2026-11-30): uint64 words were refused by `admitted_width` ("<u8 is not an Array dtype",
+    # L40S smoke of 1a2b017793) although the fingerprint functions document them
+    var hold = AdmittedTypedPin()
+    var v = admit_view(source, name, context, hold)
+    if len(v.shape) != 2:
+        raise Error("mojolearn: " + name + " must be 2-D, got " + String(len(v.shape)) + "-D shape "
+                    + shape_text(v.shape))
+    if v.count() == 0:
+        var shape = shape_text(v.shape)
+        raise Error("mojolearn: " + name + " is empty, shape " + shape + ": Found array with 0 sample(s) (shape="
+                    + shape + ") while a minimum of 1 is required.")
+    if not v.c_contig:
+        raise Error("TypeError: mojolearn: " + name + " holds " + String(v.itemsize) + "-byte integer words in a "
+                    "strided layout; pass them C-contiguous (numpy.ascontiguousarray) or as numpy.packbits bytes")
+    var b = v.copy()
+    var byte_shape: List[Int] = [v.shape[0], v.shape[1] * v.itemsize]
+    b.shape = byte_shape^
+    b.strides = List[Int]()
+    b.has_strides = False
+    b.itemsize = 1
+    b.fmt = String("B")
+    b.dtype = String("<u1")
+    b.is_array = False
+    return _typed_borrow_array(b, hold^, String("<u1"), context)
 
 
 def fp_input(source: PythonObject, metric: Int, caller: String, name: String,
@@ -71,7 +105,7 @@ def fp_input(source: PythonObject, metric: Int, caller: String, name: String,
     if typestr == "<u8" or typestr == "<i2":
         # smoke-fix-pharm (2026-11-30): words no Array dtype holds (core/native_array_layout.mojo) are borrowed as
         # their bytes, the same packed bits (the popcount reads bytes; the row width below is in bytes either way)
-        var raw = admit_bytes(view, name, context)
+        var raw = _fp_admit_bytes(view, name, context)
         var rn = raw.shape[0]
         var rb = raw.shape[1]
         fp_shape_check(caller, rn, rb, name)
