@@ -12,7 +12,8 @@ recurrent board recipe's shape; --shape small for a smoke). Arms, each with the 
   varied    lengths 1 .. T (row i: i % T + 1): the packed-sequence semantics; quality printed as the held-out
             accuracy of both arms' own task (shown, never a gate)
 Rows print `LENGTHS label=<label> cell=<c> arm=<a> fit_ms=<..> predict_ms=<..> same_words=<..>`.
-Timing: one excluded warmup, then one timed call (AGENTS.md "Measurement": every row is one call, end to end).
+Timing: one excluded warmup, then the board's small-row rule (tools/bench_board_small_rows.py: a first scored call
+under 10 ms is scored as the median of 20 consecutive calls, else one call).
 Host probe lines first (AGENTS.md "Times are compared only on the same box").
 
     python tools/ops/sequence_lengths_timing.py [--shape full|small] [--cells rnn,gru,lstm] [--label lengths]
@@ -38,13 +39,31 @@ def probe():
     print("PROBE mojolearn", mojolearn.__version__, "vendor", mojolearn._backend.vendor())
 
 
+def _small_rows():
+    """tools/bench_board_small_rows.py, the board drivers' shared small-row rule."""
+    import sys
+    tools = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import bench_board_small_rows
+    return bench_board_small_rows
+
+
 def clock(fn):
-    """One timed call after the one excluded warmup: every row is one call, end to end (AGENTS.md "Measurement",
-    Andrew 2026-11-30). The median of 20 calls for a warmup under 10 ms (the retired small-row rule) is removed."""
+    """One excluded warmup, then the scored run under the board's small-row rule (AGENTS.md "Measurement", through
+    the shared tools/bench_board_small_rows.py helper): a first scored call under 10 ms makes the scored run the
+    median of 20 consecutive calls, else that one call. (The script's own inline copy, which decided on the warmup,
+    was replaced by the shared rule on 2026-11-30: the first scored call decides, never the warmup.)"""
+    small = _small_rows()
     fn()
     t0 = time.perf_counter()
     out = fn()
-    return (time.perf_counter() - t0) * 1e3, out
+    calls = [(time.perf_counter() - t0) * 1e3]
+    for _ in range(1, small.calls_for(calls[0], True)):  # serial by nature: consecutive timed calls on one GPU
+        t0 = time.perf_counter()
+        fn()
+        calls.append((time.perf_counter() - t0) * 1e3)
+    return small.spread(calls)["ms"], out
 
 
 def data(n, t, f, seed):

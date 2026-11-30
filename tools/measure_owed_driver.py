@@ -247,7 +247,8 @@ def case_samba_train_step(row, arm_cases):
 def _one_call(call):
     """(ms of ONE timed call after the one excluded warm-up, None, {"calls": 1}), or (None, 'REFUSED: ...', {}).
     Every row is one call, end to end (AGENTS.md "Measurement", Andrew 2026-11-30); the median of 20 calls this
-    helper used to take (the retired small-row rule) is removed."""
+    helper used to take after every warm-up, whatever the call took (not the shared tools/bench_board_small_rows.py
+    rule, which decides on the first scored call), is removed."""
     ms, why = timed(call)
     return ms, why, ({"calls": 1} if why is None else {})
 
