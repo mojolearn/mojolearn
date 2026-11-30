@@ -80,21 +80,31 @@ and the training state. Across processes, save the model and load it back before
 
 ## Train on MAX data
 
-Pass MAX buffers to Mojolearn as arrays and hand the results back to MAX the same way:
+`mojolearn.adapters.max` converts MAX buffers to the arrays Mojolearn takes and hands results back as
+MAX buffers:
 
 ```python
-import numpy as np
 import mojolearn
-from max.driver import CPU, Buffer
+from mojolearn.adapters import max as ml_max
 
-x = x_buffer.to(CPU()).to_numpy()   # a device buffer moves to the host first
-y = y_buffer.to(CPU()).to_numpy()
+x = ml_max.to_array(x_buffer)       # a max.driver.Buffer or a MAX Tensor
+y = ml_max.to_array(y_buffer)
 
 model = mojolearn.Sequential(numeric_mode="identical").linear(1)
 model.compile(loss="mse", optimizer="sgd", lr=0.125)
 model.fit(x, y, epochs=1, batch_size=2)
 
-parameters = Buffer.from_dlpack(np.asarray(model.params_))
+parameters = ml_max.to_buffer(model.params_)   # a max.driver.Buffer in host memory
+```
+
+`to_array` does not copy a buffer in host memory; a buffer on a GPU is first copied to host memory by
+MAX (`Buffer.to(CPU())`). `to_buffer` returns a host buffer over the result's memory, without a copy;
+move it to a GPU with `Buffer.to(device)`. Both take contiguous float32, float64, float16, int8, int32,
+int64, uint8, uint16 and uint32 data and refuse other element types and strided layouts instead of
+converting them. The module needs MAX:
+
+```sh
+pip install max
 ```
 
 ## Install

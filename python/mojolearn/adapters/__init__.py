@@ -15,13 +15,15 @@
 """Optional framework and data-format adapters.
 
 ``mojolearn.import_model(path).run_torch`` executes an exported graph with
-PyTorch tensors. ``mojolearn.adapters.anndata`` and ``mojolearn.adapters.mudata``
-run estimators on AnnData and MuData objects, and ``mojolearn.adapters.medimage``
-reads and writes NIfTI and DICOM images.
+PyTorch tensors. ``mojolearn.adapters.max`` converts MAX buffers to arrays and
+results back to MAX buffers. ``mojolearn.adapters.anndata`` and
+``mojolearn.adapters.mudata`` run estimators on AnnData and MuData objects, and
+``mojolearn.adapters.medimage`` reads and writes NIfTI and DICOM images.
 
-Importing ``mojolearn`` never imports PyTorch or a data-format package: each
-adapter loads only when its module is imported, and refuses with an install hint
-when its package is missing (for example ``pip install "mojolearn[anndata]"``).
+Importing ``mojolearn`` never imports PyTorch, MAX or a data-format package:
+each adapter loads only when its module is imported, and refuses with an install
+hint when its package is missing (for example ``pip install "mojolearn[anndata]"``
+or ``pip install max``).
 """
 
 __all__ = []

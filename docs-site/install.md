@@ -54,6 +54,9 @@ pip install "mojolearn[medimage]"   # nibabel and pydicom, for NIfTI and DICOM f
 See [AnnData](user_guide/anndata.md), [MuData](user_guide/mudata.md) and
 [Medical images](user_guide/medical_images.md).
 
+The MAX converter (`mojolearn.adapters.max`) needs MAX itself, `pip install max`; see
+[the adapters guide](user_guide/framework_adapters.md#train-on-max-data).
+
 ## GPU architectures in this release
 
 Device code is architecture specific. A GPU architecture the release does not carry needs a source
