@@ -30,8 +30,7 @@ their low byte equal to trunc(host value); it passes when every device word equa
     V3b `@no_inline` writing through `mut dst` (the form the product uses since this run)
     V3, V3c KNOWN-COMPILER-DEFECT: `@no_inline` returning JetN / ModesN by value; they PASS while the device words
         differ (printing COMPILER DEFECT STILL PRESENT) and FAIL once they agree (the defect is gone)
-    T3 the six real third-order `@no_inline` bodies (`_jadd_called` .. `_jchain_called`, `_pk_modes_called`) through
-        their inline wrappers, at width MK and order T3
+    (the first T3 tests, whose operands were built with called third-order ops, are superseded by `test_t3c_*`)
 
 Decided on the L40S, job nvc-measure-20261130T151858Z-06478d: only V3 failed (702 of 705 words, 701 with the low
 byte == trunc(value)); V0 (every width), V1, V2, V4 .. V9b passed.
@@ -47,6 +46,11 @@ padded JetN) lost the first lane of d and h. The product JetN now has no implici
 V3c and N5 run on TEST-LOCAL copies of the old padded layouts as KNOWN-COMPILER-DEFECT tests, and `test_real_jet_*`
 pass the real JetN at every (width, order) through a `@no_inline` identity, every word compared.
 
+Round 4 (job nvc-measure-20261130T162952Z-bad5d6): the real JetN crossed intact at every width and order; the
+test-local padded copies no longer reproduced, so padding alone was NOT the trigger and V3, V3b, V3c and N5 are now
+plain exactness tests. The `test_t3c_*` tests build third-order operands by exact loads only and test each op
+called and inline, and the trace pass's helpers inline.
+
 The failing set names the trigger; the passing variants name the fix. NC_FILTER name: jet_return_device_check.
 """
 from std.memory import bitcast
@@ -58,10 +62,19 @@ from checks.numerics import ftz
 from checks.native_tests.testsuite_cases import require
 from nlme.arith import ad, ml, dv, nan32
 from std.sys.info import size_of
-from nlme.jet import JetN, jconst, jvar, jexp, jscale, jmul, jadd, jsub, jrecip, jet_layout_exact
-from nlme.layout import T3, T3K3, MK, MK3, MKX, MODEL_ONE_CMT, RF_STRIDE, RI_STRIDE, RF_TIME, RF_AMT, RI_EVID, RI_CMT
-from nlme.pk import pk_modes, SubjectDose, ModesN
-from nlme.spec import NF, NI
+from nlme.jet import (
+    JetN, jconst, jvar, jexp, jscale, jmul, jadd, jsub, jrecip, jchain, jsqrt, jdiv, jet_layout_exact, _jadd_body,
+    JetWords, jet_load_words, jet_store_words,
+    _jsub_body, _jscale_body, _jmul_body, _jchain_body,
+)
+from nlme.layout import (
+    h3ixk, MC, METHOD_LAPLACE, ERROR_COMBINED, T3, T3K3, MK, MK3, MKX, MODEL_ONE_CMT, RF_STRIDE, RI_STRIDE, RF_TIME,
+    RF_AMT, RI_EVID, RI_CMT,
+)
+from nlme.pk import pk_modes, SubjectDose, ModesN, _pk_modes_body
+from nlme.subject import ObsTerms, _third_l, _sig_b
+from nlme.small_linalg import Vec8, mat5_zero
+from nlme.spec import NF, NI, Spec, SubjectParams, IVec8
 from nlme.host_backend import _fp, _ip
 from nlme.device_backend import _NLME_CTX_SLOT
 from checks.native_tests.kit import upload_into
@@ -81,7 +94,8 @@ def _jet_of[S: Bool](x: Float32, lam: Float32) -> JetN[MK, 1]:
 
 @fieldwise_init
 struct _PadJetN[K: Int, T: Int](ImplicitlyCopyable, Movable):
-    """The OLD JetN layout, kept test-local for the KNOWN-COMPILER-DEFECT tests: a Float32 at 0, then 28 bytes of
+    """The OLD JetN layout, kept test-local for V3 / V3b / N5 (exactness tests since round 4): a Float32 at 0,
+    then 28 bytes of
     implicit padding before the 32-byte vector."""
     comptime HW = 16 if Self.K <= 5 else (32 if Self.K <= 7 else 64)
     var v: Float32
@@ -220,35 +234,6 @@ def _v0_store[K: Int](x: Float32, ok: Bool, rf: NF, ri: NI, dst: NF, i: Int):
 
 
 @always_inline
-def _jet_word(r: JetN[MK, T3]) -> Float32:
-    """The value, a first and a third derivative lane of a third-order jet in one word (pinned adds)."""
-    return ad(ad(r.v, r.d[0]), r.t[0])
-
-
-@always_inline
-def _third_order[V: Int](x: Float32) -> Float32:
-    """V 20 .. 25: the six real third-order `@no_inline` bodies (nlme/jet.mojo `_j*_called`, nlme/pk.mojo
-    `_pk_modes_called`) through their inline wrappers, at width MK and third order T3 (Laplace's trace pass)."""
-    var a = jvar[MK, T3](x, 0)
-    var b = jexp[True](jscale[True](a, Float32(-0.001)))
-    comptime if V == 20:
-        return _jet_word(jadd[True](a, b))
-    comptime if V == 21:
-        return _jet_word(jsub[True](b, a))
-    comptime if V == 22:
-        return _jet_word(jscale[True](b, Float32(1.5)))
-    comptime if V == 23:
-        return _jet_word(jmul[True](a, b))
-    comptime if V == 24:
-        return _jet_word(jrecip[True](b))
-    var pv = SIMD[DType.float32, 8](0.0)
-    pv[0] = Float32(0.1)
-    pv[1] = dv(Float32(100.0), x)
-    var m = pk_modes[True, MK, T3](MODEL_ONE_CMT, False, pv)
-    return ad(_jet_word(m.a[0]), _jet_word(m.l[0]))
-
-
-@always_inline
 def _body[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, i: Int):
     """Variant V's store of input i (module note); the device kernel and the host task run this one body."""
     var x = xs[i]
@@ -289,8 +274,6 @@ def _body[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, i: Int):
         dst[i] = j.v
     comptime if V == 12:
         dst[i] = h.rec_modes_called(x).a[0].v
-    comptime if V >= 20:
-        dst[i] = _third_order[V](x)
 
 
 def _jet_kernel[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, n: Int32):
@@ -707,8 +690,8 @@ def test_n4_v_simd1() raises:
     _run_fields[4]("N4 @no_inline, v as SIMD[f32, 1], mut dst")
 
 
-def test_n5_padded_v_as_scalars_known_compiler_defect() raises:
-    _run_fields[5]("N5 @no_inline, OLD padded jet through mut dst, v as scalars (KNOWN-COMPILER-DEFECT)", True)
+def test_n5_padded_v_as_scalars() raises:
+    _run_fields[5]("N5 @no_inline, OLD padded jet through mut dst, v as scalars")
 
 
 def test_n6_flat_word_buffers() raises:
@@ -747,40 +730,16 @@ def test_v2_always_inline_return() raises:
     _run[2, MK]("V2 @always_inline returns JetN, .v stored")
 
 
-def test_v3_no_inline_return_known_compiler_defect() raises:
-    _run[3, MK]("V3 @no_inline returns JetN by value, .v stored (KNOWN-COMPILER-DEFECT)", True)
+def test_v3_no_inline_padded_return() raises:
+    _run[3, MK]("V3 @no_inline returns the OLD padded jet by value, .v stored")
 
 
-def test_v3b_no_inline_mut_dst_known_compiler_defect() raises:
-    _run[11, MK]("V3b @no_inline writes the OLD padded jet through mut dst, .v stored (KNOWN-COMPILER-DEFECT)", True)
+def test_v3b_no_inline_padded_mut_dst() raises:
+    _run[11, MK]("V3b @no_inline writes the OLD padded jet through mut dst, .v stored")
 
 
-def test_v3c_no_inline_modes_return_known_compiler_defect() raises:
-    _run[12, MK]("V3c @no_inline returns ModesN by value, .a[0].v stored (KNOWN-COMPILER-DEFECT)", True)
-
-
-def test_t3_jadd_called() raises:
-    _run[20, MK]("T3 jadd -> _jadd_called (mut dst)")
-
-
-def test_t3_jsub_called() raises:
-    _run[21, MK]("T3 jsub -> _jsub_called (mut dst)")
-
-
-def test_t3_jscale_called() raises:
-    _run[22, MK]("T3 jscale -> _jscale_called (mut dst)")
-
-
-def test_t3_jmul_called() raises:
-    _run[23, MK]("T3 jmul -> _jmul_called (mut dst)")
-
-
-def test_t3_jchain_called() raises:
-    _run[24, MK]("T3 jrecip -> jchain -> _jchain_called (mut dst)")
-
-
-def test_t3_pk_modes_called() raises:
-    _run[25, MK]("T3 pk_modes -> _pk_modes_called (mut dst)")
+def test_v3c_no_inline_padded_modes_return() raises:
+    _run[12, MK]("V3c @no_inline returns the OLD padded ModesN by value, .a[0].v stored")
 
 
 def test_v4_mut_out_parameter() raises:
@@ -848,22 +807,41 @@ def _ident_pack[K: Int, T: Int](j: JetN[K, T], p: NF):
         p[9 + J.HW + k] = j.t[k]
 
 
+@no_inline
+def _n6b_called[K: Int, T: Int](pa: JetWords, pr: JetWords):
+    """N6b: the product's form: words in, LOCAL jets, one inline body (a + a at second order), words out."""
+    var a = jet_load_words[K, T](pa)
+    jet_store_words[K, T](_jadd_body[True](a, a), pr)
+
+
 @always_inline
-def _ident_body[K: Int, T: Int](x: Float32, p: NF):
-    var dst = jconst[K, T](Float32(0.0))
-    _ident_called[K, T](_ident_input[K, T](x), dst)
-    _ident_pack[K, T](dst, p)
+def _ident_body[K: Int, T: Int, M: Int = 0](x: Float32, p: NF):
+    comptime if M == 0:
+        var dst = jconst[K, T](Float32(0.0))
+        _ident_called[K, T](_ident_input[K, T](x), dst)
+        _ident_pack[K, T](dst, p)
+    else:
+        comptime W = JetN[K, T].WORDS
+        var wa = Array[Float32, W](fill=Float32(0.0))
+        var wr = Array[Float32, W](fill=Float32(0.0))
+        var pa: JetWords = wa.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var pr: JetWords = wr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        jet_store_words[K, T](_ident_input[K, T](x), pa)
+        _n6b_called[K, T](pa, pr)
+        _ident_pack[K, T](jet_load_words[K, T](pr), p)
+        _ = wa^
+        _ = wr^
 
 
-def _ident_kernel[K: Int, T: Int](xs: NF, dst: NF, n: Int32):
+def _ident_kernel[K: Int, T: Int, M: Int](xs: NF, dst: NF, n: Int32):
     comptime W = 9 + JetN[K, T].HW + JetN[K, T].TT
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n):
         return
-    _ident_body[K, T](xs[i], dst + i * W)
+    _ident_body[K, T, M](xs[i], dst + i * W)
 
 
-def _run_ident[K: Int, T: Int](name: String) raises:
+def _run_ident[K: Int, T: Int, M: Int = 0](name: String) raises:
     comptime HW = JetN[K, T].HW
     comptime W = 9 + HW + JetN[K, T].TT
     var n = _N
@@ -873,7 +851,7 @@ def _run_ident[K: Int, T: Int](name: String) raises:
     var hp = _fp(host)
 
     def task(i: Int) {imm xp, imm hp}:
-        _ident_body[K, T](xp[i], hp + i * W)
+        _ident_body[K, T, M](xp[i], hp + i * W)
 
     host_parallelize(task, n)
     var ctx = process_ctx[_NLME_CTX_SLOT]()
@@ -882,7 +860,7 @@ def _run_ident[K: Int, T: Int](name: String) raises:
     upload_into(ctx, d_x, xs)
     var px: NF = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var po: NF = d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    ctx.enqueue_function[_ident_kernel[K, T]](
+    ctx.enqueue_function[_ident_kernel[K, T, M]](
         px, po, Int32(n), grid_dim=((n + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1),
     )
     var dev = List[Float32](length=n * W, fill=Float32(0.0))
@@ -935,6 +913,30 @@ def test_real_jet_mkx_t3k3() raises:
     _run_ident[MKX, T3K3]("[MKX, T3K3]")
 
 
+def test_n6b_words_mk_t1() raises:
+    _run_ident[MK, 1, 1]("N6b words [MK, 1]")
+
+
+def test_n6b_words_mk_t3() raises:
+    _run_ident[MK, T3, 1]("N6b words [MK, T3]")
+
+
+def test_n6b_words_mk3_t1() raises:
+    _run_ident[MK3, 1, 1]("N6b words [MK3, 1]")
+
+
+def test_n6b_words_mk3_t3k3() raises:
+    _run_ident[MK3, T3K3, 1]("N6b words [MK3, T3K3]")
+
+
+def test_n6b_words_mkx_t1() raises:
+    _run_ident[MKX, 1, 1]("N6b words [MKX, 1]")
+
+
+def test_n6b_words_mkx_t3k3() raises:
+    _run_ident[MKX, T3K3, 1]("N6b words [MKX, T3K3]")
+
+
 def test_real_jet_layout_has_no_padding() raises:
     """Every (K, T) the family instantiates: size == sum of the field sizes (jconst asserts it at compile time too)."""
     var ok = (jet_layout_exact[MK, 1]() and jet_layout_exact[MK, T3]() and jet_layout_exact[MK3, 1]()
@@ -943,6 +945,283 @@ def test_real_jet_layout_has_no_padding() raises:
           size_of[JetN[MK3, 1]](), "[MK3,T3K3]", size_of[JetN[MK3, T3K3]](), "[MKX,1]", size_of[JetN[MKX, 1]](),
           "[MKX,T3K3]", size_of[JetN[MKX, T3K3]]())
     require(ok, "a JetN width has implicit padding (nlme/jet.mojo NO IMPLICIT PADDING note)")
+
+
+# ------------------------------------------------------------------------------------------------ third order, clean
+# Round 4 (job nvc-measure-20261130T162952Z-bad5d6): the real JetN crossed `@no_inline` intact, but the Laplace trace
+# pass and the earlier T3 tests (whose operands were built with called third-order ops) differed by a few ulps. Here
+# the operands are built ONLY by exact means (jconst, then every lane loaded from the input words, no arithmetic), then
+# ONE operation runs, called (the public op: `_j*_called` at T3) and inline (the `_j*_body`), and every word of the
+# result is compared. The helpers the trace pass uses run inline as well. The first op that differs inline is a
+# host / device arithmetic difference at third order; one that differs only when called is the call.
+
+comptime _NP = 700         # the positive inputs (1 .. 260): every lane index is taken modulo this
+comptime _JW = 1 + 8 + 16 + T3   # the words of a JetN[MK, T3] (pads not compared)
+
+
+@always_inline
+def _t3_operand(src: NF, i: Int, off: Int) -> JetN[MK, T3]:
+    """An exact operand: every word loaded from the input buffer (the same words on both columns)."""
+    comptime J = JetN[MK, T3]
+    var j = jconst[MK, T3](src[(i + off) % _NP])
+    comptime for k in range(8):
+        j.d[k] = src[(i + off + 1 + k) % _NP]
+    comptime for k in range(J.HW):
+        j.h[k] = src[(i + off + 9 + k) % _NP]
+    comptime for k in range(J.TT):
+        j.t[k] = src[(i + off + 25 + k) % _NP]
+    return j
+
+
+@always_inline
+def _t3_pack(j: JetN[MK, T3], p: NF):
+    comptime J = JetN[MK, T3]
+    p[0] = j.v
+    comptime for k in range(8):
+        p[1 + k] = j.d[k]
+    comptime for k in range(J.HW):
+        p[9 + k] = j.h[k]
+    comptime for k in range(J.TT):
+        p[9 + J.HW + k] = j.t[k]
+
+
+@always_inline
+def _t3_words[V: Int]() -> Int:
+    comptime if V == 11 or V == 12:
+        return 2 * _JW
+    comptime if V == 18:
+        return MK
+    comptime if V == 19:
+        return 1
+    comptime if V == 20:
+        return 2
+    return _JW
+
+
+@always_inline
+def _t3_body[V: Int](xs: NF, ys: NF, i: Int, p: NF):
+    """Variant V on input i, its words into p. xs: 1 .. 260; ys: 0.001 .. 0.7 (operands of exp)."""
+    var a = _t3_operand(xs, i, 0)
+    var b = _t3_operand(xs, i, 101)
+    var c = xs[(i + 3) % _NP]
+    comptime if V == 1:
+        _t3_pack(jadd[True](a, b), p)
+    comptime if V == 2:
+        _t3_pack(_jadd_body[True](a, b), p)
+    comptime if V == 3:
+        _t3_pack(jsub[True](a, b), p)
+    comptime if V == 4:
+        _t3_pack(_jsub_body[True](a, b), p)
+    comptime if V == 5:
+        _t3_pack(jscale[True](a, c), p)
+    comptime if V == 6:
+        _t3_pack(_jscale_body[True](a, c), p)
+    comptime if V == 7:
+        _t3_pack(jmul[True](a, b), p)
+    comptime if V == 8:
+        _t3_pack(_jmul_body[True](a, b), p)
+    comptime if V == 9 or V == 10:
+        var f0 = ys[(i + 4) % _NP]
+        var f1 = ys[(i + 5) % _NP]
+        var f2 = ys[(i + 6) % _NP]
+        var f3 = ys[(i + 7) % _NP]
+        comptime if V == 9:
+            _t3_pack(jchain[True](a, f0, f1, f2, f3), p)
+        else:
+            _t3_pack(_jchain_body[True](a, f0, f1, f2, f3), p)
+    comptime if V == 11 or V == 12:
+        var pv = SIMD[DType.float32, 8](0.0)
+        comptime for k in range(8):
+            pv[k] = xs[(i + 11 * k) % _NP]
+        comptime if V == 11:
+            var m = pk_modes[True, MK, T3](MODEL_ONE_CMT, False, pv)
+            _t3_pack(m.a[0], p)
+            _t3_pack(m.l[0], p + _JW)
+        else:
+            var m = _pk_modes_body[True, MK, T3](MODEL_ONE_CMT, False, pv)
+            _t3_pack(m.a[0], p)
+            _t3_pack(m.l[0], p + _JW)
+    comptime if V == 13:
+        _t3_pack(jvar[MK, T3](c, 2), p)
+    comptime if V == 14:
+        _t3_pack(jrecip[True](a), p)
+    comptime if V == 15:
+        _t3_pack(jexp[True](_t3_operand(ys, i, 0)), p)
+    comptime if V == 16:
+        _t3_pack(jsqrt[True](a), p)
+    comptime if V == 17:
+        _t3_pack(jdiv[True](a, b), p)
+    comptime if V == 18:
+        # the trace pass's t-lane contraction (nlme/subject.mojo `_laplace_trace`: rho_m = sum_kl Q_kl f_klm)
+        comptime for mm in range(MK):
+            var acc = Float32(0.0)
+            comptime for kk in range(MK):
+                comptime for ll in range(MK):
+                    acc = ad(acc, ml(xs[(i + kk * MK + ll) % _NP], a.t[h3ixk[MK](kk, ll, mm)]))
+            p[mm] = acc
+    comptime if V == 19 or V == 20:
+        var par = SubjectParams[MK](Vec8(0.0), Vec8(0.0), Array[Float32, MK * (MK + MC)](fill=Float32(0.0)),
+                                    mat5_zero(), mat5_zero(), Float32(0.0), ys[(i + 1) % _NP], ys[(i + 2) % _NP],
+                                    True)
+        var t = ObsTerms(ys[i % _NP], ys[(i + 3) % _NP], ys[(i + 4) % _NP], ys[(i + 5) % _NP], ys[(i + 6) % _NP],
+                         ys[(i + 7) % _NP], ys[(i + 8) % _NP], ys[(i + 9) % _NP], ys[(i + 10) % _NP],
+                         xs[(i + 11) % _NP], ys[(i + 12) % _NP], xs[(i + 13) % _NP])
+        comptime if V == 19:
+            p[0] = _third_l(par, t)
+        else:
+            var s = Spec[MK](IVec8(-1), IVec8(0), IVec8(0), IVec8(0), IVec8(0), Vec8(0.0), MODEL_ONE_CMT,
+                             METHOD_LAPLACE, ERROR_COMBINED, 2, 2, 0, 2, 6, 50, 0, 2, 2, -1, -1, Float32(1.0e-5),
+                             False)
+            p[0] = _sig_b(s, par, t, 0)
+            p[1] = _sig_b(s, par, t, 1)
+
+
+def _t3_kernel[V: Int](xs: NF, ys: NF, dst: NF, n: Int32):
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n):
+        return
+    _t3_body[V](xs, ys, i, dst + i * _t3_words[V]())
+
+
+def _run_t3[V: Int](name: String) raises:
+    var n = _NP
+    var W = _t3_words[V]()
+    var xs = _inputs()
+    var ys = List[Float32](length=_N, fill=Float32(0.0))
+    for i in range(_N):
+        ys[i] = Float32(0.001) * Float32(i + 1)
+    var host = List[Float32](length=n * W, fill=Float32(0.0))
+    var xp = _fp(xs)
+    var yp = _fp(ys)
+    var hp = _fp(host)
+
+    def task(i: Int) {imm xp, imm yp, imm hp, imm W}:
+        _t3_body[V](xp, yp, i, hp + i * W)
+
+    host_parallelize(task, n)
+    var ctx = process_ctx[_NLME_CTX_SLOT]()
+    var d_x = ctx.enqueue_create_buffer[DType.float32](_N)
+    var d_y = ctx.enqueue_create_buffer[DType.float32](_N)
+    var d_out = ctx.enqueue_create_buffer[DType.float32](n * W)
+    upload_into(ctx, d_x, xs)
+    upload_into(ctx, d_y, ys)
+    var px: NF = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var py: NF = d_y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var po: NF = d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    ctx.enqueue_function[_t3_kernel[V]](
+        px, py, po, Int32(n), grid_dim=((n + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1),
+    )
+    var dev = List[Float32](length=n * W, fill=Float32(0.0))
+    ctx.enqueue_copy(dst_ptr=dev.unsafe_ptr(), src_buf=d_out)
+    ctx.synchronize()
+    _ = d_x^
+    _ = d_y^
+    _ = d_out^
+    _ = xs^
+    _ = ys^
+    var differ = 0
+    var first = -1
+    var maxulp = 0
+    for i in range(n * W):
+        var wh = bitcast[DType.uint32](host[i])
+        var wd = bitcast[DType.uint32](dev[i])
+        if wh == wd:
+            continue
+        differ += 1
+        if first < 0:
+            first = i
+        var du = Int(wh) - Int(wd)
+        if du < 0:
+            du = -du
+        if du > maxulp:
+            maxulp = du
+    var line = ("third order " + name + ": " + String(differ) + " of " + String(n * W) + " words differ (largest "
+                + String(maxulp) + " ulps)")
+    if first >= 0:
+        line += ("; first input " + String(first // W) + " word " + String(first % W) + " host "
+                 + hex(bitcast[DType.uint32](host[first])) + " device " + hex(bitcast[DType.uint32](dev[first])))
+    print(line)
+    require(differ == 0, line)
+
+
+def test_t3c_jadd_called() raises:
+    _run_t3[1]("jadd called (_jadd_called)")
+
+
+def test_t3c_jadd_inline() raises:
+    _run_t3[2]("jadd inline (_jadd_body)")
+
+
+def test_t3c_jsub_called() raises:
+    _run_t3[3]("jsub called (_jsub_called)")
+
+
+def test_t3c_jsub_inline() raises:
+    _run_t3[4]("jsub inline (_jsub_body)")
+
+
+def test_t3c_jscale_called() raises:
+    _run_t3[5]("jscale called (_jscale_called)")
+
+
+def test_t3c_jscale_inline() raises:
+    _run_t3[6]("jscale inline (_jscale_body)")
+
+
+def test_t3c_jmul_called() raises:
+    _run_t3[7]("jmul called (_jmul_called)")
+
+
+def test_t3c_jmul_inline() raises:
+    _run_t3[8]("jmul inline (_jmul_body)")
+
+
+def test_t3c_jchain_called() raises:
+    _run_t3[9]("jchain called (_jchain_called)")
+
+
+def test_t3c_jchain_inline() raises:
+    _run_t3[10]("jchain inline (_jchain_body)")
+
+
+def test_t3c_pk_modes_called() raises:
+    _run_t3[11]("pk_modes called (_pk_modes_called), a[0] and l[0]")
+
+
+def test_t3c_pk_modes_inline() raises:
+    _run_t3[12]("pk_modes inline (_pk_modes_body), a[0] and l[0]")
+
+
+def test_t3c_jvar() raises:
+    _run_t3[13]("jvar")
+
+
+def test_t3c_jrecip() raises:
+    _run_t3[14]("jrecip")
+
+
+def test_t3c_jexp() raises:
+    _run_t3[15]("jexp")
+
+
+def test_t3c_jsqrt() raises:
+    _run_t3[16]("jsqrt")
+
+
+def test_t3c_jdiv() raises:
+    _run_t3[17]("jdiv")
+
+
+def test_t3c_trace_contraction() raises:
+    _run_t3[18]("trace t-lane contraction (rho)")
+
+
+def test_t3c_third_l() raises:
+    _run_t3[19]("_third_l")
+
+
+def test_t3c_sig_b() raises:
+    _run_t3[20]("_sig_b (both sigmas)")
 
 
 def main() raises:

@@ -15,7 +15,7 @@ from checks.native_tests.testsuite_cases import require
 from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulate_into, gradient_case, f64s
 from std.memory import bitcast
 from nlme.layout import MODEL_ONE_CMT, METHOD_FO, METHOD_FOCEI, METHOD_LAPLACE, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED
-from nlme.layout import METHOD_FOCE, SP_MAXINNER, MQ, MC, MK
+from nlme.layout import METHOD_FOCE, SP_MAXINNER, MQ, MC, MK, MK3, MKX
 from max.gpu import block_dim, block_idx, thread_idx
 from core.host_parallel import host_parallelize
 from nlme.spec import NF, NI, spec_read, subject_params
@@ -313,6 +313,32 @@ def test_device_and_host_inner_search_same_bits() raises:
         for ci in range(1, len(caps)):
             _posthoc_case(errors[ei], caps[ci], bad)
     require(bad == 0, String(bad) + " probe words differ between the host and the device column (lines above)")
+
+
+def _laplace_launch[K: Int](what: String) raises:
+    """One subject, the Laplace objective kernel at width K (its own instantiation), with the gradient: a frame too
+    large for the device fails HERE by name (CUDA_ERROR_OUT_OF_MEMORY at the launch), not inside another test."""
+    var req = nlme_request(one_cmt_settings(METHOD_LAPLACE, ERROR_PROPORTIONAL))
+    var pop = Population(1, Float32(100.0), Float32(0.0), Float32(0.0))
+    var sim = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, False), req.sh.q, req.sh.p)
+    simulate_into(sim, pop, req, UInt64(11))
+    var dev = NlmeDevice[K](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var w = dev.evaluate(_phi32(req.phi), True)
+    print("nlme laplace launch: width", what, "OFV", w[0])
+    require(w[0] == w[0], "the Laplace kernel at width " + what + " returned a NaN OFV")
+    _ = dev^
+
+
+def test_laplace_kernel_launches_mk() raises:
+    _laplace_launch[MK]("MK")
+
+
+def test_laplace_kernel_launches_mk3() raises:
+    _laplace_launch[MK3]("MK3")
+
+
+def test_laplace_kernel_launches_mkx() raises:
+    _laplace_launch[MKX]("MKX")
 
 
 def test_device_focei_recovers_known_parameters() raises:
