@@ -27,6 +27,14 @@ their low byte equal to trunc(host value); it passes when every device word equa
     V8  V1 at second order (S = True: the shape `_store_projection` stores exactly in production)
     V9  V1 stored by the select `buf[i] = rec(...).v if ok else nan32()` (ok a runtime Bool read from memory);
         V9b the same with an if / else statement
+    V3b `@no_inline` writing through `mut dst` (the form the product uses since this run)
+    V3, V3c KNOWN-COMPILER-DEFECT: `@no_inline` returning JetN / ModesN by value; they PASS while the device words
+        differ (printing COMPILER DEFECT STILL PRESENT) and FAIL once they agree (the defect is gone)
+    T3 the six real third-order `@no_inline` bodies (`_jadd_called` .. `_jchain_called`, `_pk_modes_called`) through
+        their inline wrappers, at width MK and order T3
+
+Decided on the L40S, job nvc-measure-20261130T151858Z-06478d: only V3 failed (702 of 705 words, 701 with the low
+byte == trunc(value)); V0 (every width), V1, V2, V4 .. V9b passed.
 
 The failing set names the trigger; the passing variants name the fix. NC_FILTER name: jet_return_device_check.
 """
@@ -37,10 +45,10 @@ from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from checks.numerics import ftz
 from checks.native_tests.testsuite_cases import require
-from nlme.arith import dv, nan32
-from nlme.jet import JetN, jconst, jvar, jexp, jscale, jmul
-from nlme.layout import MK, MK3, MKX, MODEL_ONE_CMT, RF_STRIDE, RI_STRIDE, RF_TIME, RF_AMT, RI_EVID, RI_CMT
-from nlme.pk import pk_modes, SubjectDose
+from nlme.arith import ad, dv, nan32
+from nlme.jet import JetN, jconst, jvar, jexp, jscale, jmul, jadd, jsub, jrecip
+from nlme.layout import T3, MK, MK3, MKX, MODEL_ONE_CMT, RF_STRIDE, RI_STRIDE, RF_TIME, RF_AMT, RI_EVID, RI_CMT
+from nlme.pk import pk_modes, SubjectDose, ModesN
 from nlme.spec import NF, NI
 from nlme.host_backend import _fp, _ip
 from nlme.device_backend import _NLME_CTX_SLOT
@@ -91,6 +99,22 @@ struct _Holder(ImplicitlyCopyable, Movable):
             return jconst[MK, 1](Float32(0.0))
         return _jet_of[False](x, self.lam)
 
+    @no_inline
+    def rec_called_into(self, x: Float32, mut dst: JetN[MK, 1]):
+        if self.flag and self.code < Int32(0):
+            dst = jconst[MK, 1](Float32(0.0))
+            return
+        dst = _jet_of[False](x, self.lam)
+
+    @no_inline
+    def rec_modes_called(self, x: Float32) -> ModesN[MK, 1]:
+        var pv = SIMD[DType.float32, 8](0.0)
+        pv[0] = Float32(0.1)
+        pv[1] = dv(Float32(100.0), x)
+        if self.flag and self.code < Int32(0):
+            pv[1] = Float32(1.0)
+        return pk_modes[False, MK, 1](MODEL_ONE_CMT, False, pv)
+
     def rec_into(self, x: Float32, mut dst: JetN[MK, 1]):
         if self.flag and self.code < Int32(0):
             dst = jconst[MK, 1](Float32(0.0))
@@ -132,6 +156,35 @@ def _v0_store[K: Int](x: Float32, ok: Bool, rf: NF, ri: NI, dst: NF, i: Int):
 
 
 @always_inline
+def _jet_word(r: JetN[MK, T3]) -> Float32:
+    """The value, a first and a third derivative lane of a third-order jet in one word (pinned adds)."""
+    return ad(ad(r.v, r.d[0]), r.t[0])
+
+
+@always_inline
+def _third_order[V: Int](x: Float32) -> Float32:
+    """V 20 .. 25: the six real third-order `@no_inline` bodies (nlme/jet.mojo `_j*_called`, nlme/pk.mojo
+    `_pk_modes_called`) through their inline wrappers, at width MK and third order T3 (Laplace's trace pass)."""
+    var a = jvar[MK, T3](x, 0)
+    var b = jexp[True](jscale[True](a, Float32(-0.001)))
+    comptime if V == 20:
+        return _jet_word(jadd[True](a, b))
+    comptime if V == 21:
+        return _jet_word(jsub[True](b, a))
+    comptime if V == 22:
+        return _jet_word(jscale[True](b, Float32(1.5)))
+    comptime if V == 23:
+        return _jet_word(jmul[True](a, b))
+    comptime if V == 24:
+        return _jet_word(jrecip[True](b))
+    var pv = SIMD[DType.float32, 8](0.0)
+    pv[0] = Float32(0.1)
+    pv[1] = dv(Float32(100.0), x)
+    var m = pk_modes[True, MK, T3](MODEL_ONE_CMT, False, pv)
+    return ad(_jet_word(m.a[0]), _jet_word(m.l[0]))
+
+
+@always_inline
 def _body[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, i: Int):
     """Variant V's store of input i (module note); the device kernel and the host task run this one body."""
     var x = xs[i]
@@ -166,6 +219,14 @@ def _body[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, i: Int):
             dst[i] = h.rec_plain(x).v
         else:
             dst[i] = nan32()
+    comptime if V == 11:
+        var j = jconst[MK, 1](Float32(0.0))
+        h.rec_called_into(x, j)
+        dst[i] = j.v
+    comptime if V == 12:
+        dst[i] = h.rec_modes_called(x).a[0].v
+    comptime if V >= 20:
+        dst[i] = _third_order[V](x)
 
 
 def _jet_kernel[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, n: Int32):
@@ -185,7 +246,10 @@ def _inputs() -> List[Float32]:
     return xs^
 
 
-def _run[V: Int, K: Int](name: String) raises:
+def _run[V: Int, K: Int](name: String, expect_defect: Bool = False) raises:
+    """`expect_defect`: a KNOWN-COMPILER-DEFECT test (a by-value struct return from a `@no_inline` function, the form
+    the product no longer uses): it passes while the device words differ and fails once they agree, so the suite is
+    green on a correct product and says when the compiler is fixed."""
     var n = _N
     var xs = _inputs()
     var flags = List[Int32](length=n, fill=Int32(1))
@@ -264,6 +328,11 @@ def _run[V: Int, K: Int](name: String) raises:
                  + String(host[first]) + ") device " + hex(bitcast[DType.uint32](dev[first])) + " ("
                  + String(dev[first]) + "); device low byte == trunc(value) in " + String(trunc_byte) + " of "
                  + String(differ))
+    if expect_defect:
+        if differ > 0:
+            print(line + " -- COMPILER DEFECT STILL PRESENT")
+        require(differ > 0, line + " -- defect gone: by-value return from @no_inline is safe again")
+        return
     print(line)
     require(differ == 0, line)
 
@@ -288,8 +357,40 @@ def test_v2_always_inline_return() raises:
     _run[2, MK]("V2 @always_inline returns JetN, .v stored")
 
 
-def test_v3_no_inline_return() raises:
-    _run[3, MK]("V3 @no_inline returns JetN, .v stored")
+def test_v3_no_inline_return_known_compiler_defect() raises:
+    _run[3, MK]("V3 @no_inline returns JetN by value, .v stored (KNOWN-COMPILER-DEFECT)", True)
+
+
+def test_v3b_no_inline_mut_dst() raises:
+    _run[11, MK]("V3b @no_inline writes JetN through mut dst, .v stored (the product's form)")
+
+
+def test_v3c_no_inline_modes_return_known_compiler_defect() raises:
+    _run[12, MK]("V3c @no_inline returns ModesN by value, .a[0].v stored (KNOWN-COMPILER-DEFECT)", True)
+
+
+def test_t3_jadd_called() raises:
+    _run[20, MK]("T3 jadd -> _jadd_called (mut dst)")
+
+
+def test_t3_jsub_called() raises:
+    _run[21, MK]("T3 jsub -> _jsub_called (mut dst)")
+
+
+def test_t3_jscale_called() raises:
+    _run[22, MK]("T3 jscale -> _jscale_called (mut dst)")
+
+
+def test_t3_jmul_called() raises:
+    _run[23, MK]("T3 jmul -> _jmul_called (mut dst)")
+
+
+def test_t3_jchain_called() raises:
+    _run[24, MK]("T3 jrecip -> jchain -> _jchain_called (mut dst)")
+
+
+def test_t3_pk_modes_called() raises:
+    _run[25, MK]("T3 pk_modes -> _pk_modes_called (mut dst)")
 
 
 def test_v4_mut_out_parameter() raises:

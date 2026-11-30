@@ -245,19 +245,30 @@ struct Inner(Copyable, Movable):
 # 1536 threads), whatever the subject count: the objective launches ran out of device memory with 8 processes on one
 # 46 GB L40S (tools/ops/nlme_side_diff.py, 2026-11-30). One called instantiation per K keeps one copy, live only for
 # the call. Same bits: the ops are the family's pinned ones and no IEEE-exact fold crosses the call (nlme/jet.mojo
-# module note, the third-order `_j*_called` precedent).
-@no_inline
+# module note, the third-order `_j*_called` precedent). Its result goes through `mut dst` (nlme/jet.mojo RULE beside
+# `_jadd_called`: a by-value struct return from a `@no_inline` function lost bytes on the NVIDIA device).
+@always_inline
 def inner_eval[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
                            scratch: NF, interaction: Bool) -> Inner:
     """l(eta), dl/deta and M at eta, from first-order jets. `interaction`:
     V at f(eta) (FOCEI); else V at the stored f(0) (FOCE)."""
+    var dst = Inner(Float32(0.0), Vec8(0.0), mat5_zero(), True)
+    _inner_eval_called(s, par, eta, rf, ri, r0, r1, scratch, interaction, dst)
+    return dst^
+
+
+@no_inline
+def _inner_eval_called[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
+                                   scratch: NF, interaction: Bool, mut dst: Inner):
+    """`inner_eval`'s one called body (its result in the caller's `dst`)."""
     comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
     var res = Inner(Float32(0.0), Vec8(0.0), mat5_zero(), True)
     var ind = individual(s, par, eta)
     if not ind.ok:
         res.ok = False
         res.l = nan32()
-        return res^
+        dst = res^
+        return
     var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
     var fj = dose.jet()
     for r in range(r0, r1):
@@ -299,7 +310,7 @@ def inner_eval[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF,
             res.m[i * MQ + j] = ad(res.m[i * MQ + j], par.lam[i * MQ + j])
     if not is_finite32(res.l):
         res.ok = False
-    return res^
+    dst = res^
 
 
 @always_inline

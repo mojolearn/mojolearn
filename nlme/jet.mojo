@@ -75,15 +75,25 @@ def jvar[K: Int, T: Int](c: Float32, i: Int) -> JetN[K, T]:
 @always_inline
 def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     comptime if S and T > 1:
-        return _jadd_called[S](a, b)
+        var dst = jconst[K, T](Float32(0.0))
+        _jadd_called[S](a, b, dst)
+        return dst
     else:
         return _jadd_body[S](a, b)
 
 
+# RULE (lane nlme-bits-1, 2026-11-30): a `@no_inline` function never returns a struct by value; it writes its result
+# through a `mut dst` (or `y_out`; never `out`) parameter in the caller's storage, and its inline wrapper declares that
+# storage, calls, and returns it (an inlined by-value return is safe). Measured on the NVIDIA L40S (job
+# nvc-measure-20261130T151858Z-06478d, checks/native_tests/jet_return_device_check.mojo): a `@no_inline` method
+# returning JetN[MK, 1] by value came back with the low byte of its Float32 value word replaced by the truncated value
+# (V3: 702 of 705 words, 701 with low byte == trunc(value); host 0x3f7fbe7f, device 0x3f7fbe00), while the same body
+# inlined (V1, V2) or writing through `mut dst` (V4) was exact. Reproducer and the ask for Modular:
+# ~/mojolearn-evidence/briefs-20261130/nlme-bits-1-work/MODULAR_ASK.md.
 @no_inline
-def _jadd_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
+def _jadd_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], mut dst: JetN[K, T]):
     """Third order: `jadd`'s one called instantiation per (K, T, S) (module note)."""
-    return _jadd_body[S](a, b)
+    dst = _jadd_body[S](a, b)
 
 
 @always_inline
@@ -105,15 +115,17 @@ def _jadd_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> Jet
 @always_inline
 def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     comptime if S and T > 1:
-        return _jsub_called[S](a, b)
+        var dst = jconst[K, T](Float32(0.0))
+        _jsub_called[S](a, b, dst)
+        return dst
     else:
         return _jsub_body[S](a, b)
 
 
 @no_inline
-def _jsub_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
+def _jsub_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], mut dst: JetN[K, T]):
     """Third order: `jsub`'s one called instantiation per (K, T, S) (module note)."""
-    return _jsub_body[S](a, b)
+    dst = _jsub_body[S](a, b)
 
 
 @always_inline
@@ -143,15 +155,17 @@ def jaddc[K: Int, T: Int, //](a: JetN[K, T], c: Float32) -> JetN[K, T]:
 def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]:
     """c * a for a constant c."""
     comptime if S and T > 1:
-        return _jscale_called[S](a, c)
+        var dst = jconst[K, T](Float32(0.0))
+        _jscale_called[S](a, c, dst)
+        return dst
     else:
         return _jscale_body[S](a, c)
 
 
 @no_inline
-def _jscale_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]:
+def _jscale_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32, mut dst: JetN[K, T]):
     """Third order: `jscale`'s one called instantiation per (K, T, S) (module note)."""
-    return _jscale_body[S](a, c)
+    dst = _jscale_body[S](a, c)
 
 
 @always_inline
@@ -175,15 +189,17 @@ def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
     """a * b: d = a.v b.d + a.d b.v; h = a.v b.h + a.h b.v + a.d_i b.d_j + a.d_j b.d_i;
     t_ijk = a.v b_ijk + a_ijk b.v + a_i b_jk + a_j b_ik + a_k b_ij + a_ij b_k + a_ik b_j + a_jk b_i."""
     comptime if S and T > 1:
-        return _jmul_called[S](a, b)
+        var dst = jconst[K, T](Float32(0.0))
+        _jmul_called[S](a, b, dst)
+        return dst
     else:
         return _jmul_body[S](a, b)
 
 
 @no_inline
-def _jmul_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
+def _jmul_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], mut dst: JetN[K, T]):
     """Third order: `jmul`'s one called instantiation per (K, T, S) (module note)."""
-    return _jmul_body[S](a, b)
+    dst = _jmul_body[S](a, b)
 
 
 @always_inline
@@ -221,16 +237,18 @@ def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32,
     d = f1 a.d; h = f2 a.d_i a.d_j + f1 a.h;
     t_ijk = f3 a_i a_j a_k + f2 (a_ij a_k + a_ik a_j + a_jk a_i) + f1 a_ijk."""
     comptime if S and T > 1:
-        return _jchain_called[S](a, f0, f1, f2, f3)
+        var dst = jconst[K, T](Float32(0.0))
+        _jchain_called[S](a, f0, f1, f2, f3, dst)
+        return dst
     else:
         return _jchain_body[S](a, f0, f1, f2, f3)
 
 
 @no_inline
 def _jchain_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32, f2: Float32,
-                                                f3: Float32) -> JetN[K, T]:
+                                                f3: Float32, mut dst: JetN[K, T]):
     """Third order: `jchain`'s one called instantiation per (K, T, S) (module note)."""
-    return _jchain_body[S](a, f0, f1, f2, f3)
+    dst = _jchain_body[S](a, f0, f1, f2, f3)
 
 
 @always_inline

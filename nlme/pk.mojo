@@ -266,15 +266,19 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
     # (ModesN is memory-only: the result travels by address), not inlined at both sites; every other order inlines
     # the same body as before (nlme/jet.mojo module note: same bits)
     comptime if T > 1:
-        return _pk_modes_called[S, K, T](model, depot, pv)
+        var dst = _no_modes[K, T]()
+        _pk_modes_called[S, K, T](model, depot, pv, dst)
+        return dst^
     else:
         return _pk_modes_body[S, K, T](model, depot, pv)
 
 
 @no_inline
-def _pk_modes_called[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8]) -> ModesN[K, T]:
+def _pk_modes_called[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8],
+                                             mut dst: ModesN[K, T]):
     """Third order: `pk_modes`' one called instantiation per (S, K, T) (lane nlme-light-2)."""
-    return _pk_modes_body[S, K, T](model, depot, pv)
+    # lane nlme-bits-1: the result through `mut dst`, never a by-value return (nlme/jet.mojo RULE beside `_jadd_called`)
+    dst = _pk_modes_body[S, K, T](model, depot, pv)
 
 
 @always_inline
