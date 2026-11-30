@@ -18,7 +18,7 @@ class MaxAbsScaler(_PrepBase):
     its non-NaN entries, so the result lies in ``[-1, 1]``. NaN values are kept as NaN by transform. A
     column of zeros is scaled by one. Input and output are float32.
 
-    In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+    In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
     Parameters
     ----------

@@ -7,7 +7,7 @@ an exported model with PyTorch tensors. Export is explicit caller preparation.
 ``torch.ops.mojolearn.train`` trains a whole mojolearn Sequential model and
 returns parameters, optimizer state and its loss curve.
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 """
 import platform as _platform
 

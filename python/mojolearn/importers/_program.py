@@ -84,7 +84,7 @@ class ImportedProgram(Program):
 def import_model(source, *, shapes=None, numeric_mode=None, device=None):
     """Import an exported ONNX model for native inference.
 
-    In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+    In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
     Parameters
     ----------

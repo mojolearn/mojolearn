@@ -23,7 +23,7 @@ class RobustScaler(_PrepBase):
     non-NaN entries. NaN values are ignored during fit and kept as NaN by transform. A scale smaller than
     ten float32 epsilons is replaced by one. Input and output are float32.
 
-    In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+    In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
     Parameters
     ----------

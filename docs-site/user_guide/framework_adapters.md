@@ -5,7 +5,7 @@ and MAX. The framework holds the tensors and moves them; every operation on the 
 runs whole models only: there is no entry point for running single mojolearn operations inside a
 PyTorch or MAX graph.
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
 ## Run an exported PyTorch model
 

@@ -12,7 +12,7 @@ backend.
 
 ## What exactly does `identical` promise?
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. That holds for the same release, input bytes, model state, settings and supported
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. That holds for the same release, input bytes, model state, settings and supported
 configuration. See [Numeric modes](../user_guide/numeric_modes.md).
 
 ## Does mojolearn match PyTorch or scikit-learn bit for bit?
@@ -25,7 +25,7 @@ framework's.
 ## Will bits change between releases?
 
 They can. A release may change `identical` output bits, for example when a
-kernel moves to a faster or more accurate fold order. Every release keeps the contract: in `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+kernel moves to a faster or more accurate fold order. Every release keeps the contract: in `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 Compare runs made with the same release, and record `mojolearn.__version__` with your results.
 
 ## Is `identical` slower than `fast`?

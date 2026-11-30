@@ -2,7 +2,7 @@
 
 ## What `identical` promises
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. That holds for the same release, input bytes, model state and settings in a supported
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. That holds for the same release, input bytes, model state and settings in a supported
 configuration, and covers predictions, fitted models, training updates and saved checkpoints. Every release
 checks the Apple, NVIDIA and AMD results against each other before it ships.
 

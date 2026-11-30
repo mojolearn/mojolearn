@@ -56,7 +56,7 @@ loaded = mojolearn.PCA.load("pca.npz")
 
 ## Devices and numeric modes
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. `identical` is the
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. `identical` is the
 default. On Apple GPUs you can choose `fast` instead, which is tuned for speed and does not promise
 identical bits: call `mojolearn.set_numeric_mode()` with `"fast"`. See [Numeric modes](numeric_modes.md).
 

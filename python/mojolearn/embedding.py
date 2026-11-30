@@ -73,7 +73,7 @@ class Embedding(_NumericModeMixin):
         'auto' picks by problem size.
     numeric_mode : {'identical', 'fast'} or None, default None
         Numeric mode. None uses the process default.
-        In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+        In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
     Attributes
     ----------
