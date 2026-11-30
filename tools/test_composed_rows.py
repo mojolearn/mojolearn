@@ -15,7 +15,7 @@ _spec.loader.exec_module(bb)
 N = bb.NEURAL
 S = N.SEQFIT
 FUSED = ("transformer-forward", "mamba1-forward", "mamba2-forward", "mamba3-forward",
-         "transformer-decode", "mamba1-decode", "mamba2-decode", "mamba3-decode")
+         "transformer-decode-n", "mamba1-decode-n", "mamba2-decode-n", "mamba3-decode-n")
 
 
 def test_row_class_marks_exactly_the_composed_rows_and_no_fused_block():

@@ -36,23 +36,15 @@ GPU lanes (the class runs on the box's GPU):
 GPU inference lanes (2026-10-07, lane/neural-gpu-infer-rows: the GPU
 inference/decode rows; the *-infer rows below are the CPU host binding and
 are never raced, so GPU decode work had no row before these):
-  transformer-decode   TransformerBlock(...).decode_session(state).step(x_t),
-                       one token per call over the whole sequence, zero
-                       state (load_state) per round.
-  mamba1-decode        Mamba1Block(weights).decode_session(state).step(x_t).
-  mamba2-decode / mamba3-decode
-                       Mamba{2,3}Block(weights).decode_session(state).step(x_t)
-                       (public since 2026-11-08; until then the per-call
-                       step with a fresh allocate_state per round).
-  samba-decode         SambaStack(config, weights).decode_session(state).step(ids_t)
-                       (2026-11-08; until then SambaStack.step(ids_t, state)).
-                       A/B operation `decode_n` (decode plan D2) on every
-                       decode lane: the same session, one decode(x) call for
-                       all L tokens instead of one step per token.
-                       Peers (2026-10-22): transformer-decode transformers'
-                       DynamicCache loop; mamba1/2-decode mamba_ssm's own
-                       Mamba/Mamba2 step over InferenceParams (MambaSsmArm);
-                       mamba3-decode and samba-decode none (NOT_PLANNED).
+  transformer-decode-n / mamba1-decode-n / mamba2-decode-n / mamba3-decode-n
+                       <Block>(weights).decode_session(state): load_state();
+                       decode(x) -> (B, L, d_model): ONE call for all L
+                       tokens, zero state per round (2026-11-30; the
+                       per-token step-loop lanes *-decode are deleted:
+                       never a loop of tiny calls). Ours alone: every peer
+                       decodes one token per Python call (NOT_PLANNED).
+  samba-decode-n       SambaStack(config, weights).decode_session(state):
+                       load_state(); decode(ids) -> logits (B, L, vocab).
   mlp-predict          SmallMLPTrainer(w1, b1, w2, b2).predict_logits(X).
 CPU lanes (on the host binding, on the CPU):
   transformer-infer    TransformerBlock(..., device="cpu").forward(x).
@@ -202,7 +194,7 @@ Mamba references were the opponents before; see "library opponents" below):
                 torch's own pick for bf16).
   gemm          a @ b.
   transformer   transformers LlamaDecoderLayer (SDPA, causal) with
-                LlamaRotaryEmbedding; the decode lane uses its DynamicCache.
+                LlamaRotaryEmbedding (forward only; the decode rows race ours alone).
   mamba1/2/3, arms mamba-ssm-fp32 (NVIDIA, AMD) / mamba-ssm-tf32 (NVIDIA):
                 mamba_ssm's own fused kernels (Block + Mamba / Mamba2 /
                 Mamba3 SISO), our weights loaded. The torch-* arms below are
@@ -324,9 +316,10 @@ LANES = ("lm-train-step", "lm-forward", "gemm",
          "samba-train-step", "samba-forward", "samba-infer",
          "mlp-train-step", "mlp-infer",
          # 2026-10-07: GPU inference rows (the *-infer rows are the CPU
-         # binding and never race; these are the GPU decode/predict routes)
-         "transformer-decode", "mamba1-decode", "mamba2-decode", "mamba3-decode",
-         "samba-decode", "mlp-predict",
+         # binding and never race; these are the GPU decode/predict routes; the decode rows are one decode(x)
+         # call for all L tokens since 2026-11-30, the per-token lanes deleted)
+         "transformer-decode-n", "mamba1-decode-n", "mamba2-decode-n", "mamba3-decode-n",
+         "samba-decode-n", "mlp-predict",
          # 2026-09-29: the byte LM's CPU inference and CPU training step, and the
          # bf16 and int8 GEMM profiles (SmallByteLanguageModelTrainer IS
          # LanguageModelTrainer, raced by lm-train-step and lm-forward)
@@ -380,8 +373,8 @@ MODEL_OF = {"lm-train-step": "lm", "lm-forward": "lm", "gemm": "gemm",
             "samba-train-step": "samba", "samba-forward": "samba", "samba-infer": "samba",
             "mlp-train-step": "mlp", "mlp-infer": "mlp",
             "lm-infer": "lm", "lm-host-train-step": "lm", "gemm-bf16": "gemm", "gemm-int8": "gemm",
-            "transformer-decode": "transformer", "mamba1-decode": "mamba1",
-            "mamba2-decode": "mamba2", "mamba3-decode": "mamba3", "samba-decode": "samba",
+            "transformer-decode-n": "transformer", "mamba1-decode-n": "mamba1",
+            "mamba2-decode-n": "mamba2", "mamba3-decode-n": "mamba3", "samba-decode-n": "samba",
             "mlp-predict": "mlp",
             "mlp-fit": "mlpfit", "lstm-fit": "rnnfit", "gru-fit": "rnnfit", "rnn-fit": "rnnfit",
             "tape-user-model": "tapefit", "sequential-fit": "tapefit", "ops-session-step": "opsstep",
@@ -391,33 +384,18 @@ MODEL_OF = {"lm-train-step": "lm", "lm-forward": "lm", "gemm": "gemm",
 MODEL_OF.update({lane: "seqfit" for lane in SEQ_FIT_LANES})
 #: The recurrent cell of each recurrent fit lane.
 FIT_CELL = {"lstm-fit": "lstm", "gru-fit": "gru", "rnn-fit": "rnn"}
-#: GPU incremental-decode lanes (per-token form): one public step call per token over the
-#: lane's whole sequence, from a zero state each round.
-DECODE_STEP_LANES = ("transformer-decode", "mamba1-decode", "mamba2-decode", "mamba3-decode",
-                     "samba-decode")
-#: NEVER A BOARD ROW (Andrew, 2026-11-30: "We never measure a user's loop of tiny calls (one row at a time from
-#: Python): that is not a supported way to use Mojolearn and is never a board row"). The per-token lanes' scored
-#: work is a Python loop of one public call per token (decode_session.step(x_t) for t < L), so bench_board.plan_races
-#: plans none of them and tools/ops/measure_core_rows.tsv / measure_broad_rows.tsv list none (their old ids stay
-#: deleted; stored cells under them stay readable history).
-PYTHON_LOOP_LANES = DECODE_STEP_LANES
-#: ONE-CALL DECODE ROWS (orchestrator decision, 2026-11-30, from "every row is one call, end to end"): the same model,
-#: inputs, token count and quality fields as the per-token lane, scored as ONE decode_session.decode(x) call that
-#: decodes all L tokens (the `decode_n` operation, decode plan D2), from a zero state each round (load_state()).
-#: New lane names, so new row ids: a stored per-token cell is a different row (tools/paper_compare.py CHANGED_ROWS).
-#: No opponent: every planned peer (transformers' DynamicCache loop, mamba_ssm's step over InferenceParams) decodes
-#: one token per Python call, so it is not comparable with one call and is excluded (NOT_PLANNED), never re-looped.
-ONE_CALL_DECODE = {lane + "-n": lane for lane in DECODE_STEP_LANES}
-DECODE_LANES = DECODE_STEP_LANES + tuple(ONE_CALL_DECODE)
-LANES = LANES + tuple(ONE_CALL_DECODE)
-MODEL_OF.update({lane: MODEL_OF[base] for lane, base in ONE_CALL_DECODE.items()})
-#: the samba decode lanes (per-token and one-call): token ids in, (B, L, vocab) logits out, mean_nll scored
-SAMBA_DECODE_LANES = ("samba-decode", "samba-decode-n")
-#: Decode lanes with a torch decode twin in this harness. The Mamba
-#: references (checks/native_tests/fixtures/mamba/gen_corpus.py) are full-sequence scans with no
-#: carried-state step; mamba1-decode and mamba2-decode race mamba_ssm's own
-#: step kernels instead (MAMBA_SSM_DECODE_LANES, 2026-10-22 lane measure-coverage).
-DECODE_TORCH_TWIN = ("transformer-decode",)
+#: GPU DECODE ROWS (orchestrator decision, 2026-11-30, from Andrew's "end to end, never a loop of tiny calls"): one
+#: decode_session.decode(x) call decodes all L tokens from a zero state each round (load_state()), same models,
+#: inputs, token count and quality fields as the per-token lanes they replace. The per-token lanes (transformer-,
+#: mamba1-, mamba2-, mamba3-, samba-decode: one step(x_t) call per token from Python) are DELETED with their torch
+#: DynamicCache twin and mamba_ssm step arms; stored cells under their ids stay readable history, and
+#: tools/paper_compare.py CHANGED_ROWS maps the paper's three to these rows (ROW-CHANGED). No opponent: every peer
+#: decodes one token per Python call, not comparable with one call (NOT_PLANNED), never re-looped.
+DECODE_LANES = ("transformer-decode-n", "mamba1-decode-n", "mamba2-decode-n", "mamba3-decode-n", "samba-decode-n")
+#: one-call decode lane -> the deleted per-token lane it replaced (history and verify-lane names only)
+ONE_CALL_DECODE = {lane: lane[:-len("-n")] for lane in DECODE_LANES}
+#: the samba decode row: token ids in, (B, L, vocab) logits out, mean_nll scored
+SAMBA_DECODE_LANES = ("samba-decode-n",)
 TRAIN_LANES = ("lm-train-step", "samba-train-step", "mlp-train-step", "lm-host-train-step")
 #: SMALL ROWS (Andrew, 2026-11-15): lanes whose scored call advances the trained state or consumes the next
 #: batch (a training step, a recorded Session step), so a second call in the same scored run is not the same
@@ -456,7 +434,7 @@ DATA_OF.update(SEQFIT.DATA_OF)          # 2026-11-23 (lane nn-surface): generate
 TORCH_SETTINGS = ("eager-fp32", "eager-tf32", "compile-fp32", "compile-tf32",
                   "eager-bf16", "compile-bf16")
 #: FAIRNESS FIX (2026-10-30): inference lanes that also race torch's CUDA-graph replay (graph-fp32/tf32)
-GRAPH_LANES = ("transformer-decode", "transformer-forward", "samba-forward", "lm-forward")
+GRAPH_LANES = ("transformer-forward", "samba-forward", "lm-forward")
 GRAPH_SETTINGS = ("graph-fp32", "graph-tf32")
 #: The GPU settings planned per vendor. TF32 is an NVIDIA CUDA matmul mode:
 #: on ROCm torch accepts the flag and does nothing (torch_lm_step_opponent.py
@@ -469,9 +447,6 @@ GPU_SETTINGS = {
 CPU_SETTINGS = ("eager-fp32", "compile-fp32", "eager-bf16", "compile-bf16")
 #: Lanes whose torch twin is not a compile target (a per-token Python loop).
 NO_COMPILE = ("mamba1-forward", "mamba1-infer",
-              # a per-token Python decode loop whose cache length grows every
-              # step: torch.compile would recompile per length
-              "transformer-decode",
               # 2026-10-19 (lane ag-inference-board): transformers' generate is the same growing-cache loop
               "causal-lm-generate", "causal-lm-generate-smollm2")
 VENDORS = ("apple", "nvidia", "amd")
@@ -499,23 +474,11 @@ VENDORS = ("apple", "nvidia", "amd")
 MAMBA_SSM_ARMS = ("mamba-ssm-fp32", "mamba-ssm-tf32")
 MAMBA_SSM_LANES = ("mamba1-forward", "mamba2-forward", "mamba3-forward")
 MAMBA_SSM_VENDOR_ARMS = {"nvidia": MAMBA_SSM_ARMS, "amd": ("mamba-ssm-fp32",)}
-#: FAIRNESS FIX (2026-10-30, ported from main's 2026-10-22 decode peer and made graph-replayed): mamba1/2-decode
-#: race mamba_ssm's own carried-state step over InferenceParams, the whole token loop captured once into a
-#: CUDA graph (HIP graph on ROCm) in the untimed warm-up and replayed per call, as mamba_ssm's own generation
-#: replays its decode step from a captured graph. mamba3-decode and samba-decode have no mamba_ssm step peer.
 MAMBA_SSM_VENDORS = tuple(MAMBA_SSM_VENDOR_ARMS)
-# 2026-10-22 (lane measure-coverage): THE DECODE PEER. mamba1-decode and mamba2-decode race mamba_ssm's own
-# carried-state decode: the same Block (ours' weights, read back bit for bit) built with layer_idx 0, an
-# InferenceParams whose cache is the mixer's allocate_inference_cache, and one Block call per token, which
-# routes to Mamba.step / Mamba2.step (causal_conv1d_update + the selective_state_update Triton kernel) from a
-# zero state (the states are zeroed inside the clock each round, ours' load_state). Same precision settings as
-# the forward lanes. mamba3-decode and samba-decode have no peer: mamba_ssm's Mamba3.step at the pin is the
-# CuteDSL kernel mamba3_step_fn (mamba_ssm/modules/mamba3.py, "Only tested on H100"), which needs
-# nvidia-cutlass-dsl and quack-kernels that the board's --no-deps mamba_ssm build does not install, and has no
-# ROCm build; NOT_PLANNED names it. UNVERIFIED AT RUNTIME (no box has run these arms yet).
-MAMBA_SSM_DECODE_LANES = ("mamba1-decode", "mamba2-decode")
+# 2026-11-30: the mamba_ssm decode peer (one Block call per token over InferenceParams, graph-replayed) is deleted with
+# the per-token decode lanes: the decode rows are one decode(x) call, and a per-token Python loop is not comparable.
 #: every lane a mamba-ssm arm races
-MAMBA_SSM_ARM_LANES = MAMBA_SSM_LANES + MAMBA_SSM_DECODE_LANES
+MAMBA_SSM_ARM_LANES = MAMBA_SSM_LANES
 
 #: Our arms: `ours` IDENTICAL, `ours-fast` the Apple FAST neural tier.
 OUR_ARMS = ("ours", "ours-fast")
@@ -538,16 +501,6 @@ NOT_PLANNED = {
        "the pure-PyTorch reference scan, a per-token Python loop that torch.compile would "
        "unroll L times; mamba1 races the eager arms only",
        "gemm-bf16 races torch's bf16 settings only (bf16 operands, fp32 accumulate)",
-       "torch-* on mamba1-decode, mamba2-decode, mamba3-decode and samba-decode: the repo's "
-       "torch Mamba references are full-sequence scans with no carried-state decode step; "
-       "mamba1-decode and mamba2-decode race mamba_ssm's own step kernels (mamba-ssm-*) where "
-       "mamba_ssm is built",
-       "mamba3-decode and samba-decode race ours alone: mamba_ssm's Mamba3.step at the pinned "
-       "commit is the CuteDSL kernel mamba3_step_fn (CUDA only, 'Only tested on H100'), which "
-       "needs nvidia-cutlass-dsl and quack-kernels the board's mamba_ssm build does not install "
-       "and has no ROCm build; Samba stacks Mamba-3, so it has no cached-step peer either",
-       "torch-compile-* on transformer-decode: the twin is a per-token loop over a growing "
-       "KV cache; transformer-decode races the eager arms only",
        "every opponent on the one-call decode rows (*-decode-n): transformers' DynamicCache loop and mamba_ssm's "
        "step over InferenceParams decode one token per Python call, which is not comparable with one decode(x) "
        "call, so the rows race ours alone (race fairness: no harness-written loop stands in)"]
@@ -583,8 +536,8 @@ NOT_PLANNED = {
 NOT_COVERED = [
     "transformer-decode, mamba1-decode, mamba2-decode, mamba3-decode and samba-decode are not board rows: their "
     "work is a Python loop of one step() call per token, and a loop of tiny calls from Python is not a supported "
-    "way to use Mojolearn (every row is one call, end to end; PYTHON_LOOP_LANES). Decode is raced as the one-call "
-    "rows transformer-decode-n, mamba1-decode-n, mamba2-decode-n, mamba3-decode-n and samba-decode-n (ONE_CALL_DECODE).",
+    "way to use Mojolearn (end to end, never a loop of tiny calls); those lanes are deleted. Decode is raced as the one-call "
+    "rows transformer-decode-n, mamba1-decode-n, mamba2-decode-n, mamba3-decode-n and samba-decode-n (DECODE_LANES).",
     # FAIRNESS FIX (2026-10-13 audit): this line used to present the pure-PyTorch Mamba
     # references as the Mamba opponents. Those torch arms are refused by name
     # (REFERENCE_TWIN_LANES); mamba_ssm's fused kernels are the opponent where they are built
@@ -600,12 +553,12 @@ NOT_COVERED = [
     "lanes have no opponent.",
     "The blocks' backward (the Mamba and TransformerBlock VJPs), ragged `lengths` and a "
     "prefill followed by decode are public and not raced; the zero-state forward (*-forward) "
-    "and the zero-state token-by-token decode (*-decode) are.",
+    "and the zero-state decode in one decode(x) call (*-decode-n) are.",
     "The byte LM has no incremental decode on any route: LanguageModelTrainer (GPU) and "
     "LanguageModelInference (CPU) expose full-sequence logits only (lm-forward on the GPU), "
     "no KV-cache state or step, so there is no lm-decode row.",
     "The *-infer and lm-host-train-step rows are the CPU host binding and are never raced; "
-    "their GPU twins are the *-forward, *-decode and mlp-predict rows.",
+    "their GPU twins are the *-forward, *-decode-n and mlp-predict rows.",
     "The GPT-3-small target shape is not on the board (the LM lanes use the smaller control "
     "shape so one shape runs on every box, a 16 GB Mac included).",
     # 2026-10-19 (lane ag-bench)
@@ -849,10 +802,8 @@ def opponents(vendor, lane):
         return ("torch-eager-int8", "torch-compile-int8") if vendor == "nvidia" else ()
     if lane == "gemm-bf16":
         return tuple("torch-" + s for s in GPU_SETTINGS[vendor] if s.endswith("bf16"))
-    if lane in MAMBA_SSM_DECODE_LANES:
-        # 2026-10-22 (lane measure-coverage): mamba_ssm's own carried-state step (MambaSsmArm)
-        return tuple(MAMBA_SSM_VENDOR_ARMS.get(vendor, ()))
-    if lane in DECODE_LANES and lane not in DECODE_TORCH_TWIN:
+    if lane in DECODE_LANES:
+        # 2026-11-30: one decode(x) call; every peer decodes one token per Python call (not comparable): ours alone
         return ()
     if lane in PREDICT_LANES:
         # 2026-10-19 (lane ag-inference-board): torch at every GPU setting of the box (no MLX twin yet)
@@ -1043,27 +994,6 @@ LANE_TEXT = {
                        "F.linear, ReLU, F.linear; mean CE; backward; torch.optim.AdamW step"),
     "mlp-infer": ("mojolearn.MLPInference(w1, b1, w2, b2).predict_logits(X) (CPU host binding)",
                   "F.linear, ReLU, F.linear on the CPU"),
-    "transformer-decode": ("mojolearn.TransformerBlock(weights, n_heads, n_kv_heads, head_dim)"
-                           ".decode_session(state): state.cached_tokens = 0; load_state(); "
-                           "step(x[:, t:t+1]) for t < L (resident GPU decode, one token per call)",
-                           "transformers LlamaDecoderLayer over its own DynamicCache, one token per "
-                           "call at position t (RoPE from LlamaRotaryEmbedding); x uploaded once, "
-                           "outputs .cpu() once"),
-    "mamba1-decode": ("mojolearn.Mamba1Block(weights).decode_session(state): load_state(); "
-                      "step(x[:, t:t+1]) for t < L (resident GPU decode)",
-                      "mamba-ssm-*: mamba_ssm Block(Mamba, layer_idx 0) over InferenceParams, one token "
-                      "per call (Mamba.step: causal_conv1d_update + selective_state_update), states "
-                      "zeroed per round; x uploaded once, outputs .cpu() once"),
-    "mamba2-decode": ("mojolearn.Mamba2Block(weights).decode_session(state): load_state(); "
-                      "step(x[:, t:t+1]) for t < L (resident GPU decode)",
-                      "mamba-ssm-*: mamba_ssm Block(Mamba2, layer_idx 0) over InferenceParams, one "
-                      "token per call (Mamba2.step: causal_conv1d_update + selective_state_update, "
-                      "gated RMSNorm), states zeroed per round; x uploaded once, outputs .cpu() once"),
-    "mamba3-decode": ("mojolearn.Mamba3Block(weights).decode_session(state): load_state(); "
-                      "step(x[:, t:t+1]) for t < L (resident GPU decode)", "none (ours alone)"),
-    "samba-decode": ("mojolearn.SambaStack(config, weights).decode_session(allocate_state(B, L)): "
-                     "load_state(); step(ids[:, t]) for t < L -> logits (B, L, vocab) (resident GPU decode)",
-                     "none (ours alone)"),
     "mlp-predict": ("mojolearn.SmallMLPTrainer(w1, b1, w2, b2).predict_logits(X) (GPU)",
                     "F.linear, ReLU, F.linear on the GPU; .cpu()"),
     # 2026-10-19 (lane ag-bench): whole fits through the tape
@@ -1167,10 +1097,7 @@ def lane_settings(lane):
                                     "is step r+1" if lane in TRAIN_LANES else "")
                   + ("; one round = a zero-state reset and ONE decode(x) call for all L tokens, the "
                      "(B, L, ...) output back on the host; weights resident before the clock"
-                     if lane in ONE_CALL_DECODE else
-                     "; one round = a zero-state reset and L single-token decode calls, every "
-                     "token's output back on the host (ours per call); weights resident "
-                     "before the clock on both sides" if lane in DECODE_LANES else "")}
+                     if lane in DECODE_LANES else "")}
     s["seed_rule"] = ("seed %d: every parameter and input of every arm comes from the conductor's "
                  "default_rng(%d) file; torch arms also call torch.manual_seed(%d); ours' neural "
                  "classes take no seed argument (nothing in them draws)" % (SEED, SEED, SEED))
@@ -1229,7 +1156,7 @@ def lane_settings(lane):
     else:
         s["quality"] = "max_abs_diff_vs_ours, max_rel_diff_vs_ours" + (
             ", mean_nll" if lane in ("lm-forward", "samba-forward", "samba-infer",
-                                     "samba-decode", "samba-decode-n") else "") + (
+                                     "samba-decode-n") else "") + (
             ", max_rel_err_vs_fp64" if MODEL_OF[lane] == "gemm" else "")
         if lane in FORWARD_REFERENCE_LANES:
             s["quality"] += ", untimed Mojo CPU host-reference finite/shape check and atol=1e-6 + rtol=1e-5 * abs(reference)"
@@ -2617,45 +2544,24 @@ class OursBlock(Ours):
             # opponent is checked to run ours' block. Results raced before this change were
             # wrong for this lane; apply extra scrutiny.
             self.record.update(ours_ssm_record(model, sys.modules[cls.__module__], self.block))
-        self.decode_tokens = self.decode_session = self.decode_state = None
+        self.decode_session = self.decode_state = None
         if lane in DECODE_LANES:
+            # THE DECODE ROW (2026-11-30): one public decode(x) call decodes all L tokens from a zero state; the
+            # per-token step loop and the prior-wheel per-call step fallback are deleted with the per-token lanes
             if self.operation != "model_default":
                 raise RuntimeError("REFUSED: decode lanes run the model_default operation only")
-            if lane in ONE_CALL_DECODE:
-                # the one-call decode row: one decode(x) call for all L tokens (ONE_CALL_DECODE)
-                self.operation = self.neural_ab_runtime["operation"] = "decode_n"
             batch, length = int(self.x.shape[0]), int(self.x.shape[1])
-            # Before the clock: the per-token host inputs (the caller's decode
-            # loop feeds one (B, 1, d_model) token per call).
-            self.decode_tokens = [np.ascontiguousarray(self.x[:, t:t + 1, :]) for t in range(length)]
-            # A prior wheel without a public decode_session allocates nothing here: its per-call step path
-            # allocates a fresh state per round (the setup state used to be allocated and then discarded).
-            has_session = hasattr(self.block, "decode_session")
-            if model == "transformer" and has_session:
+            if not hasattr(self.block, "decode_session"):
+                raise RuntimeError("REFUSED: the decode row needs the public decode_session (not in this wheel)")
+            if model == "transformer":
                 self.decode_state = self.block.allocate_state(batch, length)
-            elif model in ("mamba1", "mamba2", "mamba3") and has_session:
-                # lane fix-d1-decode-sessions (2026-11-08): Mamba-2/3 open the
-                # public resident session too (0.8.66 mamba3-decode 2.17x on the
-                # per-call step); the same bytes as the per-call step.
+            else:
+                # lane fix-d1-decode-sessions (2026-11-08): Mamba-1/2/3 open the public resident session too
                 self.decode_state = self.block.allocate_state(batch)
-            if self.decode_state is not None:
-                # The public resident session: weights uploaded once, here,
-                # like the torch twin's device weights. The state's host
-                # buffers stay zero (never synced), so load_state() is the
-                # per-round zero reset.
-                self.decode_session = self.block.decode_session(self.decode_state)
-            elif model in ("transformer", "mamba1", "mamba2", "mamba3"):
-                # A PRIOR WHEEL (the pre-0.8.67 measurement's 0.8.66 arm, lane candidate-build): Mamba-2/3 have
-                # no public decode_session there, so the arm runs that version's public per-call step (call(),
-                # fresh allocate_state per round), as its own board measured it.
-                self.decode_state = None
-                self.info["call"] = "%s.step(x[:, t:t+1], state) for t < L (no public decode_session)" % cls.__name__
-                if self.operation == "decode_n":
-                    raise RuntimeError("REFUSED: decode_n needs the public decode_session (not in this wheel)")
-            self.info["operation_scope"] = ("zero-state decode of the whole input in ONE public decode(x) call"
-                                            if self.operation == "decode_n" else
-                                            "zero-state token-by-token decode of the whole input, "
-                                            "one public step call per token")
+            # The public resident session: weights uploaded once, here, before the clock. The state's host
+            # buffers stay zero (never synced), so load_state() is the per-round zero reset.
+            self.decode_session = self.block.decode_session(self.decode_state)
+            self.info["operation_scope"] = "zero-state decode of the whole input in ONE public decode(x) call"
         # TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.
         # Restore: git apply experiments/removed/TRANSFORMER_FORWARD_TAPE_API.patch
         # (the `transformer_forward_vjp_tape` board operation over forward_with_tape.)
@@ -2691,28 +2597,14 @@ class OursBlock(Ours):
             if hasattr(self.decode_state, "cached_tokens"):
                 self.decode_state.cached_tokens = 0      # position is API metadata
             self.decode_session.load_state()
-            if self.operation == "decode_n":
-                # D2: one native call decodes every token, (B, L, D) out.
-                self.out = self.decode_session.decode(self.x)
-            else:
-                step = self.decode_session.step
-                self.out = [step(xt) for xt in self.decode_tokens]
-        elif self.decode_tokens is not None:
-            state = self.block.allocate_state(int(self.x.shape[0]))
-            step = self.block.step
-            self.out = [step(xt, state) for xt in self.decode_tokens]
+            # one native call decodes every token, (B, L, D) out
+            self.out = self.decode_session.decode(self.x)
         else:
             self.out = self.block.forward(self.x)
         self.neural_ab_runtime["public_calls_completed"] += 1
 
     def _y(self):
-        np = self.np
-        if self.decode_tokens is not None and self.operation == "decode_n":
-            return np.asarray(self.out)        # already (B, L, D)
-        if self.decode_tokens is not None:     # after the clock: (B, 1, D) per token -> (B, L, D)
-            return np.concatenate([np.asarray(y).reshape(self.x.shape[0], 1, -1) for y in self.out],
-                                  axis=1)
-        return np.asarray(self.out)
+        return self.np.asarray(self.out)       # (B, L, D) from forward or decode
 
     def digest(self):
         return _sha(self.np.ascontiguousarray(self._y()).data)[:16]
@@ -2781,29 +2673,18 @@ class OursSamba(Ours):
             self.info["harness_clock"] = "2026-11-18 harness input copies made before the clock (our arm)"
         self.k = 0
         self.losses = []
-        # samba-decode: the per-token ids, made before the clock
-        self.decode_ids = ([np.ascontiguousarray(self.ids[:, t]) for t in range(self.ids.shape[1])]
-                           if lane in SAMBA_DECODE_LANES else None)
-        if lane in ONE_CALL_DECODE:
+        # THE SAMBA DECODE ROW (2026-11-30): one public decode(ids) call for all L tokens from a zero state, on the
+        # resident session opened here before the clock (lane fix-d1-decode-sessions, 2026-11-08: parameters uploaded
+        # once; the state's host arrays stay zero, so load_state() is the per-round zero reset). The per-token step
+        # loop and the prior-wheel per-call step fallback are deleted with the per-token lane.
+        self.decode_session = None
+        if lane in SAMBA_DECODE_LANES:
             if self.operation != "model_default":
                 raise RuntimeError("REFUSED: decode lanes run the model_default operation only")
-            # the one-call decode row: one decode(ids) call for all L tokens (ONE_CALL_DECODE)
-            self.operation = "decode_n"
-            self.neural_ab_runtime["operation"] = "decode_n"
-        # lane fix-d1-decode-sessions (2026-11-08): the public resident
-        # session, opened before the clock as transformer/mamba decode do
-        # (parameters uploaded once). The state's host arrays stay zero
-        # (never synced), so load_state() is the per-round zero reset.
-        self.decode_session = None
-        if self.decode_ids is not None and hasattr(self.model, "decode_session"):
+            if not hasattr(self.model, "decode_session"):
+                raise RuntimeError("REFUSED: the decode row needs the public decode_session (not in this wheel)")
             self.decode_session = self.model.decode_session(
                 self.model.allocate_state(int(self.ids.shape[0]), int(self.ids.shape[1])))
-        elif self.decode_ids is not None:
-            # A PRIOR WHEEL (0.8.66, lane candidate-build): SambaStack has no decode_session there; the arm runs
-            # that version's public per-call step(ids_t, state), as its own board measured it.
-            self.info["call"] = "SambaStack.step(ids[:, t], allocate_state(B, L)) for t < L (no decode_session)"
-            if self.operation == "decode_n":
-                raise RuntimeError("REFUSED: decode_n needs the public decode_session (not in this wheel)")
 
     def call(self):
         np = self.np
@@ -2811,28 +2692,16 @@ class OursSamba(Ours):
             res = self.model.train_step(*self.pairs[self.k])
             self.losses.append(float(res["loss"]))
             self.k += 1
-        elif self.decode_ids is not None and self.decode_session is None:
-            state = self.model.allocate_state(int(self.ids.shape[0]), int(self.ids.shape[1]))
-            step = self.model.step
-            self.out = [step(t, state) for t in self.decode_ids]
-        elif self.decode_ids is not None:
+        elif self.decode_session is not None:
             self.decode_session.load_state()
-            if self.operation == "decode_n":
-                # D2: one native call decodes every token, (B, L, vocab) out.
-                self.out = self.decode_session.decode(self.ids)
-            else:
-                step = self.decode_session.step
-                self.out = [step(t) for t in self.decode_ids]
+            # one native call decodes every token, (B, L, vocab) out
+            self.out = self.decode_session.decode(self.ids)
         else:
             self.out = self.model.forward(self.ids)
         self.neural_ab_runtime["public_calls_completed"] += 1
 
     def _y(self):
-        if self.decode_ids is not None and self.operation == "decode_n":
-            return self.np.asarray(self.out)   # already (B, L, V)
-        if self.decode_ids is not None:        # after the clock: (B, V) per token -> (B, L, V)
-            return self.np.stack([self.np.asarray(y) for y in self.out], axis=1)
-        return self.np.asarray(self.out)
+        return self.np.asarray(self.out)       # (B, L, vocab) from forward or decode
 
     def outputs(self):
         if self.lane == "samba-train-step":
@@ -4061,39 +3930,8 @@ class TorchArm:
                                                    BLOCK_ROPE_THETA)
         layer.eval()
         self.host = [self._t(self.data["x"])]
-        if self.lane == "transformer-decode":
-            import inspect
-            from transformers import DynamicCache
-            try:
-                params = inspect.signature(layer.forward).parameters
-            except (TypeError, ValueError):
-                params = {}
-            cache_kw = ("past_key_value" if "past_key_value" in params and "past_key_values" not in params
-                        else "past_key_values")
-            try:
-                inspect.signature(DynamicCache).bind(config=cfg)
-                new_cache = lambda: DynamicCache(config=cfg)  # noqa: E731
-            except TypeError:
-                new_cache = DynamicCache
-
-            class Decode(torch.nn.Module):
-                def __init__(self):
-                    super().__init__()
-                    self.layer = layer
-
-                def forward(self, x):
-                    cache = new_cache()
-                    outs = []
-                    for t in range(L):
-                        outs.append(hf_layer_call(self.layer, x[:, t:t + 1, :], cos[:, t:t + 1],
-                                                  sin[:, t:t + 1], pos[:, t:t + 1], use_cache=True,
-                                                  cache_position=pos[0, t:t + 1], **{cache_kw: cache}))
-                    return torch.cat(outs, dim=1)
-
-            self.module = Decode()
-            self.info["twin"] = ("transformers %s LlamaDecoderLayer, one token per call over its "
-                                 "DynamicCache (%s=)" % (self.info["transformers_version"], cache_kw))
-            return
+        # 2026-11-30: the transformer-decode twin (transformers' DynamicCache, one token per call) is deleted with the
+        # per-token decode lane; the decode row is one decode(x) call and races ours alone.
 
         class Block(torch.nn.Module):
             def __init__(self):
@@ -5495,10 +5333,8 @@ class MambaSsmArm:
 
     def __init__(self, lane, shape, data, arm):
         if lane not in MAMBA_SSM_ARM_LANES:
-            raise RuntimeError("REFUSED: %s races the Mamba forward and decode lanes only (%s), not %s"
+            raise RuntimeError("REFUSED: %s races the Mamba forward lanes only (%s), not %s"
                                % (arm, ", ".join(MAMBA_SSM_ARM_LANES), lane))
-        self.decode = lane in MAMBA_SSM_DECODE_LANES
-        self._graph = None
         import numpy as np
         self.np, self.lane = np, lane
         setting = mamba_ssm_setting(arm)
@@ -5522,26 +5358,10 @@ class MambaSsmArm:
         d = _dims_of(lane, shape)
         block, readback, eps_back, fused, cfg, eps = mamba_ssm_block(
             torch, dev, model, corpus, d["d_model"], _weights(data), arm,
-            layer_idx=0 if self.decode else None)
+            layer_idx=None)
         block.eval()
         self.block = block
         self.host = [torch.from_numpy(np.ascontiguousarray(data["x"]))]
-        self.cache = self.params = None
-        if self.decode:
-            # Before the clock: the decode cache, allocated once (weights and cache resident, as ours'
-            # session). seqlen_offset > 0 routes every Block call, the first token's too, to the mixer's
-            # step from the zeroed state: a zero-state token-by-token decode, the work ours' decode does.
-            try:
-                from mamba_ssm.utils.generation import InferenceParams
-            except Exception as exc:  # noqa: BLE001
-                raise RuntimeError("REFUSED: %s: mamba_ssm.utils.generation.InferenceParams does not import "
-                                   "(%r)" % (arm, exc))
-            batch, length = int(data["x"].shape[0]), int(data["x"].shape[1])
-            self.length = length
-            self.params = InferenceParams(max_seqlen=length, max_batch_size=batch)
-            self.cache = block.allocate_inference_cache(batch, length, dtype=torch.float32)
-            self.params.key_value_memory_dict[0] = self.cache
-            self.params.seqlen_offset = 1
         self.info = dict(info)
         self.info.update(_mamba_ssm_info(torch, arm, setting))
         self.info.update({
@@ -5563,18 +5383,6 @@ class MambaSsmArm:
             "input_home": "host",
             "call": "mamba_ssm Block(%s).forward(x) on %s; h + residual; .cpu()"
                     % (MAMBA_SSM_MIXER[model].rsplit(".", 1)[1], dev)})
-        if self.decode:
-            self.info.update({
-                "decode_path": fused, "decode_cache": "InferenceParams(max_seqlen=L, max_batch_size=B), "
-                "key_value_memory_dict[0] = Block.allocate_inference_cache(B, L, float32), seqlen_offset 1",
-                "decode_graph": "the whole zero-state token loop captured once into a CUDA graph (HIP graph on "
-                                "ROCm) in the untimed warm-up, replayed per call (mamba_ssm's generation replays "
-                                "its decode step from a captured graph)",
-                "call": "per round: x copied into the captured input buffer; one graph replay of: cache states "
-                        "zeroed; for t < L: h, r = mamba_ssm Block(%s)(x[:, t:t+1], inference_params); h + r; "
-                        "torch.cat over t; .cpu() once" % MAMBA_SSM_MIXER[model].rsplit(".", 1)[1],
-                "operation_scope": "zero-state token-by-token decode of the whole input, one Block step per "
-                                   "token, graph-replayed"})
         # preflight-smoke (2026-10-14): the library class constructed (mamba_ssm.modules.block.Block), so the
         # preflight's real-implementation check reads it back
         self.record = {"__library__": "mamba-ssm", "seed": SEED, "__implementation__": type(block)}
@@ -5583,43 +5391,12 @@ class MambaSsmArm:
         sync()
 
     def call(self):
-        if self.decode:                          # the input copy happens inside the replay path, once
-            self._decode_replay()
-            return
         torch = self.torch
         x = self.host[0].to(self.dev)
         with torch.no_grad():
             h, r = self.block(x)
             out = h + r
         self.out = out.float().cpu().numpy()
-
-    def _decode_once(self, x):
-        torch = self.torch
-        for state in self.cache:              # the zero-state reset (ours' load_state)
-            state.zero_()
-        outs = []
-        for t in range(self.length):
-            h, r = self.block(x[:, t:t + 1, :], inference_params=self.params)
-            outs.append(h + r)
-        return torch.cat(outs, dim=1)
-
-    def _decode_replay(self):
-        torch = self.torch
-        with torch.no_grad():
-            if self._graph is None:              # the untimed warm-up round captures
-                self._static_x = self.host[0].to(self.dev)
-                side = torch.cuda.Stream()
-                side.wait_stream(torch.cuda.current_stream())
-                with torch.cuda.stream(side):
-                    for _ in range(2):
-                        self._decode_once(self._static_x)
-                torch.cuda.current_stream().wait_stream(side)
-                self._graph = torch.cuda.CUDAGraph()
-                with torch.cuda.graph(self._graph):
-                    self._static_out = self._decode_once(self._static_x)
-            self._static_x.copy_(self.host[0])
-            self._graph.replay()
-        self.out = self._static_out.float().cpu().numpy()
 
     def sync(self):
         self._sync()
@@ -5733,7 +5510,7 @@ def build_runner(lane, arm, shape, data, ab_config=None):
         raise ValueError("REFUSED: runtime.optimize requires program_optimize")
     supported = ("model_default", "transformer_configured_forward", "transformer_windowed_forward", "lm_chunked_head_v2",
                  "residual_dropout_forward_vjp", "mlp_inference_sessions", "samba_training_config", "mamba_forward_vjp",
-                 "program_eager", "program_optimize", "decode_n")
+                 "program_eager", "program_optimize")   # decode_n retired 2026-11-30: the decode rows are one call
     if operation not in supported:
         raise RuntimeError("REFUSED: no actual public workload implementation for neural A/B operation " + str(operation))
     if arm in OUR_ARMS:
@@ -5780,10 +5557,6 @@ def build_runner(lane, arm, shape, data, ab_config=None):
             raise RuntimeError("REFUSED: windowed operation requires transformer-forward and a positive configured window")
         if operation == "mamba_forward_vjp" and model not in ("mamba1", "mamba2", "mamba3"):
             raise RuntimeError("REFUSED: Mamba VJP operation requires a Mamba block")
-        if operation == "decode_n" and lane not in DECODE_LANES:
-            # Decode plan D2: the whole decode as one session.decode call (N
-            # tokens per native call), the A/B arm against one step per token.
-            raise RuntimeError("REFUSED: decode_n requires a decode lane")
         if model == "lm":
             return OursLM(lane, shape, data, ab_runtime=runtime)
         if model == "samba":
@@ -6069,12 +5842,9 @@ def _mean_nll(np, logits, targets):
 # Same fp32 forward tolerance used by the Mamba and transformer surface gates.
 # This checks saved benchmark output, never a timed opponent or a GPU rerun.
 FORWARD_REFERENCE_LANES = ("transformer-forward", "mamba1-forward", "mamba2-forward", "mamba3-forward",
-                           # zero-state decode token by token is the same sequence as one
-                           # fresh forward (tools/step_vs_full_check.py), so the decode rows
-                           # carry the same untimed host-reference check
-                           "transformer-decode", "mamba1-decode", "mamba2-decode",
-                           "mamba3-decode",
-                           # the one-call decode rows: the same sequence, one decode(x) call
+                           # zero-state decode of the whole input in one decode(x) call is the same sequence as one
+                           # fresh forward (tools/step_vs_full_check.py), so the decode rows carry the same untimed
+                           # host-reference check
                            "transformer-decode-n", "mamba1-decode-n", "mamba2-decode-n",
                            "mamba3-decode-n")
 FORWARD_REFERENCE_ATOL = 1e-6
