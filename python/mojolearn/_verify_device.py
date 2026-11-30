@@ -90,6 +90,10 @@ NON_COMPUTING = frozenset((
     # run forward and backward themselves and take device=. L40S smoke of 1a2b017793: these were refused
     # ("takes no device=") in lanes sequence-composed-*, generic-attrs-sequence and generic-pickle-sequence.
     "Conv3d", "ConvTranspose2d", "ConvTranspose3d", "Upsample", "AFNO2D",
+    # the resampling configurations of the hypothesis tests (smoke-fix-pharm, 2026-11-30): they hold
+    # n_resamples, batch and the seed, compute nothing; the test that reads them (mannwhitneyu, wilcoxon,
+    # ttest_ind) carries the side (lanes fn-stats-rank and fn-stats-ttest read NoDevice on them)
+    "PermutationMethod", "MonteCarloMethod",
 ))
 
 

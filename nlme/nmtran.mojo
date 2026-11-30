@@ -1647,6 +1647,11 @@ def _pk_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, line: 
         pk.name[tv] = lhs
         pk.line[tv] = line
         return
+    # an anonymous typical value (V = THETA(2)*EXP(ETA(2))) belongs to this parameter alone: it is used by it, as a
+    # named one is in `_product` (pk.used[base_sym]) and a MU's is above; without this the unused-symbol check of
+    # `_resolve` refused every parameter written with its THETA inline
+    if pk.name[tv] == "":
+        pk.used[tv] = True
     var s = _sym(pk, lhs, SY_PARAM, line)
     pk.tv[s] = tv
     pk.eta[s] = eta

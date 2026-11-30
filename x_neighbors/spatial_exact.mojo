@@ -237,7 +237,15 @@ def sp_exact_int(v: Float32, shift: Int) -> Int64:
     var parts = sp_f32_parts(v)
     if parts[0] == Int64(0):
         return Int64(0)
-    return parts[0] << Int64(parts[1] - shift)
+    var d = parts[1] - shift
+    if d >= 0:
+        return parts[0] << Int64(d)
+    # smoke-fix-pharm (2026-11-30): M carries trailing zero bits (1.0 is 2^23 * 2^-23), so e can sit below the
+    # shift while every SET bit is at or above it (the driver's E is the lowest set bit): shift right by the
+    # difference, exactly (the bits dropped are zeros; an arithmetic shift keeps the sign). The left shift by a
+    # negative count made every integer coordinate 0 (a 7 x 7 unit grid was refused as repeated points, L40S
+    # smoke of 1a2b017793).
+    return parts[0] >> Int64(-d)
 
 
 # ------------------------------------------------------------------ three dimensions (lane spatial-4, 2026-11-29)
