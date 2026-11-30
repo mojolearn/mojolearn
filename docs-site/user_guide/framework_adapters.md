@@ -90,18 +90,17 @@ from mojolearn.adapters import max as ml_max
 x = ml_max.to_array(x_buffer)       # a max.driver.Buffer or a MAX Tensor
 y = ml_max.to_array(y_buffer)
 
-model = mojolearn.Sequential(numeric_mode="identical").linear(1)
-model.compile(loss="mse", optimizer="sgd", lr=0.125)
-model.fit(x, y, epochs=1, batch_size=2)
+model = mojolearn.LinearRegression().fit(x, y)
 
-parameters = ml_max.to_buffer(model.params_)   # a max.driver.Buffer in host memory
+predictions = ml_max.to_buffer(model.predict(x))   # a max.driver.Buffer in host memory
 ```
 
 `to_array` does not copy a buffer in host memory; a buffer on a GPU is first copied to host memory by
 MAX (`Buffer.to(CPU())`). `to_buffer` returns a host buffer over the result's memory, without a copy;
 move it to a GPU with `Buffer.to(device)`. Both take contiguous float32, float64, float16, int8, int32,
 int64, uint8, uint16 and uint32 data and refuse other element types and strided layouts instead of
-converting them. The module needs MAX:
+converting them; `to_buffer` also refuses a read-only array, which MAX would copy. A read-only
+view from `to_array` is accepted by Mojolearn's calls, which only read their inputs. The module needs MAX:
 
 ```sh
 pip install max
