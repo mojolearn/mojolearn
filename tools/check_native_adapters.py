@@ -172,15 +172,18 @@ def main():
             checked("run_torch:" + name, lambda n=name, m=net, s=shape: whole_model(n, m, s))
 
         def refuses_unsupported():
-            class TopK(torch.nn.Module):
+            # ONNX Det (torch.det, opset 11+) is not lowered by the importer (autograd/import_lower.mojo _in_table).
+            # TopK was the unsupported op here until lane onnx-ops-2 (9873fb3229) made it importable.
+            class Det(torch.nn.Module):
                 def forward(self, x):
-                    return torch.topk(x, 2, dim=1).values
-            artifact = export_artifact("unsupported-topk", TopK(), torch.ones(4, 5, device=device))
+                    return torch.det(x)
+            square = torch.eye(3, device=device).repeat(2, 1, 1)
+            artifact = export_artifact("unsupported-det", Det(), square)
             try:
                 import_model(str(artifact))
             except Exception as error:
                 text = "%s: %s" % (type(error).__name__, error)
-                assert "UnsupportedModel" in text or "TopK" in text or "topk" in text, text
+                assert "UnsupportedModel" in text or "Det" in text, text
                 return
             raise AssertionError("an unsupported model compiled: something ran outside mojolearn")
         checked("run_torch:refuses_unsupported_model", refuses_unsupported)
