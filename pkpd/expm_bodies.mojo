@@ -352,18 +352,26 @@ def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst
     return PK_EXPM_OK
 
 
-def pk_expm_affine(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, u: FPtr, ub: Int, t: Float32,
-                   x0: FPtr, xb: Int, dst: FPtr, dbb: Int, mat: FPtr, mb: Int) -> Int:
+def pk_expm_affine[A_ROW_MAJOR: Bool = False](ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, u: FPtr,
+                                             ub: Int, t: Float32, x0: FPtr, xb: Int, dst: FPtr, dbb: Int, mat: FPtr,
+                                             mb: Int) -> Int:
     """dst = exp(t A) x0 + (integral_0^t exp(s A) ds) u: the exact solution at time t of dx/dt = A x + u with a
     constant input u (an infusion), from x0. One exponential of the augmented (n + 1) x (n + 1) matrix
     [[t A, t u], [0, 0]], whose last column carries the input integral (Van Loan 1978). `mat` holds (n+1)^2 scratch
-    words at mb (the augmented matrix and then its exponential). `dst` must not alias `x0`."""
+    words at mb (the augmented matrix and then its exponential). `dst` must not alias `x0`.
+    `A_ROW_MAJOR`: A's n x n words at ab are row-major (A[i, j] at i n + j: the caller's array, `expm_multiply`),
+    else column-major (the engine's propagator words). smoke2-pharm, 2026-11-30: expm_multiply passed its row-major
+    A to the column-major read and so returned exp(t A') x0 (test_pmx_numerics expm_multiply_grid_and_input: the
+    second state stayed 0); plain `expm` is right either way (exp(A')' = exp(A))."""
     var m = n + 1
     for j in range(m):
         for i in range(m):
             var v = Float32(0)
             if i < n and j < n:
-                v = pk_m(t, a[ab + i + j * n])
+                comptime if A_ROW_MAJOR:
+                    v = pk_m(t, a[ab + i * n + j])
+                else:
+                    v = pk_m(t, a[ab + i + j * n])
             elif i < n and j == n:
                 v = pk_m(t, u[ub + i])
             mat[mb + i + j * m] = v

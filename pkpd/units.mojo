@@ -19,11 +19,12 @@ def pk_expm_unit(a: FPtr, dst: FPtr, status: IPtr, ws: FPtr, piv: IPtr, n: Int, 
 @always_inline
 def pk_expm_affine_unit(a: FPtr, x0: FPtr, u: FPtr, times: FPtr, dst: FPtr, status: IPtr, ws: FPtr, piv: IPtr,
                         n: Int, m: Int, words: Int, unit: Int):
-    """Pair unit = (matrix b, time k), b = unit / m: dst[b, k] = exp(t_k A_b) x0_b + int_0^t_k exp(s A_b) ds u_b."""
+    """Pair unit = (matrix b, time k), b = unit / m: dst[b, k] = exp(t_k A_b) x0_b + int_0^t_k exp(s A_b) ds u_b (A_b the
+    caller's row-major words)."""
     var b = unit // m
     var k = unit % m
     var mat = unit * words + (words - (n + 1) * (n + 1))
-    status[unit] = Int32(pk_expm_affine(ws, unit * words, piv, unit * PK_MMAX, n, a, b * n * n, u, b * n, times[k],
+    status[unit] = Int32(pk_expm_affine[True](ws, unit * words, piv, unit * PK_MMAX, n, a, b * n * n, u, b * n, times[k],
                                         x0, b * n, dst, unit * n, ws, mat))
 
 
