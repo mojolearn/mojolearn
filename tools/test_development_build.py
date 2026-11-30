@@ -1332,6 +1332,7 @@ def wheel_key(repo, tmp_path, mode, stem, **release_env):
     independently of bincache.macos_merged_group."""
     env = dict({"MOJOLEARN_BINCACHE_DIR": str(tmp_path / "release/macos-bincache"),
                 "MOJOLEARN_PACKAGE_BYTE_LM": "1", "MOJOLEARN_COMPILE_JOBS": "1", "MOJOLEARN_BUILD_JOBS": "4",
+                "MOJOLEARN_APPLE_ACCELERATOR": "metal:1",
                 "MOJOLEARN_RELEASE_MODES": "identical", "MOJOLEARN_MERGED_BINDINGS": "1",
                 "MOJOLEARN_MERGED_KEY": "f" * 64, "MOJOLEARN_SLOT_TOKEN": "slot-token",
                 "MOJOLEARN_BINCACHE_SEED_DIRS": str(tmp_path / "mac")}, **release_env)
@@ -1339,6 +1340,7 @@ def wheel_key(repo, tmp_path, mode, stem, **release_env):
         kind, output = "host", f"python/mojolearn/host/{stem}.so"
         env.pop("MOJOLEARN_GPU_ARCHS", None)
         env.pop("MOJOLEARN_HOST_OUTDIR", None)
+        env.pop("MOJOLEARN_APPLE_ACCELERATOR", None)
         env.update(MOJOLEARN_NUMERIC_MODE="identical", MOJOLEARN_TARGET_COLUMN="cpu")
     else:
         kind, output = "gpu", f"python/mojolearn/{mode}/{stem}.so"
@@ -1356,6 +1358,9 @@ def test_default_layout_is_the_release_compile_on_macos_only():
 def test_release_environment_takes_the_release_compile_settings_and_refuses_another_job_count():
     env = dev.release_environment("identical", {}, "darwin")
     assert (env["MOJOLEARN_COMPILE_JOBS"], env["MOJOLEARN_PACKAGE_BYTE_LM"]) == ("1", "1")
+    assert env["MOJOLEARN_APPLE_ACCELERATOR"] == "metal:1"
+    with pytest.raises(dev.BuildError, match="MOJOLEARN_APPLE_ACCELERATOR=apple-m4 would key another compile"):
+        dev.release_environment("identical", {"MOJOLEARN_APPLE_ACCELERATOR": "apple-m4"}, "darwin")
     assert dev.release_environment("identical", {"MOJOLEARN_COMPILE_JOBS": "1"}, "darwin")
     with pytest.raises(dev.BuildError, match="MOJOLEARN_COMPILE_JOBS=4 would key another compile"):
         dev.release_environment("identical", {"MOJOLEARN_COMPILE_JOBS": "4"}, "darwin")

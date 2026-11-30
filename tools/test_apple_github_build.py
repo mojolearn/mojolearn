@@ -40,6 +40,30 @@ class Labels(unittest.TestCase):
                 self.assertNotIn("inputs.map_url", str(step.get("run", "")))
 
 
+class Accelerator(unittest.TestCase):
+    """Mojo 1.2 does not detect the hosted VM's GPU (run 46465204135): the default-class files name their
+    accelerator, the laptop's value, and the pack can run the AIR contract gate."""
+
+    def test_runner_environment_names_the_laptops_accelerator(self):
+        import bincache
+        with tempfile.TemporaryDirectory() as td:
+            env = agb.build_env(Path(td), ["identical"], ROOT)
+        self.assertEqual(env["MOJOLEARN_APPLE_ACCELERATOR"],
+                         bincache.MACOS_RELEASE_COMPILE_ENV["MOJOLEARN_APPLE_ACCELERATOR"])
+        self.assertEqual(env["MOJOLEARN_APPLE_ACCELERATOR"], "metal:1")
+        _kind, _out, gpu = bincache.macos_merged_group(env, "identical", "_mojolearn_native")
+        self.assertEqual(gpu["MOJOLEARN_APPLE_ACCELERATOR"], "metal:1")
+        _kind, _out, host = bincache.macos_merged_group(env, "host", "_mojolearn_native_host")
+        self.assertNotIn("MOJOLEARN_APPLE_ACCELERATOR", host)
+
+    def test_pack_installs_llvm_dis_before_the_gates(self):
+        wf = yaml.safe_load(WF.read_text())
+        names = [s.get("name", "") for s in wf["jobs"]["pack"]["steps"]]
+        self.assertLess(names.index("llvm-dis for the AIR contract gate"), names.index("Place every group, pack, gate"))
+        air = (ROOT / "packaging" / "macos" / "air_contract.py").read_text()
+        self.assertIn('"/opt/homebrew/opt/llvm/bin/llvm-dis"', air)
+
+
 class Plan(unittest.TestCase):
     def test_rows_cover_the_darwin_plan(self):
         import merged_bindings

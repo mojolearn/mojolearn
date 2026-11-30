@@ -91,9 +91,9 @@ on:
         required: false
         default: "4"
       apple_accel:
-        description: "suite apple-parse: --target-accelerator of a default-class file (apple-m1 .. apple-m5)"
+        description: "suite apple-parse: --target-accelerator of a default-class file (metal:1 is the release line; apple-m1 .. apple-m5)"
         required: false
-        default: "apple-m2"
+        default: "metal:1"
 
 run-name: "native-checks ${{ inputs.ref }} ${{ inputs.suite || 'all' }} ${{ inputs.column }} ${{ inputs.filter }}"
 
@@ -299,7 +299,7 @@ jobs:
           STEM: ${{ matrix.stem }}
           KEY: ${{ matrix.key }}
           MEMBERS: ${{ matrix.members }}
-          APPLE_ACCEL: ${{ inputs.apple_accel || 'apple-m2' }}
+          APPLE_ACCEL: ${{ inputs.apple_accel || 'metal:1' }}
         run: bash .wf/tools/ops/native_checks_steps.sh parse-group
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

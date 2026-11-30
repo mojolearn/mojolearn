@@ -29,6 +29,16 @@
 #           The byte LM's -D MOJOLEARN_COLUMN_APPLE is what TARGET_COLUMN
 #           detects on a Metal target (checks/kernel_matrix.mojo), so it joins
 #           the default file unchanged.
+#           MOJOLEARN_APPLE_ACCELERATOR (one accelerator name, e.g. metal:1)
+#           names the accelerator of the DEFAULT-class files: they compile
+#           with --target-accelerator <it> instead of the builder's own GPU.
+#           Unset (or empty), nothing changes: no flag. The release build sets
+#           it (tools/bincache.py MACOS_RELEASE_COMPILE_ENV) on the laptop and
+#           on GitHub's hosted macOS runners alike, because Mojo 1.2 cannot
+#           read the hosted VM's paravirtual GPU ("target 'unknown' is not
+#           supported by this build", run 46465204135). It is read below on a
+#           non-comment line, so it is a key field of every Darwin merged
+#           build (bincache keyed_env). metal1 and host files ignore it.
 #   Linux   --target-cpu ${MOJOLEARN_LINUX_CPU:-x86-64-v3} and the matching
 #           --target-features (MOJOLEARN_LINUX_CPU_FEATURES) on x86_64, and ONE
 #           explicit --target-accelerator from MOJOLEARN_GPU_ARCHS (required:
@@ -128,7 +138,13 @@ if [ "$plat" = darwin ]; then
     sdk=$(xcrun --sdk macosx --show-sdk-version)
     link_flags="-Xlinker -platform_version -Xlinker macos -Xlinker $MACOS_FLOOR -Xlinker $sdk"
     base_flags="--target-cpu apple-m1"
+    apple_accel=${MOJOLEARN_APPLE_ACCELERATOR:-}
+    case "$apple_accel" in
+        *[!A-Za-z0-9:_.-]*) echo "merged_build: MOJOLEARN_APPLE_ACCELERATOR='$apple_accel': ONE accelerator name (e.g. metal:1)" >&2; exit 2 ;;
+    esac
 else
+    [ -z "${MOJOLEARN_APPLE_ACCELERATOR:-}" ] || { echo "merged_build: a Linux build takes no MOJOLEARN_APPLE_ACCELERATOR (it names the Apple default-class accelerator)" >&2; exit 2; }
+    apple_accel=""
     # THE FEATURES ARE PINNED WITH THE CPU (2026-11-13, lane bincache-define-host-leg).
     # `mojo build --help`: --target-features "Defaults to the host features",
     # independently of --target-cpu. With only the CPU pinned, the same key
@@ -194,7 +210,8 @@ while read -r stem cls members; do
     [ -z "$only" ] || [ "$stem" = "$only" ] || continue
     class_flags=""
     case "$cls" in
-        default|host) ;;
+        default) [ "$kind" = host ] || [ -z "$apple_accel" ] || class_flags="--target-accelerator $apple_accel" ;;
+        host) ;;
         metal1) class_flags="--target-accelerator metal:1" ;;
         *) echo "merged_build: unknown flags class '$cls' for $stem" >&2; exit 2 ;;
     esac
@@ -205,7 +222,7 @@ while read -r stem cls members; do
     fi
     "$PY" tools/merged_bindings.py root --stem "$stem" --members "$members" --out "$root" < /dev/null
     count=$(printf '%s' "$members" | tr ',' '\n' | grep -c .)
-    echo "== $dir/$stem.so: $count members ($cls flags)"
+    echo "== $dir/$stem.so: $count members ($cls flags${class_flags:+: $class_flags})"
     if [ "$layout" = development ]; then
         # development_build.py fingerprints this exact installed compiler.
         # An activated environment or a task named "mojo" must not replace it.
