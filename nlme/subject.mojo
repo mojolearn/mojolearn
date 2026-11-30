@@ -78,22 +78,21 @@ struct Indiv[K: Int](Copyable, Movable):
     ZW = K + MC + MQ columns: the outer prediction parameters then the etas) and
     the mixed second derivative d2P_k / d eta_{e_k} dz (row k). Lane
     nlme-gpu-frame-1: the two K x ZW tables live in the thread's workspace
-    (nlme/pk.mojo `NlmeArenaLayout` IND), entry i at dp[i st] / d2p[i st]
-    (`dpv`, `d2pv`)."""
+    (nlme/pk.mojo `NlmeArenaLayout` IND): dP/dz entry i at jet word o + i,
+    d2P entry i at o + K ZW + i (`dpv`, `d2pv`; an offset, no pointer field)."""
     comptime ZW = Self.K + MC + MQ
     var pv: Vec8
-    var dp: JetWords
-    var d2p: JetWords
-    var st: Int
+    var ar: NlmeArena
+    var o: Int
     var ok: Bool
 
     @always_inline
     def dpv(self, i: Int) -> Float32:
-        return self.dp[i * self.st]
+        return self.ar.jw()[(self.o + i) * self.ar.js]
 
     @always_inline
     def d2pv(self, i: Int) -> Float32:
-        return self.d2p[i * self.st]
+        return self.ar.jw()[(self.o + Self.K * Self.ZW + i) * self.ar.js]
 
 
 @always_inline
@@ -103,12 +102,13 @@ def individual[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, ar: Nlm
     comptime ZW = K + MC + MQ
     comptime ZF = K + MC
     var st = ar.js
-    var base = ar.jw + (NlmeArenaLayout[K].IND + slot * NlmeArenaLayout[K].IND_WORDS) * st
+    var o = NlmeArenaLayout[K].IND + slot * NlmeArenaLayout[K].IND_WORDS
+    var base = ar.jw() + o * st
     for i in range(2 * K * ZW):
         base[i * st] = Float32(0.0)
-    var ind = Indiv[K](Vec8(0.0), base, base + K * ZW * st, st, par.ok)
-    var dp = ind.dp
-    var d2p = ind.d2p
+    var ind = Indiv[K](Vec8(0.0), ar, o, par.ok)
+    var dp = base
+    var d2p = base + K * ZW * st
     for k in range(s.k):
         var e = Int(s.eta_of[k])
         var kind = Int(s.eta_kind[k])
@@ -268,7 +268,7 @@ def inner_eval[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF,
     """l(eta), dl/deta and M at eta, from first-order jets. `interaction`:
     V at f(eta) (FOCEI); else V at the stored f(0) (FOCE). Its dosing run uses region 0 of the thread's workspace."""
     var dst = Inner(Vec8(0.0), mat5_zero(), Float32(0.0), True)
-    _inner_eval_called(s, par, eta, rf, ri, r0, r1, scratch, interaction, ar.ew, ar.jw, ar.js, dst)
+    _inner_eval_called(s, par, eta, rf, ri, r0, r1, scratch, interaction, ar.ew(), ar.jw(), ar.js, dst)
     return dst^
 
 
@@ -925,7 +925,7 @@ def _laplace_trace[K: Int, //](s: Spec[K], par: SubjectParams[K], ind: Indiv[K],
     # S a2 (K x q, row stride MQ), Q and Y (K x K, row stride K: at width MK the 5 x 5 layout of Mat5); lane
     # nlme-gpu-frame-1: in the thread's workspace (nlme/pk.mojo `NlmeArenaLayout` TRACE), zero-filled as the arrays
     # they were (Q and Y are read over all K x K entries)
-    var sa = ar.ew + NlmeArenaLayout[K].TRACE
+    var sa = ar.ew() + NlmeArenaLayout[K].TRACE
     var qm = sa + K * MQ
     var ym = qm + K * K
     for i in range(NlmeArenaLayout[K].TRACE_WORDS):

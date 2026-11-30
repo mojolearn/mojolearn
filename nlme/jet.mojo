@@ -131,12 +131,33 @@ comptime JetWords = MutPointer[Float32, MutAnyOrigin]
 # one coalesced transaction, as the hardware interleaves local memory), on the host js = 1 (a task's words
 # contiguous). Third-order ops use the first three jets of `jw` (operand a, operand b, result): fixed slots reused
 # by every op, so no op site keeps memory of its own. Register-passable (x_neighbors/graph_par.mojo `GA`'s form): it
-# crosses a call as its three words, never through a reference (the RULE beside `_jadd_called`).
-@fieldwise_init
+# crosses a call as its three words, never through a reference (the RULE beside `_jadd_called`). Its pointer fields
+# are untracked-origin pointers (a struct field cannot expose AnyOrigin: box compile of 2408c481ee; GA's FPU form),
+# handed out as the family's any-origin JetWords by `ew()` / `jw()`; no other nlme struct holds a workspace pointer
+# (they keep Int word offsets and read through their NlmeArena).
+comptime ArenaWords = MutPointer[Float32, MutUntrackedOrigin]
+
+
 struct NlmeArena(TrivialRegisterPassable):
-    var ew: JetWords
-    var jw: JetWords
+    var ew_p: ArenaWords
+    var jw_p: ArenaWords
     var js: Int
+
+    @always_inline
+    def __init__(out self, ew: JetWords, jw: JetWords, js: Int):
+        self.ew_p = ew.unsafe_origin_cast[MutUntrackedOrigin]()
+        self.jw_p = jw.unsafe_origin_cast[MutUntrackedOrigin]()
+        self.js = js
+
+    @always_inline
+    def ew(self) -> JetWords:
+        """The engine words of this thread (contiguous)."""
+        return self.ew_p.unsafe_origin_cast[MutAnyOrigin]()
+
+    @always_inline
+    def jw(self) -> JetWords:
+        """The jet words of this thread (word k at jw()[k js])."""
+        return self.jw_p.unsafe_origin_cast[MutAnyOrigin]()
 
 
 @always_inline
@@ -202,9 +223,9 @@ def _third[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: F
     comptime W = JetN[K, T].WORDS
     comptime assert W <= JetSlots[K].W, "a third-order jet wider than the workspace's op slots"
     var st = ar.js
-    var pa = ar.jw
-    var pb = ar.jw + W * st
-    var pr = ar.jw + 2 * W * st
+    var pa = ar.jw()
+    var pb = pa + W * st
+    var pr = pa + 2 * W * st
     jet_store_words[K, T](a, pa, st)
     comptime if OP == _OP_JADD or OP == _OP_JSUB or OP == _OP_JMUL:
         jet_store_words[K, T](b, pb, st)

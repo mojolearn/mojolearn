@@ -289,7 +289,7 @@ def pk_modes_into[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DTy
     # the same body as before (nlme/jet.mojo module note: same bits). Lane nlme-bits-1: the modes cross the call as
     # raw words (nlme/jet.mojo RULE beside `_jadd_called`), the workspace as its three words.
     comptime if T > 1:
-        return _pk_modes_called[S, K, T](model, depot, pv, pa, pl, ar.ew, ar.jw, ar.js)
+        return _pk_modes_called[S, K, T](model, depot, pv, pa, pl, ar.ew(), ar.jw(), ar.js)
     else:
         return _pk_modes_body[S, K, T](model, depot, pv, pa, pl, ar)
 
@@ -553,7 +553,7 @@ struct PkModal[K: Int, T: Int, S: Bool](PkModalState):
 
     @always_inline
     def _p(self, which: Int, i: Int) -> JetWords:
-        return self.ar.jw + (self.jb + (which * Self.NM + i) * Self.W) * self.ar.js
+        return self.ar.jw() + (self.jb + (which * Self.NM + i) * Self.W) * self.ar.js
 
     @always_inline
     def _ld(self, which: Int, i: Int) -> JetN[Self.K, Self.T]:
@@ -709,8 +709,8 @@ struct SubjectDose[K: Int, T: Int, S: Bool](Movable):
     var opt: PkOptions
     var r_stop: Int
     var status: Int
-    var ws: FPtr     # the engine's workspace words (NLME_ENGINE_WORDS) in the thread's workspace
-    var dm: FPtr     # the dose modifiers (4 NLME_DOSE_N words), after them
+    var eo: Int      # the first of this run's engine words (NLME_ENGINE_WORDS, then the 4 NLME_DOSE_N dose
+                     # modifiers) in the workspace's engine words `st.ar.ew()` (an offset: no pointer field)
     # the 4-byte words last, so no padding sits between fields (nlme/jet.mojo NO IMPLICIT PADDING note)
     var iv: Array[Int32, 1]
     var t_prev: Float32
@@ -737,7 +737,8 @@ struct SubjectDose[K: Int, T: Int, S: Bool](Movable):
         self.opt = opt^
         var jb = NlmeArenaLayout[Self.K].SLOTS + region * PkModal[Self.K, Self.T, Self.S].JETS
         self.st = PkModal[Self.K, Self.T, Self.S](model, pv, ar, jb)
-        var ws = ar.ew + region * NlmeArenaLayout[Self.K].EDOSE
+        var eo = region * NlmeArenaLayout[Self.K].EDOSE
+        var ws = ar.ew() + eo
         var dm = ws + NLME_ENGINE_WORDS
         # the dose modifiers: F = 1, ALAG = 0 (the catalogue has neither); R and D are never read (RATE -1 and -2
         # are refused at admission)
@@ -746,8 +747,7 @@ struct SubjectDose[K: Int, T: Int, S: Bool](Movable):
         for c in range(n):
             dm[c] = Float32(1.0)
             ws[rb + c] = Float32(0.0)
-        self.ws = ws
-        self.dm = dm
+        self.eo = eo
         self.iv = Array[Int32, 1](fill=Int32(0))
         self.r_stop = stop
         self.status = PK_OK
@@ -767,7 +767,8 @@ struct SubjectDose[K: Int, T: Int, S: Bool](Movable):
         self.st.scale_first(fj, aj, a_v, alag_k >= 0)
         if alag_k >= 0:
             var n = NLME_DOSE_N if self.st.oral else 1
-            self.dm[n] = a_v
+            var dmp = self.st.ar.ew() + self.eo + NLME_ENGINE_WORDS
+            dmp[n] = a_v
 
     @always_inline
     def jet(self) -> JetN[Self.K, Self.T]:
@@ -794,8 +795,8 @@ struct SubjectDose[K: Int, T: Int, S: Bool](Movable):
             return
         # lane nlme-gpu-frame-1: the engine's words are this run's region of the thread's workspace (a typed pointer
         # from the backend's buffer, never an integer address); `iv` (one word) stays this value's own
-        var wsp = self.ws
-        var dmp = self.dm
+        var wsp = self.st.ar.ew() + self.eo
+        var dmp = wsp + NLME_ENGINE_WORDS
         var ivp = self.iv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var d = pk_record_read[RF_STRIDE, RI_STRIDE](rf, ri, r)
         var s = pk_record_before[PK_METHOD_MODAL, PkModal[Self.K, Self.T, Self.S], RF_STRIDE, RI_STRIDE, False](
