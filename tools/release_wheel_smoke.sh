@@ -375,12 +375,12 @@ QUALIFY_SHA=$(shasum -a 256 "$QUALIFY" | cut -d' ' -f1)
 # own checkers, as one tarball.
 if [ "$ADAPTERS" = 1 ]; then
     [ -z "$FROM_INDEX" ] || die "--adapters smokes a local wheel; it is refused with --from-index"
-    [ -z "$ADAPTER_INSTALL" ] || printf '%s' "$ADAPTER_INSTALL" | grep -Eq '^(torch|anndata|medimage)(,(torch|anndata|medimage)){0,2}$' \
-        || die "--adapter-install must be a comma list of torch, anndata and medimage"
+    [ -z "$ADAPTER_INSTALL" ] || printf '%s' "$ADAPTER_INSTALL" | grep -Eq '^(torch|anndata|medimage|max)(,(torch|anndata|medimage|max)){0,3}$' \
+        || die "--adapter-install must be a comma list of torch, anndata, medimage and max"
     ADAPTER_BUNDLE="$TMPD/adapter-smoke.tgz"
     tar czf "$ADAPTER_BUNDLE" -C "$ROOT" tools/adapter_wheel_smoke.py tools/check_native_adapters.py \
         tools/check_anndata_adapter.py tools/check_mudata_adapter.py \
-        tools/check_medimage_adapter.py \
+        tools/check_medimage_adapter.py tools/check_max_adapter.py pixi.toml \
         || die "could not pack the adapter smoke tools"
     ADAPTER_BUNDLE_SHA=$(shasum -a 256 "$ADAPTER_BUNDLE" | cut -d' ' -f1)
     FETCH_EXTRA="$FETCH_EXTRA adapters adapter_smoke.log adapter_smoke.exit adapter_venv.log"
