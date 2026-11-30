@@ -86,7 +86,10 @@ def test_fit_transform_is_the_latent_mean():
 @needs_binding
 @pytest.mark.parametrize("kwargs, words", [
     (dict(dispersion="per-cell"), "dispersion must be one of"),
-    (dict(gene_likelihood="normal"), "gene_likelihood must be one of"),
+    # api-gaps-sc (0eeefdb67d): scvi-tools' 'normal' likelihood is refused by name; any other unknown name keeps
+    # the generic refusal
+    (dict(gene_likelihood="normal"), "gene_likelihood='normal' .* is not supported"),
+    (dict(gene_likelihood="gamma"), "gene_likelihood must be one of"),
     (dict(n_hidden=0), "n_hidden must be >= 1"),
     (dict(train_size=1.0, early_stopping=True), "leave cells for validation"),
     (dict(dropout_rate=1.0), "dropout_rate must be in [0, 1)"),
