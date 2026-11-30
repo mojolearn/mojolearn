@@ -213,6 +213,7 @@ def gen_survival(np, D, small):
         out[name + "_time"] = np.minimum(T, Cn).astype(np.float64)
         out[name + "_event"] = (T <= Cn)
         out[name + "_risk"] = lp
+        out[name + "_neg_risk"] = -lp       # lifelines: a higher score is a longer survival
     tt = out["test_time"][out["test_event"]]
     out["times"] = np.quantile(tt, np.linspace(0.1, 0.8, 20))
     # the true survival probability S(t | x) = exp(-t^1.5 exp(lp)) of every test subject at every time
@@ -311,7 +312,8 @@ def gen_fft(np, D, small):
 
     def cplx(shape):
         return (rng.standard_normal(shape) + 1j * rng.standard_normal(shape)).astype(np.complex64)
-    return {"c1": cplx((rows, n)), "cp": cplx((rows, prime)), "r1": rng.standard_normal((rows, n)).astype(np.float32),
+    c1 = cplx((rows, n))
+    return {"c1": c1, "c1h": np.ascontiguousarray(c1[:, :n // 2 + 1]), "cp": cplx((rows, prime)), "r1": rng.standard_normal((rows, n)).astype(np.float32),
             "c2": cplx((b2, s2, s2)), "c3": cplx((s3, s3, s3)), "r3": rng.standard_normal((s3, s3, s3)).astype(np.float32)}
 
 
@@ -407,10 +409,15 @@ def gen_tab(np, D, small):
 def gen_scorecard(np, D, small):
     """The cls block's first `SCORECARD_COLS` columns and its binary target (y > 0.5): a credit-scoring table."""
     k = min(SCORECARD_COLS, D["X"].shape[1])
-    return {"X": np.ascontiguousarray(D["X"][:, :k], dtype=np.float32),
-            "y": (np.asarray(D["y"]) > 0.5).astype(np.int32),
-            "Xq": np.ascontiguousarray(D["Xq"][:, :k], dtype=np.float32),
-            "yq": (np.asarray(D["yq"]) > 0.5).astype(np.int32)}
+    X = np.ascontiguousarray(D["X"][:, :k], dtype=np.float32)
+    y = (np.asarray(D["y"]) > 0.5).astype(np.int32)
+    s = np.ascontiguousarray(X[:, 0])
+    # column 0 alone (the score of the KS lanes, the variable of the PSI lane) and its positives / negatives,
+    # contiguous and built here, before any clock
+    return {"X": X, "y": y, "Xq": np.ascontiguousarray(D["Xq"][:, :k], dtype=np.float32),
+            "yq": (np.asarray(D["yq"]) > 0.5).astype(np.int32), "s0": s,
+            "sq0": np.ascontiguousarray(D["Xq"][:, 0], dtype=np.float32),
+            "s0_pos": np.ascontiguousarray(s[y == 1]), "s0_neg": np.ascontiguousarray(s[y == 0])}
 
 
 def gen_graph(np, D, small):
@@ -1026,7 +1033,7 @@ _lane("csi", "prep", "characteristic_stability_index", gen_scorecard, lambda fn,
       "finite fraction of the per-feature indexes", _XP, params=dict(bins=10, strategy="quantile", eps=1e-4, **_GPU),
       out=lambda np, r, X, P, p: flat(np, r), block="cls", datasets=TAB)
 _lane("psi", "prep", "population_stability_index", gen_scorecard,
-      lambda fn, X, P, p: fn(X["X"][:, 0], X["Xq"][:, 0], **p), lambda np, X, o, p: finite_summary(np, o),
+      lambda fn, X, P, p: fn(X["s0"], X["sq0"], **p), lambda np, X, o, p: finite_summary(np, o),
       "population_stability_index(column 0 of the fit rows, of the held-out rows)", "finite fraction", _XP,
       params=dict(bins=10, strategy="quantile", eps=1e-4, **_GPU), out=lambda np, r, X, P, p: flat(np, r),
       block="cls", datasets=TAB)
@@ -1042,17 +1049,16 @@ def _q_ks(np, X, o, p):
 
 
 def _ks_samples(np, X):
-    s = X["X"][:, 0]
-    return s[X["y"] == 1], s[X["y"] == 0]
+    return X["s0_pos"], X["s0_neg"]
 
 
-_lane("ks-2samp", "prep", "ks_2samp", gen_scorecard, lambda fn, X, P, p: fn(*_ks_samples(None, X), **p),
+_lane("ks-2samp", "prep", "ks_2samp", gen_scorecard, lambda fn, X, P, p: fn(X["s0_pos"], X["s0_neg"], **p),
       _q_ks, "ks_2samp(column 0 of the positives, of the negatives; fit rows)",
       "relative error of D vs the NumPy two-sample KS statistic", _XP,
       params=dict(alternative="two-sided", method="asymp", axis=0, nan_policy="propagate", **_GPU),
       out=lambda np, r, X, P, p: {"out.statistic": np.asarray([float(r[0])]), "out.pvalue": np.asarray([float(r[1])])},
       block="cls", datasets=TAB, peer="scipy.stats.ks_2samp")
-_lane("scorecard-ks", "prep", "scorecard_ks", gen_scorecard, lambda fn, X, P, p: fn(X["y"], X["X"][:, 0], **p),
+_lane("scorecard-ks", "prep", "scorecard_ks", gen_scorecard, lambda fn, X, P, p: fn(X["y"], X["s0"], **p),
       lambda np, X, o, p: finite_summary(np, o), "scorecard_ks(y, column 0 as the score; fit rows)",
       "finite fraction", _XP, params=dict(_GPU), out=lambda np, r, X, P, p: flat(np, r), block="cls", datasets=TAB)
 _lane("logistic-inference", "prep", "logistic_inference", gen_scorecard,
@@ -1410,7 +1416,7 @@ def _q_cindex(np, X, o, p):
 
 
 _lane("concordance-index", "survival", "concordance_index", gen_survival,
-      lambda fn, X, P, p: fn(X["test_time"], -X["test_risk"], X["test_event"], **p), _q_cindex,
+      lambda fn, X, P, p: fn(X["test_time"], X["test_neg_risk"], X["test_event"], **p), _q_cindex,
       "concordance_index(200,000 subjects; scores = -true risk)", "Harrell's C of the true model (about 0.7)", _SURV,
       params=dict(_GPU), out=lambda np, r, X, P, p: flat(np, r), peer="lifelines.utils.concordance_index")
 _lane("concordance-index-censored", "survival", "concordance_index_censored", gen_survival,
@@ -1582,9 +1588,7 @@ _lane("expm-multiply", "pmx", "pharmacometrics.expm_multiply", gen_expm,
 
 # ---- FFT ---------------------------------------------------------------------------------------------------------------
 def _fft_input(X, key):
-    """The array a transform lane is handed; irfft takes the first n // 2 + 1 columns of the complex rows."""
-    if key == "c1h":
-        return X["c1"][..., :X["c1"].shape[-1] // 2 + 1]
+    """The array a transform lane is handed (built before the clock, contiguous)."""
     return X[key]
 
 
