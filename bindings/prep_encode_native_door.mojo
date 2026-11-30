@@ -27,7 +27,7 @@ from bindings.classical_arrays_door import classical_address, classical_typed, c
 from bindings.scaler_native_door import _ptr, _input
 from bindings.scaler_lifecycle_native_door import _entries, scaler_entries
 from bindings.prep_owner_route_unpack import (
-    prep_route_context, prep_route_caps, prep_route_vendor_used)
+    prep_route_context, prep_route_caps, prep_route_vendor_used, prep_context_numeric_mode_used)
 from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_records, xprep_caps
 from bindings.prep_encode_prog_run import (
@@ -3029,6 +3029,12 @@ def _encode_dispatch(model: PythonObject, kind: String, operation: String, args:
         else:
             raise Error("TypeError: the native encode owner does not invert this class")
         _ = values^
+    elif operation == "numeric_mode_used":
+        # `numeric_mode_used()` (lane mode-readback-2): the tier word of the
+        # x_prep image of this estimator's route (`context` is the route's
+        # context the door already resolved), the image `vendor_used` reads.
+        # Tested after every older operation: none of them pays it.
+        result = prep_context_numeric_mode_used(model, context, context["prep_builtins"].str)
     else:
         raise Error("unknown native encode prep operation")
     return result

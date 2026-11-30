@@ -33,6 +33,7 @@ from bindings.classical_labels_door import (
 from bindings.admitted_input_unpack import admitted_array, admitted_vector, admit_c_view, admitted_dtype
 from bindings.scaler_lifecycle_native_door import scaler_entries
 from bindings.prep_entry_cache_unpack import prep_entry_word
+from bindings.prep_owner_route_unpack import prep_context_numeric_mode_used
 from bindings.x_prep_native_owner_door import xprep_values, xprep_address
 from bindings.prep_encode_native_door import (
     EncProg, NONE, enc_caps, _take1, _word, _iword, _fit_category_words, _default_mode, _truth)
@@ -1643,4 +1644,10 @@ def prep_labels_call(model: PythonObject, kind: String, op: Int, operation: Stri
             return _mlb_transform(model, args[0], context)
         if op == PREP_OPN_INVERSE_TRANSFORM:
             return _mlb_inverse(model, args[0], context)
+    if operation == "numeric_mode_used":
+        # `numeric_mode_used()` (lane mode-readback-2): the tier word of the
+        # x_prep image of this estimator's route (`context` is the route's
+        # context the owner door resolved), the image `vendor_used` reads.
+        # Reached only after every data operation returned above.
+        return prep_context_numeric_mode_used(model, context, context["prep_builtins"].str)
     raise Error("TypeError: the native label owner does not serve " + operation)

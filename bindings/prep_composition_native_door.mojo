@@ -14,7 +14,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.prep_owner_native_door import _owner_kind, prep_owner_python_error
-from bindings.prep_owner_route_unpack import prep_route_context, prep_route_vendor_used
+from bindings.prep_owner_route_unpack import prep_route_context, prep_route_vendor_used, prep_route_numeric_mode_used
 from bindings.prep_iterimp_native_door import prep_iterimp_call
 from bindings.prep_select_native_door import prep_rfe_call
 from bindings.prep_rank_logreg_door import prep_rank_logreg_call
@@ -38,11 +38,16 @@ def prep_composition_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
         classical_connect_numpy(context)
         var result = PythonObject(None)
         if kind == "iterative_imputer":
-            if op < 0 and operation == "vendor_used":
+            if op < 0:
                 # the image of this estimator's device route, read back (a
                 # name outside the operation table: one integer test on a
-                # data operation)
-                return prep_route_vendor_used(model, context).steal_data()
+                # data operation). `numeric_mode_used` (lane mode-readback-2)
+                # is tested only here, after `vendor_used`: no table
+                # operation pays it.
+                if operation == "vendor_used":
+                    return prep_route_vendor_used(model, context).steal_data()
+                if operation == "numeric_mode_used":
+                    return prep_route_numeric_mode_used(model, context).steal_data()
             # The connected context of this estimator's device route (one
             # record read and one pointer compare; resolved once per
             # estimator). Every program of the operation, the initial
@@ -58,13 +63,17 @@ def prep_composition_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
                 composition_after_fit(model, args[0], run)
             return parallel_public_result(result, operation, PythonObject(None), run).steal_data()
         elif kind == "rfe":
-            if op < 0 and operation == "vendor_used":
+            if op < 0:
                 # the image of this estimator's device route, read back, as for
                 # the iterative imputer above. w3-fix-12 (2026-11-25): RFE's
                 # vendor_used (w3-fix-11 ec19b09241) reached composition_before,
                 # whose args[0] on the empty tuple raised "tuple index out of
                 # range" (gate 9 row 1, arm coverage-gate-x_prep-store-cpu).
-                return prep_route_vendor_used(model, context).steal_data()
+                # `numeric_mode_used` (lane mode-readback-2) after it.
+                if operation == "vendor_used":
+                    return prep_route_vendor_used(model, context).steal_data()
+                if operation == "numeric_mode_used":
+                    return prep_route_numeric_mode_used(model, context).steal_data()
             # The connected context of RFE's device route (lane vdf-misc: RFE
             # takes `device`; the one read of it, resolved once per
             # estimator as for SelectKBest; a hit is one record read and one

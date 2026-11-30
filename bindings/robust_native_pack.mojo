@@ -28,7 +28,7 @@ from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_v
 from gemm.f16_widen import f16_bits_to_f32
 from bindings.py_optional import py_or_none, py_present
 from bindings.scaler_route_unpack import (
-    scaler_route_context, scaler_route_clear, scaler_device_admit, scaler_route_vendor_used, scaler_route_held,
+    scaler_route_context, scaler_route_clear, scaler_device_admit, scaler_route_vendor_used, scaler_route_numeric_mode_used, scaler_route_held,
     scaler_held_flags, scaler_held_caps, ScalerHeld, SCALER_CAP_RUN_OUT, SCALER_CAP_RUN_SCRATCH,
 )
 
@@ -317,6 +317,11 @@ def robust_lifecycle_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
         elif operation == "transform":
             var run = scaler_route_context(model,context)
             result = py_present(_public_result(robust_transform(model,args[0],run),run))
+        elif operation == "numeric_mode_used":
+            # `numeric_mode_used()` (lane mode-readback-2): the tier word of the
+            # x_prep image of this estimator's route, the image `vendor_used`
+            # reads. Tested after every older operation: none of them pays it.
+            result = py_present(scaler_route_numeric_mode_used(model,context))
         else:
             raise Error("unknown native RobustScaler operation")
         return py_or_none(result).steal_data()
