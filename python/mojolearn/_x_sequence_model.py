@@ -2519,6 +2519,17 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "vendor_used", (), _SEQUENTIAL_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this model runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            model uses, not from the argument it was given.
+        """
+        return _SEQUENTIAL_ENTRY(self, "numeric_mode_used", (), _SEQUENTIAL_CONTEXT)
+
     # `model.check(X)` (`_mode.CheckMixin`) answers X with this fitted model
     # on the GPU and on the CPU in one process. The two hooks below are what
     # the check needs from a class without `get_params` (`_check_both.on_device`);

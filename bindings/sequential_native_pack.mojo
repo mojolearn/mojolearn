@@ -14,6 +14,7 @@ from bindings.sequential_description_pack import sequential_add, sequential_comp
 from bindings.sequential_description_pack import _sequential_add_named  # lane nn-layers-3d
 from bindings.sequential_description_unpack import _positive  # lane nn-layers-3d
 from bindings.py_balanced import py_fields  # lane nn-layers-3d
+from core.device_route import device_mode_word  # lane mode-readback-2
 from bindings.sequential_execution_pack import sequential_entries, sequential_fit, sequential_forward, sequential_predict, sequential_targets
 from bindings.sequential_weights_pack import sequential_load_weights, sequential_export_weights
 from bindings.torch_to_unpack import torch_to_device
@@ -233,6 +234,13 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             # which 23 bindings compile in), so py_op_code answers -1 and no operation of before pays a test
             if operation == -1 and String(py=call[1]) == "sliding_window":
                 result = sequential_sliding_window(mods, model, args, context)
+            elif operation == -1 and String(py=call[1]) == "numeric_mode_used":
+                # lane mode-readback-2: Sequential.numeric_mode_used(), on the same no-match path (the shared
+                # table is unchanged; no operation of before pays a test): the tier word the route's binary
+                # reports (`x_sequence_numeric_mode`, the getter the route resolution checked against the
+                # selected mode), from the entries `vendor_used` reads. A metadata read.
+                var entries = sequential_entries(model, context)
+                result = PythonObject(device_mode_word(Int(py=py_call(py_item(entries, nk[].k_x_sequence_numeric_mode)))))
             else:
                 raise Error("Sequential: unknown native operation")
         return result.steal_data()
