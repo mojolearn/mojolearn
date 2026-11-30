@@ -61,8 +61,11 @@ def test_every_original_gap_has_an_executable_fixture_route():
     # added no TARGETS rows (_verification_api_targets.py unchanged over that range), so the count stays 1442; the
     # generator run stays owed. Lane verify-endpoints-1 (2026-11-29) mapped the 150 endpoints the generator refused
     # through the census resolver (the split doors' `_EXPORTS`), identity-lane parts and declared rows: no TARGETS
-    # row added or removed, so the count stays 1442.
-    assert len(expected)==1442
+    # row added or removed, so the count stays 1442. Lane smoke2-neural (2026-11-30): the running sum above never
+    # added ImportedTreeModel.predict / close of lane gbdt-import-1 (e6065392ee) nor NonlinearMixedEffects.fit /
+    # predict / simulate of lane nlme-1 (87fc907db3), both in TARGETS since 2026-11-29: + 5 = 1447, the count the
+    # first run of this test read (L40S smoke of main 79542eaaa0).
+    assert len(expected)==1447
     assert routes.keys()==expected
     from mojolearn._verify_api_faults import FAULTS
     assert set(FAULTS.values())<=expected
