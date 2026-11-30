@@ -1,0 +1,54 @@
+# Per-class fault arms of the generic registry-walking lanes (lane arms-all-api-1, 2026-11-30). tools/endpoint_arm_reach.py
+# reads this file. A generic lane (tools/identity_lanes/generic.py, checks_generic.py) digests a whole group of classes in
+# one cell, so the sabotage gate sees the lane move when ANY class moves and cannot see one class miss. A row here is the
+# per-class claim: the arm's fault moves what this lane hashes for this class (fitted attributes and the digest for
+# generic-attrs-* / generic-digest-*, the pickled copy's answers for generic-pickle-*, the side's predict / transform /
+# fit_predict answer for check-generic-*). A one-ulp fault moves continuous values and rarely a classifier's labels, so
+# no row claims a label answer from a one-ulp fault. The tool credits the row only while the arm names the lane on that
+# side and reaches the class's own fit / predict / transform through the class's own lanes.
+# TAB separated: lane, class (as after `mojolearn.`), side (cpu | gpu), arm, why (the value that moves).
+generic-digest-cluster	KMeans	gpu	coverage-x_cluster-e2e_kmeans_finalize	cluster_centers_ and inertia_ (finalize_centroids_kernel stores every centroid one ulp up each Lloyd iteration)
+generic-digest-cluster	MiniBatchKMeans	gpu	coverage-x_cluster-e2e_kmeans_init	cluster_centers_, labels_ and inertia_ (DeviceOps.nearest never considers the last center, so batch assignments change)
+generic-digest-cluster	BisectingKMeans	gpu	coverage-gate-x_cluster-sq_dist_rows-gpu	inertia_ (the device inertia pass sums sq_dist_rows, one ulp up per row)
+generic-digest-cluster	AffinityPropagation	gpu	coverage-gate-x_cluster-sq_dist_rows-gpu	affinity_matrix_ (the negated squared distances, one ulp up)
+generic-digest-cluster	OPTICS	gpu	coverage-gate-x_cluster-sq_dist_rows-gpu	core_distances_ and reachability_ (square roots of sq_dist_rows)
+generic-digest-cluster	BayesianGaussianMixture	gpu	coverage-gate-x_cluster-gauss_q-gpu	weights_, means_, covariances_ (the E-step responsibilities through gauss_q_cell)
+generic-digest-cluster	GaussianMixture	gpu	coverage-gate-mixture-means_labels-gpu	means_ (every M-step mean one ulp up)
+generic-digest-cluster	HDBSCAN	gpu	coverage-x_cluster-e2e_hdbscan_dense_dst	labels_ and probabilities_ (the MST is built over shifted columns)
+generic-digest-cluster	Harmony	gpu	coverage-x_cluster-harmony-penalty-gpu	the corrected embedding (the R update without its diversity penalty)
+generic-digest-cluster	SpectralClustering	gpu	coverage-x_cluster-e2e_spectral_laplacian	affinity-derived embedding and labels_ (every third Laplacian value doubled)
+generic-digest-cluster	SpectralEmbedding	gpu	coverage-x_cluster-e2e_spectral_laplacian	embedding_ (every third Laplacian value doubled)
+generic-attrs-cluster	KMeans	gpu	coverage-x_cluster-e2e_kmeans_finalize	cluster_centers_ and inertia_ (finalize_centroids_kernel stores every centroid one ulp up each Lloyd iteration)
+generic-attrs-cluster	MiniBatchKMeans	gpu	coverage-x_cluster-e2e_kmeans_init	cluster_centers_, labels_ and inertia_ (DeviceOps.nearest never considers the last center, so batch assignments change)
+generic-attrs-cluster	BisectingKMeans	gpu	coverage-gate-x_cluster-sq_dist_rows-gpu	inertia_ (the device inertia pass sums sq_dist_rows, one ulp up per row)
+generic-attrs-cluster	AffinityPropagation	gpu	coverage-gate-x_cluster-sq_dist_rows-gpu	affinity_matrix_ (the negated squared distances, one ulp up)
+generic-attrs-cluster	OPTICS	gpu	coverage-gate-x_cluster-sq_dist_rows-gpu	core_distances_ and reachability_ (square roots of sq_dist_rows)
+generic-attrs-cluster	BayesianGaussianMixture	gpu	coverage-gate-x_cluster-gauss_q-gpu	weights_, means_, covariances_ (the E-step responsibilities through gauss_q_cell)
+generic-attrs-cluster	GaussianMixture	gpu	coverage-gate-mixture-means_labels-gpu	means_ (every M-step mean one ulp up)
+generic-attrs-cluster	HDBSCAN	gpu	coverage-x_cluster-e2e_hdbscan_dense_dst	labels_ and probabilities_ (the MST is built over shifted columns)
+generic-attrs-cluster	Harmony	gpu	coverage-x_cluster-harmony-penalty-gpu	the corrected embedding (the R update without its diversity penalty)
+generic-attrs-cluster	SpectralClustering	gpu	coverage-x_cluster-e2e_spectral_laplacian	affinity-derived embedding and labels_ (every third Laplacian value doubled)
+generic-attrs-cluster	SpectralEmbedding	gpu	coverage-x_cluster-e2e_spectral_laplacian	embedding_ (every third Laplacian value doubled)
+check-generic-cluster	GaussianMixture	gpu	coverage-gate-mixture-means_labels-gpu	predict: argmax_kernel moves row 0's label one component on
+check-generic-cluster	HDBSCAN	gpu	coverage-x_cluster-e2e_hdbscan_dense_dst	fit_predict labels (the mutual-reachability MST over shifted columns)
+check-generic-cluster	SpectralClustering	gpu	coverage-x_cluster-e2e_spectral_laplacian	fit_predict labels (the Laplacian with every third value doubled)
+check-generic-cluster	SpectralEmbedding	gpu	coverage-x_cluster-e2e_spectral_laplacian	fit_transform embedding
+check-generic-trees	ExtraTreesRegressor	gpu	coverage-gate-forest-forest_add-gpu	predict, a continuous sum of the trees through forest_add one ulp up
+check-generic-trees	RandomForestRegressor	gpu	coverage-gate-forest-forest_add-gpu	predict, a continuous sum of the trees through forest_add one ulp up
+check-generic-trees	BaggingRegressor	gpu	coverage-gate-forest-forest_add-gpu	predict, a continuous sum of the trees through forest_add one ulp up
+check-generic-trees	AdaBoostRegressor	gpu	coverage-gate-forest-forest_add-gpu	predict, a continuous sum of the trees through forest_add one ulp up
+check-generic-trees	VotingRegressor	gpu	coverage-gate-forest-forest_add-gpu	predict, a continuous sum of the trees through forest_add one ulp up
+check-generic-trees	StackingRegressor	gpu	coverage-gate-forest-forest_add-gpu	predict, a continuous sum of the trees through forest_add one ulp up
+check-generic-trees	GradientBoosting	gpu	coverage-gbdt-device_leaf_ulp	predict, raw scores over leaves stored one ulp up
+check-generic-trees	GradientBoostingRegressor	gpu	coverage-gbdt-device_leaf_ulp	predict, raw scores over leaves stored one ulp up
+check-generic-trees	RandomTreesEmbedding	gpu	coverage-gate-xtrees-onehot-gpu	transform: the one-hot 1.0 one binary64 ulp up
+check-generic-trees	IsolationForest	gpu	coverage-gate-isolation_forest-score_label-gpu	predict: if_predict_epilogue_kernel flips row 0's label
+generic-attrs-other	ARIMA	gpu	coverage-gate-arima-kalman_mv-gpu	the fitted parameters (log-likelihood through _mv) and the forecast answer
+generic-digest-other	ARIMA	gpu	coverage-gate-arima-kalman_mv-gpu	the fitted parameters (log-likelihood through _mv) and the forecast answer
+check-generic-other	ARIMA	gpu	coverage-gate-arima-kalman_mv-gpu	the fitted parameters (log-likelihood through _mv) and the forecast answer
+check-generic-other	ARIMA	cpu	coverage-sequence-e2e_arima_host_param_bit	the host fitted parameters, which the CPU side's forecast answer reads
+generic-attrs-other	UMAP	gpu	coverage-gate-umap-epochs_download-gpu	embedding_ and transform (every embedding value one ulp up at the epoch sink)
+generic-digest-other	UMAP	gpu	coverage-gate-umap-epochs_download-gpu	embedding_ and transform (every embedding value one ulp up at the epoch sink)
+check-generic-other	UMAP	gpu	coverage-gate-umap-epochs_download-gpu	embedding_ and transform (every embedding value one ulp up at the epoch sink)
+check-generic-other	UMAP	cpu	coverage-x_decomp-e2e_p2b_options	transform (the host UMAP vertex draws a late epoch)
+check-generic-cluster	MiniBatchKMeans	gpu	coverage-x_cluster-e2e_kmeans_init	predict labels (rows nearest the last center are assigned elsewhere; the fit's centers move too)
