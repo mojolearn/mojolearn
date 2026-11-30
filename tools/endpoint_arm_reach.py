@@ -166,7 +166,10 @@ def read_review(path, arms, patch_text, sides_of, root=None):
             continue
         row = dict(zip(REVIEW_FIELDS, cols))
         arm = arms.get(row["arm"])
-        if arm is None:
+        if row["lane"].startswith(GENERIC_LANE_PREFIXES):
+            # a generic lane fits every class of its group: a lane-level row would credit the arm to all of them
+            stale.append(f"{path.name}:{n}: {row['lane']} is a generic lane; it is credited per class, never by review")
+        elif arm is None:
             stale.append(f"{path.name}:{n}: arm {row['arm']} is not in the arm table")
         elif row["lane"] not in arm["lanes"]:
             stale.append(f"{path.name}:{n}: arm {row['arm']} does not name lane {row['lane']}")
