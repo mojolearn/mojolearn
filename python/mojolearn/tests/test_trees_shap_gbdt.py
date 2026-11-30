@@ -89,15 +89,22 @@ def test_missing_values_follow_predict():
     model = ml.GradientBoosting(n_estimators=6, max_depth=4, random_state=0).fit(Xn, y)
     e = ml.TreeExplainer(model, Xn[:100])
     _additive(e, Xn[:10], model.predict(Xn[:10]))
-    # a feature that held no NaN in training: predict refuses a NaN there, and so does the explainer
+    # a feature that held no NaN in training: under nan_mode 'Min' predict sends a NaN there below every border
+    # (AsFalse; 7e5fb2daf8, 2026-11-20, ended the AsIs refusal), and the explainer follows predict: its values add up
+    # to predict's margin on those rows, as a query and as background (smoke2-trees-neighbors, 2026-11-30)
     clean = ml.GradientBoosting(n_estimators=4, max_depth=3, random_state=0).fit(X, y)
     ce = ml.TreeExplainer(clean, X[:100])
     bad = X[:3].copy()
     bad[1, 2] = np.nan
+    _additive(ce, bad, clean.predict(bad))
+    _additive(ml.TreeExplainer(clean, np.concatenate([bad, X[:97]])), bad, clean.predict(bad))
+    # nan_mode='Forbidden' keeps the refusal: there the caller said a NaN is an error
+    forbidden = ml.GradientBoosting(n_estimators=4, max_depth=3, random_state=0, nan_mode="Forbidden").fit(X, y)
+    fe = ml.TreeExplainer(forbidden, X[:100])
     with pytest.raises(ValueError):
-        ce.shap_values(bad)
+        fe.shap_values(bad)
     with pytest.raises(ValueError):
-        ml.TreeExplainer(clean, bad)
+        ml.TreeExplainer(forbidden, bad)
 
 
 def test_refusals_and_close():
