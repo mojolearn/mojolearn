@@ -10103,72 +10103,90 @@
           "value": {
             "parameter": "resolution"
           },
-          "source": "python/mojolearn/_neighbors_community.py:207"
+          "source": "python/mojolearn/_neighbors_community.py:241"
         },
         {
           "field": "objective_function",
           "value": {
             "parameter": "objective_function"
           },
-          "source": "python/mojolearn/_neighbors_community.py:207"
+          "source": "python/mojolearn/_neighbors_community.py:241"
         },
         {
           "field": "n_iterations",
           "value": {
             "parameter": "n_iterations"
           },
-          "source": "python/mojolearn/_neighbors_community.py:207"
+          "source": "python/mojolearn/_neighbors_community.py:241"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_neighbors_community.py:207"
+          "source": "python/mojolearn/_neighbors_community.py:241"
         },
         {
           "field": "label_order",
           "value": {
             "parameter": "label_order"
           },
-          "source": "python/mojolearn/_neighbors_community.py:207"
+          "source": "python/mojolearn/_neighbors_community.py:241"
+        },
+        {
+          "field": "directed",
+          "value": {
+            "parameter": "directed"
+          },
+          "source": "python/mojolearn/_neighbors_community.py:241"
+        },
+        {
+          "field": "use_weights",
+          "value": {
+            "parameter": "use_weights"
+          },
+          "source": "python/mojolearn/_neighbors_community.py:241"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_neighbors_community.py:207"
+          "source": "python/mojolearn/_neighbors_community.py:241"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_neighbors_community.py:207"
+          "source": "python/mojolearn/_neighbors_community.py:241"
         }
       ],
       "trace": [
-        "python/mojolearn/_neighbors_community.py:207"
+        "python/mojolearn/_neighbors_community.py:241"
       ],
-      "constructor": "python/mojolearn/_neighbors_community.py:207",
-      "signature_source": "def __init__(self, resolution=1.0, *, objective_function='modularity', n_iterations=-1, random_state=0, label_order='first', numeric_mode=None, device=None)",
+      "constructor": "python/mojolearn/_neighbors_community.py:241",
+      "signature_source": "def __init__(self, resolution=1.0, *, objective_function='modularity', n_iterations=-1, random_state=0, label_order='first', directed=None, use_weights=True, numeric_mode=None, device=None)",
       "parameters": [
         "resolution",
         "objective_function",
         "n_iterations",
         "random_state",
         "label_order",
+        "directed",
+        "use_weights",
         "numeric_mode",
         "device"
       ],
-      "constructor_ast_sha256": "e558784e8e4924565cfed08f503d5b5cc3aaaf47baf36a9beabbc68961ab3fec",
+      "constructor_ast_sha256": "08fa40696a6db6b8c4c4d111ea06dbc287eb871ce6f6e05490981f9619af1928",
       "field_order": [
         "resolution",
         "objective_function",
         "n_iterations",
         "random_state",
         "label_order",
+        "directed",
+        "use_weights",
         "numeric_mode",
         "device"
       ],
@@ -10188,6 +10206,12 @@
         "label_order": {
           "parameter": "label_order"
         },
+        "directed": {
+          "parameter": "directed"
+        },
+        "use_weights": {
+          "parameter": "use_weights"
+        },
         "numeric_mode": {
           "parameter": "numeric_mode"
         },
@@ -10201,6 +10225,8 @@
         "n_iterations": "-1",
         "random_state": "0",
         "label_order": "'first'",
+        "directed": "None",
+        "use_weights": "True",
         "numeric_mode": "None",
         "device": "None"
       },
@@ -10211,8 +10237,8 @@
         {
           "path": "python/mojolearn/_neighbors_community.py",
           "name": "__init__",
-          "line": 207,
-          "ast_sha256": "e558784e8e4924565cfed08f503d5b5cc3aaaf47baf36a9beabbc68961ab3fec"
+          "line": 241,
+          "ast_sha256": "08fa40696a6db6b8c4c4d111ea06dbc287eb871ce6f6e05490981f9619af1928"
         }
       ],
       "constructor_ancestry": [
@@ -10281,125 +10307,143 @@
           "value": {
             "parameter": "n_clusters"
           },
-          "source": "python/mojolearn/_cluster_harmony.py:92"
+          "source": "python/mojolearn/_cluster_harmony.py:105"
         },
         {
           "field": "theta",
           "value": {
             "parameter": "theta"
           },
-          "source": "python/mojolearn/_cluster_harmony.py:92"
+          "source": "python/mojolearn/_cluster_harmony.py:105"
         },
         {
           "field": "sigma",
           "value": {
             "parameter": "sigma"
           },
-          "source": "python/mojolearn/_cluster_harmony.py:92"
+          "source": "python/mojolearn/_cluster_harmony.py:105"
         },
         {
           "field": "lamb",
           "value": {
             "parameter": "lamb"
           },
-          "source": "python/mojolearn/_cluster_harmony.py:92"
+          "source": "python/mojolearn/_cluster_harmony.py:105"
+        },
+        {
+          "field": "alpha",
+          "value": {
+            "parameter": "alpha"
+          },
+          "source": "python/mojolearn/_cluster_harmony.py:105"
         },
         {
           "field": "tau",
           "value": {
             "parameter": "tau"
           },
-          "source": "python/mojolearn/_cluster_harmony.py:92"
+          "source": "python/mojolearn/_cluster_harmony.py:105"
         },
         {
           "field": "block_size",
           "value": {
             "parameter": "block_size"
           },
-          "source": "python/mojolearn/_cluster_harmony.py:92"
+          "source": "python/mojolearn/_cluster_harmony.py:105"
         },
         {
           "field": "max_iter_harmony",
           "value": {
             "parameter": "max_iter_harmony"
           },
-          "source": "python/mojolearn/_cluster_harmony.py:92"
+          "source": "python/mojolearn/_cluster_harmony.py:105"
         },
         {
           "field": "max_iter_kmeans",
           "value": {
             "parameter": "max_iter_kmeans"
           },
-          "source": "python/mojolearn/_cluster_harmony.py:92"
+          "source": "python/mojolearn/_cluster_harmony.py:105"
         },
         {
           "field": "epsilon_cluster",
           "value": {
             "parameter": "epsilon_cluster"
           },
-          "source": "python/mojolearn/_cluster_harmony.py:92"
+          "source": "python/mojolearn/_cluster_harmony.py:105"
         },
         {
           "field": "epsilon_harmony",
           "value": {
             "parameter": "epsilon_harmony"
           },
-          "source": "python/mojolearn/_cluster_harmony.py:92"
+          "source": "python/mojolearn/_cluster_harmony.py:105"
+        },
+        {
+          "field": "reference_values",
+          "value": {
+            "parameter": "reference_values"
+          },
+          "source": "python/mojolearn/_cluster_harmony.py:105"
         },
         {
           "field": "random_state",
           "value": {
             "parameter": "random_state"
           },
-          "source": "python/mojolearn/_cluster_harmony.py:92"
+          "source": "python/mojolearn/_cluster_harmony.py:105"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "python/mojolearn/_cluster_harmony.py:92"
+          "source": "python/mojolearn/_cluster_harmony.py:105"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/_cluster_harmony.py:92"
+          "source": "python/mojolearn/_cluster_harmony.py:105"
         }
       ],
       "trace": [
-        "python/mojolearn/_cluster_harmony.py:92"
+        "python/mojolearn/_cluster_harmony.py:105"
       ],
-      "constructor": "python/mojolearn/_cluster_harmony.py:92",
-      "signature_source": "def __init__(self, n_clusters=None, *, theta=2.0, sigma=0.1, lamb=1.0, tau=0.0, block_size=0.05, max_iter_harmony=10, max_iter_kmeans=20, epsilon_cluster=1e-05, epsilon_harmony=0.0001, random_state=0, numeric_mode=None, device=None)",
+      "constructor": "python/mojolearn/_cluster_harmony.py:105",
+      "signature_source": "def __init__(self, n_clusters=None, *, theta=2.0, sigma=0.1, lamb=None, alpha=0.2, tau=0.0, block_size=0.05, max_iter_harmony=10, max_iter_kmeans=4, epsilon_cluster=0.001, epsilon_harmony=0.01, reference_values=None, random_state=0, numeric_mode=None, device=None)",
       "parameters": [
         "n_clusters",
         "theta",
         "sigma",
         "lamb",
+        "alpha",
         "tau",
         "block_size",
         "max_iter_harmony",
         "max_iter_kmeans",
         "epsilon_cluster",
         "epsilon_harmony",
+        "reference_values",
         "random_state",
         "numeric_mode",
         "device"
       ],
-      "constructor_ast_sha256": "64a580e5ec810891295ef854df4e86295b596bd0883d23905fb5f128a768f433",
+      "constructor_ast_sha256": "b2b7e92c62041df250cb9b16724a54d1e47b792956964c1845a84486b6d9b9ed",
       "field_order": [
         "n_clusters",
         "theta",
         "sigma",
         "lamb",
+        "alpha",
         "tau",
         "block_size",
         "max_iter_harmony",
         "max_iter_kmeans",
         "epsilon_cluster",
         "epsilon_harmony",
+        "reference_values",
         "random_state",
         "numeric_mode",
         "device"
@@ -10416,6 +10460,9 @@
         },
         "lamb": {
           "parameter": "lamb"
+        },
+        "alpha": {
+          "parameter": "alpha"
         },
         "tau": {
           "parameter": "tau"
@@ -10435,6 +10482,9 @@
         "epsilon_harmony": {
           "parameter": "epsilon_harmony"
         },
+        "reference_values": {
+          "parameter": "reference_values"
+        },
         "random_state": {
           "parameter": "random_state"
         },
@@ -10449,13 +10499,15 @@
         "n_clusters": "None",
         "theta": "2.0",
         "sigma": "0.1",
-        "lamb": "1.0",
+        "lamb": "None",
+        "alpha": "0.2",
         "tau": "0.0",
         "block_size": "0.05",
         "max_iter_harmony": "10",
-        "max_iter_kmeans": "20",
-        "epsilon_cluster": "1e-05",
-        "epsilon_harmony": "0.0001",
+        "max_iter_kmeans": "4",
+        "epsilon_cluster": "0.001",
+        "epsilon_harmony": "0.01",
+        "reference_values": "None",
         "random_state": "0",
         "numeric_mode": "None",
         "device": "None"
@@ -10467,8 +10519,8 @@
         {
           "path": "python/mojolearn/_cluster_harmony.py",
           "name": "__init__",
-          "line": 92,
-          "ast_sha256": "64a580e5ec810891295ef854df4e86295b596bd0883d23905fb5f128a768f433"
+          "line": 105,
+          "ast_sha256": "b2b7e92c62041df250cb9b16724a54d1e47b792956964c1845a84486b6d9b9ed"
         }
       ],
       "constructor_ancestry": [
@@ -12416,83 +12468,83 @@
           "value": {
             "parameter": "n_neighbors"
           },
-          "source": "python/mojolearn/neighbors.py:185"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "radius",
           "value": {
             "parameter": "radius"
           },
-          "source": "python/mojolearn/neighbors.py:185"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "query_tile",
           "value": {
             "parameter": "query_tile"
           },
-          "source": "python/mojolearn/neighbors.py:185"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "metric",
           "value": {
             "parameter": "metric"
           },
-          "source": "python/mojolearn/neighbors.py:185"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "algorithm",
           "value": {
             "parameter": "algorithm"
           },
-          "source": "python/mojolearn/neighbors.py:185"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "p",
           "value": {
             "parameter": "p"
           },
-          "source": "python/mojolearn/neighbors.py:185"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "_index",
           "value": {
             "literal": null
           },
-          "source": "python/mojolearn/neighbors.py:185"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "device",
           "value": {
             "parameter": "device"
           },
-          "source": "python/mojolearn/neighbors.py:185"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "leaf_size",
           "value": {
             "parameter": "leaf_size"
           },
-          "source": "python/mojolearn/neighbors.py:185"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "n_jobs",
           "value": {
             "parameter": "n_jobs"
           },
-          "source": "python/mojolearn/neighbors.py:185"
+          "source": "python/mojolearn/neighbors.py:216"
         },
         {
           "field": "numeric_mode",
           "value": {
             "parameter": "numeric_mode"
           },
-          "source": "NumericModeMixin after python/mojolearn/neighbors.py:185"
+          "source": "NumericModeMixin after python/mojolearn/neighbors.py:216"
         }
       ],
       "trace": [
-        "python/mojolearn/neighbors.py:185"
+        "python/mojolearn/neighbors.py:216"
       ],
-      "constructor": "python/mojolearn/neighbors.py:185",
+      "constructor": "python/mojolearn/neighbors.py:216",
       "signature_source": "def __init__(self, n_neighbors=5, query_tile=_DEFAULT_QUERY_TILE, *, radius=1.0, metric='euclidean', algorithm='brute', p=2, leaf_size=30, n_jobs=None, device=None)",
       "parameters": [
         "n_neighbors",
@@ -12505,7 +12557,7 @@
         "n_jobs",
         "device"
       ],
-      "constructor_ast_sha256": "f027f3d62ce3c0ffea9fd24f650bde4471bf009ae23995bedf231584f9cfd3d6",
+      "constructor_ast_sha256": "6914b03be18ce8e209714b2464f7bdc8cc5f2cade449342ce0c24fc6a75fc421",
       "field_order": [
         "n_neighbors",
         "radius",
@@ -12572,8 +12624,8 @@
         {
           "path": "python/mojolearn/neighbors.py",
           "name": "__init__",
-          "line": 185,
-          "ast_sha256": "f027f3d62ce3c0ffea9fd24f650bde4471bf009ae23995bedf231584f9cfd3d6"
+          "line": 216,
+          "ast_sha256": "6914b03be18ce8e209714b2464f7bdc8cc5f2cade449342ce0c24fc6a75fc421"
         }
       ],
       "constructor_ancestry": [
