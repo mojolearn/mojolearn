@@ -1920,8 +1920,11 @@ def _gbdt_store(model: PythonObject, args: PythonObject, context: PythonObject) 
     var probe = Python.dict()
     py_setitem(probe, nk[].k_use_pointwise_searcher, py_item(kw, nk[].k_use_pointwise_searcher))
     py_setitem(probe, nk[].k_random_strength, py_item(kw, nk[].k_random_strength))
-    var strength = _validate_search_options(grow, score, probe, model, context)
-    var random_strength = PythonObject(None) if py_item(kw, nk[].k_random_strength) is None else PythonObject(strength)
+    _ = _validate_search_options(grow, score, probe, model, context)
+    # Stored as given (smoke2-trees-neighbors, 2026-11-30): a new float of the validated strength made
+    # sklearn.base.clone refuse "the constructor ... modifies parameter random_strength"; each fit validates the
+    # stored value again and uses the strength that returns (`_validate_search_options` in `gbdt_config`).
+    var random_strength = py_item(kw, nk[].k_random_strength)
     var border_rows = py_item(kw, nk[].k_border_build_max_samples)
     if Bool(py=border_rows < PythonObject(0)):
         raise Error("mojolearn: border_build_max_samples must be >= 0 (0 means "
