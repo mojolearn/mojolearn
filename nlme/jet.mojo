@@ -130,9 +130,10 @@ comptime JetWords = MutPointer[Float32, MutAnyOrigin]
 # js is the arena's thread count and jw = base + thread (consecutive threads' word k adjacent: a warp's access is
 # one coalesced transaction, as the hardware interleaves local memory), on the host js = 1 (a task's words
 # contiguous). Third-order ops use the first three jets of `jw` (operand a, operand b, result): fixed slots reused
-# by every op, so no op site keeps memory of its own.
+# by every op, so no op site keeps memory of its own. Register-passable (x_neighbors/graph_par.mojo `GA`'s form): it
+# crosses a call as its three words, never through a reference (the RULE beside `_jadd_called`).
 @fieldwise_init
-struct NlmeArena(ImplicitlyCopyable, Movable):
+struct NlmeArena(TrivialRegisterPassable):
     var ew: JetWords
     var jw: JetWords
     var js: Int
