@@ -103,7 +103,7 @@ def test_shapes_and_finite_fit():
          .add(mojolearn.Upsample(size=(6, 7, 6), mode="trilinear", align_corners=True))
          .batch_norm3d(4).instance_norm3d(4, affine=True).add(mojolearn.Conv3d(4, 1, 1)).flatten().linear(1))
     out = fit_once(m, x)
-    assert out.shape == (4, 1) and np.isfinite(out).all()
+    assert out.shape == (4,) and np.isfinite(out).all()  # predict keeps the target's shape (fit_once's y is 1-D; Sequential._y_1d)
     assert np.isfinite(m.params_).all()
 
 

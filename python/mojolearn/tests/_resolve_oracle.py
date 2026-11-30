@@ -638,6 +638,126 @@ def _r_constant(c, n):
     return [_out(t.shape, t.dtype, int_values(t) if t.dtype in INT_DTYPES else None)]
 
 
+_FLOAT_STRUCT = {"f32": ("f", 4), "f64": ("d", 8), "f16": ("e", 2)}
+
+
+def _static_floats(g, name):
+    """The values of a static float tensor (an initializer or a Constant node's, float32 / float64 / float16), at
+    most 8 of them, or None (autograd/import_resolve.mojo _static_floats)."""
+    t = g.initializers.get(name)
+    if t is None:
+        for m in g.nodes:
+            if m.outputs and m.outputs[0] == name:
+                if m.op != "Constant":
+                    return None
+                t = m.attrs.get("value")
+                if not isinstance(t, TensorInfo):
+                    return None
+                break
+        else:
+            return None
+    if t.dtype not in _FLOAT_STRUCT or t.data is None:
+        return None
+    code, w = _FLOAT_STRUCT[t.dtype]
+    cnt = _numel(t.shape)
+    data = bytes(t.data)
+    if cnt > 8 or len(data) < w * cnt:
+        return None
+    return struct.unpack(f"<{cnt}{code}", data[:w * cnt]) if cnt else ()
+
+
+def _f32(x):
+    """Float64(Float32(x)): x rounded to float32 (overflow to an infinity, as the cast does)."""
+    try:
+        return struct.unpack("<f", struct.pack("<f", x))[0]
+    except OverflowError:
+        return float("inf") if x > 0 else float("-inf")
+
+
+def _r_resize(c, n):
+    """lane onnx-ops-3's Resize / Upsample rule, text for text with autograd/import_resolve.mojo resize_plan
+    (this oracle had no rule for them: every Resize was a no_rule node here and resolved natively)."""
+    s = tuple(c.shape(n.inputs[0]))
+    r = len(s)
+    if r < 3 or r > 5:
+        raise _Refuse(f"input {s}: 1-D, 2-D and 3-D resizing of (N, C, ...) is supported")
+    a = n.attrs
+    mode = a.get("mode", "nearest")
+    ctm, nmode = "asymmetric", "floor"
+    scales_in, sizes_in = 1, -1
+    if n.op == "Resize":
+        ctm = a.get("coordinate_transformation_mode", "half_pixel")
+        nmode = a.get("nearest_mode", "round_prefer_floor")
+        if a.get("antialias", 0) != 0:
+            raise _Refuse("antialias=1 is not supported")
+        if a.get("exclude_outside", 0) != 0:
+            raise _Refuse("exclude_outside=1 is not supported")
+        if "axes" in a:
+            ax = tuple(a["axes"])
+            full = len(ax) == r
+            for i in range(len(ax)):
+                if full and _norm_axis(ax[i], r) != i:
+                    full = False
+            if not full:
+                raise _Refuse(f"axes {ax} (only every axis in order is supported)")
+        kar = a.get("keep_aspect_ratio_policy", "stretch")
+        if kar != "stretch":
+            raise _Refuse(f"keep_aspect_ratio_policy={kar!r} (only 'stretch' is supported)")
+        scales_in, sizes_in = 2, 3
+        if 0 < c.g.opset < 11:
+            scales_in, sizes_in, ctm = 1, -1, "asymmetric"
+    if mode == "cubic":
+        raise _Refuse("mode='cubic' has no kernel (modes 'nearest' and 'linear' are supported)")
+    if mode not in ("nearest", "linear", "bilinear"):
+        raise _Refuse(f"mode={mode!r} (modes 'nearest' and 'linear' are supported)")
+    linear = mode != "nearest"
+    if n.op == "Upsample" and linear:
+        raise _Refuse("Upsample mode 'linear' uses asymmetric coordinates, which the native linear upsampling does "
+                      "not (mode 'nearest' is supported; Resize covers half_pixel and align_corners)")
+    if not linear:
+        if ctm != "asymmetric" or nmode != "floor":
+            raise _Refuse(f"mode 'nearest' with coordinate_transformation_mode {ctm!r} and nearest_mode {nmode!r} "
+                          "(only 'asymmetric' with 'floor', PyTorch's nearest, is supported)")
+    elif ctm != "align_corners" and ctm not in ("half_pixel", "pytorch_half_pixel"):
+        raise _Refuse(f"mode 'linear' with coordinate_transformation_mode {ctm!r} "
+                      "(half_pixel, pytorch_half_pixel and align_corners are supported)")
+    out = list(s)
+    has = lambda i: len(n.inputs) > i and n.inputs[i]  # noqa: E731
+    if sizes_in >= 0 and has(sizes_in):
+        sz = c.maybe_ints(n.inputs[sizes_in])
+        if sz is None:
+            raise _Refuse("the sizes are computed from the model's inputs (static sizes are supported)")
+        sz = tuple(sz)
+        if len(sz) != r or sz[0] != s[0] or sz[1] != s[1]:
+            raise _Refuse(f"sizes {sz} must keep the batch and channel axes of {s}")
+        for i in range(2, r):
+            if sz[i] < 1:
+                raise _Refuse(f"sizes {sz} hold an empty axis")
+            out[i] = sz[i]
+    else:
+        sc = _static_floats(c.g, n.inputs[scales_in]) if has(scales_in) else None
+        if n.op == "Upsample" and sc is None and isinstance(a.get("scales"), (list, tuple)):
+            sc = tuple(a["scales"])
+        if sc is None:
+            raise _Refuse("the scales are not a static float tensor (static scales or sizes are supported)")
+        if len(sc) != r or sc[0] != 1.0 or sc[1] != 1.0:
+            raise _Refuse("the scales must hold one value per axis with 1 on the batch and channel axes")
+        for i in range(2, r):
+            f = _f32(sc[i])
+            if not f > 0.0:
+                raise _Refuse("the scales must be positive")
+            o = int(s[i] * f)  # floor of a positive value
+            if o < 1:
+                raise _Refuse(f"the scales give an empty output for {s}")
+            out[i] = o
+    if linear and ctm == "pytorch_half_pixel":
+        for i in range(2, r):
+            if out[i] == 1:
+                raise _Refuse("coordinate_transformation_mode 'pytorch_half_pixel' with an output axis of length 1 "
+                              "(not supported)")
+    return [_out(out, c.dtype(n.inputs[0]))]
+
+
 _UNARY = ("Relu", "Sigmoid", "Tanh", "Exp", "Log", "Sqrt", "Neg", "Reciprocal", "Erf", "Gelu", "Softplus",
           "LeakyRelu", "Elu", "HardSigmoid", "HardSwish", "Abs", "Floor", "Ceil", "Round", "Sin", "Cos", "Sign",
           "Not", "Identity", "Softmax", "LogSoftmax", "Trilu")
@@ -660,6 +780,7 @@ SHAPE_RULES.update({
     "Shape": _r_shape, "Size": _r_size, "ConstantOfShape": _r_constant_of_shape, "Range": _r_range,
     "Cast": _r_cast, "Pad": _r_pad, "Constant": _r_constant,
     "CumSum": _r_same, "GatherND": _r_gather_nd,
+    "Resize": _r_resize, "Upsample": _r_resize,
 })
 
 

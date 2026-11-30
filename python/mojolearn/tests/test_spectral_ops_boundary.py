@@ -68,11 +68,11 @@ def test_gradients_are_the_adjoints():
     v = (_RNG.standard_normal((2, 10)) + 1j * _RNG.standard_normal((2, 10))).astype(np.complex64)
     x = _RNG.standard_normal((2, 10)).astype(np.float32)
     vr = (_RNG.standard_normal((2, 6)) + 1j * _RNG.standard_normal((2, 6))).astype(np.complex64)
-    with ops.Session() as s:
+    with ops.Session(record=True) as s:
         a = s.tensor(_pairs(z), requires_grad=True)
         s.backward(s.sum(s.mul(s.fft(a), s.tensor(_pairs(v)))))
         _close(_c(s.grad(a)), np.fft.ifft(v) * 10)  # conj(F)^T v
-    with ops.Session() as s:
+    with ops.Session(record=True) as s:
         b = s.tensor(x, requires_grad=True)
         s.backward(s.sum(s.mul(s.rfft(b), s.tensor(_pairs(vr)))))
         full = np.zeros((2, 10), np.complex128)
@@ -85,7 +85,7 @@ def test_afno2d_block():
     x = rng.standard_normal((1, 4, 6, 4)).astype(np.float32)
     w1, w2 = (0.02 * rng.standard_normal((2, 2, 2, 2)).astype(np.float32) for _ in range(2))
     b1, b2 = (0.02 * rng.standard_normal((2, 2, 2)).astype(np.float32) for _ in range(2))
-    with ops.Session() as s:
+    with ops.Session(record=True) as s:
         xt = s.tensor(x, requires_grad=True)
         ps = [s.tensor(p, requires_grad=True) for p in (w1, b1, w2, b2)]
         y = s.afno2d(xt, *ps, num_blocks=2)

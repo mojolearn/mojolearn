@@ -81,7 +81,7 @@ def test_3d_norm_model_fits_finite_and_saves_its_statistics(tmp_path):
          .compile(loss="mse", optimizer="adam", lr=0.01))
     m.fit(x, y, epochs=2, batch_size=4, shuffle=False)
     out = np.asarray(m.predict(x))
-    assert out.shape == (8,) and np.all(np.isfinite(out))
+    assert out.shape == (8, 1) and np.all(np.isfinite(out))  # predict keeps the target's shape (y is (8, 1); Sequential._y_1d)
     state = m.state_dict()
     for name in ("1.running_mean", "1.running_var", "3.running_mean", "3.running_var", "3.weight", "3.bias"):
         assert name in state

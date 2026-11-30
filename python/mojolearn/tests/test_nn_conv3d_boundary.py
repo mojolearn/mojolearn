@@ -80,11 +80,13 @@ def test_refusals_at_fit(shape, build, message):
         m.fit(x, np.zeros((4, 1), np.float32), epochs=1)
 
 
-def test_adaptive_pool_refuses_uneven_windows():
+def test_adaptive_pool_takes_uneven_windows():
+    # every positive output size since lane conv3d-direct-1 (ea7d31f2c4: PyTorch's general windows, 5 -> 2 here);
+    # it refused a size that neither is 1 nor divides the input before
     x = np.zeros((4, 1, 5, 4, 4), np.float32)
     m = mojolearn.Sequential(input_shape=(1, 5, 4, 4)).adaptive_avg_pool3d((2, 2, 2)).flatten().linear(1).compile()
-    with pytest.raises(Exception, match="divide"):
-        m.fit(x, np.zeros((4, 1), np.float32), epochs=1)
+    m.fit(x, np.zeros((4, 1), np.float32), epochs=1)
+    assert np.isfinite(np.asarray(m.predict(x))).all()
 
 
 def test_fit_predict_state_dict_and_checkpoint_round_trip(tmp_path):

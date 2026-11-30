@@ -286,5 +286,7 @@ def test_refusal_sweep_lists_every_check(tmp_path):
     assert "xb" in names and "bfloat16 inputs" in msg
     # conv_strides (per-axis strides, dilations) and slice_steps lower since lane onnx-ops-2
     assert "conv_strides" not in names and "slice_steps" not in names, msg
-    for node in ("gelu_bad", "pool_rect", "pad_reflect", "argmax_last", "resize", "cast_int"):
+    # a float-to-int64 Cast lowers since lane onnx-ops-5 (1ce37b4232, import_lower.mojo _cast_from_float)
+    assert "cast_int" not in names, msg
+    for node in ("gelu_bad", "pool_rect", "pad_reflect", "argmax_last", "resize"):
         assert node in names, (node, msg)

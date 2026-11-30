@@ -11,7 +11,6 @@ import pytest
 
 import mojolearn
 from mojolearn import Sequential
-from mojolearn.adapters import medimage
 
 
 def rows(n, width, seed=0):
@@ -146,13 +145,10 @@ def test_binary_probabilities_are_both_half_values():
     np.testing.assert_allclose(proba, m.predict_proba(x), atol=2e-2)
 
 
-def test_segmentation_labels_and_sliding_window():
+def test_segmentation_logits_and_sliding_window():
     net, x = unet()
     logits = net.predict(x, dtype="float16")
     assert is_half(logits)
-    labels = medimage.predict_labels(net, x.reshape(4, 1, 4, 4), dtype="float16")
-    assert labels.dtype == np.int32 and labels.shape == (4, 4, 4)
-    assert np.array_equal(labels, np.zeros((4, 4, 4), dtype=np.int32))  # one class channel: label 0 everywhere
     volume = rows(1, 64, 3).reshape(1, 1, 8, 8)
     full = net.sliding_window_inference(volume, overlap=0.5, mode="gaussian", mirror_axes=(0, 1))
     half = net.sliding_window_inference(volume, overlap=0.5, mode="gaussian", mirror_axes=(0, 1), dtype="float16")
@@ -160,6 +156,19 @@ def test_segmentation_labels_and_sliding_window():
     np.testing.assert_allclose(half, full, rtol=2e-2, atol=2e-2)
     assert np.array_equal(half, net.sliding_window_inference(volume, overlap=0.5, mode="gaussian",
                                                              mirror_axes=(0, 1), dtype="half"))
+
+
+def test_segmentation_labels():
+    # mojolearn.adapters.medimage is the optional [medimage] extra: importing it refuses without nibabel and pydicom
+    # (_optional.refuse_missing), so only this test needs them; the rest of the file runs without
+    pytest.importorskip("nibabel")
+    pytest.importorskip("pydicom")
+    from mojolearn.adapters import medimage
+
+    net, x = unet()
+    labels = medimage.predict_labels(net, x.reshape(4, 1, 4, 4), dtype="float16")
+    assert labels.dtype == np.int32 and labels.shape == (4, 4, 4)
+    assert np.array_equal(labels, np.zeros((4, 4, 4), dtype=np.int32))  # one class channel: label 0 everywhere
 
 
 def test_refusals_in_words():

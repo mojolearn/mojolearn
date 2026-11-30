@@ -244,7 +244,8 @@ def test_refusals_list_every_node_before_any_upload(tmp_path, monkeypatch):
     # lane onnx-ops-5: a Gather by computed indices and a float-to-int64 Cast lower too
     assert "emb" not in names and "cast" not in names, str(e.value)
     # lane onnx-ops-3: Resize has an entry now; its default half_pixel nearest (round_prefer_floor) is refused by name
-    assert "nearest_mode" in msg and "indices" in msg
+    # ("indices" was the emb Gather's refusal text, gone since onnx-ops-5 lowers it, b32805acd0)
+    assert "nearest_mode 'round_prefer_floor'" in msg and "a data-dependent shape" in msg
     assert isinstance(e.value, ValueError)
     assert all(s._id is None for s in opened), "the refused import left its session open"
 
