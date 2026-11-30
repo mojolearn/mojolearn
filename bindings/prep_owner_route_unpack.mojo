@@ -43,8 +43,8 @@ from bindings.scaler_route_unpack import (
     SCALER_ROUTE_CPU_TABLE, scaler_route_held, scaler_held_caps,
 )
 from bindings.x_prep_native_owner_run import XprepCaps
-from bindings.prep_entry_cache_unpack import prep_entry_text
-from core.device_route import DEVICE_GPU, DEVICE_CPU, device_installed
+from bindings.prep_entry_cache_unpack import prep_entry_text, prep_entry_word
+from core.device_route import DEVICE_GPU, DEVICE_CPU, device_installed, device_mode_word
 from providers.python.device_route_boundary_door import (
     DeviceRouteOwner, device_request, device_route_owner, device_route_keep, device_cpu_connect_late,
 )
@@ -148,6 +148,37 @@ def prep_context_vendor_used(model: PythonObject, run: PythonObject, str_type: P
     `stateless_route_context`): the vendor word its x_prep image reports, for
     the mode the estimator was fitted in, else the process mode. `str_type`
     is the admitted builtins `str`. A metadata operation, in no loop."""
+    var text = prep_entry_text(_prep_context_entries(model, run, str_type), "x_prep_vendor")
+    if text.byte_length() == 0:
+        return PythonObject(None)
+    return PythonObject(text)
+
+
+def prep_route_numeric_mode_used(model: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`numeric_mode_used()`: the tier word (`identical` or `fast`) the
+    compiled x_prep image of this estimator's route reports about itself, or
+    None for an image built before the read-back. The same image
+    `vendor_used()` reads (lane mode-readback-2). A metadata operation, in no
+    loop."""
+    return prep_context_numeric_mode_used(model, prep_route_context(model, context), context["prep_builtins"].str)
+
+
+def prep_context_numeric_mode_used(model: PythonObject, run: PythonObject, str_type: PythonObject) raises -> PythonObject:
+    """`numeric_mode_used()` read from `run`, the operation context the
+    estimator's device route already selected: the tier word the x_prep image
+    of the mode the estimator was fitted in (else the process mode) reports
+    (`x_prep_numeric_mode`), or None for an image built before the read-back.
+    A metadata operation, in no loop."""
+    var code = prep_entry_word(_prep_context_entries(model, run, str_type), "x_prep_numeric_mode", -1)
+    if code < 0:
+        return PythonObject(None)
+    return PythonObject(device_mode_word(code))
+
+
+def _prep_context_entries(model: PythonObject, run: PythonObject, str_type: PythonObject) raises -> PythonObject:
+    """The x_prep entries of `run` for the mode the estimator was fitted in,
+    else the process mode: what `vendor_used()` and `numeric_mode_used()`
+    read. Metadata, in no loop."""
     var mode = py_get(py_fields(model), "numeric_mode_")
     if mode is None:
         mode = run["backend_fields"]["_DEFAULT_MODE"]
@@ -158,7 +189,4 @@ def prep_context_vendor_used(model: PythonObject, run: PythonObject, str_type: P
         raise Error("numeric_mode must be fast, identical or None")
     if py_type(entries) is str_type:
         raise Error("ImportError: " + String(entries))
-    var text = prep_entry_text(entries, "x_prep_vendor")
-    if text.byte_length() == 0:
-        return PythonObject(None)
-    return PythonObject(text)
+    return entries
