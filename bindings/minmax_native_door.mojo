@@ -34,12 +34,12 @@ from bindings.py_optional import py_or_none, py_present
 from bindings.minmax_keys_unpack import (
     minmax_keys, MINMAX_OPN_INIT, MINMAX_OPN_GET_PARAMS, MINMAX_OPN_SET_PARAMS, MINMAX_OPN_IS_FITTED, MINMAX_OPN_FIT,
     MINMAX_OPN_PARTIAL_FIT, MINMAX_OPN_FIT_TRANSFORM, MINMAX_OPN_TRANSFORM, MINMAX_OPN_SAVE, MINMAX_OPN_LOAD,
-    MINMAX_OPN_VENDOR_USED,
+    MINMAX_OPN_VENDOR_USED, MINMAX_OPN_NUMERIC_MODE_USED,
 )
 from bindings.py_keys import py_op_code
 from bindings.scaler_route_unpack import (
     scaler_route_context, scaler_route_clear, scaler_device_admit, scaler_route_vendor_used, scaler_selection_held,
-    scaler_selection_keep, scaler_route_refuse_fast,
+    scaler_selection_keep, scaler_route_refuse_fast, scaler_route_numeric_mode_used,
 )
 from bindings.py_balanced import py_item
 # TOMBSTONE: P1_NATIVE_SKLEARN_TAGS (removed: native code importing sklearn.utils._tags and building its Tag dataclasses; the tags are built by the Python compatibility layer, _mode.sklearn_tags) deleted 2026-11-09 by lane p1-python-callbacks-worst; code recoverable at e68654a757.
@@ -500,6 +500,10 @@ def minmax_lifecycle_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
             if device is not None:
                 py_setitem(_fields(loaded), nk[].k_device, device)
             result = py_present(loaded)
+        elif operation == MINMAX_OPN_NUMERIC_MODE_USED:
+            # Tested after every older code (lane smoke-fix-attrs): no
+            # existing operation pays this compare.
+            result = py_present(scaler_route_numeric_mode_used(model, root))
         else:
             raise Error("unknown native MinMaxScaler operation")
         return py_or_none(result).steal_data()

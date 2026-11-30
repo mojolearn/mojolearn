@@ -19,6 +19,8 @@ comptime SCALER_OPN_FIT_TRANSFORM = 6
 comptime SCALER_OPN_SAVE = 7
 comptime SCALER_OPN_LOAD = 8
 comptime SCALER_OPN_VENDOR_USED = 9
+# `numeric_mode_used` (lane smoke-fix-attrs): the tier word of the route's x_prep image.
+comptime SCALER_OPN_NUMERIC_MODE_USED = 10
 
 
 struct ScalerKeys(Defaultable, Movable):
@@ -141,6 +143,7 @@ def _scaler_keys_fill(nk: UnsafePointer[ScalerKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "save", SCALER_OPN_SAVE)
     py_op_add(ops, "load", SCALER_OPN_LOAD)
     py_op_add(ops, "vendor_used", SCALER_OPN_VENDOR_USED)
+    py_op_add(ops, "numeric_mode_used", SCALER_OPN_NUMERIC_MODE_USED)
     nk[].ops = ops
     nk[].ready = True
 

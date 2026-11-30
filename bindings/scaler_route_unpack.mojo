@@ -39,7 +39,7 @@ from bindings.py_balanced import py_type, py_get, py_fields, py_call, py_setitem
 from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
 from bindings.x_prep_native_owner_run import XprepCaps
 from core.device_route import (
-    DEVICE_GPU, DEVICE_CPU, device_installed, device_cpu_fast, device_mode_code,
+    DEVICE_GPU, DEVICE_CPU, device_installed, device_cpu_fast, device_mode_code, device_mode_word,
 )
 from core.mode_answer import MODE_FAMILY_SCALER, answer_mode_word
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
@@ -376,6 +376,30 @@ def scaler_route_vendor_used(model: PythonObject, context: PythonObject) raises 
     estimator's route reports about itself (`cpu`, `metal`, `cuda`, `hip`),
     or None for an image built before the read-back. A metadata operation,
     in no loop."""
+    var text = prep_entry_text(_scaler_route_entries(model, context), "x_prep_vendor")
+    if text.byte_length() == 0:
+        return PythonObject(None)
+    return PythonObject(text)
+
+
+def scaler_route_numeric_mode_used(model: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`numeric_mode_used()`: the tier the compiled x_prep image of this
+    estimator's route reports about itself (`identical` or `fast`; the
+    identical set where it answers the word `fast`, and on a `device="cpu"`
+    route), or None for an image built before the read-back. The same entries
+    `vendor_used()` reads. A metadata operation, in no loop (lane
+    smoke-fix-attrs: the scalers had no `numeric_mode_used`, so the fast
+    smoke's read-back reached the attribute door's refusal)."""
+    var code = prep_entry_word(_scaler_route_entries(model, context), "x_prep_numeric_mode", -1)
+    if code < 0:
+        return PythonObject(None)
+    return PythonObject(device_mode_word(code))
+
+
+def _scaler_route_entries(model: PythonObject, context: PythonObject) raises -> PythonObject:
+    """The x_prep entries of the set this estimator's next data operation
+    runs on (its route's context and its answered numeric-mode word): what
+    `vendor_used()` and `numeric_mode_used()` read. Metadata, in no loop."""
     var run = scaler_route_context(model, context)
     var str_type = context["prep_builtins"].str
     var mode = py_get(py_fields(model), "numeric_mode")
@@ -398,7 +422,4 @@ def scaler_route_vendor_used(model: PythonObject, context: PythonObject) raises 
         raise Error("numeric_mode must be fast, identical or None")
     if py_type(entries) is str_type:
         raise Error("ImportError: " + String(entries))
-    var text = prep_entry_text(entries, "x_prep_vendor")
-    if text.byte_length() == 0:
-        return PythonObject(None)
-    return PythonObject(text)
+    return entries

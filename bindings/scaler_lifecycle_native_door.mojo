@@ -47,11 +47,11 @@ from core.scaler_core import ScalerTransformSpec, scaler_transform_rows, scaler_
 from bindings.scaler_keys_unpack import (
     scaler_keys, SCALER_OPN_INIT, SCALER_OPN_GET_PARAMS, SCALER_OPN_SET_PARAMS, SCALER_OPN_IS_FITTED,
     SCALER_OPN_TRANSFORM, SCALER_OPN_PARTIAL_FIT, SCALER_OPN_FIT_TRANSFORM, SCALER_OPN_SAVE, SCALER_OPN_LOAD,
-    SCALER_OPN_VENDOR_USED,
+    SCALER_OPN_VENDOR_USED, SCALER_OPN_NUMERIC_MODE_USED,
 )
 from bindings.scaler_route_unpack import (
     scaler_route_context, scaler_route_clear, scaler_device_admit, scaler_route_vendor_used, scaler_selection_held,
-    scaler_selection_keep, scaler_route_refuse_fast,
+    scaler_selection_keep, scaler_route_refuse_fast, scaler_route_numeric_mode_used,
 )
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
@@ -634,6 +634,10 @@ def scaler_lifecycle_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
             result = scaler_archive_load(model,args[0],context)
             if device is not None:
                 py_setitem(py_fields(result), nk[].k_device, device)
+        elif op == SCALER_OPN_NUMERIC_MODE_USED:
+            # Tested after every older code (lane smoke-fix-attrs): no
+            # existing operation pays this compare.
+            result = scaler_route_numeric_mode_used(model, root)
         else:
             raise Error("unknown native StandardScaler operation")
         return result.steal_data()
