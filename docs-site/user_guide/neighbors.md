@@ -6,7 +6,7 @@ every stored row. Approximate indexes answer large searches much faster by looki
 | Use | Estimators |
 |---|---|
 | Exact nearest neighbors | `NearestNeighbors`, `RadiusNeighbors` |
-| Classification and regression by neighbors | `KNeighborsClassifier`, `KNeighborsRegressor`, `NearestCentroid` |
+| Classification and regression by neighbors | `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighborsClassifier`, `RadiusNeighborsRegressor`, `NearestCentroid` |
 | Approximate vector search | `IVFIndex`, `IVFPQIndex`, `IVFSQIndex`, `IVFRaBitQIndex`, `CagraIndex` |
 | The neighbor graph of every row | `knn_graph` |
 | Outlier scores from neighbors | `LocalOutlierFactor` |
@@ -33,6 +33,14 @@ Neighbors come back nearest first; ties in distance go to the lower index.
 y = (X[:, 0] > 0.5).astype(np.int32)
 clf = mojolearn.KNeighborsClassifier(n_neighbors=5).fit(X, y)
 labels = clf.predict(X[:10])
+```
+
+`RadiusNeighborsClassifier` and `RadiusNeighborsRegressor` use every training row within `radius` of the
+query instead of a fixed number, as scikit-learn's:
+
+```python
+radius_clf = mojolearn.RadiusNeighborsClassifier(radius=0.5).fit(X, y)
+labels = radius_clf.predict(X[:10])
 ```
 
 ## Approximate search
@@ -79,7 +87,7 @@ loaded = mojolearn.IVFIndex.load("ivf.npz")
 
 ## Devices and numeric modes
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. `identical` is the
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. `identical` is the
 default. On Apple GPUs you can choose `fast` instead, which is tuned for speed and does not promise
 identical bits: call `mojolearn.set_numeric_mode()` with `"fast"`. See [Numeric modes](numeric_modes.md).
 

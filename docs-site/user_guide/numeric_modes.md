@@ -1,6 +1,6 @@
 # Numeric modes
 
-Every mojolearn computation runs under one of two numeric modes. The mode is a promise about the
+Every Mojolearn computation runs under one of two numeric modes. The mode is a promise about the
 output bits, not a different algorithm: the estimator, its hyperparameters and its API are the same in
 every mode.
 
@@ -8,7 +8,7 @@ every mode.
 
 | Mode | Promise |
 |---|---|
-| `identical` | The default. In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. |
+| `identical` | The default. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. |
 | `fast` | Opt-in mode for throughput. Results can vary across runs and devices. |
 
 A release ships only when its recorded Apple, NVIDIA and AMD results agree.
@@ -19,15 +19,23 @@ Three things to know about `identical`:
   faster or more accurate fold order. Compare runs made with the same release.
 - It covers the supported configurations: the families, settings and devices listed in the
   [support matrix](../notes/support_matrix.md).
-- It is an FP32 guarantee about mojolearn's own arithmetic. Weights trained in another framework
-  reproduce under mojolearn's arithmetic, not that framework's.
+- It is an FP32 guarantee about Mojolearn's own arithmetic. Weights trained in another framework
+  reproduce under Mojolearn's arithmetic, not that framework's.
 
 ## Which kernels run
 
-On Apple GPUs, selecting `fast` requires fast kernels for the operation. On Linux
-with NVIDIA, AMD or a CPU-only install, selecting `fast` uses the identical kernels
-if the installation has no separate fast kernels. In that case, changing the
-setting runs the same arithmetic.
+`fast` runs on a GPU whose wheel carries fast kernels for the family:
+
+| Family | Apple GPUs | NVIDIA and AMD GPUs (Linux) |
+|---|---|---|
+| Trees: gradient boosting, random forests, extra trees | `fast` | `fast` |
+| Classical ML: clustering, neighbors, decomposition, linear and kernel models, SVM, Gaussian processes, mixtures, preprocessing, metrics, time series, manifold learning, linear algebra | `fast` | `fast` |
+| Neural blocks: transformer, Mamba, embedding, training primitives | `fast` | `fast` |
+| Byte language model, `CausalLM` | `fast` | `identical` only |
+
+`device="cpu"` runs `identical`. On a CPU-only Linux installation, a request for `fast` uses the
+`identical` kernels. Asking for `fast` where the family has no fast kernels raises an error that says
+so and names `numeric_mode="identical"`.
 
 ## Selecting a mode
 
@@ -70,12 +78,13 @@ print(clf.numeric_mode_used())
 ```
 
 `numeric_mode_used()` reports the mode the estimator actually ran on, read back from the binary it
-loaded rather than from the string you passed. Record it alongside results.
+loaded rather than from the string you passed, and `vendor_used()` the backend (`"metal"`, `"cuda"`,
+`"hip"` or `"cpu"`). Record them alongside results.
 
 ## Refusals
 
 Asking a family for a mode it does not ship raises a `ValueError` that names the binding and the
-missing mode. mojolearn never runs a weaker mode in its place.
+missing mode. Mojolearn never runs a weaker mode in its place.
 
 An unknown mode name raises `ValueError("numeric_mode must be fast, identical or None")`.
 The verifier checks which kernels were loaded and requires identical arithmetic.
@@ -104,7 +113,7 @@ never changes the mode. See [Runtime and numeric modes](../api/runtime.rst).
 
 - **Report and publish in `identical`.** It is the default and the only mode whose results another
   person can reproduce on other supported hardware with the same release.
-- **On Apple GPUs, explore in `fast`**, for example during hyperparameter search, then rerun the
+- **Explore in `fast`** on a GPU, for example during hyperparameter search, then rerun the
   configuration you keep in `identical`.
 - Record `mojolearn.__version__`, `numeric_mode_used()`, `mojolearn.vendor()` and
   `mojolearn.gpu_arch()` with any result you intend to compare.

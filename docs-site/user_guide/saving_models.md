@@ -1,6 +1,6 @@
 # Saving and loading models
 
-A fitted mojolearn model can be written to a file, loaded back on any supported device, and used to
+A fitted Mojolearn model can be written to a file, loaded back on any supported device, and used to
 predict on a machine with no GPU. Under `identical`, the loaded model predicts the same bits as the
 model that was saved.
 

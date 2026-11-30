@@ -12,7 +12,7 @@ import pathlib
 import mojolearn
 
 VENDORS = (("metal", "Apple"), ("cuda", "NVIDIA"), ("hip", "AMD"))
-CONTRACT = "In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs."
+CONTRACT = "In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs."
 
 
 def _version_key(v):

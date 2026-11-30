@@ -16,7 +16,7 @@ print(model.predict_proba(X[:5]))
 print(model.numeric_mode_used(), mojolearn.vendor())
 ```
 
-`vendor()` names the backend that ran, and `numeric_mode_used()` the numeric mode. In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+`vendor()` names the backend that ran, and `numeric_mode_used()` the numeric mode. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 Run the same script with the same release on any of them and the model and its predictions are the same bits.
 
 ## The estimator interface

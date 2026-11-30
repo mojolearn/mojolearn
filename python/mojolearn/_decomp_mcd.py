@@ -39,7 +39,7 @@ class MinCovDet(_DeviceDoor, _Base):
         Seed for the random subsets; None means 0.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
 
     Attributes
@@ -177,7 +177,7 @@ class EllipticEnvelope(MinCovDet):
         Seed for the random subsets; None means 0.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
 
     Attributes

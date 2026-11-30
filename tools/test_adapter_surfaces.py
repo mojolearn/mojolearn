@@ -22,7 +22,7 @@ def test_the_per_operation_surfaces_are_gone_from_the_docs():
         assert name not in guide, name
     for name in ("run_torch", "torch.ops.mojolearn.train", "mojolearn_train", "import_model"):
         assert name in guide, name
-    assert "In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs." in guide
+    assert "In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs." in guide
 
 
 def test_the_adapters_register_whole_model_entries_only():

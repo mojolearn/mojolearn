@@ -103,6 +103,13 @@ def concordance_index_ipcw(survival_train, survival_test, estimate, tau=None, ti
     -------
     tuple
         ``(cindex, concordant, discordant, tied_risk, tied_time)``.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> train = (np.array([True, False, True, True, False, True]), np.array([2.0, 3.0, 4.0, 5.0, 6.0, 8.0]))
+    >>> test = (np.array([True, True, False, True]), np.array([2.5, 3.5, 4.5, 5.5]))
+    >>> cindex = mojolearn.concordance_index_ipcw(train, test, [0.9, 0.6, 0.4, 0.2])[0]
     """
     return _CALL(CONCORDANCE_IPCW, (survival_train, survival_test, estimate, tau, tied_tol, device), _CONTEXT)
 
@@ -130,6 +137,15 @@ def cumulative_dynamic_auc(survival_train, survival_test, estimate, times, tied_
     auc : Array of shape (n_times,), float64
     mean_auc : float
         The AUC averaged over the times with the test data's Kaplan-Meier drops as weights.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> train = (np.array([True, False, True, True, False, True]), np.array([2.0, 3.0, 4.0, 5.0, 6.0, 8.0]))
+    >>> test = (np.array([True, True, False, True]), np.array([2.5, 3.5, 4.5, 5.5]))
+    >>> auc, mean_auc = mojolearn.cumulative_dynamic_auc(train, test, [0.9, 0.6, 0.4, 0.2], [3.0, 4.0, 5.0])
+    >>> auc.shape
+    (3,)
     """
     return _CALL(CUMULATIVE_DYNAMIC_AUC, (survival_train, survival_test, estimate, times, tied_tol, device),
                  _CONTEXT)
@@ -152,6 +168,16 @@ def brier_score(survival_train, survival_test, estimate, times, *, device=None):
     -------
     times : Array of shape (n_times,), float64
     brier_scores : Array of shape (n_times,), float64
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> train = (np.array([True, False, True, True, False, True]), np.array([2.0, 3.0, 4.0, 5.0, 6.0, 8.0]))
+    >>> test = (np.array([True, True, False, True]), np.array([2.5, 3.5, 4.5, 5.5]))
+    >>> survival = np.full((4, 3), 0.5)
+    >>> times, scores = mojolearn.brier_score(train, test, survival, [3.0, 4.0, 5.0])
+    >>> scores.shape
+    (3,)
     """
     return _CALL(BRIER, (survival_train, survival_test, estimate, times, device), _CONTEXT)
 
@@ -172,5 +198,12 @@ def integrated_brier_score(survival_train, survival_test, estimate, times, *, de
     Returns
     -------
     float
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> train = (np.array([True, False, True, True, False, True]), np.array([2.0, 3.0, 4.0, 5.0, 6.0, 8.0]))
+    >>> test = (np.array([True, True, False, True]), np.array([2.5, 3.5, 4.5, 5.5]))
+    >>> score = mojolearn.integrated_brier_score(train, test, np.full((4, 3), 0.5), [3.0, 4.0, 5.0])
     """
     return _CALL(INTEGRATED_BRIER, (survival_train, survival_test, estimate, times, device), _CONTEXT)

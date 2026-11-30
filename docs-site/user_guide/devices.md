@@ -1,6 +1,6 @@
 # Devices and the CPU
 
-mojolearn runs on Apple, NVIDIA and AMD GPUs, and trains and predicts on the CPU when no GPU is
+Mojolearn runs on Apple, NVIDIA and AMD GPUs, and trains and predicts on the CPU when no GPU is
 present. It picks the backend at import and never quietly substitutes one device for another.
 
 ## Which backend runs
@@ -20,9 +20,27 @@ The backend is chosen in this order:
 
 1. On macOS, the wheel carries the Apple Metal build.
 2. On Linux, `MOJOLEARN_VENDOR` (`cuda` or `hip`) picks the backend when it is set.
-3. Otherwise mojolearn probes the machine for an NVIDIA or AMD device and its driver libraries.
+3. Otherwise Mojolearn probes the machine for an NVIDIA or AMD device and its driver libraries.
 
 `MOJOLEARN_VENDOR=cpu`, set before import, runs the CPU bindings on purpose on any platform.
+
+## Choosing the device for one call
+
+Estimators and functions that take `device=` run where it says: `None` (the default) on this
+installation's device, `"cpu"` on the CPU bindings even on a GPU machine, and `"gpu"` on the GPU (it
+requires a GPU installation and refuses otherwise). Both devices give the same bits, so a result
+computed on the GPU can be checked on the CPU of the same machine.
+
+```python
+import numpy as np
+
+X = np.random.default_rng(0).random((1000, 8), dtype=np.float32)
+here = mojolearn.tanimoto_similarity(np.packbits(X > 0.5, axis=1))                   # this installation's device
+on_cpu = mojolearn.tanimoto_similarity(np.packbits(X > 0.5, axis=1), device="cpu")
+```
+
+A fitted estimator's `vendor_used()` names the backend it ran on (`"metal"`, `"cuda"`, `"hip"` or
+`"cpu"`), read back from the binary it used.
 
 ## Architecture matching
 
@@ -47,7 +65,7 @@ A GPU architecture the release does not carry needs a [source build](../install.
 
 ## No CPU substitution for a GPU
 
-If the machine has a GPU that mojolearn cannot serve, or a GPU without its package, the import
+If the machine has a GPU that Mojolearn cannot serve, or a GPU without its package, the import
 raises an error that names what it looked for, what it found and the package to install. It does not
 fall back to the CPU, because a GPU machine silently computing on the host would mislabel every
 result. Install the package for the GPU at the same version as `mojolearn-core`, for example:
@@ -61,14 +79,14 @@ To compute on the CPU on such a machine anyway, set `MOJOLEARN_VENDOR=cpu` befor
 ## The CPU surface
 
 Both wheels carry CPU bindings under `mojolearn/host/`, so a machine with no GPU still imports
-mojolearn and `vendor()` answers `cpu`.
+Mojolearn and `vendor()` answers `cpu`.
 
 | Task | On a CPU-only install |
 |---|---|
 | Training | `fit` trains on the CPU for every estimator with a CPU binding. Others refuse by name. |
 | Prediction from a saved model | Forests, gradient boosting, neighbors, linear models, PCA and SVD, scalers, kernel methods, SVMs, Gaussian mixtures and processes, HDBSCAN, UMAP transform, IVF-Flat search, ARIMA and Holt-Winters forecasts, among others. |
 | Language models | `LanguageModelInference` runs the forward pass. |
-| Numeric mode | CPU kernels use identical arithmetic. Linux CPU-only installs also accept `fast` as the requested mode. |
+| Numeric mode | CPU kernels use identical arithmetic. `device="cpu"` runs `identical`; a CPU-only Linux install accepts `fast` as the requested mode and runs the identical kernels. |
 
 Every CPU binding is checked bit for bit against the recorded GPU results. A model trained on any supported GPU can therefore be saved and
 served on a CPU machine; see [Saving and loading models](saving_models.md).

@@ -1,14 +1,22 @@
 # Single-cell analysis
 
-Mojolearn covers the steps of a single-cell workflow after the count matrix is normalized and log-transformed:
-the embedding, batch integration, clustering and marker genes. The functions follow Scanpy, harmonypy and Seurat,
-so a tutorial written for those tools maps onto them step by step.
+Mojolearn covers the steps of a single-cell workflow: doublet detection, the embedding, batch integration,
+clustering, trajectories, marker genes, and the analysis of cytometry and spatial data. The functions follow
+Scanpy, Scrublet, harmonypy, scvi-tools, PhenoGraph, FlowSOM, Squidpy and Seurat, so a tutorial written for
+those tools maps onto them step by step. Normalization and gene selection are on
+[Single-cell preprocessing](single_cell_preprocessing.md).
 
 | Step | Mojolearn |
 |---|---|
-| Embedding | `PCA` |
-| Batch integration | `Harmony` |
+| Doublet detection | `Scrublet` |
+| Embedding | `PCA`, `SCVI` |
+| Batch integration | `Harmony`, `SCVI` |
+| Neighbor graph | `knn_graph`, `shared_neighbors_graph` |
+| Clustering | `Leiden`, `Louvain`, `PhenoGraph` |
+| Trajectories | `PAGA`, `manifold.DiffusionMap`, `manifold.diffusion_pseudotime` |
 | Marker genes per cluster | `rank_genes_groups` |
+| Cytometry | `ArcsinhTransformer`, `FlowSOM`, `SelfOrganizingMap` |
+| Spatial data | `spatial_neighbors`, `spatial_autocorr`, `ripley`, `nhood_enrichment`, `co_occurrence` |
 
 ## Batch integration with Harmony
 
@@ -42,6 +50,89 @@ Z = mojolearn.Harmony(theta=[2.0, 1.0]).fit_transform(pcs, [batch, tech])
 ```
 
 The soft cluster assignments are in `R_` and the objective of each round in `objective_`.
+
+## Doublets
+
+`Scrublet` finds droplets that held two cells, as the Scrublet package does: it simulates doublets by adding
+the counts of random pairs of cells, embeds the observed and simulated cells together, and scores each cell by
+the share of simulated doublets among its neighbors. Run it on the raw counts.
+
+```python
+counts = rng.poisson(1.0, (3000, 2000)).astype(np.float32)
+scrublet = mojolearn.Scrublet(n_prin_comps=30).fit(counts)
+print(scrublet.threshold_, scrublet.detected_doublet_rate_)
+keep = ~np.asarray(scrublet.predicted_doublets_)
+```
+
+## A latent space with scVI
+
+`SCVI` is the variational autoencoder of scvi-tools' `scvi.model.SCVI`. It models the raw counts with a
+zero-inflated negative binomial (or negative binomial, or Poisson) distribution and learns a latent space in
+which the batch is removed when you pass it.
+
+```python
+model = mojolearn.SCVI(n_latent=10, max_epochs=50).fit(counts, batch=batch)
+latent = model.get_latent_representation(counts, batch=batch)
+expression = model.get_normalized_expression(counts, batch=batch)
+```
+
+Training runs on the GPU (or the CPU) and gives the same model on every supported GPU.
+
+## Clustering
+
+`Leiden` and `Louvain` cluster a neighbor graph; see
+[Communities in a graph](clustering.md#communities-in-a-graph) and
+[Single-cell workflows](clustering.md#single-cell-workflows) for the Scanpy and Seurat recipes.
+`PhenoGraph` does the whole PhenoGraph recipe in one call: the k nearest neighbors, the Jaccard graph of
+shared neighbors and Louvain clustering (`clustering_algo="leiden"` for Leiden).
+
+```python
+labels = mojolearn.PhenoGraph(k=30).fit_predict(Z)
+```
+
+## Trajectories
+
+`PAGA` summarizes how strongly clusters connect in the neighbor graph, and `manifold.diffusion_pseudotime`
+orders cells along a trajectory from a root cell, as Scanpy's `tl.paga` and `tl.dpt`.
+
+```python
+knn = mojolearn.NearestNeighbors(n_neighbors=15).fit(Z).kneighbors(Z, return_distance=False)
+graph = mojolearn.shared_neighbors_graph(knn)
+groups = mojolearn.Leiden().fit_predict(graph)
+paga = mojolearn.PAGA().fit(graph, groups)
+print(paga.connectivities_)
+
+dm = mojolearn.manifold.DiffusionMap(n_comps=10).fit(graph)
+pseudotime = mojolearn.manifold.diffusion_pseudotime(dm, 0, n_dcs=5)      # root: cell 0
+```
+
+## Cytometry
+
+Flow and mass cytometry intensities are transformed with `ArcsinhTransformer` (see
+[Single-cell preprocessing](single_cell_preprocessing.md)) and clustered with `FlowSOM`, the FlowSOM R
+package's self-organizing map followed by consensus hierarchical clustering of its nodes.
+`SelfOrganizingMap` is the map on its own.
+
+```python
+markers = rng.normal(size=(20_000, 12)).astype(np.float32)
+X = mojolearn.ArcsinhTransformer(cofactor=5.0).fit_transform(markers)
+labels = mojolearn.FlowSOM(n_clusters=10, xdim=10, ydim=10, seed=1).fit_predict(X)
+```
+
+## Spatial data
+
+`spatial_neighbors` builds the graph of spots or cells from their coordinates, as Squidpy's
+`gr.spatial_neighbors` (see [Single-cell workflows](clustering.md#single-cell-workflows)). The spatial
+statistics follow Squidpy's `gr` functions: `spatial_autocorr` (Moran's I and Geary's C of each gene, with
+permutation p-values), `ripley` (Ripley's F, G, K and L), `nhood_enrichment` (how often cell types neighbor each
+other, against permutations) and `co_occurrence` (co-occurrence of cell types by distance).
+
+```python
+xy = rng.random((3000, 2), dtype=np.float32)
+conn, dist = mojolearn.spatial_neighbors(xy, n_neighs=6)
+expr = rng.random((3000, 5), dtype=np.float32)          # five genes
+moran = mojolearn.spatial_autocorr(expr, conn, n_perms=100, seed=1)
+```
 
 ## Marker genes
 

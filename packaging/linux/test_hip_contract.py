@@ -34,6 +34,22 @@ def test_rcp_inside_a_division_expansion_is_exact():
         assert hc.refused_sites(asm) == []
     bare = listing("k", "v_mul_f32_e32 v1, v2, v3", "v_rcp_f32_e32 v4, v1", "v_mul_f32_e32 v5, v4, v6")
     assert hc.refused_sites(bare) == [("k", "v_rcp_f32 (outside a division expansion)")]
+    # A large kernel: the scheduler moved the v_div_* marks more than WINDOW instructions from the reciprocal
+    # (nlme_diagnostics, build of 2026-11-30: 14 and 19). The expansion's own Newton step on the reciprocal
+    # (`1.0 - d * r`) and a v_div_fmas / v_div_fixup further on still identify the division.
+    filler = ["v_cndmask_b32_e32 v30, v31, v32, vcc"] * 15
+    spread = listing("k", "v_div_scale_f32 v1, s[0:1], v20, v20, v3", *filler, "v_rcp_f32_e32 v5, v20",
+                     "v_mov_b32_e32 v13, s4", "v_fma_f32 v0, -v20, v5, 1.0", "v_fmac_f32_e32 v5, v0, v5", *filler,
+                     "v_div_fmas_f32 v6, v5, v4, v1", "v_div_fixup_f32 v7, v6, v20, v3")
+    assert hc.refused_sites(spread) == []
+    # the same distance with NO Newton step on the reciprocal is still a bare reciprocal
+    far_bare = listing("k", *filler, "v_rcp_f32_e32 v5, v20", "v_mul_f32_e32 v6, v5, v7", *filler,
+                       "v_div_fmas_f32 v6, v5, v4, v1", "v_div_fixup_f32 v7, v6, v20, v3")
+    assert hc.refused_sites(far_bare) == [("k", "v_rcp_f32 (outside a division expansion)")]
+    # a Newton step with no division after it is refused too
+    no_div = listing("k", *filler, "v_rcp_f32_e32 v5, v20", "v_fma_f32 v0, -v20, v5, 1.0", "v_fmac_f32_e32 v5, v0, v5",
+                     *filler)
+    assert hc.refused_sites(no_div) == [("k", "v_rcp_f32 (outside a division expansion)")]
 
 
 def test_sabotage_kernels_share_the_ptx_allow_list(tmp_path, monkeypatch):

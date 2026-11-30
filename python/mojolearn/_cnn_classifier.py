@@ -29,24 +29,61 @@ __all__ = ["CNNClassifier"]
 
 
 class CNNClassifier(_Layer, _CheckMixin):
-    """A small CNN image classifier, sklearn-shaped: for each entry of
-    `conv_channels` a Conv2d (kernel_size, 'same' zero padding for odd
-    kernels) -> ReLU -> MaxPool2d(pool_size) block (the pool is skipped once
-    the map is smaller than the window), then one Linear layer to the
-    classes; softmax cross entropy (mean); `optimizer` 'sgd' (torch.optim.SGD:
-    momentum, dampening, nesterov, weight_decay), 'adam' or 'adamw'
-    (torch.optim.Adam / AdamW: betas, eps, weight_decay). The whole fit runs
-    as one compiled program on the GPU (or the CPU). X is (n, C*H*W) rows
-    with `input_shape=(C, H, W)`, or (n, C, H, W). After `fit`, `losses_`
-    holds every minibatch's loss and `loss_curve_` each epoch's mean loss.
-    `device` is None (this installation's device), "gpu" or "cpu".
+    """A small convolutional image classifier with the scikit-learn interface.
+
+    For each entry of ``conv_channels``, a convolution (``kernel_size``, with
+    'same' zero padding for odd kernels), ReLU and max pooling
+    (``pool_size``; skipped once the map is smaller than the window), then
+    one linear layer to the classes, trained with the mean softmax cross
+    entropy. The whole fit runs as one compiled program on the GPU (or the
+    CPU). X is ``(n, C*H*W)`` rows with ``input_shape=(C, H, W)``, or
+    ``(n, C, H, W)``.
+
+    Parameters
+    ----------
+    input_shape : (int, int, int)
+        ``(C, H, W)`` of each image.
+    conv_channels : tuple of int, default (8,)
+        Output channels of each convolution block.
+    kernel_size : int, default 3
+    pool_size : int, default 2
+    learning_rate : float, default 0.01
+    momentum, dampening, nesterov : default 0.9, 0.0, False
+        ``torch.optim.SGD``'s, for ``optimizer='sgd'``.
+    betas, eps : default (0.9, 0.999), 1e-8
+        ``torch.optim.Adam``'s, for ``optimizer='adam'`` or ``'adamw'``.
+    weight_decay : float, default 0.0
+    batch_size : int, default 32
+    max_iter : int, default 10
+        Epochs.
+    shuffle : bool, default True
+    random_state : int, default 0
+    numeric_mode : {'identical', 'fast'} or None, default None
+        None uses the process default.
+    optimizer : {'sgd', 'adam', 'adamw'}, default 'sgd'
+    device : {None, 'gpu', 'cpu'}, default None
+        None runs on this installation's device.
 
     Attributes
     ----------
+    losses_ : sequence of float
+        The loss of every minibatch of the last fit.
+    loss_curve_ : sequence of float
+        The mean loss of every epoch.
     fit_loop_ : tuple of (int, float)
         The number of epochs the last fit ran and the time in milliseconds
         its epoch loop took, from the start of the first epoch to the end of
-        the last."""
+        the last.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> rng = np.random.default_rng(0)
+    >>> X = rng.random((64, 1, 8, 8), dtype=np.float32)
+    >>> y = (X[:, 0, :4].mean(axis=(1, 2)) > 0.5).astype(np.int64)
+    >>> clf = mojolearn.CNNClassifier((1, 8, 8), conv_channels=(4,), max_iter=2).fit(X, y)
+    >>> labels = clf.predict(X[:5])
+    """
 
     # The member ABI (core/member_abi.mojo): family 21 (Cnn), kind 0.
     _mojolearn_member = (21, 0)

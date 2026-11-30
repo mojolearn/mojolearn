@@ -152,7 +152,7 @@ class GaussianRandomProjection(_RandomProjection):
         matrix scikit-learn draws for that seed.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
 
     Attributes
@@ -218,7 +218,7 @@ class SparseRandomProjection(_RandomProjection):
         matrix scikit-learn draws for that seed.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
 
     Attributes
@@ -307,7 +307,7 @@ class NMF(_DeviceDoor, _Base):
         Visit coordinates in random order in each ``"cd"`` sweep.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
 
     Attributes
@@ -479,7 +479,7 @@ class FastICA(_DeviceDoor, _Base):
         Seed for the default ``w_init``; None means 0.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
 
     Attributes
@@ -633,7 +633,7 @@ class FactorAnalysis(_DeviceDoor, _Base):
         Accepted for scikit-learn compatibility; unused.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
 
     Attributes
@@ -827,7 +827,7 @@ class LatentDirichletAllocation(_DeviceDoor, _Base):
         Seed; None means 0.
     numeric_mode : {"identical", "fast"} or None, default None
         Numeric mode for this estimator. None uses the package default
-        (``"identical"`` unless changed). In ``identical`` mode, mojolearn returns
+        (``"identical"`` unless changed). In ``identical`` mode, Mojolearn returns
         the same bits on Apple, NVIDIA and AMD GPUs.
 
     Attributes

@@ -1,0 +1,25 @@
+diff --git a/ensemble/forest_auxiliary_units.mojo b/ensemble/forest_auxiliary_units.mojo
+index 94b411f1a8..0000000000 100644
+--- a/ensemble/forest_auxiliary_units.mojo
++++ b/ensemble/forest_auxiliary_units.mojo
+@@ -4,6 +4,7 @@ Prefix contract: strict tree-order sum / number of trees in that prefix.
+ Outputs are row-major. A zero output address requests no allocation/write.
+ """
+ from std.memory import bitcast
++from std.sys.compile import is_defined  # SABOTAGE post090-forest-apply-gpu (lane arms-all-api-1)
+ from checks.numerics import ftz, identical_div
+ 
+ comptime AuxI32 = MutPointer[Int32, MutAnyOrigin]
+@@ -46,7 +47,11 @@ def _forest_auxiliary_row_shared[RF_INPUT: Bool](offsets: AuxI32, colid: AuxI32,
+             node = child + (0 if _aux_key(value) <= _aux_key(threshold.unsafe_load(base+node)) else 1)
+             steps += 1
+         if emit_leaf:
+-            leaf_out.unsafe_store(row*trees+t, Int32(node))
++            var leaf_id = Int32(node)
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE post090-forest-apply-gpu (lane arms-all-api-1): the first tree's leaf id of every row has its low bit flipped after the walk, the GPU bindings only
++                if t == 0:
++                    leaf_id = leaf_id ^ Int32(1)
++            leaf_out.unsafe_store(row*trees+t, leaf_id)
+         if emit_prefix or emit_prediction:
+             for c in range(outputs):
+                 var value = leaves.unsafe_load((base+node)*outputs+c)

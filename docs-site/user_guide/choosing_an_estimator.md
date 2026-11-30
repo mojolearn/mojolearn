@@ -47,7 +47,7 @@ print(forest.score(X_test, y_test), linear.score(X_test, y_test))
 
 ## Devices and numeric modes
 
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. `identical` is the
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. `identical` is the
 default, so every example in these guides runs in it without extra settings. On Apple GPUs you can
 choose `fast` instead, which is tuned for speed and does not promise identical bits:
 

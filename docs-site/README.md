@@ -10,7 +10,14 @@ tools/publish_sites.sh --dry-run   # build and record, no deploy
 tools/publish_sites.sh             # the same, then deploy both
 ```
 
-It builds from the latest origin/main in its own worktrees, against the release on PyPI. To build only
+It builds from the latest origin/main in its own worktrees, against the release on PyPI. To read the
+documentation of a release before it is on PyPI, build it against a local build's wheels (never deployed):
+
+```sh
+tools/publish_sites.sh --dry-run --wheel-dir <dir>   # mojolearn or mojolearn-core, plus the vendor wheels
+```
+
+To build only
 the docs by hand, install `requirements.txt` and the release being documented, then:
 
 ```sh

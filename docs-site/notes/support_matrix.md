@@ -1,6 +1,6 @@
 # Support matrix
 
-What mojolearn {{release}} supports: platforms, Python versions, devices and numeric modes. Release notes
+What Mojolearn {{release}} supports: platforms, Python versions, devices and numeric modes. Release notes
 are in [Release notes](../community/release_notes.md).
 `mojolearn doctor` reports what the installed wheel supports on your machine.
 
@@ -47,9 +47,11 @@ same code. Use [`verify`](../user_guide/verify.md) to check them.
 | `identical` | The default. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. |
 | `fast` | Opt-in mode for throughput. Results can vary across runs and devices. |
 
-On Apple GPUs, `fast` requires fast kernels for the selected operation. On Linux,
-including CPU-only installs, `fast` uses the identical kernels when the installation
-has no separate fast kernels. See [Numeric modes](../user_guide/numeric_modes.md).
+`fast` runs on a GPU whose wheel carries fast kernels for the selected family: on Apple, NVIDIA and AMD
+GPUs, gradient boosting, forests, the classical families and the neural blocks; on Apple GPUs also the
+byte-level language model and `CausalLM`, which run `identical` only on NVIDIA and AMD. `device="cpu"` runs
+`identical`, and a CPU-only Linux install answers `fast` with the identical kernels. See
+[Numeric modes](../user_guide/numeric_modes.md).
 
 ## The CPU surface
 

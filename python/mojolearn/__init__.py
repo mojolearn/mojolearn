@@ -3,7 +3,7 @@
 """GPU machine learning in Mojo with explicit numerical contracts.
 
 The same source tree targets Apple Metal, NVIDIA CUDA, and AMD HIP.
-``identical`` is the default mode. In ``identical`` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+``identical`` is the default mode. In ``identical`` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 On a machine with no GPU, ``fit`` trains on the CPU for every estimator with a CPU binding and
 refuses by name otherwise, and saved models predict on the CPU: classical
 estimators, forests and boosting, neural blocks and loaded language models.

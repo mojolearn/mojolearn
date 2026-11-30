@@ -1,0 +1,32 @@
+# Public names outside the endpoint census (tools/verification_endpoints.py does not enumerate them), each with its
+# decision (lane arms-all-api-2, 2026-11-30; the names arms-all-api-1 listed as "outside the census and without a lane").
+# tools/endpoint_arm_reach.py reads this file: a `lane:<name>` row must name a lane that an arm in
+# tools/identity_lanes/coverage_sabotage.tsv names (else --check fails), and the summary prints the counts.
+# endpoint_device_scope.tsv cannot hold these: verification_endpoints.py refuses a scoped name the census lacks.
+# Decisions: `lane:<lane>` (it computes in identical mode on one device and that lane runs it, with an arm on it),
+# `scoped` (multi-device, fast mode only, a testing tool, or a container that computes nothing), `open` (owed).
+# TAB separated: public name, decision, reason.
+mojolearn.cross_vendor.ordered_fold	lane:cross-vendor-fold	the shard fold in logical order on one device (device=); arms coverage-precise-bindings-cross_vendor_fold (cpu+gpu) and coverage-autograd-model_verify
+mojolearn.cross_vendor.fold_pair	lane:cross-vendor-fold	the two-buffer fold with the fixed FTZ contract; same lane and arms as ordered_fold
+mojolearn.cross_vendor.state_hash	lane:cross-vendor-fold	SHA-256 over the four state buffers in a fixed order, host image on every install; arm post090-cross-vendor-state-hash (lane arms-all-api-2)
+mojolearn.cross_vendor.trainer_state_hash	open	the same hasher (cross_vendor_state_hash) over a ParallelByteLanguageModelTrainer's exported raw state: post090-cross-vendor-state-hash faults it, but no lane builds that trainer and hashes it; owed: a cross-vendor-trainer lane over the psd/byte-lm trainer fixture
+mojolearn.cross_vendor.Coordinator	scoped	multi-process replicated training over sockets (several workers, several devices); its arithmetic is ordered_fold, which cross-vendor-fold verifies
+mojolearn.cross_vendor.Worker	scoped	multi-process replicated training over sockets (several workers, several devices); its arithmetic is ordered_fold, which cross-vendor-fold verifies
+mojolearn.cross_vendor.BatchFeed	scoped	a container of the batches a worker reads; computes nothing
+mojolearn.cross_vendor.LearningRateTable	scoped	a container of the per-step learning rates a worker reads; computes nothing
+mojolearn.cross_vendor.CrossVendorMismatch	scoped	an exception class
+mojolearn.cross_vendor.PROTOCOL	scoped	a protocol name string
+mojolearn.ops.gradcheck	scoped	a developer testing tool for custom backward rules (like torch.autograd.gradcheck): it returns a verdict, not answer bits, and every tensor computation in it is a native session operation the autograd lanes verify (sequence-tape-program, sequence-tape-sequential)
+mojolearn.ops.GradcheckError	scoped	the exception gradcheck raises
+mojolearn.ops.Program.distribute	scoped	multi-device: one program split over several devices; multi-GPU verification retired 2026-10-31 (docs/TOMBSTONES.md MOJOLEARN_PAR_VERIFY)
+mojolearn.ops.Session.load_distributed	scoped	multi-device: loads a program split over several devices; multi-GPU verification retired 2026-10-31 (docs/TOMBSTONES.md MOJOLEARN_PAR_VERIFY)
+mojolearn.ops.Session.load_partitioned	scoped	multi-device: loads a program partitioned over several devices; multi-GPU verification retired 2026-10-31 (docs/TOMBSTONES.md MOJOLEARN_PAR_VERIFY)
+mojolearn._distributed_program.DistributedProgram	scoped	multi-device: the object Program.distribute returns
+mojolearn._partitioned_program.PartitionedProgram	scoped	multi-device: the object Session.load_partitioned returns
+mojolearn.linalg_fast.matmul_fused	scoped	fast mode only: the fused epilogue matmul has no identical-mode route
+mojolearn.linalg_fast.has_fused	scoped	fast mode only: a capability probe
+mojolearn.linalg_fast.EPILOGUES	scoped	fast mode only: the epilogue names
+mojolearn.linalg_fast.has_bf16	scoped	fast mode only: a capability probe (bf16 tensor cores are not identical)
+mojolearn.linalg_fast.to_bf16	scoped	fast mode only: bf16 conversion (bf16 tensor cores are not identical)
+mojolearn.linalg_fast.from_bf16	scoped	fast mode only: bf16 conversion (bf16 tensor cores are not identical)
+mojolearn.linalg_fast.matmul_bf16	scoped	fast mode only: bf16 matmul (bf16 tensor cores are not identical)
