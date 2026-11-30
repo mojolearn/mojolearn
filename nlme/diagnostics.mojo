@@ -37,15 +37,19 @@ from nlme.layout import (
 from nlme.small_linalg import Vec8, dot5, chol5, chol_inverse
 from nlme.spec import Spec, subject_params, NF, NI
 from nlme.subject import individual, subject_dose, eta_grad, resid_var, inner_search, _is_obs, inner_eval, _f0_pass
+from nlme.jet import NlmeArena
 from checks.numerics import identical_cos
 
 
 def nlme_subject_diagnostics[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF,
-                                         scratch: NF, eta: NF, posthoc: Bool, residuals: Bool, dg: NF):
+                                         scratch: NF, eta: NF, posthoc: Bool, residuals: Bool, dg: NF,
+                                         ar: NlmeArena):
     """PRED and IPRED of every record of the subject (DG_* words of each
     record), IWRES and CWRES of its observations when `residuals`. With
     `posthoc` the etas are first searched (the FOCEI conditional mode, from
-    the given eta: NONMEM's POSTHOC step after FO) and written back."""
+    the given eta: NONMEM's POSTHOC step after FO) and written back. `ar`: the
+    thread's workspace (the two dosing runs in its regions 0 and 1; lane
+    nlme-gpu-frame-1)."""
     # the per-record scratch stride at the spec's width (lane pmx-gaps-1; WS_STRIDE at width MK)
     comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
     var par = subject_params(s, phi, cov)
@@ -58,15 +62,16 @@ def nlme_subject_diagnostics[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0
                 dg[r * DG_STRIDE + w] = nan32()
         return
     if posthoc:
-        et = inner_search(s, par, et, rf, ri, r0, r1, scratch, True)
+        et = inner_search(s, par, et, rf, ri, r0, r1, scratch, True, ar)
         for a in range(s.q):
             eta[a] = et[a]
     var ind0 = individual(s, par, Vec8(0.0))
     var ind = individual(s, par, et)
-    # PRED and IPRED at every record (rows after the last observation too): two runs of the dosing engine
-    var dose0 = subject_dose[False](s, ind0, rf, ri, r0, r1, True)
+    # PRED and IPRED at every record (rows after the last observation too): two runs of the dosing engine, live
+    # together (workspace regions 0 and 1)
+    var dose0 = subject_dose[False](s, ind0, ar, 0, rf, ri, r0, r1, True)
     var f0 = dose0.jet()
-    var dose = subject_dose[False](s, ind, rf, ri, r0, r1, True)
+    var dose = subject_dose[False](s, ind, ar, 1, rf, ri, r0, r1, True)
     var fj = dose.jet()
     # once per subject: Laplace, as FOCEI, conditions V on f(eta) (lane nlme-2)
     var interaction = s.method == METHOD_FOCEI or s.method == METHOD_LAPLACE
@@ -147,7 +152,7 @@ def nlme_subject_stats(ri: NI, dg: NF, r0: Int, r1: Int, eta: NF, q: Int, dst: N
 
 
 def nlme_subject_ebv[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, scratch: NF,
-                                 eta: NF, dst: NF):
+                                 eta: NF, dst: NF, ar: NlmeArena):
     """Lane pmx-gaps-2, once per fit (NONMEM's EBV shrinkage): the conditional variance of each of the subject's
     random effects at its EBE, the diagonal of M^-1 with M = OMEGA^-1 + sum_j (g_j g_j' / V_j + interaction term)
     (nlme/subject.mojo `inner_eval`: the first-order approximation of half the Hessian of the individual objective,
@@ -163,9 +168,9 @@ def nlme_subject_ebv[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r
         return
     var interaction = s.method != METHOD_FOCE
     if not interaction:
-        if not _f0_pass(s, par, rf, ri, r0, r1, scratch):
+        if not _f0_pass(s, par, rf, ri, r0, r1, scratch, ar):
             return
-    var inn = inner_eval(s, par, et, rf, ri, r0, r1, scratch, interaction)
+    var inn = inner_eval(s, par, et, rf, ri, r0, r1, scratch, interaction, ar)
     if not inn.ok:
         return
     var lm = inn.m.copy()
@@ -203,7 +208,7 @@ def nlme_normal(seed: UInt64, stream: UInt64, idx: UInt64) -> Float32:
 
 
 def nlme_subject_simulate[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, seed: UInt64,
-                          subject: Int, replicate: Int, n_sub: Int, eta_out: NF, y_out: NF):
+                          subject: Int, replicate: Int, n_sub: Int, eta_out: NF, y_out: NF, ar: NlmeArena):
     """Simulated DV of each observation record (NaN elsewhere) under the
     model at phi, with this subject's eta drawn from N(0, OMEGA) and written
     to eta_out. Replicate r of subject i draws from its own streams,
@@ -223,7 +228,7 @@ def nlme_subject_simulate[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: I
         et[a] = acc
         eta_out[a] = acc
     var ind = individual(s, par, et)
-    var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
+    var dose = subject_dose[False](s, ind, ar, 0, rf, ri, r0, r1)
     var fj = dose.jet()
     var ok = par.ok and ind.ok
     for r in range(r0, r1):
