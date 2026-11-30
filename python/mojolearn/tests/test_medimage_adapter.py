@@ -112,7 +112,7 @@ def test_a_mask_written_back_lines_up_with_its_image(tmp_path):
     # (n, 1, h, w) is accepted too; a wrong shape is refused
     medimage.write_mask(slices[:, None], image, tmp_path / "out2.nii.gz")
     with pytest.raises(ValueError, match="do not match"):
-        medimage.write_nifti(slices[:, :2], image, tmp_path / "bad.nii.gz")
+        medimage.write_nifti(slices[:, :1], image, tmp_path / "bad.nii.gz")  # (4, 1, 3) against (4, 2, 3)
     with pytest.raises(ValueError, match="DICOM"):
         medimage.write_dicom(slices, image, tmp_path / "d")
 
@@ -212,7 +212,9 @@ def test_predict_labels_of_a_fitted_unet_takes_the_largest_logit():
     import mojolearn
     X = np.random.default_rng(0).standard_normal((2, 1, 8, 8)).astype(np.float32)
     masks = medimage.one_hot((X[:, 0] > 0).astype(np.int32), 2)
-    model = mojolearn.UNet(1, 2, 8, depth=1, base_channels=4).fit(X, masks, epochs=1, batch_size=2, seed=0)
+    # UNet returns a Sequential, which is compiled before fit (_x_sequence_unet.py docstring)
+    model = mojolearn.UNet(1, 2, 8, depth=1, base_channels=4).compile(loss="dice_ce", optimizer="adam", lr=1e-3)
+    model = model.fit(X, masks, epochs=1, batch_size=2, seed=0)
     labels = medimage.predict_labels(model, X)
     logits = model.predict(X).reshape(2, 2, 8, 8)  # the test's oracle only
     assert labels.dtype == np.int32 and labels.shape == (2, 8, 8)
