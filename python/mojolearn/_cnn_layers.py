@@ -14,15 +14,48 @@ __all__ = ["Conv2d", "Conv1d", "MaxPool2d", "AvgPool2d", "MaxPool1d", "AvgPool1d
 
 
 class Conv2d(_Layer):
-    """2-D convolution, PyTorch `nn.Conv2d` semantics: im2col onto the pinned
-    GEMM (mojolearn.identical.gemm.fp32.v1) forward and backward. `padding`
-    is an int, a pair, 'same' (stride 1) or 'valid'; `padding_mode` zeros,
-    reflect, replicate or circular (an explicit pad, then an unpadded conv,
-    as PyTorch does); `groups` splits channels into independent convs (one
-    GEMM each; groups == in_channels is a depthwise conv). `forward(x)`
-    takes (N, C, H, W) float32; `backward(grad_out)` returns grad_x and sets
-    `grad_weight_`, `grad_bias_`. `transform(X)` is the row form: X is
-    (n, C*H*W) with `input_shape=(C, H, W)`."""
+    """2-D convolution layer, as PyTorch's ``nn.Conv2d``.
+
+    ``forward(x)`` takes ``(N, C, H, W)`` float32 and returns the
+    convolution; ``backward(grad_out)`` returns the gradient of the input and
+    sets ``grad_weight_`` and ``grad_bias_``. ``transform(X)`` is the row
+    form: X is ``(n, C*H*W)`` with ``input_shape=(C, H, W)``. The weights
+    are drawn at construction from ``random_state``, as PyTorch initializes
+    them; ``set_weights``, ``state_dict`` and ``load_state_dict`` replace
+    them.
+
+    Parameters
+    ----------
+    in_channels, out_channels : int
+        Channels of the input and of the output.
+    kernel_size : int or (int, int)
+        The window.
+    stride : int or (int, int), default 1
+    padding : int, (int, int), 'same' or 'valid', default 0
+        'same' (stride 1) keeps the spatial size.
+    dilation : int or (int, int), default 1
+    groups : int, default 1
+        Independent channel groups; ``groups == in_channels`` is a depthwise
+        convolution.
+    bias : bool, default True
+    padding_mode : {'zeros', 'reflect', 'replicate', 'circular'}, default 'zeros'
+    random_state : int, default 0
+        Seed of the initial weights.
+    input_shape : tuple or None, default None
+        ``(C, H, W)`` of the rows ``transform`` takes.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        None uses the process default.
+    device : {None, 'gpu', 'cpu'}, default None
+        None runs on this installation's device.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> conv = mojolearn.Conv2d(3, 8, 3, padding=1)
+    >>> x = np.random.default_rng(0).random((2, 3, 16, 16), dtype=np.float32)
+    >>> y = conv.forward(x)
+    >>> grad_x = conv.backward(np.ones((2, 8, 16, 16), np.float32))
+    """
     _PAD_MODES = {"zeros": 0, "reflect": 1, "replicate": 2, "circular": 3}
 
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1,
@@ -121,8 +154,18 @@ class Conv2d(_Layer):
 
 
 class Conv1d(Conv2d):
-    """1-D convolution, PyTorch `nn.Conv1d` semantics: Conv2d over (N, C, 1, L)
-    (padding int, 'same' or 'valid'; every padding_mode; groups)."""
+    """1-D convolution layer, as PyTorch's ``nn.Conv1d``, over ``(N, C, L)``.
+
+    The parameters are those of :class:`Conv2d` with one value per
+    argument: ``padding`` is an int, 'same' or 'valid'; every
+    ``padding_mode`` and ``groups`` are supported.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> conv = mojolearn.Conv1d(4, 8, 5, padding="same")
+    >>> y = conv.forward(np.random.default_rng(0).random((2, 4, 32), dtype=np.float32))
+    """
 
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1,
                  bias=True, padding_mode="zeros", random_state=0, input_shape=None, numeric_mode=None, device=None):
@@ -166,9 +209,30 @@ class _Pool2d(_Layer):
 
 
 class MaxPool2d(_Pool2d):
-    """PyTorch `nn.MaxPool2d` (floor or ceil mode): the first maximum in (kh, kw)
-    order wins a tie, a NaN wins. `indices_` holds the flat h*W + w of each
-    winner (return_indices's values)."""
+    """2-D max pooling layer, as PyTorch's ``nn.MaxPool2d``, over ``(N, C, H, W)``.
+
+    The first maximum of a window (in row-major order) wins a tie, and a NaN
+    wins. After ``forward``, ``indices_`` holds the flat ``h * W + w`` of
+    each winner (PyTorch's ``return_indices`` values); ``backward(grad_out)``
+    returns the gradient of the input.
+
+    Parameters
+    ----------
+    kernel_size : int or (int, int)
+    stride : int, (int, int) or None, default None
+        None is ``kernel_size``.
+    padding : int or (int, int), default 0
+    dilation : int or (int, int), default 1
+    ceil_mode : bool, default False
+    input_shape, numeric_mode, device
+        As in :class:`Conv2d`.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> pool = mojolearn.MaxPool2d(2)
+    >>> y = pool.forward(np.random.default_rng(0).random((2, 3, 8, 8), dtype=np.float32))
+    """
 
     # lane gap-neural-overhead2 (2026-10-02): on the GPU binding the winners
     # stay on the device for the backward (they were downloaded by the
@@ -191,8 +255,28 @@ class MaxPool2d(_Pool2d):
 
 
 class AvgPool2d(_Pool2d):
-    """PyTorch `nn.AvgPool2d` (floor or ceil mode, count_include_pad,
-    divisor_override)."""
+    """2-D average pooling layer, as PyTorch's ``nn.AvgPool2d``, over ``(N, C, H, W)``.
+
+    Parameters
+    ----------
+    kernel_size : int or (int, int)
+    stride : int, (int, int) or None, default None
+        None is ``kernel_size``.
+    padding : int or (int, int), default 0
+    ceil_mode : bool, default False
+    count_include_pad : bool, default True
+        Count the zero padding in the divisor.
+    divisor_override : int or None, default None
+        Divide every window by this number instead.
+    input_shape, numeric_mode, device
+        As in :class:`Conv2d`.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> pool = mojolearn.AvgPool2d(2)
+    >>> y = pool.forward(np.random.default_rng(0).random((2, 3, 8, 8), dtype=np.float32))
+    """
 
     def __init__(self, kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True,
                  divisor_override=None, input_shape=None, numeric_mode=None, device=None):
@@ -214,7 +298,16 @@ class _Pool1dMixin:
 
 
 class MaxPool1d(_Pool1dMixin, MaxPool2d):
-    """PyTorch `nn.MaxPool1d`: MaxPool2d over (N, C, 1, L)."""
+    """1-D max pooling layer, as PyTorch's ``nn.MaxPool1d``, over ``(N, C, L)``.
+
+    The parameters are those of :class:`MaxPool2d` with one value per
+    argument.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> y = mojolearn.MaxPool1d(2).forward(np.random.default_rng(0).random((2, 3, 16), dtype=np.float32))
+    """
 
     def __init__(self, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=False,
                  input_shape=None, numeric_mode=None, device=None):
@@ -222,7 +315,16 @@ class MaxPool1d(_Pool1dMixin, MaxPool2d):
 
 
 class AvgPool1d(_Pool1dMixin, AvgPool2d):
-    """PyTorch `nn.AvgPool1d`: AvgPool2d over (N, C, 1, L)."""
+    """1-D average pooling layer, as PyTorch's ``nn.AvgPool1d``, over ``(N, C, L)``.
+
+    The parameters are those of :class:`AvgPool2d` with one value per
+    argument (no ``divisor_override``).
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> y = mojolearn.AvgPool1d(2).forward(np.random.default_rng(0).random((2, 3, 16), dtype=np.float32))
+    """
 
     def __init__(self, kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True,
                  input_shape=None, numeric_mode=None, device=None):
@@ -254,12 +356,34 @@ class _Linear(_Layer):
 
 
 class BatchNorm2d(_Layer):
-    """PyTorch `nn.BatchNorm2d` (affine, track_running_stats): training mode
-    normalizes by the batch statistics and updates `running_mean_` and `running_var_`
-    (momentum, the unbiased variance); eval mode (`.eval()`) uses the running
-    statistics. Each channel's statistics are one fixed-order fold.
-    `backward` returns grad_x and sets `grad_weight_` (gamma) and `grad_bias_` (beta).
-    `BatchNorm1d` is the same over (N, C) or (N, C, L)."""
+    """Batch normalization layer, as PyTorch's ``nn.BatchNorm2d``, over ``(N, C, H, W)``.
+
+    In training mode (the default) each channel is normalized by the batch's
+    statistics and ``running_mean_`` and ``running_var_`` are updated with
+    ``momentum`` (the unbiased variance, as PyTorch); after ``.eval()`` the
+    running statistics are used. ``backward(grad_out)`` returns the gradient
+    of the input and sets ``grad_weight_`` (gamma) and ``grad_bias_`` (beta).
+    :class:`BatchNorm1d` is the same over ``(N, C)`` or ``(N, C, L)``.
+
+    Parameters
+    ----------
+    num_features : int
+        Channels.
+    eps : float, default 1e-5
+    momentum : float, default 0.1
+    affine : bool, default True
+        Learn a scale and a shift per channel.
+    track_running_stats : bool, default True
+    input_shape, numeric_mode, device
+        As in :class:`Conv2d`.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> bn = mojolearn.BatchNorm2d(3)
+    >>> y = bn.forward(np.random.default_rng(0).random((4, 3, 8, 8), dtype=np.float32))
+    >>> _ = bn.eval()                  # use the running statistics from now on
+    """
 
     # lane gap-neural-io (2026-10-08, plan gaps-2026-10-08 Section 4): the
     # forward and backward already take resident tensors (`_forward_dev`,
@@ -362,15 +486,41 @@ class BatchNorm2d(_Layer):
 
 
 class BatchNorm1d(BatchNorm2d):
-    """PyTorch `nn.BatchNorm1d` over (N, C) or (N, C, L)."""
+    """Batch normalization layer, as PyTorch's ``nn.BatchNorm1d``, over ``(N, C)`` or ``(N, C, L)``.
+
+    The parameters are those of :class:`BatchNorm2d`.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> y = mojolearn.BatchNorm1d(6).forward(np.random.default_rng(0).random((8, 6), dtype=np.float32))
+    """
 
 
 class Dropout2d(_Layer):
-    """PyTorch `nn.Dropout2d`: in training mode each (n, c) channel is zeroed
-    with probability `p` and the rest scaled by 1/(1-p); eval mode is the
-    identity. The mask is Philox4x32-10 of (random_state, the call count)
-    at the channel index, compared as an integer: the same mask on every
-    column (not torch's stream). `mask_` holds the last scale per element."""
+    """Channel dropout layer, as PyTorch's ``nn.Dropout2d``, over ``(N, C, H, W)``.
+
+    In training mode each ``(n, c)`` channel is zeroed with probability
+    ``p`` and the others are scaled by ``1 / (1 - p)``; after ``.eval()`` the
+    layer is the identity. The mask is drawn from a counter-based stream of
+    ``random_state`` and the call count, so it is the same on every device
+    (it is not PyTorch's stream). ``mask_`` holds the last scale of every
+    element.
+
+    Parameters
+    ----------
+    p : float, default 0.5
+        Probability that a channel is zeroed.
+    random_state : int, default 0
+    input_shape, numeric_mode, device
+        As in :class:`Conv2d`.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> drop = mojolearn.Dropout2d(0.25, random_state=1)
+    >>> y = drop.forward(np.ones((2, 4, 3, 3), np.float32))
+    """
 
     # lane gap-neural-io (2026-10-08): resident x, y and dy already run
     # (`_forward_t`, `x_cnn_map2_m`); the flag lets callers pass them, as
@@ -453,22 +603,78 @@ class _AdaptivePool(_Layer):
 
 
 class AdaptiveAvgPool2d(_AdaptivePool):
-    """PyTorch `nn.AdaptiveAvgPool2d` (global average pooling is
-    `AdaptiveAvgPool2d(1)`): each window summed in (h, w) order, one division."""
+    """Adaptive average pooling layer, as PyTorch's ``nn.AdaptiveAvgPool2d``, over ``(N, C, H, W)``.
+
+    Each output cell averages the window PyTorch assigns it; global average
+    pooling is ``AdaptiveAvgPool2d(1)``.
+
+    Parameters
+    ----------
+    output_size : int or (int, int), default 1
+        Height and width of the output.
+    input_shape, numeric_mode, device
+        As in :class:`Conv2d`.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> y = mojolearn.AdaptiveAvgPool2d(1).forward(np.random.default_rng(0).random((2, 8, 7, 7), dtype=np.float32))
+    """
 
 
 class AdaptiveMaxPool2d(_AdaptivePool):
-    """PyTorch `nn.AdaptiveMaxPool2d` (global max pooling is
-    `AdaptiveMaxPool2d(1)`): the first maximum in (h, w) order; `indices_`."""
+    """Adaptive max pooling layer, as PyTorch's ``nn.AdaptiveMaxPool2d``, over ``(N, C, H, W)``.
+
+    Each output cell is the first maximum (in row-major order) of the window
+    PyTorch assigns it, and ``indices_`` holds the winners' positions; global
+    max pooling is ``AdaptiveMaxPool2d(1)``.
+
+    Parameters
+    ----------
+    output_size : int or (int, int), default 1
+        Height and width of the output.
+    input_shape, numeric_mode, device
+        As in :class:`Conv2d`.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> y = mojolearn.AdaptiveMaxPool2d((2, 2)).forward(np.random.default_rng(0).random((2, 8, 7, 7), dtype=np.float32))
+    """
     _max = True
 
 
 class BasicBlock(_Layer):
-    """torchvision.models.resnet.BasicBlock: conv3x3(stride) -> BN -> ReLU ->
-    conv3x3 -> BN, plus the identity (or conv1x1(stride) -> BN when the
-    shape changes), then ReLU. Convolutions carry no bias, as torchvision's.
-    `forward` / `backward` over (N, C, H, W); `parameters()` and
-    `named_parameters()` follow PyTorch."""
+    """ResNet basic block, as torchvision's ``models.resnet.BasicBlock``.
+
+    A 3 x 3 convolution (with ``stride``), batch norm and ReLU, then a 3 x 3
+    convolution and batch norm, added to the input (or to a 1 x 1 convolution
+    and batch norm of it when the shape changes), then ReLU. The
+    convolutions have no bias, as torchvision's. ``forward`` and
+    ``backward`` work over ``(N, C, H, W)``; ``parameters()`` and
+    ``named_parameters()`` follow PyTorch.
+
+    Parameters
+    ----------
+    inplanes : int
+        Channels of the input.
+    planes : int
+        Channels of the output.
+    stride : int, default 1
+    downsample : None or bool, default None
+        Use the 1 x 1 convolution on the shortcut; None decides from the
+        shapes.
+    random_state : int, default 0
+        Seed of the initial weights.
+    input_shape, numeric_mode, device
+        As in :class:`Conv2d`.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> block = mojolearn.BasicBlock(16, 32, stride=2)
+    >>> y = block.forward(np.random.default_rng(0).random((2, 16, 8, 8), dtype=np.float32))
+    """
     expansion = 1
     _device_io = True
 
