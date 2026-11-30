@@ -20,7 +20,7 @@ MODES = {'fast': 0, 'identical': 1}
 BINDINGS = {'_mojolearn' + suffix for suffix in ('', '_pkpd', '_gbdt', '_estimators', '_decomp', '_density','_rf', '_trees',
             '_svm', '_iforest', '_dart', '_solver', '_linkage', '_metrics', '_spectral', '_umap', '_score', '_preprocessing', '_tsa', '_linalg', '_arima', '_training', '_gp',
             '_mamba', '_transformer', '_kernel_methods', '_mixture', '_hdbscan', '_resample', '_ivf',
-            '_embedding', '_nlme')}
+            '_embedding', '_nlme', '_nlme_three_laplace', '_nlme_ext', '_nlme_ext_laplace')}
 CORPUS_CASES = ('base_b2_l4_d8', 'mamba2/m2_base_b2_l4_d32',
                 'mamba3/m3_base_b2_l4_d32')
 SURFACES = ('smoke', 'umap', 'umap-transform', 'umap-quality', 'ordered-rmse', 'mamba', 'transformer', 'arima')

@@ -73,6 +73,11 @@
   "2026-11-29 (lane stats-kit-2): _mojolearn_native_x_stats_host holds the one binding _mojolearn_x_stats_host (release",
   "family stats: the statistics functions' door, which left the prep door bindings/prep_owner_native_door.mojo; its programs run",
   "on the x_prep bindings); new sources, no build has recorded its peak. One more host group.",
+  "2026-11-29 (lane nlme-light-1, nlme/unit_abi.mojo): the nlme family's one GPU group and one host group did not compile in a",
+  "15 GiB runner; each splits into four units by derivative width and objective variant: _mojolearn_native_nlme (the door and",
+  "the base unit), _mojolearn_native_nlme_three_laplace, _mojolearn_native_nlme_ext, _mojolearn_native_nlme_ext_laplace, and",
+  "their _host twins. Each is a subset of the group it left (the GPU group also drops the host column it compiled for",
+  "device='cpu', now served by the host units); no build has recorded their peaks. Device sets +3 groups, host +3.",
   "tools/merged_bindings.py reads this file; bindings/merged_build.sh builds it."
  ],
  "index_file": "_mojolearn_merged.json",
@@ -258,6 +263,15 @@
     "_mojolearn_native_nlme": [
      "_mojolearn_nlme"
     ],
+    "_mojolearn_native_nlme_three_laplace": [
+     "_mojolearn_nlme_three_laplace"
+    ],
+    "_mojolearn_native_nlme_ext": [
+     "_mojolearn_nlme_ext"
+    ],
+    "_mojolearn_native_nlme_ext_laplace": [
+     "_mojolearn_nlme_ext_laplace"
+    ],
     "_mojolearn_native_image": [
      "_mojolearn_x_image"
     ],
@@ -425,6 +439,15 @@
     "_mojolearn_native_nlme_host": [
      "_mojolearn_nlme_host"
     ],
+    "_mojolearn_native_nlme_three_laplace_host": [
+     "_mojolearn_nlme_three_laplace_host"
+    ],
+    "_mojolearn_native_nlme_ext_host": [
+     "_mojolearn_nlme_ext_host"
+    ],
+    "_mojolearn_native_nlme_ext_laplace_host": [
+     "_mojolearn_nlme_ext_laplace_host"
+    ],
     "_mojolearn_native_image_host": [
      "_mojolearn_x_image_host"
     ],
@@ -464,6 +487,9 @@
   "_mojolearn_x_metrics",
   "_mojolearn_x_fft",
   "_mojolearn_nlme",
+  "_mojolearn_nlme_three_laplace",
+  "_mojolearn_nlme_ext",
+  "_mojolearn_nlme_ext_laplace",
   "_mojolearn_x_pmx",
   "_mojolearn_x_survival",
   "_mojolearn_x_image"

@@ -471,3 +471,25 @@ glue table, so DART still loads x_trees. RandomTreesEmbedding has no entry of it
 x_trees glue operations (`x_trees_leaf_numbering`, `x_trees_onehot_leaves`, apply, uniform) and the ExtraTrees fit of
 `_mojolearn_trees`. Python connects `_mojolearn_dart` when the first DART class registers
 (`_native_trees_bridge.register_boost`).
+
+## 11. The 2026-11-29 nlme split: one family in four units by width and objective
+
+Lane nlme-light-1 (nlme/unit_abi.mojo; inventory ~/mojolearn-evidence/briefs-20261129/nlme-light-1-work/instantiations.md).
+`_mojolearn_native_nlme` (identical, every GPU target) and `_mojolearn_native_nlme_host` did not compile inside a 15 GiB
+runner: the weight is instantiation (third-order jets of up to 120 lanes, every PK closed form inlined at every
+subject pass), at three derivative widths, with both objective variants in every backend, and the GPU binary also
+compiled the whole host column for `device='cpu'`.
+
+| unit (GPU / host) | serves | share of the per-tier weight (rough, linear) |
+|---|---|---:|
+| `_mojolearn_nlme` / `_mojolearn_nlme_host` | the door, NM-TRAN; MK every method; MK3 FO/FOCE/FOCEI/SAEM, predict, simulate | 22% |
+| `_mojolearn_nlme_three_laplace` / `_host` | MK3 Laplace fit | 29% |
+| `_mojolearn_nlme_ext` / `_host` | MKX FO/FOCE/FOCEI/SAEM, predict, simulate | 16% |
+| `_mojolearn_nlme_ext_laplace` / `_host` | MKX Laplace fit | 39% |
+
+The backends take the objective variant as a compile-time parameter (`NlmeHost[K, L]`, `NlmeDevice[K, L]`), so a unit
+compiles only its own. The door's route (nlme/route_*.mojo) runs the base unit directly and the others through each
+unit's one-entry table (core/entry_table.mojo), records, request and result passed by address and moved by swap (the
+cross-image heap form of checks/cross_image_heap). `device='cpu'` on a GPU installation runs the host units (the
+GPU binary compiles no host body). python/mojolearn/_pmx_estimator.py loads every unit at import. No group has a
+recorded peak; each plans at its tier's largest row in `tools/release_github_build.py` until a build records it.

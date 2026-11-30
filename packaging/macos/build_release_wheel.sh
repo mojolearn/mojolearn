@@ -120,9 +120,10 @@ FAST_CLASSICAL_NAMES="_mojolearn _mojolearn_estimators _mojolearn_decomp _mojole
 # FAST_CLASSICAL lists above on 2026-09-27 (lane neural): fast and identical.
 # The two lists below are empty until an expansion lane
 # declares an identical-only binding.
-# lane nlme-1 (2026-11-29): NonlinearMixedEffects builds IDENTICAL only.
-IDENTICAL_ONLY_SCRIPTS="build_nlme.sh"
-IDENTICAL_ONLY_NAMES="_mojolearn_nlme"
+# lane nlme-1 (2026-11-29): NonlinearMixedEffects builds IDENTICAL only; lane nlme-light-1: its four units
+# (the door and base unit, then the MK3 Laplace, MKX and MKX Laplace units; nlme/unit_abi.mojo).
+IDENTICAL_ONLY_SCRIPTS="build_nlme.sh build_nlme_three_laplace.sh build_nlme_ext.sh build_nlme_ext_laplace.sh"
+IDENTICAL_ONLY_NAMES="_mojolearn_nlme _mojolearn_nlme_three_laplace _mojolearn_nlme_ext _mojolearn_nlme_ext_laplace"
 # THE EXPANSION LANES' GPU BINDINGS (lane/algos-prep, 2026-09-27), read from
 # the per-lane fragments python/mojolearn/host_surface.py merges; empty until
 # a lane declares one, and then appended to the four lists above. Never spell

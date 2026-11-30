@@ -85,6 +85,13 @@ comptime METHOD_LAPLACE = 3
 # (nlme/saem_driver.mojo) before any FO / FOCE / FOCEI / Laplace code runs.
 comptime METHOD_SAEM = 4
 
+# ---- the objective variants a backend instantiation compiles (lane nlme-light-1; nlme/host_backend.mojo
+# NlmeHost[K, L], nlme/device_backend.mojo NlmeDevice[K, L]): both, chosen per evaluation by the spec's method (the
+# native checks' form), the FO / FOCE / FOCEI objective only, or the Laplace objective only (the binary units).
+comptime NLME_OBJ_BOTH = -1
+comptime NLME_OBJ_PLAIN = 0
+comptime NLME_OBJ_LAPLACE = 1
+
 # ---- covariance step forms (NONMEM $COVARIANCE MATRIX=; lane nlme-2)
 comptime COVMAT_SANDWICH = 0   # the default: R^-1 S R^-1
 comptime COVMAT_R = 1          # MATRIX=R: 2 R^-1

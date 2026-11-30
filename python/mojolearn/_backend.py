@@ -308,6 +308,11 @@ _MODULES = (
     # lane nlme-1 (2026-11-29): NonlinearMixedEffects (bindings/_mojolearn_nlme.mojo +
     # build_nlme.sh), IDENTICAL only: not in _CLASSICAL_FAST, so `_IDENTICAL_ONLY` holds it.
     "_mojolearn_nlme",
+    # lane nlme-light-1 (2026-11-29): its three units (nlme/unit_abi.mojo; the door runs them by one native call),
+    # IDENTICAL only as the door is.
+    "_mojolearn_nlme_three_laplace",
+    "_mojolearn_nlme_ext",
+    "_mojolearn_nlme_ext_laplace",
     # lane pk-ode-1 (2026-11-29): the pharmacometrics numerics (expm, expm_multiply, simulate), both tiers.
     "_mojolearn_pkpd",
 )

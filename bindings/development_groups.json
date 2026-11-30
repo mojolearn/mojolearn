@@ -29,6 +29,15 @@
       "nlme": [
         "_mojolearn_nlme"
       ],
+      "nlme_three_laplace": [
+        "_mojolearn_nlme_three_laplace"
+      ],
+      "nlme_ext": [
+        "_mojolearn_nlme_ext"
+      ],
+      "nlme_ext_laplace": [
+        "_mojolearn_nlme_ext_laplace"
+      ],
       "estimators": [
         "_mojolearn_estimators"
       ],
@@ -177,6 +186,15 @@
       ],
       "nlme": [
         "_mojolearn_nlme_host"
+      ],
+      "nlme_three_laplace": [
+        "_mojolearn_nlme_three_laplace_host"
+      ],
+      "nlme_ext": [
+        "_mojolearn_nlme_ext_host"
+      ],
+      "nlme_ext_laplace": [
+        "_mojolearn_nlme_ext_laplace_host"
       ],
       "linalg": [
         "_mojolearn_linalg_host"

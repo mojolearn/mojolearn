@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The host column's operations at one instantiation (lane nlme-light-1; the bodies of nlme/host_column.mojo's
+`_host_*`, moved here unchanged but for the objective variant `L`, nlme/layout.mojo NLME_OBJ_*).
+
+Every function is generic over the width K (and the fit over L), so a binary compiles only the instantiations it
+calls: the all-in-one column (nlme/host_column.mojo, the native checks) calls every one, each binary unit
+(nlme/route_host.mojo, nlme/unit_*_host.mojo) only its own. predict, simulate and SAEM's FOCEI backend never
+evaluate a Laplace objective, so they run the FO / FOCE / FOCEI instantiation (NLME_OBJ_PLAIN; before this lane they
+ran the backend that compiled both and evaluated neither Laplace)."""
+from nlme.layout import SP_METHOD, METHOD_FOCEI, NLME_OBJ_PLAIN
+from nlme.records import NlmeRecords
+from nlme.driver import NlmeFitResult
+from nlme.fit import NlmeRequest, nlme_fit_on, nlme_predict_on, nlme_simulate_on
+from nlme.host_backend import NlmeHost
+from nlme.saem_types import SaemSettings, SaemFitResult, saem_classes, saem_words, saem_check
+from nlme.saem_driver import saem_fit_on, saem_seed, SAEM_TAG_MCMC, SAEM_TAG_IS
+from nlme.saem_host import SaemHost
+
+
+def nlme_host_fit[K: Int, L: Int](var rec: NlmeRecords, req: NlmeRequest) raises -> NlmeFitResult:
+    var n_sub = rec.n_sub
+    var be = NlmeHost[K, L](req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
+    return nlme_fit_on(be, req, n_sub)
+
+
+def nlme_host_predict[K: Int](var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+    var be = NlmeHost[K, NLME_OBJ_PLAIN](req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
+    return nlme_predict_on(be, req)
+
+
+def nlme_host_simulate[K: Int](var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+    var be = NlmeHost[K, NLME_OBJ_PLAIN](req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
+    return nlme_simulate_on(be, req)
+
+
+def nlme_host_fit_saem[K: Int](var rec: NlmeRecords, req: NlmeRequest, st: SaemSettings) raises -> SaemFitResult:
+    # lane saem-1: SAEM's passes on their own backend (a copy of the records), the linearisation,
+    # conditional modes and diagnostics on the family's FOCEI backend (the records themselves)
+    var n_sub = rec.n_sub
+    var n_obs = rec.n_obs
+    saem_check(st, n_sub)
+    var cls = saem_classes(req.spec, req.sh)
+    var sb = SaemHost[K](req.spec.copy(), req.fs.copy(), saem_words(cls, st, n_sub), rec, req.sh.p, cls.bmask.copy(),
+                         st.n_chains, saem_seed(st.seed, SAEM_TAG_MCMC), saem_seed(st.seed, SAEM_TAG_IS))
+    var spec = req.spec.copy()
+    spec[SP_METHOD] = Int32(METHOD_FOCEI)
+    var be = NlmeHost[K, NLME_OBJ_PLAIN](spec^, req.fs.copy(), rec^, req.sh.q, req.sh.p)
+    return saem_fit_on(sb, be, req, st, cls, n_sub, n_obs)

@@ -364,13 +364,12 @@ UNIT_PEAK_GIB = {
     # group of its own, a subset of that group's sources: it starts at that group's row; no RECORDED_UNIT_PEAK_GIB
     # row, so it gets a runner of its own until a build records its peak.
     ("identical", "_mojolearn_native_x_metrics", "cuda"): 13, ("identical", "_mojolearn_native_x_metrics", "hip"): 13,
-    # orchestrator (2026-11-29): the nlme groups (jets up to third order with 64-lane Hessians, all inlined) do not
-    # fit a runner. Build 0.9.1.dev0+9cc6e0bdb3b1: the identical compile was stopped by the memory guard at 13.6 GiB
-    # RSS after 329 s with its 1 GiB swap full, on cuda and hip; the host compile was stopped on one of three legs.
-    # The true peaks are NOT measured: 40 and 24 are planning values that give the compile swap (33 and 14 GiB)
-    # until a finished build records them. Owed: make the group lighter (split it, or bound the inlining).
-    ("identical", "_mojolearn_native_nlme", "cuda"): 40, ("identical", "_mojolearn_native_nlme", "hip"): 40,
-    ("host", "_mojolearn_native_nlme_host", "cuda"): 24, ("host", "_mojolearn_native_nlme_host", "hip"): 24,
+    # TOMBSTONE (lane nlme-light-1, 2026-11-29): the orchestrator's planning rows 40 (identical) and 24 (host) for the
+    # whole nlme groups (build 0.9.1.dev0+9cc6e0bdb3b1: the identical compile stopped by the memory guard at 13.6 GiB,
+    # the host compile on one of three legs) are removed with the reason for them: each group is now four units
+    # (bindings/merged_groups.json; nlme/unit_abi.mojo), each a subset of the group it left, the GPU groups without the
+    # host column. No unit has a recorded peak, so each plans at its tier's largest row (unit_peak_gib) and gets a
+    # runner of its own until a build records it (RECORDED_UNIT_PEAK_GIB).
     ("fast", "_mojolearn_native_x_metrics", "cuda"): 11, ("fast", "_mojolearn_native_x_metrics", "hip"): 11,
 }
 #: THE RECORDED PEAK OF ONE MERGED UNIT ON A FREE RUNNER, GiB (lane fx-build-tools, 2026-11-18): the largest
@@ -717,7 +716,8 @@ def split(builds, shards, weights=None):
 #: running sum above never counted (fft, image, pkpd, x_pmx in both tiers, nlme identical, and their host groups):
 #: a Linux set under MOJOLEARN_RELEASE_MODES "fast identical" plans 20 identical + 19 fast + 42 host compiles + the
 #: adapters + the assemble job = 83 (identical alone: 64), so 66 refused the plan. 86: three to spare.
-MERGED_JOBS_PER_SET = 86
+#: Lane nlme-light-1 (2026-11-29) adds three identical and three host compiles (the nlme units): 89; 92, three to spare.
+MERGED_JOBS_PER_SET = 92
 #: GitHub Actions' limit on the jobs one matrix generates per workflow run (build_plan refuses a plan above it).
 GITHUB_MATRIX_MAX = 256
 

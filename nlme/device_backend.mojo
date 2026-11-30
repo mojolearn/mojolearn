@@ -23,6 +23,7 @@ from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from nlme.layout import (
     MK, MQ, nlme_ws_stride, OUT_STRIDE, OUT_LO, DG_STRIDE, RF_STRIDE, RI_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE,
+    NLME_OBJ_BOTH, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE,
 )
 from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
@@ -137,9 +138,13 @@ def _blocks(n: Int, tpb: Int) -> Int:
     return max(1, (n + tpb - 1) // tpb)
 
 
-struct NlmeDevice[K: Int = MK](NlmeBackend):
+struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     """The device backend at derivative width K (lane pmx-gaps-1: the column instantiates it once per public call
-    at the model's width; every subject kernel it launches is that width's instantiation)."""
+    at the model's width; every subject kernel it launches is that width's instantiation).
+
+    `L` (lane nlme-light-1; nlme/layout.mojo NLME_OBJ_*): which objective kernel this instantiation compiles,
+    both (the spec's method picks one per evaluation, as before), the FO / FOCE / FOCEI kernel only or the Laplace
+    kernel only (the binary units of nlme/unit_*.mojo)."""
     var ctx: DeviceContext
     var n_sub: Int
     var n_rec: Int
@@ -271,23 +276,30 @@ struct NlmeDevice[K: Int = MK](NlmeBackend):
         self._upload_phi(phi)
         var ein = self._acc()
         var eout = self._trial()
-        # one Bool per evaluation picks the kernel (lane nlme-2)
+        # one Bool per evaluation picks the kernel (lane nlme-2); lane nlme-light-1: a unit's instantiation
+        # (L >= 0) compiles only its own kernel
         if self.laplace:
-            self.ctx.enqueue_function[nlme_objective_laplace_kernel[Self.K]](
-            self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
-            self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
-            self.d_scratch.unsafe_ptr(), ein, eout, self.d_out.unsafe_ptr(), Int32(self.n_sub),
-            Int32(1) if want_grad else Int32(0),
-            grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
-            )
+            comptime if Self.L != NLME_OBJ_PLAIN:
+                self.ctx.enqueue_function[nlme_objective_laplace_kernel[Self.K]](
+                self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
+                self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
+                self.d_scratch.unsafe_ptr(), ein, eout, self.d_out.unsafe_ptr(), Int32(self.n_sub),
+                Int32(1) if want_grad else Int32(0),
+                grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+                )
+            else:
+                raise Error("RuntimeError: nlme: a Laplace evaluation reached the FO/FOCE/FOCEI unit")
         else:
-            self.ctx.enqueue_function[nlme_objective_kernel[Self.K]](
-            self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
-            self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
-            self.d_scratch.unsafe_ptr(), ein, eout, self.d_out.unsafe_ptr(), Int32(self.n_sub),
-            Int32(1) if want_grad else Int32(0),
-            grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
-            )
+            comptime if Self.L != NLME_OBJ_LAPLACE:
+                self.ctx.enqueue_function[nlme_objective_kernel[Self.K]](
+                self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
+                self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
+                self.d_scratch.unsafe_ptr(), ein, eout, self.d_out.unsafe_ptr(), Int32(self.n_sub),
+                Int32(1) if want_grad else Int32(0),
+                grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+                )
+            else:
+                raise Error("RuntimeError: nlme: an FO/FOCE/FOCEI evaluation reached the Laplace unit")
         var src: NF = self.d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         return self._column_sums(src, self.n_sub, OUT_STRIDE, OUT_STRIDE, OUT_LO)
 

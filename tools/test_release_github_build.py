@@ -422,7 +422,9 @@ class RedBuildsReportEarly(unittest.TestCase):
         text = (ROOT / ".github/workflows" / rgb.WORKFLOW).read_text()
         shard = text[text.index("\n  shard:\n"):text.index("\n  assemble:\n")]
         assemble = text[text.index("\n  assemble:\n"):text.index("\n  host:\n")]
-        self.assertIn("fail-fast: true", shard)
+        # fail-fast is on unless the repository variable MOJOLEARN_BUILD_KEEP_GOING is 1 (2026-11-29: a first
+        # compile of a wave reports every broken group in one round); the default is still fail-fast.
+        self.assertIn("fail-fast: ${{ vars.MOJOLEARN_BUILD_KEEP_GOING != '1' }}", shard)
         self.assertNotIn("fail-fast: false", shard)
         self.assertIn("(needs.shard.result == 'success' || needs.shard.result == 'skipped')", assemble)
 

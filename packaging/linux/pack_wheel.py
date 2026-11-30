@@ -270,8 +270,11 @@ FAST_CLASSICAL_NAMES = (
 #: Empty since the neural blocks gained FAST (lane neural, 2026-09-27); the
 #: optional byte LM is added by `tier_names(include_byte_lm=True)`.
 IDENTICAL_ONLY_NAMES = (
-    # lane nlme-1 (2026-11-29): NonlinearMixedEffects
+    # lane nlme-1 (2026-11-29): NonlinearMixedEffects; lane nlme-light-1: its three unit bindings
     "_mojolearn_nlme",
+    "_mojolearn_nlme_three_laplace",
+    "_mojolearn_nlme_ext",
+    "_mojolearn_nlme_ext_laplace",
 )
 TIERS = ("fast", "identical")
 
