@@ -64,6 +64,7 @@ from nlme.pk import pk_modes, SubjectDose, ModesN
 from nlme.spec import NF, NI
 from nlme.host_backend import _fp, _ip
 from nlme.device_backend import _NLME_CTX_SLOT
+from checks.native_tests.kit import upload_into
 
 comptime _N_GRID = 700
 comptime _N = _N_GRID + 5
@@ -344,10 +345,10 @@ def _run[V: Int, K: Int](name: String, expect_defect: Bool = False) raises:
     var d_rf = ctx.enqueue_create_buffer[DType.float32](2 * RF_STRIDE)
     var d_ri = ctx.enqueue_create_buffer[DType.int32](2 * RI_STRIDE)
     var d_out = ctx.enqueue_create_buffer[DType.float32](n)
-    ctx.enqueue_copy(dst_buf=d_x, src_ptr=xs.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_f, src_ptr=flags.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_rf, src_ptr=rf.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_ri, src_ptr=ri.unsafe_ptr())
+    upload_into(ctx, d_x, xs)
+    upload_into(ctx, d_f, flags)
+    upload_into(ctx, d_rf, rf)
+    upload_into(ctx, d_ri, ri)
     var px: NF = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var pf: NI = d_f.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var prf: NF = d_rf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -638,7 +639,7 @@ def _run_fields[V: Int](name: String, expect_defect: Bool = False) raises:
     var ctx = process_ctx[_NLME_CTX_SLOT]()
     var d_x = ctx.enqueue_create_buffer[DType.float32](n)
     var d_out = ctx.enqueue_create_buffer[DType.float32](n * _W)
-    ctx.enqueue_copy(dst_buf=d_x, src_ptr=xs.unsafe_ptr())
+    upload_into(ctx, d_x, xs)
     var px: NF = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var po: NF = d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     ctx.enqueue_function[_fields_kernel[V]](
@@ -878,7 +879,7 @@ def _run_ident[K: Int, T: Int](name: String) raises:
     var ctx = process_ctx[_NLME_CTX_SLOT]()
     var d_x = ctx.enqueue_create_buffer[DType.float32](n)
     var d_out = ctx.enqueue_create_buffer[DType.float32](n * W)
-    ctx.enqueue_copy(dst_buf=d_x, src_ptr=xs.unsafe_ptr())
+    upload_into(ctx, d_x, xs)
     var px: NF = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var po: NF = d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     ctx.enqueue_function[_ident_kernel[K, T]](
