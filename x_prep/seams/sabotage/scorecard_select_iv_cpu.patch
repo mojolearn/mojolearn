@@ -1,0 +1,12 @@
+diff --git a/bindings/prep_scorecard_native_door.mojo b/bindings/prep_scorecard_native_door.mojo
+--- a/bindings/prep_scorecard_native_door.mojo
++++ b/bindings/prep_scorecard_native_door.mojo
+@@ -618,7 +618,7 @@ def _select_by_iv(args: PythonObject, context: PythonObject, b: PythonObject) raises -> PythonObject:
+     var out = _i32_out(Python.tuple(count), context)
+     var op = _I32P(unsafe_from_address=_addr(out))
+     for a in range(count):  # small-loop(features)
+-        op[a] = Int32(keep[order[a]])
++        op[a] = Int32(keep[order[count - 1 - a]])  # SABOTAGE scorecard-select-iv-cpu (lane coverage-audit-1): the selection comes out lowest IV first
+     _ = len(neg)
+     _ = bn^
+     return out

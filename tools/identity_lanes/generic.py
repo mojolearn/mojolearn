@@ -55,7 +55,9 @@ _generic_GROUPS = (
 )
 #: the public namespaces walked, top level first. `manifold` (lane verify-endpoints-1): DiffusionMap is public as
 #: `mojolearn.manifold.DiffusionMap` only (not in `mojolearn.__all__`), so no namespace walked it; the other classes
-#: of `manifold.__all__` are top-level ones, walked once under their first name
+#: of `manifold.__all__` are top-level ones, walked once under their first name. Lane coverage-audit-1 (2026-11-30)
+#: added DiffusionMap to `mojolearn.__all__` (it was top-level in `_LAZY_NAMES` and documented): it is now walked at
+#: the top level and `manifold` adds nothing; it stays for a future manifold-only class
 _generic_NAMESPACES = ("", "model_selection", "models", "training", "tokenizer", "manifold")
 #: rows and features of the generic fixture
 _generic_ROWS = 64

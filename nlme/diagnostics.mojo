@@ -65,12 +65,15 @@ def nlme_subject_diagnostics[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0
     var ind = individual(s, par, et)
     # PRED and IPRED at every record (rows after the last observation too): two runs of the dosing engine
     var dose0 = subject_dose[False](s, ind0, rf, ri, r0, r1, True)
+    var f0 = dose0.jet()
     var dose = subject_dose[False](s, ind, rf, ri, r0, r1, True)
+    var fj = dose.jet()
     # once per subject: Laplace, as FOCEI, conditions V on f(eta) (lane nlme-2)
     var interaction = s.method == METHOD_FOCEI or s.method == METHOD_LAPLACE
     for r in range(r0, r1):
-        var pred = dose0.record(rf, ri, r, True).v if ind0.ok else nan32()
-        var fj = dose.record(rf, ri, r, True)
+        dose0.record(rf, ri, r, True, f0)
+        var pred = f0.v if ind0.ok else nan32()
+        dose.record(rf, ri, r, True, fj)
         var ipred = fj.v if ind.ok else nan32()
         dg[r * DG_STRIDE + DG_PRED] = pred
         dg[r * DG_STRIDE + DG_IPRED] = ipred
@@ -221,13 +224,14 @@ def nlme_subject_simulate[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: I
         eta_out[a] = acc
     var ind = individual(s, par, et)
     var dose = subject_dose[False](s, ind, rf, ri, r0, r1)
+    var fj = dose.jet()
     var ok = par.ok and ind.ok
     for r in range(r0, r1):
         y_out[r] = nan32()
         if not ok:
             continue   # the whole subject is NaN: its rows are not run
         var obs = _is_obs(ri, r)
-        var fj = dose.record(rf, ri, r, obs)
+        dose.record(rf, ri, r, obs, fj)
         if not obs:
             continue
         var f = fj.v
