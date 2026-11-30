@@ -45,6 +45,9 @@ comptime _NLME_CTX_SLOT = "MojolearnNlmeContextIdenticalV1" if GLOBAL_NUMERIC_MO
 struct NlmeLocalWords[K: Int]:
     """The words of a kernel's own workspace in its frame: the whole layout on Apple, one word elsewhere."""
     comptime N = NlmeArenaLayout[Self.K].WORDS if TARGET_HAS_APPLE_GPU else 1
+    #: the device arena's words per thread: the whole layout on NVIDIA and AMD, one word on Apple (its kernels never
+    #: read the arena: `nlme_thread_arena`; lane nlme-apple-follow-1 removed the full-size buffer there)
+    comptime ARENA = 1 if TARGET_HAS_APPLE_GPU else NlmeArenaLayout[Self.K].WORDS
 
 
 @always_inline
@@ -71,7 +74,8 @@ def nlme_objective_kernel[K: Int](
 ):
     """Every kernel of this column is instantiated at the model's derivative width K (lane pmx-gaps-1; the backend
     picks the width once per public call). `arena`, `cap`: the backend's workspace buffer and its thread count
-    (lane nlme-gpu-frame-1: the subject's heavy state lives there, not in the thread's frame)."""
+    (lane nlme-gpu-frame-1: on NVIDIA and AMD the subject's heavy state lives there, not in the thread's frame; on
+    Apple it lives in the kernel's own local words and the arena is one word per entry: `nlme_thread_arena`)."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(n_sub):
         return
@@ -166,7 +170,7 @@ def nlme_simulate_kernel[K: Int](
 ):
     """One (replicate, subject) per thread (lane nlme-sim-1: every replicate in this one launch). Replicate 0's
     etas go to the accepted table, the others' to `eta_more`; replicate r's DV to sim[r n_rec ..]. Thread u's
-    workspace is entry u of `arena` (cap >= n_rep n_sub)."""
+    workspace is entry u of `arena` (cap >= n_rep n_sub) on NVIDIA and AMD, its own local words on Apple."""
     var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var ns = Int(n_sub)
     if u >= ns * Int(n_rep):
@@ -220,7 +224,8 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     var d_red_b: DeviceBuffer[DType.float32]
     var d_cross: DeviceBuffer[DType.float32]
     #: lane nlme-gpu-frame-1: every subject kernel's per-thread workspace (nlme/pk.mojo `NlmeArenaLayout[K]`), one
-    #: entry per subject, allocated here once per fit and reused by every launch (`arena_cap` entries)
+    #: entry per subject, allocated here once per fit and reused by every launch (`arena_cap` entries); one word per
+    #: entry on Apple, whose kernels use their own local words (`NlmeLocalWords`)
     var d_arena: DeviceBuffer[DType.float32]
     var arena_cap: Int
     var h_phi: List[Float32]
@@ -271,7 +276,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         # every word is written before it is read (the engine's own words, the modal jets zeroed per run, the op
         # slots per op, the trace scratch zeroed per pass): no upload
         var cap = max(1, n_sub)
-        self.d_arena = ctx.enqueue_create_buffer[DType.float32](cap * NlmeArenaLayout[Self.K].WORDS)
+        self.d_arena = ctx.enqueue_create_buffer[DType.float32](cap * NlmeLocalWords[Self.K].ARENA)
         self.arena_cap = cap
         self.h_phi = List[Float32](length=OUT_STRIDE, fill=Float32(0.0))
         self.d_spec = d_spec^
@@ -443,7 +448,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         var units = n_rep * self.n_sub
         var own = n_rep > 1
         var sar = self.ctx.enqueue_create_buffer[DType.float32](
-            units * NlmeArenaLayout[Self.K].WORDS if own else 1)
+            units * NlmeLocalWords[Self.K].ARENA if own else 1)
         var cap = units if own else self.arena_cap
         # the select merges both origins: cast once to the any-origin NF (core/segmented_sort.mojo r8 ping-pong form)
         var ap: NF = (sar.unsafe_ptr() if own else self.d_arena.unsafe_ptr()).unsafe_origin_cast[MutAnyOrigin]()

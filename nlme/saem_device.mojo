@@ -23,7 +23,6 @@ from nlme.reduce import red_chunks
 from nlme.records import NlmeRecords
 from nlme.spec import spec_read, NF, NI
 from nlme.device_backend import _NLME_CTX_SLOT, NLME_TPB, nlme_cross_kernel, nlme_device_sums, nlme_thread_arena, NlmeLocalWords
-from nlme.pk import NlmeArenaLayout
 from nlme.saem import (
     saem_spec_read, saem_subject_init, saem_subject_design, saem_subject_mcmc, saem_subject_derivs,
     saem_subject_combine, saem_subject_is, saem_subject_is_combine, SA_STRIDE, SA_COLS, DS_STRIDE, DS_COLS,
@@ -61,7 +60,8 @@ def saem_mcmc_kernel[K: Int](
     seed_hi: UInt32, it: Int32, z: NF, ue: NF, st: NF, n_sub: Int32, n_units: Int32, arena: NF, cap: Int32,
 ):
     """One unit (chain, subject) per thread: every chain of every subject in this one launch. `arena`, `cap`: the
-    backend's workspace and its entry count (lane nlme-gpu-frame-1; unit u's entry u)."""
+    backend's device arena and its entry count (lane nlme-gpu-frame-1; unit u's entry u). On Apple the unit's
+    workspace is the kernel's own local words instead (nlme/device_backend.mojo `nlme_thread_arena`)."""
     var u = _tid()
     if u >= Int(n_units):
         return
@@ -109,7 +109,8 @@ def saem_is_kernel[K: Int](
     seed_hi: UInt32, n_sub: Int32, n_blocks: Int32, n_is: Int32, nu: Int32, ct: Float32, blocks: NF, arena: NF,
     cap: Int32,
 ):
-    """One (subject, block of IS_BLOCK samples) per thread (its workspace: entry u of `arena`, cap >= the threads)."""
+    """One (subject, block of IS_BLOCK samples) per thread (its workspace: entry u of `arena`, cap >= the
+    threads, on NVIDIA and AMD; the kernel's own local words on Apple)."""
     var u = _tid()
     if u >= Int(n_sub) * Int(n_blocks):
         return
@@ -171,7 +172,8 @@ struct SaemDevice[K: Int = MK](SaemBackend):
     var d_red_a: DeviceBuffer[DType.float32]
     var d_red_b: DeviceBuffer[DType.float32]
     #: lane nlme-gpu-frame-1: the units' per-thread workspace (nlme/pk.mojo `NlmeArenaLayout[K]`), one entry per
-    #: (chain, subject), allocated once per fit
+    #: (chain, subject), allocated once per fit; one word per entry on Apple, whose kernels use their own local words
+    #: (nlme/device_backend.mojo `NlmeLocalWords`)
     var d_arena: DeviceBuffer[DType.float32]
     var arena_cap: Int
 
@@ -234,7 +236,7 @@ struct SaemDevice[K: Int = MK](SaemBackend):
         self.d_red_b = ctx.enqueue_create_buffer[DType.float32](red)
         # every word is written before it is read (nlme/device_backend.mojo NlmeDevice: no upload)
         var cap = max(1, n_units)
-        self.d_arena = ctx.enqueue_create_buffer[DType.float32](cap * NlmeArenaLayout[Self.K].WORDS)
+        self.d_arena = ctx.enqueue_create_buffer[DType.float32](cap * NlmeLocalWords[Self.K].ARENA)
         self.arena_cap = cap
         self.d_spec = d_spec^
         self.d_fs = d_fs^
@@ -404,7 +406,7 @@ struct SaemDevice[K: Int = MK](SaemBackend):
         # lane nlme-gpu-frame-1: the fit's workspace when it has an entry per (subject, block), else one for this
         # call's units, allocated with `blocks` and `ll`
         var own = units > self.arena_cap
-        var sar = self.ctx.enqueue_create_buffer[DType.float32](units * NlmeArenaLayout[Self.K].WORDS if own else 1)
+        var sar = self.ctx.enqueue_create_buffer[DType.float32](units * NlmeLocalWords[Self.K].ARENA if own else 1)
         var cap = units if own else self.arena_cap
         # the select merges both origins: cast once to the any-origin NF (core/segmented_sort.mojo r8 ping-pong form)
         var ap: NF = (sar.unsafe_ptr() if own else self.d_arena.unsafe_ptr()).unsafe_origin_cast[MutAnyOrigin]()
