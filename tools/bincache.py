@@ -1531,7 +1531,17 @@ MAC_CACHE_DEFAULT = Path.home() / "mojolearn-evidence" / "bincache-mac"
 #: (build_env): tools/release.py step_macos_build passes both, and
 #: tools/mac_slot.py run pins MOJOLEARN_COMPILE_JOBS=1. A compile with another
 #: job count is keyed apart (a codegen split is not shown byte-neutral).
-MACOS_RELEASE_COMPILE_ENV = {"MOJOLEARN_PACKAGE_BYTE_LM": "1", "MOJOLEARN_COMPILE_JOBS": "1"}
+#: MOJOLEARN_APPLE_ACCELERATOR (lane apple-gha-accel-1, 2026-11-30): the default-class files' explicit
+#: --target-accelerator (bindings/merged_build.sh), the same on the laptop and on GitHub's hosted runners, so the
+#: Apple wheel has ONE build line. metal:1, the lowest Metal generation, exactly what the metal1 class has always
+#: passed: the wheel's CPU code is pinned to apple-m1 and gated M1-safe (packaging/isa_baseline.py), so its GPU code
+#: targets the same floor. Without it the default class compiled for the BUILDER's GPU (the laptop's M4: Metal 4 AIR,
+#: core/apple_air.mojo), and a hosted VM's paravirtual GPU is unknown to Mojo 1.2 (run 46465204135: "target
+#: 'unknown' is not supported by this build" in the six default-class GPU groups; the metal1 ones built). Measured
+#: that an explicit accelerator embeds kernels under Mojo 1.2: the 0.9.0 _mojolearn_native_m1.so (metal:1) holds
+#: 1150 named Metal compute kernels (release/0.9.0/f6a2ad489ac8/macos-build.log). Keyed (merged_build.sh reads it).
+MACOS_RELEASE_COMPILE_ENV = {"MOJOLEARN_PACKAGE_BYTE_LM": "1", "MOJOLEARN_COMPILE_JOBS": "1",
+                             "MOJOLEARN_APPLE_ACCELERATOR": "metal:1"}
 
 
 def mac_cache_dir(environ=None):
@@ -1553,6 +1563,8 @@ def macos_merged_group(base, directory, stem):
         kind, output = "host", "python/mojolearn/host/%s.so" % stem
         env.pop("MOJOLEARN_GPU_ARCHS", None)
         env.pop("MOJOLEARN_HOST_OUTDIR", None)
+        # a host file has no accelerator; unset as build_release_wheel.sh does, so host keys do not split on it
+        env.pop("MOJOLEARN_APPLE_ACCELERATOR", None)
         env.update(MOJOLEARN_NUMERIC_MODE="identical", MOJOLEARN_TARGET_COLUMN="cpu")
     else:
         kind = "gpu"

@@ -18,10 +18,11 @@
 # apple-fast is the legacy fast set (NO -D MOJOLEARN_NUMERIC_IDENTICAL: the `afn_*` routes, POLICY_BUILD_LEGACY_FAST),
 # apple-identical the Apple column of the identical set, apple-host the CPU column on the Apple CPU. Flags are those
 # of merged_build.sh's Darwin branch: --target-cpu apple-m1; a `metal1` file adds --target-accelerator metal:1; a
-# `default` file passes NO accelerator on the release Mac (the compiler reads the Mac's GPU). A GitHub-hosted Mac is
+# `default` file passed NO accelerator on the release Mac until 2026-11-30 (the compiler read the Mac's GPU). A GitHub-hosted Mac is
 # a VM whose GPU the compiler does not know ("Unknown GPU architecture detected", wheel-ci.yml's header), so here a
-# `default` file names its accelerator: APPLE_ACCEL (default apple-m2, the M2 Pro that records the Apple column;
-# `native` passes no flag, exactly the release line). On a Linux runner the same kinds are CROSS-elaborated
+# `default` file names its accelerator: APPLE_ACCEL (default metal:1, the release line since 2026-11-30:
+# merged_build.sh MOJOLEARN_APPLE_ACCELERATOR from tools/bincache.py MACOS_RELEASE_COMPILE_ENV; `native` passes no
+# flag, the builder's own GPU). On a Linux runner the same kinds are CROSS-elaborated
 # (--target-triple arm64-apple-macosx11.0): no Apple machine at all; whether the compiler accepts that is what
 # `suite=apple-parse` of native-checks.yml was written to find out. Either way this is parse, type check and
 # elaboration only: no AIR, no metallib, no link, nothing run.
@@ -113,9 +114,9 @@ step_parse_group() {
             target="--target-cpu apple-m1"
             # off macOS: cross-elaborate for the Apple triple (the floor merged_build.sh links for, 11.0)
             [ "$sys" = Darwin ] || target="--target-triple arm64-apple-macosx11.0 --target-cpu apple-m1"
-            accel=${APPLE_ACCEL:-apple-m2}
+            accel=${APPLE_ACCEL:-metal:1}
             # no Mac, no GPU to read: `native` can only mean a named accelerator there
-            [ "$sys" = Darwin ] || [ "$accel" != native ] || accel=apple-m2
+            [ "$sys" = Darwin ] || [ "$accel" != native ] || accel=metal:1
             case "${CLS:-default}" in
                 metal1) accel_flags="--target-accelerator metal:1" ;;
                 host) accel_flags="" ;;

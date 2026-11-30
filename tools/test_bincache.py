@@ -1300,9 +1300,40 @@ class OneMacCacheTests(unittest.TestCase):
 
     def test_the_release_compile_settings_are_the_mac_slot_and_byte_lm_ones(self):
         self.assertEqual(bc.MACOS_RELEASE_COMPILE_ENV,
-                         {"MOJOLEARN_PACKAGE_BYTE_LM": "1", "MOJOLEARN_COMPILE_JOBS": "1"})
+                         {"MOJOLEARN_PACKAGE_BYTE_LM": "1", "MOJOLEARN_COMPILE_JOBS": "1",
+                          "MOJOLEARN_APPLE_ACCELERATOR": "metal:1"})
         slot = (REPO_ROOT / "tools" / "mac_slot.py").read_text()
         self.assertIn('MOJOLEARN_COMPILE_JOBS="1"', slot, "tools/mac_slot.py run pins one compiler worker")
+
+    def test_the_apple_accelerator_is_one_build_line_and_a_key_field(self):
+        # ONE build line: build_release_wheel.sh defaults to the value the Python callers (tools/release.py,
+        # tools/apple_github_build.py, tools/development_build.py) key with.
+        accel = bc.MACOS_RELEASE_COMPILE_ENV["MOJOLEARN_APPLE_ACCELERATOR"]
+        wheel = (REPO_ROOT / "packaging" / "macos" / "build_release_wheel.sh").read_text()
+        self.assertIn('export MOJOLEARN_APPLE_ACCELERATOR="${MOJOLEARN_APPLE_ACCELERATOR-%s}"' % accel, wheel)
+        # merged_build.sh passes it to the default class only, on Darwin only, and names it on a non-comment line,
+        # so closure-v2 keys it (keyed_env): set and unset never share a key.
+        script = (REPO_ROOT / "bindings" / "merged_build.sh").read_text()
+        self.assertIn('default) [ "$kind" = host ] || [ -z "$apple_accel" ] || '
+                      'class_flags="--target-accelerator $apple_accel" ;;', script)
+        self.assertIn('metal1) class_flags="--target-accelerator metal:1" ;;', script)
+        self.assertIn("apple_accel=${MOJOLEARN_APPLE_ACCELERATOR:-}", script)
+        names, _patterns = bc.read_variables([script])
+        self.assertIn("MOJOLEARN_APPLE_ACCELERATOR", names)
+        readers = (names, [])
+        on = dict(bc.MACOS_RELEASE_COMPILE_ENV, MOJOLEARN_NUMERIC_MODE="identical")
+        off = {k: v for k, v in on.items() if k != "MOJOLEARN_APPLE_ACCELERATOR"}
+        self.assertEqual(bc.keyed_env(on, readers)["MOJOLEARN_APPLE_ACCELERATOR"], accel)
+        self.assertNotEqual(bc.keyed_env(on, readers), bc.keyed_env(off, readers))
+        self.assertNotEqual(bc.keyed_env(on, readers), bc.keyed_env(dict(on, MOJOLEARN_APPLE_ACCELERATOR="metal:2"),
+                                                                    readers))
+        # a host file has no accelerator: its environment drops it, so host keys do not split on it
+        _kind, _output, host = bc.macos_merged_group(on, "host", "_mojolearn_native_host")
+        self.assertNotIn("MOJOLEARN_APPLE_ACCELERATOR", host)
+        _kind, _output, gpu = bc.macos_merged_group(on, "identical", "_mojolearn_native")
+        self.assertEqual(gpu["MOJOLEARN_APPLE_ACCELERATOR"], accel)
+        self.assertIn("set -- env -u MOJOLEARN_GPU_ARCHS -u MOJOLEARN_HOST_OUTDIR -u MOJOLEARN_APPLE_ACCELERATOR "
+                      "MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_TARGET_COLUMN=cpu", wheel)
 
     def test_group_environment_matches_build_release_wheel_sh(self):
         base = {"MOJOLEARN_GPU_ARCHS": "metal:3", "MOJOLEARN_HOST_OUTDIR": "/elsewhere", "KEEP": "1"}
@@ -1325,8 +1356,8 @@ class OneMacCacheTests(unittest.TestCase):
         for line in ('host) output="python/mojolearn/host/$stem.so"; kind=host ;;',
                      'fast) output="python/mojolearn/$stem.so"; kind=gpu ;;',
                      '*) output="python/mojolearn/$mode/$stem.so"; kind=gpu ;;',
-                     "set -- env -u MOJOLEARN_GPU_ARCHS -u MOJOLEARN_HOST_OUTDIR MOJOLEARN_NUMERIC_MODE=identical "
-                     "MOJOLEARN_TARGET_COLUMN=cpu",
+                     "set -- env -u MOJOLEARN_GPU_ARCHS -u MOJOLEARN_HOST_OUTDIR -u MOJOLEARN_APPLE_ACCELERATOR "
+                     "MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_TARGET_COLUMN=cpu",
                      'set -- env MOJOLEARN_NUMERIC_MODE="$mode"',
                      'export MOJOLEARN_BINCACHE_OUTPUTS="$output" MOJOLEARN_BINCACHE_SHELL=sh',
                      '"$@" $runner ./bindings/merged_build.sh "$kind" --group "$stem"'):

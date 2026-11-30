@@ -36,10 +36,10 @@ name: Apple fast check
 #   says ran / refused / crashed / timeout with the message, and records the Metal device macOS reports. A crash or
 #   a missing Metal feature on the paravirtual device is REPORTED; product code is never weakened for it.
 #
-# `accel`: the --target-accelerator of a default-class file. On the release Mac such a file passes NO accelerator
-# (the compiler reads the Mac's GPU, and that is the only form measured to embed every kernel); on a hosted VM the
-# compiler did not know the GPU ("Unknown GPU architecture detected", 2026-08-22), so the default names one:
-# apple-m2 (the M2 Pro that records the Apple column). `native` passes nothing: the exact release line.
+# `accel`: the --target-accelerator of a default-class file (bindings/merged_build.sh MOJOLEARN_APPLE_ACCELERATOR).
+# The release line is metal:1 (tools/bincache.py MACOS_RELEASE_COMPILE_ENV, 2026-11-30: Mojo 1.2 does not know a
+# hosted VM's GPU, and an explicit accelerator embeds every kernel, as the metal1 files always have), so that is the
+# default. `native` passes nothing: the builder's own GPU (the line before 2026-11-30).
 #
 # MANUAL ONLY (light-checks.yml refuses any other workflow with a push or schedule trigger).
 on:
@@ -63,9 +63,9 @@ on:
         required: false
         default: "fast,identical"
       accel:
-        description: "--target-accelerator of a default-class file: apple-m1 .. apple-m5, or native (no flag, the release line)"
+        description: "--target-accelerator of a default-class file: metal:1 (the release line), apple-m1 .. apple-m5, or native (no flag, the builder's GPU)"
         required: false
-        default: "apple-m2"
+        default: "metal:1"
       units_per_job:
         description: "parse only: most units of one merged file per runner (0 = whole files). The Linux cross parse of a whole file peaked at 5 to 16.7 GiB (run 44768664420); the standard Mac runner has 7 GB"
         required: false
@@ -183,7 +183,7 @@ jobs:
           STEM: ${{ matrix.stem }}
           KEY: ${{ matrix.key }}
           MEMBERS: ${{ matrix.members }}
-          APPLE_ACCEL: ${{ inputs.accel || 'apple-m2' }}
+          APPLE_ACCEL: ${{ inputs.accel || 'metal:1' }}
         run: bash .wf/tools/ops/native_checks_steps.sh parse-group
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
@@ -229,7 +229,7 @@ jobs:
         env:
           SET: ${{ matrix.set }}
           STEM: ${{ matrix.stem }}
-          IN_ACCEL: ${{ inputs.accel || 'apple-m2' }}
+          IN_ACCEL: ${{ inputs.accel || 'metal:1' }}
         run: python3 .wf/tools/ops/apple_fast_check.py build-group --set "$SET" --stem "$STEM" --out out --accel "$IN_ACCEL" --limit 19800
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
@@ -322,7 +322,7 @@ jobs:
           ls results | head -n 80
       - name: Summary
         env:
-          TITLE: "${{ inputs.ref }} (${{ needs.plan.outputs.sha }}) step ${{ inputs.step }} on ${{ inputs.runner || 'macos-15' }}, accelerator ${{ inputs.accel || 'apple-m2' }}"
+          TITLE: "${{ inputs.ref }} (${{ needs.plan.outputs.sha }}) step ${{ inputs.step }} on ${{ inputs.runner || 'macos-15' }}, accelerator ${{ inputs.accel || 'metal:1' }}"
         run: |
           python3 tools/ops/apple_fast_check.py summary --results results --out SUMMARY.md \
               --planned results/apple-plan/planned.json --title "$TITLE"

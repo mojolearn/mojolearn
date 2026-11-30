@@ -58,10 +58,16 @@ Mac promotes an inbox upload only when the R2 object hashes to the archive the j
 (release_github_build.promote). The keys are the LOCAL cache's (bincache local_fields: the runner image's Xcode,
 Metal compiler, SDK and macOS build are key fields), so a runner archive is never placed on the laptop or back.
 
-ACCELERATOR. Default-class files compile with no --target-accelerator, exactly the release Mac's line. A hosted VM
-once failed that ("Unknown GPU architecture detected", 2026-08-22, an older Mojo); the first dispatch shows whether
-Mojo 1.2 detects the runner's paravirtual GPU. If it does not, the fix is a keyed MOJOLEARN_APPLE_ACCELERATOR in
-bindings/merged_build.sh (a one-time full rebuild of every group, so it is not made blind; RESULT lists it).
+ACCELERATOR. Mojo 1.2 does not detect the runner's paravirtual GPU ("Apple M1 (Virtual)"): with no
+--target-accelerator the six default-class GPU groups failed with "target 'unknown' is not supported by this build"
+(run 46465204135, macos-15; the metal1 and host groups built). So the default class names its accelerator:
+MOJOLEARN_APPLE_ACCELERATOR=metal:1 (bincache.MACOS_RELEASE_COMPILE_ENV, which build_env below applies; read by
+bindings/merged_build.sh, keyed). The laptop's release build sets the same value (tools/release.py step_macos_build,
+build_release_wheel.sh's default), so a runner wheel and a laptop wheel are one build line; the switch cost one
+full rebuild of every Darwin GPU group in both caches.
+
+AIR CONTRACT ON A RUNNER. The pack's IDENTICAL AIR gate (packaging/macos/air_contract.py) needs an LLVM `llvm-dis`;
+the macos-15 image has none on the paths it searches, so the pack job installs Homebrew's `llvm` first.
 
 Stdlib only on the runner's system python3, plus tools/bincache.py and tools/release_github_build.py on the Mac.
 """

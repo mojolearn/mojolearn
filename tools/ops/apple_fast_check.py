@@ -14,8 +14,9 @@ holds the plan, the real build of one merged file, placing built files into a pa
         One merged file through bindings/merged_build.sh, the command packaging/macos/build_release_wheel.sh runs
         for that pair (MOJOLEARN_NUMERIC_MODE=<set> sh bindings/merged_build.sh gpu --group <stem>; the host set
         with the CPU column), every core of the runner (MOJOLEARN_COMPILE_JOBS). Writes DIR/pkg/<tier dir>/<stem>.so,
-        DIR/<key>.log, DIR/result-<key>.txt. --accel names the accelerator of a `default` file (a hosted Mac is a VM
-        whose GPU the compiler may not know); `native` passes nothing, which is the release line.
+        DIR/<key>.log, DIR/result-<key>.txt. --accel names the accelerator of a `default` file
+        (MOJOLEARN_APPLE_ACCELERATOR; a hosted Mac is a VM whose GPU Mojo 1.2 does not know); `native` passes
+        nothing (the builder's own GPU). The release line is metal:1 (tools/bincache.py MACOS_RELEASE_COMPILE_ENV).
   place --artifacts DIR --pkg python/mojolearn
         Copy every DIR/**/pkg/**/<stem>.so into the package tree and write each directory's merged index for the
         files present. Prints the planned files that are missing.
@@ -121,7 +122,8 @@ def cmd_build_group(args):
     outdir.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     # exactly the variables packaging/macos/build_release_wheel.sh passes for this pair
-    for name in ("MOJOLEARN_GPU_ARCHS", "MOJOLEARN_HOST_OUTDIR", "MACOSX_DEPLOYMENT_TARGET"):
+    for name in ("MOJOLEARN_GPU_ARCHS", "MOJOLEARN_HOST_OUTDIR", "MACOSX_DEPLOYMENT_TARGET",
+                 "MOJOLEARN_APPLE_ACCELERATOR"):
         env.pop(name, None)
     env["MOJOLEARN_PACKAGE_BYTE_LM"] = "1"
     env["MOJOLEARN_COMPILE_JOBS"] = str(cores())  # every core of the runner (the Mac default is 2)
@@ -135,9 +137,9 @@ def cmd_build_group(args):
     if row["cls"] == "metal1":
         accel = "metal:1 (the file's own flags class)"
     elif row["cls"] == "default" and args.accel != "native":
-        # merged_build.sh passes MOJOLEARN_MOJO_BUILD_FLAGS to the one compile of this file
-        env["MOJOLEARN_MOJO_BUILD_FLAGS"] = (env.get("MOJOLEARN_MOJO_BUILD_FLAGS", "") +
-                                             f" --target-accelerator {args.accel}").strip()
+        # the release build's own switch (bindings/merged_build.sh MOJOLEARN_APPLE_ACCELERATOR; the release value
+        # is tools/bincache.py MACOS_RELEASE_COMPILE_ENV's metal:1)
+        env["MOJOLEARN_APPLE_ACCELERATOR"] = args.accel
         accel = args.accel
     elif row["cls"] == "default":
         accel = "native (no flag: the compiler reads this machine's GPU)"

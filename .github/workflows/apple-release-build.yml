@@ -206,6 +206,15 @@ jobs:
         with:
           pattern: apple-group-*
           path: archives
+      # packaging/macos/air_contract.py (the pack's IDENTICAL AIR gate) disassembles every AIR module with an LLVM
+      # llvm-dis and refuses the wheel without one; the macos-15 image ships only llvm@18, on none of the paths it
+      # searches. Homebrew's current llvm, as on the release Mac (/opt/homebrew/opt/llvm).
+      - name: llvm-dis for the AIR contract gate
+        run: |
+          if [ ! -x /opt/homebrew/opt/llvm/bin/llvm-dis ]; then
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install llvm
+          fi
+          /opt/homebrew/opt/llvm/bin/llvm-dis --version | head -n 3
       - name: Place every group, pack, gate
         env:
           IN_MODES: ${{ inputs.modes || 'identical' }}

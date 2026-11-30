@@ -284,6 +284,13 @@ BUILD_JOBS="${MOJOLEARN_BUILD_JOBS:-4}"
 # One compiler worker per build unless the caller says otherwise (the
 # bindings/build_*.sh default is 2); see the measurement above.
 export MOJOLEARN_COMPILE_JOBS="${MOJOLEARN_COMPILE_JOBS:-1}"
+# THE DEFAULT-CLASS ACCELERATOR (lane apple-gha-accel-1, 2026-11-30): metal:1,
+# the value of tools/bincache.py MACOS_RELEASE_COMPILE_ENV (a test holds them
+# equal; its comment has the evidence), on the laptop and on the hosted runners
+# alike: one build line for the Apple wheel. Set explicitly empty, the
+# default-class files compile for the builder's own GPU (the line before
+# 2026-11-30). The host files unset it below (they have no accelerator).
+export MOJOLEARN_APPLE_ACCELERATOR="${MOJOLEARN_APPLE_ACCELERATOR-metal:1}"
 # REUSED BINDINGS (2026-09-23, tools/release_reuse.py). With
 # MOJOLEARN_REUSE_PLAN set to a macos-plan.json and MOJOLEARN_REUSE_DIR to the
 # directory it was extracted into, a pair whose output the plan names is not
@@ -487,7 +494,7 @@ ordered_pairs | xargs -P "$BUILD_JOBS" -n 2 sh -c '
             rm -f "$output"
         fi
         if [ "$kind" = host ]; then
-            set -- env -u MOJOLEARN_GPU_ARCHS -u MOJOLEARN_HOST_OUTDIR MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_TARGET_COLUMN=cpu
+            set -- env -u MOJOLEARN_GPU_ARCHS -u MOJOLEARN_HOST_OUTDIR -u MOJOLEARN_APPLE_ACCELERATOR MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_TARGET_COLUMN=cpu
         else
             set -- env MOJOLEARN_NUMERIC_MODE="$mode"
         fi
