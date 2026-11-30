@@ -117,7 +117,7 @@ def light_verdict(state):
     if state.get("adapters_enabled", True) and (adapters.get("ok") is not True
             or adapters.get("status") != "PASSED" or adapters.get("rc") != 0
             or adapters.get("phases") != {name: 0 for name in AG.PHASES}):
-        why.append("installed adapters did not complete all three phases")
+        why.append("installed adapters did not complete every phase")
     budget = state.get("budget") or {}
     if (budget.get("scope") != "all" or budget.get("limit_seconds") != P.LIGHT_BUDGET_SECONDS or budget.get("timed_out") is not False
             or not P.finite_seconds(budget.get("elapsed_seconds"), P.LIGHT_BUDGET_SECONDS)
@@ -282,8 +282,11 @@ class Gate:
             raise RuntimeError("installed framework manifest probe failed")
         facts = json.loads(probe_log.read_text().splitlines()[-1])
         try:
+            import adapter_gate as AG
+            # the vendor's torch index (ROCm on AMD): it came from the removed Torch registration's adapters.json
             installs = AW.install_commands(python, facts.get("adapters") or {}, ["torch"], facts.get("extras"),
-                                           test_deps=TORCH_TEST_DEPENDENCIES)
+                                           test_deps=TORCH_TEST_DEPENDENCIES,
+                                           torch_index=AG.TORCH_INDEX.get(self.vendor))
         except ValueError as exc:
             raise RuntimeError("installed wheel cannot install its Torch extra: %s" % exc)
         if self.launch_light(installs["install-torch"], self.out / "logs/install.log"):

@@ -286,7 +286,7 @@ fi
 [[ "$MODE" = shard ]] && export MOJOLEARN_BINCACHE_SHARD_ONLY="$GHA_SHARD_ONLY"
 # NO FRAMEWORK ADAPTERS IN A SHARD (lane build-reuse-1, 2026-11-26). build_sets.sh builds the adapters in every
 # non-PTX set, and a shard runs the whole route, so each of the 15 sm_89 shards of 0.8.67.dev0+acdf0ad30312 compiled
-# them for about 4 min (c_api.mojo -j 2, the MAX package, the Torch registration) beside its own group on the same
+# them for about 4 min (c_api.mojo -j 2, the MAX package, the Torch registration until 2026-11-30) beside its own group on the same
 # 4 vCPU, then threw them away: a shard's tree is never a set, only its archives leave it. The assemble job builds
 # the set's adapters, once per build (the PTX slot sm_80 ships none). MOJOLEARN_RELEASE_ is never a key field
 # (tools/bincache.py NON_BUILD_PREFIXES), so no group key moves.
