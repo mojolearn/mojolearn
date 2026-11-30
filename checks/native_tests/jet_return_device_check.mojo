@@ -65,18 +65,18 @@ from std.sys.info import size_of
 from nlme.jet import (
     JetN, jconst, jvar, jexp, jscale, jmul, jadd, jsub, jrecip, jchain, jsqrt, jdiv, jet_layout_exact, _jadd_body,
     JetWords, jet_load_words, jet_store_words,
-    _jsub_body, _jscale_body, _jmul_body, _jchain_body,
+    _jsub_body, _jscale_body, _jmul_body, _jchain_body, NlmeArena, JetSlots,
 )
 from nlme.layout import (
     h3ixk, MC, METHOD_LAPLACE, ERROR_COMBINED, T3, T3K3, MK, MK3, MKX, MODEL_ONE_CMT, RF_STRIDE, RI_STRIDE, RF_TIME,
     RF_AMT, RI_EVID, RI_CMT,
 )
-from nlme.pk import pk_modes, SubjectDose, ModesN, _pk_modes_body
+from nlme.pk import pk_modes, SubjectDose, ModesN, _pk_modes_body, NlmeArenaLayout, _no_modes
 from nlme.subject import ObsTerms, _third_l, _sig_b
 from nlme.small_linalg import Vec8, mat5_zero
 from nlme.spec import NF, NI, Spec, SubjectParams, IVec8
-from nlme.host_backend import _fp, _ip
-from nlme.device_backend import _NLME_CTX_SLOT
+from nlme.host_backend import _fp, _ip, host_task_arena
+from nlme.device_backend import _NLME_CTX_SLOT, nlme_thread_arena
 from checks.native_tests.kit import upload_into
 
 comptime _N_GRID = 700
@@ -217,16 +217,15 @@ struct _Holder(ImplicitlyCopyable, Movable):
 
 
 @always_inline
-def _v0_store[K: Int](x: Float32, ok: Bool, rf: NF, ri: NI, dst: NF, i: Int):
+def _v0_store[K: Int](x: Float32, ok: Bool, rf: NF, ri: NI, dst: NF, i: Int, ar: NlmeArena):
     """The production path of nlme/diagnostics.mojo:66-76 at width K: one-compartment modes at CL = 0.1,
     V = 100 / x (so the concentration after the dose of 100 at t = 1 is x exp(-0.001 x)), the dosing engine over
-    the two rows (the dose, the observation), the observation's `record(...).v` stored through the same select."""
+    the two rows (the dose, the observation), the observation's `record(...).v` stored through the same select.
+    Lane nlme-gpu-frame-1: the run's state in the thread's workspace `ar`, as the subject bodies keep it."""
     var pv = SIMD[DType.float32, 8](0.0)
     pv[0] = Float32(0.1)
     pv[1] = dv(Float32(100.0), x)
-    var mc = pk_modes[False, K, 1](MODEL_ONE_CMT, False, pv)
-    var md = pk_modes[False, K, 1](MODEL_ONE_CMT, False, pv)
-    var dose = SubjectDose[K, 1, False](MODEL_ONE_CMT, mc, md, rf, ri, 0, 2, True)
+    var dose = SubjectDose[K, 1, False](MODEL_ONE_CMT, pv, ar, 0, rf, ri, 0, 2, True)
     var f = dose.jet()
     dose.record(rf, ri, 0, True, f)
     dose.record(rf, ri, 1, True, f)
@@ -234,13 +233,14 @@ def _v0_store[K: Int](x: Float32, ok: Bool, rf: NF, ri: NI, dst: NF, i: Int):
 
 
 @always_inline
-def _body[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, i: Int):
-    """Variant V's store of input i (module note); the device kernel and the host task run this one body."""
+def _body[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, i: Int, ar: NlmeArena):
+    """Variant V's store of input i (module note); the device kernel and the host task run this one body (`ar`: the
+    input's workspace, read by V0)."""
     var x = xs[i]
     var ok = flags[i] != Int32(0)
     var h = _Holder(Int32(i), ok, Float32(-0.001))
     comptime if V == 0:
-        _v0_store[K](x, ok, rf, ri, dst, i)
+        _v0_store[K](x, ok, rf, ri, dst, i, ar)
     comptime if V == 1:
         dst[i] = h.rec_plain(x).v
     comptime if V == 2:
@@ -276,11 +276,11 @@ def _body[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, i: Int):
         dst[i] = h.rec_modes_called(x).a[0].v
 
 
-def _jet_kernel[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, n: Int32):
+def _jet_kernel[V: Int, K: Int](xs: NF, flags: NI, rf: NF, ri: NI, dst: NF, n: Int32, arena: NF):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n):
         return
-    _body[V, K](xs, flags, rf, ri, dst, i)
+    _body[V, K](xs, flags, rf, ri, dst, i, nlme_thread_arena[K](arena, Int(n), i))
 
 
 def _inputs() -> List[Float32]:
@@ -316,9 +316,13 @@ def _run[V: Int, K: Int](name: String, expect_defect: Bool = False) raises:
     var rp = _fp(rf)
     var ip = _ip(ri)
     var hp = _fp(host)
+    # lane nlme-gpu-frame-1: each input's workspace (V0 runs the dosing engine in it), a host block per task
+    comptime AW = NlmeArenaLayout[K].WORDS
+    var harena = List[Float32](length=n * AW, fill=Float32(0.0))
+    var hap = _fp(harena)
 
-    def task(i: Int) {imm xp, imm fp, imm rp, imm ip, imm hp}:
-        _body[V, K](xp, fp, rp, ip, hp, i)
+    def task(i: Int) {imm xp, imm fp, imm rp, imm ip, imm hp, imm hap}:
+        _body[V, K](xp, fp, rp, ip, hp, i, host_task_arena[K](hap + i * AW))
 
     host_parallelize(task, n)
     # device: one thread per input
@@ -328,6 +332,7 @@ def _run[V: Int, K: Int](name: String, expect_defect: Bool = False) raises:
     var d_rf = ctx.enqueue_create_buffer[DType.float32](2 * RF_STRIDE)
     var d_ri = ctx.enqueue_create_buffer[DType.int32](2 * RI_STRIDE)
     var d_out = ctx.enqueue_create_buffer[DType.float32](n)
+    var d_ar = ctx.enqueue_create_buffer[DType.float32](n * AW)
     upload_into(ctx, d_x, xs)
     upload_into(ctx, d_f, flags)
     upload_into(ctx, d_rf, rf)
@@ -337,14 +342,17 @@ def _run[V: Int, K: Int](name: String, expect_defect: Bool = False) raises:
     var prf: NF = d_rf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var pri: NI = d_ri.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var po: NF = d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var par: NF = d_ar.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     ctx.enqueue_function[_jet_kernel[V, K]](
-        px, pf, prf, pri, po, Int32(n),
+        px, pf, prf, pri, po, Int32(n), par,
         grid_dim=((n + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1),
     )
     var dev = List[Float32](length=n, fill=Float32(0.0))
     ctx.enqueue_copy(dst_ptr=dev.unsafe_ptr(), src_buf=d_out)
     ctx.synchronize()
     # every buffer named after the synchronize (AGENTS.md part 6: a queued launch still reads them)
+    _ = d_ar^
+    _ = harena^
     _ = d_x^
     _ = d_f^
     _ = d_rf^
@@ -999,25 +1007,26 @@ def _t3_words[V: Int]() -> Int:
 
 
 @always_inline
-def _t3_body[V: Int](xs: NF, ys: NF, i: Int, p: NF):
-    """Variant V on input i, its words into p. xs: 1 .. 260; ys: 0.001 .. 0.7 (operands of exp)."""
+def _t3_body[V: Int](xs: NF, ys: NF, i: Int, p: NF, ar: NlmeArena):
+    """Variant V on input i, its words into p. xs: 1 .. 260; ys: 0.001 .. 0.7 (operands of exp). `ar`: the input's
+    third-order op slots (lane nlme-gpu-frame-1: the product's ops pass their words through them)."""
     var a = _t3_operand(xs, i, 0)
     var b = _t3_operand(xs, i, 101)
     var c = xs[(i + 3) % _NP]
     comptime if V == 1:
-        _t3_pack(jadd[True](a, b), p)
+        _t3_pack(jadd[True](a, b, ar), p)
     comptime if V == 2:
         _t3_pack(_jadd_body[True](a, b), p)
     comptime if V == 3:
-        _t3_pack(jsub[True](a, b), p)
+        _t3_pack(jsub[True](a, b, ar), p)
     comptime if V == 4:
         _t3_pack(_jsub_body[True](a, b), p)
     comptime if V == 5:
-        _t3_pack(jscale[True](a, c), p)
+        _t3_pack(jscale[True](a, c, ar), p)
     comptime if V == 6:
         _t3_pack(_jscale_body[True](a, c), p)
     comptime if V == 7:
-        _t3_pack(jmul[True](a, b), p)
+        _t3_pack(jmul[True](a, b, ar), p)
     comptime if V == 8:
         _t3_pack(_jmul_body[True](a, b), p)
     comptime if V == 9 or V == 10:
@@ -1026,7 +1035,7 @@ def _t3_body[V: Int](xs: NF, ys: NF, i: Int, p: NF):
         var f2 = ys[(i + 6) % _NP]
         var f3 = ys[(i + 7) % _NP]
         comptime if V == 9:
-            _t3_pack(jchain[True](a, f0, f1, f2, f3), p)
+            _t3_pack(jchain[True](a, f0, f1, f2, f3, ar), p)
         else:
             _t3_pack(_jchain_body[True](a, f0, f1, f2, f3), p)
     comptime if V == 11 or V == 12:
@@ -1038,19 +1047,27 @@ def _t3_body[V: Int](xs: NF, ys: NF, i: Int, p: NF):
             _t3_pack(m.a[0], p)
             _t3_pack(m.l[0], p + _JW)
         else:
-            var m = _pk_modes_body[True, MK, T3](MODEL_ONE_CMT, False, pv)
+            # the inline body writing the modes into a local ModesN's words (stride 1, so its op slots are a
+            # local array of stride 1 too: the modes take the slots' stride)
+            var m = _no_modes[MK, T3]()
+            var pa: JetWords = m.a.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().bitcast[Float32]()
+            var pl: JetWords = m.l.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().bitcast[Float32]()
+            var sl = Array[Float32, JetSlots[MK].WORDS](fill=Float32(0.0))
+            var sp: JetWords = sl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            m.n = _pk_modes_body[True, MK, T3](MODEL_ONE_CMT, False, pv, pa, pl, NlmeArena(sp, sp, 1))
+            _ = sl^
             _t3_pack(m.a[0], p)
             _t3_pack(m.l[0], p + _JW)
     comptime if V == 13:
         _t3_pack(jvar[MK, T3](c, 2), p)
     comptime if V == 14:
-        _t3_pack(jrecip[True](a), p)
+        _t3_pack(jrecip[True](a, ar), p)
     comptime if V == 15:
-        _t3_pack(jexp[True](_t3_operand(ys, i, 0)), p)
+        _t3_pack(jexp[True](_t3_operand(ys, i, 0), ar), p)
     comptime if V == 16:
-        _t3_pack(jsqrt[True](a), p)
+        _t3_pack(jsqrt[True](a, ar), p)
     comptime if V == 17:
-        _t3_pack(jdiv[True](a, b), p)
+        _t3_pack(jdiv[True](a, b, ar), p)
     comptime if V == 18:
         # the trace pass's t-lane contraction (nlme/subject.mojo `_laplace_trace`: rho_m = sum_kl Q_kl f_klm)
         comptime for mm in range(MK):
@@ -1076,11 +1093,13 @@ def _t3_body[V: Int](xs: NF, ys: NF, i: Int, p: NF):
             p[1] = _sig_b(s, par, t, 1)
 
 
-def _t3_kernel[V: Int](xs: NF, ys: NF, dst: NF, n: Int32):
+def _t3_kernel[V: Int](xs: NF, ys: NF, dst: NF, n: Int32, slots: NF):
+    """`slots`: the third-order op slots of every thread, interleaved as the backends' workspace interleaves its
+    jet words (lane nlme-gpu-frame-1; nlme/device_backend.mojo `nlme_thread_arena`)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n):
         return
-    _t3_body[V](xs, ys, i, dst + i * _t3_words[V]())
+    _t3_body[V](xs, ys, i, dst + i * _t3_words[V](), NlmeArena(slots, slots + i, Int(n)))
 
 
 def _run_t3[V: Int](name: String) raises:
@@ -1094,26 +1113,35 @@ def _run_t3[V: Int](name: String) raises:
     var xp = _fp(xs)
     var yp = _fp(ys)
     var hp = _fp(host)
+    # lane nlme-gpu-frame-1: the third-order ops' slots, per task on the host (stride 1), interleaved on the device
+    comptime SW = JetSlots[MK].WORDS
+    var hsl = List[Float32](length=n * SW, fill=Float32(0.0))
+    var hsp = _fp(hsl)
 
-    def task(i: Int) {imm xp, imm yp, imm hp, imm W}:
-        _t3_body[V](xp, yp, i, hp + i * W)
+    def task(i: Int) {imm xp, imm yp, imm hp, imm W, imm hsp}:
+        var bp = hsp + i * SW
+        _t3_body[V](xp, yp, i, hp + i * W, NlmeArena(bp, bp, 1))
 
     host_parallelize(task, n)
     var ctx = process_ctx[_NLME_CTX_SLOT]()
     var d_x = ctx.enqueue_create_buffer[DType.float32](_N)
     var d_y = ctx.enqueue_create_buffer[DType.float32](_N)
     var d_out = ctx.enqueue_create_buffer[DType.float32](n * W)
+    var d_sl = ctx.enqueue_create_buffer[DType.float32](n * SW)
     upload_into(ctx, d_x, xs)
     upload_into(ctx, d_y, ys)
     var px: NF = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var py: NF = d_y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var po: NF = d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var psl: NF = d_sl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     ctx.enqueue_function[_t3_kernel[V]](
-        px, py, po, Int32(n), grid_dim=((n + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1),
+        px, py, po, Int32(n), psl, grid_dim=((n + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1),
     )
     var dev = List[Float32](length=n * W, fill=Float32(0.0))
     ctx.enqueue_copy(dst_ptr=dev.unsafe_ptr(), src_buf=d_out)
     ctx.synchronize()
+    _ = d_sl^
+    _ = hsl^
     _ = d_x^
     _ = d_y^
     _ = d_out^
