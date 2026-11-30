@@ -64,9 +64,21 @@ def host_column_sums(src: NF, rows: Int, stride: Int, cols: Int, lo_col: Int) ->
     return res^
 
 
-struct NlmeHost[K: Int = MK](NlmeBackend):
+#: The objective variants a backend compiles (lane nlme-light-1): both, chosen per evaluation by the spec's method
+#: (the native checks' form), the FO / FOCE / FOCEI objective only, or the Laplace objective only.
+comptime NLME_OBJ_BOTH = -1
+comptime NLME_OBJ_PLAIN = 0
+comptime NLME_OBJ_LAPLACE = 1
+
+
+struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     """The host backend at derivative width K (lane pmx-gaps-1: the column instantiates it once per public call at
-    the model's width, nlme/layout.mojo `model_width`)."""
+    the model's width, nlme/layout.mojo `model_width`).
+
+    `L` (lane nlme-light-1) is which objective variant this instantiation compiles: NLME_OBJ_BOTH (the spec's method
+    picks one per evaluation, as before), NLME_OBJ_PLAIN or NLME_OBJ_LAPLACE (the binary units of nlme/unit_*.mojo:
+    a unit compiles only the variant it serves). An evaluation tests the same one Bool it tested before; the
+    variant a unit does not compile refuses (unreachable: the routes pick the unit from the same method word)."""
     var spec: List[Int32]
     var fs: List[Float32]
     var rec: NlmeRecords
@@ -113,11 +125,18 @@ struct NlmeHost[K: Int = MK](NlmeBackend):
     def evaluate(mut self, phi: List[Float32], want_grad: Bool) raises -> List[Float32]:
         self._set_phi(phi)
         # one Bool per evaluation picks the objective variant (lane nlme-2): FO,
-        # FOCE and FOCEI run the variant without the Laplace code
+        # FOCE and FOCEI run the variant without the Laplace code; lane nlme-light-1: a unit's instantiation
+        # (L >= 0) compiles only its own variant
         if self.laplace:
-            self._objective[True](want_grad)
+            comptime if Self.L != NLME_OBJ_PLAIN:
+                self._objective[True](want_grad)
+            else:
+                raise Error("RuntimeError: nlme: a Laplace evaluation reached the FO/FOCE/FOCEI unit")
         else:
-            self._objective[False](want_grad)
+            comptime if Self.L != NLME_OBJ_LAPLACE:
+                self._objective[False](want_grad)
+            else:
+                raise Error("RuntimeError: nlme: an FO/FOCE/FOCEI evaluation reached the Laplace unit")
         var outp = _fp(self.out)
         var sums = host_column_sums(outp, self.rec.n_sub, OUT_STRIDE, OUT_STRIDE, OUT_LO)
         comptime if NLME_HOST_SABOTAGE:
