@@ -698,35 +698,35 @@ def _q_vs(ref_fn):
         got = o.get("out")
         if got is None:
             return finite_summary(np, o)
-        ref = ref_fn(np, X, p)[:got.shape[0]]
+        ref = ref_fn(np, X, p, got.shape[0])[:got.shape[0]]
         return rel_err(np, got, ref)
     return q
 
 
-def _ref_tc(np, X, p):
-    C = X["counts"].astype(np.float64)
+def _ref_tc(np, X, p, rows):
+    C = X["counts"][:rows].astype(np.float64)
     tot = C.sum(1)
     tot[tot == 0] = 1.0
     return C * (p["target_sum"] / tot)[:, None]
 
 
-def _ref_arcsinh(np, X, p):
-    return np.arcsinh(X["raw"].astype(np.float64) / p["cofactor"])
+def _ref_arcsinh(np, X, p, rows):
+    return np.arcsinh(X["raw"][:rows].astype(np.float64) / p["cofactor"])
 
 
-def _ref_clip(np, X, p):
+def _ref_clip(np, X, p, rows):
     L = X["log"].astype(np.float64)
     sd = L.std(0, ddof=1)
     sd[sd == 0] = 1.0
-    return np.clip((L - L.mean(0)) / sd, -p["max_value"], p["max_value"])
+    return np.clip((L[:rows] - L.mean(0)) / sd, -p["max_value"], p["max_value"])
 
 
-def _ref_regress(np, X, p):
+def _ref_regress(np, X, p, rows):
     L = X["log"].astype(np.float64)
     C = _sc_covariates(np, X).astype(np.float64)
     A = np.column_stack([np.ones(C.shape[0]), C])
     coef, *_ = np.linalg.lstsq(A, L, rcond=None)
-    return L - A @ coef
+    return L[:rows] - A[:rows] @ coef
 
 
 def _sc_covariates(np, X):
@@ -744,7 +744,7 @@ _lane("sc-total-count-normalizer", "prep", "TotalCountNormalizer", gen_sc,
       params=dict(target_sum=1e4, exclude_highly_expressed=False, max_fraction=0.05, **_GPU),
       out=lambda np, r, X, P, p: {"out": np.asarray(r)[:QUALITY_ROWS * 16]}, peer="scanpy.pp.normalize_total")
 _lane("sc-log1p", "prep", "Log1pTransformer", gen_sc,
-      lambda fn, X, P, p: fn(**p).fit_transform(X["counts"]), _q_vs(lambda np, X, p: np.log1p(X["counts"].astype(np.float64))),
+      lambda fn, X, P, p: fn(**p).fit_transform(X["counts"]), _q_vs(lambda np, X, p, rows: np.log1p(X["counts"][:rows].astype(np.float64))),
       "Log1pTransformer().fit_transform(counts 100,000 x 2,000)",
       "max relative error vs float64 numpy.log1p (first rows)", _XP, params=dict(base=None, **_GPU),
       out=lambda np, r, X, P, p: {"out": np.asarray(r)[:QUALITY_ROWS * 16]}, peer="scanpy.pp.log1p",
