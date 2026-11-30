@@ -40,6 +40,7 @@ in a fixed order, so a jet has the same bits on every vendor and on the host.
 # 0 * x are not foldable without fast-math flags), so a called body returns the inlined body's words. Owed: the
 # Laplace timing on the L40S (docs/apple-fast/EXPERIMENTS.md, row NLME third-order called jets).
 from std.sys.info import size_of
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from nlme.arith import ml, ad, sb, dv, ex, sq
 from nlme.layout import MK, T3, T3K3, hixk, h3ixk
 
@@ -212,14 +213,27 @@ def _third[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: F
     made each site's jets memory-resident, 42aec9686b) and the Laplace kernels at widths MK3 and MKX ran the device
     out of memory with one subject (jobs nvc-measure-20261130T164711Z-e7eb80, -171518Z-610fa4). Same bits: the
     words are copied exactly and the one body runs on them."""
-    comptime W = JetN[K, T].WORDS
-    comptime assert W <= JetSlots[K].W, "a third-order jet wider than the workspace's op slots"
-    var pa = ar.jw()
-    var pb = pa + W
-    var pr = pa + 2 * W
-    jet_store_words[K, T](a, pa)
-    comptime if OP == _OP_JADD or OP == _OP_JSUB or OP == _OP_JMUL:
-        jet_store_words[K, T](b, pb)
+    # APPLE (2026-11-30, measured on the laptop, metal 32023.883): with the operands in the workspace slots the Metal
+    # linker (air-lld) crashes with a segmentation fault on every unit that holds a Laplace kernel (base MK, MK3, MKX;
+    # main 4ee0bc99c7), and links when the called body's pointers are the jets' own storage (the form of 21f295b211;
+    # logs ~/mojolearn-evidence/build-20261129/apple-local-4ee0bc99c7/expA.log). The workspace slots exist for the
+    # NVIDIA kernel frame; the words and the one body are the same in both forms, so the bits are the same.
+    comptime if TARGET_HAS_APPLE_GPU:
+        return _third_own[K, T, S, OP](a, b, c0, c1, c2, c3)
+    else:
+        return _third_slots[K, T, S, OP](a, b, c0, c1, c2, c3, ar)
+
+
+@always_inline
+def jet_words_of[K: Int, T: Int](ref j: JetN[K, T]) -> JetWords:
+    """The address of a jet's own words (no copy): a JetN is exactly `WORDS` Float32 words in layout order."""
+    comptime assert size_of[JetN[K, T]]() == 4 * JetN[K, T].WORDS, "JetN words != its size"
+    return UnsafePointer(to=j).unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]().bitcast[Float32]()
+
+
+@always_inline
+def _third_call[K: Int, T: Int, S: Bool, OP: Int](pa: JetWords, pb: JetWords, c0: Float32, c1: Float32, c2: Float32,
+                                                  c3: Float32, pr: JetWords):
     comptime if OP == _OP_JADD:
         _jadd_called[K, T, S](pa, pb, pr)
     comptime if OP == _OP_JSUB:
@@ -230,6 +244,34 @@ def _third[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: F
         _jmul_called[K, T, S](pa, pb, pr)
     comptime if OP == _OP_JCHAIN:
         _jchain_called[K, T, S](pa, c0, c1, c2, c3, pr)
+
+
+@always_inline
+def _third_own[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: Float32, c1: Float32,
+                                                 c2: Float32, c3: Float32) -> JetN[K, T]:
+    """Apple: the called body reads and writes the jets' own words."""
+    var r = jconst[K, T](Float32(0.0))
+    var pa = jet_words_of[K, T](a)
+    var pb = jet_words_of[K, T](b)
+    var pr = jet_words_of[K, T](r)
+    _third_call[K, T, S, OP](pa, pb, c0, c1, c2, c3, pr)
+    # r was written through pr by the call: named here, after it (AGENTS.md part 6)
+    return r
+
+
+@always_inline
+def _third_slots[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: Float32, c1: Float32,
+                                                   c2: Float32, c3: Float32, ar: NlmeArena) -> JetN[K, T]:
+    """NVIDIA, AMD and the host column: the words go through the thread's three op slots in its workspace."""
+    comptime W = JetN[K, T].WORDS
+    comptime assert W <= JetSlots[K].W, "a third-order jet wider than the workspace's op slots"
+    var pa = ar.jw()
+    var pb = pa + W
+    var pr = pa + 2 * W
+    jet_store_words[K, T](a, pa)
+    comptime if OP == _OP_JADD or OP == _OP_JSUB or OP == _OP_JMUL:
+        jet_store_words[K, T](b, pb)
+    _third_call[K, T, S, OP](pa, pb, c0, c1, c2, c3, pr)
     return jet_load_words[K, T](pr)
 
 
