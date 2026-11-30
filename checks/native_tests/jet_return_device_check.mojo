@@ -36,6 +36,12 @@ their low byte equal to trunc(host value); it passes when every device word equa
 Decided on the L40S, job nvc-measure-20261130T151858Z-06478d: only V3 failed (702 of 705 words, 701 with the low
 byte == trunc(value)); V0 (every width), V1, V2, V4 .. V9b passed.
 
+Round 2 (job nvc-measure-20261130T152846Z-7416ec): V3b and every T3 test failed like V3, so a padded JetN crossing ANY
+`@no_inline` boundary (argument or `mut dst`) loses the low byte of v. N1 .. N9 compare every word of the result per
+field across such a crossing: N1 v in its own SIMD[f32, 8]; N2 seven explicit pads; N3 v last; N4 v as SIMD[f32, 1];
+N5 v as scalar arguments and Float32 return (the rest through `mut dst`); N6 flat word buffers; N7 scalar control;
+N8 JetN by value as arguments only; N9 ModesN through `mut dst` with its value words returned as SIMD lanes.
+
 The failing set names the trigger; the passing variants name the fix. NC_FILTER name: jet_return_device_check.
 """
 from std.memory import bitcast
@@ -45,7 +51,7 @@ from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from checks.numerics import ftz
 from checks.native_tests.testsuite_cases import require
-from nlme.arith import ad, dv, nan32
+from nlme.arith import ad, ml, dv, nan32
 from nlme.jet import JetN, jconst, jvar, jexp, jscale, jmul, jadd, jsub, jrecip
 from nlme.layout import T3, MK, MK3, MKX, MODEL_ONE_CMT, RF_STRIDE, RI_STRIDE, RF_TIME, RF_AMT, RI_EVID, RI_CMT
 from nlme.pk import pk_modes, SubjectDose, ModesN
@@ -335,6 +341,324 @@ def _run[V: Int, K: Int](name: String, expect_defect: Bool = False) raises:
         return
     print(line)
     require(differ == 0, line)
+
+
+# ------------------------------------------------------------------------------------------------ the N round
+# Lane nlme-bits-1, second round (job nvc-measure-20261130T152846Z-7416ec): V3b (`@no_inline` writing JetN through
+# `mut dst`) failed like V3, so the trigger is a padded JetN crossing a `@no_inline` boundary, not the return. Each N
+# test runs a `@no_inline` callee (a * b at second order, T = 1) from the kernel and compares EVERY word of the result
+# (v, the 8 d lanes, the 16 h lanes, t) against the host, field by field.
+
+comptime _W = 26   # v, d[8], h[16], t[1]
+
+
+@fieldwise_init
+struct _JN1(ImplicitlyCopyable, Movable):
+    """No implicit padding: v as lane 0 of its own SIMD[float32, 8]."""
+    var v: SIMD[DType.float32, 8]
+    var d: SIMD[DType.float32, 8]
+    var h: SIMD[DType.float32, 16]
+    var t: SIMD[DType.float32, 1]
+
+
+@fieldwise_init
+struct _JN2(ImplicitlyCopyable, Movable):
+    """JetN's shape with seven explicit Float32 pad fields after v."""
+    var v: Float32
+    var p1: Float32
+    var p2: Float32
+    var p3: Float32
+    var p4: Float32
+    var p5: Float32
+    var p6: Float32
+    var p7: Float32
+    var d: SIMD[DType.float32, 8]
+    var h: SIMD[DType.float32, 16]
+    var t: SIMD[DType.float32, 1]
+
+
+@fieldwise_init
+struct _JN3(ImplicitlyCopyable, Movable):
+    """The SIMD fields first, v last."""
+    var d: SIMD[DType.float32, 8]
+    var h: SIMD[DType.float32, 16]
+    var t: SIMD[DType.float32, 1]
+    var v: Float32
+
+
+@fieldwise_init
+struct _JN4(ImplicitlyCopyable, Movable):
+    """v as SIMD[float32, 1]."""
+    var v: SIMD[DType.float32, 1]
+    var d: SIMD[DType.float32, 8]
+    var h: SIMD[DType.float32, 16]
+    var t: SIMD[DType.float32, 1]
+
+
+@always_inline
+def _jet_back(v: Float32, d: SIMD[DType.float32, 8], h: SIMD[DType.float32, 16],
+              t: SIMD[DType.float32, 1]) -> JetN[MK, 1]:
+    var r = jconst[MK, 1](v)
+    r.d = d
+    r.h = h
+    r.t = t
+    return r
+
+
+@no_inline
+def _n1_called(a: _JN1, b: _JN1, mut dst: _JN1):
+    var r = jmul[True](_jet_back(a.v[0], a.d, a.h, a.t), _jet_back(b.v[0], b.d, b.h, b.t))
+    dst = _JN1(SIMD[DType.float32, 8](r.v), r.d, r.h, r.t)
+
+
+@no_inline
+def _n2_called(a: _JN2, b: _JN2, mut dst: _JN2):
+    var r = jmul[True](_jet_back(a.v, a.d, a.h, a.t), _jet_back(b.v, b.d, b.h, b.t))
+    var z = Float32(0.0)
+    dst = _JN2(r.v, z, z, z, z, z, z, z, r.d, r.h, r.t)
+
+
+@no_inline
+def _n3_called(a: _JN3, b: _JN3, mut dst: _JN3):
+    var r = jmul[True](_jet_back(a.v, a.d, a.h, a.t), _jet_back(b.v, b.d, b.h, b.t))
+    dst = _JN3(r.d, r.h, r.t, r.v)
+
+
+@no_inline
+def _n4_called(a: _JN4, b: _JN4, mut dst: _JN4):
+    var r = jmul[True](_jet_back(a.v[0], a.d, a.h, a.t), _jet_back(b.v[0], b.d, b.h, b.t))
+    dst = _JN4(SIMD[DType.float32, 1](r.v), r.d, r.h, r.t)
+
+
+@no_inline
+def _n5_called(a: JetN[MK, 1], b: JetN[MK, 1], av: Float32, bv: Float32, mut dst: JetN[MK, 1]) -> Float32:
+    """The real JetN for d / h / t; v crosses as scalars both ways (a.v, b.v ignored)."""
+    var a2 = a
+    a2.v = av
+    var b2 = b
+    b2.v = bv
+    var r = jmul[True](a2, b2)
+    dst = r
+    return r.v
+
+
+@always_inline
+def _pack(j: JetN[MK, 1], p: NF):
+    p[0] = j.v
+    comptime for k in range(8):
+        p[1 + k] = j.d[k]
+    comptime for k in range(16):
+        p[9 + k] = j.h[k]
+    p[25] = j.t[0]
+
+
+@always_inline
+def _unpack(p: NF) -> JetN[MK, 1]:
+    var r = jconst[MK, 1](p[0])
+    comptime for k in range(8):
+        r.d[k] = p[1 + k]
+    comptime for k in range(16):
+        r.h[k] = p[9 + k]
+    r.t[0] = p[25]
+    return r
+
+
+@no_inline
+def _n6_called(pa: NF, pb: NF, pr: NF):
+    _pack(jmul[True](_unpack(pa), _unpack(pb)), pr)
+
+
+@no_inline
+def _n7_called(x: Float32, y: Float32) -> Float32:
+    return ml(x, y)
+
+
+@no_inline
+def _n8_called(var a: JetN[MK, 1], var b: JetN[MK, 1]) -> Float32:
+    return jmul[True](a, b).v
+
+
+@no_inline
+def _n9_called(pv: SIMD[DType.float32, 8], mut dst: ModesN[MK, 1]) -> SIMD[DType.float32, 8]:
+    """ModesN through `mut dst`, every mode's value word returned as a lane (a[i] at i, l[i] at 4 + i)."""
+    var m = pk_modes[True, MK, 1](MODEL_ONE_CMT, False, pv)
+    var vs = SIMD[DType.float32, 8](0.0)
+    for i in range(ModesN[MK, 1].NM):
+        vs[i] = m.a[i].v
+        vs[4 + i] = m.l[i].v
+    dst = m^
+    return vs
+
+
+@always_inline
+def _n_result[V: Int](x: Float32) -> JetN[MK, 1]:
+    """Variant V's a * b (or N9's first mode) after the `@no_inline` crossing."""
+    var a = jvar[MK, 1](x, 0)
+    var b = jexp[True](jscale[True](a, Float32(-0.001)))
+    comptime if V == 1:
+        var r = _JN1(SIMD[DType.float32, 8](0.0), SIMD[DType.float32, 8](0.0), SIMD[DType.float32, 16](0.0),
+                     SIMD[DType.float32, 1](0.0))
+        _n1_called(_JN1(SIMD[DType.float32, 8](a.v), a.d, a.h, a.t), _JN1(SIMD[DType.float32, 8](b.v), b.d, b.h, b.t),
+                   r)
+        return _jet_back(r.v[0], r.d, r.h, r.t)
+    comptime if V == 2:
+        var z = Float32(0.0)
+        var r = _JN2(z, z, z, z, z, z, z, z, SIMD[DType.float32, 8](0.0), SIMD[DType.float32, 16](0.0),
+                     SIMD[DType.float32, 1](0.0))
+        _n2_called(_JN2(a.v, z, z, z, z, z, z, z, a.d, a.h, a.t), _JN2(b.v, z, z, z, z, z, z, z, b.d, b.h, b.t), r)
+        return _jet_back(r.v, r.d, r.h, r.t)
+    comptime if V == 3:
+        var r = _JN3(SIMD[DType.float32, 8](0.0), SIMD[DType.float32, 16](0.0), SIMD[DType.float32, 1](0.0),
+                     Float32(0.0))
+        _n3_called(_JN3(a.d, a.h, a.t, a.v), _JN3(b.d, b.h, b.t, b.v), r)
+        return _jet_back(r.v, r.d, r.h, r.t)
+    comptime if V == 4:
+        var r = _JN4(SIMD[DType.float32, 1](0.0), SIMD[DType.float32, 8](0.0), SIMD[DType.float32, 16](0.0),
+                     SIMD[DType.float32, 1](0.0))
+        _n4_called(_JN4(SIMD[DType.float32, 1](a.v), a.d, a.h, a.t), _JN4(SIMD[DType.float32, 1](b.v), b.d, b.h, b.t),
+                   r)
+        return _jet_back(r.v[0], r.d, r.h, r.t)
+    comptime if V == 5:
+        var r = jconst[MK, 1](Float32(0.0))
+        var rv = _n5_called(a, b, a.v, b.v, r)
+        r.v = rv
+        return r
+    comptime if V == 6:
+        var sa = Array[Float32, _W](fill=Float32(0.0))
+        var sbuf = Array[Float32, _W](fill=Float32(0.0))
+        var sr = Array[Float32, _W](fill=Float32(0.0))
+        var pa: NF = sa.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var pb: NF = sbuf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var pr: NF = sr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        _pack(a, pa)
+        _pack(b, pb)
+        _n6_called(pa, pb, pr)
+        var r = _unpack(pr)
+        _ = sa^
+        _ = sbuf^
+        _ = sr^
+        return r
+    comptime if V == 7:
+        var r = jmul[True](a, b)
+        r.v = _n7_called(a.v, b.v)
+        return r
+    comptime if V == 8:
+        var r = jmul[True](a, b)
+        r.v = _n8_called(a, b)
+        return r
+    var pv = SIMD[DType.float32, 8](0.0)
+    pv[0] = Float32(0.1)
+    pv[1] = dv(Float32(100.0), x)
+    var m = pk_modes[True, MK, 1](MODEL_ONE_CMT, False, pv)
+    var vs = _n9_called(pv, m)
+    for i in range(ModesN[MK, 1].NM):
+        m.a[i].v = vs[i]
+        m.l[i].v = vs[4 + i]
+    return m.a[0]
+
+
+def _fields_kernel[V: Int](xs: NF, dst: NF, n: Int32):
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n):
+        return
+    _pack(_n_result[V](xs[i]), dst + i * _W)
+
+
+def _run_fields[V: Int](name: String) raises:
+    """N tests: every word of the result, device against host, counted per field."""
+    var n = _N
+    var xs = _inputs()
+    var host = List[Float32](length=n * _W, fill=Float32(0.0))
+    var xp = _fp(xs)
+    var hp = _fp(host)
+
+    def task(i: Int) {imm xp, imm hp}:
+        _pack(_n_result[V](xp[i]), hp + i * _W)
+
+    host_parallelize(task, n)
+    var ctx = process_ctx[_NLME_CTX_SLOT]()
+    var d_x = ctx.enqueue_create_buffer[DType.float32](n)
+    var d_out = ctx.enqueue_create_buffer[DType.float32](n * _W)
+    ctx.enqueue_copy(dst_buf=d_x, src_ptr=xs.unsafe_ptr())
+    var px: NF = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var po: NF = d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    ctx.enqueue_function[_fields_kernel[V]](
+        px, po, Int32(n), grid_dim=((n + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1),
+    )
+    var dev = List[Float32](length=n * _W, fill=Float32(0.0))
+    ctx.enqueue_copy(dst_ptr=dev.unsafe_ptr(), src_buf=d_out)
+    ctx.synchronize()
+    _ = d_x^
+    _ = d_out^
+    _ = xs^
+    var dv_ = 0
+    var dd = 0
+    var dh = 0
+    var dt = 0
+    var trunc_byte = 0
+    var first = -1
+    for i in range(n * _W):
+        var wh = bitcast[DType.uint32](host[i])
+        var wd = bitcast[DType.uint32](dev[i])
+        if wh == wd:
+            continue
+        if first < 0:
+            first = i
+        var w = i % _W
+        if w == 0:
+            dv_ += 1
+            if host[i] == host[i] and (wd & UInt32(0xFF)) == UInt32(Int(host[i]) & 0xFF):
+                trunc_byte += 1
+        elif w < 9:
+            dd += 1
+        elif w < 25:
+            dh += 1
+        else:
+            dt += 1
+    var line = ("jet crossing " + name + ": v " + String(dv_) + " of " + String(n) + " (low byte == trunc(value) in "
+                + String(trunc_byte) + "), d " + String(dd) + " of " + String(8 * n) + ", h " + String(dh) + " of "
+                + String(16 * n) + ", t " + String(dt) + " of " + String(n) + " words differ")
+    if first >= 0:
+        line += ("; first input " + String(first // _W) + " word " + String(first % _W) + " host "
+                 + hex(bitcast[DType.uint32](host[first])) + " device " + hex(bitcast[DType.uint32](dev[first])))
+    print(line)
+    require(dv_ + dd + dh + dt == 0, line)
+
+
+def test_n1_unpadded_simd_v() raises:
+    _run_fields[1]("N1 @no_inline, v as lane 0 of SIMD[f32, 8] (no padding), mut dst")
+
+
+def test_n2_explicit_pad_fields() raises:
+    _run_fields[2]("N2 @no_inline, seven explicit Float32 pads after v, mut dst")
+
+
+def test_n3_v_last() raises:
+    _run_fields[3]("N3 @no_inline, SIMD fields first, v last, mut dst")
+
+
+def test_n4_v_simd1() raises:
+    _run_fields[4]("N4 @no_inline, v as SIMD[f32, 1], mut dst")
+
+
+def test_n5_v_as_scalars() raises:
+    _run_fields[5]("N5 @no_inline, real JetN through mut dst, v as scalar args and Float32 return")
+
+
+def test_n6_flat_word_buffers() raises:
+    _run_fields[6]("N6 @no_inline, flat Float32 word buffers")
+
+
+def test_n7_scalar_control() raises:
+    _run_fields[7]("N7 @no_inline scalar-only control (v only crosses)")
+
+
+def test_n8_jet_by_value_argument() raises:
+    _run_fields[8]("N8 @no_inline, real JetN by value as arguments, v returned as Float32")
+
+
+def test_n9_modes_mut_dst_values_returned() raises:
+    _run_fields[9]("N9 @no_inline, ModesN through mut dst, mode values returned as SIMD lanes (a[0] compared)")
 
 
 def test_v0_record_mk() raises:
