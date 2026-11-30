@@ -28,7 +28,7 @@
 #              extra; pandas), added AFTER (a)-(c) so those still run on the core wheel + numpy alone. The
 #              extras are DOWNLOADED in the background from the start of `install` (extras-download.log, its own
 #              SUMMARY line, not a verdict step), in parallel with the install, imports, selftest, lanes and
-#              frames steps, so test-deps only installs local files. MAX (`mojolearn-core[max]`), anndata and
+#              frames steps, so test-deps only installs local files. anndata and
 #              medimage are not added to THIS venv: each extra gets its own venv in the `adapters` step (f).
 #   frames     (e) the Python frames census (tools/ops/python_frames_census.py): the Python that runs inside every
 #              public call, with verify's own fixtures, one process per public class and per CPU lane;
@@ -38,14 +38,14 @@
 #              longer than an even share of the pool); GPU and optional-dependency tests skip with their reason
 #              and a file of skips only is listed as `env` (tests/ENV.txt), never as passed
 #   adapters   (f) every adapter and front-end WITH ITS OWN EXTRA (lane adapter-smoke-1, 2026-11-30): per extra of
-#              mojolearn-core (torch, max, anndata, medimage) a fresh venv `pip install '<core wheel>[<extra>]'
+#              mojolearn-core (torch, anndata, medimage) a fresh venv `pip install '<core wheel>[<extra>]'
 #              [<plugin>]` exactly as a user installs it (a wrong pin or a dependency missing from the extra fails;
 #              an extra that cannot install on this platform is a failure, never environment), built in the
 #              background from the start (adapters-install, its own SUMMARY line, not a verdict step); then the
 #              adapter modules imported before any test package is added, the adapter's own test files and checkers
-#              on every side (GPU mode: the GPU set and MOJOLEARN_VENDOR=cpu; the framework adapters' CPU answer is
-#              their documented refusal), and on the GPU side the torch and MAX whole-model round trips of the
-#              release gate (tools/adapter_wheel_smoke.py, tools/check_max_training_adapters.py).
+#              on every side (GPU mode: the GPU set and MOJOLEARN_VENDOR=cpu), with the run_torch round trip of the
+#              release gate on every side (tools/check_native_adapters.py; the MAX round trip went with the MAX
+#              operations, 2026-11-30).
 #              wheel_verify_smoke.py ADAPTERS. Not under SMOKE_NUMERIC_MODE=fast (the adapters are judged in
 #              identical: bit for bit the Python API)
 # Parallel plan: tools/ops/wheel_verify_smoke.py (one worker per core; units longest first by the measured seconds

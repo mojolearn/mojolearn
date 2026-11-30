@@ -103,21 +103,20 @@ and device memory (GPU MEMORY).
 ADAPTERS (lane adapter-smoke-1, 2026-11-30; AGENTS.md "Framework adapters are the same API in another format": an
 adapter is qualified by loading and running from the INSTALLED wheel): every adapter and front-end is exercised in the
 environment its own install option gives, never in the smoke's main venv (core + NumPy + test packages, where the
-imports step lists them as environment). Per extra of ADAPTER_EXTRAS (torch, max, anndata, medimage):
+imports step lists them as environment). Per extra of ADAPTER_EXTRAS (torch, anndata, medimage):
   install   `adapters-install` (the shell starts it in the background at once; the extras in parallel, network-bound):
             a fresh venv and `pip install '<core wheel>[<extra>]' [<GPU plugin wheel>]` and nothing else, torch from
-            the index the shipped adapters were built against (packaging/adapters/pins.json: PyPI CUDA on NVIDIA,
-            PyTorch's ROCm index on AMD; the CPU build on a CPU install). A failed install is a FAILURE of the step.
+            the vendor's index (adapter_gate.TORCH_INDEX: PyPI CUDA on NVIDIA, PyTorch's ROCm index on AMD; the CPU
+            build on a CPU install). A failed install is a FAILURE of the step.
   imports   pool adapters-imports: each adapter module of the extra, on every side, BEFORE any test package is
             installed (a dependency the extra forgot fails here). Sides: GPU mode the GPU set (vendor() must be a GPU
-            vendor) and the CPU on request (MOJOLEARN_VENDOR=cpu); CPU mode the CPU-only install. A framework adapter
-            (max) on the CPU must answer its documented refusal (CPU_ADAPTER_REFUSAL); anything else fails.
+            vendor) and the CPU on request (MOJOLEARN_VENDOR=cpu); CPU mode the CPU-only install. Every module imports on
+            every side (the GPU-only framework adapters were removed on 2026-11-30).
   tests     pytest and NumPy added (ADAPTER_TEST_DEPS), then pool adapters-tests: the adapter's own test files and
             installed-wheel checkers, one unit per file and side; a file skipped because a package of the extra did
             not import FAILS (the extra is installed); the torch extra adds the run_torch round trip on every side
             (tools/check_native_adapters.py: CPU tensors on the CPU side, the GPU set's device on the GPU side; the
-            release gate's run-torch phase), and GPU mode then pool adapters-max: MAX's mojolearn_train/_resume
-            against Sequential's fit and the analytic oracle (tools/check_max_training_adapters.py --smoke).
+            release gate's run-torch phase).
 One verdict line `adapters rc=...` after the pools' own lines. Parallel plan: every pool through run_pool (one worker
 per core; each unit admitted by its measured host and, in GPU mode, device memory (GPU MEMORY), and rerun alone once
 on a device out-of-memory, whatever its own environment: run_pool `envs` changes only the process environment; no
@@ -186,14 +185,16 @@ CRASH_RERUN_TIMEOUT = 600.0
 #: ENVIRONMENT, not a fault (smoke-triage 2026-11-15): public modules that cannot import on this CPU-only Linux
 #: install by design, each with the EXACT refusal its log must carry. A unit is marked `env` (listed in SUMMARY.txt,
 #: not failed) only when it exits nonzero AND its log matches; any other failure of the same module stays a failure.
-#: - adapters.max / adapters.anndata / adapters.mudata / adapters.medimage: optional dependencies
-#:   (`mojolearn[max]`, `mojolearn[anndata]`, which installs anndata and mudata, and
+#: - adapters.anndata / adapters.mudata / adapters.medimage: optional dependencies
+#:   (`mojolearn[anndata]`, which installs anndata and mudata, and
 #:   `mojolearn[medimage]`) that the smoke venv does not install; the adapter refuses by name. Each is imported and
 #:   run WITH its extra, in that extra's own venv, by the adapters step (ADAPTER_EXTRAS), where absence fails.
 #: (linalg_fast left this table 2026-11-24, vdf2-public: its BF16 entries resolve at first access and the host
 #: binding answers fast_bf16_available False, so the module imports on a CPU-only install.)
 IMPORT_ENVIRONMENT = {
-    "mojolearn.adapters.max": (r"ImportError: mojolearn\.adapters\.max needs MAX\.", "optional dependency MAX absent"),
+    # removed API (the MAX operations mojolearn_train / _resume, 2026-11-30, docs/TOMBSTONES.md): refuses on every install
+    "mojolearn.adapters.max": (r"ImportError: mojolearn\.adapters\.max was removed: the MAX operations "
+                               r"mojolearn_train and mojolearn_train_resume are retired\.", "removed API: refuses by name"),
     # removed API (torch.ops.mojolearn.train, 2026-11-30, docs/TOMBSTONES.md): the module refuses on every install,
     # naming Sequential.fit and import_model(...).run_torch; any other failure of it stays a failure
     "mojolearn.adapters.torch": (r"ImportError: mojolearn\.adapters\.torch was removed: the registered operator "
@@ -1244,8 +1245,6 @@ def split_long_files(par, splittable, args, argv, cwd, env):
 #: ADAPTERS (module docstring): every install option (extra) of mojolearn-core that serves an adapter or front-end,
 #: installed in its OWN fresh venv exactly as a user installs it (`pip install '<core wheel>[<extra>]' <vendor wheel>`):
 #:   modules   the public adapter modules the extra makes importable; each is imported on every side
-#:   gpu_only  the module loads the framework files shipped in the GPU set (`_adapters/`): a CPU process refuses it by
-#:             design (adapter_gate.CPU_REFUSAL[0]), so its cpu-side import unit expects exactly that refusal
 #:   imports   the top-level packages the extra installs: a test of the extra skipped because one of them could not
 #:             be imported FAILS here (the extra is installed), it is never `env`
 #:   tests     the adapter's own pytest files (python/mojolearn/tests), one unit per file and side
@@ -1253,22 +1252,19 @@ def split_long_files(par, splittable, args, argv, cwd, env):
 #: Test-only packages (TEST_DEPS) are installed AFTER the import units ran, so a dependency the extra's metadata
 #: forgot fails the import instead of being supplied by a test package. The whole-model round trips of the framework
 #: adapters: run_torch on every side (tools/check_native_adapters.py: exported models through run_torch, bit for bit
-#: import_model; it needs no shipped adapter file), MAX on the GPU side only (it ships in the GPU set) through
-#: tools/check_max_training_adapters.py (mojolearn_train / _resume against Sequential's fit), as the release gate's
-#: phases. The torch extra has no adapter module of its own: mojolearn.adapters.torch (the registered operator
-#: torch.ops.mojolearn.train) was removed on 2026-11-30 and refuses by name (docs/TOMBSTONES.md).
+#: import_model; it needs no shipped adapter file), as the release gate's run-torch phase. The torch extra has no
+#: adapter module of its own: mojolearn.adapters.torch (torch.ops.mojolearn.train) and the max extra's
+#: mojolearn.adapters.max (the MAX operations) were removed on 2026-11-30 and refuse by name (docs/TOMBSTONES.md).
 ADAPTER_EXTRAS = {
-    "torch": dict(modules=(), gpu_only=False, imports=("torch", "onnx", "onnxscript"),
+    "torch": dict(modules=(), imports=("torch", "onnx", "onnxscript"),
                   tests=("test_torch_compile_backend.py", "test_torch_native_modes.py", "test_torch_state_dict.py",
                          "test_torch_program_module_admission.py", "test_onnx_reader_native_provider.py"),
                   checkers=()),
-    "max": dict(modules=("mojolearn.adapters.max",), gpu_only=True, imports=("max",),
-                tests=("test_framework_metadata_native_provider.py",), checkers=()),
     # one extra for both front-ends: `mojolearn[anndata]` installs anndata and mudata (python/pyproject.toml)
-    "anndata": dict(modules=("mojolearn.adapters.anndata", "mojolearn.adapters.mudata"), gpu_only=False,
+    "anndata": dict(modules=("mojolearn.adapters.anndata", "mojolearn.adapters.mudata"),
                     imports=("anndata", "mudata"), tests=("test_anndata_adapter.py", "test_mudata_adapter.py"),
                     checkers=(("check-anndata", "check_anndata_adapter.py"), ("check-mudata", "check_mudata_adapter.py"))),
-    "medimage": dict(modules=("mojolearn.adapters.medimage",), gpu_only=False, imports=("nibabel", "pydicom"),
+    "medimage": dict(modules=("mojolearn.adapters.medimage",), imports=("nibabel", "pydicom"),
                      tests=("test_medimage_adapter.py", "test_predict_float16.py"),
                      checkers=(("check-medimage", "check_medimage_adapter.py"),)),
 }
@@ -1353,27 +1349,12 @@ def adapter_sides(gpu):
     return [("gpu", {}), ("cpu", {"MOJOLEARN_VENDOR": "cpu"})] if gpu else [("cpu", {})]
 
 
-def adapter_import_code(module, side, gpu_only):
-    """The import unit: the module imports (GPU side of a GPU install: on a GPU vendor); a framework adapter on the
-    CPU answers its documented refusal, and anything else (an import, another error) fails."""
-    if side == "cpu" and gpu_only:
-        return ("import importlib, mojolearn\n"
-                f"try:\n    importlib.import_module({module!r})\n"
-                "except Exception as exc:\n"
-                f"    if {CPU_ADAPTER_REFUSAL!r} not in str(exc):\n        raise\n"
-                f"    print({module!r}, 'refused by design on the CPU:', type(exc).__name__, str(exc)[:300])\n"
-                "    raise SystemExit(0)\n"
-                f"raise SystemExit({module!r} + ' imported in a CPU process: the shipped framework adapters run on a "
-                "GPU and must refuse here')\n")
+def adapter_import_code(module, side):
+    """The import unit: the module imports (GPU side of a GPU install: on a GPU vendor); anything else fails."""
     check = ("\nif mojolearn.vendor() not in ('cuda', 'hip', 'metal'):\n"
              "    raise SystemExit('GPU side ran on vendor ' + mojolearn.vendor())\n") if side == "gpu" else "\n"
     return (f"import importlib, mojolearn\nimportlib.import_module({module!r})\n"
             f"print({module!r}, 'ok', mojolearn.__version__, mojolearn.vendor())" + check)
-
-
-#: adapter_gate.CPU_REFUSAL's first part: the product's refusal of the framework adapters in a CPU process
-#: (providers/python/framework_metadata_pyapi_pack.mojo `_directory`)
-CPU_ADAPTER_REFUSAL = "the framework adapters run on a GPU"
 
 
 def _adapter_skip_check(log, imports):
@@ -1418,7 +1399,7 @@ def cmd_adapters(args):
 
     def env_of(extra, side_env):
         env = child_env(side_env)
-        if extra in ("torch", "max"):
+        if extra == "torch":
             env.update(AG.SMOKE_PHASE_ENV)
             if extra == "torch":
                 env["MOJOLEARN_REQUIRE_TORCH"] = "1"
@@ -1442,7 +1423,7 @@ def cmd_adapters(args):
         for module in spec["modules"]:
             for side, side_env in sides:
                 u = f"{extra}:import:{module}@{side}"
-                units.append((u, [vpy, "-I", "-c", adapter_import_code(module, side, spec["gpu_only"])]))
+                units.append((u, [vpy, "-I", "-c", adapter_import_code(module, side)]))
                 envs[u] = env_of(extra, side_env)
     rc_imports = pool("adapters-imports", units, 600, envs) if units else 0
     # (2) the test packages, every extra at once (network-bound)
@@ -1499,28 +1480,8 @@ def cmd_adapters(args):
         return _adapter_skip_check(logs / f"{safe_name(u)}.log", imports_of[u]) if u in imports_of else None
     rc_tests = (pool("adapters-tests", units, args.timeout, envs, check=check, serial=serial, pytest_files=True)
                 if units else 0)
-    # (4) MAX, GPU side: its training ops against Sequential's fit (adapter_wheel_smoke's max-training)
-    rc_max = 0
-    if "max" in ok and args.gpu:
-        vpy = recs["max"]["python"]
-        p = subprocess.run([vpy, "-I", "-c", "import json\nfrom mojolearn.adapters import _shipped\n"
-                            "print(json.dumps({r: _shipped.path(r) for r in _shipped.FILES}))"],
-                           capture_output=True, text=True, cwd=empty_dir(args.out, "adapters-max"),
-                           env=env_of("max", {}))
-        try:
-            paths = json.loads(p.stdout.strip().splitlines()[-1])
-        except (ValueError, IndexError):
-            paths = None
-            problems.append(f"max: the shipped adapter paths could not be read (rc={p.returncode}): "
-                            + (p.stderr or p.stdout).strip()[-300:])
-        if paths:
-            u = "max:round-trip@gpu"
-            argv = [vpy, str(ROOT / "tools" / "check_max_training_adapters.py"), "--library", paths["max"],
-                    "--native-library", paths["native"],
-                    "--smoke", "--out", str(base / "max-round-trip")]
-            rc_max = pool("adapters-max", [(u, argv)], args.timeout, {u: env_of("max", {})})
-    bad = [n for n, rc in (("adapters-imports", rc_imports), ("adapters-tests", rc_tests), ("adapters-max", rc_max))
-           if rc != 0]
+    # (4) the MAX round trip (pool adapters-max) went with the MAX operations (2026-11-30, docs/TOMBSTONES.md)
+    bad = [n for n, rc in (("adapters-imports", rc_imports), ("adapters-tests", rc_tests)) if rc != 0]
     rc = 1 if bad or problems else 0
     summary(args.out, f"adapters rc={rc} extras={','.join(extras)} vendor={vendor} "
                       f"sides={','.join(s for s, _ in sides)} installed={','.join(ok) or 'none'} "
