@@ -6,7 +6,7 @@
 
 The fake sets of test_split_wheels.py, each native one (cuda/sm_89,
 hip/gfx942) given a `_adapters/` directory the way build_sets.sh leaves it
-(three inert files and their adapters.json), packed by the real
+(two inert files and their adapters.json), packed by the real
 `pack_wheel.main` with `_gates=False`. The adapters land in the vendor wheels
 at the native set's depth, the core carries the `mojolearn.adapters` Python
 package and the torch/max extras and no adapter file, the split audit passes,
@@ -32,8 +32,7 @@ import test_split_wheels as tsw  # noqa: E402
 
 pw = tsw.pw
 manifest = pw.adapter_manifest
-FILES = {"libmojolearn_adapter.so": b"native adapter", "mojolearn_torch.so": b"torch registration",
-         "mojolearn_ops.mojoc": b"max package"}
+FILES = {"libmojolearn_adapter.so": b"native adapter", "mojolearn_ops.mojoc": b"max package"}
 
 
 def write_adapters(adir, vendor, arch, data=None):
@@ -43,14 +42,10 @@ def write_adapters(adir, vendor, arch, data=None):
     for name, blob in (data or FILES).items():
         (d / name).write_bytes(blob + f" {vendor}/{arch}".encode())
     pins = manifest.pins()
-    pin = pins["torch"]["build"][vendor]
     doc = dict(schema=manifest.SCHEMA, abi=manifest.ABI, vendor=vendor, arch=arch, platform="linux",
                source_commit="a" * 40, numeric_mode="identical",
-               torch=dict(version=pin["version"], series=pins["torch"]["series"], backend=pin["backend"],
-                          backend_version="x", cxx11_abi=1, wheel="torch.whl", wheel_sha256="b" * 64,
-                          index_url=pin["index_url"], python_tag="cp312"),
                max=dict(version=pins["max"]["version"]), mojo=dict(version="Mojo 1.0.0"),
-               requirements=dict(torch=pins["torch"]["requirement"], max=pins["max"]["requirement"]),
+               requirements=dict(max=pins["max"]["requirement"]),
                commands={role: ["tool"] for role in manifest.FILES}, sources={},
                files=manifest.file_rows(d))
     (d / manifest.MANIFEST).write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
@@ -121,12 +116,12 @@ class AdapterWheels(unittest.TestCase):
         for requirement in ("anndata>=0.10", "mudata>=0.2"):
             self.assertIn(f'{requirement}; extra == "anndata"', m.get_all("Requires-Dist"))
         pins = manifest.pins()
-        self.assertIn(f'{pins["torch"]["requirement"]}; extra == "torch"', m.get_all("Requires-Dist"))
+        self.assertIn('torch>=2.13; extra == "torch"', m.get_all("Requires-Dist"))
         self.assertIn(f'{pins["max"]["requirement"]}; extra == "max"', m.get_all("Requires-Dist"))
 
     def test_bytes_that_differ_from_their_manifest_are_refused(self):
         sets, base = self.copy_sets()
-        (base / "cuda/sm_89/_adapters/mojolearn_torch.so").write_bytes(b"edited")
+        (base / "cuda/sm_89/_adapters/mojolearn_ops.mojoc").write_bytes(b"edited")
         with self.assertRaises(SystemExit) as ctx:
             pw.main([a for s in sets for a in ("--set", s)] + ["--out", str(base.parent / "o")], _gates=False)
         self.assertIn("differ from the manifest", str(ctx.exception))

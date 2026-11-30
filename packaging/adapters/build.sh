@@ -11,15 +11,17 @@
 #   libmojolearn_adapter.so   the native adapter library (adapters/native/c_api.mojo), compiled
 #                             with the IDENTICAL tier's flags for this set's target, the same
 #                             kernels the set's bindings run
-#   mojolearn_torch.so        the PyTorch dispatcher registration (adapters/torch/registration.cpp)
-#                             linked against the pinned Torch wheel of this vendor (pins.json):
-#                             torch.ops.mojolearn.train only
 #   mojolearn_ops.mojoc       the MAX custom-operation package (adapters/max_ops): the
 #                             whole-model training ops mojolearn_train and mojolearn_train_resume
-#   adapters-build.json       commands, toolchain, Torch and source provenance; turned into the
+#   adapters-build.json       commands, toolchain and source provenance; turned into the
 #                             shipped adapters.json by `manifest.py finalize` once the files are
 #                             staged (RUNPATH / install names rewritten, signatures redone)
-# LOGDIR keeps the compiler logs, the exact commands and the extracted Torch build tree.
+# LOGDIR keeps the compiler logs and the exact commands.
+# TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the C++20
+# compile of the Torch registration (mojolearn_torch.so) against the fetched, pinned Torch wheel (fetch_torch.py;
+# 6.2 GB on the hip leg) went with it; code recoverable at 1c4c1c3b4b.
+# Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# Guard: the registration must not come back (checked below, before anything builds).
 #
 # Build glue only. The caller bounds the time (build_sets.sh: with_binding_timeout).
 # Nothing here runs a GPU, imports torch or max, or installs anything.
@@ -43,12 +45,15 @@ case "$(uname -s):$VENDOR" in
   Darwin:metal) [[ "$ARCH" = apple ]] || die "metal builds use ARCH apple"; PLATFORM=macos ;;
   *) die "unsupported host/vendor $(uname -s):$VENDOR" ;;
 esac
+# The removed Torch registration must not return (docs/TOMBSTONES.md "torch.ops.mojolearn.train").
+if [[ -e adapters/torch ]] || grep -rqs "TORCH_LIBRARY(mojolearn" adapters; then
+  die "the registered PyTorch operator torch.ops.mojolearn.train was removed (docs/TOMBSTONES.md); do not rebuild it"
+fi
 mkdir -p "$OUT" "$LOGDIR"
 OUT=$(cd "$OUT" && pwd)
 LOGDIR=$(cd "$LOGDIR" && pwd)
 [[ -z $(ls -A "$OUT") ]] || die "$OUT is not empty"
 NATIVE="$OUT/libmojolearn_adapter.so"
-TORCH_SO="$OUT/mojolearn_torch.so"
 MOJOC="$OUT/mojolearn_ops.mojoc"
 
 # ------------------------------------------------ 1. the native adapter library
@@ -79,9 +84,9 @@ say "native library: ${native_cmd[*]}"
   grep -m 3 -B 2 -A 8 'error' "$LOGDIR/native-build.log" | cut -c1-240 >&2 || true
   die "the native adapter library did not build (log $LOGDIR/native-build.log)"; }
 if [[ "$PLATFORM" = macos ]]; then
-  # The Torch registration records this install name as its load command, so
-  # it resolves beside itself in the installed package. A load-command change
-  # voids the ad-hoc signature; sign again (packaging/macos/stage_dylibs.py).
+  # The MAX package dlopens the library by its installed path; the install name
+  # names it beside itself. A load-command change voids the ad-hoc signature;
+  # sign again (packaging/macos/stage_dylibs.py).
   install_name_tool -id @loader_path/libmojolearn_adapter.so "$NATIVE"
   codesign --force --sign - "$NATIVE"
   otool -L "$NATIVE" > "$LOGDIR/native-libraries.txt"
@@ -116,69 +121,9 @@ say "MAX package: ${max_cmd[*]}"
   grep -m 3 -B 2 -A 8 'error' "$LOGDIR/max-build.log" | cut -c1-240 >&2 || true
   die "the MAX package did not build (log $LOGDIR/max-build.log)"; }
 
-# ------------------------------------------------ 3. the PyTorch registration
-# Against the exact Torch wheel this vendor's users install (pins.json): its
-# headers, its link libraries and its C++ ABI. Fetched and verified by
-# fetch_torch.py; torch is never imported here.
-"$PY" packaging/adapters/fetch_torch.py --vendor "$VENDOR" --dest "$LOGDIR/torch-build" \
-  --cache "${MOJOLEARN_ADAPTER_TORCH_CACHE:-$HOME/.cache/mojolearn-adapters}" > "$LOGDIR/torch-fetch.log" 2>&1 || {
-  tail -n 5 "$LOGDIR/torch-fetch.log" >&2; die "the pinned Torch wheel could not be fetched (log $LOGDIR/torch-fetch.log)"; }
-TB="$LOGDIR/torch-build"
-field() { "$PY" -c 'import json,sys; v=json.load(open(sys.argv[1]))[sys.argv[2]]; print("" if v is None else v)' "$TB/torch-build.json" "$1"; }
-TORCH_INC=$(field include_dir)
-TORCH_API_INC=$(field api_include_dir)
-TORCH_LIB=$(field library_dir)
-CXX11_ABI=$(field cxx11_abi)
-CXX=${CXX:-c++}
-command -v "$CXX" > /dev/null || die "no C++ compiler ($CXX); the Torch registration needs a C++20 compiler on the build host"
-cxx_flags=(-std=c++20 -O2 -fPIC -I adapters/native -I "$TB/$TORCH_INC" -I "$TB/$TORCH_API_INC"
-           # TORCH_CHECK embeds __FILE__: no build-host path in the shipped bytes
-           "-ffile-prefix-map=$ROOT/=" "-ffile-prefix-map=$TB/=")
-if [[ "$PLATFORM" = linux ]]; then
-  [[ "$CXX11_ABI" =~ ^[01]$ ]] || die "the Torch wheel names no C++ ABI (torch-build.json cxx11_abi: TorchConfig.cmake or the exported symbols)"
-  # -z defs: every symbol resolves now, against this Torch and our library.
-  # --as-needed before the libraries: no DT_NEEDED on a library nothing uses
-  # (the wheel's platform-math audit refuses a stray libm). No RUNPATH here:
-  # packaging/linux/stage_libs.py writes the package-relative one.
-  torch_cmd=("$CXX" "${cxx_flags[@]}" -shared "-D_GLIBCXX_USE_CXX11_ABI=$CXX11_ABI" adapters/torch/registration.cpp
-             -o "$TORCH_SO" -L "$TB/$TORCH_LIB" -L "$OUT" -Wl,--as-needed
-             -lmojolearn_adapter -ltorch -ltorch_cpu -lc10 -Wl,-z,defs)
-else
-  # The adapter library by path: ld64 records its install name
-  # (@loader_path/libmojolearn_adapter.so), never this path. Torch is found
-  # through the installed torch package beside mojolearn in site-packages.
-  torch_cmd=("$CXX" "${cxx_flags[@]}" -dynamiclib -mmacosx-version-min=11.0 adapters/torch/registration.cpp
-             -o "$TORCH_SO" -Wl,-install_name,@loader_path/mojolearn_torch.so
-             "$NATIVE" -L "$TB/$TORCH_LIB" -ltorch -ltorch_cpu -lc10
-             -Wl,-undefined,error -Wl,-rpath,@loader_path/../../torch/lib)
-fi
-"$PY" packaging/adapters/manifest.py command "$LOGDIR/torch-command.json" -- "${torch_cmd[@]}"
-say "Torch registration: ${torch_cmd[*]}"
-"${torch_cmd[@]}" > "$LOGDIR/torch-build.log" 2>&1 || {
-  grep -m 3 -B 2 -A 8 'error' "$LOGDIR/torch-build.log" | cut -c1-240 >&2 || true
-  die "the Torch registration did not build (log $LOGDIR/torch-build.log)"; }
-if [[ "$PLATFORM" = macos ]]; then
-  codesign --force --sign - "$TORCH_SO"
-  otool -L "$TORCH_SO" > "$LOGDIR/torch-libraries.txt"
-  otool -l "$TORCH_SO" > "$LOGDIR/torch-load-commands.txt"
-  nm -g "$TORCH_SO" > "$LOGDIR/torch-symbols.txt"
-  grep -q '@loader_path/libmojolearn_adapter.so' "$LOGDIR/torch-libraries.txt" \
-    || die 'the Torch registration does not load the adapter library from beside itself'
-else
-  readelf -d "$TORCH_SO" > "$LOGDIR/torch-libraries.txt"
-  nm -D "$TORCH_SO" > "$LOGDIR/torch-symbols.txt"
-  grep -q 'Shared library: \[libmojolearn_adapter.so\]' "$LOGDIR/torch-libraries.txt" \
-    || die 'the Torch registration does not need libmojolearn_adapter.so by name'
-  if grep -Eq '\((RPATH|RUNPATH)\)' "$LOGDIR/torch-libraries.txt"; then die 'the Torch registration carries a build-host search path'; fi
-fi
-# The dispatcher registration links libtorch, never Torch's Python binding.
-if grep -Eq 'libtorch_python|libpython|[[:space:]]U _?Py[A-Za-z_]' "$LOGDIR/torch-libraries.txt" "$LOGDIR/torch-symbols.txt"; then
-  die 'the Torch registration depends on CPython or libtorch_python'
-fi
-
-# ------------------------------------------------ 4. the build record
+# ------------------------------------------------ 3. the build record
 "$PY" packaging/adapters/manifest.py record "$OUT" --vendor "$VENDOR" --arch "$ARCH" --platform "$PLATFORM" \
-  --logs "$LOGDIR" --torch-build "$TB/torch-build.json" \
+  --logs "$LOGDIR" \
   --pixi-prefix "$ROOT/.pixi/envs/${MOJOLEARN_BUILD_PIXI_ENV:-default}" \
   --mojo-version "$(pixi run mojo --version 2>/dev/null | tail -1)" \
   --source-commit "${MOJOLEARN_COMMIT:-$(git rev-parse HEAD 2>/dev/null || cat commit.txt)}"

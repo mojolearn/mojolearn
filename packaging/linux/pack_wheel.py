@@ -178,8 +178,8 @@ HOST_GLOB = "_mojolearn_*_host.so"
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 # THE FRAMEWORK ADAPTERS (packaging/adapters/, 2026-10-24): <set>/_adapters/
-# holds the native adapter library, the Torch registration, the MAX package and
-# adapters.json; packaging/adapters/manifest.py is their one checker.
+# holds the native adapter library, the MAX package and adapters.json (the Torch
+# registration was removed 2026-11-30, docs/TOMBSTONES.md); packaging/adapters/manifest.py is their one checker.
 import importlib.util as _ilu  # noqa: E402
 _spec = _ilu.spec_from_file_location("mojolearn_adapter_manifest", REPO / "packaging/adapters/manifest.py")
 adapter_manifest = _ilu.module_from_spec(_spec)

@@ -284,11 +284,11 @@ export PATH="$HOME/.pixi/bin:$PATH"
 command -v pixi >/dev/null || { say "no pixi on PATH"; exit 2; }
 
 # THE FRAMEWORK ADAPTERS (packaging/adapters/build.sh, 2026-10-24). Every
-# native architecture set also builds the optional PyTorch and MAX adapters:
-# the native adapter library (adapters/native/c_api.mojo, the IDENTICAL
-# tier's flags and this set's one target), the Torch dispatcher registration
-# linked against this vendor's pinned Torch wheel, and the MAX custom-operation
-# package. They are ONE more pool job (it runs beside the tier compiles under
+# native architecture set also builds the optional MAX adapter: the native
+# adapter library (adapters/native/c_api.mojo, the IDENTICAL tier's flags and
+# this set's one target) and the MAX custom-operation package. (The Torch
+# registration and its Torch wheel fetch were removed with torch.ops.mojolearn.train
+# on 2026-11-30, docs/TOMBSTONES.md.) They are ONE more pool job (it runs beside the tier compiles under
 # the merged bound), move into <set>/_adapters/ with the tiers, take the
 # IDENTICAL PTX/machine-code passes on CUDA, are staged by stage_libs.py and
 # get their shipped digests in <set>/_adapters/adapters.json

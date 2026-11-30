@@ -163,7 +163,7 @@ def is_native_source(rel):
         # each merged native file compiles (bindings/merged_build.sh).
         'bindings/merged_groups.json', 'tools/merged_bindings.py',
         # The framework adapters' non-Mojo sources (packaging/adapters/build.sh).
-        'adapters/torch/registration.cpp', 'adapters/native/abi.h'))
+        'adapters/native/abi.h'))
 
 
 def native_inventory(root):

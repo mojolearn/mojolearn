@@ -114,7 +114,7 @@ for directory, dirs, names in os.walk(root):
                            # the merged bindings' manifest and root generator (bindings/merged_build.sh)
                            'bindings/merged_groups.json', 'tools/merged_bindings.py',
                            # the framework adapters' non-Mojo sources (packaging/adapters/build.sh)
-                           'adapters/torch/registration.cpp', 'adapters/native/abi.h')):
+                           'adapters/native/abi.h')):
             files.append([rel, hashlib.sha256(path.read_bytes()).hexdigest()])
 files.sort()
 (out / 'source-inventory.json').write_text(json.dumps(files, indent=2) + '\n')
