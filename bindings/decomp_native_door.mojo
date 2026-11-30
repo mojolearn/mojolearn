@@ -14,7 +14,7 @@ from bindings.py_balanced import py_call, py_get, py_type, py_fields
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.ica_native_unpack import ica_fit, ica_project
 from bindings.fa_native_unpack import fa_fit, fa_query
-from bindings.kpca_native_door import kpca_fit, kpca_fit_transform, kpca_transform, kpca_route_vendor
+from bindings.kpca_native_door import kpca_fit, kpca_fit_transform, kpca_transform, kpca_route_vendor, kpca_route_numeric_mode
 from bindings.classical_error_boundary_pack import classical_python_error
 from providers.python.family_public_lifecycle_pyapi_door import family_lifecycle_begin, family_lifecycle_finish
 from providers.python.family_public_lifecycle_run import kpca_lifecycle_spec
@@ -26,9 +26,9 @@ from bindings.decomp_public_lifecycle_pack import decomp_public_finish
 from x_decomp.decomp_public_lifecycle_run import decomp_public_method
 from bindings.public_lifecycle_owner_door import lifecycle_end
 from bindings.nmf_native_door import nmf_fit, nmf_fit_transform, nmf_inverse_transform, nmf_transform
-from bindings.nmf_descriptor_boundary_door import nmf_route_vendor
+from bindings.nmf_descriptor_boundary_door import nmf_route_vendor, nmf_route_numeric_mode
 from bindings.decomp_device_route_door import decomp_device_admit, decomp_route_clear
-from bindings.decomp_kit_native_door import decomp_kit_device_operation
+from bindings.decomp_kit_native_door import decomp_kit_device_operation, decomp_kit_numeric_mode_used
 
 
 comptime _DECOMP_FAMILY_SLOT = "decomp_family_class_v1"
@@ -72,6 +72,11 @@ def _kpca_public(model: PythonObject, operation: String, args: PythonObject,
     var result = PythonObject(None)
     var lifecycle = kpca_lifecycle_spec(operation)
     if lifecycle.method.byte_length() == 0:
+        if operation == "numeric_mode_used":
+            # `numeric_mode_used()` (lane mode-readback-2): the tier of the
+            # images the estimator's route admitted, the route `vendor_used`
+            # reads. Reached only by a name no public method has.
+            return PythonObject(kpca_route_numeric_mode(model, context))
         raise Error("unknown private KernelPCA operation")
     var public = family_lifecycle_begin(model, operation, lifecycle, args, 0, context)
     try:
@@ -113,6 +118,10 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
             result = ica_fit(model, args[0], True, context)
         elif operation == "transform" or operation == "inverse_transform":
             result = ica_project(model, args[0], operation == "inverse_transform", context)
+        elif operation == "numeric_mode_used":
+            # lane mode-readback-2: the tier of the x_decomp image the route
+            # names (the image vendor_used reads); after every older operation
+            result = decomp_kit_numeric_mode_used(model, context)
         else:
             raise Error("unknown private FastICA operation")
     elif family == "NMF":
@@ -126,6 +135,10 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
             result = nmf_inverse_transform(model, args[0], context)
         elif operation == "vendor_used":
             result = PythonObject(nmf_route_vendor(model, py_fields(model), context))
+        elif operation == "numeric_mode_used":
+            # lane mode-readback-2: the compiled tier of the NMF image the route
+            # resolved; after every older operation
+            result = PythonObject(nmf_route_numeric_mode(model, py_fields(model), context))
         else:
             raise Error("unknown private NMF operation")
     elif family == "FactorAnalysis":
@@ -146,6 +159,10 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
             result = fa_query(model, args[0], 3, context)
         elif operation == "score":
             result = fa_query(model, args[0], 4, context)
+        elif operation == "numeric_mode_used":
+            # lane mode-readback-2: the tier of the x_decomp image the route
+            # names (the image vendor_used reads); after every older operation
+            result = decomp_kit_numeric_mode_used(model, context)
         else:
             raise Error("unknown private FactorAnalysis operation")
     elif family == "LatentDirichletAllocation":
@@ -164,6 +181,10 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
             result = lda_query(model, args[0], 3, False, context)
         elif operation == "perplexity":
             result = lda_query(model, args[0], 4, Bool(py=args[1]), context)
+        elif operation == "numeric_mode_used":
+            # lane mode-readback-2: the tier of the x_decomp image the route
+            # names (the image vendor_used reads); after every older operation
+            result = decomp_kit_numeric_mode_used(model, context)
         else:
             raise Error("unknown private LatentDirichletAllocation operation")
     elif family == "GaussianRandomProjection" or family == "SparseRandomProjection":
@@ -183,6 +204,10 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
             rp_set_components(model, args[0])
         elif operation == "getstate":
             result = rp_getstate(model)
+        elif operation == "numeric_mode_used":
+            # lane mode-readback-2: the tier of the x_decomp image the route
+            # names (the image vendor_used reads); after every older operation
+            result = decomp_kit_numeric_mode_used(model, context)
         else:
             raise Error("unknown private random projection operation")
     else:

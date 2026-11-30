@@ -28,6 +28,7 @@ from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get, py_setitem, py_contains, py_type
 from bindings.classical_attributes_door import classical_connect_numpy
+from core.device_route import device_mode_word
 from bindings.admitted_family_door import admit_family_meta
 from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
 from bindings.manifold_settings_native_door import ManifoldSettings, mani_field
@@ -652,6 +653,17 @@ def mani_decomp_vendor_used(model: PythonObject, settings: ManifoldSettings,
     var mode = settings.fitted if settings.fitted is not None else settings.mode
     var binding = estimator_binding_routed(model, mode, "_mojolearn_x_decomp", context)
     return py_call(binding.x_decomp_vendor)
+
+
+def mani_decomp_numeric_mode_used(model: PythonObject, settings: ManifoldSettings,
+                                  context: PythonObject) raises -> PythonObject:
+    """`numeric_mode_used` of Isomap, LocallyLinearEmbedding, MDS and
+    ClassicalMDS (lane mode-readback-2): the tier word of the x_decomp image
+    the binding route `mani_decomp_vendor_used` reads names (its compiled
+    `x_decomp_numeric_mode`: 1 identical, 0 fast). Metadata, in no loop."""
+    var mode = settings.fitted if settings.fitted is not None else settings.mode
+    var binding = estimator_binding_routed(model, mode, "_mojolearn_x_decomp", context)
+    return PythonObject(device_mode_word(Int(py=py_call(binding.x_decomp_numeric_mode))))
 
 
 def mani_decomp_operation(model: PythonObject, settings: ManifoldSettings, operation: Int, var args: PythonObject,

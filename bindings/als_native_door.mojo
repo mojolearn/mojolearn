@@ -24,7 +24,7 @@ from bindings.decomp_kit_native_door import (
     DecompF32, DecompDoor, decomp_float, decomp_int, decomp_seed, decomp_seed_word, decomp_mode, decomp_entries_routed,
     decomp_input, decomp_resident_drop, decomp_kit_unpack, decomp_kit_publish, decomp_kit_out_shape,
     decomp_door_borrow, decomp_door_input, decomp_door_resident_hit, decomp_door_resident_input,
-    decomp_door_resident_derived, decomp_door_resident_keep, decomp_kit_device_operation,
+    decomp_door_resident_derived, decomp_door_resident_keep, decomp_kit_device_operation, decomp_kit_numeric_mode_used,
 )
 from bindings.decomp_kit_run import DKit
 from bindings.als_run import AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run
@@ -234,6 +234,12 @@ def als_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
         try:
             if operation == "fit":
                 result = als_fit(model, args, context)
+            elif operation == "numeric_mode_used":
+                # lane mode-readback-2: the tier of the x_decomp image the
+                # route names, as vendor_used reads it (method "" above: no
+                # lifecycle step). Tested after fit: recommend and
+                # similar_items pay this one compare per call, in no loop.
+                result = decomp_kit_numeric_mode_used(model, context)
             else:
                 result = als_query(model, operation, args, context)
         finally:

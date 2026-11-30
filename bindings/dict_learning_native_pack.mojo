@@ -30,7 +30,7 @@ from x_decomp.decomp_public_lifecycle_run import decomp_public_method
 from bindings.public_lifecycle_owner_door import lifecycle_end
 from bindings.decomp_kit_native_door import (
     DecompDoor, DecompF32, decomp_int, decomp_float, decomp_seed, decomp_seed_word, decomp_mode,
-    decomp_entries, decomp_entries_routed, decomp_kit_device_operation, decomp_input, decomp_shape, XD_SPARSE_ALGOS, decomp_kit_unpack, decomp_kit_publish,
+    decomp_entries, decomp_entries_routed, decomp_kit_device_operation, decomp_kit_numeric_mode_used, decomp_input, decomp_shape, XD_SPARSE_ALGOS, decomp_kit_unpack, decomp_kit_publish,
     decomp_kit_out_shape, decomp_door_borrow, decomp_door_input, decomp_door_resident_hit,
     decomp_door_resident_input, decomp_door_resident_derived, decomp_door_resident_keep,
 )
@@ -59,7 +59,7 @@ from bindings.dict_keys_unpack import (
     DICT_OPN_SPCA_INVERSE,
     DICT_OPN_SPARSE_ENCODE,
     DICT_OPN_DEVICE_SET,
-    DICT_OPN_VENDOR_USED,
+    DICT_OPN_VENDOR_USED, DICT_OPN_NUMERIC_MODE_USED,
 )
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
@@ -379,8 +379,14 @@ def dict_learning_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyO
         var depth = decomp_public_begin(model, method, args, True, not coder, context)
         var result = PythonObject(None)
         try:
-            if operation == DICT_OPN_DEVICE_SET or operation == DICT_OPN_VENDOR_USED:
-                result = decomp_kit_device_operation(model, operation == DICT_OPN_DEVICE_SET, args, context)
+            if operation >= DICT_OPN_DEVICE_SET:
+                # device_set, vendor_used and (lane mode-readback-2)
+                # numeric_mode_used are the three highest codes: one compare
+                # for every other operation (it was two).
+                if operation == DICT_OPN_NUMERIC_MODE_USED:
+                    result = decomp_kit_numeric_mode_used(model, context)
+                else:
+                    result = decomp_kit_device_operation(model, operation == DICT_OPN_DEVICE_SET, args, context)
             else:
                 result = _dict_learning_dispatch(model, operation, args, context)
         finally:

@@ -39,6 +39,9 @@ comptime MANI_OPN_FAMILY_MANI_VENDOR_USED = 16
 # the attribute is read (bindings/mani_umap_native_door.mojo
 # `umap_graph_attribute`); metadata of a fit, no input, no lifecycle step.
 comptime MANI_OPN_FAMILY_MANI_UMAP_GRAPH = 17
+# `numeric_mode_used` of the decomp four (lane mode-readback-2): metadata, no input, no lifecycle step; the
+# tier of the x_decomp image the route names.
+comptime MANI_OPN_FAMILY_MANI_NUMERIC_MODE_USED = 18
 
 
 def operation_names_mani(mut names: List[String], mut leaves: List[Int]):
@@ -65,6 +68,8 @@ def operation_names_mani(mut names: List[String], mut leaves: List[Int]):
     leaves.append(MANI_OPN_FAMILY_MANI_MDS_FIT)
     names.append("family_mani_mds_fit_transform")
     leaves.append(MANI_OPN_FAMILY_MANI_MDS_FIT_TRANSFORM)
+    names.append("family_mani_numeric_mode_used")
+    leaves.append(MANI_OPN_FAMILY_MANI_NUMERIC_MODE_USED)
     names.append("family_mani_tsne_fit")
     leaves.append(MANI_OPN_FAMILY_MANI_TSNE_FIT)
     names.append("family_mani_tsne_fit_transform")

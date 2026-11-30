@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """NMF import-connected native descriptors and compiled-image lifetime pins."""
 from core.mode_answer import MODE_FAMILY_NMF, answer_mode_word
+from core.device_route import device_mode_word
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from core.shared_slot import SharedSlot
@@ -112,6 +113,14 @@ def nmf_route_vendor(model: PythonObject, fields: PythonObject, context: PythonO
     (`cpu` for a `device="cpu"` estimator), read from its resolved route."""
     var index = _nmf_route(model, fields, decomp_route_mode(fields, context), context, 0, "x_decomp_nmf_fit")
     return pca_vendor_name(nmf_vendor(index))
+
+
+def nmf_route_numeric_mode(model: PythonObject, fields: PythonObject, context: PythonObject) raises -> String:
+    """`numeric_mode_used` (lane mode-readback-2): the tier word the
+    estimator's compiled NMF image reports (`nmf_mode`: 1 identical, 0 fast),
+    read from the route `nmf_route_vendor` reads. Metadata, in no loop."""
+    var index = _nmf_route(model, fields, decomp_route_mode(fields, context), context, 0, "x_decomp_nmf_fit")
+    return device_mode_word(nmf_mode(index))
 
 
 def nmf_run_fit(connection: Int, request: NMFFitRequest) raises -> NMFFitResult:

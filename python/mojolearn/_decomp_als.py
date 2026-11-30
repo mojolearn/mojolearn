@@ -181,6 +181,17 @@ class AlternatingLeastSquares(_Base):
         """
         return _ALS_CALL(self, "vendor_used", (), _ALS_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this estimator runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            estimator uses, not from the argument it was given.
+        """
+        return _ALS_CALL(self, "numeric_mode_used", (), _ALS_CONTEXT)
+
 
 from ._native_decomp_kit_bridge import connect_public as _connect_decomp_kit  # noqa: E402
 # The native AlternatingLeastSquares owner (bindings/als_native_door.mojo).

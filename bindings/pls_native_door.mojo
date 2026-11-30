@@ -35,7 +35,7 @@ from bindings.admitted_input_unpack import admit_f32
 from bindings.metrics_cls_native_unpack import metrics_cls_operation
 from bindings.operation_names_mcls import MCLS_OPN_FAMILY_MCLS_R2
 from bindings.decomp_kit_native_door import (
-    DecompDoor, decomp_entries_routed, decomp_kit_device_operation, decomp_kit_unpack,
+    DecompDoor, decomp_entries_routed, decomp_kit_device_operation, decomp_kit_numeric_mode_used, decomp_kit_unpack,
 )
 from bindings.pls_run import PlsFit, pls_fit_run, pls_project, pls_rebuild, pls_predict_run
 from bindings.pls_keys_unpack import (
@@ -194,9 +194,13 @@ def pls_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
         classical_connect_numpy(context)
         var nk = pls_keys()
         var operation = py_op_code(nk[].ops, call[1])
-        if operation == PLS_OPN_VENDOR_USED:
-            # Metadata, no input: the vendor of the image the estimator's route names.
-            return decomp_kit_device_operation(call[0], False, call[2], context).steal_data()
+        if operation >= PLS_OPN_VENDOR_USED:
+            # Metadata, no input: the vendor (or, lane mode-readback-2, the
+            # tier) of the image the estimator's route names. The two
+            # read-backs are the highest codes: one compare, as before.
+            if operation == PLS_OPN_VENDOR_USED:
+                return decomp_kit_device_operation(call[0], False, call[2], context).steal_data()
+            return decomp_kit_numeric_mode_used(call[0], context).steal_data()
         var result = pls_public_operation(call[0], operation, call[1], call[2], context)
         return result.steal_data()
     except error:

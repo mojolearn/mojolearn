@@ -7,7 +7,7 @@
 from std.python import Python, PythonObject
 from bindings.mani_tsne_native_unpack import tsne_operation
 from bindings.mani_umap_native_door import umap_operation, umap_graph_attribute, umap_transform_refused_without_x
-from bindings.mani_decomp_native_door import mani_decomp_operation, mani_decomp_vendor_used
+from bindings.mani_decomp_native_door import mani_decomp_operation, mani_decomp_vendor_used, mani_decomp_numeric_mode_used
 from bindings.manifold_settings_native_door import ManifoldSettings, manifold_transforms
 from bindings.manifold_lifecycle_native_door import (
     manifold_method, manifold_require_fitted, manifold_input, manifold_ignored_target,
@@ -24,6 +24,7 @@ from bindings.operation_names_mani import (
     MANI_OPN_FAMILY_MANI_ISO_RECONSTRUCTION_ERROR, MANI_OPN_FAMILY_MANI_MDS_FIT, MANI_OPN_FAMILY_MANI_MDS_FIT_TRANSFORM,
     MANI_OPN_FAMILY_MANI_TSNE_FIT, MANI_OPN_FAMILY_MANI_TSNE_FIT_TRANSFORM, MANI_OPN_FAMILY_MANI_UMAP_FIT,
     MANI_OPN_FAMILY_MANI_UMAP_TRANSFORM, MANI_OPN_FAMILY_MANI_VENDOR_USED, MANI_OPN_FAMILY_MANI_UMAP_GRAPH,
+    MANI_OPN_FAMILY_MANI_NUMERIC_MODE_USED,
 )
 from bindings.mani_keys_unpack import mani_keys
 from bindings.py_balanced import py_item
@@ -94,6 +95,11 @@ def manifold_operation(model: PythonObject, operation: Int, args: PythonObject,
             # `UMAP.graph_`: a fitted attribute read, no input and no lifecycle step
             # (the record is absent before a fit: AttributeError).
             return umap_graph_attribute(model, settings, b, context)
+        if operation == MANI_OPN_FAMILY_MANI_NUMERIC_MODE_USED:
+            # `numeric_mode_used` of the decomp four (lane mode-readback-2): metadata, no input and no lifecycle
+            # step, as vendor_used. Code 18, tested after UMAP_GRAPH inside the `>= UMAP_FIT` range: no existing
+            # operation makes a compare it did not make before.
+            return mani_decomp_numeric_mode_used(model, settings, context)
     var method = manifold_method(operation)
     if operation == MANI_OPN_FAMILY_MANI_ISO_RECONSTRUCTION_ERROR:
         return mani_decomp_operation(model, settings, operation, args, Optional[ArrayMetadata](), context)
