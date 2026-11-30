@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""tools/adapter_wheel_smoke.py's verdicts, with a stand-in interpreter (no torch, max, GPU or wheel)."""
+"""tools/adapter_wheel_smoke.py's verdicts, with a stand-in interpreter (no torch, GPU or wheel)."""
 import importlib.util
 import json
 import os
@@ -12,9 +12,6 @@ spec = importlib.util.spec_from_file_location("adapter_wheel_smoke", Path(__file
 smoke = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(smoke)
 
-ADAPTERS = dict(directory="/x/_adapters", vendor="hip", arch="gfx942",
-                max=dict(version="26.7.0"), requirements=dict(max="max==26.7.0"),
-                paths=dict(native="/x/libmojolearn_adapter.so", max="/x/mojolearn_ops.mojoc"))
 ROCM = "https://download.pytorch.org/whl/rocm7.2"
 
 
@@ -33,41 +30,42 @@ def verdict(tmp_path, facts, *extra):
 
 
 def test_no_framework_is_reported_not_passed(tmp_path):
-    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False))
+    code, report = verdict(tmp_path, dict(torch_importable=False))
     assert (code, report["status"]) == (0, "NO_FRAMEWORK")
-    assert report["frameworks"] == dict(torch="absent", max="absent")
+    assert report["frameworks"] == dict(torch="absent")
 
 
-def test_a_wheel_without_adapters_fails(tmp_path):
-    code, report = verdict(tmp_path, dict(adapters_error="ImportError: no adapters.json", torch_importable=True))
+def test_a_wheel_that_cannot_be_probed_fails(tmp_path):
+    # no shipped adapter file is needed any more (the MAX operations were removed, 2026-11-30): a wheel without
+    # _adapters/ runs; an interpreter that cannot answer the probe fails
+    code, report = verdict(tmp_path, dict(probe_error=["Traceback", "ImportError: mojolearn"], torch_importable=True))
     assert (code, report["status"]) == (1, "FAILED")
-    assert "carries no usable framework adapters" in report["problems"][0]
+    assert "could not be probed" in report["problems"][0]
 
 
 def test_require_turns_an_absent_framework_into_a_failure(tmp_path):
-    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False),
+    code, report = verdict(tmp_path, dict(torch_importable=False),
                            "--require", "torch")
     assert (code, report["status"]) == (1, "FAILED")
 
 
-#: the [torch]/[max] extras as an installed wheel's metadata lists them (setuptools orders the specifiers)
-EXTRAS = dict(torch=["torch>=2.13", "onnx>=1.18", "onnxscript>=0.5"], max=["max==26.7.0"],
+#: the [torch] extra as an installed wheel's metadata lists it
+EXTRAS = dict(torch=["torch>=2.13", "onnx>=1.18", "onnxscript>=0.5"],
               numpy=["numpy>=1.26.4"])
 
 
 def test_install_uses_the_torch_index_it_is_given():
-    cmds = smoke.install_commands("py", ADAPTERS, ["torch", "max"], EXTRAS, torch_index=ROCM)
+    cmds = smoke.install_commands("py", ["torch"], EXTRAS, torch_index=ROCM)
     assert cmds["install-torch"][-4:] == ["--index-url", ROCM, "--extra-index-url", "https://pypi.org/simple"]
     assert "torch>=2.13" in cmds["install-torch"]
-    assert cmds["install-max"][-1] == "max==26.7.0"
-    assert "--index-url" not in smoke.install_commands("py", ADAPTERS, ["torch"], EXTRAS)["install-torch"]
-    pypi = smoke.install_commands("py", ADAPTERS, ["torch"], EXTRAS, torch_index="https://pypi.org/simple")
+    assert "--index-url" not in smoke.install_commands("py", ["torch"], EXTRAS)["install-torch"]
+    pypi = smoke.install_commands("py", ["torch"], EXTRAS, torch_index="https://pypi.org/simple")
     assert "--index-url" not in pypi["install-torch"]
 
 
 def test_install_is_the_users_extra_with_onnx_and_test_dependencies():
     # 0.8.57 gate-apple: the venv got only the torch pin, so torch.onnx.export found no onnx
-    cmd = smoke.install_commands("py", ADAPTERS, ["torch"], EXTRAS, test_deps={"torch": ("torchvision",)})["install-torch"]
+    cmd = smoke.install_commands("py", ["torch"], EXTRAS, test_deps={"torch": ("torchvision",)})["install-torch"]
     i = cmd.index("install") + 2
     assert cmd[i:i + 4] == ["torch>=2.13", "onnx>=1.18", "onnxscript>=0.5", "torchvision"]
     assert "numpy>=1.26.4" not in cmd
@@ -75,15 +73,13 @@ def test_install_is_the_users_extra_with_onnx_and_test_dependencies():
 
 def test_install_refuses_a_missing_or_disagreeing_extra():
     with pytest.raises(ValueError, match=r"declares no \[torch\] extra"):
-        smoke.install_commands("py", ADAPTERS, ["torch"], dict(EXTRAS, torch=[]))
-    with pytest.raises(ValueError, match="does not carry the adapters' pin"):
-        smoke.install_commands("py", ADAPTERS, ["max"], dict(EXTRAS, max=["max==26.6.0"]))
-    with pytest.raises(ValueError, match=r"declares no \[max\] extra"):
-        smoke.install_commands("py", ADAPTERS, ["max"], None)
+        smoke.install_commands("py", ["torch"], dict(EXTRAS, torch=[]))
+    with pytest.raises(ValueError, match=r"declares no \[medimage\] extra"):
+        smoke.install_commands("py", ["medimage"], None)
 
 
 def test_a_wheel_without_the_extra_fails_the_install(tmp_path):
-    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False),
+    code, report = verdict(tmp_path, dict(torch_importable=False),
                            "--install", "torch")
     assert (code, report["status"]) == (1, "FAILED")
     assert "declares no [torch] extra" in report["problems"][0]
@@ -104,23 +100,19 @@ def test_the_probe_reads_the_installed_extras(tmp_path):
     facts = json.loads(subprocess.run([sys.executable, "-c", smoke.PROBE], env=env, capture_output=True,
                                       text=True, check=True).stdout.splitlines()[-1])
     assert facts["extras_distribution"] == "mojolearn-core", facts
-    assert facts["extras"]["max"] == ["max==26.7.0"]
     assert facts["extras"]["torch"][1] == "onnx>=1.18"
     assert smoke._requirement_key(facts["extras"]["torch"][0]) == smoke._requirement_key("torch>=2.13")
 
 
 def test_the_phases_are_the_whole_model_ones(tmp_path):
-    # the stand-in exits 0 for every phase: run_torch, then MAX training (torch-training went with
-    # torch.ops.mojolearn.train, 2026-11-30)
-    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=True, max_importable=True),
-                           "--require", "torch,max")
+    # the stand-in exits 0 for every phase: run_torch only (torch-training and max-training went with
+    # torch.ops.mojolearn.train and the MAX operations, 2026-11-30)
+    code, report = verdict(tmp_path, dict(torch_importable=True), "--require", "torch")
     assert (code, report["status"]) == (0, "PASSED")
-    assert set(report["phases"]) == {"run-torch", "max-training"}
-    assert report["frameworks"] == dict(torch="ran", max="ran")
+    assert set(report["phases"]) == {"run-torch"}
+    assert report["frameworks"] == dict(torch="ran")
     argv = json.loads((tmp_path / "out" / "run-torch.log").read_text().splitlines()[0][len("argv: "):])
     assert argv[1].endswith("check_native_adapters.py") and "--extension" not in argv
-    argv = json.loads((tmp_path / "out" / "max-training.log").read_text().splitlines()[0][len("argv: "):])
-    assert "--torch-results" not in argv
 
 
 def test_no_per_operation_phase_or_checker_remains():
@@ -128,32 +120,29 @@ def test_no_per_operation_phase_or_checker_remains():
     assert "check_max_native_adapters" not in text and "check_native_training_adapters" not in text
     assert not (Path(smoke.__file__).parent / "check_native_training_adapters.py").exists()
     assert not (Path(smoke.__file__).parent / "check_max_native_adapters.py").exists()
+    assert "check_max_training_adapters" not in text and "_shipped" not in text
+    assert not (Path(smoke.__file__).parent / "check_max_training_adapters.py").exists()
 
 
-def test_max_training_runs_without_torch(tmp_path):
-    # it no longer compares with the removed torch-training phase: Sequential.fit and the analytic oracle
-    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=True),
-                           "--require", "max")
-    assert (code, report["status"]) == (0, "PASSED")
-    assert set(report["phases"]) == {"max-training"}
-    assert report["frameworks"] == dict(torch="absent", max="ran")
+def test_max_is_no_longer_a_framework_word(tmp_path):
+    with pytest.raises(SystemExit):
+        smoke.main(["--python", "/py", "--out", str(tmp_path / "o"), "--require", "max"])
 
 
 def test_install_phases_get_the_install_bound_and_the_others_the_phase_bound(tmp_path, monkeypatch):
-    facts = dict(adapters=ADAPTERS, torch_importable=True, max_importable=True, extras=EXTRAS)
+    facts = dict(torch_importable=True, extras=EXTRAS)
     monkeypatch.setattr(smoke, "probe", lambda python, out: facts)
     monkeypatch.setattr(smoke, "install_commands",
-                        lambda python, adapters, wanted, extras, test_deps=None, torch_index=None: {"install-" + w: ["true"] for w in wanted})
+                        lambda python, wanted, extras, test_deps=None, torch_index=None: {"install-" + w: ["true"] for w in wanted})
     bounds = {}
 
     def fake_run(name, argv, out, seconds, env=None):
         bounds[name] = seconds
         return dict(exit=0, seconds=0.0, log=name + ".log", timed_out=False)
     monkeypatch.setattr(smoke, "run", fake_run)
-    assert smoke.main(["--python", "/py", "--out", str(tmp_path / "out"), "--install", "torch,max",
-                       "--require", "torch,max"]) == 0
-    assert bounds == {"install-torch": smoke.INSTALL_SECONDS, "install-max": smoke.INSTALL_SECONDS,
-                      "run-torch": smoke.PHASE_SECONDS, "max-training": smoke.PHASE_SECONDS}
+    assert smoke.main(["--python", "/py", "--out", str(tmp_path / "out"), "--install", "torch",
+                       "--require", "torch"]) == 0
+    assert bounds == {"install-torch": smoke.INSTALL_SECONDS, "run-torch": smoke.PHASE_SECONDS}
     assert (smoke.INSTALL_SECONDS, smoke.PHASE_SECONDS) == (2400, 900)
     smoke.main(["--python", "/py", "--out", str(tmp_path / "o2"), "--install", "torch", "--seconds", "5",
                 "--install-seconds", "7"])
@@ -162,18 +151,18 @@ def test_install_phases_get_the_install_bound_and_the_others_the_phase_bound(tmp
 
 def test_the_anndata_front_end_runs_as_its_own_phase(tmp_path):
     # sc-anndata-1: the AnnData front-end is a phase of its own when anndata imports, recorded under `frontends`
-    # so the frameworks' verdict (torch, max) is the same with or without it
-    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False,
+    # so the frameworks' verdict (torch) is the same with or without it
+    code, report = verdict(tmp_path, dict(torch_importable=False,
                                           anndata_importable=True), "--require", "anndata")
     assert (code, report["status"]) == (0, "PASSED")
-    assert report["frameworks"] == dict(torch="absent", max="absent")
+    assert report["frameworks"] == dict(torch="absent")
     assert report["frontends"] == dict(anndata="ran", mudata="absent", medimage="absent")
     argv = json.loads((tmp_path / "out" / "anndata.log").read_text().splitlines()[0][len("argv: "):])
     assert argv[1].endswith("check_anndata_adapter.py")
 
 
 def test_a_required_absent_anndata_fails(tmp_path):
-    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False),
+    code, report = verdict(tmp_path, dict(torch_importable=False),
                            "--require", "anndata")
     assert (code, report["status"]) == (1, "FAILED")
     assert report["frontends"] == dict(anndata="absent", mudata="absent", medimage="absent")
@@ -181,23 +170,23 @@ def test_a_required_absent_anndata_fails(tmp_path):
 
 
 def test_the_anndata_extra_installs_from_the_wheel_metadata():
-    cmds = smoke.install_commands("py", ADAPTERS, ["anndata"], dict(anndata=["anndata>=0.10"]))
+    cmds = smoke.install_commands("py", ["anndata"], dict(anndata=["anndata>=0.10"]))
     assert cmds == {"install-anndata": ["py", "-m", "pip", "install", "--disable-pip-version-check", "anndata>=0.10"]}
 
 
 def test_the_mudata_front_end_runs_as_its_own_phase(tmp_path):
     # mudata-1: the MuData front-end is a phase of its own when mudata imports (mudata brings anndata, so both run)
-    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False,
+    code, report = verdict(tmp_path, dict(torch_importable=False,
                                           anndata_importable=True, mudata_importable=True), "--require", "mudata")
     assert (code, report["status"]) == (0, "PASSED")
-    assert report["frameworks"] == dict(torch="absent", max="absent")
+    assert report["frameworks"] == dict(torch="absent")
     assert report["frontends"] == dict(anndata="ran", mudata="ran", medimage="absent")
     argv = json.loads((tmp_path / "out" / "mudata.log").read_text().splitlines()[0][len("argv: "):])
     assert argv[1].endswith("check_mudata_adapter.py")
 
 
 def test_a_required_absent_mudata_fails(tmp_path):
-    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False,
+    code, report = verdict(tmp_path, dict(torch_importable=False,
                                           anndata_importable=True), "--require", "mudata")
     assert (code, report["status"]) == (1, "FAILED")
     assert report["frontends"] == dict(anndata="ran", mudata="absent", medimage="absent")
@@ -206,7 +195,7 @@ def test_a_required_absent_mudata_fails(tmp_path):
 
 def test_the_anndata_extra_installs_mudata_too():
     # one extra for both front-ends: --install anndata installs what the wheel's [anndata] extra lists
-    cmds = smoke.install_commands("py", ADAPTERS, ["anndata"], dict(anndata=["anndata>=0.10", "mudata>=0.2"]))
+    cmds = smoke.install_commands("py", ["anndata"], dict(anndata=["anndata>=0.10", "mudata>=0.2"]))
     assert cmds == {"install-anndata": ["py", "-m", "pip", "install", "--disable-pip-version-check", "anndata>=0.10",
                                         "mudata>=0.2"]}
 
@@ -218,18 +207,18 @@ def test_mudata_is_not_an_install_word(tmp_path):
 
 def test_the_medimage_front_end_runs_as_its_own_phase(tmp_path):
     # med-image-io-1: the medical image front-end is a phase of its own when nibabel and pydicom import, recorded
-    # under `frontends` so the frameworks' verdict (torch, max) is the same with or without it
-    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False,
+    # under `frontends` so the frameworks' verdict (torch) is the same with or without it
+    code, report = verdict(tmp_path, dict(torch_importable=False,
                                           medimage_importable=True), "--require", "medimage")
     assert (code, report["status"]) == (0, "PASSED")
-    assert report["frameworks"] == dict(torch="absent", max="absent")
+    assert report["frameworks"] == dict(torch="absent")
     assert report["frontends"] == dict(anndata="absent", mudata="absent", medimage="ran")
     argv = json.loads((tmp_path / "out" / "medimage.log").read_text().splitlines()[0][len("argv: "):])
     assert argv[1].endswith("check_medimage_adapter.py")
 
 
 def test_a_required_absent_medimage_fails(tmp_path):
-    code, report = verdict(tmp_path, dict(adapters=ADAPTERS, torch_importable=False, max_importable=False),
+    code, report = verdict(tmp_path, dict(torch_importable=False),
                            "--require", "medimage")
     assert (code, report["status"]) == (1, "FAILED")
     assert report["frontends"] == dict(anndata="absent", mudata="absent", medimage="absent")
@@ -237,6 +226,6 @@ def test_a_required_absent_medimage_fails(tmp_path):
 
 
 def test_the_medimage_extra_installs_from_the_wheel_metadata():
-    cmds = smoke.install_commands("py", ADAPTERS, ["medimage"], dict(medimage=["nibabel>=5.3", "pydicom>=3.0"]))
+    cmds = smoke.install_commands("py", ["medimage"], dict(medimage=["nibabel>=5.3", "pydicom>=3.0"]))
     assert cmds == {"install-medimage": ["py", "-m", "pip", "install", "--disable-pip-version-check",
                                          "nibabel>=5.3", "pydicom>=3.0"]}

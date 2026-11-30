@@ -284,7 +284,7 @@ class Gate:
         try:
             import adapter_gate as AG
             # the vendor's torch index (ROCm on AMD): it came from the removed Torch registration's adapters.json
-            installs = AW.install_commands(python, facts.get("adapters") or {}, ["torch"], facts.get("extras"),
+            installs = AW.install_commands(python, ["torch"], facts.get("extras"),
                                            test_deps=TORCH_TEST_DEPENDENCIES,
                                            torch_index=AG.TORCH_INDEX.get(self.vendor))
         except ValueError as exc:

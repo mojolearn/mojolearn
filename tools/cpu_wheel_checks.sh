@@ -21,10 +21,9 @@
 #              compiled device-check executables stay on the GPU box). No torch on the CPU column: the torch
 #              interop entries read SKIPPED with their reason, the torchvision test inside autograd-public is
 #              deselected (gate_smoke_box.TORCH_INTEROP_TESTS, as the gates with adapters off do);
-#   adapters   tools/adapter_gate.py's smoke on vendor cpu. The CPU-only install REFUSES the framework adapters
-#              by design (they run on a GPU; the CPU is for verification digests, CPU-only installs and
-#              inference), so the expected outcome is status "refused-by-design", rc 0, the ImportError text
-#              kept in OUT/adapters/log.txt (adapter_gate.cpu_refusal); anything else fails the group.
+#   adapters   tools/adapter_gate.py's smoke on vendor cpu: run_torch on CPU tensors (CPU torch) and the
+#              front-ends, from the installed wheel; only PASSED passes. (Until 2026-11-30 the CPU-only install
+#              refused the shipped framework adapters by design; they were removed, docs/TOMBSTONES.md.)
 # CHECKS (comma list of correctness, runtime, autograd, adapters; default all) names the groups whose units are
 # owed (tools/release_check_units.py plan on the Mac); AUTOGRAD_ENTRIES the owed autograd entries (empty: every CPU
 # entry). install always runs: every other check uses its venv. A group not named is reused, not run.
@@ -82,7 +81,7 @@ want autograd && MOJOLEARN_SMOKE_SOURCE_ROOT="$SRC" MOJOLEARN_GATE_DESELECT_K="n
     check autograd "$PY" tools/autograd_smoke.py run --vendor cpu --bin-dir "$OUT/autograd/none" \
     --python "$venv/bin/python" --out "$OUT/autograd/autograd-smoke.json" ${entries[@]+"${entries[@]}"}
 want adapters && check adapters "$PY" -c 'import sys; sys.path.insert(0, "tools"); import adapter_gate as AG
-rec = AG.cpu_refusal(AG.run("cpu", sys.argv[1], sys.argv[2], [sys.argv[3]]))
+rec = AG.run("cpu", sys.argv[1], sys.argv[2], [sys.argv[3]])
 print(rec.get("status"), rec.get("why", "")); sys.exit(0 if rec.get("ok") else 1)' "$PY" "$OUT/adapters/smoke" "$WHEEL"
 
 ok=1; all=1

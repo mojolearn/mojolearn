@@ -3,20 +3,15 @@
 """The framework adapters' smoke against an INSTALLED mojolearn wheel. A test controller, never product code.
 
     python3 tools/adapter_wheel_smoke.py --python VENV/bin/python --out DIR [--device cuda:0|mps]
-                                         [--install torch,max,medimage] [--require torch,max,medimage]
+                                         [--install torch,medimage] [--require torch,medimage] [--torch-index URL]
 
 VENV holds the installed mojolearn wheel (and on Linux its vendor wheel). The
 smoke asks that interpreter what is installed, then runs the adapters' own
-checkers against the SHIPPED files (mojolearn/.../_adapters/), never this tree's:
+checkers against the INSTALLED package, never this tree's:
 
     run-torch        tools/check_native_adapters.py (when torch imports): exported whole models through
                      mojolearn.import_model(path).run_torch on the device, close to eager and bit for bit
                      mojolearn.import_model(path).run's output
-    max-training     tools/check_max_training_adapters.py --library <shipped .mojoc> ... --smoke
-                     (when max imports): bit for bit mojolearn.Sequential's fit and the analytic SGD oracle
-
-The registered operator torch.ops.mojolearn.train and its torch-training phase were removed on 2026-11-30
-(docs/TOMBSTONES.md); run_torch needs no shipped adapter file, only torch.
     anndata          tools/check_anndata_adapter.py (when anndata imports): the AnnData front-end
                      (mojolearn.adapters.anndata, pure Python glue over the public estimators): every live
                      row writes Scanpy's slots with the bytes of the estimator called directly. Recorded
@@ -30,21 +25,24 @@ The registered operator torch.ops.mojolearn.train and its torch-training phase w
                      the operations): NIfTI and DICOM read, fit, predict and write back with the source's
                      geometry. Recorded under `frontends`, not `frameworks`: it ships no compiled adapter file.
 
+The registered operator torch.ops.mojolearn.train (torch-training phase) and the MAX operations
+mojolearn_train / _resume (max-training phase, the shipped _adapters/ files) were removed on 2026-11-30
+(docs/TOMBSTONES.md); run_torch needs no shipped adapter file, only torch.
+
 The adapters are whole-model only (Andrew, 2026-10-24): there is no per-operation
 phase, because there is no per-operation surface.
 
---install first pip-installs what a user gets from `pip install "mojolearn[torch]"`
-/ `[max]` (on Linux the extras live on mojolearn-core): the installed wheel's own
-extra, which must carry the pin the shipped adapters.json names (its
-`requirements`; MAX only); Torch from --torch-index when given (the ROCm build
-on AMD, tools/adapter_gate.py TORCH_INDEX). A framework that does not import is
+--install first pip-installs what a user gets from `pip install "mojolearn[<extra>]"`
+(on Linux the extras live on mojolearn-core): the installed wheel's own extra;
+Torch from --torch-index when given (the ROCm build on AMD, the CPU build on the
+CPU route: tools/adapter_gate.py TORCH_INDEX). A framework that does not import is
 recorded as absent, which is not a pass.
 --require makes an absent framework a failure.
 
 Writes DIR/adapter-smoke.json:
     status   PASSED        every phase that ran passed and at least one ran
              NO_FRAMEWORK  no framework the adapters serve is installed (nothing ran)
-             FAILED        a phase failed, the wheel carries no adapters, or --require unmet
+             FAILED        a phase failed, an install failed, or --require unmet
 Exit 0 for PASSED and NO_FRAMEWORK, 1 for FAILED. Phases run serially, each
 bounded in its own process group; logs and exit codes stay in DIR.
 """
@@ -75,22 +73,13 @@ def version(name):
         return md.version(name)
     except md.PackageNotFoundError:
         return None
-for dist in ("mojolearn", "mojolearn-core", "mojolearn-nvidia", "mojolearn-amd", "torch", "max", "numpy", "anndata",
+for dist in ("mojolearn", "mojolearn-core", "mojolearn-nvidia", "mojolearn-amd", "torch", "numpy", "anndata",
              "mudata", "nibabel", "pydicom"):
     out[dist] = version(dist)
 out["torch_importable"] = iu.find_spec("torch") is not None
-out["max_importable"] = iu.find_spec("max") is not None
 out["anndata_importable"] = iu.find_spec("anndata") is not None
 out["mudata_importable"] = iu.find_spec("mudata") is not None
 out["medimage_importable"] = iu.find_spec("nibabel") is not None and iu.find_spec("pydicom") is not None
-try:
-    from mojolearn.adapters import _shipped
-    m = _shipped.manifest()
-    out["adapters"] = dict(directory=_shipped.directory(), vendor=m.get("vendor"), arch=m.get("arch"),
-                           max=m.get("max"), requirements=m.get("requirements"),
-                           paths={role: _shipped.path(role) for role in _shipped.FILES})
-except Exception as exc:
-    out["adapters_error"] = "%s: %s" % (type(exc).__name__, exc)
 # The extras a user installs (`pip install "mojolearn[torch]"`; on Linux they live on mojolearn-core):
 # each extra's Requires-Dist lines without their markers, from the installed distribution's metadata.
 try:
@@ -163,24 +152,20 @@ def _requirement_key(text):
     return re.sub(r"[-_.]+", "-", name).lower(), frozenset(p.replace(" ", "") for p in spec.split(",") if p.strip())
 
 
-def install_commands(python, adapters, wanted, extras, test_deps=None, torch_index=None):
-    """The pip commands that install what `pip install "mojolearn[<framework>]"` installs: the installed
-    wheel's own extra (EXTRAS, the probe's `extras`), checked against the pin the shipped adapters.json
-    names (MAX; torch carries no pin since the registered operator was removed), plus TEST_DEPS[framework]
-    (test-only packages such as torchvision) in the same resolve. Torch comes from TORCH_INDEX when given
-    (PyTorch's ROCm index on AMD, as the install guide says), everything else from PyPI. Raises ValueError when the wheel declares no such extra or
-    the extra and the shipped manifest disagree."""
-    reqs = (adapters or {}).get("requirements") or {}
+def install_commands(python, wanted, extras, test_deps=None, torch_index=None):
+    """The pip commands that install what `pip install "mojolearn[<extra>]"` installs: the installed wheel's
+    own extra (EXTRAS, the probe's `extras`), plus TEST_DEPS[extra] (test-only packages such as torchvision) in
+    the same resolve. Torch comes from TORCH_INDEX when given (PyTorch's ROCm index on AMD, as the install guide
+    says; the CPU build on the CPU route), everything else from PyPI. Raises ValueError when the wheel declares no
+    such extra. (The check against the shipped adapters.json pin went with the MAX operations, 2026-11-30.)"""
     test_deps = test_deps or {}
     cmds = {}
-    for w in ("torch", "max", "anndata", "medimage"):
+    for w in ("torch", "anndata", "medimage"):
         if w not in wanted:
             continue
         listed = list((extras or {}).get(w) or [])
         if not listed:
             raise ValueError(f"the installed wheel declares no [{w}] extra; a user cannot install {w} through it")
-        if reqs.get(w) and _requirement_key(reqs[w]) not in {_requirement_key(r) for r in listed}:
-            raise ValueError(f"the installed [{w}] extra {listed} does not carry the adapters' pin {reqs[w]!r}")
         cmd = [python, "-m", "pip", "install", "--disable-pip-version-check", *listed, *test_deps.get(w, ())]
         if w == "torch" and torch_index and "pypi.org" not in torch_index:
             # the backend's own index (PyTorch's ROCm wheels); dependencies still from PyPI
@@ -195,21 +180,21 @@ def main(argv=None):
     ap.add_argument("--out", required=True, type=pathlib.Path)
     ap.add_argument("--device", default="mps" if sys.platform == "darwin" else "cuda:0")
     ap.add_argument("--install", default="",
-                    help="comma list of torch,max,anndata,medimage to pip-install first (anndata installs mudata too)")
+                    help="comma list of torch,anndata,medimage to pip-install first (anndata installs mudata too)")
     ap.add_argument("--require", default="",
-                    help="comma list of torch,max,anndata,mudata,medimage that must be present and run")
+                    help="comma list of torch,anndata,mudata,medimage that must be present and run")
     ap.add_argument("--seconds", type=int, default=PHASE_SECONDS, help="bound per compile/training phase")
     ap.add_argument("--install-seconds", type=int, default=INSTALL_SECONDS, help="bound per install phase")
     ap.add_argument("--torch-index", default=None,
-                    help="the index torch installs from (PyTorch's ROCm index on AMD); default PyPI")
+                    help="the index torch installs from (PyTorch's ROCm index on AMD, the CPU index on the CPU route); default PyPI")
     a = ap.parse_args(argv)
     words = lambda s: [w for w in s.split(",") if w]  # glue: parse the comma lists
     install, require = words(a.install), words(a.require)
     for w in install:
-        if w not in ("torch", "max", "anndata", "medimage"):
+        if w not in ("torch", "anndata", "medimage"):
             ap.error(f"unknown framework {w!r}")
     for w in require:
-        if w not in ("torch", "max", "anndata", "mudata", "medimage"):
+        if w not in ("torch", "anndata", "mudata", "medimage"):
             ap.error(f"unknown framework {w!r}")
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -217,13 +202,11 @@ def main(argv=None):
                   frontends={})
     facts = probe(a.python, out)
     report["installed"] = facts
-    adapters = facts.get("adapters")
-    if not adapters:
-        report["problems"].append("the installed wheel carries no usable framework adapters: "
-                                  + str(facts.get("adapters_error") or facts.get("probe_error")))
+    if facts.get("probe_error"):
+        report["problems"].append("the installed wheel could not be probed: " + str(facts["probe_error"]))
     else:
         try:
-            cmds = install_commands(a.python, adapters, install, facts.get("extras"), torch_index=a.torch_index)
+            cmds = install_commands(a.python, install, facts.get("extras"), torch_index=a.torch_index)
         except ValueError as exc:
             cmds = {}
             report["problems"].append("install: %s%s" % (exc, (" (%s)" % facts["extras_error"]) if facts.get("extras_error") else ""))
@@ -234,7 +217,6 @@ def main(argv=None):
         if install:
             facts = probe(a.python, out)
             report["installed_after_install"] = facts
-        paths = adapters["paths"]
         env = dict(os.environ, PYTORCH_ENABLE_MPS_FALLBACK="0")
         if facts.get("torch_importable"):
             r = run("run-torch", [a.python, HERE / "check_native_adapters.py", "--device", a.device,
@@ -245,16 +227,6 @@ def main(argv=None):
                 report["problems"].append(f"run-torch check failed (exit {r['exit']}, {r['log']})")
         else:
             report["frameworks"]["torch"] = "absent"
-        if not facts.get("max_importable"):
-            report["frameworks"]["max"] = "absent"
-        else:
-            r = run("max-training", [a.python, HERE / "check_max_training_adapters.py", "--library", paths["max"],
-                                     "--native-library", paths["native"],
-                                     "--smoke", "--out", out / "max-training"], out, a.seconds, env)
-            report["phases"]["max-training"] = r
-            report["frameworks"]["max"] = "ran" if r["exit"] == 0 else "failed"
-            if r["exit"] != 0:
-                report["problems"].append(f"MAX training adapter check failed (exit {r['exit']}, {r['log']})")
         if not facts.get("anndata_importable"):
             report["frontends"]["anndata"] = "absent"
         else:
