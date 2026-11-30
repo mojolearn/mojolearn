@@ -994,9 +994,9 @@ def run_inference(lane, arms, models, data, n_rounds, large_rows, deadline):
         specs[arm.name] = (call, post)
         emit_infer("FSPEED-INFER-PATH", lane, [("arm", arm.name), ("call", _one_line(text, 400))])
     spent = {name: 0.0 for name in specs}
-    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_small_rows.py): our arm's warm-up call on a batch
+    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_calls.py): our arm's warm-up call on a batch
     # decides how many consecutive calls its one scored run makes (20 under 10 ms, else 1); opponents make one
-    small = spec._small_rows()
+    small = spec._calls_mod()
     for batch, x_ours, x_them in batches:
         rows = int(x_ours.shape[0])
         live, last, warm_ms = [], {}, {}

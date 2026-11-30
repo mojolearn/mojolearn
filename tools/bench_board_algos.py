@@ -7839,10 +7839,10 @@ def worker(args):
     last = None
     # A/B LOOP MODE: the race's plan, read once in this process (None: off); our arm only
     loop_on = loop_plan(args.lane) if args.arm in OURS_ARMS else None
-    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_small_rows.py): our FIRST SCORED fit and infer calls'
+    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_calls.py): our FIRST SCORED fit and infer calls'
     # times decide how many consecutive calls the one scored run makes (20 under 10 ms, else 1); the warmup
     # does not decide (it carries start-up and kernel compilation)
-    small = _tool("bench_board_small_rows")
+    small = _tool("bench_board_calls")
     numa = _tool("numa_place")
     for line in sys.stdin:
         parts = line.split()
@@ -7870,7 +7870,7 @@ def worker(args):
                 # time, user time, minor and major faults); a call whose system time is above half its wall is a
                 # host stall (tools/numa_place.py summarize; tools/paper_compare.py HOST-STALL)
                 runner.prepare()                    # untimed harness setup (Runner.prepare)
-                # ONE-CALL call profile runs only (no-op otherwise; tools/bench_board_small_rows.py range_open_one):
+                # ONE-CALL call profile runs only (no-op otherwise; tools/bench_board_calls.py range_open_one):
                 # the window around this first scored call of the forced phase, opened before its clock
                 one = r > 0 and small.range_open_one("fit")
                 u0 = numa.usage()
@@ -8883,7 +8883,7 @@ def race(args):
     external_warmup_planned = ((os.environ.get("MOJOLEARN_AFT_CAPTURE") == "1"
                                 and os.environ.get("MOJOLEARN_AFT_EXTERNAL_WARMUP") == "1"
                                 and _aft_full_tree_workload(lane))
-                               or _tool("bench_board_small_rows").first_round() == 1)   # one-call profile run
+                               or _tool("bench_board_calls").first_round() == 1)   # one-call profile run
     scorer_pre = {}
     if not getattr(args, "params_only", False):
         try:
@@ -9022,7 +9022,7 @@ def race(args):
         os.environ.get("MOJOLEARN_AFT_CAPTURE") == "1"
         and os.environ.get("MOJOLEARN_AFT_EXTERNAL_WARMUP") == "1"
         and _aft_full_tree_workload(lane)
-    ) or _tool("bench_board_small_rows").first_round() == 1     # a one-call profile run: no warmup round
+    ) or _tool("bench_board_calls").first_round() == 1     # a one-call profile run: no warmup round
     if os.environ.get("MOJOLEARN_AFT_CAPTURE") == "1":
         result["aft_warmup_policy"] = (
             "outer queue supplies excluded warmup in a fresh isolated process; no internal warmup"
@@ -9098,7 +9098,7 @@ def race(args):
             a["mem"].append(msg.get("mem"))
             print("ALGOS-ROUND lane=%s dataset=%s arm=%s round=%d ms=%.3f infer_ms=%s digest=%s%s"
                   % (lane, ds, arm, r, msg["ms"], msg.get("infer_ms"), msg["digest"],
-                     _tool("bench_board_small_rows").line_suffix(msg.get("scored_calls"))), flush=True)
+                     _tool("bench_board_calls").line_suffix(msg.get("scored_calls"))), flush=True)
     for arm, rounds in loop_rounds.items():   # A/B LOOP MODE: the cell's loop record, beside iteration_receipts
         result["arms"][arm]["loop_mode"] = _tool("bench_board_more").loop_cell(loop_plan(lane), rounds)
     outs = {}

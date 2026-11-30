@@ -100,7 +100,7 @@ FLAGS (per recipe; a recipe can carry several)
                  5-7 s slower on the node that is not the GPU's, on byte-identical code, and a same-pod pair job read
                  one such cell as a 2.54x regression). REGRESSION and FASTER are replaced by it (shown, not counted)
   SCORING-MIXED  the new time and an on-box column it is divided by were taken under different small-row rules
-                 (tools/bench_board_small_rows.py: one is the median of 20 calls, the other one call, because their
+                 (tools/bench_board_calls.py: one is the median of 20 calls, the other one call, because their
                  first scored calls fell on either side of 10 ms); scoring_mixed names the columns and, when both
                  cells recorded per-call times, the two FIRST scored calls (the same quantity on both arms). The
                  ratio is kept and shown; REGRESSION / FASTER of the baseline column and REGRESSION-VS-PRIOR /
@@ -152,7 +152,7 @@ sys.path.insert(0, HERE)
 import board_quality as BQ  # noqa: E402
 import board_best_ever as BE  # noqa: E402
 import race_fairness as RF  # noqa: E402
-import bench_board_small_rows as SMALL  # noqa: E402
+import bench_board_calls as SMALL  # noqa: E402
 
 SCHEMA = "mojolearn-paper-compare-recipes/1"
 COMPARE_SCHEMA = "mojolearn-paper-compare/1"

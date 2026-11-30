@@ -6,7 +6,7 @@ TIME OF ONE SMALL PUBLIC CALL GOES, at function level, host side and GPU side, o
 not a board and not a measurement).
 
 Per row the job runs the row's race once per pass, each a forced scored run whose extra calls (2..n) sit inside the
-harness's profile window (tools/bench_board_small_rows.py range_open/range_close) and whose n fills the pass's
+harness's profile window (tools/bench_board_calls.py range_open/range_close) and whose n fills the pass's
 seconds at the first scored call's time:
     time       nothing attached: wall per call (the window's wall clock over its calls)
     pyspy      `py-spy record --native --threads --pid <race>` attached by the harness for the window only
@@ -21,7 +21,7 @@ seconds at the first scored call's time:
     strace     `strace -f -ttt -T` cut to the window by the marker stats: syscalls per call (opt-in)
 LONG ROWS (lane fx-profile-big-rows, 2026-11-20): a rows-file line may carry `ms=<stored board ms>` and `cap=<s>`. A
 row of LONG_ROW_MS or more is profiled in ONE call per pass (no warmup; the window around the first scored call;
-tools/bench_board_small_rows.py one_call), with no time pass and no callgrind, each pass under the row's cap; a pass the
+tools/bench_board_calls.py one_call), with no time pass and no callgrind, each pass under the row's cap; a pass the
 job stops at its cap leaves run.capped and the row is reported CAPPED with what its tools collected
 (exit 0: a capped pass is a reported state, never a report failure; nvc1-0005, 2026-11-20, lost its job to exit 8). The
 report adds, per long row: stored ms beside the one call's wall, GPU kernel / CUDA API (of it sync) / host ms, launches,
@@ -107,7 +107,7 @@ def category(obj):
 
 
 #: LONG ROWS (lane fx-profile-big-rows, 2026-11-20): a row given `ms=<stored board ms>` whose call takes at least
-#: this long is profiled in ONE call per pass (the job's one-call mode, tools/bench_board_small_rows.py one_call): no
+#: this long is profiled in ONE call per pass (the job's one-call mode, tools/bench_board_calls.py one_call): no
 #: warmup, the window around the first scored call, no window seconds to fill
 LONG_ROW_MS = 10000.0
 #: a long row's own cap when its line gives no `cap=`: its stored seconds times CAP_FACTOR plus CAP_PAD_S, per pass

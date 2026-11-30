@@ -4,7 +4,7 @@
 # 2026-11-18; no prior wheel: Andrew's direction). Diagnostic tooling, not a board and not a measurement. For each row
 # of a rows file (CP_ROWS_FILE, default tools/ops/call_profile_rows.tsv: race id, forced phase, name) it runs the
 # row's race on the candidate venv once per pass, each a forced scored run whose extra calls sit inside the harness's
-# profile window (tools/bench_board_small_rows.py range_open/range_close: calls 2..n, nothing of the data load, the fit
+# profile window (tools/bench_board_calls.py range_open/range_close: calls 2..n, nothing of the data load, the fit
 # before an inference, the warmup or the first call) and whose n fills the pass's seconds at the first call's time.
 # The phase `fit+infer` (lane fx-harness, 2026-11-18) profiles in BOARD ORDER: the window holds pairs, each fit then the
 # FIRST predict right after it, as the board scores a one-call infer row (n sized by the first pair's time; the report's
@@ -49,7 +49,7 @@
 #
 # LONG ROWS (lane fx-profile-big-rows, 2026-11-20): a rows-file line with `ms=<stored board ms>` of at least 10 s
 # (tools/ops/call_profile_rows_big.tsv: lle, isomap, dbscan, ... at 16-1,050 s a call) is profiled in ONE call per
-# pass: MOJOLEARN_BENCH_PROFILE_ONE_CALL=1 (tools/bench_board_small_rows.py one_call: no warmup round, the window
+# pass: MOJOLEARN_BENCH_PROFILE_ONE_CALL=1 (tools/bench_board_calls.py one_call: no warmup round, the window
 # around the first scored call), py-spy at CP_PYSPY_LONG_RATE (20 Hz), no time pass (the shim pass's wall stands for
 # it) and no callgrind. Each pass runs under the row's cap (`cap=`, else 2 x its stored seconds + 300 s): at the cap
 # the job SIGINTs py-spy and nsys so they write what they collected, then kills the pass's whole process tree (the
@@ -422,7 +422,7 @@ run_pass() {   # row, race id, phase, pass, cap s (0: none), long (1: one call p
                 MOJOLEARN_BENCH_PROFILE_WINDOW="$d/window.jsonl" MOJOLEARN_BENCH_PROFILE_SECONDS="${SECS[$pass]}")
     local rate=$RATE extra=()
     if [ "$long" = 1 ]; then
-        # one call per pass: no warmup, the window around the first scored call (bench_board_small_rows one_call)
+        # one call per pass: no warmup, the window around the first scored call (bench_board_calls one_call)
         envs=(MOJOLEARN_BENCH_FORCE_CALLS=1 MOJOLEARN_BENCH_FORCE_CALLS_PHASE="$ph" MOJOLEARN_BENCH_PROFILE_ONE_CALL=1
               MOJOLEARN_BENCH_PROFILE_WINDOW="$d/window.jsonl")
         rate=$LONG_RATE

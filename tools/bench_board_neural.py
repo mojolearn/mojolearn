@@ -404,7 +404,7 @@ TRAIN_LANES = ("lm-train-step", "samba-train-step", "mlp-train-step", "lm-host-t
 #: SMALL ROWS (Andrew, 2026-11-15): lanes whose scored call advances the trained state or consumes the next
 #: batch (a training step, a recorded Session step), so a second call in the same scored run is not the same
 #: operation on the same inputs; their scored run stays one call whatever the warmup took.
-SMALL_ROW_STATEFUL_LANES = TRAIN_LANES + OPS_LANES
+STATEFUL_LANES = TRAIN_LANES + OPS_LANES
 
 
 def attribution_train_calls(lane, small):
@@ -1279,14 +1279,14 @@ def loop_params(plan, params, ours):
     return _loop().loop_params(plan, params, ours)
 
 
-_SMALL_ROWS = []
+_CALLS_MOD = []
 
 
-def _small_rows_suffix(rec):
-    """tools/bench_board_small_rows.py line_suffix, the module loaded once per process."""
-    if not _SMALL_ROWS:
-        _SMALL_ROWS.append(_load("bench_board_small_rows"))
-    return _SMALL_ROWS[0].line_suffix(rec)
+def _calls_suffix(rec):
+    """tools/bench_board_calls.py line_suffix, the module loaded once per process."""
+    if not _CALLS_MOD:
+        _CALLS_MOD.append(_load("bench_board_calls"))
+    return _CALLS_MOD[0].line_suffix(rec)
 
 
 def _load_mamba_corpus():
@@ -5857,15 +5857,15 @@ def worker(args):
     # peak memory per round, reset and read OUTSIDE the clock
     mem = _load("bench_board_probe").MemProbe((runner.info or {}).get("device", "gpu"),
         library=(runner.info or {}).get("library") or "?", arm=args.arm)
-    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_small_rows.py): our FIRST SCORED call's time decides how
+    # SMALL ROWS (Andrew, 2026-11-15; tools/bench_board_calls.py): our FIRST SCORED call's time decides how
     # many consecutive calls the one scored run makes (20 under 10 ms, else 1). The warmup does not decide: it
     # carries CUDA start-up and kernel compilation (mamba3-forward: warmup 1051 ms, steady 5.7 ms). A lane
-    # whose call advances its state or consumes the next input (SMALL_ROW_STATEFUL_LANES) always makes one
+    # whose call advances its state or consumes the next input (STATEFUL_LANES) always makes one
     # call: a repeat would not be the same operation on the same inputs.
-    small = _load("bench_board_small_rows")
+    small = _load("bench_board_calls")
     numa = _load("numa_place")
     small_ok = (runner.info or {}).get("library") == "mojolearn" and (
-        args.lane not in SMALL_ROW_STATEFUL_LANES or attribution_train_calls(args.lane, small) is not None)
+        args.lane not in STATEFUL_LANES or attribution_train_calls(args.lane, small) is not None)
     # A/B LOOP MODE: the race's plan, read once in this process (None: off); our arm only
     loop_on = loop_plan(args.lane) if args.arm in OUR_ARMS else None
     for line in sys.stdin:
@@ -6707,7 +6707,7 @@ def race(args):
     if getattr(args, "lm_checkpoints", None):
         os.environ[LM_CKPT_ENV] = os.path.abspath(os.path.expanduser(args.lm_checkpoints))   # lm_checkpoint reads it
     # the attribution job's forced training steps each take the next batch (attribution_train_calls)
-    forced_train = attribution_train_calls(lane, _load("bench_board_small_rows")) or 1
+    forced_train = attribution_train_calls(lane, _load("bench_board_calls")) or 1
     inputs = make_inputs(lane, shape, args.rounds + forced_train, data_path)
     srec = shape_record(lane, shape)
     result = {"lane": lane, "dataset": DATA_OF[lane], "shape": srec["label"], "shape_record": srec,
@@ -6889,7 +6889,7 @@ def race(args):
                 result["arms"][arm].setdefault("neural_route", []).append(dict(route, round=r, warmup=r == 0))
             print("NEURAL-ROUND lane=%s arm=%s round=%d ms=%.3f digest=%s%s%s"
                   % (lane, arm, r, msg["ms"], msg["digest"],
-                     _small_rows_suffix(msg.get("scored_calls")),
+                     _calls_suffix(msg.get("scored_calls")),
                      _route_suffix(route)), flush=True)
     for arm, rounds in loop_rounds.items():   # A/B LOOP MODE: the cell's loop record
         result["arms"][arm]["loop_mode"] = _loop().loop_cell(loop_plan(lane), rounds)
