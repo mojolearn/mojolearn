@@ -92,45 +92,77 @@ def _enclosing(lines, index):
     return None
 
 
-def patch_symbols(patch_text, root=None):
-    """The function names a patch changes code in. Per changed line: the nearest `def` / `fn` the hunk's own
-    context opened above it, else the `@@ ... def NAME` hunk header, and (with `root`) the nearest definition
-    above that line in the clean file itself, which also names the function of a hunk whose header and context
-    carry none."""
-    names = set()
-    current, path, old_line, lines = None, None, 0, None
+def _hunks(patch_text):
+    """[(path, old_start, header_name, [(kind, text), ...])] of a unified diff."""
+    out, path = [], None
     for line in patch_text.splitlines():
         if line.startswith("+++ "):
             m = re.match(r"^\+\+\+ b/([^\t]+)", line)
-            path, lines = (m.group(1).strip() if m else None), None
+            path = m.group(1).strip() if m else None
             continue
-        if line.startswith(("--- ", "diff ", "index ")):
+        if line.startswith(("--- ", "diff ", "index ", "\\")):
             continue
         if line.startswith("@@"):
             m = re.search(r"@@[^@]*@@\s*(?:[\w@\[\]]+\s+)*(?:def|fn|struct)\s+([A-Za-z_][A-Za-z0-9_]*)", line)
-            current = m.group(1) if m else None
             h = re.match(r"^@@ -(\d+)", line)
-            old_line = int(h.group(1)) if h else 0
+            out.append((path, int(h.group(1)) if h else 1, m.group(1) if m else None, []))
             continue
-        m = _DEF_RE.match(line[1:]) if line[:1] in (" ", "+", "-") else None
-        if m:
-            current = m.group(1)
-        if line.startswith(("+", "-")):
-            if current:
-                names.add(current)
-            if root is not None and path:
-                if lines is None:
-                    try:
-                        lines = (Path(root) / path).read_text(encoding="utf-8", errors="replace").splitlines()
-                    except OSError:
-                        lines = []
-                # a removed line is old line `old_line`; an added one sits after old line `old_line - 1`
-                at = old_line - 1 if line.startswith("-") else old_line - 2
-                found = _enclosing(lines, at) if lines and at >= 0 else None
-                if found:
-                    names.add(found)
-        if line.startswith((" ", "-")):
-            old_line += 1
+        if out and line[:1] in (" ", "+", "-"):
+            out[-1][3].append((line[:1], line[1:]))
+        elif out and line == "":
+            out[-1][3].append((" ", ""))
+    return out
+
+
+def _locate(lines, old, hint):
+    """0-based index of the hunk's old-side block in the clean file: the exact block nearest the header's line
+    (a patch applies at an offset when the file moved), else the header's line."""
+    if not old:
+        return max(hint, 0)
+    best = None
+    first = old[0]
+    for i, text in enumerate(lines):
+        if text == first and lines[i:i + len(old)] == old:
+            if best is None or abs(i - hint) < abs(best - hint):
+                best = i
+    return best if best is not None else max(hint, 0)
+
+
+def patch_symbols(patch_text, root=None):
+    """The function names a patch changes code in. Per changed line: the nearest `def` / `fn` the hunk's own
+    context opened above it, else the `@@ ... def NAME` hunk header, and (with `root`) the nearest definition
+    above that line in the clean file, found by locating the hunk's old-side lines in the file (the line numbers
+    of a patch go stale as the file moves; `git apply` applies at an offset), which also names the function of a
+    hunk whose header and context carry none."""
+    names, files = set(), {}
+    for path, old_start, header, body in _hunks(patch_text):
+        current = header
+        lines = None
+        if root is not None and path:
+            if path not in files:
+                try:
+                    files[path] = (Path(root) / path).read_text(encoding="utf-8", errors="replace").splitlines()
+                except OSError:
+                    files[path] = []
+            lines = files[path]
+        old = [text for kind, text in body if kind in (" ", "-")]
+        pos = _locate(lines, old, old_start - 1) if lines else old_start - 1
+        k = 0  # old-side lines passed so far
+        for kind, text in body:
+            m = _DEF_RE.match(text)
+            if m:
+                current = m.group(1)
+            if kind in ("+", "-"):
+                if current:
+                    names.add(current)
+                if lines:
+                    # a removed line is old line pos + k; an added one sits after old line pos + k - 1
+                    at = pos + k if kind == "-" else pos + k - 1
+                    found = _enclosing(lines, at) if at >= 0 else None
+                    if found:
+                        names.add(found)
+            if kind in (" ", "-"):
+                k += 1
     return names
 
 
