@@ -117,6 +117,9 @@ FLAGS (per recipe; a recipe can carry several)
                  since 2026-11-30) and the baseline cell recorded a part-only clock (operation scope `call-consume`,
                  or no scope: a cell from before): the ratio is shown and REGRESSION / FASTER are replaced by it
                  (clock_changed_replaced; shown, not counted)
+  OPPONENT-CLOCK-CHANGED  a stored opponent of the row (never re-scored) was timed on a part-only clock against our
+                 whole-operation time: its ratio is shown with `clock_vs_ours`, and it makes no NOW-WINS / NOW-LOSES
+                 (the board marks the same cells CLOCK-CHANGED beside their ratio: bench_board.mark_opponent_clock)
 With more --prior-board versions (the default job times one, 0.8.55: Andrew, 2026-11-16; an explicit extra prior or
 last release gets one each), each other version gets a column (ms, new / prior); the last one is the prior release:
   REGRESSION-VS-PRIOR / FASTER-VS-PRIOR   new / prior median ms above 1.10 / below 0.90
@@ -499,6 +502,7 @@ def _opponents_for(race, phase, mode, arm, batch):
                 "ratio": tc.get("value") if number(tc.get("value")) else None,
                 "verdict": od.get("verdict"),
                 "opponent_status": short_status(ocell.get("status")) if ocell else None,
+                "opponent_scope": clock_scope(ocell) if ocell else None,     # CLOCK-CHANGED (2026-11-30)
             })
     return out
 
@@ -970,13 +974,22 @@ def compare_one(rec, races, not_run_why, hw_diff, base=None, same_host_opponents
         mine = same_clock_ms(o, cell, rec["phase"]) if new_t and not changed else None
         ratio_new = mine / o["opponent_ms"] if number(mine) and number(o.get("opponent_ms")) and o["opponent_ms"] \
             else None
-        opps.append(dict(o, ours_ms_new=mine, ratio_new=ratio_new))
+        o = dict(o, ours_ms_new=mine, ratio_new=ratio_new)
+        # OPPONENT CLOCK (2026-11-30): our new time is the whole operation; a stored opponent timed on a part-only
+        # clock (its scope is not WHOLE_SCOPE, or none was recorded) keeps its ratio, marked as a different clock;
+        # it is never re-scored (AGENTS.md part 3 item 6) and makes no NOW-WINS / NOW-LOSES
+        if row.get("new_clock_scope") == WHOLE_SCOPE and o.get("opponent_scope") != WHOLE_SCOPE:
+            o["clock_vs_ours"] = "stored opponent on a part-only clock (%s) against our whole operation" % (
+                o.get("opponent_scope") or "no scope recorded")
+            if "OPPONENT-CLOCK-CHANGED" not in row["flags"]:
+                row["flags"].append("OPPONENT-CLOCK-CHANGED")
+        opps.append(o)
     row["opponents"] = opps
     best = [o for o in opps if number(o.get("opponent_ms")) and number(o.get("ratio"))]
     if best:
         b = min(best, key=lambda o: o["opponent_ms"])
         row["best_opponent"] = b
-        if number(b.get("ratio_new")) and same_host_opponents:
+        if number(b.get("ratio_new")) and same_host_opponents and not b.get("clock_vs_ours"):
             if b["ratio"] > 1.0 >= b["ratio_new"]:
                 row["flags"].append("NOW-WINS")
             elif b["ratio"] <= 1.0 < b["ratio_new"]:

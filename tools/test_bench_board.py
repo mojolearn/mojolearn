@@ -2313,3 +2313,21 @@ def test_tree_command_builds_only_the_planned_own_arms(tmp_path):
     got = seen["cmd"]
     assert got[got.index("--own-arms") + 1] == "ours-catboost-gpu"
     assert got[got.index("--arms") + 1] == "catboost-gpu"
+
+
+def test_stored_part_only_opponent_is_marked_clock_changed():
+    """2026-11-30: our classical / classical2 / algos time is the whole operation; a stored opponent cell timed on a
+    part-only clock keeps its ratio and is marked CLOCK-CHANGED (never re-scored); one measured this run is not."""
+    whole = [{"scope": bb.WHOLE_SCOPE, "round": 1, "warmup": False}]
+    part = [{"scope": "call-consume", "round": 1, "warmup": False}]
+    ours = {"library": "mojolearn", "arm": "ours", "operations": whole}
+    stored = {"library": "sklearn", "arm": "sklearn-cpu", "operations": part, "source": "stored 2026-11-01",
+              "ratio_ours_identical_over": 0.5}
+    legacy = {"library": "cuml", "arm": "cuml-gpu", "source": "stored 2026-10-01"}
+    fresh = {"library": "torch", "arm": "torch-gpu", "operations": whole, "source": "measured this run"}
+    cells = [ours, stored, legacy, fresh]
+    assert bb.mark_opponent_clock(cells, "classical") == 2
+    assert "call-consume" in stored["clock_vs_ours"] and "no scope recorded" in legacy["clock_vs_ours"]
+    assert "clock_vs_ours" not in fresh and "clock_vs_ours" not in ours
+    assert bb.ratio_text(stored, "ratio_ours_identical_over").endswith("(CLOCK-CHANGED)")
+    assert bb.mark_opponent_clock([dict(c) for c in cells], "trees") == 0       # the tree drivers' clock is unchanged

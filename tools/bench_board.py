@@ -4612,6 +4612,7 @@ def run_race(ctx, race):
                 ic = dict(ic, source=STORE.source_text(r))
                 rec["infer_cells"].append(ic)
     rec["cells"] = add_ratios(stored_identity_quality(rec["cells"]))
+    rec["opponent_clock_changed"] = mark_opponent_clock(rec["cells"], race["family"])
     if ctx.get("opponents_only"):
         cells = {c["arm"]: c for c in rec["cells"]}
         rec["status"] = "done" if rec["rc"] == 0 and all(successful_opponent_cell(cells.get(a, {})) for a in full["opponents"]) and (not ctx.get("infer") or successful_opponent_inference(full, full["opponents"], rec.get("infer_cells") or [])) else "failed"
@@ -4938,13 +4939,55 @@ def ratio_text(c, field):
     """A stored ratio, or NOT-COMPARABLE (different hardware) for an opponent row whose hardware differs from ours.
     Andrew 2026-10-10: every row names its exact hardware and version; never mix GPU models in a column.
     Andrew 2026-10-22: an opponent whose parameter pairing is not MATCHED shows `unchecked` (a legacy copy)
-    or `refused: <reason>`, never a ratio (board_pairing.enforce_params)."""
+    or `refused: <reason>`, never a ratio (board_pairing.enforce_params).
+    2026-11-30: a stored opponent cell timed on a part-only clock against our whole-operation time keeps its ratio,
+    marked CLOCK-CHANGED (mark_opponent_clock)."""
     if c.get("hardware_comparable") is False:
         return HW.NOT_COMPARABLE
     txt = PAIR.pair_text(c)
     if txt is not None:
         return clean(txt)
+    if c.get("clock_vs_ours") and c.get(field) is not None:
+        return "%s (%s)" % (_f(c.get(field), 3), OPPONENT_CLOCK_CHANGED)
     return _f(c.get(field), 3)
+
+
+#: the board's and the compare's mark for a stored opponent cell timed on a part-only clock (2026-11-30)
+OPPONENT_CLOCK_CHANGED = "CLOCK-CHANGED"
+#: the drivers whose scored clock became the whole operation on 2026-11-30 (construction, prepare, call, consume)
+WHOLE_CLOCK_FAMILIES = ("classical", "classical2", "algos")
+WHOLE_SCOPE = "prepare-fit-consume"
+
+
+def cell_clock_scope(cell):
+    """The scored rounds' operation scope of a cell (WHOLE_SCOPE, `call-consume`, ...), or None when none recorded."""
+    ops = [o for o in ((cell or {}).get("operations") or []) if isinstance(o, dict) and not o.get("warmup")]
+    scopes = {o.get("scope") for o in ops if o.get("scope")}
+    return scopes.pop() if len(scopes) == 1 else ("mixed" if scopes else None)
+
+
+def mark_opponent_clock(cells, family):
+    """OPPONENT CLOCK (orchestrator decision 2026-11-30, from "every row is one call, end to end"): on the classical,
+    classical2 and algos drivers our scored time is the whole operation; a STORED opponent cell (never re-scored,
+    AGENTS.md part 3 item 6) whose recorded scope is not WHOLE_SCOPE (the old part-only `call-consume`, or none
+    recorded) is a different clock. It keeps its time and ratio and carries `clock_vs_ours`, which the board renders
+    as CLOCK-CHANGED beside the ratio and tools/paper_compare.py reads. An opponent measured this run is timed by the
+    same driver as ours (whole operation) and is not marked. Returns the number marked."""
+    if family not in WHOLE_CLOCK_FAMILIES:
+        return 0
+    ours_whole = any(c.get("library") == "mojolearn" and cell_clock_scope(c) == WHOLE_SCOPE for c in cells)
+    n = 0
+    for c in cells:
+        if c.get("library") == "mojolearn" or c.get("source") == "measured this run":
+            continue
+        scope = cell_clock_scope(c)
+        if ours_whole and scope != WHOLE_SCOPE:
+            c["clock_vs_ours"] = ("stored opponent on a part-only clock (%s) against our whole operation (%s)"
+                                  % (scope or "no scope recorded", WHOLE_SCOPE))
+            n += 1
+        else:
+            c.pop("clock_vs_ours", None)
+    return n
 
 
 def clock_cells(c):
