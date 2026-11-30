@@ -102,25 +102,27 @@ def manifest_rows(root, revision, ids, configuration):
 
 
 # ---------------------------------------------------------------- adapters-<vendor>
-def adapter_smoke(directory, vendor='nvidia', resume=True, device='cuda:0', legacy=False):
+def adapter_smoke(directory, vendor='nvidia', resume=True, device='cuda:0', legacy=False, max_era=False):
     # legacy: a receipt from before torch.ops.mojolearn.train was removed (2026-11-30): torch-compile and
-    # torch-training instead of run-torch; it stays readable
+    # torch-training instead of run-torch, and max-training; max_era: run-torch and max-training (before the MAX
+    # operations were removed the same day); both stay readable. The current receipt names run-torch only.
     phases = {}
     torch_phase = 'torch-compile' if legacy else 'run-torch'
-    results = {
-        torch_phase + '/adapter-results.json': ['run_torch:mlp', 'output_word_negative_control'],
-        'max-training/max-training-results.json': ['mlp: compile, execute, repeat, input ownership']
-        + (['mlp: resume exact'] if resume else [])}
+    results = {torch_phase + '/adapter-results.json': ['run_torch:mlp', 'output_word_negative_control']}
+    if legacy or max_era:
+        results['max-training/max-training-results.json'] = (
+            ['mlp: compile, execute, repeat, input ownership'] + (['mlp: resume exact'] if resume else []))
     if legacy:
         results['torch-training/training-results.json'] = ['mlp: ownership, finite outputs, repeatability',
                                                          'mlp: resumed 2+2 equals uninterrupted 4 (all five outputs)']
     for relative, checks in results.items():
         put(directory / relative, dict(complete=True, checks=checks, failures=[]))
-    for phase in ((torch_phase, 'torch-training', 'max-training') if legacy else (torch_phase, 'max-training')):
+    for phase in ((torch_phase, 'torch-training', 'max-training') if legacy
+                  else (torch_phase, 'max-training') if max_era else (torch_phase,)):
         put(directory / (phase + '.log'), 'argv: fixture\n')
         phases[phase] = dict(exit=0, seconds=1.0, log=f'/root/gate/adapter-smoke/{phase}.log', timed_out=False)
     put(directory / 'adapter-smoke.json', dict(status='PASSED', device=device, problems=[], phases=phases,
-        frameworks=dict(torch='ran', max='ran'), installed={'mojolearn-core': VERSION, 'torch': '2.9.0'}))
+        frameworks=dict(torch='ran', max='ran') if legacy or max_era else dict(torch='ran'), installed={'mojolearn-core': VERSION, 'torch': '2.9.0'}))
     return phases
 
 
@@ -151,7 +153,7 @@ def test_retained_adapter_smoke_is_admitted_and_reused(tmp_path, repo, gate):
     assert review['admitted'] == ['adapters-nvidia'] and review['comparison']['adapters-nvidia']['reusable']
     receipt = json.loads((tmp_path / 'review/receipts.json').read_text())['adapters-nvidia']
     assert {row['id']: row['expected'] for row in receipt['coverage']} == {
-        'torch-inference': 2, 'max-train': 1}
+        'torch-inference': 2}
     result = admission.admit(ledger.path, repo, tmp_path / 'review/report.json')
     assert result['admitted'] == ['adapters-nvidia'] and result['actions'] == {'adapters-nvidia': 'reuse'}
     attempt = ledger.read()['attempts'][-1]
@@ -164,7 +166,7 @@ def test_retained_adapter_smoke_is_admitted_and_reused(tmp_path, repo, gate):
 
 
 def test_missing_max_resume_record_is_refused(tmp_path, repo, gate):
-    adapter_smoke(gate['directory'] / 'adapter-smoke', resume=False)
+    adapter_smoke(gate['directory'] / 'adapter-smoke', resume=False, max_era=True)
     ledger = ledger_for(tmp_path, gate['wanted'], gate['configuration'])
     with pytest.raises(ValueError, match='gate adapter record differs|no actual check record'):
         admission.prepare('gate-adapters', repo, ledger.path, tmp_path / 'review', dict(gate=gate['directory']))
@@ -173,7 +175,7 @@ def test_missing_max_resume_record_is_refused(tmp_path, repo, gate):
 
 def test_failed_adapter_phase_is_refused(tmp_path, repo, gate):
     smoke = json.loads((gate['directory'] / 'adapter-smoke/adapter-smoke.json').read_text())
-    smoke['phases']['max-training']['exit'] = 1
+    smoke['phases']['run-torch']['exit'] = 1
     put(gate['directory'] / 'adapter-smoke/adapter-smoke.json', smoke)
     ledger = ledger_for(tmp_path, gate['wanted'], gate['configuration'])
     with pytest.raises(ValueError, match='adapter smoke did not pass'):
@@ -190,8 +192,8 @@ def test_other_wheels_are_not_reused_and_tampering_blocks_reuse(tmp_path, repo, 
     row = ledger.plan(dict(requirements=rows, configuration=changed))['adapters-nvidia']
     assert row['status'] != 'passed' and any('artifacts:nvidia' in r for r in row['reasons'])
     # Retained checker bytes changed after admission: never a pass.
-    put(gate['directory'] / 'adapter-smoke/max-training/max-training-results.json',
-        dict(complete=True, checks=['mlp: resume exact', 'x'], failures=[]))
+    put(gate['directory'] / 'adapter-smoke/run-torch/adapter-results.json',
+        dict(complete=True, checks=['run_torch:mlp', 'x'], failures=[]))
     admission._VERIFIED.clear()
     row = ledger.plan()['adapters-nvidia']
     assert row['status'] != 'passed' and row['action'] in ('restore-evidence', 'complete-provenance')
@@ -449,3 +451,11 @@ def test_a_receipt_from_before_the_torch_operator_retirement_stays_readable(tmp_
     facts = adapters._smoke(tmp_path / 'adapter-smoke', 'nvidia', VERSION)
     assert set(facts['phases']) == {'torch-compile', 'torch-training', 'max-training'}
     assert facts['counts']['torch-inference'] == 2 and facts['counts']['torch-training'] == 2
+
+
+def test_a_receipt_from_before_the_max_operations_retirement_stays_readable(tmp_path):
+    # 2026-11-30: max-training went with the MAX operations; a receipt that names it is still counted on its phases
+    adapter_smoke(tmp_path / 'adapter-smoke', max_era=True)
+    facts = adapters._smoke(tmp_path / 'adapter-smoke', 'nvidia', VERSION)
+    assert set(facts['phases']) == {'run-torch', 'max-training'}
+    assert facts['counts']['torch-inference'] == 2 and facts['counts']['max-train'] == 1
