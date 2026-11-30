@@ -65,6 +65,7 @@ from nlme.arith import ad, ml, dv, nan32
 from std.sys.info import size_of
 from nlme.jet import (
     JetN, jconst, jvar, jexp, jscale, jmul, jadd, jsub, jrecip, jchain, jsqrt, jdiv, jet_layout_exact, _jadd_body,
+    JetWords, jet_load_words, jet_store_words,
     _jsub_body, _jscale_body, _jmul_body, _jchain_body,
 )
 from nlme.layout import (
@@ -94,7 +95,8 @@ def _jet_of[S: Bool](x: Float32, lam: Float32) -> JetN[MK, 1]:
 
 @fieldwise_init
 struct _PadJetN[K: Int, T: Int](ImplicitlyCopyable, Movable):
-    """The OLD JetN layout, kept test-local for V3 / V3b / N5 (exactness tests since round 4): a Float32 at 0, then 28 bytes of
+    """The OLD JetN layout, kept test-local for V3 / V3b / N5 (exactness tests since round 4): a Float32 at 0,
+    then 28 bytes of
     implicit padding before the 32-byte vector."""
     comptime HW = 16 if Self.K <= 5 else (32 if Self.K <= 7 else 64)
     var v: Float32
@@ -773,27 +775,27 @@ def test_v3c_no_inline_padded_modes_return() raises:
 
 
 def test_t3_jadd_called() raises:
-    _run[20, MK]("T3 jadd -> _jadd_called (mut dst)")
+    _run[20, MK]("T3 jadd -> _jadd_called (word pointers)")
 
 
 def test_t3_jsub_called() raises:
-    _run[21, MK]("T3 jsub -> _jsub_called (mut dst)")
+    _run[21, MK]("T3 jsub -> _jsub_called (word pointers)")
 
 
 def test_t3_jscale_called() raises:
-    _run[22, MK]("T3 jscale -> _jscale_called (mut dst)")
+    _run[22, MK]("T3 jscale -> _jscale_called (word pointers)")
 
 
 def test_t3_jmul_called() raises:
-    _run[23, MK]("T3 jmul -> _jmul_called (mut dst)")
+    _run[23, MK]("T3 jmul -> _jmul_called (word pointers)")
 
 
 def test_t3_jchain_called() raises:
-    _run[24, MK]("T3 jrecip -> jchain -> _jchain_called (mut dst)")
+    _run[24, MK]("T3 jrecip -> jchain -> _jchain_called (word pointers)")
 
 
 def test_t3_pk_modes_called() raises:
-    _run[25, MK]("T3 pk_modes -> _pk_modes_called (mut dst)")
+    _run[25, MK]("T3 pk_modes -> _pk_modes_called (word pointers)")
 
 
 def test_v4_mut_out_parameter() raises:
@@ -861,22 +863,41 @@ def _ident_pack[K: Int, T: Int](j: JetN[K, T], p: NF):
         p[9 + J.HW + k] = j.t[k]
 
 
+@no_inline
+def _n6b_called[K: Int, T: Int](pa: JetWords, pr: JetWords):
+    """N6b: the product's form: words in, LOCAL jets, one inline body (a + a at second order), words out."""
+    var a = jet_load_words[K, T](pa)
+    jet_store_words[K, T](_jadd_body[True](a, a), pr)
+
+
 @always_inline
-def _ident_body[K: Int, T: Int](x: Float32, p: NF):
-    var dst = jconst[K, T](Float32(0.0))
-    _ident_called[K, T](_ident_input[K, T](x), dst)
-    _ident_pack[K, T](dst, p)
+def _ident_body[K: Int, T: Int, M: Int = 0](x: Float32, p: NF):
+    comptime if M == 0:
+        var dst = jconst[K, T](Float32(0.0))
+        _ident_called[K, T](_ident_input[K, T](x), dst)
+        _ident_pack[K, T](dst, p)
+    else:
+        comptime W = JetN[K, T].WORDS
+        var wa = Array[Float32, W](fill=Float32(0.0))
+        var wr = Array[Float32, W](fill=Float32(0.0))
+        var pa: JetWords = wa.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var pr: JetWords = wr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        jet_store_words[K, T](_ident_input[K, T](x), pa)
+        _n6b_called[K, T](pa, pr)
+        _ident_pack[K, T](jet_load_words[K, T](pr), p)
+        _ = wa^
+        _ = wr^
 
 
-def _ident_kernel[K: Int, T: Int](xs: NF, dst: NF, n: Int32):
+def _ident_kernel[K: Int, T: Int, M: Int](xs: NF, dst: NF, n: Int32):
     comptime W = 9 + JetN[K, T].HW + JetN[K, T].TT
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n):
         return
-    _ident_body[K, T](xs[i], dst + i * W)
+    _ident_body[K, T, M](xs[i], dst + i * W)
 
 
-def _run_ident[K: Int, T: Int](name: String) raises:
+def _run_ident[K: Int, T: Int, M: Int = 0](name: String) raises:
     comptime HW = JetN[K, T].HW
     comptime W = 9 + HW + JetN[K, T].TT
     var n = _N
@@ -886,7 +907,7 @@ def _run_ident[K: Int, T: Int](name: String) raises:
     var hp = _fp(host)
 
     def task(i: Int) {imm xp, imm hp}:
-        _ident_body[K, T](xp[i], hp + i * W)
+        _ident_body[K, T, M](xp[i], hp + i * W)
 
     host_parallelize(task, n)
     var ctx = process_ctx[_NLME_CTX_SLOT]()
@@ -895,7 +916,7 @@ def _run_ident[K: Int, T: Int](name: String) raises:
     upload_into(ctx, d_x, xs)
     var px: NF = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var po: NF = d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    ctx.enqueue_function[_ident_kernel[K, T]](
+    ctx.enqueue_function[_ident_kernel[K, T, M]](
         px, po, Int32(n), grid_dim=((n + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1),
     )
     var dev = List[Float32](length=n * W, fill=Float32(0.0))
@@ -946,6 +967,30 @@ def test_real_jet_mkx_t1() raises:
 
 def test_real_jet_mkx_t3k3() raises:
     _run_ident[MKX, T3K3]("[MKX, T3K3]")
+
+
+def test_n6b_words_mk_t1() raises:
+    _run_ident[MK, 1, 1]("N6b words [MK, 1]")
+
+
+def test_n6b_words_mk_t3() raises:
+    _run_ident[MK, T3, 1]("N6b words [MK, T3]")
+
+
+def test_n6b_words_mk3_t1() raises:
+    _run_ident[MK3, 1, 1]("N6b words [MK3, 1]")
+
+
+def test_n6b_words_mk3_t3k3() raises:
+    _run_ident[MK3, T3K3, 1]("N6b words [MK3, T3K3]")
+
+
+def test_n6b_words_mkx_t1() raises:
+    _run_ident[MKX, 1, 1]("N6b words [MKX, 1]")
+
+
+def test_n6b_words_mkx_t3k3() raises:
+    _run_ident[MKX, T3K3, 1]("N6b words [MKX, T3K3]")
 
 
 def test_real_jet_layout_has_no_padding() raises:

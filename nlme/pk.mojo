@@ -61,7 +61,9 @@ polynomial with no three positive roots give the subject NaN predictions (the
 outer line search rejects the point).
 """
 from nlme.arith import ml, ad, sb, dv, nan32
-from nlme.jet import JetN, jconst, jvar, jadd, jsub, jscale, jmul, jdiv, jexp, jsqrt, jrecip
+from nlme.jet import (
+    JetN, jconst, jvar, jadd, jsub, jscale, jmul, jdiv, jexp, jsqrt, jrecip, JetWords, jet_load_words, jet_store_words,
+)
 from nlme.layout import (
     MK, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT,
     MODEL_THREE_CMT_ORAL, model_is_oral, RF_STRIDE, RI_STRIDE, RI_EVID, EVID_OBS,
@@ -267,8 +269,18 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
     # (ModesN is memory-only: the result travels by address), not inlined at both sites; every other order inlines
     # the same body as before (nlme/jet.mojo module note: same bits)
     comptime if T > 1:
+        # lane nlme-bits-1: the modes cross the call as raw words (nlme/jet.mojo RULE beside `_jadd_called`)
+        comptime W = JetN[K, T].WORDS
+        comptime NM = ModesN[K, T].NM
+        var words = Array[Float32, 2 * NM * W](uninitialized=True)
+        var pm: JetWords = words.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var n = _pk_modes_called[S, K, T](model, depot, pv, pm)
         var dst = _no_modes[K, T]()
-        _pk_modes_called[S, K, T](model, depot, pv, dst)
+        for i in range(NM):
+            dst.a[i] = jet_load_words[K, T](pm + i * W)
+            dst.l[i] = jet_load_words[K, T](pm + (NM + i) * W)
+        dst.n = n
+        _ = words^
         return dst^
     else:
         return _pk_modes_body[S, K, T](model, depot, pv)
@@ -276,10 +288,16 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
 
 @no_inline
 def _pk_modes_called[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8],
-                                             mut dst: ModesN[K, T]):
+                                             pm: JetWords) -> Int:
     """Third order: `pk_modes`' one called instantiation per (S, K, T) (lane nlme-light-2)."""
-    # lane nlme-bits-1: the result through `mut dst`, never a by-value return (nlme/jet.mojo RULE beside `_jadd_called`)
-    dst = _pk_modes_body[S, K, T](model, depot, pv)
+    # lane nlme-bits-1: the modes out as raw words (a[i] at i W, l[i] at (NM + i) W), the count as the return value
+    comptime W = JetN[K, T].WORDS
+    comptime NM = ModesN[K, T].NM
+    var m = _pk_modes_body[S, K, T](model, depot, pv)
+    for i in range(NM):
+        jet_store_words[K, T](m.a[i], pm + i * W)
+        jet_store_words[K, T](m.l[i], pm + (NM + i) * W)
+    return m.n
 
 
 @always_inline
