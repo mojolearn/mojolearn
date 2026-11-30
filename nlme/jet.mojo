@@ -40,19 +40,55 @@ in a fixed order, so a jet has the same bits on every vendor and on the host.
 # ftz after every add), and no IEEE-exact fold exists across the call that inlining could have taken (0 + x and
 # 0 * x are not foldable without fast-math flags), so a called body returns the inlined body's words. Owed: the
 # Laplace timing on the L40S (docs/apple-fast/EXPERIMENTS.md, row NLME third-order called jets).
+from std.sys.info import size_of
 from nlme.arith import ml, ad, sb, dv, ex, sq
 from nlme.layout import MK, T3, hixk, h3ixk
 
 
+# NO IMPLICIT PADDING (lane nlme-bits-1, 2026-11-30; nlme-bits-1-work/layout.md has the offset table). A JetN crosses
+# `@no_inline` calls through memory (the third-order `_j*_called` bodies, nlme/pk.mojo `_pk_modes_called`), and on
+# the NVIDIA device an implicitly padded jet lost bits there (the old layout: `v` at 0, then 28 bytes of padding before
+# `d`; checks/native_tests/jet_return_device_check.mojo V3 / V3b / N5, jobs nvc-measure-20261130T151858Z-06478d,
+# -152846Z-7416ec, -154712Z-dc4855), while every layout without that padding crossed exactly (N1 - N4). So the fields
+# run from the widest alignment down and every byte belongs to a field: `t` (TT lanes: T, or HW at T = 1, where `t` is
+# never written or read), `h`, a pad `z1`, `d`, the value `v` with seven Float32 pads, a pad `z2`. TT, Z1 and Z2 are
+# chosen per (HW, T) so each field starts at a multiple of its alignment and the size is a multiple of the struct's
+# alignment (4 TT); `jconst` asserts it at compile time for every (K, T) instantiated (`jet_layout_exact`
+# for the check). The sizes equal the old ones except at (HW 16, T 1): 256 bytes, was 192. Pads are written
+# 0.0 by `jconst` and never read.
 @fieldwise_init
 struct JetN[K: Int, T: Int](ImplicitlyCopyable, Movable):
     #: Hessian lanes: the K (K + 1) / 2 packed entries, rounded up to a power of two.
     # (lane pmx-gaps-2: 64 at the extended width 8, whose 36 entries do not fit 32; 5 and 7 unchanged)
     comptime HW = 16 if Self.K <= 5 else (32 if Self.K <= 7 else 64)
-    var v: Float32
-    var d: SIMD[DType.float32, 8]
+    #: lanes of `t`: the third-order entries, or HW at first and second order (unused, it carries the alignment)
+    comptime TT = Self.T if Self.T > 1 else Self.HW
+    #: pad lanes after `h` and at the tail (layout.md: (16,1) 8/8, (16,64) 16/16, (32,1) 8/8, (32,128) 16/64,
+    #: (64,1) 16/32, (64,128) 16/32)
+    comptime Z1 = 8 if (Self.T == 1 and Self.HW <= 32) else 16
+    comptime Z2 = ((8 if Self.HW <= 32 else 32) if Self.T == 1
+                   else (16 if Self.HW == 16 else (64 if Self.HW == 32 else 32)))
+    var t: SIMD[DType.float32, Self.TT]
     var h: SIMD[DType.float32, Self.HW]
-    var t: SIMD[DType.float32, Self.T]
+    var z1: SIMD[DType.float32, Self.Z1]
+    var d: SIMD[DType.float32, 8]
+    var v: Float32
+    var p1: Float32
+    var p2: Float32
+    var p3: Float32
+    var p4: Float32
+    var p5: Float32
+    var p6: Float32
+    var p7: Float32
+    var z2: SIMD[DType.float32, Self.Z2]
+
+
+def jet_layout_exact[K: Int, T: Int]() -> Bool:
+    """True when JetN[K, T] has no implicit padding: its size is the sum of its fields' sizes (the native check
+    `jet_return_device_check` calls it for every width and order the family instantiates)."""
+    comptime J = JetN[K, T]
+    comptime fields = 4 * (J.TT + J.HW + J.Z1 + 8 + 8 + J.Z2)
+    return size_of[J]() == fields
 
 
 comptime Jet = JetN[MK, 1]
@@ -61,8 +97,12 @@ comptime Jet3 = JetN[MK, T3]
 
 @always_inline
 def jconst[K: Int, T: Int](c: Float32) -> JetN[K, T]:
-    return JetN[K, T](c, SIMD[DType.float32, 8](0.0), SIMD[DType.float32, JetN[K, T].HW](0.0),
-                      SIMD[DType.float32, T](0.0))
+    comptime J = JetN[K, T]
+    # every width the family instantiates is laid out with no implicit padding (the NO IMPLICIT PADDING note above)
+    comptime assert size_of[J]() == 4 * (J.TT + J.HW + J.Z1 + 8 + 8 + J.Z2), "JetN has implicit padding at this width"
+    var z = Float32(0.0)
+    return J(SIMD[DType.float32, J.TT](0.0), SIMD[DType.float32, J.HW](0.0), SIMD[DType.float32, J.Z1](0.0),
+             SIMD[DType.float32, 8](0.0), c, z, z, z, z, z, z, z, SIMD[DType.float32, J.Z2](0.0))
 
 
 @always_inline
@@ -77,24 +117,19 @@ def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
     comptime if S and T > 1:
         var dst = jconst[K, T](Float32(0.0))
         _jadd_called[S](a, b, dst)
-        dst.v = ad(a.v, b.v)   # the value word never crosses the call (RULE beside `_jadd_called`)
         return dst
     else:
         return _jadd_body[S](a, b)
 
 
-# RULE (lane nlme-bits-1, 2026-11-30): a `@no_inline` function never returns a struct by value; it writes its result
-# through a `mut dst` (or `y_out`; never `out`) parameter in the caller's storage, and its inline wrapper declares that
-# storage, calls, and returns it (an inlined by-value return is safe). AND a JetN's value word `v` (a Float32 before
-# 28 bytes of padding) never crosses the call: the operands' values go in as Float32 scalars where the callee needs
-# them (`_jmul_called`), and the wrapper sets `dst.v` itself after the call, with the inline body's own expression.
-# Round 2 (job nvc-measure-20261130T152846Z-7416ec): the `mut dst` form alone (V3b) and every third-order `_j*_called`
-# lost v's low byte as V3 did (the N tests of that check say per field whether d, h, t cross exactly).
-# Round 1, NVIDIA L40S (job nvc-measure-20261130T151858Z-06478d, checks/native_tests/jet_return_device_check.mojo):
-# a `@no_inline` method
-# returning JetN[MK, 1] by value came back with the low byte of its Float32 value word replaced by the truncated value
-# (V3: 702 of 705 words, 701 with low byte == trunc(value); host 0x3f7fbe7f, device 0x3f7fbe00), while the same body
-# inlined (V1, V2, and V4: `mut dst` from a plain def) was exact. Reproducer and the ask for Modular:
+# RULE (lane nlme-bits-1, 2026-11-30): (1) a struct that crosses a `@no_inline` call through memory (an argument, a
+# `mut dst`, a result) has NO IMPLICIT PADDING: every byte is a field (JetN's note above; ModesN, Inner, Spec ordered
+# so); (2) a `@no_inline` function writes its result through a `mut dst` (or `y_out`; never `out`) parameter in the
+# caller's storage, never returns a struct by value, and its inline wrapper declares that storage, calls and returns
+# it. On the NVIDIA L40S an implicitly padded struct crossing such a call lost bits, in the word before the padding or
+# (with that word out of the way) in the first lane after it; every layout without padding crossed exactly
+# (checks/native_tests/jet_return_device_check.mojo: V3 / V3b / N5 against N1 - N4; jobs
+# nvc-measure-20261130T151858Z-06478d, -152846Z-7416ec, -154712Z-dc4855). Reproducer and the ask for Modular:
 # ~/mojolearn-evidence/briefs-20261130/nlme-bits-1-work/MODULAR_ASK.md.
 @no_inline
 def _jadd_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], mut dst: JetN[K, T]):
@@ -123,7 +158,6 @@ def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
     comptime if S and T > 1:
         var dst = jconst[K, T](Float32(0.0))
         _jsub_called[S](a, b, dst)
-        dst.v = sb(a.v, b.v)   # the value word never crosses the call (RULE beside `_jadd_called`)
         return dst
     else:
         return _jsub_body[S](a, b)
@@ -164,7 +198,6 @@ def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]
     comptime if S and T > 1:
         var dst = jconst[K, T](Float32(0.0))
         _jscale_called[S](a, c, dst)
-        dst.v = ml(c, a.v)   # the value word never crosses the call (RULE beside `_jadd_called`)
         return dst
     else:
         return _jscale_body[S](a, c)
@@ -198,32 +231,28 @@ def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
     t_ijk = a.v b_ijk + a_ijk b.v + a_i b_jk + a_j b_ik + a_k b_ij + a_ij b_k + a_ik b_j + a_jk b_i."""
     comptime if S and T > 1:
         var dst = jconst[K, T](Float32(0.0))
-        _jmul_called[S](a, b, a.v, b.v, dst)
-        dst.v = ml(a.v, b.v)   # the value word never crosses the call (RULE beside `_jadd_called`)
+        _jmul_called[S](a, b, dst)
         return dst
     else:
-        return _jmul_body[S](a, b, a.v, b.v)
+        return _jmul_body[S](a, b)
 
 
 @no_inline
-def _jmul_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], av: Float32, bv: Float32,
-                                              mut dst: JetN[K, T]):
+def _jmul_called[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], mut dst: JetN[K, T]):
     """Third order: `jmul`'s one called instantiation per (K, T, S) (module note)."""
-    # the operands' value words arrive as the scalars av, bv (RULE beside `_jadd_called`); dst.v is set by `jmul`
-    dst = _jmul_body[S](a, b, av, bv)
+    dst = _jmul_body[S](a, b)
 
 
 @always_inline
-def _jmul_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], av: Float32, bv: Float32) -> JetN[K, T]:
-    """a * b with the operands' value words given as av, bv (`a.v`, `b.v` inline; scalars across `_jmul_called`)."""
-    var r = jconst[K, T](ml(av, bv))
+def _jmul_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
+    var r = jconst[K, T](ml(a.v, b.v))
     comptime for i in range(K):
-        r.d[i] = ad(ml(av, b.d[i]), ml(a.d[i], bv))
+        r.d[i] = ad(ml(a.v, b.d[i]), ml(a.d[i], b.v))
     comptime if S:
         comptime for i in range(K):
             comptime for j in range(i, K):
                 var k = hixk[K](i, j)
-                var t = ad(ml(av, b.h[k]), ml(a.h[k], bv))
+                var t = ad(ml(a.v, b.h[k]), ml(a.h[k], b.v))
                 t = ad(t, ml(a.d[i], b.d[j]))
                 r.h[k] = ad(t, ml(a.d[j], b.d[i]))
     comptime if S and T > 1:
@@ -231,7 +260,7 @@ def _jmul_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], av: Fl
             comptime for j in range(i, K):
                 comptime for k in range(j, K):
                     var n = h3ixk[K](i, j, k)
-                    var x = ad(ml(av, b.t[n]), ml(a.t[n], bv))
+                    var x = ad(ml(a.v, b.t[n]), ml(a.t[n], b.v))
                     x = ad(x, ml(a.d[i], b.h[hixk[K](j, k)]))
                     x = ad(x, ml(a.d[j], b.h[hixk[K](i, k)]))
                     x = ad(x, ml(a.d[k], b.h[hixk[K](i, j)]))
@@ -251,7 +280,6 @@ def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32,
     comptime if S and T > 1:
         var dst = jconst[K, T](Float32(0.0))
         _jchain_called[S](a, f0, f1, f2, f3, dst)
-        dst.v = f0   # the value word never crosses the call (RULE beside `_jadd_called`)
         return dst
     else:
         return _jchain_body[S](a, f0, f1, f2, f3)

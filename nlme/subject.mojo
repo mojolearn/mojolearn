@@ -232,9 +232,11 @@ def _sig_vfs[K: Int, //](s: Spec[K], par: SubjectParams[K], f: Float32, which: I
 
 @fieldwise_init
 struct Inner(Copyable, Movable):
-    var l: Float32
+    # lane nlme-bits-1: the 32-byte-aligned `g` first, then the float words, so no padding follows `l` (an Inner
+    # crosses `_inner_eval_called` through memory: nlme/jet.mojo NO IMPLICIT PADDING note); only the tail pads
     var g: Vec8
     var m: Mat5
+    var l: Float32
     var ok: Bool
 
 
@@ -252,7 +254,7 @@ def inner_eval[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF,
                            scratch: NF, interaction: Bool) -> Inner:
     """l(eta), dl/deta and M at eta, from first-order jets. `interaction`:
     V at f(eta) (FOCEI); else V at the stored f(0) (FOCE)."""
-    var dst = Inner(Float32(0.0), Vec8(0.0), mat5_zero(), True)
+    var dst = Inner(Vec8(0.0), mat5_zero(), Float32(0.0), True)
     _inner_eval_called(s, par, eta, rf, ri, r0, r1, scratch, interaction, dst)
     return dst^
 
@@ -262,7 +264,7 @@ def _inner_eval_called[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8,
                                    scratch: NF, interaction: Bool, mut dst: Inner):
     """`inner_eval`'s one called body (its result in the caller's `dst`)."""
     comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
-    var res = Inner(Float32(0.0), Vec8(0.0), mat5_zero(), True)
+    var res = Inner(Vec8(0.0), mat5_zero(), Float32(0.0), True)
     var ind = individual(s, par, eta)
     if not ind.ok:
         res.ok = False
