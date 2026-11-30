@@ -206,7 +206,7 @@ def test_classes_and_feature_names():
     m = ml.ImportedTreeModel(model_str=XGB)
     assert m.feature_names is None
     np.testing.assert_array_equal(m.classes_, np.arange(2))
-    assert m.classes_.dtype == np.int64 and m.n_classes_ == 2
+    assert np.asarray(m.classes_).dtype == np.int64 and m.n_classes_ == 2  # an Array (NUMPY_FREE_CONTRACT.md)
     lgb = ml.ImportedTreeModel(model_str=LGB)
     np.testing.assert_array_equal(lgb.classes_, np.arange(3))
     assert lgb.n_classes_ == 3

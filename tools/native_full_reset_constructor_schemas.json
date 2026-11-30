@@ -10581,6 +10581,700 @@
       ]
     },
     {
+      "public": "mojolearn.SelfOrganizingMap",
+      "status": "source-verified-field-only",
+      "writes": [
+        {
+          "field": "xdim",
+          "value": {
+            "parameter": "xdim"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "ydim",
+          "value": {
+            "parameter": "ydim"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "rlen",
+          "value": {
+            "parameter": "rlen"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "mst",
+          "value": {
+            "parameter": "mst"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "alpha",
+          "value": {
+            "parameter": "alpha"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "radius",
+          "value": {
+            "parameter": "radius"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "distf",
+          "value": {
+            "parameter": "distf"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "neighborhood",
+          "value": {
+            "parameter": "neighborhood"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "training",
+          "value": {
+            "parameter": "training"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "init",
+          "value": {
+            "parameter": "init"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "initf",
+          "value": {
+            "parameter": "initf"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "map",
+          "value": {
+            "parameter": "map"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "codes",
+          "value": {
+            "parameter": "codes"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "importance",
+          "value": {
+            "parameter": "importance"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "seed",
+          "value": {
+            "parameter": "seed"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "random_state",
+          "value": {
+            "parameter": "random_state"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "numeric_mode",
+          "value": {
+            "parameter": "numeric_mode"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        },
+        {
+          "field": "device",
+          "value": {
+            "parameter": "device"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:101"
+        }
+      ],
+      "trace": [
+        "python/mojolearn/_cluster_flowsom.py:101"
+      ],
+      "constructor": "python/mojolearn/_cluster_flowsom.py:101",
+      "signature_source": "def __init__(self, xdim=10, ydim=10, rlen=10, mst=1, alpha=(0.05, 0.01), *, radius=None, distf=2, neighborhood='bubble', training='batch', init=False, initf=None, map=True, codes=None, importance=None, seed=None, random_state=None, numeric_mode=None, device=None)",
+      "parameters": [
+        "xdim",
+        "ydim",
+        "rlen",
+        "mst",
+        "alpha",
+        "radius",
+        "distf",
+        "neighborhood",
+        "training",
+        "init",
+        "initf",
+        "map",
+        "codes",
+        "importance",
+        "seed",
+        "random_state",
+        "numeric_mode",
+        "device"
+      ],
+      "constructor_ast_sha256": "OWED: python3 tools/native_full_reset_schema_rebind.py --rederive SelfOrganizingMap",
+      "field_order": [
+        "xdim",
+        "ydim",
+        "rlen",
+        "mst",
+        "alpha",
+        "radius",
+        "distf",
+        "neighborhood",
+        "training",
+        "init",
+        "initf",
+        "map",
+        "codes",
+        "importance",
+        "seed",
+        "random_state",
+        "numeric_mode",
+        "device"
+      ],
+      "final_fields": {
+        "xdim": {
+          "parameter": "xdim"
+        },
+        "ydim": {
+          "parameter": "ydim"
+        },
+        "rlen": {
+          "parameter": "rlen"
+        },
+        "mst": {
+          "parameter": "mst"
+        },
+        "alpha": {
+          "parameter": "alpha"
+        },
+        "radius": {
+          "parameter": "radius"
+        },
+        "distf": {
+          "parameter": "distf"
+        },
+        "neighborhood": {
+          "parameter": "neighborhood"
+        },
+        "training": {
+          "parameter": "training"
+        },
+        "init": {
+          "parameter": "init"
+        },
+        "initf": {
+          "parameter": "initf"
+        },
+        "map": {
+          "parameter": "map"
+        },
+        "codes": {
+          "parameter": "codes"
+        },
+        "importance": {
+          "parameter": "importance"
+        },
+        "seed": {
+          "parameter": "seed"
+        },
+        "random_state": {
+          "parameter": "random_state"
+        },
+        "numeric_mode": {
+          "parameter": "numeric_mode"
+        },
+        "device": {
+          "parameter": "device"
+        }
+      },
+      "signature_defaults": {
+        "xdim": "10",
+        "ydim": "10",
+        "rlen": "10",
+        "mst": "1",
+        "alpha": "(0.05, 0.01)",
+        "radius": "None",
+        "distf": "2",
+        "neighborhood": "'bubble'",
+        "training": "'batch'",
+        "init": "False",
+        "initf": "None",
+        "map": "True",
+        "codes": "None",
+        "importance": "None",
+        "seed": "None",
+        "random_state": "None",
+        "numeric_mode": "None",
+        "device": "None"
+      },
+      "numeric_mode_injection": false,
+      "module": "mojolearn._cluster_flowsom",
+      "declared_class": "SelfOrganizingMap",
+      "source_functions": [
+        {
+          "path": "python/mojolearn/_cluster_flowsom.py",
+          "name": "__init__",
+          "line": 101,
+          "ast_sha256": "OWED: python3 tools/native_full_reset_schema_rebind.py --rederive SelfOrganizingMap"
+        }
+      ],
+      "constructor_ancestry": [
+        {
+          "module": "mojolearn._cluster_flowsom",
+          "name": "SelfOrganizingMap",
+          "bases": [
+            "_XCluster"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._cluster_common",
+          "name": "_XCluster",
+          "bases": [
+            "NumericModeMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": [
+            "_mojolearn_native_public = True"
+          ]
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "NumericModeMixin",
+          "bases": [
+            "ParamsMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "ParamsMixin",
+          "bases": [
+            "SklearnTagsMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "SklearnTagsMixin",
+          "bases": [
+            "PublicOutputsMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "PublicOutputsMixin",
+          "bases": [],
+          "decorators": [],
+          "native_public_declarations": []
+        }
+      ]
+    },
+    {
+      "public": "mojolearn.FlowSOM",
+      "status": "source-verified-field-only",
+      "writes": [
+        {
+          "field": "n_clusters",
+          "value": {
+            "parameter": "n_clusters"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "xdim",
+          "value": {
+            "parameter": "xdim"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "ydim",
+          "value": {
+            "parameter": "ydim"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "rlen",
+          "value": {
+            "parameter": "rlen"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "mst",
+          "value": {
+            "parameter": "mst"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "alpha",
+          "value": {
+            "parameter": "alpha"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "radius",
+          "value": {
+            "parameter": "radius"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "distf",
+          "value": {
+            "parameter": "distf"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "neighborhood",
+          "value": {
+            "parameter": "neighborhood"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "training",
+          "value": {
+            "parameter": "training"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "init",
+          "value": {
+            "parameter": "init"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "initf",
+          "value": {
+            "parameter": "initf"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "codes",
+          "value": {
+            "parameter": "codes"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "importance",
+          "value": {
+            "parameter": "importance"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "K",
+          "value": {
+            "parameter": "K"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "H",
+          "value": {
+            "parameter": "H"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "resample_proportion",
+          "value": {
+            "parameter": "resample_proportion"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "linkage",
+          "value": {
+            "parameter": "linkage"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "seed",
+          "value": {
+            "parameter": "seed"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "random_state",
+          "value": {
+            "parameter": "random_state"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "numeric_mode",
+          "value": {
+            "parameter": "numeric_mode"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        },
+        {
+          "field": "device",
+          "value": {
+            "parameter": "device"
+          },
+          "source": "python/mojolearn/_cluster_flowsom.py:291"
+        }
+      ],
+      "trace": [
+        "python/mojolearn/_cluster_flowsom.py:291"
+      ],
+      "constructor": "python/mojolearn/_cluster_flowsom.py:291",
+      "signature_source": "def __init__(self, n_clusters=10, *, xdim=10, ydim=10, rlen=10, mst=1, alpha=(0.05, 0.01), radius=None, distf=2, neighborhood='bubble', training='batch', init=False, initf=None, codes=None, importance=None, K=None, H=100, resample_proportion=0.9, linkage='average', seed=None, random_state=None, numeric_mode=None, device=None)",
+      "parameters": [
+        "n_clusters",
+        "xdim",
+        "ydim",
+        "rlen",
+        "mst",
+        "alpha",
+        "radius",
+        "distf",
+        "neighborhood",
+        "training",
+        "init",
+        "initf",
+        "codes",
+        "importance",
+        "K",
+        "H",
+        "resample_proportion",
+        "linkage",
+        "seed",
+        "random_state",
+        "numeric_mode",
+        "device"
+      ],
+      "constructor_ast_sha256": "OWED: python3 tools/native_full_reset_schema_rebind.py --rederive FlowSOM",
+      "field_order": [
+        "n_clusters",
+        "xdim",
+        "ydim",
+        "rlen",
+        "mst",
+        "alpha",
+        "radius",
+        "distf",
+        "neighborhood",
+        "training",
+        "init",
+        "initf",
+        "codes",
+        "importance",
+        "K",
+        "H",
+        "resample_proportion",
+        "linkage",
+        "seed",
+        "random_state",
+        "numeric_mode",
+        "device"
+      ],
+      "final_fields": {
+        "n_clusters": {
+          "parameter": "n_clusters"
+        },
+        "xdim": {
+          "parameter": "xdim"
+        },
+        "ydim": {
+          "parameter": "ydim"
+        },
+        "rlen": {
+          "parameter": "rlen"
+        },
+        "mst": {
+          "parameter": "mst"
+        },
+        "alpha": {
+          "parameter": "alpha"
+        },
+        "radius": {
+          "parameter": "radius"
+        },
+        "distf": {
+          "parameter": "distf"
+        },
+        "neighborhood": {
+          "parameter": "neighborhood"
+        },
+        "training": {
+          "parameter": "training"
+        },
+        "init": {
+          "parameter": "init"
+        },
+        "initf": {
+          "parameter": "initf"
+        },
+        "codes": {
+          "parameter": "codes"
+        },
+        "importance": {
+          "parameter": "importance"
+        },
+        "K": {
+          "parameter": "K"
+        },
+        "H": {
+          "parameter": "H"
+        },
+        "resample_proportion": {
+          "parameter": "resample_proportion"
+        },
+        "linkage": {
+          "parameter": "linkage"
+        },
+        "seed": {
+          "parameter": "seed"
+        },
+        "random_state": {
+          "parameter": "random_state"
+        },
+        "numeric_mode": {
+          "parameter": "numeric_mode"
+        },
+        "device": {
+          "parameter": "device"
+        }
+      },
+      "signature_defaults": {
+        "n_clusters": "10",
+        "xdim": "10",
+        "ydim": "10",
+        "rlen": "10",
+        "mst": "1",
+        "alpha": "(0.05, 0.01)",
+        "radius": "None",
+        "distf": "2",
+        "neighborhood": "'bubble'",
+        "training": "'batch'",
+        "init": "False",
+        "initf": "None",
+        "codes": "None",
+        "importance": "None",
+        "K": "None",
+        "H": "100",
+        "resample_proportion": "0.9",
+        "linkage": "'average'",
+        "seed": "None",
+        "random_state": "None",
+        "numeric_mode": "None",
+        "device": "None"
+      },
+      "numeric_mode_injection": false,
+      "module": "mojolearn._cluster_flowsom",
+      "declared_class": "FlowSOM",
+      "source_functions": [
+        {
+          "path": "python/mojolearn/_cluster_flowsom.py",
+          "name": "__init__",
+          "line": 291,
+          "ast_sha256": "OWED: python3 tools/native_full_reset_schema_rebind.py --rederive FlowSOM"
+        }
+      ],
+      "constructor_ancestry": [
+        {
+          "module": "mojolearn._cluster_flowsom",
+          "name": "FlowSOM",
+          "bases": [
+            "_XCluster"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._cluster_common",
+          "name": "_XCluster",
+          "bases": [
+            "NumericModeMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": [
+            "_mojolearn_native_public = True"
+          ]
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "NumericModeMixin",
+          "bases": [
+            "ParamsMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "ParamsMixin",
+          "bases": [
+            "SklearnTagsMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "SklearnTagsMixin",
+          "bases": [
+            "PublicOutputsMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "PublicOutputsMixin",
+          "bases": [],
+          "decorators": [],
+          "native_public_declarations": []
+        }
+      ]
+    },
+    {
       "public": "mojolearn.Louvain",
       "status": "source-verified-field-only",
       "writes": [
@@ -10705,6 +11399,327 @@
         {
           "module": "mojolearn._neighbors_community",
           "name": "Louvain",
+          "bases": [
+            "_XNeighbors"
+          ],
+          "decorators": [],
+          "native_public_declarations": [
+            "_mojolearn_native_public = True"
+          ]
+        },
+        {
+          "module": "mojolearn._neighbors_common",
+          "name": "_XNeighbors",
+          "bases": [
+            "NumericModeMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "NumericModeMixin",
+          "bases": [
+            "ParamsMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "ParamsMixin",
+          "bases": [
+            "SklearnTagsMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "SklearnTagsMixin",
+          "bases": [
+            "PublicOutputsMixin"
+          ],
+          "decorators": [],
+          "native_public_declarations": []
+        },
+        {
+          "module": "mojolearn._mode",
+          "name": "PublicOutputsMixin",
+          "bases": [],
+          "decorators": [],
+          "native_public_declarations": []
+        }
+      ]
+    },
+    {
+      "public": "mojolearn.PhenoGraph",
+      "status": "source-verified-field-only",
+      "writes": [
+        {
+          "field": "clustering_algo",
+          "value": {
+            "parameter": "clustering_algo"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "k",
+          "value": {
+            "parameter": "k"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "directed",
+          "value": {
+            "parameter": "directed"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "prune",
+          "value": {
+            "parameter": "prune"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "min_cluster_size",
+          "value": {
+            "parameter": "min_cluster_size"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "jaccard",
+          "value": {
+            "parameter": "jaccard"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "primary_metric",
+          "value": {
+            "parameter": "primary_metric"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "n_jobs",
+          "value": {
+            "parameter": "n_jobs"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "q_tol",
+          "value": {
+            "parameter": "q_tol"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "louvain_time_limit",
+          "value": {
+            "parameter": "louvain_time_limit"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "nn_method",
+          "value": {
+            "parameter": "nn_method"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "partition_type",
+          "value": {
+            "parameter": "partition_type"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "resolution_parameter",
+          "value": {
+            "parameter": "resolution_parameter"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "n_iterations",
+          "value": {
+            "parameter": "n_iterations"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "use_weights",
+          "value": {
+            "parameter": "use_weights"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "seed",
+          "value": {
+            "parameter": "seed"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "numeric_mode",
+          "value": {
+            "parameter": "numeric_mode"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        },
+        {
+          "field": "device",
+          "value": {
+            "parameter": "device"
+          },
+          "source": "python/mojolearn/_neighbors_phenograph.py:128"
+        }
+      ],
+      "trace": [
+        "python/mojolearn/_neighbors_phenograph.py:128"
+      ],
+      "constructor": "python/mojolearn/_neighbors_phenograph.py:128",
+      "signature_source": "def __init__(self, clustering_algo='louvain', k=30, directed=False, prune=False, min_cluster_size=10, jaccard=True, primary_metric='euclidean', n_jobs=-1, q_tol=0.001, louvain_time_limit=2000, nn_method='kdtree', partition_type=None, resolution_parameter=1, n_iterations=-1, use_weights=True, seed=None, *, numeric_mode=None, device=None)",
+      "parameters": [
+        "clustering_algo",
+        "k",
+        "directed",
+        "prune",
+        "min_cluster_size",
+        "jaccard",
+        "primary_metric",
+        "n_jobs",
+        "q_tol",
+        "louvain_time_limit",
+        "nn_method",
+        "partition_type",
+        "resolution_parameter",
+        "n_iterations",
+        "use_weights",
+        "seed",
+        "numeric_mode",
+        "device"
+      ],
+      "constructor_ast_sha256": "OWED: python3 tools/native_full_reset_schema_rebind.py --rederive PhenoGraph",
+      "field_order": [
+        "clustering_algo",
+        "k",
+        "directed",
+        "prune",
+        "min_cluster_size",
+        "jaccard",
+        "primary_metric",
+        "n_jobs",
+        "q_tol",
+        "louvain_time_limit",
+        "nn_method",
+        "partition_type",
+        "resolution_parameter",
+        "n_iterations",
+        "use_weights",
+        "seed",
+        "numeric_mode",
+        "device"
+      ],
+      "final_fields": {
+        "clustering_algo": {
+          "parameter": "clustering_algo"
+        },
+        "k": {
+          "parameter": "k"
+        },
+        "directed": {
+          "parameter": "directed"
+        },
+        "prune": {
+          "parameter": "prune"
+        },
+        "min_cluster_size": {
+          "parameter": "min_cluster_size"
+        },
+        "jaccard": {
+          "parameter": "jaccard"
+        },
+        "primary_metric": {
+          "parameter": "primary_metric"
+        },
+        "n_jobs": {
+          "parameter": "n_jobs"
+        },
+        "q_tol": {
+          "parameter": "q_tol"
+        },
+        "louvain_time_limit": {
+          "parameter": "louvain_time_limit"
+        },
+        "nn_method": {
+          "parameter": "nn_method"
+        },
+        "partition_type": {
+          "parameter": "partition_type"
+        },
+        "resolution_parameter": {
+          "parameter": "resolution_parameter"
+        },
+        "n_iterations": {
+          "parameter": "n_iterations"
+        },
+        "use_weights": {
+          "parameter": "use_weights"
+        },
+        "seed": {
+          "parameter": "seed"
+        },
+        "numeric_mode": {
+          "parameter": "numeric_mode"
+        },
+        "device": {
+          "parameter": "device"
+        }
+      },
+      "signature_defaults": {
+        "clustering_algo": "'louvain'",
+        "k": "30",
+        "directed": "False",
+        "prune": "False",
+        "min_cluster_size": "10",
+        "jaccard": "True",
+        "primary_metric": "'euclidean'",
+        "n_jobs": "-1",
+        "q_tol": "0.001",
+        "louvain_time_limit": "2000",
+        "nn_method": "'kdtree'",
+        "partition_type": "None",
+        "resolution_parameter": "1",
+        "n_iterations": "-1",
+        "use_weights": "True",
+        "seed": "None",
+        "numeric_mode": "None",
+        "device": "None"
+      },
+      "numeric_mode_injection": false,
+      "module": "mojolearn._neighbors_phenograph",
+      "declared_class": "PhenoGraph",
+      "source_functions": [
+        {
+          "path": "python/mojolearn/_neighbors_phenograph.py",
+          "name": "__init__",
+          "line": 128,
+          "ast_sha256": "OWED: python3 tools/native_full_reset_schema_rebind.py --rederive PhenoGraph"
+        }
+      ],
+      "constructor_ancestry": [
+        {
+          "module": "mojolearn._neighbors_phenograph",
+          "name": "PhenoGraph",
           "bases": [
             "_XNeighbors"
           ],

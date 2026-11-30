@@ -533,7 +533,9 @@ def _(ml, X, yc, yr, Xh=None):
     rmm_d, rmm_i = ml.RadiusNeighbors(radius=0.7, metric="minmax").fit(cnt).radius_neighbors(cnt[:32])
     flat = lambda rows: np.concatenate([np.asarray(r) for r in rows])
     # lane chem-graph-3: SVC(kernel='tanimoto') (binary and one-vs-one) and SVR(kernel='minmax')
-    yb = (bits[:, :40].sum(1) > 25).astype(np.int64)
+    # smoke2-trees-neighbors, 2026-11-30: the threshold was 25, but 40 bits at density 0.08 sum to about 3.2, so
+    # every label was 0 and SVC rightly refused one class; 3 splits the rows near the mean (rows 5 and 6 are 0)
+    yb = (bits[:, :40].sum(1) > 3).astype(np.int64)
     svc = ml.SVC(kernel="tanimoto", C=2.0).fit(packed[:128], yb[:128])
     svo = ml.SVC(kernel="tanimoto").fit(packed[:128], y[:128].astype(np.int64))
     svr = ml.SVR(kernel="minmax", C=3.0).fit(cnt[:128], yt[:128])

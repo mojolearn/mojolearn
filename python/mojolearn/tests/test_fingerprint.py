@@ -43,14 +43,17 @@ def test_tanimoto_matches_numpy_and_word_forms():
     a = _bits(30)
     b = _bits(20, seed=1)
     pa, pb = np.packbits(a, axis=1), np.packbits(b, axis=1)
-    s = mojolearn.tanimoto_similarity(pa, pb)
-    assert isinstance(s, np.ndarray) and s.dtype == np.float32 and s.shape == (30, 20)
+    # outputs are mojolearn.Array (python/mojolearn/NUMPY_FREE_CONTRACT.md); numpy.asarray is the zero-copy view
+    raw = mojolearn.tanimoto_similarity(pa, pb)
+    assert isinstance(raw, mojolearn.Array)
+    s = np.asarray(raw)
+    assert s.dtype == np.float32 and s.shape == (30, 20)
     np.testing.assert_allclose(s, _tanimoto(a, b), rtol=0, atol=1e-7)
     # the same bytes as uint64 words give the same bits
-    s64 = mojolearn.tanimoto_similarity(pa.view(np.uint64), pb.view(np.uint64))
+    s64 = np.asarray(mojolearn.tanimoto_similarity(pa.view(np.uint64), pb.view(np.uint64)))
     assert np.array_equal(s64.view(np.uint32), s.view(np.uint32))
     # Y=None compares X with itself: a unit diagonal, the empty row included
-    ss = mojolearn.tanimoto_similarity(pa)
+    ss = np.asarray(mojolearn.tanimoto_similarity(pa))
     assert np.all(np.diag(ss) == 1.0)
 
 
@@ -58,8 +61,8 @@ def test_boolean_rows_are_the_same_index():
     # lane chem-graph-2: boolean rows (one column per bit, scikit-learn's 'jaccard' input) give the packed result
     a = _bits(12)
     b = _bits(9, seed=4)
-    s_bool = mojolearn.tanimoto_similarity(a, b)
-    s_packed = mojolearn.tanimoto_similarity(np.packbits(a, axis=1), np.packbits(b, axis=1))
+    s_bool = np.asarray(mojolearn.tanimoto_similarity(a, b))
+    s_packed = np.asarray(mojolearn.tanimoto_similarity(np.packbits(a, axis=1), np.packbits(b, axis=1)))
     assert np.array_equal(s_bool.view(np.uint32), s_packed.view(np.uint32))
     d = mojolearn.fingerprint_distances(a, metric="jaccard")
     np.testing.assert_allclose(d, 1.0 - _tanimoto(a, a), rtol=0, atol=1e-6)
@@ -67,10 +70,10 @@ def test_boolean_rows_are_the_same_index():
 
 def test_distances_are_one_minus_similarity():
     pa = np.packbits(_bits(25), axis=1)
-    d = mojolearn.fingerprint_distances(pa)
-    s = mojolearn.tanimoto_similarity(pa)
+    d = np.asarray(mojolearn.fingerprint_distances(pa))
+    s = np.asarray(mojolearn.tanimoto_similarity(pa))
     np.testing.assert_allclose(d, 1.0 - s, rtol=0, atol=1e-6)
-    dj = mojolearn.fingerprint_distances(pa, metric="jaccard")
+    dj = np.asarray(mojolearn.fingerprint_distances(pa, metric="jaccard"))
     assert np.array_equal(dj, d)
 
 
@@ -90,15 +93,15 @@ def test_kneighbors():
     lib_bits = _bits(300, seed=5)
     lib = np.packbits(lib_bits, axis=1)
     q = lib[:4]
-    dist, idx = mojolearn.fingerprint_kneighbors(q, lib, n_neighbors=6)
+    dist, idx = map(np.asarray, mojolearn.fingerprint_kneighbors(q, lib, n_neighbors=6))
     # int64 indices, as NearestNeighbors.kneighbors returns them (lane chem-graph-2)
     assert dist.shape == (4, 6) and idx.shape == (4, 6) and idx.dtype == np.int64 and dist.dtype == np.float32
     full = 1.0 - _tanimoto(lib_bits[:4], lib_bits)
     _assert_neighbors(dist, idx, full, 6)
-    only = mojolearn.fingerprint_kneighbors(q, lib, n_neighbors=6, return_distance=False)
+    only = np.asarray(mojolearn.fingerprint_kneighbors(q, lib, n_neighbors=6, return_distance=False))
     assert np.array_equal(only, idx)
     # without Y each row is left out of its own list
-    _, self_idx = mojolearn.fingerprint_kneighbors(lib[:40], n_neighbors=3)
+    self_idx = np.asarray(mojolearn.fingerprint_kneighbors(lib[:40], n_neighbors=3)[1])
     assert not np.any(self_idx == np.arange(40)[:, None])
 
 
@@ -155,7 +158,7 @@ def test_nearest_neighbors_tanimoto_matches_numpy():
     packed = np.packbits(bits, axis=1)
     nn = mojolearn.NearestNeighbors(n_neighbors=5, metric="tanimoto").fit(packed)
     assert nn.n_samples_fit_ == 120 and nn.n_features_in_ == packed.shape[1]
-    dist, idx = nn.kneighbors(packed[:10])
+    dist, idx = map(np.asarray, nn.kneighbors(packed[:10]))
     assert dist.dtype == np.float32 and idx.dtype == np.int64 and idx.shape == (10, 5)
     full = 1.0 - _tanimoto(bits[:10], bits)
     _assert_neighbors(dist, idx, full, 5)

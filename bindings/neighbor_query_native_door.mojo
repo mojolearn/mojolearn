@@ -854,7 +854,8 @@ def neighbor_query_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi(
         var family = String(kind[0])
         var early = (family == "ivf" and text == "list_data_") or (family == "ann_pq" and text == "codes_") or (
             family == "knn" and (text == "_resident" or text == "used_query_tile_"
-                                 or text == "n_candidate_distances_" or text == "classes_"))
+                                 or text == "n_candidate_distances_" or text == "classes_")) or (
+            family == "radius" and text == "classes_")
         if early:
             classical_check_layout(model, context)
         var fields = py_fields(model) if early else PythonObject(None)
@@ -863,6 +864,21 @@ def neighbor_query_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi(
             _ivf_materialize(fields, context)
         if family == "ann_pq" and text == "codes_":
             _ = ann_pq_materialize(model, context)
+        # RadiusNeighborsClassifier.classes_ (smoke2-trees-neighbors, 2026-11-30): its fit stores the k-NN
+        # classifier's label owners (bindings/neighbors_knn_native_door.mojo family_xn_knn_clf_classes), and its
+        # Python property was refused here as an unconnected descriptor (L40S smoke of 79542eaaa0)
+        # (`early` holds only for a k-NN or radius family when the name is classes_: an ordinary read pays one Bool)
+        if early and text == "classes_" and Bool(
+                py=py_get(context["neighbor_query_classifier_classes"], py_type(model), False)):
+            if py_get(fields, "_y_cols") is None:
+                raise Error("AttributeError: classes_ is set by fit")
+            var labels = py_get(fields, "_label_names")
+            if labels is not None:
+                return labels.steal_data()
+            var classes = fields["_classes_list"]
+            if Bool(py=fields["outputs_2d_"]):
+                return classes.steal_data()
+            return classes[0].steal_data()
         if family == "knn":
             if text == "_resident":
                 return py_get(py_get(fields, "_resident_holder", Python.dict()), "index").steal_data()
@@ -871,16 +887,6 @@ def neighbor_query_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi(
                 if not py_contains(holder, name):
                     raise Error("AttributeError: query diagnostic is not available")
                 return holder[name].steal_data()
-            if text == "classes_" and Bool(py=py_get(context["neighbor_query_classifier_classes"], py_type(model), False)):
-                if py_get(fields, "_y_cols") is None:
-                    raise Error("AttributeError: classes_ is set by fit")
-                var labels = py_get(fields, "_label_names")
-                if labels is not None:
-                    return labels.steal_data()
-                var classes = fields["_classes_list"]
-                if Bool(py=fields["outputs_2d_"]):
-                    return classes.steal_data()
-                return classes[0].steal_data()
         var result = classical_getattribute(model, name, context)
         if not _outside(context, 0):
             if not early:

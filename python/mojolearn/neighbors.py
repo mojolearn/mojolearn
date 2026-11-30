@@ -1660,7 +1660,9 @@ _NATIVE_QUERY, _QUERY_CONTEXT = _connect_queries(
      # lane radius-est-1: the radius estimators query and fit as RadiusNeighbors does
      RadiusNeighborsClassifier: "radius", RadiusNeighborsRegressor: "radius"},
     _NATIVE_CONTEXT, _ARCHIVE_CONTEXT, ("base", "sort"))
-_QUERY_CONTEXT["neighbor_query_classifier_classes"] = {KNeighborsClassifier: True}
+# RadiusNeighborsClassifier keeps the same label owners; its `classes_` is answered by the attribute door
+# (bindings/neighbor_query_native_door.mojo), not its property (smoke2-trees-neighbors, 2026-11-30)
+_QUERY_CONTEXT["neighbor_query_classifier_classes"] = {KNeighborsClassifier: True, RadiusNeighborsClassifier: True}
 # Radius fit and query read settings through the same connected native owner.
 _native_family_bridge.tables(family_xn_radius_attributes=_QUERY_CONTEXT)
 

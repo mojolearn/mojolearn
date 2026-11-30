@@ -120,6 +120,16 @@ def tree_shap_cache_values_binding(handle: PythonObject, x: PythonObject,
     return PythonObject(a[0])
 
 
+def tree_shap_cache_interactions_binding(handle: PythonObject, x: PythonObject, dst: PythonObject,
+                                         params: PythonObject) raises -> PythonObject:
+    """The GPU binding's `x_trees_tree_shap_cache_interactions` on the host (smoke2-trees-neighbors,
+    2026-11-30): dst Float32 n x d x d x k from the cached forest (xtrees/shap_host.mojo)."""
+    var a = tree_shap_cache_values_args(params)
+    if a[0] > 0:
+        shap_cpu.shap_cache_interactions(Int(py=handle), Int(py=x), Int(py=dst), a[0], a[1], a[2])
+    return PythonObject(a[0])
+
+
 def tree_shap_cache_release_binding(handle: PythonObject) raises -> PythonObject:
     shap_cpu.shap_cache_release(Int(py=handle))
     return PythonObject(0)
@@ -255,6 +265,7 @@ def build__mojolearn_x_trees_host() -> PythonObject:
         m.def_function[tree_import_feature_names_binding]("x_trees_import_feature_names")
         # lane shap-interact-1: interaction values, TreeSHAP over imported models
         m.def_function[tree_shap_interactions_binding]("x_trees_tree_shap_interactions")
+        m.def_function[tree_shap_cache_interactions_binding]("x_trees_tree_shap_cache_interactions")
         m.def_function[tree_import_shap_prepare_binding]("x_trees_import_shap_prepare")
         m.def_function[tree_import_shap_values_binding]("x_trees_import_shap_values")
         m.def_function[tree_import_shap_interactions_binding]("x_trees_import_shap_interactions")

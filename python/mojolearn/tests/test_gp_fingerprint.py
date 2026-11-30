@@ -135,7 +135,7 @@ def test_save_load_and_classifier(tmp_path):
     c = mojolearn.GaussianProcessClassifier(mojolearn.TanimotoKernel(2.0)).fit(X, labels)
     p = c.predict_proba(X[:6])
     assert p.shape == (6, 2)
-    np.testing.assert_allclose(p.sum(1), 1.0, atol=1e-6)
+    np.testing.assert_allclose(np.asarray(p).sum(1), 1.0, atol=1e-6)  # an Array (NUMPY_FREE_CONTRACT.md)
 
 
 def test_refusals():

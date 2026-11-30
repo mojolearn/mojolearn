@@ -13,7 +13,9 @@ from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from pkpd.pkpd_host import PKPD_HOST_API
 from pkpd.pkpd_host_run import PKPD_HOST_SABOTAGE
-from bindings.admitted_input_unpack import register_admitted_buffer_pin
+from bindings.admitted_input_unpack import register_admitted_buffer_pin, AdmittedBufferPin
+from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
+from bindings.native_owner_registry_unpack import register_native_owner_type
 from bindings.pkpd_family_door import x_pkpd_c
 
 
@@ -73,6 +75,9 @@ def build__mojolearn_pkpd_host() -> PythonObject:
         m.def_function[pkpd_vendor_binding]("pkpd_vendor")
         m.def_function[pkpd_numeric_mode_binding]("pkpd_numeric_mode")
         m.def_function[pkpd_native_api_v1_binding]("pkpd_native_api_v1")
-        return m.finalize()
+        # The pin's owner inspection needs the finalized type (bindings/admitted_buffer_pin_owner_unpack.mojo); once per import.
+        var published = m.finalize()
+        register_native_owner_type[AdmittedBufferPin[]](published, admitted_buffer_pin_pins)
+        return published
     except e:
         abort(String("failed to create _mojolearn_pkpd_host: ", e))

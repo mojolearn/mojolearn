@@ -56,6 +56,13 @@ def _load_every_family():
                 raise
 
 
+# A constructor that takes exactly one of two keywords, each defaulting to None, so the signature names neither as
+# required: the first one is required here (smoke2-trees-neighbors, 2026-11-30: ImportedTreeModel() refuses
+# "takes exactly one of model_file and model_str", lane gbdt-import-1). Its device cases run with the constructor data
+# below, and its bad-device refusal with the placeholder.
+_ONE_OF_REQUIRED = {"ImportedTreeModel": ("model_file",)}
+
+
 def _classes():
     _load_every_family()
     rows = []
@@ -71,6 +78,7 @@ def _classes():
             continue  # no device keyword, or an older device keyword of its own (default "gpu")
         required = [p.name for p in list(parameters.values())[1:]
                     if p.default is p.empty and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)]
+        required += _ONE_OF_REQUIRED.get(cls.__name__, ())
         rows.append(pytest.param(cls, answer, tuple(required), id=cls.__module__.rsplit(".", 1)[-1] + "." + cls.__name__))
     return rows
 
@@ -262,7 +270,17 @@ def _series():
     return np.random.default_rng(0).standard_normal((2, 40)).cumsum(axis=1).astype(np.float32)
 
 
-_CONSTRUCTOR_DATA = {"AutoARIMA": lambda: {"endog": _series()}}
+# A two-tree XGBoost JSON model written out (the model of test_trees_import.py)
+_XGB_MODEL = ('{"learner":{"learner_model_param":{"base_score":"5E-1","num_class":"0","num_feature":"2"},'
+              '"objective":{"name":"binary:logistic"},"gradient_booster":{"name":"gbtree","model":{'
+              '"gbtree_model_param":{"num_parallel_tree":"1","num_trees":"2"},"tree_info":[0,0],"trees":['
+              '{"left_children":[1,-1,-1],"right_children":[2,-1,-1],"split_indices":[0,0,0],'
+              '"split_conditions":[5E-1,1E0,-1E0],"default_left":[1,0,0],"split_type":[0,0,0]},'
+              '{"left_children":[1,-1,-1],"right_children":[2,-1,-1],"split_indices":[1,0,0],'
+              '"split_conditions":[0E0,2.5E-1,-2.5E-1],"default_left":[0,0,0],"split_type":[0,0,0]}]}}},'
+              '"version":[2,0,3]}')
+
+_CONSTRUCTOR_DATA = {"AutoARIMA": lambda: {"endog": _series()}, "ImportedTreeModel": lambda: {"model_str": _XGB_MODEL}}
 
 
 @pytest.mark.parametrize("cls, answer, required",

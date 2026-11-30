@@ -76,7 +76,8 @@ FAMILIES = (
                         "fn-chi2",
                         # lane sc-stats-1 (2026-11-28): rank_genes_groups; RECORD OWED
                         "fn-rank-genes-groups",
-                        # lane ref-gaps-1 (2026-11-29): rank_genes_groups(method='logreg'), its own lane; RECORD OWED
+                        # lane ref-gaps-1 (2026-11-29): rank_genes_groups(method='logreg'), the composition host's door
+                        # over the LogisticRegression member (CPU and GPU); RECORD OWED
                         "fn-rank-genes-logreg",
                         # lane scorecard-1 (2026-11-29): the scorecard and inference functions; RECORD OWED
                         "fn-woe-binning", "fn-scorecard-points", "fn-stability-index", "fn-ks-2samp",
@@ -229,7 +230,7 @@ TRAINING_LANE_NAMES = {
     "check-generic-prep": "estimator.check across devices for every public preprocessing class",
     "fn-chi2": "chi2 on host and device-resident inputs",
     "fn-rank-genes-groups": "rank_genes_groups: Wilcoxon (rest, tie correction, reference group) and Welch t-test marker scores, p-values, adjusted p-values, log fold changes",
-    "fn-rank-genes-logreg": "rank_genes_groups(method='logreg'): Scanpy's multinomial LogisticRegression marker scores (all groups, rankby_abs with n_genes, two groups, CSR input)",
+    "fn-rank-genes-logreg": "rank_genes_groups(method='logreg'): Scanpy's multinomial LogisticRegression marker scores, rankby_abs, two tested groups, CSR input",
     "fn-woe-binning": "woe_binning / woe_transform: optimal WoE binning (CART, quantile, uniform prebins; auto, ascending, peak trends; special, missing, categorical others), the transform",
     "fn-scorecard-points": "scorecard_points / scorecard_score: pdo_odds, min_max and unscaled points, intercept-based, reversed, rounded; the row scores",
     "fn-stability-index": "population_stability_index / characteristic_stability_index: quantile, uniform and given bins, the missing row, eps",

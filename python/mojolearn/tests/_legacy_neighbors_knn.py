@@ -124,6 +124,10 @@ _UNSUPPORTED_METRICS = (
     "haversine",
 )
 
+# The fingerprint metrics added by lane chem-graph-2 (2d0c1b9d8c, 2026-11-29), which the native refusal names among
+# the implemented metrics; this frozen oracle resolves no fingerprint metric itself (smoke2-trees-neighbors).
+_FINGERPRINT_METRICS = ("jaccard", "minmax", "tanimoto")
+
 _NONNEGATIVE_METRICS = frozenset({_DIST_JENSEN_SHANNON})
 
 
@@ -218,12 +222,12 @@ def _resolve_metric(cls_name, metric, p):
             f"mojolearn {cls_name}: metric={metric!r} is in cuML's "
             "VALID_METRICS['brute'] but is NOT IMPLEMENTED "
             "(neighbors/NOT_IMPLEMENTED.tsv). Implemented: "
-            + ", ".join(sorted(_METRIC_TABLE))  # glue: metric names for the error message
+            + ", ".join(sorted((*_METRIC_TABLE, *_FINGERPRINT_METRICS)))  # glue: metric names for the error message
         )
     else:
         raise ValueError(
             f"mojolearn {cls_name}: unknown metric {metric!r}. Implemented: "
-            + ", ".join(sorted(_METRIC_TABLE))  # glue: metric names for the error message
+            + ", ".join(sorted((*_METRIC_TABLE, *_FINGERPRINT_METRICS)))  # glue: metric names for the error message
         )
 
     if value != _DIST_LP_UNEXPANDED:
