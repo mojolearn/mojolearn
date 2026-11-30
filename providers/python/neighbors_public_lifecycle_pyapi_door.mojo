@@ -4,7 +4,9 @@
 # migration debt, not evidence of descriptor-only execution.
 from std.math import isfinite, floor
 from std.python import Python, PythonObject
-from bindings.admitted_family_door import admit_family_meta, admit_family_owned
+from bindings.admitted_family_door import (
+    admit_family_owned, admit_family_input, admit_family_cast, _fold_rows,
+)
 from providers.python.array_metadata_pyapi_door import ArrayPin
 from bindings.admitted_finite_wording import admitted_finite_wording
 from bindings.device_rows_door import door_is_device_rows
@@ -27,8 +29,9 @@ from bindings.classifier_public_lifecycle_door import _public_labels
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.native_array_view_pack import native_array_ndarray_view
 from core.cast_in import CAST_KIND_FLOAT
+from core.array_metadata import ArrayMetadata
 from neighbors.fp_run import fp_knn_metric_code
-from core.p3nc_scan importp3nc_widen_f32_f64, P3NC_REAL_OK, P3NC_REAL_NONFINITE, P3NC_REAL_CONTINUOUS
+from core.p3nc_scan import p3nc_widen_f32_f64, P3NC_REAL_OK, P3NC_REAL_NONFINITE, P3NC_REAL_CONTINUOUS
 from bindings.p3nc_label_lists_unpack import p3nc_float_list_verdict
 from bindings.family_common_unpack import FAMILY_F32P, FAMILY_F64P
 from bindings.family_common_pack import family_array
@@ -165,6 +168,31 @@ def _knn_fp_words(fields: PythonObject, fitting: Bool) raises -> Bool:
     return fp_knn_metric_code(String(metric).lower()) >= 0
 
 
+def _knn_admit_x(source: PythonObject, operation: String, fields: PythonObject, fitting: Bool,
+                 context: PythonObject, mut pin: ArrayPin, finite: Bool, refusal: String, defer: Bool,
+                 mut fp_words: Bool) raises -> ArrayMetadata:
+    """`admit_family_meta(source, 2, "X", context, pin, True, finite, refusal=, defer_finite=)` in its two steps,
+    with the fingerprint question between them (smoke-fix-pharm, 2026-11-30): a k-NN call on a fingerprint
+    metric reads the caller's integer words or boolean rows itself (bindings/fingerprint_input_unpack.mojo),
+    so its X is not cast to float32 (`fp_words` True; the cast was a full copy nobody read, and handing it on
+    refused every packed fit, "got an array of kind 'f'", L40S smoke of 1a2b017793). A float32 C-order X
+    pays one Bool test (`f32_c`, which the cast step tests anyway); the question is asked only of an X that
+    is not float."""
+    if door_is_device_rows(source, context):
+        # a model-selection fold: float32 rows, admitted as `admit_family_meta` admits them
+        var fold = _fold_rows(source, "X", context, refusal, finite)
+        var rows = admit_family_input(fold.array, 2, "X", context, pin, False, True, False)
+        admit_family_cast(rows, pin, "X", context)
+        return rows^
+    var snapshot = admit_family_input(source, 2, "X", context, pin, True, False, False)
+    if (not snapshot.f32_c() and snapshot.source.kind != CAST_KIND_FLOAT
+            and operation.startswith("family_xn_knn_") and _knn_fp_words(fields, fitting)):
+        fp_words = True
+        return snapshot^
+    admit_family_cast(snapshot, pin, "X", context, finite, refusal, defer)
+    return snapshot^
+
+
 def neighbors_public_begin(model: PythonObject, operation: String, args: PythonObject,
                            context: PythonObject) raises -> NeighborPublicCall:
     classical_connect_numpy(context)
@@ -226,8 +254,9 @@ def neighbors_public_begin(model: PythonObject, operation: String, args: PythonO
             return NeighborPublicCall(fold_values, fields, source, method, fitting, estimator_outside(),
                                       Int(py=depth), store.rows, store.row_words)
     var pin = ArrayPin()
-    var snapshot = admit_family_meta(source, 2, "X", context, pin, True, finite=scan,
-                                     refusal=admitted_finite_wording(name, "X"), defer_finite=defer)
+    var fp_words = False
+    var snapshot = _knn_admit_x(source, operation, fields, fitting, context, pin, scan,
+                                admitted_finite_wording(name, "X"), defer, fp_words)
     var rows = snapshot.shape[0]
     var columns = snapshot.shape[1]
     if not fitting and Int(py=depth) == 0:
@@ -278,12 +307,7 @@ def neighbors_public_begin(model: PythonObject, operation: String, args: PythonO
                 and (operation.startswith("family_xn_knn_") or operation == "family_xn_loc_nc_fit" or imputer)
                 and snapshot.f32_c() and not snapshot.copied):
             borrow = True
-        # smoke-fix-pharm (2026-11-30): a k-NN estimator on a fingerprint metric reads the caller's integer words
-        # or boolean rows itself (bindings/fingerprint_input_unpack.mojo); handing it this float32 cast refused
-        # every packed fit ("got an array of kind 'f'", L40S smoke of 1a2b017793). Asked only where X was cast
-        # from integers or booleans: a float X (every older metric's usual input) tests two words of the snapshot.
-        var fp_words = (snapshot.copied and snapshot.source.kind != CAST_KIND_FLOAT
-                        and operation.startswith("family_xn_knn_") and _knn_fp_words(fields, fitting))
+        # smoke-fix-pharm: a fingerprint-metric k-NN call keeps the caller's words (`_knn_admit_x`)
         if not fp_words:
             py_setitem(values, PythonObject(first), pin.keep if borrow else admit_family_owned(snapshot, pin, context))
     elif not fitting and host_sparse_format(source).byte_length() == 0:

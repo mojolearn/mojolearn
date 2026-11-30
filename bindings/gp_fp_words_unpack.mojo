@@ -29,6 +29,7 @@ from std.python import PythonObject
 from bindings.classical_arrays_door import classical_is_array, classical_numpy, classical_kind, classical_address
 from bindings.classical_keys_unpack import classical_keys
 from bindings.admitted_input_unpack import admit_typed, classical_view
+from bindings.admitted_bytes_unpack import admit_word_bytes
 from bindings.family_common_pack import family_array
 from bindings.archive_schema_native_door import _schema_kernel_layouts
 from bindings.gp_kernel_public_native_door import gp_kernel_native_nodes
@@ -101,9 +102,12 @@ def gp_fp_words_source(fields: PythonObject, source: PythonObject, context: Pyth
         return source
     var view = classical_view(source, context, "X")
     var item = Int(py=view.itemsize)
-    var words = admit_typed(view, "<u" + String(item), 2, "X", context)
+    # smoke-fix-pharm (2026-11-30): uint64 words, which no Array dtype holds ("<u8 is not an Array dtype"), are
+    # borrowed as their bytes (the bits are read byte by byte below either way)
+    var words = admit_word_bytes(view, "X", context) if item == 8 else admit_typed(view, "<u" + String(item), 2, "X",
+                                                                                    context)
     var n = words.shape[0]
-    var nbytes = words.shape[1] * item
+    var nbytes = words.shape[1] if item == 8 else words.shape[1] * item
     var out = family_array(Python.tuple(n, 8 * nbytes), "<f4", context)
     if n > 0 and nbytes > 0:
         _gp_unpack_bits(words.addr, n, nbytes, Int(py=classical_address(out)))
