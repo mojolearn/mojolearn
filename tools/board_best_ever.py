@@ -186,7 +186,7 @@ def cell_records(board, blob_vendor_hint=""):
                             "params_source": psrc, "version": version, "release": release_of(version),
                             "board_updated": when, "host_id": host_id,
                             "software": race_software(race, sw_default),
-                            # SMALL ROWS (2026-11-15): a median of consecutive calls carries its calls and spread
+                            # a STORED median of consecutive calls (the retired small-row rule, 2026-11-15..2026-11-30) carries its calls and spread
                             **({k: c.get(k) for k in ("calls", "min_ms", "max_ms")}
                                if isinstance(c.get("calls"), int) and c["calls"] > 1 else {})})
     return out
