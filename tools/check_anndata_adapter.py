@@ -77,7 +77,7 @@ def run_checks():
     live = sorted(row.name for row in mla.FUNCTIONS if row.lane == "main")
 
     def table():
-        exposed = sorted([f"pp.{n}" for n in vars(mla.pp)] + [f"tl.{n}" for n in vars(mla.tl)])
+        exposed = sorted(f"{ns}.{n}" for ns in ("pp", "tl", "gr") for n in vars(getattr(mla, ns)))
         assert exposed == live, (exposed, live)
 
     def pca():
