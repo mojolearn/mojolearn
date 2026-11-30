@@ -122,6 +122,17 @@ class VAR(ParamsMixin):
         """
         return _XSEQ(self, "xseq_vendor_used", (), _XSEQ_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this model runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary it
+            uses, not from the argument it was given.
+        """
+        return _XSEQ(self, "xseq_numeric_mode_used", (), _XSEQ_CONTEXT)
+
     def fit(self, maxlags=1, method="ols", ic=None, trend="c"):
         """Estimate the VAR with a fixed lag order.
 

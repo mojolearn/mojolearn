@@ -30,9 +30,10 @@ from bindings.xseq_keys_unpack import (
     xseq_keys, XSEQ_OPN_RNN_STATE_DICT, XSEQ_OPN_RNN_LOAD_STATE_DICT, XSEQ_OPN_RNN_FIT, XSEQ_OPN_RNN_PREDICT,
     XSEQ_OPN_RNN_SCORE, XSEQ_OPN_RNN_CLASSIFIER_SCORE, XSEQ_OPN_MLP_FIT, XSEQ_OPN_MLP_PREDICT, XSEQ_OPN_MLP_SCORE,
     XSEQ_OPN_MLP_CLASSIFIER_SCORE, XSEQ_OPN_PROPHET_INITIALIZE, XSEQ_OPN_PROPHET_ADD_SEASONALITY,
-    XSEQ_OPN_PROPHET_FIT, XSEQ_OPN_PROPHET_PREDICT, XSEQ_OPN_XSEQ_VENDOR_USED,
+    XSEQ_OPN_PROPHET_FIT, XSEQ_OPN_PROPHET_PREDICT, XSEQ_OPN_XSEQ_VENDOR_USED, XSEQ_OPN_XSEQ_NUMERIC_MODE_USED,
 )
 from bindings.xseq_native_common_door import xseq_route
+from core.device_route import device_mode_word
 from bindings.py_balanced import py_item, py_call
 from bindings.py_model_records import RECORDS_PREPARED, records_get, records_put, records_drop
 
@@ -188,11 +189,19 @@ def xseq_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
         var name = call[1]
         var nk = xseq_keys()
         var operation = py_op_code(nk[].ops, name)
-        if operation == XSEQ_OPN_XSEQ_VENDOR_USED:
+        if operation >= XSEQ_OPN_XSEQ_VENDOR_USED:
+            # The two read-backs, the last codes of the table (one compare
+            # for every other operation, as before the second one).
             # `vendor_used`: the vendor word of the x_sequence image the
             # estimator's route names (`cpu` for a device="cpu" estimator
-            # beside a GPU set). Metadata: no lifecycle step, no input.
+            # beside a GPU set). `numeric_mode_used` (lane smoke-fix-attrs):
+            # the tier of that image (`identical` on a CPU route). Metadata:
+            # no lifecycle step, no input.
             var route = xseq_route(model, py_fields(model), call[3])
+            if operation == XSEQ_OPN_XSEQ_NUMERIC_MODE_USED:
+                var word = PythonObject(device_mode_word(route.mode))
+                _ = route^
+                return word.steal_data()
             var vendor = py_call(py_item(route.entries, PythonObject("x_sequence_vendor")))
             _ = route^
             return vendor.steal_data()

@@ -63,6 +63,17 @@ class _BaseMLP(ParamsMixin):
         """
         return _XSEQ(self, "xseq_vendor_used", (), _XSEQ_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this model runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary it
+            uses, not from the argument it was given.
+        """
+        return _XSEQ(self, "xseq_numeric_mode_used", (), _XSEQ_CONTEXT)
+
 
 class MLPRegressor(_BaseMLP):
     """Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor`.
