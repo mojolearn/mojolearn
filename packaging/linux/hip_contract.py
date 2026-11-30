@@ -90,6 +90,33 @@ def code_objects(data):
         pos = end
 
 
+_RCP_ARGS = re.compile(r"^\s+v_rcp_f32(?:_e32|_e64)?\s+(v\d+),\s*(v\d+)")
+#: how far the scheduler may spread one f32 division in a large kernel (the build of 2026-11-30 had the
+#: v_div_* marks 14 and 19 instructions from their v_rcp_f32 in nlme_diagnostics, past WINDOW)
+FLOW_WINDOW = 64
+
+
+def _fdiv_by_flow(lines, i):
+    """True when the v_rcp_f32 at lines[i] is the reciprocal of LLVM's correctly rounded f32 division although
+    the scheduler moved the v_div_* marks out of WINDOW: its result r of divisor d is refined by the expansion's
+    own Newton step `v_fma_f32 t, -d, r, 1.0` within WINDOW (a use no approximate reciprocal has: a bare
+    reciprocal is multiplied, never tested against 1.0), and a v_div_fmas_f32 / v_div_fixup_f32 of the same
+    kernel follows within FLOW_WINDOW."""
+    m = _RCP_ARGS.match(lines[i])
+    if not m:
+        return False
+    r, d = m.group(1), m.group(2)
+    refine = re.compile(r"^\s+v_fma_f32\s+v\d+,\s*-%s,\s*%s,\s*1\.0\b" % (re.escape(d), re.escape(r)))
+    ahead = lines[i + 1:i + 1 + FLOW_WINDOW]
+    for k, line in enumerate(ahead):
+        if line.endswith(">:"):
+            ahead = ahead[:k]
+            break
+    if not any(refine.match(x) for x in ahead[:WINDOW]):
+        return False
+    return any("v_div_fmas_f32" in x or "v_div_fixup_f32" in x for x in ahead)
+
+
 def refused_sites(asm):
     """[(kernel, op)] for every instruction of an `llvm-objdump -d` listing that the contract refuses."""
     lines = asm.split("\n")
@@ -109,7 +136,7 @@ def refused_sites(asm):
             out.append((fn, op))
         elif op == RCP:
             near = "\n".join(lines[max(0, i - WINDOW):i + WINDOW])
-            if any(x in near for x in _FDIV) or _INTDIV.search(near):
+            if any(x in near for x in _FDIV) or _INTDIV.search(near) or _fdiv_by_flow(lines, i):
                 continue
             out.append((fn, op + " (outside a division expansion)"))
     return out
