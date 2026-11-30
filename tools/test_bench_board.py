@@ -800,9 +800,8 @@ NEURAL_IDS = [  # the planner's order (bench_board.plan_races, identical on appl
     "neural/samba-train-step/bytes/shape=full",
     "neural/samba-forward/bytes/shape=full",
     "neural/mlp-train-step/gaussian/shape=full",
-    # 2026-11-30 (lane one-call-rows-1): the five *-decode lanes left the plan (bench_board_neural.PYTHON_LOOP_LANES:
-    # a per-token Python loop of step() calls is never a board row) and came back as one-call rows
-    # (bench_board_neural.ONE_CALL_DECODE: one decode(x) call for all L tokens)
+    # 2026-11-30 (lane one-call-rows-1): the five per-token *-decode lanes are deleted; the decode rows are one
+    # decode(x) call for all L tokens (bench_board_neural.DECODE_LANES), ours alone
     "neural/transformer-decode-n/gaussian/shape=full",
     "neural/mamba1-decode-n/gaussian/shape=full",
     "neural/mamba2-decode-n/gaussian/shape=full",
@@ -837,15 +836,14 @@ def _check_neural_ids(races):
     assert len(ids) == len(set(ids)), "a neural race is planned twice"
     assert not set(NEURAL_IDS) - set(ids), sorted(set(NEURAL_IDS) - set(ids))
     # a Python loop of tiny calls is never a board row (Andrew, 2026-11-30)
-    assert not {r["lane"] for r in races} & set(bb.NEURAL.PYTHON_LOOP_LANES)
+    assert not {r["lane"] for r in races} & {"transformer-decode", "mamba1-decode", "mamba2-decode", "mamba3-decode",
+                                                 "samba-decode"}
     assert {r["lane"] for r in races} <= set(bb.NEURAL.LANES), \
         sorted({r["lane"] for r in races} - set(bb.NEURAL.LANES))
 #: fit lanes with no MLX twin (bench_board_neural.PREDICT_LANES)
 NO_MLX_IDS = {i for i in NEURAL_IDS if "/sequential-predict/" in i}
-#: decode lanes with no torch carried-state twin race ours alone (bench_board_neural.DECODE_LANES
-#: minus DECODE_TORCH_TWIN); transformer-decode's twin is a per-token loop, never compiled
-# 2026-10-22 (lane measure-coverage): mamba1-decode and mamba2-decode race mamba_ssm's step (MAMBA_SSM_DECODE_LANES)
-NO_TWIN_DECODE = ("mamba3-decode", "samba-decode") + tuple(bb.NEURAL.ONE_CALL_DECODE)   # + the one-call rows: ours alone
+#: the decode rows race ours alone: every peer decodes one token per Python call (2026-11-30)
+NO_TWIN_DECODE = tuple(bb.NEURAL.DECODE_LANES)
 #: 2026-11-23 (lane nn-surface): the composed sequence-model fit lanes with no library opponent
 #: (bench_board_seqfit.LANES[lane]["no_opponent"])
 NO_OPPONENT_SEQ = tuple(l for l in bb.NEURAL.SEQ_FIT_LANES if l not in bb.NEURAL.SEQFIT.OPPONENT_LANES)
@@ -886,20 +884,18 @@ def test_plan_neural_fast_on_apple_only(vendor):
             want = [a for a in want if a.endswith("bf16")]
         if r["lane"] == "gemm-int8":
             want = ["torch-eager-int8", "torch-compile-int8"] if vendor == "nvidia" else []
-        if (r["lane"].startswith("mamba1-") or r["lane"] == "transformer-decode"
+        if (r["lane"].startswith("mamba1-")
                 or r["lane"].startswith("causal-lm-generate")):
             # the per-token reference scan / decode loop is not a compile target (NOT_PLANNED)
             want = [a for a in want if "-compile-" not in a]
         if r["lane"] in NO_TWIN_DECODE or r["lane"] in NO_OPPONENT_SEQ:
             want = []
-        if r["lane"] in ("mamba1-decode", "mamba2-decode"):
-            want = []          # the torch references have no carried-state step; mamba_ssm's step below
-        if r["lane"] in ("mamba1-forward", "mamba2-forward", "mamba3-forward", "mamba1-decode", "mamba2-decode"):
+        if r["lane"] in ("mamba1-forward", "mamba2-forward", "mamba3-forward"):
             # FAIRNESS FIX (2026-10-13 audit): mamba_ssm's fused kernels, the real Mamba opponent
             # (the torch references are planned and refused by name at race time)
             want = want + {"nvidia": ["mamba-ssm-fp32", "mamba-ssm-tf32"],
                            "amd": ["mamba-ssm-fp32"]}.get(vendor, [])
-        if r["lane"] in ("transformer-decode", "transformer-forward", "samba-forward", "lm-forward"):
+        if r["lane"] in ("transformer-forward", "samba-forward", "lm-forward"):
             # FAIRNESS FIX (2026-10-30, fbef079078): torch also races its CUDA-graph replay on these GPU
             # inference lanes (bench_board_neural.GRAPH_LANES); graph-tf32 only where TF32 exists
             want = want + ["torch-graph-fp32"] + (["torch-graph-tf32"] if vendor == "nvidia" else [])

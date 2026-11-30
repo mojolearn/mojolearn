@@ -1036,8 +1036,6 @@ def plan_races(vendor, modes, families=FAMILIES, lanes=None, datasets=DATASETS, 
                     continue                  # stored, and no module it uses changed: not measured again
                 if NEURAL.DEVICE_OF.get(lane) == "cpu":
                     continue                  # ours would run on the CPU: never raced, no mode
-                if lane in NEURAL.PYTHON_LOOP_LANES:
-                    continue                  # a Python loop of tiny calls is never a board row (Andrew, 2026-11-30)
                 if neural_shape in NEURAL.LM_ONLY_SHAPES and NEURAL.MODEL_OF.get(lane) != "lm":
                     continue                  # an LM-only shape (target): no dimensions for this model
                 # one race per lane: its own data, not taxi/Istella; IDENTICAL
