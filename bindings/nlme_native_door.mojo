@@ -9,9 +9,11 @@ the record columns become a typed `NlmeRequest` and `NlmeRecordInput`
 admission path (bindings/admitted_input_unpack.mojo `admit_f32`, float32,
 non-finite values passed through to the record checks).
 RUN (typed Mojo, GIL released): the column `C` the binding compiles
-(nlme/host_column.mojo or nlme/device_column.mojo), or with `device='cpu'` in
-the GPU binary its host column `H` (lane nlme-2: the same source as the CPU
-binding's column, chosen once per public call in UNPACK).
+(nlme/route_host.mojo or nlme/route_device.mojo), or with `device='cpu'` in
+the GPU binary its CPU route `H` (lane nlme-2, chosen once per public call in
+UNPACK; lane nlme-light-1: nlme/route_cpu.mojo, the host binaries' units, so
+the GPU binary compiles no host body). A route runs the base unit itself and
+the family's other units (nlme/unit_abi.mojo) by one native call.
 PACK: the fitted attributes and the per-record arrays (input order).
 
 THE FAMILY'S OWN DOOR. Operation codes 0..3 are this family's alone; no

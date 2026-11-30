@@ -3,9 +3,13 @@
 """The typed operations of the nonlinear mixed-effects family (lane nlme-1):
 fit, predict and simulate over one column's backend. The door
 (bindings/nlme_native_door.mojo) builds an `NlmeRequest` and the records from
-the Python arguments and calls a column (`NlmeColumn`): the host column
-(nlme/host_column.mojo, in `_mojolearn_nlme_host`) or the device column
-(nlme/device_column.mojo, in `_mojolearn_nlme`). Typed Mojo only."""
+the Python arguments and calls a column (`NlmeColumn`): in `_mojolearn_nlme_host`
+the host route (nlme/route_host.mojo), in `_mojolearn_nlme` the device route
+(nlme/route_device.mojo) or, for device='cpu', the CPU route (nlme/route_cpu.mojo);
+lane nlme-light-1: a route runs the base unit itself and the other units of
+nlme/unit_abi.mojo by one native call. The all-in-one columns
+(nlme/host_column.mojo, nlme/device_column.mojo) serve the native checks. Typed
+Mojo only."""
 from nlme.layout import MQ, METHOD_FO, DG_STRIDE
 from nlme.records import NlmeRecords
 from nlme.driver import (
