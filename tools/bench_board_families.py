@@ -893,6 +893,44 @@ _lane("stats-wilcoxon", "stats", "wilcoxon", gen_stats, lambda fn, X, P, p: fn(X
                        **_GPU), out=_stat_out, peer="scipy.stats.wilcoxon")
 
 
+def _q_ranksums(np, X, o, p):
+    g = min(200, X["a"].shape[1])
+    a, b = X["a"][:, :g], X["b"][:, :g]
+    n1, n2 = a.shape[0], b.shape[0]
+    r = rank_avg(np, np.concatenate([a, b], axis=0))
+    z = (r[:n1].sum(0) - n1 * (n1 + n2 + 1) / 2.0) / math.sqrt(n1 * n2 * (n1 + n2 + 1) / 12.0)
+    return rel_err(np, o["out.statistic"][:g], z)
+
+
+def _q_ttest_rel(np, X, o, p):
+    g = min(200, X["px"].shape[1])
+    d = X["px"][:, :g].astype(np.float64) - X["py"][:, :g].astype(np.float64)
+    return rel_err(np, o["out.statistic"][:g], d.mean(0) / (d.std(0, ddof=1) / math.sqrt(d.shape[0])))
+
+
+def _q_ttest_1samp(np, X, o, p):
+    g = min(200, X["px"].shape[1])
+    x = X["px"][:, :g].astype(np.float64) - p["popmean"]
+    return rel_err(np, o["out.statistic"][:g], x.mean(0) / (x.std(0, ddof=1) / math.sqrt(x.shape[0])))
+
+
+_lane("stats-ranksums", "stats", "ranksums", gen_stats, lambda fn, X, P, p: fn(X["a"], X["b"], **p), _q_ranksums,
+      "ranksums(type 0 cells, the rest; 2,000 genes, axis=0)",
+      "max relative error of z vs NumPy ranks (no tie correction, as SciPy; 200 genes)", _XP,
+      params=dict(alternative="two-sided", axis=0, nan_policy="propagate", **_GPU), out=_stat_out,
+      peer="scipy.stats.ranksums")
+_lane("stats-ttest-rel", "stats", "ttest_rel", gen_stats, lambda fn, X, P, p: fn(X["px"], X["py"], **p), _q_ttest_rel,
+      "ttest_rel(x, y paired 50,000 x 2,000, axis=0)", "max relative error of t vs the float64 NumPy paired t (200 features)",
+      _XP, params=dict(axis=0, nan_policy="propagate", alternative="two-sided", **_GPU), out=_stat_out,
+      peer="scipy.stats.ttest_rel")
+_lane("stats-ttest-1samp", "stats", "ttest_1samp", gen_stats,
+      lambda fn, X, P, p: fn(X["px"], p["popmean"], **{k: v for k, v in p.items() if k != "popmean"}), _q_ttest_1samp,
+      "ttest_1samp(x 50,000 x 2,000, popmean 0, axis=0)",
+      "max relative error of t vs the float64 NumPy one-sample t (200 features)", _XP,
+      params=dict(popmean=0.0, axis=0, nan_policy="propagate", alternative="two-sided", **_GPU), out=_stat_out,
+      peer="scipy.stats.ttest_1samp")
+
+
 # ---- scorecards (the cls block as a credit table) ----------------------------------------------------------------
 def _woe_tables(np, b):
     """splits (concatenated) + offsets, the woe and iv tables, n_bins of a woe_binning result (for the
@@ -947,10 +985,8 @@ def _prep_points(ml, np, X, p):
     P = _prep_binning(ml, np, X, p)
     woe = np.asarray(ml.woe_transform(X["X"], P["binning"], metric="woe", device="gpu"), dtype=np.float32)
     lr = ml.LogisticRegression(C=1.0, max_iter=200, tol=1e-6).fit(woe, X["y"])
-    pts = ml.scorecard_points(P["binning"], np.asarray(lr.coef_), np.asarray(lr.intercept_), scaling_method="pdo_odds",
-                              scaling_method_params={"pdo": 20.0, "odds": 50.0, "scorecard_points": 600.0},
-                              device="gpu")
-    P.update(points=pts, lr=lr, woe=woe)
+    pts = ml.scorecard_points(P["binning"], np.asarray(lr.coef_), np.asarray(lr.intercept_), device="gpu", **_PDO)
+    P.update(points=pts, lr=lr, woe=woe, coef=np.asarray(lr.coef_), intercept=np.asarray(lr.intercept_))
     return P
 
 
@@ -972,6 +1008,16 @@ _lane("scorecard-score", "prep", "scorecard_score", gen_scorecard,
       out=lambda np, r, X, P, p: dict(_woe_tables(np, P["binning"]), out=np.asarray(r)[:QUALITY_ROWS * 16],
                                       points=np.asarray(P["points"]["points"], dtype=np.float64)),
       block="cls", datasets=TAB, peer="optbinning.scorecard.Scorecard.score")
+_PDO = dict(scaling_method="pdo_odds", scaling_method_params={"pdo": 20.0, "odds": 50.0, "scorecard_points": 600.0},
+            intercept_based=False, reverse_scorecard=False, rounding=False)
+_lane("scorecard-points", "prep", "scorecard_points", gen_scorecard,
+      lambda fn, X, P, p: fn(P["binning"], P["coef"], P["intercept"], **p),
+      lambda np, X, o, p: finite_summary(np, o),
+      "scorecard_points(binning of 32 columns, the WoE logistic regression's coefficients, pdo_odds 20 / 50 / 600)",
+      "finite fraction of the points table", _XP, params=dict(_PDO, **_GPU), prep=_prep_points,
+      out=lambda np, r, X, P, p: flat(np, r), block="cls", datasets=TAB, peer="optbinning.scorecard.Scorecard")
+
+
 _lane("csi", "prep", "characteristic_stability_index", gen_scorecard, lambda fn, X, P, p: fn(X["X"], X["Xq"], **p),
       lambda np, X, o, p: finite_summary(np, o), "characteristic_stability_index(fit rows, held-out rows; 32 columns)",
       "finite fraction of the per-feature indexes", _XP, params=dict(bins=10, strategy="quantile", eps=1e-4, **_GPU),
@@ -1171,6 +1217,16 @@ _lane("fingerprint-minmax", "neighbors", "minmax_similarity", gen_fingerprints,
       out=lambda np, r, X, P, p: {"out": np.asarray(r)[:QUALITY_ROWS]}, peer="GAUCHE MinMax kernel")
 
 
+_lane("fingerprint-distances", "neighbors", "fingerprint_distances", gen_fingerprints,
+      lambda fn, X, P, p: fn(*P["xy"], **p),
+      lambda np, X, o, p: rel_err(np, o["out"], 1.0 - _tanimoto_ref(np, X["X"][:o["out"].shape[0]],
+                                                                    X["Y"][:o["out"].shape[1]])),
+      "fingerprint_distances(50,000 x 2,000 packed fingerprints, metric tanimoto)",
+      "max relative error vs float64 NumPy 1 - Tanimoto (first rows)", _XN, params=dict(metric="tanimoto", **_GPU),
+      prep=lambda ml, np, X, p: {"xy": _fp_sim_inputs(X, X["X"].shape[0] < FP_SIM_X)},
+      out=lambda np, r, X, P, p: {"out": np.asarray(r)[:QUALITY_ROWS]}, peer="chemfp / FPSim2")
+
+
 def _q_fp_knn(np, X, o, p):
     d = o.get("out.0")
     if d is None:
@@ -1230,11 +1286,65 @@ def _q_gp(np, X, o, p):
 
 
 for _k in ("TanimotoKernel", "MinMaxKernel"):
-    _lane("gp-" + _k.replace("Kernel", "").lower(), "kernel", "GaussianProcessRegressor", gen_fingerprints, _gp_call,
+    # ours: the estimator the lane calls, then the kernel it fits with (always exported with it, so the first name
+    # resolves; the second makes tools/measurement_coverage.py count the kernel as raced by this lane)
+    _lane("gp-" + _k.replace("Kernel", "").lower(), "kernel", ("GaussianProcessRegressor", _k), gen_fingerprints,
+          _gp_call,
           _q_gp, "GaussianProcessRegressor(%s + WhiteKernel, optimizer=None): fit 20,000 fingerprints, predict 5,000"
           % _k, "held-out R2 of the predicted property", "_mojolearn_gp",
           params=dict(kernel=_k, noise_level=0.01, alpha=1e-6), prep=_gp_prep,
           out=lambda np, r, X, P, p: {"out": np.asarray(r)}, peer="GAUCHE (gpytorch) %s GP" % _k)
+
+
+# ---- radius-neighbor estimators (the radius-neighbors lane's search with a vote / a mean on top) ------------------
+def gen_radius(np, D, small):
+    """Every k-th fit row down to 200,000 and held-out row down to 20,000 (the radius-neighbors lane's sizes), and
+    the radius: the 0.1% quantile of the pairwise distances of 1,000 fit rows (about 200 neighbours a query), the
+    radius-neighbors lane's rule."""
+    X, Xq = np.asarray(D["X"]), np.asarray(D["Xq"])
+    sx, sq = max(1, X.shape[0] // 200_000), max(1, Xq.shape[0] // 20_000)
+    Xs, Xqs = X[::sx][:200_000], Xq[::sq][:20_000]
+    S = Xs[np.linspace(0, Xs.shape[0] - 1, min(1_000, Xs.shape[0])).astype(np.int64)].astype(np.float64)
+    d = np.sqrt(np.maximum((S ** 2).sum(1)[:, None] + (S ** 2).sum(1)[None] - 2.0 * S @ S.T, 0.0))
+    r = float(np.quantile(d[np.triu_indices(S.shape[0], 1)], 0.001))
+    return {"X": np.ascontiguousarray(Xs, dtype=np.float32), "y": np.asarray(D["y"])[::sx][:200_000],
+            "Xq": np.ascontiguousarray(Xqs, dtype=np.float32), "yq": np.asarray(D["yq"])[::sq][:20_000],
+            "radius": np.array([max(r, 1e-6)])}
+
+
+def _radius_call(fn, X, P, p):
+    est = fn(radius=float(X["radius"][0]), **p)
+    est.fit(X["X"], X["y"])
+    return est.predict(X["Xq"])
+
+
+def _q_radius_clf(np, X, o, p):
+    pr = o.get("out")
+    return {"accuracy": float((pr.reshape(-1) == X["yq"][:pr.size]).mean())} if pr is not None else finite_summary(np, o)
+
+
+def _q_radius_reg(np, X, o, p):
+    pr = o.get("out")
+    if pr is None:
+        return finite_summary(np, o)
+    pr = pr.reshape(-1).astype(np.float64)
+    y = X["yq"][:pr.size].astype(np.float64)
+    ok = np.isfinite(pr)
+    return {"r2": float(1.0 - ((pr[ok] - y[ok]) ** 2).sum() / ((y[ok] - y[ok].mean()) ** 2).sum()),
+            "predicted_fraction": float(ok.mean())}
+
+
+_RN = dict(weights="uniform", algorithm="auto", leaf_size=30, p=2, metric="minkowski", **_GPU)
+_lane("radius-neighbors-clf", "neighbors", "RadiusNeighborsClassifier", gen_radius, _radius_call, _q_radius_clf,
+      "RadiusNeighborsClassifier(radius = 0.1% distance quantile).fit(200,000 cls rows).predict(20,000 held-out)",
+      "held-out accuracy", "_mojolearn", params=dict(_RN, outlier_label="most_frequent"),
+      out=lambda np, r, X, P, p: {"out": np.asarray(r)}, block="cls", datasets=TAB,
+      peer="sklearn.neighbors.RadiusNeighborsClassifier / cuML")
+_lane("radius-neighbors-reg", "neighbors", "RadiusNeighborsRegressor", gen_radius, _radius_call, _q_radius_reg,
+      "RadiusNeighborsRegressor(radius = 0.1% distance quantile).fit(200,000 reg rows).predict(20,000 held-out)",
+      "held-out R2 over the queries with neighbours; the fraction with neighbours", "_mojolearn",
+      params=dict(_RN), out=lambda np, r, X, P, p: {"out": np.asarray(r)}, block="reg", datasets=TAB,
+      peer="sklearn.neighbors.RadiusNeighborsRegressor")
 
 
 # ---- ANN graph builders and the diffusion map --------------------------------------------------------------------
