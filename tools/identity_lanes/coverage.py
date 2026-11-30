@@ -228,6 +228,11 @@ def _(ml, X, yc, yr, Xh=None):
 # ---------------------------------------------------------------- import_model on an ONNX file
 
 def _coverage_varint(v):
+    # A negative value is protobuf's int64 form, its 64-bit two's complement (ten bytes). Without the mask a
+    # negative v never reaches 0 under `>>= 7` (-1 >> 7 is -1) and the loop appended bytes until memory ran out:
+    # lane sequence-onnx-import-ops (TopK axis=-1) stalled at 19 GB RSS in the L40S smoke of 1a2b017793.
+    if v < 0:
+        v &= (1 << 64) - 1
     out = bytearray()
     while True:
         b = v & 0x7F
