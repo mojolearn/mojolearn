@@ -422,7 +422,8 @@ _connect_explainers()
 # each argument tuple mirrors the __init__ body of its class above.
 from ._mode import _connect_native_init  # noqa: E402
 _connect_native_init(TreeExplainer, _TREES, _OP.trees_explainer_init,
-                     ("model", "data", "feature_perturbation", "model_output", "numeric_mode", "device"), _TREES_CONTEXT)
+                     ("model", "data", "feature_perturbation", "model_output", "numeric_mode", "device",
+                      "feature_names", "approximate", "link", "linearize_link"), _TREES_CONTEXT)
 _connect_native_init(KernelExplainer, _TREES, _OP.trees_agnostic_kernel_init,
                      ("model", "data", "random_state", "link", "numeric_mode", "device"), _TREES_CONTEXT)
 _connect_native_init(PermutationExplainer, _TREES, _OP.trees_agnostic_permutation_init,
