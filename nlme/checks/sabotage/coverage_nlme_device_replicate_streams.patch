@@ -1,13 +1,13 @@
 diff --git a/nlme/device_backend.mojo b/nlme/device_backend.mojo
-index bcbf0f69ba..339ecdcd28 100644
+index a0e16e1992..8c459f5039 100644
 --- a/nlme/device_backend.mojo
 +++ b/nlme/device_backend.mojo
-@@ -114,7 +114,7 @@ def nlme_simulate_kernel[K: Int](
+@@ -145,7 +145,7 @@ def nlme_simulate_kernel[K: Int](
      var s = spec_read[K](sp, fs)
      var seed = (UInt64(seed_hi) << 32) | UInt64(seed_lo)
      var ep = eta + t * MQ if r == 0 else eta_more + (u - ns) * MQ
 -    nlme_subject_simulate(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), seed, t, r, ns,
 +    nlme_subject_simulate(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), seed, t, r * 2, ns,  # SABOTAGE nlme-replicates-gpu (lane nlme-sim-1): replicates 1.. read another replicate's streams
-                           ep, sim + r * Int(n_rec))
+                           ep, sim + r * Int(n_rec), nlme_thread_arena[K](arena, Int(cap), u))
  
  

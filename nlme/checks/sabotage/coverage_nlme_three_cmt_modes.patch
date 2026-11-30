@@ -1,13 +1,13 @@
 diff --git a/nlme/pk.mojo b/nlme/pk.mojo
-index ea957f4124..8b614bd56d 100644
+index 79f36b9581..dc13fbc06b 100644
 --- a/nlme/pk.mojo
 +++ b/nlme/pk.mojo
-@@ -239,7 +239,7 @@ def _three_cmt_modes[K: Int, T: Int, //, S: Bool](mut m: ModesN[K, T], o: Int, d
+@@ -261,7 +261,7 @@ def _three_cmt_modes_k[K: Int, T: Int, //, S: Bool](pa: JetWords, pl: JetWords,
          if oral:
              # the depot response's disposition mode: A_i KA / (KA - l_i)
-             ai = jdiv[S](jmul[S](ai, ka), jsub[S](ka, lam[i]))
--        m.a[i] = ai
-+        m.a[i] = jscale[S](ai, Float32(1.0001))  # SABOTAGE (coverage-nlme-three_cmt_modes): every disposition coefficient 1e-4 high
-         m.l[i] = lam[i]
-     m.n = 3
+             ai = jdiv[S](jmul[S](ai, ka, ar), jsub[S](ka, li, ar), ar)
+-        _mode_put[K, T](pa, i, ai, st)
++        _mode_put[K, T](pa, i, jscale[S](ai, Float32(1.0001), ar), st)  # SABOTAGE (coverage-nlme-three_cmt_modes): every disposition coefficient 1e-4 high
      if oral:
+         # KA (k21 - KA)(k31 - KA) / (V1 prod_i (l_i - KA))
+         var den = v1

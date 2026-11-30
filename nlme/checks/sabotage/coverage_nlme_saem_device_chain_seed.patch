@@ -1,14 +1,14 @@
 diff --git a/nlme/saem_device.mojo b/nlme/saem_device.mojo
-index 56d21ceb79..f69c78864b 100644
+index 72a42fa44b..203998778a 100644
 --- a/nlme/saem_device.mojo
 +++ b/nlme/saem_device.mojo
-@@ -65,7 +65,8 @@ def saem_mcmc_kernel[K: Int](
+@@ -67,7 +67,8 @@ def saem_mcmc_kernel[K: Int](
          return
      var sidx = u % Int(n_sub)
      saem_subject_mcmc(spec_read[K](sp, fs), saem_spec_read(sw), spar, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
 -                      cov + sidx * Int(ncov), _seed(seed_lo, seed_hi), Int(it), u, z + u * MQ, ue + u * MQ,
 +                      # SABOTAGE (coverage-nlme-saem_device_chain_seed): every unit draws from the next unit's streams
 +                      cov + sidx * Int(ncov), _seed(seed_lo, seed_hi), Int(it), u + 1, z + u * MQ, ue + u * MQ,
-                       st + u * SA_STRIDE)
+                       st + u * SA_STRIDE, nlme_thread_arena[K](arena, Int(cap), u))
  
  
