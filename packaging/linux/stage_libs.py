@@ -131,7 +131,7 @@ DRIVER_PREFIXES = (
 # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
 # registration mojolearn_torch.so, its RUNPATH into installed Torch and its DT_NEEDED rule
 # (adapter_torch_errors, FRAMEWORK_PREFIXES) went with it; code recoverable at 1c4c1c3b4b.
-# Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 ADAPTER_DIR = "_adapters"
 ADAPTER_NATIVE = "libmojolearn_adapter.so"
 ADAPTER_RUNPATHS = {

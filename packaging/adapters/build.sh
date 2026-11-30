@@ -20,7 +20,7 @@
 # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the C++20
 # compile of the Torch registration (mojolearn_torch.so) against the fetched, pinned Torch wheel (fetch_torch.py;
 # 6.2 GB on the hip leg) went with it; code recoverable at 1c4c1c3b4b.
-# Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 # Guard: the registration must not come back (checked below, before anything builds).
 #
 # Build glue only. The caller bounds the time (build_sets.sh: with_binding_timeout).

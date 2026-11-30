@@ -11,7 +11,7 @@ and ``native_library_path`` were removed. Train a model with
 # TOMBSTONE: torch.ops.mojolearn.train (removed API: the registered PyTorch operator, its C++ registration
 # mojolearn_torch.so and this module's ops / library_path / native_library_path) deleted 2026-11-30 by lane
 # torch-op-retire-1 (Andrew, 2026-11-30); code recoverable at 1c4c1c3b4b.
-# Restore: git apply ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md
+# Restore: git apply experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md
 # "torch.ops.mojolearn.train").
 # Importing the module refuses with the replacement, so an old `from mojolearn.adapters import torch` fails by name
 # instead of with an AttributeError later. MAX keeps its own adapter (mojolearn.adapters.max).

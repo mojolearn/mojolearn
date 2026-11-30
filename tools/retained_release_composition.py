@@ -56,7 +56,7 @@ def adapter_inputs(root):
             todo.extend(found)
     # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the C++
     # registration (adapters/torch) and fetch_torch.py left the adapter inputs; code recoverable at 1c4c1c3b4b.
-    # Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+    # Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
     seen.update(root / name for name in ('packaging/adapters/build.sh',
                                         'packaging/adapters/manifest.py', 'packaging/adapters/pins.json'))
     return {p.relative_to(root).as_posix(): hc.file_sha(p) for p in sorted(seen)}

@@ -24347,8 +24347,8 @@ Arm decided by the targeted A/B of wheel 0.8.67.dev0+0becfc8f6b33 on the NVIDIA 
   `libmojolearn_adapter.so` and its build) is decided separately; `tools/check_training_adapter_abi.py`,
   `tools/native_training_fixtures.py` and `tools/check_native_adapter_faults.py` stay because MAX uses them.
 - Last sha with it: `1c4c1c3b4b` (main). Deleted on lane/torch-op-retire-1 (2026-11-30); recoverable at `1c4c1c3b4b`.
-  Patch: `experiments/removed/torch_ops_mojolearn_train.patch` (out of the repo since 2026-11-25:
-  `~/mojolearn-evidence/experiments-removed/`), the reverse diff of the product, packaging and tool files (tests
+  Patch: `experiments/removed/torch_ops_mojolearn_train.patch` (in the repo, AGENTS.md "Deleting an experiment";
+  pinned in experiments/tombstones/removed_patches.tsv, copy in `~/mojolearn-evidence/experiments-removed/`), the reverse diff of the product, packaging and tool files (tests
   excluded).
 - Refusal and guards: `mojolearn.adapters.torch` raises an `ImportError` naming the replacement;
   `packaging/adapters/build.sh` refuses to build when `adapters/torch` or `TORCH_LIBRARY(mojolearn` returns;

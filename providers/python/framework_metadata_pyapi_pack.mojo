@@ -21,7 +21,7 @@ comptime FRAMEWORK_MANIFEST_LIMIT = 1048576
 # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: `_framework_series`
 # and the "series" operation read the Torch minor series for the C++ registration's ABI check, the only caller;
 # code recoverable at 1c4c1c3b4b.
-# Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 
 
 def _directory(context: PythonObject) raises -> PythonObject:

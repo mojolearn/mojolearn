@@ -28,7 +28,7 @@ Build and packaging glue only (stdlib); it never runs in the library.
 """
 # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the
 # mojolearn_torch.so role, the Torch build record and fetch_torch.py went with the registration; code
-# recoverable at 1c4c1c3b4b. Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch.
+# recoverable at 1c4c1c3b4b. Restore: experiments/removed/torch_ops_mojolearn_train.patch.
 import argparse
 import hashlib
 import json

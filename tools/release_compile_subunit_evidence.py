@@ -70,7 +70,7 @@ PTX_ARCH = "sm_80"
 ADAPTER_FILES = {"native": "libmojolearn_adapter.so", "max": "mojolearn_ops.mojoc"}
 # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
 # registration's coverage ID (torch-registration), file, invocation and pinned-wheel check (_check_torch) went with
-# it; code recoverable at 1c4c1c3b4b. Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch.
+# it; code recoverable at 1c4c1c3b4b. Restore: experiments/removed/torch_ops_mojolearn_train.patch.
 ADAPTER_SCHEMA = "mojolearn.adapters.v1"
 PORTABLE_MATH = "packaging/portable_math"
 HEX40 = re.compile(r"[0-9a-f]{40}")

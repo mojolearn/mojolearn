@@ -311,7 +311,7 @@ def adapter_commands(capture, build, vendor='hip', arch='gfx942'):
                                         '-o', out + '/mojolearn_ops.mojoc'], 'MAX adapter command differs')
     # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
     # registration's C++ command, its pinned-wheel readback and RUNPATH checks went with it; code recoverable at
-    # 1c4c1c3b4b. Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+    # 1c4c1c3b4b. Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
     require('torch' not in build['commands'], 'a Torch registration command is recorded: it was removed')
 
 

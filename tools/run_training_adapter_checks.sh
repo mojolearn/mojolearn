@@ -2,7 +2,7 @@
 # External qualification controller for an owned rented GPU; never product code.
 # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the Torch
 # registration build, training, host-staging and fault phases went with it; run_torch is the torch phase now.
-# Code recoverable at 1c4c1c3b4b. Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch.
+# Code recoverable at 1c4c1c3b4b. Restore: experiments/removed/torch_ops_mojolearn_train.patch.
 set -euo pipefail
 out=${1:?absolute retained result directory}
 python=${2:?test venv python}

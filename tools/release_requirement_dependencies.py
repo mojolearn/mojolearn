@@ -165,7 +165,7 @@ def _worker_snapshot(root, request):
                     todo += [str(p.relative_to(root)) for p in resolved]
         # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the C++
         # registration's sources (adapters/torch, its includes) and fetch_torch.py are no adapter build input any
-        # more; code recoverable at 1c4c1c3b4b. Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch.
+        # more; code recoverable at 1c4c1c3b4b. Restore: experiments/removed/torch_ops_mojolearn_train.patch.
         paths.update(["packaging/adapters/build.sh", "packaging/adapters/manifest.py", "packaging/adapters/pins.json"])
         hashes = {p: _file_hash(root, p) for p in sorted(paths)}
         missing += ["missing adapter build input: " + p for p, value in hashes.items() if value is None]

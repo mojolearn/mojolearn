@@ -18,7 +18,7 @@ DIRECTORY = "_adapters"
 MANIFEST = "adapters.json"
 # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1; the "torch" role
 # (mojolearn_torch.so) and series() went with it; code recoverable at 1c4c1c3b4b.
-# Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 FILES = {"native": "libmojolearn_adapter.so", "max": "mojolearn_ops.mojoc"}
 
 _CACHE = {}

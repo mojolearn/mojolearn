@@ -333,7 +333,7 @@ def adapter_role_inputs(root, role):
     root = Path(root).resolve()
     # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1: the "torch"
     # role (adapters/torch/registration.cpp, fetch_torch.py) went with it; code recoverable at 1c4c1c3b4b.
-    # Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+    # Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
     if role == "max":
         todo = list((root / "adapters/max_ops").rglob("*.mojo"))
     else:

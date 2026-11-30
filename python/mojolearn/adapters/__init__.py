@@ -8,7 +8,7 @@
 # the release gate).
 # TOMBSTONE: torch.ops.mojolearn.train (removed API) deleted 2026-11-30 by lane torch-op-retire-1; mojolearn.adapters.torch
 # is now an ImportError naming the replacement; code recoverable at 1c4c1c3b4b.
-# Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
+# Restore: experiments/removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 """Optional framework and data-format adapters.
 
 ``mojolearn.import_model(path).run_torch`` executes an exported graph with
