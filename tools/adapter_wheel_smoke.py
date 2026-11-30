@@ -24,6 +24,12 @@ checkers against the INSTALLED package, never this tree's:
                      front-end (mojolearn.adapters.medimage, pure Python glue over the readers, UNet and
                      the operations): NIfTI and DICOM read, fit, predict and write back with the source's
                      geometry. Recorded under `frontends`, not `frameworks`: it ships no compiled adapter file.
+    max              tools/check_max_adapter.py (when max imports): the MAX format converter
+                     (mojolearn.adapters.max, to_array / to_buffer): a host Buffer in with no copy, a fit and predict
+                     with the bytes of the same fit on NumPy, the result out as a Buffer over its memory, the device
+                     round trip when MAX sees an accelerator, and the refusals. Under `frontends`. MAX has no extra:
+                     --install max installs the toolchain pin (pixi.toml `max = "==X"`, MAX_REQUIREMENT). Where MAX is
+                     not installed the phase is SKIPPED by name (`skipped` in the report and the summary line).
 
 The registered operator torch.ops.mojolearn.train (torch-training phase) and the MAX operations
 mojolearn_train / _resume (max-training phase, the shipped _adapters/ files) were removed on 2026-11-30
@@ -74,9 +80,10 @@ def version(name):
     except md.PackageNotFoundError:
         return None
 for dist in ("mojolearn", "mojolearn-core", "mojolearn-nvidia", "mojolearn-amd", "torch", "numpy", "anndata",
-             "mudata", "nibabel", "pydicom"):
+             "mudata", "nibabel", "pydicom", "max"):
     out[dist] = version(dist)
 out["torch_importable"] = iu.find_spec("torch") is not None
+out["max_importable"] = iu.find_spec("max") is not None and iu.find_spec("max.driver") is not None
 out["anndata_importable"] = iu.find_spec("anndata") is not None
 out["mudata_importable"] = iu.find_spec("mudata") is not None
 out["medimage_importable"] = iu.find_spec("nibabel") is not None and iu.find_spec("pydicom") is not None
@@ -152,6 +159,16 @@ def _requirement_key(text):
     return re.sub(r"[-_.]+", "-", name).lower(), frozenset(p.replace(" ", "") for p in spec.split(",") if p.strip())
 
 
+def max_requirement(pixi=HERE.parent / "pixi.toml"):
+    """`max==<pin>`: the MAX of the build toolchain (pixi.toml [dependencies] `max = "==X"`). MAX has no extra on the
+    wheel (the converter needs only `pip install max`); the smoke installs the toolchain's own MAX so the MAX runtime
+    in the process is the one the wheel was built with. Raises ValueError when pixi.toml names none."""
+    m = re.search(r'^max\s*=\s*"(==[^"]+)"', pixi.read_text(), re.M) if pixi.is_file() else None
+    if not m:
+        raise ValueError(f"{pixi} names no `max = \"==X\"` pin; --install max needs it")
+    return "max" + m.group(1)
+
+
 def install_commands(python, wanted, extras, test_deps=None, torch_index=None):
     """The pip commands that install what `pip install "mojolearn[<extra>]"` installs: the installed wheel's
     own extra (EXTRAS, the probe's `extras`), plus TEST_DEPS[extra] (test-only packages such as torchvision) in
@@ -171,6 +188,9 @@ def install_commands(python, wanted, extras, test_deps=None, torch_index=None):
             # the backend's own index (PyTorch's ROCm wheels); dependencies still from PyPI
             cmd += ["--index-url", torch_index, "--extra-index-url", "https://pypi.org/simple"]
         cmds["install-" + w] = cmd
+    if "max" in wanted:   # no extra: the toolchain's MAX (max_requirement)
+        cmds["install-max"] = [python, "-m", "pip", "install", "--disable-pip-version-check", max_requirement(),
+                               *test_deps.get("max", ())]
     return cmds
 
 
@@ -180,9 +200,10 @@ def main(argv=None):
     ap.add_argument("--out", required=True, type=pathlib.Path)
     ap.add_argument("--device", default="mps" if sys.platform == "darwin" else "cuda:0")
     ap.add_argument("--install", default="",
-                    help="comma list of torch,anndata,medimage to pip-install first (anndata installs mudata too)")
+                    help="comma list of torch,anndata,medimage,max to pip-install first (anndata installs mudata too; "
+                         "max installs the toolchain's MAX pin)")
     ap.add_argument("--require", default="",
-                    help="comma list of torch,anndata,mudata,medimage that must be present and run")
+                    help="comma list of torch,anndata,mudata,medimage,max that must be present and run")
     ap.add_argument("--seconds", type=int, default=PHASE_SECONDS, help="bound per compile/training phase")
     ap.add_argument("--install-seconds", type=int, default=INSTALL_SECONDS, help="bound per install phase")
     ap.add_argument("--torch-index", default=None,
@@ -191,15 +212,15 @@ def main(argv=None):
     words = lambda s: [w for w in s.split(",") if w]  # glue: parse the comma lists
     install, require = words(a.install), words(a.require)
     for w in install:
-        if w not in ("torch", "anndata", "medimage"):
+        if w not in ("torch", "anndata", "medimage", "max"):
             ap.error(f"unknown framework {w!r}")
     for w in require:
-        if w not in ("torch", "anndata", "mudata", "medimage"):
+        if w not in ("torch", "anndata", "mudata", "medimage", "max"):
             ap.error(f"unknown framework {w!r}")
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     report = dict(schema=SCHEMA, python=a.python, device=a.device, phases={}, problems=[], frameworks={},
-                  frontends={})
+                  frontends={}, skipped={})
     facts = probe(a.python, out)
     report["installed"] = facts
     if facts.get("probe_error"):
@@ -252,8 +273,18 @@ def main(argv=None):
             report["frontends"]["medimage"] = "ran" if r["exit"] == 0 else "failed"
             if r["exit"] != 0:
                 report["problems"].append(f"medical image front-end check failed (exit {r['exit']}, {r['log']})")
+        if not facts.get("max_importable"):
+            # visible by name: the MAX converter's phase did not run because MAX is not in this venv (not a pass)
+            report["frontends"]["max"] = "absent"
+            report["skipped"]["max"] = "SKIPPED: MAX is not installed in this venv (--install max installs it)"
+        else:
+            r = run("max", [a.python, HERE / "check_max_adapter.py", "--out", out / "max"], out, a.seconds)
+            report["phases"]["max"] = r
+            report["frontends"]["max"] = "ran" if r["exit"] == 0 else "failed"
+            if r["exit"] != 0:
+                report["problems"].append(f"MAX converter check failed (exit {r['exit']}, {r['log']})")
         for w in require:
-            state = report["frontends" if w in ("anndata", "mudata", "medimage") else "frameworks"].get(w)
+            state = report["frontends" if w in ("anndata", "mudata", "medimage", "max") else "frameworks"].get(w)
             if state != "ran":
                 report["problems"].append(f"--require {w}: {state}")
     ran = [w for w, state in {**report["frameworks"], **report["frontends"]}.items() if state == "ran"]
@@ -261,6 +292,7 @@ def main(argv=None):
     (out / "adapter-smoke.json").write_text(json.dumps(report, indent=2, sort_keys=True, default=str) + "\n")
     print(f"adapter smoke: {report['status']} frameworks={report['frameworks']} frontends={report['frontends']} "
           f"phases={ {n: p['exit'] for n, p in report['phases'].items()} }"
+          + "".join(f" {n}: {why}" for n, why in report["skipped"].items())
           + ("" if not report["problems"] else " problems: " + "; ".join(report["problems"])))
     return 1 if report["status"] == "FAILED" else 0
 
