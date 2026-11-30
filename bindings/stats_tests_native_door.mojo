@@ -895,7 +895,14 @@ def stats_multipletests(args: PythonObject, context: PythonObject) raises -> Pyt
         raise Error("ValueError: multipletests: method not recognized")
     var is_sorted = _flag(args[6], "is_sorted", who, b)
     var returnsorted = _flag(args[7], "returnsorted", who, b)
-    var ps = _f64_in(args[2], "pvals", context)
+    # smoke2-pharm, 2026-11-30: an empty list or tuple is the documented empty input (statsmodels :194-202: empty
+    # results, NaN corrected alphas); the sequence admission refuses an empty sequence, so it is taken here as m = 0
+    var empty_seq = (py_type(args[2]) is b.list or py_type(args[2]) is b.tuple) and Int(py=py_call(b.len, args[2])) == 0
+    var ps: _F64In
+    if empty_seq:
+        ps = _F64In(PythonObject(None), 0, 0, Python.tuple(0))
+    else:
+        ps = _f64_in(args[2], "pvals", context)
     if ps.shape is not None and Int(py=py_call(b.len, ps.shape)) > 1:
         raise Error("ValueError: multipletests: `pvals` must be 1-D")
     var m = ps.n
@@ -928,7 +935,7 @@ def stats_multipletests(args: PythonObject, context: PythonObject) raises -> Pyt
 
     host_parallelize(gather, chunks)
     var srt: List[Float64]
-    if is_sorted:
+    if is_sorted or m == 0:
         srt = vals.copy()
     else:
         srt = List[Float64](length=m, fill=0.0)
