@@ -26,7 +26,9 @@ from bindings.classical_warnings_unpack import classical_warn_column
 from bindings.classifier_public_lifecycle_door import _public_labels
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.native_array_view_pack import native_array_ndarray_view
-from core.p3nc_scan import p3nc_widen_f32_f64, P3NC_REAL_OK, P3NC_REAL_NONFINITE, P3NC_REAL_CONTINUOUS
+from core.cast_in import CAST_KIND_FLOAT
+from neighbors.fp_run import fp_knn_metric_code
+from core.p3nc_scan importp3nc_widen_f32_f64, P3NC_REAL_OK, P3NC_REAL_NONFINITE, P3NC_REAL_CONTINUOUS
 from bindings.p3nc_label_lists_unpack import p3nc_float_list_verdict
 from bindings.family_common_unpack import FAMILY_F32P, FAMILY_F64P
 from bindings.family_common_pack import family_array
@@ -151,6 +153,18 @@ def _target(source: PythonObject, rows: Int, name: String, classifier: Bool, req
         return flat
     return source
 
+def _knn_fp_words(fields: PythonObject, fitting: Bool) raises -> Bool:
+    """True when a k-NN call reads fingerprint rows: a fit whose `metric` is
+    a fingerprint metric name, a query of a fingerprint fit (`_fp_index`,
+    bindings/neighbors_fp_knn_door.mojo)."""
+    if not fitting:
+        return py_get(fields, "_fp_index", PythonObject(None)) is not None
+    var metric = py_get(fields, "metric", PythonObject(None))
+    if py_type(metric) is not native_loaded_module("builtins").str:
+        return False
+    return fp_knn_metric_code(String(metric).lower()) >= 0
+
+
 def neighbors_public_begin(model: PythonObject, operation: String, args: PythonObject,
                            context: PythonObject) raises -> NeighborPublicCall:
     classical_connect_numpy(context)
@@ -264,7 +278,14 @@ def neighbors_public_begin(model: PythonObject, operation: String, args: PythonO
                 and (operation.startswith("family_xn_knn_") or operation == "family_xn_loc_nc_fit" or imputer)
                 and snapshot.f32_c() and not snapshot.copied):
             borrow = True
-        py_setitem(values, PythonObject(first), pin.keep if borrow else admit_family_owned(snapshot, pin, context))
+        # smoke-fix-pharm (2026-11-30): a k-NN estimator on a fingerprint metric reads the caller's integer words
+        # or boolean rows itself (bindings/fingerprint_input_unpack.mojo); handing it this float32 cast refused
+        # every packed fit ("got an array of kind 'f'", L40S smoke of 1a2b017793). Asked only where X was cast
+        # from integers or booleans: a float X (every older metric's usual input) tests two words of the snapshot.
+        var fp_words = (snapshot.copied and snapshot.source.kind != CAST_KIND_FLOAT
+                        and operation.startswith("family_xn_knn_") and _knn_fp_words(fields, fitting))
+        if not fp_words:
+            py_setitem(values, PythonObject(first), pin.keep if borrow else admit_family_owned(snapshot, pin, context))
     elif not fitting and host_sparse_format(source).byte_length() == 0:
         # Perf (perf2-neighbors): a dense KDE query (score_samples/score) only
         # reads X and never reports `input_copied_`, so it takes this float32

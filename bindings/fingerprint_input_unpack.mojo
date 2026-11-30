@@ -109,6 +109,9 @@ def fp_input(source: PythonObject, metric: Int, caller: String, name: String,
         var rn = raw.shape[0]
         var rb = raw.shape[1]
         fp_shape_check(caller, rn, rb, name)
+        # the caller's own column count (words), as every other dtype reports it (n_features_in_, the query
+        # width check of the k-NN lifecycle); the width below stays in bytes
+        raw.shape[1] = rb // item
         return FpInput(raw^, rn, rb, typestr)
     var words = admit_typed(view, typestr, 2, name, context)
     var n = words.shape[0]
