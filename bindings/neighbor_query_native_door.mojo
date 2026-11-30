@@ -10,6 +10,7 @@ from bindings.admitted_family_door import admit_family_meta
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put, prepared_drop, prepared_key_add, prepared_key_same
 from bindings.native_error_class import error_without_class
+from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_exception
 from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
 from bindings.native_buffer_owner_pack import native_buffer_view
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
@@ -811,6 +812,16 @@ def neighbor_query_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> Py
         # malformed IVF-index public test exercises this boundary).
         if String(error) == PYTHON_ERROR_PENDING:
             return optimizer_python_error(error^)
+        if String(error).startswith("NotFittedError:"):
+            # smoke2-pharm, 2026-11-30: the radius estimators' unfitted predict (bindings/radius_estimators_door.mojo)
+            # is scikit-learn's NotFittedError, the context's active class (args[3]), as the nlme door raises it;
+            # without that class it stays the ValueError it was
+            try:
+                ref cpy = Python().cpython()
+                var cls = causal_borrowed_item(cpy.PyTuple_GetItem(args_ptr, 3), "active_not_fitted_class")
+                return causal_set_exception(error_without_class(error, "NotFittedError"), cls)
+            except:
+                return raise_python_exception(error_without_class(error, "NotFittedError"), ExceptionType.ValueError)
         if String(error).startswith("TypeError:"):
             return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
         if String(error).startswith("RuntimeError:"):
