@@ -58,9 +58,11 @@ def _(ml, X, yc, yr, Xh=None):
     F = _scorecard_x(X, 600, 4, "fn-select-iv:x")
     y = _functions_classes(X, 600, 2, "fn-select-iv:y")
     b = ml.woe_binning(F, y)
-    return dict(all=_functions_d(ml.select_features_by_iv(b, min_iv=0.0)),
-                bounded=_functions_d(ml.select_features_by_iv(b, min_iv=0.01, max_iv=5.0)),
-                top=_functions_d(ml.select_features_by_iv(b, min_iv=0.0, top=2)))
+    # The answer is a fit record (`_fit`), as every lane returns: a bare dict reached the
+    # harness's probe (`fit.probe`) and failed there (lane smoke-fix-attrs).
+    return _fit(dict(all=_functions_d(ml.select_features_by_iv(b, min_iv=0.0)),
+                     bounded=_functions_d(ml.select_features_by_iv(b, min_iv=0.01, max_iv=5.0)),
+                     top=_functions_d(ml.select_features_by_iv(b, min_iv=0.0, top=2))))
 
 
 @lane("fn-scorecard-points")

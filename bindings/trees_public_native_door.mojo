@@ -25,7 +25,7 @@ from bindings.trees_public_mixin_score_unpack import gbdt_adapter_score
 from bindings.trees_explainer_native_door import trees_explainer_operation
 from bindings.trees_public_gbdt_fit_door import (
     gbdt_fit, catboost_auto_learning_rate_op, gbdt_inspect, gbdt_initialize, adapter_classifier_fit,
-    adapter_regressor_fit, gbdt_ordered_construct, gbdt_feature_freq_construct,
+    adapter_regressor_fit, gbdt_ordered_construct, gbdt_feature_freq_construct, adapter_numeric_mode_used,
 )
 from bindings.trees_public_gbdt_door import (
     gbdt_predict, gbdt_predict_classes, gbdt_tree_metadata_op, ordered_rmse_fit,
@@ -196,6 +196,12 @@ def _trees_prefixed(model: PythonObject, operation: String, args: PythonObject,
         # `vendor_used()` of an estimator that takes `device=`: asked of the
         # table set its operations run on (never on a fit or predict path).
         return trees_route_vendor(context)
+    if operation == "trees_gbdt_adapter_numeric_mode_used":
+        # `numeric_mode_used()` of a GBDT adapter (lane smoke-fix-attrs): the
+        # tier of the gbdt image of its run context. A name outside the
+        # operation table, as the vendor read-back: no table operation pays
+        # this compare.
+        return adapter_numeric_mode_used(model, context)
     if operation.startswith("trees_public_iforest_"):
         return iforest_public_operation(model, operation, args, context)
     if operation.startswith("trees_public_forest_"):

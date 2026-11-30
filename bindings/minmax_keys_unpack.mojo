@@ -20,6 +20,8 @@ comptime MINMAX_OPN_TRANSFORM = 7
 comptime MINMAX_OPN_SAVE = 8
 comptime MINMAX_OPN_LOAD = 9
 comptime MINMAX_OPN_VENDOR_USED = 10
+# `numeric_mode_used` (lane smoke-fix-attrs): the tier word of the route's x_prep image.
+comptime MINMAX_OPN_NUMERIC_MODE_USED = 11
 
 
 struct MinMaxKeys(Defaultable, Movable):
@@ -155,6 +157,7 @@ def _minmax_keys_fill(nk: UnsafePointer[MinMaxKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "save", MINMAX_OPN_SAVE)
     py_op_add(ops, "load", MINMAX_OPN_LOAD)
     py_op_add(ops, "vendor_used", MINMAX_OPN_VENDOR_USED)
+    py_op_add(ops, "numeric_mode_used", MINMAX_OPN_NUMERIC_MODE_USED)
     nk[].ops = ops
     nk[].ready = True
 

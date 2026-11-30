@@ -32,6 +32,7 @@ class _GBDTAdapter(PublicOutputsMixin):
     #: as the same estimator on the other device, in this process.
     _mojolearn_device = True
     vendor_used = _native_trees_bridge.device_vendor_used
+    numeric_mode_used = _native_trees_bridge.gbdt_adapter_numeric_mode_used
     # NaN in X takes the learner's nan_mode branch ('Min' by default)
     _sklearn_input_tags = {"allow_nan": True}
 

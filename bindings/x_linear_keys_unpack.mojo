@@ -56,6 +56,9 @@ comptime X_LINEAR_OPN_DEVICE_ADMIT = 37
 comptime X_LINEAR_OPN_CD_VENDOR_USED = 38
 # BayesianRidge.sigma_'s first read (lane mf-iterimp2): formed natively from the fitted factor.
 comptime X_LINEAR_OPN_BAYES_SIGMA = 39
+# "cd_numeric_mode_used": `numeric_mode_used()` of Lasso / ElasticNet, the tier word
+# of the solver image their route holds (lane smoke-fix-attrs; metadata).
+comptime X_LINEAR_OPN_CD_NUMERIC_MODE_USED = 40
 
 
 struct XLinearKeys(Defaultable, Movable):
@@ -472,6 +475,7 @@ def _x_linear_keys_fill(nk: UnsafePointer[XLinearKeys, MutUntrackedOrigin]) rais
     py_op_add(ops, "device_admit", X_LINEAR_OPN_DEVICE_ADMIT)
     py_op_add(ops, "cd_vendor_used", X_LINEAR_OPN_CD_VENDOR_USED)
     py_op_add(ops, "bayes_sigma", X_LINEAR_OPN_BAYES_SIGMA)
+    py_op_add(ops, "cd_numeric_mode_used", X_LINEAR_OPN_CD_NUMERIC_MODE_USED)
     nk[].ops = ops
     nk[].ready = True
 

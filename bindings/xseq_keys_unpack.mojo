@@ -58,6 +58,10 @@ comptime XSEQ_OPN_GARCH_FIT = 39
 # `vendor_used` of the MLP and recurrent estimators: metadata, no input,
 # answered from the estimator's route before any lifecycle step.
 comptime XSEQ_OPN_XSEQ_VENDOR_USED = 40
+# `numeric_mode_used` of the same estimators (lane smoke-fix-attrs): the tier of
+# the image their route names. Keep the two read-backs the last two codes: the
+# door tests `>= XSEQ_OPN_XSEQ_VENDOR_USED` once (bindings/xseq_native_pack.mojo).
+comptime XSEQ_OPN_XSEQ_NUMERIC_MODE_USED = 41
 
 
 struct XseqKeys(Defaultable, Movable):
@@ -509,6 +513,7 @@ def _xseq_keys_fill(nk: UnsafePointer[XseqKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "rnn_score", XSEQ_OPN_RNN_SCORE)
     py_op_add(ops, "rnn_classifier_score", XSEQ_OPN_RNN_CLASSIFIER_SCORE)
     py_op_add(ops, "xseq_vendor_used", XSEQ_OPN_XSEQ_VENDOR_USED)
+    py_op_add(ops, "xseq_numeric_mode_used", XSEQ_OPN_XSEQ_NUMERIC_MODE_USED)
     py_op_add(ops, "mlp_fit", XSEQ_OPN_MLP_FIT)
     py_op_add(ops, "mlp_predict", XSEQ_OPN_MLP_PREDICT)
     py_op_add(ops, "mlp_predict_proba", XSEQ_OPN_MLP_PREDICT_PROBA)

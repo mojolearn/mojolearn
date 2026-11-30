@@ -194,6 +194,17 @@ class MinMaxScaler(_ScalerProtocol):
         """
         return _MINMAX_CALL(self, "vendor_used", (), _MINMAX_CONTEXT)
 
+    def numeric_mode_used(self):
+        """The numeric mode this scaler runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            scaler uses, not from the argument it was given.
+        """
+        return _MINMAX_CALL(self, "numeric_mode_used", (), _MINMAX_CONTEXT)
+
     def fit(self, X, y=None):
         """Compute the per-feature minimum and maximum.
 
@@ -420,6 +431,17 @@ class StandardScaler(_ScalerProtocol):
             binary the scaler uses.
         """
         return _STANDARD_CALL(self, "vendor_used", (), _STANDARD_CONTEXT)
+
+    def numeric_mode_used(self):
+        """The numeric mode this scaler runs in.
+
+        Returns
+        -------
+        str
+            ``'identical'`` or ``'fast'``, read from the compiled binary the
+            scaler uses, not from the argument it was given.
+        """
+        return _STANDARD_CALL(self, "numeric_mode_used", (), _STANDARD_CONTEXT)
 
 
     #: Output names, scikit-learn's (bindings/feature_names_pack.mojo); with it the class has `set_output`.

@@ -41,6 +41,7 @@ from bindings.trees_public_inputs_door import (
     trees_forest_x,
     trees_call,
     trees_encode_labels,
+    trees_table,
 )
 from bindings.trees_public_inputs_run import trees_finite_f32
 from bindings.admitted_input_run import AdmittedXView
@@ -59,7 +60,8 @@ from bindings.gbdt_config_run import (
 from gbdt.options.split_constraints_request import SplitConstraintsRequest
 from std.memory import unsafe_memcpy
 from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome
-from core.entry_table import EntryRef, entry_ref_vendor
+from core.entry_table import EntryRef, entry_ref_vendor, entry_ref_mode
+from core.device_route import device_mode_word
 from gbdt.fit_calls import xg_row_major, xg_numeric_mode, xg_model_dim, xg_fit, xg_importances
 from bindings.gbdt_importances_pack import gbdt_importances_store, GBDT_IMPORTANCES_FIELD
 from bindings.trees_boost_constructor_native_unpack import tree_constructor_storage
@@ -2274,6 +2276,17 @@ def adapter_resolved_mode(model: PythonObject, context: PythonObject) raises -> 
     var mode = String(py_call(py_call(raw.strip).lower))
     answer_mode_word(mode, MODE_FAMILY_GBDT)
     return mode
+
+
+def adapter_numeric_mode_used(model: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`numeric_mode_used()` of a GBDT adapter (lane smoke-fix-attrs): the
+    compiled tier (`entry_ref_mode`, checked against the image's publication
+    when the entry is resolved) of the gbdt image its fit runs on: the table
+    of `adapter_resolved_mode` (the stored mode or the process default, the
+    answered word) in `context`, the adapter's run context (the CPU table set
+    for `device="cpu"`). Metadata: no lifecycle step, no input, in no loop."""
+    var entry = gbdt_entry_of(trees_table(context, adapter_resolved_mode(model, context), "_mojolearn_gbdt"))
+    return PythonObject(device_mode_word(entry_ref_mode(entry)))
 
 
 def adapter_member_learner(model: PythonObject, context: PythonObject) raises -> PythonObject:
