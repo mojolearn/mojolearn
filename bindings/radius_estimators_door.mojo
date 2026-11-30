@@ -35,6 +35,7 @@ from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
 from bindings.classical_arrays_door import classical_address
+from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.family_common_pack import family_call, family_call_kw, family_array, family_field
 from bindings.family_common_unpack import family_repr, family_is_str, family_isinstance
@@ -431,6 +432,10 @@ def _rn_classify(model: PythonObject, kind: String, source: PythonObject, want_p
     var b = _b()
     var fields = py_fields(model)
     if py_get(fields, "_y_cols") is None or py_get(fields, "_y_codes") is None:
+        # smoke3-lanes-tests (2026-11-30): select the active NotFittedError (scikit-learn's bridge when sklearn is
+        # imported) before raising, as classical_require_fitted does; neighbor_query_c raises the context's active
+        # class, which was still the plain mojolearn class, so check_estimators_unfitted failed
+        _ = classical_not_fitted_class(context)
         raise Error("NotFittedError: mojolearn RadiusNeighborsClassifier: call fit before predict")
     var triple = _csr(model, kind, source, PythonObject(None), False, binding, tables, context)
     var skip = source is None
@@ -517,6 +522,7 @@ def _rn_regress(model: PythonObject, kind: String, source: PythonObject, binding
     var fields = py_fields(model)
     var y_cols = py_get(fields, "_y_cols")
     if y_cols is None:
+        _ = classical_not_fitted_class(context)  # the active NotFittedError, as in _rn_classify
         raise Error("NotFittedError: mojolearn RadiusNeighborsRegressor: call fit before predict")
     var triple = _csr(model, kind, source, PythonObject(None), False, binding, tables, context)
     var nq = Int(py=triple[0].shape[0]) - 1
