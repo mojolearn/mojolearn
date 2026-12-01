@@ -60,6 +60,9 @@ _LAYER = {"linear": 1, "relu": 2, "sigmoid": 3, "tanh": 4, "softmax": 5,
           "relu6": 83, "hardtanh": 84, "selu": 85, "celu": 86, "softsign": 87, "tanhshrink": 88,
           "logsigmoid": 89, "hardshrink": 90, "softshrink": 91, "threshold": 92, "softmin": 93, "glu": 94,
           # nn-extra end
+          # p090n-blocks begin (autograd/nn_block_kinds.mojo)
+          "mamba1_block": 95, "mamba2_block": 96, "mamba3_block": 97, "transformer_block": 98,
+          # p090n-blocks end
           }
 _LOSS = {"mse": 0, "cross_entropy": 1, "bce_with_logits": 2, "huber": 3, "token_cross_entropy": 4,
          # nn-losses begin
@@ -225,7 +228,8 @@ class Sequential(_CheckMixin):
             ``'batch_norm3d'``, ``'instance_norm3d'``, ``'flip'``, ``'afno2d'``,
             ``'relu6'``, ``'hardtanh'``, ``'selu'``, ``'celu'``, ``'softsign'``,
             ``'tanhshrink'``, ``'logsigmoid'``, ``'hardshrink'``, ``'softshrink'``,
-            ``'threshold'``, ``'softmin'``, ``'glu'``), or a
+            ``'threshold'``, ``'softmin'``, ``'glu'``, ``'mamba1_block'``,
+            ``'mamba2_block'``, ``'mamba3_block'``, ``'transformer_block'``), or a
             layer object (:class:`Conv3d`, :class:`ConvTranspose2d`, :class:`ConvTranspose3d`,
             :class:`Upsample`, :class:`AFNO2D`) on its own, with that
             method's arguments.
@@ -1466,7 +1470,7 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "add", ("trapezoid_scan", (heads, d_state), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
-    def lm_head(self, vocab):
+    def lm_head(self, vocab=None, tie=None):
         """Append a language-model head: the ``vocab`` logits of every
         position, ``h @ weight.T`` with a learned ``weight`` of shape
         ``(vocab, features)`` (no bias), so a ``(length, features)`` sample
@@ -1479,16 +1483,147 @@ class Sequential(_CheckMixin):
 
         Parameters
         ----------
-        vocab : int
-            Vocabulary size (at least 2).
+        vocab : int, optional
+            Vocabulary size (at least 2). Required unless ``tie`` is given.
+        tie : int, optional
+            Index of an earlier ``embedding`` layer whose table the head
+            uses as its weight (weight tying, as in GPT-2 and Llama's
+            ``tie_word_embeddings``). The head then has no parameter of its
+            own; the table's gradient is the sum of its two uses. The
+            embedding must be ``(vocab, features)``.
 
-        Example: a small causal language model over token ids::
+        Example: a small causal language model over token ids, the head
+        tied to the embedding::
 
             model = (mojolearn.Sequential().embedding(256, 64)
-                     .attention(4).lm_head(256)
+                     .attention(4).lm_head(tie=0)
                      .compile(loss="token_cross_entropy", optimizer="adamw"))
         """
-        return _SEQUENTIAL_ENTRY(self, "add", ("lm_head", (vocab,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "add", ("lm_head", (vocab, tie), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    # p090n-blocks begin (autograd/nn_block_kinds.mojo)
+    def mamba1_block(self):
+        """Append a Mamba-1 block over ``(length, d_model)`` samples: the
+        block of :class:`mojolearn.Mamba1Block` (RMSNorm, the selective
+        state-space mixer and the residual), trained with the model.
+
+        The block's sizes follow ``d_model`` (the input's last axis): inner
+        width ``2 * d_model``, state size 16, convolution width 4, dt rank
+        ``ceil(d_model / 16)``. The parameters carry the block's names and
+        shapes (``norm.weight``, ``in_proj.weight``, ``conv1d.weight``,
+        ``conv1d.bias``, ``x_proj.weight``, ``dt_proj.weight``,
+        ``dt_proj.bias``, ``A_log``, ``D``, ``out_proj.weight``), so
+        ``load_state_dict`` takes a ``Mamba1Block``'s weights. They start as
+        mamba_ssm initializes them: norm and ``D`` at 1, ``A_log`` at
+        ``log(1..16)``, projections uniform in ``[-1/sqrt(fan_in), 1/sqrt(fan_in)]``; the dt
+        bias starts at the inverse softplus of 0.01 for every channel.
+
+        Example::
+
+            model = (mojolearn.Sequential(input_shape=(32, 64))
+                     .mamba1_block().flatten().linear(1))
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("mamba1_block", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def mamba2_block(self, dt_limit=(0.0, float("inf"))):
+        """Append a Mamba-2 block over ``(length, d_model)`` samples: the
+        block of :class:`mojolearn.Mamba2Block` (RMSNorm, the SSD mixer with
+        its gated norm, and the residual), trained with the model.
+
+        ``d_model`` (the input's last axis) must be a multiple of 32; the
+        block's other sizes are fixed (state 128, head dimension 64, chunk
+        256, expand 2). The parameters carry the block's names and shapes
+        (``block_norm.weight``, ``in_proj.weight``, ``conv1d.weight``,
+        ``conv1d.bias``, ``dt_bias``, ``A_log``, ``D``, ``norm.weight``,
+        ``out_proj.weight``). At the start the norms and ``D`` are 1,
+        ``A_log`` is ``log(1..H)`` over the heads, ``dt_bias`` is
+        the inverse softplus of 0.01, and projections and the convolution are
+        uniform in ``[-1/sqrt(fan_in), 1/sqrt(fan_in)]``.
+
+        Parameters
+        ----------
+        dt_limit : tuple of float, default (0.0, inf)
+            Clamp ``(lo, hi)`` applied to dt.
+
+        Example::
+
+            model = (mojolearn.Sequential(input_shape=(16, 64))
+                     .mamba2_block().flatten().linear(1))
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("mamba2_block", (dt_limit,), _SEQUENTIAL_NO_KEYWORDS),
+                                 _SEQUENTIAL_CONTEXT)
+
+    def mamba3_block(self):
+        """Append a Mamba-3 (SISO) block over ``(length, d_model)`` samples:
+        the block of :class:`mojolearn.Mamba3Block` (RMSNorm, the
+        trapezoidal mixer and the residual), trained with the model.
+
+        ``d_model`` (the input's last axis) must be a multiple of 32; the
+        block's other sizes are fixed (state 128, head dimension 64, chunk
+        64, expand 2). The parameters carry the block's names and shapes
+        (``block_norm.weight``, ``in_proj.weight``, ``dt_bias``,
+        ``B_norm.weight``, ``C_norm.weight``, ``B_bias``, ``C_bias``, ``D``,
+        ``out_proj.weight``). At the start the norms and ``D`` are 1, the B
+        and C biases 0, ``dt_bias`` the inverse softplus of 0.01, and the
+        projections uniform in ``[-1/sqrt(fan_in), 1/sqrt(fan_in)]``.
+
+        Example::
+
+            model = (mojolearn.Sequential(input_shape=(16, 64))
+                     .mamba3_block().flatten().linear(1))
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("mamba3_block", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def transformer_block(self, n_heads, intermediate_size, n_kv_heads=None, window=0, rope_theta=10000.0,
+                          rope_dim=None, rope_scaling=None, qkv_bias=False, o_bias=False, norm="rmsnorm",
+                          norm_eps=1e-6, norm_bias=False, mlp="swiglu", mlp_bias=False, qk_norm=False,
+                          attn_softcap=None):
+        """Append a transformer decoder block over ``(length, d_model)``
+        samples: the block of :class:`mojolearn.TransformerBlock` (input
+        norm, causal self-attention with rotary position embeddings and
+        grouped-query attention, residual, norm, MLP, residual), trained
+        with the model.
+
+        Parameters
+        ----------
+        n_heads : int
+            Attention heads; ``d_model`` (the input's last axis) must be a
+            multiple of it. The head dimension is ``d_model // n_heads``.
+        intermediate_size : int
+            Width of the MLP.
+        n_kv_heads : int or None, default None
+            Key/value heads; None means ``n_heads``.
+        window : int, default 0
+            Sliding-window length; 0 attends to every earlier position.
+        rope_theta, rope_dim, qkv_bias, o_bias, norm, norm_eps, norm_bias, mlp, mlp_bias, qk_norm
+            As in :class:`mojolearn.TransformerBlock`, with the same
+            defaults.
+        rope_scaling, attn_softcap : None
+            Taken by :class:`mojolearn.TransformerBlock` only; any other
+            value is refused.
+
+        The parameters carry the block's names and shapes in the
+        ``(out, in)`` layout (``input_layernorm.weight``,
+        ``post_attention_layernorm.weight``, ``q_proj.weight``,
+        ``k_proj.weight``, ``v_proj.weight``, ``o_proj.weight``,
+        ``gate_proj.weight``, ``up_proj.weight``, ``down_proj.weight``, and
+        the biases and norms the options add). Norm weights start at 1
+        (0 for ``norm='rmsnorm_offset'``), norm biases at 0, projections and
+        their biases uniform in ``[-1/sqrt(fan_in), 1/sqrt(fan_in)]``.
+
+        Example: Mamba-3 and attention blocks in one language model::
+
+            model = (mojolearn.Sequential(input_shape=(32,))
+                     .embedding(256, 64).mamba3_block()
+                     .transformer_block(4, 128).rms_norm().lm_head(tie=0)
+                     .compile(loss="token_cross_entropy", optimizer="adamw"))
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("transformer_block",
+                                               (n_heads, intermediate_size, n_kv_heads, window, rope_theta,
+                                                rope_dim, rope_scaling, qkv_bias, o_bias, norm, norm_eps,
+                                                norm_bias, mlp, mlp_bias, qk_norm, attn_softcap),
+                                               _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+    # p090n-blocks end
 
     def gated(self, gate, up):
         """Append a gated block: ``gate(h) * up(h)``, where ``h`` is the
@@ -3022,6 +3157,7 @@ _SEQUENTIAL_CONTEXT = {
                     "afno2d",                                                                     # 82 fft-3
                     "relu6", "hardtanh", "selu", "celu", "softsign", "tanhshrink",                # 83..88 nn-extra
                     "logsigmoid", "hardshrink", "softshrink", "threshold", "softmin", "glu",      # 89..94
+                    "mamba1_block", "mamba2_block", "mamba3_block", "transformer_block",          # 95..98 p090n-blocks
                     ),
 }
 # nn-conv3d begin
@@ -3033,6 +3169,7 @@ _names.update({73: "conv3d", 74: "max_pool3d", 75: "avg_pool3d", 76: "adaptive_a
 _names.update({79: "conv_transpose3d", 80: "upsample3d"})  # nn-layers-3d
 _names.update({81: "flip"})  # nn-3d-infer
 _names.update({82: "afno2d"})  # fft-3
+_names.update({95: "mamba1_block", 96: "mamba2_block", 97: "mamba3_block", 98: "transformer_block"})  # p090n-blocks
 _SEQUENTIAL_CONTEXT["layer_names"] = _names
 del _names
 # nn-conv3d end

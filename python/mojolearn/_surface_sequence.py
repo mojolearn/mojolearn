@@ -70,6 +70,8 @@ FAMILIES = (
                         "sequence-composed-activations-2",
                         # p090n-step: train_step, loss_and_grads, apply_gradients, forward (tools/identity_lanes/nn_step.py)
                         "sequence-composed-train-step", "sequence-composed-train-step-ce",
+                        # p090n-blocks: the fused blocks as layers, one seeded step (tools/identity_lanes/nn_block_kinds.py)
+                        "sequence-composed-blocks", "sequence-composed-mamba1-block", "sequence-composed-mamba2-block",
                         # nn-norms begin: group and instance norm models, one seeded step
                         "sequence-norms-resnet1d-gn", "sequence-norms-instance",
                         # nn-norms end
@@ -344,6 +346,9 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        "sequence-composed-activations-2": "Sequential composed: relu6, hardtanh, selu, celu, softsign, tanhshrink, logsigmoid, the shrinks, threshold, softmin, glu",
                        "sequence-composed-train-step": "Sequential.train_step, loss_and_grads, apply_gradients, forward (mse)",
                        "sequence-composed-train-step-ce": "Sequential.train_step, loss_and_grads, apply_gradients, forward (cross_entropy)",
+                       "sequence-composed-blocks": "Sequential composed: embedding, mamba3_block, transformer_block, rms_norm, tied lm_head",
+                       "sequence-composed-mamba1-block": "Sequential composed: mamba1_block",
+                       "sequence-composed-mamba2-block": "Sequential composed: mamba2_block",
                        # nn-activations end
                        # nn-norms begin
                        "sequence-norms-resnet1d-gn": "Sequential ResNet-1D with group_norm",
@@ -519,6 +524,9 @@ PUBLIC_PENDING_LANES = {
     "sequence-composed-activations-2": "no reference",
     "sequence-composed-train-step": "no reference",
     "sequence-composed-train-step-ce": "no reference",
+    "sequence-composed-blocks": "no reference",
+    "sequence-composed-mamba1-block": "no reference",
+    "sequence-composed-mamba2-block": "no reference",
     # nn-activations end
     # nn-norms begin
     "sequence-norms-resnet1d-gn": "no reference",

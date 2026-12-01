@@ -146,6 +146,12 @@ SEQUENTIAL_LAYER_FIXTURES={
     'softmin':((2,3),lambda m,S:m.linear(3).softmin(1)),
     'glu':((4,),lambda m,S:m.linear(4).glu()),
     # nn-extra end
+    # p090n-blocks begin: the fused blocks as layers (autograd/nn_block_kinds.mojo codes 95..98)
+    'mamba1_block':((4,8),lambda m,S:m.mamba1_block()),
+    'mamba2_block':((4,32),lambda m,S:m.mamba2_block()),
+    'mamba3_block':((4,32),lambda m,S:m.mamba3_block()),
+    'transformer_block':((4,8),lambda m,S:m.transformer_block(2,16)),
+    # p090n-blocks end
 }
 
 

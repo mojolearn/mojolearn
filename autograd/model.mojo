@@ -49,6 +49,12 @@ from autograd.model_blocks import (
 )
 # lm_head (lane neural-blocks-3-lm): the token cross-entropy's head layer and its fused loss
 from autograd.model_blocks import LAYER_LM_HEAD, block_lm_head_loss
+# p090n-blocks (2026-12-01): the fused blocks as layer kinds 95..98 and the tied lm_head: the per-call runtime
+# (step entries, block state, tie gradients), made only for a description that has them
+from autograd.model_blocks import LAYER_EMBEDDING
+from autograd.nn_block_kinds import (
+    BlockKindRuntime, nbk_runtime_wanted, nbk_runtime_setup, is_nn_block_kind, nbk_init, nbk_check_tie, lm_head_tie,
+)
 # nn-conv begin
 from autograd.nn_conv_blocks import nnc_is_projection
 from autograd.nn_conv3d_layers import LAYER_CONV3D  # lane nn-layers-3d: a 3-D segmentation network's output
@@ -680,6 +686,10 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
                 nn_attention_check_source(k, la, 0, i, cur, s.sample, nshape, _layer_name(i))
             # nn-attention end
             nxt = block_shape(k, la, 0, f, cur, _layer_name(i))
+            # p090n-blocks: a tied head names an earlier embedding of (vocab, features) (tested on lm_head only)
+            if k == LAYER_LM_HEAD and lm_head_tie(la, 0) >= 0:
+                nbk_check_tie(s.kinds, s.xargs, lm_head_tie(la, 0), i, la[0], cur.cols(), LAYER_EMBEDDING,
+                              _layer_name(i))
             # lm_head (lane neural-blocks-3-lm): the LM head is the model's projection layer
             if k == LAYER_LM_HEAD:
                 has_linear = True
@@ -973,6 +983,9 @@ def model_init_params[E: Exec](mut ex: E, spec: ModelSpec, P: FP, seed: UInt64) 
             var bound = ftz(identical_sqrt(ftz(identical_div(Float32(6), Float32(fan)))))
             var n = oc * c * ks + (oc if spec.xargs[SPEC2_ARGS * i + 4] == 1 else 0)
             _init_uniform(ex, P + off, n, off, seed, bound)
+        elif is_block(k) and off >= 0 and is_nn_block_kind(k):
+            # p090n-blocks: a block kind's packed weights, gaps zero, each piece by its block's rule
+            nbk_init(ex, k, spec.xargs, i, spec.in_shape[i], P, off, seed)
         elif is_block(k) and off >= 0:
             # lane neural-blocks: per parameter tensor a seeded uniform bound, or a constant fill (-v: v - 1)
             var sizes = block_param_sizes(k, spec.xargs, i, spec.in_shape[i])
@@ -1045,6 +1058,14 @@ trait _ForwardTopology(Movable & Deinitable):
         """Layer i's output is rounded to binary16 in place (half only)."""
         ...
 
+    def blocks(self) -> Int:
+        """p090n-blocks: the address of the call's BlockKindRuntime (autograd/nn_block_kinds.mojo), 0 when the
+        call made none; read by the block kinds and a tied lm_head only."""
+        ...
+
+    def set_blocks(mut self, address: Int):
+        ...
+
     def half_final(self) -> Bool:
         """The model's output is binary16 (half only)."""
         ...
@@ -1071,9 +1092,12 @@ struct _ModelForwardTopology(Movable, _ForwardTopology):
     # lm_head (lane neural-blocks-3-lm): the layers the forward runs (all; the token cross-entropy's fit
     # stops before its final lm_head layer)
     var stop: Int
+    #: p090n-blocks: the call's BlockKindRuntime address (0: none; set by the fit and predict that made one)
+    var rt: Int
 
     def __init__(out self, spec: ModelSpec):
         self.stop = spec.n_layers()
+        self.rt = 0
         self.activations = List[Int]()
         self.activations = List[Int](length=spec.n_layers(), fill=0)
         for i in range(spec.n_layers()):  # driver-loop: operation setup over model topology
@@ -1111,6 +1135,12 @@ struct _ModelForwardTopology(Movable, _ForwardTopology):
 
     def half_range_count(self, j: Int) -> Int:
         return 0
+
+    def blocks(self) -> Int:
+        return self.rt
+
+    def set_blocks(mut self, address: Int):
+        self.rt = address
 
 
 # ---------------------------------------------------------------- fp16 autocast inference (lane fp16-infer-1)
@@ -1201,6 +1231,12 @@ struct _HalfForwardTopology(Movable, _ForwardTopology):
             var k = spec.kinds[i]
             var c = _half_class(k)
             var dt = h
+            # p090n-blocks: a tied lm_head reads the embedding's float32 table through the fit's runtime, which
+            # the autocast plan does not make: refused here, by name, before any upload (description only)
+            if k == LAYER_LM_HEAD and lm_head_tie(spec.xargs, i) >= 0:
+                self.refusal = ("dtype='float16': layer " + String(i) + " (lm_head tied to an embedding) has no "
+                                + "float16 autocast form; predict it in float32")
+                return
             if c == _HC_REFUSED:
                 self.refusal = ("dtype='float16': layer " + String(i) + " (code " + String(k)
                                 + ") has no float16 autocast form; the supported layers are linear, the "
@@ -1273,6 +1309,14 @@ struct _HalfForwardTopology(Movable, _ForwardTopology):
 
     def half_range_count(self, j: Int) -> Int:
         return self.range_count[j]
+
+    # p090n-blocks: the autocast plan has no block kind (half_check refuses codes without an autocast class) and
+    # no runtime
+    def blocks(self) -> Int:
+        return 0
+
+    def set_blocks(mut self, address: Int):
+        pass
 
 
 def _half_round_into[E: Exec](mut ex: E, src: FP, dst: FP, n: Int) raises:
@@ -1539,7 +1583,7 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
             if k == LAYER_MULTIPLY:
                 other = Optional[Tensor](x0 if spec.arg0[i] == -1 else outs[spec.arg0[i]])
             h = block_forward(tape, ex, k, spec.xargs, i, spec.farg[i], spec.in_shape[i], P, Gr,
-                              spec.param_off[i], h, other, train, lengths)
+                              spec.param_off[i], h, other, train, lengths, topology.blocks())
         h = rn_as_shape(tape, ex, h, rn_with_batch(B, spec.out_shape[i], "model"))
         comptime if T.HALF:
             # fp16-infer-1: the layer's one rounding point (the half plan fuses no activation, so i is layer i)
@@ -1637,7 +1681,7 @@ def model_step_class_targets[E: Exec](mut ex: E, Y: CastIn, N: Int, TW: Int, tar
 
 def _fit_loss[E: Exec](
     mut tape: Tape, mut ex: E, cfg: FitConfig, spec: ModelSpec, P: FP, Gr: FP, y_out: Tensor, target: Tensor,
-    train: Bool, ctc_dims: Tuple[Int, Int],
+    train: Bool, ctc_dims: Tuple[Int, Int], rt: Int = 0,
 ) raises -> Tensor:
     """The batch loss of the fit and validation loops: model_loss, or the token cross-entropy, where `y_out` is
     the final lm_head layer's input (the forward stopped before it) and the fused op is the head. `ctc_dims` is
@@ -1645,7 +1689,7 @@ def _fit_loss[E: Exec](
     if cfg.loss == LOSS_TOKEN_CROSS_ENTROPY:
         var i = spec.n_layers() - 1
         return block_lm_head_loss(tape, ex, spec.xargs, i, spec.in_shape[i], P, Gr, spec.param_off[i], y_out,
-                                  target, train)
+                                  target, train, rt)
     # nn-losses-2 begin
     if cfg.loss == LOSS_CTC:
         return ctc_loss(tape, ex, y_out, target, ctc_dims[0], ctc_dims[1], ctc_blank_of(cfg.huber_delta), cfg.reduction,
@@ -1967,14 +2011,16 @@ def _dispatch_fit_state[E: Exec, streamed: Bool, stepped: Bool = False](
 def _fit_batch_backward[E: Exec, keep_loss: Bool](
     mut tape: Tape, mut ex: E, spec: ModelSpec, cfg: FitConfig, P: FP, Gr: FP, xb: FP, yb: FP, B: Int, D: Int,
     TW: Int, blens: Optional[FP], step: Int, topology: _ModelForwardTopology, token: Bool, ctc: Bool,
-    ctc_dims: Tuple[Int, Int], curve_word: FP, loss_word: FP,
+    ctc_dims: Tuple[Int, Int], curve_word: FP, loss_word: FP, rt: Int = 0, rules_scratch: Int = 0,
 ) raises:
     """One training batch's forward, loss and backward into Gr, the body of `_model_fit_state`'s batch loop (moved
     here unchanged by lane p090n-step, so the fit and the stepped call run one body): the batch's rows xb (B, D)
     and target rows yb (B, TW) are recorded on the tape in training mode (dropout keyed by the fit's seed and
     `step`), the loss is the fit's loss (_fit_loss), the backward runs the model's rules, and `curve_word`
     receives the batch's curve word (the loss times its rows for a mean, model_curve_factor). With `keep_loss`
-    (the stepped instance only) `loss_word` also receives the loss itself, before the backward."""
+    (the stepped instance only) `loss_word` also receives the loss itself, before the backward. `rt` and
+    `rules_scratch` are the block kinds' runtime and its rules scratch (lane p090n-blocks; 0 for a model without
+    block kinds or tied heads); the caller folds a tied head's gradient after this returns."""
     tape.reset()
     var x = tape.variable(ex, xb, B, D, False)
     var target = tape.variable(ex, yb, B, TW, False)
@@ -1985,7 +2031,7 @@ def _fit_batch_backward[E: Exec, keep_loss: Bool](
     # output (a scale of one), so it keeps the two launches below
     if cfg.loss != LOSS_CROSS_ENTROPY and not token and not ctc:  # nn-losses-2: ctc's curve word is the scale below
         tape.arm_fold_word(curve_word, model_curve_factor(cfg, B))
-    var loss = _fit_loss(tape, ex, cfg, spec, P, Gr, out, target, True, ctc_dims)
+    var loss = _fit_loss(tape, ex, cfg, spec, P, Gr, out, target, True, ctc_dims, rt)
     var word_done = tape.disarm_fold_word(loss)
     comptime if keep_loss:
         # lane p090n-step: the batch's loss as the loss op wrote it (train_step and loss_and_grads return it)
@@ -1994,7 +2040,7 @@ def _fit_batch_backward[E: Exec, keep_loss: Bool](
         # the rank-N lanes' custom tags (conv2d, pools) beside NeuralRules; lane neural-blocks:
         # ModelRules is RankNRules plus the import family (the block activations, the attention
         # mask, the embedding's ids) and the recurrent layer's rules; RankNRules' tags unchanged
-        tape.backward_scalar_with_rules(ex, loss, ModelRules())
+        tape.backward_scalar_with_rules(ex, loss, ModelRules(rules_scratch))
     else:
         tape.backward_scalar_with_rules(ex, loss, NeuralRules())
     if not word_done:
@@ -2435,6 +2481,17 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     var topology = _ModelForwardTopology(spec)
     if token:
         topology.stop = spec.n_layers() - 1
+    # p090n-blocks: the block kinds' and tied heads' runtime, only for a description that has them (one scan of
+    # the layer codes a fit; a model without them makes no entry and passes 0 everywhere, as before)
+    var blocks = BlockKindRuntime()
+    var has_blocks = spec.version == SPEC2_VERSION and nbk_runtime_wanted(spec.kinds, spec.xargs, LAYER_LM_HEAD)
+    var rt = 0
+    var rules_scratch = 0
+    if has_blocks:
+        nbk_runtime_setup(blocks, ex, spec.kinds, spec.xargs, spec.param_off, LAYER_LM_HEAD, True)
+        rt = Int(MutPointer(to=blocks))
+        rules_scratch = blocks.scratch_address()
+        topology.set_blocks(rt)
     var epoch_tape = Tape()
     var word = List[Float32](length=1, fill=Float32(0))
     var inv_n = ftz(identical_div(Float32(1), Float32(N)))
@@ -2566,12 +2623,18 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                     ex.upload(Gr, FP(unsafe_from_address=step_grads), np_)
                 else:
                     _fit_batch_backward[E, True](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step, topology,
-                                                 token, ctc, ctc_dims, dloss + jb, dstep)
+                                                 token, ctc, ctc_dims, dloss + jb, dstep, rt, rules_scratch)
+                    if has_blocks:
+                        # p090n-blocks: a tied table's gradient += its head's, before it is returned or read
+                        blocks.fold_ties(ex, Gr)
                     if part == STEP_PART_GRADS:
                         break  # loss_and_grads: no optimizer step, the step counter stays
             else:
                 _fit_batch_backward[E, False](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step, topology,
-                                              token, ctc, ctc_dims, dloss + jb, dloss + jb)
+                                              token, ctc, ctc_dims, dloss + jb, dloss + jb, rt, rules_scratch)
+                if has_blocks:
+                    # p090n-blocks: a tied table's gradient += its head's, before the optimizer reads it
+                    blocks.fold_ties(ex, Gr)
             step += 1
             var so = 0
             for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
@@ -2602,6 +2665,9 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                 pgseq_step(ex, cfg.groups, pg_state, step, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
             else:
                 nn_opt_step(ex, cfg.opt, st, step, step_lr, P, Gr, s1, s2, s3, np_, lamb)
+            if has_blocks:
+                # p090n-blocks: the block weights moved in place: the step entries re-check them (both arms)
+                blocks.weights_changed(ex)
             so = 0
             for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
                 _copy(ex, P + ranges[2 * r], Sv + so, ranges[2 * r + 1])
@@ -2645,7 +2711,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                 if has_lens:
                     vlens = Optional[FP](vLen + off)
                 var pred = _model_forward_prepared(tape, ex, spec, P, Gr, x, False, cfg.seed, step, topology, vlens)
-                var loss = _fit_loss(tape, ex, cfg, spec, P, Gr, pred, target, False, ctc_dims)
+                var loss = _fit_loss(tape, ex, cfg, spec, P, Gr, pred, target, False, ctc_dims, rt)
                 var weighted = tape.scale(ex, loss, model_curve_factor(cfg, B))
                 _copy(ex, vloss + vi, tape.value(weighted), 1)
             epoch_tape.reset()
@@ -2749,6 +2815,8 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         source_part_store(ProgramTrainingSource(), St + FS_SOURCE)
     lamb.release(ex)
     pg_lamb.release(ex)  # nn-blocks-pgseq
+    # p090n-blocks: the runtime's storage and step entries (named here, so it lives to the end of the loop)
+    blocks.release(ex)
     tape.release(ex)
     epoch_tape.release(ex)
     _ = word^
@@ -3022,6 +3090,12 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
         topology.half_check()
         if not resident:
             model_half_round_params(ex, P, topology)
+    # p090n-blocks: the block kinds' and tied heads' runtime, only for a description that has them
+    var blocks = BlockKindRuntime()
+    var has_blocks = spec.version == SPEC2_VERSION and nbk_runtime_wanted(spec.kinds, spec.xargs, LAYER_LM_HEAD)
+    if has_blocks:
+        nbk_runtime_setup(blocks, ex, spec.kinds, spec.xargs, spec.param_off, LAYER_LM_HEAD, False)
+        topology.set_blocks(Int(MutPointer(to=blocks)))
     var b0 = 0
     while b0 < N:  # driver-loop: over row chunks (bounded tape scratch)
         var B = bs if b0 + bs <= N else N - b0
@@ -3101,6 +3175,7 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
         ex.sync()
         ex.download(dst, dout, N * O)
         count = N * O
+    blocks.release(ex)  # p090n-blocks (named here: the runtime lives past the last chunk's run)
     tape.release(ex)
     return count
 

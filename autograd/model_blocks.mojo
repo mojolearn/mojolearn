@@ -157,6 +157,12 @@ from autograd.nn_afno import (
 )
 # nn-extra (lane post090-neural-1): codes 83..94, parameter-free activations (autograd/nn_extra.mojo)
 from autograd.nn_extra import is_nn_extra, nn_extra_shape, nn_extra_forward
+# p090n-blocks (2026-12-01): codes 95..98, the fused blocks as layers, and the tied lm_head (autograd/nn_block_kinds.mojo)
+from autograd.nn_block_kinds import (
+    is_nn_block_kind, nbk_shape, nbk_sizes, nbk_names, nbk_bounds, nbk_dims, nbk_forward, lm_head_tie,
+    nbk_tied_weight,
+)
+from autograd.block_step_ops import step_tag_code
 # nn-conv3d end
 
 comptime LAYER_SILU = 32
@@ -200,6 +206,8 @@ comptime LAYER_LOG_SOFTMAX = 77
 #:   82 autograd/nn_afno.mojo (AFNO2D; lane fft-3)
 #:   83..94 autograd/nn_extra.mojo (relu6 .. glu; lane post090-neural-1): no parameters, so only block_shape and
 #:          block_forward call it
+#:   95..98 autograd/nn_block_kinds.mojo (mamba1_block, mamba2_block, mamba3_block, transformer_block; lane
+#:          p090n-blocks): the blocks' fused kernels through their recorded step-op runs
 #: BLOCK_UNUSED_FIRST..BLOCK_UNUSED_LAST were never assigned and are not layers.
 comptime BLOCK_FIRST = 32
 comptime LAYER_PROJECTED_LSTM = 78
@@ -209,7 +217,8 @@ comptime LAYER_PROJECTED_LSTM = 78
 comptime LAYER_FLIP = 81
 # lane fft-3 (2026-11-29): 82 afno2d (autograd/nn_afno.mojo LAYER_AFNO2D)
 # lane post090-neural-1 (2026-12-01): 83..94 (autograd/nn_extra.mojo LAYER_RELU6 .. LAYER_GLU)
-comptime BLOCK_LAST = 94
+# lane p090n-blocks (2026-12-01): 95..98 (autograd/nn_block_kinds.mojo LAYER_MAMBA1_BLOCK .. LAYER_TRANSFORMER_BLOCK)
+comptime BLOCK_LAST = 98
 comptime BLOCK_UNUSED_FIRST = 68
 comptime BLOCK_UNUSED_LAST = 71
 
@@ -550,6 +559,9 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
     # nn-extra: after every code of before (afno2d's included)
     if is_nn_extra(code):
         return nn_extra_shape(code, a0, a1, f, cur, name)
+    # p090n-blocks: after every code of before (nn-extra's included)
+    if is_nn_block_kind(code):
+        return nbk_shape(code, xargs, i, f, cur, name)
     raise Error(name + ": unknown layer code " + String(code))
 
 
@@ -607,7 +619,9 @@ def block_param_sizes(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
         out.append(_x(xargs, i, 0))        # D (heads)
     # lm_head (lane neural-blocks-3-lm)
     elif code == LAYER_LM_HEAD:
-        out.append(_x(xargs, i, 0) * cur.cols())  # weight (vocab, features)
+        # p090n-blocks: a tied head reads its embedding's table and owns no tensor
+        if lm_head_tie(xargs, i) < 0:
+            out.append(_x(xargs, i, 0) * cur.cols())  # weight (vocab, features)
     # end lm_head
     # nn-attention begin
     if nn_attention_is(code):
@@ -644,6 +658,9 @@ def block_param_sizes(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
             return nn_layers3d_sizes(code, xargs, i, cur)
         if is_nn_afno(code):
             return nn_afno_sizes(code, xargs, i, cur)
+        # p090n-blocks: after afno2d
+        if is_nn_block_kind(code):
+            return nbk_sizes(code, xargs, i, cur)
     # nn-conv3d end
     return out^
 
@@ -687,7 +704,8 @@ def block_param_names(code: Int, xargs: List[Int], i: Int) -> List[String]:
         out.append(".D")
     # lm_head (lane neural-blocks-3-lm)
     elif code == LAYER_LM_HEAD:
-        out.append(".weight")
+        if lm_head_tie(xargs, i) < 0:
+            out.append(".weight")
     # end lm_head
     # nn-attention begin
     if nn_attention_is(code):
@@ -724,6 +742,8 @@ def block_param_names(code: Int, xargs: List[Int], i: Int) -> List[String]:
             return nn_layers3d_names(code, xargs, i)
         if is_nn_afno(code):
             return nn_afno_names(code, xargs, i)
+        if is_nn_block_kind(code):
+            return nbk_names(code, xargs, i)
     # nn-conv3d end
     return out^
 
@@ -792,7 +812,8 @@ def block_init_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
         out.append(Float32(-2))
     # lm_head (lane neural-blocks-3-lm): PyTorch's Linear init, uniform in [-1/sqrt(features), 1/sqrt(features)]
     elif code == LAYER_LM_HEAD:
-        out.append(ftz(identical_div(Float32(1), identical_sqrt(Float32(cur.cols())))))
+        if lm_head_tie(xargs, i) < 0:
+            out.append(ftz(identical_div(Float32(1), identical_sqrt(Float32(cur.cols())))))
     # end lm_head
     # nn-attention begin
     if nn_attention_is(code):
@@ -829,6 +850,8 @@ def block_init_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
             return nn_layers3d_bounds(code, xargs, i, cur)
         if is_nn_afno(code):
             return nn_afno_bounds(code, xargs, i, cur)
+        if is_nn_block_kind(code):
+            return nbk_bounds(code, xargs, i, cur)
     # nn-conv3d end
     return out^
 
@@ -952,9 +975,11 @@ def block_recurrent[E: Exec](
 def block_forward[E: Exec](
     mut tape: Tape, mut ex: E, code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN,
     P: FP, Gr: FP, off: Int, h: Tensor, other: Optional[Tensor], train: Bool, lengths: Optional[FP] = None,
+    rt: Int = 0,
 ) raises -> Tensor:
     """Record block layer i on the tape from h (B,) + cur; `other` is the earlier output a multiply
-    layer reads; `lengths` the batch rows' sequence lengths a recurrent layer reads (None: none)."""
+    layer reads; `lengths` the batch rows' sequence lengths a recurrent layer reads (None: none); `rt` the
+    call's BlockKindRuntime (autograd/nn_block_kinds.mojo; 0: none) the block kinds and a tied head read."""
     var B = tape.rows(h) * tape.cols(h) // cur.count()
     var a0 = _x(xargs, i, 0)
     var a1 = _x(xargs, i, 1)
@@ -1049,6 +1074,9 @@ def block_forward[E: Exec](
         return graph_trapezoid_scan(tape, ex, v, k, q, dt, av, tr, t_skip, a0)
     # lm_head (lane neural-blocks-3-lm): the logits (B,) + cur[:-1] + (vocab,), h @ weight^T
     if code == LAYER_LM_HEAD:
+        # p090n-blocks: a tied head reads its embedding's table (one word compare a recorded head)
+        if lm_head_tie(xargs, i) >= 0:
+            return graph_transformer_linear(tape, ex, h, nbk_tied_weight(tape, ex, xargs, i, cur.cols(), P, train, rt))
         var w = _p(tape, ex, P, Gr, off, a0, cur.cols(), train)
         return graph_transformer_linear(tape, ex, h, w)
     # end lm_head
@@ -1123,29 +1151,47 @@ def block_forward[E: Exec](
     # nn-extra: after every code of before (afno2d's included)
     if is_nn_extra(code):
         return nn_extra_forward(tape, ex, code, a0, a1, f, cur, h)
+    # p090n-blocks: after every code of before (nn-extra's included)
+    if is_nn_block_kind(code):
+        return nbk_forward(tape, ex, code, xargs, i, f, cur, P, Gr, off, h, train, rt)
     raise Error("model: unknown block code " + String(code))
 
 
 # lm_head (lane neural-blocks-3-lm)
 def block_lm_head_loss[E: Exec](
     mut tape: Tape, mut ex: E, xargs: List[Int], i: Int, cur: ShapeN, P: FP, Gr: FP, off: Int,
-    hidden: Tensor, codes: Tensor, train: Bool,
+    hidden: Tensor, codes: Tensor, train: Bool, rt: Int = 0,
 ) raises -> Tensor:
     """The token cross-entropy of lm_head layer i from its input `hidden` ((B,) + cur) against `codes` (one
     class value per token, B * cur.rows() of them): the fused head-and-loss op (autograd/lm_head_v2_graph.mojo),
     which never forms the logits; the mean over every token."""
     var width = cur.cols()
     var rows = tape.rows(hidden) * tape.cols(hidden) // width
-    var w = _p(tape, ex, P, Gr, off, _x(xargs, i, 0), width, train)
+    # p090n-blocks: a tied head's weight is its embedding's table (`rt` the call's BlockKindRuntime)
+    var w: Tensor
+    if lm_head_tie(xargs, i) >= 0:
+        w = nbk_tied_weight(tape, ex, xargs, i, width, P, train, rt)
+    else:
+        w = _p(tape, ex, P, Gr, off, _x(xargs, i, 0), width, train)
     return graph_lm_head_v2(tape, ex, hidden, w, codes, rows, _x(xargs, i, 0), width)
 # end lm_head
 
 
 # ---------------------------------------------------------------- backward
-@fieldwise_init
 struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
     """The backward of a version-2 Sequential description: ImportRules (import family + RankNRules,
-    which holds NeuralRules and TransformerPrimitiveRules) plus RecurrentRules (16..18)."""
+    which holds NeuralRules and TransformerPrimitiveRules) plus RecurrentRules (16..18); the block kinds'
+    recorded step-op runs (tags 108..111) through StepOpRules over the call's step entries at `scratch`."""
+
+    #: p090n-blocks: the address of the call's BlockStepScratch (autograd/nn_block_kinds.mojo
+    #: BlockKindRuntime.scratch_address); 0 for a model without block kinds, whose backward is the one of before
+    var scratch: Int
+
+    def __init__(out self):
+        self.scratch = 0
+
+    def __init__(out self, scratch: Int):
+        self.scratch = scratch
 
     @staticmethod
     def _recurrent(tag: Int) -> Bool:
@@ -1175,6 +1221,9 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
         if NnConvRules.owns(tag):
             return NnConvRules().supports(tag)
         # nn-conv end
+        # p090n-blocks: the block step tags, after every tag of before
+        if step_tag_code(tag) != 0:
+            return self.scratch != 0
         return ImportRules().supports(tag)
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
@@ -1196,6 +1245,8 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
         if NnConvRules.owns(tag):
             return NnConvRules().zeroed_destination(tag, saved, edge)
         # nn-conv end
+        if step_tag_code(tag) != 0:
+            return StepOpRules(self.scratch).zeroed_destination(tag, saved, edge)
         return ImportRules().zeroed_destination(tag, saved, edge)
 
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
@@ -1217,6 +1268,8 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
         if NnConvRules.owns(tag):
             return NnConvRules().writes_total(tag, saved, edge)
         # nn-conv end
+        if step_tag_code(tag) != 0:
+            return StepOpRules(self.scratch).writes_total(tag, saved, edge)
         return ImportRules().writes_total(tag, saved, edge)
 
     def apply[E: Exec](
@@ -1243,6 +1296,9 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
         elif NnConvRules.owns(tag):
             NnConvRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
         # nn-conv end
+        # p090n-blocks: the block step tags (StepOpRules' rule over the call's step entries)
+        elif step_tag_code(tag) != 0:
+            StepOpRules(self.scratch).apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
         else:
             ImportRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
 
@@ -1301,8 +1357,9 @@ def block_tensor_dims(code: Int, xargs: List[Int], i: Int, cur: ShapeN, slot: In
         out.append(_x(xargs, i, 0))
     # lm_head (lane neural-blocks-3-lm): (vocab, features) in both layouts (PyTorch's Linear weight)
     elif code == LAYER_LM_HEAD:
-        out.append(_x(xargs, i, 0))
-        out.append(cur.cols())
+        if lm_head_tie(xargs, i) < 0:
+            out.append(_x(xargs, i, 0))
+            out.append(cur.cols())
     # end lm_head
     # nn-attention begin
     if nn_attention_is(code):
@@ -1332,6 +1389,8 @@ def block_tensor_dims(code: Int, xargs: List[Int], i: Int, cur: ShapeN, slot: In
             return nn_layers3d_dims(code, xargs, i, cur, slot)
         if is_nn_afno(code):
             return nn_afno_dims(code, xargs, i, cur, slot)
+        if is_nn_block_kind(code):
+            return nbk_dims(code, xargs, i, cur, slot)
     # nn-conv3d end
     return out^
 

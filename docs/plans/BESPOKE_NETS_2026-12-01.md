@@ -38,6 +38,29 @@ places at once. Each step below is sized so the orchestrator's one compile can c
 | greedy decoding (`next_tokens`) and resident decode state | the byte LM's `next_bytes`; Samba's `step` (only if kept) | `Program.decode` exists (held out); a `Sequential.generate` over it |
 | the missing losses by name (`bce`, `poisson_nll`, `gaussian_nll`, `soft_margin`, `multilabel_soft_margin`, `multi_margin`, `multilabel_margin`, `hinge_embedding`) and optimizers (`nadam`, `radam`, `adamax`, `adadelta`), schedules (`linear`, `constant_factor`, `polynomial`, `cyclic`) | the gap table | `autograd/nn_losses.mojo`, `autograd/nn_optim.mojo`, one body each |
 
+State after lane p090n-blocks (2026-12-01, uncompiled): `mamba1_block`, `mamba2_block`, `mamba3_block`,
+`transformer_block` (codes 95..98, `autograd/nn_block_kinds.mojo`) and `lm_head(tie=)` are built, with the lanes
+`sequence-composed-blocks` (embedding, mamba3_block, transformer_block, rms_norm, tied lm_head, one seeded step),
+`sequence-composed-mamba1-block` and `sequence-composed-mamba2-block`. `moe` and the graph convolutions are NOT
+built; their exact design:
+
+- `moe(num_experts, top_k, ...)` (code 99): MoEBlock's body is not an autograd-tape op today: its forward is
+  `sequence/ops_impl.mojo moe_forward_core` and its backward the `op_moeb_*` launches of
+  `autograd/kernels/moe.mojo`, driven by the x_sequence tape (`sequence/moe.mojo`, `moe_dev.mojo`) and on the
+  host by SEQ_MOE_FORWARD / SEQ_MOE_BACKWARD. The layer needs one custom tape tag (`MOE_TAG`) whose record runs
+  `moe_forward_core` into the node's output with the routing saved (logits, picks, weights in tape storage) and
+  whose rule (in `ModelRules`, after the step tags) runs the `op_moeb_*` sequence `sequence/moe.mojo`'s backward
+  runs, reading the saved routing; the host arm calls the CPU image's SEQ_MOE_BACKWARD body. Parameters: MoEBlock's
+  router, gate, up and down tensors packed as `sequence/moe_weights.mojo` lays them (`moe_weights_ptrs`), so no
+  copy per step, as for the blocks.
+- `gcn_conv(out_channels, ...)`, `sage_conv(...)`: the adjacency is a second model input. `fit(X, y, graph=A)`
+  and `predict(X, graph=A)` take it (CSR arrays or a dense (n, n) array, admitted once a call in UNPACK, uploaded
+  once a call); `FitConfig` and the predict request carry its executor address and sizes; `_model_forward_v2`
+  hands it to the graph kinds through the forward topology (as `blocks()` hands the runtime); the kinds record
+  `graph_tape.mojo`'s ops (`rules_graph.mojo`, `rules_graph_host.mojo` already in ModelRules' import family or
+  added after the step tags). A model with no graph kind refuses `graph=`; a graph kind without `graph=` is
+  refused at fit.
+
 Mixed precision (design only): training in float16 needs a float32 master copy of every parameter, a rounding op
 after each float16-compute layer (the inference plan `_HalfForwardTopology` in `autograd/model.mojo` already
 classifies layers the way `torch.autocast` does) and a loss scale; the gradient of the rounding op is the
