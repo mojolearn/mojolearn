@@ -191,3 +191,10 @@ host column by `coverage-pde-host-cpu`). The FFT passes are the FFT family's cod
 Digest: the seven functions return float32 Arrays (shallow_water the tuple h, hu, hv, t: three Arrays and a float). The tree has no public digest
 call for a function result yet (only `digest_` / `training_digest_` on fitted objects, `python/mojolearn/_mode.py`,
 owned by lane cov-audit-all); such a call covers these results unchanged.
+
+### GPU-gap round (lane cov-nf-d, 2026-12-01)
+
+The coverage-pde-fft-conj-cpu / -gpu rows patch the passes pde calls (`fft_host_pass` from pde/host/pde_host.mojo
+`_host_passes`; `fft_device_pass` -> `fft_scatter_kernel` from pde/device/pde_device.mojo): their lane stays
+fn-pde-spectral. That lane's part `asym` (ramp fields, symmetric under no axis reflection) makes them move whatever
+the fixture data: a conjugated pass returns the solution reflected along an axis. No tsv change.

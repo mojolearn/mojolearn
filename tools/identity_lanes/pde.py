@@ -99,19 +99,29 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """spectral_poisson on a 12-point line, a Bluestein 7-point line and a (6, 8) box of lengths (2, 3);
     spectral_heat on a (4, 3, 5) box; spectral_burgers on a 16-point line (3 steps) and a 7-point line (one step,
-    the Bluestein passes)."""
+    the Bluestein passes). Part `asym` (lane cov-nf-d, 2026-12-01) runs spectral_poisson and spectral_heat on fields
+    built to be NOT symmetric under any axis reflection (the ramps 0, 1, .., n - 1 along a line and x + 2 y on a
+    (6, 8) sheet): the arms coverage-pde-fft-conj-cpu / -gpu conjugate every complex output of the FFT pass pde
+    calls (x_fft/host/fft_host.mojo `fft_host_pass`, x_fft/device/fft_device.mojo `fft_scatter_kernel`), which for
+    a real field and the solvers' even multipliers returns the solution reflected along an axis; on a reflection-
+    symmetric field that is the same field, on these ramps it differs, whatever the fixture data."""
     line = _pde_grid(X, (12,), "fn-pde:sline")
     odd = _pde_grid(X, (7,), "fn-pde:sodd")
     sheet = _pde_grid(X, (6, 8), "fn-pde:ssheet")
     box = _pde_grid(X, (4, 3, 5), "fn-pde:sbox")
     flow = _pde_grid(X, (16,), "fn-pde:sflow")
+    ramp = np.arange(12, dtype=np.float32)
+    ramp2 = np.ascontiguousarray((np.arange(6, dtype=np.float32)[:, None]
+                                  + np.float32(2.0) * np.arange(8, dtype=np.float32)[None, :]).astype(np.float32))
     return _functions_resident(ml, "pde.spectral_poisson", lambda p: dict(
         poisson=_functions_d(ml.pde.spectral_poisson(p(line))),
         poisson_bluestein=_functions_d(ml.pde.spectral_poisson(p(odd), length=3.0)),
         poisson_2d=_functions_d(ml.pde.spectral_poisson(p(sheet), length=(2.0, 3.0))),
         heat_3d=_functions_d(ml.pde.spectral_heat(p(box), diffusivity=0.3, t=0.5)),
         burgers=_functions_d(ml.pde.spectral_burgers(p(flow), viscosity=0.1, dt=0.01, steps=3)),
-        burgers_bluestein=_functions_d(ml.pde.spectral_burgers(p(odd), viscosity=0.2, dt=0.02, steps=1))),
+        burgers_bluestein=_functions_d(ml.pde.spectral_burgers(p(odd), viscosity=0.2, dt=0.02, steps=1)),
+        asym=_functions_d(ml.pde.spectral_poisson(p(ramp)), ml.pde.spectral_heat(p(ramp), diffusivity=0.3, t=0.5),
+                          ml.pde.spectral_poisson(p(ramp2), length=(2.0, 3.0)))),
         form="scalar")
 
 
