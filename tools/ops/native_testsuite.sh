@@ -74,6 +74,16 @@ column_flags() {
     # build machine's chip and traps on an older one (native_checks_steps.sh build, run 43722561124).
     local t="--target-cpu x86-64-v3 --target-features +avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave"
     [ "$(uname -m)" = x86_64 ] || t=""
+    # THE APPLE DEVICE COLUMN (lane nlme-audit-2, 2026-11-30): on macOS the gpu column names its accelerator, the
+    # Apple wheel's build line (bindings/merged_build.sh Darwin branch: --target-cpu apple-m1, and the default-class
+    # files' MOJOLEARN_APPLE_ACCELERATOR, metal:1 since 2026-11-30, tools/bincache.py MACOS_RELEASE_COMPILE_ENV).
+    # With no flag the compiler had no accelerator on the laptop (M4) and every kernel a check launches was compiled
+    # for the host: `one gpu nlme_device_check` failed in `_trace_kernel` with "Current compilation target does not
+    # support operation: _get_intrinsic_name" from thread_idx (~/mojolearn-evidence/apple-verify-34443620be/
+    # native-nlme-device.log). The cpu column keeps no accelerator (the host set has none).
+    if [ "$(uname -s)" = Darwin ] && [ "$1" != cpu ]; then
+        t="--target-cpu apple-m1 --target-accelerator ${MOJOLEARN_APPLE_ACCELERATOR:-metal:1}"
+    fi
     TS_DEFINES=${NC_DEFINES-$d}; TS_TARGET=${NC_TARGET-$t}
 }
 
