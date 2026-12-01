@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The chem family's entry (lane nf-chem, 2026-12-01): `chem_call(op, args, context)`, registered by the family's
-host binding (bindings/chem_binding_host.mojo, to be `_mojolearn_chem_host`). Every public function of
+host binding (bindings/_mojolearn_chem_host.mojo). Every public function of
 python/mojolearn/chem.py is one call here; the operation word picks the door (bindings/chem_door.mojo). No module
 state.
 """

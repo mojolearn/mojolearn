@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The chem family's host binding (lane nf-chem, 2026-12-01): release family `chem`. THE INTEGRATOR RENAMES THIS
-FILE to bindings/_mojolearn_chem_host.mojo (chem/REGISTRATION.md; a lane creates only bindings/chem_* files), the
-name bindings/build_host_family.sh and tools/merged_bindings.py derive from the module name.
+"""The chem family's host binding (lane nf-chem, 2026-12-01): release family `chem`. Named
+_mojolearn_chem_host (not bindings/chem_*): tools/python_free_dirs.sh admits a Python-holding binding module only
+under bindings/_mojolearn*, and bindings/build_host_family.sh derives the path from the module name.
 
 `chem_call` is the family's one entry (bindings/chem_family_door.mojo): every public function of
 python/mojolearn/chem.py is one call of it. Every chem operation runs here on the host cores (the CPU column), and

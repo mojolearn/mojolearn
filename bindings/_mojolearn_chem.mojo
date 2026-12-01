@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE CHEM FAMILY'S GPU BINDING (lane nf-chem, 2026-12-01; release family chem). THE INTEGRATOR RENAMES THIS FILE
-to bindings/_mojolearn_chem.mojo (chem/REGISTRATION.md).
+"""THE CHEM FAMILY'S GPU BINDING (lane nf-chem, 2026-12-01; release family chem). Named _mojolearn_chem (the PUBLISH
+pattern tools/python_free_dirs.sh admits).
 
 `chem_run(words, count)` is RUN of one fingerprint or descriptor request on this image's device: the Int64 words at
 address `words` that the family's door (bindings/chem_door.mojo, in the host binding `_mojolearn_chem_host`) wrote
