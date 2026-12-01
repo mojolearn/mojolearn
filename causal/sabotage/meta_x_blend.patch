@@ -1,0 +1,13 @@
+diff --git a/causal/meta.mojo b/causal/meta.mojo
+index 5d21b858d8..bad1ace341 100644
+--- a/causal/meta.mojo
++++ b/causal/meta.mojo
+@@ -192,7 +192,7 @@ def meta_effect(kind: Int, coefs: F32P, x: F32P, d: Int, n: Int, dst: F64P):
+ 
+         def blend(unit: Int) {imm chunk, imm n, imm ap, imm bp, imm gp, imm dst}:
+             for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+-                dst[i] = mul(gp[i], ap[i]) + mul(1.0 - gp[i], bp[i])
++                dst[i] = mul(gp[i], bp[i]) + mul(1.0 - gp[i], ap[i])  # SABOTAGE causal-meta (lane nf-causal): the propensity weights the treated-arm CATE model
+ 
+         host_parallelize(blend, units)
+         _ = len(g)

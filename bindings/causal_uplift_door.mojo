@@ -1,0 +1,242 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The door of the meta-learners and the uplift curves (lane nf-causal, 2026-12-01), reached from the causal
+family's entry (bindings/causal_family_door.mojo `x_causal_c`) for CAUSAL_OP_META_FIT, CAUSAL_OP_META_EFFECT,
+CAUSAL_OP_UPLIFT_CURVE and CAUSAL_OP_UPLIFT_SCORE.
+
+UNPACK: the learner's fields and the call's arguments (bindings/causal_unpack.mojo). RUN: causal/meta.mojo and
+causal/uplift.mojo on the host cores with the GIL released. PACK: the learner's coefficient words, the effects,
+the curves or the scores. No module state.
+"""
+from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
+from bindings.native_loaded_module_door import NativeModules
+from bindings.py_balanced import py_call, py_type, py_setattr
+from bindings.py_attr import py_attr
+from bindings.causal_unpack import (
+    CVec, vec64, vec64_n, treatment64, mat32, x_ptr, f64_out, f32_out, causal_device, as_float, as_int, as_bool,
+    logit_spec, linear_spec,
+)
+from causal.common import F32P, F64P, ptr32, ptr64, count_treated, any_not_binary, mean_of
+from causal.nuisance import LogitSpec, LinearSpec
+from causal.meta import META_S, META_T, META_X, meta_fit, meta_effect, meta_rows, meta_width
+from causal.uplift import Curve, curve, perfect_uplift, perfect_qini, uplift_auc, qini_auc
+
+#: The curve kinds of CAUSAL_OP_UPLIFT_CURVE and the score kinds of CAUSAL_OP_UPLIFT_SCORE.
+comptime CURVE_UPLIFT = 0
+comptime CURVE_QINI = 1
+comptime CURVE_PERFECT_UPLIFT = 2
+comptime CURVE_PERFECT_QINI = 3
+comptime SCORE_UPLIFT = 0
+comptime SCORE_QINI = 1
+
+
+def _meta_name(kind: Int) -> String:
+    if kind == META_S:
+        return "SLearner"
+    if kind == META_T:
+        return "TLearner"
+    return "XLearner"
+
+
+def _pair(models: PythonObject, who: String, name: String, b: PythonObject) raises -> Tuple[LinearSpec, LinearSpec]:
+    """econml's `models`: one estimator for both arms, or a tuple or list of two (control first, then treated)."""
+    if py_type(models) is b.tuple or py_type(models) is b.list:
+        if Int(py=py_call(b.len, models)) != 2:
+            raise Error("ValueError: " + who + ": " + name + " must be one estimator or two (control, treated)")
+        return (linear_spec(models[0], who, name + "[0]", b), linear_spec(models[1], who, name + "[1]", b))
+    var one = linear_spec(models, who, name, b)
+    return (one.copy(), one.copy())
+
+
+def _common_checks(model: PythonObject, who: String, b: PythonObject) raises:
+    var cats = py_attr(model, "categories")
+    if not (py_type(cats) is b.str and String(cats) == "auto"):
+        raise Error("NotImplementedError: " + who + ": categories must be 'auto' (the treatment is 0 or 1)")
+    if as_bool(py_attr(model, "allow_missing"), b):
+        raise Error("NotImplementedError: " + who + ": allow_missing must be False (X must be finite)")
+
+
+def causal_meta_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """SLearner / TLearner / XLearner.fit(Y, T, X=X, inference): args = (model, kind, Y, T, X, inference)."""
+    # UNPACK
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var model = args[0]
+    var kind = as_int(args[1], b)
+    var who = _meta_name(kind)
+    causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
+    _common_checks(model, who, b)
+    var inf = args[5]
+    if inf is not None:
+        raise Error("NotImplementedError: " + who + ": inference must be None")
+    var y = vec64(args[2], who, "Y", context)
+    var n = y.n
+    var t = treatment64(args[3], n, who, context, "T")
+    if args[4] is None:
+        raise Error("ValueError: " + who + ": X is required")
+    var x = mat32(args[4], who, "X", context)
+    if x.rows != n:
+        raise Error("ValueError: " + who + ": X has " + String(x.rows) + " rows for " + String(n) + " outcomes")
+    var d = x.cols
+    var n1 = count_treated(t.ptr(), n)
+    if n1 < 2 or n - n1 < 2:
+        raise Error("ValueError: " + who + ": each arm needs at least two rows")
+    var spec0 = linear_spec(PythonObject(None), who, "model", b)
+    var spec1 = spec0.copy()
+    var cate0 = spec0.copy()
+    var cate1 = spec0.copy()
+    var logit = logit_spec(PythonObject(None), who, "propensity_model", b)
+    if kind == META_S:
+        spec0 = linear_spec(py_attr(model, "overall_model"), who, "overall_model", b)
+    else:
+        var ms = _pair(py_attr(model, "models"), who, "models", b)
+        spec0 = ms[0].copy()
+        spec1 = ms[1].copy()
+        if kind == META_X:
+            var cm = py_attr(model, "cate_models")
+            if cm is None:
+                cate0 = spec0.copy()
+                cate1 = spec1.copy()
+            else:
+                var cs = _pair(cm, who, "cate_models", b)
+                cate0 = cs[0].copy()
+                cate1 = cs[1].copy()
+            logit = logit_spec(py_attr(model, "propensity_model"), who, "propensity_model", b)
+    var xp = x_ptr(x)
+    var yp = y.ptr()
+    var tp = t.ptr()
+    # RUN
+    var coefs = List[Float32]()
+    var failure = String("")
+    with GILReleased(Python()):
+        try:
+            coefs = meta_fit(kind, xp, d, yp, tp, n, spec0, spec1, cate0, cate1, logit)
+        except error:
+            failure = String(error)
+    _ = x.address
+    _ = y.address
+    _ = t.address
+    if failure != "":
+        raise Error(failure)
+    # PACK
+    mods.released()
+    py_setattr(model, "models_coef_",
+               f32_out(coefs, Python.tuple(meta_rows(kind), meta_width(kind, d)), mods.module("array"), context))
+    py_setattr(model, "n_features_in_", PythonObject(d))
+    return model
+
+
+def causal_meta_effect(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """effect(X) / ate(X) of a fitted learner: args = (model, kind, X, want_mean, T0, T1)."""
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var model = args[0]
+    var kind = as_int(args[1], b)
+    var who = _meta_name(kind)
+    causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
+    if as_float(args[4], b) != 0.0 or as_float(args[5], b) != 1.0:
+        raise Error("ValueError: " + who + ": the treatment is binary; T0 must be 0 and T1 must be 1")
+    var want_mean = as_bool(args[3], b)
+    var c = mat32(py_attr(model, "models_coef_"), who, "models_coef_", context)
+    var d = Int(py=py_attr(model, "n_features_in_"))
+    if c.rows != meta_rows(kind) or c.cols != meta_width(kind, d):
+        raise Error("ValueError: " + who + ": models_coef_ does not hold this learner's coefficients")
+    if args[2] is None:
+        raise Error("ValueError: " + who + ": X is required")
+    var x = mat32(args[2], who, "X", context)
+    if x.cols != d:
+        raise Error("ValueError: " + who + ": X has " + String(x.cols) + " features, the learner " + String(d))
+    var n = x.rows
+    var cp = x_ptr(c)
+    var xp = x_ptr(x)
+    var eff = List[Float64](length=n, fill=0.0)
+    var mean = Float64(0.0)
+    with GILReleased(Python()):
+        meta_effect(kind, cp, xp, d, n, ptr64(eff))
+        if want_mean:
+            mean = mean_of(ptr64(eff), n)
+    _ = c.address
+    _ = x.address
+    if want_mean:
+        return PythonObject(mean)
+    mods.released()
+    return f64_out(eff, Python.tuple(n), mods.module("array"), context)
+
+
+def _binary_y(y: CVec, who: String) raises:
+    if any_not_binary(y.ptr(), y.n):
+        raise Error("ValueError: " + who + ": y_true must be binary (0 or 1)")
+
+
+def causal_uplift_curve(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """uplift_curve / qini_curve / perfect_uplift_curve / perfect_qini_curve: args = (kind, y_true, uplift or None,
+    treatment, negative_effect, device)."""
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var kind = as_int(args[0], b)
+    var who = String("uplift_curve")
+    if kind == CURVE_QINI:
+        who = "qini_curve"
+    elif kind == CURVE_PERFECT_UPLIFT:
+        who = "perfect_uplift_curve"
+    elif kind == CURVE_PERFECT_QINI:
+        who = "perfect_qini_curve"
+    causal_device(args[5], "mojolearn." + who, context, b)
+    var y = vec64(args[1], who, "y_true", context)
+    var n = y.n
+    var t = treatment64(args[3], n, who, context)
+    var u = CVec(PythonObject(None), 0, 0)
+    if kind == CURVE_UPLIFT or kind == CURVE_QINI:
+        u = vec64_n(args[2], n, who, "uplift", context)
+    else:
+        _binary_y(y, who)
+    var negative = as_bool(args[4], b)
+    var yp = y.ptr()
+    var tp = t.ptr()
+    var up = u.ptr()
+    var c = Curve(List[Float64](), List[Float64]())
+    with GILReleased(Python()):
+        if kind == CURVE_UPLIFT:
+            c = curve(yp, up, tp, n, False)
+        elif kind == CURVE_QINI:
+            c = curve(yp, up, tp, n, True)
+        elif kind == CURVE_PERFECT_UPLIFT:
+            c = perfect_uplift(yp, tp, n)
+        else:
+            c = perfect_qini(yp, tp, n, negative)
+    _ = y.address
+    _ = t.address
+    _ = u.address
+    mods.released()
+    var am = mods.module("array")
+    var m = len(c.x)
+    return Python.tuple(f64_out(c.x, Python.tuple(m), am, context), f64_out(c.y, Python.tuple(m), am, context))
+
+
+def causal_uplift_score(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """uplift_auc_score / qini_auc_score: args = (kind, y_true, uplift, treatment, negative_effect, device)."""
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var kind = as_int(args[0], b)
+    var who = String("uplift_auc_score") if kind == SCORE_UPLIFT else String("qini_auc_score")
+    causal_device(args[5], "mojolearn." + who, context, b)
+    var y = vec64(args[1], who, "y_true", context)
+    var n = y.n
+    _binary_y(y, who)
+    var u = vec64_n(args[2], n, who, "uplift", context)
+    var t = treatment64(args[3], n, who, context)
+    var negative = as_bool(args[4], b)
+    var yp = y.ptr()
+    var up = u.ptr()
+    var tp = t.ptr()
+    var score = Float64(0.0)
+    with GILReleased(Python()):
+        if kind == SCORE_UPLIFT:
+            score = uplift_auc(yp, up, tp, n)
+        else:
+            score = qini_auc(yp, up, tp, n, negative)
+    _ = y.address
+    _ = u.address
+    _ = t.address
+    return PythonObject(score)

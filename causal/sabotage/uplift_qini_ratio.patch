@@ -1,0 +1,13 @@
+diff --git a/causal/uplift.mojo b/causal/uplift.mojo
+index f01b7dd504..f19bc4877a 100644
+--- a/causal/uplift.mojo
++++ b/causal/uplift.mojo
+@@ -102,7 +102,7 @@ def curve(y: F64P, u: F64P, t: F64P, n: Int, qini: Bool) -> Curve:
+             var nc = k - nt
+             var value = Float64(0.0)
+             if qini:
+-                var ratio = nt / nc if nc != 0.0 else 0.0
++                var ratio = nt / (nc + 1.0) if nc != 0.0 else 0.0  # SABOTAGE causal-uplift (lane nf-causal): the Qini ratio counts one control too many
+                 value = s1p[r] - mul(s0p[r], ratio)
+             else:
+                 var a = s1p[r] / nt if nt != 0.0 else 0.0

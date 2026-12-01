@@ -1,0 +1,13 @@
+diff --git a/causal/ipw.mojo b/causal/ipw.mojo
+index dfabdd668d..b463876fa1 100644
+--- a/causal/ipw.mojo
++++ b/causal/ipw.mojo
+@@ -106,7 +106,7 @@ def ipw(y: F64P, t: F64P, e: F64P, keep: U8P, has_keep: Bool, n: Int, estimand:
+     var y0 = fixed_sum(b0p, n)
+     var ht = weighting == W_HORVITZ_THOMPSON
+     var tau = Float64(0.0)
+-    var mu1 = y1 / s1
++    var mu1 = y1 / (s1 + 1.0)  # SABOTAGE causal-ipw (lane nf-causal): the treated arm's Hajek normalizer is off by one
+     var mu0 = y0 / s0
+     if ht:
+         tau = (y1 - y0) / (m1 if att else m)
