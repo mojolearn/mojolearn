@@ -20,6 +20,8 @@ from bindings.sequential_description_unpack import (
 )
 from bindings.sequential_keys_unpack import sequential_keys
 from bindings.nn_optim_compile_pack import nn_optim_compile_words
+from bindings.nn_optim_compile_pack import NN_X_FULL, NN_X_LOG_INPUT, NN_X_MARGIN  # lane p090n-optim
+from autograd.nn_optim import NN_SCHED_LINEAR  # lane p090n-optim
 from bindings.py_balanced import py_item
 # nn-blocks-pgseq begin
 from bindings.nn_pgseq_compile_pack import pgseq_compile_groups
@@ -1337,9 +1339,12 @@ def sequential_compile(mut mods: NativeModules, model: PythonObject, parts: Pyth
     # compile's 45 options arrive as two tuples (python/mojolearn/_x_sequence_model.py: options 0..19, 20..44;
     # a literal tuple of more than 30 values is built through a list in the wrapper), joined once here
     # (nn-blocks-pgseq: a third tuple holds param_groups and no_decay)
-    if len(parts) != 2 and len(parts) != 3:
+    # lane p090n-optim: a fourth tuple holds this lane's optimizer, schedule, training and loss arguments
+    # (bindings/nn_optim_compile_pack.mojo NN_COMPILE_EXTRA)
+    if len(parts) != 2 and len(parts) != 3 and len(parts) != 4:
         raise Error("TypeError: compile takes its options as two tuples")
     var options = parts[0] + parts[1]
+    var extra = parts[3] if len(parts) == 4 else PythonObject(None)
     var loss = options[0]
     var optimizer = options[1]
     var schedule = options[9]
@@ -1356,9 +1361,11 @@ def sequential_compile(mut mods: NativeModules, model: PythonObject, parts: Pyth
     py_setitem(out, nk[].k_sched, py_item(context, nk[].k_schedule_codes)[schedule])
     # lane nn-optim: every optimizer's words (flags, f1, f2, eps, weight_decay, f7) and the schedule's arguments,
     # with each optimizer's defaults, admitted by the fit's own admission body
-    nn_optim_compile_words(out, options, String(optimizer), Int(py=py_item(out, nk[].k_sched)), b)
+    nn_optim_compile_words(out, options, String(optimizer), Int(py=py_item(out, nk[].k_sched)), b, extra)
     py_setitem(out, nk[].k_step_size, py_call(b.int, options[10]))
-    py_setitem(out, nk[].k_gamma, py_call(b.float, options[11]))
+    # lane p090n-optim: gamma defaults to None, 0.1 here (StepLR, MultiStepLR, ExponentialLR); cyclic's exp_range
+    # reads its own default 1.0 into the schedule's words
+    py_setitem(out, nk[].k_gamma, PythonObject(0.1) if options[11] is None else py_call(b.float, options[11]))
     # nn-losses begin: one loss scalar word, the Huber delta, the smooth_l1 beta or the bce_with_logits
     # pos_weight (autograd/model.mojo FitConfig.huber_delta); the reduction's code rides in the loss word
     var reduction = options[15]
@@ -1382,13 +1389,36 @@ def sequential_compile(mut mods: NativeModules, model: PythonObject, parts: Pyth
         var blank_index = Int(py=py_call(b.int, blank))
         scalar = PythonObject(Float64(-1 - blank_index) if zero_infinity else Float64(blank_index))
     # nn-losses-2 end
+    # lane p090n-optim: poisson_nll's variant (0 log_input, 1 not, 2 log_input and full, 3 full), hinge_embedding's
+    # margin, 1 for bce, soft_margin and multilabel_soft_margin (autograd/model.mojo LOSS_BCE ..)
+    elif loss_name == "poisson_nll":
+        if extra is None:
+            raise Error("TypeError: compile takes poisson_nll's log_input and full in its fourth options tuple")
+        var variant = (0 if Bool(py=extra[NN_X_LOG_INPUT]) else 1) + (2 if Bool(py=extra[NN_X_FULL]) else 0)
+        scalar = PythonObject(Float64(variant))
+    elif loss_name == "hinge_embedding":
+        if extra is None:
+            raise Error("TypeError: compile takes hinge_embedding's margin in its fourth options tuple")
+        scalar = extra[NN_X_MARGIN]
+        if scalar is None or py_type(scalar) is b.bool or py_type(scalar) is b.str:
+            raise Error("TypeError: margin must be a number")
+    elif loss_name == "bce" or loss_name == "soft_margin" or loss_name == "multilabel_soft_margin":
+        scalar = PythonObject(1.0)
     py_setitem(out, nk[].k_huber_delta, py_call(b.float, scalar))
     py_setitem(out, nk[].k_reduction, py_item(context, nk[].k_reduction_codes)[reduction])
     # nn-losses end
     py_setitem(out, nk[].k_tol, py_call(b.float, options[13]))
     py_setitem(out, nk[].k_n_iter_no_change, py_call(b.int, options[14]))
     # nn-blocks-pgseq begin: param_groups and no_decay, admitted and stored once here (none: nothing stored)
-    if len(parts) == 3:
+    if len(parts) >= 3:
+        # lane p090n-optim: parameter groups run the optimizers and schedules before this lane's
+        var opt_name = String(optimizer)
+        if (parts[2][0] is not None or parts[2][1] is not None) and (
+            opt_name == "nadam" or opt_name == "adamax" or opt_name == "radam" or opt_name == "adadelta"
+            or Int(py=py_item(out, nk[].k_sched)) >= NN_SCHED_LINEAR
+        ):
+            raise Error("ValueError: param_groups and no_decay are not available with " + opt_name
+                        + " or the schedule " + String(schedule))
         pgseq_compile_groups(out, options, String(optimizer), Int(py=py_item(out, nk[].k_sched)),
                              Int(py=py_item(out, nk[].k_opt)), parts[2][0], parts[2][1], b, context)
     # nn-blocks-pgseq end

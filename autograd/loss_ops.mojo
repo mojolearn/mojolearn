@@ -26,6 +26,8 @@ from autograd.nn_losses import (
     kl_div_dp, kl_div_dy, bce_logits_term, bce_logits_dp, bce_logits_dy,
 )
 # nn-losses end
+# lane p090n-optim: BCELoss, PoissonNLLLoss, SoftMarginLoss, HingeEmbeddingLoss (autograd/nn_losses2.mojo)
+from autograd.nn_losses2 import LS2_FIRST, LS_HINGE_EMBEDDING, ls2_dp, ls2_dy, ls2_kind, ls2_term
 
 # Codes 1000..1010 are the autograd ops (autograd/ops.mojo); this family is
 # the contiguous range below, asserted free in sequence/dispatch.mojo.
@@ -107,7 +109,7 @@ def clip_probability(p: Float32) -> Float32:
 def ls_elem_kind(kind: Int) -> Bool:
     """True for the elementwise loss kinds (OP_LS_ELEM_FWD, Tape.loss_terms and loss_reduced, the loss fold)."""
     return (kind == LS_MSE or kind == LS_MAE or kind == LS_HUBER or kind == LS_BCE_LOGITS or kind == LS_SMOOTH_L1
-            or kind == LS_NLL or kind == LS_KL_DIV)
+            or kind == LS_NLL or kind == LS_KL_DIV) or ls2_kind(kind)  # lane p090n-optim: after the older kinds
 
 
 def ls_check_param(kind: Int, delta: Float32) raises:
@@ -122,6 +124,9 @@ def ls_check_param(kind: Int, delta: Float32) raises:
         raise Error("bce_with_logits pos_weight must be positive")
     if kind == LS_SMOOTH_L1 and not (delta >= 0 and finite):
         raise Error("smooth_l1 beta must be non-negative")
+    # lane p090n-optim: the hinge margin is any finite number (the other kinds of the lane take no scalar)
+    if kind == LS_HINGE_EMBEDDING and not finite:
+        raise Error("hinge_embedding margin must be finite")
 # nn-losses end
 
 
@@ -153,6 +158,9 @@ def loss_term(kind: Int, p: Float32, y: Float32, delta: Float32) -> Float32:
     if kind == LS_KL_DIV:
         return kl_div_term(p, y)
     # nn-losses end
+    # lane p090n-optim: after every older kind
+    if ls2_kind(kind):
+        return ls2_term(kind, p, y, delta)
     # unreachable: loss_value_into and the tape refuse any other kind
     return Float32(0)
 
@@ -178,6 +186,9 @@ def loss_term_dp(kind: Int, p: Float32, y: Float32, delta: Float32, g: Float32) 
     if kind == LS_KL_DIV:
         return kl_div_dp(p, y, g)
     # nn-losses end
+    # lane p090n-optim: before the fallback (bce_with_logits): one uniform Int compare for that kind
+    if kind >= LS2_FIRST:
+        return ls2_dp(kind, p, y, delta, g)
     # LS_BCE_LOGITS (delta is pos_weight)
     return bce_logits_dp(p, y, delta, g)
 
@@ -193,6 +204,9 @@ def loss_term_dy(kind: Int, p: Float32, y: Float32, delta: Float32, g: Float32) 
     if kind == LS_KL_DIV:
         return kl_div_dy(p, y, g)
     # nn-losses end
+    # lane p090n-optim
+    if kind >= LS2_FIRST:
+        return ls2_dy(kind, p, y, delta, g)
     return -loss_term_dp(kind, p, y, delta, g)
 
 

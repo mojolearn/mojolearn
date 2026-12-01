@@ -63,6 +63,8 @@ from autograd.nn_layers3d import LAYER_CONV_TRANSPOSE3D  # lane nn-layers-3d
 # nn-losses begin
 from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM, REDUCTION_BATCHMEAN, ls_per_row, cross_entropy
 from autograd.loss_ops import LS_MSE, LS_MAE, LS_HUBER, LS_BCE_LOGITS
+from autograd.loss_ops import ls_check_param  # lane p090n-optim
+from autograd.nn_losses2 import LS_BCE, LS_HINGE_EMBEDDING, LS_POISSON_LOG, LS_SOFT_MARGIN  # lane p090n-optim
 from autograd.nn_losses import LS_SMOOTH_L1, LS_NLL, LS_KL_DIV
 # nn-losses end
 # nn-losses-2 begin
@@ -83,6 +85,9 @@ from autograd.nn_optim import (
     NN_OPT_ADAFACTOR, NN_OPT_ADAGRAD, NN_SCHED_MULTI_STEP, NN_SCHED_PLATEAU, NnLamb, NnPlateau, nn_epoch_lr, nn_multi_step_count,
     nn_opt_step, nn_optim_admit, nn_positive_lr, nn_sched_per_step, nn_step_lrs, nn_opt_keeps_third,
 )
+# lane p090n-optim (2026-12-01): nadam .. adadelta, the five schedules after reduce_on_plateau, and compile's training
+# words (accumulation_steps, max_grad_norm, clip_grad_value)
+from autograd.nn_optim import NN_SCHED_LAST, NnTrainLane, nn_opt2_kind, nn_opt2_step, nn_train_admit
 # lane stream-fits (2026-11-25): Sequential.fit(source=), the streamed instance of the fit loop
 from std.math import nan
 from autograd.batch_source import (
@@ -255,8 +260,18 @@ comptime LOSS_CTC = 9
 # reaches them at the end of model_loss's code chain, so no older loss makes a new compare per batch.
 comptime LOSS_DICE = 10
 comptime LOSS_DICE_CE = 11
-comptime LOSS_LAST = LOSS_DICE_CE
 # nn-unet-2 end
+# lane p090n-optim begin: torch.nn.BCELoss, PoissonNLLLoss, SoftMarginLoss, MultiLabelSoftMarginLoss and
+# HingeEmbeddingLoss, elementwise kinds of autograd/nn_losses2.mojo on dense targets of the output's shape. They are
+# reached at the end of model_loss's code chain, past dice and dice_ce. The loss scalar word: PoissonNLLLoss's
+# variant (0: log_input, 1: not, 2: log_input and full, 3: full), HingeEmbeddingLoss's margin, 1 for the others.
+comptime LOSS_BCE = 12
+comptime LOSS_POISSON_NLL = 13
+comptime LOSS_SOFT_MARGIN = 14
+comptime LOSS_MULTILABEL_SOFT_MARGIN = 15
+comptime LOSS_HINGE_EMBEDDING = 16
+comptime LOSS_LAST = LOSS_HINGE_EMBEDDING
+# lane p090n-optim end
 
 comptime TARGET_DENSE = 0        # Y is (N, out) float32
 comptime TARGET_CODES = 1        # Y is N int32 class codes; one-hot built on the executor
@@ -780,6 +795,11 @@ struct FitConfig(Copyable, Movable):
     # nn-blocks-pgseq: the parameter groups (autograd/nn_pgseq.mojo; empty: none, the single-launch step)
     var af_tensors: List[Tuple[Int, Int, Int, Int]]  # parameter offset, rows, columns (0 for vector), group
     var groups: PgSeqTable
+    # lane p090n-optim: compile's training words (autograd/nn_optim.mojo NN_TRAIN_MARK): the global gradient-norm
+    # clip (0: none; lamb's own clip stays its f7), the value clamp (0: none) and the batches a step accumulates
+    var clip_norm: Float32
+    var clip_value: Float32
+    var accum: Int
 
     def __init__(
         out self, loss: Int, target: Int, opt: OptConfig, lr: Float32, sched: Int, sched_step: Int,
@@ -808,6 +828,9 @@ struct FitConfig(Copyable, Movable):
         self.tensor_offs = tensor_offs^
         self.af_tensors = List[Tuple[Int, Int, Int, Int]]()
         self.groups = PgSeqTable()
+        self.clip_norm = Float32(0)
+        self.clip_value = Float32(0)
+        self.accum = 1
 
 
 struct FitValidation(Copyable, Movable):
@@ -845,7 +868,19 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
     if cfg.loss < LOSS_MSE or cfg.loss > LOSS_CTC:
         if cfg.loss < LOSS_MSE or cfg.loss > LOSS_LAST:
             raise Error("model fit: unknown loss code " + String(cfg.loss))
-        _check_seg_fit(spec, cfg)
+        # lane p090n-optim: the codes past dice_ce are elementwise losses on dense targets (one compare more for
+        # a dice fit, once per fit)
+        if cfg.loss <= LOSS_DICE_CE:
+            _check_seg_fit(spec, cfg)
+        else:
+            if cfg.target != TARGET_DENSE:
+                raise Error("model fit: this loss takes targets of the output's shape (no class labels)")
+            if cfg.loss == LOSS_POISSON_NLL and not (
+                cfg.huber_delta == Float32(0) or cfg.huber_delta == Float32(1)
+                or cfg.huber_delta == Float32(2) or cfg.huber_delta == Float32(3)
+            ):
+                raise Error("model fit: the poisson_nll variant word is damaged; call compile again")
+            ls_check_param(_elem_kind_p090n(cfg), cfg.huber_delta)
     # nn-losses begin
     if cfg.reduction != REDUCTION_MEAN and cfg.reduction != REDUCTION_SUM and cfg.reduction != REDUCTION_BATCHMEAN:
         raise Error("model fit: reduction must be 'mean', 'sum' or 'batchmean'")
@@ -904,7 +939,8 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
         raise Error("model fit: the learning rate must be positive and finite in float32")
     if cfg.batch < 1 or cfg.epochs < 1:
         raise Error("model fit: batch size and epochs must be at least 1")
-    if cfg.sched < SCHED_CONSTANT or cfg.sched > NN_SCHED_PLATEAU:
+    # lane p090n-optim: the schedule codes run to NN_SCHED_LAST (warmup_cosine), as nn_optim_admit's above
+    if cfg.sched < SCHED_CONSTANT or cfg.sched > NN_SCHED_LAST:
         raise Error("model fit: unknown learning-rate schedule code " + String(cfg.sched))
     if (cfg.sched == SCHED_STEP or cfg.sched == SCHED_EXPONENTIAL or cfg.sched == NN_SCHED_MULTI_STEP) and not (
         cfg.sched_gamma > Float32(0)
@@ -914,6 +950,10 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
         raise Error("model fit: the step schedule's step size must be at least 1 epoch")
     if cfg.patience < 0:
         raise Error("model fit: n_iter_no_change must be >= 0 (0 trains every epoch)")
+    # lane p090n-optim: the training words, and this lane's two optimizers, which no parameter group runs
+    nn_train_admit(Float64(cfg.clip_norm), Float64(cfg.clip_value), cfg.accum)
+    if cfg.groups.on() and nn_opt2_kind(cfg.opt.kind):
+        raise Error("model fit: param_groups are not available with radam or adadelta")
     comptime if not HAS_DROPOUT:
         if spec.has_dropout():
             raise Error("model fit: Dropout is not available in this build")
@@ -1761,6 +1801,22 @@ def model_loss[E: Exec](
     return tape.loss_reduced(ex, pred, target, kind, cfg.huber_delta, averaged, ls_per_row(kind, cfg.reduction))
 
 
+# lane p090n-optim begin
+def _elem_kind_p090n(cfg: FitConfig) -> Int:
+    """The elementwise kind of a loss past dice_ce (autograd/nn_losses2.mojo; multilabel_soft_margin is
+    bce_with_logits' body); poisson_nll's variant is its scalar word, 0 to 3."""
+    if cfg.loss == LOSS_BCE:
+        return LS_BCE
+    if cfg.loss == LOSS_POISSON_NLL:
+        return LS_POISSON_LOG + Int(cfg.huber_delta)
+    if cfg.loss == LOSS_SOFT_MARGIN:
+        return LS_SOFT_MARGIN
+    if cfg.loss == LOSS_MULTILABEL_SOFT_MARGIN:
+        return LS_BCE_LOGITS
+    return LS_HINGE_EMBEDDING
+# lane p090n-optim end
+
+
 # nn-unet-2 begin
 def _seg_model_loss[E: Exec](
     mut tape: Tape, mut ex: E, cfg: FitConfig, pred: Tensor, target: Tensor,
@@ -1768,7 +1824,19 @@ def _seg_model_loss[E: Exec](
     """dice or dice_ce on the model's (B, C, *spatial) output (check_fit admitted the model and the target): C is
     the output's second axis, S the pixels of a sample, read from the output's rank-N shape (no spec, no data)."""
     if cfg.loss != LOSS_DICE and cfg.loss != LOSS_DICE_CE:
-        raise Error("model: loss code " + String(cfg.loss) + " is not an elementwise loss")
+        # lane p090n-optim: the elementwise losses past dice_ce, where the refusal of an unknown code was (dice and
+        # dice_ce make the same compares as before)
+        if cfg.loss < LOSS_BCE or cfg.loss > LOSS_LAST:
+            raise Error("model: loss code " + String(cfg.loss) + " is not an elementwise loss")
+        var kind = _elem_kind_p090n(cfg)
+        var delta = Float32(1) if kind == LS_BCE_LOGITS else cfg.huber_delta
+        var averaged = cfg.reduction != REDUCTION_SUM
+        if cfg.loss == LOSS_MULTILABEL_SOFT_MARGIN and not averaged:
+            # MultiLabelSoftMarginLoss sums each sample's mean over the classes: the mean over every element
+            # times the rows
+            var mean = tape.loss_reduced(ex, pred, target, kind, delta, True, False)
+            return tape.scale(ex, mean, Float32(tape.rows(pred)))
+        return tape.loss_reduced(ex, pred, target, kind, delta, averaged, False)
     var sh = tape.shape_of(pred)
     if sh.ndim < 3:
         raise Error("model fit: dice and dice_ce take (channels, height, width) logits per sample")
@@ -2360,11 +2428,34 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         af_scales = ex.alloc(4)
         af_parts = ex.alloc(max_parts)
     var lamb = NnLamb(ex, cfg.opt, cfg.tensor_offs, np_)
+    # lane p090n-optim: compile's training words and radam / adadelta, resolved once a fit (autograd/nn_optim.mojo
+    # NnTrainLane; off, allocating nothing, for every fit compiled without them). With accumulation_steps k > 1 the
+    # optimizer steps are counted apart from the batches: `rate_first` is the first optimizer step of this call,
+    # from the position it starts at (arrays: an epoch's start; a source: its pending position, which must start a
+    # group). With k = 1 it is step + 1, the batch counter's, as before.
+    var lane_batches = (N + bs - 1) // bs
+    comptime if streamed:
+        lane_batches = stream[].n_batches
+    var lane = NnTrainLane(ex, cfg.opt.kind, cfg.clip_norm, cfg.clip_value, cfg.accum, np_, lane_batches)
+    var rate_first = step + 1
+    if lane.accum > 1:
+        rate_first = lane.first_step(start, 0)
+        comptime if streamed:
+            if max_steps > 0:
+                raise Error("ValueError: model fit: accumulation_steps > 1 trains whole groups of batches; "
+                            + "steps= would stop inside one. Fit whole passes over the source")
+            var at = stream[].pending()
+            if at[1] % lane.accum != 0:
+                raise Error("ValueError: model fit: the source stands at batch " + String(at[1])
+                            + ", inside a group of accumulation_steps=" + String(lane.accum)
+                            + " batches; resume from a pass's start")
+            rate_first = lane.first_step(at[0], at[1])
     # nn-blocks-pgseq begin: the parameter groups, resolved once a fit (nothing without groups): each group's
     # running products from the step count, LAMB's per-run tables, adagrad's starting sums per group
     pgseq_admit_fit(cfg.groups, cfg.sched)
     # Adafactor uses the step count directly and has no beta products to replay on resume.
-    var pg_state = PgSeqState(cfg.groups, 0 if adafactor else step)
+    # (lane p090n-optim: rate_first - 1 is `step` unless accumulation_steps > 1, then the optimizer steps taken)
+    var pg_state = PgSeqState(cfg.groups, 0 if adafactor else rate_first - 1)
     var pg_lamb = PgSeqLamb(ex, cfg.groups)
     var pg_rates = List[Float32](length=cfg.groups.groups(), fill=Float32(0))
     comptime if grouped:  # the loop's instance (model_fit_state)
@@ -2403,15 +2494,20 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     var per_step = nn_sched_per_step(cfg.sched)
     var step0 = step
     var step_lrs = List[Float32]()
+    # lane p090n-optim: the optimizer steps this call can run (the batches, or with accumulation_steps k > 1 the
+    # groups), from rate_first (step + 1 unless k > 1)
+    var rate_count = cfg.epochs * n_batches
+    if lane.accum > 1:
+        rate_count = cfg.epochs * lane.per_epoch
     if per_step:
-        step_lrs = nn_step_lrs(cfg.sched, cfg.lr, cfg.sched_args, step + 1, cfg.epochs * n_batches)
+        step_lrs = nn_step_lrs(cfg.sched, cfg.lr, cfg.sched_args, rate_first, rate_count)
     # nn-blocks-pgseq: a per-step schedule's rates for every group, filled once (empty without groups)
     var pg_step_lrs = List[List[Float32]]()
     comptime if grouped:
         if per_step:
             for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (once per fit)
-                pg_step_lrs.append(nn_step_lrs(cfg.sched, cfg.groups.lrs[g], cfg.sched_args, step + 1,
-                                               cfg.epochs * n_batches))
+                pg_step_lrs.append(nn_step_lrs(cfg.sched, cfg.groups.lrs[g], cfg.sched_args, rate_first,
+                                               rate_count))
     var plateau_on = cfg.sched == NN_SCHED_PLATEAU
     var dloss = ex.alloc(n_batches)
     var dcurve = ex.alloc(cfg.epochs)
@@ -2640,33 +2736,69 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
                 _copy(ex, Sv + so, P + ranges[2 * r], ranges[2 * r + 1])
                 so += ranges[2 * r + 1]
-            var step_lr = step_lrs[step - step0 - 1] if per_step else lr
-            comptime if grouped:
-                # nn-blocks-pgseq: one step a run of one group's tensors, each at its group's rate
-                if per_step:
-                    for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (a rate a group)
-                        pg_rates[g] = pg_step_lrs[g][step - step0 - 1]
-            comptime if adafactor:
-                for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
-                    var tensor = cfg.af_tensors[j]
-                    var off = tensor[0]
-                    var rate = step_lr
-                    var eps = cfg.opt.eps
-                    var decay = cfg.opt.wd
+            if lane.on:
+                # lane p090n-optim (autograd/nn_optim.mojo NnTrainLane): the batch joins its accumulation group and,
+                # when the group is complete, its mean gradient is clipped and stepped at the optimizer step t_opt
+                # (the batch counter unless accumulation_steps > 1). The same three updates as below; radam and
+                # adadelta step through nn_opt2_step. A fit with the lane off pays this one Bool test a batch.
+                if lane.before_step(ex, Gr, np_, bi, n_batches):
+                    var t_opt = step if lane.accum == 1 else lane.step_of(epoch, bi)
+                    var lr_t = step_lrs[t_opt - rate_first] if per_step else lr
                     comptime if grouped:
-                        var group = tensor[3]
-                        rate = pg_rates[group]
-                        eps = cfg.groups.cfgs[group].eps
-                        decay = cfg.groups.cfgs[group].wd
-                    adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], step,
-                                     Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
-                                     af_update, af_scales, af_parts)
-            elif grouped:
-                pgseq_step(ex, cfg.groups, pg_state, step, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
+                        if per_step:
+                            for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (a rate a group)
+                                pg_rates[g] = pg_step_lrs[g][t_opt - rate_first]
+                    comptime if adafactor:
+                        for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
+                            var tensor = cfg.af_tensors[j]
+                            var off = tensor[0]
+                            var rate = lr_t
+                            var eps = cfg.opt.eps
+                            var decay = cfg.opt.wd
+                            comptime if grouped:
+                                var group = tensor[3]
+                                rate = pg_rates[group]
+                                eps = cfg.groups.cfgs[group].eps
+                                decay = cfg.groups.cfgs[group].wd
+                            adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], t_opt,
+                                             Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
+                                             af_update, af_scales, af_parts)
+                    elif grouped:
+                        pgseq_step(ex, cfg.groups, pg_state, t_opt, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
+                    else:
+                        if lane.kind_on:
+                            nn_opt2_step(ex, cfg.opt, t_opt, lr_t, P, Gr, s1, s2, np_)
+                        else:
+                            nn_opt_step(ex, cfg.opt, st, t_opt, lr_t, P, Gr, s1, s2, s3, np_, lamb)
             else:
-                nn_opt_step(ex, cfg.opt, st, step, step_lr, P, Gr, s1, s2, s3, np_, lamb)
+                var step_lr = step_lrs[step - step0 - 1] if per_step else lr
+                comptime if grouped:
+                    # nn-blocks-pgseq: one step a run of one group's tensors, each at its group's rate
+                    if per_step:
+                        for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (a rate a group)
+                            pg_rates[g] = pg_step_lrs[g][step - step0 - 1]
+                comptime if adafactor:
+                    for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
+                        var tensor = cfg.af_tensors[j]
+                        var off = tensor[0]
+                        var rate = step_lr
+                        var eps = cfg.opt.eps
+                        var decay = cfg.opt.wd
+                        comptime if grouped:
+                            var group = tensor[3]
+                            rate = pg_rates[group]
+                            eps = cfg.groups.cfgs[group].eps
+                            decay = cfg.groups.cfgs[group].wd
+                        adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], step,
+                                         Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
+                                         af_update, af_scales, af_parts)
+                elif grouped:
+                    pgseq_step(ex, cfg.groups, pg_state, step, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
+                else:
+                    nn_opt_step(ex, cfg.opt, st, step, step_lr, P, Gr, s1, s2, s3, np_, lamb)
             if has_blocks:
-                # p090n-blocks: the block weights moved in place: the step entries re-check them (both arms)
+                # p090n-blocks: the block weights moved in place: the step entries re-check them (both arms; a
+                # batch that only joined an accumulation group re-checks unchanged weights)
                 blocks.weights_changed(ex)
             so = 0
             for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
@@ -2814,6 +2946,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     else:
         source_part_store(ProgramTrainingSource(), St + FS_SOURCE)
     lamb.release(ex)
+    lane.release(ex)  # lane p090n-optim
     pg_lamb.release(ex)  # nn-blocks-pgseq
     # p090n-blocks: the runtime's storage and step entries (named here, so it lives to the end of the loop)
     blocks.release(ex)

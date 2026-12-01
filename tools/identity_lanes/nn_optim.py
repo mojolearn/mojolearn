@@ -60,10 +60,44 @@ def _(ml, X, yc, yr, Xh=None):
     x, y, xh = _nn_optim_data(X, yr, Xh)
     a = _nn_optim_fit(ml, x, y, xh, 4, optimizer="lamb", lr=0.02, schedule="one_cycle", total_steps=12,
                       cycle_momentum=False)
-    b = _nn_optim_fit(ml, x, y, xh, 4, optimizer="lamb", lr=0.02, trust_clip=True, max_grad_norm=None,
+    # lane p090n-optim: lamb's max_grad_norm None is timm's 1.0 now; 0 is the unclipped form this fit reaches
+    b = _nn_optim_fit(ml, x, y, xh, 4, optimizer="lamb", lr=0.02, trust_clip=True, max_grad_norm=0,
                       schedule="linear_warmup", warmup_steps=3, total_steps=12)
     parts = {"onecycle_" + k: v for k, v in _nn_optim_hash(a).items()}
     parts.update({"warmup_" + k: v for k, v in _nn_optim_hash(b).items()})
+    return _fit(parts)
+
+
+@lane("sequence-optim-nadam-radam")
+def _(ml, X, yc, yr, Xh=None):
+    """nadam (decoupled weight decay, momentum_decay) with linear, and radam with warmup_cosine and max_grad_norm:
+    twelve steps each (radam's first steps are unrectified, its later ones rectified)."""
+    x, y, xh = _nn_optim_data(X, yr, Xh)
+    a = _nn_optim_fit(ml, x, y, xh, 4, optimizer="nadam", lr=0.01, weight_decay=0.01, decoupled_weight_decay=True,
+                      momentum_decay=0.01, schedule="linear", start_factor=0.5, total_iters=3)
+    b = _nn_optim_fit(ml, x, y, xh, 4, optimizer="radam", lr=0.02, weight_decay=0.01, schedule="warmup_cosine",
+                      warmup_steps=3, total_steps=12, eta_min=1e-3, max_grad_norm=0.5)
+    parts = {"nadam_" + k: v for k, v in _nn_optim_hash(a).items()}
+    parts.update({"radam_" + k: v for k, v in _nn_optim_hash(b).items()})
+    return _fit(parts)
+
+
+@lane("sequence-optim-adamax-adadelta")
+def _(ml, X, yc, yr, Xh=None):
+    """adamax with polynomial and clip_grad_value; adadelta with cyclic (triangular2) and accumulation_steps=2
+    (three batches an epoch: a group of two, then a group of one); adam with constant_factor, accumulation_steps=3
+    and max_grad_norm."""
+    x, y, xh = _nn_optim_data(X, yr, Xh)
+    a = _nn_optim_fit(ml, x, y, xh, 4, optimizer="adamax", lr=0.02, schedule="polynomial", total_iters=4, power=2.0,
+                      clip_grad_value=0.05)
+    b = _nn_optim_fit(ml, x, y, xh, 4, optimizer="adadelta", lr=1.0, rho=0.8, weight_decay=0.01, schedule="cyclic",
+                      base_lr=0.5, max_lr=1.0, step_size_up=2, mode="triangular2", cycle_momentum=False,
+                      accumulation_steps=2)
+    c = _nn_optim_fit(ml, x, y, xh, 4, optimizer="adam", lr=0.01, schedule="constant_factor", factor=0.5,
+                      total_iters=2, accumulation_steps=3, max_grad_norm=1.0)
+    parts = {"adamax_" + k: v for k, v in _nn_optim_hash(a).items()}
+    parts.update({"adadelta_" + k: v for k, v in _nn_optim_hash(b).items()})
+    parts.update({"accum_" + k: v for k, v in _nn_optim_hash(c).items()})
     return _fit(parts)
 
 
@@ -73,4 +107,5 @@ def _(ml, X, yc, yr, Xh=None):
 _batch_decl("n/a:training-trajectory (two seeded fits per lane; the loss curve, optimizer buffers, parameters "
             "and predictions are train parts digested whole, and the lane holds no estimator; Sequential.predict "
             "keeps its batch part on sequence-mlp)",
-            "sequence-optim-rmsprop", "sequence-optim-adagrad", "sequence-optim-lamb")
+            "sequence-optim-rmsprop", "sequence-optim-adagrad", "sequence-optim-lamb",
+            "sequence-optim-nadam-radam", "sequence-optim-adamax-adadelta")

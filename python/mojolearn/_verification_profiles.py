@@ -28,7 +28,7 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           'sequence-composed-recurrent',
                           'sequence-composed-conv1d',
                           # lane nn-losses: one seeded step per added loss
-                          'sequence-composed-losses',
+                          'sequence-composed-losses', 'sequence-composed-losses-3',  # lane p090n-optim: losses-3
                           # lane nn-losses-2: log_softmax with nll / kl_div, and ctc
                           'sequence-composed-log-softmax-ctc',
                           # nn-recurrent: the recurrent options (tools/identity_lanes/nn_recurrent.py)
@@ -56,6 +56,7 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # nn-norms end
                           # lane nn-optim begin: Sequential.compile's optimizers and schedules, small fits
                           'sequence-optim-rmsprop', 'sequence-optim-adagrad', 'sequence-optim-lamb',
+                          'sequence-optim-nadam-radam', 'sequence-optim-adamax-adadelta',  # lane p090n-optim
                           # lane nn-optim end
                           # nn-conv3d begin
                           'sequence-composed-conv3d', 'sequence-composed-pool3d',
