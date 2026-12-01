@@ -76,7 +76,7 @@ def desc_name(k: Int) -> String:
     return "NumValenceElectrons"
 
 
-struct AtomBonds(ImplicitlyCopyable, Movable):
+struct AtomBonds(TrivialRegisterPassable):
     """An atom's bonds to heavy neighbours by type, its heavy degree and its doubled valence (bond orders x 2 with
     aromatic 3, plus 2 per hydrogen)."""
     var single: Int
@@ -119,6 +119,7 @@ def _fallback(base: Float32, per_nbr: Float32, n: Int, h: Int) -> Float32:
     return v if v > Float32(0) else Float32(0)
 
 
+@always_inline
 def tpsa_atom(g: IP, w: IP, l: GL, a: Int, th: Int, ab: AtomBonds) -> Float32:
     """Ertl's polar surface contribution of atom a (0 for any element but N and O)."""
     var z = Int(g[l.z() + a])
@@ -221,6 +222,7 @@ def _double_to_onps(g: IP, w: IP, l: GL, x: Int, ring_only_excluded: Bool) -> Bo
     return False
 
 
+@always_inline
 def is_donor(g: IP, w: IP, l: GL, a: Int, th: Int, ab: AtomBonds) -> Bool:
     """RDKit's NumHDonors pattern (module docstring)."""
     var z = Int(g[l.z() + a])
@@ -235,6 +237,7 @@ def is_donor(g: IP, w: IP, l: GL, a: Int, th: Int, ab: AtomBonds) -> Bool:
     return False
 
 
+@always_inline
 def is_acceptor(g: IP, w: IP, l: GL, a: Int, th: Int, ab: AtomBonds) -> Bool:
     """RDKit's NumHAcceptors pattern (module docstring)."""
     var z = Int(g[l.z() + a])
@@ -285,6 +288,7 @@ def _rotatable_end(g: IP, w: IP, l: GL, a: Int) -> Bool:
     return True
 
 
+@always_inline
 def descriptor_item(m: Int, g: IP, w: IP, l: GL, res: FP):
     """Molecule m's row of DESC_COUNT values at res[m * DESC_COUNT] (module docstring). Reads the adjacency and ring
     flags `prepare_item` wrote; recounts the components with `ring_item` (the same words again)."""

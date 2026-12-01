@@ -1,0 +1,14 @@
+{
+ "_doc": [
+  "DECLARED: the families each chem lane TESTS (lane nf-chem, 2026-12-01; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md).",
+  "The five lanes of tools/identity_lanes/chem.py run mojolearn.chem only (bindings _mojolearn_chem_host and",
+  "_mojolearn_chem). The chem door imports the fingerprint admission (bindings/fingerprint_input_unpack.mojo) and the",
+  "fingerprint cells (x_neighbors/fp_cells.mojo) as Mojo source compiled into its own binding: no other family's",
+  "binding is loaded."
+ ],
+ "chem-descriptors": "chem",
+ "chem-morgan": "chem",
+ "chem-paths": "chem",
+ "chem-read": "chem",
+ "chem-select": "chem"
+}

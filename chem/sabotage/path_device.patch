@@ -1,0 +1,13 @@
+diff --git a/chem/chem_dev.mojo b/chem/chem_dev.mojo
+index 070c5b4f30..1f6977693d 100644
+--- a/chem/chem_dev.mojo
++++ b/chem/chem_dev.mojo
+@@ -91,7 +91,7 @@ def chem_path_kernel(
+ ):
+     var t = _tid()
+     if t < Int(m_):
+-        path_item(t, g, w, GL(Int(m_), Int(a_), Int(b_)), Int(min_path_), Int(max_path_), Int(fp_size_),
++        path_item(t, g, w, GL(Int(m_), Int(a_), Int(b_)), Int(min_path_) + 1, Int(max_path_), Int(fp_size_),  # SABOTAGE chem-path-gpu (lane nf-chem)
+                   Int(count_), bits, counts)
+ 
+ 

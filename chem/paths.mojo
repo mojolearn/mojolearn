@@ -49,6 +49,7 @@ def path_identifier(g: IP, l: GL, atoms: Array[Int32, PATH_MAX + 1], bonds: Arra
     return h
 
 
+@always_inline
 def path_item(
     m: Int, g: IP, w: IP, l: GL, min_path: Int, max_path: Int, fp_size: Int, count: Int, bits: BP, counts: UP,
 ):

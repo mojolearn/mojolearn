@@ -16,6 +16,7 @@ def scan_blocks(count: Int) -> Int:
     return (count + CHEM_SCAN_BLOCK - 1) // CHEM_SCAN_BLOCK if count > 0 else 0
 
 
+@always_inline
 def scan_part_item(t: Int, cnt: LP, part: LP, count: Int):
     """Block t: the sum of its counts."""
     var lo = t * CHEM_SCAN_BLOCK
@@ -26,6 +27,7 @@ def scan_part_item(t: Int, cnt: LP, part: LP, count: Int):
     part[t] = s
 
 
+@always_inline
 def scan_top_item(t: Int, part: LP, total: LP, blocks: Int):
     """One item: the exclusive scan of the block sums in place; the total to total[0]."""
     var run = Int64(0)
@@ -36,6 +38,7 @@ def scan_top_item(t: Int, part: LP, total: LP, blocks: Int):
     total[0] = run
 
 
+@always_inline
 def scan_fill_item(t: Int, cnt: LP, part: LP, off: LP, count: Int):
     """Block t: each count's exclusive offset."""
     var lo = t * CHEM_SCAN_BLOCK

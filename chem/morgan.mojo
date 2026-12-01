@@ -67,6 +67,7 @@ def morgan_mol_words(g: IP, l: GL, m: Int) -> Int:
     return max(1, (nb + 31) // 32)
 
 
+@always_inline
 def morgan_words_item(m: Int, g: IP, l: GL, radius: Int, cnt: LP):
     """cnt[m] = molecule m's workspace words (module docstring)."""
     var na = Int(g[l.atom_ptr() + m + 1]) - Int(g[l.atom_ptr() + m])
@@ -84,6 +85,7 @@ def _emit(id: UInt32, m: Int, fp_size: Int, count: Int, bits: BP, counts: UP):
         bits[at] = bits[at] | (UInt8(0x80) >> UInt8(b % 8))
 
 
+@always_inline
 def morgan_item(
     m: Int, g: IP, w: IP, l: GL, radius: Int, fp_size: Int, count: Int, redundant: Int,
     inv: UP, ws: UP, boff: LP, bits: BP, counts: UP,

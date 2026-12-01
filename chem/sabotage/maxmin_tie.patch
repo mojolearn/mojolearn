@@ -1,0 +1,13 @@
+diff --git a/chem/select.mojo b/chem/select.mojo
+index b37539f93a..0e7e29ff60 100644
+--- a/chem/select.mojo
++++ b/chem/select.mojo
+@@ -174,7 +174,7 @@ def host_maxmin(
+                     if d < v:
+                         v = d
+                 pm[i] = v
+-                if pt[i] == 0 and v > bv:
++                if pt[i] == 0 and v >= bv:  # SABOTAGE chem-maxmin-tie (lane nf-chem): the highest index of a block's maxima
+                     bv = v
+                     bi = Int32(i)
+             pbv[b] = bv

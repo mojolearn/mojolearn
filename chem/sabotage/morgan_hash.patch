@@ -1,0 +1,29 @@
+diff --git a/chem/morgan.mojo b/chem/morgan.mojo
+index 89f039caf2..7000a60415 100644
+--- a/chem/morgan.mojo
++++ b/chem/morgan.mojo
+@@ -36,7 +36,7 @@ from chem.scan import LP
+ @always_inline
+ def hash_combine(seed: UInt32, v: UInt32) -> UInt32:
+     """boost::hash_combine on 32-bit words: wraps, no float."""
+-    return seed ^ (v + UInt32(0x9E3779B9) + (seed << 6) + (seed >> 2))
++    return seed ^ (v + UInt32(0x9E3779B8) + (seed << 6) + (seed >> 2))  # SABOTAGE chem-morgan-hash (lane nf-chem)
+ 
+ 
+ @always_inline
+@@ -67,6 +67,7 @@ def morgan_mol_words(g: IP, l: GL, m: Int) -> Int:
+     return max(1, (nb + 31) // 32)
+ 
+ 
++@always_inline
+ def morgan_words_item(m: Int, g: IP, l: GL, radius: Int, cnt: LP):
+     """cnt[m] = molecule m's workspace words (module docstring)."""
+     var na = Int(g[l.atom_ptr() + m + 1]) - Int(g[l.atom_ptr() + m])
+@@ -84,6 +85,7 @@ def _emit(id: UInt32, m: Int, fp_size: Int, count: Int, bits: BP, counts: UP):
+         bits[at] = bits[at] | (UInt8(0x80) >> UInt8(b % 8))
+ 
+ 
++@always_inline
+ def morgan_item(
+     m: Int, g: IP, w: IP, l: GL, radius: Int, fp_size: Int, count: Int, redundant: Int,
+     inv: UP, ws: UP, boff: LP, bits: BP, counts: UP,

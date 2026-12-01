@@ -175,7 +175,7 @@ def _smiles_batch(source: PythonObject, who: String, b: PythonObject) raises -> 
     for i in range(m):  # driver-loop: over the caller's strings, one copy of each text (UNPACK)
         var s = read_str(items[i], "smiles")
         for c in s.as_bytes():
-            text.append(c)
+            text.append(UInt8(Int(c)))
         offs[i + 1] = Int64(len(text))
     if len(text) == 0:
         text.append(UInt8(0))  # a valid address; every string is empty and is refused by name
