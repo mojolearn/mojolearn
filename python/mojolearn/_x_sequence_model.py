@@ -2734,6 +2734,70 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "forward_train", (X, lengths), _SEQUENTIAL_CONTEXT)
 
+    def evaluate(self, X, y, *, lengths=None, target_lengths=None):
+        """The loss of one batch, without training.
+
+        The compiled loss of every row of ``X`` in inference mode, as
+        :meth:`fit` evaluates ``validation_data``: dropout is off and a batch
+        norm uses its running statistics. Nothing changes: the parameters,
+        the optimizer state and the step counter stay as they are.
+
+        Parameters
+        ----------
+        X, y, lengths, target_lengths
+            As :meth:`train_step`.
+
+        Returns
+        -------
+        float
+            The batch's loss, under the compiled ``reduction``.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((16, 4), dtype=np.float32)
+        >>> y = rng.random(16, dtype=np.float32)
+        >>> model = mojolearn.Sequential().linear(8).relu().linear(1).compile(loss="mse")
+        >>> loss = model.train_step(X[:8], y[:8])
+        >>> held_out = model.evaluate(X[8:], y[8:])
+        """
+        return _SEQUENTIAL_ENTRY(self, "evaluate", (X, y, 0, lengths, target_lengths), _SEQUENTIAL_CONTEXT)
+
+    def next_tokens(self, X, lengths=None):
+        """The greedy next token after each row of a language model.
+
+        For a model ending in :meth:`lm_head`, the token id with the largest
+        logit at each row's last position (with ``lengths``, at position
+        ``lengths[i] - 1``); ties go to the lowest id. Only the ids leave
+        the device.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, length)
+            Token ids, as :meth:`predict` takes them.
+        lengths : array-like of int of shape (n_samples,) or None, default None
+            Each row's number of real tokens, from 1 to ``length``; the
+            positions after it may hold any ids (attention is causal, so they
+            do not change the earlier logits).
+
+        Returns
+        -------
+        ndarray of int32 of shape (n_samples,)
+            The next token of each row.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> config = mojolearn.LanguageModelConfig(length=8, d_model=16, n_heads=2, n_kv=1, head_dim=8,
+        ...                                        intermediate=32, n_layers=1, vocab_size=32)
+        >>> model = mojolearn.LanguageModel(config)
+        >>> ids = np.random.default_rng(0).integers(0, 32, (4, 9), dtype=np.int32)
+        >>> loss = model.train_step(ids[:, :8], ids[:, 1:])
+        >>> tokens = model.next_tokens(ids[:, :8], lengths=[8, 5, 3, 1])
+        """
+        return _SEQUENTIAL_ENTRY(self, "next_tokens", (X, lengths), _SEQUENTIAL_CONTEXT)
+
     # ------------------------------------------------------------ weight import
 
     def load_state_dict(self, state, *, source=None, names=None, prefix="", strict=True):

@@ -50,6 +50,8 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # p090n-blocks: the block kinds and the tied head, one seeded step each
                           'sequence-composed-blocks', 'sequence-composed-mamba1-block',
                           'sequence-composed-mamba2-block',
+                          # p090n-bytelm: the language model recipe, one seeded step, evaluate, next_tokens
+                          'sequence-language-model',
                           # nn-activations end
                           # nn-norms begin: group and instance norm models, one seeded step each
                           'sequence-norms-resnet1d-gn', 'sequence-norms-instance',
