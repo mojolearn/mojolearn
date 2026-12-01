@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..cb3461f888 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -361,7 +361,7 @@ def pde_lax_wendroff_point(src: PdePtr, dst: PdePtr, i: Int, n0: Int, n1: Int, n
+             var ump = src[pde_neighbor(im, b, 1, n0, n1, n2, bc)]
+             var umm = src[pde_neighbor(im, b, -1, n0, n1, n2, bc)]
+             var cross = ftz(ftz(upp - upm) - ftz(ump - umm))
+-            acc = ftz(acc + ftz(identical_mul(k, cross)))
++            acc = ftz(acc - ftz(identical_mul(k, cross)))  # SABOTAGE pde (lane nf-pde): cross term negated
+     dst[i] = acc
+ 
+ 

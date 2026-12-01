@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..46bb04ef63 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -146,7 +146,7 @@ def pde_second_diff(src: PdePtr, i: Int, u: Float32, axis: Int, n0: Int, n1: Int
+     var s = pde_stride(n1, n2, axis)
+     var ul = src[pde_shift(i, c, n, s, -1, bc)]
+     var ur = src[pde_shift(i, c, n, s, 1, bc)]
+-    return ftz(ftz(ul + ur) - ftz(u + u))
++    return ftz(ftz(ul + ur) - u)  # SABOTAGE pde (lane nf-pde): one u, not two
+ 
+ 
+ @always_inline

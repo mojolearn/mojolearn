@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..c60a9c0054 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -393,7 +393,7 @@ def pde_leapfrog_point(prev: PdePtr, cur: PdePtr, dst: PdePtr, i: Int, n0: Int,
+         dst[i] = g
+         return
+     var u = cur[i]
+-    var acc = ftz(ftz(u + u) - prev[i])
++    var acc = ftz(u - prev[i])  # SABOTAGE pde (lane nf-pde): one u, not two
+     for a in range(first, 3):  # small-loop: the active axes, in axis order
+         acc = ftz(acc + ftz(identical_mul(pde_pick(a, s0, s1, s2), pde_second_diff(cur, i, u, a, n0, n1, n2, bc))))
+     dst[i] = acc

@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..ae31de2743 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -601,7 +601,7 @@ def pde_poisson_point(z: PdePtr, i: Int, n0: Int, n1: Int, n2: Int, first: Int,
+         z[2 * i] = Float32(0)
+         z[2 * i + 1] = Float32(0)
+         return
+-    var m = identical_div(Float32(-1), kk)
++    var m = identical_div(Float32(1), kk)  # SABOTAGE pde (lane nf-pde): the sign of the inverse Laplacian
+     z[2 * i] = ftz(identical_mul(z[2 * i], m))
+     z[2 * i + 1] = ftz(identical_mul(z[2 * i + 1], m))
+ 

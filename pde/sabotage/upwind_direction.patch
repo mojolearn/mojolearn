@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..61516e4b3d 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -324,7 +324,7 @@ def pde_upwind_point(src: PdePtr, dst: PdePtr, i: Int, n0: Int, n1: Int, n2: Int
+     for a in range(first, 3):  # small-loop: the active axes, in axis order
+         var nu = pde_pick(a, nu0, nu1, nu2)
+         var d: Float32
+-        if nu >= Float32(0):
++        if nu < Float32(0):  # SABOTAGE pde (lane nf-pde): downwind
+             d = ftz(u - src[pde_neighbor(i, a, -1, n0, n1, n2, bc)])
+         else:
+             d = ftz(src[pde_neighbor(i, a, 1, n0, n1, n2, bc)] - u)

@@ -1,0 +1,586 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The PDE family on the host column (lane nf-pde, 2026-12-01): the bodies of pde/pde_body.mojo, every grid point
+of a step split across the host's cores in fixed chunks of PDE_HOST_CHUNK points (a chunk count that depends only
+on the grid size; the words do not depend on it at all, because each point's body reads only the previous step).
+The device column is pde/device/pde_device.mojo: the same sequence of the same bodies, the same words.
+
+The loop over time steps and over the solver's iterations is the driver loop of the method (sequential by nature:
+step n + 1 reads step n); everything inside a step is parallel. The reductions are the fixed tree of
+`pde_host_reduce` (hazard row 2 of pde/pde_body.mojo), the same pairs the device's shared-memory tree adds.
+
+The spectral solvers call the FFT family's host pass (x_fft/host/fft_host.mojo `fft_host_pass`); its tables are
+kept in that family's process store (a SharedSlot found by name, with its layout word), so this binary and the FFT
+family's share one store safely.
+
+The sabotage arm (-D MOJOLEARN_HOST_SABOTAGE=1, the host gate's negative control) negates the first word of the
+first output after every operation.
+"""
+from std.memory import bitcast, unsafe_memcpy
+from std.sys.compile import is_defined
+from core.host_parallel import host_parallelize
+from core.hostptr import f32_ptr
+from x_fft.fft_plan import FftPass
+from x_fft.host.fft_host import fft_host_pass
+from pde.pde_body import (
+    PdePtr, PDE_RB, PDE_RED_SUM, PDE_RED_MAX, PDE_BC_DIRICHLET, pde_tree_combine, pde_dot_term, pde_weight,
+    pde_heat_point, pde_jacobi_point, pde_cg_start_point, pde_cg_residual_point, pde_cg_product_point,
+    pde_cg_update_point, pde_cg_direction_point, pde_cg_ratio, pde_upwind_point, pde_lax_wendroff_point,
+    pde_wave_start_point, pde_leapfrog_point, pde_copy_point, pde_sw_cell_speed, pde_sw_point, pde_sw_step_scalars,
+    pde_real_to_complex_point, pde_complex_real_point, pde_square_point, pde_poisson_point, pde_heat_spectral_point,
+    pde_dealias_point, pde_burgers_point, pde_reduce_term, PDE_TERM_VALUE, PDE_TERM_SQ, PDE_TERM_DOT,
+    PDE_TERM_SPEED,
+)
+from pde.pde_plan import (
+    PdeRequest, PDE_OP_HEAT, PDE_OP_ADVECTION, PDE_OP_WAVE, PDE_OP_SHALLOW_WATER, PDE_OP_POISSON_SPECTRAL,
+    PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL, PDE_HEAT_EXPLICIT, PDE_HEAT_JACOBI, PDE_HEAT_CG,
+    PDE_ADV_UPWIND, PDE_SW_ADAPTIVE, PC_R0, PC_G, PC_DIAG, PC_INV_DIAG, PC_NU0, PC_H0, PC_Q0, PC_K01, PC_K02, PC_K12,
+    PC_S0, PC_HS0, PC_DT, PC_GRAV, PC_HALF_G, PC_DX, PC_DY, PC_SW_DT, PC_CFL, PC_DMIN, PC_KF0, PC_DT_TOTAL,
+    PC_HALF_DT, PC_NU_DT,
+)
+
+comptime PDE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
+
+#: Points per host task (a size rule, not a machine rule).
+comptime PDE_HOST_CHUNK = 4096
+
+def pde_chunks(total: Int) -> Int:
+    return (total + PDE_HOST_CHUNK - 1) // PDE_HOST_CHUNK
+
+
+def _ptr(addr: Int) raises -> PdePtr:
+    return f32_ptr(addr).unsafe_origin_cast[MutAnyOrigin]()
+
+
+def _list_ptr(mut values: List[Float32]) -> PdePtr:
+    return values.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+
+def _host_level(term: Int, kind: Int, a: PdePtr, b: PdePtr, n: Int, dst: PdePtr, n0: Int, n1: Int, n2: Int,
+                first: Int, bc: Int, grav: Float32):
+    """One level of the tree: block k of PDE_RB words (zero padded) folded at strides PDE_RB / 2 .. 1 into dst[k]."""
+    var blocks = (n + PDE_RB - 1) // PDE_RB
+
+    def task(k: Int) {imm term, imm kind, imm a, imm b, imm n, imm dst, imm n0, imm n1, imm n2, imm first, imm bc,
+                      imm grav}:
+        var v = List[Float32](length=PDE_RB, fill=Float32(0))
+        for t in range(PDE_RB):  # the block's words
+            var i = k * PDE_RB + t
+            if i < n:
+                v[t] = pde_reduce_term(term, a, b, i, n0, n1, n2, first, bc, grav)
+        var w = PDE_RB // 2
+        while w >= 1:  # the tree's strides
+            for t in range(w):  # the pairs of this stride
+                v[t] = pde_tree_combine(kind, v[t], v[t + w])
+            w = w // 2
+        dst[k] = v[0]
+
+    host_parallelize(task, blocks)
+
+
+def pde_host_reduce(term: Int, kind: Int, a: PdePtr, b: PdePtr, n: Int, n0: Int, n1: Int, n2: Int, first: Int,
+                    bc: Int, grav: Float32) -> Float32:
+    """The fixed tree of hazard row 2 over the n words of `term`: level 0 reads the terms, every later level the
+    previous level's block words, until one word is left."""
+    var blocks = (n + PDE_RB - 1) // PDE_RB
+    var part = List[Float32](length=blocks, fill=Float32(0))
+    var pp = _list_ptr(part)
+    _host_level(term, kind, a, b, n, pp, n0, n1, n2, first, bc, grav)
+    var count = blocks
+    while count > 1:  # driver-loop: over the tree's levels (a function of n only)
+        var nb = (count + PDE_RB - 1) // PDE_RB
+        var nxt = List[Float32](length=nb, fill=Float32(0))
+        var np = _list_ptr(nxt)
+        _host_level(PDE_TERM_VALUE, kind, pp, pp, count, np, 1, 1, count, 2, 0, grav)
+        _ = len(part)  # read by the level above
+        part = nxt^
+        pp = _list_ptr(part)
+        count = nb
+    var result = part[0]
+    _ = len(part)
+    return result
+
+
+# ---------------------------------------------------------------- the finite-difference solvers
+
+
+def _host_copy(src: PdePtr, dst: PdePtr, n: Int):
+    def task(c: Int) {imm src, imm dst, imm n}:
+        var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+        for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+            pde_copy_point(src, dst, i)
+
+    host_parallelize(task, pde_chunks(n))
+
+
+def _host_heat_explicit(r: PdeRequest, src0: PdePtr, out: PdePtr, mut work: List[Float32]):
+    var n = r.size()
+    var n0 = r.n0
+    var n1 = r.n1
+    var n2 = r.n2
+    var first = r.first()
+    var bc = r.bc
+    var g = r.coef[PC_G]
+    var c0 = r.coef[PC_R0]
+    var c1 = r.coef[PC_R0 + 1]
+    var c2 = r.coef[PC_R0 + 2]
+    var wp = _list_ptr(work)
+    var src = src0
+    for s in range(r.steps):  # driver-loop: over the time steps
+        # the last step writes the output: step s writes `out` when steps - 1 - s is even
+        var dst = out if (r.steps - 1 - s) % 2 == 0 else wp
+
+        def task(c: Int) {imm src, imm dst, imm n, imm n0, imm n1, imm n2, imm first, imm bc, imm g, imm c0, imm c1,
+                          imm c2}:
+            var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+            for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                pde_heat_point(src, dst, i, n0, n1, n2, first, bc, g, c0, c1, c2)
+
+        host_parallelize(task, pde_chunks(n))
+        src = dst
+    _ = len(work)
+
+
+def _host_heat_implicit(r: PdeRequest, src0: PdePtr, out: PdePtr):
+    """Backward Euler, A u^{n+1} = u^n, by `iters` Jacobi sweeps or conjugate-gradient iterations per step (a fixed
+    count: no stopping test, so every column runs the same work)."""
+    var n = r.size()
+    var n0 = r.n0
+    var n1 = r.n1
+    var n2 = r.n2
+    var first = r.first()
+    var bc = r.bc
+    var g = r.coef[PC_G]
+    var diag = r.coef[PC_DIAG]
+    var inv_diag = r.coef[PC_INV_DIAG]
+    var c0 = r.coef[PC_R0]
+    var c1 = r.coef[PC_R0 + 1]
+    var c2 = r.coef[PC_R0 + 2]
+    var bl = List[Float32](length=n, fill=Float32(0))
+    var xl = List[Float32](length=n, fill=Float32(0))
+    var yl = List[Float32](length=n, fill=Float32(0))
+    var ql = List[Float32](length=n, fill=Float32(0))
+    var pl = List[Float32](length=n, fill=Float32(0))
+    var b = _list_ptr(bl)
+    var x = _list_ptr(xl)
+    var y = _list_ptr(yl)  # Jacobi's second iterate; the conjugate-gradient residual
+    var q = _list_ptr(ql)
+    var p = _list_ptr(pl)
+    _host_copy(src0, b, n)
+    var chunks = pde_chunks(n)
+    for _ in range(r.steps):  # driver-loop: over the time steps
+        if r.scheme == PDE_HEAT_JACOBI:
+            _host_copy(b, x, n)
+            for _ in range(r.iters):  # driver-loop: over the fixed Jacobi sweeps
+                var xs = x
+                var xd = y
+
+                def jac(c: Int) {imm b, imm xs, imm xd, imm n, imm n0, imm n1, imm n2, imm first, imm bc, imm g,
+                                 imm inv_diag, imm c0, imm c1, imm c2}:
+                    var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+                    for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                        pde_jacobi_point(b, xs, xd, i, n0, n1, n2, first, bc, g, inv_diag, c0, c1, c2)
+
+                host_parallelize(jac, chunks)
+                x = xd
+                y = xs
+        else:
+            var rr_ = y
+
+            def start(c: Int) {imm b, imm x, imm n, imm n0, imm n1, imm n2, imm first, imm bc, imm g}:
+                var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+                for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                    pde_cg_start_point(b, x, i, n0, n1, n2, first, bc, g)
+
+            host_parallelize(start, chunks)
+
+            def resid(c: Int) {imm b, imm x, imm rr_, imm p, imm n, imm n0, imm n1, imm n2, imm first, imm bc,
+                               imm diag, imm c0, imm c1, imm c2}:
+                var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+                for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                    pde_cg_residual_point(b, x, rr_, p, i, n0, n1, n2, first, bc, diag, c0, c1, c2)
+
+            host_parallelize(resid, chunks)
+            var rho = pde_host_reduce(PDE_TERM_SQ, PDE_RED_SUM, rr_, rr_, n, n0, n1, n2, first, bc, Float32(0))
+            for _ in range(r.iters):  # driver-loop: over the fixed conjugate-gradient iterations
+
+                def prod(c: Int) {imm p, imm q, imm n, imm n0, imm n1, imm n2, imm first, imm bc, imm diag, imm c0,
+                                  imm c1, imm c2}:
+                    var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+                    for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                        pde_cg_product_point(p, q, i, n0, n1, n2, first, bc, diag, c0, c1, c2)
+
+                host_parallelize(prod, chunks)
+                var pq = pde_host_reduce(PDE_TERM_DOT, PDE_RED_SUM, p, q, n, n0, n1, n2, first, bc, Float32(0))
+                var alpha = pde_cg_ratio(rho, pq)
+
+                def upd(c: Int) {imm x, imm rr_, imm p, imm q, imm n, imm alpha}:
+                    var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+                    for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                        pde_cg_update_point(x, rr_, p, q, i, alpha)
+
+                host_parallelize(upd, chunks)
+                var rho_new = pde_host_reduce(PDE_TERM_SQ, PDE_RED_SUM, rr_, rr_, n, n0, n1, n2, first, bc,
+                                              Float32(0))
+                var beta = pde_cg_ratio(rho_new, rho)
+                rho = rho_new
+
+                def dirn(c: Int) {imm rr_, imm p, imm n, imm beta}:
+                    var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+                    for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                        pde_cg_direction_point(rr_, p, i, beta)
+
+                host_parallelize(dirn, chunks)
+        # the new step's right-hand side is this step's solution
+        var t = b
+        b = x
+        x = t
+    _host_copy(b, out, n)
+    _ = len(bl)
+    _ = len(xl)
+    _ = len(yl)
+    _ = len(ql)
+    _ = len(pl)
+
+
+def _host_heat(r: PdeRequest) raises:
+    var src0 = _ptr(r.in0)
+    var out = _ptr(r.out0)
+    if r.steps == 0:
+        _host_copy(src0, out, r.size())
+        return
+    if r.scheme == PDE_HEAT_EXPLICIT:
+        var work = List[Float32](length=r.size(), fill=Float32(0))
+        _host_heat_explicit(r, src0, out, work)
+        return
+    _host_heat_implicit(r, src0, out)
+
+
+def _host_advection(r: PdeRequest) raises:
+    var src = _ptr(r.in0)
+    var out = _ptr(r.out0)
+    var n = r.size()
+    if r.steps == 0:
+        _host_copy(src, out, n)
+        return
+    var n0 = r.n0
+    var n1 = r.n1
+    var n2 = r.n2
+    var first = r.first()
+    var bc = r.bc
+    var g = r.coef[PC_G]
+    var upwind = r.scheme == PDE_ADV_UPWIND
+    var u0 = r.coef[PC_NU0]
+    var u1 = r.coef[PC_NU0 + 1]
+    var u2 = r.coef[PC_NU0 + 2]
+    var h0 = r.coef[PC_H0]
+    var h1 = r.coef[PC_H0 + 1]
+    var h2 = r.coef[PC_H0 + 2]
+    var q0 = r.coef[PC_Q0]
+    var q1 = r.coef[PC_Q0 + 1]
+    var q2 = r.coef[PC_Q0 + 2]
+    var k01 = r.coef[PC_K01]
+    var k02 = r.coef[PC_K02]
+    var k12 = r.coef[PC_K12]
+    var work = List[Float32](length=n, fill=Float32(0))
+    var wp = _list_ptr(work)
+    for s in range(r.steps):  # driver-loop: over the time steps
+        var dst = out if (r.steps - 1 - s) % 2 == 0 else wp
+
+        # the scheme is decided once per call; each closure holds one scheme's loop
+        if upwind:
+            def up(c: Int) {imm src, imm dst, imm n, imm n0, imm n1, imm n2, imm first, imm bc, imm g, imm u0, imm u1,
+                            imm u2}:
+                var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+                for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                    pde_upwind_point(src, dst, i, n0, n1, n2, first, bc, g, u0, u1, u2)
+
+            host_parallelize(up, pde_chunks(n))
+        else:
+            def lw(c: Int) {imm src, imm dst, imm n, imm n0, imm n1, imm n2, imm first, imm bc, imm g, imm h0, imm h1,
+                            imm h2, imm q0, imm q1, imm q2, imm k01, imm k02, imm k12}:
+                var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+                for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                    pde_lax_wendroff_point(src, dst, i, n0, n1, n2, first, bc, g, h0, h1, h2, q0, q1, q2, k01, k02,
+                                           k12)
+
+            host_parallelize(lw, pde_chunks(n))
+        src = dst
+    _ = len(work)
+
+
+def _host_wave(r: PdeRequest) raises:
+    var u0p = _ptr(r.in0)
+    var out = _ptr(r.out0)
+    var n = r.size()
+    if r.steps == 0:
+        _host_copy(u0p, out, n)
+        return
+    var n0 = r.n0
+    var n1 = r.n1
+    var n2 = r.n2
+    var first = r.first()
+    var bc = r.bc
+    var g = r.coef[PC_G]
+    var dt = r.coef[PC_DT]
+    var s0 = r.coef[PC_S0]
+    var s1 = r.coef[PC_S0 + 1]
+    var s2 = r.coef[PC_S0 + 2]
+    var hs0 = r.coef[PC_HS0]
+    var hs1 = r.coef[PC_HS0 + 1]
+    var hs2 = r.coef[PC_HS0 + 2]
+    # without an initial velocity the start step reads zeros (the door passes no buffer)
+    var zeros = List[Float32](length=n if r.in1 == 0 else 1, fill=Float32(0))
+    var vel = _list_ptr(zeros) if r.in1 == 0 else _ptr(r.in1)
+    var al = List[Float32](length=n, fill=Float32(0))
+    var bl = List[Float32](length=n, fill=Float32(0))
+    var cl = List[Float32](length=n, fill=Float32(0))
+    var prev = _list_ptr(al)
+    var cur = _list_ptr(bl)
+    var nxt = _list_ptr(cl)
+    _host_copy(u0p, prev, n)
+
+    def start(c: Int) {imm prev, imm vel, imm cur, imm n, imm n0, imm n1, imm n2, imm first, imm bc, imm g, imm dt,
+                       imm hs0, imm hs1, imm hs2}:
+        var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+        for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+            pde_wave_start_point(prev, vel, cur, i, n0, n1, n2, first, bc, g, dt, hs0, hs1, hs2)
+
+    host_parallelize(start, pde_chunks(n))
+    for _ in range(1, r.steps):  # driver-loop: over the time steps after the first
+        var pv = prev
+        var cu = cur
+        var nx = nxt
+
+        def leap(c: Int) {imm pv, imm cu, imm nx, imm n, imm n0, imm n1, imm n2, imm first, imm bc, imm g, imm s0,
+                          imm s1, imm s2}:
+            var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+            for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                pde_leapfrog_point(pv, cu, nx, i, n0, n1, n2, first, bc, g, s0, s1, s2)
+
+        host_parallelize(leap, pde_chunks(n))
+        prev = cu
+        cur = nx
+        nxt = pv
+    _host_copy(cur, out, n)
+    _ = len(zeros)
+    _ = len(al)
+    _ = len(bl)
+    _ = len(cl)
+
+
+def _host_shallow_water(r: PdeRequest) raises:
+    var ny = r.n1
+    var nx = r.n2
+    var cells = ny * nx
+    var bc = r.bc
+    var grav = r.coef[PC_GRAV]
+    var half_g = r.coef[PC_HALF_G]
+    var adaptive = r.scheme == PDE_SW_ADAPTIVE
+    var cfl = r.coef[PC_CFL]
+    var dmin = r.coef[PC_DMIN]
+    var dx = r.coef[PC_DX]
+    var dy = r.coef[PC_DY]
+    var ul = List[Float32](length=3 * cells, fill=Float32(0))
+    var vl = List[Float32](length=3 * cells, fill=Float32(0))
+    var sl = List[Float32](length=8, fill=Float32(0))
+    var u = _list_ptr(ul)
+    var v = _list_ptr(vl)
+    var s = _list_ptr(sl)
+    _host_copy(_ptr(r.in0), u, cells)
+    _host_copy(_ptr(r.in1), _list_ptr(ul) + cells, cells)
+    _host_copy(_ptr(r.in2), _list_ptr(ul) + 2 * cells, cells)
+    sl[1] = r.coef[PC_SW_DT]
+    for _ in range(r.steps):  # driver-loop: over the time steps
+        if adaptive:
+            sl[0] = pde_host_reduce(PDE_TERM_SPEED, PDE_RED_MAX, u, u, cells, 1, ny, nx, 1, 0, grav)
+        pde_sw_step_scalars(s, adaptive, cfl, dmin, dx, dy)
+        var ly = sl[3]
+        var lx = sl[2]
+        var src = u
+        var dst = v
+
+        def task(c: Int) {imm src, imm dst, imm cells, imm ny, imm nx, imm bc, imm grav, imm half_g, imm ly, imm lx}:
+            var hi = min(cells, (c + 1) * PDE_HOST_CHUNK)
+            for j in range(c * PDE_HOST_CHUNK, hi):  # the task's cells
+                pde_sw_point(src, dst, j, ny, nx, bc, grav, half_g, ly, lx)
+
+        host_parallelize(task, pde_chunks(cells))
+        u = dst
+        v = src
+    _host_copy(u, _ptr(r.out0), cells)
+    _host_copy(u + cells, _ptr(r.out1), cells)
+    _host_copy(u + 2 * cells, _ptr(r.out2), cells)
+    var tp = _ptr(r.out_t)
+    tp[0] = sl[4]
+    _ = len(ul)
+    _ = len(vl)
+    _ = len(sl)
+
+
+# ---------------------------------------------------------------- the spectral solvers
+
+
+def _host_passes(mut a: PdePtr, mut b: PdePtr, dims: List[Int], inverse: Bool) raises:
+    """The complex transform of every axis of the grid, in axis order: a -> b -> a ..; on return `a` holds the
+    result (the two names are swapped after every pass). The inverse scales each axis by 1 / n (numpy's
+    "backward" norm, the scale word made by the FFT family's rule)."""
+    for ax in range(len(dims)):  # driver-loop: over the grid's axes
+        var nlen = dims[ax]
+        var scale = Float32(1)
+        var scaled = False
+        if inverse and nlen > 1:
+            scale = Float32(Float64(1) / Float64(nlen))
+            scaled = True
+        fft_host_pass(a, False, dims, FftPass(ax, nlen, nlen, inverse, False, scale, scaled), False, False, False, b)
+        var t = a
+        a = b
+        b = t
+
+
+def _host_spectral(r: PdeRequest) raises:
+    var n = r.size()
+    var n0 = r.n0
+    var n1 = r.n1
+    var n2 = r.n2
+    var first = r.first()
+    var dims = r.dims()
+    var k0 = r.coef[PC_KF0]
+    var k1 = r.coef[PC_KF0 + 1]
+    var k2 = r.coef[PC_KF0 + 2]
+    var dtt = r.coef[PC_DT_TOTAL]
+    var op = r.op
+    var zl = List[Float32](length=2 * n, fill=Float32(0))
+    var wl = List[Float32](length=2 * n, fill=Float32(0))
+    var z = _list_ptr(zl)
+    var w = _list_ptr(wl)
+    var src = _ptr(r.in0)
+    var chunks = pde_chunks(n)
+
+    def gather(c: Int) {imm src, imm z, imm n}:
+        var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+        for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+            pde_real_to_complex_point(src, z, i)
+
+    host_parallelize(gather, chunks)
+    _host_passes(z, w, dims, False)
+    var zz = z
+
+    if op == PDE_OP_POISSON_SPECTRAL:
+        def poisson(c: Int) {imm zz, imm n, imm n0, imm n1, imm n2, imm first, imm k0, imm k1, imm k2}:
+            var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+            for i in range(c * PDE_HOST_CHUNK, hi):  # the task's modes
+                pde_poisson_point(zz, i, n0, n1, n2, first, k0, k1, k2)
+
+        host_parallelize(poisson, chunks)
+    else:
+        def heat(c: Int) {imm zz, imm n, imm n0, imm n1, imm n2, imm first, imm k0, imm k1, imm k2, imm dtt}:
+            var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+            for i in range(c * PDE_HOST_CHUNK, hi):  # the task's modes
+                pde_heat_spectral_point(zz, i, n0, n1, n2, first, k0, k1, k2, dtt)
+
+        host_parallelize(heat, chunks)
+    _host_passes(z, w, dims, True)
+    var out = _ptr(r.out0)
+    var zr = z
+
+    def take(c: Int) {imm zr, imm out, imm n}:
+        var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+        for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+            pde_complex_real_point(zr, out, i)
+
+    host_parallelize(take, chunks)
+    _ = len(zl)
+    _ = len(wl)
+
+
+def _host_burgers(r: PdeRequest) raises:
+    """The pseudo-spectral Burgers solver on the 1-D periodic grid of n points: z = the dealiased spectrum of u0;
+    per step y = IFFT(z), q = FFT(y^2), z <- the implicit-explicit update (pde_burgers_point); u = Re IFFT(z)."""
+    var n = r.size()
+    var dims = r.dims()
+    var kf = r.coef[PC_KF0 + 2]
+    var half_dt = r.coef[PC_HALF_DT]
+    var nu_dt = r.coef[PC_NU_DT]
+    var zl = List[Float32](length=2 * n, fill=Float32(0))
+    var wl = List[Float32](length=2 * n, fill=Float32(0))
+    var yl = List[Float32](length=2 * n, fill=Float32(0))
+    var ql = List[Float32](length=2 * n, fill=Float32(0))
+    var z = _list_ptr(zl)
+    var w = _list_ptr(wl)
+    var y = _list_ptr(yl)
+    var q = _list_ptr(ql)
+    var src = _ptr(r.in0)
+    var chunks = pde_chunks(n)
+
+    def gather(c: Int) {imm src, imm y, imm n}:
+        var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+        for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+            pde_real_to_complex_point(src, y, i)
+
+    host_parallelize(gather, chunks)
+    # one axis: one pass, y -> z
+    fft_host_pass(y, False, dims, FftPass(0, n, n, False, False, Float32(1), False), False, False, False, z)
+    var z0 = z
+
+    def dealias(c: Int) {imm z0, imm n}:
+        var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+        for i in range(c * PDE_HOST_CHUNK, hi):  # the task's modes
+            pde_dealias_point(z0, i, n)
+
+    host_parallelize(dealias, chunks)
+    var inv_scale = Float32(Float64(1) / Float64(n))
+    var inv_scaled = n > 1
+    var inv_pass = FftPass(0, n, n, True, False, inv_scale if inv_scaled else Float32(1), inv_scaled)
+    var fwd_pass = FftPass(0, n, n, False, False, Float32(1), False)
+    for _ in range(r.steps):  # driver-loop: over the time steps
+        fft_host_pass(z, False, dims, inv_pass, False, False, False, y)
+
+        def square(c: Int) {imm y, imm w, imm n}:
+            var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+            for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+                pde_square_point(y, w, i)
+
+        host_parallelize(square, chunks)
+        fft_host_pass(w, False, dims, fwd_pass, False, False, False, q)
+
+        def update(c: Int) {imm z, imm q, imm n, imm kf, imm half_dt, imm nu_dt}:
+            var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+            for i in range(c * PDE_HOST_CHUNK, hi):  # the task's modes
+                pde_burgers_point(z, q, i, n, kf, half_dt, nu_dt)
+
+        host_parallelize(update, chunks)
+    fft_host_pass(z, False, dims, inv_pass, False, False, False, y)
+    var out = _ptr(r.out0)
+
+    def take(c: Int) {imm y, imm out, imm n}:
+        var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
+        for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
+            pde_complex_real_point(y, out, i)
+
+    host_parallelize(take, chunks)
+    _ = len(zl)
+    _ = len(wl)
+    _ = len(yl)
+    _ = len(ql)
+
+
+def pde_run_host(r: PdeRequest) raises:
+    """RUN on the host column: the request's operation, into the door's output words."""
+    if r.op == PDE_OP_HEAT:
+        _host_heat(r)
+    elif r.op == PDE_OP_ADVECTION:
+        _host_advection(r)
+    elif r.op == PDE_OP_WAVE:
+        _host_wave(r)
+    elif r.op == PDE_OP_SHALLOW_WATER:
+        _host_shallow_water(r)
+    elif r.op == PDE_OP_POISSON_SPECTRAL or r.op == PDE_OP_HEAT_SPECTRAL:
+        _host_spectral(r)
+    elif r.op == PDE_OP_BURGERS_SPECTRAL:
+        _host_burgers(r)
+    else:
+        raise Error("RuntimeError: pde: unknown operation " + String(r.op))
+    comptime if PDE_HOST_SABOTAGE:
+        var o = _ptr(r.out0)
+        o[0] = -o[0]
