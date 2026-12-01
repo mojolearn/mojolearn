@@ -1,0 +1,15 @@
+{
+ "_doc": [
+  "DECLARED: the families each lane TESTS (lane post090-vsplit-C, 2026-12-01; tools/release_families.py module docstring, 'A LANE MAY DECLARE WHAT IT TESTS'; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md section 4, batch C). Each set is what the lane's process loads by a reading of the import-time connections it reaches (the record's lane-loads-v1 check refuses a set that is too small, so a wrong set re-records, never hides).",
+  "ARIMA, ExponentialSmoothing, kpss_test, select_d: _arima_impl / _tsa_impl connect the series images and the shared parallel owner (_native_tsa_bridge): series."
+ ],
+ "arima": "series",
+ "arima-011": "series",
+ "arima-exog": "series",
+ "arima-exog-seasonal": "series",
+ "arima-seasonal-c": "series",
+ "holtwinters": "series",
+ "holtwinters-multiplicative": "series",
+ "kpss": "series",
+ "select-d": "series"
+}

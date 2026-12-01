@@ -1,0 +1,265 @@
+{
+ "_doc": [
+  "DECLARED: the families each lane TESTS (lane post090-vsplit-C, 2026-12-01; tools/release_families.py module docstring, 'A LANE MAY DECLARE WHAT IT TESTS'; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md section 4, batch C). Each set is what the lane's process loads by a reading of the import-time connections it reaches (the record's lane-loads-v1 check refuses a set that is too small, so a wrong set re-records, never hides).",
+  "linear_model (ols, ridge, logistic, qn): its import connects the estimators and x_linear images, LinearRegression's TSQR on the x_decomp image (decomp; _native_classical_bridge._connect_tables) and LogisticRegression's class-weight programs on the x_trees image (trees; _native_logistic_bridge.connect): [decomp, linear, trees].",
+  "lasso, elasticnet: _solver_impl loads _mojolearn_solver, which the map keeps in linalg (merged with _mojolearn_linalg in _mojolearn_native_linalg): [linalg, linear] until the solver is re-homed to linear.",
+  "LinearSVC / LinearSVR: svm.py connects the kernel door and imports _svm_impl (_mojolearn_svm and _mojolearn_x_neighbors) and connects _mojolearn_estimators and _mojolearn_x_trees: [cluster, kernel, linear, trees].",
+  "the x-* expansion lanes: _expansion_linear depends on model_selection (_families.DEPENDS), whose import connects the x_trees tables (trees) and the metrics door (_expansion_metrics -> _metrics_door): [linear, metrics, trees]."
+ ],
+ "elasticnet": [
+  "linalg",
+  "linear"
+ ],
+ "elasticnet-l2end-no-intercept": [
+  "linalg",
+  "linear"
+ ],
+ "lasso": [
+  "linalg",
+  "linear"
+ ],
+ "linear-svc": [
+  "cluster",
+  "kernel",
+  "linear",
+  "trees"
+ ],
+ "linear-svc-squared-hinge": [
+  "cluster",
+  "kernel",
+  "linear",
+  "trees"
+ ],
+ "linear-svr": [
+  "cluster",
+  "kernel",
+  "linear",
+  "trees"
+ ],
+ "linear-svr-squared": [
+  "cluster",
+  "kernel",
+  "linear",
+  "trees"
+ ],
+ "logistic": [
+  "decomp",
+  "linear",
+  "trees"
+ ],
+ "logistic-elasticnet": [
+  "decomp",
+  "linear",
+  "trees"
+ ],
+ "logistic-l1": [
+  "decomp",
+  "linear",
+  "trees"
+ ],
+ "logistic-multiclass": [
+  "decomp",
+  "linear",
+  "trees"
+ ],
+ "logistic-unpenalized-no-intercept": [
+  "decomp",
+  "linear",
+  "trees"
+ ],
+ "ols": [
+  "decomp",
+  "linear",
+  "trees"
+ ],
+ "ols-no-intercept": [
+  "decomp",
+  "linear",
+  "trees"
+ ],
+ "ols-weighted": [
+  "decomp",
+  "linear",
+  "trees"
+ ],
+ "qn-absolute": [
+  "decomp",
+  "linear",
+  "trees"
+ ],
+ "qn-squared": [
+  "decomp",
+  "linear",
+  "trees"
+ ],
+ "ridge": [
+  "decomp",
+  "linear",
+  "trees"
+ ],
+ "ridge-no-intercept": [
+  "decomp",
+  "linear",
+  "trees"
+ ],
+ "x-ard": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-bayes-ridge": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-bayes-ridge-sw": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-enet-cv": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-glm-gamma": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-glm-poisson": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-glm-poisson-sw": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-glm-tweedie": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-huber": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-huber-sw": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-isotonic": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-lars": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-lasso-cv": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-lasso-cv-pos": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-lasso-lars": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-lasso-lars-pos": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-logistic-cv": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-logistic-cv-w": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-pa-clf": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-pa-reg": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-perceptron": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-quantile": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-quantile-sw": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-ridge-clf": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-ridge-clf-w": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-ridge-cv": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-ridge-cv-sw": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-sgd-clf": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-sgd-clf-w": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-sgd-ocsvm": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-sgd-reg": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-sgd-reg-sw": [
+  "linear",
+  "metrics",
+  "trees"
+ ]
+}

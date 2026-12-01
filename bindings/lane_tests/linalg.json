@@ -1,0 +1,164 @@
+{
+ "_doc": [
+  "DECLARED: the families each lane TESTS (lane post090-vsplit-C, 2026-12-01; tools/release_families.py module docstring, 'A LANE MAY DECLARE WHAT IT TESTS'; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md section 4, batch C). Each set is what the lane's process loads by a reading of the import-time connections it reaches (the record's lane-loads-v1 check refuses a set that is too small, so a wrong set re-records, never hides).",
+  "mojolearn.linalg (gemm, lowbit, qr, eigh, svdvals): linalg.py imports _linalg_impl (the linalg door, _mojolearn_linalg), connects the x_decomp kit (decomp) and imports Cholesky, whose class binds _mojolearn_gp on a GPU install (kernel; the class connection loads it): [decomp, kernel, linalg]. Cholesky alone: [kernel, linalg].",
+  "the function lanes (tools/identity_lanes/functions_linalg.py) hand their inputs again as TrainDeviceArray on the GPU side (form 'train': mojolearn._training_impl, neural): the linalg ones [decomp, kernel, linalg, neural], the top-level decomposition kit ones (lstsq, solve, lu_factor, lu_solve, randomized_svd, sparse_encode; _decomp_linalg, _decomp_dl) [decomp, neural]."
+ ],
+ "cholesky": [
+  "kernel",
+  "linalg"
+ ],
+ "fn-linalg-dequantize-int15": [
+  "decomp",
+  "kernel",
+  "linalg",
+  "neural"
+ ],
+ "fn-linalg-dequantize-int8": [
+  "decomp",
+  "kernel",
+  "linalg",
+  "neural"
+ ],
+ "fn-linalg-eigh": [
+  "decomp",
+  "kernel",
+  "linalg",
+  "neural"
+ ],
+ "fn-linalg-from-bf16": [
+  "decomp",
+  "kernel",
+  "linalg",
+  "neural"
+ ],
+ "fn-linalg-matmul": [
+  "decomp",
+  "kernel",
+  "linalg",
+  "neural"
+ ],
+ "fn-linalg-matmul-bf16": [
+  "decomp",
+  "kernel",
+  "linalg",
+  "neural"
+ ],
+ "fn-linalg-matmul-int15": [
+  "decomp",
+  "kernel",
+  "linalg",
+  "neural"
+ ],
+ "fn-linalg-matmul-int8": [
+  "decomp",
+  "kernel",
+  "linalg",
+  "neural"
+ ],
+ "fn-linalg-qr": [
+  "decomp",
+  "kernel",
+  "linalg",
+  "neural"
+ ],
+ "fn-linalg-quantize-int15": [
+  "decomp",
+  "kernel",
+  "linalg",
+  "neural"
+ ],
+ "fn-linalg-quantize-int8": [
+  "decomp",
+  "kernel",
+  "linalg",
+  "neural"
+ ],
+ "fn-linalg-svd": [
+  "decomp",
+  "kernel",
+  "linalg",
+  "neural"
+ ],
+ "fn-linalg-svdvals": [
+  "decomp",
+  "kernel",
+  "linalg",
+  "neural"
+ ],
+ "fn-linalg-to-bf16": [
+  "decomp",
+  "kernel",
+  "linalg",
+  "neural"
+ ],
+ "fn-lstsq": [
+  "decomp",
+  "neural"
+ ],
+ "fn-lu-factor": [
+  "decomp",
+  "neural"
+ ],
+ "fn-lu-solve": [
+  "decomp",
+  "neural"
+ ],
+ "fn-randomized-svd": [
+  "decomp",
+  "neural"
+ ],
+ "fn-solve": [
+  "decomp",
+  "neural"
+ ],
+ "fn-sparse-encode": [
+  "decomp",
+  "neural"
+ ],
+ "gemm-bf16": [
+  "decomp",
+  "kernel",
+  "linalg"
+ ],
+ "gemm-int15": [
+  "decomp",
+  "kernel",
+  "linalg"
+ ],
+ "gemm-int8": [
+  "decomp",
+  "kernel",
+  "linalg"
+ ],
+ "gemm-pinned": [
+  "decomp",
+  "kernel",
+  "linalg"
+ ],
+ "gemm-transposed": [
+  "decomp",
+  "kernel",
+  "linalg"
+ ],
+ "linalg-eigh": [
+  "decomp",
+  "kernel",
+  "linalg"
+ ],
+ "linalg-qr": [
+  "decomp",
+  "kernel",
+  "linalg"
+ ],
+ "linalg-svdvals": [
+  "decomp",
+  "kernel",
+  "linalg"
+ ],
+ "lowbit-conversions": [
+  "decomp",
+  "kernel",
+  "linalg"
+ ]
+}
