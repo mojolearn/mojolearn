@@ -21,8 +21,10 @@ def _nn_losses_2_parts(B, m, x, y, prefix, parts, **fit):
 def _(ml, X, yc, yr, Xh=None):
     """One seeded full-batch step of: linear(6), tanh, linear(3), log_softmax under nll (3 classes) and under
     kl_div (reduction 'batchmean'); and gru(8), linear(4), log_softmax over (6, 4) frame samples under ctc (blank 0,
-    sequence lengths 3..6, target lengths 1..2). Inputs are seeded in Mojo; labels, distributions and lengths are
-    cut from them."""
+    sequence lengths 3..6, target lengths 1..2), and the same frame model under ctc with blank 3 and
+    zero_infinity=True on sequence lengths 1..4 and target lengths 2..1, where every fourth sample has two labels
+    for one step (no alignment: loss 0 and no gradient). Inputs are seeded in Mojo; labels, distributions and
+    lengths are cut from them."""
     B = _sequence_tape_binding(ml)
     x = _sequence_tape_seeded(B, (_NN_LOSSES_2_ROWS, 8), 61, 0)
     z = _sequence_tape_seeded(B, (_NN_LOSSES_2_ROWS, 3), 63, 0)
@@ -44,6 +46,12 @@ def _(ml, X, yc, yr, Xh=None):
     ctc = S(numeric_mode="identical", input_shape=(6, 4)).gru(8).linear(4).log_softmax()
     _nn_losses_2_parts(B, ctc.compile(loss="ctc", blank=0, optimizer="sgd", lr=0.05), f, ctc_y, "ctc_", parts,
                        lengths=lengths, target_lengths=target_lengths)
+    # lane post090-neural-1: a blank other than 0 and zero_infinity (labels 0..2, blank 3; rows 0, 4, 8, .. have
+    # one step and two labels)
+    ctc_zero = S(numeric_mode="identical", input_shape=(6, 4)).gru(8).linear(4).log_softmax()
+    _nn_losses_2_parts(B, ctc_zero.compile(loss="ctc", blank=3, zero_infinity=True, optimizer="sgd", lr=0.05), f,
+                       np.ascontiguousarray(ctc_y - np.float32(1)), "ctc_zero_", parts,
+                       lengths=(1 + rows % 4).astype(np.int64), target_lengths=(2 - rows % 2).astype(np.int64))
     return _fit(parts)
 
 
