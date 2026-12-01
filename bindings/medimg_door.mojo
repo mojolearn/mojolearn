@@ -365,6 +365,11 @@ def _mi_metric_code(name_in: String, where: String) raises -> Int:
     raise Error("NotImplementedError: " + where + ": the metric is not implemented.")
 
 
+# CPU ONLY, by design (lane cov-nf-d, 2026-12-01): compute_confusion_matrix_metric takes no image, only a (..., 4)
+# table of counts, and does a handful of float32 operations per row; a device launch and two copies would cost more
+# than the whole call. Both bindings compile this door, so `device=` is not a parameter and every column runs these
+# same words (medimg/finish.mojo `mi_confusion_metric`, the one body). Its lane part (fn-medimg-seg-metrics `rates`,
+# `rates_all`) records that on both sides.
 def _mi_confusion_metric(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """compute_confusion_matrix_metric: args = (slot, metric_name, confusion_matrix). The matrix's last axis holds
     [tp, fp, tn, fn]; the result has the other axes. A per-volume table of four words: computed here, on the host,

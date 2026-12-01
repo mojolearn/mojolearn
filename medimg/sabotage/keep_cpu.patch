@@ -1,0 +1,12 @@
+diff --git a/medimg/host/region_host.mojo b/medimg/host/region_host.mojo
+--- a/medimg/host/region_host.mojo
++++ b/medimg/host/region_host.mojo
+@@ -339,7 +339,7 @@
+         var o = _b(dst)
+         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
+             var m = l[t]
+-            o[t] = UInt8(0) if m == MI_LAB_NONE else keep[Int(m)]
++            o[t] = UInt8(0) if m == MI_LAB_NONE else UInt8(1) - keep[Int(m)]  # SABOTAGE medimg-keep-cpu (lane cov-nf-d): the host largest-component mask keeps the other regions, the CPU binding only
+ 
+     host_parallelize(mask, tasks)
+     _ = len(la_l)
