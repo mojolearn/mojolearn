@@ -1,0 +1,15 @@
+diff --git a/conformal/common.mojo b/conformal/common.mojo
+index e7aed83b2d..50a4eacf72 100644
+--- a/conformal/common.mojo
++++ b/conformal/common.mojo
+@@ -175,8 +175,8 @@ def fold_of_position(p: Int, n: Int, n_splits: Int) -> Int:
+     var r = n % n_splits
+     var border = r * (q + 1)
+     if p < border:
+-        return p // (q + 1)
+-    return r + (p - border) // q
++        return p % n_splits  # SABOTAGE conformal-folds (lane nf-conformal): positions dealt round robin, not in runs
++    return p % n_splits
+ 
+ 
+ def assign_folds(n: Int, n_splits: Int, seed: UInt64, folds: I32P):

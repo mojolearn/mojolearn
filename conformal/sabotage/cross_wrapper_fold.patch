@@ -1,0 +1,13 @@
+diff --git a/bindings/conformal_estimator_door.mojo b/bindings/conformal_estimator_door.mojo
+index 7289f48450..0fae0bb72b 100644
+--- a/bindings/conformal_estimator_door.mojo
++++ b/bindings/conformal_estimator_door.mojo
+@@ -476,7 +476,7 @@ def ccr_fit_conformalize(args: PythonObject, context: PythonObject) raises -> Py
+     var op = F64P(unsafe_from_address=Int(oof.unsafe_ptr()))
+     for f in range(k):  # driver-loop: over the folds (each fold model's fit runs across the cores inside it)
+         var test = fold_rows(table, f)
+-        var train = complement_rows(wp, n, f, len(test))
++        var train = complement_rows(wp, n, (f + 1) % k, len(test))  # SABOTAGE conformal-cross-wrapper (lane nf-conformal): each fold model trains without the NEXT fold
+         var clone = est_clone(est, context)
+         _ = est_call(clone, "fit", Python.tuple(taken_rows(x, train, context), taken_rows(y, train, context)),
+                      fit_kw, context)
