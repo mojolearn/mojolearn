@@ -5,8 +5,10 @@ family's entry (bindings/conformal_family_door.mojo `x_conformal_c`). Each takes
 so it works with the output of any estimator.
 
 UNPACK: every numeric input as float64 words (`conf_vec` / `conf_mat`: one parallel cast unless already C-order
-float64), refused when not finite or of the wrong length; option words by name. RUN: conformal/ on the host cores
-with the GIL released. PACK: float64, uint8 or int32 Arrays. No module state.
+float64), refused when not finite or of the wrong length; option words by name; the `device` word admitted to a
+column (bindings/conformal_column.mojo `conf_image`). RUN: one request (conformal/request.mojo) on that column: the
+host cores (conformal/run.mojo) or the GPU binding `_mojolearn_x_conformal` (conformal/device.mojo), the same
+bodies. PACK: float64, uint8 or int32 Arrays. No module state.
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -16,18 +18,15 @@ from bindings.conformal_unpack import (
     conf_choice, conf_seed, conf_device, conf_codes, conf_positive, conf_f64_out, conf_u8_out, conf_i32_out,
     conf_shape3, conf_block,
 )
-from conformal.common import F64P, U8P, I32P, CONFORMAL_MAX_ROWS, assign_folds, first_bad_code, sorted_words
-from conformal.split import (
-    SplitCalibration, split_calibrate, split_intervals, split_scores, level_quantiles, level_ranks,
+from core.d64_words import dw
+from conformal.common import F64P, U8P, I32P, CONFORMAL_MAX_ROWS, first_bad_code
+from conformal.cross import METHOD_PLUS, METHOD_MINMAX, METHOD_BASE
+from conformal.classify import CLASS_LAC, CLASS_APS, CLASS_RAPS, LAST_FALSE, LAST_TRUE, LAST_RANDOMIZED
+from conformal.request import (
+    ConfReq, CR_SPLIT, CR_CLASS, CR_REG_COVERAGE, CR_REG_WIDTH, CR_CLASS_COVERAGE, CR_CLASS_WIDTH, CR_FOLDS,
+    CR_CROSS, CR_CQR, CR_ACI,
 )
-from conformal.cross import cross_run, METHOD_PLUS, METHOD_MINMAX, METHOD_BASE
-from conformal.cqr import CqrCalibration, cqr_calibrate, cqr_intervals
-from conformal.aci import aci_run
-from conformal.classify import (
-    ClassCalibration, class_calibrate, class_sets, CLASS_LAC, CLASS_APS, CLASS_RAPS, LAST_FALSE, LAST_TRUE,
-    LAST_RANDOMIZED,
-)
-from conformal.metrics import regression_coverage, regression_width, class_coverage, class_width
+from bindings.conformal_column import conf_image, conf_run
 
 
 def regression_score_names() -> List[String]:
@@ -61,7 +60,7 @@ def conformal_split_interval(args: PythonObject, context: PythonObject) raises -
     sigma, sigma_conformalize, allow_infinite_bounds, device)."""
     # UNPACK
     var who = String("split_conformal_interval")
-    conf_device(args[8], who, context)
+    var image = conf_image(args[8], who, context)
     var yhat = conf_vec(args[0], who, "y_pred", context)
     var y = conf_vec(args[1], who, "y_conformalize", context)
     var yhat_c = conf_vec(args[2], who, "y_pred_conformalize", context)
@@ -87,37 +86,29 @@ def conformal_split_interval(args: PythonObject, context: PythonObject) raises -
         raise Error("ValueError: " + who + ": sigma is read only with conformity_score='residual_normalized'")
     var clip = not conf_flag(args[7], who, "allow_infinite_bounds")
     var n = yhat.n
-    var m = y.n
     var n_levels = levels.n
-    var dummy = List[Float64](length=1, fill=1.0)
-    var dp = F64P(unsafe_from_address=Int(dummy.unsafe_ptr()))
-    var yp = y.ptr()
-    var ycp = yhat_c.ptr()
-    var yhp = yhat.ptr()
-    var lp = levels.ptr()
     var out = List[Float64](length=n * 2 * n_levels, fill=0.0)
-    var op = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    # RUN: one call per sigma choice, never a pointer ternary (AGENTS.md part 6 trap)
-    with GILReleased(Python()):
-        if normalized:
-            var cal = split_calibrate(yp, ycp, sigma_c.ptr(), m, normalized, lp, n_levels)
-            var q = level_quantiles(F64P(unsafe_from_address=Int(cal.sorted.unsafe_ptr())), len(cal.sorted),
-                                    cal.ranks, clip)
-            split_intervals(yhp, sigma.ptr(), n, normalized, q, op)
-            _ = len(cal.sorted)
-        else:
-            var cal = split_calibrate(yp, ycp, dp, m, normalized, lp, n_levels)
-            var q = level_quantiles(F64P(unsafe_from_address=Int(cal.sorted.unsafe_ptr())), len(cal.sorted),
-                                    cal.ranks, clip)
-            split_intervals(yhp, dp, n, normalized, q, op)
-            _ = len(cal.sorted)
+    var req = ConfReq(CR_SPLIT)
+    req.in0 = y.address
+    req.in1 = yhat_c.address
+    req.in2 = sigma_c.address
+    req.in3 = yhat.address
+    req.in4 = sigma.address
+    req.levels = levels.address
+    req.m = y.n
+    req.n = n
+    req.nl = n_levels
+    req.flag = 1 if normalized else 0
+    req.clip = 1 if clip else 0
+    req.out0 = Int(out.unsafe_ptr())
+    # RUN
+    conf_run(image, req)
     _ = yhat^  # the admitted inputs stay alive through the run above
     _ = y^
     _ = yhat_c^
     _ = sigma^
     _ = sigma_c^
     _ = levels^
-    _ = len(dummy)
     # PACK
     return conf_f64_out(out, conf_shape3(n, 2, n_levels), context)
 
@@ -165,7 +156,7 @@ def conformal_split_set(args: PythonObject, context: PythonObject) raises -> Pyt
     conformity_score, include_last_label, k_reg, lambda_reg, random_state, device)."""
     # UNPACK
     var who = String("split_conformal_set")
-    conf_device(args[9], who, context)
+    var image = conf_image(args[9], who, context)
     var proba = conf_mat(args[0], who, "y_pred_proba", context)
     var y = conf_vec(args[1], who, "y_conformalize", context)
     var proba_c = conf_mat(args[2], who, "y_pred_proba_conformalize", context)
@@ -180,25 +171,34 @@ def conformal_split_set(args: PythonObject, context: PythonObject) raises -> Pyt
     var n = proba.n
     var m = y.n
     var n_levels = levels.n
-    var pp = proba.ptr()
-    var pcp = proba_c.ptr()
-    var yp = y.ptr()
-    var lp = levels.ptr()
     var out = List[UInt8](length=n * k_classes * n_levels, fill=0)
-    var op = U8P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var kind = opts.kind
-    var last = opts.last
-    var k_reg = opts.k_reg
-    var lam = opts.lam
-    var seed = opts.seed
+    var q_words = List[Float64](length=n_levels, fill=0.0)
+    var k_words = List[Float64](length=n_levels, fill=0.0)
+    var req = ConfReq(CR_CLASS)
+    req.in0 = proba_c.address
+    req.in1 = y.address
+    req.in3 = proba.address
+    req.levels = levels.address
+    req.m = m
+    req.n = n
+    req.nl = n_levels
+    req.k = k_classes
+    req.kind = opts.kind
+    req.last = opts.last
+    req.kreg = opts.k_reg
+    req.w0 = dw(opts.lam)
+    req.seed = opts.seed
+    req.out0 = Int(out.unsafe_ptr())
+    req.out1 = Int(q_words.unsafe_ptr())
+    req.out2 = Int(k_words.unsafe_ptr())
     # RUN
-    with GILReleased(Python()):
-        var cal = class_calibrate(pcp, yp, m, k_classes, kind, k_reg, lam, last, seed, lp, n_levels)
-        class_sets(pp, n, k_classes, kind, last, lam, seed, cal, op)
+    conf_run(image, req)
     _ = proba^
     _ = y^
     _ = proba_c^
     _ = levels^
+    _ = len(q_words)
+    _ = len(k_words)
     # PACK
     return conf_u8_out(out, conf_shape3(n, k_classes, n_levels), context)
 
@@ -209,17 +209,19 @@ def conformal_split_set(args: PythonObject, context: PythonObject) raises -> Pyt
 def conformal_regression_coverage(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """regression_coverage_score(y_true, y_intervals): the coverage per level."""
     var who = String("regression_coverage_score")
-    conf_device(args[2], who, context)
+    var image = conf_image(args[2], who, context)
     var y = conf_vec(args[0], who, "y_true", context)
     var block = conf_block(args[1], who, "y_intervals", "<f8", context)
     conf_same(y, block.n, who, "y_true", "y_intervals")
-    var yp = y.ptr()
-    var bp = F64P(unsafe_from_address=block.address)
-    var n = block.n
     var n_levels = block.levels
-    var out = List[Float64]()
-    with GILReleased(Python()):
-        out = regression_coverage(yp, n, bp, n_levels)
+    var out = List[Float64](length=n_levels, fill=0.0)
+    var req = ConfReq(CR_REG_COVERAGE)
+    req.in0 = y.address
+    req.in1 = block.address
+    req.n = block.n
+    req.nl = n_levels
+    req.out0 = Int(out.unsafe_ptr())
+    conf_run(image, req)
     _ = y^
     _ = block^
     return conf_f64_out(out, Python.tuple(n_levels), context)
@@ -228,14 +230,16 @@ def conformal_regression_coverage(args: PythonObject, context: PythonObject) rai
 def conformal_regression_width(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """regression_mean_width_score(y_intervals): the mean width per level."""
     var who = String("regression_mean_width_score")
-    conf_device(args[1], who, context)
+    var image = conf_image(args[1], who, context)
     var block = conf_block(args[0], who, "y_intervals", "<f8", context)
-    var bp = F64P(unsafe_from_address=block.address)
-    var n = block.n
     var n_levels = block.levels
-    var out = List[Float64]()
-    with GILReleased(Python()):
-        out = regression_width(bp, n, n_levels)
+    var out = List[Float64](length=n_levels, fill=0.0)
+    var req = ConfReq(CR_REG_WIDTH)
+    req.in1 = block.address
+    req.n = block.n
+    req.nl = n_levels
+    req.out0 = Int(out.unsafe_ptr())
+    conf_run(image, req)
     _ = block^
     return conf_f64_out(out, Python.tuple(n_levels), context)
 
@@ -244,19 +248,21 @@ def conformal_class_coverage(args: PythonObject, context: PythonObject) raises -
     """classification_coverage_score(y_true, y_pred_set): the coverage per level; y_true holds class indices (the
     columns of the sets)."""
     var who = String("classification_coverage_score")
-    conf_device(args[2], who, context)
+    var image = conf_image(args[2], who, context)
     var y = conf_vec(args[0], who, "y_true", context)
     var block = conf_block(args[1], who, "y_pred_set", "<u1", context)
     conf_same(y, block.n, who, "y_true", "y_pred_set")
     conf_codes(y, block.mid, who, "y_true")
-    var yp = y.ptr()
-    var bp = U8P(unsafe_from_address=block.address)
-    var n = block.n
-    var k_classes = block.mid
     var n_levels = block.levels
-    var out = List[Float64]()
-    with GILReleased(Python()):
-        out = class_coverage(yp, n, bp, k_classes, n_levels)
+    var out = List[Float64](length=n_levels, fill=0.0)
+    var req = ConfReq(CR_CLASS_COVERAGE)
+    req.in0 = y.address
+    req.in2 = block.address
+    req.n = block.n
+    req.k = block.mid
+    req.nl = n_levels
+    req.out0 = Int(out.unsafe_ptr())
+    conf_run(image, req)
     _ = y^
     _ = block^
     return conf_f64_out(out, Python.tuple(n_levels), context)
@@ -265,15 +271,17 @@ def conformal_class_coverage(args: PythonObject, context: PythonObject) raises -
 def conformal_class_width(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """classification_mean_width_score(y_pred_set): the mean set size per level."""
     var who = String("classification_mean_width_score")
-    conf_device(args[1], who, context)
+    var image = conf_image(args[1], who, context)
     var block = conf_block(args[0], who, "y_pred_set", "<u1", context)
-    var bp = U8P(unsafe_from_address=block.address)
-    var n = block.n
-    var k_classes = block.mid
     var n_levels = block.levels
-    var out = List[Float64]()
-    with GILReleased(Python()):
-        out = class_width(bp, n, k_classes, n_levels)
+    var out = List[Float64](length=n_levels, fill=0.0)
+    var req = ConfReq(CR_CLASS_WIDTH)
+    req.in2 = block.address
+    req.n = block.n
+    req.k = block.mid
+    req.nl = n_levels
+    req.out0 = Int(out.unsafe_ptr())
+    conf_run(image, req)
     _ = block^
     return conf_f64_out(out, Python.tuple(n_levels), context)
 
@@ -289,7 +297,7 @@ def cross_method_names() -> List[String]:
 def conformal_folds(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """conformal_folds(n_samples, n_splits, random_state, device): every row's fold (hazard row 4)."""
     var who = String("conformal_folds")
-    conf_device(args[3], who, context)
+    var image = conf_image(args[3], who, context)
     var n = conf_int(args[0], who, "n_samples")
     if n < 1 or n >= CONFORMAL_MAX_ROWS:
         raise Error("ValueError: " + who + ": n_samples must be between 1 and 2**31 - 1")
@@ -301,9 +309,12 @@ def conformal_folds(args: PythonObject, context: PythonObject) raises -> PythonO
                     + String(n) + ", got " + String(k))
     var seed = conf_seed(args[2], who) if k != n else UInt64(0)
     var out = List[Int32](length=n, fill=0)
-    var op = I32P(unsafe_from_address=Int(out.unsafe_ptr()))
-    with GILReleased(Python()):
-        assign_folds(n, k, seed, op)
+    var req = ConfReq(CR_FOLDS)
+    req.n = n
+    req.k = k
+    req.seed = seed
+    req.out0 = Int(out.unsafe_ptr())
+    conf_run(image, req)
     return conf_i32_out(out, Python.tuple(n), context)
 
 
@@ -312,7 +323,7 @@ def conformal_cross_interval(args: PythonObject, context: PythonObject) raises -
     allow_infinite_bounds, device)."""
     # UNPACK
     var who = String("cross_conformal_interval")
-    conf_device(args[8], who, context)
+    var image = conf_image(args[8], who, context)
     var y = conf_vec(args[0], who, "y_true", context)
     var oof = conf_vec(args[1], who, "y_pred_oof", context)
     var folds = conf_vec(args[2], who, "folds", context)
@@ -337,21 +348,24 @@ def conformal_cross_interval(args: PythonObject, context: PythonObject) raises -
                         + " every row)")
         yhat = conf_vec(args[4], who, "y_pred", context)
         conf_same(yhat, n_test, who, "y_pred", "the columns of y_pred_folds")
-    var n = y.n
     var n_levels = levels.n
-    var yp = y.ptr()
-    var op_ = oof.ptr()
-    var fp = folds.ptr()
-    var mp = mu.ptr()
-    var lp = levels.ptr()
     var out = List[Float64](length=n_test * 2 * n_levels, fill=0.0)
-    var dp = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    # RUN: one call per method, never a pointer ternary (AGENTS.md part 6 trap)
-    with GILReleased(Python()):
-        if method == METHOD_BASE:
-            cross_run(yp, op_, fp, n, mp, n_folds, n_test, yhat.ptr(), method, lp, n_levels, clip, dp)
-        else:
-            cross_run(yp, op_, fp, n, mp, n_folds, n_test, mp, method, lp, n_levels, clip, dp)
+    var req = ConfReq(CR_CROSS)
+    req.in0 = y.address
+    req.in1 = oof.address
+    req.in2 = folds.address
+    req.in3 = mu.address
+    req.in4 = yhat.address
+    req.levels = levels.address
+    req.n = y.n
+    req.k = n_folds
+    req.m = n_test
+    req.nl = n_levels
+    req.kind = method
+    req.clip = 1 if clip else 0
+    req.out0 = Int(out.unsafe_ptr())
+    # RUN
+    conf_run(image, req)
     _ = y^
     _ = oof^
     _ = folds^
@@ -371,7 +385,7 @@ def conformal_cqr_interval(args: PythonObject, context: PythonObject) raises -> 
     y_pred_high_conformalize, confidence_level, symmetric_correction, allow_infinite_bounds, device)."""
     # UNPACK
     var who = String("conformalized_quantile_interval")
-    conf_device(args[8], who, context)
+    var image = conf_image(args[8], who, context)
     var lo = conf_vec(args[0], who, "y_pred_low", context)
     var hi = conf_vec(args[1], who, "y_pred_high", context)
     var y = conf_vec(args[2], who, "y_conformalize", context)
@@ -386,20 +400,21 @@ def conformal_cqr_interval(args: PythonObject, context: PythonObject) raises -> 
     var symmetric = conf_flag(args[6], who, "symmetric_correction")
     var clip = not conf_flag(args[7], who, "allow_infinite_bounds")
     var n = lo.n
-    var m = y.n
-    var lp = lo.ptr()
-    var hp = hi.ptr()
-    var yp = y.ptr()
-    var lcp = lo_c.ptr()
-    var hcp = hi_c.ptr()
     var out = List[Float64](length=2 * n, fill=0.0)
-    var dp = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
+    var req = ConfReq(CR_CQR)
+    req.in0 = y.address
+    req.in1 = lo_c.address
+    req.in2 = hi_c.address
+    req.in3 = lo.address
+    req.in4 = hi.address
+    req.m = y.n
+    req.n = n
+    req.w0 = dw(c)
+    req.flag = 1 if symmetric else 0
+    req.clip = 1 if clip else 0
+    req.out0 = Int(out.unsafe_ptr())
     # RUN
-    with GILReleased(Python()):
-        var cal = cqr_calibrate(yp, lcp, hcp, m)
-        cqr_intervals(lp, hp, n, F64P(unsafe_from_address=Int(cal.sorted_low.unsafe_ptr())),
-                      F64P(unsafe_from_address=Int(cal.sorted_high.unsafe_ptr())),
-                      F64P(unsafe_from_address=Int(cal.sorted_sym.unsafe_ptr())), m, c, symmetric, clip, dp)
+    conf_run(image, req)
     _ = lo^
     _ = hi^
     _ = y^
@@ -417,7 +432,7 @@ def conformal_aci_interval(args: PythonObject, context: PythonObject) raises -> 
     alpha (n,))."""
     # UNPACK
     var who = String("adaptive_conformal_interval")
-    conf_device(args[5], who, context)
+    var image = conf_image(args[5], who, context)
     var y = conf_vec(args[0], who, "y_true", context)
     var yhat = conf_vec(args[1], who, "y_pred", context)
     conf_same(yhat, y.n, who, "y_pred", "y_true")
@@ -433,15 +448,19 @@ def conformal_aci_interval(args: PythonObject, context: PythonObject) raises -> 
         if window < 1:
             raise Error("ValueError: " + who + ": window must be None or a positive int")
     var n = y.n
-    var yp = y.ptr()
-    var hp = yhat.ptr()
     var out = List[Float64](length=2 * n, fill=0.0)
     var alphas = List[Float64](length=n, fill=0.0)
-    var dp = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var ap = F64P(unsafe_from_address=Int(alphas.unsafe_ptr()))
-    # RUN
-    with GILReleased(Python()):
-        aci_run(yp, hp, n, c, gamma, window, dp, ap)
+    var req = ConfReq(CR_ACI)
+    req.in0 = y.address
+    req.in1 = yhat.address
+    req.n = n
+    req.w0 = dw(c)
+    req.w1 = dw(gamma)
+    req.kreg = window
+    req.out0 = Int(out.unsafe_ptr())
+    req.out1 = Int(alphas.unsafe_ptr())
+    # RUN (sequential in time by definition: one thread on either column)
+    conf_run(image, req)
     _ = y^
     _ = yhat^
     # PACK
