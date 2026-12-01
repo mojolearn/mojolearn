@@ -21,17 +21,22 @@ FAMILIES = (
         training_lanes=(
             "fn-mcrisk-bs",
             "fn-mcrisk-iv",
+            "fn-mcrisk-sde",
+            "fn-mcrisk-price",
+            "fn-mcrisk-american",
         ),
         inference_lanes=(),
         forest_kinds=(),
         classes=(
             "mcrisk.black_scholes", "mcrisk.black_scholes_merton", "mcrisk.delta", "mcrisk.gamma", "mcrisk.vega",
-            "mcrisk.theta", "mcrisk.rho", "mcrisk.implied_volatility",
+            "mcrisk.theta", "mcrisk.rho", "mcrisk.implied_volatility", "mcrisk.simulate_gbm", "mcrisk.simulate_ou",
+            "mcrisk.simulate_heston", "mcrisk.mc_european", "mcrisk.mc_asian", "mcrisk.mc_barrier", "mcrisk.mc_american",
         ),
         display="option pricing and risk (Black-Scholes, SDE paths, Monte Carlo pricing, VaR and ES, copulas)",
         host_modules=(
             "mcrisk/host.mojo", "mcrisk/host_run.mojo", "mcrisk/units.mojo", "mcrisk/bs.mojo", "mcrisk/reduce.mojo",
-            "mcrisk/arith.mojo", "mcrisk/streams.mojo", "mcrisk/dispatch.mojo", "mcrisk/api.mojo",
+            "mcrisk/arith.mojo", "mcrisk/streams.mojo", "mcrisk/dispatch.mojo", "mcrisk/api.mojo", "mcrisk/paths.mojo",
+            "mcrisk/pricing.mojo", "mcrisk/requests.mojo", "mcrisk/publish.mojo",
             "bindings/mcrisk_family_door.mojo", "bindings/mcrisk_native_door.mojo", "bindings/mcrisk_opnames.mojo",
         ),
         exports=(
@@ -47,8 +52,14 @@ FAMILIES = (
 TRAINING_LANE_NAMES = {
     "fn-mcrisk-bs": "black_scholes, black_scholes_merton and the five analytical Greeks: arrays, flags, a broadcast spot, a scalar call",
     "fn-mcrisk-iv": "implied_volatility: the pinned safeguarded Newton root finder, the NaN bounds, non-convergence at a tight maxiter",
+    "fn-mcrisk-sde": "simulate_gbm (euler, milstein, exact), simulate_ou (euler, exact), simulate_heston (euler, milstein): counter-based paths",
+    "fn-mcrisk-price": "mc_european (plain, antithetic), mc_asian (arithmetic, geometric), mc_barrier (four kinds, rebate): fixed-order payoff mean",
+    "fn-mcrisk-american": "mc_american: least-squares Monte Carlo, the pinned regression and strict exercise test, the t_0 rule",
 }
 PUBLIC_PENDING_LANES = {
     "fn-mcrisk-bs": "no reference",
     "fn-mcrisk-iv": "no reference",
+    "fn-mcrisk-sde": "no reference",
+    "fn-mcrisk-price": "no reference",
+    "fn-mcrisk-american": "no reference",
 }

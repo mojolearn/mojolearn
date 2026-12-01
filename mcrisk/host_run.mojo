@@ -13,9 +13,17 @@ from mcrisk.arith import FPtr, IPtr, UPtr
 from mcrisk.dispatch import mc_word, mc_real, mc_f32, mc_fptr, mc_iptr
 from mcrisk.units import bs_unit, iv_unit
 from mcrisk.reduce import (
-    tree_rows_next, tree_region_b, tree_level_unit, select_chunks, select_init_unit, select_hist_unit,
-    select_merge_unit, select_pick_unit, MC_SELECT_BINS,
+    tree_rows_next, tree_region_b, tree_scratch_words, tree_level_unit, select_chunks, select_init_unit,
+    select_hist_unit, select_merge_unit, select_pick_unit, MC_SELECT_BINS,
 )
+from mcrisk.dispatch import mc_seed
+from mcrisk.paths import sde_path_unit
+from mcrisk.pricing import (
+    price_unit, lsm_path_unit, lsm_basis_unit, lsm_solve_unit, lsm_decide_unit, lsm_final_unit, lsm_disc_table,
+    LSM_COLS, LSM_BETA_WORDS,
+)
+from mcrisk.requests import sde_request, price_request, american_request
+from mcrisk.publish import price_publish, american_publish
 
 #: Units per task below which a split is not worth a task (cost reasoning: one unit is at least a few hundred float32
 #: operations; a task costs a pool wake-up).
@@ -167,4 +175,122 @@ def mcrisk_iv_host(aa: Int, pp: Int, ff: Int) raises:
             iv_unit(price, s, k, t_, r, q, cp, dst, status, tol, maxiter, sp, ss, sk, st, sr, sq, scp, u)
 
     host_parallelize(task, tasks)
+    mc_sabotage(dst, 0)
+
+
+# ---------------------------------------------------------------- SDE paths
+def mcrisk_sde_host(aa: Int, pp: Int, ff: Int) raises:
+    var prm = sde_request(pp, ff)
+    var n_paths = mc_word(pp, 2)
+    var seed = mc_seed(pp, 4)
+    var dst = mc_fptr(mc_word(aa, 0))
+    var tasks = mc_tasks(n_paths)
+    var chunk = (n_paths + tasks - 1) // tasks
+
+    def task(t: Int) {imm}:
+        for p in range(t * chunk, min((t + 1) * chunk, n_paths)):  # the task's paths
+            sde_path_unit(dst, prm, seed, p)
+
+    host_parallelize(task, tasks)
+    mc_sabotage(dst, 0)
+
+
+# ---------------------------------------------------------------- Monte Carlo prices
+def _units_y(y: FPtr, units: Int) -> List[Float32]:
+    """The tree sum of a (units, 2) block on the host: (sum, square sum)."""
+    var scratch_list = List[Float32](length=tree_scratch_words(units, 2), fill=Float32(0))
+    var scratch = scratch_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var at = mc_tree_host(y, units, 2, scratch)
+    var sums: List[Float32] = [scratch_list[at], scratch_list[at + 1]]
+    return sums^
+
+
+def mcrisk_price_host(aa: Int, pp: Int, ff: Int) raises:
+    var prm = price_request(pp, ff)
+    var n_paths = mc_word(pp, 1)
+    var units = n_paths // 2 if prm.antithetic else n_paths
+    var seed = mc_seed(pp, 3)
+    var y_list = List[Float32](length=units * 2, fill=Float32(0))
+    var y = y_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var tasks = mc_tasks(units)
+    var chunk = (units + tasks - 1) // tasks
+
+    def task(t: Int) {imm}:
+        for u in range(t * chunk, min((t + 1) * chunk, units)):  # the task's path units
+            price_unit(prm, seed, y, u)
+
+    host_parallelize(task, tasks)
+    var sums = _units_y(y, units)
+    _ = y_list^
+    var dst = mc_fptr(mc_word(aa, 0))
+    price_publish(dst, sums[0], sums[1], units)
+    mc_sabotage(dst, 0)
+
+
+# ---------------------------------------------------------------- American by least-squares Monte Carlo
+def mcrisk_american_host(aa: Int, pp: Int, ff: Int) raises:
+    var prm = american_request(pp, ff)
+    var n_paths = mc_word(pp, 0)
+    var steps = prm.n_steps
+    var seed = mc_seed(pp, 2)
+    var table = lsm_disc_table(mc_f32(ff, 4), mc_f32(ff, 3), steps)
+    var s_list = List[Float32](length=n_paths * (steps + 1), fill=Float32(0))
+    var cash_list = List[Float32](length=n_paths, fill=Float32(0))
+    var tau_list = List[Int32](length=n_paths, fill=Int32(0))
+    var rows_list = List[Float32](length=n_paths * LSM_COLS, fill=Float32(0))
+    var scr_list = List[Float32](length=tree_scratch_words(n_paths, LSM_COLS), fill=Float32(0))
+    var beta_list = List[Float32](length=LSM_BETA_WORDS, fill=Float32(0))
+    var spath = s_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var cash = cash_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var tau = tau_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var disc = table.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var rows = rows_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var scr = scr_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var beta = beta_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var tasks = mc_tasks(n_paths)
+    var chunk = (n_paths + tasks - 1) // tasks
+
+    def paths(t: Int) {imm}:
+        for p in range(t * chunk, min((t + 1) * chunk, n_paths)):  # the task's paths
+            lsm_path_unit(prm, seed, spath, cash, tau, p)
+
+    host_parallelize(paths, tasks)
+    for back in range(1, steps):  # driver-loop: over the exercise dates, k = steps - 1 down to 1
+        var k = steps - back
+
+        def basis(t: Int) {imm}:
+            for p in range(t * chunk, min((t + 1) * chunk, n_paths)):  # the task's paths
+                lsm_basis_unit(prm, spath, cash, tau, disc, rows, k, p)
+
+        host_parallelize(basis, tasks)
+        var at = mc_tree_host(rows, n_paths, LSM_COLS, scr)
+        lsm_solve_unit(scr, at, beta)
+
+        def decide(t: Int) {imm}:
+            for p in range(t * chunk, min((t + 1) * chunk, n_paths)):  # the task's paths
+                lsm_decide_unit(prm, spath, cash, tau, beta, k, p)
+
+        host_parallelize(decide, tasks)
+    var units = n_paths // 2 if prm.antithetic else n_paths
+    var y_list = List[Float32](length=units * 2, fill=Float32(0))
+    var y = y_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ut = mc_tasks(units)
+    var uc = (units + ut - 1) // ut
+
+    def finals(t: Int) {imm}:
+        for u in range(t * uc, min((t + 1) * uc, units)):  # the task's units
+            lsm_final_unit(prm, cash, tau, disc, y, u)
+
+    host_parallelize(finals, ut)
+    var sums = _units_y(y, units)
+    _ = y_list^
+    _ = s_list^
+    _ = cash_list^
+    _ = tau_list^
+    _ = rows_list^
+    _ = scr_list^
+    _ = beta_list^
+    _ = table^
+    var dst = mc_fptr(mc_word(aa, 0))
+    american_publish(dst, prm, sums[0], sums[1], units)
     mc_sabotage(dst, 0)

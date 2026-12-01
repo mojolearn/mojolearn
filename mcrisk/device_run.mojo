@@ -17,8 +17,15 @@ from mcrisk.reduce import (
 )
 from mcrisk.kernels import (
     mc_bs_kernel, mc_iv_kernel, mc_tree_kernel, mc_select_init_kernel, mc_select_hist_kernel,
-    mc_select_merge_kernel, mc_select_pick_kernel, mc_select_tail_kernel,
+    mc_select_merge_kernel, mc_select_pick_kernel, mc_select_tail_kernel, mc_copy_kernel, mc_sde_kernel,
+    mc_price_kernel, mc_lsm_path_kernel, mc_lsm_basis_kernel, mc_lsm_solve_kernel, mc_lsm_decide_kernel,
+    mc_lsm_final_kernel,
 )
+from mcrisk.dispatch import mc_seed
+from mcrisk.paths import sde_dims
+from mcrisk.pricing import lsm_disc_table, LSM_COLS, LSM_BETA_WORDS
+from mcrisk.requests import sde_request, price_request, american_request
+from mcrisk.publish import price_publish, american_publish
 
 #: Threads per block of every launch. A unit carries a handful of float32 scalars in registers (a path's state, an
 #: option's core); 128 keeps occupancy on the register-heavier units (the root finder, the Heston step) on every
@@ -77,14 +84,14 @@ def mc_tree_device(ctx: DeviceContext, src: FPtr, rows: Int, cols: Int, scratch:
     var r = rows
     var b_at = tree_region_b(rows, cols)
     var units = tree_rows_next(r) * cols
-    ctx.enqueue_function[mc_tree_kernel](src, Int32(0), scratch, Int32(0), Int32(r), Int32(cols), Int32(units),
-                                         grid_dim=mc_grid(units), block_dim=MC_TPB)
+    ctx.enqueue_function[mc_tree_kernel](src, scratch, Int32(1), Int32(0), Int32(0), Int32(r), Int32(cols),
+                                         Int32(units), grid_dim=mc_grid(units), block_dim=MC_TPB)
     r = tree_rows_next(r)
     var at = 0
     while r > 1:  # driver-loop: over the tree's levels, ceil(log2 rows) of them
         units = tree_rows_next(r) * cols
         var to = b_at if at == 0 else 0
-        ctx.enqueue_function[mc_tree_kernel](scratch, Int32(at), scratch, Int32(to), Int32(r), Int32(cols),
+        ctx.enqueue_function[mc_tree_kernel](src, scratch, Int32(0), Int32(at), Int32(to), Int32(r), Int32(cols),
                                              Int32(units), grid_dim=mc_grid(units), block_dim=MC_TPB)
         at = to
         r = tree_rows_next(r)
@@ -176,3 +183,110 @@ def mcrisk_iv_device(aa: Int, pp: Int, ff: Int) raises:
     _ = d_c^
     _ = d_dst^
     _ = d_st^
+
+
+def _download_row(ctx: DeviceContext, scratch: FPtr, at: Int, count: Int) raises -> List[Float32]:
+    """The `count` words of a tree's result row (at `at` in the scratch block), through one small device buffer."""
+    var small = ctx.enqueue_create_buffer[DType.float32](count)
+    ctx.enqueue_function[mc_copy_kernel](scratch, Int32(at), small.unsafe_ptr(), Int32(count), grid_dim=1,
+                                         block_dim=MC_TPB)
+    var words = List[Float32](length=count, fill=Float32(0))
+    ctx.enqueue_copy(dst_ptr=mc_fptr(Int(words.unsafe_ptr())), src_buf=small)
+    ctx.synchronize()
+    _ = small^
+    return words^
+
+
+# ---------------------------------------------------------------- SDE paths
+def mcrisk_sde_device(aa: Int, pp: Int, ff: Int) raises:
+    var prm = sde_request(pp, ff)
+    var n_paths = mc_word(pp, 2)
+    var words = n_paths * (prm.n_steps + 1) * sde_dims(prm.model)
+    var seed = mc_seed(pp, 4)
+    var ctx = mcrisk_ctx()
+    var d_dst = ctx.enqueue_create_buffer[DType.float32](words)
+    ctx.enqueue_function[mc_sde_kernel](
+        d_dst.unsafe_ptr(), Int32(prm.model), Int32(prm.method), Int32(prm.n_steps), prm.x0, prm.v0, prm.mu,
+        prm.sigma, prm.kappa, prm.theta, prm.xi, prm.rho, prm.dt, prm.sqdt, prm.rho_c, prm.drift_x, prm.vol_x,
+        prm.half_s2dt, prm.decay, prm.ou_sd, seed.lo, seed.hi, Int32(n_paths), grid_dim=mc_grid(n_paths),
+        block_dim=MC_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=mc_fptr(mc_word(aa, 0)), src_buf=d_dst)
+    ctx.synchronize()
+    _ = d_dst^
+
+
+# ---------------------------------------------------------------- Monte Carlo prices
+def mcrisk_price_device(aa: Int, pp: Int, ff: Int) raises:
+    var prm = price_request(pp, ff)
+    var n_paths = mc_word(pp, 1)
+    var units = n_paths // 2 if prm.antithetic else n_paths
+    var seed = mc_seed(pp, 3)
+    var ctx = mcrisk_ctx()
+    var d_y = ctx.enqueue_create_buffer[DType.float32](units * 2)
+    var d_scr = ctx.enqueue_create_buffer[DType.float32](tree_scratch_words(units, 2))
+    ctx.enqueue_function[mc_price_kernel](
+        d_y.unsafe_ptr(), Int32(prm.kind), Int32(prm.n_steps), Int32(1 if prm.antithetic else 0),
+        Int32(prm.barrier_kind), prm.cp, prm.s0, prm.k, prm.drift_x, prm.vol_x, prm.disc, prm.barrier, prm.rebate,
+        seed.lo, seed.hi, Int32(units), grid_dim=mc_grid(units), block_dim=MC_TPB,
+    )
+    var at = mc_tree_device(ctx, d_y.unsafe_ptr(), units, 2, d_scr.unsafe_ptr())
+    var sums = _download_row(ctx, d_scr.unsafe_ptr(), at, 2)
+    _ = d_y^
+    _ = d_scr^
+    price_publish(mc_fptr(mc_word(aa, 0)), sums[0], sums[1], units)
+
+
+# ---------------------------------------------------------------- American by least-squares Monte Carlo
+def mcrisk_american_device(aa: Int, pp: Int, ff: Int) raises:
+    var prm = american_request(pp, ff)
+    var n_paths = mc_word(pp, 0)
+    var steps = prm.n_steps
+    var seed = mc_seed(pp, 2)
+    var table = lsm_disc_table(mc_f32(ff, 4), mc_f32(ff, 3), steps)
+    var ctx = mcrisk_ctx()
+    var d_s = ctx.enqueue_create_buffer[DType.float32](n_paths * (steps + 1))
+    var d_cash = ctx.enqueue_create_buffer[DType.float32](n_paths)
+    var d_tau = ctx.enqueue_create_buffer[DType.int32](n_paths)
+    var d_disc = ctx.enqueue_create_buffer[DType.float32](steps + 1)
+    ctx.enqueue_copy(dst_buf=d_disc, src_ptr=mc_fptr(Int(table.unsafe_ptr())))
+    var d_rows = ctx.enqueue_create_buffer[DType.float32](n_paths * LSM_COLS)
+    var d_scr = ctx.enqueue_create_buffer[DType.float32](tree_scratch_words(n_paths, LSM_COLS))
+    var d_beta = ctx.enqueue_create_buffer[DType.float32](LSM_BETA_WORDS)
+    var anti = Int32(1 if prm.antithetic else 0)
+    ctx.enqueue_function[mc_lsm_path_kernel](
+        d_s.unsafe_ptr(), d_cash.unsafe_ptr(), d_tau.unsafe_ptr(), Int32(steps), anti, prm.cp, prm.s0, prm.k,
+        prm.drift_x, prm.vol_x, seed.lo, seed.hi, Int32(n_paths), grid_dim=mc_grid(n_paths), block_dim=MC_TPB,
+    )
+    for back in range(1, steps):  # driver-loop: over the exercise dates, k = steps - 1 down to 1
+        var k = steps - back
+        ctx.enqueue_function[mc_lsm_basis_kernel](
+            d_s.unsafe_ptr(), d_cash.unsafe_ptr(), d_tau.unsafe_ptr(), d_disc.unsafe_ptr(), d_rows.unsafe_ptr(),
+            Int32(steps), prm.cp, prm.k, Int32(k), Int32(n_paths), grid_dim=mc_grid(n_paths), block_dim=MC_TPB,
+        )
+        var at = mc_tree_device(ctx, d_rows.unsafe_ptr(), n_paths, LSM_COLS, d_scr.unsafe_ptr())
+        ctx.enqueue_function[mc_lsm_solve_kernel](d_scr.unsafe_ptr(), Int32(at), d_beta.unsafe_ptr(), grid_dim=1,
+                                                  block_dim=1)
+        ctx.enqueue_function[mc_lsm_decide_kernel](
+            d_s.unsafe_ptr(), d_cash.unsafe_ptr(), d_tau.unsafe_ptr(), d_beta.unsafe_ptr(), Int32(steps), prm.cp,
+            prm.k, Int32(k), Int32(n_paths), grid_dim=mc_grid(n_paths), block_dim=MC_TPB,
+        )
+    var units = n_paths // 2 if prm.antithetic else n_paths
+    var d_y = ctx.enqueue_create_buffer[DType.float32](units * 2)
+    var d_scr2 = ctx.enqueue_create_buffer[DType.float32](tree_scratch_words(units, 2))
+    ctx.enqueue_function[mc_lsm_final_kernel](d_cash.unsafe_ptr(), d_tau.unsafe_ptr(), d_disc.unsafe_ptr(),
+                                              d_y.unsafe_ptr(), anti, Int32(units), grid_dim=mc_grid(units),
+                                              block_dim=MC_TPB)
+    var at2 = mc_tree_device(ctx, d_y.unsafe_ptr(), units, 2, d_scr2.unsafe_ptr())
+    var sums = _download_row(ctx, d_scr2.unsafe_ptr(), at2, 2)
+    _ = len(table)
+    _ = d_s^
+    _ = d_cash^
+    _ = d_tau^
+    _ = d_disc^
+    _ = d_rows^
+    _ = d_scr^
+    _ = d_beta^
+    _ = d_y^
+    _ = d_scr2^
+    american_publish(mc_fptr(mc_word(aa, 0)), prm, sums[0], sums[1], units)

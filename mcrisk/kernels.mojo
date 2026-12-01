@@ -10,6 +10,11 @@ from mcrisk.units import bs_unit, iv_unit
 from mcrisk.reduce import (
     tree_level_unit, select_init_unit, select_hist_unit, select_merge_unit, select_pick_unit, select_tail_unit,
 )
+from mcrisk.streams import McSeed
+from mcrisk.paths import SdeParams, sde_path_unit
+from mcrisk.pricing import (
+    PriceParams, price_unit, lsm_path_unit, lsm_basis_unit, lsm_solve_unit, lsm_decide_unit, lsm_final_unit,
+)
 
 
 @always_inline
@@ -34,10 +39,16 @@ def mc_iv_kernel(price: FPtr, s: FPtr, k: FPtr, t: FPtr, r: FPtr, q: FPtr, cp: F
                 Int(sq), Int(scp), u)
 
 
-def mc_tree_kernel(src: FPtr, sb: Int32, dst: FPtr, db: Int32, rows: Int32, cols: Int32, units: Int32):
+def mc_tree_kernel(src: FPtr, scratch: FPtr, from_src: Int32, sb: Int32, db: Int32, rows: Int32, cols: Int32,
+                   units: Int32):
+    """One tree level into `scratch` at db, read from `src` (the first level) or from `scratch` at sb (the later
+    ones). One pointer per buffer per launch: the scratch block is never passed twice (AGENTS.md part 6)."""
     var u = _tid()
     if u < Int(units):
-        tree_level_unit(src, Int(sb), dst, Int(db), Int(rows), Int(cols), u)
+        if from_src != Int32(0):
+            tree_level_unit(src, 0, scratch, Int(db), Int(rows), Int(cols), u)
+        else:
+            tree_level_unit(scratch, Int(sb), scratch, Int(db), Int(rows), Int(cols), u)
 
 
 def mc_select_init_kernel(state: UPtr, less: IPtr, kk: IPtr, k: Int32, cols: Int32):
@@ -68,3 +79,82 @@ def mc_select_tail_kernel(x: FPtr, cols: Int32, state: UPtr, dst: FPtr, units: I
     var u = _tid()
     if u < Int(units):
         select_tail_unit(x, Int(cols), state, dst, u)
+
+
+def mc_copy_kernel(src: FPtr, sb: Int32, dst: FPtr, count: Int32):
+    """dst[0:count] = src[sb:sb + count] (a tree's result row into a small buffer the host downloads)."""
+    var i = _tid()
+    if i < Int(count):
+        dst[i] = src[Int(sb) + i]
+
+
+# ---------------------------------------------------------------- SDE paths (mcrisk/paths.mojo)
+def mc_sde_kernel(dst: FPtr, model: Int32, method: Int32, n_steps: Int32, x0: Float32, v0: Float32, mu: Float32,
+                  sigma: Float32, kappa: Float32, theta: Float32, xi: Float32, rho: Float32, dt: Float32,
+                  sqdt: Float32, rho_c: Float32, drift_x: Float32, vol_x: Float32, half_s2dt: Float32,
+                  decay: Float32, ou_sd: Float32, seed_lo: UInt32, seed_hi: UInt32, n_paths: Int32):
+    var p = _tid()
+    if p < Int(n_paths):
+        var prm = SdeParams(Int(model), Int(method), Int(n_steps), x0, v0, mu, sigma, kappa, theta, xi, rho, dt, sqdt,
+                            rho_c, drift_x, vol_x, half_s2dt, decay, ou_sd)
+        sde_path_unit(dst, prm, McSeed(seed_lo, seed_hi), p)
+
+
+# ---------------------------------------------------------------- Monte Carlo prices (mcrisk/pricing.mojo)
+@always_inline
+def _price_params(kind: Int32, n_steps: Int32, antithetic: Int32, barrier_kind: Int32, cp: Float32, s0: Float32,
+                  k: Float32, drift_x: Float32, vol_x: Float32, disc: Float32, barrier: Float32,
+                  rebate: Float32) -> PriceParams:
+    return PriceParams(Int(kind), Int(n_steps), antithetic != Int32(0), Int(barrier_kind), cp, s0, k, drift_x, vol_x,
+                       disc, barrier, rebate)
+
+
+def mc_price_kernel(y: FPtr, kind: Int32, n_steps: Int32, antithetic: Int32, barrier_kind: Int32, cp: Float32,
+                    s0: Float32, k: Float32, drift_x: Float32, vol_x: Float32, disc: Float32, barrier: Float32,
+                    rebate: Float32, seed_lo: UInt32, seed_hi: UInt32, units: Int32):
+    var u = _tid()
+    if u < Int(units):
+        var prm = _price_params(kind, n_steps, antithetic, barrier_kind, cp, s0, k, drift_x, vol_x, disc, barrier,
+                                rebate)
+        price_unit(prm, McSeed(seed_lo, seed_hi), y, u)
+
+
+def mc_lsm_path_kernel(spath: FPtr, cash: FPtr, tau: IPtr, n_steps: Int32, antithetic: Int32, cp: Float32,
+                       s0: Float32, k: Float32, drift_x: Float32, vol_x: Float32, seed_lo: UInt32, seed_hi: UInt32,
+                       n_paths: Int32):
+    var p = _tid()
+    if p < Int(n_paths):
+        var prm = _price_params(Int32(0), n_steps, antithetic, Int32(0), cp, s0, k, drift_x, vol_x, Float32(1),
+                                Float32(0), Float32(0))
+        lsm_path_unit(prm, McSeed(seed_lo, seed_hi), spath, cash, tau, p)
+
+
+def mc_lsm_basis_kernel(spath: FPtr, cash: FPtr, tau: IPtr, disc: FPtr, rows: FPtr, n_steps: Int32, cp: Float32,
+                        k: Float32, date: Int32, n_paths: Int32):
+    var p = _tid()
+    if p < Int(n_paths):
+        var prm = _price_params(Int32(0), n_steps, Int32(0), Int32(0), cp, Float32(0), k, Float32(0), Float32(0),
+                                Float32(1), Float32(0), Float32(0))
+        lsm_basis_unit(prm, spath, cash, tau, disc, rows, Int(date), p)
+
+
+def mc_lsm_solve_kernel(sums: FPtr, sb: Int32, beta: FPtr):
+    if _tid() == 0:
+        lsm_solve_unit(sums, Int(sb), beta)
+
+
+def mc_lsm_decide_kernel(spath: FPtr, cash: FPtr, tau: IPtr, beta: FPtr, n_steps: Int32, cp: Float32, k: Float32,
+                         date: Int32, n_paths: Int32):
+    var p = _tid()
+    if p < Int(n_paths):
+        var prm = _price_params(Int32(0), n_steps, Int32(0), Int32(0), cp, Float32(0), k, Float32(0), Float32(0),
+                                Float32(1), Float32(0), Float32(0))
+        lsm_decide_unit(prm, spath, cash, tau, beta, Int(date), p)
+
+
+def mc_lsm_final_kernel(cash: FPtr, tau: IPtr, disc: FPtr, y: FPtr, antithetic: Int32, units: Int32):
+    var u = _tid()
+    if u < Int(units):
+        var prm = _price_params(Int32(0), Int32(1), antithetic, Int32(0), Float32(1), Float32(0), Float32(0),
+                                Float32(0), Float32(0), Float32(1), Float32(0), Float32(0))
+        lsm_final_unit(prm, cash, tau, disc, y, u)

@@ -6,18 +6,26 @@
 # refusal, selects the binding that runs the call (`_mojolearn_mcrisk`, or its CPU column `_mojolearn_mcrisk_host` for
 # device="cpu") and runs its table with the GIL released. Python here only forwards the arguments; the operation
 # words are the door's MCRISK_OPN_* (bindings/mcrisk_opnames.mojo), the output codes mcrisk/bs.mojo BS_*.
-"""Option pricing and risk: closed-form Black-Scholes prices, Greeks and implied volatility.
+"""Option pricing and risk: closed-form Black-Scholes, SDE paths and Monte Carlo pricing.
 
 The closed-form functions follow ``py_vollib``: :func:`black_scholes` and
 :func:`black_scholes_merton` give the price of a European call (``flag='c'``) or put
 (``flag='p'``), and :func:`delta`, :func:`gamma`, :func:`vega`, :func:`theta` and
 :func:`rho` its analytical Greeks with py_vollib's units (vega and rho per one
 percentage point, theta per calendar day). :func:`implied_volatility` inverts the price
-for the volatility.
+for the volatility. These take scalars or arrays; inputs of one element are broadcast
+against the others, and every array input must have the same shape.
 
-Every function takes scalars or arrays; inputs of one element are broadcast against
-the others, and every array input must have the same shape. Computation is float32.
-In ``identical`` mode the results are the same bits on every supported device.
+:func:`simulate_gbm`, :func:`simulate_ou` and :func:`simulate_heston` simulate paths of
+geometric Brownian motion, the Ornstein-Uhlenbeck process and the Heston model by
+Euler-Maruyama, Milstein or the exact scheme. :func:`mc_european`, :func:`mc_asian`,
+:func:`mc_barrier` and :func:`mc_american` price options by Monte Carlo under geometric
+Brownian motion (the American option by least-squares Monte Carlo).
+
+Random numbers come from counter-based streams: a draw is a function of
+``random_state``, the path and the step only, so the same ``random_state`` gives the
+same paths and prices on every run and every device. Computation is float32. In
+``identical`` mode the results are the same bits on every supported device.
 
 Examples
 --------
@@ -26,9 +34,21 @@ Examples
 >>> mcrisk.implied_volatility(10.45, 100.0, 100.0, 1.0, 0.05, "c")
 """
 
+from types import SimpleNamespace as _SimpleNamespace
+
 # The operation words of `x_mcrisk_call` (bindings/mcrisk_opnames.mojo MCRISK_OPN_*): one literal table.
 _OP_BS = 0
 _OP_IV = 1
+_OP_SDE = 2
+_OP_PRICE = 3
+_OP_AMERICAN = 4
+# The SDE models (mcrisk/paths.mojo SDE_*) and the Monte Carlo price kinds (mcrisk/pricing.mojo PR_*).
+_GBM = 0
+_OU = 1
+_HESTON = 2
+_EUROPEAN = 0
+_ASIAN = 1  # the door reads `average` and makes it PR_ASIAN_ARITH (1) or PR_ASIAN_GEO (2)
+_BARRIER = 3
 # The outputs of the closed form (mcrisk/bs.mojo BS_*).
 _PRICE = 0
 _DELTA = 1
@@ -309,6 +329,328 @@ def implied_volatility(price, S, K, t, r, flag, q=0.0, *, tol=1e-6, maxiter=100,
     return _NATIVE(None, _OP_IV, (price, S, K, t, r, flag, q, tol, maxiter, numeric_mode, device), _NATIVE_CONTEXT)
 
 
+
+def simulate_gbm(S0, mu, sigma, T, n_steps, n_paths, *, method="euler", random_state=None, numeric_mode=None,
+                 device=None):
+    """Simulate paths of geometric Brownian motion ``dS = mu S dt + sigma S dW``.
+
+    Parameters
+    ----------
+    S0 : float
+        The initial value.
+    mu : float
+        The drift.
+    sigma : float
+        The volatility (non-negative).
+    T : float
+        The horizon (positive); the step is ``T / n_steps``.
+    n_steps : int
+        The number of steps.
+    n_paths : int
+        The number of paths.
+    method : {'euler', 'milstein', 'exact'}, default 'euler'
+        Euler-Maruyama, Milstein, or the exact log-normal step
+        ``S exp((mu - sigma^2 / 2) dt + sigma sqrt(dt) z)``.
+    random_state : int or None, default None
+        The seed of the counter-based streams, an int in ``[0, 2**64)``. None uses 0, so
+        a call without a seed is still reproducible.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode; None uses the process default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs. None uses this installation's device.
+
+    Returns
+    -------
+    Array of shape (n_paths, n_steps + 1), float32
+        Each path's values at ``0, dt, ..., T``.
+
+    Examples
+    --------
+    >>> from mojolearn import mcrisk
+    >>> paths = mcrisk.simulate_gbm(100.0, 0.05, 0.2, 1.0, 252, 1000, random_state=7)
+    """
+    return _NATIVE(None, _OP_SDE, (_GBM, method, S0, 0.0, mu, sigma, 0.0, 0.0, 0.0, 0.0, T, n_steps, n_paths,
+                                   random_state, numeric_mode, device), _NATIVE_CONTEXT)
+
+
+def simulate_ou(x0, kappa, theta, sigma, T, n_steps, n_paths, *, method="euler", random_state=None,
+                numeric_mode=None, device=None):
+    """Simulate paths of the Ornstein-Uhlenbeck process ``dX = kappa (theta - X) dt + sigma dW``.
+
+    Parameters
+    ----------
+    x0 : float
+        The initial value.
+    kappa : float
+        The rate of mean reversion (non-negative; positive for ``method='exact'``).
+    theta : float
+        The long-run mean.
+    sigma : float
+        The volatility (non-negative).
+    T : float
+        The horizon (positive).
+    n_steps : int
+        The number of steps.
+    n_paths : int
+        The number of paths.
+    method : {'euler', 'milstein', 'exact'}, default 'euler'
+        Euler-Maruyama (Milstein is the same scheme here, the noise being additive), or
+        the exact Gaussian transition.
+    random_state : int or None, default None
+        The seed of the counter-based streams; None uses 0.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    Array of shape (n_paths, n_steps + 1), float32
+        Each path's values at ``0, dt, ..., T``.
+
+    Examples
+    --------
+    >>> from mojolearn import mcrisk
+    >>> rates = mcrisk.simulate_ou(0.03, 0.5, 0.04, 0.01, 5.0, 60, 500, method="exact", random_state=1)
+    """
+    return _NATIVE(None, _OP_SDE, (_OU, method, x0, 0.0, 0.0, sigma, kappa, theta, 0.0, 0.0, T, n_steps, n_paths,
+                                   random_state, numeric_mode, device), _NATIVE_CONTEXT)
+
+
+def simulate_heston(S0, v0, mu, kappa, theta, xi, rho, T, n_steps, n_paths, *, method="euler", random_state=None,
+                    numeric_mode=None, device=None):
+    """Simulate paths of the Heston stochastic-volatility model.
+
+    ``dS = mu S dt + sqrt(v) S dW1`` and ``dv = kappa (theta - v) dt + xi sqrt(v) dW2`` with
+    ``corr(dW1, dW2) = rho``, by the full-truncation scheme: the variance enters the
+    coefficients as ``max(v, 0)``.
+
+    Parameters
+    ----------
+    S0 : float
+        The initial price.
+    v0 : float
+        The initial variance (non-negative).
+    mu : float
+        The drift of the price.
+    kappa : float
+        The rate of mean reversion of the variance.
+    theta : float
+        The long-run variance.
+    xi : float
+        The volatility of the variance.
+    rho : float
+        The correlation of the two Brownian motions, in ``[-1, 1]``.
+    T : float
+        The horizon (positive).
+    n_steps : int
+        The number of steps.
+    n_paths : int
+        The number of paths.
+    method : {'euler', 'milstein'}, default 'euler'
+        Euler-Maruyama or Milstein (the Milstein terms on both the price and the variance).
+    random_state : int or None, default None
+        The seed of the counter-based streams; None uses 0.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    Array of shape (n_paths, n_steps + 1, 2), float32
+        The price (``[..., 0]``) and the variance (``[..., 1]``) of each path at ``0, dt, ..., T``.
+
+    Examples
+    --------
+    >>> from mojolearn import mcrisk
+    >>> sv = mcrisk.simulate_heston(100.0, 0.04, 0.03, 2.0, 0.04, 0.3, -0.7, 1.0, 100, 2000, random_state=3)
+    """
+    return _NATIVE(None, _OP_SDE, (_HESTON, method, S0, v0, mu, 0.0, kappa, theta, xi, rho, T, n_steps, n_paths,
+                                   random_state, numeric_mode, device), _NATIVE_CONTEXT)
+
+
+def mc_european(flag, S, K, T, r, sigma, q=0.0, *, n_paths=100000, antithetic=False, random_state=None,
+                numeric_mode=None, device=None):
+    """Monte Carlo price of a European option under geometric Brownian motion.
+
+    The terminal price is sampled exactly; the price is the mean discounted payoff,
+    summed in a fixed order, so it is the same on every device.
+
+    Parameters
+    ----------
+    flag : {'c', 'p'}
+        Call or put.
+    S, K, T, r, sigma : float
+        Spot, strike, time to expiry in years, risk-free rate and volatility.
+    q : float, default 0.0
+        Continuous dividend yield.
+    n_paths : int, default 100000
+        The number of paths (even with ``antithetic=True``).
+    antithetic : bool, default False
+        Pair every path with its antithetic path (the normals negated).
+    random_state : int or None, default None
+        The seed of the counter-based streams; None uses 0.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    SimpleNamespace
+        ``price``, its standard error ``stderr`` and ``n_paths``.
+
+    Examples
+    --------
+    >>> from mojolearn import mcrisk
+    >>> res = mcrisk.mc_european("c", 100.0, 100.0, 1.0, 0.05, 0.2, n_paths=200000, random_state=11)
+    >>> res.price, res.stderr
+    """
+    return _NATIVE(None, _OP_PRICE, (_EUROPEAN, flag, S, K, T, r, sigma, q, None, None, None, 1, n_paths, antithetic,
+                                     random_state, _SimpleNamespace, numeric_mode, device), _NATIVE_CONTEXT)
+
+
+def mc_asian(flag, S, K, T, r, sigma, q=0.0, *, average="arithmetic", n_steps=252, n_paths=100000, antithetic=False,
+             random_state=None, numeric_mode=None, device=None):
+    """Monte Carlo price of an Asian (average-price) option under geometric Brownian motion.
+
+    The average is over the ``n_steps`` equally spaced monitoring dates after the start.
+
+    Parameters
+    ----------
+    flag : {'c', 'p'}
+        Call or put on the average.
+    S, K, T, r, sigma : float
+        Spot, strike, time to expiry in years, risk-free rate and volatility.
+    q : float, default 0.0
+        Continuous dividend yield.
+    average : {'arithmetic', 'geometric'}, default 'arithmetic'
+        The kind of average.
+    n_steps : int, default 252
+        The number of monitoring dates.
+    n_paths : int, default 100000
+        The number of paths.
+    antithetic : bool, default False
+        Pair every path with its antithetic path.
+    random_state : int or None, default None
+        The seed of the counter-based streams; None uses 0.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    SimpleNamespace
+        ``price``, ``stderr`` and ``n_paths``.
+
+    Examples
+    --------
+    >>> from mojolearn import mcrisk
+    >>> mcrisk.mc_asian("c", 100.0, 100.0, 1.0, 0.05, 0.2, n_steps=52, random_state=5).price
+    """
+    return _NATIVE(None, _OP_PRICE, (_ASIAN, flag, S, K, T, r, sigma, q, None, average, None, n_steps, n_paths,
+                                     antithetic, random_state, _SimpleNamespace, numeric_mode, device),
+                   _NATIVE_CONTEXT)
+
+
+def mc_barrier(flag, S, K, T, r, sigma, barrier, barrier_type, q=0.0, *, rebate=0.0, n_steps=252, n_paths=100000,
+               antithetic=False, random_state=None, numeric_mode=None, device=None):
+    """Monte Carlo price of a discretely monitored barrier option under geometric Brownian motion.
+
+    The barrier is checked at the start and at each of the ``n_steps`` monitoring dates;
+    touching the barrier counts as crossing it.
+
+    Parameters
+    ----------
+    flag : {'c', 'p'}
+        Call or put.
+    S, K, T, r, sigma : float
+        Spot, strike, time to expiry in years, risk-free rate and volatility.
+    barrier : float
+        The barrier level.
+    barrier_type : {'up-and-out', 'up-and-in', 'down-and-out', 'down-and-in'}
+        The kind of barrier.
+    q : float, default 0.0
+        Continuous dividend yield.
+    rebate : float, default 0.0
+        Paid at expiry when a knock-out option is knocked out, or a knock-in option is
+        never knocked in.
+    n_steps : int, default 252
+        The number of monitoring dates.
+    n_paths : int, default 100000
+        The number of paths.
+    antithetic : bool, default False
+        Pair every path with its antithetic path.
+    random_state : int or None, default None
+        The seed of the counter-based streams; None uses 0.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    SimpleNamespace
+        ``price``, ``stderr`` and ``n_paths``.
+
+    Examples
+    --------
+    >>> from mojolearn import mcrisk
+    >>> mcrisk.mc_barrier("c", 100.0, 100.0, 1.0, 0.05, 0.2, 130.0, "up-and-out", random_state=2).price
+    """
+    return _NATIVE(None, _OP_PRICE, (_BARRIER, flag, S, K, T, r, sigma, q, barrier, barrier_type, rebate, n_steps,
+                                     n_paths, antithetic, random_state, _SimpleNamespace, numeric_mode, device),
+                   _NATIVE_CONTEXT)
+
+
+def mc_american(flag, S, K, T, r, sigma, q=0.0, *, n_steps=50, n_paths=100000, antithetic=False, random_state=None,
+                numeric_mode=None, device=None):
+    """Price of an American option by least-squares Monte Carlo (Longstaff and Schwartz).
+
+    The option may be exercised at each of the ``n_steps`` equally spaced dates. Going
+    back from expiry, the continuation value of the in-the-money paths is regressed on
+    ``1, S/K, (S/K)^2`` and a path exercises when its payoff is strictly above the
+    fitted continuation. The regression sums are taken in a fixed order, so every
+    exercise decision, and the price, is the same on every device.
+
+    Parameters
+    ----------
+    flag : {'c', 'p'}
+        Call or put.
+    S, K, T, r, sigma : float
+        Spot, strike, time to expiry in years, risk-free rate and volatility.
+    q : float, default 0.0
+        Continuous dividend yield.
+    n_steps : int, default 50
+        The number of exercise dates (at least 2).
+    n_paths : int, default 100000
+        The number of paths.
+    antithetic : bool, default False
+        Pair every path with its antithetic path.
+    random_state : int or None, default None
+        The seed of the counter-based streams; None uses 0.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    SimpleNamespace
+        ``price``, ``stderr`` and ``n_paths``. When exercising immediately pays more than
+        the estimate, the price is that payoff and ``stderr`` is 0.
+
+    Examples
+    --------
+    >>> from mojolearn import mcrisk
+    >>> mcrisk.mc_american("p", 100.0, 100.0, 1.0, 0.06, 0.2, n_paths=50000, random_state=4).price
+    """
+    return _NATIVE(None, _OP_AMERICAN, (flag, S, K, T, r, sigma, q, n_steps, n_paths, antithetic, random_state,
+                                        _SimpleNamespace, numeric_mode, device), _NATIVE_CONTEXT)
+
+
 # The compiled entry of this module's public functions: `x_mcrisk_call` of the family's host binding, connected once
 # at import, with the family owners' shared admission context. Each public function is one native call; the door
 # selects the binding.
@@ -339,4 +681,5 @@ _native_family_bridge.connect_bindings("_mojolearn_mcrisk")
 from ._native_owner_lifetime import connect_owner_context as _connect_owner_context  # noqa: E402
 _connect_owner_context(_NATIVE_CONTEXT)
 
-__all__ = ["black_scholes", "black_scholes_merton", "delta", "gamma", "vega", "theta", "rho", "implied_volatility"]
+__all__ = ["black_scholes", "black_scholes_merton", "delta", "gamma", "vega", "theta", "rho", "implied_volatility",
+           "simulate_gbm", "simulate_ou", "simulate_heston", "mc_european", "mc_asian", "mc_barrier", "mc_american"]

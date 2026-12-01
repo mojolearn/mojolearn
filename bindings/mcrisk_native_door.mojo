@@ -277,6 +277,229 @@ def _mc_iv(args: PythonObject, context: PythonObject) raises -> PythonObject:
     return dst.keep
 
 
+# ---------------------------------------------------------------- SDE paths
+def _finite_pos(v: Float64, name: String, where: String, allow_zero: Bool) raises:
+    if not (v - v == 0.0) or v < 0.0 or (v == 0.0 and not allow_zero):
+        var want = String("non-negative") if allow_zero else String("positive")
+        raise Error("ValueError: " + where + ": " + name + " must be a " + want + " finite number")
+
+
+def _finite(v: Float64, name: String, where: String) raises:
+    if not (v - v == 0.0):
+        raise Error("ValueError: " + where + ": " + name + " must be a finite number")
+
+
+def _str(v: PythonObject, name: String, where: String, b: PythonObject) raises -> String:
+    if py_type(v) is not b.str:
+        raise Error("TypeError: " + where + ": " + name + " must be a string")
+    return String(py=v)
+
+
+def _paths_count(v: PythonObject, where: String, b: PythonObject, even: Bool) raises -> Int:
+    var n = _int(v, b)
+    if n < 1 or n > 0xFFFFFFFF:
+        raise Error("ValueError: " + where + ": n_paths must be between 1 and 2**32 - 1")
+    if even and n % 2 != 0:
+        raise Error("ValueError: " + where + ": antithetic sampling needs an even n_paths")
+    return n
+
+
+def _steps_count(v: PythonObject, where: String, b: PythonObject) raises -> Int:
+    var n = _int(v, b)
+    if n < 1:
+        raise Error("ValueError: " + where + ": n_steps must be at least 1")
+    return n
+
+
+def _mc_sde(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """args: model, method, x0, v0, mu, sigma, kappa, theta, xi, rho, T, n_steps, n_paths, random_state,
+    numeric_mode, device (model 0 GBM, 1 OU, 2 Heston: mcrisk/paths.mojo SDE_*)."""
+    # UNPACK
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var model = _int(args[0], b)
+    var where = String("simulate_gbm") if model == 0 else (String("simulate_ou") if model == 1 else String("simulate_heston"))
+    var method_name = _str(args[1], "method", where, b)
+    var method: Int
+    if method_name == "euler":
+        method = 0
+    elif method_name == "milstein":
+        method = 1
+    elif method_name == "exact" and model != 2:
+        method = 2
+    else:
+        var allowed = String("'euler' or 'milstein'") if model == 2 else String("'euler', 'milstein' or 'exact'")
+        raise Error("ValueError: " + where + ": method must be " + allowed + ", got '" + method_name + "'")
+    var x0 = _float(args[2], b)
+    var v0 = _float(args[3], b)
+    var mu = _float(args[4], b)
+    var sigma = _float(args[5], b)
+    var kappa = _float(args[6], b)
+    var theta = _float(args[7], b)
+    var xi = _float(args[8], b)
+    var rho = _float(args[9], b)
+    var t = _float(args[10], b)
+    _finite(x0, "the initial value", where)
+    _finite(mu, "mu", where)
+    _finite_pos(t, "T", where, False)
+    if model == 2:
+        _finite_pos(v0, "v0", where, True)
+        _finite_pos(kappa, "kappa", where, True)
+        _finite_pos(theta, "theta", where, True)
+        _finite_pos(xi, "xi", where, True)
+        if not (rho >= -1.0 and rho <= 1.0):
+            raise Error("ValueError: " + where + ": rho must be in [-1, 1]")
+    else:
+        _finite_pos(sigma, "sigma", where, True)
+    if model == 1:
+        _finite_pos(kappa, "kappa", where, method != 2)
+        _finite(theta, "theta", where)
+    var n_steps = _steps_count(args[11], where, b)
+    var n_paths = _paths_count(args[12], where, b, False)
+    var seed = _seed(args[13], where, b)
+    var dims = 2 if model == 2 else 1
+    var shape = List[Int]()
+    shape.append(n_paths)
+    shape.append(n_steps + 1)
+    if dims == 2:
+        shape.append(2)
+    var dst = admitted_zeros(shape, "<f4", context)
+    var connection = _connection(args[14], args[15], where, context, b)
+    # RUN
+    var a: Array[Int, 1] = [dst.addr]
+    var p: Array[Int, 6] = [model, method, n_paths, n_steps, seed & 0xFFFFFFFF, (seed >> 32) & 0xFFFFFFFF]
+    var f: Array[Float64, 9] = [x0, v0, mu, sigma, kappa, theta, xi, rho, t / Float64(n_steps)]
+    var failed = -1
+    with GILReleased(Python()):
+        failed = connection.driver.sde(a, p, f)
+    # PACK
+    mods.released()
+    _ = failed
+    return dst.keep
+
+
+# ---------------------------------------------------------------- Monte Carlo prices
+def _price_result(ns: PythonObject, words: List[Float32], n_paths: Int) raises -> PythonObject:
+    return py_call(ns, price=PythonObject(Float64(words[0])), stderr=PythonObject(Float64(words[1])),
+                   n_paths=PythonObject(n_paths))
+
+
+def _option_scalars(args: PythonObject, at: Int, where: String, b: PythonObject) raises -> List[Float64]:
+    """cp, S, K, T, r, sigma, q from args[at .. at + 6] (flag first), each refused by name."""
+    if py_type(args[at]) is not b.str:
+        raise Error("TypeError: " + where + ": flag must be 'c' or 'p'")
+    var cp = Float64(_flag_word(String(py=args[at]), where))
+    var s = _float(args[at + 1], b)
+    var k = _float(args[at + 2], b)
+    var t = _float(args[at + 3], b)
+    var r = _float(args[at + 4], b)
+    var sigma = _float(args[at + 5], b)
+    var q = _float(args[at + 6], b)
+    _finite_pos(s, "S", where, False)
+    _finite_pos(k, "K", where, False)
+    _finite_pos(t, "T", where, False)
+    _finite(r, "r", where)
+    _finite_pos(sigma, "sigma", where, True)
+    _finite(q, "q", where)
+    var words: List[Float64] = [cp, s, k, t, r, sigma, q]
+    return words^
+
+
+def _mc_price(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """args: kind, flag, S, K, T, r, sigma, q, barrier, barrier_type, rebate, n_steps, n_paths, antithetic,
+    random_state, namespace, numeric_mode, device (kind: mcrisk/pricing.mojo PR_*)."""
+    # UNPACK
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var kind = _int(args[0], b)
+    var where = String("mc_european")
+    if kind == 1 or kind == 2:
+        where = String("mc_asian")
+    elif kind == 3:
+        where = String("mc_barrier")
+    var o = _option_scalars(args, 1, where, b)
+    if kind == 1:
+        # mc_asian passes its `average` in the barrier_type slot
+        var average = _str(args[9], "average", where, b)
+        if average == "geometric":
+            kind = 2
+        elif average != "arithmetic":
+            raise Error("ValueError: " + where + ": average must be 'arithmetic' or 'geometric', got '" + average + "'")
+    elif kind != 0 and kind != 3:
+        raise Error("RuntimeError: " + where + ": unknown price kind " + String(kind))
+    var barrier = 0.0
+    var rebate = 0.0
+    var barrier_kind = 0
+    if kind == 3:
+        barrier = _float(args[8], b)
+        _finite_pos(barrier, "barrier", where, False)
+        var bt = _str(args[9], "barrier_type", where, b)
+        if bt == "up-and-out":
+            barrier_kind = 0
+        elif bt == "up-and-in":
+            barrier_kind = 1
+        elif bt == "down-and-out":
+            barrier_kind = 2
+        elif bt == "down-and-in":
+            barrier_kind = 3
+        else:
+            raise Error("ValueError: " + where + ": barrier_type must be 'up-and-out', 'up-and-in', 'down-and-out' "
+                        + "or 'down-and-in', got '" + bt + "'")
+        rebate = _float(args[10], b)
+        _finite_pos(rebate, "rebate", where, True)
+    var n_steps = 1 if kind == 0 else _steps_count(args[11], where, b)
+    var antithetic = Bool(py=py_call(b.bool, args[13]))
+    var n_paths = _paths_count(args[12], where, b, antithetic)
+    if n_paths < (4 if antithetic else 2):
+        raise Error("ValueError: " + where + ": n_paths must be at least 2 (4 with antithetic sampling)")
+    var seed = _seed(args[14], where, b)
+    var words = List[Float32](length=4, fill=Float32(0))
+    var connection = _connection(args[16], args[17], where, context, b)
+    # RUN
+    var a: Array[Int, 1] = [Int(words.unsafe_ptr())]
+    var p: Array[Int, 7] = [kind, n_paths, n_steps, seed & 0xFFFFFFFF, (seed >> 32) & 0xFFFFFFFF,
+                            1 if antithetic else 0, barrier_kind]
+    var f: Array[Float64, 9] = [o[0], o[1], o[2], o[3], o[4], o[5], o[6], barrier, rebate]
+    var failed = -1
+    with GILReleased(Python()):
+        failed = connection.driver.price(a, p, f)
+    # PACK
+    mods.released()
+    _ = failed
+    return _price_result(args[15], words, n_paths)
+
+
+def _mc_american(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """args: flag, S, K, T, r, sigma, q, n_steps, n_paths, antithetic, random_state, namespace, numeric_mode,
+    device."""
+    # UNPACK
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var where = String("mc_american")
+    var o = _option_scalars(args, 0, where, b)
+    var n_steps = _steps_count(args[7], where, b)
+    if n_steps < 2:
+        raise Error("ValueError: " + where + ": n_steps must be at least 2 (one exercise date before expiry)")
+    var antithetic = Bool(py=py_call(b.bool, args[9]))
+    var n_paths = _paths_count(args[8], where, b, antithetic)
+    if n_paths < (4 if antithetic else 2):
+        raise Error("ValueError: " + where + ": n_paths must be at least 2 (4 with antithetic sampling)")
+    var seed = _seed(args[10], where, b)
+    var words = List[Float32](length=4, fill=Float32(0))
+    var connection = _connection(args[12], args[13], where, context, b)
+    # RUN
+    var a: Array[Int, 1] = [Int(words.unsafe_ptr())]
+    var p: Array[Int, 5] = [n_paths, n_steps, seed & 0xFFFFFFFF, (seed >> 32) & 0xFFFFFFFF, 1 if antithetic else 0]
+    var f: Array[Float64, 7] = [o[0], o[1], o[2], o[3], o[4], o[5], o[6]]
+    var failed = -1
+    with GILReleased(Python()):
+        failed = connection.driver.american(a, p, f)
+    # PACK
+    mods.released()
+    _ = failed
+    return _price_result(args[11], words, n_paths)
+
+
 def mcrisk_operation(leaf: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """One mcrisk call by its MCRISK_OPN_* word (bindings/mcrisk_opnames.mojo)."""
     classical_connect_numpy(context)
@@ -284,4 +507,10 @@ def mcrisk_operation(leaf: Int, args: PythonObject, context: PythonObject) raise
         return _mc_bs(args, context)
     if leaf == MCRISK_OPN_IV:
         return _mc_iv(args, context)
+    if leaf == MCRISK_OPN_SDE:
+        return _mc_sde(args, context)
+    if leaf == MCRISK_OPN_PRICE:
+        return _mc_price(args, context)
+    if leaf == MCRISK_OPN_AMERICAN:
+        return _mc_american(args, context)
     raise Error("RuntimeError: mcrisk operation " + String(leaf) + " is not built")

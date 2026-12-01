@@ -54,3 +54,60 @@ def _(ml, X, yc, yr, Xh=None):
         bounds=_functions_d(m.implied_volatility([0.5, 200.0, 4.0], 100.0, 80.0, 1.0, 0.05, ["c", "c", "p"])),
         tight=_functions_d(m.implied_volatility(p(prices), 100.0, p(K), p(t), p(r), flags, p(q), tol=1e-9,
                                                 maxiter=3))), form="scalar")
+
+
+@lane("fn-mcrisk-sde")
+def _(ml, X, yc, yr, Xh=None):
+    """mcrisk.simulate_gbm (euler, milstein, exact), simulate_ou (euler, exact) and simulate_heston (euler, milstein):
+    64 paths of 7 steps each (an odd step count: the last step reads the first half of a fresh normal pair)."""
+    m = ml.mcrisk
+    return _functions_resident(ml, "mcrisk.simulate_gbm", lambda p: dict(
+        gbm_euler=_functions_d(m.simulate_gbm(100.0, 0.05, 0.25, 1.0, 7, 64, random_state=101)),
+        gbm_milstein=_functions_d(m.simulate_gbm(100.0, 0.05, 0.25, 1.0, 7, 64, method="milstein",
+                                                 random_state=101)),
+        gbm_exact=_functions_d(m.simulate_gbm(100.0, 0.05, 0.25, 1.0, 7, 64, method="exact", random_state=101)),
+        ou_euler=_functions_d(m.simulate_ou(0.1, 1.5, 0.04, 0.02, 2.0, 7, 64, random_state=102)),
+        ou_exact=_functions_d(m.simulate_ou(0.1, 1.5, 0.04, 0.02, 2.0, 7, 64, method="exact", random_state=102)),
+        heston_euler=_functions_d(m.simulate_heston(100.0, 0.04, 0.03, 2.0, 0.04, 0.6, -0.7, 1.0, 7, 64,
+                                                    random_state=103)),
+        heston_milstein=_functions_d(m.simulate_heston(100.0, 0.04, 0.03, 2.0, 0.04, 0.6, -0.7, 1.0, 7, 64,
+                                                       method="milstein", random_state=103))), form="scalar")
+
+
+def _mcrisk_price_d(res):
+    return _functions_d(float(res.price), float(res.stderr), int(res.n_paths))
+
+
+@lane("fn-mcrisk-price")
+def _(ml, X, yc, yr, Xh=None):
+    """mcrisk.mc_european (plain and antithetic), mc_asian (arithmetic, geometric) and mc_barrier (the four kinds,
+    a rebate): 512 paths (the fixed-order tree over 256 or 512 unit payoffs), 6 monitoring dates."""
+    m = ml.mcrisk
+    kw = dict(n_paths=512, random_state=201)
+    akw = dict(n_steps=6, n_paths=512, random_state=202)
+    return _functions_resident(ml, "mcrisk.mc_european", lambda p: dict(
+        euro=_mcrisk_price_d(m.mc_european("c", 100.0, 105.0, 1.0, 0.04, 0.3, **kw)),
+        euro_anti=_mcrisk_price_d(m.mc_european("p", 100.0, 105.0, 1.0, 0.04, 0.3, 0.01, antithetic=True, **kw)),
+        asian=_mcrisk_price_d(m.mc_asian("c", 100.0, 100.0, 1.0, 0.05, 0.2, **akw)),
+        asian_geo=_mcrisk_price_d(m.mc_asian("p", 100.0, 100.0, 1.0, 0.05, 0.2, average="geometric", **akw)),
+        up_out=_mcrisk_price_d(m.mc_barrier("c", 100.0, 100.0, 1.0, 0.05, 0.2, 115.0, "up-and-out", rebate=1.5,
+                                            **akw)),
+        up_in=_mcrisk_price_d(m.mc_barrier("c", 100.0, 100.0, 1.0, 0.05, 0.2, 115.0, "up-and-in", **akw)),
+        down_out=_mcrisk_price_d(m.mc_barrier("p", 100.0, 100.0, 1.0, 0.05, 0.2, 88.0, "down-and-out", **akw)),
+        down_in=_mcrisk_price_d(m.mc_barrier("p", 100.0, 100.0, 1.0, 0.05, 0.2, 88.0, "down-and-in", rebate=0.5,
+                                             **akw))), form="scalar")
+
+
+@lane("fn-mcrisk-american")
+def _(ml, X, yc, yr, Xh=None):
+    """mcrisk.mc_american: the Longstaff-Schwartz put (S 36, K 40) on 512 antithetic paths of 8 exercise dates (the
+    regression, its tree sums and the strict exercise test at every date), and a deep in-the-money put whose
+    immediate exercise beats the estimate (the pinned t_0 rule)."""
+    m = ml.mcrisk
+    return _functions_resident(ml, "mcrisk.mc_american", lambda p: dict(
+        put=_mcrisk_price_d(m.mc_american("p", 36.0, 40.0, 1.0, 0.06, 0.2, n_steps=8, n_paths=512, antithetic=True,
+                                          random_state=301)),
+        call=_mcrisk_price_d(m.mc_american("c", 40.0, 36.0, 0.5, 0.02, 0.3, 0.03, n_steps=8, n_paths=512,
+                                           random_state=302)),
+        deep=_mcrisk_price_d(m.mc_american("p", 20.0, 40.0, 1.0, 0.1, 0.1, n_steps=8, n_paths=512,
+                                           random_state=303))), form="scalar")

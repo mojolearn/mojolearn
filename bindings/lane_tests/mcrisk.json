@@ -6,6 +6,9 @@
   "_mojolearn_mcrisk_host at import and the GPU image _mojolearn_mcrisk through _native_family_bridge: mcrisk (plus",
   "shared, always allowed)."
  ],
+ "fn-mcrisk-american": "mcrisk",
  "fn-mcrisk-bs": "mcrisk",
- "fn-mcrisk-iv": "mcrisk"
+ "fn-mcrisk-iv": "mcrisk",
+ "fn-mcrisk-price": "mcrisk",
+ "fn-mcrisk-sde": "mcrisk"
 }
