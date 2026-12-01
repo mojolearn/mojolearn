@@ -1,5 +1,3 @@
-# REGISTRATION (lane nf-orbit): the integrator renames this file to python/mojolearn/_surface_astro.py (the lane may
-# create only python/mojolearn/_astro_* files; astro/REGISTRATION.md).
 """THE ASTRO LANE'S HOST SURFACE FRAGMENT (lane nf-orbit, 2026-12-01).
 
 Owned by the `astro` expansion lane and merged by host_surface.py at import

@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# REGISTRATION (lane nf-orbit): the integrator renames this file (astro_binding_host_door.mojo) to
-# bindings/_mojolearn_x_astro_host.mojo (the lane may create only bindings/astro_* files; astro/REGISTRATION.md).
 # bindings/build_host_family.sh x_astro builds it.
 """CPU binding of the astro family (lane nf-orbit, 2026-12-01): `mojolearn.astro` on the host column.
 

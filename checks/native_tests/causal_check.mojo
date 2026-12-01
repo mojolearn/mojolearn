@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # native-check: cpu
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The causal family's native checks as TestSuite tests (lane nf-causal, 2026-12-01): each test runs one suite
 module's `run_checks()`. causal/REGISTRATION.md asks the integrator to place this wrapper at
 checks/native_tests/causal_check.mojo, where the native-check runner discovers it.

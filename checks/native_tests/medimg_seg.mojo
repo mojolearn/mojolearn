@@ -6,9 +6,13 @@ part 6):
 
     pixi run mojo run -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU medimg/checks/seg_check.mojo
 """
+from std.testing import TestSuite
 from medimg.checks.seg_suite import run_checks
 
 
-def main() raises:
+def test_medimg_seg() raises:
     run_checks()
-    print("PASS medimg segmentation metrics")
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

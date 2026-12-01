@@ -5,9 +5,13 @@
 
     pixi run mojo run -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU medimg/checks/reg_check.mojo
 """
+from std.testing import TestSuite
 from medimg.checks.reg_suite import run_checks
 
 
-def main() raises:
+def test_medimg_registration() raises:
     run_checks()
-    print("PASS medimg registration and transforms")
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

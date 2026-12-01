@@ -5,8 +5,13 @@
 
     pixi run mojo run -I . chem/checks/chem_check.mojo
 """
+from std.testing import TestSuite
 from chem.checks.chem_suite import run_checks
 
 
-def main() raises:
+def test_chem() raises:
     run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

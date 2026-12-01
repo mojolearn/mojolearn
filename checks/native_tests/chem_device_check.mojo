@@ -7,7 +7,7 @@ aromatic and charged atoms, an H atom, a disconnected molecule, 66 molecules so 
 
     pixi run mojo run -I . chem/checks/chem_device_check.mojo
 """
-from std.testing import assert_equal
+from std.testing import TestSuite, assert_equal
 from chem.checks.chem_suite import read
 from chem.chem_host import host_morgan, host_paths, host_descriptors
 from chem.chem_dev import dev_morgan, dev_paths, dev_descriptors
@@ -69,8 +69,17 @@ def check_descriptor_columns() raises:
     _ = d^
 
 
-def main() raises:
+def test_chem_device_morgan_columns() raises:
     check_morgan_columns()
+
+
+def test_chem_device_paths_columns() raises:
     check_paths_columns()
+
+
+def test_chem_device_descriptor_columns() raises:
     check_descriptor_columns()
-    print("chem_device_check PASS")
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

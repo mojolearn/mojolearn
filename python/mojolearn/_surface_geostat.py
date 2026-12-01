@@ -29,7 +29,7 @@ FAMILIES = (
         display="geostatistics (variograms, variogram fit, simple, ordinary and universal kriging)",
         host_modules=(
             "geostat/items.mojo", "geostat/fit.mojo", "geostat/run.mojo",
-            "bindings/geostat_door.mojo", "bindings/geostat_host_door.mojo",
+            "bindings/geostat_door.mojo", "bindings/_mojolearn_geostat_host.mojo",
             "cholesky/host/chol_oracle.mojo", "x_neighbors/items.mojo",
         ),
         exports=(

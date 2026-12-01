@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# REGISTRATION (lane nf-orbit): the integrator renames this file to python/mojolearn/_expansion_astro.py (the lane may
-# create only python/mojolearn/_astro_* files; astro/REGISTRATION.md).
 """THE ASTRO LANE'S DOOR.
 
 Owned by the `astro` expansion lane (`host_surface.EXPANSION_LANES`, fragment `_surface_astro.py`; lane nf-orbit,
