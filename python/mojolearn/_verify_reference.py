@@ -386,6 +386,10 @@ _EXCLUDED_NAME_TOKENS = _EXCLUDED_PATH_TOKENS + _EXCLUDED_BASENAME_TOKENS
 #: `_cpu_problem`), or it hid the CPU-only record's hash. It is no value: the CPU-only installation's record decides
 #: the cpu column, and a release without that record reads "no cpu column" (the column is owed), never an N/A.
 _SKIPPED_NA = ("n/a:skipped", "n/a:UNDECLARED", "n/a:gpu-install")
+#: The value every part of a declared one-sided lane's missing side reads (tools/identity_break.py `one_sided_na`).
+#: `build_table` takes it as no value of that class (a CPU-less lane has no cpu witness, a GPU-less lane no GPU
+#: witness); `_part_value` still returns it, so the verifier's own comparison is unchanged.
+_ONE_SIDED_NA = "n/a:one-sided:"
 
 
 class TableError(Exception):
@@ -1025,6 +1029,17 @@ def build_table(record_paths, harness, repo_root, lanes=None, log=None, parts=No
                                 else "protocol differs")
                         continue
                 value = _part_value(cell, part)
+                if value is not None and value.startswith(_ONE_SIDED_NA):
+                    # THE MISSING SIDE OF A DECLARED ONE-SIDED LANE (lane columns-diverge-1, 2026-12-01): every part
+                    # of that side reads tools/identity_break.py `one_sided_na`, a sentence about the lane, not a
+                    # value of the device class. As a value it was a deciding class differing at the SAME commit from
+                    # the side that runs, so every cell part of the 46 one-sided lanes of f2929bd12ddd's columns was
+                    # `conflict` (no reference) and the admission refused them all. The class carries no value here:
+                    # a lane with no CPU side is decided by the GPU classes (the guard's declared cpu gap,
+                    # tools/identity_admission_guard.py `gpu_only_declarations`), a lane with no GPU side by the cpu
+                    # class alone (the guard's `host_only_declarations` counts `_one_sided(missing="gpu")`).
+                    _absent(part, "declared one-sided: no such side")
+                    continue
                 if value is None:
                     # NOT RUN and RAN BUT UNUSABLE are different facts. The
                     # first is a hole in the column; the second is a moved,

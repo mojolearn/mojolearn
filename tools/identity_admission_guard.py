@@ -37,6 +37,33 @@ def host_only_declarations(tools_dir=HERE):
     tools_dir = Path(tools_dir).resolve()
     if not (tools_dir / "lane_applicability.py").is_file():
         return frozenset()  # no source analysis means no scope exemptions
+    return _applicability_host_only(tools_dir) | declared_gpu_missing(tools_dir)
+
+
+def declared_gpu_missing(tools_dir=HERE):
+    """Lanes the harness declares to have no GPU side: every `_one_sided("<lane>", missing="gpu", ...)` call in
+    tools/identity_break.py and the lane modules under tools/identity_lanes/ (read from the SOURCE, never imported).
+
+    Lane columns-diverge-1 (2026-12-01): such a lane runs only on the host, and its GPU columns carry nothing but the
+    one-sided n/a (python/mojolearn/_verify_reference.py `_ONE_SIDED_NA`), so the cpu column decides it alone, as
+    for the applicability-derived host-only lanes. Nine of them (fn-stats-fdr, fn-survival-km, saved-model-host-infer
+    and six more) were not host-only by lane_applicability, so the GPU classes' n/a stood against the cpu value and
+    every cell part was refused."""
+    tools_dir = Path(tools_dir)
+    harness = tools_dir / "identity_break.py"
+    if not harness.is_file():
+        return frozenset()
+    lanes = set(one_sided_calls(ast.parse(harness.read_text()), "gpu"))
+    for path in sorted((tools_dir / "identity_lanes").glob("*.py")):
+        try:
+            lanes |= one_sided_calls(ast.parse(path.read_text()), "gpu")
+        except ValueError as error:
+            raise ValueError(f"{path.name}: {error}") from None
+    return frozenset(lanes)
+
+
+def _applicability_host_only(tools_dir):
+    """The lanes lane_applicability's scopes make host-only (cpu-host applicable, no GPU column applicable)."""
     if tools_dir != HERE:
         # Keep source analysis isolated from this tooling checkout's imports.
         program = ("import json,sys;sys.path.insert(0,sys.argv[1]);"
