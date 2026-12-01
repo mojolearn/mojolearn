@@ -233,26 +233,42 @@ binding, connected at import by python/mojolearn/_causal_door.py into the contex
 `mojolearn.bayes` connects `_mojolearn_x_bayes`. Every step is one `@always_inline` body of causal/bodies.mojo (UInt64
 words of core/d64_words.mojo) called by the host loop and by the kernel.
 
-### Names moved to the GPU (device None / 'gpu' / 'cpu')
-`LogisticRegressionPropensityModel.predict`, `trim_propensity`, `overlap_diagnostics` (OverlapResult),
-`IPWEstimator` (the scores, clip, trimming and weighting; the propensity FIT stays on the host cores, before every
-device step), `NearestNeighborMatch`, `uplift_curve`, `qini_curve`, `perfect_uplift_curve`, `perfect_qini_curve`,
-`uplift_auc_score`, `qini_auc_score`.
+### Names moved to the GPU (device None / 'gpu' / 'cpu'): all 17 public names
+`LogisticRegressionPropensityModel` (fit, fit_predict, predict), `compute_propensity_score`, `trim_propensity`,
+`overlap_diagnostics` (OverlapResult), `IPWEstimator`, `DRLearner`, `NearestNeighborMatch`, `SLearner`, `TLearner`,
+`XLearner`, `uplift_curve`, `qini_curve`, `perfect_uplift_curve`, `perfect_qini_curve`, `uplift_auc_score`,
+`qini_auc_score`. No "cannot".
 
-### Left on the host cores (device 'gpu' refused by name), with the reason
-`LogisticRegressionPropensityModel.fit` / `fit_predict`, `compute_propensity_score`, `DRLearner`, `SLearner`,
-`TLearner`, `XLearner`: their nuisance fits are the linear family's LogisticRegression / LinearRegression / Ridge. The
-GPU fits exist only behind the estimators images' member ABI (glm/logistic_member.mojo `logistic_member_v2`,
-glm/linear_member.mojo `linear_member_v2`, core/member_abi.mojo), reached through a `DeviceRoute` the caller resolves
-in UNPACK from the estimators image. Wiring that route into the causal door and the device binding (no second copy of
-the solver) is the next item: **depends on** the linear family's member entries `logistic_member_v2` (MEMBER_OP_NEW
-/ FIT / PREDICT_PROBA) and `linear_member_v2` (NEW / FIT / PREDICT) resolved for the device route; the causal bodies
-around them (pseudo-outcomes, imputed effects, blends: causal/dr.mojo, causal/meta.mojo) are row-parallel and get
-their kernels with it. Not a "cannot": not done in this pass.
+### The fits: the linear family's MEMBERS (no second copy of a solver)
+Every nuisance, outcome and final fit is `logistic_member_v2` (LogisticRegression, kind 0) or `linear_member_v2`
+(LinearRegression kind 0, Ridge kind 1) through core/member_abi.mojo (causal/nuisance.mojo). The door admits each with
+the family's own admission (`logistic_member_admit` / `linear_member_admit`, bindings/causal_members_unpack.mojo) on a
+copy of a template's fields carrying the causal call's parameters and `device` word, so the member's route is the
+call's column: the GPU image's QN / least-squares solver on a device call, the host image's on the CPU column. The
+fits return their words; the predictions, pseudo-outcomes, imputed effects, blends and folds run on the call's column
+(causal/device_dr.mojo `op_dr`, `op_x_impute`, `op_effect`; the host twins in causal/dr.mojo and causal/meta.mojo, one
+body each in causal/bodies.mojo). Deleted: the direct `qn_fit_host_run` / `host_ols_fit` / `host_ridge_fit` calls,
+their column centring (`col_means`) and the glm host oracles they compiled into the causal host binding.
+Host steps that stay (stated): THE FOLDS (causal/folds.mojo, a seeded integer permutation, before the first fit); the
+member calls' own transfers (a member's views are host words: core/member_abi.mojo); the X-learner's per-arm gather of
+the device-imputed effects between its two member stages.
+
+**depends on** (shared, exact entries): core/member_abi.mojo `member_new`, `member_call`, `member_free`,
+`member_kind_capabilities`, `member_resolve_family`, MEMBER_OP_FIT / MEMBER_OP_EXPORT, MEMBER_BLOCK_COEF / _SCALARS /
+_FAMILY; providers/python/member_logistic_boundary_door.mojo `logistic_member_admit`;
+providers/python/member_linear_boundary_door.mojo `linear_member_admit`; the member tables published by the
+estimators images (identical and fast, every vendor).
+
+### python/mojolearn/_families.py `DEPENDS` (shared)
+Add `"causal": ("model_selection", "linear_model"),` (python/mojolearn/_causal_door.py enters `_connect_members` in the
+estimator hub's pass: it needs the linear model family's members and the hub's plan table connected).
 
 ### Bits
 - Host column unchanged for the scores, clip, Crump, trimming, overlap, IPW, curves and scores (the same IEEE
   operations in the same order, now spelled as the shared bodies).
+- BITS CHANGE (host column): every fit of LogisticRegressionPropensityModel, compute_propensity_score, IPWEstimator
+  (from X), DRLearner and the S/T/X-learners is now the member's own fit (LinearRegression / Ridge with their own
+  intercept handling in place of the causal centring; LogisticRegression with the estimator's own checked arguments).
 - BITS CHANGE: `NearestNeighborMatch` WITHOUT replacement. The serial greedy visit is replaced by THE ROUNDS
   (causal/matching.mojo docstring): parallel proposals, a control accepts the proposer with the smallest (distance,
   visit position). Pairs, `n_matched_` when ratio > 1 with contested controls, the ATT and its error can change;
@@ -318,7 +334,7 @@ separated:
 coverage-causal-ipw-hajek	causal/sabotage/ipw_hajek.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-ipw	causal/bodies.mojo ipw_stats (the body both columns run) divides the treated Hajek sum by sum w1 + 1: every Hajek and stabilized estimate, error and mean moves on both sides. Not yet measured.
 coverage-causal-match-tie	causal/sabotage/match_tie_rule.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-match	causal/bodies.mojo tie_better (THE TIE RULE, both columns) gives equal distances to the larger control row: the lane's tied scores move the pairs and the ATT on both sides. Not yet measured.
 coverage-causal-uplift-qini	causal/sabotage/uplift_qini_ratio.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-uplift	causal/bodies.mojo curve_point (the Qini ratio, both columns) counts one control too many: the Qini curves and qini_auc_score move on both sides. Not yet measured.
-coverage-causal-propensity	causal/sabotage/propensity_column.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-ipw,fn-causal-dr,fn-causal-uplift	causal/bodies.mojo proba_word returns 1 - e: every propensity score moves on both sides (DRLearner and the X-learner on the host side only: their fits run there). Not yet measured.
+coverage-causal-propensity	causal/sabotage/propensity_column.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-ipw,fn-causal-dr,fn-causal-uplift	causal/bodies.mojo proba_word returns 1 - e: every propensity score moves on both sides (IPW, DRLearner and the X-learner included). Not yet measured.
 coverage-causal-crump	causal/sabotage/crump_gamma.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-ipw	causal/bodies.mojo crump_alpha_word takes gamma one too large: the Crump band on the lane's wide scores and the kept rows move on both sides. Not yet measured.
 coverage-causal-overlap	causal/sabotage/overlap_smd_weighted.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-ipw	causal/bodies.mojo smd_word pools the treated variance twice: OverlapResult.smd_unweighted, smd_weighted and its digest_ move on both sides. Not yet measured.
 coverage-causal-uplift-curve	causal/sabotage/uplift_curve_scale.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-uplift	causal/bodies.mojo curve_point (the uplift branch) scales by one row too few: uplift_curve, perfect_uplift_curve and uplift_auc_score move on both sides. Not yet measured.
@@ -331,16 +347,27 @@ coverage-causal-gpu-curve	causal/sabotage/gpu_curve.patch	build_x_causal	gpu	fn-
 coverage-causal-gpu-score	causal/sabotage/gpu_score.patch	build_x_causal	gpu	fn-causal-uplift	causal/device.mojo k_score reads the baseline at the wrong point: the device uplift and Qini scores move. Not yet measured.
 coverage-causal-gpu-fold	causal/sabotage/gpu_fold.patch	build_x_causal	gpu	fn-causal-ipw,fn-causal-match,fn-causal-uplift	causal/device_fold.mojo k_fold_chunks drops each device fold's last term: every device sum moves. Not yet measured.
 coverage-causal-gpu-match	causal/sabotage/gpu_match.patch	build_x_causal	gpu	fn-causal-match	causal/device_match.mojo km_propose ignores the caliper in the device rounds: the lane's caliper 0.05 part moves on the device. Not yet measured.
+coverage-causal-folds	causal/sabotage/crossfit_fold_shift.patch	build_x_causal_host	cpu+gpu	fn-causal-dr	causal/folds.mojo crossfit_folds puts every row one fold on; the door computes THE FOLDS for both columns, so DRLearner.folds_ and the out-of-fold nuisances move on both sides. Not yet measured. (REPLACES the cov-nf-c row of the same name.)
+coverage-causal-dr-pseudo	causal/sabotage/dr_pseudo_outcome.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-dr	causal/bodies.mojo dr_pseudo_row weights the treated residual by 1 / (2 e) on both columns: the ATE, its error, the pseudo-outcome and the final model move. Not yet measured. (REPLACES the nf-causal row of the same name.)
+coverage-causal-meta-xblend	causal/sabotage/meta_x_blend.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-uplift	causal/bodies.mojo x_blend_word weights the treated-arm CATE model by the propensity on both columns: the X-learner's effects and mean move. Not yet measured. (REPLACES the nf-causal row of the same name.)
+coverage-causal-x-impute	causal/sabotage/x_impute.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-uplift	causal/bodies.mojo x_impute_row takes the treated rows against mu1: the X-learner's tau1 and effects move on both sides. Not yet measured.
+coverage-causal-member	causal/sabotage/member_intercept.patch	build_x_causal_host	cpu+gpu	fn-causal-dr,fn-causal-uplift	causal/nuisance.mojo linear_fit reads every linear member's intercept a quarter high (the door's RUN, both columns): every outcome and final model moves. Not yet measured.
+coverage-causal-gpu-dr	causal/sabotage/gpu_dr.patch	build_x_causal	gpu	fn-causal-dr	causal/device_dr.mojo k_dr_nuisance reads mu0 from the treated model: the device DR estimate moves. Not yet measured.
+coverage-causal-gpu-effect	causal/sabotage/gpu_effect.patch	build_x_causal	gpu	fn-causal-uplift	causal/device_dr.mojo k_effect returns mu0 - mu1 for the T-learner: the device effects and the curves of them move. Not yet measured.
+coverage-causal-gpu-impute	causal/sabotage/gpu_impute.patch	build_x_causal	gpu	fn-causal-uplift	causal/device_dr.mojo k_impute swaps mu0 and mu1: the device X-learner moves. Not yet measured.
 coverage-causal-gpu-match-replace	causal/sabotage/gpu_match_replace.patch	build_x_causal	gpu	fn-causal-match	causal/device_match.mojo km_replace drops the last sorted control: the device with-replacement pairs move. Not yet measured.
 ```
 
 ### Lanes
-fn-causal-ipw, fn-causal-match and fn-causal-uplift run both sides (`_one_sided` removed in
-tools/identity_lanes/causal.py); fn-causal-dr stays one-sided. No `LANE_REVISIONS` (never recorded).
+Every causal lane runs both sides (all four `_one_sided` records removed in tools/identity_lanes/causal.py).
+bindings/lane_tests/causal.json: fn-causal-ipw, fn-causal-dr, fn-causal-uplift declare [causal, linear] (the members);
+fn-causal-match causal. No `LANE_REVISIONS` (never recorded).
 
 ### README / SUPPORT_MATRIX
-README causal row: last column `CPU` -> `CPU and GPU (the learners' fits: CPU)`. SUPPORT_MATRIX: as bayes' row.
+README causal row: last column `CPU` -> `CPU and GPU`. SUPPORT_MATRIX: as bayes' row.
 
 ### What the orchestrator compiles
 `bindings/build_x_causal.sh` (NEW GPU binding; identical and fast; NVIDIA, AMD, Metal) and
-`bindings/build_x_causal_host.sh` (changed: causal_unpack device rule, every door, the host bodies).
+`bindings/build_x_causal_host.sh` (changed: causal_unpack device rule, every door, the host bodies, the members'
+admission: it now compiles providers/python/member_logistic_boundary_door.mojo and member_linear_boundary_door.mojo in
+and no longer the glm host oracles).
