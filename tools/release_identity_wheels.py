@@ -1479,15 +1479,17 @@ class IdentityOnWheels:
         # THE UNION OF THE STAGES: a Mac column recorded in stages (staged_record) is complete only when every lane
         # of the release is in exactly one taken stage (advance_cover takes each lane from one stored record); a
         # stage still owed is named and nothing is admitted
-        if not self.dry:
+        # (gate-apple / identity-cpu pass only when nothing is owed; this re-reads the store for a column this
+        # freeze recorded in stages, where a stage may have been dropped from the store since)
+        staged = [c for c in ("apple", "cpu") if self.stage_root(c).is_dir()
+                  and not (c == "apple" and self.apple_identity_ok()[0])]
+        if not self.dry and staged:
             self.advance_refresh()
-            missing = [line for column, whole in (("apple", self.apple_identity_ok()[0]),
-                                                  ("cpu", self.cpu_on() != "laptop"))
-                       if not whole for line in [self.owed_stage_line(column)] if line]
+            missing = [line for column in staged for line in [self.owed_stage_line(column)] if line]
             if missing:
                 raise StepFailed("%s: nothing is admitted; every kept stage is taken by a rerun, which records only "
                                  "these" % "; ".join(missing))
-            for column in ("apple", "cpu"):
+            for column in staged:
                 self.take_records(column)
         dirs = self.all_record_dirs()
         if self.dry:

@@ -231,9 +231,10 @@ def test_the_mac_records_with_the_recorder_of_the_wheels_source(tmp_path, monkey
     src = tmp_path / "source"
     monkeypatch.setattr(release.Release, "src", property(lambda self: src))
     monkeypatch.setattr(r, "smoke_python", lambda: "python3")
-    with pytest.raises(release.StepFailed, match="did not record"):
+    # (record-stages-1: one recorder run per stage; the fake recorder writes nothing, so every stage stays owed)
+    with pytest.raises(release.StepFailed, match=r"stage\(s\) failed: .*no identity-wheels summary"):
         r.apple_identity_gate()
-    with pytest.raises(release.StepFailed, match="did not record on this Mac"):
+    with pytest.raises(release.StepFailed, match=r"stage\(s\) failed: .*no identity-wheels summary"):
         r.cpu_laptop_record()
     recorders = [c[c.index("--columns") - 1] for c in r.calls if "--columns" in c]
-    assert recorders == [str(src / "tools" / "identity_wheel_record.py")] * 2
+    assert recorders == [str(src / "tools" / "identity_wheel_record.py")] * 6   # 3 stages, two columns
