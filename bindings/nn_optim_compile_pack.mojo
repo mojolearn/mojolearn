@@ -37,12 +37,13 @@ from autograd.nn_optim import (
     NN_OPT_RADAM, NN_SCHED_CONSTANT_FACTOR, NN_SCHED_CYCLIC, NN_SCHED_LINEAR, NN_SCHED_POLYNOMIAL,
     NN_SCHED_WARMUP_COSINE, nn_train_admit,
 )
+from autograd.nn_losses3_ops import NN_IGNORE_INDEX_DEFAULT, NN_MARGIN_P_DEFAULT, nn_loss_admit  # lane p090n-loss2
 
 comptime NN_COMPILE_OPTIONS = 45
 
 # lane p090n-optim: compile's fourth options tuple (python/mojolearn/_x_sequence_model.py), the arguments of this
 # lane's optimizers, schedules, training words and losses
-comptime NN_COMPILE_EXTRA = 19
+comptime NN_COMPILE_EXTRA = 21
 comptime _X_START_FACTOR = 0
 comptime _X_END_FACTOR = 1
 comptime _X_TOTAL_ITERS = 2
@@ -62,6 +63,9 @@ comptime _X_ACCUMULATION_STEPS = 15
 comptime NN_X_LOG_INPUT = 16
 comptime NN_X_FULL = 17
 comptime NN_X_MARGIN = 18
+# lane p090n-loss2: cross_entropy's and nll's ignore_index, multi_margin's p (autograd/nn_losses3_ops.mojo)
+comptime NN_X_IGNORE_INDEX = 19
+comptime NN_X_P = 20
 
 
 def _f(b: PythonObject, v: PythonObject) raises -> Float64:
@@ -270,6 +274,20 @@ def nn_optim_compile_words(
         if clip_norm > 0.0 or clip_value > 0.0 or accum_f > 1.0:
             py_setitem(dst, PythonObject("train_words"),
                        Python.tuple(PythonObject(clip_norm), PythonObject(clip_value), PythonObject(Int(accum_f))))
+        # lane p090n-loss2: the loss words (autograd/nn_losses3_ops.mojo NN_LOSS_MARK), stored only when one differs
+        # from its default, so a model compiled without them keeps the options, fit words and checkpoint it had
+        var ignore = extra[NN_X_IGNORE_INDEX]
+        var margin_p = extra[NN_X_P]
+        if ignore is None or py_type(ignore) is b.bool or py_type(ignore) is b.float or py_type(ignore) is b.str:
+            raise Error("TypeError: ignore_index must be an integer")
+        if margin_p is None or py_type(margin_p) is b.bool or py_type(margin_p) is b.float or py_type(margin_p) is b.str:
+            raise Error("TypeError: p must be the integer 1 or 2")
+        var ignore_f = _f(b, ignore)
+        var p_f = _f(b, margin_p)
+        nn_loss_admit(ignore_f, p_f)
+        if ignore_f != Float64(NN_IGNORE_INDEX_DEFAULT) or p_f != Float64(NN_MARGIN_P_DEFAULT):
+            py_setitem(dst, PythonObject("loss_words"),
+                       Python.tuple(PythonObject(Int(ignore_f)), PythonObject(Int(p_f))))
     py_setitem(dst, nk[].k_flags, PythonObject(flags))
     py_setitem(dst, nk[].k_f1, PythonObject(f1))
     py_setitem(dst, nk[].k_f2, PythonObject(f2))

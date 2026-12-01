@@ -1404,6 +1404,14 @@ def sequential_compile(mut mods: NativeModules, model: PythonObject, parts: Pyth
             raise Error("TypeError: margin must be a number")
     elif loss_name == "bce" or loss_name == "soft_margin" or loss_name == "multilabel_soft_margin":
         scalar = PythonObject(1.0)
+    # lane p090n-loss2: multi_margin's margin (MultiMarginLoss's, default 1.0, the same `margin` keyword); its p
+    # rides in compile's loss words (bindings/nn_optim_compile_pack.mojo)
+    elif loss_name == "multi_margin":
+        if extra is None:
+            raise Error("TypeError: compile takes multi_margin's margin in its fourth options tuple")
+        scalar = extra[NN_X_MARGIN]
+        if scalar is None or py_type(scalar) is b.bool or py_type(scalar) is b.str:
+            raise Error("TypeError: margin must be a number")
     py_setitem(out, nk[].k_huber_delta, py_call(b.float, scalar))
     py_setitem(out, nk[].k_reduction, py_item(context, nk[].k_reduction_codes)[reduction])
     # nn-losses end

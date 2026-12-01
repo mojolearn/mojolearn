@@ -76,6 +76,7 @@ _LOSS = {"mse": 0, "cross_entropy": 1, "bce_with_logits": 2, "huber": 3, "token_
          # lane p090n-optim begin (autograd/model.mojo LOSS_BCE .. LOSS_HINGE_EMBEDDING)
          "bce": 12, "poisson_nll": 13, "soft_margin": 14, "multilabel_soft_margin": 15, "hinge_embedding": 16,
          # lane p090n-optim end
+         "multi_margin": 17,  # lane p090n-loss2 (autograd/nn_losses3_ops.mojo LOSS_MULTI_MARGIN)
          }
 _REDUCTION = {"mean": 0, "sum": 1, "batchmean": 2}
 # nn-losses end
@@ -2166,14 +2167,14 @@ class Sequential(_CheckMixin):
                 base_lr=None, max_lr=None, step_size_up=2000, step_size_down=None, mode="triangular",
                 scale_fn=None, scale_mode="cycle", momentum_decay=4e-3, decoupled_weight_decay=False,
                 rho=0.9, clip_grad_value=None, accumulation_steps=1,
-                log_input=True, full=False, margin=1.0):
+                log_input=True, full=False, margin=1.0, ignore_index=-100, p=1):
         """Choose the loss, optimizer and learning-rate schedule.
 
         Parameters
         ----------
         loss : {'mse', 'l1', 'smooth_l1', 'huber', 'cross_entropy', 'nll', 'bce_with_logits', 'kl_div', \
 'ctc', 'dice', 'dice_ce', 'token_cross_entropy', 'bce', 'poisson_nll', 'soft_margin', 'multilabel_soft_margin', \
-'hinge_embedding'}, default 'mse'
+'hinge_embedding', 'multi_margin'}, default 'mse'
             The loss of PyTorch's module of the same name: ``mse``
             (``MSELoss``), ``l1`` (``L1Loss``, the absolute error),
             ``smooth_l1`` (``SmoothL1Loss``: ``0.5 d**2 / beta`` where
@@ -2218,6 +2219,11 @@ class Sequential(_CheckMixin):
             -1; ``multilabel_soft_margin`` (``MultiLabelSoftMarginLoss``)
             takes one logit a class and 0 / 1 labels, each sample's mean
             over its classes of the binary cross-entropy with logits.
+            ``multi_margin`` (``MultiMarginLoss``) takes one score a class
+            and class labels: each sample's sum, over the classes ``i``
+            other than its own ``y``, of ``max(0, margin - x[y] + x[i]) **
+            p``, divided by the classes; :meth:`predict` gives the label of
+            the largest score.
         optimizer : {'sgd', 'momentum', 'adam', 'adamw', 'rmsprop', 'adagrad', 'lamb', 'adafactor', \
 'nadam', 'radam', 'adamax', 'adadelta'}, default 'adam'
             ``'momentum'`` is SGD with ``momentum``. ``'rmsprop'``,
@@ -2421,7 +2427,20 @@ class Sequential(_CheckMixin):
             ``poisson_nll``: as ``PoissonNLLLoss`` (its ``eps`` is fixed at
             PyTorch's default 1e-8; ``eps`` here is the optimizer's).
         margin : float, default 1.0
-            ``hinge_embedding``: as ``HingeEmbeddingLoss``.
+            ``hinge_embedding`` and ``multi_margin``: as
+            ``HingeEmbeddingLoss`` and ``MultiMarginLoss``.
+        p : {1, 2}, default 1
+            ``multi_margin``: the power of each margin term, as
+            ``MultiMarginLoss``.
+        ignore_index : int, default -100
+            ``cross_entropy`` and ``nll``: samples whose label equals
+            ``ignore_index`` add nothing to the loss or the gradient, and
+            ``'mean'`` divides by the other samples of the batch (a batch
+            of ignored samples only has a NaN loss), as PyTorch's
+            ``ignore_index``. The label is compared with ``y``'s own values
+            and is not a class of ``classes_``. It applies to :meth:`fit`
+            on arrays of labels; ``validation_data``, a ``source`` and the
+            training-step methods take class labels without it.
         param_groups : list of dict or None, default None
             Optimizer settings per group of parameters, as PyTorch's
             ``param_groups``: each dict names its parameters with
@@ -2468,7 +2487,7 @@ class Sequential(_CheckMixin):
         return _SEQUENTIAL_ENTRY(self, "compile", ((loss, optimizer, lr, momentum, nesterov, beta1, beta2, eps, weight_decay, schedule, step_size, gamma, huber_delta, tol, n_iter_no_change, reduction, pos_weight, beta, blank, zero_infinity),
                                                    (alpha, centered, lr_decay, initial_accumulator_value, max_grad_norm, trust_clip, always_adapt, milestones, T_max, eta_min, T_0, T_mult, warmup_steps, total_steps, pct_start, anneal_strategy, div_factor, final_div_factor, three_phase, factor, patience, threshold, cooldown, min_lr, cycle_momentum),
                                                    (param_groups, no_decay),
-                                                   (start_factor, end_factor, total_iters, power, base_lr, max_lr, step_size_up, step_size_down, mode, scale_fn, scale_mode, momentum_decay, decoupled_weight_decay, rho, clip_grad_value, accumulation_steps, log_input, full, margin)), _SEQUENTIAL_CONTEXT)
+                                                   (start_factor, end_factor, total_iters, power, base_lr, max_lr, step_size_up, step_size_down, mode, scale_fn, scale_mode, momentum_decay, decoupled_weight_decay, rho, clip_grad_value, accumulation_steps, log_input, full, margin, ignore_index, p)), _SEQUENTIAL_CONTEXT)
 
     # ------------------------------------------------------------ description
     def _program(self, n_features, sample=None):
@@ -3417,7 +3436,8 @@ def _connect_sequential_bindings():
                        "l1", "smooth_l1", "nll", "kl_div",  # nn-losses: l1 .. kl_div
                        "ctc",  # nn-losses-2
                        "dice", "dice_ce",  # nn-unet-2
-                       "bce", "poisson_nll", "soft_margin", "multilabel_soft_margin", "hinge_embedding"),  # p090n-optim
+                       "bce", "poisson_nll", "soft_margin", "multilabel_soft_margin", "hinge_embedding",  # p090n-optim
+                       "multi_margin"),  # p090n-loss2
         "bindings": entries, "sequential_cpu_bindings": cpu_entries,
         "backend_fields": vars(_backend), "vendor": _backend.vendor(),
         "ndarray": np.ndarray, "array_type": array, "array_class": Array,

@@ -173,7 +173,7 @@ def sequential_step(mut mods: NativeModules, model: PythonObject, args: PythonOb
     # autograd/model.mojo model_step_class_targets), every other loss's as fit admits them
     var loss_name = String(py=py_item(options, nk[].k_loss))
     var target = 0
-    if loss_name == "cross_entropy" or loss_name == "nll":
+    if loss_name == "cross_entropy" or loss_name == "nll" or loss_name == "multi_margin":  # p090n-loss2: multi_margin
         target = 1
     elif loss_name == "bce_with_logits":
         target = 2
