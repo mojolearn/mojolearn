@@ -31,6 +31,19 @@ def _medimg_blobs(shape, seed, lo, hi):
     return np.ascontiguousarray(np.stack([1.0 - fg, fg], axis=1).astype(np.float32))
 
 
+def _medimg_stair():
+    """A 2-D one-hot pair (1, 2, 1, 30) built to a rule, not drawn (lane cov-nf-d, 2026-12-01): one row, so every
+    foreground voxel is a surface voxel (medimg/body.mojo `mi_edge`: the first padded axis has length 1). y holds
+    x = 0; y_pred holds x = 0, 2, 5, 9, 14, 20, 27, so its 7 surface distances to y are 0, 2, 5, 9, 14, 20, 27:
+    distinct, with distinct gaps, and y's one distance to y_pred is 0."""
+    fp = np.zeros((1, 1, 30), np.float32)
+    fp[0, 0, [0, 2, 5, 9, 14, 20, 27]] = 1.0
+    fy = np.zeros((1, 1, 30), np.float32)
+    fy[0, 0, 0] = 1.0
+    onehot = lambda fg: np.ascontiguousarray(np.stack([1.0 - fg, fg], axis=1).astype(np.float32))
+    return onehot(fp), onehot(fy)
+
+
 def _medimg_seg_parts(ml):
     """{part: digest}, one part per code path, so a fault names the path it moves."""
     mi = ml.medimg
@@ -47,6 +60,7 @@ def _medimg_seg_parts(ml):
     pe[1, 2] = 0.0
     ye[1, 2] = 0.0
     cm = mi.get_confusion_matrix(p2, y2)
+    stair_p, stair_y = _medimg_stair()
     return dict(
         # the overlap counts and every finish of them (MONAI's empty rules both ways)
         overlap=d(mi.compute_dice(p2, y2), mi.compute_dice(pe, ye, include_background=False, ignore_empty=False),
@@ -54,6 +68,12 @@ def _medimg_seg_parts(ml):
         rates=d(mi.compute_confusion_matrix_metric("sensitivity", cm),
                 mi.compute_confusion_matrix_metric("mcc", cm),
                 mi.compute_confusion_matrix_metric("prevalence threshold", cm)),
+        # every other rate MONAI names, once each, on the same small matrix (operation 14 of the table: one row
+        # per device thread or host task, medimg/finish.mojo `mi_rates_row`; lane cov-nf-d, 2026-12-01)
+        rates_all=d(*[mi.compute_confusion_matrix_metric(name, cm) for name in (
+            "specificity", "precision", "negative predictive value", "miss rate", "fall out", "false discovery rate",
+            "false omission rate", "threat score", "accuracy", "balanced accuracy", "f1 score",
+            "fowlkes mallows index", "informedness", "markedness")]),
         # the distance transform on 2-D (anisotropic spacing) and 3-D, the maximum and the percentile's sort
         hausdorff=d(mi.compute_hausdorff_distance(p2, y2, spacing=(0.7, 1.3)),
                     mi.compute_hausdorff_distance(p3, y3, percentile=95, spacing=(2.0, 0.8, 0.8)),
@@ -61,6 +81,12 @@ def _medimg_seg_parts(ml):
         average=d(mi.compute_average_surface_distance(p3, y3, spacing=(1.5, 1.0, 1.0)),
                   mi.compute_average_surface_distance(p2, y2, symmetric=True)),
         empty=d(mi.compute_hausdorff_distance(pe, ye), mi.compute_average_surface_distance(pe, ye, symmetric=True)),
+        # the percentile ranks on distances that differ at every rank (lane cov-nf-d, 2026-12-01): see
+        # `_medimg_stair`; q = 0.4 over 7 words is rank 2.4 (lo 2, hi 3, w 0.4), so the upper word is not the
+        # largest, the word before each rank differs from it, and the undirected value's two sides differ (6.6 /
+        # 0): pct-cpu, take-gpu and finish-hausdorff move whatever the hashed-stream data
+        stair=d(mi.compute_hausdorff_distance(stair_p, stair_y, percentile=40, directed=True),
+                mi.compute_hausdorff_distance(stair_p, stair_y, percentile=40)),
     )
 
 
@@ -74,7 +100,15 @@ def _(ml, X, yc, yr, Xh=None):
     rates move on the device side), coverage-medimg-sample-scale-gpu (every sampled device distance scaled by 1.5:
     hausdorff, average and empty move on the device side), coverage-medimg-overlap-fp-cpu (the host fold counts one
     false positive more: overlap and rates move on the host side) and coverage-medimg-edt-weight-cpu (the host
-    transform's axis weight doubled: hausdorff and average move on the host side)."""
+    transform's axis weight doubled: hausdorff and average move on the host side). Part rates_all (lane cov-nf-d,
+    2026-12-01) reaches every other rate name of compute_confusion_matrix_metric once: operation 14 of the table,
+    one row per device thread and per host task from one body (medimg/finish.mojo `mi_rates_row`), so the two sides
+    run their own columns (arms finish-cm-rate cpu+gpu, rates-gpu and rates-cpu one column). Part stair (lane
+    cov-nf-d) holds the percentile arms to distances that differ at every rank. Arms added by lane cov-nf-d on the one bodies both columns compile (cpu+gpu):
+    finish-dice, finish-iou, finish-volsim, overlap-lane (overlap, rates), finish-cm-rate (rates),
+    finish-percentile, finish-hausdorff, edge, edt-line (hausdorff), finish-average, surface-lane (average); one
+    column only: take-gpu (the device percentile's word before each rank) and pct-cpu (the host percentile's upper
+    word the largest): hausdorff."""
     return _functions_resident(ml, "medimg", lambda put: _medimg_seg_parts(ml), form="scalar")
 
 
@@ -97,11 +131,13 @@ def _medimg_region_parts(ml):
     labels, num = mi.label(lab2, return_num=True, connectivity=1)
     return dict(
         # equal-valued neighbours, background 0 and another background, both connectivities
-        label=d(labels, np.int64(num), mi.label(lab2, background=2), mi.label(bin3, connectivity=3)),
+        label=d(labels, np.int64(num), mi.label(lab2, background=2), mi.label(bin3, connectivity=3),
+                mi.label(bin3, connectivity=2)),
         sizes=d(mi.region_sizes(labels)),
         largest=d(mi.get_largest_connected_component_mask(bin3, num_components=2),
                   mi.get_largest_connected_component_mask(bin3, connectivity=1)),
-        holes=d(mi.binary_fill_holes(ring), mi.binary_fill_holes(bin3)),
+        holes=d(mi.binary_fill_holes(ring), mi.binary_fill_holes(bin3),
+                mi.binary_fill_holes(ring, structure=np.ones((3, 3), np.uint8))),
         # a fixed count, until nothing changes, a custom structure, the border value 1
         morph=d(mi.binary_erosion(bin3), mi.binary_dilation(lab2 > 1, iterations=2),
                 mi.binary_opening(bin3, structure=cross3), mi.binary_closing(ring, iterations=-1),
@@ -119,7 +155,10 @@ def _(ml, X, yc, yr, Xh=None):
     one higher: label and sizes move on the device side), coverage-medimg-fill-gpu (the device fill leaves every hole
     open: holes moves on the device side), coverage-medimg-relabel-cpu (every host region label one higher: label
     and sizes move on the host side) and coverage-medimg-erode-border-cpu (the host morphology reads outside the
-    image as foreground: morph moves on the host side)."""
+    image as foreground: morph moves on the host side). Lane cov-nf-d (2026-12-01) added label with connectivity 2
+    in 3-D and binary_fill_holes with a full structure, and the arms prop (label, sizes, largest, holes), on-border
+    (holes), region-key (largest), erode-border and dilate-border (morph) on the one bodies (cpu+gpu), bincount-gpu
+    and bincount-cpu (sizes), keep-gpu and keep-cpu (largest) and fill-cpu (holes) on one column."""
     return _functions_resident(ml, "medimg", lambda put: _medimg_region_parts(ml), form="scalar")
 
 
@@ -148,13 +187,30 @@ def _medimg_reg_parts(ml):
                                      shrink_factors=(2, 1), smoothing_sigmas=(0.8, 0.0))),
         rigid3=d(*mi.register_rigid(vol, moved, learning_rate=2.0, number_of_iterations=3, shrink_factors=(1,),
                                     smoothing_sigmas=(0.0,))),
-        demons=d(mi.demons_registration(fixed2, moving2, number_of_iterations=4, standard_deviations=1.0),
+        # standard_deviations=2.0: the smoothing radius is int(4.0 * 2.0 + 0.5) = 8 (image/image_plan.mojo
+        # img_gauss_radius, scipy's truncate 4.0), so the smooth-gpu / smooth-cpu arms (one tap short) drop a tap of
+        # weight exp(-8) / sum, not zero in float32, on a field that is not constant (lane cov-nf-d, 2026-12-01)
+        demons=d(mi.demons_registration(fixed2, moving2, number_of_iterations=4, standard_deviations=2.0),
                  mi.demons_registration(fixed2, moving2, number_of_iterations=2, standard_deviations=0.0,
                                         initial_displacement_field=field)),
         # the linear gather in place, and a cubic spline through the image family's map_coordinates
         apply=d(mi.affine_transform(moving2, rigid[0], rigid[1], order=1),
                 mi.affine_transform(vol, np.diag([1.0, 0.9, 1.1, 1.0]), order=3, mode="nearest"),
                 mi.warp(fixed2, field), mi.warp(fixed2, field, order=0, mode="reflect")),
+        # the other boundary modes of the linear gather, a cval, an output shape, and orders 2 without the prefilter
+        modes=d(mi.warp(fixed2, field, mode="mirror"), mi.warp(fixed2, field, mode="wrap", cval=0.5),
+                mi.affine_transform(moving2, np.eye(2), (0.5, -0.25), output_shape=(9, 7), order=1,
+                                    mode="constant", cval=-1.0),
+                mi.affine_transform(moving2, np.eye(2), (0.5, -0.25), order=2, prefilter=False)),
+        # the metrics the parts above do not pair with a transform (2-D affine with mean squares, rigid with
+        # correlation) and a 1-D rigid (no angle), a few steps on one level each
+        metrics=d(*mi.register_affine(fixed2, moving2, learning_rate=0.5, number_of_iterations=2, shrink_factors=(1,),
+                                      smoothing_sigmas=(0.0,)),
+                  *mi.register_rigid(fixed2, moving2, metric="correlation", learning_rate=2.0, number_of_iterations=2,
+                                     shrink_factors=(1,), smoothing_sigmas=(0.0,)),
+                  *mi.register_rigid(np.ascontiguousarray(blob[9]), np.ascontiguousarray(moving2[9]),
+                                     learning_rate=2.0, number_of_iterations=2, shrink_factors=(1,),
+                                     smoothing_sigmas=(0.0,))),
         compose=d(mi.compose_displacement_fields(field, second)),
     )
 
@@ -169,7 +225,13 @@ def _(ml, X, yc, yr, Xh=None):
     takes its second lane twice: rigid, affine and rigid3 move on the device side), coverage-medimg-demons-step-gpu
     (the device demons normalizer halved: demons moves on the device side) and
     coverage-medimg-coords-cpu (every host mapped coordinate shifted by 0.25 along the first axis: rigid, affine,
-    rigid3, apply move on the host side)."""
+    rigid3, apply move on the host side). Lane cov-nf-d (2026-12-01) added the parts modes (warp 'mirror' and 'wrap'
+    with a cval, affine_transform with an output shape and a cval, order 2 without the prefilter) and metrics (2-D
+    affine with mean squares, rigid with correlation, a 1-D rigid), and the arms affine-coord, grad, voxel-ms,
+    voxel-corr, metric-ms, metric-corr, step-translation, rot2, level-shift, scipy-offset (rigid, affine, rigid3,
+    metrics), field-coord and demons-speed (demons, apply), compose (compose) on the one bodies (cpu+gpu), and
+    gather-gpu / gather-cpu (apply, modes), smooth-gpu / smooth-cpu (demons) on one column. The smoothed demons part
+    uses standard_deviations 2.0, a smoothing radius of 8 taps for certain (lane cov-nf-d)."""
     return _functions_resident(ml, "medimg", lambda put: _medimg_reg_parts(ml), form="scalar")
 
 

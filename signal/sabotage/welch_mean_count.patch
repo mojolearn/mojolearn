@@ -1,0 +1,12 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -292,7 +292,7 @@
+         total = ftz(total + v)
+         if detrend == SIG_DETREND_LINEAR:
+             tilt = ftz(tilt + sig_mul(ftz(Float32(i) - centre), v))
+-    stats.unsafe_store(2 * u, ftz(identical_div(total, Float32(nperseg))))
++    stats.unsafe_store(2 * u, ftz(identical_div(total, Float32(nperseg + 1))))  # SABOTAGE signal-welch-trend (lane cov-nf-a): the segment mean divides by nperseg + 1, both columns
+     var slope = Float32(0)
+     if detrend == SIG_DETREND_LINEAR:
+         slope = ftz(identical_div(tilt, sxx))

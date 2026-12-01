@@ -1,0 +1,13 @@
+diff --git a/medimg/reg_device.mojo b/medimg/reg_device.mojo
+--- a/medimg/reg_device.mojo
++++ b/medimg/reg_device.mojo
+@@ -159,6 +159,9 @@
+     if t >= Int(n_in):
+         return
+     dst[t] = img_gather_point(src, coords, pi, pf, t, Int(n_in))
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE medimg-gather-gpu (lane cov-nf-d): every device linear gather 0.5 higher, the GPU binding only
++        dst[t] = img_add(dst[t], Float32(0.5))
+ 
+ 
+ def mi_compose_kernel(first: ImgF32Ptr, second: MiF32Ptr, coords: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr,

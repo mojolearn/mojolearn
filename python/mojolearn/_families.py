@@ -84,6 +84,8 @@ EAGER_BEFORE = (
     "randstreams", "_expansion_randstreams", "statespace", "seqmc", "_expansion_seqmc", "_seqmc_hmm", "_seqmc_pf",
     "_signal_api", "astro", "mcrisk", "optimize", "survx", "mixedmodels", "causal", "_expansion_causal",
     "conformal", "_conformal_estimators", "bayes", "pharmadev", "chem", "geostat", "pde", "medimg",
+    # lane nf-neural-ops (2026-12-01): mojolearn.neuralops is lazy in import mojolearn; load_all() (verify) loads it
+    "neuralops",
 )
 
 #: The expansion doors (host_surface.EXPANSION_LANES order). Each one's

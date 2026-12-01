@@ -1,0 +1,13 @@
+diff --git a/pde/device/pde_device.mojo b/pde/device/pde_device.mojo
+index 24e650e3c6..212dfcd2a7 100644
+--- a/pde/device/pde_device.mojo
++++ b/pde/device/pde_device.mojo
+@@ -184,7 +184,7 @@ def pde_wave_start_kernel(src: PdePtr, vel: PdePtr, dst: PdePtr, total: Int32, n
+     var i = _gid()
+     if i >= Int(total):
+         return
+-    pde_wave_start_point(src, vel, dst, i, Int(n0), Int(n1), Int(n2), Int(first), Int(bc), g, dt, hs0, hs1, hs2)
++    pde_wave_start_point(src, vel, dst, i, Int(n0), Int(n1), Int(n2), Int(first), Int(bc), g, -dt, hs0, hs1, hs2)  # SABOTAGE pde-gpu (lane cov-nf-d): dt negated
+ 
+ 
+ def pde_leapfrog_kernel(prev: PdePtr, cur: PdePtr, dst: PdePtr, total: Int32, n0: Int32, n1: Int32, n2: Int32,

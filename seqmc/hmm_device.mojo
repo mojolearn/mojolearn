@@ -4,13 +4,15 @@
 seqmc/hmm.mojo and seqmc/reduce.mojo; the host column is seqmc/hmm_run.mojo, step for step, so the two columns write
 the same words.
 
-ONE UPLOAD PER CALL, K-SIZED TRAFFIC PER ITERATION. The observations, the sequence bounds and the unit plan go up
-once; every N-sized step runs on the device: one thread per sequence for the forward, backward and Viterbi
-recursions, one per (sequence, chunk of times) for the posteriors and the counts, one per (pair, column) for each
-level of the row trees, one per row for the MAP path and the centred products. THE HOST, per call: the driver loops
-(EM iterations, tree levels), the K-sized tables and M-step (it uploads the tables and downloads the stats_width
-count words and the one total word per iteration, the documented step of an iteration), the integer unit plan.
-No host loop over rows, times or sequences.
+ONE UPLOAD PER CALL, NO TRAFFIC PER ITERATION (lane cov-nf-a, 2026-12-01, the GPU-gap round). The observations, the
+sequence bounds, the unit plan and the parameter slab go up once; every step runs on the device: one thread per
+sequence for the forward, backward and Viterbi recursions, one per (sequence, chunk of times) for the posteriors and
+the counts, one per (pair, column) for each level of the row trees, one per row for the MAP path and the centred
+products, one per state for the tables, the start and the M-step (seqmc/hmm_em.mojo), one for the iteration's
+control. THE HOST: the driver loops (EM iterations, tree levels), the integer unit plan, one control word read every
+HMM_STOP_CHECK iterations (to stop launching after convergence: every kernel of a stopped fit returns at once), and
+the fitted parameters, history and control read once at the end. No host loop over rows, times, sequences or a
+downloaded buffer.
 
 Module state: the binding's DeviceContext slot (`_SEQ_DEVCTX_SLOT`, one per tier), nothing else.
 """
@@ -19,14 +21,19 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from seqmc.arith import F32P, I32P, f32p, i32p, dv
+from seqmc.arith import F32P, I32P, I64P, f32p, i32p, i64p
 from seqmc.reduce import level_body, level_pairs, REDUCE_SUM
 from seqmc.hmm import (
-    scratch_width, stats_width, forward_body, backward_body, stats_body, viterbi_body, map_body,
+    EMIT_GAUSSIAN, scratch_width, stats_width, forward_body, backward_body, stats_body, viterbi_body, map_body,
+)
+from seqmc.hmm_em import (
+    HMM_P_COVARS, HMM_C_STOP, HMM_C_ITER, HMM_C_CONV, HMM_C_WORDS, HMM_RUNNING, HMM_REFUSED, HMM_STOP_CHECK, prm_pi,
+    prm_a, prm_emit, prm_words, tab_logpi, tab_loga, tab_elog, tab_econst, tab_words, state_scratch, hmm_div_body,
+    hmm_tables_body, hmm_init_body, hmm_mstep_body, hmm_control_body, hmm_guard_body, hmm_refusal,
 )
 from seqmc.hmm_run import (
-    HmmRequest, HmmTables, HmmColumn, SeqPlan, em_fit, prepare_tables, HmmParams, centered_row_body,
-    RUN_HMM_FIT, RUN_HMM_POSTERIOR, RUN_HMM_VITERBI,
+    HmmRequest, SeqPlan, centered_row_body, slab_in, slab_out, RUN_HMM_FIT, RUN_HMM_POSTERIOR, RUN_HMM_VITERBI,
+    HMM_OUT_ITER, HMM_OUT_CONVERGED,
 )
 
 #: threads per block of every launch
@@ -51,29 +58,35 @@ def grid_for(total: Int) -> Int:
 # ================================================================ kernels
 
 
-def k_fwd(kind: Int32, k: Int32, dm: Int32, x: F32P, sym: I32P, off: I32P, lens: I32P, pi: F32P, a: F32P,
-          emit: F32P, elog: F32P, econst: F32P, alpha: F32P, bsc: F32P, cs: F32P, scr: F32P, ll: F32P, dead: I32P,
-          s_count: Int32):
+def k_fwd(kind: Int32, k: Int32, dm: Int32, x: F32P, sym: I32P, off: I32P, lens: I32P, prm: F32P, tab: F32P,
+          alpha: F32P, bsc: F32P, cs: F32P, scr: F32P, ll: F32P, dead: I32P, s_count: Int32, ci: I32P):
+    """One sequence's forward recursion; the parameters and tables are read from their slabs (seqmc/hmm_em.mojo).
+    A stopped fit (`ci`'s stop word) returns at once."""
     var s = _tid()
-    if s < Int(s_count):
-        forward_body(s, Int(kind), Int(k), Int(dm), x, sym, off, lens, pi, a, emit, elog, econst, alpha, bsc, cs,
-                     scr, ll, dead)
+    if s >= Int(s_count) or ci[HMM_C_STOP] != Int32(HMM_RUNNING):
+        return
+    var kk = Int(k)
+    var d = Int(dm)
+    forward_body(s, Int(kind), kk, d, x, sym, off, lens, prm + prm_pi(kk, d), prm + prm_a(kk, d),
+                 prm + prm_emit(kk, d), tab + tab_elog(kk, d), tab + tab_econst(kk, d), alpha, bsc, cs, scr, ll, dead)
 
 
-def k_bwd(k: Int32, dm: Int32, off: I32P, lens: I32P, a: F32P, bsc: F32P, cs: F32P, beta: F32P, scr: F32P,
-          dead: I32P, s_count: Int32):
+def k_bwd(k: Int32, dm: Int32, off: I32P, lens: I32P, prm: F32P, bsc: F32P, cs: F32P, beta: F32P, scr: F32P,
+          dead: I32P, s_count: Int32, ci: I32P):
     var s = _tid()
-    if s < Int(s_count):
-        backward_body(s, Int(k), Int(dm), off, lens, a, bsc, cs, beta, scr, dead)
+    if s >= Int(s_count) or ci[HMM_C_STOP] != Int32(HMM_RUNNING):
+        return
+    backward_body(s, Int(k), Int(dm), off, lens, prm + prm_a(Int(k), Int(dm)), bsc, cs, beta, scr, dead)
 
 
 def k_stats(kind: Int32, k: Int32, dm: Int32, x: F32P, sym: I32P, off: I32P, lens: I32P, useq: I32P, ut0: I32P,
-            a: F32P, alpha: F32P, beta: F32P, bsc: F32P, cs: F32P, post: F32P, part: F32P, uscr: F32P, dead: I32P,
-            counts: Int32, units: Int32):
+            prm: F32P, alpha: F32P, beta: F32P, bsc: F32P, cs: F32P, post: F32P, part: F32P, uscr: F32P, dead: I32P,
+            counts: Int32, units: Int32, ci: I32P):
     var u = _tid()
-    if u < Int(units):
-        stats_body(u, Int(kind), Int(k), Int(dm), x, sym, off, lens, useq, ut0, a, alpha, beta, bsc, cs, post, part,
-                   uscr, dead, counts != Int32(0))
+    if u >= Int(units) or ci[HMM_C_STOP] != Int32(HMM_RUNNING):
+        return
+    stats_body(u, Int(kind), Int(k), Int(dm), x, sym, off, lens, useq, ut0, prm + prm_a(Int(k), Int(dm)), alpha,
+               beta, bsc, cs, post, part, uscr, dead, counts != Int32(0))
 
 
 def k_level(s: F32P, groups: Int32, n: Int32, width: Int32, step: Int32, op: Int32, units: Int32):
@@ -82,13 +95,14 @@ def k_level(s: F32P, groups: Int32, n: Int32, width: Int32, step: Int32, op: Int
         level_body(u, s, Int(groups), Int(n), Int(width), Int(step), Int(op))
 
 
-def k_viterbi(kind: Int32, k: Int32, dm: Int32, x: F32P, sym: I32P, off: I32P, lens: I32P, logpi: F32P,
-              loga: F32P, emit: F32P, elog: F32P, econst: F32P, delta: F32P, psi: I32P, path: I32P, scr: F32P,
-              lp: F32P, s_count: Int32):
+def k_viterbi(kind: Int32, k: Int32, dm: Int32, x: F32P, sym: I32P, off: I32P, lens: I32P, prm: F32P, tab: F32P,
+              delta: F32P, psi: I32P, path: I32P, scr: F32P, lp: F32P, s_count: Int32):
     var s = _tid()
     if s < Int(s_count):
-        viterbi_body(s, Int(kind), Int(k), Int(dm), x, sym, off, lens, logpi, loga, emit, elog, econst, delta, psi,
-                     path, scr, lp)
+        var kk = Int(k)
+        var d = Int(dm)
+        viterbi_body(s, Int(kind), kk, d, x, sym, off, lens, tab + tab_logpi(kk, d), tab + tab_loga(kk, d),
+                     prm + prm_emit(kk, d), tab + tab_elog(kk, d), tab + tab_econst(kk, d), delta, psi, path, scr, lp)
 
 
 def k_map(k: Int32, post: F32P, path: I32P, mp: F32P, n: Int32):
@@ -107,6 +121,53 @@ def k_centered(x: F32P, mean: F32P, d: Int32, full: Int32, dst: F32P, w: Int32, 
     var i = _tid()
     if i < Int(n):
         centered_row_body(i, x, mean, Int(d), full != Int32(0), dst + i * Int(w))
+
+
+def k_div(src: F32P, dst: F32P, den: Float32, n: Int32):
+    var i = _tid()
+    if i < Int(n):
+        hmm_div_body(i, src, dst, den)
+
+
+def k_tables(kind: Int32, k: Int32, dm: Int32, prm: F32P, tab: F32P, status: I32P, ws: F32P, sw: Int32, ci: I32P):
+    """One thread per state: `hmm_tables_body`. A stopped fit returns at once."""
+    var j = _tid()
+    if j >= Int(k) or ci[HMM_C_STOP] != Int32(HMM_RUNNING):
+        return
+    hmm_tables_body(j, Int(kind), Int(k), Int(dm), prm, tab, status, ws + j * Int(sw))
+
+
+def k_guard(k: Int32, status: I32P, ci: I32P):
+    """One thread: the tables' refusal of a single call (`hmm_guard_body`)."""
+    if _tid() == 0:
+        hmm_guard_body(Int(k), status, ci)
+
+
+def k_init(kind: Int32, k: Int32, dm: Int32, n: Int32, iflags: Int32, seed: Int64, spherical: Int32,
+           min_covar: Float32, x: F32P, cov: F32P, prm: F32P, ws: F32P, sw: Int32):
+    """One thread per state: `hmm_init_body`."""
+    var j = _tid()
+    if j < Int(k):
+        hmm_init_body(j, Int(kind), Int(k), Int(dm), Int(n), Int(iflags), UInt64(seed), spherical != Int32(0),
+                      min_covar, x, cov, prm, ws + j * Int(sw))
+
+
+def k_mstep(kind: Int32, k: Int32, dm: Int32, pflags: Int32, spherical: Int32, start_prior: Float32,
+            trans_prior: Float32, emit_prior: Float32, means_prior: Float32, means_weight: Float32,
+            covars_prior: Float32, covars_weight: Float32, part: F32P, prm: F32P, ws: F32P, sw: Int32, ci: I32P):
+    """One thread per state: `hmm_mstep_body` from the counts' tree (row 0 of `part`). A stopped fit returns."""
+    var j = _tid()
+    if j >= Int(k) or ci[HMM_C_STOP] != Int32(HMM_RUNNING):
+        return
+    hmm_mstep_body(j, Int(kind), Int(k), Int(dm), Int(pflags), spherical != Int32(0), start_prior, trans_prior,
+                   emit_prior, means_prior, means_weight, covars_prior, covars_weight, part, prm, ws + j * Int(sw))
+
+
+def k_control(it: Int32, n_iter: Int32, tol: Float32, k: Int32, total: F32P, status: I32P, hist: F32P, ci: I32P,
+              cf: F32P):
+    """One thread: the end of an iteration (`hmm_control_body`)."""
+    if _tid() == 0:
+        hmm_control_body(Int(it), Int(n_iter), tol, Int(k), total, status, hist, ci, cf)
 
 
 # ================================================================ transfers
@@ -177,8 +238,9 @@ def dev_tree(ctx: DeviceContext, s: F32P, groups: Int, n: Int, width: Int, op: I
 # ================================================================ the device column
 
 
-struct DeviceHmm(HmmColumn, Movable):
-    """The device column of one request: the uploaded inputs and the work buffers, made once per call."""
+struct DeviceHmm(Movable):
+    """The device column of one request: the uploaded inputs, the parameter and table slabs and the work buffers,
+    made once per call."""
     var ctx: DeviceContext
     var r: HmmRequest
     var plan: SeqPlan
@@ -199,6 +261,12 @@ struct DeviceHmm(HmmColumn, Movable):
     var ll: DeviceBuffer[DType.float32]
     var total: DeviceBuffer[DType.float32]
     var dead: DeviceBuffer[DType.int32]
+    var prm: DeviceBuffer[DType.float32]
+    var tab: DeviceBuffer[DType.float32]
+    var status: DeviceBuffer[DType.int32]
+    var ws: DeviceBuffer[DType.float32]
+    var ci: DeviceBuffer[DType.int32]
+    var cf: DeviceBuffer[DType.float32]
 
     def __init__(out self, ctx: DeviceContext, r: HmmRequest, counts: Bool) raises:
         var plan = SeqPlan(i32p(r.lens), r.s)
@@ -221,40 +289,59 @@ struct DeviceHmm(HmmColumn, Movable):
         self.ll = new_f(ctx, r.s)
         self.total = new_f(ctx, r.s)
         self.dead = new_i(ctx, r.s)
+        # the parameter slab (once per call), the tables, the per-state status and scratch, the control words
+        var prm_list = slab_in(r)
+        self.prm = up_list(ctx, prm_list)
+        self.tab = new_f(ctx, tab_words(r.k, r.dm))
+        self.status = new_i(ctx, r.k)
+        self.ws = new_f(ctx, r.k * state_scratch(r.k, r.dm))
+        var ci0 = List[Int32](length=HMM_C_WORDS, fill=Int32(0))
+        if r.op == RUN_HMM_FIT and r.n_iter == 0:
+            ci0[HMM_C_CONV] = Int32(1)
+        self.ci = up_i(ctx, Int(ci0.unsafe_ptr()), HMM_C_WORDS)
+        var cf0 = List[Float32](length=1, fill=Float32(0.0))
+        self.cf = up_list(ctx, cf0)
+        _ = len(prm_list)
+        _ = len(ci0)
         self.ctx = ctx.copy()
         self.r = r.copy()
         self.plan = plan^
 
-    def passes(mut self, t: HmmTables, counts: Bool) raises -> Float32:
-        """Forward, backward and the posteriors (and the counts' unit rows when `counts`) on the device; the total
-        log-likelihood (the row tree over sequences)."""
+    def tables(mut self) raises:
+        """The table slab of the current parameters, one thread per state (`hmm_tables_body`)."""
+        var r = self.r.copy()
+        self.ctx.enqueue_function[k_tables](
+            Int32(r.kind), Int32(r.k), Int32(r.dm), self.prm.unsafe_ptr(), self.tab.unsafe_ptr(),
+            self.status.unsafe_ptr(), self.ws.unsafe_ptr(), Int32(state_scratch(r.k, r.dm)), self.ci.unsafe_ptr(),
+            grid_dim=(grid_for(r.k), 1, 1), block_dim=(SEQ_TPB, 1, 1),
+        )
+
+    def passes(mut self, counts: Bool) raises:
+        """Forward, backward and the posteriors (and the counts' unit rows when `counts`) on the device, from the
+        slabs; the total log-likelihood into total[0] (the row tree over sequences). Nothing is read back."""
         var r = self.r.copy()
         var ctx = self.ctx.copy()
-        var pi = up_list(ctx, t.pi)
-        var a = up_list(ctx, t.a)
-        var emit = up_list(ctx, t.emit)
-        var elog = up_list(ctx, t.elog)
-        var econst = up_list(ctx, t.econst)
         var s_count = r.s
         ctx.enqueue_function[k_fwd](
             Int32(r.kind), Int32(r.k), Int32(r.dm), self.x.unsafe_ptr(), self.sym.unsafe_ptr(),
-            self.off.unsafe_ptr(), self.lens.unsafe_ptr(), pi.unsafe_ptr(), a.unsafe_ptr(), emit.unsafe_ptr(),
-            elog.unsafe_ptr(), econst.unsafe_ptr(), self.alpha.unsafe_ptr(), self.bsc.unsafe_ptr(),
-            self.cs.unsafe_ptr(), self.scr.unsafe_ptr(), self.ll.unsafe_ptr(), self.dead.unsafe_ptr(),
-            Int32(s_count), grid_dim=(grid_for(s_count), 1, 1), block_dim=(SEQ_TPB, 1, 1),
+            self.off.unsafe_ptr(), self.lens.unsafe_ptr(), self.prm.unsafe_ptr(), self.tab.unsafe_ptr(),
+            self.alpha.unsafe_ptr(), self.bsc.unsafe_ptr(), self.cs.unsafe_ptr(), self.scr.unsafe_ptr(),
+            self.ll.unsafe_ptr(), self.dead.unsafe_ptr(), Int32(s_count), self.ci.unsafe_ptr(),
+            grid_dim=(grid_for(s_count), 1, 1), block_dim=(SEQ_TPB, 1, 1),
         )
         ctx.enqueue_function[k_bwd](
-            Int32(r.k), Int32(r.dm), self.off.unsafe_ptr(), self.lens.unsafe_ptr(), a.unsafe_ptr(),
+            Int32(r.k), Int32(r.dm), self.off.unsafe_ptr(), self.lens.unsafe_ptr(), self.prm.unsafe_ptr(),
             self.bsc.unsafe_ptr(), self.cs.unsafe_ptr(), self.beta.unsafe_ptr(), self.scr.unsafe_ptr(),
-            self.dead.unsafe_ptr(), Int32(s_count), grid_dim=(grid_for(s_count), 1, 1), block_dim=(SEQ_TPB, 1, 1),
+            self.dead.unsafe_ptr(), Int32(s_count), self.ci.unsafe_ptr(),
+            grid_dim=(grid_for(s_count), 1, 1), block_dim=(SEQ_TPB, 1, 1),
         )
         var units = self.plan.units
         ctx.enqueue_function[k_stats](
             Int32(r.kind), Int32(r.k), Int32(r.dm), self.x.unsafe_ptr(), self.sym.unsafe_ptr(),
             self.off.unsafe_ptr(), self.lens.unsafe_ptr(), self.useq.unsafe_ptr(), self.ut0.unsafe_ptr(),
-            a.unsafe_ptr(), self.alpha.unsafe_ptr(), self.beta.unsafe_ptr(), self.bsc.unsafe_ptr(),
+            self.prm.unsafe_ptr(), self.alpha.unsafe_ptr(), self.beta.unsafe_ptr(), self.bsc.unsafe_ptr(),
             self.cs.unsafe_ptr(), self.post.unsafe_ptr(), self.part.unsafe_ptr(), self.uscr.unsafe_ptr(),
-            self.dead.unsafe_ptr(), Int32(1) if counts else Int32(0), Int32(units),
+            self.dead.unsafe_ptr(), Int32(1) if counts else Int32(0), Int32(units), self.ci.unsafe_ptr(),
             grid_dim=(grid_for(units), 1, 1), block_dim=(SEQ_TPB, 1, 1),
         )
         ctx.enqueue_function[k_copy_f](
@@ -262,26 +349,24 @@ struct DeviceHmm(HmmColumn, Movable):
             grid_dim=(grid_for(s_count), 1, 1), block_dim=(SEQ_TPB, 1, 1),
         )
         dev_tree(ctx, self.total.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 1, s_count, 1, REDUCE_SUM)
-        var got = List[Float32](length=1, fill=Float32(0.0))
-        down_f(ctx, self.total, 1, Int(got.unsafe_ptr()))
-        down_f(ctx, self.ll, s_count, r.out_loglik)
-        down_f(ctx, self.total, 1, r.out_total)
-        _ = pi^
-        _ = a^
-        _ = emit^
-        _ = elog^
-        _ = econst^
-        return got[0]
 
-    def estep(mut self, t: HmmTables, mut counts: List[Float32]) raises -> Float32:
-        var total = self.passes(t, True)
-        var w = stats_width(self.r.kind, self.r.k, self.r.dm)
+    def refused(mut self) raises:
+        """A call's refusal: the guard over the tables' status words (one thread), its control words read once, and
+        the refusal raised (the host column raises before running; the outputs of a refused call are not used)."""
         var ctx = self.ctx.copy()
-        dev_tree(ctx, self.part.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 1, self.plan.units, w, REDUCE_SUM)
-        down_f(ctx, self.part, w, Int(counts.unsafe_ptr()))
-        return total
+        ctx.enqueue_function[k_guard](
+            Int32(self.r.k), self.status.unsafe_ptr(), self.ci.unsafe_ptr(), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+        )
+        var words = List[Int32](length=HMM_C_WORDS, fill=Int32(0))
+        down_i(ctx, self.ci, HMM_C_WORDS, Int(words.unsafe_ptr()))
+        if words[HMM_C_STOP] == Int32(HMM_REFUSED):
+            raise Error(hmm_refusal(i32p(Int(words.unsafe_ptr()))))
+        _ = len(words)
 
-    def feature_moments(mut self, full: Bool, mut mean: List[Float32], mut cov: List[Float32]) raises:
+    def moments(mut self, full: Bool) raises -> DeviceBuffer[DType.float32]:
+        """np.cov's matrix (ddof 1) of the Gaussian observations on the device: the row tree of the rows, the means
+        (`hmm_div_body`), the centred products, their row tree and the division (`hmm_div_body`). Nothing is read
+        back: D or D x D words stay on the device for the start."""
         var ctx = self.ctx.copy()
         var n = self.r.n
         var d = self.r.dm
@@ -291,42 +376,98 @@ struct DeviceHmm(HmmColumn, Movable):
             grid_dim=(grid_for(n * d), 1, 1), block_dim=(SEQ_TPB, 1, 1),
         )
         dev_tree(ctx, slab.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 1, n, d, REDUCE_SUM)
-        var sums = List[Float32](length=d, fill=Float32(0.0))
-        down_f(ctx, slab, d, Int(sums.unsafe_ptr()))
-        mean = List[Float32](length=d, fill=Float32(0.0))
-        for c in range(d):  # small-loop(features)
-            mean[c] = dv(sums[c], Float32(n))
+        var mean = new_f(ctx, d)
+        ctx.enqueue_function[k_div](
+            slab.unsafe_ptr(), mean.unsafe_ptr(), Float32(n), Int32(d),
+            grid_dim=(grid_for(d), 1, 1), block_dim=(SEQ_TPB, 1, 1),
+        )
         var w = d * d if full else d
-        var mbuf = up_list(ctx, mean)
         var prod = new_f(ctx, n * w)
         ctx.enqueue_function[k_centered](
-            self.x.unsafe_ptr(), mbuf.unsafe_ptr(), Int32(d), Int32(1) if full else Int32(0), prod.unsafe_ptr(),
+            self.x.unsafe_ptr(), mean.unsafe_ptr(), Int32(d), Int32(1) if full else Int32(0), prod.unsafe_ptr(),
             Int32(w), Int32(n), grid_dim=(grid_for(n), 1, 1), block_dim=(SEQ_TPB, 1, 1),
         )
         dev_tree(ctx, prod.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 1, n, w, REDUCE_SUM)
-        var psum = List[Float32](length=w, fill=Float32(0.0))
-        down_f(ctx, prod, w, Int(psum.unsafe_ptr()))
-        var den = Float32(max(n - 1, 1))
-        cov = List[Float32](length=w, fill=Float32(0.0))
-        for c in range(w):  # small-loop(D or D x D words)
-            cov[c] = dv(psum[c], den)
+        var cov = new_f(ctx, w)
+        ctx.enqueue_function[k_div](
+            prod.unsafe_ptr(), cov.unsafe_ptr(), Float32(max(n - 1, 1)), Int32(w),
+            grid_dim=(grid_for(w), 1, 1), block_dim=(SEQ_TPB, 1, 1),
+        )
+        ctx.synchronize()
         _ = slab^
-        _ = mbuf^
+        _ = mean^
         _ = prod^
+        return cov^
+
+
+def em_fit_device(ctx: DeviceContext, r: HmmRequest) raises:
+    """Baum-Welch on the device (seqmc/hmm_run.mojo `em_fit_host`, step for step, over the same bodies)."""
+    var k = r.k
+    var dm = r.dm
+    var col = DeviceHmm(ctx, r, True)
+    var sw = state_scratch(k, dm)
+    var cov = new_f(ctx, 1)
+    if r.kind == EMIT_GAUSSIAN and (r.iflags & HMM_P_COVARS) != 0:
+        cov = col.moments(r.spherical)
+    ctx.enqueue_function[k_init](
+        Int32(r.kind), Int32(k), Int32(dm), Int32(r.n), Int32(r.iflags), Int64(r.seed),
+        Int32(1) if r.spherical else Int32(0), Float32(r.min_covar), col.x.unsafe_ptr(), cov.unsafe_ptr(),
+        col.prm.unsafe_ptr(), col.ws.unsafe_ptr(), Int32(sw), grid_dim=(grid_for(k), 1, 1), block_dim=(SEQ_TPB, 1, 1),
+    )
+    var hist = new_f(ctx, max(r.n_iter, 1))
+    var w = stats_width(r.kind, k, dm)
+    var stop_word = List[Int32](length=1, fill=Int32(0))
+    for it in range(r.n_iter):  # driver-loop: over the EM iterations (launches only)
+        col.tables()
+        col.passes(True)
+        dev_tree(ctx, col.part.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 1, col.plan.units, w, REDUCE_SUM)
+        ctx.enqueue_function[k_mstep](
+            Int32(r.kind), Int32(k), Int32(dm), Int32(r.pflags), Int32(1) if r.spherical else Int32(0),
+            Float32(r.start_prior), Float32(r.trans_prior), Float32(r.emit_prior), Float32(r.means_prior),
+            Float32(r.means_weight), Float32(r.covars_prior), Float32(r.covars_weight), col.part.unsafe_ptr(),
+            col.prm.unsafe_ptr(), col.ws.unsafe_ptr(), Int32(sw), col.ci.unsafe_ptr(),
+            grid_dim=(grid_for(k), 1, 1), block_dim=(SEQ_TPB, 1, 1),
+        )
+        ctx.enqueue_function[k_control](
+            Int32(it), Int32(r.n_iter), Float32(r.tol), Int32(k), col.total.unsafe_ptr(), col.status.unsafe_ptr(),
+            hist.unsafe_ptr(), col.ci.unsafe_ptr(), col.cf.unsafe_ptr(), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+        )
+        if (it + 1) % HMM_STOP_CHECK == 0 and it + 1 < r.n_iter:
+            # the launch-count decision: one control word every HMM_STOP_CHECK iterations (moves no bit)
+            down_i(ctx, col.ci, 1, Int(stop_word.unsafe_ptr()))
+            if stop_word[0] != Int32(HMM_RUNNING):
+                break
+    # the end: the control words, the history and the fitted parameters, read once
+    var words = List[Int32](length=HMM_C_WORDS, fill=Int32(0))
+    down_i(ctx, col.ci, HMM_C_WORDS, Int(words.unsafe_ptr()))
+    if words[HMM_C_STOP] == Int32(HMM_REFUSED):
+        raise Error(hmm_refusal(i32p(Int(words.unsafe_ptr()))))
+    var prm_host = List[Float32](length=prm_words(k, dm), fill=Float32(0.0))
+    down_f(ctx, col.prm, prm_words(k, dm), Int(prm_host.unsafe_ptr()))
+    slab_out(f32p(Int(prm_host.unsafe_ptr())), r)
+    down_f(ctx, hist, Int(words[HMM_C_ITER]), r.out_hist)
+    var ints = i64p(r.out_ints)
+    ints[HMM_OUT_ITER] = Int64(words[HMM_C_ITER])
+    ints[HMM_OUT_CONVERGED] = Int64(words[HMM_C_CONV])
+    _ = len(stop_word)
+    _ = len(words)
+    _ = len(prm_host)
+    _ = cov^
+    _ = hist^
+    _ = col^
 
 
 def hmm_device(r: HmmRequest) raises:
     """RUN of an HMM request on the device (seqmc/hmm_run.mojo `hmm_host`, step for step)."""
     var ctx = process_ctx[_SEQ_DEVCTX_SLOT]()
     if r.op == RUN_HMM_FIT:
-        var col = DeviceHmm(ctx, r, True)
-        em_fit(r, col)
+        em_fit_device(ctx, r)
         return
-    var p = HmmParams(r)
-    var t = prepare_tables(r.kind, r.k, r.dm, p)
+    var col = DeviceHmm(ctx, r, False)
+    col.tables()
+    col.refused()
     if r.op == RUN_HMM_POSTERIOR:
-        var col = DeviceHmm(ctx, r, False)
-        _ = col.passes(t, False)
+        col.passes(False)
         if r.want_map:
             var path = new_i(ctx, r.n)
             var mp = new_f(ctx, r.n)
@@ -339,25 +480,21 @@ def hmm_device(r: HmmRequest) raises:
             down_f(ctx, mp, 1, r.out_mapsum)
             _ = path^
             _ = mp^
+        down_f(ctx, col.ll, r.s, r.out_loglik)
+        down_f(ctx, col.total, 1, r.out_total)
         down_f(ctx, col.post, r.n * r.k, r.out_post)
         _ = col^
         return
     if r.op == RUN_HMM_VITERBI:
-        var col = DeviceHmm(ctx, r, False)
-        var logpi = up_list(ctx, t.logpi)
-        var loga = up_list(ctx, t.loga)
-        var emit = up_list(ctx, t.emit)
-        var elog = up_list(ctx, t.elog)
-        var econst = up_list(ctx, t.econst)
         var delta = new_f(ctx, r.n * r.k)
         var psi = new_i(ctx, r.n * r.k)
         var path = new_i(ctx, r.n)
         var lp = new_f(ctx, r.s)
         ctx.enqueue_function[k_viterbi](
             Int32(r.kind), Int32(r.k), Int32(r.dm), col.x.unsafe_ptr(), col.sym.unsafe_ptr(), col.off.unsafe_ptr(),
-            col.lens.unsafe_ptr(), logpi.unsafe_ptr(), loga.unsafe_ptr(), emit.unsafe_ptr(), elog.unsafe_ptr(),
-            econst.unsafe_ptr(), delta.unsafe_ptr(), psi.unsafe_ptr(), path.unsafe_ptr(), col.scr.unsafe_ptr(),
-            lp.unsafe_ptr(), Int32(r.s), grid_dim=(grid_for(r.s), 1, 1), block_dim=(SEQ_TPB, 1, 1),
+            col.lens.unsafe_ptr(), col.prm.unsafe_ptr(), col.tab.unsafe_ptr(), delta.unsafe_ptr(), psi.unsafe_ptr(),
+            path.unsafe_ptr(), col.scr.unsafe_ptr(), lp.unsafe_ptr(), Int32(r.s),
+            grid_dim=(grid_for(r.s), 1, 1), block_dim=(SEQ_TPB, 1, 1),
         )
         down_i(ctx, path, r.n, r.out_path)
         down_f(ctx, lp, r.s, r.out_loglik)
@@ -368,11 +505,6 @@ def hmm_device(r: HmmRequest) raises:
         dev_tree(ctx, tot.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 1, r.s, 1, REDUCE_SUM)
         down_f(ctx, tot, 1, r.out_total)
         _ = tot^
-        _ = logpi^
-        _ = loga^
-        _ = emit^
-        _ = elog^
-        _ = econst^
         _ = delta^
         _ = psi^
         _ = path^

@@ -714,7 +714,14 @@ def lane_names(ls, ib):
                     elif isinstance(const, str) and NameClosure.IDENT.match(const):
                         names.add(const)
             g = getattr(f, "__globals__", {})
+            # only a name the function uses bare and does not bind itself can call a module global
+            # (lane_select._bare_names; lane cov-audit-all, 2026-12-01: `program.run(...)` and a local
+            # `def run` in sequence-projected-lstm reached the harness's own `run`, and the census credited
+            # that lane with 1,108 endpoints of every family)
+            bare = ls._bare_names(f) if hasattr(f, "__code__") else None
             for name in list(names):
+                if bare is not None and name not in bare:
+                    continue
                 helper = g.get(name)
                 if callable(helper) and hasattr(helper, "__code__") and id(helper) not in universal \
                         and id(helper) not in seen:

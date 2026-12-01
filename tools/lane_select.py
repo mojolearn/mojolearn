@@ -769,7 +769,18 @@ _BARE_CACHE = {}
 
 def _bare_names(fn):
     """Every name one function's source uses BARE (`ast.Name`, a decorator, a
-    default), or None when the source cannot be read (then every name counts)."""
+    default) that can refer to a module global, or None when the source cannot
+    be read (then every name counts).
+
+    A NAME BOUND IN THE FUNCTION IS NOT A GLOBAL (lane cov-audit-all,
+    2026-12-01). The sequence-projected-lstm lane defines a local
+    `def run(seq, h0, c0)` and calls it bare; `run` is also the harness's own
+    entry point, so the lane was handed everything the harness's `run` names
+    (the endpoint census credited it with 1,108 endpoints of every family).
+    Python's scoping decides it: a name a function binds (a parameter, an
+    assignment target, a nested def or class, an import, a loop, `with`,
+    `except` or comprehension target) is local in that function unless
+    declared `global`, so its bare uses there never reach a module global."""
     key = id(fn.__code__)
     if key not in _BARE_CACHE:
         import inspect
@@ -779,8 +790,70 @@ def _bare_names(fn):
         except (OSError, TypeError, SyntaxError, IndentationError):
             _BARE_CACHE[key] = None
         else:
-            _BARE_CACHE[key] = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+            _BARE_CACHE[key] = _global_bare_names(tree)
     return _BARE_CACHE[key]
+
+
+_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+
+
+def _scope_bound(scope):
+    """The names a function or lambda binds locally (its parameters, and every
+    binding in its body outside nested functions and classes), less the names
+    it declares `global` or `nonlocal`."""
+    args = scope.args
+    bound = {a.arg for a in args.posonlyargs + args.args + args.kwonlyargs}
+    bound |= {a.arg for a in (args.vararg, args.kwarg) if a is not None}
+    declared = set()
+    body = scope.body if isinstance(scope.body, list) else [scope.body]
+    stack = list(body)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            bound.add(node.name)
+            # its decorators and defaults are evaluated here; its body is its own scope
+            stack.extend(node.decorator_list)
+            if not isinstance(node, ast.ClassDef):
+                stack.extend(d for d in node.args.defaults + node.args.kw_defaults if d is not None)
+            continue
+        if isinstance(node, ast.Lambda):
+            stack.extend(d for d in node.args.defaults + node.args.kw_defaults if d is not None)
+            continue
+        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            bound.add(node.id)
+        elif isinstance(node, ast.alias):
+            bound.add((node.asname or node.name).split(".")[0])
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            bound.add(node.name)
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            declared.update(node.names)
+        stack.extend(ast.iter_child_nodes(node))
+    return bound - declared
+
+
+def _global_bare_names(tree):
+    """The bare loads in `tree` not bound by an enclosing function scope (see
+    `_bare_names`)."""
+    out = set()
+
+    def visit(node, bound):
+        if isinstance(node, _SCOPES):
+            for d in getattr(node, "decorator_list", ()):
+                visit(d, bound)
+            for d in node.args.defaults + node.args.kw_defaults:
+                if d is not None:
+                    visit(d, bound)
+            inner = bound | _scope_bound(node)
+            for child in (node.body if isinstance(node.body, list) else [node.body]):
+                visit(child, inner)
+            return
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id not in bound:
+            out.add(node.id)
+        for child in ast.iter_child_nodes(node):
+            visit(child, bound)
+
+    visit(tree, frozenset())
+    return out
 
 
 _FOREIGN_CACHE = {}

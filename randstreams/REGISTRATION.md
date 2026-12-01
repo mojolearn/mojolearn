@@ -151,3 +151,24 @@ randstreams/checks/randstreams_main.mojo`. To put it in the native-check runner,
 ## Depends on nf-*
 
 Nothing. Lanes nf-particle-hmm, nf-montecarlo, nf-mcmc and nf-pde depend on this lane (randstreams/INTERFACE.md).
+
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-a (code only, nothing run). The draws had arms on the uniform, gamma, integer, permutation, Sobol and Halton bodies but none on the normal and exponential transforms; two arms are added. The lane `fn-randstreams-qmc` gains a part `halton_forward` (Halton.fast_forward, the one public method no lane reached). Digest: RandomStream, Sobol and Halton are generators, not fitted models: no `digest_` (their draws are arrays a user compares directly; the shared public digest call of lane cov-audit-all covers them).
+
+### tools/identity_lanes/coverage_sabotage.tsv
+
+Append after the family's block (TAB separated: arm, patch, bindings, side, lanes, why). Until these rows are in, the
+new patches read `SABPATCH ORPHAN` in `tools/sabotage_patches_apply_check.py`; every patch applies to
+`lane/cov-nf-a` with `git apply --check`. Release only (built and run with the release's sabotage arms).
+
+```
+coverage-randstreams-normal	randstreams/sabotage/normal_loc_sign.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-draws	randstreams/stream.mojo rs_normal_value (every normal draw, both columns) adds the location negated: the normal part moves (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-randstreams-exponential	randstreams/sabotage/exponential_unit.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-draws	randstreams/stream.mojo rs_exponential_word (every exponential draw, both columns) takes the log of the closed unit [0, 1): the exponential and standard parts move (lane cov-nf-a, 2026-12-01). Not yet measured.
+```
+
+### tools/identity_break.py
+
+Nothing: the family's lanes have never been recorded (RECORD OWED), so the parts this lane added need no
+`LANE_REVISIONS` entry. Bits change for those lanes' digests (new parts); the kernels' bits do not change.

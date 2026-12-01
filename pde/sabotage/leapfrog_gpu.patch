@@ -1,0 +1,13 @@
+diff --git a/pde/device/pde_device.mojo b/pde/device/pde_device.mojo
+index 24e650e3c6..ff1c238fee 100644
+--- a/pde/device/pde_device.mojo
++++ b/pde/device/pde_device.mojo
+@@ -192,7 +192,7 @@ def pde_leapfrog_kernel(prev: PdePtr, cur: PdePtr, dst: PdePtr, total: Int32, n0
+     var i = _gid()
+     if i >= Int(total):
+         return
+-    pde_leapfrog_point(prev, cur, dst, i, Int(n0), Int(n1), Int(n2), Int(first), Int(bc), g, s0, s1, s2)
++    pde_leapfrog_point(prev, cur, dst, i, Int(n0), Int(n1), Int(n2), Int(first), Int(bc), g, s0, s1, s2 + s2)  # SABOTAGE pde-gpu (lane cov-nf-d): twice the last axis' s
+ 
+ 
+ def pde_sw_pack_kernel(h: PdePtr, hu: PdePtr, hv: PdePtr, state: PdePtr, cells: Int32):

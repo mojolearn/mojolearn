@@ -1,0 +1,12 @@
+diff --git a/medimg/reg_body.mojo b/medimg/reg_body.mojo
+--- a/medimg/reg_body.mojo
++++ b/medimg/reg_body.mojo
+@@ -103,7 +103,7 @@
+ def mi_field_coord_point(field: MiF32Ptr, coords: MiF32Ptr, t: Int, n: Int, rank: Int, d0: Int, d1: Int, d2: Int):
+     """coords[i n + t] = x_i + u_i(t): voxel t displaced by the field (scipy map_coordinates(grid + field))."""
+     for i in range(rank):  # small-loop(rank <= 3)
+-        coords[i * n + t] = img_add(Float32(mi_real_index(t, i, rank, d0, d1, d2)), field[i * n + t])
++        coords[i * n + t] = img_sub(Float32(mi_real_index(t, i, rank, d0, d1, d2)), field[i * n + t])  # SABOTAGE medimg-field-coord (lane cov-nf-d): the displacement subtracted
+ 
+ 
+ @always_inline

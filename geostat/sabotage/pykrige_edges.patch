@@ -1,0 +1,12 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -646,7 +646,7 @@
+     var dd = gdiv(gsub(dmax, dmin), Float32(nlags))
+     for k in range(nlags):
+         edges.unsafe_store(k, gfma(Float32(k), dd, dmin))
+-    edges.unsafe_store(nlags, gadd(dmax, Float32(0.001)))
++    edges.unsafe_store(nlags, gadd(dmax, Float32(0.5)))
+ 
+ 
+ @always_inline

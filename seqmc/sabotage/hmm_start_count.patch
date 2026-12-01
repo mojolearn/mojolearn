@@ -1,0 +1,12 @@
+diff --git a/seqmc/hmm.mojo b/seqmc/hmm.mojo
+--- a/seqmc/hmm.mojo
++++ b/seqmc/hmm.mojo
+@@ -210,7 +210,7 @@
+             continue
+         for j in range(k):  # small-loop(states)
+             var g = post[row * k + j]
+-            if t == 0:
++            if t == 1:  # SABOTAGE seqmc-hmm-stats (lane cov-nf-a): the start counts read the second time, both columns
+                 pr[j] = ad(pr[j], g)
+             pr[cp + j] = ad(pr[cp + j], g)
+             if kind == EMIT_CATEGORICAL:

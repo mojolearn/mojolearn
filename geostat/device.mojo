@@ -6,9 +6,11 @@ family (cholesky/checks/potrf.mojo `potrf_lower`, cholesky/checks/trsm.mojo `trs
 (cholesky/host/chol_oracle.mojo) the host column calls, so both columns write the same words.
 
 ONE UPLOAD PER INPUT, ONE DOWNLOAD PER RESULT. What runs on the host per call: the driver loop over target chunks
-(each chunk's right-hand sides n x chunk stay under GEO_DEV_CELLS words); `drift_finish` between the solve and the
-residual (an m x m system, m the drift terms: the Gram matrix of (m + 1)^2 words comes down, beta goes up). No host
-loop over data points, pairs or targets.
+(each chunk's right-hand sides n x chunk stay under GEO_DEV_CELLS words). No host step between device steps (lane
+cov-nf-d, 2026-12-01): the drift system (`k_drift`, one thread: an m x m Cholesky, m the drift terms), the
+bounding box of `standard_bins`, the model evaluation, the variogram fit (`k_fit`, one thread: a sequential
+Levenberg-Marquardt) and a kriging object's bins, experimental variogram and fit (`expfit_device`, no download
+between) are kernels. No host loop over data points, pairs or targets.
 
 Module state: this binding's DeviceContext slot (`_GEO_CTX`, one per tier), nothing else.
 """
@@ -25,11 +27,14 @@ from cholesky.checks.potrf import (
 from cholesky.checks.trsm import trsm_lower
 from geostat.items import (
     FP, IP, LP, VG_STATS, range_row_item, range_fin_item, vario_row_item, vario_fin_item, cov_cell_item,
-    cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words,
+    cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words, GEO_BINS_CHUNK,
+    bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
 )
+from geostat.fit import fit_item, fit_words
 from geostat.run import (
-    WordReader, RangeRequest, VarioRequest, FactorRequest, PredictRequest, LocalRequest, RUN_RANGE, RUN_VARIO,
-    RUN_FACTOR, RUN_PREDICT, RUN_LOCAL, fp, lp,
+    WordReader, RangeRequest, VarioRequest, FactorRequest, PredictRequest, LocalRequest, BinsRequest, EvalRequest,
+    FitRequest, ExpFitRequest, RUN_RANGE, RUN_VARIO, RUN_FACTOR, RUN_PREDICT, RUN_LOCAL, RUN_BINS, RUN_EVAL, RUN_FIT,
+    RUN_EXPFIT, fp, lp,
 )
 
 #: threads per block of every launch
@@ -76,6 +81,12 @@ def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], addr: Int, offse
 def _down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], addr: Int, offset: Int, count: Int) raises:
     if count > 0:
         ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=addr + offset * 4), src_buf=buf)
+
+
+def _down_l(ctx: DeviceContext, buf: DeviceBuffer[DType.int64], addr: Int, count: Int) raises:
+    """The whole of `buf` (exactly `count` int64 words) to the host words at addr."""
+    if count > 0:
+        ctx.enqueue_copy(dst_ptr=LP(unsafe_from_address=addr), src_buf=buf)
 
 
 # ================================================================ kernels (one item per thread)
@@ -151,6 +162,55 @@ def k_local(tg: FP, f0: FP, pos: FP, zr: FP, fm: FP, n_: Int64, d_: Int64, m_: I
     if t < Int(tc_):
         local_item(t, tg, f0, pos, zr, fm, Int(n_), Int(d_), Int(m_), Int(kind_), Int(nu_), psill, rng, nugget,
                    Int(exact_), offset, Int(k_), Int(tc_), dist, idx, ws, mean, var_, status)
+
+
+def k_drift(g: FP, m_: Int64, la: FP, beta: FP, info: LP):
+    # one thread: the m x m drift system (drift_finish), m the drift terms (lane cov-nf-d)
+    if _tid() == 0:
+        info.unsafe_store(0, Int64(drift_finish(g, 0, Int(m_), la, 0, beta, 0)))
+
+
+def k_bins_chunk(pos: FP, n_: Int64, d_: Int64, chunks_: Int64, lo: FP, hi: FP):
+    var t = _tid()
+    if t < Int(chunks_):
+        bins_chunk_item(t, pos, Int(n_), Int(d_), lo, hi)
+
+
+def k_bins_fin(lo: FP, hi: FP, chunks_: Int64, d_: Int64, nb_: Int64, max_dist: Float32, edges: FP):
+    if _tid() == 0:
+        bins_finish_item(lo, hi, Int(chunks_), Int(d_), Int(nb_), max_dist, edges)
+
+
+def k_eval(kind_: Int64, nu_: Int64, psill: Float32, rng: Float32, nugget: Float32, which_: Int64, count_: Int64,
+           h: FP, dst: FP):
+    var t = _tid()
+    if t < Int(count_):
+        eval_item(t, Int(kind_), Int(nu_), psill, rng, nugget, Int(which_), h, dst)
+
+
+def k_fit(kind_: Int64, nu_: Int64, nl_: Int64, lags: FP, sv: FP, w: FP, wmode_: Int64, loss_: Int64, ws: FP,
+          theta: FP, stat: LP):
+    # one thread: one fit (sequential Levenberg-Marquardt iterations)
+    if _tid() == 0:
+        fit_item(Int(kind_), Int(nu_), Int(nl_), lags, sv, w, Int(wmode_), Int(loss_), ws, theta, stat)
+
+
+def k_pk_edges(range2: FP, nlags_: Int64, edges: FP):
+    if _tid() == 0:
+        pykrige_edges_item(range2, Int(nlags_), edges)
+
+
+def k_compact(nlags_: Int64, counts: LP, mean_h: FP, gamma: FP, lags: FP, sv: FP, stat: LP):
+    if _tid() == 0:
+        compact_lags_item(Int(nlags_), counts, mean_h, gamma, lags, sv, stat)
+
+
+def k_expfit_fit(kind_: Int64, nu_: Int64, lags: FP, sv: FP, wmode_: Int64, loss_: Int64, ws: FP, theta: FP,
+                 stat: LP):
+    # one thread: the fit of the lags k_compact left (their number in stat[3], read here on the device)
+    if _tid() == 0:
+        fit_item(Int(kind_), Int(nu_), Int(stat.unsafe_load(3)), lags, sv, lags, Int(wmode_), Int(loss_), ws, theta,
+                 stat)
 
 
 # ================================================================ the requests on the device
@@ -248,31 +308,35 @@ def factor_device(q: FactorRequest) raises:
     var dg = ctx.enqueue_create_buffer[DType.float32](w * w)
     ctx.enqueue_function[k_gram](db.unsafe_ptr(), Int64(n), Int64(w), dg.unsafe_ptr(),
                                  grid_dim=_grid(w * w), block_dim=GEO_TPB)
-    var gram = List[Float32](length=w * w, fill=Float32(0.0))
-    _down(ctx, dg, Int(gram.unsafe_ptr()), 0, w * w)
-    ctx.synchronize()
-    # the drift system (m x m) on the host: the documented finish (module docstring)
-    var dinfo = drift_finish(fp(Int(gram.unsafe_ptr())), 0, m, fp(q.la), 0, fp(q.beta), 0)
-    _ = len(gram)
-    if dinfo != 0:
-        info_p.unsafe_store(0, Int64(-dinfo))
-        _ = dk^
-        _ = db^
-        _ = dg^
-        _ = dpos^
-        return
-    var dbeta = _up(ctx, q.beta, 0, m)
+    # the drift system (m x m) on the device, one thread (lane cov-nf-d; was a host finish between the launches):
+    # beta stays on the device for the residual; a failed drift factor is reported and its outputs not used
+    var dla = ctx.enqueue_create_buffer[DType.float32](m * m if m > 0 else 1)
+    var dbeta = ctx.enqueue_create_buffer[DType.float32](m if m > 0 else 1)
+    var dinfo = ctx.enqueue_create_buffer[DType.int64](1)
+    ctx.enqueue_function[k_drift](dg.unsafe_ptr(), Int64(m), dla.unsafe_ptr(), dbeta.unsafe_ptr(), dinfo.unsafe_ptr(),
+                                  grid_dim=1, block_dim=1)
     ctx.enqueue_function[k_resid](db.unsafe_ptr(), Int64(n), Int64(m), dbeta.unsafe_ptr(),
                                   grid_dim=_grid(n), block_dim=GEO_TPB)
+    var dword = List[Int64](length=1, fill=Int64(0))
+    _down_l(ctx, dinfo, Int(dword.unsafe_ptr()), 1)
     _down(ctx, db, q.gr, 0, n * w)
     _down(ctx, dk, q.l, 0, n * n)
+    if m > 0:
+        _down(ctx, dla, q.la, 0, m * m)
+        _down(ctx, dbeta, q.beta, 0, m)
     ctx.synchronize()
-    info_p.unsafe_store(0, Int64(0))
+    if dword[0] != Int64(0):
+        info_p.unsafe_store(0, -dword[0])
+    else:
+        info_p.unsafe_store(0, Int64(0))
     _ = dpos^
     _ = dk^
     _ = db^
     _ = dg^
+    _ = dla^
     _ = dbeta^
+    _ = dinfo^
+    _ = len(dword)
 
 
 def predict_device(q: PredictRequest) raises:
@@ -382,6 +446,143 @@ def local_device(q: LocalRequest) raises:
     _ = dzr^
 
 
+def bins_device(q: BinsRequest) raises:
+    var ctx = geo_ctx()
+    var n = q.n
+    var d = q.d
+    var chunks = (n + GEO_BINS_CHUNK - 1) // GEO_BINS_CHUNK
+    var dpos = _up(ctx, q.pos, 0, n * d)
+    var dlo = ctx.enqueue_create_buffer[DType.float32](max(chunks * d, 1))
+    var dhi = ctx.enqueue_create_buffer[DType.float32](max(chunks * d, 1))
+    var dedges = ctx.enqueue_create_buffer[DType.float32](q.nb + 1)
+    if chunks > 0:
+        ctx.enqueue_function[k_bins_chunk](dpos.unsafe_ptr(), Int64(n), Int64(d), Int64(chunks), dlo.unsafe_ptr(),
+                                           dhi.unsafe_ptr(), grid_dim=_grid(chunks), block_dim=GEO_TPB)
+    ctx.enqueue_function[k_bins_fin](dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int64(chunks), Int64(d), Int64(q.nb),
+                                     q.max_dist, dedges.unsafe_ptr(), grid_dim=1, block_dim=1)
+    _down(ctx, dedges, q.dst, 0, q.nb + 1)
+    ctx.synchronize()
+    _ = dpos^
+    _ = dlo^
+    _ = dhi^
+    _ = dedges^
+
+
+def eval_device(q: EvalRequest) raises:
+    var ctx = geo_ctx()
+    var dh = _up(ctx, q.h, 0, q.count)
+    var dd = ctx.enqueue_create_buffer[DType.float32](q.count if q.count > 0 else 1)
+    if q.count > 0:
+        ctx.enqueue_function[k_eval](
+            Int64(q.model.kind), Int64(q.model.nu), q.model.psill, q.model.rng, q.model.nugget, Int64(q.which),
+            Int64(q.count), dh.unsafe_ptr(), dd.unsafe_ptr(), grid_dim=_grid(q.count), block_dim=GEO_TPB,
+        )
+    _down(ctx, dd, q.dst, 0, q.count)
+    ctx.synchronize()
+    _ = dh^
+    _ = dd^
+
+
+def fit_device(q: FitRequest) raises:
+    var ctx = geo_ctx()
+    var nl = q.nl
+    var dlags = _up(ctx, q.lags, 0, nl)
+    var dsv = _up(ctx, q.sv, 0, nl)
+    var dw = _up(ctx, q.w, 0, nl)
+    var dws = ctx.enqueue_create_buffer[DType.float32](fit_words(max(nl, 1)))
+    var dtheta = ctx.enqueue_create_buffer[DType.float32](3)
+    var dstat = ctx.enqueue_create_buffer[DType.int64](3)
+    ctx.enqueue_function[k_fit](
+        Int64(q.kind), Int64(q.nu), Int64(nl), dlags.unsafe_ptr(), dsv.unsafe_ptr(), dw.unsafe_ptr(), Int64(q.wmode),
+        Int64(q.loss), dws.unsafe_ptr(), dtheta.unsafe_ptr(), dstat.unsafe_ptr(), grid_dim=1, block_dim=1,
+    )
+    _down(ctx, dtheta, q.theta, 0, 3)
+    _down_l(ctx, dstat, q.stat, 3)
+    ctx.synchronize()
+    _ = dlags^
+    _ = dsv^
+    _ = dw^
+    _ = dws^
+    _ = dtheta^
+    _ = dstat^
+
+
+def expfit_device(q: ExpFitRequest) raises:
+    """A kriging object's bins, experimental variogram and fit on the device, no download between: the pair range,
+    PyKrige's edges, the pair pass, the compaction of the bins with pairs and the fit (expfit_host's order)."""
+    var ctx = geo_ctx()
+    var n = q.n
+    var d = q.d
+    var nlags = q.nlags
+    var dpos = _up(ctx, q.pos, 0, n * d)
+    var dz = _up(ctx, q.z, 0, n)
+    var dlo = ctx.enqueue_create_buffer[DType.float32](n)
+    var dhi = ctx.enqueue_create_buffer[DType.float32](n)
+    var drange = ctx.enqueue_create_buffer[DType.float32](2)
+    ctx.enqueue_function[k_range_row](dpos.unsafe_ptr(), Int64(n), Int64(d), dlo.unsafe_ptr(), dhi.unsafe_ptr(),
+                                      grid_dim=_grid(n), block_dim=GEO_TPB)
+    ctx.enqueue_function[k_range_fin](dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int64(n), drange.unsafe_ptr(),
+                                      grid_dim=1, block_dim=1)
+    var dedges = ctx.enqueue_create_buffer[DType.float32](nlags + 1)
+    ctx.enqueue_function[k_pk_edges](drange.unsafe_ptr(), Int64(nlags), dedges.unsafe_ptr(), grid_dim=1, block_dim=1)
+    var zeros = List[Float32](length=d, fill=Float32(0.0))
+    var ddirs = _up(ctx, Int(zeros.unsafe_ptr()), 0, d)
+    var s_cells = nlags * VG_STATS
+    var drows = ctx.enqueue_create_buffer[DType.float32](n * s_cells)
+    var dleaf = ctx.enqueue_create_buffer[DType.float32](n * s_cells)
+    var dcounts = ctx.enqueue_create_buffer[DType.int32](n * nlags)
+    var dgamma = ctx.enqueue_create_buffer[DType.float32](nlags)
+    var dmean = ctx.enqueue_create_buffer[DType.float32](nlags)
+    var dnp = ctx.enqueue_create_buffer[DType.int64](nlags)
+    ctx.enqueue_function[k_vario_row](
+        dpos.unsafe_ptr(), dz.unsafe_ptr(), Int64(n), Int64(d), dedges.unsafe_ptr(), Int64(nlags),
+        ddirs.unsafe_ptr(), Int64(1), Int64(1), Float32(0.0), Float32(0.0), Int64(0), Int64(0),
+        drows.unsafe_ptr(), dleaf.unsafe_ptr(), dcounts.unsafe_ptr(),
+        grid_dim=_grid(n), block_dim=GEO_TPB,
+    )
+    ctx.enqueue_function[k_vario_fin](
+        Int64(n), Int64(nlags), Int64(1), Int64(0), drows.unsafe_ptr(), dcounts.unsafe_ptr(),
+        dgamma.unsafe_ptr(), dmean.unsafe_ptr(), dnp.unsafe_ptr(),
+        grid_dim=_grid(nlags), block_dim=GEO_TPB,
+    )
+    var dlags = ctx.enqueue_create_buffer[DType.float32](nlags)
+    var dsv = ctx.enqueue_create_buffer[DType.float32](nlags)
+    var dstat = ctx.enqueue_create_buffer[DType.int64](4)
+    ctx.enqueue_function[k_compact](Int64(nlags), dnp.unsafe_ptr(), dmean.unsafe_ptr(), dgamma.unsafe_ptr(),
+                                    dlags.unsafe_ptr(), dsv.unsafe_ptr(), dstat.unsafe_ptr(), grid_dim=1, block_dim=1)
+    var dws = ctx.enqueue_create_buffer[DType.float32](fit_words(max(nlags, 1)))
+    var dtheta = ctx.enqueue_create_buffer[DType.float32](3)
+    if q.fit != 0:
+        ctx.enqueue_function[k_expfit_fit](
+            Int64(q.kind), Int64(q.nu), dlags.unsafe_ptr(), dsv.unsafe_ptr(), Int64(q.wmode), Int64(q.loss),
+            dws.unsafe_ptr(), dtheta.unsafe_ptr(), dstat.unsafe_ptr(), grid_dim=1, block_dim=1,
+        )
+        _down(ctx, dtheta, q.theta, 0, 3)
+    _down(ctx, dlags, q.lags, 0, nlags)
+    _down(ctx, dsv, q.sv, 0, nlags)
+    _down_l(ctx, dstat, q.stat, 4)
+    ctx.synchronize()
+    _ = dpos^
+    _ = dz^
+    _ = dlo^
+    _ = dhi^
+    _ = drange^
+    _ = dedges^
+    _ = ddirs^
+    _ = len(zeros)
+    _ = drows^
+    _ = dleaf^
+    _ = dcounts^
+    _ = dgamma^
+    _ = dmean^
+    _ = dnp^
+    _ = dlags^
+    _ = dsv^
+    _ = dstat^
+    _ = dws^
+    _ = dtheta^
+
+
 def run_device(address: Int, count: Int) raises:
     """RUN of a request on the device column (the GPU binding's `x_geostat_run`)."""
     var reader = WordReader(address, count)
@@ -396,5 +597,13 @@ def run_device(address: Int, count: Int) raises:
         predict_device(PredictRequest.read(reader))
     elif op == RUN_LOCAL:
         local_device(LocalRequest.read(reader))
+    elif op == RUN_BINS:
+        bins_device(BinsRequest.read(reader))
+    elif op == RUN_EVAL:
+        eval_device(EvalRequest.read(reader))
+    elif op == RUN_FIT:
+        fit_device(FitRequest.read(reader))
+    elif op == RUN_EXPFIT:
+        expfit_device(ExpFitRequest.read(reader))
     else:
         raise Error("RuntimeError: unknown geostat request " + String(op))

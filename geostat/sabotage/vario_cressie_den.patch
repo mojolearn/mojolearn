@@ -1,0 +1,12 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -357,7 +357,7 @@
+     var m = gdiv(s_r, nf)
+     var m2 = gmul(m, m)
+     var m4 = gmul(m2, m2)
+-    var den = gadd(gadd(Float32(0.457), gdiv(Float32(0.494), nf)), gdiv(Float32(0.045), gmul(nf, nf)))
++    var den = gadd(gadd(Float32(0.5), gdiv(Float32(0.494), nf)), gdiv(Float32(0.045), gmul(nf, nf)))
+     gamma.unsafe_store(c, gdiv(gmul(Float32(0.5), m4), den))
+ 
+ 

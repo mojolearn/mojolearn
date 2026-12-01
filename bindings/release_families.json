@@ -304,6 +304,10 @@
    "_mojolearn_x_pde",
    "_mojolearn_x_pde_host"
   ],
+  "neuralops": [
+   "_mojolearn_x_neuralops",
+   "_mojolearn_x_neuralops_host"
+  ],
   "medimg": [
    "_mojolearn_x_medimg",
    "_mojolearn_x_medimg_host"
@@ -7256,6 +7260,18 @@
    [
     "pde.py",
     "pde"
+   ],
+   [
+    "_expansion_neuralops.py",
+    "neuralops"
+   ],
+   [
+    "_surface_neuralops.py",
+    "neuralops"
+   ],
+   [
+    "neuralops.py",
+    "neuralops"
    ],
    [
     "pharmadev.py",

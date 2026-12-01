@@ -6,6 +6,18 @@ Branch `lane/nf-neural-ops`. The lane created files only under its allowed paths
 the two adapter files `chem/neuralops_features.mojo`, `pde/neuralops_spectral.mojo`); everything below is an edit of
 a shared file or a move of a lane file to the name the build tools derive. Nothing was compiled or run.
 
+## 0. APPLIED (2026-12-01, the merge of lane/nf-neural-ops into lane/post090-next, by this lane)
+
+Done in the merge commit: the moves of section 1; `host_surface.py` EXPANSION_LANES, `__init__.py` lazy name and
+`__all__`, `_families.py`; `release_families.json` family + python rules; `merged_groups.json` (identical, fast,
+host groups, darwin_metal1); `development_groups.json`; the 22 `coverage_sabotage.tsv` rows and 16
+`coverage_endpoints_declared.tsv` rows; `LANE_REVISIONS` / `NON_SIZE_REVISIONS` of the four x-cnn graph lanes;
+`_surface_cnn.py` host_modules; the `docs-site/api_exclude.txt` block. LEFT TO THE ORCHESTRATOR (generated, not
+run here): `python3 tools/merged_bindings.py entries`, `python3 tools/host_routes_table.py --write`,
+`python3 tools/release_families.py derive --write` then `check`, `python3 tools/verification_endpoints.py --write`,
+`tools/coverage_sabotage.py` batch-plan / apply-check, `python3 tools/docs_facts.py --write`, SUPPORT_MATRIX /
+SMOKE_INPUTS; the docs-site gen_api entry and README row (section 5) when the family is published.
+
 ## 1. Moves (the build tools derive these names from the binding name)
 
 ```sh

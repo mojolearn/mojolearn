@@ -1,0 +1,12 @@
+diff --git a/randstreams/stream.mojo b/randstreams/stream.mojo
+--- a/randstreams/stream.mojo
++++ b/randstreams/stream.mojo
+@@ -142,7 +142,7 @@
+ @always_inline
+ def rs_exponential_word(w: UInt32, scale: Float32) -> Float32:
+     """`(0 - log(unit_open(w))) * scale`. `0 - x` (not `-x`) so that `u = 1` gives +0, never -0."""
+-    var l = identical_log(rs_unit_open(w))
++    var l = identical_log(rs_unit(w))  # SABOTAGE randstreams-exponential (lane cov-nf-a): the closed unit [0, 1) in place of (0, 1] on both columns
+     var e = ftz(Float32(0.0) - l)
+     return ftz(identical_mul(e, ftz(scale)))
+ 

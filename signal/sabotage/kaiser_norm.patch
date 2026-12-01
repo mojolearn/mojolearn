@@ -1,0 +1,12 @@
+diff --git a/signal/windows.mojo b/signal/windows.mojo
+--- a/signal/windows.mojo
++++ b/signal/windows.mojo
+@@ -226,7 +226,7 @@
+         var arg = Float64(1) - m64(r, r)
+         if arg < Float64(0):
+             arg = Float64(0)
+-        return bessel_i0_64(m64(spec.p0, sqrt64(arg))) / bessel_i0_64(spec.p0)
++        return bessel_i0_64(m64(spec.p0, sqrt64(arg)))  # SABOTAGE signal-kaiser (lane cov-nf-a): the Kaiser window is not normalized by I0(beta), both bindings' door
+     if code == WIN_GAUSSIAN:
+         var c = Float64(n) - d * Float64(0.5)
+         return exp64(-(m64(c, c) / m64(Float64(2), m64(spec.p0, spec.p0))))

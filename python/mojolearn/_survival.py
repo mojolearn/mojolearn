@@ -8,6 +8,8 @@ survival/km.mojo or survival/logrank.mojo on the host cores and publishes the re
 host binding since lane survival-2; the public names are read through `mojolearn.__init__._LAZY_NAMES`.
 """
 from ._survival_door import CALL as _CALL, CONTEXT as _CONTEXT, KM_FIT, KM_AT, LOGRANK, LOGRANK_TWO
+# `digest_` / `training_digest_` (lane cov-audit-all, 2026-12-01): the shared property objects, read only when asked
+from ._mode import DigestMixin as _DigestMixin
 
 __all__ = ["KaplanMeierFitter", "StatisticalResult", "logrank_test", "multivariate_logrank_test"]
 
@@ -18,7 +20,7 @@ _AT_PERCENTILE = 2
 _AT_RISK_COUNTS = 3
 
 
-class KaplanMeierFitter:
+class KaplanMeierFitter(_DigestMixin):
     """Kaplan-Meier estimate of a survival function.
 
     Follows lifelines' ``KaplanMeierFitter``: the product-limit estimate of the probability of surviving past each

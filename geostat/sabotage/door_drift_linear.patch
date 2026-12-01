@@ -1,0 +1,12 @@
+diff --git a/bindings/geostat_door.mojo b/bindings/geostat_door.mojo
+--- a/bindings/geostat_door.mojo
++++ b/bindings/geostat_door.mojo
+@@ -608,7 +608,7 @@
+         c = 1
+         if linear:
+             for k in range(d):
+-                f[i * m + c] = pos[i * d + k]
++                f[i * m + c] = gmul(Float32(2.0), pos[i * d + k])
+                 c += 1
+         for s in range(len(spec)):
+             f[i * m + c] = _fp(spec_p[s]).unsafe_load(i)

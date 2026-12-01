@@ -17,6 +17,7 @@
  "fn-pkpd-simulate-expm": "pkpd",
  "fn-pkpd-simulate-rk45": "pkpd",
  "nlme": "nlme",
+ "nlme-digest": "nlme",
  "nlme-nmtran": "nlme",
  "nlme-saem": "nlme",
  "pmx-nlme-replicates": "nlme",

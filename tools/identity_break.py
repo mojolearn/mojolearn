@@ -1710,6 +1710,12 @@ LANES = {}
 #: next record instead of DIVERGENT on a user's machine. `umap` also joins
 #: host_surface.PUBLIC_PENDING_LANES as `stale reference` until that record.
 LANE_REVISIONS = {
+    # lane nf-neural-ops (2026-12-01): the graph layers' spmm, degree and norm bodies shared with
+    # mojolearn.neuralops (NON_SIZE_REVISIONS)
+    "x-cnn-gcn": "nf-neural-ops-shared-graph-body-1",
+    "x-cnn-sage": "nf-neural-ops-shared-graph-body-1",
+    "x-cnn-gnn-options": "nf-neural-ops-shared-graph-body-1",
+    "x-cnn-gnn-disabled-options": "nf-neural-ops-shared-graph-body-1",
     "linalg-eigh": "fixed-order-gram-1",
     "x-metrics-regression": "metrics-undefined-weighted-score-1",
     "trees-dart-options": "tree-shap-zero-cover-path-1",
@@ -2047,6 +2053,14 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
+    "x-cnn-gcn": ("2026-12-01 (lane nf-neural-ops): the spmm, degree and norm bodies are shared with mojolearn.neuralops "
+               "(neuralops/no_graph_fold.mojo, the GEMM contract's fold past 128 slots); fixture sizes unchanged"),
+    "x-cnn-sage": ("2026-12-01 (lane nf-neural-ops): the spmm, degree and norm bodies are shared with mojolearn.neuralops "
+               "(neuralops/no_graph_fold.mojo, the GEMM contract's fold past 128 slots); fixture sizes unchanged"),
+    "x-cnn-gnn-options": ("2026-12-01 (lane nf-neural-ops): the spmm, degree and norm bodies are shared with mojolearn.neuralops "
+               "(neuralops/no_graph_fold.mojo, the GEMM contract's fold past 128 slots); fixture sizes unchanged"),
+    "x-cnn-gnn-disabled-options": ("2026-12-01 (lane nf-neural-ops): the spmm, degree and norm bodies are shared with mojolearn.neuralops "
+               "(neuralops/no_graph_fold.mojo, the GEMM contract's fold past 128 slots); fixture sizes unchanged"),
     "fn-survival-km": "2026-12-01 (lane diverge-survival-1): a band where the weighted Greenwood sum is negative is "
                       "written as the one NaN word 0x7FF8000000000000 (survival/common.mojo `canon_nan`; x86-64 wrote "
                       "0xFFF8000000000000); fixture sizes unchanged",

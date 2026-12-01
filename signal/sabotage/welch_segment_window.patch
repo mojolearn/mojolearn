@@ -1,0 +1,12 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -321,7 +321,7 @@
+         if detrend == SIG_DETREND_LINEAR:
+             trend = ftz(trend + sig_mul(stats.unsafe_load(2 * u + 1), ftz(Float32(i) - centre)))
+         v = ftz(v - trend)
+-    segs.unsafe_store(u * nperseg + i, sig_mul(v, ftz(win.unsafe_load(i))))
++    segs.unsafe_store(u * nperseg + i, v)  # SABOTAGE signal-welch-segment (lane cov-nf-a): the segment word is not windowed, both columns
+ 
+ 
+ @always_inline

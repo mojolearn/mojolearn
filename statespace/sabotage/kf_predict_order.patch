@@ -1,0 +1,12 @@
+diff --git a/statespace/kalman.mojo b/statespace/kalman.mojo
+--- a/statespace/kalman.mojo
++++ b/statespace/kalman.mojo
+@@ -147,7 +147,7 @@
+     var fp = wmat(ws, nb, W_FP)
+     for i in range(n):
+         xp[i] = sadd(tdot[W](fb + i * n, 1, xf, 1, n), sload(bob, i))
+-    mat_mul[W](fb, pf, fp, n, n, n)
++    mat_mul[W](pf, fb, fp, n, n, n)  # SABOTAGE statespace-kf-predict (lane cov-nf-a): P F in place of F P in the predicted covariance, both columns
+     sym_mul_bt_add[W](fp, fb, qb, pp, n, n)
+ 
+ 

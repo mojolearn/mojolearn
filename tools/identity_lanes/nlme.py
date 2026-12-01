@@ -139,3 +139,35 @@ def _(ml, X, yc, yr, Xh=None):
 
 _batch_decl("n/a:population-fit (seven small population fits; their predictions and residuals are train parts, "
             "digested whole)", "nlme")
+
+
+def _nlme_hex(text):
+    """A digest string (64 hex digits) as its 32 bytes, for `_h`."""
+    return np.frombuffer(bytes.fromhex(text), dtype=np.uint8).copy()
+
+
+@lane("nlme-digest")
+def _(ml, X, yc, yr, Xh=None):
+    """`digest_` and `training_digest_` of NonlinearMixedEffects and the public `mojolearn.digest` of its predictions
+    (lane cov-audit-all, 2026-12-01: digests for everything, so a user compares fits of their own data across devices;
+    RECORD OWED). One light fit, the first case of lane `nlme` (one compartment, FOCEI, a power covariate, six
+    subjects, two outer iterations, no covariance step); `digest_` hashes the fitted estimates and the settings
+    `predict` reads (python/mojolearn/_digest_rows_pmx.py), `training_digest_` the iteration and evaluation counts;
+    a read-only predict between two reads must not move `digest_`, and `mojolearn.digest(model)` must be `digest_`."""
+    design = _nlme_design(6, addl=1)
+    m = ml.NonlinearMixedEffects(max_iter=2, covariance=False, model="one_compartment", method="focei",
+                                 theta=[2.0, 20.0], omega=[0.09, 0.04], sigma=[0.01], error="proportional",
+                                 covariates=[("CL", 0, "power", 70.0, 0.75)])
+    ids, t = design["ID"], design["TIME"]
+    rest = {k: v for k, v in design.items() if k not in ("ID", "TIME")}
+    dv = m.simulate(ids, t, seed=101, **rest)
+    m.fit(ids, t, dv, **rest)
+    before = m.digest_
+    pred = m.predict(ids, t, **rest)
+    if m.digest_ != before or ml.digest(m) != before:
+        raise RuntimeError("NonlinearMixedEffects.digest_ moved across predict, or mojolearn.digest(model) differs")
+    return _fit(dict(digest=_h(_nlme_hex(before)), training=_h(_nlme_hex(m.training_digest_)),
+                     predict=_h(_nlme_hex(ml.digest(pred)))))
+
+
+_batch_decl("n/a:population-fit (one small population fit; the lane hashes its digests)", "nlme-digest")

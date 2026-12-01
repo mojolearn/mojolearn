@@ -1,0 +1,12 @@
+diff --git a/geostat/run.mojo b/geostat/run.mojo
+--- a/geostat/run.mojo
++++ b/geostat/run.mojo
+@@ -565,7 +565,7 @@
+         var cross = List[Float32](length=n * tc, fill=Float32(0.0))
+         var p_x = fp(Int(cross.unsafe_ptr()))
+         for t in range(n * tc):
+-            cross_cell_item(t, p_pos, p_tg, n, tc, d, exact, kind, nu, psill, rng, nugget, p_x)
++            cross_cell_item(t, p_pos, p_tg, n, tc, d, exact, kind, nu, psill, rng + Float32(0.125), nugget, p_x)
+         chol_host_trsm_lower(lfac, cross, n, tc)
+         var scratch = List[Float32](length=max(tc * m, 1), fill=Float32(0.0))
+         var p_s = fp(Int(scratch.unsafe_ptr()))

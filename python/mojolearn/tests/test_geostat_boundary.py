@@ -150,3 +150,29 @@ def test_singular_system_refused():
 def test_device_word_refused():
     with pytest.raises(ValueError):
         mojolearn.vario_estimate([[0.0, 1.0]], [0.0, 1.0], [0.5, 1.5], device="tpu")
+
+
+def test_digests_returned_and_kept():
+    # digest_ (lane cov-nf-d, 2026-12-01): a 64-digit hex string; equal for two identical fits, different when the
+    # fitted state differs, not moved by read-only calls, refused before a fit
+    lags, sv = [1.0, 2.0, 3.0, 4.0], [0.5, 0.8, 0.9, 0.95]
+    with pytest.raises(AttributeError):
+        mojolearn.VariogramModel("exponential").digest_
+    a = mojolearn.VariogramModel("exponential").fit(lags, sv)
+    b = mojolearn.VariogramModel("exponential").fit(lags, sv)
+    assert len(a.digest_) == 64 and a.digest_ == b.digest_
+    assert a.training_digest_ == b.training_digest_ and a.training_digest_ != a.digest_
+    before = a.digest_
+    a.variogram([1.0, 2.0])
+    a.covariance([0.0, 1.0])
+    assert a.digest_ == before
+    assert mojolearn.VariogramModel("gaussian").fit(lags, sv).digest_ != before
+    ok = mojolearn.OrdinaryKriging(X, Y, Z, variogram_parameters=[1.0, 2.0, 0.0])
+    same = mojolearn.OrdinaryKriging(X, Y, Z, variogram_parameters=[1.0, 2.0, 0.0])
+    other = mojolearn.OrdinaryKriging(X, Y, [1.0, 2.0, 3.0, 5.0], variogram_parameters=[1.0, 2.0, 0.0])
+    kept = ok.digest_
+    assert len(kept) == 64 and kept == same.digest_ and kept != other.digest_
+    ok.execute("points", [0.5], [0.5])
+    assert ok.digest_ == kept
+    sk = mojolearn.SimpleKriging(X, Y, Z, mean=2.0, variogram_parameters=[1.0, 2.0, 0.0])
+    assert sk.digest_ != kept

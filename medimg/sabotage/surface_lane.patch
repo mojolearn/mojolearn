@@ -1,0 +1,12 @@
+diff --git a/medimg/body.mojo b/medimg/body.mojo
+--- a/medimg/body.mojo
++++ b/medimg/body.mojo
+@@ -239,7 +239,7 @@
+         if flags[base + j] != 0:
+             var d = dist[base + j]
+             cnt += 1
+-            s = img_add(s, d)
++            s = img_add(s, img_add(d, Float32(0.5)))  # SABOTAGE medimg-surface-lane (lane cov-nf-d): every summed surface distance 0.5 longer
+             var bits = mi_bits(d)
+             if bits > mx:
+                 mx = bits

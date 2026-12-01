@@ -1,0 +1,9 @@
+diff --git a/medimg/finish.mojo b/medimg/finish.mojo
+--- a/medimg/finish.mojo
++++ b/medimg/finish.mojo
+@@ -207,4 +207,4 @@
+         total = t1 if e0 == 0 else (t0 if e1 == 0 else img_add(t0, t1))
+     if total_n == 0:
+         return mi_nan()
+-    return img_div(total, Float32(total_n))
++    return img_div(total, Float32(total_n + 1))  # SABOTAGE medimg-finish-average (lane cov-nf-d): average surface distance over one voxel more

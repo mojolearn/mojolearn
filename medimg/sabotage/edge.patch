@@ -1,0 +1,12 @@
+diff --git a/medimg/body.mojo b/medimg/body.mojo
+--- a/medimg/body.mojo
++++ b/medimg/body.mojo
+@@ -167,7 +167,7 @@
+             return True
+     if i2 == 0 or i2 == d2 - 1:
+         return True
+-    if src[base + i - 1] != Float32(1) or src[base + i + 1] != Float32(1):
++    if src[base + i - 1] != Float32(1):  # SABOTAGE medimg-edge (lane cov-nf-d): the edge test ignores the next voxel along the last axis
+         return True
+     return False
+ 

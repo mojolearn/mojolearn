@@ -1,0 +1,12 @@
+diff --git a/seqmc/hmm.mojo b/seqmc/hmm.mojo
+--- a/seqmc/hmm.mojo
++++ b/seqmc/hmm.mojo
+@@ -164,7 +164,7 @@
+         var row = o + t
+         var nx = row + 1
+         for j in range(k):  # small-loop(states)
+-            r1[j] = ml(bsc[nx * k + j], beta[nx * k + j])
++            r1[j] = beta[nx * k + j]  # SABOTAGE seqmc-hmm-backward (lane cov-nf-a): the backward pass drops the next emission, both columns
+         var cn = cscale[nx]
+         for i in range(k):  # small-loop(states)
+             for j in range(k):  # small-loop(successor states)

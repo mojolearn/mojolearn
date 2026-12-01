@@ -148,8 +148,16 @@ def _(ml, X, yc, yr, Xh=None):
     S = ml.statespace
 
     def parts(res):
+        # lane cov-nf-a (2026-12-01): and the results' digest_ and training_digest_ (hashed natively), each read
+        # twice: a second read that differs fails the cell
+        digests = []
+        for name in ("digest_", "training_digest_"):  # glue: the two digest reads of one results object
+            first, again = getattr(res, name), getattr(res, name)
+            if first != again:
+                raise RuntimeError(f"UnobservedComponentsResults.{name} moved between two reads: {first} -> {again}")
+            digests.append(np.frombuffer(first.encode("ascii"), dtype=np.uint8))
         return _functions_d(res.params, res.llf, res.aic, res.bic, res.nobs_effective, res.mle_retvals,
-                            res.smoothed_state, res.smoothed_state_cov)
+                            res.smoothed_state, res.smoothed_state_cov, digests)
 
     return _functions_resident(ml, "statespace.UnobservedComponents", lambda p: dict(
         batch=parts(S.UnobservedComponents(p(Yb), level="lltrend", seasonal=4).fit(maxiter=40)),

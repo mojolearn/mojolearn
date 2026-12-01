@@ -164,3 +164,52 @@ another context's stream. The spherical store and the FFT context slot are never
    (the GPU column compares every filter's device words with the host column's).
 4. GPU smoke: the nine fn-signal-* lanes once on the GPU (fn-signal-changepoint: n/a by declaration).
 5. Release only: record the nine lanes; the seventeen sabotage arms.
+
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-a (code only, nothing run). Eight arms on bodies that had none (the Welch trend and windowing kernels, csd, PELT's cost, firwin, lfilter_zi / sosfilt_zi, zpk2sos's pole order, the Kaiser window). Digest: WaveletPacket and a fitted Pelt gain `digest_` (python/mojolearn/_digest_rows_signal.py). The wavelet lane reads `wp[path]` and both digests are parts of their lanes (read before and after the answer calls).
+
+### tools/identity_lanes/coverage_sabotage.tsv
+
+Append after the family's block (TAB separated: arm, patch, bindings, side, lanes, why). Until these rows are in, the
+new patches read `SABPATCH ORPHAN` in `tools/sabotage_patches_apply_check.py`; every patch applies to
+`lane/cov-nf-a` with `git apply --check`. Release only (built and run with the release's sabotage arms).
+
+```
+coverage-signal-welch-trend	signal/sabotage/welch_mean_count.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-spectral,fn-signal-stft	signal/sig_body.mojo welch_stat_point (sig_wstat_kernel and the host column: the constant detrend of welch, periodogram, spectrogram and csd) divides by nperseg + 1 (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-signal-welch-segment	signal/sabotage/welch_segment_window.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-spectral,fn-signal-stft	signal/sig_body.mojo welch_seg_point (sig_wseg_kernel and the host column: every windowed segment word) leaves the word unwindowed (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-signal-csd	signal/sabotage/csd_conjugate.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-stft	signal/sig_body.mojo csd_point (sig_csd_kernel and the host column) does not conjugate X: the csd parts move (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-signal-pelt	signal/sabotage/pelt_cost_uncentred.patch	build_x_signal_host	cpu	fn-signal-changepoint	signal/changepoint.mojo _l2_cost (PELT, CPU only) is not centred, so every partition costs the same and the one-segment answer wins: the pelt parts move (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-signal-firwin	signal/sabotage/firwin_left_band.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-design	signal/design.mojo firwin_design (both bindings' door) adds each band's left edge: the bandpass and highpass firwin parts move (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-signal-zi	signal/sabotage/lfilter_zi_sign.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-design	signal/design.mojo lfilter_zi_design (lfilter_zi, sosfilt_zi and the filtfilt start; both bindings' door) adds B_i: the lfilter_zi and sosfilt_zi parts move (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-signal-zpk2sos	signal/sabotage/zpk2sos_worst_pole.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-design	signal/design.mojo _idx_worst (zpk2sos's section order; both bindings' door) starts from the pole farthest from the unit circle: the sos parts move (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-signal-kaiser	signal/sabotage/kaiser_norm.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-design	signal/windows.mojo _point (the Kaiser window; both bindings' door) is not normalized by I0(beta): the kaiser window part moves (lane cov-nf-a, 2026-12-01). Not yet measured.
+```
+
+### tools/identity_break.py
+
+Nothing: the family's lanes have never been recorded (RECORD OWED), so the parts this lane added need no
+`LANE_REVISIONS` entry. Bits change for those lanes' digests (new parts); the kernels' bits do not change.
+
+### docs/api/DIGEST_FIELDS.md
+
+Regenerate (`python tools/gen_digest_fields.py`): the family's digest rows module is new or changed. The module
+matches the `_digest_rows_*.py` rule of bindings/release_families.json (shared): no family-map edit.
+
+
+### GPU-gap round (2026-12-01): PELT and BOCPD on the GPU
+
+`signal/changepoint.mojo` is now `pelt_body` / `bocpd_body` over float64 words (`core/d64_words.mojo`, cherry-picked
+from lane cov-nf-c's commit 30f101c2d5 as 34e79e8f37, so the merge sees one copy; `core/d64_math.mojo` new, lgamma
+and the trigonometric / Bessel / power functions); `sig_pelt_kernel` / `sig_bocpd_kernel` run one series per thread;
+`SigProgram.host_only` and the door's `_route_cpu` are removed; the lane's `_one_sided` declaration is removed (both
+sides recorded). Host bits unchanged (the same IEEE operations in the same order). CHANGE these two existing rows'
+bindings and side to `build_x_signal,build_x_signal_host` / `cpu+gpu`: `coverage-signal-pelt`, `coverage-signal-bocpd`
+(their patches were re-cut onto the new bodies). Append:
+
+```
+coverage-signal-pelt-gpu	signal/sabotage/pelt_device_pen.patch	build_x_signal	gpu	fn-signal-changepoint	signal/device/sig_device.mojo _changepoint_device launches sig_pelt_kernel with min_size as jump; the host column is untouched (lane cov-nf-a, GPU-gap round). Not yet measured.
+coverage-signal-bocpd-gpu	signal/sabotage/bocpd_device_kappa.patch	build_x_signal	gpu	fn-signal-changepoint	signal/device/sig_device.mojo _changepoint_device launches sig_bocpd_kernel with beta as kappa; the host column is untouched (lane cov-nf-a). Not yet measured.
+coverage-signal-lgamma	signal/sabotage/d64_lgamma_shift.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-changepoint	core/d64_math.mojo dlgamma (BOCPD's D_r, both columns) starts Stirling's series at x >= 2: the bocpd part moves (lane cov-nf-a). Not yet measured.
+```

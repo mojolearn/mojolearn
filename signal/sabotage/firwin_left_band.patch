@@ -1,0 +1,12 @@
+diff --git a/signal/design.mojo b/signal/design.mojo
+--- a/signal/design.mojo
++++ b/signal/design.mojo
+@@ -95,7 +95,7 @@
+             var left = edges[2 * b]
+             var right = edges[2 * b + 1]
+             v = v + m64(right, _sinc(m64(right, m)))
+-            v = v - m64(left, _sinc(m64(left, m)))
++            v = v + m64(left, _sinc(m64(left, m)))  # SABOTAGE signal-firwin (lane cov-nf-a): the band's left edge is added, both bindings' door
+         h[i] = v
+     var win = window_values(spec, numtaps, True)
+     for i in range(numtaps):  # driver-loop: over the taps

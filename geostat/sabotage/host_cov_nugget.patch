@@ -1,0 +1,12 @@
+diff --git a/geostat/run.mojo b/geostat/run.mojo
+--- a/geostat/run.mojo
++++ b/geostat/run.mojo
+@@ -486,7 +486,7 @@
+     var p_pos = fp(q.pos)
+ 
+     def _cell(t: Int) {imm p_pos, imm n, imm d, imm kind, imm nu, imm psill, imm rng, imm nugget, imm p_k}:
+-        cov_cell_item(t, p_pos, n, d, kind, nu, psill, rng, nugget, p_k)
++        cov_cell_item(t, p_pos, n, d, kind, nu, psill, rng, nugget + Float32(0.125), p_k)
+ 
+     _items(_cell, n * n, n * n * (d + 8))
+     # the Gaussian-process family's host Cholesky (the jitter step at +0, then the pinned panels)
