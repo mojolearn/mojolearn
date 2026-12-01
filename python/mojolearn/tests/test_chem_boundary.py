@@ -118,8 +118,8 @@ def test_butina():
         chem.butina_clustering(rows, 0.3, reordering=True)
     with pytest.raises(ValueError, match="dist_thresh"):
         chem.butina_clustering(rows, 1.5)
-    with pytest.raises(ValueError, match="device='gpu'"):
-        chem.butina_clustering(rows, 0.3, device="gpu")
+    # every device gives the same clusters (the GPU column is the same items: chem/select.mojo)
+    assert chem.butina_clustering(rows, 0.3, device="cpu") == clusters
 
 
 def test_maxmin():
@@ -133,5 +133,4 @@ def test_maxmin():
         chem.maxmin_pick(rows, 5)
     with pytest.raises(ValueError, match="twice"):
         chem.maxmin_pick(rows, 3, first_picks=[1, 1])
-    with pytest.raises(ValueError, match="device='gpu'"):
-        chem.maxmin_pick(rows, 2, device="gpu")
+    assert np.asarray(chem.maxmin_pick(rows, 3, first_picks=[0], device="cpu")).tolist() == [0, 2, 1]

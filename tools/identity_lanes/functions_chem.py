@@ -6,9 +6,9 @@
 # so the `_functions_*` helpers defined there exist. Every lane here loads the chem bindings (`_mojolearn_chem_host`,
 # and `_mojolearn_chem` on a GPU) and, through the fingerprint admission the clustering shares, nothing that runs
 # another family's operation, so a chem change re-records only these lanes (bindings/lane_tests/chem.json).
-# The fingerprints and descriptors have a GPU route (chem/chem_dev.mojo, the same items as the host column): their
-# lanes record both sides and the GPU column must equal the CPU column word for word. read_smiles, Butina and MaxMin
-# run on the host cores of every installation: their lanes are one-sided, missing their GPU side.
+# The fingerprints, descriptors, Butina and MaxMin have a GPU route (chem/chem_dev.mojo, the same items as the host
+# column): their lanes record both sides and the GPU column must equal the CPU column word for word. read_smiles
+# reads text on the host cores of every installation: its lane is one-sided, missing its GPU side.
 # Fixtures are light: 75 molecules (a fixed list of 25 written three times, so ties and repeats are certain), each
 # code path once.
 
@@ -89,8 +89,10 @@ def _(ml, X, yc, yr, Xh=None):
     """mojolearn.chem.butina_clustering and maxmin_pick (lane nf-chem, 2026-12-01; RECORD OWED): the fixture's
     Morgan bits (every molecule three times, so distance-0 ties are certain), Butina at two thresholds and on
     MinMax counts, MaxMin seeded and from first picks; the 'jaccard' spelling, MaxMin without a seed (the draw
-    from seed 0) and on MinMax counts (lane cov-nf-d). Both run on the host cores of every installation (greedy,
-    one decision after another; device='gpu' is refused by name): the lane is one-sided (below)."""
+    from seed 0) and on MinMax counts (lane cov-nf-d). Both run on each side's device (lane cov-nf-d, GPU-gap
+    round: the Butina independent set in rounds and the MaxMin per-point updates, chem/select.mojo, the same items
+    on both columns): the lane records both sides. The input fingerprints are made on the host column once, so both
+    sides cluster the same words."""
     import mojolearn.chem as chem
     mols = _chem_fixture()
     fps = chem.morgan_fingerprint(mols, fp_size=1024, device="cpu")
@@ -108,6 +110,4 @@ def _(ml, X, yc, yr, Xh=None):
 
 _one_sided("chem-read", missing="gpu",
            reason="read_smiles reads text on the host cores (input conversion, before any device work)")
-_one_sided("chem-select", missing="gpu",
-           reason="butina_clustering and maxmin_pick are greedy and run on the host cores; device='gpu' is refused by name")
 _batch_decl(_FUNCTIONS_BATCH_NA, "chem-read", "chem-morgan", "chem-paths", "chem-descriptors", "chem-select")
