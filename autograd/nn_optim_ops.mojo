@@ -23,7 +23,6 @@
 #             prelude is fused there into op_opt's launch, which this lane cannot reach without editing the shared
 #             module, so the words are written once more here: `nno_clip_word` (DOUBT for the integrator: make
 #             op_agh_opt_scaled call nno_clip_word, or move it to a module both import).
-from std.sys.compile import is_defined
 from sequence.ops import FP, Args, add, fma3, ld, lerp, mul, st, sub
 from checks.numerics import ftz, identical_div, identical_sqrt
 
@@ -38,12 +37,6 @@ comptime OP_NNO_LAST = 7559
 comptime NNO_ACCUM_FIRST = 0
 comptime NNO_ACCUM_ADD = 1
 comptime NNO_ACCUM_FINISH = 2
-
-#: Fault injection (the verify lane's coverage arms, autograd/checks/sabotage/; never in a product build): RAdam
-#: rectifies every step (the warm-up steps take the adaptive form), and the accumulation's mean divides by one
-#: batch fewer.
-comptime NNO_SAB_RADAM_RECT = is_defined["MOJOLEARN_NNO_SABOTAGE_RADAM_RECT"]()
-comptime NNO_SAB_ACCUM = is_defined["MOJOLEARN_NNO_SABOTAGE_ACCUM"]()
 
 
 @always_inline
@@ -75,10 +68,7 @@ def op_nno_radam(t: Int, a: Args):
     var v = fma3(a.f2, ld(a.p3, t), mul(mul(sub(Float32(1.0), a.f2), g), g))
     st(a.p2, t, m)
     st(a.p3, t, v)
-    var rect = a.f6 != Float32(0.0)
-    comptime if NNO_SAB_RADAM_RECT:
-        rect = True
-    if rect:
+    if a.f6 != Float32(0.0):
         var den = add(ftz(identical_sqrt(v)), a.f3)
         st(a.p0, t, fma3(-a.f5, ftz(identical_div(m, den)), p))
     else:
@@ -116,10 +106,7 @@ def op_nno_accum(t: Int, a: Args):
     elif a.i0 == NNO_ACCUM_ADD:
         st(a.p1, t, add(ld(a.p1, t), g))
     else:
-        var k = a.f0
-        comptime if NNO_SAB_ACCUM:
-            k = sub(k, Float32(1.0))
-        st(a.p0, t, ftz(identical_div(add(ld(a.p1, t), g), k)))
+        st(a.p0, t, ftz(identical_div(add(ld(a.p1, t), g), a.f0)))
 
 
 @always_inline

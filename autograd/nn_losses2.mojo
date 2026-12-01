@@ -7,7 +7,6 @@
 # Each is ONE `@always_inline` body called by autograd/loss_ops.mojo's loss_term / loss_term_dp / loss_term_dy,
 # which every column runs (the host loop, OP_LS_ELEM_FWD / VJP, the loss fold's leaf chain). No launch,
 # allocation or Python in a body. The kinds are tested in loss_ops after every older kind.
-from std.sys.compile import is_defined
 from sequence.ops import add, sub, mul
 from checks.numerics import ftz, identical_div, identical_exp, identical_log, identical_log1p, identical_sigmoid
 from autograd.nn_losses import bce_softplus_neg
@@ -30,9 +29,6 @@ comptime _BCE_GRAD_EPS = Float32(1e-12)
 comptime _POISSON_EPS = Float32(1e-8)
 comptime _HALF_LOG_2PI = Float32(0.9189385332046727)
 
-# Fault injection (the verify lane's coverage arm, never in a product build): the BCE log floor at -10.
-comptime NN_LOSSES2_SABOTAGE_BCE_FLOOR = is_defined["MOJOLEARN_NN_LOSSES2_SABOTAGE_BCE_FLOOR"]()
-
 
 @always_inline
 def ls2_kind(kind: Int) -> Bool:
@@ -41,10 +37,7 @@ def ls2_kind(kind: Int) -> Bool:
 
 @always_inline
 def _floor_log(x: Float32) -> Float32:
-    var floor = _BCE_LOG_FLOOR
-    comptime if NN_LOSSES2_SABOTAGE_BCE_FLOOR:
-        floor = Float32(-10.0)
-    return x if x > floor else floor
+    return x if x > _BCE_LOG_FLOOR else _BCE_LOG_FLOOR
 
 
 # ---------------------------------------------------------------- BCELoss

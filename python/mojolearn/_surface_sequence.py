@@ -43,6 +43,7 @@ FAMILIES = (
                         "sequence-composed-conv1d",
                         # lane nn-losses (2026-11-23): one seeded step per added loss
                         "sequence-composed-losses",
+                        "sequence-composed-losses-3",  # lane p090n-optim
                         # lane nn-losses-2 (2026-11-23): log_softmax with nll / kl_div, and ctc
                         "sequence-composed-log-softmax-ctc",
                         # nn-recurrent begin (tools/identity_lanes/nn_recurrent.py)
@@ -314,6 +315,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        "sequence-composed-recurrent": "Sequential composed: lstm, gru",
                        "sequence-composed-conv1d": "Sequential composed: conv1d, narrow",
                        "sequence-composed-losses": "Sequential losses: l1, smooth_l1, nll, kl_div, bce pos_weight",
+                       "sequence-composed-losses-3": "Sequential losses: bce, poisson_nll, soft_margin, hinge_embedding, multilabel_soft_margin",
                        "sequence-composed-log-softmax-ctc": "Sequential log_softmax (nll, kl_div) and ctc",  # nn-losses-2
                        # nn-recurrent begin
                        "sequence-blocks-bigru-lengths": "Sequential gru, two bidirectional layers, lengths",
@@ -488,6 +490,7 @@ PUBLIC_PENDING_LANES = {
     "sequence-composed-recurrent": "no reference",
     "sequence-composed-conv1d": "no reference",
     "sequence-composed-losses": "no reference",  # lane nn-losses
+    "sequence-composed-losses-3": "no reference",  # lane p090n-optim
     "sequence-composed-log-softmax-ctc": "no reference",  # lane nn-losses-2
     # nn-recurrent begin
     "sequence-blocks-bigru-lengths": "no reference",
