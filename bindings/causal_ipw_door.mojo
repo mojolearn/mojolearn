@@ -262,6 +262,9 @@ def causal_overlap(args: PythonObject, context: PythonObject) raises -> PythonOb
     else:
         py_setattr(result, "smd_unweighted", PythonObject(None))
         py_setattr(result, "smd_weighted", PythonObject(None))
+    # The result is complete: `digest_` (python/mojolearn/causal.py, the shared `_mode.CheckMixin`) reads this flag as
+    # "fitted", since the result's names (causalml's) carry no trailing "_" (lane cov-nf-c, 2026-12-01). Once per call.
+    py_setattr(result, "_mojolearn_fitted", PythonObject(True))
     return result
 
 

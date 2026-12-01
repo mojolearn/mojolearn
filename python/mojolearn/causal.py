@@ -11,6 +11,27 @@ from ._causal_door import (
     CALL as _CALL, CONTEXT as _CONTEXT, PROPENSITY_FIT, PROPENSITY_PREDICT, TRIM, OVERLAP, IPW_FIT, INTERVAL,
     DR_FIT, DR_EFFECT, MATCH, META_FIT, META_EFFECT, UPLIFT_CURVE, UPLIFT_SCORE,
 )
+from ._mode import CheckMixin as _CheckMixin
+from . import _digest_fields
+
+# DIGESTS (lane cov-nf-c, 2026-12-01). Every fitted causal object and the overlap result take `digest_` and
+# `training_digest_` from the shared base (`_mode.CheckMixin`): one native call that hashes, in Mojo, the public
+# fitted attributes (names ending in "_") plus the fields entered below, so a user fits on two devices with their own
+# data and compares two strings. Rows entered once, at this module's import, before the classes; nothing runs at fit.
+# - LogisticRegressionPropensityModel.predict reads `fit_intercept` and `clip_bounds` (bindings/causal_ipw_door.mojo
+#   causal_propensity_predict): constructor parameters that decide the answers, hashed by name and value.
+# - OverlapResult holds its results under public names without the trailing "_" (causalml's), so they are named here;
+#   the door marks the result fitted (`_mojolearn_fitted`) when it fills it.
+# `n_iter_` (IPWEstimator, the propensity model) is a training record: in `training_digest_`, not in `digest_`.
+_digest_fields.rows(
+    EXTRA_BY_NAME={
+        "OverlapResult": ("propensity_min", "propensity_max", "propensity_mean", "common_support",
+                          "n_outside_support", "effective_sample_size", "smd_unweighted", "smd_weighted"),
+    },
+    PARAMS_BY_NAME={
+        "LogisticRegressionPropensityModel": ("fit_intercept", "clip_bounds"),
+    },
+)
 
 __all__ = [
     "LogisticRegressionPropensityModel", "compute_propensity_score", "trim_propensity", "overlap_diagnostics",
@@ -34,7 +55,7 @@ _SCORE_QINI = 1
 _DEFAULT_CLIP = (1e-3, 0.999)
 
 
-class LogisticRegressionPropensityModel:
+class LogisticRegressionPropensityModel(_CheckMixin):
     """Propensity model: the probability of treatment given covariates, from a logistic regression.
 
     Follows causalml's ``LogisticRegressionPropensityModel``: a logistic regression of the treatment indicator on
@@ -205,7 +226,7 @@ def trim_propensity(propensity, *, method="crump", bounds=(0.1, 0.9), device=Non
     return _CALL(TRIM, (propensity, method, bounds, device), _CONTEXT)
 
 
-class OverlapResult:
+class OverlapResult(_CheckMixin):
     """Overlap diagnostics of a propensity score, returned by :func:`overlap_diagnostics`.
 
     Arm vectors hold ``[control, treated]``.
@@ -253,7 +274,7 @@ def overlap_diagnostics(X, treatment, propensity, *, device=None):
     return _CALL(OVERLAP, (OverlapResult(), X, treatment, propensity, device), _CONTEXT)
 
 
-class IPWEstimator:
+class IPWEstimator(_CheckMixin):
     """Inverse probability weighting estimate of an average treatment effect.
 
     Fits a propensity model (unless scores are given), clips and optionally trims the scores, and weights the
@@ -356,7 +377,7 @@ class IPWEstimator:
         return _CALL(INTERVAL, (self.effect_, self.stderr_, alpha), _CONTEXT)
 
 
-class DRLearner:
+class DRLearner(_CheckMixin):
     """Doubly robust (augmented inverse probability weighting) learner with cross-fitting.
 
     Follows econml's ``DRLearner`` for a binary treatment. The rows are split into ``cv`` folds stratified by
@@ -494,7 +515,7 @@ class DRLearner:
         return _CALL(INTERVAL, (self.att_, self.att_stderr_, alpha), _CONTEXT)
 
 
-class NearestNeighborMatch:
+class NearestNeighborMatch(_CheckMixin):
     """Nearest-neighbour matching of treated rows to control rows on a score (usually the propensity score).
 
     Follows causalml's ``NearestNeighborMatch`` on one score column. The caliper is in standard deviations of the
@@ -578,7 +599,7 @@ class NearestNeighborMatch:
         return _CALL(INTERVAL, (self.att_, self.att_stderr_, alpha), _CONTEXT)
 
 
-class _MetaLearner:
+class _MetaLearner(_CheckMixin):
     """The shared methods of the S-, T- and X-learner (one native call each)."""
 
     _kind = _META_S

@@ -34,8 +34,13 @@ def _bayes_regression(n, tag):
 
 
 def _bayes_parts(m):
-    """A run's answer: the kept draws by name, every extra field, and the last state."""
-    return _functions_d(m.get_samples(group_by_chain=True), m.get_extra_fields(group_by_chain=True), m.last_state)
+    """A run's answer: the kept draws by name, every extra field, and the last state; the run's own summary
+    (MCMC.summary, the diagnostics on the CPU over the draws) and the run's `digest_` and `training_digest_` (as
+    UTF-8 bytes, read after the answer calls: a read-only call that moved the state moves the lane) (lane cov-nf-c,
+    2026-12-01)."""
+    return _functions_d(m.get_samples(group_by_chain=True), m.get_extra_fields(group_by_chain=True), m.last_state,
+                        m.summary(), np.frombuffer(m.digest_.encode("utf-8"), dtype=np.uint8),
+                        np.frombuffer(m.training_digest_.encode("utf-8"), dtype=np.uint8))
 
 
 @lane("bayes-nuts")

@@ -491,6 +491,9 @@ def bayes_mcmc_run(args: PythonObject, context: PythonObject) raises -> PythonOb
     py_setattr(mcmc, "_extra", extra)
     py_setattr(mcmc, "_extra_fields", py_call(b.tuple, fields))
     py_setattr(mcmc, "last_state", last)
+    # The run is complete: `digest_` (python/mojolearn/bayes.py, the shared `_mode.CheckMixin`) reads this flag as
+    # "fitted", since NumPyro's names carry no trailing "_" (lane cov-nf-c, 2026-12-01). Once per run.
+    py_setattr(mcmc, "_mojolearn_fitted", PythonObject(True))
     _ = len(init_list)
     _ = model.a.addr
     _ = model.b.addr

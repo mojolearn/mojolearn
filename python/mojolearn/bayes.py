@@ -26,6 +26,17 @@ Example
 """
 from ._bayes_door import CALL as _CALL, CONTEXT as _CONTEXT, RUN as _RUN, GET_SAMPLES as _GET_SAMPLES, \
     GET_EXTRA as _GET_EXTRA, RHAT as _RHAT, ESS as _ESS, MCSE as _MCSE, SUMMARY as _SUMMARY
+from ._mode import CheckMixin as _CheckMixin
+from . import _digest_fields
+
+# DIGESTS (lane cov-nf-c, 2026-12-01). A run MCMC takes `digest_` and `training_digest_` from the shared base
+# (`_mode.CheckMixin`): one native call that hashes, in Mojo, the fields entered below, so a user runs the same chains
+# on two devices and compares two strings. The kept draws, the extra fields and their names decide every answer of
+# `get_samples`, `get_extra_fields` and `summary`; `last_state` (the chains' last positions, tuned step sizes and mass
+# diagonals) is the run's published end state. NumPyro's names carry no trailing "_", so they are named here and the
+# door marks the run fitted (`_mojolearn_fitted`). The targets and the samplers hold only their constructor data and
+# have no digest. Rows entered once, at this module's import, before the classes; nothing runs during a run.
+_digest_fields.rows(EXTRA_BY_NAME={"MCMC": ("_samples", "_extra", "_extra_fields", "last_state")})
 
 __all__ = ["MultivariateNormalModel", "LinearRegressionModel", "LogisticRegressionModel", "HierarchicalNormalModel",
            "RandomWalkMetropolis", "HMC", "NUTS", "MCMC", "rhat", "ess", "mcse", "summary"]
@@ -259,7 +270,7 @@ class NUTS:
         self.max_tree_depth = max_tree_depth
 
 
-class MCMC:
+class MCMC(_CheckMixin):
     """Run a sampler: warmup, then the kept draws of every chain.
 
     Parameters
