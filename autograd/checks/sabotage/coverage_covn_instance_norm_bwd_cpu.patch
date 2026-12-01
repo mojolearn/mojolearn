@@ -1,0 +1,24 @@
+diff --git a/autograd/rules_conv2d.mojo b/autograd/rules_conv2d.mojo
+index 6509dec54b..161fd9468b 100644
+--- a/autograd/rules_conv2d.mojo
++++ b/autograd/rules_conv2d.mojo
+@@ -38,6 +38,7 @@
+ #   max_pool2d: OP_RNV_MAXPOOL_VJP (one thread an x word). 1 launch.
+ #   avg_pool2d: OP_RNV_AVGPOOL_VJP. 1 launch.
+ from autograd.tape import BackwardRules
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from autograd.fold import blocked_fold
+ from autograd.ops import AXIS_ROWS
+ from autograd.rankn_conv_ops import (
+@@ -271,6 +272,11 @@ struct Conv2dRules(BackwardRules, ImplicitlyCopyable, Movable):
+                 a.p11 = saved.p11
+                 ex.launch[OP_RNV_AVGPOOL_VJP](a, saved.i4)
+         elif tag == RN_BATCH_NORM:
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): the instance norm's per-sample (B, C) gamma and beta gradients swapped, host bindings only
++                if saved.i6 != 0 and saved.i7 != 0 and rows[1] > 1:
++                    var swapped: List[FP] = [gradients[0], gradients[2], gradients[1]]  # SABOTAGE coverage (covn-seq): the fault
++                    _batch_norm_vjp(ex, saved, upstream, swapped)
++                    return
+             _batch_norm_vjp(ex, saved, upstream, gradients)
+         elif tag == RN_CONV_DIRECT:
+             _conv_direct_vjp(ex, saved, upstream, inputs, gradients)
