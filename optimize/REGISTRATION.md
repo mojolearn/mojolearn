@@ -1,0 +1,115 @@
+# optimize: what the integrator registers (lane nf-lpqp, 2026-12-01)
+
+The lane created files only under its own paths. Every edit below is to a shared file or a rename the lane could not
+make; each is exact. Release family name: `optimize`. Bindings: `_mojolearn_x_optimize` (GPU) and
+`_mojolearn_x_optimize_host` (CPU column). Public module: `mojolearn.optimize` (solve_qp, linprog, minimize).
+
+## 1. Renames (git mv)
+
+| lane file | registered name | why |
+|---|---|---|
+| `bindings/optimize_binding_door.mojo` | `bindings/_mojolearn_x_optimize.mojo` | per-binding build reads `bindings/_mojolearn_<name>.mojo` |
+| `bindings/optimize_binding_host_door.mojo` | `bindings/_mojolearn_x_optimize_host.mojo` | `bindings/build_host_family.sh x_optimize` |
+| `bindings/optimize_build_x.sh` | `bindings/build_x_optimize.sh` | its lock re-exec names that path |
+| `bindings/optimize_build_x_host.sh` | `bindings/build_x_optimize_host.sh` | the host shim convention |
+| `python/mojolearn/_optimize_surface.py` | `python/mojolearn/_surface_optimize.py` | host_surface reads `_surface_<lane>.py` |
+| `python/mojolearn/_optimize_expansion.py` | `python/mojolearn/_expansion_optimize.py` | the expansion-door convention |
+
+(The binding files carry `_door` names in the lane only because the push hook `tools/python_free_dirs.sh` refuses a
+non-boundary file under `bindings/` that imports Python.) After the renames:
+`python3 tools/merged_bindings.py entries` writes `bindings/entry/entry__mojolearn_x_optimize.mojo` and
+`entry__mojolearn_x_optimize_host.mojo`.
+
+## 2. bindings/merged_groups.json
+
+- `dirs.fast.groups`: `"_mojolearn_native_optimize": ["_mojolearn_x_optimize"]`
+- `dirs.identical.groups`: `"_mojolearn_native_optimize": ["_mojolearn_x_optimize"]`
+- `dirs.host.groups`: `"_mojolearn_native_optimize_host": ["_mojolearn_x_optimize_host"]`
+- `darwin_metal1`: append `"_mojolearn_x_optimize"` (the GPU build passes `--target-accelerator metal:1` on macOS)
+
+## 3. bindings/development_groups.json
+
+- `groups.identical`: `"x_optimize": ["_mojolearn_x_optimize"]`
+- `groups.host`: `"x_optimize": ["_mojolearn_x_optimize_host"]`
+
+## 4. bindings/release_families.json
+
+- `families`: `"optimize": ["_mojolearn_x_optimize", "_mojolearn_x_optimize_host"]`
+- `python` rules: `["optimize.py", "optimize"]`, `["_surface_optimize.py", "optimize"]`,
+  `["_expansion_optimize.py", "optimize"]`
+- `lanes` / `lane_shared`: derived (`python3 tools/release_families.py derive`); the declaration
+  `bindings/lane_tests/optimize.json` (created by the lane) sets the four lanes to `optimize`.
+
+## 5. Python registries
+
+- `python/mojolearn/host_surface.py` `EXPANSION_LANES`: append
+  `# lane nf-lpqp (2026-12-01): mojolearn.optimize (_surface_optimize.py)` / `"optimize",`
+- `python/mojolearn/__init__.py` `_LAZY_NAMES`: `"optimize": None,` (with the comment
+  `# lane nf-lpqp (2026-12-01): quadratic and linear programs and the minimizers (mojolearn.optimize)`), and
+  `"optimize"` in `__all__` beside `"image"`.
+- `python/mojolearn/_host_routes.py`: regenerate (it gains `_mojolearn_x_optimize` in `EXPANSION_GPU_BINDINGS`
+  'all' and 'classical', and `'_mojolearn_x_optimize': '_mojolearn_x_optimize_host'` in `ROUTED_MODULES` and
+  `INFERENCE_ROUTES`), by the tool that writes it from the surface fragments.
+- `SUPPORT_MATRIX.md` row (regenerated from the fragment):
+  `| x_optimize | \`_mojolearn_x_optimize_host.so\` | \`_mojolearn_x_optimize\` | fn-optimize-qp, fn-optimize-lp-pdlp, fn-optimize-lp-simplex, fn-optimize-minimize | no | tools/identity_break.py (cpu-identity-gate.yml) | yes |`
+- `tools/bench_board_families.py`: no row (nothing measured yet).
+
+## 6. Verification
+
+- Lanes (fragment `tools/identity_lanes/optimize.py`, created): `fn-optimize-qp`, `fn-optimize-lp-pdlp`,
+  `fn-optimize-lp-simplex`, `fn-optimize-minimize`. New lanes: no `LANE_REVISIONS` entry (their reference is recorded
+  once, at the release's one verification; RECORD OWED); no fixture floor (no revision names a size).
+- `tools/identity_lanes/coverage_endpoints_declared.tsv` rows (TAB separated: endpoint, lane, why):
+  - `mojolearn.optimize.solve_qp.call	fn-optimize-qp	the optimize lane calls it through ml.optimize (lane nf-lpqp, 2026-12-01)`
+  - `mojolearn.optimize.linprog.call	fn-optimize-lp-pdlp	method='pdlp' (lane nf-lpqp); method='simplex' is fn-optimize-lp-simplex`
+  - `mojolearn.optimize.minimize.call	fn-optimize-minimize	the optimize lane calls it through ml.optimize (lane nf-lpqp, 2026-12-01)`
+- `tools/identity_lanes/coverage_sabotage.tsv` rows (TAB separated: arm, patch, bindings, side, lanes, why):
+
+| arm | patch | bindings | side | lanes | why |
+|---|---|---|---|---|---|
+| coverage-optimize-qp-projection-gpu | optimize/sabotage/qp_projection_gpu.patch | build_x_optimize | gpu | fn-optimize-qp | optimize/qp_body.mojo `opt_qp_problem` scales the projected z by 0.999 on the GPU bindings only (comptime not MOJOLEARN_COLUMN_CPU): every part with constraints moves on the device side. Lane nf-lpqp, 2026-12-01. |
+| coverage-optimize-qp-backsolve-cpu | optimize/sabotage/qp_backsolve_cpu.patch | build_x_optimize_host | cpu | fn-optimize-qp | optimize/linalg_body.mojo `opt_backward_solve` skips row 0's division on the CPU bindings only: every solved part moves on the host side. |
+| coverage-optimize-pdlp-dual-gpu | optimize/sabotage/pdlp_dual_gpu.patch | build_x_optimize | gpu | fn-optimize-lp-pdlp | optimize/lp_body.mojo skips the inequality multipliers' projection y >= 0 on the GPU bindings only. |
+| coverage-optimize-pdlp-restart-cpu | optimize/sabotage/pdlp_restart_cpu.patch | build_x_optimize_host | cpu | fn-optimize-lp-pdlp | optimize/lp_body.mojo takes the average as the restart candidate always (hazard row L3), CPU bindings only. |
+| coverage-optimize-simplex-bland-cpu | optimize/sabotage/simplex_bland_cpu.patch | build_x_optimize_host | cpu+gpu | fn-optimize-lp-simplex | optimize/host/simplex_host.mojo `_leaving` gives an equal ratio to the LARGER basic column (hazard row S2): part beale moves. The simplex method runs on the host image on both sides, so the arm moves both (cpu+gpu: the side whose code carries it is the host image either way). |
+| coverage-optimize-min-armijo-cpu | optimize/sabotage/min_armijo_cpu.patch | build_x_optimize_host | cpu | fn-optimize-minimize | optimize/min_body.mojo: the Armijo constant 0.5 (hazard row M1) on the CPU bindings only: every L-BFGS part moves on the host side. |
+| coverage-optimize-min-centroid-gpu | optimize/sabotage/min_centroid_gpu.patch | build_x_optimize | gpu | fn-optimize-minimize | optimize/min_body.mojo: the Nelder-Mead centroid scaled by 0.999 (hazard row M5) on the GPU bindings only: rosen_nm and logistic_nm move on the device side. |
+
+- Native checks: `optimize/checks/optimize_suite.mojo` (`run_checks()`), standalone wrapper
+  `optimize/checks/optimize_check.mojo`. For the native-checks runner (`tools/ops/native_testsuite.sh`, which reads
+  `checks/native_tests/*.mojo` with a `# native-check:` second line), create `checks/native_tests/optimize.mojo`:
+
+```
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
+"""The optimize family's native checks (optimize/checks/optimize_suite.mojo, lane nf-lpqp)."""
+from optimize.checks.optimize_suite import run_checks
+
+
+def main() raises:
+    run_checks()
+```
+
+- Python boundary tests: `python/mojolearn/tests/test_optimize_boundary.py` (created).
+
+## 7. Docs
+
+- `docs-site/user_guide/optimization.md` (new page, from docs/families/optimize.md's "Methods" section, user voice)
+  and `optimization` in `docs-site/user_guide/index.md`'s toctree after `fft`.
+- `docs-site/api_exclude.txt`: nothing (every public name is documented).
+- README table row, after "signals and images":
+  `| optimization | quadratic programs (OSQP's ADMM), linear programs (simplex, PDLP), L-BFGS and Nelder-Mead, batched on the GPU |`
+
+## 8. Builds the orchestrator runs (after the renames and registrations)
+
+- `bindings/build_x_optimize.sh` (NVIDIA, AMD, Apple: the GPU image) and `bindings/build_x_optimize_host.sh`.
+- The laptop `-O0` check: both units, plus `optimize/checks/optimize_check.mojo` with and without
+  `-D MOJOLEARN_COLUMN_CPU`.
+
+## 9. Depends on
+
+- `pmx/words.mojo` (`pmx_cholesky`, `pmx_forward_solve`): the tree's small-matrix Cholesky bodies, imported, not
+  copied (AGENTS.md "One body per operation"). A pmx edit therefore changes this family's source closure; the
+  release-family derivation must see `pmx/words.mojo` in both optimize units' closures.
+- No other nf lane. Portfolio construction (scope item 4) is NOT in this lane (see docs/families/optimize.md
+  "Left"); it is written on top of `OPT_OP_QP` and needs no other lane.

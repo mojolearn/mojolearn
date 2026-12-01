@@ -1,0 +1,25 @@
+diff --git a/optimize/min_body.mojo b/optimize/min_body.mojo
+index 0fab977fe5..0300b20d73 100644
+--- a/optimize/min_body.mojo
++++ b/optimize/min_body.mojo
+@@ -26,6 +26,7 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
+   M5 Nelder-Mead's centroid is the sum of the first n vertices (ascending) times 1/n.
+ Every product is `_nd_mul`, every sum an ascending fold from +0.0.
+ """
++from std.sys.compile import is_defined
+ from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div
+ from optimize.linalg_body import PF, PI, opt_abs, opt_sqrt, opt_max, opt_norm_inf, opt_dot
+ from optimize.objective_body import opt_objective
+@@ -121,7 +122,11 @@ def _opt_lbfgs(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, m
+                 xn[j] = _nd_add(x[j], _nd_mul(t, d[j]))
+             fnew = opt_objective(kind, xn, n, A, b, m, alpha, gn, True, tmp)
+             nfev += 1
+-            if fnew <= _nd_add(f, _nd_mul(_nd_mul(LBFGS_C1, t), gd)):
++            var c1 = LBFGS_C1
++            # SABOTAGE optimize-min-armijo-cpu (lane nf-lpqp): the Armijo constant 0.5, CPU bindings only
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
++                c1 = Float32(0.5)
++            if fnew <= _nd_add(f, _nd_mul(_nd_mul(c1, t), gd)):
+                 accepted = True
+                 break
+             t = _nd_mul(Float32(0.5), t)
