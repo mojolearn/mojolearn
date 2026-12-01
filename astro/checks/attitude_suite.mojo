@@ -85,9 +85,9 @@ def _from_euler(axes: List[Int], extrinsic: Bool, a: Float32, b: Float32, c: Flo
 def _as_euler(axes: List[Int], extrinsic: Bool, var q: List[Float32]) -> List[Float32]:
     var iw = _euler_words(axes, extrinsic)
     iw[W_STR] = Int32(4)
-    var out = List[Float32](length=3, fill=Float32(0))
-    quat_to_euler_item(fp(q), fp(out), ip(iw), 0)
-    return out^
+    var y_out = List[Float32](length=3, fill=Float32(0))
+    quat_to_euler_item(fp(q), fp(y_out), ip(iw), 0)
+    return y_out^
 
 
 def _matrix(var q: List[Float32]) -> List[Float32]:
@@ -204,13 +204,13 @@ def check_slerp() raises:
                              Float32(1), Float32(0), Float32(0), Float32(0), Float32(1)]
     var q1: List[Float32] = [Float32(0), Float32(0), s, s, Float32(0), Float32(0), s, s, Float32(0), Float32(0), s, s]
     var t: List[Float32] = [Float32(0.5), Float32(0.0), Float32(1.0)]
-    var out = List[Float32](length=12, fill=Float32(0))
+    var y_out = List[Float32](length=12, fill=Float32(0))
     for i in range(3):
-        quat_slerp_item(fp(q0), fp(q1), fp(t), fp(out), ip(iw), i)
+        quat_slerp_item(fp(q0), fp(q1), fp(t), fp(y_out), ip(iw), i)
     var h = _PI / 8.0
-    require(close(out[2], sin(h), 2e-6) and close(out[3], cos(h), 2e-6), "slerp halfway must be an eighth turn")
-    require(close(out[7], 1.0, 1e-6) and close(out[6], 0.0, 1e-6), "slerp at t = 0 must be q0")
-    require(close(out[10], Float64(s), 2e-6) and close(out[11], Float64(s), 2e-6), "slerp at t = 1 must be q1")
+    require(close(y_out[2], sin(h), 2e-6) and close(y_out[3], cos(h), 2e-6), "slerp halfway must be an eighth turn")
+    require(close(y_out[7], 1.0, 1e-6) and close(y_out[6], 0.0, 1e-6), "slerp at t = 0 must be q0")
+    require(close(y_out[10], Float64(s), 2e-6) and close(y_out[11], Float64(s), 2e-6), "slerp at t = 1 must be q1")
 
 
 def run_checks() raises:
