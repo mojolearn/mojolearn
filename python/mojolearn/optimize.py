@@ -41,6 +41,8 @@ Examples
 """
 from . import _backend as _optimize_backend
 from . import _native_family_bridge as _optimize_bridge
+from ._mode import CheckMixin as _CheckMixin
+from . import _digest_rows_optimize  # noqa: F401 - this family's digest rows, at its import (lane cov-nf-b)
 
 __all__ = ["solve_qp", "linprog", "minimize", "OptimizeResult", "QPResult", "QPInfo"]
 
@@ -103,7 +105,7 @@ class OptimizeResult(dict):
         return list(self.keys())
 
 
-class QPInfo:
+class QPInfo(_CheckMixin):
     """Solver information of :func:`solve_qp`, as osqp's ``results.info``.
 
     Attributes
@@ -123,8 +125,13 @@ class QPInfo:
         The step size rho at the end.
     """
 
+    def __init__(self):
+        # glue: once per solve, where solve_qp builds its result: the answers are osqp's fields without the fitted
+        # "_" suffix, so the flag tells `digest_` the object holds a result (_digest_rows_optimize.py).
+        self._mojolearn_fitted = True
 
-class QPResult:
+
+class QPResult(_CheckMixin):
     """The result of :func:`solve_qp`, as osqp's results object.
 
     Attributes
@@ -135,10 +142,17 @@ class QPResult:
         The multipliers of ``l <= Ax <= u``, shape ``(m,)`` (``(B, m)``).
     info : QPInfo
         Solver information.
+    digest_ : str
+        The hash of the answer: ``x``, ``y``, the status code and the objective. The same problem solved on any
+        device gives the same `digest_` in ``'identical'`` mode, so two solves can be compared by one string.
+    training_digest_ : str
+        The hash of how the solve ran: the iterations, the last residuals and the final rho.
     """
 
     def __init__(self):
         self.info = QPInfo()
+        # glue: see QPInfo.__init__ (the digest flag of a result object)
+        self._mojolearn_fitted = True
 
 
 def solve_qp(P, q, A=None, l=None, u=None, *, rho=0.1, sigma=1e-6, alpha=1.6, eps_abs=1e-3, eps_rel=1e-3,
