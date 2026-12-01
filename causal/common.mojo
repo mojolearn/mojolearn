@@ -1,0 +1,356 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The causal family's arithmetic and its fixed folds (lane nf-causal, 2026-12-01).
+
+The effect estimates, their standard errors and every diagnostic are float64 on the host cores (econml, causalml,
+DoWhy and scikit-uplift all report float64). The nuisance models are the tree's own float32 fits
+(causal/nuisance.mojo). The family runs on the CPU column only: every method here is a handful of passes over the
+rows around the tree's existing fits, which run on the host column (docs/families/causal.md "Where it runs").
+
+PINNED ARITHMETIC. Every product that feeds a sum is `mul` (checks/numerics.mojo `identical_mul64`, never fused into
+a neighbouring add); exp and log are the portable pair (`identical_exp64`, `identical_log64`); the square root is the
+IEEE one (`sqrtd`, a negative or NaN argument gives the one NaN word). Additions and divisions are IEEE.
+
+THE FIXED FOLD. A sum over n terms is `fixed_sum`: chunks of CAUSAL_CHUNK terms, each folded ascending from 0.0 (the
+chunks are split across the host cores), then the chunk totals folded ascending in chunk order. The chunk is a
+constant, never the core count, so the rounding is one order on every machine and at every thread count. The prefix
+sums of the uplift curves and of the trimming rule are `fixed_prefix`: the same chunks, each chunk's total folded
+into its offset in chunk order, then each chunk scanned from its offset.
+
+No module state.
+"""
+from std.math import sqrt
+from std.memory import bitcast
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from checks.numerics import identical_mul64, identical_exp64, identical_log64
+from core.tails64 import normal_p, TAIL_TWO_SIDED
+from bindings.normal_dist_helpers_run import normal_inv_cdf64
+
+comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime U8P = MutPointer[UInt8, MutUntrackedOrigin]
+comptime WP = MutPointer[Int, MutUntrackedOrigin]
+
+#: The fold's chunk (terms per chunk). A constant: the order of every sum is a function of n alone.
+comptime CAUSAL_CHUNK = 1024
+
+#: The one quiet NaN word a causal output carries (the survival family's word, core/soft_f64.mojo SF64_NAN).
+comptime CAUSAL_NAN_WORD = UInt64(0x7FF8000000000000)
+
+
+@always_inline
+def mul(a: Float64, b: Float64) -> Float64:
+    return identical_mul64(a, b)
+
+
+@always_inline
+def expd(x: Float64) -> Float64:
+    return identical_exp64(x)
+
+
+@always_inline
+def logd(x: Float64) -> Float64:
+    return identical_log64(x)
+
+
+@always_inline
+def nan_word() -> Float64:
+    return bitcast[DType.float64](CAUSAL_NAN_WORD)
+
+
+@always_inline
+def canon_nan(x: Float64) -> Float64:
+    """x, or the one NaN word when x is NaN (the hardware's NaN of an invalid operation is not one word on every
+    machine: x86-64 and arm64 differ in the sign bit)."""
+    if x != x:
+        return nan_word()
+    return x
+
+
+@always_inline
+def sqrtd(x: Float64) -> Float64:
+    """The IEEE square root; a negative or NaN argument gives the one NaN word."""
+    if not (x >= 0.0):
+        return nan_word()
+    return sqrt(x)
+
+
+@always_inline
+def ptr64(values: List[Float64]) -> F64P:
+    """A List's storage as a float64 pointer. The List must outlive every read and write through the result."""
+    return F64P(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+@always_inline
+def ptr32(values: List[Float32]) -> F32P:
+    return F32P(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+@always_inline
+def ptri(values: List[Int]) -> WP:
+    return WP(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+@always_inline
+def tasks_for(units: Int, work: Int) -> Int:
+    """The task count of a split of `units` independent units (each unit's answer is a function of its own inputs:
+    the count moves no bit)."""
+    var t = host_predict_task_count_work(units, work)
+    return t if t > 1 else 1
+
+
+@always_inline
+def chunks_of(n: Int) -> Int:
+    """The fold's chunk count over n terms (at least one)."""
+    return max(1, (n + CAUSAL_CHUNK - 1) // CAUSAL_CHUNK)
+
+
+def fixed_sum(p: F64P, n: Int) -> Float64:
+    """THE FIXED FOLD of the n words at p (module docstring): chunk sums ascending, then the chunk totals in order."""
+    if n <= 0:
+        return 0.0
+    var chunks = chunks_of(n)
+    var parts = List[Float64](length=chunks, fill=0.0)
+    var pp = ptr64(parts)
+    var units = tasks_for(chunks, n)
+    var per = host_predict_chunk(chunks, units)
+
+    def fold(unit: Int) {imm p, imm pp, imm n, imm per, imm chunks}:
+        for c in range(unit * per, min(chunks, (unit + 1) * per)):  # this task's chunks
+            var acc = Float64(0.0)
+            for i in range(c * CAUSAL_CHUNK, min(n, (c + 1) * CAUSAL_CHUNK)):  # the chunk's terms, ascending
+                acc += p[i]
+            pp[c] = acc
+
+    host_parallelize(fold, units)
+    var total = Float64(0.0)
+    for c in range(chunks):  # small-loop(the chunk totals, in chunk order)
+        total += parts[c]
+    _ = len(parts)
+    return total
+
+
+def fixed_prefix(p: F64P, n: Int, dst: F64P):
+    """dst[i] = the sum of p[0..i] (inclusive) in the fixed chunk order (module docstring). dst may not alias p."""
+    if n <= 0:
+        return
+    var chunks = chunks_of(n)
+    var parts = List[Float64](length=chunks, fill=0.0)
+    var pp = ptr64(parts)
+    var units = tasks_for(chunks, n)
+    var per = host_predict_chunk(chunks, units)
+
+    def fold(unit: Int) {imm p, imm pp, imm n, imm per, imm chunks}:
+        for c in range(unit * per, min(chunks, (unit + 1) * per)):  # this task's chunks
+            var acc = Float64(0.0)
+            for i in range(c * CAUSAL_CHUNK, min(n, (c + 1) * CAUSAL_CHUNK)):  # the chunk's terms, ascending
+                acc += p[i]
+            pp[c] = acc
+
+    host_parallelize(fold, units)
+    var offsets = List[Float64](length=chunks, fill=0.0)
+    var running = Float64(0.0)
+    for c in range(chunks):  # small-loop(the chunk offsets, in chunk order)
+        offsets[c] = running
+        running += parts[c]
+    var op = ptr64(offsets)
+
+    def scan(unit: Int) {imm p, imm op, imm dst, imm n, imm per, imm chunks}:
+        for c in range(unit * per, min(chunks, (unit + 1) * per)):  # this task's chunks
+            var acc = op[c]
+            for i in range(c * CAUSAL_CHUNK, min(n, (c + 1) * CAUSAL_CHUNK)):  # the chunk scanned from its offset
+                acc += p[i]
+                dst[i] = acc
+
+    host_parallelize(scan, units)
+    _ = len(parts)
+    _ = len(offsets)
+
+
+def normal_quantile(p: Float64) -> Float64:
+    """The standard normal quantile of p in (0, 1) (AS241, bindings/normal_dist_helpers_run.mojo)."""
+    return normal_inv_cdf64(p)
+
+
+def two_sided_p(z: Float64) -> Float64:
+    """P(|N(0, 1)| > |z|) (core/tails64.mojo)."""
+    return normal_p(z, TAIL_TWO_SIDED)
+
+
+@fieldwise_init
+struct Inference(Copyable, Movable):
+    """One estimate with its normal-theory inference: the estimate, its standard error, the interval at level
+    1 - alpha and the two-sided p-value of zero effect."""
+    var estimate: Float64
+    var stderr: Float64
+    var lower: Float64
+    var upper: Float64
+    var pvalue: Float64
+
+
+def inference(estimate: Float64, stderr: Float64, alpha: Float64) -> Inference:
+    """estimate +- z_{1 - alpha / 2} stderr and the two-sided normal p-value of estimate / stderr (NaN words when
+    the standard error is not a positive finite number)."""
+    if not (stderr > 0.0) or stderr != stderr:
+        return Inference(canon_nan(estimate), canon_nan(stderr), nan_word(), nan_word(), nan_word())
+    var z = normal_quantile(1.0 - 0.5 * alpha)
+    var half = mul(z, stderr)
+    return Inference(estimate, stderr, estimate - half, estimate + half, canon_nan(two_sided_p(estimate / stderr)))
+
+
+def any_not_binary(p: F64P, n: Int) -> Bool:
+    """Whether any of the n words is neither 0 nor 1 (the treatment refusal), one flag per task."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+    var flags = List[Int](length=units, fill=0)
+    var fp = ptri(flags)
+
+    def scan(unit: Int) {imm chunk, imm n, imm p, imm fp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            var v = p[i]
+            if not (v == 0.0 or v == 1.0):
+                fp[unit] = 1
+                return
+
+    host_parallelize(scan, units)
+    var found = False
+    for u in range(units):  # small-loop(one flag per task)
+        if flags[u] != 0:
+            found = True
+    return found
+
+
+def count_treated(t: F64P, n: Int) -> Int:
+    """The number of rows with treatment 1 (an exact count: integers below 2^53 in float64)."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+    var counts = List[Int](length=units, fill=0)
+    var cp = ptri(counts)
+
+    def scan(unit: Int) {imm chunk, imm n, imm t, imm cp}:
+        var c = 0
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            if t[i] == 1.0:
+                c += 1
+        cp[unit] = c
+
+    host_parallelize(scan, units)
+    var total = 0
+    for u in range(units):  # small-loop(one count per task)
+        total += counts[u]
+    return total
+
+
+def to_f32(src: F64P, n: Int, dst: F32P):
+    """dst[i] = Float32(src[i]) (round to nearest), rows split across the host cores."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def run(unit: Int) {imm chunk, imm n, imm src, imm dst}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            dst[i] = Float32(src[i])
+
+    host_parallelize(run, units)
+
+
+def gather_rows_f32(x: F32P, d: Int, rows: List[Int], dst: F32P):
+    """dst row r = x row rows[r] (d float32 words each), rows split across the host cores."""
+    var m = len(rows)
+    var rp = ptri(rows)
+    var units = tasks_for(m, m * d)
+    var chunk = host_predict_chunk(m, units)
+
+    def run(unit: Int) {imm chunk, imm m, imm rp, imm x, imm dst, imm d}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
+            var src = rp[r] * d
+            for j in range(d):  # the row's words
+                dst[r * d + j] = x[src + j]
+
+    host_parallelize(run, units)
+
+
+def gather_f64(src: F64P, rows: List[Int], dst: F64P):
+    """dst[r] = src[rows[r]]."""
+    var m = len(rows)
+    var rp = ptri(rows)
+    var units = tasks_for(m, m)
+    var chunk = host_predict_chunk(m, units)
+
+    def run(unit: Int) {imm chunk, imm m, imm rp, imm src, imm dst}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
+            dst[r] = src[rp[r]]
+
+    host_parallelize(run, units)
+
+
+def rows_where(t: F64P, n: Int, value: Float64) -> List[Int]:
+    """The rows i (ascending) with t[i] == value: a count per task, the offsets in task order, then each task writes
+    its own rows (a compaction; the result does not depend on the task count)."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+    var counts = List[Int](length=units, fill=0)
+    var cp = ptri(counts)
+
+    def count(unit: Int) {imm chunk, imm n, imm t, imm cp, imm value}:
+        var c = 0
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            if t[i] == value:
+                c += 1
+        cp[unit] = c
+
+    host_parallelize(count, units)
+    var starts = List[Int](length=units, fill=0)
+    var total = 0
+    for u in range(units):  # small-loop(one offset per task)
+        starts[u] = total
+        total += counts[u]
+    var rows = List[Int](length=total, fill=0)
+    var rp = ptri(rows)
+    var sp = ptri(starts)
+
+    def write(unit: Int) {imm chunk, imm n, imm t, imm sp, imm rp, imm value}:
+        var at = sp[unit]
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            if t[i] == value:
+                rp[at] = i
+                at += 1
+
+    host_parallelize(write, units)
+    _ = len(counts)
+    _ = len(starts)
+    return rows^
+
+
+def copy64(src: F64P, n: Int, dst: F64P):
+    """dst[i] = src[i], rows split across the host cores."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def run(unit: Int) {imm chunk, imm n, imm src, imm dst}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            dst[i] = src[i]
+
+    host_parallelize(run, units)
+
+
+def any_outside_open_unit(p: F64P, n: Int) -> Bool:
+    """Whether any of the n words is not strictly inside (0, 1), one flag per task."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+    var flags = List[Int](length=units, fill=0)
+    var fp = ptri(flags)
+
+    def scan(unit: Int) {imm chunk, imm n, imm p, imm fp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            if not (p[i] > 0.0 and p[i] < 1.0):
+                fp[unit] = 1
+                return
+
+    host_parallelize(scan, units)
+    var found = False
+    for u in range(units):  # small-loop(one flag per task)
+        if flags[u] != 0:
+            found = True
+    return found

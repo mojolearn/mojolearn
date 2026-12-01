@@ -1,0 +1,9 @@
+{
+ "_doc": [
+  "DECLARED (lane nf-causal, 2026-12-01): the causal family's lanes of tools/identity_lanes/causal.py test the",
+  "causal family only: each loads the host binding `_mojolearn_x_causal_host` (bindings/causal_*.mojo, causal/*.mojo,",
+  "which compiles the CPU LogisticRegression, LinearRegression and Ridge solvers in natively) through",
+  "python/mojolearn/_causal_door.py, and nothing of another family."
+ ],
+ "fn-causal-ipw": "causal"
+}

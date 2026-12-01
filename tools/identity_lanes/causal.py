@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+# THE CAUSAL FAMILY'S LANES (release family `causal`; lane nf-causal, 2026-12-01; RECORD OWED).
+#
+# tools/identity_break.py executes this file in the harness namespace in id order, BEFORE `functions`: nothing here
+# reads a `_functions_*` name at load time (the lane bodies call `_functions_d` and `_functions_resident` at run time,
+# when every fragment is loaded). Every lane loads the causal host binding `_mojolearn_x_causal_host` and nothing of
+# another family. The family runs on the host cores of every installation: every lane is one-sided, missing its GPU
+# side (`_one_sided`). Fixtures are light, seeded and generated from the hashed stream (`_hw`), rounded in float64,
+# built from IEEE adds, multiplies, divides and comparisons only, so every box gets the same input words.
+
+_CAUSAL_BATCH_NA = ("n/a:function (a causal estimate is a function of the whole sample it is given; a row subset "
+                    "is another estimate, so there is no row-wise batch proposition)")
+
+
+def _causal_fixture(n, d, tag):
+    """n rows of d covariates in thousandths on [-1, 1); a treatment whose probability rises with the first
+    covariate, 0.5 + 0.35 x0 / (1 + |x0|), drawn by comparison with a uniform; an outcome
+    0.5 x0 + 0.8 x1 + 1.5 T + 0.25 x0 T + noise, rounded to thousandths in float64."""
+    X = np.round(_hw((n, d), tag + ":x", -1.0, 1.0).astype(np.float64), 3)
+    u = _hw((n,), tag + ":u", 0.0, 1.0).astype(np.float64)
+    x0 = X[:, 0]
+    s = 0.5 + 0.35 * x0 / (1.0 + np.abs(x0))
+    t = (u < s).astype(np.float64)
+    noise = _hw((n,), tag + ":e", -0.5, 0.5).astype(np.float64)
+    y = np.round(0.5 * x0 + 0.8 * X[:, 1] + 1.5 * t + 0.25 * (x0 * t) + noise, 3)
+    return np.ascontiguousarray(X.astype(np.float32)), t, y
+
+
+@lane("fn-causal-ipw")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.LogisticRegressionPropensityModel, compute_propensity_score, trim_propensity, overlap_diagnostics
+    and IPWEstimator (lane nf-causal, 2026-12-01; RECORD OWED): 300 rows of 3 covariates of `_causal_fixture`; the
+    propensity fit and its scores on held-out rows; Crump and bounds trimming; the overlap diagnostics with the
+    standardized differences; the ATE (Hajek, Horvitz-Thompson with Crump trimming) and the ATT (stabilized, bounds
+    trimming, a C = 10 propensity model) and an estimate from given scores. Each part digests the estimate, standard
+    error, interval, p-value, scores, weights and kept rows."""
+    Xc, t, y = _causal_fixture(300, 3, "fn-causal-ipw")
+
+    def parts(e):
+        return _functions_d(float(e.effect_), float(e.stderr_), e.conf_int_, float(e.pvalue_), e.propensity_,
+                            e.weights_, e.kept_, int(e.n_kept_), e.trim_bounds_, int(e.n_iter_))
+
+    def prop():
+        model = ml.LogisticRegressionPropensityModel(C=10.0)
+        held = model.fit(Xc[:200], t[:200]).predict(Xc[200:])
+        p, fitted = ml.compute_propensity_score(Xc, t, X_pred=Xc[:50])
+        return _functions_d(model.coef_, float(model.intercept_), int(model.n_iter_), held, p, fitted.coef_)
+
+    def overlap():
+        p, _m = ml.compute_propensity_score(Xc, t)
+        r = ml.overlap_diagnostics(Xc, t, p)
+        keep, band = ml.trim_propensity(p, method="crump")
+        keep_b, band_b = ml.trim_propensity(p, method="bounds", bounds=(0.3, 0.7))
+        return _functions_d(r.propensity_min, r.propensity_max, r.propensity_mean, r.common_support,
+                            int(r.n_outside_support), r.effective_sample_size, r.smd_unweighted, r.smd_weighted,
+                            keep, band, keep_b, band_b)
+
+    given = np.round(np.clip(0.5 + 0.3 * Xc[:, 0].astype(np.float64), 0.05, 0.95), 3)
+    return _functions_resident(ml, "IPWEstimator", lambda p: dict(
+        prop=prop(),
+        overlap=overlap(),
+        ate_hajek=parts(ml.IPWEstimator().fit(Xc, t, y)),
+        ate_ht=parts(ml.IPWEstimator(weighting="horvitz_thompson", trim="crump").fit(Xc, t, y)),
+        att_stab=parts(ml.IPWEstimator(estimand="att", weighting="stabilized", trim=(0.05, 0.95),
+                                       propensity_model=ml.LogisticRegressionPropensityModel(C=10.0)).fit(Xc, t, y)),
+        given=parts(ml.IPWEstimator(estimand="att").fit(None, t, y, p=given))), form="scalar")
+
+
+_one_sided("fn-causal-ipw", missing="gpu",
+           reason="the propensity model, trimming, overlap diagnostics and IPW run on the host cores (float64 "
+                  "estimates around the CPU LogisticRegression fit); device='gpu' is refused by name")
+_batch_decl(_CAUSAL_BATCH_NA, "fn-causal-ipw")
