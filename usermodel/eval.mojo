@@ -33,7 +33,7 @@ from usermodel.arith import (
     ufold4, UM_TWO_OVER_SQRT_PI,
 )
 from usermodel.words import (
-    UH_SLOTS, UH_NINST, UH_NIN, UH_IN_SIZE, UH_IN_SLOT, UH_INST, UH_CONST, UH_OUT, UH_OUTN, UI_OP, UI_DST, UI_A,
+    UH_SLOTS, UH_NINST, UH_NIN, UH_IN_SIZE, UH_IN_SLOT, UH_INST, UH_CONST, UH_NCONST, UH_OUT, UH_OUTN, UI_OP, UI_DST, UI_A,
     UI_B, UI_R, UI_C, UI_K, UI_SAR, UI_SAC, UI_SBR, UI_SBC, UI_F, UI_WORDS, UO_ADD, UO_SUB, UO_MUL, UO_DIV, UO_POW,
     UO_MIN, UO_MAX, UO_POWF, UO_SCALE, UO_EXP, UO_LOG, UO_SQRT, UO_SIGMOID, UO_TANH, UO_SOFTPLUS, UO_ABS, UO_SIN,
     UO_COS, UO_RECIP, UO_RELU, UO_ERF, UO_COPY, UO_DETACH, UO_REDUCE, UO_MATMUL, um_is_binary, um_is_unary,
@@ -396,3 +396,9 @@ def um_value_grad(plan: UF32P, scr: UF32P, x: UF32P, g: UF32P) -> Float32:
             g[at + e] = adj[slot + e]
         at += n
     return v
+
+
+@always_inline
+def um_plan_words(plan: UF32P) -> Int:
+    """The plan's whole word count: header, instructions and constants (the words a device column uploads)."""
+    return um_header(plan, UH_CONST) + um_header(plan, UH_NCONST)

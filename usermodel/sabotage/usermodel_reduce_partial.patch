@@ -1,5 +1,5 @@
---- a/usermodel/eval.mojo	2026-12-01 14:35:20
-+++ b/usermodel/eval.mojo	2026-12-01 14:35:20
+--- a/usermodel/eval.mojo
++++ b/usermodel/eval.mojo
 @@ -161,6 +161,7 @@
  @always_inline
  def _reduce_one(a: UF32P, base: Int, stride: Int, k_count: Int) -> Float32:

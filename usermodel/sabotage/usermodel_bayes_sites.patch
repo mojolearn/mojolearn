@@ -1,5 +1,5 @@
---- a/bayes/usermodel_body.mojo	2026-12-01 14:35:21
-+++ b/bayes/usermodel_body.mojo	2026-12-01 14:35:21
+--- a/bayes/usermodel_body.mojo
++++ b/bayes/usermodel_body.mojo
 @@ -50,7 +50,8 @@
              addr = Int(s3)
          var dst = fp(addr)

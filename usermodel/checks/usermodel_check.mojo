@@ -10,6 +10,7 @@ families are). usermodel/REGISTRATION.md names where the integrator registers it
 from std.testing import TestSuite
 from usermodel.checks.usermodel_suite import run_checks as language_checks
 from bayes.checks.usermodel_checks import run_checks as bayes_user_checks
+from optimize.checks.usermodel_checks import run_checks as optimize_user_checks
 
 
 def test_usermodel_language() raises:
@@ -18,6 +19,10 @@ def test_usermodel_language() raises:
 
 def test_usermodel_bayes() raises:
     bayes_user_checks()
+
+
+def test_usermodel_optimize() raises:
+    optimize_user_checks()
 
 
 def main() raises:

@@ -1,5 +1,5 @@
---- a/usermodel/lower.mojo	2026-12-01 14:35:21
-+++ b/usermodel/lower.mojo	2026-12-01 14:35:21
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
 @@ -383,7 +383,8 @@
              _need(sa.rank == 2 and sb.rank == 2 and sa.cols == sb.rows, what, node,
                    "matmul takes two matrices (R, K) and (K, C)")

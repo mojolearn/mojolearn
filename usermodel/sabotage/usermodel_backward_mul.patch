@@ -1,5 +1,5 @@
---- a/usermodel/eval.mojo	2026-12-01 14:35:21
-+++ b/usermodel/eval.mojo	2026-12-01 14:35:21
+--- a/usermodel/eval.mojo
++++ b/usermodel/eval.mojo
 @@ -291,8 +291,9 @@
                          ga = dy
                          gb = -dy

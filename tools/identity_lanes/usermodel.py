@@ -75,4 +75,36 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(dict(gauss=_um_parts(g), logit=_um_parts(h)))
 
 
-_batch_decl(_um_BATCH_NA, "usermodel-bayes")
+# sum((x - c)^2) + 0.1 sum(sin(x)) over x (2,), with c (2,) its parameter
+_UM_BOWL_INTS = [1, 1, 1, 2, 1, 1, 2, 7,
+                 3, 2, 0, -1, 0, 0,           # node 0 (ref 1): x - c
+                 4, 2, 1, 1, 0, 0,            # node 1 (ref 2): squared
+                 15, 1, 2, 1, -1, 0,          # node 2 (ref 3): their sum
+                 61, 1, 0, 0, 0,              # node 3 (ref 4): sin(x)
+                 15, 1, 4, 1, -1, 0,          # node 4 (ref 5): its sum
+                 12, 1, 5, 0, 1,              # node 5 (ref 6): times 0.1
+                 2, 2, 3, 6, 0, 0,            # node 6 (ref 7): the objective
+                 1, 7, 2, 1, 1]
+
+
+def _um_opt_parts(ml):
+    op = ml.optimize
+    d = _functions_d
+    bowl = op.UserObjective(_um_record(_UM_BOWL_INTS, [0.1], [1.0, -2.0]))
+    starts = _hw((3, 2), "usermodel-optimize:x0", -1.5, 1.5)
+    return dict(
+        lbfgs=d(*_optimize_min_info(op.minimize(bowl, starts, options={"maxiter": 100}), True)),
+        nelder_mead=d(*_optimize_min_info(op.minimize(bowl, starts[0], method="Nelder-Mead",
+                                                      options={"maxiter": 120}), False)),
+    )
+
+
+@lane("usermodel-optimize")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.optimize.minimize over a UserObjective (RECORD OWED): the user bowl sum((x - c)^2) + 0.1 sum(sin x)
+    with L-BFGS-B from three starts at once (the gradient from the program's reverse sweep) and with Nelder-Mead
+    from one start; each part digests x, fun, status, nit, nfev (and jac for L-BFGS-B)."""
+    return _functions_resident(ml, "minimize", lambda put: _um_opt_parts(ml), form="scalar")
+
+
+_batch_decl(_um_BATCH_NA, "usermodel-bayes", "usermodel-optimize")
