@@ -38,6 +38,8 @@ from ._optional_numpy import require_numpy
 _numpy = require_numpy("_x_sequence_moe")  # glue: preserve the optional dependency at import
 from . import _x_sequence_device as _sequence_device  # glue: connect native device storage before MoE
 from ._training_impl import _OPT_NATIVE as _SEQ_NATIVE, _OPT_CONTEXT as _SEQ_CONTEXT
+from ._mode import CheckMixin as _CheckMixin
+from . import _digest_fields, _digest_rows_neural  # noqa: F401 - MoEBlock's digest rows (lane covn-digest)
 
 
 # Weights stay on the device (lane gap-neural-overhead2): the forward reads device copies made
@@ -200,6 +202,20 @@ class MoEBlock:
         """
         return _SEQ_NATIVE("seqmoe_backward", self, (x, dy), None, _SEQ_CONTEXT)
 
+    # `digest_` and `training_digest_`: the one mechanism's own property objects (python/mojolearn/_mode.py
+    # `CheckMixin`, as _forest_host.py takes them), one native call each (bindings/fitted_digest_door.mojo). Not the
+    # CheckMixin base: the block has no `check` answer method, and its class rows (`seqmoe_layout`) stay as they were.
+    # Hashed: the three weight arrays and the dimension and routing words (python/mojolearn/_digest_rows_neural.py);
+    # the block is fitted from construction (bindings/sequence_moe_native_door.mojo `_initialize` sets
+    # `_mojolearn_fitted`). Not hashed: the routing of the last forward, the gradients of the last backward and the
+    # device copies (lane covn-digest, 2026-12-01).
+    digest_ = _CheckMixin.__dict__["digest_"]
+    training_digest_ = _CheckMixin.__dict__["training_digest_"]
+
+
+# glue: MoEBlock's rows of the digest tables, once at class definition (`_digest_fields.declare`, the call the
+# CheckMixin base makes for its subclasses)
+_digest_fields.declare(MoEBlock)
 
 # glue: connect the class storage layout and native OS entropy entry once.
 _moe_mro = MoEBlock.__mro__

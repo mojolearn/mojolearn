@@ -4,7 +4,10 @@ which holds the mechanism and says what each table means): the MLPs, the
 recurrent models and Sequential. Entered once, at the import of the first of
 `_x_sequence_mlp`, `_x_sequence_rnn`, `_x_sequence_model`; moved verbatim from
 `_digest_fields.py` (lane py-tables-1, 2026-11-28). The MLPs' validation row
-(`_sk_validate`: the X finiteness scan runs there) is entered here too."""
+(`_sk_validate`: the X finiteness scan runs there) is entered here too.
+Lane covn-digest (2026-12-01) added the standalone layers (LayerNorm, MoEBlock,
+the CNN layers: also imported by `_x_sequence_norm`, `_x_sequence_moe`,
+`_cnn_layers`) and the byte language models' own walk."""
 from . import _digest_fields, _sk_validate
 
 EXTRA_BY_NAME = {
@@ -29,6 +32,45 @@ PARAMS_BY_NAME = {
     "_RecurrentBase": ("hidden_size", "num_layers", "output", "bidirectional"),
     "RNNClassifier": ("hidden_size", "num_layers", "nonlinearity", "output", "bidirectional"),
     "RNNRegressor": ("hidden_size", "num_layers", "nonlinearity", "output", "bidirectional"),
+    # lane covn-digest (2026-12-01): the standalone layers. Built, not fitted: their answers are decided by the
+    # weights and the architecture words the weights' shapes do not carry (stored under these instance field names).
+    # LayerNorm (bindings/sequence_layers_native_door.mojo `seqln_initialize`): the weight and bias (None without
+    # elementwise_affine / bias, then left out), the trailing shape and eps. Not hashed: `weight_grad`, `bias_grad`
+    # (the last backward's gradients), `_x`, `_stats` (the last forward's input and kept statistics).
+    "LayerNorm": ("weight", "bias", "normalized_shape", "eps"),
+    # MoEBlock (bindings/sequence_moe_native_door.mojo `_initialize`, `_load`): the router and the experts' weights,
+    # the dimensions D (hidden), F (intermediate), E (experts), k (top_k) and the top-k renormalization. Not hashed:
+    # `_routing` (the last forward's routing), `_wdev` / `_wver` (the device copies and their version word).
+    "MoEBlock": ("router", "gate_up_proj", "down_proj", "D", "F", "E", "k", "norm_topk_prob"),
+    # The CNN layers (python/mojolearn/_cnn_layers.py; bindings/xcnn_conv_native_door.mojo, xcnn_bn_native_door.mojo,
+    # xcnn_pool_native_door.mojo). Their learned arrays are public fields (`weight_`, `bias_`, `running_mean_`,
+    # `running_var_`, hashed by rule 3); these are the words the arrays' shapes do not carry. Also entered for a layer
+    # inside a layered model (BasicBlock's `conv1`, CNNClassifier's `layers_`: bindings/fitted_digest_door.mojo).
+    # Not listed: `random_state` (Conv2d, BasicBlock: it only draws the initial weights, which are hashed), BatchNorm's
+    # `momentum` (it steers the running statistics' update, which are hashed), and `numeric_mode` / `device`.
+    "Conv2d": ("in_channels", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias",
+               "padding_mode", "input_shape"),
+    # MaxPool2d, AvgPool2d, MaxPool1d, AvgPool1d (the class name tells max from average and 1-D from 2-D)
+    "_Pool2d": ("kernel_size", "stride", "padding", "dilation", "ceil_mode", "count_include_pad", "divisor_override",
+                "input_shape"),
+    # BatchNorm2d and BatchNorm1d: `training` decides whether the batch's or the running statistics normalize
+    "BatchNorm2d": ("eps", "affine", "track_running_stats", "training", "input_shape"),
+    # the mask is drawn from `random_state` and the call count (`calls_`, its training_digest_ below)
+    "Dropout2d": ("p", "random_state", "training", "input_shape"),
+    # AdaptiveAvgPool2d, AdaptiveMaxPool2d
+    "_AdaptivePool": ("output_size", "input_shape"),
+    # BasicBlock: its sublayers (each entered as a layer: its weights, statistics and words) and its mode
+    "BasicBlock": ("conv1", "bn1", "conv2", "bn2", "downsample", "training", "input_shape"),
+}
+
+#: lane covn-digest (2026-12-01): the public names a layer writes on a call that are not what it answers with.
+#: MoEBlock's backward stores the weight gradients under public names (`router_grad_`, `gate_up_proj_grad_`,
+#: `down_proj_grad_`): hashed, `digest_` would move across a backward that changes no weight.
+CALL_RECORDS_BY_NAME = {
+    "MoEBlock": ("router_grad_", "gate_up_proj_grad_", "down_proj_grad_"),
+    # Dropout2d's forward counter (bindings/xcnn_pool_native_door.mojo): a counter, so it is in training_digest_
+    # (TRAINING_EXTRA_BY_NAME), never in digest_.
+    "Dropout2d": ("calls_",),
 }
 
 #: (The six recurrent estimators' rows below.) The recurrent estimators' private training state (bindings/xseq_neural_native_door.mojo): the optimizer's three
@@ -49,8 +91,20 @@ TRAINING_EXTRA_BY_NAME = {
     "GRUClassifier": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
     "RNNRegressor": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
     "RNNClassifier": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
+    # lane covn-digest (2026-12-01): the forward count Dropout2d's next mask continues from
+    "Dropout2d": ("calls_",),
+}
+
+#: lane covn-digest (2026-12-01): the byte language models, whose state is in a native owner the shared walk cannot
+#: read (bindings/byte_lm_trainer_native_door.mojo `_trainer_digest`, `byte_lm_model_digest`).
+OWN_WALK_BY_NAME = {
+    "SmallByteLanguageModelTrainer": "`parameters` (float32) and `shape` (the nine model dimensions and the "
+                                     "chunked-head word); training_digest_: `completed_steps`, `m`, `v`",
+    "LanguageModelInference": "the trainer's digest_ walk over its float32 parameters and shape (one digest for a "
+                              "trained model and its CPU inference)",
 }
 
 _digest_fields.rows(EXTRA_BY_NAME=EXTRA_BY_NAME, PARAMS_BY_NAME=PARAMS_BY_NAME,
-                    TRAINING_EXTRA_BY_NAME=TRAINING_EXTRA_BY_NAME)
+                    TRAINING_EXTRA_BY_NAME=TRAINING_EXTRA_BY_NAME, CALL_RECORDS_BY_NAME=CALL_RECORDS_BY_NAME,
+                    OWN_WALK_BY_NAME=OWN_WALK_BY_NAME)
 _sk_validate.rows(scans_x_here=("MLPClassifier", "MLPRegressor"))

@@ -337,6 +337,51 @@ class SmallByteLanguageModelTrainer:
         """A copy of the current flat float32 parameters."""
         return _LM_TRAINER(self, "parameters", (), _LM_TRAINER_CONTEXT)
 
+    # lane covn-digest (2026-12-01): the trainer's state lives in its native owner (on the device during a resident
+    # session), which the shared digest walk cannot read, so the two digests are its own native walk
+    # (bindings/byte_lm_trainer_native_door.mojo `_trainer_digest`; python/mojolearn/_digest_rows_neural.py
+    # OWN_WALK_BY_NAME), one call each, hashed by the shared format.
+    @property
+    def digest_(self):
+        """The hash of this model, as one lower-case hex string.
+
+        In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA
+        and AMD GPUs, and the CPU binaries are held to the same bits. So the
+        same parameters trained on the same ids give the same `digest_` on any
+        of those machines and with ``device="cpu"``, within one Mojolearn
+        version. It covers what decides the answers of `evaluate`, `logits`
+        and `next_bytes`: the parameters and the model dimensions. A
+        :class:`~mojolearn.LanguageModelInference` built from the same
+        parameters has the same `digest_`. It leaves out the optimizer state
+        and the step count (see `training_digest_`). It is computed each time
+        it is read, from the model as it is at that moment; reading it does
+        not change the model.
+
+        Raises
+        ------
+        AttributeError
+            If the trainer runs in `fast` mode, which promises no identical
+            bits.
+        """
+        return _LM_TRAINER(self, "digest", (), _LM_TRAINER_CONTEXT)
+
+    @property
+    def training_digest_(self):
+        """The hash of how this model was trained, as one lower-case hex
+        string, separate from `digest_`.
+
+        It covers the optimizer moments and the completed step count, the
+        state the next `train_step` continues from. Two trainers that start
+        from the same parameters and take the same steps have the same
+        `training_digest_` on every machine, within one Mojolearn version.
+
+        Raises
+        ------
+        AttributeError
+            If the trainer runs in `fast` mode.
+        """
+        return _LM_TRAINER(self, "training_digest", (), _LM_TRAINER_CONTEXT)
+
     def state_dict(self):
         """The complete training state; same as :meth:`export_state`."""
         return _LM_TRAINER(self, "export_state", (), _LM_TRAINER_CONTEXT)

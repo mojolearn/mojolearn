@@ -482,6 +482,48 @@ def _generic_more_recipes(Xp, ycp, yrp):
         "LeavePGroupsOut": lambda: {"params": {"n_groups": 2}},
         "PredefinedSplit": lambda: {"params": {"test_fold": np.arange(rows, dtype=np.int64) % 4 - 1}},
     })
+    # THE STANDALONE LAYERS (lane covn-digest, 2026-12-01). LayerNorm, MoEBlock and the CNN layers gained `digest_`
+    # (python/mojolearn/_digest_rows_neural.py); every one but Dropout2d and the adaptive pools requires a size, so
+    # without a recipe the generic lanes read "n/a: its constructor requires ..." and no lane read the new digests.
+    # Each is built at the smallest size from the fixture's own rows (a (16, 1, 4, 4) image stack, a (8, 2, 16) signal
+    # stack, the 64 x 4 rows themselves) and answers with `forward`; the layers whose forward updates their state in
+    # training mode (the batch norms, Dropout2d, BasicBlock) run one training forward and then `eval`, so the answer
+    # the digest must not move across is read-only. LanguageModelInference is the CPU inference of the trainer's
+    # parameters (`_byte_lm_params`, the trainer recipe's), answered with `loss_bits` on one token window.
+    # Bits change on every column together (RECORD OWED): generic-params-, generic-attrs-, generic-pickle-,
+    # generic-digest-sequence and -other.
+    def images():
+        return np.ascontiguousarray(fresh(Xp).reshape(16, 1, 4, 4))
+
+    def signals():
+        return np.ascontiguousarray(fresh(Xp).reshape(8, 2, 16))
+
+    def layer(params, x, train_first=False):
+        use = [("forward", (x,), {}), ("eval", (), {})] if train_first else []
+        return lambda: {"params": params, "use": use, "answer": ("forward", x)}
+
+    def inference(ml, ctor):
+        cfg = ml.LanguageModelConfig(**LM_CONFIG_SHAPES[0])
+        return ctor(_byte_lm_params(cfg)[1], shape=cfg)
+
+    table.update({
+        "LayerNorm": lambda: layer({"normalized_shape": Xp.shape[1]}, fresh(Xp))(),
+        "MoEBlock": lambda: layer({"hidden_size": Xp.shape[1], "intermediate_size": 8, "num_experts": 4, "top_k": 2,
+                                   "random_state": 0}, fresh(Xp))(),
+        "Conv2d": lambda: layer({"in_channels": 1, "out_channels": 2, "kernel_size": 2, "random_state": 0},
+                                images())(),
+        "MaxPool2d": lambda: layer({"kernel_size": 2}, images())(),
+        "AvgPool2d": lambda: layer({"kernel_size": 2}, images())(),
+        "MaxPool1d": lambda: layer({"kernel_size": 2}, signals())(),
+        "AvgPool1d": lambda: layer({"kernel_size": 2}, signals())(),
+        "AdaptiveAvgPool2d": lambda: layer({"output_size": 3}, images())(),
+        "AdaptiveMaxPool2d": lambda: layer({"output_size": 3}, images())(),
+        "BatchNorm2d": lambda: layer({"num_features": 1}, images(), train_first=True)(),
+        "BatchNorm1d": lambda: layer({"num_features": Xp.shape[1]}, fresh(Xp), train_first=True)(),
+        "Dropout2d": lambda: layer({"p": 0.5, "random_state": 0}, images(), train_first=True)(),
+        "BasicBlock": lambda: layer({"inplanes": 1, "planes": 2, "random_state": 0}, images(), train_first=True)(),
+        "LanguageModelInference": lambda: {"make": inference, "use": [], "answer": ("loss_bits", lm_ids(32, 1)[0])},
+    })
     # `_generic_run` looks a recipe up by the class's own `__name__`, and `mojolearn.LanguageModelTrainer` is
     # `SmallByteLanguageModelTrainer` (python/mojolearn/language_model.py: `LanguageModelTrainer =
     # SmallByteLanguageModelTrainer`), so the recipe above never applied: generic-attrs-other and generic-pickle-other

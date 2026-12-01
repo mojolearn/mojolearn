@@ -470,6 +470,14 @@ def sequence_layer_norm(operation: Int, owner: PythonObject, values: PythonObjec
         py_setitem(fields, nk[].k__host_b, bound)
         for name in ["weight_grad", "bias_grad", "_x", "_stats"]:  # driver-loop: over initial native state fields
             py_setitem(fields, name, PythonObject(None))
+        # Built, not fitted: the weight and bias are the layer's whole state,
+        # so it is fitted from construction (the `is_fitted` rule,
+        # bindings/mode_metadata_native_door.mojo `_fitted`), as the neural
+        # blocks are (neural_block_public_door.mojo). LayerNorm has no public
+        # fitted field, so without the flag `digest_` refused on every layer
+        # (lane covn-digest, 2026-12-01; rows in
+        # python/mojolearn/_digest_rows_neural.py).
+        py_setitem(fields, "_mojolearn_fitted", PythonObject(True))
         return PythonObject(None)
     if operation == OPTIMIZER_OPN_SEQLN_DEVICE_IO:
         var entries = _ln_device_entries(fields, context)
