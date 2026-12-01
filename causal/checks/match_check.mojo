@@ -15,7 +15,7 @@ Scores [1/4, 1/2, 3/4, 5/8, 1/2, 1/2, 1], treatment [0, 1, 0, 1, 0, 0, 1] (every
 from std.math import sqrt
 from checks.native_tests.testsuite_cases import require
 from causal.common import F64P, ptr64
-from causal.matching import match, score_std
+from causal.matching import nn_match, score_std
 
 
 def _l(a: Int, b: Int, c: Int) -> List[Int]:
@@ -46,18 +46,18 @@ def test_matching_hand_values() raises:
     var s: List[Float64] = [0.25, 0.5, 0.75, 0.625, 0.5, 0.5, 1.0]
     var t: List[Float64] = [0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0]
     var y: List[Float64] = [0.0, 3.0, 1.0, 4.0, 2.0, 2.0, 5.0]
-    var r = match(ptr64(s), ptr64(t), 7, 0.0, False, True, 1, False, UInt64(0), ptr64(y), True, 0.05)
+    var r = nn_match(ptr64(s), ptr64(t), 7, 0.0, False, True, 1, False, UInt64(0), ptr64(y), True, 0.05)
     require(_same(r.treated, _l(1, 3, 6)) and _same(r.control, _l(4, 2, 2)), "with replacement")
     require(abs(r.att.estimate - 8.0 / 3.0) <= 1e-15 and abs(r.att.stderr - sqrt(7.0) / 3.0) <= 1e-14, "ATT")
-    var g = match(ptr64(s), ptr64(t), 7, 0.0, False, False, 1, False, UInt64(0), ptr64(y), False, 0.05)
+    var g = nn_match(ptr64(s), ptr64(t), 7, 0.0, False, False, 1, False, UInt64(0), ptr64(y), False, 0.05)
     require(_same(g.treated, _l(1, 3, 6)) and _same(g.control, _l(4, 2, 5)), "without replacement")
     var sd = score_std(ptr64(s), 7)
-    var c = match(ptr64(s), ptr64(t), 7, 0.2 / sd, True, True, 1, False, UInt64(0), ptr64(y), False, 0.05)
+    var c = nn_match(ptr64(s), ptr64(t), 7, 0.2 / sd, True, True, 1, False, UInt64(0), ptr64(y), False, 0.05)
     require(c.n_matched == 2 and _same(c.control, _l2(4, 2)), "the caliper leaves row 6 unmatched")
-    var k = match(ptr64(s), ptr64(t), 7, 0.0, False, True, 2, False, UInt64(0), ptr64(y), False, 0.05)
+    var k = nn_match(ptr64(s), ptr64(t), 7, 0.0, False, True, 2, False, UInt64(0), ptr64(y), False, 0.05)
     require(_same(k.treated, _l6(1, 1, 3, 3, 6, 6)) and _same(k.control, _l6(4, 5, 2, 4, 2, 4)), "ratio 2")
-    var a = match(ptr64(s), ptr64(t), 7, 0.0, False, True, 1, True, UInt64(11), ptr64(y), False, 0.05)
-    var b = match(ptr64(s), ptr64(t), 7, 0.0, False, True, 1, True, UInt64(11), ptr64(y), False, 0.05)
+    var a = nn_match(ptr64(s), ptr64(t), 7, 0.0, False, True, 1, True, UInt64(11), ptr64(y), False, 0.05)
+    var b = nn_match(ptr64(s), ptr64(t), 7, 0.0, False, True, 1, True, UInt64(11), ptr64(y), False, 0.05)
     require(_same(a.treated, b.treated.copy()) and _same(a.control, b.control.copy()), "the same seed, the same pairs")
     for i in range(len(a.treated)):  # small-loop(fixture pairs)
         var row = a.treated[i]

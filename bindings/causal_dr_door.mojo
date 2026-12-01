@@ -111,12 +111,15 @@ def causal_dr_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
     with GILReleased(Python()):
         try:
             var both = List[Float32](length=n * dn if (has_x and has_w) else 0, fill=0.0)
-            var xn = xp if has_x else wp
+            folds = crossfit_folds(tp, n, k, seed)
+            # one call per input choice, never a pointer ternary (AGENTS.md part 6 trap)
             if has_x and has_w:
                 hstack_f32(xp, dx, wp, dw, n, ptr32(both))
-                xn = ptr32(both)
-            folds = crossfit_folds(tp, n, k, seed)
-            res = dr_fit(xn, dn, yp, tp, n, folds, k, logit, reg, mp, xp, dx, 0.05)
+                res = dr_fit(ptr32(both), dn, yp, tp, n, folds, k, logit, reg, mp, xp, dx, 0.05)
+            elif has_x:
+                res = dr_fit(xp, dn, yp, tp, n, folds, k, logit, reg, mp, xp, dx, 0.05)
+            else:
+                res = dr_fit(wp, dn, yp, tp, n, folds, k, logit, reg, mp, xp, dx, 0.05)
             _ = len(both)
         except error:
             failure = String(error)

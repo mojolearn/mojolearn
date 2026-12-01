@@ -16,7 +16,7 @@ from bindings.causal_unpack import (
     CVec, vec64, vec64_n, treatment64, i64_out, causal_device, as_float, as_int, as_bool,
 )
 from causal.common import F64P, to_i64
-from causal.matching import MatchResult, match
+from causal.matching import MatchResult, nn_match
 
 
 def causal_match(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -66,7 +66,7 @@ def causal_match(args: PythonObject, context: PythonObject) raises -> PythonObje
     var tw = List[Int64]()
     var cw = List[Int64]()
     with GILReleased(Python()):
-        res = match(sp, tp, n, caliper, has_caliper, replace, ratio, shuffle, seed, yp, has_y, 0.05)
+        res = nn_match(sp, tp, n, caliper, has_caliper, replace, ratio, shuffle, seed, yp, has_y, 0.05)
         tw = to_i64(res.treated)
         cw = to_i64(res.control)
     _ = score.address

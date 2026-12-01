@@ -115,7 +115,10 @@ def _nuisance_unit(which: Int, f: Int, x: F32P, d: Int, y: F64P, t: F64P, n: Int
         var yt = _y32(y, train)
         linear_fit(ptr32(xt), ptr32(yt), m, d, reg, ptr32(coef))
         linear_predict(ptr32(xq), ptr32(coef), q, d, ptr64(pred))
-        _scatter(ptr64(pred), test, mu0 if which == 1 else mu1)
+        if which == 1:  # two calls, never a pointer ternary (AGENTS.md part 6 trap)
+            _scatter(ptr64(pred), test, mu0)
+        else:
+            _scatter(ptr64(pred), test, mu1)
         _ = len(yt)
     _ = len(xt)
     _ = len(xq)

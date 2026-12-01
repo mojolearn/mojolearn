@@ -170,8 +170,8 @@ def score_std(score: F64P, n: Int) -> Float64:
     return sd
 
 
-def match(score: F64P, t: F64P, n: Int, caliper_sd: Float64, has_caliper: Bool, replace: Bool, ratio: Int,
-          shuffle: Bool, seed: UInt64, y: F64P, has_y: Bool, alpha: Float64) -> MatchResult:
+def nn_match(score: F64P, t: F64P, n: Int, caliper_sd: Float64, has_caliper: Bool, replace: Bool, ratio: Int,
+             shuffle: Bool, seed: UInt64, y: F64P, has_y: Bool, alpha: Float64) -> MatchResult:
     """The matching of the module docstring."""
     var res = MatchResult()
     var caliper = inf[DType.float64]()
@@ -314,6 +314,9 @@ def match(score: F64P, t: F64P, n: Int, caliper_sd: Float64, has_caliper: Bool, 
         else:
             res.att = inference(nan_word(), nan_word(), alpha)
     _ = len(cs)
+    _ = len(ctrl)  # ctp and trp read them in prepare above
+    _ = len(trt)
+    _ = len(yt_eff)  # yep and ep read it in emit and dev above
     _ = len(order)
     _ = len(perm)
     _ = len(s)
