@@ -106,11 +106,10 @@ def wavelet_order(name: String) -> Int:
         return 2
     if name == "sym3":
         return 3
+    for k in range(2, 9):  # driver-loop: db2 .. db8
+        if name == "db" + String(k):
+            return k
     if name.startswith("db"):
-        var rest = String(name[2:])
-        for k in range(2, 9):
-            if rest == String(k):
-                return k
         return 0
     if (name.startswith("sym") or name.startswith("coif") or name.startswith("bior") or name.startswith("rbio")
             or name == "dmey"):
