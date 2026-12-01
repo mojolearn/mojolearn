@@ -599,121 +599,15 @@ def _omega_grads[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, minv:
         y_out[base + p] = g
 
 
-def nlme_subject_objective[K: Int, //, LAPLACE: Bool = False](
-    s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, scratch: NF, eta_in: NF, eta_out: NF, y_out: NF,
-    want_grad: Bool, ar: NlmeArena,
-):
-    """OFV_i into y_out[0] (its compensated low part into y_out[OUT_LO]) and
-    dOFV_i/dphi into y_out[1 .. 1 + P) (when `want_grad`), eta-hat into
-    eta_out[0 .. q). A subject whose parameters or objective are not finite
-    writes NaN: the outer line search rejects the point. `ar`: the thread's
-    workspace (nlme/jet.mojo `NlmeArena`; lane nlme-gpu-frame-1).
-
-    `LAPLACE` (lane nlme-2) is the Laplace variant, run for METHOD_LAPLACE
-    only (the backends pick it once per evaluation; its own device kernel):
-    OFV_i = l(eta-hat) + log|OMEGA| + log|H/2| with H the exact Hessian of l in
-    eta (V at f(eta): NONMEM's LAPLACIAN INTERACTION). Its outer gradient adds
-    d log|H/2| / dp = tr(H^-1 dH/dp) (`_laplace_trace`, third derivatives of the
-    predictions) and the implicit term through eta-hat, as FOCEI does with M.
-    A subject whose H is not positive definite at eta-hat has no Laplace
-    objective there: it writes NaN (the line search rejects the point)."""
-    comptime ZW = K + MC + MQ
-    comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
-    comptime FEZ = W_FZ + ZW
-    comptime F0Z = FEZ + MQ * ZW
-    var par = subject_params(s, phi, cov)
-    for p in range(OUT_STRIDE):
-        y_out[p] = Float32(0.0)
-    if not par.ok:
-        y_out[0] = nan32()
-        return
-    comptime if not LAPLACE:
-        if s.method == METHOD_FO:
-            _subject_fo(s, par, rf, ri, r0, r1, scratch, eta_out, y_out, want_grad, ar)
-            return
-    var interaction: Bool
-    comptime if LAPLACE:
-        interaction = True
-    else:
-        interaction = s.method == METHOD_FOCEI
-    if not interaction:
-        if not _f0_pass(s, par, rf, ri, r0, r1, scratch, ar):
-            y_out[0] = nan32()
-            return
-    var eta0 = Vec8(0.0)
-    for a in range(s.q):
-        eta0[a] = eta_in[a]
-    var eta = inner_search(s, par, eta0, rf, ri, r0, r1, scratch, interaction, ar)
-    for a in range(s.q):
-        eta_out[a] = eta[a]
-    # ---- final pass at eta-hat: second-order jets, scratch, l, dl/deta, M, H, direct z / sigma terms
-    var ind = individual(s, par, eta, ar, 0)
-    if not ind.ok:
-        y_out[0] = nan32()
-        return
-    var dose = subject_dose[True](s, ind, ar, 0, rf, ri, r0, r1)
-    var fj = dose.jet()
-    # l in a compensated sum (lane nlme-2): the subject's OFV to float32^2
-    var l = CSum(Float32(0.0), Float32(0.0))
-    var le = Vec8(0.0)
-    var m = mat5_zero()
-    var h = mat5_zero()
-    var dz = Array[Float32, K + MC](fill=Float32(0.0))
-    var ds = SIMD[DType.float32, 2](0.0)
-    for r in range(r0, r1):
-        var obs = _is_obs(ri, r)
-        dose.record(rf, ri, r, obs, fj)
-        if not obs:
-            continue
-        _store_projection(s, ind, fj, scratch, r)
-        var base = r * WS
-        var f0 = scratch[base + W_F0] if not interaction else fj.v
-        var t = obs_terms(s, par, fj.v, f0, rf[r * RF_STRIDE + RF_DV], interaction)
-        l = cadd(l, t.lj)
-        for i in range(s.q):
-            var gi = scratch[base + W_FZ + s.zf + i]
-            le[i] = ad(le[i], ml(t.a, gi))
-            for j in range(s.q):
-                var gj = scratch[base + W_FZ + s.zf + j]
-                comptime if not LAPLACE:
-                    m[i * MQ + j] = ad(m[i * MQ + j], ml(t.w, ml(gi, gj)))
-                var hij = ad(ml(t.b, ml(gi, gj)), ml(t.a, scratch[base + FEZ + i * ZW + s.zf + j]))
-                h[i * MQ + j] = ad(h[i * MQ + j], hij)
-        if want_grad:
-            for z in range(s.zf):
-                var lz = ml(t.a, scratch[base + W_FZ + z])
-                if not interaction:
-                    var v0z = ml(t.vf, scratch[base + F0Z + z])
-                    lz = ad(lz, ml(t.cl, v0z))
-                dz[z] = ad(dz[z], lz)
-            for sgi in range(s.nsig):
-                var st = _sig_terms(s, par, t, sgi, interaction)
-                ds[sgi] = ad(ds[sgi], st[0])
-    var lam_eta = matvec5(par.lam, s.q, eta)
-    l = cadd(l, dot5(eta, lam_eta, s.q))
-    for i in range(s.q):
-        le[i] = ad(le[i], ml(Float32(2.0), lam_eta[i]))
-        for j in range(s.q):
-            comptime if not LAPLACE:
-                m[i * MQ + j] = ad(m[i * MQ + j], par.lam[i * MQ + j])
-            h[i * MQ + j] = ad(h[i * MQ + j], ml(Float32(2.0), par.lam[i * MQ + j]))
-    # lm: M (FOCE, FOCEI) or H/2 (Laplace), whose log-determinant enters the OFV
-    var lm: Mat5
-    comptime if LAPLACE:
-        lm = mat5_zero()
-        for i in range(s.q):
-            for j in range(s.q):
-                lm[i * MQ + j] = ml(Float32(0.5), h[i * MQ + j])
-    else:
-        lm = m.copy()
-    if not chol5(lm, s.q):
-        y_out[0] = nan32()
-        return
-    var tot = cadd(cadd(l, par.logdet_om), chol_logdet(lm, s.q))
-    y_out[0] = tot.hi
-    y_out[OUT_LO] = tot.lo
-    if not want_grad:
-        return
+@always_inline
+def _objective_tail[K: Int, //, LAPLACE: Bool](s: Spec[K], par: SubjectParams[K], ind: Indiv[K], eta: Vec8, le: Vec8,
+                                               h: Mat5, lm: Mat5, dz: Array[Float32, K + MC],
+                                               ds: SIMD[DType.float32, 2], interaction: Bool, rf: NF, ri: NI,
+                                               r0: Int, r1: Int, scratch: NF, y_out: NF, ar: NlmeArena):
+    """The objective's gradient part, after its value is written (`nlme_subject_objective_part`; moved out of the
+    objective unchanged, lane nlme-fable-1): the trace terms, the implicit direction through eta-hat and the
+    gradient words. `lm`: the Cholesky factor of M (FOCE, FOCEI) or of H/2 (Laplace); `h`: H (read by FOCE / FOCEI
+    only); `le`, `dz`, `ds`: the final pass's dl/deta and direct z / sigma terms."""
     var minv = chol_inverse(lm, s.q)
     var u = Vec8(0.0)
     var tz = Array[Float32, K + MC](fill=Float32(0.0))
@@ -748,6 +642,198 @@ def nlme_subject_objective[K: Int, //, LAPLACE: Bool = False](
                 for a in range(s.q):
                     v[a] = ml(Float32(0.5), v[a])
     _implicit_and_out(s, par, eta, rf, ri, r0, r1, scratch, interaction, minv, v, dz, ds, tz, ts, y_out)
+
+
+#: `nlme_subject_objective_part`'s PART: the whole objective; its value part only (the state the gradient part
+#: needs goes to `carry`); its gradient part only (from `carry`). Lane nlme-fable-1.
+comptime OBJ_PART_WHOLE = 0
+comptime OBJ_PART_HEAD = 1
+comptime OBJ_PART_TAIL = 2
+#: words of one subject's carry between the two parts: [0] 1.0 when the gradient part is to run, [1 .. 9) dl/deta,
+#: [9 .. 34) the Cholesky factor of H/2, [34 .. 34 + K + MC) the direct z terms, [50], [51] the direct sigma terms
+comptime NLME_CARRY = 64
+comptime _CY_LE = 1
+comptime _CY_LM = 9
+comptime _CY_DZ = 34
+comptime _CY_DS = 50
+
+
+def nlme_subject_objective[K: Int, //, LAPLACE: Bool = False](
+    s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, scratch: NF, eta_in: NF, eta_out: NF, y_out: NF,
+    want_grad: Bool, ar: NlmeArena,
+):
+    """OFV_i into y_out[0] (its compensated low part into y_out[OUT_LO]) and
+    dOFV_i/dphi into y_out[1 .. 1 + P) (when `want_grad`), eta-hat into
+    eta_out[0 .. q). A subject whose parameters or objective are not finite
+    writes NaN: the outer line search rejects the point. `ar`: the thread's
+    workspace (nlme/jet.mojo `NlmeArena`; lane nlme-gpu-frame-1).
+
+    `LAPLACE` (lane nlme-2) is the Laplace variant, run for METHOD_LAPLACE
+    only (the backends pick it once per evaluation; its own device kernel):
+    OFV_i = l(eta-hat) + log|OMEGA| + log|H/2| with H the exact Hessian of l in
+    eta (V at f(eta): NONMEM's LAPLACIAN INTERACTION). Its outer gradient adds
+    d log|H/2| / dp = tr(H^-1 dH/dp) (`_laplace_trace`, third derivatives of the
+    predictions) and the implicit term through eta-hat, as FOCEI does with M.
+    A subject whose H is not positive definite at eta-hat has no Laplace
+    objective there: it writes NaN (the line search rejects the point)."""
+    nlme_subject_objective_part[K, LAPLACE, OBJ_PART_WHOLE](s, phi, rf, ri, r0, r1, cov, scratch, eta_in, eta_out,
+                                                            y_out, want_grad, ar, y_out)
+
+
+@always_inline
+def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int](
+    s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, scratch: NF, eta_in: NF, eta_out: NF, y_out: NF,
+    want_grad: Bool, ar: NlmeArena, carry: NF,
+):
+    """`nlme_subject_objective`'s one body, whole or in its two parts (lane nlme-fable-1, 2026-11-30). A Metal
+    library holds a kernel as one function and Apple's driver compiles it at the first launch: the width-MK Laplace
+    objective as ONE kernel never finished that compile (900 s, killed), while a kernel holding its value part (the
+    inner search and the final pass, the FOCEI kernel's class: 14 s) and a kernel holding its gradient part (the
+    third-order trace pass and the gradient words: 13 s) each do (laptop GPU, Apple M4, metal 32023.883;
+    ~/mojolearn-evidence/nlme-fable-1/exp-pA.txt). So the Apple device column launches the Laplace objective as two
+    kernels in order (nlme/device_backend.mojo): OBJ_PART_HEAD writes the value words, eta-hat and the per-record
+    scratch as the whole objective does, then the subject's `carry` words (NLME_CARRY of them: dl/deta, the Cholesky
+    factor of H/2, the direct z and sigma terms; word 0 says whether a gradient is to follow), and OBJ_PART_TAIL
+    reads them back, rebuilds the individual parameters at eta-hat (the same call on the same words) and runs the
+    gradient part. Every other column runs OBJ_PART_WHOLE, which never touches `carry`. Same bits: the parts are the
+    whole body's statements in the whole body's order, and the carried words are copied exactly."""
+    comptime ZW = K + MC + MQ
+    comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
+    comptime FEZ = W_FZ + ZW
+    comptime F0Z = FEZ + MQ * ZW
+    var par = subject_params(s, phi, cov)
+    comptime if PART == OBJ_PART_TAIL:
+        comptime assert LAPLACE, "only the Laplace objective is launched in two parts"
+        if not (carry[0] == Float32(1.0)) or not par.ok:
+            return
+        var eta = Vec8(0.0)
+        for a in range(s.q):
+            eta[a] = eta_out[a]
+        var ind = individual(s, par, eta, ar, 0)
+        if not ind.ok:
+            return
+        var le = Vec8(0.0)
+        for a in range(8):
+            le[a] = carry[_CY_LE + a]
+        var lm = mat5_zero()
+        for i in range(MQ * MQ):
+            lm[i] = carry[_CY_LM + i]
+        var dz = Array[Float32, K + MC](fill=Float32(0.0))
+        for z in range(K + MC):
+            dz[z] = carry[_CY_DZ + z]
+        var ds = SIMD[DType.float32, 2](0.0)
+        ds[0] = carry[_CY_DS]
+        ds[1] = carry[_CY_DS + 1]
+        _objective_tail[K, LAPLACE](s, par, ind, eta, le, lm, lm, dz, ds, True, rf, ri, r0, r1, scratch, y_out, ar)
+    else:
+        comptime if PART == OBJ_PART_HEAD:
+            carry[0] = Float32(0.0)
+        for p in range(OUT_STRIDE):
+            y_out[p] = Float32(0.0)
+        if not par.ok:
+            y_out[0] = nan32()
+            return
+        comptime if not LAPLACE:
+            if s.method == METHOD_FO:
+                _subject_fo(s, par, rf, ri, r0, r1, scratch, eta_out, y_out, want_grad, ar)
+                return
+        var interaction: Bool
+        comptime if LAPLACE:
+            interaction = True
+        else:
+            interaction = s.method == METHOD_FOCEI
+        if not interaction:
+            if not _f0_pass(s, par, rf, ri, r0, r1, scratch, ar):
+                y_out[0] = nan32()
+                return
+        var eta0 = Vec8(0.0)
+        for a in range(s.q):
+            eta0[a] = eta_in[a]
+        var eta = inner_search(s, par, eta0, rf, ri, r0, r1, scratch, interaction, ar)
+        for a in range(s.q):
+            eta_out[a] = eta[a]
+        # ---- final pass at eta-hat: second-order jets, scratch, l, dl/deta, M, H, direct z / sigma terms
+        var ind = individual(s, par, eta, ar, 0)
+        if not ind.ok:
+            y_out[0] = nan32()
+            return
+        var dose = subject_dose[True](s, ind, ar, 0, rf, ri, r0, r1)
+        var fj = dose.jet()
+        # l in a compensated sum (lane nlme-2): the subject's OFV to float32^2
+        var l = CSum(Float32(0.0), Float32(0.0))
+        var le = Vec8(0.0)
+        var m = mat5_zero()
+        var h = mat5_zero()
+        var dz = Array[Float32, K + MC](fill=Float32(0.0))
+        var ds = SIMD[DType.float32, 2](0.0)
+        for r in range(r0, r1):
+            var obs = _is_obs(ri, r)
+            dose.record(rf, ri, r, obs, fj)
+            if not obs:
+                continue
+            _store_projection(s, ind, fj, scratch, r)
+            var base = r * WS
+            var f0 = scratch[base + W_F0] if not interaction else fj.v
+            var t = obs_terms(s, par, fj.v, f0, rf[r * RF_STRIDE + RF_DV], interaction)
+            l = cadd(l, t.lj)
+            for i in range(s.q):
+                var gi = scratch[base + W_FZ + s.zf + i]
+                le[i] = ad(le[i], ml(t.a, gi))
+                for j in range(s.q):
+                    var gj = scratch[base + W_FZ + s.zf + j]
+                    comptime if not LAPLACE:
+                        m[i * MQ + j] = ad(m[i * MQ + j], ml(t.w, ml(gi, gj)))
+                    var hij = ad(ml(t.b, ml(gi, gj)), ml(t.a, scratch[base + FEZ + i * ZW + s.zf + j]))
+                    h[i * MQ + j] = ad(h[i * MQ + j], hij)
+            if want_grad:
+                for z in range(s.zf):
+                    var lz = ml(t.a, scratch[base + W_FZ + z])
+                    if not interaction:
+                        var v0z = ml(t.vf, scratch[base + F0Z + z])
+                        lz = ad(lz, ml(t.cl, v0z))
+                    dz[z] = ad(dz[z], lz)
+                for sgi in range(s.nsig):
+                    var st = _sig_terms(s, par, t, sgi, interaction)
+                    ds[sgi] = ad(ds[sgi], st[0])
+        var lam_eta = matvec5(par.lam, s.q, eta)
+        l = cadd(l, dot5(eta, lam_eta, s.q))
+        for i in range(s.q):
+            le[i] = ad(le[i], ml(Float32(2.0), lam_eta[i]))
+            for j in range(s.q):
+                comptime if not LAPLACE:
+                    m[i * MQ + j] = ad(m[i * MQ + j], par.lam[i * MQ + j])
+                h[i * MQ + j] = ad(h[i * MQ + j], ml(Float32(2.0), par.lam[i * MQ + j]))
+        # lm: M (FOCE, FOCEI) or H/2 (Laplace), whose log-determinant enters the OFV
+        var lm: Mat5
+        comptime if LAPLACE:
+            lm = mat5_zero()
+            for i in range(s.q):
+                for j in range(s.q):
+                    lm[i * MQ + j] = ml(Float32(0.5), h[i * MQ + j])
+        else:
+            lm = m.copy()
+        if not chol5(lm, s.q):
+            y_out[0] = nan32()
+            return
+        var tot = cadd(cadd(l, par.logdet_om), chol_logdet(lm, s.q))
+        y_out[0] = tot.hi
+        y_out[OUT_LO] = tot.lo
+        if not want_grad:
+            return
+        comptime if PART == OBJ_PART_HEAD:
+            comptime assert K + MC <= _CY_DS - _CY_DZ and _CY_DS + 2 <= NLME_CARRY, "NLME_CARRY too small"
+            for a in range(8):
+                carry[_CY_LE + a] = le[a]
+            for i in range(MQ * MQ):
+                carry[_CY_LM + i] = lm[i]
+            for z in range(K + MC):
+                carry[_CY_DZ + z] = dz[z]
+            carry[_CY_DS] = ds[0]
+            carry[_CY_DS + 1] = ds[1]
+            carry[0] = Float32(1.0)
+        else:
+            _objective_tail[K, LAPLACE](s, par, ind, eta, le, h, lm, dz, ds, interaction, rf, ri, r0, r1, scratch,
+                                        y_out, ar)
 
 
 @always_inline

@@ -306,7 +306,7 @@ def _third_slots[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T],
 
 @always_inline
 def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
-    comptime if S and is_apple_gpu():
+    comptime if S and T > 1 and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JADD](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
     elif S and T > 1:
         return _third[K, T, S, _OP_JADD](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0), ar)
@@ -317,7 +317,7 @@ def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeAren
 @always_inline
 def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     """Below third order only (a third-order op takes the thread's workspace)."""
-    comptime if S and is_apple_gpu():
+    comptime if S and T > 1 and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JADD](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
     else:
         comptime assert not (S and T > 1), "a third-order jadd takes the thread's NlmeArena"
@@ -594,7 +594,7 @@ def _jadd_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> Jet
 
 @always_inline
 def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
-    comptime if S and is_apple_gpu():
+    comptime if S and T > 1 and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JSUB](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
     elif S and T > 1:
         return _third[K, T, S, _OP_JSUB](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0), ar)
@@ -605,7 +605,7 @@ def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeAren
 @always_inline
 def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     """Below third order only (a third-order op takes the thread's workspace)."""
-    comptime if S and is_apple_gpu():
+    comptime if S and T > 1 and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JSUB](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
     else:
         comptime assert not (S and T > 1), "a third-order jsub takes the thread's NlmeArena"
@@ -647,7 +647,7 @@ def jaddc[K: Int, T: Int, //](a: JetN[K, T], c: Float32) -> JetN[K, T]:
 @always_inline
 def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32, ar: NlmeArena) -> JetN[K, T]:
     """c * a for a constant c."""
-    comptime if S and is_apple_gpu():
+    comptime if S and T > 1 and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JSCALE](a, a, c, Float32(0.0), Float32(0.0), Float32(0.0))
     elif S and T > 1:
         return _third[K, T, S, _OP_JSCALE](a, a, c, Float32(0.0), Float32(0.0), Float32(0.0), ar)
@@ -658,7 +658,7 @@ def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32, ar: NlmeArena
 @always_inline
 def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]:
     """Below third order only (a third-order op takes the thread's workspace)."""
-    comptime if S and is_apple_gpu():
+    comptime if S and T > 1 and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JSCALE](a, a, c, Float32(0.0), Float32(0.0), Float32(0.0))
     else:
         comptime assert not (S and T > 1), "a third-order jscale takes the thread's NlmeArena"
@@ -694,7 +694,7 @@ def _jscale_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN
 def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
     """a * b: d = a.v b.d + a.d b.v; h = a.v b.h + a.h b.v + a.d_i b.d_j + a.d_j b.d_i;
     t_ijk = a.v b_ijk + a_ijk b.v + a_i b_jk + a_j b_ik + a_k b_ij + a_ij b_k + a_ik b_j + a_jk b_i."""
-    comptime if S and is_apple_gpu():
+    comptime if S and T > 1 and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JMUL](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
     elif S and T > 1:
         return _third[K, T, S, _OP_JMUL](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0), ar)
@@ -705,7 +705,7 @@ def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeAren
 @always_inline
 def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     """Below third order only (a third-order op takes the thread's workspace)."""
-    comptime if S and is_apple_gpu():
+    comptime if S and T > 1 and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JMUL](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
     else:
         comptime assert not (S and T > 1), "a third-order jmul takes the thread's NlmeArena"
@@ -753,7 +753,7 @@ def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32,
     phi''' = f3 (read only for a third-order jet):
     d = f1 a.d; h = f2 a.d_i a.d_j + f1 a.h;
     t_ijk = f3 a_i a_j a_k + f2 (a_ij a_k + a_ik a_j + a_jk a_i) + f1 a_ijk."""
-    comptime if S and is_apple_gpu():
+    comptime if S and T > 1 and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JCHAIN](a, a, f0, f1, f2, f3)
     elif S and T > 1:
         return _third[K, T, S, _OP_JCHAIN](a, a, f0, f1, f2, f3, ar)
@@ -765,7 +765,7 @@ def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32,
 def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32, f2: Float32,
                                         f3: Float32) -> JetN[K, T]:
     """Below third order only (a third-order op takes the thread's workspace)."""
-    comptime if S and is_apple_gpu():
+    comptime if S and T > 1 and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JCHAIN](a, a, f0, f1, f2, f3)
     else:
         comptime assert not (S and T > 1), "a third-order jchain takes the thread's NlmeArena"
