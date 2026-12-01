@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""One device request of the causal family (lane cov-nf-c-gpu-causal, 2026-12-01, the GPU-gap round).
+
+The door (bindings/causal_*_door.mojo, in the host binding) admits the inputs, owns every input and output buffer
+for the call, and writes one request of Int64 words: [0] the operation (DOP_*), then the fields in the order
+causal/device.mojo reads them (addresses of host buffers, counts, flags, and float64 parameters as their words).
+The GPU binding's `x_causal_run(words, count)` (bindings/_mojolearn_x_causal.mojo) runs it on the device; the host
+column is the door's own call of the host bodies, which are the same bodies (causal/bodies.mojo).
+
+No module state.
+"""
+from std.memory import bitcast
+
+comptime DOP_PREDICT = 1
+comptime DOP_TRIM = 2
+comptime DOP_OVERLAP = 3
+comptime DOP_IPW = 4
+comptime DOP_CURVE = 5
+comptime DOP_SCORE = 6
+comptime DOP_MATCH = 7
+
+
+struct Words(Movable):
+    """A request being written by the door."""
+    var w: List[Int64]
+
+    def __init__(out self, op: Int):
+        self.w = List[Int64]()
+        self.w.append(Int64(op))
+
+    def put(mut self, v: Int):
+        self.w.append(Int64(v))
+
+    def put_word(mut self, v: Float64):
+        """A float64 parameter as its word (host code: the door)."""
+        self.w.append(bitcast[DType.int64](v))
+
+    def address(self) -> Int:
+        return Int(self.w.unsafe_ptr())
+
+    def count(self) -> Int:
+        return len(self.w)
+
+
+struct WordReader(Movable):
+    """A request being read (at the address the door passed; it stays alive for the call)."""
+    var p: MutPointer[Int64, MutUntrackedOrigin]
+    var count: Int
+    var at: Int
+
+    def __init__(out self, address: Int, count: Int):
+        self.p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
+        self.count = count
+        self.at = 1
+
+    def op(self) -> Int:
+        return Int(self.p[0])
+
+    def int(mut self) raises -> Int:
+        if self.at >= self.count:
+            raise Error("RuntimeError: causal device request: " + String(self.count) + " words are too few")
+        var v = self.p[self.at]
+        self.at += 1
+        return Int(v)
+
+    def word(mut self) raises -> UInt64:
+        """A float64 parameter's word."""
+        var v = Int64(self.int())
+        return bitcast[DType.uint64](v)

@@ -15,7 +15,8 @@ THE FIXED FOLD. A sum over n terms is `fixed_sum`: chunks of CAUSAL_CHUNK terms,
 chunks are split across the host cores), then the chunk totals folded ascending in chunk order. The chunk is a
 constant, never the core count, so the rounding is one order on every machine and at every thread count. The prefix
 sums of the uplift curves and of the trimming rule are `fixed_prefix`: the same chunks, each chunk's total folded
-into its offset in chunk order, then each chunk scanned from its offset.
+into its offset in chunk order, then each chunk scanned from its offset. The chunk bodies are causal/bodies.mojo's,
+which the device column (causal/device_fold.mojo: one thread per chunk, one thread over the totals) runs too.
 
 No module state.
 """
@@ -26,6 +27,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
 from core.tails64 import normal_p, TAIL_TWO_SIDED
 from bindings.normal_dist_helpers_run import normal_inv_cdf64
+from causal.bodies import FOLD_CHUNK, w64, chunk_fold, totals_fold, offsets_fold, chunk_scan
 
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -33,8 +35,9 @@ comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime U8P = MutPointer[UInt8, MutUntrackedOrigin]
 comptime WP = MutPointer[Int, MutUntrackedOrigin]
 
-#: The fold's chunk (terms per chunk). A constant: the order of every sum is a function of n alone.
-comptime CAUSAL_CHUNK = 1024
+#: The fold's chunk (terms per chunk). A constant: the order of every sum is a function of n alone. The one value
+#: lives in causal/bodies.mojo (the device's chunk too).
+comptime CAUSAL_CHUNK = FOLD_CHUNK
 
 #: The one quiet NaN word a causal output carries (the survival family's word, core/soft_f64.mojo SF64_NAN).
 comptime CAUSAL_NAN_WORD = UInt64(0x7FF8000000000000)
@@ -113,21 +116,18 @@ def fixed_sum(p: F64P, n: Int) -> Float64:
         return 0.0
     var chunks = chunks_of(n)
     var parts = List[Float64](length=chunks, fill=0.0)
-    var pp = ptr64(parts)
     var units = tasks_for(chunks, n)
     var per = host_predict_chunk(chunks, units)
 
-    def fold(unit: Int) {imm p, imm pp, imm n, imm per, imm chunks}:
+    var pw = w64(Int(p))
+    var partw = w64(Int(parts.unsafe_ptr()))
+
+    def fold(unit: Int) {imm pw, imm partw, imm n, imm per, imm chunks}:
         for c in range(unit * per, min(chunks, (unit + 1) * per)):  # this task's chunks
-            var acc = Float64(0.0)
-            for i in range(c * CAUSAL_CHUNK, min(n, (c + 1) * CAUSAL_CHUNK)):  # the chunk's terms, ascending
-                acc += p[i]
-            pp[c] = acc
+            partw[c] = chunk_fold(pw, n, c)  # THE ONE BODY (causal/bodies.mojo), the device's too
 
     host_parallelize(fold, units)
-    var total = Float64(0.0)
-    for c in range(chunks):  # small-loop(the chunk totals, in chunk order)
-        total += parts[c]
+    var total = bitcast[DType.float64](totals_fold(partw, chunks))
     _ = len(parts)
     return total
 
@@ -138,31 +138,25 @@ def fixed_prefix(p: F64P, n: Int, dst: F64P):
         return
     var chunks = chunks_of(n)
     var parts = List[Float64](length=chunks, fill=0.0)
-    var pp = ptr64(parts)
     var units = tasks_for(chunks, n)
     var per = host_predict_chunk(chunks, units)
 
-    def fold(unit: Int) {imm p, imm pp, imm n, imm per, imm chunks}:
+    var pw = w64(Int(p))
+    var partw = w64(Int(parts.unsafe_ptr()))
+    var dw_ = w64(Int(dst))
+
+    def fold(unit: Int) {imm pw, imm partw, imm n, imm per, imm chunks}:
         for c in range(unit * per, min(chunks, (unit + 1) * per)):  # this task's chunks
-            var acc = Float64(0.0)
-            for i in range(c * CAUSAL_CHUNK, min(n, (c + 1) * CAUSAL_CHUNK)):  # the chunk's terms, ascending
-                acc += p[i]
-            pp[c] = acc
+            partw[c] = chunk_fold(pw, n, c)  # THE ONE BODY (causal/bodies.mojo), the device's too
 
     host_parallelize(fold, units)
     var offsets = List[Float64](length=chunks, fill=0.0)
-    var running = Float64(0.0)
-    for c in range(chunks):  # small-loop(the chunk offsets, in chunk order)
-        offsets[c] = running
-        running += parts[c]
-    var op = ptr64(offsets)
+    var offw = w64(Int(offsets.unsafe_ptr()))
+    offsets_fold(partw, chunks, offw)
 
-    def scan(unit: Int) {imm p, imm op, imm dst, imm n, imm per, imm chunks}:
+    def scan(unit: Int) {imm pw, imm offw, imm dw_, imm n, imm per, imm chunks}:
         for c in range(unit * per, min(chunks, (unit + 1) * per)):  # this task's chunks
-            var acc = op[c]
-            for i in range(c * CAUSAL_CHUNK, min(n, (c + 1) * CAUSAL_CHUNK)):  # the chunk scanned from its offset
-                acc += p[i]
-                dst[i] = acc
+            chunk_scan(pw, n, c, offw[c], dw_)
 
     host_parallelize(scan, units)
     _ = len(parts)
