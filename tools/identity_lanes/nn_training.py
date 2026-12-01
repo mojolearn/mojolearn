@@ -256,9 +256,12 @@ def _(ml, X, yc, yr, Xh=None):
     a = m.train_step(Xm[192:256], t[192:256])
     b = fresh.train_step(Xm[192:256], t[192:256])
     _same_bytes("next step loss", np.float32(a["loss"]), "next step loss after load_state_dict", np.float32(b["loss"]))
+    # step_ (lane arms-all-api-4, 2026-12-01): the step counter of both trainers after every step above (the public
+    # count of applied updates; before, only the generic attrs lane read it)
     return _fit(dict(batched=_h(*batched), split=_h(np.float64(loss), np.int64(step), *split_grads),
                      sessions=_h(sessions), state=_nn_training_digest(saved),
-                     resumed=_h(*[np.asarray(fresh.weights_[k]) for k in sorted(fresh.weights_)])))
+                     resumed=_h(*[np.asarray(fresh.weights_[k]) for k in sorted(fresh.weights_)]),
+                     steps=_h(np.int64(m.step_), np.int64(fresh.step_))))
 
 
 # ---------------------------------------------------------------- the byte language-model trainer
@@ -309,10 +312,15 @@ def _(ml, X, yc, yr, Xh=None):
             _same_bytes("evaluate", evaluated, f"evaluate after {name}", np.float64(r.evaluate(held)))
     inference = ml.LanguageModelInference(np.asarray(m.parameters_, dtype=np.float32), shape=cfg, threaded=False)
     sha = bytes.fromhex(str(inference.parameters_sha256()))
+    # step_ and data_schedule (lane arms-all-api-4, 2026-12-01): the step count after the two-window train_steps
+    # and the descriptor copy a checkpoint keeps, as JSON with sorted keys (before, only the generic attrs lane
+    # read them, and it never built this class)
+    schedule = json.dumps(m.data_schedule, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return _fit(dict(losses=_h(np.asarray(steps["losses"], dtype=np.float32)), evaluate=_h(evaluated),
                      gradients=_nn_training_digest(grads), registry=_nn_training_digest(registry),
                      state=_nn_training_digest(saved),
-                     sha256=_h(np.frombuffer(sha, dtype=np.uint8))))
+                     sha256=_h(np.frombuffer(sha, dtype=np.uint8)),
+                     schedule=_h(np.int64(m.step_), np.frombuffer(schedule, dtype=np.uint8))))
 
 
 _batch_decl("n/a:training-endpoints (optimizer, schedule, generator and trainer state round trips and steps; "

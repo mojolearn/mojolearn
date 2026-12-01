@@ -102,6 +102,18 @@ _generic_DEVICE_HELD_ATTRIBUTES = {"IVFIndex": ("list_data_",), "IVFFlat": ("lis
 #: is digested, its milliseconds never: they differ on every run, so generic-attrs read the clean and the restored run
 #: of one source as different (w3-fix-10-s4, sab2b-mul_add-generic-cpu "restoration changed the clean result").
 _generic_TIMED_RECORDS = {"fit_loop_": 1}
+#: SIDE RECORDS (lane arms-all-api-4, 2026-12-01): public attributes whose VALUE names the side, so it differs between
+#: the GPU and the CPU column by design and is never hashed (diverge-recipes-1 added `resident` to the side words
+#: above), but which are still public endpoints that must RUN: generic-attrs reads each one the class has, asserts
+#: its type and the value the CPU column must hold, and hashes its name and type only (the same bytes on every
+#: column). {name: (type, value required on the CPU column, why)}. tools/endpoint_arm_reach.py reads THIS table
+#: (ast, `_generic_SIDE_RECORDS`): an endpoint `<class>.<name>:get` run by a generic-attrs lane counts as run by
+#: that lane (`side_record_run`), not as one a fault arm must move, since no fault can move a value the lane does
+#: not hash. Before this, `resident_` was skipped by name and its ten optimizer endpoints ran in no lane.
+_generic_SIDE_RECORDS = {
+    "resident_": ("bool", False, "True once the optimizer state lives on the device "
+                                 "(python/mojolearn/_training_impl.py `_Optimizer.resident_`, _x_sequence_optim.py)"),
+}
 _generic_MISSING = object()
 #: THE TREES GROUP'S ENSEMBLE BOUND (lane slow-lanes-1, 2026-11-26). The four fitting trees lanes (generic-attrs-,
 #: generic-pickle-, generic-digest-trees here and check-generic-trees in checks_generic.py) fitted every class at its
@@ -400,7 +412,13 @@ def _generic_more_recipes(Xp, ycp, yrp):
         return ctor(_byte_lm_params(cfg)[1], shape=cfg, data_schedule={"lane": "generic"})
 
     def imported_model(ml, ctor):
-        return ctor(model_str=_trees_import_xgb(imported(), "reg:squarederror", 0, 13))
+        # The model's thresholds are drawn from the first 100 FINITE values of each column
+        # (`_trees_import_xgb` indexes `col[isfinite][0..99]`): the 64 fixture rows with a NaN in every seventh cell
+        # hold 55 per column, so the r13 smoke read IndexError ("index 79 is out of bounds for axis 0 with size 55")
+        # and ImportedTreeModel was n/a in every generic trees lane. The thresholds come from the rows three times
+        # (192 rows, at least 164 finite per column); the answer is still the 64 rows (lane arms-all-api-4).
+        return ctor(model_str=_trees_import_xgb(_trees_import_cols(np.concatenate(
+            [np.concatenate([Xp, Xp[:, :2]], axis=1)] * 3)), "reg:squarederror", 0, 13))
 
     table = {name: optimizer for name in ("Adam", "AdamW", "SGD", "Adafactor", "Adagrad", "Adamax", "LAMB", "Lion",
                                           "NAdam", "RMSprop")}  # small-loop(the ten optimizer names)
@@ -469,6 +487,12 @@ def _generic_more_recipes(Xp, ycp, yrp):
         "LeavePGroupsOut": lambda: {"params": {"n_groups": 2}},
         "PredefinedSplit": lambda: {"params": {"test_fold": np.arange(rows, dtype=np.int64) % 4 - 1}},
     })
+    # `_generic_run` looks a recipe up by the class's own `__name__`, and `mojolearn.LanguageModelTrainer` is
+    # `SmallByteLanguageModelTrainer` (python/mojolearn/language_model.py: `LanguageModelTrainer =
+    # SmallByteLanguageModelTrainer`), so the recipe above never applied: generic-attrs-other and generic-pickle-other
+    # read "its constructor requires parameters=" on the r13 smoke and its step_ and data_schedule ran in no lane
+    # (lane arms-all-api-4).
+    table["SmallByteLanguageModelTrainer"] = table["LanguageModelTrainer"]
     return table
 
 
@@ -999,6 +1023,16 @@ def _generic_attrs_part(ml, where, name, cls, est, args, fixture, recipe=None):
             value = tuple(value[:keep])  # the arithmetic members only; the wall time is left out
         out.append(_generic_tag(attr))
         _generic_arrays(value, out)
+    for attr in sorted(_generic_SIDE_RECORDS):  # driver-loop: over the side records (one today)
+        if _generic_static(cls, attr) is _generic_MISSING:
+            continue
+        kind, on_cpu, _why = _generic_SIDE_RECORDS[attr]
+        value = getattr(est, attr)   # a raise here is a failure of the side, never a record
+        if type(value).__name__ != kind:
+            raise AssertionError(f"side record {attr} reads a {type(value).__name__}, not a {kind}")
+        if _lane_side() == "cpu" and value != on_cpu:
+            raise AssertionError(f"side record {attr} reads {value!r} on the cpu side")
+        out.append(_generic_tag(f"{attr}:<side record {kind}>"))
     if args is not None and callable(getattr(est, "get_feature_names_out", None)):
         try:
             names = est.get_feature_names_out()

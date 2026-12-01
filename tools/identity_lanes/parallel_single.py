@@ -551,6 +551,10 @@ def _(ml, X, yc, yr, Xh=None):
             after = np.asarray(tr.train_step(shards)["losses"], dtype=np.float32)
             restored = np.asarray(back.train_step(shards)["losses"], dtype=np.float32)
             final, back_final = tr.state_dict(), back.state_dict()
+            # step_ (lane arms-all-api-4, 2026-12-01): the step counts of the live, the replica and the restored
+            # trainer; the census credited ParallelByteLanguageModelTrainer.step_ to generic-attrs-sequence only,
+            # which cannot build this devices= driver
+            steps = np.asarray([tr.step_, ref.step_, back.step_], dtype=np.int64)
         pairs += more_pairs
         pairs += _parallel_single_same_state("trainer", state, "replica trainer", rstate)
         pairs.append(("export_gradients", grads, "replica trainer export_gradients",
@@ -563,7 +567,7 @@ def _(ml, X, yc, yr, Xh=None):
     parts = dict(loss=_h(np.concatenate([losses, more, after])), params=_h(np.asarray(state["parameters"])),
                  m=_h(np.asarray(state["m"])), v=_h(np.asarray(state["v"])), grads=_h(grads),
                  lr=_h(lr_bits), final=_h(np.asarray(final["parameters"])),
-                 trainer_hash=_h(np.frombuffer(trainer_hash.encode("ascii"), dtype=np.uint8)))
+                 trainer_hash=_h(np.frombuffer(trainer_hash.encode("ascii"), dtype=np.uint8)), steps=_h(steps))
     _parallel_single_check(parts, *pairs)
     return _fit(parts)
 

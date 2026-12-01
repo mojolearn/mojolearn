@@ -241,9 +241,11 @@ def _(ml, X, yc, yr, Xh=None):
     transformer = ms.RandomizedSearchCV(ml.StandardScaler(numeric_mode="identical"), {"with_mean": [False, True]},
                                         n_iter=2, random_state=7, scoring=reconstruction, cv=3,
                                         n_jobs=1, error_score="raise").fit(rows, rows)
+    # classes_ (lane arms-all-api-4, 2026-12-01): the classifier search's labels; before, only the generic attrs lane
+    # read RandomizedSearchCV.classes_, on a regression search no GPU fault arm reaches
     return _fit(dict(regression=_h(regression.predict(rows), np.float64(regression.score(rows, target))),
                      probability=_h(classifier.predict_proba(rows)), decision=_h(classifier.decision_function(rows)),
-                     transformed=_h(transformer.transform(rows))))
+                     transformed=_h(transformer.transform(rows)), classes=_h(np.asarray(classifier.classes_))))
 
 
 _batch_decl("n/a:coverage-probe (the lane checks public call paths the release audit found no lane for; "
