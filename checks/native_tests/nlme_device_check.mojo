@@ -27,7 +27,8 @@ from nlme.small_linalg import Vec8, mat5_zero
 from nlme.host_backend import _fp, _ip, host_task_arena
 from nlme.driver import _phi32
 from nlme.host_backend import NlmeHost
-from nlme.settings import nlme_request
+from nlme.settings import nlme_request, NlmeSettings
+from nlme.layout import MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT_ORAL, MODEL_ONE_CMT_ORAL
 from nlme.device_backend import NlmeDevice, nlme_thread_arena, NlmeLocalWords
 from nlme.device_column import NlmeDeviceColumn
 from nlme.jet import NlmeArena
@@ -448,23 +449,78 @@ def test_laplace_kernel_launches_mkx() raises:
 # host column's words: a frame or workspace too large fails at its launch by name, a word that differs prints.
 
 
-def _saem_kernels[K: Int](mut pop: Population, mut bad: Int) raises -> String:
+def _as(base: NlmeSettings, method: Int) -> NlmeSettings:
+    """`base` with its method replaced (lane nlme-audit-2: one model case, every method)."""
+    var st = base.copy()
+    st.method = method
+    return st^
+
+
+def _two_oral_settings() -> NlmeSettings:
+    """Lane nlme-audit-2: two compartments, oral (KA 1.2, CL 2, V1 20, Q 3, V2 40), exponential etas on CL and V1,
+    no covariate: the depot modes (`PkModal` oral, the depot's rates overwrite the central ones) at width MK."""
+    var st = NlmeSettings(MODEL_TWO_CMT_ORAL, METHOD_FOCEI, ERROR_PROPORTIONAL)
+    st.theta = f64s(1.2, 2.0, 20.0, 3.0, 40.0)
+    st.eta_of[1] = 0
+    st.eta_of[2] = 1
+    st.q = 2
+    st.omega = f64s(0.09, 0.04)
+    st.sigma = f64s(0.01)
+    st.max_iter = 200
+    st.tol = 1e-7
+    return st^
+
+
+def _three_oral_settings() -> NlmeSettings:
+    """Lane nlme-audit-2: three compartments, oral (KA 1.5, CL 2, V1 10, Q2 3, V2 30, Q3 0.5, V3 50; four modes),
+    exponential etas on CL and V1, no covariate: the width MK3's own model."""
+    var st = NlmeSettings(MODEL_THREE_CMT_ORAL, METHOD_FOCEI, ERROR_PROPORTIONAL)
+    st.theta = f64s(1.5, 2.0, 10.0, 3.0, 30.0, 0.5, 50.0)
+    st.eta_of[1] = 0
+    st.eta_of[2] = 1
+    st.q = 2
+    st.omega = f64s(0.09, 0.04)
+    st.sigma = f64s(0.01)
+    st.max_iter = 200
+    st.tol = 1e-7
+    return st^
+
+
+def _lag_f_settings() -> NlmeSettings:
+    """Lane nlme-audit-2: one compartment oral with ALAG1 0.4 and F1 0.8 estimated (checks/native_tests/
+    nlme_gaps2_check.mojo `_oral_dose_settings`): the width MKX's own path (`SubjectDose.dose_params`,
+    `PkModal.scale_first`)."""
+    var st = NlmeSettings(MODEL_ONE_CMT_ORAL, METHOD_FOCEI, ERROR_PROPORTIONAL)
+    st.dose_alag = True
+    st.dose_f = True
+    st.theta = f64s(1.2, 2.0, 20.0, 0.4, 0.8)
+    st.eta_of[1] = 0
+    st.eta_of[3] = 1
+    st.q = 2
+    st.omega = f64s(0.09, 0.04)
+    st.sigma = f64s(0.01)
+    st.max_iter = 40
+    st.tol = 1e-7
+    return st^
+
+
+def _saem_kernels[K: Int](base: NlmeSettings, model: Int, mut pop: Population, mut bad: Int) raises -> String:
     """SAEM's device kernels at width K (design, chain start, MCMC, the objective and its derivatives, the Louis
     terms, importance sampling over two blocks: `saem_is_kernel` on a workspace of its own) against SAEM's host
     column, one pass each from the same words."""
-    var req = nlme_request(one_cmt_settings(METHOD_SAEM, ERROR_PROPORTIONAL))
+    var req = nlme_request(_as(base, METHOD_SAEM))
     var sst = saem_light()
     sst.n_chains = 1
     var cls = saem_classes(req.spec, req.sh)
     var spec = req.spec.copy()
     spec[SP_METHOD] = Int32(METHOD_FOCEI)
-    var hrec = pop.records(MODEL_ONE_CMT, True)
+    var hrec = pop.records(model, True)
     # the SUBJECT count (Population.n() counts records: run of 673f09157a, the device column read past its subjects)
     var n_sub = hrec.n_sub
     var ncov = hrec.ncov
     var sh = SaemHost[K](req.spec.copy(), req.fs.copy(), saem_words(cls, sst, n_sub), hrec, req.sh.p,
                          cls.bmask.copy(), 1, UInt64(3), UInt64(4))
-    var be = NlmeDevice[K](spec^, req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var be = NlmeDevice[K](spec^, req.fs.copy(), pop.records(model, True), req.sh.q, req.sh.p)
     var sd = SaemDevice[K](req.spec.copy(), req.fs.copy(), saem_words(cls, sst, n_sub), n_sub, ncov, req.sh.p,
                            cls.bmask.copy(), 1, UInt64(3), UInt64(4), be.d_rf.copy(), be.d_ri.copy(),
                            be.d_off.copy(), be.d_cov.copy())
@@ -487,42 +543,49 @@ def _saem_kernels[K: Int](mut pop: Population, mut bad: Int) raises -> String:
     return o1 + " | " + o2 + " | " + o3 + " | " + o4 + " | " + o5
 
 
-def _kernels_at[K: Int](n_sub: Int, what: String, mut bad: Int) raises:
-    """Every subject kernel at width K over n_sub subjects, host words against device words."""
-    var req = nlme_request(one_cmt_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
-    var pop = Population(n_sub, Float32(100.0), Float32(0.0), Float32(0.0))
-    var sim = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, False), req.sh.q, req.sh.p)
+def _kernels_at[K: Int](base: NlmeSettings, model: Int, dose_cmt: Float32, n_sub: Int, what: String,
+                        mut bad: Int) raises:
+    """Every subject kernel at width K over n_sub subjects of `model` (`base`'s settings under each method; doses
+    into `dose_cmt`, 0 = the model's default), host words against device words."""
+    var req = nlme_request(_as(base, METHOD_FOCEI))
+    var pop = Population(n_sub, Float32(100.0), Float32(0.0), dose_cmt)
+    var sim = NlmeHost[K](req.spec.copy(), req.fs.copy(), pop.records(model, False), req.sh.q, req.sh.p)
     simulate_into(sim, pop, req, UInt64(11))
     var q = req.sh.q
     var phi = _phi32(req.phi)
     # FOCEI (nlme_objective_kernel), its etas, EBV, predict and simulate (one replicate on the fit's workspace,
     # two on their own)
-    var host = NlmeHost[K](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
-    var dev = NlmeDevice[K](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
+    var host = NlmeHost[K](req.spec.copy(), req.fs.copy(), pop.records(model, True), req.sh.q, req.sh.p)
+    var dev = NlmeDevice[K](req.spec.copy(), req.fs.copy(), pop.records(model, True), req.sh.q, req.sh.p)
     var l1 = _diff_line("FOCEI", host.evaluate(phi, True), dev.evaluate(phi, True), bad)
+    # lane nlme-audit-2: the cross products of the gradient rows (nlme_cross_kernel, the covariance step's S)
+    var p = req.sh.p
+    var l1c = _diff_line("cross", host.cross_products(p), dev.cross_products(p), bad)
     host.accept()
     dev.accept()
     var l2 = _diff_line("FOCEI eta", host.etas(), dev.etas(), bad)
     var l3 = _diff_line("EBV", host.ebv(phi, q), dev.ebv(phi, q), bad)
     var l4 = _diff_line("predict", host.diagnostics(phi, False, True), dev.diagnostics(phi, False, True), bad)
+    # lane nlme-audit-2: the per-subject statistics over the diagnostics just written (nlme_stats_kernel)
+    var l4s = _diff_line("stats", host.stats(q), dev.stats(q), bad)
     var l5 = _diff_line("simulate x1", host.simulate(phi, UInt64(5), 1), dev.simulate(phi, UInt64(5), 1), bad)
     var l6 = _diff_line("simulate x2", host.simulate(phi, UInt64(5), 2), dev.simulate(phi, UInt64(5), 2), bad)
     _ = dev^
     # FOCE (its population pass first)
-    var ereq = nlme_request(one_cmt_settings(METHOD_FOCE, ERROR_PROPORTIONAL))
+    var ereq = nlme_request(_as(base, METHOD_FOCE))
     var ephi = _phi32(ereq.phi)
-    var ehost = NlmeHost[K](ereq.spec.copy(), ereq.fs.copy(), pop.records(MODEL_ONE_CMT, True), ereq.sh.q,
+    var ehost = NlmeHost[K](ereq.spec.copy(), ereq.fs.copy(), pop.records(model, True), ereq.sh.q,
                             ereq.sh.p)
-    var edev = NlmeDevice[K](ereq.spec.copy(), ereq.fs.copy(), pop.records(MODEL_ONE_CMT, True), ereq.sh.q,
+    var edev = NlmeDevice[K](ereq.spec.copy(), ereq.fs.copy(), pop.records(model, True), ereq.sh.q,
                              ereq.sh.p)
     var l7 = _diff_line("FOCE", ehost.evaluate(ephi, True), edev.evaluate(ephi, True), bad)
     _ = edev^
     # FO's posthoc search and diagnostics (nlme_diagnostics_kernel)
-    var freq = nlme_request(one_cmt_settings(METHOD_FO, ERROR_PROPORTIONAL))
+    var freq = nlme_request(_as(base, METHOD_FO))
     var fphi = _phi32(freq.phi)
-    var fhost = NlmeHost[K](freq.spec.copy(), freq.fs.copy(), pop.records(MODEL_ONE_CMT, True), freq.sh.q,
+    var fhost = NlmeHost[K](freq.spec.copy(), freq.fs.copy(), pop.records(model, True), freq.sh.q,
                             freq.sh.p)
-    var fdev = NlmeDevice[K](freq.spec.copy(), freq.fs.copy(), pop.records(MODEL_ONE_CMT, True), freq.sh.q,
+    var fdev = NlmeDevice[K](freq.spec.copy(), freq.fs.copy(), pop.records(model, True), freq.sh.q,
                              freq.sh.p)
     var l8 = _diff_line("FO", fhost.evaluate(fphi, True), fdev.evaluate(fphi, True), bad)
     var l9 = _diff_line("posthoc diagnostics", fhost.diagnostics(fphi, True, True), fdev.diagnostics(fphi, True, True),
@@ -530,37 +593,52 @@ def _kernels_at[K: Int](n_sub: Int, what: String, mut bad: Int) raises:
     var l10 = _diff_line("posthoc eta", fhost.etas(), fdev.etas(), bad)
     _ = fdev^
     # Laplace (nlme_objective_laplace_kernel: the third-order trace pass)
-    var lreq = nlme_request(one_cmt_settings(METHOD_LAPLACE, ERROR_PROPORTIONAL))
+    var lreq = nlme_request(_as(base, METHOD_LAPLACE))
     var lphi = _phi32(lreq.phi)
-    var lhost = NlmeHost[K](lreq.spec.copy(), lreq.fs.copy(), pop.records(MODEL_ONE_CMT, True), lreq.sh.q,
+    var lhost = NlmeHost[K](lreq.spec.copy(), lreq.fs.copy(), pop.records(model, True), lreq.sh.q,
                             lreq.sh.p)
-    var ldev = NlmeDevice[K](lreq.spec.copy(), lreq.fs.copy(), pop.records(MODEL_ONE_CMT, True), lreq.sh.q,
+    var ldev = NlmeDevice[K](lreq.spec.copy(), lreq.fs.copy(), pop.records(model, True), lreq.sh.q,
                              lreq.sh.p)
     var l11 = _diff_line("Laplace", lhost.evaluate(lphi, True), ldev.evaluate(lphi, True), bad)
     _ = ldev^
-    var l12 = _saem_kernels[K](pop, bad)
-    print("nlme kernels: width", what, "subjects", n_sub, "|", l1, "|", l2, "|", l3, "|", l4, "|", l5, "|", l6, "|",
-          l7, "|", l8, "|", l9, "|", l10, "|", l11, "|", l12)
+    var l12 = _saem_kernels[K](base, model, pop, bad)
+    print("nlme kernels: width", what, "subjects", n_sub, "|", l1, "|", l1c, "|", l2, "|", l3, "|", l4, "|", l4s, "|",
+          l5, "|", l6, "|", l7, "|", l8, "|", l9, "|", l10, "|", l11, "|", l12)
 
 
-def _every_kernel[K: Int](what: String) raises:
+def _every_kernel[K: Int](base: NlmeSettings, model: Int, dose_cmt: Float32, what: String) raises:
     var bad = 0
-    _kernels_at[K](1, what, bad)
-    _kernels_at[K](64, what, bad)
+    _kernels_at[K](base, model, dose_cmt, 1, what, bad)
+    _kernels_at[K](base, model, dose_cmt, 64, what, bad)
     require(bad == 0, String(bad) + " kernel words differ between the host and the device at width " + what
             + " (lines above)")
 
 
 def test_every_kernel_launches_mk() raises:
-    _every_kernel[MK]("MK")
+    _every_kernel[MK](one_cmt_settings(METHOD_FOCEI, ERROR_PROPORTIONAL), MODEL_ONE_CMT, Float32(0.0), "MK")
 
 
 def test_every_kernel_launches_mk3() raises:
-    _every_kernel[MK3]("MK3")
+    _every_kernel[MK3](one_cmt_settings(METHOD_FOCEI, ERROR_PROPORTIONAL), MODEL_ONE_CMT, Float32(0.0), "MK3")
 
 
 def test_every_kernel_launches_mkx() raises:
-    _every_kernel[MKX]("MKX")
+    _every_kernel[MKX](one_cmt_settings(METHOD_FOCEI, ERROR_PROPORTIONAL), MODEL_ONE_CMT, Float32(0.0), "MKX")
+
+
+# Lane nlme-audit-2: each width's own model, not only the one-compartment model run at a wider K: the oral depot
+# modes at MK (two compartments), the four modes of the three-compartment oral model at MK3, ALAG1 and F1 at MKX.
+# Doses into CMT 1 (the depot).
+def test_every_kernel_launches_mk_two_oral() raises:
+    _every_kernel[MK](_two_oral_settings(), MODEL_TWO_CMT_ORAL, Float32(1.0), "MK two-cmt oral")
+
+
+def test_every_kernel_launches_mk3_three_oral() raises:
+    _every_kernel[MK3](_three_oral_settings(), MODEL_THREE_CMT_ORAL, Float32(1.0), "MK3 three-cmt oral")
+
+
+def test_every_kernel_launches_mkx_lag_f() raises:
+    _every_kernel[MKX](_lag_f_settings(), MODEL_ONE_CMT_ORAL, Float32(1.0), "MKX ALAG1 F1")
 
 
 def test_device_focei_recovers_known_parameters() raises:

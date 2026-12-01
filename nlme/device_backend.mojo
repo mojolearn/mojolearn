@@ -43,16 +43,25 @@ comptime _NLME_CTX_SLOT = "MojolearnNlmeContextIdenticalV1" if GLOBAL_NUMERIC_MO
 
 
 struct NlmeLocalWords[K: Int]:
-    """The words of a kernel's own workspace in its frame: the whole layout on Apple, one word elsewhere."""
-    comptime N = NlmeArenaLayout[Self.K].WORDS if TARGET_HAS_APPLE_GPU else 1
+    """Where a device kernel's workspace lives: `LOCAL` (Apple) in the kernel's own frame, `N` words; else in the
+    backend's device arena, `ARENA` words per thread. Exactly one of the two holds the whole layout and the other
+    is one word (the size a buffer or an Array cannot go below), so a column has one workspace, never two."""
+    comptime LOCAL = TARGET_HAS_APPLE_GPU
+    comptime N = NlmeArenaLayout[Self.K].WORDS if Self.LOCAL else 1
     #: the device arena's words per thread: the whole layout on NVIDIA and AMD, one word on Apple (its kernels never
     #: read the arena: `nlme_thread_arena`; lane nlme-apple-follow-1 removed the full-size buffer there)
-    comptime ARENA = 1 if TARGET_HAS_APPLE_GPU else NlmeArenaLayout[Self.K].WORDS
+    comptime ARENA = 1 if Self.LOCAL else NlmeArenaLayout[Self.K].WORDS
 
 
 @always_inline
 def nlme_thread_arena[K: Int](arena: NF, cap: Int, t: Int, local: NF) -> NlmeArena:
-    """Thread t's workspace in a device arena built for `cap` threads (lane nlme-gpu-frame-1; nlme/pk.mojo
+    """(Lane nlme-audit-2) THE ONE PLACE a device kernel turns `arena` into a workspace: every NLME kernel
+    (nlme/device_backend.mojo, nlme/saem_device.mojo, the native checks) passes its `arena` argument here and
+    nowhere else. The form is keyed on the buffer's own size constant (`NlmeLocalWords.ARENA`, which sizes every
+    `d_arena` / per-call workspace buffer), not on a second predicate, and each branch asserts at compile time that
+    the words it addresses exist: the device arena is addressed only when it holds the whole layout per thread, the
+    local words only when the kernel's Array holds it. On Apple the one-word arena cannot be reached.
+    Thread t's workspace in a device arena built for `cap` threads (lane nlme-gpu-frame-1; nlme/pk.mojo
     `NlmeArenaLayout[K]`, cap x WORDS words): its E engine words at t E; its J jet words after every thread's
     engine words, at cap E + t J (contiguous: a jet moves as whole-vector loads and stores, nlme/jet.mojo).
     APPLE (2026-11-30, measured on the laptop GPU, metal 32023.883): over the device arena every NLME kernel
@@ -62,10 +71,13 @@ def nlme_thread_arena[K: Int](arena: NF, cap: Int, t: Int, local: NF) -> NlmeAre
     NVIDIA kernel frame. Same bodies, same words, same bits."""
     comptime E = NlmeArenaLayout[K].E
     comptime J = NlmeArenaLayout[K].J
-    comptime if TARGET_HAS_APPLE_GPU:
-        return NlmeArena(local, local + E)
-    else:
+    comptime W = NlmeArenaLayout[K].WORDS
+    comptime assert NlmeLocalWords[K].N + NlmeLocalWords[K].ARENA == W + 1, "one workspace per column"
+    comptime if NlmeLocalWords[K].ARENA == W:
         return NlmeArena(arena + t * E, arena + cap * E + t * J)
+    else:
+        comptime assert NlmeLocalWords[K].N == W, "the kernel's local words must hold the whole layout"
+        return NlmeArena(local, local + E)
 
 
 def nlme_objective_kernel[K: Int](
@@ -273,8 +285,9 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         self.d_red_a = ctx.enqueue_create_buffer[DType.float32](red)
         self.d_red_b = ctx.enqueue_create_buffer[DType.float32](red)
         self.d_cross = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * p * p))
-        # every word is written before it is read (the engine's own words, the modal jets zeroed per run, the op
-        # slots per op, the trace scratch zeroed per pass): no upload
+        # every word is written before it is read (the engine's own words, the dose modifiers and rates set per run,
+        # the modal jets zeroed per run, the op slots per op, the Indiv tables and the trace scratch zeroed per use;
+        # lane nlme-audit-2 read each region against its first read): no upload and no zero fill, here or per fit
         var cap = max(1, n_sub)
         self.d_arena = ctx.enqueue_create_buffer[DType.float32](cap * NlmeLocalWords[Self.K].ARENA)
         self.arena_cap = cap

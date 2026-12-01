@@ -96,7 +96,6 @@ def jet_layout_exact[K: Int, T: Int]() -> Bool:
 
 
 comptime Jet = JetN[MK, 1]
-comptime Jet3 = JetN[MK, T3]
 
 
 @always_inline

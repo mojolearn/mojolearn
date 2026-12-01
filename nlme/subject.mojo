@@ -51,8 +51,8 @@ record order; the sum over subjects is the fixed pairwise tree of
 nlme/reduce.mojo. The inner search stops on a step below `inner_tol`.
 """
 from nlme.arith import ml, ad, sb, dv, ex, lg, sq, sqr, is_finite32, nan32, CSum, cadd
-from nlme.jet import Jet, JetN, jconst, jadd, NlmeArena, JetWords
-from nlme.pk import Modes, ModesN, pk_modes, SubjectDose, NlmeArenaLayout
+from nlme.jet import JetN, NlmeArena, JetWords
+from nlme.pk import SubjectDose, NlmeArenaLayout
 from nlme.layout import (
     MK, MQ, MC, T3, T3K3, hixk, h3ixk, model_is_oral, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
     ERROR_ADDITIVE, ERROR_PROPORTIONAL, ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL,
