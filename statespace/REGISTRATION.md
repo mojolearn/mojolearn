@@ -132,3 +132,31 @@ family's batched GPU factorization (different shape: one tiny matrix per thread)
 2. Native checks: `checks/native_tests/statespace_kalman.mojo` (cpu) and `statespace_device.mojo` (gpu).
 3. `pytest python/mojolearn/tests/test_statespace_kalman.py`.
 4. GPU smoke: the three lanes once on each side. Sabotage patches: `git apply --check` each (static).
+
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-a (code only, nothing run). Four arms on bodies that had none (the time update, the smoother, the extended filter's turn Jacobian, the structural fit's simplex). Digest: `UnobservedComponentsResults` gains `digest_` and `training_digest_` (python/mojolearn/_digest_rows_statespace.py; the door sets the fitted flag, bindings/statespace_door.mojo `_uc_finish`); KalmanFilter, ExtendedKalmanFilter and UnscentedKalmanFilter refuse `digest_` in words (no fitted state). The lane `fn-statespace-uc` gains both digests in its parts.
+
+### tools/identity_lanes/coverage_sabotage.tsv
+
+Append after the family's block (TAB separated: arm, patch, bindings, side, lanes, why). Until these rows are in, the
+new patches read `SABPATCH ORPHAN` in `tools/sabotage_patches_apply_check.py`; every patch applies to
+`lane/cov-nf-a` with `git apply --check`. Release only (built and run with the release's sabotage arms).
+
+```
+coverage-statespace-kf-predict	statespace/sabotage/kf_predict_order.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-kf	statespace/kalman.mojo kf_predict (the time update of every linear filter, both columns) forms P F in place of F P: every filtered, smoothed and scored part moves (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-statespace-rts	statespace/sabotage/rts_gain_sign.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-kf	statespace/kalman.mojo kf_smooth_one (the Rauch-Tung-Striebel pass, both columns) adds the predicted mean to the next smoothed one: the smooth, per, b8 and b16 parts move (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-statespace-ekf-jacobian	statespace/sabotage/ekf_turn_jacobian.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-nl	statespace/nonlinear.mojo nl_fjac (the constant-turn Jacobian of the extended filters, both columns) loses the sign of one entry: the ekf and ekf_sqrt parts move (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-statespace-uc-nm	statespace/sabotage/uc_nm_expand.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-uc	statespace/structural.mojo uc_fit_one (the Nelder-Mead search of every structural fit, both columns) expands by 3 in place of 2: the fitted variances and every part after them move (lane cov-nf-a, 2026-12-01). Not yet measured.
+```
+
+### tools/identity_break.py
+
+Nothing: the family's lanes have never been recorded (RECORD OWED), so the parts this lane added need no
+`LANE_REVISIONS` entry. Bits change for those lanes' digests (new parts); the kernels' bits do not change.
+
+### docs/api/DIGEST_FIELDS.md
+
+Regenerate (`python tools/gen_digest_fields.py`): the family's digest rows module is new or changed. The module
+matches the `_digest_rows_*.py` rule of bindings/release_families.json (shared): no family-map edit.

@@ -17,7 +17,8 @@ either is NaN.
 """
 from checks.numerics import ftz, identical_sqrt
 from image.resample_body import img_add, img_sub, img_mul, img_div
-from medimg.body import mi_inf, mi_nan, mi_is_inf
+from medimg.body import MiF32Ptr, MiI64Ptr, mi_inf, mi_nan, mi_is_inf
+from medimg.plan import OC_TP, OC_FP, OC_TN, OC_FN, OC_WORDS
 
 # compute_confusion_matrix_metric's metrics (MONAI's short names), the door's codes
 comptime MI_CM_TPR = 0
@@ -52,6 +53,7 @@ def mi_ratio(num: Float32, den: Float32) -> Float32:
     return img_div(num, den)
 
 
+@always_inline
 def mi_dice(tp: Int64, fp: Int64, fneg: Int64, ignore_empty: Bool) -> Float32:
     """MONAI DiceHelper.compute_channel: 2 tp / (|y| + |y_pred|) where the label is not empty."""
     var y_o = tp + fneg
@@ -65,6 +67,7 @@ def mi_dice(tp: Int64, fp: Int64, fneg: Int64, ignore_empty: Bool) -> Float32:
     return Float32(0)
 
 
+@always_inline
 def mi_iou(tp: Int64, fp: Int64, fneg: Int64, ignore_empty: Bool) -> Float32:
     """MONAI compute_iou: tp / (|y| + |y_pred| - tp)."""
     var y_o = tp + fneg
@@ -78,6 +81,7 @@ def mi_iou(tp: Int64, fp: Int64, fneg: Int64, ignore_empty: Bool) -> Float32:
     return Float32(1)
 
 
+@always_inline
 def mi_volume_similarity(tp: Int64, fp: Int64, fneg: Int64) -> Float32:
     """SimpleITK LabelOverlapMeasures VolumeSimilarity with y_pred as the source: 2 (|P| - |Y|) / (|P| + |Y|);
     NaN when both are empty."""
@@ -94,6 +98,7 @@ def _mi_rate(num: Float32, den: Float32) -> Float32:
     return mi_nan()
 
 
+@always_inline
 def mi_confusion_metric(code: Int, tp: Float32, fp: Float32, tn: Float32, fneg: Float32) -> Float32:
     """MONAI compute_confusion_matrix_metric for one volume's [tp, fp, tn, fn] (float32 words)."""
     var p = img_add(tp, fneg)
@@ -141,6 +146,38 @@ def mi_confusion_metric(code: Int, tp: Float32, fp: Float32, tn: Float32, fneg: 
     # MI_CM_MK
     var npv = _mi_rate(tn, img_add(tn, fneg))
     return mi_ratio(img_sub(img_add(ppv, npv), Float32(1)), Float32(1))
+
+
+#: the overlap operation's per-volume finish codes (OW_FINISH; lane cov-nf-d, 2026-12-01)
+comptime MI_FIN_NONE = 0
+comptime MI_FIN_DICE = 1
+comptime MI_FIN_DICE_ALL = 2
+comptime MI_FIN_IOU = 3
+comptime MI_FIN_IOU_ALL = 4
+comptime MI_FIN_VOLSIM = 5
+
+
+@always_inline
+def mi_overlap_finish_row(g: Int, code: Int, counts: MiI64Ptr, dst: MiF32Ptr):
+    """Volume g's Dice (ignore_empty, or not: _ALL), IoU or volume similarity from its [tp, fp, tn, fn] counts (the
+    one body of the device finish kernel and the host finish; was a door loop after the download)."""
+    var tp = counts[OC_WORDS * g + OC_TP]
+    var fp = counts[OC_WORDS * g + OC_FP]
+    var fneg = counts[OC_WORDS * g + OC_FN]
+    if code == MI_FIN_DICE or code == MI_FIN_DICE_ALL:
+        dst[g] = mi_dice(tp, fp, fneg, code == MI_FIN_DICE)
+    elif code == MI_FIN_IOU or code == MI_FIN_IOU_ALL:
+        dst[g] = mi_iou(tp, fp, fneg, code == MI_FIN_IOU)
+    else:
+        dst[g] = mi_volume_similarity(tp, fp, fneg)
+
+
+@always_inline
+def mi_rates_row(r: Int, code: Int, src: MiF32Ptr, dst: MiF32Ptr):
+    """Row r of compute_confusion_matrix_metric: the rate of the row's [tp, fp, tn, fn] words (the one body of the
+    device kernel and the host task; lane cov-nf-d, 2026-12-01)."""
+    var o = OC_WORDS * r
+    dst[r] = mi_confusion_metric(code, src[o + OC_TP], src[o + OC_FP], src[o + OC_TN], src[o + OC_FN])
 
 
 # ---------------------------------------------------------------------------------------------------- distances

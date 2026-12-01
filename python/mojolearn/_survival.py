@@ -8,6 +8,8 @@ survival/km.mojo or survival/logrank.mojo on the host cores and publishes the re
 host binding since lane survival-2; the public names are read through `mojolearn.__init__._LAZY_NAMES`.
 """
 from ._survival_door import CALL as _CALL, CONTEXT as _CONTEXT, KM_FIT, KM_AT, LOGRANK, LOGRANK_TWO
+# `digest_` / `training_digest_` (lane cov-audit-all, 2026-12-01): the shared property objects, read only when asked
+from ._mode import DigestMixin as _DigestMixin
 
 __all__ = ["KaplanMeierFitter", "StatisticalResult", "logrank_test", "multivariate_logrank_test"]
 
@@ -18,7 +20,7 @@ _AT_PERCENTILE = 2
 _AT_RISK_COUNTS = 3
 
 
-class KaplanMeierFitter:
+class KaplanMeierFitter(_DigestMixin):
     """Kaplan-Meier estimate of a survival function.
 
     Follows lifelines' ``KaplanMeierFitter``: the product-limit estimate of the probability of surviving past each
@@ -263,8 +265,9 @@ def logrank_test(durations_A, durations_B, event_observed_A=None, event_observed
         p-value is the float64 chi-square tail.
     p, q : float or None, default None
         Exponents of the Fleming-Harrington weights (required with that weighting).
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The test runs on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same float64 result.
 
     Returns
     -------
@@ -305,8 +308,9 @@ def multivariate_logrank_test(event_durations, groups, event_observed=None, weig
         Weighting of the event times, as in `logrank_test`.
     p, q : float or None, default None
         Exponents of the Fleming-Harrington weights.
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The test runs on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same float64 result.
 
     Returns
     -------

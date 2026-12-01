@@ -1,0 +1,12 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -403,7 +403,7 @@
+     column a and column c."""
+     var a = t // w
+     var c = t - a * w
+-    dst.unsafe_store(dsto + t, tree_dot(b, bo + a, ld, b, bo + c, ld, rows))
++    dst.unsafe_store(dsto + t, tree_dot(b, bo + a, ld, b, bo + c, ld, rows - 1))
+ 
+ 
+ @always_inline

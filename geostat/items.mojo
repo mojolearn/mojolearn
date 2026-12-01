@@ -570,3 +570,93 @@ def local_item(
         resid_item(a, ws, rb, w, m, ws, bb)
     krige_finish(ws, rb + m + 1, w, ws, rb, w, k, m, ws, bb, ws, lb, f0, c * m, sill, offset, ws, qb, mean, var_, c)
     status.unsafe_store(c, Int32(0))
+
+
+# ================================================================ items: bins, model evaluation, the kriging fit's
+# experimental variogram (lane cov-nf-d, 2026-12-01: were door or host steps; now one body each, run by a device
+# kernel and by the host column)
+
+#: rows of one bounding-box chunk of `standard_bins`
+comptime GEO_BINS_CHUNK = 256
+
+
+@always_inline
+def bins_chunk_item(c: Int, pos: FP, n: Int, d: Int, lo: FP, hi: FP):
+    """Chunk c (rows c GEO_BINS_CHUNK ..) of the points' bounding box: per axis the smallest and largest coordinate
+    into lo[c d + f], hi[c d + f]. Min and max are exact in any order."""
+    var r0 = c * GEO_BINS_CHUNK
+    var r1 = min(r0 + GEO_BINS_CHUNK, n)
+    for f in range(d):
+        var mn = pos.unsafe_load(r0 * d + f)
+        var mx = mn
+        for i in range(r0, r1):
+            var v = pos.unsafe_load(i * d + f)
+            if v < mn:
+                mn = v
+            if v > mx:
+                mx = v
+        lo.unsafe_store(c * d + f, mn)
+        hi.unsafe_store(c * d + f, mx)
+
+
+@always_inline
+def bins_finish_item(lo: FP, hi: FP, chunks: Int, d: Int, nb: Int, max_dist: Float32, edges: FP):
+    """GSTools' `standard_bins`: nb + 1 edges from 0 to max_dist evenly (the last edge is max_dist itself);
+    max_dist < 0 is half the diagonal of the bounding box (the chunks' extremes folded per axis, the squared widths
+    summed over the axes ascending)."""
+    var md = max_dist
+    if md < Float32(0.0):
+        var diag2 = Float32(0.0)
+        for f in range(d):
+            var mn = lo.unsafe_load(f)
+            var mx = hi.unsafe_load(f)
+            for c in range(chunks):
+                if lo.unsafe_load(c * d + f) < mn:
+                    mn = lo.unsafe_load(c * d + f)
+                if hi.unsafe_load(c * d + f) > mx:
+                    mx = hi.unsafe_load(c * d + f)
+            var w = gsub(mx, mn)
+            diag2 = gfma(w, w, diag2)
+        md = gmul(Float32(0.5), gsqrt(diag2))
+    var step = gdiv(md, Float32(nb))
+    for k in range(nb):
+        edges.unsafe_store(k, gmul(step, Float32(k)))
+    edges.unsafe_store(nb, md)
+
+
+@always_inline
+def eval_item(i: Int, kind: Int, nu: Int, psill: Float32, rng: Float32, nugget: Float32, which: Int, h: FP, dst: FP):
+    """`VariogramModel.variogram` (which 0) or `.covariance` (which 1) at distance h[i]: the semivariance, or the
+    covariance with the total sill at h = 0."""
+    var hv = h.unsafe_load(i)
+    if which == 0:
+        dst.unsafe_store(i, model_gamma(kind, nu, psill, rng, nugget, hv))
+    elif hv == Float32(0.0):
+        dst.unsafe_store(i, gadd(psill, nugget))
+    else:
+        dst.unsafe_store(i, model_cov(kind, nu, psill, rng, hv))
+
+
+@always_inline
+def pykrige_edges_item(range2: FP, nlags: Int, edges: FP):
+    """PyKrige's experimental-variogram bins: nlags even bins from the smallest to the largest pair distance, the
+    last edge 0.001 past it."""
+    var dmin = range2.unsafe_load(0)
+    var dmax = range2.unsafe_load(1)
+    var dd = gdiv(gsub(dmax, dmin), Float32(nlags))
+    for k in range(nlags):
+        edges.unsafe_store(k, gfma(Float32(k), dd, dmin))
+    edges.unsafe_store(nlags, gadd(dmax, Float32(0.001)))
+
+
+@always_inline
+def compact_lags_item(nlags: Int, counts: LP, mean_h: FP, gamma: FP, lags: FP, sv: FP, stat: LP):
+    """PyKrige's lags: the mean distance and the semivariance of each bin that holds pairs, in bin order; their
+    number into stat[3]."""
+    var nl = 0
+    for k in range(nlags):
+        if counts.unsafe_load(k) > Int64(0):
+            lags.unsafe_store(nl, mean_h.unsafe_load(k))
+            sv.unsafe_store(nl, gamma.unsafe_load(k))
+            nl += 1
+    stat.unsafe_store(3, Int64(nl))

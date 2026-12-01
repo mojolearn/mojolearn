@@ -28,9 +28,10 @@ the same construction for its dynamic programme).
 from std.math import sqrt, floor, fma
 from std.memory import bitcast
 from std.sys.info import is_apple_gpu, is_gpu
-from checks.numerics import pinned_mul_f64, portable_exp64, portable_log64
+from checks.numerics import pinned_mul_f64, portable_exp64, portable_log64, portable_pow64
 from core.soft_f64 import (
     sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_exp, sf64_log, sf64_lt, sf64_neg, sf64_sqrt, sf64_from_int,
+    sf64_pow,
 )
 
 comptime WP64 = MutPointer[UInt64, MutAnyOrigin]
@@ -243,6 +244,17 @@ def _dev_log64(x_in: Float64) -> Float64:
     z = xm + y
     z = fma(ye2, 0.693359375, z)
     return z
+
+
+@always_inline
+def wpow(a: UInt64, p: UInt64) -> UInt64:
+    """a^p: `portable_pow64` on the host, `sf64_pow` (that function statement for statement over the integer
+    operations) in every kernel (lane cov-audit-all, 2026-12-01: the Fleming-Harrington weights of the log-rank test
+    on the device)."""
+    comptime if is_gpu():
+        return sf64_pow(a, p)
+    else:
+        return f2w(portable_pow64(w2f(a), w2f(p)))
 
 
 @always_inline

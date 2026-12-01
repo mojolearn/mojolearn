@@ -22,7 +22,7 @@ from image.host.resample_host import image_zoom_host, image_map_coordinates_host
 from medimg.body import MiF32Ptr, mi_tree_add
 from medimg.reg_body import (
     MI_REG_MAX_TERMS, MI_REG_TPB, MI_REG_CHUNK, RC_LEN, mi_reg_terms, mi_affine_coord_point, mi_field_coord_point,
-    mi_grad_point, mi_reg_lane, mi_demons_point,
+    mi_grad_point, mi_reg_lane, mi_demons_point, mi_compose_point,
 )
 from medimg.reg_finish import (
     mi_param_count, mi_transform_matrix, mi_level_coef, mi_metric_grad, mi_linear_scale, mi_param_step,
@@ -406,12 +406,8 @@ def medimg_compose_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var chunk = ceildiv(max(n, 1), tasks)
 
     def task(u: Int) {imm first, imm second, imm dst, imm cp, imm pi, imm pf, imm n, imm rank, imm chunk}:
-        var b = _f(second)
-        var o = _f(dst)
         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            for i in range(rank):  # small-loop(rank <= 3)
-                o[i * n + t] = img_add(b[i * n + t], img_gather_point(_f(first) + i * n, _f(cp), _i(pi), _f(pf), t,
-                                                                      n))
+            mi_compose_point(_f(first), _f(second), _f(cp), _i(pi), _f(pf), _f(dst), t, n, rank)
 
     host_parallelize(task, tasks)
     _ = len(coords)

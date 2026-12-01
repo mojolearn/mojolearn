@@ -1,0 +1,12 @@
+diff --git a/geostat/run.mojo b/geostat/run.mojo
+--- a/geostat/run.mojo
++++ b/geostat/run.mojo
+@@ -676,7 +676,7 @@
+         gram_item(t, p_b, 0, w, n, w, p_g, 0)
+     var p_beta = fp(q.beta)
+     var p_la = fp(q.la)
+-    var dinfo = drift_finish(p_g, 0, m, p_la, 0, p_beta, 0)
++    var dinfo = drift_finish(p_g, 1, m, p_la, 0, p_beta, 0)
+     if dinfo != 0:
+         info_p.unsafe_store(0, Int64(-dinfo))
+         return

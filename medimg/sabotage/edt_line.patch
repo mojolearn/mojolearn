@@ -1,0 +1,12 @@
+diff --git a/medimg/body.mojo b/medimg/body.mojo
+--- a/medimg/body.mojo
++++ b/medimg/body.mojo
+@@ -223,7 +223,7 @@
+         while j < k and z[j + 1] < xf:  # native data loop (the envelope's parabolas, each passed once)
+             j += 1
+         var q = Int(v[j])
+-        dst[base + x * stride] = img_add(img_mul(w, mi_sq(x - q)), src[base + q * stride])
++        dst[base + x * stride] = img_add(img_mul(w, mi_sq(x - q + 1)), src[base + q * stride])  # SABOTAGE medimg-edt-line (lane cov-nf-d): the transform's sample is one index off its site
+ 
+ 
+ # ---------------------------------------------------------------------------------------------------- reductions

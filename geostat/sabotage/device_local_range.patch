@@ -1,0 +1,12 @@
+diff --git a/geostat/device.mojo b/geostat/device.mojo
+--- a/geostat/device.mojo
++++ b/geostat/device.mojo
+@@ -359,7 +359,7 @@
+         var dst = ctx.enqueue_create_buffer[DType.int32](tc)
+         ctx.enqueue_function[k_local](
+             dtg.unsafe_ptr(), df0.unsafe_ptr(), dpos.unsafe_ptr(), dzr.unsafe_ptr(), dfm.unsafe_ptr(), Int64(n),
+-            Int64(d), Int64(m), Int64(q.model.kind), Int64(q.model.nu), q.model.psill, q.model.rng, q.model.nugget,
++            Int64(d), Int64(m), Int64(q.model.kind), Int64(q.model.nu), q.model.psill, q.model.rng + Float32(0.125), q.model.nugget,
+             Int64(q.exact), q.offset, Int64(k), Int64(tc), ddist.unsafe_ptr(), didx.unsafe_ptr(), dws.unsafe_ptr(),
+             dmean.unsafe_ptr(), dvar.unsafe_ptr(), dst.unsafe_ptr(),
+             grid_dim=_grid(tc), block_dim=GEO_TPB,

@@ -25,6 +25,16 @@ def _seqmc_regimes(n, d, tag):
     return np.ascontiguousarray(noise + level[:, None])
 
 
+def _seqmc_digest_words(m, before):
+    """`m.digest_` as uint8 words (lane cov-nf-a, 2026-12-01): read once before a part's answer calls (`before`) and
+    again after them. The answer calls are read-only, so a digest that moved between the two reads fails the cell; the
+    words join the part, so both sides' digests of the same fitted model must agree."""
+    after = m.digest_
+    if after != before:
+        raise RuntimeError(f"{type(m).__name__}.digest_ moved across read-only calls: {before} -> {after}")
+    return np.frombuffer(after.encode("ascii"), dtype=np.uint8)
+
+
 @lane("fn-seqmc-hmm-categorical")
 def _(ml, X, yc, yr, Xh=None):
     """mojolearn.CategoricalHMM (lane nf-particle-hmm, 2026-12-01; RECORD OWED): 100 symbols of 4 in three sequences
@@ -36,13 +46,14 @@ def _(ml, X, yc, yr, Xh=None):
     lengths = np.array([40, 25, 35])
 
     def parts(m):
+        before = m.digest_  # lane cov-nf-a: the digest of the fitted model, read again after the answer calls
         lp, post = m.score_samples(sym, lengths)
         vit = m.decode(sym, lengths, algorithm="viterbi")
         mp = m.decode(sym, lengths, algorithm="map")
         return _functions_d(m.startprob_, m.transmat_, m.emissionprob_, m.monitor_.history, int(m.monitor_.iter),
                             bool(m.monitor_.converged), float(m.score(sym, lengths)), float(lp), post,
                             float(vit[0]), vit[1], float(mp[0]), mp[1], m.predict(sym, lengths),
-                            m.predict_proba(sym, lengths))
+                            m.predict_proba(sym, lengths), _seqmc_digest_words(m, before))
 
     def ties():
         m = ml.CategoricalHMM(n_components=3)
@@ -74,6 +85,7 @@ def _(ml, X, yc, yr, Xh=None):
     lengths = np.array([60, 40])
 
     def parts(m):
+        before = m.digest_  # lane cov-nf-a: the digest of the fitted model, read again after the answer calls
         lp, post = m.score_samples(x, lengths)
         vit = m.decode(x, lengths, algorithm="viterbi")
         mp = m.decode(x, lengths, algorithm="map")
@@ -81,7 +93,8 @@ def _(ml, X, yc, yr, Xh=None):
                             int(m.monitor_.iter), bool(m.monitor_.converged), float(lp), post, float(vit[0]),
                             vit[1], float(mp[0]), mp[1],
                             # nf-integrate-1 (2026-12-01): score, predict and predict_proba too
-                            float(m.score(x, lengths)), m.predict(x, lengths), m.predict_proba(x, lengths))
+                            float(m.score(x, lengths)), m.predict(x, lengths), m.predict_proba(x, lengths),
+                            _seqmc_digest_words(m, before))
 
     return _functions_resident(ml, "GaussianHMM", lambda p: dict(
         diag=parts(ml.GaussianHMM().set_params(**ml.GaussianHMM(n_components=2, n_iter=5,
@@ -94,7 +107,9 @@ def _(ml, X, yc, yr, Xh=None):
 
 def _seqmc_pf_parts(pf):
     """Every result of a filtering run, in a fixed order."""
-    return _functions_d(pf.logLt_, pf.logLts_, pf.ESSs_, pf.rs_flags_, pf.means_, pf.vars_, pf.X_, pf.lw_)
+    # lane cov-nf-a (2026-12-01): and the filter's digest_ (its results, hashed natively), read twice
+    return _functions_d(pf.logLt_, pf.logLts_, pf.ESSs_, pf.rs_flags_, pf.means_, pf.vars_, pf.X_, pf.lw_,
+                        _seqmc_digest_words(pf, pf.digest_))
 
 
 def _seqmc_mv(ml):

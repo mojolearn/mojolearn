@@ -122,10 +122,6 @@ struct SigProgram(Movable):
         self.w22 = 0
         self.w23 = 0
 
-    def host_only(self) -> Bool:
-        """PELT and BOCPD run on the host column in either binding (CPU-only methods, sequential by nature)."""
-        return self.op == SIG_OP_PELT or self.op == SIG_OP_BOCPD
-
     def lines(self) -> Int:
         return self.outer * self.inner
 

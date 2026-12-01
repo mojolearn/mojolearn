@@ -124,3 +124,73 @@ state: `MI_CTX_SLOT` (DeviceContext) and `MEDIMG_NATIVE_TABLE` (device) / the ho
 ## Depends on other nf lanes
 
 None.
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-d. Append these rows to `tools/identity_lanes/coverage_sabotage.tsv` (TAB separated: arm, patch, bindings,
+side, lanes, why). Every patch applies to the tree at this lane's head (`git apply --check`); release only (AGENTS.md
+"RELEASE-ONLY WORK"). The `cpu+gpu` arms change the one body both columns compile (medimg/finish.mojo, body.mojo,
+region_body.mojo, reg_body.mojo, reg_finish.mojo); the one-column arms change a launch or loop the other column does
+not have, the GPU ones behind `MOJOLEARN_COLUMN_CPU` where the file is compiled into both bindings, as the existing
+device arms do. The lanes (tools/identity_lanes/medimg.py) gained parts rates_all, modes and metrics and calls in
+label and holes: RECORD OWED (never recorded; their hashes change only there).
+
+    coverage-medimg-finish-dice	medimg/sabotage/finish_dice.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-seg-metrics	the Dice finish counts one more overlap: overlap moves on both sides
+    coverage-medimg-finish-iou	medimg/sabotage/finish_iou.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-seg-metrics	the IoU finish (ignore_empty) counts one more overlap: overlap moves on both sides
+    coverage-medimg-finish-volsim	medimg/sabotage/finish_volsim.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-seg-metrics	the volume similarity factor 3: overlap moves on both sides
+    coverage-medimg-finish-cm-rate	medimg/sabotage/finish_cm_rate.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-seg-metrics	the sensitivity denominator one more: rates moves on both sides
+    coverage-medimg-finish-percentile	medimg/sabotage/finish_percentile.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-seg-metrics	the percentile rank over n, not n - 1: hausdorff moves on both sides
+    coverage-medimg-finish-hausdorff	medimg/sabotage/finish_hausdorff.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-seg-metrics	the undirected Hausdorff takes the smaller side: hausdorff moves on both sides
+    coverage-medimg-finish-average	medimg/sabotage/finish_average.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-seg-metrics	the average surface distance over one voxel more: average and empty move on both sides
+    coverage-medimg-overlap-lane	medimg/sabotage/overlap_lane.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-seg-metrics	every false positive counted twice in the one overlap body: overlap and rates move on both sides
+    coverage-medimg-edge	medimg/sabotage/edge.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-seg-metrics	the edge test ignores the next voxel along the last axis: hausdorff and average move on both sides
+    coverage-medimg-edt-line	medimg/sabotage/edt_line.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-seg-metrics	the distance transform samples one index off their site: hausdorff and average move on both sides
+    coverage-medimg-surface-lane	medimg/sabotage/surface_lane.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-seg-metrics	every summed surface distance 0.5 longer: average moves on both sides
+    coverage-medimg-pct-cpu	medimg/sabotage/pct_cpu.patch	build_x_medimg_host	cpu	fn-medimg-seg-metrics	the host percentile upper word is the largest: hausdorff moves on the host side
+    coverage-medimg-take-gpu	medimg/sabotage/take_gpu.patch	build_x_medimg	gpu	fn-medimg-seg-metrics	the device percentile reads the word before each rank: hausdorff moves on the device side
+    coverage-medimg-prop	medimg/sabotage/prop.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-regions	the label propagation skips the last neighbour offset: label, sizes, largest and holes move on both sides
+    coverage-medimg-erode-border	medimg/sabotage/erode_border.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-regions	erosion reads the opposite border value: morph moves on both sides
+    coverage-medimg-dilate-border	medimg/sabotage/dilate_border.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-regions	dilation reads the opposite border value: morph moves on both sides
+    coverage-medimg-region-key	medimg/sabotage/region_key.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-regions	the largest-region pick takes the smallest: largest moves on both sides
+    coverage-medimg-on-border	medimg/sabotage/on_border.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-regions	the last plane of the last axis is not border: holes moves on both sides
+    coverage-medimg-bincount-cpu	medimg/sabotage/bincount_cpu.patch	build_x_medimg_host	cpu	fn-medimg-regions	every host region size counted twice: sizes moves on the host side
+    coverage-medimg-bincount-gpu	medimg/sabotage/bincount_gpu.patch	build_x_medimg	gpu	fn-medimg-regions	every device region size counted twice: sizes moves on the device side
+    coverage-medimg-keep-cpu	medimg/sabotage/keep_cpu.patch	build_x_medimg_host	cpu	fn-medimg-regions	the host largest-component mask keeps the other regions: largest moves on the host side
+    coverage-medimg-keep-gpu	medimg/sabotage/keep_gpu.patch	build_x_medimg	gpu	fn-medimg-regions	the device largest-component mask keeps the other regions: largest moves on the device side
+    coverage-medimg-fill-cpu	medimg/sabotage/fill_cpu.patch	build_x_medimg_host	cpu	fn-medimg-regions	the host fill leaves every hole open: holes moves on the host side
+    coverage-medimg-affine-coord	medimg/sabotage/affine_coord.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-registration	every affinely mapped coordinate 0.25 further: rigid, affine, rigid3, apply, metrics move on both sides
+    coverage-medimg-field-coord	medimg/sabotage/field_coord.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-registration	the displacement subtracted: demons, apply, modes, compose move on both sides
+    coverage-medimg-grad	medimg/sabotage/grad.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-registration	the central difference halved: rigid, affine, rigid3, metrics, demons move on both sides
+    coverage-medimg-voxel-ms	medimg/sabotage/voxel_ms.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-registration	the mean-squares residual sign flipped: rigid, rigid3, metrics move on both sides
+    coverage-medimg-voxel-corr	medimg/sabotage/voxel_corr.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-registration	the correlation cross sum reads f f: affine and metrics move on both sides
+    coverage-medimg-demons-speed	medimg/sabotage/demons_speed.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-registration	the demons speed sign flipped: demons moves on both sides
+    coverage-medimg-compose	medimg/sabotage/compose.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-registration	the composed field subtracts the first: compose moves on both sides
+    coverage-medimg-metric-ms	medimg/sabotage/metric_ms.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-registration	the mean-squares gradient doubled: rigid, rigid3, metrics move on both sides
+    coverage-medimg-metric-corr	medimg/sabotage/metric_corr.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-registration	the correlation metric value's sign: affine and metrics move on both sides
+    coverage-medimg-step-translation	medimg/sabotage/step_translation.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-registration	the translation steps up the gradient: rigid, affine, rigid3, metrics move on both sides
+    coverage-medimg-rot2	medimg/sabotage/rot2.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-registration	the 2-D rotation matrix is not orthogonal: rigid and metrics move on both sides
+    coverage-medimg-level-shift	medimg/sabotage/level_shift.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-registration	the pyramid grid shift a quarter voxel off: rigid and affine move on both sides
+    coverage-medimg-scipy-offset	medimg/sabotage/scipy_offset.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-registration	the scipy offset adds A c: rigid, affine, rigid3, apply, metrics move on both sides
+    coverage-medimg-gather-cpu	medimg/sabotage/gather_cpu.patch	build_x_medimg_host	cpu	fn-medimg-registration	every host linear gather 0.5 higher: apply and modes move on the host side
+    coverage-medimg-gather-gpu	medimg/sabotage/gather_gpu.patch	build_x_medimg	gpu	fn-medimg-registration	every device linear gather 0.5 higher: apply and modes move on the device side
+    coverage-medimg-smooth-cpu	medimg/sabotage/smooth_cpu.patch	build_x_medimg_host	cpu	fn-medimg-registration	the host field smoothing reads one tap short: demons moves on the host side
+    coverage-medimg-smooth-gpu	medimg/sabotage/smooth_gpu.patch	build_x_medimg	gpu	fn-medimg-registration	the device field smoothing reads one tap short: demons moves on the device side
+
+### GPU-gap round (lane cov-nf-d, 2026-12-01)
+
+compute_confusion_matrix_metric is operation 14 of the table (`MI_OP_RATES`, medimg/plan.mojo; `MI_OPERATIONS` 15):
+one row per device thread (medimg/seg_device.mojo `mi_rates_kernel`) and per host task (medimg/host/seg_host.mojo
+`medimg_rates_host`), both through medimg/finish.mojo `mi_rates_row`. It now takes `numeric_mode=` and `device=`.
+Bits unchanged (the body the door ran before). finish-cm-rate above is the cpu+gpu arm on the body; one-column rows:
+
+    coverage-medimg-rates-gpu	medimg/sabotage/rates_gpu.patch	build_x_medimg	gpu	fn-medimg-seg-metrics	the device rates kernel is launched with the next metric code: rates and rates_all move on the device side (lane cov-nf-d)
+    coverage-medimg-rates-cpu	medimg/sabotage/rates_cpu.patch	build_x_medimg_host	cpu	fn-medimg-seg-metrics	the host rates take the next metric code: rates and rates_all move on the host side (lane cov-nf-d)
+
+### GPU-gap round, overlap finish (lane cov-nf-d, 2026-12-01): Dice / IoU / volume similarity finish inside the
+overlap operation (medimg/finish.mojo `mi_overlap_finish_row`: the device kernel `mi_overlap_finish_kernel` and the
+host fold); `overlap_fp_cpu.patch` regenerated for the new context. Rows to append to the tsv:
+
+```
+coverage-medimg-finish-gpu	medimg/sabotage/finish_gpu.patch	build_x_medimg	gpu	fn-medimg-seg-metrics	medimg/seg_device.mojo medimg_overlap_device launches the finish kernel with the volume-similarity code for Dice / IoU (and Dice for volume similarity): the device's metrics move; the host column is untouched (lane cov-nf-d). Not yet measured.
+coverage-medimg-finish-cpu	medimg/sabotage/finish_cpu.patch	build_x_medimg_host	cpu	fn-medimg-seg-metrics	medimg/host/seg_host.mojo medimg_overlap_host finishes with the volume-similarity code for Dice / IoU (and Dice for volume similarity): the host's metrics move; the device is untouched (lane cov-nf-d). Not yet measured.
+```

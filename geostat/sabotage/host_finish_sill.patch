@@ -1,0 +1,12 @@
+diff --git a/geostat/run.mojo b/geostat/run.mojo
+--- a/geostat/run.mojo
++++ b/geostat/run.mojo
+@@ -570,7 +570,7 @@
+         var scratch = List[Float32](length=max(tc * m, 1), fill=Float32(0.0))
+         var p_s = fp(Int(scratch.unsafe_ptr()))
+         for c in range(tc):
+-            finish_item(c, p_x, n, tc, p_gr, m, p_beta, p_la, p_f0, sill, offset, p_s, p_mean, p_var)
++            finish_item(c, p_x, n, tc, p_gr, m, p_beta, p_la, p_f0, sill + Float32(0.125), offset, p_s, p_mean, p_var)
+         _ = len(cross)
+         _ = len(scratch)
+ 

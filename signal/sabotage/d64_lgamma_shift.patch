@@ -1,0 +1,12 @@
+diff --git a/core/d64_math.mojo b/core/d64_math.mojo
+--- a/core/d64_math.mojo
++++ b/core/d64_math.mojo
+@@ -193,7 +193,7 @@
+     """log Gamma(x) for x > 0 (signal/changepoint.mojo `lgamma64`)."""
+     var x = x_in
+     var prod = D64_ONE
+-    while dlt(x, D64_FIFTEEN):  # small-loop(at most 15 shifts)
++    while dlt(x, D64_TWO):  # SABOTAGE signal-lgamma (lane cov-nf-a): Stirling's series from x >= 2, both columns
+         prod = dmul(prod, x)
+         x = dadd(x, D64_ONE)
+     var r = ddiv(D64_ONE, x)

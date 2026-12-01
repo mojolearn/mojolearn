@@ -150,7 +150,9 @@ EXPANSION_LANES = ("linear", "cluster", "neighbors", "decomp", "prep", "sequence
                    # lane nf-pde (2026-12-01): mojolearn.pde, finite-difference, finite-volume and spectral PDE solvers (_surface_pde.py)
                    "pde",
                    # lane nf-medimg (2026-12-01): mojolearn.medimg, medical imaging metrics, regions and registration (_surface_medimg.py)
-                   "medimg")
+                   "medimg",
+                   # lane nf-neural-ops (2026-12-01): mojolearn.neuralops, graph layers, a molecular MPNN and neural operators (_surface_neuralops.py)
+                   "neuralops")
 #: The expansion lanes whose GPU binding builds IDENTICAL ONLY. EMPTY SINCE
 #: 2026-09-27 (FAST AND IDENTICAL on every lane, neural included):
 #: all nine expansion bindings build FAST and IDENTICAL and join

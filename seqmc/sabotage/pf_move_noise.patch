@@ -1,0 +1,12 @@
+diff --git a/seqmc/pf.mojo b/seqmc/pf.mojo
+--- a/seqmc/pf.mojo
++++ b/seqmc/pf.mojo
+@@ -172,7 +172,7 @@
+     for d in range(dx):  # small-loop(state dimensions)
+         for k in range(dx):  # small-loop(state dimensions)
+             scr[k] = ml(mp[PF_LX + d * SEQ_PF_DIM + k], z[k])
+-        xout[d] = ad(fx[d], tree_sum(scr, dx))
++        xout[d] = sb(fx[d], tree_sum(scr, dx))  # SABOTAGE seqmc-pf-move (lane cov-nf-a): the transition subtracts its noise, both columns
+ 
+ 
+ @always_inline

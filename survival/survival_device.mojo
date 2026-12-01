@@ -32,7 +32,7 @@ from core.stable_radix_sort import (
 from core.fast_radix_sort import frs_exclusive_scan
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from survival.common import F64P
-from survival.w64 import WP64, IP32, BP8, W_ZERO, W_ONE, wkey, weq, wneg, wp, bp
+from survival.w64 import WP64, IP32, BP8, W_ZERO, W_ONE, wkey, weq, wneg, wp, bp, wint
 from survival.scan import (
     SURV_CHUNK, SCAN_TREE_MAX, ScanTree, chunk_count, scan_local_body, scan_apply_body, colsum_local_body,
 )
@@ -50,7 +50,16 @@ from survival.metrics import (
     auc_finish_body, step_factor_body, ipcw_body, g_at_body, brier_row_body, mean_body, trapezoid_term_body,
     auc_mean_term_body,
 )
+from survival.common import scan_chunks
+from survival.logrank import LR_PETO, LR_FLEMING_HARRINGTON
+from survival.logrank_bodies import (
+    lr_prep_body, lr_count_body, lr_risk_part_body, lr_risk_offsets_body, lr_risk_body, lr_totals_body,
+    lr_peto_part_body, lr_peto_offsets_body, lr_peto_scan_body, lr_fh_plain_body, lr_fh_count_part_body,
+    lr_fh_removed_body, lr_fh_log_terms_body, lr_fh_offsets_body, lr_fh_scan_body, lr_factors_body, lr_z_part_body,
+    lr_z_total_body, lr_v_part_body, lr_v_total_body,
+)
 from survival.run import (
+    LogrankRequest, RUN_LOGRANK,
     CoxFitRequest, CoxPredictRequest, MetricRequest, WordReader, RUN_COX_FIT, RUN_COX_PREDICT, RUN_PAIRS, RUN_AUC,
     RUN_BRIER, COX_OUT_LL_NULL, COX_OUT_CINDEX, COX_OUT_EVENTS, COX_OUT_TIMES, check_moments, naive_variance,
     unpack_triangle, publish_fit, fp,
@@ -1617,6 +1626,323 @@ def _dev_ipcw(ctx: DeviceContext, mut g: DeviceCurve, t: WP64, e: WP64, n: Int, 
     _ = zero^
 
 
+# ================================================================ the log-rank test (survival/logrank_bodies.mojo)
+#
+# Lane cov-audit-all (2026-12-01, the GPU-gap round): logrank_test and multivariate_logrank_test on the device. Every
+# step is the body survival/logrank.mojo `logrank_zv_host` runs on the host cores, one unit per thread here; the sort
+# and the unique-time starts are the Cox route's (`Sorter.by_words`, `_unique_segments`: the host's (value, index)
+# order and its `segments`). Z and V (k + (k - 1)^2 words) come down; the k-sized solve and the chi-square tail are
+# the door's final host step in both columns (`logrank_finish`).
+
+
+def k_lr_fill_i(dst: IP32, count: Int32, value: Int32):
+    var i = _tid()
+    if i < Int(count):
+        dst[i] = value
+
+
+def k_lr_prep(dur: WP64, ev: WP64, has_t0: Int32, t0: UInt64, tp: WP64, ep: WP64, n: Int32):
+    var i = _tid()
+    if i < Int(n):
+        lr_prep_body(i, dur, ev, has_t0 != 0, t0, tp, ep)
+
+
+def k_lr_count(k: Int32, ids: IP32, starts: IP32, ep: WP64, wt: WP64, codes: IP32, dp: WP64, rp: WP64,
+               s_count: Int32):
+    var s = _tid()
+    if s < Int(s_count):
+        lr_count_body(s, Int(k), ids, starts, ep, wt, codes, dp, rp)
+
+
+def k_lr_risk_part(nc: Int32, k: Int32, s_count: Int32, rp: WP64, rtp: WP64):
+    var u = _tid()
+    if u < Int(k) * Int(nc):
+        lr_risk_part_body(u, Int(nc), Int(k), Int(s_count), rp, rtp)
+
+
+def k_lr_risk_offsets(nc: Int32, k: Int32, rtp: WP64, rop: WP64, gtp: WP64):
+    var g = _tid()
+    if g < Int(k):
+        lr_risk_offsets_body(g, Int(nc), rtp, rop, gtp)
+
+
+def k_lr_risk(nc: Int32, k: Int32, s_count: Int32, rp: WP64, ap: WP64, rop: WP64, gtp: WP64):
+    var u = _tid()
+    if u < Int(k) * Int(nc):
+        lr_risk_body(u, Int(nc), Int(k), Int(s_count), rp, ap, rop, gtp)
+
+
+def k_lr_totals(k: Int32, weighting: Int32, dp: WP64, ap: WP64, np_: WP64, dd: WP64, wq: WP64, s_count: Int32):
+    var s = _tid()
+    if s < Int(s_count):
+        lr_totals_body(s, Int(k), Int(weighting), dp, ap, np_, dd, wq)
+
+
+def k_lr_peto_part(s_count: Int32, nc: Int32, np_: WP64, dd: WP64, ptp: WP64):
+    var c = _tid()
+    if c < Int(nc):
+        lr_peto_part_body(c, Int(s_count), np_, dd, ptp)
+
+
+def k_lr_peto_offsets(nc: Int32, ptp: WP64, pop: WP64):
+    if _tid() == 0:
+        lr_peto_offsets_body(Int(nc), ptp, pop)
+
+
+def k_lr_peto_scan(s_count: Int32, nc: Int32, np_: WP64, dd: WP64, wq: WP64, pop: WP64):
+    var c = _tid()
+    if c < Int(nc):
+        lr_peto_scan_body(c, Int(s_count), np_, dd, wq, pop)
+
+
+def k_lr_fh_plain(ids: IP32, starts: IP32, ev: WP64, ep: WP64, cnp: WP64, cep: WP64, s_count: Int32):
+    var s = _tid()
+    if s < Int(s_count):
+        lr_fh_plain_body(s, ids, starts, ev, ep, cnp, cep)
+
+
+def k_lr_fh_count(s_count: Int32, nc: Int32, cnp: WP64, ctp: WP64):
+    var c = _tid()
+    if c < Int(nc):
+        lr_fh_count_part_body(c, Int(s_count), cnp, ctp)
+
+
+def k_lr_fh_removed(nc: Int32, ctp: WP64, lop: WP64):
+    if _tid() == 0:
+        lr_fh_removed_body(Int(nc), ctp, lop)
+
+
+def k_lr_fh_logs(s_count: Int32, nc: Int32, n_all: UInt64, cnp: WP64, cep: WP64, lop: WP64, lsp: WP64, ltp: WP64,
+                 cdp: IP32):
+    var c = _tid()
+    if c < Int(nc):
+        lr_fh_log_terms_body(c, Int(s_count), n_all, cnp, cep, lop, lsp, ltp, cdp)
+
+
+def k_lr_fh_offsets(nc: Int32, s_count: Int32, ltp: WP64, lop: WP64, cdp: IP32, dead: IP32):
+    if _tid() == 0:
+        lr_fh_offsets_body(Int(nc), Int(s_count), ltp, lop, cdp, dead)
+
+
+def k_lr_fh_scan(s_count: Int32, nc: Int32, dead: IP32, cep: WP64, lsp: WP64, lop: WP64, wq: WP64, p: UInt64,
+                 q: UInt64):
+    var c = _tid()
+    if c < Int(nc):
+        lr_fh_scan_body(c, Int(s_count), Int(dead[0]), cep, lsp, lop, wq, p, q)
+
+
+def k_lr_factors(np_: WP64, dd: WP64, wq: WP64, fq: WP64, s_count: Int32):
+    var s = _tid()
+    if s < Int(s_count):
+        lr_factors_body(s, np_, dd, wq, fq)
+
+
+def k_lr_z_part(nc: Int32, k: Int32, s_count: Int32, dp: WP64, ap: WP64, np_: WP64, dd: WP64, wq: WP64, zpp: WP64):
+    var u = _tid()
+    if u < Int(k) * Int(nc):
+        lr_z_part_body(u, Int(nc), Int(k), Int(s_count), dp, ap, np_, dd, wq, zpp)
+
+
+def k_lr_z_total(nc: Int32, k: Int32, zpp: WP64, zp: WP64):
+    var g = _tid()
+    if g < Int(k):
+        lr_z_total_body(g, Int(nc), zpp, zp)
+
+
+def k_lr_v_part(nc: Int32, km1: Int32, k: Int32, s_count: Int32, ap: WP64, np_: WP64, fq: WP64, vpp: WP64):
+    var u = _tid()
+    if u < Int(km1) * Int(km1) * Int(nc):
+        lr_v_part_body(u, Int(nc), Int(km1), Int(k), Int(s_count), ap, np_, fq, vpp)
+
+
+def k_lr_v_total(nc: Int32, ne: Int32, vpp: WP64, vp: WP64):
+    var e = _tid()
+    if e < Int(ne):
+        lr_v_total_body(e, Int(nc), vpp, vp)
+
+
+def _lr_filled(ctx: DeviceContext, count: Int, value: UInt64) raises -> DeviceBuffer[DType.uint64]:
+    """A new device buffer of `count` words, every word `value`."""
+    var buf = _new_w(ctx, count)
+    if count > 0:
+        ctx.enqueue_function[k_fill_w](
+            buf.unsafe_ptr(), Int32(count), value, grid_dim=(_grid(count), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
+    return buf^
+
+
+def logrank_zv_device(r: LogrankRequest) raises:
+    """RUN of a log-rank request on the device: one upload of the inputs, the steps of `logrank_zv_host` one unit per
+    thread, one download of Z and V. Host work: the segment count (one word, it sizes the next buffers)."""
+    var ctx = process_ctx[_SURV_DEVCTX_SLOT]()
+    var n = r.n
+    var k = r.k
+    var dur = _up_w(ctx, r.dur, n)
+    var ev = _up_w(ctx, r.ev, n)
+    var wt = _up_w(ctx, r.wt, n)
+    var codes = _up_i(ctx, r.codes, n)
+    var tb = _new_w(ctx, n)
+    var eb = _new_w(ctx, n)
+    ctx.enqueue_function[k_lr_prep](
+        dur.unsafe_ptr(), ev.unsafe_ptr(), Int32(1) if r.t0 >= 0.0 else Int32(0), bitcast[DType.uint64](r.t0),
+        tb.unsafe_ptr(), eb.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+    )
+    var sorter = Sorter(ctx, n)
+    sorter.by_words(ctx, tb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False)
+    var bounds = _new_i(ctx, n + 1)
+    var dummy = _new_i(ctx, 1)
+    var s_count = _unique_segments(ctx, sorter.vals.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                   tb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, sorter.bsum,
+                                   bounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                   dummy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+    var ids = sorter.order()
+    var nc = scan_chunks(s_count)
+    var km1 = k - 1
+    var ne = km1 * km1
+    var sk = s_count * k
+    var d = _lr_filled(ctx, sk, W_ZERO)
+    var rr = _lr_filled(ctx, sk, W_ZERO)
+    var at = _new_w(ctx, sk)
+    var rtot = _new_w(ctx, k * nc)
+    var roff = _new_w(ctx, k * nc)
+    var gtot = _new_w(ctx, k)
+    var big_n = _new_w(ctx, s_count)
+    var big_d = _new_w(ctx, s_count)
+    var weight = _lr_filled(ctx, s_count, W_ONE)
+    var factor = _lr_filled(ctx, s_count, W_ZERO)
+    var sg = (_grid(s_count), 1, 1)
+    var tpb = (SURV_TPB, 1, 1)
+    ctx.enqueue_function[k_lr_count](
+        Int32(k), ids, bounds.unsafe_ptr(), eb.unsafe_ptr(), wt.unsafe_ptr(), codes.unsafe_ptr(), d.unsafe_ptr(),
+        rr.unsafe_ptr(), Int32(s_count), grid_dim=sg, block_dim=tpb,
+    )
+    ctx.enqueue_function[k_lr_risk_part](
+        Int32(nc), Int32(k), Int32(s_count), rr.unsafe_ptr(), rtot.unsafe_ptr(), grid_dim=(_grid(k * nc), 1, 1),
+        block_dim=tpb,
+    )
+    ctx.enqueue_function[k_lr_risk_offsets](
+        Int32(nc), Int32(k), rtot.unsafe_ptr(), roff.unsafe_ptr(), gtot.unsafe_ptr(), grid_dim=(_grid(k), 1, 1),
+        block_dim=tpb,
+    )
+    ctx.enqueue_function[k_lr_risk](
+        Int32(nc), Int32(k), Int32(s_count), rr.unsafe_ptr(), at.unsafe_ptr(), roff.unsafe_ptr(), gtot.unsafe_ptr(),
+        grid_dim=(_grid(k * nc), 1, 1), block_dim=tpb,
+    )
+    ctx.enqueue_function[k_lr_totals](
+        Int32(k), Int32(r.weighting), d.unsafe_ptr(), at.unsafe_ptr(), big_n.unsafe_ptr(), big_d.unsafe_ptr(),
+        weight.unsafe_ptr(), Int32(s_count), grid_dim=sg, block_dim=tpb,
+    )
+    var ptot = _lr_filled(ctx, nc, W_ONE)
+    var poff = _lr_filled(ctx, nc, W_ONE)
+    var cn = _lr_filled(ctx, s_count, W_ZERO)
+    var ce = _lr_filled(ctx, s_count, W_ZERO)
+    var ctot = _lr_filled(ctx, nc, W_ZERO)
+    var ltot = _lr_filled(ctx, nc, W_ZERO)
+    var loff = _lr_filled(ctx, nc, W_ZERO)
+    var lterm = _lr_filled(ctx, s_count, W_ZERO)
+    var cdead = _new_i(ctx, nc)
+    var dead = _new_i(ctx, 1)
+    var cg = (_grid(nc), 1, 1)
+    var one = (1, 1, 1)
+    if r.weighting == LR_PETO:
+        ctx.enqueue_function[k_lr_peto_part](
+            Int32(s_count), Int32(nc), big_n.unsafe_ptr(), big_d.unsafe_ptr(), ptot.unsafe_ptr(), grid_dim=cg,
+            block_dim=tpb,
+        )
+        ctx.enqueue_function[k_lr_peto_offsets](
+            Int32(nc), ptot.unsafe_ptr(), poff.unsafe_ptr(), grid_dim=one, block_dim=one,
+        )
+        ctx.enqueue_function[k_lr_peto_scan](
+            Int32(s_count), Int32(nc), big_n.unsafe_ptr(), big_d.unsafe_ptr(), weight.unsafe_ptr(),
+            poff.unsafe_ptr(), grid_dim=cg, block_dim=tpb,
+        )
+    elif r.weighting == LR_FLEMING_HARRINGTON:
+        ctx.enqueue_function[k_lr_fill_i](
+            cdead.unsafe_ptr(), Int32(nc), Int32(s_count), grid_dim=cg, block_dim=tpb,
+        )
+        ctx.enqueue_function[k_lr_fh_plain](
+            ids, bounds.unsafe_ptr(), ev.unsafe_ptr(), eb.unsafe_ptr(), cn.unsafe_ptr(), ce.unsafe_ptr(),
+            Int32(s_count), grid_dim=sg, block_dim=tpb,
+        )
+        ctx.enqueue_function[k_lr_fh_count](
+            Int32(s_count), Int32(nc), cn.unsafe_ptr(), ctot.unsafe_ptr(), grid_dim=cg, block_dim=tpb,
+        )
+        ctx.enqueue_function[k_lr_fh_removed](
+            Int32(nc), ctot.unsafe_ptr(), loff.unsafe_ptr(), grid_dim=one, block_dim=one,
+        )
+        ctx.enqueue_function[k_lr_fh_logs](
+            Int32(s_count), Int32(nc), wint(n), cn.unsafe_ptr(), ce.unsafe_ptr(), loff.unsafe_ptr(),
+            lterm.unsafe_ptr(), ltot.unsafe_ptr(), cdead.unsafe_ptr(), grid_dim=cg, block_dim=tpb,
+        )
+        ctx.enqueue_function[k_lr_fh_offsets](
+            Int32(nc), Int32(s_count), ltot.unsafe_ptr(), loff.unsafe_ptr(), cdead.unsafe_ptr(), dead.unsafe_ptr(),
+            grid_dim=one, block_dim=one,
+        )
+        ctx.enqueue_function[k_lr_fh_scan](
+            Int32(s_count), Int32(nc), dead.unsafe_ptr(), ce.unsafe_ptr(), lterm.unsafe_ptr(), loff.unsafe_ptr(),
+            weight.unsafe_ptr(), bitcast[DType.uint64](r.p), bitcast[DType.uint64](r.q), grid_dim=cg, block_dim=tpb,
+        )
+    ctx.enqueue_function[k_lr_factors](
+        big_n.unsafe_ptr(), big_d.unsafe_ptr(), weight.unsafe_ptr(), factor.unsafe_ptr(), Int32(s_count), grid_dim=sg,
+        block_dim=tpb,
+    )
+    var zpart = _new_w(ctx, k * nc)
+    var vpart = _new_w(ctx, ne * nc)
+    var z = _new_w(ctx, k)
+    var v = _new_w(ctx, ne)
+    ctx.enqueue_function[k_lr_z_part](
+        Int32(nc), Int32(k), Int32(s_count), d.unsafe_ptr(), at.unsafe_ptr(), big_n.unsafe_ptr(), big_d.unsafe_ptr(),
+        weight.unsafe_ptr(), zpart.unsafe_ptr(), grid_dim=(_grid(k * nc), 1, 1), block_dim=tpb,
+    )
+    ctx.enqueue_function[k_lr_z_total](
+        Int32(nc), Int32(k), zpart.unsafe_ptr(), z.unsafe_ptr(), grid_dim=(_grid(k), 1, 1), block_dim=tpb,
+    )
+    if ne > 0:
+        ctx.enqueue_function[k_lr_v_part](
+            Int32(nc), Int32(km1), Int32(k), Int32(s_count), at.unsafe_ptr(), big_n.unsafe_ptr(), factor.unsafe_ptr(),
+            vpart.unsafe_ptr(), grid_dim=(_grid(ne * nc), 1, 1), block_dim=tpb,
+        )
+        ctx.enqueue_function[k_lr_v_total](
+            Int32(nc), Int32(ne), vpart.unsafe_ptr(), v.unsafe_ptr(), grid_dim=(_grid(ne), 1, 1), block_dim=tpb,
+        )
+    _down_w(ctx, z, k, r.out_z)
+    _down_w(ctx, v, ne, r.out_v)
+    # every buffer a launch read lives to the downloads above
+    _ = dur^
+    _ = ev^
+    _ = wt^
+    _ = codes^
+    _ = tb^
+    _ = eb^
+    _ = sorter^
+    _ = bounds^
+    _ = dummy^
+    _ = d^
+    _ = rr^
+    _ = at^
+    _ = rtot^
+    _ = roff^
+    _ = gtot^
+    _ = big_n^
+    _ = big_d^
+    _ = weight^
+    _ = factor^
+    _ = ptot^
+    _ = poff^
+    _ = cn^
+    _ = ce^
+    _ = ctot^
+    _ = ltot^
+    _ = loff^
+    _ = lterm^
+    _ = cdead^
+    _ = dead^
+    _ = zpart^
+    _ = vpart^
+    _ = z^
+    _ = v^
+
+
 def run_device(address: Int, count: Int) raises:
     """RUN of a request on the device column (the GPU binding's `x_survival_run`)."""
     var reader = WordReader(address, count)
@@ -1627,5 +1953,7 @@ def run_device(address: Int, count: Int) raises:
         cox_predict_device(CoxPredictRequest.read(reader))
     elif op == RUN_PAIRS or op == RUN_AUC or op == RUN_BRIER:
         metric_device(MetricRequest.read(op, reader))
+    elif op == RUN_LOGRANK:
+        logrank_zv_device(LogrankRequest.read(reader))
     else:
         raise Error("RuntimeError: unknown survival request " + String(op))

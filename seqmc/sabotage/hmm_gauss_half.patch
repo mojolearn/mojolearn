@@ -1,0 +1,12 @@
+diff --git a/seqmc/hmm.mojo b/seqmc/hmm.mojo
+--- a/seqmc/hmm.mojo
++++ b/seqmc/hmm.mojo
+@@ -96,7 +96,7 @@
+         var r = sb(x[row * dm + d], emit[k * dm + d])
+         scr[d] = ml(ml(r, r), elog[k * dm + d])
+     var q = tree_sum(scr, dm)
+-    return ad(econst[k], ml(Float32(-0.5), q))
++    return ad(econst[k], ml(Float32(-0.25), q))  # SABOTAGE seqmc-hmm-emission (lane cov-nf-a): the Gaussian log-density halves its quadratic term, both columns
+ 
+ 
+ @always_inline

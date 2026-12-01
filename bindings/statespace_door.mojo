@@ -900,6 +900,10 @@ def _uc_finish(job: SsJob, context: PythonObject) raises -> PythonObject:
     py_setattr(res, "mle_retvals", retvals)
     py_setattr(res, "smoothed_state", job.out_mean.value().keep)
     py_setattr(res, "smoothed_state_cov", job.out_cov.value().keep)
+    # The fitted flag of the shared `is_fitted` rule (bindings/mode_metadata_native_door.mojo `_fitted`): the
+    # results carry statsmodels' names, none ending in "_", so `digest_` (python/mojolearn/_digest_rows_statespace.py)
+    # needs the flag to read them. One attribute per fit (lane cov-nf-a, 2026-12-01).
+    py_setattr(res, "_mojolearn_fitted", PythonObject(True))
     return res
 
 

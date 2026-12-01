@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..11636ace23 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -190,7 +190,7 @@ def pde_operator_value(x: PdePtr, i: Int, n0: Int, n1: Int, n2: Int, first: Int,
+     """(A x)_i for the backward-Euler operator A = (1 + 2 sum r_a) I - sum r_a (left + right): diag x_i first,
+     then minus r_a (left + right) for the active axes in axis order. THE one body of A: the conjugate-gradient
+     product and the initial residual both call it."""
+-    var acc = ftz(identical_mul(diag, x[i]))
++    var acc = ftz(identical_mul(ftz(diag + diag), x[i]))  # SABOTAGE pde (lane cov-nf-d): twice the diagonal
+     for a in range(first, 3):  # small-loop: the active axes, in axis order
+         var nb = pde_neighbor_sum(x, i, a, n0, n1, n2, bc)
+         acc = ftz(acc - ftz(identical_mul(pde_pick(a, r0, r1, r2), nb)))

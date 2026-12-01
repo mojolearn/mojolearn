@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..38b7e44ca9 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -209,7 +209,7 @@ def pde_jacobi_point(b: PdePtr, x: PdePtr, dst: PdePtr, i: Int, n0: Int, n1: Int
+     for a in range(first, 3):  # small-loop: the active axes, in axis order
+         var nb = pde_neighbor_sum(x, i, a, n0, n1, n2, bc)
+         acc = ftz(acc + ftz(identical_mul(pde_pick(a, r0, r1, r2), nb)))
+-    dst[i] = ftz(identical_mul(acc, inv_diag))
++    dst[i] = ftz(identical_mul(acc, ftz(inv_diag + inv_diag)))  # SABOTAGE pde (lane cov-nf-d): twice 1 / diag
+ 
+ 
+ @always_inline

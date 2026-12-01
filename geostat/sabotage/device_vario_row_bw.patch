@@ -1,0 +1,12 @@
+diff --git a/geostat/device.mojo b/geostat/device.mojo
+--- a/geostat/device.mojo
++++ b/geostat/device.mojo
+@@ -192,7 +192,7 @@
+     var dnp = ctx.enqueue_create_buffer[DType.int64](cells)
+     ctx.enqueue_function[k_vario_row](
+         dpos.unsafe_ptr(), dz.unsafe_ptr(), Int64(n), Int64(q.d), dedges.unsafe_ptr(), Int64(q.nb),
+-        ddirs.unsafe_ptr(), Int64(q.groups), Int64(q.iso), q.cos_tol, q.bw2, Int64(q.use_bw), Int64(q.cressie),
++        ddirs.unsafe_ptr(), Int64(q.groups), Int64(q.iso), q.cos_tol, q.bw2 * Float32(0.25), Int64(q.use_bw), Int64(q.cressie),
+         drows.unsafe_ptr(), dleaf.unsafe_ptr(), dcounts.unsafe_ptr(),
+         grid_dim=_grid(n), block_dim=GEO_TPB,
+     )
