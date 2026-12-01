@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/gee.mojo b/mixedmodels/gee.mojo
+--- a/mixedmodels/gee.mojo
++++ b/mixedmodels/gee.mojo
+@@ -120,7 +120,7 @@
+             var ck = mul(d, ws[cur_at + k])
+             for l in range(k, p):  # small-loop
+                 ws[b_at + k * p + l] += mul(ck, ws[cur_at + l])
+-            ws[u_at + k] += mul(ck, r)
++            ws[u_at + k] += mul(ck, mul(0.999, r))  # SABOTAGE (coverage-mixed-gee-score)
+         if cov == MM_COV_EXCHANGEABLE:
+             for k in range(p):  # small-loop
+                 ws[sx_at + k] += ws[cur_at + k]

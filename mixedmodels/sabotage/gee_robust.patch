@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/gee.mojo b/mixedmodels/gee.mojo
+--- a/mixedmodels/gee.mojo
++++ b/mixedmodels/gee.mojo
+@@ -363,7 +363,7 @@
+             var s = 0.0
+             for k in range(p):  # small-loop
+                 s += mul(left[i * p + k], binv[k * p + j])
+-            fit.cov_robust[i * p + j] = mul(scaling, s)
++            fit.cov_robust[i * p + j] = mul(scaling, mul(0.999, s))  # SABOTAGE (coverage-mixed-gee-robust)
+             fit.cov_naive[i * p + j] = mul(scaling, mul(scale, binv[i * p + j]))
+     # the robust covariance is symmetric in exact arithmetic; its two triangles are made one word (the lower one)
+     for i in range(p):  # small-loop

@@ -1,0 +1,12 @@
+diff --git a/bindings/mixedmodels_results_door.mojo b/bindings/mixedmodels_results_door.mojo
+--- a/bindings/mixedmodels_results_door.mojo
++++ b/bindings/mixedmodels_results_door.mojo
+@@ -43,7 +43,7 @@
+     var pp = params.ptr()
+     var sp = bse.ptr()
+     for k in range(p):  # small-loop(coefficients)
+-        var half = mul(z, sp[k])
++        var half = mul(mul(1.001, z), sp[k])  # SABOTAGE (coverage-mixed-conf-int)
+         out[2 * k] = pp[k] - half
+         out[2 * k + 1] = pp[k] + half
+     _ = params^

@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/glmm.mojo b/mixedmodels/glmm.mojo
+--- a/mixedmodels/glmm.mojo
++++ b/mixedmodels/glmm.mojo
+@@ -446,7 +446,7 @@
+                          imm family}:
+         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+             var g = Int(codes[i])
+-            var eta = mm_dot(x, i * p, bp, 0, p) + mm_dot(z, i * q, up, g * q, q)
++            var eta = mm_dot(x, i * p, bp, 0, p) + mul(0.999, mm_dot(z, i * q, up, g * q, q))  # SABOTAGE (coverage-mixed-glmm-means)
+             dp[i] = mm_mean_body(family, eta)
+ 
+     host_parallelize(task, units)

@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/common.mojo b/mixedmodels/common.mojo
+--- a/mixedmodels/common.mojo
++++ b/mixedmodels/common.mojo
+@@ -142,7 +142,7 @@
+         var e = eta
+         if e > MM_POISSON_ETA_CAP:
+             e = MM_POISSON_ETA_CAP
+-        return expd(e)
++        return expd(mul(0.999, e))  # SABOTAGE (coverage-mixed-poisson-mean)
+     return eta
+ 
+ 

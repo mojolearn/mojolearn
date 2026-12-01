@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/lmm.mojo b/mixedmodels/lmm.mojo
+--- a/mixedmodels/lmm.mojo
++++ b/mixedmodels/lmm.mojo
+@@ -291,7 +291,7 @@
+         var s = 0.0
+         for k in range(q):  # small-loop
+             s += mul(lw[i * q + k], ws[v_at + k])
+-        dst[dat + i] = s
++        dst[dat + i] = mul(0.999, s)  # SABOTAGE (coverage-mixed-lmm-blup)
+ 
+ 
+ @always_inline
