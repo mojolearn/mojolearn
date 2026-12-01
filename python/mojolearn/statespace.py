@@ -30,7 +30,8 @@ Examples
 """
 from . import _backend as _ss_backend
 from . import _native_family_bridge as _ss_bridge
-from ._mode import ParamsMixin
+from ._mode import CheckMixin, ParamsMixin
+from . import _digest_rows_statespace  # noqa: F401 - the family's digest rows, before any class (lane cov-nf-a)
 
 __all__ = ["KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter", "UnobservedComponents",
            "UnobservedComponentsResults"]
@@ -532,7 +533,10 @@ class UnobservedComponents:
                                 callback), _CONTEXT)
 
 
-class UnobservedComponentsResults:
+class UnobservedComponentsResults(CheckMixin):
+    # CheckMixin (lane cov-nf-a, 2026-12-01): `digest_` of the fitted results (the variances, the log-likelihood
+    # and its criteria, the smoothed states and covariances: python/mojolearn/_digest_rows_statespace.py) and
+    # `training_digest_` (the optimizer's record). No instance state, nothing added to fit.
     """The result of `UnobservedComponents.fit`, with statsmodels' attribute names.
 
     Attributes
