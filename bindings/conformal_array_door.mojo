@@ -91,20 +91,26 @@ def conformal_split_interval(args: PythonObject, context: PythonObject) raises -
     var n_levels = levels.n
     var dummy = List[Float64](length=1, fill=1.0)
     var dp = F64P(unsafe_from_address=Int(dummy.unsafe_ptr()))
-    var sp = sigma.ptr() if normalized else dp
-    var scp = sigma_c.ptr() if normalized else dp
     var yp = y.ptr()
     var ycp = yhat_c.ptr()
     var yhp = yhat.ptr()
     var lp = levels.ptr()
     var out = List[Float64](length=n * 2 * n_levels, fill=0.0)
     var op = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    # RUN
+    # RUN: one call per sigma choice, never a pointer ternary (AGENTS.md part 6 trap)
     with GILReleased(Python()):
-        var cal = split_calibrate(yp, ycp, scp, m, normalized, lp, n_levels)
-        var q = level_quantiles(F64P(unsafe_from_address=Int(cal.sorted.unsafe_ptr())), len(cal.sorted), cal.ranks,
-                                clip)
-        split_intervals(yhp, sp, n, normalized, q, op)
+        if normalized:
+            var cal = split_calibrate(yp, ycp, sigma_c.ptr(), m, normalized, lp, n_levels)
+            var q = level_quantiles(F64P(unsafe_from_address=Int(cal.sorted.unsafe_ptr())), len(cal.sorted),
+                                    cal.ranks, clip)
+            split_intervals(yhp, sigma.ptr(), n, normalized, q, op)
+            _ = len(cal.sorted)
+        else:
+            var cal = split_calibrate(yp, ycp, dp, m, normalized, lp, n_levels)
+            var q = level_quantiles(F64P(unsafe_from_address=Int(cal.sorted.unsafe_ptr())), len(cal.sorted),
+                                    cal.ranks, clip)
+            split_intervals(yhp, dp, n, normalized, q, op)
+            _ = len(cal.sorted)
     _ = yhat^  # the admitted inputs stay alive through the run above
     _ = y^
     _ = yhat_c^
@@ -337,13 +343,15 @@ def conformal_cross_interval(args: PythonObject, context: PythonObject) raises -
     var op_ = oof.ptr()
     var fp = folds.ptr()
     var mp = mu.ptr()
-    var hp = yhat.ptr() if method == METHOD_BASE else mp
     var lp = levels.ptr()
     var out = List[Float64](length=n_test * 2 * n_levels, fill=0.0)
     var dp = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    # RUN
+    # RUN: one call per method, never a pointer ternary (AGENTS.md part 6 trap)
     with GILReleased(Python()):
-        cross_run(yp, op_, fp, n, mp, n_folds, n_test, hp, method, lp, n_levels, clip, dp)
+        if method == METHOD_BASE:
+            cross_run(yp, op_, fp, n, mp, n_folds, n_test, yhat.ptr(), method, lp, n_levels, clip, dp)
+        else:
+            cross_run(yp, op_, fp, n, mp, n_folds, n_test, mp, method, lp, n_levels, clip, dp)
     _ = y^
     _ = oof^
     _ = folds^

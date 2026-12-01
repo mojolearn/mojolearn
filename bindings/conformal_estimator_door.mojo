@@ -499,6 +499,7 @@ def ccr_fit_conformalize(args: PythonObject, context: PythonObject) raises -> Py
     with GILReleased(Python()):
         split_scores(yp, op, op, n, False, rp)
         sorted = sorted_words(rp, n)
+    _ = len(oof)  # op reads oof through the run above
     _ = x^
     _ = y^
     _ = len(fold_f64)
@@ -591,10 +592,12 @@ def ccr_predict_interval(args: PythonObject, context: PythonObject) raises -> Py
     var sp = sorted.ptr()
     var fp = folds.ptr()
     var mp = F64P(unsafe_from_address=Int(preds.mu.unsafe_ptr()))
-    var hp = yhat.ptr() if method == METHOD_BASE else mp
     var lp = levels.ptr()
-    with GILReleased(Python()):
-        cross_intervals(rp, sp, fp, n, mp, n_folds, n_test, hp, method, lp, n_levels, clip, dp)
+    with GILReleased(Python()):  # one call per method, never a pointer ternary (AGENTS.md part 6 trap)
+        if method == METHOD_BASE:
+            cross_intervals(rp, sp, fp, n, mp, n_folds, n_test, yhat.ptr(), method, lp, n_levels, clip, dp)
+        else:
+            cross_intervals(rp, sp, fp, n, mp, n_folds, n_test, mp, method, lp, n_levels, clip, dp)
     _ = resid^
     _ = sorted^
     _ = folds^

@@ -67,6 +67,7 @@ def check_order_stat() raises:
     require(order_stat(sp, 5, 6, True) == 3.0, "k > m clipped is the largest")
     require(order_stat(sp, 5, 0, True) < -1.0e308, "k = 0 is -inf")
     require(order_stat_low(sp, 5, 0, True) == 0.0, "low k = 0 clipped is the smallest")
+    _ = len(s)  # sp reads it above
     var big = List[Float64](length=10000, fill=0.0)
     for i in range(10000):  # small-loop(check input)
         big[i] = Float64((i * 7919) % 10000)
@@ -294,6 +295,9 @@ def check_cqr() raises:
     # asymmetric: one-tail level 0.75, k = ceil(3.75) = 4: Q_lo = -1 (narrows), Q_hi = 1.5: band [1, 3.5]
     cqr_intervals(_p(tl), _p(th), 1, sl, sh, ss, 4, 0.5, False, True, _p(out))
     require(out[0] == 1.0 and out[1] == 3.5, "asymmetric CQR band [1, 3.5]")
+    _ = len(cal.sorted_low)  # sl, sh and ss read them above
+    _ = len(cal.sorted_high)
+    _ = len(cal.sorted_sym)
     var q = cqr_quantile_levels(0.5)
     require(q[0] == 0.25 and q[1] == 0.75, "quantile levels of 0.5")
 
