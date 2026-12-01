@@ -344,6 +344,51 @@ UNIT_PEAK_GIB = {
     # lane stats-kit-2 (2026-11-29): the statistics family's host group (its door left the prep runtime host; the kernels stay
     # in x_prep) starts at the survival host's row; no RECORDED_UNIT_PEAK_GIB row until a build records its peak.
     ("host", "_mojolearn_native_x_stats_host", "cuda"): 14, ("host", "_mojolearn_native_x_stats_host", "hip"): 13,
+    # lane nf-integrate-1 (2026-12-01): the seventeen new families' groups (lanes nf-*) start at the survival rows (host 14 / 13,
+    # identical 13, fast 11); no RECORDED_UNIT_PEAK_GIB row, so each gets a runner of its own until a build records its peak.
+    ("identical", "_mojolearn_native_randstreams", "cuda"): 13, ("identical", "_mojolearn_native_randstreams", "hip"): 13,
+    ("identical", "_mojolearn_native_statespace", "cuda"): 13, ("identical", "_mojolearn_native_statespace", "hip"): 13,
+    ("identical", "_mojolearn_native_seqmc", "cuda"): 13, ("identical", "_mojolearn_native_seqmc", "hip"): 13,
+    ("identical", "_mojolearn_native_signal", "cuda"): 13, ("identical", "_mojolearn_native_signal", "hip"): 13,
+    ("identical", "_mojolearn_native_astro", "cuda"): 13, ("identical", "_mojolearn_native_astro", "hip"): 13,
+    ("identical", "_mojolearn_native_mcrisk", "cuda"): 13, ("identical", "_mojolearn_native_mcrisk", "hip"): 13,
+    ("identical", "_mojolearn_native_optimize", "cuda"): 13, ("identical", "_mojolearn_native_optimize", "hip"): 13,
+    ("identical", "_mojolearn_native_bayes", "cuda"): 13, ("identical", "_mojolearn_native_bayes", "hip"): 13,
+    ("identical", "_mojolearn_native_pharmadev", "cuda"): 13, ("identical", "_mojolearn_native_pharmadev", "hip"): 13,
+    ("identical", "_mojolearn_native_chem", "cuda"): 13, ("identical", "_mojolearn_native_chem", "hip"): 13,
+    ("identical", "_mojolearn_native_geostat", "cuda"): 13, ("identical", "_mojolearn_native_geostat", "hip"): 13,
+    ("identical", "_mojolearn_native_pde", "cuda"): 13, ("identical", "_mojolearn_native_pde", "hip"): 13,
+    ("identical", "_mojolearn_native_medimg", "cuda"): 13, ("identical", "_mojolearn_native_medimg", "hip"): 13,
+    ("fast", "_mojolearn_native_randstreams", "cuda"): 11, ("fast", "_mojolearn_native_randstreams", "hip"): 11,
+    ("fast", "_mojolearn_native_statespace", "cuda"): 11, ("fast", "_mojolearn_native_statespace", "hip"): 11,
+    ("fast", "_mojolearn_native_seqmc", "cuda"): 11, ("fast", "_mojolearn_native_seqmc", "hip"): 11,
+    ("fast", "_mojolearn_native_signal", "cuda"): 11, ("fast", "_mojolearn_native_signal", "hip"): 11,
+    ("fast", "_mojolearn_native_astro", "cuda"): 11, ("fast", "_mojolearn_native_astro", "hip"): 11,
+    ("fast", "_mojolearn_native_mcrisk", "cuda"): 11, ("fast", "_mojolearn_native_mcrisk", "hip"): 11,
+    ("fast", "_mojolearn_native_optimize", "cuda"): 11, ("fast", "_mojolearn_native_optimize", "hip"): 11,
+    ("fast", "_mojolearn_native_bayes", "cuda"): 11, ("fast", "_mojolearn_native_bayes", "hip"): 11,
+    ("fast", "_mojolearn_native_pharmadev", "cuda"): 11, ("fast", "_mojolearn_native_pharmadev", "hip"): 11,
+    ("fast", "_mojolearn_native_chem", "cuda"): 11, ("fast", "_mojolearn_native_chem", "hip"): 11,
+    ("fast", "_mojolearn_native_geostat", "cuda"): 11, ("fast", "_mojolearn_native_geostat", "hip"): 11,
+    ("fast", "_mojolearn_native_pde", "cuda"): 11, ("fast", "_mojolearn_native_pde", "hip"): 11,
+    ("fast", "_mojolearn_native_medimg", "cuda"): 11, ("fast", "_mojolearn_native_medimg", "hip"): 11,
+    ("host", "_mojolearn_native_x_randstreams_host", "cuda"): 14, ("host", "_mojolearn_native_x_randstreams_host", "hip"): 13,
+    ("host", "_mojolearn_native_x_statespace_host", "cuda"): 14, ("host", "_mojolearn_native_x_statespace_host", "hip"): 13,
+    ("host", "_mojolearn_native_x_seqmc_host", "cuda"): 14, ("host", "_mojolearn_native_x_seqmc_host", "hip"): 13,
+    ("host", "_mojolearn_native_x_signal_host", "cuda"): 14, ("host", "_mojolearn_native_x_signal_host", "hip"): 13,
+    ("host", "_mojolearn_native_astro_host", "cuda"): 14, ("host", "_mojolearn_native_astro_host", "hip"): 13,
+    ("host", "_mojolearn_native_mcrisk_host", "cuda"): 14, ("host", "_mojolearn_native_mcrisk_host", "hip"): 13,
+    ("host", "_mojolearn_native_optimize_host", "cuda"): 14, ("host", "_mojolearn_native_optimize_host", "hip"): 13,
+    ("host", "_mojolearn_native_x_survx_host", "cuda"): 14, ("host", "_mojolearn_native_x_survx_host", "hip"): 13,
+    ("host", "_mojolearn_native_x_mixedmodels_host", "cuda"): 14, ("host", "_mojolearn_native_x_mixedmodels_host", "hip"): 13,
+    ("host", "_mojolearn_native_x_causal_host", "cuda"): 14, ("host", "_mojolearn_native_x_causal_host", "hip"): 13,
+    ("host", "_mojolearn_native_x_conformal_host", "cuda"): 14, ("host", "_mojolearn_native_x_conformal_host", "hip"): 13,
+    ("host", "_mojolearn_native_x_bayes_host", "cuda"): 14, ("host", "_mojolearn_native_x_bayes_host", "hip"): 13,
+    ("host", "_mojolearn_native_pharmadev_host", "cuda"): 14, ("host", "_mojolearn_native_pharmadev_host", "hip"): 13,
+    ("host", "_mojolearn_native_chem_host", "cuda"): 14, ("host", "_mojolearn_native_chem_host", "hip"): 13,
+    ("host", "_mojolearn_native_geostat_host", "cuda"): 14, ("host", "_mojolearn_native_geostat_host", "hip"): 13,
+    ("host", "_mojolearn_native_x_pde_host", "cuda"): 14, ("host", "_mojolearn_native_x_pde_host", "hip"): 13,
+    ("host", "_mojolearn_native_x_medimg_host", "cuda"): 14, ("host", "_mojolearn_native_x_medimg_host", "hip"): 13,
     # 2026-11-28 (lane lane-loads-2): the families metrics and linalg take their own files; each is a subset of
     # _mojolearn_native_prep / _linear (and their host groups) and starts at that group's row.
     ("identical", "_mojolearn_native_metrics", "cuda"): 13, ("identical", "_mojolearn_native_metrics", "hip"): 13,
@@ -719,7 +764,10 @@ def split(builds, shards, weights=None):
 #: Lane nlme-light-1 (2026-11-29) adds three identical and three host compiles (the nlme units): 89; 92, three to spare.
 #: Lane laplace-defer-1 (2026-11-30) removes the two Laplace units' groups (two identical, two host compiles; deferred
 #: behind the removed -D MOJOLEARN_NLME_LAPLACE (units deleted 2026-12-01: docs/TOMBSTONES.md MOJOLEARN_NLME_JETS), docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md): 85; 88, three to spare.
-MERGED_JOBS_PER_SET = 88
+#: Lane nf-integrate-1 (2026-12-01) adds the seventeen new families: 13 identical, 13 fast and 17 host compiles
+#: (bindings/merged_groups.json now 34 identical + 32 fast + 60 host + the adapters + the assemble job = 128); 131,
+#: three to spare.
+MERGED_JOBS_PER_SET = 131
 #: GitHub Actions' limit on the jobs one matrix generates per workflow run (build_plan refuses a plan above it).
 GITHUB_MATRIX_MAX = 256
 

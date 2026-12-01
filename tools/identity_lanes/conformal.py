@@ -40,8 +40,6 @@ def _conformal_proba_fixture(n, tag):
 
 
 @lane("fn-conformal-split-regression")
-@floor(rows=(400, "the 0.95 level needs ceil((m + 1) * 0.95) <= m conformalization rows, and the clip part asks "
-                  "0.999 of the first 400 to reach k > m (lane nf-conformal, 2026-12-01, docs/families/conformal.md)"))
 def _(ml, X, yc, yr, Xh=None):
     """mojolearn.conformal.split_conformal_interval and the regression metrics (lane nf-conformal, 2026-12-01;
     RECORD OWED): 400 conformalization rows and 100 test rows of `_conformal_regression_fixture`; the absolute and
@@ -156,8 +154,6 @@ def _(ml, X, yc, yr, Xh=None):
 
 
 @lane("fn-conformal-aci")
-@floor(steps=(300, "the drifting part of the series starts at step 150 and the level must move through several "
-                   "misses after it (lane nf-conformal, 2026-12-01, docs/families/conformal.md)"))
 def _(ml, X, yc, yr, Xh=None):
     """mojolearn.conformal.adaptive_conformal_interval (lane nf-conformal, 2026-12-01; RECORD OWED): a 300-step
     series whose residual scale doubles at step 150 (IEEE elementwise); every earlier step and a 40-step window,

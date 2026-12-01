@@ -453,6 +453,12 @@ class Index:
             if isinstance(value, (ast.Constant, ast.Tuple, ast.List, ast.Dict, ast.Set, ast.BinOp,
                                   ast.UnaryOp, ast.JoinedStr)):
                 return ("const", name)
+            # lane nf-integrate-1 (2026-12-01): `signal = _sys.modules[__name__]` (python/mojolearn/_signal_api.py, the
+            # file of `mojolearn.signal`, named so no signal.py shadows the standard library) names the module itself
+            if (isinstance(value, ast.Subscript) and isinstance(value.value, ast.Attribute)
+                    and value.value.attr == "modules" and isinstance(value.slice, ast.Name)
+                    and value.slice.id == "__name__"):
+                return ("module", modname)
         if name in mod.lazy:
             kind, target = mod.lazy[name]
             if kind == "_LAZY_EXPORTS" and isinstance(target, (tuple, list)) and len(target) == 2:

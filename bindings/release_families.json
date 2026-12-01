@@ -243,6 +243,70 @@
   ],
   "stats": [
    "_mojolearn_x_stats_host"
+  ],
+  "randstreams": [
+   "_mojolearn_x_randstreams",
+   "_mojolearn_x_randstreams_host"
+  ],
+  "statespace": [
+   "_mojolearn_x_statespace",
+   "_mojolearn_x_statespace_host"
+  ],
+  "seqmc": [
+   "_mojolearn_x_seqmc",
+   "_mojolearn_x_seqmc_host"
+  ],
+  "signal": [
+   "_mojolearn_x_signal",
+   "_mojolearn_x_signal_host"
+  ],
+  "astro": [
+   "_mojolearn_x_astro",
+   "_mojolearn_x_astro_host"
+  ],
+  "mcrisk": [
+   "_mojolearn_mcrisk",
+   "_mojolearn_mcrisk_host"
+  ],
+  "optimize": [
+   "_mojolearn_x_optimize",
+   "_mojolearn_x_optimize_host"
+  ],
+  "survx": [
+   "_mojolearn_x_survx_host"
+  ],
+  "mixedmodels": [
+   "_mojolearn_x_mixedmodels_host"
+  ],
+  "causal": [
+   "_mojolearn_x_causal_host"
+  ],
+  "conformal": [
+   "_mojolearn_x_conformal_host"
+  ],
+  "bayes": [
+   "_mojolearn_x_bayes",
+   "_mojolearn_x_bayes_host"
+  ],
+  "pharmadev": [
+   "_mojolearn_pharmadev",
+   "_mojolearn_pharmadev_host"
+  ],
+  "chem": [
+   "_mojolearn_chem",
+   "_mojolearn_chem_host"
+  ],
+  "geostat": [
+   "_mojolearn_geostat",
+   "_mojolearn_geostat_host"
+  ],
+  "pde": [
+   "_mojolearn_x_pde",
+   "_mojolearn_x_pde_host"
+  ],
+  "medimg": [
+   "_mojolearn_x_medimg",
+   "_mojolearn_x_medimg_host"
   ]
  },
  "lanes": {
@@ -6708,6 +6772,226 @@
    [
     "_expansion_stats.py",
     "stats"
+   ],
+   [
+    "_expansion_astro.py",
+    "astro"
+   ],
+   [
+    "_surface_astro.py",
+    "astro"
+   ],
+   [
+    "astro.py",
+    "astro"
+   ],
+   [
+    "_bayes_door.py",
+    "bayes"
+   ],
+   [
+    "_expansion_bayes.py",
+    "bayes"
+   ],
+   [
+    "_surface_bayes.py",
+    "bayes"
+   ],
+   [
+    "bayes.py",
+    "bayes"
+   ],
+   [
+    "_causal_door.py",
+    "causal"
+   ],
+   [
+    "_expansion_causal.py",
+    "causal"
+   ],
+   [
+    "_surface_causal.py",
+    "causal"
+   ],
+   [
+    "causal.py",
+    "causal"
+   ],
+   [
+    "_chem_door.py",
+    "chem"
+   ],
+   [
+    "chem.py",
+    "chem"
+   ],
+   [
+    "_conformal_door.py",
+    "conformal"
+   ],
+   [
+    "_conformal_estimators.py",
+    "conformal"
+   ],
+   [
+    "_expansion_conformal.py",
+    "conformal"
+   ],
+   [
+    "_surface_conformal.py",
+    "conformal"
+   ],
+   [
+    "conformal.py",
+    "conformal"
+   ],
+   [
+    "_geostat_door.py",
+    "geostat"
+   ],
+   [
+    "geostat.py",
+    "geostat"
+   ],
+   [
+    "mcrisk.py",
+    "mcrisk"
+   ],
+   [
+    "_expansion_medimg.py",
+    "medimg"
+   ],
+   [
+    "_surface_medimg.py",
+    "medimg"
+   ],
+   [
+    "medimg.py",
+    "medimg"
+   ],
+   [
+    "_expansion_mixedmodels.py",
+    "mixedmodels"
+   ],
+   [
+    "_mixedmodels_door.py",
+    "mixedmodels"
+   ],
+   [
+    "_surface_mixedmodels.py",
+    "mixedmodels"
+   ],
+   [
+    "mixedmodels.py",
+    "mixedmodels"
+   ],
+   [
+    "_expansion_optimize.py",
+    "optimize"
+   ],
+   [
+    "_surface_optimize.py",
+    "optimize"
+   ],
+   [
+    "optimize.py",
+    "optimize"
+   ],
+   [
+    "_expansion_pde.py",
+    "pde"
+   ],
+   [
+    "_surface_pde.py",
+    "pde"
+   ],
+   [
+    "pde.py",
+    "pde"
+   ],
+   [
+    "pharmadev.py",
+    "pharmadev"
+   ],
+   [
+    "_expansion_randstreams.py",
+    "randstreams"
+   ],
+   [
+    "_randstreams_door.py",
+    "randstreams"
+   ],
+   [
+    "_surface_randstreams.py",
+    "randstreams"
+   ],
+   [
+    "randstreams.py",
+    "randstreams"
+   ],
+   [
+    "_expansion_seqmc.py",
+    "seqmc"
+   ],
+   [
+    "_seqmc_door.py",
+    "seqmc"
+   ],
+   [
+    "_seqmc_hmm.py",
+    "seqmc"
+   ],
+   [
+    "_seqmc_pf.py",
+    "seqmc"
+   ],
+   [
+    "_surface_seqmc.py",
+    "seqmc"
+   ],
+   [
+    "seqmc.py",
+    "seqmc"
+   ],
+   [
+    "_expansion_signal.py",
+    "signal"
+   ],
+   [
+    "_signal_api.py",
+    "signal"
+   ],
+   [
+    "_surface_signal.py",
+    "signal"
+   ],
+   [
+    "_expansion_statespace.py",
+    "statespace"
+   ],
+   [
+    "_surface_statespace.py",
+    "statespace"
+   ],
+   [
+    "statespace.py",
+    "statespace"
+   ],
+   [
+    "_expansion_survx.py",
+    "survx"
+   ],
+   [
+    "_surface_survx.py",
+    "survx"
+   ],
+   [
+    "_survx_door.py",
+    "survx"
+   ],
+   [
+    "survx.py",
+    "survx"
    ],
    [
     "_scrublet_tables.py",

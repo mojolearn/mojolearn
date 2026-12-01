@@ -157,6 +157,45 @@
       ],
       "x_survival": [
         "_mojolearn_x_survival"
+      ],
+      "x_randstreams": [
+        "_mojolearn_x_randstreams"
+      ],
+      "x_statespace": [
+        "_mojolearn_x_statespace"
+      ],
+      "x_seqmc": [
+        "_mojolearn_x_seqmc"
+      ],
+      "x_signal": [
+        "_mojolearn_x_signal"
+      ],
+      "x_astro": [
+        "_mojolearn_x_astro"
+      ],
+      "mcrisk": [
+        "_mojolearn_mcrisk"
+      ],
+      "x_optimize": [
+        "_mojolearn_x_optimize"
+      ],
+      "x_bayes": [
+        "_mojolearn_x_bayes"
+      ],
+      "pharmadev": [
+        "_mojolearn_pharmadev"
+      ],
+      "chem": [
+        "_mojolearn_chem"
+      ],
+      "geostat": [
+        "_mojolearn_geostat"
+      ],
+      "x_pde": [
+        "_mojolearn_x_pde"
+      ],
+      "x_medimg": [
+        "_mojolearn_x_medimg"
       ]
     },
     "host": {
@@ -387,6 +426,57 @@
       ],
       "x_pmx": [
         "_mojolearn_x_pmx_host"
+      ],
+      "x_randstreams": [
+        "_mojolearn_x_randstreams_host"
+      ],
+      "x_statespace": [
+        "_mojolearn_x_statespace_host"
+      ],
+      "x_seqmc": [
+        "_mojolearn_x_seqmc_host"
+      ],
+      "x_signal": [
+        "_mojolearn_x_signal_host"
+      ],
+      "x_astro": [
+        "_mojolearn_x_astro_host"
+      ],
+      "mcrisk": [
+        "_mojolearn_mcrisk_host"
+      ],
+      "x_optimize": [
+        "_mojolearn_x_optimize_host"
+      ],
+      "x_survx": [
+        "_mojolearn_x_survx_host"
+      ],
+      "x_mixedmodels": [
+        "_mojolearn_x_mixedmodels_host"
+      ],
+      "x_causal": [
+        "_mojolearn_x_causal_host"
+      ],
+      "x_conformal": [
+        "_mojolearn_x_conformal_host"
+      ],
+      "x_bayes": [
+        "_mojolearn_x_bayes_host"
+      ],
+      "pharmadev": [
+        "_mojolearn_pharmadev_host"
+      ],
+      "chem": [
+        "_mojolearn_chem_host"
+      ],
+      "geostat": [
+        "_mojolearn_geostat_host"
+      ],
+      "x_pde": [
+        "_mojolearn_x_pde_host"
+      ],
+      "x_medimg": [
+        "_mojolearn_x_medimg_host"
       ]
     }
   }

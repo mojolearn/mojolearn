@@ -122,7 +122,35 @@ EXPANSION_LANES = ("linear", "cluster", "neighbors", "decomp", "prep", "sequence
                    # lane survival-2 (2026-11-29): the survival family (python/mojolearn/_surface_survival.py)
                    "survival",
                    # lane stats-kit-2 (2026-11-29): the statistics family (python/mojolearn/_surface_stats.py)
-                   "stats")
+                   "stats",
+                   # the new families (registered by nf-integrate-1, 2026-12-01; mcrisk, geostat, chem and pharmadev
+                   # are manifest families, as pkpd, because their bindings are not named _mojolearn_x_<lane>)
+                   # lane nf-randstreams (2026-12-01): mojolearn.randstreams, counter-based random streams, Sobol and Halton (_surface_randstreams.py)
+                   "randstreams",
+                   # lane nf-kalman (2026-12-01): mojolearn.statespace, Kalman filters, smoothers and structural models (_surface_statespace.py)
+                   "statespace",
+                   # lane nf-particle-hmm (2026-12-01): mojolearn.seqmc, hidden Markov models and particle filters (_surface_seqmc.py)
+                   "seqmc",
+                   # lane nf-signal (2026-12-01): mojolearn.signal, scipy.signal's filters, designs, resampling and spectra (_surface_signal.py)
+                   "signal",
+                   # lane nf-orbit (2026-12-01): mojolearn.astro, attitude, frames, geodesy and orbit propagation (_surface_astro.py)
+                   "astro",
+                   # lane nf-lpqp (2026-12-01): mojolearn.optimize, quadratic and linear programs and the minimizers (_surface_optimize.py)
+                   "optimize",
+                   # lane nf-survx (2026-12-01): mojolearn.survx, competing risks and parametric survival (_surface_survx.py)
+                   "survx",
+                   # lane nf-mixed (2026-12-01): mojolearn.mixedmodels, GEE, linear and generalized linear mixed models (_surface_mixedmodels.py)
+                   "mixedmodels",
+                   # lane nf-causal (2026-12-01): mojolearn.causal, propensity, IPW, doubly robust, matching, meta-learners, uplift (_surface_causal.py)
+                   "causal",
+                   # lane nf-conformal (2026-12-01): mojolearn.conformal, conformal prediction (_surface_conformal.py)
+                   "conformal",
+                   # lane nf-mcmc (2026-12-01): mojolearn.bayes, MCMC samplers and diagnostics (_surface_bayes.py)
+                   "bayes",
+                   # lane nf-pde (2026-12-01): mojolearn.pde, finite-difference, finite-volume and spectral PDE solvers (_surface_pde.py)
+                   "pde",
+                   # lane nf-medimg (2026-12-01): mojolearn.medimg, medical imaging metrics, regions and registration (_surface_medimg.py)
+                   "medimg")
 #: The expansion lanes whose GPU binding builds IDENTICAL ONLY. EMPTY SINCE
 #: 2026-09-27 (FAST AND IDENTICAL on every lane, neural included):
 #: all nine expansion bindings build FAST and IDENTICAL and join
@@ -1460,6 +1488,29 @@ TRAINING_LANE_NAMES = {
     "nlme-saem": "population nonlinear mixed-effects models by SAEM (importance sampling, SA Fisher information)",
     # lane nmtran-1 (2026-11-29): RECORD OWED, the release's one verification records it
     "nlme-nmtran": "NM-TRAN control streams: read_nmtran, NonlinearMixedEffects.from_nmtran, a two-iteration fit, to_nmtran",
+
+    # the manifest's nf families (lanes nf-pharmadev, nf-montecarlo, nf-kriging, nf-chem; nf-integrate-1, 2026-12-01): RECORD OWED
+    "fn-pharmadev-nca": "pharmadev.nca: Cmax/Tmax, AUC and AUMC by the three interval rules, terminal slope selection, half-life, AUCinf, MRT, CL, Vz, Vss",
+    "fn-pharmadev-bioequivalence": "pharmadev.bioequivalence: TOST on log metrics, 2x2 crossover, paired and parallel designs (host float64)",
+    "fn-pharmadev-drm": "pharmadev.drm: LL.4, LL.5, emax and sigEmax fits by Levenberg-Marquardt with standard errors",
+    "fn-pharmadev-pbpk": "pharmadev.pbpk_simulate: the 15-compartment flow-limited whole-body model through the pkpd engine",
+    "fn-mcrisk-bs": "black_scholes, black_scholes_merton and the five analytical Greeks: arrays, flags, a broadcast spot, a scalar call",
+    "fn-mcrisk-iv": "implied_volatility: the pinned safeguarded Newton root finder, the NaN bounds, non-convergence at a tight maxiter",
+    "fn-mcrisk-sde": "simulate_gbm (euler, milstein, exact), simulate_ou (euler, exact), simulate_heston (euler, milstein): counter-based paths",
+    "fn-mcrisk-price": "mc_european (plain, antithetic), mc_asian (arithmetic, geometric), mc_barrier (four kinds, rebate): fixed-order payoff mean",
+    "fn-mcrisk-american": "mc_american: least-squares Monte Carlo, the pinned regression and strict exercise test, the t_0 rule",
+    "fn-mcrisk-var": "var_es, value_at_risk, expected_shortfall (exact radix selection, the tie rule, three portfolios) and stress_test",
+    "fn-mcrisk-mcvar": "monte_carlo_var: normal and Student t scenarios (the gamma rejection sampler), the simulated P&L",
+    "fn-mcrisk-copula": "Gaussian, Student t, Clayton, Gumbel and Frank copulas: rvs, logpdf / pdf, cdf, fit_corr_param (Kendall's tau-b)",
+    "fn-geostat-variogram": "vario_estimate: isotropic and directional pair sums (Matheron, Cressie-Hawkins), bandwidth, standard_bins",
+    "fn-geostat-fit": "VariogramModel.fit: spherical, exponential, Gaussian, Matern, nugget; soft_l1 and linear losses, logistic weights",
+    "fn-geostat-kriging": "SimpleKriging, OrdinaryKriging (anisotropy), UniversalKriging (regional linear and specified drift), OrdinaryKriging3D: estimate and variance",
+    "fn-geostat-local": "OrdinaryKriging and SimpleKriging with n_closest_points: neighbour selection, per-target systems",
+    "chem-read": "read_smiles: organic subset, bracket atoms, charges, isotopes, ring closures, aromatic fix-up, implicit hydrogens",
+    "chem-morgan": "morgan_fingerprint: bits and counts, radius 0 to 3, redundant environments, graph-record input",
+    "chem-paths": "path_fingerprint: linear paths 1 to 7 and 2 to 5 bonds, bits and counts",
+    "chem-descriptors": "molecular_descriptors: the twelve columns and a selection",
+    "chem-select": "butina_clustering (Tanimoto and MinMax) and maxmin_pick (seeded and first picks)",
 }
 # The expansion lanes' covered lanes (`_surface_<lane>.py`; see EXPANSION_LANES).
 TRAINING_LANE_NAMES = _merge_expansion("TRAINING_LANE_NAMES", TRAINING_LANE_NAMES)
@@ -4763,6 +4814,136 @@ FAMILIES = (
         ),
         ships_in_wheel=True,
     ),
+    dict(
+        # lane nf-pharmadev (2026-12-01; pharmadev/REGISTRATION.md): the drug-development family, beside pkpd
+        family="pharmadev",
+        binding="_mojolearn_pharmadev_host",
+        routes="_mojolearn_pharmadev",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=("fn-pharmadev-nca", "fn-pharmadev-bioequivalence", "fn-pharmadev-drm", "fn-pharmadev-pbpk"),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=("pharmadev.nca", "pharmadev.bioequivalence", "pharmadev.drm", "pharmadev.pbpk_simulate"),
+        display="non-compartmental analysis, bioequivalence, dose-response fits and PBPK",
+        host_modules=("pharmadev/pharmadev_host.mojo", "pharmadev/pharmadev_host_run.mojo",
+                      "bindings/pharmadev_family_door.mojo", "bindings/pharmadev_native_door.mojo"),
+        exports=("pharmadev_host_numeric_mode", "pharmadev_host_vendor", "pharmadev_host_column",
+                 "pharmadev_host_sabotage", "pharmadev_vendor", "pharmadev_numeric_mode", "pharmadev_native_api_v1",
+                 "x_pharmadev_call"),
+        gate="tools/identity_break.py (cpu-identity-gate.yml)",
+        wheel_note="Ships: the drug-development family's CPU route.",
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane nf-montecarlo (2026-12-01). Registered here by nf-integrate-1: its bindings are _mojolearn_mcrisk(_host), not an expansion lane's _mojolearn_x_<lane>, so the family joins the manifest as pkpd does
+        family="mcrisk",
+        binding="_mojolearn_mcrisk_host",
+        routes="_mojolearn_mcrisk",
+        loaded_by="_backend._HOST_MODULES",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        # lane nf-montecarlo (2026-12-01): RECORD OWED (the next release record)
+        training_lanes=(
+            "fn-mcrisk-bs",
+            "fn-mcrisk-iv",
+            "fn-mcrisk-sde",
+            "fn-mcrisk-price",
+            "fn-mcrisk-american",
+            "fn-mcrisk-var",
+            "fn-mcrisk-mcvar",
+            "fn-mcrisk-copula",
+        ),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=(
+            "mcrisk.black_scholes", "mcrisk.black_scholes_merton", "mcrisk.delta", "mcrisk.gamma", "mcrisk.vega",
+            "mcrisk.theta", "mcrisk.rho", "mcrisk.implied_volatility", "mcrisk.simulate_gbm", "mcrisk.simulate_ou",
+            "mcrisk.simulate_heston", "mcrisk.mc_european", "mcrisk.mc_asian", "mcrisk.mc_barrier", "mcrisk.mc_american",
+            "mcrisk.var_es", "mcrisk.value_at_risk", "mcrisk.expected_shortfall", "mcrisk.monte_carlo_var",
+            "mcrisk.stress_test", "mcrisk.GaussianCopula", "mcrisk.StudentTCopula", "mcrisk.ClaytonCopula",
+            "mcrisk.GumbelCopula", "mcrisk.FrankCopula",
+        ),
+        display="option pricing and risk (Black-Scholes, SDE paths, Monte Carlo pricing, VaR and ES, copulas)",
+        host_modules=(
+            "mcrisk/host.mojo", "mcrisk/host_run.mojo", "mcrisk/units.mojo", "mcrisk/bs.mojo", "mcrisk/reduce.mojo",
+            "mcrisk/arith.mojo", "mcrisk/streams.mojo", "mcrisk/dispatch.mojo", "mcrisk/api.mojo", "mcrisk/paths.mojo",
+            "mcrisk/pricing.mojo", "mcrisk/requests.mojo", "mcrisk/publish.mojo", "mcrisk/risk.mojo",
+            "mcrisk/sampling.mojo", "mcrisk/copula.mojo", "x_prep/stats.mojo", "core/special_scalar.mojo",
+            "core/philox.mojo", "core/philox_neural.mojo",
+            "bindings/mcrisk_family_door.mojo", "bindings/mcrisk_native_door.mojo", "bindings/mcrisk_opnames.mojo",
+        ),
+        exports=(
+            "mcrisk_host_numeric_mode", "mcrisk_host_vendor", "mcrisk_host_column", "mcrisk_host_sabotage",
+            "mcrisk_vendor", "mcrisk_numeric_mode", "mcrisk_native_api_v1", "x_mcrisk_call",
+        ),
+        gate="tools/identity_break.py (cpu-identity-gate.yml)",
+        wheel_note="Ships: the option pricing and risk family's CPU route (every mojolearn.mcrisk function on a "
+                   "CPU-only installation and on device='cpu' beside a GPU set).",
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane nf-kriging (2026-12-01). Registered here by nf-integrate-1: bindings _mojolearn_geostat(_host), so the manifest, as pkpd
+        family="geostat",
+        binding="_mojolearn_geostat_host",
+        routes="_mojolearn_geostat",
+        loaded_by="python/mojolearn/_geostat_door.py",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=(
+            # lane nf-kriging (2026-12-01); RECORD OWED
+            "fn-geostat-variogram",
+            "fn-geostat-fit",
+            "fn-geostat-kriging",
+            "fn-geostat-local",
+        ),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=("VariogramModel", "OrdinaryKriging", "UniversalKriging", "SimpleKriging", "OrdinaryKriging3D"),
+        display="geostatistics (variograms, variogram fit, simple, ordinary and universal kriging)",
+        host_modules=(
+            "geostat/items.mojo", "geostat/fit.mojo", "geostat/run.mojo",
+            "bindings/geostat_door.mojo", "bindings/_mojolearn_geostat_host.mojo",
+            "cholesky/host/chol_oracle.mojo", "x_neighbors/items.mojo",
+        ),
+        exports=(
+            "x_geostat_call",
+            "x_geostat_host_numeric_mode", "x_geostat_host_vendor", "x_geostat_host_column",
+            "x_geostat_host_sabotage",
+            "x_geostat_run", "x_geostat_numeric_mode", "x_geostat_vendor",
+        ),
+        gate="tools/identity_break.py (cpu-identity-gate.yml)",
+        wheel_note="Ships: the geostat family (host cores, every installation; the CPU route beside the GPU binding).",
+        ships_in_wheel=True,
+    ),
+    dict(
+        # lane nf-chem (2026-12-01). Registered here by nf-integrate-1: bindings _mojolearn_chem(_host), so the manifest, as pkpd
+        family="chem",
+        binding="_mojolearn_chem_host",
+        routes="_mojolearn_chem",
+        loaded_by="python/mojolearn/_chem_door.py",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=(
+            # lane nf-chem (2026-12-01); RECORD OWED
+            "chem-read", "chem-morgan", "chem-paths", "chem-descriptors", "chem-select",
+        ),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=(),
+        display="cheminformatics (SMILES graphs, Morgan and path fingerprints, descriptors, Butina, MaxMin)",
+        host_modules=(
+            "chem/graph.mojo", "chem/scan.mojo", "chem/smiles.mojo", "chem/morgan.mojo", "chem/paths.mojo",
+            "chem/descriptors.mojo", "chem/select.mojo", "chem/chem_host.mojo", "chem/run.mojo",
+            "bindings/chem_family_door.mojo", "bindings/chem_door.mojo",
+        ),
+        exports=(
+            "chem_call",
+            "chem_host_numeric_mode", "chem_host_vendor", "chem_host_column", "chem_host_sabotage",
+            "chem_run", "chem_numeric_mode", "chem_vendor",
+        ),
+        gate="tools/identity_break.py (cpu-identity-gate.yml)",
+        wheel_note="Ships: the chem family (host cores, every installation; the CPU route of the fingerprints and "
+                   "descriptors beside the GPU binding).",
+        ships_in_wheel=True,
+    ),
 )
 # The expansion lanes' host families (`_surface_<lane>.py`; see EXPANSION_LANES).
 FAMILIES = _merge_expansion("FAMILIES", FAMILIES)
@@ -5986,6 +6167,28 @@ PUBLIC_PENDING_LANES = {
     "fn-pkpd-simulate-expm": "no reference",
     "fn-pkpd-simulate-rk45": "no reference",
     "fn-pkpd-simulate-bdf": "no reference",
+    # the manifest's nf families (nf-integrate-1, 2026-12-01)
+    "fn-pharmadev-nca": "no reference",
+    "fn-pharmadev-bioequivalence": "no reference",
+    "fn-pharmadev-drm": "no reference",
+    "fn-pharmadev-pbpk": "no reference",
+    "fn-mcrisk-bs": "no reference",
+    "fn-mcrisk-iv": "no reference",
+    "fn-mcrisk-sde": "no reference",
+    "fn-mcrisk-price": "no reference",
+    "fn-mcrisk-american": "no reference",
+    "fn-mcrisk-var": "no reference",
+    "fn-mcrisk-mcvar": "no reference",
+    "fn-mcrisk-copula": "no reference",
+    "fn-geostat-variogram": "no reference",
+    "fn-geostat-fit": "no reference",
+    "fn-geostat-kriging": "no reference",
+    "fn-geostat-local": "no reference",
+    "chem-read": "no reference",
+    "chem-morgan": "no reference",
+    "chem-paths": "no reference",
+    "chem-descriptors": "no reference",
+    "chem-select": "no reference",
     }
 # lane/lowbit-int15 (2026-09-29) held gemm-int15 here until a release record
 # carried it. ADMITTED 2026-10-08 (lane rehearsal-suite-green): the shipped

@@ -354,3 +354,61 @@ Array.imag	not yet in a release verification
 # docs-090-1 begin: refused on both sides by the last verify smoke (lane x-neighbors-fingerprint-knn)
 fingerprint_kneighbors	its verifier lane was refused on the GPU and the CPU; not yet in a release verification
 # docs-090-1 end
+# nf-integrate-1 begin: the seventeen new families (lanes nf-*, 2026-12-01): no lane recorded yet
+statespace	not yet in a release verification
+seqmc	not yet in a release verification
+signal	not yet in a release verification
+astro	not yet in a release verification
+mcrisk	not yet in a release verification
+optimize	not yet in a release verification
+survx	not yet in a release verification
+mixedmodels	not yet in a release verification
+causal	not yet in a release verification
+conformal	not yet in a release verification
+bayes	not yet in a release verification
+pharmadev	not yet in a release verification
+chem	not yet in a release verification
+pde	not yet in a release verification
+medimg	not yet in a release verification
+AalenJohansenFitter	not yet in a release verification
+FineGrayFitter	not yet in a release verification
+CauseSpecificCoxFitter	not yet in a release verification
+WeibullAFTFitter	not yet in a release verification
+ExponentialAFTFitter	not yet in a release verification
+LogNormalAFTFitter	not yet in a release verification
+LogLogisticAFTFitter	not yet in a release verification
+vario_estimate	not yet in a release verification
+standard_bins	not yet in a release verification
+VariogramModel	not yet in a release verification
+SimpleKriging	not yet in a release verification
+OrdinaryKriging	not yet in a release verification
+UniversalKriging	not yet in a release verification
+OrdinaryKriging3D	not yet in a release verification
+RandomStream	not yet in a release verification
+Sobol	not yet in a release verification
+Halton	not yet in a release verification
+CategoricalHMM	not yet in a release verification
+GaussianHMM	not yet in a release verification
+ParticleFilter	not yet in a release verification
+LinearGauss	not yet in a release verification
+MVLinearGauss	not yet in a release verification
+StochVol	not yet in a release verification
+BearingsOnly	not yet in a release verification
+LogisticRegressionPropensityModel	not yet in a release verification
+compute_propensity_score	not yet in a release verification
+trim_propensity	not yet in a release verification
+overlap_diagnostics	not yet in a release verification
+OverlapResult	not yet in a release verification
+IPWEstimator	not yet in a release verification
+DRLearner	not yet in a release verification
+NearestNeighborMatch	not yet in a release verification
+SLearner	not yet in a release verification
+TLearner	not yet in a release verification
+XLearner	not yet in a release verification
+uplift_curve	not yet in a release verification
+qini_curve	not yet in a release verification
+perfect_uplift_curve	not yet in a release verification
+perfect_qini_curve	not yet in a release verification
+uplift_auc_score	not yet in a release verification
+qini_auc_score	not yet in a release verification
+# nf-integrate-1 end

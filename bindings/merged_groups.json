@@ -81,6 +81,10 @@
   "2026-11-30 (lane laplace-defer-1): the two Laplace units (_mojolearn_native_nlme_three_laplace,",
   "_mojolearn_native_nlme_ext_laplace and their _host twins) leave every list: Laplace is deferred, built only with",
   "the removed -D MOJOLEARN_NLME_LAPLACE (units deleted 2026-12-01: docs/TOMBSTONES.md MOJOLEARN_NLME_JETS) (docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md). Device sets -2 groups, host -2.",
+  "2026-12-01 (lane nf-integrate-1): the seventeen new families (lanes nf-*), one group per binding: GPU groups",
+  "_mojolearn_native_<family> in both tiers for the thirteen with a GPU binding (each in darwin_metal1: its build script passes",
+  "--target-accelerator metal:1 on macOS) and one host group each; new sources, no build has recorded a peak. The names",
+  "follow each family's REGISTRATION.md (mcrisk, pharmadev, chem and geostat keep their _mojolearn_<family> bindings).",
   "tools/merged_bindings.py reads this file; bindings/merged_build.sh builds it."
  ],
  "index_file": "_mojolearn_merged.json",
@@ -171,6 +175,45 @@
     ],
     "_mojolearn_native_x_pmx": [
      "_mojolearn_x_pmx"
+    ],
+    "_mojolearn_native_randstreams": [
+     "_mojolearn_x_randstreams"
+    ],
+    "_mojolearn_native_statespace": [
+     "_mojolearn_x_statespace"
+    ],
+    "_mojolearn_native_seqmc": [
+     "_mojolearn_x_seqmc"
+    ],
+    "_mojolearn_native_signal": [
+     "_mojolearn_x_signal"
+    ],
+    "_mojolearn_native_astro": [
+     "_mojolearn_x_astro"
+    ],
+    "_mojolearn_native_mcrisk": [
+     "_mojolearn_mcrisk"
+    ],
+    "_mojolearn_native_optimize": [
+     "_mojolearn_x_optimize"
+    ],
+    "_mojolearn_native_bayes": [
+     "_mojolearn_x_bayes"
+    ],
+    "_mojolearn_native_pharmadev": [
+     "_mojolearn_pharmadev"
+    ],
+    "_mojolearn_native_chem": [
+     "_mojolearn_chem"
+    ],
+    "_mojolearn_native_geostat": [
+     "_mojolearn_geostat"
+    ],
+    "_mojolearn_native_pde": [
+     "_mojolearn_x_pde"
+    ],
+    "_mojolearn_native_medimg": [
+     "_mojolearn_x_medimg"
     ]
    },
    "optional": {
@@ -274,6 +317,45 @@
     ],
     "_mojolearn_native_x_pmx": [
      "_mojolearn_x_pmx"
+    ],
+    "_mojolearn_native_randstreams": [
+     "_mojolearn_x_randstreams"
+    ],
+    "_mojolearn_native_statespace": [
+     "_mojolearn_x_statespace"
+    ],
+    "_mojolearn_native_seqmc": [
+     "_mojolearn_x_seqmc"
+    ],
+    "_mojolearn_native_signal": [
+     "_mojolearn_x_signal"
+    ],
+    "_mojolearn_native_astro": [
+     "_mojolearn_x_astro"
+    ],
+    "_mojolearn_native_mcrisk": [
+     "_mojolearn_mcrisk"
+    ],
+    "_mojolearn_native_optimize": [
+     "_mojolearn_x_optimize"
+    ],
+    "_mojolearn_native_bayes": [
+     "_mojolearn_x_bayes"
+    ],
+    "_mojolearn_native_pharmadev": [
+     "_mojolearn_pharmadev"
+    ],
+    "_mojolearn_native_chem": [
+     "_mojolearn_chem"
+    ],
+    "_mojolearn_native_geostat": [
+     "_mojolearn_geostat"
+    ],
+    "_mojolearn_native_pde": [
+     "_mojolearn_x_pde"
+    ],
+    "_mojolearn_native_medimg": [
+     "_mojolearn_x_medimg"
     ]
    },
    "optional": {
@@ -450,6 +532,57 @@
     ],
     "_mojolearn_native_x_stats_host": [
      "_mojolearn_x_stats_host"
+    ],
+    "_mojolearn_native_x_randstreams_host": [
+     "_mojolearn_x_randstreams_host"
+    ],
+    "_mojolearn_native_x_statespace_host": [
+     "_mojolearn_x_statespace_host"
+    ],
+    "_mojolearn_native_x_seqmc_host": [
+     "_mojolearn_x_seqmc_host"
+    ],
+    "_mojolearn_native_x_signal_host": [
+     "_mojolearn_x_signal_host"
+    ],
+    "_mojolearn_native_astro_host": [
+     "_mojolearn_x_astro_host"
+    ],
+    "_mojolearn_native_mcrisk_host": [
+     "_mojolearn_mcrisk_host"
+    ],
+    "_mojolearn_native_optimize_host": [
+     "_mojolearn_x_optimize_host"
+    ],
+    "_mojolearn_native_x_survx_host": [
+     "_mojolearn_x_survx_host"
+    ],
+    "_mojolearn_native_x_mixedmodels_host": [
+     "_mojolearn_x_mixedmodels_host"
+    ],
+    "_mojolearn_native_x_causal_host": [
+     "_mojolearn_x_causal_host"
+    ],
+    "_mojolearn_native_x_conformal_host": [
+     "_mojolearn_x_conformal_host"
+    ],
+    "_mojolearn_native_x_bayes_host": [
+     "_mojolearn_x_bayes_host"
+    ],
+    "_mojolearn_native_pharmadev_host": [
+     "_mojolearn_pharmadev_host"
+    ],
+    "_mojolearn_native_chem_host": [
+     "_mojolearn_chem_host"
+    ],
+    "_mojolearn_native_geostat_host": [
+     "_mojolearn_geostat_host"
+    ],
+    "_mojolearn_native_x_pde_host": [
+     "_mojolearn_x_pde_host"
+    ],
+    "_mojolearn_native_x_medimg_host": [
+     "_mojolearn_x_medimg_host"
     ]
    },
    "optional": {}
@@ -481,7 +614,20 @@
   "_mojolearn_nlme_ext",
   "_mojolearn_x_pmx",
   "_mojolearn_x_survival",
-  "_mojolearn_x_image"
+  "_mojolearn_x_image",
+  "_mojolearn_x_randstreams",
+  "_mojolearn_x_statespace",
+  "_mojolearn_x_seqmc",
+  "_mojolearn_x_signal",
+  "_mojolearn_x_astro",
+  "_mojolearn_mcrisk",
+  "_mojolearn_x_optimize",
+  "_mojolearn_x_bayes",
+  "_mojolearn_pharmadev",
+  "_mojolearn_chem",
+  "_mojolearn_geostat",
+  "_mojolearn_x_pde",
+  "_mojolearn_x_medimg"
  ],
  "darwin_metal1_suffix": "_m1"
 }

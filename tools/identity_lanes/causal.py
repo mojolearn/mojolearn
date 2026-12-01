@@ -45,7 +45,9 @@ def _(ml, X, yc, yr, Xh=None):
         model = ml.LogisticRegressionPropensityModel(C=10.0)
         held = model.fit(Xc[:200], t[:200]).predict(Xc[200:])
         p, fitted = ml.compute_propensity_score(Xc, t, X_pred=Xc[:50])
-        return _functions_d(model.coef_, float(model.intercept_), int(model.n_iter_), held, p, fitted.coef_)
+        # nf-integrate-1 (2026-12-01): fit_predict on the same rows too (every public method reached)
+        again = ml.LogisticRegressionPropensityModel(C=10.0).fit_predict(Xc[:200], t[:200])
+        return _functions_d(model.coef_, float(model.intercept_), int(model.n_iter_), held, p, fitted.coef_, again)
 
     def overlap():
         p, _m = ml.compute_propensity_score(Xc, t)
@@ -61,6 +63,9 @@ def _(ml, X, yc, yr, Xh=None):
         prop=prop(),
         overlap=overlap(),
         ate_hajek=parts(ml.IPWEstimator().fit(Xc, t, y)),
+        # nf-integrate-1 (2026-12-01): estimate_ate and conf_int at another level (every public method reached)
+        estimate=_functions_d(*ml.IPWEstimator().estimate_ate(Xc, t, y),
+                              *ml.IPWEstimator().fit(Xc, t, y).conf_int(alpha=0.1)),
         ate_ht=parts(ml.IPWEstimator(weighting="horvitz_thompson", trim="crump").fit(Xc, t, y)),
         att_stab=parts(ml.IPWEstimator(estimand="att", weighting="stabilized", trim=(0.05, 0.95),
                                        propensity_model=ml.LogisticRegressionPropensityModel(C=10.0)).fit(Xc, t, y)),
@@ -129,7 +134,8 @@ def _(ml, X, yc, yr, Xh=None):
 
     def parts(m):
         m.fit(y, t, X=Xc)
-        return _functions_d(m.models_coef_, m.effect(Xq), float(m.ate(Xq)))
+        # nf-integrate-1 (2026-12-01): predict (causalml's name for effect) too
+        return _functions_d(m.models_coef_, m.effect(Xq), float(m.ate(Xq)), m.predict(Xq))
 
     def curves():
         u = np.round(np.asarray(ml.TLearner().fit(y, t, X=Xc).effect(Xc)), 2)

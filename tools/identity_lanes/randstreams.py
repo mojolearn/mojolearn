@@ -29,6 +29,8 @@ def _(ml, X, yc, yr, Xh=None):
             integers_wide=_functions_d(rs.integers(0, 2 ** 32, size=64)),
             permutation=_functions_d(rs.permutation(1000)),
             scalar=_functions_d(rs.random()),
+            # nf-integrate-1 (2026-12-01): the two aliases each draw once (every public method reached)
+            standard=_functions_d(rs.standard_exponential(size=33), rs.standard_gamma(2.5, size=33)),
         )
         state = rs.state_dict()
         again = ml.RandomStream(0)
@@ -52,7 +54,15 @@ def _(ml, X, yc, yr, Xh=None):
         later = sob.random(29)
         hal = ml.Halton(7, scramble=False)
         hs = ml.Halton(20, seed=9)
+        # nf-integrate-1 (2026-12-01): reset() then the first points again (every public method reached)
+        plain_again = ml.Sobol(5, scramble=False)
+        plain_again.random(3)
+        plain_again.reset()
+        hal_again = ml.Halton(7, scramble=False)
+        hal_again.random(3)
+        hal_again.reset()
         return dict(
+            reset=_functions_d(plain_again.random(4), hal_again.random(4)),
             sobol_plain=_functions_d(plain.random(64)),
             sobol_scrambled=_functions_d(first, later),
             halton_plain=_functions_d(hal.random(50)),

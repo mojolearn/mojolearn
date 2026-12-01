@@ -42,6 +42,9 @@ NON_COMPUTING = frozenset((
     "Checkpoint", "HFConfig", "ModelPlan", "ParallelCausalLM", "SafetensorsFile", "Tokenizer",
     "plan_for", "numeric_profile", "numeric_profile_measured", "numeric_profiles",
     "set_numeric_profile",
+    # Bayesian sampler and target specifications (nf-mcmc, 2026-12-01): bayes.MCMC carries the side
+    "NUTS", "HMC", "RandomWalkMetropolis", "MultivariateNormalModel", "LinearRegressionModel",
+    "LogisticRegressionModel", "HierarchicalNormalModel",
     # process and format readers: they compute nothing on a side
     "vendor", "numeric_mode", "runtime_report", "format_of", "is_packed",
     # scorer factories and readers (vd-verify, 2026-11-24): they hold a metric,

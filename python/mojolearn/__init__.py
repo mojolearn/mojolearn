@@ -367,6 +367,61 @@ _LAZY_NAMES = {
     "false_discovery_control": "._expansion_stats", "multipletests": "._expansion_stats",
     # lane stats-resample-1: the statistics tests' resampling methods (`method=`)
     "PermutationMethod": "._expansion_stats", "MonteCarloMethod": "._expansion_stats",
+    # THE NEW FAMILIES (registered by lane nf-integrate-1, 2026-12-01), each loaded on first touch
+    # lane nf-kalman (2026-12-01): Kalman filters, smoothers and structural models (mojolearn.statespace)
+    "statespace": None,
+    # lane nf-particle-hmm (2026-12-01): hidden Markov models and particle filters (mojolearn.seqmc)
+    "seqmc": None,
+    # lane nf-signal (2026-12-01): scipy.signal's filters, designs, resampling and spectra (mojolearn.signal)
+    "signal": "._signal_api",  # the file is _signal_api.py so no signal.py shadows the standard library
+    # lane nf-orbit (2026-12-01): attitude, frames, geodesy and orbit propagation (mojolearn.astro)
+    "astro": None,
+    # lane nf-montecarlo (2026-12-01): option pricing and risk (mojolearn.mcrisk)
+    "mcrisk": None,
+    # lane nf-lpqp (2026-12-01): quadratic and linear programs and the minimizers (mojolearn.optimize)
+    "optimize": None,
+    # lane nf-survx (2026-12-01): competing risks and parametric survival (mojolearn.survx)
+    "survx": None,
+    # lane nf-mixed (2026-12-01): GEE, linear and generalized linear mixed models (statsmodels' names) (mojolearn.mixedmodels)
+    "mixedmodels": None,
+    # lane nf-causal (2026-12-01): causal inference and uplift (mojolearn.causal)
+    "causal": None,
+    # lane nf-conformal (2026-12-01): conformal prediction (MAPIE's names) (mojolearn.conformal)
+    "conformal": None,
+    # lane nf-mcmc (2026-12-01): Bayesian sampling and diagnostics (NumPyro / ArviZ names) (mojolearn.bayes)
+    "bayes": None,
+    # lane nf-pharmadev (2026-12-01): non-compartmental analysis, bioequivalence, dose-response, PBPK (mojolearn.pharmadev)
+    "pharmadev": None,
+    # lane nf-chem (2026-12-01): cheminformatics (mojolearn.chem)
+    "chem": None,
+    # lane nf-pde (2026-12-01): the PDE solvers (mojolearn.pde)
+    "pde": None,
+    # lane nf-medimg (2026-12-01): medical imaging (mojolearn.medimg)
+    "medimg": None,
+    # mojolearn.survx's classes and functions at the top level (its REGISTRATION.md)
+    "AalenJohansenFitter": ".survx", "FineGrayFitter": ".survx", "CauseSpecificCoxFitter": ".survx",
+    "WeibullAFTFitter": ".survx", "ExponentialAFTFitter": ".survx", "LogNormalAFTFitter": ".survx",
+    "LogLogisticAFTFitter": ".survx",
+    # mojolearn.geostat's classes and functions at the top level (its REGISTRATION.md)
+    "vario_estimate": ".geostat", "standard_bins": ".geostat", "VariogramModel": ".geostat",
+    "SimpleKriging": ".geostat", "OrdinaryKriging": ".geostat", "UniversalKriging": ".geostat",
+    "OrdinaryKriging3D": ".geostat",
+    # _expansion_randstreams (its door: the names resolved lazily from the module that defines each)
+    "RandomStream": "._expansion_randstreams", "Sobol": "._expansion_randstreams",
+    "Halton": "._expansion_randstreams",
+    # _expansion_seqmc (its door: the names resolved lazily from the module that defines each)
+    "CategoricalHMM": "._expansion_seqmc", "GaussianHMM": "._expansion_seqmc",
+    "ParticleFilter": "._expansion_seqmc", "LinearGauss": "._expansion_seqmc",
+    "MVLinearGauss": "._expansion_seqmc", "StochVol": "._expansion_seqmc", "BearingsOnly": "._expansion_seqmc",
+    # _expansion_causal (its door: the names resolved lazily from the module that defines each)
+    "LogisticRegressionPropensityModel": "._expansion_causal", "compute_propensity_score": "._expansion_causal",
+    "trim_propensity": "._expansion_causal", "overlap_diagnostics": "._expansion_causal",
+    "OverlapResult": "._expansion_causal", "IPWEstimator": "._expansion_causal", "DRLearner": "._expansion_causal",
+    "NearestNeighborMatch": "._expansion_causal", "SLearner": "._expansion_causal",
+    "TLearner": "._expansion_causal", "XLearner": "._expansion_causal", "uplift_curve": "._expansion_causal",
+    "qini_curve": "._expansion_causal", "perfect_uplift_curve": "._expansion_causal",
+    "perfect_qini_curve": "._expansion_causal", "uplift_auc_score": "._expansion_causal",
+    "qini_auc_score": "._expansion_causal",
 }
 
 __all__ = [
@@ -516,6 +571,12 @@ __all__ = [
     "NonlinearMixedEffects",
     "image",
     "pharmacometrics",
+    # the new families (nf-integrate-1, 2026-12-01); the door-routed names join below
+    "statespace", "seqmc", "signal", "astro", "mcrisk", "optimize", "survx", "mixedmodels", "causal", "conformal",
+    "bayes", "pharmadev", "chem", "pde", "medimg", "AalenJohansenFitter", "FineGrayFitter",
+    "CauseSpecificCoxFitter", "WeibullAFTFitter", "ExponentialAFTFitter", "LogNormalAFTFitter",
+    "LogLogisticAFTFitter", "vario_estimate", "standard_bins", "VariogramModel", "SimpleKriging",
+    "OrdinaryKriging", "UniversalKriging", "OrdinaryKriging3D",
 ]
 
 __all__.extend(name for name, where in _LAZY_NAMES.items()  # glue: the doors' names, in door order

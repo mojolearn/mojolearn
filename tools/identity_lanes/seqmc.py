@@ -55,7 +55,10 @@ def _(ml, X, yc, yr, Xh=None):
         return _functions_d(float(vit[0]), vit[1], float(mp[0]), mp[1], float(m.score(sym, lengths)))
 
     return _functions_resident(ml, "CategoricalHMM", lambda p: dict(
-        fit=parts(ml.CategoricalHMM(n_components=3, n_iter=5, tol=0.0, random_state=7).fit(sym, lengths)),
+        # nf-integrate-1 (2026-12-01): the fit part's model is built through set_params(**get_params()) of the same
+        # constructor (every public method reached; the parameters, so the part, are those of the constructor)
+        fit=parts(ml.CategoricalHMM().set_params(**ml.CategoricalHMM(n_components=3, n_iter=5, tol=0.0,
+                                                                     random_state=7).get_params()).fit(sym, lengths)),
         priors=parts(ml.CategoricalHMM(n_components=3, startprob_prior=2.0, transmat_prior=1.5,
                                        emissionprob_prior=1.2, n_iter=5, tol=0.0, params="te",
                                        random_state=11).fit(sym, lengths)),
@@ -76,10 +79,13 @@ def _(ml, X, yc, yr, Xh=None):
         mp = m.decode(x, lengths, algorithm="map")
         return _functions_d(m.startprob_, m.transmat_, m.means_, m.covars_, m.monitor_.history,
                             int(m.monitor_.iter), bool(m.monitor_.converged), float(lp), post, float(vit[0]),
-                            vit[1], float(mp[0]), mp[1])
+                            vit[1], float(mp[0]), mp[1],
+                            # nf-integrate-1 (2026-12-01): score, predict and predict_proba too
+                            float(m.score(x, lengths)), m.predict(x, lengths), m.predict_proba(x, lengths))
 
     return _functions_resident(ml, "GaussianHMM", lambda p: dict(
-        diag=parts(ml.GaussianHMM(n_components=2, n_iter=5, tol=0.0).fit(x, lengths)),
+        diag=parts(ml.GaussianHMM().set_params(**ml.GaussianHMM(n_components=2, n_iter=5,
+                                                               tol=0.0).get_params()).fit(x, lengths)),
         spherical=parts(ml.GaussianHMM(n_components=2, covariance_type="spherical", n_iter=5,
                                        tol=0.0).fit(x, lengths)),
         priors=parts(ml.GaussianHMM(n_components=3, means_prior=0.5, means_weight=1.0, covars_prior=0.1,
@@ -112,13 +118,19 @@ def _(ml, X, yc, yr, Xh=None):
                               + _hw((20,), "fn-seqmc-pf-bootstrap:b", -0.03, 0.03))
     batch = _hw((3, 15, 1), "fn-seqmc-pf-bootstrap:batch", -2.0, 2.0)
     pf = ml.ParticleFilter
-    track = ml.BearingsOnly(sigmaX=0.01, sigmaY=0.02, x0=(-1.0, 0.0, 0.01, 0.0), sigma0=0.05)
+    track = ml.BearingsOnly().set_params(**ml.BearingsOnly(sigmaX=0.01, sigmaY=0.02, x0=(-1.0, 0.0, 0.01, 0.0),
+                                                           sigma0=0.05).get_params())
     return _functions_resident(ml, "ParticleFilter", lambda p: dict(
-        lg_sys=_seqmc_pf_parts(pf(ml.LinearGauss(), N=256, random_state=3).filter(y30)),
+        # nf-integrate-1 (2026-12-01): the models and the filter of lg_sys, sv, bearings and mv pass through
+        # set_params(**get_params()) (every public method reached; the parameters are unchanged)
+        lg_sys=_seqmc_pf_parts(pf(ml.LinearGauss().set_params(**ml.LinearGauss().get_params()), N=64)
+                               .set_params(**pf(ml.LinearGauss(), N=256, random_state=3).get_params()).filter(y30)),
         lg_strat=_seqmc_pf_parts(pf(ml.LinearGauss(sigmaY=0.5), N=256, resampling="stratified", ESSrmin=1.0,
                                     random_state=4).filter(y30)),
-        mv=_seqmc_pf_parts(pf(_seqmc_mv(ml), N=256, random_state=5).filter(ym)),
-        sv=_seqmc_pf_parts(pf(ml.StochVol(), N=300, ESSrmin=0.9, random_state=6).filter(yv)),
+        mv=_seqmc_pf_parts(pf(_seqmc_mv(ml).set_params(**_seqmc_mv(ml).get_params()), N=256,
+                              random_state=5).filter(ym)),
+        sv=_seqmc_pf_parts(pf(ml.StochVol().set_params(**ml.StochVol().get_params()), N=300, ESSrmin=0.9,
+                              random_state=6).filter(yv)),
         bearings=_seqmc_pf_parts(pf(track, N=256, random_state=7).filter(yb)),
         batch=_seqmc_pf_parts(pf(ml.LinearGauss(), N=128, random_state=8).filter(batch))), form="scalar")
 

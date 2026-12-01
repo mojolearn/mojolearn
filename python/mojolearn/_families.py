@@ -79,6 +79,11 @@ EAGER_BEFORE = (
     # lane nlme-2 (2026-11-29): NonlinearMixedEffects is lazy too; `load_all()` loads it (lane pkpd-unify-1:
     # its module is `_pmx_estimator`, reached as mojolearn.pharmacometrics.NonlinearMixedEffects)
     "_pmx_estimator",
+    # the new families (registered by lane nf-integrate-1, 2026-12-01): lazy in `import mojolearn`; `load_all()`
+    # (verify) loads each module, and the door-routed families' doors and the modules their names live in
+    "randstreams", "_expansion_randstreams", "statespace", "seqmc", "_expansion_seqmc", "_seqmc_hmm", "_seqmc_pf",
+    "_signal_api", "astro", "mcrisk", "optimize", "survx", "mixedmodels", "causal", "_expansion_causal",
+    "conformal", "_conformal_estimators", "bayes", "pharmadev", "chem", "geostat", "pde", "medimg",
 )
 
 #: The expansion doors (host_surface.EXPANSION_LANES order). Each one's
@@ -90,6 +95,7 @@ EXPANSION_DOORS = (
     "_expansion_ann", "_expansion_metrics",
     "_expansion_survival",  # lane survival-2
     "_expansion_stats",  # lane stats-kit-2
+    "_expansion_randstreams", "_expansion_seqmc", "_expansion_causal",  # nf-integrate-1 (2026-12-01)
 )
 
 #: The doors that import nothing at their top and whose module `__getattr__`
@@ -102,6 +108,7 @@ EXPANSION_DOORS = (
 #: relies on the pass of that module's own import having run first.
 SPLIT_DOORS = frozenset((
     "._expansion_prep", "._expansion_decomp", "._expansion_cnn", "._expansion_survival", "._expansion_stats",
+    "._expansion_randstreams", "._expansion_seqmc", "._expansion_causal",  # nf-integrate-1: the same split shape
 ))
 
 #: Connections that join two families: when the key is loaded, the values are

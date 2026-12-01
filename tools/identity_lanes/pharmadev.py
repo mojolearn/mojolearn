@@ -134,7 +134,7 @@ def _(ml, X, yc, yr, Xh=None):
                             km=2.0, rtol=1e-4, atol=1e-7, **ss_tol),
         expm=_pharmadev_pbpk(ml, p, rec, partition_coefficients=p(kp), hepatic_clint=p(clint), renal_clearance=3.0,
                              fraction_unbound=0.3, method="expm", **ss_tol),
-        rk45=_pharmadev_pbpk(ml, p, first, partition_coefficients=p(kp[0]), hepatic_clint=20.0, method="RK45"))),
+        rk45=_pharmadev_pbpk(ml, p, first, partition_coefficients=p(kp[0]), hepatic_clint=20.0, method="RK45")),
         form="scalar")
 
 
