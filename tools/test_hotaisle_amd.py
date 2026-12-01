@@ -38,16 +38,20 @@ OTHER = {"Quantity": 3, "OnDemandPrice": 250, "Specs": {"cpu_cores": 13, "gpus":
 
 
 # ---------------------------------------------------------------- 1. the stock parse
-def test_only_a_one_gpu_mi300x_vm_is_stock():
+def test_a_one_or_two_gpu_mi300x_vm_is_stock_the_cheapest_first():
     offer, why = HA.pick([TWO, OTHER, ONE])
     assert offer is ONE and why == ""
+    offer, why = HA.pick([OTHER, TWO])      # 2026-12-01: the only AMD machine anywhere was the 2x VM
+    assert offer is TWO and why == ""
+    assert HA.stock_line([TWO])[0] == 0
     rc, line = HA.stock_line([ONE])
     assert rc == 0 and line.startswith("STOCK amd 1x-MI300X-VM hotaisle $2.99/h min-billed=60min")
 
 
 def test_another_model_or_count_is_refused_by_name_and_null_is_nothing_free():
-    offer, why = HA.pick([OTHER, TWO])
-    assert offer is None and "refused" in why and "1x MI355X" in why and "2x MI300X" in why
+    four = dict(TWO, Specs={"cpu_cores": 52, "gpus": [{"count": 4, "model": "MI300X"}]})
+    offer, why = HA.pick([OTHER, four])
+    assert offer is None and "refused" in why and "1x MI355X" in why and "4x MI300X" in why
     assert HA.stock_line([OTHER])[0] == 3
     assert HA.pick(None)[0] is None and "null" in HA.pick(None)[1]
     assert "quantity 0" in HA.pick([dict(ONE, Quantity=0)])[1]

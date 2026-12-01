@@ -9,9 +9,11 @@
 Reads one saved API body (never the key, never the network) and prints one line. A body that does not parse prints
 the "unknown" answer of <what>; the caller decides. Pure functions below are what tools/test_hotaisle_amd.py tests.
 
-THE ONE SHAPE THE RELEASE RENTS: a VIRTUAL MACHINE with exactly ONE AMD Instinct MI300X (gfx942, the target the
-mojolearn-amd wheel is compiled for). Any other offering (another GPU model, two or more GPUs, a mixed list) is
-REFUSED and named, never rented: a different device would put a different hardware class in the AMD column.
+THE SHAPE THE RELEASE RENTS: a VIRTUAL MACHINE whose GPUs are all AMD Instinct MI300X (gfx942, the target the
+mojolearn-amd wheel is compiled for), ONE or TWO of them, the cheapest first. The hardware class of the AMD column
+is the GPU model, not how many the VM carries (2026-12-01: for three days the only AMD machine on any provider was
+Hot Aisle's 2x MI300X VM, and the 1x-only rule refused it). Any other offering (another GPU model, a mixed list,
+more than two GPUs: priced past what a record needs) is REFUSED and named, never rented.
 Bare metal (the removed shared-host mode, 8x MI300X, an 8-hour minimum billed up front) is not offered here.
 """
 import json
@@ -19,7 +21,8 @@ import sys
 
 #: the only GPU model and count the release rents (rocminfo must then read gfx942 on the box)
 WANT_MODEL = "MI300X"
-WANT_COUNT = 1
+WANT_COUNTS = (1, 2)
+WANT_COUNT = 1  # the count named first in messages
 #: the billing minimum assumed when an offering does not state MinimumReservationMinutes (Hot Aisle bare metal bills
 #: 8 hours up front; a VM offering states its own, 1 minute for the 1x MI300X VM when last seen, 2026-09)
 DEFAULT_MIN_MINUTES = 480
@@ -47,7 +50,7 @@ def describe(offer):
 
 def is_wanted(offer):
     g = gpus_of(offer)
-    return bool(g) and all(m == WANT_MODEL for m, _ in g) and sum(c for _, c in g) == WANT_COUNT
+    return bool(g) and all(m == WANT_MODEL for m, _ in g) and sum(c for _, c in g) in WANT_COUNTS
 
 
 def where(offer):
@@ -76,8 +79,8 @@ def pick(body):
     if not free:
         return None, "no VM of any shape is free (%d offering(s), all quantity 0)" % len(body)
     refused = sorted({describe(o) for o in free})
-    return None, "refused: only %s offered; the release rents a %dx %s VM (gfx942) only" % (
-        "; ".join(refused), WANT_COUNT, WANT_MODEL)
+    return None, "refused: only %s offered; the release rents a 1x or 2x %s VM (gfx942) only" % (
+        "; ".join(refused), WANT_MODEL)
 
 
 def min_minutes(offer):
@@ -97,8 +100,8 @@ def stock_line(body):
     cents = int(offer.get("OnDemandPrice") or 0)
     if cents <= 0:
         return 3, "NO-STOCK amd: hotaisle: the 1x MI300X offering shows no OnDemandPrice, so a lease cannot be priced"
-    return 0, "STOCK amd 1x-MI300X-VM %s $%d.%02d/h min-billed=%dmin cores=%s quantity=%s" % (
-        where(offer), cents // 100, cents % 100, min_minutes(offer),
+    return 0, "STOCK amd %dx-MI300X-VM %s $%d.%02d/h min-billed=%dmin cores=%s quantity=%s" % (
+        sum(c for _, c in gpus_of(offer)), where(offer), cents // 100, cents % 100, min_minutes(offer),
         (offer.get("Specs") or {}).get("cpu_cores"), offer.get("Quantity"))
 
 
