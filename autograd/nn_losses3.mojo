@@ -6,7 +6,8 @@
 # MultiMarginLoss's p (default 1) only when one differs from its default; the fit's float words then carry them
 # behind NN_LOSS_MARK, after the schedule's words and compile's training words (autograd/nn_optim.mojo
 # NN_TRAIN_MARK), before the parameter groups' (a group block starts with its group count, never a mark):
-# [NN_LOSS_MARK, ignore_index, p, 0]. Absent, the fit reads the defaults (autograd/model_execution.mojo
+# [NN_LOSS_MARK, ignore_index, p, token_mask] (token_mask: lane p090n-sambafix, autograd/nn_losses3_ops.mojo). Absent,
+# the fit reads the defaults (autograd/model_execution.mojo
 # model_fit_setup), so a model compiled without them keeps the options, fit words and checkpoint it had.
 #
 # IGNORE_INDEX. The labels are sorted into classes (`np.unique`) before the fit. A label equal to ignore_index is

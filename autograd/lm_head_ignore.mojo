@@ -3,10 +3,12 @@
 p090n-bytelm2, 2026-12-01).
 
 PyTorch's `CrossEntropyLoss(ignore_index=-100)`: a target equal to ignore_index trains nothing, and the mean is over
-the kept targets. A Sequential compiled with `loss="token_cross_entropy"` takes compile's ignore_index (PyTorch's
--100 by default, autograd/nn_losses3.mojo NN_LOSS_MARK words). Whether a call's token ids hold it is decided ONCE A
-CALL, on the host, when the ids are admitted (`token_ids_hold`, autograd/model.mojo `_token_ids`); a call whose ids
-hold none runs the head exactly as before, and nothing here is reached.
+the kept targets. A Sequential compiled with `loss="token_cross_entropy"` takes compile's ignore_index. The masked
+form is chosen by what the caller ASKED (lane p090n-sambafix): compile GIVEN an ignore_index for token_cross_entropy
+sets the token mask word of its loss words (autograd/nn_losses3_ops.mojo NN_LOSS_MARK), read once a fit by
+model_fit_setup into FitConfig.token_ignore; the ids are never scanned on the host. A model compiled without it
+runs the head exactly as before, and nothing here is reached. The kept count is computed on the device inside the
+masked form (`lmi_leaf_body`, the fold below).
 
 THE MASKED FORM, run after the head's own forward (which is left unchanged): per row, an ignored row's loss becomes
 +0.0 and its denominator +inf (`lmi_mask_body`), so the VJP's probability exp(shifted) / denominator is +0.0 and its
@@ -33,7 +35,6 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from training.chunked_lm_head_v2 import LM_HEAD_V2_LOSS_LEAF, LM_HEAD_V2_TPB
 
 comptime _F = MutPointer[Float32, MutAnyOrigin]
-comptime _I = MutPointer[Int32, MutUntrackedOrigin]
 #: the kept count is a float sum of ones: exact up to 2^24
 comptime LMI_MAX_ROWS = 16777216
 
@@ -239,29 +240,3 @@ def lm_head_ignore_forward_host(
 def lm_head_ignore_factor_host(factor: FP, kept: FP, upstream: FP, rows: Int):
     """The device factor's word on the host."""
     lmi_factor_body(_fp(factor), _fp(kept), _fp(upstream), rows)
-
-
-def token_ids_hold(ids_addr: Int, count: Int, value: Int) -> Bool:
-    """True when one of the `count` int32 token ids at `ids_addr` (host) equals `value` (compile's ignore_index):
-    the call's admission, once a call, split across the host's cores (each task stops at its first)."""
-    if count <= 0 or value < -2147483648 or value > 2147483647:
-        return False
-    var ids = _I(unsafe_from_address=ids_addr)
-    var want = Int32(value)
-    var tasks = host_predict_task_count_work(count, count)
-    var chunk = host_predict_chunk(count, tasks)
-    var found = List[Int](length=tasks, fill=0)
-    var fp = rebind[MutPointer[Int, MutUntrackedOrigin]](found.unsafe_ptr())
-
-    def _scan(k: Int) {imm ids, imm want, imm fp, imm chunk, imm count}:
-        var lo = k * chunk
-        for i in range(lo, min(lo + chunk, count)):
-            if ids.unsafe_load(i) == want:
-                fp[k] = 1
-                break
-
-    host_parallelize(_scan, tasks)
-    for k in range(tasks):  # small-loop(one slot per scan task)
-        if found[k] != 0:
-            return True
-    return False

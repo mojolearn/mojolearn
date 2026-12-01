@@ -99,10 +99,10 @@ def test_refusals():
 
 
 def test_ignored_targets_train_nothing():
-    """token_cross_entropy's ignore_index (-100): ignored targets add nothing to the loss or the gradient, and the
-    mean is over the other targets."""
+    """token_cross_entropy's ignore_index (-100, given): ignored targets add nothing to the loss or the gradient,
+    and the mean is over the other targets."""
     config = _config()
-    m = mojolearn.LanguageModel(config, parameters=_weights(config), lr=0.01)
+    m = mojolearn.LanguageModel(config, parameters=_weights(config), lr=0.01, ignore_index=-100)
     ids = _ids()
     y = ids[:, 1:].copy()
     y[0, :] = -100  # every target of row 0 ignored
@@ -121,6 +121,25 @@ def test_ignored_targets_train_nothing():
     losses = m.train_steps(np.stack([ids[:, :8], other]), np.stack([y, y]))
     assert np.isfinite(np.asarray(losses)).all()
     assert np.isnan(m.evaluate(ids[:, :8], np.full((4, 8), -100, np.int32)))
+
+
+def test_token_masking_is_what_compile_was_asked():
+    """The masked form is chosen by compile's ignore_index, never by scanning the ids: a token model compiled
+    without it keeps the words it had (no loss words); one given ignore_index (-100 included) carries the mask
+    word."""
+    config = _config()
+    assert "loss_words" not in mojolearn.LanguageModel(config, parameters=_weights(config))._options
+    given = mojolearn.LanguageModel(config, parameters=_weights(config), ignore_index=-100)
+    assert tuple(given._options["loss_words"]) == (-100, 1, 1)
+    again = mojolearn.LanguageModel(config, parameters=_weights(config))
+    assert "loss_words" not in again.compile(loss="token_cross_entropy", optimizer="adamw")._options
+    assert tuple(again.compile(loss="token_cross_entropy", optimizer="adamw",
+                               ignore_index=5)._options["loss_words"]) == (5, 1, 1)
+    # cross_entropy's -100 is its default whether given or not: no words, as before
+    dense = mojolearn.Sequential(numeric_mode="identical").linear(8).tanh().linear(3)
+    assert "loss_words" not in dense.compile(loss="cross_entropy", ignore_index=-100)._options
+    with pytest.raises(TypeError, match="ignore_index"):
+        mojolearn.LanguageModel(config, parameters=_weights(config), ignore_index=1.5)
 
 
 def test_no_ignored_target_keeps_the_loss():

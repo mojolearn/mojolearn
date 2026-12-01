@@ -2258,7 +2258,7 @@ class Sequential(_CheckMixin):
                 base_lr=None, max_lr=None, step_size_up=2000, step_size_down=None, mode="triangular",
                 scale_fn=None, scale_mode="cycle", momentum_decay=4e-3, decoupled_weight_decay=False,
                 rho=0.9, clip_grad_value=None, accumulation_steps=1,
-                log_input=True, full=False, margin=1.0, ignore_index=-100, p=1):
+                log_input=True, full=False, margin=1.0, ignore_index=None, p=1):
         """Choose the loss, optimizer and learning-rate schedule.
 
         Parameters
@@ -2523,8 +2523,9 @@ class Sequential(_CheckMixin):
         p : {1, 2}, default 1
             ``multi_margin``: the power of each margin term, as
             ``MultiMarginLoss``.
-        ignore_index : int, default -100
-            ``cross_entropy`` and ``nll``: samples whose label equals
+        ignore_index : int or None, default None
+            ``cross_entropy`` and ``nll``: None is PyTorch's default, -100.
+            Samples whose label equals
             ``ignore_index`` add nothing to the loss or the gradient, and
             ``'mean'`` divides by the other samples of the batch (a batch
             of ignored samples only has a NaN loss), as PyTorch's
@@ -2532,11 +2533,13 @@ class Sequential(_CheckMixin):
             and is not a class of ``classes_``. It applies to :meth:`fit`
             on arrays of labels; ``validation_data``, a ``source`` and the
             training-step methods take class labels without it.
-            ``token_cross_entropy``: tokens whose target id equals
-            ``ignore_index`` add nothing to the loss or the gradient and
-            the mean is over the other tokens of the batch, in :meth:`fit`,
+            ``token_cross_entropy``: when ``ignore_index`` is given (an
+            int, -100 included), tokens whose target id equals it add
+            nothing to the loss or the gradient and the mean is over the
+            other tokens of the batch, in :meth:`fit`,
             ``validation_data``, :meth:`train_step`, :meth:`train_steps`,
-            :meth:`loss_and_grads` and :meth:`evaluate`.
+            :meth:`loss_and_grads` and :meth:`evaluate`; None ignores no
+            token.
         param_groups : list of dict or None, default None
             Optimizer settings per group of parameters, as PyTorch's
             ``param_groups``: each dict names its parameters with
