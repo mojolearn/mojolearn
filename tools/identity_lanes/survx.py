@@ -34,7 +34,8 @@ def _(ml, X, yc, yr, Xh=None):
     """mojolearn.AalenJohansenFitter (lane nf-survx, 2026-12-01; RECORD OWED): 600 subjects of `_survx_fixture`;
     cause 1 plain; cause 2 with left truncation, weights and alpha 0.1; cause 1 on a caller's timeline without the
     variance. Each part digests the timeline, the incidence, the variance, the band, the event table and the reads at
-    fixed times."""
+    fixed times. CPU only (one-sided). Arms: coverage-survx-aj-increment, -aj-variance, and (coverage round,
+    2026-12-01) -aj-read (the reads) and -aj-band (plain, entry)."""
     _X, dur, codes, ent, w = _survx_fixture(600, "fn-survx-aj")
     at = np.array([0.0, 0.5, 2.0, 5.0, 7.5, 12.0])
 
@@ -56,7 +57,9 @@ def _(ml, X, yc, yr, Xh=None):
     covariates); cause 1 with Breslow ties and the robust variance over subjects; cause 2 weighted with Efron ties,
     an L2 penalty and the model-based variance. Each part digests the coefficients, the variance, the standard
     errors, the subdistribution baseline, the log-likelihood, the iterations, the row count and the cumulative
-    incidence of 32 subjects at fixed times."""
+    incidence of 32 subjects at fixed times. CPU only (one-sided). Arms: coverage-survx-fg-weight, and (coverage
+    round, 2026-12-01) -fg-predict and coverage-survx-cox-gradient (the survival Cox body compiled into this
+    binding)."""
     Xs, dur, codes, _ent, w = _survx_fixture(300, "fn-survx-finegray")
     at = np.array([0.5, 1.0, 2.5, 5.0, 8.0])
 
@@ -76,7 +79,8 @@ def _(ml, X, yc, yr, Xh=None):
     """mojolearn.CauseSpecificCoxFitter (lane nf-survx, 2026-12-01; RECORD OWED): 300 subjects of `_survx_fixture`
     (two covariates, causes 1 and 2), the plain fit and the weighted, left-truncated, robust fit. Each part digests
     the stacked coefficients and standard errors, each cause's baseline hazard, and both causes' cumulative incidence
-    of 32 subjects at fixed times."""
+    of 32 subjects at fixed times. CPU only (one-sided). Arms: coverage-survx-csh-order, and (coverage round,
+    2026-12-01) coverage-survx-cox-gradient (the survival Cox body compiled into this binding)."""
     Xs, dur, codes, ent, w = _survx_fixture(300, "fn-survx-csh")
     ent = np.minimum(ent, dur - 0.05)  # entry strictly before the duration (the Cox model's rule)
     at = np.array([0.5, 1.0, 2.5, 5.0, 8.0])
@@ -99,7 +103,9 @@ def _(ml, X, yc, yr, Xh=None):
     (two covariates; an event is code 1 or 2, censored code 0); Weibull, exponential, log-normal and log-logistic
     fits, the Weibull also weighted with an L2 penalty and intercept-only. Each part digests the parameters, the
     variance, the log-likelihood, the iterations and the predictions of 32 subjects (survival and cumulative hazard
-    at fixed times, median, 0.25 percentile, expectation)."""
+    at fixed times, median, 0.25 percentile, expectation). CPU only (one-sided). Arms: coverage-survx-aft-loglogistic,
+    -aft-lognormal-tail, and (coverage round, 2026-12-01) -aft-weibull-event (weibull, weibull_w, exponential,
+    intercept), -aft-percentile, -aft-expectation and -aft-predict-hazard (weibull, weibull_w, exponential)."""
     Xs, dur, codes, _ent, w = _survx_fixture(400, "fn-survx-aft")
     ev = (codes > 0.0).astype(np.float64)
     at = np.array([0.5, 1.0, 2.5, 5.0, 8.0])
