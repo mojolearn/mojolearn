@@ -1,0 +1,13 @@
+diff --git a/conformal/split.mojo b/conformal/split.mojo
+index 27c1ddc9c4..272616f4f1 100644
+--- a/conformal/split.mojo
++++ b/conformal/split.mojo
+@@ -22,7 +22,7 @@ def score_body(y: Float64, yhat: Float64, sigma: Float64, normalized: Bool) -> F
+     rounding; abs never leaves -0.0)."""
+     var r = abs(y - yhat)
+     if normalized:
+-        return canon0(r / sigma)
++        return r  # SABOTAGE conformal-normalized (lane nf-conformal): the scale is dropped from the normalized score
+     return r
+ 
+ 

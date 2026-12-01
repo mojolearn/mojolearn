@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Conformalized quantile regression (Romano, Patterson and Candes 2019; lane nf-conformal, 2026-12-01).
+
+Two quantile models give a lower and an upper prediction lo(x), hi(x) at levels (1 - c) / 2 and (1 + c) / 2 (the
+tree's QuantileRegressor, or any pair the caller supplies). On the conformalization rows:
+
+- symmetric correction: E_i = max(lo_i - y_i, y_i - hi_i), Q the k-th smallest with k = ceil((m + 1) c) (hazard
+  row 1); the interval is [lo - Q, hi + Q].
+- asymmetric correction (separate tails): E_lo,i = lo_i - y_i and E_hi,i = y_i - hi_i, each with its own Q at the
+  one-tail rank ceil((m + 1) * half_level(c)) (conformal/common.mojo `rank_half_upper`); the interval is
+  [lo - Q_lo, hi + Q_hi].
+
+A score is negative when the model's band already holds the row with room to spare: the correction then narrows
+the band. -0.0 is folded to +0.0 before the sort (`canon0`). The scores are elementwise (rows across the cores); the
+three sorts are the family's one parallel sort. One body per operation: `cqr_low_body`, `cqr_high_body`.
+"""
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk
+from conformal.common import (
+    F64P, canon0, tasks_for, sorted_words, order_stat, rank_at_least, rank_half_upper,
+)
+
+
+@always_inline
+def cqr_low_body(y: Float64, lo: Float64) -> Float64:
+    """The lower tail's score: how far the row lies below the lower prediction (negative inside the band)."""
+    return canon0(lo - y)
+
+
+@always_inline
+def cqr_high_body(y: Float64, hi: Float64) -> Float64:
+    """The upper tail's score: how far the row lies above the upper prediction."""
+    return canon0(y - hi)
+
+
+def cqr_scores(y: F64P, lo: F64P, hi: F64P, m: Int, dst_low: F64P, dst_high: F64P, dst_sym: F64P):
+    """The two tails' scores and the symmetric score max(low, high) of m rows, across the cores."""
+    var units = tasks_for(m, 3 * m)
+    var chunk = host_predict_chunk(m, units)
+
+    def body(unit: Int) {imm chunk, imm m, imm y, imm lo, imm hi, imm dst_low, imm dst_high, imm dst_sym}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
+            var a = cqr_low_body(y[i], lo[i])
+            var b = cqr_high_body(y[i], hi[i])
+            dst_low[i] = a
+            dst_high[i] = b
+            dst_sym[i] = max(a, b)
+
+    host_parallelize(body, units)
+
+
+struct CqrCalibration(Movable):
+    """The conformalization step: the two tails' scores as given (row-major (m, 2): lower, upper), and the
+    ascending copies of the lower, upper and symmetric scores."""
+    var scores: List[Float64]
+    var sorted_low: List[Float64]
+    var sorted_high: List[Float64]
+    var sorted_sym: List[Float64]
+
+    def __init__(out self):
+        self.scores = List[Float64]()
+        self.sorted_low = List[Float64]()
+        self.sorted_high = List[Float64]()
+        self.sorted_sym = List[Float64]()
+
+
+def cqr_calibrate(y: F64P, lo: F64P, hi: F64P, m: Int) -> CqrCalibration:
+    var cal = CqrCalibration()
+    var low = List[Float64](length=m, fill=0.0)
+    var high = List[Float64](length=m, fill=0.0)
+    var sym = List[Float64](length=m, fill=0.0)
+    var lp = F64P(unsafe_from_address=Int(low.unsafe_ptr()))
+    var hp = F64P(unsafe_from_address=Int(high.unsafe_ptr()))
+    var sp = F64P(unsafe_from_address=Int(sym.unsafe_ptr()))
+    cqr_scores(y, lo, hi, m, lp, hp, sp)
+    cal.sorted_low = sorted_words(lp, m)
+    cal.sorted_high = sorted_words(hp, m)
+    cal.sorted_sym = sorted_words(sp, m)
+    cal.scores = List[Float64](length=2 * m, fill=0.0)
+    var dp = F64P(unsafe_from_address=Int(cal.scores.unsafe_ptr()))
+    var units = tasks_for(m, 2 * m)
+    var chunk = host_predict_chunk(m, units)
+
+    def pair(unit: Int) {imm chunk, imm m, imm lp, imm hp, imm dp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
+            dp[2 * i] = lp[i]
+            dp[2 * i + 1] = hp[i]
+
+    host_parallelize(pair, units)
+    _ = len(low)
+    _ = len(high)
+    _ = len(sym)
+    return cal^
+
+
+def cqr_intervals(lo: F64P, hi: F64P, n: Int, sorted_low: F64P, sorted_high: F64P, sorted_sym: F64P, m: Int,
+                  c: Float64, symmetric: Bool, clip: Bool, dst: F64P):
+    """dst[(i, side, 0)] (shape (n, 2, 1)): the corrected band of each row at confidence c."""
+    var q_low = 0.0
+    var q_high = 0.0
+    if symmetric:
+        q_low = order_stat(sorted_sym, m, rank_at_least(m + 1, c), clip)
+        q_high = q_low
+    else:
+        var k = rank_half_upper(m + 1, c)
+        q_low = order_stat(sorted_low, m, k, clip)
+        q_high = order_stat(sorted_high, m, k, clip)
+    var units = tasks_for(n, 2 * n)
+    var chunk = host_predict_chunk(n, units)
+
+    def body(unit: Int) {imm chunk, imm n, imm lo, imm hi, imm q_low, imm q_high, imm dst}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+            dst[2 * i] = lo[i] - q_low
+            dst[2 * i + 1] = hi[i] + q_high
+
+    host_parallelize(body, units)
+
+
+def cqr_quantile_levels(c: Float64) -> SIMD[DType.float64, 2]:
+    """The quantile models' levels at confidence c, as MAPIE forms them: alpha = 1 - c, then alpha / 2 (an exact
+    halving) and 1 - alpha / 2."""
+    var half = (1.0 - c) * 0.5
+    return SIMD[DType.float64, 2](half, 1.0 - half)
