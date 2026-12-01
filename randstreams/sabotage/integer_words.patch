@@ -1,0 +1,13 @@
+diff --git a/randstreams/stream.mojo b/randstreams/stream.mojo
+index b0e5d9ec10..6014db8b1b 100644
+--- a/randstreams/stream.mojo
++++ b/randstreams/stream.mojo
+@@ -251,7 +251,7 @@ def rs_integer_threshold(r: UInt64) -> UInt64:
+ def rs_integer_words(w: SIMD[DType.uint32, 4], low: Int64, r: UInt64, threshold: UInt64) -> Int64:
+     """One integer in [low, low + r) from one block. DECISION: try (w0, w1) and accept iff its low word is
+     >= threshold; else (w2, w3), whose value is returned either way (a second rejection has probability <= 2^-64)."""
+-    var x0 = w[0].cast[DType.uint64]() | (w[1].cast[DType.uint64]() << 32)
++    var x0 = w[1].cast[DType.uint64]() | (w[0].cast[DType.uint64]() << 32)  # SABOTAGE randstreams-integers: words swapped
+     var m0 = rs_lemire(x0, r)
+     if m0[1] >= threshold:
+         return low + m0[0].cast[DType.int64]()

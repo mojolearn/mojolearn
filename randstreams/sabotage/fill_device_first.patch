@@ -1,0 +1,13 @@
+diff --git a/randstreams/fill.mojo b/randstreams/fill.mojo
+index c17ca4983b..9a0309751e 100644
+--- a/randstreams/fill.mojo
++++ b/randstreams/fill.mojo
+@@ -167,7 +167,7 @@ def rs_fill_kernel(dst: RsF32P, n: Int64, units: Int64, first: Int64, s0: Int32,
+     var u = _tid()
+     if u >= Int(units):
+         return
+-    rs_fill_unit(dst, Int(n), _stream_of(s0, s1, s2, s3), first.cast[DType.uint64](), Int(kind), a, b, d, c, u)
++    rs_fill_unit(dst, Int(n), _stream_of(s0, s1, s2, s3), first.cast[DType.uint64]() + 1, Int(kind), a, b, d, c, u)  # SABOTAGE randstreams-device: the kernel reads draw i + 1
+ 
+ 
+ def rs_fill_int_kernel(dst: RsI64P, n: Int64, first: Int64, s0: Int32, s1: Int32, s2: Int32, s3: Int32,

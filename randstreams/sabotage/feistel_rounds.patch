@@ -1,0 +1,13 @@
+diff --git a/randstreams/stream.mojo b/randstreams/stream.mojo
+index b0e5d9ec10..c536e22f4c 100644
+--- a/randstreams/stream.mojo
++++ b/randstreams/stream.mojo
+@@ -287,7 +287,7 @@ def rs_feistel(s: RandStream, x: UInt64, h: Int) -> UInt64:
+     var left = x >> UInt64(h)
+     var right = x & mask
+     var key = SIMD[DType.uint32, 2](s.seed_lo, s.seed_hi)
+-    for r in range(4):
++    for r in range(3):  # SABOTAGE randstreams-permutation: three Feistel rounds
+         var ctr = SIMD[DType.uint32, 4](UInt32(right & 0xFFFFFFFF), UInt32(r), s.stream_lo, s.stream_hi)
+         var f = philox4x32_10(ctr, key)[0].cast[DType.uint64]()
+         var next_right = (left ^ f) & mask

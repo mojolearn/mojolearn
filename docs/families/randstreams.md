@@ -1,0 +1,74 @@
+# Random streams (family `randstreams`)
+
+Lane nf-randstreams, 2026-12-01. Plan: `~/CascadeProjects/mlsys/FUTURE_FAMILIES_PLAN.md`, group 2, first row
+("Counter-based random streams exposed as a public interface"). The contract other families code against is
+[randstreams/INTERFACE.md](../../randstreams/INTERFACE.md).
+
+## Methods
+
+| Public name | Reference | What it is | Where it runs |
+|---|---|---|---|
+| `RandomStream(seed, stream, *, device)` | `numpy.random.Generator(numpy.random.Philox(seed))` | a seeded stream; each call draws from its own sub-stream `(stream << 32) \| call` | both |
+| `.random`, `.uniform`, `.normal`, `.standard_normal`, `.exponential`, `.standard_exponential`, `.gamma`, `.standard_gamma` | the `Generator` methods of the same names | float32 draws | both |
+| `.integers(low, high, size, dtype, endpoint)` | `Generator.integers` | int64, `high - low <= 2**32` | both |
+| `.permutation(n)` | `Generator.permutation` (integer argument) | int64 | both |
+| `.state_dict()`, `.load_state_dict()` | `mojolearn.Generator` | `{seed, stream, counter}` | host |
+| `Sobol(d, *, scramble, bits, optimization, seed, device)` | `scipy.stats.qmc.Sobol` | d <= 37, `random`, `random_base2`, `reset`, `fast_forward`, `num_generated` | both |
+| `Halton(d, *, scramble, optimization, seed, device)` | `scipy.stats.qmc.Halton` | d <= 10000, `random`, `reset`, `fast_forward` | both |
+
+"Both": a batched GPU kernel (one thread per Philox block or per point) and the host column (the same unit body over
+the host cores), from one source (`randstreams/fill.mojo`, `randstreams/qmc.mojo`). No cpu-only method.
+
+The generator is the tree's Philox4x32-10 (`core/philox.mojo`, the forests', the bootstrap's and
+`mojolearn.Generator`'s); the family adds one layout over it (key = seed, counter = (block, stream)), so draw i of
+stream s is a pure function of (seed, s, i). No second generator was written.
+
+## Pinned decisions (the family's rows for the paper's hazards table)
+
+| Row | Decision | Pinned how |
+|---|---|---|
+| uniform map | word -> float | `(w >> 8) * 2^-24`, exact; `fma(u, high - low, low)`, one rounding; `high - low` rounded once per call on the host |
+| normal transform | Box-Muller, cosine branch | portable `log`, `sqrt`, `cos` (`identical_*`), every product pinned, `ftz`; the one body `neural_normal_words` |
+| exponential | `0 - log(u)`, u in (0, 1] | portable `log`; `0 - x` so u = 1 gives +0 |
+| gamma accept / reject | Marsaglia-Tsang | `log(u) < 0.5 z^2 + d ((1 - v) + log v)` in that order; equality rejects; `1 + c z <= 0` rejects; one block per attempt (`i * 256 + a`); 256 attempts then `d * scale`; `d`, `c` computed once per call |
+| gamma boost | shape < 1 | `x * exp(log(ub) / shape)`, ub from word 3 of the accepted attempt |
+| integers | Lemire multiply-shift | integer words only; reject iff low word < `(2^64 - r) mod r`; two tries per block, then the second try |
+| permutation | Feistel bijection + cycle walking | 4 rounds on 2h bits, Philox round function, `while y >= n`; no sort, no tie, no float |
+| Sobol order and scramble | Gray code; linear matrix scramble + digital shift | integer xor only; the scramble applied to the direction words once per object |
+| Halton digits and scramble | K digits with `b^K <= 2^40`; `digit' = (a digit + c) mod b` | integer division once: `floor(N 2^24 / b^K)`; exact |
+| float output | float32 | QMC points: the 24 high bits of the 32-bit point (Sobol) or of the exact radical inverse (Halton) |
+
+Growth of a one-bit difference (plan's column): the draws stay small (no decision on a float except the gamma
+acceptance, which is pinned), and the streams are the foundation that keeps the families above them (particle
+filters, Monte Carlo, MCMC) from diverging.
+
+## Comparison against the reference (when measured later; not run here)
+
+- Correctness, not bit equality: `numpy.random.Generator(numpy.random.Philox(...))` uses a different counter layout
+  and the Ziggurat normal, so values differ by design. Compare distributions: two-sample Kolmogorov-Smirnov of
+  1e6 draws per method against `numpy` 2.x (`uniform`, `normal`, `exponential`, `gamma(0.4)`, `gamma(2.5)`), the
+  chi-square of `integers(0, 12)`, and the moments at 5 standard errors.
+- Sobol unscrambled: equal to `scipy.stats.qmc.Sobol(d, scramble=False).random(n)` truncated to 24 bits, point for
+  point, for d <= 37 (scipy 1.11+, Joe-Kuo directions, Gray-code order; this also checks the transcribed table).
+  Scrambled: the discrepancy `scipy.stats.qmc.discrepancy(..., method="CD")` of 2^12 points, ours against scipy's
+  scrambled points averaged over 16 seeds.
+- Halton unscrambled: equal to `scipy.stats.qmc.Halton(d, scramble=False).random(n)` to 2^-24. Scrambled: the same
+  discrepancy comparison (scipy permutes digits; we apply a linear digit map).
+- Cost: draws per second for 2^26 normals and 2^26 uniforms on the L40S against `torch.randn` / `torch.rand` (Philox
+  in `torch.cuda`) and `cupy.random` at float32, and on the host against `numpy` `Generator(Philox)` with the
+  thread count pinned to the box's cores; Sobol 2^20 x 32 against `scipy.stats.qmc.Sobol` and
+  `torch.quasirandom.SobolEngine`.
+
+## Files
+
+- Mojo: `randstreams/stream.mojo` (layout, draw bodies), `randstreams/fill.mojo` (batched fills, kernels),
+  `randstreams/qmc.mojo` (Sobol, Halton), `randstreams/run.mojo` (request words, host column),
+  `randstreams/device.mojo` (device column).
+- Bindings: `bindings/randstreams_door.mojo`, `bindings/_mojolearn_x_randstreams_host.mojo`,
+  `bindings/_mojolearn_x_randstreams.mojo`, `bindings/build_x_randstreams.sh`, `bindings/build_x_randstreams_host.sh`.
+- Python: `python/mojolearn/randstreams.py`, `_randstreams_door.py`, `_surface_randstreams.py`,
+  `_expansion_randstreams.py`.
+- Verify: `tools/identity_lanes/randstreams.py` (`fn-randstreams-draws`, `fn-randstreams-qmc`),
+  `bindings/lane_tests/randstreams.json`, `randstreams/sabotage/*.patch`.
+- Tests: `randstreams/checks/randstreams_suite.mojo` (+ `randstreams_main.mojo`),
+  `python/mojolearn/tests/test_randstreams_api.py`.
