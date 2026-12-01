@@ -22,6 +22,10 @@ Euler-Maruyama, Milstein or the exact scheme. :func:`mc_european`, :func:`mc_asi
 :func:`mc_barrier` and :func:`mc_american` price options by Monte Carlo under geometric
 Brownian motion (the American option by least-squares Monte Carlo).
 
+:func:`value_at_risk`, :func:`expected_shortfall` and :func:`var_es` measure the tail of
+a P&L sample (historical simulation), :func:`monte_carlo_var` simulates the P&L of a
+linear portfolio first, and :func:`stress_test` applies stress scenarios to positions.
+
 Random numbers come from counter-based streams: a draw is a function of
 ``random_state``, the path and the step only, so the same ``random_state`` gives the
 same paths and prices on every run and every device. Computation is float32. In
@@ -42,6 +46,9 @@ _OP_IV = 1
 _OP_SDE = 2
 _OP_PRICE = 3
 _OP_AMERICAN = 4
+_OP_VAR = 5
+_OP_MCVAR = 6
+_OP_STRESS = 7
 # The SDE models (mcrisk/paths.mojo SDE_*) and the Monte Carlo price kinds (mcrisk/pricing.mojo PR_*).
 _GBM = 0
 _OU = 1
@@ -651,6 +658,163 @@ def mc_american(flag, S, K, T, r, sigma, q=0.0, *, n_steps=50, n_paths=100000, a
                                         _SimpleNamespace, numeric_mode, device), _NATIVE_CONTEXT)
 
 
+
+def var_es(pnl, confidence=0.99, *, numeric_mode=None, device=None):
+    """Historical value at risk and expected shortfall of a P&L sample.
+
+    For ``n`` scenarios the tail holds the ``k = max(1, floor(n (1 - confidence)))``
+    worst ones. The value at risk is the ``k``-th smallest P&L, negated; the expected
+    shortfall is the mean of the ``k`` smallest P&L, negated (Acerbi and Tasche). Both
+    are positive for a loss. The ``k``-th smallest value is found exactly, and tied
+    values at the quantile count as often as the tail has room for.
+
+    Parameters
+    ----------
+    pnl : array-like of shape (n,) or (n, m)
+        P&L per scenario (a gain is positive), for one portfolio or for ``m`` of them.
+    confidence : float, default 0.99
+        The confidence level, in (0, 1).
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode; None uses the process default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    SimpleNamespace
+        ``value_at_risk`` and ``expected_shortfall`` (floats for a 1-D ``pnl``, arrays of
+        shape ``(m,)`` otherwise) and the tail size ``k``.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import mcrisk
+    >>> pnl = np.random.default_rng(0).normal(0.0, 1.0, 10000).astype(np.float32)
+    >>> r = mcrisk.var_es(pnl, 0.99)
+    """
+    return _NATIVE(None, _OP_VAR, (pnl, confidence, 0, _SimpleNamespace, numeric_mode, device), _NATIVE_CONTEXT)
+
+
+def value_at_risk(pnl, confidence=0.99, *, numeric_mode=None, device=None):
+    """Historical value at risk of a P&L sample: the ``k``-th worst P&L, negated.
+
+    See :func:`var_es` for the definition and the parameters.
+
+    Returns
+    -------
+    float or Array of shape (m,), float32
+        The value at risk (positive for a loss).
+
+    Examples
+    --------
+    >>> from mojolearn import mcrisk
+    >>> mcrisk.value_at_risk([-3.0, 1.0, -1.0, 2.0, 0.5], 0.8)
+    """
+    return _NATIVE(None, _OP_VAR, (pnl, confidence, 1, _SimpleNamespace, numeric_mode, device), _NATIVE_CONTEXT)
+
+
+def expected_shortfall(pnl, confidence=0.99, *, numeric_mode=None, device=None):
+    """Historical expected shortfall of a P&L sample: the mean of the ``k`` worst P&L, negated.
+
+    See :func:`var_es` for the definition and the parameters.
+
+    Returns
+    -------
+    float or Array of shape (m,), float32
+        The expected shortfall (positive for a loss).
+
+    Examples
+    --------
+    >>> from mojolearn import mcrisk
+    >>> mcrisk.expected_shortfall([-3.0, 1.0, -1.0, 2.0, 0.5], 0.6)
+    """
+    return _NATIVE(None, _OP_VAR, (pnl, confidence, 2, _SimpleNamespace, numeric_mode, device), _NATIVE_CONTEXT)
+
+
+def monte_carlo_var(weights, mean, cov, confidence=0.99, *, n_scenarios=100000, distribution="normal", df=None,
+                    random_state=None, return_pnl=False, numeric_mode=None, device=None):
+    """Monte Carlo value at risk and expected shortfall of a linear portfolio.
+
+    Scenario ``i`` draws the risk-factor changes from a multivariate normal (or Student t
+    with ``df`` degrees of freedom) with the given mean and covariance; its P&L is
+    ``weights @ x_i``. The value at risk and the expected shortfall of the simulated P&L
+    are then those of :func:`var_es`.
+
+    Parameters
+    ----------
+    weights : array-like of shape (m,)
+        The portfolio's exposure to each risk factor.
+    mean : array-like of shape (m,)
+        The mean change of each risk factor over the horizon.
+    cov : array-like of shape (m, m)
+        The covariance of the changes (positive definite).
+    confidence : float, default 0.99
+        The confidence level, in (0, 1).
+    n_scenarios : int, default 100000
+        The number of simulated scenarios.
+    distribution : {'normal', 't'}, default 'normal'
+        The distribution of the changes.
+    df : float, optional
+        The degrees of freedom of the Student t (required for ``distribution='t'``).
+    random_state : int or None, default None
+        The seed of the counter-based streams; None uses 0.
+    return_pnl : bool, default False
+        Also return the simulated P&L.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    SimpleNamespace
+        ``value_at_risk``, ``expected_shortfall``, the tail size ``k`` and, with
+        ``return_pnl=True``, the simulated ``pnl`` (shape ``(n_scenarios,)``).
+
+    Raises
+    ------
+    ValueError
+        For mismatched shapes, a non-finite input, or a covariance that is not positive
+        definite.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import mcrisk
+    >>> cov = np.array([[0.04, 0.01], [0.01, 0.09]], dtype=np.float32)
+    >>> r = mcrisk.monte_carlo_var([1.0, 0.5], [0.0, 0.0], cov, 0.975, random_state=8)
+    """
+    return _NATIVE(None, _OP_MCVAR, (weights, mean, cov, confidence, n_scenarios, distribution, df, random_state,
+                                     return_pnl, _SimpleNamespace, numeric_mode, device), _NATIVE_CONTEXT)
+
+
+def stress_test(positions, scenarios, *, numeric_mode=None, device=None):
+    """P&L of positions under stress scenarios.
+
+    Parameters
+    ----------
+    positions : array-like of shape (m,)
+        The exposure to each risk factor.
+    scenarios : array-like of shape (n_scenarios, m)
+        The shock to each risk factor in each scenario.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    Array of shape (n_scenarios,), float32
+        ``scenarios @ positions``, each sum taken in the order of the risk factors.
+
+    Examples
+    --------
+    >>> from mojolearn import mcrisk
+    >>> mcrisk.stress_test([1.0, -2.0], [[-0.1, 0.05], [0.2, 0.0]])
+    """
+    return _NATIVE(None, _OP_STRESS, (positions, scenarios, numeric_mode, device), _NATIVE_CONTEXT)
+
+
 # The compiled entry of this module's public functions: `x_mcrisk_call` of the family's host binding, connected once
 # at import, with the family owners' shared admission context. Each public function is one native call; the door
 # selects the binding.
@@ -682,4 +846,5 @@ from ._native_owner_lifetime import connect_owner_context as _connect_owner_cont
 _connect_owner_context(_NATIVE_CONTEXT)
 
 __all__ = ["black_scholes", "black_scholes_merton", "delta", "gamma", "vega", "theta", "rho", "implied_volatility",
-           "simulate_gbm", "simulate_ou", "simulate_heston", "mc_european", "mc_asian", "mc_barrier", "mc_american"]
+           "simulate_gbm", "simulate_ou", "simulate_heston", "mc_european", "mc_asian", "mc_barrier", "mc_american",
+           "var_es", "value_at_risk", "expected_shortfall", "monte_carlo_var", "stress_test"]

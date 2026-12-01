@@ -15,6 +15,7 @@ from mcrisk.paths import SdeParams, sde_path_unit
 from mcrisk.pricing import (
     PriceParams, price_unit, lsm_path_unit, lsm_basis_unit, lsm_solve_unit, lsm_decide_unit, lsm_final_unit,
 )
+from mcrisk.risk import risk_finish_unit, scenario_unit, stress_unit
 
 
 @always_inline
@@ -158,3 +159,24 @@ def mc_lsm_final_kernel(cash: FPtr, tau: IPtr, disc: FPtr, y: FPtr, antithetic: 
         var prm = _price_params(Int32(0), Int32(1), antithetic, Int32(0), Float32(1), Float32(0), Float32(0),
                                 Float32(0), Float32(0), Float32(1), Float32(0), Float32(0))
         lsm_final_unit(prm, cash, tau, disc, y, u)
+
+
+# ---------------------------------------------------------------- value at risk and stress (mcrisk/risk.mojo)
+def mc_risk_finish_kernel(state: UPtr, less: IPtr, tail: FPtr, tb: Int32, k: Int32, var_out: FPtr, es_out: FPtr,
+                          cols: Int32):
+    var c = _tid()
+    if c < Int(cols):
+        risk_finish_unit(state, less, tail, Int(tb), Int(k), var_out, es_out, c)
+
+
+def mc_scenario_kernel(a: FPtr, m: Int32, c0: Float32, dist: Int32, df: Float32, seed_lo: UInt32, seed_hi: UInt32,
+                       pnl: FPtr, n: Int32):
+    var i = _tid()
+    if i < Int(n):
+        scenario_unit(a, Int(m), c0, Int(dist), df, McSeed(seed_lo, seed_hi), pnl, i)
+
+
+def mc_stress_kernel(pos: FPtr, shocks: FPtr, m: Int32, dst: FPtr, s: Int32):
+    var u = _tid()
+    if u < Int(s):
+        stress_unit(pos, shocks, Int(m), dst, u)

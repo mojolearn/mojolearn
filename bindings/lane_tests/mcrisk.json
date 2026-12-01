@@ -9,6 +9,8 @@
  "fn-mcrisk-american": "mcrisk",
  "fn-mcrisk-bs": "mcrisk",
  "fn-mcrisk-iv": "mcrisk",
+ "fn-mcrisk-mcvar": "mcrisk",
  "fn-mcrisk-price": "mcrisk",
- "fn-mcrisk-sde": "mcrisk"
+ "fn-mcrisk-sde": "mcrisk",
+ "fn-mcrisk-var": "mcrisk"
 }

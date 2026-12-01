@@ -14,8 +14,9 @@ from mcrisk.dispatch import mc_word, mc_real, mc_f32, mc_fptr, mc_iptr
 from mcrisk.units import bs_unit, iv_unit
 from mcrisk.reduce import (
     tree_rows_next, tree_region_b, tree_scratch_words, tree_level_unit, select_chunks, select_init_unit,
-    select_hist_unit, select_merge_unit, select_pick_unit, MC_SELECT_BINS,
+    select_hist_unit, select_merge_unit, select_pick_unit, select_tail_unit, MC_SELECT_BINS,
 )
+from mcrisk.risk import risk_finish_unit, mcvar_prepare, scenario_unit, stress_unit
 from mcrisk.dispatch import mc_seed
 from mcrisk.paths import sde_path_unit
 from mcrisk.pricing import (
@@ -293,4 +294,94 @@ def mcrisk_american_host(aa: Int, pp: Int, ff: Int) raises:
     _ = table^
     var dst = mc_fptr(mc_word(aa, 0))
     american_publish(dst, prm, sums[0], sums[1], units)
+    mc_sabotage(dst, 0)
+
+
+# ---------------------------------------------------------------- value at risk and expected shortfall
+def _var_es_host(x: FPtr, n: Int, m: Int, k: Int, var_out: FPtr, es_out: FPtr):
+    """mcrisk/device_run.mojo `_var_es_device`, step for step."""
+    var state_list = List[UInt32](length=2 * m, fill=UInt32(0))
+    var less_list = List[Int32](length=m, fill=Int32(0))
+    var kk_list = List[Int32](length=m, fill=Int32(0))
+    var state = state_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var less = less_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var kk = kk_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    mc_select_host(x, n, m, k, state, less, kk)
+    var tail_list = List[Float32](length=n * m, fill=Float32(0))
+    var tail = tail_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var units = n * m
+    var tasks = mc_tasks(units)
+    var chunk = (units + tasks - 1) // tasks
+
+    def tails(t: Int) {imm}:
+        for u in range(t * chunk, min((t + 1) * chunk, units)):  # the task's (row, column) words
+            select_tail_unit(x, m, state, tail, u)
+
+    host_parallelize(tails, tasks)
+    var scr_list = List[Float32](length=tree_scratch_words(n, m), fill=Float32(0))
+    var scr = scr_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var at = mc_tree_host(tail, n, m, scr)
+    for c in range(m):  # small-loop(columns: one finish each)
+        risk_finish_unit(state, less, scr, at, k, var_out, es_out, c)
+    _ = state_list^
+    _ = less_list^
+    _ = kk_list^
+    _ = tail_list^
+    _ = scr_list^
+
+
+def mcrisk_var_host(aa: Int, pp: Int) raises:
+    var var_out = mc_fptr(mc_word(aa, 1))
+    _var_es_host(mc_fptr(mc_word(aa, 0)), mc_word(pp, 0), mc_word(pp, 1), mc_word(pp, 2), var_out,
+                 mc_fptr(mc_word(aa, 2)))
+    mc_sabotage(var_out, 0)
+
+
+def mcrisk_mcvar_host(aa: Int, pp: Int, ff: Int) raises -> Int:
+    """Answers 0, or 1 when the covariance is not positive definite (nothing runs)."""
+    var n = mc_word(pp, 0)
+    var m = mc_word(pp, 1)
+    var a_list = List[Float32](length=m, fill=Float32(0))
+    var prep = mcvar_prepare(mc_fptr(mc_word(aa, 0)), mc_fptr(mc_word(aa, 1)), mc_fptr(mc_word(aa, 2)), m, a_list)
+    if not prep[1]:
+        return 1
+    var c0 = prep[0]
+    var dist = mc_word(pp, 5)
+    var df = mc_f32(ff, 0)
+    var seed = mc_seed(pp, 3)
+    var a = a_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var own = mc_word(aa, 5) == 0
+    var pnl_list = List[Float32](length=n if own else 1, fill=Float32(0))
+    var pnl = pnl_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]() if own else mc_fptr(mc_word(aa, 5))
+    var tasks = mc_tasks(n)
+    var chunk = (n + tasks - 1) // tasks
+
+    def scenarios(t: Int) {imm}:
+        for i in range(t * chunk, min((t + 1) * chunk, n)):  # the task's scenarios
+            scenario_unit(a, m, c0, dist, df, seed, pnl, i)
+
+    host_parallelize(scenarios, tasks)
+    var var_out = mc_fptr(mc_word(aa, 3))
+    _var_es_host(pnl, n, 1, mc_word(pp, 2), var_out, mc_fptr(mc_word(aa, 4)))
+    _ = a_list^
+    _ = pnl_list^
+    mc_sabotage(var_out, 0)
+    return 0
+
+
+# ---------------------------------------------------------------- stress scenarios
+def mcrisk_stress_host(aa: Int, pp: Int) raises:
+    var s = mc_word(pp, 0)
+    var m = mc_word(pp, 1)
+    var pos = mc_fptr(mc_word(aa, 0))
+    var shocks = mc_fptr(mc_word(aa, 1))
+    var dst = mc_fptr(mc_word(aa, 2))
+    var tasks = mc_tasks(s)
+    var chunk = (s + tasks - 1) // tasks
+
+    def task(t: Int) {imm}:
+        for u in range(t * chunk, min((t + 1) * chunk, s)):  # the task's scenarios
+            stress_unit(pos, shocks, m, dst, u)
+
+    host_parallelize(task, tasks)
     mc_sabotage(dst, 0)

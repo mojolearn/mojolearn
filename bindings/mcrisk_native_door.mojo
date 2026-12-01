@@ -26,6 +26,7 @@ from providers.python.neural_descriptor_pyapi_door import (
 )
 from mcrisk.api import MC_ABI, MC_COUNT, McDriver
 from mcrisk.bs import BS_WHAT_MAX
+from core.host_finite_scan import host_all_finite_f32
 
 comptime _BINDING = "_mojolearn_mcrisk"
 
@@ -500,6 +501,161 @@ def _mc_american(args: PythonObject, context: PythonObject) raises -> PythonObje
     return _price_result(args[11], words, n_paths)
 
 
+# ---------------------------------------------------------------- value at risk, expected shortfall, stress
+def _all_finite(buf: AdmittedBuf, count: Int, name: String, where: String) raises:
+    """Refuse a NaN or an infinity by name (a parallel host scan of the admitted words)."""
+    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=buf.addr), count):
+        raise Error("ValueError: " + where + ": " + name + " must be finite (no NaN or infinity)")
+
+
+def _tail_count(n: Int, confidence: Float64, where: String) raises -> Int:
+    """k = max(1, floor(n (1 - confidence) + 1e-9)): the tail's scenario count (mcrisk/risk.mojo), once, in
+    float64 on the host."""
+    if not (confidence > 0.0 and confidence < 1.0):
+        raise Error("ValueError: " + where + ": confidence must be in (0, 1)")
+    var k = Int(Float64(n) * (1.0 - confidence) + 1e-9)
+    return k if k >= 1 else 1
+
+
+def _risk_result(which: Int, ns: PythonObject, var_v: PythonObject, es_v: PythonObject, k: Int) raises -> PythonObject:
+    if which == 1:
+        return var_v
+    if which == 2:
+        return es_v
+    return py_call(ns, value_at_risk=var_v, expected_shortfall=es_v, k=PythonObject(k))
+
+
+def _mc_var(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """args: pnl, confidence, which (0 both, 1 VaR, 2 ES), namespace, numeric_mode, device."""
+    # UNPACK
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var which = _int(args[2], b)
+    var where = String("value_at_risk") if which == 1 else (String("expected_shortfall") if which == 2 else String("var_es"))
+    var x = _f32(args[0], "pnl", context)
+    var rank = len(x.shape)
+    if rank != 1 and rank != 2:
+        raise Error("ValueError: " + where + ": pnl must be 1-D (scenarios) or 2-D (scenarios, portfolios)")
+    var n = x.shape[0]
+    var m = 1 if rank == 1 else x.shape[1]
+    if m < 1:
+        raise Error("ValueError: " + where + ": pnl has no portfolio column")
+    _all_finite(x, n * m, "pnl", where)
+    var k = _tail_count(n, _float(args[1], b), where)
+    var out_shape = List[Int](length=1, fill=m)
+    var var_buf = admitted_zeros(out_shape, "<f4", context)
+    var es_buf = admitted_zeros(out_shape, "<f4", context)
+    var connection = _connection(args[4], args[5], where, context, b)
+    # RUN
+    var a: Array[Int, 3] = [x.addr, var_buf.addr, es_buf.addr]
+    var p: Array[Int, 3] = [n, m, k]
+    var failed = -1
+    with GILReleased(Python()):
+        failed = connection.driver.value_at_risk(a, p)
+    _ = x^
+    # PACK: a 1-D pnl answers floats
+    mods.released()
+    _ = failed
+    if rank == 1:
+        var vw = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=var_buf.addr)[0]
+        var ew = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=es_buf.addr)[0]
+        return _risk_result(which, args[3], PythonObject(Float64(vw)), PythonObject(Float64(ew)), k)
+    return _risk_result(which, args[3], var_buf.keep, es_buf.keep, k)
+
+
+def _mc_mcvar(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """args: weights, mean, cov, confidence, n_scenarios, distribution, df, random_state, return_pnl, namespace,
+    numeric_mode, device."""
+    # UNPACK
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var where = String("monte_carlo_var")
+    var w = _f32(args[0], "weights", context)
+    if len(w.shape) != 1:
+        raise Error("ValueError: " + where + ": weights must be 1-D (risk factors)")
+    var m = w.shape[0]
+    var mu = _f32(args[1], "mean", context)
+    if len(mu.shape) != 1 or mu.shape[0] != m:
+        raise Error("ValueError: " + where + ": mean must have the shape of weights")
+    var cov = _f32(args[2], "cov", context)
+    if len(cov.shape) != 2 or cov.shape[0] != m or cov.shape[1] != m:
+        raise Error("ValueError: " + where + ": cov must be (m, m) for m weights")
+    _all_finite(w, m, "weights", where)
+    _all_finite(mu, m, "mean", where)
+    _all_finite(cov, m * m, "cov", where)
+    var n = _int(args[4], b)
+    if n < 1 or n > 0xFFFFFFFF:
+        raise Error("ValueError: " + where + ": n_scenarios must be between 1 and 2**32 - 1")
+    var k = _tail_count(n, _float(args[3], b), where)
+    var dname = _str(args[5], "distribution", where, b)
+    var dist = 0
+    var df = 0.0
+    if dname == "t":
+        dist = 1
+        if args[6] is None:
+            raise Error("ValueError: " + where + ": distribution='t' needs df")
+        df = _float(args[6], b)
+        _finite_pos(df, "df", where, False)
+    elif dname != "normal":
+        raise Error("ValueError: " + where + ": distribution must be 'normal' or 't', got '" + dname + "'")
+    var seed = _seed(args[7], where, b)
+    var want_pnl = Bool(py=py_call(b.bool, args[8]))
+    var res = List[Float32](length=2, fill=Float32(0))
+    var pnl_shape = List[Int](length=1, fill=n if want_pnl else 1)
+    var pnl = admitted_zeros(pnl_shape, "<f4", context)
+    var connection = _connection(args[10], args[11], where, context, b)
+    # RUN
+    var res_addr = Int(res.unsafe_ptr())
+    var a: Array[Int, 6] = [w.addr, mu.addr, cov.addr, res_addr, res_addr + 4, pnl.addr if want_pnl else 0]
+    var p: Array[Int, 6] = [n, m, k, seed & 0xFFFFFFFF, (seed >> 32) & 0xFFFFFFFF, dist]
+    var failed = -1
+    with GILReleased(Python()):
+        failed = connection.driver.mcvar(a, p, df)
+    _ = w^
+    _ = mu^
+    _ = cov^
+    # PACK
+    mods.released()
+    if failed == 1:
+        raise Error("ValueError: " + where + ": cov is not positive definite")
+    var ns = args[9]
+    if want_pnl:
+        return py_call(ns, value_at_risk=PythonObject(Float64(res[0])), expected_shortfall=PythonObject(Float64(res[1])),
+                       k=PythonObject(k), pnl=pnl.keep)
+    return py_call(ns, value_at_risk=PythonObject(Float64(res[0])), expected_shortfall=PythonObject(Float64(res[1])),
+                   k=PythonObject(k))
+
+
+def _mc_stress(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """args: positions, scenarios, numeric_mode, device."""
+    # UNPACK
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var where = String("stress_test")
+    var pos = _f32(args[0], "positions", context)
+    if len(pos.shape) != 1:
+        raise Error("ValueError: " + where + ": positions must be 1-D (risk factors)")
+    var m = pos.shape[0]
+    var sh = _f32(args[1], "scenarios", context)
+    if len(sh.shape) != 2 or sh.shape[1] != m:
+        raise Error("ValueError: " + where + ": scenarios must be (n_scenarios, m) for m positions")
+    var s = sh.shape[0]
+    var dst = admitted_zeros(List[Int](length=1, fill=s), "<f4", context)
+    var connection = _connection(args[2], args[3], where, context, b)
+    # RUN
+    var a: Array[Int, 3] = [pos.addr, sh.addr, dst.addr]
+    var p: Array[Int, 2] = [s, m]
+    var failed = -1
+    with GILReleased(Python()):
+        failed = connection.driver.stress(a, p)
+    _ = pos^
+    _ = sh^
+    # PACK
+    mods.released()
+    _ = failed
+    return dst.keep
+
+
 def mcrisk_operation(leaf: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """One mcrisk call by its MCRISK_OPN_* word (bindings/mcrisk_opnames.mojo)."""
     classical_connect_numpy(context)
@@ -513,4 +669,10 @@ def mcrisk_operation(leaf: Int, args: PythonObject, context: PythonObject) raise
         return _mc_price(args, context)
     if leaf == MCRISK_OPN_AMERICAN:
         return _mc_american(args, context)
+    if leaf == MCRISK_OPN_VAR:
+        return _mc_var(args, context)
+    if leaf == MCRISK_OPN_MCVAR:
+        return _mc_mcvar(args, context)
+    if leaf == MCRISK_OPN_STRESS:
+        return _mc_stress(args, context)
     raise Error("RuntimeError: mcrisk operation " + String(leaf) + " is not built")

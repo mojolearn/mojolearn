@@ -111,3 +111,44 @@ def _(ml, X, yc, yr, Xh=None):
                                            random_state=302)),
         deep=_mcrisk_price_d(m.mc_american("p", 20.0, 40.0, 1.0, 0.1, 0.1, n_steps=8, n_paths=512,
                                            random_state=303))), form="scalar")
+
+
+def _mcrisk_var_d(res):
+    return _functions_d(np.asarray(res.value_at_risk), np.asarray(res.expected_shortfall), int(res.k))
+
+
+@lane("fn-mcrisk-var")
+def _(ml, X, yc, yr, Xh=None):
+    """mcrisk.var_es, value_at_risk and expected_shortfall: 9000 scenarios of three portfolios (more than two
+    selection chunks of 4096, so the chunk histograms merge), one column with ties at the quantile, a 1-D sample (the
+    float answers); and stress_test on 40 scenarios of 6 positions."""
+    m = ml.mcrisk
+    pnl = np.ascontiguousarray(_hw((9000, 3), "fn-mcrisk-var:pnl", -50.0, 50.0))
+    pnl[:, 2] = np.round(pnl[:, 2])  # integer P&L: ties at the quantile
+    one = np.ascontiguousarray(pnl[:, 0])
+    pos = _hw((6,), "fn-mcrisk-var:pos", -2.0, 2.0)
+    shocks = np.ascontiguousarray(_hw((40, 6), "fn-mcrisk-var:shocks", -0.3, 0.3))
+    return _functions_resident(ml, "mcrisk.var_es", lambda p: dict(
+        both=_mcrisk_var_d(m.var_es(p(pnl), 0.99)),
+        var1=_functions_d(float(m.value_at_risk(p(one), 0.975))),
+        es1=_functions_d(float(m.expected_shortfall(p(one), 0.9))),
+        stress=_functions_d(m.stress_test(p(pos), p(shocks)))), form="scalar")
+
+
+@lane("fn-mcrisk-mcvar")
+def _(ml, X, yc, yr, Xh=None):
+    """mcrisk.monte_carlo_var: 4096 normal scenarios and 4096 Student t scenarios (df 4: the chi-square's gamma
+    rejection sampler) of a three-factor portfolio, with the simulated P&L returned."""
+    m = ml.mcrisk
+    w = np.array([1.0, -0.5, 0.25], dtype=np.float32)
+    mu = np.array([0.001, 0.0, -0.002], dtype=np.float32)
+    cov = np.array([[0.04, 0.01, 0.0], [0.01, 0.09, 0.02], [0.0, 0.02, 0.0625]], dtype=np.float32)
+
+    def parts(r):
+        return _functions_d(float(r.value_at_risk), float(r.expected_shortfall), int(r.k), np.asarray(r.pnl))
+
+    return _functions_resident(ml, "mcrisk.monte_carlo_var", lambda p: dict(
+        normal=parts(m.monte_carlo_var(p(w), p(mu), p(cov), 0.99, n_scenarios=4096, random_state=401,
+                                       return_pnl=True)),
+        t=parts(m.monte_carlo_var(p(w), p(mu), p(cov), 0.99, n_scenarios=4096, distribution="t", df=4.0,
+                                  random_state=402, return_pnl=True))), form="scalar")

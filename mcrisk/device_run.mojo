@@ -19,8 +19,9 @@ from mcrisk.kernels import (
     mc_bs_kernel, mc_iv_kernel, mc_tree_kernel, mc_select_init_kernel, mc_select_hist_kernel,
     mc_select_merge_kernel, mc_select_pick_kernel, mc_select_tail_kernel, mc_copy_kernel, mc_sde_kernel,
     mc_price_kernel, mc_lsm_path_kernel, mc_lsm_basis_kernel, mc_lsm_solve_kernel, mc_lsm_decide_kernel,
-    mc_lsm_final_kernel,
+    mc_lsm_final_kernel, mc_risk_finish_kernel, mc_scenario_kernel, mc_stress_kernel,
 )
+from mcrisk.risk import mcvar_prepare
 from mcrisk.dispatch import mc_seed
 from mcrisk.paths import sde_dims
 from mcrisk.pricing import lsm_disc_table, LSM_COLS, LSM_BETA_WORDS
@@ -74,6 +75,22 @@ def mc_up_f(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer
 @always_inline
 def _len(n: Int, stride: Int) -> Int:
     return n if stride == 1 else 1
+
+
+@always_inline
+def _fp(mut buf: DeviceBuffer[DType.float32]) -> FPtr:
+    """A device buffer's words as the bodies' pointer type (the survival family's spelling)."""
+    return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+
+@always_inline
+def _ip(mut buf: DeviceBuffer[DType.int32]) -> IPtr:
+    return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+
+@always_inline
+def _up(mut buf: DeviceBuffer[DType.uint32]) -> UPtr:
+    return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
 # ---------------------------------------------------------------- the reductions (shared by the operations below)
@@ -230,8 +247,8 @@ def mcrisk_price_device(aa: Int, pp: Int, ff: Int) raises:
         Int32(prm.barrier_kind), prm.cp, prm.s0, prm.k, prm.drift_x, prm.vol_x, prm.disc, prm.barrier, prm.rebate,
         seed.lo, seed.hi, Int32(units), grid_dim=mc_grid(units), block_dim=MC_TPB,
     )
-    var at = mc_tree_device(ctx, d_y.unsafe_ptr(), units, 2, d_scr.unsafe_ptr())
-    var sums = _download_row(ctx, d_scr.unsafe_ptr(), at, 2)
+    var at = mc_tree_device(ctx, _fp(d_y), units, 2, _fp(d_scr))
+    var sums = _download_row(ctx, _fp(d_scr), at, 2)
     _ = d_y^
     _ = d_scr^
     price_publish(mc_fptr(mc_word(aa, 0)), sums[0], sums[1], units)
@@ -264,7 +281,7 @@ def mcrisk_american_device(aa: Int, pp: Int, ff: Int) raises:
             d_s.unsafe_ptr(), d_cash.unsafe_ptr(), d_tau.unsafe_ptr(), d_disc.unsafe_ptr(), d_rows.unsafe_ptr(),
             Int32(steps), prm.cp, prm.k, Int32(k), Int32(n_paths), grid_dim=mc_grid(n_paths), block_dim=MC_TPB,
         )
-        var at = mc_tree_device(ctx, d_rows.unsafe_ptr(), n_paths, LSM_COLS, d_scr.unsafe_ptr())
+        var at = mc_tree_device(ctx, _fp(d_rows), n_paths, LSM_COLS, _fp(d_scr))
         ctx.enqueue_function[mc_lsm_solve_kernel](d_scr.unsafe_ptr(), Int32(at), d_beta.unsafe_ptr(), grid_dim=1,
                                                   block_dim=1)
         ctx.enqueue_function[mc_lsm_decide_kernel](
@@ -277,8 +294,8 @@ def mcrisk_american_device(aa: Int, pp: Int, ff: Int) raises:
     ctx.enqueue_function[mc_lsm_final_kernel](d_cash.unsafe_ptr(), d_tau.unsafe_ptr(), d_disc.unsafe_ptr(),
                                               d_y.unsafe_ptr(), anti, Int32(units), grid_dim=mc_grid(units),
                                               block_dim=MC_TPB)
-    var at2 = mc_tree_device(ctx, d_y.unsafe_ptr(), units, 2, d_scr2.unsafe_ptr())
-    var sums = _download_row(ctx, d_scr2.unsafe_ptr(), at2, 2)
+    var at2 = mc_tree_device(ctx, _fp(d_y), units, 2, _fp(d_scr2))
+    var sums = _download_row(ctx, _fp(d_scr2), at2, 2)
     _ = len(table)
     _ = d_s^
     _ = d_cash^
@@ -290,3 +307,82 @@ def mcrisk_american_device(aa: Int, pp: Int, ff: Int) raises:
     _ = d_y^
     _ = d_scr2^
     american_publish(mc_fptr(mc_word(aa, 0)), prm, sums[0], sums[1], units)
+
+
+# ---------------------------------------------------------------- value at risk and expected shortfall
+def _var_es_device(ctx: DeviceContext, x: FPtr, n: Int, m: Int, k: Int, var_dst: Int, es_dst: Int) raises:
+    """VaR and ES of every column of a (n, m) device block into the caller's host words (mcrisk/risk.mojo)."""
+    var d_state = ctx.enqueue_create_buffer[DType.uint32](2 * m)
+    var d_less = ctx.enqueue_create_buffer[DType.int32](m)
+    var d_kk = ctx.enqueue_create_buffer[DType.int32](m)
+    mc_select_device(ctx, x, n, m, k, _up(d_state), _ip(d_less), _ip(d_kk))
+    var d_tail = ctx.enqueue_create_buffer[DType.float32](n * m)
+    ctx.enqueue_function[mc_select_tail_kernel](x, Int32(m), d_state.unsafe_ptr(), d_tail.unsafe_ptr(), Int32(n * m),
+                                                grid_dim=mc_grid(n * m), block_dim=MC_TPB)
+    var d_scr = ctx.enqueue_create_buffer[DType.float32](tree_scratch_words(n, m))
+    var at = mc_tree_device(ctx, _fp(d_tail), n, m, _fp(d_scr))
+    var d_var = ctx.enqueue_create_buffer[DType.float32](m)
+    var d_es = ctx.enqueue_create_buffer[DType.float32](m)
+    ctx.enqueue_function[mc_risk_finish_kernel](d_state.unsafe_ptr(), d_less.unsafe_ptr(), d_scr.unsafe_ptr(),
+                                                Int32(at), Int32(k), d_var.unsafe_ptr(), d_es.unsafe_ptr(), Int32(m),
+                                                grid_dim=mc_grid(m), block_dim=MC_TPB)
+    ctx.enqueue_copy(dst_ptr=mc_fptr(var_dst), src_buf=d_var)
+    ctx.enqueue_copy(dst_ptr=mc_fptr(es_dst), src_buf=d_es)
+    ctx.synchronize()
+    _ = d_state^
+    _ = d_less^
+    _ = d_kk^
+    _ = d_tail^
+    _ = d_scr^
+    _ = d_var^
+    _ = d_es^
+
+
+def mcrisk_var_device(aa: Int, pp: Int) raises:
+    var n = mc_word(pp, 0)
+    var m = mc_word(pp, 1)
+    var ctx = mcrisk_ctx()
+    var d_x = mc_up_f(ctx, mc_word(aa, 0), n * m)
+    _var_es_device(ctx, _fp(d_x), n, m, mc_word(pp, 2), mc_word(aa, 1), mc_word(aa, 2))
+    _ = d_x^
+
+
+def mcrisk_mcvar_device(aa: Int, pp: Int, ff: Int) raises -> Int:
+    """Answers 0, or 1 when the covariance is not positive definite (nothing runs)."""
+    var n = mc_word(pp, 0)
+    var m = mc_word(pp, 1)
+    var a = List[Float32](length=m, fill=Float32(0))
+    var prep = mcvar_prepare(mc_fptr(mc_word(aa, 0)), mc_fptr(mc_word(aa, 1)), mc_fptr(mc_word(aa, 2)), m, a)
+    if not prep[1]:
+        return 1
+    var seed = mc_seed(pp, 3)
+    var ctx = mcrisk_ctx()
+    var d_a = mc_up_f(ctx, Int(a.unsafe_ptr()), m)
+    var d_pnl = ctx.enqueue_create_buffer[DType.float32](n)
+    ctx.enqueue_function[mc_scenario_kernel](d_a.unsafe_ptr(), Int32(m), prep[0], Int32(mc_word(pp, 5)),
+                                             mc_f32(ff, 0), seed.lo, seed.hi, d_pnl.unsafe_ptr(), Int32(n),
+                                             grid_dim=mc_grid(n), block_dim=MC_TPB)
+    if mc_word(aa, 5) != 0:
+        ctx.enqueue_copy(dst_ptr=mc_fptr(mc_word(aa, 5)), src_buf=d_pnl)
+    _var_es_device(ctx, _fp(d_pnl), n, 1, mc_word(pp, 2), mc_word(aa, 3), mc_word(aa, 4))
+    _ = len(a)
+    _ = d_a^
+    _ = d_pnl^
+    return 0
+
+
+# ---------------------------------------------------------------- stress scenarios
+def mcrisk_stress_device(aa: Int, pp: Int) raises:
+    var s = mc_word(pp, 0)
+    var m = mc_word(pp, 1)
+    var ctx = mcrisk_ctx()
+    var d_pos = mc_up_f(ctx, mc_word(aa, 0), m)
+    var d_sh = mc_up_f(ctx, mc_word(aa, 1), s * m)
+    var d_dst = ctx.enqueue_create_buffer[DType.float32](s)
+    ctx.enqueue_function[mc_stress_kernel](d_pos.unsafe_ptr(), d_sh.unsafe_ptr(), Int32(m), d_dst.unsafe_ptr(),
+                                           Int32(s), grid_dim=mc_grid(s), block_dim=MC_TPB)
+    ctx.enqueue_copy(dst_ptr=mc_fptr(mc_word(aa, 2)), src_buf=d_dst)
+    ctx.synchronize()
+    _ = d_pos^
+    _ = d_sh^
+    _ = d_dst^
