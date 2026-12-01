@@ -15,7 +15,7 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.conformal_array_door import (
     conformal_split_interval, conformal_split_set, conformal_regression_coverage, conformal_regression_width,
     conformal_class_coverage, conformal_class_width, conformal_folds, conformal_cross_interval,
-    conformal_cqr_interval,
+    conformal_cqr_interval, conformal_aci_interval,
 )
 from bindings.conformal_estimator_door import (
     scr_fit, scr_conformalize, scr_predict_interval, scr_predict, scc_fit, scc_conformalize, scc_predict_set,
@@ -49,6 +49,7 @@ comptime CONF_OP_CQR_FIT = 20
 comptime CONF_OP_CQR_CONFORMALIZE = 21
 comptime CONF_OP_CQR_PREDICT_INTERVAL = 22
 comptime CONF_OP_CQR_PREDICT = 23
+comptime CONF_OP_ACI_INTERVAL = 24
 
 
 def conformal_python_error(var error: Error) -> PyObjectPtr:
@@ -119,6 +120,8 @@ def conformal_call(op: Int, args: PythonObject, context: PythonObject) raises ->
         return cqr_predict_interval(args, context)
     if op == CONF_OP_CQR_PREDICT:
         return cqr_predict(args, context)
+    if op == CONF_OP_ACI_INTERVAL:
+        return conformal_aci_interval(args, context)
     raise Error("RuntimeError: unknown native conformal operation " + String(op))
 
 

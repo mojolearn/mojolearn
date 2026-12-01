@@ -18,6 +18,7 @@ from conformal.classify import (
 )
 from conformal.metrics import regression_coverage, regression_width, class_coverage, class_width
 from conformal.cqr import cqr_calibrate, cqr_intervals, cqr_quantile_levels
+from conformal.aci import aci_run, Fenwick
 from conformal.cross import (
     cross_run, group_by_fold, complement_rows, fold_rows, aggregate_folds, METHOD_PLUS, METHOD_MINMAX, METHOD_BASE,
     AGG_MEAN, AGG_MEDIAN,
@@ -297,6 +298,38 @@ def check_cqr() raises:
     require(q[0] == 0.25 and q[1] == 0.75, "quantile levels of 0.5")
 
 
+def check_aci() raises:
+    """Adaptive conformal inference on a hand-followed series: residuals [1, 2, 0.5, 3], c = 0.5, gamma = 0.1.
+    alpha runs 0.5, 0.55, 0.5, 0.55; the ranks are ceil(1 * 0.5) = 1 > 0 (infinite), ceil(2 * 0.45) = 1, ceil(3 *
+    0.5) = 2, ceil(4 * 0.45) = 2."""
+    var y: List[Float64] = [1.0, 2.0, 0.5, 3.0]
+    var yh: List[Float64] = [0.0, 0.0, 0.0, 0.0]
+    var out = List[Float64](length=8, fill=0.0)
+    var alpha = List[Float64](length=4, fill=0.0)
+    aci_run(_p(y), _p(yh), 4, 0.5, 0.1, 0, _p(out), _p(alpha))
+    require(out[0] < -1.0e308 and out[1] > 1.0e308, "the first step is the infinite interval")
+    require(out[2] == -1.0 and out[3] == 1.0, "step 1: Q = 1")
+    require(out[4] == -2.0 and out[5] == 2.0, "step 2: Q = 2 (the miss at step 1 raised the level)")
+    require(out[6] == -1.0 and out[7] == 1.0, "step 3: Q = the 2nd smallest of [1, 2, 0.5]")
+    require(alpha[0] == 0.5 and alpha[1] == 0.5 + mul(0.1, 0.5), "the level after a cover")
+    var w = List[Float64](length=8, fill=0.0)
+    aci_run(_p(y), _p(yh), 4, 0.5, 0.1, 1, _p(w), _p(alpha))
+    require(w[6] == -0.5 and w[7] == 0.5, "window 1: step 3 ranks only step 2's residual")
+    # a level pushed to alpha >= 1 gives the empty interval: c = 0.5, gamma = 2: the cover at step 0 lifts alpha to
+    # 1.5, so step 1 is empty (a miss), which brings alpha back to 0.5
+    var e = List[Float64](length=8, fill=0.0)
+    aci_run(_p(y), _p(yh), 4, 0.5, 2.0, 0, _p(e), _p(alpha))
+    require(alpha[1] == 1.5 and e[2] > 1.0e308 and e[3] < -1.0e308, "alpha >= 1: the empty interval (+inf, -inf)")
+    require(alpha[2] == 0.5 and e[4] == -2.0 and e[5] == 2.0, "the miss brings alpha back")
+    var f = Fenwick(10)
+    f.add(3, 1)
+    f.add(7, 1)
+    f.add(5, 1)
+    require(f.kth(1) == 3 and f.kth(2) == 5 and f.kth(3) == 7, "Fenwick k-th")
+    f.add(5, -1)
+    require(f.kth(2) == 7, "Fenwick after a removal")
+
+
 def conformal_case(which: Int) raises:
     """One independent case of the suite."""
     if which == 0:
@@ -319,9 +352,11 @@ def conformal_case(which: Int) raises:
         check_cross()
     elif which == 9:
         check_cqr()
+    elif which == 10:
+        check_aci()
 
 
-comptime CONFORMAL_CASES = 10
+comptime CONFORMAL_CASES = 11
 
 
 def run_checks() raises:

@@ -22,6 +22,7 @@ from conformal.split import (
 )
 from conformal.cross import cross_run, METHOD_PLUS, METHOD_MINMAX, METHOD_BASE
 from conformal.cqr import CqrCalibration, cqr_calibrate, cqr_intervals
+from conformal.aci import aci_run
 from conformal.classify import (
     ClassCalibration, class_calibrate, class_sets, CLASS_LAC, CLASS_APS, CLASS_RAPS, LAST_FALSE, LAST_TRUE,
     LAST_RANDOMIZED,
@@ -398,3 +399,42 @@ def conformal_cqr_interval(args: PythonObject, context: PythonObject) raises -> 
     _ = hi_c^
     # PACK
     return conf_f64_out(out, conf_shape3(n, 2, 1), context)
+
+
+# ---------------------------------------------------------------- adaptive conformal inference
+
+
+def conformal_aci_interval(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """adaptive_conformal_interval(y_true, y_pred, confidence_level, gamma, window, device): (intervals (n, 2, 1),
+    alpha (n,))."""
+    # UNPACK
+    var who = String("adaptive_conformal_interval")
+    conf_device(args[5], who, context)
+    var y = conf_vec(args[0], who, "y_true", context)
+    var yhat = conf_vec(args[1], who, "y_pred", context)
+    conf_same(yhat, y.n, who, "y_pred", "y_true")
+    if y.n < 1:
+        raise Error("ValueError: " + who + ": y_true must hold at least one step")
+    var c = conf_level_one(args[2], who, context)
+    var gamma = conf_float(args[3], who, "gamma")
+    if gamma < 0.0:
+        raise Error("ValueError: " + who + ": gamma must be non-negative")
+    var window = 0
+    if args[4] is not None:
+        window = conf_int(args[4], who, "window")
+        if window < 1:
+            raise Error("ValueError: " + who + ": window must be None or a positive int")
+    var n = y.n
+    var yp = y.ptr()
+    var hp = yhat.ptr()
+    var out = List[Float64](length=2 * n, fill=0.0)
+    var alphas = List[Float64](length=n, fill=0.0)
+    var dp = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
+    var ap = F64P(unsafe_from_address=Int(alphas.unsafe_ptr()))
+    # RUN
+    with GILReleased(Python()):
+        aci_run(yp, hp, n, c, gamma, window, dp, ap)
+    _ = y^
+    _ = yhat^
+    # PACK
+    return Python.tuple(conf_f64_out(out, conf_shape3(n, 2, 1), context), conf_f64_out(alphas, Python.tuple(n), context))

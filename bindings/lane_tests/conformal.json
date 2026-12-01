@@ -10,6 +10,7 @@
  "fn-conformal-split-classification": "conformal",
  "fn-conformal-cross": "conformal",
  "fn-conformal-cqr": "conformal",
+ "fn-conformal-aci": "conformal",
  "fn-conformal-split-estimators": [
   "conformal",
   "linear"

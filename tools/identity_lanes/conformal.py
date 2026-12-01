@@ -155,6 +155,30 @@ def _(ml, X, yc, yr, Xh=None):
     return _functions_resident(ml, "conformalized_quantile_interval", run, form="scalar")
 
 
+@lane("fn-conformal-aci")
+@floor(steps=(300, "the drifting part of the series starts at step 150 and the level must move through several "
+                   "misses after it (lane nf-conformal, 2026-12-01, docs/families/conformal.md)"))
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.conformal.adaptive_conformal_interval (lane nf-conformal, 2026-12-01; RECORD OWED): a 300-step
+    series whose residual scale doubles at step 150 (IEEE elementwise); every earlier step and a 40-step window,
+    gamma 0.02 and 0 (the fixed level), and a large gamma that drives the level past 1 (empty intervals)."""
+    steps = 300
+    y, yhat, _s = _conformal_regression_fixture(steps, "fn-conformal-aci")
+    scale = np.where(np.arange(steps) < 150, 1.0, 2.0)
+    ys = np.round(yhat + (y - yhat) * scale, 3)
+    cf = ml.conformal
+
+    def run(p):
+        return dict(
+            all=_functions_d(cf.adaptive_conformal_interval(ys, yhat, confidence_level=0.9, gamma=0.02)),
+            window=_functions_d(cf.adaptive_conformal_interval(ys, yhat, confidence_level=0.9, gamma=0.02,
+                                                               window=40)),
+            fixed=_functions_d(cf.adaptive_conformal_interval(ys, yhat, confidence_level=0.9, gamma=0.0)),
+            wild=_functions_d(cf.adaptive_conformal_interval(ys, yhat, confidence_level=0.8, gamma=0.9, window=10)))
+
+    return _functions_resident(ml, "adaptive_conformal_interval", run, form="scalar")
+
+
 @lane("fn-conformal-split-estimators")
 def _(ml, X, yc, yr, Xh=None):
     """mojolearn.conformal.SplitConformalRegressor and SplitConformalClassifier over LinearRegression and
@@ -203,7 +227,10 @@ _one_sided("fn-conformal-cross", missing="gpu",
                   "refused by name")
 _one_sided("fn-conformal-cqr", missing="gpu",
            reason="conformalized_quantile_interval runs on the host cores in float64; device='gpu' is refused by name")
+_one_sided("fn-conformal-aci", missing="gpu",
+           reason="adaptive_conformal_interval is sequential by nature (each step's level reads the previous step's "
+                  "miss) and runs on the host in float64; device='gpu' is refused by name")
 _one_sided("fn-conformal-split-estimators", missing="gpu",
            reason="the conformal wrappers' own step runs on the host cores; device='gpu' is refused by name")
 _batch_decl(_CONFORMAL_BATCH_NA, "fn-conformal-split-regression", "fn-conformal-split-classification",
-            "fn-conformal-cross", "fn-conformal-cqr", "fn-conformal-split-estimators")
+            "fn-conformal-cross", "fn-conformal-cqr", "fn-conformal-aci", "fn-conformal-split-estimators")

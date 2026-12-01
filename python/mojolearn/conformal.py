@@ -10,11 +10,12 @@ machine.
 """
 from ._conformal_door import (CALL as _CALL, CONTEXT as _CONTEXT, SPLIT_INTERVAL, SPLIT_SET, REG_COVERAGE,
                               REG_WIDTH, CLASS_COVERAGE, CLASS_WIDTH, FOLDS, CROSS_INTERVAL,
-                              CQR_INTERVAL)
+                              CQR_INTERVAL, ACI_INTERVAL)
 
 __all__ = ["split_conformal_interval", "split_conformal_set", "regression_coverage_score",
            "regression_mean_width_score", "classification_coverage_score", "classification_mean_width_score",
            "conformal_folds", "cross_conformal_interval", "conformalized_quantile_interval",
+           "adaptive_conformal_interval",
            "SplitConformalRegressor", "SplitConformalClassifier", "CrossConformalRegressor",
            "ConformalizedQuantileRegressor"]
 
@@ -366,3 +367,47 @@ def conformalized_quantile_interval(y_pred_low, y_pred_high, y_conformalize, y_p
     return _CALL(CQR_INTERVAL, (y_pred_low, y_pred_high, y_conformalize, y_pred_low_conformalize,
                                 y_pred_high_conformalize, confidence_level, symmetric_correction, allow_infinite_bounds,
                                 device), _CONTEXT)
+
+
+def adaptive_conformal_interval(y_true, y_pred, *, confidence_level=0.9, gamma=0.005, window=None, device=None):
+    """Adaptive conformal inference (ACI) for a time series of predictions.
+
+    Step ``t``'s interval is ``y_pred[t] -/+ Q_t``, ``Q_t`` the conformal quantile at confidence ``1 - alpha_t`` of
+    the absolute residuals of the earlier steps (all of them, or the last ``window``). After step ``t`` the
+    miscoverage level moves toward the target: ``alpha_{t+1} = alpha_t + gamma * (alpha - err_t)``, with
+    ``alpha = 1 - confidence_level`` and ``err_t = 1`` when ``y_true[t]`` fell outside its interval. The long-run
+    miss rate then approaches ``alpha`` even when the data drift.
+
+    Parameters
+    ----------
+    y_true : array-like of shape (n_steps,)
+        The observed series, in time order.
+    y_pred : array-like of shape (n_steps,)
+        The forecast of each step, made before it was observed.
+    confidence_level : float, default 0.9
+        The target coverage, strictly between 0 and 1.
+    gamma : float, default 0.005
+        The step size of the level's update (0 keeps it fixed: plain online split conformal).
+    window : int or None, default None
+        How many earlier steps' residuals each step ranks; None ranks every earlier step.
+    device : {None, "cpu"}, default None
+        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+
+    Returns
+    -------
+    y_pred_intervals : Array of shape (n_steps, 2, 1), float64
+        The first step (no history) has infinite bounds; a step whose level ``alpha_t`` reached 1 has the empty
+        interval (lower bound ``+inf``, upper bound ``-inf``).
+    alpha : Array of shape (n_steps,), float64
+        The miscoverage level each step used.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import conformal
+    >>> iv, alpha = conformal.adaptive_conformal_interval([1.0, 2.0, 0.5, 3.0], [0.0] * 4, confidence_level=0.5,
+    ...                                                   gamma=0.1)
+    >>> np.asarray(iv)[1:, :, 0].tolist()
+    [[-1.0, 1.0], [-2.0, 2.0], [-1.0, 1.0]]
+    """
+    return _CALL(ACI_INTERVAL, (y_true, y_pred, confidence_level, gamma, window, device), _CONTEXT)
