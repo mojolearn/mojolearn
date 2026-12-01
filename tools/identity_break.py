@@ -1938,7 +1938,7 @@ LANE_REVISIONS = {
     # laplace-scratch-2 (2026-12-01): Laplace is the directional passes (nlme/laplace_hd.mojo): the nlme lane's three
     # Laplace fits are Laplace fits again, with new bits on every column together (NON_SIZE_REVISIONS)
     "nlme": "laplace-passes-20261201-1",
-    # diverge-survival-1 (2026-12-01): the NVIDIA / AMD float64 exp and log round every product on its own (Cox), a
+    # diverge-survival-1 (2026-12-01): the NVIDIA / AMD float64 exp and log of the survival words round every product on its own (Cox), a
     # NaN that reaches an output is one word (weighted Kaplan-Meier bands, spatial_autocorr) (NON_SIZE_REVISIONS)
     "fn-survival-cox": "diverge-survival-20261201-1",
     "fn-survival-km": "diverge-survival-20261201-1",
@@ -2024,7 +2024,7 @@ def lane_floors():
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
     "fn-survival-cox": "2026-12-01 (lane diverge-survival-1): the NVIDIA and AMD device columns round every product of "
-                       "the float64 exp and log on its own (checks/numerics.mojo `_dev_pinned_mul64`; the devices had "
+                       "the float64 exp and log on its own (survival/w64.mojo `_dev_exp64` / `_dev_log64`; the devices had "
                        "fused a product read twice into the subtraction it feeds), as the host and Apple columns did: "
                        "the GPU column moves to the host words; fixture sizes unchanged",
     "fn-survival-km": "2026-12-01 (lane diverge-survival-1): a band where the weighted Greenwood sum is negative is "
@@ -2542,7 +2542,7 @@ NON_SIZE_REVISIONS = {
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-attrs-other": (
         "2026-12-01, lane diverge-survival-1: CoxPHFitter's NVIDIA and AMD columns round every product of the "
-        "float64 exp and log on its own (checks/numerics.mojo `_dev_pinned_mul64`), as the host and Apple columns "
+        "float64 exp and log on its own (survival/w64.mojo `_dev_exp64` / `_dev_log64`), as the host and Apple columns "
         "did; the host and Apple words unchanged, fixture unchanged. Before that: "
         "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
         "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "

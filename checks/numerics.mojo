@@ -330,27 +330,6 @@ def pinned_mul_f64(a: Float64, b: Float64) -> Float64:
         ](a * b)
 
 
-@always_inline
-def _dev_pinned_mul64(a: Float64, b: Float64) -> Float64:
-    """The products of `portable_exp64` / `portable_log64`: `pinned_mul_f64` on an NVIDIA or AMD device, the plain
-    product on the host.
-
-    lane diverge-survival-1 (2026-12-01): CoxPHFitter's NVIDIA GPU column differed from the x86, arm64 and Apple
-    columns (fn-survival-cox, generic-attrs-other; sides-diverge-1 cause 3). The Apple column runs `sf64_exp` /
-    `sf64_log` (core/soft_f64.mojo), these functions statement for statement with every product rounded on its own;
-    the host builds keep a multi-use product such as `px * r` (read by the subtraction AND the division) or
-    `xm * xm` (read by `z + c` and by `z * r`) unfused, because their FMA combine fuses only a single-use product.
-    The NVPTX and AMDGPU backends fuse aggressively (a product with several uses still folds into the add or
-    subtract it feeds), so the device formed `qx - px * r` and `xm * xm + c` with one rounding: other words. Pinned
-    on the devices, every column rounds each product on its own, as the Apple column and the host already did. The
-    host keeps `a * b` (no fence: its words do not move, and a fence would only stop the vectorizer in its callers'
-    loops). Bits change on the NVIDIA and AMD columns only, toward the host and Apple words."""
-    comptime if is_nvidia_gpu() or is_amd_gpu():
-        return pinned_mul_f64(a, b)
-    else:
-        return a * b
-
-
 
 
 def portable_expf(x: Float32) -> Float32:
@@ -610,7 +589,7 @@ def portable_powf(x: Float32, p: Float32) -> Float32:
 
 
 def portable_exp64(x: Float64) -> Float64:
-    """`exp` for Float64 as one arithmetic on the host and on NVIDIA / AMD devices (Metal has no float64: the Apple column runs core/soft_f64.mojo `sf64_exp`, this function statement for statement), for the PROBABILITY LINKS -- the sigmoid/softmax CatBoost computes in double (`eval_processing.h:186-226`) and this implementation's `one_vs_all_probabilities` / `multiclass_probabilities` / the Python wrapper's Logloss sigmoid mirror -- and the survival family's binary64 words (survival/w64.mojo). Every product is `_dev_pinned_mul64` (rounded on its own on every column; see there)."""
+    """HOST-ONLY (no float64 on device, `mojolearn-hardware-limits`): `exp` for Float64 as one arithmetic, for the PROBABILITY LINKS -- the sigmoid/softmax CatBoost computes in double (`eval_processing.h:186-226`) and this implementation's `one_vs_all_probabilities` / `multiclass_probabilities` / the Python wrapper's Logloss sigmoid mirror."""
     from std.math import floor, fma
     from std.memory import bitcast
 
@@ -624,10 +603,10 @@ def portable_exp64(x: Float64) -> Float64:
     var k = floor(fma(x, 1.4426950408889634, 0.5))
     var r = fma(k, -6.93145751953125e-1, x)
     r = fma(k, -1.42860682030941723212e-6, r)
-    var xx = _dev_pinned_mul64(r, r)
+    var xx = r * r
     var px = fma(1.26177193074810590878e-4, xx, 3.02994407707441961300e-2)
     px = fma(px, xx, 9.99999999999999999910e-1)
-    px = _dev_pinned_mul64(px, r)  # read by the subtraction and the division: never fused (sf64_exp's order)
+    px = px * r
     var qx = fma(3.00198505138664455042e-6, xx, 2.52448340349684104192e-3)
     qx = fma(qx, xx, 2.27265548208155028766e-1)
     qx = fma(qx, xx, 2.00000000000000000009e0)
@@ -636,8 +615,8 @@ def portable_exp64(x: Float64) -> Float64:
     var ki = Int(k)
     var k1 = ki >> 1
     var k2 = ki - k1
-    y = _dev_pinned_mul64(y, bitcast[DType.float64](UInt64(k1 + 1023) << 52))
-    y = _dev_pinned_mul64(y, bitcast[DType.float64](UInt64(k2 + 1023) << 52))
+    y = y * bitcast[DType.float64](UInt64(k1 + 1023) << 52)
+    y = y * bitcast[DType.float64](UInt64(k2 + 1023) << 52)
     return y
 
 
@@ -651,7 +630,7 @@ def identical_exp64(x: Float64) -> Float64:
 
 
 def portable_log64(x_in: Float64) -> Float64:
-    """`log` for Float64 on the host and on NVIDIA / AMD devices (explicit fma, IEEE division and bit work only; Metal has no float64, so never in an Apple kernel) as one arithmetic, the sibling of `portable_exp64` for the same reason (each host libm rounds double log differently in the last bit). Every product is `_dev_pinned_mul64` (core/soft_f64.mojo `sf64_log` is this function statement for statement)."""
+    """`log` for Float64 on the host and on NVIDIA / AMD devices (explicit fma, IEEE division and bit work only; Metal has no float64, so never in an Apple kernel) as one arithmetic, the sibling of `portable_exp64` for the same reason (each host libm rounds double log differently in the last bit)."""
     from std.math import fma
     from std.memory import bitcast
 
@@ -667,7 +646,7 @@ def portable_log64(x_in: Float64) -> Float64:
         return x  # +inf
     var e = 0
     if (bits >> 52) == UInt64(0):
-        x = _dev_pinned_mul64(x, 18014398509481984.0)
+        x = x * 18014398509481984.0
         bits = bitcast[DType.uint64](x)
         e = -54
     e += Int((bits >> 52) & UInt64(0x7FF)) - 1022
@@ -686,13 +665,13 @@ def portable_log64(x_in: Float64) -> Float64:
             z = z - 0.5
             y = fma(0.5, m, 0.5)
         xm = z / y
-        z = _dev_pinned_mul64(xm, xm)  # read by `z + c` and `z * r`: never fused (sf64_log's order)
+        z = xm * xm
         var r = fma(-7.89580278884799154124e-1, z, 1.63866645699558079767e1)
         r = fma(r, z, -6.41409952958715622951e1)
         var sq = z + -3.56722798256324312549e1
         sq = fma(sq, z, 3.12093766372244180303e2)
         sq = fma(sq, z, -7.69691943550460008604e2)
-        z = _dev_pinned_mul64(xm, _dev_pinned_mul64(z, r) / sq)
+        z = xm * (z * r / sq)
         var ye = Float64(e)
         z = fma(ye, -2.121944400546905827679e-4, z)
         z = z + xm
@@ -703,7 +682,7 @@ def portable_log64(x_in: Float64) -> Float64:
         xm = fma(2.0, m, -1.0)
     else:
         xm = m - 1.0
-    z = _dev_pinned_mul64(xm, xm)
+    z = xm * xm
     var pp = fma(1.01875663804580931796e-4, xm, 4.97494994976747001425e-1)
     pp = fma(pp, xm, 4.70579119878881725854e0)
     pp = fma(pp, xm, 1.44989225341610930846e1)
@@ -714,7 +693,7 @@ def portable_log64(x_in: Float64) -> Float64:
     qq = fma(qq, xm, 8.29875266912776603211e1)
     qq = fma(qq, xm, 7.11544750618563894466e1)
     qq = fma(qq, xm, 2.31251620126765340583e1)
-    y = _dev_pinned_mul64(xm, _dev_pinned_mul64(z, pp) / qq)
+    y = xm * (z * pp / qq)
     var ye2 = Float64(e)
     y = fma(ye2, -2.121944400546905827679e-4, y)
     y = fma(z, -0.5, y)
