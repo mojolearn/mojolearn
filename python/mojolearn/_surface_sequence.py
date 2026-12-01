@@ -168,6 +168,7 @@ FAMILIES = (
                         # nn-blocks-qkv / nn-blocks-cbw (w3-integrate-10: the two lanes were registered in
                         # tools/identity_lanes but never declared here, so verify read them UNDECLARED)
                         "ops-attention-qkv", "nn-cbw-custom-vjp",
+                        "nn-gradcheck",  # p090n-gradcheck: ops.gradcheck, the whole check native
                         "ops-batch-source-resume",  # batch-source (tools/identity_lanes/batch_source.py)
                         # session-ops-verify begin: the composed-model cases (tools/identity_lanes/composed_cases.py)
                         "ops-composed-cases",
@@ -447,6 +448,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
     # nn-blocks-scatter end
     "ops-attention-qkv": "Session: attention over explicit q, k, v (mask, causal, scale, grouped heads)",
     "nn-cbw-custom-vjp": "Session: custom_op / custom with a user-defined backward rule",
+    "nn-gradcheck": "ops.gradcheck: a custom_op backward rule against central differences or an expected rule",
     "ops-batch-source-resume": "Program.fit(source=): streamed shard batches, a mid-epoch save_training, a fresh-process load_training",
     # session-ops-verify begin
     "ops-composed-cases": "Session, Program: composed models from data cases (tape, replay, accumulation, groups, scan, tagger, checkpoint)",
@@ -587,6 +589,7 @@ PUBLIC_PENDING_LANES = {
     # nn-blocks-scatter end
     "ops-attention-qkv": "no reference",  # nn-blocks-qkv (w3-integrate-10: declared)
     "nn-cbw-custom-vjp": "no reference",  # nn-blocks-cbw (w3-integrate-10: declared)
+    "nn-gradcheck": "no reference",  # p090n-gradcheck (new lane: recorded at the release)
     # session-ops-resize begin
     "ops-resize": "no reference",
     # session-ops-resize end
