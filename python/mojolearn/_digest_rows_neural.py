@@ -35,6 +35,17 @@ PARAMS_BY_NAME = {
     # elementwise_affine / bias, then left out), the trailing shape and eps. Not hashed: `weight_grad`, `bias_grad`
     # (the last backward's gradients), `_x`, `_stats` (the last forward's input and kept statistics).
     "LayerNorm": ("weight", "bias", "normalized_shape", "eps"),
+    # MoEBlock (bindings/sequence_moe_native_door.mojo `_initialize`, `_load`): the router and the experts' weights,
+    # the dimensions D (hidden), F (intermediate), E (experts), k (top_k) and the top-k renormalization. Not hashed:
+    # `_routing` (the last forward's routing), `_wdev` / `_wver` (the device copies and their version word).
+    "MoEBlock": ("router", "gate_up_proj", "down_proj", "D", "F", "E", "k", "norm_topk_prob"),
+}
+
+#: lane covn-digest (2026-12-01): the public names a layer writes on a call that are not what it answers with.
+#: MoEBlock's backward stores the weight gradients under public names (`router_grad_`, `gate_up_proj_grad_`,
+#: `down_proj_grad_`): hashed, `digest_` would move across a backward that changes no weight.
+CALL_RECORDS_BY_NAME = {
+    "MoEBlock": ("router_grad_", "gate_up_proj_grad_", "down_proj_grad_"),
 }
 
 #: (The six recurrent estimators' rows below.) The recurrent estimators' private training state (bindings/xseq_neural_native_door.mojo): the optimizer's three
@@ -58,5 +69,5 @@ TRAINING_EXTRA_BY_NAME = {
 }
 
 _digest_fields.rows(EXTRA_BY_NAME=EXTRA_BY_NAME, PARAMS_BY_NAME=PARAMS_BY_NAME,
-                    TRAINING_EXTRA_BY_NAME=TRAINING_EXTRA_BY_NAME)
+                    TRAINING_EXTRA_BY_NAME=TRAINING_EXTRA_BY_NAME, CALL_RECORDS_BY_NAME=CALL_RECORDS_BY_NAME)
 _sk_validate.rows(scans_x_here=("MLPClassifier", "MLPRegressor"))
