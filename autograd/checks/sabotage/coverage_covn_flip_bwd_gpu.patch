@@ -1,0 +1,14 @@
+diff --git a/autograd/rankn_layout.mojo b/autograd/rankn_layout.mojo
+index 5dbf6fac47..92b9c85c0e 100644
+--- a/autograd/rankn_layout.mojo
++++ b/autograd/rankn_layout.mojo
+@@ -281,6 +281,9 @@ def rankn_flip[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, mask: Int) raises
+             src_strides[k] = -src_strides[k]
+             back_base += (s.d[k] - 1) * back_strides[k]
+             back_strides[k] = -back_strides[k]
++    comptime if E.IS_DEVICE:  # SABOTAGE coverage (cov-neural covn-spatial): flip's gradient record left unflipped (the forward record untouched), device executor only (device="gpu")
++        back_base = 0  # SABOTAGE coverage (cov-neural covn-spatial)
++        back_strides = _dense_strides(s)  # SABOTAGE coverage (cov-neural covn-spatial)
+     var words = List[Int]()
+     # record 0: x (strided, flipped) into the dense output; record 1: the dense upstream (flipped) into x's gradient
+     _put_record(words, src_base, 0, s, src_strides.copy(), out_strides.copy())
