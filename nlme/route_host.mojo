@@ -8,7 +8,7 @@ method; MK3 FO / FOCE / FOCEI / SAEM, predict, simulate) are compiled here and c
 it ran before this lane, step for step, with the backend's Laplace test moved to this route (the same one test per
 public call). The others run in their unit binaries through one native call each (nlme/unit_abi.mojo:
 `_mojolearn_nlme_three_laplace_host`, `_mojolearn_nlme_ext_host`, `_mojolearn_nlme_ext_laplace_host`)."""
-from nlme.layout import MK, MK3, MKX, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE
+from nlme.layout import MK, MK3, MKX, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE, NLME_LAPLACE_BUILT, NLME_LAPLACE_REFUSAL
 from nlme.records import NlmeRecords
 from nlme.driver import NlmeFitResult
 from nlme.fit import NlmeColumn, NlmeRequest
@@ -28,14 +28,23 @@ struct NlmeHostRoute(NlmeColumn):
         if nlme_ext(req):
             nlme_ext_records(rec, req)
             if lap:
-                return nlme_unit_fit[NLME_UNIT_KXL_HOST](NLME_VENDOR_CPU, MKX, True, rec^, req)
+                comptime if NLME_LAPLACE_BUILT:
+                    return nlme_unit_fit[NLME_UNIT_KXL_HOST](NLME_VENDOR_CPU, MKX, True, rec^, req)
+                else:
+                    raise Error(NLME_LAPLACE_REFUSAL)
             return nlme_unit_fit[NLME_UNIT_KX_HOST](NLME_VENDOR_CPU, MKX, False, rec^, req)
         if nlme_three(req):
             if lap:
-                return nlme_unit_fit[NLME_UNIT_K3L_HOST](NLME_VENDOR_CPU, MK3, True, rec^, req)
+                comptime if NLME_LAPLACE_BUILT:
+                    return nlme_unit_fit[NLME_UNIT_K3L_HOST](NLME_VENDOR_CPU, MK3, True, rec^, req)
+                else:
+                    raise Error(NLME_LAPLACE_REFUSAL)
             return nlme_host_fit[MK3, NLME_OBJ_PLAIN](rec^, req)
         if lap:
-            return nlme_host_fit[MK, NLME_OBJ_LAPLACE](rec^, req)
+            comptime if NLME_LAPLACE_BUILT:
+                return nlme_host_fit[MK, NLME_OBJ_LAPLACE](rec^, req)
+            else:
+                raise Error(NLME_LAPLACE_REFUSAL)
         return nlme_host_fit[MK, NLME_OBJ_PLAIN](rec^, req)
 
     @staticmethod

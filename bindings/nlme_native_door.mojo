@@ -52,6 +52,7 @@ from nlme.layout import (
     ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL, COV_POWER, COV_EXPONENTIAL, COV_LINEAR,
     DG_STRIDE, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, model_params, sigma_params, model_is_oral,
     MODEL_ONE_CMT_RATE, MODEL_ONE_CMT_ORAL_RATE, MODEL_THREE_CMT_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL,
+    NLME_LAPLACE_BUILT, NLME_LAPLACE_REFUSAL,
 )
 from nlme.records import NlmeRecordInput, NlmeRecords, nlme_records
 from nlme.driver import NlmeShape, NlmeFitResult, nlme_omega
@@ -238,11 +239,18 @@ def _parse[HAS_GPU: Bool](model_obj: PythonObject, context: PythonObject) raises
     elif meth == "focei":
         method = METHOD_FOCEI
     elif meth == "laplace":
-        method = METHOD_LAPLACE
+        # deferred (nlme/layout.mojo NLME_LAPLACE_BUILT): refused by name unless built with -D MOJOLEARN_NLME_LAPLACE
+        comptime if NLME_LAPLACE_BUILT:
+            method = METHOD_LAPLACE
+        else:
+            raise Error(NLME_LAPLACE_REFUSAL)
     elif meth == "saem":
         method = METHOD_SAEM
     else:
-        raise Error("ValueError: method must be 'fo', 'foce', 'focei', 'laplace' or 'saem', not '" + meth + "'")
+        comptime if NLME_LAPLACE_BUILT:
+            raise Error("ValueError: method must be 'fo', 'foce', 'focei', 'laplace' or 'saem', not '" + meth + "'")
+        else:
+            raise Error("ValueError: method must be 'fo', 'foce', 'focei' or 'saem', not '" + meth + "'")
     var ename = _str(py_attr(model_obj, "error"), "error")
     var error = 0
     if ename == "additive":

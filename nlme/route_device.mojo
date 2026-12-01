@@ -9,7 +9,7 @@ what it ran before this lane, launch for launch. The others run in their unit bi
 `_mojolearn_nlme_ext`, `_mojolearn_nlme_ext_laplace`, this build's vendor word) through one native call each, on the family's
 one DeviceContext slot."""
 from checks.vendor import COMPILED_VENDOR
-from nlme.layout import MK, MK3, MKX, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE
+from nlme.layout import MK, MK3, MKX, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE, NLME_LAPLACE_BUILT, NLME_LAPLACE_REFUSAL
 from nlme.records import NlmeRecords
 from nlme.driver import NlmeFitResult
 from nlme.fit import NlmeColumn, NlmeRequest
@@ -30,14 +30,23 @@ struct NlmeDeviceRoute(NlmeColumn):
             nlme_ext_records(rec, req)
             var vendor = nlme_vendor_word(COMPILED_VENDOR)
             if lap:
-                return nlme_unit_fit[NLME_UNIT_KXL_DEVICE](vendor, MKX, True, rec^, req)
+                comptime if NLME_LAPLACE_BUILT:
+                    return nlme_unit_fit[NLME_UNIT_KXL_DEVICE](vendor, MKX, True, rec^, req)
+                else:
+                    raise Error(NLME_LAPLACE_REFUSAL)
             return nlme_unit_fit[NLME_UNIT_KX_DEVICE](vendor, MKX, False, rec^, req)
         if nlme_three(req):
             if lap:
-                return nlme_unit_fit[NLME_UNIT_K3L_DEVICE](nlme_vendor_word(COMPILED_VENDOR), MK3, True, rec^, req)
+                comptime if NLME_LAPLACE_BUILT:
+                    return nlme_unit_fit[NLME_UNIT_K3L_DEVICE](nlme_vendor_word(COMPILED_VENDOR), MK3, True, rec^, req)
+                else:
+                    raise Error(NLME_LAPLACE_REFUSAL)
             return nlme_device_fit[MK3, NLME_OBJ_PLAIN](rec^, req)
         if lap:
-            return nlme_device_fit[MK, NLME_OBJ_LAPLACE](rec^, req)
+            comptime if NLME_LAPLACE_BUILT:
+                return nlme_device_fit[MK, NLME_OBJ_LAPLACE](rec^, req)
+            else:
+                raise Error(NLME_LAPLACE_REFUSAL)
         return nlme_device_fit[MK, NLME_OBJ_PLAIN](rec^, req)
 
     @staticmethod

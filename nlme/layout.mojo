@@ -21,6 +21,7 @@ THE OUTER PARAMETER VECTOR `phi` (what the outer optimiser moves):
 The reported THETA, OMEGA and SIGMA (variances, as NONMEM reports them) are
 functions of phi (nlme/driver.mojo `nlme_reported`).
 """
+from std.sys.compile import is_defined
 
 # ---- limits (the per-subject bodies keep these sizes in registers / local memory)
 #
@@ -78,6 +79,16 @@ comptime METHOD_FOCEI = 2
 # (nlme/subject.mojo `nlme_subject_objective[LAPLACE=True]`, selected once per
 # fit by the backends), so the three methods above run the code they ran.
 comptime METHOD_LAPLACE = 3
+# LAPLACE IS DEFERRED (Andrew, 2026-11-30; docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md): its third-order kernels
+# are 20 to 54 MB each on the Apple GPU (the first-use compile does not finish there) and put the Apple wheel over
+# PyPI's 250 MiB, so it leaves every column together. Built only with `-D MOJOLEARN_NLME_LAPLACE` (default off;
+# through MOJOLEARN_BUILD_DEFINES or MOJOLEARN_EXTRA_DEFINES, plus the two Laplace units in the build lists). Off: the
+# door refuses method='laplace' by name (bindings/nlme_native_door.mojo), the control-stream import refuses
+# LAPLACIAN (nlme/nmtran.mojo), and no column, unit or backend instantiates the Laplace objective (the routes'
+# `comptime if NLME_LAPLACE_BUILT`, nlme/host_backend.mojo and nlme/device_backend.mojo `evaluate`, and the assert in
+# nlme/subject.mojo `nlme_subject_objective`). The code stays in the files; on, the tree builds as before.
+comptime NLME_LAPLACE_BUILT = is_defined["MOJOLEARN_NLME_LAPLACE"]()
+comptime NLME_LAPLACE_REFUSAL = "ValueError: method='laplace' is not available in this release; use 'focei'"
 # SAEM and importance sampling are later methods: a new code takes the next
 # number, and the subject body's method switch gains one arm tested after these.
 # SAEM (lane saem-1) takes 4, after Laplace's 3 (lane nlme-2), and never reaches

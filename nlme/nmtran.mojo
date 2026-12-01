@@ -52,7 +52,7 @@ from checks.numerics import identical_exp64, identical_log64, identical_mul64
 from std.collections.string import chr
 from nlme.layout import (
     MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT, MODEL_THREE_CMT_ORAL, MQ,
-    MC, MODEL_ONE_CMT_RATE,
+    MC, MODEL_ONE_CMT_RATE, NLME_LAPLACE_BUILT,
 )
 
 # ---- record kinds
@@ -2511,6 +2511,11 @@ def _est_records(mut m: NmModel) raises:
             elif method == 1:
                 if lap and not inter:
                     _refuse(m, line, "LAPLACIAN without INTERACTION is not built in the estimator")
+                # deferred (nlme/layout.mojo NLME_LAPLACE_BUILT): refused unless built with -D MOJOLEARN_NLME_LAPLACE
+                comptime if not NLME_LAPLACE_BUILT:
+                    if lap:
+                        _refuse(m, line, "LAPLACIAN: method='laplace' is not available in this release; use "
+                                "INTERACTION (method='focei')")
                 m.method_word = String("laplace") if lap else (String("focei") if inter else String("foce"))
             else:
                 saem = True

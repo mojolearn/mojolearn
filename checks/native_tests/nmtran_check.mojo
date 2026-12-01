@@ -29,7 +29,7 @@ from nlme.nmtran import (
     NmModel, NmReport, nmtran_parse, nmtran_report, nmtran_write, TH_STRUCT, TH_STRUCT_LOG, TH_COV, TH_COV_EXP,
     TH_ALT, TH_W_ADD, TH_W_PROP,
 )
-from nlme.layout import MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL_RATE
+from nlme.layout import MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL_RATE, NLME_LAPLACE_BUILT
 
 
 def _theo() -> String:
@@ -95,6 +95,17 @@ $SIGMA 1 FIX
 $ESTIMATION METHOD=COND LAPLACIAN INTERACTION
 $TABLE ID TIME IPRED IWRES CL FILE=patab
 """)
+
+
+def _twocmt_built() raises -> String:
+    """`_twocmt` as this build reads it: Laplace is deferred (nlme/layout.mojo NLME_LAPLACE_BUILT), so without
+    -D MOJOLEARN_NLME_LAPLACE the fixture estimates with INTERACTION (FOCEI) and LAPLACIAN is refused by name
+    (test_refusals_by_name)."""
+    comptime if NLME_LAPLACE_BUILT:
+        return _twocmt()
+    else:
+        return _replace_line(_twocmt(), "$ESTIMATION METHOD=COND LAPLACIAN INTERACTION",
+                             "$ESTIMATION METHOD=COND INTERACTION")
 
 
 def _iv_two_cmt() -> String:
@@ -209,7 +220,7 @@ def test_theophylline_oral_spec() raises:
 
 
 def test_twocmt_iv_spec() raises:
-    var m = nmtran_parse(_twocmt(), String("/studies/x"))
+    var m = nmtran_parse(_twocmt_built(), String("/studies/x"))
     require(m.model == MODEL_TWO_CMT and m.model_word == "two_compartment", "model")
     require(len(m.theta) == 4 and m.theta[0] == 5.0 and m.theta[1] == 30.0 and m.theta[2] == 10.0
             and m.theta[3] == 80.0, "theta")
@@ -236,7 +247,10 @@ def test_twocmt_iv_spec() raises:
     require(len(m.sigma) == 2 and m.sigma[0] == ta * ta * Float64(1.0) and m.sigma[1] == tb * tb * Float64(1.0),
             "W variances")
     require(m.th_role[8] == TH_W_ADD and m.th_role[9] == TH_W_PROP, "W thetas")
-    require(m.method_word == "laplace" and not m.covariance, "method")
+    comptime if NLME_LAPLACE_BUILT:
+        require(m.method_word == "laplace" and not m.covariance, "method")
+    else:
+        require(m.method_word == "focei" and not m.covariance, "method")
     require(m.data_path == "/studies/x/../data/twocmt.csv" and m.ignore_char == "C" and m.in_drop[9], "data")
     require(m.tb_src[2] == "ipred_" and m.tb_src[3] == "iwres_" and m.tb_src[4] == "", "table")
     require(_has(m.notes, "guard") and _has(m.notes, "CL are not outputs"), "notes")
@@ -289,6 +303,9 @@ def _replace_line(text: String, old: String, new: String) raises -> String:
 
 def test_refusals_by_name() raises:
     var t = _theo()
+    comptime if not NLME_LAPLACE_BUILT:
+        # Laplace is deferred (nlme/layout.mojo NLME_LAPLACE_BUILT): LAPLACIAN is refused by name
+        _refused(_twocmt(), "method='laplace' is not available in this release", 0)
     _refused(_replace_line(t, "$SUBROUTINES ADVAN2 TRANS2", "$SUBROUTINES ADVAN13 TOL=9"), "ADVAN13", 4)
     _refused(_replace_line(t, "  Y = IPRED + IPRED*EPS(1) + EPS(2)", "  Y = LOG(IPRED) + EPS(1)"),
              "log-transformed-both-sides", 16)
@@ -412,7 +429,7 @@ def test_report_in_nonmem_order() raises:
 
 
 def test_report_transformed_thetas() raises:
-    var m = nmtran_parse(_twocmt(), String(""))
+    var m = nmtran_parse(_twocmt_built(), String(""))
     # rep: CL V1 Q V2, age, crcl, sex (log), wt>80 (log ratio), OMEGA (2 variances, 1 covariance), W variances
     var rep: List[Float64] = [4.0, 25.0, 9.0, 70.0, 0.02, 0.004, -0.2, 0.3, 0.1, 0.05, 0.01, 0.0144, 0.0225]
     var p = 13

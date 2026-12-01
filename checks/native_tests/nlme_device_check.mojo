@@ -15,7 +15,7 @@ from checks.native_tests.testsuite_cases import require
 from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulate_into, gradient_case, f64s
 from std.memory import bitcast
 from nlme.layout import MODEL_ONE_CMT, METHOD_FO, METHOD_FOCEI, METHOD_LAPLACE, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED
-from nlme.layout import METHOD_FOCE, SP_MAXINNER, MQ, MC, MK, MK3, MKX
+from nlme.layout import METHOD_FOCE, SP_MAXINNER, MQ, MC, MK, MK3, MKX, NLME_LAPLACE_BUILT
 from nlme.layout import (
     METHOD_SAEM, SP_METHOD, SP_ZF, SP_Q, W_F, W_FZ, WS_STRIDE, RI_EVID, RI_STRIDE, EVID_OBS,
 )
@@ -64,7 +64,10 @@ def test_device_gradients_fo() raises:
 
 
 def test_device_gradients_laplace() raises:
-    _gradient(METHOD_LAPLACE, ERROR_COMBINED, "device Laplace")
+    comptime if NLME_LAPLACE_BUILT:
+        _gradient(METHOD_LAPLACE, ERROR_COMBINED, "device Laplace")
+    else:
+        print("skipped: test_device_gradients_laplace: Laplace is deferred")
 
 
 def _laplace_same_bits[K: Int](what: String) raises:
@@ -91,17 +94,26 @@ def _laplace_same_bits[K: Int](what: String) raises:
 
 
 def test_device_and_host_laplace_same_bits() raises:
-    _laplace_same_bits[MK]("MK")
+    comptime if NLME_LAPLACE_BUILT:
+        _laplace_same_bits[MK]("MK")
+    else:
+        print("skipped: test_device_and_host_laplace_same_bits: Laplace is deferred")
 
 
 def test_device_and_host_laplace_same_bits_mk3() raises:
     """Lane nlme-gpu-frame-1: the same words at the three-compartment width (its own kernel instantiation)."""
-    _laplace_same_bits[MK3]("MK3")
+    comptime if NLME_LAPLACE_BUILT:
+        _laplace_same_bits[MK3]("MK3")
+    else:
+        print("skipped: test_device_and_host_laplace_same_bits_mk3: Laplace is deferred")
 
 
 def test_device_and_host_laplace_same_bits_mkx() raises:
     """Lane nlme-gpu-frame-1: the same words at the extended width."""
-    _laplace_same_bits[MKX]("MKX")
+    comptime if NLME_LAPLACE_BUILT:
+        _laplace_same_bits[MKX]("MKX")
+    else:
+        print("skipped: test_device_and_host_laplace_same_bits_mkx: Laplace is deferred")
 
 
 # ------------------------------------------------------------------------------------------------ Laplace probe
@@ -291,14 +303,17 @@ def _laplace_probe(error: Int, n_sub: Int, want_grad: Bool, mut bad: Int) raises
 
 def test_device_and_host_laplace_probe() raises:
     """Lane nlme-bits-1: names the first part of the Laplace evaluation where the columns part (module note above)."""
-    var bad = 0
-    var errors: List[Int] = [ERROR_PROPORTIONAL, ERROR_ADDITIVE, ERROR_COMBINED]
-    var pops: List[Int] = [6, 1]
-    for ei in range(len(errors)):
-        for pi in range(len(pops)):
-            _laplace_probe(errors[ei], pops[pi], True, bad)
-            _laplace_probe(errors[ei], pops[pi], False, bad)
-    require(bad == 0, String(bad) + " Laplace probe parts differ between the host and the device (lines above)")
+    comptime if NLME_LAPLACE_BUILT:
+        var bad = 0
+        var errors: List[Int] = [ERROR_PROPORTIONAL, ERROR_ADDITIVE, ERROR_COMBINED]
+        var pops: List[Int] = [6, 1]
+        for ei in range(len(errors)):
+            for pi in range(len(pops)):
+                _laplace_probe(errors[ei], pops[pi], True, bad)
+                _laplace_probe(errors[ei], pops[pi], False, bad)
+        require(bad == 0, String(bad) + " Laplace probe parts differ between the host and the device (lines above)")
+    else:
+        print("skipped: test_device_and_host_laplace_probe: Laplace is deferred")
 
 
 
@@ -430,15 +445,24 @@ def _laplace_launch[K: Int](what: String) raises:
 
 
 def test_laplace_kernel_launches_mk() raises:
-    _laplace_launch[MK]("MK")
+    comptime if NLME_LAPLACE_BUILT:
+        _laplace_launch[MK]("MK")
+    else:
+        print("skipped: test_laplace_kernel_launches_mk: Laplace is deferred")
 
 
 def test_laplace_kernel_launches_mk3() raises:
-    _laplace_launch[MK3]("MK3")
+    comptime if NLME_LAPLACE_BUILT:
+        _laplace_launch[MK3]("MK3")
+    else:
+        print("skipped: test_laplace_kernel_launches_mk3: Laplace is deferred")
 
 
 def test_laplace_kernel_launches_mkx() raises:
-    _laplace_launch[MKX]("MKX")
+    comptime if NLME_LAPLACE_BUILT:
+        _laplace_launch[MKX]("MKX")
+    else:
+        print("skipped: test_laplace_kernel_launches_mkx: Laplace is deferred")
 
 
 # ------------------------------------------------------------------------------------- every kernel, every width
@@ -529,15 +553,18 @@ def _kernels_at[K: Int](n_sub: Int, what: String, mut bad: Int) raises:
                         bad)
     var l10 = _diff_line("posthoc eta", fhost.etas(), fdev.etas(), bad)
     _ = fdev^
-    # Laplace (nlme_objective_laplace_kernel: the third-order trace pass)
-    var lreq = nlme_request(one_cmt_settings(METHOD_LAPLACE, ERROR_PROPORTIONAL))
-    var lphi = _phi32(lreq.phi)
-    var lhost = NlmeHost[K](lreq.spec.copy(), lreq.fs.copy(), pop.records(MODEL_ONE_CMT, True), lreq.sh.q,
-                            lreq.sh.p)
-    var ldev = NlmeDevice[K](lreq.spec.copy(), lreq.fs.copy(), pop.records(MODEL_ONE_CMT, True), lreq.sh.q,
-                             lreq.sh.p)
-    var l11 = _diff_line("Laplace", lhost.evaluate(lphi, True), ldev.evaluate(lphi, True), bad)
-    _ = ldev^
+    # Laplace (nlme_objective_laplace_kernel: the third-order trace pass); deferred (nlme/layout.mojo
+    # NLME_LAPLACE_BUILT): without -D MOJOLEARN_NLME_LAPLACE no Laplace kernel is built
+    var l11 = String("Laplace deferred")
+    comptime if NLME_LAPLACE_BUILT:
+        var lreq = nlme_request(one_cmt_settings(METHOD_LAPLACE, ERROR_PROPORTIONAL))
+        var lphi = _phi32(lreq.phi)
+        var lhost = NlmeHost[K](lreq.spec.copy(), lreq.fs.copy(), pop.records(MODEL_ONE_CMT, True), lreq.sh.q,
+                                lreq.sh.p)
+        var ldev = NlmeDevice[K](lreq.spec.copy(), lreq.fs.copy(), pop.records(MODEL_ONE_CMT, True), lreq.sh.q,
+                                 lreq.sh.p)
+        l11 = _diff_line("Laplace", lhost.evaluate(lphi, True), ldev.evaluate(lphi, True), bad)
+        _ = ldev^
     var l12 = _saem_kernels[K](pop, bad)
     print("nlme kernels: width", what, "subjects", n_sub, "|", l1, "|", l2, "|", l3, "|", l4, "|", l5, "|", l6, "|",
           l7, "|", l8, "|", l9, "|", l10, "|", l11, "|", l12)

@@ -9,7 +9,7 @@ from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from nlme.layout import (
     MK, MQ, nlme_ws_stride, OUT_STRIDE, OUT_LO, DG_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE, NLME_OBJ_BOTH,
-    NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE,
+    NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE, NLME_LAPLACE_BUILT, NLME_LAPLACE_REFUSAL,
 )
 from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
@@ -133,10 +133,13 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         # FOCE and FOCEI run the variant without the Laplace code; lane nlme-light-1: a unit's instantiation
         # (L >= 0) compiles only its own variant
         if self.laplace:
-            comptime if Self.L != NLME_OBJ_PLAIN:
+            comptime if Self.L != NLME_OBJ_PLAIN and NLME_LAPLACE_BUILT:
                 self._objective[True](want_grad)
             else:
-                raise Error("RuntimeError: nlme: a Laplace evaluation reached the FO/FOCE/FOCEI unit")
+                comptime if NLME_LAPLACE_BUILT:
+                    raise Error("RuntimeError: nlme: a Laplace evaluation reached the FO/FOCE/FOCEI unit")
+                else:
+                    raise Error(NLME_LAPLACE_REFUSAL)
         else:
             comptime if Self.L != NLME_OBJ_LAPLACE:
                 self._objective[False](want_grad)

@@ -20,7 +20,7 @@ from nlme.layout import (
     MODEL_THREE_CMT_ORAL, MODEL_ONE_CMT_RATE, MODEL_ONE_CMT_ORAL_RATE, MODEL_TWO_CMT_RATE, MODEL_TWO_CMT_ORAL_RATE,
     MODEL_THREE_CMT_RATE, MODEL_THREE_CMT_ORAL_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL, METHOD_FOCEI,
     METHOD_SAEM, ERROR_PROPORTIONAL, METHOD_FO, METHOD_FOCE, METHOD_LAPLACE, ERROR_COMBINED, ERROR_COMBINED1, MKX,
-    SP_EXT, SP_ALAG_K, SP_F_K, DG_STRIDE, DG_PRED,
+    SP_EXT, SP_ALAG_K, SP_F_K, DG_STRIDE, DG_PRED, NLME_LAPLACE_BUILT,
 )
 from nlme.pk import pk_modes
 from nlme.spec import spec_read, subject_params, NF, NI
@@ -331,7 +331,11 @@ def test_lag_and_bioavailability_gradients() raises:
     var sim = NlmeHost[MKX](truth.spec.copy(), truth.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, False), truth.sh.q,
                             truth.sh.p)
     simulate_into(sim, pop, truth, UInt64(17))
-    for method in [METHOD_FOCEI, METHOD_LAPLACE]:
+    # Laplace is deferred (nlme/layout.mojo NLME_LAPLACE_BUILT): its case runs only with -D MOJOLEARN_NLME_LAPLACE
+    var methods: List[Int] = [METHOD_FOCEI]
+    comptime if NLME_LAPLACE_BUILT:
+        methods.append(METHOD_LAPLACE)
+    for method in methods:
         var req = nlme_request(_oral_dose_settings(method, ERROR_PROPORTIONAL))
         var be = NlmeHost[MKX](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, True), req.sh.q,
                                req.sh.p)
@@ -340,7 +344,10 @@ def test_lag_and_bioavailability_gradients() raises:
 
 def test_combined1_gradients() raises:
     var pop = _population(12)
-    for method in [METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE]:
+    var methods: List[Int] = [METHOD_FO, METHOD_FOCE, METHOD_FOCEI]
+    comptime if NLME_LAPLACE_BUILT:
+        methods.append(METHOD_LAPLACE)
+    for method in methods:
         var st = one_cmt_settings(method, ERROR_COMBINED1)
         st.sigma = f64s(0.04, 0.01)
         var req = nlme_request(st)

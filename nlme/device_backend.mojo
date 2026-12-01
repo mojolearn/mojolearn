@@ -23,7 +23,7 @@ from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from nlme.layout import (
     MK, MQ, nlme_ws_stride, OUT_STRIDE, OUT_LO, DG_STRIDE, RF_STRIDE, RI_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE,
-    NLME_OBJ_BOTH, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE,
+    NLME_OBJ_BOTH, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE, NLME_LAPLACE_BUILT, NLME_LAPLACE_REFUSAL,
 )
 from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
@@ -345,7 +345,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         # one Bool per evaluation picks the kernel (lane nlme-2); lane nlme-light-1: a unit's instantiation
         # (L >= 0) compiles only its own kernel
         if self.laplace:
-            comptime if Self.L != NLME_OBJ_PLAIN:
+            comptime if Self.L != NLME_OBJ_PLAIN and NLME_LAPLACE_BUILT:
                 self.ctx.enqueue_function[nlme_objective_laplace_kernel[Self.K]](
                 self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
                 self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
@@ -354,7 +354,10 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
                 grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
                 )
             else:
-                raise Error("RuntimeError: nlme: a Laplace evaluation reached the FO/FOCE/FOCEI unit")
+                comptime if NLME_LAPLACE_BUILT:
+                    raise Error("RuntimeError: nlme: a Laplace evaluation reached the FO/FOCE/FOCEI unit")
+                else:
+                    raise Error(NLME_LAPLACE_REFUSAL)
         else:
             comptime if Self.L != NLME_OBJ_LAPLACE:
                 self.ctx.enqueue_function[nlme_objective_kernel[Self.K]](

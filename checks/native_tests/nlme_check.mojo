@@ -37,7 +37,7 @@ from nlme.layout import (
     MODEL_THREE_CMT_ORAL, T3K3, h3ixk, hixk, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
     ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED, DG_STRIDE, DG_CWRES, RI_STRIDE, T3, h3ix, hix,
     COVMAT_SANDWICH, COVMAT_R, COVMAT_S, WS_STRIDE, model_is_oral, RF_STRIDE, RF_TIME, RF_AMT, RF_RATE, RF_II,
-    RI_EVID, RI_CMT, RI_SS, EVID_DOSE, EVID_OBS, COV_EXPONENTIAL,
+    RI_EVID, RI_CMT, RI_SS, EVID_DOSE, EVID_OBS, COV_EXPONENTIAL, NLME_LAPLACE_BUILT,
 )
 from nlme.jet import Jet, JetN
 from nlme.pk import pk_modes, SubjectDose, NLME_DOSE_N, NLME_ENGINE_WORDS, NlmeArenaLayout
@@ -337,53 +337,65 @@ def _hess_entry(model: Int, pv: SIMD[DType.float32, 8], depot: Bool, k: Int) -> 
 
 
 def test_third_order_jet() raises:
-    var pv = SIMD[DType.float32, 8](0.0)
-    pv[0] = 2.0
-    pv[1] = 20.0
-    var f = _one_dose[True, T3](MODEL_ONE_CMT, False, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
-                                Float32(3.0))
-    var a = Float64(3.0) / 20.0
-    var c = Float64(100.0) / 20.0 * exp(-2.0 * a)
-    require(_close(Float64(f.t[h3ix(0, 0, 0)]), -a * a * a * c, 1e-3), "d3C/dCL3 " + String(f.t[h3ix(0, 0, 0)]))
-    # the third-order pass carries the same value, gradient and Hessian as the second-order one
-    var f2 = _one_dose[True](MODEL_ONE_CMT, False, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0), Float32(3.0))
-    require(f2.v == f.v and f2.d[1] == f.d[1] and f2.h[hix(0, 1)] == f.h[hix(0, 1)], "orders 2 and 3 agree")
-    # d3C/dCL2 dV against differences of the exact Hessian in V
-    var up = pv
-    var dn = pv
-    up[1] = pv[1] + Float32(0.05)
-    dn[1] = pv[1] - Float32(0.05)
-    var fd = (_hess_entry(MODEL_ONE_CMT, up, False, hix(0, 0)) - _hess_entry(MODEL_ONE_CMT, dn, False, hix(0, 0))) / 0.1
-    require(_close(Float64(f.t[h3ix(0, 0, 1)]), fd, 2e-2), "d3C/dCL2dV " + String(f.t[h3ix(0, 0, 1)]) + " vs " + String(fd))
-    # two compartments, oral (sqrt and reciprocal chains): d3C/dKA dCL dV1 against differences in V1
-    var po = SIMD[DType.float32, 8](0.0)
-    po[0] = 1.5
-    po[1] = 2.0
-    po[2] = 10.0
-    po[3] = 3.0
-    po[4] = 30.0
-    var fo = _one_dose[True, T3](MODEL_TWO_CMT_ORAL, True, po, Float32(100.0), Float32(0.0), 0, Float32(0.0),
-                                 Float32(3.0))
-    var pu = po
-    var pd = po
-    pu[2] = po[2] + Float32(0.05)
-    pd[2] = po[2] - Float32(0.05)
-    var fdo = (_hess_entry(MODEL_TWO_CMT_ORAL, pu, True, hix(0, 1))
-               - _hess_entry(MODEL_TWO_CMT_ORAL, pd, True, hix(0, 1))) / 0.1
-    require(abs(Float64(fo.t[h3ix(0, 1, 2)]) - fdo) <= 3e-2 * max(abs(fdo), Float64(1e-3)),
-            "two compartments oral d3C/dKAdCLdV1 " + String(fo.t[h3ix(0, 1, 2)]) + " vs " + String(fdo))
+    comptime if NLME_LAPLACE_BUILT:
+        var pv = SIMD[DType.float32, 8](0.0)
+        pv[0] = 2.0
+        pv[1] = 20.0
+        var f = _one_dose[True, T3](MODEL_ONE_CMT, False, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                                    Float32(3.0))
+        var a = Float64(3.0) / 20.0
+        var c = Float64(100.0) / 20.0 * exp(-2.0 * a)
+        require(_close(Float64(f.t[h3ix(0, 0, 0)]), -a * a * a * c, 1e-3), "d3C/dCL3 " + String(f.t[h3ix(0, 0, 0)]))
+        # the third-order pass carries the same value, gradient and Hessian as the second-order one
+        var f2 = _one_dose[True](MODEL_ONE_CMT, False, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0), Float32(3.0))
+        require(f2.v == f.v and f2.d[1] == f.d[1] and f2.h[hix(0, 1)] == f.h[hix(0, 1)], "orders 2 and 3 agree")
+        # d3C/dCL2 dV against differences of the exact Hessian in V
+        var up = pv
+        var dn = pv
+        up[1] = pv[1] + Float32(0.05)
+        dn[1] = pv[1] - Float32(0.05)
+        var fd = (_hess_entry(MODEL_ONE_CMT, up, False, hix(0, 0)) - _hess_entry(MODEL_ONE_CMT, dn, False, hix(0, 0))) / 0.1
+        require(_close(Float64(f.t[h3ix(0, 0, 1)]), fd, 2e-2), "d3C/dCL2dV " + String(f.t[h3ix(0, 0, 1)]) + " vs " + String(fd))
+        # two compartments, oral (sqrt and reciprocal chains): d3C/dKA dCL dV1 against differences in V1
+        var po = SIMD[DType.float32, 8](0.0)
+        po[0] = 1.5
+        po[1] = 2.0
+        po[2] = 10.0
+        po[3] = 3.0
+        po[4] = 30.0
+        var fo = _one_dose[True, T3](MODEL_TWO_CMT_ORAL, True, po, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                                     Float32(3.0))
+        var pu = po
+        var pd = po
+        pu[2] = po[2] + Float32(0.05)
+        pd[2] = po[2] - Float32(0.05)
+        var fdo = (_hess_entry(MODEL_TWO_CMT_ORAL, pu, True, hix(0, 1))
+                   - _hess_entry(MODEL_TWO_CMT_ORAL, pd, True, hix(0, 1))) / 0.1
+        require(abs(Float64(fo.t[h3ix(0, 1, 2)]) - fdo) <= 3e-2 * max(abs(fdo), Float64(1e-3)),
+                "two compartments oral d3C/dKAdCLdV1 " + String(fo.t[h3ix(0, 1, 2)]) + " vs " + String(fdo))
+    else:
+        print("skipped: test_third_order_jet: Laplace is deferred")
 
 
 def test_gradients_laplace_proportional() raises:
-    _gradient(METHOD_LAPLACE, ERROR_PROPORTIONAL, False, "Laplace proportional")
+    comptime if NLME_LAPLACE_BUILT:
+        _gradient(METHOD_LAPLACE, ERROR_PROPORTIONAL, False, "Laplace proportional")
+    else:
+        print("skipped: test_gradients_laplace_proportional: Laplace is deferred")
 
 
 def test_gradients_laplace_combined_full_omega() raises:
-    _gradient(METHOD_LAPLACE, ERROR_COMBINED, True, "Laplace combined, full OMEGA")
+    comptime if NLME_LAPLACE_BUILT:
+        _gradient(METHOD_LAPLACE, ERROR_COMBINED, True, "Laplace combined, full OMEGA")
+    else:
+        print("skipped: test_gradients_laplace_combined_full_omega: Laplace is deferred")
 
 
 def test_gradients_laplace_additive() raises:
-    _gradient(METHOD_LAPLACE, ERROR_ADDITIVE, False, "Laplace additive")
+    comptime if NLME_LAPLACE_BUILT:
+        _gradient(METHOD_LAPLACE, ERROR_ADDITIVE, False, "Laplace additive")
+    else:
+        print("skipped: test_gradients_laplace_additive: Laplace is deferred")
 
 
 def _one_eta(method: Int) -> NlmeSettings:
@@ -406,65 +418,71 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
     six OMEGA standard deviations each way): the test's oracle, built from the family's own l(eta). Laplace is
     the second-order approximation of that integral; FOCEI also drops the residual and curvature terms of the
     eta Hessian, so Laplace is at least as close."""
-    var req = nlme_request(_one_eta(METHOD_LAPLACE))
-    var pop = Population(12, Float32(100.0), Float32(0.0), Float32(0.0))
-    var sim = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, False), req.sh.q, req.sh.p)
-    simulate_into(sim, pop, req, UInt64(3))
-    var lap = _host_ofv(_one_eta(METHOD_LAPLACE), pop)
-    var foi = _host_ofv(_one_eta(METHOD_FOCEI), pop)
-    var rec = pop.records(MODEL_ONE_CMT, True)
-    var phi = _phi32(req.phi)
-    var s = spec_read(NI(unsafe_from_address=Int(req.spec.unsafe_ptr())), NF(unsafe_from_address=Int(req.fs.unsafe_ptr())))
-    var php = NF(unsafe_from_address=Int(phi.unsafe_ptr()))
-    var rf = NF(unsafe_from_address=Int(rec.rf.unsafe_ptr()))
-    var ri = NI(unsafe_from_address=Int(rec.ri.unsafe_ptr()))
-    var cov = NF(unsafe_from_address=Int(rec.sub_cov.unsafe_ptr()))
-    var scratch = List[Float32](length=rec.n_rec * WS_STRIDE, fill=Float32(0.0))
-    var scr = NF(unsafe_from_address=Int(scratch.unsafe_ptr()))
-    var aw = List[Float32](length=NlmeArenaLayout[MK].WORDS, fill=Float32(0.0))
-    var ar = host_task_arena[MK](NF(unsafe_from_address=Int(aw.unsafe_ptr())))
-    var exact = Float64(0.0)
-    # lane fixtures-light-2, 2026-11-29: 601 grid points (was 6001), step 0.01 over eta_hat +- 3: the trapezoid
-    # rule on this smooth integrand, decayed to nothing at both ends, is spectrally accurate (error about
-    # exp(-2 pi^2 sd^2 / step^2) for a posterior sd of eta well above 0.01), far below the 1e-3 slack; the exact
-    # marginal is computed here, so no stored number depends on N
-    comptime N = 601
-    for i in range(rec.n_sub):
-        var r0 = Int(rec.sub_off[i])
-        var r1 = Int(rec.sub_off[i + 1])
-        var par = subject_params(s, php, cov + i * rec.ncov)
-        var eh = inner_search(s, par, Vec8(0.0), rf, ri, r0, r1, scr, True, ar)
-        var lo = Float64(eh[0]) - 3.0
-        var step = 6.0 / Float64(N - 1)
-        var ls = List[Float64](capacity=N)
-        var lmin = Float64(1e300)
-        for g in range(N):
-            var e = Vec8(0.0)
-            e[0] = Float32(lo + step * Float64(g))
-            var l = Float64(inner_eval(s, par, e, rf, ri, r0, r1, scr, True, ar).l)
-            require((l - l) == 0.0, "l(eta) is finite on the grid")
-            ls.append(l)
-            lmin = min(lmin, l)
-        var acc = Float64(0.0)
-        for g in range(N):
-            var w = 0.5 if (g == 0 or g == N - 1) else 1.0
-            acc += w * exp(-(ls[g] - lmin) / 2.0)
-        exact += lmin - 2.0 * log(acc * step) + log(2.0 * 3.141592653589793) + log(Float64(0.25))
-    _ = phi^
-    _ = scratch^
-    _ = aw^   # ar's words
-    _ = req^  # spec_read was handed addresses of req.spec and req.fs
-    _ = rec^
-    var el = abs(lap - exact)
-    var ef = abs(foi - exact)
-    require(el <= ef + 1e-3, "Laplace " + String(lap) + " FOCEI " + String(foi) + " exact " + String(exact))
+    comptime if NLME_LAPLACE_BUILT:
+        var req = nlme_request(_one_eta(METHOD_LAPLACE))
+        var pop = Population(12, Float32(100.0), Float32(0.0), Float32(0.0))
+        var sim = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, False), req.sh.q, req.sh.p)
+        simulate_into(sim, pop, req, UInt64(3))
+        var lap = _host_ofv(_one_eta(METHOD_LAPLACE), pop)
+        var foi = _host_ofv(_one_eta(METHOD_FOCEI), pop)
+        var rec = pop.records(MODEL_ONE_CMT, True)
+        var phi = _phi32(req.phi)
+        var s = spec_read(NI(unsafe_from_address=Int(req.spec.unsafe_ptr())), NF(unsafe_from_address=Int(req.fs.unsafe_ptr())))
+        var php = NF(unsafe_from_address=Int(phi.unsafe_ptr()))
+        var rf = NF(unsafe_from_address=Int(rec.rf.unsafe_ptr()))
+        var ri = NI(unsafe_from_address=Int(rec.ri.unsafe_ptr()))
+        var cov = NF(unsafe_from_address=Int(rec.sub_cov.unsafe_ptr()))
+        var scratch = List[Float32](length=rec.n_rec * WS_STRIDE, fill=Float32(0.0))
+        var scr = NF(unsafe_from_address=Int(scratch.unsafe_ptr()))
+        var aw = List[Float32](length=NlmeArenaLayout[MK].WORDS, fill=Float32(0.0))
+        var ar = host_task_arena[MK](NF(unsafe_from_address=Int(aw.unsafe_ptr())))
+        var exact = Float64(0.0)
+        # lane fixtures-light-2, 2026-11-29: 601 grid points (was 6001), step 0.01 over eta_hat +- 3: the trapezoid
+        # rule on this smooth integrand, decayed to nothing at both ends, is spectrally accurate (error about
+        # exp(-2 pi^2 sd^2 / step^2) for a posterior sd of eta well above 0.01), far below the 1e-3 slack; the exact
+        # marginal is computed here, so no stored number depends on N
+        comptime N = 601
+        for i in range(rec.n_sub):
+            var r0 = Int(rec.sub_off[i])
+            var r1 = Int(rec.sub_off[i + 1])
+            var par = subject_params(s, php, cov + i * rec.ncov)
+            var eh = inner_search(s, par, Vec8(0.0), rf, ri, r0, r1, scr, True, ar)
+            var lo = Float64(eh[0]) - 3.0
+            var step = 6.0 / Float64(N - 1)
+            var ls = List[Float64](capacity=N)
+            var lmin = Float64(1e300)
+            for g in range(N):
+                var e = Vec8(0.0)
+                e[0] = Float32(lo + step * Float64(g))
+                var l = Float64(inner_eval(s, par, e, rf, ri, r0, r1, scr, True, ar).l)
+                require((l - l) == 0.0, "l(eta) is finite on the grid")
+                ls.append(l)
+                lmin = min(lmin, l)
+            var acc = Float64(0.0)
+            for g in range(N):
+                var w = 0.5 if (g == 0 or g == N - 1) else 1.0
+                acc += w * exp(-(ls[g] - lmin) / 2.0)
+            exact += lmin - 2.0 * log(acc * step) + log(2.0 * 3.141592653589793) + log(Float64(0.25))
+        _ = phi^
+        _ = scratch^
+        _ = aw^   # ar's words
+        _ = req^  # spec_read was handed addresses of req.spec and req.fs
+        _ = rec^
+        var el = abs(lap - exact)
+        var ef = abs(foi - exact)
+        require(el <= ef + 1e-3, "Laplace " + String(lap) + " FOCEI " + String(foi) + " exact " + String(exact))
+    else:
+        print("skipped: test_laplace_closer_than_focei_to_the_exact_marginal: Laplace is deferred")
 
 
 def test_laplace_tends_to_focei_as_omega_vanishes() raises:
-    # log|H/2| - log|M| -> 0 as OMEGA^-1 dominates both (eta-hat -> 0)
-    var a = _ofv(METHOD_LAPLACE, ERROR_PROPORTIONAL, f64s(1e-8, 1e-8))
-    var b = _ofv(METHOD_FOCEI, ERROR_PROPORTIONAL, f64s(1e-8, 1e-8))
-    require(abs(a - b) <= 1e-4 * max(Float64(1.0), abs(b)), "Laplace " + String(a) + " vs FOCEI " + String(b))
+    comptime if NLME_LAPLACE_BUILT:
+        # log|H/2| - log|M| -> 0 as OMEGA^-1 dominates both (eta-hat -> 0)
+        var a = _ofv(METHOD_LAPLACE, ERROR_PROPORTIONAL, f64s(1e-8, 1e-8))
+        var b = _ofv(METHOD_FOCEI, ERROR_PROPORTIONAL, f64s(1e-8, 1e-8))
+        require(abs(a - b) <= 1e-4 * max(Float64(1.0), abs(b)), "Laplace " + String(a) + " vs FOCEI " + String(b))
+    else:
+        print("skipped: test_laplace_tends_to_focei_as_omega_vanishes: Laplace is deferred")
 
 
 def test_eta_hessian_rule_pivoted_lu() raises:
@@ -530,15 +548,18 @@ def test_covariance_forms_agree_at_a_well_specified_estimate() raises:
 
 
 def test_laplace_recovers_known_parameters() raises:
-    var pop = _recovery_population()
-    var res = NlmeHostColumn.fit(pop.records(MODEL_ONE_CMT, True), nlme_request(_start(METHOD_LAPLACE)))
-    require(res.status <= 1, "Laplace did not converge (status " + String(res.status) + ")")
-    require(abs(res.rep[0] / 2.0 - 1.0) < 0.15, "CL " + String(res.rep[0]))
-    require(abs(res.rep[1] / 20.0 - 1.0) < 0.15, "V " + String(res.rep[1]))
-    require(res.rep[3] > 0.04 and res.rep[3] < 0.2, "OMEGA_CL " + String(res.rep[3]))
-    require(res.rep[4] > 0.015 and res.rep[4] < 0.1, "OMEGA_V " + String(res.rep[4]))
-    require(res.rep[5] > 0.005 and res.rep[5] < 0.018, "SIGMA " + String(res.rep[5]))
-    require(res.cov_ok, "the covariance step failed: " + res.cov_message)
+    comptime if NLME_LAPLACE_BUILT:
+        var pop = _recovery_population()
+        var res = NlmeHostColumn.fit(pop.records(MODEL_ONE_CMT, True), nlme_request(_start(METHOD_LAPLACE)))
+        require(res.status <= 1, "Laplace did not converge (status " + String(res.status) + ")")
+        require(abs(res.rep[0] / 2.0 - 1.0) < 0.15, "CL " + String(res.rep[0]))
+        require(abs(res.rep[1] / 20.0 - 1.0) < 0.15, "V " + String(res.rep[1]))
+        require(res.rep[3] > 0.04 and res.rep[3] < 0.2, "OMEGA_CL " + String(res.rep[3]))
+        require(res.rep[4] > 0.015 and res.rep[4] < 0.1, "OMEGA_V " + String(res.rep[4]))
+        require(res.rep[5] > 0.005 and res.rep[5] < 0.018, "SIGMA " + String(res.rep[5]))
+        require(res.cov_ok, "the covariance step failed: " + res.cov_message)
+    else:
+        print("skipped: test_laplace_recovers_known_parameters: Laplace is deferred")
 
 
 # ---- lane pmx-gaps-1: the three-compartment models at derivative width MK3 --------------------------------------
@@ -644,8 +665,10 @@ def test_three_compartment_values_and_gradients_against_rk4() raises:
 def test_three_compartment_hessian_and_third_order() raises:
     # second derivatives against differences of the exact first derivatives; third against the exact Hessian
     var pv = _three_pv(True)
-    var f = _one_dose[True, T3K3, MK3](MODEL_THREE_CMT_ORAL, True, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
-                                      Float32(3.0))
+    # the third order is Laplace's only (deferred: nlme/layout.mojo NLME_LAPLACE_BUILT); without it, the Hessian
+    comptime ORDER = T3K3 if NLME_LAPLACE_BUILT else 1
+    var f = _one_dose[True, ORDER, MK3](MODEL_THREE_CMT_ORAL, True, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                                       Float32(3.0))
     var f2 = _one_dose[True, 1, MK3](MODEL_THREE_CMT_ORAL, True, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
                                      Float32(3.0))
     require(f2.v == f.v and f2.d[2] == f.d[2] and f2.h[hixk[MK3](1, 2)] == f.h[hixk[MK3](1, 2)],
@@ -664,9 +687,10 @@ def test_three_compartment_hessian_and_third_order() raises:
         var hv = Float64(f.h[hixk[MK3](j, 2)])
         require(abs(hv - fd) <= 3e-2 * max(abs(fd), 1e-4), "d2C/dp" + String(j) + "dV1 " + String(hv) + " vs " + String(fd))
     # d3C / dKA dCL dV1 against differences of the exact Hessian entry (KA, CL) in V1
-    var fd3 = (Float64(fu.h[hixk[MK3](0, 1)]) - Float64(fdn.h[hixk[MK3](0, 1)])) / 0.04
-    var tv = Float64(f.t[h3ixk[MK3](0, 1, 2)])
-    require(abs(tv - fd3) <= 5e-2 * max(abs(fd3), 1e-4), "d3C/dKAdCLdV1 " + String(tv) + " vs " + String(fd3))
+    comptime if NLME_LAPLACE_BUILT:
+        var fd3 = (Float64(fu.h[hixk[MK3](0, 1)]) - Float64(fdn.h[hixk[MK3](0, 1)])) / 0.04
+        var tv = Float64(f.t[h3ixk[MK3](0, 1, 2)])
+        require(abs(tv - fd3) <= 5e-2 * max(abs(fd3), 1e-4), "d3C/dKAdCLdV1 " + String(tv) + " vs " + String(fd3))
 
 
 def _three_settings(method: Int, oral: Bool) -> NlmeSettings:
@@ -707,7 +731,8 @@ def test_three_compartment_gradients() raises:
     _three_gradient(METHOD_FOCEI, False, "three compartments FOCEI")
     _three_gradient(METHOD_FO, True, "three compartments oral FO")
     _three_gradient(METHOD_FOCE, True, "three compartments oral FOCE")
-    _three_gradient(METHOD_LAPLACE, True, "three compartments oral Laplace")
+    comptime if NLME_LAPLACE_BUILT:
+        _three_gradient(METHOD_LAPLACE, True, "three compartments oral Laplace")
 
 
 def test_three_compartment_fit_descends() raises:
