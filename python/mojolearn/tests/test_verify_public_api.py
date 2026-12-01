@@ -64,8 +64,12 @@ def test_every_original_gap_has_an_executable_fixture_route():
     # row added or removed, so the count stays 1442. Lane smoke2-neural (2026-11-30): the running sum above never
     # added ImportedTreeModel.predict / close of lane gbdt-import-1 (e6065392ee) nor NonlinearMixedEffects.fit /
     # predict / simulate of lane nlme-1 (87fc907db3), both in TARGETS since 2026-11-29: + 5 = 1447, the count the
-    # first run of this test read (L40S smoke of main 79542eaaa0).
-    assert len(expected)==1447
+    # first run of this test read (L40S smoke of main 79542eaaa0). Lane cov-neural (2026-12-01): less the 13 rows of
+    # the removed SambaConfig (block_shapes, from_dict, registry, to_dict), SambaInference (__call__, logits),
+    # SambaStack.load_weights, ParallelNeuralTrainer.from_checkpoint and SmallMLPTrainer (load_state_dict,
+    # predict_logits_sessions, state_dict, step_:get, train_steps); + Sequential.__getstate__, digest_, next_tokens,
+    # optimizer_m_, optimizer_v_, optimizer_w_, params_, training_digest_ (8) = 1442.
+    assert len(expected)==1442
     assert routes.keys()==expected
     from mojolearn._verify_api_faults import FAULTS
     assert set(FAULTS.values())<=expected

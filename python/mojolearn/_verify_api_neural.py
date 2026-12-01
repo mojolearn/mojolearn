@@ -175,6 +175,21 @@ SEQUENTIAL_LOSS_FIXTURES={
 }
 
 
+# cov-neural (2026-12-01): Sequential's fitted-state members as endpoints, (optimizer, compile options). A
+# two-row linear(2) -> tanh -> linear(1) model fitted one seeded step; the endpoint returns the member itself (the
+# flat parameters, an optimizer buffer, the digest strings) or, for `__getstate__`, the pickled copy's parameters and
+# answers. adam fills optimizer_m_ and optimizer_v_; only centered rmsprop fills optimizer_w_.
+SEQUENTIAL_STATE_FIXTURES={
+    'params_':('adam',{}),
+    'optimizer_m_':('adam',{}),
+    'optimizer_v_':('adam',{}),
+    'optimizer_w_':('rmsprop',{'centered':True}),
+    'digest_':('adam',{}),
+    'training_digest_':('adam',{}),
+    '__getstate__':('adam',{}),
+}
+
+
 # nn-layers-3d (2026-11-29): the Sequential layer objects' `__init__` endpoints, (sample shape, constructor)
 LAYER_OBJECT_FIXTURES={
     'Conv3d':((1,2,2,2),lambda C:C(1,2,2,padding=1)),
@@ -334,6 +349,16 @@ def neural_checks(recorder,public,methods):
                 if method=='loss_and_grads':return grads
                 m.apply_gradients(grads)
                 return m.params_ if method=='apply_gradients' else m.forward(x)
+            if method in SEQUENTIAL_STATE_FIXTURES:  # cov-neural: the fitted state and its digests after one step
+                optimizer,options=SEQUENTIAL_STATE_FIXTURES[method]
+                m.linear(2).tanh().linear(1).compile(optimizer=optimizer,lr=.125,**options)
+                m.fit(x,np.array([.25,.5],np.float32),epochs=1,batch_size=2,shuffle=False,seed=7)
+                if method=='__getstate__':  # pickling reads it: the copy answers and hashes as the model does
+                    import pickle
+                    other=pickle.loads(pickle.dumps(m))
+                    assert encode(other.predict(x))==encode(m.predict(x)) and other.digest_==m.digest_
+                    return {'params_':other.params_,'predict':other.predict(x)}
+                return getattr(m,method)
             if method in ('avg_pool2d','max_pool2d','flatten','reshape','permute'):
                 m=cls(input_shape=(1,2,2),numeric_mode='identical')
                 x=np.arange(8,dtype=np.float32).reshape(2,1,2,2)/8

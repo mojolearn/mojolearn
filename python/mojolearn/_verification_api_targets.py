@@ -429,3 +429,13 @@ TARGETS += [
      'op': 'call', 'reason': 'pharmacometrics function added 2026-11-29 (lanes nlme-sim-1, pk-ode-1)'}
     for _name in ('vpc', 'npde', 'expm', 'expm_multiply')
 ]
+# cov-neural (2026-12-01): Sequential's fitted-state members and next_tokens, which the endpoint census lists and no
+# row routed (tools/verification_endpoints.py refused them as unimplemented fixtures). Their fixtures:
+# _verify_api_neural.py SEQUENTIAL_STATE_FIXTURES (params_, the optimizer buffers, the digests, the pickled copy) and
+# the language-model branch (next_tokens). Rows of the payload's form.
+TARGETS += [
+    {'endpoint': 'mojolearn.Sequential.' + _op, 'public': 'mojolearn.Sequential', 'op': _op,
+     'reason': 'Sequential member without a fixture row, added 2026-12-01 (lane cov-neural)'}
+    for _op in ('__getstate__', 'digest_', 'next_tokens', 'optimizer_m_', 'optimizer_v_', 'optimizer_w_', 'params_',
+                'training_digest_')
+]
