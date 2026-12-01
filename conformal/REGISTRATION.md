@@ -148,3 +148,34 @@ of `bindings/prep_native_estimator_door.mojo` (it calls `prep_entry_call` only: 
 own binary). No module state of its own; the shared helpers it imports (`native_loaded_module`'s admitted-module
 registry, `host_parallelize`'s region counter) are process-level SharedSlots keyed by name, the same pattern every
 host binding already compiles, so a second copy reads the one slot.
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-c. The four properties for every public name of `mojolearn.conformal`. Nothing compiled or run.
+
+### Sabotage rows (`tools/identity_lanes/coverage_sabotage.tsv`, append after the nf-conformal block; TAB separated)
+
+```
+# lane cov-nf-c (2026-12-01): the conformal family's coverage-round arms, RECORD OWED (release only)
+coverage-conformal-reg-coverage	conformal/sabotage/reg_coverage_hi.patch	build_x_conformal_host	cpu	fn-conformal-split-regression	conformal/metrics.mojo regression_coverage reads each upper bound as the lower (lane cov-nf-c): regression_coverage_score moves. Not yet measured.
+coverage-conformal-class-coverage	conformal/sabotage/class_coverage_label.patch	build_x_conformal_host	cpu	fn-conformal-split-classification	conformal/metrics.mojo class_coverage looks up the next class, not the true one (lane cov-nf-c): classification_coverage_score moves. Not yet measured.
+coverage-conformal-class-width	conformal/sabotage/class_width_count.patch	build_x_conformal_host	cpu	fn-conformal-split-classification	conformal/metrics.mojo class_width counts the classes left out of each set (lane cov-nf-c): classification_mean_width_score moves. Not yet measured.
+```
+
+Amend two existing rows (their faults sit in bodies the wrappers also run; the estimator lane now reads them):
+
+- `coverage-conformal-aps`: lanes `fn-conformal-split-classification` -> `fn-conformal-split-classification,fn-conformal-split-estimators`
+  (SplitConformalClassifier(conformity_score="aps") calibrates through conformal/classify.mojo class_scores).
+- `coverage-conformal-cqr`: lanes `fn-conformal-cqr` -> `fn-conformal-cqr,fn-conformal-split-estimators`
+  (ConformalizedQuantileRegressor.predict_interval runs conformal/cqr.mojo cqr_intervals with the per-tail correction).
+
+### Other shared files
+
+- `docs/api/DIGEST_FIELDS.md`: regenerate with `python3 tools/gen_digest_fields.py` (it reads the rows this family's module now enters through `_digest_fields.rows`); no hand edit.
+- No `LANE_REVISIONS` entry: fn-conformal-split-estimators was never recorded; its fixture grew (each wrapper's
+  predict, the four digests).
+- `tools/sabotage_patches_apply_check.py` prints the three new patches as ORPHAN until the rows above are in the table.
+
+### Bindings to build
+
+None changed (the wrappers' digest is the shared `digest_` entry; the rows are Python declarations).

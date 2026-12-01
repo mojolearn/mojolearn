@@ -123,3 +123,11 @@ Move `pharmadev/checks/pharmadev_check.mojo` to `checks/native_tests/pharmadev_c
 - `docs-site/`: a page for `mojolearn.pharmadev` from `docs/families/pharmadev.md` (the public docstrings carry the
   API); README family table row: "Drug development | `mojolearn.pharmadev`: nca, bioequivalence, drm,
   pbpk_simulate | identical, fast".
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-c. The four properties for every public name of `mojolearn.pharmadev`: nothing to change.
+Every function had its arm (nca, drm, pbpk on both columns; bioequivalence host only), its lane, its bodies (nca, drm,
+pbpk: one body for the kernel and the host; bioequivalence host only, `pharmadev/be_bodies.mojo` says why). The four
+functions return dicts of arrays and hold no fitted state: their results are digested by the public function-result
+digest call the shared-file owner (lane cov-audit-all) adds; no row here.

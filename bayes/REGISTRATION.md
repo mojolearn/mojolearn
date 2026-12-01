@@ -190,3 +190,28 @@ coverage-bayes-diagnostics	bayes/sabotage/diag_ess.patch	build_x_bayes_host	cpu	
   Program over it, the accept, U-turn and selection decisions in small kernels between steps (the same H1-H9 bodies
   on vectors). A design of its own; its lane can reuse bayes/schedule.mojo, the dual averaging and Welford bodies and
   the stream adapter unchanged.
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-c. The four properties for every public name of `mojolearn.bayes`. Nothing compiled or run.
+
+### Sabotage rows (`tools/identity_lanes/coverage_sabotage.tsv`, append after the nf-mcmc block; TAB separated)
+
+```
+# lane cov-nf-c (2026-12-01): the bayes family's coverage-round arms, RECORD OWED (release only)
+coverage-bayes-mvn	bayes/sabotage/mvn_grad.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	bayes-nuts	bayes/models.mojo _mvn (the body both columns run) offsets every gradient word by 1/16 (lane cov-nf-c): every leapfrog trajectory of MultivariateNormalModel moves (the correlated Gaussian NUTS part; random-walk Metropolis reads the log density only, so bayes-hmc-rwm is not named). Not yet measured.
+coverage-bayes-hier	bayes/sabotage/hier_grad.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	bayes-nuts	bayes/models.mojo _hier (the body both columns run) offsets each group's gradient by 1/16 (lane cov-nf-c): the eight-schools NUTS draws of HierarchicalNormalModel move. Not yet measured.
+coverage-bayes-rhat	bayes/sabotage/rhat_between.patch	build_x_bayes_host	cpu	bayes-diagnostics	bayes/diagnostics.mojo rhat_of drops the -1 of (n - 1) / n (lane cov-nf-c): every R-hat method and the summary's r_hat move; CPU only (one-sided lane). Not yet measured.
+```
+
+### Other shared files
+
+- `docs/api/DIGEST_FIELDS.md`: regenerate with `python3 tools/gen_digest_fields.py` (it reads the rows this family's module now enters through `_digest_fields.rows`); no hand edit.
+- No `LANE_REVISIONS` entry: bayes-nuts and bayes-hmc-rwm were never recorded; their parts grew (MCMC.summary, the
+  run's digest_ and training_digest_).
+- `tools/sabotage_patches_apply_check.py` prints the three new patches as ORPHAN until the rows above are in the table.
+
+### Bindings to build
+
+`_mojolearn_x_bayes` and `_mojolearn_x_bayes_host` (bindings/bayes_mcmc_door.mojo: a finished run is marked fitted,
+one attribute per run).

@@ -194,3 +194,32 @@ compiled with `-D MOJOLEARN_COLUMN_CPU` like the survival check), or point the n
   (`glm/logistic_native_device.mojo` behind `LOGISTIC_NATIVE_ABI`) and a device least-squares fit composed inside one
   device binding of this family. The bodies here are row-parallel and written once; a device route adds the launches.
   Not done in this lane (one pass, code only); it is the next item for this family.
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-c. The four properties for every public name of `mojolearn.causal`. Nothing compiled or run.
+
+### Sabotage rows (`tools/identity_lanes/coverage_sabotage.tsv`, append after the nf-causal block; TAB separated)
+
+```
+# lane cov-nf-c (2026-12-01): the causal family's coverage-round arms, RECORD OWED (release only)
+coverage-causal-propensity	causal/sabotage/propensity_column.patch	build_x_causal_host	cpu	fn-causal-ipw,fn-causal-dr,fn-causal-uplift	causal/nuisance.mojo logit_proba returns the control column 1 - e (lane cov-nf-c): every propensity score (LogisticRegressionPropensityModel, compute_propensity_score), every IPW and DR estimate and the X-learner's blend move. Not yet measured.
+coverage-causal-crump	causal/sabotage/crump_gamma.patch	build_x_causal_host	cpu	fn-causal-ipw	causal/propensity.mojo crump_alpha takes gamma one too large (lane cov-nf-c): the band of trim_propensity(method='crump') on the lane's wide scores and the kept rows move. Not yet measured.
+coverage-causal-overlap	causal/sabotage/overlap_smd_weighted.patch	build_x_causal_host	cpu	fn-causal-ipw	causal/propensity.mojo overlap leaves the control arm unweighted in the weighted standardized difference (lane cov-nf-c): OverlapResult.smd_weighted and its digest_ move. Not yet measured.
+coverage-causal-folds	causal/sabotage/crossfit_fold_shift.patch	build_x_causal_host	cpu	fn-causal-dr	causal/folds.mojo crossfit_folds puts every row one fold on (lane cov-nf-c): DRLearner.folds_ and, with three folds, every out-of-fold nuisance move. Not yet measured.
+coverage-causal-meta-s	causal/sabotage/meta_s_coef.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/meta.mojo meta_effect (S) reads the last covariate's coefficient in place of T's (lane cov-nf-c): SLearner.effect, ate and predict move. Not yet measured.
+coverage-causal-meta-t	causal/sabotage/meta_t_diff.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/meta.mojo meta_effect (T) returns mu0 - mu1 (lane cov-nf-c): TLearner.effect, ate and predict and the curves of the T-learner's effect move. Not yet measured.
+coverage-causal-uplift-curve	causal/sabotage/uplift_curve_scale.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/uplift.mojo curve (the uplift branch) scales by one row too few (lane cov-nf-c): uplift_curve, perfect_uplift_curve and uplift_auc_score move. Not yet measured.
+coverage-causal-perfect-qini	causal/sabotage/perfect_qini_end.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/uplift.mojo perfect_qini puts the end point one unit high (lane cov-nf-c): perfect_qini_curve and both qini_auc_score parts move. Not yet measured.
+```
+
+### Other shared files
+
+- `docs/api/DIGEST_FIELDS.md`: regenerate with `python3 tools/gen_digest_fields.py` (it reads the rows this family's module now enters through `_digest_fields.rows`); no hand edit.
+- No `LANE_REVISIONS` entry: the four lanes were never recorded (RECORD OWED); their fixtures grew (the digests,
+  the Crump band on wide scores), bits of a first record only.
+- `tools/sabotage_patches_apply_check.py` prints the eight patches as ORPHAN until the rows above are in the table.
+
+### Bindings to build
+
+`_mojolearn_x_causal_host` (bindings/causal_ipw_door.mojo: the overlap result is marked fitted, one attribute per call).
