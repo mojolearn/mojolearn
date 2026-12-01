@@ -35,7 +35,9 @@ from mixedmodels.gee import (
 from mixedmodels.gee_words import gee_group_body_w
 from core.d64_words import dw
 from mixedmodels.lmm import LmmData, LmmEval, lmm_eval, lmm_fit, LmmFit
-from mixedmodels.glmm import glmm_group_body, glmm_fit, GlmmFit, GlmmData, glmm_eval
+from mixedmodels.glmm import glmm_fit, GlmmFit, GlmmData, glmm_eval
+from mixedmodels.glmm_words import glmm_group_body_w
+from core.d64_words import dv
 
 
 def _near(a: Float64, b: Float64, tol: Float64) -> Bool:
@@ -525,8 +527,9 @@ def _glmm_one_group(family: Int, y: List[Float64], x: List[Float64], z: List[Flo
     var zl = List[Float64](length=m, fill=0.0)
     var ws = List[Float64](length=5, fill=0.0)
     var modes = List[Float64](length=1, fill=0.0)
-    return glmm_group_body(family, mm_ptr(y), mm_ptr(x), mm_ptr(z), 1, 1, 0, m, mm_ptr(beta), mm_ptr(lw), mm_ptr(xb),
-                           mm_ptr(zl), mm_ptr(ws), 0, mm_ptr(modes), 0)
+    # the point's first word is beta (p = 1); the word body reads beta from it
+    return dv(glmm_group_body_w(family, mm_wptr(y), mm_wptr(x), mm_wptr(z), 1, 1, 0, m, mm_wptr(beta), mm_wptr(lw),
+                                mm_wptr(xb), mm_wptr(zl), mm_wptr(ws), 0, mm_wptr(modes), 0))
 
 
 def check_glmm_laplace_term() raises:
