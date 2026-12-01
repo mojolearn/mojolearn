@@ -42,7 +42,10 @@ def _(ml, X, yc, yr, Xh=None):
     the Gaussian fit under each working correlation (AR(1) on the time order), the binomial exchangeable fit, the
     Poisson AR(1) fit with an exposure and the naive covariance, the fixed-dependence fit (update_dep False) and a
     fit stopped by maxiter; each part digests the coefficients, both covariances, the scale, the dependence
-    parameter, the fitted values, the iterations, conf_int and predict on eight new rows."""
+    parameter, the fitted values, the iterations, conf_int, cov_params and predict on eight new rows. CPU only
+    (one-sided): the family has no device implementation. Arms (coverage round, 2026-12-01): coverage-mixed-gee-score,
+    -gee-naive, -gee-robust, -gee-alpha (exch, ar1, bin, pois), -gee-ar1-interior (ar1, pois), -binomial-mean (bin,
+    short), -poisson-mean (pois), -means-predict (every part) and -conf-int (every part)."""
     import mojolearn.mixedmodels as mm
     Xp, g, t, yg, yb, yk, expo = _mixed_panel(30, 5, "fn-mixed-gee")
     new = np.ascontiguousarray(Xp[:8])
@@ -50,7 +53,7 @@ def _(ml, X, yc, yr, Xh=None):
     def parts(r):
         return _functions_d(r.params, r.cov_robust, r.cov_naive, r.bse, r.pvalues, float(r.scale),
                             float(r.dep_params), r.fittedvalues, int(r.n_iter), bool(r.converged),
-                            r.conf_int(0.1), r.predict(new))
+                            r.conf_int(0.1), r.predict(new), r.cov_params())
 
     return _functions_resident(ml, "GEE", lambda p: dict(
         indep=parts(mm.GEE(yg, Xp, g).fit()),
@@ -68,15 +71,17 @@ def _(ml, X, yc, yr, Xh=None):
     """mojolearn.mixedmodels.MixedLM (lane nf-mixed, 2026-12-01; RECORD OWED): 24 groups x 5 rows of `_mixed_panel`;
     the REML and ML random-intercept fits and the REML random intercept and slope fit; each part digests the fixed
     effects, their covariance, cov_re, the scale, llf, the BLUPs, the fitted values, the optimizer's counts and
-    conf_int."""
+    conf_int, cov_params and predict (the model's own rows and four new rows). CPU only (one-sided). Arms (coverage
+    round, 2026-12-01): coverage-mixed-lmm-blup, -nm-expand, -conf-int and -means-predict."""
     import mojolearn.mixedmodels as mm
     Xp, g, _t, yg, _yb, _yk, _x = _mixed_panel(24, 5, "fn-mixed-lmm")
+    new = np.ascontiguousarray(Xp[:4])
     Z = np.ascontiguousarray(Xp[:, :2])
 
     def parts(r):
         return _functions_d(r.fe_params, r.cov_params_default, r.cov_re, float(r.scale), float(r.llf),
                             r.random_effects, r.fittedvalues, int(r.n_iter), int(r.n_eval), bool(r.converged),
-                            r.conf_int())
+                            r.conf_int(), r.cov_params(), r.predict(), r.predict(new))
 
     return _functions_resident(ml, "MixedLM", lambda p: dict(
         reml=parts(mm.MixedLM(yg, Xp, g).fit()),
@@ -90,14 +95,18 @@ def _(ml, X, yc, yr, Xh=None):
     `_mixed_panel`; the binomial and the Poisson random-intercept fits by the Laplace approximation (each Nelder-Mead
     run capped at 150 iterations: the cap is part of the fixture, the stop rule is reached on other data); each part
     digests the fixed effects, their covariance, cov_re, the conditional modes, llf, the fitted means and the
-    optimizer's counts."""
+    optimizer's counts, conf_int, cov_params and predict on four new rows (the fixed-effects mean). CPU only
+    (one-sided). Arms (coverage round, 2026-12-01): coverage-mixed-glmm-means, -binomial-mean (bin), -poisson-mean
+    (pois), -nm-expand, -conf-int and -means-predict."""
     import mojolearn.mixedmodels as mm
     Xp, g, _t, _yg, yb, yk, _x = _mixed_panel(20, 6, "fn-mixed-glmm")
     X2 = np.ascontiguousarray(Xp[:, :2])
+    new = np.ascontiguousarray(X2[:4])
 
     def parts(r):
         return _functions_d(r.fe_params, r.cov_params_default, r.cov_re, r.random_effects, float(r.llf),
-                            float(r.deviance), r.fittedvalues, int(r.n_iter), int(r.n_eval), bool(r.converged))
+                            float(r.deviance), r.fittedvalues, int(r.n_iter), int(r.n_eval), bool(r.converged),
+                            r.conf_int(), r.cov_params(), r.predict(new))
 
     return _functions_resident(ml, "MixedGLM", lambda p: dict(
         bin=parts(mm.MixedGLM(yb, X2, g, family=mm.Binomial()).fit(maxiter=150)),
