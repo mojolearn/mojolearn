@@ -17,14 +17,17 @@ Outside 1 .. n the ranks give infinite ends, or the extreme word when the caller
 
 AGGREGATES of the fold predictions: "mean" adds the fold predictions in fold order (0, 1, ...) and divides once by
 the fold count; "median" sorts them and takes the middle word, or the pinned half-sum (a + b) * 0.5 of the two
-middle words.
+middle words (-0 read as +0 first: bits change only where a middle prediction is -0).
+
+ONE BODY: conformal/words.mojo `cw_plus_row` (each test row's two lists sorted by `cw_sort_words`, a heapsort: the
+selected words are the same as under the old per-row sort), `cw_minmax_row` (the running min / max keeps the earlier
+fold on a tie: bits change only where -0 and +0 tie) and `cw_aggregate_row`; the device kernels call the same.
 """
-from std.builtin.sort import sort
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from conformal.common import (
-    F64P, WP, mul, canon0, tasks_for, order_stat, order_stat_low, sorted_words,
-)
+from core.d64_words import dv
+from conformal.common import F64P, WP, up, tasks_for, order_stat, sorted_words
+from conformal.words import UP, cw_plus_row, cw_minmax_row, cw_aggregate_row
 from conformal.split import split_scores, level_ranks, level_quantiles, split_intervals
 
 comptime METHOD_PLUS = 0
@@ -35,96 +38,66 @@ comptime AGG_MEAN = 0
 comptime AGG_MEDIAN = 1
 
 
-@always_inline
-def plus_low_body(mu: Float64, r: Float64) -> Float64:
-    return canon0(mu - r)
-
-
-@always_inline
-def plus_high_body(mu: Float64, r: Float64) -> Float64:
-    return canon0(mu + r)
-
-
-def plus_intervals(resid: F64P, folds: F64P, n: Int, mu: F64P, n_test: Int, ranks: List[Int], clip: Bool,
-                   dst: F64P):
-    """CV+ / jackknife+ ends into dst[(j, side, l)] (shape (n_test, 2, L)); `folds` holds fold indices as words."""
-    var n_levels = len(ranks)
-    var kp = WP(unsafe_from_address=Int(ranks.unsafe_ptr()))
+def plus_intervals(resid: F64P, folds: F64P, n: Int, mu: F64P, n_test: Int, levels: F64P, n_levels: Int,
+                   clip: Bool, dst: F64P):
+    """CV+ / jackknife+ ends into dst[(j, side, l)] (shape (n_test, 2, L)); `folds` holds fold indices as words. The
+    row body is conformal/words.mojo `cw_plus_row` (one scratch pair per task), the device kernel's too."""
     var units = tasks_for(n_test, n_test * n * 16)
     var chunk = host_predict_chunk(n_test, units)
-    var scratch = List[Float64](length=2 * n * units, fill=0.0)
-    var sp = F64P(unsafe_from_address=Int(scratch.unsafe_ptr()))
+    var scratch = List[Float64](length=max(2 * n * units, 1), fill=0.0)
+    var sp = up(F64P(unsafe_from_address=Int(scratch.unsafe_ptr())))
+    var rp = up(resid)
+    var fp = up(folds)
+    var mp = up(mu)
+    var lp = up(levels)
+    var dp = up(dst)
 
-    def body(unit: Int) {imm chunk, imm n_test, imm resid, imm folds, imm n, imm mu, imm kp, imm n_levels, imm clip,
-                         imm dst, imm sp}:
+    def body(unit: Int) {imm chunk, imm n_test, imm rp, imm fp, imm n, imm mp, imm lp, imm n_levels, imm clip,
+                         imm dp, imm sp}:
         var lo_words = sp + (2 * unit) * n
         var hi_words = sp + (2 * unit + 1) * n
         for j in range(unit * chunk, min((unit + 1) * chunk, n_test)):  # this task's test rows
-            for i in range(n):  # the training rows of this test row
-                var m = mu[Int(folds[i]) * n_test + j]
-                lo_words[i] = plus_low_body(m, resid[i])
-                hi_words[i] = plus_high_body(m, resid[i])
-            sort(Span(unsafe_ptr=lo_words, length=n))
-            sort(Span(unsafe_ptr=hi_words, length=n))
-            for l in range(n_levels):  # small-loop(confidence levels)
-                var k = kp[l]
-                dst[(2 * j) * n_levels + l] = order_stat_low(lo_words, n, (n + 1) - k, clip)
-                dst[(2 * j + 1) * n_levels + l] = order_stat(hi_words, n, k, clip)
+            cw_plus_row(rp, fp, n, mp, n_test, j, lp, n_levels, clip, lo_words, hi_words, dp + (2 * j) * n_levels)
 
     host_parallelize(body, units)
     _ = len(scratch)
-    _ = len(ranks)
 
 
 def minmax_intervals(sorted_resid: F64P, n: Int, mu: F64P, n_test: Int, n_folds: Int, ranks: List[Int],
                      clip: Bool, dst: F64P):
-    """Jackknife-minmax / CV-minmax ends into dst[(j, side, l)]."""
+    """Jackknife-minmax / CV-minmax ends into dst[(j, side, l)] (row body `cw_minmax_row`)."""
     var n_levels = len(ranks)
-    var q = List[Float64](length=n_levels, fill=0.0)
+    var q = List[Float64](length=max(n_levels, 1), fill=0.0)
     for l in range(n_levels):  # small-loop(confidence levels)
         q[l] = order_stat(sorted_resid, n, ranks[l], clip)
-    var qp = F64P(unsafe_from_address=Int(q.unsafe_ptr()))
+    var qp = up(F64P(unsafe_from_address=Int(q.unsafe_ptr())))
+    var mp = up(mu)
+    var dp = up(dst)
     var units = tasks_for(n_test, n_test * n_folds)
     var chunk = host_predict_chunk(n_test, units)
 
-    def body(unit: Int) {imm chunk, imm n_test, imm mu, imm n_folds, imm qp, imm n_levels, imm dst}:
+    def body(unit: Int) {imm chunk, imm n_test, imm mp, imm n_folds, imm qp, imm n_levels, imm dp}:
         for j in range(unit * chunk, min((unit + 1) * chunk, n_test)):  # this task's test rows
-            var lo = mu[j]
-            var hi = mu[j]
-            for f in range(1, n_folds):  # small-loop(folds)
-                lo = min(lo, mu[f * n_test + j])
-                hi = max(hi, mu[f * n_test + j])
-            for l in range(n_levels):  # small-loop(confidence levels)
-                dst[(2 * j) * n_levels + l] = lo - qp[l]
-                dst[(2 * j + 1) * n_levels + l] = hi + qp[l]
+            cw_minmax_row(mp, n_test, n_folds, j, qp, n_levels, dp + (2 * j) * n_levels)
 
     host_parallelize(body, units)
     _ = len(q)
 
 
 def aggregate_folds(mu: F64P, n_test: Int, n_folds: Int, how: Int, dst: F64P):
-    """The fold models' prediction of each test row: the mean (added in fold order, divided once) or the median."""
+    """The fold models' prediction of each test row: the mean (added in fold order, divided once) or the median (row
+    body `cw_aggregate_row`)."""
     var units = tasks_for(n_test, n_test * n_folds * 4)
     var chunk = host_predict_chunk(n_test, units)
-    var scratch = List[Float64](length=n_folds * units, fill=0.0)
-    var sp = F64P(unsafe_from_address=Int(scratch.unsafe_ptr()))
+    var scratch = List[Float64](length=max(n_folds * units, 1), fill=0.0)
+    var sp = up(F64P(unsafe_from_address=Int(scratch.unsafe_ptr())))
+    var mp = up(mu)
+    var dp = up(dst)
 
-    def body(unit: Int) {imm chunk, imm n_test, imm mu, imm n_folds, imm how, imm dst, imm sp}:
+    def body(unit: Int) {imm chunk, imm n_test, imm mp, imm n_folds, imm how, imm dp, imm sp}:
         var words = sp + unit * n_folds
         for j in range(unit * chunk, min((unit + 1) * chunk, n_test)):  # this task's test rows
-            if how == AGG_MEAN:
-                var s = 0.0
-                for f in range(n_folds):  # small-loop(folds, in order)
-                    s += mu[f * n_test + j]
-                dst[j] = s / Float64(n_folds)
-                continue
-            for f in range(n_folds):  # small-loop(folds)
-                words[f] = mu[f * n_test + j]
-            sort(Span(unsafe_ptr=words, length=n_folds))
-            if n_folds % 2 == 1:
-                dst[j] = words[n_folds // 2]
-            else:
-                dst[j] = mul(words[n_folds // 2 - 1] + words[n_folds // 2], 0.5)
+            dp[j] = cw_aggregate_row(mp, n_test, n_folds, j, how, words)
 
     host_parallelize(body, units)
     _ = len(scratch)
@@ -289,7 +262,7 @@ def cross_intervals(resid: F64P, sorted_resid: F64P, folds: F64P, n: Int, mu: F6
     ascending copy the caller keeps), the fold of each training row and the fold models' test predictions."""
     var ranks = level_ranks(n, levels, n_levels)
     if method == METHOD_PLUS:
-        plus_intervals(resid, folds, n, mu, n_test, ranks, clip, dst)
+        plus_intervals(resid, folds, n, mu, n_test, levels, n_levels, clip, dst)
     elif method == METHOD_MINMAX:
         minmax_intervals(sorted_resid, n, mu, n_test, n_folds, ranks, clip, dst)
     else:

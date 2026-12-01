@@ -6,11 +6,14 @@ pinned quantile per confidence level, and the intervals of the test rows.
 SCORES (MAPIE's names): "absolute" s_i = |y_i - yhat_i|; "residual_normalized" s_i = |y_i - yhat_i| / sigma_i with
 a positive scale sigma_i per row (the caller's, for example a residual model's prediction). The interval of a test
 row is yhat -/+ Q (absolute) or yhat -/+ Q * sigma (normalized), Q the order statistic of hazard rows 1 to 3
-(conformal/common.mojo). One body per operation: `score_body` and `bound_body` are the only copies of the math.
+(conformal/common.mojo). One body per operation: conformal/words.mojo `cw_score` and `cw_bound` (the host wrappers
+`score_body` and `bound_body` below, and the device kernels, call them).
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from conformal.common import F64P, mul, canon0, tasks_for, sorted_words, order_stat, rank_at_least
+from core.d64_words import dw, dv
+from conformal.common import F64P, tasks_for, sorted_words_into, order_stat, rank_at_least
+from conformal.words import cw_score, cw_bound
 
 comptime SCORE_ABSOLUTE = 0
 comptime SCORE_NORMALIZED = 1
@@ -20,19 +23,13 @@ comptime SCORE_NORMALIZED = 1
 def score_body(y: Float64, yhat: Float64, sigma: Float64, normalized: Bool) -> Float64:
     """One conformity score: |y - yhat|, divided by the row's positive scale when normalized (IEEE, exact
     rounding; abs never leaves -0.0)."""
-    var r = abs(y - yhat)
-    if normalized:
-        return canon0(r / sigma)
-    return r
+    return dv(cw_score(dw(y), dw(yhat), dw(sigma), normalized))
 
 
 @always_inline
 def bound_body(yhat: Float64, q: Float64, sigma: Float64, normalized: Bool, upper: Bool) -> Float64:
     """One interval end: yhat -/+ q (or q * sigma, the pinned product). An infinite q gives the infinite end."""
-    var w = mul(q, sigma) if normalized else q
-    if upper:
-        return yhat + w
-    return yhat - w
+    return dv(cw_bound(dw(yhat), dw(q), dw(sigma), normalized, upper))
 
 
 def split_scores(y: F64P, yhat: F64P, sigma: F64P, m: Int, normalized: Bool, dst: F64P):
@@ -103,6 +100,14 @@ def split_calibrate(y: F64P, yhat: F64P, sigma: F64P, m: Int, normalized: Bool, 
     cal.scores = List[Float64](length=m, fill=0.0)
     var sp = F64P(unsafe_from_address=Int(cal.scores.unsafe_ptr()))
     split_scores(y, yhat, sigma, m, normalized, sp)
-    cal.sorted = sorted_words(sp, m)
+    cal.sorted = List[Float64](length=m, fill=0.0)
+    sorted_words_into(sp, m, F64P(unsafe_from_address=Int(cal.sorted.unsafe_ptr())))
     cal.ranks = level_ranks(m, levels, n_levels)
     return cal^
+
+
+def split_calibrate_into(y: F64P, yhat: F64P, sigma: F64P, m: Int, normalized: Bool, scores: F64P, sorted: F64P):
+    """The m scores into `scores` and their ascending copy into `sorted` (caller-owned buffers: the host column of a
+    request writes the door's outputs in place)."""
+    split_scores(y, yhat, sigma, m, normalized, scores)
+    sorted_words_into(scores, m, sorted)

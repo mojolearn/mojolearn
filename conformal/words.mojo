@@ -434,6 +434,18 @@ def cw_cqr_sym(a: D64, b: D64) -> D64:
     return b if dlt(a, b) else a
 
 
+@always_inline
+def cw_cqr_lower(lo: D64, q: D64) -> D64:
+    """The corrected lower end lo - Q_lo."""
+    return dsub(lo, q)
+
+
+@always_inline
+def cw_cqr_upper(hi: D64, q: D64) -> D64:
+    """The corrected upper end hi + Q_hi."""
+    return dadd(hi, q)
+
+
 # ---------------------------------------------------------------- adaptive conformal inference
 
 

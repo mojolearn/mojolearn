@@ -13,25 +13,28 @@ tree's QuantileRegressor, or any pair the caller supplies). On the conformalizat
 
 A score is negative when the model's band already holds the row with room to spare: the correction then narrows
 the band. -0.0 is folded to +0.0 before the sort (`canon0`). The scores are elementwise (rows across the cores); the
-three sorts are the family's one parallel sort. One body per operation: `cqr_low_body`, `cqr_high_body`.
+three sorts are the family's one parallel sort. One body per operation, shared with the device kernels:
+conformal/words.mojo `cw_cqr_low`, `cw_cqr_high`, `cw_cqr_sym` (the host wrappers below call them).
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
+from core.d64_words import dw, dv
 from conformal.common import (
-    F64P, canon0, tasks_for, sorted_words, order_stat, rank_at_least, rank_half_upper,
+    F64P, tasks_for, sorted_words, sorted_words_into, order_stat, rank_at_least, rank_half_upper,
 )
+from conformal.words import cw_cqr_low, cw_cqr_high, cw_cqr_sym, cw_cqr_lower, cw_cqr_upper
 
 
 @always_inline
 def cqr_low_body(y: Float64, lo: Float64) -> Float64:
     """The lower tail's score: how far the row lies below the lower prediction (negative inside the band)."""
-    return canon0(lo - y)
+    return dv(cw_cqr_low(dw(y), dw(lo)))
 
 
 @always_inline
 def cqr_high_body(y: Float64, hi: Float64) -> Float64:
     """The upper tail's score: how far the row lies above the upper prediction."""
-    return canon0(y - hi)
+    return dv(cw_cqr_high(dw(y), dw(hi)))
 
 
 def cqr_scores(y: F64P, lo: F64P, hi: F64P, m: Int, dst_low: F64P, dst_high: F64P, dst_sym: F64P):
@@ -45,7 +48,7 @@ def cqr_scores(y: F64P, lo: F64P, hi: F64P, m: Int, dst_low: F64P, dst_high: F64
             var b = cqr_high_body(y[i], hi[i])
             dst_low[i] = a
             dst_high[i] = b
-            dst_sym[i] = max(a, b)
+            dst_sym[i] = dv(cw_cqr_sym(dw(a), dw(b)))
 
     host_parallelize(body, units)
 
@@ -111,8 +114,8 @@ def cqr_intervals(lo: F64P, hi: F64P, n: Int, sorted_low: F64P, sorted_high: F64
 
     def body(unit: Int) {imm chunk, imm n, imm lo, imm hi, imm q_low, imm q_high, imm dst}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            dst[2 * i] = lo[i] - q_low
-            dst[2 * i + 1] = hi[i] + q_high
+            dst[2 * i] = dv(cw_cqr_lower(dw(lo[i]), dw(q_low)))
+            dst[2 * i + 1] = dv(cw_cqr_upper(dw(hi[i]), dw(q_high)))
 
     host_parallelize(body, units)
 
