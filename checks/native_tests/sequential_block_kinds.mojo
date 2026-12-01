@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 """Sequential's fused block layer kinds (lane p090n-kinds2, 2026-12-01): mamba1_block, mamba2_block, mamba3_block
-and transformer_block give the block's own Session step op's output and gradients word for word, and the tied
-lm_head's table gradient matches finite differences. The fixtures are in `sequential_block_kinds_suite.mojo`.
-Both columns run the five fixtures in order: each opens a recording session through the process-wide session table
+and transformer_block give the block's own Session step op's output and gradients word for word, the tied
+lm_head's table gradient matches finite differences, and moe gives MoEBlock's own forward and backward word for
+word. The fixtures are in `sequential_block_kinds_suite.mojo`. Both columns run the six fixtures in order: each opens a recording session through the process-wide session table
 (serial by nature, as `core_ops_session_blocks.mojo` says) beside the model's own executor."""
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec

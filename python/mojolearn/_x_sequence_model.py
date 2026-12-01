@@ -63,6 +63,9 @@ _LAYER = {"linear": 1, "relu": 2, "sigmoid": 3, "tanh": 4, "softmax": 5,
           # p090n-blocks begin (autograd/nn_block_kinds.mojo)
           "mamba1_block": 95, "mamba2_block": 96, "mamba3_block": 97, "transformer_block": 98,
           # p090n-blocks end
+          # p090n-kinds2 begin (autograd/nn_moe.mojo)
+          "moe": 99,
+          # p090n-kinds2 end
           }
 _LOSS = {"mse": 0, "cross_entropy": 1, "bce_with_logits": 2, "huber": 3, "token_cross_entropy": 4,
          # nn-losses begin
@@ -238,7 +241,8 @@ class Sequential(_CheckMixin):
             ``'relu6'``, ``'hardtanh'``, ``'selu'``, ``'celu'``, ``'softsign'``,
             ``'tanhshrink'``, ``'logsigmoid'``, ``'hardshrink'``, ``'softshrink'``,
             ``'threshold'``, ``'softmin'``, ``'glu'``, ``'mamba1_block'``,
-            ``'mamba2_block'``, ``'mamba3_block'``, ``'transformer_block'``), or a
+            ``'mamba2_block'``, ``'mamba3_block'``, ``'transformer_block'``,
+            ``'moe'``), or a
             layer object (:class:`Conv3d`, :class:`ConvTranspose2d`, :class:`ConvTranspose3d`,
             :class:`Upsample`, :class:`AFNO2D`) on its own, with that
             method's arguments.
@@ -1633,6 +1637,51 @@ class Sequential(_CheckMixin):
                                                 norm_bias, mlp, mlp_bias, qk_norm, attn_softcap),
                                                _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
     # p090n-blocks end
+
+    # p090n-kinds2 begin (autograd/nn_moe.mojo)
+    def moe(self, intermediate_size, num_experts=8, top_k=2, norm_topk_prob=True, hidden_act="silu"):
+        """Append a sparse mixture-of-experts block: the block of
+        :class:`mojolearn.MoEBlock` (Mixtral's ``MixtralSparseMoeBlock``),
+        trained with the model.
+
+        A router scores every position against ``num_experts`` experts; the
+        ``top_k`` highest softmax probabilities are kept (renormalized to sum
+        to one when ``norm_topk_prob``), each chosen expert computes
+        ``down_proj(silu(gate) * up)``, and the output is the weighted sum.
+        Routing ties go to the lower expert index. The input's last axis is
+        the model dimension (MoEBlock's ``hidden_size``); every other axis
+        indexes positions, and the output has the input's shape.
+
+        Parameters
+        ----------
+        intermediate_size : int
+            Expert hidden dimension.
+        num_experts : int, default 8
+            Number of experts.
+        top_k : int, default 2
+            Experts per position, between 1 and ``num_experts``.
+        norm_topk_prob : bool, default True
+            Renormalize the kept routing probabilities.
+        hidden_act : str, default 'silu'
+            Expert activation; only ``'silu'`` is supported.
+
+        The parameters carry MoEBlock's names and shapes: ``router``
+        ``(num_experts, hidden_size)``, ``gate_up_proj``
+        ``(num_experts, 2 * intermediate_size, hidden_size)`` and
+        ``down_proj`` ``(num_experts, hidden_size, intermediate_size)``, so
+        ``load_state_dict`` takes a ``MoEBlock``'s weights. They start
+        uniform in ``[-1/sqrt(fan_in), 1/sqrt(fan_in)]`` (``hidden_size``
+        for the router and ``gate_up_proj``, ``intermediate_size`` for
+        ``down_proj``).
+
+        Example::
+
+            model = (mojolearn.Sequential(input_shape=(16, 32))
+                     .moe(64, num_experts=4, top_k=2).flatten().linear(1))
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("moe", (intermediate_size, num_experts, top_k, norm_topk_prob,
+                                                       hidden_act), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+    # p090n-kinds2 end
 
     def gated(self, gate, up):
         """Append a gated block: ``gate(h) * up(h)``, where ``h`` is the
@@ -3331,6 +3380,7 @@ _SEQUENTIAL_CONTEXT = {
                     "relu6", "hardtanh", "selu", "celu", "softsign", "tanhshrink",                # 83..88 nn-extra
                     "logsigmoid", "hardshrink", "softshrink", "threshold", "softmin", "glu",      # 89..94
                     "mamba1_block", "mamba2_block", "mamba3_block", "transformer_block",          # 95..98 p090n-blocks
+                    "moe",                                                                        # 99 p090n-kinds2
                     ),
 }
 # nn-conv3d begin
@@ -3343,6 +3393,7 @@ _names.update({79: "conv_transpose3d", 80: "upsample3d"})  # nn-layers-3d
 _names.update({81: "flip"})  # nn-3d-infer
 _names.update({82: "afno2d"})  # fft-3
 _names.update({95: "mamba1_block", 96: "mamba2_block", 97: "mamba3_block", 98: "transformer_block"})  # p090n-blocks
+_names.update({99: "moe"})  # p090n-kinds2
 _SEQUENTIAL_CONTEXT["layer_names"] = _names
 del _names
 # nn-conv3d end

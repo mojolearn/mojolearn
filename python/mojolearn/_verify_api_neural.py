@@ -153,6 +153,9 @@ SEQUENTIAL_LAYER_FIXTURES={
     'mamba3_block':((4,32),lambda m,S:m.mamba3_block()),
     'transformer_block':((4,8),lambda m,S:m.transformer_block(2,16)),
     # p090n-blocks end
+    # p090n-kinds2 begin: MoEBlock's block as a layer (autograd/nn_moe.mojo code 99)
+    'moe':((4,8),lambda m,S:m.moe(16,num_experts=4,top_k=2)),
+    # p090n-kinds2 end
 }
 
 

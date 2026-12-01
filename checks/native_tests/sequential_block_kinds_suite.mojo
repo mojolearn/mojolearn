@@ -19,6 +19,11 @@ is the derivative of the recorded loss.
      (model_token_loss, the backward, then BlockKindRuntime.fold_ties): every word of the table's gradient (the
      embedding's use plus the head's) against the central finite difference of the recorded loss, h = 1/128,
      |g - fd| <= 3e-3 (1 + |fd|) (neural_blocks.mojo's rule).
+  5  moe (lane p090n-kinds2, code 99; b 2, (4, 8) samples, intermediate 16, 4 experts, top 2, renormalised): the
+     model `moe -> flatten -> linear(1)` run to the layer's output and back with a seed of ones, against
+     MoEBlock's own backward (autograd/route_ops.mojo moe_tape_train_step) on the same tokens and weights with dy
+     ones: the output, x's gradient and the router, gate_up_proj and down_proj gradients word for word (the layer's
+     slice of params_ is router | gate_up_proj | down_proj in MoEBlock's layout).
 
 The step op's integers and floats of both sides are the layer's own (nbk_ints / nbk_floats of the parsed
 description), so the two sides run one kernel sequence on the same words. Weights and tokens are a fixed finite
@@ -35,6 +40,9 @@ from autograd.nn_block_kinds import (
 )
 from autograd.block_step_ops import OPS_M2_STEP, OPS_ATTN_STEP, BLOCK_PART_WEIGHTS, block_weight_sizes, block_part_floats
 from autograd.ops_api import ops_session
+from autograd.nn_moe import LAYER_MOE
+from autograd.route_ops import moe_tape_train_step
+from sequence.ops import FP
 from autograd.ops_block_frontend import session_block_create, session_block_step
 from autograd.ops_frontend_impl import clip_high_unbounded
 from transformer.block_options import BlockOptions
@@ -45,7 +53,7 @@ from checks.native_tests.core_ops_common import dims2, all_finite
 from checks.native_tests.training_sequential_common import SeqModel, L_LINEAR, L_FLATTEN
 from checks.native_tests.testsuite_cases import require
 
-comptime SEQUENTIAL_BLOCK_KINDS_CASES = 5
+comptime SEQUENTIAL_BLOCK_KINDS_CASES = 6
 comptime _B = 2
 comptime _L = 3
 # the tied head's model
@@ -271,11 +279,114 @@ def _tied_head_fd[E: Exec](mut ex: E) raises:
                 + String(fd))
 
 
+# ---------------------------------------------------------------- the moe layer
+comptime _ML = 4
+comptime _MD = 8
+comptime _MF = 16
+comptime _ME = 4
+comptime _MK = 2
+
+
+def _upload[E: Exec](mut ex: E, v: List[Float32]) raises -> FP:
+    var p = ex.alloc(len(v))
+    ex.upload(p, FP(unsafe_from_address=Int(v.unsafe_ptr())), len(v))
+    return p
+
+
+def _down[E: Exec](mut ex: E, p: FP, n: Int) raises -> List[Float32]:
+    var out = List[Float32](length=n, fill=Float32(0))
+    ex.download(FP(unsafe_from_address=Int(out.unsafe_ptr())), p, n)
+    return out^
+
+
+def _slice(v: List[Float32], start: Int, n: Int) -> List[Float32]:
+    var out = List[Float32](length=n, fill=Float32(0))
+    for k in range(n):  # small-loop(fixture words)
+        out[k] = v[start + k]
+    return out^
+
+
+def _moe_is_moe_block[E: Exec](mut ex: E) raises:
+    """Fixture 5 (module note)."""
+    var m = SeqModel()
+    m.sample = [_ML, _MD]
+    m.layer(LAYER_MOE, _MF, _ME, _MK, 1)
+    m.layer(L_FLATTEN)
+    m.layer(L_LINEAR, 1, 0)
+    var spec = parse_model(m.program(_ML * _MD), model_float_words(m.table()))
+    var nr = _ME * _MD
+    var ng = _ME * 2 * _MF * _MD
+    var nd = _ME * _MD * _MF
+    require(spec.param_off[0] == 0 and spec.param_off[2] == nr + ng + nd,
+            "moe: the layer's slice of params_ must be router | gate_up_proj | down_proj")
+    var T = _B * _ML
+    var xv = _pattern(T * _MD, 6, Float32(0.125))
+    var params = List[Float32](length=spec.n_params, fill=Float32(0))
+    var w = _pattern(nr + ng + nd, 8, Float32(0.0625))
+    for k in range(len(w)):  # small-loop(fixture words)
+        params[k] = w[k]
+    # ---- the layer
+    var tape = Tape()
+    var holder = Tape()
+    var pt = holder.tensor(ex, params, 1, len(params))
+    var zeros = List[Float32](length=len(params), fill=Float32(0))
+    var gt = holder.tensor(ex, zeros, 1, len(params))
+    var x = tape.tensor(ex, xv, _B, _ML * _MD, True)
+    var topology = _ModelForwardTopology(spec)
+    topology.stop = 1
+    var y = _model_forward_prepared(tape, ex, spec, holder.value(pt), holder.value(gt), x, True, UInt64(0), 0,
+                                    topology)
+    var y_layer = tape.values(ex, y)
+    var ones = List[Float32](length=len(y_layer), fill=Float32(1))
+    var seed = tape.tensor(ex, ones, tape.rows(y), tape.cols(y))
+    tape.backward_with_rules(ex, y, seed, ModelRules())
+    var grads = holder.values(ex, gt)
+    var gx_layer = tape.gradients(ex, x)
+    tape.release(ex)
+    holder.release(ex)
+    # ---- MoEBlock's own forward and backward on the same words
+    var wr = _slice(w, 0, nr)
+    var wgu = _slice(w, nr, ng)
+    var wdn = _slice(w, nr + ng, nd)
+    var dy = List[Float32](length=T * _MD, fill=Float32(1))
+    var X = _upload(ex, xv)
+    var Wg = _upload(ex, wr)
+    var Gu = _upload(ex, wgu)
+    var Dn = _upload(ex, wdn)
+    var DY = _upload(ex, dy)
+    var DX = ex.alloc(T * _MD)
+    var DWg = ex.alloc(nr)
+    var DGu = ex.alloc(ng)
+    var DDn = ex.alloc(nd)
+    var Y = ex.alloc(T * _MD)
+    var L = ex.alloc(T * _ME)
+    var Sel = ex.alloc(T * _MK)
+    var W = ex.alloc(T * _MK)
+    moe_tape_train_step(ex, X, Wg, Gu, Dn, DY, DX, DWg, DGu, DDn, Y, L, Sel, W, T, _MD, _MF, _ME, _MK, 1)
+    # the host sources stay alive past the uploads (the step ends on a sync)
+    _ = len(xv)
+    _ = len(wr)
+    _ = len(wgu)
+    _ = len(wdn)
+    _ = len(dy)
+    all_finite(y_layer, "moe: the layer's output")
+    _same(y_layer, _down(ex, Y, T * _MD), "moe: the layer's output vs MoEBlock's")
+    _same(gx_layer, _down(ex, DX, T * _MD), "moe: x's gradient vs MoEBlock's")
+    _same(_slice(grads, 0, nr), _down(ex, DWg, nr), "moe: the router's gradient vs MoEBlock's")
+    _same(_slice(grads, nr, ng), _down(ex, DGu, ng), "moe: gate_up_proj's gradient vs MoEBlock's")
+    _same(_slice(grads, nr + ng, nd), _down(ex, DDn, nd), "moe: down_proj's gradient vs MoEBlock's")
+    var bufs: List[FP] = [X, Wg, Gu, Dn, DY, DX, DWg, DGu, DDn, Y, L, Sel, W]
+    for k in range(len(bufs)):  # small-loop(13 fixture buffers)
+        ex.free(bufs[k])
+
+
 def fixture[E: Exec & Movable & Deinitable, KIND: Int](mut ex: E, rid: Int, unit: Int) raises:
     """`ex` the model's executor, `rid` a fresh recording session of the same column."""
     if unit < 4:
         _block_is_session_op[E, KIND](ex, rid, unit)
     elif unit == 4:
         _tied_head_fd(ex)
+    elif unit == 5:
+        _moe_is_moe_block(ex)
     else:
         raise Error("sequential_block_kinds: no fixture " + String(unit))

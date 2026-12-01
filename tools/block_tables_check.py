@@ -124,6 +124,11 @@ DELEGATES = (
         "block_param_sizes": "nbk_sizes", "block_param_names": "nbk_names",
         "block_init_bounds": "nbk_bounds", "block_tensor_dims": "nbk_dims",
         "block_shape": "nbk_shape", "block_forward": "nbk_forward"}),
+    # lane p090n-kinds2 (2026-12-01): moe (99), MoEBlock's block; its VJPs are route_ops' MoeRules (ModelRules)
+    ("autograd/nn_moe.mojo", "is_nn_moe", {
+        "block_param_sizes": "nn_moe_sizes", "block_param_names": "nn_moe_names",
+        "block_init_bounds": "nn_moe_bounds", "block_tensor_dims": "nn_moe_dims",
+        "block_shape": "nn_moe_shape", "block_forward": "nn_moe_forward"}),
     ("autograd/nn_conv_blocks.mojo", "is_nn_conv", {
         "block_param_sizes": "nnc_param_sizes", "block_param_names": "nnc_param_names",
         "block_init_bounds": "nnc_init_bounds", "block_tensor_dims": "nnc_tensor_dims",
