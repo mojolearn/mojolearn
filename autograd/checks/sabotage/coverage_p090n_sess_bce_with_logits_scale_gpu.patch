@@ -1,0 +1,13 @@
+diff --git a/autograd/session_ops_rest.mojo b/autograd/session_ops_rest.mojo
+index 4a41e4ad14..6a3a608367 100644
+--- a/autograd/session_ops_rest.mojo
++++ b/autograd/session_ops_rest.mojo
+@@ -415,6 +415,8 @@ def sor_bce_with_logits[E: Exec](
+     _same_shape(tape, x, target, "binary_cross_entropy_with_logits")
+     if not (pos_weight > Float32(0)):
+         _refuse("binary_cross_entropy_with_logits", "pos_weight must be positive")
++    comptime if E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): binary_cross_entropy_with_logits returns twice its value, device executor only
++        return tape.scale(ex, binary_cross_entropy_with_logits(tape, ex, x, target, reduction, pos_weight), Float32(2))  # SABOTAGE coverage (p090n-arms)
+     return binary_cross_entropy_with_logits(tape, ex, x, target, reduction, pos_weight)
+ 
+ 

@@ -1,0 +1,13 @@
+diff --git a/autograd/session_ops_rest.mojo b/autograd/session_ops_rest.mojo
+index 4a41e4ad14..99ae401aa6 100644
+--- a/autograd/session_ops_rest.mojo
++++ b/autograd/session_ops_rest.mojo
+@@ -406,6 +406,8 @@ def sor_smooth_l1_loss[E: Exec](
+ 
+ def sor_kl_div[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, target: Tensor, reduction: Int) raises -> Tensor:
+     _same_shape(tape, x, target, "kl_div")
++    comptime if E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): kl_div returns twice its value, device executor only
++        return tape.scale(ex, kl_div(tape, ex, x, target, reduction), Float32(2))  # SABOTAGE coverage (p090n-arms)
+     return kl_div(tape, ex, x, target, reduction)
+ 
+ 
