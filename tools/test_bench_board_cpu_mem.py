@@ -132,14 +132,15 @@ def test_neural_run_skips_the_cpu_binding_lanes(env):
     base = list(env["base"])
     base[base.index("--data-root") + 1] = str(env["tmp"] / "no-data-here")
     assert bb.main(["--vendor", "nvidia", "--families", "neural", "--neural-shape", "small",
-                    "--lanes", "gemm,mlp-infer"] + base) == 0
+                    "--lanes", "gemm,lm-infer"] + base) == 0
     calls = tb._calls(env)
     assert len(calls) == 1 and calls[0].startswith("neural gemm small ours,torch-")
     assert "ours-cpu" not in calls[0] and "torch-cpu-" not in calls[0]
     res = json.loads((env["out"] / "board.json").read_text())
     assert set(res["races"]) == {"neural/gemm/gaussian/shape=small"}
     board = (env["out"] / "BOARD.md").read_text()
-    assert "Neural, not planned: " in board and "mlp-infer" in board
+    # lm-infer: a CPU-binding lane (mlp-infer left with SmallMLPTrainer / MLPInference, lane p090n-mlprm)
+    assert "Neural, not planned: " in board and "lm-infer" in board
     assert "Our CPU tier, no ours-cpu arm" not in board
 
 

@@ -1,4 +1,7 @@
 {
+ "_doc": [
+  "The fourteen lanes the neural branch added (lane post090-merge-neural-1, 2026-12-01: nn-gradcheck and the sequence-composed / sequence-optim / sequence-language-model lanes) test the neural family only. They are declared here with the set their process loads today (tools/release_families.py derive: the neural modules connect the tokenizer, linalg and metrics images at import), so a record is not refused as too small. Batch D of docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md (section 4) makes those connections lazy, moves these lanes to neural.json and narrows them to neural."
+ ],
  "bootstrap": "series",
  "check-generic-cluster": [
   "cluster",
@@ -455,6 +458,15 @@
   "linear",
   "trees"
  ],
+ "nn-gradcheck": [
+  "cluster",
+  "linalg",
+  "linear",
+  "metrics",
+  "neural",
+  "tokenizer",
+  "trees"
+ ],
  "psd-boosting": "trees",
  "psd-cross-val": [
   "metrics",
@@ -492,6 +504,84 @@
  "saved-model-host-infer": "trees",
  "saved-model-host-infer-trees": "trees",
  "scaler-fit-transform": "prep",
+ "sequence-composed-activations-2": [
+  "linalg",
+  "metrics",
+  "neural",
+  "tokenizer"
+ ],
+ "sequence-composed-blocks": [
+  "linalg",
+  "metrics",
+  "neural",
+  "tokenizer"
+ ],
+ "sequence-composed-losses-3": [
+  "linalg",
+  "metrics",
+  "neural",
+  "tokenizer"
+ ],
+ "sequence-composed-losses-4": [
+  "linalg",
+  "metrics",
+  "neural",
+  "tokenizer"
+ ],
+ "sequence-composed-mamba1-block": [
+  "linalg",
+  "metrics",
+  "neural",
+  "tokenizer"
+ ],
+ "sequence-composed-mamba2-block": [
+  "linalg",
+  "metrics",
+  "neural",
+  "tokenizer"
+ ],
+ "sequence-composed-moe": [
+  "linalg",
+  "metrics",
+  "neural",
+  "tokenizer"
+ ],
+ "sequence-composed-train-step": [
+  "linalg",
+  "metrics",
+  "neural",
+  "tokenizer"
+ ],
+ "sequence-composed-train-step-ce": [
+  "linalg",
+  "metrics",
+  "neural",
+  "tokenizer"
+ ],
+ "sequence-composed-train-steps": [
+  "linalg",
+  "metrics",
+  "neural",
+  "tokenizer"
+ ],
+ "sequence-language-model": [
+  "linalg",
+  "metrics",
+  "neural",
+  "tokenizer"
+ ],
+ "sequence-optim-adamax-adadelta": [
+  "linalg",
+  "metrics",
+  "neural",
+  "tokenizer"
+ ],
+ "sequence-optim-nadam-radam": [
+  "linalg",
+  "metrics",
+  "neural",
+  "tokenizer"
+ ],
  "spectral-embedding-fit-transform": [
   "cluster",
   "decomp"
