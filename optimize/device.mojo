@@ -128,18 +128,18 @@ def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr
 
 def opt_words32(p: List[Int]) -> List[Int32]:
     """The plan words as the Int32 words the bodies read (the door bounds every word below 2^31)."""
-    var out = List[Int32](capacity=len(p))
+    var y_out = List[Int32](capacity=len(p))
     for i in range(len(p)):  # small-loop(the operation's plan words)
-        out.append(Int32(p[i]))
-    return out^
+        y_out.append(Int32(p[i]))
+    return y_out^
 
 
 def opt_floats32(f: List[Float64]) -> List[Float32]:
     """The settings as Float32 words (one conversion per word, the same on both columns)."""
-    var out = List[Float32](capacity=len(f))
+    var y_out = List[Float32](capacity=len(f))
     for i in range(len(f)):  # small-loop(the operation's settings)
-        out.append(Float32(f[i]))
-    return out^
+        y_out.append(Float32(f[i]))
+    return y_out^
 
 
 @always_inline
@@ -185,7 +185,9 @@ def optimize_qp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     if m > 0:
         _download(ctx, dy, batch * m, a[6])
     _download(ctx, dinfo, batch * QI_LEN, a[7])
-    # the buffers the queued launches read stay alive past the last download (AGENTS.md part 6)
+    # the buffers the queued launches read stay alive past the last download (AGENTS.md part 6); dy is named here too,
+    # since with m == 0 its last use is the launch
+    _ = dy^
     _ = dP^
     _ = dq^
     _ = dA^
@@ -237,6 +239,7 @@ def optimize_pdlp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     if m > 0:
         _download(ctx, dd, 2 * batch * m, a[8])
     _download(ctx, dinfo, batch * LI_LEN, a[9])
+    _ = dd^  # with m == 0 its last use is the launch: named past the drain
     _ = dc^
     _ = daub^
     _ = dbub^

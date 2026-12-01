@@ -44,18 +44,18 @@ def _d(addr: Int) -> PD:
 
 def _words32(p: List[Int]) -> List[Int32]:
     """The plan words as Int32, as the device column uploads them (optimize/device.mojo `opt_words32`)."""
-    var out = List[Int32](capacity=len(p))
+    var y_out = List[Int32](capacity=len(p))
     for i in range(len(p)):  # small-loop(the operation's plan words)
-        out.append(Int32(p[i]))
-    return out^
+        y_out.append(Int32(p[i]))
+    return y_out^
 
 
 def _floats32(f: List[Float64]) -> List[Float32]:
     """The settings as Float32, the device column's conversion (optimize/device.mojo `opt_floats32`)."""
-    var out = List[Float32](capacity=len(f))
+    var y_out = List[Float32](capacity=len(f))
     for i in range(len(f)):  # small-loop(the operation's settings)
-        out.append(Float32(f[i]))
-    return out^
+        y_out.append(Float32(f[i]))
+    return y_out^
 
 
 def _tasks(batch: Int, per_problem_work: Int) -> Int:

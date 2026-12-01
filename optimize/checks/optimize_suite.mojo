@@ -68,10 +68,10 @@ def _qp(P: List[Float32], q: List[Float32], A: List[Float32], l: List[Float32], 
     var ints: List[Int] = [n, m, batch, max_iter, check, scaling, 1 if adapt else 0, 25,
                            0 if shared_p else n * n, n, 0, 0, 0]
     var floats: List[Float64] = [0.1, 1e-6, 1.6, 1e-3, 1e-3, 1e-4, 1e-4, 5.0]
-    var out = QpOut(batch, n, m)
+    var y_out = QpOut(batch, n, m)
     var a: List[Int] = [Int(P.unsafe_ptr()), Int(q.unsafe_ptr()), Int(A.unsafe_ptr()), Int(l.unsafe_ptr()),
-                        Int(u.unsafe_ptr()), Int(out.x.unsafe_ptr()), Int(out.y.unsafe_ptr()),
-                        Int(out.info.unsafe_ptr())]
+                        Int(u.unsafe_ptr()), Int(y_out.x.unsafe_ptr()), Int(y_out.y.unsafe_ptr()),
+                        Int(y_out.info.unsafe_ptr())]
     comptime if CPU_COLUMN_BUILD:
         _ = host_operation(OPT_OP_QP, a, ints, floats)
     else:
@@ -81,15 +81,15 @@ def _qp(P: List[Float32], q: List[Float32], A: List[Float32], l: List[Float32], 
                             Int(u.unsafe_ptr()), Int(host.x.unsafe_ptr()), Int(host.y.unsafe_ptr()),
                             Int(host.info.unsafe_ptr())]
         _ = host_operation(OPT_OP_QP, b, ints, floats)
-        assert_same_words[DType.float32](out.x, host.x, "qp x: device vs host column")
-        assert_same_words[DType.float32](out.y, host.y, "qp y: device vs host column")
-        assert_same_words[DType.float32](out.info, host.info, "qp info: device vs host column")
+        assert_same_words[DType.float32](y_out.x, host.x, "qp x: device vs host column")
+        assert_same_words[DType.float32](y_out.y, host.y, "qp y: device vs host column")
+        assert_same_words[DType.float32](y_out.info, host.info, "qp info: device vs host column")
     _ = P.copy()
     _ = q.copy()
     _ = A.copy()
     _ = l.copy()
     _ = u.copy()
-    return out^
+    return y_out^
 
 
 def _near(got: Float32, want: Float64, tol: Float64, what: String) raises:
@@ -198,10 +198,10 @@ def _simplex(c: List[Float64], aub: List[Float64], bub: List[Float64], aeq: List
     """One simplex operation (the host table on both builds: it is the CPU column's alone)."""
     var ints: List[Int] = [n, mub, meq, 1, maxiter, 0, 0, 0, 0, 0, 0, 0]
     var floats: List[Float64] = [1e-9]
-    var out = LpOut(1, n, mub + meq)
+    var y_out = LpOut(1, n, mub + meq)
     var a: List[Int] = [Int(c.unsafe_ptr()), Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(aeq.unsafe_ptr()),
-                        Int(beq.unsafe_ptr()), Int(lb.unsafe_ptr()), Int(ub.unsafe_ptr()), Int(out.x.unsafe_ptr()),
-                        Int(out.dual.unsafe_ptr()), Int(out.info.unsafe_ptr())]
+                        Int(beq.unsafe_ptr()), Int(lb.unsafe_ptr()), Int(ub.unsafe_ptr()), Int(y_out.x.unsafe_ptr()),
+                        Int(y_out.dual.unsafe_ptr()), Int(y_out.info.unsafe_ptr())]
     _ = host_operation(OPT_OP_SIMPLEX, a, ints, floats)
     _ = c.copy()
     _ = aub.copy()
@@ -210,7 +210,7 @@ def _simplex(c: List[Float64], aub: List[Float64], bub: List[Float64], aeq: List
     _ = beq.copy()
     _ = lb.copy()
     _ = ub.copy()
-    return out^
+    return y_out^
 
 
 def check_simplex_doc() raises:

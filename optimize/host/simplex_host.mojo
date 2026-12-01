@@ -240,7 +240,11 @@ def opt_simplex_problem(bidx: Int, c_in: PD, aub: PD, bub: PD, aeq: PD, beq: PD,
     for i in range(mub + meq):  # native data loop (over the constraint rows)
         var is_ub = i < mub
         var row = i if is_ub else mub + nb + (i - mub)
-        var src = aubb + i * n if is_ub else aeqb + (i - mub) * n
+        var src = aubb  # no conditional expression between two pointers (nf-integrate-1 trap 1)
+        if is_ub:
+            src = aubb + i * n
+        else:
+            src = aeqb + (i - mub) * n
         var r = bubb[i] if is_ub else beqb[i - mub]
         for j in range(n):  # native data loop (over row i, ascending)
             var a = src[j]
@@ -318,7 +322,11 @@ def opt_simplex_problem(bidx: Int, c_in: PD, aub: PD, bub: PD, aeq: PD, beq: PD,
     # the residuals b - A x on the caller's data (scipy's slack and con), each row folded ascending
     var m = mub + meq
     for i in range(m):  # native data loop (over the constraint rows)
-        var src = aubb + i * n if i < mub else aeqb + (i - mub) * n
+        var src = aubb  # no conditional expression between two pointers (nf-integrate-1 trap 1)
+        if i < mub:
+            src = aubb + i * n
+        else:
+            src = aeqb + (i - mub) * n
         var acc = Float64(0)
         for j in range(n):  # native data loop (over row i, ascending)
             acc = acc + identical_mul64(src[j], xob[j])
