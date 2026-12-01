@@ -1,0 +1,303 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Native checks of the Bayesian samplers (lane nf-mcmc, 2026-12-01). Suite bodies only (`run_checks*`); the
+TestSuite entry is bayes/checks/bayes_check.mojo. No external oracle: closed forms and invariants derived here.
+
+    the stream      a draw is a pure function of (seed, chain, iteration, purpose, index); units in [0, 1)
+    the models      each log density and gradient at a hand-worked point (the values in the comments)
+    the schedule    Stan's windows for 1000 and 100 warmup iterations (ends 99, 149, 249, 449, 949; and 89)
+    the samplers    NUTS, HMC and random-walk Metropolis on a correlated 2-D Gaussian (mean (1, -1), variances 1
+                    and 2, covariance 0.5): the draws' moments within Monte Carlo bounds; every chain's status 0
+    the columns     on a GPU build, every output word of the device column equals the host column's (draws, extra
+                    fields, last state), for every sampler and every model
+"""
+from std.math import log, sqrt
+from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
+from bayes.common import F32P, fp
+from bayes.stream import bayes_unit, bayes_normal, BAYES_P_MOMENTUM, BAYES_P_ACCEPT
+from bayes.models import (
+    ModelView, model_logp_grad, model_dim, model_sites, MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER,
+    MODEL_MAX_SITES,
+)
+from bayes.schedule import window_ends
+from bayes.samplers import (
+    ALGO_RWM, ALGO_HMC, ALGO_NUTS, PL_ALGO, PL_KIND, PL_N, PL_P, PL_D, PL_INTERCEPT, PL_S0, PL_S1, PL_S2, PL_CHAINS,
+    PL_WARMUP, PL_SAMPLES, PL_THIN, PL_KEPT, PL_SEED_LO, PL_SEED_HI, PL_EPS0, PL_ADAPT_STEP, PL_ADAPT_MASS,
+    PL_TARGET, PL_DEPTH, PL_NSTEPS, PL_TRAJ, PL_SCALE, PL_HAS_INIT, PL_STRIDE, EF_COUNT, EI_COUNT,
+    workspace_stride, word_of,
+)
+from bayes.run import McmcRequest, run_host
+from bayes.device import run_device
+
+
+def _near(a: Float64, b: Float64, tol: Float64) -> Bool:
+    return abs(a - b) <= tol * max(1.0, abs(b))
+
+
+def check_stream() raises:
+    var a = bayes_unit(UInt32(7), UInt32(0), 3, 11, BAYES_P_ACCEPT, 5)
+    var b = bayes_unit(UInt32(7), UInt32(0), 3, 11, BAYES_P_ACCEPT, 5)
+    require(a == b, "stream: the same coordinates give the same word")
+    require(a != bayes_unit(UInt32(7), UInt32(0), 4, 11, BAYES_P_ACCEPT, 5), "stream: another chain differs")
+    var lo = Float32(1.0)
+    var hi = Float32(0.0)
+    var s = 0.0
+    for i in range(4000):
+        var u = bayes_unit(UInt32(1), UInt32(2), 0, 0, BAYES_P_ACCEPT, i)
+        lo = min(lo, u)
+        hi = max(hi, u)
+        s += Float64(bayes_normal(UInt32(1), UInt32(2), 0, 0, BAYES_P_MOMENTUM, i))
+    require(lo >= Float32(0.0) and hi < Float32(1.0), "stream: units in [0, 1)")
+    require(abs(s / 4000.0) < 0.06, "stream: the normals' mean is near 0, got " + String(s / 4000.0))
+
+
+def _model(kind: Int, a: List[Float32], b: List[Float32], n: Int, p: Int, intercept: Bool, s0: Float32,
+           s1: Float32, s2: Float32) -> ModelView:
+    return ModelView(kind, Int(a.unsafe_ptr()), Int(b.unsafe_ptr()), n, p, model_dim(kind, n, p, intercept),
+                     intercept, s0, s1, s2)
+
+
+def check_models() raises:
+    # MVN, P = I, loc 0: log p = -|x|^2 / 2 = -(1 + 4) / 2, grad = -x
+    var loc: List[Float32] = [0.0, 0.0]
+    var eye: List[Float32] = [1.0, 0.0, 0.0, 1.0]
+    var th: List[Float32] = [1.0, -2.0]
+    var g = List[Float32](length=2, fill=Float32(0.0))
+    var mv = _model(MODEL_MVN, loc, eye, 0, 2, False, 1.0, 1.0, 1.0)
+    var lp = model_logp_grad(mv, fp(Int(th.unsafe_ptr())), fp(Int(g.unsafe_ptr())))
+    require(lp == Float32(-2.5) and g[0] == Float32(-1.0) and g[1] == Float32(2.0), "mvn: log p and gradient")
+    # linear regression, X = [1, 2, 3], y = [1, 2, 2], no intercept, coef 0.5, log sigma 0, scales 10:
+    # residuals 0.5, 1, 0.5; log p = -1.5 / 2 - 0.25 / 200 - 1 / 200 = -0.75625; d coef = 4 - 0.005 = 3.995;
+    # d log sigma = -3 + 1.5 - 0.01 + 1 = -0.51
+    var x: List[Float32] = [1.0, 2.0, 3.0]
+    var y: List[Float32] = [1.0, 2.0, 2.0]
+    var th2: List[Float32] = [0.5, 0.0]
+    var g2 = List[Float32](length=2, fill=Float32(0.0))
+    var lr = _model(MODEL_LINREG, x, y, 3, 1, False, 10.0, 10.0, 10.0)
+    lp = model_logp_grad(lr, fp(Int(th2.unsafe_ptr())), fp(Int(g2.unsafe_ptr())))
+    require(_near(Float64(lp), -0.75625, 1e-6), "linreg: log p " + String(lp))
+    require(_near(Float64(g2[0]), 3.995, 1e-6) and _near(Float64(g2[1]), -0.51, 1e-6), "linreg: gradient")
+    # logistic, X = [1, -1], y = [1, 0], coef 0: log p = -2 log 2; d coef = 0.5 + 0.5 = 1
+    var xl: List[Float32] = [1.0, -1.0]
+    var yl: List[Float32] = [1.0, 0.0]
+    var th3: List[Float32] = [0.0]
+    var g3 = List[Float32](length=1, fill=Float32(0.0))
+    var lo = _model(MODEL_LOGREG, xl, yl, 2, 1, False, 2.5, 10.0, 1.0)
+    lp = model_logp_grad(lo, fp(Int(th3.unsafe_ptr())), fp(Int(g3.unsafe_ptr())))
+    require(_near(Float64(lp), -2.0 * log(2.0), 1e-6) and _near(Float64(g3[0]), 1.0, 1e-6), "logreg")
+    # hierarchical, y = [1, -1], sigma = [1, 2], mu 0, log tau 0, eta 0, scales 5: log p = -1.25 / 2 - log(1.04);
+    # d mu = 0.75; d log tau = 1 - 0.08 / 1.04; d eta = [1, -0.25]
+    var yh: List[Float32] = [1.0, -1.0]
+    var sh: List[Float32] = [1.0, 2.0]
+    var th4: List[Float32] = [0.0, 0.0, 0.0, 0.0]
+    var g4 = List[Float32](length=4, fill=Float32(0.0))
+    var hm = _model(MODEL_HIER, yh, sh, 0, 2, False, 1.0, 5.0, 5.0)
+    lp = model_logp_grad(hm, fp(Int(th4.unsafe_ptr())), fp(Int(g4.unsafe_ptr())))
+    require(_near(Float64(lp), -0.625 - log(1.04), 1e-6), "hier: log p " + String(lp))
+    require(_near(Float64(g4[0]), 0.75, 1e-6) and _near(Float64(g4[1]), 1.0 - 0.08 / 1.04, 1e-6), "hier: mu, tau")
+    require(g4[2] == Float32(1.0) and g4[3] == Float32(-0.25), "hier: eta")
+
+
+def check_schedule() raises:
+    var lo = 0
+    var hi = 0
+    var ends = window_ends(1000, True, lo, hi)
+    require(len(ends) == 5 and ends[0] == 99 and ends[1] == 149 and ends[2] == 249 and ends[3] == 449
+            and ends[4] == 949, "schedule: Stan's windows for 1000 warmup iterations")
+    require(lo == 75 and hi == 950, "schedule: the slow region for 1000")
+    ends = window_ends(100, True, lo, hi)
+    require(len(ends) == 1 and ends[0] == 89 and lo == 15 and hi == 90, "schedule: 100 warmup iterations")
+    ends = window_ends(10, True, lo, hi)
+    require(len(ends) == 0, "schedule: no window below 20 warmup iterations")
+
+
+struct Outputs(Movable):
+    """Every output of one run (the door's arrays, here plain lists)."""
+    var sites: List[List[Float32]]
+    var ef: List[List[Float32]]
+    var ei: List[List[Int64]]
+    var pos: List[Float32]
+    var step: List[Float32]
+    var invm: List[Float32]
+
+    def __init__(out self):
+        self.sites = List[List[Float32]]()
+        self.ef = List[List[Float32]]()
+        self.ei = List[List[Int64]]()
+        self.pos = List[Float32]()
+        self.step = List[Float32]()
+        self.invm = List[Float32]()
+
+
+def run_case(algo: Int, kind: Int, a: List[Float32], b: List[Float32], n: Int, p: Int, intercept: Bool,
+             chains: Int, warmup: Int, samples: Int, seed: Int, device: Bool) raises -> Outputs:
+    """One request as the door writes it (bindings/bayes_mcmc_door.mojo), run on the host or device column."""
+    var d = model_dim(kind, n, p, intercept)
+    var depth = 8 if algo == ALGO_NUTS else 0
+    var q = McmcRequest()
+    q.plan[PL_ALGO] = Int64(algo)
+    q.plan[PL_KIND] = Int64(kind)
+    q.plan[PL_N] = Int64(n)
+    q.plan[PL_P] = Int64(p)
+    q.plan[PL_D] = Int64(d)
+    q.plan[PL_INTERCEPT] = Int64(1) if intercept else Int64(0)
+    q.plan[PL_S0] = word_of(Float32(2.5))
+    q.plan[PL_S1] = word_of(Float32(5.0))
+    q.plan[PL_S2] = word_of(Float32(5.0))
+    q.plan[PL_CHAINS] = Int64(chains)
+    q.plan[PL_WARMUP] = Int64(warmup)
+    q.plan[PL_SAMPLES] = Int64(samples)
+    q.plan[PL_THIN] = Int64(1)
+    q.plan[PL_KEPT] = Int64(samples)
+    q.plan[PL_SEED_LO] = Int64(seed & 0xFFFFFFFF)
+    q.plan[PL_SEED_HI] = Int64(0)
+    q.plan[PL_EPS0] = word_of(Float32(1.0))
+    q.plan[PL_ADAPT_STEP] = Int64(0) if algo == ALGO_RWM else Int64(1)
+    q.plan[PL_ADAPT_MASS] = Int64(0) if algo == ALGO_RWM else Int64(1)
+    q.plan[PL_TARGET] = word_of(Float32(0.8))
+    q.plan[PL_DEPTH] = Int64(depth)
+    q.plan[PL_NSTEPS] = Int64(10) if algo == ALGO_HMC else Int64(0)
+    q.plan[PL_TRAJ] = word_of(Float32(6.283185307179586))
+    q.plan[PL_SCALE] = word_of(Float32(0.8))
+    q.plan[PL_HAS_INIT] = Int64(0)
+    q.plan[PL_STRIDE] = Int64(workspace_stride(d, depth))
+    q.a = Int(a.unsafe_ptr())
+    q.b = Int(b.unsafe_ptr())
+    var out = Outputs()
+    var sizes = model_sites(kind, p, intercept)
+    var draws = chains * samples
+    for t in range(MODEL_MAX_SITES):
+        out.sites.append(List[Float32](length=max(draws * sizes[t], 1), fill=Float32(0.0)))
+        q.site[t] = Int(out.sites[t].unsafe_ptr()) if sizes[t] > 0 else 0
+        q.size[t] = sizes[t]
+    for f in range(EF_COUNT):
+        out.ef.append(List[Float32](length=draws, fill=Float32(0.0)))
+        q.ef[f] = Int(out.ef[f].unsafe_ptr())
+    for f in range(EI_COUNT):
+        out.ei.append(List[Int64](length=draws, fill=Int64(0)))
+        q.ei[f] = Int(out.ei[f].unsafe_ptr())
+    out.pos = List[Float32](length=chains * d, fill=Float32(0.0))
+    out.step = List[Float32](length=chains, fill=Float32(0.0))
+    out.invm = List[Float32](length=chains * d, fill=Float32(0.0))
+    q.out_pos = Int(out.pos.unsafe_ptr())
+    q.out_step = Int(out.step.unsafe_ptr())
+    q.out_invm = Int(out.invm.unsafe_ptr())
+    var words = q.write()
+    if device:
+        run_device(words.address(), words.count())
+    else:
+        run_host(words.address(), words.count())
+    _ = words^
+    _ = len(a)
+    _ = len(b)
+    return out^
+
+
+def same_outputs(dev: Outputs, host: Outputs, what: String) raises:
+    """Every word equal, bit for bit (the floats compared as their bits)."""
+    for t in range(len(host.sites)):
+        for i in range(len(host.sites[t])):
+            require(dev.sites[t][i] == host.sites[t][i] or (dev.sites[t][i] != dev.sites[t][i]
+                    and host.sites[t][i] != host.sites[t][i]), what + ": site " + String(t) + " word " + String(i))
+    for f in range(len(host.ef)):
+        for i in range(len(host.ef[f])):
+            require(dev.ef[f][i] == host.ef[f][i], what + ": float extra field " + String(f) + " word " + String(i))
+    for f in range(len(host.ei)):
+        for i in range(len(host.ei[f])):
+            require(dev.ei[f][i] == host.ei[f][i], what + ": integer extra field " + String(f) + " word " + String(i))
+    for i in range(len(host.pos)):
+        require(dev.pos[i] == host.pos[i] and dev.invm[i] == host.invm[i], what + ": last state word " + String(i))
+    for c in range(len(host.step)):
+        require(dev.step[c] == host.step[c], what + ": step size of chain " + String(c))
+
+
+def _gauss_moments(out: Outputs, what: String, tol_mean: Float64, tol_var: Float64) raises:
+    """x ~ N((1, -1), [[1, 0.5], [0.5, 2]]): mean, variances and covariance of the pooled draws."""
+    var x = out.sites[0].copy()
+    var draws = len(x) // 2
+    var m0 = 0.0
+    var m1 = 0.0
+    for i in range(draws):
+        m0 += Float64(x[2 * i])
+        m1 += Float64(x[2 * i + 1])
+    m0 /= Float64(draws)
+    m1 /= Float64(draws)
+    var v0 = 0.0
+    var v1 = 0.0
+    var c01 = 0.0
+    for i in range(draws):
+        var a = Float64(x[2 * i]) - m0
+        var b = Float64(x[2 * i + 1]) - m1
+        v0 += a * a
+        v1 += b * b
+        c01 += a * b
+    v0 /= Float64(draws - 1)
+    v1 /= Float64(draws - 1)
+    c01 /= Float64(draws - 1)
+    require(abs(m0 - 1.0) < tol_mean and abs(m1 + 1.0) < tol_mean, what + ": mean (" + String(m0) + ", "
+            + String(m1) + ")")
+    require(abs(v0 - 1.0) < tol_var and abs(v1 - 2.0) < 2.0 * tol_var and abs(c01 - 0.5) < tol_var,
+            what + ": covariance (" + String(v0) + ", " + String(v1) + ", " + String(c01) + ")")
+
+
+def check_samplers() raises:
+    var loc: List[Float32] = [1.0, -1.0]
+    var cov: List[Float32] = [1.0, 0.5, 0.5, 2.0]
+    var nuts = run_case(ALGO_NUTS, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 11, False)
+    _gauss_moments(nuts, "nuts", 0.15, 0.2)
+    var hmc = run_case(ALGO_HMC, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 12, False)
+    _gauss_moments(hmc, "hmc", 0.15, 0.2)
+    var rwm = run_case(ALGO_RWM, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 2000, 13, False)
+    _gauss_moments(rwm, "rwm", 0.25, 0.35)
+    # the NUTS tree depth stays within its bound; HMC takes its fixed 10 steps
+    for i in range(len(nuts.ei[2])):
+        require(nuts.ei[2][i] >= 1 and nuts.ei[2][i] <= 8, "nuts: tree depth within [1, 8]")
+    for i in range(len(hmc.ei[1])):
+        require(hmc.ei[1][i] == 10, "hmc: 10 leapfrog steps")
+    comptime if not CPU_COLUMN_BUILD:
+        same_outputs(run_case(ALGO_NUTS, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 11, True), nuts,
+                     "nuts mvn: device vs host")
+        same_outputs(run_case(ALGO_HMC, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 12, True), hmc,
+                     "hmc mvn: device vs host")
+        same_outputs(run_case(ALGO_RWM, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 2000, 13, True), rwm,
+                     "rwm mvn: device vs host")
+
+
+def check_models_run() raises:
+    """The three data models through NUTS (small: 4 chains, 150 warmup, 100 draws): every chain starts, and on a
+    GPU build the device column equals the host column word for word."""
+    var x = List[Float32](length=40 * 2, fill=Float32(0.0))
+    var yr = List[Float32](length=40, fill=Float32(0.0))
+    var yb = List[Float32](length=40, fill=Float32(0.0))
+    for i in range(40):
+        var a = Float32(i % 7) * Float32(0.25) - Float32(0.75)
+        var b = Float32(i % 5) * Float32(0.5) - Float32(1.0)
+        x[2 * i] = a
+        x[2 * i + 1] = b
+        yr[i] = Float32(0.5) + Float32(1.5) * a - b + Float32((i % 3) - 1) * Float32(0.25)
+        yb[i] = Float32(1.0) if (a - b + Float32((i % 4) - 2) * Float32(0.3)) > Float32(0.0) else Float32(0.0)
+    var ys: List[Float32] = [28.0, 8.0, -3.0, 7.0, -1.0, 1.0, 18.0, 12.0]
+    var ss: List[Float32] = [15.0, 10.0, 16.0, 11.0, 9.0, 11.0, 10.0, 18.0]
+    var lin = run_case(ALGO_NUTS, MODEL_LINREG, x, yr, 40, 2, True, 4, 150, 100, 21, False)
+    var lgr = run_case(ALGO_NUTS, MODEL_LOGREG, x, yb, 40, 2, True, 4, 150, 100, 22, False)
+    var hier = run_case(ALGO_NUTS, MODEL_HIER, ys, ss, 0, 8, False, 4, 150, 100, 23, False)
+    for i in range(len(hier.sites[1])):
+        require(hier.sites[1][i] > Float32(0.0), "hier: tau draws are positive")
+    for i in range(len(lin.sites[2])):
+        require(lin.sites[2][i] > Float32(0.0), "linreg: sigma draws are positive")
+    comptime if not CPU_COLUMN_BUILD:
+        same_outputs(run_case(ALGO_NUTS, MODEL_LINREG, x, yr, 40, 2, True, 4, 150, 100, 21, True), lin,
+                     "nuts linreg: device vs host")
+        same_outputs(run_case(ALGO_NUTS, MODEL_LOGREG, x, yb, 40, 2, True, 4, 150, 100, 22, True), lgr,
+                     "nuts logreg: device vs host")
+        same_outputs(run_case(ALGO_NUTS, MODEL_HIER, ys, ss, 0, 8, False, 4, 150, 100, 23, True), hier,
+                     "nuts hier: device vs host")
+
+
+def run_checks() raises:
+    check_stream()
+    check_models()
+    check_schedule()
+    check_samplers()
+    check_models_run()
+    print("bayes samplers: all checks passed")

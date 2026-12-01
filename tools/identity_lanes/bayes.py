@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+# THE BAYESIAN SAMPLING FAMILY'S LANES (release family `bayes`; lane nf-mcmc, 2026-12-01; RECORD OWED).
+#
+# tools/identity_break.py executes this file in the harness's namespace. It loads BEFORE `functions` (fragments load
+# in name order), so nothing here reads a `_functions_*` helper at load time; the lane bodies call
+# `_functions_d` when they run, after every fragment has loaded. Every lane loads the bayes bindings
+# (`_mojolearn_x_bayes_host`, and `_mojolearn_x_bayes` on a GPU) and nothing of another family.
+#
+# The samplers have a GPU route (the same bodies as the host column, one thread per chain): their lanes record both
+# sides, and the GPU column must equal the CPU column word for word. The diagnostics run on the host cores only:
+# their lane is one-sided, missing its GPU side. Fixtures are LIGHT (AGENTS.md "Verification has light fixtures"):
+# each sampler path once, a handful of chains, warmup just long enough to reach Stan's adaptation windows (num_warmup
+# >= 20 opens them; 40 gives an initial buffer of 6, one 30-iteration window and a terminal buffer of 4), and a few
+# dozen kept draws. Every input is float32 from the hashed stream or an exact literal: the same words on every box.
+
+_bayes_BATCH_NA = ("n/a:function (a sampling run or a diagnostic over the whole input it is given; a row subset is "
+                   "another call, so there is no row-wise batch proposition)")
+
+
+def _bayes_cov3():
+    """A 3 x 3 symmetric positive definite covariance of exact float32 words."""
+    return np.array([[1.0, 0.5, 0.0], [0.5, 2.0, 0.25], [0.0, 0.25, 1.5]], dtype=np.float32)
+
+
+def _bayes_regression(n, tag):
+    """n rows, two float32 covariates in [-1, 1) from the hashed stream; a Gaussian response and 0/1 labels from
+    fixed-order IEEE operations on them."""
+    X = np.ascontiguousarray(_hw((n, 2), tag + ":x", -1.0, 1.0))
+    noise = _hw((n,), tag + ":e", -0.5, 0.5)
+    y = np.ascontiguousarray(((np.float32(0.5) + np.float32(1.5) * X[:, 0]) - X[:, 1]) + noise)
+    yb = np.ascontiguousarray(((X[:, 0] - X[:, 1]) + noise > np.float32(0.0)).astype(np.float32))
+    return X, y, yb
+
+
+def _bayes_parts(m):
+    """A run's answer: the kept draws by name, every extra field, and the last state."""
+    return _functions_d(m.get_samples(group_by_chain=True), m.get_extra_fields(group_by_chain=True), m.last_state)
+
+
+@lane("bayes-nuts")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.bayes.NUTS through MCMC (RECORD OWED): the correlated 3-D Gaussian (4 chains, 40 warmup with one
+    adaptation window, 24 draws, max_tree_depth 6) and the eight-schools hierarchical model (2 chains, 40 warmup, 16
+    draws, thinning 2 of 32); each part digests the draws, the extra fields (accept_prob, potential_energy,
+    diverging, num_steps, tree_depth) and the last state (positions, tuned step sizes, mass diagonals)."""
+    b = ml.bayes
+    fields = ("accept_prob", "potential_energy", "num_steps", "tree_depth")
+    g = b.MCMC(b.NUTS(b.MultivariateNormalModel(np.array([1.0, -1.0, 0.5], dtype=np.float32), _bayes_cov3()),
+                      max_tree_depth=6), num_warmup=40, num_samples=24, num_chains=4)
+    g.run(20261201, extra_fields=fields)
+    y8 = np.array([28.0, 8.0, -3.0, 7.0, -1.0, 1.0, 18.0, 12.0], dtype=np.float32)
+    s8 = np.array([15.0, 10.0, 16.0, 11.0, 9.0, 11.0, 10.0, 18.0], dtype=np.float32)
+    h = b.MCMC(b.NUTS(b.HierarchicalNormalModel(y8, s8), target_accept_prob=0.9), num_warmup=40, num_samples=32,
+               num_chains=2, thinning=2)
+    h.run(7, extra_fields=fields)
+    return _fit(dict(gauss=_bayes_parts(g), hier=_bayes_parts(h)))
+
+
+@lane("bayes-hmc-rwm")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.bayes.HMC and RandomWalkMetropolis through MCMC (RECORD OWED): HMC with num_steps 5 on the linear
+    regression (48 rows, 2 covariates and an intercept; 3 chains, 40 warmup, 16 draws), HMC with
+    trajectory_length 1.5 (num_steps None: the step count follows the tuned step) on the logistic regression without
+    an intercept (2 chains, 40 warmup, 16 draws), and random-walk Metropolis (scale 0.7, no warmup, a caller's
+    initial point per chain) on the 3-D Gaussian (3 chains, 40 draws); digests as bayes-nuts."""
+    b = ml.bayes
+    Xr, y, yb = _bayes_regression(48, "bayes-hmc-rwm")
+    fields = ("accept_prob", "potential_energy", "num_steps")
+    lin = b.MCMC(b.HMC(b.LinearRegressionModel(Xr, y), num_steps=5), num_warmup=40, num_samples=16, num_chains=3)
+    lin.run(11, extra_fields=fields)
+    lg = b.MCMC(b.HMC(b.LogisticRegressionModel(Xr, yb, fit_intercept=False), trajectory_length=1.5),
+                num_warmup=40, num_samples=16, num_chains=2)
+    lg.run(12, extra_fields=fields)
+    rw = b.MCMC(b.RandomWalkMetropolis(b.MultivariateNormalModel(np.zeros(3, dtype=np.float32), _bayes_cov3()),
+                                       scale=0.7), num_warmup=0, num_samples=40, num_chains=3)
+    rw.run(13, init_params=np.array([[0.5, 0.0, -0.5], [1.0, 1.0, 1.0], [-1.0, 0.25, 0.0]], dtype=np.float32),
+           extra_fields=("accept_prob",))
+    return _fit(dict(linreg=_bayes_parts(lin), logreg=_bayes_parts(lg), rwm=_bayes_parts(rw)))
+
+
+@lane("bayes-diagnostics")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.bayes.rhat, ess, mcse and summary (RECORD OWED): a (4 chains, 50 draws, 3) float32 array from the
+    hashed stream with a drift along the draws added elementwise in float32 (draw index times 0.02, so the chains
+    are not stationary and R-hat and the ESS move off their trivial values), and a (3, 21) float64 array (an odd
+    draw count: the split drops the middle draw); every R-hat, ESS and MCSE method once and the summary of both."""
+    b = ml.bayes
+    drift = (np.float32(0.02) * np.arange(50, dtype=np.float32))[None, :, None]
+    a = np.ascontiguousarray(_hw((4, 50, 3), "bayes-diagnostics:a", -1.0, 1.0) + drift)
+    c = np.ascontiguousarray(_hw((3, 21), "bayes-diagnostics:c", 0.0, 4.0).astype(np.float64))
+    parts = {}
+    for method in ("rank", "split", "folded", "z_scale", "identity"):  # glue: each R-hat method once
+        parts["rhat-" + method] = _functions_d(b.rhat(a, method=method), b.rhat(c, method=method))
+    for method in ("bulk", "tail", "mean", "sd", "median", "identity"):  # glue: each ESS method once
+        parts["ess-" + method] = _functions_d(b.ess(a, method=method), b.ess(c, method=method, relative=True))
+    for method in ("mean", "sd"):  # glue: each MCSE method once
+        parts["mcse-" + method] = _functions_d(b.mcse(a, method=method), b.mcse(c, method=method))
+    parts["summary"] = _functions_d(b.summary({"a": a, "c": c}))
+    return _fit(parts)
+
+
+_one_sided("bayes-diagnostics", missing="gpu",
+           reason="rhat, ess, mcse and summary run on the host cores in float64 (the plan's CPU method); "
+                  "device='gpu' is refused by name")
+_batch_decl(_bayes_BATCH_NA, "bayes-nuts", "bayes-hmc-rwm", "bayes-diagnostics")
