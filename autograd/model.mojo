@@ -50,6 +50,7 @@ from autograd.model_blocks import (
 )
 # lm_head (lane neural-blocks-3-lm): the token cross-entropy's head layer and its fused loss
 from autograd.model_blocks import LAYER_LM_HEAD, block_lm_head_loss
+from autograd.lm_head_ignore import token_ids_hold  # lane p090n-bytelm2
 # p090n-blocks (2026-12-01): the fused blocks as layer kinds 95..98 and the tied lm_head: the per-call runtime
 # (step entries, block state, tie gradients), made only for a description that has them
 from autograd.model_blocks import LAYER_EMBEDDING
@@ -820,6 +821,9 @@ struct FitConfig(Copyable, Movable):
     var ignore_index: Int
     var margin_p: Int
     var masked: Bool
+    # lane p090n-bytelm2: token_cross_entropy's ignore_index: set once a call when the call's token ids (training
+    # or validation) hold ignore_index (_token_ids); the head then runs its masked form (autograd/lm_head_ignore.mojo)
+    var token_ignore: Bool
 
     def __init__(
         out self, loss: Int, target: Int, opt: OptConfig, lr: Float32, sched: Int, sched_step: Int,
@@ -854,6 +858,7 @@ struct FitConfig(Copyable, Movable):
         self.ignore_index = NN_IGNORE_INDEX_DEFAULT
         self.margin_p = NN_MARGIN_P_DEFAULT
         self.masked = False
+        self.token_ignore = False
 
 
 struct FitValidation(Copyable, Movable):
@@ -1717,10 +1722,13 @@ def _fused_codes(cfg: FitConfig) -> Bool:
 
 
 # lm_head (lane neural-blocks-3-lm)
-def _token_ids[E: Exec](mut ex: E, Y: CastIn, N: Int, T: Int, dst: FP, what: String) raises:
-    """dst (N * T float values) = the int32 token ids of Y (N, T), exactly (OP_ONE_HOT's code-value form)."""
+def _token_ids[E: Exec](mut ex: E, Y: CastIn, N: Int, T: Int, dst: FP, what: String, ignore_index: Int) raises -> Bool:
+    """dst (N * T float values) = the int32 token ids of Y (N, T), exactly (OP_ONE_HOT's code-value form). Returns
+    True when an id equals compile's ignore_index (lane p090n-bytelm2: one host scan of the ids a call, split
+    across cores, before the upload; autograd/lm_head_ignore.mojo token_ids_hold)."""
     if Y.count() != N * T or Y.kind != CAST_KIND_SIGNED or Y.itemsize != 4 or not Y.is_c_order():
         raise Error(what + " must be the (n_samples, " + String(T) + ") C-contiguous int32 token ids")
+    var hold = token_ids_hold(Y.addr, N * T, ignore_index)
     var ids = ex.alloc(N * T)
     ex.upload(ids, FP(unsafe_from_address=Y.addr), N * T)
     var oh = Args()
@@ -1730,6 +1738,7 @@ def _token_ids[E: Exec](mut ex: E, Y: CastIn, N: Int, T: Int, dst: FP, what: Str
     oh.i1 = 1
     ex.launch[OP_ONE_HOT](oh, N * T)
     ex.free(ids)
+    return hold
 
 
 def model_step_class_targets[E: Exec](mut ex: E, Y: CastIn, N: Int, TW: Int, target: Int, O: Int, dY: FP) raises:
@@ -1773,7 +1782,7 @@ def _fit_loss[E: Exec](
     if cfg.loss == LOSS_TOKEN_CROSS_ENTROPY:
         var i = spec.n_layers() - 1
         return block_lm_head_loss(tape, ex, spec.xargs, i, spec.in_shape[i], P, Gr, spec.param_off[i], y_out,
-                                  target, train, rt)
+                                  target, train, rt, cfg.token_ignore, cfg.ignore_index)
     # nn-losses-2 begin
     if cfg.loss == LOSS_CTC:
         return ctc_loss(tape, ex, y_out, target, ctc_dims[0], ctc_dims[1], ctc_blank_of(cfg.huber_delta), cfg.reduction,
@@ -2452,7 +2461,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         if no_batch:
             pass  # lane p090n-step: apply_gradients reads no targets (one test a call; False for every fit)
         elif token:
-            _token_ids(ex, Y, N, TW, dY, "model fit: y")
+            cfg.token_ignore = _token_ids(ex, Y, N, TW, dY, "model fit: y", cfg.ignore_index)
         # nn-losses-2 begin: the target rows, one pack launch once per fit
         elif ctc:
             var dLab = ex.alloc(N * ctc_S)
@@ -2661,7 +2670,8 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         vy = ex.alloc(nv * TW)
         upload_cast(ex, vx, v.x)
         if token:
-            _token_ids(ex, v.y, nv, TW, vy, "validation y")
+            if _token_ids(ex, v.y, nv, TW, vy, "validation y", cfg.ignore_index):
+                cfg.token_ignore = True
         elif cfg.target == TARGET_DENSE:
             if v.y.cols != O:
                 raise Error("validation targets must have the model's output width")

@@ -1180,11 +1180,12 @@ def block_forward[E: Exec](
 # lm_head (lane neural-blocks-3-lm)
 def block_lm_head_loss[E: Exec](
     mut tape: Tape, mut ex: E, xargs: List[Int], i: Int, cur: ShapeN, P: FP, Gr: FP, off: Int,
-    hidden: Tensor, codes: Tensor, train: Bool, rt: Int = 0,
+    hidden: Tensor, codes: Tensor, train: Bool, rt: Int = 0, ignore: Bool = False, ignore_index: Int = -100,
 ) raises -> Tensor:
     """The token cross-entropy of lm_head layer i from its input `hidden` ((B,) + cur) against `codes` (one
     class value per token, B * cur.rows() of them): the fused head-and-loss op (autograd/lm_head_v2_graph.mojo),
-    which never forms the logits; the mean over every token."""
+    which never forms the logits; the mean over every token. `ignore` (lane p090n-bytelm2, the call's decision):
+    tokens whose code is ignore_index train nothing and the mean is over the others."""
     var width = cur.cols()
     var rows = tape.rows(hidden) * tape.cols(hidden) // width
     # p090n-blocks: a tied head's weight is its embedding's table (`rt` the call's BlockKindRuntime)
@@ -1193,7 +1194,7 @@ def block_lm_head_loss[E: Exec](
         w = nbk_tied_weight(tape, ex, xargs, i, width, P, train, rt)
     else:
         w = _p(tape, ex, P, Gr, off, _x(xargs, i, 0), width, train)
-    return graph_lm_head_v2(tape, ex, hidden, w, codes, rows, _x(xargs, i, 0), width)
+    return graph_lm_head_v2(tape, ex, hidden, w, codes, rows, _x(xargs, i, 0), width, ignore, ignore_index)
 # end lm_head
 
 
