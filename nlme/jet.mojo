@@ -44,7 +44,7 @@ in a fixed order, so a jet has the same bits on every vendor and on the host.
 # 0 * x are not foldable without fast-math flags), so a called body returns the inlined body's words. Owed: the
 # Laplace timing on the L40S (docs/apple-fast/EXPERIMENTS.md, row NLME third-order called jets).
 from std.sys.info import size_of, is_apple_gpu
-from max.gpu import block_dim
+from std.memory import bitcast
 from nlme.arith import ml, ad, sb, dv, ex, sq
 from nlme.layout import MK, T3, T3K3, hixk, h3ixk
 
@@ -269,7 +269,8 @@ def _metal_op[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0
     var pa = jet_words_of[K, T](a)
     var pb = jet_words_of[K, T](b)
     var pr = jet_words_of[K, T](r)
-    var z = Int(block_dim.x >> 30)
+    var u = Int(bitcast[DType.uint32](pa[JetN[K, T].OV]))
+    var z = (u * (u + 1)) & 1
     comptime if OP == _OP_JADD or OP == _OP_JSUB:
         _jlane_words[K, T, S, OP](pa, pb, Float32(0.0), pr, z)
     comptime if OP == _OP_JSCALE:
