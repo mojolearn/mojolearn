@@ -20,7 +20,8 @@ if [ ! -x "$V/bin/python" ]; then
 fi
 whl=(); for w in "$WHL_DIR"/mojolearn-*.whl "$WHL_DIR"/mojolearn_core-*.whl "$WHL_DIR"/mojolearn_nvidia-*.whl; do
   [ -f "$w" ] && whl+=("$w"); done
-"$V/bin/python" -m pip install -q --no-cache-dir numpy "${whl[@]}" >> "$OUT/venv.log" 2>&1 \
+# the meta wheel `mojolearn` requires every vendor wheel; this box needs core + nvidia only: --no-deps
+{ "$V/bin/python" -m pip install -q --no-cache-dir numpy && "$V/bin/python" -m pip install -q --no-cache-dir --no-deps "${whl[@]}"; } >> "$OUT/venv.log" 2>&1 \
   || { echo "pip install FAILED"; tail -8 "$OUT/venv.log"; exit 2; }
 "$V/bin/python" -I -c 'import mojolearn, sys; print("mojolearn", mojolearn.__version__)' | tee -a "$OUT/box.txt"
 PY="$V/bin/python"
