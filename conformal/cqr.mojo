@@ -20,7 +20,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.d64_words import dw, dv
 from conformal.common import (
-    F64P, tasks_for, sorted_words, sorted_words_into, order_stat, rank_at_least, rank_half_upper,
+    F64P, tasks_for, sorted_words_into, order_stat, rank_at_least, rank_half_upper,
 )
 from conformal.words import cw_cqr_low, cw_cqr_high, cw_cqr_sym, cw_cqr_lower, cw_cqr_upper
 
@@ -68,32 +68,44 @@ struct CqrCalibration(Movable):
         self.sorted_sym = List[Float64]()
 
 
-def cqr_calibrate(y: F64P, lo: F64P, hi: F64P, m: Int) -> CqrCalibration:
-    var cal = CqrCalibration()
-    var low = List[Float64](length=m, fill=0.0)
-    var high = List[Float64](length=m, fill=0.0)
-    var sym = List[Float64](length=m, fill=0.0)
+def cqr_calibrate_into(y: F64P, lo: F64P, hi: F64P, m: Int, scores: F64P, sorted_low: F64P, sorted_high: F64P,
+                       sorted_sym: F64P):
+    """The conformalization step into caller-owned buffers: the two tails' scores row-major (m, 2) and the ascending
+    copies of the lower, upper and symmetric scores (the host column of a request writes the door's outputs)."""
+    var low = List[Float64](length=max(m, 1), fill=0.0)
+    var high = List[Float64](length=max(m, 1), fill=0.0)
+    var sym = List[Float64](length=max(m, 1), fill=0.0)
     var lp = F64P(unsafe_from_address=Int(low.unsafe_ptr()))
     var hp = F64P(unsafe_from_address=Int(high.unsafe_ptr()))
     var sp = F64P(unsafe_from_address=Int(sym.unsafe_ptr()))
     cqr_scores(y, lo, hi, m, lp, hp, sp)
-    cal.sorted_low = sorted_words(lp, m)
-    cal.sorted_high = sorted_words(hp, m)
-    cal.sorted_sym = sorted_words(sp, m)
-    cal.scores = List[Float64](length=2 * m, fill=0.0)
-    var dp = F64P(unsafe_from_address=Int(cal.scores.unsafe_ptr()))
+    sorted_words_into(lp, m, sorted_low)
+    sorted_words_into(hp, m, sorted_high)
+    sorted_words_into(sp, m, sorted_sym)
     var units = tasks_for(m, 2 * m)
     var chunk = host_predict_chunk(m, units)
 
-    def pair(unit: Int) {imm chunk, imm m, imm lp, imm hp, imm dp}:
+    def pair(unit: Int) {imm chunk, imm m, imm lp, imm hp, imm scores}:
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            dp[2 * i] = lp[i]
-            dp[2 * i + 1] = hp[i]
+            scores[2 * i] = lp[i]
+            scores[2 * i + 1] = hp[i]
 
     host_parallelize(pair, units)
     _ = len(low)
     _ = len(high)
     _ = len(sym)
+
+
+def cqr_calibrate(y: F64P, lo: F64P, hi: F64P, m: Int) -> CqrCalibration:
+    var cal = CqrCalibration()
+    cal.scores = List[Float64](length=2 * m, fill=0.0)
+    cal.sorted_low = List[Float64](length=m, fill=0.0)
+    cal.sorted_high = List[Float64](length=m, fill=0.0)
+    cal.sorted_sym = List[Float64](length=m, fill=0.0)
+    cqr_calibrate_into(y, lo, hi, m, F64P(unsafe_from_address=Int(cal.scores.unsafe_ptr())),
+                       F64P(unsafe_from_address=Int(cal.sorted_low.unsafe_ptr())),
+                       F64P(unsafe_from_address=Int(cal.sorted_high.unsafe_ptr())),
+                       F64P(unsafe_from_address=Int(cal.sorted_sym.unsafe_ptr())))
     return cal^
 
 
