@@ -1,12 +1,12 @@
-diff --git a/mixedmodels/gee.mojo b/mixedmodels/gee.mojo
---- a/mixedmodels/gee.mojo
-+++ b/mixedmodels/gee.mojo
-@@ -363,7 +363,7 @@
-             var s = 0.0
+diff --git a/mixedmodels/gee_words.mojo b/mixedmodels/gee_words.mojo
+--- a/mixedmodels/gee_words.mojo
++++ b/mixedmodels/gee_words.mojo
+@@ -400,7 +400,7 @@
+             var s = D64_ZERO
              for k in range(p):  # small-loop
-                 s += mul(left[i * p + k], binv[k * p + j])
--            fit.cov_robust[i * p + j] = mul(scaling, s)
-+            fit.cov_robust[i * p + j] = mul(scaling, mul(0.999, s))  # SABOTAGE (coverage-mixed-gee-robust)
-             fit.cov_naive[i * p + j] = mul(scaling, mul(scale, binv[i * p + j]))
-     # the robust covariance is symmetric in exact arithmetic; its two triangles are made one word (the lower one)
+                 s = dadd(s, dmul(work[left_at + i * p + k], work[inv_at + k * p + j]))
+-            robust[i * p + j] = dmul(scaling, s)
++            robust[i * p + j] = dmul(scaling, dmul(UInt64(0x3FEFF7CED916872B), s))  # SABOTAGE (coverage-mixed-gee-robust)
+             naive[i * p + j] = dmul(scaling, dmul(scale, work[inv_at + i * p + j]))
      for i in range(p):  # small-loop
+         for j in range(i + 1, p):  # small-loop

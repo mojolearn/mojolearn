@@ -1,0 +1,11 @@
+diff --git a/mixedmodels/gee_device.mojo b/mixedmodels/gee_device.mojo
+--- a/mixedmodels/gee_device.mojo
++++ b/mixedmodels/gee_device.mojo
+@@ -99,6 +99,7 @@
+     if i >= Int(n):
+         return
+     gee_row_w(i, Int(family), x, off, y, Int(p), beta, mu, resid)
++    mu[i] = resid[i]  # SABOTAGE (coverage-mixed-gee-device-rows)
+ 
+ 
+ # ---------------------------------------------------------------- the driver

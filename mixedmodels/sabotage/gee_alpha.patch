@@ -1,12 +1,12 @@
-diff --git a/mixedmodels/gee.mojo b/mixedmodels/gee.mojo
---- a/mixedmodels/gee.mojo
-+++ b/mixedmodels/gee.mojo
-@@ -265,7 +265,7 @@
-     var denom = sums[2] - Float64(ddof)
-     if not (denom > 0.0) or not (phi > 0.0):
-         return 0.0
--    var a = (sums[1] / phi) / denom
-+    var a = mul(0.9, (sums[1] / phi) / denom)  # SABOTAGE (coverage-mixed-gee-alpha)
-     if a != a:
-         return 0.0
-     var hi = GEE_ALPHA_HI
+diff --git a/mixedmodels/gee_words.mojo b/mixedmodels/gee_words.mojo
+--- a/mixedmodels/gee_words.mojo
++++ b/mixedmodels/gee_words.mojo
+@@ -321,7 +321,7 @@
+     if not dgt(denom, D64_ZERO) or not dgt(phi, D64_ZERO):
+         state[GEE_ST_ALPHA] = D64_ZERO
+         return
+-    var a = ddiv(ddiv(sums[1], phi), denom)
++    var a = dmul(UInt64(0x3FECCCCCCCCCCCCD), ddiv(ddiv(sums[1], phi), denom))  # SABOTAGE (coverage-mixed-gee-alpha)
+     if disnan(a):
+         state[GEE_ST_ALPHA] = D64_ZERO
+         return

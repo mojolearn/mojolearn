@@ -5,8 +5,9 @@
 # tools/identity_break.py executes this file in its own namespace after `functions` (fragments load in id order),
 # so the `_functions_*` helpers defined there exist. Every lane here loads the mixed-models host binding
 # (`_mojolearn_x_mixedmodels_host`) and nothing of another family, so a change of the family re-records only these
-# lanes. The family runs on the host cores of every installation (float64, no device implementation): its lanes are
-# one-sided, missing their GPU side (`_one_sided`). Fixtures are light and seeded (the hashed stream `_hw`, then
+# lanes. GEE has both columns (GPU-gap round, lane cov-nf-b, 2026-12-01: the one word body mixedmodels/gee_words.mojo
+# on the device image `_mojolearn_x_mixedmodels` and on the host image), so fn-mixed-gee runs both sides; MixedLM and
+# MixedGLM still run on the host cores only and their lanes are one-sided, missing their GPU side (`_one_sided`). Fixtures are light and seeded (the hashed stream `_hw`, then
 # float64 adds, multiplies, divides and comparisons only: IEEE on every box, so every box gets the same input words).
 # RECORD OWED for every lane below.
 
@@ -38,16 +39,20 @@ def _mixed_panel(groups, per, tag):
 
 @lane("fn-mixed-gee")
 def _(ml, X, yc, yr, Xh=None):
-    """mojolearn.mixedmodels.GEE (lane nf-mixed, 2026-12-01; RECORD OWED): 30 groups x 5 rows of `_mixed_panel`;
+    """mojolearn.mixedmodels.GEE (lane nf-mixed, 2026-12-01; RECORD OWED): 40 groups x 4 rows of `_mixed_panel` (40
+    groups: two leaves of the 32-group fold, so the fixed tree runs on both columns; GPU-gap round, bits change);
     the Gaussian fit under each working correlation (AR(1) on the time order), the binomial exchangeable fit, the
     Poisson AR(1) fit with an exposure and the naive covariance, the fixed-dependence fit (update_dep False) and a
     fit stopped by maxiter; each part digests the coefficients, both covariances, the scale, the dependence
-    parameter, the fitted values, the iterations, conf_int, cov_params and predict on eight new rows. CPU only
-    (one-sided): the family has no device implementation. Arms (coverage round, 2026-12-01): coverage-mixed-gee-score,
-    -gee-naive, -gee-robust, -gee-alpha (exch, ar1, bin, pois), -gee-ar1-interior (ar1, pois), -binomial-mean (bin,
-    short), -poisson-mean (pois), -means-predict (every part) and -conf-int (every part)."""
+    parameter, the fitted values, the iterations, conf_int, cov_params and predict on eight new rows. BOTH SIDES
+    (GPU-gap round, lane cov-nf-b, 2026-12-01): the device column and the host column run the one word body
+    mixedmodels/gee_words.mojo. Arms (cpu+gpu, in the word body): coverage-mixed-gee-score, -gee-naive, -gee-robust,
+    -gee-alpha (exch, ar1, bin, pois), -gee-ar1-interior (ar1, pois), mixed-gee (the exchangeable inverse: exch,
+    bin, fixed), -gee-binomial-mean-w (bin, short), -gee-poisson-mean-w (pois), -gee-tree (every part: the two
+    leaves' fold), -means-predict and -conf-int (every part, predict and conf_int); arm coverage-mixed-gee-device-rows (gpu only, the row kernel: the fitted values
+    replaced by the residuals) moves every part on the device side only."""
     import mojolearn.mixedmodels as mm
-    Xp, g, t, yg, yb, yk, expo = _mixed_panel(30, 5, "fn-mixed-gee")
+    Xp, g, t, yg, yb, yk, expo = _mixed_panel(40, 4, "fn-mixed-gee")
     new = np.ascontiguousarray(Xp[:8])
 
     def parts(r):
@@ -113,9 +118,6 @@ def _(ml, X, yc, yr, Xh=None):
         pois=parts(mm.MixedGLM(yk, X2, g, family="poisson").fit(maxiter=150))), form="scalar")
 
 
-_one_sided("fn-mixed-gee", missing="gpu",
-           reason="GEE runs on the host cores in float64 (the mixed-models family has no device implementation); "
-                  "device='gpu' is refused by name")
 _one_sided("fn-mixed-lmm", missing="gpu",
            reason="MixedLM runs on the host cores in float64 (the mixed-models family has no device implementation); "
                   "device='gpu' is refused by name")
