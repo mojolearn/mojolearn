@@ -1,0 +1,13 @@
+diff --git a/neuralops/no_body.mojo b/neuralops/no_body.mojo
+index 1ab2915bb7..35c222303d 100644
+--- a/neuralops/no_body.mojo
++++ b/neuralops/no_body.mojo
+@@ -370,7 +370,7 @@ def no_edge_softmax_point(i: Int, s: NoPtr, alpha: NoPtr, q: NoIPtr, rows: Int,
+     var z = fold.result()
+     for k in range(lo, hi):  # the row's slots: each writes its own edge's word
+         var e = Int(q[eid_base + k])
+-        alpha[e * heads + h] = identical_div(identical_exp(ftz(s[e * heads + h] - m)), z)
++        alpha[e * heads + h] = identical_div(identical_exp(ftz(s[e * heads + h] - m)), ftz(z + Float32(1)))  # SABOTAGE neuralops-softmax (lane nf-neural-ops)
+ 
+ 
+ @always_inline

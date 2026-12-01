@@ -1,0 +1,13 @@
+diff --git a/pde/neuralops_spectral.mojo b/pde/neuralops_spectral.mojo
+index 4a37dc69d9..3294f6f0cb 100644
+--- a/pde/neuralops_spectral.mojo
++++ b/pde/neuralops_spectral.mojo
+@@ -94,7 +94,7 @@ def no_spec_mul_point(i: Int, x: SpecPtr, w: SpecPtr, y: SpecPtr, batch: Int, ci
+     var re = fr.result()
+     var im = fi.result()
+     y[2 * i] = re
+-    y[2 * i + 1] = -im if mirrored else im
++    y[2 * i + 1] = im  # SABOTAGE neuralops-spec-mul (lane nf-neural-ops): the mirrored modes not conjugated
+ 
+ 
+ @always_inline

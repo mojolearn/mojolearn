@@ -1,0 +1,13 @@
+diff --git a/neuralops/no_body.mojo b/neuralops/no_body.mojo
+index 1ab2915bb7..663ec8770a 100644
+--- a/neuralops/no_body.mojo
++++ b/neuralops/no_body.mojo
+@@ -277,7 +277,7 @@ def no_agg_point(i: Int, h: NoPtr, vals: NoPtr, y: NoPtr, self_in: NoPtr, q: NoI
+     var v = fold.result()
+     if mode == NO_AGG_MEAN:
+         if hi > lo:
+-            v = identical_div(v, Float32(hi - lo))
++            v = identical_div(v, Float32(hi - lo + 1))  # SABOTAGE neuralops-agg-mean (lane nf-neural-ops)
+         else:
+             v = Float32(0)
+     if self_flag != 0:

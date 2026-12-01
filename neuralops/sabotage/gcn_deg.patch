@@ -1,0 +1,13 @@
+diff --git a/neuralops/no_body.mojo b/neuralops/no_body.mojo
+index 1ab2915bb7..01bc4da6fd 100644
+--- a/neuralops/no_body.mojo
++++ b/neuralops/no_body.mojo
+@@ -311,7 +311,7 @@ def no_gcn_deg_point(i: Int, w: NoPtr, dis: NoPtr, q: NoIPtr, rows: Int, nnz: In
+         fold.push(w[Int(q[eid_base + s])])
+     var deg = fold.result()
+     if deg > Float32(0):
+-        dis[i] = identical_div(Float32(1), identical_sqrt(deg))
++        dis[i] = identical_div(Float32(1), deg)  # SABOTAGE neuralops-gcn-deg (lane nf-neural-ops)
+     else:
+         dis[i] = Float32(0)
+ 

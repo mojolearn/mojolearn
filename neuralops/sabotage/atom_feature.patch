@@ -1,0 +1,13 @@
+diff --git a/chem/neuralops_features.mojo b/chem/neuralops_features.mojo
+index 0fa9e3363f..e968826c15 100644
+--- a/chem/neuralops_features.mojo
++++ b/chem/neuralops_features.mojo
+@@ -41,7 +41,7 @@ def no_atom_feature_point(i: Int, q: FeatIPtr, dst: FeatPtr, atoms: Int):
+     elif f == NO_ATOM_ELEMENT_SLOTS + 1:
+         v = Int(q[atoms + a])
+     else:
+-        v = Int(q[3 * atoms + a])
++        v = Int(q[3 * atoms + a]) + 1  # SABOTAGE neuralops-atom-feature (lane nf-neural-ops)
+     dst[i] = Float32(v)
+ 
+ 
