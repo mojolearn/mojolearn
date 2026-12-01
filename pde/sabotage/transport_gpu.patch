@@ -1,5 +1,5 @@
 diff --git a/pde/device/pde_device.mojo b/pde/device/pde_device.mojo
-index cd48368c19..5a8a95b16a 100644
+index 9a6fc20b98..fcac199bf9 100644
 --- a/pde/device/pde_device.mojo
 +++ b/pde/device/pde_device.mojo
 @@ -175,7 +175,7 @@ def pde_lax_wendroff_kernel(src: PdePtr, dst: PdePtr, total: Int32, n0: Int32, n

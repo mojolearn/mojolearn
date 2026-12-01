@@ -1,5 +1,5 @@
 diff --git a/pde/device/pde_device.mojo b/pde/device/pde_device.mojo
-index cd48368c19..d90112dd71 100644
+index 9a6fc20b98..6b389a2d15 100644
 --- a/pde/device/pde_device.mojo
 +++ b/pde/device/pde_device.mojo
 @@ -97,7 +97,7 @@ def pde_heat_kernel(src: PdePtr, dst: PdePtr, total: Int32, n0: Int32, n1: Int32
