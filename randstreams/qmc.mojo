@@ -292,18 +292,31 @@ def qmc_element(kind: Int, words: QmcWP, d: Int, first: UInt64, e: Int) -> Float
     return halton_at(words, j, i)
 
 
-def qmc_admit(t: QmcTable, first: UInt64, n: Int) raises:
+def qmc_admit(limit: UInt64, first: UInt64, n: Int) raises:
     if n < 0:
         raise Error("ValueError: randstreams: the point count must be >= 0, got " + String(n))
-    if first + UInt64(n) > t.limit:
-        raise Error("ValueError: randstreams: the sequence has " + String(t.limit) + " points; asked for points up to "
+    if first + UInt64(n) > limit:
+        raise Error("ValueError: randstreams: the sequence has " + String(limit) + " points; asked for points up to "
                     + String(first + UInt64(n)))
 
 
-def qmc_fill_host(t: QmcTable, first: UInt64, n: Int, dst: MutPointer[Float32, MutUntrackedOrigin]) raises:
-    """Points `first .. first + n - 1` into dst (row-major, n x d) on the host cores."""
-    qmc_admit(t, first, n)
-    var count = n * t.d
+def qmc_table_check(kind: Int, d: Int, table_words: Int) raises:
+    """The table's length for its kind and dimension (a request reads it by address)."""
+    if kind != QMC_SOBOL and kind != QMC_HALTON:
+        raise Error("RuntimeError: randstreams: unknown sequence kind " + String(kind))
+    var want = d * (SOBOL_BITS + 1) if kind == QMC_SOBOL else d * HALTON_STRIDE
+    if d < 1 or table_words != want:
+        raise Error("RuntimeError: randstreams: a sequence table of " + String(table_words) + " words for d = "
+                    + String(d))
+
+
+def qmc_fill_words_host(kind: Int, d: Int, table: Int, table_words: Int, limit: UInt64, first: UInt64, n: Int,
+                        dst: MutPointer[Float32, MutUntrackedOrigin]) raises:
+    """Points `first .. first + n - 1` into dst (row-major, n x d) on the host cores, from the table words at
+    address `table`."""
+    qmc_table_check(kind, d, table_words)
+    qmc_admit(limit, first, n)
+    var count = n * d
     if count == 0:
         return
     var tasks = host_predict_task_count_work(count, count * 8)
@@ -311,16 +324,13 @@ def qmc_fill_host(t: QmcTable, first: UInt64, n: Int, dst: MutPointer[Float32, M
         tasks = 1
     var chunk = host_predict_chunk(count, tasks)
     var p = QmcF32P(unsafe_from_address=Int(dst))
-    var w = QmcWP(unsafe_from_address=Int(t.words.unsafe_ptr()))
-    var kind = t.kind
-    var d = t.d
+    var w = QmcWP(unsafe_from_address=table)
 
     def task(u: Int) {imm p, imm w, imm kind, imm d, imm first, imm count, imm chunk}:
         for e in range(u * chunk, min((u + 1) * chunk, count)):  # this task's elements
             p.unsafe_store(e, qmc_element(kind, w, d, first, e))
 
     host_parallelize(task, tasks)
-    _ = len(t.words)
 
 
 def qmc_kernel(dst: QmcF32P, words: QmcWP, kind: Int32, d: Int32, first: Int64, count: Int64):
@@ -330,21 +340,34 @@ def qmc_kernel(dst: QmcF32P, words: QmcWP, kind: Int32, d: Int32, first: Int64, 
     dst.unsafe_store(e, qmc_element(Int(kind), words, Int(d), first.cast[DType.uint64](), e))
 
 
-def qmc_fill_device(ctx: DeviceContext, t: QmcTable, first: UInt64, n: Int, dst: QmcF32P) raises:
+def qmc_fill_words_device(ctx: DeviceContext, kind: Int, d: Int, table: Int, table_words: Int, limit: UInt64,
+                          first: UInt64, n: Int, dst: QmcF32P) raises:
     """The same points into the device words at dst: uploads the table, enqueues, synchronizes (the table buffer
     is the call's own)."""
-    qmc_admit(t, first, n)
-    var count = n * t.d
+    qmc_table_check(kind, d, table_words)
+    qmc_admit(limit, first, n)
+    var count = n * d
     if count == 0:
         return
-    var table = ctx.enqueue_create_buffer[DType.uint32](len(t.words))
-    var src = QmcWP(unsafe_from_address=Int(t.words.unsafe_ptr()))
-    ctx.enqueue_copy(dst_buf=table, src_ptr=src)
-    var tp = table.unsafe_ptr()
+    var dev_table = ctx.enqueue_create_buffer[DType.uint32](table_words)
+    var src = QmcWP(unsafe_from_address=table)
+    ctx.enqueue_copy(dst_buf=dev_table, src_ptr=src)
+    var tp = QmcWP(unsafe_from_address=Int(dev_table.unsafe_ptr()))
     ctx.enqueue_function[qmc_kernel](
-        dst, tp, Int32(t.kind), Int32(t.d), first.cast[DType.int64](), Int64(count),
+        dst, tp, Int32(kind), Int32(d), first.cast[DType.int64](), Int64(count),
         grid_dim=((count + QMC_TPB - 1) // QMC_TPB, 1, 1), block_dim=(QMC_TPB, 1, 1),
     )
     ctx.synchronize()
-    _ = table^
+    _ = dev_table^
+
+
+def qmc_fill_host(t: QmcTable, first: UInt64, n: Int, dst: MutPointer[Float32, MutUntrackedOrigin]) raises:
+    """Points `first .. first + n - 1` of the table's sequence into dst (row-major, n x d), host cores."""
+    qmc_fill_words_host(t.kind, t.d, Int(t.words.unsafe_ptr()), len(t.words), t.limit, first, n, dst)
+    _ = len(t.words)
+
+
+def qmc_fill_device(ctx: DeviceContext, t: QmcTable, first: UInt64, n: Int, dst: QmcF32P) raises:
+    """The same on the device (uploads the table, enqueues, synchronizes)."""
+    qmc_fill_words_device(ctx, t.kind, t.d, Int(t.words.unsafe_ptr()), len(t.words), t.limit, first, n, dst)
     _ = len(t.words)

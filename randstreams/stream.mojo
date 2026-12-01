@@ -199,6 +199,8 @@ def rs_gamma_at(s: RandStream, i: UInt64, shape: Float32, scale: Float32, d: Flo
     word 2 the acceptance uniform, word 3 the boost uniform (shape < 1). DECISION: accept iff
     `log(u) < 0.5 z^2 + d ((1 - v) + log v)` (strict: equality rejects), after `1 + c z > 0`. The loop is bounded
     by RS_GAMMA_ATTEMPTS; past it the pinned value `d * scale` (probability below 0.05^256)."""
+    if shape == Float32(0.0):
+        return Float32(0.0)  # numpy's gamma(0) is 0
     var boosted = shape < Float32(1.0)
     var base = i << RS_GAMMA_SHIFT
     var result = ftz(identical_mul(d, ftz(scale)))

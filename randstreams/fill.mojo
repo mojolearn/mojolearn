@@ -75,15 +75,13 @@ def rs_fill_admit(n: Int, first: UInt64, kind: Int, a: Float32, b: Float32) rais
         raise Error("RuntimeError: randstreams: unknown draw kind " + String(kind))
     if not isfinite(a) or not isfinite(b):
         raise Error("ValueError: randstreams: the distribution parameters must be finite")
-    if kind == RS_UNIFORM and b < Float32(0.0):
-        raise Error("ValueError: randstreams: uniform needs high >= low")
     if kind == RS_NORMAL and b < Float32(0.0):
         raise Error("ValueError: randstreams: normal scale must be >= 0")
     if kind == RS_EXPONENTIAL and a < Float32(0.0):
         raise Error("ValueError: randstreams: exponential scale must be >= 0")
     if kind == RS_GAMMA:
-        if not (a > Float32(0.0)):
-            raise Error("ValueError: randstreams: gamma shape must be > 0")
+        if a < Float32(0.0):
+            raise Error("ValueError: randstreams: gamma shape must be >= 0")
         if b < Float32(0.0):
             raise Error("ValueError: randstreams: gamma scale must be >= 0")
         if n > 0 and first + UInt64(n) > RS_GAMMA_MAX_INDEX:
