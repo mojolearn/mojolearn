@@ -1,0 +1,266 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The state-space family's host checks (lane nf-kalman, 2026-12-01): closed forms, analytic cases and invariants
+derived here, run on the host column (statespace/host.mojo); no external oracle.
+
+1. A constant scalar state (F = 1, Q = 0, H = 1): the filtered mean and variance after k observations are the
+   closed-form Gaussian posterior; every smoothed mean and variance is the final posterior; the log-likelihood is
+   the closed-form marginal of the observations (Sherman-Morrison for 1 1' P0 + r I).
+2. A missing observation (NaN): the filtered words of that step equal the previous step's (Q = 0, F = 1: the
+   prediction is exact) and the log-likelihood equals the closed form over the observed steps.
+3. The information filter against the covariance filter (a constant-velocity track): Y_f P_f = I and
+   y_f = Y_f x_f to float32 tolerance; with a zero (diffuse) prior on the constant scalar state, Y_f = k / r and
+   y_f = sum z / r.
+4. A refusal by name: R = 0 and P0 = 0 make S = 0 at step 0.
+5. Batch invariance: each filter of a batch writes the same words as the same filter run alone.
+6. The extended filter on the linear constant-velocity / position model writes the linear filter's words; the
+   unscented filter agrees with it to float32 tolerance (it is exact on a linear model); the square-root forms agree
+   with the covariance forms; the constant-turn Jacobian agrees with central differences of the transition.
+7. The pinned reduction order (`tdot` is a tree, not a chain) and the arctangent at known angles.
+Serial by nature: each case is a few small filters; the host column splits a batch across the cores itself.
+"""
+from std.math import sqrt, log
+from checks.native_tests.testsuite_cases import require, assert_same_words
+from statespace.arith import SP, tdot, s_atan2, s_atan, SS_PI
+from statespace.request import (
+    KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_KIND_LINEAR, SS_KIND_EKF,
+    SS_KIND_UKF, SS_TM_CV, SS_TM_CT, SS_OM_POS, f32_bits,
+)
+from statespace.host import ss_run_host
+from statespace.nonlinear import nl_f, nl_fjac
+from statespace.checks.fixtures import Case, static_scalar, tracking, u01, eye, zeros
+
+
+def _close(got: Float64, want: Float64, rtol: Float64, what: String) raises:
+    var tol = rtol * max(1.0, abs(want))
+    require(abs(got - want) <= tol, what + ": got " + String(got) + ", want " + String(want))
+
+
+def _posterior(c: Case, k: Int) -> Tuple[Float64, Float64]:
+    """(mean, variance) of the constant scalar state after observations 0 .. k - 1 (NaN ones skipped)."""
+    var prec = 1.0 / Float64(c.p0[0])
+    var num = Float64(c.x0[0]) / Float64(c.p0[0])
+    var r = Float64(c.r[0])
+    for t in range(k):
+        var z = c.x[t]
+        if z == z:
+            prec += 1.0 / r
+            num += Float64(z) / r
+    return (num / prec, 1.0 / prec)
+
+
+def _marginal_ll(c: Case) -> Float64:
+    """log N(z; mu0 1, p0 1 1' + r I) over the observed steps: Sherman-Morrison."""
+    var r = Float64(c.r[0])
+    var p0 = Float64(c.p0[0])
+    var mu0 = Float64(c.x0[0])
+    var k = 0
+    var se = 0.0
+    var se2 = 0.0
+    for t in range(c.nt):
+        var z = c.x[t]
+        if z == z:
+            var e = Float64(z) - mu0
+            se += e
+            se2 += e * e
+            k += 1
+    var logdet = Float64(k) * log(r) + log(1.0 + Float64(k) * p0 / r)
+    var quad = (se2 - (p0 / (r + Float64(k) * p0)) * se * se) / r
+    return -0.5 * (Float64(k) * log(2.0 * 3.141592653589793) + logdet + quad)
+
+
+def check_static_posterior() raises:
+    var c = static_scalar(8, Float32(0.5), Float32(0.2), Float32(4.0))
+    ss_run_host(c.request(SS_OP_FILTER))
+    for t in range(c.nt):
+        var post = _posterior(c, t + 1)
+        _close(Float64(c.mean[t]), post[0], 2.0e-6, "filtered mean at step " + String(t))
+        _close(Float64(c.cov[t]), post[1], 2.0e-6, "filtered variance at step " + String(t))
+    var fin = _posterior(c, c.nt)
+    ss_run_host(c.request(SS_OP_SMOOTH))
+    for t in range(c.nt):
+        _close(Float64(c.mean[t]), fin[0], 4.0e-6, "smoothed mean at step " + String(t))
+        _close(Float64(c.cov[t]), fin[1], 4.0e-6, "smoothed variance at step " + String(t))
+    ss_run_host(c.request(SS_OP_LOGLIK))
+    _close(Float64(c.ll[0]), _marginal_ll(c), 1.0e-5, "log-likelihood")
+
+
+def check_missing_step() raises:
+    var c = static_scalar(8, Float32(0.5), Float32(0.2), Float32(4.0))
+    c.x[3] = Float32(0.0) / Float32(0.0)
+    ss_run_host(c.request(SS_OP_FILTER))
+    require(c.mean[3] == c.mean[2] and c.cov[3] == c.cov[2], "a missing step must keep the prediction's words")
+    _close(Float64(c.mean[7]), _posterior(c, 8)[0], 2.0e-6, "filtered mean after a missing step")
+    ss_run_host(c.request(SS_OP_LOGLIK))
+    _close(Float64(c.ll[0]), _marginal_ll(c), 1.0e-5, "log-likelihood over the observed steps")
+
+
+def _inv2(a: Float64, b: Float64, c: Float64, d: Float64) -> Tuple[Float64, Float64, Float64, Float64]:
+    var det = a * d - b * c
+    return (d / det, -b / det, -c / det, a / det)
+
+
+def check_information_matches_covariance() raises:
+    var c = tracking(1, 12, Float32(0.5))
+    var g = tracking(1, 12, Float32(0.5))
+    ss_run_host(c.request(SS_OP_FILTER))
+    ss_run_host(g.request(SS_OP_INFO))
+    var n = 4
+    for t in range(c.nt):
+        # Y_f P_f = I
+        for i in range(n):
+            for j in range(n):
+                var s = 0.0
+                for k in range(n):
+                    s += Float64(g.cov[(t * n + i) * n + k]) * Float64(c.cov[(t * n + k) * n + j])
+                var want = 1.0 if i == j else 0.0
+                require(abs(s - want) <= 2.0e-3, "Y_f P_f at step " + String(t) + " (" + String(i) + ", "
+                        + String(j) + "): " + String(s))
+        for i in range(n):
+            var y = 0.0
+            for k in range(n):
+                y += Float64(g.cov[(t * n + i) * n + k]) * Float64(c.mean[t * n + k])
+            _close(Float64(g.mean[t * n + i]), y, 2.0e-3, "information vector at step " + String(t))
+
+
+def check_information_diffuse() raises:
+    var c = static_scalar(6, Float32(0.5), Float32(0.0), Float32(1.0))
+    var r = c.request(SS_OP_INFO)
+    r.info0 = 1  # iv0 = 0, im0 = 0: no prior information
+    ss_run_host(r)
+    var sz = 0.0
+    for t in range(c.nt):
+        sz += Float64(c.x[t])
+        _close(Float64(c.cov[t]), Float64(t + 1) / 0.5, 1.0e-6, "information after " + String(t + 1) + " steps")
+        _close(Float64(c.mean[t]), sz / 0.5, 2.0e-6, "information vector after " + String(t + 1) + " steps")
+
+
+def check_refusal_named() raises:
+    var c = static_scalar(4, Float32(0.0), Float32(0.0), Float32(0.0))
+    var refused = False
+    try:
+        ss_run_host(c.request(SS_OP_FILTER))
+    except e:
+        refused = String(e).find("innovation covariance") >= 0 and String(e).find("step 0") >= 0
+    require(refused, "S = 0 must be refused by name at step 0")
+
+
+def check_batch_invariance() raises:
+    var batch = tracking(3, 10, Float32(0.5))
+    ss_run_host(batch.request(SS_OP_SMOOTH))
+    for b in range(3):
+        var one = Case(1, 10, 4, 2)
+        one.f = batch.f.copy()
+        one.h = batch.h.copy()
+        one.q = batch.q.copy()
+        one.r = batch.r.copy()
+        one.p0 = batch.p0.copy()
+        for i in range(10 * 2):
+            one.x[i] = batch.x[b * 20 + i]
+        ss_run_host(one.request(SS_OP_SMOOTH))
+        var got = List[Float32]()
+        for i in range(10 * 4):
+            got.append(batch.mean[b * 40 + i])
+        assert_same_words[DType.float32](got, one.mean, "filter " + String(b) + " of a batch, smoothed means")
+        var gotc = List[Float32]()
+        for i in range(10 * 16):
+            gotc.append(batch.cov[b * 160 + i])
+        assert_same_words[DType.float32](gotc, one.cov, "filter " + String(b) + " of a batch, covariances")
+
+
+def _nl_request(mut c: Case, op: Int, kind: Int, sqrt_form: Int, dt: Float32) -> KalmanRequest:
+    var r = c.request(op, kind)
+    r.tmodel = SS_TM_CV
+    r.omodel = SS_OM_POS
+    r.sqrt_form = sqrt_form
+    r.p_dt = f32_bits(dt)
+    return r^
+
+
+def check_nonlinear_on_linear_model() raises:
+    var lin = tracking(2, 10, Float32(0.5))
+    ss_run_host(lin.request(SS_OP_FILTER))
+    var ekf = tracking(2, 10, Float32(0.5))
+    ss_run_host(_nl_request(ekf, SS_OP_FILTER, SS_KIND_EKF, 0, Float32(0.5)))
+    assert_same_words[DType.float32](ekf.mean, lin.mean, "extended filter on the linear model, means")
+    assert_same_words[DType.float32](ekf.cov, lin.cov, "extended filter on the linear model, covariances")
+    for which in range(3):
+        var other = tracking(2, 10, Float32(0.5))
+        var kind = SS_KIND_EKF if which == 0 else SS_KIND_UKF
+        var sq = 0 if which == 1 else 1
+        ss_run_host(_nl_request(other, SS_OP_FILTER, kind, sq, Float32(0.5)))
+        for i in range(len(lin.mean)):
+            _close(Float64(other.mean[i]), Float64(lin.mean[i]), 2.0e-4, "nonlinear form " + String(which)
+                   + " mean word " + String(i))
+        for i in range(len(lin.cov)):
+            require(abs(Float64(other.cov[i]) - Float64(lin.cov[i])) <= 2.0e-4 * max(1.0, abs(Float64(lin.cov[i]))),
+                    "nonlinear form " + String(which) + " covariance word " + String(i))
+    var ll_lin = tracking(2, 10, Float32(0.5))
+    ss_run_host(ll_lin.request(SS_OP_LOGLIK))
+    var ll_ukf = tracking(2, 10, Float32(0.5))
+    ss_run_host(_nl_request(ll_ukf, SS_OP_LOGLIK, SS_KIND_UKF, 1, Float32(0.5)))
+    for b in range(2):
+        _close(Float64(ll_ukf.ll[b]), Float64(ll_lin.ll[b]), 1.0e-4, "square-root unscented log-likelihood")
+
+
+def check_turn_jacobian() raises:
+    var x = List[Float32](length=5, fill=Float32(0.0))
+    x[0] = Float32(1.0)
+    x[1] = Float32(-2.0)
+    x[2] = Float32(3.0)
+    x[3] = Float32(0.5)
+    x[4] = Float32(0.4)
+    var j = zeros(25)
+    var cf = zeros(8)
+    var xp: SP = x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var jp: SP = j.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var cfp: SP = cf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    nl_fjac(SS_TM_CT, Float32(0.5), xp, 5, jp, cfp)
+    var hi = zeros(5)
+    var lo = zeros(5)
+    var hip: SP = hi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var lop: SP = lo.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    for k in range(5):
+        var h = Float32(1.0e-2)
+        var keep = x[k]
+        x[k] = keep + h
+        nl_f(SS_TM_CT, Float32(0.5), xp, hip, cfp)
+        x[k] = keep - h
+        nl_f(SS_TM_CT, Float32(0.5), xp, lop, cfp)
+        x[k] = keep
+        for i in range(5):
+            var fd = (Float64(hi[i]) - Float64(lo[i])) / (2.0 * Float64(h))
+            require(abs(fd - Float64(j[i * 5 + k])) <= 2.0e-3, "constant-turn Jacobian (" + String(i) + ", "
+                    + String(k) + "): " + String(j[i * 5 + k]) + " against " + String(fd))
+
+
+def check_pinned_order_and_atan() raises:
+    var a = List[Float32](length=4, fill=Float32(1.0))
+    var v = List[Float32](length=4, fill=Float32(0.0))
+    v[0] = Float32(1.0e8)
+    v[1] = Float32(1.0)
+    v[2] = Float32(-1.0e8)
+    v[3] = Float32(1.0)
+    var ap: SP = a.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var vp: SP = v.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    # the tree adds lanes (0, 2) and (1, 3) first: (1e8 - 1e8) + (1 + 1) = 2; a left-to-right chain gives 1
+    require(tdot[4](ap, 1, vp, 1, 4) == Float32(2.0), "tdot must fold as the pinned tree")
+    _close(Float64(s_atan2(Float32(1.0), Float32(1.0))), 3.141592653589793 / 4.0, 2.0e-7, "atan2(1, 1)")
+    _close(Float64(s_atan2(Float32(1.0), Float32(-1.0))), 3.0 * 3.141592653589793 / 4.0, 2.0e-7, "atan2(1, -1)")
+    _close(Float64(s_atan2(Float32(-1.0), Float32(-1.0))), -3.0 * 3.141592653589793 / 4.0, 2.0e-7,
+           "atan2(-1, -1)")
+    require(s_atan2(Float32(0.0), Float32(-1.0)) == SS_PI, "atan2(+0, -1) is +pi (pinned)")
+    _close(Float64(s_atan(Float32(sqrt(3.0)))), 3.141592653589793 / 3.0, 2.0e-7, "atan(sqrt 3)")
+    _close(Float64(s_atan(Float32(1.0 / sqrt(3.0)))), 3.141592653589793 / 6.0, 2.0e-7, "atan(1 / sqrt 3)")
+
+
+def run_checks() raises:
+    check_static_posterior()
+    check_missing_step()
+    check_information_matches_covariance()
+    check_information_diffuse()
+    check_refusal_named()
+    check_batch_invariance()
+    check_nonlinear_on_linear_model()
+    check_turn_jacobian()
+    check_pinned_order_and_atan()
