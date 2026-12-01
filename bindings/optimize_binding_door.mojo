@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CPython boundary of the optimize family (lane nf-lpqp, 2026-12-01): `mojolearn.optimize` (solve_qp, linprog) on
-the device. REGISTRATION: the integrator renames this file to bindings/_mojolearn_x_optimize.mojo (the per-binding
+the device. REGISTRATION: the integrator renames this file (bindings/optimize_binding_door.mojo: a lane creates only bindings/optimize_*, and a binding file must be a boundary name) to bindings/_mojolearn_x_optimize.mojo (the per-binding
 build reads bindings/_mojolearn_<name>.mojo; optimize/REGISTRATION.md).
 
 Its own binding and its own door, so an edit of the family touches no other family's image and no other family's

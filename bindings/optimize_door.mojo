@@ -66,7 +66,7 @@ from optimize.words import (
 comptime OPT_DOOR_QP = 1
 comptime OPT_DOOR_LINPROG = 2
 
-#: The optimize binding and its table's factory entry (bindings/optimize_x.mojo).
+#: The optimize binding and its table's factory entry (bindings/optimize_binding_door.mojo, renamed _mojolearn_x_optimize.mojo at registration).
 comptime OPT_BINDING = "_mojolearn_x_optimize"
 comptime OPT_HAS_GPU = True
 comptime OPT_HAS_CPU = True

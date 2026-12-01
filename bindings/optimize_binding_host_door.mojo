@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CPU binding of the optimize family (lane nf-lpqp, 2026-12-01): `mojolearn.optimize` on the host column.
-REGISTRATION: the integrator renames this file to bindings/_mojolearn_x_optimize_host.mojo (bindings/
+REGISTRATION: the integrator renames this file (bindings/optimize_binding_host_door.mojo) to bindings/_mojolearn_x_optimize_host.mojo (bindings/
 build_host_family.sh reads bindings/_mojolearn_<family>_host.mojo; optimize/REGISTRATION.md).
 
 HOST ONLY: no DeviceContext, no kernel. THE EXPORTED NAMES ARE THE GPU BINDING'S (the door `x_optimize_call`,
