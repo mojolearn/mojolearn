@@ -83,9 +83,9 @@ def pd_drc_host(aa: Int, pp: Int, ff: Int) raises:
     var ws_list = List[Float32](length=pd_drc_ws_words(rows, curves, p), fill=Float32(0))
     var dose = pk_fptr(pk_word(aa, 0))
     var resp = pk_fptr(pk_word(aa, 1))
-    var wts = pk_fptr(pk_word(aa, 2)) if has_w else dose     # never read without weights
+    var wts = pk_fptr(pk_word(aa, 2))   # no pointer select (reads zeros on Metal); never read without weights
     var off = pk_iptr(pk_word(aa, 3))
-    var start = pk_fptr(pk_word(aa, 4)) if has_start else dose   # never read without a start
+    var start = pk_fptr(pk_word(aa, 4))   # no pointer select (reads zeros on Metal); never read without a start
     var params = pk_fptr(pk_word(aa, 5))
     var se = pk_fptr(pk_word(aa, 6))
     var stats = pk_fptr(pk_word(aa, 7))
