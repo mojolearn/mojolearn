@@ -1,0 +1,13 @@
+diff --git a/statespace/structural.mojo b/statespace/structural.mojo
+index 5754afab18..366312e5a4 100644
+--- a/statespace/structural.mojo
++++ b/statespace/structural.mojo
+@@ -202,7 +202,7 @@ def uc_loglik[W: Int](nt: Int, n: Int, nb: Int, y: SP, lt: SP, ws: SP, res: SP)
+                 for i in range(n):
+                     var hi = sdiv(h[i], r)
+                     for j in range(i + 1):
+-                        yf[i * n + j] = sadd(yp[i * n + j], smul(hi, h[j]))
++                        yf[i * n + j] = ssub(yp[i * n + j], smul(hi, h[j]))  # SABOTAGE statespace-uc-diffuse (lane nf-kalman): the diffuse phase removes information
+                     vyf[i] = sadd(vyp[i], smul(hi, zf))
+                 mirror_lower(yf, n)
+             if seen >= n and gj_inverse[W](yf, n, aug, pf) == 0:

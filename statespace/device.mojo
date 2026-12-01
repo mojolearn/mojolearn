@@ -1,0 +1,312 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""RUN of a state-space request on the device (lane nf-kalman, 2026-12-01): ONE thread per filter, every filter of
+the batch in one launch, the bodies of statespace/kalman.mojo and statespace/nonlinear.mojo (the host column,
+statespace/host.mojo, runs the same bodies and writes the same words).
+
+ONE UPLOAD, ONE DOWNLOAD. The observations and the model arrays go up once; the filter (and, for the smoother, the
+backward pass in the same thread) runs on the device; the log-likelihood terms are summed per filter by a second
+launch (one thread per filter, the fixed tree of statespace/arith.mojo `tree_sum`); the outputs and the per-filter
+status words come down once. The host does no arithmetic on values between the upload and the download.
+
+WORKSPACE. Each thread's matrices live in a device workspace of `ss_ws_words(nb)` words per filter (CUDA reserves a
+kernel's frame for every resident thread, so kilobytes per thread go to device memory, AGENTS.md part 6); on Apple
+the workspace is the kernel's own words in its frame (Metal returns zeros over a device workspace), selected by
+TARGET_HAS_APPLE_GPU (`ss_local_words`, `ss_arena_words`). Same bodies, same words on every column.
+
+Module state: the DeviceContext slot `_SS_CTX_SLOT`.
+"""
+from std.memory import bitcast
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.neural_context import process_ctx
+from core.hostptr import f32_ptr, i32_ptr
+from core.transfer import transfer_upload_ptr, transfer_download_f32_into, transfer_download_i32_into
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from statespace.arith import SP, IP
+from statespace.request import (
+    KalmanRequest, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_KIND_LINEAR, ss_ws_words,
+    ss_local_words, ss_arena_words, ss_status_raise,
+)
+from statespace.kalman import kf_filter_one, kf_smooth_one, kf_info_one, kf_ll_one
+from statespace.nonlinear import nl_filter_one
+from statespace.structural import uc_fit_one, uc_params, UC_EXTRA
+
+#: Threads per block (one filter per thread).
+comptime SS_TPB = 64
+
+#: This binding's process DeviceContext slot (one per tier).
+comptime _SS_CTX_SLOT = (
+    "MojolearnXStatespaceContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnXStatespaceContextFastV1"
+)
+#: The staging pools of the downloads.
+comptime _SS_POOL = "MojolearnXStatespaceDownloadV1"
+comptime _SS_POOL_I32 = "MojolearnXStatespaceStatusV1"
+
+
+@always_inline
+def _tid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+@always_inline
+def _thread_ws(arena: SP, b: Int, nb: Int, local: SP) -> SP:
+    """Thread b's workspace: its entry of the device arena, or on Apple the kernel's own frame words."""
+    comptime if TARGET_HAS_APPLE_GPU:
+        return local
+    else:
+        return arena + b * ss_ws_words(nb)
+
+
+def ss_linear_kernel[W: Int](
+    nf: Int32, nt: Int32, n: Int32, m: Int32, keep: Int32, smooth: Int32,
+    x: SP, f: SP, f_per: Int32, h: SP, h_per: Int32, q: SP, q_per: Int32, r: SP, r_per: Int32,
+    bo: SP, bo_per: Int32, dof: SP, dof_per: Int32, x0: SP, x0_per: Int32, p0: SP, p0_per: Int32,
+    mean: SP, cov: SP, pmean: SP, pcov: SP, llt: SP, st: IP, arena: SP,
+):
+    """Filter b = this thread (statespace/kalman.mojo `kf_filter_one`), then its smoother pass when asked."""
+    var b = _tid()
+    if b >= Int(nf):
+        return
+    comptime LW = ss_local_words(W)
+    var lw = Array[Float32, LW](uninitialized=True)
+    var lw_p: SP = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ws = _thread_ws(arena, b, W, lw_p)
+    var s = kf_filter_one[W](
+        b, Int(nt), Int(n), Int(m), W, x, f, Int(f_per), h, Int(h_per), q, Int(q_per), r, Int(r_per), bo,
+        Int(bo_per), dof, Int(dof_per), x0, Int(x0_per), p0, Int(p0_per), mean, Int(keep), cov, Int(keep), pmean,
+        pcov, Int(smooth), llt, ws,
+    )
+    if s == Int32(0) and smooth != Int32(0):
+        s = kf_smooth_one[W](b, Int(nt), Int(n), W, f, Int(f_per), mean, cov, pmean, pcov, ws)
+    st[b] = s
+    # the local words were used through lw_p: named here, after the bodies (AGENTS.md part 6)
+    _ = lw^
+
+
+def ss_info_kernel[W: Int](
+    nf: Int32, nt: Int32, n: Int32, m: Int32,
+    x: SP, f: SP, f_per: Int32, h: SP, h_per: Int32, q: SP, q_per: Int32, r: SP, r_per: Int32,
+    bo: SP, bo_per: Int32, dof: SP, dof_per: Int32, x0: SP, x0_per: Int32, p0: SP, p0_per: Int32,
+    info0: Int32, iv0: SP, iv0_per: Int32, im0: SP, im0_per: Int32, ivec: SP, imat: SP, st: IP, arena: SP,
+):
+    """The information filter of filter b = this thread (statespace/kalman.mojo `kf_info_one`)."""
+    var b = _tid()
+    if b >= Int(nf):
+        return
+    comptime LW = ss_local_words(W)
+    var lw = Array[Float32, LW](uninitialized=True)
+    var lw_p: SP = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ws = _thread_ws(arena, b, W, lw_p)
+    st[b] = kf_info_one[W](
+        b, Int(nt), Int(n), Int(m), W, x, f, Int(f_per), h, Int(h_per), q, Int(q_per), r, Int(r_per), bo,
+        Int(bo_per), dof, Int(dof_per), x0, Int(x0_per), p0, Int(p0_per), Int(info0), iv0, Int(iv0_per), im0,
+        Int(im0_per), ivec, imat, ws,
+    )
+    _ = lw^
+
+
+def ss_nonlinear_kernel[W: Int](
+    nf: Int32, nt: Int32, n: Int32, m: Int32, keep: Int32, kind: Int32, tmodel: Int32, omodel: Int32,
+    sqrt_form: Int32, p_dt: Int32, p_sx: Int32, p_sy: Int32, p_alpha: Int32, p_beta: Int32, p_kappa: Int32,
+    x: SP, q: SP, q_per: Int32, r: SP, r_per: Int32, x0: SP, x0_per: Int32, p0: SP, p0_per: Int32,
+    mean: SP, cov: SP, llt: SP, st: IP, arena: SP,
+):
+    """The extended or unscented filter b = this thread (statespace/nonlinear.mojo `nl_filter_one`). The float
+    parameters travel as their bits (statespace/request.mojo `f32_bits`, `_i32` / `_bits` below)."""
+    var b = _tid()
+    if b >= Int(nf):
+        return
+    comptime LW = ss_local_words(W)
+    var lw = Array[Float32, LW](uninitialized=True)
+    var lw_p: SP = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ws = _thread_ws(arena, b, W, lw_p)
+    st[b] = nl_filter_one[W](
+        b, Int(nt), Int(n), Int(m), W, Int(kind), Int(tmodel), Int(omodel), Int(sqrt_form),
+        _bits(p_dt), _bits(p_sx), _bits(p_sy), _bits(p_alpha), _bits(p_beta), _bits(p_kappa), x, q, Int(q_per),
+        r, Int(r_per), x0, Int(x0_per), p0, Int(p0_per), mean, Int(keep), cov, Int(keep), llt, ws,
+    )
+    _ = lw^
+
+
+def ss_uc_kernel[W: Int](
+    nf: Int32, nt: Int32, n: Int32, flags: Int32, period: Int32, maxiter: Int32, x: SP, start: SP,
+    has_start: Int32, smean: SP, scov: SP, pm: SP, pc: SP, llt: SP, out_mean: SP, out_cov: SP, extra: SP, st: IP,
+    arena: SP,
+):
+    """The structural fit of series b = this thread (statespace/structural.mojo `uc_fit_one`)."""
+    var b = _tid()
+    if b >= Int(nf):
+        return
+    comptime LW = ss_local_words(W)
+    var lw = Array[Float32, LW](uninitialized=True)
+    var lw_p: SP = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ws = _thread_ws(arena, b, W, lw_p)
+    st[b] = uc_fit_one[W](
+        b, Int(nt), Int(n), W, Int(flags), Int(period), Int(maxiter), x, start, Int(has_start), smean, scov, pm,
+        pc, llt, out_mean, out_cov, extra, ws,
+    )
+    _ = lw^
+
+
+def ss_ll_kernel(nf: Int32, nt: Int32, llt: SP, out_ll: SP):
+    """out_ll[b] = the fixed tree sum of filter b's terms (statespace/kalman.mojo `kf_ll_one`)."""
+    var b = _tid()
+    if b >= Int(nf):
+        return
+    kf_ll_one(b, Int(nt), llt, out_ll)
+
+
+@always_inline
+def _grid(total: Int) -> Int:
+    return (max(total, 1) + SS_TPB - 1) // SS_TPB
+
+
+@always_inline
+def _i32(bits: Int) -> Int32:
+    """A float's 32 bits as an Int32 launch argument (the kernel reads them back through UInt32)."""
+    return bitcast[DType.int32](UInt32(bits))
+
+
+@always_inline
+def _bits(word: Int32) -> Int:
+    """The float bits a launch argument carries (`_i32`'s inverse)."""
+    return Int(bitcast[DType.uint32](word))
+
+
+def _up(ctx: DeviceContext, addr: Int, words: Int) raises -> DeviceBuffer[DType.float32]:
+    """`words` float32 words at a host address, uploaded (a one-word buffer for an unused slot, address 0)."""
+    if addr == 0 or words <= 0:
+        return ctx.enqueue_create_buffer[DType.float32](1)
+    return transfer_upload_ptr[DType.float32](ctx, f32_ptr(addr), words, words)
+
+
+@always_inline
+def _model_words(per: Int, nf: Int, words: Int) -> Int:
+    return nf * words if per != 0 else words
+
+
+def ss_run_device(r: KalmanRequest) raises:
+    """RUN on the device; raises the lowest filter's refusal after every filter ran."""
+    if r.nb == 4:
+        _dev_run[4](r)
+    elif r.nb == 8:
+        _dev_run[8](r)
+    else:
+        _dev_run[16](r)
+    ss_status_raise(i32_ptr(r.out_status), r.nf)
+
+
+def _dev_run[W: Int](r: KalmanRequest) raises:
+    var ctx = process_ctx[_SS_CTX_SLOT]()
+    var nf = r.nf
+    var nt = r.nt
+    var n = r.n
+    var m = r.m
+    var smooth = r.op == SS_OP_SMOOTH
+    var uc = r.op == SS_OP_UC_FIT
+    var keep_all = smooth or uc
+    var keep = 0 if r.op == SS_OP_LOGLIK else 1
+    var extra_words = nf * (uc_params(r.uc_flags, r.uc_period) + UC_EXTRA) if uc else 1
+    var d_x = _up(ctx, r.x, nf * nt * m)
+    var d_f = _up(ctx, r.f, _model_words(r.f_per, nf, n * n))
+    var d_h = _up(ctx, r.h, _model_words(r.h_per, nf, m * n))
+    var d_q = _up(ctx, r.q, _model_words(r.q_per, nf, n * n))
+    var d_r = _up(ctx, r.r, _model_words(r.r_per, nf, m * m))
+    var d_bo = _up(ctx, r.bo, _model_words(r.bo_per, nf, n))
+    var d_dof = _up(ctx, r.dof, _model_words(r.dof_per, nf, m))
+    var d_x0 = _up(ctx, r.x0, _model_words(r.x0_per, nf, n))
+    var d_p0 = _up(ctx, r.p0, _model_words(r.p0_per, nf, n * n))
+    # the information prior (n words, or one per filter), or the structural fit's start variances (k words)
+    var iv0_words = uc_params(r.uc_flags, r.uc_period) if uc else _model_words(r.iv0_per, nf, n)
+    var d_iv0 = _up(ctx, r.iv0 if r.info0 != 0 else 0, iv0_words)
+    var d_im0 = _up(ctx, r.im0 if r.info0 != 0 else 0, _model_words(r.im0_per, nf, n * n))
+    var mean_words = nf * nt * n if keep != 0 else 1
+    var cov_words = nf * nt * n * n if keep != 0 else 1
+    var d_mean = ctx.enqueue_create_buffer[DType.float32](max(1, mean_words))
+    var d_cov = ctx.enqueue_create_buffer[DType.float32](max(1, cov_words))
+    var d_pm = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n if keep_all else 1))
+    var d_pc = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n * n if keep_all else 1))
+    var d_sm = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n if uc else 1))
+    var d_sc = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n * n if uc else 1))
+    var d_extra = ctx.enqueue_create_buffer[DType.float32](max(1, extra_words))
+    var d_lt = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt))
+    var d_ll = ctx.enqueue_create_buffer[DType.float32](max(1, nf))
+    var d_st = ctx.enqueue_create_buffer[DType.int32](max(1, nf))
+    var d_arena = ctx.enqueue_create_buffer[DType.float32](ss_arena_words(W, nf))
+    if uc:
+        ctx.enqueue_function[ss_uc_kernel[W]](
+            Int32(nf), Int32(nt), Int32(n), Int32(r.uc_flags), Int32(r.uc_period), Int32(r.uc_maxiter),
+            d_x.unsafe_ptr(), d_iv0.unsafe_ptr(), Int32(r.info0), d_sm.unsafe_ptr(), d_sc.unsafe_ptr(),
+            d_pm.unsafe_ptr(), d_pc.unsafe_ptr(), d_lt.unsafe_ptr(), d_mean.unsafe_ptr(), d_cov.unsafe_ptr(),
+            d_extra.unsafe_ptr(), d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
+            grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
+        )
+    elif r.op == SS_OP_INFO:
+        ctx.enqueue_function[ss_info_kernel[W]](
+            Int32(nf), Int32(nt), Int32(n), Int32(m), d_x.unsafe_ptr(), d_f.unsafe_ptr(), Int32(r.f_per),
+            d_h.unsafe_ptr(), Int32(r.h_per), d_q.unsafe_ptr(), Int32(r.q_per), d_r.unsafe_ptr(), Int32(r.r_per),
+            d_bo.unsafe_ptr(), Int32(r.bo_per), d_dof.unsafe_ptr(), Int32(r.dof_per), d_x0.unsafe_ptr(),
+            Int32(r.x0_per), d_p0.unsafe_ptr(), Int32(r.p0_per), Int32(r.info0), d_iv0.unsafe_ptr(),
+            Int32(r.iv0_per), d_im0.unsafe_ptr(), Int32(r.im0_per), d_mean.unsafe_ptr(), d_cov.unsafe_ptr(),
+            d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
+            grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
+        )
+    elif r.kind == SS_KIND_LINEAR:
+        ctx.enqueue_function[ss_linear_kernel[W]](
+            Int32(nf), Int32(nt), Int32(n), Int32(m), Int32(keep), Int32(1 if smooth else 0), d_x.unsafe_ptr(),
+            d_f.unsafe_ptr(), Int32(r.f_per), d_h.unsafe_ptr(), Int32(r.h_per), d_q.unsafe_ptr(), Int32(r.q_per),
+            d_r.unsafe_ptr(), Int32(r.r_per), d_bo.unsafe_ptr(), Int32(r.bo_per), d_dof.unsafe_ptr(),
+            Int32(r.dof_per), d_x0.unsafe_ptr(), Int32(r.x0_per), d_p0.unsafe_ptr(), Int32(r.p0_per),
+            d_mean.unsafe_ptr(), d_cov.unsafe_ptr(), d_pm.unsafe_ptr(), d_pc.unsafe_ptr(), d_lt.unsafe_ptr(),
+            d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
+            grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[ss_nonlinear_kernel[W]](
+            Int32(nf), Int32(nt), Int32(n), Int32(m), Int32(keep), Int32(r.kind), Int32(r.tmodel),
+            Int32(r.omodel), Int32(r.sqrt_form), _i32(r.p_dt), _i32(r.p_sx), _i32(r.p_sy), _i32(r.p_alpha),
+            _i32(r.p_beta), _i32(r.p_kappa), d_x.unsafe_ptr(), d_q.unsafe_ptr(), Int32(r.q_per), d_r.unsafe_ptr(),
+            Int32(r.r_per), d_x0.unsafe_ptr(), Int32(r.x0_per), d_p0.unsafe_ptr(), Int32(r.p0_per),
+            d_mean.unsafe_ptr(), d_cov.unsafe_ptr(), d_lt.unsafe_ptr(), d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
+            grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
+        )
+    if r.op == SS_OP_LOGLIK:
+        ctx.enqueue_function[ss_ll_kernel](
+            Int32(nf), Int32(nt), d_lt.unsafe_ptr(), d_ll.unsafe_ptr(),
+            grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
+        )
+    ctx.synchronize()
+    if keep != 0:
+        transfer_download_f32_into[_SS_POOL](ctx, d_mean, nf * nt * n, f32_ptr(r.out_mean))
+        transfer_download_f32_into[_SS_POOL](ctx, d_cov, nf * nt * n * n, f32_ptr(r.out_cov))
+    else:
+        transfer_download_f32_into[_SS_POOL](ctx, d_ll, nf, f32_ptr(r.out_ll))
+    if uc:
+        transfer_download_f32_into[_SS_POOL](ctx, d_extra, extra_words, f32_ptr(r.out_extra))
+    transfer_download_i32_into[_SS_POOL_I32](ctx, d_st, nf, i32_ptr(r.out_status))
+    # every buffer below was read by the launches above; named after the downloads' waits (AGENTS.md part 6)
+    _ = d_x^
+    _ = d_f^
+    _ = d_h^
+    _ = d_q^
+    _ = d_r^
+    _ = d_bo^
+    _ = d_dof^
+    _ = d_x0^
+    _ = d_p0^
+    _ = d_iv0^
+    _ = d_im0^
+    _ = d_mean^
+    _ = d_cov^
+    _ = d_pm^
+    _ = d_pc^
+    _ = d_sm^
+    _ = d_sc^
+    _ = d_extra^
+    _ = d_lt^
+    _ = d_ll^
+    _ = d_st^
+    _ = d_arena^

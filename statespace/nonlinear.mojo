@@ -1,0 +1,535 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The extended and unscented Kalman filters, each in the covariance form and in the square-root (Cholesky) form
+(lane nf-kalman, 2026-12-01): ONE body for one filter's whole recursion, called by the device kernel (one thread
+per filter) and the host column (one task per block of filters). No launch, no allocation, no Python.
+
+THE MODELS ARE BUILT IN (no Python callable is ever called): additive Gaussian noise, x_{t+1} = f(x_t) + w_t,
+z_t = h(x_t) + v_t, w ~ N(0, Q), v ~ N(0, R), the state at step 0 BEFORE observation 0 (pykalman's convention).
+  transition "constant_velocity" (SS_TM_CV): state (px, py, vx, vy); px += dt vx, py += dt vy.
+  transition "constant_turn" (SS_TM_CT): state (px, py, vx, vy, omega), the coordinated turn of rate omega over dt:
+      px += a vx - b vy, py += b vx + a vy, (vx, vy) rotated by omega dt, with a = sin(omega dt) / omega,
+      b = (1 - cos(omega dt)) / omega. PINNED DECISION: |omega dt| < 1e-3 (strict, flushed word) takes the
+      two-term series a = dt (1 - u^2 / 6), b = dt (u / 2 - u^3 / 24), u = omega dt (and their derivatives),
+      so omega = 0 is the constant-velocity limit, exactly.
+  observation "position" (SS_OM_POS): (px, py).
+  observation "range_bearing" (SS_OM_RB): (r, theta) from the sensor (sx, sy): r = |(px - sx, py - sy)|,
+      theta = atan2(py - sy, px - sx) (statespace/arith.mojo `s_atan2`). PINNED DECISIONS: every bearing
+      innovation and sigma-point deviation is wrapped into [-pi, pi) (`wrap_angle`); the unscented mean bearing is
+      atan2 of the weighted sums of sin and cos; a state at range 0 is refused by name.
+
+EXTENDED (covariance): x_p = f(x_f), P_p = F P_f F' + Q with F the Jacobian at x_f; the update is the linear one
+with H the Jacobian at x_p and v = z - h(x_p) (statespace/kalman.mojo `kf_update_v`).
+UNSCENTED (covariance): the 2n + 1 scaled sigma points of (x, P) (Cholesky of P, refused by name when not
+positive definite) with Merwe's weights: lambda = alpha^2 (n + kappa) - n, Wm_0 = lambda / (n + lambda),
+Wc_0 = Wm_0 + 1 - alpha^2 + beta, W_i = 1 / (2 (n + lambda)), points x +- sqrt(n + lambda) L_i. Every weighted sum
+over the points is one `tdot[4 nb]` (a fixed tree, statespace/arith.mojo).
+SQUARE ROOT. The factor S (P = S S') is carried instead of P. Extended: S_p = tria([F S_f, chol Q]); the update
+triangularizes the array [[chol R, H S_p], [0, S_p]] into [[S_e, 0], [Kb, S_f]] and x_f = x_p + Kb S_e^{-1} v.
+Unscented: S_p = tria([sqrt(W_1) (X_i - x_p), chol Q]) then a rank-one update (Wc_0 >= 0) or downdate (Wc_0 < 0,
+PINNED on the word) with sqrt(|Wc_0|) (X_0 - x_p); the observation factor S_z likewise; S_f is S_p downdated by
+each column of K S_z (`chol_rank1`, refused by name when a downdate loses definiteness). `tria` is Householder QR
+(statespace/mat.mojo). Q and R must be positive definite in the square-root forms (their factors are taken once).
+The covariance returned is S S' (lower triangle, mirrored).
+Every step adds -1/2 (m log 2 pi + log det S + v' S^{-1} v) to the log-likelihood terms, as the linear filter.
+"""
+from statespace.arith import (
+    SP, sadd, ssub, smul, sdiv, ssqrt, slog, ssin, scos, sload, sneg, s_atan2, wrap_angle, tdot, tree_sum,
+    SS_LOG_2PI,
+)
+from statespace.mat import (
+    mirror_lower, copy_words, chol_lower, chol_solve_cols, chol_forward_vec, mat_mul, sym_mul_bt_add, tria,
+    chol_rank1, lower_times_upper,
+)
+from statespace.request import (
+    SS_NMAT, SS_NVEC, SS_NSIG, SS_KIND_EKF, SS_KIND_UKF, SS_TM_CV, SS_TM_CT, SS_OM_POS, SS_OM_RB, ss_status,
+    bits_f32, SS_ST_S_NOT_PD, SS_ST_P_NOT_PD, SS_ST_DOWNDATE, SS_ST_Q_NOT_PD, SS_ST_R_NOT_PD, SS_ST_RANGE_ZERO,
+)
+from statespace.kalman import (
+    wmat, wvec, per, obs_missing, kf_update_v, W_PP, W_PF, W_HP, W_S, W_KT, W_FP, W_A, W_LP, W_D, W_E, W_G, W_T,
+    V_XP, V_XF, V_V, V_W, V_U, V_LG, V_C, V_T1, V_T2,
+)
+
+#: the square-root forms' compound matrix (slots 14 .. 16) and the unscented reflector (slot 17)
+comptime W_TRIA = 14
+comptime W_REFL = 17
+#: the threshold of the constant-turn series (module docstring)
+comptime SS_CT_SERIES = Float32(1.0e-3)
+
+
+@always_inline
+def wsig(ws: SP, nb: Int, which: Int) -> SP:
+    """Sigma-point set `which` (0 .. SS_NSIG - 1): 2 nb + 1 rows of nb words."""
+    return ws + SS_NMAT * nb * nb + SS_NVEC * nb + which * (2 * nb + 1) * nb
+
+
+@always_inline
+def wweights(ws: SP, nb: Int) -> SP:
+    """The unscented weights: Wm (2 nb + 1 words), then Wc (2 nb + 1 words)."""
+    return ws + SS_NMAT * nb * nb + SS_NVEC * nb + SS_NSIG * (2 * nb + 1) * nb
+
+
+# ---------------------------------------------------------------- the built-in models
+
+
+@always_inline
+def _ct_coef(w: Float32, dt: Float32, cf: SP):
+    """cf = (sin u, cos u, a, b, da/domega, db/domega) for u = omega dt (module docstring, the pinned series)."""
+    var u = smul(w, dt)
+    var s = ssin(u)
+    var c = scos(u)
+    cf[0] = s
+    cf[1] = c
+    if abs(u) < SS_CT_SERIES:
+        var u2 = smul(u, u)
+        var dt2 = smul(dt, dt)
+        cf[2] = smul(dt, ssub(Float32(1.0), smul(u2, Float32(0.16666666666666666))))
+        cf[3] = smul(dt, ssub(smul(u, Float32(0.5)), smul(smul(u2, u), Float32(0.041666666666666664))))
+        cf[4] = smul(dt2, smul(u, Float32(-0.33333333333333333)))
+        cf[5] = smul(dt2, ssub(Float32(0.5), smul(u2, Float32(0.125))))
+    else:
+        var a = sdiv(s, w)
+        var bq = sdiv(ssub(Float32(1.0), c), w)
+        cf[2] = a
+        cf[3] = bq
+        cf[4] = sdiv(ssub(smul(dt, c), a), w)
+        cf[5] = sdiv(ssub(smul(dt, s), bq), w)
+
+
+@always_inline
+def nl_f(tmodel: Int, dt: Float32, x: SP, y: SP, cf: SP):
+    """y = f(x) (y never aliases x)."""
+    var px = sload(x, 0)
+    var py = sload(x, 1)
+    var vx = sload(x, 2)
+    var vy = sload(x, 3)
+    if tmodel == SS_TM_CV:
+        y[0] = sadd(px, smul(dt, vx))
+        y[1] = sadd(py, smul(dt, vy))
+        y[2] = vx
+        y[3] = vy
+        return
+    var w = sload(x, 4)
+    _ct_coef(w, dt, cf)
+    var s = cf[0]
+    var c = cf[1]
+    var a = cf[2]
+    var bq = cf[3]
+    y[0] = sadd(px, ssub(smul(a, vx), smul(bq, vy)))
+    y[1] = sadd(py, sadd(smul(bq, vx), smul(a, vy)))
+    y[2] = ssub(smul(c, vx), smul(s, vy))
+    y[3] = sadd(smul(s, vx), smul(c, vy))
+    y[4] = w
+
+
+@always_inline
+def nl_fjac(tmodel: Int, dt: Float32, x: SP, n: Int, j: SP, cf: SP):
+    """j (n x n) = the Jacobian of f at x."""
+    for i in range(n * n):
+        j[i] = Float32(0.0)
+    for i in range(n):
+        j[i * n + i] = Float32(1.0)
+    if tmodel == SS_TM_CV:
+        j[0 * n + 2] = dt
+        j[1 * n + 3] = dt
+        return
+    var vx = sload(x, 2)
+    var vy = sload(x, 3)
+    _ct_coef(sload(x, 4), dt, cf)
+    var s = cf[0]
+    var c = cf[1]
+    var a = cf[2]
+    var bq = cf[3]
+    var da = cf[4]
+    var db = cf[5]
+    j[0 * n + 2] = a
+    j[0 * n + 3] = sneg(bq)
+    j[0 * n + 4] = ssub(smul(vx, da), smul(vy, db))
+    j[1 * n + 2] = bq
+    j[1 * n + 3] = a
+    j[1 * n + 4] = sadd(smul(vx, db), smul(vy, da))
+    j[2 * n + 2] = c
+    j[2 * n + 3] = sneg(s)
+    j[2 * n + 4] = sneg(smul(dt, sadd(smul(s, vx), smul(c, vy))))
+    j[3 * n + 2] = s
+    j[3 * n + 3] = c
+    j[3 * n + 4] = smul(dt, ssub(smul(c, vx), smul(s, vy)))
+
+
+@always_inline
+def nl_h(omodel: Int, sx: Float32, sy: Float32, x: SP, z: SP) -> Bool:
+    """z = h(x); False at range 0 (range-bearing)."""
+    if omodel == SS_OM_POS:
+        z[0] = sload(x, 0)
+        z[1] = sload(x, 1)
+        return True
+    var dx = ssub(sload(x, 0), sx)
+    var dy = ssub(sload(x, 1), sy)
+    var r2 = sadd(smul(dx, dx), smul(dy, dy))
+    if not (r2 > Float32(0.0)):
+        return False
+    z[0] = ssqrt(r2)
+    z[1] = s_atan2(dy, dx)
+    return True
+
+
+@always_inline
+def nl_hjac(omodel: Int, sx: Float32, sy: Float32, x: SP, n: Int, j: SP) -> Bool:
+    """j (2 x n) = the Jacobian of h at x; False at range 0."""
+    for i in range(2 * n):
+        j[i] = Float32(0.0)
+    if omodel == SS_OM_POS:
+        j[0] = Float32(1.0)
+        j[n + 1] = Float32(1.0)
+        return True
+    var dx = ssub(sload(x, 0), sx)
+    var dy = ssub(sload(x, 1), sy)
+    var r2 = sadd(smul(dx, dx), smul(dy, dy))
+    if not (r2 > Float32(0.0)):
+        return False
+    var r = ssqrt(r2)
+    j[0] = sdiv(dx, r)
+    j[1] = sdiv(dy, r)
+    j[n + 0] = sneg(sdiv(dy, r2))
+    j[n + 1] = sdiv(dx, r2)
+    return True
+
+
+@always_inline
+def _innovation(omodel: Int, z: SP, zh: SP, m: Int, v: SP):
+    """v = z - zh, the bearing component wrapped (range-bearing)."""
+    for k in range(m):
+        v[k] = ssub(sload(z, k), zh[k])
+    if omodel == SS_OM_RB:
+        v[1] = wrap_angle(v[1])
+
+
+@always_inline
+def _ll_term[W: Int](m: Int, lz: SP, v: SP, w: SP, lg: SP) -> Float32:
+    """-1/2 (m log 2 pi + 2 sum log L_kk + |L^{-1} v|^2) for the lower factor L (m x m) of the innovation
+    covariance."""
+    chol_forward_vec[W](lz, m, v, w)
+    var quad = tdot[W](w, 1, w, 1, m)
+    for k in range(m):
+        lg[k] = slog(lz[k * m + k])
+    var logdet = smul(Float32(2.0), tree_sum(lg, m))
+    return smul(Float32(-0.5), sadd(sadd(smul(Float32(m), SS_LOG_2PI), logdet), quad))
+
+
+# ---------------------------------------------------------------- unscented pieces
+
+
+@always_inline
+def _ukf_weights(n: Int, alpha: Float32, beta: Float32, kappa: Float32, wts: SP) -> Float32:
+    """Merwe's weights (module docstring): Wm at wts[0 .. 2n], Wc at wts[2n + 1 .. 4n + 1]; returns
+    gamma = sqrt(n + lambda). The door refuses alpha <= 0 and n + kappa <= 0, so n + lambda > 0."""
+    var nf = Float32(n)
+    var a2 = smul(alpha, alpha)
+    var lam = ssub(smul(a2, sadd(nf, kappa)), nf)
+    var nl = sadd(nf, lam)
+    var wm0 = sdiv(lam, nl)
+    var wi = sdiv(Float32(1.0), smul(Float32(2.0), nl))
+    var npts = 2 * n + 1
+    wts[0] = wm0
+    wts[npts] = sadd(wm0, sadd(ssub(Float32(1.0), a2), beta))
+    for s in range(1, npts):
+        wts[s] = wi
+        wts[npts + s] = wi
+    return ssqrt(nl)
+
+
+@always_inline
+def _sigma(n: Int, x: SP, l: SP, gamma: Float32, sig: SP):
+    """The 2 n + 1 points (rows of n words): x, x + gamma L_i, x - gamma L_i (L lower, column i)."""
+    for j in range(n):
+        sig[j] = sload(x, j)
+    for i in range(n):
+        for j in range(n):
+            var d = smul(gamma, l[j * n + i])
+            sig[(1 + i) * n + j] = sadd(sload(x, j), d)
+            sig[(1 + n + i) * n + j] = ssub(sload(x, j), d)
+
+
+@always_inline
+def _weighted_mean[WT: Int](npts: Int, wm: SP, pts: SP, width: Int, dst: SP):
+    for j in range(width):
+        dst[j] = tdot[WT](wm, 1, pts + j, width, npts)
+
+
+@always_inline
+def _bearing_mean[WT: Int](npts: Int, wm: SP, pts: SP, width: Int, tmp: SP) -> Float32:
+    """atan2(sum Wm sin theta, sum Wm cos theta) over component 1 of the points (module docstring)."""
+    for s in range(npts):
+        tmp[2 * s] = ssin(pts[s * width + 1])
+        tmp[2 * s + 1] = scos(pts[s * width + 1])
+    return s_atan2(tdot[WT](wm, 1, tmp, 2, npts), tdot[WT](wm, 1, tmp + 1, 2, npts))
+
+
+@always_inline
+def _weighted_cov[WT: Int](npts: Int, wc: SP, d: SP, width: Int, e: SP, add: SP, dst: SP):
+    """dst (width x width, lower, mirrored) = sum_s Wc_s d_s d_s' + add, via e = Wc (row-scaled d)."""
+    for s in range(npts):
+        for j in range(width):
+            e[s * width + j] = smul(wc[s], d[s * width + j])
+    for i in range(width):
+        for j in range(i + 1):
+            dst[i * width + j] = sadd(tdot[WT](e + i, width, d + j, width, npts), sload(add, i * width + j))
+    mirror_lower(dst, width)
+
+
+# ---------------------------------------------------------------- the filter
+
+
+@always_inline
+def nl_filter_one[W: Int](
+    b: Int, nt: Int, n: Int, m: Int, nb: Int, kind: Int, tmodel: Int, omodel: Int, sqrt_form: Int,
+    p_dt: Int, p_sx: Int, p_sy: Int, p_alpha: Int, p_beta: Int, p_kappa: Int,
+    x: SP, q: SP, q_per: Int, r: SP, r_per: Int, x0: SP, x0_per: Int, p0: SP, p0_per: Int,
+    mean: SP, keep_mean: Int, cov: SP, keep_cov: Int, llt: SP, ws: SP,
+) -> Int32:
+    """Filter b over its nt steps (module docstring): filtered means (B, T, n) and covariances (B, T, n, n) when
+    kept, the log-likelihood terms (B, T). Returns the status word."""
+    comptime WT = 4 * W
+    var dt = bits_f32(p_dt)
+    var sx = bits_f32(p_sx)
+    var sy = bits_f32(p_sy)
+    var qb = per(q, q_per, b, n * n)
+    var rb = per(r, r_per, b, m * m)
+    var x0b = per(x0, x0_per, b, n)
+    var p0b = per(p0, p0_per, b, n * n)
+    var xs = n if keep_mean != 0 else 0
+    var cs = n * n if keep_cov != 0 else 0
+    var xbase = mean + b * nt * n if keep_mean != 0 else wvec(ws, nb, V_XF)
+    var cbase = cov + b * nt * n * n if keep_cov != 0 else wmat(ws, nb, W_PF)
+    var xp = wvec(ws, nb, V_XP)
+    var pp = wmat(ws, nb, W_PP)
+    var sp = wmat(ws, nb, W_G)
+    var sf = wmat(ws, nb, W_T)
+    var sq = wmat(ws, nb, W_A)
+    var sr = wmat(ws, nb, W_D)
+    var fj = wmat(ws, nb, W_E)
+    var hj = wmat(ws, nb, W_LP)
+    var lz = wmat(ws, nb, W_S)
+    var kt = wmat(ws, nb, W_KT)
+    var pxz = wmat(ws, nb, W_HP)
+    var tmp = wmat(ws, nb, W_FP)
+    var at = wmat(ws, nb, W_TRIA)
+    var v = wvec(ws, nb, V_V)
+    var w = wvec(ws, nb, V_W)
+    var u = wvec(ws, nb, V_U)
+    var lg = wvec(ws, nb, V_LG)
+    var zh = wvec(ws, nb, V_C)
+    # the constant-turn coefficients (6 words over V_T1 and V_T2: constant turn has n = 5, so nb >= 8); the
+    # covariance-form extended update leaves its log-likelihood term in word 0 (kalman.mojo `kf_update_v`)
+    var cf = wvec(ws, nb, V_T1)
+    var refl_e = wvec(ws, nb, V_T2)  # 2 nb words (slots V_T2, V_T3): the extended form's reflector
+    var refl_u = wmat(ws, nb, W_REFL)
+    var sigx = wsig(ws, nb, 0)
+    var sigy = wsig(ws, nb, 1)
+    var sige = wsig(ws, nb, 2)
+    var wm = wweights(ws, nb)
+    var wc = wm + (2 * n + 1)
+    var npts = 2 * n + 1
+    var gamma = Float32(0.0)
+    var sqrt_on = sqrt_form != 0
+    var down0 = False
+    var sw0 = Float32(0.0)
+    var swi = Float32(0.0)
+    if kind == SS_KIND_UKF:
+        gamma = _ukf_weights(n, bits_f32(p_alpha), bits_f32(p_beta), bits_f32(p_kappa), wm)
+        # PINNED DECISION: Wc_0 < 0 (on the word) makes the zeroth point's rank-one step a downdate
+        down0 = wc[0] < Float32(0.0)
+        sw0 = ssqrt(abs(wc[0]))
+        swi = ssqrt(wc[1])
+    if sqrt_on:
+        copy_words(sq, qb, n * n)
+        if chol_lower[W](sq, n) != 0:
+            return ss_status(SS_ST_Q_NOT_PD, 0)
+        copy_words(sr, rb, m * m)
+        if chol_lower[W](sr, m) != 0:
+            return ss_status(SS_ST_R_NOT_PD, 0)
+    var lt = llt + b * nt
+    for t in range(nt):  # the recursion over time (serial by nature)
+        var xf = xbase + t * xs
+        var pf = cbase + t * cs
+        # ------------------------------------------------ predict
+        if t == 0:
+            copy_words(xp, x0b, n)
+            if sqrt_on:
+                copy_words(sp, p0b, n * n)
+                if chol_lower[W](sp, n) != 0:
+                    return ss_status(SS_ST_P_NOT_PD, 0)
+            else:
+                copy_words(pp, p0b, n * n)
+        else:
+            var xprev = xbase + (t - 1) * xs
+            var pprev = cbase + (t - 1) * cs
+            if kind == SS_KIND_EKF:
+                nl_fjac(tmodel, dt, xprev, n, fj, cf)
+                nl_f(tmodel, dt, xprev, xp, cf)
+                if sqrt_on:
+                    # A' (2n x n): rows r < n are (F S_f)' row r, rows n + j are chol(Q) column j
+                    for rr in range(n):
+                        for i in range(n):
+                            at[rr * n + i] = tdot[W](fj + i * n, 1, sf + rr, n, n)
+                    for j in range(n):
+                        for i in range(n):
+                            at[(n + j) * n + i] = sq[i * n + j]
+                    tria[WT](at, 2 * n, n, refl_u)
+                    copy_words(sp, at, n * n)
+                else:
+                    mat_mul[W](fj, pprev, tmp, n, n, n)
+                    sym_mul_bt_add[W](tmp, fj, qb, pp, n, n)
+            else:
+                if sqrt_on:
+                    _sigma(n, xprev, sf, gamma, sigx)
+                else:
+                    copy_words(tmp, pprev, n * n)
+                    if chol_lower[W](tmp, n) != 0:
+                        return ss_status(SS_ST_P_NOT_PD, t)
+                    _sigma(n, xprev, tmp, gamma, sigx)
+                for s in range(npts):
+                    nl_f(tmodel, dt, sigx + s * n, sigy + s * n, cf)
+                _weighted_mean[WT](npts, wm, sigy, n, xp)
+                for s in range(npts):
+                    for j in range(n):
+                        sigy[s * n + j] = ssub(sigy[s * n + j], xp[j])
+                if sqrt_on:
+                    for s in range(1, npts):
+                        for i in range(n):
+                            at[(s - 1) * n + i] = smul(swi, sigy[s * n + i])
+                    for j in range(n):
+                        for i in range(n):
+                            at[(2 * n + j) * n + i] = sq[i * n + j]
+                    tria[WT](at, 3 * n, n, refl_u)
+                    copy_words(sp, at, n * n)
+                    for i in range(n):
+                        u[i] = smul(sw0, sigy[i])
+                    if chol_rank1(sp, n, u, down0) != 0:
+                        return ss_status(SS_ST_DOWNDATE, t)
+                else:
+                    _weighted_cov[WT](npts, wc, sigy, n, sige, qb, pp)
+        # ------------------------------------------------ update
+        var z = x + (b * nt + t) * m
+        if obs_missing(z, m):
+            copy_words(xf, xp, n)
+            if sqrt_on:
+                copy_words(sf, sp, n * n)
+                if keep_cov != 0:
+                    lower_times_upper[W](sf, n, pf)
+            else:
+                copy_words(pf, pp, n * n)
+            lt[t] = Float32(0.0)
+            continue
+        if kind == SS_KIND_EKF:
+            if not nl_hjac(omodel, sx, sy, xp, n, hj):
+                return ss_status(SS_ST_RANGE_ZERO, t)
+            _ = nl_h(omodel, sx, sy, xp, zh)
+            _innovation(omodel, z, zh, m, v)
+            if sqrt_on:
+                # A' ((m + n) x (m + n)) = [[chol(R)', 0], [(H S_p)', S_p']]
+                var c = m + n
+                for i in range(c * c):
+                    at[i] = Float32(0.0)
+                for i in range(m):
+                    for j in range(m):
+                        at[i * c + j] = sr[j * m + i]
+                for rr in range(n):
+                    for j in range(m):
+                        at[(m + rr) * c + j] = tdot[W](hj + j * n, 1, sp + rr, n, n)
+                    for j in range(n):
+                        at[(m + rr) * c + m + j] = sp[j * n + rr]
+                tria[WT](at, c, c, refl_e)
+                for i in range(m):
+                    for j in range(m):
+                        lz[i * m + j] = at[i * c + j]
+                    if not (lz[i * m + i] > Float32(0.0)):
+                        return ss_status(SS_ST_S_NOT_PD, t)
+                for i in range(n):
+                    for j in range(m):
+                        kt[i * m + j] = at[(m + i) * c + j]
+                    for j in range(n):
+                        sf[i * n + j] = at[(m + i) * c + m + j]
+                lt[t] = _ll_term[W](m, lz, v, w, lg)
+                for i in range(n):
+                    xf[i] = sadd(xp[i], tdot[W](kt + i * m, 1, w, 1, m))
+                if keep_cov != 0:
+                    lower_times_upper[W](sf, n, pf)
+            else:
+                if kf_update_v[W](n, m, nb, hj, rb, xp, pp, xf, pf, ws) != 0:
+                    return ss_status(SS_ST_S_NOT_PD, t)
+                lt[t] = cf[0]
+            continue
+        # unscented update: the points of (x_p, P_p)
+        if sqrt_on:
+            _sigma(n, xp, sp, gamma, sigx)
+        else:
+            copy_words(tmp, pp, n * n)
+            if chol_lower[W](tmp, n) != 0:
+                return ss_status(SS_ST_P_NOT_PD, t)
+            _sigma(n, xp, tmp, gamma, sigx)
+        for s in range(npts):
+            if not nl_h(omodel, sx, sy, sigx + s * n, sigy + s * m):
+                return ss_status(SS_ST_RANGE_ZERO, t)
+        _weighted_mean[WT](npts, wm, sigy, m, zh)
+        if omodel == SS_OM_RB:
+            zh[1] = _bearing_mean[WT](npts, wm, sigy, m, sige)
+        for s in range(npts):
+            for k in range(m):
+                sigy[s * m + k] = ssub(sigy[s * m + k], zh[k])
+            if omodel == SS_OM_RB:
+                sigy[s * m + 1] = wrap_angle(sigy[s * m + 1])
+            for j in range(n):
+                sigx[s * n + j] = ssub(sigx[s * n + j], xp[j])
+        if sqrt_on:
+            for s in range(1, npts):
+                for k in range(m):
+                    at[(s - 1) * m + k] = smul(swi, sigy[s * m + k])
+            for j in range(m):
+                for k in range(m):
+                    at[(2 * n + j) * m + k] = sr[k * m + j]
+            tria[WT](at, 2 * n + m, m, refl_u)
+            copy_words(lz, at, m * m)
+            for k in range(m):
+                u[k] = smul(sw0, sigy[k])
+            if chol_rank1(lz, m, u, down0) != 0:
+                return ss_status(SS_ST_DOWNDATE, t)
+        else:
+            _weighted_cov[WT](npts, wc, sigy, m, sige, rb, lz)
+            if chol_lower[W](lz, m) != 0:
+                return ss_status(SS_ST_S_NOT_PD, t)
+        # P_xz (n x m) = sum Wc dx dz'
+        for s in range(npts):
+            for j in range(n):
+                sige[s * n + j] = smul(wc[s], sigx[s * n + j])
+        for i in range(n):
+            for k in range(m):
+                pxz[i * m + k] = tdot[WT](sige + i, n, sigy + k, m, npts)
+        # K' = S^{-1} P_xz'
+        for k in range(m):
+            for i in range(n):
+                kt[k * n + i] = pxz[i * m + k]
+        chol_solve_cols[W](lz, m, kt, n)
+        _innovation(omodel, z, zh, m, v)
+        lt[t] = _ll_term[W](m, lz, v, w, lg)
+        for i in range(n):
+            xf[i] = sadd(xp[i], tdot[W](kt + i, n, v, 1, m))
+        if sqrt_on:
+            # U = K S_z (n x m); S_f = S_p downdated by each column of U
+            for i in range(n):
+                for j in range(m):
+                    tmp[i * m + j] = tdot[W](kt + i, n, lz + j, m, m)
+            copy_words(sf, sp, n * n)
+            for j in range(m):
+                for i in range(n):
+                    u[i] = tmp[i * m + j]
+                if chol_rank1(sf, n, u, True) != 0:
+                    return ss_status(SS_ST_DOWNDATE, t)
+            if keep_cov != 0:
+                lower_times_upper[W](sf, n, pf)
+        else:
+            for i in range(n):
+                for j in range(i + 1):
+                    pf[i * n + j] = ssub(pp[i * n + j], tdot[W](pxz + i * m, 1, kt + j, n, m))
+            mirror_lower(pf, n)
+    return Int32(0)

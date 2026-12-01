@@ -1,0 +1,13 @@
+diff --git a/statespace/nonlinear.mojo b/statespace/nonlinear.mojo
+index e76c182259..615c1ff1a9 100644
+--- a/statespace/nonlinear.mojo
++++ b/statespace/nonlinear.mojo
+@@ -452,7 +452,7 @@ def nl_filter_one[W: Int](
+                         sf[i * n + j] = at[(m + i) * c + m + j]
+                 lt[t] = _ll_term[W](m, lz, v, w, lg)
+                 for i in range(n):
+-                    xf[i] = sadd(xp[i], tdot[W](kt + i * m, 1, w, 1, m))
++                    xf[i] = ssub(xp[i], tdot[W](kt + i * m, 1, w, 1, m))  # SABOTAGE statespace-ekf-sqrt (lane nf-kalman): the square-root extended update subtracts the correction
+                 if keep_cov != 0:
+                     lower_times_upper[W](sf, n, pf)
+             else:

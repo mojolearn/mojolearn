@@ -1,0 +1,63 @@
+# The state-space family (`mojolearn.statespace`)
+
+Lane nf-kalman, 2026-12-01. Release family `statespace`; bindings `_mojolearn_x_statespace` (GPU) and
+`_mojolearn_x_statespace_host` (CPU column); sources in `statespace/`; door `bindings/statespace_door.mojo`.
+
+## Methods
+
+| Public name | What it computes | Where it runs |
+|---|---|---|
+| `KalmanFilter.filter` | linear-Gaussian Kalman filter (covariance form) | GPU: one thread per filter, thousands at once; CPU: one task per block of filters |
+| `KalmanFilter.smooth` | Rauch-Tung-Striebel smoother (in the same thread, after the filter) | same |
+| `KalmanFilter.loglikelihood` | sum of the Gaussian innovation terms (missing steps add 0) | same, plus a per-filter tree-sum launch |
+| `KalmanFilter.filter_information` | information filter, valid from a zero (diffuse) prior | same |
+| `ExtendedKalmanFilter.filter` / `.loglikelihood` | EKF, covariance and square-root (array) forms | same |
+| `UnscentedKalmanFilter.filter` / `.loglikelihood` | UKF (Merwe's scaled points), covariance and square-root forms | same |
+| `UnobservedComponents.fit` | local level / local linear trend / smooth trend / deterministic trends with a dummy seasonal: exact diffuse MLE (Nelder-Mead) and the RTS smoother | same (one thread per series) |
+
+The nonlinear models are built in (no Python callable is ever called): transition `constant_velocity`
+(px, py, vx, vy) or `constant_turn` (px, py, vx, vy, omega); observation `position` or `range_bearing` from a sensor.
+pykalman's `transition_functions` / `observation_functions` are accepted by name and refused with the built-in names.
+
+Batching: observations `(n_timesteps, n_dim_obs)` are one filter, `(n_filters, n_timesteps, n_dim_obs)` many; every
+model array is shared or carries a leading `n_filters` axis. State and observation dimensions are at most 16 (the
+workspace bucket is 4, 8 or 16, chosen once per call from n and m). Float32 throughout.
+
+## Pinned decisions (rows for the paper's hazards table)
+
+| Decision | Pin |
+|---|---|
+| Every product | `identical_mul` (no fused multiply-add on any vendor); every operand and result flushed (`ftz`) |
+| Every inner sum (matrix products, solves, sigma-point sums) | `tdot[W]`: the products in lanes of a W-wide vector (W the bucket, 4 W for sigma points and triangularizations), zero padded, folded as a fixed binary tree |
+| Sum over time (log-likelihood) | stride-doubling tree over the per-step terms (`tree_sum`) |
+| Missing observation | a step with ANY NaN word is not updated and adds 0 (pykalman's masked-row rule) |
+| Cholesky pivot | accepted when d_k > 0 strictly; otherwise refused by name (filter, step) |
+| Gauss-Jordan pivot | largest abs value over rows >= k, scanned ascending, strict > (ties to the lower row); 0 refused by name |
+| Symmetric results | lower triangle computed, upper mirrored word for word |
+| Householder reflector (square-root forms) | alpha = -sqrt(norm2) when a_jj >= 0 (+0 included), else +sqrt; zero column skipped; negative R_jj flips its row |
+| Rank-one update / downdate | new pivot must be > 0 and L_kk > 0, else refused by name; Wc_0 < 0 (on the word) makes the zeroth point a downdate |
+| Bearing | innovations and sigma deviations wrapped into [-pi, pi) (subtract 2 pi while >= pi, add while < -pi); mean bearing = atan2 of weighted sin and cos sums; `s_atan2` sign rules: x < 0 and y >= +0 gives +pi side |
+| Constant-turn small rate | abs(omega dt) < 1e-3 takes the two-term series (omega = 0 is exactly constant velocity) |
+| Diffuse start (structural) | information filter from zero information; switch at the first step after which >= n observations were seen and Gauss-Jordan of the information matrix succeeds; steps up to the switch are the burn |
+| Optimizer (structural) | Nelder-Mead on log variances / scale; stable insertion sort by objective word (ties keep index order); failed likelihood is the word 3e38; stop when f_worst - f_best <= 1e-6 (abs f_best + 1) and every coordinate within 1e-5; theta clamped to [-30, 30] |
+| Refusal | the lowest filter index with a nonzero status is reported, after every filter ran |
+
+## Random streams
+
+None: every method is deterministic given its inputs.
+
+## The comparison to measure later (not run)
+
+- pykalman 0.9.x `KalmanFilter` (float64): `filter`, `smooth`, `loglikelihood` on the same arrays, NaN steps passed as a
+  masked array; pin the same matrices, offsets, initial mean and covariance. Expect agreement to float32 rounding
+  (relative 1e-5 on means, 1e-4 on covariances of moderate condition).
+- filterpy 1.4.x `InformationFilter` for `filter_information` (inverse of pykalman's covariance outputs is the same
+  check), `ExtendedKalmanFilter` with the analytic Jacobians written out, and `UnscentedKalmanFilter` with
+  `MerweScaledSigmaPoints(n, alpha=1.0, beta=2.0, kappa=0.0)` and additive noise; for the square-root forms compare to
+  the covariance form of the same library.
+- statsmodels 0.14.x `UnobservedComponents(endog, level=..., seasonal=..., use_exact_diffuse=True)`: compare `llf` at
+  statsmodels' fitted params (`loglike(params)`) to ours at the same variances (exact), then the fitted params and
+  `smoothed_state` (optimizer tolerance; ours starts the smoother from an approximate diffuse prior of 1e6 x scale, as
+  statsmodels' default `use_exact_diffuse=False`).
+- Cost: batches of 1, 1,000 and 100,000 filters of 200 steps (n = 4, 8, 16) against pykalman looped in Python and
+  against a vectorized NumPy batch implementation, same box.

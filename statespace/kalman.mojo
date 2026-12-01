@@ -1,0 +1,352 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The linear Kalman filter, the Rauch-Tung-Striebel smoother and the information filter (lane nf-kalman,
+2026-12-01): ONE body per operation for ONE filter (its whole time recursion), called by the device kernels (one
+thread per filter, statespace/device.mojo) and the host column (one task per block of filters,
+statespace/host.mojo). The recursion over time is serial by nature (step t reads step t - 1); the B filters are the
+parallel axis. No launch, no allocation, no Python: every body is `@always_inline`.
+
+THE MODEL (pykalman's names and conventions): x_0 ~ N(initial_state_mean, initial_state_covariance) is the state at
+step 0 BEFORE observation 0 is seen (no transition is applied at step 0); x_{t+1} = F x_t + b + w_t, w ~ N(0, Q);
+z_t = H x_t + d + v_t, v ~ N(0, R). F transition_matrices, b transition_offsets, Q transition_covariance,
+H observation_matrices, d observation_offsets, R observation_covariance.
+
+THE FILTER (covariance form). Predict: x_p = F x_f + b; P_p = F P_f F' + Q (lower triangle, mirrored). Update:
+S = H P_p H' + R (lower, mirrored), its Cholesky factor L (refused by name when S is not positive definite);
+K' = S^{-1} H P_p by two triangular solves; v = z - H x_p - d; x_f = x_p + K v; P_f = P_p - K (H P_p) (lower,
+mirrored). The step's log-likelihood term is -1/2 (m log 2 pi + 2 sum_k log L_kk + |L^{-1} v|^2); the terms are
+summed afterwards over time as a fixed tree (statespace/arith.mojo `tree_sum`).
+MISSING OBSERVATIONS (pykalman's masked-row rule): a step whose observation has any NaN word skips the update
+(x_f = x_p, P_f = P_p) and adds a log-likelihood term of exactly 0.
+
+THE SMOOTHER (RTS): J_t = P_f,t F' P_p,t+1^{-1} (Cholesky of P_p,t+1, refused by name when not positive definite);
+x_s,t = x_f,t + J_t (x_s,t+1 - x_p,t+1); P_s,t = P_f,t + J_t (P_s,t+1 - P_p,t+1) J_t' (lower, mirrored). It runs in
+place over the filtered outputs, from T - 2 down to 0.
+
+THE INFORMATION FILTER: Y = P^{-1}, y = P^{-1} x. Predict, valid for a singular Y (a diffuse prior):
+M = F^{-T} Y_f F^{-1}, G = (I + M Q)^{-1}, Y_p = G M (lower, mirrored), y_p = G F^{-T} y_f + Y_p b. Update:
+Y_f = Y_p + H' R^{-1} H, y_f = y_p + H' R^{-1} (z - d). F^{-1}, R^{-1} and the two products with H are made once per
+filter (Gauss-Jordan with partial pivoting, statespace/mat.mojo; a singular F or R is refused by name).
+"""
+from statespace.arith import SP, sadd, ssub, smul, slog, sload, is_missing, tdot, tree_sum, SS_LOG_2PI
+from statespace.mat import (
+    mirror_lower, copy_words, chol_lower, chol_solve_cols, chol_forward_vec, gj_inverse, mat_mul, mat_mul_bt,
+    sym_mul_bt_add,
+)
+from statespace.request import (
+    SS_NMAT, ss_status, SS_ST_S_NOT_PD, SS_ST_PRED_NOT_PD, SS_ST_F_SINGULAR, SS_ST_R_SINGULAR, SS_ST_P0_SINGULAR,
+    SS_ST_G_SINGULAR,
+)
+
+# workspace matrix slots (nb x nb words each; statespace/request.mojo `ss_ws_words`)
+comptime W_PP = 0
+comptime W_PF = 1
+comptime W_HP = 2
+comptime W_S = 3
+comptime W_KT = 4
+comptime W_FP = 5
+comptime W_A = 6
+comptime W_LP = 7
+comptime W_D = 8
+comptime W_E = 9
+comptime W_G = 10
+comptime W_AUG = 11  # two slots: 11 and 12 (n x 2n)
+comptime W_T = 13
+# workspace vector slots (nb words each)
+comptime V_XP = 0
+comptime V_XF = 1
+comptime V_V = 2
+comptime V_W = 3
+comptime V_DX = 4
+comptime V_U = 5
+comptime V_LG = 6
+comptime V_C = 7
+comptime V_X0 = 8
+comptime V_T1 = 9
+comptime V_T2 = 10
+comptime V_T3 = 11
+
+
+@always_inline
+def wmat(ws: SP, nb: Int, slot: Int) -> SP:
+    return ws + slot * nb * nb
+
+
+@always_inline
+def wvec(ws: SP, nb: Int, slot: Int) -> SP:
+    return ws + SS_NMAT * nb * nb + slot * nb
+
+
+@always_inline
+def per(p: SP, flag: Int, b: Int, words: Int) -> SP:
+    """Filter b's model array: the shared words (flag 0) or entry b of a per-filter array."""
+    if flag != 0:
+        return p + b * words
+    return p
+
+
+@always_inline
+def obs_missing(z: SP, m: Int) -> Bool:
+    """PINNED DECISION (statespace/arith.mojo `is_missing`): the step is missing when ANY of its m words is a NaN."""
+    var missing = False
+    for k in range(m):
+        if is_missing(z[k]):
+            missing = True
+    return missing
+
+
+@always_inline
+def kf_update[W: Int](
+    n: Int, m: Int, nb: Int, z: SP, hb: SP, rb: SP, dofb: SP, xp: SP, pp: SP, xf: SP, pf: SP, ws: SP,
+) -> Int:
+    """The update of one step (module docstring), from (xp, pp) into (xf, pf). Returns 0 with the step's
+    log-likelihood term in ws's V_T1 word 0, or 1 when S is not positive definite. `pf` and `pp` never alias."""
+    var v = wvec(ws, nb, V_V)
+    for k in range(m):
+        v[k] = ssub(sload(z, k), sadd(tdot[W](hb + k * n, 1, xp, 1, n), sload(dofb, k)))
+    return kf_update_v[W](n, m, nb, hb, rb, xp, pp, xf, pf, ws)
+
+
+@always_inline
+def kf_update_v[W: Int](n: Int, m: Int, nb: Int, hb: SP, rb: SP, xp: SP, pp: SP, xf: SP, pf: SP, ws: SP) -> Int:
+    """The update with the innovation v already in ws's V_V slot (the linear filter's z - H x_p - d, the extended
+    filter's z - h(x_p) with its bearing wrapped): S, its factor, the gain, the posterior and the step's term."""
+    var hp = wmat(ws, nb, W_HP)
+    var s = wmat(ws, nb, W_S)
+    var kt = wmat(ws, nb, W_KT)
+    var v = wvec(ws, nb, V_V)
+    var w = wvec(ws, nb, V_W)
+    var lg = wvec(ws, nb, V_LG)
+    mat_mul[W](hb, pp, hp, m, n, n)
+    sym_mul_bt_add[W](hp, hb, rb, s, m, n)
+    if chol_lower[W](s, m) != 0:
+        return 1
+    for i in range(m * n):
+        kt[i] = hp[i]
+    chol_solve_cols[W](s, m, kt, n)
+    chol_forward_vec[W](s, m, v, w)
+    var quad = tdot[W](w, 1, w, 1, m)
+    for k in range(m):
+        lg[k] = slog(s[k * m + k])
+    var logdet = smul(Float32(2.0), tree_sum(lg, m))
+    var term = smul(Float32(-0.5), sadd(sadd(smul(Float32(m), SS_LOG_2PI), logdet), quad))
+    for i in range(n):
+        xf[i] = sadd(xp[i], tdot[W](kt + i, n, v, 1, m))
+    for i in range(n):
+        for j in range(i + 1):
+            pf[i * n + j] = ssub(pp[i * n + j], tdot[W](kt + i, n, hp + j, n, m))
+    mirror_lower(pf, n)
+    var slot = wvec(ws, nb, V_T1)
+    slot[0] = term
+    return 0
+
+
+@always_inline
+def kf_predict[W: Int](n: Int, nb: Int, fb: SP, qb: SP, bob: SP, xf: SP, pf: SP, xp: SP, pp: SP, ws: SP):
+    """x_p = F x_f + b; P_p = F P_f F' + Q (lower, mirrored). `pp` never aliases `pf`."""
+    var fp = wmat(ws, nb, W_FP)
+    for i in range(n):
+        xp[i] = sadd(tdot[W](fb + i * n, 1, xf, 1, n), sload(bob, i))
+    mat_mul[W](fb, pf, fp, n, n, n)
+    sym_mul_bt_add[W](fp, fb, qb, pp, n, n)
+
+
+@always_inline
+def kf_filter_one[W: Int](
+    b: Int, nt: Int, n: Int, m: Int, nb: Int,
+    x: SP, f: SP, f_per: Int, h: SP, h_per: Int, q: SP, q_per: Int, r: SP, r_per: Int,
+    bo: SP, bo_per: Int, dof: SP, dof_per: Int, x0: SP, x0_per: Int, p0: SP, p0_per: Int,
+    mean: SP, keep_mean: Int, cov: SP, keep_cov: Int, pmean: SP, pcov: SP, keep_pred: Int, llt: SP, ws: SP,
+) -> Int32:
+    """Filter b over its nt steps (module docstring). Filtered means / covariances go to `mean` / `cov` (B, T, n)
+    and (B, T, n, n) when kept, else to one workspace slot each (overwritten step by step); the predicted ones to
+    `pmean` / `pcov` likewise; the log-likelihood terms to llt (B, T). Returns the status word (0 or the refusal)."""
+    var fb = per(f, f_per, b, n * n)
+    var hb = per(h, h_per, b, m * n)
+    var qb = per(q, q_per, b, n * n)
+    var rb = per(r, r_per, b, m * m)
+    var bob = per(bo, bo_per, b, n)
+    var dofb = per(dof, dof_per, b, m)
+    var x0b = per(x0, x0_per, b, n)
+    var p0b = per(p0, p0_per, b, n * n)
+    var xs = n if keep_mean != 0 else 0
+    var cs = n * n if keep_cov != 0 else 0
+    var ps = n if keep_pred != 0 else 0
+    var pcs = n * n if keep_pred != 0 else 0
+    var xbase = mean + b * nt * n if keep_mean != 0 else wvec(ws, nb, V_XF)
+    var cbase = cov + b * nt * n * n if keep_cov != 0 else wmat(ws, nb, W_PF)
+    var pbase = pmean + b * nt * n if keep_pred != 0 else wvec(ws, nb, V_XP)
+    var pcbase = pcov + b * nt * n * n if keep_pred != 0 else wmat(ws, nb, W_PP)
+    var lt = llt + b * nt
+    for t in range(nt):  # the recursion over time (serial by nature)
+        var xp = pbase + t * ps
+        var pp = pcbase + t * pcs
+        var xf = xbase + t * xs
+        var pf = cbase + t * cs
+        if t == 0:
+            copy_words(xp, x0b, n)
+            copy_words(pp, p0b, n * n)
+        else:
+            kf_predict[W](n, nb, fb, qb, bob, xbase + (t - 1) * xs, cbase + (t - 1) * cs, xp, pp, ws)
+        var z = x + (b * nt + t) * m
+        if obs_missing(z, m):
+            copy_words(xf, xp, n)
+            copy_words(pf, pp, n * n)
+            lt[t] = Float32(0.0)
+            continue
+        if kf_update[W](n, m, nb, z, hb, rb, dofb, xp, pp, xf, pf, ws) != 0:
+            return ss_status(SS_ST_S_NOT_PD, t)
+        var term = wvec(ws, nb, V_T1)
+        lt[t] = term[0]
+    return Int32(0)
+
+
+@always_inline
+def kf_smooth_one[W: Int](
+    b: Int, nt: Int, n: Int, nb: Int, f: SP, f_per: Int, mean: SP, cov: SP, pmean: SP, pcov: SP, ws: SP,
+) -> Int32:
+    """The RTS pass of filter b IN PLACE over its filtered outputs (module docstring), from step T - 2 down to 0.
+    Returns the status word."""
+    var fb = per(f, f_per, b, n * n)
+    var a = wmat(ws, nb, W_A)
+    var lp = wmat(ws, nb, W_LP)
+    var jt = wmat(ws, nb, W_KT)
+    var d = wmat(ws, nb, W_D)
+    var e = wmat(ws, nb, W_E)
+    var tmp = wmat(ws, nb, W_T)
+    var dx = wvec(ws, nb, V_DX)
+    var xb = mean + b * nt * n
+    var cb = cov + b * nt * n * n
+    var pxb = pmean + b * nt * n
+    var pcb = pcov + b * nt * n * n
+    var t = nt - 2
+    while t >= 0:  # the backward recursion over time (serial by nature)
+        var xf = xb + t * n
+        var pf = cb + t * n * n
+        var xs1 = xb + (t + 1) * n
+        var ps1 = cb + (t + 1) * n * n
+        var xp1 = pxb + (t + 1) * n
+        var pp1 = pcb + (t + 1) * n * n
+        mat_mul_bt[W](pf, fb, a, n, n, n)
+        copy_words(lp, pp1, n * n)
+        if chol_lower[W](lp, n) != 0:
+            return ss_status(SS_ST_PRED_NOT_PD, t + 1)
+        for k in range(n):
+            for i in range(n):
+                jt[k * n + i] = a[i * n + k]
+        chol_solve_cols[W](lp, n, jt, n)
+        for i in range(n):
+            dx[i] = ssub(xs1[i], xp1[i])
+        for i in range(n * n):
+            d[i] = ssub(ps1[i], pp1[i])
+        for i in range(n):
+            for j in range(n):
+                e[i * n + j] = tdot[W](jt + i, n, d + j, n, n)
+        for i in range(n):
+            for j in range(i + 1):
+                tmp[i * n + j] = sadd(pf[i * n + j], tdot[W](e + i * n, 1, jt + j, n, n))
+        mirror_lower(tmp, n)
+        for i in range(n):
+            xf[i] = sadd(xf[i], tdot[W](jt + i, n, dx, 1, n))
+        for i in range(n * n):
+            pf[i] = tmp[i]
+        t -= 1
+    return Int32(0)
+
+
+@always_inline
+def kf_info_one[W: Int](
+    b: Int, nt: Int, n: Int, m: Int, nb: Int,
+    x: SP, f: SP, f_per: Int, h: SP, h_per: Int, q: SP, q_per: Int, r: SP, r_per: Int,
+    bo: SP, bo_per: Int, dof: SP, dof_per: Int, x0: SP, x0_per: Int, p0: SP, p0_per: Int,
+    info0: Int, iv0: SP, iv0_per: Int, im0: SP, im0_per: Int, ivec: SP, imat: SP, ws: SP,
+) -> Int32:
+    """The information filter of filter b (module docstring): the filtered information vectors to `ivec` (B, T, n)
+    and matrices to `imat` (B, T, n, n). Returns the status word."""
+    var fb = per(f, f_per, b, n * n)
+    var hb = per(h, h_per, b, m * n)
+    var qb = per(q, q_per, b, n * n)
+    var rb = per(r, r_per, b, m * m)
+    var bob = per(bo, bo_per, b, n)
+    var dofb = per(dof, dof_per, b, m)
+    var finv = wmat(ws, nb, W_FP)
+    var rinv = wmat(ws, nb, W_HP)
+    var htr = wmat(ws, nb, W_S)
+    var htrh = wmat(ws, nb, W_LP)
+    var t1 = wmat(ws, nb, W_A)
+    var mm = wmat(ws, nb, W_D)
+    var a2 = wmat(ws, nb, W_E)
+    var g = wmat(ws, nb, W_G)
+    var aug = wmat(ws, nb, W_AUG)
+    var yp = wmat(ws, nb, W_PP)
+    var vp = wvec(ws, nb, V_XP)
+    var u = wvec(ws, nb, V_U)
+    var c = wvec(ws, nb, V_C)
+    if gj_inverse[W](fb, n, aug, finv) != 0:
+        return ss_status(SS_ST_F_SINGULAR, 0)
+    if gj_inverse[W](rb, m, aug, rinv) != 0:
+        return ss_status(SS_ST_R_SINGULAR, 0)
+    mirror_lower(rinv, m)
+    for i in range(n):
+        for k in range(m):
+            htr[i * m + k] = tdot[W](hb + i, n, rinv + k, m, m)
+    for i in range(n):
+        for j in range(i + 1):
+            htrh[i * n + j] = tdot[W](htr + i * m, 1, hb + j, n, m)
+    mirror_lower(htrh, n)
+    var vb = ivec + b * nt * n
+    var mb = imat + b * nt * n * n
+    for t in range(nt):  # the recursion over time (serial by nature)
+        var yf = vb + t * n
+        var yy = mb + t * n * n
+        if t == 0:
+            if info0 != 0:
+                copy_words(yp, per(im0, im0_per, b, n * n), n * n)
+                copy_words(vp, per(iv0, iv0_per, b, n), n)
+            else:
+                if gj_inverse[W](per(p0, p0_per, b, n * n), n, aug, yp) != 0:
+                    return ss_status(SS_ST_P0_SINGULAR, 0)
+                mirror_lower(yp, n)
+                var x0b = per(x0, x0_per, b, n)
+                for i in range(n):
+                    vp[i] = tdot[W](yp + i * n, 1, x0b, 1, n)
+        else:
+            var yfp = vb + (t - 1) * n
+            var yyp = mb + (t - 1) * n * n
+            mat_mul[W](yyp, finv, t1, n, n, n)
+            for i in range(n):
+                for j in range(i + 1):
+                    mm[i * n + j] = tdot[W](finv + i, n, t1 + j, n, n)
+            mirror_lower(mm, n)
+            for i in range(n):
+                for j in range(n):
+                    var one = Float32(1.0) if i == j else Float32(0.0)
+                    a2[i * n + j] = sadd(one, tdot[W](mm + i * n, 1, qb + j, n, n))
+            if gj_inverse[W](a2, n, aug, g) != 0:
+                return ss_status(SS_ST_G_SINGULAR, t)
+            for i in range(n):
+                for j in range(i + 1):
+                    yp[i * n + j] = tdot[W](g + i * n, 1, mm + j, n, n)
+            mirror_lower(yp, n)
+            for i in range(n):
+                u[i] = tdot[W](finv + i, n, yfp, 1, n)
+            for i in range(n):
+                vp[i] = sadd(tdot[W](g + i * n, 1, u, 1, n), tdot[W](yp + i * n, 1, bob, 1, n))
+        var z = x + (b * nt + t) * m
+        if obs_missing(z, m):
+            copy_words(yf, vp, n)
+            copy_words(yy, yp, n * n)
+            continue
+        for k in range(m):
+            c[k] = ssub(sload(z, k), sload(dofb, k))
+        for i in range(n * n):
+            yy[i] = sadd(yp[i], htrh[i])
+        for i in range(n):
+            yf[i] = sadd(vp[i], tdot[W](htr + i * m, 1, c, 1, m))
+    return Int32(0)
+
+
+@always_inline
+def kf_ll_one(b: Int, nt: Int, llt: SP, out_ll: SP):
+    """out_ll[b] = the tree sum of filter b's nt terms (statespace/arith.mojo `tree_sum`, in place over them)."""
+    out_ll[b] = tree_sum(llt + b * nt, nt)
