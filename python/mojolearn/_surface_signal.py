@@ -20,6 +20,9 @@ FAMILIES = (
             "fn-signal-resample",
             "fn-signal-design",
             "fn-signal-spectral",
+            "fn-signal-stft",
+            "fn-signal-wavelet",
+            "fn-signal-changepoint",
         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -27,12 +30,15 @@ FAMILIES = (
             "signal.lfilter", "signal.sosfilt", "signal.filtfilt", "signal.sosfiltfilt", "signal.upfirdn",
             "signal.resample_poly", "signal.get_window", "signal.firwin", "signal.butter", "signal.cheby1",
             "signal.cheby2", "signal.lfilter_zi", "signal.sosfilt_zi", "signal.welch", "signal.periodogram",
+            "signal.stft", "signal.istft", "signal.spectrogram", "signal.csd", "signal.dwt", "signal.idwt",
+            "signal.wavedec", "signal.waverec", "signal.WaveletPacket", "signal.cwt", "signal.cusum", "signal.Pelt",
+            "signal.online_changepoint_detection",
         ),
-        display="the digital filters, filter designs, windows, polyphase resampling and spectral densities of "
-                "mojolearn.signal",
+        display="the digital filters, filter designs, windows, resampling, spectral analysis, wavelets and change "
+                "points of mojolearn.signal",
         host_modules=(
             "signal/sig_body.mojo", "signal/sig_plan.mojo", "signal/sig_math.mojo", "signal/windows.mojo",
-            "signal/design.mojo", "signal/host/sig_host.mojo", "x_fft/fft_body.mojo", "x_fft/fft_plan.mojo",
+            "signal/design.mojo", "signal/wavelets.mojo", "signal/changepoint.mojo", "signal/host/sig_host.mojo", "x_fft/fft_body.mojo", "x_fft/fft_plan.mojo",
             "x_fft/fft_tables.mojo", "x_fft/host/fft_host.mojo",
         ),
         exports=(
@@ -52,6 +58,9 @@ TRAINING_LANE_NAMES = {
     "fn-signal-resample": "upfirdn (up, down, both) and resample_poly (Kaiser default, a named window, given taps)",
     "fn-signal-design": "get_window (every window family), firwin (lowpass, bandpass, Kaiser width), butter, cheby1 "
                         "and cheby2 in ba, zpk and sos forms, lfilter_zi, sosfilt_zi",
+    "fn-signal-stft": "stft (zero and odd boundary, padded and not, one- and two-sided), istft, spectrogram, csd",
+    "fn-signal-wavelet": "dwt, idwt, wavedec, waverec, WaveletPacket, cwt (morl, mexh), cusum",
+    "fn-signal-changepoint": "Pelt (l2) and online_changepoint_detection (CPU only)",
     "fn-signal-spectral": "welch (constant and linear detrend, density and spectrum, one- and two-sided, window "
                           "values, an inner axis) and periodogram (boxcar, zero-padded, cropped)",
 }
@@ -62,4 +71,7 @@ PUBLIC_PENDING_LANES = {
     "fn-signal-resample": "no reference",
     "fn-signal-design": "no reference",
     "fn-signal-spectral": "no reference",
+    "fn-signal-stft": "no reference",
+    "fn-signal-wavelet": "no reference",
+    "fn-signal-changepoint": "no reference",
 }
