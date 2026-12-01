@@ -302,7 +302,9 @@ def _connect_classes(context, ridge_class, linear_class):
 def _connect_tables(context, decomp):
     # glue: connect the linear estimators' compiled entries of both numeric
     # modes into the context's tables, in place, once at setup; `decomp` also
-    # connects LinearRegression's TSQR image.
+    # connects LinearRegression's TSQR image. Linear family only: `connect`
+    # and `connect_public_classes` (`linear_model`); a decomposition bridge
+    # never calls it (`connect_shared`).
     from types import BuiltinFunctionType
     from . import _backend
     connected = context["classical_bindings"]
@@ -355,18 +357,29 @@ def connect(ridge_class, linear_class=None):
 
 
 def connect_shared():
-    """The classical connection with no estimator class in it: the admission
-    state, the doors and the linear estimators' tables (TSQR included). The
-    decomposition bridges copy it for their own contexts
+    """The classical connection with no estimator class and no estimator
+    table in it: the admission state and the empty class tables of
+    `_connect_base`. The decomposition bridges copy it for their own contexts
     (`_native_decomp_bridge`, `_native_pca_bridge`, `_native_ipca_bridge`,
     `_native_tsvd_bridge`); they passed Ridge and LinearRegression to
     `connect` for the class keys, which no decomposition owner reads, and so
-    imported `linear_model` (lane host-glue-finish-1, 2026-11-28)."""
+    imported `linear_model` (lane host-glue-finish-1, 2026-11-28).
+
+    It also filled the linear estimators' tables of both modes (`_connect_tables`:
+    the estimators and x_linear images, LinearRegression's TSQR image and the
+    x_metrics score table), which no decomposition owner reads either: their
+    only readers are the linear doors (providers/python/linear_route_boundary_door.mojo
+    `classical_bindings`, linear_score_boundary_unpack.mojo and
+    member_linear_boundary_door.mojo `classical_metrics`, bindings/qn_native_door.mojo),
+    whose contexts `linear_model` connects itself (`connect_public_classes`).
+    Every decomposition process therefore loaded the linear family's images
+    and every decomposition lane recorded on a linear change; removed (lane
+    post090-vsplit-C, 2026-12-01). A decomposition family import now loads no
+    estimator image here; nothing runs on a call either way."""
     # glue: import-time connection, once per family context
     global _ERROR_ENTRY, _ERROR_CONTEXT
     from ._native_host_owner import _binding
     context = _connect_base()
-    _connect_tables(context, True)
     _ERROR_ENTRY, _ERROR_CONTEXT = _binding()._module.classical_native_call, context
     return _ERROR_ENTRY, context
 

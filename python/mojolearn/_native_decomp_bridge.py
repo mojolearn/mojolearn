@@ -15,7 +15,9 @@ def connect(classes, neighbors=False, metadata=None):
 
     # The class-free classical connection (lane host-glue-finish-1): it was
     # `connect(Ridge, LinearRegression)`, which imported `linear_model` for
-    # class keys no decomposition owner reads.
+    # class keys no decomposition owner reads. It is table-free too (lane
+    # post090-vsplit-C): the linear estimators' tables it filled loaded the
+    # linear family's images here, and no decomposition owner reads them.
     _, shared = connect_classical()
     context = dict(shared)
     decomp = {}
