@@ -1,0 +1,11 @@
+{
+ "_doc": [
+  "DECLARED: the families each lane TESTS (docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md). The sequential-models",
+  "family (lane nf-particle-hmm, 2026-12-01): the hidden Markov model lanes and the particle filter lanes of",
+  "tools/identity_lanes/seqmc.py load only the family's bindings (_mojolearn_x_seqmc_host, _mojolearn_x_seqmc)."
+ ],
+ "fn-seqmc-hmm-categorical": "seqmc",
+ "fn-seqmc-hmm-gaussian": "seqmc",
+ "fn-seqmc-pf-auxiliary": "seqmc",
+ "fn-seqmc-pf-bootstrap": "seqmc"
+}
