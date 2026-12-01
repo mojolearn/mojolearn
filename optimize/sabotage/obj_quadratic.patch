@@ -1,0 +1,13 @@
+diff --git a/optimize/objective_body.mojo b/optimize/objective_body.mojo
+index 243c6afa6b..6c723344ad 100644
+--- a/optimize/objective_body.mojo
++++ b/optimize/objective_body.mojo
+@@ -46,7 +46,7 @@ def opt_objective(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32
+             var axj = opt_dot(A + j * n, x, n)
+             quad = _nd_add(quad, _nd_mul(x[j], axj))
+             if want_grad:
+-                g[j] = _nd_sub(axj, b[j])
++                g[j] = _nd_sub(axj, _nd_mul(Float32(0.999), b[j]))  # SABOTAGE (coverage-optimize-obj-quadratic): the gradient reads 0.999 b
+         return _nd_sub(_nd_mul(Float32(0.5), quad), opt_dot(b, x, n))
+     if kind == OBJ_LEAST_SQUARES:
+         var f = Float32(0)

@@ -1,0 +1,13 @@
+diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
+index 4637dcd273..9792825684 100644
+--- a/optimize/lp_body.mojo
++++ b/optimize/lp_body.mojo
+@@ -131,7 +131,7 @@ def _lp_scale(ws: PF, n: Int, m: Int, lay: LpLayout, passes: Int):
+             var nrm = Float32(0)
+             for j in range(n):  # small-loop(over row i)
+                 nrm = opt_max(nrm, opt_abs(K[i * n + j]))
+-            Et[i] = _inv_sqrt_norm(nrm)
++            Et[i] = _nd_mul(_inv_sqrt_norm(nrm), Float32(0.5))  # SABOTAGE (coverage-optimize-pdlp-scale-rows): every Ruiz row factor halved
+         for i in range(m):  # small-loop(over the rows)
+             for j in range(n):  # small-loop(over the columns)
+                 K[i * n + j] = _nd_mul(_nd_mul(Et[i], K[i * n + j]), Dt[j])

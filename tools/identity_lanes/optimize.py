@@ -148,7 +148,11 @@ def _(ml, X, yc, yr, Xh=None):
     plain (scaling 0, fixed rho), primal_infeasible, dual_infeasible, non_convex (the Cholesky pivot test) and
     max_iter (seven iterations, no intermediate check). Sabotage arms coverage-optimize-qp-projection-gpu (the
     projection's upper bound one ulp down, device only) and coverage-optimize-qp-backsolve-cpu (the transpose solve
-    skips its last row's division, host only) move every part with a solve."""
+    skips its last row's division, host only) move every part with a solve. Arms in the one body both columns
+    compile (lane cov-nf-b, 2026-12-01): coverage-optimize-qp-scale-mean (the cost scaling's mean over n + 1: every
+    scaled part), coverage-optimize-qp-rho-equality (an equality row takes the inequality rho: doc, batch, plain),
+    coverage-optimize-qp-primal-infeasible (primal_infeasible), coverage-optimize-qp-dual-infeasible
+    (dual_infeasible), coverage-optimize-qp-objective (obj_val of every solved part)."""
     return _functions_resident(ml, "solve_qp", lambda put: _optimize_qp_parts(ml), form="scalar")
 
 
@@ -159,7 +163,9 @@ def _(ml, X, yc, yr, Xh=None):
     batch (five c over a shared feasible A_ub, A_eq), restarts (checks every 8 iterations), unscaled (no Ruiz
     passes), limit (5 iterations: status 1). Sabotage arms coverage-optimize-pdlp-dual-gpu (the inequality
     multipliers' projection skipped, device only) and coverage-optimize-pdlp-restart-cpu (the candidate always the
-    average, host only)."""
+    average, host only). Arms in the one body (lane cov-nf-b, 2026-12-01): coverage-optimize-pdlp-scale-rows (every
+    Ruiz row factor halved: every part but unscaled) and coverage-optimize-pdlp-norm-bound (the step from the larger
+    norm bound: every part)."""
     return _functions_resident(ml, "linprog-pdlp", lambda put: _optimize_pdlp_parts(ml), form="scalar")
 
 
@@ -170,7 +176,10 @@ def _(ml, X, yc, yr, Xh=None):
     (Beale's cycling example: Bland's rule leaves the degenerate vertex), kinds (free, upper-only and boxed variables,
     an equality row, a flipped row), batch (four c over a shared feasible problem), infeasible, unbounded, limit (one
     pivot). Sabotage arm coverage-optimize-simplex-bland-cpu (the leaving row's tie goes to the LARGER basic index)
-    moves beale."""
+    moves beale. CPU ONLY by design (optimize/host/simplex_host.mojo: a chain of pivots, each decided by the last;
+    float64): the GPU side runs the same host image. Arms (lane cov-nf-b, 2026-12-01): coverage-optimize-simplex-pivot
+    (the pivot row's basic value off by 1e-7: every part with a pivot) and coverage-optimize-simplex-phase1 (S3 never
+    declares infeasible: infeasible)."""
     return _functions_resident(ml, "linprog-simplex", lambda put: _optimize_simplex_parts(ml), form="scalar")
 
 
@@ -211,7 +220,10 @@ def _(ml, X, yc, yr, Xh=None):
     starting points as a batch), quadratic, least_squares (a batch of starts over shared data), logistic (L2 0.1),
     logistic_nm, line_search (one trial per search: the abnormal line-search status). Sabotage arms
     coverage-optimize-min-armijo-cpu (the Armijo constant 0.5, host only) and coverage-optimize-min-centroid-gpu
-    (the Nelder-Mead centroid scaled by 0.999, device only)."""
+    (the Nelder-Mead centroid scaled by 0.999, device only). Arms in the one body (lane cov-nf-b, 2026-12-01):
+    coverage-optimize-min-lbfgs-gamma (the two-loop's initial Hessian scale halved: every L-BFGS part),
+    coverage-optimize-min-nm-expansion (chi 1.5: rosen_nm, logistic_nm), coverage-optimize-obj-rosenbrock,
+    -obj-quadratic, -obj-least-squares and -obj-logistic (each objective's value or gradient: its parts)."""
     return _functions_resident(ml, "minimize", lambda put: _optimize_min_parts(ml), form="scalar")
 
 

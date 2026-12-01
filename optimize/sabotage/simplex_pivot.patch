@@ -1,0 +1,13 @@
+diff --git a/optimize/host/simplex_host.mojo b/optimize/host/simplex_host.mojo
+index b8b570a9e7..39ff845086 100644
+--- a/optimize/host/simplex_host.mojo
++++ b/optimize/host/simplex_host.mojo
+@@ -157,7 +157,7 @@ def _pivot(mut t: SimplexTableau, p: Int, q: Int):
+     var piv = t.col[p]
+     for k in range(m):  # native data loop (over row p)
+         t.binv[p * m + k] = t.binv[p * m + k] / piv
+-    t.xb[p] = t.xb[p] / piv
++    t.xb[p] = t.xb[p] / piv * Float64(1.0000001)  # SABOTAGE (coverage-optimize-simplex-pivot): the pivot row's basic value off by 1e-7
+     for r in range(m):  # native data loop (over the other rows)
+         if r == p:
+             continue

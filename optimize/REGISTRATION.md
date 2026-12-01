@@ -113,3 +113,37 @@ def main() raises:
   release-family derivation must see `pmx/words.mojo` in both optimize units' closures.
 - No other nf lane. Portfolio construction (scope item 4) is NOT in this lane (see docs/families/optimize.md
   "Left"); it is written on top of `OPT_OP_QP` and needs no other lane.
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-b (optimize part). Nothing compiled or run; every patch passes `git apply --check` on the tree as left.
+
+### tools/identity_lanes/coverage_sabotage.tsv: append (TAB separated: arm, patch, bindings, side, lanes, why)
+
+```
+coverage-optimize-qp-scale-mean	optimize/sabotage/qp_scale_mean.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-qp	optimize/qp_body.mojo _qp_scale (the one body both columns run) divides the cost scaling's mean by n + 1 for n: every scaled part of fn-optimize-qp moves on both sides. Lane cov-nf-b, 2026-12-01.
+coverage-optimize-qp-rho-equality	optimize/sabotage/qp_rho_equality.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-qp	optimize/qp_body.mojo _qp_rho_vec gives an equality row the inequality rho (not 1e3 rho): the parts with an equality row (doc, batch, plain) move on both sides.
+coverage-optimize-qp-primal-infeasible	optimize/sabotage/qp_primal_infeasible.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-qp	optimize/qp_body.mojo _qp_primal_infeasible compares the certificate with 0 (never passes): part primal_infeasible runs to max_iter on both sides.
+coverage-optimize-qp-dual-infeasible	optimize/sabotage/qp_dual_infeasible.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-qp	optimize/qp_body.mojo _qp_dual_infeasible returns False at its end (never passes): part dual_infeasible runs to max_iter on both sides.
+coverage-optimize-qp-objective	optimize/sabotage/qp_objective.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-qp	optimize/qp_body.mojo _qp_original_objective takes a quarter of x'Px: info.obj_val of every solved part moves on both sides.
+coverage-optimize-pdlp-scale-rows	optimize/sabotage/pdlp_scale_rows.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-lp-pdlp	optimize/lp_body.mojo _lp_scale halves every Ruiz row factor: every scaled part (all but unscaled) moves on both sides.
+coverage-optimize-pdlp-norm-bound	optimize/sabotage/pdlp_norm_bound.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-lp-pdlp	optimize/lp_body.mojo _lp_norm_bound returns the larger of its two bounds, so the PDHG step is smaller: every part moves on both sides.
+coverage-optimize-simplex-pivot	optimize/sabotage/simplex_pivot.patch	build_x_optimize_host	cpu+gpu	fn-optimize-lp-simplex	optimize/host/simplex_host.mojo _pivot puts the pivot row's basic value 1e-7 off: every part with a pivot moves. The simplex method runs on the host image on both sides (CPU only by design), as coverage-optimize-simplex-bland-cpu.
+coverage-optimize-simplex-phase1	optimize/sabotage/simplex_phase1.patch	build_x_optimize_host	cpu+gpu	fn-optimize-lp-simplex	optimize/host/simplex_host.mojo opt_simplex_problem's phase 1 verdict (S3) never declares infeasible: part infeasible moves (host image on both sides).
+coverage-optimize-min-lbfgs-gamma	optimize/sabotage/min_lbfgs_gamma.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-minimize	optimize/min_body.mojo _opt_lbfgs halves the two-loop recursion's initial Hessian scale: every L-BFGS part moves on both sides (the existing L-BFGS arm is host only).
+coverage-optimize-min-nm-expansion	optimize/sabotage/min_nm_expansion.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-minimize	optimize/min_body.mojo _opt_nelder_mead expands with chi 1.5 for 2: rosen_nm and logistic_nm move on both sides (the existing Nelder-Mead arm is device only).
+coverage-optimize-obj-rosenbrock	optimize/sabotage/obj_rosenbrock.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-minimize	optimize/objective_body.mojo opt_objective's Rosenbrock value takes 101 for 100: rosen_lbfgs, rosen_nm and line_search move on both sides.
+coverage-optimize-obj-quadratic	optimize/sabotage/obj_quadratic.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-minimize	optimize/objective_body.mojo opt_objective's quadratic gradient reads 0.999 b: part quadratic moves on both sides.
+coverage-optimize-obj-least-squares	optimize/sabotage/obj_least_squares.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-minimize	optimize/objective_body.mojo opt_objective's least-squares residual reads 0.999 b: part least_squares moves on both sides.
+coverage-optimize-obj-logistic	optimize/sabotage/obj_logistic.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-minimize	optimize/objective_body.mojo opt_objective's logistic gradient reads 0.999 y: part logistic moves on both sides.
+```
+
+### python/mojolearn/_digest_rows_optimize.py (created)
+
+`QPResult` and `QPInfo` derive from `_mode.CheckMixin` and so have `digest_` / `training_digest_`; their rows are in
+the new `_digest_rows_optimize.py`, imported by `optimize.py`. The release python rule `_digest_rows_*.py -> shared`
+already covers the file: no `release_families.json` edit. `optimize.py` now imports `_mode` (shared) at its import:
+RUN OWED the smoke's `lane-loads` check for the four fn-optimize lanes (they must load only optimize and shared).
+`OptimizeResult` (scipy's dict type) has no `digest_`: its items are not instance fields the compiled walk reads.
+If the owner of `_digest_fields.py` / `_mode.py` adds a public digest call for function results, it should take a
+dict (subclass) of Arrays and numbers, so `linprog` / `minimize` results are digestible by it.

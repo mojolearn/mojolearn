@@ -1,0 +1,13 @@
+diff --git a/optimize/host/simplex_host.mojo b/optimize/host/simplex_host.mojo
+index b8b570a9e7..e53b307faf 100644
+--- a/optimize/host/simplex_host.mojo
++++ b/optimize/host/simplex_host.mojo
+@@ -284,7 +284,7 @@ def opt_simplex_problem(bidx: Int, c_in: PD, aub: PD, bub: PD, aeq: PD, beq: PD,
+         if t.basis[r] >= cols:
+             w = w + t.xb[r]
+     var feas_tol = identical_mul64(tol, rhs_sum if rhs_sum > Float64(1) else Float64(1))
+-    if status == 0 and w > feas_tol:
++    if status == 0 and w > identical_mul64(feas_tol, Float64(1.0e30)):  # SABOTAGE (coverage-optimize-simplex-phase1): S3 never declares infeasible
+         status = LP_INFEASIBLE
+     if status == 0:
+         # the artificials still basic (at zero) leave on the smallest nonartificial column with an entry above tol

@@ -1,0 +1,13 @@
+diff --git a/optimize/qp_body.mojo b/optimize/qp_body.mojo
+index 553e5644b1..b5aa440206 100644
+--- a/optimize/qp_body.mojo
++++ b/optimize/qp_body.mojo
+@@ -408,7 +408,7 @@ def _qp_original_objective(P: PF, q: PF, x: PF, n: Int) -> Float32:
+             var pjk = P[j * n + k] if j <= k else P[k * n + j]
+             acc = _nd_add(acc, _nd_mul(pjk, x[k]))
+         quad = _nd_add(quad, _nd_mul(x[j], acc))
+-    return _nd_add(_nd_mul(Float32(0.5), quad), opt_dot(q, x, n))
++    return _nd_add(_nd_mul(Float32(0.25), quad), opt_dot(q, x, n))  # SABOTAGE (coverage-optimize-qp-objective): obj_val with a quarter of x'Px
+ 
+ 
+ @always_inline
