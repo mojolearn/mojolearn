@@ -6,16 +6,21 @@ The survx family (release family `survx`, bindings/release_families.json):
 the Aalen-Johansen estimator, the Fine-Gray and cause-specific Cox models of
 competing risks and the parametric accelerated failure time models, one host
 binding `_mojolearn_x_survx_host` loaded by the glue itself
-(python/mojolearn/_survx_door.py). No GPU binding: every estimator runs on the
-host cores in float64. The Fine-Gray and cause-specific fits call the survival
-family's Cox door compiled into this binding (bindings/survx_cr_door.mojo).
+(python/mojolearn/_survx_door.py). The GPU binding `_mojolearn_x_survx` (lane
+cov-nf-b, GPU-gap round, 2026-12-01; bindings/build_x_survx.sh) runs the reads and
+the accelerated failure time fits on the device from the same bodies; the host
+binding exports the same RUN entry (the host column) so it routes the GPU name on a
+CPU-only installation. The Fine-Gray and cause-specific fits call the survival
+family's Cox door compiled into this binding (bindings/survx_cr_door.mojo), which
+runs the survival GPU image for a GPU call. The Aalen-Johansen fit stays on the
+host (owed).
 """
-GPU_BINDINGS = ()
+GPU_BINDINGS = ("_mojolearn_x_survx",)
 FAMILIES = (
     dict(
         family="x_survx",
         binding="_mojolearn_x_survx_host",
-        routes=None,
+        routes="_mojolearn_x_survx",
         loaded_by="python/mojolearn/_survx_door.py",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
         training_lanes=(
@@ -31,9 +36,10 @@ FAMILIES = (
                  "ExponentialAFTFitter", "LogNormalAFTFitter", "LogLogisticAFTFitter"),
         display="competing risks and parametric survival (Aalen-Johansen, Fine-Gray, cause-specific Cox, AFT models)",
         host_modules=(
-            "survx/common.mojo", "survx/aj.mojo", "survx/finegray.mojo", "survx/csh.mojo", "survx/aft.mojo",
+            "survx/common.mojo", "survx/aj.mojo", "survx/finegray.mojo", "survx/aft.mojo", "survx/aft_body.mojo",
+            "survx/dmath.mojo", "survx/reads.mojo", "core/d64_words.mojo", "core/soft_f64.mojo",
             "bindings/survx_family_door.mojo", "bindings/survx_aj_door.mojo", "bindings/survx_cr_door.mojo",
-            "bindings/survx_aft_door.mojo",
+            "bindings/survx_aft_door.mojo", "bindings/survx_run_door.mojo",
             # compiled in from the survival family (read and called, never edited)
             "survival/common.mojo", "survival/km.mojo", "survival/cox.mojo", "survival/scan.mojo",
             "survival/w64.mojo", "survival/run.mojo", "survival/metrics.mojo", "core/tails64.mojo",
@@ -42,9 +48,12 @@ FAMILIES = (
         exports=(
             "x_survx_call",
             "x_survx_host_numeric_mode", "x_survx_host_vendor", "x_survx_host_column", "x_survx_host_sabotage",
+            # GPU-gap round: the RUN entry and read-backs of the GPU binding, the host column behind them
+            "x_survx_run", "x_survx_numeric_mode", "x_survx_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
-        wheel_note="Ships: the survx family (host cores, every installation).",
+        wheel_note="Ships: the survx family (host cores, every installation; the CPU route of the reads and the "
+                   "AFT fits beside the GPU binding).",
         ships_in_wheel=True,
     ),
 )

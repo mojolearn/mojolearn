@@ -1,11 +1,12 @@
-diff --git a/survx/aj.mojo b/survx/aj.mojo
---- a/survx/aj.mojo
-+++ b/survx/aj.mojo
-@@ -296,6 +296,6 @@
-     def read(unit: Int) {imm chunk, imm n_x, imm times, imm cif, imm count, imm xs, imm dst}:
-         for j in range(unit * chunk, min((unit + 1) * chunk, n_x)):  # this task's times
-             var at = last_at_or_before(times, count, xs[j])
--            dst[j] = cif[at] if at >= 0 else 0.0
-+            dst[j] = cif[at] + 1.0e-9 if at >= 0 else 0.0  # SABOTAGE (coverage-survx-aj-read)
+diff --git a/survx/reads.mojo b/survx/reads.mojo
+--- a/survx/reads.mojo
++++ b/survx/reads.mojo
+@@ -185,7 +185,7 @@
+ def aj_read_body(j: Int, times: WP64, cif: WP64, count: Int, xs: WP64, dst: WP64):
+     """The fitted incidence at xs[j] as a right-continuous step (0 before the first fitted time)."""
+     var at = w_last_at_or_before(times, count, xs[j])
+-    dst[j] = cif[at] if at >= 0 else D64_ZERO
++    dst[j] = dadd(cif[at], UInt64(0x3E112E0BE826D695)) if at >= 0 else D64_ZERO  # SABOTAGE (coverage-survx-aj-read)
  
-     host_parallelize(read, units)
+ 
+ # ================================================================ the host column

@@ -1,12 +1,14 @@
 {
  "_doc": [
-  "DECLARED (lane nf-survx, 2026-12-01). The lanes of tools/identity_lanes/survx.py test the survx family only: they",
-  "load `_mojolearn_x_survx_host` through python/mojolearn/survx.py and _survx_door.py. The Fine-Gray and",
-  "cause-specific fits call the survival family's Cox door compiled into that binding (bindings/survx_cr_door.mojo),",
-  "not the survival binding, so no survival binding or survival glue module is loaded."
+  "DECLARED (lane nf-survx, 2026-12-01; GPU-gap round, lane cov-nf-b). The lanes of tools/identity_lanes/survx.py",
+  "test the survx family: they load `_mojolearn_x_survx_host` and, on a GPU installation, the survx GPU image",
+  "`_mojolearn_x_survx` through python/mojolearn/survx.py and _survx_door.py. The Fine-Gray and cause-specific Cox",
+  "steps run the survival family's Cox model: its door compiled into the survx host binding, and on a GPU",
+  "installation the survival GPU image `_mojolearn_x_survival`, which _survx_door.py connects at import for every",
+  "survx lane. So every lane declares survival and survx."
  ],
- "fn-survx-aft": "survx",
- "fn-survx-aj": "survx",
- "fn-survx-csh": "survx",
- "fn-survx-finegray": "survx"
+ "fn-survx-aft": ["survival", "survx"],
+ "fn-survx-aj": ["survival", "survx"],
+ "fn-survx-csh": ["survival", "survx"],
+ "fn-survx-finegray": ["survival", "survx"]
 }

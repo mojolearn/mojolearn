@@ -29,7 +29,11 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, dexp, dlog, dlt, dgt, dneg
-from survival.common import tasks_for
+from survival.common import F64P, tasks_for
+from survx.aft import (
+    aft_fit, aft_publish, aft_param_count, aft_who, RUN_AFT_FIT, FW_LEN, FW_KIND, FW_N, FW_P, FW_X, FW_T, FW_D, FW_WT,
+    FW_PEN, FW_PREC, FW_RPREC, FW_MAXSTEPS,
+)
 from survival.w64 import WP64, IP32, wp, ip, w_last_at_or_before
 from survival.cox import COX_SURVIVAL_FUNCTION, cox_predict_body, cox_predict_at_body
 from survx.dmath import d_log_q, d_softplus, d_aft_expectation
@@ -279,3 +283,21 @@ def survx_reads_host(address: Int, count: Int) raises:
         host_parallelize(aj_rows, units)
         return
     raise Error("RuntimeError: unknown survx read " + String(op))
+
+
+def survx_run_host(address: Int, count: Int) raises:
+    """RUN of one request of `x_survx_run` on the host column (the host binding exports it beside the GPU image's,
+    as the survival family does): a read, or an AFT fit (survx/aft.mojo FW_*: `aft_fit`, then `aft_publish`)."""
+    var r = request_ptr(address)
+    if r[0] == RUN_AFT_FIT:
+        if count != FW_LEN:
+            raise Error("RuntimeError: survx fit request of " + String(count) + " words")
+        var kind = r[FW_KIND]
+        var p = r[FW_P]
+        var fit = aft_fit(kind, F64P(unsafe_from_address=r[FW_X]), r[FW_N], p, F64P(unsafe_from_address=r[FW_T]),
+                          F64P(unsafe_from_address=r[FW_D]), F64P(unsafe_from_address=r[FW_WT]),
+                          bitcast[DType.float64](Int64(r[FW_PEN])), bitcast[DType.float64](Int64(r[FW_PREC])),
+                          bitcast[DType.float64](Int64(r[FW_RPREC])), r[FW_MAXSTEPS], aft_who(kind))
+        aft_publish(fit, r, aft_param_count(kind, p), p)
+        return
+    survx_reads_host(address, count)
