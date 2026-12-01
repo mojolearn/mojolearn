@@ -3,7 +3,6 @@
 # "Unverified" = no matching NVIDIA and AMD reference records in `python -m mojolearn verify --coverage`
 # for the shipped release, or (multi-GPU) no cross-vendor qualification. Remove a line once it qualifies.
 ParallelByteLanguageModelTrainer	multi-GPU: no cross-vendor qualification
-ParallelNeuralTrainer	multi-GPU: no cross-vendor qualification
 parallel_forecasting	multi-GPU: physical qualification pending
 parallel_gaussian_process	multi-GPU: physical qualification pending
 parallel_ivf	multi-GPU: physical qualification pending

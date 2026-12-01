@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Host owner of the public neural doors: transformer, Mamba and Samba blocks, neural blocks, causal language
+# Host owner of the public neural doors: transformer and Mamba blocks, neural blocks, causal language
 # models and decoding. Split out of bindings/_mojolearn_tokenizer_host.mojo (2026-11-07 host split,
 # docs/build/HOT_GROUPS.md section 6) so it compiles as its own merged group: the same compiled functions,
 # registered under the same names. bindings/_mojolearn_tokenizer_host.mojo keeps a native refusal under each
@@ -18,9 +18,6 @@ from bindings.native_transport_door import transport_initialize
 from bindings.transformer_public_native_door import transformer_public_c
 from providers.python.transformer_decode_pyapi_door import transformer_decode_native_c
 from bindings.mamba_public_native_door import mamba_native_c
-from bindings.samba_config_native_door import samba_config_c
-from bindings.samba_public_native_pack import samba_public_c
-from providers.python.samba_program_handle_pyapi_unpack import samba_program_handle_type
 from bindings.neural_block_public_door import neural_block_c
 from bindings.causal_lm_construct_door import causal_model_c
 from bindings.causal_lm_public_door import causal_public_c
@@ -98,11 +95,9 @@ def build__mojolearn_runtime_neural_host() -> PythonObject:
         module.def_py_c_function(transformer_public_c, "transformer_public_call")
         module.def_py_c_function(transformer_decode_native_c, "transformer_decode_native_call")
         module.def_py_c_function(mamba_native_c, "mamba_native_call")
-        module.def_py_c_function(samba_config_c, "samba_config_call")
-        module.def_py_c_function(samba_public_c, "samba_native_call")
-        # The Samba program handle owner (core/samba_program_handle.mojo) the
-        # Samba doors keep on a stack and a decode session: one binding owns it.
-        samba_program_handle_type(module)
+        # TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+        # (the entries samba_config_call and samba_native_call and the Samba program handle type)
         module.def_py_c_function(neural_block_c[0], "neural_block_init")
         module.def_py_c_function(neural_block_c[4], "neural_block_set_params")
         module.def_py_c_function(neural_block_c[5], "neural_block_getstate")

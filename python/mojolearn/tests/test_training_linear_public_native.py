@@ -211,13 +211,6 @@ def test_public_linear_refuses_replaced_native_entry(monkeypatch, operation):
 # checks/native_tests/training_primitives.mojo `_linear` / `_linear_gpu`.
 
 
-def test_existing_linear_backward_aligned_accumulation_contract():
-    from mojolearn.tests import test_samba_surface as existing
-    report = existing.Report()
-    existing.arm_accumulation(report)
-    assert report.rows and not report.failures, report.failures
-
-
 @pytest.fixture
 def device_binding():
     if _backend.vendor() == "cpu":

@@ -2,7 +2,7 @@
 """Initializer scalar rounding and complete draw-boundary regression oracles."""
 import pytest
 
-from mojolearn import _native_samba_bridge as bridge
+from mojolearn import _native_generator_bridge as bridge
 from mojolearn import _portable_math as _pm
 from mojolearn import _training_impl as training
 from mojolearn._verify_native_runtime import audit_native_call

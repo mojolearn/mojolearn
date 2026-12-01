@@ -98,21 +98,3 @@ def test_program_replay_refreshes_input_descriptors_and_keeps_outputs():
         retained = got.tobytes()
     gc.collect()
     assert got.tobytes() == retained
-
-
-def test_samba_dropout_metadata_refreshes_for_each_gradient_operation():
-    from mojolearn.tests.test_samba_gradients_native import _model, _reference
-
-    model = _model(['attention'], True)
-    for shape, stream in (((1, 3), 11), ((2, 2), 19)):
-        inputs = (np.arange(np.prod(shape), dtype='i4').reshape(shape) + 1)
-        targets = inputs + 1
-        expected_loss, expected_gradients = _reference(model, inputs, targets, None, stream, 3)
-        rng_before = model.generator.state_dict()
-        result = audit_native_call(model.loss_and_grads, inputs.copy(), targets.copy(),
-                                   dropout_stream=stream, token_offset=3).assert_native()
-        assert np.float32(result[0]).tobytes() == np.float32(expected_loss).tobytes()
-        assert len(result[1]) == len(expected_gradients)
-        for actual, expected in zip(result[1], expected_gradients):
-            assert actual.tobytes() == expected
-        assert model.generator.state_dict() == rng_before

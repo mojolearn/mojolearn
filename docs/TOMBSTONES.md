@@ -82,6 +82,7 @@ in the tables after the sections.
 | [59 x_decomp export rows (registration only for the owner-run bodies) and 13 *_pyapi.mojo files and the rest of the x_decomp batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | Decomposition (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_x_decomp.patch](../experiments/removed/dead_entries_x_decomp.patch) |
 | [`MOJOLEARN_NLME_JETS`](#mojolearn_nlme_jets-nlme-passes-1) (the jets over the structural parameters of NonlinearMixedEffects; with them `MOJOLEARN_NLME_LAPLACE`, the jet Laplace B arm, and the never-merged A/B define `MOJOLEARN_NLME_FAST_PASSES`) | NonlinearMixedEffects FO / FOCE / FOCEI / Laplace / SAEM, diagnostics, EBV, simulation, every width | removed (replaced on size by Andrew's direction, 2026-12-01: 55.1 MB of Metal code in nine per-width kernels -> 1.48 MB in three kernels for every width; GPU words equal host words; fit OFV equal to 1e-4 on nine cases) | 2026-12-01 | [MOJOLEARN_NLME_JETS.patch](../experiments/removed/MOJOLEARN_NLME_JETS.patch) |
 | [`SMALL_MLP_TRAINER`](#small_mlp_trainer-p090n-mlprm) (`SmallMLPTrainer`, `MLPInference`, the SmallMLPTrainer arm of `ParallelNeuralTrainer`, their native owners, the neural entry table's program family, the neural host's `mlp_forward_logits`; lanes mlp, mlp-bf16w, mlp-int8w, nn-tr-small-mlp, neural-trainer-unfused, psd-neural-trainer-ckpt; bench rows mlp-train-step, mlp-predict, mlp-infer) | Neural (training, CPU inference, parallel training) | removed by Andrew's direction, 2026-12-01: an odd bespoke net; `Sequential().linear(16).relu().linear(3)` serves its use (`e8d019abd5`) | 2026-12-01 | [SMALL_MLP_TRAINER.patch](../experiments/removed/SMALL_MLP_TRAINER.patch) |
+| [`SAMBA`](#samba-p090n-sambarm) (`SambaConfig`, `SambaStack`, `SambaState`, `SambaDecodeSession`, `SambaInference`, `ParallelNeuralTrainer`, their native owners, the Samba stack program and resident session, the AFN Samba tail entries; lanes samba, samba-untied-dropout-accum, samba-bf16w, samba-int8w, samba-decode-session, samba-optimizer-state, nn-ep-samba-stack, nn-ep-samba-inference; bench rows samba-train-step, samba-forward, samba-infer, samba-decode-n) | Neural (language-model stack: training, decode, CPU inference, parallel training) | removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model (`bfa2349717`) | 2026-12-01 | [SAMBA.patch](../experiments/removed/SAMBA.patch) |
 | [MAX training operations](#max-training-operations-mojolearn_train-mojolearn_train_resume) (`mojolearn_train`, `mojolearn_train_resume`, `mojolearn.adapters.max`, `libmojolearn_adapter.so`, `mojolearn_ops.mojoc`) | Framework adapters | removed (API: nothing beyond `Sequential.fit`; Andrew 2026-11-30) | 2026-11-30 | [max_ops_mojolearn_train.patch](../experiments/removed/max_ops_mojolearn_train.patch) |
 | [Registered PyTorch training operator](#registered-pytorch-training-operator-torchopsmojolearntrain) (`torch.ops.mojolearn.train`, `mojolearn.adapters.torch` ops / library_path / native_library_path, `mojolearn_torch.so`) | Framework adapters | removed (API: nothing beyond `Sequential.fit`; Andrew 2026-11-30) | 2026-11-30 | [torch_ops_mojolearn_train.patch](../experiments/removed/torch_ops_mojolearn_train.patch) |
 | [Framework adapter per-operation surfaces](#framework-adapter-per-operation-surfaces) (`torch.ops.mojolearn.operation`, MAX `mojolearn_matmul` / `mojolearn_relu` / `mojolearn_operation0..3`, native `mojolearn_adapter_operation*`) | Framework adapters | removed (API: whole-model only) | 2026-10-24 | none (recoverable at `b022e2ea5`) |
@@ -24498,3 +24499,61 @@ Arm decided by the targeted A/B of wheel 0.8.67.dev0+0becfc8f6b33 on the NVIDIA 
 - Refusal and records: no define existed, so no `removed` guard; the classes are gone from the package (an import
   of the name fails by name). `docs/apple-fast/EXPERIMENTS.md` row `SMALL_MLP_TRAINER`. No `grid_controls` entry
   existed.
+
+## SAMBA (p090n-sambarm)
+
+- What it was: `SambaStack` (`mojolearn.SambaStack`, `mojolearn.training.SambaStack`), a language-model stack:
+  token embedding -> a sequence of Mamba-3 and attention layers (each with its own pre-norm and residual) -> final
+  RMSNorm -> tied or untied output head -> mean cross-entropy, with its own AdamW, optional global-norm clipping, the
+  Constant / WarmupLinear / WarmupCosine schedules, power-of-two gradient accumulation, dropout keyed by the
+  `Generator`, a device-resident train step and forward, `allocate_state` / `step` decode and `decode_session`
+  (`SambaDecodeSession`), `loss`, `loss_and_grads`, `state_dict` / `load_state_dict` and streamed JSON checkpoints;
+  `SambaConfig` (vocabulary, width, layer kinds, heads, intermediate, tying, norm eps, dropout; `registry`,
+  `block_shapes`, `to_dict` / `from_dict`); `SambaState`; `SambaInference` (`mojolearn.SambaInference`,
+  `mojolearn.neural_inference.SambaInference`), the stack forward-only on the CPU host binding; and
+  `ParallelNeuralTrainer` (`mojolearn.ParallelNeuralTrainer`, `mojolearn.parallel_training.ParallelNeuralTrainer`),
+  ordered multi-GPU gradients whose only remaining arm was `SambaStack`.
+- Files: `python/mojolearn/_samba_impl.py`, `_native_samba_bridge.py`, `_parallel_neural.py`,
+  `_parallel_neural_admission.py`, `_native_parallel_neural_worker.py`, the `SambaInference` part of
+  `neural_inference.py`, `ParallelNeuralTrainer` in `parallel_training.py`, the exports in `__init__.py` and
+  `training.py`; the Samba bindings (`bindings/samba_{admission_door,checkpoint_native_pack,checkpoint_native_unpack,
+  config_native_door,construct_native_pack,cpu_inference_pack,decode_native_unpack,keys_unpack,
+  optimizer_boundary_unpack,public_native_pack,route_unpack,state_native_door,step_native_door,
+  training_native_door}.mojo`, `bindings/p3_samba_caps_door.mojo`, `bindings/parallel_neural_{admission_unpack,
+  native_door,native_run}.mojo`), `core/samba_{count_impl,entry_table_programs,ids_impl,optimizer_plan,
+  program_handle}.mojo`, `core/parallel_neural_native_impl.mojo`, `providers/python/samba_{execution_pyapi_door,
+  program_handle_pyapi_unpack,resident_pyapi_door}.mojo`, `providers/python/training_samba_afn_pyapi_{pack,unpack}.mojo`,
+  `training/samba_{checkpoint_run,config_run,construct_native_impl,construct_run,decode_run,program,program_entry,
+  resident,resident_run,state_run,step_run,training_run}.mojo`, `training/native_samba_execution.mojo`,
+  `training/training_samba_afn_run.mojo`, `autograd/rules_samba.mojo` (deleted); the Samba entries of
+  `bindings/_mojolearn_runtime_neural_host.mojo` (`samba_config_call`, `samba_native_call`, the program handle type),
+  `_mojolearn_training.mojo` (`samba_resident_enabled`, `samba_afn_tail_train`, `samba_afn_embedding_backward_tied`),
+  `_mojolearn_runtime_parallel_host.mojo` (`parallel_neural_call`, `_ParallelNeuralOwner`) and the tokenizer host's
+  refusal stubs; resident primitive operations 12 to 18 and 24 (`training/native_resident_dispatch.mojo`,
+  `training/native_primitive_dispatch.mojo`); the program table's publication (`training/samba_entry_table_training.mojo`);
+  everything of `bindings/samba_inference_native_door.mojo` and `training/samba_inference_run.mojo` but the Mamba-3
+  carried-state call; the identity lanes, the tests and native checks of these classes only
+  (`checks/native_tests/sequence_samba_surface.mojo`, `checks/samba_target_count_check.mojo`,
+  `training/checks/samba_tape_step_check.mojo` with its digests and pixi task), the Samba case of
+  `checks/native_tests/resident_second_call.mojo`, the bench rows and `tools/samba_torch_reference.py`,
+  `tools/samba_train_run.py`, `tools/test_native_samba_execution.py`.
+- Kept: `training.Generator` (moved first to its own door, `generator_state` beside `generator_draw` in
+  `bindings/generator_draw_native_door.mojo`, `a9310680fe`: same bodies, same bits),
+  `parallel_training.ordered_sum_gradients` (its admission moved into `bindings/parallel_mlp_native_door.mojo`
+  `ordered_sum_public`), `ParallelByteLanguageModelTrainer`, `training/samba_ops.mojo`, the Samba entry tables
+  (`core/samba_entry_table.mojo`, `training/samba_entry_table_{training,training_host,neural_host}.mojo`),
+  `bindings/samba_head_native_unpack.mojo`, `training/samba_afn.mojo` and the `MOJOLEARN_AFN_SAMBA_*` defines,
+  `training/host/samba_ops_oracle.mojo`, every kernel shared with `CausalLM`, `LanguageModelTrainer`, the Mamba and
+  transformer blocks and `Sequential`'s block kinds.
+- Verdict: removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained
+  as a model. A product decision, not a measurement: no timing, no NVIDIA / AMD ratio. The same model is
+  `Sequential().embedding(...).mamba3_block().transformer_block(...).rms_norm().lm_head(tie=0)` (lane
+  sequence-composed-blocks).
+- Bits: no kept kernel changed. Three sabotage arms moved to kept lanes (coverage-training-optimizer_public,
+  coverage-training-neural_rng, coverage-training-samba_host_embedding-cpu; RUN OWED).
+- Patch: `~/mojolearn-evidence/experiments-removed/SAMBA.patch` (the reverse diff of the code, test, tool and table
+  files of `bfa2349717`, without the verify reference table `python/mojolearn/verify_reference/table.json`, whose
+  cells are recoverable at `bfa2349717^`), pinned in `experiments/tombstones/removed_patches.tsv`. Code recoverable at
+  `bfa2349717^`.
+- Refusal and records: no define existed, so no `removed` guard; the classes are gone from the package (an import
+  of the name fails by name). `docs/apple-fast/EXPERIMENTS.md` row `SAMBA`. No `grid_controls` entry existed.

@@ -12,7 +12,7 @@
 # A B A B ... <reps> times, AFN_ROUNDS timed rounds per race. Then the judge:
 # the two arms' kept outputs compared (tools/afn_ab.py compare-outputs: losses
 # on a train lane, the output on a forward lane), and on the lanes
-# tools/neural_fast_quality.py covers (samba, mlp, the blocks) that tool run
+# tools/neural_fast_quality.py covers (the blocks) that tool run
 # for arm A and then arm B at ONE seed from the same init and batches, judged
 # by its `pair` rule. Arm B's .so is left installed.
 #
@@ -20,8 +20,7 @@
 #               (bindings/build_<binding>.sh)
 #   board-lane  a GPU lane of tools/bench_board_neural.py LANES: lm-train-step,
 #               lm-forward, gemm, gemm-bf16, gemm-int8, transformer-forward,
-#               mamba1-forward, mamba2-forward, mamba3-forward, samba-train-step,
-#               samba-forward (the *-infer and lm-host lanes run
+#               mamba1-forward, mamba2-forward, mamba3-forward (the *-infer and lm-host lanes run
 #               our CPU and are refused by name)
 #   shape       full (the board) | small (a smoke)
 #   reps        alternations (A B) >= 1
@@ -53,9 +52,6 @@
 #   AFN_PYTHON             the interpreter with numpy (default: the newest
 #                          ~/board-*/cache/venv/bin/python, else python3)
 #   AFN_QUALITY_TOOL=1     0 skips tools/neural_fast_quality.py (the output judge always runs)
-#   AFN_CORPUS             samba judge corpus under training/corpus/<name>/input.txt
-#                          (default: the first of enwik8, tinyshakespeare, pile_github present)
-#   AFN_QSTEPS=100         samba judge steps; AFN_QEPOCHS=20 mlp judge epochs
 #   AFN_REL_TOL=1e-4 AFN_LOSS_TOL=1e-3   the output judge's tolerances (tools/afn_ab.py)
 #   AFN_READY_SECONDS=1800 AFN_ROUND_SECONDS=1800   the driver's waits
 #   AFN_FAST_DIR=python/mojolearn AFN_IDENTICAL_DIR=python/mojolearn/identical
@@ -89,7 +85,7 @@ usage() {
   echo "  binding: linalg|transformer|mamba|training|byte_lm|embedding|x_cnn; shape: full|small" >&2
   echo "  board-lane custom (binding embedding|x_cnn): tools/afn_custom_time.py, no board lane" >&2
   echo "  board-lane: lm-train-step lm-forward gemm gemm-bf16 gemm-int8 transformer-forward" >&2
-  echo "              mamba1-forward mamba2-forward mamba3-forward samba-train-step samba-forward" >&2
+  echo "              mamba1-forward mamba2-forward mamba3-forward" >&2
   [ $# -gt 0 ] && echo "afn_ab.sh: $*" >&2
   exit 2
 }
@@ -102,7 +98,7 @@ case $BIND in linalg|transformer|mamba|training|byte_lm|embedding|x_cnn) ;;
   *) usage "unknown binding '$BIND'" ;; esac
 case $LANE in
   lm-train-step|lm-forward|gemm|gemm-bf16|gemm-int8|transformer-forward|mamba1-forward|mamba2-forward|\
-  mamba3-forward|samba-train-step|samba-forward) ;;
+  mamba3-forward) ;;
   custom) case $BIND in embedding|x_cnn) ;; *) usage "lane custom times the embedding or x_cnn binding only (tools/afn_custom_time.py), got '$BIND'" ;; esac ;;
   *-infer|lm-host-train-step) usage "lane '$LANE' runs our CPU: never raced, in no numeric mode" ;;
   *) usage "unknown board lane '$LANE'" ;;
@@ -233,20 +229,7 @@ nfq() {  # $1 arm, $2 spec, rest: subcommand args; runs with that arm installed
   return $rc
 }
 tool_judge() {
-  local corpus=${AFN_CORPUS:-} c
-  if [ -z "$corpus" ]; then
-    for c in enwik8 tinyshakespeare pile_github; do
-      [ -f "training/corpus/$c/input.txt" ] && { corpus=$c; break; }
-    done
-  fi
   case $LANE in
-    samba-train-step|samba-forward)
-      [ -n "$corpus" ] && [ -f "training/corpus/$corpus/input.txt" ] || {
-        say "AFN-QUALITY-TOOL $TAG lane=$LANE status=SKIPPED no corpus under training/corpus/<name>/input.txt (AFN_CORPUS)"; return 0; }
-      nfq A "$SPEC_A" samba --corpus "$corpus" --seed 0 --steps "${AFN_QSTEPS:-100}" \
-          --out "$Q/A.json" --init-out "$Q/init.npz" || return 0
-      nfq B "$SPEC_B" samba --corpus "$corpus" --seed 0 --steps "${AFN_QSTEPS:-100}" \
-          --out "$Q/B.json" --init "$Q/init.npz" || return 0 ;;
     transformer-forward|mamba1-forward|mamba2-forward|mamba3-forward)
       nfq A "$SPEC_A" blocks --seeds 1 --out "$Q/A.json" || return 0
       nfq B "$SPEC_B" blocks --seeds 1 --out "$Q/B.json" || return 0 ;;
