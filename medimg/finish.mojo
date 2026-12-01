@@ -17,7 +17,8 @@ either is NaN.
 """
 from checks.numerics import ftz, identical_sqrt
 from image.resample_body import img_add, img_sub, img_mul, img_div
-from medimg.body import mi_inf, mi_nan, mi_is_inf
+from medimg.body import MiF32Ptr, mi_inf, mi_nan, mi_is_inf
+from medimg.plan import OC_TP, OC_FP, OC_TN, OC_FN, OC_WORDS
 
 # compute_confusion_matrix_metric's metrics (MONAI's short names), the door's codes
 comptime MI_CM_TPR = 0
@@ -94,6 +95,7 @@ def _mi_rate(num: Float32, den: Float32) -> Float32:
     return mi_nan()
 
 
+@always_inline
 def mi_confusion_metric(code: Int, tp: Float32, fp: Float32, tn: Float32, fneg: Float32) -> Float32:
     """MONAI compute_confusion_matrix_metric for one volume's [tp, fp, tn, fn] (float32 words)."""
     var p = img_add(tp, fneg)
@@ -141,6 +143,14 @@ def mi_confusion_metric(code: Int, tp: Float32, fp: Float32, tn: Float32, fneg: 
     # MI_CM_MK
     var npv = _mi_rate(tn, img_add(tn, fneg))
     return mi_ratio(img_sub(img_add(ppv, npv), Float32(1)), Float32(1))
+
+
+@always_inline
+def mi_rates_row(r: Int, code: Int, src: MiF32Ptr, dst: MiF32Ptr):
+    """Row r of compute_confusion_matrix_metric: the rate of the row's [tp, fp, tn, fn] words (the one body of the
+    device kernel and the host task; lane cov-nf-d, 2026-12-01)."""
+    var o = OC_WORDS * r
+    dst[r] = mi_confusion_metric(code, src[o + OC_TP], src[o + OC_FP], src[o + OC_TN], src[o + OC_FN])
 
 
 # ---------------------------------------------------------------------------------------------------- distances

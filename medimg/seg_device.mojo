@@ -44,9 +44,9 @@ from medimg.body import (
 )
 from medimg.plan import (
     OW_B, OW_C, OW_C0, OW_N, OC_WORDS, SW_B, SW_C, SW_C0, SW_RANK, SW_DIMS, SW_KIND, SW_DIRECTED, SW_SYMMETRIC,
-    SF_SPACING, SF_PERCENTILE, MI_KIND_HAUSDORFF, mi_check_dims,
+    SF_SPACING, SF_PERCENTILE, MI_KIND_HAUSDORFF, mi_check_dims, KW_ROWS, KW_CODE,
 )
-from medimg.finish import mi_percentile_rank, mi_lerp, mi_side_value, mi_hausdorff_finish, mi_average_finish
+from medimg.finish import mi_percentile_rank, mi_lerp, mi_side_value, mi_hausdorff_finish, mi_average_finish, mi_rates_row
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo).
 comptime MI_CTX_SLOT = ("MojolearnMedimgContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
@@ -285,6 +285,14 @@ def _store_i64(words: List[Int64], count: Int, addr: Int):
         dst[i] = words[i]
 
 
+def mi_rates_kernel(src: MiF32Ptr, dst: MiF32Ptr, rows_in: Int32, code_in: Int32):
+    """One row of the count table per thread (medimg/finish.mojo `mi_rates_row`, the host task's body)."""
+    var r = _gid()
+    if r >= Int(rows_in):
+        return
+    mi_rates_row(r, Int(code_in), src, dst)
+
+
 # ---------------------------------------------------------------------------------------------------- operations
 
 
@@ -472,3 +480,23 @@ def medimg_surface_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             dst[g] = mi_hausdorff_finish(v0, v1, directed)
         else:
             dst[g] = mi_average_finish(cnt[g], cnt[g1], sums[g], sums[g1], symmetric)
+
+
+def medimg_rates_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 14: compute_confusion_matrix_metric, one row of [tp, fp, tn, fn] per thread (lane cov-nf-d,
+    2026-12-01). The many-rows form of the batch's (volume, channel) table; one row is one thread."""
+    var rows = p[KW_ROWS]
+    if rows <= 0:
+        return
+    var ctx = process_ctx[MI_CTX_SLOT]()
+    var src = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), 4 * rows, 4 * rows)
+    var y_out = ctx.enqueue_create_buffer[DType.float32](rows)
+    ctx.enqueue_function[mi_rates_kernel](
+        src.unsafe_ptr(), y_out.unsafe_ptr(), Int32(rows), Int32(p[KW_CODE]),
+        grid_dim=(_grid(rows), 1, 1), block_dim=(MI_TPB, 1, 1))
+    var view = y_out.create_sub_buffer[DType.float32](0, rows)
+    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[1]), src_buf=view)
+    ctx.synchronize()
+    _ = view^
+    _ = y_out^
+    _ = src^  # read by the kernel above; drained by the copy

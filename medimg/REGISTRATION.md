@@ -175,3 +175,13 @@ label and holes: RECORD OWED (never recorded; their hashes change only there).
     coverage-medimg-gather-gpu	medimg/sabotage/gather_gpu.patch	build_x_medimg	gpu	fn-medimg-registration	every device linear gather 0.5 higher: apply and modes move on the device side
     coverage-medimg-smooth-cpu	medimg/sabotage/smooth_cpu.patch	build_x_medimg_host	cpu	fn-medimg-registration	the host field smoothing reads one tap short: demons moves on the host side
     coverage-medimg-smooth-gpu	medimg/sabotage/smooth_gpu.patch	build_x_medimg	gpu	fn-medimg-registration	the device field smoothing reads one tap short: demons moves on the device side
+
+### GPU-gap round (lane cov-nf-d, 2026-12-01)
+
+compute_confusion_matrix_metric is operation 14 of the table (`MI_OP_RATES`, medimg/plan.mojo; `MI_OPERATIONS` 15):
+one row per device thread (medimg/seg_device.mojo `mi_rates_kernel`) and per host task (medimg/host/seg_host.mojo
+`medimg_rates_host`), both through medimg/finish.mojo `mi_rates_row`. It now takes `numeric_mode=` and `device=`.
+Bits unchanged (the body the door ran before). finish-cm-rate above is the cpu+gpu arm on the body; one-column rows:
+
+    coverage-medimg-rates-gpu	medimg/sabotage/rates_gpu.patch	build_x_medimg	gpu	fn-medimg-seg-metrics	the device rates kernel is launched with the next metric code: rates and rates_all move on the device side (lane cov-nf-d)
+    coverage-medimg-rates-cpu	medimg/sabotage/rates_cpu.patch	build_x_medimg_host	cpu	fn-medimg-seg-metrics	the host rates take the next metric code: rates and rates_all move on the host side (lane cov-nf-d)

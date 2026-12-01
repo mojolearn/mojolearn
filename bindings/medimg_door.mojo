@@ -48,7 +48,7 @@ from medimg.plan import (
     MI_OPERATIONS, MEDIMG_NATIVE_ABI_NAME, MI_OP_OVERLAP, MI_OP_SURFACE, OC_TP, OC_FP, OC_TN, OC_FN, OC_WORDS,
     MI_KIND_HAUSDORFF, MI_KIND_AVERAGE, MI_OP_LABEL, MI_OP_LABEL_MAX, MI_OP_BINCOUNT, MI_OP_LARGEST,
     MI_OP_FILL_HOLES, MI_OP_MORPH, MI_MORPH_ERODE, MI_MORPH_DILATE, MI_MORPH_OPEN, MI_MORPH_CLOSE, MI_OP_REGISTER,
-    MI_OP_DEMONS, MI_OP_AFFINE, MI_OP_WARP, MI_OP_COMPOSE, MI_MAX_LEVELS,
+    MI_OP_DEMONS, MI_OP_AFFINE, MI_OP_WARP, MI_OP_COMPOSE, MI_MAX_LEVELS, MI_OP_RATES,
 )
 from medimg.reg_body import MI_METRIC_MEAN_SQUARES, MI_METRIC_CORRELATION
 from medimg.reg_finish import MI_TRANSFORM_RIGID, MI_TRANSFORM_AFFINE
@@ -57,7 +57,7 @@ from image.resample_body import (
     IMG_MODE_GRID_CONSTANT,
 )
 from medimg.finish import (
-    mi_dice, mi_iou, mi_volume_similarity, mi_confusion_metric, MI_CM_TPR, MI_CM_TNR, MI_CM_PPV, MI_CM_NPV,
+    mi_dice, mi_iou, mi_volume_similarity, MI_CM_TPR, MI_CM_TNR, MI_CM_PPV, MI_CM_NPV,
     MI_CM_FNR, MI_CM_FPR, MI_CM_FDR, MI_CM_FOR, MI_CM_PT, MI_CM_TS, MI_CM_ACC, MI_CM_BA, MI_CM_F1, MI_CM_MCC,
     MI_CM_FM, MI_CM_BM, MI_CM_MK,
 )
@@ -365,15 +365,11 @@ def _mi_metric_code(name_in: String, where: String) raises -> Int:
     raise Error("NotImplementedError: " + where + ": the metric is not implemented.")
 
 
-# CPU ONLY, by design (lane cov-nf-d, 2026-12-01): compute_confusion_matrix_metric takes no image, only a (..., 4)
-# table of counts, and does a handful of float32 operations per row; a device launch and two copies would cost more
-# than the whole call. Both bindings compile this door, so `device=` is not a parameter and every column runs these
-# same words (medimg/finish.mojo `mi_confusion_metric`, the one body). Its lane part (fn-medimg-seg-metrics `rates`,
-# `rates_all`) records that on both sides.
 def _mi_confusion_metric(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """compute_confusion_matrix_metric: args = (slot, metric_name, confusion_matrix). The matrix's last axis holds
-    [tp, fp, tn, fn]; the result has the other axes. A per-volume table of four words: computed here, on the host,
-    in Mojo (no device step: the table is the size of the batch times the channels)."""
+    """compute_confusion_matrix_metric: args = (slot, metric_name, confusion_matrix, numeric_mode, device). The
+    matrix's last axis holds [tp, fp, tn, fn]; the result has the other axes. RUN: operation 14 of the table, one row
+    per device thread or per host task (medimg/finish.mojo `mi_rates_row`, the one body; lane cov-nf-d,
+    2026-12-01)."""
     var where = _where("compute_confusion_matrix_metric")
     var code = _mi_metric_code(_mi_str(args[1], "metric_name", where), where)
     var nk = linalg_keys()
@@ -399,11 +395,12 @@ def _mi_confusion_metric(args: PythonObject, context: PythonObject) raises -> Py
     for a in range(rank - 1):  # small-loop(the matrix's rank)
         rows *= shape[a]
     var y_out = _mi_out(out_shape, context)
-    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=cm.addr)
-    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y_out.addr)
-    for r in range(rows):  # small-loop(per-volume count words)
-        dst[r] = mi_confusion_metric(code, src[OC_WORDS * r + OC_TP], src[OC_WORDS * r + OC_FP],
-                                     src[OC_WORDS * r + OC_TN], src[OC_WORDS * r + OC_FN])
+    var ints = List[Int]()
+    ints.append(rows)
+    ints.append(code)
+    var provider = _mi_provider(args, where, context)
+    if rows > 0:  # an empty table has no rows to rate (the table refuses a null address)
+        _mi_run(provider, MI_OP_RATES, [cm.addr, y_out.addr], ints, List[Float64]())
     _ = cm^
     return y_out.keep
 
