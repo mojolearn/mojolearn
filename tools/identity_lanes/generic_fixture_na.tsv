@@ -14,6 +14,7 @@
 # Lane arms-all-api-4 (2026-12-01): regenerated from the r13 smoke below by hand (the tool's own rule: a pair is listed when every part of the class in that lane is an n/a; 146 pairs of the arms-all-api-3 recipes now run), and the pairs this lane fixes are left out: ImportedTreeModel in the five generic trees lanes (params, attrs, pickle, digest, check) (the xgb thresholds needed 100 finite values a column; generic.py imported_model) and LanguageModelTrainer in generic-attrs-other and generic-pickle-other (its recipe was keyed by the alias, not SmallByteLanguageModelTrainer). `--check --lane-json <next smoke>` fails if either still reads n/a.
 # regenerated from /Users/andrewhendel/mojolearn-evidence/box-persist/nvc-gpu-smoke-r15-20261201T114838Z-4c1c43/fetched/final/smoke/lanes/json
 # Lane post090-vsplit-F (2026-12-01): the generic walk groups a top-level lazy name by its DOOR and a namespace by its own name (generic.py `_generic_walk`), so GCNConv and SAGEConv moved from the cluster lanes and the models.* classes from the other lanes to the sequence lanes; their rows are renamed here by hand, reasons unchanged. Regenerate from the next smoke with --write-generic-na.
+# Lane covn-digest (2026-12-01): the generic recipes of LayerNorm, MoEBlock, the CNN layers and LanguageModelInference (generic.py `_generic_more_recipes`) build and answer them, so their 28 pairs (generic-attrs-, generic-params-, generic-pickle-sequence and -other) are left out; `--check --lane-json <next smoke>` fails if one still reads n/a.
 check-generic-cluster	Harmony	n/a:generic-fixture: its fit_transform also requires batch, which check does not pass
 check-generic-decomp	AlternatingLeastSquares	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
 check-generic-neighbors	IVFPQIndex	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
@@ -36,7 +37,6 @@ generic-attrs-sequence	GCNConv	n/a:generic-fixture: its constructor requires in_
 generic-attrs-sequence	SAGEConv	n/a:generic-fixture: its constructor requires in_channels=
 generic-attrs-other	DistributedIVFIndex	n/a:generic-fixture: its constructor raised TypeError: use DistributedIVFIndex.from_index(index, devices=...)
 generic-attrs-other	KaplanMeierFitter	n/a:one-sided: no GPU implementation: KaplanMeierFitter runs on the host cores in float64 (lane fn-survival-km); device='gpu' is refused by name
-generic-attrs-other	LanguageModelInference	n/a:generic-fixture: its constructor requires parameters=
 generic-attrs-other	model_selection.ParameterGrid	n/a:generic-fixture: its constructor requires param_grid=
 generic-attrs-other	model_selection.ParameterSampler	n/a:generic-fixture: its constructor requires param_distributions=
 generic-attrs-sequence	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
@@ -47,22 +47,12 @@ generic-attrs-sequence	models.ParallelCausalLM	n/a:generic-fixture: its construc
 generic-attrs-sequence	models.SafetensorsFile	n/a:generic-fixture: its constructor requires path=
 generic-attrs-sequence	models.Tokenizer	n/a:generic-fixture: its constructor requires tokens=
 generic-attrs-sequence	AFNO2D	n/a:generic-fixture: its constructor requires hidden_size=
-generic-attrs-sequence	AvgPool1d	n/a:generic-fixture: its constructor requires kernel_size=
-generic-attrs-sequence	AvgPool2d	n/a:generic-fixture: its constructor requires kernel_size=
-generic-attrs-sequence	BasicBlock	n/a:generic-fixture: its constructor requires inplanes=
-generic-attrs-sequence	BatchNorm1d	n/a:generic-fixture: its constructor requires num_features=
-generic-attrs-sequence	BatchNorm2d	n/a:generic-fixture: its constructor requires num_features=
-generic-attrs-sequence	Conv2d	n/a:generic-fixture: its constructor requires in_channels=
 generic-attrs-sequence	Conv3d	n/a:generic-fixture: its constructor requires in_channels=
 generic-attrs-sequence	ConvTranspose2d	n/a:generic-fixture: its constructor requires in_channels=
 generic-attrs-sequence	ConvTranspose3d	n/a:generic-fixture: its constructor requires in_channels=
-generic-attrs-sequence	LayerNorm	n/a:generic-fixture: its constructor requires normalized_shape=
 generic-attrs-sequence	Mamba1State	n/a:generic-fixture: its constructor requires conv_window=
 generic-attrs-sequence	Mamba2State	n/a:generic-fixture: its constructor requires conv_window=
 generic-attrs-sequence	Mamba3State	n/a:generic-fixture: its constructor requires theta=
-generic-attrs-sequence	MaxPool1d	n/a:generic-fixture: its constructor requires kernel_size=
-generic-attrs-sequence	MaxPool2d	n/a:generic-fixture: its constructor requires kernel_size=
-generic-attrs-sequence	MoEBlock	n/a:generic-fixture: its constructor requires hidden_size=
 generic-attrs-sequence	ParallelByteLanguageModelTrainer	n/a:generic-fixture: its constructor requires state=
 generic-attrs-sequence	Upsample	n/a:generic-fixture: its constructor raised ValueError: upsample takes either size or scale_factor
 generic-attrs-sequence	training.Generator	n/a:generic-fixture: its constructor requires seed=
@@ -70,17 +60,10 @@ generic-digest-sequence	models.CausalLM	n/a:generic-fixture: its constructor req
 generic-digest-sequence	models.ParallelCausalLM	n/a:generic-fixture: its constructor requires plan=
 generic-params-sequence	GCNConv	n/a:generic-fixture: its constructor requires in_channels=
 generic-params-sequence	SAGEConv	n/a:generic-fixture: its constructor requires in_channels=
-generic-params-sequence	BatchNorm1d	n/a:generic-fixture: its constructor requires num_features=
-generic-params-sequence	BatchNorm2d	n/a:generic-fixture: its constructor requires num_features=
-generic-params-sequence	Conv2d	n/a:generic-fixture: its constructor requires in_channels=
-generic-params-sequence	MaxPool1d	n/a:generic-fixture: its constructor requires kernel_size=
-generic-params-sequence	MaxPool2d	n/a:generic-fixture: its constructor requires kernel_size=
-generic-params-sequence	MoEBlock	n/a:generic-fixture: its constructor requires hidden_size=
 generic-pickle-sequence	GCNConv	n/a:generic-fixture: its constructor requires in_channels=
 generic-pickle-sequence	SAGEConv	n/a:generic-fixture: its constructor requires in_channels=
 generic-pickle-other	DistributedIVFIndex	n/a:generic-fixture: its constructor raised TypeError: use DistributedIVFIndex.from_index(index, devices=...)
 generic-pickle-other	KaplanMeierFitter	n/a:one-sided: no GPU implementation: KaplanMeierFitter runs on the host cores in float64 (lane fn-survival-km); device='gpu' is refused by name
-generic-pickle-other	LanguageModelInference	n/a:generic-fixture: its constructor requires parameters=
 generic-pickle-other	model_selection.ParameterGrid	n/a:generic-fixture: its constructor requires param_grid=
 generic-pickle-other	model_selection.ParameterSampler	n/a:generic-fixture: its constructor requires param_distributions=
 generic-pickle-sequence	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
@@ -91,22 +74,12 @@ generic-pickle-sequence	models.ParallelCausalLM	n/a:generic-fixture: its constru
 generic-pickle-sequence	models.SafetensorsFile	n/a:generic-fixture: its constructor requires path=
 generic-pickle-sequence	models.Tokenizer	n/a:generic-fixture: its constructor requires tokens=
 generic-pickle-sequence	AFNO2D	n/a:generic-fixture: its constructor requires hidden_size=
-generic-pickle-sequence	AvgPool1d	n/a:generic-fixture: its constructor requires kernel_size=
-generic-pickle-sequence	AvgPool2d	n/a:generic-fixture: its constructor requires kernel_size=
-generic-pickle-sequence	BasicBlock	n/a:generic-fixture: its constructor requires inplanes=
-generic-pickle-sequence	BatchNorm1d	n/a:generic-fixture: its constructor requires num_features=
-generic-pickle-sequence	BatchNorm2d	n/a:generic-fixture: its constructor requires num_features=
-generic-pickle-sequence	Conv2d	n/a:generic-fixture: its constructor requires in_channels=
 generic-pickle-sequence	Conv3d	n/a:generic-fixture: its constructor requires in_channels=
 generic-pickle-sequence	ConvTranspose2d	n/a:generic-fixture: its constructor requires in_channels=
 generic-pickle-sequence	ConvTranspose3d	n/a:generic-fixture: its constructor requires in_channels=
-generic-pickle-sequence	LayerNorm	n/a:generic-fixture: its constructor requires normalized_shape=
 generic-pickle-sequence	Mamba1State	n/a:generic-fixture: its constructor requires conv_window=
 generic-pickle-sequence	Mamba2State	n/a:generic-fixture: its constructor requires conv_window=
 generic-pickle-sequence	Mamba3State	n/a:generic-fixture: its constructor requires theta=
-generic-pickle-sequence	MaxPool1d	n/a:generic-fixture: its constructor requires kernel_size=
-generic-pickle-sequence	MaxPool2d	n/a:generic-fixture: its constructor requires kernel_size=
-generic-pickle-sequence	MoEBlock	n/a:generic-fixture: its constructor requires hidden_size=
 generic-pickle-sequence	ParallelByteLanguageModelTrainer	n/a:generic-fixture: its constructor requires state=
 generic-pickle-sequence	Upsample	n/a:generic-fixture: its constructor raised ValueError: upsample takes either size or scale_factor
 generic-pickle-sequence	training.Generator	n/a:generic-fixture: its constructor requires seed=
