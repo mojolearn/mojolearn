@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The geostat family's door (lane nf-kriging, 2026-12-01): `x_geostat_call(op, args, context)`, registered by the
-family's host binding (bindings/geostat_host_module.mojo). Every public operation of python/mojolearn/geostat.py is
+family's host binding (bindings/geostat_host_door.mojo). Every public operation of python/mojolearn/geostat.py is
 one call here.
 
 UNPACK: every argument and constructor field, once, before any work: the coordinates and values as float32 words
