@@ -1,13 +1,10 @@
-diff --git a/causal/meta.mojo b/causal/meta.mojo
-index 5d21b858d8..bad1ace341 100644
---- a/causal/meta.mojo
-+++ b/causal/meta.mojo
-@@ -192,7 +192,7 @@ def meta_effect(kind: Int, coefs: F32P, x: F32P, d: Int, n: Int, dst: F64P):
- 
-         def blend(unit: Int) {imm chunk, imm n, imm ap, imm bp, imm gp, imm dst}:
-             for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
--                dst[i] = mul(gp[i], ap[i]) + mul(1.0 - gp[i], bp[i])
-+                dst[i] = mul(gp[i], bp[i]) + mul(1.0 - gp[i], ap[i])  # SABOTAGE causal-meta (lane nf-causal): the propensity weights the treated-arm CATE model
- 
-         host_parallelize(blend, units)
-         _ = len(g)
+diff --git a/causal/bodies.mojo b/causal/bodies.mojo
+index 74955ceb68..27ce9a88e1 100644
+--- a/causal/bodies.mojo
++++ b/causal/bodies.mojo
+@@ -570,4 +570,4 @@ def x_impute_row(i: Int, y: WP64, t: WP64, z0: WPF, z1: WPF, dst: WP64):
+ @always_inline
+ def x_blend_word(g: D64, tau0: D64, tau1: D64) -> D64:
+     """g tau0 + (1 - g) tau1, products pinned."""
+-    return dadd(dmul(g, tau0), dmul(dsub(D64_ONE, g), tau1))
++    return dadd(dmul(g, tau1), dmul(dsub(D64_ONE, g), tau0))  # SABOTAGE causal-meta-x (cov-nf-c-gpu-causal): the propensity weights the treated-arm model, both columns
