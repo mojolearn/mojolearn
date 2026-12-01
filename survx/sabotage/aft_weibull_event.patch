@@ -1,12 +1,12 @@
-diff --git a/survx/aft.mojo b/survx/aft.mojo
---- a/survx/aft.mojo
-+++ b/survx/aft.mojo
-@@ -167,7 +167,7 @@
-         return (-sp, -pr, -pq)
-     var ew = expd(w)
+diff --git a/survx/aft_body.mojo b/survx/aft_body.mojo
+--- a/survx/aft_body.mojo
++++ b/survx/aft_body.mojo
+@@ -79,7 +79,7 @@
+     var ew = dexp(w)
      if event:
--        return (w - ew, 1.0 - ew, -ew)
-+        return (w - ew, 1.0 - mul(0.5, ew), -ew)  # SABOTAGE (coverage-survx-aft-weibull-event)
-     return (-ew, -ew, -ew)
- 
- 
+         g0 = dsub(w, ew)
+-        g1 = dsub(D64_ONE, ew)
++        g1 = dsub(D64_ONE, dmul(D64_HALF, ew))  # SABOTAGE (coverage-survx-aft-weibull-event)
+         g2 = dneg(ew)
+         return
+     g0 = dneg(ew)

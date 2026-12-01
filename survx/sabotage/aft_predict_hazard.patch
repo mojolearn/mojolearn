@@ -1,12 +1,12 @@
-diff --git a/survx/aft.mojo b/survx/aft.mojo
---- a/survx/aft.mojo
-+++ b/survx/aft.mojo
-@@ -608,7 +608,7 @@
-                 cum = softplus(w)
-                 surv = expd(-cum)
+diff --git a/survx/reads.mojo b/survx/reads.mojo
+--- a/survx/reads.mojo
++++ b/survx/reads.mojo
+@@ -136,7 +136,7 @@
+                 cum = d_softplus(w)
+                 surv = dexp(dneg(cum))
              else:
--                cum = expd(w)
-+                cum = expd(mul(0.999, w))  # SABOTAGE (coverage-survx-aft-predict-hazard)
-                 surv = expd(-cum)
-         dst[c * m + i] = surv if read == AFT_SURVIVAL else cum
+-                cum = dexp(w)
++                cum = dexp(dmul(UInt64(0x3FEFF7CED916872B), w))  # SABOTAGE (coverage-survx-aft-predict-hazard)
+                 surv = dexp(dneg(cum))
+         dst[c * m + i] = surv if read == _SURVIVAL else cum
  

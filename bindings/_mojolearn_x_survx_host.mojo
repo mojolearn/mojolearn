@@ -4,13 +4,16 @@
 bindings/release_families.json, survx/REGISTRATION.md), expansion lane `survx` (python/mojolearn/_surface_survx.py).
 
 `x_survx_call` is the family's one entry (bindings/survx_family_door.mojo): every public operation of
-python/mojolearn/survx.py is one call of it. Every survx estimator runs here on the host cores in float64 (the CPU
-column); there is no GPU binding. The Fine-Gray and cause-specific fits call the survival family's Cox door
-(bindings/survival_cox_door.mojo), compiled into this image a second time: those files hold no module state (no
-global, table, cache or once-flag; the door reads its context's `survival_gpu_image`, which the survx context never
-holds, so they run the host column), so the two copies are independent and give the same words.
+python/mojolearn/survx.py is one call of it. The doors run here; their RUN is the host column (the CPU column) or,
+for a call whose admitted device is the GPU, the family's GPU image `_mojolearn_x_survx` (`x_survx_run`, the same
+bodies; lane cov-nf-b, GPU-gap round, 2026-12-01). The Fine-Gray and cause-specific fits call the survival family's
+Cox door (bindings/survival_cox_door.mojo), compiled into this image a second time: those files hold no module state
+(no global, table, cache or once-flag; the door reads its context's `survival_gpu_image` and runs the host column or
+that image), so the two copies are independent and give the same words.
 
-THE READ-BACKS `_backend.load_host_module` checks: `x_survx_host_vendor` ("cpu"), `x_survx_host_numeric_mode`
+It also exports `x_survx_run` (survx/reads.mojo `survx_run_host`), `x_survx_numeric_mode` and `x_survx_vendor`, the
+GPU image's entry and read-backs with the host column behind them, so this image routes the GPU name on a CPU-only
+installation (the survival family's pattern). THE READ-BACKS `_backend.load_host_module` checks: `x_survx_host_vendor` ("cpu"), `x_survx_host_numeric_mode`
 (1, identical), `x_survx_host_column` ("cpu", the comptime assert's witness) and `x_survx_host_sabotage`.
 No native exposed type is registered here. Module state: none.
 """
@@ -20,9 +23,32 @@ from std.python.bindings import PythonModuleBuilder
 from std.sys.compile import is_defined
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from std.python import Python
+from std.python._cpython import GILReleased
 from bindings.survx_family_door import x_survx_c
+from survx.reads import survx_run_host
 
 comptime X_SURVX_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
+
+
+def x_survx_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
+    """RUN on the host column: the request of `count` Int words at address `words` (survx/reads.mojo
+    `survx_run_host`, the GPU image's `x_survx_run` on the host cores); None, or the error's text."""
+    var address = Int(py=words)
+    var n = Int(py=count)
+    var failure = String("")
+    with GILReleased(Python()):
+        try:
+            survx_run_host(address, n)
+        except error:
+            failure = String(error)
+    if failure != "":
+        return PythonObject(failure)
+    return PythonObject(None)
+
+
+def x_survx_numeric_mode_binding() raises -> PythonObject:
+    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 def x_survx_host_numeric_mode_binding() raises -> PythonObject:
@@ -58,6 +84,10 @@ def build__mojolearn_x_survx_host() -> PythonObject:
         module.def_function[x_survx_host_vendor_binding]("x_survx_host_vendor")
         module.def_function[x_survx_host_column_binding]("x_survx_host_column")
         module.def_function[x_survx_host_sabotage_binding]("x_survx_host_sabotage")
+        # the GPU image's RUN entry and read-backs, the host column behind them (as the survival host binding)
+        module.def_function[x_survx_run_binding]("x_survx_run")
+        module.def_function[x_survx_numeric_mode_binding]("x_survx_numeric_mode")
+        module.def_function[x_survx_host_vendor_binding]("x_survx_vendor")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_x_survx_host: ", error))

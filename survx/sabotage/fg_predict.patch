@@ -1,11 +1,12 @@
-diff --git a/survx/finegray.mojo b/survx/finegray.mojo
---- a/survx/finegray.mojo
-+++ b/survx/finegray.mojo
-@@ -296,6 +296,6 @@
+diff --git a/survx/reads.mojo b/survx/reads.mojo
+--- a/survx/reads.mojo
++++ b/survx/reads.mojo
+@@ -178,7 +178,7 @@
+     cox_predict_body(i, COX_SURVIVAL_FUNCTION, D64_ZERO, x, params, mean, times, nt, at_idx, base_t, nb, strata, 1,
+                      cum, dst, m, p)
+     for c in range(nt):  # the evaluation times this row wrote
+-        dst[c * m + i] = dsub(D64_ONE, dst[c * m + i])
++        dst[c * m + i] = dsub(D64_ONE, dmul(UInt64(0x3FEFF7CED916872B), dst[c * m + i]))  # SABOTAGE (coverage-survx-fg-predict)
  
-     def body(unit: Int) {imm chunk, imm count, imm src, imm dst}:
-         for j in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's words
--            dst[j] = 1.0 - src[j]
-+            dst[j] = 1.0 - mul(0.999, src[j])  # SABOTAGE (coverage-survx-fg-predict)
  
-     host_parallelize(body, units)
+ @always_inline

@@ -10,10 +10,12 @@ intercept-only model), durations (positive), events (0 or 1), weights (positive)
 r_precision, max_steps); the parameters this build cannot honour are refused by name (l1_ratio other than 0,
 fit_intercept=False, model_ancillary / ancillary, initial_point). RUN: survx/aft.mojo `aft_fit` with the GIL
 released. PACK: the fitted attributes as float64 Arrays, the summary dict (lifelines' columns), the parameter
-names. Predictions: survx/aft.mojo `aft_predict`. The models run on the host cores (`device="gpu"` is refused by
-name). No module state.
+names. Predictions: survx/reads.mojo `aft_read_body`. Both run on the host cores or, for a call whose admitted device
+is the GPU, on the survx GPU image (bindings/survx_run_door.mojo; lane cov-nf-b, GPU-gap round, 2026-12-01): one body
+for both columns. No module state.
 """
 from std.math import inf, sqrt
+from std.memory import bitcast
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import NativeModules
@@ -24,8 +26,15 @@ from bindings.survival_cox_door import _Mat, _mat, _text, _option, _percent
 from survival.common import F64P, mul, expd, logd, any_not_positive, any_not_binary, normal_quantile
 from survival.common import normal_two_sided
 from survival.km import km_sorted
+from bindings.survx_run_door import survx_device, survx_image, survx_read_run, survx_image_run
+from survx.reads import (
+    ReadWords, READ_AFT, R_M, R_P, R_NT, R_KIND, R_READ, R_EPS, R_LOGS, R_X, R_PARAMS, R_TIMES, R_DST, R_NPARAMS,
+    R_NDST,
+)
 from survx.aft import (
-    AftFit, aft_fit, aft_predict, aft_param_count, aft_has_scale, aft_ancillary_sign, AFT_WEIBULL, AFT_EXPONENTIAL,
+    AftFit, aft_fit, aft_quantile_eps, aft_param_count, aft_read_back, RUN_AFT_FIT, FW_LEN, FW_OP, FW_KIND, FW_N,
+    FW_P, FW_X, FW_T, FW_D, FW_WT, FW_PEN, FW_PREC, FW_RPREC, FW_MAXSTEPS, FW_PARAMS, FW_VAR, FW_GRAD, FW_MEAN, FW_STD,
+    FW_TIMELINE, FW_SCALARS, AFT_SCALARS, aft_has_scale, aft_ancillary_sign, AFT_WEIBULL, AFT_EXPONENTIAL,
     AFT_LOGNORMAL, AFT_LOGLOGISTIC, AFT_SURVIVAL, AFT_CUMULATIVE_HAZARD, AFT_PERCENTILE, AFT_EXPECTATION,
 )
 
@@ -73,7 +82,8 @@ def survx_aft_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
     var model = args[0]
     var kind = _kind(args[1], b)
     var who = _aft_who(kind)
-    _device(family_raw_get(model, "device"), "mojolearn." + who, context, b)
+    var device = survx_device(family_raw_get(model, "device"), "mojolearn." + who, context, b)
+    var image = survx_image(device, context, who, b)
     var alpha = _alpha(family_raw_get(model, "alpha"), who, b)
     var penalizer = Float64(py=py_call(b.float, family_raw_get(model, "penalizer")))
     if not (penalizer >= 0.0):
@@ -139,14 +149,52 @@ def survx_aft_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
     if wt.address != 0:
         wt_ptr = wt.ptr()
     var dur_ptr = dur.ptr()
-    # RUN
+    # RUN: on the host cores, or the GPU image (survx/survx_device.mojo `aft_fit_device_run`, the same prepare,
+    # row body, fixed-order sums and Newton driver)
     var fit = AftFit()
     var failure = String("")
-    with GILReleased(Python()):
+    if image is None:
+        with GILReleased(Python()):
+            try:
+                fit = aft_fit(kind, x_ptr, n, p, dur_ptr, ev_ptr, wt_ptr, penalizer, precision, r_precision, max_steps,
+                              who)
+            except error:
+                failure = String(error)
+    else:
+        var big_p_run = aft_param_count(kind, p)
+        var o_params = List[Float64](length=big_p_run, fill=0.0)
+        var o_var = List[Float64](length=big_p_run * big_p_run, fill=0.0)
+        var o_grad = List[Float64](length=big_p_run, fill=0.0)
+        var o_mean = List[Float64](length=max(p, 1), fill=0.0)
+        var o_std = List[Float64](length=max(p, 1), fill=1.0)
+        var o_timeline = List[Float64](length=max(n, 1), fill=0.0)
+        var o_scalars = List[Float64](length=AFT_SCALARS, fill=0.0)
+        var words = List[Int](length=FW_LEN, fill=0)
+        words[FW_OP] = RUN_AFT_FIT
+        words[FW_KIND] = kind
+        words[FW_N] = n
+        words[FW_P] = p
+        words[FW_X] = Int(x_ptr)
+        words[FW_T] = Int(dur_ptr)
+        words[FW_D] = Int(ev_ptr)
+        words[FW_WT] = Int(wt_ptr)
+        words[FW_PEN] = Int(bitcast[DType.int64](penalizer))
+        words[FW_PREC] = Int(bitcast[DType.int64](precision))
+        words[FW_RPREC] = Int(bitcast[DType.int64](r_precision))
+        words[FW_MAXSTEPS] = max_steps
+        words[FW_PARAMS] = Int(o_params.unsafe_ptr())
+        words[FW_VAR] = Int(o_var.unsafe_ptr())
+        words[FW_GRAD] = Int(o_grad.unsafe_ptr())
+        words[FW_MEAN] = Int(o_mean.unsafe_ptr())
+        words[FW_STD] = Int(o_std.unsafe_ptr())
+        words[FW_TIMELINE] = Int(o_timeline.unsafe_ptr())
+        words[FW_SCALARS] = Int(o_scalars.unsafe_ptr())
         try:
-            fit = aft_fit(kind, x_ptr, n, p, dur_ptr, ev_ptr, wt_ptr, penalizer, precision, r_precision, max_steps, who)
+            survx_image_run(image, Int(words.unsafe_ptr()), FW_LEN)
+            fit = aft_read_back(o_params, o_var, o_grad, o_mean, o_std, o_timeline, o_scalars, big_p_run, p)
         except error:
             failure = String(error)
+        _ = len(words)
     _ = dur^
     _ = ev^
     _ = wt^
@@ -275,18 +323,34 @@ def survx_aft_predict(args: PythonObject, context: PythonObject) raises -> Pytho
         nt = given.n
     elif read != AFT_EXPECTATION:
         raise Error("RuntimeError: unknown accelerated failure time read " + String(read))
+    var device = survx_device(family_raw_get(model, "device"), "mojolearn." + who, context, b)
+    var image = survx_image(device, context, who, b)
     var width = nt if (read == AFT_SURVIVAL or read == AFT_CUMULATIVE_HAZARD) else 1
     var out_values = List[Float64](length=max(width * m, 1), fill=0.0)
     var dummy = List[Float64](length=1, fill=0.0)
-    var xp = xm.ptr()
-    var dp = F64P(unsafe_from_address=Int(out_values.unsafe_ptr()))
-    with GILReleased(Python()):  # one call per times choice, never a pointer ternary (AGENTS.md part 6 trap)
-        if nt > 0:
-            aft_predict(kind, read, q, xp, m, p, pp, log_scale, F64P(unsafe_from_address=Int(times.unsafe_ptr())), nt,
-                        dp)
-        else:
-            aft_predict(kind, read, q, xp, m, p, pp, log_scale, F64P(unsafe_from_address=Int(dummy.unsafe_ptr())), nt,
-                        dp)
+    # the percentile's eps: one scalar of the call's parameter q, computed once here and handed to both columns as
+    # the same word
+    var eps = aft_quantile_eps(kind, q) if read == AFT_PERCENTILE else 0.0
+    var words = ReadWords(READ_AFT)
+    words.set(R_M, m)
+    words.set(R_P, p)
+    words.set(R_NT, nt)
+    words.set(R_KIND, kind)
+    words.set(R_READ, read)
+    words.set_word(R_EPS, eps)
+    words.set_word(R_LOGS, log_scale)
+    words.set(R_X, xm.address)
+    words.set(R_PARAMS, params.address)
+    words.set(R_NPARAMS, big_p)
+    # one address per times choice, never a pointer ternary (AGENTS.md part 6 trap)
+    if nt > 0:
+        words.set(R_TIMES, Int(times.unsafe_ptr()))
+    else:
+        words.set(R_TIMES, Int(dummy.unsafe_ptr()))
+    words.set(R_DST, Int(out_values.unsafe_ptr()))
+    words.set(R_NDST, width * m)
+    survx_read_run(image, words)
+    _ = words^
     _ = params^
     _ = xm^
     _ = len(times)

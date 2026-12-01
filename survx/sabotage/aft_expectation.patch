@@ -1,12 +1,9 @@
-diff --git a/survx/aft.mojo b/survx/aft.mojo
---- a/survx/aft.mojo
-+++ b/survx/aft.mojo
-@@ -574,7 +574,7 @@
-         if not (sigma < 1.0):
-             return inf[DType.float64]()
-         return expd(eta + log_gamma(1.0 + sigma) + log_gamma(1.0 - sigma))
--    return expd(eta + log_gamma(1.0 + sigma))
-+    return expd(eta + log_gamma(1.0 + mul(0.5, sigma)))  # SABOTAGE (coverage-survx-aft-expectation)
- 
- 
- @always_inline
+diff --git a/survx/dmath.mojo b/survx/dmath.mojo
+--- a/survx/dmath.mojo
++++ b/survx/dmath.mojo
+@@ -190,4 +190,4 @@
+         if not dlt(sigma, D64_ONE):
+             return D64_INF
+         return dexp(dadd(dadd(eta, d_log_gamma(dadd(D64_ONE, sigma))), d_log_gamma(dsub(D64_ONE, sigma))))
+-    return dexp(dadd(eta, d_log_gamma(dadd(D64_ONE, sigma))))
++    return dexp(dadd(eta, d_log_gamma(dadd(D64_ONE, dmul(D64_HALF, sigma)))))  # SABOTAGE (coverage-survx-aft-expectation)

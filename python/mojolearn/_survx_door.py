@@ -7,8 +7,13 @@
 `_mojolearn_x_survx_host`). The operation words below are the SURVX_OP_* constants of that file. Python here
 retains the entry and the admission context once, at the first import of the survx module; nothing runs per call.
 An installation without the binary keeps the package importable: the entry then raises the reason when called.
-The survx context never holds `survival_gpu_image`: the survival Cox door that the Fine-Gray and cause-specific
-fits call inside this binding runs its host column.
+
+The GPU images are connected here too, once (lane cov-nf-b, GPU-gap round, 2026-12-01): `survx_gpu_image`, the
+family's own GPU binding `_mojolearn_x_survx` (its `x_survx_run` runs the reads and the accelerated failure time
+fits on the device), and `survival_gpu_image`, the survival family's GPU binding `_mojolearn_x_survival` (the Cox
+steps of the Fine-Gray and cause-specific fits, through the survival Cox door compiled into the survx host
+binding). Each is None on a CPU-only installation, or the reason as text when a GPU installation cannot load it
+(the doors then refuse in words for a GPU call; bindings/survx_run_door.mojo, bindings/survival_unpack.mojo).
 """
 from . import _backend
 
@@ -29,7 +34,6 @@ def _connect():
     from ._native_labels_bridge import label_context
     context = _state_context()
     context.update(label_context())
-    context["survival_gpu_image"] = None  # the survival Cox door inside this binding runs its host column
     try:
         module = _backend.load_host_module("_mojolearn_x_survx_host")  # import-time: the family's host binding
         entry = module.x_survx_call
@@ -40,7 +44,23 @@ def _connect():
 
         def entry(*args):
             raise ModuleNotFoundError(message, name=getattr(error, "name", None))
+    context["survx_gpu_image"] = _gpu_image("_mojolearn_x_survx")
+    context["survival_gpu_image"] = _gpu_image("_mojolearn_x_survival")
     return entry, context
+
+
+def _gpu_image(name):
+    # glue: once, at the first import of the survx module: the GPU image of the selected tier, or None (CPU-only);
+    # python/mojolearn/_survival_door.py `_gpu_image` for the survival family
+    if _backend._CPU_ONLY is not None:
+        return None
+    from . import _native_family_bridge
+    _native_family_bridge.connect_bindings(name)
+    connections = _native_family_bridge.shared_context()["family_binding_connections"]
+    record = connections[name][_backend.default_mode()]
+    if len(record) == 1:
+        return str(record[0])
+    return record[0]
 
 
 CALL, CONTEXT = _connect()

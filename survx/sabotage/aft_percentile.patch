@@ -1,7 +1,7 @@
 diff --git a/survx/aft.mojo b/survx/aft.mojo
 --- a/survx/aft.mojo
 +++ b/survx/aft.mojo
-@@ -558,7 +558,7 @@
+@@ -505,7 +505,7 @@
          return normal_quantile(1.0 - q)
      if kind == AFT_LOGLOGISTIC:
          return logd((1.0 - q) / q)
@@ -9,4 +9,4 @@ diff --git a/survx/aft.mojo b/survx/aft.mojo
 +    return logd(-logd(q)) + 1.0e-3  # SABOTAGE (coverage-survx-aft-percentile)
  
  
- @always_inline
+ # ================================================================ the fit request of the GPU image

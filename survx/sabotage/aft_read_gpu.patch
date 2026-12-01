@@ -1,0 +1,11 @@
+diff --git a/survx/survx_device.mojo b/survx/survx_device.mojo
+--- a/survx/survx_device.mojo
++++ b/survx/survx_device.mojo
+@@ -66,6 +66,7 @@
+     if i >= Int(m):
+         return
+     aft_read_body(i, Int(kind), Int(read), eps, x, Int(p), params, log_scale, times, Int(nt), dst, Int(m))
++    dst[i] = dst[i] ^ UInt64(1)  # SABOTAGE (coverage-survx-aft-read-gpu)
+ 
+ 
+ def k_survx_csh(x: WP64, p: Int32, mean: WP64, params: WP64, k_count: Int32, which: Int32, base_t: WP64,

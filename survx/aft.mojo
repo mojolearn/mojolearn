@@ -36,7 +36,7 @@ and packed Hessian are per-row terms (`aft_row_body`) summed over the rows by su
 `fixed_column_sums` (chunks of SURV_CHUNK rows, a constant; the words do not depend on the core count). The L2
 penalty (lifelines' `penalizer` on the mean log-likelihood, so penalizer * sum of weights here) applies to the
 standardized slopes only: ll -= c / 2 sum beta_j^2.
-NEWTON (pinned schedule; the p x p work is the documented host step):
+NEWTON (pinned schedule; survx/aft_newton.mojo's bodies on both columns):
   1. delta solves (-H + mu I) delta = grad by Cholesky (survival/cox.mojo `cholesky`, `chol_solve`), with mu = 0,
      then mu = 1e-8 m, 1e-7 m, ... (twenty tries, m the largest |H_jj|, 1 if 0) while -H + mu I is not positive
      definite; no factor found stops the fit with a refusal.
@@ -51,20 +51,32 @@ THE VARIANCE: (-H)^-1 at the returned parameters (penalized), carried to the pub
 beta_j = b_j / std_j, intercept = b_0 - sum_j b_j mean_j / std_j (j ascending), the ancillary coefficient = +-s;
 V = A Vb A^T, the products in ascending index order.
 
-PARALLEL PLAN. Every n-sized pass (standardizing, log times, the per-row terms, the starting sums, the predictions)
-splits the rows across the host cores, one row per unit of a task's chunk; the sums are the fixed chunk tree. The
-Newton driver, its line search and the p x p solves are the sequential host step, as in the Cox model. The models
-run on the host cores in float64 (the plan's "where it runs today" is CPU; the per-row Hessian of a small p is not a
-GPU-shaped kernel, and the device route would need the survival family's binary64 word form). MEMORY: the work matrix
-holds n x (1 + P + P(P + 1) / 2) words, P = p + 2. No module state.
+PARALLEL PLAN. Every n-sized pass (standardizing, log times, the starting sums, the per-row terms) is ONE body of
+survx/aft_body.mojo over binary64 words, run one row per task unit here and one row per thread on the device
+(survx/survx_device.mojo), summed in the survival family's fixed tree order on both columns. THE TWO COLUMNS (lane
+cov-nf-b, GPU-gap round, 2026-12-01): the Newton schedule is survx/aft_newton.mojo's four bodies over one state of
+words, called here on host memory (`aft_newton_host`) and launched as one-thread kernels on the device (the device
+driver reads one flag word per evaluation, never the step sums); the moments (survival/cox.mojo `column_moments` /
+the survival device kernels) and the timeline (a sort and its unique values) are the survival family's two-column
+steps. After the last iteration the P x P variance and the published parameters are the host finish of both
+columns (`aft_finish`). The predictions are survx/reads.mojo `aft_read_body` on both columns. MEMORY: the work
+matrix holds n x (1 + P + P(P + 1) / 2) words, P = p + 2. No module state.
 """
 from std.math import sqrt, inf
+from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from core.tails64 import normal_sf2, log1p64, log_gamma
 from survival.common import F64P, WP, mul, logd, expd, tasks_for, sort_ids, segments, normal_quantile
 from survival.scan import fixed_column_sums
-from survival.w64 import wp
+from survival.w64 import WP64, wp
+from survx.aft_newton import (
+    NS_LL, NS_FLAG, NS_ACC, NS_PEN, NS_PREC, NS_RPREC, AFT_RUNNING, AFT_CONVERGED, ns_b, ns_cb, ns_grad, ns_hess, ns_len,
+    ns_sums, aft_start_body, aft_direction_body, aft_candidate_body, aft_accept_body, aft_state_errors,
+)
+from survx.aft_body import (
+    aft_row_body, aft_standardize_body, aft_log_body, aft_start_first_body, aft_start_mid_body, aft_start_second_body,
+    aft_start_finish_body,
+)
 from survival.cox import CoxStep, cox_step_from_sums, tri_count, tri_index, column_moments, cholesky, chol_solve
 from survival.cox import chol_inverse
 
@@ -79,8 +91,6 @@ comptime AFT_CUMULATIVE_HAZARD = 1
 comptime AFT_PERCENTILE = 2
 comptime AFT_EXPECTATION = 3
 
-comptime _INV_SQRT_2PI = 0.3989422804014327
-comptime _HALF_LOG_2PI = 0.9189385332046728
 #: the log-normal tail's switch to the asymptotic series (module docstring PINNED)
 comptime AFT_TAIL_SWITCH = 30.0
 
@@ -103,125 +113,13 @@ def aft_ancillary_sign(kind: Int) -> Float64:
 
 
 @always_inline
-def softplus(w: Float64) -> Float64:
-    """log(1 + e^w), stable."""
-    if w > 0.0:
-        return w + log1p64(expd(-w))
-    return log1p64(expd(w))
-
-
-@always_inline
-def sigmoid(w: Float64) -> Float64:
-    """1 / (1 + e^-w), stable."""
-    if w >= 0.0:
-        return 1.0 / (1.0 + expd(-w))
-    var e = expd(w)
-    return e / (1.0 + e)
-
-
-@always_inline
-def _mills_series(w: Float64) -> Float64:
-    """(1 - 1/w^2 + 3/w^4 - 15/w^6 + 105/w^8), w > AFT_TAIL_SWITCH (module docstring PINNED), Horner in 1/w^2."""
-    var r = 1.0 / mul(w, w)
-    var acc = 105.0
-    acc = mul(acc, r) - 15.0
-    acc = mul(acc, r) + 3.0
-    acc = mul(acc, r) - 1.0
-    acc = mul(acc, r) + 1.0
-    return acc
-
-
-@always_inline
-def log_q(w: Float64) -> Float64:
-    """log Q(w), Q(w) = P(N(0, 1) > w)."""
-    if w > AFT_TAIL_SWITCH:
-        return -mul(0.5, mul(w, w)) - _HALF_LOG_2PI + logd(_mills_series(w)) - logd(w)
-    if w >= 0.0:
-        return logd(mul(0.5, normal_sf2(w)))
-    return log1p64(-mul(0.5, normal_sf2(-w)))
-
-
-@always_inline
-def mills(w: Float64) -> Float64:
-    """phi(w) / Q(w), the inverse Mills ratio."""
-    if w > AFT_TAIL_SWITCH:
-        return w / _mills_series(w)
-    var q = mul(0.5, normal_sf2(w)) if w >= 0.0 else 1.0 - mul(0.5, normal_sf2(-w))
-    return mul(_INV_SQRT_2PI, expd(-mul(0.5, mul(w, w)))) / q
-
-
-@always_inline
-def aft_g(kind: Int, w: Float64, event: Bool) -> Tuple[Float64, Float64, Float64]:
-    """g, g', g'' of the module docstring THE DERIVATIVES."""
-    if kind == AFT_LOGNORMAL:
-        if event:
-            return (-mul(0.5, mul(w, w)) - _HALF_LOG_2PI, -w, -1.0)
-        var lam = mills(w)
-        return (log_q(w), -lam, -mul(lam, lam - w))
-    if kind == AFT_LOGLOGISTIC:
-        var pr = sigmoid(w)
-        var sp = softplus(w)
-        var pq = mul(pr, 1.0 - pr)
-        if event:
-            return (w - mul(2.0, sp), 1.0 - mul(2.0, pr), -mul(2.0, pq))
-        return (-sp, -pr, -pq)
-    var ew = expd(w)
-    if event:
-        return (w - ew, 1.0 - ew, -ew)
-    return (-ew, -ew, -ew)
-
-
-@always_inline
 def aft_width(big_p: Int) -> Int:
     """Words of a work row: loglik, the gradient (P), the packed Hessian (P(P + 1) / 2)."""
     return 1 + big_p + tri_count(big_p)
 
 
-@always_inline
-def aft_row_body(i: Int, kind: Int, z: F64P, p: Int, y: F64P, d: F64P, wt: F64P, b: F64P, big_p: Int, width: Int,
-                 dst: F64P):
-    """Row i's weighted log-likelihood, gradient and packed Hessian terms (module docstring) at the standardized
-    parameters b (slopes, intercept, s)."""
-    var has_scale = aft_has_scale(kind)
-    var eta = b[p]
-    for j in range(p):  # covariates, ascending
-        eta += mul(z[i * p + j], b[j])
-    var s = b[p + 1] if has_scale else 0.0
-    var inv = expd(-s) if has_scale else 1.0
-    var w = mul(y[i] - eta, inv)
-    var ev = d[i] != 0.0
-    var g = aft_g(kind, w, ev)
-    var g1 = g[1]
-    var g2 = g[2]
-    var wi = wt[i]
-    var row = dst + i * width
-    var ll = g[0]
-    if ev:
-        ll = ll - (s + y[i])
-    row[0] = mul(wi, ll)
-    var gl = mul(-g1, inv)
-    for j in range(p):  # covariates, ascending
-        row[1 + j] = mul(wi, mul(gl, z[i * p + j]))
-    row[1 + p] = mul(wi, gl)
-    var mix = mul(g2, w) + g1
-    if has_scale:
-        row[2 + p] = mul(wi, -mul(g1, w) - (1.0 if ev else 0.0))
-    var base = 1 + big_p
-    var hb = mul(g2, mul(inv, inv))
-    var hs = mul(inv, mix)
-    for k in range(p + 1):  # location parameters, ascending (the intercept last, x = 1)
-        var xk = z[i * p + k] if k < p else 1.0
-        for l in range(k, p + 1):
-            var xl = z[i * p + l] if l < p else 1.0
-            row[base + tri_index(big_p, k, l)] = mul(wi, mul(hb, mul(xk, xl)))
-        if has_scale:
-            row[base + tri_index(big_p, k, p + 1)] = mul(wi, mul(hs, xk))
-    if has_scale:
-        row[base + tri_index(big_p, p + 1, p + 1)] = mul(wi, mul(w, mix))
-
-
 struct AftSteps(Movable):
-    """The prepared data of one fit and its work words, allocated once per fit."""
+    """The host column's step: the prepared data and its work words, allocated once per fit."""
     var kind: Int
     var n: Int
     var p: Int
@@ -232,7 +130,6 @@ struct AftSteps(Movable):
     var d: F64P
     var wt: F64P
     var rows: List[Float64]
-    var sums: List[Float64]
     var penalty: Float64
 
     def __init__(out self, kind: Int, n: Int, p: Int, var z: List[Float64], var y: List[Float64], d: F64P, wt: F64P,
@@ -247,41 +144,33 @@ struct AftSteps(Movable):
         self.d = d
         self.wt = wt
         self.rows = List[Float64](length=max(n, 1) * self.width, fill=0.0)
-        self.sums = List[Float64](length=self.width, fill=0.0)
         self.penalty = penalty
 
-    def evaluate(mut self, b: List[Float64]) -> CoxStep:
-        """The penalized log-likelihood, gradient and Hessian at b (module docstring THE FIT)."""
+    def sums(mut self, ns: WP64, at_b: Int):
+        """The rows of survx/aft_body.mojo `aft_row_body` at the parameters ns[at_b ..], one per task unit, then
+        their fixed column sums into the state's sums (survx/aft_newton.mojo `ns_sums`)."""
         var n = self.n
         var p = self.p
         var big_p = self.big_p
         var width = self.width
         var kind = self.kind
-        var zp = F64P(unsafe_from_address=Int(self.z.unsafe_ptr()))
-        var yp = F64P(unsafe_from_address=Int(self.y.unsafe_ptr()))
-        var dp = self.d
-        var wtp = self.wt
-        var bp = F64P(unsafe_from_address=Int(b.unsafe_ptr()))
-        var rp = F64P(unsafe_from_address=Int(self.rows.unsafe_ptr()))
+        var zw = wp(Int(self.z.unsafe_ptr()))
+        var yw = wp(Int(self.y.unsafe_ptr()))
+        var dw = wp(Int(self.d))
+        var ww = wp(Int(self.wt))
+        var bw = ns + at_b
+        var rw = wp(Int(self.rows.unsafe_ptr()))
         var units = tasks_for(n, n * width)
         var chunk = host_predict_chunk(n, units)
 
-        def rows(unit: Int) {imm chunk, imm n, imm kind, imm zp, imm p, imm yp, imm dp, imm wtp, imm bp, imm big_p,
-                             imm width, imm rp}:
+        def rows(unit: Int) {imm chunk, imm n, imm kind, imm zw, imm p, imm yw, imm dw, imm ww, imm bw, imm big_p,
+                             imm width, imm rw}:
             for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-                aft_row_body(i, kind, zp, p, yp, dp, wtp, bp, big_p, width, rp)
+                aft_row_body(i, kind, zw, p, yw, dw, ww, bw, big_p, width, rw)
 
         host_parallelize(rows, units)
-        var sp = F64P(unsafe_from_address=Int(self.sums.unsafe_ptr()))
-        fixed_column_sums(rp, n, width, sp)
-        var step = cox_step_from_sums(wp(Int(self.sums.unsafe_ptr())), big_p)
-        var c = self.penalty
-        if c != 0.0:
-            for j in range(p):  # small-loop(p: the standardized slopes, the only penalized parameters)
-                step.loglik -= mul(mul(0.5, c), mul(b[j], b[j]))
-                step.grad[j] -= mul(c, b[j])
-                step.hess[j * big_p + j] -= c
-        return step^
+        fixed_column_sums(F64P(unsafe_from_address=Int(self.rows.unsafe_ptr())), n, width,
+                          F64P(unsafe_from_address=Int(ns + ns_sums(big_p))))
 
 
 struct AftFit(Movable):
@@ -318,62 +207,37 @@ def _neg(h: List[Float64], big_p: Int) -> List[Float64]:
     return neg^
 
 
-def aft_direction(hess: List[Float64], grad: List[Float64], big_p: Int, who: String) raises -> List[Float64]:
-    """The Newton direction with the pinned damping of the module docstring (step 1)."""
-    var neg = _neg(hess, big_p)
-    try:
-        return chol_solve(cholesky(neg, big_p), grad, big_p)
-    except:
-        pass
-    var m = 0.0
-    for j in range(big_p):  # small-loop(P: the diagonal)
-        m = max(m, abs(neg[j * big_p + j]))
-    if not (m > 0.0):
-        m = 1.0
-    var mu = mul(m, 1.0e-8)
-    for _ in range(20):  # small-loop(the twenty pinned damping tries)
-        var damped = neg.copy()
-        for j in range(big_p):  # small-loop(P: the diagonal)
-            damped[j * big_p + j] = neg[j * big_p + j] + mu
-        try:
-            return chol_solve(cholesky(damped, big_p), grad, big_p)
-        except:
-            pass
-        mu = mul(mu, 10.0)
-    raise Error("ValueError: " + who + ": the Hessian of the log-likelihood could not be made negative definite "
-                + "(convergence halted); the covariates may be collinear or separate the events: try a penalizer")
-
-
 def aft_standardize(x: F64P, n: Int, p: Int, mean: List[Float64], std: List[Float64]) -> List[Float64]:
-    """(x - mean) / std, n x p, one row per task unit."""
+    """(x - mean) / std, n x p, one row per task unit (survx/aft_body.mojo `aft_standardize_body`)."""
     var z = List[Float64](length=max(n * p, 1), fill=0.0)
     if p == 0:
         return z^
-    var zp = F64P(unsafe_from_address=Int(z.unsafe_ptr()))
-    var mp = F64P(unsafe_from_address=Int(mean.unsafe_ptr()))
-    var sp = F64P(unsafe_from_address=Int(std.unsafe_ptr()))
+    var zw = wp(Int(z.unsafe_ptr()))
+    var xw = wp(Int(x))
+    var mw = wp(Int(mean.unsafe_ptr()))
+    var sw = wp(Int(std.unsafe_ptr()))
     var units = tasks_for(n, n * p)
     var chunk = host_predict_chunk(n, units)
 
-    def body(unit: Int) {imm chunk, imm n, imm p, imm x, imm mp, imm sp, imm zp}:
+    def body(unit: Int) {imm chunk, imm n, imm p, imm xw, imm mw, imm sw, imm zw}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            for j in range(p):  # covariates
-                zp[i * p + j] = (x[i * p + j] - mp[j]) / sp[j]
+            aft_standardize_body(i, xw, mw, sw, zw, p)
 
     host_parallelize(body, units)
     return z^
 
 
 def aft_log_times(t: F64P, n: Int) -> List[Float64]:
-    """log t of every duration (each positive: the door refuses others), one row per task unit."""
+    """log t of every duration, one row per task unit (survx/aft_body.mojo `aft_log_body`)."""
     var y = List[Float64](length=max(n, 1), fill=0.0)
-    var yp = F64P(unsafe_from_address=Int(y.unsafe_ptr()))
+    var yw = wp(Int(y.unsafe_ptr()))
+    var tw = wp(Int(t))
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
 
-    def body(unit: Int) {imm chunk, imm n, imm t, imm yp}:
+    def body(unit: Int) {imm chunk, imm n, imm tw, imm yw}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            yp[i] = logd(t[i])
+            aft_log_body(i, tw, yw)
 
     host_parallelize(body, units)
     return y^
@@ -381,36 +245,38 @@ def aft_log_times(t: F64P, n: Int) -> List[Float64]:
 
 def aft_start(y: List[Float64], wt: F64P, n: Int) -> Tuple[Float64, Float64, Float64]:
     """The weighted mean of y, the log of its weighted standard deviation (0 when that is 0) and the weight total:
-    the pinned starting point (module docstring THE FIT), two fixed-order column sums."""
+    the pinned starting point (module docstring THE FIT), two fixed-order column sums; the passes and the two scalar
+    steps are survx/aft_body.mojo's `aft_start_*_body`, the device column's too."""
     var work = List[Float64](length=max(n, 1) * 2, fill=0.0)
-    var wkp = F64P(unsafe_from_address=Int(work.unsafe_ptr()))
-    var yp = F64P(unsafe_from_address=Int(y.unsafe_ptr()))
+    var wkw = wp(Int(work.unsafe_ptr()))
+    var yw = wp(Int(y.unsafe_ptr()))
+    var ww = wp(Int(wt))
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
 
-    def first(unit: Int) {imm chunk, imm n, imm yp, imm wt, imm wkp}:
+    def first(unit: Int) {imm chunk, imm n, imm yw, imm ww, imm wkw}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            wkp[2 * i] = mul(wt[i], yp[i])
-            wkp[2 * i + 1] = wt[i]
+            aft_start_first_body(i, yw, ww, wkw)
 
     host_parallelize(first, units)
     var sums = List[Float64](length=2, fill=0.0)
-    fixed_column_sums(wkp, n, 2, F64P(unsafe_from_address=Int(sums.unsafe_ptr())))
-    var total = sums[1]
-    var ybar = sums[0] / total
+    fixed_column_sums(F64P(unsafe_from_address=Int(work.unsafe_ptr())), n, 2,
+                      F64P(unsafe_from_address=Int(sums.unsafe_ptr())))
+    var st = List[Float64](length=3, fill=0.0)
+    var stw = wp(Int(st.unsafe_ptr()))
+    aft_start_mid_body(wp(Int(sums.unsafe_ptr())), stw)
 
-    def second(unit: Int) {imm chunk, imm n, imm yp, imm wt, imm wkp, imm ybar}:
+    def second(unit: Int) {imm chunk, imm n, imm yw, imm ww, imm stw, imm wkw}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            var dv = yp[i] - ybar
-            wkp[i] = mul(wt[i], mul(dv, dv))
+            aft_start_second_body(i, yw, ww, stw, wkw)
 
     host_parallelize(second, units)
     var spread = List[Float64](length=1, fill=0.0)
-    fixed_column_sums(wkp, n, 1, F64P(unsafe_from_address=Int(spread.unsafe_ptr())))
-    var var_y = spread[0] / total
-    var s0 = mul(0.5, logd(var_y)) if var_y > 0.0 else 0.0
+    fixed_column_sums(F64P(unsafe_from_address=Int(work.unsafe_ptr())), n, 1,
+                      F64P(unsafe_from_address=Int(spread.unsafe_ptr())))
+    aft_start_finish_body(wp(Int(spread.unsafe_ptr())), stw)
     _ = len(work)
-    return (ybar, s0, total)
+    return (st[0], st[1], st[2])
 
 
 def aft_timeline(t: F64P, n: Int) -> List[Float64]:
@@ -437,11 +303,33 @@ def aft_timeline(t: F64P, n: Int) -> List[Float64]:
     return out^
 
 
-def aft_fit(kind: Int, x: F64P, n: Int, p: Int, t: F64P, d: F64P, wt: F64P, penalizer: Float64, precision: Float64,
-            r_precision: Float64, max_steps: Int, who: String) raises -> AftFit:
-    """Fit the model `kind` to n subjects (module docstring)."""
-    var fit = AftFit()
-    var big_p = aft_param_count(kind, p)
+struct AftPrepared(Movable):
+    """What a fit prepares on the host once (module docstring THE FIT): the moments, the standardized covariates,
+    the log times, the pinned start and the training timeline (the device column's `aft_prepare_device` builds the
+    same fields, its rows kept on the device)."""
+    var mean: List[Float64]
+    var std: List[Float64]
+    var z: List[Float64]
+    var y: List[Float64]
+    var ybar: Float64
+    var s0: Float64
+    var total: Float64
+    var timeline: List[Float64]
+
+    def __init__(out self, var mean: List[Float64], var std: List[Float64], var z: List[Float64], var y: List[Float64],
+                 ybar: Float64, s0: Float64, total: Float64, var timeline: List[Float64]):
+        self.mean = mean^
+        self.std = std^
+        self.z = z^
+        self.y = y^
+        self.ybar = ybar
+        self.s0 = s0
+        self.total = total
+        self.timeline = timeline^
+
+
+def aft_prepare(x: F64P, n: Int, p: Int, t: F64P, wt: F64P, who: String) raises -> AftPrepared:
+    """The moments (a constant column refused), the standardized covariates, the log times and the start."""
     var mean = List[Float64](length=max(p, 1), fill=0.0)
     var std = List[Float64](length=max(p, 1), fill=1.0)
     if p > 0:
@@ -455,51 +343,85 @@ def aft_fit(kind: Int, x: F64P, n: Int, p: Int, t: F64P, d: F64P, wt: F64P, pena
     var z = aft_standardize(x, n, p, mean, std)
     var y = aft_log_times(t, n)
     var start = aft_start(y, wt, n)
-    var steps = AftSteps(kind, n, p, z^, y^, d, wt, mul(penalizer, start[2]))
-    var b = List[Float64](length=big_p, fill=0.0)
-    b[p] = start[0]
+    return AftPrepared(mean^, std^, z^, y^, start[0], start[1], start[2], aft_timeline(t, n))
+
+
+def aft_fit(kind: Int, x: F64P, n: Int, p: Int, t: F64P, d: F64P, wt: F64P, penalizer: Float64, precision: Float64,
+            r_precision: Float64, max_steps: Int, who: String) raises -> AftFit:
+    """Fit the model `kind` to n subjects on the host column (module docstring)."""
+    var prep = aft_prepare(x, n, p, t, wt, who)
+    # the prepared rows move into the steps (swapped with empty lists: AGENTS.md part 6), never copied
+    var z = List[Float64]()
+    var y = List[Float64]()
+    swap(z, prep.z)
+    swap(y, prep.y)
+    var steps = AftSteps(kind, n, p, z^, y^, d, wt, mul(penalizer, prep.total))
+    var fit = aft_newton_host(steps, prep, kind, n, p, precision, r_precision, max_steps, who)
+    _ = steps^
+    return fit^
+
+
+def aft_state_init(prep: AftPrepared, kind: Int, p: Int, penalty: Float64, precision: Float64,
+                   r_precision: Float64, width: Int) -> List[UInt64]:
+    """The Newton state's first words (survx/aft_newton.mojo THE STATE): the start (slopes 0, the intercept at the
+    weighted mean log duration, s at the log weighted standard deviation), the penalty and the tolerances."""
+    var big_p = aft_param_count(kind, p)
+    var state = List[UInt64](length=ns_len(big_p, width), fill=UInt64(0))
+    state[NS_PEN] = bitcast[DType.uint64](penalty)
+    state[NS_PREC] = bitcast[DType.uint64](precision)
+    state[NS_RPREC] = bitcast[DType.uint64](r_precision)
+    state[ns_b(big_p) + p] = bitcast[DType.uint64](prep.ybar)
     if aft_has_scale(kind):
-        b[p + 1] = start[1]
-    var step = steps.evaluate(b)
-    if not (abs(step.loglik) < 1.0e308):
-        raise Error("ValueError: " + who + ": the log-likelihood is not finite at the starting point")
+        state[ns_b(big_p) + p + 1] = bitcast[DType.uint64](prep.s0)
+    return state^
+
+
+def aft_newton_host(mut steps: AftSteps, prep: AftPrepared, kind: Int, n: Int, p: Int, precision: Float64,
+                    r_precision: Float64, max_steps: Int, who: String) raises -> AftFit:
+    """The pinned Newton schedule on the host column: survx/aft_newton.mojo's bodies on host memory, the rows and
+    sums of `AftSteps`; the device column runs the same bodies in kernels (survx/survx_device.mojo)."""
+    var big_p = aft_param_count(kind, p)
+    var state = aft_state_init(prep, kind, p, steps.penalty, precision, r_precision, steps.width)
+    var ns = wp(Int(state.unsafe_ptr()))
+    steps.sums(ns, ns_b(big_p))
+    aft_start_body(ns, p, big_p)
+    aft_state_errors(Int(state[NS_FLAG]), who)
     var it = 0
-    var converged = False
     while True:  # driver-loop: over Newton iterations
-        if it >= max_steps:
+        if Int(state[NS_FLAG]) != AFT_RUNNING or it >= max_steps:
             break
         it += 1
-        var delta = aft_direction(step.hess, step.grad, big_p, who)
-        var norm2 = 0.0
-        var decrement = 0.0
-        for k in range(big_p):  # small-loop(P: parameters)
-            norm2 += mul(delta[k], delta[k])
-            decrement += mul(step.grad[k], delta[k])
-        decrement = mul(0.5, decrement)
-        if sqrt(norm2) < precision or decrement < precision:
-            converged = True
+        aft_direction_body(ns, big_p)
+        if Int(state[NS_FLAG]) != AFT_RUNNING:
             break
-        var t_step = 1.0
-        var accepted = False
-        var cand_b = b.copy()
-        var cand = CoxStep(big_p)
-        for _ in range(31):  # small-loop(the 31 pinned halvings of the line search)
-            for k in range(big_p):  # small-loop(P: parameters)
-                cand_b[k] = b[k] + mul(t_step, delta[k])
-            cand = steps.evaluate(cand_b)
-            if abs(cand.loglik) < 1.0e308 and cand.loglik >= step.loglik:
-                accepted = True
+        for _ in range(31):  # driver-loop: over the line search's pinned halvings
+            aft_candidate_body(ns, big_p)
+            steps.sums(ns, ns_cb(big_p))
+            aft_accept_body(ns, p, big_p)
+            if Int(state[NS_ACC]) == 1 or Int(state[NS_FLAG]) != AFT_RUNNING:
                 break
-            t_step = mul(t_step, 0.5)
-        if not accepted:
-            break
-        var change = abs(cand.loglik - step.loglik)
-        var rel = change / abs(step.loglik) if step.loglik != 0.0 else change
-        b = cand_b^
-        step = cand^
-        if rel < r_precision:
-            converged = True
-            break
+    var flag = Int(state[NS_FLAG])
+    aft_state_errors(flag, who)
+    return aft_finish(prep, kind, p, state, it, flag == AFT_CONVERGED, who)
+
+
+def aft_finish(prep: AftPrepared, kind: Int, p: Int, state: List[UInt64], it: Int, converged: Bool,
+               who: String) raises -> AftFit:
+    """The variance at the returned parameters, then the published parameters and their variance (module docstring
+    THE VARIANCE): the P x P finish after the last iteration, the same host step for both columns (the device
+    column hands back its final state)."""
+    var fit = AftFit()
+    var big_p = aft_param_count(kind, p)
+    var mean = prep.mean.copy()
+    var std = prep.std.copy()
+    var b = List[Float64](length=big_p, fill=0.0)
+    var step = CoxStep(big_p)
+    for k in range(big_p):  # small-loop(P: parameters)
+        b[k] = bitcast[DType.float64](state[ns_b(big_p) + k])
+        step.grad[k] = bitcast[DType.float64](state[ns_grad(big_p) + k])
+    for q in range(big_p * big_p):  # small-loop(P x P)
+        step.hess[q] = bitcast[DType.float64](state[ns_hess(big_p) + q])
+    step.loglik = bitcast[DType.float64](state[NS_LL])
     # the variance at the returned parameters, then the published parameters and their variance
     var neg = _neg(step.hess, big_p)
     var vb = List[Float64]()
@@ -546,9 +468,10 @@ def aft_fit(kind: Int, x: F64P, n: Int, p: Int, t: F64P, d: F64P, wt: F64P, pena
     fit.converged = converged
     fit.mean = mean^
     fit.std = std^
-    fit.timeline = aft_timeline(t, n)
-    _ = steps^
+    fit.timeline = prep.timeline.copy()
     return fit^
+
+
 
 
 @always_inline
@@ -561,68 +484,98 @@ def aft_quantile_eps(kind: Int, q: Float64) -> Float64:
     return logd(-logd(q))
 
 
-@always_inline
-def aft_expectation(kind: Int, eta: Float64, log_scale: Float64) -> Float64:
-    """E[T] for a subject with location eta: Weibull exp(eta) Gamma(1 + sigma); exponential exp(eta); log-normal
-    exp(eta + sigma^2 / 2); log-logistic exp(eta) Gamma(1 + sigma) Gamma(1 - sigma) for sigma < 1, else inf."""
+# ================================================================ the fit request of the GPU image
+
+
+def aft_who(kind: Int) -> String:
+    """The public class of a model kind (the words of a refusal)."""
+    if kind == AFT_WEIBULL:
+        return "WeibullAFTFitter"
     if kind == AFT_EXPONENTIAL:
-        return expd(eta)
-    var sigma = expd(log_scale)
+        return "ExponentialAFTFitter"
     if kind == AFT_LOGNORMAL:
-        return expd(eta + mul(0.5, mul(sigma, sigma)))
-    if kind == AFT_LOGLOGISTIC:
-        if not (sigma < 1.0):
-            return inf[DType.float64]()
-        return expd(eta + log_gamma(1.0 + sigma) + log_gamma(1.0 - sigma))
-    return expd(eta + log_gamma(1.0 + sigma))
+        return "LogNormalAFTFitter"
+    return "LogLogisticAFTFitter"
 
 
-@always_inline
-def aft_predict_body(i: Int, kind: Int, read: Int, eps: Float64, x: F64P, p: Int, params: F64P, log_scale: Float64,
-                     times: F64P, nt: Int, dst: F64P, m: Int):
-    """Row i of a prediction: eta = intercept + x . beta in the published units (j ascending); then the survival
-    function or cumulative hazard at the nt times (dst[c * m + i], lifelines' layout: one row per time), the time
-    exp(eta + sigma eps) of a percentile, or the expectation."""
-    var eta = params[p]
-    for j in range(p):  # covariates, ascending
-        eta += mul(x[i * p + j], params[j])
-    var sigma = expd(log_scale)
-    if read == AFT_PERCENTILE:
-        dst[i] = expd(eta + mul(sigma, eps))
-        return
-    if read == AFT_EXPECTATION:
-        dst[i] = aft_expectation(kind, eta, log_scale)
-        return
-    var inv = expd(-log_scale)
-    for c in range(nt):  # the evaluation times
-        var tc = times[c]
-        var surv = 1.0
-        var cum = 0.0
-        if tc > 0.0:
-            var w = mul(logd(tc) - eta, inv)
-            if kind == AFT_LOGNORMAL:
-                var lq = log_q(w)
-                surv = expd(lq)
-                cum = -lq
-            elif kind == AFT_LOGLOGISTIC:
-                cum = softplus(w)
-                surv = expd(-cum)
-            else:
-                cum = expd(w)
-                surv = expd(-cum)
-        dst[c * m + i] = surv if read == AFT_SURVIVAL else cum
+#: The request words of an AFT fit run by the survx GPU image (`x_survx_run`; survx/survx_device.mojo
+#: `aft_fit_device_run`): the door (bindings/survx_aft_door.mojo) writes them and owns every buffer they name for the
+#: call; the image fits on its device and publishes into the output buffers (`aft_publish`), which the door reads
+#: back (`aft_read_back`) and PACKs as it does a host fit.
+comptime RUN_AFT_FIT = 5
+comptime FW_OP = 0
+comptime FW_KIND = 1
+comptime FW_N = 2
+comptime FW_P = 3
+comptime FW_X = 4
+comptime FW_T = 5
+comptime FW_D = 6
+comptime FW_WT = 7
+comptime FW_PEN = 8  # a binary64 word
+comptime FW_PREC = 9  # a binary64 word
+comptime FW_RPREC = 10  # a binary64 word
+comptime FW_MAXSTEPS = 11
+comptime FW_PARAMS = 12  # out: P words
+comptime FW_VAR = 13  # out: P x P
+comptime FW_GRAD = 14  # out: P
+comptime FW_MEAN = 15  # out: max(p, 1)
+comptime FW_STD = 16  # out: max(p, 1)
+comptime FW_TIMELINE = 17  # out: max(n, 1)
+comptime FW_SCALARS = 18  # out: log scale, loglik, iterations, converged, timeline count
+comptime FW_LEN = 19
+comptime AFT_SCALARS = 5
 
 
-def aft_predict(kind: Int, read: Int, q: Float64, x: F64P, m: Int, p: Int, params: F64P, log_scale: Float64,
-                times: F64P, nt: Int, dst: F64P):
-    """A prediction for the m rows of x (`aft_predict_body`), one row per task unit."""
-    var eps = aft_quantile_eps(kind, q) if read == AFT_PERCENTILE else 0.0
-    var units = tasks_for(m, m * (p + nt + 1))
-    var chunk = host_predict_chunk(m, units)
+def aft_publish(fit: AftFit, r: MutPointer[Int, MutAnyOrigin], big_p: Int, p: Int):
+    """Write a fit into the request's output buffers (the GPU image's side)."""
+    var po = F64P(unsafe_from_address=r[FW_PARAMS])
+    var vo = F64P(unsafe_from_address=r[FW_VAR])
+    var go = F64P(unsafe_from_address=r[FW_GRAD])
+    for j in range(big_p):  # small-loop(P: parameters)
+        po[j] = fit.params[j]
+        go[j] = fit.grad[j]
+    for q in range(big_p * big_p):  # small-loop(P x P)
+        vo[q] = fit.variance[q]
+    var mo = F64P(unsafe_from_address=r[FW_MEAN])
+    var so = F64P(unsafe_from_address=r[FW_STD])
+    for j in range(p):  # small-loop(p: covariates)
+        mo[j] = fit.mean[j]
+        so[j] = fit.std[j]
+    var to = F64P(unsafe_from_address=r[FW_TIMELINE])
+    var nt = len(fit.timeline)
+    for c in range(nt):  # driver-loop: over the unique durations, one copy of the fit's timeline into the door's buffer
+        to[c] = fit.timeline[c]
+    var sc = F64P(unsafe_from_address=r[FW_SCALARS])
+    sc[0] = fit.log_scale
+    sc[1] = fit.loglik
+    sc[2] = Float64(fit.iterations)
+    sc[3] = 1.0 if fit.converged else 0.0
+    sc[4] = Float64(nt)
 
-    def rows(unit: Int) {imm chunk, imm m, imm kind, imm read, imm eps, imm x, imm p, imm params, imm log_scale,
-                         imm times, imm nt, imm dst}:
-        for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            aft_predict_body(i, kind, read, eps, x, p, params, log_scale, times, nt, dst, m)
 
-    host_parallelize(rows, units)
+def aft_read_back(params: List[Float64], variance: List[Float64], grad: List[Float64], mean: List[Float64],
+                  std: List[Float64], timeline: List[Float64], scalars: List[Float64], big_p: Int, p: Int) -> AftFit:
+    """The fit the GPU image published (the door's side): the same fields `aft_fit` returns."""
+    var fit = AftFit()
+    fit.params = List[Float64](length=big_p, fill=0.0)
+    fit.grad = List[Float64](length=big_p, fill=0.0)
+    for j in range(big_p):  # small-loop(P: parameters)
+        fit.params[j] = params[j]
+        fit.grad[j] = grad[j]
+    fit.variance = List[Float64](length=big_p * big_p, fill=0.0)
+    for q in range(big_p * big_p):  # small-loop(P x P)
+        fit.variance[q] = variance[q]
+    fit.mean = List[Float64](length=max(p, 1), fill=0.0)
+    fit.std = List[Float64](length=max(p, 1), fill=1.0)
+    for j in range(p):  # small-loop(p: covariates)
+        fit.mean[j] = mean[j]
+        fit.std[j] = std[j]
+    var nt = Int(scalars[4])
+    fit.timeline = List[Float64](length=nt, fill=0.0)
+    for c in range(nt):  # driver-loop: over the unique durations, one copy into the fit
+        fit.timeline[c] = timeline[c]
+    fit.log_scale = scalars[0]
+    fit.loglik = scalars[1]
+    fit.iterations = Int(scalars[2])
+    fit.converged = scalars[3] != 0.0
+    return fit^

@@ -65,8 +65,14 @@ def test_aj_refusals():
         survx.AalenJohansenFitter().fit(DUR, CODES[:3], event_of_interest=1)
     with pytest.raises(ValueError):
         survx.AalenJohansenFitter().fit(DUR, CODES, event_of_interest=1, weights=[1, 0, 1, 1])
-    with pytest.raises(ValueError):
-        survx.AalenJohansenFitter(device="gpu").fit(DUR, CODES, event_of_interest=1)
+    if str(mojolearn.vendor()) == "cpu":  # an installation fact: device='gpu' needs a GPU build
+        with pytest.raises(ValueError, match="GPU build"):
+            survx.AalenJohansenFitter(device="gpu").fit(DUR, CODES, event_of_interest=1)
+    else:
+        gpu = survx.AalenJohansenFitter(device="gpu").fit(DUR, CODES, event_of_interest=1)
+        cpu = survx.AalenJohansenFitter(device="cpu").fit(DUR, CODES, event_of_interest=1)
+        assert np.asarray(gpu.cumulative_density_).tobytes() == np.asarray(cpu.cumulative_density_).tobytes()
+        assert np.asarray(gpu.event_table_).tobytes() == np.asarray(cpu.event_table_).tobytes()
     with pytest.raises(ValueError, match="not fitted"):
         survx.AalenJohansenFitter().cumulative_density_at_times(1.0)
 
@@ -89,8 +95,15 @@ def test_finegray_refusals():
         survx.FineGrayFitter().fit(X6, [0.0] + DUR6[1:], CODES6, event_of_interest=1)
     with pytest.raises(ValueError, match="event_of_interest"):
         survx.FineGrayFitter().fit(X6, DUR6, CODES6, event_of_interest=5)
-    with pytest.raises(ValueError):
-        survx.FineGrayFitter(device="gpu").fit(X6, DUR6, CODES6, event_of_interest=1)
+    if str(mojolearn.vendor()) == "cpu":  # an installation fact: device='gpu' needs a GPU build
+        with pytest.raises(ValueError, match="GPU build"):
+            survx.FineGrayFitter(device="gpu").fit(X6, DUR6, CODES6, event_of_interest=1)
+    else:
+        gpu = survx.FineGrayFitter(device="gpu").fit(X6, DUR6, CODES6, event_of_interest=1)
+        cpu = survx.FineGrayFitter(device="cpu").fit(X6, DUR6, CODES6, event_of_interest=1)
+        assert np.asarray(gpu.params_).tobytes() == np.asarray(cpu.params_).tobytes()
+        assert (np.asarray(gpu.predict_cumulative_incidence(X6)).tobytes()
+                == np.asarray(cpu.predict_cumulative_incidence(X6)).tobytes())
     with pytest.raises(ValueError, match="FineGrayFitter"):
         survx.FineGrayFitter().fit([[1.0]] * 6, DUR6, CODES6, event_of_interest=1)  # a constant covariate
     with pytest.raises(ValueError, match="not fitted"):
@@ -158,8 +171,14 @@ def test_aft_refusals():
         survx.WeibullAFTFitter().fit(X6, DUR6, fit_options=[1])
     with pytest.raises(ValueError, match="fit_options"):
         survx.WeibullAFTFitter().fit(X6, DUR6, fit_options={"step": 1.0})
-    with pytest.raises(ValueError):
-        survx.WeibullAFTFitter(device="gpu").fit(X6, DUR6)
+    if str(mojolearn.vendor()) == "cpu":  # an installation fact: device='gpu' needs a GPU build
+        with pytest.raises(ValueError, match="GPU build"):
+            survx.WeibullAFTFitter(device="gpu").fit(X6, DUR6)
+    else:
+        gpu = survx.WeibullAFTFitter(device="gpu").fit(X6, DUR6)
+        cpu = survx.WeibullAFTFitter(device="cpu").fit(X6, DUR6)
+        assert np.asarray(gpu.params_).tobytes() == np.asarray(cpu.params_).tobytes()
+        assert np.asarray(gpu.predict_median(X6)).tobytes() == np.asarray(cpu.predict_median(X6)).tobytes()
     m = survx.WeibullAFTFitter().fit(X6, DUR6)
     with pytest.raises(ValueError, match="columns"):
         m.predict_median([[0.1, 0.2]])

@@ -1,13 +1,12 @@
-diff --git a/survx/csh.mojo b/survx/csh.mojo
-index 46cbc1d52b..9cd7324150 100644
---- a/survx/csh.mojo
-+++ b/survx/csh.mojo
-@@ -42,7 +42,7 @@ def csh_row_body(i: Int, x: F64P, p: Int, mean: F64P, params: F64P, k_count: Int
-         while c < nt and times[c] < base_t[u]:  # small-loop(the evaluation times before this baseline time)
+diff --git a/survx/reads.mojo b/survx/reads.mojo
+--- a/survx/reads.mojo
++++ b/survx/reads.mojo
+@@ -159,7 +159,7 @@
+         while c < nt and dlt(times[c], base_t[u]):  # small-loop(the evaluation times before this baseline time)
              dst[c * m + i] = cif
              c += 1
--        var s_prev = expd(-cum_all)
-+        var s_prev = expd(-(cum_all + mul(hazard[u], rel[0])))  # SABOTAGE survx-csh-order (lane nf-survx)
-         cif += mul(s_prev, mul(hazard[which * u_count + u], rel[which]))
-         var step = 0.0
+-        var s_prev = dexp(dneg(cum_all))
++        var s_prev = dexp(dneg(dadd(cum_all, dmul(hazard[u], rel[0]))))  # SABOTAGE (coverage-survx-csh-order)
+         cif = dadd(cif, dmul(s_prev, dmul(hazard[which * u_count + u], rel[which])))
+         var step = D64_ZERO
          for k in range(k_count):  # causes, ascending

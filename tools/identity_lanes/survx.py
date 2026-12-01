@@ -6,8 +6,9 @@
 # the `_functions_*` helpers defined there exist. Every lane here loads the survx host binding
 # (`_mojolearn_x_survx_host`) and nothing of another family (bindings/lane_tests/survx.json): the Fine-Gray and
 # cause-specific fits run the survival family's Cox door compiled INTO that binding, not the survival binding.
-# Every survx estimator runs on the host cores in float64: the lanes are one-sided, missing their GPU side
-# (`_one_sided`). Fixtures are light (AGENTS.md "Verification has light fixtures"): seeded, generated, 600 subjects at
+# Both sides (GPU-gap round, lane cov-nf-b, 2026-12-01): the reads and the AFT fits run on the survx GPU image and the
+# Fine-Gray and cause-specific Cox steps on the survival GPU image, the Aalen-Johansen fit and the Fine-Gray rows on the
+# survx GPU image, one body per operation: every lane records both sides. Fixtures are light (AGENTS.md "Verification has light fixtures"): seeded, generated, 600 subjects at
 # most, every code path once; float64 inputs from IEEE adds, multiplies, divides and rounding only (no np.exp or
 # BLAS), so every box gets the same input words.
 
@@ -34,7 +35,7 @@ def _(ml, X, yc, yr, Xh=None):
     """mojolearn.AalenJohansenFitter (lane nf-survx, 2026-12-01; RECORD OWED): 600 subjects of `_survx_fixture`;
     cause 1 plain; cause 2 with left truncation, weights and alpha 0.1; cause 1 on a caller's timeline without the
     variance. Each part digests the timeline, the incidence, the variance, the band, the event table and the reads at
-    fixed times. CPU only (one-sided). Arms: coverage-survx-aj-increment, -aj-variance, and (coverage round,
+    fixed times. Both sides. Arms: coverage-survx-aj-increment, -aj-variance, and (coverage round,
     2026-12-01) -aj-read (the reads) and -aj-band (plain, entry)."""
     _X, dur, codes, ent, w = _survx_fixture(600, "fn-survx-aj")
     at = np.array([0.0, 0.5, 2.0, 5.0, 7.5, 12.0])
@@ -57,7 +58,7 @@ def _(ml, X, yc, yr, Xh=None):
     covariates); cause 1 with Breslow ties and the robust variance over subjects; cause 2 weighted with Efron ties,
     an L2 penalty and the model-based variance. Each part digests the coefficients, the variance, the standard
     errors, the subdistribution baseline, the log-likelihood, the iterations, the row count and the cumulative
-    incidence of 32 subjects at fixed times. CPU only (one-sided). Arms: coverage-survx-fg-weight, and (coverage
+    incidence of 32 subjects at fixed times. Both sides. Arms: coverage-survx-fg-weight, and (coverage
     round, 2026-12-01) -fg-predict and coverage-survx-cox-gradient (the survival Cox body compiled into this
     binding)."""
     Xs, dur, codes, _ent, w = _survx_fixture(300, "fn-survx-finegray")
@@ -79,7 +80,7 @@ def _(ml, X, yc, yr, Xh=None):
     """mojolearn.CauseSpecificCoxFitter (lane nf-survx, 2026-12-01; RECORD OWED): 300 subjects of `_survx_fixture`
     (two covariates, causes 1 and 2), the plain fit and the weighted, left-truncated, robust fit. Each part digests
     the stacked coefficients and standard errors, each cause's baseline hazard, and both causes' cumulative incidence
-    of 32 subjects at fixed times. CPU only (one-sided). Arms: coverage-survx-csh-order, and (coverage round,
+    of 32 subjects at fixed times. Both sides. Arms: coverage-survx-csh-order, and (coverage round,
     2026-12-01) coverage-survx-cox-gradient (the survival Cox body compiled into this binding)."""
     Xs, dur, codes, ent, w = _survx_fixture(300, "fn-survx-csh")
     ent = np.minimum(ent, dur - 0.05)  # entry strictly before the duration (the Cox model's rule)
@@ -103,7 +104,7 @@ def _(ml, X, yc, yr, Xh=None):
     (two covariates; an event is code 1 or 2, censored code 0); Weibull, exponential, log-normal and log-logistic
     fits, the Weibull also weighted with an L2 penalty and intercept-only. Each part digests the parameters, the
     variance, the log-likelihood, the iterations and the predictions of 32 subjects (survival and cumulative hazard
-    at fixed times, median, 0.25 percentile, expectation). CPU only (one-sided). Arms: coverage-survx-aft-loglogistic,
+    at fixed times, median, 0.25 percentile, expectation). Both sides. Arms: coverage-survx-aft-loglogistic,
     -aft-lognormal-tail, and (coverage round, 2026-12-01) -aft-weibull-event (weibull, weibull_w, exponential,
     intercept), -aft-percentile, -aft-expectation and -aft-predict-hazard (weibull, weibull_w, exponential)."""
     Xs, dur, codes, _ent, w = _survx_fixture(400, "fn-survx-aft")
@@ -125,16 +126,4 @@ def _(ml, X, yc, yr, Xh=None):
         intercept=_functions_d(ml.WeibullAFTFitter().fit(None, dur, ev).params_)), form="scalar")
 
 
-_one_sided("fn-survx-aj", missing="gpu",
-           reason="AalenJohansenFitter runs on the host cores in float64 (a sort and passes over the unique times); "
-                  "device='gpu' is refused by name")
-_one_sided("fn-survx-finegray", missing="gpu",
-           reason="FineGrayFitter runs on the host cores in float64 (the weighted rows and the survival Cox door's host "
-                  "column); device='gpu' is refused by name")
-_one_sided("fn-survx-csh", missing="gpu",
-           reason="CauseSpecificCoxFitter runs on the host cores in float64 (the survival Cox door's host column); "
-                  "device='gpu' is refused by name")
-_one_sided("fn-survx-aft", missing="gpu",
-           reason="the accelerated failure time models run on the host cores in float64; device='gpu' is refused by "
-                  "name")
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-survx-aj", "fn-survx-finegray", "fn-survx-csh", "fn-survx-aft")

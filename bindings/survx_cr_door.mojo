@@ -8,9 +8,10 @@ THE COX FIT IS THE SURVIVAL FAMILY'S. Both estimators fit Cox models through bin
 `survival_cox_fit`, called unchanged with an argument tuple of the same shape `CoxPHFitter.fit` hands it: its UNPACK
 (admission and refusals), its RUN (survival/run.mojo `cox_fit_host`: the risk-set order, the tie rule, the Newton
 schedule and stopping test pinned there) and its PACK (every fitted attribute of `CoxPHFitter`, set on the object
-passed as the model). The survx context holds no `survival_gpu_image`, so that door runs the host column
-(bindings/survival_unpack.mojo `surv_image`); these estimators are CPU only (`device="gpu"` is refused here by name,
-before any work).
+passed as the model), on the column its `device` admits (bindings/survival_unpack.mojo `surv_image`): the host
+column, or the survival family's GPU image `survival_gpu_image`, which python/mojolearn/_survx_door.py connects into
+the survx context (lane cov-nf-b, GPU-gap round, 2026-12-01). The cause-specific models get the caller's device
+word (`survx_cox_device`).
 
 FineGrayFitter.fit: UNPACK the subjects (X, durations > 0, event codes, the cause of interest, weights), RUN
 survx/finegray.mojo `fg_expand` (the weighted counting-process rows) with the GIL released, then the Cox door on
@@ -19,12 +20,13 @@ subjects as clusters (the sandwich variance over subjects). The estimator object
 packs onto (its class carries the fixed Cox fields: Breslow baseline, no strata, no spline knots); afterwards the
 subject count, the cause and the row count are set and the concordance of the expanded rows (not a property of the
 subjects) is removed.
-FineGrayFitter.predict_cumulative_incidence: survival/run.mojo `cox_predict_host` (the survival curve read of the
-Cox model, kind COX_SURVIVAL_FUNCTION, its interpolation rule) on the fitted subdistribution baseline, then
-CIF = 1 - S (survx/finegray.mojo `fg_one_minus`).
+FineGrayFitter.predict_cumulative_incidence: survx/reads.mojo `fg_read_body` (the survival family's curve body
+`cox_predict_body`, kind COX_SURVIVAL_FUNCTION, its interpolation rule, on the fitted subdistribution baseline, then
+CIF = 1 - S in the same thread) on the host or the survx GPU image.
 CauseSpecificCoxFitter.fit: one Cox door call per cause (the causes ascending), the events of the other causes
 censored; each fitted model is a fresh object of the class the Python method passes. The loop is over the causes
-(a handful), each call using every core. predict_cumulative_incidence: survx/csh.mojo `csh_predict`.
+(a handful), each call using every core. predict_cumulative_incidence: survx/reads.mojo `csh_read_body` on the
+host or the survx GPU image.
 No module state.
 """
 from std.memory import unsafe_memcpy
@@ -38,11 +40,17 @@ from bindings.survival_cox_door import _Mat, _mat, survival_cox_fit
 from bindings.survx_aj_door import survx_codes, survx_cause
 from survival.common import F64P, I32P, any_not_positive, any_at_or_after
 from survival.km import km_sorted
-from survival.cox import COX_SURVIVAL_FUNCTION
-from survival.run import CoxPredictRequest, cox_predict_host
 from survx.common import distinct_causes, indicator_eq
-from survx.finegray import FgRows, fg_expand, fg_one_minus
-from survx.csh import csh_predict
+from std.memory import bitcast
+from survx.finegray import (
+    FgRows, fg_expand, RUN_FG_ROWS, FGW_LEN, FGW_OP, FGW_N, FGW_P, FGW_DUR, FGW_CODES, FGW_WT, FGW_X, FGW_CAUSE,
+    FGW_CAP, FGW_OX, FGW_OSTART, FGW_OSTOP, FGW_OSTATUS, FGW_OWEIGHT, FGW_OSUBJECT, FGW_OSCALARS,
+)
+from bindings.survx_run_door import survx_device, survx_image, survx_read_run, survx_cox_device, survx_image_run
+from survx.reads import (
+    ReadWords, READ_CSH, READ_FG, R_M, R_P, R_NT, R_K, R_WHICH, R_NB, R_X, R_PARAMS, R_MEAN, R_TIMES, R_BASE, R_CURVE,
+    R_DST, R_NPARAMS, R_NDST,
+)
 
 
 def _renamed(error: Error, who: String) -> Error:
@@ -72,6 +80,44 @@ def _subjects(args: PythonObject, at_x: Int, who: String, context: PythonObject)
 # ---------------------------------------------------------------- Fine-Gray
 
 
+def _fg_rows_on_image(image: PythonObject, dur: F64P, codes: F64P, wt: F64P, x: F64P, n: Int, p: Int,
+                     cause: Float64) raises -> FgRows:
+    """The Fine-Gray rows on the survx GPU image (survx/finegray.mojo FGW_*): room for one row per subject first; when
+    the expansion has more rows, a second request with exactly that room (once per fit)."""
+    var rows = FgRows()
+    var cap = n
+    var scalars = List[Float64](length=3, fill=0.0)
+    for _ in range(2):  # driver-loop: the first room, then (only when it was short) the exact room
+        rows.allocate(cap, p)
+        var words = List[Int](length=FGW_LEN, fill=0)
+        words[FGW_OP] = RUN_FG_ROWS
+        words[FGW_N] = n
+        words[FGW_P] = p
+        words[FGW_DUR] = Int(dur)
+        words[FGW_CODES] = Int(codes)
+        words[FGW_WT] = Int(wt)
+        words[FGW_X] = Int(x)
+        words[FGW_CAUSE] = Int(bitcast[DType.int64](cause))
+        words[FGW_CAP] = cap
+        words[FGW_OX] = Int(rows.x.unsafe_ptr())
+        words[FGW_OSTART] = Int(rows.start.unsafe_ptr())
+        words[FGW_OSTOP] = Int(rows.stop.unsafe_ptr())
+        words[FGW_OSTATUS] = Int(rows.status.unsafe_ptr())
+        words[FGW_OWEIGHT] = Int(rows.weight.unsafe_ptr())
+        words[FGW_OSUBJECT] = Int(rows.subject.unsafe_ptr())
+        words[FGW_OSCALARS] = Int(scalars.unsafe_ptr())
+        survx_image_run(image, Int(words.unsafe_ptr()), FGW_LEN)
+        _ = len(words)
+        var count = Int(scalars[0])
+        if count <= cap:
+            rows.count = count
+            rows.t_max = scalars[1]
+            rows.jumps = Int(scalars[2])
+            return rows^
+        cap = count
+    raise Error("RuntimeError: FineGrayFitter: the row expansion did not fit its exact room (internal)")
+
+
 def survx_fg_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """FineGrayFitter.fit: args = (model, X, durations, event_observed, event_of_interest, weights, robust,
     fit_options)."""
@@ -80,7 +126,10 @@ def survx_fg_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var b = mods.module("builtins")
     var who = String("FineGrayFitter")
     var model = args[0]
-    _device(family_raw_get(model, "device"), "mojolearn.FineGrayFitter", context, b)
+    # the device of the fit's Cox steps: the survival family's Cox door reads it from this same model (the host
+    # column for device="cpu", else the survival GPU image of the context)
+    var device = survx_device(family_raw_get(model, "device"), "mojolearn.FineGrayFitter", context, b)
+    var image = survx_image(device, context, who, b)
     var xm = _subjects(args, 1, who, context)
     var n = xm.rows
     var p = xm.cols
@@ -99,16 +148,23 @@ def survx_fg_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var x_ptr = xm.ptr()
     var dur_ptr = dur.ptr()
     var ev_ptr = ev.ptr()
-    # RUN: the rows (host cores, GIL released), then the survival family's Cox door on them
+    # RUN: the rows (host cores with the GIL released, or the survx GPU image: survx/finegray.mojo's bodies on both
+    # columns), then the survival family's Cox door on them
     var rows = FgRows()
     var failure = String("")
-    with GILReleased(Python()):
+    # one address per weights choice, never a pointer ternary (AGENTS.md part 6 trap)
+    var wt_ptr = F64P(unsafe_from_address=Int(ones.unsafe_ptr()))
+    if wt.address != 0:
+        wt_ptr = wt.ptr()
+    if image is None:
+        with GILReleased(Python()):
+            try:
+                rows = fg_expand(dur_ptr, ev_ptr, wt_ptr, x_ptr, n, p, cause)
+            except error:
+                failure = String(error)
+    else:
         try:
-            # one call per weights choice, never a pointer ternary (AGENTS.md part 6 trap)
-            if wt.address != 0:
-                rows = fg_expand(dur_ptr, ev_ptr, wt.ptr(), x_ptr, n, p, cause)
-            else:
-                rows = fg_expand(dur_ptr, ev_ptr, F64P(unsafe_from_address=Int(ones.unsafe_ptr())), x_ptr, n, p, cause)
+            rows = _fg_rows_on_image(image, dur_ptr, ev_ptr, wt_ptr, x_ptr, n, p, cause)
         except error:
             failure = String(error)
     if failure != "":
@@ -166,6 +222,7 @@ def survx_fg_predict(args: PythonObject, context: PythonObject) raises -> Python
     """FineGrayFitter.predict_cumulative_incidence: args = (model, X, times). An Array of shape (n_times, n_rows):
     one row per time (sorted ascending), one column per subject (lifelines' layout)."""
     var mods = NativeModules()
+    var b = mods.module("builtins")
     var who = String("FineGrayFitter")
     var model = args[0]
     var fitted = family_raw_get_or(model, "params_", PythonObject(None))
@@ -183,39 +240,33 @@ def survx_fg_predict(args: PythonObject, context: PythonObject) raises -> Python
     var m = xm.rows
     var times = _times_or(args[2], family_raw_get(model, "timeline_"), who, context)
     var nt = len(times)
-    var strata = List[Int32](length=max(m, 1), fill=Int32(0))
-    var surv = List[Float64](length=max(nt * m, 1), fill=0.0)
+    var device = survx_device(family_raw_get(model, "device"), "mojolearn.FineGrayFitter", context, b)
+    var image = survx_image(device, context, who, b)
     var out_values = List[Float64](length=max(nt * m, 1), fill=0.0)
-    var req = CoxPredictRequest()
-    req.m = m
-    req.p = p
-    req.kind = COX_SURVIVAL_FUNCTION
-    req.x = xm.address
-    req.params = params.address
-    req.mean = mean.address
-    req.times = Int(times.unsafe_ptr())
-    req.nt = nt
-    req.base_t = base_t.address
-    req.nb = base_t.n
-    req.strata = Int(strata.unsafe_ptr())
-    req.k = 1
-    req.cumulative = cum.address
-    req.out = Int(surv.unsafe_ptr())
-    req.width = nt
-    var sp = F64P(unsafe_from_address=Int(surv.unsafe_ptr()))
-    var dp = F64P(unsafe_from_address=Int(out_values.unsafe_ptr()))
     var count = nt * m
-    with GILReleased(Python()):
-        cox_predict_host(req)
-        fg_one_minus(sp, count, dp)
+    # RUN: survx/reads.mojo `fg_read_body` (the survival curve body, then 1 - S) on the host or the GPU image
+    var words = ReadWords(READ_FG)
+    words.set(R_M, m)
+    words.set(R_P, p)
+    words.set(R_NT, nt)
+    words.set(R_NB, base_t.n)
+    words.set(R_X, xm.address)
+    words.set(R_PARAMS, params.address)
+    words.set(R_NPARAMS, p)
+    words.set(R_MEAN, mean.address)
+    words.set(R_TIMES, Int(times.unsafe_ptr()))
+    words.set(R_BASE, base_t.address)
+    words.set(R_CURVE, cum.address)
+    words.set(R_DST, Int(out_values.unsafe_ptr()))
+    words.set(R_NDST, count)
+    survx_read_run(image, words)
+    _ = words^
     _ = params^
     _ = mean^
     _ = base_t^
     _ = cum^
     _ = xm^
     _ = len(times)
-    _ = len(strata)
-    _ = len(surv)
     mods.released()
     if count < 1:
         return _f64_out(List[Float64](), Python.tuple(nt, m), mods.module("array"), context)
@@ -233,7 +284,8 @@ def survx_cs_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var b = mods.module("builtins")
     var who = String("CauseSpecificCoxFitter")
     var model = args[0]
-    _device(family_raw_get(model, "device"), "mojolearn.CauseSpecificCoxFitter", context, b)
+    var device = survx_device(family_raw_get(model, "device"), "mojolearn.CauseSpecificCoxFitter", context, b)
+    var cox_device = survx_cox_device(device)
     var xm = _subjects(args, 1, who, context)
     var n = xm.rows
     var p = xm.cols
@@ -277,7 +329,7 @@ def survx_cs_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
         py_setattr(fitted, "l1_ratio", l1_ratio)
         py_setattr(fitted, "ties", ties)
         py_setattr(fitted, "alpha", alpha)
-        py_setattr(fitted, "device", PythonObject("cpu"))
+        py_setattr(fitted, "device", cox_device)
         try:
             _ = survival_cox_fit(_cox_args(fitted, xm.array, args[2], flags_out, args[4], PythonObject(None), robust,
                                            args[5], fit_options), context)
@@ -362,15 +414,27 @@ def survx_cs_predict(args: PythonObject, context: PythonObject) raises -> Python
     var times = _times_or(args[2], family_raw_get(first, "baseline_timeline_"), who, context)
     var nt = len(times)
     var out_values = List[Float64](length=max(nt * m, 1), fill=0.0)
-    var xp = xm.ptr()
-    var mp = mean.ptr()
-    var pp = F64P(unsafe_from_address=Int(params.unsafe_ptr()))
-    var btp = base_t.ptr()
-    var hzp = F64P(unsafe_from_address=Int(hazard.unsafe_ptr()))
-    var tp = F64P(unsafe_from_address=Int(times.unsafe_ptr()))
-    var dp = F64P(unsafe_from_address=Int(out_values.unsafe_ptr()))
-    with GILReleased(Python()):
-        csh_predict(xp, m, p, mp, pp, k_count, which, btp, u_count, hzp, tp, nt, dp)
+    var device = survx_device(family_raw_get(model, "device"), "mojolearn.CauseSpecificCoxFitter", context, b)
+    var image = survx_image(device, context, who, b)
+    # RUN: survx/reads.mojo `csh_read_body` on the host or the GPU image
+    var words = ReadWords(READ_CSH)
+    words.set(R_M, m)
+    words.set(R_P, p)
+    words.set(R_NT, nt)
+    words.set(R_K, k_count)
+    words.set(R_WHICH, which)
+    words.set(R_NB, u_count)
+    words.set(R_X, xm.address)
+    words.set(R_MEAN, mean.address)
+    words.set(R_PARAMS, Int(params.unsafe_ptr()))
+    words.set(R_NPARAMS, k_count * p)
+    words.set(R_BASE, base_t.address)
+    words.set(R_CURVE, Int(hazard.unsafe_ptr()))
+    words.set(R_TIMES, Int(times.unsafe_ptr()))
+    words.set(R_DST, Int(out_values.unsafe_ptr()))
+    words.set(R_NDST, nt * m)
+    survx_read_run(image, words)
+    _ = words^
     _ = xm^
     _ = mean^
     _ = base_t^

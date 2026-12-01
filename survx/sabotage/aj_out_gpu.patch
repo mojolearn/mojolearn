@@ -1,0 +1,11 @@
+diff --git a/survx/survx_device.mojo b/survx/survx_device.mojo
+--- a/survx/survx_device.mojo
++++ b/survx/survx_device.mojo
+@@ -910,6 +910,7 @@
+     var j = _tid()
+     if j < Int(m):
+         aj_out_body(j, given != 0, timeline, ttp, Int(t_count), rfp, wkp, z, otp, ofp, ovp, olp, oup)
++        ofp[j] = ofp[j] ^ UInt64(1)  # SABOTAGE (coverage-survx-aj-out-gpu)
+ 
+ 
+ def _w(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.uint64]:

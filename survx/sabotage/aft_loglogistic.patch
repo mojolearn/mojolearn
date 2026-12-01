@@ -1,13 +1,12 @@
-diff --git a/survx/aft.mojo b/survx/aft.mojo
-index 52d76c023c..8d259c9a85 100644
---- a/survx/aft.mojo
-+++ b/survx/aft.mojo
-@@ -164,7 +164,7 @@ def aft_g(kind: Int, w: Float64, event: Bool) -> Tuple[Float64, Float64, Float64
-         var pq = mul(pr, 1.0 - pr)
-         if event:
-             return (w - mul(2.0, sp), 1.0 - mul(2.0, pr), -mul(2.0, pq))
--        return (-sp, -pr, -pq)
-+        return (-sp, -mul(0.5, pr), -pq)  # SABOTAGE survx-aft-loglogistic (lane nf-survx): half the censored score
-     var ew = expd(w)
-     if event:
-         return (w - ew, 1.0 - ew, -ew)
+diff --git a/survx/aft_body.mojo b/survx/aft_body.mojo
+--- a/survx/aft_body.mojo
++++ b/survx/aft_body.mojo
+@@ -73,7 +73,7 @@
+             g2 = dneg(dmul(D64_TWO, pq))
+             return
+         g0 = dneg(sp)
+-        g1 = dneg(pr)
++        g1 = dneg(dmul(D64_HALF, pr))  # SABOTAGE (coverage-survx-aft-loglogistic)
+         g2 = dneg(pq)
+         return
+     var ew = dexp(w)
