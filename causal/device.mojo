@@ -954,7 +954,7 @@ def k_score(areas: WP64, px: WP64, py: WP64, lens: WPI, slot: Int32):
 
 
 def op_curve(ctx: DeviceContext, mut r: WordReader) raises:
-    """[kind, y, u (0: none), t, n, negative, out x (n + 1), out y (n + 1), out count (int64: the points)]."""
+    """[kind, y, u (0: none), t, n, negative, out x (n + 3), out y (n + 3), out count (int64: the points)]."""
     var kind = r.int()
     var y_addr = r.int()
     var u_addr = r.int()
@@ -968,8 +968,8 @@ def op_curve(ctx: DeviceContext, mut r: WordReader) raises:
     var y = up64(ctx, y_addr, n)
     var t = up64(ctx, t_addr, n)
     var u = up64(ctx, u_addr, n if u_addr != 0 else 0)
-    var xs = ctx.enqueue_create_buffer[DType.uint64](n + 1)
-    var ys = ctx.enqueue_create_buffer[DType.uint64](n + 1)
+    var xs = ctx.enqueue_create_buffer[DType.uint64](n + 3)
+    var ys = ctx.enqueue_create_buffer[DType.uint64](n + 3)
     dev_any_curve(ctx, kind, negative, y, u, t, n, lens, 1, xs, ys)
     var count = List[Int64](length=1, fill=Int64(0))
     downi(ctx, lens, 1, 1, Int(count.unsafe_ptr()))
