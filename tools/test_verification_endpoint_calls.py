@@ -207,6 +207,21 @@ def fixture(ml):
     assert visitor.seen == {r['endpoint'] for r in rows}
 
 
+def test_reading_a_class_attribute_descriptor_runs_it():
+    # lane cov-neural: Sequential.params_ / digest_ are properties a helper call builds in the class body
+    rows = (_rows('mojolearn.Sequential', ('__init__',))
+            + _rows('mojolearn.Sequential', ('params_', 'digest_'), kind='unresolved_class_attribute'))
+    node = ast.parse('''
+def fixture(ml):
+    m = ml.Sequential()
+    p = m.params_
+    d = m.digest_
+''').body[0]
+    visitor = Calls(rows)
+    visitor.function(node, {'ml': {'mojolearn'}})
+    assert visitor.seen == {r['endpoint'] for r in rows}
+
+
 def test_kernel_infix_call_is_attributed_to_its_left_operand():
     endpoints = (_rows('mojolearn.RBF', ('__init__', '__add__', '__mul__'))
                  + _rows('mojolearn.Matern', ('__init__', '__add__', '__mul__')))
