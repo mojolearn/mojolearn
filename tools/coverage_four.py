@@ -15,9 +15,11 @@ WHERE EACH PROPERTY COMES FROM
             (the new families' function modules: `mojolearn.signal`, `mojolearn.astro`, ...), plus
             tools/identity_lanes/endpoint_outside_census.tsv. A name is one public class or function; its methods
             are its endpoints.
-  lanes     the census lanes of the name's endpoints, plus the `@lane("...")` functions of
+  lanes     the census lanes of the name's endpoints whose own source names the public name (or, for a method's
+            row, its class), or that walk the class registry (`generic-*`, `check-generic-*`), plus the `@lane("...")` functions of
             tools/identity_lanes/*.py whose body (and the module-level helpers it calls, transitively) names the
-            public name's last part (for a submodule name, the module and the name together), plus the lane an
+            public name's last part (for a submodule name, the module and the name together; a name re-exported by
+            another public module shares that name's lanes), plus the lane an
             `endpoint_outside_census.tsv` row names. A lane is DECLARED when a file under bindings/lane_tests/ names
             it (the lane tests only the families it declares).
   fault     the arms of tools/identity_lanes/coverage_sabotage.tsv that name one of the name's lanes, per side; an
@@ -26,8 +28,10 @@ WHERE EACH PROPERTY COMES FROM
             deeper per-endpoint REACH test is tools/endpoint_arm_reach.py (orchestrator; it needs lane_select).
   cpu, gpu  the sides the name runs on: both, unless tools/identity_lanes/endpoint_device_scope.tsv reviews every
             numerical endpoint of the name to one side (the other side then reads "cannot" with that reason), or
-            its family ships no binding for a side (bindings/release_families.json: a family whose every binding
-            ends in `_host` has no GPU kernel; the reason is its own row in the owed file).
+            the name belongs to a family that ships no binding for a side
+            (bindings/release_families.json: a family whose every binding ends in `_host` has no GPU kernel; the
+            reason is its own row in the owed file), unless an arm on its lanes faults that side (the code then
+            runs in another family's binding: the stats tests' GPU side is the prep family's).
   digest    a class: the shared `digest_` property (a census `digest_:get` endpoint, or `CheckMixin` in its
             ancestry read from the class statements of python/mojolearn) or its own `digest_`, and no
             `REFUSED_BY_NAME` row in _digest_fields.py / _digest_rows_*.py. A function: the public
@@ -77,6 +81,9 @@ OUT = ROOT / "docs" / "plans" / "COVERAGE_FOUR_2026-12-01.tsv"
 DIGEST_VALUE = PKG / "_mode.py"
 
 PROPERTIES = ("fault", "lanes", "cpu", "gpu", "digest")
+#: Lanes that walk the public class registry by name (tools/endpoint_arm_reach.py GENERIC_LANE_PREFIXES): their source
+#: does not name the classes they run.
+GENERIC_LANE_PREFIXES = ("generic-", "check-generic-")
 
 #: The seventeen families of 2026-12-01 (docs/plans/NEW_FAMILIES_INTEGRATION_2026-12-01.md): scope "new".
 NEW_FAMILIES = ("randstreams", "statespace", "seqmc", "signal", "astro", "mcrisk", "optimize", "survx",
@@ -203,13 +210,18 @@ def package_index():
     classes = defaultdict(list)
     functions = defaultdict(list)
     fitting = defaultdict(set)
+    BOUND.clear()
     for path in sorted(PKG.rglob("*.py")):  # the package's modules, read once each
         rel = path.relative_to(PKG).as_posix()
-        if rel.startswith("tests/"):
+        if rel.startswith("tests/") or rel.startswith("_verification_"):
             continue
         tree = _parse(path)
         if tree is None:
             continue
+        BOUND.update(_module_bindings(tree)[0])
+        for node in ast.walk(tree):  # names a module routes lazily (`_LAZY_NAMES`, `_EXPORTS`): dict keys
+            if isinstance(node, ast.Dict):
+                BOUND.update(k.value for k in node.keys if isinstance(k, ast.Constant) and isinstance(k.value, str))
         for node in tree.body:  # top-level statements
             if isinstance(node, ast.ClassDef):
                 bases = []
@@ -246,6 +258,11 @@ def fits(name, classes, fitting, seen=None):
     if fitting.get(name):
         return True
     return any(fits(b, classes, fitting, seen) for _r, bases, _o in classes.get(name, ()) for b in bases)
+
+
+#: Every name bound at the top level of a package module, or routed by a module's name table (filled by
+#: `package_index`): a census name whose last part is not here was removed from the package.
+BOUND = set()
 
 
 def has_check_mixin(name, classes, seen=None):
@@ -304,13 +321,40 @@ def submodule_names(census):
         tree = _parse(path)
         if tree is None:
             continue
+        kinds, origins = _module_bindings(tree)
         for name in _literal_all(tree):  # the submodule's public names
             full = f"mojolearn.{mod}.{name}"
             # a submodule's re-export of a top-level public name is that name's row
             if full in census or f"mojolearn.{name}" in census:
                 continue
-            out[full] = rel
+            out[full] = (rel, kinds.get(name), origins.get(name))
     return out
+
+
+def _module_bindings(tree):
+    """A module's top-level bindings: name -> kind ("class", "function", "constant", "import") and, for an
+    imported name, name -> the module it is imported from (relative, without the leading dots)."""
+    kinds, origins = {}, {}
+    for node in tree.body:  # top-level statements
+        if isinstance(node, ast.ClassDef):
+            kinds[node.name] = "class"
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            kinds[node.name] = "function"
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for t in targets:
+                if isinstance(t, ast.Name):
+                    value = node.value
+                    # `name = other_module.function` is an alias of a callable, not a constant
+                    alias = isinstance(value, (ast.Attribute, ast.Name, ast.Call, ast.Lambda))
+                    kinds.setdefault(t.id, "import" if alias else "constant")
+                    if isinstance(value, ast.Name):
+                        origins.setdefault(t.id, "=" + value.id)  # `materialize = unpack`: the same function
+        elif isinstance(node, ast.ImportFrom):
+            for a in node.names:
+                kinds[a.asname or a.name] = "import"
+                origins[a.asname or a.name] = ((node.module or "") + "." + a.name).lstrip(".")
+    return kinds, origins
 
 
 # ---------------------------------------------------------------------------------------------- lanes
@@ -321,7 +365,7 @@ def fragment_reach():
     within the fragment and the fragments' shared helpers)."""
     helpers = {}
     lanes = {}
-    for path in sorted(LANES_DIR.glob("*.py")):  # the lane fragments
+    for path in [ROOT / "tools" / "identity_break.py"] + sorted(LANES_DIR.glob("*.py")):  # the harness and its fragments
         tree = _parse(path)
         if tree is None:
             continue
@@ -336,6 +380,12 @@ def fragment_reach():
                     idents.add(sub.attr)
                 elif isinstance(sub, ast.Constant) and isinstance(sub.value, str) and sub.value.isidentifier():
                     idents.add(sub.value)
+                elif isinstance(sub, ast.ImportFrom):
+                    idents.update((sub.module or "").split("."))
+                    idents.update(a.name for a in sub.names)
+                elif isinstance(sub, ast.Import):
+                    for a in sub.names:
+                        idents.update(a.name.split("."))
             names = []
             for dec in node.decorator_list:
                 if (isinstance(dec, ast.Call) and isinstance(dec.func, ast.Name) and dec.func.id == "lane"
@@ -392,23 +442,31 @@ def build():
     classes, functions, fitting = package_index()
     refused = refused_rows()
     digest_fn = public_digest_function()
-    reach = reach_index(fragment_reach())
+    lane_idents = fragment_reach()
+    reach = reach_index(lane_idents)
     subs = submodule_names(census)
 
     names = {}
     for name, rec in census.items():
         names[name] = ("census", rec)
-    for name, rel in subs.items():
+    by_short = defaultdict(list)
+    for cname in census:
+        by_short[cname.split(".")[-1]].append(cname)
+    for name, (rel, bkind, origin) in subs.items():
         names.setdefault(name, ("submodule", {"where": "python/mojolearn/" + rel, "endpoints": [], "lanes": set(),
-                                              "kinds": set()}))
+                                              "kinds": {bkind}, "origin": origin}))
     for name in outside:
         names.setdefault(name, ("outside", {"where": None, "endpoints": [], "lanes": set(), "kinds": set()}))
 
     rows = []
+    STALE.clear()
     for name in sorted(names):  # every public name once
         source, rec = names[name]
         parts = name.split(".")
         short = parts[-1]
+        if source == "census" and parts[1] not in BOUND:
+            STALE.append(name)  # removed from the package; the census is regenerated by verification_endpoints.py
+            continue
         where = rec["where"]
         rel = where[len("python/mojolearn/"):] if where and where.startswith("python/mojolearn/") else None
         # the defining module of a class or function, when the census did not say
@@ -426,7 +484,8 @@ def build():
                     break
         is_class = short in classes and short[:1].isupper()
         is_module = len(parts) == 2 and (PKG / (short + ".py")).is_file() and not is_class
-        kind = "class" if is_class else "module" if is_module else "function"
+        is_constant = "constant" in rec["kinds"] or (source == "submodule" and short.isupper())
+        kind = ("class" if is_class else "module" if is_module else "constant" if is_constant else "function")
         row = {"name": name, "family": family, "scope": scope_of(family), "kind": kind}
 
         endpoints = rec["endpoints"]
@@ -436,15 +495,38 @@ def build():
                 row[p] = "n/a:" + outside[name][1]
             rows.append(row)
             continue
-        if kind == "module" or (endpoints and not numerical):
-            why = "a module (its names have their own rows)" if kind == "module" else "no numerical endpoint"
+        if kind in ("module", "constant") or (endpoints and not numerical):
+            why = {"module": "a module (its names have their own rows)",
+                   "constant": "a constant (a name, table or setting; it computes nothing)"}.get(
+                       kind, "no numerical endpoint")
             for p in PROPERTIES:
                 row[p] = "n/a:" + why
             rows.append(row)
             continue
 
-        # lanes
-        lanes = set(rec["lanes"])
+        # a submodule name that is a re-export of another public name: that name's lanes are its lanes
+        alias_of = None
+        if source == "submodule":
+            for cname in by_short.get(short, ()):  # the census names with the same last part (a handful)
+                cwhere = (census[cname]["where"] or "")
+                origin = rec.get("origin") or ""
+                if origin and cwhere and Path(cwhere).stem == origin.split(".")[-2 if "." in origin else 0]:
+                    alias_of = cname
+                    break
+            if alias_of is None and len(by_short.get(short, ())) == 1 and rec.get("origin"):
+                alias_of = by_short[short][0]
+        if alias_of is not None:
+            endpoints = census[alias_of]["endpoints"]
+            numerical = [e for e in endpoints if e.get("status") != "not_numerical"]
+            rec = dict(rec, lanes=set(census[alias_of]["lanes"]))
+
+        # lanes. A census lane whose own source (its `@lane` function and the helpers it calls) never names the
+        # public name is dropped, unless it walks the public class registry by name (GENERIC_LANE_PREFIXES): the
+        # census's static reach over-credits (sequence-projected-lstm, an ops-session LSTM lane, is credited with
+        # 1,108 endpoints of every family, constructors and fits included)
+        lanes = {lane for lane in rec["lanes"]
+                 if lane.startswith(GENERIC_LANE_PREFIXES) or lane not in lane_idents
+                 or short in lane_idents[lane] or (len(parts) > 2 and parts[-2] in lane_idents[lane])}
         if name in outside and outside[name][0].startswith("lane:"):
             lanes.add(outside[name][0][5:])
         if source == "submodule":
@@ -461,6 +543,17 @@ def build():
         else:
             row["lanes"] = "gap:no verifier lane runs it"
 
+        # the arms on the name's lanes, per side
+        linked = {s: set() for s in ("cpu", "gpu")}
+        missing_patch = set()
+        for lane in lanes:
+            for arm, side, patch, exists in arms.get(lane, ()):
+                if not exists:
+                    missing_patch.add(arm)
+                    continue
+                for s in ("cpu", "gpu") if side == "cpu+gpu" else (side,):
+                    linked[s].add(arm)
+
         # sides
         scoped = {scope[e["endpoint"]][0] for e in numerical if e["endpoint"] in scope}
         all_scoped = numerical and all(e["endpoint"] in scope for e in numerical) and len(scoped) == 1
@@ -472,22 +565,17 @@ def build():
                 why = next(scope[e["endpoint"]][1] for e in numerical if e["endpoint"] in scope)
                 row[side] = "cannot:" + why
                 need.discard(side)
-            elif not fs.get(side, True):
+            elif not fs.get(side, True) and (fs.get("cpu") or fs.get("gpu")) and not linked[side]:
+                # the family ships no binding for the side and no arm on its lanes faults that side (the stats
+                # tests run their GPU side through the prep family's bindings, which their GPU arms fault, although
+                # the stats family has a host binding only); a family with no binding of its own is compiled into
+                # other families' bindings
                 row[side] = f"gap:the {family} family ships no {'host' if side == 'cpu' else 'device'} binding"
                 need.discard(side)
             else:
                 row[side] = "had"
 
         # fault
-        linked = {s: set() for s in ("cpu", "gpu")}
-        missing_patch = set()
-        for lane in lanes:
-            for arm, side, patch, exists in arms.get(lane, ()):
-                if not exists:
-                    missing_patch.add(arm)
-                    continue
-                for s in ("cpu", "gpu") if side == "cpu+gpu" else (side,):
-                    linked[s].add(arm)
         owed_sides = set()
         for e in numerical:
             owed_sides.update(e.get("owed_native_fault_sides") or ())
@@ -518,8 +606,33 @@ def build():
                              "had:mojolearn.digest(answers)" if digest_fn else "gap:no public digest of its answers")
         else:
             row["digest"] = "had:mojolearn.digest(result)" if digest_fn else "gap:no public digest of a result"
+        row["_source"] = source
+        if (rec.get("origin") or "").startswith("="):
+            row["_alias"] = rec["origin"][1:]
         rows.append(row)
+    # a submodule function re-exported by another public module (`mojolearn.linalg.expm` is
+    # `mojolearn.pharmacometrics.expm`): the row with lanes speaks for both
+    by_name = defaultdict(list)
+    for row in rows:
+        by_name[row["name"].split(".")[-1]].append(row)
+    for row in rows:
+        if row.pop("_source", None) == "submodule" and row["lanes"].startswith("gap:"):
+            module = row["name"].rsplit(".", 1)[0]
+            target = row.pop("_alias", None)
+            same = [r for r in by_name.get(target or "", ()) if r["name"].rsplit(".", 1)[0] == module]
+            for other in same + by_name[row["name"].split(".")[-1]]:
+                if other is not row and other["kind"] == row["kind"] and other["lanes"].startswith("had"):
+                    for p in ("lanes", "fault"):
+                        row[p] = other[p] + f" (as {other['name']})"
+                    break
+    for row in rows:
+        row.pop("_source", None)
+        row.pop("_alias", None)
     return rows
+
+
+#: Census names whose public class or function no longer exists (filled by `build`).
+STALE = []
 
 
 def apply_owed(rows, owed_path=OWED):
@@ -585,7 +698,8 @@ def main(argv=None):
         return 1 if open_gaps or stale else 0
     write(rows, args.out)
     print(json.dumps(counts(rows), sort_keys=True))
-    print(json.dumps({"open_gaps": len(open_gaps), "stale_owed": len(stale), "table": str(args.out)}))
+    print(json.dumps({"open_gaps": len(open_gaps), "stale_owed": len(stale), "table": str(args.out),
+                      "census_names_removed_from_package": STALE}))
     return 0
 
 
