@@ -1,0 +1,398 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE ONE BODY of a user model (lane nf-usermodels, 2026-12-01): the evaluation of a lowered plan
+(usermodel/words.mojo) forward for its value, and backward (reverse mode) for the gradient of a scalar output with
+respect to the inputs. Every family that runs a user model calls these functions: one chain per device thread or
+host task (bayes), one problem per thread or task (optimize), one particle per thread or task (seqmc). No launch, no
+allocation, no Python: the plan words and a scratch area of 2 S float32 words (values, then adjoints) that the caller
+owns for this one evaluation.
+
+THE DERIVATIVES (y the result word, x / a / b the operands, dy the result's adjoint), each a fixed sequence of seam
+operations:
+    add        da += dy, db += dy               sub     da += dy, db += -dy
+    mul        da += dy b, db += dy a           div     da += dy / b, db += -((dy y) / b)
+    pow        da += dy (b a^(b - 1)), db += dy (y log a)
+    min, max   the operand the forward picked (PINNED in usermodel/words.mojo) takes dy, the other nothing
+    a ** F     dx += dy (F x^(F - 1))           scale   dx += dy F
+    exp        dx += dy y                       log     dx += dy (1 / x)
+    sqrt       dx += dy (0.5 / y)               sigmoid dx += dy (y (1 - y))
+    tanh       dx += dy (1 - y y)               softplus dx += dy sigmoid(x)
+    abs        dx += dy s, s = 1 (x > 0), -1 (x < 0), 0 (x == 0 or NaN)
+    sin        dx += dy cos x                   cos     dx += dy (-sin x)
+    1 / x      dx += dy (-(y y))                relu    dx += dy when x > 0
+    erf        dx += dy ((2 / sqrt(pi)) exp(-(x x)))
+    copy       dx += dy                         detach  nothing
+    reduce     every summed word += dy_t
+    matmul     dA(i, k) += dy(i, j) B(k, j), dB(k, j) += dy(i, j) A(i, k), in ascending (i, j, k)
+The instructions run backward in reverse program order; within one instruction the elements run in ascending
+row-major order. Module state: none.
+"""
+from std.memory import bitcast
+from usermodel.arith import (
+    UF32P, ufp, word_int, uadd, usub, umul, udiv, uexp, ulog, usqrt, usigm, usofp, utanh, usin, ucos, uerf, upow,
+    ufold4, UM_TWO_OVER_SQRT_PI,
+)
+from usermodel.words import (
+    UH_SLOTS, UH_NINST, UH_NIN, UH_IN_SIZE, UH_IN_SLOT, UH_INST, UH_CONST, UH_OUT, UH_OUTN, UI_OP, UI_DST, UI_A,
+    UI_B, UI_R, UI_C, UI_K, UI_SAR, UI_SAC, UI_SBR, UI_SBC, UI_F, UI_WORDS, UO_ADD, UO_SUB, UO_MUL, UO_DIV, UO_POW,
+    UO_MIN, UO_MAX, UO_POWF, UO_SCALE, UO_EXP, UO_LOG, UO_SQRT, UO_SIGMOID, UO_TANH, UO_SOFTPLUS, UO_ABS, UO_SIN,
+    UO_COS, UO_RECIP, UO_RELU, UO_ERF, UO_COPY, UO_DETACH, UO_REDUCE, UO_MATMUL, um_is_binary, um_is_unary,
+)
+
+
+@always_inline
+def um_header(plan: UF32P, w: Int) -> Int:
+    """Header word `w` of a plan (an integer)."""
+    return word_int(plan[w])
+
+
+@always_inline
+def um_scratch_words(plan: UF32P) -> Int:
+    """The float32 words one evaluation's scratch holds: S values and S adjoints."""
+    return 2 * um_header(plan, UH_SLOTS)
+
+
+@always_inline
+def um_ref(plan: UF32P, scr: UF32P, r: Int) -> UF32P:
+    """The first word of reference r: scratch value word r, or constant word -r - 1 (the address is chosen as an Int,
+    then one pointer is made: no conditional expression between two pointers)."""
+    var addr: Int
+    if r >= 0:
+        addr = Int(scr) + 4 * r
+    else:
+        addr = Int(plan) + 4 * (um_header(plan, UH_CONST) + (-r - 1))
+    return ufp(addr)
+
+
+@always_inline
+def _abs(x: Float32) -> Float32:
+    """|x| by clearing the sign bit (exact; -0.0 gives +0.0)."""
+    return bitcast[DType.float32](bitcast[DType.uint32](x) & UInt32(0x7FFFFFFF))
+
+
+@always_inline
+def um_binary(op: Int, a: Float32, b: Float32) -> Float32:
+    if op == UO_ADD:
+        return uadd(a, b)
+    if op == UO_SUB:
+        return usub(a, b)
+    if op == UO_MUL:
+        return umul(a, b)
+    if op == UO_DIV:
+        return udiv(a, b)
+    if op == UO_POW:
+        return upow(a, b)
+    if op == UO_MIN:
+        return a if a <= b else b
+    return a if a >= b else b
+
+
+@always_inline
+def um_unary(op: Int, x: Float32, f: Float32) -> Float32:
+    if op == UO_POWF:
+        return upow(x, f)
+    if op == UO_SCALE:
+        return umul(x, f)
+    if op == UO_EXP:
+        return uexp(x)
+    if op == UO_LOG:
+        return ulog(x)
+    if op == UO_SQRT:
+        return usqrt(x)
+    if op == UO_SIGMOID:
+        return usigm(x)
+    if op == UO_TANH:
+        return utanh(x)
+    if op == UO_SOFTPLUS:
+        return usofp(x)
+    if op == UO_ABS:
+        return _abs(x)
+    if op == UO_SIN:
+        return usin(x)
+    if op == UO_COS:
+        return ucos(x)
+    if op == UO_RECIP:
+        return udiv(Float32(1.0), x)
+    if op == UO_RELU:
+        return x if x > Float32(0.0) else Float32(0.0)
+    if op == UO_ERF:
+        return uerf(x)
+    return x  # UO_COPY, UO_DETACH
+
+
+@always_inline
+def um_unary_slope(op: Int, x: Float32, y: Float32, f: Float32) -> Float32:
+    """dy/dx of a unary operation at x (y its value): the module docstring's table."""
+    if op == UO_POWF:
+        return umul(f, upow(x, usub(f, Float32(1.0))))
+    if op == UO_SCALE:
+        return f
+    if op == UO_EXP:
+        return y
+    if op == UO_LOG:
+        return udiv(Float32(1.0), x)
+    if op == UO_SQRT:
+        return udiv(Float32(0.5), y)
+    if op == UO_SIGMOID:
+        return umul(y, usub(Float32(1.0), y))
+    if op == UO_TANH:
+        return usub(Float32(1.0), umul(y, y))
+    if op == UO_SOFTPLUS:
+        return usigm(x)
+    if op == UO_ABS:
+        if x > Float32(0.0):
+            return Float32(1.0)
+        if x < Float32(0.0):
+            return Float32(-1.0)
+        return Float32(0.0)
+    if op == UO_SIN:
+        return ucos(x)
+    if op == UO_COS:
+        return -usin(x)
+    if op == UO_RECIP:
+        return -umul(y, y)
+    if op == UO_RELU:
+        return Float32(1.0) if x > Float32(0.0) else Float32(0.0)
+    if op == UO_ERF:
+        return umul(UM_TWO_OVER_SQRT_PI, uexp(-umul(x, x)))
+    return Float32(1.0)  # UO_COPY
+
+
+@always_inline
+def _reduce_one(a: UF32P, base: Int, stride: Int, k_count: Int) -> Float32:
+    """sum over k < K of a[base + k stride] in the stated fold order."""
+    var p0 = Float32(0.0)
+    var p1 = Float32(0.0)
+    var p2 = Float32(0.0)
+    var p3 = Float32(0.0)
+    for k in range(k_count):  # the summed words, ascending (partial k mod 4)
+        var v = a[base + k * stride]
+        var lane = k - (k // 4) * 4
+        if lane == 0:
+            p0 = uadd(p0, v)
+        elif lane == 1:
+            p1 = uadd(p1, v)
+        elif lane == 2:
+            p2 = uadd(p2, v)
+        else:
+            p3 = uadd(p3, v)
+    return ufold4(p0, p1, p2, p3)
+
+
+@always_inline
+def _dot_one(a: UF32P, abase: Int, astride: Int, b: UF32P, bbase: Int, bstride: Int, k_count: Int) -> Float32:
+    """sum over k < K of a[abase + k astride] * b[bbase + k bstride] (each product rounded, the stated fold order)."""
+    var p0 = Float32(0.0)
+    var p1 = Float32(0.0)
+    var p2 = Float32(0.0)
+    var p3 = Float32(0.0)
+    for k in range(k_count):  # the products, ascending (partial k mod 4)
+        var v = umul(a[abase + k * astride], b[bbase + k * bstride])
+        var lane = k - (k // 4) * 4
+        if lane == 0:
+            p0 = uadd(p0, v)
+        elif lane == 1:
+            p1 = uadd(p1, v)
+        elif lane == 2:
+            p2 = uadd(p2, v)
+        else:
+            p3 = uadd(p3, v)
+    return ufold4(p0, p1, p2, p3)
+
+
+@always_inline
+def um_forward(plan: UF32P, scr: UF32P):
+    """Every instruction of the plan in program order (the inputs are already in their scratch words)."""
+    var n_inst = um_header(plan, UH_NINST)
+    var at = um_header(plan, UH_INST)
+    for s in range(n_inst):  # the program's instructions, in order (sequential by nature: each reads earlier ones)
+        var w = plan + at + s * UI_WORDS
+        var op = word_int(w[UI_OP])
+        var dst = um_ref(plan, scr, word_int(w[UI_DST]))
+        var a = um_ref(plan, scr, word_int(w[UI_A]))
+        var rows = word_int(w[UI_R])
+        var cols = word_int(w[UI_C])
+        var kk = word_int(w[UI_K])
+        var sar = word_int(w[UI_SAR])
+        var sac = word_int(w[UI_SAC])
+        var sbr = word_int(w[UI_SBR])
+        var sbc = word_int(w[UI_SBC])
+        var f = w[UI_F]
+        if um_is_binary(op):
+            var b = um_ref(plan, scr, word_int(w[UI_B]))
+            for i in range(rows):  # the result's rows
+                for j in range(cols):  # the result's columns
+                    dst[i * cols + j] = um_binary(op, a[i * sar + j * sac], b[i * sbr + j * sbc])
+        elif um_is_unary(op):
+            for i in range(rows):  # the result's rows
+                for j in range(cols):  # the result's columns
+                    dst[i * cols + j] = um_unary(op, a[i * sar + j * sac], f)
+        elif op == UO_REDUCE:
+            for t in range(rows):  # the result's words
+                dst[t] = _reduce_one(a, t * sar, sac, kk)
+        else:  # UO_MATMUL
+            var b = um_ref(plan, scr, word_int(w[UI_B]))
+            for i in range(rows):  # the result's rows
+                for j in range(cols):  # the result's columns
+                    dst[i * cols + j] = _dot_one(a, i * sar, sac, b, j * sbc, sbr, kk)
+
+
+@always_inline
+def _adj_addr(plan: UF32P, scr: UF32P, r: Int) -> Int:
+    """The address of the adjoint of scratch reference r (0 for a constant: no adjoint)."""
+    if r < 0:
+        return 0
+    return Int(scr) + 4 * (um_header(plan, UH_SLOTS) + r)
+
+
+@always_inline
+def um_backward(plan: UF32P, scr: UF32P):
+    """The adjoints of every scratch value from the output's (set by the caller), in reverse program order."""
+    var n_inst = um_header(plan, UH_NINST)
+    var at = um_header(plan, UH_INST)
+    var s = n_inst - 1
+    while s >= 0:  # the instructions in reverse order
+        var w = plan + at + s * UI_WORDS
+        s -= 1
+        var op = word_int(w[UI_OP])
+        if op == UO_DETACH:
+            continue
+        var rd = word_int(w[UI_DST])
+        var ra = word_int(w[UI_A])
+        var rb = word_int(w[UI_B])
+        var dst = um_ref(plan, scr, rd)
+        var dy_p = ufp(_adj_addr(plan, scr, rd))
+        var a = um_ref(plan, scr, ra)
+        var da_addr = _adj_addr(plan, scr, ra)
+        var rows = word_int(w[UI_R])
+        var cols = word_int(w[UI_C])
+        var kk = word_int(w[UI_K])
+        var sar = word_int(w[UI_SAR])
+        var sac = word_int(w[UI_SAC])
+        var sbr = word_int(w[UI_SBR])
+        var sbc = word_int(w[UI_SBC])
+        var f = w[UI_F]
+        if um_is_binary(op):
+            var b = um_ref(plan, scr, rb)
+            var db_addr = _adj_addr(plan, scr, rb)
+            for i in range(rows):  # the result's rows, ascending
+                for j in range(cols):  # the result's columns, ascending
+                    var dy = dy_p[i * cols + j]
+                    var ia = i * sar + j * sac
+                    var ib = i * sbr + j * sbc
+                    var av = a[ia]
+                    var bv = b[ib]
+                    var ga: Float32
+                    var gb: Float32
+                    if op == UO_ADD:
+                        ga = dy
+                        gb = dy
+                    elif op == UO_SUB:
+                        ga = dy
+                        gb = -dy
+                    elif op == UO_MUL:
+                        ga = umul(dy, bv)
+                        gb = umul(dy, av)
+                    elif op == UO_DIV:
+                        ga = udiv(dy, bv)
+                        gb = -udiv(umul(dy, dst[i * cols + j]), bv)
+                    elif op == UO_POW:
+                        ga = umul(dy, umul(bv, upow(av, usub(bv, Float32(1.0)))))
+                        gb = umul(dy, umul(dst[i * cols + j], ulog(av)))
+                    else:  # UO_MIN, UO_MAX: the forward's pick (usermodel/words.mojo)
+                        var take_a = (av <= bv) if op == UO_MIN else (av >= bv)
+                        ga = dy if take_a else Float32(0.0)
+                        gb = Float32(0.0) if take_a else dy
+                    if da_addr != 0:
+                        var da = ufp(da_addr)
+                        da[ia] = uadd(da[ia], ga)
+                    if db_addr != 0:
+                        var db = ufp(db_addr)
+                        db[ib] = uadd(db[ib], gb)
+        elif um_is_unary(op):
+            if da_addr == 0:
+                continue
+            var da = ufp(da_addr)
+            for i in range(rows):  # the result's rows, ascending
+                for j in range(cols):  # the result's columns, ascending
+                    var ia = i * sar + j * sac
+                    var slope = um_unary_slope(op, a[ia], dst[i * cols + j], f)
+                    da[ia] = uadd(da[ia], umul(dy_p[i * cols + j], slope))
+        elif op == UO_REDUCE:
+            if da_addr == 0:
+                continue
+            var da = ufp(da_addr)
+            for t in range(rows):  # the result's words, ascending
+                var dy = dy_p[t]
+                for k in range(kk):  # the summed words, ascending
+                    var ia = t * sar + k * sac
+                    da[ia] = uadd(da[ia], dy)
+        else:  # UO_MATMUL
+            var b = um_ref(plan, scr, rb)
+            var db_addr = _adj_addr(plan, scr, rb)
+            for i in range(rows):  # the result's rows, ascending
+                for j in range(cols):  # the result's columns, ascending
+                    var dy = dy_p[i * cols + j]
+                    for k in range(kk):  # the inner dimension, ascending
+                        var ia = i * sar + k * sac
+                        var ib = k * sbr + j * sbc
+                        if da_addr != 0:
+                            var da = ufp(da_addr)
+                            da[ia] = uadd(da[ia], umul(dy, b[ib]))
+                        if db_addr != 0:
+                            var db = ufp(db_addr)
+                            db[ib] = uadd(db[ib], umul(dy, a[ia]))
+
+
+@always_inline
+def um_load_inputs(plan: UF32P, scr: UF32P, x: UF32P):
+    """The unknowns x (UH_D words, the inputs in program order) into their scratch words."""
+    var n_in = um_header(plan, UH_NIN)
+    var at = 0
+    for k in range(n_in):  # the program's inputs (at most four)
+        var n = um_header(plan, UH_IN_SIZE + k)
+        var slot = um_header(plan, UH_IN_SLOT + k)
+        for e in range(n):  # the input's words
+            scr[slot + e] = x[at + e]
+        at += n
+
+
+@always_inline
+def um_value(plan: UF32P, scr: UF32P, x: UF32P) -> Float32:
+    """The scalar output at x (word 0 of the output)."""
+    um_load_inputs(plan, scr, x)
+    um_forward(plan, scr)
+    return um_ref(plan, scr, um_header(plan, UH_OUT))[0]
+
+
+@always_inline
+def um_outputs(plan: UF32P, scr: UF32P, x: UF32P, y: UF32P):
+    """Every output word at x into y (UH_OUTN words: a vector-valued program, a filter's new state)."""
+    um_load_inputs(plan, scr, x)
+    um_forward(plan, scr)
+    var o = um_ref(plan, scr, um_header(plan, UH_OUT))
+    for e in range(um_header(plan, UH_OUTN)):  # the output's words
+        y[e] = o[e]
+
+
+@always_inline
+def um_value_grad(plan: UF32P, scr: UF32P, x: UF32P, g: UF32P) -> Float32:
+    """The scalar output at x, and its gradient with respect to the unknowns into g (UH_D words)."""
+    var v = um_value(plan, scr, x)
+    var slots = um_header(plan, UH_SLOTS)
+    var adj = scr + slots
+    for e in range(slots):  # every adjoint starts at zero
+        adj[e] = Float32(0.0)
+    var out = um_header(plan, UH_OUT)
+    if out >= 0:
+        adj[out] = Float32(1.0)
+        um_backward(plan, scr)
+    var n_in = um_header(plan, UH_NIN)
+    var at = 0
+    for k in range(n_in):  # the program's inputs (at most four)
+        var n = um_header(plan, UH_IN_SIZE + k)
+        var slot = um_header(plan, UH_IN_SLOT + k)
+        for e in range(n):  # the input's words
+            g[at + e] = adj[slot + e]
+        at += n
+    return v
