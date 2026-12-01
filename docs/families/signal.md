@@ -17,14 +17,17 @@ parameters, defaults and refusal words are scipy.signal's. No SciPy in the code.
 | `firwin(numtaps, cutoff, *, width, window, pass_zero, scale, fs)` | FIR design by the window method | host design (float64) |
 | `butter`, `cheby1`, `cheby2` `(N, [rp / rs,] Wn, btype, analog, output, fs)` | IIR design: prototype, frequency transform, bilinear transform; `ba`, `zpk`, `sos` | host design (float64) |
 | `lfilter_zi(b, a)`, `sosfilt_zi(sos)` | steady-state initial conditions | host design (float64) |
+| `welch(x, fs, window='hann', nperseg, noverlap, nfft, detrend='constant', return_onesided, scaling, axis, average='mean')` | Welch power spectral density | GPU and CPU: one thread per segment (trend), per segment word, the FFT family's real pass over every segment at once, one thread per output word (average) |
+| `periodogram(x, fs, window='boxcar', nfft, detrend, return_onesided, scaling, axis)` | periodogram (one Welch segment) | as welch |
 
 Every function takes `device=`. Designs are tables of at most a few hundred float64 words, computed on the host by
 pinned arithmetic (the same words on every host); filters read their float32 rounding.
 
 Not built (refused in words, naming the alternative): `filtfilt(method='gust')`; `upfirdn` / `resample_poly`
 extensions other than zeros; the windows `dpss`, `chebwin`, `taylor`, `general_cosine`, `kaiser_bessel_derived`;
-`output='sos'` with `analog=True`; filter order 0. Plan groups 2 (spectral density, STFT), 3 (wavelets) and 4
-(change points) are not started.
+`output='sos'` with `analog=True`; filter order 0; `welch(average='median')`; a callable `detrend`. Left of the plan:
+group 2's short-time Fourier transform and its inverse, `csd` / `spectrogram`, multitaper; group 3 (wavelets) and
+group 4 (change points) are not started.
 
 ## Pinned decisions (hazard rows)
 
@@ -41,6 +44,8 @@ extensions other than zeros; the windows `dpss`, `chebwin`, `taylor`, `general_c
 | _cplxreal | real when `|im| <= 100 eps |z|`; stable sort by (real, |imag|) |
 | lfilter_zi | closed form `zi_0 = sum(B) / sum(a)`, `zi_{i+1} = (a_{i+1} zi_0 + zi_i) - B_i`: no pivot decision; `sum(a) == 0` refused |
 | Kaiser I0 series | stops after the first term `<= sum * 2^-54` (ties stop), at most 1000 terms |
+| Welch segment trend | mean = (sum ascending) / nperseg; linear slope = (sum (i - c) x_i ascending) / (nperseg (nperseg^2 - 1) / 12, host float64 rounded once) |
+| Welch average | `|X_k|^2` summed over the segments ascending, / nseg, then x scale (2 scale for the doubled one-sided words); the transform is the FFT family's pinned pass |
 
 ## Comparison to run later (not run)
 
@@ -52,5 +57,7 @@ Reference: scipy.signal (pin the version, e.g. 1.14), float64 inputs cast from t
 - `upfirdn`, `resample_poly`: same `h` / `window`, `up`, `down`, `axis`; same metric.
 - Designs: `firwin`, `butter` / `cheby1` / `cheby2` in `ba` and `sos`, `get_window`: element-wise difference
   (expected near float64 rounding; `sos` row order equal to scipy's pairing).
-- Cost: time `sosfiltfilt` and `resample_poly` on (lines x samples) = (4096 x 16384) float32 against scipy on the
+- `welch`, `periodogram`: same window, `nperseg`, `noverlap`, `nfft`, `detrend`, `scaling`; relative difference of
+  the spectrum, expected at float32 rounding.
+- Cost: time `welch` (4096 lines x 16384, nperseg 1024), `sosfiltfilt` and `resample_poly` on (lines x samples) = (4096 x 16384) float32 against scipy on the
   same host (scipy is CPU only), and our CPU column against scipy with pinned threads.

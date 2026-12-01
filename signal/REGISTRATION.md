@@ -55,7 +55,7 @@ is `bindings/signal_door.mojo`.
 ## Verify registries
 
 - Lanes (fragment `tools/identity_lanes/signal.py`, loaded after `functions.py` by id order): `fn-signal-lfilter`,
-  `fn-signal-sos`, `fn-signal-filtfilt`, `fn-signal-resample`, `fn-signal-design`. New lanes: no `LANE_REVISIONS`
+  `fn-signal-sos`, `fn-signal-filtfilt`, `fn-signal-resample`, `fn-signal-design`, `fn-signal-spectral`. New lanes: no `LANE_REVISIONS`
   entry (as the fn-fft lanes); floors derived (`tools/fixture_floors.py --list`). RECORD OWED at the release.
 - `tools/identity_lanes/coverage_endpoints_declared.tsv` (TAB separated):
 
@@ -72,6 +72,8 @@ is `bindings/signal_door.mojo`.
       mojolearn.signal.cheby2.call	fn-signal-design	called by the lane (nf-signal, 2026-12-01)
       mojolearn.signal.lfilter_zi.call	fn-signal-design	called by the lane (nf-signal, 2026-12-01)
       mojolearn.signal.sosfilt_zi.call	fn-signal-design	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.welch.call	fn-signal-spectral	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.periodogram.call	fn-signal-spectral	called by the lane (nf-signal, 2026-12-01)
 
 - `tools/identity_lanes/coverage_sabotage.tsv` (TAB separated: arm, patch, bindings, side, lanes, why):
 
@@ -82,6 +84,7 @@ is `bindings/signal_door.mojo`.
       coverage-signal-bilinear	signal/sabotage/bilinear_gain.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-design	signal/design.mojo _bilinear (every digital butter / cheby1 / cheby2 design, both bindings' door) inverts the gain (lane nf-signal)
       coverage-signal-window	signal/sabotage/cos_sum_sign.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-design	signal/windows.mojo _cos_sum (hann, hamming, blackman, nuttall, blackmanharris, flattop, general_hamming; both bindings' door) adds the odd terms (lane nf-signal)
       coverage-signal-fir-gpu	signal/sabotage/fir_taps_gpu.patch	build_x_signal	gpu	fn-signal-lfilter	signal/device/sig_device.mojo sig_run_device launches the FIR kernel with one tap fewer, the GPU binding only (lane nf-signal)
+      coverage-signal-welch	signal/sabotage/welch_dc_double.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-spectral	signal/sig_body.mojo welch_power_point (welch and periodogram, both columns) doubles the one-sided spectrum's 0 Hz word too (lane nf-signal)
       coverage-signal-iir-cpu	signal/sabotage/iir_lines_cpu.patch	build_x_signal_host	cpu	fn-signal-lfilter	signal/host/sig_host.mojo line_task runs lfilter's DF2T form without its initial states, the host binding only (lane nf-signal)
 
   Each patch applies to the lane head (`git apply --check`, static).
@@ -91,17 +94,30 @@ is `bindings/signal_door.mojo`.
 ## Docs and tables
 
 - `SUPPORT_MATRIX.md`, after the x_fft row:
-  `| x_signal | `_mojolearn_x_signal_host.so` | `_mojolearn_x_signal` | fn-signal-lfilter, fn-signal-sos, fn-signal-filtfilt, fn-signal-resample, fn-signal-design | no | tools/identity_break.py (cpu-identity-gate.yml) | yes |`
-- docs-site: a page for `mojolearn.signal` from the module's docstrings (the 13 names of `signal.__all__`); nothing
+  `| x_signal | `_mojolearn_x_signal_host.so` | `_mojolearn_x_signal` | fn-signal-lfilter, fn-signal-sos, fn-signal-filtfilt, fn-signal-resample, fn-signal-design, fn-signal-spectral | no | tools/identity_break.py (cpu-identity-gate.yml) | yes |`
+- docs-site: a page for `mojolearn.signal` from the module's docstrings (the 15 names of `signal.__all__`); nothing
   to add to `docs-site/api_exclude.txt` (no name is unfinished).
 - README family table: `| Signal processing | mojolearn.signal | lfilter, sosfilt, filtfilt, sosfiltfilt, upfirdn,
-  resample_poly, firwin, butter, cheby1, cheby2, get_window | scipy.signal |`.
+  resample_poly, firwin, butter, cheby1, cheby2, get_window, welch, periodogram | scipy.signal |`.
 
 ## Depends on other nf lanes
 
-None. Reuses the FFT family's twiddle rule (`x_fft/fft_plan.mojo fft_cos_sin64`, imported, not copied); plan
-group 2 (spectral density, STFT) would call `x_fft/host/fft_host.mojo fft_host_pass` and
-`x_fft/device/fft_device.mojo fft_device_pass` (not started).
+None. Reuses the FFT family (imported, not copied): the twiddle rule (`x_fft/fft_plan.mojo fft_cos_sin64`) for
+window and design angles, and the real FFT pass (`x_fft/host/fft_host.mojo fft_host_pass`,
+`x_fft/device/fft_device.mojo fft_device_pass`) for welch / periodogram. So a change to x_fft/ changes the signal
+family's binaries too: `tools/release_reuse.py` sees it through the source closure; nothing to declare.
+
+## The FFT modules compiled into a second binary (AGENTS.md Care: its state, and why two copies are safe)
+
+`_mojolearn_x_signal(_host)` compiles x_fft/host/fft_host.mojo and x_fft/device/fft_device.mojo. Their state:
+the host table store (`SharedSlot` "MojolearnXFftHostTables..."), the device table store ("MojolearnXFftDeviceTables
+IdenticalV1" / "...FastV1"), the spherical lease store and the FFT context slot. A `SharedSlot` is one value per
+process per NAME with a layout word checked on every access, so both binaries use ONE store of the same struct
+(a binary of another source stops the process with "mixed binary versions" instead of reading it). Its entries are
+pure functions of (kind, length, direction): whichever binary made one, the words are the same. Device entries are
+keyed by `ctx_cache_key` (the context's handle, not the device id), and the signal binding passes its OWN context
+(slot "MojolearnXSignalContext..."), so an FFT-binding entry is a miss for it and is replaced, never used on
+another context's stream. The spherical store and the FFT context slot are never touched by the signal calls.
 
 ## What to build and run (the orchestrator; the lane ran nothing)
 
@@ -110,5 +126,5 @@ group 2 (spectral density, STFT) would call `x_fft/host/fft_host.mojo fft_host_p
 2. GitHub build: `build_x_signal` (sm_80, sm_89, gfx942, metal:1 on the laptop) and `build_x_signal_host`.
 3. Tests: `pytest python/mojolearn/tests/test_signal_filters.py`; native check `signal_check` on both columns
    (the GPU column compares every filter's device words with the host column's).
-4. GPU smoke: the five fn-signal-* lanes once on the GPU.
-5. Release only: record the five lanes; the eight sabotage arms.
+4. GPU smoke: the six fn-signal-* lanes once on the GPU.
+5. Release only: record the six lanes; the nine sabotage arms.
