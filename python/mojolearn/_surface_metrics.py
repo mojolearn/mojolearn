@@ -279,5 +279,9 @@ PUBLIC_PENDING_LANES = {
     "x-metrics-permutation-test-score": "stale reference",
     "public-scorer-factories": "unwatched",
     "public-validation-learning-curves": "unwatched",
-    "public-randomized-search": "unwatched",
+    # lane arms-all-api-4 (2026-12-01) moved its fixture to "arms-all-api-4-20261201-1" (tools/identity_break.py
+    # LANE_REVISIONS: a new part, the classifier search's classes_); the shipped table has its cells at the earlier
+    # fixture, so it is "stale reference" (test_host_surface, L40S smoke of round 15) until the release record
+    # regenerates the table, and then "unwatched" again until a CPU-only `verify --all` is watched.
+    "public-randomized-search": "stale reference",
     }
