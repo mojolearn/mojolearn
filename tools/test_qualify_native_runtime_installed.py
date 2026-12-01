@@ -170,6 +170,37 @@ class InstalledNativeAudit(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "wheel/source Python mismatch"):
             q.source_match(frozen, commit, [artifact], payload, repo)
 
+    def test_candidate_version_member_is_proved_from_the_committed_blob(self):
+        repo = self.root / "repo";repo.mkdir()
+        version_file = repo / "python/mojolearn/_version.py"
+        version_file.parent.mkdir(parents=True);version_file.write_text('# kept\n__version__ = "0.9.0"\n')
+        for args in (["init", "-q"], ["add", "."],
+                     ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.test", "commit", "-qm", "fixture"]):
+            subprocess.run(["git", "-C", str(repo)] + list(args), check=True, capture_output=True)
+        commit = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+        frozen = self.root / "frozen";shutil.copytree(repo / "python", frozen / "python")
+        witness = "mojolearn/identity_columns/COMMIT"
+
+        def wheel(name, shipped):
+            artifact = self.root / name
+            with zipfile.ZipFile(artifact, "w") as archive:
+                archive.writestr(witness, commit + "\n");archive.writestr("mojolearn/_version.py", shipped)
+            return artifact, {witness:dict(wheel=str(artifact)), "mojolearn/_version.py":dict(
+                wheel=str(artifact), sha256=hashlib.sha256(shipped.encode()).hexdigest())}
+
+        good = '# kept\n__version__ = "0.9.1.dev0+%s"\n' % commit[:12]
+        artifact, payload = wheel("good.whl", good)
+        self.assertEqual(len(q.source_match(frozen, commit, [artifact], payload, repo)), 1)
+        artifact, payload = wheel("committed.whl", '# kept\n__version__ = "0.9.0"\n')
+        self.assertEqual(len(q.source_match(frozen, commit, [artifact], payload, repo)), 1)
+        for name, shipped, why in (
+                ("other.whl", '# kept\n__version__ = "0.9.1.dev0+0123456789ab"\n', "not a candidate version"),
+                ("release.whl", '# kept\n__version__ = "0.9.1"\n', "not a candidate version"),
+                ("edited.whl", '# edited\n__version__ = "0.9.1.dev0+%s"\n' % commit[:12], "neither the committed")):
+            artifact, payload = wheel(name, shipped)
+            with self.assertRaisesRegex(ValueError, why):
+                q.source_match(frozen, commit, [artifact], payload, repo)
+
     def generated_fixture(self):
         repo = self.root / "repo";repo.mkdir()
         files = {"python/mojolearn/__init__.py": "source\n", "tools/identity_break.py": "harness\n",
