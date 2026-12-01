@@ -1,0 +1,20 @@
+diff --git a/autograd/tape.mojo b/autograd/tape.mojo
+index 0f7aef7766..d0685a329c 100644
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0
++from std.sys.compile import is_defined  # SABOTAGE coverage (cov-neural covn-spatial): the side switch
+ from sequence.exec_trait import Exec
+ from sequence.ops import FP, Args, dummy_ptr, OP_COPY, OP_FILL, OP_GEMM
+ from sequence.ops import OP_ACT, OP_ACT_BWD, OP_COLSUM, OP_COLSUM_DIV, OP_GEMM_EPI, OP_SOFTMAX
+@@ -2837,6 +2838,9 @@ struct Tape(Movable):
+                         a.i0 = n.saved.i0
+                         a.i2 = p.cols
+                         a.f0 = n.saved.f0
++                        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (cov-neural covn-spatial): a row mean's gradient doubled (the 1 / count factor twice), host bindings only (device="cpu")
++                            if n.saved.i0 == 1 and n.saved.f0 != Float32(1):  # SABOTAGE coverage (cov-neural covn-spatial)
++                                a.f0 = n.saved.f0 * Float32(2)  # SABOTAGE coverage (cov-neural covn-spatial)
+                         ex.launch[OP_AG_REDUCE_VJP](a, p.rows * p.cols)
+                     elif n.op == DROPOUT:
+                         # The mask is re-derived from the saved (seed,
