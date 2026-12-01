@@ -1,5 +1,5 @@
 diff --git a/autograd/rules_step_ops.mojo b/autograd/rules_step_ops.mojo
-index 80f103cbab..36a0355d24 100644
+index 80f103cbab..93db646ffe 100644
 --- a/autograd/rules_step_ops.mojo
 +++ b/autograd/rules_step_ops.mojo
 @@ -28,9 +28,12 @@ Mamba stage rules over the stages the recorded run kept
@@ -10,7 +10,7 @@ index 80f103cbab..36a0355d24 100644
  from sequence.exec_device import DeviceExec
  from sequence.ops import FP, Args
  from autograd.tape import BackwardRules
-+from autograd.ops import OP_AG_ACCUMULATE  # SABOTAGE coverage (covn-seq): the fault's accumulate
++from sequence.ops import OP_FILL  # SABOTAGE coverage (covn-seq): the fault's fill
 +from autograd.block_step_ops import OPS_M3_STEP  # SABOTAGE coverage (covn-seq): the step op
  from autograd.import_api import ImportRules
  from autograd.block_step_ops import (
@@ -19,12 +19,12 @@ index 80f103cbab..36a0355d24 100644
                                      gradients[0], gradients[1])
              else:
                  ex.step_backward(saved.p0, saved.p1, saved.p2, upstream, gradients[0], gradients[1])
-+            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): mamba3_block's weight gradient doubled after its VJP, GPU bindings only
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): mamba3_block's first weight-gradient words zeroed after its VJP, GPU bindings only
 +                if code == OPS_M3_STEP:
-+                    var dbl = Args()  # SABOTAGE coverage (covn-seq): the fault, gradients[1] += gradients[1]
-+                    dbl.p0 = gradients[1]
-+                    dbl.p1 = gradients[1]
-+                    ex.launch[OP_AG_ACCUMULATE](dbl, rows[1] * cols[1])
++                    var zap = Args()  # SABOTAGE coverage (covn-seq): the fault, the first 64 words of the weight gradient set to +0.0
++                    zap.p0 = gradients[1]
++                    zap.f0 = Float32(0)
++                    ex.launch[OP_FILL](zap, min(64, rows[1] * cols[1]))
              return
          if tag == LM_HEAD_V2_TAG:
              # saved: p0 the int32 codes, p1 the row maxima, p2 the row
