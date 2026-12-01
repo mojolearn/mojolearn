@@ -155,11 +155,12 @@ def _sequential_layer_spec(mut mods: NativeModules, layer: PythonObject, args: P
 def _settles(operation: Int) -> Bool:
     """lane p090n-resident: the operations that read or replace the model's parameters or optimizer state, so a
     training session that holds them is settled first (bindings/sequential_step_pack.mojo sequential_session_settle).
-    A few Int compares once a call."""
+    A few Int compares once a call. Checkpoint loading is not one: it is called on the class and makes a new
+    model."""
     return (operation == SEQUENTIAL_OPN_FIT or operation == SEQUENTIAL_OPN_PREDICT
             or operation == SEQUENTIAL_OPN_PREDICT_PROBA or operation == SEQUENTIAL_OPN_FORWARD
             or operation == SEQUENTIAL_OPN_TARGETS or operation == SEQUENTIAL_OPN_LOAD_WEIGHTS
-            or operation == SEQUENTIAL_OPN_SAVE or operation == SEQUENTIAL_OPN_LOAD_CHECKPOINT
+            or operation == SEQUENTIAL_OPN_SAVE
             or operation == SEQUENTIAL_OPN_EXPORT_WEIGHTS or operation == SEQUENTIAL_OPN_TO
             or operation == SEQUENTIAL_OPN_PREDICT_SEG_LABELS or operation == SEQUENTIAL_OPN_COMPILE
             or operation == SEQUENTIAL_OPN_ADD or operation == SEQUENTIAL_OPN_APPEND)
