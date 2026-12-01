@@ -676,6 +676,19 @@ def op_cell_bwd(t: Int, a: Args):
     (h_out = h_prev, c_out = c_prev): its gate gradients are zero, so it adds
     nothing to any weight or bias gradient, and the whole dh it received goes
     to the earlier step as the direct part; dc passes through unchanged."""
+    _cell_bwd_body(t, a, a.p4, a.p11, a.i9 != 0)
+
+
+@always_inline
+def _cell_bwd_body(t: Int, a: Args, c_t: FP, lens: FP, masked: Bool):
+    """op_cell_bwd's one body, with c_t and the rows' lengths `lens` (read only when `masked`, i8 the step) as
+    explicit pointers. Lane diverge-metal-1 (2026-12-01): the masked callers used to copy the Args and re-point
+    p4 / p11 inside the kernel (p4 = p3 + (-B H if i4 < 0 else B H), p11 = the lengths) before a call into this
+    body. Only the Apple GPU column of every length-masked recurrent lane differed (gru / bigru / lstm lengths,
+    padding labels, weighted steps, ctc, the session's per-step weighted GRU whose forward parts agreed and
+    whose gradients did not, the streamed resumes), the Metal pointer-select defect of autograd/ops.mojo
+    _ld_right. Every caller now hands the kernel-argument pointers (or p3 plus a host-set offset) straight in:
+    the same words on every column."""
     var cell = a.i0
     var H = a.i2
     var G = gates_of(cell)
@@ -683,7 +696,7 @@ def op_cell_bwd(t: Int, a: Args):
     var u = t - b * H
     var row = b * G * H
     var dh = add(ld(a.p5, t), ld(a.p6, t))
-    if a.i9 != 0 and recurrent_step_padded(a.i8, ld(a.p11, b)):
+    if masked and recurrent_step_padded(a.i8, ld(lens, b)):
         for g in range(G):
             st(a.p8, row + g * H + u, Float32(0.0))
             st(a.p9, row + g * H + u, Float32(0.0))
@@ -706,7 +719,7 @@ def op_cell_bwd(t: Int, a: Args):
         var fg = ld(a.p0, row + H + u)
         var gg = ld(a.p0, row + 2 * H + u)
         var og = ld(a.p0, row + 3 * H + u)
-        var tc = tanh_(ld(a.p4, t))
+        var tc = tanh_(ld(c_t, t))
         var dc = fma3(mul(dh, og), sub(Float32(1.0), mul(tc, tc)), ld(a.p7, t))
         var dog = mul(dh, tc)
         var dig = mul(dc, gg)
@@ -812,34 +825,22 @@ def _cell_bwd_recurrent(t: Int, a: Args):
 
 
 @always_inline
-def op_cell_bwd_h_lens(t: Int, a: Args, lens: FP):
-    """`op_cell_bwd_h` with the sequence-length mask (lane seq-blocks-3): the same recurrent product from W_hh
-    (p11), then `op_cell_bwd` with p11 the rows' lengths `lens` and i9 = 1 (i8 the step). The two parts are
-    op_cell_bwd_h's own bodies, so a step of a row inside its length is that step's words, and a step past it
-    is op_cell_bwd's pass-through."""
-    _cell_bwd_recurrent(t, a)
-    op_cell_bwd_masked(t, a, lens)
-
-
-@always_inline
 def op_cell_bwd_masked(t: Int, a: Args, lens: FP):
-    """`op_cell_bwd` with the sequence-length mask: p11 the rows' lengths `lens`, i9 = 1 (i8 the step). The cell part
-    of op_cell_bwd_h_lens, and the scans' masked cell (autograd/kernels/recurrent_scan.mojo _bwd_cell)."""
-    var m = a
-    m.p11 = lens
-    m.i9 = 1
-    op_cell_bwd(t, m)
+    """`op_cell_bwd` with the sequence-length mask: the rows' lengths `lens`, i8 the step, c_t in p4. The scans'
+    masked cell (autograd/kernels/recurrent_scan.mojo _bwd_cell). No Args slot is re-pointed (_cell_bwd_body)."""
+    _cell_bwd_body(t, a, a.p4, lens, True)
 
 
 def op_cell_bwd_h_mask(t: Int, a: Args):
     """ONE LAUNCH a backward step with sequence lengths (OP_CELL_BWD_H_MASK, lane seq-blocks-3): op_cell_bwd_h's
-    Args with p4 (c_t, always c_prev's next row block: p3 + B H) holding the rows' lengths instead, i8 the step.
-    It was two launches a step (OP_GEMM, then OP_CELL_BWD with the mask), the same fold (gemm_dot from the direct
-    part is op_gemm's accumulate) and the same cell: the same words."""
-    var m = a
-    # c_t: the next row block, or the previous one in the reverse direction (i4 < 0; lane nn-recurrent)
-    m.p4 = a.p3 + (-(a.i1 * a.i2) if a.i4 < 0 else a.i1 * a.i2)
-    op_cell_bwd_h_lens(t, m, a.p4)
+    Args with p4 holding the rows' lengths instead of c_t, i8 the step, and i5 the host-set offset of c_t from p3
+    (+B H: c_prev's next row block; -B H in the reverse direction, lane nn-recurrent). It was two launches a step
+    (OP_GEMM, then OP_CELL_BWD with the mask), the same fold (gemm_dot from the direct part is op_gemm's
+    accumulate) and the same cell: the same words. Lane diverge-metal-1 (2026-12-01): c_t was a select inside
+    the kernel and the lengths a re-pointed copy of the Args (the Apple GPU's gradients differed); both are now
+    the kernel's own argument pointers, p3 + i5 the same pointer-plus-integer form as p9 + i4."""
+    _cell_bwd_recurrent(t, a)
+    _cell_bwd_body(t, a, a.p3 + a.i5, a.p4, True)
 
 
 def op_gather_seq(t: Int, a: Args):

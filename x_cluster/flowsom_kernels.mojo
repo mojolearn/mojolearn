@@ -187,9 +187,15 @@ def fs_pca_kernel(cov: FPtr, mean: FPtr, d: Int32, xdim: Int32, ydim: Int32, wor
                 fs_matvec_row(a, D, v, y, r)
             var lam = fs_dot(v, y, D)
             sc[1 + axis] = lam if lam > Float32(0) else Float32(0)
-            var dst = v1 if axis == 0 else v2
-            for q in range(D):
-                dst[q] = v[q]
+            # Store through a branch, never a pointer select: `v1 if axis == 0 else v2` compiled on Metal to a
+            # pointer whose accesses miss (autograd/ops.mojo _ld_right), so the Apple GPU alone placed the SOM grid
+            # from stale axes (x-cluster-som pcodes / plabels; lane diverge-metal-1). The same words everywhere.
+            if axis == 0:
+                for q in range(D):
+                    v1[q] = v[q]
+            else:
+                for q in range(D):
+                    v2[q] = v[q]
         _fs_barrier()
         if axis == 0:
             var lam1 = sc[1]

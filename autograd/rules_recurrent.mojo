@@ -725,6 +725,8 @@ def layer_bwd_chain[E: Exec](
             # OP_GEMM + OP_CELL_BWD, the same words.
             a.p4 = lens
             a.i8 = tm
+            # c_t = p3 + i5, set here (lane diverge-metal-1: the kernel selected it, and Metal's gradients differed)
+            a.i5 = -B * H if reverse else B * H
             ex.launch[OP_CELL_BWD_H_MASK](a, B * H)
         elif masked:
             # the GEMM-split route (RNN_BPTT_LSTM_GEMM) with the length mask: the product, then the masked cell

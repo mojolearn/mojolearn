@@ -234,6 +234,7 @@ def _backward[E: Exec](mut ex: E, mut b: _Bufs, cell: Int, whh: FP, up: FP, lens
             if masked:
                 a.p4 = lens
                 a.i8 = s
+                a.i5 = B * H
                 ex.launch[OP_CELL_BWD_H_MASK](a, B * H)
             else:
                 ex.launch[OP_CELL_BWD_H](a, B * H)

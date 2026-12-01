@@ -77,7 +77,7 @@ def _bwd_cell(t: Int, a: Args, se: Args):
     """Step `se` of element t: the recurrent part (scan_bwd_recurrent, the base's i6 = R its fold), then
     `op_cell_bwd`, or with the scan's i5 = 1 its length-masked form with the rows' lengths in the base p4 (lane
     seq-blocks-3). i5 and i6 are kernel arguments, so the branches are block-uniform. With R = 0 this is
-    op_cell_bwd_h / op_cell_bwd_h_lens, body for body."""
+    op_cell_bwd_h / op_cell_bwd_h_mask, body for body (sequence/ops.mojo _cell_bwd_body)."""
     scan_bwd_recurrent(t, se, a.i6)
     if a.i5 != 0:
         op_cell_bwd_masked(t, se, a.p4)
