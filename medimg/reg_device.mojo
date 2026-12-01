@@ -35,7 +35,7 @@ from image.resample_device import image_zoom_device, image_map_coordinates_devic
 from medimg.body import MiF32Ptr, MiI32Ptr, MI_TPB, mi_tree_add
 from medimg.reg_body import (
     MI_REG_MAX_TERMS, MI_REG_TPB, MI_REG_CHUNK, RC_LEN, mi_reg_terms, mi_affine_coord_point, mi_field_coord_point,
-    mi_grad_point, mi_reg_lane, mi_demons_point,
+    mi_grad_point, mi_reg_lane, mi_demons_point, mi_compose_point,
 )
 from medimg.reg_finish import (
     mi_param_count, mi_transform_matrix, mi_level_coef, mi_metric_grad, mi_linear_scale, mi_param_step,
@@ -168,8 +168,7 @@ def mi_compose_kernel(first: ImgF32Ptr, second: MiF32Ptr, coords: ImgF32Ptr, pi:
     var n = Int(n_in)
     if t >= n:
         return
-    for i in range(Int(rank_in)):  # small-loop(rank <= 3)
-        dst[i * n + t] = img_add(second[i * n + t], img_gather_point(first + i * n, coords, pi, pf, t, n))
+    mi_compose_point(first, second, coords, pi, pf, dst, t, n, Int(rank_in))
 
 
 # ---------------------------------------------------------------------------------------------------- helpers
