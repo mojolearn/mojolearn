@@ -717,7 +717,9 @@ def split(builds, shards, weights=None):
 #: a Linux set under MOJOLEARN_RELEASE_MODES "fast identical" plans 20 identical + 19 fast + 42 host compiles + the
 #: adapters + the assemble job = 83 (identical alone: 64), so 66 refused the plan. 86: three to spare.
 #: Lane nlme-light-1 (2026-11-29) adds three identical and three host compiles (the nlme units): 89; 92, three to spare.
-MERGED_JOBS_PER_SET = 92
+#: Lane laplace-defer-1 (2026-11-30) removes the two Laplace units' groups (two identical, two host compiles; deferred
+#: behind -D MOJOLEARN_NLME_LAPLACE, docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md): 85; 88, three to spare.
+MERGED_JOBS_PER_SET = 88
 #: GitHub Actions' limit on the jobs one matrix generates per workflow run (build_plan refuses a plan above it).
 GITHUB_MATRIX_MAX = 256
 
