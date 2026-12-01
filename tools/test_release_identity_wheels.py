@@ -165,7 +165,7 @@ def test_nothing_publishes_before_the_admission_and_the_repack_ships(tmp_path):
 
 def test_admit_needs_the_whole_one_run(tmp_path):
     r = make(tmp_path, identity_on_wheels=True)
-    with pytest.raises(release.StepFailed, match="gate-nvidia has not passed"):
+    with pytest.raises(release.StepFailed, match=r"owed: nvidia, amd, apple, cpu \(gate-nvidia, gate-amd"):
         r.step_identity_admit()
 
 

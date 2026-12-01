@@ -44,6 +44,7 @@ import shlex
 import subprocess
 import sys
 import time
+import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 SUMMARY = "identity-wheels.json"
@@ -264,9 +265,14 @@ class IdentityOnWheels:
         self._family_lanes = (record, lanes, plan.get("families") or {})
         return self._family_lanes
 
-    def record_families(self):
+    def record_families(self, column=None):
         """The --record-families value every recorder gets: `all` under --rebuild-all, else the families that record
-        (comma list; `none` when none does)."""
+        (comma list; `none` when none does). COLUMN (apple, cpu, nvidia, ptx, amd): when stored records of the same
+        content already stand for some of its lanes (advance_cover), exactly the lanes still owed (`lane.<name>`
+        tokens, release_families.plan_of_tokens; `none` when none is)."""
+        if column is not None and not self.dry and self.advance_cover(column)[0]:
+            owed = self.lanes_owed(column)
+            return ",".join("lane." + lane for lane in sorted(owed)) or "none"
         if self.rebuild_all():
             return "all"
         import release_families as RF
@@ -289,9 +295,13 @@ class IdentityOnWheels:
         if column not in ("nvidia", "ptx", "amd", "apple", "cpu"):
             raise KeyError(column)
         record, lanes, _ = self.family_lanes()
+        # EVERY CHECK RUNS ONCE PER CONTENT (AGENTS.md part 4, Andrew 2026-12-01): a lane a stored record of the same
+        # content already stands for (made in advance, or by an earlier freeze) is not owed (advance_cover)
+        taken, _why = self.advance_cover(column)
+        done = {lane for _entry, got in taken for lane in got}
         cache = self.__dict__.setdefault("_lanes_owed", {})
-        cache[column + ":reused"] = len(lanes) - len(record)
-        return list(record)
+        cache[column + ":reused"] = len(lanes) - len(record) + len(done)
+        return [lane for lane in record if lane not in done]
 
     def vendor_lanes(self, vendor):
         """(reused, owed) lane counts of a vendor's columns by the family plan; owed None: undecided (a dry run)."""
@@ -328,6 +338,183 @@ class IdentityOnWheels:
             if ok else (composed or "owed on the box"), "; no rental" if ok else ""))
         return None if ok else why
 
+    # ------------------------------------------------------------------ records made in advance (content keys)
+    #: column -> the store kind its records are kept under (tools/release_content_key.py): a vendor's columns are
+    #: recorded by its one box job, so they are kept (and taken) with that job's results
+    ADVANCE_KIND = {"apple": "apple", "cpu": "cpu", "nvidia": "gate-nvidia", "ptx": "gate-nvidia", "amd": "gate-amd"}
+
+    def release_root(self):
+        """<evidence>/release, where every release and measurement build keeps what is shared across freezes (the
+        check-unit store, the advance-record store); a --state-dir elsewhere (the tests) keeps its own."""
+        base = Path(self.base).parent
+        ev = Path(getattr(self, "evidence", "") or base)
+        return ev / "release" if base in (ev / "release", ev / "release-candidates") else base
+
+    def advance_store(self):
+        return self.release_root() / "advance-records"
+
+    def advance_wheels(self, column):
+        """[[wheel, ...], ...]: each set of this freeze's wheels the column could have been recorded from. The CPU
+        column takes either the Linux core wheel (a GitHub runner, a box) or the macOS wheel (the laptop): the CPU
+        bits agree across platforms (AGENTS.md part 2) and the admission compares them with every column."""
+        def present(ws):
+            return [Path(w) for w in ws] if ws and all(w and Path(w).is_file() for w in ws) else None
+        if column == "apple":
+            sets = [[self.macos_wheel()]]
+        elif column == "cpu":
+            sets = [[self.split_final("linux")], [self.macos_wheel()]]
+        else:
+            try:
+                sets = [self.candidate_gate_wheels("nvidia" if column in ("nvidia", "ptx") else "amd")]
+            except Exception:   # nothing packed yet
+                sets = []
+        return [ws for ws in (present(s) for s in sets) if ws]
+
+    def advance_keys(self, column):
+        """The content keys of COLUMN over advance_wheels (tools/release_content_key.py column_key), cached per
+        wheel file (path, size, mtime): a wheel packed later in the same run is keyed when it exists."""
+        import release_content_key as K
+        cache = self.__dict__.setdefault("_advance_keys", {})
+        keys = []
+        kcol = "nvidia" if column == "ptx" else column
+        for ws in self.advance_wheels(column):
+            stamp = (kcol, tuple((str(w), w.stat().st_size, w.stat().st_mtime_ns) for w in ws))
+            if stamp not in cache:
+                try:
+                    cache[stamp] = K.column_key(kcol, ws, self.commit, ROOT, self.advance_families())
+                except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+                    self.say("  advance key of %s not computed (%s): its lanes record" % (column, exc))
+                    cache[stamp] = None
+            if cache[stamp]:
+                keys.append(cache[stamp])
+        return keys
+
+    def advance_families(self):
+        fam = self.__dict__.get("_advance_fam")
+        if fam is None:
+            import release_content_key as K
+            fam = self._advance_fam = K.load_families(self.commit, ROOT)
+        return fam
+
+    def advance_accept(self, column):
+        """A store manifest's test beyond the key: a vendor's stored box job recorded the same columns."""
+        kind = self.ADVANCE_KIND[column]
+        if not kind.startswith("gate-"):
+            return None
+        want = sorted(self.vendor_columns(kind[len("gate-"):]))
+        return lambda m: sorted(m.get("columns") or []) == want
+
+    def advance_cover(self, column):
+        """([(store entry, lanes it stands for)], {lane: why still owed}) of COLUMN at this freeze: the family lanes
+        (family_lanes) a stored record of the same content key stands for, wherever and whenever it was made.
+        Nothing in a dry run (no wheels are read)."""
+        if self.dry:
+            return [], {}
+        cache = self.__dict__.setdefault("_advance_cover", {})
+        keys = self.advance_keys(column)
+        stamp = (column, tuple(k["digest"] for k in keys))
+        if not keys:
+            return [], {}   # no wheel of this column yet: nothing to compare, nothing taken
+        if stamp not in cache:
+            import release_content_key as K
+            record, _lanes, _ = self.family_lanes()
+            if not record:
+                cache[stamp] = ([], {})
+            else:
+                cache[stamp] = K.cover(self.advance_store(), self.ADVANCE_KIND[column], keys, list(record),
+                                       self.advance_families(), accept=self.advance_accept(column))
+            taken, why = cache[stamp]
+            if taken:
+                self.say("  %s: %d lane(s) TAKEN from record(s) of the same content: %s%s" % (
+                    column, sum(len(g) for _e, g in taken), ", ".join(
+                        "%s (%d lanes, made %s from %s)" % (e["path"].name, len(g), e["manifest"].get("made"),
+                                                            e["manifest"].get("origin")) for e, g in taken),
+                    ("; %d still owed, e.g. %s: %s" % (len(why), *next(iter(sorted(why.items()))))) if why else ""))
+        return cache[stamp]
+
+    def taken_dir(self, column):
+        return self.identity_dir() / "taken" / self.ADVANCE_KIND[column]
+
+    def take_records(self, column):
+        """The record directories of the entries advance_cover takes for COLUMN, copied under taken/<kind>/ (once:
+        an entry already there is kept), so the admission and the in-repo evidence read them with this freeze's own
+        records. The newest record of a cell wins at the admission, so a lane recorded again here supersedes it."""
+        taken, _ = self.advance_cover(column)
+        dest = self.taken_dir(column)
+        for entry, _lanes in taken:
+            target = dest / entry["path"].name
+            if not target.exists():
+                tmp = dest / (".tmp-" + entry["path"].name)
+                if tmp.exists():
+                    shutil.rmtree(tmp)
+                shutil.copytree(entry["path"], tmp)
+                tmp.rename(target)
+        return [dest / e["path"].name for e, _ in taken]
+
+    def deposit_column(self, column, src, wheels, only=None, extra=None):
+        """Keep what this run recorded for COLUMN in the advance store under the content key of WHEELS, so no later
+        freeze or release records it again; the entry path, or None (nothing recorded, or no key)."""
+        import release_content_key as K
+        lanes = self.lanes_owed(column)
+        if self.dry or not lanes or not wheels or not Path(src).is_dir():
+            return None
+        kind = self.ADVANCE_KIND[column]
+        kcol = "nvidia" if column == "ptx" else column
+        try:
+            key = K.column_key(kcol, wheels, self.commit, ROOT, self.advance_families())
+        except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+            self.say("  not kept in the advance store (%s)" % exc)
+            return None
+        extra = dict(extra or {}, version=self.version, source_commit=self.commit)
+        if kind.startswith("gate-"):
+            extra["columns"] = self.vendor_columns(kind[len("gate-"):])
+        path = K.deposit(self.advance_store(), kind, key, src, lanes, wheels=wheels, origin=src, only=only,
+                         extra=extra)
+        self.say("  %s: kept %d lane(s) in the advance store: %s" % (column, len(lanes), path))
+        return path
+
+    def take_gate(self, vendor, output):
+        """A stored box job of VENDOR (kind gate-<vendor>) that passed whole and whose content key stands for every
+        lane this freeze owes on the vendor's columns becomes this freeze's gate output (copied into OUTPUT; its
+        advance.json says from where): the identity columns, the device-check units, the logical-shard gate, the
+        runtime qualifier and the measurement smoke all ran on this content, so none runs again. True when taken."""
+        if self.dry or not self.single():
+            return False
+        record, _lanes, _ = self.family_lanes()
+        for column in self.vendor_columns(vendor):
+            taken, why = self.advance_cover(column)
+            if why or not taken:
+                return False
+        entries = {e["path"] for c in self.vendor_columns(vendor) for e, _ in self.advance_cover(c)[0]}
+        if len(entries) != 1:
+            return False   # the lanes come from several jobs: their identity records are taken, the job runs
+        entry = next(iter(entries))
+        import release_content_key as K
+        manifest = K.entries(self.advance_store(), "gate-" + vendor)
+        manifest = next((e["manifest"] for e in manifest if e["path"] == entry), {})
+        if not manifest.get("gate_ok") or set(manifest.get("lanes") or []) < set(record):
+            return False
+        output = Path(output)
+        if output.exists():
+            output.rename(output.with_name(output.name + ".replaced-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S")))
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(entry, output)
+        self.say("  gate-%s: TAKEN whole from %s (made %s from %s): nothing runs on a box" % (
+            vendor, entry, manifest.get("made"), manifest.get("origin")))
+        return True
+
+    def deposit_gate(self, vendor, output):
+        """After VENDOR's box job passed: its whole results directory kept in the advance store (gate_ok)."""
+        if self.dry or not self.single():
+            return None
+        if (Path(output) / "advance.json").is_file():
+            return None   # taken from the store: already there
+        try:
+            wheels = self.candidate_gate_wheels(vendor)
+        except Exception:
+            return None
+        return self.deposit_column(self.vendor_columns(vendor)[0], output, wheels, extra=dict(gate_ok=True))
+
     # ------------------------------------------------------------------ composing a vendor's evidence with no box
     def runtime_prior_dir(self, vendor):
         """A staged directory of the newest passing runtime unit receipts of VENDOR's device class, or None."""
@@ -337,7 +524,8 @@ class IdentityOnWheels:
         if vendor == "apple":
             sources += [self.apple_runtime_store()] if self.apple_runtime_store().is_dir() else []
         if vendor == "cpu":
-            sources += sorted(self.base.parent.glob("*/*/identity-wheels/cpu/artifacts/cpu-wheel-checks/runtime/units"))
+            sources += [p for root in self.state_roots()
+                        for p in sorted(root.glob("*/*/identity-wheels/cpu/artifacts/cpu-wheel-checks/runtime/units"))]
         dest = self.identity_dir() / ("runtime-prior-compose-%s-%d" % (vendor, os.getpid()))
         staged = units.stage_prior(sources, dest, (vendor,))
         return dest if staged else None
@@ -408,7 +596,14 @@ class IdentityOnWheels:
 
     # ------------------------------------------------------------------ the device checks as units
     def unit_store(self):
-        return self.base.parent / "check-units"
+        """One store of device-check unit records for every release and measurement build (release_root): a unit
+        recorded on a measurement build's wheels is reused by the release whose wheels have the same unit key."""
+        return self.release_root() / "check-units"
+
+    def state_roots(self):
+        """Every directory of release and measurement-build states whose retained receipts a reuse may read."""
+        roots = [Path(self.base).parent, self.release_root(), self.release_root().parent / "release-candidates"]
+        return [r for i, r in enumerate(roots) if r not in roots[:i]]
 
     def device_class(self, vendor):
         return {"nvidia": "nvidia-sm_89", "amd": "amd-gfx942", "cpu": "cpu-linux-x86_64"}.get(
@@ -462,7 +657,7 @@ class IdentityOnWheels:
         args = ["--identity-columns", ",".join(self.vendor_columns(vendor)), "--label-device", self.label_device(vendor)]
         # the families whose lanes record (tools/release_families.py); a dry run decides no family (lanes_owed) and
         # shows the widest value, `all`; the real run passes the plan's
-        args += ["--record-families", self.record_families() if not self.dry else "all"]
+        args += ["--record-families", self.record_families(self.vendor_columns(vendor)[0]) if not self.dry else "all"]
         if self.rebuild_all():
             args.append("--rebuild-all")
         if not self.dry and self.units_plan(vendor) is not None:
@@ -540,8 +735,10 @@ class IdentityOnWheels:
         ok, why = self.apple_identity_ok()
         if ok:
             return why + " (summary exists)"
-        if self.reuse() and self.lanes_owed("apple") == []:
-            return "Apple column: REUSED, RUN 0 (no family records its lanes)"
+        taken = self.take_records("apple") if not self.dry else []
+        if not self.dry and self.lanes_owed("apple") == []:
+            return ("Apple column: TAKEN from %d record(s) of the same content, RUN 0" % len(taken) if taken
+                    else "Apple column: REUSED, RUN 0 (no family records its lanes)")
         w = self.macos_wheel()
         if not w and not self.dry:
             raise StepFailed("no macOS wheel; run macos-build")
@@ -555,14 +752,15 @@ class IdentityOnWheels:
                    sys.executable, str(ROOT / "tools" / "identity_wheel_record.py"), "--columns", "apple",
                    "--label-device", self.label_device("apple"), "--wheel", str(w or name), "--sha256", "%s=%s" % (name, digest),
                    "--out", str(out), "--python", self.smoke_python() if not self.dry else "python3.12",
-                   "--record-families", self.record_families() if not self.dry else "all"],
+                   "--record-families", self.record_families("apple") if not self.dry else "all"],
                   log=self.rel / "gate-apple-identity.log", what="the Apple column from the macOS wheel", cwd=self.src)
         if self.dry:
             return None
         ok, why = self.apple_identity_ok()
         if not ok:
             raise StepFailed("the Apple column did not record: " + why)
-        return why
+        self.deposit_column("apple", out, [Path(w)])
+        return why + ("; %d record(s) taken" % len(taken) if taken else "")
 
     # ------------------------------------------------------------------ Apple: adapters and runtime-apple as units
     def apple_adapter_plan(self):
@@ -659,10 +857,14 @@ class IdentityOnWheels:
         ok, why = self.cpu_ok()
         if ok:
             return why + " (run exists)"
+        if self.cpu_on() == "laptop":
+            return self.cpu_laptop_record()
         core = self.split_final("linux")
         if not core and not self.dry:
             raise StepFailed("no core wheel; run linux-pack")
         out = self.cpu_out()
+        # the cpu records of the same content already made (on the laptop, a runner or an earlier freeze): taken
+        taken = self.take_records("cpu") if not self.dry else []
         # THE UNIT RULE ON THE CPU COLUMN: nothing owed (no cpu lane, no cpu unit, every runtime-cpu unit reused)
         # -> no dispatch at all; otherwise the run carries only the owed check groups
         lanes = self.lanes_owed("cpu") if not self.dry and self.reuse() else None
@@ -701,7 +903,7 @@ class IdentityOnWheels:
                       wheel_sha256=sha256(core), source_commit=self.commit, shards=str(CPU_SHARDS),
                       runtime_prior_url=prior_url, token=token, checks=",".join(groups), autograd_entries=entries,
                       rebuild_all="true" if self.rebuild_all() else "false",
-                      record_families=self.record_families() or "none")
+                      record_families=self.record_families("cpu") or "none")
         argv = ["workflow", "run", CPU_WORKFLOW, "--ref", "main"]
         for k, v in fields.items():
             argv += ["-f", "%s=%s" % (k, v)]
@@ -725,6 +927,10 @@ class IdentityOnWheels:
         ok, why = self.cpu_ok()
         if not ok:
             raise StepFailed("the CPU run did not pass: %s (%s)" % (why, link))
+        # the column this run recorded, kept by the core wheel's content key (no later freeze records it again)
+        self.deposit_column("cpu", art, [Path(core)], only=["cpu-wheel-identity-%d" % i for i in range(CPU_SHARDS)])
+        if taken:
+            why += "; %d cpu record(s) taken" % len(taken)
         if plan is not None:
             import release_check_units as U
             at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -734,6 +940,49 @@ class IdentityOnWheels:
                 if group not in failed:   # a SOFT-failed group's units stay owed for the next run
                     U.record_passed(self.unit_store(), plan, unit, self.commit, at)
         return why
+
+    def cpu_on(self):
+        """--cpu-on: `github` (the default: the cpu column and every CPU check group on GitHub's free runners) or
+        `laptop` (the cpu column alone, recorded on this Mac from the macOS wheel; AGENTS.md part 2: the CPU column
+        is recorded once on whatever machine is at hand)."""
+        return getattr(getattr(self, "args", None), "cpu_on", None) or "github"
+
+    def cpu_laptop_out(self):
+        return self.identity_dir() / "cpu-laptop"
+
+    def cpu_laptop_record(self):
+        """THE CPU COLUMN ON THIS MAC (--cpu-on laptop): tools/identity_wheel_record.py --columns cpu from the installed
+        macOS wheel (its host bindings, device="cpu"), the owed lanes only, kept in the advance store under the macOS
+        wheel's content key. The release takes it as its cpu column (advance_wheels: the CPU bits agree across
+        platforms; the admission compares the cpu column with every GPU column) and runs only the CPU check groups
+        its unit plan still owes on GitHub. Nothing runs when every lane is already taken."""
+        self.refuse_device_lanes_after_publish("identity-cpu")
+        w = self.macos_wheel()
+        if not w and not self.dry:
+            raise StepFailed("--cpu-on laptop records from the macOS wheel; there is none under %s" % (self.rel / "macos"))
+        out = self.cpu_laptop_out()
+        if not self.dry:
+            taken = self.take_records("cpu")
+            if self.lanes_owed("cpu") == []:
+                return "cpu column: TAKEN from %d record(s) of the same content, RUN 0 (nothing recorded)" % len(taken)
+            if out.exists():
+                out.rename(out.with_name(out.name + ".failed-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S")))
+        name = Path(w).name if w else "<macos wheel>"
+        digest = sha256(w) if w and not self.dry else "DRY-RUN"
+        self.must([sys.executable, str(ROOT / "tools" / "identity_wheel_record.py"), "--columns", "cpu",
+                   "--wheel", str(w or name), "--sha256", "%s=%s" % (name, digest), "--out", str(out),
+                   "--python", self.smoke_python() if not self.dry else "python3.12",
+                   "--record-families", self.record_families("cpu") if not self.dry else "all"],
+                  log=self.rel / "identity-cpu-laptop.log", what="the cpu column on this Mac from the macOS wheel",
+                  cwd=self.src)
+        if self.dry:
+            return None
+        errors = summary_errors(read_json(out / SUMMARY), ["cpu"])
+        if errors:
+            raise StepFailed("the cpu column did not record on this Mac: " + "; ".join(errors))
+        kept = self.deposit_column("cpu", out, [Path(w)])
+        return "cpu column recorded on this Mac from %s; kept at %s (the CPU check groups run where the release owes them)" % (
+            name, kept)
 
     def cpu_find_run(self, token, tries=24):
         for _ in range(tries):
@@ -759,7 +1008,9 @@ class IdentityOnWheels:
         """A tgz of the newest passing cpu runtime unit receipts this machine retains, or None."""
         import runtime_qualifier_units as units
         import tarfile
-        sources = self.runtime_unit_sources("gate-nvidia") + sorted(self.base.parent.glob("*/*/identity-wheels/cpu/artifacts/cpu-wheel-checks/runtime/units"))
+        sources = self.runtime_unit_sources("gate-nvidia") + [
+            p for root in self.state_roots()
+            for p in sorted(root.glob("*/*/identity-wheels/cpu/artifacts/cpu-wheel-checks/runtime/units"))]
         dest = self.identity_dir() / "runtime-prior-cpu"
         staged = units.stage_prior(sources, dest, ("cpu",))
         if not staged:
@@ -793,6 +1044,8 @@ class IdentityOnWheels:
             except Exception:   # no candidate wheels: nothing recorded there
                 pass
         dirs += record_dirs(self.apple_identity_out()) + record_dirs(self.cpu_out() / "artifacts")
+        # the records of the same content taken from the advance store (take_records)
+        dirs += record_dirs(self.identity_dir() / "taken") + record_dirs(self.cpu_laptop_out())
         return dirs
 
     def step_identity_admit(self):
@@ -803,9 +1056,12 @@ class IdentityOnWheels:
         done = self.admitted()
         if done and self.repacked_ok():
             return "admitted at %s; wheels repacked (exists)" % done["commit"][:12]
-        for step in ("gate-nvidia", "gate-amd", "gate-apple", "identity-cpu"):
-            if not self.recorded(step):
-                raise StepFailed("%s has not passed: the one run is incomplete; nothing is admitted" % step)
+        owed = [step for step in ("gate-nvidia", "gate-amd", "gate-apple", "identity-cpu") if not self.recorded(step)]
+        if owed:
+            names = {"gate-nvidia": "nvidia", "gate-amd": "amd", "gate-apple": "apple", "identity-cpu": "cpu"}
+            raise StepFailed("owed: %s (%s not passed): nothing is admitted; every column recorded so far is kept by "
+                             "its content key, so a rerun records only what is owed" % (
+                                 ", ".join(names[s] for s in owed), ", ".join(owed)))
         dirs = self.all_record_dirs()
         if self.dry:
             self.say("  would admit %d record dir(s) on ref/%s and repack the core and macOS wheels" % (len(dirs), self.commit[:12]))
@@ -849,7 +1105,9 @@ class IdentityOnWheels:
                 roots.append(self.gate_out(vendor))
             except Exception:   # no candidate wheels: nothing recorded there
                 pass
-        return [r for r in roots + [self.apple_identity_out(), self.cpu_out() / "artifacts"] if Path(r).is_dir()]
+        taken = sorted(p for p in (self.identity_dir() / "taken").glob("*/*") if p.is_dir())
+        return [r for r in roots + [self.apple_identity_out(), self.cpu_out() / "artifacts", self.cpu_laptop_out()]
+                + taken if Path(r).is_dir()]
 
     def commit_evidence(self):
         """THE IN-REPO EVIDENCE (verify-complete, Andrew 2026-11-26): every staged evidence part of the fetched

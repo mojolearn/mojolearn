@@ -134,6 +134,11 @@ def run_steps(a, defines, release):
     want = set(STEPS) | (set(APPLE_STEPS) if not (defines or a.pack_here or a.no_apple) else set())
     return [s for s, _, _, _ in release.STEP_TABLE if s in want]
 VENDORS = ("nvidia", "amd")
+#: --record DEVICE: the release steps that record that device's column (and its device checks) alone, on this build's
+#: wheels (STEP_TABLE order; every other step is skipped). The vendors' steps rent (MOJOLEARN_ORCHESTRATOR=1) and take
+#: the box down after.
+RECORD_STEPS = {"apple": ("gate-apple",), "cpu": ("identity-cpu",),
+                "nvidia": ("gate-boxes", "gate-nvidia", "boxes-down"), "amd": ("gate-boxes", "gate-amd", "boxes-down")}
 LABEL_RE = re.compile(r"[a-z0-9]+(\.[a-z0-9]+)*")
 #: the owed B arms of the pre-0.8.67 measurement: {arm name: {define, status}} under "b_arms"
 OWED_FILE = "bench/results/paper_compare/owed-pre0867.json"
@@ -760,6 +765,15 @@ def parse(argv):
     ap.add_argument("--ref", default="", help="the pushed tooling branch the workflow runs from (default: this "
                     "checkout's branch; it must hold this checkout's HEAD)")
     ap.add_argument("--work-root", default=str(CANDIDATE_ROOT), help="default ~/mojolearn-evidence/release-candidates")
+    ap.add_argument("--record", default="", choices=("",) + tuple(RECORD_STEPS),
+                    help="RECORD IN ADVANCE (AGENTS.md part 4, 2026-12-01): record one device's column from this "
+                         "finished build's wheels now, with the release's own step (RECORD_STEPS), and keep it in the "
+                         "advance store under its content key; the release takes it and never records it again")
+    ap.add_argument("--apple-wheel", default="", help="--record apple / --record cpu --cpu-on laptop: the macOS wheel "
+                    "of this commit, placed (copied) under <work>/<commit12>/macos/ when none is there")
+    ap.add_argument("--cpu-on", default="github", choices=("github", "laptop"),
+                    help="--record cpu: on GitHub's free runners (from the Linux core wheel; default) or on this Mac "
+                         "(from the macOS wheel, --apple-wheel)")
     ap.add_argument("--dry-run", action="store_true", help="print the Release plan of the five steps; run nothing")
     ap.add_argument("--no-prebuild-check", action="store_true", help="do not run tools/prebuild_check.py (the pack "
                     "source audits) before the build is dispatched")
@@ -899,6 +913,8 @@ def main(argv=None, release=None):
         cand["pack"] = pack
     release.write_json(state_path, state)
     tooling_sha = cand["tooling_sha"]
+    if a.record:
+        return record_in_advance(a, release, release_reuse, work, src, state, version)
     steps = run_steps(a, defines, release)
     argv = [version, "--only", ",".join(steps), "--state-dir", str(work), "--source-checkout", str(src),
             "--build-backend", "github", "--macos-build-backend", "github",
@@ -1027,6 +1043,53 @@ def main(argv=None, release=None):
     if wheel:
         print(f"APPLE {wheel[0]}")
     return 0
+
+
+def record_in_advance(a, release, release_reuse, work, src, state, version):
+    """--record DEVICE: the release's own step(s) for that device (RECORD_STEPS) on this finished build's wheels, with
+    --identity-on-wheels, under this build's state (its pinned commit, its reuse plan and family decision). What they
+    record is kept in the advance store (tools/release_content_key.py) under the content key of the wheels; the
+    release recomputes the key on its own wheels and takes the record when it matches, wherever and whenever it was
+    made. The build's freeze-only members (version, commit, metadata) are not in the key."""
+    steps = list(RECORD_STEPS[a.record])
+    done = {k for k, v in (state.get("steps") or {}).items() if (v or {}).get("done")}
+    need = ["reuse-plan"] + (["linux-pack"] if a.record != "apple" and not (a.record == "cpu" and a.cpu_on == "laptop")
+                             else [])
+    if [n for n in need if n not in done]:
+        raise SystemExit(f"candidate --record {a.record}: {work} has not done {', '.join(n for n in need if n not in done)}"
+                         " (the family plan and the wheels the record is made from); build first")
+    macos = work / a.commit[:12] / "macos"
+    if a.apple_wheel:
+        w = Path(a.apple_wheel).expanduser()
+        if not w.is_file() or not re.fullmatch(r"mojolearn-[^-]+-py3-none-macosx_[0-9_]+_arm64\.whl", w.name):
+            raise SystemExit(f"candidate --apple-wheel {w}: not a macOS mojolearn wheel")
+        have = sorted(macos.glob("mojolearn-*-macosx_*.whl"))
+        if have and [h.name for h in have] != [w.name]:
+            raise SystemExit(f"candidate --apple-wheel: {macos} already holds {', '.join(h.name for h in have)}")
+        if not have:
+            import shutil
+            macos.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(w, macos / w.name)
+    if (a.record == "apple" or (a.record == "cpu" and a.cpu_on == "laptop")) and not sorted(
+            macos.glob("mojolearn-*-macosx_*.whl")):
+        raise SystemExit(f"candidate --record {a.record}: no macOS wheel under {macos}; pass --apple-wheel")
+    argv = [version, "--only", ",".join(steps), "--state-dir", str(work), "--source-checkout", str(src),
+            "--build-backend", "github", "--macos-build-backend", "github", "--identity-on-wheels",
+            "--cpu-on", a.cpu_on] + (["--dry-run"] if a.dry_run else [])
+    args = release.release_parser().parse_args(argv)
+    # the tiers the wheels were built with (the state's), never the caller's environment
+    args.release_modes = release_reuse.record_modes(state)
+    args.candidate_version, args.candidate_defines = version, ""
+    args.candidate_ref = a.ref or (state.get("candidate") or {}).get("tooling_ref") or ""
+    args.candidate_base, args.candidate_timed = None, ""
+    args.candidate_tooling_sha = (state.get("candidate") or {}).get("tooling_sha")
+    args.candidate_pack = ""
+    r = release.Release(args)
+    if r.commit != a.commit:
+        raise SystemExit(f"candidate --record: the Release resolved {r.commit}, not {a.commit}")
+    print(f"record in advance: {a.record} of {version} ({a.commit[:12]}); steps {', '.join(steps)}; kept in "
+          f"{r.advance_store()}")
+    return r.go()
 
 
 #: the L40S GPU verify smoke's lane, results tag prefix and cap (tools/ops/gpu_smoke_job.sh: estimated 12 to 18 min)

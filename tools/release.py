@@ -97,9 +97,20 @@ right commit, a PASSED receipt for that wheel's sha256, the file on PyPI), not m
 so. A rerun resumes only what is not done.
 
 THE STEPS
-  box-stock          FIRST: every GPU the selected gate steps rent (the L40S pod, the AMD droplet) is in stock by
-                     the providers' read-only listings (nvidia_central.sh stock, do_amd_steward.sh stock), else
-                     the release stops before anything is frozen, built or rented
+  box-stock          FIRST: every GPU a selected gate step still OWES (not held, not passed, no box job of that
+                     vendor in the advance store) is looked up in the providers' read-only listings
+                     (nvidia_central.sh stock, do_amd_steward.sh stock). A vendor with no stock stops only its
+                     own gate (state stock_owed / box_owed; gate-<vendor> fails "owed: <vendor>"); everything
+                     else runs and identity-admit stops with "owed: <vendor>" (2026-12-01)
+
+RECORDS MADE IN ADVANCE (AGENTS.md part 4, Andrew 2026-12-01: every check runs once per content;
+tools/release_content_key.py). A device's column, and a vendor's whole box job, is kept in
+<evidence>/release/advance-records/ under a CONTENT KEY: the wheel members the lanes load (not
+the version, the commit, the table or the dist-info), the lane harness and the device class.
+`tools/release.py candidate --commit <sha> --record apple|cpu|nvidia|amd` records one device now
+from a finished measurement build with these same steps. gate-apple, identity-cpu and the gates
+take every lane a stored record of the same content covers (per family: a changed unit re-records
+only its family's lanes) and record only the rest; a box job that passed whole is taken whole.
   freeze-version     _version.py and pyproject.toml say <version> (edited if not)
   freeze-changelog   CHANGELOG.md has `## <version> (published YYYY-MM-DD)`; the
                      prose is the releaser's, so a missing entry stops here
@@ -2633,12 +2644,16 @@ class Release(release_identity_wheels.IdentityOnWheels):
                     "amd": ["bash", str(ROOT / "tools" / "do_amd_steward.sh"), "stock"]}
 
     def step_box_stock(self):
-        """BOX STOCK, THE FIRST STEP (lane release-family-1, 2026-11-28): every GPU the selected box steps rent
-        (BOX_CONSUMERS: the NVIDIA L40S pod through tools/nvidia_central.sh, the DigitalOcean AMD droplet through
-        tools/do_amd_steward.sh) is in stock RIGHT NOW, by the providers' own read-only listings, else the release
-        stops here with what is missing: nothing frozen, built or rented. On 2026-11-27 the release found no MI300X
-        80 minutes in, after renting the L40S. A box this release already holds needs no stock. It is a snapshot:
-        the rental still walks and retries, and gate-boxes rents nothing it cannot use."""
+        """BOX STOCK, THE FIRST STEP (lane release-family-1, 2026-11-28; OWED ONLY, lane release-advance-records-1,
+        2026-12-01): every GPU a selected box step still OWES is looked up in the providers' read-only listings
+        (tools/nvidia_central.sh stock, tools/do_amd_steward.sh stock). A vendor is not owed, and its stock is not
+        asked, when this release holds its box, when its gate already passed for these wheels, or when the advance
+        store (tools/release_content_key.py) holds a box job of that vendor recorded with this source's harness:
+        its members are compared once the wheels are packed (Release.take_gate), and a mismatch rents then. A vendor
+        with no stock NO LONGER STOPS THE RELEASE (AGENTS.md part 4, Andrew 2026-12-01: every column recorded is kept
+        by its content key): it is written to the state as owed (`stock_owed`), the run does everything else, the
+        vendor's gate step stops alone, and identity-admit stops with "owed: <vendor>". A rerun when stock exists
+        records only that vendor and goes on."""
         selected = self.selected_steps()
         vendors = sorted({v for step, v in BOX_CONSUMERS.items() if step in selected})
         if not vendors:
@@ -2651,13 +2666,29 @@ class Release(release_identity_wheels.IdentityOnWheels):
                 return bool(self.gate_ok(vendor)[0])
             except Exception:
                 return False
-        ask = [v for v in vendors if v not in held and (self.dry or not passed(v))]
-        if not ask and not held:
-            return "not needed: every selected gate already passed for this freeze"
+
+        def stored(vendor):
+            # a box job of this vendor is in the advance store with this source's harness (members checked later)
+            if not self.single():
+                return None
+            try:
+                import release_content_key as K
+                return K.presumed(self.advance_store(), "gate-" + vendor, self.commit, ROOT,
+                                  accept=self.advance_accept(self.vendor_columns(vendor)[0]))
+            except Exception:
+                return None
+        recorded = {v: stored(v) for v in vendors if v not in held}
+        ask = [v for v in vendors if v not in held and not recorded.get(v) and (self.dry or not passed(v))]
+        notes = ["%s recorded in advance (%s; taken if its content key matches the packed wheels)"
+                 % (v, recorded[v]["path"].name) for v in vendors if recorded.get(v)]
+        if not ask:
+            with self._lock:
+                self.state.pop("stock_owed", None)
+            return "; ".join(["not needed: no selected gate owes a box"] + notes + ["%s held" % v for v in sorted(held)])
         if self.dry:
             return "would check stock: " + ", ".join(" ".join(self.STOCK_CHECKS[v][1:]) for v in ask) \
-                + ("" if not held else "; held: " + ", ".join(sorted(held)))
-        lines, missing = [], []
+                + ("" if not held else "; held: " + ", ".join(sorted(held))) + "".join("; " + n for n in notes)
+        lines, missing = [], {}
         log = self.rel / "box-stock.log"
         log.parent.mkdir(parents=True, exist_ok=True)
         with open(log, "a") as fh:
@@ -2672,11 +2703,16 @@ class Release(release_identity_wheels.IdentityOnWheels):
                 if rc == 0 and last.startswith("STOCK "):
                     lines.append(last)
                 else:
-                    missing.append(last or "%s: stock check exited %s (see %s)" % (v, rc, log))
-        if missing:
-            raise StepFailed("NO GPU IN STOCK for " + "; ".join(missing) + ": nothing was frozen, built or rented; "
-                             "rerun when the provider has stock")
-        return "; ".join(lines + ["%s held" % v for v in sorted(held)])
+                    missing[v] = last or "%s: stock check exited %s (see %s)" % (v, rc, log)
+        with self._lock:
+            if missing:
+                self.state["stock_owed"] = {v: dict(why=why, at=now()) for v, why in missing.items()}
+            else:
+                self.state.pop("stock_owed", None)
+            self.save()
+        owed = ["OWED %s: no GPU in stock (%s): its gate stops alone, everything else runs, identity-admit stops with "
+                "'owed: %s'; rerun when the provider has stock" % (v, why, v) for v, why in sorted(missing.items())]
+        return "; ".join(lines + owed + notes + ["%s held" % v for v in sorted(held)])
 
     def step_freeze_version(self):
         files = ["python/mojolearn/_version.py", "python/pyproject.toml"]
@@ -5358,7 +5394,11 @@ class Release(release_identity_wheels.IdentityOnWheels):
         except (StepFailed, OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
             return False, 'candidate artifacts are not ready: '+str(error)
         if self.single():
-            # --identity-on-wheels: the one box job (identity + device-check units + runtime), not the gate stages
+            # --identity-on-wheels: the one box job (identity + device-check units + runtime), not the gate stages.
+            # ONCE PER CONTENT (AGENTS.md part 4, 2026-12-01): a stored box job of the same content key that passed
+            # whole (made in advance on a measurement build, or by an earlier freeze) is this freeze's output
+            if not (output / "identity" / release_identity_wheels.SUMMARY).is_file():
+                self.take_gate(vendor, output)
             return self.single_gate_ok(vendor, output, measure=measure)
         doc = read_json(output / "gate-smoke.json")
         if not doc:
@@ -5478,6 +5518,8 @@ class Release(release_identity_wheels.IdentityOnWheels):
             exited = getattr(self, "_box_exit", {}).pop(vendor, None)
             if exited:
                 self.soft_fail(vendor, "box-exit", exited + " (its HARD parts passed)", work / f"gate-{vendor}.log")
+            # kept by its content key: no later freeze or release runs this box job again on the same content
+            self.deposit_gate(vendor, output)
         if self.dry:
             return None
         if not self.strict():
@@ -5665,10 +5707,11 @@ class Release(release_identity_wheels.IdentityOnWheels):
         """Every retained directory of installed-runtime unit receipts under GATE (gate-nvidia, gate-amd,
         gate-apple) of every version and freeze in the release state root: the unit stores the jobs append
         to (runtime-units-<class>/) and the per-run receipts (runtime-*/qualify/units/)."""
-        root = self.base.parent
-        found = sorted(root.glob(f"*/*/{gate}/*/runtime-units-*")) + sorted(root.glob(f"*/*/{gate}/runtime-units-*"))
-        found += sorted(root.glob(f"*/*/{gate}/*/runtime-*/qualify/units"))
-        found += sorted(root.glob(f"*/*/{gate}/runtime-*/qualify/units"))
+        found = []
+        for root in self.state_roots():   # the releases' and the measurement builds' states (one content, one run)
+            found += sorted(root.glob(f"*/*/{gate}/*/runtime-units-*")) + sorted(root.glob(f"*/*/{gate}/runtime-units-*"))
+            found += sorted(root.glob(f"*/*/{gate}/*/runtime-*/qualify/units"))
+            found += sorted(root.glob(f"*/*/{gate}/runtime-*/qualify/units"))
         return [p for p in found if p.is_dir()]
 
     def gate_runtime_prior(self, vendor):
@@ -5805,7 +5848,14 @@ class Release(release_identity_wheels.IdentityOnWheels):
 
     def step_gate(self, vendor):
         ok, why = self.candidate_verdict(vendor)
-        return why if ok else self.run_gate(vendor)
+        if ok:
+            return why
+        owed = (self.state.get("box_owed") or {}).get(vendor)
+        if owed and vendor not in self.held_boxes() and not self.dry:
+            raise StepFailed("owed: %s: gate-boxes found no box (%s at %s); every column recorded so far is kept by "
+                             "its content key: rerun the release when the provider has stock and only %s records"
+                             % (vendor, str(owed.get("why"))[:300], owed.get("at"), vendor))
+        return self.run_gate(vendor)
 
     def step_gate_nvidia(self):
         return self.step_gate("nvidia")
@@ -6057,12 +6107,27 @@ class Release(release_identity_wheels.IdentityOnWheels):
         if missing:
             raise StepFailed("gate-boxes rents nothing: the box steps would wait on this machine for "
                              + "; ".join(missing))
-        done = []
-        if "nvidia" in needs:
-            done.append(self.nvidia_box_up())
-        if "amd" in needs:
-            done.append(self.amd_box_up())
+        # ONE VENDOR'S MISSING BOX STOPS ONLY THAT VENDOR (AGENTS.md part 4, Andrew 2026-12-01): a rental that fails
+        # (no stock after the wrapper's own retries) is written to the state as owed (`box_owed`); its gate step
+        # stops alone with "owed: <vendor>", every other box step goes on, and a rerun rents only what is owed
+        done, owed = [], {}
+        for vendor, up in (("nvidia", self.nvidia_box_up), ("amd", self.amd_box_up)):
+            if vendor not in needs:
+                continue
+            try:
+                done.append(up())
+            except StepFailed as error:
+                owed[vendor] = str(error)
+        with self._lock:
+            box_owed = {v: r for v, r in (self.state.get("box_owed") or {}).items() if v not in needs}
+            box_owed.update({v: dict(why=why, at=now()) for v, why in owed.items()})
+            if box_owed:
+                self.state["box_owed"] = box_owed
+            else:
+                self.state.pop("box_owed", None)
+            self.save()
         self.keep_boxes()
+        done += ["OWED %s: no box (%s): gate-%s stops alone" % (v, why[:300], v) for v, why in sorted(owed.items())]
         return "; ".join(done), dict(boxes={v: dict(b) for v, b in self.held_boxes().items()})
 
     def ready_to_rent(self, needs):
@@ -7256,6 +7321,10 @@ def release_parser():
     ap.add_argument("--rebuild-all", action="store_true",
                     help="build every family and record every lane on every device (every check unit runs); default: "
                          "an unchanged family ships the previous release's bytes and keeps its recorded columns")
+    ap.add_argument("--cpu-on", default="github", choices=("github", "laptop"),
+                    help="with --identity-on-wheels: where identity-cpu records the cpu column: github (default; the "
+                         "column and every CPU check group on GitHub's free runners) or laptop (the column alone, on "
+                         "this Mac from the macOS wheel; the release takes it by its content key)")
     ap.add_argument("--nvidia-columns", default="",
                     help="with --identity-on-wheels: the NVIDIA columns of the box job, comma list of nvidia, ptx "
                          "(default nvidia,ptx); each on its own GPU when the pod has several")
