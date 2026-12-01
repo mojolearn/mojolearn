@@ -12,7 +12,7 @@
 # TAB separated: lane, class (the part label: as after `mojolearn.`), the recorded n/a reason.
 # Lane arms-all-api-3 (2026-11-30): regenerated from the r11 smoke below (139 pairs of the arms-all-api-2 recipes now run). The classes of generic.py `_generic_more_recipes` and checks_generic.py `_checks_generic_more_recipes` stay listed until a smoke shows them running (regenerate from it with --write-generic-na).
 # Lane arms-all-api-4 (2026-12-01): regenerated from the r13 smoke below by hand (the tool's own rule: a pair is listed when every part of the class in that lane is an n/a; 146 pairs of the arms-all-api-3 recipes now run), and the pairs this lane fixes are left out: ImportedTreeModel in the five generic trees lanes (params, attrs, pickle, digest, check) (the xgb thresholds needed 100 finite values a column; generic.py imported_model) and LanguageModelTrainer in generic-attrs-other and generic-pickle-other (its recipe was keyed by the alias, not SmallByteLanguageModelTrainer). `--check --lane-json <next smoke>` fails if either still reads n/a.
-# regenerated from /Users/andrewhendel/mojolearn-evidence/box-persist/nvc-gpu-smoke-r13-20261201T071337Z-1268f2/fetched/final/smoke/lanes/json
+# regenerated from /Users/andrewhendel/mojolearn-evidence/box-persist/nvc-gpu-smoke-r15-20261201T114838Z-4c1c43/fetched/final/smoke/lanes/json
 check-generic-cluster	Harmony	n/a:generic-fixture: its fit_transform also requires batch, which check does not pass
 check-generic-decomp	AlternatingLeastSquares	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
 check-generic-neighbors	IVFPQIndex	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
