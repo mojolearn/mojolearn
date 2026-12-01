@@ -274,7 +274,6 @@ def _three_cmt_modes_k[K: Int, T: Int, //, S: Bool](pa: JetWords, pl: JetWords, 
     return 3
 
 
-@always_inline
 #: The catalogue's model classes (lane nlme-fable-1): a dosing state instantiated for one class compiles that
 #: class's closed forms only (`_pk_modes_body`). PKC_ALL, the default of every instantiation but the Apple device
 #: column's Laplace trace kernel, compiles the whole catalogue and picks by the run-time model as before.
