@@ -1,0 +1,12 @@
+diff --git a/astro/geodesy.mojo b/astro/geodesy.mojo
+--- a/astro/geodesy.mojo
++++ b/astro/geodesy.mojo
+@@ -297,7 +297,7 @@
+     inner = as_fma(as_m(cc, ss), inner, sigma)
+     var big_l = as_fma(-as_m(as_m(as_s(Float32(1.0), cc), WGS84_F), sa), inner, lam)
+     lon2 = as_wrap_pi(as_a(lon1, big_l))
+-    az2 = as_atan2(sa, -tmp)
++    az2 = as_atan2(as_m(sa, Float32(1.001)), -tmp)  # SABOTAGE (coverage-astro-geodesy-vincenty-direct)
+ 
+ 
+ # ---------------------------------------------------------------------------------------------------- items

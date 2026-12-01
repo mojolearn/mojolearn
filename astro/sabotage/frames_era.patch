@@ -1,0 +1,12 @@
+diff --git a/astro/geodesy.mojo b/astro/geodesy.mojo
+--- a/astro/geodesy.mojo
++++ b/astro/geodesy.mojo
+@@ -134,7 +134,7 @@
+     var v = as_fma(ERA_RATE, jd_frac, jd_frac)
+     var w = as_a(u, v)
+     w = as_s(w, as_floor(w))
+-    return as_m(AS_TWO_PI, w)
++    return as_m(AS_TWO_PI, as_a(w, Float32(1.0e-4)))  # SABOTAGE (coverage-astro-frames-era)
+ 
+ 
+ @always_inline

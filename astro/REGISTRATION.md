@@ -189,3 +189,39 @@ README family table, a new row after "signals and images":
 
 None. (The propagators use no random stream; a Kalman or particle filter over these dynamics would call
 `astro/orbit.mojo` `accel` / `rk4_step` through its own adapter.)
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-b (2026-12-01): one body-level arm for every operation body of `astro/items.mojo` that had none, or had
+only a one-sided arm on a host or device input word (the body is one source compiled into both columns, so a fault
+in it must move the lane on BOTH sides). Each patch applies to the tree as left (`git apply --check`). Append to
+`tools/identity_lanes/coverage_sabotage.tsv` after the nf-orbit block (until then
+`tools/sabotage_patches_apply_check.py` reports these 24 patches as ORPHAN). Not yet measured; RECORD OWED (release
+only).
+
+```
+coverage-astro-attitude-multiply	astro/sabotage/attitude_multiply.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-attitude	astro/attitude.mojo quat_multiply_item composes q p for p q (one body on both columns): part product moves on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-attitude-rotate	astro/sabotage/attitude_rotate.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-attitude	astro/attitude.mojo quat_rotate_item stores -z of every rotated vector: part rotate moves on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-attitude-slerp	astro/sabotage/attitude_slerp.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-attitude	astro/attitude.mojo quat_slerp_item divides the second sine weight by 1.001 sin(theta0) (the sine form): part slerp moves on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-attitude-to-matrix	astro/sabotage/attitude_to_matrix.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-attitude	astro/attitude.mojo quat_to_matrix_item writes m01 as 2 (xy + zw) for 2 (xy - zw): parts matrix and from_matrix move on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-attitude-from-matrix	astro/sabotage/attitude_from_matrix.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-attitude	astro/attitude.mojo matrix_to_quat_item uses 1.001 + trace for w in the trace branch (the w-dominant rotations of the fixture take it): part from_matrix moves on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-attitude-to-euler	astro/sabotage/attitude_to_euler.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-attitude	astro/attitude.mojo quat_to_euler_item takes the half difference as atan2(d, 1.001 c): part euler moves on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-attitude-from-euler	astro/sabotage/attitude_from_euler.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-attitude	astro/attitude.mojo euler_to_quat_item turns the first elementary rotation by 1.001 times its angle: part from_euler (and the gimbal case of euler) moves on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-frames-to-ecef	astro/sabotage/frames_to_ecef.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-frames	astro/geodesy.mojo geodetic_to_ecef scales the height of z by 1.001: to_ecef and every part built on it move on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-frames-to-local	astro/sabotage/frames_to_local.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-frames	astro/geodesy.mojo ecef_delta_to_enu scales the meridian component of u by 1.001: part to_local moves on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-frames-from-local	astro/sabotage/frames_from_local.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-frames	astro/geodesy.mojo enu_to_ecef_delta scales the north component of dz by 1.001: part from_local moves on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-frames-eci-rotate	astro/sabotage/frames_eci_rotate.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-frames	astro/geodesy.mojo eci_rotate_item scales z by 1.001 in both directions: part eci moves on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-frames-era	astro/sabotage/frames_era.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-frames	astro/geodesy.mojo earth_rotation_angle adds 1e-4 turn: part eci (the angle and both rotations by it) moves on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-geodesy-haversine	astro/sabotage/geodesy_haversine.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-geodesy	astro/geodesy.mojo haversine uses a diameter of 2.002 radii: part haversine moves on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-geodesy-vincenty-inverse	astro/sabotage/geodesy_vincenty_inverse.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-geodesy	astro/geodesy.mojo vincenty_inverse scales sin(lambda) of the second azimuth by 1.001: part inverse moves on both sides (the one-sided tolerance arm only faults the host column's input words) (lane cov-nf-b). Not yet measured.
+coverage-astro-geodesy-vincenty-direct	astro/sabotage/geodesy_vincenty_direct.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-geodesy	astro/geodesy.mojo vincenty_direct scales sin(alpha) of the final azimuth by 1.001: part direct moves on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-orbits-state-to-kepler	astro/sabotage/orbits_state_to_kepler.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-orbits	astro/orbit.mojo state_to_kepler_item writes 1.001 a: part elements moves on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-orbits-kepler-propagate	astro/sabotage/orbits_kepler_propagate.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-orbits	astro/orbit.mojo kepler_propagate_item advances the mean anomaly at 1.001 n: part kepler moves on both sides (every time after t = 0) (lane cov-nf-b). Not yet measured.
+coverage-astro-orbits-rk4-body	astro/sabotage/orbits_rk4_body.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-orbits	astro/orbit.mojo rk4_step weights the bracket by h / 6.006: part rk4 moves on both sides (the step arm faults the device column's input only) (lane cov-nf-b). Not yet measured.
+coverage-astro-orbits-rk45-body	astro/sabotage/orbits_rk45_body.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-orbits	astro/orbit.mojo rk45_step takes the RMS error over 3 words for 6 (hazard row: the accept test err < 1): the accepted steps and parts rk45 and ballistic move on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-orbits-leapfrog	astro/sabotage/orbits_leapfrog.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-orbits	astro/orbit.mojo leapfrog_step drifts 1.001 h: the leapfrog half of part symplectic moves on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-orbits-yoshida4	astro/sabotage/orbits_yoshida4.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-orbits	astro/orbit.mojo yoshida4_step's last drift is 1.001 c1 h: the Yoshida half of part symplectic moves on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-orbits-j2	astro/sabotage/orbits_j2.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-orbits	astro/orbit.mojo accel uses 1.25 J2 for 1.5 J2: parts rk45 (j2_drag), rk4 and symplectic (leapfrog, J2) move on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-orbits-drag	astro/sabotage/orbits_drag.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-orbits	astro/orbit.mojo _drag uses -1/4 rho B |v| v: parts rk45 (j2_drag) and ballistic move on both sides (lane cov-nf-b). Not yet measured.
+coverage-astro-orbits-ballistic-gravity	astro/sabotage/orbits_ballistic_gravity.patch	build_x_astro,build_x_astro_host	cpu+gpu	fn-astro-orbits	astro/orbit.mojo accel's uniform-gravity model uses 1.001 g: part ballistic moves on both sides (lane cov-nf-b). Not yet measured.
+```

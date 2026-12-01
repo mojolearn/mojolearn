@@ -1,0 +1,12 @@
+diff --git a/astro/orbit.mojo b/astro/orbit.mojo
+--- a/astro/orbit.mojo
++++ b/astro/orbit.mojo
+@@ -166,7 +166,7 @@
+     for c in range(6):  # small-loop(the six state words)
+         ws[t1 + c] = as_fma(h, ws[k + 12 + c], ws[y + c])
+     _rhs(fc, ws, t1, k + 18)
+-    var h6 = as_q(h, Float32(6.0))
++    var h6 = as_q(h, Float32(6.006))  # SABOTAGE (coverage-astro-orbits-rk4-body)
+     for c in range(6):  # small-loop(the six state words)
+         var s = as_fma(Float32(2.0), ws[k + 6 + c], ws[k + c])
+         s = as_fma(Float32(2.0), ws[k + 12 + c], s)

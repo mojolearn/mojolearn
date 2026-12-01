@@ -1,0 +1,12 @@
+diff --git a/astro/orbit.mojo b/astro/orbit.mojo
+--- a/astro/orbit.mojo
++++ b/astro/orbit.mojo
+@@ -663,7 +663,7 @@
+     var m0 = as_fma(-e, as_sin(e0), e0)
+     var n = as_q(as_sqrt(as_q(mu, a)), a)
+     for k in range(t_count):  # data-loop: the output times of one body
+-        var m = as_wrap_2pi(as_fma(n, tt[k], m0))
++        var m = as_wrap_2pi(as_fma(as_m(n, Float32(1.001)), tt[k], m0))  # SABOTAGE (coverage-astro-orbits-kepler-propagate)
+         var ea = kepler_solve(m, e, iters)
+         var he = as_m(Float32(0.5), ea)
+         var nu = as_m(Float32(2.0), as_atan2(as_m(sp, as_sin(he)), as_m(sm, as_cos(he))))

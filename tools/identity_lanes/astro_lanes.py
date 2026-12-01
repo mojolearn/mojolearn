@@ -69,7 +69,9 @@ def _(ml, X, yc, yr, Xh=None):
     euler (Tait-Bryan extrinsic, symmetric intrinsic degrees, gimbal lock), from_euler (3, 2 and 1 axes). Arms
     coverage-astro-attitude-euler-gpu (every first Euler angle 1e-3 rad off, device only: euler moves on the device
     side) and coverage-astro-attitude-matrix-cpu (quaternion_to_matrix reads quaternions scalar-first, host only:
-    matrix and from_matrix move on the host side)."""
+    matrix and from_matrix move on the host side). Body arms on both columns (lane cov-nf-b):
+    coverage-astro-attitude-{multiply,rotate,slerp,to-matrix,from-matrix,to-euler,from-euler}, one per operation
+    body, each moving its part on both sides."""
     return _functions_resident(ml, "astro", lambda put: _astro_attitude_parts(ml), form="scalar")
 
 
@@ -103,7 +105,8 @@ def _(ml, X, yc, yr, Xh=None):
     frames (all eight, one origin broadcast to every point or one origin per point), earth_rotation_angle,
     eci_to_ecef and ecef_to_eci on 16 hashed-stream points from below the ellipsoid to 500 km up. Arm
     coverage-astro-frames-bowring (one Bowring refinement instead of two, both columns: to_geodetic and the
-    geodetic outputs of from_local move)."""
+    geodetic outputs of from_local move). Body arms on both columns (lane cov-nf-b):
+    coverage-astro-frames-{to-ecef,to-local,from-local,eci-rotate,era}."""
     return _functions_resident(ml, "astro", lambda put: _astro_frames_parts(ml), form="scalar")
 
 
@@ -133,7 +136,8 @@ def _(ml, X, yc, yr, Xh=None):
     """mojolearn.astro geodesy (lane nf-orbit, 2026-12-01): haversine_distance, vincenty_inverse (with a coincident
     pair and an equatorial pair) and vincenty_direct on 16 hashed-stream pairs. Arm
     coverage-astro-geodesy-vincenty-tol-cpu (Vincenty's tolerance 1e4 times looser on the host only: inverse and
-    direct move on the host side)."""
+    direct move on the host side). Body arms on both columns (lane cov-nf-b):
+    coverage-astro-geodesy-{haversine,vincenty-inverse,vincenty-direct}."""
     return _functions_resident(ml, "astro", lambda put: _astro_geodesy_parts(ml), form="scalar")
 
 
@@ -173,7 +177,9 @@ def _(ml, X, yc, yr, Xh=None):
     coverage-astro-orbits-rk45-rtol-cpu (RK45 at twice the relative tolerance, host only: rk45 moves on the host
     side), coverage-astro-orbits-rk4-dt-gpu (RK4 at half the step, device only: rk4 moves on the device side) and
     coverage-astro-orbits-kepler-velocity (the perifocal velocity's e + cos(nu) written cos(nu) - e, both columns:
-    elements, kepler and every part that starts from kepler_to_state move)."""
+    elements, kepler and every part that starts from kepler_to_state move). Body arms on both columns (lane
+    cov-nf-b): coverage-astro-orbits-{state-to-kepler,kepler-propagate,rk4-body,rk45-body,leapfrog,yoshida4,j2,drag,
+    ballistic-gravity}."""
     return _functions_resident(ml, "astro", lambda put: _astro_orbits_parts(ml), form="scalar")
 
 

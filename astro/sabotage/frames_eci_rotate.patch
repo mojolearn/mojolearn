@@ -1,0 +1,12 @@
+diff --git a/astro/geodesy.mojo b/astro/geodesy.mojo
+--- a/astro/geodesy.mojo
++++ b/astro/geodesy.mojo
+@@ -421,7 +421,7 @@
+     else:
+         ox[i] = as_fma(-s, y, as_m(c, x))
+         oy[i] = as_fma(c, y, as_m(s, x))
+-    oz[i] = zz[i * _st(iw, 2)]
++    oz[i] = as_m(zz[i * _st(iw, 2)], Float32(1.001))  # SABOTAGE (coverage-astro-frames-eci-rotate)
+ 
+ 
+ @always_inline

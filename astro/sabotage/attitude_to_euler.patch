@@ -1,0 +1,12 @@
+diff --git a/astro/attitude.mojo b/astro/attitude.mojo
+--- a/astro/attitude.mojo
++++ b/astro/attitude.mojo
+@@ -298,7 +298,7 @@
+     elif as_abs(as_s(t1, AS_PI)) <= _EULER_EPS:
+         which = 2
+     var half_sum = as_atan2(b, a)
+-    var half_diff = as_atan2(d, c)
++    var half_diff = as_atan2(d, as_m(c, Float32(1.001)))  # SABOTAGE (coverage-astro-attitude-to-euler)
+     var t0: Float32
+     var t2: Float32
+     if which == 0:

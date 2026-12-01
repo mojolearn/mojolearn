@@ -1,0 +1,12 @@
+diff --git a/astro/geodesy.mojo b/astro/geodesy.mojo
+--- a/astro/geodesy.mojo
++++ b/astro/geodesy.mojo
+@@ -248,7 +248,7 @@
+     _vin_ab(cos2a, big_a, big_b)
+     s = as_m(as_m(WGS84_B, big_a), as_s(sigma, _vin_dsigma(big_b, ss, cs, c2m)))
+     az1 = as_atan2(as_m(cu2, sl), as_diff2(cu1, su2, as_m(su1, cu2), cl))
+-    az2 = as_atan2(as_m(cu1, sl), as_fma(as_m(cu1, su2), cl, -as_m(su1, cu2)))
++    az2 = as_atan2(as_m(cu1, as_m(sl, Float32(1.001))), as_fma(as_m(cu1, su2), cl, -as_m(su1, cu2)))  # SABOTAGE (coverage-astro-geodesy-vincenty-inverse)
+ 
+ 
+ @always_inline

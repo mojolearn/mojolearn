@@ -1,0 +1,12 @@
+diff --git a/astro/geodesy.mojo b/astro/geodesy.mojo
+--- a/astro/geodesy.mojo
++++ b/astro/geodesy.mojo
+@@ -122,7 +122,7 @@
+     var t = as_fma(cp, u, -as_m(sp, n))
+     dx = as_fma(cl, t, -as_m(sl, e))
+     dy = as_fma(sl, t, as_m(cl, e))
+-    dz = as_fma(sp, u, as_m(cp, n))
++    dz = as_fma(sp, u, as_m(cp, as_m(n, Float32(1.001))))  # SABOTAGE (coverage-astro-frames-from-local)
+ 
+ 
+ @always_inline

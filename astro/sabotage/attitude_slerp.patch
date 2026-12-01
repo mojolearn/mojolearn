@@ -1,0 +1,12 @@
+diff --git a/astro/attitude.mojo b/astro/attitude.mojo
+--- a/astro/attitude.mojo
++++ b/astro/attitude.mojo
+@@ -190,7 +190,7 @@
+         var th0 = as_acos(d)
+         var sin0 = as_sin(th0)
+         var th = as_m(th0, t)
+-        s1 = as_q(as_sin(th), sin0)
++        s1 = as_q(as_sin(th), as_m(sin0, Float32(1.001)))  # SABOTAGE (coverage-astro-attitude-slerp)
+         s0 = as_q(as_sin(as_s(th0, th)), sin0)
+     var r = Quat(as_fma(s1, b.x, as_m(s0, a.x)), as_fma(s1, b.y, as_m(s0, a.y)), as_fma(s1, b.z, as_m(s0, a.z)),
+                  as_fma(s1, b.w, as_m(s0, a.w)))

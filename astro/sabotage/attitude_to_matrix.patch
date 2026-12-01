@@ -1,0 +1,12 @@
+diff --git a/astro/attitude.mojo b/astro/attitude.mojo
+--- a/astro/attitude.mojo
++++ b/astro/attitude.mojo
+@@ -215,7 +215,7 @@
+     var xw = as_m(q.x, q.w)
+     var b = i * 9
+     mm[b] = as_a(as_s(as_s(x2, y2), z2), w2)
+-    mm[b + 1] = as_m(Float32(2.0), as_s(xy, zw))
++    mm[b + 1] = as_m(Float32(2.0), as_a(xy, zw))  # SABOTAGE (coverage-astro-attitude-to-matrix)
+     mm[b + 2] = as_m(Float32(2.0), as_a(xz, yw))
+     mm[b + 3] = as_m(Float32(2.0), as_a(xy, zw))
+     mm[b + 4] = as_a(as_s(as_s(y2, x2), z2), w2)
