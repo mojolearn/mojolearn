@@ -1356,13 +1356,16 @@ _lane("radius-neighbors-reg", "neighbors", "RadiusNeighborsRegressor", gen_radiu
       peer="sklearn.neighbors.RadiusNeighborsRegressor")
 
 
-def _scipy_csr(np, graph, n):
-    """neighbors_graph's CSR tuple `(indptr, indices, data)` as the scipy.sparse.csr_matrix DiffusionMap.fit takes
-    (untimed prep, harness only). gate-soft-1 (2026-12-01): the race passed the bare tuple, which fit reads as an
-    array of shape (3,) and refuses ("X must be a square affinity matrix or a SciPy sparse matrix, got shape (3,)")."""
-    import scipy.sparse
+def _csr_record(graph, n):
+    """neighbors_graph's CSR tuple `(indptr, indices, data)` as the CSR record DiffusionMap.fit admits natively
+    (bindings/cfb_spectral_door.mojo _dm_is_csr_record / _dm_csr_record: any object with `indptr`, `indices`,
+    `data` and `shape`, the form shared_neighbors_graph and PAGA return; indptr int64 is cast once natively).
+    gate-soft-1 (2026-12-01): the race passed the bare tuple, which fit reads as a dense array of shape (3,) and
+    refuses ("X must be a square affinity matrix or a SciPy sparse matrix, got shape (3,)",
+    bindings/cfb_spectral_door.mojo:394). No SciPy: the record is the arrays themselves, untimed prep."""
+    import types
     indptr, indices, data = graph
-    return scipy.sparse.csr_matrix((np.asarray(data), np.asarray(indices), np.asarray(indptr)), shape=(n, n))
+    return types.SimpleNamespace(indptr=indptr, indices=indices, data=data, shape=(n, n), format="csr")
 
 
 # ---- ANN graph builders and the diffusion map --------------------------------------------------------------------
@@ -1381,7 +1384,7 @@ _lane("diffusion-map", "decomp", "DiffusionMap", gen_reg_sub, lambda fn, X, P, p
       lambda np, X, o, p: finite_summary(np, o),
       "DiffusionMap(n_comps=15).fit_transform(UMAP connectivities of 200,000 reg-block rows)",
       "finite fraction of the components", "_mojolearn_spectral", params=dict(n_comps=15, random_state=SEED),
-      prep=lambda ml, np, X, p: {"conn": _scipy_csr(np, ml.neighbors_graph(X["X"], 15, method="exact",
+      prep=lambda ml, np, X, p: {"conn": _csr_record(ml.neighbors_graph(X["X"], 15, method="exact",
                                                                            random_state=SEED, device="gpu")[1],
                                                     len(X["X"]))},
       out=lambda np, r, X, P, p: {"out": np.asarray(r)}, block="reg", datasets=TAB, peer="scanpy.tl.diffmap")
