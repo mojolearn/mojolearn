@@ -108,7 +108,7 @@ def _functions_seq_put(a):
     return a
 
 
-#: form -> how inputs become device-resident. "arena": the `resident()` scope of
+#: The forms: how inputs become device-resident. "arena": the `resident()` scope of
 #: python/mojolearn/_arena_io.py (identity-keyed store copies; the run is made
 #: twice on the same buffers and the second must read them in place); "train":
 #: TrainDeviceArray; "seq": SequenceDeviceTensor; "scalar": the function takes no
@@ -119,8 +119,7 @@ def _functions_seq_put(a):
 #: that held every form charged each arena lane with `train_to_device` and
 #: `to_device` (the neural, tokenizer and linalg families, about 160 lanes) that
 #: it never calls. A lane names the helper of its own form; the work of each form
-#: is unchanged.
-_FUNCTIONS_FORMS = ("arena", "train", "seq", "scalar")
+#: is unchanged. (The tuple _FUNCTIONS_FORMS that checked one helper's form is gone.)
 
 
 def _functions_compare(name, form, host, got, which):
@@ -142,7 +141,7 @@ def _functions_resident(ml, name, run, form="arena"):
     `_functions_resident_train` and `_functions_resident_seq`."""
     if form not in ("arena", "scalar"):
         raise ValueError(f"_functions_resident: form {form!r} is not arena or scalar "
-                         f"(the train and seq forms have their own helpers; _FUNCTIONS_FORMS)")
+                         f"(the train and seq forms are _functions_resident_train and _functions_resident_seq)")
     host = run(_functions_as_given)
     if form == "scalar" or _lane_side() != "gpu":
         return _fit(host)
