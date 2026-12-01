@@ -2532,6 +2532,11 @@ class Sequential(_CheckMixin):
             and is not a class of ``classes_``. It applies to :meth:`fit`
             on arrays of labels; ``validation_data``, a ``source`` and the
             training-step methods take class labels without it.
+            ``token_cross_entropy``: tokens whose target id equals
+            ``ignore_index`` add nothing to the loss or the gradient and
+            the mean is over the other tokens of the batch, in :meth:`fit`,
+            ``validation_data``, :meth:`train_step`, :meth:`train_steps`,
+            :meth:`loss_and_grads` and :meth:`evaluate`.
         param_groups : list of dict or None, default None
             Optimizer settings per group of parameters, as PyTorch's
             ``param_groups``: each dict names its parameters with
