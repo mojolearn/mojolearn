@@ -132,6 +132,12 @@ def parameter_checks(recorder, public):
             choices = [('padding_idx', params['padding_idx'])]
         if public.endswith('.UMAP'):
             choices = [('n_neighbors', params['n_neighbors'])]
+        if public.endswith('.TreeExplainer'):
+            # Its first bool, approximate, set True is Saabas' approximation, refused by design
+            # (bindings/trees_explainer_native_door.mojo: NotImplementedError), so the endpoint failed on both
+            # sides (selftest of the L40S smokes of rounds 11 and 12; lane smoke4-recipes-1). linearize_link
+            # (None or a bool) is accepted and only matters for a non-identity link.
+            choices = [('linearize_link', params['linearize_link'])]
         if not choices:
             choices = [(k, v) for k, v in params.items() if type(v) in (bool, int, float)]
         if not choices:
@@ -166,7 +172,8 @@ def parameter_checks(recorder, public):
             before = params[key]
         else:
             key, before = choices[0]
-            value = ({k:v+.125 for k,v in before.items()} if key=='weights' else 1) if key in ('weights','padding_idx') else (not before if type(before) is bool else before + (1 if type(before) is int else .125))
+            value = (True if key == 'linearize_link' else
+                     ({k:v+.125 for k,v in before.items()} if key=='weights' else 1) if key in ('weights','padding_idx') else (not before if type(before) is bool else before + (1 if type(before) is int else .125)))
         assert obj.set_params(**{key: value}) is obj
         after = obj.get_params(deep=False)
         assert after[key] is value

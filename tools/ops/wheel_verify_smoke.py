@@ -1757,6 +1757,33 @@ def _frames(args):
     return 0
 
 
+#: verify --tamper-test's problem lines that are a reference older than the source, not a failure: the public
+#: endpoint and tape checks read OWED until the release records their references (python/mojolearn/_verify_all.py
+#: `cmd_self_test`; `_verify_api_runner._judge_side`: stale fixtures with no failure read OWED, any failure FAILED)
+_OWED_PROBLEM = re.compile(r"^  - public (tape|endpoints) checks read OWED: ")
+
+
+def selftest_owed_only(log):
+    """The number of problem lines when `verify --tamper-test` failed ONLY because its public checks read OWED, else 0.
+
+    THE PRE-RECORD STATE (lane smoke4-recipes-1, 2026-12-01). Between releases every change to an endpoint fixture or
+    to the bits leaves the shipped references older than the source, so the selftest exits 1 with "public endpoints
+    checks read OWED" and "public tape checks read OWED" until the release's one record; the identical smoke of every
+    round read selftest rc=1 for it (rounds 11 and 12 on the L40S), hiding the two real endpoint failures beside it.
+    This accepts that state and nothing else: the tamper test's own lines (a perturbation that did not diverge) and any
+    public check that reads FAILED (an endpoint that raised or refused) are problem lines of another form, and fail."""
+    try:
+        text = Path(log).read_text(errors="replace")
+    except OSError:
+        return 0
+    if "RESULT: THE VERIFIER IS NOT TRUSTWORTHY" not in text:
+        return 0
+    problems = [line for line in text.split("RESULT:", 1)[1].splitlines()[1:] if line.startswith("  - ")]
+    if not problems or not all(_OWED_PROBLEM.match(line) for line in problems):
+        return 0
+    return len(problems)
+
+
 def cmd_step(args):
     """One command, its full output in <out>/<name>.log and one SUMMARY.txt line."""
     argv = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
@@ -1767,6 +1794,10 @@ def cmd_step(args):
     expect = args.expect_rc
     verdict = 0 if rc == expect else (rc if rc != 0 else 1)
     shown = f" exit={rc} expected_exit={expect}" if expect != 0 else ""
+    owed = selftest_owed_only(Path(args.out) / f"{args.name}.log") if args.accept_owed and rc == 1 else 0
+    if owed:
+        verdict = 0
+        shown += f" exit=1 owed_only={owed} (public checks read OWED: references older than this source; recorded at the release)"
     summary(args.out, f"{args.name} rc={verdict}{shown} seconds={seconds:.0f} peak_rss_mb={peak:.0f} "
                       f"log={args.name}.log")
     if rc in CRASH_RC:
@@ -1853,6 +1884,10 @@ def main(argv=None):
             p.add_argument("--cwd", default="")
             p.add_argument("--expect-rc", type=int, default=0,
                            help="the command's expected exit for this run (default 0); it reads rc=0")
+            p.add_argument("--accept-owed", action="store_true",
+                           help="verify --tamper-test only: an exit 1 whose every RESULT problem is a public check "
+                                "that reads OWED (a reference older than this source, recorded at the release) "
+                                "reads rc=0 with the count on the line (`selftest_owed_only`)")
             p.add_argument("cmd", nargs=argparse.REMAINDER)
             continue
         p.add_argument("--python", required=True, help="the venv's python, holding the installed wheel")

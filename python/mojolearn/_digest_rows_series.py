@@ -18,4 +18,12 @@ EXTRA_BY_NAME = {
     "AutoARIMA": ("_fitted",),
 }
 
-_digest_fields.rows(EXTRA_BY_NAME=EXTRA_BY_NAME)
+#: the answer-call records of the forecasters (`_digest_fields.CALL_RECORDS_BY_NAME`): ProphetForecaster.predict
+#: publishes `trend_`, the trend at the times of its last call (bindings/xseq_prophet_native_door.mojo
+#: `prophet_predict`), so `digest_` moved across one predict (L40S smoke of round 12, generic-digest-sequence; lane
+#: smoke4-recipes-1, 2026-12-01). ExponentialSmoothing keeps its fitted `trend_` component in both digests.
+CALL_RECORDS_BY_NAME = {
+    "ProphetForecaster": ("trend_",),
+}
+
+_digest_fields.rows(EXTRA_BY_NAME=EXTRA_BY_NAME, CALL_RECORDS_BY_NAME=CALL_RECORDS_BY_NAME)

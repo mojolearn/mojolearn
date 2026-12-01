@@ -1819,6 +1819,23 @@ def neural_block_setstate_binding(mut mods: NativeModules, block: PythonObject, 
     _neural_route_publish(block, fields["_native_route"], context)
     return PythonObject(None)
 
+def _mamba3_block_used(mut mods: NativeModules, live: PythonObject, vendor: Bool, context: PythonObject) raises -> PythonObject:
+    # `vendor_used` / `numeric_mode_used` of a Mamba3Block: the words of the
+    # block image of its route (`mamba_*` on the GPU route, `neural_host_*` on
+    # the CPU one), as `_model_bindings` reads them when the block is built.
+    var route = live["_native_route"]
+    var bindings = _model_bindings(mods, route, String("mamba3"), context, py_get(live, "numeric_mode"))
+    var image = bindings["mamba3"]
+    var prefix = String("mamba") if String(route) == "gpu" else String("neural_host")
+    if vendor:
+        var word = String(_native_function(mods, image, prefix + "_vendor")())
+        mods.released()
+        return PythonObject(word)
+    var code = Int(py=_native_function(mods, image, prefix + "_numeric_mode")())
+    mods.released()
+    return PythonObject("identical" if code == 1 else "fast")
+
+
 def neural_block_used_binding(mut mods: NativeModules, block: PythonObject, vendor: Bool, context: PythonObject) raises -> PythonObject:
     # `vendor_used` / `numeric_mode_used` of a block: the words the admitted
     # image of ITS route reported, held by the retained plan. The class-level
@@ -1826,6 +1843,20 @@ def neural_block_used_binding(mut mods: NativeModules, block: PythonObject, vend
     # GPU binding whatever the block's device, so the block classes answer
     # here (metadata; one owner-record read, no kernel).
     _ = generation_initialize_binding(context["generation_classes"])
+    # Mamba3Block (lane smoke4-recipes-1, 2026-12-01): its operations run
+    # through the mamba door (bindings/mamba_public_native_door.mojo), never a
+    # standalone block plan, and the plan build below is the CausalLM
+    # admission, which knows transformer, mamba1 and mamba2 only
+    # (bindings/causal_lm_public_door.mojo `causal_lm_admit`: "CausalLM:
+    # unsupported model kind mamba3"). So `vendor_used()` and
+    # `numeric_mode_used()` raised ValueError on every device, and `check`
+    # refused to compare (L40S smoke of round 12, check-generic-sequence:
+    # "gpu side: unknown (ValueError), cpu side: unknown (ValueError)").
+    # Its answer is the words the image of its route reports, read from the
+    # same binding connection its constructor admitted (`_model_bindings`).
+    var live = neural_block_fields(mods, block, context)
+    if String(live["_native_kind"]) == "mamba3":
+        return _mamba3_block_used(mods, live, vendor, context)
     var owner = neural_block_execution(mods, block, context)
     var result = PythonObject(None)
     if vendor:

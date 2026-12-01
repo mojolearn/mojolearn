@@ -66,8 +66,11 @@ DEVICE_ONLY_METHODS=frozenset((('Embedding','to_device'),))
 # SambaInference always uses the host neural image, including on GPU installations.
 # Kaplan-Meier and the log-rank tests run on the host cores and refuse device='gpu' by name (lane survival-1;
 # their TARGETS rows lane audit-verify, 2026-11-29).
+# select_features_by_iv is a host step over a binning table and refuses device='gpu' by name
+# (bindings/prep_scorecard_native_door.mojo, `function_device_admit` with no GPU implementation); its GPU side
+# failed the endpoint checks of the L40S selftests of rounds 11 and 12 (lane smoke4-recipes-1, 2026-12-01).
 CPU_ONLY_CLASSES=frozenset(('mojolearn.SambaInference','mojolearn.KaplanMeierFitter','mojolearn.logrank_test',
-                            'mojolearn.multivariate_logrank_test'))
+                            'mojolearn.multivariate_logrank_test','mojolearn.select_features_by_iv'))
 #: `devices=` drivers whose workers run on the installation's own set whatever
 #: side their member carries (Andrew, 2026-11-24: the parallel drivers keep
 #: `devices=`; verify takes their one digest and lists them single-sided).

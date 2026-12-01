@@ -109,10 +109,16 @@ def _import_max():
         import max.driver
         import max.dtype
     except ImportError as exc:
+        import sys
         from .._optional import absent as _absent
-        # absent: MAX itself, or its driver / dtype module, is not there (`import max.driver` with no MAX reports the
-        # submodule: "No module named max.driver; max is not a package", L40S smoke of round 11)
-        if not (_absent(exc, "max.driver") or _absent(exc, "max.dtype")):
+        # absent: MAX itself is not there. `import max.driver` names the top package when MAX is not installed, and
+        # names the submodule ("No module named 'max.driver'; 'max' is not a package") when `max` is held as None in
+        # sys.modules (blocked; L40S smoke of round 11). A `max` that imports while max.driver or max.dtype does not is
+        # a broken MAX: its own error is kept, never the install hint (round 11's fix accepted any missing max.driver
+        # as absent and so replaced that error, test_the_max_converter_keeps_a_broken_max_error, L40S smoke of round
+        # 12; lane smoke4-recipes-1, 2026-12-01).
+        blocked = "max" in sys.modules and sys.modules["max"] is None
+        if not (_absent(exc, "max") or blocked):
             raise
         raise ImportError('mojolearn.adapters.max needs MAX. Install it with: pip install max',
                           name="max") from exc

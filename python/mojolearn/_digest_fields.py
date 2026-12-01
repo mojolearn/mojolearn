@@ -145,7 +145,21 @@ NOT_STATE = ("input_copied_", "fortran_copied_", "last_shards_", "used_query_til
              # a search's resolved scorer object: a setting (`scoring`), not a fitted value
              "scorer_",
              # the fit loop's executed count and its wall time (ab-loop-mode, 2026-11-24): timing, never state
-             "fit_loop_")
+             "fit_loop_",
+             # the Mamba blocks' reporting values of the last forward / step (Mamba2Block: `h_last_`; Mamba3Block:
+             # `h_last_`, `k_last_`, `v_last_`, `theta_last_`; bindings/mamba_public_native_door.mojo writes them
+             # after every call): "reporting values, not the resumption state". Hashed, they moved `digest_` across
+             # one read-only forward (L40S smoke of round 12, generic-digest-sequence; lane smoke4-recipes-1)
+             "h_last_", "k_last_", "v_last_", "theta_last_")
+
+#: class name -> the public names (ending in "_") that record the class's last
+#: answer call, not what was fitted, where the same name is fitted state in
+#: another class (so it cannot be in `NOT_STATE`): ProphetForecaster's
+#: `trend_` is "the trend component at the times of the last predict call",
+#: while ExponentialSmoothing's `trend_` is a fitted component. Neither
+#: digest hashes them for the class named (or its subclasses). Filled by the
+#: families' rows (`rows(CALL_RECORDS_BY_NAME=...)`).
+CALL_RECORDS_BY_NAME = {}
 
 #: Public names that record how the model was trained, not what it answers:
 #: iteration, epoch and step counters, loss, score and objective histories,
@@ -213,6 +227,8 @@ OWN_WALK_BY_NAME = {
 EXTRA = {}
 TRAINING_EXTRA = {}
 REFUSED = {}
+#: `CALL_RECORDS[cls]`: the public names `CALL_RECORDS_BY_NAME` gives the class (lane smoke4-recipes-1).
+CALL_RECORDS = {}
 
 #: class -> the schema steps its digest is built from, in place of its save
 #: schema (bindings/archive_schema_native_door.mojo runs either). Every class
@@ -266,14 +282,14 @@ def rows(**tables):
     """Enter one family's rows of the name-keyed tables above (called once,
     at the import of the family's rows module `_digest_rows_<family>.py`):
     `EXTRA_BY_NAME`, `PARAMS_BY_NAME`, `TRAINING_EXTRA_BY_NAME`,
-    `REFUSED_BY_NAME`, `OWN_WALK_BY_NAME`. A class name another family
+    `REFUSED_BY_NAME`, `OWN_WALK_BY_NAME`, `CALL_RECORDS_BY_NAME`. A class name another family
     already entered is refused by name (each row has one owner). Every class
     already declared whose ancestry names one of the rows is declared again:
     the tables then hold what they would had the rows been entered first."""
     # glue: once per family, at its import; nothing here runs on a call
     owners = {"EXTRA_BY_NAME": EXTRA_BY_NAME, "PARAMS_BY_NAME": PARAMS_BY_NAME,
               "TRAINING_EXTRA_BY_NAME": TRAINING_EXTRA_BY_NAME, "REFUSED_BY_NAME": REFUSED_BY_NAME,
-              "OWN_WALK_BY_NAME": OWN_WALK_BY_NAME}
+              "OWN_WALK_BY_NAME": OWN_WALK_BY_NAME, "CALL_RECORDS_BY_NAME": CALL_RECORDS_BY_NAME}
     names = set()
     for key, table in tables.items():  # glue: the family's fixed tables
         target = owners[key]
@@ -307,6 +323,8 @@ def declare(cls, again=False):
         TRAINING_EXTRA[cls] = TRAINING_EXTRA_BY_NAME[name]
     if name in REFUSED_BY_NAME:
         REFUSED[cls] = REFUSED_BY_NAME[name]
+    if name in CALL_RECORDS_BY_NAME:
+        CALL_RECORDS[cls] = tuple(CALL_RECORDS_BY_NAME[name])
 
 
 def schema(cls, steps):
@@ -452,7 +470,7 @@ def connect(base):
         context.update(digest_base=base, digest_extra=EXTRA, digest_refused=REFUSED,
                        digest_skip=NOT_STATE + TRAINING, digest_not_state=NOT_STATE, digest_training=TRAINING,
                        digest_training_extra=TRAINING_EXTRA, digest_layers=LAYERS, digest_canonical=CANONICAL,
-                       digest_schemas=SCHEMAS)
+                       digest_schemas=SCHEMAS, digest_call_records=CALL_RECORDS)
         CONNECTION["entry"] = entry
     CONNECTION["context"] = context
     return entry, context

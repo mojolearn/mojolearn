@@ -122,7 +122,21 @@ def as_arrays(result):
         members = result if isinstance(result, (tuple, list)) else (result,)
     arrays = []
     for member in members:
-        a = np.asarray(member)
+        try:
+            a = np.asarray(member)
+        except ValueError:
+            # A ragged list (`radius_neighbors` answers one 1-D array per
+            # query, of different lengths): NumPy refuses it as one block, so
+            # `check` raised "inhomogeneous shape" and compared nothing (L40S
+            # smoke of round 12, RadiusNeighbors; lane smoke4-recipes-1). It
+            # is the row lengths, then every row's values in order: two
+            # arrays, so a moved boundary and a moved value both differ.
+            if type(member) is not list:
+                raise
+            rows = [np.ascontiguousarray(np.asarray(row)).ravel() for row in member]
+            arrays.append(np.asarray([row.size for row in rows], dtype=np.int64))
+            arrays.append(np.ascontiguousarray(np.concatenate(rows)))
+            continue
         arrays.append(a if a.dtype == object else np.ascontiguousarray(a))
     return arrays
 

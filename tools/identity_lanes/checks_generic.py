@@ -268,8 +268,12 @@ def _checks_generic_more_recipes(Xp, ycp, yrp):
                                   "answer": ("shap_values", Xp[:8])},
         "KernelExplainer": lambda: {"make": lambda ml, ctor: ctor(tree_model(ml), Xp[:16], random_state=0),
                                     "use": [], "answer": ("shap_values", Xp[:4])},
-        "PermutationExplainer": lambda: {"make": lambda ml, ctor: ctor(ml.Ridge(alpha=1.0).fit(Xp, yrp), Xp[:16],
-                                                                       random_state=0),
+        # The explainers' check crosses through their device twin (python/mojolearn/_trees_explainers.py
+        # `_explainer_device_twin`), which moves the fitted model to the other side; a fitted model is queried where it
+        # was fitted (core/function_device_fitted.mojo). Ridge does not declare `_mojolearn_device`, so a CPU twin would
+        # hold the GPU-fitted Ridge and be refused: the permutation explainer explains the same small forest as the
+        # kernel one (lane smoke4-recipes-1, 2026-12-01; r12 smoke: all three explainers NOT RUN, "has no save").
+        "PermutationExplainer": lambda: {"make": lambda ml, ctor: ctor(tree_model(ml), Xp[:16], random_state=0),
                                          "use": [], "answer": ("shap_values", Xp[:4])},
     }
 

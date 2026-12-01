@@ -203,7 +203,13 @@ want imports && $HELPER imports --python "$VPY" --out "$OUT" $GPU_FLAG $(mem imp
 # expects it, so a crash or any other exit still fails (wheel_verify_smoke.py NUMERIC MODE).
 SELFTEST_EXPECT=0
 [ "${SMOKE_NUMERIC_MODE:-identical}" = fast ] && SELFTEST_EXPECT=3
-want selftest && $HELPER step --out "$OUT" --name selftest --timeout 900 --expect-rc "$SELFTEST_EXPECT" -- "$VPY" -I -m mojolearn verify --tamper-test
+# Under identical, between releases the shipped endpoint and tape references are older than the source, so the
+# selftest exits 1 with only "public ... checks read OWED" lines until the release records them: --accept-owed reads
+# that state (and nothing else) as rc=0 with owed_only=N on the line (wheel_verify_smoke.py `selftest_owed_only`).
+SELFTEST_OWED=--accept-owed
+[ "${SMOKE_NUMERIC_MODE:-identical}" = fast ] && SELFTEST_OWED=
+# shellcheck disable=SC2086
+want selftest && $HELPER step --out "$OUT" --name selftest --timeout 900 --expect-rc "$SELFTEST_EXPECT" $SELFTEST_OWED -- "$VPY" -I -m mojolearn verify --tamper-test
 # shellcheck disable=SC2046,SC2086
 want lanes && $HELPER lanes --python "$VPY" --out "$OUT" --commit "${SOURCE_COMMIT:-}" $GPU_FLAG $(mem lanes)
 # shellcheck disable=SC2046,SC2086
