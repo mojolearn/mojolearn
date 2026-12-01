@@ -475,14 +475,14 @@ def _state(fields: PythonObject, name: String, call_context: PythonObject) raise
     var method = _get(fields, "_method")
     if bg is None or method is None:
         raise Error("RuntimeError: " + name + " has not been initialized by the native owner")
-    # An explainer constructed with an explicit `device` keeps `_method` as
-    # (method, run context), resolved once at construction (lane vdf-misc);
-    # otherwise it is the method word and the call's context runs (one type
-    # compare on an object already read, no lookup).
+    # The call's context is the explainer's run context: the composition door resolved it from the explainer's
+    # stored `device` (bindings/trees_composition_native_door.mojo `trees_route_context`, a held-route hit after
+    # the construction kept it). Lane pickle-explainers-1, 2026-12-01: `_method` held (method, run context) for an
+    # explicit device="cpu" on a GPU install (lane vdf-misc), and that run context, the whole connection dictionary,
+    # is not picklable or deep-copyable: pickle and deepcopy of a CPU-side Kernel/PermutationExplainer raised while
+    # the GPU side's copied, so generic-pickle-trees differed GPU vs CPU on the L40S and the M4 (r15 smoke). The
+    # state is now the method word only and the same on both sides.
     var context = call_context
-    if py_type(method) is _b().tuple:
-        context = method[1]
-        method = method[0]
     var requested = _get(fields, "numeric_mode")
     var nk = trees_keys()
     var mode = _tree_mode(requested if requested is not None else py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE))
@@ -1591,10 +1591,9 @@ def trees_agnostic_operation(model: PythonObject, operation: Int, opname: String
         # the route this door resolved at its entry, before `device` was stored (trees_explainer_run).
         var run = trees_explainer_run(model, fields, args[5], device, args[4], context)
         _construct(fields, args, permutation, run)
-        if run is not context:
-            # Resolved once here: the values calls read it from the state
-            # they already read (`_state`), never the device again.
-            py_setitem(fields, PythonObject("_method"), Python.tuple(_get(fields, "_method"), run))
+        # Nothing of `run` is stored (lane pickle-explainers-1, 2026-12-01; it was `_method` = (method, run) when
+        # run is not context): trees_explainer_run kept the explainer's route, so every values call enters with
+        # `run` as its context (`_state`), and the stored state stays picklable on both sides.
         return PythonObject(None)
     if operation == TREES_OPN_TREES_AGNOSTIC_KERNEL_VALUES:
         return _kernel_values(fields, args, context)
