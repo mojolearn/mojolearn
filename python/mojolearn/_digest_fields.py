@@ -190,6 +190,10 @@ TRAINING = (
     # the Newton-Raphson steps of the survival fitters (CoxPHFitter, the survx AFT fitters) and the objective
     # evaluations of NonlinearMixedEffects (lane cov-audit-all, 2026-12-01: these classes gained `digest_`)
     "iterations_", "n_evaluations_",
+    # the survival fitters' fit records (CoxPHFitter, the survx Cox and AFT fitters; lane cov-nf-b's request, coverage
+    # round 2026-12-01): the score vector at the optimum, the log-likelihoods, the information criteria and the
+    # training concordance. No prediction reads them.
+    "score_", "log_likelihood_", "log_likelihood_null_", "AIC_", "BIC_", "AIC_partial_", "concordance_index_",
     # loss, score and objective records
     "loss_", "loss_curve_", "losses_", "validation_loss_curve_", "validation_scores_", "best_loss_",
     "best_validation_score_", "training_loss_", "error_", "reconstruction_err_", "objective_", "dual_gap_", "kl_divergence_", "stress_",

@@ -673,6 +673,12 @@ def _result_fields(value):
     array or a list (the walk reads those natively)."""
     if type(value) is dict:
         return {key: _result_fields(item) for key, item in value.items()}  # glue: over the result's named fields
+    if isinstance(value, dict):
+        # a dict subclass (`OptimizeResult`): its entries, tagged with its class name
+        out = {"__class__": type(value).__name__}
+        for key, item in dict.items(value):  # glue: over the result's named fields
+            out[key] = _result_fields(item)
+        return out
     if value is None or type(value) in (bool, int, float, complex, str, bytes, list, tuple):
         return value
     if hasattr(value, "__array_interface__") or hasattr(type(value), "__array__"):
