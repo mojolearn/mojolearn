@@ -265,8 +265,9 @@ def logrank_test(durations_A, durations_B, event_observed_A=None, event_observed
         p-value is the float64 chi-square tail.
     p, q : float or None, default None
         Exponents of the Fleming-Harrington weights (required with that weighting).
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The test runs on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same float64 result.
 
     Returns
     -------
@@ -307,8 +308,9 @@ def multivariate_logrank_test(event_durations, groups, event_observed=None, weig
         Weighting of the event times, as in `logrank_test`.
     p, q : float or None, default None
         Exponents of the Fleming-Harrington weights.
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The test runs on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same float64 result.
 
     Returns
     -------

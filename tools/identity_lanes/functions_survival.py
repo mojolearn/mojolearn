@@ -6,8 +6,8 @@
 # so the `_functions_*` helpers defined there exist. Every lane here loads the survival bindings
 # (`_mojolearn_x_survival_host`, and `_mojolearn_x_survival` on a GPU) and nothing of another family, so a survival
 # change re-records only these lanes.
-# Kaplan-Meier and the log-rank tests run on the host cores of every installation: their lanes are one-sided, missing
-# their GPU side (`_one_sided`). The Cox model and the metrics have a GPU route (lane survival-3, the GPU binding
+# Kaplan-Meier runs on the host cores of every installation: its lanes are one-sided, missing their GPU side
+# (`_one_sided`). The log-rank tests have a GPU route since lane cov-audit-all (2026-12-01): their lane records both. The Cox model and the metrics have a GPU route (lane survival-3, the GPU binding
 # `_mojolearn_x_survival`, the same bodies as the host column): their lanes record both sides, and the GPU column
 # must equal the CPU column word for word. Fixtures are light: seeded, generated, 1200 subjects at most.
 
@@ -222,8 +222,9 @@ def _(ml, X, yc, yr, Xh=None):
 
 _one_sided("fn-survival-km", missing="gpu",
            reason="KaplanMeierFitter runs on the host cores in float64 (a sort and one pass); device='gpu' is refused by name")
-_one_sided("fn-survival-logrank", missing="gpu",
-           reason="logrank_test and multivariate_logrank_test run on the host cores in float64; device='gpu' is refused by name")
+# lane cov-audit-all (2026-12-01): logrank_test and multivariate_logrank_test run on the device too (survival/
+# survival_device.mojo logrank_zv_device, the bodies of survival/logrank_bodies.mojo), so fn-survival-logrank records
+# both sides; its one-sided record is gone
 _one_sided("fn-survival-digest-km", missing="gpu",
            reason="KaplanMeierFitter and logrank_test run on the host cores in float64; device='gpu' is refused by name")
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-survival-km", "fn-survival-logrank", "fn-survival-cox", "fn-survival-metrics",

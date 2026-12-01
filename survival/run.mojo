@@ -28,6 +28,7 @@ from survival.cox import (
     cox_cluster_gather_body, cox_cluster_take_body, cox_outer_body, cox_cells_body, cox_exp_neg_body,
     cox_eta_back_body, cox_predict_body, cox_predict_at_body,
 )
+from survival.logrank import logrank_zv_host
 from survival.metrics import (
     PairCounts, pair_counts, Censoring, censoring_estimate, step_curve, ipcw_weights, dynamic_auc, brier_terms,
     trapezoid, mean_auc, curve_values_at, PC_WORDS,
@@ -38,6 +39,8 @@ comptime RUN_COX_PREDICT = 2
 comptime RUN_PAIRS = 3
 comptime RUN_AUC = 4
 comptime RUN_BRIER = 5
+#: the log-rank test of k groups (lane cov-audit-all, 2026-12-01: its device column)
+comptime RUN_LOGRANK = 6
 
 #: the scalar outputs of a Cox fit
 comptime COX_OUT_LOGLIK = 0
@@ -426,6 +429,76 @@ struct MetricRequest(Copyable, Movable):
         return q^
 
 
+struct LogrankRequest(Copyable, Movable):
+    """The log-rank test's Z and V (survival/logrank.mojo `logrank_zv_host`, survival/survival_device.mojo
+    `logrank_zv_device`): the admitted inputs in the caller's row order and the two outputs the door owns."""
+    var n: Int
+    var k: Int
+    var dur: Int
+    var ev: Int
+    var wt: Int
+    var codes: Int
+    var t0: Float64
+    var weighting: Int
+    var p: Float64
+    var q: Float64
+    var out_z: Int
+    var out_v: Int
+
+    def __init__(out self):
+        self.n = 0
+        self.k = 2
+        self.dur = 0
+        self.ev = 0
+        self.wt = 0
+        self.codes = 0
+        self.t0 = -1.0
+        self.weighting = 0
+        self.p = 0.0
+        self.q = 0.0
+        self.out_z = 0
+        self.out_v = 0
+
+    def write(self) -> Words:
+        var w = Words(RUN_LOGRANK)
+        w.put(self.n)
+        w.put(self.k)
+        w.put(self.dur)
+        w.put(self.ev)
+        w.put(self.wt)
+        w.put(self.codes)
+        w.putf(self.t0)
+        w.put(self.weighting)
+        w.putf(self.p)
+        w.putf(self.q)
+        w.put(self.out_z)
+        w.put(self.out_v)
+        return w^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> LogrankRequest:
+        var q = LogrankRequest()
+        q.n = r.int()
+        q.k = r.int()
+        q.dur = r.int()
+        q.ev = r.int()
+        q.wt = r.int()
+        q.codes = r.int()
+        q.t0 = r.f64()
+        q.weighting = r.int()
+        q.p = r.f64()
+        q.q = r.f64()
+        q.out_z = r.int()
+        q.out_v = r.int()
+        return q^
+
+
+def logrank_host(r: LogrankRequest) raises:
+    """RUN of a log-rank request on the host column."""
+    logrank_zv_host(fp(r.dur), fp(r.ev), fp(r.wt), I32P(unsafe_from_address=r.codes), r.n, r.k, r.t0, r.weighting,
+                    r.p, r.q, fp(r.out_z), fp(r.out_v))
+
+
 # ================================================================ the p x p host steps shared by both columns
 
 
@@ -785,5 +858,7 @@ def run_host(address: Int, count: Int) raises:
         cox_predict_host(CoxPredictRequest.read(reader))
     elif op == RUN_PAIRS or op == RUN_AUC or op == RUN_BRIER:
         metric_host(MetricRequest.read(op, reader))
+    elif op == RUN_LOGRANK:
+        logrank_host(LogrankRequest.read(reader))
     else:
         raise Error("RuntimeError: unknown survival request " + String(op))

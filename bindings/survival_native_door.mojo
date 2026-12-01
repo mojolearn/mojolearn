@@ -10,7 +10,7 @@ or not finite; group labels as int32 codes (`classical_encode_labels`). RUN: sur
 survival/logrank.mojo on the host cores with the GIL released. PACK: the fitted attributes (float64 Arrays) on the
 estimator, or the test's attributes on the result object the public function passed in.
 
-Kaplan-Meier and the log-rank tests are a CPU implementation only, in float64 (a sort and one pass over the rows) (the door's device rule: `device="gpu"` is refused by name,
+Kaplan-Meier and the log-rank tests were a CPU implementation only, in float64 (a sort and one pass over the rows) (the door's device rule: `device="gpu"` is refused by name,
 None and "cpu" run on the host cores of any installation). No module state.
 """
 from std.memory import unsafe_memcpy, unsafe_memset_zero
@@ -22,7 +22,10 @@ from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.classical_arrays_door import classical_address, classical_input
 from bindings.admitted_family_door import admit_family_f64
 from bindings.classical_labels_door import classical_encode_labels
-from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _device, _alpha, _events, _weights
+from bindings.survival_unpack import (
+    _Vec, _vec, _ones, _f64_out, _device, _alpha, _events, _weights, surv_device, surv_image, surv_run,
+)
+from survival.run import LogrankRequest
 from survival.common import F64P, I32P, any_not_positive, any_after
 from survival.km import (
     KmFit, km_fit, km_at, km_table_rows, km_band_rows, km_cdf, km_sorted, KM_TABLE_COLUMNS, km_cdf_band_rows,
@@ -30,8 +33,33 @@ from survival.km import (
     KM_CI_LOGLOG, KM_CI_LOG, KM_CI_PLAIN, KM_AT_SURVIVAL, KM_AT_CDF, KM_AT_PERCENTILE, KM_AT_RISK_COUNTS,
 )
 from survival.logrank import (
-    LogrankResult, logrank, LR_LOGRANK, LR_WILCOXON, LR_TARONE_WARE, LR_PETO, LR_FLEMING_HARRINGTON,
+    LogrankResult, logrank_finish, LR_LOGRANK, LR_WILCOXON, LR_TARONE_WARE, LR_PETO, LR_FLEMING_HARRINGTON,
 )
+
+
+def _logrank_run(image: PythonObject, dur: F64P, ev: F64P, wt: F64P, codes: I32P, n: Int, k: Int, t0: Float64,
+                 weighting: Int, pq: Tuple[Float64, Float64]) raises -> LogrankResult:
+    """RUN of the test on the admitted column (lane cov-audit-all, 2026-12-01): Z and V from the host cores or the
+    GPU image (`surv_run`, one request: survival/run.mojo `LogrankRequest`), then the k-sized finish on the host."""
+    if n < 1 or k < 2:
+        raise Error("ValueError: the log-rank test needs at least two groups and one subject")
+    var z = List[Float64](length=k, fill=0.0)
+    var v = List[Float64](length=(k - 1) * (k - 1), fill=0.0)
+    var req = LogrankRequest()
+    req.n = n
+    req.k = k
+    req.dur = Int(dur)
+    req.ev = Int(ev)
+    req.wt = Int(wt)
+    req.codes = Int(codes)
+    req.t0 = t0
+    req.weighting = weighting
+    req.p = pq[0]
+    req.q = pq[1]
+    req.out_z = Int(z.unsafe_ptr())
+    req.out_v = Int(v.unsafe_ptr())
+    surv_run(image, req.write())
+    return logrank_finish(z, v, k)
 
 
 def _ci_code(value: PythonObject, b: PythonObject) raises -> Int:
@@ -270,7 +298,9 @@ def survival_logrank(args: PythonObject, context: PythonObject) raises -> Python
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("multivariate_logrank_test")
-    _device(args[9], "mojolearn.multivariate_logrank_test", context, b)
+    # lane cov-audit-all (2026-12-01): the test runs on the host cores and on the device (logrank_zv_device)
+    var device = surv_device(args[9], "mojolearn.multivariate_logrank_test", True, context, b)
+    var image = surv_image(device, context, "mojolearn.multivariate_logrank_test", b)
     var dur = _vec(args[1], who, "event_durations", context)
     var n = dur.n
     var labels = classical_encode_labels(args[2], context)
@@ -290,9 +320,7 @@ def survival_logrank(args: PythonObject, context: PythonObject) raises -> Python
     var wt_ptr = wt.ptr() if wt.address != 0 else F64P(unsafe_from_address=Int(ones.unsafe_ptr()))
     var codes = I32P(unsafe_from_address=Int(py=classical_address(labels.codes)))
     var dur_ptr = dur.ptr()
-    var out = LogrankResult(0.0, 1.0, k - 1)
-    with GILReleased(Python()):
-        out = logrank(dur_ptr, ev_ptr, wt_ptr, codes, n, k, t0, weighting, pq[0], pq[1])
+    var out = _logrank_run(image, dur_ptr, ev_ptr, wt_ptr, codes, n, k, t0, weighting, pq)
     _ = dur^
     _ = ev^
     _ = wt^
@@ -320,7 +348,8 @@ def survival_logrank_two(args: PythonObject, context: PythonObject) raises -> Py
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("logrank_test")
-    _device(args[11], "mojolearn.logrank_test", context, b)
+    var device = surv_device(args[11], "mojolearn.logrank_test", True, context, b)
+    var image = surv_image(device, context, "mojolearn.logrank_test", b)
     var da = _vec(args[1], who, "durations_A", context)
     var db = _vec(args[2], who, "durations_B", context)
     var na = da.n
@@ -345,9 +374,7 @@ def survival_logrank_two(args: PythonObject, context: PythonObject) raises -> Py
     var ev_ptr = F64P(unsafe_from_address=Int(ev.unsafe_ptr()))
     var wt_ptr = F64P(unsafe_from_address=Int(wt.unsafe_ptr()))
     var code_ptr = I32P(unsafe_from_address=Int(codes.unsafe_ptr()))
-    var out = LogrankResult(0.0, 1.0, 1)
-    with GILReleased(Python()):
-        out = logrank(dur_ptr, ev_ptr, wt_ptr, code_ptr, n, 2, t0, weighting, pq[0], pq[1])
+    var out = _logrank_run(image, dur_ptr, ev_ptr, wt_ptr, code_ptr, n, 2, t0, weighting, pq)
     _ = len(dur)
     _ = len(ev)
     _ = len(wt)
