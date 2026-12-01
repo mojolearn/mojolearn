@@ -341,12 +341,18 @@ def glmm_fit(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: Int, lay
     var who = String("MixedGLM")
     var zero_off = List[Float64](length=n if n > 0 else 1, fill=0.0)
     var beta0 = List[Float64](length=p, fill=0.0)
-    var glm = gee_fit(y, x, mm_ptr(zero_off), n, p, layout, family, MM_COV_INDEPENDENCE, False, 25, 1.0e-8, beta0,
-                      p, 1.0)
+    var glm_params = List[Float64]()
+    try:
+        var glm = gee_fit(y, x, mm_ptr(zero_off), n, p, layout, family, MM_COV_INDEPENDENCE, False, 25, 1.0e-8,
+                          beta0, p, 1.0)
+        glm_params = glm.params.copy()
+    except:
+        raise Error("ValueError: MixedGLM: the GLM start has a singular information matrix (are the columns of exog "
+                    + "linearly dependent, or is the response separated?)")
     var nt = (q * (q + 1)) // 2
     var start = List[Float64](length=p + nt, fill=0.0)
     for k in range(p):  # small-loop
-        start[k] = glm.params[k]
+        start[k] = glm_params[k]
     var ident = mm_theta_identity(q)
     for k in range(nt):  # small-loop
         start[p + k] = ident[k]
