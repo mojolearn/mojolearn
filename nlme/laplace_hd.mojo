@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""LAPLACE BY DIRECTIONAL PASSES (lane laplace-scratch-1; the arm -D MOJOLEARN_NLME_FAST_LAPLACE_PASSES). The same objective as
+"""LAPLACE BY DIRECTIONAL PASSES (lanes laplace-scratch-1, laplace-scratch-2; the product's Laplace). The same objective as
 nlme/subject.mojo `nlme_subject_objective[LAPLACE=True]`:
 
     OFV_i = l(eta-hat) + log|OMEGA| + log|H/2|,   H = the exact Hessian of l in eta at eta-hat,

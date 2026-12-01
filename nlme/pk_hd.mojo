@@ -4,10 +4,9 @@
 (all fourteen codes, the lag time and bioavailability of the extended width) written over `HD[A]` (nlme/hd.mojo),
 and its modal state for the one dosing-event engine (pkpd/engine.mojo).
 
-A SECOND COPY OF THE CATALOGUE, OWED A MERGE (AGENTS.md "One body per operation"): while the Laplace arm
--D MOJOLEARN_NLME_FAST_LAPLACE_PASSES is unmeasured this file repeats nlme/pk.mojo's formulas over another number
-(the value words use the same pinned operations in the same order). When the arm is decided, either this file goes
-with it or nlme/pk.mojo becomes generic over its number and the jet copy goes.
+A SECOND COPY OF THE CATALOGUE, OWED A MERGE (AGENTS.md "One body per operation"): this file repeats
+nlme/pk.mojo's formulas over another number (the value words use the same pinned operations in the same order).
+Owed (docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md): nlme/pk.mojo generic over its number, this copy deleted.
 
 A structural parameter is not a unit variable here: its number is read from the pass's SEED words (parameter k at
 seed word 8 k), which carry the value and its derivatives along the pass's directions. Nothing in this file depends
