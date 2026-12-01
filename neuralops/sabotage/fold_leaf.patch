@@ -1,0 +1,13 @@
+diff --git a/neuralops/no_fold.mojo b/neuralops/no_fold.mojo
+index ce20fe07a8..4cee8ccf19 100644
+--- a/neuralops/no_fold.mojo
++++ b/neuralops/no_fold.mojo
+@@ -47,7 +47,7 @@ struct NoFold(Copyable, Movable):
+     @always_inline
+     def push(mut self, v: Float32):
+         """Add the next term (in the stated order) to the open leaf."""
+-        self.acc = ftz(self.acc + ftz(v))
++        self.acc = ftz(self.acc - ftz(v))  # SABOTAGE neuralops-fold-leaf (lane nf-neural-ops)
+         self.fill += 1
+         if self.fill == self.leaf:
+             self._close()

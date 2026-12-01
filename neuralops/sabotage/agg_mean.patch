@@ -1,13 +1,13 @@
-diff --git a/neuralops/no_body.mojo b/neuralops/no_body.mojo
-index 1ab2915bb7..663ec8770a 100644
---- a/neuralops/no_body.mojo
-+++ b/neuralops/no_body.mojo
-@@ -277,7 +277,7 @@ def no_agg_point(i: Int, h: NoPtr, vals: NoPtr, y: NoPtr, self_in: NoPtr, q: NoI
-     var v = fold.result()
-     if mode == NO_AGG_MEAN:
-         if hi > lo:
--            v = identical_div(v, Float32(hi - lo))
-+            v = identical_div(v, Float32(hi - lo + 1))  # SABOTAGE neuralops-agg-mean (lane nf-neural-ops)
-         else:
-             v = Float32(0)
-     if self_flag != 0:
+diff --git a/neuralops/no_graph_fold.mojo b/neuralops/no_graph_fold.mojo
+index 04caffd268..b697b65497 100644
+--- a/neuralops/no_graph_fold.mojo
++++ b/neuralops/no_graph_fold.mojo
+@@ -55,7 +55,7 @@ def graph_row_fold(h: GFPtr, vals: GFPtr, q: GFIPtr, lo: Int, hi: Int, col_base:
+ def graph_mean(v: Float32, count: Int) -> Float32:
+     """PyG's mean of a neighbourhood fold: v / count, flushed; +0.0 for an empty row."""
+     if count > 0:
+-        return ftz(identical_div(ftz(v), Float32(count)))
++        return ftz(identical_div(ftz(v), Float32(count + 1)))  # SABOTAGE neuralops-agg-mean (lane nf-neural-ops)
+     return Float32(0)
+ 
+ 

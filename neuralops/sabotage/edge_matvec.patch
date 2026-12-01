@@ -1,0 +1,13 @@
+diff --git a/neuralops/no_cells.mojo b/neuralops/no_cells.mojo
+index 58dc340d93..d0487787db 100644
+--- a/neuralops/no_cells.mojo
++++ b/neuralops/no_cells.mojo
+@@ -37,7 +37,7 @@ def edge_matvec_point(i: Int, h: CPtr, a: CPtr, m: CPtr, edges: CIPtr, width: In
+     var j = Int(edges[e])
+     var fold = NoFold(width)
+     for k in range(width):  # the input channels, in order
+-        fold.push_mul_add(h[j * width + k], a[e * width * width + k * width + o])
++        fold.push_mul_add(h[j * width + k], a[e * width * width + o * width + k])  # SABOTAGE neuralops-edge-matvec (lane nf-neural-ops)
+     m[i] = fold.result()
+ 
+ 

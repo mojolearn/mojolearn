@@ -51,8 +51,10 @@ python3 tools/host_routes_table.py --write        # after the EXPANSION_LANES ed
   on macOS, `bindings/build_x_neuralops.sh`).
 - `bindings/development_groups.json`: `groups/identical/x_neuralops: ["_mojolearn_x_neuralops"]`,
   `groups/host/x_neuralops: ["_mojolearn_x_neuralops_host"]`.
-- Group: its own (`_mojolearn_native_neuralops`, `_mojolearn_native_x_neuralops_host`). It compiles the sources it
-  calls from three other families, unchanged: `x_fft/fft_body.mojo`, `x_fft/fft_plan.mojo`, `x_fft/fft_tables.mojo`,
+- Group: its own (`_mojolearn_native_neuralops`, `_mojolearn_native_x_neuralops_host`). It compiles the GEMM
+  contract's fold helpers (`gemm/contract.mojo`, `gemm/checks/gemm_oracle.mojo`, `gemm/host/gemm_oracle.mojo`,
+  `mamba/host/gen/gemm_identical_parts.mojo`, `checks/rtf_seam.mojo`) and the sources it calls from three other
+  families, unchanged: `x_fft/fft_body.mojo`, `x_fft/fft_plan.mojo`, `x_fft/fft_tables.mojo`,
   `x_fft/host/fft_host.mojo` (and on the GPU binding `x_fft/device/fft_device.mojo`); `pde/pde_body.mojo` (the
   real <-> complex moves); `chem/graph.mojo` (`elem_slot`, the bond type numbers) and through it
   `x_neighbors/fp_cells.mojo`. See section 7 for the state.
@@ -66,19 +68,27 @@ python3 tools/host_routes_table.py --write        # after the EXPANSION_LANES ed
 - `tools/identity_lanes/coverage_sabotage.tsv`, append (TAB separated: arm, patch, bindings, side, lanes, why):
 
 ```
-coverage-neuralops-fold-tree	neuralops/sabotage/fold_tree.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-graph,fn-neuralops-gat,fn-neuralops-mpnn,fn-neuralops-operators	neuralops/no_fold.mojo NoFold._close subtracts the upper partial in the binary-counter tree (every reduction over more than 16 terms, one body on both columns) (lane nf-neural-ops, 2026-12-01)
-coverage-neuralops-linear-bias	neuralops/sabotage/linear_bias.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-graph,fn-neuralops-mpnn,fn-neuralops-operators	neuralops/no_body.mojo no_linear_point subtracts the column bias (SAGE, GIN, the network, DeepONet) (lane nf-neural-ops, 2026-12-01)
-coverage-neuralops-agg-coef	neuralops/sabotage/agg_coef.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-graph,fn-neuralops-gat	neuralops/no_body.mojo no_agg_point negates the coefficient term (GCN's normalised weights, GAT's attention) (lane nf-neural-ops, 2026-12-01)
-coverage-neuralops-agg-mean	neuralops/sabotage/agg_mean.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-graph	neuralops/no_body.mojo no_agg_point's mean divides by count + 1 (SAGE) (lane nf-neural-ops, 2026-12-01)
-coverage-neuralops-gcn-deg	neuralops/sabotage/gcn_deg.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-graph	neuralops/no_body.mojo no_gcn_deg_point takes 1 / deg for 1 / sqrt(deg) (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-fold-leaf	neuralops/sabotage/fold_leaf.patch	build_x_neuralops,build_x_neuralops_host,build_x_cnn,build_x_cnn_host	cpu+gpu	fn-neuralops-graph,fn-neuralops-gat,fn-neuralops-mpnn,fn-neuralops-operators,x-cnn-gcn,x-cnn-sage	neuralops/no_fold.mojo NoFold.push subtracts the term (every sum fold: graph rows, column sums, softmax; shared with x_cnn spmm_at / gcn_deg_at) (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-linear-bias	neuralops/sabotage/linear_bias.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-graph,fn-neuralops-mpnn,fn-neuralops-operators	neuralops/no_body.mojo no_linear_point subtracts the column bias (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-agg-coef	neuralops/sabotage/agg_coef.patch	build_x_neuralops,build_x_neuralops_host,build_x_cnn,build_x_cnn_host	cpu+gpu	fn-neuralops-graph,fn-neuralops-gat,fn-neuralops-mpnn,x-cnn-gcn	neuralops/no_graph_fold.mojo graph_row_fold negates the coefficient term (GCN, GAT, Set2Set; x_cnn spmm_at mode 0) (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-agg-mean	neuralops/sabotage/agg_mean.patch	build_x_neuralops,build_x_neuralops_host,build_x_cnn,build_x_cnn_host	cpu+gpu	fn-neuralops-graph,fn-neuralops-mpnn,x-cnn-sage	neuralops/no_graph_fold.mojo graph_mean divides by count + 1 (SAGE, the network's mean aggregation; x_cnn spmm_at modes 1 and 3) (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-gcn-deg	neuralops/sabotage/gcn_deg.patch	build_x_neuralops,build_x_neuralops_host,build_x_cnn,build_x_cnn_host	cpu+gpu	fn-neuralops-graph,x-cnn-gcn	neuralops/no_graph_fold.mojo gcn_dis takes rsqrt(2 deg) (x_cnn gcn_deg_at too) (lane nf-neural-ops, 2026-12-01)
 coverage-neuralops-softmax	neuralops/sabotage/edge_softmax.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-gat	neuralops/no_body.mojo no_edge_softmax_point divides by z + 1 (lane nf-neural-ops, 2026-12-01)
 coverage-neuralops-softmax-back	neuralops/sabotage/softmax_back.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-gat	neuralops/no_body.mojo no_edge_softmax_back_point adds the row term (lane nf-neural-ops, 2026-12-01)
-coverage-neuralops-edge-msg	neuralops/sabotage/edge_msg.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-mpnn	neuralops/no_body.mojo no_edge_msg_point subtracts the edge projection (lane nf-neural-ops, 2026-12-01)
-coverage-neuralops-tanh-back	neuralops/sabotage/tanh_back.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-operators	neuralops/no_body.mojo no_act_back takes 1 + y^2 for tanh (DeepONet tanh part) (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-tanh-back	neuralops/sabotage/tanh_back.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-operators	neuralops/no_body.mojo no_act_back takes 1 + y^2 for tanh (lane nf-neural-ops, 2026-12-01)
 coverage-neuralops-atom-feature	neuralops/sabotage/atom_feature.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-mpnn	chem/neuralops_features.mojo no_atom_feature_point adds one to the hydrogen count (lane nf-neural-ops, 2026-12-01)
 coverage-neuralops-spec-mul	neuralops/sabotage/spec_mul.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-operators	pde/neuralops_spectral.mojo no_spec_mul_point does not conjugate the mirrored modes (lane nf-neural-ops, 2026-12-01)
 coverage-neuralops-spec-grad	neuralops/sabotage/spec_grad.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-operators	pde/neuralops_spectral.mojo no_spec_grad_point scales mode 0 by 2 / N (lane nf-neural-ops, 2026-12-01)
-coverage-neuralops-gpu	neuralops/sabotage/device_coef.patch	build_x_neuralops	gpu	fn-neuralops-graph,fn-neuralops-gat,fn-neuralops-operators	neuralops/device/no_device.mojo no_step_kernel negates every step's first coefficient (GIN's 1 + eps, GAT's slope, the spectral mode-0 scale); the host column is untouched (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-spec2-mul	neuralops/sabotage/spec2_mul.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-operators	pde/neuralops_spectral.mojo no_spec2_mul_point does not conjugate the mirrored modes (2-D) (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-graph-order	neuralops/sabotage/graph_order.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-graph,fn-neuralops-gat,fn-neuralops-mpnn	neuralops/no_graph_build.mojo g_less orders a row's neighbours descending (the device-built views) (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-graph-loop-weight	neuralops/sabotage/graph_loop_weight.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-graph	neuralops/no_graph_build.mojo g_weight_point gives an existing loop the fill weight (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-edge-matvec	neuralops/sabotage/edge_matvec.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-mpnn	neuralops/no_cells.mojo edge_matvec_point reads the edge matrix transposed (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-gru	neuralops/sabotage/gru_gate.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-mpnn	neuralops/no_cells.mojo gru_gate_point swaps z and 1 - z (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-gru-back	neuralops/sabotage/gru_back.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-mpnn	neuralops/no_cells.mojo gru_gate_back_point negates the z gate's gradient (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-lstm	neuralops/sabotage/lstm_gate.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-mpnn	neuralops/no_cells.mojo lstm_gate_point subtracts i g (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-lstm-back	neuralops/sabotage/lstm_back.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-mpnn	neuralops/no_cells.mojo lstm_gate_back_point drops the g gate's 1 - g^2 (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-set2set	neuralops/sabotage/mol_softmax.patch	build_x_neuralops,build_x_neuralops_host	cpu+gpu	fn-neuralops-mpnn	neuralops/no_cells.mojo mol_softmax_point divides by z + 1 (lane nf-neural-ops, 2026-12-01)
+coverage-neuralops-gpu	neuralops/sabotage/device_coef.patch	build_x_neuralops	gpu	fn-neuralops-graph,fn-neuralops-gat,fn-neuralops-operators	neuralops/device/no_device.mojo no_step_kernel negates every step's first coefficient; the host column is untouched (lane nf-neural-ops, 2026-12-01)
 coverage-neuralops-cpu	neuralops/sabotage/host_cpu.patch	build_x_neuralops_host	cpu	fn-neuralops-graph,fn-neuralops-gat,fn-neuralops-mpnn,fn-neuralops-operators	neuralops/host/no_host.mojo no_run_host negates the first output word of every program; the device is untouched (lane nf-neural-ops, 2026-12-01)
 ```
 
@@ -97,6 +107,8 @@ mojolearn.neuralops.mpnn.call	fn-neuralops-mpnn	called by the lane (lane nf-neur
 mojolearn.neuralops.mpnn_backward.call	fn-neuralops-mpnn	called by the lane (lane nf-neural-ops, 2026-12-01)
 mojolearn.neuralops.spectral_conv1d.call	fn-neuralops-operators	called by the lane (lane nf-neural-ops, 2026-12-01)
 mojolearn.neuralops.spectral_conv1d_backward.call	fn-neuralops-operators	called by the lane (lane nf-neural-ops, 2026-12-01)
+mojolearn.neuralops.spectral_conv2d.call	fn-neuralops-operators	called by the lane (lane nf-neural-ops, 2026-12-01)
+mojolearn.neuralops.spectral_conv2d_backward.call	fn-neuralops-operators	called by the lane (lane nf-neural-ops, 2026-12-01)
 mojolearn.neuralops.deeponet.call	fn-neuralops-operators	called by the lane (lane nf-neural-ops, 2026-12-01)
 mojolearn.neuralops.deeponet_backward.call	fn-neuralops-operators	called by the lane (lane nf-neural-ops, 2026-12-01)
 ```
@@ -126,6 +138,23 @@ mojolearn.neuralops.deeponet_backward.call	fn-neuralops-operators	called by the 
   `| graph learning and neural operators | GCN, GraphSAGE, GAT and GIN layers (forward and backward) over an edge list, a molecular message-passing network over SMILES graphs, the Fourier neural operator's spectral convolution and DeepONet |`
 - Family notes: `docs/families/neuralops.md`.
 
+## 5b. Round 2 (2026-12-01): x_cnn shares the graph bodies
+
+- `x_cnn/ops.mojo` (EDITED on this branch, shared file): `spmm_at`, `gcn_deg_at`, `gcn_norm_at` call
+  `neuralops/no_graph_fold.mojo` (`graph_row_fold`, `graph_mean`, `gcn_dis`, `gcn_norm_value`) and
+  `neuralops/no_fold.mojo` (`NoFold`); their own loops are deleted. Every x_cnn binding that compiles x_cnn/ops.mojo
+  now compiles `neuralops/no_fold.mojo`, `neuralops/no_graph_fold.mojo`, `mamba/host/gen/gemm_identical_parts.mojo`,
+  `gemm/checks/gemm_oracle.mojo` and `checks/rtf_seam.mojo` (the last three are already in the x_cnn images
+  through x_cnn/device.mojo and the GEMM): add the two neuralops files to the x_cnn host family's `host_modules`
+  in `python/mojolearn/_surface_cnn.py` (`"neuralops/no_fold.mojo", "neuralops/no_graph_fold.mojo"`), and to the
+  release family closure the build tools derive (`python3 tools/release_families.py derive --write`).
+- Bits: x_cnn's GCNConv / SAGEConv words move only on a graph row of more than 128 slots (none in the fixtures).
+  Revisions bumped all the same (the arithmetic's home moved) in `tools/identity_break.py`:
+  `LANE_REVISIONS`: `"x-cnn-gcn": "nf-neural-ops-shared-graph-body-1"`, `"x-cnn-sage": "nf-neural-ops-shared-graph-body-1"`,
+  `"x-cnn-gnn-options": "nf-neural-ops-shared-graph-body-1"`, `"x-cnn-gnn-disabled-options": "nf-neural-ops-shared-graph-body-1"`;
+  `NON_SIZE_REVISIONS` for each: `"2026-12-01 (lane nf-neural-ops): spmm, degree and norm bodies shared with mojolearn.neuralops; the contract's fold past 128 slots; fixture sizes unchanged"`.
+- The fn-neuralops lanes have no record yet: no revision.
+
 ## 6. Depends on
 
 - No other nf lane. It calls, unchanged: the FFT family's passes (`x_fft/host/fft_host.mojo` `fft_host_pass`,
@@ -133,12 +162,10 @@ mojolearn.neuralops.deeponet_backward.call	fn-neuralops-operators	called by the 
   (`pde/pde_body.mojo` `pde_real_to_complex_point`, `pde_complex_real_point`), the chem family's element table
   (`chem/graph.mojo` `elem_slot`, `BOND_*`). `mojolearn.neuralops.mpnn` reads the record
   `mojolearn.chem.read_smiles` returns (the chem door is not called).
-- Existing classes NOT replaced: `mojolearn.GCNConv` and `mojolearn.SAGEConv` (x_cnn, stateful layer objects over
-  x_cnn's resident handles) stay. The two compute the same layer by different bodies (x_cnn: `spmm_at` with a
-  sequential row fold and the pinned GEMM; neuralops: `no_agg_point` / `no_linear_point` with the `NoFold` tree), so
-  their bits differ. One body per operation asks for one of them to go: the measured-winner rule (AGENTS.md part 2)
-  forbids deleting x_cnn's on reasoning, so the owed step is an A/B of the two on the L40S (GCN and SAGE forward and
-  backward at a few graph sizes), then the loser's code moves onto the winner's body. OWED, not done.
+- `mojolearn.GCNConv` and `mojolearn.SAGEConv` (x_cnn) stay as classes; since round 2 they and these functions run
+  ONE body (section 5b, docs/families/neuralops.md "One body"). Still two bodies, owed: ops.Session `nn_conv` /
+  `dmpnn` (autograd/gnn_edge.mojo) against this family's edge network, the neural family's GRU / LSTM against
+  `neuralops/no_cells.mojo`.
 
 ## 7. State compiled into a second binary
 

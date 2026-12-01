@@ -1,13 +1,13 @@
-diff --git a/neuralops/no_body.mojo b/neuralops/no_body.mojo
-index 1ab2915bb7..01bc4da6fd 100644
---- a/neuralops/no_body.mojo
-+++ b/neuralops/no_body.mojo
-@@ -311,7 +311,7 @@ def no_gcn_deg_point(i: Int, w: NoPtr, dis: NoPtr, q: NoIPtr, rows: Int, nnz: In
-         fold.push(w[Int(q[eid_base + s])])
-     var deg = fold.result()
-     if deg > Float32(0):
--        dis[i] = identical_div(Float32(1), identical_sqrt(deg))
-+        dis[i] = identical_div(Float32(1), deg)  # SABOTAGE neuralops-gcn-deg (lane nf-neural-ops)
-     else:
-         dis[i] = Float32(0)
+diff --git a/neuralops/no_graph_fold.mojo b/neuralops/no_graph_fold.mojo
+index 04caffd268..7ed5fcadfe 100644
+--- a/neuralops/no_graph_fold.mojo
++++ b/neuralops/no_graph_fold.mojo
+@@ -62,7 +62,7 @@ def graph_mean(v: Float32, count: Int) -> Float32:
+ @always_inline
+ def gcn_dis(deg: Float32) -> Float32:
+     """PyG gcn_norm's deg^-1/2: the portable reciprocal square root when deg > 0, else +0.0 (the masked inf)."""
+-    return ftz(identical_rsqrt(deg)) if deg > Float32(0) else Float32(0)
++    return ftz(identical_rsqrt(deg + deg)) if deg > Float32(0) else Float32(0)  # SABOTAGE neuralops-gcn-deg (lane nf-neural-ops)
  
+ 
+ @always_inline

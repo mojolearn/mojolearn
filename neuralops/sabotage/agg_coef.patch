@@ -1,13 +1,13 @@
-diff --git a/neuralops/no_body.mojo b/neuralops/no_body.mojo
-index 1ab2915bb7..9ae7e8bf56 100644
---- a/neuralops/no_body.mojo
-+++ b/neuralops/no_body.mojo
-@@ -270,7 +270,7 @@ def no_agg_point(i: Int, h: NoPtr, vals: NoPtr, y: NoPtr, self_in: NoPtr, q: NoI
-         if mode == NO_AGG_EDGE:
-             term = h[e * f_count + f]
-         elif mode == NO_AGG_COEF:
--            term = ftz(identical_mul(vals[e * heads + head], h[c * f_count + f]))
-+            term = -ftz(identical_mul(vals[e * heads + head], h[c * f_count + f]))  # SABOTAGE neuralops-agg-coef (lane nf-neural-ops)
-         else:
-             term = h[c * f_count + f]
-         fold.push(term)
+diff --git a/neuralops/no_graph_fold.mojo b/neuralops/no_graph_fold.mojo
+index 04caffd268..719fadfe39 100644
+--- a/neuralops/no_graph_fold.mojo
++++ b/neuralops/no_graph_fold.mojo
+@@ -44,7 +44,7 @@ def graph_row_fold(h: GFPtr, vals: GFPtr, q: GFIPtr, lo: Int, hi: Int, col_base:
+             if eid_base >= 0:
+                 vi = Int(q[eid_base + s]) * heads + head
+             if mode == GF_COEF:
+-                v = ftz(identical_mul(ftz(vals[vi]), v))
++                v = -ftz(identical_mul(ftz(vals[vi]), v))  # SABOTAGE neuralops-agg-coef (lane nf-neural-ops)
+             else:
+                 v = ftz(identical_div(v, ftz(vals[vi])))
+         fold.push(v)
