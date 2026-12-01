@@ -1,0 +1,130 @@
+# Registration of the signal family (lane nf-signal, 2026-12-01): edits the integrator makes to shared files
+
+The lane edited no existing file. Everything below mirrors the `fft` family's entries line for line (`git grep -n
+'_mojolearn_x_fft\|"fn-fft-\|_surface_fft\|_expansion_fft'` finds each place); insert each signal entry right after
+the fft one. Family name `signal`, host family `x_signal`, bindings `_mojolearn_x_signal` (GPU) and
+`_mojolearn_x_signal_host` (CPU).
+
+## Files this lane created whose names a shared convention fixes
+
+These are new files (no existing file changed), outside the brief's name list because a tool fixes their names:
+`bindings/_mojolearn_x_signal.mojo`, `bindings/_mojolearn_x_signal_host.mojo` (bindings/build_host_family.sh reads
+`bindings/_mojolearn_<family>_host.mojo`), `bindings/build_x_signal.sh`, `bindings/build_x_signal_host.sh`,
+`bindings/entry/entry__mojolearn_x_signal.mojo`, `bindings/entry/entry__mojolearn_x_signal_host.mojo` (the text
+`tools/merged_bindings.py entries` writes; regenerate to confirm), `python/mojolearn/_surface_signal.py`,
+`python/mojolearn/_expansion_signal.py` (host_surface's `_surface_<lane>` / `_expansion_<lane>` convention). The door
+is `bindings/signal_door.mojo`.
+
+## Moves
+
+    git mv signal/checks/signal_check.mojo checks/native_tests/signal_check.mojo
+
+(tools/ops/native_testsuite.sh finds a check by `checks/native_tests/<name>.mojo` and its second line
+`# native-check: cpu gpu`; the suite it imports stays at signal/checks/signal_suite.mojo.)
+
+## Build and group registries
+
+- `bindings/development_groups.json`: in the GPU groups beside `"x_fft": ["_mojolearn_x_fft"]` add
+  `"x_signal": ["_mojolearn_x_signal"]`; in the host groups beside `"x_fft": ["_mojolearn_x_fft_host"]` add
+  `"x_signal": ["_mojolearn_x_signal_host"]`.
+- `bindings/merged_groups.json`: in both GPU directory sets that hold `"_mojolearn_native_fft": ["_mojolearn_x_fft"]`
+  add `"_mojolearn_native_signal": ["_mojolearn_x_signal"]`; in the host set beside `"_mojolearn_native_x_fft_host"`
+  add `"_mojolearn_native_x_signal_host": ["_mojolearn_x_signal_host"]`; in the list after `"_mojolearn_x_fft"`
+  (the darwin_metal1 list: bindings/build_x_signal.sh passes `--target-accelerator metal:1` on macOS) add
+  `"_mojolearn_x_signal"`.
+- `bindings/release_families.json`: family `"signal": ["_mojolearn_x_signal", "_mojolearn_x_signal_host"]`; python
+  rules `["signal.py", "signal"]`, `["_surface_signal.py", "signal"]`, `["_expansion_signal.py", "signal"]`; then
+  `python3 tools/release_families.py derive --write` (the lanes are DECLARED in `bindings/lane_tests/signal.json`,
+  which this lane created: each fn-signal-* lane tests `signal` only).
+- Packaging and smoke lists, build peak rows, GitHub build rows, the Linux qualification list: wherever
+  `_mojolearn_x_fft` / `build_x_fft` is listed, list `_mojolearn_x_signal` / `build_x_signal` (and the `_host` pair).
+
+## Python registries
+
+- `python/mojolearn/_host_routes.py`: `'_mojolearn_x_signal'` after `'_mojolearn_x_fft'` in both tuples;
+  `'_mojolearn_x_signal': '_mojolearn_x_signal_host'` after the fft pair in both dicts.
+- `python/mojolearn/host_surface.py`: `EXPANSION_LANES` gains `# lane nf-signal (2026-12-01): mojolearn.signal,
+  _surface_signal.py` / `"signal"`.
+- `python/mojolearn/__init__.py`: the lazy name `"signal": None,` beside `"fft": None,` (comment: lane nf-signal,
+  2026-12-01, scipy.signal's filters, designs and resampling, loaded on first touch) and `"signal",` in the list
+  beside `"fft",` (line ~515).
+- `python/mojolearn/_families.py`: `"signal",` beside `"fft",` (loaded by `load_all()`).
+- `python/mojolearn/tests/test_tier_coexistence.py`: nothing (the signal bindings register no type of their own; the
+  admitted buffer pin is the shared one).
+
+## Verify registries
+
+- Lanes (fragment `tools/identity_lanes/signal.py`, loaded after `functions.py` by id order): `fn-signal-lfilter`,
+  `fn-signal-sos`, `fn-signal-filtfilt`, `fn-signal-resample`, `fn-signal-design`, `fn-signal-spectral`. New lanes: no `LANE_REVISIONS`
+  entry (as the fn-fft lanes); floors derived (`tools/fixture_floors.py --list`). RECORD OWED at the release.
+- `tools/identity_lanes/coverage_endpoints_declared.tsv` (TAB separated):
+
+      mojolearn.signal.lfilter.call	fn-signal-lfilter	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.sosfilt.call	fn-signal-sos	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.filtfilt.call	fn-signal-filtfilt	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.sosfiltfilt.call	fn-signal-filtfilt	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.upfirdn.call	fn-signal-resample	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.resample_poly.call	fn-signal-resample	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.get_window.call	fn-signal-design	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.firwin.call	fn-signal-design	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.butter.call	fn-signal-design	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.cheby1.call	fn-signal-design	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.cheby2.call	fn-signal-design	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.lfilter_zi.call	fn-signal-design	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.sosfilt_zi.call	fn-signal-design	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.welch.call	fn-signal-spectral	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.periodogram.call	fn-signal-spectral	called by the lane (nf-signal, 2026-12-01)
+
+- `tools/identity_lanes/coverage_sabotage.tsv` (TAB separated: arm, patch, bindings, side, lanes, why):
+
+      coverage-signal-df2t	signal/sabotage/df2t_feedback.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-lfilter,fn-signal-sos,fn-signal-filtfilt	signal/sig_body.mojo df2t_step (lfilter's DF2T form, sosfilt, filtfilt on both columns) adds the feedback a_k y instead of subtracting it (lane nf-signal)
+      coverage-signal-fir	signal/sabotage/fir_chain_sign.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-lfilter	signal/sig_body.mojo fir_chain (lfilter's FIR form and its final states, both columns) subtracts the nested sum (lane nf-signal)
+      coverage-signal-upfirdn	signal/sabotage/upfirdn_offset.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-resample	signal/sig_body.mojo upfirdn_point (upfirdn and resample_poly, both columns) reads every output one input step late (lane nf-signal)
+      coverage-signal-ext-odd	signal/sabotage/ext_odd.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-filtfilt	signal/sig_body.mojo ext_value (filtfilt / sosfiltfilt odd extension, both columns) drops the 2 x0 of the reflection (lane nf-signal)
+      coverage-signal-bilinear	signal/sabotage/bilinear_gain.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-design	signal/design.mojo _bilinear (every digital butter / cheby1 / cheby2 design, both bindings' door) inverts the gain (lane nf-signal)
+      coverage-signal-window	signal/sabotage/cos_sum_sign.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-design	signal/windows.mojo _cos_sum (hann, hamming, blackman, nuttall, blackmanharris, flattop, general_hamming; both bindings' door) adds the odd terms (lane nf-signal)
+      coverage-signal-fir-gpu	signal/sabotage/fir_taps_gpu.patch	build_x_signal	gpu	fn-signal-lfilter	signal/device/sig_device.mojo sig_run_device launches the FIR kernel with one tap fewer, the GPU binding only (lane nf-signal)
+      coverage-signal-welch	signal/sabotage/welch_dc_double.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-spectral	signal/sig_body.mojo welch_power_point (welch and periodogram, both columns) doubles the one-sided spectrum's 0 Hz word too (lane nf-signal)
+      coverage-signal-iir-cpu	signal/sabotage/iir_lines_cpu.patch	build_x_signal_host	cpu	fn-signal-lfilter	signal/host/sig_host.mojo line_task runs lfilter's DF2T form without its initial states, the host binding only (lane nf-signal)
+
+  Each patch applies to the lane head (`git apply --check`, static).
+- The host gate's arm is the family manifest's `sabotage_define` `MOJOLEARN_HOST_SABOTAGE`
+  (signal/host/sig_host.mojo `X_SIGNAL_HOST_SABOTAGE`: the first output word negated).
+
+## Docs and tables
+
+- `SUPPORT_MATRIX.md`, after the x_fft row:
+  `| x_signal | `_mojolearn_x_signal_host.so` | `_mojolearn_x_signal` | fn-signal-lfilter, fn-signal-sos, fn-signal-filtfilt, fn-signal-resample, fn-signal-design, fn-signal-spectral | no | tools/identity_break.py (cpu-identity-gate.yml) | yes |`
+- docs-site: a page for `mojolearn.signal` from the module's docstrings (the 15 names of `signal.__all__`); nothing
+  to add to `docs-site/api_exclude.txt` (no name is unfinished).
+- README family table: `| Signal processing | mojolearn.signal | lfilter, sosfilt, filtfilt, sosfiltfilt, upfirdn,
+  resample_poly, firwin, butter, cheby1, cheby2, get_window, welch, periodogram | scipy.signal |`.
+
+## Depends on other nf lanes
+
+None. Reuses the FFT family (imported, not copied): the twiddle rule (`x_fft/fft_plan.mojo fft_cos_sin64`) for
+window and design angles, and the real FFT pass (`x_fft/host/fft_host.mojo fft_host_pass`,
+`x_fft/device/fft_device.mojo fft_device_pass`) for welch / periodogram. So a change to x_fft/ changes the signal
+family's binaries too: `tools/release_reuse.py` sees it through the source closure; nothing to declare.
+
+## The FFT modules compiled into a second binary (AGENTS.md Care: its state, and why two copies are safe)
+
+`_mojolearn_x_signal(_host)` compiles x_fft/host/fft_host.mojo and x_fft/device/fft_device.mojo. Their state:
+the host table store (`SharedSlot` "MojolearnXFftHostTables..."), the device table store ("MojolearnXFftDeviceTables
+IdenticalV1" / "...FastV1"), the spherical lease store and the FFT context slot. A `SharedSlot` is one value per
+process per NAME with a layout word checked on every access, so both binaries use ONE store of the same struct
+(a binary of another source stops the process with "mixed binary versions" instead of reading it). Its entries are
+pure functions of (kind, length, direction): whichever binary made one, the words are the same. Device entries are
+keyed by `ctx_cache_key` (the context's handle, not the device id), and the signal binding passes its OWN context
+(slot "MojolearnXSignalContext..."), so an FFT-binding entry is a miss for it and is replaced, never used on
+another context's stream. The spherical store and the FFT context slot are never touched by the signal calls.
+
+## What to build and run (the orchestrator; the lane ran nothing)
+
+1. Laptop `-O0` check: `bindings/build_x_signal_host.sh` and the GPU binding's host side, plus the native check
+   `checks/native_tests/signal_check.mojo` (after the move) on the CPU column.
+2. GitHub build: `build_x_signal` (sm_80, sm_89, gfx942, metal:1 on the laptop) and `build_x_signal_host`.
+3. Tests: `pytest python/mojolearn/tests/test_signal_filters.py`; native check `signal_check` on both columns
+   (the GPU column compares every filter's device words with the host column's).
+4. GPU smoke: the six fn-signal-* lanes once on the GPU.
+5. Release only: record the six lanes; the nine sabotage arms.

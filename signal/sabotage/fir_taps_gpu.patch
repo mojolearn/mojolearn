@@ -1,0 +1,13 @@
+diff --git a/signal/device/sig_device.mojo b/signal/device/sig_device.mojo
+index 2ecd06ab00..7194376bf9 100644
+--- a/signal/device/sig_device.mojo
++++ b/signal/device/sig_device.mojo
+@@ -228,7 +228,7 @@ def sig_run_device(p: SigProgram) raises:
+     if p.op == SIG_OP_FIR:
+         var total = lines * p.n
+         ctx.enqueue_function[sig_fir_kernel](
+-            x.unsafe_ptr(), y.unsafe_ptr(), b.unsafe_ptr(), zi.unsafe_ptr(), Int32(total), Int32(p.nc), has_zi,
++            x.unsafe_ptr(), y.unsafe_ptr(), b.unsafe_ptr(), zi.unsafe_ptr(), Int32(total), Int32(p.nc - 1), has_zi,  # SABOTAGE signal-fir-gpu (lane nf-signal): the device FIR drops its last tap, the GPU binding only
+             Int32(p.n), Int32(p.inner),
+             grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+         )

@@ -1,0 +1,13 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+index 38073c958a..9446424b6c 100644
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -109,7 +109,7 @@ def df2t_step(b: SigPtr, boff: Int, a: SigPtr, aoff: Int, nc: Int, st: SigPtr, s
+     var yv = ftz(sig_mul(b.unsafe_load(boff), xv) + st.unsafe_load(soff))
+     for k in range(big_l - 1):  # the states, ascending (each reads its successor's previous value)
+         var t = ftz(sig_mul(b.unsafe_load(boff + k + 1), xv) + st.unsafe_load(soff + k + 1))
+-        st.unsafe_store(soff + k, ftz(t - sig_mul(a.unsafe_load(aoff + k + 1), yv)))
++        st.unsafe_store(soff + k, ftz(t + sig_mul(a.unsafe_load(aoff + k + 1), yv)))  # SABOTAGE signal-df2t (lane nf-signal): the feedback added, not subtracted, both columns
+     st.unsafe_store(soff + big_l - 1, ftz(sig_mul(b.unsafe_load(boff + big_l), xv)
+                                            - sig_mul(a.unsafe_load(aoff + big_l), yv)))
+     return yv

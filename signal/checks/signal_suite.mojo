@@ -1,0 +1,586 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The signal family's native checks (lane nf-signal, 2026-12-01), against closed forms and invariants derived here;
+no oracle library. Each `check_*` raises on the first failure; `run_checks()` runs them all. The TestSuite wrapper is
+signal/checks/signal_check.mojo (one test per check), which the integrator places beside the other native checks.
+
+On the GPU build every filter also runs through the device column and its words must equal the host column's.
+
+    sinpi64 / cospi64: exact at the quarter points, within 2e-16 of the float64 sine elsewhere
+    I0: I0(0) = 1, I0(1), I0(5) to 1e-15 relative
+    windows: hann, bartlett, triang closed forms; every family symmetric; periodic = symmetric of M + 1 cropped
+    firwin: unit DC gain (sum h = 1), symmetric taps; a highpass has zero DC gain
+    butter: N = 1, Wn = 0.5 is b = [0.5, 0.5], a = [1, 0]; |H(pi Wn)|^2 = 1/2 for N = 2..7 (low, high, both band
+        edges); unit DC gain; the sos form's response equals the ba form's
+    cheby1: |H(pi Wn)|^2 = 1 / (1 + eps^2); cheby2: |H(pi Wn)|^2 = 10^(-rs / 10)
+    lfilter: the impulse response of 1 / (1 - z^-1 / 2) is 2^-k exactly; the FIR form within float32 rounding of a
+        float64 convolution; filtering in two chunks (zf -> zi) equals filtering the whole, BIT FOR BIT (FIR, DF2T,
+        sos); one sos section equals lfilter with its b, a bit for bit; lfilter_zi gives the steady state of a step
+    filtfilt / sosfiltfilt: a constant through a unit-DC-gain lowpass stays that constant
+    upfirdn: zero insertion (up 2, h = [1]), sample-and-hold (h = [1, 1]), decimation (down 2) exactly; scipy's
+        output lengths
+    resample_poly's FIR: a constant resampled 3/2 stays that constant in the interior
+    welch / periodogram: a cosine on bin 8 of 64 has the periodogram A^2 N / 2 there and ~0 elsewhere; a constant
+        (detrend constant) and a ramp (detrend linear) have a zero spectrum; the two-sided spectrum of a real signal
+        is the one-sided one undoubled, mirrored
+    stft / istft: istft(stft(x)) returns x (hann, 50 % overlap, zero boundary, padded) to float32 rounding;
+        csd(x, x) is welch(x) BIT FOR BIT with a zero imaginary part; the spectrogram of a constant (detrend
+        constant) is zero
+"""
+from std.math import cos, sin, pow
+from std.memory import bitcast
+from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words, assert_close
+from signal.sig_math import sinpi64, cospi64, bessel_i0_64, PI64
+from signal.windows import (
+    WinSpec, window_values, WIN_HANN, WIN_BARTLETT, WIN_TRIANG, WIN_BOXCAR, WIN_HAMMING, WIN_BLACKMAN, WIN_NUTTALL,
+    WIN_BLACKMANHARRIS, WIN_FLATTOP, WIN_PARZEN, WIN_BOHMAN, WIN_BARTHANN, WIN_COSINE, WIN_KAISER, WIN_GAUSSIAN,
+    WIN_GENERAL_GAUSSIAN, WIN_TUKEY, WIN_LANCZOS, WIN_EXPONENTIAL,
+)
+from signal.design import (
+    Zpk, firwin_design, iir_design, zpk2tf_b, zpk2tf_a, zpk2sos, lfilter_zi_design, sosfilt_zi_design, FT_BUTTER,
+    FT_CHEBY1, FT_CHEBY2, BT_LOWPASS, BT_HIGHPASS, BT_BANDPASS, BT_BANDSTOP,
+)
+from signal.sig_plan import (
+    sig_program_read, SIG_WORDS, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT,
+    SIG_OP_UPFIRDN, SIG_OP_WELCH, SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_STFT_COMPLEX, SIG_STFT_PSD,
+)
+from signal.sig_body import PAD_ODD, PAD_ZEROS, PAD_NONE, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR
+from signal.host.sig_host import sig_run_host
+from signal.device.sig_device import sig_run_device
+
+
+def _close64(got: Float64, want: Float64, tol: Float64, what: String) raises:
+    require(abs(got - want) <= tol, what + ": got " + String(got) + ", want " + String(want))
+
+
+def _spec(code: Int) -> WinSpec:
+    return WinSpec(code, Float64(0), Float64(0), 0, False)
+
+
+# ---------------------------------------------------------------- RUN through the columns
+
+
+struct _Call(Movable):
+    """One filter program: its words and the buffers they name (kept alive for the run)."""
+
+    var words: List[Int64]
+    var x: List[Float32]
+    var b: List[Float32]
+    var a: List[Float32]
+    var c: List[Float32]
+    var zi: List[Float32]
+
+    def __init__(out self, op: Int, var x: List[Float32], var b: List[Float32], var a: List[Float32], lines: Int,
+                 n: Int, n_out: Int, nc: Int):
+        self.x = x^
+        self.b = b^
+        self.a = a^
+        self.c = List[Float32]()
+        self.zi = List[Float32]()
+        self.words = List[Int64](length=SIG_WORDS, fill=Int64(0))
+        self.words[0] = Int64(op)
+        self.words[1] = Int64(Int(self.x.unsafe_ptr()))
+        self.words[3] = Int64(Int(self.b.unsafe_ptr()))
+        self.words[4] = Int64(Int(self.a.unsafe_ptr())) if len(self.a) > 0 else Int64(0)
+        self.words[7] = Int64(lines)
+        self.words[8] = Int64(1)
+        self.words[9] = Int64(n)
+        self.words[10] = Int64(n_out)
+        self.words[11] = Int64(nc)
+
+    def set_c(mut self, var c: List[Float32]):
+        self.c = c^
+        self.words[16] = Int64(Int(self.c.unsafe_ptr()))
+
+    def set_zi(mut self, var zi: List[Float32]):
+        self.zi = zi^
+        self.words[5] = Int64(Int(self.zi.unsafe_ptr()))
+
+
+def _run(mut call: _Call, out_words: Int, zf_words: Int, mut zf: List[Float32]) raises -> List[Float32]:
+    """The program through this binary's column; on the GPU build also through the host column, words compared."""
+    var y = List[Float32](length=out_words, fill=Float32(-7))
+    zf = List[Float32](length=max(zf_words, 1), fill=Float32(-7))
+    call.words[2] = Int64(Int(y.unsafe_ptr()))
+    call.words[6] = Int64(Int(zf.unsafe_ptr())) if zf_words > 0 else Int64(0)
+    var p = sig_program_read(Int(call.words.unsafe_ptr()), len(call.words))
+    comptime if CPU_COLUMN_BUILD:
+        sig_run_host(p)
+    else:
+        sig_run_device(p)
+        var hy = List[Float32](length=out_words, fill=Float32(-7))
+        var hz = List[Float32](length=max(zf_words, 1), fill=Float32(-7))
+        call.words[2] = Int64(Int(hy.unsafe_ptr()))
+        call.words[6] = Int64(Int(hz.unsafe_ptr())) if zf_words > 0 else Int64(0)
+        sig_run_host(sig_program_read(Int(call.words.unsafe_ptr()), len(call.words)))
+        assert_same_words[DType.float32](y, hy, "device vs host column, op " + String(Int(call.words[0])))
+        if zf_words > 0:
+            assert_same_words[DType.float32](zf, hz, "device vs host column final states, op "
+                                             + String(Int(call.words[0])))
+    return y^
+
+
+def _f32(v: List[Float64]) -> List[Float32]:
+    var out = List[Float32]()
+    for i in range(len(v)):
+        out.append(Float32(v[i]))
+    return out^
+
+
+def _signal(lines: Int, n: Int, seed: Int) -> List[Float32]:
+    """A bounded deterministic signal (a hashed integer stream mapped to [-1, 1), plus a slow sine)."""
+    var out = List[Float32]()
+    var s = UInt64(seed) * UInt64(0x9E3779B97F4A7C15) + UInt64(1)
+    for i in range(lines * n):
+        s = s * UInt64(6364136223846793005) + UInt64(1442695040888963407)
+        var u = Float64(Int(s >> UInt64(40))) / Float64(1 << 24)
+        out.append(Float32(u * 2.0 - 1.0 + 0.5 * sin(Float64(i % n) * 0.1)))
+    return out^
+
+
+def _response(b: List[Float64], a: List[Float64], w: Float64) -> Float64:
+    """|H(e^{i w})|^2 of b / a in float64 (the check's own evaluation, std cos / sin)."""
+    var br = Float64(0)
+    var bi = Float64(0)
+    for k in range(len(b)):
+        br += b[k] * cos(Float64(k) * w)
+        bi -= b[k] * sin(Float64(k) * w)
+    var ar = Float64(0)
+    var ai = Float64(0)
+    for k in range(len(a)):
+        ar += a[k] * cos(Float64(k) * w)
+        ai -= a[k] * sin(Float64(k) * w)
+    return (br * br + bi * bi) / (ar * ar + ai * ai)
+
+
+# ---------------------------------------------------------------- the checks
+
+
+def check_sinpi_cospi() raises:
+    require(sinpi64(Float64(0.5)) == Float64(1) and cospi64(Float64(0)) == Float64(1), "sinpi(1/2), cospi(0)")
+    require(sinpi64(Float64(1)) == Float64(0) and cospi64(Float64(0.5)) == Float64(0), "sinpi(1), cospi(1/2)")
+    require(sinpi64(Float64(-1.5)) == Float64(1) and cospi64(Float64(1)) == Float64(-1), "sinpi(-3/2), cospi(1)")
+    for i in range(-200, 201):
+        var x = Float64(i) * 0.0371
+        _close64(sinpi64(x), sin(PI64 * x), 2e-15, "sinpi64(" + String(x) + ")")
+        _close64(cospi64(x), cos(PI64 * x), 2e-15, "cospi64(" + String(x) + ")")
+
+
+def check_bessel_i0() raises:
+    require(bessel_i0_64(Float64(0)) == Float64(1), "I0(0)")
+    _close64(bessel_i0_64(Float64(1)), 1.2660658777520082, 2e-15, "I0(1)")
+    _close64(bessel_i0_64(Float64(5)), 27.239871823604442, 3e-14, "I0(5)")
+
+
+def check_windows() raises:
+    var h = window_values(_spec(WIN_HANN), 5, True)
+    var want_h: List[Float64] = [0.0, 0.5, 1.0, 0.5, 0.0]
+    for i in range(5):
+        _close64(h[i], want_h[i], 1e-15, "hann(5)")
+    var hp = window_values(_spec(WIN_HANN), 4, False)
+    var want_hp: List[Float64] = [0.0, 0.5, 1.0, 0.5]
+    for i in range(4):
+        _close64(hp[i], want_hp[i], 1e-15, "hann(4, periodic)")
+    var bt = window_values(_spec(WIN_BARTLETT), 5, True)
+    var want_bt: List[Float64] = [0.0, 0.5, 1.0, 0.5, 0.0]
+    for i in range(5):
+        _close64(bt[i], want_bt[i], 1e-15, "bartlett(5)")
+    var t4 = window_values(_spec(WIN_TRIANG), 4, True)
+    var want_t4: List[Float64] = [0.25, 0.75, 0.75, 0.25]
+    for i in range(4):
+        _close64(t4[i], want_t4[i], 1e-15, "triang(4)")
+    var codes: List[Int] = [WIN_BOXCAR, WIN_TRIANG, WIN_PARZEN, WIN_BOHMAN, WIN_BLACKMAN, WIN_NUTTALL,
+                            WIN_BLACKMANHARRIS, WIN_FLATTOP, WIN_BARTLETT, WIN_HANN, WIN_BARTHANN, WIN_HAMMING,
+                            WIN_COSINE, WIN_LANCZOS, WIN_TUKEY]
+    for c in range(len(codes)):
+        for m in range(2, 12):
+            var w = window_values(_spec(codes[c]), m, True)
+            for i in range(m):
+                _close64(w[i], w[m - 1 - i], 1e-14, "window " + String(codes[c]) + " symmetric, M " + String(m))
+            var per = window_values(_spec(codes[c]), m, False)
+            var ext = window_values(_spec(codes[c]), m + 1, True)
+            for i in range(m):
+                require(per[i] == ext[i], "window " + String(codes[c]) + " periodic is the symmetric M + 1 cropped")
+    var k0 = window_values(WinSpec(WIN_KAISER, Float64(0), Float64(0), 1, False), 7, True)
+    for i in range(7):
+        _close64(k0[i], Float64(1), 1e-15, "kaiser beta 0 is the boxcar")
+    var g = window_values(WinSpec(WIN_GAUSSIAN, Float64(2), Float64(0), 1, False), 9, True)
+    _close64(g[4], Float64(1), 1e-15, "gaussian centre")
+    _close64(g[0], 0.1353352832366127, 1e-15, "gaussian exp(-2)")
+    var e = window_values(WinSpec(WIN_EXPONENTIAL, Float64(0), Float64(2), 2, True), 5, True)
+    _close64(e[0], 0.36787944117144233, 1e-15, "exponential exp(-1)")
+    var gg = window_values(WinSpec(WIN_GENERAL_GAUSSIAN, Float64(1), Float64(2), 2, False), 9, True)
+    _close64(gg[0], g[0], 1e-15, "general_gaussian p = 1 is the gaussian")
+
+
+def check_firwin() raises:
+    var cut: List[Float64] = [0.3]
+    var h = firwin_design(31, cut, _spec(WIN_HAMMING), True, True)
+    var s = Float64(0)
+    for i in range(31):
+        s += h[i]
+        _close64(h[i], h[30 - i], 1e-15, "firwin symmetric")
+    _close64(s, Float64(1), 1e-13, "firwin lowpass DC gain")
+    var hp = firwin_design(31, cut, _spec(WIN_HAMMING), False, True)
+    var sh = Float64(0)
+    for i in range(31):
+        sh += hp[i]
+    _close64(sh, Float64(0), 1e-13, "firwin highpass DC gain")
+    var raised = False
+    try:
+        _ = firwin_design(30, cut, _spec(WIN_HAMMING), False, True)
+    except:
+        raised = True
+    require(raised, "firwin refuses an even-length highpass")
+
+
+def check_butter() raises:
+    var wn: List[Float64] = [0.5]
+    var f1 = iir_design(1, wn, Float64(0), Float64(0), BT_LOWPASS, False, FT_BUTTER, Float64(0), False)
+    var b1 = zpk2tf_b(f1)
+    var a1 = zpk2tf_a(f1)
+    _close64(b1[0], 0.5, 1e-15, "butter(1, 0.5) b0")
+    _close64(b1[1], 0.5, 1e-15, "butter(1, 0.5) b1")
+    _close64(a1[0], 1.0, 0.0, "butter(1, 0.5) a0")
+    _close64(a1[1], 0.0, 1e-15, "butter(1, 0.5) a1")
+    for order in range(2, 8):
+        var cuts: List[Float64] = [0.1, 0.3, 0.7]
+        for ci in range(3):
+            var w: List[Float64] = [cuts[ci]]
+            var f = iir_design(order, w, Float64(0), Float64(0), BT_LOWPASS, False, FT_BUTTER, Float64(0), False)
+            var b = zpk2tf_b(f)
+            var a = zpk2tf_a(f)
+            _close64(_response(b, a, PI64 * cuts[ci]), 0.5, 1e-8, "butter low |H(Wn)|^2, N " + String(order))
+            _close64(_response(b, a, 0.0), 1.0, 1e-9, "butter low DC gain, N " + String(order))
+            var fh = iir_design(order, w, Float64(0), Float64(0), BT_HIGHPASS, False, FT_BUTTER, Float64(0), False)
+            _close64(_response(zpk2tf_b(fh), zpk2tf_a(fh), PI64 * cuts[ci]), 0.5, 1e-8, "butter high |H(Wn)|^2")
+            # the sos form's response is the ba form's
+            var sos = zpk2sos(f)
+            var resp = Float64(1)
+            for s in range(len(sos) // 6):
+                var sb: List[Float64] = [sos[6 * s], sos[6 * s + 1], sos[6 * s + 2]]
+                var sa: List[Float64] = [sos[6 * s + 3], sos[6 * s + 4], sos[6 * s + 5]]
+                require(sa[0] == Float64(1), "zpk2sos a0 is 1")
+                resp *= _response(sb, sa, PI64 * 0.2)
+            _close64(resp, _response(b, a, PI64 * 0.2), 1e-9, "sos response = ba response, N " + String(order))
+    var band: List[Float64] = [0.2, 0.5]
+    var fb = iir_design(3, band, Float64(0), Float64(0), BT_BANDPASS, False, FT_BUTTER, Float64(0), False)
+    var bb = zpk2tf_b(fb)
+    var ab = zpk2tf_a(fb)
+    _close64(_response(bb, ab, PI64 * 0.2), 0.5, 1e-8, "butter bandpass lower edge")
+    _close64(_response(bb, ab, PI64 * 0.5), 0.5, 1e-8, "butter bandpass upper edge")
+    var fs = iir_design(3, band, Float64(0), Float64(0), BT_BANDSTOP, False, FT_BUTTER, Float64(0), False)
+    _close64(_response(zpk2tf_b(fs), zpk2tf_a(fs), PI64 * 0.2), 0.5, 1e-8, "butter bandstop edge")
+    _close64(_response(zpk2tf_b(fs), zpk2tf_a(fs), 0.0), 1.0, 1e-9, "butter bandstop DC gain")
+
+
+def check_cheby() raises:
+    var wn: List[Float64] = [0.3]
+    var rp = Float64(1)
+    var eps2 = (pow(10.0, rp / 10.0)) - 1.0
+    for order in range(2, 7):
+        var f = iir_design(order, wn, rp, Float64(0), BT_LOWPASS, False, FT_CHEBY1, Float64(0), False)
+        _close64(_response(zpk2tf_b(f), zpk2tf_a(f), PI64 * 0.3), 1.0 / (1.0 + eps2), 1e-8,
+                 "cheby1 |H(Wn)|^2, N " + String(order))
+        var rs = Float64(40)
+        var g = iir_design(order, wn, Float64(0), rs, BT_LOWPASS, False, FT_CHEBY2, Float64(0), False)
+        _close64(_response(zpk2tf_b(g), zpk2tf_a(g), PI64 * 0.3), pow(10.0, -rs / 10.0), 1e-9,
+                 "cheby2 |H(Wn)|^2, N " + String(order))
+
+
+def check_lfilter() raises:
+    # the impulse response of 1 / (1 - z^-1 / 2): exact powers of two
+    var imp = List[Float32](length=12, fill=Float32(0))
+    imp[0] = Float32(1)
+    var one: List[Float32] = [1.0, 0.0]
+    var den: List[Float32] = [1.0, -0.5]
+    var c1 = _Call(SIG_OP_IIR, imp^, one^, den^, 1, 12, 12, 2)
+    var zf = List[Float32]()
+    var y = _run(c1, 12, 0, zf)
+    for k in range(12):
+        require(y[k] == Float32(1.0 / Float64(1 << k)), "impulse response 2^-k at " + String(k))
+    # the FIR form within float32 rounding of the float64 convolution
+    var n = 64
+    var x = _signal(3, n, 11)
+    var taps: List[Float32] = [0.25, 0.5, 0.25, -0.125, 0.0625]
+    var c2 = _Call(SIG_OP_FIR, x.copy(), taps.copy(), List[Float32](), 3, n, n, 5)
+    var yf = _run(c2, 3 * n, 0, zf)
+    var want = List[Float32]()
+    for l in range(3):
+        for t in range(n):
+            var acc = Float64(0)
+            for k in range(5):
+                if t - k >= 0:
+                    acc += Float64(taps[k]) * Float64(x[l * n + t - k])
+            want.append(Float32(acc))
+    assert_close[DType.float32](yf, want, 1e-5, 1e-6, "FIR against the float64 convolution")
+    # two chunks (zf -> zi) equal the whole, bit for bit: FIR, DF2T and sos
+    _check_chunks(SIG_OP_FIR, taps, List[Float32](), 5)
+    var bi: List[Float32] = [0.2, 0.3, 0.1]
+    var ai: List[Float32] = [1.0, -0.6, 0.2]
+    _check_chunks(SIG_OP_IIR, bi, ai, 3)
+    # one sos section equals lfilter with its b, a, bit for bit
+    var sec: List[Float32] = [0.2, 0.3, 0.1, 1.0, -0.6, 0.2]
+    var c3 = _Call(SIG_OP_SOS, x.copy(), sec^, List[Float32](), 3, n, n, 1)
+    var ys = _run(c3, 3 * n, 0, zf)
+    var c4 = _Call(SIG_OP_IIR, x.copy(), bi.copy(), ai.copy(), 3, n, n, 3)
+    var yi = _run(c4, 3 * n, 0, zf)
+    assert_same_words[DType.float32](ys, yi, "one sos section vs lfilter")
+    # lfilter_zi: a unit step from the steady state stays at the DC gain
+    var bd: List[Float64] = [0.2, 0.3, 0.1]
+    var ad: List[Float64] = [1.0, -0.6, 0.2]
+    var zi = lfilter_zi_design(bd, ad)
+    var step = List[Float32](length=20, fill=Float32(1))
+    var c5 = _Call(SIG_OP_IIR, step^, bi.copy(), ai.copy(), 1, 20, 20, 3)
+    c5.set_zi(_f32(zi))
+    var zf5 = List[Float32]()
+    var ystep = _run(c5, 20, 2, zf5)
+    var dc = (0.2 + 0.3 + 0.1) / (1.0 - 0.6 + 0.2)
+    for t in range(20):
+        _close64(Float64(ystep[t]), dc, 2e-6, "steady state of a step at " + String(t))
+
+
+def _check_chunks(op: Int, b: List[Float32], a: List[Float32], nc: Int) raises:
+    var n1 = 23
+    var n2 = 41
+    var whole = _signal(1, n1 + n2, 29)
+    var first = List[Float32]()
+    var second = List[Float32]()
+    for i in range(n1 + n2):
+        if i < n1:
+            first.append(whole[i])
+        else:
+            second.append(whole[i])
+    var zf = List[Float32]()
+    var cw = _Call(op, whole^, b.copy(), a.copy(), 1, n1 + n2, n1 + n2, nc)
+    var yw = _run(cw, n1 + n2, 0, zf)
+    var c1 = _Call(op, first^, b.copy(), a.copy(), 1, n1, n1, nc)
+    c1.set_zi(List[Float32](length=nc - 1, fill=Float32(0)))
+    var zf1 = List[Float32]()
+    var y1 = _run(c1, n1, nc - 1, zf1)
+    var c2 = _Call(op, second^, b.copy(), a.copy(), 1, n2, n2, nc)
+    var carried = List[Float32]()
+    for i in range(nc - 1):
+        carried.append(zf1[i])
+    c2.set_zi(carried^)
+    var zf2 = List[Float32]()
+    var y2 = _run(c2, n2, nc - 1, zf2)
+    var joined = y1.copy()
+    for i in range(n2):
+        joined.append(y2[i])
+    assert_same_words[DType.float32](joined, yw, "two chunks vs the whole, op " + String(op))
+
+
+def check_filtfilt() raises:
+    var wn: List[Float64] = [0.2]
+    var f = iir_design(3, wn, Float64(0), Float64(0), BT_LOWPASS, False, FT_BUTTER, Float64(0), False)
+    var b = zpk2tf_b(f)
+    var a = zpk2tf_a(f)
+    var zi = lfilter_zi_design(b, a)
+    var n = 50
+    var x = List[Float32](length=2 * n, fill=Float32(0.75))
+    var c = _Call(SIG_OP_FILTFILT, x^, _f32(b), _f32(a), 2, n, n, len(a))
+    c.set_c(_f32(zi))
+    c.words[12] = Int64(12)
+    c.words[13] = Int64(PAD_ODD)
+    var zf = List[Float32]()
+    var y = _run(c, 2 * n, 0, zf)
+    for i in range(2 * n):
+        _close64(Float64(y[i]), 0.75, 2e-5, "filtfilt of a constant at " + String(i))
+    var sos = zpk2sos(f)
+    var nsec = len(sos) // 6
+    var szi = sosfilt_zi_design(sos, nsec)
+    var xs = List[Float32](length=n, fill=Float32(-1.5))
+    var cs = _Call(SIG_OP_SOSFILTFILT, xs^, _f32(sos), List[Float32](), 1, n, n, nsec)
+    cs.set_c(_f32(szi))
+    cs.words[12] = Int64(9)
+    cs.words[13] = Int64(PAD_ODD)
+    var ys = _run(cs, n, 0, zf)
+    for i in range(n):
+        _close64(Float64(ys[i]), -1.5, 4e-5, "sosfiltfilt of a constant at " + String(i))
+
+
+def check_upfirdn() raises:
+    var x: List[Float32] = [1.0, 2.0, 3.0, 4.0]
+    var h1: List[Float32] = [1.0]
+    var zf = List[Float32]()
+    # up 2, h = [1]: scipy's output length (_output_len) is 8
+    var c = _Call(SIG_OP_UPFIRDN, x.copy(), h1.copy(), List[Float32](), 1, 4, 8, 1)
+    c.words[12] = Int64(2)
+    c.words[13] = Int64(1)
+    var y = _run(c, 8, 0, zf)
+    var want: List[Float32] = [1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0, 0.0]
+    assert_same_words[DType.float32](y, want, "zero insertion")
+    var h2: List[Float32] = [1.0, 1.0]
+    var c2 = _Call(SIG_OP_UPFIRDN, x.copy(), h2^, List[Float32](), 1, 4, 8, 2)
+    c2.words[12] = Int64(2)
+    c2.words[13] = Int64(1)
+    var y2 = _run(c2, 8, 0, zf)
+    var want2: List[Float32] = [1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0]
+    assert_same_words[DType.float32](y2, want2, "sample and hold")
+    var c3 = _Call(SIG_OP_UPFIRDN, x.copy(), h1.copy(), List[Float32](), 1, 4, 2, 1)
+    c3.words[12] = Int64(1)
+    c3.words[13] = Int64(2)
+    var y3 = _run(c3, 2, 0, zf)
+    var want3: List[Float32] = [1.0, 3.0]
+    assert_same_words[DType.float32](y3, want3, "decimation")
+
+
+def check_resample_poly_dc() raises:
+    # resample_poly(ones(60), 3, 2): h = 3 firwin(61, 1/3, kaiser 5); n_pre_pad = 2 - 30 % 2 = 2, r = 16, 90 outputs
+    var cut: List[Float64] = [1.0 / 3.0]
+    var h = firwin_design(61, cut, WinSpec(WIN_KAISER, Float64(5), Float64(0), 1, False), True, True)
+    for i in range(61):
+        h[i] = h[i] * 3.0
+    var n = 60
+    var x = List[Float32](length=n, fill=Float32(1))
+    var c = _Call(SIG_OP_UPFIRDN, x^, _f32(h), List[Float32](), 1, n, 90, 61)
+    c.words[12] = Int64(3)
+    c.words[13] = Int64(2)
+    c.words[14] = Int64(16)
+    c.words[15] = Int64(2)
+    var zf = List[Float32]()
+    var y = _run(c, 90, 0, zf)
+    for m in range(20, 70):
+        _close64(Float64(y[m]), 1.0, 2e-3, "resample_poly of ones, interior sample " + String(m))
+
+
+def _welch(x: List[Float32], lines: Int, n: Int, win: List[Float32], nseg: Int, step: Int, nfft: Int, detrend: Int,
+           onesided: Bool, scale: Float32) raises -> List[Float32]:
+    var keep = nfft // 2 + 1 if onesided else nfft
+    var c = _Call(SIG_OP_WELCH, x.copy(), win.copy(), List[Float32](), lines, n, keep, nseg)
+    c.words[12] = Int64(len(win))
+    c.words[13] = Int64(step)
+    c.words[14] = Int64(nfft)
+    c.words[15] = Int64(detrend)
+    c.words[17] = Int64(1 if onesided else 0)
+    c.words[18] = Int64(Int(bitcast[DType.uint32](scale)))
+    var zf = List[Float32]()
+    return _run(c, lines * keep, 0, zf)
+
+
+def check_welch() raises:
+    var n = 64
+    var x = List[Float32]()
+    for t in range(n):
+        x.append(Float32(cos(2.0 * PI64 * 8.0 * Float64(t) / Float64(n))))
+    var box = List[Float32](length=n, fill=Float32(1))
+    # periodogram, boxcar, density at fs = 1: scale 1 / N; one segment
+    var p = _welch(x, 1, n, box, 1, n, n, SIG_DETREND_CONSTANT, True, Float32(1.0 / Float64(n)))
+    require(len(p) == n // 2 + 1, "periodogram length")
+    for k in range(n // 2 + 1):
+        var want = 32.0 if k == 8 else 0.0
+        _close64(Float64(p[k]), want, 1e-4, "periodogram of a bin-8 cosine at " + String(k))
+    # a constant (detrend constant) and a ramp (detrend linear): zero spectra, Welch segments of 16 with overlap 8
+    var cst = List[Float32](length=n, fill=Float32(2.5))
+    var ramp = List[Float32]()
+    for t in range(n):
+        ramp.append(Float32(t) * Float32(0.25) - Float32(3))
+    var hann16 = _f32(window_values(_spec(WIN_HANN), 16, False))
+    var pc = _welch(cst, 1, n, hann16, 7, 8, 16, SIG_DETREND_CONSTANT, True, Float32(1))
+    for k in range(len(pc)):
+        require(pc[k] == Float32(0), "the spectrum of a constant is zero at " + String(k))
+    var pr = _welch(ramp, 1, n, hann16, 7, 8, 16, SIG_DETREND_LINEAR, True, Float32(1))
+    for k in range(len(pr)):
+        _close64(Float64(pr[k]), 0.0, 1e-9, "the spectrum of a detrended ramp at " + String(k))
+    # two-sided = one-sided undoubled and mirrored (odd nfft 21: Bluestein; no Nyquist point)
+    var y = _signal(2, 50, 37)
+    var w12 = _f32(window_values(_spec(WIN_HAMMING), 12, False))
+    var one = _welch(y, 2, 50, w12, 6, 7, 21, SIG_DETREND_NONE, True, Float32(0.5))
+    var two = _welch(y, 2, 50, w12, 6, 7, 21, SIG_DETREND_NONE, False, Float32(0.5))
+    for l in range(2):
+        require(two[l * 21] == one[l * 11], "two-sided DC equals one-sided DC")
+        for k in range(1, 11):
+            _close64(Float64(one[l * 11 + k]), 2.0 * Float64(two[l * 21 + k]), 1e-6 * (1.0 + abs(Float64(one[l * 11 + k]))),
+                     "one-sided = 2 x two-sided at " + String(k))
+            _close64(Float64(two[l * 21 + k]), Float64(two[l * 21 + 21 - k]),
+                     1e-6 * (1.0 + abs(Float64(two[l * 21 + k]))), "two-sided spectrum mirrored at " + String(k))
+
+
+def check_stft_istft() raises:
+    var n = 200
+    var x = _signal(1, n, 41)
+    var w64 = window_values(_spec(WIN_HANN), 32, False)
+    var w = _f32(w64)
+    # stft: boundary zeros (edge 16), padded to 240, 14 segments of 32 with step 16, scale 1 / sum(w) = 1 / 16
+    var c = _Call(SIG_OP_STFT, x.copy(), w.copy(), List[Float32](), 1, n, 17, 14)
+    c.words[12] = Int64(32)
+    c.words[13] = Int64(16)
+    c.words[14] = Int64(32)
+    c.words[15] = Int64(SIG_DETREND_NONE)
+    c.words[17] = Int64(1)
+    c.words[18] = Int64(Int(bitcast[DType.uint32](Float32(1.0 / 16.0))))
+    c.words[19] = Int64(SIG_STFT_COMPLEX)
+    c.words[20] = Int64(16)
+    c.words[21] = Int64(PAD_ZEROS)
+    c.words[22] = Int64(240)
+    var zf = List[Float32]()
+    var z = _run(c, 2 * 17 * 14, 0, zf)
+    # istft: fac = w x 16, norm = the summed squared window over the overlapping segments, crop 16, 208 outputs
+    var fac = List[Float32]()
+    for i in range(32):
+        fac.append(Float32(w64[i] * 16.0))
+    var norm = List[Float32]()
+    for j in range(208):
+        var acc = Float64(0)
+        for s in range(14):
+            var i = j + 16 - s * 16
+            if i >= 0 and i < 32:
+                acc += w64[i] * w64[i]
+        norm.append(Float32(acc if acc > 1e-10 else 1.0))
+    var ci = _Call(SIG_OP_ISTFT, z^, fac^, List[Float32](), 1, 17, 208, 14)
+    ci.words[12] = Int64(32)
+    ci.words[13] = Int64(16)
+    ci.words[14] = Int64(32)
+    ci.words[20] = Int64(16)
+    ci.set_c(norm^)
+    var back = _run(ci, 208, 0, zf)
+    for t in range(n):
+        _close64(Float64(back[t]), Float64(x[t]), 2e-5, "istft(stft(x)) at " + String(t))
+    # csd(x, x) = welch(x), bit for bit, imaginary part zero
+    var y = _signal(2, 64, 43)
+    var h16 = _f32(window_values(_spec(WIN_HANN), 16, False))
+    var pw = _welch(y, 2, 64, h16, 7, 8, 16, SIG_DETREND_CONSTANT, True, Float32(0.125))
+    var cc = _Call(SIG_OP_CSD, y.copy(), h16.copy(), List[Float32](), 2, 64, 9, 7)
+    cc.words[12] = Int64(16)
+    cc.words[13] = Int64(8)
+    cc.words[14] = Int64(16)
+    cc.words[15] = Int64(SIG_DETREND_CONSTANT)
+    cc.words[17] = Int64(1)
+    cc.words[18] = Int64(Int(bitcast[DType.uint32](Float32(0.125))))
+    cc.words[22] = Int64(Int(y.unsafe_ptr()))
+    var pc = _run(cc, 2 * 2 * 9, 0, zf)
+    for i in range(2 * 9):
+        require(pc[2 * i] == pw[i], "csd(x, x) real part = welch(x) at " + String(i))
+        require(pc[2 * i + 1] == Float32(0), "csd(x, x) imaginary part = 0 at " + String(i))
+    _ = len(y)
+    # the spectrogram of a constant, detrend constant: zero
+    var cst = List[Float32](length=64, fill=Float32(-1.25))
+    var cs = _Call(SIG_OP_STFT, cst^, h16.copy(), List[Float32](), 1, 64, 9, 7)
+    cs.words[12] = Int64(16)
+    cs.words[13] = Int64(8)
+    cs.words[14] = Int64(16)
+    cs.words[15] = Int64(SIG_DETREND_CONSTANT)
+    cs.words[17] = Int64(1)
+    cs.words[18] = Int64(Int(bitcast[DType.uint32](Float32(1))))
+    cs.words[19] = Int64(SIG_STFT_PSD)
+    cs.words[21] = Int64(PAD_NONE)
+    cs.words[22] = Int64(64)
+    var sx = _run(cs, 9 * 7, 0, zf)
+    for i in range(9 * 7):
+        require(sx[i] == Float32(0), "the spectrogram of a constant is zero at " + String(i))
+
+
+def run_checks() raises:
+    check_sinpi_cospi()
+    check_bessel_i0()
+    check_windows()
+    check_firwin()
+    check_butter()
+    check_cheby()
+    check_lfilter()
+    check_filtfilt()
+    check_upfirdn()
+    check_resample_poly_dc()
+    check_welch()
+    check_stft_istft()

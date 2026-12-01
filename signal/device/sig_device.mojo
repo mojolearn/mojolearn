@@ -1,0 +1,668 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The signal family on the device (lane nf-signal, 2026-12-01); the arithmetic is signal/sig_body.mojo's, the host
+column is signal/host/sig_host.mojo (the same bodies, the same words).
+
+ONE UPLOAD OF EACH OPERAND, ONE LAUNCH, ONE DOWNLOAD OF EACH RESULT. Every launch covers every line of the call:
+  sig_fir_kernel / sig_fir_zf_kernel   one thread per output word / final-state word (lfilter with a = [1])
+  sig_upfirdn_kernel                   one thread per output word (upfirdn, resample_poly)
+  sig_iir_kernel, sig_sos_kernel,
+  sig_filtfilt_kernel,
+  sig_sosfiltfilt_kernel               one thread per line: the DF2T recurrence over the line's samples is sequential
+                                       by nature; the states (and filtfilt's forward pass) live in a device
+                                       workspace the launch sizes, never in the thread's frame (AGENTS.md part 6:
+                                       a per-thread frame is reserved for every device thread)
+The host does no arithmetic on values between the upload and the download: the coefficient and initial-state
+tables are made on the host by the door (float64 designs rounded once) and uploaded with the input.
+WELCH (welch, periodogram): sig_wstat_kernel (one thread per segment: its mean and slope), sig_wseg_kernel (one per
+segment word: detrended, windowed), the FFT family's device pass over every segment at once
+(x_fft/device/fft_device.mojo `fft_device_pass`, on this binding's context, its tables kept in the FFT family's
+store), sig_wpower_kernel (one thread per output word: the average over the segments). One download.
+"""
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.hostptr import f32_ptr
+from core.neural_context import process_ctx
+from core.transfer import transfer_upload_ptr, transfer_download_f32_into
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from std.memory import bitcast
+from signal.sig_body import (
+    fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point, welch_stat_point,
+    welch_seg_point, welch_power_point, stft_out_point, csd_point, istft_point, dwt_point, idwt_point, cwt_point,
+    cusum_line, PAD_NONE, SIG_DETREND_NONE,
+)
+from signal.sig_plan import (
+    SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
+    SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_WORDS,
+    welch_centre, welch_sxx, sig_program_read, sig_program_count,
+)
+from signal.host.sig_host import sig_run_host
+from x_fft.fft_plan import FftPass
+from x_fft.device.fft_device import fft_device_pass
+
+#: Threads per block of every launch.
+comptime SIG_TPB = 256
+
+#: This binding's process DeviceContext slot (one per tier, as every binding names its own).
+comptime _SIG_DEVCTX_SLOT = (
+    "MojolearnXSignalContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSignalContextFastV1"
+)
+
+#: The staging pool of the downloads.
+comptime _SIG_POOL = "MojolearnXSignalDownloadV1"
+
+
+def sig_fir_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    b: MutPointer[Float32, MutAnyOrigin],
+    zi: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nc: Int32,
+    has_zi: Int32,
+    n: Int32,
+    inner: Int32,
+):
+    """Output word e = line x n + t of every line (`fir_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var nn = Int(n)
+    var line = e // nn
+    fir_point(x, y, b, Int(nc), zi, has_zi != 0, line, e - line * nn, nn, Int(inner))
+
+
+def sig_fir_zf_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    zf: MutPointer[Float32, MutAnyOrigin],
+    b: MutPointer[Float32, MutAnyOrigin],
+    zi: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nc: Int32,
+    has_zi: Int32,
+    n: Int32,
+    inner: Int32,
+):
+    """Final-state word e = line x (nc - 1) + i of every line (`fir_zf_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var per = Int(nc) - 1
+    var line = e // per
+    fir_zf_point(x, zf, b, Int(nc), zi, has_zi != 0, line, e - line * per, Int(n), Int(inner))
+
+
+def sig_upfirdn_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    h: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nh: Int32,
+    up: Int32,
+    down: Int32,
+    r: Int32,
+    pre: Int32,
+    n_in: Int32,
+    n_out: Int32,
+    inner: Int32,
+):
+    """Output word e = line x n_out + m of every line (`upfirdn_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var no = Int(n_out)
+    var line = e // no
+    upfirdn_point(x, y, h, Int(nh), Int(up), Int(down), Int(r), Int(pre), line, e - line * no, Int(n_in), no,
+                  Int(inner))
+
+
+def sig_iir_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    b: MutPointer[Float32, MutAnyOrigin],
+    a: MutPointer[Float32, MutAnyOrigin],
+    st: MutPointer[Float32, MutAnyOrigin],
+    zi: MutPointer[Float32, MutAnyOrigin],
+    zf: MutPointer[Float32, MutAnyOrigin],
+    lines: Int32,
+    nc: Int32,
+    has_zi: Int32,
+    has_zf: Int32,
+    n: Int32,
+    inner: Int32,
+):
+    """Line `line` of lfilter(b, a, x) (`iir_line`)."""
+    var line = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if line >= Int(lines):
+        return
+    iir_line(x, y, b, a, Int(nc), st, zi, has_zi != 0, zf, has_zf != 0, line, Int(n), Int(inner))
+
+
+def sig_sos_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    sos: MutPointer[Float32, MutAnyOrigin],
+    st: MutPointer[Float32, MutAnyOrigin],
+    zi: MutPointer[Float32, MutAnyOrigin],
+    zf: MutPointer[Float32, MutAnyOrigin],
+    lines: Int32,
+    nsec: Int32,
+    has_zi: Int32,
+    has_zf: Int32,
+    n: Int32,
+    inner: Int32,
+):
+    """Line `line` of sosfilt(sos, x) (`sos_line`)."""
+    var line = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if line >= Int(lines):
+        return
+    sos_line(x, y, sos, Int(nsec), st, zi, has_zi != 0, zf, has_zf != 0, line, Int(lines), Int(n), Int(inner))
+
+
+def sig_filtfilt_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    b: MutPointer[Float32, MutAnyOrigin],
+    a: MutPointer[Float32, MutAnyOrigin],
+    zic: MutPointer[Float32, MutAnyOrigin],
+    work: MutPointer[Float32, MutAnyOrigin],
+    st: MutPointer[Float32, MutAnyOrigin],
+    lines: Int32,
+    nc: Int32,
+    n: Int32,
+    inner: Int32,
+    edge: Int32,
+    padtype: Int32,
+):
+    """Line `line` of filtfilt(b, a, x) (`filtfilt_line`)."""
+    var line = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if line >= Int(lines):
+        return
+    filtfilt_line(x, y, b, a, Int(nc), zic, work, st, line, Int(n), Int(inner), Int(edge), Int(padtype))
+
+
+def sig_sosfiltfilt_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    sos: MutPointer[Float32, MutAnyOrigin],
+    zic: MutPointer[Float32, MutAnyOrigin],
+    work: MutPointer[Float32, MutAnyOrigin],
+    st: MutPointer[Float32, MutAnyOrigin],
+    lines: Int32,
+    nsec: Int32,
+    n: Int32,
+    inner: Int32,
+    edge: Int32,
+    padtype: Int32,
+):
+    """Line `line` of sosfiltfilt(sos, x) (`sosfiltfilt_line`)."""
+    var line = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if line >= Int(lines):
+        return
+    sosfiltfilt_line(x, y, sos, Int(nsec), zic, work, st, line, Int(n), Int(inner), Int(edge), Int(padtype))
+
+
+def sig_wstat_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    x2: MutPointer[Float32, MutAnyOrigin],
+    stats: MutPointer[Float32, MutAnyOrigin],
+    rows: Int32,
+    units: Int32,
+    nseg: Int32,
+    n: Int32,
+    inner: Int32,
+    nperseg: Int32,
+    step: Int32,
+    detrend: Int32,
+    centre: Float32,
+    sxx: Float32,
+):
+    """Segment row u of every line (`welch_stat_point`); rows from `units` on are the second input's (csd)."""
+    var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if u >= Int(rows):
+        return
+    var ns = Int(nseg)
+    var un = Int(units)
+    var r = u - un if u >= un else u
+    var line = r // ns
+    if u >= un:
+        welch_stat_point(x2, stats, line, r - line * ns, u, Int(n), Int(inner), Int(nperseg), Int(step), Int(detrend),
+                         centre, sxx)
+    else:
+        welch_stat_point(x, stats, line, r - line * ns, u, Int(n), Int(inner), Int(nperseg), Int(step), Int(detrend),
+                         centre, sxx)
+
+
+def sig_wseg_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    x2: MutPointer[Float32, MutAnyOrigin],
+    segs: MutPointer[Float32, MutAnyOrigin],
+    win: MutPointer[Float32, MutAnyOrigin],
+    stats: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    units: Int32,
+    nseg: Int32,
+    n: Int32,
+    inner: Int32,
+    nperseg: Int32,
+    step: Int32,
+    detrend: Int32,
+    centre: Float32,
+    edge: Int32,
+    padtype: Int32,
+):
+    """Segment word e = u x nperseg + i of every segment row (`welch_seg_point`); rows from `units` on are the
+    second input's (csd)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var np = Int(nperseg)
+    var ns = Int(nseg)
+    var un = Int(units)
+    var u = e // np
+    var r = u - un if u >= un else u
+    var line = r // ns
+    if u >= un:
+        welch_seg_point(x2, segs, win, stats, line, r - line * ns, u, e - u * np, Int(n), Int(inner), np, Int(step),
+                        Int(detrend), centre, Int(edge), Int(padtype))
+    else:
+        welch_seg_point(x, segs, win, stats, line, r - line * ns, u, e - u * np, Int(n), Int(inner), np, Int(step),
+                        Int(detrend), centre, Int(edge), Int(padtype))
+
+
+def sig_wpower_kernel(
+    spec: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nseg: Int32,
+    keep: Int32,
+    inner: Int32,
+    nfft: Int32,
+    onesided: Int32,
+    scale: Float32,
+):
+    """Output word e = line x keep + k of every line (`welch_power_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var kp = Int(keep)
+    var line = e // kp
+    welch_power_point(spec, y, line, e - line * kp, Int(nseg), kp, Int(inner), Int(nfft), onesided != 0, scale)
+
+
+def sig_stft_kernel(
+    spec: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nseg: Int32,
+    keep: Int32,
+    inner: Int32,
+    nfft: Int32,
+    onesided: Int32,
+    scale: Float32,
+    mode: Int32,
+):
+    """Output word e = (line x keep + k) x nseg + s (`stft_out_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var ns = Int(nseg)
+    var kp = Int(keep)
+    var line = e // (kp * ns)
+    var rest = e - line * kp * ns
+    var k = rest // ns
+    stft_out_point(spec, y, line, k, rest - k * ns, ns, kp, Int(inner), Int(nfft), onesided != 0, scale, Int(mode))
+
+
+def sig_csd_kernel(
+    spec: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nseg: Int32,
+    units: Int32,
+    keep: Int32,
+    inner: Int32,
+    nfft: Int32,
+    onesided: Int32,
+    scale: Float32,
+):
+    """Output word e = line x keep + k (`csd_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var kp = Int(keep)
+    var line = e // kp
+    csd_point(spec, y, line, e - line * kp, Int(nseg), Int(units), kp, Int(inner), Int(nfft), onesided != 0, scale)
+
+
+def sig_istft_kernel(
+    xsub: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    fac: MutPointer[Float32, MutAnyOrigin],
+    norm: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nseg: Int32,
+    nperseg: Int32,
+    step: Int32,
+    nfft: Int32,
+    crop: Int32,
+    n_out: Int32,
+):
+    """Output word e = line x n_out + j (`istft_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var no = Int(n_out)
+    var line = e // no
+    istft_point(xsub, y, fac, norm, line, e - line * no, Int(nseg), Int(nperseg), Int(step), Int(nfft), Int(crop), no)
+
+
+def sig_wave_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    second: MutPointer[Float32, MutAnyOrigin],
+    b: MutPointer[Float32, MutAnyOrigin],
+    a: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    op: Int32,
+    nc: Int32,
+    n: Int32,
+    n_out: Int32,
+    inner: Int32,
+    mode: Int32,
+    na: Int32,
+    negsq: Float32,
+):
+    """Output word e = line x n_out + o of dwt (cA into y, cD into `second`), idwt (cA in x, cD in `second`) or one
+    cwt scale."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var no = Int(n_out)
+    var line = e // no
+    var o = e - line * no
+    if Int(op) == SIG_OP_DWT:
+        dwt_point(x, y, second, b, a, Int(nc), line, o, Int(n), no, Int(inner), Int(mode))
+    elif Int(op) == SIG_OP_IDWT:
+        idwt_point(x, second, b, a, Int(nc), line, o, Int(na), Int(n), no, Int(inner), y)
+    else:
+        cwt_point(x, y, b, Int(nc), Int(mode), negsq, line, o, Int(n), Int(inner))
+
+
+def sig_cusum_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    sp: MutPointer[Float32, MutAnyOrigin],
+    sn: MutPointer[Float32, MutAnyOrigin],
+    lines: Int32,
+    n: Int32,
+    inner: Int32,
+    target: Float32,
+    k: Float32,
+):
+    """Line `line` of cusum (`cusum_line`)."""
+    var line = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if line >= Int(lines):
+        return
+    cusum_line(x, sp, sn, line, Int(n), Int(inner), target, k)
+
+
+@always_inline
+def _grid(total: Int) -> Int:
+    return max((total + SIG_TPB - 1) // SIG_TPB, 1)
+
+
+def _up(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    """`count` words at `addr` on the device; an absent operand (addr 0 or no words) is a one-word buffer the
+    kernels never index."""
+    if addr == 0 or count < 1:
+        return ctx.enqueue_create_buffer[DType.float32](1)
+    return transfer_upload_ptr[DType.float32](ctx, f32_ptr(addr), count, count)
+
+
+def sig_run_device(p: SigProgram) raises:
+    """RUN on the device: the operands up once, one launch (two for lfilter's FIR form with final states), the
+    results down once."""
+    var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
+    if p.op == SIG_OP_WELCH or p.op == SIG_OP_STFT or p.op == SIG_OP_CSD:
+        _segments_device(ctx, p)
+        return
+    if p.op == SIG_OP_ISTFT:
+        _istft_device(ctx, p)
+        return
+    if p.op == SIG_OP_DWT or p.op == SIG_OP_IDWT or p.op == SIG_OP_CWT or p.op == SIG_OP_CUSUM:
+        _wavelet_device(ctx, p)
+        return
+    var lines = p.lines()
+    var per_line = p.states()
+    var x = _up(ctx, p.x, lines * p.n)
+    var b = _up(ctx, p.b, p.coef_words())
+    var a = _up(ctx, p.a, p.nc if p.a != 0 else 0)
+    var zic = _up(ctx, p.c, per_line if p.c != 0 else 0)
+    var zi = _up(ctx, p.zi, lines * per_line if p.zi != 0 else 0)
+    var out_words = lines * p.n_out
+    var y = ctx.enqueue_create_buffer[DType.float32](out_words)
+    var zf_words = lines * per_line if p.zf != 0 else 0
+    var zf = ctx.enqueue_create_buffer[DType.float32](max(zf_words, 1))
+    var has_zi = Int32(1 if p.zi != 0 else 0)
+    var has_zf = Int32(1 if p.zf != 0 else 0)
+    var st = ctx.enqueue_create_buffer[DType.float32](max(lines * per_line, 1))
+    var work_words = 1
+    if p.op == SIG_OP_FILTFILT or p.op == SIG_OP_SOSFILTFILT:
+        work_words = max(lines * p.ext_len(), 1)
+    var work = ctx.enqueue_create_buffer[DType.float32](work_words)
+    if p.op == SIG_OP_FIR:
+        var total = lines * p.n
+        ctx.enqueue_function[sig_fir_kernel](
+            x.unsafe_ptr(), y.unsafe_ptr(), b.unsafe_ptr(), zi.unsafe_ptr(), Int32(total), Int32(p.nc), has_zi,
+            Int32(p.n), Int32(p.inner),
+            grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+        if zf_words > 0:
+            ctx.enqueue_function[sig_fir_zf_kernel](
+                x.unsafe_ptr(), zf.unsafe_ptr(), b.unsafe_ptr(), zi.unsafe_ptr(), Int32(zf_words), Int32(p.nc),
+                has_zi, Int32(p.n), Int32(p.inner),
+                grid_dim=(_grid(zf_words), 1, 1), block_dim=(SIG_TPB, 1, 1),
+            )
+    elif p.op == SIG_OP_UPFIRDN:
+        ctx.enqueue_function[sig_upfirdn_kernel](
+            x.unsafe_ptr(), y.unsafe_ptr(), b.unsafe_ptr(), Int32(out_words), Int32(p.nc), Int32(p.p0), Int32(p.p1),
+            Int32(p.p2), Int32(p.p3), Int32(p.n), Int32(p.n_out), Int32(p.inner),
+            grid_dim=(_grid(out_words), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    elif p.op == SIG_OP_IIR:
+        ctx.enqueue_function[sig_iir_kernel](
+            x.unsafe_ptr(), y.unsafe_ptr(), b.unsafe_ptr(), a.unsafe_ptr(), st.unsafe_ptr(), zi.unsafe_ptr(),
+            zf.unsafe_ptr(), Int32(lines), Int32(p.nc), has_zi, has_zf, Int32(p.n), Int32(p.inner),
+            grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    elif p.op == SIG_OP_SOS:
+        ctx.enqueue_function[sig_sos_kernel](
+            x.unsafe_ptr(), y.unsafe_ptr(), b.unsafe_ptr(), st.unsafe_ptr(), zi.unsafe_ptr(), zf.unsafe_ptr(),
+            Int32(lines), Int32(p.nc), has_zi, has_zf, Int32(p.n), Int32(p.inner),
+            grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    elif p.op == SIG_OP_FILTFILT:
+        ctx.enqueue_function[sig_filtfilt_kernel](
+            x.unsafe_ptr(), y.unsafe_ptr(), b.unsafe_ptr(), a.unsafe_ptr(), zic.unsafe_ptr(), work.unsafe_ptr(),
+            st.unsafe_ptr(), Int32(lines), Int32(p.nc), Int32(p.n), Int32(p.inner), Int32(p.p0), Int32(p.p1),
+            grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[sig_sosfiltfilt_kernel](
+            x.unsafe_ptr(), y.unsafe_ptr(), b.unsafe_ptr(), zic.unsafe_ptr(), work.unsafe_ptr(), st.unsafe_ptr(),
+            Int32(lines), Int32(p.nc), Int32(p.n), Int32(p.inner), Int32(p.p0), Int32(p.p1),
+            grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    transfer_download_f32_into[_SIG_POOL](ctx, y, out_words, f32_ptr(p.y))  # waits inside
+    if zf_words > 0:
+        transfer_download_f32_into[_SIG_POOL](ctx, zf, zf_words, f32_ptr(p.zf))
+    # every operand and workspace was read by the launches above, drained by the downloads' waits
+    _ = x^
+    _ = b^
+    _ = a^
+    _ = zic^
+    _ = zi^
+    _ = st^
+    _ = work^
+    _ = y^
+    _ = zf^
+
+
+def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
+    """welch, periodogram, csd, stft and spectrogram on the device (module note: WELCH); the host column is
+    signal/host/sig_host.mojo `_segments_host`, the same bodies and the same FFT pass."""
+    var lines = p.lines()
+    var nseg = p.nc
+    var nperseg = p.p0
+    var keep = p.n_out
+    var units = lines * nseg
+    var csd = p.op == SIG_OP_CSD
+    var rows = 2 * units if csd else units
+    var x = _up(ctx, p.x, lines * p.n)
+    var x2 = _up(ctx, p.w22 if csd else 0, lines * p.n)
+    var win = _up(ctx, p.b, nperseg)
+    var stats = ctx.enqueue_create_buffer[DType.float32](max(2 * rows, 1))
+    var segs = ctx.enqueue_create_buffer[DType.float32](max(rows * nperseg, 1))
+    var spec = ctx.enqueue_create_buffer[DType.float32](max(2 * rows * keep, 1))
+    var stft = p.op == SIG_OP_STFT
+    var out_words = lines * keep * (nseg if stft else 1) * (2 if (csd or (stft and p.w19 == 0)) else 1)
+    var y = ctx.enqueue_create_buffer[DType.float32](out_words)
+    var centre = welch_centre(nperseg)
+    var edge = p.w20 if stft else 0
+    var padtype = p.w21 if stft else PAD_NONE
+    if p.p3 != SIG_DETREND_NONE:
+        ctx.enqueue_function[sig_wstat_kernel](
+            x.unsafe_ptr(), x2.unsafe_ptr(), stats.unsafe_ptr(), Int32(rows), Int32(units), Int32(nseg), Int32(p.n),
+            Int32(p.inner), Int32(nperseg), Int32(p.p1), Int32(p.p3), centre, welch_sxx(nperseg),
+            grid_dim=(_grid(rows), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    var words = rows * nperseg
+    ctx.enqueue_function[sig_wseg_kernel](
+        x.unsafe_ptr(), x2.unsafe_ptr(), segs.unsafe_ptr(), win.unsafe_ptr(), stats.unsafe_ptr(), Int32(words),
+        Int32(units), Int32(nseg), Int32(p.n), Int32(p.inner), Int32(nperseg), Int32(p.p1), Int32(p.p3), centre,
+        Int32(edge), Int32(padtype),
+        grid_dim=(_grid(words), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    var dims = List[Int]()
+    dims.append(rows)
+    dims.append(nperseg)
+    # the FFT pass's work buffers and tables, kept until the download's wait (it does not drain the queue)
+    var hold = List[DeviceBuffer[DType.float32]]()
+    fft_device_pass(ctx, segs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), True, dims,
+                    FftPass(1, p.p2, keep, False, False, Float32(1), False), False, False, False,
+                    spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
+    var onesided = Int32(1 if p.onesided else 0)
+    if stft:
+        var total = lines * keep * nseg
+        ctx.enqueue_function[sig_stft_kernel](
+            spec.unsafe_ptr(), y.unsafe_ptr(), Int32(total), Int32(nseg), Int32(keep), Int32(p.inner), Int32(p.p2),
+            onesided, p.scale, Int32(p.w19),
+            grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    elif csd:
+        var total = lines * keep
+        ctx.enqueue_function[sig_csd_kernel](
+            spec.unsafe_ptr(), y.unsafe_ptr(), Int32(total), Int32(nseg), Int32(units), Int32(keep), Int32(p.inner),
+            Int32(p.p2), onesided, p.scale,
+            grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    else:
+        var total = lines * keep
+        ctx.enqueue_function[sig_wpower_kernel](
+            spec.unsafe_ptr(), y.unsafe_ptr(), Int32(total), Int32(nseg), Int32(keep), Int32(p.inner), Int32(p.p2),
+            onesided, p.scale,
+            grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    transfer_download_f32_into[_SIG_POOL](ctx, y, out_words, f32_ptr(p.y))  # waits inside
+    _ = hold^  # drained by the download's wait
+    _ = x^
+    _ = x2^
+    _ = win^
+    _ = stats^
+    _ = segs^
+    _ = spec^
+    _ = y^
+
+
+def _istft_device(ctx: DeviceContext, p: SigProgram) raises:
+    """istft on the device: the FFT family's inverse real pass over every segment's spectrum, the overlap-add (one
+    thread per output word); the host column is `_istft_host`."""
+    var lines = p.lines()
+    var nfft = p.p2
+    var nseg = p.nc
+    var z = _up(ctx, p.x, 2 * lines * p.n * nseg)
+    var fac = _up(ctx, p.b, p.p0)
+    var norm = _up(ctx, p.c, p.n_out)
+    var xsub = ctx.enqueue_create_buffer[DType.float32](max(lines * nfft * nseg, 1))
+    var dims = List[Int]()
+    dims.append(lines)
+    dims.append(p.n)
+    dims.append(nseg)
+    var hold = List[DeviceBuffer[DType.float32]]()
+    fft_device_pass(ctx, z.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False, dims,
+                    FftPass(1, nfft, nfft, True, True, Float32(1.0 / Float64(nfft)), True), False, False, True,
+                    xsub.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
+    var total = lines * p.n_out
+    var y = ctx.enqueue_create_buffer[DType.float32](total)
+    ctx.enqueue_function[sig_istft_kernel](
+        xsub.unsafe_ptr(), y.unsafe_ptr(), fac.unsafe_ptr(), norm.unsafe_ptr(), Int32(total), Int32(nseg),
+        Int32(p.p0), Int32(p.p1), Int32(nfft), Int32(p.w20), Int32(p.n_out),
+        grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    transfer_download_f32_into[_SIG_POOL](ctx, y, total, f32_ptr(p.y))  # waits inside
+    _ = hold^
+    _ = z^
+    _ = fac^
+    _ = norm^
+    _ = xsub^
+    _ = y^
+
+
+def _wavelet_device(ctx: DeviceContext, p: SigProgram) raises:
+    """dwt, idwt, one cwt scale (one thread per output word) and cusum (one per line) on the device."""
+    var lines = p.lines()
+    var op = p.op
+    var in_words = lines * (p.p1 if op == SIG_OP_IDWT else p.n)
+    var x = _up(ctx, p.x, in_words)
+    var b = _up(ctx, p.b, p.nc if p.b != 0 else 0)
+    var a = _up(ctx, p.a, p.nc if p.a != 0 else 0)
+    var out_words = lines * p.n_out
+    var y = ctx.enqueue_create_buffer[DType.float32](out_words)
+    # the second array: dwt's cD and cusum's S- (outputs, downloaded), or idwt's cD (an input, uploaded)
+    var second: DeviceBuffer[DType.float32]
+    if op == SIG_OP_IDWT:
+        second = _up(ctx, p.zi, lines * p.n)
+    else:
+        second = ctx.enqueue_create_buffer[DType.float32](max(out_words, 1))
+    if op == SIG_OP_CUSUM:
+        ctx.enqueue_function[sig_cusum_kernel](
+            x.unsafe_ptr(), y.unsafe_ptr(), second.unsafe_ptr(), Int32(lines), Int32(p.n), Int32(p.inner), p.scale,
+            bitcast[DType.float32](UInt32(p.w19)),
+            grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[sig_wave_kernel](
+            x.unsafe_ptr(), y.unsafe_ptr(), second.unsafe_ptr(), b.unsafe_ptr(), a.unsafe_ptr(), Int32(out_words),
+            Int32(op), Int32(p.nc), Int32(p.n), Int32(p.n_out), Int32(p.inner), Int32(p.p0), Int32(p.p1), p.scale,
+            grid_dim=(_grid(out_words), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    transfer_download_f32_into[_SIG_POOL](ctx, y, out_words, f32_ptr(p.y))  # waits inside
+    if op == SIG_OP_DWT or op == SIG_OP_CUSUM:
+        transfer_download_f32_into[_SIG_POOL](ctx, second, out_words, f32_ptr(p.zf))
+    _ = x^
+    _ = b^
+    _ = a^
+    _ = second^
+    _ = y^
+
+
+def sig_run_device_words(addr: Int, length: Int) raises:
+    """Every program of a job, in order (a driver loop over a transform's levels or scales). PELT and BOCPD, the
+    CPU-only methods, run on the host column (signal/changepoint.mojo)."""
+    var count = sig_program_count(length)
+    for i in range(count):  # driver-loop: over the job's programs (levels, scales, nodes)
+        var p = sig_program_read(addr + 8 * SIG_WORDS * i, SIG_WORDS)
+        if p.host_only():
+            sig_run_host(p)
+        else:
+            sig_run_device(p)
