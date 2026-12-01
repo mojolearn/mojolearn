@@ -1,0 +1,192 @@
+# bayes: what the integrator registers in shared files (lane nf-mcmc, 2026-12-01)
+
+The lane created only family files. Every line below goes into a SHARED file at integration; each mirrors the
+survival family's entry in the same file (search `x_survival` / `survival` there) unless the text says otherwise.
+
+## 1. Files the lane could not create (outside its paths): create them with this content
+
+### `python/mojolearn/_surface_bayes.py` (the expansion lane's host surface fragment)
+
+```python
+"""THE BAYES LANE'S HOST SURFACE FRAGMENT (lane nf-mcmc, 2026-12-01).
+
+Owned by the `bayes` expansion lane and merged by host_surface.py at import (`EXPANSION_LANES`). Literal data only:
+no imports, no calls but dict(...). The Bayesian sampling family (release family `bayes`): random-walk Metropolis,
+HMC and NUTS with Stan's windowed warmup, four built-in targets, and ArviZ's convergence diagnostics; one host
+binding `_mojolearn_x_bayes_host` loaded by the glue itself (python/mojolearn/_bayes_door.py). The GPU binding
+`_mojolearn_x_bayes` (bindings/build_x_bayes.sh) runs the samplers on the device from the same bodies (one thread per
+chain); the host binding exports the same RUN entry (the host column) so it routes the GPU name on a CPU-only
+installation. The diagnostics stay on the host.
+"""
+GPU_BINDINGS = ("_mojolearn_x_bayes",)
+FAMILIES = (
+    dict(
+        family="x_bayes",
+        binding="_mojolearn_x_bayes_host",
+        routes="_mojolearn_x_bayes",
+        loaded_by="python/mojolearn/_bayes_door.py",
+        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
+        training_lanes=(
+            # lane nf-mcmc (2026-12-01); RECORD OWED
+            "bayes-nuts",
+            "bayes-hmc-rwm",
+            "bayes-diagnostics",
+        ),
+        inference_lanes=(),
+        forest_kinds=(),
+        classes=(
+            "bayes.MCMC", "bayes.NUTS", "bayes.HMC", "bayes.RandomWalkMetropolis", "bayes.MultivariateNormalModel",
+            "bayes.LinearRegressionModel", "bayes.LogisticRegressionModel", "bayes.HierarchicalNormalModel",
+            "bayes.rhat", "bayes.ess", "bayes.mcse", "bayes.summary",
+        ),
+        display="Bayesian sampling (random-walk Metropolis, HMC, NUTS) and convergence diagnostics (R-hat, ESS, MCSE)",
+        host_modules=(
+            "bayes/common.mojo", "bayes/stream.mojo", "bayes/models.mojo", "bayes/samplers.mojo",
+            "bayes/schedule.mojo", "bayes/run.mojo", "bayes/diagnostics.mojo",
+            "bindings/bayes_family_door.mojo", "bindings/bayes_mcmc_door.mojo", "bindings/bayes_diag_door.mojo",
+        ),
+        exports=(
+            "x_bayes_call",
+            "x_bayes_host_numeric_mode", "x_bayes_host_vendor", "x_bayes_host_column", "x_bayes_host_sabotage",
+            # the RUN entry and read-backs of the GPU binding, the host column behind them
+            "x_bayes_run", "x_bayes_numeric_mode", "x_bayes_vendor",
+        ),
+        gate="tools/identity_break.py (cpu-identity-gate.yml)",
+        wheel_note="Ships: the Bayesian sampling family (host cores, every installation; the CPU route of the "
+                   "samplers beside the GPU binding, and the diagnostics).",
+        ships_in_wheel=True,
+    ),
+)
+TRAINING_LANE_NAMES = {
+    "bayes-nuts": "NUTS through MCMC: a correlated 3-D Gaussian with one adaptation window, and eight schools with "
+                  "thinning; draws, extra fields and last state",
+    "bayes-hmc-rwm": "HMC with num_steps and with trajectory_length on the linear and logistic regressions, and "
+                     "random-walk Metropolis with caller initial points",
+    "bayes-diagnostics": "rhat (rank, split, folded, z_scale, identity), ess (bulk, tail, mean, sd, median, "
+                         "identity), mcse (mean, sd) and summary",
+}
+PUBLIC_PENDING_LANES = {
+    "bayes-nuts": "no reference",
+    "bayes-hmc-rwm": "no reference",
+    "bayes-diagnostics": "no reference",
+}
+```
+
+### `python/mojolearn/_expansion_bayes.py` (every expansion lane has a door; the names live in `mojolearn.bayes`)
+
+```python
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE BAYES LANE'S DOOR (lane nf-mcmc, 2026-12-01).
+
+Owned by the `bayes` expansion lane (`host_surface.EXPANSION_LANES`, fragment `_surface_bayes.py`). The lane's public
+names are in `mojolearn.bayes`, so `__all__` is empty; it carries no saved-model formats.
+"""
+__all__ = ()
+```
+
+### Generated entries (run, do not hand-write)
+
+`python3 tools/merged_bindings.py entries` writes `bindings/entry/entry__mojolearn_x_bayes.mojo` and
+`bindings/entry/entry__mojolearn_x_bayes_host.mojo` (the per-binding PyInit; the module bodies are
+`build__mojolearn_x_bayes` / `build__mojolearn_x_bayes_host`).
+
+### The native check entry
+
+`bayes/checks/bayes_check.mojo` is a TestSuite file (`# native-check: cpu gpu`, `main()` that discovers
+`test_bayes_samplers`, `test_bayes_diagnostics`). Register it where the native-check runner discovers suites (the
+other families' entries are under `checks/native_tests/`): either move it to
+`checks/native_tests/bayes_check.mojo` unchanged, or add `bayes/checks/` to the runner's search. The suite bodies
+(`bayes/checks/sampler_checks.mojo`, `bayes/checks/diagnostics_checks.mojo`) stay where they are.
+
+## 2. Edits to shared files (exact lines)
+
+- `python/mojolearn/host_surface.py` `EXPANSION_LANES`: append after `"stats"`:
+  `# lane nf-mcmc (2026-12-01): mojolearn.bayes (python/mojolearn/_surface_bayes.py)` then `"bayes"`.
+- `python/mojolearn/__init__.py` `_LAZY_NAMES`: `# lane nf-mcmc (2026-12-01): Bayesian sampling and diagnostics
+  (NumPyro / ArviZ names), loaded on first touch` then `"bayes": None,` (beside `"fft": None,`); and `"bayes",` in
+  the module-name list after `"pharmacometrics",`.
+- `python/mojolearn/_host_routes.py`: regenerate (`python3 tools/host_routes_table.py --write`): it adds
+  `'_mojolearn_x_bayes'` to the GPU-binding tuples and `'_mojolearn_x_bayes': '_mojolearn_x_bayes_host'` to the
+  route maps.
+- `python/mojolearn/_verify_device.py` `NON_COMPUTING`: the sampler and model specs carry no side (the `MCMC` that
+  reads them does, as the Gaussian-process kernel specs): add
+  `"NUTS", "HMC", "RandomWalkMetropolis", "MultivariateNormalModel", "LinearRegressionModel",
+  "LogisticRegressionModel", "HierarchicalNormalModel",` with the comment
+  `# Bayesian sampler and target specifications (nf-mcmc, 2026-12-01): bayes.MCMC carries the side`.
+- `bindings/merged_groups.json`:
+  - GPU groups (both directory sets where `_mojolearn_native_survival` appears, identical and fast):
+    `"_mojolearn_native_bayes": ["_mojolearn_x_bayes"]`;
+  - host groups: `"_mojolearn_native_x_bayes_host": ["_mojolearn_x_bayes_host"]`;
+  - `darwin_metal1` list: `"_mojolearn_x_bayes"` (bindings/build_x_bayes.sh passes `--target-accelerator metal:1`
+    on macOS);
+  - `_doc`: `"2026-12-01 (lane nf-mcmc): _mojolearn_native_bayes holds the Bayesian sampling family's GPU binding
+    _mojolearn_x_bayes; _mojolearn_native_x_bayes_host its host binding (release family bayes)."`
+- `bindings/development_groups.json`: GPU `"x_bayes": ["_mojolearn_x_bayes"]`; host `"x_bayes":
+  ["_mojolearn_x_bayes_host"]`.
+- `bindings/release_families.json`:
+  - `families`: `"bayes": ["_mojolearn_x_bayes", "_mojolearn_x_bayes_host"]`;
+  - python rules: `["bayes.py", "bayes"]`, `["_bayes*.py", "bayes"]`, `["_surface_bayes.py", "bayes"]`,
+    `["_expansion_bayes.py", "bayes"]`;
+  - lanes: run `python3 tools/release_families.py derive --write` (the three lanes are declared in
+    `bindings/lane_tests/bayes.json`, so their set is `bayes`); recorder slot: as the survival lanes'.
+- `tools/release_github_build.py` build peaks (no recorded peak yet; start at the survival rows):
+  `("host", "_mojolearn_native_x_bayes_host", "cuda"): 14, ("host", "_mojolearn_native_x_bayes_host", "hip"): 13,`
+  `("identical", "_mojolearn_native_bayes", "cuda"): 13, ("identical", "_mojolearn_native_bayes", "hip"): 13,`
+  `("fast", "_mojolearn_native_bayes", "cuda"): 11, ("fast", "_mojolearn_native_bayes", "hip"): 11,`
+  with the comment `# lane nf-mcmc (2026-12-01): the bayes family's host and GPU groups start at the survival rows;
+  no RECORDED_UNIT_PEAK_GIB row yet.`
+- `tools/bench_board_families.py`: no row (no board recipe; measurement is ad hoc).
+- Packaging / smoke lists and `_backend` module lists: every list that names `_mojolearn_x_survival` or
+  `_mojolearn_x_survival_host` (packaging/linux, packaging/macos, the smoke lists, `_backend._MODULES` and the
+  classical FAST set if survival is in it) gets `_mojolearn_x_bayes` / `_mojolearn_x_bayes_host` beside it. The
+  binding builds IDENTICAL and FAST like survival (bindings/build_x_bayes.sh reads MOJOLEARN_NUMERIC_MODE).
+- `tools/identity_lanes/coverage_sabotage.tsv` (TAB separated: arm, patch, bindings, side, lanes, why):
+
+```
+coverage-bayes-nuts-uturn	bayes/sabotage/nuts_uturn.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	bayes-nuts	bayes/samplers.mojo nuts_transition (the body both columns run) tests the whole trajectory's U-turn with the left momentum twice (lane nf-mcmc): trees stop at other depths, every NUTS draw and extra field moves on both sides. Not yet measured.
+coverage-bayes-accept	bayes/sabotage/hmc_accept.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	bayes-hmc-rwm,bayes-nuts	bayes/samplers.mojo accept_of squares the acceptance probability below 1 (lane nf-mcmc): HMC and random-walk accept decisions and every accept_prob move on both sides. Not yet measured.
+coverage-bayes-models	bayes/sabotage/linreg_grad.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	bayes-hmc-rwm	bayes/models.mojo _regression adds 0.125 to each residual in the coefficient gradient (lane nf-mcmc): every HMC trajectory of the two regressions moves on both sides. Not yet measured.
+coverage-bayes-gpu	bayes/sabotage/device_segment.patch	build_x_bayes	gpu	bayes-nuts,bayes-hmc-rwm	bayes/device.mojo k_segment runs chain c on chain c + 1's stream (lane nf-mcmc): the device draws move; the host column is untouched. Not yet measured.
+coverage-bayes-cpu	bayes/sabotage/host_segment.patch	build_x_bayes_host	cpu	bayes-nuts,bayes-hmc-rwm	bayes/run.mojo run_host's segment task runs chain c on chain c + 1's stream (lane nf-mcmc): the host draws move; the device is untouched. Not yet measured.
+coverage-bayes-diagnostics	bayes/sabotage/diag_ess.patch	build_x_bayes_host	cpu	bayes-diagnostics	bayes/diagnostics.mojo ess_of drops the -1 of the autocorrelation time (lane nf-mcmc): every ESS and MCSE and the summary move; CPU only (one-sided lane). Not yet measured.
+```
+
+- `tools/identity_break.py` `LANE_REVISIONS`: none needed for new lanes (no recorded reference exists; RECORD OWED
+  at the release). If the integrator's convention stamps new lanes, use `"nf-mcmc-20261201-1"`.
+- `tools/fixture_floors.py`: the floors of the three lanes, if the file lists per-lane floors: bayes-nuts 4 chains,
+  40 warmup, 24 draws; bayes-hmc-rwm 48 rows, 40 warmup, 16 draws; bayes-diagnostics 4 x 50 x 3 and 3 x 21.
+- `docs-site/user_guide/bayes.md` (new page; and `bayes` in `docs-site/user_guide/index.md` after `pharmacometrics`):
+  the module docstring of python/mojolearn/bayes.py is its text (what it does, the sampler and model tables of
+  docs/families/bayes.md without the hazard rows and lane notes, the example). Nothing to add to
+  `docs-site/api_exclude.txt` unless the first compile or run finds a defect.
+- `README.md` table, after the pharmacometrics row:
+  `| Bayesian sampling | NUTS, HMC and random-walk Metropolis with Stan's warmup, many chains at once on the GPU; R-hat, bulk and tail ESS, MCSE |`
+- `SUPPORT_MATRIX.md`: a row as survival's, family bayes, GPU and CPU for the samplers, CPU for the diagnostics.
+
+## 3. Depends on other nf lanes
+
+- **nf-randstreams** (public random streams): not pushed when this lane ran (`origin/lane/nf-randstreams` absent), so
+  the family reads the tree's Philox stream through the ONE adapter `bayes/stream.mojo` (`bayes_block`,
+  `bayes_unit`, `bayes_normal`). When nf-randstreams lands, re-point those three functions at its interface; the
+  draws' keying (seed, chain, iteration, purpose, index) must stay a pure function of position. Bits change on every
+  column together (RECORD OWED).
+
+## 4. What the integrator builds and runs
+
+- Builds: `bindings/build_x_bayes.sh` (GPU: identical and fast; NVIDIA, AMD, Metal) and
+  `bindings/build_x_bayes_host.sh` (host family `x_bayes`), after the registry lines above.
+- Native check: `bayes/checks/bayes_check.mojo` on the CPU build and on a GPU build (the GPU build compares the device
+  column with the host column word for word for every sampler and model).
+- Python: `python/mojolearn/tests/test_bayes_mcmc.py`, `python/mojolearn/tests/test_bayes_diagnostics.py`.
+- Sabotage patch check (static): `git apply --check bayes/sabotage/*.patch`.
+- Verify lanes `bayes-nuts`, `bayes-hmc-rwm`, `bayes-diagnostics`: RECORD OWED at the release.
+
+## 5. Left (with the reason)
+
+- User models through a `mojolearn.ops` Program with the tree's autograd: the per-thread chain body cannot call the
+  Program executor (a Program is a host-driven sequence of launches over Session tensors). It needs a batched-chain
+  driver: all chains' positions as one (chains, d) tensor, each leapfrog step one forward and backward of the
+  Program over it, the accept, U-turn and selection decisions in small kernels between steps (the same H1-H9 bodies
+  on vectors). A design of its own; its lane can reuse bayes/schedule.mojo, the dual averaging and Welford bodies and
+  the stream adapter unchanged.

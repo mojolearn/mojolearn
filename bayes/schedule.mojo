@@ -81,7 +81,11 @@ def window_ends(num_warmup: Int, adapt_mass: Bool, mut win_lo: Int, mut win_hi: 
 
 def make_schedule(num_warmup: Int, num_samples: Int, adapt_mass: Bool) -> Schedule:
     var sch = Schedule()
-    var ends = window_ends(num_warmup, adapt_mass, sch.win_lo, sch.win_hi)
+    var win_lo = 0
+    var win_hi = 0
+    var ends = window_ends(num_warmup, adapt_mass, win_lo, win_hi)
+    sch.win_lo = win_lo
+    sch.win_hi = win_hi
     var total = num_warmup + num_samples
     var at = 0
     var e = 0
