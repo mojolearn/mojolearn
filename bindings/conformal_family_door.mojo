@@ -15,10 +15,12 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.conformal_array_door import (
     conformal_split_interval, conformal_split_set, conformal_regression_coverage, conformal_regression_width,
     conformal_class_coverage, conformal_class_width, conformal_folds, conformal_cross_interval,
+    conformal_cqr_interval,
 )
 from bindings.conformal_estimator_door import (
     scr_fit, scr_conformalize, scr_predict_interval, scr_predict, scc_fit, scc_conformalize, scc_predict_set,
-    scc_predict, ccr_fit_conformalize, ccr_predict_interval, ccr_predict,
+    scc_predict, ccr_fit_conformalize, ccr_predict_interval, ccr_predict, cqr_fit, cqr_conformalize,
+    cqr_predict_interval, cqr_predict,
 )
 
 #: The operation words of `x_conformal_call(op, args, context)`; python/mojolearn/_conformal_door.py spells the same
@@ -42,6 +44,11 @@ comptime CONF_OP_CROSS_INTERVAL = 15
 comptime CONF_OP_CCR_FIT_CONFORMALIZE = 16
 comptime CONF_OP_CCR_PREDICT_INTERVAL = 17
 comptime CONF_OP_CCR_PREDICT = 18
+comptime CONF_OP_CQR_INTERVAL = 19
+comptime CONF_OP_CQR_FIT = 20
+comptime CONF_OP_CQR_CONFORMALIZE = 21
+comptime CONF_OP_CQR_PREDICT_INTERVAL = 22
+comptime CONF_OP_CQR_PREDICT = 23
 
 
 def conformal_python_error(var error: Error) -> PyObjectPtr:
@@ -102,6 +109,16 @@ def conformal_call(op: Int, args: PythonObject, context: PythonObject) raises ->
         return ccr_predict_interval(args, context)
     if op == CONF_OP_CCR_PREDICT:
         return ccr_predict(args, context)
+    if op == CONF_OP_CQR_INTERVAL:
+        return conformal_cqr_interval(args, context)
+    if op == CONF_OP_CQR_FIT:
+        return cqr_fit(args, context)
+    if op == CONF_OP_CQR_CONFORMALIZE:
+        return cqr_conformalize(args, context)
+    if op == CONF_OP_CQR_PREDICT_INTERVAL:
+        return cqr_predict_interval(args, context)
+    if op == CONF_OP_CQR_PREDICT:
+        return cqr_predict(args, context)
     raise Error("RuntimeError: unknown native conformal operation " + String(op))
 
 

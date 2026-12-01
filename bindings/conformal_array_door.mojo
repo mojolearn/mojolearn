@@ -11,7 +11,8 @@ with the GIL released. PACK: float64, uint8 or int32 Arrays. No module state.
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.conformal_unpack import (
-    ConfVec, ConfBlock, conf_none, conf_vec, conf_mat, conf_same, conf_levels, conf_float, conf_int, conf_flag,
+    ConfVec, ConfBlock, conf_none, conf_vec, conf_mat, conf_same, conf_levels, conf_level_one, conf_float, conf_int,
+    conf_flag,
     conf_choice, conf_seed, conf_device, conf_codes, conf_positive, conf_f64_out, conf_u8_out, conf_i32_out,
     conf_shape3, conf_block,
 )
@@ -20,6 +21,7 @@ from conformal.split import (
     SplitCalibration, split_calibrate, split_intervals, split_scores, level_quantiles, level_ranks,
 )
 from conformal.cross import cross_run, METHOD_PLUS, METHOD_MINMAX, METHOD_BASE
+from conformal.cqr import CqrCalibration, cqr_calibrate, cqr_intervals
 from conformal.classify import (
     ClassCalibration, class_calibrate, class_sets, CLASS_LAC, CLASS_APS, CLASS_RAPS, LAST_FALSE, LAST_TRUE,
     LAST_RANDOMIZED,
@@ -350,3 +352,49 @@ def conformal_cross_interval(args: PythonObject, context: PythonObject) raises -
     # PACK
     return conf_f64_out(out, conf_shape3(n_test, 2, n_levels), context)
 
+
+
+# ---------------------------------------------------------------- conformalized quantile regression
+
+
+def conformal_cqr_interval(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """conformalized_quantile_interval(y_pred_low, y_pred_high, y_conformalize, y_pred_low_conformalize,
+    y_pred_high_conformalize, confidence_level, symmetric_correction, allow_infinite_bounds, device)."""
+    # UNPACK
+    var who = String("conformalized_quantile_interval")
+    conf_device(args[8], who, context)
+    var lo = conf_vec(args[0], who, "y_pred_low", context)
+    var hi = conf_vec(args[1], who, "y_pred_high", context)
+    var y = conf_vec(args[2], who, "y_conformalize", context)
+    var lo_c = conf_vec(args[3], who, "y_pred_low_conformalize", context)
+    var hi_c = conf_vec(args[4], who, "y_pred_high_conformalize", context)
+    conf_same(hi, lo.n, who, "y_pred_high", "y_pred_low")
+    if y.n < 1:
+        raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
+    conf_same(lo_c, y.n, who, "y_pred_low_conformalize", "y_conformalize")
+    conf_same(hi_c, y.n, who, "y_pred_high_conformalize", "y_conformalize")
+    var c = conf_level_one(args[5], who, context)
+    var symmetric = conf_flag(args[6], who, "symmetric_correction")
+    var clip = not conf_flag(args[7], who, "allow_infinite_bounds")
+    var n = lo.n
+    var m = y.n
+    var lp = lo.ptr()
+    var hp = hi.ptr()
+    var yp = y.ptr()
+    var lcp = lo_c.ptr()
+    var hcp = hi_c.ptr()
+    var out = List[Float64](length=2 * n, fill=0.0)
+    var dp = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
+    # RUN
+    with GILReleased(Python()):
+        var cal = cqr_calibrate(yp, lcp, hcp, m)
+        cqr_intervals(lp, hp, n, F64P(unsafe_from_address=Int(cal.sorted_low.unsafe_ptr())),
+                      F64P(unsafe_from_address=Int(cal.sorted_high.unsafe_ptr())),
+                      F64P(unsafe_from_address=Int(cal.sorted_sym.unsafe_ptr())), m, c, symmetric, clip, dp)
+    _ = lo^
+    _ = hi^
+    _ = y^
+    _ = lo_c^
+    _ = hi_c^
+    # PACK
+    return conf_f64_out(out, conf_shape3(n, 2, 1), context)

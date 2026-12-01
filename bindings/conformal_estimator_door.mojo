@@ -18,12 +18,13 @@ PACK: fitted attributes on the wrapper; (y_pred, intervals) or (y_pred, sets). N
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from bindings.py_balanced import py_call, py_type, py_get, py_setattr
+from bindings.py_balanced import py_call, py_type, py_get, py_setattr, py_setitem
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.prep_native_estimator_door import prep_entry_call
 from bindings.conformal_unpack import (
-    ConfVec, conf_none, conf_vec, conf_mat, conf_same, conf_levels, conf_float, conf_int, conf_flag, conf_choice,
+    ConfVec, conf_none, conf_vec, conf_mat, conf_same, conf_levels, conf_level_one, conf_float, conf_int, conf_flag,
+    conf_choice,
     conf_seed, conf_device, conf_codes, conf_f64_out, conf_u8_out, conf_i32_out, conf_shape3,
 )
 from bindings.conformal_array_door import (
@@ -37,6 +38,7 @@ from conformal.cross import (
     FoldRows, group_by_fold, complement_rows, fold_rows, fold_words, scatter_words, copy_words, aggregate_folds,
     cross_intervals, METHOD_BASE,
 )
+from conformal.cqr import CqrCalibration, cqr_calibrate, cqr_intervals, cqr_quantile_levels
 from conformal.classify import ClassCalibration, class_calibrate, class_sets, CLASS_LAC, LAST_TRUE, LAST_RANDOMIZED
 
 
@@ -611,3 +613,162 @@ def ccr_predict(args: PythonObject, context: PythonObject) raises -> PythonObjec
         return est_call(fitted_estimator(model, who), "predict", Python.tuple(args[1]), PythonObject(None), context)
     var preds = fold_predictions(model, args[1], who, context)
     return ccr_point(model, args[1], how, preds, who, context)
+
+
+# ---------------------------------------------------------------- ConformalizedQuantileRegressor
+
+
+def quantile_parameter(est: PythonObject, who: String) raises -> String:
+    """The constructor parameter that sets a quantile model's level (MAPIE's table, for the classes the package
+    has): QuantileRegressor's `quantile`."""
+    var name = String(py_type(est).__name__)
+    if name == "QuantileRegressor":
+        return String("quantile")
+    raise Error("TypeError: " + who + ": with prefit=False the estimator must be a quantile regressor whose level"
+                + " the wrapper can set (mojolearn.QuantileRegressor), got " + name + "; or pass a list of three"
+                + " estimators [lower, upper, median]")
+
+
+def three_estimators(value: PythonObject, who: String) raises -> PythonObject:
+    """A list or tuple of exactly three estimators [lower, upper, median], else None."""
+    var b = native_loaded_module("builtins")
+    if py_type(value) is not b.list and py_type(value) is not b.tuple:
+        return PythonObject(None)
+    if len(value) != 3:
+        raise Error("ValueError: " + who + ": a list of estimators must hold three: [lower, upper, median]")
+    return py_call(b.list, value)
+
+
+def cqr_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """ConformalizedQuantileRegressor.fit(X_train, y_train, fit_params): args = (model, X_train, y_train,
+    fit_params). Three native clones, at the levels (1 - c) / 2, (1 + c) / 2 and 0.5 (MAPIE's order: lower, upper,
+    median), each fitted on the training rows."""
+    var who = String("ConformalizedQuantileRegressor.fit")
+    var model = args[0]
+    conf_device(family_raw_get(model, "device"), who, context)
+    if conf_flag(family_raw_get(model, "prefit"), who, "prefit"):
+        raise Error("ValueError: " + who + ": the estimators are prefit (prefit=True); call conformalize directly, or"
+                    + " construct the wrapper with prefit=False to fit here")
+    var c = conf_level_one(family_raw_get(model, "confidence_level"), who, context)
+    var fit_kw = keywords_of(args[3], who, "fit_params")
+    var given = family_raw_get(model, "estimator")
+    var b = native_loaded_module("builtins")
+    var fitted = py_call(b.list)
+    var listed = three_estimators(given, who)
+    if listed is not None:
+        for j in range(3):  # driver-loop: over the three quantile models (each fit runs across the cores inside it)
+            var clone = est_clone(listed[j], context)
+            _ = est_call(clone, "fit", Python.tuple(args[1], args[2]), fit_kw, context)
+            _ = py_call(fitted.append, clone)
+    else:
+        var est = wrapper_estimator(model, "conformal_default_quantile", context)
+        var parameter = quantile_parameter(est, who)
+        var levels = cqr_quantile_levels(c)
+        for j in range(3):  # driver-loop: over the three quantile models (each fit runs across the cores inside it)
+            var clone = est_clone(est, context)
+            var params = Python.dict()
+            var level = levels[0] if j == 0 else (levels[1] if j == 1 else 0.5)
+            py_setitem(params, PythonObject(parameter), PythonObject(level))
+            est_set_params(clone, params, context)
+            _ = est_call(clone, "fit", Python.tuple(args[1], args[2]), fit_kw, context)
+            _ = py_call(fitted.append, clone)
+    py_setattr(model, "estimators_", fitted)
+    return model
+
+
+def cqr_models(model: PythonObject, who: String) raises -> PythonObject:
+    var fitted = family_raw_get_or(model, "estimators_", PythonObject(None))
+    if fitted is None:
+        raise Error("ValueError: " + who + ": the quantile models are not fitted; call fit first (prefit=False), or"
+                    + " pass three fitted estimators [lower, upper, median] with prefit=True")
+    return fitted
+
+
+def cqr_conformalize(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """ConformalizedQuantileRegressor.conformalize(X_conformalize, y_conformalize, predict_params): args = (model, X,
+    y, predict_params). Keeps the two tails' scores and the three ascending copies."""
+    var who = String("ConformalizedQuantileRegressor.conformalize")
+    var model = args[0]
+    conf_device(family_raw_get(model, "device"), who, context)
+    var levels = conf_levels(family_raw_get(model, "confidence_level"), who, context)
+    _ = conf_level_one(family_raw_get(model, "confidence_level"), who, context)
+    if conf_flag(family_raw_get(model, "prefit"), who, "prefit"):
+        var listed = three_estimators(family_raw_get(model, "estimator"), who)
+        if listed is None:
+            raise Error("ValueError: " + who + ": prefit=True needs a list of three fitted estimators [lower, upper,"
+                        + " median]")
+        py_setattr(model, "estimators_", listed)
+    var fitted = cqr_models(model, who)
+    var predict_kw = keywords_of(args[3], who, "predict_params")
+    var y = conf_vec(args[2], who, "y_conformalize", context)
+    if y.n < 1:
+        raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
+    var lo = predict_vec(fitted[0], args[1], predict_kw, who, context)
+    var hi = predict_vec(fitted[1], args[1], predict_kw, who, context)
+    conf_same(lo, y.n, who, "the lower model's predictions", "y_conformalize")
+    conf_same(hi, y.n, who, "the upper model's predictions", "y_conformalize")
+    var m = y.n
+    var yp = y.ptr()
+    var lp = lo.ptr()
+    var hp = hi.ptr()
+    var cal = CqrCalibration()
+    with GILReleased(Python()):
+        cal = cqr_calibrate(yp, lp, hp, m)
+    _ = y^
+    _ = lo^
+    _ = hi^
+    py_setattr(model, "conformity_scores_", conf_f64_out(cal.scores, Python.tuple(m, 2), context))
+    py_setattr(model, "_conformal_sorted_low", conf_f64_out(cal.sorted_low, Python.tuple(m), context))
+    py_setattr(model, "_conformal_sorted_high", conf_f64_out(cal.sorted_high, Python.tuple(m), context))
+    py_setattr(model, "_conformal_sorted", conf_f64_out(cal.sorted_sym, Python.tuple(m), context))
+    py_setattr(model, "_conformal_levels", levels.array)
+    return model
+
+
+def cqr_predict_interval(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """ConformalizedQuantileRegressor.predict_interval(X, minimize_interval_width, allow_infinite_bounds,
+    symmetric_correction): args = (model, X, minimize_interval_width, allow_infinite_bounds, symmetric_correction).
+    Returns (y_pred: the median model's prediction, y_pred_intervals (n, 2, 1))."""
+    var who = String("ConformalizedQuantileRegressor.predict_interval")
+    var model = args[0]
+    conf_device(family_raw_get(model, "device"), who, context)
+    _ = conf_flag(args[2], who, "minimize_interval_width")
+    var clip = not conf_flag(args[3], who, "allow_infinite_bounds")
+    var symmetric = conf_flag(args[4], who, "symmetric_correction")
+    var levels = conf_levels(family_raw_get(model, "confidence_level"), who, context)
+    same_levels(model, levels, who, "conformalize", context)
+    var c = levels.ptr()[0]
+    var fitted = cqr_models(model, who)
+    var s_low = conf_vec(family_raw_get(model, "_conformal_sorted_low"), who, "_conformal_sorted_low", context)
+    var s_high = conf_vec(family_raw_get(model, "_conformal_sorted_high"), who, "_conformal_sorted_high", context)
+    var s_sym = conf_vec(family_raw_get(model, "_conformal_sorted"), who, "_conformal_sorted", context)
+    var lo = predict_vec(fitted[0], args[1], PythonObject(None), who, context)
+    var hi = predict_vec(fitted[1], args[1], PythonObject(None), who, context)
+    conf_same(hi, lo.n, who, "the upper model's predictions", "the lower model's")
+    var y_pred = est_call(fitted[2], "predict", Python.tuple(args[1]), PythonObject(None), context)
+    var n = lo.n
+    var m = s_sym.n
+    var out = List[Float64](length=2 * n, fill=0.0)
+    var dp = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
+    var lp = lo.ptr()
+    var hp = hi.ptr()
+    var slp = s_low.ptr()
+    var shp = s_high.ptr()
+    var ssp = s_sym.ptr()
+    with GILReleased(Python()):
+        cqr_intervals(lp, hp, n, slp, shp, ssp, m, c, symmetric, clip, dp)
+    _ = lo^
+    _ = hi^
+    _ = s_low^
+    _ = s_high^
+    _ = s_sym^
+    _ = levels^
+    return Python.tuple(y_pred, conf_f64_out(out, conf_shape3(n, 2, 1), context))
+
+
+def cqr_predict(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """ConformalizedQuantileRegressor.predict(X): the median model's prediction."""
+    var who = String("ConformalizedQuantileRegressor.predict")
+    var model = args[0]
+    conf_device(family_raw_get(model, "device"), who, context)
+    return est_call(cqr_models(model, who)[2], "predict", Python.tuple(args[1]), PythonObject(None), context)

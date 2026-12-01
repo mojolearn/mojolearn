@@ -130,13 +130,39 @@ def _(ml, X, yc, yr, Xh=None):
     return _functions_resident(ml, "cross_conformal_interval", run, form="scalar")
 
 
+@lane("fn-conformal-cqr")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.conformal.conformalized_quantile_interval (lane nf-conformal, 2026-12-01; RECORD OWED): 300
+    conformalization rows and 100 test rows of `_conformal_regression_fixture`, with a lower and an upper band
+    around the prediction (offsets from the hashed stream, rounded: some rows inside, some outside the band);
+    the symmetric and the per-tail correction, and the infinite ends of a level the rows cannot certify."""
+    y, yhat, sigma = _conformal_regression_fixture(400, "fn-conformal-cqr")
+    lo = np.round(yhat - 0.6 * sigma, 3)
+    hi = np.round(yhat + 0.6 * sigma, 3)
+    cf = ml.conformal
+
+    def run(p):
+        return dict(
+            symmetric=_functions_d(cf.conformalized_quantile_interval(lo[300:], hi[300:], y[:300], lo[:300],
+                                                                      hi[:300], confidence_level=0.9,
+                                                                      symmetric_correction=True)),
+            tails=_functions_d(cf.conformalized_quantile_interval(lo[300:], hi[300:], y[:300], lo[:300], hi[:300],
+                                                                  confidence_level=0.9)),
+            infinite=_functions_d(cf.conformalized_quantile_interval(lo[300:], hi[300:], y[:300], lo[:300],
+                                                                     hi[:300], confidence_level=0.999,
+                                                                     allow_infinite_bounds=True)))
+
+    return _functions_resident(ml, "conformalized_quantile_interval", run, form="scalar")
+
+
 @lane("fn-conformal-split-estimators")
 def _(ml, X, yc, yr, Xh=None):
     """mojolearn.conformal.SplitConformalRegressor and SplitConformalClassifier over LinearRegression and
     LogisticRegression (lane nf-conformal, 2026-12-01; RECORD OWED): 120 training, 60 conformalization and 20 test
     rows of three features; each wrapper fitted (prefit=False) through the native estimator entry, conformalized and
-    queried; CrossConformalRegressor with three shuffled folds (CV+, the mean and the median aggregate); the parts
-    digest the scores, the folds, the intervals and the sets."""
+    queried; CrossConformalRegressor with three shuffled folds (CV+, the mean and the median aggregate);
+    ConformalizedQuantileRegressor over QuantileRegressor (its three levels set natively, 200 ADMM iterations at
+    most); the parts digest the scores, the folds, the intervals and the sets."""
     n = 200
     Xf = np.round(_hw((n, 3), "fn-conformal-split-estimators:x", -1.0, 1.0).astype(np.float64), 3)
     yreg = np.round((Xf[:, 0] * 2.0 - Xf[:, 1]) + _hw((n,), "fn-conformal-split-estimators:e", -0.2, 0.2), 3)
@@ -156,7 +182,11 @@ def _(ml, X, yc, yr, Xh=None):
         ccr.fit_conformalize(Xf[:180], yreg[:180])
         ccr_pred, ccr_iv = ccr.predict_interval(Xf[te])
         ccr_med = ccr.predict(Xf[te], aggregate_predictions="median")
+        cqr = cf.ConformalizedQuantileRegressor(ml.QuantileRegressor(alpha=0.0, max_iter=200), confidence_level=0.8)
+        cqr.fit(Xf[tr], yreg[tr]).conformalize(Xf[ca], yreg[ca])
+        cqr_pred, cqr_iv = cqr.predict_interval(Xf[te])
         return dict(regressor=_functions_d(scr.conformity_scores_, reg_pred, reg_iv),
+                    quantile=_functions_d(cqr.conformity_scores_, cqr_pred, cqr_iv),
                     classifier=_functions_d(scc.conformity_scores_, cls_pred, cls_sets),
                     cross=_functions_d(ccr.folds_, ccr.conformity_scores_, ccr_pred, ccr_iv, ccr_med))
 
@@ -171,7 +201,9 @@ _one_sided("fn-conformal-split-classification", missing="gpu",
 _one_sided("fn-conformal-cross", missing="gpu",
            reason="conformal_folds and cross_conformal_interval run on the host cores in float64; device='gpu' is "
                   "refused by name")
+_one_sided("fn-conformal-cqr", missing="gpu",
+           reason="conformalized_quantile_interval runs on the host cores in float64; device='gpu' is refused by name")
 _one_sided("fn-conformal-split-estimators", missing="gpu",
            reason="the conformal wrappers' own step runs on the host cores; device='gpu' is refused by name")
 _batch_decl(_CONFORMAL_BATCH_NA, "fn-conformal-split-regression", "fn-conformal-split-classification",
-            "fn-conformal-cross", "fn-conformal-split-estimators")
+            "fn-conformal-cross", "fn-conformal-cqr", "fn-conformal-split-estimators")

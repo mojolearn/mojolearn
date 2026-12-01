@@ -10,19 +10,22 @@ of `mojolearn.conformal` never load model selection or the linear family).
 """
 from ._conformal_door import (CALL as _CALL, CONTEXT as _CONTEXT, SCR_FIT, SCR_CONFORMALIZE, SCR_PREDICT_INTERVAL,
                               SCR_PREDICT, SCC_FIT, SCC_CONFORMALIZE, SCC_PREDICT_SET, SCC_PREDICT,
-                              CCR_FIT_CONFORMALIZE, CCR_PREDICT_INTERVAL, CCR_PREDICT)
+                              CCR_FIT_CONFORMALIZE, CCR_PREDICT_INTERVAL, CCR_PREDICT, CQR_FIT, CQR_CONFORMALIZE,
+                              CQR_PREDICT_INTERVAL, CQR_PREDICT)
 
-__all__ = ["SplitConformalRegressor", "SplitConformalClassifier", "CrossConformalRegressor"]
+__all__ = ["SplitConformalRegressor", "SplitConformalClassifier", "CrossConformalRegressor",
+           "ConformalizedQuantileRegressor"]
 
 
 def _connect():
     # glue: once, at this module's import: the native estimator entry, its plan table and MAPIE's defaults
     # (prototypes the door clones natively; never fitted themselves)
     from .model_selection import _NATIVE, _NATIVE_CONTEXT
-    from . import LinearRegression, LogisticRegression
+    from . import LinearRegression, LogisticRegression, QuantileRegressor
     _CONTEXT.update(native_estimator_entry=_NATIVE, native_estimator_context=_NATIVE_CONTEXT,
                     conformal_default_regressor=LinearRegression(),
-                    conformal_default_classifier=LogisticRegression())
+                    conformal_default_classifier=LogisticRegression(),
+                    conformal_default_quantile=QuantileRegressor(alpha=0.0))
 
 
 _connect()
@@ -376,3 +379,113 @@ class CrossConformalRegressor:
         y_pred : Array of shape (n_samples,)
         """
         return _CALL(CCR_PREDICT, (self, X, aggregate_predictions), _CONTEXT)
+
+
+class ConformalizedQuantileRegressor:
+    """Conformalized quantile regression (CQR) over quantile regressors (MAPIE's class).
+
+    ``fit`` trains three clones of a quantile regressor at the levels ``(1 - c) / 2``, ``(1 + c) / 2`` and 0.5
+    (lower, upper, median); ``conformalize`` scores the conformalization rows against the lower and upper models'
+    band; ``predict_interval`` returns the median model's prediction and the corrected band (see
+    `conformalized_quantile_interval`).
+
+    Parameters
+    ----------
+    estimator : mojolearn.QuantileRegressor, list of three estimators, or None, default None
+        None uses ``mojolearn.QuantileRegressor(alpha=0.0)``. A single estimator must be a QuantileRegressor (its
+        ``quantile`` is set for each model). A list ``[lower, upper, median]`` is used as given: cloned and fitted
+        with ``prefit=False``, used fitted with ``prefit=True``.
+    confidence_level : float, default 0.9
+        One level, strictly between 0 and 1.
+    prefit : bool, default False
+        True: ``estimator`` is a list of three fitted estimators and ``fit`` is not called.
+    device : {None, "cpu"}, default None
+        Where the conformal step runs (the CPU); the estimators run where their own ``device`` says.
+
+    Attributes
+    ----------
+    estimators_ : list of the [lower, upper, median] models
+    conformity_scores_ : Array of shape (n_conformalize, 2), float64 (``lo - y`` and ``y - hi``)
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> from mojolearn.conformal import ConformalizedQuantileRegressor
+    >>> X = np.linspace(0.0, 1.0, 60).reshape(30, 2); y = X[:, 0] + 0.1 * np.sin(np.arange(30.0))
+    >>> cqr = ConformalizedQuantileRegressor(confidence_level=0.8).fit(X[:20], y[:20]).conformalize(X[20:], y[20:])
+    >>> np.asarray(cqr.predict_interval(X[:2])[1]).shape
+    (2, 2, 1)
+    """
+
+    def __init__(self, estimator=None, confidence_level=0.9, prefit=False, *, device=None):
+        self.estimator = estimator
+        self.confidence_level = confidence_level
+        self.prefit = prefit
+        self.device = device
+
+    def fit(self, X_train, y_train, fit_params=None):
+        """Fit the lower, upper and median quantile models (only with ``prefit=False``).
+
+        Parameters
+        ----------
+        X_train : array-like of shape (n_samples, n_features)
+        y_train : array-like of shape (n_samples,)
+        fit_params : dict or None, default None
+            Keyword arguments of the estimators' ``fit``.
+
+        Returns
+        -------
+        self : ConformalizedQuantileRegressor
+        """
+        return _CALL(CQR_FIT, (self, X_train, y_train, fit_params), _CONTEXT)
+
+    def conformalize(self, X_conformalize, y_conformalize, predict_params=None):
+        """Score rows the models did not train on against the lower and upper models' band.
+
+        Parameters
+        ----------
+        X_conformalize : array-like of shape (n_conformalize, n_features)
+        y_conformalize : array-like of shape (n_conformalize,)
+        predict_params : dict or None, default None
+            Keyword arguments of the estimators' ``predict``.
+
+        Returns
+        -------
+        self : ConformalizedQuantileRegressor
+        """
+        return _CALL(CQR_CONFORMALIZE, (self, X_conformalize, y_conformalize, predict_params), _CONTEXT)
+
+    def predict_interval(self, X, minimize_interval_width=False, allow_infinite_bounds=False,
+                         symmetric_correction=False):
+        """The median model's predictions and the conformalized band.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+        minimize_interval_width : bool, default False
+            Has no effect (each end's correction is already its own conformal quantile).
+        allow_infinite_bounds : bool, default False
+            When the level needs more rows than were given, True returns infinite bounds; False the largest score.
+        symmetric_correction : bool, default False
+            True: one correction on both ends; False: each end its own (see `conformalized_quantile_interval`).
+
+        Returns
+        -------
+        y_pred : the median model's predictions
+        y_pred_intervals : Array of shape (n_samples, 2, 1), float64
+        """
+        return _CALL(CQR_PREDICT_INTERVAL, (self, X, minimize_interval_width, allow_infinite_bounds,
+                                            symmetric_correction), _CONTEXT)
+
+    def predict(self, X):
+        """The median model's predictions.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+
+        Returns
+        -------
+        y_pred : the median model's predictions
+        """
+        return _CALL(CQR_PREDICT, (self, X), _CONTEXT)

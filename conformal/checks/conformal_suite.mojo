@@ -17,6 +17,7 @@ from conformal.classify import (
     LAST_RANDOMIZED,
 )
 from conformal.metrics import regression_coverage, regression_width, class_coverage, class_width
+from conformal.cqr import cqr_calibrate, cqr_intervals, cqr_quantile_levels
 from conformal.cross import (
     cross_run, group_by_fold, complement_rows, fold_rows, aggregate_folds, METHOD_PLUS, METHOD_MINMAX, METHOD_BASE,
     AGG_MEAN, AGG_MEDIAN,
@@ -272,6 +273,30 @@ def check_cross() raises:
     require(agg[0] == 7.5 / 3.0, "mean in fold order")
 
 
+def check_cqr() raises:
+    """Conformalized quantile regression on hand-solved bands: lower model 0, upper model 2 on four rows."""
+    var lo: List[Float64] = [0.0, 0.0, 0.0, 0.0]
+    var hi: List[Float64] = [2.0, 2.0, 2.0, 2.0]
+    var y: List[Float64] = [3.0, 3.5, 1.0, 1.0]
+    var cal = cqr_calibrate(_p(y), _p(lo), _p(hi), 4)
+    require(cal.scores[0] == -3.0 and cal.scores[1] == 1.0 and cal.scores[2] == -3.5 and cal.scores[3] == 1.5,
+            "the two tails' scores, row-major")
+    var tl: List[Float64] = [0.0]
+    var th: List[Float64] = [2.0]
+    var out = List[Float64](length=2, fill=0.0)
+    var sl = _p(cal.sorted_low)
+    var sh = _p(cal.sorted_high)
+    var ss = _p(cal.sorted_sym)
+    # symmetric: max scores [1, 1.5, -1, -1], k = ceil(2.5) = 3: Q = 1, band [-1, 3]
+    cqr_intervals(_p(tl), _p(th), 1, sl, sh, ss, 4, 0.5, True, True, _p(out))
+    require(out[0] == -1.0 and out[1] == 3.0, "symmetric CQR band [-1, 3]")
+    # asymmetric: one-tail level 0.75, k = ceil(3.75) = 4: Q_lo = -1 (narrows), Q_hi = 1.5: band [1, 3.5]
+    cqr_intervals(_p(tl), _p(th), 1, sl, sh, ss, 4, 0.5, False, True, _p(out))
+    require(out[0] == 1.0 and out[1] == 3.5, "asymmetric CQR band [1, 3.5]")
+    var q = cqr_quantile_levels(0.5)
+    require(q[0] == 0.25 and q[1] == 0.75, "quantile levels of 0.5")
+
+
 def conformal_case(which: Int) raises:
     """One independent case of the suite."""
     if which == 0:
@@ -292,9 +317,11 @@ def conformal_case(which: Int) raises:
         check_folds()
     elif which == 8:
         check_cross()
+    elif which == 9:
+        check_cqr()
 
 
-comptime CONFORMAL_CASES = 9
+comptime CONFORMAL_CASES = 10
 
 
 def run_checks() raises:

@@ -3,22 +3,24 @@
 """Conformal prediction: prediction intervals and prediction sets with a finite-sample coverage guarantee.
 
 The array functions take predictions and targets as arrays, so they work with any estimator's output. The
-estimator wrappers (`SplitConformalRegressor`, `SplitConformalClassifier`, `CrossConformalRegressor`) follow MAPIE's
-names and methods and fit and query a mojolearn estimator natively. Every function is one native call; the computation runs on the CPU
+estimator wrappers (`SplitConformalRegressor`, `SplitConformalClassifier`, `CrossConformalRegressor`,
+`ConformalizedQuantileRegressor`) follow MAPIE's names and methods and fit and query a mojolearn estimator natively. Every function is one native call; the computation runs on the CPU
 in float64, with every rank and tie decided by a fixed rule, so the same inputs give the same bits on every
 machine.
 """
 from ._conformal_door import (CALL as _CALL, CONTEXT as _CONTEXT, SPLIT_INTERVAL, SPLIT_SET, REG_COVERAGE,
-                              REG_WIDTH, CLASS_COVERAGE, CLASS_WIDTH, FOLDS, CROSS_INTERVAL)
+                              REG_WIDTH, CLASS_COVERAGE, CLASS_WIDTH, FOLDS, CROSS_INTERVAL,
+                              CQR_INTERVAL)
 
 __all__ = ["split_conformal_interval", "split_conformal_set", "regression_coverage_score",
            "regression_mean_width_score", "classification_coverage_score", "classification_mean_width_score",
-           "conformal_folds", "cross_conformal_interval",
-           "SplitConformalRegressor", "SplitConformalClassifier", "CrossConformalRegressor"]
+           "conformal_folds", "cross_conformal_interval", "conformalized_quantile_interval",
+           "SplitConformalRegressor", "SplitConformalClassifier", "CrossConformalRegressor",
+           "ConformalizedQuantileRegressor"]
 
 #: name -> the module that defines it (the estimator wrappers connect the native estimator entry at their import)
-_LAZY = dict.fromkeys(("SplitConformalRegressor", "SplitConformalClassifier", "CrossConformalRegressor"),
-                      "_conformal_estimators")
+_LAZY = dict.fromkeys(("SplitConformalRegressor", "SplitConformalClassifier", "CrossConformalRegressor",
+                       "ConformalizedQuantileRegressor"), "_conformal_estimators")
 
 
 def __getattr__(name):
@@ -320,3 +322,47 @@ def cross_conformal_interval(y_true, y_pred_oof, folds, y_pred_folds, *, y_pred=
     """
     return _CALL(CROSS_INTERVAL, (y_true, y_pred_oof, folds, y_pred_folds, y_pred, confidence_level, method,
                                   allow_infinite_bounds, device), _CONTEXT)
+
+
+def conformalized_quantile_interval(y_pred_low, y_pred_high, y_conformalize, y_pred_low_conformalize,
+                                    y_pred_high_conformalize, *, confidence_level=0.9, symmetric_correction=False,
+                                    allow_infinite_bounds=False, device=None):
+    """Conformalized quantile regression (CQR) intervals from a lower and an upper quantile model's predictions.
+
+    The models' band ``[lo(x), hi(x)]`` (their levels are usually ``(1 - c) / 2`` and ``(1 + c) / 2``) is widened or
+    narrowed by the conformalization rows' scores so that it covers a new exchangeable row with probability at
+    least ``c``.
+
+    Parameters
+    ----------
+    y_pred_low, y_pred_high : array-like of shape (n_samples,)
+        The quantile models' predictions of the rows to bound.
+    y_conformalize : array-like of shape (n_conformalize,)
+    y_pred_low_conformalize, y_pred_high_conformalize : array-like of shape (n_conformalize,)
+    confidence_level : float, default 0.9
+        One level, strictly between 0 and 1 (the quantile models are fitted for it).
+    symmetric_correction : bool, default False
+        True: one correction ``Q``, the ``ceil((m + 1) c)``-th smallest of ``max(lo - y, y - hi)``, on both ends.
+        False: each end its own correction, from ``lo - y`` and ``y - hi`` at the one-tail rank
+        ``ceil((m + 1)(1 + c) / 2)``.
+    allow_infinite_bounds : bool, default False
+        When the level needs more rows than were given, True returns infinite bounds; False the largest score.
+    device : {None, "cpu"}, default None
+        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+
+    Returns
+    -------
+    Array of shape (n_samples, 2, 1), float64
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import conformal
+    >>> iv = conformal.conformalized_quantile_interval([0.0], [2.0], [1.0, 3.0, -1.0, 1.0], [0.0] * 4, [2.0] * 4,
+    ...                                                confidence_level=0.5, symmetric_correction=True)
+    >>> np.asarray(iv)[0, :, 0].tolist()
+    [-1.0, 3.0]
+    """
+    return _CALL(CQR_INTERVAL, (y_pred_low, y_pred_high, y_conformalize, y_pred_low_conformalize,
+                                y_pred_high_conformalize, confidence_level, symmetric_correction, allow_infinite_bounds,
+                                device), _CONTEXT)
