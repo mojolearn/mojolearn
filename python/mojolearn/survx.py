@@ -46,10 +46,9 @@ class AalenJohansenFitter(_CheckMixin):
         Accepted for lifelines compatibility and fixed (see `jitter_level`): nothing is drawn.
     calculate_variance : bool, default True
         Compute `variance_` and `confidence_interval_`.
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The fit runs on the CPU, and 'gpu' raises ValueError;
-        `cumulative_density_at_times` runs on the installation's device (None) or on the CPU ('cpu'), with the same
-        bits.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: the installation's device (None), the GPU or the CPU. In ``identical`` mode
+        every device gives the same bits.
 
     Attributes
     ----------

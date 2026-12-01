@@ -31,6 +31,7 @@ from core.host_predict_threads import host_predict_chunk
 from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, dexp, dlog, dlt, dgt, dneg
 from survival.common import F64P, tasks_for
 from survx.finegray import RUN_FG_ROWS, FGW_LEN, fg_expand_run_host
+from survx.aj import RUN_AJ_FIT, AJW_LEN, aj_fit_run_host
 from survx.aft import (
     aft_fit, aft_publish, aft_param_count, aft_who, RUN_AFT_FIT, FW_LEN, FW_KIND, FW_N, FW_P, FW_X, FW_T, FW_D, FW_WT,
     FW_PEN, FW_PREC, FW_RPREC, FW_MAXSTEPS,
@@ -288,9 +289,14 @@ def survx_reads_host(address: Int, count: Int) raises:
 
 def survx_run_host(address: Int, count: Int) raises:
     """RUN of one request of `x_survx_run` on the host column (the host binding exports it beside the GPU image's,
-    as the survival family does): a read, a Fine-Gray row expansion (survx/finegray.mojo FGW_*) or an AFT fit
+    as the survival family does): a read, an Aalen-Johansen fit (survx/aj.mojo AJW_*), a Fine-Gray row expansion (survx/finegray.mojo FGW_*) or an AFT fit
     (survx/aft.mojo FW_*: `aft_fit`, then `aft_publish`)."""
     var r = request_ptr(address)
+    if r[0] == RUN_AJ_FIT:
+        if count != AJW_LEN:
+            raise Error("RuntimeError: survx AJ request of " + String(count) + " words")
+        aj_fit_run_host(r)
+        return
     if r[0] == RUN_FG_ROWS:
         if count != FGW_LEN:
             raise Error("RuntimeError: survx row request of " + String(count) + " words")

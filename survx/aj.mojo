@@ -3,13 +3,17 @@
 """The Aalen-Johansen estimator of the cumulative incidence of one cause among competing risks (lane nf-survx,
 2026-12-01), as lifelines' `AalenJohansenFitter`.
 
-THE TABLE. The survival family's Kaplan-Meier event table (survival/km.mojo `km_event_table`, called unchanged):
-one row per unique time of the durations and entry times, with `at_risk`, `removed`, `entrance`, `censored` and
-`observed` = the weight of the subjects with an event of ANY cause at that time. The same table is formed a second
-time with the flags of the cause of interest (the keys, so the rows, are the same), which gives `observed_k`.
+THE TABLE. The Kaplan-Meier event table of survival/km.mojo `km_event_table` (lane cov-nf-b, GPU-gap round,
+2026-12-01: survx's own word bodies, the same statements in the same order, so the host words are the ones
+`km_event_table` wrote): one row per unique time of the durations and entry times (without entry times one more key
+at min(0, the smallest duration), the row whose entrance is every subject), with `at_risk`, `removed`, `entrance`,
+`censored`, `observed` = the weight of the subjects with an event of ANY cause at that time, and `observed_k` (the
+cause of interest) from the same rows in the same pass. The at-risk weights are km's blocked scan (chunks of
+SURV_SCAN_CHUNK rows, the chunk offsets in chunk order).
 
 THE ESTIMATE. S is the all-cause Kaplan-Meier curve of survival/km.mojo `km_fit` on the table rows (lifelines'
-rules for the population and for a row that empties the risk set). With the population n_u of row u (its at-risk
+rules for the population and for a row that empties the risk set; the same log terms, blocked scan and first-empty
+row, as survx bodies). With the population n_u of row u (its at-risk
 weight less its entrants, except on the first row: the rule `km_fit` uses), d_u its all-cause events and k_u its
 events of the cause of interest,
     F(t_u) = sum over rows v <= u of S(t_{v-1}) k_v / n_v           (S(t_{-1}) = 1; a row with n_v <= 0 adds 0)
@@ -33,21 +37,35 @@ THE BAND at level 1 - alpha, z the normal quantile of 1 - alpha / 2, se = sqrt(V
 (F log F < 0, so the lower exponent is above 1 and the upper below 1); where F is 0 or 1, or se is 0, the band is
 [F, F]. Powers are exp(e log F) through the portable exp and log.
 
-PARALLEL PLAN. The tables are the survival family's (parallel sort, per-row tasks, blocked scans); every table row
-is one task unit of the term passes; the prefixes are survival/scan.mojo's fixed chunk tree; every output time is a
-unit of the timeline read. No module state.
+PARALLEL PLAN AND THE TWO COLUMNS. Every pass is ONE body over binary64 words and Int32 indices, run one unit per
+task by `aj_fit` (host) and one unit per thread by survx/survx_device.mojo `aj_fit_device`: the keys, the smallest
+duration (a minimum, exact in any order), the order by (key, index) (core/host_sort64.mojo; on the device
+core/device_sort64.mojo, the same order) and its unique-key segments, one table row per unit, the blocked scans one
+chunk per unit with their chunk-order offsets as one unit, the cumulative incidence and the variance terms one row per
+unit with survival/scan.mojo's fixed-order prefixes (`dev_seg_scan` on the device), one output time per unit. No
+module state.
 """
+from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from survival.common import F64P, mul, logd, expd, sqrtd, tasks_for, last_at_or_before, normal_quantile
-from survival.km import KmFit, KmTable, km_fit, km_event_table, KM_CI_LOGLOG
-from survx.common import indicator_eq, indicator_nonzero, prefix_columns
+from core.host_sort64 import host_sort_ids64
+from core.d64_words import (
+    D64, D64_ZERO, D64_ONE, D64_TWO, D64_HALF, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt, dlt, dle, dgt, dge, deq, dneg,
+    dfrom_int, dto_int,
+)
+from survival.common import F64P, tasks_for, segments, normal_quantile, SURV_SCAN_CHUNK, scan_chunks
+from survival.scan import I8P, seg_scan
+from survival.w64 import WP64, IP32, wp, ip, w_last_at_or_before
+from survival.km import KmTable
 
 #: the event-table columns of `aj_table_rows` (time, removed, observed, observed_k, censored, entrance, at_risk)
 comptime AJ_TABLE_COLUMNS = 7
 
 #: the work columns of the variance pass (a, F a, F^2 a, b, c, F c)
 comptime AJ_VAR_COLUMNS = 6
+
+#: the chunk of the smallest-duration minimum (one unit each)
+comptime AJ_MIN_CHUNK = 256
 
 
 struct AjFit(Movable):
@@ -69,171 +87,455 @@ struct AjFit(Movable):
         self.lower = List[Float64]()
         self.upper = List[Float64]()
 
+    def allocate(mut self, t_count: Int, m: Int):
+        self.table.times = List[Float64](length=t_count, fill=0.0)
+        self.table.removed = List[Float64](length=t_count, fill=0.0)
+        self.table.observed = List[Float64](length=t_count, fill=0.0)
+        self.table.censored = List[Float64](length=t_count, fill=0.0)
+        self.table.entrance = List[Float64](length=t_count, fill=0.0)
+        self.table.at_risk = List[Float64](length=t_count, fill=0.0)
+        self.observed_k = List[Float64](length=t_count, fill=0.0)
+        self.timeline = List[Float64](length=max(m, 1), fill=0.0)
+        self.cif = List[Float64](length=max(m, 1), fill=0.0)
+        self.variance = List[Float64](length=max(m, 1), fill=0.0)
+        self.lower = List[Float64](length=max(m, 1), fill=0.0)
+        self.upper = List[Float64](length=max(m, 1), fill=0.0)
+
+
+# ================================================================ the table bodies (both columns)
+
 
 @always_inline
-def aj_population(s: Int, at_risk: F64P, entrance: F64P) -> Float64:
+def aj_keys_body(i: Int, dur: WP64, entry: WP64, has_entry: Bool, n: Int, keys: WP64):
+    """Subject i's keys: its duration, and its entry time when there are entry times."""
+    keys[i] = dur[i]
+    if has_entry:
+        keys[n + i] = entry[i]
+
+
+@always_inline
+def aj_min_chunk_body(c: Int, dur: WP64, n: Int, part: WP64):
+    """The smallest duration of chunk c (a minimum: exact in any order)."""
+    var lo = c * AJ_MIN_CHUNK
+    var hi = min(lo + AJ_MIN_CHUNK, n)
+    var best = dur[lo]
+    for i in range(lo, hi):  # small-loop(one chunk's durations)
+        if dlt(dur[i], best):
+            best = dur[i]
+    part[c] = best
+
+
+@always_inline
+def aj_base_body(part: WP64, chunks: Int, keys: WP64, n: Int):
+    """The base key min(0, the smallest duration) at keys[n] (survival/km.mojo: the row whose entrance is every
+    subject when there are no entry times)."""
+    var base = D64_ZERO
+    for c in range(chunks):  # small-loop(the minimum's chunks, chunk order)
+        if dlt(part[c], base):
+            base = part[c]
+    keys[n] = base
+
+
+@always_inline
+def aj_rows_body(s: Int, ids: IP32, starts: IP32, keys: WP64, n: Int, has_entry: Bool, wt: WP64, codes: WP64,
+                 cause: D64, tp: WP64, rp: WP64, op: WP64, kp: WP64, cp: WP64, ep: WP64, base_seg: IP32):
+    """Table row s: its time, the weight removed, observed (any cause), observed of the cause, censored (the whole
+    part of removed less observed, km's rule) and entering; the base key's row is marked."""
+    var removed = D64_ZERO
+    var observed = D64_ZERO
+    var observed_k = D64_ZERO
+    var entrance = D64_ZERO
+    for j in range(Int(starts[s]), Int(starts[s + 1])):  # the row's keys, ascending (key, index)
+        var k = Int(ids[j])
+        if k < n:
+            var w = wt[k]
+            removed = dadd(removed, w)
+            if not deq(codes[k], D64_ZERO):
+                observed = dadd(observed, w)
+            if deq(codes[k], cause):
+                observed_k = dadd(observed_k, w)
+        elif has_entry:
+            entrance = dadd(entrance, wt[k - n])
+        else:
+            base_seg[0] = Int32(s)
+    tp[s] = keys[Int(ids[Int(starts[s])])]
+    rp[s] = removed
+    op[s] = observed
+    kp[s] = observed_k
+    cp[s] = dfrom_int(dto_int(dsub(removed, observed)))
+    ep[s] = entrance
+
+
+@always_inline
+def aj_removed_part_body(c: Int, s_count: Int, rp: WP64, tots: WP64):
+    var acc = D64_ZERO
+    for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
+        acc = dadd(acc, rp[s])
+    tots[2 * c + 1] = acc
+
+
+@always_inline
+def aj_base_entrance_body(nc: Int, tots: WP64, ep: WP64, base_seg: IP32):
+    """Without entry times: the base row's entrance is the total removed weight, summed in chunk order."""
+    var total = D64_ZERO
+    for c in range(nc):  # small-loop(the scan chunks, chunk order)
+        total = dadd(total, tots[2 * c + 1])
+    ep[Int(base_seg[0])] = total
+
+
+@always_inline
+def aj_entrance_part_body(c: Int, s_count: Int, ep: WP64, tots: WP64):
+    var acc = D64_ZERO
+    for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
+        acc = dadd(acc, ep[s])
+    tots[2 * c] = acc
+
+
+@always_inline
+def aj_offsets_body(nc: Int, tots: WP64, offs: WP64):
+    """Each chunk's entered and left offsets, in chunk order."""
+    var e_off = D64_ZERO
+    var l_off = D64_ZERO
+    for c in range(nc):  # small-loop(the scan chunks, chunk order)
+        offs[2 * c] = e_off
+        offs[2 * c + 1] = l_off
+        e_off = dadd(e_off, tots[2 * c])
+        l_off = dadd(l_off, tots[2 * c + 1])
+
+
+@always_inline
+def aj_risk_body(c: Int, s_count: Int, rp: WP64, ep: WP64, offs: WP64, arp: WP64):
+    """Chunk c's at-risk weights: entered so far less left so far."""
+    var entered = offs[2 * c]
+    var left = offs[2 * c + 1]
+    for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
+        entered = dadd(entered, ep[s])
+        arp[s] = dsub(entered, left)
+        left = dadd(left, rp[s])
+
+
+@always_inline
+def aj_km_terms_body(c: Int, s_count: Int, obp: WP64, atp: WP64, enp: WP64, ltp: WP64, lsum: WP64,
+                     first_dead: IP32):
+    """Chunk c's Kaplan-Meier log terms log((n - d) / n), their sum and the chunk's first row that empties the
+    risk set (survival/km.mojo `km_fit`)."""
+    var acc = D64_ZERO
+    first_dead[c] = Int32(s_count)
+    for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
+        ltp[s] = D64_ZERO
+        var d = obp[s]
+        if dgt(d, D64_ZERO):
+            var at = dsub(atp[s], enp[s]) if s > 0 else dsub(atp[s], D64_ZERO)
+            var rest = dsub(at, d)
+            if dgt(at, D64_ZERO):
+                if dgt(rest, D64_ZERO):
+                    ltp[s] = dsub(dlog(rest), dlog(at))
+                    acc = dadd(acc, ltp[s])
+                elif deq(rest, D64_ZERO) and Int(first_dead[c]) == s_count:
+                    first_dead[c] = Int32(s)
+    lsum[c] = acc
+
+
+@always_inline
+def aj_km_offsets_body(nc: Int, s_count: Int, lsum: WP64, first_dead: IP32, loffs: WP64, dead: IP32):
+    """The first row that empties the risk set and each chunk's log offset, in chunk order."""
+    var dead_at = s_count
+    var l_off = D64_ZERO
+    for c in range(nc):  # small-loop(the scan chunks, chunk order)
+        if Int(first_dead[c]) < dead_at:
+            dead_at = Int(first_dead[c])
+        loffs[c] = l_off
+        l_off = dadd(l_off, lsum[c])
+    dead[0] = Int32(dead_at)
+
+
+@always_inline
+def aj_km_scan_body(c: Int, s_count: Int, dead: IP32, obp: WP64, ltp: WP64, loffs: WP64, rsp: WP64):
+    """Chunk c's curve S = exp(the running log sum); 0 from the first row that empties the risk set."""
+    var log_s = loffs[c]
+    var dead_at = Int(dead[0])
+    for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's rows, ascending
+        if dgt(obp[s], D64_ZERO):
+            log_s = dadd(log_s, ltp[s])
+        rsp[s] = D64_ZERO if s >= dead_at else dexp(log_s)
+
+
+# ================================================================ the estimate bodies (both columns)
+
+
+@always_inline
+def aj_population(s: Int, at_risk: WP64, entrance: WP64) -> D64:
     """Row s's population: its at-risk weight less its entrants, except on the first row (survival/km.mojo
     `km_fit`, lifelines utils/__init__.py:873-881)."""
-    return at_risk[s] - (entrance[s] if s > 0 else 0.0)
+    return dsub(at_risk[s], entrance[s] if s > 0 else D64_ZERO)
 
 
 @always_inline
-def aj_increment_body(s: Int, at_risk: F64P, entrance: F64P, obs_k: F64P, surv: F64P, dst: F64P):
+def aj_increment_body(s: Int, at_risk: WP64, entrance: WP64, obs_k: WP64, surv: WP64, dst: WP64):
     """Row s's term of the cumulative incidence: S(t_{s-1}) k_s / n_s (0 when n_s <= 0)."""
     var nn = aj_population(s, at_risk, entrance)
-    var lag = surv[s - 1] if s > 0 else 1.0
-    if nn > 0.0 and obs_k[s] != 0.0:
-        dst[s] = mul(lag, obs_k[s] / nn)
+    var lag = surv[s - 1] if s > 0 else D64_ONE
+    if dgt(nn, D64_ZERO) and not deq(obs_k[s], D64_ZERO):
+        dst[s] = dmul(lag, ddiv(obs_k[s], nn))
     else:
-        dst[s] = 0.0
+        dst[s] = D64_ZERO
 
 
 @always_inline
-def aj_var_terms_body(s: Int, at_risk: F64P, entrance: F64P, obs: F64P, obs_k: F64P, surv: F64P, cif: F64P,
-                      dst: F64P):
+def aj_var_terms_body(s: Int, at_risk: WP64, entrance: WP64, obs: WP64, obs_k: WP64, surv: WP64, cif: WP64,
+                      dst: WP64):
     """Row s's six variance factors (module docstring THE VARIANCE): a, F a, F^2 a, b, c, F c."""
     var nn = aj_population(s, at_risk, entrance)
     var d = obs[s]
     var k = obs_k[s]
-    var lag = surv[s - 1] if s > 0 else 1.0
+    var lag = surv[s - 1] if s > 0 else D64_ONE
     var f = cif[s]
-    var a = 0.0
-    var b = 0.0
-    var c = 0.0
-    if nn > 0.0:
-        if nn > d and d != 0.0:
-            a = d / mul(nn, nn - d)
-        if k != 0.0:
-            var n2 = mul(nn, nn)
-            b = mul(mul(lag, lag), mul(k, nn - k)) / mul(n2, nn)
-            c = mul(lag, k) / n2
+    var a = D64_ZERO
+    var b = D64_ZERO
+    var c = D64_ZERO
+    if dgt(nn, D64_ZERO):
+        if dgt(nn, d) and not deq(d, D64_ZERO):
+            a = ddiv(d, dmul(nn, dsub(nn, d)))
+        if not deq(k, D64_ZERO):
+            var n2 = dmul(nn, nn)
+            b = ddiv(dmul(dmul(lag, lag), dmul(k, dsub(nn, k))), dmul(n2, nn))
+            c = ddiv(dmul(lag, k), n2)
     var row = s * AJ_VAR_COLUMNS
     dst[row] = a
-    dst[row + 1] = mul(f, a)
-    dst[row + 2] = mul(f, mul(f, a))
+    dst[row + 1] = dmul(f, a)
+    dst[row + 2] = dmul(f, dmul(f, a))
     dst[row + 3] = b
     dst[row + 4] = c
-    dst[row + 5] = mul(f, c)
+    dst[row + 5] = dmul(f, c)
 
 
 @always_inline
-def aj_variance_at(f: Float64, sums: F64P, s: Int) -> Float64:
+def aj_variance_at(f: D64, sums: WP64, s: Int) -> D64:
     """Var F(t_s) from the six prefix sums of row s (module docstring), the terms added left to right."""
     var row = s * AJ_VAR_COLUMNS
-    var v = mul(f, mul(f, sums[row])) - mul(2.0, mul(f, sums[row + 1])) + sums[row + 2] + sums[row + 3]
-    v = v - mul(2.0, mul(f, sums[row + 4])) + mul(2.0, sums[row + 5])
-    if not (v > 0.0):
-        return 0.0  # PINNED: rounding below 0 (or an exact 0) is 0
+    var v = dadd(dadd(dsub(dmul(f, dmul(f, sums[row])), dmul(D64_TWO, dmul(f, sums[row + 1]))), sums[row + 2]),
+                 sums[row + 3])
+    v = dadd(dsub(v, dmul(D64_TWO, dmul(f, sums[row + 4]))), dmul(D64_TWO, sums[row + 5]))
+    if not dgt(v, D64_ZERO):
+        return D64_ZERO  # PINNED: rounding below 0 (or an exact 0) is 0
     return v
 
 
 @always_inline
-def aj_band(f: Float64, v: Float64, z: Float64) -> Tuple[Float64, Float64]:
-    """The log(-log) band of F with variance v (module docstring THE BAND)."""
-    if not (f > 0.0 and f < 1.0 and v > 0.0):
-        return (f, f)
-    var lf = logd(f)
-    var r = mul(z, sqrtd(v)) / mul(f, lf)  # < 0
-    var lower = expd(mul(expd(-r), lf))
-    var upper = expd(mul(expd(r), lf))
-    return (lower, upper)
+def aj_out_body(j: Int, given: Bool, timeline: WP64, ttp: WP64, t_count: Int, rfp: WP64, wkp: WP64, z: D64,
+                otp: WP64, ofp: WP64, ovp: WP64, olp: WP64, oup: WP64):
+    """Output time j: the time, F, Var F and the log(-log) band (module docstring THE BAND)."""
+    var t = timeline[j] if given else ttp[j]
+    var at = j if not given else w_last_at_or_before(ttp, t_count, t)
+    var f = D64_ZERO
+    var v = D64_ZERO
+    if at >= 0:
+        f = rfp[at]
+        v = aj_variance_at(f, wkp, at)
+    otp[j] = t
+    ofp[j] = f
+    ovp[j] = v
+    if not (dgt(f, D64_ZERO) and dlt(f, D64_ONE) and dgt(v, D64_ZERO)):
+        olp[j] = f
+        oup[j] = f
+        return
+    var lf = dlog(f)
+    var r = ddiv(dmul(z, dsqrt(v)), dmul(f, lf))  # < 0
+    olp[j] = dexp(dmul(dexp(dneg(r)), lf))
+    oup[j] = dexp(dmul(dexp(r), lf))
+
+
+# ================================================================ the host column
+
+
+def _as_i32(src: List[Int]) -> List[Int32]:
+    var n = len(src)
+    var out = List[Int32](length=max(n, 1), fill=Int32(0))
+    var sp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(src.unsafe_ptr())).unsafe_origin_cast[
+        MutAnyOrigin]()
+    var op = ip(Int(out.unsafe_ptr()))
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def body(unit: Int) {imm chunk, imm n, imm sp, imm op}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            op[i] = Int32(sp[i])
+
+    host_parallelize(body, units)
+    return out^
 
 
 def aj_fit(dur: F64P, codes: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Bool, cause: Float64, timeline: F64P,
            n_timeline: Int, alpha: Float64) -> AjFit:
     """The Aalen-Johansen estimate of the cause `cause` from durations `dur`, event codes `codes` (0 censored, k the
     cause), weights `wt` and entry times (when `has_entry`); on the table times when `n_timeline` is 0, else on the
-    caller's ascending `timeline`."""
+    caller's ascending `timeline`. The host column of survx/aj.mojo's bodies."""
+    var dw = wp(Int(dur))
+    var cw = wp(Int(codes))
+    var ww = wp(Int(wt))
+    var ew = wp(Int(entry))
+    var cause_w = bitcast[DType.uint64](cause)
+    # the keys (and the base key without entry times)
+    var ne = n if has_entry else 1
+    var mk = n + ne
+    var keys = List[Float64](length=mk, fill=0.0)
+    var kw = wp(Int(keys.unsafe_ptr()))
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def fill(unit: Int) {imm chunk, imm n, imm dw, imm ew, imm has_entry, imm kw}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's subjects
+            aj_keys_body(i, dw, ew, has_entry, n, kw)
+
+    host_parallelize(fill, units)
+    if not has_entry:
+        var mchunks = (n + AJ_MIN_CHUNK - 1) // AJ_MIN_CHUNK
+        var part = List[Float64](length=max(mchunks, 1), fill=0.0)
+        var pw = wp(Int(part.unsafe_ptr()))
+
+        def low(c: Int) {imm dw, imm n, imm pw}:
+            aj_min_chunk_body(c, dw, n, pw)
+
+        host_parallelize(low, mchunks)
+        aj_base_body(pw, mchunks, kw, n)
+        _ = len(part)
+    # the order by (key, index) and its unique-key rows
+    var kp = F64P(unsafe_from_address=Int(keys.unsafe_ptr()))
+    var sorted_ids = host_sort_ids64(kp, mk)
+    var seg = segments(kp, sorted_ids)
+    var t_count = len(seg) - 1
+    var ids = _as_i32(sorted_ids)
+    var starts = _as_i32(seg)
+    var m = t_count if n_timeline == 0 else n_timeline
     var fit = AjFit()
-    var any_ev = indicator_nonzero(codes, n)
-    var of_k = indicator_eq(codes, n, cause)
-    var anyp = F64P(unsafe_from_address=Int(any_ev.unsafe_ptr()))
-    var ofkp = F64P(unsafe_from_address=Int(of_k.unsafe_ptr()))
-    var none = List[Float64](length=1, fill=0.0)
-    var nonep = F64P(unsafe_from_address=Int(none.unsafe_ptr()))
-    # the all-cause Kaplan-Meier on the table rows (n_timeline 0: the table's own times)
-    var km = km_fit(dur, anyp, wt, entry, n, has_entry, nonep, 0, alpha, KM_CI_LOGLOG)
-    var tk = km_event_table(dur, ofkp, wt, entry, n, has_entry)
-    var t_count = km.table.count()
-    fit.observed_k = tk.observed.copy()
-    _ = tk^
-    var atp = F64P(unsafe_from_address=Int(km.table.at_risk.unsafe_ptr()))
-    var enp = F64P(unsafe_from_address=Int(km.table.entrance.unsafe_ptr()))
-    var obp = F64P(unsafe_from_address=Int(km.table.observed.unsafe_ptr()))
-    var okp = F64P(unsafe_from_address=Int(fit.observed_k.unsafe_ptr()))
-    var svp = F64P(unsafe_from_address=Int(km.survival.unsafe_ptr()))
+    fit.allocate(t_count, m)
+    var tp = wp(Int(fit.table.times.unsafe_ptr()))
+    var rp = wp(Int(fit.table.removed.unsafe_ptr()))
+    var obp = wp(Int(fit.table.observed.unsafe_ptr()))
+    var okp = wp(Int(fit.observed_k.unsafe_ptr()))
+    var cp = wp(Int(fit.table.censored.unsafe_ptr()))
+    var enp = wp(Int(fit.table.entrance.unsafe_ptr()))
+    var atp = wp(Int(fit.table.at_risk.unsafe_ptr()))
+    var base_seg = List[Int32](length=1, fill=Int32(0))
+    var bsw = ip(Int(base_seg.unsafe_ptr()))
+    var idw = ip(Int(ids.unsafe_ptr()))
+    var stw = ip(Int(starts.unsafe_ptr()))
+    var s_units = tasks_for(t_count, mk)
+    var s_chunk = host_predict_chunk(t_count, s_units)
+
+    def rows(unit: Int) {imm s_chunk, imm t_count, imm idw, imm stw, imm kw, imm n, imm has_entry, imm ww, imm cw,
+                         imm cause_w, imm tp, imm rp, imm obp, imm okp, imm cp, imm enp, imm bsw}:
+        for s in range(unit * s_chunk, min((unit + 1) * s_chunk, t_count)):  # this task's table rows
+            aj_rows_body(s, idw, stw, kw, n, has_entry, ww, cw, cause_w, tp, rp, obp, okp, cp, enp, bsw)
+
+    host_parallelize(rows, s_units)
+    # the at-risk weights: km's blocked scan
+    var nc = scan_chunks(t_count)
+    var tots = List[Float64](length=2 * nc, fill=0.0)
+    var offs = List[Float64](length=2 * nc, fill=0.0)
+    var tsw = wp(Int(tots.unsafe_ptr()))
+    var osw = wp(Int(offs.unsafe_ptr()))
+
+    def removed_part(c: Int) {imm t_count, imm rp, imm tsw}:
+        aj_removed_part_body(c, t_count, rp, tsw)
+
+    host_parallelize(removed_part, nc)
+    if not has_entry:
+        aj_base_entrance_body(nc, tsw, enp, bsw)
+
+    def entrance_part(c: Int) {imm t_count, imm enp, imm tsw}:
+        aj_entrance_part_body(c, t_count, enp, tsw)
+
+    host_parallelize(entrance_part, nc)
+    aj_offsets_body(nc, tsw, osw)
+
+    def risk(c: Int) {imm t_count, imm rp, imm enp, imm osw, imm atp}:
+        aj_risk_body(c, t_count, rp, enp, osw, atp)
+
+    host_parallelize(risk, nc)
+    # the all-cause curve on the table rows
+    var lt = List[Float64](length=max(t_count, 1), fill=0.0)
+    var row_s = List[Float64](length=max(t_count, 1), fill=0.0)
+    var lsum = List[Float64](length=nc, fill=0.0)
+    var loffs = List[Float64](length=nc, fill=0.0)
+    var first_dead = List[Int32](length=nc, fill=Int32(0))
+    var dead = List[Int32](length=1, fill=Int32(0))
+    var ltw = wp(Int(lt.unsafe_ptr()))
+    var rsw = wp(Int(row_s.unsafe_ptr()))
+    var lsw = wp(Int(lsum.unsafe_ptr()))
+    var low_ = wp(Int(loffs.unsafe_ptr()))
+    var fdw = ip(Int(first_dead.unsafe_ptr()))
+    var ddw = ip(Int(dead.unsafe_ptr()))
+
+    def km_terms(c: Int) {imm t_count, imm obp, imm atp, imm enp, imm ltw, imm lsw, imm fdw}:
+        aj_km_terms_body(c, t_count, obp, atp, enp, ltw, lsw, fdw)
+
+    host_parallelize(km_terms, nc)
+    aj_km_offsets_body(nc, t_count, lsw, fdw, low_, ddw)
+
+    def km_scan(c: Int) {imm t_count, imm ddw, imm obp, imm ltw, imm low_, imm rsw}:
+        aj_km_scan_body(c, t_count, ddw, obp, ltw, low_, rsw)
+
+    host_parallelize(km_scan, nc)
     # the cumulative incidence on the table rows: one term per row, then the fixed-order prefix
     var row_f = List[Float64](length=max(t_count, 1), fill=0.0)
-    var rfp = F64P(unsafe_from_address=Int(row_f.unsafe_ptr()))
-    var units = tasks_for(t_count, t_count * 4)
-    var chunk = host_predict_chunk(t_count, units)
+    var rfw = wp(Int(row_f.unsafe_ptr()))
+    var r_units = tasks_for(t_count, t_count * 4)
+    var r_chunk = host_predict_chunk(t_count, r_units)
 
-    def incs(unit: Int) {imm chunk, imm t_count, imm atp, imm enp, imm okp, imm svp, imm rfp}:
-        for s in range(unit * chunk, min((unit + 1) * chunk, t_count)):  # this task's table rows
-            aj_increment_body(s, atp, enp, okp, svp, rfp)
+    def incs(unit: Int) {imm r_chunk, imm t_count, imm atp, imm enp, imm okp, imm rsw, imm rfw}:
+        for s in range(unit * r_chunk, min((unit + 1) * r_chunk, t_count)):  # this task's table rows
+            aj_increment_body(s, atp, enp, okp, rsw, rfw)
 
-    host_parallelize(incs, units)
-    prefix_columns(rfp, t_count, 1)
+    host_parallelize(incs, r_units)
+    var first = List[Int8](length=max(t_count, 1), fill=Int8(0))
+    first[0] = Int8(1)
+    var fp8 = I8P(unsafe_from_address=Int(first.unsafe_ptr()))
+    seg_scan(F64P(unsafe_from_address=Int(row_f.unsafe_ptr())), t_count, 1, 0, 1, fp8)
     # the variance's six prefix sums
     var work = List[Float64](length=max(t_count, 1) * AJ_VAR_COLUMNS, fill=0.0)
-    var wkp = F64P(unsafe_from_address=Int(work.unsafe_ptr()))
+    var wkw = wp(Int(work.unsafe_ptr()))
 
-    def var_terms(unit: Int) {imm chunk, imm t_count, imm atp, imm enp, imm obp, imm okp, imm svp, imm rfp, imm wkp}:
-        for s in range(unit * chunk, min((unit + 1) * chunk, t_count)):  # this task's table rows
-            aj_var_terms_body(s, atp, enp, obp, okp, svp, rfp, wkp)
+    def var_terms(unit: Int) {imm r_chunk, imm t_count, imm atp, imm enp, imm obp, imm okp, imm rsw, imm rfw,
+                              imm wkw}:
+        for s in range(unit * r_chunk, min((unit + 1) * r_chunk, t_count)):  # this task's table rows
+            aj_var_terms_body(s, atp, enp, obp, okp, rsw, rfw, wkw)
 
-    host_parallelize(var_terms, units)
-    prefix_columns(wkp, t_count, AJ_VAR_COLUMNS)
+    host_parallelize(var_terms, r_units)
+    seg_scan(F64P(unsafe_from_address=Int(work.unsafe_ptr())), t_count, AJ_VAR_COLUMNS, 0, AJ_VAR_COLUMNS, fp8)
     # the output timeline: the table's times, or the caller's read as a right-continuous step (0 before the first)
-    var m = t_count if n_timeline == 0 else n_timeline
-    fit.timeline = List[Float64](length=max(m, 1), fill=0.0)
-    fit.cif = List[Float64](length=max(m, 1), fill=0.0)
-    fit.variance = List[Float64](length=max(m, 1), fill=0.0)
-    fit.lower = List[Float64](length=max(m, 1), fill=0.0)
-    fit.upper = List[Float64](length=max(m, 1), fill=0.0)
-    var ttp = F64P(unsafe_from_address=Int(km.table.times.unsafe_ptr()))
-    var otp = F64P(unsafe_from_address=Int(fit.timeline.unsafe_ptr()))
-    var ofp = F64P(unsafe_from_address=Int(fit.cif.unsafe_ptr()))
-    var ovp = F64P(unsafe_from_address=Int(fit.variance.unsafe_ptr()))
-    var olp = F64P(unsafe_from_address=Int(fit.lower.unsafe_ptr()))
-    var oup = F64P(unsafe_from_address=Int(fit.upper.unsafe_ptr()))
     var given = n_timeline > 0
-    var z = normal_quantile(1.0 - 0.5 * alpha)
+    var z = bitcast[DType.uint64](normal_quantile(1.0 - 0.5 * alpha))
+    var tlw = wp(Int(timeline))
+    var otw = wp(Int(fit.timeline.unsafe_ptr()))
+    var ofw = wp(Int(fit.cif.unsafe_ptr()))
+    var ovw = wp(Int(fit.variance.unsafe_ptr()))
+    var olw = wp(Int(fit.lower.unsafe_ptr()))
+    var ouw = wp(Int(fit.upper.unsafe_ptr()))
     var o_units = tasks_for(m, m * 8)
     var o_chunk = host_predict_chunk(m, o_units)
 
-    def read(unit: Int) {imm o_chunk, imm m, imm given, imm timeline, imm ttp, imm t_count, imm rfp, imm wkp, imm z,
-                         imm otp, imm ofp, imm ovp, imm olp, imm oup}:
+    def read(unit: Int) {imm o_chunk, imm m, imm given, imm tlw, imm tp, imm t_count, imm rfw, imm wkw, imm z,
+                         imm otw, imm ofw, imm ovw, imm olw, imm ouw}:
         for j in range(unit * o_chunk, min((unit + 1) * o_chunk, m)):  # this task's output times
-            var t = timeline[j] if given else ttp[j]
-            var at = j if not given else last_at_or_before(ttp, t_count, t)
-            var f = 0.0
-            var v = 0.0
-            if at >= 0:
-                f = rfp[at]
-                v = aj_variance_at(f, wkp, at)
-            otp[j] = t
-            ofp[j] = f
-            ovp[j] = v
-            var band = aj_band(f, v, z)
-            olp[j] = band[0]
-            oup[j] = band[1]
+            aj_out_body(j, given, tlw, tp, t_count, rfw, wkw, z, otw, ofw, ovw, olw, ouw)
 
     host_parallelize(read, o_units)
-    # the table is copied, column by column (moving a field out of `km` would leave it partially destroyed:
-    # AGENTS.md part 6)
-    fit.table.times = km.table.times.copy()
-    fit.table.removed = km.table.removed.copy()
-    fit.table.observed = km.table.observed.copy()
-    fit.table.censored = km.table.censored.copy()
-    fit.table.entrance = km.table.entrance.copy()
-    fit.table.at_risk = km.table.at_risk.copy()
-    _ = len(any_ev)
-    _ = len(of_k)
-    _ = len(none)
+    _ = len(keys)
+    _ = len(ids)
+    _ = len(starts)
+    _ = len(base_seg)
+    _ = len(tots)
+    _ = len(offs)
+    _ = len(lt)
+    _ = len(row_s)
+    _ = len(lsum)
+    _ = len(loffs)
+    _ = len(first_dead)
+    _ = len(dead)
     _ = len(row_f)
+    _ = len(first)
     _ = len(work)
-    _ = len(km.survival)
     return fit^
 
 
@@ -285,3 +587,94 @@ def aj_band_rows(fit: AjFit) -> List[Float64]:
 
     host_parallelize(copy_rows, units)
     return out^
+
+
+# ================================================================ the fit request of `x_survx_run`
+
+#: The request words of an Aalen-Johansen fit run by `x_survx_run` (the GPU image: survx/survx_device.mojo
+#: `aj_fit_device`; the host binding: `aj_fit_run_host`). The door owns every buffer: the seven table columns hold
+#: n + max(n, 1) rows (the most keys there can be), the five output columns max(m, 1) words with m the caller's
+#: timeline length or that same bound; the row count comes back in AJW_OSCALARS.
+comptime RUN_AJ_FIT = 7
+comptime AJW_OP = 0
+comptime AJW_N = 1
+comptime AJW_HAS_ENTRY = 2
+comptime AJW_DUR = 3
+comptime AJW_CODES = 4
+comptime AJW_WT = 5
+comptime AJW_ENTRY = 6
+comptime AJW_CAUSE = 7  # a binary64 word
+comptime AJW_TIMELINE = 8
+comptime AJW_NT = 9
+comptime AJW_ALPHA = 10  # a binary64 word
+comptime AJW_TIMES = 11  # out: the table (seven columns)
+comptime AJW_REMOVED = 12
+comptime AJW_OBSERVED = 13
+comptime AJW_OBSERVED_K = 14
+comptime AJW_CENSORED = 15
+comptime AJW_ENTRANCE = 16
+comptime AJW_AT_RISK = 17
+comptime AJW_OTIME = 18  # out: the output timeline (five columns)
+comptime AJW_OCIF = 19
+comptime AJW_OVAR = 20
+comptime AJW_OLOWER = 21
+comptime AJW_OUPPER = 22
+comptime AJW_OSCALARS = 23  # out: the table's row count (one Int word)
+comptime AJW_LEN = 24
+
+
+def _put(src: List[Float64], addr: Int, count: Int):
+    var d = F64P(unsafe_from_address=addr)
+    for k in range(count):  # driver-loop: one copy of a fitted column into the door's buffer
+        d[k] = src[k]
+
+
+def aj_fit_run_host(r: MutPointer[Int, MutAnyOrigin]):
+    """An AJ fit request on the host column (the host binding's `x_survx_run`)."""
+    var n = r[AJW_N]
+    var nt = r[AJW_NT]
+    var fit = aj_fit(F64P(unsafe_from_address=r[AJW_DUR]), F64P(unsafe_from_address=r[AJW_CODES]),
+                     F64P(unsafe_from_address=r[AJW_WT]), F64P(unsafe_from_address=r[AJW_ENTRY]), n,
+                     r[AJW_HAS_ENTRY] != 0, bitcast[DType.float64](Int64(r[AJW_CAUSE])),
+                     F64P(unsafe_from_address=r[AJW_TIMELINE]), nt, bitcast[DType.float64](Int64(r[AJW_ALPHA])))
+    aj_publish(fit, r)
+
+
+def aj_publish(fit: AjFit, r: MutPointer[Int, MutAnyOrigin]):
+    """A fit into the request's output buffers."""
+    var t_count = fit.table.count()
+    var m = len(fit.timeline)
+    _put(fit.table.times, r[AJW_TIMES], t_count)
+    _put(fit.table.removed, r[AJW_REMOVED], t_count)
+    _put(fit.table.observed, r[AJW_OBSERVED], t_count)
+    _put(fit.observed_k, r[AJW_OBSERVED_K], t_count)
+    _put(fit.table.censored, r[AJW_CENSORED], t_count)
+    _put(fit.table.entrance, r[AJW_ENTRANCE], t_count)
+    _put(fit.table.at_risk, r[AJW_AT_RISK], t_count)
+    _put(fit.timeline, r[AJW_OTIME], m)
+    _put(fit.cif, r[AJW_OCIF], m)
+    _put(fit.variance, r[AJW_OVAR], m)
+    _put(fit.lower, r[AJW_OLOWER], m)
+    _put(fit.upper, r[AJW_OUPPER], m)
+    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=r[AJW_OSCALARS])[0] = t_count
+
+
+def aj_read_back(cols: List[List[Float64]], t_count: Int, m: Int) -> AjFit:
+    """The fit the GPU image published (the door's side): its twelve columns, cut to t_count and m words."""
+    var fit = AjFit()
+    fit.allocate(t_count, m)
+    for k in range(t_count):  # driver-loop: one copy of the table's rows into the fit
+        fit.table.times[k] = cols[0][k]
+        fit.table.removed[k] = cols[1][k]
+        fit.table.observed[k] = cols[2][k]
+        fit.observed_k[k] = cols[3][k]
+        fit.table.censored[k] = cols[4][k]
+        fit.table.entrance[k] = cols[5][k]
+        fit.table.at_risk[k] = cols[6][k]
+    for j in range(m):  # driver-loop: one copy of the output timeline into the fit
+        fit.timeline[j] = cols[7][j]
+        fit.cif[j] = cols[8][j]
+        fit.variance[j] = cols[9][j]
+        fit.lower[j] = cols[10][j]
+        fit.upper[j] = cols[11][j]
+    return fit^

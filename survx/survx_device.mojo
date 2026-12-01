@@ -35,6 +35,17 @@ from survival.survival_device import (
     k_take_times, k_first_flag,
 )
 from core.fast_radix_sort import frs_exclusive_scan
+from core.device_sort64 import device_sort_ids64
+from core.stable_radix_sort import stable_radix_bsum_len
+from survival.common import normal_quantile, scan_chunks
+from survx.aj import (
+    RUN_AJ_FIT, AJW_LEN, AJW_N, AJW_HAS_ENTRY, AJW_DUR, AJW_CODES, AJW_WT, AJW_ENTRY, AJW_CAUSE, AJW_TIMELINE, AJW_NT,
+    AJW_ALPHA, AJW_TIMES, AJW_REMOVED, AJW_OBSERVED, AJW_OBSERVED_K, AJW_CENSORED, AJW_ENTRANCE, AJW_AT_RISK,
+    AJW_OTIME, AJW_OCIF, AJW_OVAR, AJW_OLOWER, AJW_OUPPER, AJW_OSCALARS, AJ_VAR_COLUMNS, AJ_MIN_CHUNK, aj_keys_body,
+    aj_min_chunk_body, aj_base_body, aj_rows_body, aj_removed_part_body, aj_base_entrance_body, aj_entrance_part_body,
+    aj_offsets_body, aj_risk_body, aj_km_terms_body, aj_km_offsets_body, aj_km_scan_body, aj_increment_body,
+    aj_var_terms_body, aj_out_body,
+)
 from core.d64_words import D64_ONE, dgt, deq, dneg
 from survival.w64 import BP8
 from survx.finegray import (
@@ -809,6 +820,294 @@ def fg_expand_device(address: Int, count: Int) raises:
     _ = total_b^
 
 
+# ================================================================ the Aalen-Johansen fit
+
+
+def k_aj_keys(dur: WP64, entry: WP64, has_entry: Int32, n: Int32, keys: WP64):
+    var i = _tid()
+    if i < Int(n):
+        aj_keys_body(i, dur, entry, has_entry != 0, Int(n), keys)
+
+
+def k_aj_min(dur: WP64, n: Int32, part: WP64, chunks: Int32):
+    var c = _tid()
+    if c < Int(chunks):
+        aj_min_chunk_body(c, dur, Int(n), part)
+
+
+def k_aj_base(part: WP64, chunks: Int32, keys: WP64, n: Int32):
+    if _tid() == 0:
+        aj_base_body(part, Int(chunks), keys, Int(n))
+
+
+def k_aj_rows(ids: IP32, starts: IP32, keys: WP64, n: Int32, has_entry: Int32, wt: WP64, codes: WP64, cause: UInt64,
+              tp: WP64, rp: WP64, op: WP64, kp: WP64, cp: WP64, ep: WP64, base_seg: IP32, t_count: Int32):
+    var s = _tid()
+    if s < Int(t_count):
+        aj_rows_body(s, ids, starts, keys, Int(n), has_entry != 0, wt, codes, cause, tp, rp, op, kp, cp, ep, base_seg)
+
+
+def k_aj_removed_part(t_count: Int32, rp: WP64, tots: WP64, nc: Int32):
+    var c = _tid()
+    if c < Int(nc):
+        aj_removed_part_body(c, Int(t_count), rp, tots)
+
+
+def k_aj_base_entrance(nc: Int32, tots: WP64, ep: WP64, base_seg: IP32):
+    if _tid() == 0:
+        aj_base_entrance_body(Int(nc), tots, ep, base_seg)
+
+
+def k_aj_entrance_part(t_count: Int32, ep: WP64, tots: WP64, nc: Int32):
+    var c = _tid()
+    if c < Int(nc):
+        aj_entrance_part_body(c, Int(t_count), ep, tots)
+
+
+def k_aj_offsets(nc: Int32, tots: WP64, offs: WP64):
+    if _tid() == 0:
+        aj_offsets_body(Int(nc), tots, offs)
+
+
+def k_aj_risk(t_count: Int32, rp: WP64, ep: WP64, offs: WP64, arp: WP64, nc: Int32):
+    var c = _tid()
+    if c < Int(nc):
+        aj_risk_body(c, Int(t_count), rp, ep, offs, arp)
+
+
+def k_aj_km_terms(t_count: Int32, obp: WP64, atp: WP64, enp: WP64, ltp: WP64, lsum: WP64, first_dead: IP32,
+                  nc: Int32):
+    var c = _tid()
+    if c < Int(nc):
+        aj_km_terms_body(c, Int(t_count), obp, atp, enp, ltp, lsum, first_dead)
+
+
+def k_aj_km_offsets(nc: Int32, t_count: Int32, lsum: WP64, first_dead: IP32, loffs: WP64, dead: IP32):
+    if _tid() == 0:
+        aj_km_offsets_body(Int(nc), Int(t_count), lsum, first_dead, loffs, dead)
+
+
+def k_aj_km_scan(t_count: Int32, dead: IP32, obp: WP64, ltp: WP64, loffs: WP64, rsp: WP64, nc: Int32):
+    var c = _tid()
+    if c < Int(nc):
+        aj_km_scan_body(c, Int(t_count), dead, obp, ltp, loffs, rsp)
+
+
+def k_aj_increment(atp: WP64, enp: WP64, okp: WP64, rsp: WP64, rfp: WP64, t_count: Int32):
+    var s = _tid()
+    if s < Int(t_count):
+        aj_increment_body(s, atp, enp, okp, rsp, rfp)
+
+
+def k_aj_var_terms(atp: WP64, enp: WP64, obp: WP64, okp: WP64, rsp: WP64, rfp: WP64, wkp: WP64, t_count: Int32):
+    var s = _tid()
+    if s < Int(t_count):
+        aj_var_terms_body(s, atp, enp, obp, okp, rsp, rfp, wkp)
+
+
+def k_aj_out(given: Int32, timeline: WP64, ttp: WP64, t_count: Int32, rfp: WP64, wkp: WP64, z: UInt64, otp: WP64,
+             ofp: WP64, ovp: WP64, olp: WP64, oup: WP64, m: Int32):
+    var j = _tid()
+    if j < Int(m):
+        aj_out_body(j, given != 0, timeline, ttp, Int(t_count), rfp, wkp, z, otp, ofp, ovp, olp, oup)
+
+
+def _w(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.uint64]:
+    return ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
+
+
+def _i(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.int32]:
+    return ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+
+
+def aj_fit_device(address: Int, count: Int) raises:
+    """An Aalen-Johansen fit request (survx/aj.mojo AJW_*) on this image's device: survx/aj.mojo's bodies one unit
+    per thread, core/device_sort64.mojo's order by (key, index), the survival family's unique segments and
+    fixed-order prefixes between them. Reads: the row count (one word, sizing the table buffers), then the table and
+    the output columns."""
+    if count != AJW_LEN:
+        raise Error("RuntimeError: survx AJ request of " + String(count) + " words")
+    var r = request_ptr(address)
+    var n = r[AJW_N]
+    var has_entry = r[AJW_HAS_ENTRY] != 0
+    var nt = r[AJW_NT]
+    var cause = bitcast[DType.uint64](Int64(r[AJW_CAUSE]))
+    var alpha = bitcast[DType.float64](Int64(r[AJW_ALPHA]))
+    var z = bitcast[DType.uint64](normal_quantile(1.0 - 0.5 * alpha))  # one scalar of the call's parameter
+    var ctx = process_ctx[_SURVX_DEVCTX_SLOT]()
+    var dur = _up(ctx, r[AJW_DUR], n)
+    var codes = _up(ctx, r[AJW_CODES], n)
+    var wt = _up(ctx, r[AJW_WT], n)
+    var entry = _up(ctx, r[AJW_ENTRY], n if has_entry else 0)
+    var timeline = _up(ctx, r[AJW_TIMELINE], nt)
+    var ne = n if has_entry else 1
+    var mk = n + ne
+    var keys = _w(ctx, mk)
+    ctx.enqueue_function[k_aj_keys](
+        dur.unsafe_ptr(), entry.unsafe_ptr(), Int32(1) if has_entry else Int32(0), Int32(n), keys.unsafe_ptr(),
+        grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+    )
+    var mchunks = (n + AJ_MIN_CHUNK - 1) // AJ_MIN_CHUNK
+    var part = _w(ctx, mchunks)
+    if not has_entry:
+        ctx.enqueue_function[k_aj_min](
+            dur.unsafe_ptr(), Int32(n), part.unsafe_ptr(), Int32(mchunks), grid_dim=(_grid(mchunks), 1, 1),
+            block_dim=(SURVX_TPB, 1, 1),
+        )
+        ctx.enqueue_function[k_aj_base](
+            part.unsafe_ptr(), Int32(mchunks), keys.unsafe_ptr(), Int32(n), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+        )
+    # the order by (key, index) and its unique-key rows
+    var ids = ctx.enqueue_create_buffer[DType.uint32](max(mk, 1))
+    device_sort_ids64(ctx, keys, mk, ids)
+    var bsum = ctx.enqueue_create_buffer[DType.int32](max(stable_radix_bsum_len(mk), 1))
+    var bounds = _i(ctx, mk + 1)
+    var dummy = _i(ctx, 1)
+    var t_count = _unique_segments(ctx, ids.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                   keys.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), mk, bsum,
+                                   bounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                   dummy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+    var tp = _w(ctx, t_count)
+    var rp = _w(ctx, t_count)
+    var obp = _w(ctx, t_count)
+    var okp = _w(ctx, t_count)
+    var cp = _w(ctx, t_count)
+    var enp = _w(ctx, t_count)
+    var atp = _w(ctx, t_count)
+    var base_seg = _i(ctx, 1)
+    ctx.enqueue_function[k_aj_rows](
+        ids.unsafe_ptr().bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin](), bounds.unsafe_ptr(), keys.unsafe_ptr(),
+        Int32(n), Int32(1) if has_entry else Int32(0), wt.unsafe_ptr(), codes.unsafe_ptr(), cause, tp.unsafe_ptr(),
+        rp.unsafe_ptr(), obp.unsafe_ptr(), okp.unsafe_ptr(), cp.unsafe_ptr(), enp.unsafe_ptr(),
+        base_seg.unsafe_ptr(), Int32(t_count), grid_dim=(_grid(t_count), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+    )
+    # the at-risk weights (km's blocked scan)
+    var nc = scan_chunks(t_count)
+    var tots = _w(ctx, 2 * nc)
+    var offs = _w(ctx, 2 * nc)
+    ctx.enqueue_function[k_aj_removed_part](
+        Int32(t_count), rp.unsafe_ptr(), tots.unsafe_ptr(), Int32(nc), grid_dim=(_grid(nc), 1, 1),
+        block_dim=(SURVX_TPB, 1, 1),
+    )
+    if not has_entry:
+        ctx.enqueue_function[k_aj_base_entrance](
+            Int32(nc), tots.unsafe_ptr(), enp.unsafe_ptr(), base_seg.unsafe_ptr(), grid_dim=(1, 1, 1),
+            block_dim=(1, 1, 1),
+        )
+    ctx.enqueue_function[k_aj_entrance_part](
+        Int32(t_count), enp.unsafe_ptr(), tots.unsafe_ptr(), Int32(nc), grid_dim=(_grid(nc), 1, 1),
+        block_dim=(SURVX_TPB, 1, 1),
+    )
+    ctx.enqueue_function[k_aj_offsets](
+        Int32(nc), tots.unsafe_ptr(), offs.unsafe_ptr(), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+    )
+    ctx.enqueue_function[k_aj_risk](
+        Int32(t_count), rp.unsafe_ptr(), enp.unsafe_ptr(), offs.unsafe_ptr(), atp.unsafe_ptr(), Int32(nc),
+        grid_dim=(_grid(nc), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+    )
+    # the all-cause curve
+    var lt = _w(ctx, t_count)
+    var row_s = _w(ctx, t_count)
+    var lsum = _w(ctx, nc)
+    var loffs = _w(ctx, nc)
+    var first_dead = _i(ctx, nc)
+    var dead = _i(ctx, 1)
+    ctx.enqueue_function[k_aj_km_terms](
+        Int32(t_count), obp.unsafe_ptr(), atp.unsafe_ptr(), enp.unsafe_ptr(), lt.unsafe_ptr(), lsum.unsafe_ptr(),
+        first_dead.unsafe_ptr(), Int32(nc), grid_dim=(_grid(nc), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+    )
+    ctx.enqueue_function[k_aj_km_offsets](
+        Int32(nc), Int32(t_count), lsum.unsafe_ptr(), first_dead.unsafe_ptr(), loffs.unsafe_ptr(), dead.unsafe_ptr(),
+        grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+    )
+    ctx.enqueue_function[k_aj_km_scan](
+        Int32(t_count), dead.unsafe_ptr(), obp.unsafe_ptr(), lt.unsafe_ptr(), loffs.unsafe_ptr(), row_s.unsafe_ptr(),
+        Int32(nc), grid_dim=(_grid(nc), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+    )
+    # the cumulative incidence and the variance terms, their fixed-order prefixes
+    var row_f = _w(ctx, t_count)
+    ctx.enqueue_function[k_aj_increment](
+        atp.unsafe_ptr(), enp.unsafe_ptr(), okp.unsafe_ptr(), row_s.unsafe_ptr(), row_f.unsafe_ptr(), Int32(t_count),
+        grid_dim=(_grid(t_count), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+    )
+    var first = ctx.enqueue_create_buffer[DType.int8](max(t_count, 1))
+    ctx.enqueue_function[k_first_flag](
+        first.unsafe_ptr(), Int32(t_count), grid_dim=(_grid(t_count), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+    )
+    var scratch = Scratch(ctx, chunk_count(t_count) * AJ_VAR_COLUMNS, chunk_count(t_count))
+    dev_seg_scan(ctx, row_f.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), t_count, 1, 0, 1,
+                 first.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch, False)
+    var work = _w(ctx, t_count * AJ_VAR_COLUMNS)
+    ctx.enqueue_function[k_aj_var_terms](
+        atp.unsafe_ptr(), enp.unsafe_ptr(), obp.unsafe_ptr(), okp.unsafe_ptr(), row_s.unsafe_ptr(),
+        row_f.unsafe_ptr(), work.unsafe_ptr(), Int32(t_count), grid_dim=(_grid(t_count), 1, 1),
+        block_dim=(SURVX_TPB, 1, 1),
+    )
+    dev_seg_scan(ctx, work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), t_count, AJ_VAR_COLUMNS, 0,
+                 AJ_VAR_COLUMNS, first.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch, False)
+    # the output timeline
+    var m = t_count if nt == 0 else nt
+    var otp = _w(ctx, m)
+    var ofp = _w(ctx, m)
+    var ovp = _w(ctx, m)
+    var olp = _w(ctx, m)
+    var oup = _w(ctx, m)
+    ctx.enqueue_function[k_aj_out](
+        Int32(1) if nt > 0 else Int32(0), timeline.unsafe_ptr(), tp.unsafe_ptr(), Int32(t_count), row_f.unsafe_ptr(),
+        work.unsafe_ptr(), z, otp.unsafe_ptr(), ofp.unsafe_ptr(), ovp.unsafe_ptr(), olp.unsafe_ptr(), oup.unsafe_ptr(),
+        Int32(m), grid_dim=(_grid(m), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+    )
+    _down(ctx, tp, t_count, r[AJW_TIMES])
+    _down(ctx, rp, t_count, r[AJW_REMOVED])
+    _down(ctx, obp, t_count, r[AJW_OBSERVED])
+    _down(ctx, okp, t_count, r[AJW_OBSERVED_K])
+    _down(ctx, cp, t_count, r[AJW_CENSORED])
+    _down(ctx, enp, t_count, r[AJW_ENTRANCE])
+    _down(ctx, atp, t_count, r[AJW_AT_RISK])
+    _down(ctx, otp, m, r[AJW_OTIME])
+    _down(ctx, ofp, m, r[AJW_OCIF])
+    _down(ctx, ovp, m, r[AJW_OVAR])
+    _down(ctx, olp, m, r[AJW_OLOWER])
+    _down(ctx, oup, m, r[AJW_OUPPER])
+    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=r[AJW_OSCALARS])[0] = t_count
+    _ = dur^
+    _ = codes^
+    _ = wt^
+    _ = entry^
+    _ = timeline^
+    _ = keys^
+    _ = part^
+    _ = ids^
+    _ = bsum^
+    _ = bounds^
+    _ = dummy^
+    _ = tp^
+    _ = rp^
+    _ = obp^
+    _ = okp^
+    _ = cp^
+    _ = enp^
+    _ = atp^
+    _ = base_seg^
+    _ = tots^
+    _ = offs^
+    _ = lt^
+    _ = row_s^
+    _ = lsum^
+    _ = loffs^
+    _ = first_dead^
+    _ = dead^
+    _ = row_f^
+    _ = first^
+    _ = scratch^
+    _ = work^
+    _ = otp^
+    _ = ofp^
+    _ = ovp^
+    _ = olp^
+    _ = oup^
+
+
 def survx_run_device(address: Int, count: Int) raises:
     """RUN of one request of the survx GPU image: a read (survx/reads.mojo) or an AFT fit (survx/aft.mojo FW_*)."""
     var r = request_ptr(address)
@@ -817,5 +1116,8 @@ def survx_run_device(address: Int, count: Int) raises:
         return
     if r[0] == RUN_FG_ROWS:
         fg_expand_device(address, count)
+        return
+    if r[0] == RUN_AJ_FIT:
+        aj_fit_device(address, count)
         return
     survx_reads_device(address, count)

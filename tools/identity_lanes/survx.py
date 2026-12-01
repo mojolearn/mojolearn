@@ -7,9 +7,8 @@
 # (`_mojolearn_x_survx_host`) and nothing of another family (bindings/lane_tests/survx.json): the Fine-Gray and
 # cause-specific fits run the survival family's Cox door compiled INTO that binding, not the survival binding.
 # Both sides (GPU-gap round, lane cov-nf-b, 2026-12-01): the reads and the AFT fits run on the survx GPU image and the
-# Fine-Gray and cause-specific Cox steps on the survival GPU image, one body per operation, so fn-survx-finegray,
-# fn-survx-csh and fn-survx-aft record both sides. fn-survx-aj stays one-sided (`_one_sided`): the Aalen-Johansen
-# fit has no kernels yet and refuses device='gpu' by name (its read has both columns). Fixtures are light (AGENTS.md "Verification has light fixtures"): seeded, generated, 600 subjects at
+# Fine-Gray and cause-specific Cox steps on the survival GPU image, the Aalen-Johansen fit and the Fine-Gray rows on the
+# survx GPU image, one body per operation: every lane records both sides. Fixtures are light (AGENTS.md "Verification has light fixtures"): seeded, generated, 600 subjects at
 # most, every code path once; float64 inputs from IEEE adds, multiplies, divides and rounding only (no np.exp or
 # BLAS), so every box gets the same input words.
 
@@ -36,7 +35,7 @@ def _(ml, X, yc, yr, Xh=None):
     """mojolearn.AalenJohansenFitter (lane nf-survx, 2026-12-01; RECORD OWED): 600 subjects of `_survx_fixture`;
     cause 1 plain; cause 2 with left truncation, weights and alpha 0.1; cause 1 on a caller's timeline without the
     variance. Each part digests the timeline, the incidence, the variance, the band, the event table and the reads at
-    fixed times. One-sided (the fit is host only). Arms: coverage-survx-aj-increment, -aj-variance, and (coverage round,
+    fixed times. Both sides. Arms: coverage-survx-aj-increment, -aj-variance, and (coverage round,
     2026-12-01) -aj-read (the reads) and -aj-band (plain, entry)."""
     _X, dur, codes, ent, w = _survx_fixture(600, "fn-survx-aj")
     at = np.array([0.0, 0.5, 2.0, 5.0, 7.5, 12.0])
@@ -127,7 +126,4 @@ def _(ml, X, yc, yr, Xh=None):
         intercept=_functions_d(ml.WeibullAFTFitter().fit(None, dur, ev).params_)), form="scalar")
 
 
-_one_sided("fn-survx-aj", missing="gpu",
-           reason="AalenJohansenFitter's fit runs on the host cores in float64 (its kernels are owed: survx/REGISTRATION.md "
-                  "GPU-gap round); device='gpu' is refused by name")
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-survx-aj", "fn-survx-finegray", "fn-survx-csh", "fn-survx-aft")

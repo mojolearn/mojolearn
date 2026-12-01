@@ -6,9 +6,9 @@
 UNPACK: the estimator's fields and the call's arguments, once, before any work: the durations, the event codes
 (whole numbers >= 0: 0 censored, k the cause), the cause of interest (present among the codes), the weights
 (positive), the entry times (each at most its duration), the caller's timeline (sorted here) and the band level;
-the `device` rule of the survival functions (None and "cpu" run on the host cores; "gpu" is refused by name: the
-estimator is a sort and a few passes over the unique times, float64). RUN: survx/aj.mojo `aj_fit` with the GIL
-released. PACK: the fitted attributes as float64 Arrays on the estimator. No module state.
+the `device` rule (bindings/survx_run_door.mojo: the host cores, or the survx GPU image for a GPU call; lane
+cov-nf-b, GPU-gap round, 2026-12-01). RUN: survx/aj.mojo `aj_fit` with the GIL released, or its bodies on the
+device (survx/survx_device.mojo `aj_fit_device`). PACK: the fitted attributes as float64 Arrays on the estimator. No module state.
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -19,8 +19,13 @@ from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _device, _alph
 from survival.common import F64P, any_after
 from survival.km import km_sorted
 from survx.common import codes_admissible, distinct_causes
-from survx.aj import AjFit, aj_fit, aj_table_rows, aj_band_rows, AJ_TABLE_COLUMNS
-from bindings.survx_run_door import survx_device, survx_image, survx_read_run
+from std.memory import bitcast
+from survx.aj import (
+    AjFit, aj_fit, aj_table_rows, aj_band_rows, aj_read_back, AJ_TABLE_COLUMNS, RUN_AJ_FIT, AJW_LEN, AJW_OP, AJW_N,
+    AJW_HAS_ENTRY, AJW_DUR, AJW_CODES, AJW_WT, AJW_ENTRY, AJW_CAUSE, AJW_TIMELINE, AJW_NT, AJW_ALPHA, AJW_TIMES,
+    AJW_OSCALARS,
+)
+from bindings.survx_run_door import survx_device, survx_image, survx_read_run, survx_image_run
 from survx.reads import ReadWords, READ_AJ, R_M, R_NB, R_BASE, R_CURVE, R_TIMES, R_DST, R_NDST
 
 
@@ -61,7 +66,8 @@ def survx_aj_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var b = mods.module("builtins")
     var who = String("AalenJohansenFitter")
     var model = args[0]
-    _device(family_raw_get(model, "device"), "mojolearn.AalenJohansenFitter", context, b)
+    var device = survx_device(family_raw_get(model, "device"), "mojolearn.AalenJohansenFitter", context, b)
+    var image = survx_image(device, context, who, b)
     # jitter_level and seed: accepted and fixed (ties are handled exactly, nothing is drawn: survx/aj.mojo)
     var jitter = Float64(py=py_call(b.float, family_raw_get(model, "jitter_level")))
     if not (jitter >= 0.0):
@@ -113,10 +119,38 @@ def survx_aj_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
         label = PythonObject("AJ_estimate")
     var dur_ptr = dur.ptr()
     var ev_ptr = ev.ptr()
-    # RUN
+    # RUN: on the host cores, or the survx GPU image (survx/aj.mojo's bodies on both columns)
     var fit = AjFit()
-    with GILReleased(Python()):
-        fit = aj_fit(dur_ptr, ev_ptr, wt_ptr, en_ptr, n, has_entry, cause, tl_ptr, n_timeline, alpha)
+    if image is None:
+        with GILReleased(Python()):
+            fit = aj_fit(dur_ptr, ev_ptr, wt_ptr, en_ptr, n, has_entry, cause, tl_ptr, n_timeline, alpha)
+    else:
+        # the most table rows there can be (every duration and entry key distinct), and the output timeline's
+        var cap = n + (n if has_entry else 1)
+        var m_cap = n_timeline if n_timeline > 0 else cap
+        var cols = List[List[Float64]]()
+        for c in range(12):  # driver-loop: the seven table columns, then the five output columns
+            cols.append(List[Float64](length=max(cap if c < 7 else m_cap, 1), fill=0.0))
+        var t_word = List[Int](length=1, fill=0)
+        var words = List[Int](length=AJW_LEN, fill=0)
+        words[AJW_OP] = RUN_AJ_FIT
+        words[AJW_N] = n
+        words[AJW_HAS_ENTRY] = 1 if has_entry else 0
+        words[AJW_DUR] = Int(dur_ptr)
+        words[AJW_CODES] = Int(ev_ptr)
+        words[AJW_WT] = Int(wt_ptr)
+        words[AJW_ENTRY] = Int(en_ptr)
+        words[AJW_CAUSE] = Int(bitcast[DType.int64](cause))
+        words[AJW_TIMELINE] = Int(tl_ptr)
+        words[AJW_NT] = n_timeline
+        words[AJW_ALPHA] = Int(bitcast[DType.int64](alpha))
+        for c in range(12):  # driver-loop: the twelve output columns' addresses
+            words[AJW_TIMES + c] = Int(cols[c].unsafe_ptr())
+        words[AJW_OSCALARS] = Int(t_word.unsafe_ptr())
+        survx_image_run(image, Int(words.unsafe_ptr()), AJW_LEN)
+        _ = len(words)
+        var t_count = t_word[0]
+        fit = aj_read_back(cols, t_count, t_count if n_timeline == 0 else n_timeline)
     _ = dur^  # the admitted inputs stay alive through the run above
     _ = ev^
     _ = wt^

@@ -65,8 +65,14 @@ def test_aj_refusals():
         survx.AalenJohansenFitter().fit(DUR, CODES[:3], event_of_interest=1)
     with pytest.raises(ValueError):
         survx.AalenJohansenFitter().fit(DUR, CODES, event_of_interest=1, weights=[1, 0, 1, 1])
-    with pytest.raises(ValueError):
-        survx.AalenJohansenFitter(device="gpu").fit(DUR, CODES, event_of_interest=1)
+    if str(mojolearn.vendor()) == "cpu":  # an installation fact: device='gpu' needs a GPU build
+        with pytest.raises(ValueError, match="GPU build"):
+            survx.AalenJohansenFitter(device="gpu").fit(DUR, CODES, event_of_interest=1)
+    else:
+        gpu = survx.AalenJohansenFitter(device="gpu").fit(DUR, CODES, event_of_interest=1)
+        cpu = survx.AalenJohansenFitter(device="cpu").fit(DUR, CODES, event_of_interest=1)
+        assert np.asarray(gpu.cumulative_density_).tobytes() == np.asarray(cpu.cumulative_density_).tobytes()
+        assert np.asarray(gpu.event_table_).tobytes() == np.asarray(cpu.event_table_).tobytes()
     with pytest.raises(ValueError, match="not fitted"):
         survx.AalenJohansenFitter().cumulative_density_at_times(1.0)
 

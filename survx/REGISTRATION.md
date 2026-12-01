@@ -266,3 +266,28 @@ are the same integers). The fg_weight row of the GPU-gap section above now targe
 ```
 coverage-survx-fg-rows-gpu	survx/sabotage/fg_rows_gpu.patch	build_x_survx	gpu	fn-survx-finegray	survx/survx_device.mojo k_fg_rows flips bit 20 of each subject's first row weight (the device column only): the Fine-Gray fit's coefficients and curves move on the device side (lane cov-nf-b, GPU-gap round). Not yet measured.
 ```
+
+### GPU-gap round, item 1 (the Aalen-Johansen fit on the device)
+
+The lead's decision (2026-12-01): survx's own event-table and all-cause curve bodies. survx/aj.mojo no longer calls
+survival/km.mojo: the keys, the base key, the table rows, km's blocked at-risk scan, km's product-limit log terms
+and scan, the increments, the variance terms and the output read are ONE word body each, run by `aj_fit` (host)
+and `aj_fit_device` (survx/survx_device.mojo: core/device_sort64.mojo's (key, index) order, the survival family's
+unique segments and `dev_seg_scan`). The fold orders are km's and survx's own as before (km's chunked scans with
+chunk-order offsets; survival/scan.mojo's prefixes), so the host words are unchanged by intent: AJ CPU bits do not
+change. device='gpu' is admitted; fn-survx-aj records both sides (its `_one_sided` is removed).
+
+For the survival family's owner (not edited here): survival/km.mojo may later call survx's body
+(survx/aj.mojo `aj_rows_body`, `aj_removed_part_body` .. `aj_km_scan_body`) to remove the duplicate KM arithmetic.
+
+Rows (they supersede the aj-* rows above):
+
+```
+coverage-survx-aj-variance	survx/sabotage/aj_variance.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/aj.mojo aj_var_terms_body divides the second variance term by n^2 for n^3 (one word body, both columns): every variance_ and band of fn-survx-aj moves on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
+coverage-survx-aj-increment	survx/sabotage/aj_increment.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/aj.mojo aj_increment_body weights a row's cause hazard by S(t_s) for S(t_{s-1}) (one word body, both columns): every cumulative incidence moves on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
+coverage-survx-aj-band	survx/sabotage/aj_band.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/aj.mojo aj_out_body halves r in the upper log(-log) bound (one word body, both columns): confidence_interval_ of the plain and entry parts moves on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
+coverage-survx-aj-read	survx/sabotage/aj_read.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/reads.mojo aj_read_body adds 1e-9 to every read incidence (one body, both columns): cumulative_density_at_times of every part moves on both sides (fn-survx-aj now records both). (lane cov-nf-b, GPU-gap round). Not yet measured.
+coverage-survx-aj-km-curve	survx/sabotage/aj_km_curve.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/aj.mojo aj_km_terms_body divides the Kaplan-Meier log term by n + 1 (one word body, both columns): the all-cause curve and with it every incidence, variance and band move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
+coverage-survx-aj-risk	survx/sabotage/aj_risk.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/aj.mojo aj_risk_body adds 1 to every at-risk weight (one word body, both columns): event_table_ and every estimate move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
+coverage-survx-aj-out-gpu	survx/sabotage/aj_out_gpu.patch	build_x_survx	gpu	fn-survx-aj	survx/survx_device.mojo k_aj_out flips the last bit of every output incidence word (the device column only): cumulative_density_ moves on the device side (lane cov-nf-b, GPU-gap round). Not yet measured.
+```

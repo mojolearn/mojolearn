@@ -1,13 +1,12 @@
 diff --git a/survx/aj.mojo b/survx/aj.mojo
-index 1a3dd76745..6fe5f65f24 100644
 --- a/survx/aj.mojo
 +++ b/survx/aj.mojo
-@@ -105,7 +105,7 @@ def aj_var_terms_body(s: Int, at_risk: F64P, entrance: F64P, obs: F64P, obs_k: F
-             a = d / mul(nn, nn - d)
-         if k != 0.0:
-             var n2 = mul(nn, nn)
--            b = mul(mul(lag, lag), mul(k, nn - k)) / mul(n2, nn)
-+            b = mul(mul(lag, lag), mul(k, nn - k)) / n2  # SABOTAGE survx-aj-variance (lane nf-survx): n^2 for n^3
-             c = mul(lag, k) / n2
+@@ -298,7 +298,7 @@
+             a = ddiv(d, dmul(nn, dsub(nn, d)))
+         if not deq(k, D64_ZERO):
+             var n2 = dmul(nn, nn)
+-            b = ddiv(dmul(dmul(lag, lag), dmul(k, dsub(nn, k))), dmul(n2, nn))
++            b = ddiv(dmul(dmul(lag, lag), dmul(k, dsub(nn, k))), n2)  # SABOTAGE survx-aj-variance (lane nf-survx): n^2 for n^3
+             c = ddiv(dmul(lag, k), n2)
      var row = s * AJ_VAR_COLUMNS
      dst[row] = a

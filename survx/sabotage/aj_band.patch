@@ -1,12 +1,12 @@
 diff --git a/survx/aj.mojo b/survx/aj.mojo
 --- a/survx/aj.mojo
 +++ b/survx/aj.mojo
-@@ -135,7 +135,7 @@
-     var lf = logd(f)
-     var r = mul(z, sqrtd(v)) / mul(f, lf)  # < 0
-     var lower = expd(mul(expd(-r), lf))
--    var upper = expd(mul(expd(r), lf))
-+    var upper = expd(mul(expd(mul(0.5, r)), lf))  # SABOTAGE (coverage-survx-aj-band)
-     return (lower, upper)
+@@ -342,7 +342,7 @@
+     var lf = dlog(f)
+     var r = ddiv(dmul(z, dsqrt(v)), dmul(f, lf))  # < 0
+     olp[j] = dexp(dmul(dexp(dneg(r)), lf))
+-    oup[j] = dexp(dmul(dexp(r), lf))
++    oup[j] = dexp(dmul(dexp(dmul(D64_HALF, r)), lf))  # SABOTAGE (coverage-survx-aj-band)
  
  
+ # ================================================================ the host column
