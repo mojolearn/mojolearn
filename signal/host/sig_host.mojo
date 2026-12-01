@@ -65,13 +65,16 @@ def _run_host(p: SigProgram) raises:
     # an absent operand reads a one-word placeholder the bodies never index (their has_* flag is False)
     var spare = List[Float32](length=1, fill=Float32(0))
     var none_ptr: SigPtr = spare.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var b = _ptr(p.b) if p.b != 0 else none_ptr
+    # the address is chosen (a scalar), then one pointer is made: no conditional expression between two pointers
+    # (lane nf-integrate-1, the Metal pointer-select defect; the host column takes the device bodies' form)
+    var none_addr = Int(none_ptr)
+    var b = _ptr(p.b if p.b != 0 else none_addr)
     var has_zi = p.zi != 0
     var has_zf = p.zf != 0
-    var zi = _ptr(p.zi) if has_zi else none_ptr
-    var zf = _ptr(p.zf) if has_zf else none_ptr
-    var a = _ptr(p.a) if p.a != 0 else none_ptr
-    var zic = _ptr(p.c) if p.c != 0 else none_ptr
+    var zi = _ptr(p.zi if has_zi else none_addr)
+    var zf = _ptr(p.zf if has_zf else none_addr)
+    var a = _ptr(p.a if p.a != 0 else none_addr)
+    var zic = _ptr(p.c if p.c != 0 else none_addr)
     var line_tasks = _chunks(lines, SIG_LINE_CHUNK)
 
     if p.op == SIG_OP_FIR:
@@ -178,7 +181,7 @@ def _segments_host(p: SigProgram) raises:
     var units = lines * nseg
     var rows = 2 * units if op == SIG_OP_CSD else units
     var x = _ptr(p.x)
-    var x2 = _ptr(p.w22) if op == SIG_OP_CSD else x
+    var x2 = _ptr(p.w22 if op == SIG_OP_CSD else p.x)  # the address is chosen, not the pointer (lane nf-integrate-1)
     var y = _ptr(p.y)
     var win = _ptr(p.b)
     var stats = List[Float32](length=2 * rows, fill=Float32(0))
@@ -193,10 +196,13 @@ def _segments_host(p: SigProgram) raises:
                                imm centre, imm sxx, imm units, imm rows}:
             var hi = min(rows, (c + 1) * SIG_LINE_CHUNK)
             for u in range(c * SIG_LINE_CHUNK, hi):  # the task's segments
-                var src = x2 if u >= units else x
                 var r = u - units if u >= units else u
                 var line = r // nseg
-                welch_stat_point(src, stp, line, r - line * nseg, u, n, inner, nperseg, step, detrend, centre, sxx)
+                # two calls, not a pointer chosen by a conditional expression (sig_device.mojo's form)
+                if u >= units:
+                    welch_stat_point(x2, stp, line, r - line * nseg, u, n, inner, nperseg, step, detrend, centre, sxx)
+                else:
+                    welch_stat_point(x, stp, line, r - line * nseg, u, n, inner, nperseg, step, detrend, centre, sxx)
 
         host_parallelize(stat_task, _chunks(rows, SIG_LINE_CHUNK))
     var words = rows * nperseg
@@ -206,11 +212,15 @@ def _segments_host(p: SigProgram) raises:
         var hi = min(words, (c + 1) * SIG_HOST_CHUNK)
         for e in range(c * SIG_HOST_CHUNK, hi):  # the task's segment words
             var u = e // nperseg
-            var src = x2 if u >= units else x
             var r = u - units if u >= units else u
             var line = r // nseg
-            welch_seg_point(src, sgp, win, stp, line, r - line * nseg, u, e - u * nperseg, n, inner, nperseg, step,
-                            detrend, centre, edge, padtype)
+            # two calls, not a pointer chosen by a conditional expression (sig_device.mojo's form)
+            if u >= units:
+                welch_seg_point(x2, sgp, win, stp, line, r - line * nseg, u, e - u * nperseg, n, inner, nperseg, step,
+                                detrend, centre, edge, padtype)
+            else:
+                welch_seg_point(x, sgp, win, stp, line, r - line * nseg, u, e - u * nperseg, n, inner, nperseg, step,
+                                detrend, centre, edge, padtype)
 
     host_parallelize(seg_task, _chunks(words, SIG_HOST_CHUNK))
     var dims = List[Int]()
@@ -295,8 +305,10 @@ def _wavelet_host(p: SigProgram) raises:
     var op = p.op
     var x = _ptr(p.x)
     var y = _ptr(p.y)
-    var b = _ptr(p.b) if p.b != 0 else y
-    var a = _ptr(p.a) if p.a != 0 else b
+    # the address is chosen (a scalar), then one pointer is made (lane nf-integrate-1, no pointer select)
+    var b_addr = p.b if p.b != 0 else p.y
+    var b = _ptr(b_addr)
+    var a = _ptr(p.a if p.a != 0 else b_addr)
     var second = y
     if p.zf != 0:
         second = _ptr(p.zf)
