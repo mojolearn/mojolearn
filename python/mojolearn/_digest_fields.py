@@ -132,6 +132,16 @@ PARAMS_BY_NAME = {
     # _BaseMLP, _RecurrentBase, RNNClassifier, RNNRegressor: python/mojolearn/_digest_rows_neural.py
     # the network the fitted weights belong to: pooling and input layout are not in the weights' shapes
     "CNNClassifier": ("input_shape", "conv_channels", "kernel_size", "pool_size"),
+    # the standalone neural blocks (lane smoke4-recipes-2, 2026-12-01): built, not fitted, so their answers are
+    # decided by the constructor's weights and the architecture words the weights' shapes do not carry. They are
+    # fitted from construction (bindings/neural_block_public_door.mojo `neural_block_init_binding` sets
+    # `_mojolearn_fitted`); before, a block had no public fitted field until its first forward wrote the reports
+    # (`h_last_`), so `digest_` refused before the call and answered after it (generic-digest-sequence, L40S smoke
+    # of round 13), and it never hashed the weights at all
+    "_MambaBase": ("weights", "dt_limit"),
+    "TransformerBlock": ("weights", "n_heads", "n_kv_heads", "head_dim", "window", "rope_theta", "rope_scaling",
+                         "rope_dim", "max_positions", "qkv_bias", "o_bias", "norm", "norm_eps", "norm_bias", "mlp",
+                         "mlp_bias", "qk_norm", "attn_softcap"),
 }
 
 #: Public names (ending in "_") that record how a call ran, not what was

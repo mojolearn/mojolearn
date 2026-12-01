@@ -653,6 +653,16 @@ def neural_block_init_binding(mut mods: NativeModules, block: PythonObject, weig
     # could not return the caller's weights and set_params could not rebuild.
     # Keep the original ordinary dictionary and its object identities.
     py_setitem(fields, "weights", weights)
+    # A block is built, not fitted: its weights are its whole state, so it is
+    # fitted from construction (the `is_fitted` rule, bindings/
+    # mode_metadata_native_door.mojo `_fitted`). Without the flag the only
+    # public fitted fields were the reports a forward writes (`h_last_`, ...),
+    # so `digest_` refused before the first forward and answered after it
+    # (lane smoke4-recipes-2, 2026-12-01; L40S smoke of round 13,
+    # generic-digest-sequence on both sides). Its digest hashes the weights
+    # and architecture words (python/mojolearn/_digest_fields.py
+    # PARAMS_BY_NAME `_MambaBase`, `TransformerBlock`).
+    py_setitem(fields, "_mojolearn_fitted", PythonObject(True))
     return PythonObject(None)
 
 
