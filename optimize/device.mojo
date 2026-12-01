@@ -1,0 +1,240 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The optimize family on the device (lane nf-lpqp, 2026-12-01): the launches of the table's operations
+(optimize/words.mojo). Every problem's arithmetic is the body of optimize/qp_body.mojo (`opt_qp_problem`) or
+optimize/lp_body.mojo (`opt_pdlp_problem`), the same body the host column (optimize/host/host.mojo) calls.
+
+ONE THREAD PER PROBLEM OF A BATCH. ADMM and PDHG are chains of iterations, each reading the last (serial by nature
+within one problem); the independent units are the problems, and a batch of them fills the device in one launch.
+Each thread's scratch is its own slice of one device workspace (never the thread's frame: CUDA reserves a frame for
+every device thread, AGENTS.md part 6), sized per problem from (n, m). A batch whose workspace would pass
+OPT_WS_WORDS runs as consecutive launches over contiguous ranges of problems: the range decides WHICH THREAD runs a
+problem, never what it computes. One upload of the inputs, the launches, one download of each output: no host step
+between them. The plan words (Int32) and the settings (Float32, converted once from the call's Float64 scalars on
+the host, the same conversion the host column makes) are uploaded once per call.
+"""
+from std.math import ceildiv
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.neural_context import process_ctx
+from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
+from core.hostptr import f32_ptr
+from optimize.linalg_body import PF, PI
+from optimize.qp_body import opt_qp_problem, opt_qp_scratch
+from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch
+from optimize.words import (
+    QW_N, QW_M, QW_BATCH, QW_SP, QW_SQ, QW_SA, QW_SL, QW_SU, QI_LEN,
+    LW_N, LW_MUB, LW_MEQ, LW_BATCH, LW_SC, LW_SAUB, LW_SBUB, LW_SAEQ, LW_SBEQ, LW_SL, LW_SU, LI_LEN,
+)
+
+#: Threads per block: one problem per thread, each a long chain of small dense loops.
+comptime OPT_TPB = 64
+#: The most Float32 workspace words one launch holds (256 MiB); a larger batch runs as consecutive ranges.
+comptime OPT_WS_WORDS = 64 * 1024 * 1024
+
+#: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo): a context per call exhausts Metal
+#: command queues.
+comptime OPT_CTX_SLOT = ("MojolearnOptimizeContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+                         else "MojolearnOptimizeContextFastV1")
+comptime _OPT_POOL = ("MojolearnOptimizeTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL
+                      else "MojolearnOptimizeTransferStagesFastV1")
+
+
+@always_inline
+def _gid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+@always_inline
+def _grid(n: Int) -> Int:
+    return ceildiv(max(n, 1), OPT_TPB)
+
+
+# ---------------------------------------------------------------------------------------------------- kernels
+
+
+def opt_qp_kernel(P: PF, q: PF, A: PF, l: PF, u: PF, xo: PF, yo: PF, info: PF, pi: PI, pf: PF, ws: PF,
+                  first_in: Int32, count_in: Int32):
+    """Problem first + t of the batch on thread t, its scratch slice t of `ws`."""
+    var t = _gid()
+    if t >= Int(count_in):
+        return
+    var words = opt_qp_scratch(Int(pi[QW_N]), Int(pi[QW_M]))
+    opt_qp_problem(Int(first_in) + t, P, q, A, l, u, xo, yo, info, pi, pf, ws + t * words)
+
+
+def opt_pdlp_kernel(c: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb: PF, ub: PF, xo: PF, dual: PF, info: PF, pi: PI,
+                    pf: PF, ws: PF, first_in: Int32, count_in: Int32):
+    var t = _gid()
+    if t >= Int(count_in):
+        return
+    var words = opt_pdlp_scratch(Int(pi[LW_N]), Int(pi[LW_MUB]) + Int(pi[LW_MEQ]))
+    opt_pdlp_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pi, pf, ws + t * words)
+
+
+# ---------------------------------------------------------------------------------------------------- transfers
+
+
+def _opt_ctx() raises -> DeviceContext:
+    return process_ctx[OPT_CTX_SLOT]()
+
+
+@always_inline
+def opt_input_count(stride: Int, per: Int, batch: Int) -> Int:
+    """Words of one input: one block when shared (stride 0), else one per problem."""
+    if per <= 0:
+        return 0
+    if stride == 0:
+        return per
+    return batch * per
+
+
+def _up(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    """`count` float32 words at `addr` (the caller's, alive for the call), or a one-word stand-in for an input with
+    no words (never read: its rows are zero)."""
+    if count <= 0:
+        return ctx.enqueue_create_buffer[DType.float32](1)
+    return transfer_upload_ptr[DType.float32](ctx, f32_ptr(addr), count, count)
+
+
+def _up_i32(ctx: DeviceContext, words: List[Int32]) raises -> DeviceBuffer[DType.int32]:
+    var n = len(words)
+    return transfer_upload_ptr[DType.int32](
+        ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, n)
+
+
+def _up_f32(ctx: DeviceContext, words: List[Float32]) raises -> DeviceBuffer[DType.float32]:
+    var n = len(words)
+    return transfer_upload_ptr[DType.float32](
+        ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, n)
+
+
+def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: Int) raises:
+    transfer_download_f32_into[_OPT_POOL](ctx, buf, n, f32_ptr(addr))
+
+
+def opt_words32(p: List[Int]) -> List[Int32]:
+    """The plan words as the Int32 words the bodies read (the door bounds every word below 2^31)."""
+    var out = List[Int32](capacity=len(p))
+    for i in range(len(p)):  # small-loop(the operation's plan words)
+        out.append(Int32(p[i]))
+    return out^
+
+
+def opt_floats32(f: List[Float64]) -> List[Float32]:
+    """The settings as Float32 words (one conversion per word, the same on both columns)."""
+    var out = List[Float32](capacity=len(f))
+    for i in range(len(f)):  # small-loop(the operation's settings)
+        out.append(Float32(f[i]))
+    return out^
+
+
+@always_inline
+def opt_range(per_problem: Int, batch: Int) -> Int:
+    """Problems per launch so one launch's workspace stays within OPT_WS_WORDS (at least one)."""
+    return max(1, min(batch, OPT_WS_WORDS // max(per_problem, 1)))
+
+
+# ---------------------------------------------------------------------------------------------------- operations
+
+
+def optimize_qp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 1: the batch of dense QPs, one thread per problem (optimize/qp_body.mojo)."""
+    var n = p[QW_N]
+    var m = p[QW_M]
+    var batch = p[QW_BATCH]
+    var ctx = _opt_ctx()
+    var dP = _up(ctx, a[0], opt_input_count(p[QW_SP], n * n, batch))
+    var dq = _up(ctx, a[1], opt_input_count(p[QW_SQ], n, batch))
+    var dA = _up(ctx, a[2], opt_input_count(p[QW_SA], m * n, batch))
+    var dl = _up(ctx, a[3], opt_input_count(p[QW_SL], m, batch))
+    var du = _up(ctx, a[4], opt_input_count(p[QW_SU], m, batch))
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(batch * n, 1))
+    var dy = ctx.enqueue_create_buffer[DType.float32](max(batch * m, 1))
+    var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * QI_LEN)
+    var words = opt_words32(p)
+    var floats = opt_floats32(f)
+    var pib = _up_i32(ctx, words)
+    var pfb = _up_f32(ctx, floats)
+    var per = opt_qp_scratch(n, m)
+    var span = opt_range(per, batch)
+    var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
+    var first = 0
+    while first < batch:  # driver-loop: over the launch ranges of one batch (one launch unless the batch is huge)
+        var count = min(span, batch - first)
+        ctx.enqueue_function[opt_qp_kernel](
+            dP.unsafe_ptr(), dq.unsafe_ptr(), dA.unsafe_ptr(), dl.unsafe_ptr(), du.unsafe_ptr(), dx.unsafe_ptr(),
+            dy.unsafe_ptr(), dinfo.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), Int32(first),
+            Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        first += count
+    ctx.synchronize()
+    _download(ctx, dx, batch * n, a[5])
+    if m > 0:
+        _download(ctx, dy, batch * m, a[6])
+    _download(ctx, dinfo, batch * QI_LEN, a[7])
+    # the buffers the queued launches read stay alive past the last download (AGENTS.md part 6)
+    _ = dP^
+    _ = dq^
+    _ = dA^
+    _ = dl^
+    _ = du^
+    _ = ws^
+    _ = pib^
+    _ = pfb^
+    _ = words^
+    _ = floats^
+
+
+def optimize_pdlp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 2: the batch of LPs by PDLP, one thread per problem (optimize/lp_body.mojo)."""
+    var n = p[LW_N]
+    var mub = p[LW_MUB]
+    var meq = p[LW_MEQ]
+    var m = mub + meq
+    var batch = p[LW_BATCH]
+    var ctx = _opt_ctx()
+    var dc = _up(ctx, a[0], opt_input_count(p[LW_SC], n, batch))
+    var daub = _up(ctx, a[1], opt_input_count(p[LW_SAUB], mub * n, batch))
+    var dbub = _up(ctx, a[2], opt_input_count(p[LW_SBUB], mub, batch))
+    var daeq = _up(ctx, a[3], opt_input_count(p[LW_SAEQ], meq * n, batch))
+    var dbeq = _up(ctx, a[4], opt_input_count(p[LW_SBEQ], meq, batch))
+    var dlb = _up(ctx, a[5], opt_input_count(p[LW_SL], n, batch))
+    var dub = _up(ctx, a[6], opt_input_count(p[LW_SU], n, batch))
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(batch * n, 1))
+    var dd = ctx.enqueue_create_buffer[DType.float32](max(2 * batch * m, 1))
+    var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * LI_LEN)
+    var words = opt_words32(p)
+    var floats = opt_floats32(f)
+    var pib = _up_i32(ctx, words)
+    var pfb = _up_f32(ctx, floats)
+    var per = opt_pdlp_scratch(n, m)
+    var span = opt_range(per, batch)
+    var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
+    var first = 0
+    while first < batch:  # driver-loop: over the launch ranges of one batch (one launch unless the batch is huge)
+        var count = min(span, batch - first)
+        ctx.enqueue_function[opt_pdlp_kernel](
+            dc.unsafe_ptr(), daub.unsafe_ptr(), dbub.unsafe_ptr(), daeq.unsafe_ptr(), dbeq.unsafe_ptr(),
+            dlb.unsafe_ptr(), dub.unsafe_ptr(), dx.unsafe_ptr(), dd.unsafe_ptr(), dinfo.unsafe_ptr(),
+            pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), Int32(first), Int32(count),
+            grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        first += count
+    ctx.synchronize()
+    _download(ctx, dx, batch * n, a[7])
+    if m > 0:
+        _download(ctx, dd, 2 * batch * m, a[8])
+    _download(ctx, dinfo, batch * LI_LEN, a[9])
+    _ = dc^
+    _ = daub^
+    _ = dbub^
+    _ = daeq^
+    _ = dbeq^
+    _ = dlb^
+    _ = dub^
+    _ = ws^
+    _ = pib^
+    _ = pfb^
+    _ = words^
+    _ = floats^

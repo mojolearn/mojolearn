@@ -1,0 +1,8 @@
+{
+ "_doc": [
+  "DECLARED: the families each lane TESTS (lane nf-lpqp, 2026-12-01; tools/release_families.py module docstring, 'A LANE MAY DECLARE WHAT IT TESTS'; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md). mojolearn.optimize (optimize.py) connects only the optimize images (`_mojolearn_x_optimize`, `_mojolearn_x_optimize_host`) at its import: optimize."
+ ],
+ "fn-optimize-lp-pdlp": "optimize",
+ "fn-optimize-lp-simplex": "optimize",
+ "fn-optimize-qp": "optimize"
+}

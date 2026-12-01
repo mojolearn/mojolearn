@@ -1,0 +1,317 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The optimize family's native checks (lane nf-lpqp, 2026-12-01) through the table "mojolearn.optimize.v1" of this
+binary's column (optimize/host/native.mojo on the CPU build; on the GPU build optimize/native.mojo, whose words are
+compared with the host table's bit for bit). `run_checks()` runs them all; the standalone wrapper is
+optimize/checks/optimize_check.mojo (a module with `main()` cannot be imported, AGENTS.md part 6).
+
+CLOSED FORMS AND HAND-SOLVED CASES (each worked in its check's comment; no external oracle):
+  * osqp's documentation QP: x = (0.3, 0.7), objective 1.88 (the equality row leaves 2 x1^2 - x1 + 2 on x2 = 1 - x1,
+    minimized at x1 = 0.25, where x2 = 0.75 > 0.7: so x2 = 0.7).
+  * an unconstrained diagonal QP: x = -P^-1 q = (1, 2).
+  * a box-constrained QP whose unconstrained minimum is outside: x = the projection of it (diagonal P).
+  * the status words: P = -I is non-convex (-7), x1 + x2 >= 2 with x1 + x2 <= 1 is primal infeasible (-3), a
+    linear cost unbounded on x >= 0 is dual infeasible (-4), seven iterations stop at -2.
+  * scipy's documentation LP (min -x1 + 4 x2, -3 x1 + x2 <= 6, x1 + 2 x2 <= 4, x2 >= -3): x = (10, -3), fun -22,
+    by the simplex method exactly (float64), by PDLP to its tolerance.
+  * Beale's cycling LP: Bland's rule ends at fun -1.25 (x4 = 1, x6 = 1 in Beale's names).
+  * an infeasible LP (status 2) and an unbounded one (status 3).
+  * the batch invariant: a problem solved in a batch writes the words it writes alone (one thread or task per
+    problem: the batch decides only who runs it).
+  * Bland's leaving rule on a hand-built tie: equal ratios go to the smaller basic column.
+"""
+from std.memory import bitcast
+from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words
+from optimize.words import (
+    OPT_OP_QP, OPT_OP_PDLP, OPT_OP_SIMPLEX, QI_STATUS, QI_ITER, QI_OBJ, QI_LEN, LI_STATUS, LI_FUN, LI_LEN,
+    QP_SOLVED, QP_MAX_ITER, QP_PRIMAL_INFEASIBLE, QP_DUAL_INFEASIBLE, QP_NON_CONVEX,
+    LP_SUCCESS, LP_INFEASIBLE, LP_UNBOUNDED,
+)
+from optimize.host.native import optimize_native_operation as host_operation
+from optimize.native import optimize_native_operation as device_operation
+from optimize.host.simplex_host import SimplexTableau, _leaving
+
+
+
+def _inf32() -> Float32:
+    return bitcast[DType.float32](UInt32(0x7F800000))
+
+
+def _inf64() -> Float64:
+    return bitcast[DType.float64](UInt64(0x7FF0000000000000))
+
+
+struct QpOut(Movable):
+    var x: List[Float32]
+    var y: List[Float32]
+    var info: List[Float32]
+
+    def __init__(out self, batch: Int, n: Int, m: Int):
+        self.x = List[Float32](length=batch * n, fill=Float32(-7))
+        self.y = List[Float32](length=max(batch * m, 1), fill=Float32(-7))
+        self.info = List[Float32](length=batch * QI_LEN, fill=Float32(-7))
+
+
+def _qp(P: List[Float32], q: List[Float32], A: List[Float32], l: List[Float32], u: List[Float32], n: Int, m: Int,
+        batch: Int, shared_p: Bool, max_iter: Int, scaling: Int, adapt: Bool, check: Int) raises -> QpOut:
+    """One QP operation on this binary's column (q per problem; P shared or per problem; A, l, u shared). On the
+    GPU build the host table's words must be the device's."""
+    var ints: List[Int] = [n, m, batch, max_iter, check, scaling, 1 if adapt else 0, 25,
+                           0 if shared_p else n * n, n, 0, 0, 0]
+    var floats: List[Float64] = [0.1, 1e-6, 1.6, 1e-3, 1e-3, 1e-4, 1e-4, 5.0]
+    var out = QpOut(batch, n, m)
+    var a: List[Int] = [Int(P.unsafe_ptr()), Int(q.unsafe_ptr()), Int(A.unsafe_ptr()), Int(l.unsafe_ptr()),
+                        Int(u.unsafe_ptr()), Int(out.x.unsafe_ptr()), Int(out.y.unsafe_ptr()),
+                        Int(out.info.unsafe_ptr())]
+    comptime if CPU_COLUMN_BUILD:
+        _ = host_operation(OPT_OP_QP, a, ints, floats)
+    else:
+        _ = device_operation(OPT_OP_QP, a, ints, floats)
+        var host = QpOut(batch, n, m)
+        var b: List[Int] = [Int(P.unsafe_ptr()), Int(q.unsafe_ptr()), Int(A.unsafe_ptr()), Int(l.unsafe_ptr()),
+                            Int(u.unsafe_ptr()), Int(host.x.unsafe_ptr()), Int(host.y.unsafe_ptr()),
+                            Int(host.info.unsafe_ptr())]
+        _ = host_operation(OPT_OP_QP, b, ints, floats)
+        assert_same_words[DType.float32](out.x, host.x, "qp x: device vs host column")
+        assert_same_words[DType.float32](out.y, host.y, "qp y: device vs host column")
+        assert_same_words[DType.float32](out.info, host.info, "qp info: device vs host column")
+    _ = P.copy()
+    _ = q.copy()
+    _ = A.copy()
+    _ = l.copy()
+    _ = u.copy()
+    return out^
+
+
+def _near(got: Float32, want: Float64, tol: Float64, what: String) raises:
+    require(abs(Float64(got) - want) <= tol, what + ": got " + String(got) + ", want " + String(want))
+
+
+def check_qp_doc() raises:
+    """osqp's documentation problem: x = (0.3, 0.7), objective 1.88."""
+    var P: List[Float32] = [4.0, 1.0, 1.0, 2.0]
+    var q: List[Float32] = [1.0, 1.0]
+    var A: List[Float32] = [1.0, 1.0, 1.0, 0.0, 0.0, 1.0]
+    var l: List[Float32] = [1.0, 0.0, 0.0]
+    var u: List[Float32] = [1.0, 0.7, 0.7]
+    var r = _qp(P, q, A, l, u, 2, 3, 1, True, 4000, 10, True, 25)
+    require(Int(r.info[QI_STATUS]) == QP_SOLVED, "qp doc: status " + String(r.info[QI_STATUS]))
+    _near(r.x[0], 0.3, 5e-3, "qp doc x0")
+    _near(r.x[1], 0.7, 5e-3, "qp doc x1")
+    _near(r.info[QI_OBJ], 1.88, 1e-2, "qp doc objective")
+
+
+def check_qp_unconstrained() raises:
+    """diag(2, 4), q = (-2, -8): x = -P^-1 q = (1, 2); no rows (m = 0: the row inputs are never read)."""
+    var P: List[Float32] = [2.0, 0.0, 0.0, 4.0]
+    var q: List[Float32] = [-2.0, -8.0]
+    var stub: List[Float32] = [0.0]
+    var r = _qp(P, q, stub, stub, stub, 2, 0, 1, True, 4000, 10, True, 25)
+    require(Int(r.info[QI_STATUS]) == QP_SOLVED, "qp unconstrained: status " + String(r.info[QI_STATUS]))
+    _near(r.x[0], 1.0, 1e-3, "qp unconstrained x0")
+    _near(r.x[1], 2.0, 1e-3, "qp unconstrained x1")
+
+
+def check_qp_box() raises:
+    """diag(1, 1), q = (-3, 1), 0 <= x <= 1: the unconstrained minimum (3, -1) projected, (1, 0)."""
+    var P: List[Float32] = [1.0, 0.0, 0.0, 1.0]
+    var q: List[Float32] = [-3.0, 1.0]
+    var A: List[Float32] = [1.0, 0.0, 0.0, 1.0]
+    var l: List[Float32] = [0.0, 0.0]
+    var u: List[Float32] = [1.0, 1.0]
+    var r = _qp(P, q, A, l, u, 2, 2, 1, True, 4000, 10, True, 25)
+    require(Int(r.info[QI_STATUS]) == QP_SOLVED, "qp box: status " + String(r.info[QI_STATUS]))
+    _near(r.x[0], 1.0, 2e-3, "qp box x0")
+    _near(r.x[1], 0.0, 2e-3, "qp box x1")
+
+
+def check_qp_status_words() raises:
+    """-7 non-convex (P = -I), -3 primal infeasible, -4 dual infeasible, -2 after seven iterations."""
+    var stub: List[Float32] = [0.0]
+    var q: List[Float32] = [1.0, 1.0]
+    var negI: List[Float32] = [-1.0, 0.0, 0.0, -1.0]
+    var r1 = _qp(negI, q, stub, stub, stub, 2, 0, 1, True, 4000, 10, True, 25)
+    require(Int(r1.info[QI_STATUS]) == QP_NON_CONVEX, "qp non-convex: status " + String(r1.info[QI_STATUS]))
+    var I: List[Float32] = [1.0, 0.0, 0.0, 1.0]
+    var Ai: List[Float32] = [1.0, 1.0, 1.0, 1.0]
+    var li: List[Float32] = [2.0, -_inf32()]
+    var ui: List[Float32] = [_inf32(), 1.0]
+    var r2 = _qp(I, q, Ai, li, ui, 2, 2, 1, True, 4000, 10, True, 25)
+    require(Int(r2.info[QI_STATUS]) == QP_PRIMAL_INFEASIBLE, "qp primal infeasible: status "
+            + String(r2.info[QI_STATUS]))
+    var Z: List[Float32] = [0.0, 0.0, 0.0, 0.0]
+    var qz: List[Float32] = [-1.0, 0.0]
+    var lz: List[Float32] = [0.0, 0.0]
+    var uz: List[Float32] = [_inf32(), _inf32()]
+    var r3 = _qp(Z, qz, I, lz, uz, 2, 2, 1, True, 4000, 10, True, 25)
+    require(Int(r3.info[QI_STATUS]) == QP_DUAL_INFEASIBLE, "qp dual infeasible: status " + String(r3.info[QI_STATUS]))
+    var P: List[Float32] = [4.0, 1.0, 1.0, 2.0]
+    var A: List[Float32] = [1.0, 1.0, 1.0, 0.0, 0.0, 1.0]
+    var l: List[Float32] = [1.0, 0.0, 0.0]
+    var u: List[Float32] = [1.0, 0.7, 0.7]
+    var r4 = _qp(P, q, A, l, u, 2, 3, 1, True, 7, 10, True, 0)
+    require(Int(r4.info[QI_STATUS]) == QP_MAX_ITER, "qp max_iter: status " + String(r4.info[QI_STATUS]))
+    require(Int(r4.info[QI_ITER]) == 7, "qp max_iter: iterations " + String(r4.info[QI_ITER]))
+
+
+def check_qp_batch_invariant() raises:
+    """Three q with one shared P and A: each problem's words equal its own single solve."""
+    var P: List[Float32] = [4.0, 1.0, 1.0, 2.0]
+    var A: List[Float32] = [1.0, 1.0, 1.0, 0.0, 0.0, 1.0]
+    var l: List[Float32] = [1.0, 0.0, 0.0]
+    var u: List[Float32] = [1.0, 0.7, 0.7]
+    var qs: List[Float32] = [1.0, 1.0, -2.0, 0.5, 0.25, -1.0]
+    var together = _qp(P, qs, A, l, u, 2, 3, 3, True, 4000, 10, True, 25)
+    for k in range(3):
+        var qk: List[Float32] = [qs[2 * k], qs[2 * k + 1]]
+        var one = _qp(P, qk, A, l, u, 2, 3, 1, True, 4000, 10, True, 25)
+        var xs: List[Float32] = [together.x[2 * k], together.x[2 * k + 1]]
+        assert_same_words[DType.float32](xs, one.x, "qp batch invariant x, problem " + String(k))
+        var infos = List[Float32]()
+        for t in range(QI_LEN):
+            infos.append(together.info[k * QI_LEN + t])
+        assert_same_words[DType.float32](infos, one.info, "qp batch invariant info, problem " + String(k))
+
+
+struct LpOut(Movable):
+    var x: List[Float64]
+    var dual: List[Float64]
+    var info: List[Float64]
+
+    def __init__(out self, batch: Int, n: Int, m: Int):
+        self.x = List[Float64](length=batch * n, fill=Float64(-7))
+        self.dual = List[Float64](length=max(2 * batch * m, 1), fill=Float64(-7))
+        self.info = List[Float64](length=batch * LI_LEN, fill=Float64(-7))
+
+
+def _simplex(c: List[Float64], aub: List[Float64], bub: List[Float64], aeq: List[Float64], beq: List[Float64],
+             lb: List[Float64], ub: List[Float64], n: Int, mub: Int, meq: Int, maxiter: Int) raises -> LpOut:
+    """One simplex operation (the host table on both builds: it is the CPU column's alone)."""
+    var ints: List[Int] = [n, mub, meq, 1, maxiter, 0, 0, 0, 0, 0, 0, 0]
+    var floats: List[Float64] = [1e-9]
+    var out = LpOut(1, n, mub + meq)
+    var a: List[Int] = [Int(c.unsafe_ptr()), Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(aeq.unsafe_ptr()),
+                        Int(beq.unsafe_ptr()), Int(lb.unsafe_ptr()), Int(ub.unsafe_ptr()), Int(out.x.unsafe_ptr()),
+                        Int(out.dual.unsafe_ptr()), Int(out.info.unsafe_ptr())]
+    _ = host_operation(OPT_OP_SIMPLEX, a, ints, floats)
+    _ = c.copy()
+    _ = aub.copy()
+    _ = bub.copy()
+    _ = aeq.copy()
+    _ = beq.copy()
+    _ = lb.copy()
+    _ = ub.copy()
+    return out^
+
+
+def check_simplex_doc() raises:
+    """scipy's documentation LP: x = (10, -3), fun = -22 (float64, exact to 1e-9)."""
+    var c: List[Float64] = [-1.0, 4.0]
+    var aub: List[Float64] = [-3.0, 1.0, 1.0, 2.0]
+    var bub: List[Float64] = [6.0, 4.0]
+    var stub: List[Float64] = [0.0]
+    var lb: List[Float64] = [-_inf64(), -3.0]
+    var ub: List[Float64] = [_inf64(), _inf64()]
+    var r = _simplex(c, aub, bub, stub, stub, lb, ub, 2, 2, 0, 5000)
+    require(Int(r.info[LI_STATUS]) == LP_SUCCESS, "simplex doc: status " + String(r.info[LI_STATUS]))
+    require(abs(r.x[0] - 10.0) <= 1e-9 and abs(r.x[1] + 3.0) <= 1e-9, "simplex doc: x " + String(r.x[0]) + ", "
+            + String(r.x[1]))
+    require(abs(r.info[LI_FUN] + 22.0) <= 1e-9, "simplex doc: fun " + String(r.info[LI_FUN]))
+
+
+def check_simplex_beale() raises:
+    """Beale's cycling LP: min -3/4 x4 + 20 x5 - 1/2 x6 + 6 x7 subject to 1/4 x4 - 8 x5 - x6 + 9 x7 <= 0,
+    1/2 x4 - 12 x5 - 1/2 x6 + 3 x7 <= 0, x6 <= 1, x >= 0: fun -1.25 (x4 = 1, x6 = 1)."""
+    var c: List[Float64] = [-0.75, 20.0, -0.5, 6.0]
+    var aub: List[Float64] = [0.25, -8.0, -1.0, 9.0, 0.5, -12.0, -0.5, 3.0, 0.0, 0.0, 1.0, 0.0]
+    var bub: List[Float64] = [0.0, 0.0, 1.0]
+    var stub: List[Float64] = [0.0]
+    var lb: List[Float64] = [0.0, 0.0, 0.0, 0.0]
+    var ub: List[Float64] = [_inf64(), _inf64(), _inf64(), _inf64()]
+    var r = _simplex(c, aub, bub, stub, stub, lb, ub, 4, 3, 0, 5000)
+    require(Int(r.info[LI_STATUS]) == LP_SUCCESS, "simplex beale: status " + String(r.info[LI_STATUS]))
+    require(abs(r.info[LI_FUN] + 1.25) <= 1e-9, "simplex beale: fun " + String(r.info[LI_FUN]))
+
+
+def check_simplex_status_words() raises:
+    """x1 + x2 <= -1 on x >= 0 is infeasible (2); min -x1 with x1 - x2 <= 1 on x >= 0 is unbounded (3)."""
+    var stub: List[Float64] = [0.0]
+    var lb: List[Float64] = [0.0, 0.0]
+    var ub: List[Float64] = [_inf64(), _inf64()]
+    var c1: List[Float64] = [1.0, 1.0]
+    var a1: List[Float64] = [1.0, 1.0]
+    var b1: List[Float64] = [-1.0]
+    var r1 = _simplex(c1, a1, b1, stub, stub, lb, ub, 2, 1, 0, 5000)
+    require(Int(r1.info[LI_STATUS]) == LP_INFEASIBLE, "simplex infeasible: status " + String(r1.info[LI_STATUS]))
+    var c2: List[Float64] = [-1.0, 0.0]
+    var a2: List[Float64] = [1.0, -1.0]
+    var b2: List[Float64] = [1.0]
+    var r2 = _simplex(c2, a2, b2, stub, stub, lb, ub, 2, 1, 0, 5000)
+    require(Int(r2.info[LI_STATUS]) == LP_UNBOUNDED, "simplex unbounded: status " + String(r2.info[LI_STATUS]))
+
+
+def check_bland_leaving_tie() raises:
+    """S2: two rows with the same ratio 0 / 1; the row whose basic column index is smaller (3, row 1) leaves."""
+    var t = SimplexTableau(2, 8)
+    t.col[0] = Float64(1)
+    t.col[1] = Float64(1)
+    t.xb[0] = Float64(0)
+    t.xb[1] = Float64(0)
+    t.basis[0] = 5
+    t.basis[1] = 3
+    require(_leaving(t, Float64(1e-9)) == 1, "bland: the tie must go to the smaller basic column")
+
+
+def check_pdlp_doc() raises:
+    """scipy's documentation LP by PDLP: x within 1e-2 of (10, -3)."""
+    var c: List[Float32] = [-1.0, 4.0]
+    var aub: List[Float32] = [-3.0, 1.0, 1.0, 2.0]
+    var bub: List[Float32] = [6.0, 4.0]
+    var stub: List[Float32] = [0.0]
+    var lb: List[Float32] = [-_inf32(), -3.0]
+    var ub: List[Float32] = [_inf32(), _inf32()]
+    var ints: List[Int] = [2, 2, 0, 1, 20000, 64, 10, 0, 0, 0, 0, 0, 0, 0]
+    var floats: List[Float64] = [1e-4, 1e-4, 0.9, 0.2, 0.8, 0.36, 0.5]
+    var x = List[Float32](length=2, fill=Float32(-7))
+    var dual = List[Float32](length=4, fill=Float32(-7))
+    var info = List[Float32](length=LI_LEN, fill=Float32(-7))
+    var a: List[Int] = [Int(c.unsafe_ptr()), Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(stub.unsafe_ptr()),
+                        Int(stub.unsafe_ptr()), Int(lb.unsafe_ptr()), Int(ub.unsafe_ptr()), Int(x.unsafe_ptr()),
+                        Int(dual.unsafe_ptr()), Int(info.unsafe_ptr())]
+    comptime if CPU_COLUMN_BUILD:
+        _ = host_operation(OPT_OP_PDLP, a, ints, floats)
+    else:
+        _ = device_operation(OPT_OP_PDLP, a, ints, floats)
+        var hx = List[Float32](length=2, fill=Float32(-9))
+        var hd = List[Float32](length=4, fill=Float32(-9))
+        var hi = List[Float32](length=LI_LEN, fill=Float32(-9))
+        var b: List[Int] = [Int(c.unsafe_ptr()), Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()),
+                            Int(stub.unsafe_ptr()), Int(stub.unsafe_ptr()), Int(lb.unsafe_ptr()), Int(ub.unsafe_ptr()),
+                            Int(hx.unsafe_ptr()), Int(hd.unsafe_ptr()), Int(hi.unsafe_ptr())]
+        _ = host_operation(OPT_OP_PDLP, b, ints, floats)
+        assert_same_words[DType.float32](x, hx, "pdlp x: device vs host column")
+        assert_same_words[DType.float32](dual, hd, "pdlp dual: device vs host column")
+        assert_same_words[DType.float32](info, hi, "pdlp info: device vs host column")
+    require(Int(info[LI_STATUS]) == LP_SUCCESS, "pdlp doc: status " + String(info[LI_STATUS]))
+    _near(x[0], 10.0, 1e-2, "pdlp doc x0")
+    _near(x[1], -3.0, 1e-2, "pdlp doc x1")
+    _ = c^
+    _ = aub^
+    _ = bub^
+    _ = stub^
+    _ = lb^
+    _ = ub^
+
+
+def run_checks() raises:
+    check_qp_doc()
+    check_qp_unconstrained()
+    check_qp_box()
+    check_qp_status_words()
+    check_qp_batch_invariant()
+    check_simplex_doc()
+    check_simplex_beale()
+    check_simplex_status_words()
+    check_bland_leaving_tie()
+    check_pdlp_doc()
+    print("optimize checks: PASS")
