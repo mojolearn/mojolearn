@@ -6,7 +6,7 @@ so it works with the output of any estimator.
 
 UNPACK: every numeric input as float64 words (`conf_vec` / `conf_mat`: one parallel cast unless already C-order
 float64), refused when not finite or of the wrong length; option words by name; the `device` word admitted to a
-column (bindings/conformal_column.mojo `conf_image`). RUN: one request (conformal/request.mojo) on that column: the
+column (bindings/conformal_column_door.mojo `conf_image`). RUN: one request (conformal/request.mojo) on that column: the
 host cores (conformal/run.mojo) or the GPU binding `_mojolearn_x_conformal` (conformal/device.mojo), the same
 bodies. PACK: float64, uint8 or int32 Arrays. No module state.
 """
@@ -26,7 +26,7 @@ from conformal.request import (
     ConfReq, CR_SPLIT, CR_CLASS, CR_REG_COVERAGE, CR_REG_WIDTH, CR_CLASS_COVERAGE, CR_CLASS_WIDTH, CR_FOLDS,
     CR_CROSS, CR_CQR, CR_ACI,
 )
-from bindings.conformal_column import conf_image, conf_run
+from bindings.conformal_column_door import conf_image, conf_run
 
 
 def regression_score_names() -> List[String]:

@@ -18,7 +18,7 @@ from conformal.common import F64P, U8P, I32P, CONFORMAL_MAX_ROWS, first_bad_code
 
 #: The conformal family runs on the host cores and on the device from one set of bodies (conformal/words.mojo; lane
 #: cov-nf-c-gpu-conformal, 2026-12-01): None runs on the installation's device (the GPU when there is one), "gpu" on
-#: the GPU, "cpu" on the host cores (bindings/conformal_column.mojo `conf_image`).
+#: the GPU, "cpu" on the host cores (bindings/conformal_column_door.mojo `conf_image`).
 comptime _CONF_HAS_GPU = True
 comptime _CONF_HAS_CPU = True
 
@@ -192,7 +192,7 @@ def conf_device(word: PythonObject, who: String, context: PythonObject) raises:
 
 
 def conf_device_admit(word: PythonObject, who: String, context: PythonObject) raises -> FunctionDevice:
-    """The admitted device of a call that computes (bindings/conformal_column.mojo `conf_image` reads it)."""
+    """The admitted device of a call that computes (bindings/conformal_column_door.mojo `conf_image` reads it)."""
     return function_device_admit(word, who, _CONF_HAS_GPU, _CONF_HAS_CPU, context, native_loaded_module("builtins"))
 
 
