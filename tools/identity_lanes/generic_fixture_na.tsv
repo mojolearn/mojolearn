@@ -13,6 +13,7 @@
 # Lane arms-all-api-3 (2026-11-30): regenerated from the r11 smoke below (139 pairs of the arms-all-api-2 recipes now run). The classes of generic.py `_generic_more_recipes` and checks_generic.py `_checks_generic_more_recipes` stay listed until a smoke shows them running (regenerate from it with --write-generic-na).
 # Lane arms-all-api-4 (2026-12-01): regenerated from the r13 smoke below by hand (the tool's own rule: a pair is listed when every part of the class in that lane is an n/a; 146 pairs of the arms-all-api-3 recipes now run), and the pairs this lane fixes are left out: ImportedTreeModel in the five generic trees lanes (params, attrs, pickle, digest, check) (the xgb thresholds needed 100 finite values a column; generic.py imported_model) and LanguageModelTrainer in generic-attrs-other and generic-pickle-other (its recipe was keyed by the alias, not SmallByteLanguageModelTrainer). `--check --lane-json <next smoke>` fails if either still reads n/a.
 # regenerated from /Users/andrewhendel/mojolearn-evidence/box-persist/nvc-gpu-smoke-r15-20261201T114838Z-4c1c43/fetched/final/smoke/lanes/json
+# Lane post090-vsplit-F (2026-12-01): the generic walk groups a top-level lazy name by its DOOR and a namespace by its own name (generic.py `_generic_walk`), so GCNConv and SAGEConv moved from the cluster lanes and the models.* classes from the other lanes to the sequence lanes; their rows are renamed here by hand, reasons unchanged. Regenerate from the next smoke with --write-generic-na.
 check-generic-cluster	Harmony	n/a:generic-fixture: its fit_transform also requires batch, which check does not pass
 check-generic-decomp	AlternatingLeastSquares	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
 check-generic-neighbors	IVFPQIndex	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
@@ -22,8 +23,8 @@ check-generic-neighbors	PAGA	n/a:generic-fixture: it has none of predict, transf
 check-generic-neighbors	PageRank	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
 check-generic-other	Cholesky	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
 check-generic-other	IVFIndex	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
-check-generic-other	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
-check-generic-other	models.ParallelCausalLM	n/a:generic-fixture: its constructor requires plan=
+check-generic-sequence	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
+check-generic-sequence	models.ParallelCausalLM	n/a:generic-fixture: its constructor requires plan=
 check-generic-prep	RegressOut	n/a:generic-fixture: its transform also requires y, which check does not pass
 check-generic-sequence	Adam	n/a:generic-fixture: its constructor requires params=
 check-generic-sequence	AdamW	n/a:generic-fixture: its constructor requires params=
@@ -31,8 +32,8 @@ check-generic-sequence	AutoARIMA	n/a:generic-fixture:RuntimeError:34d3a5ce4a1822
 check-generic-sequence	SGD	n/a:generic-fixture: its constructor requires params=
 check-generic-sequence	STL	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
 check-generic-sequence	VAR	n/a:generic-fixture: it has none of predict, transform, fit_predict, fit_transform
-generic-attrs-cluster	GCNConv	n/a:generic-fixture: its constructor requires in_channels=
-generic-attrs-cluster	SAGEConv	n/a:generic-fixture: its constructor requires in_channels=
+generic-attrs-sequence	GCNConv	n/a:generic-fixture: its constructor requires in_channels=
+generic-attrs-sequence	SAGEConv	n/a:generic-fixture: its constructor requires in_channels=
 generic-attrs-other	DistributedIVFIndex	n/a:generic-fixture: its constructor raised TypeError: use DistributedIVFIndex.from_index(index, devices=...)
 generic-attrs-other	KaplanMeierFitter	n/a:one-sided: no GPU implementation: KaplanMeierFitter runs on the host cores in float64 (lane fn-survival-km); device='gpu' is refused by name
 generic-attrs-other	LanguageModelInference	n/a:generic-fixture: its constructor requires parameters=
@@ -42,13 +43,13 @@ generic-attrs-other	SambaInference	n/a:generic-fixture: its constructor requires
 generic-attrs-other	SambaStack	n/a:generic-fixture: its constructor requires config=
 generic-attrs-other	model_selection.ParameterGrid	n/a:generic-fixture: its constructor requires param_grid=
 generic-attrs-other	model_selection.ParameterSampler	n/a:generic-fixture: its constructor requires param_distributions=
-generic-attrs-other	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
-generic-attrs-other	models.CausalLMState	n/a:generic-fixture: its constructor requires batch_size=
-generic-attrs-other	models.Checkpoint	n/a:generic-fixture: its constructor requires files=
-generic-attrs-other	models.HFConfig	n/a:generic-fixture: its constructor requires data=
-generic-attrs-other	models.ParallelCausalLM	n/a:generic-fixture: its constructor requires plan=
-generic-attrs-other	models.SafetensorsFile	n/a:generic-fixture: its constructor requires path=
-generic-attrs-other	models.Tokenizer	n/a:generic-fixture: its constructor requires tokens=
+generic-attrs-sequence	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
+generic-attrs-sequence	models.CausalLMState	n/a:generic-fixture: its constructor requires batch_size=
+generic-attrs-sequence	models.Checkpoint	n/a:generic-fixture: its constructor requires files=
+generic-attrs-sequence	models.HFConfig	n/a:generic-fixture: its constructor requires data=
+generic-attrs-sequence	models.ParallelCausalLM	n/a:generic-fixture: its constructor requires plan=
+generic-attrs-sequence	models.SafetensorsFile	n/a:generic-fixture: its constructor requires path=
+generic-attrs-sequence	models.Tokenizer	n/a:generic-fixture: its constructor requires tokens=
 generic-attrs-sequence	AFNO2D	n/a:generic-fixture: its constructor requires hidden_size=
 generic-attrs-sequence	AvgPool1d	n/a:generic-fixture: its constructor requires kernel_size=
 generic-attrs-sequence	AvgPool2d	n/a:generic-fixture: its constructor requires kernel_size=
@@ -70,18 +71,18 @@ generic-attrs-sequence	ParallelByteLanguageModelTrainer	n/a:generic-fixture: its
 generic-attrs-sequence	ParallelNeuralTrainer	n/a:generic-fixture: its constructor requires model=
 generic-attrs-sequence	Upsample	n/a:generic-fixture: its constructor raised ValueError: upsample takes either size or scale_factor
 generic-attrs-sequence	training.Generator	n/a:generic-fixture: its constructor requires seed=
-generic-digest-other	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
-generic-digest-other	models.ParallelCausalLM	n/a:generic-fixture: its constructor requires plan=
-generic-params-cluster	GCNConv	n/a:generic-fixture: its constructor requires in_channels=
-generic-params-cluster	SAGEConv	n/a:generic-fixture: its constructor requires in_channels=
+generic-digest-sequence	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
+generic-digest-sequence	models.ParallelCausalLM	n/a:generic-fixture: its constructor requires plan=
+generic-params-sequence	GCNConv	n/a:generic-fixture: its constructor requires in_channels=
+generic-params-sequence	SAGEConv	n/a:generic-fixture: its constructor requires in_channels=
 generic-params-sequence	BatchNorm1d	n/a:generic-fixture: its constructor requires num_features=
 generic-params-sequence	BatchNorm2d	n/a:generic-fixture: its constructor requires num_features=
 generic-params-sequence	Conv2d	n/a:generic-fixture: its constructor requires in_channels=
 generic-params-sequence	MaxPool1d	n/a:generic-fixture: its constructor requires kernel_size=
 generic-params-sequence	MaxPool2d	n/a:generic-fixture: its constructor requires kernel_size=
 generic-params-sequence	MoEBlock	n/a:generic-fixture: its constructor requires hidden_size=
-generic-pickle-cluster	GCNConv	n/a:generic-fixture: its constructor requires in_channels=
-generic-pickle-cluster	SAGEConv	n/a:generic-fixture: its constructor requires in_channels=
+generic-pickle-sequence	GCNConv	n/a:generic-fixture: its constructor requires in_channels=
+generic-pickle-sequence	SAGEConv	n/a:generic-fixture: its constructor requires in_channels=
 generic-pickle-other	DistributedIVFIndex	n/a:generic-fixture: its constructor raised TypeError: use DistributedIVFIndex.from_index(index, devices=...)
 generic-pickle-other	KaplanMeierFitter	n/a:one-sided: no GPU implementation: KaplanMeierFitter runs on the host cores in float64 (lane fn-survival-km); device='gpu' is refused by name
 generic-pickle-other	LanguageModelInference	n/a:generic-fixture: its constructor requires parameters=
@@ -91,13 +92,13 @@ generic-pickle-other	SambaInference	n/a:generic-fixture: its constructor require
 generic-pickle-other	SambaStack	n/a:generic-fixture: its constructor requires config=
 generic-pickle-other	model_selection.ParameterGrid	n/a:generic-fixture: its constructor requires param_grid=
 generic-pickle-other	model_selection.ParameterSampler	n/a:generic-fixture: its constructor requires param_distributions=
-generic-pickle-other	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
-generic-pickle-other	models.CausalLMState	n/a:generic-fixture: its constructor requires batch_size=
-generic-pickle-other	models.Checkpoint	n/a:generic-fixture: its constructor requires files=
-generic-pickle-other	models.HFConfig	n/a:generic-fixture: its constructor requires data=
-generic-pickle-other	models.ParallelCausalLM	n/a:generic-fixture: its constructor requires plan=
-generic-pickle-other	models.SafetensorsFile	n/a:generic-fixture: its constructor requires path=
-generic-pickle-other	models.Tokenizer	n/a:generic-fixture: its constructor requires tokens=
+generic-pickle-sequence	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
+generic-pickle-sequence	models.CausalLMState	n/a:generic-fixture: its constructor requires batch_size=
+generic-pickle-sequence	models.Checkpoint	n/a:generic-fixture: its constructor requires files=
+generic-pickle-sequence	models.HFConfig	n/a:generic-fixture: its constructor requires data=
+generic-pickle-sequence	models.ParallelCausalLM	n/a:generic-fixture: its constructor requires plan=
+generic-pickle-sequence	models.SafetensorsFile	n/a:generic-fixture: its constructor requires path=
+generic-pickle-sequence	models.Tokenizer	n/a:generic-fixture: its constructor requires tokens=
 generic-pickle-sequence	AFNO2D	n/a:generic-fixture: its constructor requires hidden_size=
 generic-pickle-sequence	AvgPool1d	n/a:generic-fixture: its constructor requires kernel_size=
 generic-pickle-sequence	AvgPool2d	n/a:generic-fixture: its constructor requires kernel_size=

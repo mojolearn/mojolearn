@@ -686,33 +686,89 @@ def _generic_changed(key, value):
     return None
 
 
-def _generic_group(cls):
+def _generic_module_group(module):
+    """The group of a module path: its last component against `_generic_GROUPS`; the first match wins."""
     import re
-    module = cls.__module__.rpartition(".")[2]
+    last = module.rpartition(".")[2]
     for group, pattern in _generic_GROUPS:
-        if re.search(pattern, module):
+        if re.search(pattern, last):
             return group
     return "other"
 
 
-def _generic_classes(group, want):
-    """(namespace, public name, class) of every public class whose defining module falls in `group` and that `want`
-    accepts, in name order; a class exported under two names is walked once, under its first name; exception classes
-    are not walked (they compute nothing)."""
+def _generic_group(cls):
+    return _generic_module_group(cls.__module__)
+
+
+#: THE WALK LOADS ONLY ITS OWN GROUP (lane post090-vsplit-F, 2026-12-01; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md).
+#: The walk read every name of every namespace (`getattr` on each), and a lazy name's first read imports its door
+#: and connects that family's bindings (python/mojolearn/_families.py), so every generic lane's process loaded every
+#: family and could never be declared to one (bindings/lane_tests/cross_family.json; tools/release_families.py
+#: `record_problems`). Now a lane imports only what its group holds, decided WITHOUT importing:
+#:   * a top-level lazy name (`mojolearn._LAZY_NAMES`) is in the group of its DOOR module (the module the package
+#:     imports for it); a name whose door is None is a submodule, never a class, and is not read;
+#:   * a top-level eager name (already loaded by `import mojolearn`) is in the group of its class's defining module,
+#:     as before;
+#:   * a namespace (`model_selection`, `training`, ...) is in the group of its own module name and is imported only by
+#:     that group's lanes; its names that are also top-level names are walked at the top level only, under that name
+#:     (the first-name rule the object dedupe applied before).
+#: Every class is still walked by exactly one lane, and a class added later lands in its door's group: nothing can
+#: fall between the groups. CLASSES THAT MOVED, because the door and the defining module disagree since the doors'
+#: classes moved to one module per algorithm (their arms and n/a rows were written for the door groups:
+#: generic_class_arms.tsv has BayesianGaussianMixture in the cluster lanes and CalibratedClassifierCV in
+#: check-generic-trees): BayesianGaussianMixture linear -> cluster, CalibratedClassifierCV linear -> trees, GCNConv and
+#: SAGEConv cluster -> sequence, SCVI other -> sequence, KernelPCA and TSNE decomp -> neighbors, OneClassSVM linear ->
+#: neighbors, and the `models` namespace's classes (CausalLM, ParallelCausalLM, CausalLMState, GenerationStream,
+#: Checkpoint, SafetensorsFile, HFConfig, ModelPlan, Tokenizer) other -> sequence. Bits change on the lanes of those
+#: groups (RECORD OWED); no class is added or dropped. Cost: the walk's reads drop from every public name to the
+#: group's; nothing on a product path.
+def _generic_walk(namespaces, group):
+    """[(namespace, public name, object)] of the public names of `group` (see the comment above), in walk order:
+    namespaces in order, names sorted; only those names are read, so only their doors are imported."""
     import importlib
-    seen, found = set(), []
-    for where in _generic_NAMESPACES:
-        space = importlib.import_module(f"mojolearn.{where}" if where else "mojolearn")
-        for name in sorted(getattr(space, "__all__", ()) if space is not None else ()):
+    import mojolearn
+    lazy = getattr(mojolearn, "_LAZY_NAMES", {})
+    top = set(getattr(mojolearn, "__all__", ()))
+    out = []
+    for where in namespaces:  # small-loop(the public namespaces, at most six)
+        if where and _generic_module_group(where) != group:
+            continue
+        space = importlib.import_module(f"mojolearn.{where}") if where else mojolearn
+        for name in sorted(getattr(space, "__all__", ()) or ()):  # small-loop(the namespace's public names)
+            if where:
+                if name in top:
+                    continue
+                own = group
+            elif name in lazy:
+                door = lazy[name]
+                if door is None:
+                    continue
+                own = _generic_module_group(door)
+            else:
+                own = None
+            if own is not None and own != group:
+                continue
             try:
                 obj = getattr(space, name)
             except Exception:  # noqa: BLE001 -- a name that does not resolve has nothing to walk
                 continue
-            if not isinstance(obj, type) or issubclass(obj, BaseException) or obj in seen:
+            if own is None and (not isinstance(obj, type) or _generic_group(obj) != group):
                 continue
-            seen.add(obj)
-            if _generic_group(obj) == group and want(obj):
-                found.append((where, name, obj))
+            out.append((where, name, obj))
+    return out
+
+
+def _generic_classes(group, want):
+    """(namespace, public name, class) of every public class of `group` (`_generic_walk`) that `want` accepts, in
+    name order; a class exported under two names is walked once, under its first name; exception classes are not
+    walked (they compute nothing)."""
+    seen, found = set(), []
+    for where, name, obj in _generic_walk(_generic_NAMESPACES, group):  # small-loop(the group's public names)
+        if not isinstance(obj, type) or issubclass(obj, BaseException) or obj in seen:
+            continue
+        seen.add(obj)
+        if want(obj):
+            found.append((where, name, obj))
     return found
 
 
@@ -730,11 +786,22 @@ def _generic_required(fn):
             if p.default is p.empty and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)]
 
 
-def _generic_members(ml, kind):
-    """Two member estimators of the declared type, built through the view (so on the running side)."""
-    if kind == "classifier":
-        return ml.LogisticRegression(), ml.DecisionTreeClassifier(max_depth=2, random_state=0)
-    return ml.Ridge(alpha=1.0), ml.DecisionTreeRegressor(max_depth=2, random_state=0)
+#: ONLY THE MEMBERS ASKED FOR ARE BUILT (lane post090-vsplit-F, 2026-12-01). Both members were built for every
+#: meta-estimator, so a lane that needed one (the prep group's feature eliminator, the searches of `other`, the
+#: neighbors group's parallel driver) also built a depth-2 tree and loaded the trees family it does not test. The
+#: members are unchanged (a LogisticRegression or Ridge first, a depth-2 tree second), so bits are unchanged. The trees
+#: group keeps its linear members: its meta-estimators' DEFAULT members are linear models (CalibratedClassifierCV:
+#: LinearSVC; Stacking's final_estimator: LogisticRegression or Ridge) and their meta schemas connect the estimators
+#: binding (python/mojolearn/_native_trees_bridge.py `register_meta`), so the trees lanes test linear by design.
+def _generic_members(ml, kind, count=2):
+    """`count` member estimators of the declared type, built through the view (so on the running side): a
+    LogisticRegression or Ridge, then a depth-2 tree."""
+    first = ml.LogisticRegression() if kind == "classifier" else ml.Ridge(alpha=1.0)
+    if count < 2:
+        return [first]
+    # read through the view only when the tree is built: the read itself imports the trees door
+    tree = ml.DecisionTreeClassifier if kind == "classifier" else ml.DecisionTreeRegressor
+    return [first, tree(max_depth=2, random_state=0)]
 
 
 def _generic_make(ml, where, name, kwargs):
@@ -757,9 +824,9 @@ def _generic_build(ml, where, name, cls, recipe=None):
         if param in given:
             continue
         if param in ("estimator", "base_estimator"):
-            kwargs[param] = _generic_members(ml, kind)[0]
+            kwargs[param] = _generic_members(ml, kind, 1)[0]
         elif param == "estimators":
-            first, second = _generic_members(ml, kind)
+            first, second = _generic_members(ml, kind, 2)
             kwargs[param] = [("a", first), ("b", second)]
         else:
             return None, f"its constructor requires {param}="

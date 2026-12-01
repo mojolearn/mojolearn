@@ -295,32 +295,71 @@ def _checks_generic_more_recipes(Xp, ycp, yrp):
     }
 
 
-def _checks_generic_group(cls):
+def _checks_generic_module_group(module):
+    """The group of a module path: its last component against `_checks_generic_GROUPS`; the first match wins."""
     import re
-    module = cls.__module__.rpartition(".")[2]
+    last = module.rpartition(".")[2]
     for group, pattern in _checks_generic_GROUPS:
-        if re.search(pattern, module):
+        if re.search(pattern, last):
             return group
     return "other"
 
 
-def _checks_generic_classes(group):
-    """(namespace, public name, class) of every public class with `check` whose defining module falls in `group`,
-    in name order; a class exported under two names is walked once, under its first name."""
+def _checks_generic_group(cls):
+    return _checks_generic_module_group(cls.__module__)
+
+
+#: THE WALK LOADS ONLY ITS OWN GROUP (lane post090-vsplit-F, 2026-12-01): the same rule as generic.py
+#: `_generic_walk` (read its comment; keep the two equal). A lane reads, and so imports, only the names of its group:
+#: a top-level lazy name is in the group of its door module (a door of None is a submodule and is not read), an eager
+#: top-level name in its class's defining module's group, a namespace in the group of its own name (its names that are
+#: also top-level names are walked there). Moved: BayesianGaussianMixture linear -> cluster, CalibratedClassifierCV
+#: linear -> trees, GCNConv and SAGEConv cluster -> sequence, SCVI other -> sequence, KernelPCA and TSNE decomp ->
+#: neighbors, OneClassSVM linear -> neighbors, `models.*` other -> sequence. Bits change on those lanes (RECORD OWED).
+def _checks_generic_walk(group):
+    """[(namespace, public name, object)] of the public names of `group`, in walk order; only those are read."""
+    import importlib
     import mojolearn
-    seen, found = set(), []
-    for where in _checks_generic_NAMESPACES:
-        space = getattr(mojolearn, where, None) if where else mojolearn
-        for name in sorted(getattr(space, "__all__", ()) if space is not None else ()):
+    lazy = getattr(mojolearn, "_LAZY_NAMES", {})
+    top = set(getattr(mojolearn, "__all__", ()))
+    out = []
+    for where in _checks_generic_NAMESPACES:  # small-loop(the public namespaces, four)
+        if where and _checks_generic_module_group(where) != group:
+            continue
+        space = importlib.import_module(f"mojolearn.{where}") if where else mojolearn
+        for name in sorted(getattr(space, "__all__", ()) or ()):  # small-loop(the namespace's public names)
+            if where:
+                if name in top:
+                    continue
+                own = group
+            elif name in lazy:
+                door = lazy[name]
+                if door is None:
+                    continue
+                own = _checks_generic_module_group(door)
+            else:
+                own = None
+            if own is not None and own != group:
+                continue
             try:
                 obj = getattr(space, name)
             except Exception:  # noqa: BLE001 -- a name that does not resolve has no check to walk
                 continue
-            if not isinstance(obj, type) or obj in seen or not callable(getattr(obj, "check", None)):
+            if own is None and (not isinstance(obj, type) or _checks_generic_group(obj) != group):
                 continue
-            seen.add(obj)
-            if _checks_generic_group(obj) == group:
-                found.append((where, name, obj))
+            out.append((where, name, obj))
+    return out
+
+
+def _checks_generic_classes(group):
+    """(namespace, public name, class) of every public class with `check` of `group` (`_checks_generic_walk`), in
+    name order; a class exported under two names is walked once, under its first name."""
+    seen, found = set(), []
+    for where, name, obj in _checks_generic_walk(group):  # small-loop(the group's public names)
+        if not isinstance(obj, type) or obj in seen or not callable(getattr(obj, "check", None)):
+            continue
+        seen.add(obj)
+        found.append((where, name, obj))
     return found
 
 
@@ -338,11 +377,22 @@ def _checks_generic_required(fn):
             if p.default is p.empty and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)]
 
 
-def _checks_generic_members(ml, kind):
-    """Two member estimators of the declared type, built through the view (so on the running side)."""
-    if kind == "classifier":
-        return ml.LogisticRegression(), ml.DecisionTreeClassifier(max_depth=2, random_state=0)
-    return ml.Ridge(alpha=1.0), ml.DecisionTreeRegressor(max_depth=2, random_state=0)
+#: ONLY THE MEMBERS ASKED FOR ARE BUILT (lane post090-vsplit-F, 2026-12-01). Both members were built for every
+#: meta-estimator, so a lane that needed one (the prep group's feature eliminator, the searches of `other`, the
+#: neighbors group's parallel driver) also built a depth-2 tree and loaded the trees family it does not test. The
+#: members are unchanged (a LogisticRegression or Ridge first, a depth-2 tree second), so bits are unchanged. The trees
+#: group keeps its linear members: its meta-estimators' DEFAULT members are linear models (CalibratedClassifierCV:
+#: LinearSVC; Stacking's final_estimator: LogisticRegression or Ridge) and their meta schemas connect the estimators
+#: binding (python/mojolearn/_native_trees_bridge.py `register_meta`), so the trees lanes test linear by design.
+def _checks_generic_members(ml, kind, count=2):
+    """`count` member estimators of the declared type, built through the view (so on the running side): a
+    LogisticRegression or Ridge, then a depth-2 tree."""
+    first = ml.LogisticRegression() if kind == "classifier" else ml.Ridge(alpha=1.0)
+    if count < 2:
+        return [first]
+    # read through the view only when the tree is built: the read itself imports the trees door
+    tree = ml.DecisionTreeClassifier if kind == "classifier" else ml.DecisionTreeRegressor
+    return [first, tree(max_depth=2, random_state=0)]
 
 
 def _checks_generic_build(ml, where, name, cls, recipe=None):
@@ -357,9 +407,9 @@ def _checks_generic_build(ml, where, name, cls, recipe=None):
         if param in given:
             continue
         if param in ("estimator", "base_estimator"):
-            kwargs[param] = _checks_generic_members(ml, kind)[0]
+            kwargs[param] = _checks_generic_members(ml, kind, 1)[0]
         elif param == "estimators":
-            first, second = _checks_generic_members(ml, kind)
+            first, second = _checks_generic_members(ml, kind, 2)
             kwargs[param] = [("a", first), ("b", second)]
         else:
             return None, f"its constructor requires {param}="
