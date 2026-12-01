@@ -45,6 +45,8 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # nn-activations begin
                           'sequence-composed-activations',
                           'sequence-composed-activations-2',  # nn-extra: relu6 .. glu, one seeded step
+                          # p090n-step: the public training step, one seeded step each
+                          'sequence-composed-train-step', 'sequence-composed-train-step-ce',
                           # nn-activations end
                           # nn-norms begin: group and instance norm models, one seeded step each
                           'sequence-norms-resnet1d-gn', 'sequence-norms-instance',
