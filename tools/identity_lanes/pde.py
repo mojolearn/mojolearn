@@ -23,9 +23,10 @@ def _pde_grid(X, shape, seed):
 
 @lane("fn-pde-heat")
 def _(ml, X, yc, yr, Xh=None):
-    """heat: explicit on a periodic line and a Dirichlet 2-D grid; Jacobi on a Neumann 2-D grid; conjugate
-    gradients on a Dirichlet line, a Neumann 3-D box and a periodic 17 x 20 grid (340 words: the two-level
-    reduction tree)."""
+    """heat: explicit on a periodic line and a Dirichlet 2-D grid; Jacobi on a Neumann 2-D grid and a Dirichlet
+    line (its boundary branch; lane cov-nf-d); conjugate gradients on a Dirichlet line, a Neumann 3-D box and a
+    periodic 17 x 20 grid (340 words: the two-level reduction tree). Every call runs on both columns from the one
+    body of pde/pde_body.mojo (host pde/host, device pde/device)."""
     line = _pde_grid(X, (12,), "fn-pde:line")
     plate = _pde_grid(X, (6, 5), "fn-pde:plate")
     slab = _pde_grid(X, (5, 6), "fn-pde:slab")
@@ -38,6 +39,8 @@ def _(ml, X, yc, yr, Xh=None):
                                                     bc="dirichlet", bc_value=0.25)),
         jacobi_neumann=_functions_d(ml.pde.heat(p(slab), diffusivity=0.5, dt=1.0, steps=2, bc="neumann",
                                                 method="jacobi", iterations=3)),
+        jacobi_dirichlet=_functions_d(ml.pde.heat(p(rod), diffusivity=0.5, dt=1.0, steps=1, bc="dirichlet",
+                                                  bc_value=0.5, method="jacobi", iterations=2)),
         cg_dirichlet=_functions_d(ml.pde.heat(p(rod), diffusivity=1.0, dt=0.5, steps=2, bc="dirichlet",
                                               bc_value=-0.5, method="cg", iterations=3)),
         cg_neumann_3d=_functions_d(ml.pde.heat(p(box), diffusivity=0.3, dt=1.0, steps=1, bc="neumann", method="cg",
@@ -49,8 +52,9 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("fn-pde-transport")
 def _(ml, X, yc, yr, Xh=None):
     """advection: upwind with a positive velocity on a periodic line and with negative velocities on a Dirichlet
-    2-D grid; Lax-Wendroff (cross terms) on a periodic 2-D grid and a Neumann 3-D box. wave: leapfrog on a
-    Dirichlet line from rest and on a periodic 2-D grid with an initial velocity."""
+    2-D grid and on a Neumann line; Lax-Wendroff (cross terms) on a periodic 2-D grid and a Neumann 3-D box. wave:
+    leapfrog on a Dirichlet line from rest, on a Neumann line and on a periodic 2-D grid with an initial velocity
+    (the Neumann parts: lane cov-nf-d, every boundary code of each solver once)."""
     line = _pde_grid(X, (12,), "fn-pde:aline")
     plate = _pde_grid(X, (6, 7), "fn-pde:aplate")
     box = _pde_grid(X, (3, 4, 5), "fn-pde:abox")
@@ -61,10 +65,12 @@ def _(ml, X, yc, yr, Xh=None):
         upwind=_functions_d(ml.pde.advection(p(line), 0.7, dt=0.5, steps=3)),
         upwind_negative=_functions_d(ml.pde.advection(p(plate), (-0.4, -0.3), dt=1.0, steps=2, bc="dirichlet",
                                                       bc_value=0.1)),
+        upwind_neumann=_functions_d(ml.pde.advection(p(string), -0.6, dt=0.5, steps=2, bc="neumann")),
         lax_wendroff=_functions_d(ml.pde.advection(p(plate), (0.3, -0.5), dt=1.0, steps=3, scheme="lax-wendroff")),
         lax_wendroff_3d=_functions_d(ml.pde.advection(p(box), (0.2, 0.3, -0.25), dt=1.0, steps=2, bc="neumann",
                                                       scheme="lax-wendroff")),
         wave_rest=_functions_d(ml.pde.wave(p(string), speed=1.0, dt=0.5, steps=4, bc="dirichlet")),
+        wave_neumann=_functions_d(ml.pde.wave(p(line), speed=0.8, dt=0.5, steps=2, bc="neumann")),
         wave_velocity=_functions_d(ml.pde.wave(p(drum), speed=0.6, dt=0.5, steps=3, v0=p(drum_v)))), form="scalar")
 
 

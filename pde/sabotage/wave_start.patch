@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..d76bddeffd 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -377,7 +377,7 @@ def pde_wave_start_point(src: PdePtr, vel: PdePtr, dst: PdePtr, i: Int, n0: Int,
+         dst[i] = g
+         return
+     var u = src[i]
+-    var acc = ftz(u + ftz(identical_mul(dt, vel[i])))
++    var acc = ftz(u + ftz(identical_mul(ftz(dt + dt), vel[i])))  # SABOTAGE pde (lane cov-nf-d): twice dt v
+     for a in range(first, 3):  # small-loop: the active axes, in axis order
+         acc = ftz(acc + ftz(identical_mul(pde_pick(a, hs0, hs1, hs2), pde_second_diff(src, i, u, a, n0, n1, n2,
+                                                                                       bc))))

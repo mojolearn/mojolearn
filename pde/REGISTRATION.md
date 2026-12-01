@@ -137,3 +137,57 @@ mojolearn.pde.spectral_burgers.call	fn-pde-spectral	called by the lane (lane nf-
   network on the sensor values, trunk network on the query coordinates, their dot product plus a bias). All three
   are edits of the neural family's shared files (`autograd/`, `sequence/`, `_x_sequence_layers.py`), outside this
   lane's allowed paths: a neural lane owns them.
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-d (code only, nothing run). Thirty new sabotage arms (patches under `pde/sabotage/`, each checked with
+`git apply --check` on the tree at this commit) and two rows that run the FFT family's existing conjugation arms
+against the pde images, which compile the FFT passes in. Append these rows to
+`tools/identity_lanes/coverage_sabotage.tsv` (TAB separated: arm, patch, bindings, side, lanes, why):
+
+```
+coverage-pde-bc-periodic-wrap	pde/sabotage/bc_periodic_wrap.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-heat,fn-pde-transport	pde_shift: the periodic wrap of the low edge (every stencil solver's periodic branch) (lane cov-nf-d)
+coverage-pde-bc-mirror	pde/sabotage/bc_mirror.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-heat,fn-pde-transport	pde_shift: the Neumann mirror of the high edge (lane cov-nf-d)
+coverage-pde-neumann-weight	pde/sabotage/neumann_weight.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-heat	pde_weight: the trapezoid weight of the Neumann inner product (cg_neumann_3d) (lane cov-nf-d)
+coverage-pde-dirichlet-value	pde/sabotage/dirichlet_value.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-heat	pde_heat_point: the Dirichlet node value (lane cov-nf-d)
+coverage-pde-jacobi-scale	pde/sabotage/jacobi_scale.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-heat	pde_jacobi_point: the sweep's 1 / diag (lane cov-nf-d)
+coverage-pde-operator-diag	pde/sabotage/operator_diag.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-heat	pde_operator_value: the backward-Euler operator's diagonal (CG residual and product) (lane cov-nf-d)
+coverage-pde-cg-update	pde/sabotage/cg_update.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-heat	pde_cg_update_point: x += alpha p (lane cov-nf-d)
+coverage-pde-cg-direction	pde/sabotage/cg_direction.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-heat	pde_cg_direction_point: p = r + beta p (lane cov-nf-d)
+coverage-pde-dot-term	pde/sabotage/dot_term.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-heat	pde_dot_term: the inner product's word (lane cov-nf-d)
+coverage-pde-tree-max	pde/sabotage/tree_max.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-shallow-water	pde_tree_combine: the maximum branch (the adaptive step's speed) (lane cov-nf-d)
+coverage-pde-wave-start	pde/sabotage/wave_start.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-transport	pde_wave_start_point: u + dt v (wave_velocity) (lane cov-nf-d)
+coverage-pde-sw-wall	pde/sabotage/sw_wall.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-shallow-water	pde_sw_ghost: the wall reflection (lane cov-nf-d)
+coverage-pde-sw-extrap	pde/sabotage/sw_extrap.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-shallow-water	pde_sw_ghost: the extrapolated ghost (lane cov-nf-d)
+coverage-pde-sw-cfl	pde/sabotage/sw_cfl.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-shallow-water	pde_sw_step_scalars: the adaptive dt (lane cov-nf-d)
+coverage-pde-r2c-imag	pde/sabotage/r2c_imag.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-spectral	pde_real_to_complex_point (lane cov-nf-d)
+coverage-pde-square-term	pde/sabotage/square_term.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-spectral	pde_square_point: Burgers' u^2 (lane cov-nf-d)
+coverage-pde-heat-spectral-decay	pde/sabotage/heat_spectral_decay.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-spectral	pde_heat_spectral_point: exp(-D t |k|^2) (lane cov-nf-d)
+coverage-pde-dealias-cut	pde/sabotage/dealias_cut.patch	build_x_pde,build_x_pde_host	cpu+gpu	fn-pde-spectral	pde_dealias_point: the two-thirds rule of Burgers' initial spectrum (lane cov-nf-d)
+coverage-pde-jacobi-gpu	pde/sabotage/jacobi_gpu.patch	build_x_pde	gpu	fn-pde-heat	pde_jacobi_kernel's arguments (lane cov-nf-d)
+coverage-pde-cg-scalar-gpu	pde/sabotage/cg_scalar_gpu.patch	build_x_pde	gpu	fn-pde-heat	pde_cg_scalar_kernel: rho carried to the next iteration (lane cov-nf-d)
+coverage-pde-reduce2-gpu	pde/sabotage/reduce2_gpu.patch	build_x_pde	gpu	fn-pde-heat	pde_reduce2_kernel: the CG inner product's words (lane cov-nf-d)
+coverage-pde-upwind-gpu	pde/sabotage/upwind_gpu.patch	build_x_pde	gpu	fn-pde-transport	pde_upwind_kernel's arguments (lane cov-nf-d)
+coverage-pde-wave-start-gpu	pde/sabotage/wave_start_gpu.patch	build_x_pde	gpu	fn-pde-transport	pde_wave_start_kernel's arguments (lane cov-nf-d)
+coverage-pde-leapfrog-gpu	pde/sabotage/leapfrog_gpu.patch	build_x_pde	gpu	fn-pde-transport	pde_leapfrog_kernel's arguments (lane cov-nf-d)
+coverage-pde-sw-pack-gpu	pde/sabotage/sw_pack_gpu.patch	build_x_pde	gpu	fn-pde-shallow-water	pde_sw_pack_kernel: the state planes (lane cov-nf-d)
+coverage-pde-sw-scalar-gpu	pde/sabotage/sw_scalar_gpu.patch	build_x_pde	gpu	fn-pde-shallow-water	pde_sw_scalar_kernel's arguments (adaptive_wall: dx != dy) (lane cov-nf-d)
+coverage-pde-reduce1-gpu	pde/sabotage/reduce1_gpu.patch	build_x_pde	gpu	fn-pde-shallow-water	pde_reduce1_kernel: the speed words of the adaptive step (lane cov-nf-d)
+coverage-pde-poisson-gpu	pde/sabotage/poisson_gpu.patch	build_x_pde	gpu	fn-pde-spectral	pde_poisson_kernel's arguments (lane cov-nf-d)
+coverage-pde-heat-spectral-gpu	pde/sabotage/heat_spectral_gpu.patch	build_x_pde	gpu	fn-pde-spectral	pde_heat_spectral_kernel's arguments (lane cov-nf-d)
+coverage-pde-burgers-gpu	pde/sabotage/burgers_gpu.patch	build_x_pde	gpu	fn-pde-spectral	pde_burgers_kernel's arguments (lane cov-nf-d)
+coverage-pde-fft-conj-gpu	x_fft/sabotage/fft_conj_gpu.patch	build_x_pde	gpu	fn-pde-spectral	the FFT device pass compiled into _mojolearn_x_pde: every complex output conjugated (lane cov-nf-d)
+coverage-pde-fft-conj-cpu	x_fft/sabotage/fft_conj_cpu.patch	build_x_pde_host	cpu	fn-pde-spectral	the FFT host pass compiled into _mojolearn_x_pde_host: every complex output conjugated (lane cov-nf-d)
+```
+
+Lanes: three parts added (RECORD OWED, never recorded, so no LANE_REVISIONS entry): `fn-pde-heat` `jacobi_dirichlet`;
+`fn-pde-transport` `upwind_neumann`, `wave_neumann`. Declarations in `bindings/lane_tests/pde.json` unchanged.
+
+Not armed, with the reason: `pde_copy_point` / `pde_copy_kernel` and `pde_fill_point` / `pde_fill_kernel` move or
+set words without arithmetic or a decision (any fault there is caught by every arm's lane as a wrong field, and the
+host column by `coverage-pde-host-cpu`). The FFT passes are the FFT family's code; their own arms are the
+`coverage-fft-*` rows, run against the pde images by the two rows above.
+
+Digest: the seven functions return float32 Arrays (shallow_water the tuple h, hu, hv, t: three Arrays and a float). The tree has no public digest
+call for a function result yet (only `digest_` / `training_digest_` on fitted objects, `python/mojolearn/_mode.py`,
+owned by lane cov-audit-all); such a call covers these results unchanged.
