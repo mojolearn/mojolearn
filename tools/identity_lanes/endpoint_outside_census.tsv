@@ -16,8 +16,8 @@ mojolearn.cross_vendor.BatchFeed	scoped	a container of the batches a worker read
 mojolearn.cross_vendor.LearningRateTable	scoped	a container of the per-step learning rates a worker reads; computes nothing
 mojolearn.cross_vendor.CrossVendorMismatch	scoped	an exception class
 mojolearn.cross_vendor.PROTOCOL	scoped	a protocol name string
-mojolearn.ops.gradcheck	scoped	a developer testing tool for custom backward rules (like torch.autograd.gradcheck): it returns a verdict, not answer bits, and every tensor computation in it is a native session operation the autograd lanes verify (sequence-tape-program, sequence-tape-sequential)
-mojolearn.ops.GradcheckError	scoped	the exception gradcheck raises
+mojolearn.ops.gradcheck	lane:nn-gradcheck	the whole check is one native call (autograd/nn_gradcheck.mojo); lane nn-gradcheck digests its analytical and numerical values and catches a wrong rule; arms coverage-autograd-p090n_gradcheck_half_step_cpu / _gpu (sub-lane p090n-gradcheck, 2026-12-01)
+mojolearn.ops.GradcheckError	scoped	the exception gradcheck raises (an exception class); lane nn-gradcheck reads its mismatches
 mojolearn.ops.Program.distribute	scoped	multi-device: one program split over several devices; multi-GPU verification retired 2026-10-31 (docs/TOMBSTONES.md MOJOLEARN_PAR_VERIFY)
 mojolearn.ops.Session.load_distributed	scoped	multi-device: loads a program split over several devices; multi-GPU verification retired 2026-10-31 (docs/TOMBSTONES.md MOJOLEARN_PAR_VERIFY)
 mojolearn.ops.Session.load_partitioned	scoped	multi-device: loads a program partitioned over several devices; multi-GPU verification retired 2026-10-31 (docs/TOMBSTONES.md MOJOLEARN_PAR_VERIFY)
