@@ -102,8 +102,6 @@ Session.lm_alive	no Python boundary test (lane nn-pg-session-blocks and the nati
 Session.conv_block	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
 Session.conv_linear	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
 Session.rnn	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
-Session.lstm	no fault-injection arm aimed at the op was found for its lanes (ops-per-step-weighted-embedding, projected LSTM)
-Session.gru	no fault-injection arm aimed at the op was found for its lanes (ops-per-step-weighted-embedding)
 check	added 2026-11-20, not yet run from an installed wheel on a GPU (also skips the estimator method `.check`, conf.py _skip_member by name)
 # Modules and names added 2026-11-22 onward carry the one reason "not yet in a release verification"; the release walks
 # docs/plans/RELEASE_NEW_SURFACE.md and removes them together once its verification records them.
@@ -126,10 +124,6 @@ RNNClassifier.partial_fit:source	no verification lane calls it (the stream lanes
 RNNClassifier.partial_fit:steps	no verification lane calls it (the stream lanes run the GRU partial_fit only)
 # lane stream-fits end
 # nn-blocks-scatter begin
-Session.scatter_add	no fault-injection arm moves its lane through this op
-Session.segment_sum	no fault-injection arm moves its lane through this op
-Session.segment_mean	its fault-injection arm exists on one side only (CPU or GPU)
-Session.segment_max	its fault-injection arm exists on one side only (CPU or GPU)
 # nn-blocks-scatter end
 # gradcheck begin
 _gradcheck.gradcheck	computes its differences in Python; no verification lane
@@ -141,34 +135,12 @@ Program.save_training	its native check is not run by the test suite (no native-c
 Session.load_training	its native check is not run by the test suite (no native-check header)
 # batch-source end
 # session-ops-resize begin
-Session.interpolate	its fault-injection arm exists on one side only (CPU or GPU)
-Session.pixel_unshuffle	no fault-injection arm moves its lane through this op
 # session-ops-resize end
 # session-ops-conv begin
-Session.conv1d	its fault-injection arm exists on one side only (CPU or GPU)
-Session.conv_transpose1d	its fault-injection arm exists on one side only (CPU or GPU)
 # session-ops-conv end
 # session-ops-pool begin
-Session.max_pool1d	its fault-injection arm exists on one side only (CPU or GPU)
-Session.avg_pool1d	its fault-injection arm exists on one side only (CPU or GPU)
-Session.max_pool3d	its fault-injection arm exists on one side only (CPU or GPU)
-Session.avg_pool3d	its fault-injection arm exists on one side only (CPU or GPU)
-Session.adaptive_avg_pool1d	its fault-injection arm exists on one side only (CPU or GPU)
-Session.adaptive_avg_pool2d	its fault-injection arm exists on one side only (CPU or GPU)
-Session.adaptive_avg_pool3d	its fault-injection arm exists on one side only (CPU or GPU)
-Session.adaptive_max_pool1d	its fault-injection arm exists on one side only (CPU or GPU)
-Session.adaptive_max_pool2d	its fault-injection arm exists on one side only (CPU or GPU)
 # session-ops-pool end
 # session-ops-rest begin
-Session.group_norm	no fault-injection arm moves its lane through this op
-Session.instance_norm	no fault-injection arm moves its lane through this op
-Session.prelu	no fault-injection arm moves its lane through this op
-Session.positional_encoding	no fault-injection arm moves its lane through this op
-Session.nll_loss	no fault-injection arm moves its lane through this op
-Session.kl_div	no fault-injection arm moves its lane through this op
-Session.binary_cross_entropy_with_logits	no fault-injection arm moves its lane through this op
-Session.ssd_scan	no fault-injection arm moves its lane through this op
-Session.trapezoid_scan	no fault-injection arm moves its lane through this op
 # session-ops-rest end
 # nn-unet-2 begin: the segmentation losses and the UNet model
 # nn-unet-2 end
