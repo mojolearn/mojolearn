@@ -32,6 +32,7 @@ from autograd.layers import NeuralRules, layer_norm
 from autograd.data import gather_epoch, gather_epoch_fits
 from autograd.epoch_monitor import EpochMonitor
 from autograd.model_ops import OP_AGM_INIT_UNIFORM, OP_AGM_ROW_ARGMAX, OP_AGM_THRESHOLD, OP_AGM_SEG_ARGMAX
+from autograd.model_ops import OP_AGM_NEXT_TOKEN  # lane p090n-bytelm
 from core.cast_in import CAST_KIND_SIGNED, CastIn
 from autograd.cast_ops import gather_labels_device, upload_cast, validation_codes
 # Description version 2 (lane ag-rankn-python, plan AUTOGRAD_RANKN (git history)
@@ -290,6 +291,10 @@ comptime OUT_THRESHOLD = 5       # one output: sigmoid p > 0.5, N float32 class 
 # lane small-fixes-1 (2026-11-28): a model ending in a convolution over (C, *spatial) samples: the channel of the
 # largest logit at each of the S pixels, N * S int32 labels (medimage.predict_labels)
 comptime OUT_SEG_ARGMAX = 6
+# lane p090n-bytelm (2026-12-01): a model ending in lm_head over (length, features) samples: the greedy next token of
+# each row, the vocabulary id of the largest logit at the row's last position (or at its given length), N int32 ids
+# (Sequential.next_tokens)
+comptime OUT_NEXT_TOKEN = 7
 # lane fp16-infer-1 (2026-11-29): added to any transform above, the same transform under fp16 autocast
 # (Sequential.predict(X, dtype="float16") and its siblings, lane fp16-infer-2); model_predict tests it on its refusal
 # path only
@@ -1925,6 +1930,9 @@ comptime FS_SOURCE = 16
 comptime STEP_PART_STEP = 0    # train_step: forward, loss, backward and the optimizer step
 comptime STEP_PART_GRADS = 1   # loss_and_grads: forward, loss and backward; the gradient goes to the caller, no step
 comptime STEP_PART_APPLY = 2   # apply_gradients: the optimizer step from the caller's gradient (no batch)
+# lane p090n-bytelm (2026-12-01): evaluate: the batch's loss in inference mode (the validation batch body: no dropout,
+# a batch norm's running statistics), no backward and no step; nothing of the training state changes
+comptime STEP_PART_EVAL = 3
 
 comptime IP64 = UnsafePointer[Int64, MutUntrackedOrigin]
 
@@ -2035,10 +2043,15 @@ def model_step_state[E: Exec](
       the forward of a step updates them.
     - STEP_PART_APPLY: the optimizer step from the gradient at `step_grads` (n_params float32), as a step applies
       the gradient it computed (then STEP_PART_GRADS followed by STEP_PART_APPLY gives the words of one
-      STEP_PART_STEP). X and Y are not read (N is 1)."""
-    if part < STEP_PART_STEP or part > STEP_PART_APPLY:
+      STEP_PART_STEP). X and Y are not read (N is 1).
+    - STEP_PART_EVAL (lane p090n-bytelm): the batch's loss in inference mode to `step_loss`, as the fit evaluates a
+      validation batch (`_model_forward_prepared` with train False, `_fit_loss`); no backward, no step, no
+      gradient (`step_grads` is not read)."""
+    if part < STEP_PART_STEP or part > STEP_PART_EVAL:
         raise Error("model step: unknown step part " + String(part))
-    if (part != STEP_PART_APPLY and step_loss == 0) or (part != STEP_PART_STEP and step_grads == 0):
+    if (part != STEP_PART_APPLY and step_loss == 0) or (
+        (part == STEP_PART_GRADS or part == STEP_PART_APPLY) and step_grads == 0
+    ):
         raise Error("model step: null loss or gradient buffer")
     return _dispatch_fit_state[E, False, True](
         ex, spec, cfg_in, X, Y, N, Pio, Pio, Mio, Vio, St, Pio, resume, Optional[FitValidation](), 0, lengths,
@@ -2717,6 +2730,17 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                 if part == STEP_PART_APPLY:
                     # apply_gradients: the caller's gradient takes the backward's place
                     ex.upload(Gr, FP(unsafe_from_address=step_grads), np_)
+                elif part == STEP_PART_EVAL:
+                    # lane p090n-bytelm: evaluate: the validation batch body of this loop (inference-mode forward and
+                    # the fit's loss), the loss itself to the step's loss word; no backward, no step
+                    tape.reset()
+                    var ex_x = tape.variable(ex, xb, B, D, False)
+                    var ex_target = tape.variable(ex, yb, B, TW, False)
+                    var ex_pred = _model_forward_prepared(tape, ex, spec, P, Gr, ex_x, False, cfg.seed, step, topology,
+                                                          blens)
+                    var ex_loss = _fit_loss(tape, ex, cfg, spec, P, Gr, ex_pred, ex_target, False, ctc_dims, rt)
+                    _copy(ex, dstep, tape.value(ex_loss), 1)
+                    break
                 else:
                     _fit_batch_backward[E, True](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step, topology,
                                                  token, ctc, ctc_dims, dloss + jb, dstep, rt, rules_scratch)
@@ -3039,6 +3063,17 @@ def _seg_label_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:
     return (o.d[0], o.count() // o.d[0])
 
 
+def _next_token_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:
+    """(length, vocab) of a model_predict OUT_NEXT_TOKEN output (lane p090n-bytelm): the (length, vocab) logits of a
+    final lm_head; refuses every other model."""
+    var last = spec.n_layers() - 1
+    if spec.version != SPEC2_VERSION or spec.kinds[last] != LAYER_LM_HEAD or spec.out_shape[last].ndim != 2:
+        raise Error("model predict: next tokens need a language model, one ending in an lm_head layer over "
+                    + "(length, features) samples")
+    var o = spec.out_shape[last]
+    return (o.d[0], o.d[1])
+
+
 def model_sequence_steps(spec: ModelSpec, operation: String) raises -> Int:
     """The padded sequence length T the model's recurrent layers (and multihead_attention's key_padding_mask) read,
     or 0 when it has none; refuses a model whose layers read sequences of different lengths. (Split out of
@@ -3140,7 +3175,7 @@ def predict_chunk_rows(spec: ModelSpec, N: Int, chunk: Int) -> Int:
 def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     mut ex: E, spec: ModelSpec, X: CastIn, N: Int, Pin: FP, dst: FP, chunk: Int, transform: Int,
     classes_addr: Int = 0, n_classes: Int = 0, class_itemsize: Int = 0, lengths: Optional[FP] = None,
-    resident: Bool = False,
+    resident: Bool = False, positions: Int = 0,
 ) raises -> Int:
     """dst (N, out) = the model's output on X (N, n_inputs), optionally
     through a row softmax (OUT_SOFTMAX) or an elementwise sigmoid
@@ -3172,13 +3207,18 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     the float32 block uploaded at its first float32 predict on a device or
     params_ itself on the host), read in place: no allocation, upload or
     rounding this call. The caller admits the block's precision
-    (model_execution _resident_admit)."""
+    (model_execution _resident_admit).
+
+    OUT_NEXT_TOKEN (lane p090n-bytelm; a model ending in lm_head): the N int32 ids of each row's greedy next token,
+    the largest logit at the row's last position, or, with `positions` (the host address of N float32 lengths, each
+    from 1 to the sequence length, admitted by the caller), at position length - 1; ties keep the lowest id. The
+    logits stay on the executor and only the ids come down."""
     if N < 1 or N >= MODEL_MAX_ROWS or chunk < 1:
         raise Error("model predict: the number of samples must be between 1 and 2^24 - 1 and chunk >= 1")
     if transform < OUT_RAW or transform > OUT_THRESHOLD:
         # lane small-fixes-1: OUT_SEG_ARGMAX is admitted on this refusal's path only, so the transforms of before
         # pay nothing new; it needs a segmentation output
-        if transform != OUT_SEG_ARGMAX:
+        if transform != OUT_SEG_ARGMAX and transform != OUT_NEXT_TOKEN:  # lane p090n-bytelm: OUT_NEXT_TOKEN here
             comptime if not T.HALF:
                 # fp16-infer-1: the autocast flag, tested after OUT_SEG_ARGMAX on this refusal path only, so no
                 # transform of before makes a new compare; the half instantiation takes the plain transform
@@ -3188,7 +3228,10 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
                         class_itemsize, lengths, resident,
                     )
             raise Error("model predict: unknown output transform " + String(transform))
-        _ = _seg_label_dims(spec)
+        if transform == OUT_SEG_ARGMAX:
+            _ = _seg_label_dims(spec)
+        else:
+            _ = _next_token_dims(spec)
     if (transform == OUT_PROBA2 or transform == OUT_THRESHOLD) and spec.out_features() != 1:
         raise Error("model predict: binary probabilities and labels need a model with one output")
     var D = spec.n_inputs
@@ -3288,6 +3331,26 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
             q.f0 = Float32(0.5)
             ex.launch[OP_AGM_THRESHOLD](q, N)
             _codes_down(ex, codes, N, classes_addr, n_classes, class_itemsize, dst)
+            count = N
+        elif transform == OUT_NEXT_TOKEN:
+            # lane p090n-bytelm (admitted above): one thread a row over the logits on the executor; only the N int32
+            # ids come down
+            var nt = _next_token_dims(spec)
+            var picks = ex.alloc(N)
+            var q = Args()
+            q.p0 = dout
+            q.p1 = picks
+            q.i0 = nt[0]
+            q.i1 = nt[1]
+            q.i2 = 0
+            if positions != 0:
+                var dpos = ex.alloc(N)
+                ex.upload(dpos, FP(unsafe_from_address=positions), N)
+                q.p2 = dpos
+                q.i2 = 1
+            ex.launch[OP_AGM_NEXT_TOKEN](q, N)
+            ex.sync()
+            ex.download(dst, picks, N)
             count = N
         else:
             # OUT_SEG_ARGMAX (admitted above): one thread a pixel over the logits on the executor; only the N * S

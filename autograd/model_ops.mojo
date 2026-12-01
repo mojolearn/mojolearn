@@ -2,7 +2,7 @@
 # Element bodies of the model-description trainer (autograd/model.mojo),
 # shared by HostExec and DeviceExec through sequence/dispatch.mojo.
 #
-# Codes OP_AGM_FIRST..OP_AGM_LAST (1040..1047) are this family. They sit
+# Codes OP_AGM_FIRST..OP_AGM_LAST (1040..1048) are this family. They sit
 # above the autograd tape range (autograd/ops.mojo, 1000..1010) with room for
 # that family to grow; sequence/dispatch.mojo asserts the two ranges and the
 # recurrent scan codes do not collide.
@@ -23,8 +23,11 @@ comptime OP_AGM_SEG_ARGMAX = 1046
 # lane fp16-infer-1 (2026-11-29): fp16 autocast inference's rounding point (model_predict's half instantiation):
 # p1[t] = p0[t] rounded to the nearest binary16 value (core/half_round.mojo), in place when p1 == p0
 comptime OP_AGM_ROUND_HALF = 1047
+# lane p090n-bytelm (2026-12-01): a language model's greedy next token (model_predict OUT_NEXT_TOKEN): p1[t] = the int32
+# id of the largest logit at row t's last (or given) position
+comptime OP_AGM_NEXT_TOKEN = 1048
 comptime OP_AGM_FIRST = OP_AGM_INIT_UNIFORM
-comptime OP_AGM_LAST = OP_AGM_ROUND_HALF
+comptime OP_AGM_LAST = OP_AGM_NEXT_TOKEN
 
 # Third counter word of every parameter-initialisation draw ("MODE"), so the
 # initialisation stream never shares a counter with another Philox user that
@@ -123,6 +126,20 @@ def op_agm_round_half(t: Int, a: Args):
 
 
 @always_inline
+def op_agm_next_token(t: Int, a: Args):
+    """p1[t] = the int32 id of the largest logit of row t at its position: rows of i0 positions by i1 vocabulary
+    logits in p0 ((length, vocab) row-major a row, lm_head's output); the position is the row's last (i2 == 0) or
+    p2[t] - 1 (i2 != 0: p2 holds N float32 lengths from 1 to i0, admitted on the host). The row argmax's body
+    (agm_first_max: first max wins, so ties keep the lowest id and a NaN never replaces), stored as the int32 bit
+    pattern as op_agm_seg_argmax stores it, so the host buffer is int32 ids. Thread t = row t, O(vocab) each."""
+    var pos = a.i0 - 1
+    if a.i2 != 0:
+        pos = Int(ld(a.p2, t)) - 1
+    var at = agm_first_max(a.p0, (t * a.i0 + pos) * a.i1, a.i1, 1)
+    a.p1.unsafe_store(t, bitcast[DType.float32](Int32(at)))
+
+
+@always_inline
 def apply_model_ops[OP: Int](t: Int, a: Args):
     comptime if OP == OP_AGM_INIT_UNIFORM:
         op_agm_init_uniform(t, a)
@@ -142,3 +159,5 @@ def apply_model_ops[OP: Int](t: Int, a: Args):
         op_agm_seg_argmax(t, a)
     elif OP == OP_AGM_ROUND_HALF:
         op_agm_round_half(t, a)
+    elif OP == OP_AGM_NEXT_TOKEN:
+        op_agm_next_token(t, a)

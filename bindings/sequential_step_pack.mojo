@@ -17,7 +17,7 @@ from bindings.py_balanced import py_call, py_contains, py_get, py_setitem, py_it
 from core.cast_in import CastIn
 from autograd.model import (
     FIT_STATE_WORDS, FS_VALID, FS_STEP, FS_OPT, FS_NPARAMS, FS_SEED_LO, FS_SEED_HI,
-    STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY,
+    STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY, STEP_PART_EVAL,
 )
 from autograd.model_descriptor import MODEL_FIT, MODEL_PREDICT, FIT_STATE3_MARK, FIT_STEP_MARK, model_descriptor_words
 from autograd.model_execution import model_counts_native, MODEL_TRAIN_FORWARD_MARK
@@ -48,6 +48,8 @@ def sequential_step_part(name: String) -> Int:
         return STEP_PART_GRADS
     if name == "apply_gradients":
         return STEP_PART_APPLY
+    if name == "evaluate":
+        return STEP_PART_EVAL  # lane p090n-bytelm
     return -1
 
 
@@ -56,6 +58,8 @@ def _step_name(part: Int) -> String:
         return "loss_and_grads"
     if part == STEP_PART_APPLY:
         return "apply_gradients"
+    if part == STEP_PART_EVAL:
+        return "evaluate"
     return "train_step"
 
 
@@ -81,6 +85,11 @@ def sequential_step(mut mods: NativeModules, model: PythonObject, args: PythonOb
     var has_params = py_contains(fields, nk[].k_params_)
     if apply and not has_params:
         raise Error("call fit, train_step or load_state_dict before apply_gradients")
+    # lane p090n-bytelm: evaluate reads the parameters and changes nothing: it runs as a warm call (the held
+    # parameters, a scratch optimizer state and training state that are never stored), so no held field is written
+    var evaluate = part == STEP_PART_EVAL
+    if evaluate and not has_params:
+        raise Error("call fit, train_step or load_state_dict before evaluate")
     var opt = Int(py=py_item(options, nk[].k_opt))
     var flags = Int(py=py_item(options, nk[].k_flags))
     var f32 = py_item(context, nk[].k_float32)
@@ -125,6 +134,8 @@ def sequential_step(mut mods: NativeModules, model: PythonObject, args: PythonOb
         var held = _I64P(unsafe_from_address=Int(py=sequential_address(state)))
         resume = held[FS_VALID] == 1 and Int(held[FS_OPT]) == opt and Int(held[FS_NPARAMS]) == n_params
         _ = state  # held reads its storage
+    if evaluate:
+        resume = False  # lane p090n-bytelm: the scratch state below; the held one is not passed
     var warm = has_params and not resume
     var params: PythonObject
     if has_params:
@@ -217,7 +228,7 @@ def sequential_step(mut mods: NativeModules, model: PythonObject, args: PythonOb
     if target_lengths is not None:
         native_addresses.append(Int(py=sequential_address(target_lengths)))
     native_addresses.append(0 if apply else loss_address)
-    native_addresses.append(0 if part == STEP_PART_STEP else Int(py=sequential_address(grads)))
+    native_addresses.append(0 if part == STEP_PART_STEP or evaluate else Int(py=sequential_address(grads)))
     native_options.append(part)
     native_options.append(FIT_STEP_MARK)
     if third is not None:
@@ -241,6 +252,12 @@ def sequential_step(mut mods: NativeModules, model: PythonObject, args: PythonOb
     _ = third
     _ = grads
     _ = loss_out
+    if evaluate:
+        # lane p090n-bytelm: the loss alone; params_ was read (its words are written back unchanged) and nothing
+        # else is stored
+        var eval_loss = PythonObject(Float64(_F32P(unsafe_from_address=loss_address)[0]))
+        _ = loss_out  # the loss word is read above
+        return eval_loss
     # PACK: the fields fit writes
     py_setitem(fields, nk[].k_params_, params)
     py_setitem(fields, nk[].k_optimizer_m_, moment)

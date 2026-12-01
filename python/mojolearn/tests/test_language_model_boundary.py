@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Public boundary of mojolearn.LanguageModel and of Sequential.evaluate and Sequential.next_tokens: what each call
+accepts, returns, writes into the model and refuses. The model is a compiled Sequential (embedding, one
+transformer_block a layer, lm_head; token_cross_entropy and AdamW), started from the trainer's registry parameters
+through the layout map. No reference is computed here; only results of the library's own calls are compared with
+each other (the verify lane sequence-language-model digests them on every device)."""
+import numpy as np
+import pytest
+
+import mojolearn
+
+
+def _config(**kw):
+    dims = dict(batch=4, length=8, d_model=16, n_heads=2, n_kv=1, head_dim=8, intermediate=32, n_layers=2,
+                vocab_size=32)
+    dims.update(kw)
+    return mojolearn.LanguageModelConfig(**dims)
+
+
+def _weights(config, scale=0.0078125):
+    return ((np.arange(config.n_total) % 17) - 8).astype(np.float32) * np.float32(scale)
+
+
+def _ids(rows=4, length=9, vocab=32, seed=0):
+    return np.random.default_rng(seed).integers(0, vocab, (rows, length), dtype=np.int32)
+
+
+def test_language_model_is_a_compiled_sequential():
+    config = _config()
+    m = mojolearn.LanguageModel(config)
+    assert type(m) is mojolearn.Sequential
+    assert m.input_shape == (8,)
+    assert not hasattr(m, "params_")  # the first fit or train_step draws the seeded initialization
+
+
+def test_registry_parameters_load_by_vector_and_by_name():
+    config = _config()
+    weights = _weights(config)
+    flat = mojolearn.LanguageModel(config, parameters=weights)
+    registry = mojolearn.LanguageModelTrainer.parameter_registry(config)
+    named = {r["name"]: weights[r["offset"]:r["offset"] + r["size"]].reshape(r["shape"]) for r in registry}
+    by_name = mojolearn.LanguageModel(config, parameters=named)
+    assert flat.params_.tobytes() == by_name.params_.tobytes()
+    ids = _ids()
+    assert flat.predict(ids[:, :8]).tobytes() == by_name.predict(ids[:, :8]).tobytes()
+    state = flat.state_dict()
+    assert np.asarray(state["0.weight"]).tobytes() == named["embed"].tobytes()
+    assert np.asarray(state["1.q_proj.weight"]).tobytes() == named["block0.w_q"].tobytes()
+    assert np.asarray(state["2.down_proj.weight"]).tobytes() == named["block1.w_down"].tobytes()
+    assert np.asarray(state["3.weight"]).tobytes() == named["lm_head"].tobytes()
+
+
+def test_train_step_evaluate_and_next_tokens():
+    config = _config()
+    m = mojolearn.LanguageModel(config, parameters=_weights(config), lr=0.01)
+    ids = _ids()
+    loss = m.train_step(ids[:, :8], ids[:, 1:])
+    assert isinstance(loss, float) and np.isfinite(loss)
+    params, moment = m.params_.copy(), m.optimizer_m_.copy()
+    held = _ids(seed=1)
+    first = m.evaluate(held[:, :8], held[:, 1:])
+    assert isinstance(first, float)
+    assert m.evaluate(held[:, :8], held[:, 1:]) == first
+    assert m.params_.tobytes() == params.tobytes()
+    assert m.optimizer_m_.tobytes() == moment.tobytes()
+    tokens = m.next_tokens(held[:, :8])
+    assert tokens.dtype == np.int32 and tokens.shape == (4,)
+    assert ((tokens >= 0) & (tokens < 32)).all()
+    # a row's next token at length k is that of the row cut to its first k ids (causal attention), padded
+    ragged = m.next_tokens(held[:, :8], lengths=[8, 5, 3, 1])
+    assert ragged[0] == tokens[0]
+    cut = held[:, :8].copy()
+    cut[1, 5:] = 0
+    assert m.next_tokens(cut, lengths=[8, 5, 3, 1])[1] == ragged[1]
+
+
+def test_refusals():
+    config = _config()
+    with pytest.raises(TypeError):
+        mojolearn.LanguageModel({"d_model": 16})
+    with pytest.raises(ValueError):
+        mojolearn.LanguageModel(config, betas=0.9)
+    with pytest.raises(ValueError):
+        mojolearn.LanguageModel(config, parameters=np.zeros(3, np.float32))
+    with pytest.raises(ValueError):
+        mojolearn.LanguageModel(config, parameters={"embed": np.zeros((32, 16), np.float32)})
+    m = mojolearn.LanguageModel(config)
+    with pytest.raises(ValueError):
+        m.evaluate(_ids()[:, :8], _ids()[:, 1:])  # no parameters yet
+    m = mojolearn.LanguageModel(config, parameters=_weights(config))
+    with pytest.raises(ValueError):
+        m.next_tokens(_ids()[:, :8], lengths=[0, 1, 2, 3])
+    with pytest.raises(ValueError):
+        m.next_tokens(_ids()[:, :8], lengths=[9, 1, 2, 3])
+    dense = mojolearn.Sequential().linear(4).compile(loss="mse")
+    dense.train_step(np.ones((2, 3), np.float32), np.ones((2, 4), np.float32))
+    with pytest.raises(ValueError):
+        dense.next_tokens(np.ones((2, 3), np.float32))
