@@ -107,3 +107,51 @@ No other nf lane. Shared code read (never edited): `cholesky/host/chol_oracle.mo
 `chol_host_trsm_lower`), `cholesky/checks/potrf.mojo` (`add_jitter`, `potrf_lower`), `cholesky/checks/trsm.mojo`
 (`trsm_lower`), `x_neighbors/items.mojo` (`knn_sq_item`), `checks/numerics.mojo`. A change to any of them changes
 the geostat family's source closure (tools/release_reuse.py).
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-d. Shared-file lines the integrator adds; nothing else of a shared file changed.
+
+### Sabotage arms (append to `tools/identity_lanes/coverage_sabotage.tsv`, TAB separated)
+
+```
+coverage-geostat-range-max	geostat/sabotage/range_max.patch	build_geostat,build_geostat_host	cpu+gpu	fn-geostat-kriging	geostat/items.mojo range_row_item stores 1.25 x the row's largest pair distance (the body both columns run): PyKrige's nlags bins, the experimental variogram and the fitted model of a kriging object built without variogram_parameters move on both sides (lane cov-nf-d). Not yet measured.
+coverage-geostat-vario-cressie	geostat/sabotage/vario_cressie_den.patch	build_geostat,build_geostat_host	cpu+gpu	fn-geostat-variogram	geostat/items.mojo vario_fin_item: the Cressie-Hawkins denominator's 0.457 becomes 0.5 (both columns): every Cressie semivariance moves (lane cov-nf-d). Not yet measured.
+coverage-geostat-model-spherical	geostat/sabotage/model_spherical.patch	build_geostat,build_geostat_host	cpu+gpu	fn-geostat-fit,fn-geostat-kriging,fn-geostat-local	geostat/items.mojo model_rho: the spherical 1.5 s becomes 1.25 s; model_gamma, model_cov, the covariance and cross-covariance kernels and host loops, the fit and VariogramModel.variogram / covariance all read it (lane cov-nf-d). Not yet measured.
+coverage-geostat-cross-cov	geostat/sabotage/cross_cov.patch	build_geostat,build_geostat_host	cpu+gpu	fn-geostat-kriging,fn-geostat-local	geostat/items.mojo cross_value evaluates the cross-covariance at 1.0625 h (global k_cross / predict_host and every local system): every estimate and variance moves on both sides (lane cov-nf-d). Not yet measured.
+coverage-geostat-gram-dot	geostat/sabotage/gram_dot.patch	build_geostat,build_geostat_host	cpu+gpu	fn-geostat-kriging,fn-geostat-local	geostat/items.mojo gram_item drops the last row from each Gram dot: the generalised least-squares drift of ordinary and universal kriging moves on both sides (lane cov-nf-d). Not yet measured.
+coverage-geostat-chol-pivot	geostat/sabotage/chol_pivot.patch	build_geostat,build_geostat_host	cpu+gpu	fn-geostat-kriging,fn-geostat-local	geostat/items.mojo small_chol scales each pivot by 1.0625: the local k x k factors and the drift system's factor move, so the drift coefficients and the local estimates move on both sides (lane cov-nf-d). Not yet measured.
+coverage-geostat-resid-sign	geostat/sabotage/resid_sign.patch	build_geostat,build_geostat_host	cpu+gpu	fn-geostat-kriging,fn-geostat-local	geostat/items.mojo resid_item adds G beta instead of subtracting it: every ordinary and universal estimate moves on both sides (lane cov-nf-d). Not yet measured.
+coverage-geostat-finish-var	geostat/sabotage/finish_var.patch	build_geostat,build_geostat_host	cpu+gpu	fn-geostat-kriging,fn-geostat-local	geostat/items.mojo krige_finish doubles the drift term of the kriging variance: the ordinary and universal variances move on both sides (lane cov-nf-d). Not yet measured.
+coverage-geostat-local-sill	geostat/sabotage/local_sill.patch	build_geostat,build_geostat_host	cpu+gpu	fn-geostat-local	geostat/items.mojo local_item doubles the nugget in the local system's sill: every local estimate and variance moves on both sides (lane cov-nf-d). Not yet measured.
+coverage-geostat-device-cross	geostat/sabotage/device_cross_range.patch	build_geostat	gpu	fn-geostat-kriging	geostat/device.mojo predict_device launches k_cross with range + 0.125: the device's global estimates move; the host column is untouched (lane cov-nf-d). Not yet measured.
+coverage-geostat-device-local	geostat/sabotage/device_local_range.patch	build_geostat	gpu	fn-geostat-local	geostat/device.mojo local_device launches k_local with range + 0.125: the device's local estimates move; the host column is untouched (lane cov-nf-d). Not yet measured.
+coverage-geostat-device-range	geostat/sabotage/device_range_axes.patch	build_geostat	gpu	fn-geostat-kriging	geostat/device.mojo range_device launches k_range_row with d - 1 axes: the device's pair-distance range, PyKrige's bins and the fitted model of the kriging object move; the host column is untouched (lane cov-nf-d). Not yet measured.
+coverage-geostat-device-vario-row	geostat/sabotage/device_vario_row_bw.patch	build_geostat	gpu	fn-geostat-variogram	geostat/device.mojo vario_device launches k_vario_row with a quarter of the squared bandwidth: the device's directional semivariances with a bandwidth move; the host column is untouched (lane cov-nf-d). Not yet measured.
+coverage-geostat-device-gram	geostat/sabotage/device_gram_rows.patch	build_geostat	gpu	fn-geostat-kriging	geostat/device.mojo factor_device launches k_gram over n - 1 rows: the device's drift coefficients and global ordinary / universal estimates move; the host column is untouched (lane cov-nf-d). Not yet measured.
+coverage-geostat-device-resid	geostat/sabotage/device_resid_beta.patch	build_geostat	gpu	fn-geostat-kriging	geostat/device.mojo factor_device launches k_resid over n - 1 rows: the last datum's residual is not reduced on the device, so its global estimates move; the host column is untouched (lane cov-nf-d). Not yet measured.
+coverage-geostat-device-finish	geostat/sabotage/device_finish_sill.patch	build_geostat	gpu	fn-geostat-kriging	geostat/device.mojo predict_device launches k_finish with sill + 0.125: every device kriging variance moves; the host column is untouched (lane cov-nf-d). Not yet measured.
+coverage-geostat-host-cross	geostat/sabotage/host_cross_range.patch	build_geostat_host	cpu	fn-geostat-kriging	geostat/run.mojo predict_host builds the cross-covariance with range + 0.125: the host's global estimates move; the device is untouched (lane cov-nf-d). Not yet measured.
+coverage-geostat-host-cov	geostat/sabotage/host_cov_nugget.patch	build_geostat_host	cpu	fn-geostat-kriging	geostat/run.mojo factor_host builds the data covariance with nugget + 0.125: the host's factor and global estimates move; the device is untouched (lane cov-nf-d). Not yet measured.
+coverage-geostat-host-vario-fin	geostat/sabotage/host_vario_fin.patch	build_geostat_host	cpu	fn-geostat-variogram	geostat/run.mojo vario_host finishes the cells with the estimator flipped: every host semivariance moves; the device is untouched (lane cov-nf-d). Not yet measured.
+coverage-geostat-host-vario-row	geostat/sabotage/host_vario_row_bw.patch	build_geostat_host	cpu	fn-geostat-variogram	geostat/run.mojo vario_host runs the rows with a quarter of the squared bandwidth: the host's directional semivariances with a bandwidth move; the device is untouched (lane cov-nf-d). Not yet measured.
+coverage-geostat-host-range	geostat/sabotage/host_range_axes.patch	build_geostat_host	cpu	fn-geostat-kriging	geostat/run.mojo range_host runs the rows with d - 1 axes: the host's pair-distance range, bins and fitted model move; the device is untouched (lane cov-nf-d). Not yet measured.
+coverage-geostat-host-gram	geostat/sabotage/host_gram_rows.patch	build_geostat_host	cpu	fn-geostat-kriging	geostat/run.mojo factor_host's Gram cells drop the last row: the host's drift coefficients and global estimates move; the device is untouched (lane cov-nf-d). Not yet measured.
+coverage-geostat-host-finish	geostat/sabotage/host_finish_sill.patch	build_geostat_host	cpu	fn-geostat-kriging	geostat/run.mojo predict_host finishes with sill + 0.125: every host kriging variance moves; the device is untouched (lane cov-nf-d). Not yet measured.
+coverage-geostat-door-bins	geostat/sabotage/door_bins_step.patch	build_geostat_host	cpu+gpu	fn-geostat-variogram	bindings/geostat_door.mojo _standard_edges divides max_dist by bin_no + 1: standard_bins and the default bins of vario_estimate move (door code: both sides) (lane cov-nf-d). Not yet measured.
+coverage-geostat-door-eval	geostat/sabotage/door_eval_sill.patch	build_geostat_host	cpu+gpu	fn-geostat-fit	bindings/geostat_door.mojo geo_model_eval: covariance(0) returns psill for the total sill (door code: both sides) (lane cov-nf-d). Not yet measured.
+coverage-geostat-door-aniso	geostat/sabotage/door_aniso_rotate.patch	build_geostat_host	cpu+gpu	fn-geostat-kriging	bindings/geostat_door.mojo _anisotropy adds sin a dx for subtracting it: the anisotropic data and targets move (door code: both sides) (lane cov-nf-d). Not yet measured.
+coverage-geostat-door-drift	geostat/sabotage/door_drift_linear.patch	build_geostat_host	cpu+gpu	fn-geostat-kriging	bindings/geostat_door.mojo _drift_rows doubles the regional-linear drift columns: universal kriging's estimates move (door code: both sides) (lane cov-nf-d). Not yet measured.
+coverage-geostat-door-edges	geostat/sabotage/door_pykrige_edges.patch	build_geostat_host	cpu+gpu	fn-geostat-kriging	bindings/geostat_door.mojo geo_krige_init: PyKrige's last bin edge goes 0.5 past the largest distance for 0.001: the experimental variogram and fitted model move (door code: both sides) (lane cov-nf-d). Not yet measured.
+```
+
+### Digest
+
+- `python/mojolearn/_digest_rows_geostat.py` (new; `_digest_rows_*.py` is already `shared` in
+  `bindings/release_families.json` python rules, so no rule line): imported by `geostat.py`.
+- `VariogramModel` and `_Kriging` now derive from `mojolearn._mode.CheckMixin` (`digest_`, `training_digest_`,
+  `check`). `docs/api/DIGEST_FIELDS.md` is regenerated by `tools/gen_digest_fields.py` (owner: the orchestrator or
+  cov-audit-all).
+- The digest parts in fn-geostat-fit and fn-geostat-kriging read the shared host owner (`_mojolearn_tokenizer_host`,
+  family `shared`) through `_native_archive_context`: the declarations stay `geostat`. RECORD OWED (never recorded).
+
