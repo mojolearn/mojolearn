@@ -1943,7 +1943,6 @@ LANE_REVISIONS = {
     "nlme": "laplace-passes-20261201-1",
     # diverge-survival-1 (2026-12-01): the NVIDIA / AMD float64 exp and log of the survival words round every product on its own (Cox), a
     # NaN that reaches an output is one word (weighted Kaplan-Meier bands, spatial_autocorr) (NON_SIZE_REVISIONS)
-    "fn-survival-cox": "diverge-survival-20261201-1",
     "fn-survival-km": "diverge-survival-20261201-1",
     "x-neighbors-spatial-autocorr": "diverge-survival-20261201-1",
     # The neural sequence lanes' 2026-11-05 change is to the batchscale and
@@ -1961,7 +1960,7 @@ LANE_REVISIONS = {
     "ops-layer-ctc": "diverge-recipes-20261201-1",
     "ops-scatter-segment": "diverge-recipes-20261201-1",
     "fn-survival-metrics": "diverge-recipes-20261201-1",
-    "fn-survival-cox": "diverge-recipes-20261201-1",
+    "fn-survival-cox": 'diverge-20261201-2',  # merged at integration (two lanes)
     "fn-stats-fdr": "diverge-recipes-20261201-1",
 }
 
@@ -2039,10 +2038,6 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
-    "fn-survival-cox": "2026-12-01 (lane diverge-survival-1): the NVIDIA and AMD device columns round every product of "
-                       "the float64 exp and log on its own (survival/w64.mojo `_dev_exp64` / `_dev_log64`; the devices had "
-                       "fused a product read twice into the subtraction it feeds), as the host and Apple columns did: "
-                       "the GPU column moves to the host words; fixture sizes unchanged",
     "fn-survival-km": "2026-12-01 (lane diverge-survival-1): a band where the weighted Greenwood sum is negative is "
                       "written as the one NaN word 0x7FF8000000000000 (survival/common.mojo `canon_nan`; x86-64 wrote "
                       "0xFFF8000000000000); fixture sizes unchanged",
@@ -2067,14 +2062,6 @@ NON_SIZE_REVISIONS = {
                                "(optimizers, schedules, blocks), whose parameter parts are now digested; 2026-12-01 (lane "
                                "smoke4-recipes-1): an Array parameter set to its own value compares equal by content, so "
                                "Embedding's part is digested; fixture sizes unchanged; 2026-12-01 (lane diverge-recipes-1): the side-naming parameter device (and a nested <name>__device) is digested by its name only, never its value; fixture sizes unchanged",
-    "generic-digest-sequence": "2026-12-01 (lane smoke4-recipes-1): digest_ leaves out the Mamba blocks' last-call reports "
-                               "(h_last_, k_last_, v_last_, theta_last_) and ProphetForecaster's trend_ of its last "
-                               "predict, so Mamba2Block, Mamba3Block and ProphetForecaster digests change and hold "
-                               "across a call; fixture sizes unchanged",
-    "check-generic-neighbors": "2026-12-01 (lane smoke4-recipes-1): check hashes a ragged answer as row lengths then values, "
-                               "so RadiusNeighbors.radius_neighbors is checked (raised before); fixture sizes unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged",
-    "check-generic-sequence": "2026-12-01 (lane smoke4-recipes-1): Mamba3Block.vendor_used answers from its route's image, "
-                              "so its check crosses and is digested (NOT RUN before); fixture sizes unchanged",
     "generic-params-trees": "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
                             "(the explainers, ImportedTreeModel, ExperimentalTwoLevelFeatureFreq), whose parameter parts "
                             "are now digested; fixture sizes unchanged; 2026-12-01 (lane diverge-recipes-1): the side-naming parameter device (and a nested <name>__device) is digested by its name only, never its value; fixture sizes unchanged",
@@ -2354,14 +2341,7 @@ NON_SIZE_REVISIONS = {
     "generic-digest-neighbors": (
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram); n_boruvka_rounds_ moved from TRAINING to NOT_STATE, so the AgglomerativeClustering and HDBSCAN training_digest_ change; fixture sizes unchanged"),
-    "check-generic-neighbors": (
-        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
-        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
-        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
-        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
-        "64 x 4 fixture and every other class unchanged. Before that: "
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
-        "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
+    "check-generic-neighbors": "2026-12-01 (lane smoke4-recipes-1): check hashes a ragged answer as row lengths then values, so RadiusNeighbors.radius_neighbors is checked (raised before); fixture sizes unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged; ALSO 2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py _checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer step in place of fit, a named answer method); their parts change from the n/a words to digests; the 64 x 4 fixture and every other class unchanged. Before that: 2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: 2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged",  # merged at integration (two lanes)
     "gbdt-categorical-ctr-tables": (
         "2026-11-28, lane/verify-light-1: 3 trees (was 10): every CTR table is built at tree one; rows, depth and columns unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
@@ -2563,20 +2543,8 @@ NON_SIZE_REVISIONS = {
         "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
         "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): a class with no row answer digests its parameters with device by name only; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
-    "generic-digest-sequence": (
-        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
-        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
-        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
-        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
-        "64 x 4 fixture and every other class unchanged. Before that: "
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
-    "check-generic-sequence": (
-        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
-        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
-        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
-        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
-        "64 x 4 fixture and every other class unchanged. Before that: "
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
+    "generic-digest-sequence": "2026-12-01 (lane smoke4-recipes-1): digest_ leaves out the Mamba blocks' last-call reports (h_last_, k_last_, v_last_, theta_last_) and ProphetForecaster's trend_ of its last predict, so Mamba2Block, Mamba3Block and ProphetForecaster digests change and hold across a call; fixture sizes unchanged; ALSO 2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py _checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer step in place of fit, a named answer method); their parts change from the n/a words to digests; the 64 x 4 fixture and every other class unchanged. Before that: 2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged",  # merged at integration (two lanes)
+    "check-generic-sequence": "2026-12-01 (lane smoke4-recipes-1): Mamba3Block.vendor_used answers from its route's image, so its check crosses and is digested (NOT RUN before); fixture sizes unchanged; ALSO 2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py _checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer step in place of fit, a named answer method); their parts change from the n/a words to digests; the 64 x 4 fixture and every other class unchanged. Before that: 2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged",  # merged at integration (two lanes)
     "generic-attrs-other": (
         "2026-12-01, lane diverge-survival-1: CoxPHFitter's NVIDIA and AMD columns round every product of the "
         "float64 exp and log on its own (survival/w64.mojo `_dev_exp64` / `_dev_log64`), as the host and Apple columns "
@@ -2661,7 +2629,7 @@ NON_SIZE_REVISIONS = {
     "ops-layer-losses": "2026-12-01 (lane diverge-recipes-1): the log-probabilities are the product Session.log_softmax of the hashed-stream logits, not NumPy exp and log; sizes unchanged",
     "ops-layer-ctc": "2026-12-01 (lane diverge-recipes-1): the log-probabilities are the product Session.log_softmax of the hashed-stream logits, not NumPy exp and log; sizes unchanged",
     "ops-scatter-segment": "2026-12-01 (lane diverge-recipes-1): the Program messages are the product take + matmul, not a host BLAS h0[src] @ w0; sizes unchanged",
-    "fn-survival-cox": "2026-12-01 (lane diverge-recipes-1): the fixture durations take 1 / (1 + x/2 + x*x/8) in place of np.exp(-x/2); sizes unchanged",
+    "fn-survival-cox": '2026-12-01 (lane diverge-survival-1): the NVIDIA and AMD device columns round every product of the float64 exp and log on its own (survival/w64.mojo `_dev_exp64` / `_dev_log64`; the devices had fused a product read twice into the subtraction it feeds), as the host and Apple columns did: the GPU column moves to the host words; fixture sizes unchanged; ALSO 2026-12-01 (lane diverge-recipes-1): the fixture durations take 1 / (1 + x/2 + x*x/8) in place of np.exp(-x/2); sizes unchanged',  # merged at integration (two lanes)
     "fn-survival-metrics": "2026-12-01 (lane diverge-recipes-1): fixture durations as fn-survival-cox; the risk score is elementwise (not a BLAS dot) and the survival curves are 1 / (1 + h t / 10) (not np.exp); sizes unchanged",
     "fn-stats-fdr": "2026-12-01 (lane diverge-recipes-1): the p-values are cubed by two multiplies, not pow(); sizes unchanged",
 }
