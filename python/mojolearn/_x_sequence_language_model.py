@@ -15,7 +15,7 @@ _LANGUAGE_MODEL_CONTEXT = dict(_SEQUENTIAL_CONTEXT, language_model_config_class=
 
 
 def LanguageModel(config=None, *, parameters=None, lr=1e-3, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.01,
-                  numeric_mode=None, device=None):
+                  numeric_mode=None, device=None, ignore_index=None):
     """Build a decoder language model as a compiled :class:`Sequential`.
 
     The model of :class:`LanguageModelConfig`: a token embedding, then
@@ -64,6 +64,12 @@ def LanguageModel(config=None, *, parameters=None, lr=1e-3, betas=(0.9, 0.999), 
         Numeric mode. None uses the library default.
     device : str or None, default None
         Device of the model, as for :class:`Sequential`.
+    ignore_index : int or None, default None
+        A target token id that adds nothing to the loss or the gradient, as
+        PyTorch's ``ignore_index`` (commonly -100 for padding); the mean is
+        over the other targets of the batch, and a batch whose targets are
+        all ignored has a NaN loss. None ignores no target. Passed to
+        :meth:`Sequential.compile`.
 
     Returns
     -------
@@ -87,4 +93,5 @@ def LanguageModel(config=None, *, parameters=None, lr=1e-3, betas=(0.9, 0.999), 
     >>> greedy = model.next_tokens(ids[:, :16])
     """
     return _SEQUENTIAL_ENTRY(Sequential, "language_model", (config, parameters, lr, betas, eps, weight_decay,
-                                                            numeric_mode, device), _LANGUAGE_MODEL_CONTEXT)
+                                                            numeric_mode, device, ignore_index),
+                             _LANGUAGE_MODEL_CONTEXT)

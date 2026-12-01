@@ -164,7 +164,7 @@ def sequential_save(mut mods: NativeModules, model: PythonObject, path: PythonOb
             fp.append(Float64(py=train[k]))
     # lane p090n-loss2: compile's loss words behind their mark, after the training words
     var loss_words = py_get(options, PythonObject("loss_words"))
-    if loss_words is not None and len(loss_words) == NN_LOSS_WORDS - 2:
+    if loss_words is not None and len(loss_words) == NN_LOSS_WORDS - 1:
         if not sched_given:
             for _ in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words, none given)
                 fp.append(0.0)
@@ -172,7 +172,7 @@ def sequential_save(mut mods: NativeModules, model: PythonObject, path: PythonOb
         fp.append(Float64(NN_LOSS_MARK))
         fp.append(Float64(py=loss_words[0]))
         fp.append(Float64(py=loss_words[1]))
-        fp.append(0.0)
+        fp.append(Float64(py=loss_words[2]))  # lane p090n-sambafix: token_cross_entropy's mask word
     if param_groups is not None:
         if not sched_given:
             for _ in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words, none given)
@@ -264,7 +264,8 @@ def sequential_load_checkpoint(mut mods: NativeModules, cls: PythonObject, path:
     # lane p090n-loss2: the loss words, behind their mark, before the groups'
     if len(fp) >= groups_at + NN_LOSS_WORDS and fp[groups_at] == Float64(NN_LOSS_MARK):
         py_setitem(options, PythonObject("loss_words"),
-                   Python.tuple(PythonObject(Int(fp[groups_at + 1])), PythonObject(Int(fp[groups_at + 2]))))
+                   Python.tuple(PythonObject(Int(fp[groups_at + 1])), PythonObject(Int(fp[groups_at + 2])),
+                                PythonObject(Int(fp[groups_at + 3]))))
         groups_at += NN_LOSS_WORDS
     if len(fp) > groups_at:
         var saved = List[Float64]()

@@ -24557,3 +24557,20 @@ Arm decided by the targeted A/B of wheel 0.8.67.dev0+0becfc8f6b33 on the NVIDIA 
   `bfa2349717^`.
 - Refusal and records: no define existed, so no `removed` guard; the classes are gone from the package (an import
   of the name fails by name). `docs/apple-fast/EXPERIMENTS.md` row `SAMBA`. No `grid_controls` entry existed.
+- Leftovers removed after the removal (lane p090n-sambafix, 2026-12-01, on `ff77a6d90c`): what had no reader once
+  SambaStack and ParallelNeuralTrainer were gone, proved by a search of every name (no kept caller, test oracle or
+  `fast` arm reads it). `SAMBA_HEAD_LOSS`: `training.samba_head_loss` (private), optimizer router operation 84,
+  `bindings/samba_head_native_unpack.mojo`, the training binding's `samba_head_loss` entry, neural primitive
+  operation 7 (its slot is refused as unknown) and `samba_head_loss_host` (`training/samba_ops.mojo`).
+  `SAMBA_RESIDENT_ENTRIES`: the training binding's `optimizer_resident_{open,close,download,upload,step,step_io}`
+  and `optimizer_maximize_dev` entries with `bindings/optimizer_public_pyapi_{pack,unpack}.mojo`; the typed bodies
+  (`training/optimizer_public.mojo`) stay for the optimizer door, the resident dispatch and the native checks, and
+  the host binding's and `_mojolearn_x_sequence`'s entries of the same names are untouched.
+  `SAMBA_PARALLEL_NEURAL_KEYS`: the parallel keys' `ops_neural` table and the `PARALLEL_NEURAL_OPN_*` codes (with the
+  two unread SMALL_MLP_TRAINER keys; slot `MojolearnParallelKeysV4`). The GPU-install CPU exclusion mechanism of the
+  SambaStack lanes (`n/a:gpu-install`, the separate CPU-only sabotage run) was deleted in the same lane. Kept: the
+  `MOJOLEARN_AFN_SAMBA_FUSE` fused bodies and `afn_head_loss_host` (`training/samba_afn.mojo`, Apple `fast` arms,
+  default off; now without an entry) and `IDN_SAMBA_RESIDENT_STEP` (`training/neural_identical_experiments.mojo`,
+  unread; the module is reached by most training bindings). Bits: none. Patch:
+  `~/mojolearn-evidence/experiments-removed/SAMBA_LEFTOVERS.patch` (code files; applies at `7d5c7a14b9`). Code
+  recoverable at `ff77a6d90c`.

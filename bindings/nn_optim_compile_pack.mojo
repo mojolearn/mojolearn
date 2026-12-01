@@ -275,19 +275,25 @@ def nn_optim_compile_words(
             py_setitem(dst, PythonObject("train_words"),
                        Python.tuple(PythonObject(clip_norm), PythonObject(clip_value), PythonObject(Int(accum_f))))
         # lane p090n-loss2: the loss words (autograd/nn_losses3_ops.mojo NN_LOSS_MARK), stored only when one differs
-        # from its default, so a model compiled without them keeps the options, fit words and checkpoint it had
+        # from its default, so a model compiled without them keeps the options, fit words and checkpoint it had.
+        # ignore_index None (compile's default) is PyTorch's -100 for cross_entropy and nll; token_cross_entropy masks
+        # only when the caller GIVES ignore_index (lane p090n-sambafix: the third word, NN_LOSS_TOKEN_MASK), so a
+        # token model compiled without it trains the unmasked head with no scan of its ids
         var ignore = extra[NN_X_IGNORE_INDEX]
         var margin_p = extra[NN_X_P]
-        if ignore is None or py_type(ignore) is b.bool or py_type(ignore) is b.float or py_type(ignore) is b.str:
-            raise Error("TypeError: ignore_index must be an integer")
+        if ignore is not None and (py_type(ignore) is b.bool or py_type(ignore) is b.float or py_type(ignore) is b.str):
+            raise Error("TypeError: ignore_index must be an integer or None")
         if margin_p is None or py_type(margin_p) is b.bool or py_type(margin_p) is b.float or py_type(margin_p) is b.str:
             raise Error("TypeError: p must be the integer 1 or 2")
-        var ignore_f = _f(b, ignore)
+        var ignore_f = Float64(NN_IGNORE_INDEX_DEFAULT) if ignore is None else _f(b, ignore)
         var p_f = _f(b, margin_p)
         nn_loss_admit(ignore_f, p_f)
-        if ignore_f != Float64(NN_IGNORE_INDEX_DEFAULT) or p_f != Float64(NN_MARGIN_P_DEFAULT):
+        var token_mask = 0
+        if ignore is not None and py_type(options[0]) is b.str and String(py=options[0]) == "token_cross_entropy":
+            token_mask = 1
+        if ignore_f != Float64(NN_IGNORE_INDEX_DEFAULT) or p_f != Float64(NN_MARGIN_P_DEFAULT) or token_mask != 0:
             py_setitem(dst, PythonObject("loss_words"),
-                       Python.tuple(PythonObject(Int(ignore_f)), PythonObject(Int(p_f))))
+                       Python.tuple(PythonObject(Int(ignore_f)), PythonObject(Int(p_f)), PythonObject(token_mask)))
     py_setitem(dst, nk[].k_flags, PythonObject(flags))
     py_setitem(dst, nk[].k_f1, PythonObject(f1))
     py_setitem(dst, nk[].k_f2, PythonObject(f2))

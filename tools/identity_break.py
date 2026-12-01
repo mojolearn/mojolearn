@@ -2862,29 +2862,17 @@ def device_view(ml, side, name=None):
     return vd.view(ml, side, strict=name is None or one_sided(name) is None)
 
 
-#: {lane: reason}: lanes whose CPU side is not part of a GPU installation.
-#: On a GPU install their CPU cells read `n/a:gpu-install: <reason>`; their
-#: CPU column is verified on the CPU-only install, where the lane runs both
-#: as usual. Its only members were the seven SambaStack lanes (lane gs-fix row G1,
-#: 2026-11-25), removed with SambaStack (2026-12-01, docs/TOMBSTONES.md SAMBA): the
-#: table is empty and the n/a:gpu-install mechanism reads nothing until a lane needs it.
-GPU_INSTALL_CPU_NA = {}
-
-
-def gpu_install_na(name, ml, side):
-    """The `n/a:` value of `name` on `side` when that side is not part of
-    this installation (a GPU install's CPU side of a GPU_INSTALL_CPU_NA lane), else None."""
-    reason = GPU_INSTALL_CPU_NA.get(name)
-    if reason is None or side != "cpu" or not gpu_side_available(ml):
-        return None
-    return f"n/a:gpu-install: {reason}"
+# REMOVED (lane p090n-sambafix, 2026-12-01): the table of lanes whose CPU side was not part of a GPU installation
+# (their CPU cells read an "n/a:" value naming the GPU install, verified on the CPU-only install instead) and its
+# reader. Its only members were the seven SambaStack lanes, removed with SambaStack (docs/TOMBSTONES.md SAMBA); every
+# lane now runs both sides in one installation. Recoverable at lane/p090n-sambafix's parent.
 
 
 def call_lane(name, ml, side, X, yc, yr, Xh=None):
     """`LANES[name]` on `side`, in this process, through the device view.
     Returns (fit, view). Raises OneSidedAbsent when the lane has no such side
     (declared one-sided, or a side this installation does not carry)."""
-    na = one_sided_na(name, side) or gpu_install_na(name, ml, side)
+    na = one_sided_na(name, side)
     if na is not None:
         raise OneSidedAbsent(na)
     bound = device_view(ml, side, name)
@@ -14261,7 +14249,7 @@ def _run_reference(args):
                 continue
             timer = CellTimer(f"{name}/{f}")
             X, yc, yr = data[f]
-            absent = one_sided_na(name, side) or gpu_install_na(name, ml, side)
+            absent = one_sided_na(name, side)
             if absent is not None:
                 # THE MISSING SIDE OF A ONE-SIDED LANE (`_one_sided`): named, never
                 # run, never a hash; every part reads the same n/a sentence.

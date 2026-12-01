@@ -21,7 +21,9 @@ comptime OP_NNL3_LAST = 7709
 
 # The loss words and codes (autograd/nn_losses3.mojo describes them), here so compile's binding reads them without
 # the tape.
-#: compile's loss words behind their mark in the fit's float words: [NN_LOSS_MARK, ignore_index, p, 0]
+#: compile's loss words behind their mark in the fit's float words: [NN_LOSS_MARK, ignore_index, p, token_mask];
+#: token_mask (lane p090n-sambafix) is 1 when compile was GIVEN ignore_index with loss="token_cross_entropy" (the fit
+#: then trains the masked form of the fused LM head, autograd/lm_head_ignore.mojo), else 0
 comptime NN_LOSS_MARK = 0x4E4E4C53
 comptime NN_LOSS_WORDS = 4
 comptime NN_IGNORE_INDEX_DEFAULT = -100

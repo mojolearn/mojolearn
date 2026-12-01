@@ -435,7 +435,6 @@ DEBT = {
     'bindings/robust_native_unpack.mojo': {'native_loaded_module': 4},
     'bindings/rp_native_door.mojo': {'native_loaded_module': 2},
     'bindings/runtime_sequential_forward_pack.mojo': {'cpython': 1},
-    'bindings/samba_head_native_unpack.mojo': {'native_loaded_module': 1},
     'bindings/samba_inference_native_door.mojo': {'native_loaded_module': 1},  # lowered 2026-12-01: Samba's inference door removed
     'bindings/scaler_lifecycle_native_door.mojo': {'cpython': 1, 'native_loaded_module': 9},
     'bindings/scaler_native_door.mojo': {'native_loaded_module': 5},

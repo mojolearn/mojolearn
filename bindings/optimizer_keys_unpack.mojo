@@ -101,7 +101,7 @@ comptime OPTIMIZER_OPN_EMBEDDING_FORWARD = 80
 comptime OPTIMIZER_OPN_EMBEDDING_BACKWARD = 81
 comptime OPTIMIZER_OPN_CROSS_ENTROPY = 82
 comptime OPTIMIZER_OPN_CHUNKED_LM_HEAD_LOSS = 83
-comptime OPTIMIZER_OPN_SAMBA_HEAD_LOSS = 84
+# operation 84 (samba_head_loss) left with its entry, 2026-12-01 (lane p090n-sambafix); the number is not reused
 comptime OPTIMIZER_OPN_MLP_INFERENCE_SESSIONS = 85
 comptime OPTIMIZER_OPN_BINDING = 86
 comptime OPTIMIZER_OPN_RAW_IO = 87
@@ -559,7 +559,6 @@ def _optimizer_keys_fill(nk: UnsafePointer[OptimizerKeys, MutUntrackedOrigin]) r
     py_op_add(ops, "embedding_backward", OPTIMIZER_OPN_EMBEDDING_BACKWARD)
     py_op_add(ops, "cross_entropy", OPTIMIZER_OPN_CROSS_ENTROPY)
     py_op_add(ops, "chunked_lm_head_loss", OPTIMIZER_OPN_CHUNKED_LM_HEAD_LOSS)
-    py_op_add(ops, "samba_head_loss", OPTIMIZER_OPN_SAMBA_HEAD_LOSS)
     py_op_add(ops, "mlp_inference_sessions", OPTIMIZER_OPN_MLP_INFERENCE_SESSIONS)
     py_op_add(ops, "binding", OPTIMIZER_OPN_BINDING)
     py_op_add(ops, "raw_io", OPTIMIZER_OPN_RAW_IO)

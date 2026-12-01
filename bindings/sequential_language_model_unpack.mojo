@@ -64,7 +64,8 @@ comptime LM_ARG_EPS = 4
 comptime LM_ARG_WEIGHT_DECAY = 5
 comptime LM_ARG_MODE = 6
 comptime LM_ARG_DEVICE = 7
-comptime LM_ARGS = 8
+comptime LM_ARG_IGNORE_INDEX = 8  # lane p090n-sambafix: compile's ignore_index for token_cross_entropy (None: none)
+comptime LM_ARGS = 9
 
 #: the key of the language model's config class in its call context (python/mojolearn/_x_sequence_language_model.py
 #: copies the Sequential context and adds it; bindings/sequential_admission_door.mojo admits the config by it)
@@ -85,6 +86,7 @@ struct LanguageModelPlan(Copyable, Movable):
     var beta2: PythonObject
     var eps: PythonObject
     var weight_decay: PythonObject
+    var ignore_index: PythonObject  # None, or the int compile admits (bindings/nn_optim_compile_pack.mojo)
 
     def __init__(out self):
         self.d = [2, 32, 32, 4, 2, 8, 64, 2, 256]  # LanguageModelConfig's defaults
@@ -93,6 +95,7 @@ struct LanguageModelPlan(Copyable, Movable):
         self.beta2 = PythonObject(0.999)
         self.eps = PythonObject(1e-8)
         self.weight_decay = PythonObject(0.01)
+        self.ignore_index = PythonObject(None)
 
     def length(self) -> Int:
         return self.d[1]
@@ -151,6 +154,7 @@ def language_model_plan(mut mods: NativeModules, args: PythonObject, context: Py
     plan.beta2 = betas[1]
     plan.eps = args[LM_ARG_EPS]
     plan.weight_decay = args[LM_ARG_WEIGHT_DECAY]
+    plan.ignore_index = args[LM_ARG_IGNORE_INDEX]
     return plan^
 
 
@@ -222,7 +226,35 @@ def _lm_compile_parts(mut mods: NativeModules, plan: LanguageModelPlan) raises -
     _put(second, PythonObject(0))                     # cooldown
     _put(second, PythonObject(0.0))                   # min_lr
     _put(second, PythonObject(True))                  # cycle_momentum
-    return Python.tuple(py_call(b.tuple, first), py_call(b.tuple, second))
+    if plan.ignore_index is None:
+        return Python.tuple(py_call(b.tuple, first), py_call(b.tuple, second))
+    # lane p090n-sambafix: an ignore_index given to LanguageModel reaches compile's fourth tuple
+    # (bindings/nn_optim_compile_pack.mojo NN_COMPILE_EXTRA) beside compile's defaults of every other value; a
+    # model built without it compiles from the two tuples above, the words it had
+    var extra = Python.list()
+    _put(extra, PythonObject(1.0 / 3))                # start_factor
+    _put(extra, PythonObject(1.0))                    # end_factor
+    _put(extra, PythonObject(5))                      # total_iters
+    _put(extra, PythonObject(1.0))                    # power
+    _put(extra, none)                                 # base_lr
+    _put(extra, none)                                 # max_lr
+    _put(extra, PythonObject(2000))                   # step_size_up
+    _put(extra, none)                                 # step_size_down
+    _put(extra, PythonObject("triangular"))           # mode
+    _put(extra, none)                                 # scale_fn
+    _put(extra, PythonObject("cycle"))                # scale_mode
+    _put(extra, PythonObject(4e-3))                   # momentum_decay
+    _put(extra, PythonObject(False))                  # decoupled_weight_decay
+    _put(extra, PythonObject(0.9))                    # rho
+    _put(extra, none)                                 # clip_grad_value
+    _put(extra, PythonObject(1))                      # accumulation_steps
+    _put(extra, PythonObject(True))                   # log_input
+    _put(extra, PythonObject(False))                  # full
+    _put(extra, PythonObject(1.0))                    # margin
+    _put(extra, plan.ignore_index)                    # ignore_index
+    _put(extra, PythonObject(1))                      # p
+    return Python.tuple(py_call(b.tuple, first), py_call(b.tuple, second), Python.tuple(none, none),
+                        py_call(b.tuple, extra))
 
 
 def sequential_language_model_layers(mut mods: NativeModules, model: PythonObject, plan: LanguageModelPlan,

@@ -424,7 +424,7 @@ def _sequential_fit_scalars(fields: PythonObject, options: PythonObject, fp: Pyt
     # a model compiled without them adds nothing
     var loss_words = py_get(options, PythonObject("loss_words"))
     if loss_words is not None:
-        if len(loss_words) != NN_LOSS_WORDS - 2:
+        if len(loss_words) != NN_LOSS_WORDS - 1:
             raise Error("the compile options' loss words are damaged; call compile again")
         if sched_args is None and train is None:
             for _ in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words, none given)
@@ -432,7 +432,7 @@ def _sequential_fit_scalars(fields: PythonObject, options: PythonObject, fp: Pyt
         native_scalars.append(Float64(NN_LOSS_MARK))
         native_scalars.append(Float64(py=loss_words[0]))
         native_scalars.append(Float64(py=loss_words[1]))
-        native_scalars.append(0.0)
+        native_scalars.append(Float64(py=loss_words[2]))  # lane p090n-sambafix: token_cross_entropy's mask word
     # nn-blocks-pgseq begin: compile's parameter groups, resolved against this model's tensors once per fit call,
     # after the schedule's words (autograd/nn_pgseq.mojo); a model compiled without groups adds nothing
     if param_groups is not None:

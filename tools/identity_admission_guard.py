@@ -21,10 +21,6 @@ CPU_CLASS = "cpu"
 #: The CPU column of a model part that loads the GPU column's saved file and
 #: writes none (python/mojolearn/_verify_reference.py `entry`).
 CPU_MODEL_NA = "n/a:gpu-saved-file"
-#: The CPU side of a GPU_INSTALL_CPU_NA lane (tools/identity_break.py: the SambaStack lanes) on a GPU installation.
-#: Never an admissible cpu value: those lanes' cpu column is the CPU-only installation's record, and the reference
-#: table reads this marker as no value (python/mojolearn/_verify_reference.py `_SKIPPED_NA`).
-CPU_INSTALL_OWED_NA = "n/a:gpu-install"
 HERE = Path(__file__).resolve().parent
 
 
@@ -122,10 +118,6 @@ def _cpu_problem(key, part, ref, cpu, gpu_only, cols=None, records=()):
     if isinstance(value, str) and value.startswith("n/a:"):
         if gpu_only or (part == "model" and value.startswith(CPU_MODEL_NA)):
             return None
-        if value.startswith(CPU_INSTALL_OWED_NA):
-            # a table built before the marker was "no value" (python/mojolearn/_verify_reference.py _SKIPPED_NA)
-            return (f"{key}/{part}: cpu column owed: record this lane on the CPU-only installation "
-                    f"(the GPU installation's cpu side reads {value[:40]}...)")
         return f"{key}/{part}: cpu N/A is not declared for this lane (cpu={value}, gpu={ref})"
     # An older cpu record means the lane moved and the cpu column was not
     # re-recorded; the same (or a newer) commit is a real disagreement to debug.

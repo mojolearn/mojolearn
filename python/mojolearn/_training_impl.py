@@ -1157,6 +1157,13 @@ class Generator(object):
 
         The next-stream counter may equal ``2**32`` to represent exhaustion;
         larger or negative counters raise ``ValueError``.
+
+        Parameters
+        ----------
+        state : dict, OrderedDict or defaultdict
+            ``{"seed": int, "counter": int}``. A ``defaultdict`` must have no
+            default factory or a builtin one such as ``int``; a Python function
+            as the factory raises ``TypeError``.
         """
         return _native_generator_bridge.RUNTIME.generator_state("restore", (self, state), _native_generator_bridge.CONTEXT)
 
@@ -1439,16 +1446,8 @@ def linear_forward(a, weight, numeric_mode=None, *, device=None):
     return _OPT_NATIVE("linear_forward", None, (a, weight, device), numeric_mode, _OPT_CONTEXT)
 
 
-def samba_head_loss(a, weight, targets, num_items, numeric_mode=None):
-    """`(loss, da, dweight)` of `linear_forward(a, weight)` -> `cross_entropy
-    (reduction="sum", num_items=num_items, return_grad=True)` ->
-    `linear_backward`, in ONE binding call whose logits and logit gradient
-    stay on the device. The same kernels on the same operands in the same
-    order, so the same bits. None when the loaded binding has no fused
-    entry; the caller then runs the three calls."""
-    # One native operation (bindings/samba_head_native_unpack.mojo) admits, sizes and
-    # allocates; no probe, conversion or shape arithmetic in Python.
-    return _OPT_NATIVE("samba_head_loss", None, (a, weight, targets, num_items), numeric_mode, _OPT_CONTEXT)
+# TOMBSTONE: SAMBA_HEAD_LOSS (training.samba_head_loss and its entries: no caller after SambaStack left) deleted 2026-12-01 by lane/p090n-sambafix; code recoverable at ff77a6d90c.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA_LEFTOVERS.patch
 
 
 # dweight's contraction is over the M tokens, the clause 9.2 contraction.

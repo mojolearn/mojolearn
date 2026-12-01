@@ -137,10 +137,14 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
     # lane p090n-loss2: compile's loss words (autograd/nn_losses3.mojo NN_LOSS_MARK) may follow, before the groups'
     var ignore_index = -100
     var margin_p = 1
+    var token_mask = False  # lane p090n-sambafix: compile was given ignore_index for token_cross_entropy
     if grouped and len(fp) >= groups_at + NN_LOSS_WORDS and fp[groups_at] == Float64(NN_LOSS_MARK):
         nn_loss_admit(fp[groups_at + 1], fp[groups_at + 2])
+        if fp[groups_at + 3] != 0.0 and fp[groups_at + 3] != 1.0:
+            raise Error("ValueError: the loss words' token mask must be 0 or 1")
         ignore_index = Int(fp[groups_at + 1])
         margin_p = Int(fp[groups_at + 2])
+        token_mask = fp[groups_at + 3] == 1.0
         groups_at += NN_LOSS_WORDS
         grouped = len(fp) > groups_at
     for i in range(FIT_FLOATS, table_end):  # driver-loop: admitted native model scalar words
@@ -168,6 +172,7 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
     cfg.accum = accum
     cfg.ignore_index = ignore_index  # lane p090n-loss2 (-100 and 1 when absent)
     cfg.margin_p = margin_p
+    cfg.token_ignore = token_mask  # the masked LM head form, decided once a fit by what compile was asked
     if ip[3] == NN_OPT_ADAFACTOR:
         var run = 0
         for i in range(spec.n_layers()):  # driver-loop: parameter shapes, once per fit

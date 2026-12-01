@@ -26,8 +26,8 @@ def _model(out=3):
 def test_loss_words_stored_only_off_their_defaults():
     assert "loss_words" not in _model().compile(loss="cross_entropy")._options
     assert "loss_words" not in _model().compile(loss="cross_entropy", ignore_index=-100, p=1)._options
-    assert tuple(_model().compile(loss="nll", ignore_index=7)._options["loss_words"]) == (7, 1)
-    assert tuple(_model().compile(loss="multi_margin", p=2)._options["loss_words"]) == (-100, 2)
+    assert tuple(_model().compile(loss="nll", ignore_index=7)._options["loss_words"]) == (7, 1, 0)
+    assert tuple(_model().compile(loss="multi_margin", p=2)._options["loss_words"]) == (-100, 2, 0)
 
 
 @pytest.mark.parametrize("kw, message", [
@@ -114,4 +114,4 @@ def test_loss_words_survive_a_checkpoint(tmp_path):
     path = os.path.join(str(tmp_path), "m.ckpt")
     m.save_checkpoint(path)
     loaded = mojolearn.Sequential.from_checkpoint(path)
-    assert tuple(loaded._options["loss_words"]) == (9, 1)
+    assert tuple(loaded._options["loss_words"]) == (9, 1, 0)

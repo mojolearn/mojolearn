@@ -675,3 +675,36 @@ def test_the_environment_escape_hatch_in_a_fresh_process(tmp_path):
     assert default == run(None, "fixed15_v1")
     assert default[0] == "fixed15_v1" and default[1] != named[1]
     assert run("fixed15_v1", "-") == default
+
+
+def test_a_trainer_state_with_no_field_loads_under_the_new_default():
+    """LanguageModelTrainer, a trainer whose state reader checks the field:
+    a state written with no field (every fp32_v1 training state) loads under
+    the shipped default, after a real training step; a state carrying
+    fixed15_v1 is refused by name. (Rebuilt on the kept trainer when the
+    Samba stack, its former subject, was removed.)"""
+    import numpy as np
+    ml = _package()
+    _clean_default(ml)
+    assert ml.numeric_profile() == "fixed15_v1"
+    assert ml.numeric_profile("training") == "fp32_v1"
+    try:
+        shape = ml.ByteLanguageModelConfig(batch=2, length=8, d_model=32, n_heads=4, n_kv=2,
+                                           head_dim=8, intermediate=64, n_layers=1, vocab_size=32)
+        start = (np.random.default_rng(1).standard_normal(shape.n_total) * .02).astype("f4")
+        m = ml.LanguageModelTrainer(start, data_schedule={"corpus": "numeric-profile-test"}, shape=shape)
+        ids = np.array([[(i * 37 + r * 11) % 32 for i in range(9)] for r in range(2)], dtype=np.int32)
+        out = m.train_step(ids)
+    except (ImportError, OSError) as e:
+        pytest.skip(f"the language model trainer bindings are not built here: {e}")
+    assert out["step"] == 1
+    state = m.state_dict()
+    assert "numeric_profile" not in state
+    other = (np.random.default_rng(2).standard_normal(shape.n_total) * .02).astype("f4")
+    twin = ml.LanguageModelTrainer(other, data_schedule={"corpus": "numeric-profile-test"}, shape=shape)
+    twin.load_state_dict(state)
+    assert _bytes(twin.parameters_) == _bytes(m.parameters_)
+    with pytest.raises(ValueError) as e:
+        twin.load_state_dict(dict(state, numeric_profile="fixed15_v1"))
+    assert "fixed15_v1" in str(e.value) and "fp32_v1" in str(e.value)
+    assert _bytes(twin.parameters_) == _bytes(m.parameters_)

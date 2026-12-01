@@ -29,7 +29,8 @@ from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_get, py_setitem, py_type, py_item, py_fields
 from bindings.optimizer_keys_unpack import optimizer_keys
-from bindings.optimizer_admission_door import opt_value, opt_scalar
+from bindings.optimizer_admission_door import opt_value, opt_scalar, opt_exact, opt_numpy
+from bindings.py_cpython_table import cpython_table
 from bindings.optimizer_device_native_door import device_entries, device_allocate, shape_count
 from bindings.optimizer_descriptor_boundary_door import optimizer_provider_entries
 from bindings.training_layers_device_unpack import _dev_fields
@@ -591,6 +592,31 @@ def _generator_admit_owner(owner: PythonObject, context: PythonObject) raises:
         raise Error("TypeError: Generator requires native input types; Python-defined protocols and subclasses are not supported")
 
 
+def _generator_admit_defaultdict(state: PythonObject, context: PythonObject) raises:
+    """UNPACK of an exact `collections.defaultdict` state (dict and OrderedDict
+    states take the optimizer admission, `opt_value`). Admitted as the Samba
+    admission walk admitted it before the Generator had its own door: the
+    default factory is None, a native builtin constructor
+    (`native_factories` of the Generator context) or a NumPy scalar type, so a
+    missing key never runs a Python callback; keys are exact str and every
+    value takes `opt_value`. One identity compare for every other state."""
+    var scalars = context["schedule_context"]
+    var nk = optimizer_keys()
+    var factory = state.default_factory
+    if factory is not None and not opt_exact(factory, context["native_factories"]):
+        if not (py_type(factory) is _builtins().type and opt_numpy(factory, scalars)):
+            raise Error("TypeError: Generator state mapping defaults require native builtin constructors; Python callbacks cannot execute")
+    var table = cpython_table()
+    var position = List[Int](length=1, fill=0)
+    var pair = List[PyObjectPtr](length=2, fill=PyObjectPtr())
+    while table[].PyDict_Next(state._obj_ptr, Int(position.unsafe_ptr()),
+            Int(pair.unsafe_ptr()), Int(pair.unsafe_ptr() + 1)):  # driver-loop: exact defaultdict state entries
+        var key = PythonObject(from_borrowed=pair[0])
+        if py_type(key) is not py_item(scalars, nk[].k_scalar_types)[5]:
+            raise Error("TypeError: optimizer state requires native string keys")
+        opt_value(PythonObject(from_borrowed=pair[1]), scalars, 1)
+
+
 def generator_state(operation: String, values: PythonObject, context: PythonObject) raises -> PythonObject:
     var bi = _builtins()
     if py_type(values) is not bi.tuple or len(values) < 1:
@@ -615,7 +641,10 @@ def generator_state(operation: String, values: PythonObject, context: PythonObje
         if len(values) != 2:
             raise Error("TypeError: Generator operations require their native argument tuple")
         var state = values[1]
-        opt_value(state, scalars)
+        if py_type(state) is context["defaultdict_class"]:
+            _generator_admit_defaultdict(state, context)
+        else:
+            opt_value(state, scalars)
         return generator_restore(owner, state)
     if operation == "next":
         return generator_next(owner)
