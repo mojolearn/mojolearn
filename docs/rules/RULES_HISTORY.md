@@ -1178,3 +1178,12 @@ verbatim:
 ## 2026-11-30 (Andrew): the small-rows median was removed and restored the same day
 
 "Every row is one call" replaced the median-of-20 rule for a few hours; it was reverted when the cost of the 20 calls was read (under 0.2 s a row). The rule text is back in AGENTS.md part 3, unchanged, with the end-to-end rule beside it.
+
+## 2026-11-30 (Andrew): Apple compiles move to the laptop; the laptop NLME ban ends
+
+"IF WE CANT GET RUNNERS FOR HOURS WE NEED TO DO IT LOCALLY"; "use local for laplace and nlme issues if needed don't
+send to cloud"; a Fable lane may use the laptop "with maybe 2-3 cores not more than 25% of the machine". Before:
+the Apple wheel was compiled once, at the release (laptop or hosted macOS runners), and the orchestrator's working
+note said never to compile NLME on the 16 GB laptop (an unsplit NLME group at -O0 had filled 8.8 GB of swap on
+2026-11-29). After the NLME split each unit compiles in 1 to 2.5 minutes with no swap growth. The new text is in
+AGENTS.md part 5 "Compiles" and three rules in part 6.

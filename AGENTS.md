@@ -713,6 +713,21 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   candidate: it never touches main, tags or PyPI (Andrew, 2026-11-09).
 - Mac compiles (the release's Apple build) go through the slot semaphore: `bash tools/compile_slot.sh <command>`.
   The slot count and the laptop's one-compiler-worker rule live in that script and only there.
+- **Apple compiles start on the laptop, with the round (Andrew, 2026-11-30).** The laptop builds the Apple wheel's
+  units itself, started when the GitHub build of an integration round is dispatched; it never waits on hosted
+  macOS runners (2026-11-30: a hosted run sat queued 35 minutes, built 26 of 97 units in the next 70 and ended
+  with 12 cancelled and no wheel; the laptop built 87 units in 1 h 40 and each NLME unit in 1 to 2.5 minutes). A
+  hosted macOS build may run beside it; the first wheel to exist is used. Before a round, the orchestrator compiles
+  the Apple units of every family the wave changed (`MOJOLEARN_RELEASE_MACOS_GROUPS` with
+  `packaging/macos/build_release_wheel.sh --build-only` in the fixed tree, cache
+  `~/mojolearn-evidence/bincache-mac`): a Metal-only failure then shows in minutes, not at the release. From the
+  laptop's wheel it runs the verify smoke on the Apple GPU and the CPU
+  (`SMOKE_SIDE=gpu tools/ops/wheel_verify_smoke.sh`, four workers). NLME units compile on the laptop one at a time
+  with the swap guard. Two compiles at a time at most; one heavy job at a time otherwise.
+- **Apple, NLME and Laplace defects are worked on the laptop first (Andrew, 2026-11-30).** The compile, run and
+  timing loop for them stays local; the L40S is used for the NVIDIA confirmation only. A Fable lane that Andrew
+  asks for by name may use the laptop inside the limit he gives (2026-11-30: at most 3 cores and 25 % of the
+  machine, one compile at a time); every other lane still runs nothing.
 - For a development repair, build the smallest affected groups (`tools/development_build.py`,
   `bindings/development_groups.json`) and reuse unchanged compiled groups whose source closure, compiler, flags,
   target and dependencies match (Andrew, 2026-10-29). Separately compiled groups are valid evidence for the paths
@@ -876,6 +891,22 @@ them for you.
   `borrowed_native_owner` in `bindings/native_owner_registry.mojo`, which uses
   the supported `upcast_from=Optional(pointer)` constructor and retains the
   borrowed Python reference. Keep the original owner pinned through inspection.
+- In an NVIDIA kernel a `@no_inline` function must not access struct fields through a reference parameter
+  (2026-11-30, measured on the L40S: the called form with `JetN` references returned about 63 % of its result
+  words with the low byte replaced; `nlme/jet.mojo`, the RULE beside `_jadd_called`). Pass scalars and raw
+  `Float32` word pointers, load the operands into local values and store the result words. No struct field may
+  have a pointer type that exposes AnyOrigin: hold `MutPointer[T, MutUntrackedOrigin]` (or Int offsets) and hand
+  out AnyOrigin through methods (`nlme/jet.mojo` `NlmeArena`).
+- CUDA reserves a kernel's per-thread frame for every device thread: a kernel whose frame holds kilobytes of
+  jets or tables runs the device out of memory at launch with one subject (2026-11-30, the Laplace kernels at
+  the wider widths). Keep heavy per-thread state in a device workspace the launch sizes (`nlme_thread_arena`).
+- Metal is the opposite case (2026-11-30, laptop GPU, metal 32023.883): over that device workspace every NLME
+  kernel returned zeros or a non-finite objective, and with the third-order operands in workspace slots the Metal
+  linker (air-lld) crashed on every unit with a Laplace kernel. On Apple the workspace is the kernel's own words
+  in its frame (`Array` plus a pointer, named again after the body). Select with `TARGET_HAS_APPLE_GPU`; the
+  words and the one body are the same on every column. A change to a kernel family is compiled AND run on the
+  Apple GPU before the round (Apple's driver compiles a kernel at first use: a kernel can link and still take
+  minutes to start).
 
 - One buffer, or two views of one buffer, is never passed twice as a mutable argument to one launch (2026-11-19). The
   build fails with "aliasing values passed mutably to 'args' argument ... in 'enqueue_function' call". Pass the buffer
