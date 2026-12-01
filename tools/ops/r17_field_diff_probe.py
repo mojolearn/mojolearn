@@ -19,6 +19,7 @@ Each unit is its own process; the units run in parallel across the cores (worker
 
     python tools/ops/r17_field_diff_probe.py run <out_dir> [ivfpq] [gbdt]     # default: both
     python tools/ops/r17_field_diff_probe.py diff <out_dir_a> <out_dir_b> [<max_lines>]
+    (ivfpq: `diff <out>/ivfpq-gpu <out>/ivfpq-cpu`; gbdt: `diff <apple out> <x86 out>`)
 
 `run` imports the installed mojolearn; it is an on-box experiment, never a lane step.
 """
@@ -45,7 +46,8 @@ def words(a):
                          for i, (v, x) in enumerate(zip(w, a.ravel())))
     return "\n".join("%d %r" % (i, x) for i, x in enumerate(a.ravel().tolist()))
 
-def dump_est(est, prefix):
+def dump_est(est, prefix, sub=""):
+    os.makedirs(os.path.join(OUT, sub), exist_ok=True)
     for name in sorted(set(dir(est))):
         if not name.endswith("_") or name.startswith("_"):
             continue
@@ -54,16 +56,16 @@ def dump_est(est, prefix):
         except Exception as e:
             v = None
         if isinstance(v, np.ndarray):
-            open(os.path.join(OUT, prefix + "." + name + ".txt"), "w").write(words(v) + "\n")
+            open(os.path.join(OUT, sub, prefix + "." + name + ".txt"), "w").write(words(v) + "\n")
 
 if UNIT.startswith("ivfpq:"):
     device = UNIT.split(":")[1]
     X = ib.fixture("wide")[0]
     Xp = np.ascontiguousarray(np.abs(np.asarray(X[:64, :4], dtype=np.float32)))
     pq = ml.IVFPQIndex(n_lists=2, n_probes=2, pq_dim=2, pq_bits=4, device=device).fit(Xp)
-    dump_est(pq, "ivfpq-" + device)
+    dump_est(pq, "ivfpq", "ivfpq-" + device)
     flat = ml.IVFIndex(n_lists=2, n_probes=2, device=device).fit(Xp)
-    dump_est(flat, "ivf-" + device)
+    dump_est(flat, "ivf", "ivfpq-" + device)
 else:
     _, lane, kind = UNIT.split(":")
     X, yc, yr = ib.fixture(kind)
