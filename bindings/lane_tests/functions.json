@@ -39,6 +39,8 @@
   "trees"
  ],
  "fn-survival-cox": "survival",
+ "fn-survival-digest-cox": "survival",
+ "fn-survival-digest-km": "survival",
  "fn-survival-km": "survival",
  "fn-survival-logrank": "survival",
  "fn-survival-metrics": "survival"
