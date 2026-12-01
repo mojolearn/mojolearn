@@ -90,3 +90,32 @@ def _(ml, X, yc, yr, Xh=None):
 
 _batch_decl("n/a:training-step (one seeded training step of a model per loss; its forward outputs are train "
             "parts, digested whole)", "sequence-composed-losses-3")
+
+
+@lane("sequence-composed-losses-4")
+def _(ml, X, yc, yr, Xh=None):
+    """Lane p090n-loss2 (2026-12-01): one seeded full-batch step of linear(6), tanh, linear(3) under
+    cross_entropy and nll whose labels hold ignore_index (-100 at PyTorch's default, then 7 through compile's
+    ignore_index with reduction 'sum'), and under multi_margin (p=2, margin 0.5). Inputs are seeded in Mojo; the
+    labels are cut from them (classes 0..2, every fifth row the ignored label)."""
+    B = _sequence_tape_binding(ml)
+    x = _sequence_tape_seeded(B, (_NN_LOSSES_ROWS, 8), 71, 0)
+    z = _sequence_tape_seeded(B, (_NN_LOSSES_ROWS, 3), 73, 0)
+    # cpu-route: verification targets cut from the seeded arrays before the run
+    labels3 = np.ascontiguousarray(np.argmax(z, axis=1).astype(np.int32))
+    every_fifth = np.arange(_NN_LOSSES_ROWS) % 5 == 0
+    ignored = np.ascontiguousarray(np.where(every_fifth, np.int32(-100), labels3).astype(np.int32))
+    sevens = np.ascontiguousarray(np.where(every_fifth, np.int32(7), labels3).astype(np.int32))
+    parts = {}
+    for key, value in _nn_losses_step(ml, B, x, ignored, "cross_entropy", 21, out=3).items():
+        parts["ce_ignore_" + key] = value
+    for key, value in _nn_losses_step(ml, B, x, sevens, "nll", 22, out=3, ignore_index=7,
+                                      reduction="sum").items():
+        parts["nll_ignore_" + key] = value
+    for key, value in _nn_losses_step(ml, B, x, labels3, "multi_margin", 23, out=3, p=2, margin=0.5).items():
+        parts["multi_margin_" + key] = value
+    return _fit(parts)
+
+
+_batch_decl("n/a:training-step (one seeded training step of a model per loss; its forward outputs are train "
+            "parts, digested whole)", "sequence-composed-losses-4")
