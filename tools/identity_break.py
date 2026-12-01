@@ -1935,6 +1935,9 @@ LANE_REVISIONS = {
     "generic-params-trees": "class-recipes-20261130-1",
     "generic-params-other": "class-recipes-20261130-1",
     "psd-byte-lm": "trainer-hash-20261130-1",
+    # laplace-defer-1 (2026-11-30): Laplace is deferred (-D MOJOLEARN_NLME_LAPLACE): the nlme lane's three Laplace fits
+    # run FOCEI / FOCE / FOCEI and one more part hashes the refusal of method='laplace' (NON_SIZE_REVISIONS)
+    "nlme": "laplace-deferred-20261130-1",
     # The neural sequence lanes' 2026-11-05 change is to the batchscale and
     # rlpair PROTOCOLS (SEQ_SCALE_WHOLE, SCALE_LONG_L, SCALE_PREFIXES,
     # RLPAIR_DECODE, RLPAIR_LEAVE_AFTER), not to their train input; those parts
@@ -2015,6 +2018,9 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
+    "nlme": "2026-11-30 (lane laplace-defer-1): Laplace is deferred (built only with -D MOJOLEARN_NLME_LAPLACE): the "
+            "fits nlme_laplace_ (now nlme_rform_, FOCEI), nlme_three_oral_ (FOCE) and nlme_combined1_ (FOCEI) leave "
+            "method='laplace', and the part nlme_laplace_refused hashes its refusal by name; fixture sizes unchanged",
     "generic-params-sequence": "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
                                "(optimizers, schedules, blocks), whose parameter parts are now digested; fixture sizes unchanged",
     "generic-params-trees": "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "

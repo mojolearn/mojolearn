@@ -448,9 +448,8 @@ IDENTICAL_ONLY_LAUNCHES = [
     # lane nlme-1 (2026-11-29): identical only; resolved on this tier (refused by the identical-only sentence on fast)
     ("_mojolearn_nlme", _resolve("_mojolearn_nlme")),
     # lane nlme-light-1: its three unit bindings, identical only as the door
-    ("_mojolearn_nlme_three_laplace", _resolve("_mojolearn_nlme_three_laplace")),
     ("_mojolearn_nlme_ext", _resolve("_mojolearn_nlme_ext")),
-    ("_mojolearn_nlme_ext_laplace", _resolve("_mojolearn_nlme_ext_laplace")),
+    # lane laplace-defer-1 (2026-11-30): the two Laplace units are deferred (-D MOJOLEARN_NLME_LAPLACE) and listed nowhere
     ("_mojolearn_pkpd", _pkpd),  # lane pk-ode-1
 ]
 

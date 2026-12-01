@@ -12,7 +12,7 @@
 """Pharmacometrics: population models, dosing simulation and their diagnostics.
 
 :class:`NonlinearMixedEffects` estimates a population model from NONMEM-style records (FO, FOCE, FOCEI,
-Laplace, SAEM); :func:`read_nmtran` reads a NONMEM control stream into its specification and
+SAEM); :func:`read_nmtran` reads a NONMEM control stream into its specification and
 ``NonlinearMixedEffects.from_nmtran`` builds the estimator from one. :func:`simulate` runs NONMEM-style dosing records through a structural model: the closed-form
 one-, two- and three-compartment models, any linear compartment system (matrix exponential), or an ODE model
 of the right-hand-side catalogue (Michaelis-Menten, indirect response, target-mediated binding, transit

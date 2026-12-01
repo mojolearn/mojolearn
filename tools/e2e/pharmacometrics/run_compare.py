@@ -107,10 +107,8 @@ CASES = [
           "nlmixr2_theo", [("nlmixr2-theo-fo-ladder", None), ("nlmixr2-theo-foi-ladder", None)],
           "ladder article est='fo'; its 'foi' row is the same fit under additive error (the interaction only "
           "changes a residual variance that does not depend on the prediction)"),
-    _case("theo-laplace", "theoph_mg", "one_compartment_oral", dict(_THEO_INIT, method="laplace", **_DET), "DET",
-          "nlmixr2_theo", [("nlmixr2-theo-laplace-ladder", None), ("nlmer-babel-theo", None)],
-          "ladder article est='laplace'; lme4::nlmer's Laplace (nAGQ=1) through babelmixr2 is the same approximation "
-          "by another implementation"),
+    # lane laplace-defer-1 (2026-11-30): Laplace is deferred (-D MOJOLEARN_NLME_LAPLACE); its case theo-laplace returns with it
+    # (docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md)
     _case("theo-saem-nlmixr2", "theoph_mg", "one_compartment_oral",
           dict(_THEO_INIT, method="saem", n_exploratory=200, n_smoothing=300, n_chains=3, n_kernel_iter=(2, 2, 2)),
           "SAEM", "nlmixr2_theo",
@@ -141,10 +139,8 @@ CASES = [
           "effects. A full OMEGA on (log KA, log CL, log V) is the same family (log V = lCl - lKe is linear), so the "
           "fit is the same model; nlme starts from nlsList fits (not printed): our initials are ours. The method "
           "differs (Lindstrom-Bates vs FOCE): INFO"),
-    _case("nlme-fm1-laplace", "theoph_mgkg", "one_compartment_oral",
-          dict(method="laplace", theta=[E(0.45), E(-3.2), E(-3.2) / E(-2.45)],
-               omega=[[0.4, 0.0, 0.0], [0.0, 0.07, 0.0], [0.0, 0.0, 0.02]], sigma=[0.5], error="additive", **_DET),
-          "DET", "nlme_fm1", [("nlme-fm1Theo", "NEAREST")], "as nlme-fm1-foce with the Laplace method"),
+    # lane laplace-defer-1 (2026-11-30): Laplace is deferred (-D MOJOLEARN_NLME_LAPLACE); its case nlme-fm1-laplace returns with it
+    # (docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md)
     # lane pmx-gaps-2: the (KE, KA, CL) parameterisation (rate_clearance: KA, K, CL with V = CL / K)
     _case("nlme-fm2-foce", "theoph_mgkg", "one_compartment_oral",
           dict(method="foce", parameterization="rate_clearance", theta=[E(0.45), E(-2.45), E(-3.2)],
@@ -153,10 +149,8 @@ CASES = [
           "nlme fm2Theo.nlme: SSfol(Dose, Time, lKe, lKa, lCl) with pdDiag(lKe + lKa + lCl): exponential (log-normal) "
           "random effects on KE, KA and CL, diagonal; ours parameterization='rate_clearance' (KA, K, CL; V = CL / K). "
           "nlme fits an SD of lKe at its boundary (1.93e-05); the method differs (Lindstrom-Bates vs FOCE): INFO"),
-    _case("nlme-fm2-laplace", "theoph_mgkg", "one_compartment_oral",
-          dict(method="laplace", parameterization="rate_clearance", theta=[E(0.45), E(-2.45), E(-3.2)],
-               omega=[0.4, 0.01, 0.03], sigma=[0.5], error="additive", **_DET),
-          "DET", "nlme_fm2", [("nlme-fm2Theo", "NEAREST")], "as nlme-fm2-foce with the Laplace method"),
+    # lane laplace-defer-1 (2026-11-30): Laplace is deferred (-D MOJOLEARN_NLME_LAPLACE); its case nlme-fm2-laplace returns with it
+    # (docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md)
     # lane pmx-gaps-2: NONMEM 7.3.0's theophylline $PRED model, now expressible
     _case("nonmem-theo-fo", "theoph_mg", "one_compartment_oral",
           dict(method="fo", parameterization="rate_clearance", theta=[3.0, 0.08, 0.04],

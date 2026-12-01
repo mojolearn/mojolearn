@@ -26,9 +26,11 @@ _OP_READ_NMTRAN, _OP_FROM_NMTRAN, _OP_TO_NMTRAN = 4, 5, 6
 #: call each; their module init publishes the unit's native entry, so they are loaded here, at import, never during a
 #: call. The GPU units serve the GPU door; the host units serve the host door and the GPU door's device='cpu' route
 #: (`_mojolearn_nlme_host` publishes the base host unit beside its own door).
-_GPU_UNITS = ("_mojolearn_nlme_three_laplace", "_mojolearn_nlme_ext", "_mojolearn_nlme_ext_laplace")
-_HOST_UNITS = ("_mojolearn_nlme_host", "_mojolearn_nlme_three_laplace_host", "_mojolearn_nlme_ext_host",
-               "_mojolearn_nlme_ext_laplace_host")
+#: Lane laplace-defer-1 (2026-11-30): the two Laplace units (`_mojolearn_nlme_three_laplace`,
+#: `_mojolearn_nlme_ext_laplace` and their `_host` twins) are deferred, built only with -D MOJOLEARN_NLME_LAPLACE
+#: (docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md); the door refuses method='laplace' by name.
+_GPU_UNITS = ("_mojolearn_nlme_ext",)
+_HOST_UNITS = ("_mojolearn_nlme_host", "_mojolearn_nlme_ext_host")
 
 
 def _load_units(_backend):
@@ -100,13 +102,11 @@ class NonlinearMixedEffects:
         Bioavailability is 1 and there is no lag time unless
         ``dose_parameters`` estimates them. At most 30 parameters
         are estimated in all (THETA, covariate effects, OMEGA and SIGMA).
-    method : {'focei', 'foce', 'fo', 'laplace', 'saem'}, default='focei'
+    method : {'focei', 'foce', 'fo', 'saem'}, default='focei'
         First-order conditional estimation with interaction, without
-        interaction, first-order estimation, the Laplace method (NONMEM's
-        ``METHOD=COND LAPLACIAN INTERACTION``: the second-order approximation
-        with the exact Hessian of each subject's objective in eta), or
-        stochastic approximation EM (SAEM, the method of Monolix and saemix;
-        see Notes). Every method's gradient is exact.
+        interaction, first-order estimation, or stochastic approximation EM
+        (SAEM, the method of Monolix and saemix; see Notes). Every method's
+        gradient is exact.
     theta : sequence of float
         Initial typical values of the model's parameters, in the order
         above; each must be positive. Required.
@@ -143,7 +143,7 @@ class NonlinearMixedEffects:
         Maximum outer iterations (FO, FOCE, FOCEI).
     tol : float, default=1e-6
         Relative change of the OFV (on two consecutive iterations) at which
-        estimation stops (FO, FOCE, FOCEI, Laplace). The OFV is computed in
+        estimation stops (FO, FOCE, FOCEI). The OFV is computed in
         float32 with compensated sums over records and subjects, so its
         resolution is about 1e-7 of each subject's terms; a tol below that
         cannot be reached.
@@ -588,8 +588,7 @@ def read_nmtran(control_stream):
     ``SQRT(THETA(n)**2 + THETA(m)**2*F**2)`` and ``$SIGMA 1 FIX``;
     ``IPRED = F``, ``IRES = DV - IPRED`` and ``IWRES = IRES/W``.
     ``$ESTIMATION METHOD=0`` is ``'fo'``, ``METHOD=1`` ``'foce'``, with
-    ``INTERACTION`` ``'focei'``, with ``LAPLACIAN INTERACTION``
-    ``'laplace'``, ``METHOD=SAEM`` ``'saem'`` (``NBURN``, ``NITER``,
+    ``INTERACTION`` ``'focei'``, ``METHOD=SAEM`` ``'saem'`` (``NBURN``, ``NITER``,
     ``ISAMPLE``, ``SEED``); ``MAXEVAL`` caps the outer iterations and
     ``SIGDIGITS=n`` sets ``tol = 10**-n``. Without ``$COVARIANCE`` the
     covariance step is off; ``MATRIX=R`` or ``S`` picks its form.

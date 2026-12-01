@@ -5,7 +5,7 @@ control streams, simulates dosing regimens, and computes the usual model diagnos
 
 | Use | Names |
 |---|---|
-| Fit a population model (FO, FOCE, FOCEI, Laplace, SAEM) | `NonlinearMixedEffects` |
+| Fit a population model (FO, FOCE, FOCEI, SAEM) | `NonlinearMixedEffects` |
 | Start from a NONMEM control stream | `read_nmtran`, `NonlinearMixedEffects.from_nmtran` |
 | Simulate amounts from dosing records | `simulate` |
 | Visual predictive check | `vpc` |
@@ -38,7 +38,7 @@ print(model.eta_)                                    # each subject's random eff
 `model=` chooses the structural model: one, two or three compartments, given intravenously or orally
 (`"one_compartment"`, `"one_compartment_oral"`, `"two_compartment"`, `"two_compartment_oral"`,
 `"three_compartment"`, `"three_compartment_oral"`). `method=` is `"focei"` (the default), `"foce"`,
-`"fo"`, `"laplace"` or `"saem"`. `covariates=` adds covariate effects on the parameters, and `error=`
+`"fo"` or `"saem"`. `covariates=` adds covariate effects on the parameters, and `error=`
 chooses the residual error model. After a fit the estimator holds the standard errors of the
 covariance step, the objective function value, population and individual predictions (`pred_`,
 `ipred_`), residuals (`iwres_`, `cwres_`) and shrinkage.

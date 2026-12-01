@@ -2,7 +2,8 @@
 """The public boundary of the population nonlinear mixed-effects estimator (lane nlme-1, 2026-11-29):
 `mojolearn.NonlinearMixedEffects`. Record admission (lists, float64, missing optional columns), refusals by name,
 returned objects and their shapes, the fitted attributes, predict before fit, the seed of simulate; lane nlme-2:
-method='laplace', the covariance forms and their attributes, device=. The numerical
+the covariance forms and their attributes, device=; lane laplace-defer-1: method='laplace' refused by name (deferred,
+built only with -D MOJOLEARN_NLME_LAPLACE; docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md). The numerical
 cases (closed forms, exact gradients, recovery of known parameters, method identities) live in
 checks/native_tests/nlme_check.mojo and nlme_device_check.mojo. NOT RUN by the lane (lanes do not run tests)."""
 import pickle
@@ -139,11 +140,21 @@ def test_pickle_round_trip():
     assert np.asarray(r.predict(ids, t, AMT=amt)).tobytes() == np.asarray(m.predict(ids, t, AMT=amt)).tobytes()
 
 
-def test_laplace_and_covariance_forms():
-    # lane nlme-2: method='laplace'; NONMEM's covariance forms (sandwich default, 'R', 'S', nlmixr2's 'r,s')
+def test_laplace_refused_by_name():
+    # lane laplace-defer-1 (2026-11-30): Laplace is deferred (nlme/layout.mojo NLME_LAPLACE_BUILT); the door refuses
+    # method='laplace' by name on every column, before any record is read
+    ids, t, amt = _design()
+    dv = _model().simulate(ids, t, AMT=amt, seed=3)
+    for device in (None, "cpu"):
+        with pytest.raises(ValueError, match="method='laplace' is not available in this release; use 'focei'"):
+            _model(method="laplace", device=device).fit(ids, t, dv, AMT=amt)
+
+
+def test_covariance_forms():
+    # lane nlme-2: NONMEM's covariance forms (sandwich default, 'R', 'S', nlmixr2's 'r,s')
     ids, t, amt = _design(8)
     dv = _model().simulate(ids, t, AMT=amt, seed=3)
-    m = _model(method="laplace", max_iter=20).fit(ids, t, dv, AMT=amt)
+    m = _model(max_iter=20).fit(ids, t, dv, AMT=amt)
     assert np.isfinite(m.ofv_)
     p = np.asarray(m.covariance_).shape[0]
     for form in ("sandwich", "R", "S", "r,s"):
@@ -198,7 +209,7 @@ def test_three_compartment_models():
     c = _model(model="three_compartment", theta=th3, eta=["CL", "V1"], device="cpu").fit(ids, t, dv, AMT=amt)
     assert np.asarray(c.theta_).tobytes() == np.asarray(m.theta_).tobytes()
     cmt = np.where(t == 0, 1, 0).astype(np.float32)
-    o = _model(model="three_compartment_oral", theta=[1.5] + th3, eta=["KA", "Q3"], method="laplace", covariance=False)
+    o = _model(model="three_compartment_oral", theta=[1.5] + th3, eta=["KA", "Q3"], method="focei", covariance=False)
     dvo = o.simulate(ids, t, AMT=amt, CMT=cmt, seed=4)
     assert np.asarray(o.fit(ids, t, dvo, AMT=amt, CMT=cmt).theta_).shape == (7,)
     s = _model(model="three_compartment", theta=th3, eta=["CL", "V1"], method="saem", n_burn=2, n_exploratory=10,

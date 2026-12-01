@@ -85,7 +85,7 @@ The table shows representative methods, with related estimator variants grouped 
 | decomposition and manifold | PCA, incremental and kernel PCA, truncated SVD, NMF, ICA, factor analysis, PLS, CCA, dictionary learning, sparse PCA, LDA, UMAP, t-SNE, Isomap, MDS, LLE |
 | time series | ARIMA, AutoARIMA, Holt-Winters, ETS, STL, VAR, Theta, Croston, GARCH, Prophet-style forecasting, KPSS |
 | statistics and survival | Mann-Whitney, Wilcoxon, t and Kolmogorov-Smirnov tests with permutation and Monte Carlo p-values, multiple-testing corrections, logistic-regression inference, Kaplan-Meier, log-rank tests, Cox proportional hazards, concordance, time-dependent AUC and Brier scores |
-| pharmacometrics | population nonlinear mixed-effects models (FO, FOCE, FOCEI, Laplace, SAEM), NONMEM control streams, compartment and ODE dosing simulation, visual predictive checks, NPDE |
+| pharmacometrics | population nonlinear mixed-effects models (FO, FOCE, FOCEI, SAEM), NONMEM control streams, compartment and ODE dosing simulation, visual predictive checks, NPDE |
 | single-cell and spatial omics | Scrublet, Harmony, scVI, Leiden, Louvain, PhenoGraph, PAGA, diffusion pseudotime, FlowSOM, marker genes, spatial neighbors and statistics |
 | chemistry and credit risk | Tanimoto and MinMax fingerprint similarity and kernels, weight-of-evidence binning, scorecards, stability indices |
 | signals and images | FFT (the numpy.fft names), spherical harmonic transforms, image and volume resizing, spline interpolation, resampling to a voxel spacing |

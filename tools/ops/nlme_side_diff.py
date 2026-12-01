@@ -8,7 +8,7 @@ python/mojolearn/tests/test_nlme_boundary.py):
 
     python tools/ops/nlme_side_diff.py [--workers N] > nlme_side_diff.txt; echo rc=$?
 
-For every case (method fo / foce / focei / laplace; 1 and 5 subjects; the iteration knobs at their smallest, one
+For every case (method fo / foce / focei; 1 and 5 subjects; the iteration knobs at their smallest, one
 inner Newton step more, and at their defaults) it fits the same records with device=None and device='cpu' and prints
 one line per case:
 
@@ -35,7 +35,8 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 import multiprocessing as mp
 
-METHODS = ("fo", "foce", "focei", "laplace")
+# lane laplace-defer-1 (2026-11-30): "laplace" returns with -D MOJOLEARN_NLME_LAPLACE (deferred; the door refuses it)
+METHODS = ("fo", "foce", "focei")
 SUBJECTS = (1, 5)
 # knobs: (name, max_iter, max_inner_iter); max_iter and max_inner_iter must be at least 1 (nlme/settings.mojo)
 KNOBS = (("min", 1, 1), ("inner2", 1, 2), ("default", 200, 50))

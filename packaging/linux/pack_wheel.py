@@ -231,9 +231,8 @@ FAST_CLASSICAL_NAMES = (
 IDENTICAL_ONLY_NAMES = (
     # lane nlme-1 (2026-11-29): NonlinearMixedEffects; lane nlme-light-1: its three unit bindings
     "_mojolearn_nlme",
-    "_mojolearn_nlme_three_laplace",
     "_mojolearn_nlme_ext",
-    "_mojolearn_nlme_ext_laplace",
+    # lane laplace-defer-1 (2026-11-30): the two Laplace units are deferred (-D MOJOLEARN_NLME_LAPLACE) and listed nowhere
 )
 TIERS = ("fast", "identical")
 

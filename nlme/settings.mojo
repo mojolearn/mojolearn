@@ -11,7 +11,7 @@ from nlme.layout import (
     MKMAX, MP, MQ, MC, SPEC_WORDS, FSPEC_WORDS, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG,
     SP_P, SP_MAXINNER, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
     FS_COV_REF, FS_INNER_TOL, COV_POWER, COVMAT_SANDWICH, COVMAT_S, METHOD_FO, METHOD_SAEM, model_params,
-    omega_params, sigma_params, MKX, SP_EXT, SP_ALAG_K, SP_F_K, ERROR_ADDITIVE, ERROR_COMBINED1,
+    omega_params, sigma_params, MKX, SP_EXT, SP_ALAG_K, SP_F_K, ERROR_ADDITIVE, ERROR_COMBINED1, NLME_LAPLACE_BUILT,
 )
 from nlme.driver import NlmeOptions, NlmeShape
 from nlme.fit import NlmeRequest
@@ -325,7 +325,13 @@ def _free_map(st: NlmeSettings, phi: List[Float64], k: Int, c: Int, q: Int, full
     if len(fr.idx) == 0:
         raise Error("ValueError: every parameter is fixed; nothing is left to estimate")
     if st.method == METHOD_SAEM:
-        raise Error("ValueError: THETA bounds and fixed parameters are supported by method 'fo', 'foce', 'focei' and "
-                    "'laplace'; with method='saem' leave theta_bounds, covariate_bounds and the *_fixed settings at "
-                    "None")
+        # Laplace is deferred (nlme/layout.mojo NLME_LAPLACE_BUILT): the message names only the methods this build has
+        comptime if NLME_LAPLACE_BUILT:
+            raise Error("ValueError: THETA bounds and fixed parameters are supported by method 'fo', 'foce', 'focei' "
+                        "and 'laplace'; with method='saem' leave theta_bounds, covariate_bounds and the *_fixed "
+                        "settings at None")
+        else:
+            raise Error("ValueError: THETA bounds and fixed parameters are supported by method 'fo', 'foce' and "
+                        "'focei'; with method='saem' leave theta_bounds, covariate_bounds and the *_fixed settings "
+                        "at None")
     return fr^
