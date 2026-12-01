@@ -32,6 +32,10 @@ from nlme.subject import nlme_subject_objective
 from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_subject_simulate, nlme_subject_ebv
 from nlme.driver import NlmeBackend
 from nlme.jet import NlmeArena
+from nlme.layout import NLME_LAPLACE_PASSES, SP_K, SP_NSIG
+from nlme.hd import HW
+from nlme.laplace_hd import CW, lap_np2, lap_np3
+from nlme.laplace_hd_columns import lap_device_evaluate, lap_ws_words
 from nlme.pk import NlmeArenaLayout
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
@@ -230,6 +234,15 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     var arena_cap: Int
     var h_phi: List[Float32]
     var laplace: Bool            # lane nlme-2: the Laplace kernel, read once at construction
+    # lane laplace-scratch-1 (the arm NLME_LAPLACE_PASSES; one word each and zero counts without it or off
+    # Laplace): the pass results, the carry words, the pass kernels' workspace (NVIDIA and AMD) and the fit's pass
+    # counts (nlme/laplace_hd.mojo), allocated once per fit
+    var d_lap_r2: DeviceBuffer[DType.float32]
+    var d_lap_r3: DeviceBuffer[DType.float32]
+    var d_lap_carry: DeviceBuffer[DType.float32]
+    var d_lap_ws: DeviceBuffer[DType.float32]
+    var lap_np2: Int
+    var lap_np3: Int
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int) raises:
         var ctx = process_ctx[_NLME_CTX_SLOT]()
@@ -241,6 +254,14 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         var n_sub = rec.n_sub
         var n_rec = rec.n_rec
         self.laplace = Int(spec[SP_METHOD]) == METHOD_LAPLACE
+        var np2 = 0
+        var np3 = 0
+        comptime if NLME_LAPLACE_PASSES:
+            if Int(spec[SP_METHOD]) == METHOD_LAPLACE:
+                np2 = lap_np2(q)
+                np3 = lap_np3(q, Int(spec[SP_K]), Int(spec[SP_NSIG]))
+        self.lap_np2 = np2
+        self.lap_np3 = np3
         var d_spec = ctx.enqueue_create_buffer[DType.int32](len(spec))
         var d_fs = ctx.enqueue_create_buffer[DType.float32](len(fs))
         var d_rf = ctx.enqueue_create_buffer[DType.float32](n_rec * RF_STRIDE)
@@ -278,6 +299,11 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         var cap = max(1, n_sub)
         self.d_arena = ctx.enqueue_create_buffer[DType.float32](cap * NlmeLocalWords[Self.K].ARENA)
         self.arena_cap = cap
+        self.d_lap_r2 = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * np2 * HW))
+        self.d_lap_r3 = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * np3 * HW))
+        self.d_lap_carry = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * CW) if np2 > 0 else 1)
+        self.d_lap_ws = ctx.enqueue_create_buffer[DType.float32](
+            lap_ws_words(n_sub * max(np2, max(np3, 1))) if np2 > 0 else 1)
         self.h_phi = List[Float32](length=OUT_STRIDE, fill=Float32(0.0))
         self.d_spec = d_spec^
         self.d_fs = d_fs^
@@ -292,6 +318,10 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
 
     def __deinit__(deinit self):
         # the buffers before the context they were created on, then the drain of their frees
+        _ = self.d_lap_ws^
+        _ = self.d_lap_carry^
+        _ = self.d_lap_r3^
+        _ = self.d_lap_r2^
         _ = self.d_arena^
         _ = self.d_cross^
         _ = self.d_red_b^
@@ -346,13 +376,30 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         # (L >= 0) compiles only its own kernel
         if self.laplace:
             comptime if Self.L != NLME_OBJ_PLAIN:
-                self.ctx.enqueue_function[nlme_objective_laplace_kernel[Self.K]](
-                self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
-                self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
-                self.d_scratch.unsafe_ptr(), ein, eout, self.d_out.unsafe_ptr(), Int32(self.n_sub),
-                Int32(1) if want_grad else Int32(0), self.d_arena.unsafe_ptr(), Int32(self.arena_cap),
-                grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
-                )
+                comptime if NLME_LAPLACE_PASSES:
+                    # the arm: directional passes, five small kernels (the third-order jet kernel is not instantiated)
+                    var sp: NI = self.d_spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                    var fsp: NF = self.d_fs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                    var php: NF = self.d_phi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                    var rfp: NF = self.d_rf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                    var rip: NI = self.d_ri.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                    var offp: NI = self.d_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                    var covp: NF = self.d_cov.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                    var r2p: NF = self.d_lap_r2.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                    var r3p: NF = self.d_lap_r3.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                    var cwp: NF = self.d_lap_carry.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                    var wsp: NF = self.d_lap_ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                    var outp: NF = self.d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                    lap_device_evaluate(self.ctx, sp, fsp, php, rfp, rip, offp, covp, self.ncov, ein, eout, r2p, r3p,
+                                        cwp, wsp, outp, self.n_sub, self.lap_np2, self.lap_np3, want_grad)
+                else:
+                    self.ctx.enqueue_function[nlme_objective_laplace_kernel[Self.K]](
+                    self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
+                    self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
+                    self.d_scratch.unsafe_ptr(), ein, eout, self.d_out.unsafe_ptr(), Int32(self.n_sub),
+                    Int32(1) if want_grad else Int32(0), self.d_arena.unsafe_ptr(), Int32(self.arena_cap),
+                    grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+                    )
             else:
                 raise Error("RuntimeError: nlme: a Laplace evaluation reached the FO/FOCE/FOCEI unit")
         else:

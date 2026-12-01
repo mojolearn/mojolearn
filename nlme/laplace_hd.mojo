@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""LAPLACE BY DIRECTIONAL PASSES (lane laplace-scratch-1, experimental). The same objective as
+"""LAPLACE BY DIRECTIONAL PASSES (lane laplace-scratch-1; the arm -D MOJOLEARN_NLME_FAST_LAPLACE_PASSES). The same objective as
 nlme/subject.mojo `nlme_subject_objective[LAPLACE=True]`:
 
     OFV_i = l(eta-hat) + log|OMEGA| + log|H/2|,   H = the exact Hessian of l in eta at eta-hat,
 
 and its exact outer gradient, computed with NO jet over the structural parameters. Every derivative is a directional
-derivative carried by an eight-word number (experiments/laplace_scratch/hd.mojo), and the work is five small
+derivative carried by an eight-word number (nlme/hd.mojo), and the work is five small
 stages with their state in buffers:
 
   1 SEARCH (one thread per subject, gradient algebra): eta-hat by the family's inner search (Newton steps on the
@@ -24,7 +24,7 @@ stages with their state in buffers:
 
 No pass depends on the number of structural parameters except through its COUNT of passes (q (q + 1) / 2 and
 q (k + nsig), run-time numbers), so one kernel per stage serves every width. Each body below is written once and
-run by the device kernels and by the host (experiments/laplace_scratch/main.mojo).
+run by the device kernels and by the host (nlme/laplace_hd_columns.mojo).
 """
 from nlme.arith import ml, ad, sb, dv, ex, is_finite32, nan32, CSum, cadd, lg
 from nlme.jet import NlmeArena
@@ -37,23 +37,32 @@ from nlme.small_linalg import (
 )
 from nlme.spec import Spec, SubjectParams, subject_params, spec_read, NF, NI
 from nlme.subject import Inner, resid_var, _vf, _is_obs, _omega_grads
-from experiments.laplace_scratch.hd import HD, HW, HPtr, hconst, hload, hstore, hadd, hsub, hscale, haddc, hmul, hexp, hrecip, hlog
-from experiments.laplace_scratch.pkh import HdDose, HdLayout, HKMAX
+from nlme.hd import HD, HW, HPtr, hconst, hload, hstore, hadd, hsub, hscale, haddc, hmul, hexp, hrecip, hlog
+from nlme.pk_hd import HdDose, HdLayout
 
 #: every body reads the spec at the widest width (the spec words are the same at every width)
 comptime KS = MKX
-#: pair passes per subject at most: MQ (MQ + 1) / 2
-comptime NP2 = (MQ * (MQ + 1)) // 2
-#: third directions per column of W at most: the structural parameters and two residual sds
-comptime NU = HKMAX + 2
-#: trace passes per subject at most
-comptime NP3 = MQ * NU
+# THE PASS COUNTS are the fit's own (read from the spec, the same for every subject): q (q + 1) / 2 pair passes and
+# q (k + nsig) trace passes a subject, so the launches, the result words and the device workspace are sized by the
+# model in front of them, not by the widest one.
 #: carry words per subject: H/2 (25), dl/deta (5), ok (1), spare
 comptime CW = 32
 comptime C_LE = MQ * MQ
 comptime C_OK = MQ * MQ + MQ
 #: columns of the chain tables: the outer prediction parameters then the etas
 comptime ZWX = KS + MC + MQ
+
+
+@always_inline
+def lap_np2(q: Int) -> Int:
+    """Pair passes a subject: the eta pairs a <= b."""
+    return (q * (q + 1)) // 2
+
+
+@always_inline
+def lap_np3(q: Int, k: Int, nsig: Int) -> Int:
+    """Trace passes a subject: a column of W times a third direction (a structural parameter or a log sd)."""
+    return q * (k + nsig)
 
 
 @always_inline
@@ -280,23 +289,24 @@ def lap_stage_search(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, 
 
 
 @always_inline
-def lap_stage_pair(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta: NF, r2: NF, t: Int,
-                   p: Int, ar: NlmeArena):
-    """Pair pass p of subject t (pairs a <= b in row order) into r2[(t NP2 + p) 8 ..]."""
+def lap_stage_pair(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta: NF, r2: NF, g: Int,
+                   ar: NlmeArena):
+    """Unit g = t np2 + p: pair pass p of subject t (pairs a <= b in row order) into r2[8 g ..]."""
     var s = lap_spec(sp, fs)
+    var np2 = lap_np2(s.q)
+    if np2 == 0:
+        return
+    var t = g // np2
+    var p = g % np2
     var a = 0
     var b = 0
     var idx = 0
-    var found = False
     for i in range(s.q):
         for j in range(i, s.q):
             if idx == p:
                 a = i
                 b = j
-                found = True
             idx += 1
-    if not found:
-        return
     var par = subject_params(s, phi, cov + t * ncov)
     var res = hconst[2](nan32())
     if par.ok:
@@ -305,7 +315,7 @@ def lap_stage_pair(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, nc
         d1[a] = Float32(1.0)
         d2[b] = Float32(1.0)
         res = lap_pass[2](s, par, _eta_at(eta, t, s.q), d1, d2, -1, rf, ri, Int(off[t]), Int(off[t + 1]), ar)
-    hstore(res, r2 + (t * NP2 + p) * HW)
+    hstore(res, r2 + g * HW)
 
 
 @always_inline
@@ -319,7 +329,7 @@ def lap_stage_mid(sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, r2: NF
         y[p] = Float32(0.0)
     for p in range(CW):
         cw[p] = Float32(0.0)
-    var base = r2 + t * NP2 * HW
+    var base = r2 + t * lap_np2(s.q) * HW
     if not par.ok or not is_finite32(base[0]):
         y[0] = nan32()
         return
@@ -361,13 +371,19 @@ def _carry_chol(cw: NF, q: Int) -> Mat5:
 
 @always_inline
 def lap_stage_trace(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta: NF, carry: NF,
-                    r3: NF, t: Int, p: Int, ar: NlmeArena):
-    """Trace pass p = c NU + u of subject t: directions (w_c, w_c, u), w_c row c of L^-1, into r3."""
+                    r3: NF, g: Int, ar: NlmeArena):
+    """Unit g = t np3 + c nu + u: the trace pass of subject t along (w_c, w_c, u), w_c row c of L^-1, into
+    r3[8 g ..]."""
     var s = lap_spec(sp, fs)
-    var c = p // NU
-    var uk = p % NU
+    var nu = s.k + s.nsig
+    var np3 = s.q * nu
+    if np3 == 0:
+        return
+    var t = g // np3
+    var c = (g % np3) // nu
+    var uk = g % nu
     var cw = carry + t * CW
-    if c >= s.q or uk >= s.k + s.nsig or cw[C_OK] == Float32(0.0):
+    if cw[C_OK] == Float32(0.0):
         return
     var par = subject_params(s, phi, cov + t * ncov)
     var linv = lower_inverse(_carry_chol(cw, s.q), s.q)
@@ -375,7 +391,7 @@ def lap_stage_trace(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, n
     for a in range(s.q):
         w[a] = linv[c * MQ + a]
     var res = lap_pass[3](s, par, _eta_at(eta, t, s.q), w, w, uk, rf, ri, Int(off[t]), Int(off[t + 1]), ar)
-    hstore(res, r3 + (t * NP3 + p) * HW)
+    hstore(res, r3 + g * HW)
 
 
 @always_inline
@@ -392,7 +408,8 @@ def lap_stage_final(sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, carr
     var lm = _carry_chol(cw, s.q)
     var linv = lower_inverse(lm, s.q)
     var minv = chol_inverse(lm, s.q)
-    var base = r3 + t * NP3 * HW
+    var nu = s.k + s.nsig
+    var base = r3 + t * s.q * nu * HW
     var nz = s.zf + s.q
     var dz = Array[Float32, ZWX](fill=Float32(0.0))
     var tz = Array[Float32, ZWX](fill=Float32(0.0))
@@ -431,7 +448,7 @@ def lap_stage_final(sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, carr
             dzm = ad(dzm, ml(a0, pkm))
             for c in range(s.q):
                 var we = linv[c * MQ + e] if e >= 0 else Float32(0.0)
-                var r = base + (c * NU + k) * HW
+                var r = base + (c * nu + k) * HW
                 var dw = ml(dwc, we)
                 var x = ad(ml(r[7], pkm), ml(Float32(2.0), ml(r[5], dw)))
                 x = ad(x, ml(a0, ml(dw2, ml(we, we))))
@@ -464,7 +481,7 @@ def lap_stage_final(sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, carr
         var ts = Float32(0.0)
         var isg = Float32(0.0)
         for c in range(s.q):
-            var r = base + (c * NU + uk) * HW
+            var r = base + (c * nu + uk) * HW
             ts = ad(ts, r[7])
             isg = ad(isg, ml(alpha[c], r[5]))
         y[sbase + sg] = sb(ad(base[uk * HW + 4], ml(Float32(0.5), ts)), isg)

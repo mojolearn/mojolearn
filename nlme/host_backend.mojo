@@ -9,8 +9,11 @@ from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from nlme.layout import (
     MK, MQ, nlme_ws_stride, OUT_STRIDE, OUT_LO, DG_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE, NLME_OBJ_BOTH,
-    NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE,
+    NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE, NLME_LAPLACE_PASSES, SP_Q, SP_K, SP_NSIG,
 )
+from nlme.hd import HW
+from nlme.laplace_hd import CW, lap_np2, lap_np3
+from nlme.laplace_hd_columns import lap_host_evaluate
 from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import Spec, spec_read, NF, NI
@@ -98,9 +101,27 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     var dg: List[Float32]
     var st: List[Float32]
     var laplace: Bool            # lane nlme-2: the Laplace objective variant, read once at construction
+    # lane laplace-scratch-1 (the arm NLME_LAPLACE_PASSES; empty and zero without it or off Laplace): the pass
+    # results, the carry words and the fit's pass counts (nlme/laplace_hd.mojo), allocated once per fit
+    var lap_r2: List[Float32]
+    var lap_r3: List[Float32]
+    var lap_carry: List[Float32]
+    var lap_np2: Int
+    var lap_np3: Int
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int):
         self.laplace = Int(spec[SP_METHOD]) == METHOD_LAPLACE
+        var np2 = 0
+        var np3 = 0
+        comptime if NLME_LAPLACE_PASSES:
+            if Int(spec[SP_METHOD]) == METHOD_LAPLACE:
+                np2 = lap_np2(Int(spec[SP_Q]))
+                np3 = lap_np3(Int(spec[SP_Q]), Int(spec[SP_K]), Int(spec[SP_NSIG]))
+        self.lap_np2 = np2
+        self.lap_np3 = np3
+        self.lap_r2 = List[Float32](length=rec.n_sub * np2 * HW, fill=Float32(0.0))
+        self.lap_r3 = List[Float32](length=rec.n_sub * np3 * HW, fill=Float32(0.0))
+        self.lap_carry = List[Float32](length=(rec.n_sub * CW if np2 > 0 else 0), fill=Float32(0.0))
         self.spec = spec^
         self.fs = fs^
         var n_sub = rec.n_sub
@@ -134,7 +155,15 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         # (L >= 0) compiles only its own variant
         if self.laplace:
             comptime if Self.L != NLME_OBJ_PLAIN:
-                self._objective[True](want_grad)
+                comptime if NLME_LAPLACE_PASSES:
+                    # the arm: directional passes (the third-order jet objective is not instantiated)
+                    lap_host_evaluate(_ip(self.spec), _fp(self.fs), _fp(self.phi), _fp(self.rec.rf),
+                                      _ip(self.rec.ri), _ip(self.rec.sub_off), _fp(self.rec.sub_cov), self.rec.ncov,
+                                      self.rec.n_sub, self.lap_np2, self.lap_np3, self._acc(), self._trial(),
+                                      _fp(self.lap_r2), _fp(self.lap_r3), _fp(self.lap_carry), _fp(self.out),
+                                      want_grad)
+                else:
+                    self._objective[True](want_grad)
             else:
                 raise Error("RuntimeError: nlme: a Laplace evaluation reached the FO/FOCE/FOCEI unit")
         else:

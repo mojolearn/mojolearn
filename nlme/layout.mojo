@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Fixed layouts of the nonlinear mixed-effects family (lane nlme-1): the
+"""
+from std.sys.compile import is_defined
+Fixed layouts of the nonlinear mixed-effects family (lane nlme-1): the
 model catalogue's codes, the estimation methods, the typed spec words every
 body reads, the record words, the outer parameter vector and the per-record
 scratch. One file, read by the host column, the device kernels, the door and
@@ -91,6 +93,13 @@ comptime METHOD_SAEM = 4
 comptime NLME_OBJ_BOTH = -1
 comptime NLME_OBJ_PLAIN = 0
 comptime NLME_OBJ_LAPLACE = 1
+
+# EXPERIMENT (lane laplace-scratch-1, 2026-12-01; default off): -D MOJOLEARN_NLME_FAST_LAPLACE_PASSES computes the
+# Laplace objective and its gradient by directional passes of eight-word numbers (nlme/laplace_hd.mojo) in five small
+# kernels that are the same code at every width, in place of the third-order jet kernels. Same objective; bits
+# change on every column together. Standalone evidence (laptop, Apple M4): ~/mojolearn-evidence/briefs-20261130/
+# laplace-scratch-1-RESULT.md. A/B on the L40S owed (docs/apple-fast/EXPERIMENTS.md).
+comptime NLME_LAPLACE_PASSES = is_defined["MOJOLEARN_NLME_FAST_LAPLACE_PASSES"]()
 
 # ---- covariance step forms (NONMEM $COVARIANCE MATRIX=; lane nlme-2)
 comptime COVMAT_SANDWICH = 0   # the default: R^-1 S R^-1

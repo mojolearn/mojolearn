@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The structural model catalogue over directional numbers (lane laplace-scratch-1, experimental): the formulas of
-nlme/pk.mojo (all fourteen codes, the lag time and bioavailability of the extended width) written over `HD[A]`
-(experiments/laplace_scratch/hd.mojo), and its modal state for the one dosing-event engine (pkpd/engine.mojo).
+"""The structural model catalogue over directional numbers (lane laplace-scratch-1): the formulas of nlme/pk.mojo
+(all fourteen codes, the lag time and bioavailability of the extended width) written over `HD[A]` (nlme/hd.mojo),
+and its modal state for the one dosing-event engine (pkpd/engine.mojo).
 
-EXPERIMENT ONLY: this file repeats nlme/pk.mojo's formulas so the standalone kernels can be sized and timed without
-touching the product. The product form makes nlme/pk.mojo generic over its number (one body per operation) and
-deletes this copy.
+A SECOND COPY OF THE CATALOGUE, OWED A MERGE (AGENTS.md "One body per operation"): while the Laplace arm
+-D MOJOLEARN_NLME_FAST_LAPLACE_PASSES is unmeasured this file repeats nlme/pk.mojo's formulas over another number
+(the value words use the same pinned operations in the same order). When the arm is decided, either this file goes
+with it or nlme/pk.mojo becomes generic over its number and the jet copy goes.
 
 A structural parameter is not a unit variable here: its number is read from the pass's SEED words (parameter k at
 seed word 8 k), which carry the value and its derivatives along the pass's directions. Nothing in this file depends
@@ -25,7 +26,7 @@ from pkpd.bodies import FPtr, IPtr, pk_a, pk_m, pk_q, pk_s, pk_fma, pk_sqrt, pk_
 from pkpd.codes import PK_METHOD_MODAL, PK_OK, PK_ROUTE_IV
 from pkpd.engine import PkModalState, PkEng, PkOptions, pk_engine_begin, pk_record_read, pk_record_before, pk_record_after
 from pkpd.linear3_bodies import pk3_overlap
-from experiments.laplace_scratch.hd import (
+from nlme.hd import (
     HD, HW, HPtr, hconst, hload, hstore, hadd, hsub, hscale, hmul, hdiv, hexp, hsqrt, hrecip,
 )
 
