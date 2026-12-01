@@ -450,6 +450,12 @@ def xcnn_pool_init(model: PythonObject, args: PythonObject, context: PythonObjec
     _set(fields, "divisor_override", divisor)
     _set(fields, "input_shape", input_shape)
     _set(fields, "numeric_mode", mode)
+    # A pool has no learned state: its window words are its whole state, so
+    # it is fitted from construction (the `is_fitted` rule,
+    # bindings/mode_metadata_native_door.mojo `_fitted`), as the neural blocks
+    # are. Without the flag `digest_` refused on every pool (lane covn-digest,
+    # 2026-12-01; rows in python/mojolearn/_digest_rows_neural.py).
+    _set(fields, "_mojolearn_fitted", PythonObject(True))
     return PythonObject(None)
 
 
@@ -1011,6 +1017,9 @@ def xcnn_adaptive_init(model: PythonObject, args: PythonObject, context: PythonO
     var output = _pool_pair(args[0], "output_size", False, context)
     _cnn_shape_mode(fields, args[1], args[2], context)
     _set(fields, "output_size", output)
+    # No learned state: fitted from construction, as the plain pools (lane
+    # covn-digest, 2026-12-01; `xcnn_pool_init`).
+    _set(fields, "_mojolearn_fitted", PythonObject(True))
     # A constructor run again on a live layer: its inner pool was built for
     # the device it had; the next forward builds one for the device it has.
     if xcnn_get(fields, XK_POOL_CACHE) is not None:

@@ -39,6 +39,25 @@ PARAMS_BY_NAME = {
     # the dimensions D (hidden), F (intermediate), E (experts), k (top_k) and the top-k renormalization. Not hashed:
     # `_routing` (the last forward's routing), `_wdev` / `_wver` (the device copies and their version word).
     "MoEBlock": ("router", "gate_up_proj", "down_proj", "D", "F", "E", "k", "norm_topk_prob"),
+    # The CNN layers (python/mojolearn/_cnn_layers.py; bindings/xcnn_conv_native_door.mojo, xcnn_bn_native_door.mojo,
+    # xcnn_pool_native_door.mojo). Their learned arrays are public fields (`weight_`, `bias_`, `running_mean_`,
+    # `running_var_`, hashed by rule 3); these are the words the arrays' shapes do not carry. Also entered for a layer
+    # inside a layered model (BasicBlock's `conv1`, CNNClassifier's `layers_`: bindings/fitted_digest_door.mojo).
+    # Not listed: `random_state` (Conv2d, BasicBlock: it only draws the initial weights, which are hashed), BatchNorm's
+    # `momentum` (it steers the running statistics' update, which are hashed), and `numeric_mode` / `device`.
+    "Conv2d": ("in_channels", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias",
+               "padding_mode", "input_shape"),
+    # MaxPool2d, AvgPool2d, MaxPool1d, AvgPool1d (the class name tells max from average and 1-D from 2-D)
+    "_Pool2d": ("kernel_size", "stride", "padding", "dilation", "ceil_mode", "count_include_pad", "divisor_override",
+                "input_shape"),
+    # BatchNorm2d and BatchNorm1d: `training` decides whether the batch's or the running statistics normalize
+    "BatchNorm2d": ("eps", "affine", "track_running_stats", "training", "input_shape"),
+    # the mask is drawn from `random_state` and the call count (`calls_`, its training_digest_ below)
+    "Dropout2d": ("p", "random_state", "training", "input_shape"),
+    # AdaptiveAvgPool2d, AdaptiveMaxPool2d
+    "_AdaptivePool": ("output_size", "input_shape"),
+    # BasicBlock: its sublayers (each entered as a layer: its weights, statistics and words) and its mode
+    "BasicBlock": ("conv1", "bn1", "conv2", "bn2", "downsample", "training", "input_shape"),
 }
 
 #: lane covn-digest (2026-12-01): the public names a layer writes on a call that are not what it answers with.
@@ -46,6 +65,9 @@ PARAMS_BY_NAME = {
 #: `down_proj_grad_`): hashed, `digest_` would move across a backward that changes no weight.
 CALL_RECORDS_BY_NAME = {
     "MoEBlock": ("router_grad_", "gate_up_proj_grad_", "down_proj_grad_"),
+    # Dropout2d's forward counter (bindings/xcnn_pool_native_door.mojo): a counter, so it is in training_digest_
+    # (TRAINING_EXTRA_BY_NAME), never in digest_.
+    "Dropout2d": ("calls_",),
 }
 
 #: (The six recurrent estimators' rows below.) The recurrent estimators' private training state (bindings/xseq_neural_native_door.mojo): the optimizer's three
@@ -66,6 +88,8 @@ TRAINING_EXTRA_BY_NAME = {
     "GRUClassifier": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
     "RNNRegressor": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
     "RNNClassifier": ("_optimizer_state_", "_source_state_", "_stream_monitor_"),
+    # lane covn-digest (2026-12-01): the forward count Dropout2d's next mask continues from
+    "Dropout2d": ("calls_",),
 }
 
 _digest_fields.rows(EXTRA_BY_NAME=EXTRA_BY_NAME, PARAMS_BY_NAME=PARAMS_BY_NAME,
