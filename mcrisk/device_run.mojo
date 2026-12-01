@@ -10,7 +10,7 @@ Module state: the DeviceContext slot (`MCRISK_CONTEXT`, one per tier), nothing e
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from mcrisk.arith import FPtr, IPtr, UPtr
+from mcrisk.arith import FPtr, IPtr, UPtr, LPtr
 from mcrisk.dispatch import mc_word, mc_real, mc_f32, mc_fptr, mc_iptr
 from mcrisk.reduce import (
     tree_rows_next, tree_scratch_words, tree_region_b, select_chunks, MC_SELECT_BINS,
@@ -19,9 +19,13 @@ from mcrisk.kernels import (
     mc_bs_kernel, mc_iv_kernel, mc_tree_kernel, mc_select_init_kernel, mc_select_hist_kernel,
     mc_select_merge_kernel, mc_select_pick_kernel, mc_select_tail_kernel, mc_copy_kernel, mc_sde_kernel,
     mc_price_kernel, mc_lsm_path_kernel, mc_lsm_basis_kernel, mc_lsm_solve_kernel, mc_lsm_decide_kernel,
-    mc_lsm_final_kernel, mc_risk_finish_kernel, mc_scenario_kernel, mc_stress_kernel,
+    mc_lsm_final_kernel, mc_risk_finish_kernel, mc_scenario_kernel, mc_stress_kernel, mc_cop_rvs_kernel,
+    mc_cop_density_kernel, mc_kt_count_kernel, mc_kt_chunk_kernel, mc_kt_total_kernel,
 )
 from mcrisk.risk import mcvar_prepare
+from mcrisk.copula import (
+    COP_FIT, COP_RVS, COP_T, KT_WORDS, kt_chunks, cop_param_words, copula_prepare, copula_fit_finish,
+)
 from mcrisk.dispatch import mc_seed
 from mcrisk.paths import sde_dims
 from mcrisk.pricing import lsm_disc_table, LSM_COLS, LSM_BETA_WORDS
@@ -386,3 +390,77 @@ def mcrisk_stress_device(aa: Int, pp: Int) raises:
     _ = d_pos^
     _ = d_sh^
     _ = d_dst^
+
+
+# ---------------------------------------------------------------- copulas
+@always_inline
+def _lp(address: Int) -> LPtr:
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address).unsafe_origin_cast[MutAnyOrigin]()
+
+
+@always_inline
+def _dp(address: Int) -> MutPointer[Float64, MutAnyOrigin]:
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address).unsafe_origin_cast[MutAnyOrigin]()
+
+
+def mcrisk_copula_device(aa: Int, pp: Int) raises -> Int:
+    """MC_COPULA on the device. Answers 0, or 1 when the correlation matrix is not positive definite."""
+    var family = mc_word(pp, 0)
+    var task = mc_word(pp, 1)
+    var n = mc_word(pp, 2)
+    var d = mc_word(pp, 3)
+    var seed = mc_seed(pp, 4)
+    var raw = mc_fptr(mc_word(aa, 0))
+    var ctx = mcrisk_ctx()
+    if task == COP_FIT:
+        var pairs = d * (d - 1) // 2
+        var d_x = mc_up_f(ctx, mc_word(aa, 1), n * d)
+        var units = pairs * n
+        var d_cnt = ctx.enqueue_create_buffer[DType.int32](units * KT_WORDS)
+        ctx.enqueue_function[mc_kt_count_kernel](d_x.unsafe_ptr(), Int32(n), Int32(d), d_cnt.unsafe_ptr(),
+                                                 Int32(units), grid_dim=mc_grid(units), block_dim=MC_TPB)
+        var cu = pairs * KT_WORDS * kt_chunks(n)
+        var d_part = ctx.enqueue_create_buffer[DType.int64](cu)
+        ctx.enqueue_function[mc_kt_chunk_kernel](d_cnt.unsafe_ptr(), Int32(n), d_part.unsafe_ptr(), Int32(cu),
+                                                 grid_dim=mc_grid(cu), block_dim=MC_TPB)
+        var tu = pairs * KT_WORDS
+        var d_tot = ctx.enqueue_create_buffer[DType.int64](tu)
+        ctx.enqueue_function[mc_kt_total_kernel](d_part.unsafe_ptr(), Int32(n), d_tot.unsafe_ptr(), Int32(tu),
+                                                 grid_dim=mc_grid(tu), block_dim=MC_TPB)
+        var totals = List[Int64](length=tu, fill=Int64(0))
+        ctx.enqueue_copy(dst_ptr=_lp(Int(totals.unsafe_ptr())), src_buf=d_tot)
+        ctx.synchronize()
+        _ = d_x^
+        _ = d_cnt^
+        _ = d_part^
+        _ = d_tot^
+        copula_fit_finish(family, d, n, _lp(Int(totals.unsafe_ptr())), _dp(mc_word(aa, 2)))
+        _ = len(totals)
+        return 0
+    var prm = List[Float32](length=cop_param_words(family, d), fill=Float32(0))
+    var df = raw[d * d] if family == COP_T else Float32(0)
+    if copula_prepare(family, d, raw, raw[0], df, prm) != 0:
+        return 1
+    var d_prm = mc_up_f(ctx, Int(prm.unsafe_ptr()), len(prm))
+    if task == COP_RVS:
+        var d_dst = ctx.enqueue_create_buffer[DType.float32](n * d)
+        ctx.enqueue_function[mc_cop_rvs_kernel](Int32(family), Int32(d), d_prm.unsafe_ptr(), seed.lo, seed.hi,
+                                                d_dst.unsafe_ptr(), Int32(n), grid_dim=mc_grid(n), block_dim=MC_TPB)
+        ctx.enqueue_copy(dst_ptr=mc_fptr(mc_word(aa, 2)), src_buf=d_dst)
+        ctx.synchronize()
+        _ = d_dst^
+    else:
+        var d_x = mc_up_f(ctx, mc_word(aa, 1), n * d)
+        var d_work = ctx.enqueue_create_buffer[DType.float32](n * d)
+        var d_dst = ctx.enqueue_create_buffer[DType.float32](n)
+        ctx.enqueue_function[mc_cop_density_kernel](Int32(family), Int32(task), Int32(d), d_prm.unsafe_ptr(),
+                                                    d_x.unsafe_ptr(), d_work.unsafe_ptr(), d_dst.unsafe_ptr(),
+                                                    Int32(n), grid_dim=mc_grid(n), block_dim=MC_TPB)
+        ctx.enqueue_copy(dst_ptr=mc_fptr(mc_word(aa, 2)), src_buf=d_dst)
+        ctx.synchronize()
+        _ = d_x^
+        _ = d_work^
+        _ = d_dst^
+    _ = len(prm)
+    _ = d_prm^
+    return 0

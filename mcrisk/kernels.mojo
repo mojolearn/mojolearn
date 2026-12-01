@@ -5,7 +5,7 @@ unit of mcrisk/units.mojo, mcrisk/reduce.mojo, mcrisk/paths.mojo, mcrisk/risk.mo
 is a thin launch wrapper: the arithmetic is the unit body the host column also runs. No kernel calls another kernel
 (AGENTS.md part 6). Only the GPU binding imports this file."""
 from max.gpu import block_dim, block_idx, thread_idx
-from mcrisk.arith import FPtr, IPtr, UPtr
+from mcrisk.arith import FPtr, IPtr, UPtr, LPtr
 from mcrisk.units import bs_unit, iv_unit
 from mcrisk.reduce import (
     tree_level_unit, select_init_unit, select_hist_unit, select_merge_unit, select_pick_unit, select_tail_unit,
@@ -16,6 +16,7 @@ from mcrisk.pricing import (
     PriceParams, price_unit, lsm_path_unit, lsm_basis_unit, lsm_solve_unit, lsm_decide_unit, lsm_final_unit,
 )
 from mcrisk.risk import risk_finish_unit, scenario_unit, stress_unit
+from mcrisk.copula import copula_rvs_unit, copula_density_unit, kt_count_unit, kt_chunk_unit, kt_total_unit
 
 
 @always_inline
@@ -180,3 +181,35 @@ def mc_stress_kernel(pos: FPtr, shocks: FPtr, m: Int32, dst: FPtr, s: Int32):
     var u = _tid()
     if u < Int(s):
         stress_unit(pos, shocks, Int(m), dst, u)
+
+
+# ---------------------------------------------------------------- copulas (mcrisk/copula.mojo)
+def mc_cop_rvs_kernel(family: Int32, d: Int32, prm: FPtr, seed_lo: UInt32, seed_hi: UInt32, dst: FPtr, n: Int32):
+    var i = _tid()
+    if i < Int(n):
+        copula_rvs_unit(Int(family), Int(d), prm, McSeed(seed_lo, seed_hi), dst, i)
+
+
+def mc_cop_density_kernel(family: Int32, task: Int32, d: Int32, prm: FPtr, data: FPtr, work: FPtr, dst: FPtr,
+                          n: Int32):
+    var i = _tid()
+    if i < Int(n):
+        copula_density_unit(Int(family), Int(task), Int(d), prm, data, work, dst, i)
+
+
+def mc_kt_count_kernel(data: FPtr, n: Int32, d: Int32, counts: IPtr, units: Int32):
+    var u = _tid()
+    if u < Int(units):
+        kt_count_unit(data, Int(n), Int(d), counts, u)
+
+
+def mc_kt_chunk_kernel(counts: IPtr, n: Int32, partial: LPtr, units: Int32):
+    var u = _tid()
+    if u < Int(units):
+        kt_chunk_unit(counts, Int(n), partial, u)
+
+
+def mc_kt_total_kernel(partial: LPtr, n: Int32, total: LPtr, units: Int32):
+    var u = _tid()
+    if u < Int(units):
+        kt_total_unit(partial, Int(n), total, u)

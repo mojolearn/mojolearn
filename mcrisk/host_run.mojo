@@ -17,6 +17,10 @@ from mcrisk.reduce import (
     select_hist_unit, select_merge_unit, select_pick_unit, select_tail_unit, MC_SELECT_BINS,
 )
 from mcrisk.risk import risk_finish_unit, mcvar_prepare, scenario_unit, stress_unit
+from mcrisk.copula import (
+    COP_FIT, COP_RVS, COP_T, KT_WORDS, kt_chunks, kt_count_unit, kt_chunk_unit, kt_total_unit, cop_param_words,
+    copula_prepare, copula_fit_finish, copula_rvs_unit, copula_density_unit,
+)
 from mcrisk.dispatch import mc_seed
 from mcrisk.paths import sde_path_unit
 from mcrisk.pricing import (
@@ -385,3 +389,82 @@ def mcrisk_stress_host(aa: Int, pp: Int) raises:
 
     host_parallelize(task, tasks)
     mc_sabotage(dst, 0)
+
+
+# ---------------------------------------------------------------- copulas
+def mcrisk_copula_host(aa: Int, pp: Int) raises -> Int:
+    """MC_COPULA on the host column (mcrisk/device_run.mojo `mcrisk_copula_device`, step for step)."""
+    var family = mc_word(pp, 0)
+    var task = mc_word(pp, 1)
+    var n = mc_word(pp, 2)
+    var d = mc_word(pp, 3)
+    var seed = mc_seed(pp, 4)
+    var raw = mc_fptr(mc_word(aa, 0))
+    if task == COP_FIT:
+        var pairs = d * (d - 1) // 2
+        var x = mc_fptr(mc_word(aa, 1))
+        var units = pairs * n
+        var cnt_list = List[Int32](length=units * KT_WORDS, fill=Int32(0))
+        var cnt = cnt_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var tasks = mc_tasks(units)
+        var chunk = (units + tasks - 1) // tasks
+
+        def counts(t: Int) {imm}:
+            for u in range(t * chunk, min((t + 1) * chunk, units)):  # the task's (pair, row) units
+                kt_count_unit(x, n, d, cnt, u)
+
+        host_parallelize(counts, tasks)
+        var cu = pairs * KT_WORDS * kt_chunks(n)
+        var part_list = List[Int64](length=cu, fill=Int64(0))
+        var part = part_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var ct = mc_tasks(cu)
+        var cc = (cu + ct - 1) // ct
+
+        def chunks(t: Int) {imm}:
+            for u in range(t * cc, min((t + 1) * cc, cu)):  # the task's (pair, word, chunk) units
+                kt_chunk_unit(cnt, n, part, u)
+
+        host_parallelize(chunks, ct)
+        var tu = pairs * KT_WORDS
+        var tot_list = List[Int64](length=tu, fill=Int64(0))
+        var tot = tot_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        for u in range(tu):  # small-loop(pairs x 4 totals, each over its chunks)
+            kt_total_unit(part, n, tot, u)
+        var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=mc_word(aa, 2)).unsafe_origin_cast[
+            MutAnyOrigin]()
+        copula_fit_finish(family, d, n, tot, dst)
+        comptime if MCRISK_HOST_SABOTAGE:
+            dst[0] = bitcast[DType.float64](bitcast[DType.uint64](dst[0]) ^ UInt64(1))
+        _ = cnt_list^
+        _ = part_list^
+        _ = tot_list^
+        return 0
+    var prm_list = List[Float32](length=cop_param_words(family, d), fill=Float32(0))
+    var df = raw[d * d] if family == COP_T else Float32(0)
+    if copula_prepare(family, d, raw, raw[0], df, prm_list) != 0:
+        return 1
+    var prm = prm_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var dst = mc_fptr(mc_word(aa, 2))
+    var tasks = mc_tasks(n)
+    var chunk = (n + tasks - 1) // tasks
+    if task == COP_RVS:
+
+        def samples(t: Int) {imm}:
+            for i in range(t * chunk, min((t + 1) * chunk, n)):  # the task's samples
+                copula_rvs_unit(family, d, prm, seed, dst, i)
+
+        host_parallelize(samples, tasks)
+    else:
+        var x = mc_fptr(mc_word(aa, 1))
+        var work_list = List[Float32](length=n * d, fill=Float32(0))
+        var work = work_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+        def rows(t: Int) {imm}:
+            for i in range(t * chunk, min((t + 1) * chunk, n)):  # the task's observations
+                copula_density_unit(family, task, d, prm, x, work, dst, i)
+
+        host_parallelize(rows, tasks)
+        _ = work_list^
+    _ = prm_list^
+    mc_sabotage(dst, 0)
+    return 0

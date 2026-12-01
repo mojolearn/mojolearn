@@ -656,6 +656,163 @@ def _mc_stress(args: PythonObject, context: PythonObject) raises -> PythonObject
     return dst.keep
 
 
+# ---------------------------------------------------------------- copulas
+def _cop_name(family: Int) -> String:
+    if family == 0:
+        return String("GaussianCopula")
+    if family == 1:
+        return String("StudentTCopula")
+    if family == 2:
+        return String("ClaytonCopula")
+    if family == 3:
+        return String("GumbelCopula")
+    return String("FrankCopula")
+
+
+def _mc_copula(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """args: family (mcrisk/copula.mojo COP_*), task (COP_RVS, COP_LOGPDF, COP_PDF, COP_CDF, COP_FIT), k_dim, corr,
+    theta, df, data, nobs, random_state, numeric_mode, device, override (statsmodels' `args`: () or (corr[, df]) for
+    an elliptical family, (theta,) for an Archimedean one)."""
+    # UNPACK
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var corr_in = args[3]
+    var theta_in = args[4]
+    var df_in = args[5]
+    var override = args[11]
+    if override is not None:
+        var count = len(override)
+        if count > 0:
+            if _int(args[0], b) <= 1:
+                corr_in = override[0]
+                if count > 1:
+                    df_in = override[1]
+            else:
+                theta_in = override[0]
+    var family = _int(args[0], b)
+    var task = _int(args[1], b)
+    if family < 0 or family > 4 or task < 0 or task > 4:
+        raise Error("RuntimeError: unknown copula family or task")
+    var elliptical = family <= 1
+    var names: List[String] = ["rvs", "logpdf", "pdf", "cdf", "fit_corr_param"]
+    var where = _cop_name(family) + "." + names[task]
+    var d = _int(args[2], b)
+    if d < 2:
+        raise Error("ValueError: " + where + ": k_dim must be at least 2")
+    if task == 3 and elliptical:
+        raise Error("ValueError: " + where + ": the distribution function is available for the Archimedean copulas")
+    if (family == 3 or family == 4) and d != 2 and task != 0:
+        raise Error("ValueError: " + where + ": the Gumbel and Frank density, distribution function and fit are "
+                    + "bivariate (k_dim=2)")
+    if not elliptical and task == 4 and d != 2:
+        raise Error("ValueError: " + where + ": an Archimedean fit is bivariate (k_dim=2)")
+    # the raw parameter words (mcrisk/api.mojo MC_COPULA): corr (d x d) [, df] or theta
+    var raw = List[Float32]()
+    if task != 4:
+        if elliptical:
+            var corr = corr_in
+            if corr is None:
+                for i in range(d * d):  # small-loop(the identity: d x d words)
+                    raw.append(Float32(1) if i % (d + 1) == 0 else Float32(0))
+            elif py_type(corr) is b.float or py_type(corr) is b.int:
+                if d != 2:
+                    raise Error("ValueError: " + where + ": a scalar corr needs k_dim=2")
+                var r = _float(corr, b)
+                if not (r > -1.0 and r < 1.0):
+                    raise Error("ValueError: " + where + ": corr must be in (-1, 1)")
+                raw.append(Float32(1))
+                raw.append(Float32(r))
+                raw.append(Float32(r))
+                raw.append(Float32(1))
+            else:
+                var cm = _f32(corr, "corr", context)
+                if len(cm.shape) != 2 or cm.shape[0] != d or cm.shape[1] != d:
+                    raise Error("ValueError: " + where + ": corr must be (k_dim, k_dim)")
+                _all_finite(cm, d * d, "corr", where)
+                for i in range(d * d):  # small-loop(the correlation words: UNPACK of d x d)
+                    raw.append(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=cm.addr)[i])
+                _ = cm^
+            if family == 1:
+                if df_in is None:
+                    raise Error("ValueError: " + where + ": df is required")
+                var df = _float(df_in, b)
+                _finite_pos(df, "df", where, False)
+                raw.append(Float32(df))
+        else:
+            if theta_in is None:
+                raise Error("ValueError: " + where + ": theta is required")
+            var theta = _float(theta_in, b)
+            _finite(theta, "theta", where)
+            if family == 3 and not (theta >= 1.0):
+                raise Error("ValueError: " + where + ": theta must be at least 1")
+            if family != 3 and not (theta > 0.0):
+                raise Error("ValueError: " + where + ": theta must be positive")
+            raw.append(Float32(theta))
+    else:
+        raw.append(Float32(0))
+    var n = 0
+    var data_addr = 0
+    var single = False
+    var data = AdmittedBuf(PythonObject(None), 0, List[Int]())
+    if task == 0:
+        n = _int(args[7], b)
+        if n < 1 or n > 0xFFFFFFFF:
+            raise Error("ValueError: " + where + ": nobs must be between 1 and 2**32 - 1")
+    else:
+        data = _f32(args[6], "u" if task != 4 else "data", context)
+        if len(data.shape) == 1 and data.shape[0] == d and task != 4:
+            n = 1
+            single = True
+        elif len(data.shape) == 2 and data.shape[1] == d:
+            n = data.shape[0]
+        else:
+            raise Error("ValueError: " + where + ": the observations must be (n, k_dim)")
+        if task == 4 and n < 2:
+            raise Error("ValueError: " + where + ": the fit needs at least 2 observations")
+        data_addr = data.addr
+    var seed = _seed(args[8], where, b)
+    var out_shape = List[Int]()
+    var dtype = String("<f4")
+    if task == 0:
+        out_shape.append(n)
+        out_shape.append(d)
+    elif task == 4:
+        dtype = String("<f8")
+        if elliptical:
+            out_shape.append(d)
+            out_shape.append(d)
+        else:
+            out_shape.append(1)
+    else:
+        out_shape.append(n)
+    var dst = admitted_zeros(out_shape, dtype, context)
+    var connection = _connection(args[9], args[10], where, context, b)
+    # RUN
+    var status = List[Int32](length=1, fill=Int32(0))
+    var a: Array[Int, 4] = [Int(raw.unsafe_ptr()), data_addr, dst.addr, Int(status.unsafe_ptr())]
+    var p: Array[Int, 7] = [family, task, n, d, seed & 0xFFFFFFFF, (seed >> 32) & 0xFFFFFFFF, len(raw)]
+    var failed = -1
+    with GILReleased(Python()):
+        failed = connection.driver.copula(a, p)
+    _ = data^
+    _ = raw^
+    _ = status^
+    # PACK
+    mods.released()
+    if failed == 1:
+        raise Error("ValueError: " + where + ": corr is not positive definite")
+    if task == 4:
+        var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst.addr)
+        if not elliptical:
+            return PythonObject(w[0])
+        if d == 2:
+            return PythonObject(w[1])
+        return dst.keep
+    if single:
+        return PythonObject(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst.addr)[0]))
+    return dst.keep
+
+
 def mcrisk_operation(leaf: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """One mcrisk call by its MCRISK_OPN_* word (bindings/mcrisk_opnames.mojo)."""
     classical_connect_numpy(context)
@@ -675,4 +832,6 @@ def mcrisk_operation(leaf: Int, args: PythonObject, context: PythonObject) raise
         return _mc_mcvar(args, context)
     if leaf == MCRISK_OPN_STRESS:
         return _mc_stress(args, context)
-    raise Error("RuntimeError: mcrisk operation " + String(leaf) + " is not built")
+    if leaf == MCRISK_OPN_COPULA:
+        return _mc_copula(args, context)
+    raise Error("RuntimeError: unknown mcrisk operation " + String(leaf))

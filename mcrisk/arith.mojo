@@ -21,6 +21,7 @@ from checks.numerics import (
 comptime FPtr = MutPointer[Float32, MutAnyOrigin]
 comptime IPtr = MutPointer[Int32, MutAnyOrigin]
 comptime UPtr = MutPointer[UInt32, MutAnyOrigin]
+comptime LPtr = MutPointer[Int64, MutAnyOrigin]
 
 #: 1 / sqrt(2 pi), the standard normal density's constant, rounded once to float32 at compile time.
 comptime MC_INV_SQRT_2PI = Float32(0.3989422804014327)

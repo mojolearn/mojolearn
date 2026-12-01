@@ -13,7 +13,7 @@ from mcrisk.api import (
 from mcrisk.dispatch import mcrisk_check, mcrisk_answer
 from mcrisk.host_run import (
     mcrisk_bs_host, mcrisk_iv_host, mcrisk_sde_host, mcrisk_price_host, mcrisk_american_host,
-    mcrisk_var_host, mcrisk_mcvar_host, mcrisk_stress_host,
+    mcrisk_var_host, mcrisk_mcvar_host, mcrisk_stress_host, mcrisk_copula_host,
 )
 
 
@@ -41,6 +41,9 @@ def mcrisk_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             return 0
         elif operation == MC_STRESS:
             mcrisk_stress_host(aa, pp)
+        elif operation == MC_COPULA:
+            mcrisk_answer(result, mcrisk_copula_host(aa, pp))
+            return 0
         else:
             raise Error("mcrisk ABI: operation not built in this binding")
         mcrisk_answer(result, -1)

@@ -12,7 +12,7 @@ from mcrisk.api import (
 from mcrisk.dispatch import mcrisk_check, mcrisk_answer
 from mcrisk.device_run import (
     mcrisk_bs_device, mcrisk_iv_device, mcrisk_sde_device, mcrisk_price_device, mcrisk_american_device,
-    mcrisk_var_device, mcrisk_mcvar_device, mcrisk_stress_device,
+    mcrisk_var_device, mcrisk_mcvar_device, mcrisk_stress_device, mcrisk_copula_device,
 )
 
 
@@ -40,6 +40,9 @@ def mcrisk_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             return 0
         elif operation == MC_STRESS:
             mcrisk_stress_device(aa, pp)
+        elif operation == MC_COPULA:
+            mcrisk_answer(result, mcrisk_copula_device(aa, pp))
+            return 0
         else:
             raise Error("mcrisk ABI: operation not built in this binding")
         mcrisk_answer(result, -1)

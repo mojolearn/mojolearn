@@ -152,3 +152,30 @@ def _(ml, X, yc, yr, Xh=None):
                                        return_pnl=True)),
         t=parts(m.monte_carlo_var(p(w), p(mu), p(cov), 0.99, n_scenarios=4096, distribution="t", df=4.0,
                                   random_state=402, return_pnl=True))), form="scalar")
+
+
+@lane("fn-mcrisk-copula")
+def _(ml, X, yc, yr, Xh=None):
+    """mcrisk.GaussianCopula, StudentTCopula (3-D), ClaytonCopula (3-D), GumbelCopula and FrankCopula: rvs (256
+    samples: the Cholesky product, the chi-square, gamma, positive stable and logarithmic mixing draws), logpdf / pdf
+    at 64 points (the t quantile's pinned bracket and bisection), cdf of the Archimedean three, and fit_corr_param on
+    256 rows (Kendall's tau-b counts, the elliptical sine and the Frank root)."""
+    m = ml.mcrisk
+    u2 = np.ascontiguousarray(_hw((64, 2), "fn-mcrisk-copula:u2", 0.02, 0.98))
+    u3 = np.ascontiguousarray(_hw((64, 3), "fn-mcrisk-copula:u3", 0.02, 0.98))
+    corr3 = np.array([[1.0, 0.5, 0.2], [0.5, 1.0, 0.3], [0.2, 0.3, 1.0]], dtype=np.float32)
+    g = m.GaussianCopula(corr=0.6)
+    t = m.StudentTCopula(corr=corr3, df=5.0, k_dim=3)
+    c = m.ClaytonCopula(theta=2.0, k_dim=3)
+    c2 = m.ClaytonCopula(theta=2.0)
+    gu = m.GumbelCopula(theta=1.8)
+    fr = m.FrankCopula(theta=4.0)
+    return _functions_resident(ml, "mcrisk.GaussianCopula", lambda p: dict(
+        gauss=_functions_d(g.rvs(256, random_state=501), g.logpdf(p(u2)), g.fit_corr_param(g.rvs(256, random_state=502))),
+        t=_functions_d(t.rvs(256, random_state=503), t.logpdf(p(u3)), t.fit_corr_param(t.rvs(256, random_state=504))),
+        clayton=_functions_d(c.rvs(256, random_state=505), c.pdf(p(u3)), c.cdf(p(u3)),
+                             c2.fit_corr_param(c2.rvs(256, random_state=506))),
+        gumbel=_functions_d(gu.rvs(256, random_state=507), gu.logpdf(p(u2)), gu.cdf(p(u2)),
+                            gu.fit_corr_param(gu.rvs(256, random_state=508))),
+        frank=_functions_d(fr.rvs(256, random_state=509), fr.logpdf(p(u2)), fr.cdf(p(u2)),
+                           fr.fit_corr_param(fr.rvs(256, random_state=510)))), form="scalar")

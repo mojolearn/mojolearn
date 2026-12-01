@@ -26,6 +26,11 @@ Brownian motion (the American option by least-squares Monte Carlo).
 a P&L sample (historical simulation), :func:`monte_carlo_var` simulates the P&L of a
 linear portfolio first, and :func:`stress_test` applies stress scenarios to positions.
 
+:class:`GaussianCopula`, :class:`StudentTCopula`, :class:`ClaytonCopula`,
+:class:`GumbelCopula` and :class:`FrankCopula` follow
+``statsmodels.distributions.copula``: ``rvs``, ``pdf``, ``logpdf``, ``cdf`` (Archimedean)
+and ``fit_corr_param`` (the parameter from Kendall's tau).
+
 Random numbers come from counter-based streams: a draw is a function of
 ``random_state``, the path and the step only, so the same ``random_state`` gives the
 same paths and prices on every run and every device. Computation is float32. In
@@ -49,6 +54,13 @@ _OP_AMERICAN = 4
 _OP_VAR = 5
 _OP_MCVAR = 6
 _OP_STRESS = 7
+_OP_COPULA = 8
+# The copula families and tasks (mcrisk/copula.mojo COP_*).
+_COP_RVS = 0
+_COP_LOGPDF = 1
+_COP_PDF = 2
+_COP_CDF = 3
+_COP_FIT = 4
 # The SDE models (mcrisk/paths.mojo SDE_*) and the Monte Carlo price kinds (mcrisk/pricing.mojo PR_*).
 _GBM = 0
 _OU = 1
@@ -815,6 +827,255 @@ def stress_test(positions, scenarios, *, numeric_mode=None, device=None):
     return _NATIVE(None, _OP_STRESS, (positions, scenarios, numeric_mode, device), _NATIVE_CONTEXT)
 
 
+
+class _Copula:
+    # glue: the parameters as given; every method is one native call, the door admits and prepares them
+    _FAMILY = -1
+
+    def __init__(self, k_dim=2, *, numeric_mode=None, device=None):
+        self.k_dim = k_dim
+        self.corr = None
+        self.theta = None
+        self.df = None
+        self.numeric_mode = numeric_mode
+        self.device = device
+
+    def _call(self, task, data=None, nobs=None, random_state=None, args=()):
+        return _NATIVE(None, _OP_COPULA, (self._FAMILY, task, self.k_dim, self.corr, self.theta, self.df, data, nobs,
+                                          random_state, self.numeric_mode, self.device, args), _NATIVE_CONTEXT)
+
+    def rvs(self, nobs=1, args=(), random_state=None):
+        """Draw samples of the copula.
+
+        Parameters
+        ----------
+        nobs : int, default 1
+            The number of samples.
+        args : tuple, default ()
+            Parameters to use in place of the copula's own (as in statsmodels).
+        random_state : int or None, default None
+            The seed of the counter-based streams; None uses 0.
+
+        Returns
+        -------
+        Array of shape (nobs, k_dim), float32
+            Uniform margins with the copula's dependence.
+        """
+        return self._call(_COP_RVS, nobs=nobs, random_state=random_state, args=args)
+
+    def logpdf(self, u, args=()):
+        """The log density of the copula.
+
+        Parameters
+        ----------
+        u : array-like of shape (n, k_dim) or (k_dim,)
+            Points in the open unit cube.
+        args : tuple, default ()
+            Parameters to use in place of the copula's own.
+
+        Returns
+        -------
+        float or Array of shape (n,), float32
+            The log density at each point (NaN outside the open unit cube).
+        """
+        return self._call(_COP_LOGPDF, data=u, args=args)
+
+    def pdf(self, u, args=()):
+        """The density of the copula.
+
+        Parameters
+        ----------
+        u : array-like of shape (n, k_dim) or (k_dim,)
+            Points in the open unit cube.
+        args : tuple, default ()
+            Parameters to use in place of the copula's own.
+
+        Returns
+        -------
+        float or Array of shape (n,), float32
+            The density at each point.
+        """
+        return self._call(_COP_PDF, data=u, args=args)
+
+    def fit_corr_param(self, data):
+        """The copula parameter estimated from Kendall's tau of the data.
+
+        Kendall's tau-b of each pair of columns is counted exactly; the parameter is its
+        image under the family's tau relation (statsmodels' ``fit_corr_param``).
+
+        Parameters
+        ----------
+        data : array-like of shape (n, k_dim)
+            Observations (any margins: only their ranks matter).
+
+        Returns
+        -------
+        float or Array of shape (k_dim, k_dim), float64
+            The correlation (a matrix for more than two dimensions) of an elliptical
+            copula, or theta of an Archimedean one.
+        """
+        return self._call(_COP_FIT, data=data)
+
+
+class _ArchimedeanCopula(_Copula):
+    def __init__(self, theta=None, k_dim=2, *, numeric_mode=None, device=None):
+        super().__init__(k_dim, numeric_mode=numeric_mode, device=device)
+        self.theta = theta
+
+    def cdf(self, u, args=()):
+        """The distribution function of the copula.
+
+        Parameters
+        ----------
+        u : array-like of shape (n, k_dim) or (k_dim,)
+            Points in the open unit cube.
+        args : tuple, default ()
+            ``(theta,)`` to use in place of the copula's own.
+
+        Returns
+        -------
+        float or Array of shape (n,), float32
+            ``C(u)`` at each point.
+        """
+        return self._call(_COP_CDF, data=u, args=args)
+
+
+class GaussianCopula(_Copula):
+    """The Gaussian copula.
+
+    Follows ``statsmodels.distributions.copula.api.GaussianCopula``.
+
+    Parameters
+    ----------
+    corr : float or array-like of shape (k_dim, k_dim), optional
+        The correlation (a scalar for two dimensions). None is the identity.
+    k_dim : int, default 2
+        The dimension.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Examples
+    --------
+    >>> from mojolearn import mcrisk
+    >>> u = mcrisk.GaussianCopula(corr=0.6).rvs(1000, random_state=1)
+    """
+    _FAMILY = 0
+
+    def __init__(self, corr=None, k_dim=2, *, numeric_mode=None, device=None):
+        super().__init__(k_dim, numeric_mode=numeric_mode, device=device)
+        self.corr = corr
+
+
+class StudentTCopula(_Copula):
+    """The Student t copula.
+
+    Follows ``statsmodels.distributions.copula.api.StudentTCopula``.
+
+    Parameters
+    ----------
+    corr : float or array-like of shape (k_dim, k_dim), optional
+        The correlation (a scalar for two dimensions). None is the identity.
+    df : float
+        The degrees of freedom (positive).
+    k_dim : int, default 2
+        The dimension.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Examples
+    --------
+    >>> from mojolearn import mcrisk
+    >>> mcrisk.StudentTCopula(corr=0.5, df=4.0).logpdf([0.2, 0.3])
+    """
+    _FAMILY = 1
+
+    def __init__(self, corr=None, df=None, k_dim=2, *, numeric_mode=None, device=None):
+        super().__init__(k_dim, numeric_mode=numeric_mode, device=device)
+        self.corr = corr
+        self.df = df
+
+
+class ClaytonCopula(_ArchimedeanCopula):
+    """The Clayton copula, ``C(u) = (sum u_i^-theta - k_dim + 1)^(-1/theta)``.
+
+    Follows ``statsmodels.distributions.copula.api.ClaytonCopula`` for ``theta > 0``.
+    Sampling, the density and the distribution function are available in any dimension.
+
+    Parameters
+    ----------
+    theta : float
+        The dependence parameter (positive).
+    k_dim : int, default 2
+        The dimension.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Examples
+    --------
+    >>> from mojolearn import mcrisk
+    >>> u = mcrisk.ClaytonCopula(theta=2.0, k_dim=3).rvs(500, random_state=2)
+    """
+    _FAMILY = 2
+
+
+class GumbelCopula(_ArchimedeanCopula):
+    """The Gumbel copula, ``C(u) = exp(-(sum (-log u_i)^theta)^(1/theta))``.
+
+    Follows ``statsmodels.distributions.copula.api.GumbelCopula`` (``theta >= 1``).
+    Sampling is available in any dimension; the density, the distribution function and
+    the fit are bivariate.
+
+    Parameters
+    ----------
+    theta : float
+        The dependence parameter (at least 1).
+    k_dim : int, default 2
+        The dimension.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Examples
+    --------
+    >>> from mojolearn import mcrisk
+    >>> mcrisk.GumbelCopula(theta=1.5).cdf([0.4, 0.7])
+    """
+    _FAMILY = 3
+
+
+class FrankCopula(_ArchimedeanCopula):
+    """The Frank copula.
+
+    Follows ``statsmodels.distributions.copula.api.FrankCopula`` for ``theta > 0``.
+    Sampling is available in any dimension; the density, the distribution function and
+    the fit are bivariate.
+
+    Parameters
+    ----------
+    theta : float
+        The dependence parameter (positive).
+    k_dim : int, default 2
+        The dimension.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Examples
+    --------
+    >>> from mojolearn import mcrisk
+    >>> mcrisk.FrankCopula(theta=5.0).pdf([[0.2, 0.25], [0.8, 0.1]])
+    """
+    _FAMILY = 4
+
+
 # The compiled entry of this module's public functions: `x_mcrisk_call` of the family's host binding, connected once
 # at import, with the family owners' shared admission context. Each public function is one native call; the door
 # selects the binding.
@@ -847,4 +1108,5 @@ _connect_owner_context(_NATIVE_CONTEXT)
 
 __all__ = ["black_scholes", "black_scholes_merton", "delta", "gamma", "vega", "theta", "rho", "implied_volatility",
            "simulate_gbm", "simulate_ou", "simulate_heston", "mc_european", "mc_asian", "mc_barrier", "mc_american",
-           "var_es", "value_at_risk", "expected_shortfall", "monte_carlo_var", "stress_test"]
+           "var_es", "value_at_risk", "expected_shortfall", "monte_carlo_var", "stress_test", "GaussianCopula",
+           "StudentTCopula", "ClaytonCopula", "GumbelCopula", "FrankCopula"]
