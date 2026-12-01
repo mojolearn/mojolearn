@@ -7,6 +7,9 @@
 binding `_mojolearn_x_mixedmodels_host`). The operation words below are the MM_OP_* constants of that file. Python
 here retains the entry and the admission context once, at the first import of the module; nothing runs per call.
 An installation without the binary keeps the package importable: the entry then raises the reason when called.
+GPU-gap round (lane cov-nf-b, 2026-12-01): the family also has a device image, `_mojolearn_x_mixedmodels`; it is
+connected here too (`_native_family_bridge.connect_bindings`, as astro's module does), so the GEE door picks the
+image of each call itself (device or host, bindings/mixedmodels_gee_door.mojo) from this context.
 """
 from . import _backend
 
@@ -20,9 +23,10 @@ PREDICT = 4
 def _connect():
     # glue: once, at the first import of the mixed-models module
     from types import BuiltinFunctionType
-    from ._native_classical_bridge import _state_context
+    from . import _native_family_bridge
     from ._native_labels_bridge import label_context
-    context = _state_context()
+    _native_family_bridge.connect_bindings("_mojolearn_x_mixedmodels")  # import-time: the device image beside the host
+    context = _native_family_bridge.shared_context()
     context.update(label_context())
     try:
         module = _backend.load_host_module("_mojolearn_x_mixedmodels_host")  # import-time: the family's host binding

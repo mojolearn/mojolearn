@@ -3,8 +3,9 @@
 """Models for repeated measures and clustered data (lane nf-mixed, 2026-12-01).
 
 Every public method is one native call of the family's entry (`_mixedmodels_door.py`,
-bindings/mixedmodels_family_door.mojo), which reads the inputs, runs mixedmodels/*.mojo on the host cores and
-publishes the results. The classes below only hold what they were given.
+bindings/mixedmodels_family_door.mojo), which reads the inputs, runs mixedmodels/*.mojo and publishes the results.
+GEE runs on the installation's device or, with device="cpu", on the host cores (the one word body
+mixedmodels/gee_words.mojo on both; GPU-gap round, lane cov-nf-b, 2026-12-01). The classes below only hold what they were given.
 """
 from ._mixedmodels_door import CALL as _CALL, CONTEXT as _CONTEXT, GEE_FIT, LMM_FIT, GLMM_FIT, CONF_INT, PREDICT
 from ._mode import CheckMixin as _CheckMixin
@@ -178,8 +179,8 @@ class GEE:
 
     Follows statsmodels' ``GEE`` with design matrices in place of a formula: the coefficients solve the
     estimating equations of the family's mean model with a working correlation inside each group, and their
-    robust (sandwich) covariance stays valid when the working correlation is wrong. Computation is float64 on the
-    CPU, with the same result on every machine.
+    robust (sandwich) covariance stays valid when the working correlation is wrong. Computation is float64, on the
+    GPU or on the CPU. In ``identical`` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
     Parameters
     ----------
@@ -208,8 +209,8 @@ class GEE:
         Must be None (extra dependence data, linear constraints and observation weights are not available).
     update_dep : bool, default True
         Whether the working correlation's parameter is estimated; False keeps it at 0.
-    device : {None, 'cpu'}, default None
-        Where the computation runs: the CPU (``'gpu'`` raises ValueError).
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: the installation's device (None or ``'gpu'``) or the CPU (``'cpu'``).
 
     Examples
     --------

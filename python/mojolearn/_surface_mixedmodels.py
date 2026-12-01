@@ -4,17 +4,17 @@ Owned by the `mixedmodels` expansion lane and merged by host_surface.py at impor
 (`EXPANSION_LANES`). Literal data only: no imports, no calls but dict(...).
 The mixed-models family (release family `mixedmodels`, bindings/release_families.json):
 generalized estimating equations, linear mixed models (ML, REML) and generalized
-linear mixed models (Laplace), one host binding `_mojolearn_x_mixedmodels_host`
-loaded by the glue itself (python/mojolearn/_mixedmodels_door.py). CPU only: no
-GPU binding.
+linear mixed models (Laplace): the GPU binding `_mojolearn_x_mixedmodels`
+(bindings/build_x_mixedmodels.sh; GEE on the device column, GPU-gap round, lane
+cov-nf-b, 2026-12-01) and its CPU column `_mojolearn_x_mixedmodels_host`.
 """
-GPU_BINDINGS = ()
+GPU_BINDINGS = ("_mojolearn_x_mixedmodels",)
 FAMILIES = (
     dict(
         family="x_mixedmodels",
         binding="_mojolearn_x_mixedmodels_host",
-        routes=None,
-        loaded_by="python/mojolearn/_mixedmodels_door.py",
+        routes="_mojolearn_x_mixedmodels",
+        loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
         training_lanes=(
             # lane nf-mixed (2026-12-01); RECORD OWED
@@ -28,7 +28,8 @@ FAMILIES = (
         display="generalized estimating equations and linear / generalized linear mixed models",
         host_modules=(
             "mixedmodels/common.mojo", "mixedmodels/nm.mojo", "mixedmodels/gee.mojo", "mixedmodels/lmm.mojo",
-            "mixedmodels/glmm.mojo", "core/tails64.mojo",
+            "mixedmodels/glmm.mojo", "mixedmodels/gee_words.mojo", "mixedmodels/plan.mojo",
+            "mixedmodels/host/native.mojo", "core/d64_words.mojo", "core/soft_f64.mojo", "core/tails64.mojo",
             "bindings/mixedmodels_family_door.mojo", "bindings/mixedmodels_gee_door.mojo",
             "bindings/mixedmodels_lmm_door.mojo", "bindings/mixedmodels_results_door.mojo",
             "bindings/mixedmodels_unpack.mojo",
@@ -36,7 +37,8 @@ FAMILIES = (
         exports=(
             "x_mixedmodels_call",
             "x_mixedmodels_host_numeric_mode", "x_mixedmodels_host_vendor", "x_mixedmodels_host_column",
-            "x_mixedmodels_host_sabotage",
+            "x_mixedmodels_host_sabotage", "x_mixedmodels_numeric_mode", "x_mixedmodels_vendor",
+            "mixedmodels_native_api_v1",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the mixed-models family (host cores, every installation).",
