@@ -73,6 +73,7 @@ FAMILIES = (
                         # nn-norms end
                         # lane nn-optim begin (2026-11-23): Sequential.compile's rmsprop, adagrad, lamb and schedules
                         "sequence-optim-rmsprop", "sequence-optim-adagrad", "sequence-optim-lamb", "sequence-optim-adafactor",
+                        "sequence-optim-nadam-radam", "sequence-optim-adamax-adadelta",  # lane p090n-optim
                         # lane nn-optim end
                         # nn-conv3d begin
                         "sequence-composed-conv3d", "sequence-composed-pool3d",
@@ -386,6 +387,8 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        "sequence-optim-adagrad": "Sequential adagrad with reduce_on_plateau and cosine",
                        "sequence-optim-adafactor": "Sequential Adafactor matrix and vector updates, groups and checkpoint resume",
                        "sequence-optim-lamb": "Sequential lamb with one_cycle and linear_warmup",
+                       "sequence-optim-nadam-radam": "Sequential nadam with linear, radam with warmup_cosine and max_grad_norm",
+                       "sequence-optim-adamax-adadelta": "Sequential adamax, adadelta with cyclic, gradient accumulation and clipping",
                        # lane nn-optim end
     # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table (RECORD OWED)
     "check-generic-sequence": "estimator.check across devices for every public sequence and neural class",
@@ -555,6 +558,8 @@ PUBLIC_PENDING_LANES = {
     "sequence-optim-adagrad": "no reference",
     "sequence-optim-lamb": "no reference",
     "sequence-optim-adafactor": "no reference",
+    "sequence-optim-nadam-radam": "no reference",  # lane p090n-optim
+    "sequence-optim-adamax-adadelta": "no reference",
     # lane nn-optim end
     # nn-blocks-scatter begin
     "ops-scatter-segment": "no reference",

@@ -51,6 +51,7 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # nn-norms end
                           # lane nn-optim begin: Sequential.compile's optimizers and schedules, small fits
                           'sequence-optim-rmsprop', 'sequence-optim-adagrad', 'sequence-optim-lamb',
+                          'sequence-optim-nadam-radam', 'sequence-optim-adamax-adadelta',  # lane p090n-optim
                           # lane nn-optim end
                           # nn-conv3d begin
                           'sequence-composed-conv3d', 'sequence-composed-pool3d',
