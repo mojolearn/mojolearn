@@ -7,7 +7,7 @@
 # inside the lane bodies, at call time, never at load. Every lane here loads the conformal binding
 # (`_mojolearn_x_conformal_host`); the estimator lanes also load the linear family (the wrapped LinearRegression and
 # LogisticRegression; bindings/lane_tests/conformal.json declares both). Conformal prediction runs on the host cores
-# of every installation in float64: every lane is one-sided, missing its GPU side (`_one_sided`). Fixtures are
+# and the device in float64 from one set of bodies: every lane runs both sides (device=None takes the box's side). Fixtures are
 # light: generated from the hashed stream, rounded in float64 with elementwise IEEE operations only (no sum, no
 # transcendental, no BLAS), so every box gets the same input words.
 
@@ -219,21 +219,8 @@ def _(ml, X, yc, yr, Xh=None):
 
     return _functions_resident(ml, "SplitConformalRegressor", run, form="scalar")
 
-
-_one_sided("fn-conformal-split-regression", missing="gpu",
-           reason="split_conformal_interval runs on the host cores in float64 (a sort of the scores); device='gpu' "
-                  "is refused by name")
-_one_sided("fn-conformal-split-classification", missing="gpu",
-           reason="split_conformal_set runs on the host cores in float64; device='gpu' is refused by name")
-_one_sided("fn-conformal-cross", missing="gpu",
-           reason="conformal_folds and cross_conformal_interval run on the host cores in float64; device='gpu' is "
-                  "refused by name")
-_one_sided("fn-conformal-cqr", missing="gpu",
-           reason="conformalized_quantile_interval runs on the host cores in float64; device='gpu' is refused by name")
-_one_sided("fn-conformal-aci", missing="gpu",
-           reason="adaptive_conformal_interval is sequential by nature (each step's level reads the previous step's "
-                  "miss) and runs on the host in float64; device='gpu' is refused by name")
-_one_sided("fn-conformal-split-estimators", missing="gpu",
-           reason="the conformal wrappers' own step runs on the host cores; device='gpu' is refused by name")
+# lane cov-nf-c-gpu-conformal (2026-12-01, the GPU-gap round): every conformal lane runs BOTH sides. The family runs
+# on the device from the same bodies (conformal/words.mojo; the GPU binding _mojolearn_x_conformal), so the
+# `_one_sided(..., missing="gpu")` records of the six lanes are removed: device=None runs the GPU side on a GPU box.
 _batch_decl(_CONFORMAL_BATCH_NA, "fn-conformal-split-regression", "fn-conformal-split-classification",
             "fn-conformal-cross", "fn-conformal-cqr", "fn-conformal-aci", "fn-conformal-split-estimators")
