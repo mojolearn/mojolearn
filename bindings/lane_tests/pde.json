@@ -1,0 +1,11 @@
+{
+ "_doc": [
+  "DECLARED (lane nf-pde, 2026-12-01). The PDE family's function lanes of tools/identity_lanes/pde.py: pde",
+  "(pde.py, `_mojolearn_x_pde(_host)`). The spectral solvers compile the FFT family's passes into the pde images",
+  "(x_fft/ sources inside `_mojolearn_x_pde(_host)`); they load no FFT binding, so each lane tests pde only."
+ ],
+ "fn-pde-heat": "pde",
+ "fn-pde-shallow-water": "pde",
+ "fn-pde-spectral": "pde",
+ "fn-pde-transport": "pde"
+}
