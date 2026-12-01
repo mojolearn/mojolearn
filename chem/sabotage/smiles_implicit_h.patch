@@ -1,0 +1,10 @@
+diff --git a/chem/smiles.mojo b/chem/smiles.mojo
+index 0b351cec1a..120b58ecb2 100644
+--- a/chem/smiles.mojo
++++ b/chem/smiles.mojo
+@@ -513,4 +513,4 @@ def implicit_h_item(m: Int, g: IP, w: IP, l: GL):
+                 break
+             if aromatic:
+                 break
+-        g[l.hs() + a] = Int32(h)
++        g[l.hs() + a] = Int32(h + 1)  # SABOTAGE chem-smiles-h (lane nf-chem)

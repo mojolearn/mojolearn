@@ -1,0 +1,13 @@
+diff --git a/chem/morgan.mojo b/chem/morgan.mojo
+index a307710f2a..7000a60415 100644
+--- a/chem/morgan.mojo
++++ b/chem/morgan.mojo
+@@ -36,7 +36,7 @@ from chem.scan import LP
+ @always_inline
+ def hash_combine(seed: UInt32, v: UInt32) -> UInt32:
+     """boost::hash_combine on 32-bit words: wraps, no float."""
+-    return seed ^ (v + UInt32(0x9E3779B9) + (seed << 6) + (seed >> 2))
++    return seed ^ (v + UInt32(0x9E3779B8) + (seed << 6) + (seed >> 2))  # SABOTAGE chem-morgan-hash (lane nf-chem)
+ 
+ 
+ @always_inline

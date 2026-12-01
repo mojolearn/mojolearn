@@ -1,0 +1,13 @@
+diff --git a/chem/graph.mojo b/chem/graph.mojo
+index 4f666fba7e..3da685400c 100644
+--- a/chem/graph.mojo
++++ b/chem/graph.mojo
+@@ -465,7 +465,7 @@ def ring_item(m: Int, g: IP, w: IP, l: GL) -> Int:
+                     if Int(w[l.low() + u]) < Int(w[l.low() + p]):
+                         w[l.low() + p] = w[l.low() + u]
+                     if Int(w[l.low() + u]) > Int(w[l.disc() + p]):
+-                        w[l.rbond() + Int(w[l.pbond() + u])] = 0  # a bridge
++                        pass  # SABOTAGE chem-ring-bridge (lane nf-chem): no bond is ever a bridge
+     for e in range(b0, b1):
+         if Int(w[l.rbond() + e]) != 0:
+             w[l.ratom() + Int(g[l.bb() + e])] = 1

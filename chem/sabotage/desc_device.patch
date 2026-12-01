@@ -1,0 +1,12 @@
+diff --git a/chem/chem_dev.mojo b/chem/chem_dev.mojo
+index 070c5b4f30..26c950bf38 100644
+--- a/chem/chem_dev.mojo
++++ b/chem/chem_dev.mojo
+@@ -99,6 +99,7 @@ def chem_desc_kernel(g: IP, w: IP, res: FP, m_: Int64, a_: Int64, b_: Int64):
+     var t = _tid()
+     if t < Int(m_):
+         descriptor_item(t, g, w, GL(Int(m_), Int(a_), Int(b_)), res)
++        res[t * DESC_COUNT] = res[t * DESC_COUNT] + 1  # SABOTAGE chem-desc-gpu (lane nf-chem)
+ 
+ 
+ # ------------------------------------------------------------------ operations
