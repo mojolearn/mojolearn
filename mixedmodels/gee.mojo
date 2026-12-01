@@ -341,11 +341,11 @@ def gee_fit(y: F64P, x: F64P, off: F64P, n: Int, p: Int, layout: MmLayout, famil
     if has_dep and update_dep:
         alpha = gee_alpha(sums, d, cov, ddof)
     var phi = sums[0] / Float64(n - ddof)
-    var tot = gee_full_pass(d, family, cov, alpha, beta, True)
-    var b = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
+    var last_pass = gee_full_pass(d, family, cov, alpha, beta, True)
+    var bmat = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
     for k in range(p * p):  # small-loop
-        b[k] = tot[k]
-    var binv = mm_spd_inverse(b, p, who)
+        bmat[k] = last_pass[k]
+    var binv = mm_spd_inverse(bmat, p, who)
     var scale = phi if family == MM_FAMILY_GAUSSIAN else 1.0
     fit.cov_naive = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
     fit.cov_robust = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
@@ -356,7 +356,7 @@ def gee_fit(y: F64P, x: F64P, off: F64P, n: Int, p: Int, layout: MmLayout, famil
         for j in range(p):  # small-loop
             var s = 0.0
             for k in range(p):  # small-loop
-                s += mul(binv[i * p + k], tot[mat + k * p + j])
+                s += mul(binv[i * p + k], last_pass[mat + k * p + j])
             left[i * p + j] = s
     for i in range(p):  # small-loop
         for j in range(p):  # small-loop
@@ -368,7 +368,8 @@ def gee_fit(y: F64P, x: F64P, off: F64P, n: Int, p: Int, layout: MmLayout, famil
     # the robust covariance is symmetric in exact arithmetic; its two triangles are made one word (the lower one)
     for i in range(p):  # small-loop
         for j in range(i + 1, p):  # small-loop
-            fit.cov_robust[i * p + j] = fit.cov_robust[j * p + i]
+            var lower = fit.cov_robust[j * p + i]
+            fit.cov_robust[i * p + j] = lower
     fit.params = beta.copy()
     fit.mu = mm_means(x, off, n, p, beta, family)
     fit.resid = mm_resid(y, fit.mu, n)
