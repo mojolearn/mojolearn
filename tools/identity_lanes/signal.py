@@ -200,8 +200,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("fn-signal-changepoint")
 def _(ml, X, yc, yr, Xh=None):
-    """Pelt (l2, a univariate and a two-feature signal) and online_changepoint_detection: CPU-only methods (their
-    GPU side is n/a by declaration)."""
+    """Pelt (l2, a univariate and a two-feature signal) and online_changepoint_detection, on both sides."""
     base = _functions_mat(X, 1, 60, "fn-signal:cp")[0].astype(np.float64)
     step = np.where(np.arange(60) < 30, 0.0, 2.0)
     sig = base + step
@@ -220,8 +219,8 @@ def _(ml, X, yc, yr, Xh=None):
         bocpd=_functions_d(s.online_changepoint_detection(sig[:40], lam=50.0))), form="scalar")
 
 
-_one_sided("fn-signal-changepoint", "gpu", "PELT and Bayesian online change points are CPU-only methods "
-           "(sequential by nature; mojolearn.signal refuses device='gpu' for them)")
+# lane cov-nf-a (GPU-gap round, 2026-12-01): PELT and BOCPD run on the GPU too (signal/changepoint.mojo bodies, one
+# series per thread); the lane's former one-sided declaration is removed: both sides are recorded and must agree.
 
 
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-signal-lfilter", "fn-signal-sos", "fn-signal-filtfilt", "fn-signal-resample",

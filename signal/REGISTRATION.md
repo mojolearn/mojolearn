@@ -196,3 +196,20 @@ Nothing: the family's lanes have never been recorded (RECORD OWED), so the parts
 
 Regenerate (`python tools/gen_digest_fields.py`): the family's digest rows module is new or changed. The module
 matches the `_digest_rows_*.py` rule of bindings/release_families.json (shared): no family-map edit.
+
+
+### GPU-gap round (2026-12-01): PELT and BOCPD on the GPU
+
+`signal/changepoint.mojo` is now `pelt_body` / `bocpd_body` over float64 words (`core/d64_words.mojo`, cherry-picked
+from lane cov-nf-c's commit 30f101c2d5 as 34e79e8f37, so the merge sees one copy; `core/d64_math.mojo` new, lgamma
+and the trigonometric / Bessel / power functions); `sig_pelt_kernel` / `sig_bocpd_kernel` run one series per thread;
+`SigProgram.host_only` and the door's `_route_cpu` are removed; the lane's `_one_sided` declaration is removed (both
+sides recorded). Host bits unchanged (the same IEEE operations in the same order). CHANGE these two existing rows'
+bindings and side to `build_x_signal,build_x_signal_host` / `cpu+gpu`: `coverage-signal-pelt`, `coverage-signal-bocpd`
+(their patches were re-cut onto the new bodies). Append:
+
+```
+coverage-signal-pelt-gpu	signal/sabotage/pelt_device_pen.patch	build_x_signal	gpu	fn-signal-changepoint	signal/device/sig_device.mojo _changepoint_device launches sig_pelt_kernel with min_size as jump; the host column is untouched (lane cov-nf-a, GPU-gap round). Not yet measured.
+coverage-signal-bocpd-gpu	signal/sabotage/bocpd_device_kappa.patch	build_x_signal	gpu	fn-signal-changepoint	signal/device/sig_device.mojo _changepoint_device launches sig_bocpd_kernel with beta as kappa; the host column is untouched (lane cov-nf-a). Not yet measured.
+coverage-signal-lgamma	signal/sabotage/d64_lgamma_shift.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-changepoint	core/d64_math.mojo dlgamma (BOCPD's D_r, both columns) starts Stirling's series at x >= 2: the bocpd part moves (lane cov-nf-a). Not yet measured.
+```

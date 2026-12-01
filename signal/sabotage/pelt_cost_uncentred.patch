@@ -1,12 +1,12 @@
 diff --git a/signal/changepoint.mojo b/signal/changepoint.mojo
 --- a/signal/changepoint.mojo
 +++ b/signal/changepoint.mojo
-@@ -47,7 +47,7 @@
-     var len_f = Float64(e - t)
-     for j in range(d):  # driver-loop: over the dimensions, ascending
-         var a = s1[e * d + j] - s1[t * d + j]
--        c = c + ((s2[e * d + j] - s2[t * d + j]) - m64(a, a) / len_f)
-+        c = c + (s2[e * d + j] - s2[t * d + j])  # SABOTAGE signal-pelt (lane cov-nf-a): the L2 cost is not centred (every partition costs the same), the host column
+@@ -61,7 +61,7 @@
+     var len_f = dfrom_int(e - t)
+     for j in range(d):  # small-loop(the dimensions, ascending)
+         var a = dsub(s1[e * d + j], s1[t * d + j])
+-        c = dadd(c, dsub(dsub(s2[e * d + j], s2[t * d + j]), ddiv(dmul(a, a), len_f)))
++        c = dadd(c, dsub(s2[e * d + j], s2[t * d + j]))  # SABOTAGE signal-pelt (lane cov-nf-a): the L2 cost is not centred (every partition costs the same), both columns
      return c
  
  

@@ -1017,8 +1017,8 @@ class Pelt:
         Change points are searched among the multiples of `jump`.
     params : None
         Must be None.
-    device : {None, "cpu"}, default None
-        Where the computation runs; PELT runs on the CPU.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
 
     Examples
     --------
@@ -1083,8 +1083,8 @@ def online_changepoint_detection(data, lam=250.0, alpha=0.1, beta=0.01, kappa=1.
         Expected run length (the hazard is ``1 / lam``).
     alpha, beta, kappa, mu : float
         The Normal-Gamma prior.
-    device : {None, "cpu"}, default None
-        Where the computation runs; the recursion runs on the CPU.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
 
     Returns
     -------
