@@ -29,6 +29,12 @@ PARAMS_BY_NAME = {
     "_RecurrentBase": ("hidden_size", "num_layers", "output", "bidirectional"),
     "RNNClassifier": ("hidden_size", "num_layers", "nonlinearity", "output", "bidirectional"),
     "RNNRegressor": ("hidden_size", "num_layers", "nonlinearity", "output", "bidirectional"),
+    # lane covn-digest (2026-12-01): the standalone layers. Built, not fitted: their answers are decided by the
+    # weights and the architecture words the weights' shapes do not carry (stored under these instance field names).
+    # LayerNorm (bindings/sequence_layers_native_door.mojo `seqln_initialize`): the weight and bias (None without
+    # elementwise_affine / bias, then left out), the trailing shape and eps. Not hashed: `weight_grad`, `bias_grad`
+    # (the last backward's gradients), `_x`, `_stats` (the last forward's input and kept statistics).
+    "LayerNorm": ("weight", "bias", "normalized_shape", "eps"),
 }
 
 #: (The six recurrent estimators' rows below.) The recurrent estimators' private training state (bindings/xseq_neural_native_door.mojo): the optimizer's three
