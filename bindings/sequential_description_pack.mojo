@@ -945,6 +945,48 @@ def _added_kind(mut mods: NativeModules, kind: String, supplied: PythonObject, k
     # fft-3: afno2d always takes its hidden_size, so it is tested here too, after flip (autograd/nn_afno.mojo)
     elif kind == "afno2d":
         _afno_layer(mods, kind, supplied, keywords, b, context, a0, a1, f, args)
+    # nn-extra begin (lane post090-neural-1; autograd/nn_extra.mojo codes 84, 86, 90 .. 94): a0 = 1 marks given
+    # arguments (a1 = 1 a given dim), so a bare add, whose words are all zero, takes PyTorch's defaults when the
+    # description is parsed; relu6, selu, softsign, tanhshrink and logsigmoid take no arguments (the last branch)
+    elif kind == "hardtanh" or kind == "threshold":
+        var hard = kind == "hardtanh"
+        var options = _arguments(mods, kind, supplied, keywords,
+                                 Python.tuple("min_val", "max_val") if hard else Python.tuple("threshold", "value"),
+                                 Python.tuple(-1.0, 1.0) if hard else Python.tuple(None, None), 0 if hard else 2)
+        var first = Float32(Float64(py=py_call(b.float, options[0])))
+        var second = Float32(Float64(py=py_call(b.float, options[1])))
+        var pair = "min_val and max_val" if hard else "threshold and value"
+        if not isfinite(first) or not isfinite(second):
+            raise Error(pair + " must be finite numbers")
+        if hard and not (second > first):
+            raise Error("max_val must be greater than min_val")
+        var second_bits = Int(bitcast[DType.int32](second))
+        a0 = PythonObject(1)
+        a1 = PythonObject(second_bits)
+        f = py_call(b.float, options[0])
+        args = Python.list(1, second_bits, 0, 0, 0, 0)
+    elif kind == "celu" or kind == "hardshrink" or kind == "softshrink":
+        var label = "alpha" if kind == "celu" else "lambd"
+        var options = _arguments(mods, kind, supplied, keywords, Python.tuple(label),
+                                 Python.tuple(1.0 if kind == "celu" else 0.5), 0)
+        var value = Float32(Float64(py=py_call(b.float, options[0])))
+        if not isfinite(value):
+            raise Error(label + " must be a finite number")
+        if kind == "celu" and value == Float32(0):
+            raise Error("alpha must not be 0")
+        if kind == "softshrink" and value < Float32(0):
+            raise Error("lambd must be 0 or greater")
+        a0 = PythonObject(1)
+        f = py_call(b.float, options[0])
+        args = Python.list(1, 0, 0, 0, 0, 0)
+    elif kind == "softmin" or kind == "glu":
+        var options = _arguments(mods, kind, supplied, keywords, Python.tuple("dim"), Python.tuple(-1), 0)
+        if not _integer(options[0], context):
+            raise Error("dim must be an integer axis")
+        a0 = py_call(b.int, options[0])
+        a1 = PythonObject(1)
+        args = Python.list(a0, 1, 0, 0, 0, 0)
+    # nn-extra end
     else:
         raise Error("TypeError: " + kind + " takes no arguments")
 

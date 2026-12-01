@@ -112,6 +112,12 @@ DELEGATES = (
         "block_param_sizes": "nn_afno_sizes", "block_param_names": "nn_afno_names",
         "block_init_bounds": "nn_afno_bounds", "block_tensor_dims": "nn_afno_dims",
         "block_shape": "nn_afno_shape", "block_forward": "nn_afno_forward"}),
+    # lane post090-neural-1 (2026-12-01): relu6 .. glu (83..94); no parameters, so the four parameter tables are
+    # not delegated (model_blocks' own empty lists answer for these codes)
+    ("autograd/nn_extra.mojo", "is_nn_extra", {
+        "block_param_sizes": None, "block_param_names": None,
+        "block_init_bounds": None, "block_tensor_dims": None,
+        "block_shape": "nn_extra_shape", "block_forward": "nn_extra_forward"}),
     ("autograd/nn_conv_blocks.mojo", "is_nn_conv", {
         "block_param_sizes": "nnc_param_sizes", "block_param_names": "nnc_param_names",
         "block_init_bounds": "nnc_init_bounds", "block_tensor_dims": "nnc_tensor_dims",
@@ -120,7 +126,9 @@ DELEGATES = (
 #: core layers built by add() with no arguments (the description pack's final `takes no arguments` branch)
 NO_ARGUMENTS = frozenset(("relu", "sigmoid", "tanh", "softmax", "flatten",
                           # nn-activations: block layers without arguments, the same final branch
-                          "identity", "mish", "hardswish", "hardsigmoid"))
+                          "identity", "mish", "hardswish", "hardsigmoid",
+                          # nn-extra: the same final branch
+                          "relu6", "selu", "softsign", "tanhshrink", "logsigmoid"))
 #: parameter-free core codes verify covers through its own endpoint branches (relu .. avg_pool2d but the
 #: parameter layers 1 linear, 6 layer_norm and 12 conv2d); every other code, and every new one, needs a fixture
 CORE_NO_FIXTURE = frozenset((2, 3, 4, 5, 7, 8, 9, 10, 11, 13, 14))

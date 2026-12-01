@@ -126,6 +126,20 @@ SEQUENTIAL_LAYER_FIXTURES={
     # fft-3 begin: FourCastNet's AFNO2D on (height, width, hidden_size) samples
     'afno2d':((4,4,4),lambda m,S:m.afno2d(4,num_blocks=2)),
     # fft-3 end
+    # nn-extra begin: the parameter-free activations of autograd/nn_extra.mojo (codes 83..94)
+    'relu6':((4,),lambda m,S:m.linear(4).relu6()),
+    'hardtanh':((4,),lambda m,S:m.linear(4).hardtanh(-0.5,0.5)),
+    'selu':((4,),lambda m,S:m.linear(4).selu()),
+    'celu':((4,),lambda m,S:m.linear(4).celu(0.5)),
+    'softsign':((4,),lambda m,S:m.linear(4).softsign()),
+    'tanhshrink':((4,),lambda m,S:m.linear(4).tanhshrink()),
+    'logsigmoid':((4,),lambda m,S:m.linear(4).logsigmoid()),
+    'hardshrink':((4,),lambda m,S:m.linear(4).hardshrink(0.1)),
+    'softshrink':((4,),lambda m,S:m.linear(4).softshrink(0.1)),
+    'threshold':((4,),lambda m,S:m.linear(4).threshold(0.1,-0.25)),
+    'softmin':((2,3),lambda m,S:m.linear(3).softmin(1)),
+    'glu':((4,),lambda m,S:m.linear(4).glu()),
+    # nn-extra end
 }
 
 

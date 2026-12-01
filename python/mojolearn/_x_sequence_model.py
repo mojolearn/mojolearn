@@ -56,6 +56,10 @@ _LAYER = {"linear": 1, "relu": 2, "sigmoid": 3, "tanh": 4, "softmax": 5,
           # fft-3 begin (autograd/nn_afno.mojo)
           "afno2d": 82,
           # fft-3 end
+          # nn-extra begin (autograd/nn_extra.mojo)
+          "relu6": 83, "hardtanh": 84, "selu": 85, "celu": 86, "softsign": 87, "tanhshrink": 88,
+          "logsigmoid": 89, "hardshrink": 90, "softshrink": 91, "threshold": 92, "softmin": 93, "glu": 94,
+          # nn-extra end
           }
 _LOSS = {"mse": 0, "cross_entropy": 1, "bce_with_logits": 2, "huber": 3, "token_cross_entropy": 4,
          # nn-losses begin
@@ -218,7 +222,10 @@ class Sequential(_CheckMixin):
             ``'instance_norm1d'``, ``'instance_norm2d'``,
             ``'log_softmax'``, ``'conv3d'``, ``'max_pool3d'``, ``'avg_pool3d'``,
             ``'adaptive_avg_pool3d'``, ``'conv_transpose3d'``, ``'upsample3d'``,
-            ``'batch_norm3d'``, ``'instance_norm3d'``, ``'flip'``, ``'afno2d'``), or a
+            ``'batch_norm3d'``, ``'instance_norm3d'``, ``'flip'``, ``'afno2d'``,
+            ``'relu6'``, ``'hardtanh'``, ``'selu'``, ``'celu'``, ``'softsign'``,
+            ``'tanhshrink'``, ``'logsigmoid'``, ``'hardshrink'``, ``'softshrink'``,
+            ``'threshold'``, ``'softmin'``, ``'glu'``), or a
             layer object (:class:`Conv3d`, :class:`ConvTranspose2d`, :class:`ConvTranspose3d`,
             :class:`Upsample`, :class:`AFNO2D`) on its own, with that
             method's arguments.
@@ -832,6 +839,174 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "add", ("hardsigmoid", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
     # nn-activations end
+
+    # nn-extra begin
+    def relu6(self):
+        """Append a ReLU6 activation (PyTorch's ``nn.ReLU6``):
+        ``min(max(0, x), 6)``.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).relu6().linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("relu6", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def hardtanh(self, min_val=-1.0, max_val=1.0):
+        """Append a hard tanh activation (PyTorch's ``nn.Hardtanh``): ``x``
+        clamped to ``[min_val, max_val]``.
+
+        Parameters
+        ----------
+        min_val : float, default -1.0
+            The lowest output.
+        max_val : float, default 1.0
+            The highest output; it must be greater than ``min_val``.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).hardtanh(-2.0, 2.0).linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("hardtanh", (min_val, max_val), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def selu(self):
+        """Append a SELU activation (PyTorch's ``nn.SELU``):
+        ``scale * x`` where ``x > 0``, else ``scale * alpha * (exp(x) - 1)``,
+        with ``alpha = 1.6732632`` and ``scale = 1.0507010``.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).selu().linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("selu", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def celu(self, alpha=1.0):
+        """Append a CELU activation (PyTorch's ``nn.CELU``): ``x`` where
+        ``x >= 0``, else ``alpha * (exp(x / alpha) - 1)``.
+
+        Parameters
+        ----------
+        alpha : float, default 1.0
+            The scale of the negative side; it must not be 0.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).celu(0.5).linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("celu", (alpha,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def softsign(self):
+        """Append a softsign activation (PyTorch's ``nn.Softsign``):
+        ``x / (1 + |x|)``.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).softsign().linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("softsign", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def tanhshrink(self):
+        """Append a tanh shrink activation (PyTorch's ``nn.Tanhshrink``):
+        ``x - tanh(x)``.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).tanhshrink().linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("tanhshrink", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def logsigmoid(self):
+        """Append a log-sigmoid activation (PyTorch's ``nn.LogSigmoid``):
+        ``log(1 / (1 + exp(-x)))``, computed stably for large ``|x|``.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).logsigmoid().linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("logsigmoid", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def hardshrink(self, lambd=0.5):
+        """Append a hard shrink activation (PyTorch's ``nn.Hardshrink``):
+        ``x`` where ``|x| > lambd``, else 0.
+
+        Parameters
+        ----------
+        lambd : float, default 0.5
+            The half-width of the interval set to 0.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).hardshrink(0.1).linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("hardshrink", (lambd,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def softshrink(self, lambd=0.5):
+        """Append a soft shrink activation (PyTorch's ``nn.Softshrink``):
+        ``x - lambd`` where ``x > lambd``, ``x + lambd`` where
+        ``x < -lambd``, else 0.
+
+        Parameters
+        ----------
+        lambd : float, default 0.5
+            The shrinkage; 0 or greater.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).softshrink(0.1).linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("softshrink", (lambd,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def threshold(self, threshold, value):
+        """Append a threshold activation (PyTorch's ``nn.Threshold``): ``x``
+        where ``x > threshold``, else ``value``.
+
+        Parameters
+        ----------
+        threshold : float
+            Inputs above it pass unchanged.
+        value : float
+            The output for every other input.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).threshold(0.1, 0.0).linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("threshold", (threshold, value), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def softmin(self, dim=-1):
+        """Append a softmin (PyTorch's ``nn.Softmin``): the softmax of
+        ``-x`` along one axis, so the smallest input takes the largest
+        probability.
+
+        Parameters
+        ----------
+        dim : int, default -1
+            The axis, counted with the batch axis as PyTorch counts it: 1
+            is the first axis of a sample, -1 the last. The batch axis (0)
+            is refused.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(4).softmin()
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("softmin", (dim,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def glu(self, dim=-1):
+        """Append a gated linear unit (PyTorch's ``nn.GLU``): the input is
+        split in two halves ``a`` and ``b`` along one axis and the output is
+        ``a * sigmoid(b)``, half as long on that axis.
+
+        Parameters
+        ----------
+        dim : int, default -1
+            The axis that is split, counted with the batch axis as PyTorch
+            counts it; its length must be even.
+
+        Example: a gated layer with 16 outputs::
+
+            model = mojolearn.Sequential().linear(32).glu().linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("glu", (dim,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+    # nn-extra end
 
     def rms_norm(self, eps=1e-6):
         """Append a root-mean-square normalization of the last axis with a
@@ -2696,6 +2871,8 @@ _SEQUENTIAL_CONTEXT = {
                     "conv_transpose3d", "upsample3d",                                             # 79..80 nn-layers-3d
                     "flip",                                                                       # 81 nn-3d-infer
                     "afno2d",                                                                     # 82 fft-3
+                    "relu6", "hardtanh", "selu", "celu", "softsign", "tanhshrink",                # 83..88 nn-extra
+                    "logsigmoid", "hardshrink", "softshrink", "threshold", "softmin", "glu",      # 89..94
                     ),
 }
 # nn-conv3d begin

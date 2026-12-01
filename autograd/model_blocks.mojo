@@ -155,6 +155,8 @@ from autograd.nn_layers3d import (
 from autograd.nn_afno import (
     is_nn_afno, nn_afno_shape, nn_afno_sizes, nn_afno_names, nn_afno_bounds, nn_afno_dims, nn_afno_forward,
 )
+# nn-extra (lane post090-neural-1): codes 83..94, parameter-free activations (autograd/nn_extra.mojo)
+from autograd.nn_extra import is_nn_extra, nn_extra_shape, nn_extra_forward
 # nn-conv3d end
 
 comptime LAYER_SILU = 32
@@ -196,6 +198,8 @@ comptime LAYER_LOG_SOFTMAX = 77
 #:   79, 80 autograd/nn_layers3d.mojo (lane nn-layers-3d)
 #:   81 flip, here (autograd/rankn_layout.mojo rankn_flip; lane nn-3d-infer)
 #:   82 autograd/nn_afno.mojo (AFNO2D; lane fft-3)
+#:   83..94 autograd/nn_extra.mojo (relu6 .. glu; lane post090-neural-1): no parameters, so only block_shape and
+#:          block_forward call it
 #: BLOCK_UNUSED_FIRST..BLOCK_UNUSED_LAST were never assigned and are not layers.
 comptime BLOCK_FIRST = 32
 comptime LAYER_PROJECTED_LSTM = 78
@@ -204,7 +208,8 @@ comptime LAYER_PROJECTED_LSTM = 78
 #: _flip_dims_mask; flip_sample_mask resolves it); no parameters; autograd/rankn_layout.mojo rankn_flip
 comptime LAYER_FLIP = 81
 # lane fft-3 (2026-11-29): 82 afno2d (autograd/nn_afno.mojo LAYER_AFNO2D)
-comptime BLOCK_LAST = 82
+# lane post090-neural-1 (2026-12-01): 83..94 (autograd/nn_extra.mojo LAYER_RELU6 .. LAYER_GLU)
+comptime BLOCK_LAST = 94
 comptime BLOCK_UNUSED_FIRST = 68
 comptime BLOCK_UNUSED_LAST = 71
 
@@ -542,6 +547,9 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
     # fft-3: after every code of before (flip's included)
     if is_nn_afno(code):
         return nn_afno_shape(code, xargs, i, f, cur, name)
+    # nn-extra: after every code of before (afno2d's included)
+    if is_nn_extra(code):
+        return nn_extra_shape(code, a0, a1, f, cur, name)
     raise Error(name + ": unknown layer code " + String(code))
 
 
@@ -1112,6 +1120,9 @@ def block_forward[E: Exec](
     # fft-3: after every code of before (flip's included)
     if is_nn_afno(code):
         return nn_afno_forward(tape, ex, code, xargs, i, f, cur, P, Gr, off, h, train)
+    # nn-extra: after every code of before (afno2d's included)
+    if is_nn_extra(code):
+        return nn_extra_forward(tape, ex, code, a0, a1, f, cur, h)
     raise Error("model: unknown block code " + String(code))
 
 
