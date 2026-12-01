@@ -354,3 +354,41 @@ def any_outside_open_unit(p: F64P, n: Int) -> Bool:
         if flags[u] != 0:
             found = True
     return found
+
+
+def hstack_f32(a: F32P, da: Int, b: F32P, db: Int, n: Int, dst: F32P):
+    """dst row i = a row i (da words) then b row i (db words), rows split across the host cores."""
+    var d = da + db
+    var units = tasks_for(n, n * d)
+    var chunk = host_predict_chunk(n, units)
+
+    def run(unit: Int) {imm chunk, imm n, imm a, imm da, imm b, imm db, imm d, imm dst}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+            for j in range(da):  # the row's first block
+                dst[i * d + j] = a[i * da + j]
+            for j in range(db):  # the row's second block
+                dst[i * d + da + j] = b[i * db + j]
+
+    host_parallelize(run, units)
+
+
+def mean_of(p: F64P, n: Int) -> Float64:
+    """The fixed-fold mean of n words."""
+    return fixed_sum(p, n) / Float64(n)
+
+
+def to_i64(values: List[Int]) -> List[Int64]:
+    """The values as int64 words, split across the host cores."""
+    var n = len(values)
+    var words = List[Int64](length=n, fill=0)
+    var vp = ptri(values)
+    var wp = I64P(unsafe_from_address=Int(words.unsafe_ptr()))
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def run(unit: Int) {imm chunk, imm n, imm vp, imm wp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            wp[i] = Int64(vp[i])
+
+    host_parallelize(run, units)
+    return words^

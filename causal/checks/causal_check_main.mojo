@@ -9,10 +9,15 @@ checks/native_tests/causal_check.mojo, where the native-check runner discovers i
 """
 from std.testing import TestSuite
 from causal.checks.ipw_check import run_checks as ipw_checks
+from causal.checks.dr_check import run_checks as dr_checks
 
 
 def test_ipw() raises:
     ipw_checks()
+
+
+def test_dr() raises:
+    dr_checks()
 
 
 def main() raises:

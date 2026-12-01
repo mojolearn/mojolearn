@@ -16,6 +16,7 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.causal_ipw_door import (
     causal_propensity_fit, causal_propensity_predict, causal_trim, causal_overlap, causal_ipw_fit, causal_interval,
 )
+from bindings.causal_dr_door import causal_dr_fit, causal_dr_effect
 
 #: The operation words of `x_causal_call(op, args, context)`; python/mojolearn/_causal_door.py spells the same
 #: numbers.
@@ -68,6 +69,10 @@ def causal_call(op: Int, args: PythonObject, context: PythonObject) raises -> Py
         return causal_ipw_fit(args, context)
     if op == CAUSAL_OP_INTERVAL:
         return causal_interval(args, context)
+    if op == CAUSAL_OP_DR_FIT:
+        return causal_dr_fit(args, context)
+    if op == CAUSAL_OP_DR_EFFECT:
+        return causal_dr_effect(args, context)
     raise Error("RuntimeError: unknown native causal operation " + String(op))
 
 

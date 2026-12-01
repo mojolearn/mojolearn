@@ -161,11 +161,11 @@ def clip_pair(pair: PythonObject, who: String, b: PythonObject) raises -> Tuple[
 
 
 def logit_spec(model: PythonObject, who: String, name: String, b: PythonObject) raises -> LogitSpec:
-    """The fit arguments of a propensity model: None is LogisticRegression() (C 1, penalty 'l2', tol 1e-4,
+    """The fit arguments of a propensity model: None (or econml's 'auto') is LogisticRegression() (C 1, penalty 'l2', tol 1e-4,
     max_iter 1000, fit_intercept True); a mojolearn LogisticRegression or LogisticRegressionPropensityModel is read
     for C, penalty, tol, max_iter and fit_intercept. Anything else is refused: a causal fit runs no Python
     estimator."""
-    if model is None:
+    if model is None or (py_type(model) is b.str and String(model) == "auto"):
         return LogitSpec(1.0, 1.0e-4, 1000, True)
     var cls = class_name(model)
     if not is_mojolearn(model) or (cls != "LogisticRegression" and cls != "LogisticRegressionPropensityModel"):
@@ -193,9 +193,9 @@ def logit_spec(model: PythonObject, who: String, name: String, b: PythonObject) 
 
 
 def linear_spec(model: PythonObject, who: String, name: String, b: PythonObject) raises -> LinearSpec:
-    """The fit arguments of an outcome model: None is LinearRegression(); a mojolearn LinearRegression (its
+    """The fit arguments of an outcome model: None (or econml's 'auto') is LinearRegression(); a mojolearn LinearRegression (its
     fit_intercept) or Ridge (alpha >= 0, fit_intercept). Anything else is refused."""
-    if model is None:
+    if model is None or (py_type(model) is b.str and String(model) == "auto"):
         return LinearSpec(REG_OLS, 0.0, True)
     var cls = class_name(model)
     if not is_mojolearn(model) or (cls != "LinearRegression" and cls != "Ridge"):

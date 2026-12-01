@@ -67,7 +67,38 @@ def _(ml, X, yc, yr, Xh=None):
         given=parts(ml.IPWEstimator(estimand="att").fit(None, t, y, p=given))), form="scalar")
 
 
+@lane("fn-causal-dr")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.DRLearner (lane nf-causal, 2026-12-01; RECORD OWED): 240 rows of 3 covariates of `_causal_fixture`;
+    two folds on X; three folds with X = the first covariate and W = the other two, a C = 10 propensity model and
+    random_state 5; W only (a constant effect). Each part digests the ATE and ATT with their errors and intervals,
+    the out-of-fold nuisances, the pseudo-outcome, the folds and the final model with its effects and mean."""
+    Xc, t, y = _causal_fixture(240, 3, "fn-causal-dr")
+
+    def parts(m, Xq):
+        return _functions_d(float(m.ate_), float(m.ate_stderr_), float(m.ate_pvalue_), float(m.att_),
+                            float(m.att_stderr_), m.ate_interval(), m.att_interval(alpha=0.1), m.propensity_, m.mu0_,
+                            m.mu1_, m.pseudo_outcome_, m.folds_, m.coef_, float(m.intercept_), m.effect(Xq),
+                            float(m.ate(Xq)))
+
+    def constant():
+        m = ml.DRLearner(random_state=3).fit(y, t, W=Xc)
+        return _functions_d(float(m.ate_), float(m.ate_stderr_), float(m.att_), m.pseudo_outcome_, m.folds_,
+                            m.effect(), float(m.ate()))
+
+    return _functions_resident(ml, "DRLearner", lambda p: dict(
+        x=parts(ml.DRLearner().fit(y, t, X=Xc), Xc[:40]),
+        xw=parts(ml.DRLearner(cv=3, random_state=5,
+                              model_propensity=ml.LogisticRegressionPropensityModel(C=10.0)).fit(
+            y, t, X=np.ascontiguousarray(Xc[:, :1]), W=np.ascontiguousarray(Xc[:, 1:])),
+            np.ascontiguousarray(Xc[:40, :1])),
+        w=constant()), form="scalar")
+
+
 _one_sided("fn-causal-ipw", missing="gpu",
            reason="the propensity model, trimming, overlap diagnostics and IPW run on the host cores (float64 "
                   "estimates around the CPU LogisticRegression fit); device='gpu' is refused by name")
-_batch_decl(_CAUSAL_BATCH_NA, "fn-causal-ipw")
+_one_sided("fn-causal-dr", missing="gpu",
+           reason="DRLearner runs on the host cores (cross-fitted CPU LogisticRegression and LinearRegression fits, "
+                  "float64 estimates); device='gpu' is refused by name")
+_batch_decl(_CAUSAL_BATCH_NA, "fn-causal-ipw", "fn-causal-dr")

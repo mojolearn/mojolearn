@@ -9,11 +9,12 @@ natively inside that one call (lane nf-causal, 2026-12-01).
 """
 from ._causal_door import (
     CALL as _CALL, CONTEXT as _CONTEXT, PROPENSITY_FIT, PROPENSITY_PREDICT, TRIM, OVERLAP, IPW_FIT, INTERVAL,
+    DR_FIT, DR_EFFECT,
 )
 
 __all__ = [
     "LogisticRegressionPropensityModel", "compute_propensity_score", "trim_propensity", "overlap_diagnostics",
-    "OverlapResult", "IPWEstimator",
+    "OverlapResult", "IPWEstimator", "DRLearner",
 ]
 
 _DEFAULT_CLIP = (1e-3, 1 - 1e-3)
@@ -339,3 +340,141 @@ class IPWEstimator:
         interval : tuple of two floats
         """
         return _CALL(INTERVAL, (self.effect_, self.stderr_, alpha), _CONTEXT)
+
+
+class DRLearner:
+    """Doubly robust (augmented inverse probability weighting) learner with cross-fitting.
+
+    Follows econml's ``DRLearner`` for a binary treatment. The rows are split into ``cv`` folds stratified by
+    treatment; for each fold a propensity model and one outcome model per arm are fitted on the other folds and
+    predict the fold's rows. With the out-of-fold nuisances ``e``, ``mu0`` and ``mu1`` the pseudo-outcome is
+    ``mu1 - mu0 + T (Y - mu1) / e - (1 - T) (Y - mu0) / (1 - e)``; its mean is the ATE, with standard error
+    ``sd / sqrt(n)``. With ``X``, the CATE model is the least-squares regression of the pseudo-outcome on ``X``
+    (econml's ``LinearDRLearner`` final stage). econml fits one outcome model on ``(X, W, T)``; here each arm has its
+    own outcome model, the usual AIPW construction.
+
+    Parameters
+    ----------
+    model_propensity : 'auto', LogisticRegression, LogisticRegressionPropensityModel or None, default 'auto'
+        Mojolearn model whose parameters fit the propensity; 'auto' and None are ``LogisticRegression()``.
+    model_regression : 'auto', LinearRegression, Ridge or None, default 'auto'
+        Mojolearn model whose parameters fit each arm's outcome; 'auto' and None are ``LinearRegression()``.
+    model_final : None, default None
+        The final model is the least-squares regression; any other value raises NotImplementedError.
+    featurizer : None, default None
+        Must be None.
+    min_propensity : float, default 1e-6
+        Propensities are clipped to ``[min_propensity, 1 - min_propensity]``.
+    categories : 'auto', default 'auto'
+        The treatment is 0 or 1.
+    cv : int, default 2
+        Number of cross-fitting folds.
+    mc_iters : None, default None
+        Must be None (one cross-fitting split).
+    random_state : int or None, default None
+        Seed of the fold assignment; None uses 0, so a fit is reproducible.
+    device : {None, 'cpu'}, default None
+        Where the computation runs. The learner runs on the CPU; 'gpu' raises ValueError.
+
+    Attributes
+    ----------
+    ate_, ate_stderr_, ate_pvalue_ : float
+        The cross-fitted AIPW average treatment effect, its standard error and two-sided p-value.
+    att_, att_stderr_, att_pvalue_ : float
+        The doubly robust average treatment effect on the treated, its standard error and p-value.
+    propensity_, mu0_, mu1_ : Array of shape (n_samples,), float64
+        Out-of-fold nuisance predictions (propensities clipped).
+    pseudo_outcome_ : Array of shape (n_samples,), float64
+    folds_ : Array of shape (n_samples,), int64
+        Fold of each row.
+    coef_ : Array of shape (n_features,), float32, or None
+        Coefficients of the final CATE model (None when fitted without ``X``).
+    intercept_ : float
+        Intercept of the final model (the ATE when fitted without ``X``).
+    n_features_in_ : int
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn.causal import DRLearner
+    >>> rng = np.random.default_rng(0)
+    >>> X = rng.normal(size=(400, 3)).astype(np.float32)
+    >>> T = (rng.random(400) < 0.5).astype(np.int64)
+    >>> Y = X[:, 0] + (1.0 + X[:, 1]) * T
+    >>> est = DRLearner(random_state=0).fit(Y, T, X=X)
+    >>> cate = est.effect(X[:5])
+    """
+
+    def __init__(self, *, model_propensity="auto", model_regression="auto", model_final=None, featurizer=None,
+                 min_propensity=1e-6, categories="auto", cv=2, mc_iters=None, random_state=None, device=None):
+        self.model_propensity = model_propensity
+        self.model_regression = model_regression
+        self.model_final = model_final
+        self.featurizer = featurizer
+        self.min_propensity = min_propensity
+        self.categories = categories
+        self.cv = cv
+        self.mc_iters = mc_iters
+        self.random_state = random_state
+        self.device = device
+
+    def fit(self, Y, T, *, X=None, W=None, sample_weight=None, groups=None, inference=None):
+        """Fit the nuisance models by cross-fitting, then the effect.
+
+        Parameters
+        ----------
+        Y : array-like of shape (n_samples,)
+            Outcome.
+        T : array-like of shape (n_samples,)
+            Treatment indicator (0 or 1).
+        X : array-like of shape (n_samples, n_features) or None
+            Covariates of the nuisance models and of the CATE model.
+        W : array-like of shape (n_samples, n_controls) or None
+            Further controls, used by the nuisance models only. ``X`` or ``W`` is required.
+        sample_weight, groups : None
+            Must be None.
+        inference : None or 'auto', default None
+            The normal-theory inference of the ATE and the ATT is always computed.
+
+        Returns
+        -------
+        self : DRLearner
+        """
+        return _CALL(DR_FIT, (self, Y, T, X, W, sample_weight, groups, inference), _CONTEXT)
+
+    def effect(self, X=None, *, T0=0, T1=1):
+        """Conditional average treatment effect of each row of ``X``.
+
+        Returns
+        -------
+        effect : Array of shape (n_rows,), float64
+            The final model's prediction; without ``X`` (a learner fitted without ``X``) the one ATE.
+        """
+        return _CALL(DR_EFFECT, (self, X, False, T0, T1), _CONTEXT)
+
+    def ate(self, X=None, *, T0=0, T1=1):
+        """Average treatment effect: the mean of ``effect(X)``, or the cross-fitted AIPW estimate without ``X``.
+
+        Returns
+        -------
+        ate : float
+        """
+        return _CALL(DR_EFFECT, (self, X, True, T0, T1), _CONTEXT)
+
+    def ate_interval(self, X=None, *, T0=0, T1=1, alpha=0.05):
+        """Normal confidence interval of the cross-fitted AIPW ATE at level ``1 - alpha``.
+
+        Returns
+        -------
+        interval : tuple of two floats
+        """
+        return _CALL(INTERVAL, (self.ate_, self.ate_stderr_, alpha), _CONTEXT)
+
+    def att_interval(self, *, alpha=0.05):
+        """Normal confidence interval of the ATT at level ``1 - alpha``.
+
+        Returns
+        -------
+        interval : tuple of two floats
+        """
+        return _CALL(INTERVAL, (self.att_, self.att_stderr_, alpha), _CONTEXT)
