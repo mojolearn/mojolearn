@@ -288,6 +288,17 @@ if [ -n "${GATE_IDENTITY_COLUMNS:-}" ]; then
 fi
 
 disk_line identity
+# The identity record appends to tracked record indexes in the tree (verification/records/identity/INDEX.tsv: both
+# box records of 2026-12-01 stopped at the build on it). The build reads the clean candidate commit: keep a copy of
+# what the record changed with the reports, name the files in the log, and put the commit's bytes back.
+tree_dirty=$(git status --porcelain --untracked-files=no | awk '{print $NF}')
+if [ -n "$tree_dirty" ]; then
+    say "tracked files changed by the identity record (copied to out/identity/tree-changes, then restored): $(echo $tree_dirty)"
+    mkdir -p "$GATE_WORK/out/identity/tree-changes"
+    for f in $tree_dirty; do [ -f "$f" ] && cp --parents "$f" "$GATE_WORK/out/identity/tree-changes/"; done
+    git checkout -q "$GATE_SOURCE_COMMIT" -- $tree_dirty
+    [ -z "$(git status --porcelain --untracked-files=no)" ] || { say "the tree is still not clean after the restore"; exit 3; }
+fi
 PHASE=pixi
 PIXI=$(command -v pixi || echo /root/.pixi/bin/pixi)
 [ -x "$PIXI" ] || { curl -fsSL https://pixi.sh/install.sh | bash > "$J/pixi-install.log" 2>&1; PIXI=/root/.pixi/bin/pixi; }
