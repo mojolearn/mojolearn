@@ -86,8 +86,8 @@ from checks.numerics import (
     identical_mish, identical_mish_vjp,
 )
 # nn-activations end
-# nn-extra begin: the bodies of unary kinds 23 .. 31 (checks/numerics.mojo, lane post090-neural-1)
-from checks.numerics import (
+# nn-extra begin: the bodies of unary kinds 23 .. 31 (autograd/nn_extra_bodies.mojo, lane post090-neural-1)
+from autograd.nn_extra_bodies import (
     identical_hardtanh, identical_hardtanh_vjp, identical_selu, identical_selu_vjp, identical_celu,
     identical_celu_vjp, identical_softsign, identical_softsign_vjp, identical_tanhshrink,
     identical_tanhshrink_vjp, identical_logsigmoid, identical_logsigmoid_vjp, identical_hardshrink,
@@ -277,7 +277,7 @@ def _unit(b: Bool) -> Float32:
 
 @always_inline
 def _extra_unary_value(kind: Int, x: Float32, f0: Float32, f1: Float32) -> Float32:
-    """The forward word of unary kinds 23 .. 31 (lane post090-neural-1): checks/numerics.mojo's bodies."""
+    """The forward word of unary kinds 23 .. 31 (lane post090-neural-1): autograd/nn_extra_bodies.mojo's."""
     if kind == IMP_HARDTANH:
         return identical_hardtanh(x, f0, f1)
     if kind == IMP_SELU:

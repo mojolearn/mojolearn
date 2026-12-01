@@ -5,7 +5,7 @@ as absent before this lane.
 
 Each layer is a declaration over EXISTING tape ops. The elementwise ones are the import family's unary op
 (autograd/import_api.mojo imp_unary: one launch forward, one backward) with the kinds 23 .. 31 this lane added to
-autograd/import_ops.mojo, whose element bodies are checks/numerics.mojo's (one body each, called by the host
+autograd/import_ops.mojo, whose element bodies are autograd/nn_extra_bodies.mojo's (one each, called by the host
 column and every device kernel). autograd/model_blocks.mojo dispatches these codes here after every older code.
 
   code  layer                               tape op                                  launches forward / backward
