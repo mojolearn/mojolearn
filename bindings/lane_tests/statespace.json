@@ -1,0 +1,11 @@
+{
+ "_doc": [
+  "DECLARED: the families each lane TESTS (tools/release_families.py 'A LANE MAY DECLARE WHAT IT TESTS';",
+  "docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md). The state-space family (lane nf-kalman, 2026-12-01): its lanes",
+  "load only the state-space bindings (_mojolearn_x_statespace, _mojolearn_x_statespace_host) through",
+  "mojolearn.statespace, which connects nothing of another family at import."
+ ],
+ "fn-statespace-kf": "statespace",
+ "fn-statespace-nl": "statespace",
+ "fn-statespace-uc": "statespace"
+}
