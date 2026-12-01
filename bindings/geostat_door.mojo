@@ -599,6 +599,9 @@ def _drift_rows(pos: List[Float32], n: Int, d: Int, kind: Int, linear: Bool, spe
     var f = List[Float32](length=max(n * m, 1), fill=Float32(0.0))
     if m == 0:
         return f^
+    var spec_p = List[Int]()
+    for sidx in range(len(spec)):  # driver-loop: over the specified drifts (each address read once)
+        spec_p.append(_addr(spec[sidx]))
     for i in range(n):  # UNPACK: the drift rows, copies of admitted words
         var c = 0
         f[i * m] = Float32(1.0)
@@ -608,7 +611,7 @@ def _drift_rows(pos: List[Float32], n: Int, d: Int, kind: Int, linear: Bool, spe
                 f[i * m + c] = pos[i * d + k]
                 c += 1
         for s in range(len(spec)):
-            f[i * m + c] = _fp(_addr(spec[s])).unsafe_load(i)
+            f[i * m + c] = _fp(spec_p[s]).unsafe_load(i)
             c += 1
     return f^
 
@@ -850,6 +853,9 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
         shape = Python.tuple(nt)
     _refuse_if(nt < 1, who, "there must be at least one point")
     var grid = style == "grid"
+    var axes_p = List[Int]()
+    for f in range(d):  # driver-loop: over the coordinate axes (each address read once)
+        axes_p.append(_addr(axes[f]))
     var tg = List[Float32](length=nt * d, fill=Float32(0.0))
     for t in range(nt):  # UNPACK: the target rows (grid: x fastest), copies of admitted words
         var rest = t
@@ -857,7 +863,7 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
             var ix = rest % lens[f] if grid else t
             if grid:
                 rest = rest // lens[f]
-            tg[t * d + f] = _fp(_addr(axes[f])).unsafe_load(ix)
+            tg[t * d + f] = _fp(axes_p[f]).unsafe_load(ix)
     if aniso:
         _anisotropy(tg, nt, Float64(py=family_raw_get(obj, "XCENTER")).cast[DType.float32](),
                     Float64(py=family_raw_get(obj, "YCENTER")).cast[DType.float32](), scaling, angle)
