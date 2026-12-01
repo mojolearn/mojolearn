@@ -57,6 +57,8 @@ from autograd.nn_layers3d import LAYER_CONV_TRANSPOSE3D  # lane nn-layers-3d
 # nn-losses begin
 from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM, REDUCTION_BATCHMEAN, ls_per_row, cross_entropy
 from autograd.loss_ops import LS_MSE, LS_MAE, LS_HUBER, LS_BCE_LOGITS
+from autograd.loss_ops import ls_check_param  # lane p090n-optim
+from autograd.nn_losses2 import LS_BCE, LS_HINGE_EMBEDDING, LS_POISSON_LOG, LS_SOFT_MARGIN  # lane p090n-optim
 from autograd.nn_losses import LS_SMOOTH_L1, LS_NLL, LS_KL_DIV
 # nn-losses end
 # nn-losses-2 begin
@@ -252,8 +254,18 @@ comptime LOSS_CTC = 9
 # reaches them at the end of model_loss's code chain, so no older loss makes a new compare per batch.
 comptime LOSS_DICE = 10
 comptime LOSS_DICE_CE = 11
-comptime LOSS_LAST = LOSS_DICE_CE
 # nn-unet-2 end
+# lane p090n-optim begin: torch.nn.BCELoss, PoissonNLLLoss, SoftMarginLoss, MultiLabelSoftMarginLoss and
+# HingeEmbeddingLoss, elementwise kinds of autograd/nn_losses2.mojo on dense targets of the output's shape. They are
+# reached at the end of model_loss's code chain, past dice and dice_ce. The loss scalar word: PoissonNLLLoss's
+# variant (0: log_input, 1: not, 2: log_input and full, 3: full), HingeEmbeddingLoss's margin, 1 for the others.
+comptime LOSS_BCE = 12
+comptime LOSS_POISSON_NLL = 13
+comptime LOSS_SOFT_MARGIN = 14
+comptime LOSS_MULTILABEL_SOFT_MARGIN = 15
+comptime LOSS_HINGE_EMBEDDING = 16
+comptime LOSS_LAST = LOSS_HINGE_EMBEDDING
+# lane p090n-optim end
 
 comptime TARGET_DENSE = 0        # Y is (N, out) float32
 comptime TARGET_CODES = 1        # Y is N int32 class codes; one-hot built on the executor
@@ -846,7 +858,19 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
     if cfg.loss < LOSS_MSE or cfg.loss > LOSS_CTC:
         if cfg.loss < LOSS_MSE or cfg.loss > LOSS_LAST:
             raise Error("model fit: unknown loss code " + String(cfg.loss))
-        _check_seg_fit(spec, cfg)
+        # lane p090n-optim: the codes past dice_ce are elementwise losses on dense targets (one compare more for
+        # a dice fit, once per fit)
+        if cfg.loss <= LOSS_DICE_CE:
+            _check_seg_fit(spec, cfg)
+        else:
+            if cfg.target != TARGET_DENSE:
+                raise Error("model fit: this loss takes targets of the output's shape (no class labels)")
+            if cfg.loss == LOSS_POISSON_NLL and not (
+                cfg.huber_delta == Float32(0) or cfg.huber_delta == Float32(1)
+                or cfg.huber_delta == Float32(2) or cfg.huber_delta == Float32(3)
+            ):
+                raise Error("model fit: the poisson_nll variant word is damaged; call compile again")
+            ls_check_param(_elem_kind_p090n(cfg), cfg.huber_delta)
     # nn-losses begin
     if cfg.reduction != REDUCTION_MEAN and cfg.reduction != REDUCTION_SUM and cfg.reduction != REDUCTION_BATCHMEAN:
         raise Error("model fit: reduction must be 'mean', 'sum' or 'batchmean'")
@@ -1702,6 +1726,22 @@ def model_loss[E: Exec](
     return tape.loss_reduced(ex, pred, target, kind, cfg.huber_delta, averaged, ls_per_row(kind, cfg.reduction))
 
 
+# lane p090n-optim begin
+def _elem_kind_p090n(cfg: FitConfig) -> Int:
+    """The elementwise kind of a loss past dice_ce (autograd/nn_losses2.mojo; multilabel_soft_margin is
+    bce_with_logits' body); poisson_nll's variant is its scalar word, 0 to 3."""
+    if cfg.loss == LOSS_BCE:
+        return LS_BCE
+    if cfg.loss == LOSS_POISSON_NLL:
+        return LS_POISSON_LOG + Int(cfg.huber_delta)
+    if cfg.loss == LOSS_SOFT_MARGIN:
+        return LS_SOFT_MARGIN
+    if cfg.loss == LOSS_MULTILABEL_SOFT_MARGIN:
+        return LS_BCE_LOGITS
+    return LS_HINGE_EMBEDDING
+# lane p090n-optim end
+
+
 # nn-unet-2 begin
 def _seg_model_loss[E: Exec](
     mut tape: Tape, mut ex: E, cfg: FitConfig, pred: Tensor, target: Tensor,
@@ -1709,7 +1749,19 @@ def _seg_model_loss[E: Exec](
     """dice or dice_ce on the model's (B, C, *spatial) output (check_fit admitted the model and the target): C is
     the output's second axis, S the pixels of a sample, read from the output's rank-N shape (no spec, no data)."""
     if cfg.loss != LOSS_DICE and cfg.loss != LOSS_DICE_CE:
-        raise Error("model: loss code " + String(cfg.loss) + " is not an elementwise loss")
+        # lane p090n-optim: the elementwise losses past dice_ce, where the refusal of an unknown code was (dice and
+        # dice_ce make the same compares as before)
+        if cfg.loss < LOSS_BCE or cfg.loss > LOSS_LAST:
+            raise Error("model: loss code " + String(cfg.loss) + " is not an elementwise loss")
+        var kind = _elem_kind_p090n(cfg)
+        var delta = Float32(1) if kind == LS_BCE_LOGITS else cfg.huber_delta
+        var averaged = cfg.reduction != REDUCTION_SUM
+        if cfg.loss == LOSS_MULTILABEL_SOFT_MARGIN and not averaged:
+            # MultiLabelSoftMarginLoss sums each sample's mean over the classes: the mean over every element
+            # times the rows
+            var mean = tape.loss_reduced(ex, pred, target, kind, delta, True, False)
+            return tape.scale(ex, mean, Float32(tape.rows(pred)))
+        return tape.loss_reduced(ex, pred, target, kind, delta, averaged, False)
     var sh = tape.shape_of(pred)
     if sh.ndim < 3:
         raise Error("model fit: dice and dice_ce take (channels, height, width) logits per sample")
