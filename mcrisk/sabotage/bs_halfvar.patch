@@ -1,0 +1,13 @@
+diff --git a/mcrisk/bs.mojo b/mcrisk/bs.mojo
+index 444576132d..686d179587 100644
+--- a/mcrisk/bs.mojo
++++ b/mcrisk/bs.mojo
+@@ -72,7 +72,7 @@ struct BsCore(Copyable, Movable):
+ def bs_core(cp: Float32, s: Float32, k: Float32, t: Float32, r: Float32, sig: Float32, q: Float32) -> BsCore:
+     var sqt = mc_sqrt(t)
+     var vs = mc_m(sig, sqt)
+-    var half_var = mc_m(Float32(0.5), mc_m(sig, sig))
++    var half_var = mc_m(Float32(0.25), mc_m(sig, sig))  # SABOTAGE coverage-mcrisk-bs-halfvar
+     var drift = mc_m(mc_a(mc_s(r, q), half_var), t)
+     var d1 = mc_q(mc_a(mc_log(mc_q(s, k)), drift), vs)
+     var d2 = mc_s(d1, vs)

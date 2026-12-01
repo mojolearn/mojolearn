@@ -110,7 +110,8 @@ Host groups (beside `"pkpd": ["_mojolearn_pkpd_host"],`): `"mcrisk": ["_mojolear
   ],
 ```
 
-`python.rules` (beside `["_pmx_numerics.py", "pkpd"]`):
+`python.rules` (beside `["_pmx_numerics.py", "pkpd"]`; the family's python is the one module plus the fragment and the
+door):
 
 ```json
    ["mcrisk.py", "mcrisk"],
@@ -145,7 +146,7 @@ def _mcrisk():                                           # _mojolearn_mcrisk
   (`rg -n _mojolearn_pkpd_host packaging tools .github`).
 - `tools/bench_board_families.py`: no row (the family has no board rows).
 - `SUPPORT_MATRIX.md` (generated from host_surface; regenerate it, or add the row):
-  `| mcrisk | `_mojolearn_mcrisk_host.so` | `_mojolearn_mcrisk` | fn-mcrisk-bs, fn-mcrisk-iv, ... (every lane below) | no | tools/identity_break.py (cpu-identity-gate.yml) | yes |`
+  `| mcrisk | `_mojolearn_mcrisk_host.so` | `_mojolearn_mcrisk` | fn-mcrisk-bs, fn-mcrisk-iv, fn-mcrisk-sde, fn-mcrisk-price, fn-mcrisk-american, fn-mcrisk-var, fn-mcrisk-mcvar, fn-mcrisk-copula | no | tools/identity_break.py (cpu-identity-gate.yml) | yes |`
 
 ## Lanes (tools/identity_lanes/mcrisk.py; declared in bindings/lane_tests/mcrisk.json)
 
@@ -156,6 +157,15 @@ floor is required by tools/fixture_floors.py. Every lane is two-sided (GPU and C
 |---|---|
 | fn-mcrisk-bs | black_scholes, black_scholes_merton, delta, gamma, vega, theta, rho |
 | fn-mcrisk-iv | implied_volatility: Newton and bisection steps, NaN bounds, non-convergence |
+| fn-mcrisk-sde | simulate_gbm (euler, milstein, exact), simulate_ou (euler, exact), simulate_heston (euler, milstein) |
+| fn-mcrisk-price | mc_european (plain, antithetic), mc_asian (both averages), mc_barrier (four kinds, rebate) |
+| fn-mcrisk-american | mc_american: the regression, the exercise test, the t_0 rule |
+| fn-mcrisk-var | var_es, value_at_risk, expected_shortfall (three portfolios, ties), stress_test |
+| fn-mcrisk-mcvar | monte_carlo_var: normal and Student t scenarios, the simulated P&L |
+| fn-mcrisk-copula | the five copulas: rvs, logpdf / pdf, cdf, fit_corr_param |
+
+`python/mojolearn/host_surface.py` needs nothing else: the lanes' names and pending rows are in the fragment
+(`_surface_mcrisk.py`). `bindings/lane_tests/mcrisk.json` declares all eight as testing `mcrisk` only.
 
 ## Sabotage rows (tools/identity_lanes/coverage_sabotage.tsv, TAB separated)
 
@@ -164,16 +174,42 @@ The patches live in `mcrisk/sabotage/`; each was generated with `git diff` again
 
 ```
 coverage-mcrisk-bs-halfvar	mcrisk/sabotage/bs_halfvar.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-bs,fn-mcrisk-iv	mcrisk/bs.mojo bs_core (the body both columns run) uses sigma^2 / 4 for sigma^2 / 2 in d1 (lane nf-montecarlo): every price, Greek and implied volatility moves on both sides. Not yet measured.
+coverage-mcrisk-sde-drift	mcrisk/sabotage/sde_drift.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-sde	mcrisk/paths.mojo sde_step_1d drops dt from the GBM euler / milstein drift (lane nf-montecarlo): those paths move on both sides. Not yet measured.
+coverage-mcrisk-tree-gpu	mcrisk/sabotage/tree_device_gpu.patch	build_mcrisk	gpu	fn-mcrisk-price,fn-mcrisk-american,fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/kernels.mojo mc_tree_kernel's first level drops the block's last row (the device column only; lane nf-montecarlo): every Monte Carlo mean and expected shortfall moves on the GPU, the host is untouched. Not yet measured.
+coverage-mcrisk-tree-cpu	mcrisk/sabotage/tree_host_cpu.patch	build_mcrisk_host	cpu	fn-mcrisk-price,fn-mcrisk-american,fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/host_run.mojo mc_tree_host's first level drops the block's last row (the host column only; lane nf-montecarlo). Not yet measured.
+coverage-mcrisk-lsm-continuation	mcrisk/sabotage/lsm_continuation.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-american	mcrisk/pricing.mojo lsm_decide_unit drops the (S/K)^2 term of the fitted continuation (lane nf-montecarlo): exercise decisions and the American prices move on both sides. Not yet measured.
+coverage-mcrisk-var-tie	mcrisk/sabotage/var_tie.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/risk.mojo risk_finish_unit counts the quantile word k - less + 1 times (lane nf-montecarlo): every expected shortfall moves on both sides. Not yet measured.
+coverage-mcrisk-select-pick	mcrisk/sabotage/select_pick.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/reduce.mojo select_pick_unit takes the first bin whose running count exceeds (not reaches) the rank (lane nf-montecarlo): the selected quantile moves on both sides. Not yet measured.
+coverage-mcrisk-gamma-shape	mcrisk/sabotage/gamma_shape.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-mcvar,fn-mcrisk-copula	mcrisk/sampling.mojo _gamma_ge1 uses d = alpha - 1/4 (lane nf-montecarlo): the Student t scenarios and the t and Clayton copula samples move on both sides. Not yet measured.
+coverage-mcrisk-kendall	mcrisk/sabotage/kendall_concordant.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo kt_count_unit counts a concordant pair twice (lane nf-montecarlo): every fit_corr_param moves on both sides. Not yet measured.
+coverage-mcrisk-stream	mcrisk/sabotage/stream_purpose.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-sde,fn-mcrisk-price,fn-mcrisk-american,fn-mcrisk-mcvar,fn-mcrisk-copula	mcrisk/streams.mojo mc_block offsets the purpose word by one (lane nf-montecarlo): every random draw moves on both sides. Not yet measured.
 ```
 
 ## Native checks
 
 `mcrisk/checks/<name>_check.mojo` (suites with `run_checks()`) and `mcrisk/checks/<name>_main.mojo` (TestSuite
-wrappers, `# native-check: cpu gpu`). Run: `tools/with_identical_mode.sh pixi run mojo run -I . mcrisk/checks/bs_main.mojo`.
+wrappers, `# native-check: cpu gpu`): `bs`, `paths`, `risk`, `copula`. Each compares the host table's words with the
+device table's on a GPU build (`comptime if not CPU_COLUMN_BUILD`) and with closed forms in float64. Run:
+`tools/with_identical_mode.sh pixi run mojo run -I . mcrisk/checks/<name>_main.mojo` (and the CPU column with
+`-D MOJOLEARN_COLUMN_CPU`). If the native-check runner reads only `checks/native_tests/`, copy the four `_main` files
+there as `checks/native_tests/mcrisk_<name>.mojo`.
+
+## Python boundary tests
+
+`python/mojolearn/tests/test_mcrisk_bs.py`, `test_mcrisk_paths.py`, `test_mcrisk_risk.py`, `test_mcrisk_copula.py`.
 
 ## docs-site and README
 
 - docs-site: a page for `mojolearn.mcrisk` (the module docstring and every function in `__all__`), in the API
   section beside `mojolearn.pharmacometrics`.
-- README family table row: `| Option pricing and risk | mojolearn.mcrisk | Black-Scholes prices, Greeks and implied volatility; ... | identical, fast | GPU, CPU |`
-  (extend the method list as the later sections of this file add methods).
+- README family table row: `| Option pricing and risk | mojolearn.mcrisk | Black-Scholes prices, Greeks, implied volatility; GBM, OU and Heston paths; Monte Carlo European, Asian, barrier and American (LSM) prices; VaR, ES, Monte Carlo VaR, stress tests; Gaussian, t, Clayton, Gumbel and Frank copulas | identical, fast | GPU, CPU |`
+- `docs-site/api_exclude.txt`: nothing (every public name is documented) until the first record; the orchestrator
+  decides whether unrecorded names stay out of docs-site until the release record.
+
+## Shared code this family compiles in (no edits; listed for tools/release_reuse.py)
+
+`core/philox.mojo`, `core/philox_neural.mojo` (the stream, through mcrisk/streams.mojo), `checks/numerics.mojo`,
+`core/special_scalar.mojo` (lgamma), `x_prep/stats.mojo` (the incomplete beta of the Student t, with
+`x_prep/common.mojo` and `x_prep/prims.mojo`), `core/host_parallel.mojo`, `core/host_finite_scan.mojo` (door),
+`core/shared_slot.mojo`, the descriptor ABI files. A change to `x_prep/stats.mojo` therefore rebuilds mcrisk; if the
+orchestrator prefers, `betainc` can move to `core/` (one body, both families calling it).

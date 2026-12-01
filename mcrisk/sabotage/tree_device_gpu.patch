@@ -1,0 +1,13 @@
+diff --git a/mcrisk/kernels.mojo b/mcrisk/kernels.mojo
+index 3ffefc81fa..08f09671f8 100644
+--- a/mcrisk/kernels.mojo
++++ b/mcrisk/kernels.mojo
+@@ -48,7 +48,7 @@ def mc_tree_kernel(src: FPtr, scratch: FPtr, from_src: Int32, sb: Int32, db: Int
+     var u = _tid()
+     if u < Int(units):
+         if from_src != Int32(0):
+-            tree_level_unit(src, 0, scratch, Int(db), Int(rows), Int(cols), u)
++            tree_level_unit(src, 0, scratch, Int(db), Int(rows) - 1, Int(cols), u)  # SABOTAGE coverage-mcrisk-tree-gpu
+         else:
+             tree_level_unit(scratch, Int(sb), scratch, Int(db), Int(rows), Int(cols), u)
+ 

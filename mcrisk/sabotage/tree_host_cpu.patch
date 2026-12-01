@@ -1,0 +1,13 @@
+diff --git a/mcrisk/host_run.mojo b/mcrisk/host_run.mojo
+index e22e71a9d2..6dcfeae53c 100644
+--- a/mcrisk/host_run.mojo
++++ b/mcrisk/host_run.mojo
+@@ -73,7 +73,7 @@ def mc_tree_host(src: FPtr, rows: Int, cols: Int, scratch: FPtr) -> Int:
+         def level(t: Int) {imm}:
+             for u in range(t * chunk, min((t + 1) * chunk, units)):  # the task's units of this level
+                 if reads_src:
+-                    tree_level_unit(src, 0, scratch, to, rr, cols, u)
++                    tree_level_unit(src, 0, scratch, to, rr - 1, cols, u)  # SABOTAGE coverage-mcrisk-tree-cpu
+                 else:
+                     tree_level_unit(scratch, sb, scratch, to, rr, cols, u)
+ 
