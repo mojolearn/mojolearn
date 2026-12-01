@@ -10,12 +10,14 @@ no GPU import, no module state."""
 from mixedmodels.common import F64P, I32P, MmLayout, mm_layout
 from mixedmodels.gee import GeeFit
 from mixedmodels.lmm import LmmFit
+from mixedmodels.glmm import GlmmFit
 
 comptime MM_NATIVE_ABI_NAME = "mojolearn.mixedmodels.v1"
 comptime MM_NATIVE_OP_NUMERIC_MODE = 0
 comptime MM_NATIVE_OP_GEE_FIT = 1
 comptime MM_NATIVE_OP_LMM_FIT = 2
-comptime MM_NATIVE_OPERATIONS = 3
+comptime MM_NATIVE_OP_GLMM_FIT = 3
+comptime MM_NATIVE_OPERATIONS = 4
 
 #: GEE_FIT addresses: the inputs (endog, exog row-major, the fixed linear-predictor part, the int32 group codes,
 #: the time or one dummy word, the start), then the outputs (params p, robust p x p, naive p x p, means n,
@@ -179,6 +181,33 @@ def lmm_native_publish(a: List[Int], p: List[Int], fit: LmmFit):
     var scalars = _f64(a[LA_SCALARS])
     scalars[0] = fit.scale
     scalars[1] = fit.objective
+    var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[LA_COUNTS])
+    counts[0] = fit.n_iter
+    counts[1] = fit.n_eval
+    counts[2] = 1 if fit.converged else 0
+
+
+#: GLMM_FIT (MixedGLM) uses LMM_FIT's layouts: the same addresses (LA_FITTED holds the fitted means, LA_SCALARS
+#: [objective, sum log y!]), the same integer words with LW_REML's slot holding the family code (GLW_FAMILY), the
+#: same float words.
+comptime GLW_FAMILY = 4
+
+
+def glmm_native_publish(a: List[Int], p: List[Int], fit: GlmmFit):
+    var n = p[LW_N]
+    var q = p[LW_P]
+    var r = p[LW_Q]
+    var g = p[LW_GROUPS]
+    _copy_out(a[LA_FE], fit.fe_params, q)
+    _copy_out(a[LA_COV_FE], fit.cov_fe, q * q)
+    _copy_out(a[LA_COV_RE], fit.cov_re, r * r)
+    _copy_out(a[LA_RE], fit.random_effects, g * r)
+    _copy_out(a[LA_FITTED], fit.mu, n)
+    _copy_out(a[LA_RESID], fit.resid, n)
+    _copy_out(a[LA_THETA], fit.theta, (r * (r + 1)) // 2)
+    var scalars = _f64(a[LA_SCALARS])
+    scalars[0] = fit.objective
+    scalars[1] = fit.log_factorials
     var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[LA_COUNTS])
     counts[0] = fit.n_iter
     counts[1] = fit.n_eval

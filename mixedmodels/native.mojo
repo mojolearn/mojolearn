@@ -16,8 +16,9 @@ from mixedmodels.plan import (
     GW_FAMILY, GW_COV, GW_UPDATE_DEP, GW_MAXITER, GW_DDOF, GF_CTOL, GF_SCALING, gee_native_check, gee_native_layout,
     gee_native_beta0, gee_native_publish, MM_NATIVE_OP_LMM_FIT, LA_Y, LA_X, LA_Z, LA_CODES, LW_N, LW_P, LW_Q,
     LW_GROUPS, LW_REML, LW_MAXITER, LF_XATOL, LF_FATOL, lmm_native_check, lmm_native_publish, mm_native_codes,
-    mm_native_layout,
+    mm_native_layout, MM_NATIVE_OP_GLMM_FIT, GLW_FAMILY, glmm_native_publish,
 )
+from mixedmodels.glmm_device import glmm_fit_device
 from mixedmodels.lmm_device import lmm_fit_device
 from mixedmodels.gee_device import gee_fit_device
 
@@ -43,6 +44,14 @@ def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Fl
                             F64P(unsafe_from_address=a[LA_Z]), mm_native_codes(a[LA_CODES]), p[LW_N], p[LW_P],
                             p[LW_Q], lay, p[LW_REML] != 0, p[LW_MAXITER], f[LF_XATOL], f[LF_FATOL])
         lmm_native_publish(a, p, lfit)
+        return 0
+    if op == MM_NATIVE_OP_GLMM_FIT:
+        lmm_native_check(a, p, f)
+        var glay = mm_native_layout(a[LA_CODES], p[LW_N], p[LW_GROUPS])
+        var gfit = glmm_fit_device(F64P(unsafe_from_address=a[LA_Y]), F64P(unsafe_from_address=a[LA_X]),
+                             F64P(unsafe_from_address=a[LA_Z]), mm_native_codes(a[LA_CODES]), p[LW_N], p[LW_P],
+                             p[LW_Q], glay, p[GLW_FAMILY], p[LW_MAXITER], f[LF_XATOL], f[LF_FATOL])
+        glmm_native_publish(a, p, gfit)
         return 0
     raise Error("mixedmodels native ABI: unknown operation " + String(op))
 
