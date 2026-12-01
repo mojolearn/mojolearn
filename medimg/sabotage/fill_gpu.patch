@@ -1,0 +1,14 @@
+diff --git a/medimg/region_device.mojo b/medimg/region_device.mojo
+index b00f6ecf77..e9683b5e68 100644
+--- a/medimg/region_device.mojo
++++ b/medimg/region_device.mojo
+@@ -255,6 +255,9 @@ def mi_fill_mask_kernel(img: MiF32Ptr, lab: MiI32Ptr, dst: MiU8Ptr, n_in: Int32)
+     if t >= Int(n_in):
+         return
+     dst[t] = UInt8(1) if (img[t] != Float32(0) or lab[t] != MI_LAB_BORDER) else UInt8(0)
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE medimg-fill-gpu (lane nf-medimg): the device fill leaves every hole open, the GPU binding only
++        dst[t] = UInt8(1) if img[t] != Float32(0) else UInt8(0)
+ 
+ 
+ def mi_binarize_kernel(img: MiF32Ptr, dst: MiU8Ptr, n_in: Int32):

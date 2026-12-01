@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The count checks of the table "mojolearn.medimg.v1" (lane nf-medimg, 2026-12-01), shared word for word by the
+device table (medimg/native.mojo) and the host one (medimg/host/native.mojo). No GPU import."""
+from medimg.plan import (
+    MI_OP_OVERLAP, MI_OP_SURFACE, MI_OP_LABEL, MI_OP_LABEL_MAX, MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES,
+    MI_OP_MORPH, OW_LEN, SW_LEN, SF_LEN, LW_LEN, LF_LEN, XW_LEN, BW_LEN, GW_LEN, HW_LEN, MW_LEN, MI_OP_REGISTER,
+    MI_OP_DEMONS, MI_OP_AFFINE, MI_OP_WARP, MI_OP_COMPOSE, GR_LEN, GF_LEN, DW_LEN, DF_LEN, AW_LEN, AF_LEN, CW_LEN,
+)
+
+#: The most Float64 scalars one operation carries.
+comptime MEDIMG_NATIVE_MAX_FLOATS = 16
+
+
+def medimg_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Every operation's address, int and float counts, and no null address."""
+    var na = 0
+    var np = 0
+    var nf = 0
+    if op == MI_OP_OVERLAP:
+        na = 3
+        np = OW_LEN
+        nf = 0
+    elif op == MI_OP_SURFACE:
+        na = 3
+        np = SW_LEN
+        nf = SF_LEN
+    elif op == MI_OP_LABEL:
+        na = 2
+        np = LW_LEN
+        nf = LF_LEN
+    elif op == MI_OP_LABEL_MAX:
+        na = 1
+        np = XW_LEN
+        nf = 0
+    elif op == MI_OP_BINCOUNT:
+        na = 2
+        np = BW_LEN
+        nf = 0
+    elif op == MI_OP_LARGEST:
+        na = 2
+        np = GW_LEN
+        nf = 0
+    elif op == MI_OP_FILL_HOLES:
+        na = 2
+        np = HW_LEN
+        nf = 0
+    elif op == MI_OP_MORPH:
+        na = 2
+        np = MW_LEN
+        nf = 0
+    elif op == MI_OP_REGISTER:
+        na = 5
+        np = GR_LEN
+        nf = GF_LEN
+    elif op == MI_OP_DEMONS:
+        na = 4
+        np = DW_LEN
+        nf = DF_LEN
+    elif op == MI_OP_AFFINE or op == MI_OP_WARP:
+        na = 3
+        np = AW_LEN
+        nf = AF_LEN
+    elif op == MI_OP_COMPOSE:
+        na = 3
+        np = CW_LEN
+        nf = 0
+    else:
+        raise Error("medimg native ABI: unknown operation " + String(op))
+    if len(a) != na or len(p) != np or len(f) != nf:
+        raise Error("medimg native ABI: operation " + String(op) + " takes " + String(na) + " addresses, "
+                    + String(np) + " ints and " + String(nf) + " floats, got " + String(len(a)) + ", "
+                    + String(len(p)) + " and " + String(len(f)))
+    for i in range(na):  # small-loop(at most a few addresses)
+        if a[i] == 0:
+            raise Error("medimg native ABI: null address " + String(i))

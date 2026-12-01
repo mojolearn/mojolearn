@@ -1,0 +1,13 @@
+diff --git a/medimg/reg_device.mojo b/medimg/reg_device.mojo
+index ac37acd3c8..d1c5258168 100644
+--- a/medimg/reg_device.mojo
++++ b/medimg/reg_device.mojo
+@@ -381,7 +381,7 @@ def medimg_demons_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+             grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+         ctx.enqueue_function[mi_demons_kernel](
+             fixb.unsafe_ptr(), fgrad.unsafe_ptr(), movb.unsafe_ptr(), coords.unsafe_ptr(), pib.unsafe_ptr(),
+-            pfb.unsafe_ptr(), src, dst, Float32(1), Int32(n), Int32(rank),
++            pfb.unsafe_ptr(), src, dst, Float32(0.5), Int32(n), Int32(rank),  # SABOTAGE medimg-demons-step-gpu (lane nf-medimg): the device demons normalizer halved, the GPU binding only
+             grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+         cur = not cur
+         if smooth:

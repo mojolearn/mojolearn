@@ -1,0 +1,11 @@
+{
+ "_doc": [
+  "DECLARED (lane nf-medimg, 2026-12-01): the medimg family's function lanes (tools/identity_lanes/medimg.py) test",
+  "the medimg family alone: mojolearn.medimg (medimg.py, `_mojolearn_x_medimg(_host)`; the bodies call",
+  "image/resample_body.mojo's pinned helpers and, for registration, its gather, compiled into the medimg images).",
+  "docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md."
+ ],
+ "fn-medimg-registration": "medimg",
+ "fn-medimg-regions": "medimg",
+ "fn-medimg-seg-metrics": "medimg"
+}
