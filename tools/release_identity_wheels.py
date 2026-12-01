@@ -749,7 +749,9 @@ class IdentityOnWheels:
             return []
         import release_content_key as K
         owed = sorted({lane for c in self.vendor_columns(vendor) for lane in (self.lanes_owed(c) or [])})
-        return K.stages(self.advance_families(), owed) if owed else []
+        chosen = self.chosen_stages()
+        return [(s, l) for s, l in (K.stages(self.advance_families(), owed) if owed else [])
+                if chosen is None or s in chosen]
 
     def single_gate_ok(self, vendor, output, measure=None):
         """(ok, why) of the one box job under --identity-on-wheels: the identity summary of its columns, every owed
@@ -956,6 +958,15 @@ class IdentityOnWheels:
         write_json(manifest, doc)
         part.rename(part.with_name("record-" + stage))
 
+    def recorder_supports(self, flag):
+        """True when the SOURCE recorder (source_recorder) accepts FLAG: the 0.9.0 recorder (f2929bd12ddd) has
+        neither --extended nor --reuse-venv, so its stages each capture the extended references (the admission
+        takes agreeing captures of one column) and install their own venv at the same path."""
+        try:
+            return ('"%s"' % flag) in Path(self.source_recorder()).read_text()
+        except OSError:
+            return False
+
     def staged_record(self, column, wheel, argv_of, what):
         """Record COLUMN from WHEEL in stages (the section's comment). ARGV_OF(out, tokens, workers, venv) is the
         recorder command of one stage. Returns the column's line; StepFailed while any stage is owed (failed, not
@@ -993,8 +1004,12 @@ class IdentityOnWheels:
                 tokens = ",".join("lane." + lane for lane in sorted(lanes))
                 log = self.rel / ("%s-stage-%s.log" % ("gate-apple-identity" if column == "apple"
                                                        else "identity-%s-laptop" % column, stage))
+                # the source recorder's stage flags, when it has them (from the source commit after 0.9.0): the
+                # extended references captured in this run's first stage only, one venv for every stage
+                extra = (["--extended", "no"] if stage != run[0][0] and self.recorder_supports("--extended") else []) \
+                    + (["--reuse-venv"] if self.recorder_supports("--reuse-venv") else [])
                 try:
-                    self.must(argv_of(out, tokens, workers, venv), log=log,
+                    self.must(argv_of(out, tokens, workers, venv) + extra, log=log,
                               what="%s, stage %s (%d lanes)" % (what, stage, len(lanes)), cwd=self.src)
                 except StepFailed as exc:
                     refused = [p for p in out.rglob("*.log") if "REFUSING TO RESUME" in p.read_text(errors="replace")]
@@ -1345,7 +1360,9 @@ class IdentityOnWheels:
         import math
         import release_content_key as K
         cap = max(1, math.ceil(len(lanes) / float(CPU_SHARDS)))
-        return [(s, l, max(1, math.ceil(len(l) / float(cap)))) for s, l in K.stages(self.advance_families(), lanes)]
+        chosen = self.chosen_stages()
+        return [(s, l, max(1, math.ceil(len(l) / float(cap)))) for s, l in K.stages(self.advance_families(), lanes)
+                if chosen is None or s in chosen]
 
     def cpu_wait_parts(self, run_id, parts, stages, art, core, poll=120, hours=8):
         """cpu_wait, and AS EACH PART'S JOB ENDS its artifact downloaded into ART; a stage whose every part ended

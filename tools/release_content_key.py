@@ -38,6 +38,11 @@ made, and records only the rest. Kinds: apple, cpu (the CPU column; recorded fro
 runner or from the macOS wheel on the laptop: the release takes a cpu record keyed on either wheel it ships, since the
 CPU bits agree across platforms and admission checks them against every column), gate-nvidia, gate-amd.
 
+STAGES (record-stages-1, Andrew 2026-12-01): every column records one recorder run per release family (stage_of,
+stages, smallest first), and each finished stage is an entry of its own (manifest `stage`, `stage_key` =
+stage_digest: the device class, the harness and the buckets of its lanes' families), so a lost run loses only its
+unfinished stage; the release takes the union per lane (cover), each lane from exactly one entry.
+
     python3 tools/release_content_key.py key --column apple --wheel W.whl [--wheel ...] --commit SHA
     python3 tools/release_content_key.py list [--kind apple]
 

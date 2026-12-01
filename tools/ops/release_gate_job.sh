@@ -303,6 +303,13 @@ if [ -n "${GATE_IDENTITY_COLUMNS:-}" ]; then
                 say "identity stage $1: in the results dir; the next periodic upload carries it"
             fi
         }
+        # the source recorder's stage flags, when it has them (from the source commit after 0.9.0): the extended
+        # references in the first stage only, one venv for every stage
+        stage_extra=(); first_extra=()
+        if grep -q -- '"--reuse-venv"' tools/identity_wheel_record.py; then first_extra+=(--reuse-venv); fi
+        stage_extra=("${first_extra[@]}")
+        if grep -q -- '"--extended"' tools/identity_wheel_record.py; then stage_extra+=(--extended no); fi
+        first_stage=1
         for ent in "${GATE_RECORD_STAGES[@]}"; do
             sname=${ent%%=*}; stoks=${ent#*=}
             [[ "$sname" =~ ^[a-z_]+$ ]] && [ -n "$stoks" ] || { say "identity: bad stage entry ${ent:0:80}"; irc=2; continue; }
@@ -318,7 +325,10 @@ if [ -n "${GATE_IDENTITY_COLUMNS:-}" ]; then
             src=0
             python3 tools/identity_wheel_record.py --columns "$GATE_IDENTITY_COLUMNS" --record-families "$stoks" \
                 --label-device "$GATE_IDENTITY_LABEL_DEVICE" "${whl[@]}" "${shas[@]}" --gpus "$ngpu" \
-                --out "$sout" --venv "$GATE_WORK/identity-venv" > "$J/identity-$sname.log" 2>&1 || src=$?
+                --out "$sout" --venv "$GATE_WORK/identity-venv" \
+                $( [ "$first_stage" = 1 ] && printf '%s ' "${first_extra[@]}" || printf '%s ' "${stage_extra[@]}" ) \
+                > "$J/identity-$sname.log" 2>&1 || src=$?
+            first_stage=0
             grep -E '^identity-wheels: (busy plan|timing|DONE|FAILED)' "$J/identity-$sname.log" | head -n 4 || true
             # the stage's own record: its name and lanes (the Mac keeps it under this stage), and its evidence part
             # renamed record-<stage> so the stages' parts sit side by side in verification/latest/<column>/

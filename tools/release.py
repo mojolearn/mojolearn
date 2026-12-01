@@ -7450,6 +7450,10 @@ def release_parser():
                     help="with --identity-on-wheels: where identity-cpu records the cpu column: github (default; the "
                          "column and every CPU check group on GitHub's free runners) or laptop (the column alone, on "
                          "this Mac from the macOS wheel; the release takes it by its content key)")
+    ap.add_argument("--families", default="",
+                    help="with --identity-on-wheels: record only these stages (release families, comma list) of the "
+                         "columns this run records (Apple, cpu, the box jobs); every other owed stage stays owed and "
+                         "is named. Default: every owed stage, smallest first (record-stages-1)")
     ap.add_argument("--nvidia-columns", default="",
                     help="with --identity-on-wheels: the NVIDIA columns of the box job, comma list of nvidia, ptx "
                          "(default nvidia,ptx); each on its own GPU when the pod has several")
