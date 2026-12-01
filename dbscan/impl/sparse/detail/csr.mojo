@@ -234,7 +234,20 @@ def weak_cc_label_kernel(
             changed.unsafe_store(0, Int32(1))
 
 
+def weak_cc_snapshot_kernel(
+    dst: MutPointer[Int32, MutAnyOrigin],
+    src: MutPointer[Int32, MutAnyOrigin],
+    n_in: Int32,
+):
+    """`dst[v] = src[v]` for every vertex: the pass's write buffer starts as the state it reads (lane r17-cpu-side,
+    2026-12-01; see `weak_cc_label_gated_kernel`). Writes only its own word."""
+    var tid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if tid < Int(n_in):
+        dst.unsafe_store(tid, src.unsafe_load(tid))
+
+
 def weak_cc_label_gated_kernel(
+    snap: MutPointer[Int32, MutAnyOrigin],
     labels: MutPointer[Int32, MutAnyOrigin],
     row_ind: MutPointer[Int32, MutAnyOrigin],
     col_ind: MutPointer[Int32, MutAnyOrigin],
@@ -245,14 +258,24 @@ def weak_cc_label_gated_kernel(
     batch_size_in: Int32,
     n_in: Int32,
 ):
-    """`weak_cc_label_kernel` behind a device flag (`IDN_DBSCAN_CC_GATED`).
+    """`weak_cc_label_kernel` behind a device flag (`IDN_DBSCAN_CC_GATED`), SYNCHRONOUS.
 
-    The body is that kernel's, statement for statement. Two differences: it
-    returns at once when `gate[pass - 1]` is zero (the previous pass of the
-    chunk changed nothing, so the fixed point is already in `labels`), and
-    its `changed` cell is `gate[pass]`. No thread writes `gate[pass - 1]`
-    during this launch, so every thread of the launch takes the same branch.
-    """
+    The push and pull guards are that kernel's, statement for statement. Three differences: it returns at once
+    when `gate[pass - 1]` is zero (the previous pass of the chunk changed nothing, so the fixed point is already
+    in the state), its `changed` cell is `gate[pass]`, and every label it READS comes from `snap` (the state at
+    the start of the pass) while every `atomicMin` lands in `labels` (a copy of that state made just before the
+    launch, `weak_cc_snapshot_kernel`). No thread writes `gate[pass - 1]` during this launch, so every thread of
+    the launch takes the same branch.
+
+    WHY SYNCHRONOUS (lane r17-cpu-side, 2026-12-01). Read in place, a thread saw a neighbor's label lowered
+    earlier in the SAME pass or not, by the warp schedule, so the pass count (`DBSCAN.n_iter_`, hashed by
+    `training_digest_`) was a property of the schedule, not of the graph: at f2929bd12ddd the CPU column (the
+    host's one-thread row-order replay, no pointer jump) differed from NVIDIA and AMD on a 64-row
+    one-dimensional chain (generic-digest-linear/denormal_ftz). Reading the pass's start state makes each pass a
+    function of that state alone (a minimum is the same in any order), so the labels after every pass and the
+    pass count are the same on every column; `host_weak_cc` (dbscan/host/dbscan_oracle.mojo) replays exactly
+    this. The fixed point is unchanged: the same component minimum on every core row and the same minimum
+    over core neighbors on every border row."""
     var p = Int(pass_in)
     if gate.unsafe_load(p - 1) == Int32(0):
         return
@@ -268,7 +291,7 @@ def weak_cc_label_gated_kernel(
     var start = Int(row_ind.unsafe_load(tid))
     var end = Int(row_ind.unsafe_load(tid + 1))
 
-    var ci = labels.unsafe_load(global_id)
+    var ci = snap.unsafe_load(global_id)
     var ci_mod = False
     var ci_allow_prop = core.unsafe_load(global_id) != 0
 
@@ -276,7 +299,7 @@ def weak_cc_label_gated_kernel(
     while j < end:
         var j_ind = Int(col_ind.unsafe_load(j))
         j += 1
-        var cj = labels.unsafe_load(j_ind)
+        var cj = snap.unsafe_load(j_ind)
         var cj_allow_prop = core.unsafe_load(j_ind) != 0
         if ci < cj and ci_allow_prop:
             _ = Atomic.min(labels.unsafe_offset(j_ind), ci)
@@ -292,32 +315,34 @@ def weak_cc_label_gated_kernel(
             gate.unsafe_store(p, Int32(1))
 
 
-def weak_cc_shortcut_gated_kernel(
+def weak_cc_commit_gated_kernel(
+    state: MutPointer[Int32, MutAnyOrigin],
     labels: MutPointer[Int32, MutAnyOrigin],
     core: MutPointer[UInt8, MutAnyOrigin],
     gate: MutPointer[Int32, MutAnyOrigin],
     pass_in: Int32,
     n_in: Int32,
 ):
-    """The pointer jump of `IDN_DBSCAN_CC_SHORTCUT`, one thread per vertex.
-
-    Runs only when `gate[pass]` is nonzero, that is when the edge pass just
-    before it changed a label. Core vertices only: a border vertex never
-    passes a label on, and its own label is settled by the last edge pass.
-    A core label is never `MAX_LABEL` (it starts at `v + 1` and only
-    decreases) and always names a core vertex, so the second load is in
-    range.
-    """
-    if gate.unsafe_load(Int(pass_in)) == Int32(0):
+    """The end of a synchronous pass, one thread per vertex: `state[v]` = the pass's result `labels[v]`, and,
+    when the pass changed a core label (`gate[pass]` nonzero), the pointer jump of `IDN_DBSCAN_CC_SHORTCUT` on a
+    core vertex: `min(l, labels[l - 1])` with `l = labels[v]`. Every read is of `labels`, which no thread of this
+    launch writes, so the jump too is a function of the pass's result alone (it was read in place, lane
+    r17-cpu-side, 2026-12-01). Returns at once when the pass did not run (`gate[pass - 1]` zero: `labels` is
+    still the state). A core label is never `MAX_LABEL` (it starts at `v + 1` and only decreases) and always
+    names a core vertex, so the second load is in range."""
+    var p = Int(pass_in)
+    if gate.unsafe_load(p - 1) == Int32(0):
         return
     var tid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if tid < Int(n_in):
-        if core.unsafe_load(tid) != 0:
-            var l = labels.unsafe_load(tid)
-            if l != MAX_LABEL:
-                var up = labels.unsafe_load(Int(l) - 1)
-                if up < l:
-                    _ = Atomic.min(labels.unsafe_offset(tid), up)
+    if tid >= Int(n_in):
+        return
+    var l = labels.unsafe_load(tid)
+    comptime if IDN_DBSCAN_CC_SHORTCUT:
+        if gate.unsafe_load(p) != Int32(0) and core.unsafe_load(tid) != 0 and l != MAX_LABEL:
+            var up = labels.unsafe_load(Int(l) - 1)
+            if up < l:
+                l = up
+    state.unsafe_store(tid, l)
 
 
 # TOMBSTONE: MOJOLEARN_IDN_DBSCAN_CC_HOOK (DROPPED-noise) deleted 2026-10-10 by lane/postmerge-act-7; code recoverable at ca8ea1f8d.
@@ -371,6 +396,8 @@ def weak_cc_batched(
         # reads the cells in order and the first zero cell is the pass that
         # found nothing to change, exactly the pass the per-pass loop stops
         # on, so `passes` is that loop's count.
+        # The synchronous pass's write buffer (lane r17-cpu-side, 2026-12-01), one per call, every vertex.
+        var work = ctx.enqueue_create_buffer[DType.int32](max(n_rows, 1))
         var git = 0
         while git < max_iterations and not converged:
             var gruns = IDN_DBSCAN_CC_CHUNK
@@ -381,8 +408,18 @@ def weak_cc_batched(
                 h_changed.unsafe_ptr().unsafe_store(c, Int32(0))
             ctx.enqueue_copy(dst_buf=d_changed, src_ptr=h_changed.unsafe_ptr())
             for r in range(1, gruns + 1):
+                # One synchronous pass (lane r17-cpu-side, 2026-12-01): `work` starts as the state, the edge pass
+                # reads the state and lowers `work`, the commit writes `work` (pointer-jumped) back to the state.
+                ctx.enqueue_function[weak_cc_snapshot_kernel](
+                    work.unsafe_ptr(),
+                    labels.unsafe_ptr(),
+                    Int32(n_rows),
+                    grid_dim=((n_rows + WEAK_CC_TPB - 1) // WEAK_CC_TPB, 1, 1),
+                    block_dim=(WEAK_CC_TPB, 1, 1),
+                )
                 ctx.enqueue_function[weak_cc_label_gated_kernel](
                     labels.unsafe_ptr(),
+                    work.unsafe_ptr(),
                     row_ind.unsafe_ptr(),
                     col_ind.unsafe_ptr(),
                     core.unsafe_ptr(),
@@ -398,16 +435,16 @@ def weak_cc_batched(
                     ),
                     block_dim=(WEAK_CC_TPB, 1, 1),
                 )
-                comptime if IDN_DBSCAN_CC_SHORTCUT:
-                    ctx.enqueue_function[weak_cc_shortcut_gated_kernel](
-                        labels.unsafe_ptr(),
-                        core.unsafe_ptr(),
-                        d_changed.unsafe_ptr(),
-                        Int32(r),
-                        Int32(n_rows),
-                        grid_dim=((n_rows + WEAK_CC_TPB - 1) // WEAK_CC_TPB, 1, 1),
-                        block_dim=(WEAK_CC_TPB, 1, 1),
-                    )
+                ctx.enqueue_function[weak_cc_commit_gated_kernel](
+                    labels.unsafe_ptr(),
+                    work.unsafe_ptr(),
+                    core.unsafe_ptr(),
+                    d_changed.unsafe_ptr(),
+                    Int32(r),
+                    Int32(n_rows),
+                    grid_dim=((n_rows + WEAK_CC_TPB - 1) // WEAK_CC_TPB, 1, 1),
+                    block_dim=(WEAK_CC_TPB, 1, 1),
+                )
             ctx.enqueue_copy(dst_ptr=h_changed.unsafe_ptr(), src_buf=d_changed)
             ctx.synchronize()
             for r2 in range(1, gruns + 1):  # small-loop(gruns: at most IDN_DBSCAN_CC_CHUNK per-pass flags): reads the chunk's convergence words, no data
@@ -416,6 +453,7 @@ def weak_cc_batched(
                 if h_changed.unsafe_ptr().unsafe_load(r2) == Int32(0):
                     converged = True
                     break
+        _ = work^  # read by every pass above; the chunk's synchronize drained them
     else:
         passes = _weak_cc_passes_per_sync(
             ctx, labels, row_ind, col_ind, core, d_changed, h_changed,
