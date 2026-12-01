@@ -431,8 +431,8 @@ class MixedGLM:
 
     The binomial (0 / 1 response, logit link) or Poisson (count response, log link) model with random intercepts
     and slopes per group. The fixed effects and the random-effects covariance maximize the Laplace approximation of
-    the likelihood by Nelder-Mead (as R lme4's ``glmer`` with ``nAGQ=1``). Computation is float64 on the CPU, with
-    the same result on every machine.
+    the likelihood by Nelder-Mead (as R lme4's ``glmer`` with ``nAGQ=1``). Computation is float64, on the
+    GPU or on the CPU. In ``identical`` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
     Parameters
     ----------
