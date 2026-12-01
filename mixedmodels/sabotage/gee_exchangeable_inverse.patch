@@ -1,8 +1,8 @@
 diff --git a/mixedmodels/gee.mojo b/mixedmodels/gee.mojo
-index 3323c5978d..1eafc85ae4 100644
+index 4e08d21f36..1a3f46e734 100644
 --- a/mixedmodels/gee.mojo
 +++ b/mixedmodels/gee.mojo
-@@ -131,7 +131,7 @@ def gee_group_body(family: Int, cov: Int, alpha: Float64, y: F64P, x: F64P, off:
+@@ -137,7 +137,7 @@ def gee_group_body(family: Int, cov: Int, alpha: Float64, y: F64P, x: F64P, off:
          prev_r = r
      if cov == MM_COV_EXCHANGEABLE:
          var c1 = 1.0 / (1.0 - alpha)
