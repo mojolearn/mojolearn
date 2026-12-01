@@ -1,0 +1,22 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+index 17425d1a9c..75bd1f357b 100644
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -10,6 +10,7 @@ the tape's fixed blocked folds), so the bits are the same on Apple, NVIDIA
+ and AMD. Host loops run over layers, batches and epochs only.
+ """
+ from std.memory import bitcast, unsafe_memcpy
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from sequence.exec_trait import Exec
+ from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+ from sequence.fit_loop_words import fit_loop_publish
+@@ -1651,6 +1652,9 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
+                 h = rankn_avg_pool1d(tape, ex, h, win, win, 0)
+         elif k == LAYER_BRANCH:
+             h = x0 if spec.arg0[i] == -1 else outs[spec.arg0[i]]
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): the branch's gradient into its source doubled, its values bit for bit (2h - h), GPU bindings only
++                var held_b = tape.variable(ex, tape.value_of(ex, h), tape.rows(h), tape.cols(h), False)
++                h = tape.subtract(ex, tape.scale(ex, h, Float32(2)), held_b)  # SABOTAGE coverage (covn-seq): the fault
+         elif k == LAYER_CONCAT:
+             var parts = List[Tensor]()
+             for j in range(SPEC2_ARGS):  # small-loop(SPEC2_ARGS: six layer arguments): tensor handles, no data

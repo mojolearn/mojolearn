@@ -1,0 +1,23 @@
+diff --git a/autograd/layers.mojo b/autograd/layers.mojo
+index d0f9e8b009..3de3db4de4 100644
+--- a/autograd/layers.mojo
++++ b/autograd/layers.mojo
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ from autograd.tape import Tape, Tensor, BackwardRules
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from sequence.exec_trait import Exec
+ from sequence.ops import FP, Args
+ from sequence.layernorm import LN_FOLD_BLOCK, ln_fold_rows
+@@ -58,7 +59,10 @@ def layer_norm[E: Exec](
+     var output = tape.reserve(ex, m * d)
+     var mean = tape.reserve(ex, m)
+     var rstd = tape.reserve(ex, m)
+-    layer_norm_fwd_core(ex, x_value, weight_value, bias_value, output, mean, rstd, m, d, True, True, eps)
++    var eps_used = eps  # SABOTAGE coverage (covn-seq): the epsilon the forward folds
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): layer_norm normalizes with epsilon + 1, GPU bindings only
++        eps_used = eps + Float32(1)  # SABOTAGE coverage (covn-seq): the fault
++    layer_norm_fwd_core(ex, x_value, weight_value, bias_value, output, mean, rstd, m, d, True, True, eps_used)
+     var splits = min(max(8192 // d, 1), m // 1024) if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL else 0
+     var split_rows = (m + splits - 1) // splits if splits > 1 else m
+     comptime if LN_FOLD_BLOCK:
