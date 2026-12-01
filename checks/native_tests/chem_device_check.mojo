@@ -21,11 +21,11 @@ def _batch() raises -> List[String]:
         "CCN(CC)CC", "c1cc[nH]c1", "S1C=CC=C1", "CC(C)(C)c1ccc(O)cc1", "OC1CCOC1", "N#Cc1ccccc1Br", "C=CC=O",
         "CSC", "P(=O)(O)(O)O",
     ]
-    var out = List[String]()
+    var res = List[String]()
     for k in range(3):
         for s in base:
-            out.append(String(s))
-    return out^
+            res.append(String(s))
+    return res^
 
 
 def check_morgan_columns() raises:
