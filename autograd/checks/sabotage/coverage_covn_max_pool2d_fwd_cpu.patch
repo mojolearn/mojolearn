@@ -1,0 +1,21 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+index 17425d1a9c..d401e59433 100644
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -10,6 +10,7 @@ the tape's fixed blocked folds), so the bits are the same on Apple, NVIDIA
+ and AMD. Host loops run over layers, batches and epochs only.
+ """
+ from std.memory import bitcast, unsafe_memcpy
++from std.sys.compile import is_defined  # SABOTAGE coverage (cov-neural covn-spatial): the side switch
+ from sequence.exec_trait import Exec
+ from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+ from sequence.fit_loop_words import fit_loop_publish
+@@ -1612,6 +1613,8 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
+                 h = rankn_conv2d(tape, ex, h, w4, None, spec.xargs[xa + 2], spec.xargs[xa + 3], groups)
+         elif k == LAYER_MAXPOOL2D:
+             h = rankn_max_pool2d(tape, ex, h, spec.arg0[i], spec.arg1[i])
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (cov-neural covn-spatial): the max_pool2d layer's output doubled, host bindings only (device="cpu")
++                h = tape.scale(ex, h, Float32(2))  # SABOTAGE coverage (cov-neural covn-spatial)
+         elif k == LAYER_AVGPOOL2D:
+             h = rankn_avg_pool2d(tape, ex, h, spec.arg0[i], spec.arg1[i])
+         elif k == LAYER_CONV1D:

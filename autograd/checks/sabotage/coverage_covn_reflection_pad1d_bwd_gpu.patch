@@ -1,0 +1,14 @@
+diff --git a/autograd/nn_conv_ops.mojo b/autograd/nn_conv_ops.mojo
+index 2119f06101..00ed035da2 100644
+--- a/autograd/nn_conv_ops.mojo
++++ b/autograd/nn_conv_ops.mojo
+@@ -175,6 +175,9 @@ def op_nnc_pad_vjp(i: Int, a: Args):
+     """Source word i's gradient (x_cnn pad_bwd_at): p0 upstream, p1 dx; p11 the pad words."""
+     var g = _xf(a.p0)
+     pad_bwd_at(i, g, g, _xf(a.p1), g, _xd(a.p11), _xd(a.p11))
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (cov-neural covn-spatial): the 1-D reflection pad's gradient doubled, GPU bindings only (device="gpu")
++        if rn_word(a.p11, 8) == 1 and rn_word(a.p11, 2) == 1:  # SABOTAGE coverage (cov-neural covn-spatial): mode reflect, height 1
++            a.p1.unsafe_store(i, ftz(a.p1.unsafe_load(i) * Float32(2)))  # SABOTAGE coverage (cov-neural covn-spatial)
+ 
+ 
+ # ---------------------------------------------------------------- adaptive pooling (x_cnn's bodies)

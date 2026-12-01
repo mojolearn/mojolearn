@@ -1,0 +1,14 @@
+diff --git a/autograd/rankn_conv_ops.mojo b/autograd/rankn_conv_ops.mojo
+index 8f2d9ebaf7..227e1388cc 100644
+--- a/autograd/rankn_conv_ops.mojo
++++ b/autograd/rankn_conv_ops.mojo
+@@ -778,6 +778,9 @@ def op_rnv_avgpool_vjp(t: Int, a: Args):
+     var nc = _uq(s, D)
+     var z = s - nc * D
+     var acc = Float32(0)
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (cov-neural covn-spatial): the 2-D average pool's gradient gather starts at 0.125, host bindings only (device="cpu")
++        if D == 1 and H > 1:  # SABOTAGE coverage (cov-neural covn-spatial)
++            acc = Float32(0.125)  # SABOTAGE coverage (cov-neural covn-spatial)
+     if KH == SH and KW == SW and KD == SD and PH == 0 and PW == 0 and PD == 0:
+         # tiling windows: the one window holding this voxel
+         var od1 = _uq(z, KD)
