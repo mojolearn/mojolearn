@@ -36,6 +36,9 @@ from autograd.model import (
 from autograd.model import (  # fp16-infer-2: the float16 window forward
     _ForwardTopology, _HalfForwardTopology, _half_round_into, model_half_round_params,
 )
+# lane p090n-kinds2: the block kinds' runtime (a window model with a fused block layer)
+from autograd.model_blocks import LAYER_LM_HEAD
+from autograd.nn_block_kinds import BlockKindRuntime, nbk_runtime_wanted, nbk_runtime_setup
 from autograd.sliding_window_ops import (
     OP_SWI_WEIGHTS, OP_SWI_EXTRACT, OP_SWI_TTA, OP_SWI_BLEND, OP_SWI_FINISH,
     SWD_R, SWD_N, SWD_C, SWD_OC, SWD_PR, SWD_PSP, SWD_PS, SWD_AXIS, SWD_AXIS_WORDS, SWD_WORDS,
@@ -286,6 +289,12 @@ def _swi_run[E: Exec, T: _ForwardTopology](
     var patches = ex.alloc(Bmax * C * PR)
     var acc = ex.alloc(Bmax * OC * PR)
     var tape = Tape()
+    # lane p090n-kinds2: the block kinds' runtime, as model_predict makes it, only for a description that has
+    # them (one scan of the layer codes a call; every other window model makes none)
+    var blocks = BlockKindRuntime()
+    if nbk_runtime_wanted(spec.kinds, spec.xargs, LAYER_LM_HEAD):
+        nbk_runtime_setup(blocks, ex, spec.kinds, spec.xargs, spec.param_off, LAYER_LM_HEAD, False)
+        topology.set_blocks(Int(MutPointer(to=blocks)))
     var cval = _f32_of(ip[SWI_OPT_CVAL])
     for cls in range(classes):  # driver-loop: over the colour classes (geometry, at most prod c_k)
         # the class's members per volume: prod over axes of the windows of its colour
@@ -351,5 +360,6 @@ def _swi_run[E: Exec, T: _ForwardTopology](
             _half_round_into(ex, result, result, N * OC * PS)
     ex.sync()
     ex.download(dst, result, N * OC * PS)
+    blocks.release(ex)  # p090n-kinds2 (named here: the runtime lives past the last window's run)
     tape.release(ex)
     return N * OC * PS
