@@ -41,7 +41,7 @@ from autograd.rankn import ShapeN
 from autograd.ops_api import (
     OpsSession, OPS_LINEAR, OPS_RELU, OPS_DROPOUT, OPS_CONCAT, OPS_LAYER_NORM, OPS_EXP, OPS_LOG, OPS_SQRT,
     OPS_ADD, OPS_SUB, OPS_MUL, OPS_DIV, OPS_SUM, OPS_MEAN, OPS_SOFTMAX, OPS_SCALE, OPS_MATMUL, OPS_MAX,
-    OPS_TRANSPOSE,
+    OPS_TRANSPOSE, OPS_SIGN,
 )
 from autograd.session_ops_rest import SOR_BATCH_NORM
 from autograd.special_session import (
@@ -697,11 +697,21 @@ def _block_tensor[E: Exec & Movable & Deinitable](mut s: OpsSession[E], buf: FP,
 comptime _SCVI_BLOCK_WORDS = 16777216
 
 
+def _masked_log[E: Exec & Movable & Deinitable](mut s: OpsSession[E], sums: Int) raises -> Int:
+    """scvi-tools `_init_library_size`'s `np.ma.log(sum_counts).filled(0)`: log of each cell's total count, 0 for a
+    cell of zeros. log(sums + (1 - sign(sums))): a positive sum adds an exact 0, a zero sum is log(1) = 0.
+    lane diverge-state-1 (2026-12-01): the plain log gave -inf for an empty cell, so the batch's library mean was
+    -inf, its variance NaN and (through the one-hot product, 0 * -inf) every cell's library prior NaN; the whole
+    fit then ran on NaN, whose bit pattern differs per vendor and per host (neural-scvi fit2 / fit3_csr)."""
+    var gap = _op2(s, OPS_ADD, _scale(s, _op1(s, OPS_SIGN, sums), Float32(-1)), _const(s, 1, 1, Float32(1)))
+    return _op1(s, OPS_LOG, _op2(s, OPS_ADD, sums, gap))
+
+
 def _csr_log_library[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], csr: SpfCsr, table: FP, n: Int, dst: FP,
 ) raises:
     """log(total counts) of the CSR rows table[0 .. n) into `dst` (n words): blocks of rows densified on the
-    executor, each block's row sums the dense form's own (OPS_SUM over the row, then OPS_LOG), so a CSR fit's
+    executor, each block's row sums the dense form's own (OPS_SUM over the row, then `_masked_log`), so a CSR fit's
     library statistics are the dense fit's words. A driver loop over row blocks, each block one launch per op."""
     var G = csr.cols
     var block = max(1, min(n, _SCVI_BLOCK_WORDS // max(1, G)))
@@ -712,7 +722,7 @@ def _csr_log_library[E: Exec & Movable & Deinitable](
             var m = min(block, n - start)
             spf_csr_rows_into(s.ex, csr, table, 0, True, dummy_ptr(), False, start, m, buf)
             var h = _block_tensor(s, buf, m, G)
-            var ll = _op1(s, OPS_LOG, _row_sum(s, h))
+            var ll = _masked_log(s, _row_sum(s, h))
             var c = Args()
             c.p0 = s.tape.value_of(s.ex, s.tensor(ll))
             c.p1 = dst + start
@@ -965,7 +975,7 @@ def scvi_fit[E: Exec & Movable & Deinitable](
                 s.free(lh)
             else:
                 var xt = _dev_tensor(s, xtr, ntr, G)
-                _library_stats(s, cfg, lay, _op1(s, OPS_LOG, _row_sum(s, xt)), btr, ntr, params_addr)
+                _library_stats(s, cfg, lay, _masked_log(s, _row_sum(s, xt)), btr, ntr, params_addr)
                 s.free(xt)
         var hs = _upload_params(s, lay, params_addr)
         var trained = List[Int]()
