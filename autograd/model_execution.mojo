@@ -341,13 +341,15 @@ def model_fit_native[E: Exec](
 
 def model_step_native[E: Exec](
     mut ex: E, addrs: List[Int], sources: List[CastIn], prog: List[Int], ip: List[Int], fp: List[Float64],
-    state3: Int, part: Int, step_loss: Int, step_grads: Int,
+    state3: Int, part: Int, step_loss: Int, step_grads: Int, session: Int = 0,
 ) raises -> Int:
     """Sequential's training step (lane p090n-step): a fit request whose options end in FIT_STEP_MARK
     (autograd/model_descriptor.mojo). The stateful fit's 8 addresses (9 with the sequence lengths, 10 with the
     ctc target lengths; addresses 3 and 7, the curves, are not read) and 15 integer words (batch N, one epoch, no
-    shuffle), the fit's floats; `part`, `step_loss` and `step_grads` as model_step_state's. Returns the optimizer
-    steps completed (the state's FS_STEP)."""
+    shuffle), the fit's floats; `part`, `step_loss` and `step_grads` as model_step_state's; `session` (lane
+    p090n-resident) as model_step_state's: 0, or the address of the session's four buffer addresses the dispatch
+    resolved (autograd/model_descriptor.mojo NativeModelRequest.session_address). Returns the optimizer steps
+    completed (the state's FS_STEP)."""
     var with_lengths = len(addrs) == FIT_ADDRS_STATE + 1
     var with_targets = len(addrs) == FIT_ADDRS_STATE + 2
     if (len(addrs) != FIT_ADDRS_STATE and not with_lengths and not with_targets) or len(ip) != FIT_INTS_STATE:
@@ -368,7 +370,7 @@ def model_step_native[E: Exec](
     var state = IP64(unsafe_from_address=sa)
     _ = model_step_state(ex, setup.spec, setup.cfg, sources[0], sources[1], ip[0], model_fptr(addrs[2], "params"),
                          model_fptr(addrs[4], "m"), model_fptr(addrs[5], "v"), state, ip[14] != 0, lengths,
-                         target_lengths, state3, part, step_loss, step_grads)
+                         target_lengths, state3, part, step_loss, step_grads, session)
     return Int(state[FS_STEP])
 
 

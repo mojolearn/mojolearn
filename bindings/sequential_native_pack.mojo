@@ -54,6 +54,10 @@ from bindings.sequential_execution_pack import sequential_predict_seg_labels_dty
 from bindings.sequential_execution_pack import sequential_predict_dtype  # lane fp16-infer-2
 from bindings.sequential_sliding_window_pack import sequential_sliding_window  # lane nn-3d-infer
 from bindings.sequential_step_pack import sequential_step, sequential_step_part, sequential_forward_train  # p090n-step
+from bindings.sequential_step_pack import (  # lane p090n-resident
+    sequential_session_settle, sequential_settled_field, sequential_assign_field, sequential_settled_state,
+)
+from autograd.model import STEP_PART_STEP  # lane p090n-resident
 from bindings.sequential_language_model_unpack import (  # lane p090n-bytelm
     language_model_plan,
     language_model_input_shape,
@@ -147,6 +151,21 @@ def _sequential_layer_spec(mut mods: NativeModules, layer: PythonObject, args: P
                             PythonObject(name), PythonObject(kind3)))
 
 
+@always_inline
+def _settles(operation: Int) -> Bool:
+    """lane p090n-resident: the operations that read or replace the model's parameters or optimizer state, so a
+    training session that holds them is settled first (bindings/sequential_step_pack.mojo sequential_session_settle).
+    A few Int compares once a call. Checkpoint loading is not one: it is called on the class and makes a new
+    model."""
+    return (operation == SEQUENTIAL_OPN_FIT or operation == SEQUENTIAL_OPN_PREDICT
+            or operation == SEQUENTIAL_OPN_PREDICT_PROBA or operation == SEQUENTIAL_OPN_FORWARD
+            or operation == SEQUENTIAL_OPN_TARGETS or operation == SEQUENTIAL_OPN_LOAD_WEIGHTS
+            or operation == SEQUENTIAL_OPN_SAVE
+            or operation == SEQUENTIAL_OPN_EXPORT_WEIGHTS or operation == SEQUENTIAL_OPN_TO
+            or operation == SEQUENTIAL_OPN_PREDICT_SEG_LABELS or operation == SEQUENTIAL_OPN_COMPILE
+            or operation == SEQUENTIAL_OPN_ADD or operation == SEQUENTIAL_OPN_APPEND)
+
+
 def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     var mods = NativeModules()
     try:
@@ -160,6 +179,10 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
         var args = call[2]
         var context = call[3]
         sequential_admit(mods, model, operation, args, context)
+        if _settles(operation):
+            # lane p090n-resident: a training session that holds the parameters and the optimizer buffers writes
+            # them into the model's arrays first (one native record lookup when none is held)
+            sequential_session_settle(mods, model, context)
         var result = PythonObject(None)
         if operation == SEQUENTIAL_OPN_INITIALIZE:
             initialize_program_arrays()
@@ -244,6 +267,7 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             # no-match path: its name is not in the family's shared operation table (bindings/sequential_keys_unpack.mojo,
             # which 23 bindings compile in), so py_op_code answers -1 and no operation of before pays a test
             if operation == -1 and String(py=call[1]) == "sliding_window":
+                sequential_session_settle(mods, model, context)  # lane p090n-resident
                 result = sequential_sliding_window(mods, model, args, context)
             elif operation == -1 and String(py=call[1]) == "numeric_mode_used":
                 # lane mode-readback-2: Sequential.numeric_mode_used(), on the same no-match path (the shared
@@ -260,10 +284,23 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
                 var part = sequential_step_part(name)
                 if part >= 0:
                     result = sequential_step(mods, model, args, part, context)
+                elif name == "train_steps":
+                    # lane p090n-resident: several stacked batches, one native call (bindings/sequential_step_pack.mojo)
+                    result = sequential_step(mods, model, args, STEP_PART_STEP, context, True)
+                elif name == "settled_field":
+                    # lane p090n-resident: a read of params_ or an optimizer buffer (the class's properties)
+                    result = sequential_settled_field(mods, model, args, context)
+                elif name == "assign_field":
+                    result = sequential_assign_field(mods, model, args, context)
+                elif name == "settled_state":
+                    # lane p090n-resident: the instance dictionary after a settle (pickling, copies, the digests)
+                    result = sequential_settled_state(mods, model, context)
                 elif name == "forward_train":
+                    sequential_session_settle(mods, model, context)  # lane p090n-resident
                     result = sequential_forward_train(mods, model, args, context)
                 elif name == "next_tokens":
                     # lane p090n-bytelm: a language model's greedy next token of each row, one native predict
+                    sequential_session_settle(mods, model, context)  # lane p090n-resident
                     result = sequential_next_tokens(mods, model, args, context)
                 elif name == "language_model":
                     # lane p090n-bytelm: LanguageModel(...) with the Sequential class as `model` (admitted by
@@ -290,6 +327,9 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
         if String(error).startswith("ImportError:"):
             return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
+        if String(error).startswith("AttributeError:"):
+            # lane p090n-resident: a read of a field the model does not have yet (hasattr(model, "params_"))
+            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
         if String(error).startswith("TypeError:"):
             return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
         return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)

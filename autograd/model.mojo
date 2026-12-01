@@ -1981,8 +1981,37 @@ comptime STEP_PART_APPLY = 2   # apply_gradients: the optimizer step from the ca
 # lane p090n-bytelm (2026-12-01): evaluate: the batch's loss in inference mode (the validation batch body: no dropout,
 # a batch norm's running statistics), no backward and no step; nothing of the training state changes
 comptime STEP_PART_EVAL = 3
+# lane p090n-resident (2026-12-01): the model's training session (sequence/model_train_session_device.mojo). Two
+# parts that run no model: SETTLE writes the session's parameters and optimizer buffers into the model's arrays and
+# ends the session; DROP ends it without writing (the model's fields were replaced under it). The dispatch serves
+# both; model_step_state refuses them.
+comptime STEP_PART_SETTLE = 4
+comptime STEP_PART_DROP = 5
+# the session words of a step request (autograd/model_descriptor.mojo FIT_SESSION_MARK) resolve to these four
+# addresses, read by the stepped instance in place (`session` below): the parameters and the three optimizer buffers
+comptime SESSION_P = 0
+comptime SESSION_M = 1
+comptime SESSION_V = 2
+comptime SESSION_W = 3
+comptime SESSION_WORDS = 4
 
 comptime IP64 = UnsafePointer[Int64, MutUntrackedOrigin]
+
+
+def _views_weights(spec: ModelSpec) -> Bool:
+    """lane p090n-resident: True when a layer's device kernels view the parameter vector through the executor
+    (a DeviceBuffer over an executor-owned range: the block kinds' step entries, autograd/block_step_ops.mojo _view,
+    and the lm_head's fused loss, autograd/lm_head_v2_op.mojo block_buffer_view), so a training session's buffers,
+    which the store owns, are copied into the call's own on the device instead of read in place. One scan of the
+    layer codes a stepped call."""
+    if spec.version != SPEC2_VERSION:
+        return False
+    if nbk_runtime_wanted(spec.kinds, spec.xargs, LAYER_LM_HEAD):
+        return True
+    for i in range(len(spec.kinds)):  # driver-loop: over layers (operation setup)
+        if spec.kinds[i] == LAYER_LM_HEAD:
+            return True
+    return False
 
 
 def _f32_word(v: Float32) -> Int64:
@@ -2070,7 +2099,7 @@ def model_fit_state_source[E: Exec](
 def model_step_state[E: Exec](
     mut ex: E, spec: ModelSpec, cfg_in: FitConfig, X: CastIn, Y: CastIn, N: Int, Pio: FP, Mio: FP, Vio: FP,
     St: IP64, resume: Bool, lengths: Optional[FP], target_lengths: Optional[FP], Wio: Int, part: Int,
-    step_loss: Int, step_grads: Int,
+    step_loss: Int, step_grads: Int, session: Int = 0,
 ) raises -> Int:
     """Sequential's public training step (lane p090n-step, 2026-12-01): the fit loop's STEPPED instance
     (`_model_fit_state[..., stepped=True]`), chosen once a call like the streamed one, so a fit runs the instances it
@@ -2094,16 +2123,32 @@ def model_step_state[E: Exec](
       STEP_PART_STEP). X and Y are not read (N is 1).
     - STEP_PART_EVAL (lane p090n-bytelm): the batch's loss in inference mode to `step_loss`, as the fit evaluates a
       validation batch (`_model_forward_prepared` with train False, `_fit_loss`); no backward, no step, no
-      gradient (`step_grads` is not read)."""
+      gradient (`step_grads` is not read).
+
+    Several batches (lane p090n-resident, Sequential.train_steps): with STEP_PART_STEP and cfg_in.batch B < N, the
+    N rows are N / B consecutive batches of B rows (N a multiple of B), trained in one call with no host read
+    between them: batch k is rows [k B, (k + 1) B), read in place, and its loss goes to word k of `step_loss`. These
+    are the batches of `fit(X, y, epochs=1, batch_size=B, shuffle=False)` and the steps of N / B train_step calls,
+    word for word (the same step counter, dropout keys and per-step rates); no epoch ends. Every other part trains
+    one batch (B = N).
+
+    `session` (lane p090n-resident): 0, or the address of SESSION_WORDS addresses (SESSION_P .. SESSION_W) where the
+    model's training session holds its parameters and optimizer buffers (sequence/model_train_session_device.mojo;
+    on the host column the model's own arrays). They are then the call's training state, read and written in place:
+    Pio, Mio, Vio and Wio are neither uploaded nor downloaded (they are stale while the session holds the state; the
+    binding writes them back when the model is read, STEP_PART_SETTLE). St stays the caller's array."""
     if part < STEP_PART_STEP or part > STEP_PART_EVAL:
         raise Error("model step: unknown step part " + String(part))
     if (part != STEP_PART_APPLY and step_loss == 0) or (
         (part == STEP_PART_GRADS or part == STEP_PART_APPLY) and step_grads == 0
     ):
         raise Error("model step: null loss or gradient buffer")
+    if cfg_in.batch >= 1 and cfg_in.batch < N and (part != STEP_PART_STEP or N % cfg_in.batch != 0):
+        # lane p090n-resident: only train_steps runs several batches, and they are whole
+        raise Error("model step: several batches are whole batches of train_steps only")
     return _dispatch_fit_state[E, False, True](
         ex, spec, cfg_in, X, Y, N, Pio, Pio, Mio, Vio, St, Pio, resume, Optional[FitValidation](), 0, lengths,
-        target_lengths, 0, Wio, 0, 0, 0, part, step_loss, step_grads)
+        target_lengths, 0, Wio, 0, 0, 0, part, step_loss, step_grads, session)
 
 
 def _dispatch_fit_state[E: Exec, streamed: Bool, stepped: Bool = False](
@@ -2111,29 +2156,30 @@ def _dispatch_fit_state[E: Exec, streamed: Bool, stepped: Bool = False](
     Mio: FP, Vio: FP, St: IP64, curve_prev: FP, resume: Bool,
     validation: Optional[FitValidation], codes_dev: Int, lengths: Optional[FP],
     target_lengths: Optional[FP], loop_words: Int, Wio: Int, stream_address: Int, max_steps: Int,
-    source_out: Int, part: Int = 0, step_loss: Int = 0, step_grads: Int = 0,
+    source_out: Int, part: Int = 0, step_loss: Int = 0, step_grads: Int = 0, session: Int = 0,
 ) raises -> Int:
     """Select the minibatch update once for this array, streamed or stepped fit (lane p090n-step: `stepped` and
-    its three words, the step's part and its loss and gradient addresses, 0 for every fit)."""
+    its three words, the step's part and its loss and gradient addresses, 0 for every fit; lane p090n-resident:
+    `session`, model_step_state's, 0 for every fit)."""
     if cfg_in.opt.kind == NN_OPT_ADAFACTOR:
         if cfg_in.groups.on():
             return _model_fit_state[E, True, streamed, True, stepped](
                 ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
                 codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
-                part, step_loss, step_grads)
+                part, step_loss, step_grads, session)
         return _model_fit_state[E, False, streamed, True, stepped](
             ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
             codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
-            part, step_loss, step_grads)
+            part, step_loss, step_grads, session)
     if cfg_in.groups.on():
         return _model_fit_state[E, True, streamed, False, stepped](
             ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
             codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
-            part, step_loss, step_grads)
+            part, step_loss, step_grads, session)
     return _model_fit_state[E, False, streamed, False, stepped](
         ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
         codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
-        part, step_loss, step_grads)
+        part, step_loss, step_grads, session)
 
 
 @always_inline
@@ -2183,7 +2229,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     Mio: FP, Vio: FP, St: IP64, curve_prev: FP, resume: Bool,
     validation: Optional[FitValidation], codes_dev: Int, lengths: Optional[FP],
     target_lengths: Optional[FP], loop_words: Int, Wio: Int, stream_address: Int, max_steps: Int,
-    source_out: Int, part: Int = 0, step_loss: Int = 0, step_grads: Int = 0,
+    source_out: Int, part: Int = 0, step_loss: Int = 0, step_grads: Int = 0, session: Int = 0,
 ) raises -> Int:
     """Train the model on X (N, n_inputs) and Y; returns the epochs run.
 
@@ -2245,6 +2291,15 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     `comptime if stepped` below is that instance's only difference in the
     loops; the fits' instances (stepped False) compile them as they were.
     The setup's tests of `no_batch` run once a call.
+
+    `session` (lane p090n-resident, the stepped instance only; 0 for every
+    fit): model_step_state's. The parameters and the optimizer buffers are
+    the session's, used in place, except on a device for a model with
+    block kinds or an lm_head: their kernels view the weights through
+    the executor (_views_weights), so the
+    call copies the session's words into its own buffers on the device
+    and back after the steps (device to device, no host transfer). The
+    fits pay one Bool test a call for it (`in_place`, `on_session`).
     """
     var stream = UnsafePointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=stream_address)
     var cfg = cfg_in.copy()
@@ -2296,6 +2351,19 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     var no_batch = False
     comptime if stepped:
         no_batch = part == STEP_PART_APPLY
+    # lane p090n-resident: the model's training session (docstring); False for every fit, decided once a call
+    var sess = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=session)
+    var on_session = False
+    var session_opt = False  # the optimizer buffers are the session's too (not for evaluate's scratch state)
+    var in_place = False
+    comptime if stepped:
+        on_session = session != 0
+        session_opt = on_session and part != STEP_PART_EVAL
+        in_place = on_session
+        comptime if E.IS_DEVICE:
+            if on_session and _views_weights(spec):
+                in_place = False  # kernels view P through the executor: copied in and out (docstring)
+    var opt_in_place = in_place and session_opt
     comptime if streamed:
         if (cfg.patience > 0 or cfg.sched == NN_SCHED_PLATEAU) and not validation:
             raise Error("ValueError: Sequential.fit(source=) monitors validation_data for early stopping "
@@ -2444,9 +2512,13 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             if Y.rows != N or Y.cols != O:
                 raise Error("model fit: y must have " + String(O) + " outputs per row")
             upload_cast(ex, dY, Y)
-    var P = ex.alloc(np_)
+    # lane p090n-resident: the session's parameters in place, or (block kinds on a device) copied from it on the device
+    var P = FP(unsafe_from_address=sess[SESSION_P]) if in_place else ex.alloc(np_)
     if cfg.init:
         model_init_params(ex, spec, P, cfg.seed)
+    elif on_session:
+        if not in_place:
+            _copy(ex, P, FP(unsafe_from_address=sess[SESSION_P]), np_)
     else:
         ex.upload(P, Pio, np_)
     var Gr = ex.alloc(np_)
@@ -2462,16 +2534,25 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     if n_state > 0:
         Sv = ex.alloc(n_state)
         _fill(ex, Gr, np_, Float32(0))
-    var s1 = ex.alloc(np_)
-    var s2 = ex.alloc(np_)
-    var s3 = ex.alloc(np_)
+    # lane p090n-resident: the session's optimizer buffers in place (s3 only when the optimizer keeps it)
+    var s1 = FP(unsafe_from_address=sess[SESSION_M]) if opt_in_place else ex.alloc(np_)
+    var s2 = FP(unsafe_from_address=sess[SESSION_V]) if opt_in_place else ex.alloc(np_)
+    var s3 = FP(unsafe_from_address=sess[SESSION_W]) if (opt_in_place and three) else ex.alloc(np_)
     if resume:
         # the optimizer buffers where the earlier fit left them (s3 is read only by centered RMSprop, which saves
         # it: nn_opt_keeps_third, lane stream-fits)
-        ex.upload(s1, Mio, np_)
-        ex.upload(s2, Vio, np_)
-        if three:
-            ex.upload(s3, FP(unsafe_from_address=Wio), np_)
+        if session_opt:
+            # lane p090n-resident: the session holds them (in place above, or copied on the device)
+            if not in_place:
+                _copy(ex, s1, FP(unsafe_from_address=sess[SESSION_M]), np_)
+                _copy(ex, s2, FP(unsafe_from_address=sess[SESSION_V]), np_)
+                if three:
+                    _copy(ex, s3, FP(unsafe_from_address=sess[SESSION_W]), np_)
+        else:
+            ex.upload(s1, Mio, np_)
+            ex.upload(s2, Vio, np_)
+            if three:
+                ex.upload(s3, FP(unsafe_from_address=Wio), np_)
     elif cfg.opt.kind == NN_OPT_ADAGRAD and cfg.opt.f2 != Float32(0) and not grouped:
         # torch Adagrad's initial_accumulator_value: the sum starts there (one fill a fit)
         _fill(ex, s2, np_, cfg.opt.f2)
@@ -2578,7 +2659,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     var dcurve = ex.alloc(cfg.epochs)
     var dstep = dummy_ptr()  # lane p090n-step: the stepped instance's batch loss
     comptime if stepped:
-        dstep = ex.alloc(1)
+        dstep = ex.alloc(n_batches)  # lane p090n-resident: one loss word a batch (train_steps runs several)
     var nv = 0
     var vx = dummy_ptr()
     var vy = dummy_ptr()
@@ -2752,9 +2833,10 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                 var gathered = False
                 comptime if stepped:
                     # lane p090n-step: the one batch is the caller's rows in their order, the words the fit's
-                    # unshuffled batch gathers
-                    xb = dX
-                    yb = dY
+                    # unshuffled batch gathers (lane p090n-resident: batch bi of train_steps is rows [off, off + B),
+                    # read in place; off is 0 for one batch)
+                    xb = dX + off * D
+                    yb = dY + off * TW
                     gathered = True
                 if epoch_gather:
                     xb = Xp + off * D
@@ -2795,7 +2877,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                     break
                 else:
                     _fit_batch_backward[E, True](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step, topology,
-                                                 token, ctc, ctc_dims, dloss + jb, dstep, rt, rules_scratch)
+                                                 token, ctc, ctc_dims, dloss + jb, dstep + jb, rt, rules_scratch)
                     if has_blocks:
                         # p090n-blocks: a tied table's gradient += its head's, before it is returned or read
                         blocks.fold_ties(ex, Gr)
@@ -2974,20 +3056,32 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                 if best_src_epoch >= 0:
                     stream[].epoch = best_src_epoch
                     stream[].consumed = n_batches
+    comptime if stepped:
+        # lane p090n-resident: the copied form (block kinds on a device) writes the steps back to the session, on
+        # the device, queued before the sync below (evaluate changed nothing)
+        if on_session and not in_place and part != STEP_PART_EVAL:
+            _copy(ex, FP(unsafe_from_address=sess[SESSION_P]), P, np_)
+            _copy(ex, FP(unsafe_from_address=sess[SESSION_M]), s1, np_)
+            _copy(ex, FP(unsafe_from_address=sess[SESSION_V]), s2, np_)
+            if three:
+                _copy(ex, FP(unsafe_from_address=sess[SESSION_W]), s3, np_)
     ex.sync()
     if not loop_record.recorded:
         loop_record = fit_loop_stop(loop_start, n_iter)
     fit_loop_publish(loop_words, loop_record)
-    ex.download(Pio, P, np_)
-    ex.download(Mio, s1, np_)
-    ex.download(Vio, s2, np_)
-    if three:
-        ex.download(FP(unsafe_from_address=Wio), s3, np_)
+    if not on_session:
+        # lane p090n-resident: a session keeps them (one Bool test a call; False for every fit)
+        ex.download(Pio, P, np_)
+        ex.download(Mio, s1, np_)
+        ex.download(Vio, s2, np_)
+        if three:
+            ex.download(FP(unsafe_from_address=Wio), s3, np_)
     comptime if stepped:
         # lane p090n-step: the batch's loss (train_step, loss_and_grads) and the gradient (loss_and_grads); the loss
-        # curve is the fits' and stays as it is, and n_iter is 0, so St[FS_EPOCH] stays too
+        # curve is the fits' and stays as it is, and n_iter is 0, so St[FS_EPOCH] stays too (lane p090n-resident:
+        # one loss word a batch of train_steps)
         if part != STEP_PART_APPLY:
-            ex.download(FP(unsafe_from_address=step_loss), dstep, 1)
+            ex.download(FP(unsafe_from_address=step_loss), dstep, n_batches)
         if part == STEP_PART_GRADS:
             ex.download(FP(unsafe_from_address=step_grads), Gr, np_)
     else:

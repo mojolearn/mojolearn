@@ -72,6 +72,8 @@ FAMILIES = (
                         "sequence-composed-activations-2",
                         # p090n-step: train_step, loss_and_grads, apply_gradients, forward (tools/identity_lanes/nn_step.py)
                         "sequence-composed-train-step", "sequence-composed-train-step-ce",
+                        # p090n-resident: the training session and train_steps (tools/identity_lanes/nn_resident.py)
+                        "sequence-composed-train-steps",
                         # p090n-blocks: the fused blocks as layers, one seeded step (tools/identity_lanes/nn_block_kinds.py)
                         "sequence-composed-blocks", "sequence-composed-mamba1-block", "sequence-composed-mamba2-block",
                         # p090n-kinds2: MoEBlock's block as a layer, one seeded step (tools/identity_lanes/nn_kinds2.py)
@@ -356,6 +358,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        "sequence-composed-activations-2": "Sequential composed: relu6, hardtanh, selu, celu, softsign, tanhshrink, logsigmoid, the shrinks, threshold, softmin, glu",
                        "sequence-composed-train-step": "Sequential.train_step, loss_and_grads, apply_gradients, forward (mse)",
                        "sequence-composed-train-step-ce": "Sequential.train_step, loss_and_grads, apply_gradients, forward (cross_entropy)",
+                       "sequence-composed-train-steps": "Sequential.train_steps and the training session: train_step, evaluate, state_dict, fit(resume=True) after steps",  # p090n-resident
                        "sequence-composed-blocks": "Sequential composed: embedding, mamba3_block, transformer_block, rms_norm, tied lm_head",
                        "sequence-composed-mamba1-block": "Sequential composed: mamba1_block",
                        "sequence-composed-mamba2-block": "Sequential composed: mamba2_block",
@@ -541,6 +544,7 @@ PUBLIC_PENDING_LANES = {
     "sequence-composed-activations-2": "no reference",
     "sequence-composed-train-step": "no reference",
     "sequence-composed-train-step-ce": "no reference",
+    "sequence-composed-train-steps": "no reference",  # p090n-resident
     "sequence-composed-blocks": "no reference",
     "sequence-composed-mamba1-block": "no reference",
     "sequence-composed-mamba2-block": "no reference",

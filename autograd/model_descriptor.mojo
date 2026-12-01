@@ -11,6 +11,7 @@ from autograd.model_execution import (
     model_fit_native, model_fit_source_native, model_predict_native, model_class_count,
     model_step_native,  # lane p090n-step
 )
+from autograd.model import SESSION_WORDS  # lane p090n-resident
 from sequence.exec_trait import Exec
 from autograd.model import LOSS_CROSS_ENTROPY, LOSS_NLL, LOSS_WORD_REDUCTION  # lane p090n-loss2
 from autograd.nn_losses3 import nn_ignore_class_drop  # lane p090n-loss2
@@ -39,6 +40,15 @@ comptime FIT_STATE3_MARK = 0x46535433
 # FIT_STATE3_MARK's word and buffer when both are present; read last, so every fit of before reads its marks as it
 # did (one compare more a fit request).
 comptime FIT_STEP_MARK = 0x46535450
+# lane p090n-resident (2026-12-01): a training step names the model's training session (the parameters and the
+# optimizer buffers kept on the device between calls, sequence/model_train_session_device.mojo): its options end
+# [..., owner, token, count, continuing, FIT_SESSION_MARK, part, FIT_STEP_MARK] (the model's identity word, the
+# session's token, the parameter count, 1 when the binding holds a session the call must find). Read only inside a
+# step request, after the step's own words, so a fit and a step without a session read as before. The dispatch
+# answers 1 in the result word when the session holds the training state after the call, else 0 (the model's own
+# arrays hold it).
+comptime FIT_SESSION_MARK = 0x46535353
+comptime FIT_SESSION_WORDS = 4
 # lane fp16-infer-2 (2026-11-29): a float16 predict (MODEL_PREDICT / MODEL_PREDICT_LABELS, a sliding window too)
 # names the model's device-resident float16 weight block: its options end [..., owner, token, count, mark]
 # (sequence/perf3_seq_resident_words.mojo's three words: the model's identity, the block's token, the parameter
@@ -105,6 +115,13 @@ struct NativeModelRequest(Movable):
     var step_part: Int
     var step_loss: Int
     var step_grads: Int
+    # lane p090n-resident: FIT_SESSION_MARK's words (owner 0: none) and the four buffer addresses the dispatch
+    # resolved them to (empty: the call trains on the model's arrays, uploaded and downloaded as before)
+    var session_owner: Int
+    var session_token: Int
+    var session_count: Int
+    var session_continuing: Bool
+    var session_bufs: List[Int]
 
     def __init__(out self, op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises:
         if op < MODEL_FIT or op > MODEL_PREDICT_LABELS:
@@ -132,6 +149,11 @@ struct NativeModelRequest(Movable):
         self.step_part = -1
         self.step_loss = 0
         self.step_grads = 0
+        self.session_owner = 0
+        self.session_token = 0
+        self.session_count = 0
+        self.session_continuing = False
+        self.session_bufs = List[Int]()
         var marks = 0  # option words taken off the end (marks and the source words)
         # lane fp16-infer-2: a predict's resident-block words; lane fp16-storage-1: either kind's mark (at most two
         # compares a predict call, once a call; the float32 mark, which every Sequential predict now carries, first)
@@ -177,6 +199,17 @@ struct NativeModelRequest(Movable):
             self.step_loss = self.addresses.pop()
             if self.step_part < 0:
                 raise Error("native model: damaged training step words")
+            # lane p090n-resident: the step's session words, read only inside a step request
+            if nopt > FIT_SESSION_WORDS and words[7 + nprog + nopt - 1] == FIT_SESSION_MARK:
+                var first = 7 + nprog + nopt - 1 - FIT_SESSION_WORDS
+                self.session_owner = words[first]
+                self.session_token = words[first + 1]
+                self.session_count = words[first + 2]
+                self.session_continuing = words[first + 3] != 0
+                nopt -= FIT_SESSION_WORDS + 1
+                marks += FIT_SESSION_WORDS + 1
+                if self.session_owner == 0 or self.session_token <= 0 or self.session_count <= 0:
+                    raise Error("native model: damaged training session words")
         self.program = List[Int]()
         self.options = List[Int]()
         self.sources = List[CastIn]()
@@ -206,6 +239,13 @@ struct NativeModelRequest(Movable):
                 raise Error("native model: missing fit input descriptors")
         elif nsrc != 1:
             raise Error("native model: prediction requires one input descriptor")
+
+    def session_address(self) -> Int:
+        """lane p090n-resident: the address of the session's SESSION_WORDS buffer addresses (autograd/model.mojo),
+        0 when the dispatch resolved none. The list lives as long as the request."""
+        if len(self.session_bufs) != SESSION_WORDS:
+            return 0
+        return Int(self.session_bufs.unsafe_ptr())
 
     def label_kind(self) raises -> Int:
         var src = self.sources[1]
@@ -247,7 +287,7 @@ def model_request_execute[E: Exec](mut ex: E, op: Int, request: NativeModelReque
             # lane p090n-step: Sequential's training step (one compare more an array fit request)
             return model_step_native(ex, request.addresses, request.sources, request.program, request.options,
                                      request.floats, request.state3, request.step_part, request.step_loss,
-                                     request.step_grads)
+                                     request.step_grads, request.session_address())
         return model_fit_native(ex, request.addresses, request.sources, request.program,
                                 request.options, request.floats, loop_words=request.loop_words,
                                 state3=request.state3)

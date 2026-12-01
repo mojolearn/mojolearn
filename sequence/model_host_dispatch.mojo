@@ -16,6 +16,7 @@ from sequence.cnn_classifier_program import cnn_fit_program, cnn_open_program, c
 from sequence.model_outputs_host import model_output_host
 from sequence.exec import HostExec
 from sequence.model_resident_host import model_resident_host_resolve, model_resident_host_unpin  # lane fp16-storage-1
+from autograd.model import STEP_PART_SETTLE, STEP_PART_DROP  # lane p090n-resident
 from core.label_cast import host_unique_inverse_cast
 from core.shared_slot import SharedSlot
 
@@ -141,6 +142,17 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
                     model_resident_host_unpin(pinned)
                     raise launch_error^
                 model_resident_host_unpin(pinned)
+            elif request.session_owner != 0:
+                # lane p090n-resident: a training step naming the model's training session. On the host the session
+                # is the model's own arrays (params_, optimizer_m_, optimizer_v_, optimizer_w_), read and written in
+                # place by the step: no copy in or out, and nothing is ever stale, so a settle or a drop has nothing
+                # to do and the result word is 0 (the binding holds no session). One compare more a call for a
+                # request naming none.
+                if request.step_part != STEP_PART_SETTLE and request.step_part != STEP_PART_DROP:
+                    request.session_bufs = [request.addresses[2], request.addresses[4], request.addresses[5],
+                                            request.state3]
+                    _ = model_request_execute(ex, op, request)
+                value = 0
             else:
                 value = model_request_execute(ex, op, request)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
