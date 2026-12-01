@@ -29,7 +29,7 @@ from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import Spec, spec_read, NF, NI
 from nlme.subject import (
-    nlme_subject_objective, nlme_subject_objective_part, OBJ_PART_HEAD, OBJ_PART_TAIL, NLME_CARRY,
+    nlme_subject_objective, nlme_subject_objective_part, OBJ_PART_HEAD, OBJ_PART_TRACE, OBJ_PART_OUT, NLME_CARRY,
 )
 from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_subject_simulate, nlme_subject_ebv
 from nlme.driver import NlmeBackend
@@ -53,7 +53,7 @@ struct NlmeLocalWords[K: Int]:
     #: the device arena's words per thread: the whole layout on NVIDIA and AMD, one word on Apple (its kernels never
     #: read the arena: `nlme_thread_arena`; lane nlme-apple-follow-1 removed the full-size buffer there)
     comptime ARENA = 1 if Self.LOCAL else NlmeArenaLayout[Self.K].WORDS
-    #: lane nlme-fable-1: where the workspace is local (Apple) the Laplace objective is launched as two kernels
+    #: lane nlme-fable-1: where the workspace is local (Apple) the Laplace objective is launched as three kernels
     #: (nlme/subject.mojo `nlme_subject_objective_part`: one kernel holding the whole objective never finished the
     #: driver's first-use compile) and the fit's `d_arena` holds each subject's carry words between them instead
     #: (`nlme_thread_carry`); FIT_ARENA is that buffer's words per subject
@@ -131,7 +131,7 @@ def nlme_objective_laplace_kernel[K: Int](
     var lw = Array[Float32, NlmeLocalWords[K].N](uninitialized=True)
     var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     comptime if NlmeLocalWords[K].SPLIT:
-        # the value part; `nlme_objective_laplace_tail_kernel` follows on the same stream when a gradient is wanted
+        # the value part; `nlme_objective_laplace_part_kernel` follows on the same stream when a gradient is wanted
         nlme_subject_objective_part[K, True, OBJ_PART_HEAD](
             s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch, eta_in + t * MQ,
             eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0),
@@ -144,13 +144,14 @@ def nlme_objective_laplace_kernel[K: Int](
     _ = lw^
 
 
-def nlme_objective_laplace_tail_kernel[K: Int](
+def nlme_objective_laplace_part_kernel[K: Int, PART: Int](
     sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF,
     eta_in: NF, eta_out: NF, y_out: NF, n_sub: Int32, want_grad: Int32, arena: NF, cap: Int32,
 ):
-    """Lane nlme-fable-1: the gradient part of the Laplace objective (the third-order trace pass and the gradient
-    words), launched after `nlme_objective_laplace_kernel` on the column that splits it (`NlmeLocalWords.SPLIT`):
-    it reads eta-hat from `eta_out`, the scratch and the subject's carry words the value part left."""
+    """Lane nlme-fable-1: a later part of the Laplace objective (OBJ_PART_TRACE: the third-order trace pass;
+    OBJ_PART_OUT: the gradient words), launched in that order after `nlme_objective_laplace_kernel` on the column
+    that splits it (`NlmeLocalWords.SPLIT`): it reads eta-hat from `eta_out`, the scratch and the subject's carry
+    words the earlier parts left."""
     comptime assert NlmeLocalWords[K].SPLIT, "the Laplace objective is one kernel on this column"
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(n_sub):
@@ -158,7 +159,7 @@ def nlme_objective_laplace_tail_kernel[K: Int](
     var s = spec_read[K](sp, fs)
     var lw = Array[Float32, NlmeLocalWords[K].N](uninitialized=True)
     var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    nlme_subject_objective_part[K, True, OBJ_PART_TAIL](
+    nlme_subject_objective_part[K, True, PART](
         s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch, eta_in + t * MQ,
         eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0),
         nlme_thread_arena[K](arena, Int(cap), t, lw_p), nlme_thread_carry[K](arena, t))
@@ -413,17 +414,19 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
                 grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
                 )
                 comptime if NlmeLocalWords[Self.K].SPLIT:
-                    # lane nlme-fable-1: the gradient part as its own kernel, after the value part on the same
-                    # stream (no read between them); nothing is launched when no gradient is wanted
+                    # lane nlme-fable-1: the trace part and the gradient words as their own kernels, after the
+                    # value part on the same stream (no read between them); nothing more is launched when no
+                    # gradient is wanted
                     if want_grad:
-                        self.ctx.enqueue_function[nlme_objective_laplace_tail_kernel[Self.K]](
-                        self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(),
-                        self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(),
-                        self.d_cov.unsafe_ptr(), Int32(self.ncov), self.d_scratch.unsafe_ptr(), ein, eout,
-                        self.d_out.unsafe_ptr(), Int32(self.n_sub), Int32(1), self.d_arena.unsafe_ptr(),
-                        Int32(self.arena_cap),
-                        grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
-                        )
+                        comptime for part in range(OBJ_PART_TRACE, OBJ_PART_OUT + 1):
+                            self.ctx.enqueue_function[nlme_objective_laplace_part_kernel[Self.K, part]](
+                            self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(),
+                            self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(),
+                            self.d_cov.unsafe_ptr(), Int32(self.ncov), self.d_scratch.unsafe_ptr(), ein, eout,
+                            self.d_out.unsafe_ptr(), Int32(self.n_sub), Int32(1), self.d_arena.unsafe_ptr(),
+                            Int32(self.arena_cap),
+                            grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+                            )
             else:
                 raise Error("RuntimeError: nlme: a Laplace evaluation reached the FO/FOCE/FOCEI unit")
         else:

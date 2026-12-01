@@ -605,8 +605,7 @@ def _objective_tail[K: Int, //, LAPLACE: Bool](s: Spec[K], par: SubjectParams[K]
                                                ds: SIMD[DType.float32, 2], interaction: Bool, rf: NF, ri: NI,
                                                r0: Int, r1: Int, scratch: NF, y_out: NF, ar: NlmeArena):
     """The objective's gradient part, after its value is written (`nlme_subject_objective_part`; moved out of the
-    objective unchanged, lane nlme-fable-1): the trace terms, the implicit direction through eta-hat and the
-    gradient words. `lm`: the Cholesky factor of M (FOCE, FOCEI) or of H/2 (Laplace); `h`: H (read by FOCE / FOCEI
+    objective unchanged, lane nlme-fable-1): the trace terms, then `_objective_out`. `lm`: the Cholesky factor of M (FOCE, FOCEI) or of H/2 (Laplace); `h`: H (read by FOCE / FOCEI
     only); `le`, `dz`, `ds`: the final pass's dl/deta and direct z / sigma terms."""
     var minv = chol_inverse(lm, s.q)
     var u = Vec8(0.0)
@@ -617,6 +616,18 @@ def _objective_tail[K: Int, //, LAPLACE: Bool](s: Spec[K], par: SubjectParams[K]
         _laplace_trace(s, par, ind, rf, ri, r0, r1, scratch, minv, u, tz, ts, ar)
     else:
         _trace_m(s, par, rf, ri, r0, r1, scratch, interaction, minv, u, tz, ts)
+    _objective_out[LAPLACE](s, par, eta, le, h, lm, minv, u, tz, ts, dz, ds, interaction, rf, ri, r0, r1, scratch,
+                            y_out)
+
+
+@always_inline
+def _objective_out[K: Int, //, LAPLACE: Bool](s: Spec[K], par: SubjectParams[K], eta: Vec8, le: Vec8, h: Mat5,
+                                              lm: Mat5, minv: Mat5, u: Vec8, tz: Array[Float32, K + MC],
+                                              ts: SIMD[DType.float32, 2], dz: Array[Float32, K + MC],
+                                              ds: SIMD[DType.float32, 2], interaction: Bool, rf: NF, ri: NI,
+                                              r0: Int, r1: Int, scratch: NF, y_out: NF):
+    """The gradient words from the trace terms (`u`, `tz`, `ts`): the implicit direction through eta-hat, the
+    implicit terms and the outputs (`_objective_tail`'s second half, moved out unchanged; lane nlme-fable-1)."""
     # ---- v = H^-1 (dl/deta + dlog|M|/deta), the implicit function theorem's
     # direction through eta-hat. THE RULE (lane nlme-2): H positive definite ->
     # its Cholesky solve; H indefinite but nonsingular -> its pivoted LU solve,
@@ -644,18 +655,25 @@ def _objective_tail[K: Int, //, LAPLACE: Bool](s: Spec[K], par: SubjectParams[K]
     _implicit_and_out(s, par, eta, rf, ri, r0, r1, scratch, interaction, minv, v, dz, ds, tz, ts, y_out)
 
 
-#: `nlme_subject_objective_part`'s PART: the whole objective; its value part only (the state the gradient part
-#: needs goes to `carry`); its gradient part only (from `carry`). Lane nlme-fable-1.
+#: `nlme_subject_objective_part`'s PART: the whole objective; its value part only (the state the later parts need
+#: goes to `carry`); its trace part only (carry in, the trace terms to carry); its gradient words only (from
+#: `carry`). Lane nlme-fable-1.
 comptime OBJ_PART_WHOLE = 0
 comptime OBJ_PART_HEAD = 1
-comptime OBJ_PART_TAIL = 2
-#: words of one subject's carry between the two parts: [0] 1.0 when the gradient part is to run, [1 .. 9) dl/deta,
-#: [9 .. 34) the Cholesky factor of H/2, [34 .. 34 + K + MC) the direct z terms, [50], [51] the direct sigma terms
-comptime NLME_CARRY = 64
+comptime OBJ_PART_TRACE = 2
+comptime OBJ_PART_OUT = 3
+#: words of one subject's carry between the parts: [0] 1.0 when a gradient is to follow the value part, [1 .. 9)
+#: dl/deta, [9 .. 34) the Cholesky factor of H/2, [34 .. 34 + K + MC) the direct z terms, [50], [51] the direct sigma
+#: terms; from the trace part [52 .. 60) the eta trace terms u, [60 .. 60 + K + MC) the z ones, [76], [77] the sigma
+#: ones
+comptime NLME_CARRY = 80
 comptime _CY_LE = 1
 comptime _CY_LM = 9
 comptime _CY_DZ = 34
 comptime _CY_DS = 50
+comptime _CY_U = 52
+comptime _CY_TZ = 60
+comptime _CY_TS = 76
 
 
 def nlme_subject_objective[K: Int, //, LAPLACE: Bool = False](
@@ -690,41 +708,65 @@ def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int](
     objective as ONE kernel never finished that compile (900 s, killed), while a kernel holding its value part (the
     inner search and the final pass, the FOCEI kernel's class: 14 s) and a kernel holding its gradient part (the
     third-order trace pass and the gradient words: 13 s) each do (laptop GPU, Apple M4, metal 32023.883;
-    ~/mojolearn-evidence/nlme-fable-1/exp-pA.txt). So the Apple device column launches the Laplace objective as two
+    ~/mojolearn-evidence/nlme-fable-1/exp-pA.txt). So the Apple device column launches the Laplace objective as three
     kernels in order (nlme/device_backend.mojo): OBJ_PART_HEAD writes the value words, eta-hat and the per-record
     scratch as the whole objective does, then the subject's `carry` words (NLME_CARRY of them: dl/deta, the Cholesky
-    factor of H/2, the direct z and sigma terms; word 0 says whether a gradient is to follow), and OBJ_PART_TAIL
-    reads them back, rebuilds the individual parameters at eta-hat (the same call on the same words) and runs the
-    gradient part. Every other column runs OBJ_PART_WHOLE, which never touches `carry`. Same bits: the parts are the
+    factor of H/2, the direct z and sigma terms; word 0 says whether a gradient is to follow); OBJ_PART_TRACE reads
+    the factor back, rebuilds the individual parameters at eta-hat (the same call on the same words), runs the trace
+    pass and carries its terms; OBJ_PART_OUT writes the gradient words from the carried terms (the trace pass and
+    the gradient words in ONE kernel took 117 s to compile at MK, the trace pass alone 13 s: exp-e7.txt, exp-pA.txt). Every other column runs OBJ_PART_WHOLE, which never touches `carry`. Same bits: the parts are the
     whole body's statements in the whole body's order, and the carried words are copied exactly."""
     comptime ZW = K + MC + MQ
     comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
     comptime FEZ = W_FZ + ZW
     comptime F0Z = FEZ + MQ * ZW
     var par = subject_params(s, phi, cov)
-    comptime if PART == OBJ_PART_TAIL:
-        comptime assert LAPLACE, "only the Laplace objective is launched in two parts"
+    comptime if PART == OBJ_PART_TRACE or PART == OBJ_PART_OUT:
+        comptime assert LAPLACE, "only the Laplace objective is launched in parts"
+        comptime assert K + MC <= _CY_DS - _CY_DZ and K + MC <= _CY_TS - _CY_TZ and _CY_TS + 2 <= NLME_CARRY, "NLME_CARRY too small"
         if not (carry[0] == Float32(1.0)) or not par.ok:
             return
         var eta = Vec8(0.0)
         for a in range(s.q):
             eta[a] = eta_out[a]
-        var ind = individual(s, par, eta, ar, 0)
-        if not ind.ok:
-            return
-        var le = Vec8(0.0)
-        for a in range(8):
-            le[a] = carry[_CY_LE + a]
         var lm = mat5_zero()
         for i in range(MQ * MQ):
             lm[i] = carry[_CY_LM + i]
-        var dz = Array[Float32, K + MC](fill=Float32(0.0))
-        for z in range(K + MC):
-            dz[z] = carry[_CY_DZ + z]
-        var ds = SIMD[DType.float32, 2](0.0)
-        ds[0] = carry[_CY_DS]
-        ds[1] = carry[_CY_DS + 1]
-        _objective_tail[LAPLACE](s, par, ind, eta, le, lm, lm, dz, ds, True, rf, ri, r0, r1, scratch, y_out, ar)
+        var minv = chol_inverse(lm, s.q)
+        var u = Vec8(0.0)
+        var tz = Array[Float32, K + MC](fill=Float32(0.0))
+        var ts = SIMD[DType.float32, 2](0.0)
+        comptime if PART == OBJ_PART_TRACE:
+            var ind = individual(s, par, eta, ar, 0)
+            if not ind.ok:
+                carry[0] = Float32(0.0)
+                return
+            # ---- pass L: log|H/2|'s derivatives (third derivatives of the predictions)
+            _laplace_trace(s, par, ind, rf, ri, r0, r1, scratch, minv, u, tz, ts, ar)
+            for a in range(8):
+                carry[_CY_U + a] = u[a]
+            for z in range(K + MC):
+                carry[_CY_TZ + z] = tz[z]
+            carry[_CY_TS] = ts[0]
+            carry[_CY_TS + 1] = ts[1]
+        else:
+            for a in range(8):
+                u[a] = carry[_CY_U + a]
+            for z in range(K + MC):
+                tz[z] = carry[_CY_TZ + z]
+            ts[0] = carry[_CY_TS]
+            ts[1] = carry[_CY_TS + 1]
+            var le = Vec8(0.0)
+            for a in range(8):
+                le[a] = carry[_CY_LE + a]
+            var dz = Array[Float32, K + MC](fill=Float32(0.0))
+            for z in range(K + MC):
+                dz[z] = carry[_CY_DZ + z]
+            var ds = SIMD[DType.float32, 2](0.0)
+            ds[0] = carry[_CY_DS]
+            ds[1] = carry[_CY_DS + 1]
+            _objective_out[LAPLACE](s, par, eta, le, lm, lm, minv, u, tz, ts, dz, ds, True, rf, ri, r0, r1, scratch,
+                                    y_out)
     else:
         comptime if PART == OBJ_PART_HEAD:
             carry[0] = Float32(0.0)
@@ -821,7 +863,6 @@ def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int](
         if not want_grad:
             return
         comptime if PART == OBJ_PART_HEAD:
-            comptime assert K + MC <= _CY_DS - _CY_DZ and _CY_DS + 2 <= NLME_CARRY, "NLME_CARRY too small"
             for a in range(8):
                 carry[_CY_LE + a] = le[a]
             for i in range(MQ * MQ):
