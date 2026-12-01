@@ -1,0 +1,13 @@
+diff --git a/randstreams/qmc.mojo b/randstreams/qmc.mojo
+index f991211ae1..a15963158a 100644
+--- a/randstreams/qmc.mojo
++++ b/randstreams/qmc.mojo
+@@ -188,7 +188,7 @@ def sobol_table(d: Int, scramble: Bool, seed: UInt64) raises -> QmcTable:
+ def sobol_word_at(words: QmcWP, d: Int, j: Int, i: UInt64) -> UInt32:
+     """The 32-bit word of dimension j of point i (i < 2^32): the shift xor the directions of the set bits of the
+     Gray code of i."""
+-    var g = i ^ (i >> 1)
++    var g = i  # SABOTAGE randstreams-sobol: natural order in place of the Gray code
+     var x = words.unsafe_load(d * SOBOL_BITS + j)
+     for k in range(SOBOL_BITS):
+         if ((g >> UInt64(k)) & 1) == 1:

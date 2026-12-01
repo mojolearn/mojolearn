@@ -111,15 +111,22 @@ def rs_fill_unit(dst: RsF32P, n: Int, s: RandStream, first: UInt64, kind: Int, a
             dst.unsafe_store(Int(i1 - first), rs_normal_value(rs_normal_words(w[2], w[3]), a, b))
         return
     var base = blk * 4
-    comptime for q in range(4):
-        var i = base + UInt64(q)
-        if i >= first and i < end:
-            var v: Float32
-            if kind == RS_EXPONENTIAL:
-                v = rs_exponential_word(w[q], a)
-            else:
-                v = rs_uniform_word(w[q], a, b)
-            dst.unsafe_store(Int(i - first), v)
+    _put_word(dst, w[0], base, first, end, kind, a, b)
+    _put_word(dst, w[1], base + 1, first, end, kind, a, b)
+    _put_word(dst, w[2], base + 2, first, end, kind, a, b)
+    _put_word(dst, w[3], base + 3, first, end, kind, a, b)
+
+
+@always_inline
+def _put_word(dst: RsF32P, w: UInt32, i: UInt64, first: UInt64, end: UInt64, kind: Int, a: Float32, b: Float32):
+    """Draw i (one word: uniform or exponential) into dst[i - first] when it lies in [first, end)."""
+    if i >= first and i < end:
+        var v: Float32
+        if kind == RS_EXPONENTIAL:
+            v = rs_exponential_word(w, a)
+        else:
+            v = rs_uniform_word(w, a, b)
+        dst.unsafe_store(Int(i - first), v)
 
 
 @always_inline
