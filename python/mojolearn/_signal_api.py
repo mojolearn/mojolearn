@@ -902,7 +902,7 @@ class WaveletPacket:
             if order == "natural":
                 paths = [p + c for p in paths for c in "ad"]
             else:
-                paths = [p + "a" for p in paths] + [p + "d" for p in reversed(paths)]
+                paths = ["a" + p for p in paths] + ["d" + p for p in reversed(paths)]
         return [self._nodes[p] for p in paths]
 
     def reconstruct(self, update=True):

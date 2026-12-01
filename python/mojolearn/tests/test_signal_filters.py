@@ -207,9 +207,9 @@ def test_stft_family_shapes_and_refusals():
 def test_wavelet_shapes_and_refusals():
     x = np.zeros((2, 37), dtype=np.float32)
     ca, cd = signal.dwt(x, "db2")
-    assert np.asarray(ca).shape == (2, 19) and np.asarray(cd).shape == (2, 19)
-    assert np.asarray(signal.idwt(ca, cd, "db2")).shape == (2, 36)
-    assert np.asarray(signal.idwt(None, cd, "db2")).shape == (2, 36)
+    assert np.asarray(ca).shape == (2, 20) and np.asarray(cd).shape == (2, 20)      # (n + 4 - 1) // 2
+    assert np.asarray(signal.idwt(ca, cd, "db2")).shape == (2, 38)                 # 2 * 20 - 4 + 2
+    assert np.asarray(signal.idwt(None, cd, "db2")).shape == (2, 38)
     coeffs = signal.wavedec(x, "haar", level=2)
     assert len(coeffs) == 3 and np.asarray(coeffs[0]).shape == (2, 10)
     assert np.asarray(signal.waverec(coeffs, "haar")).shape[0] == 2
