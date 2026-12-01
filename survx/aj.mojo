@@ -285,17 +285,3 @@ def aj_band_rows(fit: AjFit) -> List[Float64]:
 
     host_parallelize(copy_rows, units)
     return out^
-
-
-def aj_read(times: F64P, cif: F64P, count: Int, xs: F64P, n_x: Int, dst: F64P):
-    """The fitted cumulative incidence read at the times `xs` as a right-continuous step (0 before the first time),
-    one output word per task unit."""
-    var units = tasks_for(n_x, n_x * 8)
-    var chunk = host_predict_chunk(n_x, units)
-
-    def read(unit: Int) {imm chunk, imm n_x, imm times, imm cif, imm count, imm xs, imm dst}:
-        for j in range(unit * chunk, min((unit + 1) * chunk, n_x)):  # this task's times
-            var at = last_at_or_before(times, count, xs[j])
-            dst[j] = cif[at] if at >= 0 else 0.0
-
-    host_parallelize(read, units)

@@ -19,7 +19,9 @@ from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _device, _alph
 from survival.common import F64P, any_after
 from survival.km import km_sorted
 from survx.common import codes_admissible, distinct_causes
-from survx.aj import AjFit, aj_fit, aj_table_rows, aj_band_rows, aj_read, AJ_TABLE_COLUMNS
+from survx.aj import AjFit, aj_fit, aj_table_rows, aj_band_rows, AJ_TABLE_COLUMNS
+from bindings.survx_run_door import survx_device, survx_image, survx_read_run
+from survx.reads import ReadWords, READ_AJ, R_M, R_NB, R_BASE, R_CURVE, R_TIMES, R_DST, R_NDST
 
 
 def survx_codes(source: PythonObject, n: Int, who: String, context: PythonObject) raises -> _Vec:
@@ -151,6 +153,7 @@ def survx_aj_at(args: PythonObject, context: PythonObject) raises -> PythonObjec
     """AalenJohansenFitter.cumulative_density_at_times: args = (model, times). A scalar answers a float; otherwise an
     Array of the times' length (the right-continuous step, 0 before the first time)."""
     var mods = NativeModules()
+    var b = mods.module("builtins")
     var who = String("AalenJohansenFitter")
     var model = args[0]
     var fitted = family_raw_get_or(model, "timeline_", PythonObject(None))
@@ -162,14 +165,20 @@ def survx_aj_at(args: PythonObject, context: PythonObject) raises -> PythonObjec
     if xs.n < 1 and not xs.scalar:
         return _f64_out(List[Float64](), Python.tuple(0), mods.module("array"), context)
     var out_values = List[Float64](length=max(xs.n, 1), fill=0.0)
-    var dst = F64P(unsafe_from_address=Int(out_values.unsafe_ptr()))
-    var tp = times.ptr()
-    var cp = curve.ptr()
-    var xp = xs.ptr()
-    var count = times.n
     var n_x = xs.n
-    with GILReleased(Python()):
-        aj_read(tp, cp, count, xp, n_x, dst)
+    var device = survx_device(family_raw_get(model, "device"), "mojolearn.AalenJohansenFitter", context, b)
+    var image = survx_image(device, context, who, b)
+    # RUN: survx/reads.mojo `aj_read_body` on the host or the survx GPU image
+    var words = ReadWords(READ_AJ)
+    words.set(R_M, n_x)
+    words.set(R_NB, times.n)
+    words.set(R_BASE, times.address)
+    words.set(R_CURVE, curve.address)
+    words.set(R_TIMES, xs.address)
+    words.set(R_DST, Int(out_values.unsafe_ptr()))
+    words.set(R_NDST, n_x)
+    survx_read_run(image, words)
+    _ = words^
     _ = times^
     _ = curve^
     mods.released()

@@ -4,11 +4,12 @@
 bindings/release_families.json, survx/REGISTRATION.md), expansion lane `survx` (python/mojolearn/_surface_survx.py).
 
 `x_survx_call` is the family's one entry (bindings/survx_family_door.mojo): every public operation of
-python/mojolearn/survx.py is one call of it. Every survx estimator runs here on the host cores in float64 (the CPU
-column); there is no GPU binding. The Fine-Gray and cause-specific fits call the survival family's Cox door
-(bindings/survival_cox_door.mojo), compiled into this image a second time: those files hold no module state (no
-global, table, cache or once-flag; the door reads its context's `survival_gpu_image`, which the survx context never
-holds, so they run the host column), so the two copies are independent and give the same words.
+python/mojolearn/survx.py is one call of it. The doors run here; their RUN is the host column (the CPU column) or,
+for a call whose admitted device is the GPU, the family's GPU image `_mojolearn_x_survx` (`x_survx_run`, the same
+bodies; lane cov-nf-b, GPU-gap round, 2026-12-01). The Fine-Gray and cause-specific fits call the survival family's
+Cox door (bindings/survival_cox_door.mojo), compiled into this image a second time: those files hold no module state
+(no global, table, cache or once-flag; the door reads its context's `survival_gpu_image` and runs the host column or
+that image), so the two copies are independent and give the same words.
 
 THE READ-BACKS `_backend.load_host_module` checks: `x_survx_host_vendor` ("cpu"), `x_survx_host_numeric_mode`
 (1, identical), `x_survx_host_column` ("cpu", the comptime assert's witness) and `x_survx_host_sabotage`.

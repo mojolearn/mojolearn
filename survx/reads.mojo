@@ -1,0 +1,281 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The survx reads on both columns (lane cov-nf-b, GPU-gap round, 2026-12-01): ONE body per read, over binary64
+words (core/d64_words.mojo), run by the host column here (`survx_reads_host`, one row per task unit) and by the
+device column (survx/survx_device.mojo, one row per thread). The host column keeps the words it wrote before this
+round: each body is the float64 body it replaces, statement for statement (survx/dmath.mojo for the special
+functions).
+
+  READ_AFT        <AFT model>.predict_survival_function / predict_cumulative_hazard / predict_percentile /
+                  predict_expectation (was survx/aft.mojo `aft_predict_body`)
+  READ_CSH        CauseSpecificCoxFitter.predict_cumulative_incidence (was survx/csh.mojo `csh_row_body`). One Cox
+                  model per cause k, every model on the same subjects, so every Breslow baseline is on the same grid
+                  u_1 < ... < u_U with the same covariate means; h_k(u | x) = h0_k(u) exp((x - mean) . beta_k) and
+                  CIF_k(t | x) = sum over u_j <= t of S(u_{j-1} | x) h_k(u_j | x), S(u_{j-1} | x) =
+                  exp(-sum over u_i < u_j of sum over causes c of h_c(u_i | x)) (S(u_0) = 1), read at the caller's
+                  ascending times as a right-continuous step (0 before u_1). FIXED ORDER: eta_c over the covariates
+                  ascending, the causes' hazards of one time in cause order, the times ascending.
+  READ_FG         FineGrayFitter.predict_cumulative_incidence: the survival family's Cox curve body
+                  (survival/cox.mojo `cox_predict_body`, survival function) and 1 - S in the same thread (was the
+                  survival host predict, then survx/finegray.mojo `fg_one_minus`)
+  READ_AJ         AalenJohansenFitter.cumulative_density_at_times (was survx/aj.mojo `aj_read`)
+
+THE REQUEST. The door (bindings/survx_*_door.mojo, host binding) writes R_LEN Int words (`ReadWords`), keeps every
+buffer they name alive for the call and runs them here or in the GPU image's `x_survx_run`
+(bindings/_mojolearn_x_survx.mojo). Word buffers are the door's float64 lists read as binary64 words (same bytes).
+No module state.
+"""
+from std.memory import bitcast
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk
+from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, dexp, dlog, dlt, dgt, dneg
+from survival.common import tasks_for
+from survival.w64 import WP64, IP32, wp, ip, w_last_at_or_before
+from survival.cox import COX_SURVIVAL_FUNCTION, cox_predict_body, cox_predict_at_body
+from survx.dmath import d_log_q, d_softplus, d_aft_expectation
+
+comptime READ_AFT = 1
+comptime READ_CSH = 2
+comptime READ_FG = 3
+comptime READ_AJ = 4
+
+# the request words
+comptime R_OP = 0
+comptime R_M = 1  # rows (AJ: the read times)
+comptime R_P = 2  # covariates
+comptime R_NT = 3  # evaluation times
+comptime R_KIND = 4  # AFT model kind (survx/aft.mojo AFT_*)
+comptime R_READ = 5  # AFT read (AFT_SURVIVAL .. AFT_EXPECTATION)
+comptime R_K = 6  # CSH causes
+comptime R_WHICH = 7  # CSH cause index
+comptime R_NB = 8  # baseline times (CSH u_count, FG baseline rows, AJ fitted times)
+comptime R_EPS = 9  # AFT percentile eps (a binary64 word)
+comptime R_LOGS = 10  # AFT log scale (a binary64 word)
+comptime R_X = 11
+comptime R_PARAMS = 12
+comptime R_MEAN = 13
+comptime R_TIMES = 14
+comptime R_BASE = 15
+comptime R_CURVE = 16  # CSH hazards (K x u), FG cumulative baseline, AJ incidence
+comptime R_DST = 17
+comptime R_NPARAMS = 18
+comptime R_NDST = 19
+comptime R_LEN = 20
+
+# the AFT reads (survx/aft.mojo AFT_SURVIVAL ..), spelled here so this file imports nothing of the host-only fit
+comptime _SURVIVAL = 0
+comptime _PERCENTILE = 2
+comptime _EXPECTATION = 3
+comptime _LOGNORMAL = 2
+comptime _LOGLOGISTIC = 3
+
+
+struct ReadWords(Movable):
+    """The R_LEN request words of one read, owned by the door for the call."""
+    var w: List[Int]
+
+    def __init__(out self, op: Int):
+        self.w = List[Int](length=R_LEN, fill=0)
+        self.w[R_OP] = op
+
+    def set(mut self, at: Int, value: Int):
+        self.w[at] = value
+
+    def set_word(mut self, at: Int, value: Float64):
+        """A binary64 parameter (eps, log scale) as its word."""
+        self.w[at] = Int(bitcast[DType.int64](value))
+
+    def address(self) -> Int:
+        return Int(self.w.unsafe_ptr())
+
+    def count(self) -> Int:
+        return len(self.w)
+
+
+@always_inline
+def word_at(words: MutPointer[Int, MutAnyOrigin], at: Int) -> D64:
+    return bitcast[DType.uint64](Int64(words[at]))
+
+
+@always_inline
+def request_ptr(address: Int) -> MutPointer[Int, MutAnyOrigin]:
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=address).unsafe_origin_cast[MutAnyOrigin]()
+
+
+# ================================================================ the bodies (one row each)
+
+
+@always_inline
+def aft_read_body(i: Int, kind: Int, read: Int, eps: D64, x: WP64, p: Int, params: WP64, log_scale: D64,
+                  times: WP64, nt: Int, dst: WP64, m: Int):
+    """Row i of an AFT prediction: eta = intercept + x . beta (j ascending); then the survival function or the
+    cumulative hazard at the nt times (dst[c * m + i]), the time exp(eta + sigma eps) of a percentile, or the
+    expectation."""
+    var eta = params[p]
+    for j in range(p):  # covariates, ascending
+        eta = dadd(eta, dmul(x[i * p + j], params[j]))
+    var sigma = dexp(log_scale)
+    if read == _PERCENTILE:
+        dst[i] = dexp(dadd(eta, dmul(sigma, eps)))
+        return
+    if read == _EXPECTATION:
+        dst[i] = d_aft_expectation(kind, eta, log_scale)
+        return
+    var inv = dexp(dneg(log_scale))
+    for c in range(nt):  # the evaluation times
+        var tc = times[c]
+        var surv = D64_ONE
+        var cum = D64_ZERO
+        if dgt(tc, D64_ZERO):
+            var w = dmul(dsub(dlog(tc), eta), inv)
+            if kind == _LOGNORMAL:
+                var lq = d_log_q(w)
+                surv = dexp(lq)
+                cum = dneg(lq)
+            elif kind == _LOGLOGISTIC:
+                cum = d_softplus(w)
+                surv = dexp(dneg(cum))
+            else:
+                cum = dexp(w)
+                surv = dexp(dneg(cum))
+        dst[c * m + i] = surv if read == _SURVIVAL else cum
+
+
+@always_inline
+def csh_read_body(i: Int, x: WP64, p: Int, mean: WP64, params: WP64, k_count: Int, which: Int, base_t: WP64,
+                  u_count: Int, hazard: WP64, times: WP64, nt: Int, rel: WP64, dst: WP64, m: Int):
+    """Subject i's cumulative incidence of cause index `which` at the nt ascending `times`, into dst[c * m + i]
+    (survx/csh.mojo module docstring: the causes ascending, the covariates ascending, the times ascending). `rel`
+    is this row's K words."""
+    for k in range(k_count):  # causes, ascending
+        var eta = D64_ZERO
+        for j in range(p):  # covariates, ascending
+            eta = dadd(eta, dmul(dsub(x[i * p + j], mean[j]), params[k * p + j]))
+        rel[k] = dexp(eta)
+    var cum_all = D64_ZERO
+    var cif = D64_ZERO
+    var c = 0
+    for u in range(u_count):  # the baseline times, ascending
+        while c < nt and dlt(times[c], base_t[u]):  # small-loop(the evaluation times before this baseline time)
+            dst[c * m + i] = cif
+            c += 1
+        var s_prev = dexp(dneg(cum_all))
+        cif = dadd(cif, dmul(s_prev, dmul(hazard[which * u_count + u], rel[which])))
+        var step = D64_ZERO
+        for k in range(k_count):  # causes, ascending
+            step = dadd(step, dmul(hazard[k * u_count + u], rel[k]))
+        cum_all = dadd(cum_all, step)
+    while c < nt:  # small-loop(the evaluation times after the last baseline time)
+        dst[c * m + i] = cif
+        c += 1
+
+
+@always_inline
+def fg_read_body(i: Int, x: WP64, params: WP64, mean: WP64, times: WP64, nt: Int, at_idx: IP32, base_t: WP64,
+                 nb: Int, strata: IP32, cum: WP64, dst: WP64, m: Int, p: Int):
+    """Subject i's cumulative incidence 1 - S(t | x) at the nt times: the survival family's survival-function body
+    over the subdistribution baseline (one stratum), then 1 - S of each word this thread wrote."""
+    cox_predict_body(i, COX_SURVIVAL_FUNCTION, D64_ZERO, x, params, mean, times, nt, at_idx, base_t, nb, strata, 1,
+                     cum, dst, m, p)
+    for c in range(nt):  # the evaluation times this row wrote
+        dst[c * m + i] = dsub(D64_ONE, dst[c * m + i])
+
+
+@always_inline
+def aj_read_body(j: Int, times: WP64, cif: WP64, count: Int, xs: WP64, dst: WP64):
+    """The fitted incidence at xs[j] as a right-continuous step (0 before the first fitted time)."""
+    var at = w_last_at_or_before(times, count, xs[j])
+    dst[j] = cif[at] if at >= 0 else D64_ZERO
+
+
+# ================================================================ the host column
+
+
+def survx_reads_host(address: Int, count: Int) raises:
+    """RUN of one read request on the host cores (one row per task unit)."""
+    if count != R_LEN:
+        raise Error("RuntimeError: survx read request of " + String(count) + " words")
+    var r = request_ptr(address)
+    var op = r[R_OP]
+    var m = r[R_M]
+    var p = r[R_P]
+    var nt = r[R_NT]
+    var x = wp(r[R_X])
+    var params = wp(r[R_PARAMS])
+    var mean = wp(r[R_MEAN])
+    var times = wp(r[R_TIMES])
+    var base_t = wp(r[R_BASE])
+    var curve = wp(r[R_CURVE])
+    var dst = wp(r[R_DST])
+    var nb = r[R_NB]
+    if op == READ_AFT:
+        var kind = r[R_KIND]
+        var read = r[R_READ]
+        var eps = word_at(r, R_EPS)
+        var log_scale = word_at(r, R_LOGS)
+        var units = tasks_for(m, m * (p + nt + 1))
+        var chunk = host_predict_chunk(m, units)
+
+        def aft_rows(unit: Int) {imm chunk, imm m, imm kind, imm read, imm eps, imm x, imm p, imm params,
+                                 imm log_scale, imm times, imm nt, imm dst}:
+            for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
+                aft_read_body(i, kind, read, eps, x, p, params, log_scale, times, nt, dst, m)
+
+        host_parallelize(aft_rows, units)
+        return
+    if op == READ_CSH:
+        var k_count = r[R_K]
+        var which = r[R_WHICH]
+        var units = tasks_for(m, m * (nb * k_count + p * k_count + nt))
+        var chunk = host_predict_chunk(m, units)
+        # one K-word scratch per task, allocated once per call (not per subject)
+        var scratch = List[UInt64](length=max(units, 1) * max(k_count, 1), fill=UInt64(0))
+        var scp = wp(Int(scratch.unsafe_ptr()))
+
+        def csh_rows(unit: Int) {imm chunk, imm m, imm x, imm p, imm mean, imm params, imm k_count, imm which,
+                                 imm base_t, imm nb, imm curve, imm times, imm nt, imm scp, imm dst}:
+            var rel = scp + unit * k_count
+            for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's subjects
+                csh_read_body(i, x, p, mean, params, k_count, which, base_t, nb, curve, times, nt, rel, dst, m)
+
+        host_parallelize(csh_rows, units)
+        _ = len(scratch)
+        return
+    if op == READ_FG:
+        # each evaluation time's baseline row once per call, then one subject per task unit
+        var at_list = List[Int32](length=max(nt, 1), fill=Int32(-1))
+        var aw = ip(Int(at_list.unsafe_ptr()))
+        var strata = List[Int32](length=max(m, 1), fill=Int32(0))
+        var sw = ip(Int(strata.unsafe_ptr()))
+        var t_units = tasks_for(nt, nt)
+        var t_chunk = host_predict_chunk(nt, t_units)
+
+        def at_times(unit: Int) {imm nt, imm t_chunk, imm times, imm base_t, imm nb, imm aw}:
+            for c in range(unit * t_chunk, min((unit + 1) * t_chunk, nt)):  # this task's evaluation times
+                cox_predict_at_body(c, times, base_t, nb, aw)
+
+        if nt > 0:
+            host_parallelize(at_times, t_units)
+        var units = tasks_for(m, m * (p + nt))
+        var chunk = host_predict_chunk(m, units)
+
+        def fg_rows(unit: Int) {imm chunk, imm m, imm x, imm params, imm mean, imm times, imm nt, imm aw,
+                                imm base_t, imm nb, imm sw, imm curve, imm dst, imm p}:
+            for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's subjects
+                fg_read_body(i, x, params, mean, times, nt, aw, base_t, nb, sw, curve, dst, m, p)
+
+        host_parallelize(fg_rows, units)
+        _ = len(at_list)
+        _ = len(strata)
+        return
+    if op == READ_AJ:
+        var units = tasks_for(m, m * 8)
+        var chunk = host_predict_chunk(m, units)
+
+        def aj_rows(unit: Int) {imm chunk, imm m, imm base_t, imm curve, imm nb, imm times, imm dst}:
+            for j in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's read times
+                aj_read_body(j, base_t, curve, nb, times, dst)
+
+        host_parallelize(aj_rows, units)
+        return
+    raise Error("RuntimeError: unknown survx read " + String(op))

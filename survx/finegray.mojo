@@ -287,15 +287,3 @@ def fg_expand(dur: F64P, codes: F64P, wt: F64P, x: F64P, n: Int, p: Int, cause: 
     _ = len(counts)
     _ = len(offs)
     return out^
-
-
-def fg_one_minus(src: F64P, count: Int, dst: F64P):
-    """dst[j] = 1 - src[j] (a cumulative incidence from a survival-scale curve), one word per task unit."""
-    var units = tasks_for(count, count)
-    var chunk = host_predict_chunk(count, units)
-
-    def body(unit: Int) {imm chunk, imm count, imm src, imm dst}:
-        for j in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's words
-            dst[j] = 1.0 - src[j]
-
-    host_parallelize(body, units)

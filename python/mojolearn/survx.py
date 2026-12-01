@@ -3,8 +3,10 @@
 """Competing risks and parametric survival models.
 
 Every public method is one native call of the survx family's entry (python/mojolearn/_survx_door.py,
-bindings/survx_family_door.mojo), which reads the inputs, runs the family's Mojo code on the host cores in float64
-and publishes the results (lane nf-survx, 2026-12-01).
+bindings/survx_family_door.mojo), which reads the inputs, runs the family's Mojo code in float64 on the host cores
+or, for a GPU call, on the family's GPU image (the survx reads and AFT fits) and the survival family's GPU image
+(the Cox steps of the Fine-Gray and cause-specific fits), and publishes the results (lane nf-survx, 2026-12-01;
+GPU-gap round, lane cov-nf-b).
 """
 from ._survx_door import CALL as _CALL, CONTEXT as _CONTEXT
 from ._survx_door import AJ_FIT, AJ_AT, FG_FIT, FG_PREDICT, CS_FIT, CS_PREDICT, AFT_FIT, AFT_PREDICT
@@ -30,7 +32,7 @@ class AalenJohansenFitter(_CheckMixin):
 
     Follows lifelines' ``AalenJohansenFitter``: the probability of having had an event of the cause of interest by
     each time, when subjects can also fail from other causes (which remove them from risk) or be right-censored,
-    with a delta-method variance and a pointwise band. Computation is float64 on the CPU.
+    with a delta-method variance and a pointwise band. Computation is float64.
 
     Parameters
     ----------
@@ -45,7 +47,9 @@ class AalenJohansenFitter(_CheckMixin):
     calculate_variance : bool, default True
         Compute `variance_` and `confidence_interval_`.
     device : {None, 'cpu'}, default None
-        Where the computation runs. The estimator runs on the CPU; 'gpu' raises ValueError.
+        Where the computation runs. The fit runs on the CPU, and 'gpu' raises ValueError;
+        `cumulative_density_at_times` runs on the installation's device (None) or on the CPU ('cpu'), with the same
+        bits.
 
     Attributes
     ----------
@@ -151,7 +155,7 @@ class FineGrayFitter(_CheckMixin):
     The coefficients describe the effect of the covariates on the cumulative incidence of the cause of interest.
     Subjects who fail from another cause stay in the risk set after their event with a weight that falls as the
     censoring distribution does (inverse probability of censoring weights); the model is the weighted Cox model of
-    those rows, fitted by the same Newton-Raphson iterations as ``CoxPHFitter``. Computation is float64 on the CPU.
+    those rows, fitted by the same Newton-Raphson iterations as ``CoxPHFitter``. Computation is float64 on every device.
 
     Parameters
     ----------
@@ -163,8 +167,9 @@ class FineGrayFitter(_CheckMixin):
         Confidence level of the intervals is ``1 - alpha``.
     ties : {'breslow', 'efron'}, default 'breslow'
         Handling of tied event times. Breslow is the method of the original Fine-Gray estimator.
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The estimator runs on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: the installation's device (None), the GPU or the CPU. In ``identical`` mode
+        every device gives the same bits.
 
     Attributes
     ----------
@@ -282,7 +287,7 @@ class CauseSpecificCoxFitter(_CheckMixin):
 
     One Cox model per cause, each treating the events of the other causes as censored, fitted by the same
     Newton-Raphson iterations as ``CoxPHFitter``; together they give each cause's cumulative incidence for a
-    subject. Computation is float64 on the CPU.
+    subject. Computation is float64 on every device.
 
     Parameters
     ----------
@@ -294,8 +299,9 @@ class CauseSpecificCoxFitter(_CheckMixin):
         Confidence level of the intervals is ``1 - alpha``.
     ties : {'efron', 'breslow'}, default 'efron'
         Handling of tied event times.
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The estimator runs on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: the installation's device (None), the GPU or the CPU. In ``identical`` mode
+        every device gives the same bits.
 
     Attributes
     ----------
@@ -506,8 +512,9 @@ _AFT_PARAMS = """
         Must be True.
     model_ancillary : bool, default False
         Must be False: the scale parameter has an intercept only.
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The models run on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: the installation's device (None), the GPU or the CPU. In ``identical`` mode
+        every device gives the same bits.
 
     Attributes
     ----------
@@ -547,7 +554,7 @@ class WeibullAFTFitter(_AFTFitter):
     Follows lifelines' ``WeibullAFTFitter``: ``S(t | x) = exp(-(t / lambda(x)) ** rho)`` with
     ``log lambda(x) = intercept + x . beta`` (the ``lambda_`` coefficients) and ``log rho`` an intercept (``rho_``).
     The coefficients maximize the likelihood by Newton's method on the standardized covariates. Computation is
-    float64 on the CPU.
+    float64 on every device.
 """ + _AFT_PARAMS + """
     Examples
     --------
@@ -563,7 +570,7 @@ class ExponentialAFTFitter(_AFTFitter):
     __doc__ = """Exponential accelerated failure time regression.
 
     The Weibull model with its shape fixed at 1: ``S(t | x) = exp(-t / lambda(x))`` with
-    ``log lambda(x) = intercept + x . beta`` (the ``lambda_`` coefficients). Computation is float64 on the CPU.
+    ``log lambda(x) = intercept + x . beta`` (the ``lambda_`` coefficients). Computation is float64 on every device.
 """ + _AFT_PARAMS + """
     Examples
     --------
@@ -580,7 +587,7 @@ class LogNormalAFTFitter(_AFTFitter):
 
     Follows lifelines' ``LogNormalAFTFitter``: ``log T`` is normal with mean ``mu(x) = intercept + x . beta``
     (the ``mu_`` coefficients) and standard deviation ``sigma``, ``log sigma`` an intercept (``sigma_``).
-    Computation is float64 on the CPU.
+    Computation is float64 on every device.
 """ + _AFT_PARAMS + """
     Examples
     --------
@@ -597,7 +604,7 @@ class LogLogisticAFTFitter(_AFTFitter):
 
     Follows lifelines' ``LogLogisticAFTFitter``: ``S(t | x) = 1 / (1 + (t / alpha(x)) ** beta)`` with
     ``log alpha(x) = intercept + x . beta`` (the ``alpha_`` coefficients) and ``log beta`` an intercept
-    (``beta_``). Computation is float64 on the CPU.
+    (``beta_``). Computation is float64 on every device.
 """ + _AFT_PARAMS + """
     Examples
     --------
