@@ -6,7 +6,8 @@ import numpy as np
 import pytest
 
 from mojolearn import statespace
-from mojolearn.statespace import ExtendedKalmanFilter, KalmanFilter, UnscentedKalmanFilter
+from mojolearn.statespace import (ExtendedKalmanFilter, KalmanFilter, UnobservedComponents,
+                                  UnobservedComponentsResults, UnscentedKalmanFilter)
 
 STATIC = dict(transition_covariance=[[0.0]], observation_covariance=[[1.0]], initial_state_mean=[0.0],
               initial_state_covariance=[[1.0]])
@@ -24,7 +25,8 @@ def test_defaults_and_params():
     ukf = UnscentedKalmanFilter()
     assert ukf.alpha == 1.0 and ukf.beta == 2.0 and ukf.kappa == 0.0 and ukf.square_root is False
     assert ExtendedKalmanFilter().transition_model == "constant_velocity"
-    assert statespace.__all__ == ["KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter"]
+    assert statespace.__all__ == ["KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter",
+                                  "UnobservedComponents", "UnobservedComponentsResults"]
 
 
 def test_filter_closed_form():
@@ -124,3 +126,46 @@ def test_device_word():
         KalmanFilter(device="tpu").filter(np.ones((2, 1)))
     means, _ = KalmanFilter(**STATIC, device="cpu").filter(np.ones((2, 1), dtype=np.float32))
     np.testing.assert_allclose(np.asarray(means)[:, 0], [0.5, 2.0 / 3.0], rtol=1e-6)
+
+
+Y_UC = (np.arange(30, dtype=np.float32) * np.float32(0.1) + np.tile(np.array([0.3, -0.1, -0.2], dtype=np.float32), 10)
+        + np.tile(np.array([0.05, -0.05], dtype=np.float32), 15))
+
+
+def test_unobserved_components_results():
+    res = UnobservedComponents(Y_UC, level="local level", seasonal=3).fit(maxiter=60)
+    assert isinstance(res, UnobservedComponentsResults) and isinstance(res.model, UnobservedComponents)
+    assert res.param_names == ["sigma2.irregular", "sigma2.level", "sigma2.seasonal"]
+    assert np.asarray(res.params).shape == (3,) and np.all(np.asarray(res.params) > 0)
+    assert isinstance(res.llf, float) and res.aic == pytest.approx(-2 * res.llf + 6, rel=1e-5)
+    assert res.nobs == 30 and res.nobs_effective == 27.0
+    assert np.asarray(res.smoothed_state).shape == (3, 30)
+    assert np.asarray(res.smoothed_state_cov).shape == (3, 3, 30)
+    assert set(res.mle_retvals) == {"iterations", "converged"}
+
+
+def test_unobserved_components_batch_and_spec():
+    Yb = np.stack([Y_UC, Y_UC[::-1].copy()])
+    res = UnobservedComponents(Yb, level=True, trend=True, irregular=True, stochastic_level=True).fit(maxiter=30)
+    assert res.param_names == ["sigma2.irregular", "sigma2.level"]
+    assert np.asarray(res.params).shape == (2, 2) and np.asarray(res.llf).shape == (2,)
+    assert np.asarray(res.smoothed_state).shape == (2, 2, 30)
+    one = UnobservedComponents(Y_UC, level=True, trend=True, irregular=True, stochastic_level=True).fit(maxiter=30)
+    np.testing.assert_array_equal(np.asarray(res.params)[0], np.asarray(one.params))
+
+
+def test_unobserved_components_refusals():
+    with pytest.raises(NotImplementedError, match="irregular"):
+        UnobservedComponents(Y_UC, level="random walk").fit()
+    with pytest.raises(NotImplementedError, match="cycle"):
+        UnobservedComponents(Y_UC, level="llevel", cycle=True).fit()
+    with pytest.raises(NotImplementedError, match="method"):
+        UnobservedComponents(Y_UC, level="llevel").fit(method="lbfgs")
+    with pytest.raises(TypeError, match="callback"):
+        UnobservedComponents(Y_UC, level="llevel").fit(callback=print)
+    with pytest.raises(ValueError, match="invalid level"):
+        UnobservedComponents(Y_UC, level="wobbly").fit()
+    with pytest.raises(ValueError, match="at most 16"):
+        UnobservedComponents(Y_UC, level="llevel", seasonal=17).fit()
+    with pytest.raises(ValueError, match="start_params"):
+        UnobservedComponents(Y_UC, level="llevel").fit(start_params=[1.0])

@@ -12,7 +12,9 @@
 # code path reached once: the three dimension buckets (4: a 2-D constant-velocity track; 8: a 2-D constant-
 # acceleration track; 16: a 3-D constant-acceleration track), shared and per-filter model arrays, one missing step,
 # the information filter with a diffuse prior; the extended and unscented filters in the covariance and square-root
-# forms on the constant-turn model with range-bearing observations (and the constant-velocity / position model).
+# forms on the constant-turn model with range-bearing observations (and the constant-velocity / position model); the
+# structural fit of a small batch (local linear trend with a seasonal of period 4) and of one local level series, at
+# 40 Nelder-Mead iterations at most (the optimizer's loop is the point, not its convergence).
 # Inputs are hashed-stream words and IEEE adds and multiplies only (no platform transcendental), so every box gets
 # the same input words.
 
@@ -123,4 +125,34 @@ def _(ml, X, yc, yr, Xh=None):
         ukf_cv=parts(S.UnscentedKalmanFilter(dt=0.5, square_root=True), p(Xp))), form="scalar")
 
 
-_batch_decl(_FUNCTIONS_BATCH_NA, "fn-statespace-kf", "fn-statespace-nl")
+def _ss_series(ns, nt, period, tag):
+    """ns series of nt steps: a cumulative hashed walk plus a fixed seasonal pattern plus hashed noise (IEEE adds and
+    multiplies only; np.cumsum adds in index order)."""
+    walk = np.cumsum(_hw((ns, nt), tag + ":w", -0.15, 0.15), axis=1, dtype=np.float32)
+    season = np.zeros(nt, dtype=np.float32)
+    if period:
+        season = (np.arange(nt) % period - period // 2).astype(np.float32) * np.float32(0.2)
+    return np.ascontiguousarray((walk + season[None, :] + _hw((ns, nt), tag + ":e", -0.1, 0.1)).astype(np.float32))
+
+
+@lane("fn-statespace-uc")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.statespace.UnobservedComponents (lane nf-kalman, 2026-12-01; RECORD OWED): three 24-step series
+    fitted as one batch (local linear trend, stochastic seasonal of period 4) and one local level series with a
+    missing step, each at maxiter=40; each part digests the variances, llf, aic, bic, the burn-adjusted count, the
+    optimizer's counters and the smoothed states and covariances."""
+    Yb = _ss_series(3, 24, 4, "fn-statespace-uc")
+    y1 = _ss_series(1, 20, 0, "fn-statespace-uc:ll")[0].copy()
+    y1[7] = np.nan
+    S = ml.statespace
+
+    def parts(res):
+        return _functions_d(res.params, res.llf, res.aic, res.bic, res.nobs_effective, res.mle_retvals,
+                            res.smoothed_state, res.smoothed_state_cov)
+
+    return _functions_resident(ml, "statespace.UnobservedComponents", lambda p: dict(
+        batch=parts(S.UnobservedComponents(p(Yb), level="lltrend", seasonal=4).fit(maxiter=40)),
+        level=parts(S.UnobservedComponents(p(y1), level="local level").fit(maxiter=40))), form="scalar")
+
+
+_batch_decl(_FUNCTIONS_BATCH_NA, "fn-statespace-kf", "fn-statespace-nl", "fn-statespace-uc")
