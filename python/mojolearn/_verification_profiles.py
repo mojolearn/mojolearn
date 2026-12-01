@@ -47,6 +47,7 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           'sequence-composed-activations-2',  # nn-extra: relu6 .. glu, one seeded step
                           # p090n-step: the public training step, one seeded step each
                           'sequence-composed-train-step', 'sequence-composed-train-step-ce',
+                          'sequence-composed-train-steps',  # p090n-resident: three batches in one call
                           # p090n-blocks: the block kinds and the tied head, one seeded step each
                           'sequence-composed-blocks', 'sequence-composed-mamba1-block',
                           'sequence-composed-mamba2-block',
