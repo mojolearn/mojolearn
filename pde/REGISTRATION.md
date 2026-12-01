@@ -6,8 +6,8 @@ file or a move of a lane file to the name the build tools derive. Nothing was co
 ## 1. Moves (the build tools derive these names from the binding name)
 
 ```sh
-git mv bindings/pde__mojolearn_x_pde.mojo        bindings/_mojolearn_x_pde.mojo
-git mv bindings/pde__mojolearn_x_pde_host.mojo   bindings/_mojolearn_x_pde_host.mojo
+git mv bindings/pde_module_x_pde_door.mojo        bindings/_mojolearn_x_pde.mojo
+git mv bindings/pde_module_x_pde_host_door.mojo   bindings/_mojolearn_x_pde_host.mojo
 git mv bindings/pde_build_x_pde.sh               bindings/build_x_pde.sh
 git mv bindings/pde_build_x_pde_host.sh          bindings/build_x_pde_host.sh
 git mv python/mojolearn/_pde_surface.py          python/mojolearn/_surface_pde.py
