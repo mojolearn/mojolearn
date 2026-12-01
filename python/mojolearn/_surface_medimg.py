@@ -16,7 +16,7 @@ FAMILIES = (
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
         # lane nf-medimg (2026-12-01): RECORD OWED (the next release record)
-        training_lanes=("fn-medimg-seg-metrics", "fn-medimg-regions"),
+        training_lanes=("fn-medimg-seg-metrics", "fn-medimg-regions", "fn-medimg-registration"),
         inference_lanes=(),
         forest_kinds=(),
         classes=("medimg.compute_dice", "medimg.compute_iou", "medimg.get_confusion_matrix",
@@ -24,11 +24,14 @@ FAMILIES = (
                  "medimg.compute_hausdorff_distance", "medimg.compute_average_surface_distance", "medimg.label",
                  "medimg.region_sizes", "medimg.get_largest_connected_component_mask", "medimg.binary_fill_holes",
                  "medimg.binary_erosion", "medimg.binary_dilation", "medimg.binary_opening",
-                 "medimg.binary_closing"),
+                 "medimg.binary_closing", "medimg.register_rigid", "medimg.register_affine",
+                 "medimg.demons_registration", "medimg.affine_transform", "medimg.warp",
+                 "medimg.compose_displacement_fields"),
         display="the medical imaging functions",
-        host_modules=("medimg/host/seg_host.mojo", "medimg/host/region_host.mojo", "medimg/host/native.mojo",
-                      "medimg/body.mojo", "medimg/region_body.mojo", "medimg/finish.mojo", "medimg/plan.mojo",
-                      "medimg/words.mojo"),
+        host_modules=("medimg/host/seg_host.mojo", "medimg/host/region_host.mojo", "medimg/host/reg_host.mojo",
+                      "medimg/host/native.mojo", "medimg/body.mojo", "medimg/region_body.mojo",
+                      "medimg/reg_body.mojo", "medimg/reg_finish.mojo", "medimg/reg_plan.mojo", "medimg/finish.mojo",
+                      "medimg/plan.mojo", "medimg/words.mojo"),
         exports=(
             "x_medimg_host_numeric_mode", "x_medimg_host_vendor", "x_medimg_host_column", "x_medimg_host_sabotage",
             "x_medimg_numeric_mode", "x_medimg_vendor", "medimg_native_api_v1", "x_medimg_call",
@@ -42,5 +45,7 @@ FAMILIES = (
 TRAINING_LANE_NAMES = {
     "fn-medimg-seg-metrics": "the segmentation metrics (overlap counts and surface distances)",
     "fn-medimg-regions": "connected regions and binary morphology",
+    "fn-medimg-registration": "rigid, affine and demons registration and the transforms",
 }
-PUBLIC_PENDING_LANES = {"fn-medimg-seg-metrics": "no reference", "fn-medimg-regions": "no reference"}
+PUBLIC_PENDING_LANES = {"fn-medimg-seg-metrics": "no reference", "fn-medimg-regions": "no reference",
+                        "fn-medimg-registration": "no reference"}

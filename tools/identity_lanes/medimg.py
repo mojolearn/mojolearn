@@ -124,3 +124,53 @@ def _(ml, X, yc, yr, Xh=None):
 
 
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-medimg-regions")
+
+
+def _medimg_reg_parts(ml):
+    """{part: digest} of the registration and the transforms, one part per code path."""
+    mi = ml.medimg
+    d = _functions_d
+    yy, xx = np.mgrid[:20, :18].astype(np.float32)
+    blob = np.exp(-((yy - 9.0) ** 2 + (xx - 8.5) ** 2) / np.float32(18.0)).astype(np.float32)
+    fixed2 = np.ascontiguousarray(blob + _hw((20, 18), "mi-reg2:noise", 0.0, 0.05))
+    moving2 = np.ascontiguousarray(np.roll(blob, (1, -2), axis=(0, 1)))
+    zz, yy3, xx3 = np.mgrid[:10, :11, :9].astype(np.float32)
+    vol = np.exp(-((zz - 4.5) ** 2 + (yy3 - 5.0) ** 2 + (xx3 - 4.0) ** 2) / np.float32(8.0)).astype(np.float32)
+    moved = np.ascontiguousarray(np.roll(vol, 1, axis=2))
+    field = np.ascontiguousarray(_hw((2, 20, 18), "mi-reg2:field", -1.5, 1.5))
+    second = np.ascontiguousarray(_hw((2, 20, 18), "mi-reg2:second", -1.0, 1.0))
+    rigid = mi.register_rigid(fixed2, moving2, learning_rate=4.0, number_of_iterations=6, shrink_factors=(2, 1),
+                              smoothing_sigmas=(1.0, 0.0))
+    return dict(
+        # the two transforms, the two metrics, a two-level pyramid (one Gaussian level) in 2-D and 3-D
+        rigid=d(*rigid),
+        affine=d(*mi.register_affine(vol, moved, metric="correlation", learning_rate=0.5, number_of_iterations=4,
+                                     shrink_factors=(2, 1), smoothing_sigmas=(0.8, 0.0))),
+        rigid3=d(*mi.register_rigid(vol, moved, learning_rate=2.0, number_of_iterations=3, shrink_factors=(1,),
+                                    smoothing_sigmas=(0.0,))),
+        demons=d(mi.demons_registration(fixed2, moving2, number_of_iterations=4, standard_deviations=1.0),
+                 mi.demons_registration(fixed2, moving2, number_of_iterations=2, standard_deviations=0.0,
+                                        initial_displacement_field=field)),
+        # the linear gather in place, and a cubic spline through the image family's map_coordinates
+        apply=d(mi.affine_transform(moving2, rigid[0], rigid[1], order=1),
+                mi.affine_transform(vol, np.diag([1.0, 0.9, 1.1, 1.0]), order=3, mode="nearest"),
+                mi.warp(fixed2, field), mi.warp(fixed2, field, order=0, mode="reflect")),
+        compose=d(mi.compose_displacement_fields(field, second)),
+    )
+
+
+@lane("fn-medimg-registration")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.medimg registration and transforms (lane nf-medimg, 2026-12-01): register_rigid (2-D mean squares
+    over a two-level pyramid; 3-D one level), register_affine (3-D correlation), demons_registration (smoothed, and
+    unsmoothed from an initial field), affine_transform (linear, and cubic through the image family), warp (linear,
+    nearest) and compose_displacement_fields, each code path once on small hashed-stream images with a few steps.
+    Parts: rigid, affine, rigid3, demons, apply, compose. Arms coverage-medimg-reg-tree-gpu (the device lane tree
+    adds each sum's second lane twice: rigid, affine and rigid3 move on the device side),
+    coverage-medimg-demons-step-gpu (every device demons step doubled: demons moves on the device side) and
+    coverage-medimg-coords-cpu (every host mapped coordinate shifted by 0.25 along the first axis: rigid, affine,
+    rigid3, apply move on the host side)."""
+    return _functions_resident(ml, "medimg", lambda put: _medimg_reg_parts(ml), form="scalar")
+
+
+_batch_decl(_FUNCTIONS_BATCH_NA, "fn-medimg-registration")
