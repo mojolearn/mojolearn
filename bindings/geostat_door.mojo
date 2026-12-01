@@ -644,6 +644,20 @@ def geo_krige_init(args: PythonObject, context: PythonObject) raises -> PythonOb
                + "(add a nugget)")
     _refuse_if(_text(family_raw_get_or(obj, "coordinates_type", PythonObject("euclidean")), b) != "euclidean", who,
                "coordinates_type must be 'euclidean' (geographic coordinates are not available)")
+    var unavailable: List[String] = ["point_drift", "external_drift", "external_drift_x", "external_drift_y",
+                                     "functional_drift"]
+    for u in range(len(unavailable)):  # driver-loop: over the named parameters of the unavailable drift terms
+        _refuse_if(family_raw_get_or(obj, unavailable[u], PythonObject(None)) is not None, who,
+                   unavailable[u] + " belongs to a drift term that is not available; give its values as a "
+                   + "'specified' drift")
+    var aniso3: List[String] = ["anisotropy_scaling_y", "anisotropy_scaling_z", "anisotropy_angle_x",
+                                "anisotropy_angle_y", "anisotropy_angle_z"]
+    for u in range(len(aniso3)):  # driver-loop: over the three-dimensional anisotropy parameters
+        var v = family_raw_get_or(obj, aniso3[u], PythonObject(None))
+        if v is not None:
+            var want = Float64(1.0) if u < 2 else Float64(0.0)
+            _refuse_if(Float64(py=py_call(b.float, v)) != want, who, "three-dimensional anisotropy is not "
+                       + "available; transform the coordinates before kriging")
     var vkind = _model_kind(_text(family_raw_get(obj, "variogram_model"), b), who)
     var image = _image(family_raw_get(obj, "device"), "mojolearn." + who, context, b)
     var n = 0
