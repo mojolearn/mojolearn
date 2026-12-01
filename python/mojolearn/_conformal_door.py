@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Import-time connection of the conformal family's compiled entry (lane nf-conformal, 2026-12-01).
+
+`CALL(op, args, CONTEXT)` is the one native call of every public conformal operation
+(bindings/conformal_family_door.mojo `x_conformal_c`, registered as `x_conformal_call` by the family's host binding
+`_mojolearn_x_conformal_host`). The operation words below are the CONF_OP_* constants of that file. Python here
+retains the entry and the admission context once, at the first import of a conformal module; nothing runs per call.
+An installation without the binary keeps the package importable: the entry then raises the reason when called.
+The family has no GPU binding: everything runs on the host cores.
+"""
+from . import _backend
+
+SPLIT_INTERVAL = 0
+SPLIT_SET = 1
+REG_COVERAGE = 2
+REG_WIDTH = 3
+CLASS_COVERAGE = 4
+CLASS_WIDTH = 5
+SCR_FIT = 6
+SCR_CONFORMALIZE = 7
+SCR_PREDICT_INTERVAL = 8
+SCR_PREDICT = 9
+SCC_FIT = 10
+SCC_CONFORMALIZE = 11
+SCC_PREDICT_SET = 12
+SCC_PREDICT = 13
+
+
+def _connect():
+    # glue: once, at the first import of a conformal module
+    from types import BuiltinFunctionType
+    from ._native_classical_bridge import _state_context
+    from ._native_labels_bridge import label_context
+    context = _state_context()
+    context.update(label_context())
+    try:
+        module = _backend.load_host_module("_mojolearn_x_conformal_host")  # import-time: the family's host binding
+        entry = module.x_conformal_call
+        if not isinstance(entry, BuiltinFunctionType):
+            raise ImportError("mojolearn: _mojolearn_x_conformal_host requires the compiled x_conformal_call entry")
+    except ImportError as error:
+        message = f"mojolearn: the conformal functions need the compiled host binding: {error}"
+
+        def entry(*args):
+            raise ModuleNotFoundError(message, name=getattr(error, "name", None))
+    return entry, context
+
+
+CALL, CONTEXT = _connect()

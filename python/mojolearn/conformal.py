@@ -1,0 +1,240 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Conformal prediction: prediction intervals and prediction sets with a finite-sample coverage guarantee.
+
+The array functions take predictions and targets as arrays, so they work with any estimator's output. The
+estimator wrappers (`SplitConformalRegressor`, `SplitConformalClassifier`) follow MAPIE's names and methods and
+fit and query a mojolearn estimator natively. Every function is one native call; the computation runs on the CPU
+in float64, with every rank and tie decided by a fixed rule, so the same inputs give the same bits on every
+machine.
+"""
+from ._conformal_door import (CALL as _CALL, CONTEXT as _CONTEXT, SPLIT_INTERVAL, SPLIT_SET, REG_COVERAGE,
+                              REG_WIDTH, CLASS_COVERAGE, CLASS_WIDTH)
+
+__all__ = ["split_conformal_interval", "split_conformal_set", "regression_coverage_score",
+           "regression_mean_width_score", "classification_coverage_score", "classification_mean_width_score",
+           "SplitConformalRegressor", "SplitConformalClassifier"]
+
+#: name -> the module that defines it (the estimator wrappers connect the native estimator entry at their import)
+_LAZY = dict.fromkeys(("SplitConformalRegressor", "SplitConformalClassifier"), "_conformal_estimators")
+
+
+def __getattr__(name):
+    # glue: once per name, at its first read: import the one module that defines it
+    where = _LAZY.get(name)
+    if where is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    from importlib import import_module
+    value = getattr(import_module(f"{__package__}.{where}"), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__():
+    return sorted(set(globals()) | set(_LAZY))  # glue: module attribute names for dir
+
+
+def split_conformal_interval(y_pred, y_conformalize, y_pred_conformalize, *, confidence_level=0.9,
+                             conformity_score="absolute", sigma=None, sigma_conformalize=None,
+                             allow_infinite_bounds=False, device=None):
+    """Split conformal prediction intervals for regression.
+
+    The conformity scores of the conformalization rows are their absolute residuals (or the residuals divided by
+    a per-row scale). At confidence level ``c`` over ``m`` rows the interval half-width is the ``k``-th smallest
+    score with ``k = ceil((m + 1) c)``, which covers a new exchangeable row with probability at least ``c``.
+
+    Parameters
+    ----------
+    y_pred : array-like of shape (n_samples,)
+        Point predictions of the rows to bound.
+    y_conformalize : array-like of shape (n_conformalize,)
+        True targets of the conformalization rows (rows the model did not train on).
+    y_pred_conformalize : array-like of shape (n_conformalize,)
+        The model's predictions of the conformalization rows.
+    confidence_level : float or array-like of floats, default 0.9
+        Target coverage, each strictly between 0 and 1. Several levels give several intervals.
+    conformity_score : {"absolute", "residual_normalized"}, default "absolute"
+        ``"absolute"``: ``|y - y_pred|``. ``"residual_normalized"``: ``|y - y_pred| / sigma``; the interval is then
+        ``y_pred -/+ q * sigma``.
+    sigma, sigma_conformalize : array-like of shape (n_samples,) and (n_conformalize,), default None
+        Positive scale of each row (for example a model of the absolute residual); required by
+        ``"residual_normalized"`` and refused otherwise.
+    allow_infinite_bounds : bool, default False
+        When a level asks for more coverage than ``m`` rows can certify (``k > m``), True returns infinite bounds;
+        False uses the largest score.
+    device : {None, "cpu"}, default None
+        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+
+    Returns
+    -------
+    Array of shape (n_samples, 2, n_confidence_levels), float64
+        ``[:, 0, :]`` the lower and ``[:, 1, :]`` the upper bounds.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import conformal
+    >>> bounds = conformal.split_conformal_interval([10.0], [1.0, 2.0, 3.0, 4.0], [1.5, 2.0, 2.0, 5.0],
+    ...                                             confidence_level=0.5)
+    >>> np.asarray(bounds)[0, :, 0].tolist()
+    [9.0, 11.0]
+    """
+    return _CALL(SPLIT_INTERVAL, (y_pred, y_conformalize, y_pred_conformalize, confidence_level, conformity_score,
+                                  sigma, sigma_conformalize, allow_infinite_bounds, device), _CONTEXT)
+
+
+def split_conformal_set(y_pred_proba, y_conformalize, y_pred_proba_conformalize, *, confidence_level=0.9,
+                        conformity_score="lac", include_last_label=True, k_reg=None, lambda_reg=0.01,
+                        random_state=None, device=None):
+    """Split conformal prediction sets for classification.
+
+    Parameters
+    ----------
+    y_pred_proba : array-like of shape (n_samples, n_classes)
+        Class probabilities of the rows to classify.
+    y_conformalize : array-like of shape (n_conformalize,)
+        True classes of the conformalization rows, as column indices ``0 .. n_classes - 1``.
+    y_pred_proba_conformalize : array-like of shape (n_conformalize, n_classes)
+        Class probabilities of the conformalization rows.
+    confidence_level : float or array-like of floats, default 0.9
+        Target coverage, each strictly between 0 and 1.
+    conformity_score : {"lac", "aps", "raps"}, default "lac"
+        ``"lac"``: one minus the true class's probability; a class is in the set when one minus its probability is
+        at most the quantile. ``"aps"``: the cumulative probability of the classes ranked at or above the true
+        class (highest probability first, ties by column index). ``"raps"``: APS plus the penalty
+        ``lambda_reg * max(0, rank - k_reg)``.
+    include_last_label : bool or "randomized", default True
+        APS and RAPS: True adds classes in rank order up to and including the one whose cumulative score reaches
+        the quantile; False keeps only classes whose cumulative score is at most the quantile; ``"randomized"``
+        drops that last class at random so that coverage is exact (the conformalization scores are randomized the
+        same way).
+    k_reg : int or None, default None
+        RAPS: the rank after which the penalty applies. None estimates it per level as the conformal quantile of
+        the true classes' ranks on the conformalization rows.
+    lambda_reg : float, default 0.01
+        RAPS: the penalty per rank past ``k_reg``.
+    random_state : int or None, default None
+        Seed of the uniform draws of ``include_last_label="randomized"`` (one draw per row, a counter-based stream);
+        None draws a seed from the operating system.
+    device : {None, "cpu"}, default None
+        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+
+    Returns
+    -------
+    Array of shape (n_samples, n_classes, n_confidence_levels), uint8
+        1 where the class is in the row's set at that level, else 0 (use ``.astype(bool)`` for a mask).
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import conformal
+    >>> sets = conformal.split_conformal_set([[0.65, 0.35]], [0, 1, 1], [[0.7, 0.3], [0.4, 0.6], [0.8, 0.2]],
+    ...                                      confidence_level=0.5)
+    >>> np.asarray(sets)[0, :, 0].tolist()
+    [1, 0]
+    """
+    return _CALL(SPLIT_SET, (y_pred_proba, y_conformalize, y_pred_proba_conformalize, confidence_level,
+                             conformity_score, include_last_label, k_reg, lambda_reg, random_state, device), _CONTEXT)
+
+
+def regression_coverage_score(y_true, y_intervals, *, device=None):
+    """Share of rows whose target lies inside its interval, per confidence level (MAPIE's metric).
+
+    Parameters
+    ----------
+    y_true : array-like of shape (n_samples,)
+    y_intervals : array of shape (n_samples, 2) or (n_samples, 2, n_confidence_levels), float64
+        Lower and upper bounds, as `split_conformal_interval` returns them (C-contiguous float64).
+
+    device : {None, "cpu"}, default None
+        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+
+    Returns
+    -------
+    Array of shape (n_confidence_levels,), float64
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import conformal
+    >>> np.asarray(conformal.regression_coverage_score([1.0, 5.0], np.array([[0.0, 2.0], [0.0, 2.0]]))).tolist()
+    [0.5]
+    """
+    return _CALL(REG_COVERAGE, (y_true, y_intervals, device), _CONTEXT)
+
+
+def regression_mean_width_score(y_intervals, *, device=None):
+    """Mean interval width (upper minus lower bound), per confidence level (MAPIE's metric).
+
+    Parameters
+    ----------
+    y_intervals : array of shape (n_samples, 2) or (n_samples, 2, n_confidence_levels), float64
+
+    device : {None, "cpu"}, default None
+        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+
+    Returns
+    -------
+    Array of shape (n_confidence_levels,), float64
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import conformal
+    >>> np.asarray(conformal.regression_mean_width_score(np.array([[0.0, 2.0], [1.0, 2.0]]))).tolist()
+    [1.5]
+    """
+    return _CALL(REG_WIDTH, (y_intervals, device), _CONTEXT)
+
+
+def classification_coverage_score(y_true, y_pred_set, *, device=None):
+    """Share of rows whose true class is in its prediction set, per confidence level (MAPIE's metric).
+
+    Parameters
+    ----------
+    y_true : array-like of shape (n_samples,)
+        True classes as column indices of the sets.
+    y_pred_set : array of shape (n_samples, n_classes) or (n_samples, n_classes, n_confidence_levels)
+        Sets as `split_conformal_set` returns them (uint8 or bool, C-contiguous).
+
+    device : {None, "cpu"}, default None
+        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+
+    Returns
+    -------
+    Array of shape (n_confidence_levels,), float64
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import conformal
+    >>> sets = np.array([[1, 0], [1, 0]], dtype=np.uint8)
+    >>> np.asarray(conformal.classification_coverage_score([0, 1], sets)).tolist()
+    [0.5]
+    """
+    return _CALL(CLASS_COVERAGE, (y_true, y_pred_set, device), _CONTEXT)
+
+
+def classification_mean_width_score(y_pred_set, *, device=None):
+    """Mean prediction-set size, per confidence level (MAPIE's metric).
+
+    Parameters
+    ----------
+    y_pred_set : array of shape (n_samples, n_classes) or (n_samples, n_classes, n_confidence_levels)
+
+    device : {None, "cpu"}, default None
+        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+
+    Returns
+    -------
+    Array of shape (n_confidence_levels,), float64
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import conformal
+    >>> sets = np.array([[1, 1], [1, 0]], dtype=np.uint8)
+    >>> np.asarray(conformal.classification_mean_width_score(sets)).tolist()
+    [1.5]
+    """
+    return _CALL(CLASS_WIDTH, (y_pred_set, device), _CONTEXT)

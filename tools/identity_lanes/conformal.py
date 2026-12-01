@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+# THE CONFORMAL FAMILY'S LANES (release family `conformal`; lane nf-conformal, 2026-12-01).
+#
+# tools/identity_break.py executes this file in its own namespace with the other fragments (id order: this file
+# loads BEFORE `functions`), so the helpers of `functions` (`_functions_d`, `_functions_resident`) are read only
+# inside the lane bodies, at call time, never at load. Every lane here loads the conformal binding
+# (`_mojolearn_x_conformal_host`); the estimator lanes also load the linear family (the wrapped LinearRegression and
+# LogisticRegression; bindings/lane_tests/conformal.json declares both). Conformal prediction runs on the host cores
+# of every installation in float64: every lane is one-sided, missing its GPU side (`_one_sided`). Fixtures are
+# light: generated from the hashed stream, rounded in float64 with elementwise IEEE operations only (no sum, no
+# transcendental, no BLAS), so every box gets the same input words.
+
+#: A conformal function reduces the whole calibration set it is given: a row subset is another call.
+_CONFORMAL_BATCH_NA = ("n/a:function (a conformal function ranks the whole conformalization set it is given; a "
+                       "row subset is another call, so there is no row-wise batch proposition)")
+
+
+def _conformal_regression_fixture(n, tag):
+    """n rows: targets on a grid of thousandths in [0, 10), predictions within about one unit of them (many tied
+    absolute residuals), positive scales in [0.5, 1.5). IEEE elementwise operations only."""
+    y = np.round(_hw((n,), tag + ":y", 0.0, 10.0).astype(np.float64), 3)
+    noise = np.round(_hw((n,), tag + ":e", -1.0, 1.0).astype(np.float64), 2)
+    yhat = np.round(y + noise, 3)
+    sigma = np.round(_hw((n,), tag + ":s", 0.5, 1.5).astype(np.float64), 3)
+    return y, yhat, sigma
+
+
+def _conformal_proba_fixture(n, tag):
+    """n rows of four class probabilities: three on a grid of thousandths in [0, 0.25), the fourth one minus the
+    others (subtracted in a fixed order; the dyadic-free values make ties rare, the grid makes some), and a true
+    class per row from the hashed stream."""
+    a = np.round(_hw((n,), tag + ":a", 0.0, 0.25).astype(np.float64), 3)
+    b = np.round(_hw((n,), tag + ":b", 0.0, 0.25).astype(np.float64), 3)
+    c = np.round(_hw((n,), tag + ":c", 0.0, 0.25).astype(np.float64), 3)
+    d = ((1.0 - a) - b) - c
+    proba = np.ascontiguousarray(np.stack([a, b, c, d], axis=1))
+    y = np.floor(_hw((n,), tag + ":y", 0.0, 4.0).astype(np.float64)).clip(0.0, 3.0)
+    return proba, y
+
+
+@lane("fn-conformal-split-regression")
+@floor(rows=(400, "the 0.95 level needs ceil((m + 1) * 0.95) <= m conformalization rows, and the clip part asks "
+                  "0.999 of the first 400 to reach k > m (lane nf-conformal, 2026-12-01, docs/families/conformal.md)"))
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.conformal.split_conformal_interval and the regression metrics (lane nf-conformal, 2026-12-01;
+    RECORD OWED): 400 conformalization rows and 100 test rows of `_conformal_regression_fixture`; the absolute and
+    the normalized score at three levels, the clipped and the infinite end of a level the rows cannot certify;
+    coverage and mean width of each."""
+    rows = 400
+    y, yhat, sigma = _conformal_regression_fixture(rows + 100, "fn-conformal-split-regression")
+    yc_, hc, sc = y[:rows], yhat[:rows], sigma[:rows]
+    yt, ht, st = y[rows:], yhat[rows:], sigma[rows:]
+    cf = ml.conformal
+    levels = [0.8, 0.9, 0.95]
+
+    def run(p):
+        absolute = cf.split_conformal_interval(ht, yc_, hc, confidence_level=levels)
+        normalized = cf.split_conformal_interval(ht, yc_, hc, confidence_level=levels,
+                                                 conformity_score="residual_normalized", sigma=st,
+                                                 sigma_conformalize=sc)
+        clipped = cf.split_conformal_interval(ht, yc_, hc, confidence_level=0.999)
+        infinite = cf.split_conformal_interval(ht, yc_, hc, confidence_level=0.999, allow_infinite_bounds=True)
+        return dict(absolute=_functions_d(absolute), normalized=_functions_d(normalized),
+                    clipped=_functions_d(clipped), infinite=_functions_d(infinite),
+                    coverage=_functions_d(cf.regression_coverage_score(yt, absolute),
+                                          cf.regression_coverage_score(yt, normalized)),
+                    width=_functions_d(cf.regression_mean_width_score(absolute),
+                                       cf.regression_mean_width_score(normalized)))
+
+    return _functions_resident(ml, "split_conformal_interval", run, form="scalar")
+
+
+@lane("fn-conformal-split-classification")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.conformal.split_conformal_set and the classification metrics (lane nf-conformal, 2026-12-01;
+    RECORD OWED): 300 conformalization rows and 100 test rows of four classes (`_conformal_proba_fixture`); LAC at
+    two levels, APS with each last-label rule (the randomized one under a fixed seed), RAPS with a given and an
+    estimated k_reg; coverage and mean set size of each."""
+    proba, y = _conformal_proba_fixture(400, "fn-conformal-split-classification")
+    pc, ycal, pt, yt = proba[:300], y[:300], proba[300:], y[300:]
+    cf = ml.conformal
+    levels = [0.8, 0.9]
+
+    def parts(sets):
+        return _functions_d(sets, cf.classification_coverage_score(yt, sets), cf.classification_mean_width_score(sets))
+
+    def run(p):
+        return dict(
+            lac=parts(cf.split_conformal_set(pt, ycal, pc, confidence_level=levels)),
+            aps=parts(cf.split_conformal_set(pt, ycal, pc, confidence_level=levels, conformity_score="aps")),
+            aps_false=parts(cf.split_conformal_set(pt, ycal, pc, confidence_level=levels, conformity_score="aps",
+                                                   include_last_label=False)),
+            aps_random=parts(cf.split_conformal_set(pt, ycal, pc, confidence_level=levels, conformity_score="aps",
+                                                    include_last_label="randomized", random_state=11)),
+            raps=parts(cf.split_conformal_set(pt, ycal, pc, confidence_level=levels, conformity_score="raps",
+                                              k_reg=1, lambda_reg=0.05)),
+            raps_star=parts(cf.split_conformal_set(pt, ycal, pc, confidence_level=levels, conformity_score="raps",
+                                                   lambda_reg=0.05)))
+
+    return _functions_resident(ml, "split_conformal_set", run, form="scalar")
+
+
+@lane("fn-conformal-split-estimators")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.conformal.SplitConformalRegressor and SplitConformalClassifier over LinearRegression and
+    LogisticRegression (lane nf-conformal, 2026-12-01; RECORD OWED): 120 training, 60 conformalization and 20 test
+    rows of three features; each wrapper fitted (prefit=False) through the native estimator entry, conformalized and
+    queried; the parts digest the scores, the intervals and the sets."""
+    n = 200
+    Xf = np.round(_hw((n, 3), "fn-conformal-split-estimators:x", -1.0, 1.0).astype(np.float64), 3)
+    yreg = np.round((Xf[:, 0] * 2.0 - Xf[:, 1]) + _hw((n,), "fn-conformal-split-estimators:e", -0.2, 0.2), 3)
+    ycls = (Xf[:, 0] + Xf[:, 2] > 0.0).astype(np.float64)
+    tr, ca, te = slice(0, 120), slice(120, 180), slice(180, 200)
+    cf = ml.conformal
+
+    def run(p):
+        scr = cf.SplitConformalRegressor(ml.LinearRegression(), confidence_level=[0.8, 0.9], prefit=False)
+        scr.fit(Xf[tr], yreg[tr]).conformalize(Xf[ca], yreg[ca])
+        reg_pred, reg_iv = scr.predict_interval(Xf[te])
+        scc = cf.SplitConformalClassifier(ml.LogisticRegression(), confidence_level=0.8, prefit=False,
+                                          conformity_score="aps")
+        scc.fit(Xf[tr], ycls[tr]).conformalize(Xf[ca], ycls[ca])
+        cls_pred, cls_sets = scc.predict_set(Xf[te])
+        return dict(regressor=_functions_d(scr.conformity_scores_, reg_pred, reg_iv),
+                    classifier=_functions_d(scc.conformity_scores_, cls_pred, cls_sets))
+
+    return _functions_resident(ml, "SplitConformalRegressor", run, form="scalar")
+
+
+_one_sided("fn-conformal-split-regression", missing="gpu",
+           reason="split_conformal_interval runs on the host cores in float64 (a sort of the scores); device='gpu' "
+                  "is refused by name")
+_one_sided("fn-conformal-split-classification", missing="gpu",
+           reason="split_conformal_set runs on the host cores in float64; device='gpu' is refused by name")
+_one_sided("fn-conformal-split-estimators", missing="gpu",
+           reason="the conformal wrappers' own step runs on the host cores; device='gpu' is refused by name")
+_batch_decl(_CONFORMAL_BATCH_NA, "fn-conformal-split-regression", "fn-conformal-split-classification",
+            "fn-conformal-split-estimators")

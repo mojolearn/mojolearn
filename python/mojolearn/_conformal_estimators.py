@@ -1,0 +1,265 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The conformal estimator wrappers (lane nf-conformal, 2026-12-01): MAPIE's classes over a mojolearn estimator.
+
+Every method is one native call of the conformal family's entry (`_conformal_door.py`,
+bindings/conformal_estimator_door.mojo). The wrapped estimator is cloned, fitted and queried through the
+model-selection owner's compiled estimator entry, never through its Python methods: this module connects that entry,
+its plan table and MAPIE's default estimators into the family's context once, at its import (so the array functions
+of `mojolearn.conformal` never load model selection or the linear family).
+"""
+from ._conformal_door import (CALL as _CALL, CONTEXT as _CONTEXT, SCR_FIT, SCR_CONFORMALIZE, SCR_PREDICT_INTERVAL,
+                              SCR_PREDICT, SCC_FIT, SCC_CONFORMALIZE, SCC_PREDICT_SET, SCC_PREDICT)
+
+__all__ = ["SplitConformalRegressor", "SplitConformalClassifier"]
+
+
+def _connect():
+    # glue: once, at this module's import: the native estimator entry, its plan table and MAPIE's defaults
+    # (prototypes the door clones natively; never fitted themselves)
+    from .model_selection import _NATIVE, _NATIVE_CONTEXT
+    from . import LinearRegression, LogisticRegression
+    _CONTEXT.update(native_estimator_entry=_NATIVE, native_estimator_context=_NATIVE_CONTEXT,
+                    conformal_default_regressor=LinearRegression(),
+                    conformal_default_classifier=LogisticRegression())
+
+
+_connect()
+
+
+class SplitConformalRegressor:
+    """Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class).
+
+    ``fit`` trains a clone of the estimator (unless ``prefit=True``), ``conformalize`` computes the absolute
+    residuals of the conformalization rows, and ``predict_interval`` returns the point predictions with intervals
+    of half-width the ``ceil((m + 1) c)``-th smallest residual, which cover a new exchangeable row with probability
+    at least ``c``.
+
+    Parameters
+    ----------
+    estimator : mojolearn regressor or None, default None
+        None uses ``mojolearn.LinearRegression()``. With ``prefit=True`` it must already be fitted.
+    confidence_level : float or list of floats, default 0.9
+        Target coverage, each strictly between 0 and 1.
+    conformity_score : {"absolute"}, default "absolute"
+        ``"residual_normalized"`` is accepted by name and refused (it needs a scale per row; use
+        `split_conformal_interval` with ``sigma``).
+    prefit : bool, default True
+        True: the estimator is already fitted and ``fit`` is not called.
+    n_jobs, verbose : accepted for MAPIE compatibility
+        The estimator's own settings decide its parallelism; the conformal step uses every core.
+    random_state : int or None, default None
+        Accepted for MAPIE compatibility (the split method draws nothing).
+    device : {None, "cpu"}, default None
+        Where the conformal step runs (the CPU); the estimator runs where its own ``device`` says.
+
+    Attributes
+    ----------
+    estimator_ : the fitted estimator
+    conformity_scores_ : Array of shape (n_conformalize,), float64
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> from mojolearn.conformal import SplitConformalRegressor
+    >>> X = np.arange(40, dtype=np.float64).reshape(20, 2); y = X[:, 0] + 0.5 * X[:, 1]
+    >>> scr = SplitConformalRegressor(mojolearn.LinearRegression(), confidence_level=0.8, prefit=False)
+    >>> scr = scr.fit(X[:10], y[:10]).conformalize(X[10:], y[10:])
+    >>> y_pred, intervals = scr.predict_interval(X[:3])
+    >>> np.asarray(intervals).shape
+    (3, 2, 1)
+    """
+
+    def __init__(self, estimator=None, confidence_level=0.9, conformity_score="absolute", prefit=True, n_jobs=None,
+                 verbose=0, random_state=None, *, device=None):
+        self.estimator = estimator
+        self.confidence_level = confidence_level
+        self.conformity_score = conformity_score
+        self.prefit = prefit
+        self.n_jobs = n_jobs
+        self.verbose = verbose
+        self.random_state = random_state
+        self.device = device
+
+    def fit(self, X_train, y_train, fit_params=None):
+        """Fit a clone of the estimator on the training rows (only with ``prefit=False``).
+
+        Parameters
+        ----------
+        X_train : array-like of shape (n_samples, n_features)
+        y_train : array-like of shape (n_samples,)
+        fit_params : dict or None, default None
+            Keyword arguments of the estimator's ``fit``.
+
+        Returns
+        -------
+        self : SplitConformalRegressor
+        """
+        return _CALL(SCR_FIT, (self, X_train, y_train, fit_params), _CONTEXT)
+
+    def conformalize(self, X_conformalize, y_conformalize, predict_params=None):
+        """Compute the conformity scores of rows the estimator did not train on.
+
+        Parameters
+        ----------
+        X_conformalize : array-like of shape (n_conformalize, n_features)
+        y_conformalize : array-like of shape (n_conformalize,)
+        predict_params : dict or None, default None
+            Keyword arguments of the estimator's ``predict``.
+
+        Returns
+        -------
+        self : SplitConformalRegressor
+        """
+        return _CALL(SCR_CONFORMALIZE, (self, X_conformalize, y_conformalize, predict_params), _CONTEXT)
+
+    def predict_interval(self, X, minimize_interval_width=False, allow_infinite_bounds=False):
+        """Point predictions and prediction intervals.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+        minimize_interval_width : bool, default False
+            Has no effect for the absolute score, whose interval is symmetric and already the narrowest.
+        allow_infinite_bounds : bool, default False
+            When a level needs more conformalization rows than were given, True returns infinite bounds and False
+            the largest score.
+
+        Returns
+        -------
+        y_pred : the estimator's predictions
+        y_pred_intervals : Array of shape (n_samples, 2, n_confidence_levels), float64
+        """
+        return _CALL(SCR_PREDICT_INTERVAL, (self, X, minimize_interval_width, allow_infinite_bounds), _CONTEXT)
+
+    def predict(self, X):
+        """The fitted estimator's point predictions.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+
+        Returns
+        -------
+        y_pred : the estimator's predictions
+        """
+        return _CALL(SCR_PREDICT, (self, X), _CONTEXT)
+
+
+class SplitConformalClassifier:
+    """Prediction sets from a classifier and a held-out conformalization set (MAPIE's class).
+
+    Parameters
+    ----------
+    estimator : mojolearn classifier or None, default None
+        None uses ``mojolearn.LogisticRegression()``. Its ``classes_`` must be numeric. With ``prefit=True`` it
+        must already be fitted.
+    confidence_level : float or list of floats, default 0.9
+        Target coverage, each strictly between 0 and 1.
+    conformity_score : {"lac", "aps", "raps"}, default "lac"
+        As in `split_conformal_set`.
+    prefit : bool, default True
+        True: the estimator is already fitted and ``fit`` is not called.
+    n_jobs, verbose : accepted for MAPIE compatibility
+        The estimator's own settings decide its parallelism; the conformal step uses every core.
+    random_state : int or None, default None
+        Seed of the uniform draws of ``include_last_label="randomized"`` (APS, RAPS).
+    k_reg : int or None, default None
+        RAPS: the rank after which the penalty applies; None estimates it per level.
+    lambda_reg : float, default 0.01
+        RAPS: the penalty per rank past ``k_reg``.
+    device : {None, "cpu"}, default None
+        Where the conformal step runs (the CPU); the estimator runs where its own ``device`` says.
+
+    Attributes
+    ----------
+    estimator_ : the fitted estimator
+    conformity_scores_ : Array of float64, shape (n_conformalize,) (or (n_confidence_levels, n_conformalize) for
+        RAPS with a ``k_reg`` estimated per level)
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> from mojolearn.conformal import SplitConformalClassifier
+    >>> X = np.arange(80, dtype=np.float64).reshape(40, 2); y = (X[:, 0] > 40).astype(np.float64)
+    >>> scc = SplitConformalClassifier(mojolearn.LogisticRegression(), confidence_level=0.8, prefit=False)
+    >>> scc = scc.fit(X[::2], y[::2]).conformalize(X[1::2], y[1::2])
+    >>> y_pred, sets = scc.predict_set(X[:3])
+    >>> np.asarray(sets).shape
+    (3, 2, 1)
+    """
+
+    def __init__(self, estimator=None, confidence_level=0.9, conformity_score="lac", prefit=True, n_jobs=None,
+                 verbose=0, random_state=None, *, k_reg=None, lambda_reg=0.01, device=None):
+        self.estimator = estimator
+        self.confidence_level = confidence_level
+        self.conformity_score = conformity_score
+        self.prefit = prefit
+        self.n_jobs = n_jobs
+        self.verbose = verbose
+        self.random_state = random_state
+        self.k_reg = k_reg
+        self.lambda_reg = lambda_reg
+        self.device = device
+
+    def fit(self, X_train, y_train, fit_params=None):
+        """Fit a clone of the estimator on the training rows (only with ``prefit=False``).
+
+        Parameters
+        ----------
+        X_train : array-like of shape (n_samples, n_features)
+        y_train : array-like of shape (n_samples,)
+        fit_params : dict or None, default None
+            Keyword arguments of the estimator's ``fit``.
+
+        Returns
+        -------
+        self : SplitConformalClassifier
+        """
+        return _CALL(SCC_FIT, (self, X_train, y_train, fit_params), _CONTEXT)
+
+    def conformalize(self, X_conformalize, y_conformalize, predict_params=None):
+        """Compute the conformity scores and quantiles of rows the estimator did not train on.
+
+        Parameters
+        ----------
+        X_conformalize : array-like of shape (n_conformalize, n_features)
+        y_conformalize : array-like of shape (n_conformalize,)
+            True labels (values of the estimator's ``classes_``).
+        predict_params : dict or None, default None
+            Keyword arguments of the estimator's ``predict_proba``.
+
+        Returns
+        -------
+        self : SplitConformalClassifier
+        """
+        return _CALL(SCC_CONFORMALIZE, (self, X_conformalize, y_conformalize, predict_params), _CONTEXT)
+
+    def predict_set(self, X, conformity_score_params=None):
+        """Point predictions and prediction sets.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+        conformity_score_params : dict or None, default None
+            ``{"include_last_label": True | False | "randomized"}`` for APS and RAPS (default True).
+
+        Returns
+        -------
+        y_pred : the estimator's predictions
+        y_pred_set : Array of shape (n_samples, n_classes, n_confidence_levels), uint8 (1: the class is in the set)
+        """
+        return _CALL(SCC_PREDICT_SET, (self, X, conformity_score_params), _CONTEXT)
+
+    def predict(self, X):
+        """The fitted estimator's predictions.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+
+        Returns
+        -------
+        y_pred : the estimator's predictions
+        """
+        return _CALL(SCC_PREDICT, (self, X), _CONTEXT)
