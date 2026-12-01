@@ -8,8 +8,10 @@
 # (`_mojolearn_x_bayes_host`, and `_mojolearn_x_bayes` on a GPU) and nothing of another family.
 #
 # The samplers have a GPU route (the same bodies as the host column, one thread per chain): their lanes record both
-# sides, and the GPU column must equal the CPU column word for word. The diagnostics run on the host cores only:
-# their lane is one-sided, missing its GPU side. Fixtures are LIGHT (AGENTS.md "Verification has light fixtures"):
+# sides, and the GPU column must equal the CPU column word for word. The diagnostics have both columns too (one body
+# over float64 words, one parameter per GPU thread; lane cov-nf-c-gpu-bayesbe, 2026-12-01): their lane records both
+# sides, and so does MCMC.summary (it runs where the MCMC object runs).
+# Fixtures are LIGHT (AGENTS.md "Verification has light fixtures"):
 # each sampler path once, a handful of chains, warmup just long enough to reach Stan's adaptation windows (num_warmup
 # >= 20 opens them; 40 gives an initial buffer of 6, one 30-iteration window and a terminal buffer of 4), and a few
 # dozen kept draws. Every input is float32 from the hashed stream or an exact literal: the same words on every box.
@@ -35,7 +37,7 @@ def _bayes_regression(n, tag):
 
 def _bayes_parts(m):
     """A run's answer: the kept draws by name, every extra field, and the last state; the run's own summary
-    (MCMC.summary, the diagnostics on the CPU over the draws) and the run's `digest_` and `training_digest_` (as
+    (MCMC.summary, the diagnostics over the draws on the run's device) and the run's `digest_` and `training_digest_` (as
     UTF-8 bytes, read after the answer calls: a read-only call that moved the state moves the lane) (lane cov-nf-c,
     2026-12-01)."""
     return _functions_d(m.get_samples(group_by_chain=True), m.get_extra_fields(group_by_chain=True), m.last_state,
@@ -105,7 +107,4 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(parts)
 
 
-_one_sided("bayes-diagnostics", missing="gpu",
-           reason="rhat, ess, mcse and summary run on the host cores in float64 (the plan's CPU method); "
-                  "device='gpu' is refused by name")
 _batch_decl(_bayes_BATCH_NA, "bayes-nuts", "bayes-hmc-rwm", "bayes-diagnostics")

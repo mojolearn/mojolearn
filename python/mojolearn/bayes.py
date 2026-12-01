@@ -368,7 +368,7 @@ class MCMC(_CheckMixin):
         return _CALL(_GET_EXTRA, (self, group_by_chain), _CONTEXT)
 
     def summary(self, var_names=None):
-        """ArviZ's summary columns of the draws, computed on the CPU: see :func:`summary`.
+        """ArviZ's summary columns of the draws, computed on the device the chains ran on: see :func:`summary`.
 
         Returns
         -------
@@ -388,8 +388,9 @@ def rhat(data, *, var_names=None, method="rank", device=None):
         The keys of a dict to read (None: all).
     method : {'rank', 'split', 'folded', 'z_scale', 'identity'}, default 'rank'
         'rank' is the rank-normalized split R-hat (the larger of the bulk and folded forms).
-    device : {None, 'cpu'}, default None
-        The diagnostics run on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the diagnostics run: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same values.
 
     Returns
     -------
@@ -411,8 +412,9 @@ def ess(data, *, var_names=None, method="bulk", relative=False, device=None):
         Which effective sample size.
     relative : bool, default False
         Divide by the number of draws.
-    device : {None, 'cpu'}, default None
-        The diagnostics run on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the diagnostics run: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same values.
 
     Returns
     -------
@@ -432,8 +434,9 @@ def mcse(data, *, var_names=None, method="mean", device=None):
         The keys of a dict to read (None: all).
     method : {'mean', 'sd'}, default 'mean'
         Which estimate's standard error.
-    device : {None, 'cpu'}, default None
-        The diagnostics run on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the diagnostics run: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same values.
 
     Returns
     -------
@@ -451,8 +454,9 @@ def summary(data, *, var_names=None, device=None):
         The draws (at least 4 per chain). A single array is reported under the name ``"x"``.
     var_names : list of str or None, default None
         The keys of a dict to read (None: all).
-    device : {None, 'cpu'}, default None
-        The diagnostics run on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the diagnostics run: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same values.
 
     Returns
     -------

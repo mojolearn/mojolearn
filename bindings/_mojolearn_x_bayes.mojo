@@ -8,7 +8,10 @@ and keeps alive for the call (bayes/run.mojo). It runs bayes/device.mojo with th
 the error's text (the door raises it in the family's words). Typed Mojo only: no Python object is read here but the
 two integers.
 
-The door and the diagnostics stay in the host binding: python/mojolearn/_bayes_door.py connects this image once, at
+`x_bayes_diag(words, count)` is RUN of one diagnostics request on the device (bayes/diag_device.mojo; lane
+cov-nf-c-gpu-bayesbe, 2026-12-01): 8 Int64 words, the same contract.
+
+The doors stay in the host binding: python/mojolearn/_bayes_door.py connects this image once, at
 import, into the family's context (`bayes_gpu_image`), and the door calls it for a run whose admitted device is the
 GPU. Module state: the DeviceContext slot of bayes/device.mojo.
 """
@@ -20,6 +23,7 @@ from std.python.bindings import PythonModuleBuilder
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from bayes.device import run_device
+from bayes.diag_device import diag_run_device
 
 
 def x_bayes_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
@@ -30,6 +34,35 @@ def x_bayes_run_binding(words: PythonObject, count: PythonObject) raises -> Pyth
     with GILReleased(Python()):
         try:
             run_device(address, n)
+        except error:
+            failure = String(error)
+    if failure != "":
+        return PythonObject(failure)
+    return PythonObject(None)
+
+
+def x_bayes_diag_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
+    """RUN of the convergence diagnostics on this image's device (bayes/diag_device.mojo; lane cov-nf-c-gpu-bayesbe,
+    2026-12-01): the 8 Int64 words at address `words` the diagnostics door wrote (bindings/bayes_diag_door.mojo
+    `_DIAG_WORDS`: which, method, relative, draws address, chains, draws, parameters, answers address). None, or
+    the error's text."""
+    var address = Int(py=words)
+    var n = Int(py=count)
+    if n != 8:
+        return PythonObject("RuntimeError: x_bayes_diag takes 8 request words, got " + String(n))
+    var failure = String("")
+    with GILReleased(Python()):
+        try:
+            var r = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
+            var which = Int(r[0])
+            var method = Int(r[1])
+            var relative = r[2] != Int64(0)
+            var addr = Int(r[3])
+            var m = Int(r[4])
+            var draws = Int(r[5])
+            var k = Int(r[6])
+            var dst = Int(r[7])
+            diag_run_device(which, method, relative, addr, m, draws, k, dst)
         except error:
             failure = String(error)
     if failure != "":
@@ -53,6 +86,7 @@ def build__mojolearn_x_bayes() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_x_bayes")
         m.def_function[x_bayes_run_binding]("x_bayes_run")
+        m.def_function[x_bayes_diag_binding]("x_bayes_diag")
         m.def_function[x_bayes_numeric_mode_binding]("x_bayes_numeric_mode")
         m.def_function[x_bayes_vendor_binding]("x_bayes_vendor")
         return m.finalize()

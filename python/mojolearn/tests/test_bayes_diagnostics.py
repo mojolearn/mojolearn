@@ -57,7 +57,9 @@ def test_methods_and_refusals():
         bayes.rhat(a[0])
     with pytest.raises(ValueError, match="finite"):
         bayes.rhat(np.where(a > 0.5, np.nan, a))
-    with pytest.raises(ValueError, match="device='gpu'"):
-        bayes.rhat(a, device="gpu")
+    # the device column and the host column return the same words (lane cov-nf-c-gpu-bayesbe, 2026-12-01)
+    assert np.float64(bayes.rhat(a, device="cpu")).tobytes() == np.float64(bayes.rhat(a)).tobytes()
+    assert np.float64(bayes.mcse(a, method="sd", device="cpu")).tobytes() == \
+        np.float64(bayes.mcse(a, method="sd")).tobytes()
     with pytest.raises(ValueError, match="var_names"):
         bayes.rhat({"a": a}, var_names=["b"])

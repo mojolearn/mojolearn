@@ -29,6 +29,8 @@ from checks.numerics import (
 comptime F32P = MutPointer[Float32, MutAnyOrigin]
 comptime I64P = MutPointer[Int64, MutAnyOrigin]
 comptime F64P = MutPointer[Float64, MutAnyOrigin]
+#: float64 values held as their IEEE words (core/d64_words.mojo): the diagnostics' host loop and device kernel
+comptime U64P = MutPointer[UInt64, MutAnyOrigin]
 
 #: +infinity and the canonical quiet NaN as float32 words
 comptime BAYES_INF_BITS: UInt32 = 0x7F800000
@@ -51,6 +53,12 @@ def i64p(addr: Int) -> I64P:
 def f64p(addr: Int) -> F64P:
     """A float64 pointer at a host address (the diagnostics, host only)."""
     return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_origin_cast[MutAnyOrigin]()
+
+
+@always_inline
+def u64p(addr: Int) -> U64P:
+    """A float64-word pointer at a host or device address."""
+    return MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_origin_cast[MutAnyOrigin]()
 
 
 @always_inline
