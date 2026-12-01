@@ -13,6 +13,7 @@ NAMES=frozenset(('Sequential','Embedding','LayerNorm','MoEBlock','Conv1d','Conv2
     'BasicBlock','BatchNorm1d','BatchNorm2d','Dropout2d','TransformerState',
     'Mamba1State','Mamba2State','Mamba3State','SambaConfig','SambaStack','SambaInference',
     'UNet',  # nn-unet-2
+    'LanguageModel',  # p090n-bytelm
     'Conv3d','ConvTranspose2d','ConvTranspose3d','Upsample',  # nn-layers-3d
     'AFNO2D'))  # fft-3
 
@@ -302,9 +303,25 @@ def neural_checks(recorder,public,methods):
             y=np.array([[1,0,1,0,0,1,0,1],[0,0,1,1,1,1,0,0]],np.float32)
             m.compile(loss='dice_ce',optimizer='sgd',lr=.125).fit(x,y,epochs=1,batch_size=2,shuffle=False,seed=7)
             return m.predict(x)
+        if name=='LanguageModel':  # p090n-bytelm: the smallest decoder, one train_step on two rows of four tokens
+            config=ml.LanguageModelConfig(batch=2,length=4,d_model=8,n_heads=2,n_kv=1,head_dim=4,intermediate=8,
+                                          n_layers=1,vocab_size=8)
+            weights=((np.arange(config.n_total)%9)-4).astype(np.float32)/32
+            m=cls(config,parameters=weights,lr=.125,numeric_mode='identical')
+            ids=np.array([[1,2,3,4,5],[7,6,5,4,3]],np.int32)
+            m.train_step(ids[:,:4],ids[:,1:])
+            return m.predict(ids[:,:4])
         if name=='Sequential':
             m=cls(numeric_mode='identical')
             x=np.array([[.25,-.5],[.75,.125]],np.float32)
+            if method in ('evaluate','next_tokens'):  # p090n-bytelm: a two-row language model after one step
+                m=cls(input_shape=(3,),numeric_mode='identical').embedding(8,4).lm_head(8)
+                m.compile(loss='token_cross_entropy',optimizer='sgd',lr=.125)
+                ids=np.array([[1,2,3,4],[5,6,7,0]],np.int32)
+                m.train_step(ids[:,:3],ids[:,1:],seed=7)
+                if method=='evaluate':
+                    return np.array([m.evaluate(ids[:,:3],ids[:,1:])],np.float32)
+                return m.next_tokens(ids[:,:3],lengths=[3,2])
             if method in ('load_state_dict','save_checkpoint','from_checkpoint'):
                 m.linear(2)
                 m.load_state_dict({'0.weight':np.array([[.5,.25],[-.25,.75]],np.float32),'0.bias':np.array([.125,-.125],np.float32)})
