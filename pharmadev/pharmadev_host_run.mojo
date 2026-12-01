@@ -9,7 +9,11 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from pkpd.bodies import FPtr, IPtr
 from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr, pk_iptr
-from pharmadev.units import pd_nca_unit, pd_drc_unit
+from pharmadev.units import pd_nca_unit, pd_drc_unit, pd_pbpk_unit
+from pharmadev.codes import PB_N, PB_PRM
+from pharmadev.pharmadev_dispatch import pd_pbpk_options
+from pkpd.codes import PK_MMAX, PK_ROUTE_IV, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF
+from pkpd.engine import pk_engine_words
 from pharmadev.drc_bodies import pd_drc_ws_words
 
 #: Units per task below which a split is not worth a task (cost reasoning: one unit is at least a few hundred
@@ -98,3 +102,47 @@ def pd_drc_host(aa: Int, pp: Int, ff: Int) raises:
 
     host_parallelize(task, tasks)
     _ = ws_list^
+
+
+def _pbpk_host[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
+    var opt = pd_pbpk_options(pp, ff)
+    var subjects = pk_word(pp, 1)
+    var rows = pk_word(pp, 2)
+    var mm = pk_word(pp, 3) != 0
+    var words = PB_PRM + pk_engine_words(METHOD, PK_ROUTE_IV, PB_N)
+    var ws_list = List[Float32](length=subjects * words, fill=Float32(0))
+    var piv_list = List[Int32](length=subjects * PK_MMAX, fill=Int32(0))
+    var rf = pk_fptr(pk_word(aa, 0))
+    var ri = pk_iptr(pk_word(aa, 1))
+    var off = pk_iptr(pk_word(aa, 2))
+    var phys = pk_fptr(pk_word(aa, 3))
+    var dmod = pk_fptr(pk_word(aa, 4))
+    var x0 = pk_fptr(pk_word(aa, 5))
+    var spec = pk_iptr(pk_word(aa, 6))
+    var dst = pk_fptr(pk_word(aa, 7))
+    var conc = pk_fptr(pk_word(aa, 8))
+    var stat = pk_iptr(pk_word(aa, 9))
+    var ws = ws_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var piv = piv_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var tasks = _tasks(subjects)
+    var chunk = (subjects + tasks - 1) // tasks
+
+    def task(k: Int) {imm}:
+        for s in range(k * chunk, min((k + 1) * chunk, subjects)):
+            pd_pbpk_unit[METHOD](opt, phys, mm, spec, rf, ri, off, dmod, x0, dst, conc, stat, ws, piv, words, rows, s)
+            if Int(off[s + 1]) > Int(off[s]):
+                _sabotage(dst, Int(off[s]) * PB_N)   # the subject's first amount word
+
+    host_parallelize(task, tasks)
+    _ = ws_list^
+    _ = piv_list^
+
+
+def pd_pbpk_host(aa: Int, pp: Int, ff: Int) raises:
+    var method = pk_word(pp, 0)
+    if method == PK_METHOD_EXPM:
+        _pbpk_host[PK_METHOD_EXPM](aa, pp, ff)
+    elif method == PK_METHOD_RK45:
+        _pbpk_host[PK_METHOD_RK45](aa, pp, ff)
+    else:
+        _pbpk_host[PK_METHOD_BDF](aa, pp, ff)

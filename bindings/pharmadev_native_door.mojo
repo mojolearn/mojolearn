@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The door of `mojolearn.pharmadev`: `nca`, `bioequivalence` and `drm` (lane nf-pharmadev, 2026-12-01), reached from the
-family's entry `x_pharmadev_call` (bindings/pharmadev_family_door.mojo, `_mojolearn_pharmadev_host`; codes
-bindings/pharmadev_operation_names.mojo).
+"""The door of `mojolearn.pharmadev`: `nca`, `bioequivalence`, `drm` and `pbpk_simulate` (lane nf-pharmadev,
+2026-12-01), reached from the family's entry `x_pharmadev_call` (bindings/pharmadev_family_door.mojo,
+`_mojolearn_pharmadev_host`; codes bindings/pharmadev_operation_names.mojo).
 
 UNPACK: every argument admitted and refused by name here (shapes, names, ranges), the binding chosen once from
 `numeric_mode` and `device` (`estimator_binding_device`), the subjects found from their IDs (one parallel pass;
@@ -15,9 +15,9 @@ from std.python._cpython import GILReleased
 from std.memory import unsafe_memcpy, bitcast
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setitem
-from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admitted_unfilled
+from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admitted_unfilled, admitted_zeros
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.pharmadev_operation_names import PD_OPN_NCA, PD_OPN_BIOEQUIVALENCE, PD_OPN_DRM
+from bindings.pharmadev_operation_names import PD_OPN_NCA, PD_OPN_BIOEQUIVALENCE, PD_OPN_DRM, PD_OPN_PBPK_SIMULATE
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice, function_device_default
@@ -25,13 +25,20 @@ from core.host_parallel import host_parallelize
 from providers.python.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
-from pharmadev.pharmadev_api import PD_ABI, PD_COUNT, PdDriver, PdNcaRequest, PdDrcRequest
+from pharmadev.pharmadev_api import PD_ABI, PD_COUNT, PdDriver, PdNcaRequest, PdDrcRequest, PdPbpkRequest
 # Only the leaves of codes: the bodies stay out of the door's closure (be_bodies is host float64 and is the RUN of
 # bioequivalence, called here directly).
 from pharmadev.codes import (
     PD_AUC_LINEAR, PD_AUC_LINUP_LOGDOWN, PD_AUC_LINLOG, PD_ROUTE_EXTRAVASCULAR, PD_ROUTE_INTRAVASCULAR, PD_NCA_WORDS,
     PD_NCA_INTS, PD_ERR_TIME, PD_ERR_CONC, PD_DRC_LL4, PD_DRC_LL5, PD_DRC_EMAX, PD_DRC_SIGEMAX, PD_DRC_STATS,
-    PD_DRC_INTS, PD_FIT_CONVERGED, PD_FIT_STATIONARY,
+    PD_DRC_INTS, PD_FIT_CONVERGED, PD_FIT_STATIONARY, PB_N, PB_CONC, PB_PHYS, PB_V0, PB_NV, PB_Q0, PB_NQ, PB_KP0,
+    PB_NKP, PB_BP, PB_FU, PB_CLINT, PB_CLR, PB_KA, PB_VMAX, PB_KM, PB_LUMEN, PB_LIVER,
+)
+from pharmadev.pbpk_defaults import pb_default_volume, pb_default_flow
+from pkpd.codes import (
+    PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_REC_F, PK_REC_I, PK_TERM_MM, PK_TERM_WORDS,
+    PK_TERMS_MAX, PK_ERR_RECORD, PK_ERR_RATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS,
+    PK_ERR_QUEUE, PK_ERR_SINGULAR, PK_ERR_SS2_LAG, PK_ERR_PARAMS,
 )
 from pharmadev.be_bodies import (
     PD_BE_2X2, PD_BE_PAIRED, PD_BE_PARALLEL, PD_BE_WORDS, PD_BE_EQUIV, PD_BE_ERR_VALUE, PD_BE_ERR_SEQUENCE,
@@ -576,6 +583,314 @@ def _pd_drm(args: PythonObject, context: PythonObject) raises -> PythonObject:
     return result
 
 
+# ---------------------------------------------------------------- pbpk_simulate
+comptime _FILL = 0      # every word the given fill
+comptime _VOLUMES = 1   # the reference volumes (pharmadev/pbpk_defaults.mojo)
+comptime _FLOWS = 2     # the reference flows
+
+
+def _pd_fill_rows(source: PythonObject, s: Int, width: Int, name: String, where: String, mut dst: List[Float32],
+                  stride: Int, at: Int, fill: Float32, kind: Int, b: PythonObject, context: PythonObject) raises:
+    """Every subject's `width` words at dst[subject * stride + at ..] from None (the default of `kind`), a number
+    (every word), a (width,) array (every subject) or a (subjects, width) array (for width 1 also (subjects,))."""
+    var mode = 0            # 0 the default, 1 a number, 2 one row for every subject, 3 a row per subject
+    var value = fill
+    var keep = AdmittedBuf(PythonObject(None), 0, List[Int]())
+    if source is None:
+        mode = 0
+    elif py_type(source) is b.float or py_type(source) is b.int:
+        mode = 1
+        value = Float32(_float(source, b))
+    else:
+        keep = admit_typed(source, "<f4", -1, name, context)
+        var nd = len(keep.shape)
+        if nd == 1 and keep.shape[0] == width and (width != 1 or s == 1):
+            mode = 2
+        elif (nd == 2 and keep.shape[0] == s and keep.shape[1] == width) or (width == 1 and nd == 1
+                                                                            and keep.shape[0] == s):
+            mode = 3
+        else:
+            raise Error("ValueError: " + where + ": " + name + " must be a number, or have shape (" + String(width)
+                        + ",) or (" + String(s) + ", " + String(width) + ")")
+    var src = keep.addr
+    var dp = dst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var per = _PD_SUBJECTS_PER_TASK
+
+    def rows(task: Int) {imm dp, imm src, imm mode, imm value, imm kind, imm s, imm per, imm width, imm stride,
+                         imm at}:
+        var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)
+        for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
+            for k in range(width):  # small-loop(the row's words: a model-sized width)
+                var v = value
+                if mode == 0:
+                    if kind == _VOLUMES:
+                        v = pb_default_volume(k)
+                    elif kind == _FLOWS:
+                        v = pb_default_flow(k)
+                elif mode == 2:
+                    v = sp[k]
+                elif mode == 3:
+                    v = sp[i * width + k]
+                dp[i * stride + at + k] = v
+
+    host_parallelize(rows, (s + per - 1) // per)
+    _ = len(dst)  # written by every task above
+    _ = keep^     # read by every task above
+
+
+@fieldwise_init
+struct PdRecords(Movable):
+    """The engine's record words (pkpd/engine.mojo): float32 TIME, AMT, RATE, II and int32 EVID, CMT, SS, ADDL."""
+    var rf: List[Float32]
+    var ri: List[Int32]
+
+
+def _pd_records(args: PythonObject, rows: Int, time_addr: Int, where: String,
+                context: PythonObject) raises -> PdRecords:
+    """args[1], args[3] .. args[8]: amt, evid, cmt, rate, ii, ss, addl (each None or one value per row), packed in ONE
+    parallel pass over the rows. An absent column is 0; an absent EVID is NONMEM's convention (a row with an amount
+    is a dose)."""
+    var rf = List[Float32](length=rows * PK_REC_F, fill=Float32(0))
+    var ri = List[Int32](length=rows * PK_REC_I, fill=Int32(0))
+    var amt = _column_opt(args[1], rows, "amt", where, context)
+    var rate = _column_opt(args[5], rows, "rate", where, context)
+    var ii = _column_opt(args[6], rows, "ii", where, context)
+    var evid = _icolumn(args[3], rows, "evid", where, context)
+    var cmt = _icolumn(args[4], rows, "cmt", where, context)
+    var ss = _icolumn(args[7], rows, "ss", where, context)
+    var addl = _icolumn(args[8], rows, "addl", where, context)
+    var rfp = rf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var rip = ri.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var a_time = time_addr
+    var a_amt = amt.addr
+    var a_rate = rate.addr
+    var a_ii = ii.addr
+    var a_evid = evid.addr
+    var a_cmt = cmt.addr
+    var a_ss = ss.addr
+    var a_addl = addl.addr
+    var chunk = _PD_ROW_CHUNK
+
+    def pack(task: Int) {imm rfp, imm rip, imm a_time, imm a_amt, imm a_rate, imm a_ii, imm a_evid, imm a_cmt,
+                         imm a_ss, imm a_addl, imm rows, imm chunk}:
+        var fp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a_time)
+        for r in range(task * chunk, min(rows, (task + 1) * chunk)):  # the task's rows
+            rfp[r * PK_REC_F] = fp[r]
+            var dose = Float32(0)
+            if a_amt != 0:
+                dose = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a_amt)[r]
+                rfp[r * PK_REC_F + 1] = dose
+            if a_rate != 0:
+                rfp[r * PK_REC_F + 2] = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a_rate)[r]
+            if a_ii != 0:
+                rfp[r * PK_REC_F + 3] = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a_ii)[r]
+            if a_evid != 0:
+                rip[r * PK_REC_I] = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a_evid)[r]
+            else:
+                rip[r * PK_REC_I] = Int32(1) if dose != Float32(0) else Int32(0)
+            if a_cmt != 0:
+                rip[r * PK_REC_I + 1] = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a_cmt)[r]
+            if a_ss != 0:
+                rip[r * PK_REC_I + 2] = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a_ss)[r]
+            if a_addl != 0:
+                rip[r * PK_REC_I + 3] = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a_addl)[r]
+
+    host_parallelize(pack, (rows + chunk - 1) // chunk)
+    _ = len(rf)  # written by every task above
+    _ = len(ri)
+    _ = amt^  # read by every task above
+    _ = rate^
+    _ = ii^
+    _ = evid^
+    _ = cmt^
+    _ = ss^
+    _ = addl^
+    return PdRecords(rf^, ri^)
+
+
+def _column_opt(source: PythonObject, rows: Int, name: String, where: String,
+                context: PythonObject) raises -> AdmittedBuf:
+    """`_column`, or an empty buffer (address 0) for None."""
+    if source is None:
+        return AdmittedBuf(PythonObject(None), 0, List[Int]())
+    return _column(source, rows, name, where, context)
+
+
+def _icolumn(source: PythonObject, rows: Int, name: String, where: String, context: PythonObject) raises -> AdmittedBuf:
+    """An int32 column of one value per row, or an empty buffer (address 0) for None."""
+    if source is None:
+        return AdmittedBuf(PythonObject(None), 0, List[Int]())
+    var buf = admit_typed(source, "<i4", -1, name, context)
+    if len(buf.shape) != 1 or buf.shape[0] != rows:
+        raise Error("ValueError: " + where + ": " + name + " must be a 1-D array with one value per row ("
+                    + String(rows) + ")")
+    return buf^
+
+
+def _pbpk_status_text(code: Int) -> String:
+    if code == PK_ERR_RECORD:
+        return "a malformed record (times must not decrease within a subject; EVID 0-4; CMT 0..15; SS 0-2; ADDL >= 0; II > 0 with SS or ADDL)"
+    if code == PK_ERR_RATE:
+        return "an infusion whose RATE is not 0 or positive"
+    if code == PK_ERR_MAX_STEPS:
+        return "more than max_steps integration steps"
+    if code == PK_ERR_TOO_SMALL:
+        return "a step size below the smallest representable step"
+    if code == PK_ERR_NONFINITE:
+        return "a non-finite state"
+    if code == PK_ERR_SS:
+        return "a steady state that did not converge in max_ss_iter dosing intervals"
+    if code == PK_ERR_QUEUE:
+        return "more than 32 running infusions or 32 pending dose series"
+    if code == PK_ERR_SINGULAR:
+        return "a singular linear system"
+    if code == PK_ERR_SS2_LAG:
+        return "SS=2 on a compartment with a lag time, which is not supported"
+    if code == PK_ERR_PARAMS:
+        return ("an invalid parameter (volumes, partition coefficients and the blood-to-plasma ratio must be positive, "
+                + "flows, clearances, ka and Vmax non-negative, fraction_unbound in (0, 1], km positive; "
+                + "bioavailability, lag and initial amounts finite and non-negative)")
+    return "an integration failure"
+
+
+def _pd_pbpk(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """args: time, amt, id, evid, cmt, rate, ii, ss, addl, volumes, flows, partition_coefficients, blood_to_plasma,
+    fraction_unbound, hepatic_clint, renal_clearance, ka, vmax, km, bioavailability, lag, initial, method, rtol, atol,
+    max_step, first_step, dense_output, max_steps, ss_rtol, ss_atol, max_ss_iter, numeric_mode, device."""
+    # UNPACK
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var where = String("pbpk_simulate")
+    var time = admit_typed(args[0], "<f4", -1, "time", context)
+    if len(time.shape) != 1:
+        raise Error("ValueError: pbpk_simulate: time must be a 1-D array of record times")
+    var rows = time.shape[0]
+    var method = PK_METHOD_BDF
+    var mname = _str(args[22], "method", where, b)
+    if mname == "BDF":
+        method = PK_METHOD_BDF
+    elif mname == "RK45":
+        method = PK_METHOD_RK45
+    elif mname == "expm":
+        method = PK_METHOD_EXPM
+    else:
+        raise Error("ValueError: pbpk_simulate: method must be 'BDF', 'RK45' or 'expm'")
+    var saturable = args[17] is not None
+    if saturable != (args[18] is not None):
+        raise Error("ValueError: pbpk_simulate: vmax and km go together (the saturable hepatic term)")
+    if saturable and method == PK_METHOD_EXPM:
+        raise Error("ValueError: pbpk_simulate: the saturable hepatic term (vmax, km) needs method='BDF' or 'RK45'")
+    var records = _pd_records(args, rows, time.addr, where, context)
+    var groups = pd_groups(args[2], rows, "id", where, context)
+    var s = len(groups.ids)
+    # the physiology rows
+    var phys = List[Float32](length=s * PB_PHYS, fill=Float32(0))
+    _pd_fill_rows(args[9], s, PB_NV, "volumes", where, phys, PB_PHYS, PB_V0, Float32(0), _VOLUMES, b, context)
+    _pd_fill_rows(args[10], s, PB_NQ, "flows", where, phys, PB_PHYS, PB_Q0, Float32(0), _FLOWS, b, context)
+    _pd_fill_rows(args[11], s, PB_NKP, "partition_coefficients", where, phys, PB_PHYS, PB_KP0, Float32(1.0), _FILL,
+                  b, context)
+    _pd_fill_rows(args[12], s, 1, "blood_to_plasma", where, phys, PB_PHYS, PB_BP, Float32(1.0), _FILL, b, context)
+    _pd_fill_rows(args[13], s, 1, "fraction_unbound", where, phys, PB_PHYS, PB_FU, Float32(1.0), _FILL, b, context)
+    _pd_fill_rows(args[14], s, 1, "hepatic_clint", where, phys, PB_PHYS, PB_CLINT, Float32(0), _FILL, b, context)
+    _pd_fill_rows(args[15], s, 1, "renal_clearance", where, phys, PB_PHYS, PB_CLR, Float32(0), _FILL, b, context)
+    _pd_fill_rows(args[16], s, 1, "ka", where, phys, PB_PHYS, PB_KA, Float32(1.0), _FILL, b, context)
+    _pd_fill_rows(args[17], s, 1, "vmax", where, phys, PB_PHYS, PB_VMAX, Float32(0), _FILL, b, context)
+    _pd_fill_rows(args[18], s, 1, "km", where, phys, PB_PHYS, PB_KM, Float32(1.0), _FILL, b, context)
+    # the dose modifiers (bioavailability and lag of the gut lumen; every other compartment F 1, no lag) and x0
+    var dmod = List[Float32](length=s * 4 * PB_N, fill=Float32(0))
+    var dp = dmod.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var per = _PD_SUBJECTS_PER_TASK
+
+    def unit_f(task: Int) {imm dp, imm s, imm per}:
+        for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
+            for c in range(PB_N):  # small-loop(compartments: F = 1)
+                dp[i * 4 * PB_N + c] = Float32(1.0)
+
+    host_parallelize(unit_f, (s + per - 1) // per)
+    _ = len(dmod)  # written by every task above
+    _pd_fill_rows(args[19], s, 1, "bioavailability", where, dmod, 4 * PB_N, PB_LUMEN, Float32(1.0), _FILL, b, context)
+    _pd_fill_rows(args[20], s, 1, "lag", where, dmod, 4 * PB_N, PB_N + PB_LUMEN, Float32(0), _FILL, b, context)
+    var x0 = List[Float32](length=s * PB_N, fill=Float32(0))
+    _pd_fill_rows(args[21], s, PB_N, "initial", where, x0, PB_N, 0, Float32(0), _FILL, b, context)
+    # the saturable term: one Michaelis-Menten term on the liver (pkpd/rhs_bodies.mojo PK_TERM_MM), its parameter
+    # words right after the rate matrix (pharmadev/pbpk_bodies.mojo `pb_rate_matrix`)
+    var spec = List[Int32](length=1 + PK_TERM_WORDS * PK_TERMS_MAX, fill=Int32(0))
+    if saturable:
+        spec[0] = Int32(1)
+        spec[1] = Int32(PK_TERM_MM)
+        spec[2] = Int32(PB_LIVER)
+        spec[5] = Int32(0)
+    # the solver options (pkpd simulate's)
+    var rtol = _float(args[23], b)
+    var atol = _float(args[24], b)
+    var max_step = _float(args[25], b)
+    var first_step = 0.0 if args[26] is None else _float(args[26], b)
+    var dense = _bool(args[27], b)
+    var max_steps = _int(args[28], b)
+    var ss_rtol = _float(args[29], b)
+    var ss_atol = _float(args[30], b)
+    var max_ss_iter = _int(args[31], b)
+    if not (rtol > 0.0) or not (atol >= 0.0):
+        raise Error("ValueError: pbpk_simulate: rtol must be positive and atol non-negative")
+    if not (max_step > 0.0):
+        raise Error("ValueError: pbpk_simulate: max_step must be positive")
+    if args[26] is not None and not (first_step > 0.0):
+        raise Error("ValueError: pbpk_simulate: first_step must be positive")
+    if max_steps < 1 or max_ss_iter < 1:
+        raise Error("ValueError: pbpk_simulate: max_steps and max_ss_iter must be positive")
+    if not (ss_rtol >= 0.0) or not (ss_atol >= 0.0) or not (ss_rtol > 0.0 or ss_atol > 0.0):
+        raise Error("ValueError: pbpk_simulate: ss_rtol and ss_atol must be non-negative, one of them positive")
+    var amounts = admitted_zeros([rows, PB_N], "<f4", context)
+    var conc = admitted_zeros([rows, PB_CONC], "<f4", context)
+    var stats = List[Int32](length=s * PK_STAT_WORDS, fill=Int32(0))
+    var request = PdPbpkRequest(Int(records.rf.unsafe_ptr()), Int(records.ri.unsafe_ptr()),
+                                Int(groups.offsets.unsafe_ptr()), Int(phys.unsafe_ptr()), Int(dmod.unsafe_ptr()),
+                                Int(x0.unsafe_ptr()), Int(spec.unsafe_ptr()), amounts.addr, conc.addr,
+                                Int(stats.unsafe_ptr()), method, s, rows, 1 if saturable else 0, 1 if dense else 0,
+                                max_steps, max_ss_iter, rtol, atol, max_step, first_step, ss_rtol, ss_atol)
+    var connection = _connection(args[32], args[33], where, context, b)
+    # RUN
+    var failed = -1
+    with GILReleased(Python()):
+        failed = connection.driver.pbpk(request)
+    _ = time^
+    _ = records^
+    _ = phys^
+    _ = dmod^
+    _ = x0^
+    _ = spec^
+    # PACK
+    mods.released()
+    if failed >= 0:
+        var code = Int(stats[failed * PK_STAT_WORDS])
+        var row = Int(stats[failed * PK_STAT_WORDS + 1])
+        raise Error("ValueError: pbpk_simulate: subject " + String(failed) + " (ID " + String(groups.ids[failed])
+                    + "), record " + String(row) + ": " + _pbpk_status_text(code))
+    var result = Python.dict()
+    py_setitem(result, "amounts", amounts.keep)
+    py_setitem(result, "concentrations", conc.keep)
+    var names: List[String] = ["nfev", "njev", "nlu", "nsteps"]
+    var counts = List[Int]()
+    for w in range(4):  # driver-loop: over the four statistics arrays
+        var arr = admitted_unfilled([s], "<i4", context)
+        counts.append(arr.addr)
+        py_setitem(result, PythonObject(names[w]), arr.keep)
+    var cap = counts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var stp = stats.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+    def pack_stats(task: Int) {imm cap, imm stp, imm s, imm per}:
+        for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
+            for w in range(4):  # small-loop(statistics: nfev, njev, nlu, nsteps)
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cap[w])[i] = stp[i * PK_STAT_WORDS + 2 + w]
+
+    host_parallelize(pack_stats, (s + per - 1) // per)
+    _ = len(counts)  # read by every task above
+    _ = len(stats)
+    py_setitem(result, "subject", _ids_array(groups.ids, context))
+    _ = groups^
+    return result
+
+
 def pharmadev_operation(leaf: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """One drug-development call by its PD_OPN_* word (bindings/pharmadev_operation_names.mojo)."""
     classical_connect_numpy(context)
@@ -583,4 +898,6 @@ def pharmadev_operation(leaf: Int, args: PythonObject, context: PythonObject) ra
         return _pd_nca(args, context)
     if leaf == PD_OPN_BIOEQUIVALENCE:
         return _pd_bioequivalence(args, context)
-    return _pd_drm(args, context)
+    if leaf == PD_OPN_DRM:
+        return _pd_drm(args, context)
+    return _pd_pbpk(args, context)

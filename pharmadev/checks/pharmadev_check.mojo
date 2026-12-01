@@ -7,6 +7,7 @@ tools/ops/native_testsuite.sh finds checks (pharmadev/REGISTRATION.md)."""
 from std.testing import TestSuite
 from pharmadev.checks.nca_suite import run_checks as nca_run_checks
 from pharmadev.checks.drc_suite import run_checks as drc_run_checks
+from pharmadev.checks.pbpk_suite import run_checks as pbpk_run_checks
 
 
 def test_nca_and_bioequivalence() raises:
@@ -15,6 +16,10 @@ def test_nca_and_bioequivalence() raises:
 
 def test_dose_response() raises:
     drc_run_checks()
+
+
+def test_pbpk() raises:
+    pbpk_run_checks()
 
 
 def main() raises:

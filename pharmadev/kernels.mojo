@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The device kernels of the drug-development family (lane nf-pharmadev, 2026-12-01): one thread per unit of
-pharmadev/units.mojo (a subject), each over its own span of one workspace buffer. Only the GPU binding imports this
+pharmadev/units.mojo (a subject or a curve), each over its own span of one workspace buffer. Only the GPU binding imports this
 file."""
 from max.gpu import block_dim, block_idx, thread_idx
 from pkpd.bodies import FPtr, IPtr
-from pharmadev.units import pd_nca_unit, pd_drc_unit
+from pharmadev.units import pd_nca_unit, pd_drc_unit, pd_pbpk_unit
+from pharmadev.codes import PB_N
+from pkpd.codes import PK_ROUTE_IV
+from pkpd.engine import PkOptions
 
 
 @always_inline
@@ -29,3 +32,16 @@ def pd_drc_kernel(dose: FPtr, resp: FPtr, wts: FPtr, start: FPtr, off: IPtr, ws:
     if cv < Int(curves):
         pd_drc_unit(Int(model), Int(p), dose, resp, wts, has_w != Int32(0), start, has_start != Int32(0), off,
                     Int(max_iter), rel_tol, ws, params, se, stats, ist, cv)
+
+
+def pd_pbpk_kernel[METHOD: Int](rf: FPtr, ri: IPtr, off: IPtr, phys: FPtr, dmod: FPtr, x0: FPtr, spec: IPtr,
+                                dst: FPtr, conc: FPtr, stat: IPtr, ws: FPtr, piv: IPtr, subjects: Int32,
+                                n_rec: Int32, mm: Int32, dense: Int32, max_steps: Int32, max_ss_iter: Int32,
+                                rtol: Float32, atol: Float32, max_step: Float32, first_step: Float32,
+                                ss_rtol: Float32, ss_atol: Float32, words: Int32):
+    var s = _tid()
+    if s < Int(subjects):
+        var opt = PkOptions(PK_ROUTE_IV, PB_N, dense != Int32(0), rtol, atol, max_step, first_step, Int(max_steps),
+                            ss_rtol, ss_atol, Int(max_ss_iter))
+        pd_pbpk_unit[METHOD](opt, phys, mm != Int32(0), spec, rf, ri, off, dmod, x0, dst, conc, stat, ws, piv,
+                             Int(words), Int(n_rec), s)

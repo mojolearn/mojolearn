@@ -8,5 +8,6 @@
  ],
  "fn-pharmadev-bioequivalence": "pharmadev",
  "fn-pharmadev-drm": "pharmadev",
- "fn-pharmadev-nca": "pharmadev"
+ "fn-pharmadev-nca": "pharmadev",
+ "fn-pharmadev-pbpk": "pharmadev"
 }

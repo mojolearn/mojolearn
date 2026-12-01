@@ -133,5 +133,35 @@ def test_drm_returns_and_refusals():
         pharmadev.drm(x, y, max_it=0)
 
 
+def test_pbpk_simulate_returns_and_refusals():
+    t = np.array([0, 0.5, 2, 8, 0, 1, 4, 12], dtype=np.float32)
+    amt = np.array([100, 0, 0, 0, 200, 0, 0, 0], dtype=np.float32)
+    cmt = np.array([2, 2, 2, 2, 1, 1, 1, 1], dtype=np.int32)
+    ids = np.array([1, 1, 1, 1, 2, 2, 2, 2], dtype=np.int64)
+    r = pharmadev.pbpk_simulate(t, amt, id=ids, cmt=cmt, hepatic_clint=20.0, fraction_unbound=0.3)
+    assert np.asarray(r["amounts"]).shape == (8, 15) and np.asarray(r["amounts"]).dtype == np.float32
+    assert np.asarray(r["concentrations"]).shape == (8, 16)
+    for k in ("nfev", "njev", "nlu", "nsteps"):
+        a = np.asarray(r[k])
+        assert a.shape == (2,) and a.dtype == np.int32, k
+    np.testing.assert_array_equal(np.asarray(r["subject"]), [1, 2])
+    # the dose record sees the state before its own dose: zero amounts
+    np.testing.assert_array_equal(np.asarray(r["amounts"])[0], np.zeros(15, dtype=np.float32))
+    e = pharmadev.pbpk_simulate(t, amt, id=ids, cmt=cmt, method="expm", device="cpu")
+    assert np.asarray(e["amounts"]).shape == (8, 15)
+    with pytest.raises(ValueError, match="method"):
+        pharmadev.pbpk_simulate(t, amt, method="LSODA")
+    with pytest.raises(ValueError, match="vmax and km"):
+        pharmadev.pbpk_simulate(t, amt, vmax=10.0)
+    with pytest.raises(ValueError, match="saturable"):
+        pharmadev.pbpk_simulate(t, amt, vmax=10.0, km=1.0, method="expm")
+    with pytest.raises(ValueError, match="volumes"):
+        pharmadev.pbpk_simulate(t, amt, volumes=np.ones(13, dtype=np.float32))
+    with pytest.raises(ValueError, match="invalid parameter"):
+        pharmadev.pbpk_simulate(t, amt, id=ids, cmt=cmt, fraction_unbound=1.5)
+    with pytest.raises(ValueError, match="cmt"):
+        pharmadev.pbpk_simulate(t, amt, cmt=cmt[:3])
+
+
 def test_public_names():
-    assert pharmadev.__all__[:3] == ["nca", "bioequivalence", "drm"]
+    assert pharmadev.__all__ == ["nca", "bioequivalence", "drm", "pbpk_simulate"]

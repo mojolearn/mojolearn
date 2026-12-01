@@ -9,7 +9,13 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from pkpd.bodies import FPtr, IPtr
 from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr, pk_iptr
 from pharmadev.codes import PD_NCA_WORDS, PD_NCA_INTS, PD_DRC_STATS, PD_DRC_INTS
-from pharmadev.kernels import pd_nca_kernel, pd_drc_kernel
+from pharmadev.kernels import pd_nca_kernel, pd_drc_kernel, pd_pbpk_kernel
+from pharmadev.codes import PB_N, PB_PRM, PB_PHYS, PB_CONC
+from pkpd.codes import (
+    PK_MMAX, PK_ROUTE_IV, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_REC_F, PK_REC_I,
+    PK_TERMS_MAX, PK_TERM_WORDS,
+)
+from pkpd.engine import pk_engine_words
 from pharmadev.drc_bodies import pd_drc_ws_words
 
 #: Threads per block. A unit's thread carries its scalars and loop state in registers; a small block keeps occupancy
@@ -132,3 +138,56 @@ def pd_drc_device(aa: Int, pp: Int, ff: Int) raises:
     _ = d_se^
     _ = d_stats^
     _ = d_ist^
+
+
+def _pbpk_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
+    var subjects = pk_word(pp, 1)
+    var rows = pk_word(pp, 2)
+    var words = PB_PRM + pk_engine_words(METHOD, PK_ROUTE_IV, PB_N)
+    var ctx = pharmadev_ctx()
+    var d_rf = _up_f(ctx, pk_word(aa, 0), rows * PK_REC_F)
+    var d_ri = _up_i(ctx, pk_word(aa, 1), rows * PK_REC_I)
+    var d_off = _up_i(ctx, pk_word(aa, 2), subjects + 1)
+    var d_phys = _up_f(ctx, pk_word(aa, 3), subjects * PB_PHYS)
+    var d_dmod = _up_f(ctx, pk_word(aa, 4), subjects * 4 * PB_N)
+    var d_x0 = _up_f(ctx, pk_word(aa, 5), subjects * PB_N)
+    var d_spec = _up_i(ctx, pk_word(aa, 6), 1 + PK_TERM_WORDS * PK_TERMS_MAX)
+    var d_out = ctx.enqueue_create_buffer[DType.float32](rows * PB_N)
+    var d_conc = ctx.enqueue_create_buffer[DType.float32](rows * PB_CONC)
+    var d_stat = ctx.enqueue_create_buffer[DType.int32](subjects * PK_STAT_WORDS)
+    var d_ws = ctx.enqueue_create_buffer[DType.float32](subjects * words)
+    var d_piv = ctx.enqueue_create_buffer[DType.int32](subjects * PK_MMAX)
+    ctx.enqueue_function[pd_pbpk_kernel[METHOD]](
+        d_rf.unsafe_ptr(), d_ri.unsafe_ptr(), d_off.unsafe_ptr(), d_phys.unsafe_ptr(), d_dmod.unsafe_ptr(),
+        d_x0.unsafe_ptr(), d_spec.unsafe_ptr(), d_out.unsafe_ptr(), d_conc.unsafe_ptr(), d_stat.unsafe_ptr(),
+        d_ws.unsafe_ptr(), d_piv.unsafe_ptr(), Int32(subjects), Int32(rows), Int32(pk_word(pp, 3)),
+        Int32(pk_word(pp, 4)), Int32(pk_word(pp, 5)), Int32(pk_word(pp, 6)), Float32(pk_real(ff, 0)),
+        Float32(pk_real(ff, 1)), Float32(pk_real(ff, 2)), Float32(pk_real(ff, 3)), Float32(pk_real(ff, 4)),
+        Float32(pk_real(ff, 5)), Int32(words), grid_dim=_grid(subjects), block_dim=_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 7)), src_buf=d_out)
+    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 8)), src_buf=d_conc)
+    ctx.enqueue_copy(dst_ptr=pk_iptr(pk_word(aa, 9)), src_buf=d_stat)
+    ctx.synchronize()
+    _ = d_rf^
+    _ = d_ri^
+    _ = d_off^
+    _ = d_phys^
+    _ = d_dmod^
+    _ = d_x0^
+    _ = d_spec^
+    _ = d_out^
+    _ = d_conc^
+    _ = d_stat^
+    _ = d_ws^
+    _ = d_piv^
+
+
+def pd_pbpk_device(aa: Int, pp: Int, ff: Int) raises:
+    var method = pk_word(pp, 0)
+    if method == PK_METHOD_EXPM:
+        _pbpk_device[PK_METHOD_EXPM](aa, pp, ff)
+    elif method == PK_METHOD_RK45:
+        _pbpk_device[PK_METHOD_RK45](aa, pp, ff)
+    else:
+        _pbpk_device[PK_METHOD_BDF](aa, pp, ff)

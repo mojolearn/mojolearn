@@ -14,8 +14,12 @@ package. :func:`bioequivalence` runs the two one-sided tests of average bioequiv
 log-transformed exposure metrics such as AUC and Cmax. :func:`drm` fits dose-response and
 exposure-response curves (the four- and five-parameter log-logistic models of the drc R package,
 Emax and sigmoid Emax) to one or thousands of curves at once by Levenberg-Marquardt.
+:func:`pbpk_simulate` runs a flow-limited whole-body physiologically based pharmacokinetic model
+from NONMEM-style dosing records, integrated by the same stiff BDF solver (or Dormand-Prince
+5(4), or the exact matrix exponential) as :func:`mojolearn.pharmacometrics.simulate`.
 
-Computation is float32 for :func:`nca` and :func:`drm` and float64 for :func:`bioequivalence`. In ``identical``
+Computation is float32 for :func:`nca`, :func:`drm` and :func:`pbpk_simulate` and float64 for
+:func:`bioequivalence`. In ``identical``
 mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
 Examples
@@ -33,6 +37,7 @@ Examples
 _PD_NCA = 0
 _PD_BIOEQUIVALENCE = 1
 _PD_DRM = 2
+_PD_PBPK_SIMULATE = 3
 
 
 def nca(conc, time, *, subject=None, dose=None, route="extravascular", duration=None,
@@ -254,6 +259,99 @@ def drm(dose, response, *, curveid=None, fct="LL.4", weights=None, start=None, m
                                    device), _NATIVE_CONTEXT)
 
 
+def pbpk_simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None, ss=None, addl=None,
+                  volumes=None, flows=None, partition_coefficients=None, blood_to_plasma=1.0, fraction_unbound=1.0,
+                  hepatic_clint=0.0, renal_clearance=0.0, ka=1.0, vmax=None, km=None, bioavailability=None, lag=None,
+                  initial=None, method="BDF", rtol=1e-3, atol=1e-6, max_step=float("inf"), first_step=None,
+                  dense_output=True, max_steps=100000, ss_rtol=1e-6, ss_atol=1e-9, max_ss_iter=1000,
+                  numeric_mode=None, device=None):
+    """Simulate a flow-limited whole-body PBPK model from dosing and observation records.
+
+    Fifteen compartments: the gut lumen (the oral dosing compartment, ``cmt=1``), venous
+    blood (the intravenous one, ``cmt=2``), arterial blood, lung, adipose, bone, brain,
+    heart, kidney, muscle, skin, liver, gut, spleen and the rest of the body. Every tissue is
+    perfusion limited: blood leaves tissue T at concentration ``C_T * blood_to_plasma /
+    Kp_T``. Gut and spleen drain into the liver; the hepatic intrinsic clearance acts on the
+    unbound concentration ``fraction_unbound * C_liver / Kp_liver`` (well stirred) and the
+    renal clearance on the plasma concentration in equilibrium with the kidney. The cardiac
+    output is the sum of the flows, so mass is conserved. With `vmax` and `km` a saturable
+    hepatic elimination ``vmax * Cu / (km + Cu)`` is added on the same unbound concentration.
+
+    The records follow :func:`mojolearn.pharmacometrics.simulate` (NONMEM's EVID, CMT, RATE,
+    II, SS, ADDL; bolus and zero-order infusions, additional doses, steady state, lag time
+    and bioavailability of the oral dose, resets). Every subject is integrated independently
+    and in parallel, one GPU thread per subject.
+
+    Parameters
+    ----------
+    time : array-like of shape (n_rows,)
+        Record times, non-decreasing within each subject (hours).
+    amt, id, evid, cmt, rate, ii, ss, addl : array-like of shape (n_rows,), optional
+        NONMEM's record columns. Without `evid` a record with a non-zero amount is a dose.
+    volumes : array-like of shape (14,) or (n_subjects, 14), optional
+        Litres, in the order venous, arterial, lung, adipose, bone, brain, heart, kidney,
+        muscle, skin, liver, gut, spleen, rest. Default: a 70 kg adult (3.396, 1.698, 0.5,
+        10.0, 4.579, 1.45, 0.33, 0.31, 35.0, 7.8, 1.8, 1.65, 0.15, 1.337).
+    flows : array-like of shape (11,) or (n_subjects, 11), optional
+        Blood flows (L/h) to adipose, bone, brain, heart, kidney, muscle, skin, gut, spleen,
+        hepatic artery and the rest of the body. Default: 15.6, 15.0, 42.0, 14.4, 74.4,
+        45.0, 18.0, 66.0, 4.62, 18.0, 22.98 (cardiac output 336 L/h).
+    partition_coefficients : float or array-like of shape (12,) or (n_subjects, 12), optional
+        Tissue-to-plasma partition coefficients of lung, adipose, bone, brain, heart, kidney,
+        muscle, skin, liver, gut, spleen and the rest. Default 1 for every tissue.
+    blood_to_plasma, fraction_unbound, hepatic_clint, renal_clearance, ka : float or array-like of shape (n_subjects,)
+        The blood-to-plasma ratio, the fraction unbound in plasma, the hepatic intrinsic
+        clearance (L/h, unbound), the renal clearance (L/h, plasma) and the first-order
+        absorption rate from the gut lumen (1/h).
+    vmax, km : float or array-like of shape (n_subjects,), optional
+        Saturable hepatic elimination (amount/h and concentration); both or neither.
+    bioavailability, lag : float or array-like of shape (n_subjects,), optional
+        Bioavailability and lag time of doses into the gut lumen.
+    initial : array-like of shape (15,) or (n_subjects, 15), optional
+        Initial amounts. Default zero.
+    method : {'BDF', 'RK45', 'expm'}, default 'BDF'
+        Variable-order BDF (stiff), Dormand-Prince 5(4), or the exact matrix exponential of
+        the linear model ('expm' cannot carry the saturable term).
+    rtol, atol, max_step, first_step, dense_output, max_steps, ss_rtol, ss_atol, max_ss_iter
+        The solver and steady-state options of :func:`mojolearn.pharmacometrics.simulate`.
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode; None uses the process default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs. None uses this installation's device.
+
+    Returns
+    -------
+    dict of str to array
+        ``amounts`` (float32, (n_rows, 15)): the amount in every compartment at every record
+        (before that record's own dose); ``concentrations`` (float32, (n_rows, 16)): amount
+        over volume per compartment (the gut-lumen column holds its amount) and, last, the
+        venous plasma concentration; ``nfev``, ``njev``, ``nlu``, ``nsteps`` (int32 per
+        subject) and ``subject`` (the identifier of each subject, int64).
+
+    Raises
+    ------
+    ValueError
+        For a malformed record, a parameter out of range, an integration failure (named
+        with its subject and record), or mismatched shapes.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import pharmadev
+    >>> t = np.array([0, 0.5, 1, 2, 4, 8, 24], dtype=np.float32)
+    >>> amt = np.array([100, 0, 0, 0, 0, 0, 0], dtype=np.float32)
+    >>> r = pharmadev.pbpk_simulate(t, amt, cmt=np.full(7, 2, dtype=np.int32), hepatic_clint=20.0,
+    ...                             fraction_unbound=0.3, partition_coefficients=2.0)
+    >>> np.asarray(r["concentrations"]).shape
+    (7, 16)
+    """
+    return _NATIVE(None, _PD_PBPK_SIMULATE, (
+        time, amt, id, evid, cmt, rate, ii, ss, addl, volumes, flows, partition_coefficients, blood_to_plasma,
+        fraction_unbound, hepatic_clint, renal_clearance, ka, vmax, km, bioavailability, lag, initial, method, rtol,
+        atol, max_step, first_step, dense_output, max_steps, ss_rtol, ss_atol, max_ss_iter, numeric_mode, device),
+        _NATIVE_CONTEXT)
+
+
 # The family's entry `x_pharmadev_call`, connected once at import with the family owners' shared admission context.
 from . import _backend, _native_family_bridge  # noqa: E402
 
@@ -282,4 +380,4 @@ _native_family_bridge.connect_bindings("_mojolearn_pharmadev")
 from ._native_owner_lifetime import connect_owner_context as _connect_owner_context  # noqa: E402
 _connect_owner_context(_NATIVE_CONTEXT)
 
-__all__ = ["nca", "bioequivalence", "drm"]
+__all__ = ["nca", "bioequivalence", "drm", "pbpk_simulate"]

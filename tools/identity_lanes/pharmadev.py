@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # THE DRUG-DEVELOPMENT FAMILY'S LANES (lane nf-pharmadev, 2026-12-01; RECORD OWED: the next release record):
-# mojolearn.pharmadev.nca, bioequivalence and drm. tools/identity_break.py executes this file in its own namespace after
+# mojolearn.pharmadev.nca, bioequivalence, drm and pbpk_simulate. tools/identity_break.py executes this file in its own namespace after
 # functions.py (fragments load in id order: "functions" < "pharmadev"), so the `_functions_*` helpers and `_hw` are
 # defined. Every helper here is prefixed `_pharmadev_` (the loader refuses a rebound name).
 #
@@ -86,4 +86,57 @@ def _(ml, X, yc, yr, Xh=None):
         sigemax=_functions_d(ml.pharmadev.drm(p(d4), p(y4), fct="sigEmax"))), form="scalar")
 
 
-_batch_decl(_FUNCTIONS_BATCH_NA, "fn-pharmadev-nca", "fn-pharmadev-bioequivalence", "fn-pharmadev-drm")
+def _pharmadev_pbpk_records():
+    """Three subjects: an intravenous bolus then a one-hour infusion into the venous blood (subject 1); an oral dose
+    with two additional doses every 12 h (subject 2); an oral steady state (SS 1, every 12 h) (subject 3)."""
+    rows = [
+        # id, time, amt, rate, ii, evid, cmt, ss, addl
+        (1, 0.0, 100.0, 0.0, 0.0, 1, 2, 0, 0),
+        (1, 0.25, 0.0, 0.0, 0.0, 0, 2, 0, 0),
+        (1, 2.0, 50.0, 50.0, 0.0, 1, 2, 0, 0),
+        (1, 2.5, 0.0, 0.0, 0.0, 0, 2, 0, 0),
+        (1, 8.0, 0.0, 0.0, 0.0, 0, 2, 0, 0),
+        (2, 0.0, 200.0, 0.0, 12.0, 1, 1, 0, 2),
+        (2, 1.0, 0.0, 0.0, 0.0, 0, 1, 0, 0),
+        (2, 13.0, 0.0, 0.0, 0.0, 0, 1, 0, 0),
+        (2, 30.0, 0.0, 0.0, 0.0, 0, 1, 0, 0),
+        (3, 0.0, 200.0, 0.0, 12.0, 1, 1, 1, 0),
+        (3, 3.0, 0.0, 0.0, 0.0, 0, 1, 0, 0),
+        (3, 11.0, 0.0, 0.0, 0.0, 0, 1, 0, 0),
+    ]
+    cols = list(zip(*rows))  # glue: the fixture's columns
+    i32 = lambda c: np.asarray(c, dtype=np.int32)  # noqa: E731
+    f32 = lambda c: np.asarray(c, dtype=np.float32)  # noqa: E731
+    return dict(id=np.asarray(cols[0], dtype=np.int64), time=f32(cols[1]), amt=f32(cols[2]), rate=f32(cols[3]),
+                ii=f32(cols[4]), evid=i32(cols[5]), cmt=i32(cols[6]), ss=i32(cols[7]), addl=i32(cols[8]))
+
+
+def _pharmadev_pbpk(ml, p, rec, **kw):
+    r = ml.pharmadev.pbpk_simulate(p(rec["time"]), p(rec["amt"]), id=p(rec["id"]), evid=p(rec["evid"]),
+                                   cmt=p(rec["cmt"]), rate=p(rec["rate"]), ii=p(rec["ii"]), ss=p(rec["ss"]),
+                                   addl=p(rec["addl"]), **kw)
+    return _functions_d(r)
+
+
+@lane("fn-pharmadev-pbpk")
+def _(ml, X, yc, yr, Xh=None):
+    """pharmadev.pbpk_simulate: the three subjects with per-subject partition coefficients and clearances, a
+    bioavailability and lag on the oral doses, by BDF with the saturable hepatic term; the linear model by the exact
+    exponential (the steady state by repeated intervals); and the first subject alone over its first hours by RK45."""
+    rec = _pharmadev_pbpk_records()
+    kp = np.ascontiguousarray(_hw((3, 12), "fn-pharmadev-pbpk:kp", 0.5, 4.0))
+    clint = np.array([20.0, 35.0, 10.0], dtype=np.float32)
+    ss_tol = dict(ss_rtol=1e-3, ss_atol=1e-6)   # the repeated intervals and their convergence branch, few of them
+    first = {k: v[:5] for k, v in rec.items()}
+    return _functions_resident(ml, "pharmadev.pbpk_simulate", lambda p: dict(
+        bdf=_pharmadev_pbpk(ml, p, rec, partition_coefficients=p(kp), hepatic_clint=p(clint), renal_clearance=3.0,
+                            fraction_unbound=0.3, blood_to_plasma=0.9, bioavailability=0.7, lag=0.5, vmax=40.0,
+                            km=2.0, rtol=1e-4, atol=1e-7, **ss_tol),
+        expm=_pharmadev_pbpk(ml, p, rec, partition_coefficients=p(kp), hepatic_clint=p(clint), renal_clearance=3.0,
+                             fraction_unbound=0.3, method="expm", **ss_tol),
+        rk45=_pharmadev_pbpk(ml, p, first, partition_coefficients=p(kp[0]), hepatic_clint=20.0, method="RK45"))),
+        form="scalar")
+
+
+_batch_decl(_FUNCTIONS_BATCH_NA, "fn-pharmadev-nca", "fn-pharmadev-bioequivalence", "fn-pharmadev-drm",
+            "fn-pharmadev-pbpk")

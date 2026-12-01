@@ -9,7 +9,12 @@ from pkpd.bodies import IPtr
 from pkpd.pkpd_dispatch import pk_word, pk_iptr
 from core.host_parallel import host_parallelize
 from pharmadev.codes import PD_AUC_LINEAR, PD_AUC_LINLOG, PD_NCA_INTS, PD_DRC_LL4, PD_DRC_SIGEMAX, PD_DRC_INTS
-from pharmadev.pharmadev_api import PD_MODE, PD_NCA, PD_DRC
+from pharmadev.pharmadev_api import PD_MODE, PD_NCA, PD_DRC, PD_PBPK
+from pkpd.codes import PK_METHOD_EXPM, PK_METHOD_BDF, PK_STAT_WORDS
+from pkpd.pkpd_dispatch import pk_real
+from pkpd.engine import PkOptions
+from pkpd.codes import PK_ROUTE_IV
+from pharmadev.codes import PB_N
 from pharmadev.drc_bodies import pd_drc_params
 
 #: Units per host task of the first-failure scan: one status word each.
@@ -42,6 +47,15 @@ def pd_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
             raise Error("pharmadev ABI: invalid drc sizes")
         if (pk_word(pp, 5) != 0 and pk_word(aa, 2) == 0) or (pk_word(pp, 6) != 0 and pk_word(aa, 4) == 0):
             raise Error("pharmadev ABI: drc weights or start flagged without a buffer")
+        return
+    if operation == PD_PBPK:
+        if na != 10 or np != 7 or nf != 6:
+            raise Error("pharmadev ABI: invalid pbpk request")
+        var method = pk_word(pp, 0)
+        if method < PK_METHOD_EXPM or method > PK_METHOD_BDF or pk_word(pp, 1) < 1 or pk_word(pp, 2) < 1:
+            raise Error("pharmadev ABI: invalid pbpk sizes")
+        if method == PK_METHOD_EXPM and pk_word(pp, 3) != 0:
+            raise Error("pharmadev ABI: the saturable term needs an ODE method")
         return
     raise Error("pharmadev ABI: unknown operation")
 
@@ -76,4 +90,13 @@ def pd_first_failure(operation: Int, aa: Int, pp: Int) -> Int:
     curve's fit status is reported, never refused: only its row word (the fourth int) is scanned."""
     if operation == PD_DRC:
         return _first_nonzero(pk_iptr(pk_word(aa, 8) + 4 * 3), pk_word(pp, 1), PD_DRC_INTS)
+    if operation == PD_PBPK:
+        return _first_nonzero(pk_iptr(pk_word(aa, 9)), pk_word(pp, 1), PK_STAT_WORDS)
     return _first_nonzero(pk_iptr(pk_word(aa, 6)), pk_word(pp, 0), PD_NCA_INTS)
+
+
+def pd_pbpk_options(pp: Int, ff: Int) -> PkOptions:
+    """The pkpd engine's options of a PBPK request (the intravenous route word: the model has no closed form)."""
+    return PkOptions(PK_ROUTE_IV, PB_N, pk_word(pp, 4) != 0, Float32(pk_real(ff, 0)), Float32(pk_real(ff, 1)),
+                     Float32(pk_real(ff, 2)), Float32(pk_real(ff, 3)), pk_word(pp, 5), Float32(pk_real(ff, 4)),
+                     Float32(pk_real(ff, 5)), pk_word(pp, 6))
