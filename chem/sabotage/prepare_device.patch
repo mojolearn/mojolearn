@@ -1,0 +1,14 @@
+diff --git a/chem/chem_dev.mojo b/chem/chem_dev.mojo
+--- a/chem/chem_dev.mojo
++++ b/chem/chem_dev.mojo
+@@ -50,6 +50,10 @@
+     var t = _tid()
+     if t < Int(m_):
+         prepare_item(t, g, w, GL(Int(m_), Int(a_), Int(b_)))
++        var ls = GL(Int(m_), Int(a_), Int(b_))
++        for a in range(Int(g[ls.atom_ptr() + t]), Int(g[ls.atom_ptr() + t + 1])):  # SABOTAGE chem-prepare-gpu (lane cov-nf-d): no ring atoms
++            w[ls.ratom() + a] = 0
++
+ 
+ 
+ def chem_words_kernel(g: IP, cnt: LP, m_: Int64, a_: Int64, b_: Int64, radius_: Int64):

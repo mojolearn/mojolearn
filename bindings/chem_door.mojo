@@ -40,6 +40,10 @@ from chem.select import ButinaResult, host_butina, host_maxmin
 #: Which operations have a device implementation (the `device` rule, core/function_device.mojo).
 comptime _CHEM_FP_HAS_GPU = True
 comptime _CHEM_SELECT_HAS_GPU = False
+# CPU ONLY (lane cov-nf-d, 2026-12-01): Butina and MaxMin are greedy: each cluster or pick is one decision that
+# depends on every earlier one, so the work between decisions is one pass over the n neighbour counts or distances
+# (chem/select.mojo runs that pass across the host cores). On a device each decision would be a launch and a read
+# back; device="gpu" is refused by name and their lane (chem-select) is one-sided, missing its GPU side.
 
 #: The ten arrays of a molecular graph record, in the packed order of chem/graph.mojo.
 comptime _GRAPH_FIELDS = 10
@@ -256,6 +260,9 @@ def _int32_array(words: List[Int32], start: Int, count: Int, context: PythonObje
 
 def chem_read_smiles(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """`read_smiles(smiles)`: args = (smiles,)."""
+    # CPU ONLY (lane cov-nf-d, 2026-12-01): reading SMILES text is input conversion, done before any device work, on
+    # the host cores of every installation (chem/chem_host.mojo host_read_smiles, one molecule per item); the graph
+    # it returns is what the device operations upload. Its lane (chem-read) is one-sided, missing its GPU side.
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("read_smiles")
