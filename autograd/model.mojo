@@ -1950,6 +1950,22 @@ comptime SESSION_WORDS = 4
 comptime IP64 = UnsafePointer[Int64, MutUntrackedOrigin]
 
 
+def _views_weights(spec: ModelSpec) -> Bool:
+    """lane p090n-resident: True when a layer's device kernels view the parameter vector through the executor
+    (a DeviceBuffer over an executor-owned range: the block kinds' step entries, autograd/block_step_ops.mojo _view,
+    and the lm_head's fused loss, autograd/lm_head_v2_op.mojo block_buffer_view), so a training session's buffers,
+    which the store owns, are copied into the call's own on the device instead of read in place. One scan of the
+    layer codes a stepped call."""
+    if spec.version != SPEC2_VERSION:
+        return False
+    if nbk_runtime_wanted(spec.kinds, spec.xargs, LAYER_LM_HEAD):
+        return True
+    for i in range(len(spec.kinds)):  # driver-loop: over layers (operation setup)
+        if spec.kinds[i] == LAYER_LM_HEAD:
+            return True
+    return False
+
+
 def _f32_word(v: Float32) -> Int64:
     return Int64(bitcast[DType.uint32](v))
 
@@ -2231,8 +2247,8 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     `session` (lane p090n-resident, the stepped instance only; 0 for every
     fit): model_step_state's. The parameters and the optimizer buffers are
     the session's, used in place, except on a device for a model with
-    block kinds or a tied head: their step entries view the weights
-    through the executor (autograd/block_step_ops.mojo _view), so the
+    block kinds or an lm_head: their kernels view the weights through
+    the executor (_views_weights), so the
     call copies the session's words into its own buffers on the device
     and back after the steps (device to device, no host transfer). The
     fits pay one Bool test a call for it (`in_place`, `on_session`).
@@ -2293,9 +2309,8 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         session_opt = on_session and part != STEP_PART_EVAL
         in_place = on_session
         comptime if E.IS_DEVICE:
-            if on_session and spec.version == SPEC2_VERSION and nbk_runtime_wanted(spec.kinds, spec.xargs,
-                                                                                  LAYER_LM_HEAD):
-                in_place = False  # the step entries view P through the executor: copied in and out (docstring)
+            if on_session and _views_weights(spec):
+                in_place = False  # kernels view P through the executor: copied in and out (docstring)
     var opt_in_place = in_place and session_opt
     comptime if streamed:
         if (cfg.patience > 0 or cfg.sched == NN_SCHED_PLATEAU) and not validation:
