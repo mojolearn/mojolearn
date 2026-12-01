@@ -1,0 +1,13 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+index 53ab588657..4756d0d799 100644
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -450,7 +450,7 @@ def dwt_ext(x: SigPtr, line: Int, n: Int, inner: Int, mode: Int, t: Int) -> Floa
+     var m = _wrap(t, 2 * n)
+     if m < n:
+         return sig_x(x, line, m, n, inner)
+-    var v = sig_x(x, line, 2 * n - 1 - m, n, inner)
++    var v = sig_x(x, line, 2 * n - 2 - m if m < 2 * n - 1 else 0, n, inner)  # SABOTAGE signal-dwt (lane nf-signal): the half-sample extension read whole-sample, both columns
+     if mode == SIG_EXT_ANTISYMMETRIC:
+         return -v
+     return v

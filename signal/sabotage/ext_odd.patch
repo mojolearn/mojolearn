@@ -1,8 +1,8 @@
 diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
-index 38073c958a..86b279b78d 100644
+index 53ab588657..9241382e78 100644
 --- a/signal/sig_body.mojo
 +++ b/signal/sig_body.mojo
-@@ -179,7 +179,7 @@ def ext_value(x: SigPtr, line: Int, n: Int, inner: Int, edge: Int, padtype: Int,
+@@ -181,7 +181,7 @@ def ext_value(x: SigPtr, line: Int, n: Int, inner: Int, edge: Int, padtype: Int,
      if k < edge:
          if padtype == PAD_ODD:
              var x0 = sig_x(x, line, 0, n, inner)

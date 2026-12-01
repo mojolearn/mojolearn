@@ -1,8 +1,8 @@
 diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
-index f582e64c83..419f9cbb87 100644
+index 53ab588657..30ac9f514c 100644
 --- a/signal/sig_body.mojo
 +++ b/signal/sig_body.mojo
-@@ -324,6 +324,6 @@ def welch_power_point(spec: SigPtr, y: SigPtr, line: Int, k: Int, nseg: Int, kee
+@@ -338,7 +338,7 @@ def welch_power_point(spec: SigPtr, y: SigPtr, line: Int, k: Int, nseg: Int, kee
          acc = ftz(acc + ftz(sig_mul(re, re) + sig_mul(im, im)))
      var mean = ftz(identical_div(acc, Float32(nseg)))
      var f = scale
@@ -10,3 +10,4 @@ index f582e64c83..419f9cbb87 100644
 +    if onesided and k >= 0 and (nfft % 2 == 1 or k < keep - 1):  # SABOTAGE signal-welch (lane nf-signal): the one-sided spectrum doubles its 0 Hz word too, both columns
          f = ftz(scale + scale)
      y.unsafe_store(sig_at(line, k, keep, inner), sig_mul(mean, f))
+ 

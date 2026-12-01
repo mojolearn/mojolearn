@@ -1,0 +1,13 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+index 53ab588657..ff72f9c592 100644
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -506,7 +506,7 @@ def cwt_point(x: SigPtr, y: SigPtr, f: SigPtr, m_len: Int, c0: Int, negsq: Float
+     """Output t of line `line` at one scale (pywt.cwt, method 'conv'): -sqrt(scale) (conv_{t+c0+1} - conv_{t+c0})."""
+     var a = _cwt_conv(x, f, m_len, line, t + c0, n, inner)
+     var b = _cwt_conv(x, f, m_len, line, t + c0 + 1, n, inner)
+-    y.unsafe_store(sig_at(line, t, n, inner), sig_mul(negsq, ftz(b - a)))
++    y.unsafe_store(sig_at(line, t, n, inner), sig_mul(negsq, ftz(a - b)))  # SABOTAGE signal-cwt (lane nf-signal): the difference reversed, both columns
+ 
+ 
+ # ---------------------------------------------------------------- change points: CUSUM

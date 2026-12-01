@@ -1,8 +1,8 @@
 diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
-index 38073c958a..9446424b6c 100644
+index 53ab588657..36ec6d04ea 100644
 --- a/signal/sig_body.mojo
 +++ b/signal/sig_body.mojo
-@@ -109,7 +109,7 @@ def df2t_step(b: SigPtr, boff: Int, a: SigPtr, aoff: Int, nc: Int, st: SigPtr, s
+@@ -111,7 +111,7 @@ def df2t_step(b: SigPtr, boff: Int, a: SigPtr, aoff: Int, nc: Int, st: SigPtr, s
      var yv = ftz(sig_mul(b.unsafe_load(boff), xv) + st.unsafe_load(soff))
      for k in range(big_l - 1):  # the states, ascending (each reads its successor's previous value)
          var t = ftz(sig_mul(b.unsafe_load(boff + k + 1), xv) + st.unsafe_load(soff + k + 1))

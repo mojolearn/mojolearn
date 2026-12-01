@@ -1,8 +1,8 @@
 diff --git a/signal/host/sig_host.mojo b/signal/host/sig_host.mojo
-index 2aa0318194..aed4d9e779 100644
+index 6024a8bb10..b78cbf0cd0 100644
 --- a/signal/host/sig_host.mojo
 +++ b/signal/host/sig_host.mojo
-@@ -119,7 +119,7 @@ def _run_host(p: SigProgram) raises:
+@@ -139,7 +139,7 @@ def _run_host(p: SigProgram) raises:
              var hi = min(lines, (c + 1) * SIG_LINE_CHUNK)
              for line in range(c * SIG_LINE_CHUNK, hi):  # the task's lines
                  if op == SIG_OP_IIR:

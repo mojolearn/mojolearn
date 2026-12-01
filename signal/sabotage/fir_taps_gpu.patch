@@ -1,8 +1,8 @@
 diff --git a/signal/device/sig_device.mojo b/signal/device/sig_device.mojo
-index 2ecd06ab00..7194376bf9 100644
+index e5e5c3d9ec..b549254067 100644
 --- a/signal/device/sig_device.mojo
 +++ b/signal/device/sig_device.mojo
-@@ -228,7 +228,7 @@ def sig_run_device(p: SigProgram) raises:
+@@ -453,7 +453,7 @@ def sig_run_device(p: SigProgram) raises:
      if p.op == SIG_OP_FIR:
          var total = lines * p.n
          ctx.enqueue_function[sig_fir_kernel](
