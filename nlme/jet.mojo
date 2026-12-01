@@ -33,15 +33,17 @@ in a fixed order, so a jet has the same bits on every vendor and on the host.
 # K = 7, 8; inlined at every one of its ~670 sites per Laplace unit (K = 8) it made the four Laplace compile units run past
 # the runner's 50-minute step (build-20261129/nlme-light-1-compile). So at third order each of jadd, jsub, jscale,
 # jmul and jchain is ONE plain-def instantiation per (K, T, S) (`_j*_called`), called with its operands' and its
-# result's words in the thread's workspace op slots on NVIDIA, AMD and the host column, in the jets' own storage on Apple
-# (lane nlme-gpu-frame-1: `NlmeArena`, `_third`); the arithmetic stays the one `@always_inline` body (`_j*_body`), so every other order (FO, FOCE,
+# result's words in the thread's workspace op slots on NVIDIA, AMD and the host column (lane nlme-gpu-frame-1:
+# `NlmeArena`, `_third`), its lanes in runtime loops over the words (`_j*_words`, lane nlme-apple-laplace-1: the note
+# above `_lane`). A Metal kernel has no calls, so there every op at every order is the words form on the jets' own
+# storage (`_metal_op`, the METAL note; lane nlme-fable-1). Each
+# lane's arithmetic is one `@always_inline` lane function shared by both forms, so every other order (FO, FOCE,
 # FOCEI, SAEM, predict, simulate, the Laplace objective's first- and second-order passes) inlines exactly the code
 # it inlined before (the `comptime if` folds away). Same bits: the ops are pinned (identical_mul is never fused,
 # ftz after every add), and no IEEE-exact fold exists across the call that inlining could have taken (0 + x and
 # 0 * x are not foldable without fast-math flags), so a called body returns the inlined body's words. Owed: the
 # Laplace timing on the L40S (docs/apple-fast/EXPERIMENTS.md, row NLME third-order called jets).
-from std.sys.info import size_of
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from std.sys.info import size_of, is_apple_gpu
 from nlme.arith import ml, ad, sb, dv, ex, sq
 from nlme.layout import MK, T3, T3K3, hixk, h3ixk
 
@@ -96,6 +98,7 @@ def jet_layout_exact[K: Int, T: Int]() -> Bool:
 
 
 comptime Jet = JetN[MK, 1]
+comptime Jet3 = JetN[MK, T3]
 
 
 @always_inline
@@ -134,8 +137,8 @@ comptime JetWords = MutPointer[Float32, MutAnyOrigin]
 # as a few whole-vector loads and stores (`jet_store_words` / `jet_load_words`: no per-lane loop, whose run-time
 # lane index forced every inlined site's jet into its own frame slot: run of 673f09157a, the MK3 / MKX Laplace
 # launches refused with CUDA_ERROR_INVALID_VALUE). Third-order ops use the first three jets of `jw` (operand a,
-# operand b, result): fixed slots reused by every op, so no op site keeps memory of its own (NVIDIA, AMD, host; on Apple
-# the third-order ops use the jets' own words and these slots are not touched). Register-passable
+# operand b, result): fixed slots reused by every op, so no op site keeps memory of its own (NVIDIA, AMD, every host
+# column; a Metal kernel's ops use the jets' own words, `_metal_op`, and never touch these slots). Register-passable
 # (x_neighbors/graph_par.mojo `GA`'s form): it crosses a call as its two words, never through a reference (the RULE
 # beside `_jadd_called`). Its pointer fields are untracked-origin pointers (a struct field cannot expose AnyOrigin:
 # box compile of 2408c481ee; GA's FPU form), handed out as the family's any-origin JetWords by `ew()` / `jw()`; no
@@ -178,7 +181,7 @@ def jet_store_words[K: Int, T: Int](j: JetN[K, T], p: JetWords):
 # TOMBSTONE: `jet_words_of` (the address of a jet's own storage, 42aec9686b's third-order operand form) deleted
 # 2026-11-30 by lane nlme-gpu-frame-1: the third-order ops pass their words through the workspace's op slots
 # (`_third`). Recoverable at 42aec9686b.
-# RESTORED 2026-11-30 by 34443620be for the Apple form only (`_third_own`: the Metal linker crashes on the op-slot form);
+# RESTORED 2026-11-30 by 34443620be for the Apple form (then `_third_own`; since lane nlme-fable-1 `_metal_op` uses it);
 # the NVIDIA and AMD builds (device and host columns) keep the op slots (`_third_slots`). The tombstone above stays.
 
 
@@ -211,33 +214,70 @@ struct JetSlots[K: Int]:
 @always_inline
 def _third[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: Float32, c1: Float32, c2: Float32,
                                              c3: Float32, ar: NlmeArena) -> JetN[K, T]:
-    """Third order (lane nlme-bits-1, lane nlme-gpu-frame-1): ONE called body that reads the operands' words and
-    writes the result's words through raw word pointers (no struct field is accessed through a reference across the
-    call: the RULE beside `_jadd_called`). On NVIDIA, AMD and the host column the words go through the thread's three
-    fixed op slots in its workspace (`NlmeArena`, slots a, b, r): no op site holds memory of its own. On Apple the
-    called body reads and writes the jets' own words (`_third_own`). The two forms before kept per-site memory in
-    the kernel's frame (three Arrays per site, 42b67a4435; the operands' and result's own storage, whose addresses
-    made each site's jets memory-resident, 42aec9686b) and the Laplace kernels at widths MK3 and MKX ran the device
-    out of memory with one subject (jobs nvc-measure-20261130T164711Z-e7eb80, -171518Z-610fa4). Same bits: the
-    words are copied exactly and the one body runs on them."""
-    # APPLE (2026-11-30, measured on the laptop, metal 32023.883): with the operands in the workspace slots the Metal
-    # linker (air-lld) crashes with a segmentation fault on every unit that holds a Laplace kernel (base MK, MK3, MKX;
-    # main 4ee0bc99c7), and links when the called body's pointers are the jets' own storage (the form of 21f295b211;
-    # logs ~/mojolearn-evidence/build-20261129/apple-local-4ee0bc99c7/expA.log). The workspace slots exist for the
-    # NVIDIA kernel frame; the words and the one body are the same in both forms, so the bits are the same.
-    # TARGET_HAS_APPLE_GPU is per build: in the Apple wheel the host column's third-order ops take the own-words form
-    # too (its workspace is still `host_task_arena`); the NVIDIA and AMD wheels' host columns take the op slots.
-    comptime if TARGET_HAS_APPLE_GPU:
-        return _third_own[K, T, S, OP](a, b, c0, c1, c2, c3)
-    else:
-        return _third_slots[K, T, S, OP](a, b, c0, c1, c2, c3, ar)
+    """Third order on NVIDIA, AMD and every host column (lane nlme-bits-1, lane nlme-gpu-frame-1): ONE called body
+    that reads the operands' words and writes the result's words through raw word pointers (no struct field is
+    accessed through a reference across the call: the RULE beside `_jadd_called`); the words go through the thread's
+    three fixed op slots in its workspace (`NlmeArena`, slots a, b, r), so no op site holds memory of its own. The
+    two forms before kept per-site memory in the kernel's frame (three Arrays per site, 42b67a4435; the operands'
+    and result's own storage, whose addresses made each site's jets memory-resident, 42aec9686b) and the Laplace
+    kernels at widths MK3 and MKX ran the device out of memory with one subject (jobs
+    nvc-measure-20261130T164711Z-e7eb80, -171518Z-610fa4). Same bits: the words are copied exactly and the one body
+    runs on them. A Metal kernel never reaches this function (`_metal_op`, the METAL note below)."""
+    return _third_slots[K, T, S, OP](a, b, c0, c1, c2, c3, ar)
 
 
+# TOMBSTONE: `_third_own` (the Apple third-order form: the `@no_inline` unrolled bodies over the jets' own words,
+# 34443620be) and `_third_ref` / `_j*_ref` (lane nlme-apple-laplace-1's 84d0e0df0b: the same bodies taking the jets by
+# reference, the ebf4c6e11d form) deleted 2026-11-30 by lane nlme-fable-1: a Metal kernel takes `_metal_op` at every
+# order (the METAL note below). Neither finished its width-MK Laplace pipeline compile on the laptop GPU (900 s and
+# 501 s, killed). Recoverable at 84d0e0df0b and at 7961bef67e.
+
+
+# METAL: EVERY JET OP IS A LOOP OVER THE LANES OF THE JETS' OWN WORDS (lane nlme-fable-1, 2026-11-30; measured on the
+# laptop, Apple M4, metal 32023.883, evidence ~/mojolearn-evidence/nlme-fable-1/). A Metal library holds each kernel as
+# ONE function: `@no_inline` does not survive (every embedded metallib of the NLME units has one `define`), so
+# every "called" body is a copy at each of its sites, and Apple's driver compiles that one function when the kernel is
+# first launched (`newComputePipelineState`, MTLCompilerService), at about 3.5 to 4 s per MB of library when the code
+# is straight-line: the width-MK FOCEI objective (4.5 MB, 58,000 pinned scalar ops) 14 s, the width-MK3 one (14.4 MB)
+# 56 s; the Laplace objectives were 8.5 MB (MK; never finished in 15 minutes: besides its size it carried `h3ixk`'s
+# loop 12,265 times, nlme/layout.mojo), 38 MB (MK3) and 54 MB (MKX). The weight is the unrolled lane arithmetic of
+# the jet ops (a third-order jmul at K = 8 is ~2,000 scalar ops, a second-order one ~500) times several hundred op
+# sites per pass of the closed-form catalogue. So in a Metal kernel (`is_apple_gpu()`: true only while a Metal kernel
+# is compiled, so the Apple wheel's host column takes the forms every other host column takes) each of jadd, jsub,
+# jscale, jmul and jchain, at every order, is its words form (`_j*_words`: run-time loops over the lanes, a few
+# dozen instructions per site whatever K and the order are) run on the operands' and the result's own storage
+# (`jet_words_of`): no call, no workspace slot, no wide-vector lane insert. Same bits as the unrolled bodies: each
+# lane is the one lane function (`_lane`, `_jmul_d/_h/_t`, `_jchain_h/_t`) on the same words, and no lane reads
+# another result lane (checks/native_tests/jet_return_device_check.mojo test_words_form_equals_unrolled_body: every
+# word, every op, every order and width). Speed on the Apple GPU is not what `identical` is tuned for (AGENTS.md
+# "Measurement process" 2); what this buys is a first fit that starts.
 @always_inline
 def jet_words_of[K: Int, T: Int](ref j: JetN[K, T]) -> JetWords:
     """The address of a jet's own words (no copy): a JetN is exactly `WORDS` Float32 words in layout order."""
     comptime assert size_of[JetN[K, T]]() == 4 * JetN[K, T].WORDS, "JetN words != its size"
     return UnsafePointer(to=j).unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]().bitcast[Float32]()
+
+
+@always_inline
+def _metal_op[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: Float32, c1: Float32,
+                                                c2: Float32, c3: Float32) -> JetN[K, T]:
+    """A Metal kernel's jet op (the METAL note): the words form on the jets' own storage. `b` is read by jadd, jsub
+    and jmul only (the others pass `a` again). The result starts as zeros (`jconst`), so the lanes past the width,
+    which the loops do not visit, are the zeros the unrolled body leaves there."""
+    var r = jconst[K, T](Float32(0.0))
+    var pa = jet_words_of[K, T](a)
+    var pb = jet_words_of[K, T](b)
+    var pr = jet_words_of[K, T](r)
+    comptime if OP == _OP_JADD or OP == _OP_JSUB:
+        _jlane_words[K, T, S, OP](pa, pb, Float32(0.0), pr)
+    comptime if OP == _OP_JSCALE:
+        _jlane_words[K, T, S, OP](pa, pa, c0, pr)
+    comptime if OP == _OP_JMUL:
+        _jmul_words[K, T, S](pa, pb, pr)
+    comptime if OP == _OP_JCHAIN:
+        _jchain_words[K, T, S](pa, c0, c1, c2, c3, pr)
+    # r was written through pr: named here, after the loops (AGENTS.md part 6)
+    return r
 
 
 @always_inline
@@ -253,19 +293,6 @@ def _third_call[K: Int, T: Int, S: Bool, OP: Int](pa: JetWords, pb: JetWords, c0
         _jmul_called[K, T, S](pa, pb, pr)
     comptime if OP == _OP_JCHAIN:
         _jchain_called[K, T, S](pa, c0, c1, c2, c3, pr)
-
-
-@always_inline
-def _third_own[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: Float32, c1: Float32,
-                                                 c2: Float32, c3: Float32) -> JetN[K, T]:
-    """Apple: the called body reads and writes the jets' own words."""
-    var r = jconst[K, T](Float32(0.0))
-    var pa = jet_words_of[K, T](a)
-    var pb = jet_words_of[K, T](b)
-    var pr = jet_words_of[K, T](r)
-    _third_call[K, T, S, OP](pa, pb, c0, c1, c2, c3, pr)
-    # r was written through pr by the call: named here, after it (AGENTS.md part 6)
-    return r
 
 
 @always_inline
@@ -286,7 +313,9 @@ def _third_slots[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T],
 
 @always_inline
 def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
-    comptime if S and T > 1:
+    comptime if is_apple_gpu():
+        return _metal_op[K, T, S, _OP_JADD](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
+    elif S and T > 1:
         return _third[K, T, S, _OP_JADD](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0), ar)
     else:
         return _jadd_body[S](a, b)
@@ -295,25 +324,206 @@ def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeAren
 @always_inline
 def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     """Below third order only (a third-order op takes the thread's workspace)."""
-    comptime assert not (S and T > 1), "a third-order jadd takes the thread's NlmeArena"
-    return _jadd_body[S](a, b)
+    comptime if is_apple_gpu():
+        return _metal_op[K, T, S, _OP_JADD](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
+    else:
+        comptime assert not (S and T > 1), "a third-order jadd takes the thread's NlmeArena"
+        return _jadd_body[S](a, b)
 
 
 # RULE (lane nlme-bits-1, 2026-11-30, measured): in an NVIDIA kernel a `@no_inline` function must not access struct
 # fields through a reference parameter (operands or result). It takes scalars and raw Float32 word pointers
-# (`JetWords`), loads its operands into LOCAL jets (`jet_load_words`), runs the one inline body and stores the result
-# words (`jet_store_words`); its inline wrapper (`_third`) moves the operands' words to and from the thread's op
-# slots (`NlmeArena`) on NVIDIA, AMD and the host column, and passes the jets' own words on Apple.
+# (`JetWords`), reads its operand words and writes its result words through them lane by lane (`_j*_words`,
+# runtime loops: the note below); its inline wrapper (`_third`) moves the operands' words to and from the thread's op
+# slots (`NlmeArena`) on NVIDIA, AMD and the host column. (A Metal kernel has no calls at all: `_metal_op`.)
 # Measured on the L40S: with the operands built exactly, every third-order op run INLINE was exact while the same
 # body CALLED with JetN reference parameters returned ~63 % of its words with the low byte replaced by trunc(value)
 # (checks/native_tests/jet_return_device_check.mojo test_t3c_*, job nvc-measure-20261130T164157Z-f398b5: jadd host
 # 0x421d7ae1, device 0x421d7a27); a callee taking flat Float32 word buffers (N6, job
 # nvc-measure-20261130T154712Z-dc4855) and a pure copy of a JetN (test_real_jet_*) were exact. The jets also carry no
 # implicit padding (the layout note above). Reproducer and the ask: nlme-bits-1-work/MODULAR_ASK.md (not sent).
+#
+# THIRD-ORDER BODIES ARE RUNTIME LOOPS OVER THE LANES (lane nlme-apple-laplace-1, 2026-11-30).
+# Words form of the NVIDIA, AMD and host columns (`_third_slots`). The called bodies below walk the lanes in RUNTIME
+# loops over the raw words (`_j*_words`) instead of the unrolled body: at K = 8 jmul / jchain are 120 third-order
+# lanes x ~15 pinned ops plus 36 Hessian lanes, ~2,000 scalar operations unrolled; a loop nest is one small body
+# whatever K is (shorter NLME compiles; a backend that inlines the call, as the Apple GPU compiler may, then copies a
+# loop, not 2,000 ops, per site: it does, and a Metal kernel takes the same words forms at every order, `_metal_op`).
+# Each lane's arithmetic is ONE `@always_inline` lane
+# function (`_jmul_d`, `_jmul_h`, `_jmul_t`, `_jchain_h`, `_jchain_t`, `_lane`), which the unrolled bodies call too,
+# so no second copy of the arithmetic exists. Same bits: every lane is computed by the same pinned ops in the same
+# order from the same words; lanes are independent (no lane reads another result lane), so visiting them in a loop
+# instead of unrolled changes no word (checks/native_tests/jet_return_device_check.mojo
+# test_t3_words_form_equals_unrolled_body: every word, every op, at MK x T3, MK3 x T3K3, MKX x T3K3). The lanes past
+# the width are written 0.0 by the called bodies (`_t3_zero_tail`), as the unrolled body's `jconst` left them. The loops visit the pairs (i <= j) and the triples (i <= j <= k)
+# lexicographically, the packed order of nlme/layout.mojo `h3ixk` (row by row of the upper triangles), so the running
+# indices equal hixk[K](i, j) and h3ixk[K](i, j, k); the three Hessian operands of a third-order lane are `hixk` at run time.
+
+
+@always_inline
+def _lane[OP: Int](x: Float32, y: Float32, c: Float32) -> Float32:
+    """One lane of a lane-wise op: jadd x + y, jsub x - y, jscale c x."""
+    comptime if OP == _OP_JADD:
+        return ad(x, y)
+    comptime if OP == _OP_JSUB:
+        return sb(x, y)
+    return ml(c, x)
+
+
+@always_inline
+def _jmul_d(av: Float32, bv: Float32, adi: Float32, bdi: Float32) -> Float32:
+    """jmul's gradient lane i: a.v b_i + a_i b.v."""
+    return ad(ml(av, bdi), ml(adi, bv))
+
+
+@always_inline
+def _jmul_h(av: Float32, bv: Float32, ah: Float32, bh: Float32, adi: Float32, bdj: Float32, adj: Float32,
+            bdi: Float32) -> Float32:
+    """jmul's Hessian lane (i, j): a.v b_ij + a_ij b.v + a_i b_j + a_j b_i."""
+    var t = ad(ml(av, bh), ml(ah, bv))
+    t = ad(t, ml(adi, bdj))
+    return ad(t, ml(adj, bdi))
+
+
+@always_inline
+def _jmul_t(av: Float32, bv: Float32, at: Float32, bt: Float32, adi: Float32, adj: Float32, adk: Float32,
+            bdi: Float32, bdj: Float32, bdk: Float32, ahij: Float32, ahik: Float32, ahjk: Float32, bhij: Float32,
+            bhik: Float32, bhjk: Float32) -> Float32:
+    """jmul's third-order lane (i, j, k): a.v b_ijk + a_ijk b.v + a_i b_jk + a_j b_ik + a_k b_ij + a_ij b_k
+    + a_ik b_j + a_jk b_i."""
+    var x = ad(ml(av, bt), ml(at, bv))
+    x = ad(x, ml(adi, bhjk))
+    x = ad(x, ml(adj, bhik))
+    x = ad(x, ml(adk, bhij))
+    x = ad(x, ml(ahij, bdk))
+    x = ad(x, ml(ahik, bdj))
+    return ad(x, ml(ahjk, bdi))
+
+
+@always_inline
+def _jchain_h(f1: Float32, f2: Float32, adi: Float32, adj: Float32, ah: Float32) -> Float32:
+    """jchain's Hessian lane (i, j): f2 a_i a_j + f1 a_ij."""
+    return ad(ml(f2, ml(adi, adj)), ml(f1, ah))
+
+
+@always_inline
+def _jchain_t(f1: Float32, f2: Float32, f3: Float32, adi: Float32, adj: Float32, adk: Float32, ahij: Float32,
+              ahik: Float32, ahjk: Float32, at: Float32) -> Float32:
+    """jchain's third-order lane (i, j, k): f3 a_i a_j a_k + f2 (a_ij a_k + a_ik a_j + a_jk a_i) + f1 a_ijk."""
+    var x = ml(f3, ml(ml(adi, adj), adk))
+    var y = ml(ahij, adk)
+    y = ad(y, ml(ahik, adj))
+    y = ad(y, ml(ahjk, adi))
+    x = ad(x, ml(f2, y))
+    return ad(x, ml(f1, at))
+
+
+@always_inline
+def _t3_zero_tail[K: Int, T: Int](pr: JetWords):
+    """The result lanes past the width (d past K, h past K (K + 1) / 2, t past K (K + 1) (K + 2) / 6): 0.0, the
+    words the unrolled body's `jconst` left there. Pads are not written (never read: `jet_load_words`)."""
+    comptime J = JetN[K, T]
+    comptime NH = (K * (K + 1)) // 2
+    comptime NT = (K * (K + 1) * (K + 2)) // 6
+    comptime assert T > 1 and NT <= J.TT and NH <= J.HW and K <= 8, "a third-order jet narrower than its width"
+    for i in range(K, 8):
+        pr[J.OV - 8 + i] = Float32(0.0)
+    for m in range(NH, J.HW):
+        pr[J.TT + m] = Float32(0.0)
+    for n in range(NT, J.TT):
+        pr[n] = Float32(0.0)
+
+
+@always_inline
+def _jlane_words[K: Int, T: Int, S: Bool, OP: Int](pa: JetWords, pb: JetWords, c: Float32, pr: JetWords):
+    """Lane-wise ops (jadd, jsub, jscale): every used lane of the result from the same lane of the operands, in
+    runtime loops over the words (the notes above): the value and the K gradient lanes, the Hessian lanes when `S`,
+    the third-order lanes when `S and T > 1`. pb is read only by jadd and jsub. The lanes past the width are not
+    written (`_t3_zero_tail` for a caller whose result words are reused)."""
+    comptime J = JetN[K, T]
+    comptime D = J.OV - 8
+    comptime H = J.TT
+    comptime NH = (K * (K + 1)) // 2
+    comptime NT = (K * (K + 1) * (K + 2)) // 6
+    pr[J.OV] = _lane[OP](pa[J.OV], pb[J.OV], c)
+    for i in range(K):
+        pr[D + i] = _lane[OP](pa[D + i], pb[D + i], c)
+    comptime if S:
+        for m in range(NH):
+            pr[H + m] = _lane[OP](pa[H + m], pb[H + m], c)
+    comptime if S and T > 1:
+        for n in range(NT):
+            pr[n] = _lane[OP](pa[n], pb[n], c)
+
+
+@always_inline
+def _jmul_words[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords):
+    """jmul over the raw words, lanes in runtime loops (the notes above; orders as `_jlane_words`)."""
+    comptime J = JetN[K, T]
+    comptime D = J.OV - 8
+    comptime H = J.TT
+    var av = pa[J.OV]
+    var bv = pb[J.OV]
+    pr[J.OV] = ml(av, bv)
+    for i in range(K):
+        pr[D + i] = _jmul_d(av, bv, pa[D + i], pb[D + i])
+    comptime if S:
+        # m == hixk[K](i, j): the pairs (i <= j) are visited in their packed order
+        var m = H
+        for i in range(K):
+            for j in range(i, K):
+                pr[m] = _jmul_h(av, bv, pa[m], pb[m], pa[D + i], pb[D + j], pa[D + j], pb[D + i])
+                m += 1
+    comptime if S and T > 1:
+        var n = 0
+        for i in range(K):
+            for j in range(i, K):
+                var hij = H + hixk[K](i, j)
+                for k in range(j, K):
+                    var hik = H + hixk[K](i, k)
+                    var hjk = H + hixk[K](j, k)
+                    # n == h3ixk[K](i, j, k): the triples are visited in their packed order
+                    pr[n] = _jmul_t(av, bv, pa[n], pb[n], pa[D + i], pa[D + j], pa[D + k], pb[D + i], pb[D + j],
+                                    pb[D + k], pa[hij], pa[hik], pa[hjk], pb[hij], pb[hik], pb[hjk])
+                    n += 1
+
+
+@always_inline
+def _jchain_words[K: Int, T: Int, S: Bool](pa: JetWords, f0: Float32, f1: Float32, f2: Float32, f3: Float32,
+                                           pr: JetWords):
+    """jchain over the raw words, lanes in runtime loops (the notes above; orders as `_jlane_words`)."""
+    comptime J = JetN[K, T]
+    comptime D = J.OV - 8
+    comptime H = J.TT
+    pr[J.OV] = f0
+    for i in range(K):
+        pr[D + i] = ml(f1, pa[D + i])
+    comptime if S:
+        # m == hixk[K](i, j): the pairs (i <= j) are visited in their packed order
+        var m = H
+        for i in range(K):
+            for j in range(i, K):
+                pr[m] = _jchain_h(f1, f2, pa[D + i], pa[D + j], pa[m])
+                m += 1
+    comptime if S and T > 1:
+        var n = 0
+        for i in range(K):
+            for j in range(i, K):
+                var hij = H + hixk[K](i, j)
+                for k in range(j, K):
+                    var hik = H + hixk[K](i, k)
+                    var hjk = H + hixk[K](j, k)
+                    # n == h3ixk[K](i, j, k): the triples are visited in their packed order
+                    pr[n] = _jchain_t(f1, f2, f3, pa[D + i], pa[D + j], pa[D + k], pa[hij], pa[hik], pa[hjk], pa[n])
+                    n += 1
+
+
 @no_inline
 def _jadd_called[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords):
-    """Third order: `jadd`'s one called instantiation per (K, T, S) (module note)."""
-    jet_store_words[K, T](_jadd_body[S](jet_load_words[K, T](pa), jet_load_words[K, T](pb)), pr)
+    """Third order: `jadd`'s one called instantiation per (K, T, S) (module note), lanes in runtime loops."""
+    comptime assert S and T > 1, "the called form is third order only"
+    _jlane_words[K, T, S, _OP_JADD](pa, pb, Float32(0.0), pr)
+    _t3_zero_tail[K, T](pr)
 
 
 @always_inline
@@ -335,7 +545,9 @@ def _jadd_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> Jet
 
 @always_inline
 def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
-    comptime if S and T > 1:
+    comptime if is_apple_gpu():
+        return _metal_op[K, T, S, _OP_JSUB](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
+    elif S and T > 1:
         return _third[K, T, S, _OP_JSUB](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0), ar)
     else:
         return _jsub_body[S](a, b)
@@ -344,14 +556,19 @@ def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeAren
 @always_inline
 def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     """Below third order only (a third-order op takes the thread's workspace)."""
-    comptime assert not (S and T > 1), "a third-order jsub takes the thread's NlmeArena"
-    return _jsub_body[S](a, b)
+    comptime if is_apple_gpu():
+        return _metal_op[K, T, S, _OP_JSUB](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
+    else:
+        comptime assert not (S and T > 1), "a third-order jsub takes the thread's NlmeArena"
+        return _jsub_body[S](a, b)
 
 
 @no_inline
 def _jsub_called[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords):
-    """Third order: `jsub`'s one called instantiation per (K, T, S) (module note)."""
-    jet_store_words[K, T](_jsub_body[S](jet_load_words[K, T](pa), jet_load_words[K, T](pb)), pr)
+    """Third order: `jsub`'s one called instantiation per (K, T, S) (module note), lanes in runtime loops."""
+    comptime assert S and T > 1, "the called form is third order only"
+    _jlane_words[K, T, S, _OP_JSUB](pa, pb, Float32(0.0), pr)
+    _t3_zero_tail[K, T](pr)
 
 
 @always_inline
@@ -381,7 +598,9 @@ def jaddc[K: Int, T: Int, //](a: JetN[K, T], c: Float32) -> JetN[K, T]:
 @always_inline
 def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32, ar: NlmeArena) -> JetN[K, T]:
     """c * a for a constant c."""
-    comptime if S and T > 1:
+    comptime if is_apple_gpu():
+        return _metal_op[K, T, S, _OP_JSCALE](a, a, c, Float32(0.0), Float32(0.0), Float32(0.0))
+    elif S and T > 1:
         return _third[K, T, S, _OP_JSCALE](a, a, c, Float32(0.0), Float32(0.0), Float32(0.0), ar)
     else:
         return _jscale_body[S](a, c)
@@ -390,14 +609,19 @@ def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32, ar: NlmeArena
 @always_inline
 def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]:
     """Below third order only (a third-order op takes the thread's workspace)."""
-    comptime assert not (S and T > 1), "a third-order jscale takes the thread's NlmeArena"
-    return _jscale_body[S](a, c)
+    comptime if is_apple_gpu():
+        return _metal_op[K, T, S, _OP_JSCALE](a, a, c, Float32(0.0), Float32(0.0), Float32(0.0))
+    else:
+        comptime assert not (S and T > 1), "a third-order jscale takes the thread's NlmeArena"
+        return _jscale_body[S](a, c)
 
 
 @no_inline
 def _jscale_called[K: Int, T: Int, S: Bool](pa: JetWords, c: Float32, pr: JetWords):
-    """Third order: `jscale`'s one called instantiation per (K, T, S) (module note)."""
-    jet_store_words[K, T](_jscale_body[S](jet_load_words[K, T](pa), c), pr)
+    """Third order: `jscale`'s one called instantiation per (K, T, S) (module note), lanes in runtime loops."""
+    comptime assert S and T > 1, "the called form is third order only"
+    _jlane_words[K, T, S, _OP_JSCALE](pa, pa, c, pr)
+    _t3_zero_tail[K, T](pr)
 
 
 @always_inline
@@ -421,7 +645,9 @@ def _jscale_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN
 def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
     """a * b: d = a.v b.d + a.d b.v; h = a.v b.h + a.h b.v + a.d_i b.d_j + a.d_j b.d_i;
     t_ijk = a.v b_ijk + a_ijk b.v + a_i b_jk + a_j b_ik + a_k b_ij + a_ij b_k + a_ik b_j + a_jk b_i."""
-    comptime if S and T > 1:
+    comptime if is_apple_gpu():
+        return _metal_op[K, T, S, _OP_JMUL](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
+    elif S and T > 1:
         return _third[K, T, S, _OP_JMUL](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0), ar)
     else:
         return _jmul_body[S](a, b)
@@ -430,28 +656,34 @@ def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeAren
 @always_inline
 def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     """Below third order only (a third-order op takes the thread's workspace)."""
-    comptime assert not (S and T > 1), "a third-order jmul takes the thread's NlmeArena"
-    return _jmul_body[S](a, b)
+    comptime if is_apple_gpu():
+        return _metal_op[K, T, S, _OP_JMUL](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
+    else:
+        comptime assert not (S and T > 1), "a third-order jmul takes the thread's NlmeArena"
+        return _jmul_body[S](a, b)
 
 
 @no_inline
 def _jmul_called[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords):
-    """Third order: `jmul`'s one called instantiation per (K, T, S) (module note)."""
-    jet_store_words[K, T](_jmul_body[S](jet_load_words[K, T](pa), jet_load_words[K, T](pb)), pr)
+    """Third order: `jmul`'s one called instantiation per (K, T, S) (module note), lanes in runtime loops."""
+    comptime assert S and T > 1, "the called form is third order only"
+    _jmul_words[K, T, S](pa, pb, pr)
+    _t3_zero_tail[K, T](pr)
 
 
 @always_inline
 def _jmul_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
+    # the lane arithmetic is the one lane function each (`_jmul_d`, `_jmul_h`, `_jmul_t`), shared with the
+    # third-order words form `_jmul_words`; unrolled here. The product runs this body below third order only; the
+    # third-order branch is instantiated by checks/native_tests/jet_return_device_check.mojo's inline arms.
     var r = jconst[K, T](ml(a.v, b.v))
     comptime for i in range(K):
-        r.d[i] = ad(ml(a.v, b.d[i]), ml(a.d[i], b.v))
+        r.d[i] = _jmul_d(a.v, b.v, a.d[i], b.d[i])
     comptime if S:
         comptime for i in range(K):
             comptime for j in range(i, K):
                 comptime k = hixk[K](i, j)
-                var t = ad(ml(a.v, b.h[k]), ml(a.h[k], b.v))
-                t = ad(t, ml(a.d[i], b.d[j]))
-                r.h[k] = ad(t, ml(a.d[j], b.d[i]))
+                r.h[k] = _jmul_h(a.v, b.v, a.h[k], b.h[k], a.d[i], b.d[j], a.d[j], b.d[i])
     comptime if S and T > 1:
         comptime for i in range(K):
             comptime for j in range(i, K):
@@ -460,13 +692,8 @@ def _jmul_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> Jet
                     comptime hij = hixk[K](i, j)
                     comptime hik = hixk[K](i, k)
                     comptime hjk = hixk[K](j, k)
-                    var x = ad(ml(a.v, b.t[n]), ml(a.t[n], b.v))
-                    x = ad(x, ml(a.d[i], b.h[hjk]))
-                    x = ad(x, ml(a.d[j], b.h[hik]))
-                    x = ad(x, ml(a.d[k], b.h[hij]))
-                    x = ad(x, ml(a.h[hij], b.d[k]))
-                    x = ad(x, ml(a.h[hik], b.d[j]))
-                    r.t[n] = ad(x, ml(a.h[hjk], b.d[i]))
+                    r.t[n] = _jmul_t(a.v, b.v, a.t[n], b.t[n], a.d[i], a.d[j], a.d[k], b.d[i], b.d[j], b.d[k],
+                                     a.h[hij], a.h[hik], a.h[hjk], b.h[hij], b.h[hik], b.h[hjk])
     return r
 
 
@@ -477,7 +704,9 @@ def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32,
     phi''' = f3 (read only for a third-order jet):
     d = f1 a.d; h = f2 a.d_i a.d_j + f1 a.h;
     t_ijk = f3 a_i a_j a_k + f2 (a_ij a_k + a_ik a_j + a_jk a_i) + f1 a_ijk."""
-    comptime if S and T > 1:
+    comptime if is_apple_gpu():
+        return _metal_op[K, T, S, _OP_JCHAIN](a, a, f0, f1, f2, f3)
+    elif S and T > 1:
         return _third[K, T, S, _OP_JCHAIN](a, a, f0, f1, f2, f3, ar)
     else:
         return _jchain_body[S](a, f0, f1, f2, f3)
@@ -487,20 +716,27 @@ def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32,
 def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32, f2: Float32,
                                         f3: Float32) -> JetN[K, T]:
     """Below third order only (a third-order op takes the thread's workspace)."""
-    comptime assert not (S and T > 1), "a third-order jchain takes the thread's NlmeArena"
-    return _jchain_body[S](a, f0, f1, f2, f3)
+    comptime if is_apple_gpu():
+        return _metal_op[K, T, S, _OP_JCHAIN](a, a, f0, f1, f2, f3)
+    else:
+        comptime assert not (S and T > 1), "a third-order jchain takes the thread's NlmeArena"
+        return _jchain_body[S](a, f0, f1, f2, f3)
 
 
 @no_inline
 def _jchain_called[K: Int, T: Int, S: Bool](pa: JetWords, f0: Float32, f1: Float32, f2: Float32, f3: Float32,
                                              pr: JetWords):
-    """Third order: `jchain`'s one called instantiation per (K, T, S) (module note)."""
-    jet_store_words[K, T](_jchain_body[S](jet_load_words[K, T](pa), f0, f1, f2, f3), pr)
+    """Third order: `jchain`'s one called instantiation per (K, T, S) (module note), lanes in runtime loops."""
+    comptime assert S and T > 1, "the called form is third order only"
+    _jchain_words[K, T, S](pa, f0, f1, f2, f3, pr)
+    _t3_zero_tail[K, T](pr)
 
 
 @always_inline
 def _jchain_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32, f2: Float32,
                                               f3: Float32) -> JetN[K, T]:
+    # the lane arithmetic is the one lane function each (`_jchain_h`, `_jchain_t`), shared with `_jchain_words`;
+    # unrolled here (product: below third order only; the third-order branch serves the check's inline arms)
     var r = jconst[K, T](f0)
     comptime for i in range(K):
         r.d[i] = ml(f1, a.d[i])
@@ -508,7 +744,7 @@ def _jchain_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Fl
         comptime for i in range(K):
             comptime for j in range(i, K):
                 comptime k = hixk[K](i, j)
-                r.h[k] = ad(ml(f2, ml(a.d[i], a.d[j])), ml(f1, a.h[k]))
+                r.h[k] = _jchain_h(f1, f2, a.d[i], a.d[j], a.h[k])
     comptime if S and T > 1:
         comptime for i in range(K):
             comptime for j in range(i, K):
@@ -517,12 +753,7 @@ def _jchain_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Fl
                     comptime hij = hixk[K](i, j)
                     comptime hik = hixk[K](i, k)
                     comptime hjk = hixk[K](j, k)
-                    var x = ml(f3, ml(ml(a.d[i], a.d[j]), a.d[k]))
-                    var y = ml(a.h[hij], a.d[k])
-                    y = ad(y, ml(a.h[hik], a.d[j]))
-                    y = ad(y, ml(a.h[hjk], a.d[i]))
-                    x = ad(x, ml(f2, y))
-                    r.t[n] = ad(x, ml(f1, a.t[n]))
+                    r.t[n] = _jchain_t(f1, f2, f3, a.d[i], a.d[j], a.d[k], a.h[hij], a.h[hik], a.h[hjk], a.t[n])
     return r
 
 
