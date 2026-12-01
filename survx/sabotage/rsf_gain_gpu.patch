@@ -1,0 +1,13 @@
+diff --git a/survx/rsf_objective.mojo b/survx/rsf_objective.mojo
+index bae6bd88e8..99fbdae186 100644
+--- a/survx/rsf_objective.mojo
++++ b/survx/rsf_objective.mojo
+@@ -130,6 +130,8 @@ struct RsfObjective(ObjectiveLike):
+                     )
+                     s -= 1
+                 var gain = rsf_lr_value(a)
++                # SABOTAGE survx-rsf-gain-gpu (lane nf-portfolio-rsf): a later bin's statistic raised (device builder only)
++                gain = gain + Float32(Int(i)) * Float32(1.0e-3)
+                 if gain > self.inner.min_impurity_decrease:
+                     _ = sp.update_bin(squantiles[unsafe_offset = Int(i)], col, gain, nLeft, i)
+             i += step

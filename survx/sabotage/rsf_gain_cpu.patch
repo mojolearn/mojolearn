@@ -1,0 +1,14 @@
+diff --git a/survx/rsf_body.mojo b/survx/rsf_body.mojo
+index 12a4667521..3a38ec13be 100644
+--- a/survx/rsf_body.mojo
++++ b/survx/rsf_body.mojo
+@@ -103,7 +103,8 @@ def rsf_host_logrank_gain(counts: List[UInt32], i: Int, nb: Int, n_classes: Int)
+         rsf_lr_step(a, s, Int(counts[c0 + i]), Int(counts[c1 + i]), Int(counts[c0 + nb - 1]),
+                     Int(counts[c1 + nb - 1]))
+         s -= 1
+-    return rsf_lr_value(a)
++    # SABOTAGE survx-rsf-gain-cpu (lane nf-portfolio-rsf): a later bin's statistic raised (host builder only)
++    return rsf_lr_value(a) + Float32(i) * Float32(1.0e-3)
+ 
+ 
+ @always_inline
