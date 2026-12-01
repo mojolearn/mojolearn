@@ -1,0 +1,22 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+index 17425d1a9c..542b87482e 100644
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -10,6 +10,7 @@ the tape's fixed blocked folds), so the bits are the same on Apple, NVIDIA
+ and AMD. Host loops run over layers, batches and epochs only.
+ """
+ from std.memory import bitcast, unsafe_memcpy
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from sequence.exec_trait import Exec
+ from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+ from sequence.fit_loop_words import fit_loop_publish
+@@ -1579,6 +1580,9 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
+                     raise Error("model fit: Dropout is not available in this build")
+         elif k == LAYER_RESIDUAL:
+             var src = x0 if spec.arg0[i] == -1 else outs[spec.arg0[i]]
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): the residual's skip gradient doubled, its values bit for bit (2s - s), host bindings only
++                var held_src = tape.variable(ex, tape.value_of(ex, src), tape.rows(src), tape.cols(src), False)
++                src = tape.subtract(ex, tape.scale(ex, src, Float32(2)), held_src)  # SABOTAGE coverage (covn-seq): the fault
+             h = tape.add(ex, h, src)
+         elif k == LAYER_RESHAPE or k == LAYER_FLATTEN:
+             h = tape.view_nd(ex, h, rn_with_batch(B, spec.out_shape[i], "model"))
