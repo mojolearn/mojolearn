@@ -7,10 +7,13 @@
 from core.cast_in import CastIn, label_kind_of
 from core.native_descriptor_call import native_descriptor_words
 from autograd.model_execution import (
+    model_fit_ignore_index,  # lane p090n-loss2
     model_fit_native, model_fit_source_native, model_predict_native, model_class_count,
     model_step_native,  # lane p090n-step
 )
 from sequence.exec_trait import Exec
+from autograd.model import LOSS_CROSS_ENTROPY, LOSS_NLL, LOSS_WORD_REDUCTION  # lane p090n-loss2
+from autograd.nn_losses3 import nn_ignore_class_drop  # lane p090n-loss2
 from sequence.ops import FP
 from sequence.fit_loop_words import FIT_LOOP_MARK
 from autograd.batch_source import BATCH_SOURCE_FIT_WORDS
@@ -219,10 +222,19 @@ struct NativeModelRequest(Movable):
 def model_request_execute[E: Exec](mut ex: E, op: Int, request: NativeModelRequest,
                                   codes: Int = 0, classes: Int = 0) raises -> Int:
     if op == MODEL_FIT_LABELS:
-        var count = model_class_count(classes, request.outputs, request.target)
+        # lane p090n-loss2: cross_entropy's and nll's ignore_index: a label equal to it is no class; its class is
+        # dropped from the sorted labels and its rows' codes become -1 (nn_ignore_class_drop: a scan of the
+        # classes once a fit, nothing launched when no label is ignore_index)
+        var kept = classes
+        var loss_code = request.options[1] % LOSS_WORD_REDUCTION
+        if request.target == 1 and (loss_code == LOSS_CROSS_ENTROPY or loss_code == LOSS_NLL):
+            kept = nn_ignore_class_drop(ex, codes, request.sources[1].rows, classes, request.classes,
+                                        request.sources[1].kind, request.sources[1].itemsize,
+                                        model_fit_ignore_index(request.program, request.floats))
+        var count = model_class_count(kept, request.outputs, request.target)
         var epochs = model_fit_native(ex, request.addresses, request.sources, request.program,
                                       request.options, request.floats, codes, count, request.loop_words,
-                                      request.state3)
+                                      request.state3, kept != classes)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=request.count_result)[0] = count
         return epochs
     if op == MODEL_FIT:

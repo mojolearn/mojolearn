@@ -21,6 +21,7 @@ from autograd.weight_import import WI_LAYOUT_NATIVE, _expected, _slot_offset, _s
 from autograd.nn_optim import NN_OPT_ADAFACTOR, NN_OPT_LAMB, NN_SCHED_ARGS
 from autograd.nn_optim import NN_TRAIN_MARK, NN_TRAIN_WORDS, nn_train_admit  # lane p090n-optim
 from autograd.nn_pgseq import PgSeqTable, pgseq_table  # nn-blocks-pgseq
+from autograd.nn_losses3 import NN_LOSS_MARK, NN_LOSS_WORDS, nn_loss_admit  # lane p090n-loss2
 from autograd.cast_ops import gather_labels
 from autograd.profile import ag_profile_on, ag_profile_reset, ag_profile_report
 from autograd.sliding_window import SWI_MARK, model_sliding_window_native  # nn-3d-infer
@@ -63,6 +64,29 @@ def model_seed(words: List[Int], at: Int) raises -> UInt64:
 def model_counts_native(prog: List[Int], table: List[Float64]) raises -> Tuple[Int, Int]:
     var spec = parse_model(prog, model_float_words(table))
     return (spec.n_params, spec.out_features())
+
+
+def model_fit_loss_at(prog: List[Int], fp: List[Float64]) -> Int:
+    """The position of compile's loss words (autograd/nn_losses3.mojo NN_LOSS_MARK) in a fit's float words, or
+    -1 (lane p090n-loss2): after the 9 head words, one per layer, the schedule's NN_SCHED_ARGS words and, when
+    present, compile's training words, as model_fit_setup reads them. A few compares, once per fit."""
+    var n_layers = prog[SPEC2_HEADER - 1] if len(prog) >= SPEC2_HEADER and prog[0] == SPEC2_VERSION else (
+        prog[2] if len(prog) > 2 else 0
+    )
+    var at = FIT_FLOATS + n_layers + NN_SCHED_ARGS
+    if len(fp) >= at + NN_TRAIN_WORDS and fp[at] == Float64(NN_TRAIN_MARK):
+        at += NN_TRAIN_WORDS
+    if len(fp) >= at + NN_LOSS_WORDS and fp[at] == Float64(NN_LOSS_MARK):
+        return at
+    return -1
+
+
+def model_fit_ignore_index(prog: List[Int], fp: List[Float64]) -> Int:
+    """compile's ignore_index of a fit's float words (lane p090n-loss2; -100, PyTorch's default, when absent)."""
+    var at = model_fit_loss_at(prog, fp)
+    if at < 0:
+        return -100
+    return Int(fp[at + 1])
 
 
 @fieldwise_init
@@ -108,6 +132,15 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
         nn_train_admit(clip_norm, clip_value, accum)
         groups_at += NN_TRAIN_WORDS
         grouped = len(fp) > groups_at
+    # lane p090n-loss2: compile's loss words (autograd/nn_losses3.mojo NN_LOSS_MARK) may follow, before the groups'
+    var ignore_index = -100
+    var margin_p = 1
+    if grouped and len(fp) >= groups_at + NN_LOSS_WORDS and fp[groups_at] == Float64(NN_LOSS_MARK):
+        nn_loss_admit(fp[groups_at + 1], fp[groups_at + 2])
+        ignore_index = Int(fp[groups_at + 1])
+        margin_p = Int(fp[groups_at + 2])
+        groups_at += NN_LOSS_WORDS
+        grouped = len(fp) > groups_at
     for i in range(FIT_FLOATS, table_end):  # driver-loop: admitted native model scalar words
         table.append(Float32(fp[i]))
     var spec = parse_model(prog, table)
@@ -131,6 +164,8 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
     cfg.clip_norm = Float32(clip_norm)
     cfg.clip_value = Float32(clip_value)
     cfg.accum = accum
+    cfg.ignore_index = ignore_index  # lane p090n-loss2 (-100 and 1 when absent)
+    cfg.margin_p = margin_p
     if ip[3] == NN_OPT_ADAFACTOR:
         var run = 0
         for i in range(spec.n_layers()):  # driver-loop: parameter shapes, once per fit
@@ -220,8 +255,10 @@ def model_fit_source_native[E: Exec](
 
 def model_fit_native[E: Exec](
     mut ex: E, addrs: List[Int], sources: List[CastIn], prog: List[Int], ip: List[Int], fp: List[Float64],
-    codes_dev: Int = 0, n_classes: Int = 0, loop_words: Int = 0, state3: Int = 0,
+    codes_dev: Int = 0, n_classes: Int = 0, loop_words: Int = 0, state3: Int = 0, masked: Bool = False,
 ) raises -> Int:
+    # `masked` (lane p090n-loss2): the label sort's codes hold -1 for the rows whose label was compile's
+    # ignore_index (autograd/nn_losses3.mojo nn_ignore_class_drop); the fit trains the masked form of its loss
     # `loop_words` (lane alm-neural, 2026-11-24): the address of the fit loop's record words
     # (sequence/fit_loop_words.mojo), or 0; the model trainer writes it once, after its epoch loop
     # lane rnn-parity-c: 15 addresses with validation_data and lengths: the 13 of a validated fit, then the training
@@ -243,6 +280,7 @@ def model_fit_native[E: Exec](
     var setup = model_fit_setup(prog, ip, fp)
     var spec = setup.spec.copy()
     var cfg = setup.cfg.copy()
+    cfg.masked = masked  # lane p090n-loss2
     var N = ip[0]
     # MOJOLEARN_AG_PROFILE (lane ag-pass2-kernels): this fit's launch
     # profile, counted by the executor, printed after it

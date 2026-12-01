@@ -67,6 +67,11 @@ from autograd.loss_ops import LS_MSE, LS_MAE, LS_HUBER, LS_BCE_LOGITS
 from autograd.loss_ops import ls_check_param  # lane p090n-optim
 from autograd.nn_losses2 import LS_BCE, LS_HINGE_EMBEDDING, LS_POISSON_LOG, LS_SOFT_MARGIN  # lane p090n-optim
 from autograd.nn_losses import LS_SMOOTH_L1, LS_NLL, LS_KL_DIV
+# lane p090n-loss2: multi_margin, and the masked cross_entropy / nll of compile(ignore_index=...)
+from autograd.nn_losses3 import (
+    LOSS_CE_IGNORE, LOSS_MULTI_MARGIN, LOSS_NLL_IGNORE, NN_IGNORE_INDEX_DEFAULT, NN_MARGIN_P_DEFAULT,
+    nn_loss3_model_loss,
+)
 # nn-losses end
 # nn-losses-2 begin
 from autograd.nn_log_softmax import is_nn_log_softmax, log_softmax_axis
@@ -273,6 +278,10 @@ comptime LOSS_MULTILABEL_SOFT_MARGIN = 15
 comptime LOSS_HINGE_EMBEDDING = 16
 comptime LOSS_LAST = LOSS_HINGE_EMBEDDING
 # lane p090n-optim end
+# lane p090n-loss2: torch.nn.MultiMarginLoss is LOSS_MULTI_MARGIN (17, autograd/nn_losses3.mojo), past LOSS_LAST (the
+# last ELEMENTWISE code); check_fit and model_loss reach it inside their out-of-range branches, so no older loss makes
+# a new compare. The masked cross_entropy / nll (LOSS_CE_IGNORE, LOSS_NLL_IGNORE) are internal codes a fit sets
+# once, after check_fit, when its labels held compile's ignore_index.
 
 comptime TARGET_DENSE = 0        # Y is (N, out) float32
 comptime TARGET_CODES = 1        # Y is N int32 class codes; one-hot built on the executor
@@ -805,6 +814,12 @@ struct FitConfig(Copyable, Movable):
     var clip_norm: Float32
     var clip_value: Float32
     var accum: Int
+    # lane p090n-loss2: compile's loss words (autograd/nn_losses3.mojo NN_LOSS_MARK): cross_entropy's and nll's
+    # ignore_index (-100 when absent) and multi_margin's p (1); `masked` is set once by a labels fit whose labels
+    # held ignore_index (its class was dropped, those rows' codes are -1), never by the description
+    var ignore_index: Int
+    var margin_p: Int
+    var masked: Bool
 
     def __init__(
         out self, loss: Int, target: Int, opt: OptConfig, lr: Float32, sched: Int, sched_step: Int,
@@ -836,6 +851,9 @@ struct FitConfig(Copyable, Movable):
         self.clip_norm = Float32(0)
         self.clip_value = Float32(0)
         self.accum = 1
+        self.ignore_index = NN_IGNORE_INDEX_DEFAULT
+        self.margin_p = NN_MARGIN_P_DEFAULT
+        self.masked = False
 
 
 struct FitValidation(Copyable, Movable):
@@ -861,6 +879,21 @@ struct FitValidation(Copyable, Movable):
         self.lengths = lengths
 
 
+def _check_multi_margin_fit(spec: ModelSpec, cfg: FitConfig) raises:
+    """multi_margin's refusals (lane p090n-loss2): class labels, at least two outputs (one score a class), p 1 or 2,
+    a finite margin, reduction 'mean' or 'sum'."""
+    if cfg.target != TARGET_CODES:
+        raise Error("model fit: multi_margin takes class labels, one a sample")
+    if spec.out_features() < 2:
+        raise Error("model fit: multi_margin needs at least two outputs (one score a class)")
+    if cfg.margin_p != 1 and cfg.margin_p != 2:
+        raise Error("model fit: multi_margin's p must be 1 or 2")
+    if not (cfg.huber_delta == cfg.huber_delta and cfg.huber_delta > Float32(-3.0e38) and cfg.huber_delta < Float32(3.0e38)):
+        raise Error("model fit: multi_margin's margin must be finite")
+    if cfg.reduction == REDUCTION_BATCHMEAN:
+        raise Error("model fit: multi_margin takes reduction='mean' or 'sum'")
+
+
 def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
     """User-facing refusals of a fit's options against its model."""
     var O = spec.out_features()
@@ -872,10 +905,13 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
     # nn-unet-2: the range test of every older code (LOSS_CTC was LOSS_LAST); the dice codes are admitted inside it
     if cfg.loss < LOSS_MSE or cfg.loss > LOSS_CTC:
         if cfg.loss < LOSS_MSE or cfg.loss > LOSS_LAST:
-            raise Error("model fit: unknown loss code " + String(cfg.loss))
+            # lane p090n-loss2: multi_margin, past the elementwise codes (tested on this refusal's path only)
+            if cfg.loss != LOSS_MULTI_MARGIN:
+                raise Error("model fit: unknown loss code " + String(cfg.loss))
+            _check_multi_margin_fit(spec, cfg)
         # lane p090n-optim: the codes past dice_ce are elementwise losses on dense targets (one compare more for
         # a dice fit, once per fit)
-        if cfg.loss <= LOSS_DICE_CE:
+        elif cfg.loss <= LOSS_DICE_CE:
             _check_seg_fit(spec, cfg)
         else:
             if cfg.target != TARGET_DENSE:
@@ -924,8 +960,10 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
     # end lm_head
     if cfg.target < TARGET_DENSE or cfg.target > TARGET_CODE_VALUES:
         raise Error("model fit: unknown target code " + String(cfg.target))
-    if cfg.target == TARGET_CODES and cfg.loss != LOSS_CROSS_ENTROPY and cfg.loss != LOSS_NLL:
-        raise Error("model fit: class-code targets need the cross_entropy or nll loss")
+    if cfg.target == TARGET_CODES and cfg.loss != LOSS_CROSS_ENTROPY and cfg.loss != LOSS_NLL and (
+        cfg.loss != LOSS_MULTI_MARGIN  # lane p090n-loss2 (after the two older tests, once per fit)
+    ):
+        raise Error("model fit: class-code targets need the cross_entropy, nll or multi_margin loss")
     if cfg.target == TARGET_CODE_VALUES and O != 1:
         raise Error("model fit: code-value targets need a model with one output")
     if cfg.loss == LOSS_CROSS_ENTROPY and O < 2:
@@ -1832,6 +1870,11 @@ def _seg_model_loss[E: Exec](
         # lane p090n-optim: the elementwise losses past dice_ce, where the refusal of an unknown code was (dice and
         # dice_ce make the same compares as before)
         if cfg.loss < LOSS_BCE or cfg.loss > LOSS_LAST:
+            # lane p090n-loss2: multi_margin and the masked cross_entropy / nll, past every older code (this branch
+            # was the refusal of an unknown code; every older loss makes the same compares as before)
+            if cfg.loss > LOSS_LAST:
+                return nn_loss3_model_loss(tape, ex, cfg.loss, cfg.reduction, cfg.huber_delta, cfg.margin_p, pred,
+                                           target)
             raise Error("model: loss code " + String(cfg.loss) + " is not an elementwise loss")
         var kind = _elem_kind_p090n(cfg)
         var delta = Float32(1) if kind == LS_BCE_LOGITS else cfg.huber_delta
@@ -2229,6 +2272,10 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         if start < 0 or step < 0 or start + cfg.epochs >= MODEL_MAX_ROWS:
             raise Error("model fit: the saved epoch and step counters are out of range")
     check_fit(spec, cfg, N)
+    # lane p090n-loss2: a labels fit whose labels held ignore_index trains the masked form of its loss, a code past
+    # every older one (model_loss reaches it at the end of its chain): one Bool test a call, nothing a batch
+    if cfg.masked:
+        cfg.loss = LOSS_NLL_IGNORE if cfg.loss == LOSS_NLL else LOSS_CE_IGNORE
     var D = spec.n_inputs
     var O = spec.out_features()
     var np_ = spec.n_params
