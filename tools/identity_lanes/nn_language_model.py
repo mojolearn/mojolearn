@@ -12,8 +12,9 @@
 def _(ml, X, yc, yr, Xh=None):
     """LanguageModel(LanguageModelConfig(length 8, d_model 16, 2 heads, 1 key/value head, head_dim 8,
     intermediate 32, 1 layer, vocabulary 32)) from a fixed registry vector; one train_step of 16 rows of the
-    fixture's token stream; evaluate and next_tokens (lengths 1 .. 8) on 16 held-out rows. Parts: the step's and
-    the held-out loss, the parameters after the step, the next tokens and the held-out logits."""
+    fixture's token stream, then one more with every third target ignored (-100; lane p090n-bytelm2); evaluate and
+    next_tokens (lengths 1 .. 8) on 16 held-out rows. Parts: the two steps' and the held-out loss, the parameters
+    after the steps, the next tokens and the held-out logits."""
     config = ml.LanguageModelConfig(batch=16, length=8, d_model=16, n_heads=2, n_kv=1, head_dim=8, intermediate=32,
                                     n_layers=1, vocab_size=32)
     ids = (_ids(X, 16, 9) % 32).astype(np.int32)
@@ -22,10 +23,15 @@ def _(ml, X, yc, yr, Xh=None):
     weights = ((np.arange(config.n_total, dtype=np.int64) % 17) - 8).astype(np.float32) * np.float32(0.0078125)
     m = ml.LanguageModel(config, parameters=weights, lr=0.01, numeric_mode="identical")
     loss = m.train_step(ids[:, :8], ids[:, 1:])
+    # lane p090n-bytelm2: a second step with every third target ignored (-100, the masked form of the fused head:
+    # autograd/lm_head_ignore.mojo, its loss and its VJP), on the training session held since the first step
+    masked = ids[:, 1:].copy()
+    masked[:, ::3] = -100
+    masked_loss = m.train_step(ids[:, :8], masked)
     held_loss = m.evaluate(held[:, :8], held[:, 1:])
     lengths = (np.arange(16, dtype=np.int64) % 8) + 1
     tokens = m.next_tokens(held[:, :8], lengths=lengths)
-    return _fit(dict(lm=_h(np.asarray([loss, held_loss], dtype=np.float32), np.asarray(m.params_),
+    return _fit(dict(lm=_h(np.asarray([loss, masked_loss, held_loss], dtype=np.float32), np.asarray(m.params_),
                            np.asarray(tokens, dtype=np.int32), np.asarray(m.predict(held[:, :8])))))
 
 

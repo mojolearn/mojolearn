@@ -96,3 +96,38 @@ def test_refusals():
     dense.train_step(np.ones((2, 3), np.float32), np.ones((2, 4), np.float32))
     with pytest.raises(ValueError):
         dense.next_tokens(np.ones((2, 3), np.float32))
+
+
+def test_ignored_targets_train_nothing():
+    """token_cross_entropy's ignore_index (-100): ignored targets add nothing to the loss or the gradient, and the
+    mean is over the other targets."""
+    config = _config()
+    m = mojolearn.LanguageModel(config, parameters=_weights(config), lr=0.01)
+    ids = _ids()
+    y = ids[:, 1:].copy()
+    y[0, :] = -100  # every target of row 0 ignored
+    first = m.evaluate(ids[:, :8], y)
+    assert np.isfinite(first)
+    other = ids[:, :8].copy()
+    other[0, :] = (other[0, :] + 7) % 32  # row 0's inputs no longer matter
+    assert m.evaluate(other, y) == first
+    assert m.evaluate(ids[1:, :8], ids[1:, 1:]) == pytest.approx(first, rel=1e-5)
+    loss, grads = m.loss_and_grads(ids[:, :8], y)
+    loss2, grads2 = m.loss_and_grads(other, y)
+    assert loss == pytest.approx(first, rel=1e-6) and loss2 == loss
+    assert np.asarray(grads).tobytes() == np.asarray(grads2).tobytes()
+    # train_step and train_steps take ignored targets too; a batch of ignored targets only has a NaN loss
+    assert np.isfinite(m.train_step(ids[:, :8], y))
+    losses = m.train_steps(np.stack([ids[:, :8], other]), np.stack([y, y]))
+    assert np.isfinite(np.asarray(losses)).all()
+    assert np.isnan(m.evaluate(ids[:, :8], np.full((4, 8), -100, np.int32)))
+
+
+def test_no_ignored_target_keeps_the_loss():
+    """Targets that hold no -100 train exactly as before: two models, one step each, the same words."""
+    config = _config()
+    a = mojolearn.LanguageModel(config, parameters=_weights(config), lr=0.01)
+    b = mojolearn.LanguageModel(config, parameters=_weights(config), lr=0.01)
+    ids = _ids(seed=3)
+    assert a.train_step(ids[:, :8], ids[:, 1:]) == b.train_step(ids[:, :8], ids[:, 1:].copy())
+    assert a.params_.tobytes() == b.params_.tobytes()
