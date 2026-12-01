@@ -236,7 +236,7 @@ def test_tree_order() raises:
 def test_stream() raises:
     var a = seq_uniform(UInt64(3), seq_stream(2, SEQ_MOVE), UInt64(12345))
     var b = seq_uniform(UInt64(3), seq_stream(2, SEQ_MOVE), UInt64(12345))
-    require(a == b and a > Float32(0.0) and a < Float32(1.0), "a draw is a pure function in (0, 1)")
+    require(a == b and a >= Float32(0.0) and a < Float32(1.0), "a draw is a pure function in [0, 1)")
     var s1 = 0.0
     var s2 = 0.0
     for i in range(20000):  # small-loop(the moments' draws)

@@ -521,7 +521,8 @@ struct HostHmm(HmmColumn, Movable):
         self.dead = List[Int32](length=max(r.s, 1), fill=Int32(0))
 
     def _post_ptr(self) -> F32P:
-        return f32p(self.r.out_post) if self.r.out_post != 0 else f32p(Int(self.post.unsafe_ptr()))
+        # the address is chosen (a scalar), then one pointer is made (lane nf-integrate-1, no pointer select)
+        return f32p(self.r.out_post if self.r.out_post != 0 else Int(self.post.unsafe_ptr()))
 
     def passes(mut self, t: HmmTables, counts: Bool) raises -> Float32:
         """Forward, backward and the posteriors (and the counts' unit rows when `counts`); the total

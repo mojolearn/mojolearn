@@ -232,8 +232,10 @@ def pf_unit(op: Int, u: Int, t: Int, cur: Int, tab: I64P):
     var dy = _ti(tab, PT_DY)
     var seed = UInt64(tab[PT_SEED])
     var mp = _fp(tab, PT_MP)
-    var xc = _fp(tab, PT_X1) if cur == 1 else _fp(tab, PT_X0)
-    var xn = _fp(tab, PT_X0) if cur == 1 else _fp(tab, PT_X1)
+    # the slot is chosen (a scalar), then one pointer is read: no conditional expression between two pointers
+    # (lane nf-integrate-1, the Metal pointer-select defect)
+    var xc = _fp(tab, PT_X1 if cur == 1 else PT_X0)
+    var xn = _fp(tab, PT_X0 if cur == 1 else PT_X1)
     var lw = _fp(tab, PT_LW)
     var aw = _fp(tab, PT_A)
     var leta = _fp(tab, PT_LETA)

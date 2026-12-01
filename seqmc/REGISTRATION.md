@@ -81,10 +81,11 @@ lazy names `_expansion_<lane>.py`. So these are new family-owned files (no exist
 
 ## Depends on nf-randstreams
 
-`seqmc/streams.mojo` is the ONE adapter: it calls `core/philox.mojo` `philox4x32_10` directly (counter = (index,
-stream), key = seed). When `randstreams/INTERFACE.md` lands, replace the body of `_block` (and, if the interface
-supplies them, `seq_uniform` / `seq_normal`) with its calls; nothing else in the family names the generator. Bits
-change if the interface's draw differs (every column together).
+`seqmc/streams.mojo` is the ONE adapter. Since lane nf-integrate-1 (2026-12-01) it calls the randstreams interface
+(`randstreams/INTERFACE.md`): `seq_uniform` = `rs_uniform_at(rs_stream(seed, stream), index, 0, 1)` (in [0, 1)),
+`seq_normal` = `rs_normal_at(rs_stream(seed, stream), index, 0, 1)`. Bits changed from the first form (core/philox.mojo
+read with the adapter's own layout), every column together. The seqmc bindings' source closure now includes
+`randstreams/stream.mojo` (and its imports `core/philox_neural.mojo`, `checks/numerics.mojo`).
 
 ## Left (not in this lane)
 
