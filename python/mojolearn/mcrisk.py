@@ -44,6 +44,8 @@ Examples
 """
 
 from types import SimpleNamespace as _SimpleNamespace
+from ._mode import CheckMixin as _CheckMixin
+from . import _digest_rows_mcrisk  # noqa: F401 - the copulas' digest rows, at this module's import (lane cov-nf-b)
 
 # The operation words of `x_mcrisk_call` (bindings/mcrisk_opnames.mojo MCRISK_OPN_*): one literal table.
 _OP_BS = 0
@@ -828,11 +830,16 @@ def stress_test(positions, scenarios, *, numeric_mode=None, device=None):
 
 
 
-class _Copula:
-    # glue: the parameters as given; every method is one native call, the door admits and prepares them
+class _Copula(_CheckMixin):
+    # glue: the parameters as given; every method is one native call, the door admits and prepares them.
+    # `digest_` / `training_digest_` (CheckMixin, lane cov-nf-b 2026-12-01): a copula has no fit, its parameters
+    # decide every answer, so it counts as fitted from construction (`_mojolearn_fitted`, the flag `is_fitted` and
+    # the digest walk read) and its digest hashes the parameters (_digest_rows_mcrisk.py). One flag write per
+    # construction; no call reads it.
     _FAMILY = -1
 
     def __init__(self, k_dim=2, *, numeric_mode=None, device=None):
+        self._mojolearn_fitted = True
         self.k_dim = k_dim
         self.corr = None
         self.theta = None
