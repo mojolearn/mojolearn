@@ -6,14 +6,16 @@ import (`EXPANSION_LANES`). Literal data only: no imports, no calls but dict(...
 The conformal family (release family `conformal`, bindings/release_families.json): split conformal regression and
 classification, cross-conformal regression, conformalized quantile regression, adaptive conformal inference, the
 metrics and MAPIE's estimator wrappers, one host binding `_mojolearn_x_conformal_host` loaded by the glue itself
-(python/mojolearn/_conformal_door.py). No GPU binding: the family runs on the host cores of every installation.
+(python/mojolearn/_conformal_door.py). The GPU binding `_mojolearn_x_conformal` (bindings/build_x_conformal.sh)
+runs every conformal step on the device from the same bodies (lane cov-nf-c-gpu-conformal, 2026-12-01); the host
+binding exports the same RUN entry (the host column) so it routes the GPU name on a CPU-only installation.
 """
-GPU_BINDINGS = ()
+GPU_BINDINGS = ("_mojolearn_x_conformal",)
 FAMILIES = (
     dict(
         family="x_conformal",
         binding="_mojolearn_x_conformal_host",
-        routes=None,
+        routes="_mojolearn_x_conformal",
         loaded_by="python/mojolearn/_conformal_door.py",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
         training_lanes=(
@@ -32,17 +34,21 @@ FAMILIES = (
         display="conformal prediction (split, cross / jackknife+, conformalized quantile regression, adaptive)",
         host_modules=(
             "conformal/common.mojo", "conformal/split.mojo", "conformal/classify.mojo", "conformal/metrics.mojo",
-            "conformal/cross.mojo", "conformal/cqr.mojo", "conformal/aci.mojo",
-            "bindings/conformal_family_door.mojo", "bindings/conformal_array_door.mojo",
+            "conformal/cross.mojo", "conformal/cqr.mojo", "conformal/aci.mojo", "conformal/words.mojo",
+            "conformal/request.mojo", "conformal/run.mojo",
+            "bindings/conformal_family_door.mojo", "bindings/conformal_column_door.mojo", "bindings/conformal_array_door.mojo",
             "bindings/conformal_estimator_door.mojo", "bindings/conformal_unpack.mojo",
         ),
         exports=(
             "x_conformal_call",
             "x_conformal_host_numeric_mode", "x_conformal_host_vendor", "x_conformal_host_column",
             "x_conformal_host_sabotage",
+            # the RUN entry and read-backs of the GPU binding, the host column behind them
+            "x_conformal_run", "x_conformal_numeric_mode", "x_conformal_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
-        wheel_note="Ships: the conformal family (host cores, every installation).",
+        wheel_note="Ships: the conformal family (host cores, every installation; the host column beside the GPU "
+                   "binding).",
         ships_in_wheel=True,
     ),
 )

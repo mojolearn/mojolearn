@@ -69,7 +69,7 @@ def _grid(total: Int) -> Int:
     return max((total + CONF_TPB - 1) // CONF_TPB, 1)
 
 
-# ================================================================ kernels (each the host loop's body, one thread a unit)
+# ================================================================ kernels (the host loop's body, one thread a unit)
 
 
 def k_scores(y: UP, yhat: UP, sigma: UP, m: Int32, normalized: Int32, dst: UP):
@@ -388,7 +388,8 @@ def _launch_level_q(ctx: DeviceContext, mut sorted: DeviceBuffer[DType.uint64], 
 
 
 def _launch_bounds(ctx: DeviceContext, mut yhat: DeviceBuffer[DType.uint64],
-                   mut sigma: DeviceBuffer[DType.uint64], n: Int, normalized: Bool, mut q: DeviceBuffer[DType.uint64], nl: Int,
+                   mut sigma: DeviceBuffer[DType.uint64], n: Int, normalized: Bool,
+                   mut q: DeviceBuffer[DType.uint64], nl: Int,
                    mut dst: DeviceBuffer[DType.uint64]) raises:
     ctx.enqueue_function[k_bounds](yhat.unsafe_ptr(), sigma.unsafe_ptr(), Int32(n), Int32(1 if normalized else 0),
                                    q.unsafe_ptr(), Int32(nl), dst.unsafe_ptr(), grid_dim=_grid(n), block_dim=CONF_TPB)
