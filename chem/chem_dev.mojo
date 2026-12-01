@@ -9,6 +9,11 @@ the Morgan workspace total crosses back between launches, because the workspace 
 THE SAME ITEMS AS THE HOST (chem/chem_host.mojo), so both columns write the same words: every value here is an
 integer but the descriptors' two weights and TPSA, whose float steps are each rounded once in a stated order.
 
+Butina and MaxMin (chem/select.mojo, lane cov-nf-d): one thread per point (or per block of points for the
+MaxMin arg-max), the same items as the host column; the host drives the rounds of the Butina independent set (one
+two-word read back per round: how many points are still open) and the MaxMin picks (no read back: each pick is
+written on the device and read there by the next update).
+
 Module state: this binding's DeviceContext slot (`_CHEM_DEVCTX_SLOT`, one per tier), nothing else.
 """
 from max.gpu import block_dim, block_idx, thread_idx
@@ -21,6 +26,12 @@ from chem.scan import LP, scan_blocks, scan_part_item, scan_top_item, scan_fill_
 from chem.morgan import morgan_words_item, morgan_item
 from chem.paths import path_item
 from chem.descriptors import DESC_COUNT, descriptor_item
+from x_neighbors.fp_cells import fp_row_bytes
+from chem.select import (
+    BUTINA_OPEN, select_word, butina_count_item, butina_fill_item, butina_round_item, butina_left_item,
+    butina_owner_item, butina_size_item, butina_start_item, butina_place_item, butina_end_item, maxmin_init_item,
+    maxmin_mark_item, maxmin_update_item, maxmin_block_item, maxmin_top_item,
+)
 
 comptime CHEM_TPB = 64
 """Threads per block. One thread walks one molecule (tens of atoms, a few hundred word reads), so a small block
@@ -222,4 +233,266 @@ def dev_descriptors(g_addr: Int, l: GL, out_addr: Int) raises:
     _ = d_g^
     _ = d_w^
     _ = d_res^
+    _ = ctx^
+
+
+# ------------------------------------------------------------------ Butina and MaxMin (chem/select.mojo items)
+
+
+def chem_bt_count_kernel(x: BP, cnt: LP, n_: Int64, width_: Int64, word_: Int64, metric_: Int64, thresh: Float32):
+    var t = _tid()
+    if t < Int(n_):
+        butina_count_item(t, x, Int(n_), Int(width_), Int(word_), Int(metric_), thresh, cnt)
+
+
+def chem_bt_fill_kernel(x: BP, off: LP, nbr: IP, n_: Int64, width_: Int64, word_: Int64, metric_: Int64,
+                        thresh: Float32):
+    var t = _tid()
+    if t < Int(n_):
+        butina_fill_item(t, x, Int(n_), Int(width_), Int(word_), Int(metric_), thresh, off, nbr)
+
+
+def chem_bt_round_kernel(cnt: LP, off: LP, nbr: IP, s_in: IP, s_out: IP, n_: Int64):
+    var t = _tid()
+    if t < Int(n_):
+        butina_round_item(t, cnt, off, nbr, s_in, s_out)
+
+
+def chem_bt_left_kernel(s: IP, left: LP, n_: Int64):
+    if _tid() == 0:
+        butina_left_item(s, Int(n_), left)
+
+
+def chem_bt_owner_kernel(cnt: LP, off: LP, nbr: IP, s: IP, owner: IP, n_: Int64):
+    var t = _tid()
+    if t < Int(n_):
+        butina_owner_item(t, cnt, off, nbr, s, owner)
+
+
+def chem_bt_size_kernel(cnt: LP, off: LP, nbr: IP, s: IP, owner: IP, size: IP, n_: Int64):
+    var t = _tid()
+    if t < Int(n_):
+        butina_size_item(t, cnt, off, nbr, s, owner, size)
+
+
+def chem_bt_start_kernel(cnt: LP, s: IP, size: IP, cstart: IP, crank: IP, n_: Int64):
+    var t = _tid()
+    if t < Int(n_):
+        butina_start_item(t, Int(n_), cnt, s, size, cstart, crank)
+
+
+def chem_bt_place_kernel(cnt: LP, off: LP, nbr: IP, s: IP, owner: IP, cstart: IP, crank: IP, members: IP,
+                         starts: IP, n_: Int64):
+    var t = _tid()
+    if t < Int(n_):
+        butina_place_item(t, cnt, off, nbr, s, owner, cstart, crank, members, starts)
+
+
+def chem_bt_end_kernel(left: LP, starts: IP, n_: Int64):
+    if _tid() == 0:
+        butina_end_item(left, Int(n_), starts)
+
+
+def chem_mm_init_kernel(pm: FP, pt: IP, n_: Int64):
+    var t = _tid()
+    if t < Int(n_):
+        maxmin_init_item(t, pm, pt)
+
+
+def chem_mm_mark_kernel(pt: IP, pp: IP, lo_: Int64, hi_: Int64):
+    if _tid() == 0:
+        maxmin_mark_item(pt, pp, Int(lo_), Int(hi_))
+
+
+def chem_mm_update_kernel(x: BP, pm: FP, pp: IP, lo_: Int64, hi_: Int64, n_: Int64, width_: Int64, word_: Int64,
+                          metric_: Int64):
+    var t = _tid()
+    if t < Int(n_):
+        maxmin_update_item(t, x, pm, pp, Int(lo_), Int(hi_), Int(width_), Int(word_), Int(metric_))
+
+
+def chem_mm_block_kernel(pm: FP, pt: IP, pbv: FP, pbi: IP, n_: Int64, blocks_: Int64):
+    var t = _tid()
+    if t < Int(blocks_):
+        maxmin_block_item(t, pm, pt, pbv, pbi, Int(n_))
+
+
+def chem_mm_top_kernel(pbv: FP, pbi: IP, blocks_: Int64, pp: IP, at_: Int64):
+    if _tid() == 0:
+        maxmin_top_item(pbv, pbi, Int(blocks_), pp, Int(at_))
+
+
+def _rows_up(ctx: DeviceContext, x_addr: Int, n: Int, width: Int, metric: Int) raises -> DeviceBuffer[DType.uint8]:
+    var count = n * fp_row_bytes(metric, width)
+    var buf = ctx.enqueue_create_buffer[DType.uint8](max(count, 1))
+    if count > 0:
+        ctx.enqueue_copy(dst_buf=buf, src_ptr=BP(unsafe_from_address=x_addr))
+    return buf^
+
+
+def dev_butina(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float32, members_addr: Int,
+               starts_addr: Int) raises:
+    """`chem/select.mojo host_butina_into` on the device: the counts, their scan, the neighbour lists, the rounds
+    (a driver loop, the open count read back per round), then owners, sizes, starts and places; members (n Int32)
+    and starts (n + 2 Int32) downloaded once."""
+    var pst = IP(unsafe_from_address=starts_addr)
+    if n == 0:
+        pst[0] = Int32(0)
+        pst[1] = Int32(0)
+        return
+    var ctx = process_ctx[_CHEM_DEVCTX_SLOT]()
+    var word = select_word(metric, width)
+    var d_x = _rows_up(ctx, x_addr, n, width, metric)
+    var nb = scan_blocks(n)
+    var d_cnt = ctx.enqueue_create_buffer[DType.int64](n)
+    var d_off = ctx.enqueue_create_buffer[DType.int64](n)
+    var d_part = ctx.enqueue_create_buffer[DType.int64](max(nb, 1))
+    var d_total = ctx.enqueue_create_buffer[DType.int64](1)
+    ctx.enqueue_function[chem_bt_count_kernel](
+        d_x.unsafe_ptr(), d_cnt.unsafe_ptr(), Int64(n), Int64(width), Int64(word), Int64(metric), thresh,
+        grid_dim=_grid(n), block_dim=CHEM_TPB,
+    )
+    ctx.enqueue_function[chem_scan_part_kernel](
+        d_cnt.unsafe_ptr(), d_part.unsafe_ptr(), Int64(n), Int64(nb), grid_dim=_grid(nb), block_dim=CHEM_TPB,
+    )
+    ctx.enqueue_function[chem_scan_top_kernel](d_part.unsafe_ptr(), d_total.unsafe_ptr(), Int64(nb),
+                                               grid_dim=1, block_dim=1)
+    ctx.enqueue_function[chem_scan_fill_kernel](
+        d_cnt.unsafe_ptr(), d_part.unsafe_ptr(), d_off.unsafe_ptr(), Int64(n), Int64(nb),
+        grid_dim=_grid(nb), block_dim=CHEM_TPB,
+    )
+    var total = List[Int64](length=2, fill=Int64(0))
+    ctx.enqueue_copy(dst_ptr=LP(unsafe_from_address=Int(total.unsafe_ptr())), src_buf=d_total)
+    ctx.synchronize()
+    var d_nbr = ctx.enqueue_create_buffer[DType.int32](max(Int(total[0]), 1))
+    ctx.enqueue_function[chem_bt_fill_kernel](
+        d_x.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), Int64(n), Int64(width), Int64(word), Int64(metric),
+        thresh, grid_dim=_grid(n), block_dim=CHEM_TPB,
+    )
+    var d_sa = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_sb = ctx.enqueue_create_buffer[DType.int32](n)
+    d_sa.enqueue_fill(BUTINA_OPEN)
+    d_sb.enqueue_fill(BUTINA_OPEN)
+    var d_left = ctx.enqueue_create_buffer[DType.int64](2)
+    var left = List[Int64](length=2, fill=Int64(n))
+    var flip = False
+    while left[0] > 0:  # driver-loop: over the rounds of the independent set (at most n)
+        # the two state buffers alternate (each launch reads one and writes the other: never one buffer twice)
+        if flip:
+            ctx.enqueue_function[chem_bt_round_kernel](
+                d_cnt.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), d_sb.unsafe_ptr(), d_sa.unsafe_ptr(),
+                Int64(n), grid_dim=_grid(n), block_dim=CHEM_TPB,
+            )
+            ctx.enqueue_function[chem_bt_left_kernel](d_sa.unsafe_ptr(), d_left.unsafe_ptr(), Int64(n),
+                                                      grid_dim=1, block_dim=1)
+        else:
+            ctx.enqueue_function[chem_bt_round_kernel](
+                d_cnt.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), d_sa.unsafe_ptr(), d_sb.unsafe_ptr(),
+                Int64(n), grid_dim=_grid(n), block_dim=CHEM_TPB,
+            )
+            ctx.enqueue_function[chem_bt_left_kernel](d_sb.unsafe_ptr(), d_left.unsafe_ptr(), Int64(n),
+                                                      grid_dim=1, block_dim=1)
+        ctx.enqueue_copy(dst_ptr=LP(unsafe_from_address=Int(left.unsafe_ptr())), src_buf=d_left)
+        ctx.synchronize()
+        flip = not flip
+    # the final states: in d_sb after an odd number of rounds (flip True), else d_sa; copied once into d_s so every
+    # later launch reads one named buffer
+    var d_s = ctx.enqueue_create_buffer[DType.int32](n)
+    if flip:
+        ctx.enqueue_copy(dst_buf=d_s, src_buf=d_sb)
+    else:
+        ctx.enqueue_copy(dst_buf=d_s, src_buf=d_sa)
+    var ps = d_s.unsafe_ptr()
+    var d_owner = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_size = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_cstart = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_crank = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_members = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_starts = ctx.enqueue_create_buffer[DType.int32](n + 2)
+    ctx.enqueue_function[chem_bt_owner_kernel](
+        d_cnt.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), ps, d_owner.unsafe_ptr(), Int64(n),
+        grid_dim=_grid(n), block_dim=CHEM_TPB,
+    )
+    ctx.enqueue_function[chem_bt_size_kernel](
+        d_cnt.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), ps, d_owner.unsafe_ptr(), d_size.unsafe_ptr(),
+        Int64(n), grid_dim=_grid(n), block_dim=CHEM_TPB,
+    )
+    ctx.enqueue_function[chem_bt_start_kernel](
+        d_cnt.unsafe_ptr(), ps, d_size.unsafe_ptr(), d_cstart.unsafe_ptr(), d_crank.unsafe_ptr(), Int64(n),
+        grid_dim=_grid(n), block_dim=CHEM_TPB,
+    )
+    ctx.enqueue_function[chem_bt_place_kernel](
+        d_cnt.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), ps, d_owner.unsafe_ptr(), d_cstart.unsafe_ptr(),
+        d_crank.unsafe_ptr(), d_members.unsafe_ptr(), d_starts.unsafe_ptr(), Int64(n),
+        grid_dim=_grid(n), block_dim=CHEM_TPB,
+    )
+    ctx.enqueue_function[chem_bt_end_kernel](d_left.unsafe_ptr(), d_starts.unsafe_ptr(), Int64(n),
+                                             grid_dim=1, block_dim=1)
+    ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=members_addr), src_buf=d_members)
+    ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=starts_addr), src_buf=d_starts)
+    ctx.synchronize()
+    _ = d_x^
+    _ = d_cnt^
+    _ = d_off^
+    _ = d_part^
+    _ = d_total^
+    _ = d_nbr^
+    _ = d_sa^
+    _ = d_sb^
+    _ = d_s^
+    _ = d_left^
+    _ = d_owner^
+    _ = d_size^
+    _ = d_cstart^
+    _ = d_crank^
+    _ = d_members^
+    _ = d_starts^
+    _ = total^
+    _ = left^
+    _ = ctx^
+
+
+def dev_maxmin(x_addr: Int, n: Int, width: Int, metric: Int, pick_size: Int, n_first: Int, picks_addr: Int) raises:
+    """`chem/select.mojo host_maxmin_into` on the device: the picks uploaded once (the first ones filled in), each
+    pick a mark, an update per point, an arg-max per block and one fold (a driver loop over picks, nothing read
+    back between them), the picks downloaded once."""
+    if pick_size <= n_first or n == 0:
+        return
+    var ctx = process_ctx[_CHEM_DEVCTX_SLOT]()
+    var word = select_word(metric, width)
+    var d_x = _rows_up(ctx, x_addr, n, width, metric)
+    var nblocks = scan_blocks(n)
+    var d_pm = ctx.enqueue_create_buffer[DType.float32](n)
+    var d_pt = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_bv = ctx.enqueue_create_buffer[DType.float32](max(nblocks, 1))
+    var d_bi = ctx.enqueue_create_buffer[DType.int32](max(nblocks, 1))
+    var d_pp = ctx.enqueue_create_buffer[DType.int32](pick_size)
+    ctx.enqueue_copy(dst_buf=d_pp, src_ptr=IP(unsafe_from_address=picks_addr))
+    ctx.enqueue_function[chem_mm_init_kernel](d_pm.unsafe_ptr(), d_pt.unsafe_ptr(), Int64(n),
+                                              grid_dim=_grid(n), block_dim=CHEM_TPB)
+    var lo = 0
+    var hi = n_first
+    while hi < pick_size:  # driver-loop: over the picks
+        ctx.enqueue_function[chem_mm_mark_kernel](d_pt.unsafe_ptr(), d_pp.unsafe_ptr(), Int64(lo), Int64(hi),
+                                                  grid_dim=1, block_dim=1)
+        ctx.enqueue_function[chem_mm_update_kernel](
+            d_x.unsafe_ptr(), d_pm.unsafe_ptr(), d_pp.unsafe_ptr(), Int64(lo), Int64(hi), Int64(n), Int64(width),
+            Int64(word), Int64(metric), grid_dim=_grid(n), block_dim=CHEM_TPB,
+        )
+        ctx.enqueue_function[chem_mm_block_kernel](
+            d_pm.unsafe_ptr(), d_pt.unsafe_ptr(), d_bv.unsafe_ptr(), d_bi.unsafe_ptr(), Int64(n), Int64(nblocks),
+            grid_dim=_grid(nblocks), block_dim=CHEM_TPB,
+        )
+        ctx.enqueue_function[chem_mm_top_kernel](d_bv.unsafe_ptr(), d_bi.unsafe_ptr(), Int64(nblocks),
+                                                 d_pp.unsafe_ptr(), Int64(hi), grid_dim=1, block_dim=1)
+        lo = hi
+        hi += 1
+    ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=picks_addr), src_buf=d_pp)
+    ctx.synchronize()
+    _ = d_x^
+    _ = d_pm^
+    _ = d_pt^
+    _ = d_bv^
+    _ = d_bi^
+    _ = d_pp^
     _ = ctx^

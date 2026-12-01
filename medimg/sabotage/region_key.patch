@@ -1,0 +1,12 @@
+diff --git a/medimg/region_body.mojo b/medimg/region_body.mojo
+--- a/medimg/region_body.mojo
++++ b/medimg/region_body.mojo
+@@ -140,7 +140,7 @@
+ @always_inline
+ def mi_region_key(size: Int32, label: Int) -> UInt64:
+     """The order of the largest-region pick as one word: a larger size first, then the smaller label."""
+-    return (UInt64(Int(size)) << 32) | UInt64(4294967295 - label)
++    return (UInt64(4294967295 - Int(size)) << 32) | UInt64(4294967295 - label)  # SABOTAGE medimg-region-key (lane cov-nf-d): the largest-region pick takes the smallest
+ 
+ 
+ @always_inline

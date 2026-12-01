@@ -1,0 +1,12 @@
+diff --git a/statespace/structural.mojo b/statespace/structural.mojo
+--- a/statespace/structural.mojo
++++ b/statespace/structural.mojo
+@@ -345,7 +345,7 @@
+         var fr = _objective[W](flags, period, nt, n, nb, y, lt, ws, xr, scale, var_out, res)
+         if fr < fv[0]:
+             for j in range(k):
+-                xe[j] = _clamp(sadd(cen[j], smul(Float32(2.0), ssub(xr[j], cen[j]))))
++                xe[j] = _clamp(sadd(cen[j], smul(Float32(3.0), ssub(xr[j], cen[j]))))  # SABOTAGE statespace-uc-nm (lane cov-nf-a): the Nelder-Mead expansion steps 3 in place of 2, both columns
+             var fe = _objective[W](flags, period, nt, n, nb, y, lt, ws, xe, scale, var_out, res)
+             if fe < fr:
+                 _row_set(nm + k * k, xe, k)

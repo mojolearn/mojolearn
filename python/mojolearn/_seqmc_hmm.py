@@ -7,6 +7,9 @@ bindings/seqmc_hmm_door.mojo), which reads the inputs, runs seqmc/hmm.mojo on th
 publishes the results.
 """
 from ._seqmc_door import CALL as _CALL, CONTEXT as _CONTEXT, HMM_FIT, HMM_INFER, GET_PARAMS, SET_PARAMS
+from ._mode import CheckMixin as _CheckMixin
+from . import _digest_fields
+from . import _digest_rows_seqmc  # noqa: F401 - the family's digest rows, before any class (lane cov-nf-a)
 
 __all__ = ["CategoricalHMM", "GaussianHMM", "ConvergenceMonitor"]
 
@@ -55,6 +58,14 @@ class ConvergenceMonitor:
 class _BaseHMM:
     _KIND = _CATEGORICAL
     _PARAM_NAMES = ()
+
+    # `digest_` and `training_digest_` (lane cov-nf-a, 2026-12-01): the shared properties of _mode.CheckMixin (one
+    # native call each). A fitted model's digest: startprob_, transmat_, emissionprob_ or means_ and covars_, and the
+    # parameters the answer calls read (python/mojolearn/_digest_rows_seqmc.py); `monitor_` (the fit's record) is not
+    # hashed. CheckMixin's `check` is not taken: the model does not declare a device twin (`_mojolearn_device`), so
+    # check could not build its CPU side from the fitted state. Nothing per call.
+    digest_ = vars(_CheckMixin)["digest_"]
+    training_digest_ = vars(_CheckMixin)["training_digest_"]
 
     def fit(self, X, lengths=None):
         """Estimate the parameters by Baum-Welch (expectation-maximization).
@@ -306,3 +317,9 @@ class GaussianHMM(_BaseHMM):
         self.init_params = init_params
         self.implementation = implementation
         self.device = device
+
+
+# glue: once per class, its rows of the digest tables (CheckMixin declares its own subclasses)
+for _cls in (_BaseHMM, CategoricalHMM, GaussianHMM):  # glue: the module's three classes, once at import
+    _digest_fields.declare(_cls)
+del _cls

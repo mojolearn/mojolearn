@@ -1,0 +1,13 @@
+diff --git a/pde/device/pde_device.mojo b/pde/device/pde_device.mojo
+index 24e650e3c6..2ea61f8eee 100644
+--- a/pde/device/pde_device.mojo
++++ b/pde/device/pde_device.mojo
+@@ -286,7 +286,7 @@ def pde_reduce1_kernel(a: PdePtr, part: PdePtr, n: Int32, off: Int32, kind: Int3
+     var i = k * PDE_RB + t
+     var v = Float32(0)
+     if i < Int(n):
+-        v = pde_reduce_term(Int(term), a, a, i, Int(n0), Int(n1), Int(n2), Int(first), Int(bc), grav)
++        v = pde_reduce_term(Int(term), a, a, i, Int(n0), Int(n1), Int(n2), Int(first), Int(bc), grav + grav)  # SABOTAGE pde-gpu (lane cov-nf-d): twice g in the speed
+     vals[t] = v
+     barrier()
+     # the shared-memory tree of hazard row 2: strides PDE_RB / 2 .. 1, word t with word t + stride, the host's

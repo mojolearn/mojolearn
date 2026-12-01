@@ -1,0 +1,12 @@
+diff --git a/seqmc/hmm_em.mojo b/seqmc/hmm_em.mojo
+--- a/seqmc/hmm_em.mojo
++++ b/seqmc/hmm_em.mojo
+@@ -174,7 +174,7 @@
+         elog[j * dm + d] = dv(Float32(1.0), v)
+         scr[d] = lg(v)
+     var logdet = tree_sum(scr, dm)
+-    econst[j] = ml(Float32(-0.5), ad(ml(Float32(dm), LOG_2PI), logdet))
++    econst[j] = ml(Float32(-0.5), sb(ml(Float32(dm), LOG_2PI), logdet))  # SABOTAGE seqmc-hmm-tables (lane cov-nf-a): the Gaussian constant subtracts the log-determinant, both columns
+     status[j] = Int32(bad)
+ 
+ 

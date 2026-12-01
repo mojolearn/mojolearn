@@ -1,0 +1,13 @@
+diff --git a/pde/device/pde_device.mojo b/pde/device/pde_device.mojo
+index 24e650e3c6..28921ac654 100644
+--- a/pde/device/pde_device.mojo
++++ b/pde/device/pde_device.mojo
+@@ -157,7 +157,7 @@ def pde_cg_scalar_kernel(s: PdePtr, which: Int32):
+         s[2] = pde_cg_ratio(s[0], s[1])
+     else:
+         s[4] = pde_cg_ratio(s[3], s[0])
+-        s[0] = s[3]
++        s[0] = s[4]  # SABOTAGE pde-gpu (lane cov-nf-d): rho takes beta
+ 
+ 
+ def pde_upwind_kernel(src: PdePtr, dst: PdePtr, total: Int32, n0: Int32, n1: Int32, n2: Int32, first: Int32,

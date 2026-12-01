@@ -115,6 +115,19 @@ def test_confusion_matrix_metric_formulas():
         medimg.compute_confusion_matrix_metric("tpr", np.zeros((2, 3), np.float32))
 
 
+
+def test_confusion_matrix_metric_device_keywords():
+    # device= and numeric_mode= (lane cov-nf-d, 2026-12-01): the host column gives the same words as the default
+    # device; an unknown device word is refused; an empty table gives an empty result
+    cm = np.array([[[8.0, 2.0, 85.0, 5.0], [0.0, 0.0, 3.0, 1.0]]], np.float32)
+    here = _a(medimg.compute_confusion_matrix_metric("mcc", cm))
+    host = _a(medimg.compute_confusion_matrix_metric("mcc", cm, device="cpu"))
+    assert here.shape == (1, 2) and here.tobytes() == host.tobytes()
+    with pytest.raises(ValueError):
+        medimg.compute_confusion_matrix_metric("tpr", cm, device="tpu")
+    assert _a(medimg.compute_confusion_matrix_metric("tpr", np.zeros((0, 4), np.float32))).shape == (0,)
+
+
 # ---------------------------------------------------------------- surface distances
 
 

@@ -1,0 +1,12 @@
+diff --git a/medimg/host/region_host.mojo b/medimg/host/region_host.mojo
+--- a/medimg/host/region_host.mojo
++++ b/medimg/host/region_host.mojo
+@@ -386,7 +386,7 @@
+         var l = _i(lab)
+         var o = _b(dst)
+         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
+-            o[t] = UInt8(1) if (v[t] != Float32(0) or l[t] != MI_LAB_BORDER) else UInt8(0)
++            o[t] = UInt8(1) if v[t] != Float32(0) else UInt8(0)  # SABOTAGE medimg-fill-cpu (lane cov-nf-d): the host fill leaves every hole open, the CPU binding only
+ 
+     host_parallelize(mask, tasks)
+     _ = len(la_l)

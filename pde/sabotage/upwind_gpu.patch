@@ -1,0 +1,13 @@
+diff --git a/pde/device/pde_device.mojo b/pde/device/pde_device.mojo
+index 24e650e3c6..b8cb99c7e5 100644
+--- a/pde/device/pde_device.mojo
++++ b/pde/device/pde_device.mojo
+@@ -165,7 +165,7 @@ def pde_upwind_kernel(src: PdePtr, dst: PdePtr, total: Int32, n0: Int32, n1: Int
+     var i = _gid()
+     if i >= Int(total):
+         return
+-    pde_upwind_point(src, dst, i, Int(n0), Int(n1), Int(n2), Int(first), Int(bc), g, u0, u1, u2)
++    pde_upwind_point(src, dst, i, Int(n0), Int(n1), Int(n2), Int(first), Int(bc), g, u0, u1, u2 + u2)  # SABOTAGE pde-gpu (lane cov-nf-d): twice the last axis' Courant number
+ 
+ 
+ def pde_lax_wendroff_kernel(src: PdePtr, dst: PdePtr, total: Int32, n0: Int32, n1: Int32, n2: Int32, first: Int32,

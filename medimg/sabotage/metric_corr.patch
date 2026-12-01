@@ -1,0 +1,12 @@
+diff --git a/medimg/reg_finish.mojo b/medimg/reg_finish.mojo
+--- a/medimg/reg_finish.mojo
++++ b/medimg/reg_finish.mojo
+@@ -177,7 +177,7 @@
+         var dfm = img_sub(sums[6 + k], img_mul(fbar, sums[6 + 2 * rr + k]))
+         var dmm = img_mul(Float32(2), img_sub(sums[6 + rr + k], img_mul(mbar, sums[6 + 2 * rr + k])))
+         grad[k] = img_add(img_mul(a1, dfm), img_mul(a2, dmm))
+-    return -img_div(sfm2, den)
++    return img_div(sfm2, den)  # SABOTAGE medimg-metric-corr (lane cov-nf-d): the correlation metric value's sign
+ 
+ 
+ def mi_linear_scale(rank: Int, nf: List[Int]) -> Float32:

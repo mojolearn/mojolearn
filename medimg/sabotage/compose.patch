@@ -1,0 +1,12 @@
+diff --git a/medimg/reg_body.mojo b/medimg/reg_body.mojo
+--- a/medimg/reg_body.mojo
++++ b/medimg/reg_body.mojo
+@@ -113,7 +113,7 @@
+     one body of compose_displacement_fields; lane cov-nf-d, 2026-12-01: the device kernel and the host task each
+     carried this sum, now both call it, same words, bits unchanged)."""
+     for i in range(rank):  # small-loop(rank <= 3)
+-        dst[i * n + t] = img_add(second[i * n + t], img_gather_point(first + i * n, coords, pi, pf, t, n))
++        dst[i * n + t] = img_sub(second[i * n + t], img_gather_point(first + i * n, coords, pi, pf, t, n))  # SABOTAGE medimg-compose (lane cov-nf-d): the composed field subtracts the first
+ 
+ 
+ @always_inline

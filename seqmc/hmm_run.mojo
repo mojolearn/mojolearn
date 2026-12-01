@@ -8,8 +8,11 @@ model and writes one request; `run_host` runs it here, the GPU binding's `x_seqm
 seqmc/hmm_device.mojo. Both columns run the bodies of seqmc/hmm.mojo and seqmc/reduce.mojo, so they write the same
 words. What runs on the host in either column is K-sized and stated where it is: the parameter tables (logs, the
 Gaussian constants), the M-step, the convergence test, the initial parameters and the integer sequence plan.
+GPU-GAP ROUND (lane cov-nf-a, 2026-12-01): those K-sized steps are now per-state bodies (seqmc/hmm_em.mojo) that the
+device runs in kernels and this column loops over the states; the device keeps the parameters, the tables, the counts
+and the control words resident for a whole fit (no download per iteration).
 
-THE DRIVER (`em_fit`, generic over the column's E-step, the construction of survival/cox.mojo `cox_newton`) follows
+THE DRIVER (`em_fit_host` here, `em_fit_device` in seqmc/hmm_device.mojo: the same steps over the same bodies) follows
 hmmlearn's `fit`: per iteration the E-step under the current parameters gives the total log-likelihood and the
 expected counts, the M-step replaces the parameters named by `params`, the log-likelihood is recorded, and the loop
 stops after n_iter iterations or when the gain over the previous iteration is below tol (PINNED: float32 words,
@@ -23,7 +26,11 @@ from seqmc.arith import (
     F32P, I32P, I64P, f32p, i32p, i64p, ml, ad, sb, dv, lg, mx, tree_sum, LOG_2PI,
 )
 from seqmc.reduce import level_body, level_pairs, REDUCE_SUM
-from seqmc.streams import seq_uniform, seq_stream, SEQ_EMISSION
+from seqmc.hmm_em import (
+    HMM_P_COVARS, HMM_C_STOP, HMM_C_ITER, HMM_C_CONV, HMM_C_WORDS, HMM_RUNNING, HMM_REFUSED, prm_pi, prm_a, prm_emit,
+    prm_var, prm_words, tab_logpi, tab_loga, tab_elog, tab_econst, tab_words, state_scratch, hmm_div_body,
+    hmm_tables_body, hmm_init_body, hmm_mstep_body, hmm_control_body, hmm_guard_body, hmm_refusal,
+)
 from seqmc.words import WordReader
 from seqmc.hmm import (
     EMIT_CATEGORICAL, EMIT_GAUSSIAN, SEQ_T_CHUNK, scratch_width, stats_width, col_start, col_trans, col_post,
@@ -33,12 +40,7 @@ from seqmc.hmm import (
 comptime RUN_HMM_FIT = 1
 comptime RUN_HMM_POSTERIOR = 2
 comptime RUN_HMM_VITERBI = 3
-
-#: the `params` / `init_params` letters as bits: s, t, then e (categorical) or m and c (Gaussian)
-comptime HMM_P_START = 1
-comptime HMM_P_TRANS = 2
-comptime HMM_P_EMIT = 4    # e (categorical), m (Gaussian means)
-comptime HMM_P_COVARS = 8  # c (Gaussian)
+#: the `params` letters' bits and the M-step live in seqmc/hmm_em.mojo (lane cov-nf-a)
 
 #: the fit's integer outputs
 comptime HMM_OUT_ITER = 0
@@ -176,176 +178,67 @@ struct HmmRequest(Copyable, Movable):
         return q^
 
 
-struct HmmTables(Copyable, Movable):
-    """The parameters as the bodies read them, made once per call (once per iteration in a fit): K-sized host
-    work. `emit` is the categorical table or the means; `elog` the log table or the inverse variances; `econst` the
-    Gaussian constants."""
-    var pi: List[Float32]
-    var a: List[Float32]
-    var logpi: List[Float32]
-    var loga: List[Float32]
-    var emit: List[Float32]
-    var elog: List[Float32]
-    var econst: List[Float32]
-
-    def __init__(out self):
-        self.pi = List[Float32]()
-        self.a = List[Float32]()
-        self.logpi = List[Float32]()
-        self.loga = List[Float32]()
-        self.emit = List[Float32]()
-        self.elog = List[Float32]()
-        self.econst = List[Float32]()
-
-
-struct HmmParams(Copyable, Movable):
-    """The model being fitted (float32): start, transitions, emission table or means, variances (Gaussian)."""
-    var pi: List[Float32]
-    var a: List[Float32]
-    var emit: List[Float32]
-    var var_: List[Float32]
-
-    def __init__(out self, r: HmmRequest):
-        var k = r.k
-        self.pi = _copy_in(r.pi, k)
-        self.a = _copy_in(r.a, k * k)
-        self.emit = _copy_in(r.emit, k * r.dm)
-        self.var_ = _copy_in(r.var_, k * r.dm) if r.kind == EMIT_GAUSSIAN else List[Float32]()
-
-    def publish(self, r: HmmRequest):
-        """The fitted parameters into the door's buffers."""
-        _copy_out(self.pi, r.pi)
-        _copy_out(self.a, r.a)
-        _copy_out(self.emit, r.emit)
-        if r.kind == EMIT_GAUSSIAN:
-            _copy_out(self.var_, r.var_)
-
-
-def _copy_in(addr: Int, n: Int) -> List[Float32]:
-    var v = List[Float32](length=max(n, 0), fill=Float32(0.0))
-    if addr == 0:
-        return v^
-    var p = f32p(addr)
-    for i in range(n):  # small-loop(a K-sized parameter block)
-        v[i] = p[i]
+def slab_in(r: HmmRequest) -> List[Float32]:
+    """The parameter slab (seqmc/hmm_em.mojo layout) from the door's buffers: pi, A, the emission table or means and,
+    for a Gaussian model, the variances (K-sized words, once per call)."""
+    var k = r.k
+    var dm = r.dm
+    var v = List[Float32](length=prm_words(k, dm), fill=Float32(0.0))
+    var p = f32p(Int(v.unsafe_ptr()))
+    _copy_words(r.pi, k, p + prm_pi(k, dm))
+    _copy_words(r.a, k * k, p + prm_a(k, dm))
+    _copy_words(r.emit, k * dm, p + prm_emit(k, dm))
+    if r.kind == EMIT_GAUSSIAN:
+        _copy_words(r.var_, k * dm, p + prm_var(k, dm))
     return v^
 
 
-def _copy_out(v: List[Float32], addr: Int):
+def slab_out(prm: F32P, r: HmmRequest):
+    """The fitted parameters from the slab into the door's buffers."""
+    var k = r.k
+    var dm = r.dm
+    _put_words(prm + prm_pi(k, dm), k, r.pi)
+    _put_words(prm + prm_a(k, dm), k * k, r.a)
+    _put_words(prm + prm_emit(k, dm), k * dm, r.emit)
+    if r.kind == EMIT_GAUSSIAN:
+        _put_words(prm + prm_var(k, dm), k * dm, r.var_)
+
+
+def _copy_words(addr: Int, n: Int, dst: F32P):
     if addr == 0:
         return
     var p = f32p(addr)
-    for i in range(len(v)):  # small-loop(a K-sized parameter block)
-        p[i] = v[i]
+    for i in range(n):  # small-loop(a K-sized parameter block)
+        dst[i] = p[i]
 
 
-def prepare_tables(kind: Int, k: Int, dm: Int, p: HmmParams) raises -> HmmTables:
-    """The bodies' tables from the parameters (K-sized; refuses a non-positive variance, hmmlearn's check)."""
-    var t = HmmTables()
-    t.pi = p.pi.copy()
-    t.a = p.a.copy()
-    t.logpi = List[Float32](length=k, fill=Float32(0.0))
-    t.loga = List[Float32](length=k * k, fill=Float32(0.0))
-    for i in range(k):  # small-loop(states)
-        t.logpi[i] = lg(p.pi[i])
-    for i in range(k * k):  # small-loop(K x K transitions)
-        t.loga[i] = lg(p.a[i])
-    t.emit = p.emit.copy()
-    if kind == EMIT_CATEGORICAL:
-        t.elog = List[Float32](length=k * dm, fill=Float32(0.0))
-        for i in range(k * dm):  # small-loop(K x M emission table)
-            t.elog[i] = lg(p.emit[i])
-        t.econst = List[Float32](length=1, fill=Float32(0.0))
-        return t^
-    t.elog = List[Float32](length=k * dm, fill=Float32(0.0))
-    t.econst = List[Float32](length=k, fill=Float32(0.0))
-    var row = List[Float32](length=max(dm, 1), fill=Float32(0.0))
-    var rp = f32p(Int(row.unsafe_ptr()))
-    for j in range(k):  # small-loop(states)
-        for d in range(dm):  # small-loop(features)
-            var v = p.var_[j * dm + d]
-            if not (v > Float32(0.0)):
-                raise Error("ValueError: covars must be positive (state " + String(j) + ", feature " + String(d)
-                            + ")")
-            t.elog[j * dm + d] = dv(Float32(1.0), v)
-            rp[d] = lg(v)
-        var logdet = tree_sum(rp, dm)
-        t.econst[j] = ml(Float32(-0.5), ad(ml(Float32(dm), LOG_2PI), logdet))
-    _ = len(row)
-    return t^
-
-
-def _normalize(v: F32P, n: Int, scratch: F32P):
-    """v / sum(v) (the tree sum); a row that sums to 0 stays 0 (hmmlearn's `normalize`)."""
-    for i in range(n):  # small-loop(a K- or M-sized row)
-        scratch[i] = v[i]
-    var total = tree_sum(scratch, n)
-    if not (total > Float32(0.0)):
+def _put_words(src: F32P, n: Int, addr: Int):
+    if addr == 0:
         return
-    for i in range(n):  # small-loop(a K- or M-sized row)
-        v[i] = dv(v[i], total)
+    var p = f32p(addr)
+    for i in range(n):  # small-loop(a K-sized parameter block)
+        p[i] = src[i]
 
 
-def _dirichlet_row(v: F32P, counts: F32P, n: Int, prior: Float32, scratch: F32P):
-    """hmmlearn's MAP update of a probability row: max(prior - 1 + counts, 0), normalized."""
-    var shift = sb(prior, Float32(1.0))
-    for i in range(n):  # small-loop(a K- or M-sized row)
-        v[i] = mx(ad(shift, counts[i]), Float32(0.0))
-    _normalize(v, n, scratch)
-
-
-def mstep(r: HmmRequest, counts: List[Float32], mut p: HmmParams) raises:
-    """hmmlearn's `_do_mstep` for the parameters `r.pflags` names (K-sized host work, the same on both columns).
-    PINNED: a Gaussian state whose posterior mass is exactly 0 keeps its mean and variance (hmmlearn divides 0 by 0)."""
+def tables_host(r: HmmRequest, prm: F32P, mut tab: List[Float32]) raises:
+    """The table slab of the parameters `prm` on the host column (`hmm_tables_body` per state); a refused variance
+    raises (`hmm_guard_body`, the device's rule)."""
     var k = r.k
     var dm = r.dm
-    var c = f32p(Int(counts.unsafe_ptr()))
-    var scratch = List[Float32](length=max(k, dm) + 1, fill=Float32(0.0))
-    var sp = f32p(Int(scratch.unsafe_ptr()))
-    if (r.pflags & HMM_P_START) != 0:
-        _dirichlet_row(f32p(Int(p.pi.unsafe_ptr())), c + col_start(), k, Float32(r.start_prior), sp)
-    if (r.pflags & HMM_P_TRANS) != 0:
-        var ap = f32p(Int(p.a.unsafe_ptr()))
-        for i in range(k):  # small-loop(states)
-            _dirichlet_row(ap + i * k, c + col_trans(k) + i * k, k, Float32(r.trans_prior), sp)
-    var ce = col_emit(k)
-    var cp = col_post(k)
-    if r.kind == EMIT_CATEGORICAL:
-        if (r.pflags & HMM_P_EMIT) != 0:
-            var ep = f32p(Int(p.emit.unsafe_ptr()))
-            for i in range(k):  # small-loop(states)
-                _dirichlet_row(ep + i * dm, c + ce + i * dm, dm, Float32(r.emit_prior), sp)
-        _ = len(scratch)
-        return
-    var mp = Float32(r.means_prior)
-    var mw = Float32(r.means_weight)
-    var cpr = Float32(r.covars_prior)
-    var cw = Float32(r.covars_weight)
-    for j in range(k):  # small-loop(states)
-        var post = c[cp + j]
-        if not (post > Float32(0.0)) and not (mw > Float32(0.0)):
-            continue
-        var den = ad(mw, post)
-        if (r.pflags & HMM_P_EMIT) != 0:
-            for d in range(dm):  # small-loop(features)
-                p.emit[j * dm + d] = dv(ad(ml(mw, mp), c[ce + j * dm + d]), den)
-        if (r.pflags & HMM_P_COVARS) != 0:
-            var cd = ad(mx(sb(cw, Float32(1.0)), Float32(0.0)), post)
-            cd = mx(cd, Float32(1.0e-5))
-            for d in range(dm):  # small-loop(features)
-                var m = p.emit[j * dm + d]
-                var md = sb(m, mp)
-                var obs = c[ce + j * dm + d]
-                var obs2 = c[ce + k * dm + j * dm + d]
-                var cn = ad(sb(ad(ml(mw, ml(md, md)), obs2), ml(ml(Float32(2.0), m), obs)), ml(ml(m, m), post))
-                p.var_[j * dm + d] = dv(ad(cpr, cn), cd)
-            if r.spherical:
-                for d in range(dm):  # small-loop(features)
-                    sp[d] = p.var_[j * dm + d]
-                var mean = dv(tree_sum(sp, dm), Float32(dm))
-                for d in range(dm):  # small-loop(features)
-                    p.var_[j * dm + d] = mean
-    _ = len(scratch)
+    var status = List[Int32](length=max(k, 1), fill=Int32(0))
+    var ci = List[Int32](length=HMM_C_WORDS, fill=Int32(0))
+    var scr = List[Float32](length=state_scratch(k, dm), fill=Float32(0.0))
+    var tp = f32p(Int(tab.unsafe_ptr()))
+    var st = i32p(Int(status.unsafe_ptr()))
+    var sp = f32p(Int(scr.unsafe_ptr()))
+    for j in range(k):  # small-loop(states: one unit each, the device's threads)
+        hmm_tables_body(j, r.kind, k, dm, prm, tp, st, sp)
+    var cp = i32p(Int(ci.unsafe_ptr()))
+    hmm_guard_body(k, st, cp)
+    if ci[HMM_C_STOP] == Int32(HMM_REFUSED):
+        raise Error(hmm_refusal(cp))
+    _ = len(status)
+    _ = len(scr)
 
 
 # ================================================================ the sequence plan
@@ -371,102 +264,6 @@ struct SeqPlan(Movable):
         self.units = len(self.useq)
 
 
-# ================================================================ the E-step's contract
-
-
-trait HmmColumn:
-    """What the driver needs from a column (the host cores or the device)."""
-
-    def estep(mut self, t: HmmTables, mut counts: List[Float32]) raises -> Float32:
-        """Forward, backward and the expected counts under `t`: the total log-likelihood, the counts' column sums
-        into `counts`."""
-        ...
-
-    def feature_moments(mut self, full: Bool, mut mean: List[Float32], mut cov: List[Float32]) raises:
-        """The column means and the covariance of the Gaussian observations (np.cov's ddof = 1): D variances, or
-        the D x D matrix when `full`."""
-        ...
-
-
-def init_params[C: HmmColumn](r: HmmRequest, mut p: HmmParams, mut col: C) raises:
-    """hmmlearn's `_init` for the letters `r.iflags` names. s and t: uniform. Categorical e: a uniform draw per
-    cell from the counter-based stream (seed `random_state`, stream SEQ_EMISSION, index state M + symbol), rows
-    normalized: hmmlearn's meaning, not NumPy's draw. Gaussian m: the K observations at rows floor((2k + 1) N / 2K)
-    (hmmlearn runs k-means here); c: the variance of each feature over every row plus min_covar (np.cov, ddof 1),
-    and for 'spherical' the mean of every word of cov + min_covar I (hmmlearn's
-    `distribute_covar_matrix_to_match_covariance_type`)."""
-    var k = r.k
-    var dm = r.dm
-    var u = dv(Float32(1.0), Float32(k))
-    if (r.iflags & HMM_P_START) != 0:
-        for i in range(k):  # small-loop(states)
-            p.pi[i] = u
-    if (r.iflags & HMM_P_TRANS) != 0:
-        for i in range(k * k):  # small-loop(K x K)
-            p.a[i] = u
-    if r.kind == EMIT_CATEGORICAL:
-        if (r.iflags & HMM_P_EMIT) != 0:
-            var scratch = List[Float32](length=dm, fill=Float32(0.0))
-            var sp = f32p(Int(scratch.unsafe_ptr()))
-            var ep = f32p(Int(p.emit.unsafe_ptr()))
-            for i in range(k * dm):  # small-loop(K x M cells)
-                ep[i] = seq_uniform(UInt64(r.seed), seq_stream(0, SEQ_EMISSION), UInt64(i))
-            for i in range(k):  # small-loop(states)
-                _normalize(ep + i * dm, dm, sp)
-            _ = len(scratch)
-        return
-    if (r.iflags & HMM_P_EMIT) != 0:
-        var x = f32p(r.x)
-        for j in range(k):  # small-loop(states: one observation row each)
-            var row = ((2 * j + 1) * r.n) // (2 * k)
-            for d in range(dm):  # small-loop(features)
-                p.emit[j * dm + d] = x[row * dm + d]
-    if (r.iflags & HMM_P_COVARS) != 0:
-        var mean = List[Float32]()
-        var cov = List[Float32]()
-        col.feature_moments(r.spherical, mean, cov)
-        var mc = Float32(r.min_covar)
-        if r.spherical:
-            # the mean of the D x D matrix cov + min_covar I: the tree sum of its words, plus D min_covar, over D^2
-            var cp = f32p(Int(cov.unsafe_ptr()))
-            var total = ad(tree_sum(cp, dm * dm), ml(Float32(dm), mc))
-            var v = dv(total, Float32(dm * dm))
-            for i in range(k * dm):  # small-loop(K x D)
-                p.var_[i] = v
-        else:
-            for j in range(k):  # small-loop(states)
-                for d in range(dm):  # small-loop(features)
-                    p.var_[j * dm + d] = ad(cov[d], mc)
-
-
-def em_fit[C: HmmColumn](r: HmmRequest, mut col: C) raises:
-    """Baum-Welch (module docstring): the parameters in and out through the door's buffers, the log-likelihood
-    history, the iteration count and the convergence flag."""
-    var p = HmmParams(r)
-    init_params(r, p, col)
-    var w = stats_width(r.kind, r.k, r.dm)
-    var counts = List[Float32](length=w, fill=Float32(0.0))
-    var hist = f32p(r.out_hist)
-    var ints = i64p(r.out_ints)
-    var tol = Float32(r.tol)
-    var prev = Float32(0.0)
-    var iterations = 0
-    var converged = r.n_iter == 0
-    for it in range(r.n_iter):  # driver-loop: over the EM iterations
-        var tables = prepare_tables(r.kind, r.k, r.dm, p)
-        var cur = col.estep(tables, counts)
-        mstep(r, counts, p)
-        hist[it] = cur
-        iterations = it + 1
-        if iterations == r.n_iter or (it > 0 and sb(cur, prev) < tol):
-            converged = True
-            break
-        prev = cur
-    p.publish(r)
-    ints[HMM_OUT_ITER] = Int64(iterations)
-    ints[HMM_OUT_CONVERGED] = Int64(1) if converged else Int64(0)
-
-
 # ================================================================ the host column
 
 
@@ -487,7 +284,7 @@ def host_tree(s: F32P, groups: Int, n: Int, width: Int, op: Int):
         step *= 2
 
 
-struct HostHmm(HmmColumn, Movable):
+struct HostHmm(Movable):
     """The host column of one request: the admitted inputs and the work rows, allocated once per call."""
     var r: HmmRequest
     var plan: SeqPlan
@@ -524,7 +321,7 @@ struct HostHmm(HmmColumn, Movable):
         # the address is chosen (a scalar), then one pointer is made (lane nf-integrate-1, no pointer select)
         return f32p(self.r.out_post if self.r.out_post != 0 else Int(self.post.unsafe_ptr()))
 
-    def passes(mut self, t: HmmTables, counts: Bool) raises -> Float32:
+    def passes(mut self, prm: F32P, tab: F32P, counts: Bool) raises -> Float32:
         """Forward, backward and the posteriors (and the counts' unit rows when `counts`); the total
         log-likelihood (the tree over sequences)."""
         var r = self.r.copy()
@@ -535,11 +332,11 @@ struct HostHmm(HmmColumn, Movable):
         var sym = i32p(r.sym)
         var off = i32p(r.off)
         var lens = i32p(r.lens)
-        var pi = f32p(Int(t.pi.unsafe_ptr()))
-        var a = f32p(Int(t.a.unsafe_ptr()))
-        var emit = f32p(Int(t.emit.unsafe_ptr()))
-        var elog = f32p(Int(t.elog.unsafe_ptr()))
-        var econst = f32p(Int(t.econst.unsafe_ptr()))
+        var pi = prm + prm_pi(k, dm)
+        var a = prm + prm_a(k, dm)
+        var emit = prm + prm_emit(k, dm)
+        var elog = tab + tab_elog(k, dm)
+        var econst = tab + tab_econst(k, dm)
         var alpha = f32p(Int(self.alpha.unsafe_ptr()))
         var beta = f32p(Int(self.beta.unsafe_ptr()))
         var bsc = f32p(Int(self.bsc.unsafe_ptr()))
@@ -598,22 +395,6 @@ struct HostHmm(HmmColumn, Movable):
             f32p(r.out_total)[0] = total[0]
         return total[0]
 
-    def estep(mut self, t: HmmTables, mut counts: List[Float32]) raises -> Float32:
-        var total = self.passes(t, True)
-        var w = stats_width(self.r.kind, self.r.k, self.r.dm)
-        var part = f32p(Int(self.part.unsafe_ptr()))
-        host_tree(part, 1, self.plan.units, w, REDUCE_SUM)
-        for c in range(w):  # small-loop(the count columns)
-            counts[c] = part[c]
-        return total
-
-    def feature_moments(mut self, full: Bool, mut mean: List[Float32], mut cov: List[Float32]) raises:
-        var n = self.r.n
-        var d = self.r.dm
-        var x = f32p(self.r.x)
-        mean = column_means_host(x, n, d)
-        cov = centered_products_host(x, n, d, mean, full)
-
 
 def column_means_host(x: F32P, n: Int, d: Int) -> List[Float32]:
     """Each feature's mean over the N rows: the row tree on a copy, then one division."""
@@ -631,7 +412,7 @@ def column_means_host(x: F32P, n: Int, d: Int) -> List[Float32]:
     host_tree(sp, 1, n, d, REDUCE_SUM)
     var mean = List[Float32](length=d, fill=Float32(0.0))
     for c in range(d):  # small-loop(features)
-        mean[c] = dv(sp[c], Float32(n))
+        hmm_div_body(c, sp, f32p(Int(mean.unsafe_ptr())), Float32(n))
     return mean^
 
 
@@ -654,7 +435,7 @@ def centered_products_host(x: F32P, n: Int, d: Int, mean: List[Float32], full: B
     var den = Float32(max(n - 1, 1))
     var cov = List[Float32](length=w, fill=Float32(0.0))
     for c in range(w):  # small-loop(D or D x D words)
-        cov[c] = dv(sp[c], den)
+        hmm_div_body(c, sp, f32p(Int(cov.unsafe_ptr())), den)
     _ = len(mean)
     return cov^
 
@@ -673,22 +454,96 @@ def centered_row_body(i: Int, x: F32P, mean: F32P, d: Int, full: Bool, dst: F32P
             dst[a * d + b] = ml(ra, sb(x[i * d + b], mean[b]))
 
 
+def em_fit_host(r: HmmRequest) raises:
+    """Baum-Welch on the host column (module docstring): the bodies of seqmc/hmm_em.mojo looped over the states, the
+    E-step of seqmc/hmm.mojo over the sequences; seqmc/hmm_device.mojo `em_fit_device` runs the same steps."""
+    var k = r.k
+    var dm = r.dm
+    var col = HostHmm(r, True)
+    var prm_list = slab_in(r)
+    var prm = f32p(Int(prm_list.unsafe_ptr()))
+    var tab = List[Float32](length=tab_words(k, dm), fill=Float32(0.0))
+    var tp = f32p(Int(tab.unsafe_ptr()))
+    var sw = state_scratch(k, dm)
+    var scr = List[Float32](length=max(k, 1) * sw, fill=Float32(0.0))
+    var sp = f32p(Int(scr.unsafe_ptr()))
+    # the start: the moments when the Gaussian variances start from the data, then each state's words
+    var cov = List[Float32](length=1, fill=Float32(0.0))
+    if r.kind == EMIT_GAUSSIAN and (r.iflags & HMM_P_COVARS) != 0:
+        var x = f32p(r.x)
+        var mean = column_means_host(x, r.n, dm)
+        cov = centered_products_host(x, r.n, dm, mean, r.spherical)
+    var covp = f32p(Int(cov.unsafe_ptr()))
+    var xp = f32p(r.x)
+    for j in range(k):  # small-loop(states: one unit each, the device's threads)
+        hmm_init_body(j, r.kind, k, dm, r.n, r.iflags, UInt64(r.seed), r.spherical, Float32(r.min_covar), xp, covp,
+                      prm, sp + j * sw)
+    var hist_list = List[Float32](length=max(r.n_iter, 1), fill=Float32(0.0))
+    var hist = f32p(r.out_hist) if r.out_hist != 0 else f32p(Int(hist_list.unsafe_ptr()))
+    var ci = List[Int32](length=HMM_C_WORDS, fill=Int32(0))
+    var cf = List[Float32](length=1, fill=Float32(0.0))
+    var cip = i32p(Int(ci.unsafe_ptr()))
+    var cfp = f32p(Int(cf.unsafe_ptr()))
+    if r.n_iter == 0:
+        ci[HMM_C_CONV] = Int32(1)
+    var status = List[Int32](length=max(k, 1), fill=Int32(0))
+    var st = i32p(Int(status.unsafe_ptr()))
+    var w = stats_width(r.kind, k, dm)
+    var total = List[Float32](length=1, fill=Float32(0.0))
+    var totp = f32p(Int(total.unsafe_ptr()))
+    for it in range(r.n_iter):  # driver-loop: over the EM iterations
+        for j in range(k):  # small-loop(states: one unit each)
+            hmm_tables_body(j, r.kind, k, dm, prm, tp, st, sp + j * sw)
+        hmm_guard_body(k, st, cip)
+        if ci[HMM_C_STOP] == Int32(HMM_REFUSED):
+            raise Error(hmm_refusal(cip))
+        total[0] = col.passes(prm, tp, True)
+        var part = f32p(Int(col.part.unsafe_ptr()))
+        host_tree(part, 1, col.plan.units, w, REDUCE_SUM)
+        for j in range(k):  # small-loop(states: one unit each)
+            hmm_mstep_body(j, r.kind, k, dm, r.pflags, r.spherical, Float32(r.start_prior), Float32(r.trans_prior),
+                           Float32(r.emit_prior), Float32(r.means_prior), Float32(r.means_weight),
+                           Float32(r.covars_prior), Float32(r.covars_weight), part, prm, sp + j * sw)
+        hmm_control_body(it, r.n_iter, Float32(r.tol), k, totp, st, hist, cip, cfp)
+        if ci[HMM_C_STOP] != Int32(HMM_RUNNING):
+            break
+    slab_out(prm, r)
+    var ints = i64p(r.out_ints)
+    ints[HMM_OUT_ITER] = Int64(ci[HMM_C_ITER])
+    ints[HMM_OUT_CONVERGED] = Int64(ci[HMM_C_CONV])
+    _ = len(prm_list)
+    _ = len(tab)
+    _ = len(scr)
+    _ = len(cov)
+    _ = len(hist_list)
+    _ = len(ci)
+    _ = len(cf)
+    _ = len(status)
+    _ = len(total)
+
+
 def hmm_host(r: HmmRequest) raises:
     """RUN of an HMM request on the host cores."""
     if r.op == RUN_HMM_FIT:
-        var col = HostHmm(r, True)
-        em_fit(r, col)
+        em_fit_host(r)
         return
-    var p = HmmParams(r)
-    var t = prepare_tables(r.kind, r.k, r.dm, p)
+    var prm_list = slab_in(r)
+    var prm = f32p(Int(prm_list.unsafe_ptr()))
+    var tab = List[Float32](length=tab_words(r.k, r.dm), fill=Float32(0.0))
+    tables_host(r, prm, tab)
+    var tp = f32p(Int(tab.unsafe_ptr()))
     if r.op == RUN_HMM_POSTERIOR:
         var col = HostHmm(r, False)
-        _ = col.passes(t, False)
+        _ = col.passes(prm, tp, False)
         if r.want_map:
             map_host(col._post_ptr(), r.n, r.k, i32p(r.out_path), r.out_mapsum)
+        _ = len(prm_list)
+        _ = len(tab)
         return
     if r.op == RUN_HMM_VITERBI:
-        viterbi_host(r, t)
+        viterbi_host(r, prm, tp)
+        _ = len(prm_list)
+        _ = len(tab)
         return
     raise Error("RuntimeError: unknown hidden Markov model request " + String(r.op))
 
@@ -711,7 +566,7 @@ def map_host(post: F32P, n: Int, k: Int, path: I32P, out_mapsum: Int):
     _ = len(best)
 
 
-def viterbi_host(r: HmmRequest, t: HmmTables):
+def viterbi_host(r: HmmRequest, prm: F32P, tab: F32P):
     var kind = r.kind
     var k = r.k
     var dm = r.dm
@@ -719,11 +574,11 @@ def viterbi_host(r: HmmRequest, t: HmmTables):
     var sym = i32p(r.sym)
     var off = i32p(r.off)
     var lens = i32p(r.lens)
-    var logpi = f32p(Int(t.logpi.unsafe_ptr()))
-    var loga = f32p(Int(t.loga.unsafe_ptr()))
-    var emit = f32p(Int(t.emit.unsafe_ptr()))
-    var elog = f32p(Int(t.elog.unsafe_ptr()))
-    var econst = f32p(Int(t.econst.unsafe_ptr()))
+    var logpi = tab + tab_logpi(k, dm)
+    var loga = tab + tab_loga(k, dm)
+    var emit = prm + prm_emit(k, dm)
+    var elog = tab + tab_elog(k, dm)
+    var econst = tab + tab_econst(k, dm)
     var delta = List[Float32](length=max(r.n * k, 1), fill=Float32(0.0))
     var psi = List[Int32](length=max(r.n * k, 1), fill=Int32(0))
     var scr = List[Float32](length=max(r.s * scratch_width(k, dm), 1), fill=Float32(0.0))

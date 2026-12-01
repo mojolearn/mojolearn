@@ -25,8 +25,8 @@ parameters, defaults and refusal words are scipy.signal's. No SciPy in the code.
 | `WaveletPacket(data, wavelet, mode, maxlevel, axis)` | the full packet tree, `[path]`, `get_level(order='natural' / 'freq')`, `reconstruct()` | as dwt / idwt, one program per node |
 | `cwt(data, scales, wavelet, sampling_period, method='conv', axis)` | morl, mexh | GPU and CPU, one thread per output word, one program per scale |
 | `cusum(x, target, k, axis)` | Page's two-sided tabular CUSUM | GPU and CPU, one thread per line |
-| `Pelt(model='l2', min_size, jump).fit(x).predict(pen)` (ruptures) | PELT with the L2 cost | CPU only (sequential by nature; device='gpu' refused) |
-| `online_changepoint_detection(data, lam, alpha, beta, kappa, mu)` | Bayesian online change points, Student-t model | CPU only |
+| `Pelt(model='l2', min_size, jump).fit(x).predict(pen)` (ruptures) | PELT with the L2 cost | GPU and CPU: one series per thread (the recursion is sequential by nature), float64 words (soft binary64 in kernels) |
+| `online_changepoint_detection(data, lam, alpha, beta, kappa, mu)` | Bayesian online change points, Student-t model | GPU and CPU: one series per thread, float64 words |
 
 Every function takes `device=`. Designs are tables of at most a few hundred float64 words, computed on the host by
 pinned arithmetic (the same words on every host); filters read their float32 rounding.

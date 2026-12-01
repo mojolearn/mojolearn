@@ -14,8 +14,8 @@ Butina clustering, diversity picking). It builds on the fingerprint search alrea
 | `morgan_fingerprint` | RDKit `rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=2048)` | GPU (one thread per molecule) and host |
 | `path_fingerprint` | RDKit `GetRDKitFPGenerator(minPath=1, maxPath=7, fpSize=2048, branchedPaths=False)` | GPU and host |
 | `molecular_descriptors`, `DESCRIPTOR_NAMES` | RDKit `Descriptors` / `Lipinski` / `rdMolDescriptors` names | GPU and host |
-| `butina_clustering` | `rdkit.ML.Cluster.Butina.ClusterData(..., distThresh, reordering=False)` | host cores (greedy) |
-| `maxmin_pick` | `SimDivFilters.MaxMinPicker.LazyBitVectorPick(fps, n, pickSize, firstPicks, seed)` | host cores (greedy) |
+| `butina_clustering` | `rdkit.ML.Cluster.Butina.ClusterData(..., distThresh, reordering=False)` | GPU and host cores: the independent set in rounds (same clusters as RDKit's sequential pass) |
+| `maxmin_pick` | `SimDivFilters.MaxMinPicker.LazyBitVectorPick(fps, n, pickSize, firstPicks, seed)` | GPU and host cores: per-point updates, block arg-max (lowest index) |
 
 The molecular graph record of `read_smiles` (CSR by molecule; `bond_begin` / `bond_end` are batch-wide atom indices,
 PyTorch Geometric's `edge_index` convention; RDKit's `BondType` numbers) is the input every other function also

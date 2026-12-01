@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..7f22e4082b 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -470,7 +470,7 @@ def pde_sw_ghost(state: PdePtr, cells: Int, j: Int, c: Int, n: Int, stride: Int,
+     var s = pde_sw_load(state, cells, j, normal)
+     if bc == PDE_SW_WALL:
+         return PdeSw(s[0], -s[1], s[2], Float32(0))
+-    return s
++    return PdeSw(s[0], s[1], -s[2], Float32(0))  # SABOTAGE pde (lane cov-nf-d): extrapolation negates the tangential momentum
+ 
+ 
+ @always_inline

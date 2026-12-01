@@ -1,0 +1,12 @@
+diff --git a/statespace/kalman.mojo b/statespace/kalman.mojo
+--- a/statespace/kalman.mojo
++++ b/statespace/kalman.mojo
+@@ -289,7 +289,7 @@
+                 jt[k * n + i] = a[i * n + k]
+         chol_solve_cols[W](lp, n, jt, n)
+         for i in range(n):
+-            dx[i] = ssub(xs1[i], xp1[i])
++            dx[i] = sadd(xs1[i], xp1[i])  # SABOTAGE statespace-rts (lane cov-nf-a): the smoother adds the predicted mean to the smoothed one, both columns
+         for i in range(n * n):
+             d[i] = ssub(ps1[i], pp1[i])
+         for i in range(n):

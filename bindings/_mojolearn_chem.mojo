@@ -3,7 +3,7 @@
 """THE CHEM FAMILY'S GPU BINDING (lane nf-chem, 2026-12-01; release family chem). Named _mojolearn_chem (the PUBLISH
 pattern tools/python_free_dirs.sh admits).
 
-`chem_run(words, count)` is RUN of one fingerprint or descriptor request on this image's device: the Int64 words at
+`chem_run(words, count)` is RUN of one fingerprint, descriptor, Butina or MaxMin request on this image's device: the Int64 words at
 address `words` that the family's door (bindings/chem_door.mojo, in the host binding `_mojolearn_chem_host`) wrote
 and keeps alive for the call (chem/run.mojo). It runs chem/chem_dev.mojo with the GIL released and returns None, or
 the error's text. Typed Mojo only: no Python object is read here but the two integers.

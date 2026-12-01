@@ -12,10 +12,10 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from medimg.plan import (
     MEDIMG_NATIVE_ABI_NAME, MI_OP_NUMERIC_MODE, MI_OP_OVERLAP, MI_OP_SURFACE, MI_OP_LABEL, MI_OP_LABEL_MAX,
     MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES, MI_OP_MORPH, MI_OP_REGISTER, MI_OP_DEMONS, MI_OP_AFFINE,
-    MI_OP_WARP, MI_OP_COMPOSE,
+    MI_OP_WARP, MI_OP_COMPOSE, MI_OP_RATES,
 )
 from medimg.words import medimg_native_words, MEDIMG_NATIVE_MAX_FLOATS
-from medimg.seg_device import medimg_overlap_device, medimg_surface_device
+from medimg.seg_device import medimg_overlap_device, medimg_surface_device, medimg_rates_device
 from medimg.region_device import (
     medimg_label_device, medimg_label_max_device, medimg_bincount_device, medimg_largest_device,
     medimg_fill_holes_device, medimg_morph_device,
@@ -55,6 +55,8 @@ def medimg_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64
         medimg_affine_device(a, p, f)
     elif op == MI_OP_WARP:
         medimg_warp_device(a, p, f)
+    elif op == MI_OP_RATES:
+        medimg_rates_device(a, p, f)
     else:
         medimg_compose_device(a, p, f)  # MI_OP_COMPOSE
     return 0

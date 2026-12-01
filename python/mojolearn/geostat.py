@@ -8,6 +8,16 @@ device. The empirical variogram follows GSTools' ``vario_estimate``; the kriging
 """
 from ._geostat_door import (CALL as _CALL, CONTEXT as _CONTEXT, VARIO, STANDARD_BINS, MODEL_FIT, MODEL_EVAL,
                             KRIGE_INIT, KRIGE_EXEC)
+# `digest_` and `training_digest_` (lane cov-nf-d, 2026-12-01): the two shared properties of `_mode.CheckMixin` (one
+# native digest read each, bindings/fitted_digest_door.mojo), without CheckMixin's `check`: these classes answer
+# through `variogram` / `covariance` / `execute`, not `predict` / `transform`, so `check` could not run them.
+# `_digest_rows_geostat` names the fields that decide their answers. Nothing here runs at fit or at a call: one
+# declaration per class, at import (bottom of the module).
+from ._mode import CheckMixin as _CheckMixin
+from . import _digest_fields
+from . import _digest_rows_geostat  # noqa: F401  (import-time: the family's rows of the digest tables)
+_DIGEST = vars(_CheckMixin)["digest_"]
+_TRAINING_DIGEST = vars(_CheckMixin)["training_digest_"]
 
 __all__ = ["vario_estimate", "standard_bins", "VariogramModel", "SimpleKriging", "OrdinaryKriging",
            "UniversalKriging", "OrdinaryKriging3D"]
@@ -87,7 +97,7 @@ def vario_estimate(pos, field, bin_edges=None, sampling_size=None, sampling_seed
 
 
 def standard_bins(pos=None, dim=2, latlon=False, mesh_type="unstructured", field_shape=None, max_dist=None,
-                  bin_no=None):
+                  bin_no=None, *, device=None):
     """Standard bin edges for `vario_estimate`, as GSTools' ``standard_bins``.
 
     Parameters
@@ -105,6 +115,9 @@ def standard_bins(pos=None, dim=2, latlon=False, mesh_type="unstructured", field
         Largest edge; None is half the diagonal of the points' bounding box.
     bin_no : int or None, default None
         Number of bins; None is Sturges' rule ``ceil(log2(n_points)) + 1``.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every
+        device returns the same float32 edges.
 
     Returns
     -------
@@ -117,7 +130,7 @@ def standard_bins(pos=None, dim=2, latlon=False, mesh_type="unstructured", field
     >>> list(mojolearn.standard_bins(max_dist=2.0, bin_no=2))
     [0.0, 1.0, 2.0]
     """
-    return _CALL(STANDARD_BINS, (pos, dim, latlon, mesh_type, field_shape, max_dist, bin_no), _CONTEXT)
+    return _CALL(STANDARD_BINS, (pos, dim, latlon, mesh_type, field_shape, max_dist, bin_no, device), _CONTEXT)
 
 
 class VariogramModel:
@@ -139,6 +152,9 @@ class VariogramModel:
         Fit with PyKrige's logistic weights, which favour the short lags.
     loss : {'soft_l1', 'linear'}, default 'soft_l1'
         The fit's loss: PyKrige's robust soft L1 loss or plain least squares.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where `fit`, `variogram` and `covariance` run: None on this installation's device, 'gpu' on the GPU, 'cpu'
+        on the CPU. Every device returns the same float32 parameters and values.
 
     Attributes
     ----------
@@ -150,6 +166,11 @@ class VariogramModel:
         Iterations of the fit.
     converged_ : bool
         Whether the fit's stopping test held.
+    digest_ : str
+        The hash of the fitted model (its kind, ``nu`` and fitted parameters): the same string on every device for
+        the same fit, so two fits can be compared.
+    training_digest_ : str
+        The hash of the fit's record (``n_iter_``, ``converged_``).
 
     Examples
     --------
@@ -159,8 +180,11 @@ class VariogramModel:
     True
     """
 
+    digest_ = _DIGEST
+    training_digest_ = _TRAINING_DIGEST
+
     def __init__(self, model="spherical", psill=1.0, range=1.0, nugget=0.0, nu=1.5, weight=False,
-                 loss="soft_l1"):
+                 loss="soft_l1", *, device=None):
         self.model = model
         self.psill = psill
         self.range = range
@@ -168,6 +192,7 @@ class VariogramModel:
         self.nu = nu
         self.weight = weight
         self.loss = loss
+        self.device = device
 
     def fit(self, lags, semivariance, weights=None):
         """Fit the model's parameters to an empirical variogram.
@@ -206,6 +231,8 @@ _KRIGING_NOTES = """
 
 class _Kriging:
     _kind = _ORDINARY
+    digest_ = _DIGEST
+    training_digest_ = _TRAINING_DIGEST
 
     def execute(self, style, xpoints, ypoints, mask=None, backend="vectorized", n_closest_points=None):
         """Krige at the given points.
@@ -274,6 +301,9 @@ class OrdinaryKriging(_Kriging):
         The experimental variogram.
     variogram_model_parameters : Array of shape (3,), float32
         ``[psill, range, nugget]``.
+    digest_ : str
+        The hash of the state that decides every `execute` answer (the data, the drift rows, the variogram model and
+        the settings `execute` reads): the same string on every device for the same data and parameters.
 
     Examples
     --------
@@ -508,3 +538,9 @@ class OrdinaryKriging3D(_Kriging):
         """
         return _CALL(KRIGE_EXEC, (self, style, (xpoints, ypoints, zpoints), mask, backend, n_closest_points, None),
                      _CONTEXT)
+
+
+# glue: once per class, at import, its rows of the digest tables (CheckMixin's __init_subclass__ is not taken)
+for _cls in (VariogramModel, _Kriging, OrdinaryKriging, SimpleKriging, UniversalKriging, OrdinaryKriging3D):  # glue
+    _digest_fields.declare(_cls)
+del _cls

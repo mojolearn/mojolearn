@@ -1,0 +1,12 @@
+diff --git a/bindings/geostat_door.mojo b/bindings/geostat_door.mojo
+--- a/bindings/geostat_door.mojo
++++ b/bindings/geostat_door.mojo
+@@ -256,7 +256,7 @@
+         var dx = gsub(rows[i * 2], cx)
+         var dy = gsub(rows[i * 2 + 1], cy)
+         var xr = gfma(sa, dy, gmul(ca, dx))
+-        var yr = gsub(gmul(ca, dy), gmul(sa, dx))
++        var yr = gadd(gmul(ca, dy), gmul(sa, dx))
+         rows[i * 2] = gadd(xr, cx)
+         rows[i * 2 + 1] = gadd(gmul(scaling, yr), cy)
+ 

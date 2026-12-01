@@ -1,0 +1,13 @@
+diff --git a/medimg/seg_device.mojo b/medimg/seg_device.mojo
+--- a/medimg/seg_device.mojo
++++ b/medimg/seg_device.mojo
+@@ -268,6 +268,9 @@
+     if j >= Int(m_in):
+         return
+     dst[j] = keys[Int(idx[j])]
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE medimg-take-gpu (lane cov-nf-d): the device percentile reads the word before each rank, the GPU binding only
++        dst[j] = keys[max(Int(idx[j]) - 1, 0)]
+ 
+ 
+ # ---------------------------------------------------------------------------------------------------- helpers

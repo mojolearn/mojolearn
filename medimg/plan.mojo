@@ -10,7 +10,8 @@ three axes (a 2-D image is (1, H, W)), and `rank` (1..3) says how many of them a
 
     op  operation       addresses               ints                                              floats
     0   numeric mode    -                       -                                                 -
-    1   overlap         y_pred, y, counts       B, C, c0, N                                       -
+    1   overlap         y_pred, y, counts,      B, C, c0, N, finish code (MI_FIN_*)              -
+                        metric (B x C words)
                         (Int64, 4 per volume:
                         tp, fp, tn, fn)
     2   surface         y_pred, y, result       B, C, c0, rank, d0, d1, d2, kind, directed,       s0, s1, s2,
@@ -40,6 +41,9 @@ three axes (a 2-D image is (1, H, W)), and `rank` (1..3) says how many of them a
 (orders 0 and 1 gather in place; orders 2 to 5 hand the mapped coordinates to the image family's map_coordinates
 operation, which runs the spline prefilter first)
     13  compose         first, second, output   rank, d0..d2                                      -
+    14  rates           counts (Float32 4 per   rows, metric code (medimg/finish.mojo MI_CM_*)     -
+                        row), result (Float32
+                        1 per row)
 
 The REGION WORDS: rank, d0, d1, d2, the neighbourhood's offset count and MI_MAX_OFFSETS offset codes
 (medimg/region_body.mojo). Morphology kinds: 0 erosion, 1 dilation, 2 opening, 3 closing; iterations < 1 repeats
@@ -67,7 +71,8 @@ comptime MI_OP_DEMONS = 10
 comptime MI_OP_AFFINE = 11
 comptime MI_OP_WARP = 12
 comptime MI_OP_COMPOSE = 13
-comptime MI_OPERATIONS = 14
+comptime MI_OP_RATES = 14
+comptime MI_OPERATIONS = 15
 
 comptime MEDIMG_NATIVE_ABI_NAME = "mojolearn.medimg.v1"
 
@@ -76,7 +81,10 @@ comptime OW_B = 0
 comptime OW_C = 1
 comptime OW_C0 = 2
 comptime OW_N = 3
-comptime OW_LEN = 4
+#: the per-volume finish of the counts in the same operation (lane cov-nf-d, 2026-12-01; medimg/finish.mojo
+#: MI_FIN_*): 0 none (get_confusion_matrix), else the metric written to the fourth address
+comptime OW_FINISH = 4
+comptime OW_LEN = 5
 
 #: The count words of one volume, MONAI `get_confusion_matrix`'s order.
 comptime OC_TP = 0
@@ -180,3 +188,8 @@ def mi_check_dims(rank: Int, d0: Int, d1: Int, d2: Int) raises:
         raise Error("ValueError: medimg: a padding axis must have length 1")
     if rank < 2 and d1 != 1:
         raise Error("ValueError: medimg: a padding axis must have length 1")
+
+# op 14, rates (compute_confusion_matrix_metric; lane cov-nf-d, 2026-12-01)
+comptime KW_ROWS = 0
+comptime KW_CODE = 1
+comptime KW_LEN = 2

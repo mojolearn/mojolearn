@@ -1,0 +1,12 @@
+diff --git a/chem/select.mojo b/chem/select.mojo
+--- a/chem/select.mojo
++++ b/chem/select.mojo
+@@ -75,7 +75,7 @@
+ @always_inline
+ def butina_near(px: BP, i: Int, j: Int, width: Int, word: Int, metric: Int, thresh: Float32) -> Bool:
+     """j is a neighbour of i: j != i and d(i, j) <= thresh."""
+-    return j != i and fp_value(px, i, px, j, width, word, metric, 1) <= thresh
++    return j != i and fp_value(px, i, px, j, width, word, metric, 1) < thresh
+ 
+ 
+ @always_inline

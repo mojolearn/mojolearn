@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..f5153e4847 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -134,7 +134,7 @@ def pde_weight(i: Int, n0: Int, n1: Int, n2: Int, first: Int, bc: Int) -> Float3
+     for a in range(first, 3):  # small-loop: the active axes
+         var c = pde_coord(i, n1, n2, a)
+         if c == 0 or c == pde_extent(n0, n1, n2, a) - 1:
+-            w = w * Float32(0.5)  # exact: a power of two times a power of two
++            w = w * Float32(0.25)  # SABOTAGE pde (lane cov-nf-d): a quarter, not a half
+     return w
+ 
+ 

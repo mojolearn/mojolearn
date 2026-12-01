@@ -317,6 +317,11 @@ def x_signal_run_elsewhere(job: SigJob) raises:
     _ = py_call(py_attr(job.image, "x_signal_run"), PythonObject(job.words_addr()), PythonObject(len(job.words)))
 
 
+# WHY A DESIGN HAS NO KERNEL (lane cov-nf-a, 2026-12-01; AGENTS.md "CPU and GPU path"): get_window, firwin, butter,
+# cheby1, cheby2, lfilter_zi, sosfilt_zi and the filters' own coefficient normalization make a parameter table of at
+# most a few hundred words from a few scalars, once per call, in float64 (a Metal kernel has no Float64). The ONE host
+# body (signal/design.mojo, signal/windows.mojo) runs in both bindings for every `device=`, so the GPU and the CPU
+# column read the same words; a filter then rounds them once to float32 for its kernel. No second copy exists.
 def _design_job(route: _Route, result: PythonObject) -> SigJob:
     """A design's job: no program, the result made here."""
     var job = SigJob()
@@ -1844,16 +1849,6 @@ def _cwt(args: PythonObject, context: PythonObject) raises -> SigJob:
 # ---------------------------------------------------------------- change points
 
 
-def _route_cpu(device_word: PythonObject, fname: String, context: PythonObject) raises -> _Route:
-    """`_route` for a CPU-only method (PELT, Bayesian online change points): device="gpu" is refused in the shared
-    words; the installation's default runs it on the host column of the image that takes the call."""
-    var b = _b()
-    var device = function_device_admit(device_word, "mojolearn.signal." + fname, False, True, context, b)
-    if not device.host_beside and _selected_mode(b, PythonObject(None), context) == _OWN_MODE:
-        return _Route(True, PythonObject(None))
-    return _Route(False, estimator_binding_device(device, PythonObject(None), _SIG_BINDING, context))
-
-
 def _cusum(args: PythonObject, context: PythonObject) raises -> SigJob:
     """cusum(x, target, k, axis, device) -> (s_pos, s_neg), Page's two-sided tabular CUSUM along `axis`."""
     var fname = String("cusum")
@@ -1896,7 +1891,7 @@ def _pelt_fit(args: PythonObject, context: PythonObject) raises -> SigJob:
     if len(args) != 7:
         raise Error("TypeError: mojolearn.signal.Pelt.fit takes (signal, model, custom_cost, params, min_size, jump, "
                     + "device)")
-    var route = _route_cpu(args[6], fname, context)
+    var route = _route(args[6], fname, context)
     var model = _text(args[1], "model", fname)
     if model != "l2":
         raise Error("ValueError: mojolearn.signal.Pelt: model='" + model + "' is not available; use model='l2'")
@@ -1917,7 +1912,7 @@ def _pelt_predict(args: PythonObject, context: PythonObject) raises -> SigJob:
     var fname = String("Pelt")
     if len(args) != 5:
         raise Error("TypeError: mojolearn.signal.Pelt.predict takes (signal, min_size, jump, pen, device)")
-    var route = _route_cpu(args[4], fname, context)
+    var route = _route(args[4], fname, context)
     var min_size = _index(args[1], "min_size", fname)
     var jump = _index(args[2], "jump", fname)
     var pen = _float(args[3], "pen", fname)
@@ -1959,7 +1954,7 @@ def _bocpd(args: PythonObject, context: PythonObject) raises -> SigJob:
     if len(args) != 7:
         raise Error("TypeError: mojolearn.signal.online_changepoint_detection takes (data, lam, alpha, beta, kappa, "
                     + "mu, device)")
-    var route = _route_cpu(args[6], fname, context)
+    var route = _route(args[6], fname, context)
     var lam = _float(args[1], "lam", fname)
     var alpha = _float(args[2], "alpha", fname)
     var beta = _float(args[3], "beta", fname)
