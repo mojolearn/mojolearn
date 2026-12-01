@@ -334,7 +334,12 @@ def graph_check_item(m: Int, g: IP, w: IP, stat: IP, l: GL):
     var a1 = Int(g[l.atom_ptr() + m + 1])
     var b0 = Int(g[l.bond_ptr() + m])
     var b1 = Int(g[l.bond_ptr() + m + 1])
+    # every molecule's ranges ascending (so no two molecules share a slot this item writes), the first from 0, the
+    # last to the end of the arrays
     if a0 < 0 or a1 < a0 or a1 > l.a or b0 < 0 or b1 < b0 or b1 > l.b:
+        stat[m] = Int32(GC_PTR)
+        return
+    if (m == 0 and (a0 != 0 or b0 != 0)) or (m == l.m - 1 and (a1 != l.a or b1 != l.b)):
         stat[m] = Int32(GC_PTR)
         return
     for a in range(a0, a1):

@@ -4,7 +4,7 @@
 (bindings/chem_family_door.mojo). Each is UNPACK, RUN, PACK:
 
 UNPACK: the molecules (one SMILES str, a list or tuple of SMILES str, or a molecular graph record as `read_smiles`
-returns it: any object with the eleven graph attributes, read once by name and admitted as int32 arrays, checked
+returns it: any object with the ten graph arrays, read once by name and admitted as int32 arrays, checked
 molecule by molecule in Mojo), the parameters (integers by `operator.index`, bool refused; names refused by name),
 the `device` and from it the image of the call. SMILES text is read in RUN on the host cores (chem/smiles.mojo):
 reading text is input conversion; the graph it gives is then the call's input on either column.
@@ -41,8 +41,8 @@ from chem.select import ButinaResult, host_butina, host_maxmin
 comptime _CHEM_FP_HAS_GPU = True
 comptime _CHEM_SELECT_HAS_GPU = False
 
-#: The eleven arrays of a molecular graph record, in the packed order of chem/graph.mojo.
-comptime _GRAPH_FIELDS = 11
+#: The ten arrays of a molecular graph record, in the packed order of chem/graph.mojo.
+comptime _GRAPH_FIELDS = 10
 
 
 def _field_name(k: Int) -> String:
@@ -196,7 +196,7 @@ def _smiles_batch(source: PythonObject, who: String, b: PythonObject) raises -> 
 
 
 def _graph_batch(source: PythonObject, who: String, context: PythonObject, b: PythonObject) raises -> MolBatch:
-    """A molecular graph record: its eleven arrays as int32, copied once into the packed graph and checked."""
+    """A molecular graph record: its ten arrays as int32, copied once into the packed graph and checked."""
     var lens = List[Int](length=_GRAPH_FIELDS, fill=0)
     var fields = List[PythonObject]()
     for k in range(_GRAPH_FIELDS):  # driver-loop: over the record's fixed fields
