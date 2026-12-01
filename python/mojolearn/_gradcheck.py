@@ -124,7 +124,7 @@ def gradcheck(forward, backward, inputs, *, saved=(), outputs=None, expected=Non
 def _gradcheck_call(forward, backward, inputs, saved, outputs, expected, eps, atol, rtol, seed, numeric_mode,
                     device):
     """The one native call: ``(passed, message, mismatches, entries)``, ``entries`` one dict per float input
-    (the dicts of :class:`GradcheckError`'s ``mismatches`` plus ``agrees``). The verify lane reads ``entries``."""
+    (the dicts of :class:`GradcheckError`'s ``mismatches``, each with ``agrees``)."""
     from .ops import Session, _SESSION_CALL
     with Session(record=True, numeric_mode=numeric_mode, device=device) as s:
         return _SESSION_CALL(s, "gradcheck", (forward, backward, inputs, saved, outputs, expected, eps, atol, rtol,
