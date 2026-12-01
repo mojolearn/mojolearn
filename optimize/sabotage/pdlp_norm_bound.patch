@@ -1,0 +1,13 @@
+diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
+index 4637dcd273..f0ecd06ebd 100644
+--- a/optimize/lp_body.mojo
++++ b/optimize/lp_body.mojo
+@@ -171,7 +171,7 @@ def _lp_norm_bound(K: PF, n: Int, m: Int) -> Float32:
+             s = _nd_add(s, opt_abs(v))
+             fro = _nd_add(fro, _nd_mul(v, v))
+         ninf = opt_max(ninf, s)
+-    return opt_min(opt_sqrt(_nd_mul(n1, ninf)), opt_sqrt(fro))
++    return opt_max(opt_sqrt(_nd_mul(n1, ninf)), opt_sqrt(fro))  # SABOTAGE (coverage-optimize-pdlp-norm-bound): the larger bound, a smaller step
+ 
+ 
+ struct LpKkt(ImplicitlyCopyable, Movable):
