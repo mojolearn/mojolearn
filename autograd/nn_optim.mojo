@@ -60,10 +60,17 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 from checks.numerics import ftz, identical_mul, pinned_mul_f64
 from sequence.exec_trait import Exec
-from sequence.ops import FP, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_SGD, dummy_ptr
+from std.math import floor, sqrt
+from sequence.ops import FP, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMAX, OPT_ADAMW, OPT_NADAM, OPT_RMSPROP, OPT_SGD, dummy_ptr
 from sequence.recurrent import OptConfig, OptState, opt_step
 from sequence.lamb_core import lamb_core, lamb_table
 from sequence.lr_table import LR_COSINE, LR_LINEAR, LR_ONECYCLE, LrSpec, lr_spec_fill, lr_spec_value
+from autograd.ops import ag_fold_block
+from autograd.optim import OP_AGO_NORM_ACC, OP_AGO_SUMSQ_PART
+from autograd.nn_optim_ops import (
+    NNO_ACCUM_ADD, NNO_ACCUM_FINISH, NNO_ACCUM_FIRST, OP_NNO_ACCUM, OP_NNO_ADADELTA, OP_NNO_CLIP_APPLY, OP_NNO_RADAM,
+)
+from checks.numerics import identical_pow64
 
 # ---------------------------------------------------------------- codes (this lane's group)
 #: Sequential optimizer codes (python/mojolearn/_x_sequence_model.py _OPT): rmsprop and adagrad are
@@ -72,6 +79,12 @@ comptime NN_OPT_RMSPROP = OPT_RMSPROP
 comptime NN_OPT_ADAGRAD = OPT_ADAGRAD
 comptime NN_OPT_LAMB = 10
 comptime NN_OPT_ADAFACTOR = 11
+# lane p090n-optim (2026-12-01): torch.optim.NAdam and Adamax are op_opt's own kinds (sequence/ops.mojo, the session
+# optimizers' bodies); RAdam and Adadelta run autograd/nn_optim_ops.mojo (nn_opt2_step), codes clear of OPT_* 0..9
+comptime NN_OPT_ADAMAX = OPT_ADAMAX
+comptime NN_OPT_NADAM = OPT_NADAM
+comptime NN_OPT_RADAM = 12
+comptime NN_OPT_ADADELTA = 13
 
 #: Sequential schedule codes (_SCHED); 0..2 (constant, step, exponential) are autograd/model.mojo's
 comptime NN_SCHED_MULTI_STEP = 3
@@ -80,8 +93,27 @@ comptime NN_SCHED_WARM_RESTARTS = 5
 comptime NN_SCHED_LINEAR_WARMUP = 6
 comptime NN_SCHED_ONE_CYCLE = 7
 comptime NN_SCHED_PLATEAU = 8
+# lane p090n-optim (2026-12-01): LinearLR, ConstantLR, PolynomialLR (per epoch), CyclicLR and a linear warmup into a
+# cosine to eta_min (per optimizer step)
+comptime NN_SCHED_LINEAR = 9
+comptime NN_SCHED_CONSTANT_FACTOR = 10
+comptime NN_SCHED_POLYNOMIAL = 11
+comptime NN_SCHED_CYCLIC = 12
+comptime NN_SCHED_WARMUP_COSINE = 13
 comptime NN_SCHED_FIRST = NN_SCHED_MULTI_STEP
-comptime NN_SCHED_LAST = NN_SCHED_PLATEAU
+comptime NN_SCHED_LAST = NN_SCHED_WARMUP_COSINE
+
+#: CyclicLR's modes (the schedule's argument word 4)
+comptime NN_CYCLIC_TRIANGULAR = 0
+comptime NN_CYCLIC_TRIANGULAR2 = 1
+comptime NN_CYCLIC_EXP_RANGE = 2
+
+#: The training words of compile (lane p090n-optim): max_grad_norm (every optimizer but lamb, which clips inside
+#: lamb_core with f7), clip_grad_value and accumulation_steps. They travel after the schedule's NN_SCHED_ARGS words,
+#: behind this mark, only when one of them is set (a model compiled without them sends and saves the words it did
+#: before): [NN_TRAIN_MARK, max_grad_norm (0: none), clip_grad_value (0: none), accumulation_steps].
+comptime NN_TRAIN_MARK = 0x4E4E5457
+comptime NN_TRAIN_WORDS = 4
 
 #: Sabotage arms (checks/native_tests/nn_optim.mojo must FAIL with each; never in a product build):
 #: LAMB takes the whole vector as one tensor (one trust ratio), SCHED shifts every cosine epoch and every per-step
@@ -103,7 +135,10 @@ comptime NN_LAMB_CLIP = 16
 
 def nn_sched_per_step(sched: Int) -> Bool:
     """Whether the schedule's value changes every optimizer step (else every epoch)."""
-    return sched == NN_SCHED_LINEAR_WARMUP or sched == NN_SCHED_ONE_CYCLE
+    # lane p090n-optim: cyclic and warmup_cosine after the older two (once per fit)
+    return sched == NN_SCHED_LINEAR_WARMUP or sched == NN_SCHED_ONE_CYCLE or sched == NN_SCHED_CYCLIC or (
+        sched == NN_SCHED_WARMUP_COSINE
+    )
 
 
 def _whole(v: Float64) -> Bool:
@@ -154,7 +189,21 @@ def nn_optim_admit(
         if eps < 0.0 or wd < 0.0:
             raise Error("ValueError: adafactor eps and weight_decay must be nonnegative")
     elif kind != OPT_SGD and kind != OPT_ADAM and kind != OPT_ADAMW:
-        raise Error("ValueError: unknown optimizer code " + String(kind))
+        # lane p090n-optim: the four kinds of this lane, tested after every older kind
+        if kind == NN_OPT_NADAM or kind == NN_OPT_ADAMAX or kind == NN_OPT_RADAM:
+            if f1 < 0.0 or f1 >= 1.0 or f2 < 0.0 or f2 >= 1.0:
+                raise Error("ValueError: beta1 and beta2 must be in [0, 1)")
+            if eps < 0.0 or wd < 0.0:
+                raise Error("ValueError: eps and weight_decay must be >= 0")
+            if kind == NN_OPT_NADAM and f7 < 0.0:
+                raise Error("ValueError: nadam's momentum_decay must be >= 0")
+        elif kind == NN_OPT_ADADELTA:
+            if f2 < 0.0 or f2 > 1.0:
+                raise Error("ValueError: adadelta's rho must be in [0, 1]")
+            if eps < 0.0 or wd < 0.0:
+                raise Error("ValueError: adadelta's eps and weight_decay must be >= 0")
+        else:
+            raise Error("ValueError: unknown optimizer code " + String(kind))
     if sched < NN_SCHED_FIRST:
         return
     if sched > NN_SCHED_LAST:
@@ -213,6 +262,58 @@ def nn_optim_admit(
             raise Error("ValueError: patience and cooldown must be whole numbers >= 0")
         if args[2] < 0.0 or args[4] < 0.0 or args[5] < 0.0:
             raise Error("ValueError: threshold, min_lr and eps must be >= 0")
+    # lane p090n-optim: the five schedules of this lane, tested after every older code
+    elif sched == NN_SCHED_LINEAR:
+        # torch LinearLR's own refusals
+        if args[0] <= 0.0 or args[0] > 1.0:
+            raise Error("ValueError: start_factor must be in (0, 1]")
+        if args[1] < 0.0 or args[1] > 1.0:
+            raise Error("ValueError: end_factor must be in [0, 1]")
+        if not _whole(args[2]) or args[2] < 1.0:
+            raise Error("ValueError: total_iters must be a whole number of epochs >= 1")
+    elif sched == NN_SCHED_CONSTANT_FACTOR:
+        # torch ConstantLR: 0 <= factor <= 1
+        if args[0] < 0.0 or args[0] > 1.0:
+            raise Error("ValueError: constant_factor's factor must be in [0, 1]")
+        if not _whole(args[1]) or args[1] < 0.0:
+            raise Error("ValueError: total_iters must be a whole number of epochs >= 0")
+    elif sched == NN_SCHED_POLYNOMIAL:
+        if not _whole(args[0]) or args[0] < 1.0:
+            raise Error("ValueError: total_iters must be a whole number of epochs >= 1")
+        if args[1] < 0.0:
+            raise Error("ValueError: power must be >= 0")
+    elif sched == NN_SCHED_CYCLIC:
+        # [base_lr (-1: each group's lr), max_lr, step_size_up, step_size_down, mode, gamma]
+        if args[0] != -1.0 and args[0] < 0.0:
+            raise Error("ValueError: base_lr must be >= 0")
+        if args[1] <= 0.0:
+            raise Error("ValueError: cyclic needs max_lr > 0")
+        if args[2] <= 0.0 or args[3] <= 0.0:
+            raise Error("ValueError: step_size_up and step_size_down must be > 0")
+        if args[4] != Float64(NN_CYCLIC_TRIANGULAR) and args[4] != Float64(NN_CYCLIC_TRIANGULAR2) and (
+            args[4] != Float64(NN_CYCLIC_EXP_RANGE)
+        ):
+            raise Error("ValueError: mode must be 'triangular', 'triangular2' or 'exp_range'")
+        if args[5] <= 0.0:
+            raise Error("ValueError: cyclic's gamma must be > 0")
+    elif sched == NN_SCHED_WARMUP_COSINE:
+        # [warmup_steps, total_steps, eta_min], linear_warmup's step words
+        if not _whole(args[1]) or args[1] < 1.0:
+            raise Error("ValueError: warmup_cosine needs total_steps, a whole number of steps >= 1")
+        if not _whole(args[0]) or args[0] < 0.0 or args[0] >= args[1]:
+            raise Error("ValueError: warmup_steps must be a whole number from 0 to total_steps - 1")
+        if args[2] < 0.0:
+            raise Error("ValueError: eta_min must be >= 0")
+
+
+def nn_train_admit(clip_norm: Float64, clip_value: Float64, accum: Int) raises:
+    """The refusals of compile's training words (lane p090n-optim); compile and model_fit_setup call it."""
+    if not (_finite(clip_norm) and clip_norm >= 0.0):
+        raise Error("ValueError: max_grad_norm must be a finite number >= 0 (None or 0: no clip)")
+    if not (_finite(clip_value) and clip_value >= 0.0):
+        raise Error("ValueError: clip_grad_value must be a finite number >= 0 (None or 0: no clamp)")
+    if accum < 1 or accum > 65536:
+        raise Error("ValueError: accumulation_steps must be a whole number from 1 to 65536")
 
 
 # ---------------------------------------------------------------- schedules
@@ -260,7 +361,67 @@ def nn_epoch_lr(sched: Int, lr: Float32, args: List[Float64], epoch: Int) raises
             cur -= period
             period *= mult
         return _cosine_value(lr, args[1], cur, period)
+    # lane p090n-optim: LinearLR, ConstantLR and PolynomialLR, after the older codes
+    if sched == NN_SCHED_LINEAR or sched == NN_SCHED_CONSTANT_FACTOR or sched == NN_SCHED_POLYNOMIAL:
+        return nn_factor_lr(sched, lr, args, epoch)
     return lr
+
+
+def nn_factor(sched: Int, args: List[Float64], epoch_in: Int) -> Float64:
+    """The multiplicative factor of the base rate at zero-based epoch `epoch_in`, PyTorch's closed forms (float64,
+    every product that meets an addition pinned against contraction, so every host computes the same word):
+      linear (LinearLR)            start + (end - start) min(T, e) / T       [start_factor, end_factor, T]
+      constant_factor (ConstantLR) factor for e < T, then 1                  [factor, T]
+      polynomial (PolynomialLR)    (1 - min(T, e) / T)^power                 [T, power]"""
+    var epoch = epoch_in
+    comptime if NN_SAB_SCHED:
+        epoch += 1
+    if sched == NN_SCHED_LINEAR:
+        var total = Int(args[2])
+        var done = Float64(min(total, epoch))
+        return args[0] + pinned_mul_f64(args[1] - args[0], done) / Float64(total)
+    if sched == NN_SCHED_CONSTANT_FACTOR:
+        # torch's closed form is factor + (e >= T)(1 - factor): exactly 1 past T, written as 1
+        return args[0] if epoch < Int(args[1]) else 1.0
+    var total = Int(args[0])
+    var left = 1.0 - Float64(min(total, epoch)) / Float64(total)
+    return identical_pow64(left, args[1])
+
+
+def nn_factor_lr(sched: Int, lr: Float32, args: List[Float64], epoch: Int) raises -> Float32:
+    """lr times nn_factor, rounded once to float32."""
+    var v = pinned_mul_f64(Float64(lr), nn_factor(sched, args, epoch))
+    if not _finite(v) or abs(v) > 3.4028234663852886e38:
+        raise Error("model fit: the schedule's rate is out of float32 range")
+    return Float32(v)
+
+
+def nn_cyclic_value(base: Float64, args: List[Float64], it_in: Int) -> Float64:
+    """torch CyclicLR's rate at its iteration `it_in` (the optimizer steps taken before this one), float64:
+    cycle = floor(1 + it / (up + down)), x = 1 + it / (up + down) - cycle, the scale x / r below r = up / (up +
+    down) and (x - 1) / (r - 1) above, then base + (max_lr - base) scale f with f 1 (triangular), 1 / 2^(cycle - 1)
+    (triangular2) or gamma^it (exp_range)."""
+    var it = it_in
+    comptime if NN_SAB_SCHED:
+        it += 1
+    var up = args[2]
+    var total = up + args[3]
+    var ratio = up / total
+    var q = Float64(it) / total
+    var cycle = floor(1.0 + q)
+    var x = 1.0 + q - cycle
+    var scale: Float64
+    if x <= ratio:
+        scale = x / ratio
+    else:
+        scale = (x - 1.0) / (ratio - 1.0)
+    var height = pinned_mul_f64(args[1] - base, scale)
+    var mode = Int(args[4])
+    if mode == NN_CYCLIC_TRIANGULAR2:
+        height = height / identical_pow64(2.0, cycle - 1.0)
+    elif mode == NN_CYCLIC_EXP_RANGE:
+        height = pinned_mul_f64(height, identical_pow64(args[5], Float64(it)))
+    return base + height
 
 
 def nn_step_lrs(sched: Int, lr: Float32, args: List[Float64], first: Int, count: Int) raises -> List[Float32]:
@@ -272,6 +433,20 @@ def nn_step_lrs(sched: Int, lr: Float32, args: List[Float64], first: Int, count:
     var spec: LrSpec
     if sched == NN_SCHED_LINEAR_WARMUP:
         spec = LrSpec(LR_LINEAR, Int(args[0]), Int(args[1]), 0, Float64(lr), 0.0, 0.0, 0.0)
+    elif sched != NN_SCHED_ONE_CYCLE:
+        # lane p090n-optim: warmup_cosine (the public WarmupCosineLR's table: lr t / w over the warmup, then
+        # eta_min + (lr - eta_min)(1 + cos(pi (t - w) / (total - w))) / 2, eta_min from total_steps on) and cyclic
+        # (nn_cyclic_value, one float64 rate a step rounded to float32), tested after the older two
+        if sched == NN_SCHED_CYCLIC:
+            var base = Float64(lr) if args[0] == -1.0 else args[0]
+            for k in range(count):  # driver-loop: over the fit's optimizer steps (once per fit, host scalars)
+                var v = nn_cyclic_value(base, args, first + k - 1)
+                if not _finite(v) or v < 0.0 or v > 3.4028234663852886e38:
+                    raise Error("model fit: the cyclic schedule's rate at step " + String(first + k)
+                                + " is out of float32 range")
+                rates[k] = Float32(v)
+            return rates^
+        spec = LrSpec(LR_COSINE, Int(args[0]), Int(args[1]), 0, Float64(lr), args[2], 0.0, 0.0)
     else:
         var total = Int(args[0])
         if first + count - 1 > total:
@@ -428,3 +603,171 @@ def nn_opt_step[E: Exec](
         opt_step(ex, cfg, st, t, lr, P, Gr, s3, s2, s1, n)
     else:
         opt_step(ex, cfg, st, t, lr, P, Gr, s1, s2, s3, n)
+
+
+# ---------------------------------------------------------------- lane p090n-optim: radam, adadelta, the training words
+def nn_radam_scalars(b1: Float32, b2: Float32, t: Int, lr: Float32) -> Tuple[Float32, Float32]:
+    """(A, rectified) of RAdam's step t (one-based), torch's _single_tensor_radam in float64 on the host:
+    bc1 = 1 - b1^t, bc2 = 1 - b2^t, rho_inf = 2 / (1 - b2) - 1, rho_t = rho_inf - 2 t b2^t / bc2; for rho_t > 5,
+    rect = sqrt((rho_t - 4)(rho_t - 2) rho_inf / ((rho_inf - 4)(rho_inf - 2) rho_t)) and A = lr rect sqrt(bc2) / bc1
+    (the element body divides by sqrt(v) + eps), else A = lr / bc1 (the unadapted step). Every product that meets
+    an addition is pinned; sqrt and division are correctly rounded, so every host gives the same two words."""
+    var B1 = Float64(b1)
+    var B2 = Float64(b2)
+    var T = Float64(t)
+    var p1 = identical_pow64(B1, T)
+    var p2 = identical_pow64(B2, T)
+    var bc1 = 1.0 - p1
+    var bc2 = 1.0 - p2
+    var rho_inf = 2.0 / (1.0 - B2) - 1.0
+    var rho_t = rho_inf - pinned_mul_f64(pinned_mul_f64(2.0, T), p2) / bc2
+    var lr64 = Float64(lr)
+    if rho_t > 5.0:
+        var num = pinned_mul_f64(pinned_mul_f64(rho_t - 4.0, rho_t - 2.0), rho_inf)
+        var den = pinned_mul_f64(pinned_mul_f64(rho_inf - 4.0, rho_inf - 2.0), rho_t)
+        var rect = sqrt(num / den)
+        return (Float32(pinned_mul_f64(pinned_mul_f64(lr64, rect), sqrt(bc2)) / bc1), Float32(1.0))
+    return (Float32(lr64 / bc1), Float32(0.0))
+
+
+def nn_opt2_step[E: Exec](mut ex: E, cfg: OptConfig, t: Int, lr: Float32, P: FP, Gr: FP, s1: FP, s2: FP, n: Int) raises:
+    """One RAdam or Adadelta step of a Sequential fit: ONE launch over the flat parameter vector
+    (autograd/nn_optim_ops.mojo), the host scalars once a step. s1 and s2 are the saved buffers (optimizer_m_,
+    optimizer_v_): RAdam's moments, Adadelta's accumulated update and square average."""
+    var a = Args()
+    a.p0 = P
+    a.p1 = Gr
+    a.p2 = s1
+    a.p3 = s2
+    a.i1 = t
+    a.i2 = cfg.flags
+    a.f0 = lr
+    a.f1 = cfg.f1
+    a.f2 = cfg.f2
+    a.f3 = cfg.eps
+    a.f4 = cfg.wd
+    if cfg.kind == NN_OPT_RADAM:
+        var sc = nn_radam_scalars(cfg.f1, cfg.f2, t, lr)
+        a.f5 = sc[0]
+        a.f6 = sc[1]
+        ex.launch[OP_NNO_RADAM](a, n)
+    else:
+        ex.launch[OP_NNO_ADADELTA](a, n)
+
+
+def nn_opt2_kind(kind: Int) -> Bool:
+    """Whether the optimizer's step is nn_opt2_step (RAdam, Adadelta)."""
+    return kind == NN_OPT_RADAM or kind == NN_OPT_ADADELTA
+
+
+struct NnTrainLane(Movable):
+    """What a Sequential fit does around the optimizer step for compile's training words and this lane's two
+    optimizers, resolved ONCE per fit. `on` is False for every fit compiled without max_grad_norm (lamb aside),
+    clip_grad_value, accumulation_steps > 1, radam or adadelta: such a fit allocates nothing here and its loop
+    takes the step it took before (one Bool test a batch, autograd/model.mojo).
+
+    Per batch, when on (`before_step`): with accumulation_steps k > 1 the batch's gradients join the group's
+    accumulator (one launch; none for a group of one batch) and only the group's last batch (every k-th, and the
+    epoch's last) steps, with the group's mean gradient; then the clip: clip_grad_norm_ over the whole parameter
+    vector (autograd/optim.mojo's partials and norm launches, the session's fold for one tensor) and
+    clip_grad_value_, applied in one launch. The optimizer step counter of a fit with k > 1 is the optimizer steps
+    taken, epoch * ceil(n_batches / k) + the group's index + 1 (a function of the position, so a resumed fit
+    continues it); with k = 1 it is the batch counter, as before."""
+    var on: Bool
+    var kind_on: Bool
+    var accum: Int
+    var clip_norm: Float32
+    var clip_value: Float32
+    var per_epoch: Int
+    var A: FP
+    var parts: FP
+    var cell: FP
+    var block: Int
+    var nparts: Int
+
+    def __init__[E: Exec](
+        out self, mut ex: E, kind: Int, clip_norm: Float32, clip_value: Float32, accum: Int, n: Int, n_batches: Int,
+    ) raises:
+        self.kind_on = nn_opt2_kind(kind)
+        self.accum = max(accum, 1)
+        self.clip_norm = clip_norm
+        self.clip_value = clip_value
+        self.on = self.kind_on or self.accum > 1 or clip_norm > Float32(0) or clip_value > Float32(0)
+        self.per_epoch = (n_batches + self.accum - 1) // self.accum
+        self.A = dummy_ptr()
+        self.parts = dummy_ptr()
+        self.cell = dummy_ptr()
+        self.block = 1
+        self.nparts = 0
+        if self.accum > 1:
+            self.A = ex.alloc(n)
+        if clip_norm > Float32(0):
+            self.block = ag_fold_block(n)
+            self.nparts = (n + self.block - 1) // self.block
+            self.parts = ex.alloc(self.nparts)
+            self.cell = ex.alloc(2)
+
+    def release[E: Exec](mut self, mut ex: E) raises:
+        if self.accum > 1 or self.clip_norm > Float32(0):
+            ex.sync()
+        if self.accum > 1:
+            ex.free(self.A)
+        if self.clip_norm > Float32(0):
+            ex.free(self.parts)
+            ex.free(self.cell)
+        self.accum = 1
+        self.clip_norm = Float32(0)
+
+    def first_step(self, epoch: Int, consumed: Int) -> Int:
+        """The one-based optimizer step of the first group starting at batch `consumed` of `epoch` (k > 1)."""
+        return epoch * self.per_epoch + consumed // self.accum + 1
+
+    def step_of(self, epoch: Int, bi: Int) -> Int:
+        """The one-based optimizer step that batch `bi` of `epoch` belongs to (k > 1)."""
+        return epoch * self.per_epoch + bi // self.accum + 1
+
+    def before_step[E: Exec](mut self, mut ex: E, Gr: FP, n: Int, bi: Int, n_batches: Int) raises -> Bool:
+        """The accumulation and the clip of batch `bi` (of n_batches); True when the optimizer steps after it."""
+        if self.accum > 1:
+            var j = bi % self.accum
+            var g = min(self.accum, n_batches - (bi - j))
+            if g > 1:
+                var a = Args()
+                a.p0 = Gr
+                a.p1 = self.A
+                if j == 0:
+                    a.i0 = NNO_ACCUM_FIRST
+                elif j < g - 1:
+                    a.i0 = NNO_ACCUM_ADD
+                else:
+                    a.i0 = NNO_ACCUM_FINISH
+                    a.f0 = Float32(g)
+                ex.launch[OP_NNO_ACCUM](a, n)
+            if j < g - 1:
+                return False
+        var bits = 0
+        if self.clip_norm > Float32(0):
+            var p = Args()
+            p.p0 = Gr
+            p.p1 = self.parts
+            p.i0 = n
+            p.i1 = self.block
+            ex.launch[OP_AGO_SUMSQ_PART](p, self.nparts)
+            var q = Args()
+            q.p0 = self.parts
+            q.p1 = self.cell
+            q.i0 = self.nparts
+            q.i1 = 3  # the vector's one tensor is the step's first and last
+            q.f0 = self.clip_norm
+            ex.launch[OP_AGO_NORM_ACC](q, 1)
+            bits = 1
+        if self.clip_value > Float32(0):
+            bits |= 2
+        if bits != 0:
+            var c = Args()
+            c.p0 = Gr
+            c.p1 = self.cell  # read only with the norm clip (bit 0)
+            c.i0 = bits
+            c.f0 = self.clip_value
+            ex.launch[OP_NNO_CLIP_APPLY](c, n)
+        return True
