@@ -8,6 +8,7 @@
  ],
  "fn-conformal-split-regression": "conformal",
  "fn-conformal-split-classification": "conformal",
+ "fn-conformal-cross": "conformal",
  "fn-conformal-split-estimators": [
   "conformal",
   "linear"

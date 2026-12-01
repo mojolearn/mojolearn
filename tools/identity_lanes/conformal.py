@@ -101,12 +101,42 @@ def _(ml, X, yc, yr, Xh=None):
     return _functions_resident(ml, "split_conformal_set", run, form="scalar")
 
 
+@lane("fn-conformal-cross")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.conformal.conformal_folds and cross_conformal_interval (lane nf-conformal, 2026-12-01; RECORD OWED):
+    the folds of 300 rows under two seeds and leave-one-out; 300 training rows of `_conformal_regression_fixture`
+    with five fold models' predictions of 80 test rows (each fold model's prediction is the test target shifted by
+    a fold-specific rounded offset, IEEE elementwise); CV+, minmax and base at three levels, and the infinite ends of
+    a level the rows cannot certify."""
+    y, yhat, _s = _conformal_regression_fixture(380, "fn-conformal-cross")
+    cf = ml.conformal
+    folds = cf.conformal_folds(300, 5, random_state=17)
+    fw = np.asarray(folds)
+    offsets = np.round(_hw((5,), "fn-conformal-cross:o", -0.5, 0.5).astype(np.float64), 2)
+    mu = np.ascontiguousarray(np.round(yhat[300:][None, :] + offsets[:, None], 3))
+    levels = [0.8, 0.9, 0.95]
+
+    def run(p):
+        return dict(
+            folds=_functions_d(folds, cf.conformal_folds(300, 5, random_state=18), cf.conformal_folds(12, -1)),
+            plus=_functions_d(cf.cross_conformal_interval(y[:300], yhat[:300], fw, mu, confidence_level=levels)),
+            minmax=_functions_d(cf.cross_conformal_interval(y[:300], yhat[:300], fw, mu, confidence_level=levels,
+                                                            method="minmax")),
+            base=_functions_d(cf.cross_conformal_interval(y[:300], yhat[:300], fw, mu, y_pred=yhat[300:],
+                                                          confidence_level=levels, method="base")),
+            infinite=_functions_d(cf.cross_conformal_interval(y[:300], yhat[:300], fw, mu, confidence_level=0.999,
+                                                              allow_infinite_bounds=True)))
+
+    return _functions_resident(ml, "cross_conformal_interval", run, form="scalar")
+
+
 @lane("fn-conformal-split-estimators")
 def _(ml, X, yc, yr, Xh=None):
     """mojolearn.conformal.SplitConformalRegressor and SplitConformalClassifier over LinearRegression and
     LogisticRegression (lane nf-conformal, 2026-12-01; RECORD OWED): 120 training, 60 conformalization and 20 test
     rows of three features; each wrapper fitted (prefit=False) through the native estimator entry, conformalized and
-    queried; the parts digest the scores, the intervals and the sets."""
+    queried; CrossConformalRegressor with three shuffled folds (CV+, the mean and the median aggregate); the parts
+    digest the scores, the folds, the intervals and the sets."""
     n = 200
     Xf = np.round(_hw((n, 3), "fn-conformal-split-estimators:x", -1.0, 1.0).astype(np.float64), 3)
     yreg = np.round((Xf[:, 0] * 2.0 - Xf[:, 1]) + _hw((n,), "fn-conformal-split-estimators:e", -0.2, 0.2), 3)
@@ -122,8 +152,13 @@ def _(ml, X, yc, yr, Xh=None):
                                           conformity_score="aps")
         scc.fit(Xf[tr], ycls[tr]).conformalize(Xf[ca], ycls[ca])
         cls_pred, cls_sets = scc.predict_set(Xf[te])
+        ccr = cf.CrossConformalRegressor(ml.LinearRegression(), confidence_level=0.8, cv=3, random_state=5)
+        ccr.fit_conformalize(Xf[:180], yreg[:180])
+        ccr_pred, ccr_iv = ccr.predict_interval(Xf[te])
+        ccr_med = ccr.predict(Xf[te], aggregate_predictions="median")
         return dict(regressor=_functions_d(scr.conformity_scores_, reg_pred, reg_iv),
-                    classifier=_functions_d(scc.conformity_scores_, cls_pred, cls_sets))
+                    classifier=_functions_d(scc.conformity_scores_, cls_pred, cls_sets),
+                    cross=_functions_d(ccr.folds_, ccr.conformity_scores_, ccr_pred, ccr_iv, ccr_med))
 
     return _functions_resident(ml, "SplitConformalRegressor", run, form="scalar")
 
@@ -133,7 +168,10 @@ _one_sided("fn-conformal-split-regression", missing="gpu",
                   "is refused by name")
 _one_sided("fn-conformal-split-classification", missing="gpu",
            reason="split_conformal_set runs on the host cores in float64; device='gpu' is refused by name")
+_one_sided("fn-conformal-cross", missing="gpu",
+           reason="conformal_folds and cross_conformal_interval run on the host cores in float64; device='gpu' is "
+                  "refused by name")
 _one_sided("fn-conformal-split-estimators", missing="gpu",
            reason="the conformal wrappers' own step runs on the host cores; device='gpu' is refused by name")
 _batch_decl(_CONFORMAL_BATCH_NA, "fn-conformal-split-regression", "fn-conformal-split-classification",
-            "fn-conformal-split-estimators")
+            "fn-conformal-cross", "fn-conformal-split-estimators")

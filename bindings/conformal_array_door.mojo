@@ -12,10 +12,14 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.conformal_unpack import (
     ConfVec, ConfBlock, conf_none, conf_vec, conf_mat, conf_same, conf_levels, conf_float, conf_int, conf_flag,
-    conf_choice, conf_seed, conf_device, conf_codes, conf_positive, conf_f64_out, conf_u8_out, conf_shape3, conf_block,
+    conf_choice, conf_seed, conf_device, conf_codes, conf_positive, conf_f64_out, conf_u8_out, conf_i32_out,
+    conf_shape3, conf_block,
 )
-from conformal.common import F64P, U8P
-from conformal.split import SplitCalibration, split_calibrate, split_intervals, level_quantiles
+from conformal.common import F64P, U8P, I32P, CONFORMAL_MAX_ROWS, assign_folds, first_bad_code, sorted_words
+from conformal.split import (
+    SplitCalibration, split_calibrate, split_intervals, split_scores, level_quantiles, level_ranks,
+)
+from conformal.cross import cross_run, METHOD_PLUS, METHOD_MINMAX, METHOD_BASE
 from conformal.classify import (
     ClassCalibration, class_calibrate, class_sets, CLASS_LAC, CLASS_APS, CLASS_RAPS, LAST_FALSE, LAST_TRUE,
     LAST_RANDOMIZED,
@@ -263,3 +267,86 @@ def conformal_class_width(args: PythonObject, context: PythonObject) raises -> P
         out = class_width(bp, n, k_classes, n_levels)
     _ = block^
     return conf_f64_out(out, Python.tuple(n_levels), context)
+
+
+# ---------------------------------------------------------------- folds and cross-conformal regression
+
+
+def cross_method_names() -> List[String]:
+    var names: List[String] = ["plus", "minmax", "base"]
+    return names^
+
+
+def conformal_folds(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """conformal_folds(n_samples, n_splits, random_state, device): every row's fold (hazard row 4)."""
+    var who = String("conformal_folds")
+    conf_device(args[3], who, context)
+    var n = conf_int(args[0], who, "n_samples")
+    if n < 1 or n >= CONFORMAL_MAX_ROWS:
+        raise Error("ValueError: " + who + ": n_samples must be between 1 and 2**31 - 1")
+    var k = conf_int(args[1], who, "n_splits")
+    if k == -1:
+        k = n
+    if k < 2 or k > n:
+        raise Error("ValueError: " + who + ": n_splits must be -1 (leave-one-out) or between 2 and n_samples="
+                    + String(n) + ", got " + String(k))
+    var seed = conf_seed(args[2], who) if k != n else UInt64(0)
+    var out = List[Int32](length=n, fill=0)
+    var op = I32P(unsafe_from_address=Int(out.unsafe_ptr()))
+    with GILReleased(Python()):
+        assign_folds(n, k, seed, op)
+    return conf_i32_out(out, Python.tuple(n), context)
+
+
+def conformal_cross_interval(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """cross_conformal_interval(y_true, y_pred_oof, folds, y_pred_folds, y_pred, confidence_level, method,
+    allow_infinite_bounds, device)."""
+    # UNPACK
+    var who = String("cross_conformal_interval")
+    conf_device(args[8], who, context)
+    var y = conf_vec(args[0], who, "y_true", context)
+    var oof = conf_vec(args[1], who, "y_pred_oof", context)
+    var folds = conf_vec(args[2], who, "folds", context)
+    var mu = conf_mat(args[3], who, "y_pred_folds", context)
+    if y.n < 1:
+        raise Error("ValueError: " + who + ": y_true must hold at least one row")
+    conf_same(oof, y.n, who, "y_pred_oof", "y_true")
+    conf_same(folds, y.n, who, "folds", "y_true")
+    var n_folds = mu.n
+    var bad = first_bad_code(folds.ptr(), folds.n, n_folds)
+    if bad >= 0:
+        raise Error("ValueError: " + who + ": folds must hold fold indices 0 .. " + String(n_folds - 1)
+                    + " (the rows of y_pred_folds); row " + String(bad) + " holds " + String(folds.ptr()[bad]))
+    var levels = conf_levels(args[5], who, context)
+    var method = conf_choice(args[6], who, "method", cross_method_names())
+    var clip = not conf_flag(args[7], who, "allow_infinite_bounds")
+    var n_test = mu.cols
+    var yhat = conf_none()
+    if method == METHOD_BASE:
+        if args[4] is None:
+            raise Error("ValueError: " + who + ": method='base' needs y_pred (the prediction of a model fitted on"
+                        + " every row)")
+        yhat = conf_vec(args[4], who, "y_pred", context)
+        conf_same(yhat, n_test, who, "y_pred", "the columns of y_pred_folds")
+    var n = y.n
+    var n_levels = levels.n
+    var yp = y.ptr()
+    var op_ = oof.ptr()
+    var fp = folds.ptr()
+    var mp = mu.ptr()
+    var hp = yhat.ptr() if method == METHOD_BASE else mp
+    var lp = levels.ptr()
+    var out = List[Float64](length=n_test * 2 * n_levels, fill=0.0)
+    var dp = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
+    # RUN
+    with GILReleased(Python()):
+        cross_run(yp, op_, fp, n, mp, n_folds, n_test, hp, method, lp, n_levels, clip, dp)
+    _ = y^
+    _ = oof^
+    _ = folds^
+    _ = mu^
+    _ = yhat^
+    _ = levels^
+    # PACK
+    return conf_f64_out(out, conf_shape3(n_test, 2, n_levels), context)
+

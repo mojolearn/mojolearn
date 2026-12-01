@@ -17,6 +17,10 @@ from conformal.classify import (
     LAST_RANDOMIZED,
 )
 from conformal.metrics import regression_coverage, regression_width, class_coverage, class_width
+from conformal.cross import (
+    cross_run, group_by_fold, complement_rows, fold_rows, aggregate_folds, METHOD_PLUS, METHOD_MINMAX, METHOD_BASE,
+    AGG_MEAN, AGG_MEDIAN,
+)
 
 
 def _p(values: List[Float64]) -> F64P:
@@ -201,6 +205,73 @@ def check_labels() raises:
     require(codes_from_labels(_p(bad), 3, _p(classes), 3, _p(codes)) == 1, "row 1 holds an unknown label")
 
 
+def check_folds() raises:
+    """Hazard row 4: KFold sizes, a pure function of the seed (two calls agree, another seed differs), leave-one-out
+    without a draw, and the fold tables (buckets ascending, complements ascending)."""
+    var n = 103
+    var a = List[Int32](length=n, fill=-1)
+    var b = List[Int32](length=n, fill=-1)
+    var c = List[Int32](length=n, fill=-1)
+    assign_folds(n, 5, 42, I32P(unsafe_from_address=Int(a.unsafe_ptr())))
+    assign_folds(n, 5, 42, I32P(unsafe_from_address=Int(b.unsafe_ptr())))
+    assign_folds(n, 5, 43, I32P(unsafe_from_address=Int(c.unsafe_ptr())))
+    var sizes = List[Int](length=5, fill=0)
+    var differ = 0
+    for i in range(n):  # small-loop(check rows)
+        require(a[i] == b[i], "folds repeat under one seed")
+        require(a[i] >= 0 and a[i] < 5, "fold in range")
+        sizes[Int(a[i])] += 1
+        if a[i] != c[i]:
+            differ += 1
+    require(sizes[0] == 21 and sizes[1] == 21 and sizes[2] == 21 and sizes[3] == 20 and sizes[4] == 20,
+            "KFold sizes 21, 21, 21, 20, 20")
+    require(differ > 0, "another seed gives other folds")
+    require(fold_of_position(0, 10, 3) == 0 and fold_of_position(3, 10, 3) == 0 and fold_of_position(4, 10, 3) == 1
+            and fold_of_position(9, 10, 3) == 2, "positions to folds: runs of 4, 3, 3")
+    var loo = List[Int32](length=7, fill=-1)
+    assign_folds(7, 7, 99, I32P(unsafe_from_address=Int(loo.unsafe_ptr())))
+    for i in range(7):  # small-loop(7 rows)
+        require(Int(loo[i]) == i, "leave-one-out: row i is fold i")
+    var words = List[Float64](length=n, fill=0.0)
+    for i in range(n):  # small-loop(check rows)
+        words[i] = Float64(Int(a[i]))
+    var table = group_by_fold(_p(words), n, 5)
+    for f in range(5):  # small-loop(5 folds)
+        var inside = fold_rows(table, f)
+        var outside = complement_rows(_p(words), n, f, len(inside))
+        require(len(inside) == sizes[f] and len(outside) == n - sizes[f], "fold table sizes")
+        for j in range(len(inside)):  # small-loop(fold rows)
+            require(Int(a[inside[j]]) == f and (j == 0 or inside[j - 1] < inside[j]), "fold rows ascending")
+        for j in range(len(outside)):  # small-loop(training rows)
+            require(Int(a[outside[j]]) != f and (j == 0 or outside[j - 1] < outside[j]), "training rows ascending")
+
+
+def check_cross() raises:
+    """CV+, minmax and base on a hand-solved case: residuals [0.5, 0, 1, 1], folds [0, 0, 1, 1], fold models
+    predicting 10 and 12; at 0.5 over four rows k = 3 and the lower rank is 2."""
+    var y: List[Float64] = [1.0, 2.0, 3.0, 4.0]
+    var oof: List[Float64] = [1.5, 2.0, 2.0, 5.0]
+    var folds: List[Float64] = [0.0, 0.0, 1.0, 1.0]
+    var mu: List[Float64] = [10.0, 12.0]
+    var full: List[Float64] = [11.0]
+    var lv: List[Float64] = [0.5]
+    var out = List[Float64](length=2, fill=0.0)
+    cross_run(_p(y), _p(oof), _p(folds), 4, _p(mu), 2, 1, _p(full), METHOD_PLUS, _p(lv), 1, True, _p(out))
+    require(out[0] == 10.0 and out[1] == 13.0, "CV+: [10, 13]")
+    cross_run(_p(y), _p(oof), _p(folds), 4, _p(mu), 2, 1, _p(full), METHOD_MINMAX, _p(lv), 1, True, _p(out))
+    require(out[0] == 9.0 and out[1] == 13.0, "minmax: [9, 13]")
+    cross_run(_p(y), _p(oof), _p(folds), 4, _p(mu), 2, 1, _p(full), METHOD_BASE, _p(lv), 1, True, _p(out))
+    require(out[0] == 10.0 and out[1] == 12.0, "base: [10, 12]")
+    var agg = List[Float64](length=1, fill=0.0)
+    var three: List[Float64] = [4.0, 1.0, 2.5]
+    aggregate_folds(_p(three), 1, 3, AGG_MEDIAN, _p(agg))
+    require(agg[0] == 2.5, "median of three")
+    aggregate_folds(_p(mu), 1, 2, AGG_MEDIAN, _p(agg))
+    require(agg[0] == 11.0, "median of two is the half-sum")
+    aggregate_folds(_p(three), 1, 3, AGG_MEAN, _p(agg))
+    require(agg[0] == 7.5 / 3.0, "mean in fold order")
+
+
 def conformal_case(which: Int) raises:
     """One independent case of the suite."""
     if which == 0:
@@ -217,9 +288,13 @@ def conformal_case(which: Int) raises:
         check_fixed_sum()
     elif which == 6:
         check_labels()
+    elif which == 7:
+        check_folds()
+    elif which == 8:
+        check_cross()
 
 
-comptime CONFORMAL_CASES = 7
+comptime CONFORMAL_CASES = 9
 
 
 def run_checks() raises:

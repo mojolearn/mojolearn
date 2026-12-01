@@ -23,19 +23,22 @@ comptime _CONF_HAS_CPU = True
 
 struct ConfVec(Movable):
     """One admitted float64 input: the array whose words are read (kept alive by the caller through the run), its
-    address, its rows and columns (1 for a vector) and whether it was a scalar."""
+    address, its rows and columns (1 for a vector), whether it was a scalar and whether it was admitted as a
+    matrix."""
     var array: PythonObject
     var address: Int
     var n: Int
     var cols: Int
     var scalar: Bool
+    var matrix: Bool
 
-    def __init__(out self, array: PythonObject, address: Int, n: Int, cols: Int, scalar: Bool):
+    def __init__(out self, array: PythonObject, address: Int, n: Int, cols: Int, scalar: Bool, matrix: Bool):
         self.array = array
         self.address = address
         self.n = n
         self.cols = cols
         self.scalar = scalar
+        self.matrix = matrix
 
     def ptr(self) -> F64P:
         return F64P(unsafe_from_address=self.address)
@@ -43,7 +46,7 @@ struct ConfVec(Movable):
 
 def conf_none() -> ConfVec:
     """An absent optional input (address 0)."""
-    return ConfVec(PythonObject(None), 0, 0, 1, False)
+    return ConfVec(PythonObject(None), 0, 0, 1, False, False)
 
 
 def _admit(source: PythonObject, who: String, name: String, context: PythonObject) raises -> PythonObject:
@@ -70,7 +73,7 @@ def conf_vec(source: PythonObject, who: String, name: String, context: PythonObj
     var address = Int(py=classical_address(arr))
     if not host_all_finite_f64(F64P(unsafe_from_address=address), rows):
         raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
-    return ConfVec(arr, address, rows, 1, nd == 0)
+    return ConfVec(arr, address, rows, 1, nd == 0, False)
 
 
 def conf_mat(source: PythonObject, who: String, name: String, context: PythonObject) raises -> ConfVec:
@@ -86,7 +89,7 @@ def conf_mat(source: PythonObject, who: String, name: String, context: PythonObj
     var address = Int(py=classical_address(arr))
     if not host_all_finite_f64(F64P(unsafe_from_address=address), rows * cols):
         raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
-    return ConfVec(arr, address, rows, cols, False)
+    return ConfVec(arr, address, rows, cols, False, True)
 
 
 def conf_same(v: ConfVec, n: Int, who: String, name: String, other: String) raises:
@@ -128,10 +131,14 @@ def conf_float(value: PythonObject, who: String, name: String) raises -> Float64
 
 
 def conf_int(value: PythonObject, who: String, name: String) raises -> Int:
+    """An integer (a Python int or any integer with __index__, such as a NumPy integer); a bool is refused."""
     var b = native_loaded_module("builtins")
-    if py_type(value) is b.bool or not Bool(py=py_call(b.isinstance, value, b.int)):
+    if py_type(value) is b.bool or py_type(value) is b.float or py_type(value) is b.str:
         raise Error("TypeError: " + who + ": " + name + " must be an integer")
-    return Int(py=value)
+    try:
+        return Int(py=py_call(native_loaded_module("operator").index, value))
+    except:
+        raise Error("TypeError: " + who + ": " + name + " must be an integer")
 
 
 def conf_flag(value: PythonObject, who: String, name: String) raises -> Bool:

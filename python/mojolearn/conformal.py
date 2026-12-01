@@ -3,20 +3,22 @@
 """Conformal prediction: prediction intervals and prediction sets with a finite-sample coverage guarantee.
 
 The array functions take predictions and targets as arrays, so they work with any estimator's output. The
-estimator wrappers (`SplitConformalRegressor`, `SplitConformalClassifier`) follow MAPIE's names and methods and
-fit and query a mojolearn estimator natively. Every function is one native call; the computation runs on the CPU
+estimator wrappers (`SplitConformalRegressor`, `SplitConformalClassifier`, `CrossConformalRegressor`) follow MAPIE's
+names and methods and fit and query a mojolearn estimator natively. Every function is one native call; the computation runs on the CPU
 in float64, with every rank and tie decided by a fixed rule, so the same inputs give the same bits on every
 machine.
 """
 from ._conformal_door import (CALL as _CALL, CONTEXT as _CONTEXT, SPLIT_INTERVAL, SPLIT_SET, REG_COVERAGE,
-                              REG_WIDTH, CLASS_COVERAGE, CLASS_WIDTH)
+                              REG_WIDTH, CLASS_COVERAGE, CLASS_WIDTH, FOLDS, CROSS_INTERVAL)
 
 __all__ = ["split_conformal_interval", "split_conformal_set", "regression_coverage_score",
            "regression_mean_width_score", "classification_coverage_score", "classification_mean_width_score",
-           "SplitConformalRegressor", "SplitConformalClassifier"]
+           "conformal_folds", "cross_conformal_interval",
+           "SplitConformalRegressor", "SplitConformalClassifier", "CrossConformalRegressor"]
 
 #: name -> the module that defines it (the estimator wrappers connect the native estimator entry at their import)
-_LAZY = dict.fromkeys(("SplitConformalRegressor", "SplitConformalClassifier"), "_conformal_estimators")
+_LAZY = dict.fromkeys(("SplitConformalRegressor", "SplitConformalClassifier", "CrossConformalRegressor"),
+                      "_conformal_estimators")
 
 
 def __getattr__(name):
@@ -238,3 +240,83 @@ def classification_mean_width_score(y_pred_set, *, device=None):
     [1.5]
     """
     return _CALL(CLASS_WIDTH, (y_pred_set, device), _CONTEXT)
+
+
+def conformal_folds(n_samples, n_splits=5, *, random_state=None, device=None):
+    """The fold of every row for cross-conformal prediction.
+
+    Rows are shuffled by a counter-based random stream (each row's position is a pure function of the seed and its
+    index) and cut into ``n_splits`` consecutive runs, the first ``n_samples % n_splits`` one row longer, as
+    scikit-learn's ``KFold(shuffle=True)`` sizes them.
+
+    Parameters
+    ----------
+    n_samples : int
+    n_splits : int, default 5
+        Between 2 and ``n_samples``; -1 (or ``n_samples``) is leave-one-out: row ``i`` is fold ``i``.
+    random_state : int or None, default None
+        Seed of the shuffle; None draws one from the operating system.
+    device : {None, "cpu"}, default None
+        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+
+    Returns
+    -------
+    Array of shape (n_samples,), int32
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import conformal
+    >>> folds = np.asarray(conformal.conformal_folds(10, 3, random_state=0))
+    >>> sorted(np.bincount(folds).tolist())
+    [3, 3, 4]
+    """
+    return _CALL(FOLDS, (n_samples, n_splits, random_state, device), _CONTEXT)
+
+
+def cross_conformal_interval(y_true, y_pred_oof, folds, y_pred_folds, *, y_pred=None, confidence_level=0.9,
+                             method="plus", allow_infinite_bounds=False, device=None):
+    """Cross-conformal (CV+, jackknife+) prediction intervals from out-of-fold predictions.
+
+    Each training row ``i`` was predicted by the model of the fold that left it out, with residual
+    ``R_i = |y_i - y_pred_oof_i|``. At confidence level ``c`` over ``n`` rows, with ``k = ceil((n + 1) c)``:
+
+    - ``"plus"`` (CV+, or jackknife+ with leave-one-out folds): the lower bound of a new row is the
+      ``(n + 1 - k)``-th smallest of ``mu_{-f_i}(x) - R_i`` and the upper bound the ``k``-th smallest of
+      ``mu_{-f_i}(x) + R_i``, where ``mu_{-f}`` is the model fitted without fold ``f``.
+    - ``"minmax"``: ``[min_f mu_{-f}(x) - Q, max_f mu_{-f}(x) + Q]`` with ``Q`` the ``k``-th smallest residual.
+    - ``"base"``: ``y_pred -/+ Q``, ``y_pred`` the prediction of a model fitted on every row.
+
+    Parameters
+    ----------
+    y_true : array-like of shape (n_samples,)
+    y_pred_oof : array-like of shape (n_samples,)
+        Out-of-fold predictions of the training rows.
+    folds : array-like of shape (n_samples,)
+        The fold of each training row, ``0 .. n_splits - 1`` (for example from `conformal_folds`).
+    y_pred_folds : array-like of shape (n_splits, n_test)
+        Row ``f``: the predictions of the new rows by the model fitted without fold ``f``.
+    y_pred : array-like of shape (n_test,) or None, default None
+        Required by ``method="base"``.
+    confidence_level : float or array-like of floats, default 0.9
+    method : {"plus", "minmax", "base"}, default "plus"
+    allow_infinite_bounds : bool, default False
+        When a level needs more rows than were given, True returns infinite bounds; False the extreme value.
+    device : {None, "cpu"}, default None
+        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+
+    Returns
+    -------
+    Array of shape (n_test, 2, n_confidence_levels), float64
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import conformal
+    >>> iv = conformal.cross_conformal_interval([1.0, 2.0, 3.0, 4.0], [1.5, 2.0, 2.0, 5.0], [0, 0, 1, 1],
+    ...                                         [[10.0], [12.0]], confidence_level=0.5)
+    >>> np.asarray(iv)[0, :, 0].tolist()
+    [10.0, 13.0]
+    """
+    return _CALL(CROSS_INTERVAL, (y_true, y_pred_oof, folds, y_pred_folds, y_pred, confidence_level, method,
+                                  allow_infinite_bounds, device), _CONTEXT)

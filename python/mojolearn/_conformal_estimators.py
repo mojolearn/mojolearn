@@ -9,9 +9,10 @@ its plan table and MAPIE's default estimators into the family's context once, at
 of `mojolearn.conformal` never load model selection or the linear family).
 """
 from ._conformal_door import (CALL as _CALL, CONTEXT as _CONTEXT, SCR_FIT, SCR_CONFORMALIZE, SCR_PREDICT_INTERVAL,
-                              SCR_PREDICT, SCC_FIT, SCC_CONFORMALIZE, SCC_PREDICT_SET, SCC_PREDICT)
+                              SCR_PREDICT, SCC_FIT, SCC_CONFORMALIZE, SCC_PREDICT_SET, SCC_PREDICT,
+                              CCR_FIT_CONFORMALIZE, CCR_PREDICT_INTERVAL, CCR_PREDICT)
 
-__all__ = ["SplitConformalRegressor", "SplitConformalClassifier"]
+__all__ = ["SplitConformalRegressor", "SplitConformalClassifier", "CrossConformalRegressor"]
 
 
 def _connect():
@@ -263,3 +264,115 @@ class SplitConformalClassifier:
         y_pred : the estimator's predictions
         """
         return _CALL(SCC_PREDICT, (self, X), _CONTEXT)
+
+
+class CrossConformalRegressor:
+    """Cross-conformal prediction intervals (CV+, jackknife+, minmax, base) over a regressor (MAPIE's class).
+
+    ``fit_conformalize`` fits one clone of the estimator per fold on the other folds' rows, predicts each fold's
+    rows with the model that left them out, and fits one more clone on every row. ``predict_interval`` combines the
+    fold models' predictions with the out-of-fold residuals (see `cross_conformal_interval`).
+
+    Parameters
+    ----------
+    estimator : mojolearn regressor or None, default None
+        None uses ``mojolearn.LinearRegression()``.
+    confidence_level : float or list of floats, default 0.9
+        Target coverage, each strictly between 0 and 1.
+    conformity_score : {"absolute"}, default "absolute"
+    method : {"plus", "minmax", "base"}, default "plus"
+    cv : int, default 5
+        The number of folds (at least 2), or -1 for leave-one-out (jackknife+). The rows are shuffled by a
+        counter-based stream seeded by ``random_state`` (see `conformal_folds`); other splitters are refused.
+    n_jobs, verbose : accepted for MAPIE compatibility
+        The fold models are fitted one after another, each across every core.
+    random_state : int or None, default None
+        Seed of the fold shuffle.
+    device : {None, "cpu"}, default None
+        Where the conformal step runs (the CPU); the estimator runs where its own ``device`` says.
+
+    Attributes
+    ----------
+    estimators_ : list of the fold models
+    estimator_ : the model fitted on every row
+    folds_ : Array of shape (n_samples,), int32
+    conformity_scores_ : Array of shape (n_samples,), float64 (the out-of-fold absolute residuals)
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> from mojolearn.conformal import CrossConformalRegressor
+    >>> X = np.arange(60, dtype=np.float64).reshape(30, 2); y = X[:, 0] - 0.5 * X[:, 1]
+    >>> ccr = CrossConformalRegressor(mojolearn.LinearRegression(), confidence_level=0.8, cv=3, random_state=0)
+    >>> y_pred, intervals = ccr.fit_conformalize(X, y).predict_interval(X[:2])
+    >>> np.asarray(intervals).shape
+    (2, 2, 1)
+    """
+
+    def __init__(self, estimator=None, confidence_level=0.9, conformity_score="absolute", method="plus", cv=5,
+                 n_jobs=None, verbose=0, random_state=None, *, device=None):
+        self.estimator = estimator
+        self.confidence_level = confidence_level
+        self.conformity_score = conformity_score
+        self.method = method
+        self.cv = cv
+        self.n_jobs = n_jobs
+        self.verbose = verbose
+        self.random_state = random_state
+        self.device = device
+
+    def fit_conformalize(self, X, y, groups=None, fit_params=None, predict_params=None):
+        """Fit the fold models and the full model, and compute the out-of-fold residuals.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+        y : array-like of shape (n_samples,)
+        groups : None
+            Group folds are not offered (ValueError); compute the fold models yourself and use
+            `cross_conformal_interval`.
+        fit_params, predict_params : dict or None, default None
+            Keyword arguments of the estimator's ``fit`` and ``predict``.
+
+        Returns
+        -------
+        self : CrossConformalRegressor
+        """
+        return _CALL(CCR_FIT_CONFORMALIZE, (self, X, y, groups, fit_params, predict_params), _CONTEXT)
+
+    def predict_interval(self, X, aggregate_predictions="mean", minimize_interval_width=False,
+                         allow_infinite_bounds=False):
+        """Point predictions and prediction intervals.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+        aggregate_predictions : {"mean", "median"} or None, default "mean"
+            How the fold models' predictions make the point prediction; None uses the model fitted on every row.
+        minimize_interval_width : bool, default False
+            Has no effect for the absolute score.
+        allow_infinite_bounds : bool, default False
+            When a level needs more rows than were given, True returns infinite bounds; False the extreme value.
+
+        Returns
+        -------
+        y_pred : Array of shape (n_samples,), float64 (the estimator's own output when ``aggregate_predictions`` is
+            None)
+        y_pred_intervals : Array of shape (n_samples, 2, n_confidence_levels), float64
+        """
+        return _CALL(CCR_PREDICT_INTERVAL, (self, X, aggregate_predictions, minimize_interval_width,
+                                            allow_infinite_bounds), _CONTEXT)
+
+    def predict(self, X, aggregate_predictions="mean"):
+        """Point predictions (the fold models' mean or median, or the full model's with None).
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+        aggregate_predictions : {"mean", "median"} or None, default "mean"
+
+        Returns
+        -------
+        y_pred : Array of shape (n_samples,)
+        """
+        return _CALL(CCR_PREDICT, (self, X, aggregate_predictions), _CONTEXT)
