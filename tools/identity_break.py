@@ -1941,6 +1941,8 @@ LANE_REVISIONS = {
     # laplace-scratch-2 (2026-12-01): Laplace is the directional passes (nlme/laplace_hd.mojo): the nlme lane's three
     # Laplace fits are Laplace fits again, with new bits on every column together (NON_SIZE_REVISIONS)
     "nlme": "passes-20261201-2",
+    "nlme-saem": "passes-20261201-2",  # lane nlme-passes-1 (NON_SIZE_REVISIONS)
+    "nlme-nmtran": "passes-20261201-2",  # lane nlme-passes-1 (NON_SIZE_REVISIONS)
     # diverge-survival-1 (2026-12-01): the NVIDIA / AMD float64 exp and log of the survival words round every product on its own (Cox), a
     # NaN that reaches an output is one word (weighted Kaplan-Meier bands, spatial_autocorr) (NON_SIZE_REVISIONS)
     "fn-survival-km": "diverge-survival-20261201-1",
@@ -2061,6 +2063,12 @@ NON_SIZE_REVISIONS = {
             "2026-12-01 (lane nlme-passes-1): FO, FOCE, FOCEI, the diagnostics, the EBV variances and the simulation "
             "compute by directional passes in place of the second-order jets, and the inner search ends with Newton "
             "polish steps: every hashed part of the lane changes on every column together; fixture sizes unchanged",
+    "nlme-saem": "2026-12-01 (lane nlme-passes-1, Andrew: replace on size): every NLME method computes by directional passes on "
+                 "eight-word numbers in place of the jets (nlme/hd.mojo, nlme/pk.mojo); the words of this lane change on "
+                 "every column together; fixture sizes unchanged",
+    "nlme-nmtran": "2026-12-01 (lane nlme-passes-1, Andrew: replace on size): every NLME method computes by directional passes on "
+                 "eight-word numbers in place of the jets (nlme/hd.mojo, nlme/pk.mojo); the words of this lane change on "
+                 "every column together; fixture sizes unchanged",
     "generic-params-sequence": "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
                                "(optimizers, schedules, blocks), whose parameter parts are now digested; 2026-12-01 (lane "
                                "smoke4-recipes-1): an Array parameter set to its own value compares equal by content, so "
