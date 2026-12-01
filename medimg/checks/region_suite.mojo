@@ -42,7 +42,7 @@ def _words2(h: Int, w: Int, connectivity: Int, center: Bool) -> List[Int]:
 
 
 def _run(op: Int, x: List[Float32], n_out: Int, ints: List[Int], floats: List[Float64], mut result: Int) raises -> List[UInt8]:
-    """A table operation writing uint8 words (or, for op 3, Int64 labels viewed as 8 bytes each)."""
+    """A table operation writing uint8 words (or, for op 3, Int64 labels viewed as 8 raw each)."""
     var out = List[UInt8](length=n_out, fill=UInt8(7))
     var a: List[Int] = [Int(x.unsafe_ptr()), Int(out.unsafe_ptr())]
     comptime if CPU_COLUMN_BUILD:
@@ -58,8 +58,8 @@ def _run(op: Int, x: List[Float32], n_out: Int, ints: List[Int], floats: List[Fl
         return out^
 
 
-def _labels_of(bytes: List[UInt8], n: Int) -> List[Int]:
-    var p = bytes.unsafe_ptr().bitcast[Int64]()
+def _labels_of(raw: List[UInt8], n: Int) -> List[Int]:
+    var p = raw.unsafe_ptr().bitcast[Int64]()
     var out = List[Int]()
     for i in range(n):
         out.append(Int(p[i]))
@@ -71,16 +71,16 @@ def test_label_numbering() raises:
     var count = 0
     var w = _words2(3, 4, 1, False)
     w.append(1)
-    var bytes = _run(MI_OP_LABEL, img, 8 * 12, w, [0.0], count)
-    var lab = _labels_of(bytes, 12)
+    var raw = _run(MI_OP_LABEL, img, 8 * 12, w, [0.0], count)
+    var lab = _labels_of(raw, 12)
     var want: List[Int] = [1, 1, 0, 2, 0, 1, 0, 2, 3, 0, 4, 0]
     require(count == 4, "connectivity 1: four regions, got " + String(count))
     for i in range(12):
         require(lab[i] == want[i], "connectivity 1 label at " + String(i))
     var w2 = _words2(3, 4, 2, False)
     w2.append(1)
-    bytes = _run(MI_OP_LABEL, img, 8 * 12, w2, [0.0], count)
-    lab = _labels_of(bytes, 12)
+    raw = _run(MI_OP_LABEL, img, 8 * 12, w2, [0.0], count)
+    lab = _labels_of(raw, 12)
     require(count == 3 and lab[10] == 1, "full connectivity joins the diagonal voxel to region 1")
 
 
@@ -92,8 +92,8 @@ def test_region_sizes() raises:
         require(device_operation(MI_OP_LABEL_MAX, one, [9], List[Float64]()) == top, "label max: device vs host")
     require(top == 4, "largest label 4")
     var unused = 0
-    var bytes = _run(MI_OP_BINCOUNT, lab, 8 * 5, [9, 5], List[Float64](), unused)
-    var sizes = _labels_of(bytes, 5)
+    var raw = _run(MI_OP_BINCOUNT, lab, 8 * 5, [9, 5], List[Float64](), unused)
+    var sizes = _labels_of(raw, 5)
     var want: List[Int] = [3, 2, 3, 0, 1]
     for k in range(5):
         require(sizes[k] == want[k], "size of label " + String(k))
