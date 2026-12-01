@@ -86,6 +86,14 @@ from checks.numerics import (
     identical_mish, identical_mish_vjp,
 )
 # nn-activations end
+# nn-extra begin: the bodies of unary kinds 23 .. 31 (checks/numerics.mojo, lane post090-neural-1)
+from checks.numerics import (
+    identical_hardtanh, identical_hardtanh_vjp, identical_selu, identical_selu_vjp, identical_celu,
+    identical_celu_vjp, identical_softsign, identical_softsign_vjp, identical_tanhshrink,
+    identical_tanhshrink_vjp, identical_logsigmoid, identical_logsigmoid_vjp, identical_hardshrink,
+    identical_softshrink, identical_shrink_vjp, identical_threshold, identical_threshold_vjp,
+)
+# nn-extra end
 
 comptime OP_IMP_UNARY_FWD = 4600
 comptime OP_IMP_UNARY_VJP = 4601
@@ -124,8 +132,21 @@ comptime IMP_POW_SCALAR = 20     # f0 the exponent
 comptime IMP_BOOL = 21           # 1 where x != 0 (NaN included), else 0
 # nn-activations begin
 comptime IMP_MISH = 22           # x tanh(softplus(x)) (lane nn-activations)
-comptime IMP_UNARY_LAST = 22
 # nn-activations end
+# nn-extra begin (lane post090-neural-1, 2026-12-01): the rest of PyTorch's elementwise activations. They are
+# tested after every kind of before (imp_unary_value / imp_unary_vjp_value: one `kind > IMP_MISH` compare on the
+# fall-through of the older chains, nothing on a kind that returns earlier).
+comptime IMP_HARDTANH = 23       # f0 min_val, f1 max_val; the gradient is zero AT the bounds (CLIP passes it there)
+comptime IMP_SELU = 24
+comptime IMP_CELU = 25           # f0 alpha (not zero)
+comptime IMP_SOFTSIGN = 26
+comptime IMP_TANHSHRINK = 27
+comptime IMP_LOGSIGMOID = 28
+comptime IMP_HARDSHRINK = 29     # f0 lambd
+comptime IMP_SOFTSHRINK = 30     # f0 lambd
+comptime IMP_THRESHOLD = 31      # f0 threshold, f1 value
+comptime IMP_UNARY_LAST = 31
+# nn-extra end
 
 # Binary kinds (Args.i1 of OP_IMP_BIN_*).
 comptime IMP_POW = 1
@@ -255,6 +276,50 @@ def _unit(b: Bool) -> Float32:
 
 
 @always_inline
+def _extra_unary_value(kind: Int, x: Float32, f0: Float32, f1: Float32) -> Float32:
+    """The forward word of unary kinds 23 .. 31 (lane post090-neural-1): checks/numerics.mojo's bodies."""
+    if kind == IMP_HARDTANH:
+        return identical_hardtanh(x, f0, f1)
+    if kind == IMP_SELU:
+        return identical_selu(x)
+    if kind == IMP_CELU:
+        return identical_celu(x, f0)
+    if kind == IMP_SOFTSIGN:
+        return identical_softsign(x)
+    if kind == IMP_TANHSHRINK:
+        return identical_tanhshrink(x)
+    if kind == IMP_LOGSIGMOID:
+        return identical_logsigmoid(x)
+    if kind == IMP_HARDSHRINK:
+        return identical_hardshrink(x, f0)
+    if kind == IMP_SOFTSHRINK:
+        return identical_softshrink(x, f0)
+    # IMP_THRESHOLD
+    return identical_threshold(x, f0, f1)
+
+
+@always_inline
+def _extra_unary_vjp_value(kind: Int, g: Float32, x: Float32, f0: Float32, f1: Float32) -> Float32:
+    """The VJP word of unary kinds 23 .. 31: g the upstream word, x the forward input."""
+    if kind == IMP_HARDTANH:
+        return identical_hardtanh_vjp(g, x, f0, f1)
+    if kind == IMP_SELU:
+        return identical_selu_vjp(g, x)
+    if kind == IMP_CELU:
+        return identical_celu_vjp(g, x, f0)
+    if kind == IMP_SOFTSIGN:
+        return identical_softsign_vjp(g, x)
+    if kind == IMP_TANHSHRINK:
+        return identical_tanhshrink_vjp(g, x)
+    if kind == IMP_LOGSIGMOID:
+        return identical_logsigmoid_vjp(g, x)
+    if kind == IMP_HARDSHRINK or kind == IMP_SOFTSHRINK:
+        return identical_shrink_vjp(g, x, f0)
+    # IMP_THRESHOLD
+    return identical_threshold_vjp(g, x, f0)
+
+
+@always_inline
 def imp_unary_value(kind: Int, x: Float32, f0: Float32, f1: Float32) -> Float32:
     """The forward word of unary kind `kind` at input word x."""
     if kind == IMP_ERF:
@@ -309,6 +374,9 @@ def imp_unary_value(kind: Int, x: Float32, f0: Float32, f1: Float32) -> Float32:
         return _unit(x == Float32(0))
     if kind == IMP_BOOL:
         return _unit(x != Float32(0))
+    # nn-extra: kinds 23 .. 31, after every kind of before
+    if kind > IMP_MISH:
+        return _extra_unary_value(kind, x, f0, f1)
     # IMP_POW_SCALAR
     return _pow(x, f0)
 
@@ -367,6 +435,9 @@ def imp_unary_vjp_value(kind: Int, g: Float32, x: Float32, y: Float32, f0: Float
         if f0 == Float32(0):
             return Float32(0)
         return mul(g, mul(f0, _pow(x, sub(f0, Float32(1)))))
+    # nn-extra: kinds 23 .. 31, after every kind of before
+    if kind > IMP_MISH:
+        return _extra_unary_vjp_value(kind, g, x, f0, f1)
     # floor, ceil, round, sign, not, bool: piecewise constant
     return Float32(0)
 
