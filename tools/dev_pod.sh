@@ -188,7 +188,7 @@ load_state() {
     . "$D/state.env"
     PROVIDER=${PROVIDER:-runpod}; BOX_ENV=${BOX_ENV:-}; BOX_DIR=${BOX_DIR:-/root/mojolearn}
     case "$PROVIDER" in hotaisle|amdhost)
-        die "$KEY is a Hot Aisle box (PROVIDER=$PROVIDER); Hot Aisle support was removed 2026-11-18 (recoverable at 7c1aad6561): tear it down there" ;;
+        die "$KEY is a Hot Aisle box (PROVIDER=$PROVIDER); dev_pod.sh has no Hot Aisle route (removed 2026-11-18). The release's Hot Aisle AMD VM is tools/hotaisle_amd.sh's (status / down); an older one: tear it down in the Hot Aisle console" ;;
     esac
     if [ "$PROVIDER" = runpod ]; then
         # Older state files keep their v1 lifecycle; new NVIDIA rentals persist v2.

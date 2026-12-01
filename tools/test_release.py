@@ -217,9 +217,9 @@ class AmdRouteTests(unittest.TestCase):
         try:
             c = self.ctx()
             self.assertEqual(self.amd(c).command[1], "tools/release_linux_build.sh")
+            # hotaisle names the gate's AMD box (lane hotaisle-restore-1); the build leg stays auto (DigitalOcean)
             os.environ["MOJOLEARN_AMD_PROVIDER"] = "hotaisle"
-            with self.assertRaises(release.StepFailed):
-                self.amd(self.ctx())
+            self.assertEqual(self.amd(self.ctx()).command[1], "tools/do_release061_leg.sh")
         finally:
             del os.environ["MOJOLEARN_AMD_PROVIDER"]
 
