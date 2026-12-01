@@ -183,8 +183,95 @@ def _checks_generic_recipe(name, Xp, ycp, yrp):
     for recurrent in ("RNN", "LSTM", "GRU"):  # small-loop(the three recurrent cells): rows as 2 steps of 2 features
         table[recurrent + "Classifier"] = lambda: {"fit": (np.ascontiguousarray(Xp.reshape(rows, 2, 2)), ycp)}
         table[recurrent + "Regressor"] = lambda: {"fit": (np.ascontiguousarray(Xp.reshape(rows, 2, 2)), yrp)}
+    table.update(_checks_generic_more_recipes(Xp, ycp, yrp))
     make = table.get(name)
     return make() if make is not None else {}
+
+
+#: THE CHECK RECIPES OF THE CLASSES NO GENERIC FIT REACHED (lane arms-all-api-3, 2026-11-30): generic.py
+#: `_generic_more_recipes` (read its comment; the r11 smoke's `no_lane_generic_not_run` endpoints), spelled here for
+#: the classes that have `check`, plus the classes whose fit takes the series, not rows (ETS, DampedETS, GARCH,
+#: LabelBinarizer: check-only, because the generic fixture's series path already fits them in generic.py) and the
+#: classes whose answer is not predict / transform (MinCovDet.mahalanobis, KernelDensity.score_samples,
+#: NearestNeighbors.kneighbors, RadiusNeighbors.radius_neighbors, CagraIndex.search, GARCH.forecast, the explainers'
+#: shap_values, the neural blocks' forward), which check names through its `method=`. The keys "make", "use" and
+#: "answer" mean what they mean there; "answer" is (method, the input check hands it). AutoARIMA keeps the
+#: arms-all-api-2 recipe here (its check was not owed). NOT HERE, by design: Adam, AdamW, SGD (an optimizer's step
+#: returns nothing for check to compare) and Harmony (check hands the rows only; its fit_transform needs `batch`).
+def _checks_generic_more_recipes(Xp, ycp, yrp):
+    """{class name: recipe maker} of `_checks_generic_recipe`'s second table (see the comment above)."""
+    rows = Xp.shape[0]
+
+    def fresh(a):
+        return np.ascontiguousarray(np.array(a, dtype=np.float32, copy=True))
+
+    def slab():
+        return _seq(Xp, 2, 4, 32)
+
+    def transformer_weights():
+        shapes = {"input_layernorm.weight": (8,), "post_attention_layernorm.weight": (8,),
+                  "q_proj.weight": (8, 8), "k_proj.weight": (4, 8), "v_proj.weight": (4, 8), "o_proj.weight": (8, 8),
+                  "gate_proj.weight": (16, 8), "up_proj.weight": (16, 8), "down_proj.weight": (8, 16)}
+        return _block_weights("generic-transformer", shapes,
+                              near_one=("input_layernorm.weight", "post_attention_layernorm.weight"))
+
+    def tree_model(ml):
+        return ml.RandomForestRegressor(n_estimators=3, max_depth=3, random_state=0).fit(Xp, yrp)
+
+    def imported():
+        return _trees_import_cols(np.concatenate([Xp, Xp[:, :2]], axis=1))
+
+    def codes():
+        out = fresh(Xp)
+        out[:, 0] = np.arange(rows) % 3
+        out[:, 1] = (np.arange(rows) // 3) % 4
+        return out
+
+    def block(kind):
+        return lambda: {"params": {"weights": _nn_endpoints_mamba_weights(kind, "generic-" + kind)}, "use": [],
+                        "answer": ("forward", slab())}
+
+    return {
+        "Embedding": lambda: {"params": {"num_embeddings": 8, "embedding_dim": 4, "weight": fresh(Xp[:8])},
+                              "use": [], "answer": ("forward", np.ascontiguousarray(
+                                  (np.arange(rows, dtype=np.int64) * 3 % 8).reshape(8, 8)))},
+        "TransformerBlock": lambda: {"params": {"weights": transformer_weights(), "n_heads": 2, "n_kv_heads": 1},
+                                     "use": [], "answer": ("forward", _seq(Xp, 2, 4, 8))},
+        "Mamba1Block": block("mamba1"),
+        "Mamba2Block": block("mamba2"),
+        "Mamba3Block": block("mamba3"),
+        "CNNClassifier": lambda: {"params": {"input_shape": (1, 4, 4), "conv_channels": (2,), "max_iter": 2},
+                                  "fit": (fresh(Xp).reshape(16, 1, 4, 4), np.ascontiguousarray(ycp[::4]))},
+        "Sequential": lambda: {"make": lambda ml, ctor: ctor().linear(2).relu().linear(1).compile(
+                                   loss="mse", optimizer="adam", lr=0.01),
+                               "use": [("fit", (Xp, yrp), {"epochs": 1, "batch_size": 16, "seed": 0})],
+                               "answer": ("predict", Xp)},
+        "ProphetForecaster": lambda: {"params": {"n_changepoints": 4},
+                                      "fit": (np.arange(rows, dtype=np.float64), yrp)},
+        "ETS": lambda: {"fit": (yrp.copy(),)},
+        "DampedETS": lambda: {"fit": (yrp.copy(),)},
+        "GARCH": lambda: {"fit": (yrp.copy(),), "answer": ("forecast", 1)},
+        "LabelBinarizer": lambda: {"fit": (np.ascontiguousarray(ycp),)},
+        "MinCovDet": lambda: {"answer": ("mahalanobis", Xp)},
+        "KernelDensity": lambda: {"answer": ("score_samples", Xp)},
+        "NearestNeighbors": lambda: {"answer": ("kneighbors", Xp)},
+        "RadiusNeighbors": lambda: {"answer": ("radius_neighbors", Xp)},
+        "CagraIndex": lambda: {"answer": ("search", Xp)},
+        "ExperimentalTwoLevelFeatureFreq": lambda: {"params": {"sources": [0, 1]}, "fit": (codes(), yrp)},
+        "OrderedRMSE": lambda: {"use": [("fit", (Xp, yrp), {"permutation": np.arange(rows, dtype=np.int64)[::-1]
+                                                           .copy()})],
+                                "answer": ("predict", Xp)},
+        "ImportedTreeModel": lambda: {"make": lambda ml, ctor: ctor(model_str=_trees_import_xgb(
+                                          imported(), "reg:squarederror", 0, 13)),
+                                      "use": [], "answer": ("predict", imported())},
+        "TreeExplainer": lambda: {"make": lambda ml, ctor: ctor(tree_model(ml), Xp[:16]), "use": [],
+                                  "answer": ("shap_values", Xp[:8])},
+        "KernelExplainer": lambda: {"make": lambda ml, ctor: ctor(tree_model(ml), Xp[:16], random_state=0),
+                                    "use": [], "answer": ("shap_values", Xp[:4])},
+        "PermutationExplainer": lambda: {"make": lambda ml, ctor: ctor(ml.Ridge(alpha=1.0).fit(Xp, yrp), Xp[:16],
+                                                                       random_state=0),
+                                         "use": [], "answer": ("shap_values", Xp[:4])},
+    }
 
 
 def _checks_generic_group(cls):
@@ -239,11 +326,13 @@ def _checks_generic_members(ml, kind):
 
 def _checks_generic_build(ml, where, name, cls, recipe=None):
     """(estimator built through the view, None) or (None, why the generic fixture does not apply); `recipe`
-    (`_checks_generic_recipe`) gives constructor keywords, required ones included."""
+    (`_checks_generic_recipe`) gives constructor keywords, required ones included; its "make" (lane arms-all-api-3)
+    builds the object instead: f(ml, the class through the view)."""
     kind = getattr(cls, "_estimator_type", None)
     given = dict((recipe or {}).get("params") or {})
+    make = (recipe or {}).get("make")
     kwargs = {}
-    for param in _checks_generic_required(cls.__init__) or ():
+    for param in (_checks_generic_required(cls.__init__) or ()) if make is None else ():
         if param in given:
             continue
         if param in ("estimator", "base_estimator"):
@@ -256,9 +345,9 @@ def _checks_generic_build(ml, where, name, cls, recipe=None):
     kwargs.update(given)
     space = getattr(ml, where) if where else ml
     try:
-        est = getattr(space, name)(**kwargs)
+        est = make(ml, getattr(space, name)) if make is not None else getattr(space, name)(**kwargs)
     except Exception as exc:  # noqa: BLE001 -- re-raised below unless it is the generic arguments' refusal
-        if "device" in str(exc) or not (isinstance(exc, TypeError) or given):
+        if "device" in str(exc) or not (isinstance(exc, TypeError) or given or make is not None):
             raise    # the side itself refused (or the view's "takes no device="): a failure, never n/a
         # a TypeError, or (lane arms-all-api-2) any refusal of a recipe's keywords: the class's own n/a, the same on
         # both sides by construction
@@ -326,6 +415,15 @@ def _checks_generic_answer_input(est, method, Xp):
     if params and type(params[0].default) is int:
         return params[0].default
     return Xp
+
+
+def _checks_generic_refit(est, args, use):
+    """Fit `est` on `args`, or run a recipe's "use" calls in their order in place of fit (lane arms-all-api-3)."""
+    if use is None:
+        est.fit(*args)
+        return
+    for method, call_args, kwargs in use:  # driver-loop: over a recipe's one to three calls
+        getattr(est, method)(*call_args, **kwargs)
 
 
 def _checks_generic_words(exc):
@@ -398,8 +496,16 @@ def _checks_generic_run(ml, X, yc, yr, group):
         except Exception as exc:  # noqa: BLE001 -- a constructor that refuses the side is a failure, never n/a
             failed.append(f"{label}({side!r} side) raised {type(exc).__name__}: {_checks_generic_words(exc)}")
             continue
-        args = _checks_generic_fit_args(cls, Xp, ycp, yrp, recipe) if est is not None else None
-        method = _checks_generic_method(est) if est is not None else None
+        # a recipe's "use" calls stand in for fit and its "answer" names the method and its input (lane arms-all-api-3)
+        use, answer = recipe.get("use"), recipe.get("answer")
+        if use is not None:
+            args = () if est is not None else None
+        else:
+            args = _checks_generic_fit_args(cls, Xp, ycp, yrp, recipe) if est is not None else None
+        if answer is not None and est is not None:
+            method = answer[0] if callable(getattr(est, answer[0], None)) else None
+        else:
+            method = _checks_generic_method(est) if est is not None else None
         if est is not None and args is None:
             why = "its fit takes no rows"
         elif est is not None and method is None:
@@ -418,12 +524,12 @@ def _checks_generic_run(ml, X, yc, yr, group):
             own = _checks_generic_bound_ensemble(est, group)
             try:
                 try:
-                    est.fit(*args)
+                    _checks_generic_refit(est, args, use)
                 except Exception as exc:  # noqa: BLE001 -- the bounded fit refused: the class's own size, never n/a
                     if not own or "device" in str(exc):
                         raise
                     est.set_params(**own)
-                    est.fit(*args)
+                    _checks_generic_refit(est, args, use)
             except Exception as exc:  # noqa: BLE001 -- the class's own fit on the generic fixture
                 words = _checks_generic_words(exc)
                 if "device" in words:
@@ -438,7 +544,8 @@ def _checks_generic_run(ml, X, yc, yr, group):
             continue
         try:
             with contextlib.redirect_stdout(io.StringIO()):   # check prints its report; the digest is the record
-                result = est.check(_checks_generic_answer_input(est, method, rows), method=method)
+                given = answer[1] if answer is not None else _checks_generic_answer_input(est, method, rows)
+                result = est.check(given, method=method)
         except Exception as exc:  # noqa: BLE001 -- a failure of check, collected and raised below
             failed.append(f"{label}.check raised {type(exc).__name__}: {_checks_generic_words(exc)}")
             continue

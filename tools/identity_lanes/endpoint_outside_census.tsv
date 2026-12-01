@@ -9,7 +9,7 @@
 mojolearn.cross_vendor.ordered_fold	lane:cross-vendor-fold	the shard fold in logical order on one device (device=); arms coverage-precise-bindings-cross_vendor_fold (cpu+gpu) and coverage-autograd-model_verify
 mojolearn.cross_vendor.fold_pair	lane:cross-vendor-fold	the two-buffer fold with the fixed FTZ contract; same lane and arms as ordered_fold
 mojolearn.cross_vendor.state_hash	lane:cross-vendor-fold	SHA-256 over the four state buffers in a fixed order, host image on every install; arm post090-cross-vendor-state-hash (lane arms-all-api-2)
-mojolearn.cross_vendor.trainer_state_hash	open	the same hasher (cross_vendor_state_hash) over a ParallelByteLanguageModelTrainer's exported raw state: post090-cross-vendor-state-hash faults it, but no lane builds that trainer and hashes it; owed: a cross-vendor-trainer lane over the psd/byte-lm trainer fixture
+mojolearn.cross_vendor.trainer_state_hash	lane:psd-byte-lm	the same hasher (cross_vendor_state_hash) over a ParallelByteLanguageModelTrainer's exported raw state; psd-byte-lm hashes it as part trainer_hash (lane arms-all-api-3, 2026-11-30) and arm post090-cross-vendor-trainer-hash (the state_hash patch) faults it on the gpu side, the only side that lane has
 mojolearn.cross_vendor.Coordinator	scoped	multi-process replicated training over sockets (several workers, several devices); its arithmetic is ordered_fold, which cross-vendor-fold verifies
 mojolearn.cross_vendor.Worker	scoped	multi-process replicated training over sockets (several workers, several devices); its arithmetic is ordered_fold, which cross-vendor-fold verifies
 mojolearn.cross_vendor.BatchFeed	scoped	a container of the batches a worker reads; computes nothing

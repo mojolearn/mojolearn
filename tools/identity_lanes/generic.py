@@ -254,8 +254,183 @@ def _generic_recipe(name, Xp, ycp, yrp):
     for recurrent in ("RNN", "LSTM", "GRU"):  # small-loop(the three recurrent cells): rows as 2 steps of 2 features
         table[recurrent + "Classifier"] = lambda: {"fit": (np.ascontiguousarray(Xp.reshape(rows, 2, 2)), ycp)}
         table[recurrent + "Regressor"] = lambda: {"fit": (np.ascontiguousarray(Xp.reshape(rows, 2, 2)), yrp)}
+    table.update(_generic_more_recipes(Xp, ycp, yrp))
+    # AutoARIMA (lane arms-all-api-3): its fit refuses before a search ("call search() before fit()"), so the
+    # arms-all-api-2 recipe's bare fit left it n/a in generic-attrs-sequence on the r11 smoke; the smallest search
+    # (one non-seasonal order) and then the fit
+    table["AutoARIMA"] = lambda: {"params": {"endog": yrp.copy()},
+                                  "use": [("search", (), {"d": range(1), "D": range(1), "p": range(1, 2),
+                                                          "q": range(1, 2), "P": range(1), "Q": range(1)}),
+                                          ("fit", (), {})]}
     make = table.get(name)
     return make() if make is not None else {}
+
+
+#: THE RECIPES OF THE CLASSES NO GENERIC FIT REACHES (lane arms-all-api-3, 2026-11-30). On the r11 verify smoke
+#: (a5b9289abee0, L40S) tools/endpoint_arm_reach.py --check listed 238 public endpoints `no_lane_generic_not_run`:
+#: their census lanes are these generic lanes, and the class was "n/a:generic-fixture" in every one of them, so no
+#: lane ran the endpoint and no fault arm could move it. 66 of them ran already (the arms-all-api-2 recipes;
+#: generic_fixture_na.tsv is now regenerated from that smoke); the rest are classes whose constructor takes the data
+#: it works on (optimizers, schedules, neural blocks and states, trainers, explainers, the host and imported tree
+#: models, tokenizers, containers, the splitters with a required size) or whose fit takes more than the rows. A
+#: recipe here may also give:
+#:   "make":  f(ml, ctor) -> the object, where the class is built by a classmethod, a chain or around a fitted model
+#:            (`ctor` is the class through the device-bound view, so a loader that takes device= carries the side);
+#:   "use":   [(method, args, kwargs), ...] run in order IN PLACE OF fit (an optimizer's step, a search then a fit,
+#:            a trainer's step; [] for an object that is ready once built), bounded exactly as a fit is;
+#:   "answer": (method, input) the answering call the pickle and digest parts read (input None: called without one);
+#:   "no_clone": why a copy rebuilt from get_params cannot answer as the original (it would share the arrays the
+#:            original updates in place), recorded as the clone's part instead of compared.
+#: Every input is cut from the same bounded fixture (64 x 4 rows, its labels and target) or from the harness's own
+#: weight builders (`_block_weights`, `_nn_endpoints_mamba_weights`, `_byte_lm_params`, `_nn_training_mlp_weights`,
+#: `_trees_import_xgb`, `_synthetic_bpe`, read when the lane runs). A recipe the product refuses leaves the class n/a
+#: exactly as before (the refusal is its part), never a failure; a refusal naming the device still fails the cell.
+#: NOT HERE, by design: ParallelByteLanguageModelTrainer (a `devices=` multi-GPU driver with no CPU side, carried by
+#: the psd-byte-lm lanes); the `check` of the optimizers (Adam, AdamW, SGD: their step returns nothing to compare)
+#: and of Harmony (check passes the rows only; its answer needs `batch`). Cost on the L40S: one optimizer step,
+#: schedule table, block forward, 3-tree fit or one trainer step per class per side, all at 64 rows or smaller.
+def _generic_more_recipes(Xp, ycp, yrp):
+    """{class name: recipe maker} of `_generic_recipe`'s second table (see the comment above)."""
+    import os
+    import tempfile
+    rows = Xp.shape[0]
+
+    def fresh(a):
+        return np.ascontiguousarray(np.array(a, dtype=np.float32, copy=True))
+
+    def optimizer():
+        # one step of the fixture's rows as the parameter and its reversed rows as the gradient
+        return {"params": {"params": [fresh(Xp)]}, "use": [("step", ([fresh(Xp[::-1])],), {})],
+                "no_clone": "its constructor takes the arrays its step updates in place, so a copy rebuilt from "
+                            "get_params would share and step them again"}
+
+    def schedule(**params):
+        return {"params": params, "use": [], "answer": ("lr_values", 8)}
+
+    def saved_host(ml, ctor, build):
+        with tempfile.TemporaryDirectory(prefix="ib-generic-host-") as tmp:
+            path = os.path.join(tmp, "model.npz")
+            build(ml).fit(Xp, yrp).save(path)
+            return ctor.from_file(path)
+
+    def transformer_weights():
+        shapes = {"input_layernorm.weight": (8,), "post_attention_layernorm.weight": (8,),
+                  "q_proj.weight": (8, 8), "k_proj.weight": (4, 8), "v_proj.weight": (4, 8), "o_proj.weight": (8, 8),
+                  "gate_proj.weight": (16, 8), "up_proj.weight": (16, 8), "down_proj.weight": (8, 16)}
+        return _block_weights("generic-transformer", shapes,
+                              near_one=("input_layernorm.weight", "post_attention_layernorm.weight"))
+
+    def transformer_state(ml, ctor):
+        # the caches at the shapes the block allocates for itself (2 sequences, 4 tokens)
+        st = ml.TransformerBlock(transformer_weights(), n_heads=2, n_kv_heads=1).allocate_state(2, max_tokens=4)
+        return ctor(2, 1, 4, 4, np.zeros(np.asarray(st.k_cache).shape, dtype=np.float32),
+                    np.zeros(np.asarray(st.v_cache).shape, dtype=np.float32))
+
+    def tree_model(ml):
+        return ml.RandomForestRegressor(n_estimators=3, max_depth=3, random_state=0).fit(Xp, yrp)
+
+    # every input below is built only when its class's recipe is asked for (the harness helpers it reads belong to
+    # other fragments and are resolved when the lane runs)
+    def ids():
+        return np.ascontiguousarray((np.arange(rows, dtype=np.int64) * 3 % 8).reshape(8, 8))
+
+    def slab():
+        return _seq(Xp, 2, 4, 32)
+
+    def imported():
+        return _trees_import_cols(np.concatenate([Xp, Xp[:, :2]], axis=1))
+
+    def codes():
+        # two columns of dense category codes 0..k-1 (the `sources` of the two-level model), the rest the rows
+        out = fresh(Xp)
+        out[:, 0] = np.arange(rows) % 3
+        out[:, 1] = (np.arange(rows) // 3) % 4
+        return out
+
+    def wide():
+        # the 8 inputs of the fixed 8-16-3 MLP: the rows and the rows reversed by column
+        return np.ascontiguousarray(np.concatenate([Xp, Xp[:, ::-1]], axis=1), dtype=np.float32)
+
+    def lm_ids(skip, windows):
+        lm = LM_CONFIG_SHAPES[0]
+        return np.stack([_ids(Xp[skip + 16 * k:], lm["batch"], lm["length"] + 1, vocab=lm["vocab_size"])
+                         for k in range(windows)])  # small-loop(one or two token windows)
+
+    def language_model(ml, ctor):
+        cfg = ml.LanguageModelConfig(**LM_CONFIG_SHAPES[0])
+        return ctor(_byte_lm_params(cfg)[1], shape=cfg, data_schedule={"lane": "generic"})
+
+    def imported_model(ml, ctor):
+        return ctor(model_str=_trees_import_xgb(imported(), "reg:squarederror", 0, 13))
+
+    table = {name: optimizer for name in ("Adam", "AdamW", "SGD", "Adafactor", "Adagrad", "Adamax", "LAMB", "Lion",
+                                          "NAdam", "RMSprop")}  # small-loop(the ten optimizer names)
+    table.update({
+        "StepLR": lambda: schedule(base_lr=0.1, step_size=2),
+        "ExponentialLR": lambda: schedule(base_lr=0.1, gamma=0.5),
+        "OneCycleLR": lambda: schedule(max_lr=0.1, total_steps=8),
+        "ConstantLR": lambda: schedule(peak_lr=1e-3, warmup_steps=2),
+        "WarmupCosineLR": lambda: schedule(peak_lr=1e-3, warmup_steps=2, total_steps=8),
+        "WarmupLinearLR": lambda: schedule(peak_lr=1e-3, warmup_steps=2, total_steps=8),
+        "Embedding": lambda: {"params": {"num_embeddings": 8, "embedding_dim": 4, "weight": fresh(Xp[:8])},
+                              "use": [], "answer": ("forward", ids())},
+        "Conv1d": lambda: {"params": {"in_channels": 2, "out_channels": 2, "kernel_size": 2},
+                           "fit": (fresh(Xp).reshape(8, 2, 16),)},
+        "TransformerBlock": lambda: {"params": {"weights": transformer_weights(), "n_heads": 2, "n_kv_heads": 1},
+                                     "use": [], "answer": ("forward", _seq(Xp, 2, 4, 8))},
+        "TransformerState": lambda: {"make": transformer_state, "use": [], "answer": ("keys", None)},
+        "Mamba1Block": lambda: {"params": {"weights": _nn_endpoints_mamba_weights("mamba1", "generic-mamba1")},
+                                "use": [], "answer": ("forward", slab())},
+        "Mamba2Block": lambda: {"params": {"weights": _nn_endpoints_mamba_weights("mamba2", "generic-mamba2")},
+                                "use": [], "answer": ("forward", slab())},
+        "Mamba3Block": lambda: {"params": {"weights": _nn_endpoints_mamba_weights("mamba3", "generic-mamba3")},
+                                "use": [], "answer": ("forward", slab())},
+        "CNNClassifier": lambda: {"params": {"input_shape": (1, 4, 4), "conv_channels": (2,), "max_iter": 2},
+                                  "fit": (fresh(Xp).reshape(16, 1, 4, 4), np.ascontiguousarray(ycp[::4]))},
+        "Sequential": lambda: {"make": lambda ml, ctor: ctor().linear(2).relu().linear(1).compile(
+                                   loss="mse", optimizer="adam", lr=0.01),
+                               "use": [("fit", (Xp, yrp), {"epochs": 1, "batch_size": 16, "seed": 0})],
+                               "answer": ("predict", Xp)},
+        "ProphetForecaster": lambda: {"params": {"n_changepoints": 4},
+                                      "fit": (np.arange(rows, dtype=np.float64), yrp)},
+        "Array": lambda: {"make": lambda ml, ctor: ctor.from_list(Xp[:4].tolist(), "<f4"), "use": [],
+                          "answer": ("tobytes", None)},
+        "BpeTokenizer": lambda: {"make": lambda ml, ctor: _synthetic_bpe(ml), "use": [],
+                                 "answer": ("encode", "the generic lane encodes these bytes 0123")},
+        "TrainedBpeVocabulary": lambda: {"make": lambda ml, ctor: ml.tokenizer.BpeVocabularyTrainer(
+                                             vocab_size=260, min_frequency=1).train(
+                                             ["the cat sat on the mat", "the dog sat on the log"]),
+                                         "use": []},
+        "SmallMLPTrainer": lambda: {"make": lambda ml, ctor: ctor(*_nn_training_mlp_weights(), data_schedule={
+                                        "dataset": "generic", "order": "sequential"}),
+                                    "use": [("train_step", (wide(), (ycp.astype(np.int64) % 3).astype(np.int32)),
+                                             {})],
+                                    "answer": ("predict_logits", wide())},
+        "LanguageModelTrainer": lambda: {"make": language_model, "use": [("train_steps", (lm_ids(0, 2),), {})],
+                                         "answer": ("evaluate", lm_ids(32, 1)[0])},
+        "HostForest": lambda: {"make": lambda ml, ctor: saved_host(ml, ctor, lambda m: m.RandomForestRegressor(
+                                   n_estimators=3, max_depth=3, random_state=0)),
+                               "use": [], "answer": ("predict", Xp)},
+        "HostGBDT": lambda: {"make": lambda ml, ctor: saved_host(ml, ctor, lambda m: m.GradientBoosting(
+                                 n_estimators=3, random_state=0)),
+                             "use": [], "answer": ("predict", Xp)},
+        "ImportedTreeModel": lambda: {"make": imported_model, "use": [], "answer": ("predict", imported())},
+        "ExperimentalTwoLevelFeatureFreq": lambda: {"params": {"sources": [0, 1]}, "fit": (codes(), yrp)},
+        "OrderedRMSE": lambda: {"use": [("fit", (Xp, yrp), {"permutation": np.arange(rows, dtype=np.int64)[::-1]
+                                                           .copy()})],
+                                "answer": ("predict", Xp)},
+        "TreeExplainer": lambda: {"make": lambda ml, ctor: ctor(tree_model(ml), Xp[:16]), "use": [],
+                                  "answer": ("shap_values", Xp[:8])},
+        "KernelExplainer": lambda: {"make": lambda ml, ctor: ctor(tree_model(ml), Xp[:16], random_state=0),
+                                    "use": [], "answer": ("shap_values", Xp[:4])},
+        "PermutationExplainer": lambda: {"make": lambda ml, ctor: ctor(ml.Ridge(alpha=1.0).fit(Xp, yrp), Xp[:16],
+                                                                       random_state=0),
+                                         "use": [], "answer": ("shap_values", Xp[:4])},
+        "LeavePOut": lambda: {"params": {"p": 2}},
+        "LeavePGroupsOut": lambda: {"params": {"n_groups": 2}},
+        "PredefinedSplit": lambda: {"params": {"test_fold": np.arange(rows, dtype=np.int64) % 4 - 1}},
+    })
+    return table
 
 
 #: THE CLASSES WITH NO GPU IMPLEMENTATION (lane smoke3-lanes-tests, 2026-11-30): {class name: reason}. Their product
@@ -495,12 +670,14 @@ def _generic_make(ml, where, name, kwargs):
 def _generic_build(ml, where, name, cls, recipe=None):
     """(object built through the view, None) or (None, why the generic fixture does not apply). A refusal whose words
     name the device raises: it is a failure of the side, never n/a. `recipe` (`_generic_recipe`) gives constructor
-    keywords, required ones included."""
+    keywords, required ones included; its "make" (lane arms-all-api-3) builds the object instead: f(ml, the class through
+    the view)."""
     import re
     kind = getattr(cls, "_estimator_type", None)
     given = dict((recipe or {}).get("params") or {})
+    make = (recipe or {}).get("make")
     kwargs = {}
-    for param in _generic_required(cls.__init__) or ():
+    for param in (_generic_required(cls.__init__) or ()) if make is None else ():
         if param in given:
             continue
         if param in ("estimator", "base_estimator"):
@@ -512,7 +689,10 @@ def _generic_build(ml, where, name, cls, recipe=None):
             return None, f"its constructor requires {param}="
     kwargs.update(given)
     try:
-        est = _generic_make(ml, where, name, kwargs)
+        if make is not None:
+            est = make(ml, getattr(getattr(ml, where) if where else ml, name))
+        else:
+            est = _generic_make(ml, where, name, kwargs)
     except Exception as exc:  # noqa: BLE001 -- the class's own refusal of the generic arguments is its record
         words = _generic_words(exc)
         # the side's own word, not `devices=` (a builder's GPU list): DistributedIVFIndex's bare constructor
@@ -573,18 +753,24 @@ def _generic_prepare(ml, fixture, where, name, cls, fit, label, side, failed, gr
         return None, None, None
     if est is None or not fit:
         return est, None, why
-    args, why = _generic_fit_args(cls, fixture, recipe)
-    if args is None:
-        return est, None, why
+    use = (recipe or {}).get("use")
+    if use is not None:
+        # a recipe's calls in place of fit (lane arms-all-api-3): `()` stands for the fit arguments, so no part
+        # reads them as the class's rows
+        args = ()
+    else:
+        args, why = _generic_fit_args(cls, fixture, recipe)
+        if args is None:
+            return est, None, why
     own = _generic_bound_ensemble(est, group)
     try:
         try:
-            est.fit(*args)
+            _generic_refit(est, args, recipe)
         except Exception as exc:  # noqa: BLE001 -- the bounded fit refused: the class's own size, never an n/a
             if not own or "device" in _generic_words(exc):
                 raise
             est.set_params(**own)
-            est.fit(*args)
+            _generic_refit(est, args, recipe)
     except Exception as exc:  # noqa: BLE001 -- the class's own fit on the generic fixture
         words = _generic_words(exc)
         if "device" in words:
@@ -592,6 +778,31 @@ def _generic_prepare(ml, fixture, where, name, cls, fit, label, side, failed, gr
             return None, None, None
         return None, None, f"its fit raised {type(exc).__name__}: {words}"
     return est, args, None
+
+
+def _generic_refit(est, args, recipe=None):
+    """Fit `est` on `args`, or run the recipe's "use" calls in their order in place of fit (lane arms-all-api-3)."""
+    use = (recipe or {}).get("use")
+    if use is None:
+        est.fit(*args)
+        return
+    for method, call_args, kwargs in use:  # driver-loop: over a recipe's one to three calls
+        getattr(est, method)(*call_args, **kwargs)
+
+
+def _generic_answer(est, args, Xp, recipe=None):
+    """(method, input) of the answer the copies and the digest are read through: the recipe's "answer" (lane
+    arms-all-api-3), else predict or transform on the rows the object was fitted on; None when there is none."""
+    answer = (recipe or {}).get("answer")
+    if answer is not None:
+        return answer
+    method = _generic_answer_method(est, args, Xp)
+    return None if method is None else (method, Xp)
+
+
+def _generic_call(est, answer):
+    method, given = answer
+    return getattr(est, method)() if given is None else getattr(est, method)(given)
 
 
 def _generic_static(cls, name):
@@ -654,7 +865,7 @@ def _generic_set_round_trip(est, name, out):
     _generic_arrays(again, out)
 
 
-def _generic_params_part(ml, where, name, cls, est, args, fixture):
+def _generic_params_part(ml, where, name, cls, est, args, fixture, recipe=None):
     """generic-params: the class's parameter mechanisms on the unfitted object."""
     Xp, ycp, _yrp, _series, groups = fixture
     out = []
@@ -718,7 +929,7 @@ def _generic_params_part(ml, where, name, cls, est, args, fixture):
     return _h(*out)
 
 
-def _generic_attrs_part(ml, where, name, cls, est, args, fixture):
+def _generic_attrs_part(ml, where, name, cls, est, args, fixture, recipe=None):
     """generic-attrs: every public fitted attribute and property, by name and value."""
     out = []
     for attr in _generic_attribute_names(est, cls):  # driver-loop: over one fitted object's public attributes
@@ -758,14 +969,15 @@ def _generic_answer_method(est, args, Xp):
     return None
 
 
-def _generic_answers(est, args, Xp):
-    """digest_ and the predict / transform answers (fitted on rows), or the shallow parameters (not fitted), as one
-    list of arrays."""
+def _generic_answers(est, args, Xp, recipe=None):
+    """digest_ and the predict / transform answers (fitted on rows) or the recipe's answer, else the shallow parameters
+    (not fitted), as one list of arrays."""
     out = [_generic_digest_bytes(est, "digest_")]
-    method = _generic_answer_method(est, args, Xp)
+    call = _generic_answer(est, args, Xp, recipe)
+    method = None if call is None else call[0]
     if method is not None:
         try:
-            answer = getattr(est, method)(Xp)
+            answer = _generic_call(est, call)
         except Exception as exc:  # noqa: BLE001 -- the raise is the record, and must be the copy's too
             out.append(_generic_tag(f"{method} raises {type(exc).__name__}"))
         else:
@@ -779,7 +991,7 @@ def _generic_answers(est, args, Xp):
     return out
 
 
-def _generic_pickle_part(ml, where, name, cls, est, args, fixture):
+def _generic_pickle_part(ml, where, name, cls, est, args, fixture, recipe=None):
     """generic-pickle: pickle, deepcopy and clone-refit copies answer as the original does."""
     import copy
     import pickle
@@ -790,6 +1002,9 @@ def _generic_pickle_part(ml, where, name, cls, est, args, fixture):
     for how in ("pickle", "deepcopy", "clone"):  # driver-loop: over the three copy mechanisms
         if how == "clone" and not callable(getattr(est, "get_params", None)):
             out.append(_generic_tag("clone: no get_params"))
+            continue
+        if how == "clone" and (recipe or {}).get("no_clone"):
+            out.append(_generic_tag("clone: " + recipe["no_clone"]))
             continue
         try:
             if how == "pickle":
@@ -805,20 +1020,21 @@ def _generic_pickle_part(ml, where, name, cls, est, args, fixture):
             out.append(_generic_tag(f"{how}: raises {type(exc).__name__}"))
             continue
         if how == "clone" and args is not None:
-            twin.fit(*args)   # the original fitted on these arguments: a clone that cannot is a failure, never n/a
+            _generic_refit(twin, args, recipe)   # as the original was fitted: a clone that cannot is a failure, never n/a
         twins.append((how, twin))
-    base = _generic_answers(est, args, Xp)
+    base = _generic_answers(est, args, Xp, recipe)
     want = _h(*base)
     out.extend(base)
     for how, twin in twins:  # driver-loop: over the copies taken
-        if _h(*_generic_answers(twin, args, Xp)) != want:
+        if _h(*_generic_answers(twin, args, Xp, recipe)) != want:
+            call = _generic_answer(est, args, Xp, recipe)
             raise AssertionError(f"its {how} copy answers differently from the original (digest_ or "
-                                 f"{_generic_answer_method(est, args, Xp) or 'parameters'})")
+                                 f"{call[0] if call else 'parameters'})")
         out.append(_generic_tag(how))
     return _h(*out)
 
 
-def _generic_digest_part(ml, where, name, cls, est, args, fixture):
+def _generic_digest_part(ml, where, name, cls, est, args, fixture, recipe=None):
     """generic-digest: digest_ and training_digest_ of the fitted object, digest_ stable across reads and calls."""
     Xp = fixture[0]
     first = _generic_digest_bytes(est, "digest_")
@@ -826,11 +1042,12 @@ def _generic_digest_part(ml, where, name, cls, est, args, fixture):
     if _h(first) != _h(second):
         raise AssertionError("digest_ read twice gives two values")
     training = _generic_digest_bytes(est, "training_digest_")
-    method = _generic_answer_method(est, args, Xp)
+    call = _generic_answer(est, args, Xp, recipe)
+    method = None if call is None else call[0]
     out = [_generic_tag("digest_"), first, _generic_tag("training_digest_"), training]
     if method is not None and cls.__name__ not in _generic_DIGEST_MOVES_WHEN_USED:
         try:
-            getattr(est, method)(Xp)
+            _generic_call(est, call)
         except Exception as exc:  # noqa: BLE001 -- the raise is the record
             out.append(_generic_tag(f"{method} raises {type(exc).__name__}"))
         else:
@@ -894,7 +1111,7 @@ def _generic_run(ml, X, yc, yr, mechanism, group):
                 continue
             label = label + ".unfitted"
         try:
-            parts[label] = part_of(ml, where, name, cls, est, args, cfix)
+            parts[label] = part_of(ml, where, name, cls, est, args, cfix, recipe)
         except Exception as exc:  # noqa: BLE001 -- a broken round trip or a refusal of the side, collected below
             failed.append(f"{label}: {type(exc).__name__}: {_generic_words(exc)}")
     if failed:

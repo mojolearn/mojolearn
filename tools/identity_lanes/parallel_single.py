@@ -538,6 +538,12 @@ def _(ml, X, yc, yr, Xh=None):
         more, more_pairs = _parallel_single_byte_run(tr, ref, ids[8:], 1)
         state, rstate = tr.state_dict(), ref.state_dict()
         raw = tr.export_raw()
+        # cross_vendor.trainer_state_hash (lane arms-all-api-3, 2026-11-30): the public SHA-256 of the trainer's
+        # complete replica state (bindings/cross_vendor_native_door.mojo "trainer_hash": cross_vendor_state_hash over
+        # the export_raw buffers), owed a lane by tools/identity_lanes/endpoint_outside_census.tsv; hashed as part
+        # `trainer_hash`, faulted by arm post090-cross-vendor-trainer-hash (the state_hash patch)
+        from mojolearn.cross_vendor import trainer_state_hash
+        trainer_hash = str(trainer_state_hash(tr))
         grads = np.asarray(tr.export_gradients(), dtype=np.float32)
         ck = tr.checkpoint()
         with P.from_checkpoint(ck, devices=dev) as back:
@@ -556,7 +562,8 @@ def _(ml, X, yc, yr, Xh=None):
     pairs += _parallel_single_same_state("from_checkpoint trainer", back_final, "live trainer", final)
     parts = dict(loss=_h(np.concatenate([losses, more, after])), params=_h(np.asarray(state["parameters"])),
                  m=_h(np.asarray(state["m"])), v=_h(np.asarray(state["v"])), grads=_h(grads),
-                 lr=_h(lr_bits), final=_h(np.asarray(final["parameters"])))
+                 lr=_h(lr_bits), final=_h(np.asarray(final["parameters"])),
+                 trainer_hash=_h(np.frombuffer(trainer_hash.encode("ascii"), dtype=np.uint8)))
     _parallel_single_check(parts, *pairs)
     return _fit(parts)
 

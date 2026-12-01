@@ -1841,22 +1841,22 @@ LANE_REVISIONS = {
     # 2026-11-28, lane/verify-speed-2: 3 members (was 8), and the linear, decomp and neighbors groups' fitting lanes
     # bound an int max_iter / n_iter above 8 to 8 and an int n_init above 2 to 2 (generic.py `_generic_BOUNDS`,
     # checks_generic.py `_checks_generic_BOUNDS`)
-    "generic-attrs-trees": "verify-light-20261128-2",
-    "generic-pickle-trees": "verify-light-20261128-2",
-    "generic-digest-trees": "verify-light-20261128-2",
-    "check-generic-trees": "verify-light-20261128-2",
+    "generic-attrs-trees": "class-recipes-20261130-1",
+    "generic-pickle-trees": "class-recipes-20261130-1",
+    "generic-digest-trees": "class-recipes-20261130-1",
+    "check-generic-trees": "class-recipes-20261130-1",
     "generic-attrs-linear": "verify-light-20261128-2",
     "generic-pickle-linear": "verify-light-20261128-2",
     "generic-digest-linear": "verify-light-20261128-2",
-    "check-generic-linear": "verify-light-20261128-2",
+    "check-generic-linear": "class-recipes-20261130-1",
     "generic-attrs-decomp": "verify-light-20261128-2",
     "generic-pickle-decomp": "verify-light-20261128-2",
     "generic-digest-decomp": "verify-light-20261128-2",
-    "check-generic-decomp": "verify-light-20261128-2",
+    "check-generic-decomp": "class-recipes-20261130-1",
     "generic-attrs-neighbors": "verify-light-20261128-2",
     "generic-pickle-neighbors": "verify-light-20261128-2",
     "generic-digest-neighbors": "verify-light-20261128-2",
-    "check-generic-neighbors": "verify-light-20261128-2",
+    "check-generic-neighbors": "class-recipes-20261130-1",
     # 2026-11-28, lane/verify-speed-1: the GBDT gap and categorical lanes fit half the trees (`_GBDT_GAPS_TREES`,
     # `_GBDT_CAT_TREES`, `_GBDT_CTR_TABLES_TREES`); rows, depth, rate and options unchanged
     "gbdt-categorical-ctr-tables": "verify-light-20261128-2",
@@ -1892,18 +1892,18 @@ LANE_REVISIONS = {
     "generic-attrs-prep": "verify-light-20261128-2",
     "generic-pickle-prep": "verify-light-20261128-2",
     "generic-digest-prep": "verify-light-20261128-2",
-    "check-generic-prep": "verify-light-20261128-2",
+    "check-generic-prep": "class-recipes-20261130-1",
     "generic-attrs-cluster": "verify-light-20261128-2",
     "generic-pickle-cluster": "verify-light-20261128-2",
     "generic-digest-cluster": "verify-light-20261128-2",
     "check-generic-cluster": "verify-light-20261128-2",
-    "generic-attrs-sequence": "verify-light-20261128-2",
-    "generic-pickle-sequence": "verify-light-20261128-2",
-    "generic-digest-sequence": "verify-light-20261128-2",
-    "check-generic-sequence": "verify-light-20261128-2",
-    "generic-attrs-other": "verify-light-20261128-2",
-    "generic-pickle-other": "verify-light-20261128-2",
-    "generic-digest-other": "verify-light-20261128-2",
+    "generic-attrs-sequence": "class-recipes-20261130-1",
+    "generic-pickle-sequence": "class-recipes-20261130-1",
+    "generic-digest-sequence": "class-recipes-20261130-1",
+    "check-generic-sequence": "class-recipes-20261130-1",
+    "generic-attrs-other": "class-recipes-20261130-1",
+    "generic-pickle-other": "class-recipes-20261130-1",
+    "generic-digest-other": "class-recipes-20261130-1",
     "check-generic-other": "verify-light-20261128-2",
     "gbdt-yeti-rank-pointwise": "verify-light-20261128-2",
     "gbdt-rank-bootstrap": "fixtures-light-20261129-2",
@@ -1928,6 +1928,13 @@ LANE_REVISIONS = {
     # hash moved past the shipped table's cells (lane smoke3-lanes-tests: host_surface PUBLIC_PENDING_LANES "stale
     # reference" until the release record regenerates the table).
     "cross-vendor-fold": "state-hash-20261130-1",
+    # arms-all-api-3 (2026-11-30): the class recipes (tools/identity_lanes/generic.py _generic_more_recipes) build the
+    # classes of the params lanes that were n/a (optimizers, schedules, blocks, splitters, explainers), and psd-byte-lm
+    # hashes cross_vendor.trainer_state_hash as one more part (NON_SIZE_REVISIONS)
+    "generic-params-sequence": "class-recipes-20261130-1",
+    "generic-params-trees": "class-recipes-20261130-1",
+    "generic-params-other": "class-recipes-20261130-1",
+    "psd-byte-lm": "trainer-hash-20261130-1",
     # The neural sequence lanes' 2026-11-05 change is to the batchscale and
     # rlpair PROTOCOLS (SEQ_SCALE_WHOLE, SCALE_LONG_L, SCALE_PREFIXES,
     # RLPAIR_DECODE, RLPAIR_LEAVE_AFTER), not to their train input; those parts
@@ -2008,6 +2015,16 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
+    "generic-params-sequence": "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
+                               "(optimizers, schedules, blocks), whose parameter parts are now digested; fixture sizes unchanged",
+    "generic-params-trees": "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
+                            "(the explainers, ImportedTreeModel, ExperimentalTwoLevelFeatureFreq), whose parameter parts "
+                            "are now digested; fixture sizes unchanged",
+    "generic-params-other": "2026-11-30 (lane arms-all-api-3): the class recipes build the splitters with a required size "
+                            "(LeavePOut, LeavePGroupsOut, PredefinedSplit), whose parameter parts are now digested; fixture "
+                            "sizes unchanged",
+    "psd-byte-lm": "2026-11-30 (lane arms-all-api-3): the lane hashes one more part, trainer_hash "
+                   "(cross_vendor.trainer_state_hash of the trained trainer); fixture sizes and steps unchanged",
     "cross-vendor-fold": "2026-11-30 (lane smoke3-lanes-tests): the lane hashes one more state part "
                          "(cross_vendor.state_hash called without a device); fixture sizes unchanged",
     "nn-ep-samba-inference": "2026-11-27 (lane post-release-090): the inference fixture supplies deterministic weights "
@@ -2191,15 +2208,35 @@ NON_SIZE_REVISIONS = {
         "1024 replicates for every arm, in the lane body and its batch part, on 2026-11-05 "
         "(lane/slow-verification-lanes)."),
     "generic-attrs-trees": (
+        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
+        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
+        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
+        "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-pickle-trees": (
+        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
+        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
+        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
+        "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-digest-trees": (
+        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
+        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
+        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
+        "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "check-generic-trees": (
+        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
+        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
+        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
+        "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-attrs-linear": (
@@ -2212,6 +2249,11 @@ NON_SIZE_REVISIONS = {
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "check-generic-linear": (
+        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
+        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
+        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
+        "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-attrs-decomp": (
@@ -2224,6 +2266,11 @@ NON_SIZE_REVISIONS = {
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "check-generic-decomp": (
+        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
+        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
+        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
+        "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-attrs-neighbors": (
@@ -2236,6 +2283,11 @@ NON_SIZE_REVISIONS = {
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "check-generic-neighbors": (
+        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
+        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
+        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
+        "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "gbdt-categorical-ctr-tables": (
@@ -2411,6 +2463,11 @@ NON_SIZE_REVISIONS = {
     "generic-digest-prep": (
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "check-generic-prep": (
+        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
+        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
+        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
+        "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-attrs-cluster": (
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
@@ -2421,18 +2478,53 @@ NON_SIZE_REVISIONS = {
     "check-generic-cluster": (
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-attrs-sequence": (
+        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
+        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
+        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
+        "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-pickle-sequence": (
+        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
+        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
+        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
+        "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-digest-sequence": (
+        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
+        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
+        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
+        "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "check-generic-sequence": (
+        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
+        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
+        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
+        "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-attrs-other": (
+        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
+        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
+        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
+        "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-pickle-other": (
+        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
+        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
+        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
+        "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-digest-other": (
+        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
+        "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
+        "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
+        "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "check-generic-other": (
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
