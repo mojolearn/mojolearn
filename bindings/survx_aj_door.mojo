@@ -74,7 +74,9 @@ def survx_aj_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var cause = survx_cause(args[3], causes, who, b)
     var wt = _weights(args[9], n, who, "weights", context)
     var ones = _ones(n if wt.address == 0 else 0)
-    var wt_ptr = wt.ptr() if wt.address != 0 else F64P(unsafe_from_address=Int(ones.unsafe_ptr()))
+    var wt_ptr = F64P(unsafe_from_address=Int(ones.unsafe_ptr()))  # if statements, never a pointer ternary (part 6)
+    if wt.address != 0:
+        wt_ptr = wt.ptr()
     var has_entry = args[5] is not None
     var entry = _Vec(PythonObject(None), 0, 0, False)
     if has_entry:
@@ -94,9 +96,12 @@ def survx_aj_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
         timeline = km_sorted(given.ptr(), n_timeline)
         _ = given^
     var dummy = List[Float64](length=1, fill=0.0)
-    var tl_ptr = F64P(unsafe_from_address=Int(timeline.unsafe_ptr())) if n_timeline > 0 else F64P(
-        unsafe_from_address=Int(dummy.unsafe_ptr()))
-    var en_ptr = entry.ptr() if has_entry else F64P(unsafe_from_address=Int(dummy.unsafe_ptr()))
+    var tl_ptr = F64P(unsafe_from_address=Int(dummy.unsafe_ptr()))
+    if n_timeline > 0:
+        tl_ptr = F64P(unsafe_from_address=Int(timeline.unsafe_ptr()))
+    var en_ptr = F64P(unsafe_from_address=Int(dummy.unsafe_ptr()))
+    if has_entry:
+        en_ptr = entry.ptr()
     var alpha_word = args[7]
     if alpha_word is None:
         alpha_word = family_raw_get(model, "alpha")

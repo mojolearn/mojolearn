@@ -128,9 +128,16 @@ def survx_aft_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
             raise Error("ValueError: " + who + ": fit_options values must be positive")
     var ones = _ones(n if (ev.address == 0 or wt.address == 0) else 0)
     var dummy = List[Float64](length=1, fill=0.0)
-    var x_ptr = xm.ptr() if p > 0 else F64P(unsafe_from_address=Int(dummy.unsafe_ptr()))
-    var ev_ptr = ev.ptr() if ev.address != 0 else F64P(unsafe_from_address=Int(ones.unsafe_ptr()))
-    var wt_ptr = wt.ptr() if wt.address != 0 else F64P(unsafe_from_address=Int(ones.unsafe_ptr()))
+    # if statements, never a pointer ternary (AGENTS.md part 6 trap)
+    var x_ptr = F64P(unsafe_from_address=Int(dummy.unsafe_ptr()))
+    if p > 0:
+        x_ptr = xm.ptr()
+    var ev_ptr = F64P(unsafe_from_address=Int(ones.unsafe_ptr()))
+    if ev.address != 0:
+        ev_ptr = ev.ptr()
+    var wt_ptr = F64P(unsafe_from_address=Int(ones.unsafe_ptr()))
+    if wt.address != 0:
+        wt_ptr = wt.ptr()
     var dur_ptr = dur.ptr()
     # RUN
     var fit = AftFit()
@@ -272,11 +279,14 @@ def survx_aft_predict(args: PythonObject, context: PythonObject) raises -> Pytho
     var out_values = List[Float64](length=max(width * m, 1), fill=0.0)
     var dummy = List[Float64](length=1, fill=0.0)
     var xp = xm.ptr()
-    var tp = F64P(unsafe_from_address=Int(times.unsafe_ptr())) if nt > 0 else F64P(
-        unsafe_from_address=Int(dummy.unsafe_ptr()))
     var dp = F64P(unsafe_from_address=Int(out_values.unsafe_ptr()))
-    with GILReleased(Python()):
-        aft_predict(kind, read, q, xp, m, p, pp, log_scale, tp, nt, dp)
+    with GILReleased(Python()):  # one call per times choice, never a pointer ternary (AGENTS.md part 6 trap)
+        if nt > 0:
+            aft_predict(kind, read, q, xp, m, p, pp, log_scale, F64P(unsafe_from_address=Int(times.unsafe_ptr())), nt,
+                        dp)
+        else:
+            aft_predict(kind, read, q, xp, m, p, pp, log_scale, F64P(unsafe_from_address=Int(dummy.unsafe_ptr())), nt,
+                        dp)
     _ = params^
     _ = xm^
     _ = len(times)

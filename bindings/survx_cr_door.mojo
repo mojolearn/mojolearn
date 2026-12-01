@@ -94,7 +94,6 @@ def survx_fg_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var cause = survx_cause(args[4], causes, who, b)
     var wt = _weights(args[5], n, who, "weights", context)
     var ones = _ones(n if wt.address == 0 else 0)
-    var wt_ptr = wt.ptr() if wt.address != 0 else F64P(unsafe_from_address=Int(ones.unsafe_ptr()))
     var robust = Bool(py=py_call(b.bool, args[6]))
     var fit_options = args[7]
     var x_ptr = xm.ptr()
@@ -105,7 +104,11 @@ def survx_fg_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var failure = String("")
     with GILReleased(Python()):
         try:
-            rows = fg_expand(dur_ptr, ev_ptr, wt_ptr, x_ptr, n, p, cause)
+            # one call per weights choice, never a pointer ternary (AGENTS.md part 6 trap)
+            if wt.address != 0:
+                rows = fg_expand(dur_ptr, ev_ptr, wt.ptr(), x_ptr, n, p, cause)
+            else:
+                rows = fg_expand(dur_ptr, ev_ptr, F64P(unsafe_from_address=Int(ones.unsafe_ptr())), x_ptr, n, p, cause)
         except error:
             failure = String(error)
     if failure != "":
@@ -284,6 +287,8 @@ def survx_cs_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
         for j in range(p):  # small-loop(p: the cause's coefficients)
             params[c * p + j] = gp[j]
             errors[c * p + j] = sp[j]
+        _ = got^  # gp and sp read them through the loop above
+        _ = se^
         py_setitem(fitters, PythonObject(Int(causes[c])), fitted)
     var cause_list = List[Float64](length=k_count, fill=0.0)
     for c in range(k_count):  # small-loop(the distinct causes: a handful)
@@ -316,6 +321,7 @@ def survx_cs_predict(args: PythonObject, context: PythonObject) raises -> Python
     var cvp = causes_v.ptr()
     for c in range(k_count):  # small-loop(the distinct causes: a handful)
         causes[c] = cvp[c]
+    _ = causes_v^  # cvp reads it through the loop above
     var cause = survx_cause(args[3], causes, who, b)
     var which = 0
     for c in range(k_count):  # small-loop(the distinct causes: a handful)
@@ -340,6 +346,8 @@ def survx_cs_predict(args: PythonObject, context: PythonObject) raises -> Python
             params[c * p + j] = gp[j]
         for u in range(u_count):  # small-loop(the cause's baseline hazard: a copy into the K x U table)
             hazard[c * u_count + u] = hp[u]
+        _ = got^  # gp and hp read them through the loops above
+        _ = hz^
     var xm = _mat(args[1], who, "X", context)
     if xm.cols != p:
         raise Error("ValueError: CauseSpecificCoxFitter: X has " + String(xm.cols) + " columns; the model was fitted "
