@@ -8,13 +8,11 @@ family (lane pk-ode-1), whose rows sit beside each insertion point.
 
 ## Depends on nf-randstreams
 
-`mcrisk/streams.mojo` is the ONE adapter to the random streams. `randstreams/INTERFACE.md` was not on
-`origin/lane/nf-randstreams` when this lane ran, so the adapter codes against the tree's counter-based generator
-(core/philox.mojo `philox4x32_10`, core/philox_neural.mojo `neural_unit`, `neural_unit_open`,
-`neural_normal_words`). When the interface lands, rewrite `mcrisk/streams.mojo` only (its five functions:
-`mc_block`, `mc_normal_pair`, `mc_normal_at`, `mc_uniform_open_at`, `mc_uniform_at`; the layout in its docstring is
-the contract the callers rely on: a draw is a pure function of (seed, purpose, unit, index)). Bits change on every
-mcrisk lane, every column together; no other file changes.
+`mcrisk/streams.mojo` is the ONE adapter to the random streams. Since nf-integrate-1 (2026-12-01) it codes against
+`randstreams/INTERFACE.md` (`randstreams/stream.mojo`: `rs_stream_words`, `rs_block`, `rs_word`, `rs_unit`,
+`rs_unit_open`, `rs_normal_words`), each (purpose, unit) its own stream `(purpose << 32) | unit`. That counter is the
+one the adapter used before (block_lo, block_hi, unit, purpose) and the word maps are the same bodies, so the words
+did not change. The mcrisk build therefore depends on `randstreams/stream.mojo`.
 
 ## New files to move into place (they are written out in mcrisk/registration/)
 

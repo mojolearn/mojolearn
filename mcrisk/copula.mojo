@@ -264,7 +264,7 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
     """Observation i: its log density, density or (Archimedean) distribution function into dst[i]. `work` holds d
     words per observation (the margins' quantiles of an elliptical family)."""
     var at = i * d
-    var out: Float32
+    var y_out: Float32
     if family == COP_GAUSS or family == COP_T:
         var df = prm[2 * d * d + 1] if family == COP_T else Float32(0)
         var sq = Float32(0)
@@ -281,19 +281,19 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
         var qf = _quad_rinv(prm, d, work, at)
         var half_logdet = mc_m(Float32(0.5), prm[2 * d * d])
         if family == COP_GAUSS:
-            out = mc_s(-half_logdet, mc_m(Float32(0.5), mc_s(qf, sq)))
+            y_out = mc_s(-half_logdet, mc_m(Float32(0.5), mc_s(qf, sq)))
         else:
             var c0 = prm[2 * d * d + 2]
             var main = mc_m(mc_m(Float32(0.5), mc_a(df, Float32(d))), mc_log(mc_a(Float32(1), mc_q(qf, df))))
             var tails = mc_m(mc_m(Float32(0.5), mc_a(df, Float32(1))), marg)
-            out = mc_a(mc_s(mc_s(c0, half_logdet), main), tails)
+            y_out = mc_a(mc_s(mc_s(c0, half_logdet), main), tails)
     elif family == COP_CLAYTON:
         var theta = prm[0]
         if task == COP_CDF:
             var s = Float32(0)
             for j in range(d):  # ascending
                 s = mc_a(s, mc_s(mc_pow(data[at + j], -theta), Float32(1)))
-            out = mc_pow(mc_a(Float32(1), s), -mc_q(Float32(1), theta))
+            y_out = mc_pow(mc_a(Float32(1), s), -mc_q(Float32(1), theta))
         else:
             var lead = Float32(0)
             var logs = Float32(0)
@@ -303,7 +303,7 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
                 logs = mc_a(logs, mc_log(data[at + j]))
                 pw = mc_a(pw, mc_pow(data[at + j], -theta))
             var base = mc_a(mc_s(pw, Float32(d)), Float32(1))
-            out = mc_s(mc_s(lead, mc_m(mc_a(Float32(1), theta), logs)),
+            y_out = mc_s(mc_s(lead, mc_m(mc_a(Float32(1), theta), logs)),
                        mc_m(mc_a(Float32(d), mc_q(Float32(1), theta)), mc_log(base)))
     elif family == COP_GUMBEL:
         var theta = prm[0]
@@ -314,12 +314,12 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
         var s = mc_a(mc_pow(x, theta), mc_pow(y, theta))
         var a = mc_pow(s, mc_q(Float32(1), theta))
         if task == COP_CDF:
-            out = mc_exp(-a)
+            y_out = mc_exp(-a)
         else:
-            out = mc_a(mc_a(mc_a(-a, -mc_log(u)), -mc_log(v)), mc_m(mc_s(theta, Float32(1)),
+            y_out = mc_a(mc_a(mc_a(-a, -mc_log(u)), -mc_log(v)), mc_m(mc_s(theta, Float32(1)),
                                                                    mc_a(mc_log(x), mc_log(y))))
-            out = mc_a(out, mc_m(mc_s(mc_q(Float32(2), theta), Float32(2)), mc_log(s)))
-            out = mc_a(out, mc_log(mc_a(Float32(1), mc_q(mc_s(theta, Float32(1)), a))))
+            y_out = mc_a(y_out, mc_m(mc_s(mc_q(Float32(2), theta), Float32(2)), mc_log(s)))
+            y_out = mc_a(y_out, mc_log(mc_a(Float32(1), mc_q(mc_s(theta, Float32(1)), a))))
     else:
         var theta = prm[0]
         var em1 = prm[1]
@@ -328,15 +328,15 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
         var gu = mc_s(mc_exp(-mc_m(theta, u)), Float32(1))
         var gv = mc_s(mc_exp(-mc_m(theta, v)), Float32(1))
         if task == COP_CDF:
-            out = -mc_q(mc_log(mc_a(Float32(1), mc_q(mc_m(gu, gv), em1))), theta)
+            y_out = -mc_q(mc_log(mc_a(Float32(1), mc_q(mc_m(gu, gv), em1))), theta)
         else:
             var den = mc_s(-em1, mc_m(gu, gv))  # (1 - e^-th) - (1 - e^-th u)(1 - e^-th v)
-            out = mc_a(mc_log(theta), mc_log(-em1))
-            out = mc_s(out, mc_m(theta, mc_a(u, v)))
-            out = mc_s(out, mc_m(Float32(2), mc_log(abs(den))))
+            y_out = mc_a(mc_log(theta), mc_log(-em1))
+            y_out = mc_s(y_out, mc_m(theta, mc_a(u, v)))
+            y_out = mc_s(y_out, mc_m(Float32(2), mc_log(abs(den))))
     if task == COP_PDF:
-        out = mc_exp(out)
-    dst[i] = out
+        y_out = mc_exp(y_out)
+    dst[i] = y_out
 
 
 # ---------------------------------------------------------------- Kendall's tau

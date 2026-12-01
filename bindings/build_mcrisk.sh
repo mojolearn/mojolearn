@@ -12,7 +12,7 @@
 # release build leaves it unset.
 #
 # THIS EXTENSION IS mcrisk/ AND NOTHING ELSE (lane nf-montecarlo).
-# It reaches core/'s shared slot and Philox block function, checks/numerics.mojo's
+# It reaches core/'s shared slot, randstreams/stream.mojo's Philox streams, checks/numerics.mojo's
 # seams and x_prep/stats.mojo's incomplete beta (the Student t copula) through
 # their own entry points; nothing else crosses.
 #

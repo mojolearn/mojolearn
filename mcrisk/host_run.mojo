@@ -22,6 +22,7 @@ from mcrisk.copula import (
     copula_prepare, copula_fit_finish, copula_rvs_unit, copula_density_unit,
 )
 from mcrisk.dispatch import mc_seed
+from mcrisk.streams import McSeed
 from mcrisk.paths import sde_path_unit
 from mcrisk.pricing import (
     price_unit, lsm_path_unit, lsm_basis_unit, lsm_solve_unit, lsm_decide_unit, lsm_final_unit, lsm_disc_table,
@@ -366,7 +367,24 @@ def mcrisk_mcvar_host(aa: Int, pp: Int, ff: Int) raises -> Int:
     var a = a_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var own = mc_word(aa, 5) == 0
     var pnl_list = List[Float32](length=n if own else 1, fill=Float32(0))
-    var pnl = pnl_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]() if own else mc_fptr(mc_word(aa, 5))
+    var var_out = mc_fptr(mc_word(aa, 3))
+    var es_out = mc_fptr(mc_word(aa, 4))
+    # Two calls, each with its own pointer expression: a conditional expression choosing between two pointers read
+    # zeros on Metal (nf-integrate-1 trap 1), so no pointer is picked by `x if c else y` on any column.
+    if own:
+        _mcvar_scenarios_host(a, m, c0, dist, df, seed, pnl_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n,
+                              mc_word(pp, 2), var_out, es_out)
+    else:
+        _mcvar_scenarios_host(a, m, c0, dist, df, seed, mc_fptr(mc_word(aa, 5)), n, mc_word(pp, 2), var_out, es_out)
+    _ = a_list^
+    _ = pnl_list^
+    mc_sabotage(var_out, 0)
+    return 0
+
+
+def _mcvar_scenarios_host(a: FPtr, m: Int, c0: Float32, dist: Int, df: Float32, seed: McSeed, pnl: FPtr, n: Int,
+                          k: Int, var_out: FPtr, es_out: FPtr):
+    """mcrisk_mcvar_host's scenarios into `pnl`, then the value at risk and expected shortfall over them."""
     var tasks = mc_tasks(n)
     var chunk = (n + tasks - 1) // tasks
 
@@ -375,12 +393,7 @@ def mcrisk_mcvar_host(aa: Int, pp: Int, ff: Int) raises -> Int:
             scenario_unit(a, m, c0, dist, df, seed, pnl, i)
 
     host_parallelize(scenarios, tasks)
-    var var_out = mc_fptr(mc_word(aa, 3))
-    _var_es_host(pnl, n, 1, mc_word(pp, 2), var_out, mc_fptr(mc_word(aa, 4)))
-    _ = a_list^
-    _ = pnl_list^
-    mc_sabotage(var_out, 0)
-    return 0
+    _var_es_host(pnl, n, 1, k, var_out, es_out)
 
 
 # ---------------------------------------------------------------- stress scenarios

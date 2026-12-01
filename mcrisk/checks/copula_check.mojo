@@ -46,10 +46,11 @@ def _fit(family: Int, d: Int, sample: List[Float32], n: Int, device: Bool) raise
     var words = d * d if family <= COP_T else 1
     var r = _call(family, COP_FIT, n, d, [Float32(0)], sample, 2 * words, device)
     var p = r[1].unsafe_ptr().bitcast[Float64]()
-    var out = List[Float64]()
+    var y_out = List[Float64]()
     for i in range(words):  # small-loop(fitted words)
-        out.append(p[i])
-    return out^
+        y_out.append(p[i])
+    _ = r^  # `p` points into r's list: named past the last read (AGENTS.md part 6)
+    return y_out^
 
 
 def _margin_means(name: String, u: List[Float32], n: Int, d: Int) raises:

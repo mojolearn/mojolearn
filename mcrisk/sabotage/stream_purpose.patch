@@ -1,13 +1,11 @@
 diff --git a/mcrisk/streams.mojo b/mcrisk/streams.mojo
-index c26c097bae..313c638397 100644
 --- a/mcrisk/streams.mojo
 +++ b/mcrisk/streams.mojo
-@@ -45,7 +45,7 @@ def mc_block(seed: McSeed, purpose: UInt32, unit: Int, block: Int) -> SIMD[DType
+@@ -42,5 +42,5 @@
+ @always_inline
+ def mc_block(seed: McSeed, purpose: UInt32, unit: Int, block: Int) -> SIMD[DType.uint32, 4]:
      """The four words of (seed, purpose, unit, block)."""
-     var b = UInt64(block)
-     var ctr = SIMD[DType.uint32, 4](
--        UInt32(b & UInt64(0xFFFFFFFF)), UInt32((b >> 32) & UInt64(0xFFFFFFFF)), UInt32(unit), purpose
-+        UInt32(b & UInt64(0xFFFFFFFF)), UInt32((b >> 32) & UInt64(0xFFFFFFFF)), UInt32(unit), purpose + UInt32(1)  # SABOTAGE coverage-mcrisk-stream
-     )
-     var key = SIMD[DType.uint32, 2](seed.lo, seed.hi)
-     return philox4x32_10(ctr, key)
+-    return rs_block(rs_stream_words(seed.lo, seed.hi, UInt32(unit), purpose), UInt64(block))
++    return rs_block(rs_stream_words(seed.lo, seed.hi, UInt32(unit), purpose + UInt32(1)), UInt64(block))  # SABOTAGE coverage-mcrisk-stream
+ 
+ 
