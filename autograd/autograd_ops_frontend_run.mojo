@@ -197,6 +197,10 @@ comptime _SOP_CHECKPOINT = 1119
 comptime _SOP_CUSTOM_OP = 1260
 comptime _SOP_CUSTOM = 1261
 # nn-blocks-cbw end
+# p090n-gradcheck begin: mojolearn.ops.gradcheck (autograd/nn_gradcheck.mojo), in the cbw range; a name with no
+# Session method: the wrapper in python/mojolearn/_gradcheck.py is its one caller
+comptime _SOP_GRADCHECK = 1262
+# p090n-gradcheck end
 # lane batch-source: Session.load_training (autograd/program_training_checkpoint.mojo), its own range
 comptime _SOP_LOAD_TRAINING = 1270
 # session-ops-resize begin: interpolate, pixel_shuffle, pixel_unshuffle (1000 + session codes 150..152); pad with
@@ -478,6 +482,9 @@ struct _SessionOpCodes(Defaultable, Movable):
         self.codes["custom"] = _SOP_CUSTOM
         self.codes["load_training"] = _SOP_LOAD_TRAINING
         # nn-blocks-cbw end
+        # p090n-gradcheck begin
+        self.codes["gradcheck"] = _SOP_GRADCHECK
+        # p090n-gradcheck end
         # session-ops-resize begin
         self.codes["interpolate"] = _SOP_INTERPOLATE
         self.codes["pixel_shuffle"] = _SOP_PIXEL_SHUFFLE
@@ -564,7 +571,8 @@ struct _SessionOpCodes(Defaultable, Movable):
 # dmpnn and mesh_block, so an extension built before them keeps its own table.
 # V8 (merge-wave-5, 2026-11-29): onnx-ops-4's scatter_nd (1117) and non_max_suppression (1250).
 # V9 (merge-wave-7, 2026-11-29): fft-2's spectral names fft .. irfftn and afno2d (1280..1288).
-comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV9"]
+# V10 (p090n-gradcheck, 2026-12-01): gradcheck (1262).
+comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV10"]
 
 
 # The name lookup is the door's (providers/python/autograd_ops_frontend_pyapi_door.mojo

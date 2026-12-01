@@ -49,6 +49,13 @@ from providers.python.batch_source_pyapi_door import batch_source_training_part,
 # nn-blocks-cbw begin
 from autograd.program import OpsProgram
 # nn-blocks-cbw end
+# p090n-gradcheck begin: mojolearn.ops.gradcheck (autograd/nn_gradcheck.mojo)
+from autograd.program import PROGRAM_IN_IDS
+from autograd.ops_api import OpsSession
+from autograd.autograd_ops_frontend_run import _SOP_GRADCHECK
+from autograd.nn_gradcheck import GradcheckResult, gradcheck_session
+from providers.python.autograd_program_pyapi_door import program_inputs
+# p090n-gradcheck end
 
 
 # Session operation codes (row N089, lesson 12) and their one-per-process
@@ -620,6 +627,93 @@ def _cbw_program[E: Exec & Movable & Deinitable, KIND: Int](program: PythonObjec
 # nn-blocks-cbw end
 
 
+# p090n-gradcheck begin: UNPACK and PACK of mojolearn.ops.gradcheck. The check itself (the custom operation's
+# recorded backward, the seeded upstream gradient and directions, the forward replays, the comparisons and the
+# message) is autograd/nn_gradcheck.mojo gradcheck_session; nothing here computes on tensor data.
+def _gradcheck_float(x: PythonObject, name: String) raises -> Float64:
+    # A real number for `name`, read once (UNPACK); refused by name otherwise.
+    if not program_numeric_scalar(x):
+        raise Error("TypeError: gradcheck: " + name + " must be a native real scalar without conversion hooks")
+    try:
+        return Float64(py=x)
+    except error:
+        raise Error("TypeError: gradcheck: " + name + " must be a real number")
+
+
+def _gradcheck_py[E: Exec & Movable & Deinitable, KIND: Int](
+    mut s: OpsSession[E], args: PythonObject,
+) raises -> PythonObject:
+    # args (forward, backward, inputs, saved, outputs, expected, eps, atol, rtol, seed): the session `s` is the
+    # recording one the wrapper opened (its numeric mode and device); the inputs are uploaded into it here, the float
+    # ones with requires_grad (one upload per input, as Session.tensor / Session.ids)
+    if len(args) != 10:
+        raise Error("TypeError: gradcheck takes (forward, backward, inputs, saved, outputs, expected, eps, atol, rtol,"
+                    + " seed)")
+    var forward = _cbw_program[E, KIND](args[0], "forward")
+    var backward = _cbw_program[E, KIND](args[1], "backward")
+    var saved = List[Int]()
+    if not _nil(args[3]):
+        saved = _ints(args[3], "saved", 0)
+    var n_out = len(forward.outs) if _nil(args[4]) else _int(args[4], "outputs", 1)
+    var has_expected = not _nil(args[5])
+    var expected = OpsProgram()
+    if has_expected:
+        expected = _cbw_program[E, KIND](args[5], "expected")
+    var eps = _gradcheck_float(args[6], "eps")
+    var atol = _gradcheck_float(args[7], "atol")
+    var rtol = _gradcheck_float(args[8], "rtol")
+    var seed = uint64_input(args[9], "seed")
+    var arrays = args[2]
+    var count = len(arrays)
+    if count != forward.n_in:
+        raise Error("ValueError: gradcheck: the forward program takes " + String(forward.n_in) + " inputs, got "
+                    + String(count))
+    # each array of its input's kind and captured rank (Program.run's dynamic admission)
+    var items = program_inputs(forward, arrays, True)
+    var handles = List[Int](capacity=count)
+    for k in range(count):  # driver-loop: over the forward program's inputs (one upload each)
+        if forward.in_kinds[k] == PROGRAM_IN_IDS:
+            handles.append(s.upload_ids(items[k].src, items[k].shape))
+        else:
+            handles.append(s.upload_nd(items[k].src, items[k].shape, True))
+    _ = items^  # keep a sequence input's converted values alive across the uploads
+    _ = arrays  # retain the caller's array exporters through the uploads
+    var result = gradcheck_session(s, forward^, backward^, saved, n_out, expected^, has_expected, handles, eps,
+                                   atol, rtol, seed)
+    return _gradcheck_pack(result)
+
+
+def _gradcheck_pack(result: GradcheckResult) raises -> PythonObject:
+    # PACK: (passed, message, mismatches, entries). One dict per float input, in input order: input, shape and, for
+    # the finite difference, analytical, numerical, difference, tolerance; for an expected rule, difference (the
+    # largest |rule - expected|), tolerance (atol), expected_max and worst (the flat position of the largest
+    # excess); `mismatches` holds the same dicts of the inputs that disagree.
+    var b = native_loaded_module("builtins")
+    var entries = Python.list()
+    var mismatches = Python.list()
+    for k in range(len(result.entries)):  # driver-loop: over the checked inputs (PACK)
+        var d = b.dict()
+        py_setitem(d, PythonObject("input"), PythonObject(result.entries[k].input_index))
+        var dims = List[Int]()
+        for j in range(result.entries[k].shape.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata
+            dims.append(result.entries[k].shape.d[j])
+        py_setitem(d, PythonObject("shape"), _tuple_ints(dims))
+        if result.against_expected:
+            py_setitem(d, PythonObject("expected_max"), PythonObject(Float64(result.entries[k].expected_max)))
+            py_setitem(d, PythonObject("worst"), PythonObject(result.entries[k].worst))
+        else:
+            py_setitem(d, PythonObject("analytical"), PythonObject(Float64(result.entries[k].analytical)))
+            py_setitem(d, PythonObject("numerical"), PythonObject(Float64(result.entries[k].numerical)))
+        py_setitem(d, PythonObject("difference"), PythonObject(result.entries[k].difference))
+        py_setitem(d, PythonObject("tolerance"), PythonObject(result.entries[k].tolerance))
+        py_setitem(d, PythonObject("agrees"), PythonObject(result.entries[k].agrees))
+        _ = py_call(entries.append, d)
+        if not result.entries[k].agrees:
+            _ = py_call(mismatches.append, d)
+    return Python.tuple(PythonObject(result.passed), PythonObject(result.message), mismatches, entries)
+# p090n-gradcheck end
+
+
 # activation-ckpt begin: UNPACK of a Program argument (Session.scan's cell, Session.checkpoint's segment): the
 # session that owns it (this one, or another of this image admitted against the registry) and its program id.
 def _program_owner[KIND: Int](
@@ -1168,6 +1262,10 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
             return PythonObject(outs[0])
         return _tuple_ints(outs)
     # nn-blocks-cbw end
+    # p090n-gradcheck begin: mojolearn.ops.gradcheck, the one call of python/mojolearn/_gradcheck.py
+    if op == _SOP_GRADCHECK:
+        return _gradcheck_py[E, KIND](s[], args)
+    # p090n-gradcheck end
     var code = 0
     var hs = List[Int]()
     var ints = List[Int]()
