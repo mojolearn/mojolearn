@@ -1,8 +1,8 @@
 diff --git a/statespace/device.mojo b/statespace/device.mojo
-index 9324f60101..2e1346111a 100644
+index f2d504b7e1..c07b39aa33 100644
 --- a/statespace/device.mojo
 +++ b/statespace/device.mojo
-@@ -135,7 +135,7 @@ def ss_ll_kernel(nf: Int32, nt: Int32, llt: SP, out_ll: SP):
+@@ -156,7 +156,7 @@ def ss_ll_kernel(nf: Int32, nt: Int32, llt: SP, out_ll: SP):
      var b = _tid()
      if b >= Int(nf):
          return
