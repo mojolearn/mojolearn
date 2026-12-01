@@ -20,6 +20,7 @@ from bindings.sequential_description_unpack import (
 )
 from bindings.sequential_keys_unpack import sequential_keys
 from bindings.nn_optim_compile_pack import nn_optim_compile_words
+from autograd.nn_optim import NN_SCHED_LINEAR  # lane p090n-optim
 from bindings.py_balanced import py_item
 # nn-blocks-pgseq begin
 from bindings.nn_pgseq_compile_pack import pgseq_compile_groups
@@ -1224,9 +1225,12 @@ def sequential_compile(mut mods: NativeModules, model: PythonObject, parts: Pyth
     # compile's 45 options arrive as two tuples (python/mojolearn/_x_sequence_model.py: options 0..19, 20..44;
     # a literal tuple of more than 30 values is built through a list in the wrapper), joined once here
     # (nn-blocks-pgseq: a third tuple holds param_groups and no_decay)
-    if len(parts) != 2 and len(parts) != 3:
+    # lane p090n-optim: a fourth tuple holds this lane's optimizer, schedule, training and loss arguments
+    # (bindings/nn_optim_compile_pack.mojo NN_COMPILE_EXTRA)
+    if len(parts) != 2 and len(parts) != 3 and len(parts) != 4:
         raise Error("TypeError: compile takes its options as two tuples")
     var options = parts[0] + parts[1]
+    var extra = parts[3] if len(parts) == 4 else PythonObject(None)
     var loss = options[0]
     var optimizer = options[1]
     var schedule = options[9]
@@ -1243,9 +1247,11 @@ def sequential_compile(mut mods: NativeModules, model: PythonObject, parts: Pyth
     py_setitem(out, nk[].k_sched, py_item(context, nk[].k_schedule_codes)[schedule])
     # lane nn-optim: every optimizer's words (flags, f1, f2, eps, weight_decay, f7) and the schedule's arguments,
     # with each optimizer's defaults, admitted by the fit's own admission body
-    nn_optim_compile_words(out, options, String(optimizer), Int(py=py_item(out, nk[].k_sched)), b)
+    nn_optim_compile_words(out, options, String(optimizer), Int(py=py_item(out, nk[].k_sched)), b, extra)
     py_setitem(out, nk[].k_step_size, py_call(b.int, options[10]))
-    py_setitem(out, nk[].k_gamma, py_call(b.float, options[11]))
+    # lane p090n-optim: gamma defaults to None, 0.1 here (StepLR, MultiStepLR, ExponentialLR); cyclic's exp_range
+    # reads its own default 1.0 into the schedule's words
+    py_setitem(out, nk[].k_gamma, PythonObject(0.1) if options[11] is None else py_call(b.float, options[11]))
     # nn-losses begin: one loss scalar word, the Huber delta, the smooth_l1 beta or the bce_with_logits
     # pos_weight (autograd/model.mojo FitConfig.huber_delta); the reduction's code rides in the loss word
     var reduction = options[15]
@@ -1275,7 +1281,15 @@ def sequential_compile(mut mods: NativeModules, model: PythonObject, parts: Pyth
     py_setitem(out, nk[].k_tol, py_call(b.float, options[13]))
     py_setitem(out, nk[].k_n_iter_no_change, py_call(b.int, options[14]))
     # nn-blocks-pgseq begin: param_groups and no_decay, admitted and stored once here (none: nothing stored)
-    if len(parts) == 3:
+    if len(parts) >= 3:
+        # lane p090n-optim: parameter groups run the optimizers and schedules before this lane's
+        var opt_name = String(optimizer)
+        if (parts[2][0] is not None or parts[2][1] is not None) and (
+            opt_name == "nadam" or opt_name == "adamax" or opt_name == "radam" or opt_name == "adadelta"
+            or Int(py=py_item(out, nk[].k_sched)) >= NN_SCHED_LINEAR
+        ):
+            raise Error("ValueError: param_groups and no_decay are not available with " + opt_name
+                        + " or the schedule " + String(schedule))
         pgseq_compile_groups(out, options, String(optimizer), Int(py=py_item(out, nk[].k_sched)),
                              Int(py=py_item(out, nk[].k_opt)), parts[2][0], parts[2][1], b, context)
     # nn-blocks-pgseq end
