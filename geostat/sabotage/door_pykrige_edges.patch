@@ -1,0 +1,12 @@
+diff --git a/bindings/geostat_door.mojo b/bindings/geostat_door.mojo
+--- a/bindings/geostat_door.mojo
++++ b/bindings/geostat_door.mojo
+@@ -707,7 +707,7 @@
+     var edges = List[Float32](length=nlags + 1, fill=Float32(0.0))
+     for k in range(nlags):
+         edges[k] = gfma(Float32(k), dd, dmin)
+-    edges[nlags] = gadd(dmax, Float32(0.001))
++    edges[nlags] = gadd(dmax, Float32(0.5))
+     var dirs = List[Float32](length=d, fill=Float32(0.0))
+     var gamma = List[Float32](length=nlags, fill=Float32(0.0))
+     var mean_h = List[Float32](length=nlags, fill=Float32(0.0))

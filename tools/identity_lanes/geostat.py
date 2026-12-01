@@ -22,12 +22,33 @@ def _geostat_fixture(n, tag):
     return x, y, z, s
 
 
+def _geostat_digest(m, training=False):
+    """`m.digest_` (and with `training` its `training_digest_`) as UTF-8 bytes (lane cov-nf-d, 2026-12-01): the
+    fitted object's hash, the same text on both sides."""
+    out = [np.frombuffer(str(m.digest_).encode("utf-8"), dtype=np.uint8)]
+    if training:
+        out.append(np.frombuffer(str(m.training_digest_).encode("utf-8"), dtype=np.uint8))
+    return out
+
+
+def _geostat_execute_kept(k, call):
+    """`call(k)` (an `execute`), with `k.digest_` read before and after: a read-only call must not move it (the
+    factorization cache the first global `execute` fills is not state). Returns the answers and the digest."""
+    before = _geostat_digest(k)
+    answer = call(k)
+    after = _geostat_digest(k)
+    if bytes(before[0]) != bytes(after[0]):
+        raise RuntimeError(f"{type(k).__name__}.digest_ moved across a read-only execute")
+    return list(answer) + before
+
+
 @lane("fn-geostat-variogram")
 def _(ml, X, yc, yr, Xh=None):
     """mojolearn.vario_estimate and standard_bins (lane nf-kriging, 2026-12-01; RECORD OWED): 240 points of
     `_geostat_fixture`; the isotropic Matheron estimate on the standard bins, Cressie-Hawkins on given edges with
     counts, two directions with a bandwidth, and angles; each part digests the centres, the semivariances and the
-    counts."""
+    counts. `standard_bins` runs on the host only (no `device`; bindings/geostat_door.mojo `geo_standard_bins`):
+    both sides run the same door code (lane cov-nf-d)."""
     x, y, z, _s = _geostat_fixture(240, "fn-geostat-variogram")
     pos = np.ascontiguousarray(np.stack([x, y]))
     edges = np.array([0.0, 0.75, 1.5, 2.5, 3.5, 5.0])
@@ -46,7 +67,11 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """mojolearn.VariogramModel (lane nf-kriging, 2026-12-01; RECORD OWED): the binned estimate of 240 points of
     `_geostat_fixture`, fitted by each model (soft_l1, linear, PyKrige's logistic weights, caller's weights); each
-    part digests the parameters, the iterations and the model evaluated at fixed distances."""
+    part digests the parameters, the iterations and the model evaluated at fixed distances, and (lane cov-nf-d) the
+    fitted model's `digest_` and `training_digest_`, which the evaluations must not move; `unfitted` evaluates a
+    model from its constructor's parameters. VariogramModel runs on the host only (no `device`: a fit of a few lags
+    is a short sequential Levenberg-Marquardt, bindings/geostat_door.mojo `geo_model_fit`), so both sides run the
+    same host code."""
     x, y, z, _s = _geostat_fixture(240, "fn-geostat-fit")
     pos = np.ascontiguousarray(np.stack([x, y]))
     edges = np.linspace(0.0, 6.0, 13)
@@ -54,15 +79,26 @@ def _(ml, X, yc, yr, Xh=None):
     h = np.array([0.0, 0.5, 1.0, 2.0, 4.0, 8.0])
 
     def parts(m):
-        return _functions_d(m.variogram_model_parameters_, int(m.n_iter_), bool(m.converged_), m.variogram(h),
-                            m.covariance(h))
+        # digest_ and training_digest_ (lane cov-nf-d): read before and after the two read-only evaluations
+        before = _geostat_digest(m, training=True)
+        answers = [m.variogram_model_parameters_, int(m.n_iter_), bool(m.converged_), m.variogram(h),
+                   m.covariance(h)]
+        if [bytes(a) for a in _geostat_digest(m, training=True)] != [bytes(a) for a in before]:
+            raise RuntimeError("VariogramModel.digest_ moved across variogram / covariance")
+        return _functions_d(*answers, *before)
+
+    def unfitted():
+        # the constructor's parameters (no fit): `variogram` and `covariance` read `psill`, `range`, `nugget`
+        m = ml.VariogramModel("spherical", psill=0.75, range=2.5, nugget=0.125)
+        return _functions_d(m.variogram(h), m.covariance(h))
 
     return _functions_resident(ml, "VariogramModel", lambda p: dict(
         spherical=parts(ml.VariogramModel("spherical").fit(centers, gamma)),
         exponential=parts(ml.VariogramModel("exponential", loss="linear").fit(centers, gamma)),
         gaussian=parts(ml.VariogramModel("gaussian", weight=True).fit(centers, gamma)),
         matern=parts(ml.VariogramModel("matern", nu=2.5).fit(centers, gamma, weights=counts)),
-        nugget=parts(ml.VariogramModel("nugget").fit(centers, gamma))), form="scalar")
+        nugget=parts(ml.VariogramModel("nugget").fit(centers, gamma)),
+        unfitted=unfitted()), form="scalar")
 
 
 @lane("fn-geostat-kriging")
@@ -70,7 +106,8 @@ def _(ml, X, yc, yr, Xh=None):
     """The global kriging classes (lane nf-kriging, 2026-12-01; RECORD OWED): 200 points of `_geostat_fixture`;
     OrdinaryKriging with the fitted spherical model on a 20 x 15 grid, with given exponential parameters and
     anisotropy at points; SimpleKriging; UniversalKriging with the regional linear and a specified drift;
-    OrdinaryKriging3D; each part digests the estimates, the variances and the variogram attributes."""
+    OrdinaryKriging3D; each part digests the estimates, the variances and the variogram attributes, and (lane
+    cov-nf-d) the object's `digest_`, read before and after `execute`, which must not move it."""
     x, y, z, s = _geostat_fixture(200, "fn-geostat-kriging")
     gx = np.linspace(0.0, 10.0, 20)
     gy = np.linspace(0.0, 8.0, 15)
@@ -81,26 +118,29 @@ def _(ml, X, yc, yr, Xh=None):
 
     def ok_fit():
         k = ml.OrdinaryKriging(x, y, z, variogram_model="spherical", nlags=8)
-        return _functions_d(k.lags, k.semivariance, k.variogram_model_parameters, *k.execute("grid", gx, gy))
+        return _functions_d(k.lags, k.semivariance, k.variogram_model_parameters,
+                            *_geostat_execute_kept(k, lambda q: q.execute("grid", gx, gy)))
 
     def ok_aniso():
         k = ml.OrdinaryKriging(x, y, z, variogram_model="exponential", variogram_parameters=[1.0, 4.0, 0.05],
                                anisotropy_scaling=2.0, anisotropy_angle=30.0)
-        return _functions_d(*k.execute("points", px, py))
+        return _functions_d(*_geostat_execute_kept(k, lambda q: q.execute("points", px, py)))
 
     def sk():
         k = ml.SimpleKriging(x, y, z, mean=2.0, variogram_model="matern",
                              variogram_parameters={"psill": 1.0, "range": 2.0, "nugget": 0.1, "nu": 1.5})
-        return _functions_d(*k.execute("points", px, py))
+        return _functions_d(*_geostat_execute_kept(k, lambda q: q.execute("points", px, py)))
 
     def uk():
         k = ml.UniversalKriging(x, y, z, variogram_model="gaussian", variogram_parameters=[0.5, 3.0, 0.05],
                                 drift_terms=["regional_linear", "specified"], specified_drift=[s])
-        return _functions_d(*k.execute("points", px, py, specified_drift_arrays=[ps]))
+        return _functions_d(*_geostat_execute_kept(k, lambda q: q.execute("points", px, py,
+                                                                            specified_drift_arrays=[ps])))
 
     def ok3():
         k = ml.OrdinaryKriging3D(x, y, w, z, variogram_parameters=[1.0, 5.0, 0.05])
-        return _functions_d(*k.execute("points", px, py, np.round(0.05 * (px + py), 4)))
+        return _functions_d(*_geostat_execute_kept(k, lambda q: q.execute("points", px, py,
+                                                                            np.round(0.05 * (px + py), 4))))
 
     return _functions_resident(ml, "OrdinaryKriging", lambda p: dict(
         ok_fit=ok_fit(), ok_aniso=ok_aniso(), sk=sk(), uk=uk(), ok3=ok3()), form="scalar")

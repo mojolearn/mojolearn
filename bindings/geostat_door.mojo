@@ -305,6 +305,9 @@ def _standard_edges(rows: List[Float32], n: Int, d: Int, bin_no: Int, max_dist: 
     return edges^
 
 
+# CPU ONLY (lane cov-nf-d, 2026-12-01): `standard_bins` has no `device` (GSTools has none): its work is one bounding
+# box scan of the points and bin_no + 1 multiplies, done here in the door with the family's pinned arithmetic, so
+# both sides of a process run this same code and give the same edges (fn-geostat-variogram records it).
 def geo_standard_bins(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """standard_bins: args = (pos, dim, latlon, mesh_type, field_shape, max_dist, bin_no)."""
     var mods = NativeModules()
@@ -486,6 +489,11 @@ def _fit_lags(lags: List[Float32], sv: List[Float32], weights: List[Float32], ki
     return res.theta.copy()
 
 
+# CPU ONLY (lane cov-nf-d, 2026-12-01): `VariogramModel` has no `device` (PyKrige's model functions have none). The
+# fit is a sequential Levenberg-Marquardt over a few lags (geostat/fit.mojo, one step after another, each decided
+# on the last), and `variogram` / `covariance` evaluate a few distances with the same `model_gamma` / `model_cov`
+# bodies the kernels call; both run here in the door, the same code on both sides of a process
+# (fn-geostat-fit records it).
 def geo_model_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """VariogramModel.fit: args = (model, lags, semivariance, weights)."""
     var mods = NativeModules()

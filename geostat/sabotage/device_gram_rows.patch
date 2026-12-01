@@ -1,0 +1,12 @@
+diff --git a/geostat/device.mojo b/geostat/device.mojo
+--- a/geostat/device.mojo
++++ b/geostat/device.mojo
+@@ -246,7 +246,7 @@
+     var db = _up(ctx, q.gr, 0, n * w)
+     trsm_lower(ctx, dk, db, n, w, trace)
+     var dg = ctx.enqueue_create_buffer[DType.float32](w * w)
+-    ctx.enqueue_function[k_gram](db.unsafe_ptr(), Int64(n), Int64(w), dg.unsafe_ptr(),
++    ctx.enqueue_function[k_gram](db.unsafe_ptr(), Int64(n - 1), Int64(w), dg.unsafe_ptr(),
+                                  grid_dim=_grid(w * w), block_dim=GEO_TPB)
+     var gram = List[Float32](length=w * w, fill=Float32(0.0))
+     _down(ctx, dg, Int(gram.unsafe_ptr()), 0, w * w)

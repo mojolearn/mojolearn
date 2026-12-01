@@ -1,0 +1,12 @@
+diff --git a/bindings/geostat_door.mojo b/bindings/geostat_door.mojo
+--- a/bindings/geostat_door.mojo
++++ b/bindings/geostat_door.mojo
+@@ -297,7 +297,7 @@
+         while (1 << c) < n:
+             c += 1
+         nb = c + 1
+-    var step = gdiv(md, Float32(nb))
++    var step = gdiv(md, Float32(nb + 1))
+     var edges = List[Float32](length=nb + 1, fill=Float32(0.0))
+     for k in range(nb):
+         edges[k] = gmul(step, Float32(k))

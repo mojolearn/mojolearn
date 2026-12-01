@@ -1,0 +1,12 @@
+diff --git a/geostat/device.mojo b/geostat/device.mojo
+--- a/geostat/device.mojo
++++ b/geostat/device.mojo
+@@ -262,7 +262,7 @@
+         _ = dpos^
+         return
+     var dbeta = _up(ctx, q.beta, 0, m)
+-    ctx.enqueue_function[k_resid](db.unsafe_ptr(), Int64(n), Int64(m), dbeta.unsafe_ptr(),
++    ctx.enqueue_function[k_resid](db.unsafe_ptr(), Int64(n - 1), Int64(m), dbeta.unsafe_ptr(),
+                                   grid_dim=_grid(n), block_dim=GEO_TPB)
+     _down(ctx, db, q.gr, 0, n * w)
+     _down(ctx, dk, q.l, 0, n * n)
