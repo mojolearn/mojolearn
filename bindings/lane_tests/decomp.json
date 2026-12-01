@@ -1,0 +1,58 @@
+{
+ "_doc": [
+  "DECLARED: the families each lane TESTS (lane post090-vsplit-C, 2026-12-01; tools/release_families.py module docstring, 'A LANE MAY DECLARE WHAT IT TESTS'; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md section 4, batch C). Each set is what the lane's process loads by a reading of the import-time connections it reaches (the record's lane-loads-v1 check refuses a set that is too small, so a wrong set re-records, never hides).",
+  "the decomposition owners (PCA, TruncatedSVD, IncrementalPCA, the decomposition owner, the kit, manifold, UMAP) load decomp images only once _native_classical_bridge.connect_shared stopped filling the linear tables (this lane): decomp.",
+  "PLS scores through the metrics door (_decomp_pls): [decomp, metrics]. SpectralEmbedding runs on the cluster door and _mojolearn_spectral: [cluster, decomp]. KernelPCA's public name is the neighbors door's (_expansion_neighbors, which connects _mojolearn_x_neighbors and _mojolearn_metrics): [cluster, decomp, metrics]. The lanes that also call mojolearn.linalg: [decomp, kernel, linalg] (linalg.json)."
+ ],
+ "pca": "decomp",
+ "pca-full-whiten": "decomp",
+ "pca-inverse": "decomp",
+ "pca-whiten": "decomp",
+ "pca-whiten-inverse": "decomp",
+ "tsvd": "decomp",
+ "tsvd-inverse": "decomp",
+ "umap": "decomp",
+ "x-decomp-als": "decomp",
+ "x-decomp-dict-learning": "decomp",
+ "x-decomp-eigh-wide-factor-analysis": "decomp",
+ "x-decomp-eigh-wide-fastica": "decomp",
+ "x-decomp-eigh-wide-kpca": [
+  "cluster",
+  "decomp",
+  "metrics"
+ ],
+ "x-decomp-eigh-wide-linalg": [
+  "decomp",
+  "kernel",
+  "linalg"
+ ],
+ "x-decomp-eigh-wide-mincovdet": "decomp",
+ "x-decomp-eigh-wide-rotation": "decomp",
+ "x-decomp-factor-analysis": "decomp",
+ "x-decomp-fastica": "decomp",
+ "x-decomp-grp": "decomp",
+ "x-decomp-ipca": "decomp",
+ "x-decomp-lda": "decomp",
+ "x-decomp-lstsq-rsvd": "decomp",
+ "x-decomp-lu": [
+  "decomp",
+  "kernel",
+  "linalg"
+ ],
+ "x-decomp-manifold": "decomp",
+ "x-decomp-nmf": "decomp",
+ "x-decomp-pca-csr": "decomp",
+ "x-decomp-pca-randomized": "decomp",
+ "x-decomp-pls": [
+  "decomp",
+  "metrics"
+ ],
+ "x-decomp-robust-cov": "decomp",
+ "x-decomp-sparse-pca": "decomp",
+ "x-decomp-spectral-rbf": [
+  "cluster",
+  "decomp"
+ ],
+ "x-decomp-srp": "decomp",
+ "x-decomp-umap-options": "decomp"
+}

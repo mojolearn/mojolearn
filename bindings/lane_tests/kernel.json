@@ -1,0 +1,106 @@
+{
+ "_doc": [
+  "DECLARED: the families each lane TESTS (lane post090-vsplit-C, 2026-12-01; tools/release_families.py module docstring, 'A LANE MAY DECLARE WHAT IT TESTS'; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md section 4, batch C). Each set is what the lane's process loads by a reading of the import-time connections it reaches (the record's lane-loads-v1 check refuses a set that is too small, so a wrong set re-records, never hides).",
+  "SVC / SVR: _svm_impl connects the kernel door, _mojolearn_svm and _mojolearn_x_neighbors (the fingerprint kernels): [cluster, kernel]. KernelRidge, Nystroem, RBFSampler: kernel_methods connects the kernel door, _mojolearn_kernel_methods and _mojolearn_metrics: [kernel, metrics]. The Gaussian processes: _gp_impl imports preprocessing for normalize_y's StandardScaler (family_gp_scaler, bindings/gp_regressor_native_door.mojo): [kernel, prep]."
+ ],
+ "gp": [
+  "kernel",
+  "prep"
+ ],
+ "gp-matern12": [
+  "kernel",
+  "prep"
+ ],
+ "gp-matern32": [
+  "kernel",
+  "prep"
+ ],
+ "gp-matern52-ard": [
+  "kernel",
+  "prep"
+ ],
+ "gp-normalize-y": [
+  "kernel",
+  "prep"
+ ],
+ "gp-optimize": [
+  "kernel",
+  "prep"
+ ],
+ "gp-optimize-restarts": [
+  "kernel",
+  "prep"
+ ],
+ "gp-sample-y": [
+  "kernel",
+  "prep"
+ ],
+ "gp-sample-y-normalize": [
+  "kernel",
+  "prep"
+ ],
+ "gpc": [
+  "kernel",
+  "prep"
+ ],
+ "gpc-multiclass": [
+  "kernel",
+  "prep"
+ ],
+ "kernel-ridge": [
+  "kernel",
+  "metrics"
+ ],
+ "kernel-ridge-laplacian": [
+  "kernel",
+  "metrics"
+ ],
+ "kernel-ridge-poly": [
+  "kernel",
+  "metrics"
+ ],
+ "kernel-ridge-sigmoid": [
+  "kernel",
+  "metrics"
+ ],
+ "nystroem": [
+  "kernel",
+  "metrics"
+ ],
+ "nystroem-laplacian": [
+  "kernel",
+  "metrics"
+ ],
+ "nystroem-poly": [
+  "kernel",
+  "metrics"
+ ],
+ "nystroem-sigmoid": [
+  "kernel",
+  "metrics"
+ ],
+ "rbf-sampler": [
+  "kernel",
+  "metrics"
+ ],
+ "svc": [
+  "cluster",
+  "kernel"
+ ],
+ "svc-linear": [
+  "cluster",
+  "kernel"
+ ],
+ "svc-poly": [
+  "cluster",
+  "kernel"
+ ],
+ "svr": [
+  "cluster",
+  "kernel"
+ ],
+ "svr-linear": [
+  "cluster",
+  "kernel"
+ ]
+}
