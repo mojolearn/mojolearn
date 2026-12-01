@@ -721,6 +721,18 @@ class IdentityOnWheels:
         doc = read_json(Path(output) / "identity" / SUMMARY)
         return ["identity: " + e for e in summary_errors(doc, self.vendor_columns(vendor))]
 
+    def source_recorder(self):
+        """THE RECORDER OF THE WHEEL'S OWN SOURCE: <source checkout>/tools/identity_wheel_record.py. The recorder,
+        record_identity_column.sh and the harness it runs are the SOURCE commit's, as on every other path (the box job
+        runs them in the clean tree at the source commit, tools/ops/release_gate_job.sh; the GitHub CPU job checks out
+        inputs.source_commit): record_identity_column.sh takes its tree commit from its own location
+        (tools/ops/tree_commit.sh) and refuses an installed wheel whose identity_columns/COMMIT names another, and that
+        commit is the record's witness at the admission (tools/admit_identity_columns.sh, identity_code_equal.py).
+        Run from the tooling checkout, a measurement build's record (wheel at its commit, tooling at main) refused
+        "installed wheel source f2929bd12ddd, harness tree 0785a41a2ec5" (2026-12-01). The harness bytes are in the
+        content key (release_content_key.HARNESS_PATHS) at the same source commit."""
+        return str(Path(self.src) / "tools" / "identity_wheel_record.py")
+
     # ------------------------------------------------------------------ Apple: the column, in gate-apple
     def apple_identity_out(self):
         return self.identity_dir() / "apple"
@@ -749,7 +761,7 @@ class IdentityOnWheels:
         name = Path(w).name if w else "<macos wheel>"
         digest = sha256(w) if w and not self.dry else "DRY-RUN"
         self.must([sys.executable, str(ROOT / "tools" / "mac_slot.py"), "--wait-timeout", "3600", "metal", "--",
-                   sys.executable, str(ROOT / "tools" / "identity_wheel_record.py"), "--columns", "apple",
+                   sys.executable, self.source_recorder(), "--columns", "apple",
                    "--label-device", self.label_device("apple"), "--wheel", str(w or name), "--sha256", "%s=%s" % (name, digest),
                    "--out", str(out), "--python", self.smoke_python() if not self.dry else "python3.12",
                    "--record-families", self.record_families("apple") if not self.dry else "all"],
@@ -969,7 +981,7 @@ class IdentityOnWheels:
                 out.rename(out.with_name(out.name + ".failed-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S")))
         name = Path(w).name if w else "<macos wheel>"
         digest = sha256(w) if w and not self.dry else "DRY-RUN"
-        self.must([sys.executable, str(ROOT / "tools" / "identity_wheel_record.py"), "--columns", "cpu",
+        self.must([sys.executable, self.source_recorder(), "--columns", "cpu",
                    "--wheel", str(w or name), "--sha256", "%s=%s" % (name, digest), "--out", str(out),
                    "--python", self.smoke_python() if not self.dry else "python3.12",
                    "--record-families", self.record_families("cpu") if not self.dry else "all"],

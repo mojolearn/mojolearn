@@ -221,3 +221,19 @@ def test_a_vendor_with_no_box_stops_alone_and_the_admit_names_it(tmp_path, monke
     r.mark("identity-cpu")
     with pytest.raises(release.StepFailed, match=r"^owed: amd \(gate-amd not passed\)"):
         r.step_identity_admit()
+
+
+def test_the_mac_records_with_the_recorder_of_the_wheels_source(tmp_path, monkeypatch):
+    # record_identity_column.sh takes its tree commit from where it lives and refuses a wheel of another commit: on
+    # the Mac the recorder is the SOURCE checkout's (the measurement build's tree), never the tooling checkout's
+    w = wheel(tmp_path / "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl")
+    r = released(tmp_path, w)
+    src = tmp_path / "source"
+    monkeypatch.setattr(release.Release, "src", property(lambda self: src))
+    monkeypatch.setattr(r, "smoke_python", lambda: "python3")
+    with pytest.raises(release.StepFailed, match="did not record"):
+        r.apple_identity_gate()
+    with pytest.raises(release.StepFailed, match="did not record on this Mac"):
+        r.cpu_laptop_record()
+    recorders = [c[c.index("--columns") - 1] for c in r.calls if "--columns" in c]
+    assert recorders == [str(src / "tools" / "identity_wheel_record.py")] * 2
