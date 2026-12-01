@@ -8,6 +8,7 @@ GPU or the host cores and publishes the results. The model classes hold paramete
 during a run.
 """
 from ._seqmc_door import CALL as _CALL, CONTEXT as _CONTEXT, PF_FILTER, GET_PARAMS, SET_PARAMS
+from ._mode import CheckMixin
 
 __all__ = ["ParticleFilter", "LinearGauss", "MVLinearGauss", "StochVol", "BearingsOnly"]
 
@@ -139,7 +140,10 @@ class BearingsOnly(_Model):
         self.sensor = sensor
 
 
-class ParticleFilter:
+class ParticleFilter(CheckMixin):
+    # CheckMixin (lane cov-nf-a, 2026-12-01): `digest_` of a filter that has run: the public results `filter`
+    # publishes (logLt_, logLts_, ESSs_, rs_flags_, means_, vars_, X_, lw_), by the shared rule of
+    # python/mojolearn/_digest_fields.py (every public field ending in "_"). No instance state, nothing per call.
     """Bootstrap or auxiliary particle filter on a built-in state-space model.
 
     Follows the ``particles`` library's ``SMC`` with a bootstrap Feynman-Kac model (``auxiliary=False``) or an

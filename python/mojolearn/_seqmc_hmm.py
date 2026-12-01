@@ -7,6 +7,8 @@ bindings/seqmc_hmm_door.mojo), which reads the inputs, runs seqmc/hmm.mojo on th
 publishes the results.
 """
 from ._seqmc_door import CALL as _CALL, CONTEXT as _CONTEXT, HMM_FIT, HMM_INFER, GET_PARAMS, SET_PARAMS
+from ._mode import CheckMixin
+from . import _digest_rows_seqmc  # noqa: F401 - the family's digest rows, before any class (lane cov-nf-a)
 
 __all__ = ["CategoricalHMM", "GaussianHMM", "ConvergenceMonitor"]
 
@@ -52,7 +54,11 @@ class ConvergenceMonitor:
         self.converged = False
 
 
-class _BaseHMM:
+class _BaseHMM(CheckMixin):
+    # CheckMixin (lane cov-nf-a, 2026-12-01): `digest_` and `training_digest_` of a fitted model (the fitted
+    # startprob_, transmat_, emissionprob_ / means_, covars_ and the parameters the answer calls read:
+    # python/mojolearn/_digest_rows_seqmc.py) and `check(X)`. CheckMixin has no instance state (`__slots__ = ()`)
+    # and adds nothing to fit, score, predict or decode.
     _KIND = _CATEGORICAL
     _PARAM_NAMES = ()
 
