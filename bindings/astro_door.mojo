@@ -844,6 +844,11 @@ def _propagate(args: PythonObject, context: PythonObject, ballistic: Bool) raise
     var plan = _plan([x0.shape.copy(), x1.shape.copy()], [3, 3], [String("r0"), String("v0")], where)
     var t_count = _count(x2.shape)
     astro_times_check(x2.addr, t_count, t0)
+    if fixed:
+        # every interval's step count is an Int32-range word in the kernel (its ceil is taken on float32 words)
+        var last = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x2.addr)[t_count - 1])
+        if (last - t0) / f[F_DT] > 2.0e9:
+            raise Error("ValueError: " + where + ": the span of t_eval needs more than 2e9 steps of dt")
     var y0 = _trajectory(plan, t_count, where, context)
     var y1 = _trajectory(plan, t_count, where, context)
     _run(args, where, context, op, [x0.addr, x1.addr, x2.addr, y0.addr, y1.addr],

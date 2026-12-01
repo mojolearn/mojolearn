@@ -19,9 +19,12 @@ Every fold is written out in a fixed order; nothing here reads the target.
 from std.memory import bitcast
 from checks.numerics import ftz, identical_sin, identical_cos
 from pkpd.bodies import (
-    FPtr, IPtr, pk_m, pk_q, pk_a, pk_s, pk_fma, pk_sqrt, pk_exp, pk_pow, pk_abs, pk_max, pk_min, pk_finite, pk_inf,
-    pk_acos,
+    pk_m, pk_q, pk_a, pk_s, pk_fma, pk_sqrt, pk_exp, pk_pow, pk_abs, pk_max, pk_min, pk_finite, pk_inf, pk_acos,
 )
+
+# The pointer types every astro body takes (pkpd/bodies.mojo's spelling): a buffer is (pointer, base offset).
+comptime FPtr = MutPointer[Float32, MutAnyOrigin]
+comptime IPtr = MutPointer[Int32, MutAnyOrigin]
 
 comptime AS_PI = Float32(3.14159265358979323846)
 comptime AS_TWO_PI = Float32(6.28318530717958647692)

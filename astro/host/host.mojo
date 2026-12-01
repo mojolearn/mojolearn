@@ -75,8 +75,7 @@ def _run_host[WHICH: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:
     var tasks = host_predict_task_count_work(n, n * _cost(WHICH, p))
     var chunk = ceildiv(max(n, 1), tasks)
 
-    def task(u: Int) {imm a0, imm a1, imm a2, imm a3, imm a4, imm a5, imm a6, imm a7, imm a8, imm ia, imm fa, imm n,
-                      imm chunk}:
+    def task(u: Int) {imm a0, imm a1, imm a2, imm a3, imm a4, imm a5, imm a6, imm a7, imm a8, imm ia, imm fa, imm n, imm chunk}:
         for i in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's chunk of items)
             astro_item[WHICH](_f(a0), _f(a1), _f(a2), _f(a3), _f(a4), _f(a5), _f(a6), _f(a7), _f(a8), _i(ia),
                               _f(fa), i)
