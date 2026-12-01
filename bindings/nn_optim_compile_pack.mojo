@@ -72,6 +72,18 @@ def _or(b: PythonObject, v: PythonObject, default: Float64) raises -> Float64:
     return default if v is None else _f(b, v)
 
 
+def _clip_norm(b: PythonObject, v: PythonObject, lamb: Bool) raises -> Float64:
+    """max_grad_norm's word (lane p090n-loss2): 'auto' (the default) is timm's 1.0 for lamb and no clip for
+    every other optimizer; None and 0 do not clip; a number is the norm (admitted >= 0 by the callers)."""
+    if v is None:
+        return 0.0
+    if py_type(v) is b.str:
+        if String(py=py_call(b.str, v)) == "auto":
+            return 1.0 if lamb else 0.0
+        raise Error("ValueError: max_grad_norm must be a number >= 0, None or 'auto'")
+    return _f(b, v)
+
+
 def _need(b: PythonObject, v: PythonObject, what: String) raises -> Float64:
     if v is None:
         raise Error("ValueError: " + what)
@@ -136,9 +148,9 @@ def nn_optim_compile_words(
             flags |= 1
         if Bool(py=options[26]):
             flags |= 2
-        # lane p090n-optim: max_grad_norm defaults to None for every optimizer; lamb's None is timm's 1.0 and 0
-        # does not clip (before, the default was 1.0 and None did not clip)
-        f7 = _or(b, options[24], 1.0)
+        # lane p090n-loss2: max_grad_norm's default 'auto' is timm's 1.0 here (the documented default before lane
+        # p090n-optim), None and 0 do not clip (as before p090n-optim made None mean 1.0)
+        f7 = _clip_norm(b, options[24], True)
         if f7 > 0.0:
             flags |= NN_LAMB_CLIP
     # lane p090n-optim: torch.optim.NAdam, Adamax, RAdam and Adadelta, after every older name
@@ -246,7 +258,7 @@ def nn_optim_compile_words(
     # lane p090n-optim: the training words (autograd/nn_optim.mojo NN_TRAIN_MARK), stored only when one is set, so
     # a model compiled without them keeps the options, fit words and checkpoint it had
     if extra is not None:
-        var clip_norm = 0.0 if optimizer == "lamb" else _or(b, options[24], 0.0)
+        var clip_norm = 0.0 if optimizer == "lamb" else _clip_norm(b, options[24], False)
         var clip_value = _or(b, extra[_X_CLIP_GRAD_VALUE], 0.0)
         var acc = extra[_X_ACCUMULATION_STEPS]
         if acc is None or py_type(acc) is b.bool or py_type(acc) is b.float:

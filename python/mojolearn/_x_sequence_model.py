@@ -2156,7 +2156,7 @@ class Sequential(_CheckMixin):
                 step_size=1, gamma=None, huber_delta=1.0, tol=1e-4, n_iter_no_change=0,
                 reduction="mean", pos_weight=1.0, beta=1.0, blank=0, zero_infinity=False,
                 alpha=0.99, centered=False, lr_decay=0.0, initial_accumulator_value=0.0,
-                max_grad_norm=None, trust_clip=False, always_adapt=False,
+                max_grad_norm="auto", trust_clip=False, always_adapt=False,
                 milestones=None, T_max=None, eta_min=0.0, T_0=None, T_mult=1,
                 warmup_steps=0, total_steps=None, pct_start=0.3, anneal_strategy="cos",
                 div_factor=25.0, final_div_factor=1e4, three_phase=False,
@@ -2343,11 +2343,12 @@ class Sequential(_CheckMixin):
             Learning-rate decay of ``'adagrad'``.
         initial_accumulator_value : float, default 0.0
             Starting value of ``'adagrad'``'s sum of squares.
-        max_grad_norm : float or None, default None
+        max_grad_norm : float, None or 'auto', default 'auto'
             Clip the norm of all the gradients together to this value
             before each update, as ``torch.nn.utils.clip_grad_norm_``; None
-            or 0 does not clip. ``'lamb'`` clips inside its own update, and
-            its None is timm's default 1.0 (0 does not clip).
+            or 0 does not clip. ``'auto'`` does not clip, except with
+            ``'lamb'``, where it is timm's default 1.0. ``'lamb'`` clips
+            inside its own update.
         clip_grad_value : float or None, default None
             Clamp every gradient to ``[-clip_grad_value, clip_grad_value]``
             before each update (after ``max_grad_norm``), as
