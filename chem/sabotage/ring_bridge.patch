@@ -1,8 +1,8 @@
 diff --git a/chem/graph.mojo b/chem/graph.mojo
-index efd27d94cd..fc94343c3d 100644
+index 4f666fba7e..3da685400c 100644
 --- a/chem/graph.mojo
 +++ b/chem/graph.mojo
-@@ -460,7 +460,7 @@ def ring_item(m: Int, g: IP, w: IP, l: GL) -> Int:
+@@ -465,7 +465,7 @@ def ring_item(m: Int, g: IP, w: IP, l: GL) -> Int:
                      if Int(w[l.low() + u]) < Int(w[l.low() + p]):
                          w[l.low() + p] = w[l.low() + u]
                      if Int(w[l.low() + u]) > Int(w[l.disc() + p]):
