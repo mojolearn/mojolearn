@@ -1,0 +1,13 @@
+{
+ "_doc": [
+  "DECLARED (lane nf-kriging, 2026-12-01): the lanes of tools/identity_lanes/geostat.py test the geostat family only.",
+  "Their processes load `_mojolearn_geostat_host` (python/mojolearn/_geostat_door.py, the same import-time bridges as",
+  "the survival door) and, on a GPU, `_mojolearn_geostat`. The Cholesky and the neighbour selection they run are",
+  "compiled into the geostat binaries from source (cholesky/host/chol_oracle.mojo, cholesky/checks/potrf.mojo and",
+  "trsm.mojo, x_neighbors/items.mojo); no binding of another family is loaded."
+ ],
+ "fn-geostat-fit": "geostat",
+ "fn-geostat-kriging": "geostat",
+ "fn-geostat-local": "geostat",
+ "fn-geostat-variogram": "geostat"
+}

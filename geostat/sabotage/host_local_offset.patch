@@ -1,0 +1,13 @@
+diff --git a/geostat/run.mojo b/geostat/run.mojo
+index 9e4244c347..78e013f728 100644
+--- a/geostat/run.mojo
++++ b/geostat/run.mojo
+@@ -619,7 +619,7 @@ def local_host(q: LocalRequest) raises:
+         var p_var = fp(var_addr + t0 * 4)
+         var p_st = ip(st_addr + t0 * 4)
+         for c in range(tc):
+-            local_item(c, p_tg, p_f0, p_pos, p_zr, p_fm, n, d, m, kind, nu, psill, rng, nugget, exact, offset, k,
++            local_item(c, p_tg, p_f0, p_pos, p_zr, p_fm, n, d, m, kind, nu, psill, rng, nugget, exact, offset + Float32(0.125), k,
+                        tc, p_dist, p_idx, p_ws, p_mean, p_var, p_st)
+         _ = len(ws)
+         _ = len(dist)

@@ -1,0 +1,13 @@
+diff --git a/geostat/fit.mojo b/geostat/fit.mojo
+index 70b743c4ec..02c742da7f 100644
+--- a/geostat/fit.mojo
++++ b/geostat/fit.mojo
+@@ -39,7 +39,7 @@ comptime GEO_LOSS_SOFT_L1 = 1
+ 
+ #: 2^-20, 2^-10, 2^30 and 2^-20 again as the lambda floor
+ comptime _TOL = Float32(9.5367431640625e-07)
+-comptime _STEP = Float32(0.0009765625)
++comptime _STEP = Float32(0.001953125)
+ comptime _LAM_MAX = Float32(1073741824.0)
+ comptime _LAM_MIN = Float32(9.5367431640625e-07)
+ 
