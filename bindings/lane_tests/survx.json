@@ -1,0 +1,12 @@
+{
+ "_doc": [
+  "DECLARED (lane nf-survx, 2026-12-01). The lanes of tools/identity_lanes/survx.py test the survx family only: they",
+  "load `_mojolearn_x_survx_host` through python/mojolearn/survx.py and _survx_door.py. The Fine-Gray and",
+  "cause-specific fits call the survival family's Cox door compiled into that binding (bindings/survx_cr_door.mojo),",
+  "not the survival binding, so no survival binding or survival glue module is loaded."
+ ],
+ "fn-survx-aft": "survx",
+ "fn-survx-aj": "survx",
+ "fn-survx-csh": "survx",
+ "fn-survx-finegray": "survx"
+}
