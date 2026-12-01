@@ -4,8 +4,9 @@
 
 The effect estimates, their standard errors and every diagnostic are float64 on the host cores (econml, causalml,
 DoWhy and scikit-uplift all report float64). The nuisance models are the tree's own float32 fits
-(causal/nuisance.mojo). The family runs on the CPU column only: every method here is a handful of passes over the
-rows around the tree's existing fits, which run on the host column (docs/families/causal.md "Where it runs").
+(causal/nuisance.mojo). The learners' fits run on the host column; the scores, trimming, overlap, IPW, matching and
+the uplift curves also run on the device column (lane cov-nf-c-gpu-causal, 2026-12-01: causal/device.mojo, from the
+bodies of causal/bodies.mojo; a kernel holds float64 values as UInt64 words, core/d64_words.mojo).
 
 PINNED ARITHMETIC. Every product that feeds a sum is `mul` (checks/numerics.mojo `identical_mul64`, never fused into
 a neighbouring add); exp and log are the portable pair (`identical_exp64`, `identical_log64`); the square root is the

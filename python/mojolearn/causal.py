@@ -3,7 +3,7 @@
 """Causal inference and uplift modelling.
 
 Every public method is one native call of the causal family's entry (python/mojolearn/_causal_door.py,
-bindings/causal_family_door.mojo), which reads the inputs, runs causal/*.mojo on the host cores and publishes the
+bindings/causal_family_door.mojo), which reads the inputs, runs causal/*.mojo on the host cores or the GPU and publishes the
 results. The nuisance models are Mojolearn's own LogisticRegression, LinearRegression and Ridge fits, called
 natively inside that one call (lane nf-causal, 2026-12-01).
 """
@@ -78,7 +78,8 @@ class LogisticRegressionPropensityModel(_CheckMixin):
     clip_bounds : tuple of two floats, default (1e-3, 0.999)
         Predicted probabilities are clipped to ``[lower, upper]``; ``0 < lower <= upper < 1``.
     device : {None, 'cpu'}, default None
-        Where the computation runs. The model runs on the CPU; 'gpu' raises ValueError.
+        Where the computation runs. The fit runs on the CPU ('gpu' raises ValueError); ``predict`` computes the scores
+        on this installation's device (None) or on the CPU ('cpu'), with the same bits.
 
     Attributes
     ----------
