@@ -2341,6 +2341,155 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "fit", (X, y, epochs, batch_size, shuffle, seed, resume, validation_data, restore_best_weights, lengths, target_lengths, source, steps), _SEQUENTIAL_CONTEXT)
 
+    def train_step(self, X, y, *, seed=0, lengths=None, target_lengths=None):
+        """Train on one batch: forward, loss, backward and one optimizer step.
+
+        The batch is every row of ``X``, in order. One call does exactly
+        what one batch of ``fit(X, y, epochs=1, batch_size=len(X),
+        shuffle=False)`` does, with the loss, optimizer and schedule chosen
+        with :meth:`compile`. The parameters, the optimizer state and the
+        step counter carry over from call to call and from :meth:`fit`:
+        ``fit(..., resume=True)`` after steps continues from them, and
+        :meth:`state_dict` and :meth:`save_checkpoint` see every step. A
+        step ends no epoch: an epoch-based schedule keeps its rate until a
+        :meth:`fit` runs the next epoch; a per-step schedule
+        (``'linear_warmup'``, ``'one_cycle'``) advances with each step.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features) or (n_samples, ...)
+            The batch's inputs, as :meth:`fit` takes them.
+        y : array-like
+            The batch's targets, as :meth:`fit` takes them, except that
+            ``cross_entropy``, ``nll`` and ``bce_with_logits`` take class
+            indices, from 0 to the number of classes minus 1 (positions in
+            ``classes_`` once it is set), as PyTorch's losses do.
+        seed : int, default 0
+            Seed of the parameter initialization and the dropout masks when
+            the model has no training state yet; later steps keep the seed
+            of the state they continue.
+        lengths : array-like of int of shape (n_samples,) or None, default None
+            Each sample's number of valid steps, as :meth:`fit` takes them.
+        target_lengths : array-like of int of shape (n_samples,) or None, default None
+            ``ctc`` only: each sample's number of labels.
+
+        Returns
+        -------
+        float
+            The batch's loss, under the compiled ``reduction``.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((32, 4), dtype=np.float32)
+        >>> y = X @ np.array([1.0, -2.0, 0.5, 3.0], dtype=np.float32)
+        >>> model = mojolearn.Sequential().linear(16).relu().linear(1).compile(loss="mse", lr=0.01)
+        >>> for start in range(0, 32, 8):
+        ...     loss = model.train_step(X[start:start + 8], y[start:start + 8])
+        """
+        return _SEQUENTIAL_ENTRY(self, "train_step", (X, y, seed, lengths, target_lengths), _SEQUENTIAL_CONTEXT)
+
+    def loss_and_grads(self, X, y, *, seed=0, lengths=None, target_lengths=None):
+        """The loss of one batch and the gradient of every parameter, without a step.
+
+        The forward and backward of :meth:`train_step` on the batch of
+        every row of ``X``, with the same dropout masks; the optimizer
+        state and the step counter do not change. ``loss_and_grads``
+        followed by :meth:`apply_gradients` with the gradient it returned
+        gives the same parameters as one :meth:`train_step`, so a custom
+        loop can change the gradient in between, or several devices can
+        sum theirs.
+
+        Parameters
+        ----------
+        X, y, seed, lengths, target_lengths
+            As :meth:`train_step`.
+
+        Returns
+        -------
+        loss : float
+            The batch's loss, under the compiled ``reduction``.
+        grads : ndarray of float32 of shape (n_params,)
+            The gradient of the loss with respect to ``params_``, in the
+            same order. A batch norm's running statistics have gradient 0;
+            they are updated by the forward, as in :meth:`train_step`.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((8, 4), dtype=np.float32)
+        >>> y = rng.random(8, dtype=np.float32)
+        >>> model = mojolearn.Sequential().linear(8).relu().linear(1).compile(loss="mse", optimizer="sgd")
+        >>> loss, grads = model.loss_and_grads(X, y)
+        >>> model = model.apply_gradients(grads)
+        """
+        return _SEQUENTIAL_ENTRY(self, "loss_and_grads", (X, y, seed, lengths, target_lengths), _SEQUENTIAL_CONTEXT)
+
+    def apply_gradients(self, grads):
+        """One optimizer step from a given gradient.
+
+        The step :meth:`train_step` takes after its backward, with the
+        compiled optimizer and schedule, from ``grads`` in place of the
+        computed gradient; the step counter advances by one.
+
+        Parameters
+        ----------
+        grads : array-like of shape (n_params,)
+            One gradient value per parameter, in ``params_`` order, as
+            :meth:`loss_and_grads` returns it.
+
+        Returns
+        -------
+        Sequential
+            The model, with the updated parameters.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((8, 4), dtype=np.float32)
+        >>> y = rng.random(8, dtype=np.float32)
+        >>> model = mojolearn.Sequential().linear(1).compile(loss="mse", optimizer="sgd", lr=0.1)
+        >>> loss, grads = model.loss_and_grads(X, y)
+        >>> model = model.apply_gradients(grads * 0.5)
+        """
+        return _SEQUENTIAL_ENTRY(self, "apply_gradients", (grads,), _SEQUENTIAL_CONTEXT)
+
+    def forward(self, X, lengths=None):
+        """The model's output on ``X`` in training mode.
+
+        Dropout is on, with the masks the next :meth:`train_step` on these
+        rows draws, and a batch norm normalizes by the batch's statistics
+        (``X``'s rows are one batch). Nothing is updated: the parameters,
+        a batch norm's running statistics included, stay as they are. For
+        inference, use :meth:`predict`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features) or (n_samples, ...)
+            The batch's inputs, as :meth:`predict` takes them.
+        lengths : array-like of int of shape (n_samples,) or None, default None
+            Each sample's number of valid steps, as :meth:`predict` takes them.
+
+        Returns
+        -------
+        ndarray of float32 of shape (n_samples, n_outputs)
+            The raw outputs of the last layer.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((8, 4), dtype=np.float32)
+        >>> y = rng.random(8, dtype=np.float32)
+        >>> model = mojolearn.Sequential().linear(8).dropout(0.5).linear(1).compile(loss="mse")
+        >>> loss = model.train_step(X, y)
+        >>> out = model.forward(X)
+        """
+        return _SEQUENTIAL_ENTRY(self, "forward_train", (X, lengths), _SEQUENTIAL_CONTEXT)
+
     # ------------------------------------------------------------ weight import
 
     def load_state_dict(self, state, *, source=None, names=None, prefix="", strict=True):

@@ -68,6 +68,8 @@ FAMILIES = (
                         # nn-activations end
                         # nn-extra: relu6 .. glu (tools/identity_lanes/nn_activations.py)
                         "sequence-composed-activations-2",
+                        # p090n-step: train_step, loss_and_grads, apply_gradients, forward (tools/identity_lanes/nn_step.py)
+                        "sequence-composed-train-step", "sequence-composed-train-step-ce",
                         # nn-norms begin: group and instance norm models, one seeded step
                         "sequence-norms-resnet1d-gn", "sequence-norms-instance",
                         # nn-norms end
@@ -340,6 +342,8 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        # nn-activations begin
                        "sequence-composed-activations": "Sequential composed: the activation and identity layers",
                        "sequence-composed-activations-2": "Sequential composed: relu6, hardtanh, selu, celu, softsign, tanhshrink, logsigmoid, the shrinks, threshold, softmin, glu",
+                       "sequence-composed-train-step": "Sequential.train_step, loss_and_grads, apply_gradients, forward (mse)",
+                       "sequence-composed-train-step-ce": "Sequential.train_step, loss_and_grads, apply_gradients, forward (cross_entropy)",
                        # nn-activations end
                        # nn-norms begin
                        "sequence-norms-resnet1d-gn": "Sequential ResNet-1D with group_norm",
@@ -513,6 +517,8 @@ PUBLIC_PENDING_LANES = {
     # nn-activations begin
     "sequence-composed-activations": "no reference",
     "sequence-composed-activations-2": "no reference",
+    "sequence-composed-train-step": "no reference",
+    "sequence-composed-train-step-ce": "no reference",
     # nn-activations end
     # nn-norms begin
     "sequence-norms-resnet1d-gn": "no reference",
