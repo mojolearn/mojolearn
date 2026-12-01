@@ -1,0 +1,12 @@
+--- a/bayes/usermodel_body.mojo	2026-12-01 14:35:21
++++ b/bayes/usermodel_body.mojo	2026-12-01 14:35:21
+@@ -50,7 +50,8 @@
+             addr = Int(s3)
+         var dst = fp(addr)
+         for j in range(size):  # the site's words
+-            dst[draw * size + j] = u[at + j]
++            # SABOTAGE (coverage-usermodel-bayes): every named draw leaves with its sign flipped
++            dst[draw * size + j] = -u[at + j]
+         at += size
+ 
+ 

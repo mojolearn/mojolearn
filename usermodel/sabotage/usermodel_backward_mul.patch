@@ -1,0 +1,13 @@
+--- a/usermodel/eval.mojo	2026-12-01 14:35:21
++++ b/usermodel/eval.mojo	2026-12-01 14:35:21
+@@ -291,8 +291,9 @@
+                         ga = dy
+                         gb = -dy
+                     elif op == UO_MUL:
++                        # SABOTAGE (coverage-usermodel-backward): the second operand of a product gets its own word
+                         ga = umul(dy, bv)
+-                        gb = umul(dy, av)
++                        gb = umul(dy, bv)
+                     elif op == UO_DIV:
+                         ga = udiv(dy, bv)
+                         gb = -udiv(umul(dy, dst[i * cols + j]), bv)
