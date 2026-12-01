@@ -1,0 +1,696 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Orbits and trajectories (lane nf-orbit, 2026-12-01): force models, the propagators of an ENSEMBLE of bodies (one
+item per body: a device thread or a host task's body), Kepler elements to and from state vectors and the analytic
+Kepler propagator.
+
+REUSE. The Dormand-Prince 5(4) tableau and its dense-output matrix are the pharmacometrics family's
+(pkpd/ode_bodies.mojo `_dp_a`, `_dp_b`, `_dp_e`, `_dp_p`: SciPy's RK45 coefficients), and the step-size controller
+below is that file's `_rk45_step` / `_select_initial_step` rule for rule (SciPy 1.16 `rk.py`, `common.py`: safety
+0.9, factors 0.2 and 10, error exponent -1/5, the minimum step 10 spacing(t)). The pkpd integrator itself cannot be
+called: its right-hand side is the compartment model's (`pk_rhs`), not a parameter. What differs here is only the
+right-hand side and the time origin (absolute time: an orbit has no dose restarts).
+
+THE PINNED DECISIONS (hazard rows, docs/families/astro.md):
+- RK45 accept / reject: the scaled RMS error norm of the step (squares folded component 0..5) is compared `< 1`
+  to accept, as SciPy; the next step size is a product through the pinned `pow`; so every body takes the same
+  steps on every column. A body that needs a step below 10 spacing(t), meets a non-finite state or passes
+  `max_steps` accepted steps has its remaining output rows NaN (SciPy returns status -1).
+- Fixed-step methods (RK4, leapfrog, Yoshida 4): between two output times the interval is cut into
+  ceil(interval / dt) equal steps (the quotient and the ceil on float32 words), so every output time is hit exactly.
+- The symplectic methods require a force that depends on position only; drag is refused by the door, not here.
+- Kepler: the eccentric anomaly by a FIXED count of Newton iterations (no convergence test), started at M for
+  e < 0.8 and at pi otherwise (Vallado); only elliptic orbits (0 <= e < 1, a > 0): any other body's rows are NaN.
+- state_to_kepler: circular when e < 1e-6, equatorial when |i| < 1e-6 (poliastro `rv2coe`'s four cases; its tol
+  is 1e-8 in float64).
+"""
+from astro.math import (
+    FPtr, IPtr, as_m, as_q, as_a, as_s, as_fma, as_sqrt, as_exp, as_pow, as_abs, as_max, as_min, as_finite, as_nan,
+    as_sin, as_cos, as_atan2, as_acos, as_ceil_int, as_wrap_2pi, as_wrap_pi, as_norm3, as_dot3, as_diff2, AS_PI,
+    AS_DEG, AS_RAD,
+)
+from pkpd.bodies import pk_ulp_next
+from pkpd.ode_bodies import _dp_a, _dp_b, _dp_e, _dp_p
+from astro.plan import (
+    W_STR, OW_DEG, OW_MAXIT, OW_T, OW_FORCE, F_PARAM, F_MU, F_J2, F_REQ, F_BC, F_RHO0, F_H0, F_HSCALE, F_OMEGA, F_G,
+    F_DT, F_RTOL, F_ATOL, F_MAXSTEP, F_FIRST, F_T0, ASTRO_WS, ASTRO_FORCE_J2, ASTRO_FORCE_DRAG, ASTRO_FORCE_J2_DRAG,
+    ASTRO_FORCE_BALLISTIC,
+)
+
+comptime _SAFETY = Float32(0.9)
+comptime _MIN_FACTOR = Float32(0.2)
+comptime _MAX_FACTOR = Float32(10.0)
+comptime _MIN_STEP_FLOOR = Float32(1.1754943508222875e-37)
+comptime _COE_TOL = Float32(1.0e-6)
+
+# Yoshida (1990) fourth order: w1 = 1 / (2 - 2^(1/3)), w0 = -2^(1/3) / (2 - 2^(1/3)); drifts c, kicks d.
+comptime _Y_C1 = Float32(0.6756035959798289)
+comptime _Y_C2 = Float32(-0.17560359597982877)
+comptime _Y_D1 = Float32(1.3512071919596578)
+comptime _Y_D2 = Float32(-1.7024143839193153)
+
+# The workspace of one body (ASTRO_WS words): the state, its derivative, the seven RK45 stages, the new and the
+# old state, two scratch states.
+comptime WS_Y = 0
+comptime WS_F = 6
+comptime WS_K = 12
+comptime WS_YN = 54
+comptime WS_YO = 60
+comptime WS_T1 = 66
+comptime WS_T2 = 72
+
+comptime ASTRO_PROP_OK = 0
+comptime ASTRO_PROP_TOO_SMALL = 1
+comptime ASTRO_PROP_NONFINITE = 2
+
+
+@always_inline
+def _st(iw: IPtr, s: Int) -> Int:
+    return Int(iw[W_STR + s])
+
+
+@fieldwise_init
+struct Forces(Copyable, Movable):
+    """The force model's words, read once per body (float32)."""
+    var model: Int
+    var mu: Float32
+    var j2: Float32
+    var req: Float32
+    var bc: Float32
+    var rho0: Float32
+    var h0: Float32
+    var hs: Float32
+    var omega: Float32
+    var g: Float32
+
+
+@always_inline
+def forces_of(iw: IPtr, fw: FPtr) -> Forces:
+    return Forces(Int(iw[OW_FORCE]), fw[F_MU], fw[F_J2], fw[F_REQ], fw[F_BC], fw[F_RHO0], fw[F_H0], fw[F_HSCALE],
+                  fw[F_OMEGA], fw[F_G])
+
+
+@always_inline
+def _drag(fc: Forces, height: Float32, vx: Float32, vy: Float32, vz: Float32, mut ax: Float32, mut ay: Float32,
+          mut az: Float32):
+    """a += -1/2 rho(h) B |v| v, rho(h) = rho0 exp(-(h - h0) / H), for the velocity v relative to the air."""
+    var rho = as_m(fc.rho0, as_exp(-as_q(as_s(height, fc.h0), fc.hs)))
+    var kd = as_m(as_m(Float32(-0.5), as_m(rho, fc.bc)), as_norm3(vx, vy, vz))
+    ax = as_fma(kd, vx, ax)
+    ay = as_fma(kd, vy, ay)
+    az = as_fma(kd, vz, az)
+
+
+@always_inline
+def accel(fc: Forces, x: Float32, y: Float32, z: Float32, vx: Float32, vy: Float32, vz: Float32, mut ax: Float32,
+          mut ay: Float32, mut az: Float32):
+    """The acceleration of the force model at (r, v)."""
+    if fc.model == ASTRO_FORCE_BALLISTIC:
+        ax = Float32(0)
+        ay = Float32(0)
+        az = -fc.g
+        if fc.bc != Float32(0):
+            _drag(fc, z, vx, vy, vz, ax, ay, az)
+        return
+    var r2 = as_fma(z, z, as_fma(y, y, as_m(x, x)))
+    var r = as_sqrt(r2)
+    var k3 = as_q(fc.mu, as_m(r2, r))  # mu / r^3
+    ax = as_m(-k3, x)
+    ay = as_m(-k3, y)
+    az = as_m(-k3, z)
+    if fc.model == ASTRO_FORCE_J2 or fc.model == ASTRO_FORCE_J2_DRAG:
+        # (3/2) J2 mu R^2 / r^5 (x (5 z^2/r^2 - 1), y (5 z^2/r^2 - 1), z (5 z^2/r^2 - 3)), as (mu / r^3) (R / r)^2
+        var q = as_q(fc.req, r)
+        var c = as_m(as_m(as_m(Float32(1.5), fc.j2), k3), as_m(q, q))
+        var f5 = as_m(Float32(5.0), as_q(as_m(z, z), r2))
+        ax = as_fma(as_m(c, x), as_s(f5, Float32(1.0)), ax)
+        ay = as_fma(as_m(c, y), as_s(f5, Float32(1.0)), ay)
+        az = as_fma(as_m(c, z), as_s(f5, Float32(3.0)), az)
+    if fc.model == ASTRO_FORCE_DRAG or fc.model == ASTRO_FORCE_J2_DRAG:
+        # the atmosphere turns with the Earth about z: v_rel = v - omega x r
+        _drag(fc, as_s(r, fc.req), as_fma(fc.omega, y, vx), as_fma(-fc.omega, x, vy), vz, ax, ay, az)
+
+
+@always_inline
+def _rhs(fc: Forces, ws: FPtr, y_at: Int, f_at: Int):
+    """ws[f_at .. +6] = (v, a(r, v)) of the state ws[y_at .. +6]."""
+    var ax = Float32(0)
+    var ay = Float32(0)
+    var az = Float32(0)
+    accel(fc, ws[y_at], ws[y_at + 1], ws[y_at + 2], ws[y_at + 3], ws[y_at + 4], ws[y_at + 5], ax, ay, az)
+    ws[f_at] = ws[y_at + 3]
+    ws[f_at + 1] = ws[y_at + 4]
+    ws[f_at + 2] = ws[y_at + 5]
+    ws[f_at + 3] = ax
+    ws[f_at + 4] = ay
+    ws[f_at + 5] = az
+
+
+# ---------------------------------------------------------------------------------------------------- fixed steps
+
+
+@always_inline
+def rk4_step(fc: Forces, ws: FPtr, wb: Int, h: Float32):
+    """Classical RK4: y += h/6 (k1 + 2 k2 + 2 k3 + k4), the bracket folded k1, k2, k3, k4."""
+    var y = wb + WS_Y
+    var t1 = wb + WS_T1
+    var k = wb + WS_K
+    var h2 = as_m(Float32(0.5), h)
+    _rhs(fc, ws, y, k)
+    for c in range(6):  # small-loop(the six state words)
+        ws[t1 + c] = as_fma(h2, ws[k + c], ws[y + c])
+    _rhs(fc, ws, t1, k + 6)
+    for c in range(6):  # small-loop(the six state words)
+        ws[t1 + c] = as_fma(h2, ws[k + 6 + c], ws[y + c])
+    _rhs(fc, ws, t1, k + 12)
+    for c in range(6):  # small-loop(the six state words)
+        ws[t1 + c] = as_fma(h, ws[k + 12 + c], ws[y + c])
+    _rhs(fc, ws, t1, k + 18)
+    var h6 = as_q(h, Float32(6.0))
+    for c in range(6):  # small-loop(the six state words)
+        var s = as_fma(Float32(2.0), ws[k + 6 + c], ws[k + c])
+        s = as_fma(Float32(2.0), ws[k + 12 + c], s)
+        s = as_a(s, ws[k + 18 + c])
+        ws[y + c] = as_fma(h6, s, ws[y + c])
+
+
+@always_inline
+def _drift(ws: FPtr, y: Int, h: Float32):
+    for c in range(3):  # small-loop(three position words)
+        ws[y + c] = as_fma(h, ws[y + 3 + c], ws[y + c])
+
+
+@always_inline
+def _kick(ws: FPtr, y: Int, f: Int, h: Float32):
+    for c in range(3):  # small-loop(three velocity words)
+        ws[y + 3 + c] = as_fma(h, ws[f + 3 + c], ws[y + 3 + c])
+
+
+@always_inline
+def leapfrog_step(fc: Forces, ws: FPtr, wb: Int, h: Float32):
+    """Kick-drift-kick (velocity Verlet). ws[F] holds a(r) of the current position on entry and on return (the
+    last kick's force is the next step's first: one force evaluation per step)."""
+    var y = wb + WS_Y
+    var f = wb + WS_F
+    var h2 = as_m(Float32(0.5), h)
+    _kick(ws, y, f, h2)
+    _drift(ws, y, h)
+    _rhs(fc, ws, y, f)
+    _kick(ws, y, f, h2)
+
+
+@always_inline
+def yoshida4_step(fc: Forces, ws: FPtr, wb: Int, h: Float32):
+    """Yoshida's fourth-order composition: drift c1, kick d1, drift c2, kick d2, drift c2, kick d1, drift c1."""
+    var y = wb + WS_Y
+    var f = wb + WS_F
+    _drift(ws, y, as_m(_Y_C1, h))
+    _rhs(fc, ws, y, f)
+    _kick(ws, y, f, as_m(_Y_D1, h))
+    _drift(ws, y, as_m(_Y_C2, h))
+    _rhs(fc, ws, y, f)
+    _kick(ws, y, f, as_m(_Y_D2, h))
+    _drift(ws, y, as_m(_Y_C2, h))
+    _rhs(fc, ws, y, f)
+    _kick(ws, y, f, as_m(_Y_D1, h))
+    _drift(ws, y, as_m(_Y_C1, h))
+
+
+# ---------------------------------------------------------------------------------------------------- RK45
+
+
+@fieldwise_init
+struct Rk45(Copyable, Movable):
+    var t: Float32
+    var t_old: Float32
+    var h_abs: Float32
+    var h_prev: Float32
+    var rtol: Float32
+    var atol: Float32
+    var max_step: Float32
+
+
+@always_inline
+def _scale(o: Rk45, a: Float32, b: Float32) -> Float32:
+    """atol + rtol max(|a|, |b|) (SciPy's error scale)."""
+    return as_fma(as_max(as_abs(a), as_abs(b)), o.rtol, o.atol)
+
+
+@always_inline
+def rk45_initial_step(o: Rk45, fc: Forces, ws: FPtr, wb: Int, t_bound: Float32) -> Float32:
+    """SciPy `select_initial_step` (order 4) for y = ws[Y], f0 = ws[F] (pkpd/ode_bodies.mojo
+    `_select_initial_step`'s steps)."""
+    var y = wb + WS_Y
+    var f = wb + WS_F
+    var t1 = wb + WS_T1
+    var t2 = wb + WS_T2
+    var interval = as_s(t_bound, o.t)
+    if not (interval > Float32(0)):
+        return Float32(0)
+    var s0 = Float32(0)
+    var s1 = Float32(0)
+    for c in range(6):  # small-loop(the six state words, folded ascending)
+        var sc = as_fma(as_abs(ws[y + c]), o.rtol, o.atol)
+        var a = as_q(ws[y + c], sc)
+        var b = as_q(ws[f + c], sc)
+        s0 = as_fma(a, a, s0)
+        s1 = as_fma(b, b, s1)
+    var d0 = as_sqrt(as_q(s0, Float32(6.0)))
+    var d1 = as_sqrt(as_q(s1, Float32(6.0)))
+    var h0: Float32
+    if d0 < Float32(1e-5) or d1 < Float32(1e-5):
+        h0 = Float32(1e-6)
+    else:
+        h0 = as_m(Float32(0.01), as_q(d0, d1))
+    h0 = as_min(h0, interval)
+    for c in range(6):  # small-loop(the six state words)
+        ws[t1 + c] = as_fma(h0, ws[f + c], ws[y + c])
+    _rhs(fc, ws, t1, t2)
+    var s2 = Float32(0)
+    for c in range(6):  # small-loop(the six state words, folded ascending)
+        var sc = as_fma(as_abs(ws[y + c]), o.rtol, o.atol)
+        var d = as_q(as_s(ws[t2 + c], ws[f + c]), sc)
+        s2 = as_fma(d, d, s2)
+    var d2 = as_q(as_sqrt(as_q(s2, Float32(6.0))), h0)
+    var h1: Float32
+    if d1 <= Float32(1e-15) and d2 <= Float32(1e-15):
+        h1 = as_max(Float32(1e-6), as_m(h0, Float32(1e-3)))
+    else:
+        h1 = as_pow(as_q(Float32(0.01), as_max(d1, d2)), Float32(0.2))
+    return as_min(as_min(as_min(as_m(Float32(100.0), h0), h1), interval), o.max_step)
+
+
+@always_inline
+def rk45_step(mut o: Rk45, fc: Forces, ws: FPtr, wb: Int, t_bound: Float32) -> Int:
+    """One accepted SciPy RK45 step that never passes t_bound (the rejected trials inside)."""
+    var y = wb + WS_Y
+    var f = wb + WS_F
+    var k = wb + WS_K
+    var yn = wb + WS_YN
+    var yo = wb + WS_YO
+    var t1 = wb + WS_T1
+    var t = o.t
+    var min_step = as_max(as_m(Float32(10.0), pk_ulp_next(t)), _MIN_STEP_FLOOR)
+    var h_abs = o.h_abs
+    if h_abs > o.max_step:
+        h_abs = o.max_step
+    elif h_abs < min_step:
+        h_abs = min_step
+    var rejected = False
+    while True:  # data-loop: the rejected trials of one step (each shrinks h by a factor 0.2..0.9)
+        if h_abs < min_step:
+            return ASTRO_PROP_TOO_SMALL
+        var t_new = as_a(t, h_abs)
+        if t_new > t_bound:
+            t_new = t_bound
+        var h = as_s(t_new, t)
+        h_abs = h
+        for c in range(6):  # small-loop(the six state words)
+            ws[k + c] = ws[f + c]
+        for s in range(1, 6):  # small-loop(the five inner stages)
+            for c in range(6):  # small-loop(the six state words)
+                var acc = Float32(0)
+                for j in range(s):  # small-loop(the stage's earlier stages, ascending)
+                    acc = as_fma(_dp_a(s, j), ws[k + j * 6 + c], acc)
+                ws[t1 + c] = as_fma(h, acc, ws[y + c])
+            _rhs(fc, ws, t1, k + s * 6)
+        for c in range(6):  # small-loop(the six state words)
+            var acc = Float32(0)
+            for j in range(6):  # small-loop(the six weights, ascending)
+                acc = as_fma(_dp_b(j), ws[k + j * 6 + c], acc)
+            ws[yn + c] = as_fma(h, acc, ws[y + c])
+        _rhs(fc, ws, yn, k + 36)
+        var s2 = Float32(0)
+        var finite = True
+        for c in range(6):  # small-loop(the six state words, the norm folded ascending)
+            var e = Float32(0)
+            for j in range(7):  # small-loop(the seven error weights, ascending)
+                e = as_fma(_dp_e(j), ws[k + j * 6 + c], e)
+            e = as_m(e, h)
+            var w = as_q(e, _scale(o, ws[y + c], ws[yn + c]))
+            s2 = as_fma(w, w, s2)
+            if not as_finite(ws[yn + c]):
+                finite = False
+        if not finite:
+            return ASTRO_PROP_NONFINITE
+        var err = as_sqrt(as_q(s2, Float32(6.0)))
+        # RULE: accept when err < 1 (strict, SciPy)
+        if err < Float32(1.0):
+            var factor: Float32
+            if err == Float32(0):
+                factor = _MAX_FACTOR
+            else:
+                factor = as_min(_MAX_FACTOR, as_m(_SAFETY, as_pow(err, Float32(-0.2))))
+            if rejected:
+                factor = as_min(Float32(1.0), factor)
+            o.h_prev = h
+            for c in range(6):  # small-loop(the six state words)
+                ws[yo + c] = ws[y + c]
+                ws[y + c] = ws[yn + c]
+                ws[f + c] = ws[k + 36 + c]
+            o.t_old = t
+            o.t = t_new
+            o.h_abs = as_m(h_abs, factor)
+            return ASTRO_PROP_OK
+        h_abs = as_m(h_abs, as_max(_MIN_FACTOR, as_m(_SAFETY, as_pow(err, Float32(-0.2)))))
+        rejected = True
+    return ASTRO_PROP_TOO_SMALL  # not reached: the loop returns
+
+
+@always_inline
+def rk45_dense(o: Rk45, ws: FPtr, wb: Int, tt: Float32, dst: FPtr, db: Int, vdst: FPtr, vb: Int):
+    """y(tt) for tt in [t_old, t] (SciPy RkDenseOutput), position words to dst[db..], velocity to vdst[vb..]."""
+    var k = wb + WS_K
+    var yo = wb + WS_YO
+    var h = o.h_prev
+    var x = as_q(as_s(tt, o.t_old), h)
+    var p1 = x
+    var p2 = as_m(p1, x)
+    var p3 = as_m(p2, x)
+    var p4 = as_m(p3, x)
+    for c in range(6):  # small-loop(the six state words)
+        var acc = Float32(0)
+        for s in range(7):  # small-loop(the seven stages, ascending)
+            var w = as_m(_dp_p(s, 0), p1)
+            w = as_fma(_dp_p(s, 1), p2, w)
+            w = as_fma(_dp_p(s, 2), p3, w)
+            w = as_fma(_dp_p(s, 3), p4, w)
+            acc = as_fma(ws[k + s * 6 + c], w, acc)
+        var v = as_fma(h, acc, ws[yo + c])
+        if c < 3:
+            dst[db + c] = v
+        else:
+            vdst[vb + c - 3] = v
+
+
+# ---------------------------------------------------------------------------------------------------- the propagators
+
+
+@always_inline
+def _write_state(ws: FPtr, y: Int, ro: FPtr, rb: Int, vo: FPtr, vb: Int):
+    for c in range(3):  # small-loop(three words)
+        ro[rb + c] = ws[y + c]
+        vo[vb + c] = ws[y + 3 + c]
+
+
+@always_inline
+def _write_nan(ro: FPtr, vo: FPtr, base: Int, k0: Int, t_count: Int):
+    for k in range(k0, t_count):  # data-loop: the body's remaining output rows (NaN: the body stopped)
+        for c in range(3):  # small-loop(three words)
+            ro[base + 3 * k + c] = as_nan()
+            vo[base + 3 * k + c] = as_nan()
+
+
+@always_inline
+def propagate_item[METHOD: Int](r0: FPtr, v0: FPtr, te: FPtr, ro: FPtr, vo: FPtr, ws: FPtr, iw: IPtr, fw: FPtr,
+                                i: Int):
+    """One body of the ensemble from (r0, v0) at t0 to every output time te[0..T) (non-decreasing, >= t0: the run
+    checked). METHOD 0 RK4, 1 RK45, 2 leapfrog, 3 Yoshida 4."""
+    var fc = forces_of(iw, fw)
+    var t_count = Int(iw[OW_T])
+    var max_steps = Int(iw[OW_MAXIT])
+    var wb = i * ASTRO_WS
+    var y = wb + WS_Y
+    var base = i * 3 * t_count
+    var rb = i * _st(iw, 0)
+    var vbb = i * _st(iw, 1)
+    for c in range(3):  # small-loop(three words)
+        ws[y + c] = r0[rb + c]
+        ws[y + 3 + c] = v0[vbb + c]
+    var t = fw[F_T0]
+    _rhs(fc, ws, y, wb + WS_F)
+    var k = 0
+    comptime if METHOD == 1:
+        var o = Rk45(t, t, Float32(0), Float32(0), fw[F_RTOL], fw[F_ATOL], fw[F_MAXSTEP])
+        while k < t_count and not (te[k] > t):  # data-loop: output times at the start time
+            _write_state(ws, y, ro, base + 3 * k, vo, base + 3 * k)
+            k += 1
+        if k >= t_count:
+            return
+        var t_bound = te[t_count - 1]
+        var first = fw[F_FIRST]
+        if first > Float32(0):
+            o.h_abs = as_min(first, as_s(t_bound, t))
+        else:
+            o.h_abs = rk45_initial_step(o, fc, ws, wb, t_bound)
+        var steps = 0
+        while k < t_count:  # data-loop: the accepted steps of one body
+            if steps >= max_steps:
+                _write_nan(ro, vo, base, k, t_count)
+                return
+            var status = rk45_step(o, fc, ws, wb, t_bound)
+            steps += 1
+            if status != ASTRO_PROP_OK:
+                _write_nan(ro, vo, base, k, t_count)
+                return
+            # RULE: every output time tt <= t (the new step's end) is read from this step's dense output
+            while k < t_count and not (te[k] > o.t):  # data-loop: the output times this step covers
+                rk45_dense(o, ws, wb, te[k], ro, base + 3 * k, vo, base + 3 * k)
+                k += 1
+        return
+    else:
+        var dt = fw[F_DT]
+        var total = 0
+        while k < t_count:  # data-loop: the output times of one body, in order
+            var target = te[k]
+            var span = as_s(target, t)
+            if span > Float32(0):
+                var nsteps = as_ceil_int(as_q(span, dt))
+                if nsteps < 1:
+                    nsteps = 1
+                total += nsteps
+                if total > max_steps:
+                    _write_nan(ro, vo, base, k, t_count)
+                    return
+                var h = as_q(span, Float32(nsteps))
+                for _ in range(nsteps):  # data-loop: the fixed steps of one interval
+                    comptime if METHOD == 0:
+                        rk4_step(fc, ws, wb, h)
+                    elif METHOD == 2:
+                        leapfrog_step(fc, ws, wb, h)
+                    else:
+                        yoshida4_step(fc, ws, wb, h)
+                t = target
+            var ok = True
+            for c in range(6):  # small-loop(the six state words)
+                if not as_finite(ws[y + c]):
+                    ok = False
+            if not ok:
+                _write_nan(ro, vo, base, k, t_count)
+                return
+            _write_state(ws, y, ro, base + 3 * k, vo, base + 3 * k)
+            k += 1
+
+
+# ---------------------------------------------------------------------------------------------------- Kepler
+
+
+@always_inline
+def coe_to_rv(a: Float32, e: Float32, inc: Float32, raan: Float32, argp: Float32, nu: Float32, mu: Float32,
+              mut rx: Float32, mut ry: Float32, mut rz: Float32, mut vx: Float32, mut vy: Float32, mut vz: Float32):
+    """Classical elements (radians) to the state: the perifocal state rotated by R3(-raan) R1(-inc) R3(-argp)."""
+    var p = as_m(a, as_fma(-e, e, Float32(1.0)))
+    var cn = as_cos(as_wrap_pi(nu))
+    var sn = as_sin(as_wrap_pi(nu))
+    var rp = as_q(p, as_fma(e, cn, Float32(1.0)))
+    var xp = as_m(rp, cn)
+    var yp = as_m(rp, sn)
+    var sq = as_sqrt(as_q(mu, p))
+    var vxp = as_m(-sq, sn)
+    var vyp = as_m(sq, as_a(e, cn))
+    var co = as_cos(as_wrap_pi(raan))
+    var so = as_sin(as_wrap_pi(raan))
+    var cw = as_cos(as_wrap_pi(argp))
+    var sw = as_sin(as_wrap_pi(argp))
+    var ci = as_cos(as_wrap_pi(inc))
+    var si = as_sin(as_wrap_pi(inc))
+    # the perifocal P and Q axes in the inertial frame
+    var px = as_diff2(co, cw, as_m(so, sw), ci)
+    var py = as_fma(as_m(co, sw), ci, as_m(so, cw))
+    var pz = as_m(sw, si)
+    var qx = as_fma(-as_m(so, cw), ci, -as_m(co, sw))
+    var qy = as_diff2(as_m(co, cw), ci, so, sw)
+    var qz = as_m(cw, si)
+    rx = as_fma(yp, qx, as_m(xp, px))
+    ry = as_fma(yp, qy, as_m(xp, py))
+    rz = as_fma(yp, qz, as_m(xp, pz))
+    vx = as_fma(vyp, qx, as_m(vxp, px))
+    vy = as_fma(vyp, qy, as_m(vxp, py))
+    vz = as_fma(vyp, qz, as_m(vxp, pz))
+
+
+@always_inline
+def rv_to_coe(rx: Float32, ry: Float32, rz: Float32, vx: Float32, vy: Float32, vz: Float32, mu: Float32,
+              mut a: Float32, mut ecc: Float32, mut inc: Float32, mut raan: Float32, mut argp: Float32,
+              mut nu: Float32):
+    """poliastro `rv2coe` (its four cases), with a = p / (1 - e^2) in place of p; angles in radians, raan and argp
+    in [0, 2 pi), nu in [-pi, pi)."""
+    var hx = as_diff2(ry, vz, rz, vy)
+    var hy = as_diff2(rz, vx, rx, vz)
+    var hz = as_diff2(rx, vy, ry, vx)
+    var nx = -hy
+    var ny = hx
+    var rn = as_norm3(rx, ry, rz)
+    var v2 = as_dot3(vx, vy, vz, vx, vy, vz)
+    var rv = as_dot3(rx, ry, rz, vx, vy, vz)
+    var c1 = as_s(v2, as_q(mu, rn))
+    var ex = as_q(as_diff2(c1, rx, rv, vx), mu)
+    var ey = as_q(as_diff2(c1, ry, rv, vy), mu)
+    var ez = as_q(as_diff2(c1, rz, rv, vz), mu)
+    ecc = as_norm3(ex, ey, ez)
+    var hn = as_norm3(hx, hy, hz)
+    var p = as_q(as_dot3(hx, hy, hz, hx, hy, hz), mu)
+    inc = as_acos(as_q(hz, hn))
+    var circular = ecc < _COE_TOL
+    var equatorial = as_abs(inc) < _COE_TOL
+    # h x n and e x r, for the in-plane angles
+    var hnx = as_diff2(hy, Float32(0), hz, ny)
+    var hny = as_diff2(hz, nx, hx, Float32(0))
+    var hnz = as_diff2(hx, ny, hy, nx)
+    var erx = as_diff2(ey, rz, ez, ry)
+    var ery = as_diff2(ez, rx, ex, rz)
+    var erz = as_diff2(ex, ry, ey, rx)
+    if equatorial and not circular:
+        raan = Float32(0)
+        argp = as_wrap_2pi(as_atan2(ey, ex))
+        nu = as_atan2(as_q(as_dot3(hx, hy, hz, erx, ery, erz), hn), as_dot3(rx, ry, rz, ex, ey, ez))
+    elif not equatorial and circular:
+        raan = as_wrap_2pi(as_atan2(ny, nx))
+        argp = Float32(0)
+        nu = as_atan2(as_q(as_dot3(rx, ry, rz, hnx, hny, hnz), hn), as_dot3(rx, ry, rz, nx, ny, Float32(0)))
+    elif equatorial and circular:
+        raan = Float32(0)
+        argp = Float32(0)
+        nu = as_wrap_2pi(as_atan2(ry, rx))
+    else:
+        raan = as_wrap_2pi(as_atan2(ny, nx))
+        nu = as_atan2(as_q(as_dot3(hx, hy, hz, erx, ery, erz), hn), as_dot3(rx, ry, rz, ex, ey, ez))
+        var px = as_dot3(rx, ry, rz, nx, ny, Float32(0))
+        var py = as_q(as_dot3(rx, ry, rz, hnx, hny, hnz), hn)
+        argp = as_wrap_2pi(as_s(as_atan2(py, px), nu))
+    nu = as_wrap_pi(nu)
+    a = as_q(p, as_fma(-ecc, ecc, Float32(1.0)))
+
+
+@always_inline
+def kepler_solve(m: Float32, e: Float32, iters: Int) -> Float32:
+    """E with E - e sin E = M by `iters` Newton steps from M (e < 0.8) or pi (Vallado)."""
+    var ea = m if e < Float32(0.8) else AS_PI
+    for _ in range(iters):  # small-loop(a fixed count of Newton steps, no convergence test)
+        var fval = as_s(as_fma(-e, as_sin(ea), ea), m)
+        var fp = as_fma(-e, as_cos(ea), Float32(1.0))
+        ea = as_s(ea, as_q(fval, fp))
+    return ea
+
+
+@always_inline
+def kepler_to_state_item(pa: FPtr, pe: FPtr, pi_: FPtr, po: FPtr, pw: FPtr, pn: FPtr, ro: FPtr, vo: FPtr,
+                         iw: IPtr, fw: FPtr, i: Int):
+    var deg = iw[OW_DEG] != 0
+    var inc = pi_[i * _st(iw, 2)]
+    var raan = po[i * _st(iw, 3)]
+    var argp = pw[i * _st(iw, 4)]
+    var nu = pn[i * _st(iw, 5)]
+    if deg:
+        inc = as_m(inc, AS_DEG)
+        raan = as_m(raan, AS_DEG)
+        argp = as_m(argp, AS_DEG)
+        nu = as_m(nu, AS_DEG)
+    var rx = Float32(0)
+    var ry = Float32(0)
+    var rz = Float32(0)
+    var vx = Float32(0)
+    var vy = Float32(0)
+    var vz = Float32(0)
+    coe_to_rv(pa[i * _st(iw, 0)], pe[i * _st(iw, 1)], inc, raan, argp, nu, fw[F_PARAM], rx, ry, rz, vx, vy, vz)
+    ro[i * 3] = rx
+    ro[i * 3 + 1] = ry
+    ro[i * 3 + 2] = rz
+    vo[i * 3] = vx
+    vo[i * 3 + 1] = vy
+    vo[i * 3 + 2] = vz
+
+
+@always_inline
+def state_to_kepler_item(rr: FPtr, vv: FPtr, oa: FPtr, oe: FPtr, oi: FPtr, oo: FPtr, ow: FPtr, on: FPtr, iw: IPtr,
+                         fw: FPtr, i: Int):
+    var rb = i * _st(iw, 0)
+    var vb = i * _st(iw, 1)
+    var a = Float32(0)
+    var e = Float32(0)
+    var inc = Float32(0)
+    var raan = Float32(0)
+    var argp = Float32(0)
+    var nu = Float32(0)
+    rv_to_coe(rr[rb], rr[rb + 1], rr[rb + 2], vv[vb], vv[vb + 1], vv[vb + 2], fw[F_PARAM], a, e, inc, raan, argp, nu)
+    if iw[OW_DEG] != 0:
+        inc = as_m(inc, AS_RAD)
+        raan = as_m(raan, AS_RAD)
+        argp = as_m(argp, AS_RAD)
+        nu = as_m(nu, AS_RAD)
+    oa[i] = a
+    oe[i] = e
+    oi[i] = inc
+    oo[i] = raan
+    ow[i] = argp
+    on[i] = nu
+
+
+@always_inline
+def kepler_propagate_item(r0: FPtr, v0: FPtr, tt: FPtr, ro: FPtr, vo: FPtr, iw: IPtr, fw: FPtr, i: Int):
+    """The two-body closed form: the elements of (r0, v0), the mean anomaly advanced by n t, Kepler's equation,
+    the state. Elliptic orbits only (other bodies' rows are NaN)."""
+    var mu = fw[F_PARAM]
+    var t_count = Int(iw[OW_T])
+    var iters = Int(iw[OW_MAXIT])
+    var base = i * 3 * t_count
+    var rb = i * _st(iw, 0)
+    var vb = i * _st(iw, 1)
+    var a = Float32(0)
+    var e = Float32(0)
+    var inc = Float32(0)
+    var raan = Float32(0)
+    var argp = Float32(0)
+    var nu0 = Float32(0)
+    rv_to_coe(r0[rb], r0[rb + 1], r0[rb + 2], v0[vb], v0[vb + 1], v0[vb + 2], mu, a, e, inc, raan, argp, nu0)
+    if not (e >= Float32(0) and e < Float32(1.0) and a > Float32(0) and as_finite(a)):
+        _write_nan(ro, vo, base, 0, t_count)
+        return
+    var sp = as_sqrt(as_a(Float32(1.0), e))
+    var sm = as_sqrt(as_s(Float32(1.0), e))
+    var half = as_m(Float32(0.5), nu0)
+    var e0 = as_m(Float32(2.0), as_atan2(as_m(sm, as_sin(half)), as_m(sp, as_cos(half))))
+    var m0 = as_fma(-e, as_sin(e0), e0)
+    var n = as_q(as_sqrt(as_q(mu, a)), a)
+    for k in range(t_count):  # data-loop: the output times of one body
+        var m = as_wrap_2pi(as_fma(n, tt[k], m0))
+        var ea = kepler_solve(m, e, iters)
+        var he = as_m(Float32(0.5), ea)
+        var nu = as_m(Float32(2.0), as_atan2(as_m(sp, as_sin(he)), as_m(sm, as_cos(he))))
+        var rx = Float32(0)
+        var ry = Float32(0)
+        var rz = Float32(0)
+        var vx = Float32(0)
+        var vy = Float32(0)
+        var vz = Float32(0)
+        coe_to_rv(a, e, inc, raan, argp, nu, mu, rx, ry, rz, vx, vy, vz)
+        ro[base + 3 * k] = rx
+        ro[base + 3 * k + 1] = ry
+        ro[base + 3 * k + 2] = rz
+        vo[base + 3 * k] = vx
+        vo[base + 3 * k + 1] = vy
+        vo[base + 3 * k + 2] = vz
+
+
+def astro_times_check(te_addr: Int, t_count: Int, t0: Float64) raises:
+    """The output times of a propagation: finite, non-decreasing, none before t0 (read once on the host before
+    any work: the call's admission, not a step of the computation)."""
+    var te = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=te_addr)
+    var prev = Float32(t0)
+    for k in range(t_count):  # admission: one pass over the call's output times
+        var v = te[k]
+        if not as_finite(v) or v != v:
+            raise Error("ValueError: t_eval must be finite")
+        if v < prev:
+            raise Error("ValueError: t_eval must be non-decreasing and not before t0")
+        prev = v
