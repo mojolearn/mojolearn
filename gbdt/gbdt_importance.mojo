@@ -59,7 +59,8 @@ per input column, and one for the normalisation.
 from std.memory import bitcast
 from std.sys.compile import is_defined
 
-from checks.numerics import exact_f32_gt, ftz, identical_div, identical_mul
+from checks.numerics import ftz, identical_div, identical_mul
+from gbdt.exact_compare import exact_f32_gt
 from ensemble.forest_host_predict import host_task_count, host_worker_count
 from gbdt.gbdt_host_ctr import gbdt_host_expand_ctr
 from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text

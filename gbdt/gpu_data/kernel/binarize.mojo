@@ -38,7 +38,7 @@ otherwise.
 
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast, stack_allocation
-from checks.numerics import exact_f32_gt  # one body: the fit, predict and importance quantizers
+from gbdt.exact_compare import exact_f32_gt  # one body: the fit, predict and importance quantizers
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from gbdt.apple_fast_classical import AFCL_T03

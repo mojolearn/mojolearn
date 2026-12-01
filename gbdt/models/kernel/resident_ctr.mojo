@@ -60,7 +60,7 @@ from core.soft_f64 import (
     sf64_to_f32,
 )
 from gbdt.ctrs.ctr import CTR_BORDERS, CTR_COUNTER, CTR_FEATURE_FREQ
-from checks.numerics import exact_f32_gt
+from gbdt.exact_compare import exact_f32_gt
 from gbdt.models.ctr_value_table import (
     TCtrValueTable,
     column_plan,
