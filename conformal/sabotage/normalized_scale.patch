@@ -1,13 +1,13 @@
-diff --git a/conformal/split.mojo b/conformal/split.mojo
-index 27c1ddc9c4..272616f4f1 100644
---- a/conformal/split.mojo
-+++ b/conformal/split.mojo
-@@ -22,7 +22,7 @@ def score_body(y: Float64, yhat: Float64, sigma: Float64, normalized: Bool) -> F
-     rounding; abs never leaves -0.0)."""
-     var r = abs(y - yhat)
+diff --git a/conformal/words.mojo b/conformal/words.mojo
+index cee2fd79c3..cd4dc0af8f 100644
+--- a/conformal/words.mojo
++++ b/conformal/words.mojo
+@@ -124,7 +124,7 @@ def cw_score(y: D64, yhat: D64, sigma: D64, normalized: Bool) -> D64:
+     """|y - yhat|, divided by the row's positive scale when normalized (-0 folded to +0)."""
+     var r = dabs(dsub(y, yhat))
      if normalized:
--        return canon0(r / sigma)
-+        return r  # SABOTAGE conformal-normalized (lane nf-conformal): the scale is dropped from the normalized score
+-        return dcanon0(ddiv(r, sigma))
++        return r # SABOTAGE conformal-normalized (lane nf-conformal): the scale is dropped from the normalized score
      return r
  
  

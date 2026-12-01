@@ -1,0 +1,13 @@
+diff --git a/conformal/device.mojo b/conformal/device.mojo
+index bbdf17a318..6bff6b02f3 100644
+--- a/conformal/device.mojo
++++ b/conformal/device.mojo
+@@ -190,7 +190,7 @@ def k_count_finish(counts: _I64P, chunks: Int32, nl: Int32, n: Int32, dst: UP):
+     var total = 0
+     for c in range(Int(chunks)):  # small-loop(chunks of one level)
+         total += Int(counts[l * Int(chunks) + c])
+-    dst[l] = cw_share(total, Int(n))
++    dst[l] = cw_share(total + 1, Int(n)) # SABOTAGE conformal-device-count (lane cov-nf-c-gpu-conformal): the device coverage counts one row too many
+ 
+ 
+ def k_width_part(intervals: UP, n: Int32, nl: Int32, chunks: Int32, totals: UP):

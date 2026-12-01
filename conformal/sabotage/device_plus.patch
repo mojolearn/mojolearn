@@ -1,0 +1,13 @@
+diff --git a/conformal/device.mojo b/conformal/device.mojo
+index bbdf17a318..8bf95a4651 100644
+--- a/conformal/device.mojo
++++ b/conformal/device.mojo
+@@ -244,7 +244,7 @@ def k_plus(resid: UP, folds: UP, n: Int32, mu: UP, n_test: Int32, j0: Int32, j1:
+     var j = Int(j0) + t
+     if j >= Int(j1):
+         return
+-    var nn = Int(n)
++    var nn = Int(n) - 1 # SABOTAGE conformal-device-plus (lane cov-nf-c-gpu-conformal): the device CV+ drops the last training row
+     cw_plus_row(resid, folds, nn, mu, Int(n_test), j, levels, Int(nl), clip != 0, scratch + (2 * t) * nn,
+                 scratch + (2 * t + 1) * nn, dst + (2 * j) * Int(nl))
+ 

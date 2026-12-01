@@ -1,0 +1,13 @@
+diff --git a/conformal/device.mojo b/conformal/device.mojo
+index bbdf17a318..416b30e8b4 100644
+--- a/conformal/device.mojo
++++ b/conformal/device.mojo
+@@ -167,7 +167,7 @@ def k_class_sets(proba: UP, n: Int32, k_classes: Int32, kind: Int32, last: Int32
+     var kc = Int(k_classes)
+     var u = D64_ZERO
+     if randomized != 0:
+-        u = cw_unit_draw(key, i)
++        u = cw_unit_draw(key, i + 1) # SABOTAGE conformal-device-class-draw (lane cov-nf-c-gpu-conformal): the device test row reads the next row's draw
+     cw_sets_row(proba + i * kc, ids + i * kc, kc, Int(kind), Int(last), q, kreg, lam, u, Int(nl),
+                 dst + i * kc * Int(nl))
+ 
