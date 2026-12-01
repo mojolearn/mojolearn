@@ -45,7 +45,15 @@ def connect(kinds, qselect, scores, owner_kinds=None, owner_classes=None):
                 raise TypeError(f"the encode prep owner requires compiled {name}")
             entries[name] = entry
         entries["preprocessing_numeric_mode"] = entries["x_prep_numeric_mode"]
-        entries.update(arena_binding=module, arena_binding_id=id(module))
+        # The exact compiled module, never the CPU-only install's `_HostBinding` facade: the scorecard door
+        # (bindings/prep_scorecard_native_door.mojo `_scorecard_entry`) reads `x_prep_scorecard_native_key` from
+        # this module's own namespace (one exact dictionary read), which the facade does not hold (columns
+        # f2929bd12ddd: fn-ks-2samp, fn-woe-binning and four more scorecard lanes refused on the CPU column with
+        # "this x_prep binding publishes no scorecard table"). The host image publishes the key
+        # (bindings/_mojolearn_x_prep_host.mojo `_publish_scorecard_ops`). Once per import; a GPU set passes its
+        # module through unchanged.
+        exact = _backend.exact_host_module(module)
+        entries.update(arena_binding=exact, arena_binding_id=id(exact))
         return entries
 
     connected = {}
