@@ -54,6 +54,16 @@ def mc_tasks(units: Int) -> Int:
     return t if t > 1 else 1
 
 
+def mc_tasks_heavy(units: Int) -> Int:
+    """The task count for units that are each a long loop (a selection chunk of 4096 rows, a Kendall row against
+    every later row): one unit per task up to four per core, so a handful of heavy units still spread over the
+    cores."""
+    var cores = num_physical_cores()
+    var cap = 4 * cores if cores > 0 else 1
+    var t = units if units < cap else cap
+    return t if t > 1 else 1
+
+
 # ---------------------------------------------------------------- the reductions
 def mc_tree_host(src: FPtr, rows: Int, cols: Int, scratch: FPtr) -> Int:
     """mcrisk/device_run.mojo `mc_tree_device`, level for level, each level's units split across the cores."""
@@ -98,7 +108,7 @@ def mc_select_host(x: FPtr, rows: Int, cols: Int, k: Int, state: UPtr, less: IPt
     for p in range(4):  # driver-loop: over the selection's four 8-bit passes, most significant first
         var shift = 24 - 8 * p
         var hu = cols * chunks
-        var ht = mc_tasks(hu)
+        var ht = mc_tasks_heavy(hu)
         var hc = (hu + ht - 1) // ht
 
         def hist_task(t: Int) {imm}:
@@ -406,18 +416,19 @@ def mcrisk_copula_host(aa: Int, pp: Int) raises -> Int:
         var units = pairs * n
         var cnt_list = List[Int32](length=units * KT_WORDS, fill=Int32(0))
         var cnt = cnt_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var tasks = mc_tasks(units)
-        var chunk = (units + tasks - 1) // tasks
+        var tasks = mc_tasks_heavy(units)
 
         def counts(t: Int) {imm}:
-            for u in range(t * chunk, min((t + 1) * chunk, units)):  # the task's (pair, row) units
+            # strided, not contiguous: row i's unit compares against n - 1 - i later rows, so contiguous ranges
+            # would give the first task the most work; each unit writes only its own four words
+            for u in range(t, units, tasks):  # the task's (pair, row) units
                 kt_count_unit(x, n, d, cnt, u)
 
         host_parallelize(counts, tasks)
         var cu = pairs * KT_WORDS * kt_chunks(n)
         var part_list = List[Int64](length=cu, fill=Int64(0))
         var part = part_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var ct = mc_tasks(cu)
+        var ct = mc_tasks_heavy(cu)
         var cc = (cu + ct - 1) // ct
 
         def chunks(t: Int) {imm}:

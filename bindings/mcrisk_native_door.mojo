@@ -149,21 +149,20 @@ def _int(v: PythonObject, b: PythonObject) raises -> Int:
 
 
 def _seed(v: PythonObject, where: String, b: PythonObject) raises -> Int:
-    """`random_state`: None (seed 0) or an int in [0, 2^64)."""
+    """`random_state`: None (seed 0) or an int in [0, 2^64), as one 64-bit word (low 32 bits | high 32 bits << 32)."""
     if v is None:
         return 0
     if py_type(v) is b.bool or not (py_type(v) is b.int):
         raise Error("TypeError: " + where + ": random_state must be None or a non-negative int")
-    var big = py_call(b.int, v)
-    if Bool(py=py_call(b.int.__lt__, big, PythonObject(0))):
-        raise Error("ValueError: " + where + ": random_state must be a non-negative int")
-    # the two 32-bit words, read through Python's exact integers (an int above 2^63 does not fit an Int)
-    var lo = Int(py=py_call(b.int.__and__, big, PythonObject(0xFFFFFFFF)))
-    var hi = Int(py=py_call(b.int.__and__, py_call(b.int.__rshift__, big, PythonObject(32)), PythonObject(0xFFFFFFFF)))
-    var top = Int(py=py_call(b.int.__rshift__, big, PythonObject(64)))
-    if top != 0:
+    if Int(py=py_call(v.bit_length)) > 64:
         raise Error("ValueError: " + where + ": random_state must be below 2**64")
-    return lo | (hi << 32)
+    # the two 32-bit words through Python's exact integers (divmod: no dunder attribute, an int above 2^63 is fine)
+    var two32 = PythonObject(4294967296)
+    var lo_split = py_call(b.divmod, v, two32)
+    var hi_split = py_call(b.divmod, lo_split[0], two32)
+    if Int(py=hi_split[0]) != 0:
+        raise Error("ValueError: " + where + ": random_state must be a non-negative int")
+    return Int(py=lo_split[1]) | (Int(py=hi_split[1]) << 32)
 
 
 # ---------------------------------------------------------------- black_scholes and the Greeks
