@@ -32,35 +32,13 @@ from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OP_FILL
 from autograd.tape import Tape, Tensor
 from autograd.losses import REDUCTION_SUM
-from autograd.nn_losses3_ops import OP_NNL3_IGNORE_REMAP
+from autograd.nn_losses3_ops import LOSS_CE_IGNORE, LOSS_MULTI_MARGIN, LOSS_NLL_IGNORE, OP_NNL3_IGNORE_REMAP
 from checks.numerics import identical_div
 from core.cast_in import cast_w64_bits, label_kind_of
 from core.label_encode import LABEL_KIND_F64, LABEL_KIND_I64
 from std.memory import bitcast
 
-#: compile's loss words behind their mark in the fit's float words: [NN_LOSS_MARK, ignore_index, p, 0]
-comptime NN_LOSS_MARK = 0x4E4E4C53
-comptime NN_LOSS_WORDS = 4
-comptime NN_IGNORE_INDEX_DEFAULT = -100
-comptime NN_MARGIN_P_DEFAULT = 1
-
-#: the loss code of multi_margin (autograd/model.mojo LOSS_*), past the elementwise codes that end at LOSS_LAST
-comptime LOSS_MULTI_MARGIN = 17
-#: the masked forms of cross_entropy and nll: internal codes a fit sets once, after check_fit, when its labels held
-#: ignore_index; never a compile name, never stored
-comptime LOSS_CE_IGNORE = 64
-comptime LOSS_NLL_IGNORE = 65
-
 comptime _BP = MutPointer[UInt8, MutUntrackedOrigin]
-
-
-def nn_loss_admit(ignore_index: Float64, p: Float64) raises:
-    """The refusals of compile's loss words; compile and the fit's setup call it."""
-    if not (ignore_index == ignore_index and Float64(Int(ignore_index)) == ignore_index
-            and ignore_index > -9007199254740992.0 and ignore_index < 9007199254740992.0):
-        raise Error("ValueError: ignore_index must be an integer")
-    if p != 1.0 and p != 2.0:
-        raise Error("ValueError: multi_margin's p must be 1 or 2")
 
 
 def nn_ignore_class(classes_addr: Int, count: Int, kind: Int, itemsize: Int, ignore_index: Int) raises -> Int:

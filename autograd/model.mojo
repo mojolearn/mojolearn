@@ -68,10 +68,10 @@ from autograd.loss_ops import ls_check_param  # lane p090n-optim
 from autograd.nn_losses2 import LS_BCE, LS_HINGE_EMBEDDING, LS_POISSON_LOG, LS_SOFT_MARGIN  # lane p090n-optim
 from autograd.nn_losses import LS_SMOOTH_L1, LS_NLL, LS_KL_DIV
 # lane p090n-loss2: multi_margin, and the masked cross_entropy / nll of compile(ignore_index=...)
-from autograd.nn_losses3 import (
+from autograd.nn_losses3_ops import (
     LOSS_CE_IGNORE, LOSS_MULTI_MARGIN, LOSS_NLL_IGNORE, NN_IGNORE_INDEX_DEFAULT, NN_MARGIN_P_DEFAULT,
-    nn_loss3_model_loss,
 )
+from autograd.nn_losses3 import nn_loss3_model_loss
 # nn-losses end
 # nn-losses-2 begin
 from autograd.nn_log_softmax import is_nn_log_softmax, log_softmax_axis

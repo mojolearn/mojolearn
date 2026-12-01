@@ -19,6 +19,30 @@ comptime OP_NNL3_IGNORE_REMAP = 7700
 comptime OP_NNL3_FIRST = 7700
 comptime OP_NNL3_LAST = 7709
 
+# The loss words and codes (autograd/nn_losses3.mojo describes them), here so compile's binding reads them without
+# the tape.
+#: compile's loss words behind their mark in the fit's float words: [NN_LOSS_MARK, ignore_index, p, 0]
+comptime NN_LOSS_MARK = 0x4E4E4C53
+comptime NN_LOSS_WORDS = 4
+comptime NN_IGNORE_INDEX_DEFAULT = -100
+comptime NN_MARGIN_P_DEFAULT = 1
+
+#: the loss code of multi_margin (autograd/model.mojo LOSS_*), past the elementwise codes that end at LOSS_LAST
+comptime LOSS_MULTI_MARGIN = 17
+#: the masked forms of cross_entropy and nll: internal codes a fit sets once, after check_fit, when its labels held
+#: ignore_index; never a compile name, never stored
+comptime LOSS_CE_IGNORE = 64
+comptime LOSS_NLL_IGNORE = 65
+
+
+def nn_loss_admit(ignore_index: Float64, p: Float64) raises:
+    """The refusals of compile's loss words; compile and the fit's setup call it."""
+    if not (ignore_index > -9007199254740992.0 and ignore_index < 9007199254740992.0
+            and Float64(Int(ignore_index)) == ignore_index):
+        raise Error("ValueError: ignore_index must be an integer")
+    if p != 1.0 and p != 2.0:
+        raise Error("ValueError: multi_margin's p must be 1 or 2")
+
 
 @always_inline
 def nnl3_remap_code(code: Int, ignored: Int) -> Int:

@@ -21,7 +21,7 @@ from autograd.weight_import import WI_LAYOUT_NATIVE, _expected, _slot_offset, _s
 from autograd.nn_optim import NN_OPT_ADAFACTOR, NN_OPT_LAMB, NN_SCHED_ARGS
 from autograd.nn_optim import NN_TRAIN_MARK, NN_TRAIN_WORDS, nn_train_admit  # lane p090n-optim
 from autograd.nn_pgseq import PgSeqTable, pgseq_table  # nn-blocks-pgseq
-from autograd.nn_losses3 import NN_LOSS_MARK, NN_LOSS_WORDS, nn_loss_admit  # lane p090n-loss2
+from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS, nn_loss_admit  # lane p090n-loss2
 from autograd.cast_ops import gather_labels
 from autograd.profile import ag_profile_on, ag_profile_reset, ag_profile_report
 from autograd.sliding_window import SWI_MARK, model_sliding_window_native  # nn-3d-infer
