@@ -30,10 +30,20 @@ _PUBLIC_FOREST_KINDS = ("rf_classifier", "rf_regressor", "et_classifier", "et_re
 #: reads (bindings/trees_public_score_door.mojo:215,
 #: trees_public_mixin_score_unpack.mojo:37; the metrics image until lane
 #: metrics-split-1, 2026-11-28, which carried the same four entries).
-#: `_mojolearn_x_neighbors`: no `trees_table` reader in bindings/ (kept; a
-#: reader by another form is not ruled out, lane py-tables-1).
+#: Lane post090-vsplit-B (2026-12-01): the cluster family's x_neighbors image is
+#: no longer connected here. It was added beside the meta-estimators (018b4862ff)
+#: but no compiled tree code reads it from these tables: the tree owner reads
+#: `trees_bindings` only through `trees_table` (bindings/trees_public_inputs_door.mojo)
+#: with the names rf, trees, x_trees, score, gbdt, iforest and estimators, and
+#: bindings/trees_route_boundary_door.mojo reads x_trees by name; a member or an
+#: explainer that runs on the x_neighbors image resolves it through
+#: `estimator_binding` (providers/python/member_xneighbors_boundary_door.mojo,
+#: bindings/trees_agnostic_native_door.mojo `_lp_open`), which loads it from the
+#: member's own family connection. So every tree import stopped loading that image
+#: in both numeric modes (and its host image at the device="cpu" load), and a
+#: tree lane's process loads no cluster binding through this module.
 _TREE_BINDINGS = ("_mojolearn_rf", "_mojolearn_trees", "_mojolearn_x_trees", "_mojolearn_score",
-                  "_mojolearn_gbdt", "_mojolearn_x_neighbors")
+                  "_mojolearn_gbdt")
 #: The bindings of one kind of tree class only, connected into the same tables
 #: when the first class of that kind registers (lane py-tables-1, 2026-11-28;
 #: before, every tree class's import loaded them): IsolationForest's entry
@@ -614,7 +624,18 @@ def register_meta(cls, kind):
     if "trees_unavailable" in context:
         return
     context["trees_meta_classes"][cls] = kind
-    _connect_kind(context, ("_mojolearn_estimators",))
+    if kind == "multioutput_regressor":
+        # The linear family's estimators image has one reader in the tree
+        # owner: MultiOutputRegressor's one-program ridge
+        # (bindings/trees_public_meta_door.mojo `_ridge_multi_entry`,
+        # `multioutput_ridge_ref`, `_ridge_store_predict`; its SHAP plan,
+        # bindings/trees_agnostic_native_door.mojo `_multi_plan`), each on a
+        # MultiOutputRegressor's own fit or `_multi_ridge`. Lane
+        # post090-vsplit-B (2026-12-01): connected when that class registers,
+        # once, at its import, as before; the other meta-estimators (voting,
+        # stacking, one-vs-rest, calibration, MultiOutputClassifier) no
+        # longer load a linear binary at their import.
+        _connect_kind(context, ("_mojolearn_estimators",))
     # These classes already completed their constructor/numeric-mode setup;
     # trees_public_meta_lifecycle owns their runtime semantics. The package
     # installs no Python decorators on them (`_mode`, lane py-mode-wrappers
