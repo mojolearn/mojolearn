@@ -1,0 +1,13 @@
+diff --git a/medimg/host/seg_host.mojo b/medimg/host/seg_host.mojo
+index 62d1288d56..f1305b1006 100644
+--- a/medimg/host/seg_host.mojo
++++ b/medimg/host/seg_host.mojo
+@@ -125,7 +125,7 @@ def medimg_overlap_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
+         if bad != 0:
+             raise Error("ValueError: medimg: y_pred and y must be binarized (every value 0 or 1)")
+         out[OC_WORDS * g] = tp
+-        out[OC_WORDS * g + 1] = fp
++        out[OC_WORDS * g + 1] = fp + 1  # SABOTAGE medimg-overlap-fp-cpu (lane nf-medimg): the host fold counts one false positive more, the CPU binding only
+         out[OC_WORDS * g + 2] = Int64(n) - tp - fp - fneg
+         out[OC_WORDS * g + 3] = fneg
+ 
