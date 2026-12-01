@@ -66,7 +66,7 @@ from nlme.jet import (
     JetN, jconst, jvar, jexp, jscale, jmul, jadd, jsub, jrecip, jchain, jsqrt, jdiv, jet_layout_exact, _jadd_body,
     JetWords, jet_load_words, jet_store_words,
     _jsub_body, _jscale_body, _jmul_body, _jchain_body, NlmeArena, JetSlots,
-    _jadd_called, _jsub_called, _jscale_called, _jmul_called, _jchain_called,
+    _jadd_called, _jsub_called, _jscale_called, _jmul_called, _jchain_called, _jop_unrolled,
     _OP_JADD, _OP_JSUB, _OP_JSCALE, _OP_JMUL, _OP_JCHAIN,
 )
 from nlme.layout import (
@@ -1260,12 +1260,14 @@ def test_t3c_sig_b() raises:
 
 # ------------------------------------------------------------------- third order, runtime-loop words form (host)
 # Lane nlme-apple-laplace-1: the third-order called bodies walk the lanes in runtime loops over the raw words
-# (nlme/jet.mojo `_j*_words`) instead of the unrolled `_j*_body`. Every word of the result must equal the unrolled
-# body's, at every third-order width the family builds (MK x T3, MK3 x T3K3, MKX x T3K3).
+# (nlme/jet.mojo `_jop_words`) instead of the unrolled `_j*_body`. Every word of the result must equal the unrolled
+# body's, at every third-order width the family builds (MK x T3, MK3 x T3K3, MKX x T3K3). Lane nlme-fable-1: the
+# same for the words form unrolled at compile time (`_jop_unrolled`, a Metal kernel's third-order form).
 
 
 def _words_vs_body[K: Int, T: Int, OP: Int](x: Float32) -> Int:
-    """The called (runtime-loop) form against the unrolled inline body on the same operands: differing words."""
+    """The called (runtime-loop) form and the compile-time-unrolled words form against the unrolled inline body on
+    the same operands: differing words (of either)."""
     comptime J = JetN[K, T]
     var a = _ident_input[K, T](x)
     var b = _ident_input[K, T](ml(x, Float32(0.73)))
@@ -1281,6 +1283,8 @@ def _words_vs_body[K: Int, T: Int, OP: Int](x: Float32) -> Int:
     var pb: JetWords = wb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var pr: JetWords = wr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var pi: JetWords = wi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var wu = Array[Float32, J.WORDS](fill=Float32(0.0))
+    var pu: JetWords = wu.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     jet_store_words[K, T](a, pa)
     jet_store_words[K, T](b, pb)
     comptime if OP == _OP_JADD:
@@ -1298,15 +1302,25 @@ def _words_vs_body[K: Int, T: Int, OP: Int](x: Float32) -> Int:
     comptime if OP == _OP_JCHAIN:
         _jchain_called[K, T, True](pa, c, f1, f2, f3, pr)
         jet_store_words[K, T](_jchain_body[True](a, c, f1, f2, f3), pi)
+    var z = Float32(0.0)
+    comptime if OP == _OP_JSCALE:
+        _jop_unrolled[K, T, True, OP](pa, pa, c, z, z, z, pu)
+    elif OP == _OP_JCHAIN:
+        _jop_unrolled[K, T, True, OP](pa, pa, c, f1, f2, f3, pu)
+    else:
+        _jop_unrolled[K, T, True, OP](pa, pb, z, z, z, z, pu)
     var bad = 0
     for w in range(J.WORDS):
         if bitcast[DType.uint32](pr[w]) != bitcast[DType.uint32](pi[w]):
+            bad += 1
+        if bitcast[DType.uint32](pu[w]) != bitcast[DType.uint32](pi[w]):
             bad += 1
     # the words were written and read through the pointers: named here, after the last read (AGENTS.md part 6)
     _ = wa^
     _ = wb^
     _ = wr^
     _ = wi^
+    _ = wu^
     return bad
 
 
