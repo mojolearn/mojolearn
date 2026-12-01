@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The random survival forest's typed table "mojolearn.survx_rsf.v1" (lane nf-portfolio-rsf, 2026-12-01): its
+operations, word layouts and count checks, shared word for word by the device table (survx/rsf_native.mojo) and the
+host one (survx/rsf_host_native.mojo). No GPU import, no Python.
+
+    op  operation   addresses                                                    ints
+    0   numeric     -                                                            -
+    1   grid        time, event, times_out, codes_out, info_out                  GW_LEN
+        (the distinct event times and the class codes; host arithmetic on both columns: label encoding, like a
+         classifier's classes_; survx/rsf_grid.mojo)
+    2   fit         x, codes, offsets_out, colid_out, quesval_out, left_out,     FW_LEN   (floats FF_LEN)
+                    curves_out, info_out
+    3   predict     x, offsets, colid, quesval, left, curves, chf_out, surv_out, PW_LEN
+                    risk_out
+
+x is row-major float32 (n x d). The fit's node arrays are written up to the forest's node count (info_out[0]); the
+door allocates them at the bound `rsf_node_bound` and keeps the written prefix. A node's curves are 2 * slots words
+(slots = T + 1, T the event times): the cumulative hazard then the survival at slots 0 .. T (zero for an internal
+node).
+"""
+
+comptime RSF_OP_NUMERIC_MODE = 0
+comptime RSF_OP_GRID = 1
+comptime RSF_OP_FIT = 2
+comptime RSF_OP_PREDICT = 3
+comptime RSF_OPERATIONS = 4
+
+comptime RSF_NATIVE_ABI_NAME = "mojolearn.survx_rsf.v1"
+comptime RSF_NATIVE_MAX_FLOATS = 4
+
+# ------------------------------------------------------------------------------------------------ grid
+comptime GW_N = 0
+comptime GW_LEN = 1
+#: info_out of the grid: the number of distinct event times T.
+comptime GI_T = 0
+comptime GI_LEN = 1
+
+# ------------------------------------------------------------------------------------------------ fit
+comptime FW_N = 0
+comptime FW_D = 1
+comptime FW_SLOTS = 2
+comptime FW_TREES = 3
+comptime FW_MAX_DEPTH = 4
+comptime FW_MAX_LEAVES = 5
+comptime FW_N_BINS = 6
+comptime FW_MIN_LEAF = 7
+comptime FW_MIN_SPLIT = 8
+comptime FW_BOOTSTRAP = 9
+comptime FW_SEED = 10
+comptime FW_STREAMS = 11
+comptime FW_BATCH = 12
+comptime FW_NODE_BOUND = 13
+comptime FW_LEN = 14
+
+comptime FF_MAX_FEATURES = 0
+comptime FF_MAX_SAMPLES = 1
+comptime FF_MIN_IMPURITY = 2
+comptime FF_LEN = 3
+
+#: info_out of the fit: the forest's node count.
+comptime FI_NODES = 0
+comptime FI_LEN = 1
+
+# ------------------------------------------------------------------------------------------------ predict
+comptime PW_N = 0
+comptime PW_D = 1
+comptime PW_TREES = 2
+comptime PW_SLOTS = 3
+comptime PW_NODES = 4
+comptime PW_LEN = 5
+
+#: The host builder's criterion code for the log-rank statistic (survx/registration/rf_oracle_logrank.patch adds it
+#: to ensemble/host/rf_oracle.mojo beside RF_GINI .. RF_CRITERION_END = 7).
+comptime RSF_HOST_LOGRANK = 8
+
+
+def rsf_node_bound(n: Int, max_depth: Int, max_leaves: Int, min_leaf: Int, bootstrap: Bool,
+                   max_samples: Float64) -> Int:
+    """The most nodes one tree can hold: every leaf holds at least min_samples_leaf of the tree's rows (n, or the
+    bootstrap's ceil(max_samples * n) draws), a tree of depth D at most 2^(D+1) - 1 nodes, and max_leaves leaves at
+    most 2 max_leaves - 1."""
+    var rows = n
+    if bootstrap:
+        rows = Int(max_samples * Float64(n))
+        if Float64(rows) < max_samples * Float64(n):
+            rows += 1
+    var leaves = max(1, rows // max(min_leaf, 1))
+    if max_leaves > 0:
+        leaves = min(leaves, max_leaves)
+    var nodes = 2 * leaves - 1
+    if max_depth < 30:
+        nodes = min(nodes, (1 << (max_depth + 1)) - 1)
+    return max(nodes, 1)
+
+
+def rsf_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Every operation's address, int and float counts, no null address, the shape words in range."""
+    var na = 0
+    var np = 0
+    var nf = 0
+    if op == RSF_OP_GRID:
+        na = 5
+        np = GW_LEN
+    elif op == RSF_OP_FIT:
+        na = 8
+        np = FW_LEN
+        nf = FF_LEN
+    elif op == RSF_OP_PREDICT:
+        na = 9
+        np = PW_LEN
+    else:
+        raise Error("survx rsf native ABI: unknown operation " + String(op))
+    if len(a) != na or len(p) != np or len(f) != nf:
+        raise Error("survx rsf native ABI: operation " + String(op) + " takes " + String(na) + " addresses, "
+                    + String(np) + " ints and " + String(nf) + " floats, got " + String(len(a)) + ", "
+                    + String(len(p)) + " and " + String(len(f)))
+    for i in range(na):  # small-loop(at most nine addresses)
+        if a[i] == 0:
+            raise Error("survx rsf native ABI: null address " + String(i))
+    for i in range(np):  # small-loop(at most fourteen plan words)
+        if p[i] < 0 or p[i] > 2147483647:
+            raise Error("survx rsf native ABI: plan word " + String(i) + " out of range: " + String(p[i]))
+    if p[0] < 1:
+        raise Error("survx rsf native ABI: the row count must be at least 1")
