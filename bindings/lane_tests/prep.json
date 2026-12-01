@@ -1,0 +1,249 @@
+{
+ "_doc": [
+  "DECLARED (lane post090-vsplit-E, 2026-12-01; batch E). The lanes of tools/identity_lanes/prep.py. `prep`: the",
+  "scalers, stateless, classify and rank lanes. decomp+linear+metrics+prep+trees: every lane whose names resolve to",
+  "_prep_encode (encoders, imputers, kbins, spline, select/RFE, label encoders): `_families.DEPENDS['_prep_encode']`",
+  "imports model_selection (scorer table: the metrics binding) and linear_model (the rank_genes_groups logreg",
+  "template; linear_model connects x_linear, estimators, x_trees and the x_decomp TSQR image). Narrow to prep (plus",
+  "linear for the IterativeImputer lanes, whose default member is BayesianRidge) when that dependency is split",
+  "(RESULT, request R1). x-prep-scrublet: the PCA (`_mojolearn_decomp`). resample-*: mojolearn.resample (series,",
+  "through the linalg door)."
+ ],
+ "resample-bca": [
+  "linalg",
+  "series"
+ ],
+ "resample-perm-samples": [
+  "linalg",
+  "series"
+ ],
+ "resample-unpaired": [
+  "linalg",
+  "series"
+ ],
+ "resample-utils": [
+  "linalg",
+  "series"
+ ],
+ "x-prep-arcsinh-transformer": "prep",
+ "x-prep-bernoulli-nb": "prep",
+ "x-prep-binarizer": "prep",
+ "x-prep-categorical-nb": "prep",
+ "x-prep-clipped-standard-scaler": "prep",
+ "x-prep-complement-nb": "prep",
+ "x-prep-da-solvers": "prep",
+ "x-prep-encoder-categories": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-encoder-options": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-gaussian-nb": "prep",
+ "x-prep-highly-variable-genes": "prep",
+ "x-prep-infrequent": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-inverse-transforms": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-iterative-imputer": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-iterative-options": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-kbins": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-kbins-methods": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-kbins-weights": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-label-binarizer": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-label-binarizer-multilabel": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-label-encoder": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-lda": "prep",
+ "x-prep-log1p-transformer": "prep",
+ "x-prep-maxabs-scaler": "prep",
+ "x-prep-mi-discrete": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-multilabel-binarizer": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-multinomial-nb": "prep",
+ "x-prep-mutual-info": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-nb-partial": "prep",
+ "x-prep-nb-weights": "prep",
+ "x-prep-normalizer": "prep",
+ "x-prep-onehot-encoder": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-ordinal-encoder": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-polynomial-features": "prep",
+ "x-prep-power-transformer": "prep",
+ "x-prep-priors": "prep",
+ "x-prep-qda": "prep",
+ "x-prep-quantile-transformer": "prep",
+ "x-prep-regress-out": "prep",
+ "x-prep-rfe": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-rfe-no-round": [
+  "cluster",
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-robust-scaler": "prep",
+ "x-prep-robust-scaler-unit-variance": "prep",
+ "x-prep-scaler-options": "prep",
+ "x-prep-score-edges": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-scrublet": [
+  "decomp",
+  "prep"
+ ],
+ "x-prep-select-kbest": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-simple-imputer": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-simple-imputer-indicator": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-spline-options": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-spline-transformer": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-target-encoder": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-total-count-normalizer": "prep",
+ "x-prep-user-objects": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "x-prep-variance-threshold": "prep"
+}
