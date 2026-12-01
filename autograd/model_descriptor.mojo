@@ -8,6 +8,7 @@ from core.cast_in import CastIn, label_kind_of
 from core.native_descriptor_call import native_descriptor_words
 from autograd.model_execution import (
     model_fit_native, model_fit_source_native, model_predict_native, model_class_count,
+    model_step_native,  # lane p090n-step
 )
 from sequence.exec_trait import Exec
 from sequence.ops import FP
@@ -29,6 +30,12 @@ comptime MODEL_PREDICT_LABELS = 3
 #     mark] and the addresses [..., the buffer]. Before FIT_SOURCE_MARK's words when both are present.
 comptime FIT_SOURCE_MARK = 0x46535243
 comptime FIT_STATE3_MARK = 0x46535433
+# lane p090n-step (2026-12-01): Sequential's training step (train_step, loss_and_grads, apply_gradients;
+# autograd/model.mojo model_step_state). The options end [..., part, FIT_STEP_MARK] and the addresses [..., loss out
+# (one float32), gradient (n_params float32: out for loss_and_grads, in for apply_gradients)], BEFORE
+# FIT_STATE3_MARK's word and buffer when both are present; read last, so every fit of before reads its marks as it
+# did (one compare more a fit request).
+comptime FIT_STEP_MARK = 0x46535450
 # lane fp16-infer-2 (2026-11-29): a float16 predict (MODEL_PREDICT / MODEL_PREDICT_LABELS, a sliding window too)
 # names the model's device-resident float16 weight block: its options end [..., owner, token, count, mark]
 # (sequence/perf3_seq_resident_words.mojo's three words: the model's identity, the block's token, the parameter
@@ -91,6 +98,10 @@ struct NativeModelRequest(Movable):
     # lane fp16-storage-1: the named block is the float16 one (MODEL_RESIDENT_MARK) or the float32 one
     # (MODEL_RESIDENT_F32_MARK); only a predict of the same precision may read it (model_execution _resident_admit)
     var resident_half: Bool
+    # lane p090n-step: FIT_STEP_MARK's part (-1: a fit) and its loss and gradient addresses
+    var step_part: Int
+    var step_loss: Int
+    var step_grads: Int
 
     def __init__(out self, op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises:
         if op < MODEL_FIT or op > MODEL_PREDICT_LABELS:
@@ -115,6 +126,9 @@ struct NativeModelRequest(Movable):
         self.resident_count = 0
         self.resident = False
         self.resident_half = False
+        self.step_part = -1
+        self.step_loss = 0
+        self.step_grads = 0
         var marks = 0  # option words taken off the end (marks and the source words)
         # lane fp16-infer-2: a predict's resident-block words; lane fp16-storage-1: either kind's mark (at most two
         # compares a predict call, once a call; the float32 mark, which every Sequential predict now carries, first)
@@ -150,6 +164,16 @@ struct NativeModelRequest(Movable):
             nopt -= 1
             marks += 1
             self.state3 = self.addresses.pop()
+        # lane p090n-step: a training step's part and its two addresses, the last mark read
+        if (op == MODEL_FIT and nopt > 1 and len(self.addresses) > 2
+                and words[7 + nprog + nopt - 1] == FIT_STEP_MARK):
+            self.step_part = words[7 + nprog + nopt - 2]
+            nopt -= 2
+            marks += 2
+            self.step_grads = self.addresses.pop()
+            self.step_loss = self.addresses.pop()
+            if self.step_part < 0:
+                raise Error("native model: damaged training step words")
         self.program = List[Int]()
         self.options = List[Int]()
         self.sources = List[CastIn]()
@@ -207,6 +231,11 @@ def model_request_execute[E: Exec](mut ex: E, op: Int, request: NativeModelReque
                                            request.floats, request.source_words,
                                            request.source_out, request.loop_words, request.state3,
                                            Optional[List[CastIn]](request.sources.copy()))
+        if request.step_part >= 0:
+            # lane p090n-step: Sequential's training step (one compare more an array fit request)
+            return model_step_native(ex, request.addresses, request.sources, request.program, request.options,
+                                     request.floats, request.state3, request.step_part, request.step_loss,
+                                     request.step_grads)
         return model_fit_native(ex, request.addresses, request.sources, request.program,
                                 request.options, request.floats, loop_words=request.loop_words,
                                 state3=request.state3)
