@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/gee_words.mojo b/mixedmodels/gee_words.mojo
+--- a/mixedmodels/gee_words.mojo
++++ b/mixedmodels/gee_words.mojo
+@@ -86,7 +86,7 @@
+         var e = eta
+         if dgt(e, MMW_POISSON_ETA_CAP):
+             e = MMW_POISSON_ETA_CAP
+-        return dexp(e)
++        return dexp(dmul(UInt64(0x3FEFF7CED916872B), e))  # SABOTAGE (coverage-mixed-gee-poisson-mean-w)
+     return eta
+ 
+ 

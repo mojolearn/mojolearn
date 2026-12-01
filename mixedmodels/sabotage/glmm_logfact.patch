@@ -1,0 +1,10 @@
+diff --git a/mixedmodels/glmm_words.mojo b/mixedmodels/glmm_words.mojo
+--- a/mixedmodels/glmm_words.mojo
++++ b/mixedmodels/glmm_words.mojo
+@@ -328,5 +328,5 @@
+     """Leaf `leaf`'s word: sum of log y! over its MMW_ROW_CHUNK rows, ascending (mm_row_sum's leaves)."""
+     var s = D64_ZERO
+     for k in range(leaf * MMW_ROW_CHUNK, min((leaf + 1) * MMW_ROW_CHUNK, n)):  # the leaf's rows, ascending
+-        s = dadd(s, glmm_log_factorial_w(y[k]))
++        s = dadd(s, dmul(UInt64(0x3FEFF7CED916872B), glmm_log_factorial_w(y[k])))  # SABOTAGE (coverage-mixed-glmm-logfact)
+     parts[leaf] = s

@@ -1,13 +1,12 @@
-diff --git a/mixedmodels/gee.mojo b/mixedmodels/gee.mojo
-index 4e08d21f36..1a3f46e734 100644
---- a/mixedmodels/gee.mojo
-+++ b/mixedmodels/gee.mojo
-@@ -137,7 +137,7 @@ def gee_group_body(family: Int, cov: Int, alpha: Float64, y: F64P, x: F64P, off:
+diff --git a/mixedmodels/gee_words.mojo b/mixedmodels/gee_words.mojo
+--- a/mixedmodels/gee_words.mojo
++++ b/mixedmodels/gee_words.mojo
+@@ -186,7 +186,7 @@
          prev_r = r
-     if cov == MM_COV_EXCHANGEABLE:
-         var c1 = 1.0 / (1.0 - alpha)
--        var c = alpha / (1.0 - alpha + mul(Float64(m), alpha))
-+        var c = alpha / (1.0 - alpha + mul(Float64(m - 1), alpha))  # SABOTAGE mixed-gee (lane nf-mixed): the exchangeable inverse's group size m read as m - 1
+     if cov == MMW_COV_EXCHANGEABLE:
+         var c1 = ddiv(D64_ONE, dsub(D64_ONE, alpha))
+-        var c = ddiv(alpha, dadd(dsub(D64_ONE, alpha), dmul(dfrom_int(m), alpha)))
++        var c = ddiv(alpha, dadd(dsub(D64_ONE, alpha), dmul(dfrom_int(m - 1), alpha)))  # SABOTAGE mixed-gee (lane nf-mixed, re-cut onto the word body by lane cov-nf-b): the exchangeable inverse's group size read as m - 1
          for k in range(p):  # small-loop
              for l in range(k, p):  # small-loop
-                 var t = ws[b_at + k * p + l] - mul(c, mul(ws[sx_at + k], ws[sx_at + l]))
+                 var t = dsub(ws[b_at + k * p + l], dmul(c, dmul(ws[sx_at + k], ws[sx_at + l])))

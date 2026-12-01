@@ -1,12 +1,12 @@
-diff --git a/mixedmodels/glmm.mojo b/mixedmodels/glmm.mojo
---- a/mixedmodels/glmm.mojo
-+++ b/mixedmodels/glmm.mojo
-@@ -446,7 +446,7 @@
-                          imm family}:
-         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-             var g = Int(codes[i])
--            var eta = mm_dot(x, i * p, bp, 0, p) + mm_dot(z, i * q, up, g * q, q)
-+            var eta = mm_dot(x, i * p, bp, 0, p) + mul(0.999, mm_dot(z, i * q, up, g * q, q))  # SABOTAGE (coverage-mixed-glmm-means)
-             dp[i] = mm_mean_body(family, eta)
- 
-     host_parallelize(task, units)
+diff --git a/mixedmodels/glmm_words.mojo b/mixedmodels/glmm_words.mojo
+--- a/mixedmodels/glmm_words.mojo
++++ b/mixedmodels/glmm_words.mojo
+@@ -295,7 +295,7 @@
+                     mu: WP, resid: WP):
+     """Row i's fitted mean g^-1(x_i . beta + z_i . b_(group)) and residual (input order; glmm_means, mm_resid)."""
+     var g = Int(codes[i])
+-    var eta = dadd(mmw_dot(x, i * p, point, 0, p), mmw_dot(z, i * q, blups, g * q, q))
++    var eta = dadd(mmw_dot(x, i * p, point, 0, p), dmul(UInt64(0x3FEFF7CED916872B), mmw_dot(z, i * q, blups, g * q, q)))  # SABOTAGE (coverage-mixed-glmm-means)
+     var m = mmw_mean(family, eta)
+     mu[i] = m
+     resid[i] = dsub(y[i], m)

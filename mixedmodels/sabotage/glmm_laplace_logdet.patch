@@ -1,13 +1,12 @@
-diff --git a/mixedmodels/glmm.mojo b/mixedmodels/glmm.mojo
-index e33b8c6074..33a765b1de 100644
---- a/mixedmodels/glmm.mojo
-+++ b/mixedmodels/glmm.mojo
-@@ -141,7 +141,7 @@ def glmm_group_body(family: Int, y: F64P, x: F64P, z: F64P, p: Int, q: Int, r0:
+diff --git a/mixedmodels/glmm_words.mojo b/mixedmodels/glmm_words.mojo
+--- a/mixedmodels/glmm_words.mojo
++++ b/mixedmodels/glmm_words.mojo
+@@ -151,7 +151,7 @@
          modes[mat + a] = ws[u_at + a]
-     if not mm_chol(ws, h_at, q):
-         return mm_inf()
--    var term = mul(2.0, hcur) + mm_chol_logdet(ws, h_at, q)
-+    var term = mul(2.0, hcur)  # SABOTAGE mixed-glmm (lane nf-mixed): the Laplace term drops log|H| (the mode's value alone)
-     if not (term < mm_inf()):
-         return mm_inf()
+     if not mmw_chol(ws, h_at, q):
+         return D64_INF
+-    var term = dadd(dmul(D64_TWO, hcur), mmw_chol_logdet(ws, h_at, q))
++    var term = dmul(D64_TWO, hcur)  # SABOTAGE mixed-glmm (lane nf-mixed, re-cut onto the word body by lane cov-nf-b): the Laplace term drops log|H|
+     if not dlt(term, D64_INF):
+         return D64_INF
      return term

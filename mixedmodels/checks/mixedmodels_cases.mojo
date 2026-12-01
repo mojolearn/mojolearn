@@ -27,13 +27,18 @@ MixedGLM
 from std.math import exp, log, sqrt
 from checks.native_tests.testsuite_cases import require
 from mixedmodels.common import (
-    F64P, I32P, MmLayout, mm_layout, mm_ptr, mm_mean_body, MM_FAMILY_GAUSSIAN, MM_FAMILY_BINOMIAL, MM_FAMILY_POISSON,
+    F64P, I32P, MmLayout, mm_layout, mm_ptr, MM_FAMILY_GAUSSIAN, MM_FAMILY_BINOMIAL, MM_FAMILY_POISSON,
 )
 from mixedmodels.gee import (
-    gee_group_body, gee_fit, GeeFit, MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1,
+    gee_fit, GeeFit, MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1,
 )
+from mixedmodels.wptr import mm_wptr
+from mixedmodels.gee_words import gee_group_body_w
+from core.d64_words import dw
 from mixedmodels.lmm import LmmData, LmmEval, lmm_eval, lmm_fit, LmmFit
-from mixedmodels.glmm import glmm_group_body, glmm_fit, GlmmFit, GlmmData, glmm_eval
+from mixedmodels.glmm import glmm_fit, GlmmFit, GlmmData, glmm_eval
+from mixedmodels.glmm_words import glmm_group_body_w
+from core.d64_words import dv
 
 
 def _near(a: Float64, b: Float64, tol: Float64) -> Bool:
@@ -113,8 +118,8 @@ def check_gee_bodies() raises:
             var beta: List[Float64] = [0.2, 0.1]
             var ws = List[Float64](length=p * p + 4 * p, fill=0.0)
             var acc = List[Float64](length=2 * p * p + p, fill=0.0)
-            gee_group_body(MM_FAMILY_GAUSSIAN, cov, alpha, mm_ptr(y), mm_ptr(x), mm_ptr(off), p, 0, m, mm_ptr(beta),
-                           True, mm_ptr(ws), 0, mm_ptr(acc), 0)
+            gee_group_body_w(MM_FAMILY_GAUSSIAN, cov, dw(alpha), mm_wptr(y), mm_wptr(x), mm_wptr(off), p, 0, m,
+                             mm_wptr(beta), True, mm_wptr(ws), 0, mm_wptr(acc), 0)
             var rinv = _dense_inverse(_working_corr(cov, alpha, m), m)
             var r = List[Float64](length=m, fill=0.0)
             for j in range(m):
@@ -183,7 +188,7 @@ struct _Panel(Movable):
 def _fit(d: _Panel, family: Int, cov: Int, use_time: Bool) raises -> GeeFit:
     var layout = mm_layout(_i32(d.g), d.n, d.groups, mm_ptr(d.t), use_time)
     var beta0 = List[Float64](length=d.p, fill=0.0)
-    return gee_fit(mm_ptr(d.y), mm_ptr(d.x), mm_ptr(d.off), d.n, d.p, layout, family, cov, True, 60, 1e-10, beta0,
+    return gee_fit(mm_ptr(d.y), mm_ptr(d.x), mm_ptr(d.off), True, mm_ptr(d.off), False, d.n, d.p, layout, family, cov, True, 60, 1e-10, beta0,
                    d.p, 1.0)
 
 
@@ -523,8 +528,9 @@ def _glmm_one_group(family: Int, y: List[Float64], x: List[Float64], z: List[Flo
     var zl = List[Float64](length=m, fill=0.0)
     var ws = List[Float64](length=5, fill=0.0)
     var modes = List[Float64](length=1, fill=0.0)
-    return glmm_group_body(family, mm_ptr(y), mm_ptr(x), mm_ptr(z), 1, 1, 0, m, mm_ptr(beta), mm_ptr(lw), mm_ptr(xb),
-                           mm_ptr(zl), mm_ptr(ws), 0, mm_ptr(modes), 0)
+    # the point's first word is beta (p = 1); the word body reads beta from it
+    return dv(glmm_group_body_w(family, mm_wptr(y), mm_wptr(x), mm_wptr(z), 1, 1, 0, m, mm_wptr(beta), mm_wptr(lw),
+                                mm_wptr(xb), mm_wptr(zl), mm_wptr(ws), 0, mm_wptr(modes), 0))
 
 
 def check_glmm_laplace_term() raises:

@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/lmm_words.mojo b/mixedmodels/lmm_words.mojo
+--- a/mixedmodels/lmm_words.mojo
++++ b/mixedmodels/lmm_words.mojo
+@@ -235,7 +235,7 @@
+     unit vector, the lower triangle mirrored), cov_re = scale L L' (mm_llt). work: p p + p p + p words. False when
+     X'V^-1X is singular (nothing written but the scale)."""
+     var dof = dfrom_int(n - p) if reml else dfrom_int(n)
+-    var scale = ddiv(rss, dof)
++    var scale = dmul(UInt64(0x3FEFF7CED916872B), ddiv(rss, dof))  # SABOTAGE (coverage-mixed-lmm-cov-scale)
+     scale_out[0] = scale
+     var f_at = 0
+     var inv_at = p * p

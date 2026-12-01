@@ -1,13 +1,12 @@
-diff --git a/mixedmodels/lmm.mojo b/mixedmodels/lmm.mojo
-index 8ba51ab9d6..f9e41d9fbf 100644
---- a/mixedmodels/lmm.mojo
-+++ b/mixedmodels/lmm.mojo
-@@ -128,7 +128,7 @@ def lmm_group_body(st: F64P, sat: Int, p: Int, q: Int, lw: F64P, ws: F64P, wat:
+diff --git a/mixedmodels/lmm_words.mojo b/mixedmodels/lmm_words.mojo
+--- a/mixedmodels/lmm_words.mojo
++++ b/mixedmodels/lmm_words.mojo
+@@ -177,7 +177,7 @@
      for i in range(q):  # small-loop
-         s4 += mul(ws[v_at + i], ws[v_at + i])
-     acc[aat + p * p + p] += st[yy] - s4
--    acc[aat + p * p + p + 1] += mm_chol_logdet(ws, m_at, q)
-+    acc[aat + p * p + p + 1] += mul(0.5, mm_chol_logdet(ws, m_at, q))  # SABOTAGE mixed-lmm (lane nf-mixed): log|V_i| halved
+         s4 = dadd(s4, dmul(ws[v_at + i], ws[v_at + i]))
+     acc[aat + p * p + p] = dadd(acc[aat + p * p + p], dsub(st[yy], s4))
+-    acc[aat + p * p + p + 1] = dadd(acc[aat + p * p + p + 1], mmw_chol_logdet(ws, m_at, q))
++    acc[aat + p * p + p + 1] = dadd(acc[aat + p * p + p + 1], dmul(D64_HALF, mmw_chol_logdet(ws, m_at, q)))  # SABOTAGE mixed-lmm (lane nf-mixed, re-cut onto the word body by lane cov-nf-b): log|V_i| halved
  
  
- struct LmmData(Movable):
+ @always_inline
