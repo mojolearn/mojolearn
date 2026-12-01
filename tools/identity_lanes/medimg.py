@@ -115,10 +115,11 @@ def _(ml, X, yc, yr, Xh=None):
     and full, another background), region_sizes, get_largest_connected_component_mask (two regions, connectivity
     1), binary_fill_holes (2-D ring, 3-D noise), binary_erosion / dilation / opening / closing (a fixed count,
     until nothing changes, a custom structure, border value 1), each code path once on small hashed-stream
-    images. Parts: label, sizes, largest, holes, morph. Arms coverage-medimg-prop-jump-gpu (the device propagation
-    skips its pointer jump and keeps the neighbour minimum one larger: label, sizes, largest and holes move on the
-    device side) and coverage-medimg-erode-border-cpu (the host erosion reads outside the image as foreground:
-    morph moves on the host side)."""
+    images. Parts: label, sizes, largest, holes, morph. Arms coverage-medimg-relabel-gpu (every device region label
+    one higher: label and sizes move on the device side), coverage-medimg-fill-gpu (the device fill leaves every hole
+    open: holes moves on the device side), coverage-medimg-relabel-cpu (every host region label one higher: label
+    and sizes move on the host side) and coverage-medimg-erode-border-cpu (the host morphology reads outside the
+    image as foreground: morph moves on the host side)."""
     return _functions_resident(ml, "medimg", lambda put: _medimg_region_parts(ml), form="scalar")
 
 

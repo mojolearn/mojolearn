@@ -1,0 +1,13 @@
+diff --git a/medimg/host/region_host.mojo b/medimg/host/region_host.mojo
+index 556bc20eca..efd7b3655d 100644
+--- a/medimg/host/region_host.mojo
++++ b/medimg/host/region_host.mojo
+@@ -199,7 +199,7 @@ def medimg_label_host(a: List[Int], p: List[Int], f: List[Float64]) raises -> In
+         var o = _l(dst)
+         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
+             var m = l[t]
+-            o[t] = Int64(0) if m == MI_LAB_NONE else Int64(Int(s[Int(m)]) + 1)
++            o[t] = Int64(0) if m == MI_LAB_NONE else Int64(Int(s[Int(m)]) + 2)  # SABOTAGE medimg-relabel-cpu (lane nf-medimg): every host region label one higher, the CPU binding only
+ 
+     host_parallelize(relabel, tasks)
+     _ = len(la_l)
