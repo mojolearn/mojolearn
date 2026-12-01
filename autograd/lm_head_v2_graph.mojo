@@ -17,15 +17,22 @@ from sequence.exec_device import DeviceExec
 from sequence.ops import Args, FP
 from autograd.tape import Tape, Tensor
 from autograd.lm_head_v2_op import LM_HEAD_V2_TAG, lm_head_v2_check, lm_head_v2_forward_device
+from autograd.lm_head_ignore import (
+    lmi_check, lmi_scratch_floats, lm_head_ignore_forward_device, lm_head_ignore_forward_host,
+)
 
 
 def graph_lm_head_v2[E: Exec](
     mut tape: Tape, mut ex: E, hidden: Tensor, weight: Tensor, codes: Tensor, rows: Int, vocab: Int, width: Int,
+    ignore: Bool = False, ignore_index: Int = -100,
 ) raises -> Tensor:
     """The (1, 1) mean loss. hidden holds `rows` rows of `width` values (any rank), weight is (vocab, width),
     codes one class value per row (a code that names no vocabulary entry adds log(denominator)).
     Recorded (when the tape records): one custom node over [hidden, weight]; the row statistics are tape
-    storage until the reset."""
+    storage until the reset. `ignore` (lane p090n-bytelm2; decided once a call by the caller, False for every
+    caller whose codes hold no ignore_index): a row whose code is `ignore_index` trains nothing and the mean is
+    over the kept rows (autograd/lm_head_ignore.mojo); its scratch is one more tape reservation, and the node's
+    saved i3 = 1 tells the VJP."""
     lm_head_v2_check(rows, vocab, width)
     var hp = tape.value_of(ex, hidden)
     var wp = tape.value_of(ex, weight)
@@ -42,6 +49,16 @@ def graph_lm_head_v2[E: Exec](
         # the host arm (autograd/lm_head_v2_host.mojo) through the executor
         var hb: List[FP] = [hp, wp, cp, targets, maxima, denom, row_loss, loss]
         ex.lm_head_v2_host(False, hb, rows, vocab, width)
+    var kept = targets  # a placeholder: read only when `ignore` (saved.i3 = 1)
+    if ignore:
+        lmi_check(rows)
+        kept = tape.reserve(ex, lmi_scratch_floats(rows))
+        comptime if E.IS_DEVICE:
+            lm_head_ignore_forward_device(rebind[DeviceExec](ex), cp, denom, row_loss, loss, kept, rows,
+                                          Float32(ignore_index))
+        else:
+            # the host runs every launch before it returns: the head's words are final here
+            lm_head_ignore_forward_host(cp, denom, row_loss, loss, kept, rows, Float32(ignore_index))
     if not tape.is_recording():
         return tape.variable(ex, loss, 1, 1, False)
     var saved = Args()
@@ -51,6 +68,8 @@ def graph_lm_head_v2[E: Exec](
     saved.i0 = rows
     saved.i1 = vocab
     saved.i2 = width
+    saved.p3 = kept
+    saved.i3 = 1 if ignore else 0
     var rx = List[Tensor]()
     rx.append(hidden)
     rx.append(weight)
