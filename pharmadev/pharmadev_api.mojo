@@ -21,16 +21,20 @@ Operations (request words: addresses `aa`, integers `pp`, float64 words `ff`):
                    amounts (R PB_N f32), concentrations (R PB_CONC f32), stats (S PK_STAT_WORDS i32)];
              pp = [method, S, R, saturable, dense, max_steps, max_ss_iter];
              ff = [rtol, atol, max_step, first_step, ss_rtol, ss_atol] (the pkpd engine's options).
+    PD_BE    aa = [test (n_t M f64), reference (n_r M f64), sequence (n_t i32, or 0), table (PD_BE_WORDS M f64),
+                   refusals (2 M i32)]; pp = [design, n_t, n_r, M]; ff = [alpha, theta1, theta2] (lane
+             cov-nf-c-gpu-bayesbe, 2026-12-01: bioequivalence on both columns, pharmadev/be_bodies.mojo).
 """
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.native_descriptor_abi import NativeDescriptorCall
 
 comptime PD_ABI = "mojolearn.pharmadev.native.v1"
-comptime PD_COUNT = 4
+comptime PD_COUNT = 5
 comptime PD_MODE = 0
 comptime PD_NCA = 1
 comptime PD_DRC = 2
 comptime PD_PBPK = 3
+comptime PD_BE = 4
 
 
 @fieldwise_init
@@ -101,6 +105,22 @@ struct PdPbpkRequest(Copyable, Movable):
 
 
 @fieldwise_init
+struct PdBeRequest(Copyable, Movable):
+    var test: Int
+    var reference: Int
+    var sequence: Int
+    var table: Int
+    var err: Int
+    var design: Int
+    var n_t: Int
+    var n_r: Int
+    var metrics: Int
+    var alpha: Float64
+    var theta1: Float64
+    var theta2: Float64
+
+
+@fieldwise_init
 struct PdDriver(Copyable, Movable):
     var entry: NativeDescriptorCall
 
@@ -128,3 +148,9 @@ struct PdDriver(Copyable, Movable):
         var p: Array[Int, 7] = [r.method, r.subjects, r.rows, r.saturable, r.dense, r.max_steps, r.max_ss_iter]
         var f: Array[Float64, 6] = [r.rtol, r.atol, r.max_step, r.first_step, r.ss_rtol, r.ss_atol]
         return native_descriptor_call_fixed(self.entry, PD_PBPK, a, p, f)
+
+    def be(self, r: PdBeRequest) raises -> Int:
+        var a: Array[Int, 5] = [r.test, r.reference, r.sequence, r.table, r.err]
+        var p: Array[Int, 4] = [r.design, r.n_t, r.n_r, r.metrics]
+        var f: Array[Float64, 3] = [r.alpha, r.theta1, r.theta2]
+        return native_descriptor_call_fixed(self.entry, PD_BE, a, p, f)

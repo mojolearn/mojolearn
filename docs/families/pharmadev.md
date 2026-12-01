@@ -6,7 +6,7 @@ pharmacometrics). Public module: `mojolearn.pharmadev`.
 | Method | Public name | Reference (names, defaults) | Where it runs |
 |---|---|---|---|
 | Non-compartmental analysis | `nca` | PKNCA (`pk.nca`, `auc.method`, `min.hl.points`, `adj.r.squared.factor`, `allow.tmax.in.half.life`, `first.tmax`) | GPU, one thread per subject; CPU column the same body |
-| Average bioequivalence (TOST) | `bioequivalence` | PowerTOST (`theta1`, `theta2`, `alpha`, designs `2x2`, `paired`, `parallel`) | CPU only (host float64, small and final) |
+| Average bioequivalence (TOST) | `bioequivalence` | PowerTOST (`theta1`, `theta2`, `alpha`, designs `2x2`, `paired`, `parallel`) | GPU and CPU (float64 words, one thread per metric; one body `pd_be_metric`) |
 | Flow-limited whole-body PBPK | `pbpk_simulate` | PK-Sim / Simcyp-style 15-compartment flow-limited model; records and solver options of `mojolearn.pharmacometrics.simulate` (NONMEM) | GPU, one thread per subject, integrated by the pkpd engine (BDF, RK45, expm); CPU column the same body |
 | Dose-response / exposure-response fits | `drm` | drc (`drm`, `fct = LL.4 / LL.5`, `curveid`, `weights`, `start`, `maxIt`, `relTol`); DoseFinding (`emax`, `sigEmax`) | GPU, one thread per curve; CPU column the same body |
 
@@ -25,7 +25,7 @@ Non-compartmental analysis (`pharmadev/nca_bodies.mojo`):
 - Missing samples (NaN) skipped; negative or infinite concentrations and non-increasing times refused.
 
 Bioequivalence (`pharmadev/be_bodies.mojo`): every sum over subjects is a pairwise tree fold in float64; logarithms
-and exponentials through the portable float64 seams; t quantile and tails from `core/tails64.mojo`. The decision
+and exponentials through the portable float64 seams; t quantile and tails from `pharmadev/be_tails.mojo` (core/tails64.mojo over float64 words, on the host and in the kernel). The decision
 `bioequivalent` is the log-scale interval inside [log theta1, log theta2], both bounds inclusive.
 
 Dose-response (`pharmadev/drc_bodies.mojo`), Levenberg-Marquardt with MINPACK's scaled damping:

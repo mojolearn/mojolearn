@@ -94,8 +94,11 @@ def test_bioequivalence_returns_and_refusals():
         pharmadev.bioequivalence(test, ref, seq, design="paired")
     with pytest.raises(ValueError, match="alpha"):
         pharmadev.bioequivalence(test, ref, seq, alpha=0.6)
-    with pytest.raises(ValueError, match="device"):
-        pharmadev.bioequivalence(test, ref, seq, device="gpu")
+    # the host column and this installation's device return the same words (lane cov-nf-c-gpu-bayesbe, 2026-12-01)
+    host = pharmadev.bioequivalence(test, ref, seq, device="cpu")
+    here = pharmadev.bioequivalence(test, ref, seq)
+    for name in host:
+        assert np.asarray(host[name]).tobytes() == np.asarray(here[name]).tobytes(), name
     # parallel groups may differ in size
     p = pharmadev.bioequivalence(test, ref[:4], design="parallel")
     np.testing.assert_array_equal(np.asarray(p["df"]), [8.0, 8.0])

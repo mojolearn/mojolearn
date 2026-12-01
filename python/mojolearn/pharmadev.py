@@ -154,8 +154,8 @@ def bioequivalence(test, reference, sequence=None, *, design="2x2", alpha=0.05, 
         Lower bioequivalence limit of the ratio.
     theta2 : float, optional
         Upper limit; default ``1 / theta1``.
-    device : {None, 'cpu'}, default None
-        The analysis runs on the CPU; 'gpu' is refused.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the analysis runs. None uses this installation's device. Every device returns the same values.
 
     Returns
     -------

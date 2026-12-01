@@ -9,7 +9,7 @@ from pkpd.bodies import IPtr
 from pkpd.pkpd_dispatch import pk_word, pk_iptr
 from core.host_parallel import host_parallelize
 from pharmadev.codes import PD_AUC_LINEAR, PD_AUC_LINLOG, PD_NCA_INTS, PD_DRC_LL4, PD_DRC_SIGEMAX, PD_DRC_INTS
-from pharmadev.pharmadev_api import PD_MODE, PD_NCA, PD_DRC, PD_PBPK
+from pharmadev.pharmadev_api import PD_MODE, PD_NCA, PD_DRC, PD_PBPK, PD_BE
 from pkpd.codes import PK_METHOD_EXPM, PK_METHOD_BDF, PK_STAT_WORDS
 from pkpd.pkpd_dispatch import pk_real
 from pkpd.engine import PkOptions
@@ -57,6 +57,15 @@ def pd_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
         if method == PK_METHOD_EXPM and pk_word(pp, 3) != 0:
             raise Error("pharmadev ABI: the saturable term needs an ODE method")
         return
+    if operation == PD_BE:
+        if na != 5 or np != 4 or nf != 3:
+            raise Error("pharmadev ABI: invalid bioequivalence request")
+        var design = pk_word(pp, 0)
+        if design < 0 or design > 2 or pk_word(pp, 1) < 0 or pk_word(pp, 2) < 0 or pk_word(pp, 3) < 1:
+            raise Error("pharmadev ABI: invalid bioequivalence sizes")
+        if design == 0 and pk_word(aa, 2) == 0:
+            raise Error("pharmadev ABI: a 2x2 bioequivalence request needs its sequences")
+        return
     raise Error("pharmadev ABI: unknown operation")
 
 
@@ -92,6 +101,8 @@ def pd_first_failure(operation: Int, aa: Int, pp: Int) -> Int:
         return _first_nonzero(pk_iptr(pk_word(aa, 8) + 4 * 3), pk_word(pp, 1), PD_DRC_INTS)
     if operation == PD_PBPK:
         return _first_nonzero(pk_iptr(pk_word(aa, 9)), pk_word(pp, 1), PK_STAT_WORDS)
+    if operation == PD_BE:
+        return _first_nonzero(pk_iptr(pk_word(aa, 4)), pk_word(pp, 3), 2)
     return _first_nonzero(pk_iptr(pk_word(aa, 6)), pk_word(pp, 0), PD_NCA_INTS)
 
 
