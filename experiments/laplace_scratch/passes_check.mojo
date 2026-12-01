@@ -9,8 +9,8 @@ three Laplace cases (tools/identity_lanes/nlme.py nlme_laplace_, nlme_three_oral
     host, and counts the words that differ;
   - fits on the device (timed) and on the host and compares the OFV, the reported estimates and the etas bit for bit.
 
-The default build runs the passes through the ordinary instantiations (`NLME_OBJ_PLAIN`, as the routes do); with
--D MOJOLEARN_NLME_LAPLACE the jet B arm is a Laplace-only instantiation and is not what this driver builds.
+The passes run through the ordinary instantiations (`NLME_OBJ_PLAIN`, as the routes do). The jet Laplace this driver
+was first compared with is deleted (docs/TOMBSTONES.md, MOJOLEARN_NLME_JETS).
 
 One process; the host half runs across the host's cores (`host_parallelize` inside the backend)."""
 from std.memory import bitcast
@@ -19,7 +19,7 @@ from std.time import perf_counter_ns
 from checks.native_tests.nlme_cases import Population, simulate_into, f64s
 from nlme.layout import (
     MK, MK3, MKX, METHOD_LAPLACE, ERROR_PROPORTIONAL, ERROR_COMBINED, ERROR_COMBINED1, MODEL_ONE_CMT,
-    MODEL_THREE_CMT_ORAL, COV_POWER, COVMAT_R, NLME_OBJ_PLAIN, NLME_LAPLACE_BUILT,
+    MODEL_THREE_CMT_ORAL, COV_POWER, COVMAT_R, NLME_OBJ_PLAIN,
 )
 from nlme.settings import NlmeSettings, nlme_request
 from nlme.host_backend import NlmeHost
@@ -27,7 +27,7 @@ from nlme.device_backend import NlmeDevice
 from nlme.driver import _phi32
 from nlme.fit import nlme_fit_on
 
-comptime DEVICE = (not NLME_LAPLACE_BUILT) or is_defined["LAPLACE_DEVICE_OLD"]()
+comptime DEVICE = not is_defined["LAPLACE_NO_DEVICE"]()
 
 
 def _design(n_sub: Int, cmt: Float32) -> Population:
@@ -111,7 +111,6 @@ def run_case[K: Int](what: String, st: NlmeSettings, model: Int, cmt: Float32, s
 
 
 def main() raises:
-    print("jet B arm (MOJOLEARN_NLME_LAPLACE):", NLME_LAPLACE_BUILT)
     # the reproduction case: proportional error, no covariate effect, two outer iterations
     var r = NlmeSettings(MODEL_ONE_CMT, METHOD_LAPLACE, ERROR_PROPORTIONAL)
     r.theta = f64s(2.0, 20.0)

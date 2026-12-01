@@ -33,3 +33,14 @@ because code comments and coverage rows point at it.
   makes `nlme/pk.mojo` generic over its number (FO / FOCE / FOCEI then run the same numbers and their K-jet kernels
   go too).
 - The first run of the pass kernels on NVIDIA and AMD (device workspace form) is the L40S smoke's to confirm.
+
+## 2026-12-01 (lane nlme-passes-1): the jets are deleted, every method is directional passes
+
+Andrew, 2026-12-01: "if it is smaller or much smaller JUST REPLACE IT. do not time it." FO, FOCE, FOCEI, the
+diagnostics, the EBV variances, the simulation and SAEM moved to the same technique (`nlme/passes.mojo`,
+`nlme/passes_columns.mojo`, `nlme/saem.mojo`), and the jet forms are deleted with tombstones
+(`docs/TOMBSTONES.md`, MOJOLEARN_NLME_JETS): `nlme/jet.mojo`, the jet catalogue, the jet objective, the per-width
+kernels, the jet Laplace B arm with `-D MOJOLEARN_NLME_LAPLACE`, its four Laplace-only units and their bindings. The
+owed items above are closed by that change: ONE catalogue (`nlme/pk.mojo`, the former `nlme/pk_hd.mojo`), no B arm,
+no NVIDIA A/B gate. The Laplace passes' search is the passes' subject stage (one kernel holds the gradient algebra's
+dosing run for every method). Measured sizes and what remains owed: `~/mojolearn-evidence/briefs-20261130/nlme-passes-1-RESULT.md`.

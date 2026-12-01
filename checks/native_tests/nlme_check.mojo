@@ -37,10 +37,13 @@ from nlme.layout import (
     MODEL_THREE_CMT_ORAL, T3K3, h3ixk, hixk, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
     ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED, DG_STRIDE, DG_CWRES, RI_STRIDE, T3, h3ix, hix,
     COVMAT_SANDWICH, COVMAT_R, COVMAT_S, WS_STRIDE, model_is_oral, RF_STRIDE, RF_TIME, RF_AMT, RF_RATE, RF_II,
-    RI_EVID, RI_CMT, RI_SS, EVID_DOSE, EVID_OBS, COV_EXPONENTIAL, NLME_LAPLACE_BUILT,
+    RI_EVID, RI_CMT, RI_SS, EVID_DOSE, EVID_OBS, COV_EXPONENTIAL, model_params,
 )
-from nlme.jet import Jet, JetN
-from nlme.pk import pk_modes, SubjectDose, NLME_DOSE_N, NLME_ENGINE_WORDS, NlmeArenaLayout
+from nlme.hd import HD, HW, HPtr, hconst, hstore
+from nlme.pk import HdDose, HdLayout, NLME_DOSE_N, NLME_ENGINE_WORDS
+from nlme.passes import pas_spec, pas_eval, EV_INT, KS
+from nlme.passes_columns import pas_host_arena
+from nlme.arith import CSum
 from pkpd.codes import PK_METHOD_MODAL, PK_ROUTE_IV
 from pkpd.engine import pk_engine_words
 from nlme.records import NlmeRecordInput, nlme_records
@@ -48,8 +51,7 @@ from nlme.settings import NlmeSettings, nlme_request
 from nlme.driver import _phi32, nlme_sum_ofv, nlme_covariance, nlme_sym_eigenvalues, NlmeFitResult
 from nlme.small_linalg import Mat5, Vec8, mat5_zero, lu_solve5
 from nlme.spec import spec_read, subject_params, NF, NI
-from nlme.subject import inner_eval, inner_search
-from nlme.host_backend import NlmeHost, host_task_arena
+from nlme.host_backend import NlmeHost
 from nlme.host_column import NlmeHostColumn
 
 
@@ -57,10 +59,45 @@ def _close(a: Float64, b: Float64, rel: Float64) -> Bool:
     return abs(a - b) <= rel * max(abs(b), Float64(1e-30))
 
 
-def _one_dose[S: Bool, T: Int = 1, K: Int = MK](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], amt: Float32,
-                                                rate: Float32, ss: Int, ii: Float32, t: Float32) -> JetN[K, T]:
-    """lane pkpd-unify-1: the concentration jet t after one dose record (at time 0; SS / II as given), through the
-    estimator's dosing path: the records run through the one dosing-event engine with the catalogue's modal state."""
+struct DoseOut(Copyable, Movable):
+    """One concentration with its derivatives in the structural parameters: the value, dC/dP_k and (when asked) the
+    packed upper triangle of d2C/dP_k dP_l (`hixk[K]`)."""
+    var v: Float32
+    var d: Vec8
+    var h: List[Float32]
+
+    def __init__(out self):
+        self.v = Float32(0.0)
+        self.d = Vec8(0.0)
+        self.h = List[Float32](length=64, fill=Float32(0.0))
+
+
+def _seed_units[A: Int](sd: HPtr, pv: SIMD[DType.float32, 8], n: Int, sk: Int, tk0: Int, tk1: Int, tk2: Int):
+    """The seed words of a pass with unit directions on the parameters themselves: A = 1 lane 1 + k is d/dP_k;
+    A = 4 s is P_sk and t_i is P_tk_i."""
+    for k in range(n):
+        var x = hconst[A](pv[k])
+        comptime if A == 1:
+            if k < 7:
+                x.w[1 + k] = Float32(1.0)
+        comptime if A == 4:
+            if k == sk:
+                x.w[1] = Float32(1.0)
+            if k == tk0:
+                x.w[2] = Float32(1.0)
+            if k == tk1:
+                x.w[4] = Float32(1.0)
+            if k == tk2:
+                x.w[6] = Float32(1.0)
+        hstore(x, sd + k * HW)
+
+
+def _one_dose[S: Bool, K: Int = MK](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], amt: Float32,
+                                    rate: Float32, ss: Int, ii: Float32, t: Float32) -> DoseOut:
+    """lane pkpd-unify-1: the concentration t after one dose record (at time 0; SS / II as given), through the
+    estimator's dosing path: the records run through the one dosing-event engine with the catalogue's modal state.
+    Lane nlme-passes-1: the catalogue's numbers (nlme/pk.mojo): the gradient algebra for the value and dC/dP, and
+    (S) passes of one s and three t for the second derivatives."""
     var rf = List[Float32](length=2 * RF_STRIDE, fill=Float32(0.0))
     var ri = List[Int32](length=2 * RI_STRIDE, fill=Int32(0))
     rf[RF_AMT] = amt
@@ -73,17 +110,34 @@ def _one_dose[S: Bool, T: Int = 1, K: Int = MK](model: Int, depot: Bool, pv: SIM
     ri[RI_STRIDE + RI_EVID] = Int32(EVID_OBS)
     var rfp = NF(unsafe_from_address=Int(rf.unsafe_ptr()))
     var rip = NI(unsafe_from_address=Int(ri.unsafe_ptr()))
-    # lane nlme-gpu-frame-1: the run's state in a host workspace of the subject bodies' layout
-    var aw = List[Float32](length=NlmeArenaLayout[K].WORDS, fill=Float32(0.0))
-    var ar = host_task_arena[K](NF(unsafe_from_address=Int(aw.unsafe_ptr())))
-    var dose = SubjectDose[K, T, S](model, pv, ar, 0, rfp, rip, 0, 2, False)
-    var f = dose.jet()
+    var aw = List[Float32](length=HdLayout.WORDS, fill=Float32(0.0))
+    var ar = pas_host_arena(NF(unsafe_from_address=Int(aw.unsafe_ptr())))
+    var n = model_params(model)
+    var res = DoseOut()
+    _seed_units[1](ar.jw() + HdLayout.SEED, pv, n, -1, -1, -1, -1)
+    var dose = HdDose[1](model, ar, rfp, rip, 0, 2, -1, -1)
+    var f = hconst[1](Float32(0.0))
     dose.record(rfp, rip, 0, False, f)
     dose.record(rfp, rip, 1, True, f)
+    res.v = f.w[0]
+    for k in range(min(n, 7)):
+        res.d[k] = f.w[1 + k]
+    comptime if S:
+        for ks in range(n):
+            for grp in range((n - ks + 2) // 3):
+                var t0 = ks + 3 * grp
+                _seed_units[4](ar.jw() + HdLayout.SEED, pv, n, ks, t0, t0 + 1, t0 + 2)
+                var d4 = HdDose[4](model, ar, rfp, rip, 0, 2, -1, -1)
+                var f4 = hconst[4](Float32(0.0))
+                d4.record(rfp, rip, 0, False, f4)
+                d4.record(rfp, rip, 1, True, f4)
+                for i in range(3):
+                    if t0 + i < n:
+                        res.h[hixk[K](ks, t0 + i)] = f4.w[3 + 2 * i]
     _ = rf^
     _ = ri^
     _ = aw^
-    return f
+    return res^
 
 
 def test_engine_workspace_words() raises:
@@ -189,18 +243,19 @@ def test_records_sorted_grouped_reset() raises:
     pv[1] = 20.0
     var rfp = NF(unsafe_from_address=Int(rec.rf.unsafe_ptr()))
     var rip = NI(unsafe_from_address=Int(rec.ri.unsafe_ptr()))
-    var aw = List[Float32](length=NlmeArenaLayout[MK].WORDS, fill=Float32(0.0))
-    var ar = host_task_arena[MK](NF(unsafe_from_address=Int(aw.unsafe_ptr())))
-    var dose = SubjectDose[MK, 1, False](MODEL_ONE_CMT, pv, ar, 0, rfp, rip, 0, 3, False)
-    var at_reset = dose.jet()
-    var after = dose.jet()
+    var aw = List[Float32](length=HdLayout.WORDS, fill=Float32(0.0))
+    var ar = pas_host_arena(NF(unsafe_from_address=Int(aw.unsafe_ptr())))
+    _seed_units[0](ar.jw() + HdLayout.SEED, pv, 2, -1, -1, -1, -1)
+    var dose = HdDose[0](MODEL_ONE_CMT, ar, rfp, rip, 0, 3, -1, -1)
+    var at_reset = hconst[0](Float32(0.0))
+    var after = hconst[0](Float32(0.0))
     dose.record(rfp, rip, 0, False, at_reset)
     dose.record(rfp, rip, 1, True, at_reset)
     dose.record(rfp, rip, 2, True, after)
     _ = rec^  # rfp and rip are addresses of its buffers
     _ = aw^   # ar's words
-    require(at_reset.v > Float32(0.0), "the dose is in the state up to the reset row")
-    require(after.v == Float32(0.0), "the reset clears the earlier dose")
+    require(at_reset.w[0] > Float32(0.0), "the dose is in the state up to the reset row")
+    require(after.w[0] == Float32(0.0), "the reset clears the earlier dose")
     var rate: List[Float32] = [0.0, -1.0, 0.0, 0.0, 0.0]
     var bad = NlmeRecordInput(5, 0, MODEL_ONE_CMT, True, Int(ids.unsafe_ptr()), Int(tm.unsafe_ptr()),
                               Int(dvv.unsafe_ptr()), Int(amt.unsafe_ptr()), Int(ev.unsafe_ptr()), 0,
@@ -336,45 +391,11 @@ def _hess_entry(model: Int, pv: SIMD[DType.float32, 8], depot: Bool, k: Int) -> 
                                    Float32(3.0)).h[k])
 
 
-def test_third_order_jet() raises:
-    comptime if NLME_LAPLACE_BUILT:
-        var pv = SIMD[DType.float32, 8](0.0)
-        pv[0] = 2.0
-        pv[1] = 20.0
-        var f = _one_dose[True, T3](MODEL_ONE_CMT, False, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
-                                    Float32(3.0))
-        var a = Float64(3.0) / 20.0
-        var c = Float64(100.0) / 20.0 * exp(-2.0 * a)
-        require(_close(Float64(f.t[h3ix(0, 0, 0)]), -a * a * a * c, 1e-3), "d3C/dCL3 " + String(f.t[h3ix(0, 0, 0)]))
-        # the third-order pass carries the same value, gradient and Hessian as the second-order one
-        var f2 = _one_dose[True](MODEL_ONE_CMT, False, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0), Float32(3.0))
-        require(f2.v == f.v and f2.d[1] == f.d[1] and f2.h[hix(0, 1)] == f.h[hix(0, 1)], "orders 2 and 3 agree")
-        # d3C/dCL2 dV against differences of the exact Hessian in V
-        var up = pv
-        var dn = pv
-        up[1] = pv[1] + Float32(0.05)
-        dn[1] = pv[1] - Float32(0.05)
-        var fd = (_hess_entry(MODEL_ONE_CMT, up, False, hix(0, 0)) - _hess_entry(MODEL_ONE_CMT, dn, False, hix(0, 0))) / 0.1
-        require(_close(Float64(f.t[h3ix(0, 0, 1)]), fd, 2e-2), "d3C/dCL2dV " + String(f.t[h3ix(0, 0, 1)]) + " vs " + String(fd))
-        # two compartments, oral (sqrt and reciprocal chains): d3C/dKA dCL dV1 against differences in V1
-        var po = SIMD[DType.float32, 8](0.0)
-        po[0] = 1.5
-        po[1] = 2.0
-        po[2] = 10.0
-        po[3] = 3.0
-        po[4] = 30.0
-        var fo = _one_dose[True, T3](MODEL_TWO_CMT_ORAL, True, po, Float32(100.0), Float32(0.0), 0, Float32(0.0),
-                                     Float32(3.0))
-        var pu = po
-        var pd = po
-        pu[2] = po[2] + Float32(0.05)
-        pd[2] = po[2] - Float32(0.05)
-        var fdo = (_hess_entry(MODEL_TWO_CMT_ORAL, pu, True, hix(0, 1))
-                   - _hess_entry(MODEL_TWO_CMT_ORAL, pd, True, hix(0, 1))) / 0.1
-        require(abs(Float64(fo.t[h3ix(0, 1, 2)]) - fdo) <= 3e-2 * max(abs(fdo), Float64(1e-3)),
-                "two compartments oral d3C/dKAdCLdV1 " + String(fo.t[h3ix(0, 1, 2)]) + " vs " + String(fdo))
-    else:
-        print("skipped: test_third_order_jet: Laplace is deferred")
+# TOMBSTONE: MOJOLEARN_NLME_JETS (replaced on size by Andrew's direction, 2026-12-01) deleted 2026-12-01 by lane
+# nlme-passes-1: `test_third_order_jet` and the third-order half of the three-compartment Hessian test (the
+# third-order jets they tested are deleted; the Laplace passes' exact third directional derivatives are checked by the
+# Laplace gradient tests below); code recoverable at a2ac2eb1da.
+# Restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NLME_JETS.patch
 
 
 def test_gradients_laplace_proportional() raises:
@@ -417,15 +438,15 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
     var foi = _host_ofv(_one_eta(METHOD_FOCEI), pop)
     var rec = pop.records(MODEL_ONE_CMT, True)
     var phi = _phi32(req.phi)
-    var s = spec_read(NI(unsafe_from_address=Int(req.spec.unsafe_ptr())), NF(unsafe_from_address=Int(req.fs.unsafe_ptr())))
+    var s = pas_spec(NI(unsafe_from_address=Int(req.spec.unsafe_ptr())), NF(unsafe_from_address=Int(req.fs.unsafe_ptr())))
     var php = NF(unsafe_from_address=Int(phi.unsafe_ptr()))
     var rf = NF(unsafe_from_address=Int(rec.rf.unsafe_ptr()))
     var ri = NI(unsafe_from_address=Int(rec.ri.unsafe_ptr()))
     var cov = NF(unsafe_from_address=Int(rec.sub_cov.unsafe_ptr()))
     var scratch = List[Float32](length=rec.n_rec * WS_STRIDE, fill=Float32(0.0))
     var scr = NF(unsafe_from_address=Int(scratch.unsafe_ptr()))
-    var aw = List[Float32](length=NlmeArenaLayout[MK].WORDS, fill=Float32(0.0))
-    var ar = host_task_arena[MK](NF(unsafe_from_address=Int(aw.unsafe_ptr())))
+    var aw = List[Float32](length=HdLayout.WORDS, fill=Float32(0.0))
+    var ar = pas_host_arena(NF(unsafe_from_address=Int(aw.unsafe_ptr())))
     var exact = Float64(0.0)
     # lane fixtures-light-2, 2026-11-29: 601 grid points (was 6001), step 0.01 over eta_hat +- 3: the trapezoid
     # rule on this smooth integrand, decayed to nothing at both ends, is spectrally accurate (error about
@@ -436,16 +457,31 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
         var r0 = Int(rec.sub_off[i])
         var r1 = Int(rec.sub_off[i + 1])
         var par = subject_params(s, php, cov + i * rec.ncov)
-        var eh = inner_search(s, par, Vec8(0.0), rf, ri, r0, r1, scr, True, ar)
-        var lo = Float64(eh[0]) - 3.0
+        # lane nlme-passes-1: the grid's centre is the minimiser of l over a coarse scan of eta in [-2, 2] (step 0.05;
+        # the fine grid then spans the centre +- 3 as before)
+        var centre = Float64(0.0)
+        var best = Float64(1e300)
+        for c in range(81):
+            var ec = Vec8(0.0)
+            ec[0] = Float32(-2.0 + 0.05 * Float64(c))
+            var cc = CSum(Float32(0.0), Float32(0.0))
+            var lcv = Float64(pas_eval(s, par, ec, EV_INT, 0, Vec8(0.0), False, rf, ri, r0, r1, scr, scr, ar, cc).l)
+            if (lcv - lcv) == 0.0 and lcv < best:
+                best = lcv
+                centre = Float64(ec[0])
+        require(best < Float64(1e299), "l(eta) is finite somewhere on the coarse scan")
+        var lo = centre - 3.0
         var step = 6.0 / Float64(N - 1)
         var ls = List[Float64](capacity=N)
         var lmin = Float64(1e300)
         for g in range(N):
             var e = Vec8(0.0)
             e[0] = Float32(lo + step * Float64(g))
-            var l = Float64(inner_eval(s, par, e, rf, ri, r0, r1, scr, True, ar).l)
-            require((l - l) == 0.0, "l(eta) is finite on the grid")
+            var lc = CSum(Float32(0.0), Float32(0.0))
+            var l = Float64(pas_eval(s, par, e, EV_INT, 0, Vec8(0.0), False, rf, ri, r0, r1, scr, scr, ar, lc).l)
+            # a grid point where float32 l overflows (far in the tail) has no density: weight zero
+            if not ((l - l) == 0.0):
+                l = Float64(1e300)
             ls.append(l)
             lmin = min(lmin, l)
         var acc = Float64(0.0)
@@ -622,7 +658,7 @@ def test_three_compartment_values_and_gradients_against_rk4() raises:
         var model = MODEL_THREE_CMT_ORAL if oral else MODEL_THREE_CMT
         var pv = _three_pv(oral)
         var t = Float64(3.0)
-        var f = _one_dose[True, 1, MK3](model, oral, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0), Float32(3.0))
+        var f = _one_dose[True, MK3](model, oral, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0), Float32(3.0))
         var rk4 = _three_ref(_three_ref_params(pv, oral), oral, t)
         require(_close(Float64(f.v), rk4, 1e-4), "three compartments (oral " + String(oral) + ") C(3) " + String(f.v)
                 + " vs RK4 " + String(rk4))
@@ -644,35 +680,24 @@ def test_three_compartment_values_and_gradients_against_rk4() raises:
             require(f.d[6] == Float32(0.0), "the unused lane stays zero")
 
 
-def test_three_compartment_hessian_and_third_order() raises:
-    # second derivatives against differences of the exact first derivatives; third against the exact Hessian
+def test_three_compartment_hessian() raises:
+    # second derivatives against differences of the exact first derivatives
     var pv = _three_pv(True)
-    # the third order is Laplace's only (deferred: nlme/layout.mojo NLME_LAPLACE_BUILT); without it, the Hessian
-    comptime ORDER = T3K3 if NLME_LAPLACE_BUILT else 1
-    var f = _one_dose[True, ORDER, MK3](MODEL_THREE_CMT_ORAL, True, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
-                                       Float32(3.0))
-    var f2 = _one_dose[True, 1, MK3](MODEL_THREE_CMT_ORAL, True, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
-                                     Float32(3.0))
-    require(f2.v == f.v and f2.d[2] == f.d[2] and f2.h[hixk[MK3](1, 2)] == f.h[hixk[MK3](1, 2)],
-            "orders 2 and 3 agree at width 7")
+    var f = _one_dose[True, MK3](MODEL_THREE_CMT_ORAL, True, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                                 Float32(3.0))
     var up = pv
     var dn = pv
     up[2] = pv[2] + Float32(0.02)   # V1
     dn[2] = pv[2] - Float32(0.02)
-    var fu = _one_dose[True, 1, MK3](MODEL_THREE_CMT_ORAL, True, up, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+    var fu = _one_dose[True, MK3](MODEL_THREE_CMT_ORAL, True, up, Float32(100.0), Float32(0.0), 0, Float32(0.0),
                                      Float32(3.0))
-    var fdn = _one_dose[True, 1, MK3](MODEL_THREE_CMT_ORAL, True, dn, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+    var fdn = _one_dose[True, MK3](MODEL_THREE_CMT_ORAL, True, dn, Float32(100.0), Float32(0.0), 0, Float32(0.0),
                                       Float32(3.0))
     # d2C / dCL dV1 (lanes 1, 2) and d2C / dQ3 dV1 (lanes 5, 2)
     for j in [1, 5]:
         var fd = (Float64(fu.d[j]) - Float64(fdn.d[j])) / 0.04
         var hv = Float64(f.h[hixk[MK3](j, 2)])
         require(abs(hv - fd) <= 3e-2 * max(abs(fd), 1e-4), "d2C/dp" + String(j) + "dV1 " + String(hv) + " vs " + String(fd))
-    # d3C / dKA dCL dV1 against differences of the exact Hessian entry (KA, CL) in V1
-    comptime if NLME_LAPLACE_BUILT:
-        var fd3 = (Float64(fu.h[hixk[MK3](0, 1)]) - Float64(fdn.h[hixk[MK3](0, 1)])) / 0.04
-        var tv = Float64(f.t[h3ixk[MK3](0, 1, 2)])
-        require(abs(tv - fd3) <= 5e-2 * max(abs(fd3), 1e-4), "d3C/dKAdCLdV1 " + String(tv) + " vs " + String(fd3))
 
 
 def _three_settings(method: Int, oral: Bool) -> NlmeSettings:

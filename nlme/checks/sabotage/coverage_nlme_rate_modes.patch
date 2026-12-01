@@ -1,13 +1,16 @@
 diff --git a/nlme/pk.mojo b/nlme/pk.mojo
-index 79f36b9581..66d1f982bb 100644
+index 03e5293861..e6d6307f31 100644
 --- a/nlme/pk.mojo
 +++ b/nlme/pk.mojo
-@@ -444,6 +444,8 @@ def _rate_modes[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType
-         var v1 = jvar[K, T](pv[o + 1], o + 1)
-         var k12 = jvar[K, T](pv[o + 2], o + 2)
-         var k21 = jvar[K, T](pv[o + 3], o + 3)
-+        # SABOTAGE (coverage-nlme-rate_modes): the rate form's K21 is taken 1e-4 high
-+        k21 = jscale[S](k21, Float32(1.0001), ar)
-         return _two_iv_modes[S](pa, pl, _two_cmt_rates_k[S](k10, k12, k21, ar), v1, ar)
+@@ -257,9 +257,9 @@ def hd_modes[A: Int](model: Int, depot: Bool, sd: HPtr, pa: HPtr, pl: HPtr) -> I
+         return _one_oral(pa, pl, _pv[A](sd, 0), k, v)
+     if model == MODEL_TWO_CMT_RATE or (model == MODEL_TWO_CMT_ORAL_RATE and not depot):
+         var o = 0 if model == MODEL_TWO_CMT_RATE else 1
+-        return _two_iv(pa, pl, _two_rates_k(_pv[A](sd, o), _pv[A](sd, o + 2), _pv[A](sd, o + 3)), _pv[A](sd, o + 1))
++        return _two_iv(pa, pl, _two_rates_k(_pv[A](sd, o), _pv[A](sd, o + 2), hscale(_pv[A](sd, o + 3), Float32(1.0001))), _pv[A](sd, o + 1))  # SABOTAGE (coverage-nlme-rate_modes): the rate form's K21 is taken 1e-4 high
      if model == MODEL_TWO_CMT_ORAL_RATE:
-         var ka = jvar[K, T](pv[0], 0)
+-        return _two_oral(pa, pl, _two_rates_k(_pv[A](sd, 1), _pv[A](sd, 3), _pv[A](sd, 4)), _pv[A](sd, 2),
++        return _two_oral(pa, pl, _two_rates_k(_pv[A](sd, 1), _pv[A](sd, 3), hscale(_pv[A](sd, 4), Float32(1.0001))), _pv[A](sd, 2),  # SABOTAGE (coverage-nlme-rate_modes)
+                          _pv[A](sd, 0))
+     if model == MODEL_THREE_CMT_RATE or model == MODEL_THREE_CMT_ORAL_RATE:
+         var o = 0 if model == MODEL_THREE_CMT_RATE else 1

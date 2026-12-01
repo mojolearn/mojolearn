@@ -20,9 +20,10 @@ from nlme.layout import (
     MODEL_THREE_CMT_ORAL, MODEL_ONE_CMT_RATE, MODEL_ONE_CMT_ORAL_RATE, MODEL_TWO_CMT_RATE, MODEL_TWO_CMT_ORAL_RATE,
     MODEL_THREE_CMT_RATE, MODEL_THREE_CMT_ORAL_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL, METHOD_FOCEI,
     METHOD_SAEM, ERROR_PROPORTIONAL, METHOD_FO, METHOD_FOCE, METHOD_LAPLACE, ERROR_COMBINED, ERROR_COMBINED1, MKX,
-    SP_EXT, SP_ALAG_K, SP_F_K, DG_STRIDE, DG_PRED, NLME_LAPLACE_BUILT,
+    SP_EXT, SP_ALAG_K, SP_F_K, DG_STRIDE, DG_PRED,
 )
-from nlme.pk import pk_modes
+from nlme.pk import hd_modes, HNM
+from nlme.hd import HW
 from nlme.spec import spec_read, subject_params, NF, NI
 from nlme.subject import resid_var
 from nlme.bounds import (
@@ -193,10 +194,18 @@ def test_bounds_refusals() raises:
 
 def _response[K: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], t: Float32) -> Float64:
     """The unit-bolus central response sum_i A_i exp(-l_i t) of the modes (float64 sum of the float32 modes)."""
-    var m = pk_modes[False, K](model, depot, pv)
+    # lane nlme-passes-1: the one catalogue's modes over the value-only number (parameter k at seed word 8 k)
+    var w = List[Float32](length=(8 + 2 * HNM) * HW, fill=Float32(0.0))
+    var sd = NF(unsafe_from_address=Int(w.unsafe_ptr()))
+    for k in range(8):
+        sd[k * HW] = pv[k]
+    var pa = sd + 8 * HW
+    var pl = pa + HNM * HW
+    var n = hd_modes[0](model, depot, sd, pa, pl)
     var c = Float64(0.0)
-    for i in range(m.n):
-        c += Float64(m.a[i].v) * exp(-Float64(m.l[i].v) * Float64(t))
+    for i in range(n):
+        c += Float64(pa[i * HW]) * exp(-Float64(pl[i * HW]) * Float64(t))
+    _ = w^
     return c
 
 
@@ -331,7 +340,6 @@ def test_lag_and_bioavailability_gradients() raises:
     var sim = NlmeHost[MKX](truth.spec.copy(), truth.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, False), truth.sh.q,
                             truth.sh.p)
     simulate_into(sim, pop, truth, UInt64(17))
-    # Laplace is deferred (nlme/layout.mojo NLME_LAPLACE_BUILT): its case runs only with -D MOJOLEARN_NLME_LAPLACE
     var methods: List[Int] = [METHOD_FOCEI]
     methods.append(METHOD_LAPLACE)
     for method in methods:

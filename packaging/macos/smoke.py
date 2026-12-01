@@ -449,7 +449,7 @@ IDENTICAL_ONLY_LAUNCHES = [
     ("_mojolearn_nlme", _resolve("_mojolearn_nlme")),
     # lane nlme-light-1: its three unit bindings, identical only as the door
     ("_mojolearn_nlme_ext", _resolve("_mojolearn_nlme_ext")),
-    # lane laplace-defer-1 (2026-11-30): the two Laplace units are deferred (-D MOJOLEARN_NLME_LAPLACE) and listed nowhere
+    # lane laplace-defer-1 (2026-11-30): the two Laplace units are deferred (the removed -D MOJOLEARN_NLME_LAPLACE (units deleted 2026-12-01: docs/TOMBSTONES.md MOJOLEARN_NLME_JETS)) and listed nowhere
     ("_mojolearn_pkpd", _pkpd),  # lane pk-ode-1
 ]
 

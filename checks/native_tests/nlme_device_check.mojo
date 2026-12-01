@@ -15,23 +15,20 @@ from checks.native_tests.testsuite_cases import require
 from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulate_into, gradient_case, f64s
 from std.memory import bitcast
 from nlme.layout import MODEL_ONE_CMT, METHOD_FO, METHOD_FOCEI, METHOD_LAPLACE, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED
-from nlme.layout import METHOD_FOCE, SP_MAXINNER, MQ, MC, MK, MK3, MKX, NLME_LAPLACE_BUILT
+from nlme.layout import METHOD_FOCE, SP_MAXINNER, MQ, MC, MK, MK3, MKX
 from nlme.layout import (
-    METHOD_SAEM, SP_METHOD, SP_ZF, SP_Q, W_F, W_FZ, WS_STRIDE, RI_EVID, RI_STRIDE, EVID_OBS,
+    METHOD_SAEM, SP_METHOD, SP_ZF, SP_Q, RI_EVID, RI_STRIDE, EVID_OBS,
 )
 from max.gpu import block_dim, block_idx, thread_idx
 from core.host_parallel import host_parallelize
 from nlme.spec import NF, NI, spec_read, subject_params
-from nlme.subject import individual, _laplace_trace
 from nlme.small_linalg import Vec8, mat5_zero
-from nlme.host_backend import _fp, _ip, host_task_arena
+from nlme.host_backend import _fp, _ip
 from nlme.driver import _phi32
 from nlme.host_backend import NlmeHost
 from nlme.settings import nlme_request
-from nlme.device_backend import NlmeDevice, nlme_thread_arena, NlmeLocalWords
+from nlme.device_backend import NlmeDevice
 from nlme.device_column import NlmeDeviceColumn
-from nlme.jet import NlmeArena
-from nlme.pk import NlmeArenaLayout
 from nlme.saem import SPAR_WORDS, SPAR_RW, IS_BLOCK
 from nlme.saem_types import saem_classes, saem_words
 from nlme.saem_driver import saem_t_const
@@ -104,97 +101,11 @@ def test_device_and_host_laplace_same_bits_mkx() raises:
     _laplace_same_bits[MKX]("MKX")
 
 
-# ------------------------------------------------------------------------------------------------ Laplace probe
-# Lane nlme-bits-1 (2026-11-30): word 1 of the Laplace evaluation (dOFV / dphi[0]) differs host 0.2992201 / device
-# 0.29921722 at every sha since 19ad52e31f, untouched by four forms of the third-order jet calls, while word 0 (OFV)
-# and every FOCE / FOCEI word agree. The probe names the first part that parts the columns, per error model, for six
-# subjects and for one, with and without the gradient: the reduced words, each subject's output row, the eta-hat, the
-# per-record scratch of the final pass, and the third-order trace pass alone (nlme/subject.mojo `_laplace_trace` run
-# on each column's own scratch and eta-hat with a2 = I: its u, tz and ts words).
-
-comptime _TRW = MQ + MK + MC + 2   # u (MQ), tz (K + MC at width MK), ts (2)
-
-
-@always_inline
-def _trace_parts(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, scratch: NF, eta: NF, dst: NF,
-                 t: Int, ar: NlmeArena):
-    var s = spec_read[MK](sp, fs)
-    var par = subject_params(s, phi, cov + t * ncov)
-    var e = Vec8(0.0)
-    for a in range(s.q):
-        e[a] = eta[t * MQ + a]
-    var ind = individual(s, par, e, ar, 0)
-    var a2 = mat5_zero()
-    for a in range(s.q):
-        a2[a * MQ + a] = Float32(1.0)
-    var u = Vec8(0.0)
-    var tz = Array[Float32, MK + MC](fill=Float32(0.0))
-    var ts = SIMD[DType.float32, 2](0.0)
-    _laplace_trace(s, par, ind, rf, ri, Int(off[t]), Int(off[t + 1]), scratch, a2, u, tz, ts, ar)
-    var o = dst + t * _TRW
-    for a in range(MQ):
-        o[a] = u[a]
-    for z in range(MK + MC):
-        o[MQ + z] = tz[z]
-    o[MQ + MK + MC] = ts[0]
-    o[MQ + MK + MC + 1] = ts[1]
-
-
-def _trace_kernel(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF, eta: NF,
-                  dst: NF, n_sub: Int32, arena: NF, cap: Int32):
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if t >= Int(n_sub):
-        return
-    var lw = Array[Float32, NlmeLocalWords[MK].N](uninitialized=True)
-    var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    _trace_parts(sp, fs, phi, rf, ri, off, cov, Int(ncov), scratch, eta, dst, t,
-                 nlme_thread_arena[MK](arena, Int(cap), t, lw_p))
-    # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
-    _ = lw^
-
-
-def _scratch_written(ri: List[Int32], n_rec: Int, zf: Int, q: Int) -> List[Bool]:
-    """Lane nlme-gpu-frame-1: the per-record scratch words the Laplace objective's final pass writes at width MK
-    (nlme/subject.mojo `_store_projection`): W_F, the nz = zf + q words of df/dz and rows a < q of d2f / deta_a dz,
-    on observation records only. No other word is written by the pass (the host's buffer starts zeroed, the
-    device's does not), so only these are compared."""
-    comptime ZW = MK + MC + MQ
-    comptime FEZ = W_FZ + ZW
-    var m = List[Bool](length=n_rec * WS_STRIDE, fill=False)
-    var nz = zf + q
-    for r in range(n_rec):
-        if Int(ri[r * RI_STRIDE + RI_EVID]) != EVID_OBS:
-            continue
-        var base = r * WS_STRIDE
-        m[base + W_F] = True
-        for z in range(nz):
-            m[base + W_FZ + z] = True
-        for a in range(q):
-            for z in range(nz):
-                m[base + FEZ + a * ZW + z] = True
-    return m^
-
-
-def _diff_line_masked(what: String, a: List[Float32], b: List[Float32], mask: List[Bool], mut bad: Int) -> String:
-    """`_diff_line` over the words `mask` marks only (their count is the denominator)."""
-    var n = min(min(len(a), len(b)), len(mask))
-    var cnt = 0
-    var cmp = 0
-    var first = -1
-    for i in range(n):
-        if not mask[i]:
-            continue
-        cmp += 1
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            cnt += 1
-            if first < 0:
-                first = i
-    if cnt == 0:
-        return what + " = (" + String(cmp) + " written words)"
-    bad += 1
-    return (what + " " + String(cnt) + " of " + String(cmp) + " written words differ, first @" + String(first)
-            + " host " + hex(bitcast[DType.uint32](a[first])) + " (" + String(a[first]) + ") device "
-            + hex(bitcast[DType.uint32](b[first])) + " (" + String(b[first]) + ")")
+# TOMBSTONE: MOJOLEARN_NLME_JETS (replaced on size by Andrew's direction, 2026-12-01) deleted 2026-12-01 by lane
+# nlme-passes-1: the Laplace probe of lane nlme-bits-1 (`_trace_parts`, `_trace_kernel`, `_scratch_written`,
+# `_diff_line_masked`, `_laplace_probe`, `test_device_and_host_laplace_probe`: the third-order jet trace pass run on
+# each column's own per-record scratch; the jet Laplace and that scratch are deleted); code recoverable at a2ac2eb1da.
+# Restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NLME_JETS.patch
 
 
 def _diff_line(what: String, a: List[Float32], b: List[Float32], mut bad: Int) -> String:
@@ -213,96 +124,6 @@ def _diff_line(what: String, a: List[Float32], b: List[Float32], mut bad: Int) -
     return (what + " " + String(cnt) + " of " + String(n) + " differ, first @" + String(first) + " host "
             + hex(bitcast[DType.uint32](a[first])) + " (" + String(a[first]) + ") device "
             + hex(bitcast[DType.uint32](b[first])) + " (" + String(b[first]) + ")")
-
-
-def _laplace_probe(error: Int, n_sub: Int, want_grad: Bool, mut bad: Int) raises:
-    var req = nlme_request(one_cmt_settings(METHOD_LAPLACE, error))
-    var pop = Population(n_sub, Float32(100.0), Float32(0.0), Float32(0.0))
-    var sim = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, False), req.sh.q, req.sh.p)
-    simulate_into(sim, pop, req, UInt64(11))
-    var host = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
-    var dev = NlmeDevice(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
-    var phi = _phi32(req.phi)
-    var a = host.evaluate(phi, want_grad)
-    var b = dev.evaluate(phi, want_grad)
-    # each column's own per-subject rows, eta-hat (the trial table) and final-pass scratch
-    var dout = List[Float32](length=len(host.out), fill=Float32(0.0))
-    dev.ctx.enqueue_copy(dst_ptr=dout.unsafe_ptr(), src_buf=dev.d_out)
-    var dscr = List[Float32](length=len(host.scratch), fill=Float32(0.0))
-    dev.ctx.enqueue_copy(dst_ptr=dscr.unsafe_ptr(), src_buf=dev.d_scratch)
-    var dea = List[Float32](length=len(host.eta_a), fill=Float32(0.0))
-    var deb = List[Float32](length=len(host.eta_b), fill=Float32(0.0))
-    dev.ctx.enqueue_copy(dst_ptr=dea.unsafe_ptr(), src_buf=dev.d_eta_a)
-    dev.ctx.enqueue_copy(dst_ptr=deb.unsafe_ptr(), src_buf=dev.d_eta_b)
-    dev.ctx.synchronize()
-    var heta = host.eta_b.copy() if host.acc_is_a else host.eta_a.copy()
-    var deta = deb.copy() if dev.acc_is_a else dea.copy()
-    # the trace pass alone, a2 = I, on each column's own scratch and eta-hat
-    var ns = host.rec.n_sub
-    var htr = List[Float32](length=ns * _TRW, fill=Float32(0.0))
-    var sp = _ip(host.spec)
-    var fsp = _fp(host.fs)
-    var php = _fp(host.phi)
-    var rf = _fp(host.rec.rf)
-    var ri = _ip(host.rec.ri)
-    var off = _ip(host.rec.sub_off)
-    var cov = _fp(host.rec.sub_cov)
-    var ncov = host.rec.ncov
-    var scr = _fp(host.scratch)
-    var etp = _fp(heta)
-    var trp = _fp(htr)
-
-    def task(t: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov, imm scr, imm etp,
-                       imm trp}:
-        # the task's workspace (nlme/host_backend.mojo's form)
-        var aw = Array[Float32, NlmeArenaLayout[MK].WORDS](uninitialized=True)
-        var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        _trace_parts(sp, fsp, php, rf, ri, off, cov, ncov, scr, etp, trp, t, host_task_arena[MK](ap))
-        _ = aw^
-
-    host_parallelize(task, ns)
-    var d_tr = dev.ctx.enqueue_create_buffer[DType.float32](ns * _TRW)
-    var ein: NF = (dev.d_eta_b.unsafe_ptr() if dev.acc_is_a else dev.d_eta_a.unsafe_ptr()).unsafe_origin_cast[
-        MutAnyOrigin]()
-    var ptr: NF = d_tr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    dev.ctx.enqueue_function[_trace_kernel](
-        dev.d_spec.unsafe_ptr(), dev.d_fs.unsafe_ptr(), dev.d_phi.unsafe_ptr(), dev.d_rf.unsafe_ptr(),
-        dev.d_ri.unsafe_ptr(), dev.d_off.unsafe_ptr(), dev.d_cov.unsafe_ptr(), Int32(ncov),
-        dev.d_scratch.unsafe_ptr(), ein, ptr, Int32(ns), dev.d_arena.unsafe_ptr(), Int32(dev.arena_cap),
-        grid_dim=((ns + 63) // 64, 1, 1), block_dim=(64, 1, 1),
-    )
-    var dtr = List[Float32](length=ns * _TRW, fill=Float32(0.0))
-    dev.ctx.enqueue_copy(dst_ptr=dtr.unsafe_ptr(), src_buf=d_tr)
-    dev.ctx.synchronize()
-    _ = d_tr^
-    var head = ("nlme laplace probe: error " + String(error) + " subjects " + String(n_sub) + " grad "
-                + String(want_grad))
-    var l1 = _diff_line("words", a, b, bad)
-    var l2 = _diff_line("subject rows", host.out, dout, bad)
-    var l3 = _diff_line("eta-hat", heta, deta, bad)
-    var written = _scratch_written(host.rec.ri, host.rec.n_rec, Int(host.spec[SP_ZF]), Int(host.spec[SP_Q]))
-    var l4 = _diff_line_masked("scratch", host.scratch, dscr, written, bad)
-    var l5 = _diff_line("trace (u, tz, ts; a2 = I)", htr, dtr, bad)
-    print(head, "|", l1, "|", l2, "|", l3, "|", l4, "|", l5)
-    _ = heta^
-    _ = htr^
-    _ = dev^
-
-
-def test_device_and_host_laplace_probe() raises:
-    """Lane nlme-bits-1: names the first part of the Laplace evaluation where the columns part (module note above)."""
-    comptime if NLME_LAPLACE_BUILT:
-        var bad = 0
-        var errors: List[Int] = [ERROR_PROPORTIONAL, ERROR_ADDITIVE, ERROR_COMBINED]
-        var pops: List[Int] = [6, 1]
-        for ei in range(len(errors)):
-            for pi in range(len(pops)):
-                _laplace_probe(errors[ei], pops[pi], True, bad)
-                _laplace_probe(errors[ei], pops[pi], False, bad)
-        require(bad == 0, String(bad) + " Laplace probe parts differ between the host and the device (lines above)")
-    else:
-        print("skipped: test_device_and_host_laplace_probe: Laplace is deferred")
-
 
 
 def _first_word_diff(a: List[Float32], b: List[Float32]) -> Int:

@@ -232,7 +232,7 @@ IDENTICAL_ONLY_NAMES = (
     # lane nlme-1 (2026-11-29): NonlinearMixedEffects; lane nlme-light-1: its three unit bindings
     "_mojolearn_nlme",
     "_mojolearn_nlme_ext",
-    # lane laplace-defer-1 (2026-11-30): the two Laplace units are deferred (-D MOJOLEARN_NLME_LAPLACE) and listed nowhere
+    # lane laplace-defer-1 (2026-11-30): the two Laplace units are deferred (the removed -D MOJOLEARN_NLME_LAPLACE (units deleted 2026-12-01: docs/TOMBSTONES.md MOJOLEARN_NLME_JETS)) and listed nowhere
 )
 TIERS = ("fast", "identical")
 

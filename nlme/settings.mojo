@@ -11,7 +11,7 @@ from nlme.layout import (
     MKMAX, MP, MQ, MC, SPEC_WORDS, FSPEC_WORDS, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG,
     SP_P, SP_MAXINNER, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
     FS_COV_REF, FS_INNER_TOL, COV_POWER, COVMAT_SANDWICH, COVMAT_S, METHOD_FO, METHOD_SAEM, model_params,
-    omega_params, sigma_params, MKX, SP_EXT, SP_ALAG_K, SP_F_K, ERROR_ADDITIVE, ERROR_COMBINED1, NLME_LAPLACE_BUILT,
+    omega_params, sigma_params, MKX, SP_EXT, SP_ALAG_K, SP_F_K, ERROR_ADDITIVE, ERROR_COMBINED1,
 )
 from nlme.driver import NlmeOptions, NlmeShape
 from nlme.fit import NlmeRequest

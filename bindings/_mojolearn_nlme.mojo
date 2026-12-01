@@ -11,17 +11,14 @@ nlme/device_backend.mojo) and source tree (nlme/), so nothing another family
 runs reaches this code and nothing here reaches another family's dispatch.
 
 THE UNITS (lane nlme-light-1, nlme/unit_abi.mojo). This binary compiles the
-door and the base unit's kernels (MK every method; MK3 FO / FOCE / FOCEI /
-SAEM, predict, simulate: nlme/route_device.mojo `NlmeDeviceRoute`). The MK3
-Laplace fit, the MKX (extended width) operations and the MKX Laplace fit run
-in `_mojolearn_nlme_three_laplace`, `_mojolearn_nlme_ext` and
-`_mojolearn_nlme_ext_laplace`, one native call each. `device='cpu'` runs the
+door and the base unit's kernels (MK and MK3, every method, predict,
+simulate: nlme/route_device.mojo `NlmeDeviceRoute`). The MKX (extended width)
+operations run in `_mojolearn_nlme_ext`, one native call each. `device='cpu'` runs the
 host binaries' units (nlme/route_cpu.mojo `NlmeCpuRoute`): this binary
 compiles no host body. python/mojolearn/_pmx_estimator.py loads every unit at
-import, before this door. Laplace is deferred (lane laplace-defer-1,
-2026-11-30; nlme/layout.mojo NLME_LAPLACE_BUILT): without
--D MOJOLEARN_NLME_LAPLACE the two Laplace units are not built and this door
-refuses method='laplace' by name.
+import, before this door. Every method is directional
+passes (lane nlme-passes-1, 2026-12-01: nlme/passes.mojo,
+nlme/laplace_hd.mojo); the two Laplace-only units are deleted.
 
 MODULE STATE. The process DeviceContext slot (one SharedSlot by name, created
 at the first fit, predict or simulate; the device units launch on the same
