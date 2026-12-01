@@ -317,6 +317,11 @@ def x_signal_run_elsewhere(job: SigJob) raises:
     _ = py_call(py_attr(job.image, "x_signal_run"), PythonObject(job.words_addr()), PythonObject(len(job.words)))
 
 
+# WHY A DESIGN HAS NO KERNEL (lane cov-nf-a, 2026-12-01; AGENTS.md "CPU and GPU path"): get_window, firwin, butter,
+# cheby1, cheby2, lfilter_zi, sosfilt_zi and the filters' own coefficient normalization make a parameter table of at
+# most a few hundred words from a few scalars, once per call, in float64 (a Metal kernel has no Float64). The ONE host
+# body (signal/design.mojo, signal/windows.mojo) runs in both bindings for every `device=`, so the GPU and the CPU
+# column read the same words; a filter then rounds them once to float32 for its kernel. No second copy exists.
 def _design_job(route: _Route, result: PythonObject) -> SigJob:
     """A design's job: no program, the result made here."""
     var job = SigJob()
