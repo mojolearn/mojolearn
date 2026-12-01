@@ -978,7 +978,8 @@ def _laplace_trace[K: Int, //](s: Spec[K], par: SubjectParams[K], ind: Indiv[K],
             var acc = Float32(0.0)
             comptime for kk in range(K):
                 comptime for ll in range(K):
-                    acc = ad(acc, ml(qm[kk * K + ll], fj.t[h3ixk[K](kk, ll, mm)]))
+                    comptime n3 = h3ixk[K](kk, ll, mm)
+                    acc = ad(acc, ml(qm[kk * K + ll], fj.t[n3]))
             rho[mm] = acc
         for m in range(s.k):
             var acc = rho[m]

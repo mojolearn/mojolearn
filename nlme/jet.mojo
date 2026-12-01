@@ -326,7 +326,8 @@ def _jadd_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> Jet
     comptime if S:
         comptime for i in range(K):
             comptime for j in range(i, K):
-                r.h[hixk[K](i, j)] = ad(a.h[hixk[K](i, j)], b.h[hixk[K](i, j)])
+                comptime hij = hixk[K](i, j)
+                r.h[hij] = ad(a.h[hij], b.h[hij])
     comptime if S and T > 1:
         comptime for n in range(NT):
             r.t[n] = ad(a.t[n], b.t[n])
@@ -363,7 +364,8 @@ def _jsub_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> Jet
     comptime if S:
         comptime for i in range(K):
             comptime for j in range(i, K):
-                r.h[hixk[K](i, j)] = sb(a.h[hixk[K](i, j)], b.h[hixk[K](i, j)])
+                comptime hij = hixk[K](i, j)
+                r.h[hij] = sb(a.h[hij], b.h[hij])
     comptime if S and T > 1:
         comptime for n in range(NT):
             r.t[n] = sb(a.t[n], b.t[n])
@@ -408,7 +410,8 @@ def _jscale_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN
     comptime if S:
         comptime for i in range(K):
             comptime for j in range(i, K):
-                r.h[hixk[K](i, j)] = ml(c, a.h[hixk[K](i, j)])
+                comptime hij = hixk[K](i, j)
+                r.h[hij] = ml(c, a.h[hij])
     comptime if S and T > 1:
         comptime for n in range(NT):
             r.t[n] = ml(c, a.t[n])
@@ -446,7 +449,7 @@ def _jmul_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> Jet
     comptime if S:
         comptime for i in range(K):
             comptime for j in range(i, K):
-                var k = hixk[K](i, j)
+                comptime k = hixk[K](i, j)
                 var t = ad(ml(a.v, b.h[k]), ml(a.h[k], b.v))
                 t = ad(t, ml(a.d[i], b.d[j]))
                 r.h[k] = ad(t, ml(a.d[j], b.d[i]))
@@ -454,14 +457,17 @@ def _jmul_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> Jet
         comptime for i in range(K):
             comptime for j in range(i, K):
                 comptime for k in range(j, K):
-                    var n = h3ixk[K](i, j, k)
+                    comptime n = h3ixk[K](i, j, k)
+                    comptime hij = hixk[K](i, j)
+                    comptime hik = hixk[K](i, k)
+                    comptime hjk = hixk[K](j, k)
                     var x = ad(ml(a.v, b.t[n]), ml(a.t[n], b.v))
-                    x = ad(x, ml(a.d[i], b.h[hixk[K](j, k)]))
-                    x = ad(x, ml(a.d[j], b.h[hixk[K](i, k)]))
-                    x = ad(x, ml(a.d[k], b.h[hixk[K](i, j)]))
-                    x = ad(x, ml(a.h[hixk[K](i, j)], b.d[k]))
-                    x = ad(x, ml(a.h[hixk[K](i, k)], b.d[j]))
-                    r.t[n] = ad(x, ml(a.h[hixk[K](j, k)], b.d[i]))
+                    x = ad(x, ml(a.d[i], b.h[hjk]))
+                    x = ad(x, ml(a.d[j], b.h[hik]))
+                    x = ad(x, ml(a.d[k], b.h[hij]))
+                    x = ad(x, ml(a.h[hij], b.d[k]))
+                    x = ad(x, ml(a.h[hik], b.d[j]))
+                    r.t[n] = ad(x, ml(a.h[hjk], b.d[i]))
     return r
 
 
@@ -502,17 +508,20 @@ def _jchain_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Fl
     comptime if S:
         comptime for i in range(K):
             comptime for j in range(i, K):
-                var k = hixk[K](i, j)
+                comptime k = hixk[K](i, j)
                 r.h[k] = ad(ml(f2, ml(a.d[i], a.d[j])), ml(f1, a.h[k]))
     comptime if S and T > 1:
         comptime for i in range(K):
             comptime for j in range(i, K):
                 comptime for k in range(j, K):
-                    var n = h3ixk[K](i, j, k)
+                    comptime n = h3ixk[K](i, j, k)
+                    comptime hij = hixk[K](i, j)
+                    comptime hik = hixk[K](i, k)
+                    comptime hjk = hixk[K](j, k)
                     var x = ml(f3, ml(ml(a.d[i], a.d[j]), a.d[k]))
-                    var y = ml(a.h[hixk[K](i, j)], a.d[k])
-                    y = ad(y, ml(a.h[hixk[K](i, k)], a.d[j]))
-                    y = ad(y, ml(a.h[hixk[K](j, k)], a.d[i]))
+                    var y = ml(a.h[hij], a.d[k])
+                    y = ad(y, ml(a.h[hik], a.d[j]))
+                    y = ad(y, ml(a.h[hjk], a.d[i]))
                     x = ad(x, ml(f2, y))
                     r.t[n] = ad(x, ml(f1, a.t[n]))
     return r

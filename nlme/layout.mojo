@@ -318,10 +318,12 @@ def h3ixk[K: Int](i: Int, j: Int, k: Int) -> Int:
     var a = min(i, min(j, k))
     var c = max(i, max(j, k))
     var b = i + j + k - a - c
-    var off = 0
-    for x in range(a):
-        off += ((K - x) * (K - x + 1)) // 2
+    # the triples whose first index is below a: tet(K) - tet(K - a), tet(m) = m (m + 1) (m + 2) / 6 (closed form: no
+    # loop, so no call site carries one; lane nlme-fable-1, 2026-11-30: the loop survived into the Metal library once
+    # per third-order lane of every inlined op, 12,265 of them in the width-MK Laplace kernel, and Apple's driver
+    # compiler did not finish that kernel in 15 minutes)
     var n = K - a
+    var off = (K * (K + 1) * (K + 2)) // 6 - (n * (n + 1) * (n + 2)) // 6
     var bb = b - a
     var cc = c - a
     return off + bb * n - (bb * (bb - 1)) // 2 + (cc - bb)
