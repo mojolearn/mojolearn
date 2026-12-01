@@ -155,7 +155,11 @@ _WORKER_DRIVER = textwrap.dedent(r'''
         def __init__(self, *a, **k): pass
         def start(self): pass
         def stop(self): return {}
-    A._MODS["bench_board_probe"] = types.SimpleNamespace(MemProbe=Mem, library_identity=lambda info: {})
+    # the worker reads the executed iteration count after every clock of a round (lane ab-harness-speed,
+    # 2026-11-24): the stub carries the probe's real iteration_receipt
+    import bench_board_probe as P
+    A._MODS["bench_board_probe"] = types.SimpleNamespace(MemProbe=Mem, library_identity=lambda info: {},
+                                                         iteration_receipt=P.iteration_receipt)
     A._load_block = lambda lane, ds, data: ({}, {})
     A.lane_arrays = lambda lane, B_: {"X": np.ones((64, 4), dtype=np.float32)}
     lib = "mojolearn" if arm in A.OURS_ARMS else "torch"
