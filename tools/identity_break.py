@@ -1723,11 +1723,11 @@ LANE_REVISIONS = {
 
     "tokenizer": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
     # rows: these lanes fitted the full 20,000 x 16 fixture
-    "gbdt-parametric-losses": "rows-1500-verify-light-20261128-2",
+    "gbdt-parametric-losses": "rows-1500-r17-gbdt-importance-20261201-1",  # lane r17-gbdt-importance; was rows-1500-verify-light-20261128-2
     # NaN moved onto the columns the fitted trees split on; until 2026-09-16
     # (lane/dead-arms) the two nan_mode arms hashed the SAME bytes at every size
     "gbdt-nan-modes": "rows-1500-nan-in-split-columns-2",
-    "gbdt-lossguide-newtoncosine": "rows-1500-verify-light-20261128-2",
+    "gbdt-lossguide-newtoncosine": "rows-1500-r17-gbdt-importance-20261201-1",  # lane r17-gbdt-importance; was rows-1500-verify-light-20261128-2
     "gbdt-pair-logit": "rows-1500-1",
     # rows: O(n^2) neighbourhood work
     "hdbscan": "rows-4000-1",
@@ -1823,14 +1823,14 @@ LANE_REVISIONS = {
     "gbdt-symmetric": "light-fixture-20261105-1",
     "gbdt-symmetric-eval": "noisy-eval-labels-20261108-1",
     "gbdt-class-weights": "light-fixture-20261105-1",
-    "gbdt-multiclass-offgrid": "light-fixture-20261105-1",
+    "gbdt-multiclass-offgrid": "r17-gbdt-importance-20261201-1",  # lane r17-gbdt-importance (NON_SIZE_REVISIONS); was light-fixture-20261105-1
     "gbdt-ordered": "light-fixture-20261105-1",
     "gbdt-ordered-bayesian-noise": "light-fixture-20261105-1",
     "gbdt-binary-columns": "fixtures-light-20261129-2",
     "gbdt-catboost-defaults": "light-fixture-20261105-1",
     "gbdt-stochastic-arms": "light-fixture-20261105-1",
     "gbdt-multiclass": "light-fixture-20261105-1",
-    "gbdt-onevsall": "light-fixture-20261105-1",
+    "gbdt-onevsall": "r17-gbdt-importance-20261201-1",  # lane r17-gbdt-importance (NON_SIZE_REVISIONS); was light-fixture-20261105-1
     "gbdt-multiclass-defaults": "light-fixture-20261105-1",
     "gbdt-pointwise-l2-bayesian-eval": "light-fixture-20261105-1",
     "gbdt-adapter-clf": "light-fixture-20261105-1",
@@ -1881,7 +1881,7 @@ LANE_REVISIONS = {
     "gbdt-cat-noise": "fixtures-light-20261129-2",
     "gbdt-cat-ordered": "fixtures-light-20261129-2",
     "gbdt-cat-rest": "fixtures-light-20261129-2",
-    "gbdt-cat-nonsym": "fixtures-light-20261129-2",
+    "gbdt-cat-nonsym": "r17-gbdt-importance-20261201-1",  # lane r17-gbdt-importance (NON_SIZE_REVISIONS); was fixtures-light-20261129-2
     "gbdt-weighted-symmetric": "verify-light-20261128-2",
     "gbdt-weighted-nonsym": "verify-light-20261128-2",
     "gbdt-weighted-rank": "fixtures-light-20261129-2",
@@ -1990,7 +1990,9 @@ LANE_REVISIONS = {
     "gbdt-interaction": "columns-diverge-20261201-1",
     "gbdt-reg-alpha": "columns-diverge-20261201-1",
     "gbdt-max-delta-step": "columns-diverge-20261201-1",
-    "gbdt-scale-pos-weight": "columns-diverge-20261201-1",
+    "gbdt-scale-pos-weight": "r17-gbdt-importance-20261201-1",  # lane r17-gbdt-importance (NON_SIZE_REVISIONS); was columns-diverge-20261201-1
+    "gbdt-depthwise": "r17-gbdt-importance-20261201-1",  # lane r17-gbdt-importance (NON_SIZE_REVISIONS)
+    "gbdt-exact-mae": "r17-gbdt-importance-20261201-1",  # lane r17-gbdt-importance (NON_SIZE_REVISIONS)
     "x-neighbors-phenograph": "columns-diverge-20261201-1",
     # lane r17-session-cnn (2026-12-01): the public Session's CNN ops are ordered against the x_cnn queue; the CNN
     # classifier's probabilities and weights leave with the one NaN word (NON_SIZE_REVISIONS)
@@ -2270,7 +2272,8 @@ NON_SIZE_REVISIONS = {
         "SymmetricTree, Depthwise, Lossguide and the off-grid class weight kept"),
     "gbdt-multiclass-offgrid": (
         "2026-11-05, lane/slow-verification-lanes: rows 20000 -> 4000 and trees 20 -> 8; MultiClass with "
-        "the off-grid class weights and l2 1 kept"),
+        "the off-grid class weights and l2 1 kept; ALSO "
+        "2026-12-01 (lane r17-gbdt-importance): feature_importances_ bins the fit's rows with the fit's bit-pattern compare (gbdt/gbdt_importance.mojo gbdt_imp_bin_body -> exact_f32_gt), so Metal no longer flushes a subnormal value against a zero border; the saved model's importances on denormal change on the Apple column only (to the host words); fixture sizes unchanged"),
     "gbdt-ordered": (
         "2026-11-05, lane/slow-verification-lanes: training and eval rows 20000 -> 6000 (floored at 5000, "
         "the min_fold_size arm) and trees 20 -> 8 for both Ordered fits"),
@@ -2293,7 +2296,8 @@ NON_SIZE_REVISIONS = {
         "class weights [1, 2, 0.5] on three classes kept"),
     "gbdt-onevsall": (
         "2026-11-05, lane/slow-verification-lanes: rows 20000 -> 4000 and trees 20 -> 8; "
-        "MultiClassOneVsAll on the three-class centered target kept"),
+        "MultiClassOneVsAll on the three-class centered target kept; ALSO "
+        "2026-12-01 (lane r17-gbdt-importance): feature_importances_ bins the fit's rows with the fit's bit-pattern compare (gbdt/gbdt_importance.mojo gbdt_imp_bin_body -> exact_f32_gt), so Metal no longer flushes a subnormal value against a zero border; the saved model's importances on denormal change on the Apple column only (to the host words); fixture sizes unchanged"),
     "gbdt-multiclass-defaults": (
         "2026-11-05, lane/slow-verification-lanes: rows 20000 -> 4000 and trees 20 -> 8 for both "
         "multiclass losses at their Bayesian/noise defaults"),
@@ -2473,7 +2477,8 @@ NON_SIZE_REVISIONS = {
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
         "lanes 8 -> 4, categorical lanes 12 -> 6, gbdt-categorical-ctr-tables 20 -> 10; the eval-set fits keep "
         "their explicit 30), so the 0.9.0 Apple record's 20-144 s cells come down; rows, depth, rate, options, "
-        "parts and the nine fixtures unchanged"),
+        "parts and the nine fixtures unchanged; ALSO "
+        "2026-12-01 (lane r17-gbdt-importance): feature_importances_ bins the fit's rows with the fit's bit-pattern compare (gbdt/gbdt_importance.mojo gbdt_imp_bin_body -> exact_f32_gt), so Metal no longer flushes a subnormal value against a zero border; the saved model's importances on denormal change on the Apple column only (to the host words); fixture sizes unchanged"),
     "gbdt-weighted-symmetric": (
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged; before that: "
         "2026-11-28, lane/verify-speed-1: the fits at the lanes' shared tree counts take half the trees (gap "
@@ -2744,7 +2749,10 @@ NON_SIZE_REVISIONS = {
                  "constant target and a refused CTR fit; every part changes on every column; fixture sizes unchanged",
     "gbdt-scale-pos-weight": "2026-12-01 (lane columns-diverge-1): the five constraint lanes fit 400 rows spread evenly over the fixture "
                  "(every (n // 400)-th row) in place of the first 400, which on denormal_ftz held all-zero features 0-2, a "
-                 "constant target and a refused CTR fit; every part changes on every column; fixture sizes unchanged",
+                 "constant target and a refused CTR fit; every part changes on every column; fixture sizes unchanged; "
+                 "ALSO 2026-12-01 (lane r17-gbdt-importance): feature_importances_ bins the fit's rows with the fit's bit-pattern compare (gbdt/gbdt_importance.mojo gbdt_imp_bin_body -> exact_f32_gt), so Metal no longer flushes a subnormal value against a zero border; the saved model's importances on denormal change on the Apple column only (to the host words); fixture sizes unchanged",
+    "gbdt-depthwise": "2026-12-01 (lane r17-gbdt-importance): feature_importances_ bins the fit's rows with the fit's bit-pattern compare (gbdt/gbdt_importance.mojo gbdt_imp_bin_body -> exact_f32_gt), so Metal no longer flushes a subnormal value against a zero border; the saved model's importances on denormal change on the Apple column only (to the host words); fixture sizes unchanged",
+    "gbdt-exact-mae": "2026-12-01 (lane r17-gbdt-importance): feature_importances_ bins the fit's rows with the fit's bit-pattern compare (gbdt/gbdt_importance.mojo gbdt_imp_bin_body -> exact_f32_gt), so Metal no longer flushes a subnormal value against a zero border; the saved model's importances on denormal change on the Apple column only (to the host words); fixture sizes unchanged",
     "x-neighbors-phenograph": "2026-12-01 (lane columns-diverge-1): the pruned and unweighted Leiden fits read kNN "
                               "lists over rank bins of column 3 (eight rows a bin) in place of half-unit bins, "
                               "which on wide collapsed to two bins and left the pruned graph without an edge; "
