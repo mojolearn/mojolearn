@@ -164,7 +164,7 @@ _LAZY_NAMES = {
     "SpectralClustering": "._spectral_impl", "SpectralEmbedding": "._spectral_impl",
     "DiffusionMap": "._spectral_impl",
     "manifold": None, "umap": None, "UMAP": ".umap",
-    "neural_network": None, "SmallMLPTrainer": ".neural_network",
+    "neural_network": None,
     # The CPU inference and language-model names (cpu-gpu-cleanup c-core,
     # 2026-10-02; cgr-py 2026-10-03), lazy before this lane too: a GPU install
     # importing the package loads no CPU-side module.
@@ -185,7 +185,7 @@ _LAZY_NAMES = {
     "ops": None,
     "importers": None,
     "import_model": ".importers",
-    "MLPInference": ".neural_inference", "SambaInference": ".neural_inference",
+    "SambaInference": ".neural_inference",
     "SVC": "._svm_impl", "SVR": "._svm_impl",
     "svm": None, "LinearSVC": ".svm", "LinearSVR": ".svm",
     "ARIMA": "._arima_impl",
@@ -431,7 +431,6 @@ __all__ = [
     "BpeTokenizer",
     "lm_corpus",
     "GPT2Tokenizer",
-    "MLPInference",
     "SambaInference",
     "IsolationForest",
     "KMeans",
@@ -467,7 +466,6 @@ __all__ = [
     "Ridge",
     "TruncatedSVD",
     "UMAP",
-    "SmallMLPTrainer",
     "SmallByteLanguageModelTrainer",
     "ByteLanguageModelConfig",
     "LanguageModelConfig",

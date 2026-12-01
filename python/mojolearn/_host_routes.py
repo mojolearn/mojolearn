@@ -280,8 +280,6 @@ HOST_IMPORT_ALIASES = {'_mojolearn_tokenizer_host': ({'binding': '_mojolearn_run
                                               'tsa_native_call',
                                               'parallel_neural_call',
                                               'parallel_mlp_call',
-                                              'small_mlp_call',
-                                              'small_mlp_finalize',
                                               'parallel_causal_call',
                                               'family_parallel_native_call'),
                                 'types': ()},

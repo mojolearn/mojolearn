@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Host owner of the multi-device drivers, the neighbor query doors, forecasting and the small MLP. Split out of
+# Host owner of the multi-device drivers, the neighbor query doors and forecasting. Split out of
 # bindings/_mojolearn_tokenizer_host.mojo (2026-11-07 host split, docs/build/HOT_GROUPS.md section 6) so it
 # compiles as its own merged group: the same compiled functions, registered under the same names.
 # bindings/_mojolearn_tokenizer_host.mojo keeps a native refusal under each name, and import setup replaces it
@@ -20,7 +20,10 @@ from bindings.tsa_public_native_door import tsa_c
 from bindings.tsa_hw_route_unpack import register_tsa_hw_resident_owner, register_tsa_hw_resident_owner_identity
 from bindings.parallel_neural_native_door import parallel_neural_c, ParallelNeuralOwner
 from bindings.parallel_mlp_native_door import parallel_mlp_c
-from bindings.small_mlp_native_door import small_mlp_c, small_mlp_finalize_c
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (`small_mlp_call` and `small_mlp_finalize`, SmallMLPTrainer's and MLPInference's native owner,
+# bindings/small_mlp_native_door.mojo).
 from bindings.parallel_causal_native_door import parallel_causal_c, RemoteStateLifetime, ParallelCausalOwner
 from std.python.bindings import lookup_py_type_object
 from bindings.py_type_registry import py_type_absent, py_type_attach
@@ -178,8 +181,6 @@ def build__mojolearn_runtime_parallel_host() -> PythonObject:
         module.def_py_c_function(tsa_c, "tsa_native_call")
         module.def_py_c_function(parallel_neural_c, "parallel_neural_call")
         module.def_py_c_function(parallel_mlp_c, "parallel_mlp_call")
-        module.def_py_c_function(small_mlp_c, "small_mlp_call")
-        module.def_py_c_function(small_mlp_finalize_c, "small_mlp_finalize")
         module.def_py_c_function(parallel_causal_c, "parallel_causal_call")
         module.def_py_c_function(classical_parallel_c, "family_parallel_native_call")
         register_remotestatelifetime(module)

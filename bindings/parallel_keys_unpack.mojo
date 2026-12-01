@@ -46,13 +46,11 @@ comptime PARALLEL_BYTE_OPN_FOLD_EXPORT = 24
 
 # `mlp` dispatcher codes (`ops_mlp`).
 comptime PARALLEL_MLP_OPN_INITIALIZE = 0
-comptime PARALLEL_MLP_OPN_SNAPSHOT = 1
-comptime PARALLEL_MLP_OPN_VALIDATE = 2
-comptime PARALLEL_MLP_OPN_FROM_STATE = 3
-comptime PARALLEL_MLP_OPN_PUBLISH = 4
-comptime PARALLEL_MLP_OPN_GRADIENT = 5
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (codes 1..5 and 7: snapshot, validate, from_state, publish, gradient, apply; the keys mlp_slot and
+# checked_of below stay in the table's layout, unread, so the slot keeps its V3 name.)
 comptime PARALLEL_MLP_OPN_ORDERED_SUM = 6
-comptime PARALLEL_MLP_OPN_APPLY = 7
 
 # `neural` dispatcher codes (`ops_neural`).
 comptime PARALLEL_NEURAL_OPN_INITIALIZE = 0
@@ -1091,13 +1089,7 @@ def _parallel_keys_fill(nk: UnsafePointer[ParallelKeys, MutUntrackedOrigin]) rai
     nk[].ops_byte = ops_byte
     var ops_mlp = Python.dict()
     py_op_add(ops_mlp, "initialize", PARALLEL_MLP_OPN_INITIALIZE)
-    py_op_add(ops_mlp, "snapshot", PARALLEL_MLP_OPN_SNAPSHOT)
-    py_op_add(ops_mlp, "validate", PARALLEL_MLP_OPN_VALIDATE)
-    py_op_add(ops_mlp, "from_state", PARALLEL_MLP_OPN_FROM_STATE)
-    py_op_add(ops_mlp, "publish", PARALLEL_MLP_OPN_PUBLISH)
-    py_op_add(ops_mlp, "gradient", PARALLEL_MLP_OPN_GRADIENT)
     py_op_add(ops_mlp, "ordered_sum", PARALLEL_MLP_OPN_ORDERED_SUM)
-    py_op_add(ops_mlp, "apply", PARALLEL_MLP_OPN_APPLY)
     nk[].ops_mlp = ops_mlp
     var ops_neural = Python.dict()
     py_op_add(ops_neural, "initialize", PARALLEL_NEURAL_OPN_INITIALIZE)

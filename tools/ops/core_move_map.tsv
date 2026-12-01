@@ -447,7 +447,6 @@ core/pair_split_device.mojo	move	gbdt/pair_split_device.mojo	trees	trees	only fa
 core/pandas_input_plan.mojo	stay	-	kernel,shared,neural,decomp,tokenizer,linear,trees,prep	neural,tokenizer	shared, proved by kernel:_mojolearn_runtime_family_host; shared:_mojolearn_runtime_classical_host; neural:_mojolearn_runtime_xseq_host
 core/parallel_entry_table.mojo	stay	-	kernel,shared,cluster,trees,prep,tokenizer	cluster,shared,tokenizer	shared, proved by kernel:_mojolearn_runtime_family_host; shared:_mojolearn_runtime_classical_host; cluster:_mojolearn_ivf_host
 core/parallel_forecast_impl.mojo	stay	-	shared	-	core: only the shared bindings reach it
-core/parallel_mlp_native_impl.mojo	stay	-	shared	-	core: only the shared bindings reach it
 core/parallel_neural_native_impl.mojo	stay	-	shared	-	core: only the shared bindings reach it
 core/parallel_worker_frame.mojo	stay	-	shared,neural,tokenizer	shared,tokenizer	shared, proved by shared:_mojolearn_runtime_parallel_host; neural:_mojolearn_runtime_neural_host; tokenizer:_mojolearn_tokenizer_host
 core/parallel_worker_request.mojo	stay	-	shared,neural,tokenizer	shared,tokenizer	shared, proved by shared:_mojolearn_runtime_parallel_host; neural:_mojolearn_runtime_neural_host; tokenizer:_mojolearn_tokenizer_host
@@ -524,7 +523,6 @@ core/shard_merge_device.mojo	stay	-	shared,cluster	shared,cluster	shared, proved
 core/shared_slot.mojo	stay	-	prep,kernel,neural,shared,cluster,series,trees,decomp,tokenizer,linear	prep,neural,kernel,cluster,series,trees,shared,linear,decomp,tokenizer	shared, proved by prep:_mojolearn_x_metrics_host; kernel:_mojolearn_runtime_family_host; neural:_mojolearn_embedding
 core/shuffle_iterator.mojo	stay	-	kernel,trees	kernel,trees	shared, proved by kernel:_mojolearn_svm; trees:_mojolearn_rf
 core/six_lane_experiment_guards.mojo	stay	-	prep,kernel,neural,shared,cluster,series,trees,decomp,tokenizer,linear	prep,neural,kernel,cluster,series,trees,shared,linear,decomp,tokenizer	shared, proved by prep:_mojolearn_x_metrics_host; kernel:_mojolearn_runtime_family_host; neural:_mojolearn_embedding
-core/small_mlp_state_impl.mojo	stay	-	shared	-	core: only the shared bindings reach it
 core/solver_entry_table.mojo	stay	-	linear,prep,trees,shared	linear,prep,trees	shared, proved by linear:_mojolearn_x_linear; prep:_mojolearn_preprocessing_host; trees:_mojolearn_x_trees
 core/sort_ops.mojo	move	gbdt/sort_ops.mojo	trees	trees	only family trees reaches it (1 bindings); direct importers: 2
 core/sort_ops_host.mojo	move	gbdt/sort_ops_host.mojo	trees	trees	only family trees reaches it (1 bindings); direct importers: 2

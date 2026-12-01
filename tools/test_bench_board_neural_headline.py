@@ -53,7 +53,7 @@ def test_headline_is_fastest_bf16_arm_with_fp32_twin_second():
 
 def test_headline_eager_bf16_wins_when_it_is_the_lower_median():
     rr = _neural_race([_cell("ours", 5.0), _cell("torch-eager-bf16", 1.0), _cell("torch-compile-bf16", 2.0)],
-                      family="neural", lane="mlp-train-step")
+                      family="neural", lane="lm-train-step")
     assert bb.neural_headline(rr)["bf16"]["arm"] == "torch-eager-bf16"
 
 

@@ -477,24 +477,8 @@ def _cross_val(ml, np, fx, devices):
                                        cv=max(3, len(devices))))]
 
 
-def _mlp(ml, np, fx, devices):
-    from mojolearn.parallel_training import ParallelNeuralTrainer
-    w = [((np.arange(int(np.prod(s)), dtype=np.float32) % 7 - 3) / 32).reshape(s).astype(np.float32)
-         for s in ((16, 8), (16,), (3, 16), (3,))]
-    m = ml.SmallMLPTrainer(*w, data_schedule={"dataset": "multi_gpu_checks", "order": "sequential"})
-    X = fx["X"]
-    Xm = np.ascontiguousarray(X[:576, :8])
-    t = ((X[:576, 3] > 0).astype(np.int32) + (X[:576, 4] > 0).astype(np.int32)).astype(np.int32)
-    # three steps of 192 rows; each step is cut into one shard per logical shard (three, or one per device)
-    logical = max(3, len(devices))
-    per = 192 // logical
-    steps = [[(Xm[192 * s + per * k: 192 * s + per * (k + 1)], t[192 * s + per * k: 192 * s + per * (k + 1)])
-              for k in range(logical)] for s in range(3)]
-    with ParallelNeuralTrainer(m, devices=devices, logical_shards=logical) as tr:
-        for shards in steps:
-            tr.train_step(shards)
-    return [("weights_[%s]" % k, m.weights_[k]) for k in sorted(m.weights_)] \
-        + [("logits", m.predict_logits(Xm[:256]))]
+# `_mlp` (ParallelNeuralTrainer over a SmallMLPTrainer) left with SmallMLPTrainer on 2026-12-01
+# (docs/TOMBSTONES.md SMALL_MLP_TRAINER).
 
 
 def _samba(max_norm):
@@ -634,7 +618,6 @@ UNITS = (
     ("ivf-search", "parallel_ivf", _ivf, "none", "input", ROWS),
     ("gpc", "parallel_gaussian_process", _gpc, "none", "input", ROWS),
     ("cross-val", "parallel_model_selection", _cross_val, "none", "input", ROWS),
-    ("neural-mlp", "parallel_training", _mlp, "none", "input", ROWS),
     ("neural-samba", "parallel_training", _samba(None), "none", "input", ROWS),
     ("neural-samba-clip", "parallel_training", _samba(0.5), "none", "input", ROWS),
     ("byte-lm", "parallel_training", _byte_lm("mojolearn.parallel_training", "ParallelByteLanguageModelTrainer"),
@@ -668,7 +651,7 @@ RETIRED_PAR_LANES = {
     "par-graph-spectral": "graph-spectral", "par-graph-umap": "graph-umap", "par-hdbscan": "hdbscan",
     "par-holtwinters": "holtwinters-fit", "par-iforest": "iforest", "par-ivf": "ivf-search",
     "par-kernel-ridge": "kernel-ridge", "par-kmeans": "kmeans", "par-logistic": "glm-logistic",
-    "par-mlp": "neural-mlp", "par-nystroem": "nystroem",
+    "par-mlp": "not covered: SmallMLPTrainer removed 2026-12-01", "par-nystroem": "nystroem",
     "par-ordered": "not covered: boosting_type='Ordered' through fit_boosting; ordered-rmse covers the ordered driver",
     "par-ordered-rmse": "ordered-rmse", "par-queries-kde": "queries-kde", "par-queries-knn": "queries-knn",
     "par-queries-nn": "queries-nn", "par-queries-radius": "queries-radius", "par-rbf-sampler": "rbf-sampler",

@@ -1070,8 +1070,6 @@ def build__mojolearn_tokenizer_host() -> PythonObject:
         # The process pool's record type (bindings/native_process_pool_type_door.mojo).
         register_process_pool_owner(module)
         module.def_py_c_function(runtime_classical_unavailable_c, "parallel_mlp_call")
-        module.def_py_c_function(runtime_classical_unavailable_c, "small_mlp_call")
-        module.def_py_c_function(runtime_classical_unavailable_c, "small_mlp_finalize")
         module.def_py_c_function(runtime_classical_unavailable_c, "parallel_neural_call")
         module.def_py_c_function(runtime_classical_unavailable_c, "parallel_forecast_call")
         module.def_py_c_function(runtime_classical_unavailable_c, "parallel_shard_call")

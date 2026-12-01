@@ -21,7 +21,7 @@
 #   board-lane  a GPU lane of tools/bench_board_neural.py LANES: lm-train-step,
 #               lm-forward, gemm, gemm-bf16, gemm-int8, transformer-forward,
 #               mamba1-forward, mamba2-forward, mamba3-forward, samba-train-step,
-#               samba-forward, mlp-train-step (the *-infer and lm-host lanes run
+#               samba-forward (the *-infer and lm-host lanes run
 #               our CPU and are refused by name)
 #   shape       full (the board) | small (a smoke)
 #   reps        alternations (A B) >= 1
@@ -89,7 +89,7 @@ usage() {
   echo "  binding: linalg|transformer|mamba|training|byte_lm|embedding|x_cnn; shape: full|small" >&2
   echo "  board-lane custom (binding embedding|x_cnn): tools/afn_custom_time.py, no board lane" >&2
   echo "  board-lane: lm-train-step lm-forward gemm gemm-bf16 gemm-int8 transformer-forward" >&2
-  echo "              mamba1-forward mamba2-forward mamba3-forward samba-train-step samba-forward mlp-train-step" >&2
+  echo "              mamba1-forward mamba2-forward mamba3-forward samba-train-step samba-forward" >&2
   [ $# -gt 0 ] && echo "afn_ab.sh: $*" >&2
   exit 2
 }
@@ -102,7 +102,7 @@ case $BIND in linalg|transformer|mamba|training|byte_lm|embedding|x_cnn) ;;
   *) usage "unknown binding '$BIND'" ;; esac
 case $LANE in
   lm-train-step|lm-forward|gemm|gemm-bf16|gemm-int8|transformer-forward|mamba1-forward|mamba2-forward|\
-  mamba3-forward|samba-train-step|samba-forward|mlp-train-step) ;;
+  mamba3-forward|samba-train-step|samba-forward) ;;
   custom) case $BIND in embedding|x_cnn) ;; *) usage "lane custom times the embedding or x_cnn binding only (tools/afn_custom_time.py), got '$BIND'" ;; esac ;;
   *-infer|lm-host-train-step) usage "lane '$LANE' runs our CPU: never raced, in no numeric mode" ;;
   *) usage "unknown board lane '$LANE'" ;;
@@ -247,11 +247,6 @@ tool_judge() {
           --out "$Q/A.json" --init-out "$Q/init.npz" || return 0
       nfq B "$SPEC_B" samba --corpus "$corpus" --seed 0 --steps "${AFN_QSTEPS:-100}" \
           --out "$Q/B.json" --init "$Q/init.npz" || return 0 ;;
-    mlp-train-step)
-      "$VP" tools/neural_fast_quality.py mlp-data --out-npz "$Q/mlp.npz" > "$Q/data.txt" 2>&1 || {
-        say "AFN-QUALITY-TOOL $TAG lane=$LANE status=SKIPPED mlp-data failed (scikit-learn?): $(grep -m 1 -E 'Error|error' "$Q/data.txt" | cut -c1-200)"; return 0; }
-      nfq A "$SPEC_A" mlp --data "$Q/mlp.npz" --dataset wine --seed 0 --epochs "${AFN_QEPOCHS:-20}" --out "$Q/A.json" || return 0
-      nfq B "$SPEC_B" mlp --data "$Q/mlp.npz" --dataset wine --seed 0 --epochs "${AFN_QEPOCHS:-20}" --out "$Q/B.json" || return 0 ;;
     transformer-forward|mamba1-forward|mamba2-forward|mamba3-forward)
       nfq A "$SPEC_A" blocks --seeds 1 --out "$Q/A.json" || return 0
       nfq B "$SPEC_B" blocks --seeds 1 --out "$Q/B.json" || return 0 ;;

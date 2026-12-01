@@ -155,7 +155,7 @@ sitemap_url_scheme = "{link}"
 
 
 # Members left out of the docs: broken, unverified or build-dependent (api_exclude.txt lines with a dot,
-# e.g. "SmallMLPTrainer.train_steps"). Public names without a dot are skipped by tools/gen_api.py.
+# e.g. "KernelDensity.sample"). Public names without a dot are skipped by tools/gen_api.py.
 def _excluded():
     import pathlib
     lines = (pathlib.Path(__file__).parent / "api_exclude.txt").read_text().splitlines()

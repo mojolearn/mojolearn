@@ -65,16 +65,9 @@ run gradient-oracle 180 "$PY" tools/transformer_training_gradient_oracle.py \
 # A failed prerequisite stops here. Never broaden a run after a failed gate.
 run training-build 600 bash bindings/build_training.sh
 run linalg-build 600 bash bindings/build_linalg.sh
-run mlp-surface-and-reference 240 "$PY" -m pytest -q \
-    python/mojolearn/tests/test_small_mlp_surface.py
 run mlp-numerical-edges 600 pixi run check-native-gpu training_small_mlp
-run mlp-continuous 240 "$PY" tools/small_mlp_training_capture.py capture --out "$OUT/mlp-continuous"
-run mlp-head 120 "$PY" tools/small_mlp_training_capture.py capture --head --out "$OUT/mlp-head"
-run mlp-resume 180 "$PY" tools/small_mlp_training_capture.py capture \
-    --resume "$OUT/mlp-head/checkpoint-0008.json" --out "$OUT/mlp-resume"
-run mlp-compare 60 "$PY" tools/small_mlp_training_capture.py compare \
-    --left "$OUT/mlp-continuous" --right "$OUT/mlp-head" "$OUT/mlp-resume" \
-    --output "$OUT/mlp-comparison.json"
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net): the SmallMLPTrainer
+# surface test and the continuous / head / resume / compare captures (tools/small_mlp_training_capture.py) left with it.
 mkdir "$OUT/bindings"
 run retain-training 30 cp python/mojolearn/identical/_mojolearn_training.so "$OUT/bindings/"
 run retain-linalg 30 cp python/mojolearn/identical/_mojolearn_linalg.so "$OUT/bindings/"

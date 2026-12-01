@@ -391,9 +391,7 @@ test_parallel_finite_scan.py	0	ok	1.0	151
 test_parallel_forecasting.py	0	ok	8.7	167
 test_parallel_forest_first_call.py	0	ok	6.0	129
 test_parallel_gaussian_process.py	0	ok	4.2	144
-test_parallel_mlp_native.py	0	ok	0.8	132
 test_parallel_model_selection.py	0	ok	13.5	164
-test_parallel_neural_admission.py	0	ok	3.0	139
 test_parallel_neural_native.py	1	failed	242.5	149
 test_parallel_pool_numpy_parity.py	0	env	0.6	132
 test_parallel_public_drivers.py	0	ok	14.4	161
@@ -488,8 +486,6 @@ test_session_native_provider.py	0	ok	0.9	139
 test_sk_validate_native_admission.py	0	ok	1.5	155
 test_skewed_chi2_native_capability.py	0	ok	0.6	142
 test_sklearn_compat.py	0	ok	26.0	294
-test_small_mlp_surface.py	0	ok	0.9	141
-test_small_mlp_tensor_errors.py	5	env	0.5	118
 test_spectral_embedding.py	0	ok	0.7	149
 test_spectral_native_boundary.py	0	ok	0.6	140
 test_spectral_no_dependencies.py	0	ok	0.6	128

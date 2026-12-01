@@ -26,7 +26,7 @@ def _neural_container(value: PythonObject, label: String, range_ok: Bool = False
 
 
 def neural_admit(operation: Int, args: PythonObject, owner_cls: PythonObject,
-                 mlp_cls: PythonObject, samba_cls: PythonObject, context: PythonObject) raises:
+                 samba_cls: PythonObject, context: PythonObject) raises:
     var bi = native_loaded_module("builtins")
     var nk = parallel_keys()
     var admission = py_item(context, nk[].k_admission)
@@ -48,8 +48,9 @@ def neural_admit(operation: Int, args: PythonObject, owner_cls: PythonObject,
     if operation == PARALLEL_NEURAL_OPN_INIT or operation == PARALLEL_NEURAL_OPN_INIT_WITH_WORKER:
         if py_type(args[0]) is not owner_cls:
             raise Error("TypeError: ParallelNeuralTrainer requires its native public class without subclass hooks")
-        if py_type(args[1]) is not mlp_cls and py_type(args[1]) is not samba_cls:
-            raise Error("TypeError: ParallelNeuralTrainer requires an exact SmallMLPTrainer or SambaStack; Python trainer hooks are not accepted")
+        # SmallMLPTrainer is no longer admitted (removed 2026-12-01, SMALL_MLP_TRAINER).
+        if py_type(args[1]) is not samba_cls:
+            raise Error("TypeError: ParallelNeuralTrainer requires an exact SambaStack; Python trainer hooks are not accepted")
         _neural_container(args[2], "devices", True)
         _samba_metadata(args[2], admission)
         _samba_metadata(args[3], admission)

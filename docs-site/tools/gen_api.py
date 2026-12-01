@@ -63,7 +63,7 @@ FAMILIES = [
       "mojolearn.neural_inference", "mojolearn._mamba_impl", "mojolearn._transformer_impl", "mojolearn._samba_impl",
       "mojolearn.embedding", "mojolearn._x_sequence_moe", "mojolearn._training_impl", "mojolearn._x_sequence_optim",
       "mojolearn._x_sequence_sched", "mojolearn.training", "mojolearn.neural_network", "mojolearn.mamba",
-      "mojolearn.transformer", "mojolearn._mlp_impl",
+      "mojolearn.transformer",
       # the 3-D and transposed convolutions, Upsample and AFNO2D; the U-Net; the scVI model
       "mojolearn._x_sequence_layers", "mojolearn._x_sequence_unet", "mojolearn._scvi"),
      {"embedding", "training", "neural_network", "mamba", "transformer"}),

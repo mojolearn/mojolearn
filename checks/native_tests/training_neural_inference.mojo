@@ -4,12 +4,12 @@
 python/mojolearn/tests/test_neural_inference.py, lane tmig-training-2,
 2026-11-15), through the typed RUN entries `_mojolearn_neural_host` calls
 with the GIL released: core/mojolearn_neural_host_run.mojo
-mlp_forward_logits_run and transformer_forward_fresh_run, and
+transformer_forward_fresh_run, and
 core/mojolearn_neural_host_impl.mojo _run_forward (the carried-state
 forward and the decode step, `transformer_forward`'s 13 + 11 layout).
 
-  0    MLPInference (8-16-3, weights (arange % 7 - 3) / 32): 64 rows of
-       logits; rows 0, 1, 7 and 63 alone, and rows 1..7, give the same bytes.
+  (case 0, MLPInference's 8-16-3 logits, was removed with MLPInference on
+  2026-12-01; the case numbers below are the old ones, run as units 0..4.)
   1, 2 the CPU transformer block (d_model 32, 2 heads, 1 kv head, head_dim
        16, intermediate 64), window 0 and 8: a (4, 16, 32) forward; each
        batch row alone and the 7-token prefix give the same bytes.
@@ -30,7 +30,7 @@ refusals by name, the reference-path comparison and the binding's export
 list stay in the Python test.
 """
 from std.memory import bitcast
-from training.mojolearn_neural_host_run import mlp_forward_logits_run, transformer_forward_fresh_run
+from training.mojolearn_neural_host_run import transformer_forward_fresh_run
 from training.mojolearn_neural_host_impl import _run_forward
 from transformer.block_options import BlockOptions
 from checks.native_tests.training_check_common import lcg_fill, same_words
@@ -38,7 +38,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 
 
-comptime NEURAL_INFERENCE_CASES = 6
+comptime NEURAL_INFERENCE_CASES = 5
 comptime _DM = 32
 comptime _NH = 2
 comptime _NKV = 1
@@ -46,34 +46,9 @@ comptime _HD = 16
 comptime _IT = 64
 
 
-def _mlp_weights() -> List[List[Float32]]:
-    var sizes: List[Int] = [16 * 8, 16, 3 * 16, 3]
-    var out = List[List[Float32]]()
-    for s in range(4):  # small-loop(4: weight arrays)
-        var w = List[Float32](length=sizes[s], fill=0)
-        for i in range(sizes[s]):
-            w[i] = Float32((i % 7) - 3) / Float32(32.0)
-        out.append(w^)
-    return out^
-
-
-def _logits(w: List[List[Float32]], x: List[Float32], first: Int, rows: Int) raises -> List[Float32]:
-    var y = List[Float32](length=rows * 3, fill=Float32(-7.0))
-    var a: List[Int] = [
-        Int(x.unsafe_ptr()) + 4 * first * 8, Int(w[0].unsafe_ptr()), Int(w[1].unsafe_ptr()), Int(w[2].unsafe_ptr()),
-        Int(w[3].unsafe_ptr()), Int(y.unsafe_ptr()),
-    ]
-    require(mlp_forward_logits_run(a, rows) == rows * 3, "mlp_forward_logits wrote rows * 3 cells")
-    _ = x
-    _ = w
-    return y^
-
-
-def _slice(values: List[Float32], first: Int, count: Int) -> List[Float32]:
-    var out = List[Float32](length=count, fill=0)
-    for i in range(count):  # small-loop(fixture slice)
-        out[i] = values[first + i]
-    return out^
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (`_mlp_weights` and `_logits`, the MLPInference case's fixture and call.)
 
 
 struct _Block(Movable):
@@ -165,19 +140,9 @@ def _decode_mismatch(blk: _Block, x: List[Float32], b: Int, l: Int, bump: Int, w
     return first
 
 
-def run_neural_inference_case(unit: Int) raises:
-    if unit == 0:
-        var w = _mlp_weights()
-        var x = List[Float32](length=64 * 8, fill=0)
-        var seed: UInt64 = 0
-        lcg_fill(x, seed, Float32(-2.0), Float32(2.0))
-        var got = _logits(w, x, 0, 64)
-        for k in range(4):  # small-loop(4: single rows)
-            var i = 0 if k == 0 else (1 if k == 1 else (7 if k == 2 else 63))
-            require(same_words(_logits(w, x, i, 1), _slice(got, 3 * i, 3)), "MLP row " + String(i) + " alone")
-        require(same_words(_logits(w, x, 1, 7), _slice(got, 3, 21)), "MLP rows 1..7")
-        _ = x^
-        return
+def run_neural_inference_case(index: Int) raises:
+    # Unit `index` runs the old case `index + 1` (case 0 left with MLPInference).
+    var unit = index + 1
     if unit <= 2:
         var blk = _Block(0 if unit == 1 else 8)
         var x = List[Float32](length=4 * 16 * _DM, fill=0)
@@ -219,7 +184,7 @@ def run_neural_inference_case(unit: Int) raises:
 
 
 # ---- The host column ----
-# The host column only: the six independent cases run across host cores (the RUN entries hold no shared state).
+# The host column only: the five independent cases run across host cores (the RUN entries hold no shared state).
 def test_neural_inference() raises:
     check_cases("neural_inference", NEURAL_INFERENCE_CASES, run_neural_inference_case)
 

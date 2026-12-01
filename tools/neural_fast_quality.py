@@ -31,13 +31,9 @@ Subcommands (each writes one JSON; `compare` reads a directory of them):
                the initial weights (npz, registry names) for the torch twin.
   samba-torch  The same stack in torch (tools/samba_torch_reference.py's
                modules), loaded from --init, same batches, same schedule.
-  mlp-data     sklearn's bundled wine and digits (classes 0-2) standardized
-               and projected to 8 principal components (SmallMLPTrainer's
-               8 -> 16 -> 3 shape). Needs scikit-learn; writes one npz.
-  mlp          SmallMLPTrainer on one dataset, one seed: a seeded train/test
-               split, seeded init (torch Linear's default bound), minibatch
-               AdamW; test loss and accuracy.
-  mlp-torch    The same in torch from the same init, split and batches.
+  (mlp-data, mlp and mlp-torch, the SmallMLPTrainer study, left with
+               SmallMLPTrainer on 2026-12-01; compare and pair still read
+               stored mlp records.)
   blocks       Block-level accuracy against the float64 references: every
                Mamba-1/2/3 corpus case (checks/native_tests/fixtures/mamba, ref64 from the
                reference algorithms) and TransformerBlock forward against a
@@ -251,107 +247,6 @@ def cmd_samba_torch(args):
                 torch_version=torch.__version__, init_sha256=_sha(b"".join(
                     np.ascontiguousarray(init[n]).tobytes() for n in init.files)),
                 losses=losses, heldout_before=before, heldout_after=after)
-
-
-# ------------------------------------------------------------------- mlp
-def cmd_mlp_data(args):
-    import numpy as np
-    from sklearn.datasets import load_digits, load_wine
-    out = {}
-    for name, loader in (("wine", load_wine), ("digits3", load_digits)):
-        d = loader()
-        X, y = d.data.astype(np.float64), d.target.astype(np.int64)
-        keep = y < 3
-        X, y = X[keep], y[keep]
-        X = (X - X.mean(0)) / np.where(X.std(0) > 0, X.std(0), 1.0)
-        _, _, vt = np.linalg.svd(X, full_matrices=False)
-        Z = X @ vt[:8].T
-        Z = Z / Z.std(0)
-        out[name + "_X"] = Z.astype(np.float32)
-        out[name + "_y"] = y.astype(np.int32)
-    np.savez(args.out_npz, **out)
-    print("wrote", args.out_npz, {k: v.shape for k, v in out.items()})
-    return None
-
-
-def mlp_setup(args):
-    """Seeded split (70/30), seeded init (torch Linear default: U(-1/sqrt(fan_in), +)),
-    seeded minibatch order. Shared by both sides."""
-    import numpy as np
-    d = np.load(args.data)
-    X, y = d[args.dataset + "_X"], d[args.dataset + "_y"]
-    rng = np.random.default_rng(1000 + args.seed)
-    perm = rng.permutation(len(X))
-    cut = int(0.7 * len(X))
-    tr, te = perm[:cut], perm[cut:]
-
-    def u(shape, fan_in):
-        b = 1.0 / math.sqrt(fan_in)
-        return rng.uniform(-b, b, size=shape).astype(np.float32)
-    w = dict(weight1=u((16, 8), 8), bias1=u((16,), 8), weight2=u((3, 16), 16), bias2=u((3,), 16))
-    order = [rng.permutation(tr) for _ in range(args.epochs)]
-    return X, y, tr, te, w, order
-
-
-def _softmax_loss_acc(logits, y):
-    import numpy as np
-    z = logits.astype(np.float64)
-    z = z - z.max(1, keepdims=True)
-    lse = np.log(np.exp(z).sum(1))
-    return float(np.mean(lse - z[np.arange(len(y)), y])), float(np.mean(z.argmax(1) == y))
-
-
-def cmd_mlp(args):
-    import numpy as np
-    env = os.environ.get("MOJOLEARN_NUMERIC_MODE", "").lower()
-    if env != args.mode:
-        sys.exit(f"neural_fast_quality mlp: MOJOLEARN_NUMERIC_MODE={env!r} but --mode {args.mode}")
-    sys.path.insert(0, package_dir(args))
-    from mojolearn.neural_network import SmallMLPTrainer
-    X, y, tr, te, w, order = mlp_setup(args)
-    m = SmallMLPTrainer(w["weight1"], w["bias1"], w["weight2"], w["bias2"],
-                        data_schedule={"fixture": "neural_fast_quality", "seed": args.seed},
-                        lr=args.lr, weight_decay=0.01)
-    losses = []
-    for ep in order:
-        for i in range(0, len(ep), args.batch):
-            idx = ep[i:i + args.batch]
-            r = m.train_step(np.ascontiguousarray(X[idx]), np.ascontiguousarray(y[idx]))
-            losses.append(float(r["loss"]))
-    loss, acc = _softmax_loss_acc(np.asarray(m.predict_logits(np.ascontiguousarray(X[te]))), y[te])
-    return dict(base(args, "mlp"), mode=args.mode, dataset=args.dataset, seed=args.seed,
-                package_dir=package_dir(args), losses=losses, heldout_after=loss, accuracy=acc)
-
-
-def cmd_mlp_torch(args):
-    import numpy as np
-    import torch
-    import torch.nn.functional as F
-    torch.backends.cuda.matmul.allow_tf32 = False
-    dev = torch.device(args.device)
-    X, y, tr, te, w, order = mlp_setup(args)
-    P = {k: torch.nn.Parameter(torch.from_numpy(v).to(dev)) for k, v in w.items()}
-    opt = torch.optim.AdamW(list(P.values()), lr=args.lr, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.01)
-
-    def fwd(xb):
-        h = F.relu(xb @ P["weight1"].T + P["bias1"])
-        return h @ P["weight2"].T + P["bias2"]
-    Xt = torch.from_numpy(X).to(dev)
-    yt = torch.from_numpy(y.astype(np.int64)).to(dev)
-    losses = []
-    for ep in order:
-        for i in range(0, len(ep), args.batch):
-            idx = torch.from_numpy(ep[i:i + args.batch]).to(dev)
-            opt.zero_grad(set_to_none=True)
-            loss = F.cross_entropy(fwd(Xt[idx]), yt[idx])
-            loss.backward()
-            opt.step()
-            losses.append(float(loss))
-    with torch.no_grad():
-        logits = fwd(Xt[torch.from_numpy(te).to(dev)]).cpu().numpy()
-    loss, acc = _softmax_loss_acc(logits, y[te])
-    return dict(base(args, "mlp"), mode="torch", dataset=args.dataset, seed=args.seed,
-                losses=losses, heldout_after=loss, accuracy=acc)
 
 
 # ---------------------------------------------------------------- blocks
@@ -610,21 +505,6 @@ def main():
         else:
             p.add_argument("--init", type=Path, required=True)
             p.add_argument("--device", default="cuda")
-    p = sub.add_parser("mlp-data")
-    p.add_argument("--out-npz", type=Path, required=True)
-    for name in ("mlp", "mlp-torch"):
-        p = sub.add_parser(name)
-        p.add_argument("--data", type=Path, required=True)
-        p.add_argument("--dataset", choices=("wine", "digits3"), required=True)
-        p.add_argument("--seed", type=int, required=True)
-        p.add_argument("--epochs", type=int, default=60)
-        p.add_argument("--batch", type=int, default=16)
-        p.add_argument("--lr", type=float, default=1e-2)
-        p.add_argument("--out", type=Path, required=True)
-        if name == "mlp":
-            p.add_argument("--mode", choices=("fast", "identical"), required=True)
-        else:
-            p.add_argument("--device", default="cuda")
     p = sub.add_parser("blocks")
     p.add_argument("--mode", choices=("fast", "identical"), required=True)
     p.add_argument("--seeds", type=int, default=5)
@@ -639,7 +519,7 @@ def main():
     p.add_argument("--cand", type=Path, required=True, help="arm B's JSON (the candidate)")
     p.add_argument("--tag", default="pair")
     for name, p in sub.choices.items():
-        if name in ("samba", "mlp", "blocks"):
+        if name in ("samba", "blocks"):
             p.add_argument("--package-dir", default=None,
                            help="directory that contains the mojolearn/ package to judge "
                                 "(default $MOJOLEARN_NFQ_PACKAGE_DIR, else this checkout's python/)")
@@ -648,13 +528,9 @@ def main():
         return cmd_compare(args)
     if args.cmd == "pair":
         return cmd_pair(args)
-    if args.cmd == "mlp-data":
-        cmd_mlp_data(args)
-        return 0
     if args.out.exists():
         ap.error(f"{args.out} exists; evidence is never overwritten")
-    fn = {"samba": cmd_samba, "samba-torch": cmd_samba_torch, "mlp": cmd_mlp,
-          "mlp-torch": cmd_mlp_torch, "blocks": cmd_blocks}[args.cmd]
+    fn = {"samba": cmd_samba, "samba-torch": cmd_samba_torch, "blocks": cmd_blocks}[args.cmd]
     record = fn(args)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(record, indent=1, allow_nan=False) + "\n"

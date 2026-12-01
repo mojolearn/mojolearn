@@ -94,8 +94,8 @@ Every name below is exported from `mojolearn` or one of its submodules.
 | Metrics | `metrics` (classification, ranking, regression and clustering scores, `silhouette_score`, `trustworthiness` and more) |
 | Model selection | `model_selection.cross_val_score` |
 | Neural building blocks | `Embedding`, `TransformerBlock`, `Mamba1Block`, `Mamba2Block`, `Mamba3Block`, `SambaStack`, `SambaConfig`, with their state classes |
-| Neural inference | `MLPInference`, `SambaInference`; the blocks with `device="cpu"` |
-| Training | `SmallMLPTrainer`, `SGD`, `Adam`, `AdamW`, `clip_grad_norm_`, `cross_entropy`, and the `training` primitives `embedding_forward`, `embedding_backward`, `rms_norm_forward`, `rms_norm_backward`, `linear_forward`, `linear_backward` |
+| Neural inference | `SambaInference`; the blocks with `device="cpu"` |
+| Training | `SGD`, `Adam`, `AdamW`, `clip_grad_norm_`, `cross_entropy`, and the `training` primitives `embedding_forward`, `embedding_backward`, `rms_norm_forward`, `rms_norm_backward`, `linear_forward`, `linear_backward` |
 | Language models | `LanguageModelTrainer`, `LanguageModelConfig`, `LanguageModelInference`, `SmallByteLanguageModelTrainer`, `ByteLanguageModelConfig`, `ParallelByteLanguageModelTrainer` (`schedule="replica"`, `"model_pool"` or `"offload"`) |
 | Tokenizers | `BpeTokenizer` (the user supplies the vocabulary), `lm_corpus` |
 | Multi-GPU | `ParallelNeuralTrainer`, `parallel_classical`, `parallel_ensemble`, `parallel_forecasting`, `parallel_gaussian_process`, `parallel_graph`, `parallel_ivf`, `parallel_model_selection`, `parallel_neighbors`, `parallel_neighbors_reference`, `parallel_preprocessing` |

@@ -2,7 +2,7 @@
 """Import-time native record admission for parallel training boundaries."""
 
 
-def connect(context, owner_cls, model_cls, pool_cls):
+def connect(context, owner_cls, pool_cls):
     # ABI setup only. Public operations pass this completed native record;
     # no product operation calls this Python function.
     import _socket
@@ -14,7 +14,8 @@ def connect(context, owner_cls, model_cls, pool_cls):
         '_handle',
     )
     records, guards = list(source['records']), list(source['guards'])
-    for cls in (owner_cls, model_cls):  # glue: connect exact public model/owner record layouts
+    # SmallMLPTrainer's record layout left with it (2026-12-01); the owner's stays.
+    for cls in (owner_cls,):  # glue: connect the exact public owner record layout
         descriptor = next(vars(base)['__dict__'] for base in cls.__mro__ if '__dict__' in vars(base))  # glue: retain native dictionary descriptor at connection time
         records.append((cls, descriptor.__get__, fields))
         namespace = vars(cls)

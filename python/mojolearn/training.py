@@ -14,8 +14,8 @@ operations of a small language-model stack, and `Generator` draws reproducible
 initializations and dropout masks.
 
 These are building blocks, not an autograd framework or a drop-in replacement for
-PyTorch: you compute and pass the gradients. `SmallMLPTrainer` and the byte language
-model trainers provide complete training loops for their fixed model shapes.
+PyTorch: you compute and pass the gradients. The byte language model trainers provide
+complete training loops for their fixed model shapes.
 
 `numeric_mode` selects the compiled tier where a function takes it. No compiled
 extension is loaded until a function or optimizer step needs it.

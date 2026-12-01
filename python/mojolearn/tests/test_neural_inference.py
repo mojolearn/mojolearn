@@ -1,22 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Public CPU neural inference (lane/inference-tokenizer-neural, 2026-09-15):
-`MLPInference` over the shipped `_mojolearn_neural_host` binding, and the
-Transformer and Mamba blocks with ``device="cpu"`` (the `*BlockInference`
-twins were removed 2026-11-22: same kernels, same bits).
+the shipped `_mojolearn_neural_host` binding under the Transformer and Mamba
+blocks with ``device="cpu"`` (the `*BlockInference` twins were removed
+2026-11-22: same kernels, same bits; `MLPInference` left with SmallMLPTrainer
+on 2026-12-01).
 
 What this file holds, on the host it runs on:
-  - the MLP class and the CPU blocks read back a CPU, IDENTICAL, CPU-column binding;
+  - the CPU blocks read back a CPU, IDENTICAL, CPU-column binding;
   - the Samba stack's step decode and stateful chunked forward equal its
     one-pass forward (the Mamba blocks' decode == prefill is the mamba1,
-    mamba2, mamba2-dtlimit and mamba3 lanes' stepfull part; the MLP, block and
-    Samba shapes, ragged rows and refusals are in test_small_mlp_device_boundary.py,
+    mamba2, mamba2-dtlimit and mamba3 lanes' stepfull part; the block and
+    Samba shapes, ragged rows and refusals are in
     test_neural_block_device_boundary.py and test_samba_device_boundary.py);
   - when the source reference bindings are also present (a CPU identity
-    column, never a wheel), both equal `SmallMLPTrainer.predict_logits` and
+    column, never a wheel), the CPU block equals
     `TransformerBlock.forward` byte for byte.
 Cross-vendor identity is not asserted here: `tools/identity_break.py`'s
-mlp, transformer and transformer-window lanes diff these classes' held-out
+transformer and transformer-window lanes diff these classes' held-out
 and batch cells against the committed Apple, NVIDIA and AMD columns.
 
     cd python && python3 -m pytest -q mojolearn/tests/test_neural_inference.py
@@ -36,7 +37,6 @@ np = pytest.importorskip("numpy")
 import mojolearn as ml
 from mojolearn import _backend
 
-_SHAPES = ((16, 8), (16,), (3, 16), (3,))
 _T_NAMES = ("input_layernorm.weight", "post_attention_layernorm.weight", "q_proj.weight",
             "k_proj.weight", "v_proj.weight", "o_proj.weight", "gate_proj.weight",
             "up_proj.weight", "down_proj.weight")
@@ -48,15 +48,6 @@ def binding():
         return _backend.load_host_module("_mojolearn_neural_host")
     except ImportError as exc:
         pytest.skip(f"neural host binding not built: {exc}")
-
-
-def _mlp_weights():
-    return [((np.arange(int(np.prod(s)), dtype=np.float32) % 7 - 3) / 32).reshape(s).astype(np.float32)
-            for s in _SHAPES]
-
-
-def _x(rows, cols=8, seed=0):
-    return np.random.default_rng(seed).standard_normal((rows, cols)).astype(np.float32)
 
 
 def _block_weights(dm=32, nh=2, nkv=1, it=64, seed=1):
@@ -86,15 +77,6 @@ def test_equals_the_reference_path_when_present(binding):
     """A CPU identity column only: the source reference bindings are there."""
     if not _reference_present():
         pytest.skip("the source reference training and transformer host bindings are not built here (a wheel has neither)")
-    X = _x(64, seed=9)
-    t = np.random.default_rng(9).integers(0, 3, 64).astype(np.int32)
-    tr = ml.SmallMLPTrainer(*_mlp_weights(), data_schedule={"dataset": "test"})
-    tr.train_step(X, t)
-    tmp = tempfile.mkdtemp()
-    path = os.path.join(tmp, "trained.json")
-    tr.save_checkpoint(path)
-    assert (np.asarray(ml.MLPInference.from_checkpoint(path).predict_logits(X)).tobytes()
-            == np.asarray(tr.predict_logits(X)).tobytes())
     tw = _block_weights(seed=11)
     x = np.random.default_rng(11).standard_normal((2, 16, 32)).astype(np.float32)
     for window in (0, 8):

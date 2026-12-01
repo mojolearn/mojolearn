@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Native owner and local workers for existing parallel MLP/Samba training."""
+"""Native owner and local workers for existing parallel Samba training."""
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (the SmallMLPTrainer arm of ParallelNeuralTrainer: its admission, snapshot, publish, shard gradient,
+# update and restore branches, the `mlp_gradient` operation and the worker's MLP gradient slot).
 from std.python import Python, PythonObject
 from bindings.parallel_neural_native_run import (
     NEURAL_SCHEMA, NEURAL_REDUCTION, NEURAL_MAX_SHARDS,
-    NEURAL_OPERATION_MLP, NEURAL_OPERATION_SAMBA, NEURAL_DELTA_SKIP,
+    NEURAL_OPERATION_SAMBA, NEURAL_DELTA_SKIP,
     neural_operation_name, neural_accumulation_admit, neural_mode_admit, neural_devices_admit,
     neural_ids_rank_admit, neural_ids_signed, neural_stream_admit, neural_shard_admit,
     neural_resend_full, neural_cache_reach_admit, neural_delta_action,
@@ -19,10 +23,7 @@ from bindings.native_error_class import error_without_class
 from bindings.generation_buffers_door import GENERATION_BOUNDARY, generation_array, generation_copy
 from bindings.parallel_byte_native_door import _parallel_int, _parallel_view
 from bindings.parallel_mlp_native_door import (
-    mlp_snapshot, mlp_from_state, mlp_publish, mlp_validate_state,
-    mlp_gradients_open, mlp_gradients_close, mlp_gradients_on,
-    mlp_apply_from_state, mlp_batch, mlp_targets, neural_ordered_sum, neural_ordered_sum_device,
-    neural_cooperative_admit,
+    neural_ordered_sum, neural_ordered_sum_device, neural_cooperative_admit,
 )
 from bindings.native_process_pool_door import (
     process_pool_create, process_pool_map_typed, process_pool_close,
@@ -56,7 +57,7 @@ from bindings.parallel_keys_unpack import (
 )
 from core.parallel_worker_request import (
     WorkerRequest, worker_request_decode,
-    PN_MLP_GRADIENT_CACHED, PN_SAMBA_GRADIENT_CACHED, PN_MLP_UPDATE, PN_SAMBA_UPDATE,
+    PN_SAMBA_GRADIENT_CACHED, PN_SAMBA_UPDATE,
 )
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
@@ -65,7 +66,6 @@ from bindings.py_balanced import py_item
 struct ParallelNeuralBoundary(Defaultable, Movable):
     var bi: PythonObject
     var owner_cls: PythonObject
-    var mlp_cls: PythonObject
     var samba_cls: PythonObject
     var samba_call: PythonObject
     var samba_context: PythonObject
@@ -78,7 +78,6 @@ struct ParallelNeuralBoundary(Defaultable, Movable):
     def __init__(out self):
         self.bi = PythonObject(None)
         self.owner_cls = PythonObject(None)
-        self.mlp_cls = PythonObject(None)
         self.samba_cls = PythonObject(None)
         self.samba_call = PythonObject(None)
         self.samba_context = PythonObject(None)
@@ -87,7 +86,8 @@ struct ParallelNeuralBoundary(Defaultable, Movable):
         self.cache = PythonObject(None)
 
 
-comptime PARALLEL_NEURAL_BOUNDARY = SharedSlot[ParallelNeuralBoundary, "MojolearnParallelNeuralOwnerV1"]
+# V2 (2026-12-01): the layout lost `mlp_cls` with SmallMLPTrainer.
+comptime PARALLEL_NEURAL_BOUNDARY = SharedSlot[ParallelNeuralBoundary, "MojolearnParallelNeuralOwnerV2"]
 
 
 struct ParallelNeuralOwner(Movable, Writable):
@@ -133,11 +133,10 @@ def parallel_neural_initialize(args: PythonObject) raises:
     var b = PARALLEL_NEURAL_BOUNDARY.get_or_create_ptr()
     b[].bi = Python.import_module("builtins")
     b[].owner_cls = args[0]
-    b[].mlp_cls = args[1]
-    b[].samba_cls = args[2]
-    b[].samba_call = args[3]
-    b[].samba_context = args[4]
-    b[].admission_context = args[5]
+    b[].samba_cls = args[1]
+    b[].samba_call = args[2]
+    b[].samba_context = args[3]
+    b[].admission_context = args[4]
     b[].lock = Python.import_module("_thread").RLock
     if b[].samba_call is not None and py_type(b[].samba_call) is not py_type(b[].bi.len):
         raise Error("parallel neural: Samba operations must use the compiled native dispatcher")
@@ -184,8 +183,6 @@ def _neural_model_admit(owner: PythonObject, record: PythonObject) raises:
 
 def _neural_snapshot(record: PythonObject) raises -> PythonObject:
     var rec = record.downcast_value_ptr[ParallelNeuralOwner]()
-    if rec[].native.operation == NEURAL_OPERATION_MLP:
-        return mlp_snapshot(rec[].model)
     var args = _neural_values(rec[].model)
     _ = py_call(args.append, True)
     return _neural_samba("snapshot", args)
@@ -193,23 +190,17 @@ def _neural_snapshot(record: PythonObject) raises -> PythonObject:
 
 def _neural_publish(record: PythonObject, state: PythonObject) raises:
     var rec = record.downcast_value_ptr[ParallelNeuralOwner]()
-    if rec[].native.operation == NEURAL_OPERATION_MLP:
-        mlp_publish(rec[].model, state)
-    else:
-        var args = _neural_values(rec[].model)
-        _ = py_call(args.append, state)
-        _ = _neural_samba("publish", args)
+    var args = _neural_values(rec[].model)
+    _ = py_call(args.append, state)
+    _ = _neural_samba("publish", args)
 
 
 def _neural_init(owner: PythonObject, model: PythonObject, devices: PythonObject, logical: PythonObject, child_module: String) raises:
     var b = PARALLEL_NEURAL_BOUNDARY.get_or_create_ptr()
     var shards = _parallel_int(logical, 1, NEURAL_MAX_SHARDS, "logical_shards")
-    var operation = NEURAL_OPERATION_MLP
+    var operation = NEURAL_OPERATION_SAMBA
     var nk = parallel_keys()
-    if py_type(model) is b[].mlp_cls:
-        _ = mlp_snapshot(model)
-    elif py_type(model) is b[].samba_cls:
-        operation = NEURAL_OPERATION_SAMBA
+    if py_type(model) is b[].samba_cls:
         var fields = py_call(b[].bi.object.__getattribute__, model, "__dict__")
         var optimizer = py_call(b[].bi.object.__getattribute__, py_item(fields, nk[].k_optimizer), "__dict__")
         neural_accumulation_admit(Int(py=py_item(optimizer, nk[].k_accumulation_steps)))
@@ -221,7 +212,7 @@ def _neural_init(owner: PythonObject, model: PythonObject, devices: PythonObject
         var snapshot = _neural_samba("snapshot", values)
         neural_mode_admit(True, String(py_item(snapshot, nk[].k_numeric_mode)), "parallel training requires an identical model")
     else:
-        raise Error("TypeError: ParallelNeuralTrainer supports SmallMLPTrainer and SambaStack")
+        raise Error("TypeError: ParallelNeuralTrainer supports SambaStack")
     var pool = process_pool_create(devices, False, child_module)
     # A model built with device='cpu' in a process with a GPU set trains on host workers, as the
     # shard drivers run such a member (bindings/parallel_shard_native_door.mojo `_member_host`,
@@ -405,8 +396,8 @@ def _cache_header(record: PythonObject, snapshot: PythonObject, full: Bool) rais
     return header
 
 
-def _worker_model(header: PythonObject, samba: Bool, epoch: Int, version: Int) raises -> PythonObject:
-    """The worker's resident state (and, for Samba, its resident model) at
+def _worker_model(header: PythonObject, epoch: Int, version: Int) raises -> PythonObject:
+    """The worker's resident state and its resident Samba model at
     the header's version: replaced by a full state, else advanced by the
     step deltas. A worker that cannot reach the version refuses with the
     cache-miss words and the owner resends the full state."""
@@ -420,7 +411,7 @@ def _worker_model(header: PythonObject, samba: Bool, epoch: Int, version: Int) r
         py_setitem(cache, nk[].k_epoch, PythonObject(epoch))
         py_setitem(cache, nk[].k_version, PythonObject(version))
         py_setitem(cache, nk[].k_state, full)
-        py_setitem(cache, nk[].k_model, _neural_samba("from_state", _neural_values(full)) if samba else PythonObject(None))
+        py_setitem(cache, nk[].k_model, _neural_samba("from_state", _neural_values(full)))
         return cache
     var resident = py_get(cache, nk[].k_state) is not None
     var same_epoch = resident and Int(py=py_item(cache, nk[].k_epoch)) == epoch
@@ -434,20 +425,16 @@ def _worker_model(header: PythonObject, samba: Bool, epoch: Int, version: Int) r
         if neural_delta_action(version, have) == NEURAL_DELTA_SKIP:
             continue
         var state = py_item(cache, nk[].k_state)
-        var updated = PythonObject(None)
-        if samba:
-            var update_state = state
-            if entry[2] is not None:
-                update_state = py_call(b[].bi.dict, state)
-                py_setitem(update_state, nk[].k_rng, entry[2])
-            var values = _neural_values(update_state)
-            _ = py_call(values.append, entry[1])
-            updated = _neural_samba("apply", values)
-            var publish = _neural_values(py_item(cache, nk[].k_model))
-            _ = py_call(publish.append, updated)
-            _ = _neural_samba("publish", publish)
-        else:
-            updated = mlp_apply_from_state(state, entry[1])
+        var update_state = state
+        if entry[2] is not None:
+            update_state = py_call(b[].bi.dict, state)
+            py_setitem(update_state, nk[].k_rng, entry[2])
+        var values = _neural_values(update_state)
+        _ = py_call(values.append, entry[1])
+        var updated = _neural_samba("apply", values)
+        var publish = _neural_values(py_item(cache, nk[].k_model))
+        _ = py_call(publish.append, updated)
+        _ = _neural_samba("publish", publish)
         py_setitem(cache, nk[].k_state, updated)
         have = version
         py_setitem(cache, nk[].k_version, have)
@@ -479,8 +466,7 @@ def _neural_train(owner: PythonObject, record: PythonObject, supplied: PythonObj
         var shard_args = b[].bi.list()
         var stream = PythonObject(None)
         var next_rng = PythonObject(None)
-        var samba = rec[].native.operation == NEURAL_OPERATION_SAMBA
-        if samba and Float64(py=py_item(py_item(snapshot, nk[].k_config), nk[].k_dropout)) > 0:
+        if Float64(py=py_item(py_item(snapshot, nk[].k_config), nk[].k_dropout)) > 0:
             var counter = Int(py=py_item(py_item(snapshot, nk[].k_rng), nk[].k_counter))
             neural_stream_admit(counter)
             stream = counter
@@ -491,17 +477,12 @@ def _neural_train(owner: PythonObject, record: PythonObject, supplied: PythonObj
             var shard = py_call(b[].bi.tuple, shards[i])
             neural_shard_admit(len(shard))
             var args = b[].bi.list()
-            if samba:
-                var inputs = _neural_ids(shard[0])
-                _ = py_call(args.append, inputs)
-                _ = py_call(args.append, _neural_ids(shard[1]))
-                _ = py_call(args.append, stream)
-                _ = py_call(args.append, offset)
-                offset += Int(py=inputs.size)
-            else:
-                var inputs = mlp_batch(shard[0])
-                _ = py_call(args.append, inputs)
-                _ = py_call(args.append, mlp_targets(shard[1], Int(py=inputs.shape[0])))
+            var inputs = _neural_ids(shard[0])
+            _ = py_call(args.append, inputs)
+            _ = py_call(args.append, _neural_ids(shard[1]))
+            _ = py_call(args.append, stream)
+            _ = py_call(args.append, offset)
+            offset += Int(py=inputs.size)
             _ = py_call(shard_args.append, py_call(b[].bi.tuple, args))
         # The workers keep the model resident (lane migrate-neural-2): when
         # the owner's state is the one it last committed, a request carries
@@ -513,12 +494,12 @@ def _neural_train(owner: PythonObject, record: PythonObject, supplied: PythonObj
             rec[].history = b[].bi.list()
         var results = PythonObject(None)
         try:
-            results = process_pool_map_typed(rec[].pool, neural_gradient_words(samba, rec[].native, len(shard_args)),
+            results = process_pool_map_typed(rec[].pool, neural_gradient_words(rec[].native, len(shard_args)),
                                              _neural_requests(_cache_header(record, snapshot, not cached), shard_args))
         except error:
             if not neural_resend_full(cached, String(error)):
                 raise error
-            results = process_pool_map_typed(rec[].pool, neural_gradient_words(samba, rec[].native, len(shard_args)),
+            results = process_pool_map_typed(rec[].pool, neural_gradient_words(rec[].native, len(shard_args)),
                                              _neural_requests(_cache_header(record, snapshot, True), shard_args))
         var losses = b[].bi.list()
         var parts = b[].bi.list()
@@ -531,7 +512,7 @@ def _neural_train(owner: PythonObject, record: PythonObject, supplied: PythonObj
             py_setitem(update_state, nk[].k_rng, next_rng)
         var update_requests = b[].bi.list()
         _ = py_call(update_requests.append, _neural_request(update_state, parts))
-        var updated = process_pool_map_typed(rec[].update_pool, neural_update_words(samba), update_requests)[0]
+        var updated = process_pool_map_typed(rec[].update_pool, neural_update_words(), update_requests)[0]
         _neural_publish(record, updated[0])
         rec[].gradients = updated[1]
         # the committed step as a delta the workers replay: the ordered-sum
@@ -581,12 +562,9 @@ def _neural_restore(cls: PythonObject, checkpoint: PythonObject, devices: Python
     var b = PARALLEL_NEURAL_BOUNDARY.get_or_create_ptr()
     var nk = parallel_keys()
     neural_checkpoint_admit(String(py_get(checkpoint, nk[].k_schema, "")), String(py_get(checkpoint, nk[].k_reduction, "")))
-    var operation = neural_restore_operation(String(py_get(checkpoint, nk[].k_operation, "")))
-    var model = PythonObject(None)
-    if operation == NEURAL_OPERATION_MLP:
-        model = mlp_from_state(py_item(checkpoint, nk[].k_state))
-    else:
-        model = _neural_samba("from_state", _neural_values(py_item(checkpoint, nk[].k_state)))
+    # The one operation left is `samba_gradient`; any other word is refused here.
+    _ = neural_restore_operation(String(py_get(checkpoint, nk[].k_operation, "")))
+    var model = _neural_samba("from_state", _neural_values(py_item(checkpoint, nk[].k_state)))
     var owner = py_call(b[].bi.object.__new__, cls)
     _neural_init(owner, model, devices, py_item(checkpoint, nk[].k_logical_shards), child_module)
     return owner
@@ -615,34 +593,17 @@ def neural_worker_dispatch(request: WorkerRequest, payload: PythonObject) raises
     gradient, the owner's cache epoch and version); `payload` is the pair
     (model slot, arguments). REMOVED: the operation string in the payload
     and its table lookup, and the uncached `mlp_gradient` / `samba_gradient`
-    operations, which no owner sent."""
+    operations, which no owner sent; the cached MLP gradient and MLP update
+    operations with SmallMLPTrainer (2026-12-01)."""
     var b = PARALLEL_NEURAL_BOUNDARY.get_or_create_ptr()
     neural_envelope_admit(len(payload))
     var nk = parallel_keys()
     var operation = request.op
     var state = payload[0]
     var args = payload[1]
-    if operation == PN_MLP_GRADIENT_CACHED:
-        neural_gradient_words_admit(request)
-        # The worker's resident state is replaced (never edited in place) when
-        # a full state or a committed delta arrives: validate each resident
-        # state object once and open ONE gradient slot over it (the
-        # SmallMLPTrainer program, weights uploaded once) for every shard.
-        var cache = _worker_model(state, False, request.words[0], request.words[1])
-        var resident = py_item(cache, nk[].k_state)
-        var slot = py_get(cache, nk[].k_mlp_slot)
-        if slot is None or py_get(cache, nk[].k_checked_of) is not resident:
-            if slot is not None:
-                py_setitem(cache, nk[].k_mlp_slot, PythonObject(None))
-                mlp_gradients_close(Int(py=slot))
-            var opened = mlp_gradients_open(mlp_validate_state(resident))
-            slot = PythonObject(opened)
-            py_setitem(cache, nk[].k_mlp_slot, slot)
-            py_setitem(cache, nk[].k_checked_of, resident)
-        return wire_unpack(mlp_gradients_on(Int(py=slot), args[0], args[1]))
     if operation == PN_SAMBA_GRADIENT_CACHED:
         neural_gradient_words_admit(request)
-        var cache = _worker_model(state, True, request.words[0], request.words[1])
+        var cache = _worker_model(state, request.words[0], request.words[1])
         var values = _neural_values(py_item(cache, nk[].k_model))
         _ = py_call(values.append, args[0])
         _ = py_call(values.append, args[1])
@@ -650,20 +611,14 @@ def neural_worker_dispatch(request: WorkerRequest, payload: PythonObject) raises
         _ = py_call(values.append, args[2])
         _ = py_call(values.append, args[3])
         return wire_unpack(_neural_samba("model_gradients", values))
-    if operation != PN_MLP_UPDATE and operation != PN_SAMBA_UPDATE:
+    if operation != PN_SAMBA_UPDATE:
         raise Error("parallel neural: unsupported worker operation")
     neural_cooperative_admit()
     var grads = neural_ordered_sum(args)
-    var updated = PythonObject(None)
-    var step = 0
-    if operation == PN_MLP_UPDATE:
-        updated = mlp_apply_from_state(state, grads)
-        step = Int(py=py_item(py_item(updated, nk[].k_optimizer), nk[].k_step))
-    else:
-        var values = _neural_values(state)
-        _ = py_call(values.append, grads)
-        updated = _neural_samba("apply", values)
-        step = Int(py=py_item(updated, nk[].k_t))
+    var values = _neural_values(state)
+    _ = py_call(values.append, grads)
+    var updated = _neural_samba("apply", values)
+    var step = Int(py=py_item(updated, nk[].k_t))
     # The reply record (updated state, summed gradients, step), written as
     # typed nodes: the two values are UNPACKed once each, as they were inside
     # the tuple. REMOVED 2026-11-21 (lane pools-frame): the list, its three
@@ -688,7 +643,7 @@ def neural_worker(argv: PythonObject) raises:
                 var typed = worker_request_decode(Int(turn.request.unsafe_ptr()), len(turn.request) * 8)
                 # The request's PACK stays: the worker's resident state, its
                 # step deltas and the shard's Arrays are Python values of the
-                # MLP and Samba doors (mlp_gradients_on, samba "apply").
+                # Samba door (samba "model_gradients", samba "apply").
                 var result = neural_worker_dispatch(typed, process_worker_value(turn))
                 process_worker_reply_typed(socket, turn.sequence, result)
             except error:
@@ -707,7 +662,7 @@ def parallel_neural_call(operation: Int, name: PythonObject, args: PythonObject)
     if operation == PARALLEL_NEURAL_OPN_INITIALIZE:
         parallel_neural_initialize(args)
         return PythonObject(None)
-    neural_admit(operation, args, b[].owner_cls, b[].mlp_cls, b[].samba_cls, b[].admission_context)
+    neural_admit(operation, args, b[].owner_cls, b[].samba_cls, b[].admission_context)
     if operation == PARALLEL_NEURAL_OPN_INIT:
         _neural_init(args[0], args[1], args[2], args[3], child)
         return PythonObject(None)

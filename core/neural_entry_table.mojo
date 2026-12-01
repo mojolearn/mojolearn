@@ -25,14 +25,9 @@ here at module init, once per (tier, vendor) key:
                               `mamba/native_block_dispatch.mojo` (`_mojolearn_mamba`),
                               CPU `mamba/host/native_block_dispatch.mojo`
                               (`_mojolearn_mamba_host`). MAMBA_BLOCK_ABI_NAME.
-  NEURAL_TABLE_MLP_PROGRAM    SmallMLPTrainer's captured program
-                              (`autograd/small_mlp_program.mojo`): GPU
-                              `sequence/small_mlp_entry_device.mojo`
-                              (`_mojolearn_x_sequence`), CPU
-                              `sequence/small_mlp_entry_host.mojo`
-                              (`_mojolearn_x_sequence_host`). NEURAL_MLP_PROGRAM_ABI;
-                              operations are the program's own codes
-                              (SMALL_MLP_PROGRAM_OPEN .. SMALL_MLP_PROGRAM_SESSIONS).
+  (family 3, NEURAL_TABLE_MLP_PROGRAM, SmallMLPTrainer's captured program,
+                              is retired with SmallMLPTrainer, 2026-12-01; the
+                              number 3 stays unused.)
   NEURAL_TABLE_EMBEDDING      the Embedding layer's training binding
                               (`_backend.binding("_mojolearn_embedding", mode)`):
                               GPU `_mojolearn_embedding`, CPU
@@ -75,7 +70,9 @@ def neural_entry_result(result: Int, value: Int):
 comptime NEURAL_TABLE_BLOCK_FORWARD = 0
 comptime NEURAL_TABLE_BLOCK_TRAIN = 1
 comptime NEURAL_TABLE_MAMBA_TRAIN = 2
-comptime NEURAL_TABLE_MLP_PROGRAM = 3
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (family 3, NEURAL_TABLE_MLP_PROGRAM: its ABI name, operation count, publish and read branches.)
 comptime NEURAL_TABLE_EMBEDDING = 4
 comptime NEURAL_TABLE_EMBEDDING_INFER = 5
 comptime NEURAL_TABLE_LAST = 5
@@ -90,9 +87,6 @@ comptime NEURAL_BLOCK_OPERATIONS = 37
 # prefill session registry; lane mamba3-prefill-handle, 2026-11-12); the
 # capsule admissions still name 44 operations and never call them.
 comptime NEURAL_MAMBA_OPERATIONS = 47
-# The small MLP program: open, step, download, apply, close, sessions.
-comptime NEURAL_MLP_PROGRAM_ABI = "mojolearn.neural.small_mlp_program.v1"
-comptime NEURAL_MLP_PROGRAM_OPERATIONS = 6
 # The Embedding entries (a: addresses, p: Int words; the former Python
 # entries' words in their order, resident tensor handles first):
 #   EMB_OP_FORWARD        a [weight, ids, y]        p [V, d, T(, token)]     -> T * d
@@ -318,39 +312,6 @@ def neural_table_publish[family: Int](key: NeuralEntryKey, publisher: Int, entry
             comptime NAME = "MojolearnEntriesNeuralMambaTrainFastHIPV1"
             entry_table_publish[NAME](key.mode, key.vendor, publisher, [String(MAMBA_BLOCK_ABI_NAME)], [NEURAL_MAMBA_OPERATIONS], [entry])
             return
-    comptime if family == NEURAL_TABLE_MLP_PROGRAM:
-        if key.vendor == 0 and key.mode == 1:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramIdenticalCPUV1"
-            entry_table_publish[NAME](key.mode, key.vendor, publisher, [String(NEURAL_MLP_PROGRAM_ABI)], [NEURAL_MLP_PROGRAM_OPERATIONS], [entry])
-            return
-        if key.vendor == 0 and key.mode == 0:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramFastCPUV1"
-            entry_table_publish[NAME](key.mode, key.vendor, publisher, [String(NEURAL_MLP_PROGRAM_ABI)], [NEURAL_MLP_PROGRAM_OPERATIONS], [entry])
-            return
-        if key.vendor == 1 and key.mode == 1:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramIdenticalMetalV1"
-            entry_table_publish[NAME](key.mode, key.vendor, publisher, [String(NEURAL_MLP_PROGRAM_ABI)], [NEURAL_MLP_PROGRAM_OPERATIONS], [entry])
-            return
-        if key.vendor == 1 and key.mode == 0:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramFastMetalV1"
-            entry_table_publish[NAME](key.mode, key.vendor, publisher, [String(NEURAL_MLP_PROGRAM_ABI)], [NEURAL_MLP_PROGRAM_OPERATIONS], [entry])
-            return
-        if key.vendor == 2 and key.mode == 1:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramIdenticalCUDAV1"
-            entry_table_publish[NAME](key.mode, key.vendor, publisher, [String(NEURAL_MLP_PROGRAM_ABI)], [NEURAL_MLP_PROGRAM_OPERATIONS], [entry])
-            return
-        if key.vendor == 2 and key.mode == 0:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramFastCUDAV1"
-            entry_table_publish[NAME](key.mode, key.vendor, publisher, [String(NEURAL_MLP_PROGRAM_ABI)], [NEURAL_MLP_PROGRAM_OPERATIONS], [entry])
-            return
-        if key.vendor == 3 and key.mode == 1:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramIdenticalHIPV1"
-            entry_table_publish[NAME](key.mode, key.vendor, publisher, [String(NEURAL_MLP_PROGRAM_ABI)], [NEURAL_MLP_PROGRAM_OPERATIONS], [entry])
-            return
-        if key.vendor == 3 and key.mode == 0:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramFastHIPV1"
-            entry_table_publish[NAME](key.mode, key.vendor, publisher, [String(NEURAL_MLP_PROGRAM_ABI)], [NEURAL_MLP_PROGRAM_OPERATIONS], [entry])
-            return
     comptime if family == NEURAL_TABLE_EMBEDDING:
         if key.vendor == 0 and key.mode == 1:
             comptime NAME = "MojolearnEntriesNeuralEmbeddingIdenticalCPUV1"
@@ -500,31 +461,6 @@ def neural_table_entry[family: Int](key: NeuralEntryKey) raises -> NativeDescrip
         if key.vendor == 3 and key.mode == 0:
             comptime NAME = "MojolearnEntriesNeuralMambaTrainFastHIPV1"
             return entry_table_read[NAME](key.mode, key.vendor, 0, String(MAMBA_BLOCK_ABI_NAME), NEURAL_MAMBA_OPERATIONS)
-    comptime if family == NEURAL_TABLE_MLP_PROGRAM:
-        if key.vendor == 0 and key.mode == 1:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramIdenticalCPUV1"
-            return entry_table_read[NAME](key.mode, key.vendor, 0, String(NEURAL_MLP_PROGRAM_ABI), NEURAL_MLP_PROGRAM_OPERATIONS)
-        if key.vendor == 0 and key.mode == 0:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramFastCPUV1"
-            return entry_table_read[NAME](key.mode, key.vendor, 0, String(NEURAL_MLP_PROGRAM_ABI), NEURAL_MLP_PROGRAM_OPERATIONS)
-        if key.vendor == 1 and key.mode == 1:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramIdenticalMetalV1"
-            return entry_table_read[NAME](key.mode, key.vendor, 0, String(NEURAL_MLP_PROGRAM_ABI), NEURAL_MLP_PROGRAM_OPERATIONS)
-        if key.vendor == 1 and key.mode == 0:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramFastMetalV1"
-            return entry_table_read[NAME](key.mode, key.vendor, 0, String(NEURAL_MLP_PROGRAM_ABI), NEURAL_MLP_PROGRAM_OPERATIONS)
-        if key.vendor == 2 and key.mode == 1:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramIdenticalCUDAV1"
-            return entry_table_read[NAME](key.mode, key.vendor, 0, String(NEURAL_MLP_PROGRAM_ABI), NEURAL_MLP_PROGRAM_OPERATIONS)
-        if key.vendor == 2 and key.mode == 0:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramFastCUDAV1"
-            return entry_table_read[NAME](key.mode, key.vendor, 0, String(NEURAL_MLP_PROGRAM_ABI), NEURAL_MLP_PROGRAM_OPERATIONS)
-        if key.vendor == 3 and key.mode == 1:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramIdenticalHIPV1"
-            return entry_table_read[NAME](key.mode, key.vendor, 0, String(NEURAL_MLP_PROGRAM_ABI), NEURAL_MLP_PROGRAM_OPERATIONS)
-        if key.vendor == 3 and key.mode == 0:
-            comptime NAME = "MojolearnEntriesNeuralMlpProgramFastHIPV1"
-            return entry_table_read[NAME](key.mode, key.vendor, 0, String(NEURAL_MLP_PROGRAM_ABI), NEURAL_MLP_PROGRAM_OPERATIONS)
     comptime if family == NEURAL_TABLE_EMBEDDING:
         if key.vendor == 0 and key.mode == 1:
             comptime NAME = "MojolearnEntriesNeuralEmbeddingIdenticalCPUV1"
@@ -583,8 +519,6 @@ def _neural_operations[family: Int]() -> Int:
         return NEURAL_BLOCK_OPERATIONS
     elif family == NEURAL_TABLE_MAMBA_TRAIN:
         return NEURAL_MAMBA_OPERATIONS
-    elif family == NEURAL_TABLE_MLP_PROGRAM:
-        return NEURAL_MLP_PROGRAM_OPERATIONS
     else:
         return NEURAL_EMB_OPERATIONS
 

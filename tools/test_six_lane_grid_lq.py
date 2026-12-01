@@ -820,11 +820,12 @@ class NeuralWorkloadTests(unittest.TestCase):
         self.assertTrue(m1.endswith('PREBUILT=/root/grid-prebuilt'))
         mlp = [l for l in lines if ' gtestr1n.P011.bb ' in l][0]
         self.assertIn('--race neural:mlp-train-step:gaussian', mlp)
-        self.assertIn('BUILDS=build,build_linalg,build_training', mlp)  # SmallMLPTrainer requires the linalg binding
+        # the plan's bindings only: the extra linalg binding of the real mlp-train-step row left with SmallMLPTrainer
+        self.assertIn('BUILDS=build,build_training', mlp)
         self.assertNotIn('--pip', mlp)
         b = [l for l in lines if '.C00' in l]
-        self.assertEqual(len(b), 6)  # two incumbent groups (binding sets mamba / training+linalg) x 3 repeats
-        self.assertTrue(any('build_linalg' in l and '--race neural:mlp-train-step:gaussian' in l for l in b))
+        self.assertEqual(len(b), 6)  # two incumbent groups (binding sets mamba / training) x 3 repeats
+        self.assertTrue(any('build_training' in l and '--race neural:mlp-train-step:gaussian' in l for l in b))
         self.assertTrue(all('MOJOLEARN_BUILD_DEFINES' not in l for l in b))
         self.assertTrue(all(l.split()[5].startswith('gtestr1n.') for l in lines))  # new tags: the fed ledger skips none
         self.assertTrue(G.workload_selected('neural:gemm', ['neural:gemm']))

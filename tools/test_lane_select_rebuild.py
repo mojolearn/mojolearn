@@ -140,8 +140,8 @@ def test_the_public_door_a_name_is_bound_from_is_in_the_map():
     # stays in `language-model-config`'s map by the definition rule
     # (`LanguageModelConfig = ByteLanguageModelConfig`), not by a door. The
     # door rule is still held on the two eager doors.
-    _DOORS = (("python/mojolearn/umap.py", "umap"),
-              ("python/mojolearn/neural_network.py", "mlp"))
+    # (neural_network.py was the door of the `mlp` lane; both left with SmallMLPTrainer, 2026-12-01)
+    _DOORS = (("python/mojolearn/umap.py", "umap"),)
     for rel, want in _DOORS:
         lanes = rev.get(rel, set())
         assert want in lanes, f"{rel} is the public door for {want} and the lane does not reach it"

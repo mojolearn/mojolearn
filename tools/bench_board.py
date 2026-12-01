@@ -64,7 +64,7 @@ WHAT IT REUSES (it re-implements no measurement)
              protocol and JSON shape): the wheel's public neural surface
              (LanguageModelTrainer train step and logits, linalg.matmul,
              TransformerBlock, Mamba1/2/3Block, SambaStack train step and
-             forward, SmallMLPTrainer, and the CPU *Inference classes) against
+             forward, and the CPU *Inference classes) against
              torch at every fast setting it supports on the box: eager and
              torch.compile, fp32, TF32 (NVIDIA CUDA only) and bf16 autocast,
              one arm each, the precision in the arm name (bench_board_neural's

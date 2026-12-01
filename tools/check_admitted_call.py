@@ -380,7 +380,7 @@ DEBT = {
     'bindings/parallel_causal_native_door.mojo': {'cpython': 1},
     'bindings/parallel_cv_native_door.mojo': {'cpython': 1, 'native_loaded_module': 8},
     'bindings/parallel_forecast_native_door.mojo': {'native_loaded_module': 1},
-    'bindings/parallel_mlp_native_door.mojo': {'cpython': 1, 'import_module': 2},
+    'bindings/parallel_mlp_native_door.mojo': {'import_module': 1},  # lowered 2026-12-01: SmallMLPTrainer's state and target admission removed
     'bindings/parallel_neighbor_worker_door.mojo': {'native_loaded_module': 5},
     'bindings/parallel_neural_admission_unpack.mojo': {'native_loaded_module': 2},
     'bindings/parallel_neural_native_door.mojo': {'cpython': 2, 'import_module': 2},
@@ -471,8 +471,6 @@ DEBT = {
     'bindings/sequential_native_pack.mojo': {'native_loaded_module': 3},  # raised fx-tooltests 2026-11-21; raised 2026-11-28 (lane nn-unet-2: UNet construction)
     'bindings/sequential_weights_pack.mojo': {'native_loaded_module': 2},  # raised fx-tooltests 2026-11-21
     'bindings/sha256_door.mojo': {'native_loaded_module': 3},
-    'bindings/small_mlp_items_door.mojo': {'cpython': 5, 'native_loaded_module': 2},
-    'bindings/small_mlp_native_door.mojo': {'cpython': 1, 'import_module': 4},
     'bindings/spectral_umap_routes_pack.mojo': {'native_loaded_module': 2},
     'bindings/str_labels_native_door.mojo': {'cpython': 3, 'native_loaded_module': 3},
     'bindings/svc_common_unpack.mojo': {'import_module': 1, 'native_loaded_module': 1},

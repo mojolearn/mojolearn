@@ -8,7 +8,6 @@ import pytest
 
 import mojolearn
 from mojolearn import ParallelNeuralTrainer, _backend
-from mojolearn._parallel_mlp import _native_parallel_mlp as mlp
 from mojolearn._parallel_neural import _native_parallel_neural as native
 
 try:
@@ -20,7 +19,6 @@ except NameError:  # Python 3.10: the builtin is 3.11+; keep every cleanup failu
             self.exceptions = list(exceptions)
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn._native_process import _native_process
-from mojolearn.tests.test_parallel_mlp_native import model_fixture
 
 
 def pool_mirror(pool):
@@ -29,35 +27,13 @@ def pool_mirror(pool):
     return _native_process("mirror", (pool,))
 
 
-# Test-side float64 oracle of the small-MLP softmax cross-entropy gradient. It
-# lived in test_parallel_mlp_native.py until 2fb40775dc moved that file's shard
-# gradient test to checks/native_tests/training_small_mlp.mojo and deleted
-# it there; test_parallel_neural_admission.py imports it from here.
-def independent_gradient(state, x, y):
-    w1, b1, w2, b2 = (np.asarray(state['weights'][name], dtype=np.float64)
-                       for name in ('weight1', 'bias1', 'weight2', 'bias2'))
-    z = np.asarray(x, dtype=np.float64) @ w1.T + b1
-    h = np.maximum(z, 0)
-    logits = h @ w2.T + b2
-    exp = np.exp(logits - logits.max(axis=1, keepdims=True))
-    probabilities = exp / exp.sum(axis=1, keepdims=True)
-    loss = -np.log(probabilities[np.arange(len(y)), y]).mean()
-    dl = probabilities.copy()
-    dl[np.arange(len(y)), y] -= 1
-    dl /= len(y)
-    dh = (dl @ w2) * (z > 0)
-    return loss, [dh.T @ x, dh.sum(axis=0), dl.T @ h, dl.sum(axis=0)]
+# SmallMLPTrainer's parallel tests (the float64 gradient oracle, the complete MLP training, checkpoint replay
+# and child audit, the worker-failure rollback) left with SmallMLPTrainer on 2026-12-01 (docs/TOMBSTONES.md
+# SMALL_MLP_TRAINER); the Samba tests below keep the owner, its workers and its checkpoint replay covered.
 
 
 def checked(operation, *args):
     return audit_native_call(native, operation, args).assert_native()
-
-
-def training_state(checkpoint):
-    state = checkpoint['state']
-    arrays = [np.asarray(state['weights'][key]).tobytes() for key in state['parameter_order']]
-    arrays.extend(np.asarray(state['optimizer'][key]).tobytes() for key in ('m', 'v', 'flags'))
-    return (arrays, state['optimizer']['step'], state['config'], state['data_schedule'])
 
 
 @pytest.fixture(autouse=True)
@@ -75,7 +51,7 @@ sys.stdout = (directory / (str(os.getpid()) + '.stdout.log')).open('w', bufferin
 sys.stderr = (directory / (str(os.getpid()) + '.stderr.log')).open('w', buffering=1)
 from mojolearn import _backend
 # Through the public module: importing the private _parallel_neural first
-# re-enters it half-initialized (_parallel_mlp -> parallel_training -> it).
+# re-enters it half-initialized (parallel_training -> it).
 from mojolearn.parallel_training import _native_parallel_neural
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn._gpu_witness import visible_gpu_inventory, worker_process_inventory
@@ -93,122 +69,6 @@ audit.assert_native()
     package_parent = str(__import__('pathlib').Path(mojolearn.__file__).resolve().parent.parent)
     monkeypatch.setenv('PYTHONPATH', os.pathsep.join((str(tmp_path), package_parent, os.environ.get('PYTHONPATH', ''))))
     return 'native_neural_audit_child'
-
-
-def test_complete_training_oracle_checkpoint_replay_and_child_audit(tmp_path, monkeypatch):
-    child_module = audited_child_module(tmp_path, monkeypatch)
-    devices = tuple(map(int, os.environ.get('MOJOLEARN_PARALLEL_NEURAL_DEVICES', '0').split(',')))
-    if _backend.vendor() == 'cpu' and len(devices) > 1:
-        pytest.skip('existing cooperative CPU update supports one device only')
-    logical = max(2, len(devices))
-    model = model_fixture()
-    initial = audit_native_call(mlp, 'snapshot', (model,)).assert_native()
-    shards = []
-    expected_losses, expected_grads = [], []
-    for i in range(logical):
-        x = np.zeros((3, 8), np.float32)
-        x[:, 0] = [1. + .125*i, -.25, .5]
-        y = np.array([0, 1, 2], np.int64)
-        shards.append((x, y))
-        loss, grads = independent_gradient(initial, x, y)
-        expected_losses.append(loss)
-        expected_grads.append(grads)
-    summed = [sum(part[j] for part in expected_grads) for j in range(4)]
-    owner = object.__new__(ParallelNeuralTrainer)
-    checked('init_with_worker', owner, model, devices, logical, child_module)
-    replay = None
-    pids = []
-    gradient_pids = []
-    update_pid = None
-    try:
-        result = audit_native_call(owner.train_step, shards).assert_native()
-        np.testing.assert_allclose(result['losses'], expected_losses, rtol=3e-6, atol=3e-7)
-        assert result['completed_steps'] == 1
-        retained = audit_native_call(owner.export_gradients).assert_native()
-        for observed, expected in zip(retained, summed):
-            np.testing.assert_allclose(np.asarray(observed), expected, rtol=5e-6, atol=5e-7)
-        checkpoint = audit_native_call(owner.checkpoint).assert_native()
-        cfg = initial['config']
-        for key, gradient in zip(initial['parameter_order'], summed):
-            expected = np.asarray(initial['weights'][key], dtype=np.float64) * (1-cfg['lr']*cfg['weight_decay'])
-            expected -= cfg['lr'] * gradient / (np.abs(gradient) + cfg['eps'])
-            np.testing.assert_allclose(np.asarray(checkpoint['state']['weights'][key]), expected, rtol=6e-6, atol=6e-7)
-        replay = audit_native_call(ParallelNeuralTrainer.from_checkpoint, checkpoint, devices=(devices[0],)).assert_native()
-        # The portable checkpoint and both restored/live owners have distinct
-        # parameter storage; changing the saved bytes cannot alter replay.
-        np.asarray(checkpoint['state']['weights']['weight1'])[:] = 99
-        audit_native_call(owner.train_step, shards).assert_native()
-        audit_native_call(replay.train_step, shards).assert_native()
-        assert training_state(audit_native_call(owner.checkpoint).assert_native()) == training_state(audit_native_call(replay.checkpoint).assert_native())
-        gradient_pids = [worker['pid'] for worker in pool_mirror(owner._pool)['workers']]
-        update_pid = pool_mirror(owner._update_pool)['workers'][0]['pid']
-        pids = gradient_pids + [update_pid]
-        # one device: the update runs on the gradient worker (one pool)
-        assert len(set(pids)) == len(devices) + (0 if len(devices) == 1 else 1)
-    finally:
-        primary = sys.exc_info()[1]
-        cleanup_errors = []
-        # Capture identities even when training or the independent oracle
-        # fails, then give every child time to retain its complete audit.
-        workers = pool_mirror(owner._pool)['workers'] + pool_mirror(owner._update_pool)['workers']
-        pids = sorted(set(pids + [worker['pid'] for worker in workers]))
-        for active in (owner, replay):
-            if active is not None:
-                try:
-                    audit_native_call(active.close).assert_native()
-                except BaseException as error:
-                    cleanup_errors.append(error)
-        if primary is not None:
-            primary.add_note('Full native child stdout/stderr and audit reports: ' + str(tmp_path))
-            for path in sorted(tmp_path.glob('*.stderr.log')):
-                # The entire diagnostic stays on disk; retain the final
-                # relevant lines on the original failure without masking it.
-                primary.add_note(str(path) + '\n' + '\n'.join(path.read_text().splitlines()[-12:]))
-            for error in cleanup_errors:
-                primary.add_note('Native child cleanup also failed: ' + repr(error))
-        elif cleanup_errors:
-            raise ExceptionGroup('native child cleanup failures; evidence: ' + str(tmp_path), cleanup_errors)
-    reports = {}
-    for pid in pids:
-        path = tmp_path / (str(pid) + '.json')
-        assert path.exists(), 'complete native training worker audit missing: ' + str(path)
-        report = json.loads(path.read_text())
-        assert report['exception'] is None, report
-        for key in ('python_frames', 'forbidden_native_calls', 'wrapper_work', 'unobserved_existing_threads'):
-            assert not report[key], report
-        reports[pid] = report
-    if _backend.vendor() in ('cuda', 'hip'):
-        from mojolearn._gpu_witness import require_distinct_workers
-        inventories = [reports[pid]['inventory'] for pid in gradient_pids]
-        require_distinct_workers(inventories, _backend.vendor(), len(devices))
-        expected_uuids = {row['devices'][0]['uuid'] for row in inventories}
-        actual_uuids = {row['uuid'] for row in reports[update_pid]['inventory']['devices']}
-        assert actual_uuids == expected_uuids
-
-
-def test_worker_failure_rolls_back_and_retry_restarts_owned_processes():
-    model = model_fixture()
-    state = model.state_dict()
-    np.asarray(state['weights']['weight1'])[0, 0] = 2
-    model.load_state_dict(state)
-    owner = object.__new__(ParallelNeuralTrainer)
-    audit_native_call(owner.__init__, model, devices=(0,), logical_shards=1).assert_native()
-    x = np.zeros((1, 8), np.float32)
-    x[0, 0] = np.finfo(np.float32).max
-    y = np.array([0], np.int32)
-    try:
-        before = audit_native_call(owner.checkpoint).assert_native()
-        failed = audit_native_call(owner.train_step, [(x, y)])
-        assert isinstance(failed.exception, RuntimeError), failed.report()
-        for key in ('python_frames', 'forbidden_native_calls', 'wrapper_work', 'unobserved_existing_threads'):
-            assert not failed.report()[key], failed.report()
-        assert training_state(audit_native_call(owner.checkpoint).assert_native()) == training_state(before)
-        assert pool_mirror(owner._pool)['workers'] == []
-        assert pool_mirror(owner._pool)['closed'] is False
-        x[0, 0] = 1
-        assert audit_native_call(owner.train_step, [(x, y)]).assert_native()['completed_steps'] == 1
-    finally:
-        audit_native_call(owner.close).assert_native()
 
 
 def test_samba_parallel_dropout_clipping_schedule_and_checkpoint_replay(tmp_path, monkeypatch):

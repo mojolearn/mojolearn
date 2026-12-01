@@ -751,7 +751,7 @@ jobs:
       # embedding_infer; the isolation forest through core), recorded on the
       # M4's Metal set and predicted here through the bindings built above.
       # The neural binding has no saved-model recording: its gate is the
-      # covered lanes' four-column diff below, whose mlp, transformer, mamba
+      # covered lanes' four-column diff below, whose transformer, mamba
       # and samba infer, batch, batchscale and ragged cells a CPU column
       # asks through the public inference classes over _mojolearn_neural_host.
       - name: Saved-model host gate (forecast, mixture, GP, HDBSCAN, IVF, embedding), every recorded prediction

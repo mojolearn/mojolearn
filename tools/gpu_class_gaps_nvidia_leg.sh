@@ -59,7 +59,7 @@ JOBS="${MOJOLEARN_COMPILE_JOBS:-8}"
 # four gbdt lanes that share _mojolearn_gbdt with gbdt-query-rmse.
 LANES_A=gbdt-query-rmse,gbdt-categorical-ctr-tables,gbdt-pair-logit,gbdt-tensor-ctr-tables,gbdt-yeti-rank,gmm-random-init-sample,gmm-sample,gp-normalize-y,gp-optimize,gp-optimize-restarts,gp-sample-y,gp-sample-y-normalize,gpc,gpc-multiclass,ivf-extend,kernel-ridge-laplacian,kernel-ridge-poly,kernel-ridge-sigmoid,nystroem-laplacian,nystroem-poly,nystroem-sigmoid,svc-poly
 # PHASE B: the apple-only weight-format and gemm lanes. Two classes, not three.
-LANES_B=gemm-bf16,gemm-int8,mamba1-bf16w,mamba1-int8w,mamba2-bf16w,mamba2-int8w,mamba3-bf16w,mamba3-int8w,mlp-bf16w,mlp-int8w,samba-bf16w,samba-int8w,transformer-bf16w,transformer-int8w
+LANES_B=gemm-bf16,gemm-int8,mamba1-bf16w,mamba1-int8w,mamba2-bf16w,mamba2-int8w,mamba3-bf16w,mamba3-int8w,samba-bf16w,samba-int8w,transformer-bf16w,transformer-int8w
 
 say() { echo "$@" >> "$G"; }
 run() {

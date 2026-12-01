@@ -6,7 +6,7 @@ import tempfile
 from ._verify_api import resolve, encode
 
 NAMES=frozenset(('LanguageModelConfig','LanguageModelInference',
- 'LanguageModelTrainer','ParallelByteLanguageModelTrainer','ParallelNeuralTrainer','SmallMLPTrainer'))
+ 'LanguageModelTrainer','ParallelByteLanguageModelTrainer','ParallelNeuralTrainer'))
 
 #: ParallelByteLanguageModelTrainer's three placements, one class (the former
 #: Pooled/Offloaded classes are its schedule option): every endpoint runs on
@@ -34,16 +34,22 @@ def tiny_lm():
     return model,shape,np.array([[0,1,2]],np.int32)
 
 
-def tiny_mlp():
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (`tiny_mlp`, SmallMLPTrainer's fixture and its endpoint checks; ParallelNeuralTrainer takes `tiny_samba`.)
+
+
+def tiny_samba():
+    """The smallest SambaStack (the neural API fixture's: one attention block, d_model 32, vocab 4), bound to the
+    running side, for ParallelNeuralTrainer's checks."""
     import numpy as np
-    # Bound to the running side (w3f7-a, 2026-11-24): built from the bare
-    # package it carried no device, so SmallMLPTrainer's checks ran on the
-    # installation's default on both sides, and ParallelNeuralTrainer (a
-    # devices= driver that runs on the side its member carries) refused it.
-    SmallMLPTrainer=resolve('mojolearn.SmallMLPTrainer')
-    weights=[(np.arange(n,dtype=np.float32)%7-3).reshape(shape)/32 for n,shape in
-             [(128,(16,8)),(16,(16,)),(48,(3,16)),(3,(3,))]]
-    return SmallMLPTrainer(*weights,data_schedule={'fixture':'public-api-v1'},lr=.125)
+    from . import SambaConfig
+    SambaStack=resolve('mojolearn.SambaStack')
+    config=SambaConfig(4,32,['attention'],n_heads=1,intermediate=32)
+    weights={key:(np.ones(shape,np.float32) if 'norm' in key else
+                  (np.arange(np.prod(shape),dtype=np.float32).reshape(shape)%7-3)/32)
+             for key,shape in config.registry()}
+    return SambaStack(config,weights)
 
 
 def training_checks(recorder,public,methods):
@@ -106,28 +112,13 @@ def training_checks(recorder,public,methods):
             return model.step_
         finally:model.close()
     def check(method):
-        if name in ('SmallMLPTrainer','ParallelNeuralTrainer'):
-            m=tiny_mlp();x=np.arange(16,dtype=np.float32).reshape(2,8)/32;y=np.array([0,2],np.int32)
-            if name=='ParallelNeuralTrainer':
-                p=cls(m,devices=(0,),logical_shards=1)
-                try:
-                    other=cls.from_checkpoint(p.checkpoint(),devices=(0,))
-                    try:return other.checkpoint()
-                    finally:other.close()
-                finally:p.close()
-            if method=='train_steps':
-                try:return m.train_steps(x,y,1)
-                except RuntimeError as error:
-                    assert 'Apple FAST training binding' in str(error)
-                    return {'availability':'fast-only multistep refused in identical','numerical_execution':False}
-            m.train_step(x,y)
-            if method=='predict_logits_sessions':return m.predict_logits_sessions([x[:1],x[1:]])
-            if method=='step_:get':assert m.step_==1;return m.step_
-            if method=='load_state_dict':
-                other=tiny_mlp();other.load_state_dict(m.state_dict())
-                assert encode(other.state_dict())==encode(m.state_dict())
-                return other.predict_logits_sessions([x])
-            return m.state_dict()
+        if name=='ParallelNeuralTrainer':
+            p=cls(tiny_samba(),devices=(0,),logical_shards=1)
+            try:
+                other=cls.from_checkpoint(p.checkpoint(),devices=(0,))
+                try:return other.checkpoint()
+                finally:other.close()
+            finally:p.close()
         source,shape,ids=tiny_lm()
         try:
             if name=='LanguageModelConfig':

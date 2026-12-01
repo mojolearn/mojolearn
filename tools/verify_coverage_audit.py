@@ -1405,7 +1405,7 @@ NEW_LANES = frozenset({"gp-lml-theta", "cross-vendor-fold", "sequence-moe-backwa
                        "public-numeric-metadata", "public-randomized-search", "public-residual-dropout",
                        "public-scorer-factories", "public-sparse-encode", "public-theta-variants",
                        "public-validation-learning-curves", "scaler-fit-transform", "multioutput-ridge",
-                       "x-ridge-cv-kfold", "neural-trainer-unfused", "svc-gamma-scale",
+                       "x-ridge-cv-kfold", "svc-gamma-scale",
                        # lane coverage-gap-lanes-20261025
                        "public-set-params",
                        # lane fix-d1-decode-sessions (2026-11-08)
@@ -1482,8 +1482,6 @@ NEW_LANE_PURPOSE = {
     "multioutput-ridge": "MultiOutputRegressor over Ridge: `ridge_predict_multi`",
     "x-ridge-cv-kfold": "RidgeCV with an integer cv: `x_linear_best_alpha`",
     "svc-gamma-scale": "SVC and SVR with gamma='scale': `scale_gamma_limbs`",
-    "neural-trainer-unfused": "ParallelNeuralTrainer (its shard gradients on the SmallMLPTrainer program): "
-                              "`small_mlp_program` (loss and gradients)",
 }
 
 
@@ -1994,9 +1992,9 @@ ANNOTATIONS_BY_SRC.update({
         "the parallel trainers' workers with; par-* lanes run on two-device boxes"),
     ("parallel_mlp_call", _TOK): (
         "covered", ["par-mlp"],
-        "mojolearn._parallel_neural imports _parallel_mlp, whose import-time `initialize` call hands the "
-        "parallel MLP owner (bindings/parallel_mlp_native_door.mojo) SmallMLPTrainer, AdamW and the training "
-        "binding it builds its replicas from; par-* lanes run on two-device boxes"),
+        "mojolearn._parallel_neural's import-time `initialize` call hands the ordered gradient sum "
+        "(bindings/parallel_mlp_native_door.mojo) the training binding of the process mode; par-* lanes run on "
+        "two-device boxes"),
     ("pca_native_call", _TOK): (
         "covered", ["pca", "pca-whiten", "pca-inverse", "pca-whiten-inverse", "pca-full-whiten",
                     "x-decomp-pca-randomized", "classical-float16-sequences"],
