@@ -1,17 +1,4 @@
 {
- "_doc": [
-  "DECLARED: the families each lane TESTS, for the 144 lanes of batch F (lane post090-vsplit-F, 2026-12-01;",
-  "docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md section 4): the lanes that run several families' estimators by design",
-  "(the generic and check-generic registry walks, coverage, parallel_single, m_*, functions_msel, scorecard, the",
-  "public gap lanes) and the six with no derived home (cross-val, gp*, kernel-ridge). Written by hand from what each",
-  "lane's body runs: its estimators' and functions' families, plus what the product connects for them by design",
-  "(trees meta-estimators register the estimators binding; model_selection connects the x_trees tables; Scrublet",
-  "fits PCA and k-NN). The generic lanes' sets are their GROUP's (tools/identity_lanes/generic.py `_generic_walk`",
-  "now reads only the group's names). A record that shows a family outside the set refuses the lane",
-  "(tools/release_families.py record_problems): the smoke's lanes/LANE_LOADS.txt then names it, and either the",
-  "product stops loading it (batches B, C, D, E) or the set here is widened. Declared here though their files",
-  "belong to other batches: functions.py (A) and functions_training.py (D, neural)."
- ],
  "bootstrap": "series",
  "check-generic-cluster": [
   "cluster",
@@ -457,31 +444,7 @@
   "linear",
   "trees"
  ],
- "gp": [
-  "kernel",
-  "linalg",
-  "prep"
- ],
- "gp-normalize-y": [
-  "kernel",
-  "linalg",
-  "prep"
- ],
- "gp-sample-y": [
-  "kernel",
-  "linalg",
-  "prep"
- ],
- "gp-sample-y-normalize": [
-  "kernel",
-  "linalg",
-  "prep"
- ],
  "ivf-short-fill": "cluster",
- "kernel-ridge": [
-  "kernel",
-  "linalg"
- ],
  "kernel-ridge-wide": [
   "kernel",
   "linalg"
