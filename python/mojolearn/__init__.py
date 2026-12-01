@@ -322,6 +322,7 @@ _LAZY_NAMES = {
     "CrostonSBA": "._expansion_sequence", "ETS": "._expansion_sequence", "DampedETS": "._expansion_sequence",
     "GARCH": "._expansion_sequence", "ProphetForecaster": "._expansion_sequence",
     "MoEBlock": "._expansion_sequence", "Sequential": "._expansion_sequence", "UNet": "._expansion_sequence",
+    "LanguageModel": "._expansion_sequence",  # lane p090n-bytelm
     "Conv3d": "._expansion_sequence", "ConvTranspose2d": "._expansion_sequence",  # nn-layers-3d
     "ConvTranspose3d": "._expansion_sequence", "Upsample": "._expansion_sequence",  # nn-layers-3d
     "SCVI": "._expansion_sequence",  # lane scvi-2

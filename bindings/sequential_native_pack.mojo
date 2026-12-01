@@ -54,6 +54,15 @@ from bindings.sequential_execution_pack import sequential_predict_seg_labels_dty
 from bindings.sequential_execution_pack import sequential_predict_dtype  # lane fp16-infer-2
 from bindings.sequential_sliding_window_pack import sequential_sliding_window  # lane nn-3d-infer
 from bindings.sequential_step_pack import sequential_step, sequential_step_part, sequential_forward_train  # p090n-step
+from bindings.sequential_language_model_unpack import (  # lane p090n-bytelm
+    language_model_plan,
+    language_model_input_shape,
+    sequential_language_model_layers,
+    sequential_language_model_parameters,
+    LM_ARG_DEVICE,
+    LM_ARG_MODE,
+    LM_ARG_PARAMETERS,
+)
 from bindings.sequential_unet_unpack import (  # lane nn-unet-2
     unet_plan,
     unet_input_shape,
@@ -252,6 +261,19 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
                     result = sequential_step(mods, model, args, part, context)
                 elif name == "forward_train":
                     result = sequential_forward_train(mods, model, args, context)
+                elif name == "language_model":
+                    # lane p090n-bytelm: LanguageModel(...) with the Sequential class as `model` (admitted by
+                    # sequential_admit's class branch): a new Sequential constructed as Sequential(numeric_mode,
+                    # input_shape=(length,), device=) is, the decoder's layers appended, compiled, and, when
+                    # given, the registry's parameters copied in (bindings/sequential_language_model_unpack.mojo)
+                    var plan = language_model_plan(mods, args, context)
+                    var created = py_call(native_loaded_module("builtins").object.__new__, model)
+                    _sequential_construct(mods, created, args[LM_ARG_MODE], language_model_input_shape(plan),
+                                          args[LM_ARG_DEVICE], nk, context)
+                    sequential_language_model_layers(mods, created, plan, context)
+                    if args[LM_ARG_PARAMETERS] is not None:
+                        sequential_language_model_parameters(mods, created, plan, args[LM_ARG_PARAMETERS], context)
+                    result = created
                 else:
                     raise Error("Sequential: unknown native operation")
             else:
