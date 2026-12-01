@@ -37,12 +37,13 @@ from autograd.nn_optim import (
     NN_OPT_RADAM, NN_SCHED_CONSTANT_FACTOR, NN_SCHED_CYCLIC, NN_SCHED_LINEAR, NN_SCHED_POLYNOMIAL,
     NN_SCHED_WARMUP_COSINE, nn_train_admit,
 )
+from autograd.nn_losses3_ops import NN_IGNORE_INDEX_DEFAULT, NN_MARGIN_P_DEFAULT, nn_loss_admit  # lane p090n-loss2
 
 comptime NN_COMPILE_OPTIONS = 45
 
 # lane p090n-optim: compile's fourth options tuple (python/mojolearn/_x_sequence_model.py), the arguments of this
 # lane's optimizers, schedules, training words and losses
-comptime NN_COMPILE_EXTRA = 19
+comptime NN_COMPILE_EXTRA = 21
 comptime _X_START_FACTOR = 0
 comptime _X_END_FACTOR = 1
 comptime _X_TOTAL_ITERS = 2
@@ -62,6 +63,9 @@ comptime _X_ACCUMULATION_STEPS = 15
 comptime NN_X_LOG_INPUT = 16
 comptime NN_X_FULL = 17
 comptime NN_X_MARGIN = 18
+# lane p090n-loss2: cross_entropy's and nll's ignore_index, multi_margin's p (autograd/nn_losses3_ops.mojo)
+comptime NN_X_IGNORE_INDEX = 19
+comptime NN_X_P = 20
 
 
 def _f(b: PythonObject, v: PythonObject) raises -> Float64:
@@ -70,6 +74,18 @@ def _f(b: PythonObject, v: PythonObject) raises -> Float64:
 
 def _or(b: PythonObject, v: PythonObject, default: Float64) raises -> Float64:
     return default if v is None else _f(b, v)
+
+
+def _clip_norm(b: PythonObject, v: PythonObject, lamb: Bool) raises -> Float64:
+    """max_grad_norm's word (lane p090n-loss2): 'auto' (the default) is timm's 1.0 for lamb and no clip for
+    every other optimizer; None and 0 do not clip; a number is the norm (admitted >= 0 by the callers)."""
+    if v is None:
+        return 0.0
+    if py_type(v) is b.str:
+        if String(py=py_call(b.str, v)) == "auto":
+            return 1.0 if lamb else 0.0
+        raise Error("ValueError: max_grad_norm must be a number >= 0, None or 'auto'")
+    return _f(b, v)
 
 
 def _need(b: PythonObject, v: PythonObject, what: String) raises -> Float64:
@@ -136,9 +152,9 @@ def nn_optim_compile_words(
             flags |= 1
         if Bool(py=options[26]):
             flags |= 2
-        # lane p090n-optim: max_grad_norm defaults to None for every optimizer; lamb's None is timm's 1.0 and 0
-        # does not clip (before, the default was 1.0 and None did not clip)
-        f7 = _or(b, options[24], 1.0)
+        # lane p090n-loss2: max_grad_norm's default 'auto' is timm's 1.0 here (the documented default before lane
+        # p090n-optim), None and 0 do not clip (as before p090n-optim made None mean 1.0)
+        f7 = _clip_norm(b, options[24], True)
         if f7 > 0.0:
             flags |= NN_LAMB_CLIP
     # lane p090n-optim: torch.optim.NAdam, Adamax, RAdam and Adadelta, after every older name
@@ -246,7 +262,7 @@ def nn_optim_compile_words(
     # lane p090n-optim: the training words (autograd/nn_optim.mojo NN_TRAIN_MARK), stored only when one is set, so
     # a model compiled without them keeps the options, fit words and checkpoint it had
     if extra is not None:
-        var clip_norm = 0.0 if optimizer == "lamb" else _or(b, options[24], 0.0)
+        var clip_norm = 0.0 if optimizer == "lamb" else _clip_norm(b, options[24], False)
         var clip_value = _or(b, extra[_X_CLIP_GRAD_VALUE], 0.0)
         var acc = extra[_X_ACCUMULATION_STEPS]
         if acc is None or py_type(acc) is b.bool or py_type(acc) is b.float:
@@ -258,6 +274,20 @@ def nn_optim_compile_words(
         if clip_norm > 0.0 or clip_value > 0.0 or accum_f > 1.0:
             py_setitem(dst, PythonObject("train_words"),
                        Python.tuple(PythonObject(clip_norm), PythonObject(clip_value), PythonObject(Int(accum_f))))
+        # lane p090n-loss2: the loss words (autograd/nn_losses3_ops.mojo NN_LOSS_MARK), stored only when one differs
+        # from its default, so a model compiled without them keeps the options, fit words and checkpoint it had
+        var ignore = extra[NN_X_IGNORE_INDEX]
+        var margin_p = extra[NN_X_P]
+        if ignore is None or py_type(ignore) is b.bool or py_type(ignore) is b.float or py_type(ignore) is b.str:
+            raise Error("TypeError: ignore_index must be an integer")
+        if margin_p is None or py_type(margin_p) is b.bool or py_type(margin_p) is b.float or py_type(margin_p) is b.str:
+            raise Error("TypeError: p must be the integer 1 or 2")
+        var ignore_f = _f(b, ignore)
+        var p_f = _f(b, margin_p)
+        nn_loss_admit(ignore_f, p_f)
+        if ignore_f != Float64(NN_IGNORE_INDEX_DEFAULT) or p_f != Float64(NN_MARGIN_P_DEFAULT):
+            py_setitem(dst, PythonObject("loss_words"),
+                       Python.tuple(PythonObject(Int(ignore_f)), PythonObject(Int(p_f))))
     py_setitem(dst, nk[].k_flags, PythonObject(flags))
     py_setitem(dst, nk[].k_f1, PythonObject(f1))
     py_setitem(dst, nk[].k_f2, PythonObject(f2))

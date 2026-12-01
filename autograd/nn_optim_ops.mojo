@@ -19,12 +19,11 @@
 #             g = (A + g_k) / k, the mean, left in the gradient vector for the step.
 #   clip      clip_grad_norm_'s coefficient (autograd/optim.mojo op_ago_norm_acc's cell [total_norm, coef]) times
 #             each word, then clip_grad_value_'s clamp to [-v, v] (a NaN stays a NaN, as torch.clamp), stored.
-#             The same operations as autograd/optim.mojo op_agh_opt_scaled's prelude (the session's clip); that
-#             prelude is fused there into op_opt's launch, which this lane cannot reach without editing the shared
-#             module, so the words are written once more here: `nno_clip_word` (DOUBT for the integrator: make
-#             op_agh_opt_scaled call nno_clip_word, or move it to a module both import).
+#             The one body is autograd/optim.mojo clip_grad_word, which the session's clip (op_agh_opt_scaled,
+#             fused there into op_opt's launch) calls too (lane p090n-loss2: nno_clip_word, its second copy, is gone).
 from sequence.ops import FP, Args, add, fma3, ld, lerp, mul, st, sub
 from checks.numerics import ftz, identical_div, identical_sqrt
+from autograd.optim import clip_grad_word
 
 comptime OP_NNO_RADAM = 7540
 comptime OP_NNO_ADADELTA = 7541
@@ -37,20 +36,6 @@ comptime OP_NNO_LAST = 7559
 comptime NNO_ACCUM_FIRST = 0
 comptime NNO_ACCUM_ADD = 1
 comptime NNO_ACCUM_FINISH = 2
-
-
-@always_inline
-def nno_clip_word(g: Float32, coef: Float32, bits: Int, v: Float32) -> Float32:
-    """One gradient word clipped: times the norm clip's coefficient (bits bit 0), then clamped to [-v, v] (bit 1)."""
-    var w = g
-    if (bits & 1) != 0:
-        w = mul(coef, w)
-    if (bits & 2) != 0:
-        if w > v:
-            w = v
-        elif w < -v:
-            w = -v
-    return w
 
 
 @always_inline
@@ -113,7 +98,7 @@ def op_nno_accum(t: Int, a: Args):
 def op_nno_clip_apply(t: Int, a: Args):
     """p0 grads, p1 the step's cell [total_norm, coef] (autograd/optim.mojo op_ago_norm_acc); i0 bits (bit 0 the
     norm clip, bit 1 the value clamp), f0 the clamp bound v. The clipped word is stored in place."""
-    st(a.p0, t, nno_clip_word(ld(a.p0, t), ld(a.p1, 1) if (a.i0 & 1) != 0 else Float32(1.0), a.i0, a.f0))
+    st(a.p0, t, clip_grad_word(ld(a.p0, t), ld(a.p1, 1) if (a.i0 & 1) != 0 else Float32(1.0), a.i0, a.f0))
 
 
 @always_inline

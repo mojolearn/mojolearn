@@ -23,6 +23,7 @@ from autograd.model_execution import model_float_words
 from autograd.model_verify import model_input_id_range
 from autograd.nn_optim import NN_SCHED_ARGS, nn_opt_keeps_third
 from autograd.nn_optim import NN_TRAIN_MARK, NN_TRAIN_WORDS  # lane p090n-optim
+from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS  # lane p090n-loss2
 # nn-blocks-pgseq begin
 from bindings.nn_pgseq_compile_pack import pgseq_door_words, pgseq_resolved_options, pgseq_words_tuple
 # nn-blocks-pgseq end
@@ -161,6 +162,17 @@ def sequential_save(mut mods: NativeModules, model: PythonObject, path: PythonOb
         fp.append(Float64(NN_TRAIN_MARK))
         for k in range(NN_TRAIN_WORDS - 1):  # small-loop(3: the training words)
             fp.append(Float64(py=train[k]))
+    # lane p090n-loss2: compile's loss words behind their mark, after the training words
+    var loss_words = py_get(options, PythonObject("loss_words"))
+    if loss_words is not None and len(loss_words) == NN_LOSS_WORDS - 2:
+        if not sched_given:
+            for _ in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words, none given)
+                fp.append(0.0)
+            sched_given = True
+        fp.append(Float64(NN_LOSS_MARK))
+        fp.append(Float64(py=loss_words[0]))
+        fp.append(Float64(py=loss_words[1]))
+        fp.append(0.0)
     if param_groups is not None:
         if not sched_given:
             for _ in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words, none given)
@@ -249,6 +261,11 @@ def sequential_load_checkpoint(mut mods: NativeModules, cls: PythonObject, path:
                    Python.tuple(PythonObject(fp[groups_at + 1]), PythonObject(fp[groups_at + 2]),
                                 PythonObject(Int(fp[groups_at + 3]))))
         groups_at += NN_TRAIN_WORDS
+    # lane p090n-loss2: the loss words, behind their mark, before the groups'
+    if len(fp) >= groups_at + NN_LOSS_WORDS and fp[groups_at] == Float64(NN_LOSS_MARK):
+        py_setitem(options, PythonObject("loss_words"),
+                   Python.tuple(PythonObject(Int(fp[groups_at + 1])), PythonObject(Int(fp[groups_at + 2]))))
+        groups_at += NN_LOSS_WORDS
     if len(fp) > groups_at:
         var saved = List[Float64]()
         for k in range(groups_at, len(fp)):  # driver-loop: over the saved group words (load, once)

@@ -67,10 +67,29 @@ def test_defaults_follow_pytorch():
     assert "train_words" not in _model().compile()._options
     o = _model().compile(max_grad_norm=1.0, accumulation_steps=2)._options
     assert tuple(o["train_words"]) == (1.0, 0.0, 2)
-    # lamb clips inside its own step: its max_grad_norm is f7 (None: timm's 1.0, 0: no clip)
-    assert _model().compile(optimizer="lamb")._options["f7"] == 1.0
-    assert _model().compile(optimizer="lamb", max_grad_norm=0)._options["f7"] == 0.0
+    # lamb clips inside its own step: its max_grad_norm is f7
     assert "train_words" not in _model().compile(optimizer="lamb", max_grad_norm=2.0)._options
+
+
+@pytest.mark.parametrize("value, lamb_norm, other_norm", [
+    ("auto", 1.0, None),   # the default: timm's 1.0 for lamb, no clip for the other optimizers
+    (None, 0.0, None),     # None never clips
+    (0, 0.0, None),        # nor does 0
+    (0.5, 0.5, 0.5),       # a number is the norm
+])
+def test_max_grad_norm_none_default_value_and_zero(value, lamb_norm, other_norm):
+    kw = {} if value == "auto" else dict(max_grad_norm=value)
+    lamb = _model().compile(optimizer="lamb", **kw)._options
+    assert lamb["f7"] == lamb_norm
+    assert (lamb["flags"] & 16 != 0) == (lamb_norm > 0.0)  # NN_LAMB_CLIP
+    adam = _model().compile(optimizer="adam", **kw)._options
+    if other_norm is None:
+        assert "train_words" not in adam
+    else:
+        assert tuple(adam["train_words"]) == (other_norm, 0.0, 1)
+    with pytest.raises((ValueError, TypeError, RuntimeError)) as info:
+        _model().compile(optimizer="lamb", max_grad_norm="none")
+    assert "max_grad_norm must be" in str(info.value)
 
 
 @pytest.mark.parametrize("kw, message", [

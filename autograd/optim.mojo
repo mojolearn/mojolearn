@@ -207,22 +207,32 @@ def op_ago_norm_acc(t: Int, a: Args):
 
 
 @always_inline
+def clip_grad_word(g: Float32, coef: Float32, bits: Int, v: Float32) -> Float32:
+    """The body of one gradient word's clip: bits bit 0 scales it by the
+    norm clip's coefficient (clip_grad_norm_), bit 1 then clamps it to
+    [-v, v] (clip_grad_value_; a NaN stays a NaN, as torch.clamp). Called by
+    op_agh_opt_scaled and by the Sequential fit's clip
+    (autograd/nn_optim_ops.mojo op_nno_clip_apply): one body, the same words."""
+    var w = g
+    if (bits & 1) != 0:
+        w = mul(coef, w)
+    if (bits & 2) != 0:
+        if w > v:
+            w = v
+        elif w < -v:
+            w = -v
+    return w
+
+
+@always_inline
 def op_agh_opt_scaled(t: Int, a: Args):
     """One tensor's update in a step that clips across its tensors: op_opt's
     slots plus p6 the step's cell [total_norm, coef]; i3 bit 0: scale the
     gradient by the cell's coef (clip_grad_norm), bit 1: then clamp it to
     [-v, v] (clip_grad_value; a NaN stays a NaN, as torch.clamp), v = the
     bit pattern in i4. The clipped word is stored, then op_opt reads it."""
-    var g = ld(a.p1, t)
-    if (a.i3 & 1) != 0:
-        g = mul(ld(a.p6, 1), g)
-    if (a.i3 & 2) != 0:
-        var v = bitcast[DType.float32](UInt32(a.i4))
-        if g > v:
-            g = v
-        elif g < -v:
-            g = -v
-    st(a.p1, t, g)
+    var coef = ld(a.p6, 1) if (a.i3 & 1) != 0 else Float32(1.0)
+    st(a.p1, t, clip_grad_word(ld(a.p1, t), coef, a.i3, bitcast[DType.float32](UInt32(a.i4))))
     op_opt(t, a)
 
 
