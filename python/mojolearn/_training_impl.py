@@ -1157,6 +1157,13 @@ class Generator(object):
 
         The next-stream counter may equal ``2**32`` to represent exhaustion;
         larger or negative counters raise ``ValueError``.
+
+        Parameters
+        ----------
+        state : dict, OrderedDict or defaultdict
+            ``{"seed": int, "counter": int}``. A ``defaultdict`` must have no
+            default factory or a builtin one such as ``int``; a Python function
+            as the factory raises ``TypeError``.
         """
         return _native_generator_bridge.RUNTIME.generator_state("restore", (self, state), _native_generator_bridge.CONTEXT)
 

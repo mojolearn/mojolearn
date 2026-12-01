@@ -30,6 +30,7 @@ def __getattr__(name):
 
 def connect(training, neural):
     # ABI connection once per process; no operation invokes this function.
+    import _collections
     import _operator
     from . import _backend
     nc = neural.CONTEXT
@@ -68,6 +69,11 @@ def connect(training, neural):
         # The optimizer owner's context: its TrainDeviceArray class and bindings
         # (dropout of a device array) and its scalar / mapping admission rules.
         "schedule_context": training._OPT_CONTEXT,
+        # load_state_dict admits an exact defaultdict whose factory is None or
+        # one of these builtin constructors (bindings/generator_draw_native_door.mojo
+        # `_generator_admit_defaultdict`).
+        "defaultdict_class": _collections.defaultdict,
+        "native_factories": (dict, list, tuple, set, bool, int, float, complex, str, bytes, bytearray),
         # `device=` (bindings/generator_device_unpack.mojo): the shared UNPACK
         # reads the installation record here.
         "backend_fields": vars(_backend),
