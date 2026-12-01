@@ -15,8 +15,11 @@ from mixedmodels.common import F64P
 from mixedmodels.plan import (
     MM_NATIVE_ABI_NAME, MM_NATIVE_OP_NUMERIC_MODE, MM_NATIVE_OP_GEE_FIT, GF_LEN, GA_Y, GA_X, GA_OFF, GW_N, GW_P,
     GW_FAMILY, GW_COV, GW_UPDATE_DEP, GW_MAXITER, GW_DDOF, GF_CTOL, GF_SCALING, gee_native_check, gee_native_layout,
-    gee_native_beta0, gee_native_publish,
+    gee_native_beta0, gee_native_publish, MM_NATIVE_OP_LMM_FIT, LA_Y, LA_X, LA_Z, LA_CODES, LW_N, LW_P, LW_Q,
+    LW_GROUPS, LW_REML, LW_MAXITER, LF_XATOL, LF_FATOL, lmm_native_check, lmm_native_publish, mm_native_codes,
+    mm_native_layout,
 )
+from mixedmodels.lmm import lmm_fit
 from mixedmodels.gee import gee_fit
 
 
@@ -33,6 +36,14 @@ def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Fl
                         p[GW_UPDATE_DEP] != 0, p[GW_MAXITER], f[GF_CTOL], gee_native_beta0(a, p), p[GW_DDOF],
                         f[GF_SCALING])
         gee_native_publish(a, p, fit)
+        return 0
+    if op == MM_NATIVE_OP_LMM_FIT:
+        lmm_native_check(a, p, f)
+        var lay = mm_native_layout(a[LA_CODES], p[LW_N], p[LW_GROUPS])
+        var lfit = lmm_fit(F64P(unsafe_from_address=a[LA_Y]), F64P(unsafe_from_address=a[LA_X]),
+                            F64P(unsafe_from_address=a[LA_Z]), mm_native_codes(a[LA_CODES]), p[LW_N], p[LW_P],
+                            p[LW_Q], lay, p[LW_REML] != 0, p[LW_MAXITER], f[LF_XATOL], f[LF_FATOL])
+        lmm_native_publish(a, p, lfit)
         return 0
     raise Error("mixedmodels native ABI: unknown operation " + String(op))
 

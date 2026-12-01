@@ -4,8 +4,10 @@
 (bindings/mixedmodels_family_door.mojo) for MM_OP_LMM_FIT and MM_OP_GLMM_FIT.
 
 UNPACK, once per call, every refusal before any work: the model's fields (endog, exog, groups, exog_re and the
-reference parameters this family fixes) and the fit's arguments. RUN, with the GIL released: the group layout and
-mixedmodels/lmm.mojo `lmm_fit` or mixedmodels/glmm.mojo `glmm_fit` on the host cores. PACK: the results object the
+reference parameters this family fixes) and the fit's arguments. RUN, with the GIL released: the operation LMM_FIT or GLMM_FIT of the table
+"mojolearn.mixedmodels.v1" (mixedmodels/plan.mojo) of the image the call runs on (bindings/mixedmodels_route_door.mojo:
+the device image, or the host image for device="cpu" and on a CPU-only install); both run the one word bodies
+(mixedmodels/lmm_words.mojo, mixedmodels/glmm_words.mojo; GPU-gap round, lane cov-nf-b, 2026-12-01). PACK: the results object the
 public method passed in gets statsmodels' `MixedLMResults` names. No module state.
 """
 from std.python import Python, PythonObject
@@ -20,7 +22,12 @@ from bindings.mixedmodels_unpack import (
 from mixedmodels.common import (
     mul, logd, mm_layout, mm_endog_bad, mm_theta_count, mm_nan, MM_LOG_2PI, MM_FAMILY_GAUSSIAN, MM_FAMILY_BINOMIAL,
 )
-from mixedmodels.lmm import LmmFit, lmm_fit
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
+from bindings.mixedmodels_route_door import mm_call_device, mm_provider
+from mixedmodels.plan import (
+    MM_NATIVE_OP_LMM_FIT, LA_LEN, LW_LEN, LA_Y, LA_X, LA_Z, LA_CODES, LA_FE, LA_COV_FE, LA_COV_RE, LA_RE, LA_FITTED,
+    LA_RESID, LA_THETA, LA_SCALARS, LA_COUNTS, LW_N, LW_P, LW_Q, LW_GROUPS, LW_REML, LW_MAXITER,
+)
 from mixedmodels.glmm import GlmmFit, glmm_fit
 
 
@@ -119,7 +126,7 @@ def mm_lmm_fit(args: PythonObject, context: PythonObject) raises -> PythonObject
     var who = String("MixedLM")
     var model = args[0]
     var results = args[1]
-    mm_device(family_raw_get(model, "device"), "mojolearn.mixedmodels.MixedLM", context, b)
+    var device = mm_call_device(family_raw_get(model, "device"), "mojolearn.mixedmodels.MixedLM", context, b)
     var des = _design(model, who, context)
     var n = des.n
     var p = des.p
@@ -149,24 +156,48 @@ def mm_lmm_fit(args: PythonObject, context: PythonObject) raises -> PythonObject
     var zp = des.z.ptr()
     var cp = groups.ptr()
     var g_count = groups.count
-    # RUN
-    var fit = LmmFit()
-    var failure = String("")
-    with GILReleased(Python()):
-        try:
-            var layout = mm_layout(cp, n, g_count, yp, False)
-            fit = lmm_fit(yp, xp, zp, cp, n, p, q, layout, reml, opt[0], opt[1], opt[2])
-        except error:
-            failure = String(error)
-    mods.released()
-    if failure != "":
-        raise Error(failure)
+    # RUN: the image of the call (read once, after every refusal), then LMM_FIT with the GIL released
+    var provider = mm_provider(device, context)
+    var tq = mm_theta_count(q)
+    var fe = List[Float64](length=p, fill=0.0)
+    var cov_fe = List[Float64](length=p * p, fill=0.0)
+    var cov_re = List[Float64](length=q * q, fill=0.0)
+    var re = List[Float64](length=g_count * q, fill=0.0)
+    var fitted = List[Float64](length=n, fill=0.0)
+    var resid = List[Float64](length=n, fill=0.0)
+    var theta = List[Float64](length=tq, fill=0.0)
+    var scalars = List[Float64](length=2, fill=0.0)
+    var counts = List[Int](length=3, fill=0)
+    var addresses = List[Int](length=LA_LEN, fill=0)
+    addresses[LA_Y] = Int(yp)
+    addresses[LA_X] = Int(xp)
+    addresses[LA_Z] = Int(zp)
+    addresses[LA_CODES] = Int(cp)
+    addresses[LA_FE] = Int(fe.unsafe_ptr())
+    addresses[LA_COV_FE] = Int(cov_fe.unsafe_ptr())
+    addresses[LA_COV_RE] = Int(cov_re.unsafe_ptr())
+    addresses[LA_RE] = Int(re.unsafe_ptr())
+    addresses[LA_FITTED] = Int(fitted.unsafe_ptr())
+    addresses[LA_RESID] = Int(resid.unsafe_ptr())
+    addresses[LA_THETA] = Int(theta.unsafe_ptr())
+    addresses[LA_SCALARS] = Int(scalars.unsafe_ptr())
+    addresses[LA_COUNTS] = Int(counts.unsafe_ptr())
+    var words = List[Int](length=LW_LEN, fill=0)
+    words[LW_N] = n
+    words[LW_P] = p
+    words[LW_Q] = q
+    words[LW_GROUPS] = g_count
+    words[LW_REML] = 1 if reml else 0
+    words[LW_MAXITER] = opt[0]
+    var floats: List[Float64] = [opt[1], opt[2]]
+    _ = neural_descriptor_execute(provider, MM_NATIVE_OP_LMM_FIT, addresses, words, floats)
+    mods.released()  # the call above released the GIL: the next request re-checks
     # PACK
     var am = mods.module("array")
-    _publish_re(results, fit.fe_params, fit.cov_fe, fit.cov_re, fit.random_effects, fit.fitted, fit.resid, p, q,
-                g_count, n, am, context)
-    var llf = mul(-0.5, fit.objective)
-    var k = p + mm_theta_count(q) + 1
+    _publish_re(results, fe, cov_fe, cov_re, re, fitted, resid, p, q, g_count, n, am, context)
+    var objective = scalars[1]
+    var llf = mul(-0.5, objective)
+    var k = p + tq + 1
     py_setattr(results, "llf", PythonObject(llf))
     if reml:
         py_setattr(results, "aic", PythonObject(mm_nan()))
@@ -174,14 +205,13 @@ def mm_lmm_fit(args: PythonObject, context: PythonObject) raises -> PythonObject
     else:
         py_setattr(results, "aic", PythonObject(mul(-2.0, llf) + mul(2.0, Float64(k))))
         py_setattr(results, "bic", PythonObject(mul(-2.0, llf) + mul(Float64(k), logd(Float64(n)))))
-    py_setattr(results, "scale", PythonObject(fit.scale))
+    py_setattr(results, "scale", PythonObject(scalars[0]))
     py_setattr(results, "method", PythonObject(String("REML") if reml else String("ML")))
     py_setattr(results, "reml", PythonObject(reml))
-    py_setattr(results, "converged", PythonObject(fit.converged))
-    py_setattr(results, "n_iter", PythonObject(fit.n_iter))
-    py_setattr(results, "n_eval", PythonObject(fit.n_eval))
-    py_setattr(results, "theta_", mm_f64_out(fit.theta, mm_theta_count(q), Python.tuple(mm_theta_count(q)), am,
-                                             context))
+    py_setattr(results, "converged", PythonObject(counts[2] != 0))
+    py_setattr(results, "n_iter", PythonObject(counts[0]))
+    py_setattr(results, "n_eval", PythonObject(counts[1]))
+    py_setattr(results, "theta_", mm_f64_out(theta, tq, Python.tuple(tq), am, context))
     py_setattr(results, "groups_", groups.classes)
     py_setattr(results, "family_code_", PythonObject(MM_FAMILY_GAUSSIAN))
     py_setattr(results, "model", model)

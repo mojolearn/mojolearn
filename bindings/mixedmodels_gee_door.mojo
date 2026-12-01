@@ -23,23 +23,16 @@ from bindings.mixedmodels_unpack import (
     MmArr, mm_vec, mm_mat, mm_groups, mm_text, mm_family_code, mm_cov_code, mm_f64_out, mm_int,
     mm_float, mm_fixed_none, mm_publish_coefs,
 )
-from core.function_device import function_device_default
-from providers.python.function_device_boundary_door import function_device_admit
-from providers.python.estimator_binding_pyapi_door import estimator_binding_device
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
+from bindings.mixedmodels_route_door import mm_call_device, mm_provider
 from mixedmodels.common import mm_offset, mm_endog_bad, mm_ptr
 from mixedmodels.gee import MM_COV_ROBUST, MM_COV_NAIVE
 from mixedmodels.plan import (
-    MM_NATIVE_ABI_NAME, MM_NATIVE_OPERATIONS, MM_NATIVE_OP_GEE_FIT, GA_LEN, GW_LEN, GA_Y, GA_X, GA_OFF, GA_CODES,
+    MM_NATIVE_OP_GEE_FIT, GA_LEN, GW_LEN, GA_Y, GA_X, GA_OFF, GA_CODES,
     GA_TIME, GA_BETA0, GA_PARAMS, GA_ROBUST, GA_NAIVE, GA_MU, GA_RESID, GA_SCALARS, GA_COUNTS, GW_N, GW_P,
     GW_GROUPS, GW_FAMILY, GW_COV, GW_UPDATE_DEP, GW_MAXITER, GW_DDOF, GW_HAS_TIME,
 )
 
-#: The family's device image (bindings/_mojolearn_x_mixedmodels.mojo); its host twin is `_mojolearn_x_mixedmodels_host`.
-comptime MM_BINDING = "_mojolearn_x_mixedmodels"
-#: GEE has both columns (the device image and its host twin), so device="cpu" beside a GPU set runs the host image.
-comptime MM_GEE_HAS_GPU = True
-comptime MM_GEE_HAS_CPU = True
 
 
 def mm_gee_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -51,11 +44,7 @@ def mm_gee_fit(args: PythonObject, context: PythonObject) raises -> PythonObject
     var who = String("GEE")
     var model = args[0]
     var results = args[1]
-    var device = function_device_default()
-    var device_word = family_raw_get(model, "device")
-    if device_word is not None:
-        device = function_device_admit(device_word, "mojolearn.mixedmodels.GEE", MM_GEE_HAS_GPU, MM_GEE_HAS_CPU,
-                                       context, b)
+    var device = mm_call_device(family_raw_get(model, "device"), "mojolearn.mixedmodels.GEE", context, b)
     var y = mm_vec(family_raw_get(model, "endog"), who, "endog", context)
     var n = y.rows
     var x = mm_mat(family_raw_get(model, "exog"), who, "exog", context)
@@ -148,9 +137,7 @@ def mm_gee_fit(args: PythonObject, context: PythonObject) raises -> PythonObject
     var cp = groups.ptr()
     var g_count = groups.count
     # RUN: the image of the call (read once, after every refusal), then GEE_FIT with the GIL released
-    var binding = estimator_binding_device(device, PythonObject(None), MM_BINDING, context, True)
-    var provider = neural_descriptor_connect_once(binding, "mixedmodels_native_api_v1", MM_NATIVE_ABI_NAME,
-                                                  MM_NATIVE_OPERATIONS)
+    var provider = mm_provider(device, context)
     var params = List[Float64](length=p, fill=0.0)
     var cov_robust = List[Float64](length=p * p, fill=0.0)
     var cov_naive = List[Float64](length=p * p, fill=0.0)

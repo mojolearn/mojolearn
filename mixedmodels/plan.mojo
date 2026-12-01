@@ -9,11 +9,13 @@ native descriptor transport, core/native_descriptor_abi.mojo; astro/plan.mojo's 
 no GPU import, no module state."""
 from mixedmodels.common import F64P, I32P, MmLayout, mm_layout
 from mixedmodels.gee import GeeFit
+from mixedmodels.lmm import LmmFit
 
 comptime MM_NATIVE_ABI_NAME = "mojolearn.mixedmodels.v1"
 comptime MM_NATIVE_OP_NUMERIC_MODE = 0
 comptime MM_NATIVE_OP_GEE_FIT = 1
-comptime MM_NATIVE_OPERATIONS = 2
+comptime MM_NATIVE_OP_LMM_FIT = 2
+comptime MM_NATIVE_OPERATIONS = 3
 
 #: GEE_FIT addresses: the inputs (endog, exog row-major, the fixed linear-predictor part, the int32 group codes,
 #: the time or one dummy word, the start), then the outputs (params p, robust p x p, naive p x p, means n,
@@ -104,3 +106,80 @@ def gee_native_publish(a: List[Int], p: List[Int], fit: GeeFit):
     var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[GA_COUNTS])
     counts[0] = fit.n_iter
     counts[1] = 1 if fit.converged else 0
+
+
+#: LMM_FIT addresses (MixedLM): the inputs (endog, exog, exog_re row-major, the int32 group codes), then the outputs
+#: (fe_params p, cov_fe p x p, cov_re q x q, random_effects groups x q, fitted n, resid n, theta q (q + 1) / 2, the
+#: float64 scalars [scale, objective], the Int scalars [n_iter, n_eval, converged]).
+comptime LA_Y = 0
+comptime LA_X = 1
+comptime LA_Z = 2
+comptime LA_CODES = 3
+comptime LA_FE = 4
+comptime LA_COV_FE = 5
+comptime LA_COV_RE = 6
+comptime LA_RE = 7
+comptime LA_FITTED = 8
+comptime LA_RESID = 9
+comptime LA_THETA = 10
+comptime LA_SCALARS = 11
+comptime LA_COUNTS = 12
+comptime LA_LEN = 13
+#: LMM_FIT integer words
+comptime LW_N = 0
+comptime LW_P = 1
+comptime LW_Q = 2
+comptime LW_GROUPS = 3
+comptime LW_REML = 4
+comptime LW_MAXITER = 5
+comptime LW_LEN = 6
+#: LMM_FIT float words
+comptime LF_XATOL = 0
+comptime LF_FATOL = 1
+comptime LF_LEN = 2
+
+
+def lmm_native_check(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    if len(a) != LA_LEN or len(p) != LW_LEN or len(f) != LF_LEN:
+        raise Error("mixedmodels native ABI: LMM takes 13 addresses, 6 integer and 2 float words")
+    for k in range(LA_LEN):  # small-loop(the call's addresses)
+        if a[k] == 0:
+            raise Error("mixedmodels native ABI: null address " + String(k))
+    if p[LW_N] < 1 or p[LW_P] < 1 or p[LW_Q] < 1 or p[LW_GROUPS] < 1:
+        raise Error("mixedmodels native ABI: empty LMM problem")
+
+
+def mm_native_codes(address: Int) -> I32P:
+    return I32P(unsafe_from_address=address)
+
+
+def mm_native_layout(codes: Int, n: Int, groups: Int) -> MmLayout:
+    """The group layout of a mixed model (no time order): admission's integer stable placement, on the host."""
+    return mm_layout(I32P(unsafe_from_address=codes), n, groups, _f64(codes), False)
+
+
+def _copy_out(dst: Int, src: List[Float64], count: Int):
+    var d = _f64(dst)
+    for k in range(count):  # data-loop: one copy of each published word (publication, no arithmetic)
+        d[k] = src[k]
+
+
+def lmm_native_publish(a: List[Int], p: List[Int], fit: LmmFit):
+    var n = p[LW_N]
+    var q = p[LW_P]
+    var r = p[LW_Q]
+    var g = p[LW_GROUPS]
+    _copy_out(a[LA_FE], fit.fe_params, q)
+    _copy_out(a[LA_COV_FE], fit.cov_fe, q * q)
+    _copy_out(a[LA_COV_RE], fit.cov_re, r * r)
+    _copy_out(a[LA_RE], fit.random_effects, g * r)
+    _copy_out(a[LA_FITTED], fit.fitted, n)
+    _copy_out(a[LA_RESID], fit.resid, n)
+    _copy_out(a[LA_THETA], fit.theta, (r * (r + 1)) // 2)
+    var scalars = _f64(a[LA_SCALARS])
+    scalars[0] = fit.scale
+    scalars[1] = fit.objective
+    var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[LA_COUNTS])
+    counts[0] = fit.n_iter
+    counts[1] = fit.n_eval
+    counts[2] = 1 if fit.converged else 0
