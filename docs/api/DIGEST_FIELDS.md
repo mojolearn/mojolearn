@@ -23,7 +23,7 @@ private fields a row names), under the class name followed by `#training`.
 - A class shown as `module.Class` is public under that submodule only (`mojolearn.module.Class`).
 - A CPU twin of a class (a `Host*` class, what `host_model` loads) is hashed as that class: same name, same
   fields, same digest.
-- Public names no class hashes (they record how a call ran, not what was fitted): `input_copied_`, `fortran_copied_`, `last_shards_`, `used_query_tile_`, `n_candidate_distances_`, `grad_weight_`, `grad_bias_`, `grad_weight_r_`, `scorer_`, `fit_loop_`.
+- Public names no class hashes (they record how a call ran, not what was fitted): `input_copied_`, `fortran_copied_`, `last_shards_`, `used_query_tile_`, `n_candidate_distances_`, `grad_weight_`, `grad_bias_`, `grad_weight_r_`, `scorer_`, `fit_loop_`, `h_last_`, `k_last_`, `v_last_`, `theta_last_`.
 - The training record (`training_digest_` only): `n_iter_`, `t_`, `n_steps_`, `n_batch_iter_`, `epochs_run_`, `best_epoch_`, `best_iteration_`, `num_batches_tracked_`, `loss_`, `loss_curve_`, `losses_`, `validation_loss_curve_`, `validation_scores_`, `best_loss_`, `best_validation_score_`, `training_loss_`, `error_`, `reconstruction_err_`, `objective_`, `dual_gap_`, `kl_divergence_`, `stress_`, `lower_bound_`, `converged_`, `stopped_early_`, `retcode_`, `info_`, `sse_`, `criterion_`, `log_marginal_likelihood_value_`, `n_boruvka_rounds_`, `optimizer_m_`, `optimizer_v_`, `optimizer_runs_`, `optimizer_w_`, `cv_results_`, `best_score_`, `scores_`, `coefs_paths_`, `mse_path_`.
 - Fit-only settings a save schema's digest leaves out: `_hp_cache_size`, `_hp_max_iter`, `_hp_nochange_steps`, `_hp_tol`, `_n_init`, `cache_size`, `init_params`, `max_iter`, `maxiter`, `nochange_steps`, `query_tile`, `reg_covar`, `tol`.
 
@@ -39,6 +39,7 @@ private fields a row names), under the class name followed by `#training`.
 | `AffinityPropagation` | public fitted attributes | every public fitted attribute |
 | `AgglomerativeClustering` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `metric`, `x`, `labels`, `meta` |
 | `AlternatingLeastSquares` | public fitted attributes | every public fitted attribute |
+| `ArcsinhTransformer` | public fitted attributes | every public fitted attribute |
 | `AutoARIMA` | public fitted attributes | every public fitted attribute; plus `_fitted` |
 | `AutoTheta` | public fitted attributes | every public fitted attribute; plus `_one`, `_y` |
 | `AvgPool1d` | no `digest_` | the class is not on the shared estimator base |
@@ -60,9 +61,11 @@ private fields a row names), under the class name followed by `#training`.
 | `CategoricalNB` | public fitted attributes | every public fitted attribute; plus `_w`, `_bias`, `_cc`, `_flp`, `_cmax` |
 | `Cholesky` | public fitted attributes | every public fitted attribute |
 | `ClassicalMDS` | public fitted attributes | every public fitted attribute; plus `_norm` |
+| `ClippedStandardScaler` | public fitted attributes | every public fitted attribute |
 | `ComplementNB` | public fitted attributes | every public fitted attribute; plus `_w`, `_bias`, `_cc`, `_flp`, `_cmax` |
 | `Conv1d` | no `digest_` | the class is not on the shared estimator base |
 | `Conv2d` | no `digest_` | the class is not on the shared estimator base |
+| `CoxPHFitter` | no `digest_` | the class is not on the shared estimator base |
 | `CrostonClassic` | public fitted attributes | every public fitted attribute; plus `_one`, `_y` |
 | `CrostonOptimized` | public fitted attributes | every public fitted attribute; plus `_one`, `_y` |
 | `CrostonSBA` | public fitted attributes | every public fitted attribute; plus `_one`, `_y` |
@@ -73,6 +76,7 @@ private fields a row names), under the class name followed by `#training`.
 | `DecisionTreeClassifier` | digest schema | `format`, `estimator`, `device`, `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `meta`, `classes`, `(step forest_engine)`, `splitter` (when present) |
 | `DecisionTreeRegressor` | digest schema | `format`, `estimator`, `device`, `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `meta`, `classes`, `(step forest_engine)`, `splitter` (when present) |
 | `DictionaryLearning` | public fitted attributes | every public fitted attribute; parameters `transform_algorithm`, `transform_n_nonzero_coefs`, `transform_alpha`, `split_sign`, `positive_code`, `transform_max_iter` |
+| `DiffusionMap` | public fitted attributes | every public fitted attribute |
 | `Dropout2d` | no `digest_` | the class is not on the shared estimator base |
 | `DynamicOptimizedTheta` | public fitted attributes | every public fitted attribute; plus `_one`, `_y` |
 | `DynamicTheta` | public fitted attributes | every public fitted attribute; plus `_one`, `_y` |
@@ -86,6 +90,7 @@ private fields a row names), under the class name followed by `#training`.
 | `ExtraTreesRegressor` | save schema (answer members) | `format`, `estimator`, `device`, `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `meta`, `classes`, `(step forest_engine)` |
 | `FactorAnalysis` | public fitted attributes | every public fitted attribute |
 | `FastICA` | public fitted attributes | every public fitted attribute; plus `_whiten` |
+| `FlowSOM` | public fitted attributes | every public fitted attribute |
 | `GARCH` | public fitted attributes | every public fitted attribute; plus `_one`, `_y`, `_fc` |
 | `GRUClassifier` | public fitted attributes | every public fitted attribute; plus `_y_1d`; parameters `hidden_size`, `num_layers`, `output`, `bidirectional`; `training_digest_` also `_optimizer_state_`, `_source_state_`, `_stream_monitor_` |
 | `GRURegressor` | public fitted attributes | every public fitted attribute; plus `_y_1d`; parameters `hidden_size`, `num_layers`, `output`, `bidirectional`; `training_digest_` also `_optimizer_state_`, `_source_state_`, `_stream_monitor_` |
@@ -99,6 +104,8 @@ private fields a row names), under the class name followed by `#training`.
 | `GradientBoostingClassifier` | public fitted attributes | every public fitted attribute; plus `_learner_` |
 | `GradientBoostingRegressor` | public fitted attributes | every public fitted attribute; plus `_learner_` |
 | `HDBSCAN` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `metric`, `cluster_selection_method`, `raw_data`, `core_distances`, `labels`, `parents`, `lambdas`, `deaths`, `selected_clusters`, `index_into_children`, `exemplar_idx`, `exemplar_label_offsets`, `ints`, `reals` |
+| `Harmony` | public fitted attributes | every public fitted attribute |
+| `HighlyVariableGenes` | public fitted attributes | every public fitted attribute |
 | `HuberRegressor` | public fitted attributes | every public fitted attribute |
 | `IVFIndex` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `meta`, `centers`, `center_norms`, `list_offsets`, `list_indices`, `list_data` |
 | `IVFPQIndex` | public fitted attributes | every public fitted attribute |
@@ -114,6 +121,7 @@ private fields a row names), under the class name followed by `#training`.
 | `KNNImputer` | public fitted attributes | every public fitted attribute; plus `_fit_X`, `_valid`, `_miss_cols` |
 | `KNeighborsClassifier` | public fitted attributes | every public fitted attribute; plus `_index`, `_y_cols`, `_label_names`, `_classes_list`; parameters `n_neighbors`, `weights`, `metric`, `p`, `algorithm` |
 | `KNeighborsRegressor` | public fitted attributes | every public fitted attribute; plus `_index`, `_y_cols`; parameters `n_neighbors`, `weights`, `metric`, `p`, `algorithm` |
+| `KaplanMeierFitter` | no `digest_` | the class is not on the shared estimator base |
 | `KernelDensity` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `kernel`, `metric`, `x`, `bandwidth`, `meta`, `weights` (when present) |
 | `KernelPCA` | public fitted attributes | every public fitted attribute; plus `_gamma`, `_fit_X`, `_fit_cols`, `_fit_all` |
 | `KernelRidge` | public fitted attributes | every public fitted attribute; plus `_kernel_params`, `_squeeze` |
@@ -128,12 +136,14 @@ private fields a row names), under the class name followed by `#training`.
 | `LassoCV` | public fitted attributes | every public fitted attribute |
 | `LassoLars` | public fitted attributes | every public fitted attribute |
 | `LatentDirichletAllocation` | public fitted attributes | every public fitted attribute; plus `_seed`, `_draw` |
+| `Leiden` | public fitted attributes | every public fitted attribute |
 | `LinearDiscriminantAnalysis` | public fitted attributes | every public fitted attribute; plus `_coef`, `_inter`, `_rank`, `_scal_full`, `_max_components` |
 | `LinearRegression` | public fitted attributes | every public fitted attribute |
 | `LinearSVC` | public fitted attributes | every public fitted attribute; plus `_w` |
 | `LinearSVR` | public fitted attributes | every public fitted attribute; plus `_w` |
 | `LocalOutlierFactor` | public fitted attributes | every public fitted attribute; plus `_fit_X`, `_fit_dist`, `_lrd`; parameters `novelty` |
 | `LocallyLinearEmbedding` | public fitted attributes | every public fitted attribute; plus `_fit_X`, `_knn` |
+| `Log1pTransformer` | public fitted attributes | every public fitted attribute |
 | `LogisticRegression` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `w`, `classes`, `meta` |
 | `LogisticRegressionCV` | public fitted attributes | every public fitted attribute |
 | `Louvain` | public fitted attributes | every public fitted attribute |
@@ -156,6 +166,7 @@ private fields a row names), under the class name followed by `#training`.
 | `NMF` | public fitted attributes | every public fitted attribute |
 | `NearestCentroid` | public fitted attributes | every public fitted attribute; plus `_codes_classes` |
 | `NearestNeighbors` | public fitted attributes | every public fitted attribute; plus `_index`; parameters `n_neighbors`, `radius`, `metric`, `p`, `algorithm` |
+| `NonlinearMixedEffects` | no `digest_` | the class is not on the shared estimator base |
 | `Normalizer` | public fitted attributes | every public fitted attribute; parameters `norm` |
 | `Nystroem` | public fitted attributes | every public fitted attribute; plus `_kernel_params` |
 | `OPTICS` | public fitted attributes | every public fitted attribute |
@@ -165,6 +176,7 @@ private fields a row names), under the class name followed by `#training`.
 | `OptimizedTheta` | public fitted attributes | every public fitted attribute; plus `_one`, `_y` |
 | `OrderedRMSE` | save schema (answer members) | `format`, `numeric_mode`, `estimator`, `loss`, `model`, `meta`, `bias`, `category_map` (when present), `feature_importances` (when present) |
 | `OrdinalEncoder` | public fitted attributes | every public fitted attribute; plus `_missing`, `_infrequent`, `_grouping` |
+| `PAGA` | public fitted attributes | every public fitted attribute |
 | `PCA` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `svd_solver`, `components`, `mean`, `singular_values`, `explained_variance`, `explained_variance_ratio`, `noise_variance`, `meta` |
 | `PLSCanonical` | public fitted attributes | every public fitted attribute; plus `_x_mean`, `_x_std`, `_y_mean`, `_y_std`, `_x_scores`, `_y_scores`, `_predict_1d` |
 | `PLSRegression` | public fitted attributes | every public fitted attribute; plus `_x_mean`, `_x_std`, `_y_mean`, `_y_std`, `_x_scores`, `_y_scores`, `_predict_1d` |
@@ -172,6 +184,7 @@ private fields a row names), under the class name followed by `#training`.
 | `PassiveAggressiveClassifier` | public fitted attributes | every public fitted attribute |
 | `PassiveAggressiveRegressor` | public fitted attributes | every public fitted attribute |
 | `Perceptron` | public fitted attributes | every public fitted attribute |
+| `PhenoGraph` | public fitted attributes | every public fitted attribute |
 | `PoissonRegressor` | public fitted attributes | every public fitted attribute; plus `_link` |
 | `PolynomialCountSketch` | public fitted attributes | every public fitted attribute; parameters `gamma`, `degree`, `coef0` |
 | `PolynomialFeatures` | public fitted attributes | every public fitted attribute; plus `_poly_index`, `_poly_start` |
@@ -186,13 +199,17 @@ private fields a row names), under the class name followed by `#training`.
 | `RNNClassifier` | public fitted attributes | every public fitted attribute; plus `_y_1d`; parameters `hidden_size`, `num_layers`, `nonlinearity`, `output`, `bidirectional`; `training_digest_` also `_optimizer_state_`, `_source_state_`, `_stream_monitor_` |
 | `RNNRegressor` | public fitted attributes | every public fitted attribute; plus `_y_1d`; parameters `hidden_size`, `num_layers`, `nonlinearity`, `output`, `bidirectional`; `training_digest_` also `_optimizer_state_`, `_source_state_`, `_stream_monitor_` |
 | `RadiusNeighbors` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `metric`, `algorithm`, `radius`, `p`, `index`, `meta` |
+| `RadiusNeighborsClassifier` | public fitted attributes | every public fitted attribute |
+| `RadiusNeighborsRegressor` | public fitted attributes | every public fitted attribute |
 | `RandomForestClassifier` | save schema (answer members) | `format`, `estimator`, `device`, `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `meta`, `classes`, `(step forest_engine)` |
 | `RandomForestRegressor` | save schema (answer members) | `format`, `estimator`, `device`, `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `meta`, `classes`, `(step forest_engine)` |
 | `RandomTreesEmbedding` | public fitted attributes | every public fitted attribute; plus `_tree_base`, `_node_col` |
+| `RegressOut` | public fitted attributes | every public fitted attribute |
 | `Ridge` | public fitted attributes | every public fitted attribute |
 | `RidgeCV` | public fitted attributes | every public fitted attribute |
 | `RidgeClassifier` | public fitted attributes | every public fitted attribute |
 | `RobustScaler` | public fitted attributes | every public fitted attribute |
+| `SCVI` | no `digest_` | the class is not on the shared estimator base |
 | `SGDClassifier` | public fitted attributes | every public fitted attribute |
 | `SGDOneClassSVM` | public fitted attributes | every public fitted attribute |
 | `SGDRegressor` | public fitted attributes | every public fitted attribute |
@@ -200,7 +217,9 @@ private fields a row names), under the class name followed by `#training`.
 | `SVC` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `kernel`, `gamma`, `dual_coef`, `support_vectors`, `support`, `intercept`, `classes`, `labels`, `hyper`, `meta` (when present), `coef0` (when present), `prob_ab` (when present), `meta` (when present), `labels` (when present), `shape` (when present), `break_ties` (when present), `pair_meta` (when present), `pair_b` (when present), `pair_support` (when present), `pair_dual` (when present), `pair_sv` (when present) |
 | `SVGP` | public fitted attributes | every public fitted attribute; plus `_alpha`, `_C` |
 | `SVR` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `kernel`, `gamma`, `dual_coef`, `support_vectors`, `support`, `intercept`, `hyper`, `meta`, `kernel_params` (when present) |
+| `Scrublet` | public fitted attributes | every public fitted attribute |
 | `SelectKBest` | public fitted attributes | every public fitted attribute; plus `_mask` |
+| `SelfOrganizingMap` | public fitted attributes | every public fitted attribute |
 | `Sequential` | public fitted attributes | every public fitted attribute; plus `_layers`, `_sample_shape`, `_fit_loss`, `_y_1d`; `training_digest_` also `_fit_state`, `_curve`, `_fit_batch`, `_fit_shuffle`, `_target`, `_param_groups` |
 | `SimpleImputer` | public fitted attributes | every public fitted attribute; plus `_fill`, `_keep`, `_indicator` |
 | `SkewedChi2Sampler` | public fitted attributes | every public fitted attribute; plus `_random_weights`; parameters `skewedness` |
@@ -216,6 +235,7 @@ private fields a row names), under the class name followed by `#training`.
 | `TSNE` | public fitted attributes | every public fitted attribute |
 | `TargetEncoder` | public fitted attributes | every public fitted attribute; plus `_T`, `_cmax`, `_enc`, `_meta` |
 | `Theta` | public fitted attributes | every public fitted attribute; plus `_one`, `_y` |
+| `TotalCountNormalizer` | public fitted attributes | every public fitted attribute |
 | `TruncatedSVD` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `algorithm`, `components`, `singular_values`, `meta` |
 | `TweedieRegressor` | public fitted attributes | every public fitted attribute; plus `_link` |
 | `UMAP` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `metric`, `init`, `extras`, `training`, `embedding`, `meta`, `controls` |
