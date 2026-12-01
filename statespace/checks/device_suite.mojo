@@ -15,6 +15,8 @@ from statespace.request import (
 from statespace.host import ss_run_host
 from statespace.device import ss_run_device
 from statespace.checks.fixtures import Case, tracking, u01
+from statespace.checks.kalman_suite import _uc_case, uc_request
+from statespace.request import SS_UC_LEVEL, SS_UC_STOCH_LEVEL, SS_UC_IRREGULAR, SS_UC_STOCH_SEASONAL, SS_UC_TREND
 
 
 def _padded(nf: Int, nt: Int, n: Int) -> Case:
@@ -90,6 +92,15 @@ def _turn(kind: Int, sqrt_form: Int, op: Int) raises:
     _same(host, dev, "turn kind=" + String(kind) + " sqrt=" + String(sqrt_form) + " op=" + String(op))
 
 
+def _uc() raises:
+    var flags = SS_UC_LEVEL | SS_UC_STOCH_LEVEL | SS_UC_IRREGULAR | SS_UC_STOCH_SEASONAL
+    var host = _uc_case(4, 30, flags, 3, 53)
+    var dev = _uc_case(4, 30, flags, 3, 53)
+    ss_run_host(uc_request(host, flags, 3, 60))
+    ss_run_device(uc_request(dev, flags, 3, 60))
+    _same(host, dev, "structural fit")
+
+
 def run_checks() raises:
     _linear(4, SS_OP_FILTER)
     _linear(4, SS_OP_SMOOTH)
@@ -101,3 +112,4 @@ def run_checks() raises:
         for sq in range(2):
             _turn(kind, sq, SS_OP_FILTER)
             _turn(kind, sq, SS_OP_LOGLIK)
+    _uc()

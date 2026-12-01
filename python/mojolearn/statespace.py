@@ -32,7 +32,8 @@ from . import _backend as _ss_backend
 from . import _native_family_bridge as _ss_bridge
 from ._mode import ParamsMixin
 
-__all__ = ["KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter"]
+__all__ = ["KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter", "UnobservedComponents",
+           "UnobservedComponentsResults"]
 
 # The state-space bindings (the GPU image and its CPU identical image), connected once, at this module's import,
 # never on a call. Every public method below is ONE native call of the door, `x_statespace_call(op, args, context)`
@@ -62,6 +63,7 @@ _KF_LOGLIK = 3
 _KF_INFO = 4
 _NL_FILTER = 5
 _NL_LOGLIK = 6
+_UC_FIT = 7
 _EKF = 1
 _UKF = 2
 
@@ -424,3 +426,138 @@ class UnscentedKalmanFilter(ParamsMixin):
         float, or Array of shape (n_filters,) for a batch of filters
         """
         return _DOOR(_NL_LOGLIK, (self, X, _UKF), _CONTEXT)
+
+
+class UnobservedComponents:
+    """Structural time-series model: level, trend and seasonal components, fitted by maximum likelihood.
+
+    Follows statsmodels' ``UnobservedComponents`` for the components it supports. The observation is the level
+    plus the seasonal plus an irregular term; the level moves by the trend (when there is one) and, when
+    stochastic, by its own noise; the seasonal is the dummy form of period `seasonal`. Every component variance
+    that is stochastic is a parameter, named as statsmodels names it (``sigma2.irregular``, ``sigma2.level``,
+    ``sigma2.trend``, ``sigma2.seasonal``). Many series are fitted at once when `endog` has shape
+    ``(n_series, nobs)``.
+
+    Parameters
+    ----------
+    endog : array-like of shape (nobs,), (nobs, 1) or (n_series, nobs)
+        The series; NaN marks a missing observation.
+    level : bool or str, default False
+        A specification name ("local level" or "llevel", "local linear trend" or "lltrend", "smooth trend" or
+        "strend", "deterministic constant" or "dconstant", "deterministic trend" or "dtrend", "local linear
+        deterministic trend" or "lldtrend"), or True to build the model from `trend`, `irregular` and the
+        ``stochastic_*`` flags. A model needs a level and an irregular component; the specifications without one
+        ("random walk", "random trend", "fixed intercept", ...) raise NotImplementedError.
+    trend : bool, default False
+        Include a trend (with ``level=True``).
+    seasonal : int, optional
+        The seasonal period (at least 2). The state has at most 16 entries, so the period is at most 15 (14 with a
+        trend).
+    irregular : bool, default False
+        Include the irregular term (with ``level=True``; it is required).
+    stochastic_level, stochastic_trend : bool, default False
+        Whether the level and the trend have their own noise (with ``level=True``).
+    stochastic_seasonal : bool, default True
+        Whether the seasonal has its own noise.
+    freq_seasonal, cycle, autoregressive, exog, stochastic_freq_seasonal, stochastic_cycle, damped_cycle,
+    cycle_period_bounds :
+        statsmodels' other components; they are not supported and raise NotImplementedError unless left at their
+        defaults.
+    mle_regression : bool, default True
+        Accepted for statsmodels compatibility (it applies to `exog`, which is not supported).
+    use_exact_diffuse : bool, default False
+        Accepted for statsmodels compatibility. The log-likelihood is always the exact diffuse one (the first
+        steps, until the states are identified, are its burn-in); the smoothed states always start from an
+        approximate diffuse prior.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn.statespace import UnobservedComponents
+    >>> y = np.cumsum(np.ones(40, dtype=np.float32)) + np.tile([0.5, -0.5], 20).astype(np.float32)
+    >>> res = UnobservedComponents(y, level="local level", seasonal=2).fit()
+    >>> res.params.shape
+    (2,)
+    """
+
+    def __init__(self, endog, level=False, trend=False, seasonal=None, freq_seasonal=None, cycle=False,
+                 autoregressive=None, exog=None, irregular=False, stochastic_level=False, stochastic_trend=False,
+                 stochastic_seasonal=True, stochastic_freq_seasonal=None, stochastic_cycle=False, damped_cycle=False,
+                 cycle_period_bounds=None, mle_regression=True, use_exact_diffuse=False, *, device=None):
+        self.endog = endog
+        self.level = level
+        self.trend = trend
+        self.seasonal = seasonal
+        self.freq_seasonal = freq_seasonal
+        self.cycle = cycle
+        self.autoregressive = autoregressive
+        self.exog = exog
+        self.irregular = irregular
+        self.stochastic_level = stochastic_level
+        self.stochastic_trend = stochastic_trend
+        self.stochastic_seasonal = stochastic_seasonal
+        self.stochastic_freq_seasonal = stochastic_freq_seasonal
+        self.stochastic_cycle = stochastic_cycle
+        self.damped_cycle = damped_cycle
+        self.cycle_period_bounds = cycle_period_bounds
+        self.mle_regression = mle_regression
+        self.use_exact_diffuse = use_exact_diffuse
+        self.device = device
+
+    def fit(self, start_params=None, method="nm", maxiter=500, disp=False, callback=None):
+        """Fit the component variances by maximum likelihood and smooth the states.
+
+        Parameters
+        ----------
+        start_params : array-like of shape (n_params,), optional
+            Starting variances (positive), in the order of `param_names`. By default every variance starts at the
+            variance of the series' first differences divided by the number of parameters.
+        method : {"nm"}, default "nm"
+            The optimizer: Nelder-Mead over the log variances. statsmodels' default is "lbfgs", which is not
+            available here; the maximum found is the same to the optimizer's tolerance.
+        maxiter : int, default 500
+            The most Nelder-Mead iterations.
+        disp : bool, default False
+            Accepted for statsmodels compatibility; nothing is printed.
+        callback : None
+            A Python callable is not supported; anything but None raises TypeError.
+
+        Returns
+        -------
+        UnobservedComponentsResults
+        """
+        return _DOOR(_UC_FIT, (self, UnobservedComponentsResults(self), start_params, method, maxiter, disp,
+                                callback), _CONTEXT)
+
+
+class UnobservedComponentsResults:
+    """The result of `UnobservedComponents.fit`, with statsmodels' attribute names.
+
+    Attributes
+    ----------
+    model : UnobservedComponents
+        The model that was fitted.
+    params : Array of shape (n_params,) or (n_series, n_params)
+        The fitted variances, in the order of `param_names`.
+    param_names : list of str
+        ``sigma2.irregular``, ``sigma2.level``, ``sigma2.trend``, ``sigma2.seasonal`` (those in the model).
+    llf : float or Array of shape (n_series,)
+        The exact diffuse log-likelihood at `params`.
+    aic, bic : float or Array of shape (n_series,)
+        ``-2 llf + 2 n_params`` and ``-2 llf + n_params log(nobs_effective)``.
+    nobs : int
+        The observations per series.
+    nobs_effective : float or Array of shape (n_series,)
+        The observed steps after the diffuse burn-in (the steps the log-likelihood sums).
+    smoothed_state : Array of shape (k_states, nobs) or (n_series, k_states, nobs)
+        The smoothed states: the level, then the trend, then the seasonal states.
+    smoothed_state_cov : Array of shape (k_states, k_states, nobs) or (n_series, k_states, k_states, nobs)
+        Their covariances.
+    mle_retvals : dict
+        ``iterations`` and ``converged`` (1.0 when the simplex met its tolerance) of the optimizer.
+    """
+
+    def __init__(self, model):
+        self.model = model

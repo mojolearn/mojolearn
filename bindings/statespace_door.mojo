@@ -29,7 +29,7 @@ from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call, py_type
+from bindings.py_balanced import py_call, py_type, py_setattr, py_setitem
 from bindings.py_attr import py_attr
 from bindings.tensor_view import shape_text
 from bindings.admitted_input_unpack import (
@@ -41,9 +41,11 @@ from core.host_finite_scan import host_all_finite_f32, host_any_inf_f32
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
 from statespace.request import (
-    KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_KIND_LINEAR, SS_KIND_EKF, SS_KIND_UKF,
-    SS_TM_CV, SS_TM_CT, SS_OM_POS, SS_OM_RB, SS_MAX_DIM, ss_bucket, ss_request_words, f32_bits,
+    KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_KIND_LINEAR, SS_KIND_EKF,
+    SS_KIND_UKF, SS_KIND_UC, SS_TM_CV, SS_TM_CT, SS_OM_POS, SS_OM_RB, SS_MAX_DIM, ss_bucket, ss_request_words,
+    f32_bits, SS_UC_LEVEL, SS_UC_TREND, SS_UC_STOCH_LEVEL, SS_UC_STOCH_TREND, SS_UC_STOCH_SEASONAL, SS_UC_IRREGULAR,
 )
+from statespace.structural import uc_states, uc_params, UC_EXTRA
 
 # The operation codes python/mojolearn/statespace.py passes (literals there, in this order).
 comptime SSD_KF_FILTER = 1
@@ -52,6 +54,7 @@ comptime SSD_KF_LOGLIK = 3
 comptime SSD_KF_INFO = 4
 comptime SSD_NL_FILTER = 5
 comptime SSD_NL_LOGLIK = 6
+comptime SSD_UC_FIT = 7
 
 #: The binding name the image of a call is selected under (python/mojolearn/statespace.py connects it at import).
 comptime _SS_BINDING = "_mojolearn_x_statespace"
@@ -108,6 +111,15 @@ struct SsJob(Movable):
     var defaults: List[List[Float32]]
     var status: List[Int32]
     var ll_one: List[Float32]
+    var uc: Bool
+    var uc_k: Int
+    var uc_flags: Int
+    var uc_period: Int
+    var uc_nt: Int
+    var uc_extra: List[Float32]
+    var uc_start: List[Float32]
+    var results: PythonObject
+    var context: PythonObject
 
     def __init__(out self):
         self.words = List[Int64]()
@@ -133,6 +145,15 @@ struct SsJob(Movable):
         self.defaults = List[List[Float32]]()
         self.status = List[Int32]()
         self.ll_one = List[Float32]()
+        self.uc = False
+        self.uc_k = 0
+        self.uc_flags = 0
+        self.uc_period = 0
+        self.uc_nt = 0
+        self.uc_extra = List[Float32]()
+        self.uc_start = List[Float32]()
+        self.results = PythonObject(None)
+        self.context = PythonObject(None)
 
     def words_addr(self) -> Int:
         return Int(self.words.unsafe_ptr())
@@ -643,6 +664,245 @@ def _nl(op: Int, args: PythonObject, context: PythonObject) raises -> SsJob:
     return job^
 
 
+# ---------------------------------------------------------------- the structural model
+
+
+def _uc_spec(level: PythonObject, model: PythonObject, who: String) raises -> Int:
+    """statsmodels' trend specification: a name (its table) or True with the trend / irregular / stochastic_*
+    flags. A model without a level or without an irregular component is refused by name."""
+    var b = _b()
+    var flags = 0
+    if py_type(level) is b.str:
+        var name = String(py=level)
+        if name == "local level" or name == "llevel":
+            flags = SS_UC_LEVEL | SS_UC_STOCH_LEVEL | SS_UC_IRREGULAR
+        elif name == "local linear trend" or name == "lltrend":
+            flags = SS_UC_LEVEL | SS_UC_STOCH_LEVEL | SS_UC_TREND | SS_UC_STOCH_TREND | SS_UC_IRREGULAR
+        elif name == "smooth trend" or name == "strend":
+            flags = SS_UC_LEVEL | SS_UC_TREND | SS_UC_STOCH_TREND | SS_UC_IRREGULAR
+        elif name == "deterministic constant" or name == "dconstant":
+            flags = SS_UC_LEVEL | SS_UC_IRREGULAR
+        elif name == "deterministic trend" or name == "dtrend":
+            flags = SS_UC_LEVEL | SS_UC_TREND | SS_UC_IRREGULAR
+        elif name == "local linear deterministic trend" or name == "lldtrend":
+            flags = SS_UC_LEVEL | SS_UC_STOCH_LEVEL | SS_UC_TREND | SS_UC_IRREGULAR
+        elif (name == "random walk" or name == "rwalk" or name == "random trend" or name == "rtrend"
+              or name == "fixed intercept" or name == "fixed slope" or name == "random walk with drift"
+              or name == "rwdrift" or name == "ntrend" or name == "irregular"):
+            raise Error("NotImplementedError: " + who + ": level='" + name + "' has no irregular component or no "
+                        + "level; the supported specifications are 'local level', 'local linear trend', "
+                        + "'smooth trend', 'deterministic constant', 'deterministic trend' and "
+                        + "'local linear deterministic trend' (or level=True with irregular=True)")
+        else:
+            raise Error("ValueError: " + who + ": invalid level specification '" + name + "'")
+        return flags
+    if not _flag(level, who, "level"):
+        raise Error("NotImplementedError: " + who + ": a model without a level is not supported; pass level=True or "
+                    + "a specification such as 'local level'")
+    flags = SS_UC_LEVEL
+    if _flag(py_attr(model, "stochastic_level"), who, "stochastic_level"):
+        flags |= SS_UC_STOCH_LEVEL
+    if _flag(py_attr(model, "trend"), who, "trend"):
+        flags |= SS_UC_TREND
+        if _flag(py_attr(model, "stochastic_trend"), who, "stochastic_trend"):
+            flags |= SS_UC_STOCH_TREND
+    if not _flag(py_attr(model, "irregular"), who, "irregular"):
+        raise Error("NotImplementedError: " + who + ": a model without an irregular component is not supported; "
+                    + "pass irregular=True")
+    return flags | SS_UC_IRREGULAR
+
+
+def _uc_unsupported(model: PythonObject, who: String) raises:
+    """The components of statsmodels' UnobservedComponents this family does not have: refused by name when set."""
+    var b = _b()
+    var names: List[String] = ["freq_seasonal", "autoregressive", "exog", "stochastic_freq_seasonal",
+                               "cycle_period_bounds"]
+    for i in range(len(names)):  # driver-loop: over the five optional components
+        if py_attr(model, names[i]) is not None:
+            raise Error("NotImplementedError: " + who + ": " + names[i] + " is not supported; leave it None")
+    var flags: List[String] = ["cycle", "stochastic_cycle", "damped_cycle"]
+    for i in range(len(flags)):  # driver-loop: over the three cycle switches
+        var v = py_attr(model, flags[i])
+        if py_type(v) is not b.bool or Bool(py=v):
+            raise Error("NotImplementedError: " + who + ": " + flags[i] + " is not supported; leave it False")
+    _ = _flag(py_attr(model, "mle_regression"), who, "mle_regression")
+    _ = _flag(py_attr(model, "use_exact_diffuse"), who, "use_exact_diffuse")
+
+
+def _uc(args: PythonObject, context: PythonObject) raises -> SsJob:
+    """UnobservedComponents.fit: args = (model, results, start_params, method, maxiter, disp, callback)."""
+    var who = String("UnobservedComponents.fit")
+    if len(args) != 7:
+        raise Error("TypeError: " + who + " takes (start_params, method, maxiter, disp, callback)")
+    var model = args[0]
+    if args[6] is not None:
+        raise Error("TypeError: " + who + ": callback (a Python callable) is not supported; leave it None")
+    var method = _text(args[3], who, "method")
+    if method != "nm":
+        raise Error("NotImplementedError: " + who + ": method='" + method + "' is not available; the variances "
+                    + "are fitted by Nelder-Mead, method='nm'")
+    var maxiter = _opt_int(args[4], who, "maxiter")
+    if maxiter == 0:
+        raise Error("ValueError: " + who + ": maxiter must be a positive int")
+    _ = _flag(args[5], who, "disp")
+    _uc_unsupported(model, who)
+    var flags = _uc_spec(py_attr(model, "level"), model, who)
+    var period = 0
+    var seasonal = py_attr(model, "seasonal")
+    if seasonal is not None:
+        period = _opt_int(seasonal, who, "seasonal")
+        if period < 2:
+            raise Error("ValueError: " + who + ": seasonal must be a period of at least 2")
+        if _flag(py_attr(model, "stochastic_seasonal"), who, "stochastic_seasonal"):
+            flags |= SS_UC_STOCH_SEASONAL
+    var n = uc_states(flags, period)
+    var k = uc_params(flags, period)
+    if n > SS_MAX_DIM:
+        raise Error("ValueError: " + who + ": the model has " + String(n) + " states; at most " + String(SS_MAX_DIM)
+                    + " (a seasonal period of at most " + String(SS_MAX_DIM - n + period) + ")")
+    var job = SsJob()
+    _set_route(job, py_attr(model, "device"), who, context)
+    # endog: (nobs,) or (nobs, 1) is one series, (n_series, nobs) a batch
+    var endog = py_attr(model, "endog")
+    var arr = _admit_f32(endog, who, "endog", context)
+    var shape = arr.shape.copy()
+    var nf = 1
+    var nt = 0
+    var single = True
+    if len(shape) == 1:
+        nt = shape[0]
+    elif len(shape) == 2 and shape[1] == 1:
+        nt = shape[0]
+    elif len(shape) == 2:
+        nf = shape[0]
+        nt = shape[1]
+        single = False
+    else:
+        raise Error("ValueError: " + who + ": endog must have shape (nobs,), (nobs, 1) or (n_series, nobs); got "
+                    + shape_text(shape))
+    if nt < n + 1:
+        raise Error("ValueError: " + who + ": " + String(nt) + " observations for " + String(n) + " diffuse states")
+    if host_any_inf_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=arr.buf.addr), nf * nt):
+        raise Error("ValueError: " + who + ": endog holds an infinity (NaN marks a missing observation)")
+    var req = KalmanRequest()
+    req.op = SS_OP_UC_FIT
+    req.kind = SS_KIND_UC
+    req.nb = ss_bucket(n, 1)
+    req.nf = nf
+    req.nt = nt
+    req.n = n
+    req.m = 1
+    req.x = arr.buf.addr
+    job.keep_in(_IN_X, arr.buf^)
+    req.uc_flags = flags
+    req.uc_period = period
+    req.uc_maxiter = maxiter
+    var start = args[2]
+    job.uc_start = List[Float32](length=k, fill=Float32(0.0))
+    if start is not None:
+        var sa = _admit_f32(start, who, "start_params", context)
+        if len(sa.shape) != 1 or sa.shape[0] != k:
+            raise Error("ValueError: " + who + ": start_params must hold the " + String(k) + " variances")
+        var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=sa.buf.addr)
+        for j in range(k):  # driver-loop: over the model's k variances
+            if not (sp[j] > Float32(0.0)) or not (sp[j] < Float32(3.0e38)):
+                raise Error("ValueError: " + who + ": start_params must be positive and finite")
+            job.uc_start[j] = sp[j]
+        req.info0 = 1
+    req.iv0 = Int(job.uc_start.unsafe_ptr())
+    job.uc_extra = List[Float32](length=nf * (k + UC_EXTRA), fill=Float32(0.0))
+    req.out_extra = Int(job.uc_extra.unsafe_ptr())
+    job.status = List[Int32](length=nf, fill=Int32(0))
+    req.out_status = Int(job.status.unsafe_ptr())
+    var ms = List[Int]()
+    var cs = List[Int]()
+    if not single:
+        ms.append(nf)
+        cs.append(nf)
+    ms.append(n)
+    ms.append(nt)
+    cs.append(n)
+    cs.append(n)
+    cs.append(nt)
+    var mean = admitted_unfilled(ms, "<f4", context)
+    var cov = admitted_unfilled(cs, "<f4", context)
+    req.out_mean = mean.addr
+    req.out_cov = cov.addr
+    job.out_mean = Optional[AdmittedBuf](mean^)
+    job.out_cov = Optional[AdmittedBuf](cov^)
+    # the linear slots the structural body never reads: one-word zeros (valid addresses for the upload)
+    req.f = job.default_words(List[Float32](length=1, fill=Float32(0.0)))
+    req.h = job.default_words(List[Float32](length=1, fill=Float32(0.0)))
+    req.q = job.default_words(List[Float32](length=1, fill=Float32(0.0)))
+    req.r = job.default_words(List[Float32](length=1, fill=Float32(0.0)))
+    req.bo = job.default_words(List[Float32](length=1, fill=Float32(0.0)))
+    req.dof = job.default_words(List[Float32](length=1, fill=Float32(0.0)))
+    req.x0 = job.default_words(List[Float32](length=1, fill=Float32(0.0)))
+    req.p0 = job.default_words(List[Float32](length=1, fill=Float32(0.0)))
+    job.single = single
+    job.nf = nf
+    job.uc = True
+    job.uc_k = k
+    job.uc_flags = flags
+    job.uc_period = period
+    job.uc_nt = nt
+    job.results = args[1]
+    job.words = ss_request_words(req)
+    return job^
+
+
+def _uc_column(job: SsJob, col: Int, context: PythonObject) raises -> PythonObject:
+    """Column `col` of the per-series extra words: a float for one series, else an Array of n_series."""
+    var w = job.uc_k + UC_EXTRA
+    if job.single:
+        return PythonObject(Float64(job.uc_extra[col]))
+    var shape: List[Int] = [job.nf]
+    var a = admitted_unfilled(shape, "<f4", context)
+    var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a.addr)
+    for b in range(job.nf):  # driver-loop: PACK of one word per series
+        p[b] = job.uc_extra[b * w + col]
+    return a.keep
+
+
+def _uc_finish(job: SsJob, context: PythonObject) raises -> PythonObject:
+    """PACK of the structural fit onto the results object: statsmodels' attribute names."""
+    var res = job.results
+    var k = job.uc_k
+    var w = k + UC_EXTRA
+    var shape = List[Int]()
+    if not job.single:
+        shape.append(job.nf)
+    shape.append(k)
+    var params = admitted_unfilled(shape, "<f4", context)
+    var pp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=params.addr)
+    for b in range(job.nf):  # driver-loop: PACK of the k variances per series
+        for j in range(k):
+            pp[b * k + j] = job.uc_extra[b * w + j]
+    py_setattr(res, "params", params.keep)
+    var names = Python.list()
+    if (job.uc_flags & SS_UC_IRREGULAR) != 0:
+        _ = py_call(names.append, PythonObject("sigma2.irregular"))
+    if (job.uc_flags & SS_UC_STOCH_LEVEL) != 0:
+        _ = py_call(names.append, PythonObject("sigma2.level"))
+    if (job.uc_flags & SS_UC_TREND) != 0 and (job.uc_flags & SS_UC_STOCH_TREND) != 0:
+        _ = py_call(names.append, PythonObject("sigma2.trend"))
+    if job.uc_period >= 2 and (job.uc_flags & SS_UC_STOCH_SEASONAL) != 0:
+        _ = py_call(names.append, PythonObject("sigma2.seasonal"))
+    py_setattr(res, "param_names", names)
+    py_setattr(res, "llf", _uc_column(job, k, context))
+    py_setattr(res, "aic", _uc_column(job, k + 1, context))
+    py_setattr(res, "bic", _uc_column(job, k + 2, context))
+    py_setattr(res, "nobs_effective", _uc_column(job, k + 3, context))
+    py_setattr(res, "nobs", PythonObject(job.uc_nt))
+    var retvals = Python.dict()
+    py_setitem(retvals, PythonObject("iterations"), _uc_column(job, k + 4, context))
+    py_setitem(retvals, PythonObject("converged"), _uc_column(job, k + 5, context))
+    py_setattr(res, "mle_retvals", retvals)
+    py_setattr(res, "smoothed_state", job.out_mean.value().keep)
+    py_setattr(res, "smoothed_state_cov", job.out_cov.value().keep)
+    return res
+
+
 # ---------------------------------------------------------------- the entry's halves
 
 
@@ -657,9 +917,17 @@ def ss_prepare(call: PythonObject) raises -> SsJob:
     # call x_fft_call makes, bindings/x_fft_door.mojo)
     classical_connect_numpy(context)
     if op >= SSD_KF_FILTER and op <= SSD_KF_INFO:
-        return _kf(op, args, context)
+        var job = _kf(op, args, context)
+        job.context = context
+        return job^
     if op == SSD_NL_FILTER or op == SSD_NL_LOGLIK:
-        return _nl(op, args, context)
+        var job = _nl(op, args, context)
+        job.context = context
+        return job^
+    if op == SSD_UC_FIT:
+        var job = _uc(args, context)
+        job.context = context
+        return job^
     raise Error("RuntimeError: mojolearn.statespace: unknown operation " + String(op))
 
 
@@ -673,7 +941,12 @@ def ss_run_elsewhere(job: SsJob) raises:
 
 
 def ss_finish(var job: SsJob) raises -> PythonObject:
-    """PACK: (means, covariances), or the log-likelihood (a float for one filter, an Array of n_filters)."""
+    """PACK: (means, covariances), or the log-likelihood (a float for one filter, an Array of n_filters), or the
+    structural fit's results object."""
+    if job.uc:
+        var res = _uc_finish(job, job.context)
+        _ = job^
+        return res
     if job.loglik:
         if job.single:
             var v = Float64(job.ll_one[0])

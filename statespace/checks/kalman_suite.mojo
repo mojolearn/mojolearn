@@ -17,14 +17,23 @@ derived here, run on the host column (statespace/host.mojo); no external oracle.
    unscented filter agrees with it to float32 tolerance (it is exact on a linear model); the square-root forms agree
    with the covariance forms; the constant-turn Jacobian agrees with central differences of the transition.
 7. The pinned reduction order (`tdot` is a tree, not a chain) and the arctangent at known angles.
+8. The structural model: the exact diffuse log-likelihood of a local level model equals the covariance filter's
+   started from the first observation (x = y_0, P = s2_irregular + s2_level for the next step) over the rest; a
+   fit improves on its start; each series of a batch fit writes the words of the same series fitted alone.
 Serial by nature: each case is a few small filters; the host column splits a batch across the cores itself.
 """
 from std.math import sqrt, log
 from checks.native_tests.testsuite_cases import require, assert_same_words
 from statespace.arith import SP, tdot, s_atan2, s_atan, SS_PI
 from statespace.request import (
-    KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_KIND_LINEAR, SS_KIND_EKF,
-    SS_KIND_UKF, SS_TM_CV, SS_TM_CT, SS_OM_POS, f32_bits,
+    KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_KIND_LINEAR, SS_KIND_EKF,
+    SS_KIND_UKF, SS_KIND_UC, SS_TM_CV, SS_TM_CT, SS_OM_POS, f32_bits, ss_ws_words, ss_bucket, SS_UC_LEVEL,
+    SS_UC_STOCH_LEVEL, SS_UC_IRREGULAR, SS_UC_TREND, SS_UC_STOCH_TREND, SS_UC_STOCH_SEASONAL,
+)
+from statespace.mat import gj_inverse
+from statespace.kalman import wmat, W_AUG, W_LP
+from statespace.structural import (
+    uc_loglik, uc_states, uc_params, _uc_static, _uc_vars, UC_EXTRA, W_UF, W_UQ, W_UV,
 )
 from statespace.host import ss_run_host
 from statespace.nonlinear import nl_f, nl_fjac
@@ -254,6 +263,102 @@ def check_pinned_order_and_atan() raises:
     _close(Float64(s_atan(Float32(1.0 / sqrt(3.0)))), 3.141592653589793 / 6.0, 2.0e-7, "atan(1 / sqrt 3)")
 
 
+def _series(nt: Int, salt: Int, period: Int) -> List[Float32]:
+    """A random-walk level plus a fixed seasonal pattern plus noise: hashed words, IEEE operations only."""
+    var y = List[Float32](length=nt, fill=Float32(0.0))
+    var level = 0.0
+    for t in range(nt):
+        level += 0.3 * (u01(t, salt) - 0.5)
+        var season = 0.0
+        if period >= 2:
+            season = 0.8 * Float64((t % period) - period // 2) / Float64(period)
+        y[t] = Float32(level + season + 0.2 * (u01(t, salt + 1) - 0.5))
+    return y^
+
+
+def check_uc_local_level_likelihood() raises:
+    var nt = 30
+    var y = _series(nt, 31, 0)
+    var flags = SS_UC_LEVEL | SS_UC_STOCH_LEVEL | SS_UC_IRREGULAR
+    var n = uc_states(flags, 0)
+    var nb = ss_bucket(n, 1)
+    var ws = List[Float32](length=ss_ws_words(nb), fill=Float32(0.0))
+    var wp: SP = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var lt = zeros(nt)
+    var res = zeros(4)
+    var var_out = zeros(4)
+    var theta = zeros(2)
+    theta[0] = Float32(-1.0)
+    theta[1] = Float32(-2.0)
+    var yp: SP = y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ltp: SP = lt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var resp: SP = res.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var vop: SP = var_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var thp: SP = theta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    _uc_static(flags, 0, n, wmat(wp, nb, W_UF), wmat(wp, nb, W_UV))
+    require(gj_inverse[4](wmat(wp, nb, W_UF), n, wmat(wp, nb, W_AUG), wmat(wp, nb, W_LP)) == 0, "F^-1")
+    _uc_vars(flags, 0, n, thp, Float32(1.0), wmat(wp, nb, W_UQ), wmat(wp, nb, W_UV), vop)
+    require(uc_loglik[4](nt, n, nb, yp, ltp, wp, resp) == 0, "the exact diffuse likelihood must exist")
+    # the same likelihood: the covariance filter over y_1 .. y_{nt-1} from x = y_0, P = s2_irregular + s2_level
+    var c = Case(1, nt - 1, 1, 1)
+    for t in range(nt - 1):
+        c.x[t] = y[t + 1]
+    c.q[0] = var_out[1]
+    c.r[0] = var_out[0]
+    c.x0[0] = y[0]
+    c.p0[0] = Float32(Float64(var_out[0]) + Float64(var_out[1]))
+    ss_run_host(c.request(SS_OP_LOGLIK))
+    _close(Float64(res[0]), Float64(c.ll[0]), 1.0e-5, "exact diffuse local level log-likelihood")
+    require(res[1] == Float32(nt - 1), "the burn of a one-state model is one step")
+
+
+def _uc_case(nf: Int, nt: Int, flags: Int, period: Int, salt: Int) -> Case:
+    var n = uc_states(flags, period)
+    var c = Case(nf, nt, n, 1)
+    for b in range(nf):
+        var y = _series(nt, salt + 7 * b, period)
+        for t in range(nt):
+            c.x[b * nt + t] = y[t]
+    c.ll = zeros(nf * (uc_params(flags, period) + UC_EXTRA))
+    return c^
+
+
+def uc_request(mut c: Case, flags: Int, period: Int, maxiter: Int) -> KalmanRequest:
+    var r = c.request(SS_OP_UC_FIT, SS_KIND_UC)
+    r.uc_flags = flags
+    r.uc_period = period
+    r.uc_maxiter = maxiter
+    r.out_extra = Int(c.ll.unsafe_ptr())
+    return r^
+
+
+def check_uc_fit() raises:
+    var flags = SS_UC_LEVEL | SS_UC_STOCH_LEVEL | SS_UC_TREND | SS_UC_STOCH_TREND | SS_UC_IRREGULAR | SS_UC_STOCH_SEASONAL
+    var batch = _uc_case(3, 36, flags, 4, 41)
+    ss_run_host(uc_request(batch, flags, 4, 200))
+    var k = uc_params(flags, 4)
+    var w = k + UC_EXTRA
+    for b in range(3):
+        require(batch.ll[b * w + k] == batch.ll[b * w + k], "the fitted log-likelihood is a number")
+        for j in range(k):
+            require(batch.ll[b * w + j] > Float32(0.0), "every fitted variance is positive")
+        var one = _uc_case(1, 36, flags, 4, 41 + 7 * b)
+        ss_run_host(uc_request(one, flags, 4, 200))
+        var got = List[Float32]()
+        for j in range(w):
+            got.append(batch.ll[b * w + j])
+        assert_same_words[DType.float32](got, one.ll, "series " + String(b) + " of a batch fit")
+        var n = batch.n
+        var gm = List[Float32]()
+        for i in range(n * 36):
+            gm.append(batch.mean[b * n * 36 + i])
+        assert_same_words[DType.float32](gm, one.mean, "series " + String(b) + " smoothed states")
+    # the optimizer improves on its start: one iteration's fit is no better than 200 iterations'
+    var short = _uc_case(1, 36, flags, 4, 41)
+    ss_run_host(uc_request(short, flags, 4, 1))
+    require(batch.ll[k] >= short.ll[k], "200 iterations must not end below 1 iteration")
+
+
 def run_checks() raises:
     check_static_posterior()
     check_missing_step()
@@ -264,3 +369,5 @@ def run_checks() raises:
     check_nonlinear_on_linear_model()
     check_turn_jacobian()
     check_pinned_order_and_atan()
+    check_uc_local_level_likelihood()
+    check_uc_fit()
