@@ -87,15 +87,9 @@ from max.gpu.host import DeviceContext, HostBuffer
 
 from training.accumulate_multi_gpu import parallel_accumulate_host, accumulate_pool_fault_available
 from training.optimizer_public import per_call_step
-from bindings.optimizer_public_pyapi_pack import (
-    optimizer_resident_close_binding,
-    optimizer_resident_download_binding,
-    optimizer_resident_open_binding,
-    optimizer_resident_step_binding,
-    optimizer_resident_step_io_binding,
-    optimizer_resident_upload_binding,
-    maximize_dev_available_binding,
-)
+# TOMBSTONE: SAMBA_RESIDENT_ENTRIES (the training binding's optimizer_resident_open/close/download/upload/step/step_io and optimizer_maximize_dev entries: no caller after SambaStack left; the typed bodies stay for the optimizer door and the resident dispatch) deleted 2026-12-01 by lane/p090n-sambafix; code recoverable at ff77a6d90c.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA_LEFTOVERS.patch
+# (bindings/optimizer_public_pyapi_{pack,unpack}.mojo, deleted whole; the pack's clip_grad_norm tombstone is kept verbatim at this file's module registration)
 from training.estimator import (
     identical_clip_grad_norm_addrs_host,
     identical_ce_loss_host,
@@ -112,11 +106,6 @@ from training.dev_tensors import (
 from training.dev_tensors_layers import (
     train_rms_norm_forward_dev, train_rms_norm_backward_dev, train_embedding_forward_dev, train_embedding_backward_dev,
     train_chunked_lm_head_dev, train_clip_dev, train_accumulate_dev, train_mlp_sessions_dev,
-)
-# lane fam2-neural (2026-10-04): parameters and gradients resident across steps
-from training.estimator import (
-    identical_optimizer_step_resident_io, IDN_OPT_PARAMS_RESIDENT, OPT_IO_ALL, OPT_IO_UP_G, IDN_MAXIMIZE_DEV,
-    maximize_negate_device,
 )
 from max.gpu.host import DeviceBuffer
 from training.checks.optimizer_contract import microbatch_split_is_identical
@@ -1084,15 +1073,6 @@ def build__mojolearn_training() -> PythonObject:
         m.def_function[accumulate_parallel_available_binding]("accumulate_parallel_available")
         m.def_function[optimizer_parallel_available_binding]("optimizer_parallel_available")
         m.def_function[optimizer_step_binding]("optimizer_step")
-        m.def_function[optimizer_resident_open_binding]("optimizer_resident_open")
-        m.def_function[optimizer_resident_close_binding]("optimizer_resident_close")
-        m.def_function[optimizer_resident_download_binding]("optimizer_resident_download")
-        m.def_function[optimizer_resident_upload_binding]("optimizer_resident_upload")
-        m.def_function[optimizer_resident_step_binding]("optimizer_resident_step")
-        comptime if IDN_OPT_PARAMS_RESIDENT:
-            m.def_function[optimizer_resident_step_io_binding]("optimizer_resident_step_io")
-            comptime if IDN_MAXIMIZE_DEV:
-                m.def_function[maximize_dev_available_binding]("optimizer_maximize_dev")
         comptime if IDN_TRAIN_DEV_TENSORS:
             m.def_function[train_dev_alloc_binding]("train_dev_alloc")
             m.def_function[train_dev_free_binding]("train_dev_free")

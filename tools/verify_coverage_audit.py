@@ -1593,13 +1593,13 @@ ANNOTATIONS = {
     **{e: ("covered", ["mamba3-decode-session"], _MAMBA_SESSION)
        for e in ("mamba3_session_export_state", "mamba3_session_load_state", "mamba3_session_open",
                  "mamba3_session_step")},
-    # The Samba rows (samba_head_loss, neural_rng, lr_schedule_exact, optimizer_maximize_dev,
-    # optimizer_resident_step_io) lost their one caller with SambaStack (2026-12-01). The
+    # The Samba rows (neural_rng, lr_schedule_exact) lost their one caller with SambaStack (2026-12-01). The
     # neural random stream's draws go through primitive operation 6 (lane nn-tr-generator);
     # the `neural_rng` entry stays the test oracle of python/mojolearn/tests/test_generator_draw_native.py.
+    # samba_head_loss, optimizer_maximize_dev and optimizer_resident_step_io were deleted with their
+    # registrations (lane p090n-sambafix, 2026-12-01).
     **{e: ("n/a", [], _SAMBA_GONE)
-       for e in ("samba_head_loss", "neural_rng", "lr_schedule_exact", "optimizer_maximize_dev",
-                 "optimizer_resident_step_io")},
+       for e in ("neural_rng", "lr_schedule_exact")},
     "ols_predict": ("covered", ["ols", "ridge", "ols-no-intercept", "ridge-no-intercept"],
                     "the native classical owner's classical_linear_predict calls it for every "
                     "LinearRegression and Ridge predict (_native_classical_bridge connect)"),
@@ -1629,10 +1629,8 @@ ANNOTATIONS_BY_SRC = {
     **{(e, "bindings/_mojolearn_training_host.mojo"): ("n/a", [], _HOST_SLOT)
        for e in ("optimizer_resident_open", "optimizer_resident_download",
                  "optimizer_resident_upload")},
-    **{(e, "bindings/_mojolearn_training.mojo"): (
-        "n/a", [], _SAMBA_GONE + "; the optimizer door's own slots move through its kernels")
-       for e in ("optimizer_resident_open", "optimizer_resident_close", "optimizer_resident_download",
-                 "optimizer_resident_upload")},
+    # The training binding's optimizer_resident_* entries were deleted with their registrations (lane
+    # p090n-sambafix, 2026-12-01): their one caller was the native Samba owner.
 }
 
 # Runtime-owner migration (2026-10-22): these are reviewed source routes,
@@ -1809,7 +1807,6 @@ ANNOTATIONS_BY_SRC.update(
                                                                          'owner. Its device-specific '
                                                                          'identity lane is still owed; '
                                                                          'no reference is claimed.'),
-     ('optimizer_resident_step', 'bindings/_mojolearn_training.mojo'): ('n/a', [], _SAMBA_GONE),
      ('optimizer_resident_close', 'bindings/_mojolearn_training_host.mojo'): ('covered',
                                                                               ['optim-sgd'],
                                                                               'public_step_host opens '
