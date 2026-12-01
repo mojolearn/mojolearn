@@ -1,0 +1,578 @@
+{
+ "_doc": [
+  "DECLARED: the families each lane TESTS, for the 144 lanes of batch F (lane post090-vsplit-F, 2026-12-01;",
+  "docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md section 4): the lanes that run several families' estimators by design",
+  "(the generic and check-generic registry walks, coverage, parallel_single, m_*, functions_msel, scorecard, the",
+  "public gap lanes) and the six with no derived home (cross-val, gp*, kernel-ridge). Written by hand from what each",
+  "lane's body runs: its estimators' and functions' families, plus what the product connects for them by design",
+  "(trees meta-estimators register the estimators binding; model_selection connects the x_trees tables; Scrublet",
+  "fits PCA and k-NN). The generic lanes' sets are their GROUP's (tools/identity_lanes/generic.py `_generic_walk`",
+  "now reads only the group's names). A record that shows a family outside the set refuses the lane",
+  "(tools/release_families.py record_problems): the smoke's lanes/LANE_LOADS.txt then names it, and either the",
+  "product stops loading it (batches B, C, D, E) or the set here is widened. Declared here though their files",
+  "belong to other batches: functions.py (A) and functions_training.py (D, neural)."
+ ],
+ "bootstrap": "series",
+ "check-generic-cluster": [
+  "cluster",
+  "decomp",
+  "linalg"
+ ],
+ "check-generic-decomp": [
+  "cluster",
+  "decomp",
+  "linalg"
+ ],
+ "check-generic-linear": [
+  "cluster",
+  "kernel",
+  "linalg",
+  "linear"
+ ],
+ "check-generic-neighbors": [
+  "cluster",
+  "decomp",
+  "kernel",
+  "linear"
+ ],
+ "check-generic-other": [
+  "cluster",
+  "decomp",
+  "linalg",
+  "linear",
+  "metrics",
+  "neural",
+  "nlme",
+  "series",
+  "stats",
+  "survival",
+  "tokenizer",
+  "trees"
+ ],
+ "check-generic-prep": [
+  "cluster",
+  "decomp",
+  "linear",
+  "prep"
+ ],
+ "check-generic-sequence": [
+  "linalg",
+  "neural",
+  "tokenizer"
+ ],
+ "check-generic-trees": [
+  "linear",
+  "trees"
+ ],
+ "classical-float16-sequences": [
+  "decomp",
+  "linear",
+  "prep"
+ ],
+ "cross-val": [
+  "metrics",
+  "trees"
+ ],
+ "fn-chi2": "prep",
+ "fn-f-classif": "prep",
+ "fn-f-regression": "prep",
+ "fn-host-predict": "trees",
+ "fn-kpss-test": "series",
+ "fn-ks-2samp": "prep",
+ "fn-layer-norm-backward": [
+  "linalg",
+  "neural"
+ ],
+ "fn-layer-norm-forward": [
+  "linalg",
+  "neural"
+ ],
+ "fn-logistic-inference": [
+  "linear",
+  "prep"
+ ],
+ "fn-msel-check-cv": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "fn-msel-cross-val-predict": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "fn-msel-cross-val-score": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "fn-msel-default-folds": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "fn-msel-learning-curve": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "fn-msel-permutation-test-score": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "fn-msel-scorers": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "fn-msel-split-descriptor": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "fn-msel-validation-curve": [
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "fn-mutual-info-classif": [
+  "cluster",
+  "prep"
+ ],
+ "fn-mutual-info-regression": [
+  "cluster",
+  "prep"
+ ],
+ "fn-rank-genes-groups": "prep",
+ "fn-rank-genes-logreg": [
+  "linear",
+  "prep"
+ ],
+ "fn-rankdata": "prep",
+ "fn-refine": "cluster",
+ "fn-resample-bootstrap": "series",
+ "fn-resample-indices": "series",
+ "fn-resample-monte-carlo": "series",
+ "fn-resample-permutation-test": "series",
+ "fn-resample-resample": "series",
+ "fn-scorecard-points": "prep",
+ "fn-select-d": "series",
+ "fn-spectral-embedding": [
+  "cluster",
+  "decomp"
+ ],
+ "fn-stability-index": "prep",
+ "fn-training-accumulate-grads": [
+  "linalg",
+  "neural"
+ ],
+ "fn-training-chunked-lm-head-loss": [
+  "linalg",
+  "neural"
+ ],
+ "fn-training-clip-grad-norm": [
+  "linalg",
+  "neural"
+ ],
+ "fn-training-cross-entropy": [
+  "linalg",
+  "neural"
+ ],
+ "fn-training-embedding-backward": [
+  "linalg",
+  "neural"
+ ],
+ "fn-training-embedding-forward": [
+  "linalg",
+  "neural"
+ ],
+ "fn-training-linear-backward": [
+  "linalg",
+  "neural"
+ ],
+ "fn-training-linear-forward": [
+  "linalg",
+  "neural"
+ ],
+ "fn-training-mlp-inference-sessions": [
+  "linalg",
+  "neural"
+ ],
+ "fn-training-residual-dropout": [
+  "linalg",
+  "neural"
+ ],
+ "fn-training-residual-dropout-backward": [
+  "linalg",
+  "neural"
+ ],
+ "fn-training-rms-norm-backward": [
+  "linalg",
+  "neural"
+ ],
+ "fn-training-rms-norm-forward": [
+  "linalg",
+  "neural"
+ ],
+ "fn-woe-binning": "prep",
+ "forest-shard": "trees",
+ "gbdt-lambdarank": [
+  "metrics",
+  "trees"
+ ],
+ "gbdt-pointwise-arms": [
+  "metrics",
+  "trees"
+ ],
+ "gbdt-rank-bootstrap": [
+  "metrics",
+  "trees"
+ ],
+ "gbdt-rank-leaves": [
+  "metrics",
+  "trees"
+ ],
+ "gbdt-rank-pairs": [
+  "metrics",
+  "trees"
+ ],
+ "gbdt-rank-pointwise-arms": [
+  "metrics",
+  "trees"
+ ],
+ "gbdt-rank-xendcg": [
+  "metrics",
+  "trees"
+ ],
+ "gbdt-weighted-rank": [
+  "metrics",
+  "trees"
+ ],
+ "gbdt-weighted-special": [
+  "metrics",
+  "trees"
+ ],
+ "generic-attrs-cluster": [
+  "cluster",
+  "decomp",
+  "linalg"
+ ],
+ "generic-attrs-decomp": [
+  "cluster",
+  "decomp",
+  "linalg"
+ ],
+ "generic-attrs-linear": [
+  "cluster",
+  "kernel",
+  "linalg",
+  "linear"
+ ],
+ "generic-attrs-neighbors": [
+  "cluster",
+  "decomp",
+  "kernel",
+  "linear"
+ ],
+ "generic-attrs-other": [
+  "cluster",
+  "decomp",
+  "linalg",
+  "linear",
+  "metrics",
+  "neural",
+  "nlme",
+  "series",
+  "stats",
+  "survival",
+  "tokenizer",
+  "trees"
+ ],
+ "generic-attrs-prep": [
+  "cluster",
+  "decomp",
+  "linear",
+  "prep"
+ ],
+ "generic-attrs-sequence": [
+  "linalg",
+  "neural",
+  "tokenizer"
+ ],
+ "generic-attrs-trees": [
+  "linear",
+  "trees"
+ ],
+ "generic-digest-cluster": [
+  "cluster",
+  "decomp",
+  "linalg"
+ ],
+ "generic-digest-decomp": [
+  "cluster",
+  "decomp",
+  "linalg"
+ ],
+ "generic-digest-linear": [
+  "cluster",
+  "kernel",
+  "linalg",
+  "linear"
+ ],
+ "generic-digest-neighbors": [
+  "cluster",
+  "decomp",
+  "kernel",
+  "linear"
+ ],
+ "generic-digest-other": [
+  "cluster",
+  "decomp",
+  "linalg",
+  "linear",
+  "metrics",
+  "neural",
+  "nlme",
+  "series",
+  "stats",
+  "survival",
+  "tokenizer",
+  "trees"
+ ],
+ "generic-digest-prep": [
+  "cluster",
+  "decomp",
+  "linear",
+  "prep"
+ ],
+ "generic-digest-sequence": [
+  "linalg",
+  "neural",
+  "tokenizer"
+ ],
+ "generic-digest-trees": [
+  "linear",
+  "trees"
+ ],
+ "generic-params-cluster": [
+  "cluster",
+  "decomp",
+  "linalg"
+ ],
+ "generic-params-decomp": [
+  "cluster",
+  "decomp",
+  "linalg"
+ ],
+ "generic-params-linear": [
+  "cluster",
+  "kernel",
+  "linalg",
+  "linear"
+ ],
+ "generic-params-neighbors": [
+  "cluster",
+  "decomp",
+  "kernel",
+  "linear"
+ ],
+ "generic-params-other": [
+  "cluster",
+  "decomp",
+  "linalg",
+  "linear",
+  "metrics",
+  "neural",
+  "nlme",
+  "series",
+  "stats",
+  "survival",
+  "tokenizer",
+  "trees"
+ ],
+ "generic-params-prep": [
+  "cluster",
+  "decomp",
+  "linear",
+  "prep"
+ ],
+ "generic-params-sequence": [
+  "linalg",
+  "neural",
+  "tokenizer"
+ ],
+ "generic-params-trees": [
+  "linear",
+  "trees"
+ ],
+ "generic-pickle-cluster": [
+  "cluster",
+  "decomp",
+  "linalg"
+ ],
+ "generic-pickle-decomp": [
+  "cluster",
+  "decomp",
+  "linalg"
+ ],
+ "generic-pickle-linear": [
+  "cluster",
+  "kernel",
+  "linalg",
+  "linear"
+ ],
+ "generic-pickle-neighbors": [
+  "cluster",
+  "decomp",
+  "kernel",
+  "linear"
+ ],
+ "generic-pickle-other": [
+  "cluster",
+  "decomp",
+  "linalg",
+  "linear",
+  "metrics",
+  "neural",
+  "nlme",
+  "series",
+  "stats",
+  "survival",
+  "tokenizer",
+  "trees"
+ ],
+ "generic-pickle-prep": [
+  "cluster",
+  "decomp",
+  "linear",
+  "prep"
+ ],
+ "generic-pickle-sequence": [
+  "linalg",
+  "neural",
+  "tokenizer"
+ ],
+ "generic-pickle-trees": [
+  "linear",
+  "trees"
+ ],
+ "gp": [
+  "kernel",
+  "linalg",
+  "prep"
+ ],
+ "gp-normalize-y": [
+  "kernel",
+  "linalg",
+  "prep"
+ ],
+ "gp-sample-y": [
+  "kernel",
+  "linalg",
+  "prep"
+ ],
+ "gp-sample-y-normalize": [
+  "kernel",
+  "linalg",
+  "prep"
+ ],
+ "ivf-short-fill": "cluster",
+ "kernel-ridge": [
+  "kernel",
+  "linalg"
+ ],
+ "kernel-ridge-wide": [
+  "kernel",
+  "linalg"
+ ],
+ "m-dt-reg-methods": "trees",
+ "monte-carlo": "series",
+ "multioutput-ridge": [
+  "linear",
+  "trees"
+ ],
+ "psd-boosting": "trees",
+ "psd-cross-val": [
+  "metrics",
+  "trees"
+ ],
+ "psd-forest-pool": "trees",
+ "psd-queries-knn": "cluster",
+ "psd-reference-proba": "cluster",
+ "psd-resample": "series",
+ "psd-svm": "kernel",
+ "public-numeric-metadata": [
+  "cluster",
+  "decomp",
+  "neural",
+  "trees"
+ ],
+ "public-randomized-search": [
+  "linear",
+  "metrics",
+  "prep",
+  "trees"
+ ],
+ "public-scorer-factories": [
+  "cluster",
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "public-set-params": [
+  "cluster",
+  "decomp",
+  "linear",
+  "prep"
+ ],
+ "saved-model-host-infer": "trees",
+ "saved-model-host-infer-trees": "trees",
+ "scaler-fit-transform": "prep",
+ "spectral-embedding-fit-transform": [
+  "cluster",
+  "decomp"
+ ],
+ "trees-dt-clf-methods": "trees",
+ "trees-random-embedding-fit-transform": "trees",
+ "x-decomp-ipca-fit-calls": "decomp",
+ "x-decomp-lda-fit-calls": "decomp",
+ "x-decomp-lda-perplexity": "decomp",
+ "x-decomp-srp-fit-calls": "decomp",
+ "x-huber-outliers": [
+  "linalg",
+  "linear"
+ ],
+ "x-lasso-short": [
+  "linalg",
+  "linear"
+ ],
+ "x-logistic-cv-proba": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-metrics-classification-report": "metrics",
+ "x-ols-square": [
+  "decomp",
+  "linear"
+ ],
+ "x-prep-binarizer-fit-transform": "prep",
+ "x-prep-label-encoder-inverse": "prep",
+ "x-prep-multilabel-binarizer-fit-calls": "prep",
+ "x-prep-normalizer-fit-transform": "prep",
+ "x-prep-variance-threshold-fit-transform": "prep",
+ "x-ridge-cv-kfold": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-ridge-rank-deficient": [
+  "decomp",
+  "linear"
+ ],
+ "x-sgd-clf-proba": [
+  "linear",
+  "metrics"
+ ]
+}
