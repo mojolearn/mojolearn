@@ -1,0 +1,12 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -333,7 +333,7 @@
+             var den = mc_s(-em1, mc_m(gu, gv))  # (1 - e^-th) - (1 - e^-th u)(1 - e^-th v)
+             y_out = mc_a(mc_log(theta), mc_log(-em1))
+             y_out = mc_s(y_out, mc_m(theta, mc_a(u, v)))
+-            y_out = mc_s(y_out, mc_m(Float32(2), mc_log(abs(den))))
++            y_out = mc_s(y_out, mc_m(Float32(3), mc_log(abs(den))))  # SABOTAGE (coverage-mcrisk-cop-frank-density)
+     if task == COP_PDF:
+         y_out = mc_exp(y_out)
+     dst[i] = y_out

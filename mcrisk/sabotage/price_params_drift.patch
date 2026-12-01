@@ -1,0 +1,12 @@
+diff --git a/mcrisk/pricing.mojo b/mcrisk/pricing.mojo
+--- a/mcrisk/pricing.mojo
++++ b/mcrisk/pricing.mojo
+@@ -77,7 +77,7 @@
+ def price_params(kind: Int, n_steps: Int, antithetic: Bool, barrier_kind: Int, cp: Float32, s0: Float32, k: Float32,
+                  t: Float32, r: Float32, sigma: Float32, q: Float32, barrier: Float32, rebate: Float32) -> PriceParams:
+     var dt = mc_q(t, Float32(n_steps))
+-    var drift_x = mc_m(mc_s(mc_s(r, q), mc_m(Float32(0.5), mc_m(sigma, sigma))), dt)
++    var drift_x = mc_m(mc_s(mc_a(r, q), mc_m(Float32(0.5), mc_m(sigma, sigma))), dt)  # SABOTAGE (coverage-mcrisk-price-params-drift)
+     var vol_x = mc_m(sigma, mc_sqrt(dt))
+     var disc = mc_exp(-mc_m(r, t))
+     return PriceParams(kind, n_steps, antithetic, barrier_kind, cp, s0, k, drift_x, vol_x, disc, barrier, rebate)

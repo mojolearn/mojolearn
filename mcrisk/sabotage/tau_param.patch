@@ -1,0 +1,12 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -434,7 +434,7 @@
+ def copula_param_from_tau(family: Int, tau: Float64) -> Float64:
+     """The fitted parameter from Kendall's tau (module docstring), float64 on the host for both columns."""
+     if family == COP_GAUSS or family == COP_T:
+-        return sin64(3.141592653589793 * tau / 2.0)
++        return sin64(3.141592653589793 * tau / 3.0)  # SABOTAGE (coverage-mcrisk-tau-param)
+     if family == COP_CLAYTON:
+         return 2.0 * tau / (1.0 - tau)
+     if family == COP_GUMBEL:

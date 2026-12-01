@@ -1,0 +1,12 @@
+diff --git a/mcrisk/reduce.mojo b/mcrisk/reduce.mojo
+--- a/mcrisk/reduce.mojo
++++ b/mcrisk/reduce.mojo
+@@ -93,7 +93,7 @@
+         var key = mc_key(x[i * cols + c])
+         if (key & mask) == prefix:
+             var slot = Int((key >> UInt32(shift)) & UInt32(0xFF))
+-            hist[hb + slot] = hist[hb + slot] + Int32(1)
++            hist[hb + slot] = hist[hb + slot] + Int32(2)  # SABOTAGE (coverage-mcrisk-select-hist)
+ 
+ 
+ @always_inline

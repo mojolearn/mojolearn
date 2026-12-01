@@ -1,0 +1,12 @@
+diff --git a/mcrisk/risk.mojo b/mcrisk/risk.mojo
+--- a/mcrisk/risk.mojo
++++ b/mcrisk/risk.mojo
+@@ -80,7 +80,7 @@
+     if dist == DIST_T:
+         var w = mc_m(Float32(2), mc_gamma(seed, MC_PURPOSE_MIX, i, mc_m(Float32(0.5), df)))
+         acc = mc_m(acc, mc_sqrt(mc_q(df, w)))
+-    pnl[i] = mc_a(c0, acc)
++    pnl[i] = mc_s(c0, acc)  # SABOTAGE (coverage-mcrisk-mcvar-scenario)
+ 
+ 
+ @always_inline

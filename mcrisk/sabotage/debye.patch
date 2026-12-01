@@ -1,0 +1,12 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -422,7 +422,7 @@
+     for k in range(DEBYE_NODES + 1):  # small-loop(the quadrature nodes, once per bisection step)
+         var t = h * Float64(k)
+         var f = 1.0 if t == 0.0 else t / (exp64(t) - 1.0)
+-        var wgt = 1.0 if (k == 0 or k == DEBYE_NODES) else (4.0 if k % 2 == 1 else 2.0)
++        var wgt = 1.0 if (k == 0 or k == DEBYE_NODES) else (3.0 if k % 2 == 1 else 2.0)  # SABOTAGE (coverage-mcrisk-debye)
+         acc += wgt * f
+     return acc * h / 3.0 / theta
+ 

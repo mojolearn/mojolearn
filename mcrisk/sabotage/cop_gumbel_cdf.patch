@@ -1,0 +1,14 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -313,8 +313,8 @@
+         var y = -mc_log(v)
+         var s = mc_a(mc_pow(x, theta), mc_pow(y, theta))
+         var a = mc_pow(s, mc_q(Float32(1), theta))
+-        if task == COP_CDF:
+-            y_out = mc_exp(-a)
++        if task == COP_CDF:  # SABOTAGE (coverage-mcrisk-cop-gumbel-cdf)
++            y_out = mc_exp(mc_m(Float32(-0.5), a))
+         else:
+             y_out = mc_a(mc_a(mc_a(-a, -mc_log(u)), -mc_log(v)), mc_m(mc_s(theta, Float32(1)),
+                                                                    mc_a(mc_log(x), mc_log(y))))

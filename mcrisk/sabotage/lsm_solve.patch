@@ -1,0 +1,12 @@
+diff --git a/mcrisk/pricing.mojo b/mcrisk/pricing.mojo
+--- a/mcrisk/pricing.mojo
++++ b/mcrisk/pricing.mojo
+@@ -256,7 +256,7 @@
+     var x0 = mc_q(mc_s(mc_s(t0, mc_m(s1, x1)), mc_m(s2, x2)), s0)
+     beta[0] = x0
+     beta[1] = x1
+-    beta[2] = x2
++    beta[2] = mc_m(x2, Float32(0.5))  # SABOTAGE (coverage-mcrisk-lsm-solve)
+     beta[3] = Float32(1)
+ 
+ 

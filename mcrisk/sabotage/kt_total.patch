@@ -1,0 +1,14 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -409,8 +409,8 @@
+     """Unit = (pair, word): the sum of its chunks."""
+     var chunks = kt_chunks(n)
+     var acc = Int64(0)
+-    for ch in range(chunks):  # the chunks
+-        acc += partial[unit * chunks + ch]
++    for ch in range(chunks):  # the chunks  # SABOTAGE (coverage-mcrisk-kt-total)
++        acc += partial[unit * chunks + ch] + Int64(1)
+     total[unit] = acc
+ 
+ 
