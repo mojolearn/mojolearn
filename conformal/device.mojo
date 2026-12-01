@@ -36,7 +36,7 @@ from conformal.words import (
     UP, IP32, BP, CP32, CW_LAC, CW_RAPS, CW_LAST_RANDOMIZED, CW_SUM_CHUNK, cw_rank, cw_rank_half, cw_order_stat,
     cw_score, cw_bounds_row, cw_true_rank, cw_kreg_of_star, cw_kreg_int, cw_class_score, cw_sets_row, cw_unit_draw,
     cw_width_chunk, cw_fold_totals, cw_mean, cw_share, cw_fold_key, cw_fold_of_position, cw_plus_row, cw_minmax_row,
-    cw_aggregate_row, cw_cqr_low, cw_cqr_high, cw_cqr_sym, cw_cqr_lower, cw_cqr_upper, cw_aci_steps,
+    cw_aggregate_row, cw_cqr_low, cw_cqr_high, cw_cqr_sym, cw_cqr_q, cw_cqr_lower, cw_cqr_upper, cw_aci_steps,
 )
 from conformal.request import (
     ConfReq, CR_SPLIT, CR_SORTED_IV, CR_CLASS, CR_CLASS_SETS, CR_REG_COVERAGE, CR_REG_WIDTH, CR_CLASS_COVERAGE,
@@ -281,15 +281,7 @@ def k_cqr_q(s_low: UP, s_high: UP, s_sym: UP, m: Int32, c: UInt64, symmetric: In
     """One thread: the two corrections (conformal/cqr.mojo `cqr_intervals`, its first lines)."""
     if _tid() != 0:
         return
-    var mm = Int(m)
-    if symmetric != 0:
-        var w = cw_order_stat(s_sym, mm, cw_rank(mm + 1, c), clip != 0)
-        q[0] = w
-        q[1] = w
-    else:
-        var k = cw_rank_half(mm + 1, c)
-        q[0] = cw_order_stat(s_low, mm, k, clip != 0)
-        q[1] = cw_order_stat(s_high, mm, k, clip != 0)
+    cw_cqr_q(s_low, s_high, s_sym, Int(m), c, symmetric != 0, clip != 0, q)
 
 
 def k_cqr_bounds(lo: UP, hi: UP, n: Int32, q: UP, dst: UP):

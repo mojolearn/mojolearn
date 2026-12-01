@@ -434,6 +434,19 @@ def cw_cqr_sym(a: D64, b: D64) -> D64:
     return b if dlt(a, b) else a
 
 
+def cw_cqr_q(s_low: UP, s_high: UP, s_sym: UP, m: Int, c: D64, symmetric: Bool, clip: Bool, q: UP):
+    """The two corrections q[0] (lower tail), q[1] (upper tail): the symmetric score's k-th smallest at the two-sided
+    rank ceil((m + 1) c) for both, or each tail's own at the one-tail rank ceil((m + 1) fl(1 + c) / 2)."""
+    if symmetric:
+        var w = cw_order_stat(s_sym, m, cw_rank(m + 1, c), clip)
+        q[0] = w
+        q[1] = w
+        return
+    var k = cw_rank_half(m + 1, c)
+    q[0] = cw_order_stat(s_low, m, k, clip)
+    q[1] = cw_order_stat(s_high, m, k, clip)
+
+
 @always_inline
 def cw_cqr_lower(lo: D64, q: D64) -> D64:
     """The corrected lower end lo - Q_lo."""

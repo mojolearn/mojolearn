@@ -20,9 +20,9 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.d64_words import dw, dv
 from conformal.common import (
-    F64P, tasks_for, sorted_words_into, order_stat, rank_at_least, rank_half_upper,
+    F64P, up, tasks_for, sorted_words_into,
 )
-from conformal.words import cw_cqr_low, cw_cqr_high, cw_cqr_sym, cw_cqr_lower, cw_cqr_upper
+from conformal.words import cw_cqr_low, cw_cqr_high, cw_cqr_sym, cw_cqr_q, cw_cqr_lower, cw_cqr_upper
 
 
 @always_inline
@@ -112,15 +112,11 @@ def cqr_calibrate(y: F64P, lo: F64P, hi: F64P, m: Int) -> CqrCalibration:
 def cqr_intervals(lo: F64P, hi: F64P, n: Int, sorted_low: F64P, sorted_high: F64P, sorted_sym: F64P, m: Int,
                   c: Float64, symmetric: Bool, clip: Bool, dst: F64P):
     """dst[(i, side, 0)] (shape (n, 2, 1)): the corrected band of each row at confidence c."""
-    var q_low = 0.0
-    var q_high = 0.0
-    if symmetric:
-        q_low = order_stat(sorted_sym, m, rank_at_least(m + 1, c), clip)
-        q_high = q_low
-    else:
-        var k = rank_half_upper(m + 1, c)
-        q_low = order_stat(sorted_low, m, k, clip)
-        q_high = order_stat(sorted_high, m, k, clip)
+    var qw = List[Float64](length=2, fill=0.0)
+    cw_cqr_q(up(sorted_low), up(sorted_high), up(sorted_sym), m, dw(c), symmetric, clip,
+             up(F64P(unsafe_from_address=Int(qw.unsafe_ptr()))))
+    var q_low = qw[0]
+    var q_high = qw[1]
     var units = tasks_for(n, 2 * n)
     var chunk = host_predict_chunk(n, units)
 
