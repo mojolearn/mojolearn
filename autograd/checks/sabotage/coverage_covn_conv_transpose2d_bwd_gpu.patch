@@ -1,0 +1,16 @@
+diff --git a/autograd/nn_conv.mojo b/autograd/nn_conv.mojo
+index eca37f3284..c367a0f602 100644
+--- a/autograd/nn_conv.mojo
++++ b/autograd/nn_conv.mojo
+@@ -335,7 +335,10 @@ def _conv_transpose_vjp[E: Exec](mut ex: E, saved: Args, upstream: FP, inputs: L
+         b.p1 = saved.p3
+         b.p11 = saved.p4
+         ex.launch[OP_RNV_CONV_GROWS](b, saved.i9 * saved.i10)
+-        blocked_fold(ex, gradients[2], saved.p3, saved.i9, saved.i10, AXIS_ROWS, Float32(1), saved.p5)
++        var sab_f = Float32(1)  # SABOTAGE coverage (cov-neural covn-spatial): held
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (cov-neural covn-spatial): the transposed convolution's bias gradient doubled, GPU bindings only (device="gpu")
++            sab_f = Float32(2)  # SABOTAGE coverage (cov-neural covn-spatial)
++        blocked_fold(ex, gradients[2], saved.p3, saved.i9, saved.i10, AXIS_ROWS, sab_f, saved.p5)
+ 
+ 
+ # ---------------------------------------------------------------- padding
