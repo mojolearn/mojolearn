@@ -649,7 +649,7 @@ def register_rigid(fixed, moving, metric="mean_squares", learning_rate=1.0, numb
     >>> yy, xx = np.mgrid[:64, :64]
     >>> fixed = np.exp(-((yy - 30) ** 2 + (xx - 34) ** 2) / 80.0).astype(np.float32)
     >>> moving = np.roll(fixed, (3, -2), axis=(0, 1))
-    >>> matrix, offset, values = mojolearn.medimg.register_rigid(fixed, moving, learning_rate=20.0)
+    >>> matrix, offset, values = mojolearn.medimg.register_rigid(fixed, moving, learning_rate=500.0)
     """
     return _register(16, fixed, moving, metric, learning_rate, number_of_iterations, shrink_factors,
                      smoothing_sigmas, numeric_mode, device)
