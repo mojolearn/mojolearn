@@ -31,7 +31,8 @@ WHERE EACH PROPERTY COMES FROM
   digest    a class: the shared `digest_` property (a census `digest_:get` endpoint, or `CheckMixin` in its
             ancestry read from the class statements of python/mojolearn) or its own `digest_`, and no
             `REFUSED_BY_NAME` row in _digest_fields.py / _digest_rows_*.py. A function: the public
-            `mojolearn.digest(result)` (python/mojolearn/_digest_value.py) digests what it returns.
+            `mojolearn.digest(result)` (python/mojolearn/_mode.py `digest`) digests what it returns. A class with
+            no fit method is not a fitted model: what it answers is digested the same way.
 
   A name whose census endpoints are all non-numerical (configuration, containers, exceptions, modules), or that
   endpoint_outside_census.tsv scopes out, reads "n/a" on every property.
@@ -73,7 +74,7 @@ DECLARED_DIR = ROOT / "bindings" / "lane_tests"
 FAMILIES = ROOT / "bindings" / "release_families.json"
 OWED = LANES_DIR / "coverage_four_owed.tsv"
 OUT = ROOT / "docs" / "plans" / "COVERAGE_FOUR_2026-12-01.tsv"
-DIGEST_VALUE = PKG / "_digest_value.py"
+DIGEST_VALUE = PKG / "_mode.py"
 
 PROPERTIES = ("fault", "lanes", "cpu", "gpu", "digest")
 
@@ -233,7 +234,7 @@ def package_index():
 #: The methods that make a class a fitted model (it then owes `digest_`).
 FIT_METHODS = ("fit", "partial_fit", "fit_transform", "fit_predict")
 #: The shared estimator bases that carry `digest_` (python/mojolearn/_mode.py), under any import alias.
-MIXINS = ("CheckMixin", "PublicOutputsMixin", "SklearnTagsMixin", "ParamsMixin", "NumericModeMixin")
+MIXINS = ("CheckMixin", "PublicOutputsMixin", "SklearnTagsMixin", "ParamsMixin", "NumericModeMixin", "DigestMixin")
 
 
 def fits(name, classes, fitting, seen=None):
@@ -282,7 +283,7 @@ def refused_rows():
 
 
 def public_digest_function():
-    """True when python/mojolearn/_digest_value.py defines the public `digest`."""
+    """True when python/mojolearn/_mode.py defines the public `digest` (routed as `mojolearn.digest`)."""
     tree = _parse(DIGEST_VALUE) if DIGEST_VALUE.exists() else None
     return bool(tree) and any(isinstance(n, ast.FunctionDef) and n.name == "digest" for n in tree.body)
 

@@ -187,11 +187,16 @@ TRAINING = (
     # counters
     "n_iter_", "t_", "n_steps_", "n_batch_iter_", "epochs_run_", "best_epoch_", "best_iteration_",
     "num_batches_tracked_",
+    # the Newton-Raphson steps of the survival fitters (CoxPHFitter, the survx AFT fitters) and the objective
+    # evaluations of NonlinearMixedEffects (lane cov-audit-all, 2026-12-01: these classes gained `digest_`)
+    "iterations_", "n_evaluations_",
     # loss, score and objective records
     "loss_", "loss_curve_", "losses_", "validation_loss_curve_", "validation_scores_", "best_loss_",
     "best_validation_score_", "training_loss_", "error_", "reconstruction_err_", "objective_", "dual_gap_", "kl_divergence_", "stress_",
     "lower_bound_", "converged_", "stopped_early_", "retcode_", "info_", "sse_", "criterion_",
     "log_marginal_likelihood_value_",
+    # NonlinearMixedEffects' SAEM trace: the estimates after each iteration (lane cov-audit-all, 2026-12-01)
+    "history_",
     # the optimizer's state, which only a resumed fit reads
     "optimizer_m_", "optimizer_v_", "optimizer_runs_",
     # the third state buffer (centered RMSprop with momentum; None for every other optimizer)

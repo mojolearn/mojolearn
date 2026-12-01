@@ -8,6 +8,7 @@ results. The fit and the predictions run on the device or on the CPU from the sa
 """
 from ._survival_door import CALL as _CALL, CONTEXT as _CONTEXT, COX_FIT, COX_PREDICT
 from ._survival import StatisticalResult
+from ._mode import DigestMixin as _DigestMixin
 
 __all__ = ["CoxPHFitter"]
 
@@ -22,7 +23,7 @@ _EXPECTATION = 6
 _LR_TEST = 7
 
 
-class CoxPHFitter:
+class CoxPHFitter(_DigestMixin):
     """Cox proportional hazards regression.
 
     Follows lifelines' ``CoxPHFitter``: the coefficients maximize the partial likelihood by Newton-Raphson with

@@ -630,6 +630,111 @@ _DIGEST_CONNECTION["property"] = vars(CheckMixin)["digest_"]
 _DIGEST_CONNECTION["training_property"] = vars(CheckMixin)["training_digest_"]
 
 
+class DigestMixin:
+    """`digest_` and `training_digest_` for a fitted class that has no other
+    estimator base (the lifelines-style fitters, the pharmacometrics model):
+    the SAME two property objects as `CheckMixin` (one native call each,
+    bindings/fitted_digest_door.mojo), and its class rows declared like
+    every estimator's. Not `check`: that is the estimators' door onto
+    `mojolearn.check`, which these classes do not serve (lane cov-audit-all,
+    2026-12-01: Andrew, "digests for EVERYTHING ... so users can compare on
+    their own algos"). Nothing runs at fit or on any answer call; the digest
+    is computed when it is read."""
+
+    __slots__ = ()
+
+    def __init_subclass__(cls, **kw):
+        super().__init_subclass__(**kw)
+        # glue: once per class definition, the class's rows of the digest field tables
+        _digest_declare(cls)
+
+    digest_ = vars(CheckMixin)["digest_"]
+    training_digest_ = vars(CheckMixin)["training_digest_"]
+
+
+class Result:
+    """The value `mojolearn.digest` hashes for a result that is not a fitted
+    model: one public field, `value_`, holding the result (an array, a
+    scalar, text, a tuple, list or dict of those). Hashed by the same native
+    walk as a model's `digest_` (bindings/fitted_digest_door.mojo, rule 2:
+    the field's dtype, shape and bytes, a container entered item by item),
+    under the class name `Result`. Built by `digest`, never by a user."""
+
+    def __init__(self, value):
+        self._mojolearn_fitted = True
+        self.value_ = value
+
+
+def _result_fields(value):
+    """A result object (a dataclass, an `OptimizeResult`, a `StatisticalResult`)
+    as the dict of its public fields, tagged with its class name, so the walk
+    hashes it field by field; a dict's entries are taken the same way. Glue:
+    structure only, once per field of the object, never over the items of an
+    array or a list (the walk reads those natively)."""
+    if type(value) is dict:
+        return {key: _result_fields(item) for key, item in value.items()}  # glue: over the result's named fields
+    if value is None or type(value) in (bool, int, float, complex, str, bytes, list, tuple):
+        return value
+    if hasattr(value, "__array_interface__") or hasattr(type(value), "__array__"):
+        return value  # an array: hashed by dtype, shape and bytes
+    fields = getattr(value, "__dict__", None)
+    if type(fields) is not dict:
+        return value  # a numpy scalar or another value the walk describes (or refuses by name)
+    out = {"__class__": type(value).__name__}
+    for key, item in fields.items():  # glue: over the result object's named fields
+        if type(key) is str and not key.startswith("_"):
+            out[key] = _result_fields(item)
+    return out
+
+
+def digest(value):
+    """The hash of a fitted model or of a result, as one lower-case hex string.
+
+    In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and
+    AMD GPUs, and the CPU binaries are held to the same bits. So the same call
+    on the same data gives the same `digest` on any of those machines and with
+    ``device="cpu"``, within one Mojolearn version: run your own data on two
+    devices, compare the two strings, and any difference means the data, the
+    parameters or the version changed.
+
+    For a fitted model it is the model's `digest_`. For anything else that a
+    function or method returns (an array, a number, text, a tuple, list or
+    dict of those, or a result object such as `OptimizeResult`, hashed field by
+    field under its class name) it is the hash of the value's type, shape and
+    bytes, in a fixed order.
+
+    Parameters
+    ----------
+    value : fitted model, array-like, scalar, str, tuple, list, dict or result object
+        What to hash.
+
+    Returns
+    -------
+    str
+        64 lower-case hex digits.
+
+    Raises
+    ------
+    AttributeError
+        If a model is not fitted, if it runs in `fast` mode, which promises no
+        identical bits, or if the value holds something that cannot be hashed.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> x = np.random.default_rng(0).random(64, dtype=np.float32)
+    >>> mojolearn.digest(mojolearn.fft.rfft(x)) == mojolearn.digest(mojolearn.fft.rfft(x))    # doctest: +SKIP
+    True
+    """
+    kind = type(value)
+    if isinstance(value, (CheckMixin, DigestMixin)) or (
+            vars(CheckMixin)["digest_"] in (getattr(klass, "__dict__", {}).get("digest_") for klass in kind.__mro__)):
+        # glue: once per call, over the value's class ancestry
+        return _digest_read(value)
+    # One native call: the same walk as a model's digest, over the one field `value_`.
+    return _digest_read(Result(_result_fields(value)))
+
+
 class PublicOutputsMixin(CheckMixin):
     """NumPy results for callers outside the package: the public result
     methods (`install_public_outputs`) and the fitted attributes. A public
