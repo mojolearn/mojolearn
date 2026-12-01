@@ -1937,7 +1937,7 @@ LANE_REVISIONS = {
     "psd-byte-lm": "trainer-hash-20261130-1",
     # laplace-scratch-2 (2026-12-01): Laplace is the directional passes (nlme/laplace_hd.mojo): the nlme lane's three
     # Laplace fits are Laplace fits again, with new bits on every column together (NON_SIZE_REVISIONS)
-    "nlme": "laplace-passes-20261201-1",
+    "nlme": "passes-20261201-2",
     # The neural sequence lanes' 2026-11-05 change is to the batchscale and
     # rlpair PROTOCOLS (SEQ_SCALE_WHOLE, SCALE_LONG_L, SCALE_PREFIXES,
     # RLPAIR_DECODE, RLPAIR_LEAVE_AFTER), not to their train input; those parts
@@ -2021,7 +2021,10 @@ NON_SIZE_REVISIONS = {
     "nlme": "2026-12-01 (lane laplace-scratch-2): method='laplace' computes its objective and gradient by directional "
             "passes of eight-word numbers in place of the third-order jets; the fits nlme_laplace_, nlme_three_oral_ "
             "and nlme_combined1_ are Laplace fits (as before 2026-11-30) and their hashed parts change on every "
-            "column together; the part nlme_laplace_refused is gone; fixture sizes unchanged",
+            "column together; the part nlme_laplace_refused is gone; fixture sizes unchanged. "
+            "2026-12-01 (lane nlme-passes-1): FO, FOCE, FOCEI, the diagnostics, the EBV variances and the simulation "
+            "compute by directional passes in place of the second-order jets, and the inner search ends with Newton "
+            "polish steps: every hashed part of the lane changes on every column together; fixture sizes unchanged",
     "generic-params-sequence": "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
                                "(optimizers, schedules, blocks), whose parameter parts are now digested; fixture sizes unchanged",
     "generic-params-trees": "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "

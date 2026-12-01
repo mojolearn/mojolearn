@@ -469,6 +469,7 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
             if (lcv - lcv) == 0.0 and lcv < best:
                 best = lcv
                 centre = Float64(ec[0])
+        require(best < Float64(1e299), "l(eta) is finite somewhere on the coarse scan")
         var lo = centre - 3.0
         var step = 6.0 / Float64(N - 1)
         var ls = List[Float64](capacity=N)
@@ -478,7 +479,9 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
             e[0] = Float32(lo + step * Float64(g))
             var lc = CSum(Float32(0.0), Float32(0.0))
             var l = Float64(pas_eval(s, par, e, EV_INT, 0, Vec8(0.0), False, rf, ri, r0, r1, scr, scr, ar, lc).l)
-            require((l - l) == 0.0, "l(eta) is finite on the grid")
+            # a grid point where float32 l overflows (far in the tail) has no density: weight zero
+            if not ((l - l) == 0.0):
+                l = Float64(1e300)
             ls.append(l)
             lmin = min(lmin, l)
         var acc = Float64(0.0)

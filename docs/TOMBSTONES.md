@@ -80,6 +80,7 @@ in the tables after the sections.
 | [ivf_flat_build_and_search and the rest of the ivf batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | IVF (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_ivf.patch](../experiments/removed/dead_entries_ivf.patch) |
 | [svc_portable_math and the rest of the svm batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | SVM (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_svm.patch](../experiments/removed/dead_entries_svm.patch) |
 | [59 x_decomp export rows (registration only for the owner-run bodies) and 13 *_pyapi.mojo files and the rest of the x_decomp batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | Decomposition (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_x_decomp.patch](../experiments/removed/dead_entries_x_decomp.patch) |
+| [`MOJOLEARN_NLME_JETS`](#mojolearn_nlme_jets-nlme-passes-1) (the jets over the structural parameters of NonlinearMixedEffects; with them `MOJOLEARN_NLME_LAPLACE`, the jet Laplace B arm, and the never-merged A/B define `MOJOLEARN_NLME_FAST_PASSES`) | NonlinearMixedEffects FO / FOCE / FOCEI / Laplace / SAEM, diagnostics, EBV, simulation, every width | removed (replaced on size by Andrew's direction, 2026-12-01: 55.1 MB of Metal code in nine per-width kernels -> 1.48 MB in three kernels for every width; GPU words equal host words; fit OFV equal to 1e-4 on nine cases) | `a2ac2eb1da` | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_NLME_JETS.patch` |
 | [MAX training operations](#max-training-operations-mojolearn_train-mojolearn_train_resume) (`mojolearn_train`, `mojolearn_train_resume`, `mojolearn.adapters.max`, `libmojolearn_adapter.so`, `mojolearn_ops.mojoc`) | Framework adapters | removed (API: nothing beyond `Sequential.fit`; Andrew 2026-11-30) | 2026-11-30 | [max_ops_mojolearn_train.patch](../experiments/removed/max_ops_mojolearn_train.patch) |
 | [Registered PyTorch training operator](#registered-pytorch-training-operator-torchopsmojolearntrain) (`torch.ops.mojolearn.train`, `mojolearn.adapters.torch` ops / library_path / native_library_path, `mojolearn_torch.so`) | Framework adapters | removed (API: nothing beyond `Sequential.fit`; Andrew 2026-11-30) | 2026-11-30 | [torch_ops_mojolearn_train.patch](../experiments/removed/torch_ops_mojolearn_train.patch) |
 | [Framework adapter per-operation surfaces](#framework-adapter-per-operation-surfaces) (`torch.ops.mojolearn.operation`, MAX `mojolearn_matmul` / `mojolearn_relu` / `mojolearn_operation0..3`, native `mojolearn_adapter_operation*`) | Framework adapters | removed (API: whole-model only) | 2026-10-24 | none (recoverable at `b022e2ea5`) |
@@ -24407,3 +24408,53 @@ Arm decided by the targeted A/B of wheel 0.8.67.dev0+0becfc8f6b33 on the NVIDIA 
   wheel that still carries `_adapters/`; `tools/test_adapter_surfaces.py` asserts the sources, package and build stay
   gone. The per-operation tombstone marker that lived in the deleted Mojo files is kept verbatim in
   `python/mojolearn/adapters/max.py`.
+
+## MOJOLEARN_NLME_JETS (nlme-passes-1)
+
+- What it was: the derivative arithmetic of the nonlinear mixed-effects family as forward-mode jets over the K
+  structural parameters (`nlme/jet.mojo`: `JetN[K, T]`, second order for FO / FOCE / FOCEI / SAEM's Louis term, third
+  order for Laplace), the model catalogue written over those jets (the former `nlme/pk.mojo`: `pk_modes`, `PkModal`,
+  `SubjectDose`, `NlmeArenaLayout`), the jet objective (`nlme/subject.mojo` `nlme_subject_objective[LAPLACE]`,
+  `inner_eval`, `inner_search`, `_f0_pass`, `_store_projection`, `_trace_m`, `_implicit_and_out`, `_laplace_trace`,
+  `_subject_fo`), the jet diagnostics / EBV / simulation bodies (`nlme/diagnostics.mojo`), one kernel set per width
+  (`nlme_objective_kernel[K]`, `nlme_objective_laplace_kernel[K]`, `nlme_diagnostics_kernel[K]`, `nlme_ebv_kernel[K]`,
+  `nlme_simulate_kernel[K]`), the per-width workspace (`NlmeLocalWords`, `nlme_thread_arena`, `host_task_arena`), the
+  jet Laplace kept as a B arm behind `-D MOJOLEARN_NLME_LAPLACE` with its four Laplace-only units
+  (`nlme/unit_k3l_{device,host}.mojo`, `nlme/unit_kxl_{device,host}.mojo`,
+  `bindings/_mojolearn_nlme_{three,ext}_laplace{,_host}.mojo`, their build scripts and entry files), and the native
+  check `checks/native_tests/jet_return_device_check.mojo`. `-D MOJOLEARN_NLME_FAST_PASSES` was this lane's A/B define
+  for the replacement (a2ac2eb1da only; never merged).
+- What replaced it: directional passes of eight-word numbers (`nlme/hd.mojo`) through ONE catalogue
+  (`nlme/pk.mojo`, formerly `nlme/pk_hd.mojo`): `nlme/passes.mojo` and `nlme/passes_columns.mojo` (FO, FOCE, FOCEI,
+  diagnostics, EBV, simulation), `nlme/laplace_hd.mojo` (Laplace, lanes laplace-scratch-1 / 2; its search is now the
+  passes' subject stage), `nlme/saem.mojo` (the data term on the value-only number, the score and Louis term by
+  passes with unit directions). The same kernels at every width.
+- Verdict: replaced on size by Andrew's direction, 2026-12-01 ("if it is smaller or much smaller JUST REPLACE IT.
+  do not time it"). No timing gate, no NVIDIA / AMD ratio: none was run. Measured on the Apple M4 laptop (metal
+  32023.883), `~/mojolearn-evidence/nlme-passes-1/` (`run-j1.log` jets at a2ac2eb1da, `run-d1.log` / `run-r1.log`
+  passes, `mtl_j1/`, `mtl_r1/`):
+  - Metal code: jets, objective kernel 4.59 / 14.42 / 18.20 MB (MK / MK3 / MKX), diagnostics 2.24 / 4.97 / 5.58 MB,
+    EBV 0.90 / 2.00 / 2.24 MB: 55.1 MB in nine kernels (the two NLME units of the Apple wheel: 50.7 and 42.1 MB raw).
+    Passes: subject 0.63 MB, pass 0.79 MB, final 0.06 MB: 1.48 MB in three kernels for every width.
+  - First evaluation on the Apple GPU (driver compile included): jets 24.6 s (MK), 98.3 s (MK3), 112.3 s (MKX);
+    passes 11.8 s once for all widths.
+  - Correct: device words equal host words (evaluation, fit OFV, estimates, standard errors, etas, diagnostics) in
+    all ten cases of `experiments/nlme_passes/check.mojo` (the verify lane's models and methods; MK, MK3, MKX).
+  - Quality (full fits, 200 iterations, OFV jets / passes): focei-1cmt -27.30556 / -27.30572; foce-1cmt-oral
+    -54.70071 / -54.70067; fo-2cmt -102.23706 / -102.23703; focei-2cmt-oral -74.04157 / -74.04158; focei-3cmt
+    -112.96234 / -112.96221; foce-2cmt-rate -104.33572 / -104.33586; fo-1cmt-oral-kcl -42.02289 / -42.02288;
+    focei-alag-f1 -113.36617 / -113.36616; focei-combined1 -16.92356 / -16.92357. Gradients agree with the jets' to
+    about 1e-6 relative.
+  - Steady time of one evaluation with the gradient on the Apple GPU, six subjects, a fact and not a gate (jets /
+    passes, ms): 19.4 / 20.1, 23.7 / 23.2, 1.2 / 0.8, 62.8 / 49.9, 55.7 / 43.2, 30.9 / 2.1, 1.1 / 0.7, 6.0 / 2.1,
+    26.4 / 20.3.
+- Bits: BITS CHANGE for FO, FOCE, FOCEI, SAEM, the diagnostics, EBV and the simulation on every column together
+  (one body per stage; Apple GPU and host measured equal; NVIDIA and AMD take the same bodies, never run). Laplace's
+  words change with the Newton polish of eta-hat that the shared search gained in the same lane.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_NLME_JETS.patch` (the reverse diff of `nlme/`,
+  `bindings/`, `checks/native_tests/`, `experiments/laplace_scratch/` and the coverage rows to a2ac2eb1da, where the
+  jets are the default and the passes an arm). Code recoverable at `a2ac2eb1da`. Earlier inline tombstones of the
+  deleted files are kept verbatim in `nlme/subject.mojo`.
+- Refusal and records: `nlme/layout.mojo` `nlme_removed_defines` (instantiated by both backends) refuses
+  `-D MOJOLEARN_NLME_LAPLACE`; `docs/apple-fast/EXPERIMENTS.md` rows `MOJOLEARN_NLME_LAPLACE` and
+  `MOJOLEARN_NLME_JETS`. No `grid_controls` entry existed (the family has none).
