@@ -5,7 +5,7 @@
 compiled here only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.shared_slot import SharedSlot
-from nlme.layout import MK3, NLME_OBJ_LAPLACE
+from nlme.layout import MK3, NLME_OBJ_LAPLACE, NLME_LAPLACE_BUILT, NLME_LAPLACE_REFUSAL
 from nlme.records import NlmeRecords
 from nlme.driver import NlmeFitResult
 from nlme.fit import NlmeRequest
@@ -21,7 +21,11 @@ struct _NlmeK3LHost(NlmeUnitBody):
     def fit(k: Int, laplace: Bool, var rec: NlmeRecords, req: NlmeRequest) raises -> NlmeFitResult:
         if k != MK3 or not laplace:
             raise nlme_unit_unserved("K3L (host)", "this fit", k)
-        return nlme_host_fit[MK3, NLME_OBJ_LAPLACE](rec^, req)
+        # built only with -D MOJOLEARN_NLME_LAPLACE (nlme/layout.mojo NLME_LAPLACE_BUILT); the unit is in no build list
+        comptime if NLME_LAPLACE_BUILT:
+            return nlme_host_fit[MK3, NLME_OBJ_LAPLACE](rec^, req)
+        else:
+            raise Error(NLME_LAPLACE_REFUSAL)
 
     @staticmethod
     def predict(k: Int, var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:

@@ -69,7 +69,7 @@ from nlme.jet import (
 )
 from nlme.layout import (
     h3ixk, MC, METHOD_LAPLACE, ERROR_COMBINED, T3, T3K3, MK, MK3, MKX, MODEL_ONE_CMT, RF_STRIDE, RI_STRIDE, RF_TIME,
-    RF_AMT, RI_EVID, RI_CMT,
+    RF_AMT, RI_EVID, RI_CMT, NLME_LAPLACE_BUILT,
 )
 from nlme.pk import pk_modes, SubjectDose, ModesN, _pk_modes_body, NlmeArenaLayout, _no_modes
 from nlme.subject import ObsTerms, _third_l, _sig_b
@@ -906,7 +906,10 @@ def test_real_jet_mk_t1() raises:
 
 
 def test_real_jet_mk_t3() raises:
-    _run_ident[MK, T3]("[MK, T3]")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_ident[MK, T3]("[MK, T3]")
+    else:
+        print("skipped: test_real_jet_mk_t3: Laplace is deferred")
 
 
 def test_real_jet_mk3_t1() raises:
@@ -914,7 +917,10 @@ def test_real_jet_mk3_t1() raises:
 
 
 def test_real_jet_mk3_t3k3() raises:
-    _run_ident[MK3, T3K3]("[MK3, T3K3]")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_ident[MK3, T3K3]("[MK3, T3K3]")
+    else:
+        print("skipped: test_real_jet_mk3_t3k3: Laplace is deferred")
 
 
 def test_real_jet_mkx_t1() raises:
@@ -922,7 +928,10 @@ def test_real_jet_mkx_t1() raises:
 
 
 def test_real_jet_mkx_t3k3() raises:
-    _run_ident[MKX, T3K3]("[MKX, T3K3]")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_ident[MKX, T3K3]("[MKX, T3K3]")
+    else:
+        print("skipped: test_real_jet_mkx_t3k3: Laplace is deferred")
 
 
 def test_n6b_words_mk_t1() raises:
@@ -1177,83 +1186,143 @@ def _run_t3[V: Int](name: String) raises:
 
 
 def test_t3c_jadd_called() raises:
-    _run_t3[1]("jadd called (_jadd_called)")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[1]("jadd called (_jadd_called)")
+    else:
+        print("skipped: test_t3c_jadd_called: Laplace is deferred")
 
 
 def test_t3c_jadd_inline() raises:
-    _run_t3[2]("jadd inline (_jadd_body)")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[2]("jadd inline (_jadd_body)")
+    else:
+        print("skipped: test_t3c_jadd_inline: Laplace is deferred")
 
 
 def test_t3c_jsub_called() raises:
-    _run_t3[3]("jsub called (_jsub_called)")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[3]("jsub called (_jsub_called)")
+    else:
+        print("skipped: test_t3c_jsub_called: Laplace is deferred")
 
 
 def test_t3c_jsub_inline() raises:
-    _run_t3[4]("jsub inline (_jsub_body)")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[4]("jsub inline (_jsub_body)")
+    else:
+        print("skipped: test_t3c_jsub_inline: Laplace is deferred")
 
 
 def test_t3c_jscale_called() raises:
-    _run_t3[5]("jscale called (_jscale_called)")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[5]("jscale called (_jscale_called)")
+    else:
+        print("skipped: test_t3c_jscale_called: Laplace is deferred")
 
 
 def test_t3c_jscale_inline() raises:
-    _run_t3[6]("jscale inline (_jscale_body)")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[6]("jscale inline (_jscale_body)")
+    else:
+        print("skipped: test_t3c_jscale_inline: Laplace is deferred")
 
 
 def test_t3c_jmul_called() raises:
-    _run_t3[7]("jmul called (_jmul_called)")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[7]("jmul called (_jmul_called)")
+    else:
+        print("skipped: test_t3c_jmul_called: Laplace is deferred")
 
 
 def test_t3c_jmul_inline() raises:
-    _run_t3[8]("jmul inline (_jmul_body)")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[8]("jmul inline (_jmul_body)")
+    else:
+        print("skipped: test_t3c_jmul_inline: Laplace is deferred")
 
 
 def test_t3c_jchain_called() raises:
-    _run_t3[9]("jchain called (_jchain_called)")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[9]("jchain called (_jchain_called)")
+    else:
+        print("skipped: test_t3c_jchain_called: Laplace is deferred")
 
 
 def test_t3c_jchain_inline() raises:
-    _run_t3[10]("jchain inline (_jchain_body)")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[10]("jchain inline (_jchain_body)")
+    else:
+        print("skipped: test_t3c_jchain_inline: Laplace is deferred")
 
 
 def test_t3c_pk_modes_called() raises:
-    _run_t3[11]("pk_modes called (_pk_modes_called), a[0] and l[0]")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[11]("pk_modes called (_pk_modes_called), a[0] and l[0]")
+    else:
+        print("skipped: test_t3c_pk_modes_called: Laplace is deferred")
 
 
 def test_t3c_pk_modes_inline() raises:
-    _run_t3[12]("pk_modes inline (_pk_modes_body), a[0] and l[0]")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[12]("pk_modes inline (_pk_modes_body), a[0] and l[0]")
+    else:
+        print("skipped: test_t3c_pk_modes_inline: Laplace is deferred")
 
 
 def test_t3c_jvar() raises:
-    _run_t3[13]("jvar")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[13]("jvar")
+    else:
+        print("skipped: test_t3c_jvar: Laplace is deferred")
 
 
 def test_t3c_jrecip() raises:
-    _run_t3[14]("jrecip")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[14]("jrecip")
+    else:
+        print("skipped: test_t3c_jrecip: Laplace is deferred")
 
 
 def test_t3c_jexp() raises:
-    _run_t3[15]("jexp")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[15]("jexp")
+    else:
+        print("skipped: test_t3c_jexp: Laplace is deferred")
 
 
 def test_t3c_jsqrt() raises:
-    _run_t3[16]("jsqrt")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[16]("jsqrt")
+    else:
+        print("skipped: test_t3c_jsqrt: Laplace is deferred")
 
 
 def test_t3c_jdiv() raises:
-    _run_t3[17]("jdiv")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[17]("jdiv")
+    else:
+        print("skipped: test_t3c_jdiv: Laplace is deferred")
 
 
 def test_t3c_trace_contraction() raises:
-    _run_t3[18]("trace t-lane contraction (rho)")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[18]("trace t-lane contraction (rho)")
+    else:
+        print("skipped: test_t3c_trace_contraction: Laplace is deferred")
 
 
 def test_t3c_third_l() raises:
-    _run_t3[19]("_third_l")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[19]("_third_l")
+    else:
+        print("skipped: test_t3c_third_l: Laplace is deferred")
 
 
 def test_t3c_sig_b() raises:
-    _run_t3[20]("_sig_b (both sigmas)")
+    comptime if NLME_LAPLACE_BUILT:
+        _run_t3[20]("_sig_b (both sigmas)")
+    else:
+        print("skipped: test_t3c_sig_b: Laplace is deferred")
 
 
 def main() raises:

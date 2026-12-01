@@ -153,9 +153,8 @@ ALL_BINDINGS = (
     "_mojolearn_resample", "_mojolearn_ivf", "_mojolearn_embedding",
     # lane nlme-1 (2026-11-29): NonlinearMixedEffects, identical only; lane nlme-light-1: its three unit bindings
     "_mojolearn_nlme",
-    "_mojolearn_nlme_three_laplace",
     "_mojolearn_nlme_ext",
-    "_mojolearn_nlme_ext_laplace",
+    # lane laplace-defer-1 (2026-11-30): the two Laplace units are deferred (-D MOJOLEARN_NLME_LAPLACE) and listed nowhere
     "_mojolearn_pkpd",  # lane pk-ode-1 (2026-11-29)
 )
 
@@ -177,9 +176,8 @@ IDENTICAL_ONLY_BINDINGS = frozenset({
     "_mojolearn_byte_lm",
     # lane nlme-1 (2026-11-29); lane nlme-light-1: its three unit bindings
     "_mojolearn_nlme",
-    "_mojolearn_nlme_three_laplace",
     "_mojolearn_nlme_ext",
-    "_mojolearn_nlme_ext_laplace",
+    # lane laplace-defer-1 (2026-11-30): the two Laplace units are deferred (-D MOJOLEARN_NLME_LAPLACE) and listed nowhere
 })
 #: Classical ML (2026-09-25): loads under fast and identical. Checked against `_backend._CLASSICAL_FAST` in main().
 CLASSICAL_FAST_BINDINGS = frozenset({

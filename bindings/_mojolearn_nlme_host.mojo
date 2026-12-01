@@ -24,7 +24,10 @@ the MKX operations and the MKX Laplace fit run in
 `_mojolearn_nlme_three_laplace_host`, `_mojolearn_nlme_ext_host` and
 `_mojolearn_nlme_ext_laplace_host`, one native call each. It also publishes
 the base unit's entry (nlme/unit_base_host.mojo) for the GPU binary's
-`device='cpu'` route, so the GPU binary compiles no host body.
+`device='cpu'` route, so the GPU binary compiles no host body. Laplace is
+deferred (lane laplace-defer-1, 2026-11-30; nlme/layout.mojo
+NLME_LAPLACE_BUILT): without -D MOJOLEARN_NLME_LAPLACE the two Laplace units
+are not built and this door refuses method='laplace' by name.
 
 MODULE STATE: the base unit's one-entry table and its publisher word (named
 SharedSlots, published once at module init, never replaced; nlme/unit_abi.mojo).

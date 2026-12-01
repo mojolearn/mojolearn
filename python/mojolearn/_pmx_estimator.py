@@ -26,9 +26,12 @@ _OP_READ_NMTRAN, _OP_FROM_NMTRAN, _OP_TO_NMTRAN = 4, 5, 6
 #: call each; their module init publishes the unit's native entry, so they are loaded here, at import, never during a
 #: call. The GPU units serve the GPU door; the host units serve the host door and the GPU door's device='cpu' route
 #: (`_mojolearn_nlme_host` publishes the base host unit beside its own door).
-_GPU_UNITS = ("_mojolearn_nlme_three_laplace", "_mojolearn_nlme_ext", "_mojolearn_nlme_ext_laplace")
-_HOST_UNITS = ("_mojolearn_nlme_host", "_mojolearn_nlme_three_laplace_host", "_mojolearn_nlme_ext_host",
-               "_mojolearn_nlme_ext_laplace_host")
+#: Lane laplace-scratch-2 (2026-12-01): Laplace runs the directional passes inside these units at every width
+#: (nlme/laplace_hd.mojo); the two jet Laplace units (`_mojolearn_nlme_three_laplace`, `_mojolearn_nlme_ext_laplace`
+#: and their `_host` twins) are built only with -D MOJOLEARN_NLME_LAPLACE and are in no list
+#: (docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md).
+_GPU_UNITS = ("_mojolearn_nlme_ext",)
+_HOST_UNITS = ("_mojolearn_nlme_host", "_mojolearn_nlme_ext_host")
 
 
 def _load_units(_backend):

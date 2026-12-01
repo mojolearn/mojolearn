@@ -238,6 +238,7 @@ def _parse[HAS_GPU: Bool](model_obj: PythonObject, context: PythonObject) raises
     elif meth == "focei":
         method = METHOD_FOCEI
     elif meth == "laplace":
+        # lane laplace-scratch-2: admitted; every column runs the directional passes (nlme/laplace_hd.mojo)
         method = METHOD_LAPLACE
     elif meth == "saem":
         method = METHOD_SAEM

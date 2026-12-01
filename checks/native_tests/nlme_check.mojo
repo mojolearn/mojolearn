@@ -37,7 +37,7 @@ from nlme.layout import (
     MODEL_THREE_CMT_ORAL, T3K3, h3ixk, hixk, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
     ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED, DG_STRIDE, DG_CWRES, RI_STRIDE, T3, h3ix, hix,
     COVMAT_SANDWICH, COVMAT_R, COVMAT_S, WS_STRIDE, model_is_oral, RF_STRIDE, RF_TIME, RF_AMT, RF_RATE, RF_II,
-    RI_EVID, RI_CMT, RI_SS, EVID_DOSE, EVID_OBS, COV_EXPONENTIAL,
+    RI_EVID, RI_CMT, RI_SS, EVID_DOSE, EVID_OBS, COV_EXPONENTIAL, NLME_LAPLACE_BUILT,
 )
 from nlme.jet import Jet, JetN
 from nlme.pk import pk_modes, SubjectDose, NLME_DOSE_N, NLME_ENGINE_WORDS, NlmeArenaLayout
@@ -337,41 +337,44 @@ def _hess_entry(model: Int, pv: SIMD[DType.float32, 8], depot: Bool, k: Int) -> 
 
 
 def test_third_order_jet() raises:
-    var pv = SIMD[DType.float32, 8](0.0)
-    pv[0] = 2.0
-    pv[1] = 20.0
-    var f = _one_dose[True, T3](MODEL_ONE_CMT, False, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
-                                Float32(3.0))
-    var a = Float64(3.0) / 20.0
-    var c = Float64(100.0) / 20.0 * exp(-2.0 * a)
-    require(_close(Float64(f.t[h3ix(0, 0, 0)]), -a * a * a * c, 1e-3), "d3C/dCL3 " + String(f.t[h3ix(0, 0, 0)]))
-    # the third-order pass carries the same value, gradient and Hessian as the second-order one
-    var f2 = _one_dose[True](MODEL_ONE_CMT, False, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0), Float32(3.0))
-    require(f2.v == f.v and f2.d[1] == f.d[1] and f2.h[hix(0, 1)] == f.h[hix(0, 1)], "orders 2 and 3 agree")
-    # d3C/dCL2 dV against differences of the exact Hessian in V
-    var up = pv
-    var dn = pv
-    up[1] = pv[1] + Float32(0.05)
-    dn[1] = pv[1] - Float32(0.05)
-    var fd = (_hess_entry(MODEL_ONE_CMT, up, False, hix(0, 0)) - _hess_entry(MODEL_ONE_CMT, dn, False, hix(0, 0))) / 0.1
-    require(_close(Float64(f.t[h3ix(0, 0, 1)]), fd, 2e-2), "d3C/dCL2dV " + String(f.t[h3ix(0, 0, 1)]) + " vs " + String(fd))
-    # two compartments, oral (sqrt and reciprocal chains): d3C/dKA dCL dV1 against differences in V1
-    var po = SIMD[DType.float32, 8](0.0)
-    po[0] = 1.5
-    po[1] = 2.0
-    po[2] = 10.0
-    po[3] = 3.0
-    po[4] = 30.0
-    var fo = _one_dose[True, T3](MODEL_TWO_CMT_ORAL, True, po, Float32(100.0), Float32(0.0), 0, Float32(0.0),
-                                 Float32(3.0))
-    var pu = po
-    var pd = po
-    pu[2] = po[2] + Float32(0.05)
-    pd[2] = po[2] - Float32(0.05)
-    var fdo = (_hess_entry(MODEL_TWO_CMT_ORAL, pu, True, hix(0, 1))
-               - _hess_entry(MODEL_TWO_CMT_ORAL, pd, True, hix(0, 1))) / 0.1
-    require(abs(Float64(fo.t[h3ix(0, 1, 2)]) - fdo) <= 3e-2 * max(abs(fdo), Float64(1e-3)),
-            "two compartments oral d3C/dKAdCLdV1 " + String(fo.t[h3ix(0, 1, 2)]) + " vs " + String(fdo))
+    comptime if NLME_LAPLACE_BUILT:
+        var pv = SIMD[DType.float32, 8](0.0)
+        pv[0] = 2.0
+        pv[1] = 20.0
+        var f = _one_dose[True, T3](MODEL_ONE_CMT, False, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                                    Float32(3.0))
+        var a = Float64(3.0) / 20.0
+        var c = Float64(100.0) / 20.0 * exp(-2.0 * a)
+        require(_close(Float64(f.t[h3ix(0, 0, 0)]), -a * a * a * c, 1e-3), "d3C/dCL3 " + String(f.t[h3ix(0, 0, 0)]))
+        # the third-order pass carries the same value, gradient and Hessian as the second-order one
+        var f2 = _one_dose[True](MODEL_ONE_CMT, False, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0), Float32(3.0))
+        require(f2.v == f.v and f2.d[1] == f.d[1] and f2.h[hix(0, 1)] == f.h[hix(0, 1)], "orders 2 and 3 agree")
+        # d3C/dCL2 dV against differences of the exact Hessian in V
+        var up = pv
+        var dn = pv
+        up[1] = pv[1] + Float32(0.05)
+        dn[1] = pv[1] - Float32(0.05)
+        var fd = (_hess_entry(MODEL_ONE_CMT, up, False, hix(0, 0)) - _hess_entry(MODEL_ONE_CMT, dn, False, hix(0, 0))) / 0.1
+        require(_close(Float64(f.t[h3ix(0, 0, 1)]), fd, 2e-2), "d3C/dCL2dV " + String(f.t[h3ix(0, 0, 1)]) + " vs " + String(fd))
+        # two compartments, oral (sqrt and reciprocal chains): d3C/dKA dCL dV1 against differences in V1
+        var po = SIMD[DType.float32, 8](0.0)
+        po[0] = 1.5
+        po[1] = 2.0
+        po[2] = 10.0
+        po[3] = 3.0
+        po[4] = 30.0
+        var fo = _one_dose[True, T3](MODEL_TWO_CMT_ORAL, True, po, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                                     Float32(3.0))
+        var pu = po
+        var pd = po
+        pu[2] = po[2] + Float32(0.05)
+        pd[2] = po[2] - Float32(0.05)
+        var fdo = (_hess_entry(MODEL_TWO_CMT_ORAL, pu, True, hix(0, 1))
+                   - _hess_entry(MODEL_TWO_CMT_ORAL, pd, True, hix(0, 1))) / 0.1
+        require(abs(Float64(fo.t[h3ix(0, 1, 2)]) - fdo) <= 3e-2 * max(abs(fdo), Float64(1e-3)),
+                "two compartments oral d3C/dKAdCLdV1 " + String(fo.t[h3ix(0, 1, 2)]) + " vs " + String(fdo))
+    else:
+        print("skipped: test_third_order_jet: Laplace is deferred")
 
 
 def test_gradients_laplace_proportional() raises:
@@ -644,8 +647,10 @@ def test_three_compartment_values_and_gradients_against_rk4() raises:
 def test_three_compartment_hessian_and_third_order() raises:
     # second derivatives against differences of the exact first derivatives; third against the exact Hessian
     var pv = _three_pv(True)
-    var f = _one_dose[True, T3K3, MK3](MODEL_THREE_CMT_ORAL, True, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
-                                      Float32(3.0))
+    # the third order is Laplace's only (deferred: nlme/layout.mojo NLME_LAPLACE_BUILT); without it, the Hessian
+    comptime ORDER = T3K3 if NLME_LAPLACE_BUILT else 1
+    var f = _one_dose[True, ORDER, MK3](MODEL_THREE_CMT_ORAL, True, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
+                                       Float32(3.0))
     var f2 = _one_dose[True, 1, MK3](MODEL_THREE_CMT_ORAL, True, pv, Float32(100.0), Float32(0.0), 0, Float32(0.0),
                                      Float32(3.0))
     require(f2.v == f.v and f2.d[2] == f.d[2] and f2.h[hixk[MK3](1, 2)] == f.h[hixk[MK3](1, 2)],
@@ -664,9 +669,10 @@ def test_three_compartment_hessian_and_third_order() raises:
         var hv = Float64(f.h[hixk[MK3](j, 2)])
         require(abs(hv - fd) <= 3e-2 * max(abs(fd), 1e-4), "d2C/dp" + String(j) + "dV1 " + String(hv) + " vs " + String(fd))
     # d3C / dKA dCL dV1 against differences of the exact Hessian entry (KA, CL) in V1
-    var fd3 = (Float64(fu.h[hixk[MK3](0, 1)]) - Float64(fdn.h[hixk[MK3](0, 1)])) / 0.04
-    var tv = Float64(f.t[h3ixk[MK3](0, 1, 2)])
-    require(abs(tv - fd3) <= 5e-2 * max(abs(fd3), 1e-4), "d3C/dKAdCLdV1 " + String(tv) + " vs " + String(fd3))
+    comptime if NLME_LAPLACE_BUILT:
+        var fd3 = (Float64(fu.h[hixk[MK3](0, 1)]) - Float64(fdn.h[hixk[MK3](0, 1)])) / 0.04
+        var tv = Float64(f.t[h3ixk[MK3](0, 1, 2)])
+        require(abs(tv - fd3) <= 5e-2 * max(abs(fd3), 1e-4), "d3C/dKAdCLdV1 " + String(tv) + " vs " + String(fd3))
 
 
 def _three_settings(method: Int, oral: Bool) -> NlmeSettings:

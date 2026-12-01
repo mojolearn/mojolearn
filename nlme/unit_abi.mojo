@@ -17,6 +17,9 @@ heavy instantiations now live in units of their own, one binding each:
 
 (binding names carry no digit: bindings/build_host_family.sh admits lowercase letters and underscores only)
 
+LAPLACE IS DEFERRED (lane laplace-defer-1, 2026-11-30; nlme/layout.mojo NLME_LAPLACE_BUILT): K3L and KXL are built,
+listed and loaded only with -D MOJOLEARN_NLME_LAPLACE, and the base unit's MK Laplace fit is compiled only then.
+
 and the GPU binary compiles no host body: `device='cpu'` runs the host binaries' units, the base one included
 (`_mojolearn_nlme_host` publishes it for that), as x_pmx picks the image of the device a call admitted.
 

@@ -219,12 +219,8 @@
   "nlme": [
    "_mojolearn_nlme",
    "_mojolearn_nlme_host",
-   "_mojolearn_nlme_three_laplace",
-   "_mojolearn_nlme_three_laplace_host",
    "_mojolearn_nlme_ext",
    "_mojolearn_nlme_ext_host",
-   "_mojolearn_nlme_ext_laplace",
-   "_mojolearn_nlme_ext_laplace_host",
    "_mojolearn_x_pmx",
    "_mojolearn_x_pmx_host"
   ],

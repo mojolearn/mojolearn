@@ -4707,32 +4707,14 @@ FAMILIES = (
         ),
         ships_in_wheel=True,
     ),
-    # lane nlme-light-1 (2026-11-29): the nlme family's three host units (nlme/unit_abi.mojo), each its own compile
+    # lane nlme-light-1 (2026-11-29): the nlme family's host units (nlme/unit_abi.mojo), each its own compile
     # unit; `_mojolearn_nlme_host` runs them by one native call (no Python entry computes anything; their module
     # init publishes the unit's native entry), and so does the GPU binary's device='cpu' route. Each routes its GPU
     # unit on a CPU-only install. No lane or class of their own: the nlme lanes above run them (the score family's
-    # form).
-    dict(
-        family="nlme_three_laplace",
-        binding="_mojolearn_nlme_three_laplace_host",
-        routes="_mojolearn_nlme_three_laplace",
-        loaded_by="_backend._HOST_MODULES",
-        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-        training_lanes=(),
-        inference_lanes=(),
-        forest_kinds=(),
-        classes=(),
-        display="the three-compartment Laplace fit of NonlinearMixedEffects",
-        host_modules=("nlme/unit_k3l_host.mojo", "nlme/host_ops.mojo", "nlme/host_backend.mojo", "nlme/subject.mojo"),
-        exports=(
-            "nlme_three_laplace_host_numeric_mode", "nlme_three_laplace_host_vendor",
-            "nlme_three_laplace_host_column", "nlme_three_laplace_host_sabotage",
-            "nlme_three_laplace_vendor", "nlme_three_laplace_numeric_mode",
-        ),
-        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
-        wheel_note="Ships: the three-compartment Laplace fit of the population models on the CPU column.",
-        ships_in_wheel=True,
-    ),
+    # form). Lane laplace-defer-1 (2026-11-30): the two Laplace units (families nlme_three_laplace and
+    # nlme_ext_laplace, bindings _mojolearn_nlme_three_laplace_host and _mojolearn_nlme_ext_laplace_host, modules
+    # nlme/unit_k3l_host.mojo and nlme/unit_kxl_host.mojo) are deferred: built only with -D MOJOLEARN_NLME_LAPLACE
+    # and in no list (docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md has the entries to restore).
     dict(
         family="nlme_ext",
         binding="_mojolearn_nlme_ext_host",
@@ -4752,27 +4734,6 @@ FAMILIES = (
         ),
         gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the population model fits with ALAG1, F1 or error='combined1' on the CPU column.",
-        ships_in_wheel=True,
-    ),
-    dict(
-        family="nlme_ext_laplace",
-        binding="_mojolearn_nlme_ext_laplace_host",
-        routes="_mojolearn_nlme_ext_laplace",
-        loaded_by="_backend._HOST_MODULES",
-        sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-        training_lanes=(),
-        inference_lanes=(),
-        forest_kinds=(),
-        classes=(),
-        display="the extended-width Laplace fit of NonlinearMixedEffects",
-        host_modules=("nlme/unit_kxl_host.mojo", "nlme/host_ops.mojo", "nlme/host_backend.mojo", "nlme/subject.mojo"),
-        exports=(
-            "nlme_ext_laplace_host_numeric_mode", "nlme_ext_laplace_host_vendor",
-            "nlme_ext_laplace_host_column", "nlme_ext_laplace_host_sabotage",
-            "nlme_ext_laplace_vendor", "nlme_ext_laplace_numeric_mode",
-        ),
-        gate="tools/identity_break.py and tools/classical_host_gate.py (cpu-identity-gate.yml)",
-        wheel_note="Ships: the population model Laplace fit with ALAG1, F1 or error='combined1' on the CPU column.",
         ships_in_wheel=True,
     ),
     dict(

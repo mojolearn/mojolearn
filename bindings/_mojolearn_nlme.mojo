@@ -18,7 +18,10 @@ in `_mojolearn_nlme_three_laplace`, `_mojolearn_nlme_ext` and
 `_mojolearn_nlme_ext_laplace`, one native call each. `device='cpu'` runs the
 host binaries' units (nlme/route_cpu.mojo `NlmeCpuRoute`): this binary
 compiles no host body. python/mojolearn/_pmx_estimator.py loads every unit at
-import, before this door.
+import, before this door. Laplace is deferred (lane laplace-defer-1,
+2026-11-30; nlme/layout.mojo NLME_LAPLACE_BUILT): without
+-D MOJOLEARN_NLME_LAPLACE the two Laplace units are not built and this door
+refuses method='laplace' by name.
 
 MODULE STATE. The process DeviceContext slot (one SharedSlot by name, created
 at the first fit, predict or simulate; the device units launch on the same

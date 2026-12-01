@@ -366,11 +366,12 @@ class SplitWheels(unittest.TestCase):
 
     def test_upload_budget_is_the_projects_configured_pypi_limit(self):
         # packaging/pypi_limits.json: mojolearn-nvidia and mojolearn-amd 250 MiB (granted
-        # 2026-11-04), mojolearn and mojolearn-core the 100 MiB default.
+        # 2026-11-04), mojolearn 250 MiB (granted 2026-11-05, pypi/support#12773), mojolearn-core
+        # the 100 MiB default.
         import os
         original = Path.stat
         for key, mib in (("mojolearn_nvidia", 250), ("mojolearn_amd", 250), ("mojolearn_core", 100),
-                         ("mojolearn", 100)):
+                         ("mojolearn", 250)):
             self.assertEqual(pw.pypi_limits.file_limit(key), mib * 1024**2)
         for key, mib, accepted in (("mojolearn_nvidia", 99, True),
                                    ("mojolearn_nvidia", 249, True),
@@ -378,7 +379,8 @@ class SplitWheels(unittest.TestCase):
                                    ("mojolearn_amd", 101, True),
                                    ("mojolearn_amd", 251, False),
                                    ("mojolearn_core", 101, False),
-                                   ("mojolearn", 101, False)):
+                                   ("mojolearn", 101, True),
+                                   ("mojolearn", 251, False)):
             target = self.split[key]
             def stat(path, *args, **kwargs):
                 result = original(path, *args, **kwargs)
@@ -1020,16 +1022,21 @@ class MergedLayoutRefusals(unittest.TestCase):
         identical = hip / 'gfx942/identical'
         path = identical / MERGED_INDEX
         record = json.loads(path.read_text())
-        record['files'] = effective_plan(record['files'], ['_mojolearn'])
+        # override one member of a multi-member group: a group whose every member is overridden must be
+        # retired explicitly (tools/release_linux_amd_overrides.py effective_plan), and _mojolearn is now
+        # the only member of _mojolearn_native
+        record['files'] = effective_plan(record['files'], ['_mojolearn_gbdt'])
         path.write_text(json.dumps(record))
-        (identical / '_mojolearn.so').write_bytes(b'inert current AMD override')
+        (identical / '_mojolearn_gbdt.so').write_bytes(b'inert current AMD override')
         with self.assertRaisesRegex(SystemExit, 'merged_groups.json plan'):
             pw.load_set(hip)
-        parsed = pw.load_set(hip, device_overrides_by_leg={'hip/gfx942': ['_mojolearn']})
+        parsed = pw.load_set(hip, device_overrides_by_leg={'hip/gfx942': ['_mojolearn_gbdt']})
         self.assertEqual(len(parsed), 1)
-        self.assertIn('hip/gfx942/identical/_mojolearn.so', parsed[0].files)
+        self.assertIn('hip/gfx942/identical/_mojolearn_gbdt.so', parsed[0].files)
         with self.assertRaises(SystemExit):
-            pw.load_set(hip, device_overrides_by_leg={'cuda/sm_89': ['_mojolearn']})
+            pw.load_set(hip, device_overrides_by_leg={'cuda/sm_89': ['_mojolearn_gbdt']})
+        with self.assertRaises(SystemExit):
+            pw.load_set(hip, device_overrides_by_leg={'hip/gfx942': ['_mojolearn']})
         with self.assertRaises(SystemExit):
             pw.load_set(hip, device_overrides_by_leg={'hip/gfx942': ['_mojolearn_x_sequence']})
 
@@ -1052,10 +1059,14 @@ class MergedLayoutRefusals(unittest.TestCase):
         dirs = self.native()
         fast = self.root / "sets/cuda/sm_89"
         doc = json.loads((fast / MERGED_INDEX).read_text())
-        names = doc["files"]["_mojolearn_native.so"]
-        doc["files"].update({"_mojolearn_native.so": names[:1], "_mojolearn_native_b.so": names[1:]})
+        # split a planned group of two or more members in two (a one-member group, such as
+        # _mojolearn_native.so today, cannot be split into two valid index rows)
+        group = next(f for f, m in sorted(doc["files"].items()) if len(m) >= 2)
+        names = doc["files"][group]
+        second = group[:-len(".so")] + "_b.so"
+        doc["files"].update({group: names[:1], second: names[1:]})
         (fast / MERGED_INDEX).write_text(json.dumps(doc))
-        (fast / "_mojolearn_native_b.so").write_bytes(b"second group")
+        (fast / second).write_bytes(b"second group")
         with self.assertRaisesRegex(SystemExit, "merged_groups.json plan"):
             self.pack(dirs, "--profile", "generic")
 

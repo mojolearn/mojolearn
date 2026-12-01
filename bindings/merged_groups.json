@@ -78,6 +78,9 @@
   "the base unit), _mojolearn_native_nlme_three_laplace, _mojolearn_native_nlme_ext, _mojolearn_native_nlme_ext_laplace, and",
   "their _host twins. Each is a subset of the group it left (the GPU group also drops the host column it compiled for",
   "device='cpu', now served by the host units); no build has recorded their peaks. Device sets +3 groups, host +3.",
+  "2026-11-30 (lane laplace-defer-1): the two Laplace units (_mojolearn_native_nlme_three_laplace,",
+  "_mojolearn_native_nlme_ext_laplace and their _host twins) leave every list: Laplace is deferred, built only with",
+  "-D MOJOLEARN_NLME_LAPLACE (docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md). Device sets -2 groups, host -2.",
   "tools/merged_bindings.py reads this file; bindings/merged_build.sh builds it."
  ],
  "index_file": "_mojolearn_merged.json",
@@ -263,14 +266,8 @@
     "_mojolearn_native_nlme": [
      "_mojolearn_nlme"
     ],
-    "_mojolearn_native_nlme_three_laplace": [
-     "_mojolearn_nlme_three_laplace"
-    ],
     "_mojolearn_native_nlme_ext": [
      "_mojolearn_nlme_ext"
-    ],
-    "_mojolearn_native_nlme_ext_laplace": [
-     "_mojolearn_nlme_ext_laplace"
     ],
     "_mojolearn_native_image": [
      "_mojolearn_x_image"
@@ -439,14 +436,8 @@
     "_mojolearn_native_nlme_host": [
      "_mojolearn_nlme_host"
     ],
-    "_mojolearn_native_nlme_three_laplace_host": [
-     "_mojolearn_nlme_three_laplace_host"
-    ],
     "_mojolearn_native_nlme_ext_host": [
      "_mojolearn_nlme_ext_host"
-    ],
-    "_mojolearn_native_nlme_ext_laplace_host": [
-     "_mojolearn_nlme_ext_laplace_host"
     ],
     "_mojolearn_native_image_host": [
      "_mojolearn_x_image_host"
@@ -487,9 +478,7 @@
   "_mojolearn_x_metrics",
   "_mojolearn_x_fft",
   "_mojolearn_nlme",
-  "_mojolearn_nlme_three_laplace",
   "_mojolearn_nlme_ext",
-  "_mojolearn_nlme_ext_laplace",
   "_mojolearn_x_pmx",
   "_mojolearn_x_survival",
   "_mojolearn_x_image"

@@ -15,7 +15,7 @@ from checks.native_tests.testsuite_cases import require
 from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulate_into, gradient_case, f64s
 from std.memory import bitcast
 from nlme.layout import MODEL_ONE_CMT, METHOD_FO, METHOD_FOCEI, METHOD_LAPLACE, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED
-from nlme.layout import METHOD_FOCE, SP_MAXINNER, MQ, MC, MK, MK3, MKX
+from nlme.layout import METHOD_FOCE, SP_MAXINNER, MQ, MC, MK, MK3, MKX, NLME_LAPLACE_BUILT
 from nlme.layout import (
     METHOD_SAEM, SP_METHOD, SP_ZF, SP_Q, W_F, W_FZ, WS_STRIDE, RI_EVID, RI_STRIDE, EVID_OBS,
 )
@@ -291,14 +291,17 @@ def _laplace_probe(error: Int, n_sub: Int, want_grad: Bool, mut bad: Int) raises
 
 def test_device_and_host_laplace_probe() raises:
     """Lane nlme-bits-1: names the first part of the Laplace evaluation where the columns part (module note above)."""
-    var bad = 0
-    var errors: List[Int] = [ERROR_PROPORTIONAL, ERROR_ADDITIVE, ERROR_COMBINED]
-    var pops: List[Int] = [6, 1]
-    for ei in range(len(errors)):
-        for pi in range(len(pops)):
-            _laplace_probe(errors[ei], pops[pi], True, bad)
-            _laplace_probe(errors[ei], pops[pi], False, bad)
-    require(bad == 0, String(bad) + " Laplace probe parts differ between the host and the device (lines above)")
+    comptime if NLME_LAPLACE_BUILT:
+        var bad = 0
+        var errors: List[Int] = [ERROR_PROPORTIONAL, ERROR_ADDITIVE, ERROR_COMBINED]
+        var pops: List[Int] = [6, 1]
+        for ei in range(len(errors)):
+            for pi in range(len(pops)):
+                _laplace_probe(errors[ei], pops[pi], True, bad)
+                _laplace_probe(errors[ei], pops[pi], False, bad)
+        require(bad == 0, String(bad) + " Laplace probe parts differ between the host and the device (lines above)")
+    else:
+        print("skipped: test_device_and_host_laplace_probe: Laplace is deferred")
 
 
 
@@ -529,14 +532,16 @@ def _kernels_at[K: Int](n_sub: Int, what: String, mut bad: Int) raises:
                         bad)
     var l10 = _diff_line("posthoc eta", fhost.etas(), fdev.etas(), bad)
     _ = fdev^
-    # Laplace (nlme_objective_laplace_kernel: the third-order trace pass)
+    # Laplace: the directional passes' five kernels (nlme/laplace_hd_columns.mojo; with -D MOJOLEARN_NLME_LAPLACE the
+    # third-order jet kernel)
+    var l11 = String("")
     var lreq = nlme_request(one_cmt_settings(METHOD_LAPLACE, ERROR_PROPORTIONAL))
     var lphi = _phi32(lreq.phi)
     var lhost = NlmeHost[K](lreq.spec.copy(), lreq.fs.copy(), pop.records(MODEL_ONE_CMT, True), lreq.sh.q,
                             lreq.sh.p)
     var ldev = NlmeDevice[K](lreq.spec.copy(), lreq.fs.copy(), pop.records(MODEL_ONE_CMT, True), lreq.sh.q,
                              lreq.sh.p)
-    var l11 = _diff_line("Laplace", lhost.evaluate(lphi, True), ldev.evaluate(lphi, True), bad)
+    l11 = _diff_line("Laplace", lhost.evaluate(lphi, True), ldev.evaluate(lphi, True), bad)
     _ = ldev^
     var l12 = _saem_kernels[K](pop, bad)
     print("nlme kernels: width", what, "subjects", n_sub, "|", l1, "|", l2, "|", l3, "|", l4, "|", l5, "|", l6, "|",

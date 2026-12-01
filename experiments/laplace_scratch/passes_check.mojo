@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Standalone driver of the Laplace arm -D MOJOLEARN_NLME_FAST_LAPLACE_PASSES (lane laplace-scratch-1; nlme/laplace_hd.mojo)
+"""Standalone driver of the Laplace objective by directional passes (lane laplace-scratch-1; nlme/laplace_hd.mojo)
 through the PRODUCT backends: for the reproduction case of ~/mojolearn-evidence/apple-verify-34443620be/
 repro_nlme.py (CASEIDX=4; CPU reference OFV of the third-order jet method -24.81540820002556) and the verify lane's
 three Laplace cases (tools/identity_lanes/nlme.py nlme_laplace_, nlme_three_oral_, nlme_combined1_) it
@@ -9,9 +9,8 @@ three Laplace cases (tools/identity_lanes/nlme.py nlme_laplace_, nlme_three_oral
     host, and counts the words that differ;
   - fits on the device (timed) and on the host and compares the OFV, the reported estimates and the etas bit for bit.
 
-Build it WITH the define to measure the arm and WITHOUT it to print the present method's numbers for the same cases
-(the device half is skipped without the define unless LAPLACE_DEVICE_OLD is defined: the present Laplace kernels
-take minutes to start on the Apple GPU).
+The default build runs the passes through the ordinary instantiations (`NLME_OBJ_PLAIN`, as the routes do); with
+-D MOJOLEARN_NLME_LAPLACE the jet B arm is a Laplace-only instantiation and is not what this driver builds.
 
 One process; the host half runs across the host's cores (`host_parallelize` inside the backend)."""
 from std.memory import bitcast
@@ -20,7 +19,7 @@ from std.time import perf_counter_ns
 from checks.native_tests.nlme_cases import Population, simulate_into, f64s
 from nlme.layout import (
     MK, MK3, MKX, METHOD_LAPLACE, ERROR_PROPORTIONAL, ERROR_COMBINED, ERROR_COMBINED1, MODEL_ONE_CMT,
-    MODEL_THREE_CMT_ORAL, COV_POWER, COVMAT_R, NLME_OBJ_LAPLACE, NLME_LAPLACE_PASSES,
+    MODEL_THREE_CMT_ORAL, COV_POWER, COVMAT_R, NLME_OBJ_PLAIN, NLME_LAPLACE_BUILT,
 )
 from nlme.settings import NlmeSettings, nlme_request
 from nlme.host_backend import NlmeHost
@@ -28,7 +27,7 @@ from nlme.device_backend import NlmeDevice
 from nlme.driver import _phi32
 from nlme.fit import nlme_fit_on
 
-comptime DEVICE = NLME_LAPLACE_PASSES or is_defined["LAPLACE_DEVICE_OLD"]()
+comptime DEVICE = (not NLME_LAPLACE_BUILT) or is_defined["LAPLACE_DEVICE_OLD"]()
 
 
 def _design(n_sub: Int, cmt: Float32) -> Population:
@@ -74,11 +73,11 @@ def _diff64(a: List[Float64], b: List[Float64]) -> Int:
 def run_case[K: Int](what: String, st: NlmeSettings, model: Int, cmt: Float32, seed: UInt64) raises:
     var req = nlme_request(st)
     var pop = _design(6, cmt)
-    var sim = NlmeHost[K, NLME_OBJ_LAPLACE](req.spec.copy(), req.fs.copy(), pop.records(model, False), req.sh.q,
+    var sim = NlmeHost[K, NLME_OBJ_PLAIN](req.spec.copy(), req.fs.copy(), pop.records(model, False), req.sh.q,
                                            req.sh.p)
     simulate_into(sim, pop, req, seed)
     var phi = _phi32(req.phi)
-    var host = NlmeHost[K, NLME_OBJ_LAPLACE](req.spec.copy(), req.fs.copy(), pop.records(model, True), req.sh.q,
+    var host = NlmeHost[K, NLME_OBJ_PLAIN](req.spec.copy(), req.fs.copy(), pop.records(model, True), req.sh.q,
                                             req.sh.p)
     var t0 = perf_counter_ns()
     var eh = host.evaluate(phi.copy(), True)
@@ -91,7 +90,7 @@ def run_case[K: Int](what: String, st: NlmeSettings, model: Int, cmt: Float32, s
     for i in range(len(fh.rep)):
         print("  estimate", i, fh.rep[i], "se", fh.se[i])
     comptime if DEVICE:
-        var dev = NlmeDevice[K, NLME_OBJ_LAPLACE](req.spec.copy(), req.fs.copy(), pop.records(model, True),
+        var dev = NlmeDevice[K, NLME_OBJ_PLAIN](req.spec.copy(), req.fs.copy(), pop.records(model, True),
                                                   req.sh.q, req.sh.p)
         t0 = perf_counter_ns()
         var ed = dev.evaluate(phi.copy(), True)
@@ -112,7 +111,7 @@ def run_case[K: Int](what: String, st: NlmeSettings, model: Int, cmt: Float32, s
 
 
 def main() raises:
-    print("arm NLME_LAPLACE_PASSES:", NLME_LAPLACE_PASSES)
+    print("jet B arm (MOJOLEARN_NLME_LAPLACE):", NLME_LAPLACE_BUILT)
     # the reproduction case: proportional error, no covariate effect, two outer iterations
     var r = NlmeSettings(MODEL_ONE_CMT, METHOD_LAPLACE, ERROR_PROPORTIONAL)
     r.theta = f64s(2.0, 20.0)

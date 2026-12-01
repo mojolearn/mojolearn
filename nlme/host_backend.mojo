@@ -9,7 +9,7 @@ from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from nlme.layout import (
     MK, MQ, nlme_ws_stride, OUT_STRIDE, OUT_LO, DG_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE, NLME_OBJ_BOTH,
-    NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE, NLME_LAPLACE_PASSES, SP_Q, SP_K, SP_NSIG,
+    NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE, NLME_LAPLACE_BUILT, SP_Q, SP_K, SP_NSIG,
 )
 from nlme.hd import HW
 from nlme.laplace_hd import CW, lap_np2, lap_np3
@@ -101,7 +101,8 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     var dg: List[Float32]
     var st: List[Float32]
     var laplace: Bool            # lane nlme-2: the Laplace objective variant, read once at construction
-    # lane laplace-scratch-1 (the arm NLME_LAPLACE_PASSES; empty and zero without it or off Laplace): the pass
+    # lane laplace-scratch-1 (Laplace by directional passes; empty and zero for the other methods and in a jet
+    # build, NLME_LAPLACE_BUILT): the pass
     # results, the carry words and the fit's pass counts (nlme/laplace_hd.mojo), allocated once per fit
     var lap_r2: List[Float32]
     var lap_r3: List[Float32]
@@ -113,7 +114,7 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         self.laplace = Int(spec[SP_METHOD]) == METHOD_LAPLACE
         var np2 = 0
         var np3 = 0
-        comptime if NLME_LAPLACE_PASSES:
+        comptime if not NLME_LAPLACE_BUILT:
             if Int(spec[SP_METHOD]) == METHOD_LAPLACE:
                 np2 = lap_np2(Int(spec[SP_Q]))
                 np3 = lap_np3(Int(spec[SP_Q]), Int(spec[SP_K]), Int(spec[SP_NSIG]))
@@ -154,18 +155,20 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         # FOCE and FOCEI run the variant without the Laplace code; lane nlme-light-1: a unit's instantiation
         # (L >= 0) compiles only its own variant
         if self.laplace:
-            comptime if Self.L != NLME_OBJ_PLAIN:
-                comptime if NLME_LAPLACE_PASSES:
-                    # the arm: directional passes (the third-order jet objective is not instantiated)
-                    lap_host_evaluate(_ip(self.spec), _fp(self.fs), _fp(self.phi), _fp(self.rec.rf),
-                                      _ip(self.rec.ri), _ip(self.rec.sub_off), _fp(self.rec.sub_cov), self.rec.ncov,
-                                      self.rec.n_sub, self.lap_np2, self.lap_np3, self._acc(), self._trial(),
-                                      _fp(self.lap_r2), _fp(self.lap_r3), _fp(self.lap_carry), _fp(self.out),
-                                      want_grad)
-                else:
-                    self._objective[True](want_grad)
+            # lane laplace-scratch-2: Laplace IS the directional passes (nlme/laplace_hd.mojo), the same code at
+            # every width, so every instantiation runs it whatever its L; the third-order jet objective is the
+            # B arm, compiled only with -D MOJOLEARN_NLME_LAPLACE (NLME_LAPLACE_BUILT), with its own L rule
+            comptime if not NLME_LAPLACE_BUILT:
+                lap_host_evaluate(_ip(self.spec), _fp(self.fs), _fp(self.phi), _fp(self.rec.rf),
+                                  _ip(self.rec.ri), _ip(self.rec.sub_off), _fp(self.rec.sub_cov), self.rec.ncov,
+                                  self.rec.n_sub, self.lap_np2, self.lap_np3, self._acc(), self._trial(),
+                                  _fp(self.lap_r2), _fp(self.lap_r3), _fp(self.lap_carry), _fp(self.out),
+                                  want_grad)
             else:
-                raise Error("RuntimeError: nlme: a Laplace evaluation reached the FO/FOCE/FOCEI unit")
+                comptime if Self.L != NLME_OBJ_PLAIN:
+                    self._objective[True](want_grad)
+                else:
+                    raise Error("RuntimeError: nlme: a Laplace evaluation reached the FO/FOCE/FOCEI unit")
         else:
             comptime if Self.L != NLME_OBJ_LAPLACE:
                 self._objective[False](want_grad)

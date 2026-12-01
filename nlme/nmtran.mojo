@@ -52,7 +52,7 @@ from checks.numerics import identical_exp64, identical_log64, identical_mul64
 from std.collections.string import chr
 from nlme.layout import (
     MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL, MODEL_THREE_CMT, MODEL_THREE_CMT_ORAL, MQ,
-    MC, MODEL_ONE_CMT_RATE,
+    MC, MODEL_ONE_CMT_RATE, NLME_LAPLACE_BUILT,
 )
 
 # ---- record kinds

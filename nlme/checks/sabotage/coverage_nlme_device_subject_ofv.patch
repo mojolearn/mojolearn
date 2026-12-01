@@ -20,3 +20,16 @@ index 837c4f3..b3705a4 100644
      # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
      _ = lw^
  
+diff --git a/nlme/laplace_hd_columns.mojo b/nlme/laplace_hd_columns.mojo
+index 1e2b38ce8f..30fc8be2d4 100644
+--- a/nlme/laplace_hd_columns.mojo
++++ b/nlme/laplace_hd_columns.mojo
+@@ -76,6 +76,8 @@ def nlme_lap_mid_kernel(sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int32, eta: NF,
+     if t >= Int(n_sub):
+         return
+     lap_stage_mid(sp, fs, phi, cov, Int(ncov), eta, r2, carry, y_out, t)
++    # SABOTAGE (coverage-nlme-device_subject_ofv): the Laplace passes' subject OFVs, the same way
++    y_out[t * OUT_STRIDE] = y_out[t * OUT_STRIDE] * Float32(1.0000001)
+ 
+ 
+ def nlme_lap_trace_kernel(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, eta: NF, carry: NF,

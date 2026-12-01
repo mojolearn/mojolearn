@@ -11,7 +11,7 @@ Lane nlme-light-1: the bodies are nlme/device_ops.mojo's, at the objective varia
 column: `_mojolearn_nlme` runs nlme/route_device.mojo `NlmeDeviceRoute` (the same choice, its heavy instantiations
 in their own binaries); this column compiles all of them into one program for the native checks
 (checks/native_tests/nlme_device_check.mojo, nlme_saem_device_check.mojo)."""
-from nlme.layout import MK, MK3, MKX, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE
+from nlme.layout import MK, MK3, MKX, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE, NLME_LAPLACE_BUILT
 from nlme.records import NlmeRecords
 from nlme.driver import NlmeFitResult
 from nlme.fit import NlmeColumn, NlmeRequest
@@ -27,14 +27,17 @@ struct NlmeDeviceColumn(NlmeColumn):
         if nlme_ext(req):
             nlme_ext_records(rec, req)
             if lap:
-                return nlme_device_fit[MKX, NLME_OBJ_LAPLACE](rec^, req)
+                comptime if NLME_LAPLACE_BUILT:
+                    return nlme_device_fit[MKX, NLME_OBJ_LAPLACE](rec^, req)
             return nlme_device_fit[MKX, NLME_OBJ_PLAIN](rec^, req)
         if nlme_three(req):
             if lap:
-                return nlme_device_fit[MK3, NLME_OBJ_LAPLACE](rec^, req)
+                comptime if NLME_LAPLACE_BUILT:
+                    return nlme_device_fit[MK3, NLME_OBJ_LAPLACE](rec^, req)
             return nlme_device_fit[MK3, NLME_OBJ_PLAIN](rec^, req)
         if lap:
-            return nlme_device_fit[MK, NLME_OBJ_LAPLACE](rec^, req)
+            comptime if NLME_LAPLACE_BUILT:
+                return nlme_device_fit[MK, NLME_OBJ_LAPLACE](rec^, req)
         return nlme_device_fit[MK, NLME_OBJ_PLAIN](rec^, req)
 
     @staticmethod

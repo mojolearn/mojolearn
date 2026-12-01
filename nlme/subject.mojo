@@ -55,7 +55,7 @@ from nlme.jet import Jet, JetN, jconst, jadd, NlmeArena, JetWords
 from nlme.pk import Modes, ModesN, pk_modes, SubjectDose, NlmeArenaLayout
 from nlme.layout import (
     MK, MQ, MC, T3, T3K3, hixk, h3ixk, model_is_oral, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
-    ERROR_ADDITIVE, ERROR_PROPORTIONAL, ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL,
+    NLME_LAPLACE_BUILT, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL,
     RF_TIME, RF_DV, RF_STRIDE, RI_EVID, RI_STRIDE,
     EVID_OBS, WS_STRIDE, WS_STRIDE3, W_F, W_F0, W_FZ,
     OUT_STRIDE, OUT_LO, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, DG_STRIDE,
@@ -617,6 +617,8 @@ def nlme_subject_objective[K: Int, //, LAPLACE: Bool = False](
     predictions) and the implicit term through eta-hat, as FOCEI does with M.
     A subject whose H is not positive definite at eta-hat has no Laplace
     objective there: it writes NaN (the line search rejects the point)."""
+    # Laplace is deferred (nlme/layout.mojo NLME_LAPLACE_BUILT): without the define nothing instantiates this variant
+    comptime assert NLME_LAPLACE_BUILT or not LAPLACE, "Laplace is built only with -D MOJOLEARN_NLME_LAPLACE"
     comptime ZW = K + MC + MQ
     comptime WS = WS_STRIDE if K <= MK else WS_STRIDE3
     comptime FEZ = W_FZ + ZW
