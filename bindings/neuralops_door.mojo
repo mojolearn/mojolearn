@@ -626,7 +626,7 @@ def _mpnn(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
     var hs = _int_field(graph, "num_hs", fname, context, a)
     var begin = _int_field(graph, "bond_begin", fname, context, -1)
     var nb = begin.shape[0]
-    var end = _int_field(graph, "bond_end", fname, context, nb)
+    var ends = _int_field(graph, "bond_end", fname, context, nb)
     var bt = _int_field(graph, "bond_type", fname, context, nb)
     _need(a >= 1, fname, "the graph has no atoms")
     var zp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=z.addr)
@@ -637,7 +637,7 @@ def _mpnn(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
     var mol = no_molecules_build(ap.addr, m, z.addr, chg.addr, arom.addr, hs.addr, a, bt.addr, nb)
     # the directed edge list: [begin | end] then [end | begin] (forward edges first), as int64 rows
     var bpp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=begin.addr)
-    var epp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=end.addr)
+    var epp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ends.addr)
     var src64 = List[Int64]()
     var dst64 = List[Int64]()
     for i in range(nb):  # admission: the forward edges

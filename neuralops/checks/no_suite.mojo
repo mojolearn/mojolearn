@@ -537,10 +537,10 @@ def test_mpnn_readout() raises:
     var hs: List[Int32] = [3, 1, 2, 2]
     var bt: List[Int32] = [1, 2]
     var begin: List[Int64] = [0, 2, 1, 3]
-    var end: List[Int64] = [1, 3, 0, 2]
+    var ends: List[Int64] = [1, 3, 0, 2]
     var mol = no_molecules_build(Int(atom_ptr.unsafe_ptr()), 2, Int(z.unsafe_ptr()), Int(chg.unsafe_ptr()),
                                  Int(arom.unsafe_ptr()), Int(hs.unsafe_ptr()), 4, Int(bt.unsafe_ptr()), 2)
-    var g = no_graph_build(Int(begin.unsafe_ptr()), Int(end.unsafe_ptr()), 4, 4, NO_LOOPS_KEEP, 0, Float32(1))
+    var g = no_graph_build(Int(begin.unsafe_ptr()), Int(ends.unsafe_ptr()), 4, 4, NO_LOOPS_KEEP, 0, Float32(1))
     var h = 3
     var shapes: List[Int] = [h * 16, h, h * h, h * 4, h, h * h, h * h, h, h, 1]
     var params = List[List[Float32]]()
@@ -563,7 +563,7 @@ def test_mpnn_readout() raises:
     for k in range(10):  # small-loop: the gradients
         gids.append(p.output(shapes[k], _addr(outs[1 + k])))
     var d = NoMpnnGrads(gids[0], gids[1], gids[2], gids[3], gids[4], gids[5], gids[6], gids[7], gids[8], gids[9])
-    var g2 = no_graph_build(Int(begin.unsafe_ptr()), Int(end.unsafe_ptr()), 4, 4, NO_LOOPS_KEEP, 0, Float32(1))
+    var g2 = no_graph_build(Int(begin.unsafe_ptr()), Int(ends.unsafe_ptr()), 4, 4, NO_LOOPS_KEEP, 0, Float32(1))
     no_build_mpnn_backward(p, g2, mol, w, d, gi, h, 0, 1)
     _run(p, outs)
     # the float64 evaluation: each atom's 16 features (one-hot slot: C is 2, O is 4; aromatic, charge, hydrogens)
@@ -593,7 +593,7 @@ def test_mpnn_readout() raises:
     _ = len(hs)
     _ = len(bt)
     _ = len(begin)
-    _ = len(end)
+    _ = len(ends)
     _ = len(go)
 
 
