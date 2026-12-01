@@ -195,14 +195,33 @@ up)
     done
     [ "$ok" -ge 3 ] || die "ssh never settled on $IP:$PORT"
     # root over ssh, so tools/box_archive.sh, box_persist and the gate's /root paths work as on DigitalOcean
+    # ROOT LOGIN BY KEY (2026-12-01: two real rents ended "root@...: Permission denied (publickey,password)" after
+    # root's keys were set, the second with a sshd_config.d drop-in: the image's own configuration still won). The
+    # remote script below runs as root through the login user's passwordless sudo: it writes root's keys from the
+    # login user's, puts `PermitRootLogin prohibit-password` FIRST in sshd_config (sshd takes the first value it
+    # reads, before any Include), adds root to an AllowUsers line if the image has one, RESTARTS sshd, and prints
+    # sshd's EFFECTIVE settings, so a third refusal is diagnosed from the log, not guessed.
+    cat > "$TMPD/root_login.sh" <<'ROOTEOF'
+set -u
+install -d -m 700 /root/.ssh
+cat "$1" > /root/.ssh/authorized_keys; chmod 600 /root/.ssh/authorized_keys; chown root:root /root/.ssh /root/.ssh/authorized_keys
+c=/etc/ssh/sshd_config
+grep -q '^PermitRootLogin prohibit-password # mojolearn' $c || sed -i '1i PermitRootLogin prohibit-password # mojolearn\nPubkeyAuthentication yes # mojolearn' $c
+grep -rl '^[[:space:]]*AllowUsers' $c /etc/ssh/sshd_config.d 2>/dev/null | while read -r f; do grep -q '^[[:space:]]*AllowUsers.*\broot\b' "$f" || sed -i 's/^\([[:space:]]*AllowUsers.*\)$/\1 root/' "$f"; done
+sshd -t && { systemctl restart ssh 2>/dev/null || systemctl restart sshd 2>/dev/null || service ssh restart; }
+echo "SSHD_EFFECTIVE $(sshd -T 2>/dev/null | grep -i -E '^(permitrootlogin|pubkeyauthentication|allowusers|allowgroups|authorizedkeysfile|denyusers) ' | tr '\n' ';')"
+echo "SSHD_DROPINS $(ls /etc/ssh/sshd_config.d 2>/dev/null | tr '\n' ' ')"
+echo "ROOT_KEYS $(wc -l < /root/.ssh/authorized_keys) line(s)"
+echo ROOT_KEYS_OK
+ROOTEOF
     # shellcheck disable=SC2086
-    perl -e 'alarm shift; exec @ARGV' 60 ssh $SSH_OPTS "$user@$IP" \
-        "sudo -n -H bash -c 'install -d -m 700 /root/.ssh && cat ~$user/.ssh/authorized_keys > /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys && install -d /etc/ssh/sshd_config.d && printf \"PermitRootLogin prohibit-password\\nPubkeyAuthentication yes\\n\" > /etc/ssh/sshd_config.d/00-mojolearn-root.conf && { grep -q \"^Include /etc/ssh/sshd_config.d\" /etc/ssh/sshd_config || sed -i \"1i Include /etc/ssh/sshd_config.d/*.conf\" /etc/ssh/sshd_config; } && { systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || service ssh reload; } && echo ROOT_KEYS_OK'" \
-        < /dev/null | grep -q ROOT_KEYS_OK || die "passwordless sudo for $user is not available, or root's keys could not be set"
-    # 2026-12-01, first real rent: the image's sshd refused root ("Permission denied (publickey,password)") although
-    # root's keys were set: PermitRootLogin was off and root's own authorized_keys could carry a forced command. The
-    # step above now writes root's keys from the login user's and allows key-only root login in a drop-in.
-    sleep 3; bx 40 true < /dev/null || { sleep 10; bx 40 true < /dev/null; } || die "root ssh does not answer on $IP:$PORT (sshd PermitRootLogin?)"
+    perl -e 'alarm shift; exec @ARGV' 90 ssh $SSH_OPTS "$user@$IP" \
+        "sudo -n -H bash -s -- \"\$(getent passwd $user | cut -d: -f6)/.ssh/authorized_keys\"" < "$TMPD/root_login.sh" > "$TMPD/root_login.out" 2>&1 || true
+    grep -E '^(SSHD_|ROOT_KEYS)' "$TMPD/root_login.out" | while read -r line; do say "$line"; done
+    grep -q ROOT_KEYS_OK "$TMPD/root_login.out" \
+        || die "passwordless sudo for $user is not available, or root's keys could not be set: $(tail -n 3 "$TMPD/root_login.out" | tr '\n' ' ')"
+    sleep 5; bx 40 true < /dev/null || { sleep 15; bx 40 true < /dev/null; } \
+        || die "root ssh does not answer on $IP:$PORT after the restart (the SSHD_EFFECTIVE line above is sshd's own view)"
     printf 'PROVIDER=hotaisle\nVM_REF=%q\nVM_NAME=%q\nIP=%q\nPORT=%q\nSSH_TARGET=%q\nPOD_ID=%q\nGPU=%q\nSIZE=%q\nPRICE=%q\nCOST_HR=%q\nMIN_BILLED_MIN=%q\nDESC=%q\nRENTAL_OWNER=%q\nRENTAL_TASK=%q\nCREATED=%q\n' \
         "$VM_REF" "$VM_NAME" "$IP" "$PORT" "-p $PORT root@$IP" "$VM_REF" "1x MI300X (Hot Aisle VM)" "1x-MI300X-VM" \
         "$(( price / 100 )).$(printf '%02d' $(( price % 100 )))" "$(( price / 100 )).$(printf '%02d' $(( price % 100 )))" \
