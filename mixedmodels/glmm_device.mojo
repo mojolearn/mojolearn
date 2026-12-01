@@ -155,7 +155,8 @@ def glmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: I
     var beta0 = List[Float64](length=p, fill=0.0)
     var glm_params = List[Float64]()
     try:
-        var glm = gee_fit_device(y, x, mm_ptr(zero_off), n, p, layout, family, MM_COV_INDEPENDENCE, False, 25, 1.0e-8, beta0, p, 1.0)
+        var glm = gee_fit_device(y, x, mm_ptr(zero_off), n, p, layout, family, MM_COV_INDEPENDENCE, False, 25,
+                                 1.0e-8, beta0, p, 1.0)
         glm_params = glm.params.copy()
     except:
         raise Error(glmm_start_text())
