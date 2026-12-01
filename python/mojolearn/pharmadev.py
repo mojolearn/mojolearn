@@ -11,9 +11,11 @@
 (Cmax, Tmax, AUC by linear or linear-up / log-down trapezoids, the terminal slope and half-life,
 clearance, volume and the extrapolated AUC), with the names and selection rules of the PKNCA R
 package. :func:`bioequivalence` runs the two one-sided tests of average bioequivalence on
-log-transformed exposure metrics such as AUC and Cmax.
+log-transformed exposure metrics such as AUC and Cmax. :func:`drm` fits dose-response and
+exposure-response curves (the four- and five-parameter log-logistic models of the drc R package,
+Emax and sigmoid Emax) to one or thousands of curves at once by Levenberg-Marquardt.
 
-Computation is float32 for :func:`nca` and float64 for :func:`bioequivalence`. In ``identical``
+Computation is float32 for :func:`nca` and :func:`drm` and float64 for :func:`bioequivalence`. In ``identical``
 mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
 Examples
@@ -30,6 +32,7 @@ Examples
 # The operation words of `x_pharmadev_call` (bindings/pharmadev_operation_names.mojo PD_OPN_*): one literal table.
 _PD_NCA = 0
 _PD_BIOEQUIVALENCE = 1
+_PD_DRM = 2
 
 
 def nca(conc, time, *, subject=None, dose=None, route="extravascular", duration=None,
@@ -179,6 +182,78 @@ def bioequivalence(test, reference, sequence=None, *, design="2x2", alpha=0.05, 
                    _NATIVE_CONTEXT)
 
 
+def drm(dose, response, *, curveid=None, fct="LL.4", weights=None, start=None, max_it=500, rel_tol=1e-6,
+        numeric_mode=None, device=None):
+    """Fit dose-response curves by nonlinear least squares.
+
+    The models and their parameter order follow the drc R package (``LL.4``, ``LL.5``) and
+    the DoseFinding R package (``emax``, ``sigEmax``)::
+
+        LL.4     f(x) = c + (d - c) / (1 + exp(b (log x - log e)))          b, c, d, e
+        LL.5     f(x) = c + (d - c) / (1 + exp(b (log x - log e)))^f        b, c, d, e, f
+        emax     f(x) = e0 + eMax x / (ed50 + x)                            e0, eMax, ed50
+        sigEmax  f(x) = e0 + eMax x^h / (ed50^h + x^h)                      e0, eMax, ed50, h
+
+    ``e``, ``f`` and ``ed50`` are kept positive (fitted on the log scale). Each curve is
+    fitted by Levenberg-Marquardt from the self-starting values (or `start`); the standard
+    errors come from the residual variance and the Jacobian at the solution. Every curve is
+    fitted independently and in parallel, one GPU thread per curve.
+
+    Parameters
+    ----------
+    dose : array-like of shape (n_rows,)
+        Doses or exposures, finite and non-negative, float32.
+    response : array-like of shape (n_rows,)
+        Responses.
+    curveid : array-like of int of shape (n_rows,), optional
+        Curve identifiers (drc's ``curveid``). A curve's rows are contiguous; a new curve
+        starts wherever the identifier changes. None fits one curve.
+    fct : {'LL.4', 'LL.5', 'emax', 'sigEmax'}, default 'LL.4'
+        The model.
+    weights : array-like of shape (n_rows,), optional
+        Positive weights of the squared residuals.
+    start : array-like of shape (n_parameters,) or (n_curves, n_parameters), optional
+        Starting values in the reported parameterization; None uses the self-starter.
+    max_it : int, default 500
+        The most Jacobian evaluations per curve (drc's ``maxIt``).
+    rel_tol : float, default 1e-6
+        Convergence when an accepted step lowers the residual sum of squares by at most
+        this fraction (drc's ``relTol``; its default 1e-7 is below float32 resolution).
+    numeric_mode : {'identical', 'fast'} or None, default None
+        Numeric mode; None uses the process default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs. None uses this installation's device.
+
+    Returns
+    -------
+    dict of str to array
+        ``coefficients`` and ``standard_errors`` (float32, shape (n_curves, n_parameters),
+        the order above), ``rss`` and ``sigma`` (the residual sum of squares and residual
+        standard error, float32), ``df`` (residual degrees of freedom), ``n_iter``,
+        ``status`` (0 converged by `rel_tol`, 1 converged with no further decrease
+        possible, 2 `max_it` reached, 3 too few observations, 4 failed), ``converged``
+        (uint8, 1 for status 0 or 1) and ``curveid`` (the identifier of each curve, int64).
+
+    Raises
+    ------
+    ValueError
+        For mismatched lengths, a negative or non-finite dose, a non-finite response, a
+        weight that is not positive, an unknown model, or a start of the wrong shape.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import pharmadev
+    >>> x = np.array([0.1, 0.3, 1, 3, 10, 30, 100], dtype=np.float32)
+    >>> y = np.array([98.0, 95, 85, 60, 30, 12, 5], dtype=np.float32)
+    >>> fit = pharmadev.drm(x, y, fct="LL.4")
+    >>> np.asarray(fit["coefficients"]).shape
+    (1, 4)
+    """
+    return _NATIVE(None, _PD_DRM, (dose, response, curveid, fct, weights, start, max_it, rel_tol, numeric_mode,
+                                   device), _NATIVE_CONTEXT)
+
+
 # The family's entry `x_pharmadev_call`, connected once at import with the family owners' shared admission context.
 from . import _backend, _native_family_bridge  # noqa: E402
 
@@ -207,4 +282,4 @@ _native_family_bridge.connect_bindings("_mojolearn_pharmadev")
 from ._native_owner_lifetime import connect_owner_context as _connect_owner_context  # noqa: E402
 _connect_owner_context(_NATIVE_CONTEXT)
 
-__all__ = ["nca", "bioequivalence"]
+__all__ = ["nca", "bioequivalence", "drm"]

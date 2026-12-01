@@ -5,7 +5,7 @@ pharmadev/units.mojo (a subject), each over its own span of one workspace buffer
 file."""
 from max.gpu import block_dim, block_idx, thread_idx
 from pkpd.bodies import FPtr, IPtr
-from pharmadev.units import pd_nca_unit
+from pharmadev.units import pd_nca_unit, pd_drc_unit
 
 
 @always_inline
@@ -20,3 +20,12 @@ def pd_nca_kernel(t: FPtr, c: FPtr, off: IPtr, dose: FPtr, dur: FPtr, ws: FPtr, 
     if s < Int(subjects):
         pd_nca_unit(Int(auc_method), Int(route), Int(min_points), allow_tmax != Int32(0), first_tmax != Int32(0),
                     adj_factor, t, c, off, dose, dur, ws, dst, ist, Int(rows), Int(subjects), s)
+
+
+def pd_drc_kernel(dose: FPtr, resp: FPtr, wts: FPtr, start: FPtr, off: IPtr, ws: FPtr, params: FPtr, se: FPtr,
+                  stats: FPtr, ist: IPtr, curves: Int32, model: Int32, p: Int32, max_iter: Int32, has_w: Int32,
+                  has_start: Int32, rel_tol: Float32):
+    var cv = _tid()
+    if cv < Int(curves):
+        pd_drc_unit(Int(model), Int(p), dose, resp, wts, has_w != Int32(0), start, has_start != Int32(0), off,
+                    Int(max_iter), rel_tol, ws, params, se, stats, ist, cv)

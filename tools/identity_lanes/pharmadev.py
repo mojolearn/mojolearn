@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # THE DRUG-DEVELOPMENT FAMILY'S LANES (lane nf-pharmadev, 2026-12-01; RECORD OWED: the next release record):
-# mojolearn.pharmadev.nca and bioequivalence. tools/identity_break.py executes this file in its own namespace after
+# mojolearn.pharmadev.nca, bioequivalence and drm. tools/identity_break.py executes this file in its own namespace after
 # functions.py (fragments load in id order: "functions" < "pharmadev"), so the `_functions_*` helpers and `_hw` are
 # defined. Every helper here is prefixed `_pharmadev_` (the loader refuses a rebound name).
 #
@@ -57,4 +57,33 @@ def _(ml, X, yc, yr, Xh=None):
         form="scalar")
 
 
-_batch_decl(_FUNCTIONS_BATCH_NA, "fn-pharmadev-nca", "fn-pharmadev-bioequivalence")
+def _pharmadev_curves():
+    """Four dose-response curves (literal responses: a decreasing and an increasing log-logistic curve, an Emax and
+    a sigmoid Emax curve, each with a small fixed perturbation)."""
+    d12 = np.array([0, 0.1, 0.3, 1, 3, 10, 30, 100, 0.3, 1, 3, 10, 30, 100, 300], dtype=np.float32)
+    y12 = np.array([100.8, 97.92, 94.66, 79.35, 52.9, 22.93, 11.14, 6.09,
+                    5.14, 8.32, 15.41, 25.7, 36.12, 43.33, 47.29], dtype=np.float32)
+    id12 = np.array([1] * 8 + [2] * 7, dtype=np.int64)
+    d3 = np.array([0, 0.5, 1, 2, 4, 8, 16], dtype=np.float32)
+    y3 = np.array([1.08, 2.95, 4.363, 5.94, 7.707, 8.98, 9.939], dtype=np.float32)
+    d4 = np.array([0, 1, 2, 4, 8, 16, 32], dtype=np.float32)
+    y4 = np.array([0.16, 0.669, 2.819, 7.685, 14.462, 18.181, 19.623], dtype=np.float32)
+    return d12, y12, id12, d3, y3, d4, y4
+
+
+@lane("fn-pharmadev-drm")
+def _(ml, X, yc, yr, Xh=None):
+    """pharmadev.drm: LL.4 on two curves at once (the self-start, a decreasing and an increasing curve), LL.4 with
+    weights, LL.5 on the first curve from a given start, emax and sigEmax on their own curves."""
+    d12, y12, id12, d3, y3, d4, y4 = _pharmadev_curves()
+    w = _hw((15,), "fn-pharmadev-drm:w", 0.5, 2.0)
+    s5 = np.array([1.0, 5.0, 100.0, 3.0, 1.0], dtype=np.float32)
+    return _functions_resident(ml, "pharmadev.drm", lambda p: dict(
+        ll4=_functions_d(ml.pharmadev.drm(p(d12), p(y12), curveid=p(id12))),
+        weighted=_functions_d(ml.pharmadev.drm(p(d12), p(y12), curveid=p(id12), weights=p(w))),
+        ll5=_functions_d(ml.pharmadev.drm(p(d12[:8]), p(y12[:8]), fct="LL.5", start=p(s5))),
+        emax=_functions_d(ml.pharmadev.drm(p(d3), p(y3), fct="emax")),
+        sigemax=_functions_d(ml.pharmadev.drm(p(d4), p(y4), fct="sigEmax"))), form="scalar")
+
+
+_batch_decl(_FUNCTIONS_BATCH_NA, "fn-pharmadev-nca", "fn-pharmadev-bioequivalence", "fn-pharmadev-drm")

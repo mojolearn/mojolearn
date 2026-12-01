@@ -101,5 +101,37 @@ def test_bioequivalence_returns_and_refusals():
     np.testing.assert_array_equal(np.asarray(p["df"]), [8.0, 8.0])
 
 
+def test_drm_returns_and_refusals():
+    x = np.array([0, 0.1, 0.3, 1, 3, 10, 30, 100, 0.3, 1, 3, 10, 30, 100, 300], dtype=np.float32)
+    y = np.array([100.8, 97.92, 94.66, 79.35, 52.9, 22.93, 11.14, 6.09,
+                  5.14, 8.32, 15.41, 25.7, 36.12, 43.33, 47.29], dtype=np.float32)
+    ids = np.array([3] * 8 + [5] * 7, dtype=np.int64)
+    r = pharmadev.drm(x, y, curveid=ids)
+    assert np.asarray(r["coefficients"]).shape == (2, 4) and np.asarray(r["coefficients"]).dtype == np.float32
+    assert np.asarray(r["standard_errors"]).shape == (2, 4)
+    for k, dt in (("rss", np.float32), ("sigma", np.float32), ("status", np.int32), ("n_iter", np.int32),
+                  ("df", np.int32), ("converged", np.uint8), ("curveid", np.int64)):
+        a = np.asarray(r[k])
+        assert a.shape == (2,) and a.dtype == dt, k
+    np.testing.assert_array_equal(np.asarray(r["df"]), [4, 3])
+    np.testing.assert_array_equal(np.asarray(r["curveid"]), [3, 5])
+    assert np.asarray(pharmadev.drm(x[:8], y[:8], fct="LL.5")["coefficients"]).shape == (1, 5)
+    assert np.asarray(pharmadev.drm(x[:8], y[:8], fct="emax")["coefficients"]).shape == (1, 3)
+    with pytest.raises(ValueError, match="fct"):
+        pharmadev.drm(x, y, fct="LL.3")
+    with pytest.raises(ValueError, match="response"):
+        pharmadev.drm(x, y[:-1])
+    neg = x.copy()
+    neg[4] = -1.0
+    with pytest.raises(ValueError, match="non-negative"):
+        pharmadev.drm(neg, y, curveid=ids)
+    with pytest.raises(ValueError, match="positive"):
+        pharmadev.drm(x, y, weights=np.zeros(15, dtype=np.float32))
+    with pytest.raises(ValueError, match="start"):
+        pharmadev.drm(x, y, start=np.ones(3, dtype=np.float32))
+    with pytest.raises(ValueError, match="max_it"):
+        pharmadev.drm(x, y, max_it=0)
+
+
 def test_public_names():
-    assert pharmadev.__all__[:2] == ["nca", "bioequivalence"]
+    assert pharmadev.__all__[:3] == ["nca", "bioequivalence", "drm"]

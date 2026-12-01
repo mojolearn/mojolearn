@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The door of `mojolearn.pharmadev`: `nca` and `bioequivalence` (lane nf-pharmadev, 2026-12-01), reached from the
+"""The door of `mojolearn.pharmadev`: `nca`, `bioequivalence` and `drm` (lane nf-pharmadev, 2026-12-01), reached from the
 family's entry `x_pharmadev_call` (bindings/pharmadev_family_door.mojo, `_mojolearn_pharmadev_host`; codes
 bindings/pharmadev_operation_names.mojo).
 
@@ -17,7 +17,7 @@ from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setitem
 from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admitted_unfilled
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.pharmadev_operation_names import PD_OPN_NCA, PD_OPN_BIOEQUIVALENCE
+from bindings.pharmadev_operation_names import PD_OPN_NCA, PD_OPN_BIOEQUIVALENCE, PD_OPN_DRM
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice, function_device_default
@@ -25,12 +25,13 @@ from core.host_parallel import host_parallelize
 from providers.python.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
-from pharmadev.pharmadev_api import PD_ABI, PD_COUNT, PdDriver, PdNcaRequest
+from pharmadev.pharmadev_api import PD_ABI, PD_COUNT, PdDriver, PdNcaRequest, PdDrcRequest
 # Only the leaves of codes: the bodies stay out of the door's closure (be_bodies is host float64 and is the RUN of
 # bioequivalence, called here directly).
 from pharmadev.codes import (
     PD_AUC_LINEAR, PD_AUC_LINUP_LOGDOWN, PD_AUC_LINLOG, PD_ROUTE_EXTRAVASCULAR, PD_ROUTE_INTRAVASCULAR, PD_NCA_WORDS,
-    PD_NCA_INTS, PD_ERR_TIME, PD_ERR_CONC,
+    PD_NCA_INTS, PD_ERR_TIME, PD_ERR_CONC, PD_DRC_LL4, PD_DRC_LL5, PD_DRC_EMAX, PD_DRC_SIGEMAX, PD_DRC_STATS,
+    PD_DRC_INTS, PD_FIT_CONVERGED, PD_FIT_STATIONARY,
 )
 from pharmadev.be_bodies import (
     PD_BE_2X2, PD_BE_PAIRED, PD_BE_PARALLEL, PD_BE_WORDS, PD_BE_EQUIV, PD_BE_ERR_VALUE, PD_BE_ERR_SEQUENCE,
@@ -284,9 +285,16 @@ def _pd_nca(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var result = Python.dict()
     _pack_rows(table, PD_NCA_WORDS, s, _nca_names(), result, context)
     var npts = admitted_unfilled([s], "<i4", context)
-    var np_ptr = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=npts.addr)
-    for i in range(s):  # small-loop(subjects: one word each, the second int word of a subject)
-        np_ptr[i] = ints[i * PD_NCA_INTS + 1]
+    var npa = npts.addr
+    var inp = ints.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var per = _PD_SUBJECTS_PER_TASK
+
+    def pack_points(task: Int) {imm npa, imm inp, imm s, imm per}:
+        var np_ptr = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=npa)
+        for i in range(task * per, min(s, (task + 1) * per)):  # the task's subjects
+            np_ptr[i] = inp[i * PD_NCA_INTS + 1]
+
+    host_parallelize(pack_points, (s + per - 1) // per)
     py_setitem(result, "lambda_z_n_points", npts.keep)
     py_setitem(result, "subject", _ids_array(groups.ids, context))
     _ = table^
@@ -409,9 +417,170 @@ def _pd_bioequivalence(args: PythonObject, context: PythonObject) raises -> Pyth
     return result
 
 
+# ---------------------------------------------------------------- drm
+def pd_unit_rows(source: PythonObject, units: Int, width: Int, name: String, where: String,
+                 context: PythonObject) raises -> List[Float32]:
+    """A row of `width` float32 words per unit from a (width,) array (every unit) or a (units, width) array."""
+    var buf = admit_typed(source, "<f4", -1, name, context)
+    var shared = len(buf.shape) == 1 and buf.shape[0] == width
+    var each = len(buf.shape) == 2 and buf.shape[0] == units and buf.shape[1] == width
+    if not shared and not each:
+        raise Error("ValueError: " + where + ": " + name + " must have shape (" + String(width) + ",) or ("
+                    + String(units) + ", " + String(width) + ")")
+    var dst = List[Float32](length=units * width, fill=Float32(0))
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=buf.addr)
+    if each:
+        unsafe_memcpy(dest=dst.unsafe_ptr(), src=src, count=units * width)
+    else:
+        var dp = dst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var per = _PD_SUBJECTS_PER_TASK
+        var addr = buf.addr
+
+        def copy_rows(task: Int) {imm dp, imm addr, imm units, imm per, imm width}:
+            var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr)
+            for i in range(task * per, min(units, (task + 1) * per)):  # the task's units
+                for k in range(width):  # small-loop(the row's words: a model-sized width)
+                    dp[i * width + k] = sp[k]
+
+        host_parallelize(copy_rows, (units + per - 1) // per)
+        _ = len(dst)  # written by every task above
+    _ = buf^
+    return dst^
+
+
+def _pd_drm(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """args: dose, response, curveid, fct, weights, start, max_it, rel_tol, numeric_mode, device."""
+    # UNPACK
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var where = String("drm")
+    var dose = admit_typed(args[0], "<f4", -1, "dose", context)
+    if len(dose.shape) != 1:
+        raise Error("ValueError: drm: dose must be a 1-D array")
+    var rows = dose.shape[0]
+    var resp = _column(args[1], rows, "response", where, context)
+    var groups = pd_groups(args[2], rows, "curveid", where, context)
+    var curves = len(groups.ids)
+    var fct = _str(args[3], "fct", where, b)
+    var model: Int
+    var p: Int
+    if fct == "LL.4":
+        model = PD_DRC_LL4
+        p = 4
+    elif fct == "LL.5":
+        model = PD_DRC_LL5
+        p = 5
+    elif fct == "emax":
+        model = PD_DRC_EMAX
+        p = 3
+    elif fct == "sigEmax":
+        model = PD_DRC_SIGEMAX
+        p = 4
+    else:
+        raise Error("ValueError: drm: fct must be 'LL.4', 'LL.5', 'emax' or 'sigEmax'")
+    var has_w = args[4] is not None
+    var w = AdmittedBuf(PythonObject(None), 0, List[Int]())
+    if has_w:
+        w = _column(args[4], rows, "weights", where, context)
+    var has_start = args[5] is not None
+    var start = List[Float32]()
+    if has_start:
+        start = pd_unit_rows(args[5], curves, p, "start", where, context)
+    var max_it = _int(args[6], b)
+    if max_it < 1:
+        raise Error("ValueError: drm: max_it must be at least 1")
+    var rel_tol = _float(args[7], b)
+    if not (rel_tol > 0.0) or rel_tol - rel_tol != 0.0:
+        raise Error("ValueError: drm: rel_tol must be a finite positive number")
+    var params = List[Float32](length=curves * p, fill=Float32(0))
+    var se = List[Float32](length=curves * p, fill=Float32(0))
+    var stats = List[Float32](length=PD_DRC_STATS * curves, fill=Float32(0))
+    var ints = List[Int32](length=PD_DRC_INTS * curves, fill=Int32(0))
+    var request = PdDrcRequest(dose.addr, resp.addr, w.addr, Int(groups.offsets.unsafe_ptr()),
+                               Int(start.unsafe_ptr()) if has_start else 0, Int(params.unsafe_ptr()),
+                               Int(se.unsafe_ptr()), Int(stats.unsafe_ptr()), Int(ints.unsafe_ptr()), model, curves,
+                               rows, p, max_it, 1 if has_w else 0, 1 if has_start else 0, rel_tol)
+    var connection = _connection(args[8], args[9], where, context, b)
+    # RUN
+    var failed = -1
+    with GILReleased(Python()):
+        failed = connection.driver.drc(request)
+    _ = dose^
+    _ = resp^
+    _ = w^
+    _ = start^
+    # PACK
+    mods.released()
+    if failed >= 0:
+        var row = Int(ints[failed * PD_DRC_INTS + 1])
+        raise Error("ValueError: drm: curve " + String(failed) + " (ID " + String(groups.ids[failed]) + "), row "
+                    + String(row) + ": every dose must be finite and non-negative, every response finite and every "
+                    + "weight positive")
+    var result = Python.dict()
+    var coef = admitted_unfilled([curves, p], "<f4", context)
+    unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=coef.addr), src=params.unsafe_ptr(),
+                  count=curves * p)
+    py_setitem(result, "coefficients", coef.keep)
+    var sea = admitted_unfilled([curves, p], "<f4", context)
+    unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=sea.addr), src=se.unsafe_ptr(),
+                  count=curves * p)
+    py_setitem(result, "standard_errors", sea.keep)
+    var rss = admitted_unfilled([curves], "<f4", context)
+    var sigma = admitted_unfilled([curves], "<f4", context)
+    var status = admitted_unfilled([curves], "<i4", context)
+    var n_iter = admitted_unfilled([curves], "<i4", context)
+    var df = admitted_unfilled([curves], "<i4", context)
+    var converged = admitted_unfilled([curves], "<u1", context)
+    var ra = rss.addr
+    var sa = sigma.addr
+    var sta = status.addr
+    var ita = n_iter.addr
+    var dfa = df.addr
+    var cva = converged.addr
+    var stp = stats.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var inp = ints.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var per = _PD_SUBJECTS_PER_TASK
+
+    def pack_curves(task: Int) {imm ra, imm sa, imm sta, imm ita, imm dfa, imm cva, imm stp, imm inp, imm curves,
+                                imm per}:
+        var rp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=ra)
+        var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=sa)
+        var cp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=sta)
+        var ip = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ita)
+        var dp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dfa)
+        var vp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=cva)
+        for c in range(task * per, min(curves, (task + 1) * per)):  # the task's curves
+            rp[c] = stp[c * PD_DRC_STATS]
+            sp[c] = stp[c * PD_DRC_STATS + 1]
+            var code = inp[c * PD_DRC_INTS]
+            cp[c] = code
+            ip[c] = inp[c * PD_DRC_INTS + 1]
+            dp[c] = inp[c * PD_DRC_INTS + 2]
+            vp[c] = UInt8(1) if (Int(code) == PD_FIT_CONVERGED or Int(code) == PD_FIT_STATIONARY) else UInt8(0)
+
+    host_parallelize(pack_curves, (curves + per - 1) // per)
+    _ = len(stats)  # read by every task above
+    _ = len(ints)
+    py_setitem(result, "rss", rss.keep)
+    py_setitem(result, "sigma", sigma.keep)
+    py_setitem(result, "status", status.keep)
+    py_setitem(result, "n_iter", n_iter.keep)
+    py_setitem(result, "df", df.keep)
+    py_setitem(result, "converged", converged.keep)
+    py_setitem(result, "curveid", _ids_array(groups.ids, context))
+    _ = params^
+    _ = se^
+    _ = stats^
+    _ = ints^
+    _ = groups^
+    return result
+
+
 def pharmadev_operation(leaf: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """One drug-development call by its PD_OPN_* word (bindings/pharmadev_operation_names.mojo)."""
     classical_connect_numpy(context)
     if leaf == PD_OPN_NCA:
         return _pd_nca(args, context)
-    return _pd_bioequivalence(args, context)
+    if leaf == PD_OPN_BIOEQUIVALENCE:
+        return _pd_bioequivalence(args, context)
+    return _pd_drm(args, context)

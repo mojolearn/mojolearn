@@ -6,5 +6,6 @@
 
 comptime PD_OPN_NCA = 0
 comptime PD_OPN_BIOEQUIVALENCE = 1
+comptime PD_OPN_DRM = 2
 #: the last word the entry admits
-comptime PD_OPN_LAST = PD_OPN_BIOEQUIVALENCE
+comptime PD_OPN_LAST = PD_OPN_DRM

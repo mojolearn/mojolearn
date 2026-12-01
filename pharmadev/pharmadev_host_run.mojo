@@ -9,7 +9,8 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from pkpd.bodies import FPtr, IPtr
 from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr, pk_iptr
-from pharmadev.units import pd_nca_unit
+from pharmadev.units import pd_nca_unit, pd_drc_unit
+from pharmadev.drc_bodies import pd_drc_ws_words
 
 #: Units per task below which a split is not worth a task (cost reasoning: one unit is at least a few hundred
 #: float32 operations; a task costs a pool wake-up).
@@ -61,6 +62,39 @@ def pd_nca_host(aa: Int, pp: Int, ff: Int) raises:
             pd_nca_unit(auc_method, route, min_points, allow_tmax, first_tmax, adj_factor, t, c, off, dose, dur, ws,
                         dst, ist, rows, subjects, s)
             _sabotage(dst, s)   # the subject's first output word (Cmax, row 0 of the output)
+
+    host_parallelize(task, tasks)
+    _ = ws_list^
+
+
+def pd_drc_host(aa: Int, pp: Int, ff: Int) raises:
+    var model = pk_word(pp, 0)
+    var curves = pk_word(pp, 1)
+    var rows = pk_word(pp, 2)
+    var p = pk_word(pp, 3)
+    var max_iter = pk_word(pp, 4)
+    var has_w = pk_word(pp, 5) != 0
+    var has_start = pk_word(pp, 6) != 0
+    var rel_tol = Float32(pk_real(ff, 0))
+    var ws_list = List[Float32](length=pd_drc_ws_words(rows, curves, p), fill=Float32(0))
+    var dose = pk_fptr(pk_word(aa, 0))
+    var resp = pk_fptr(pk_word(aa, 1))
+    var wts = pk_fptr(pk_word(aa, 2)) if has_w else dose     # never read without weights
+    var off = pk_iptr(pk_word(aa, 3))
+    var start = pk_fptr(pk_word(aa, 4)) if has_start else dose   # never read without a start
+    var params = pk_fptr(pk_word(aa, 5))
+    var se = pk_fptr(pk_word(aa, 6))
+    var stats = pk_fptr(pk_word(aa, 7))
+    var ist = pk_iptr(pk_word(aa, 8))
+    var ws = ws_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var tasks = _tasks(curves)
+    var chunk = (curves + tasks - 1) // tasks
+
+    def task(k: Int) {imm}:
+        for cv in range(k * chunk, min((k + 1) * chunk, curves)):
+            pd_drc_unit(model, p, dose, resp, wts, has_w, start, has_start, off, max_iter, rel_tol, ws, params, se,
+                        stats, ist, cv)
+            _sabotage(params, cv * p)   # the curve's first parameter
 
     host_parallelize(task, tasks)
     _ = ws_list^

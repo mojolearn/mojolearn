@@ -7,6 +7,7 @@ pharmacometrics). Public module: `mojolearn.pharmadev`.
 |---|---|---|---|
 | Non-compartmental analysis | `nca` | PKNCA (`pk.nca`, `auc.method`, `min.hl.points`, `adj.r.squared.factor`, `allow.tmax.in.half.life`, `first.tmax`) | GPU, one thread per subject; CPU column the same body |
 | Average bioequivalence (TOST) | `bioequivalence` | PowerTOST (`theta1`, `theta2`, `alpha`, designs `2x2`, `paired`, `parallel`) | CPU only (host float64, small and final) |
+| Dose-response / exposure-response fits | `drm` | drc (`drm`, `fct = LL.4 / LL.5`, `curveid`, `weights`, `start`, `maxIt`, `relTol`); DoseFinding (`emax`, `sigEmax`) | GPU, one thread per curve; CPU column the same body |
 
 ## Pinned decisions (the family's rows of the paper's hazards table)
 
@@ -26,6 +27,17 @@ Bioequivalence (`pharmadev/be_bodies.mojo`): every sum over subjects is a pairwi
 and exponentials through the portable float64 seams; t quantile and tails from `core/tails64.mojo`. The decision
 `bioequivalent` is the log-scale interval inside [log theta1, log theta2], both bounds inclusive.
 
+Dose-response (`pharmadev/drc_bodies.mojo`), Levenberg-Marquardt with MINPACK's scaled damping:
+
+- Start: the pinned self-starter (log-logistic: c = min y, d = max y, b and e from the logit line over x > 0 with the
+  range widened 1 %; Emax: the mean responses at the smallest and largest dose, log ED50 the midpoint of the log
+  doses; h = 1, f = 1).
+- Step: Householder QR of [J; sqrt(lambda) D] (reflector sign -sign(a_jj), 0 positive); D the running column-norm
+  maximum; lambda from 1e-3, x0.1 on acceptance (floor 1e-12), x10 on rejection.
+- THE decision: a trial is accepted iff its RSS is finite and STRICTLY below the current RSS (float32 words).
+- Stop: relative RSS decrease <= rel_tol (converged), lambda > 1e10 (stationary), or max_it Jacobians.
+- Positive parameters (e, f, ED50) fitted on the log scale; standard errors by the delta method from the undamped QR.
+
 Growth of a one-bit difference: stays small, except where it flips the terminal-slope choice (a point count) or a
 Tmax tie, which moves every extrapolated parameter: the pinned rules above keep those decisions the same on every
 column.
@@ -36,5 +48,8 @@ column.
   allow.tmax.in.half.life=FALSE, first.tmax=TRUE)`, `conc.na="drop"`, `conc.blq` keep), single-dose intervals 0 to
   Inf, the parameters above; correctness to 1e-5 relative (float32), time against PKNCA on 10,000 subjects of 12
   samples. Also NonCompart's `sNCA` (`down="Log"`, `R2ADJ=0`, its adjusted-R^2 rule) for the subset it reports.
+- `drm`: drc 3.0 `drm(y ~ x, curveid, fct = LL.4())` / `LL.5()` with `drmc(maxIt = 500, relTol = 1e-7)` and
+  DoseFinding 1.1 `fitMod(..., model = "emax" / "sigEmax")` (unbounded); coefficients to 1e-4 relative and standard
+  errors to 1e-3 (float32), time against drc on 10,000 curves of 8 doses.
 - `bioequivalence`: PowerTOST's `CI.BE` / `pvalues.TOST` on the same point estimate and MSE, and an `lm` of the 2x2
   crossover (sequence, subject within sequence, period, treatment) for the estimate and MSE; agreement to 1e-12.

@@ -47,10 +47,10 @@ Move `pharmadev/checks/pharmadev_check.mojo` to `checks/native_tests/pharmadev_c
       routes="_mojolearn_pharmadev",
       loaded_by="_backend._HOST_MODULES",
       sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-      training_lanes=("fn-pharmadev-nca", "fn-pharmadev-bioequivalence"),   # + the lanes of sections 9 and 10
+      training_lanes=("fn-pharmadev-nca", "fn-pharmadev-bioequivalence", "fn-pharmadev-drm"),
       inference_lanes=(),
       forest_kinds=(),
-      classes=("pharmadev.nca", "pharmadev.bioequivalence"),                # + pharmadev.drm, pharmadev.pbpk_simulate
+      classes=("pharmadev.nca", "pharmadev.bioequivalence", "pharmadev.drm"),
       display="non-compartmental analysis, bioequivalence, dose-response fits and PBPK",
       host_modules=("pharmadev/pharmadev_host.mojo", "pharmadev/pharmadev_host_run.mojo",
                     "bindings/pharmadev_family_door.mojo", "bindings/pharmadev_native_door.mojo"),
@@ -103,7 +103,8 @@ Move `pharmadev/checks/pharmadev_check.mojo` to `checks/native_tests/pharmadev_c
 
 ## 7. Identity lanes (the fragment `tools/identity_lanes/pharmadev.py` is this lane's)
 
-- Lanes: `fn-pharmadev-nca`, `fn-pharmadev-bioequivalence` (RECORD OWED: the next release record). No
+- Lanes: `fn-pharmadev-nca`, `fn-pharmadev-bioequivalence`, `fn-pharmadev-drm` (RECORD OWED: the next release
+  record). No
   `LANE_REVISIONS` entry (new lanes have no record). Floors: the function-lane floor of `tools/fixture_floors.py`
   (the pkpd lanes' row), if that file lists function lanes by name.
 
@@ -111,6 +112,8 @@ Move `pharmadev/checks/pharmadev_check.mojo` to `checks/native_tests/pharmadev_c
 
     coverage-pharmadev-nca-auc-gpu	pharmadev/checks/sabotage/nca_auc_gpu.patch	build_pharmadev	gpu	fn-pharmadev-nca	pharmadev/nca_bodies.mojo pd_nca_subject: every log-trapezoid interval's AUC 0.1 % high (the lin up/log down and lin-log parts of the lane), the GPU binding only (lane nf-pharmadev)
     coverage-pharmadev-nca-auc-cpu	pharmadev/checks/sabotage/nca_auc_cpu.patch	build_pharmadev_host	cpu	fn-pharmadev-nca	pharmadev/nca_bodies.mojo pd_nca_subject: every log-trapezoid interval's AUC 0.1 % high, the host column only (lane nf-pharmadev)
+    coverage-pharmadev-drc-se-gpu	pharmadev/checks/sabotage/drc_se_gpu.patch	build_pharmadev	gpu	fn-pharmadev-drm	pharmadev/drc_bodies.mojo pd_drc_curve: every standard error 0.1 % high (every part of the lane), the GPU binding only (lane nf-pharmadev)
+    coverage-pharmadev-drc-se-cpu	pharmadev/checks/sabotage/drc_se_cpu.patch	build_pharmadev_host	cpu	fn-pharmadev-drm	pharmadev/drc_bodies.mojo pd_drc_curve: every standard error 0.1 % high, the host column only (lane nf-pharmadev)
     coverage-pharmadev-be-se-cpu	pharmadev/checks/sabotage/be_se_cpu.patch	build_pharmadev_host	cpu	fn-pharmadev-bioequivalence	pharmadev/be_bodies.mojo pd_be_metric: the standard error 1e-6 relative high (every interval and p-value moves); bioequivalence runs on the host for both sides (lane nf-pharmadev)
 
 ## 9. Docs site and README

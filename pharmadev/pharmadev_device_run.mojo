@@ -8,8 +8,9 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from pkpd.bodies import FPtr, IPtr
 from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr, pk_iptr
-from pharmadev.codes import PD_NCA_WORDS, PD_NCA_INTS
-from pharmadev.kernels import pd_nca_kernel
+from pharmadev.codes import PD_NCA_WORDS, PD_NCA_INTS, PD_DRC_STATS, PD_DRC_INTS
+from pharmadev.kernels import pd_nca_kernel, pd_drc_kernel
+from pharmadev.drc_bodies import pd_drc_ws_words
 
 #: Threads per block. A unit's thread carries its scalars and loop state in registers; a small block keeps occupancy
 #: from collapsing on the register-heavy units (cost reasoning, every vendor; pkpd's choice).
@@ -89,4 +90,45 @@ def pd_nca_device(aa: Int, pp: Int, ff: Int) raises:
     _ = d_dur^
     _ = d_ws^
     _ = d_out^
+    _ = d_ist^
+
+
+def pd_drc_device(aa: Int, pp: Int, ff: Int) raises:
+    var model = pk_word(pp, 0)
+    var curves = pk_word(pp, 1)
+    var rows = pk_word(pp, 2)
+    var p = pk_word(pp, 3)
+    var has_w = pk_word(pp, 5) != 0
+    var has_start = pk_word(pp, 6) != 0
+    var ctx = pharmadev_ctx()
+    var d_dose = _up_f(ctx, pk_word(aa, 0), rows)
+    var d_resp = _up_f(ctx, pk_word(aa, 1), rows)
+    var d_w = _up_f(ctx, pk_word(aa, 2), rows if has_w else 0)
+    var d_off = _up_i(ctx, pk_word(aa, 3), curves + 1)
+    var d_start = _up_f(ctx, pk_word(aa, 4), curves * p if has_start else 0)
+    var d_ws = ctx.enqueue_create_buffer[DType.float32](pd_drc_ws_words(rows, curves, p))
+    var d_params = ctx.enqueue_create_buffer[DType.float32](curves * p)
+    var d_se = ctx.enqueue_create_buffer[DType.float32](curves * p)
+    var d_stats = ctx.enqueue_create_buffer[DType.float32](PD_DRC_STATS * curves)
+    var d_ist = ctx.enqueue_create_buffer[DType.int32](PD_DRC_INTS * curves)
+    ctx.enqueue_function[pd_drc_kernel](
+        d_dose.unsafe_ptr(), d_resp.unsafe_ptr(), d_w.unsafe_ptr(), d_start.unsafe_ptr(), d_off.unsafe_ptr(),
+        d_ws.unsafe_ptr(), d_params.unsafe_ptr(), d_se.unsafe_ptr(), d_stats.unsafe_ptr(), d_ist.unsafe_ptr(),
+        Int32(curves), Int32(model), Int32(p), Int32(pk_word(pp, 4)), Int32(1 if has_w else 0),
+        Int32(1 if has_start else 0), Float32(pk_real(ff, 0)), grid_dim=_grid(curves), block_dim=_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 5)), src_buf=d_params)
+    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 6)), src_buf=d_se)
+    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 7)), src_buf=d_stats)
+    ctx.enqueue_copy(dst_ptr=pk_iptr(pk_word(aa, 8)), src_buf=d_ist)
+    ctx.synchronize()
+    _ = d_dose^
+    _ = d_resp^
+    _ = d_w^
+    _ = d_off^
+    _ = d_start^
+    _ = d_ws^
+    _ = d_params^
+    _ = d_se^
+    _ = d_stats^
     _ = d_ist^

@@ -8,8 +8,9 @@ malformed request (a programming error), never user data. The word readers are t
 from pkpd.bodies import IPtr
 from pkpd.pkpd_dispatch import pk_word, pk_iptr
 from core.host_parallel import host_parallelize
-from pharmadev.codes import PD_AUC_LINEAR, PD_AUC_LINLOG, PD_NCA_INTS
-from pharmadev.pharmadev_api import PD_MODE, PD_NCA
+from pharmadev.codes import PD_AUC_LINEAR, PD_AUC_LINLOG, PD_NCA_INTS, PD_DRC_LL4, PD_DRC_SIGEMAX, PD_DRC_INTS
+from pharmadev.pharmadev_api import PD_MODE, PD_NCA, PD_DRC
+from pharmadev.drc_bodies import pd_drc_params
 
 #: Units per host task of the first-failure scan: one status word each.
 comptime _PD_STATUS_CHUNK = 65536
@@ -30,6 +31,17 @@ def pd_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
         var method = pk_word(pp, 2)
         if subjects < 1 or rows < 1 or method < PD_AUC_LINEAR or method > PD_AUC_LINLOG or pk_word(pp, 4) < 3:
             raise Error("pharmadev ABI: invalid nca sizes")
+        return
+    if operation == PD_DRC:
+        if na != 9 or np != 7 or nf != 1:
+            raise Error("pharmadev ABI: invalid drc request")
+        var model = pk_word(pp, 0)
+        if model < PD_DRC_LL4 or model > PD_DRC_SIGEMAX or pk_word(pp, 3) != pd_drc_params(model):
+            raise Error("pharmadev ABI: invalid drc model")
+        if pk_word(pp, 1) < 1 or pk_word(pp, 2) < 1 or pk_word(pp, 4) < 1:
+            raise Error("pharmadev ABI: invalid drc sizes")
+        if (pk_word(pp, 5) != 0 and pk_word(aa, 2) == 0) or (pk_word(pp, 6) != 0 and pk_word(aa, 4) == 0):
+            raise Error("pharmadev ABI: drc weights or start flagged without a buffer")
         return
     raise Error("pharmadev ABI: unknown operation")
 
@@ -60,5 +72,8 @@ def _first_nonzero(at: IPtr, units: Int, stride: Int) -> Int:
 
 
 def pd_first_failure(operation: Int, aa: Int, pp: Int) -> Int:
-    """The first unit refused for its rows, or -1 (one pass over the status words after the run)."""
+    """The first unit refused for its rows, or -1 (one pass over the status words after the run). A dose-response
+    curve's fit status is reported, never refused: only its row word (the fourth int) is scanned."""
+    if operation == PD_DRC:
+        return _first_nonzero(pk_iptr(pk_word(aa, 8) + 4 * 3), pk_word(pp, 1), PD_DRC_INTS)
     return _first_nonzero(pk_iptr(pk_word(aa, 6)), pk_word(pp, 0), PD_NCA_INTS)

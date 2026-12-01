@@ -13,14 +13,18 @@ Operations (request words: addresses `aa`, integers `pp`, float64 words `ff`):
     PD_NCA   aa = [time (R f32), conc (R f32), offsets (S + 1 i32), dose (S f32), duration (S f32),
                    out (PD_NCA_WORDS S f32, row-major by parameter), ints (PD_NCA_INTS S i32)];
              pp = [S, R, auc_method, route, min_points, allow_tmax, first_tmax]; ff = [adj_r_squared_factor].
+    PD_DRC   aa = [dose (R f32), response (R f32), weights (R f32, or 0), offsets (C + 1 i32), start (C P f32, or 0),
+                   params (C P f32), se (C P f32), stats (PD_DRC_STATS C f32), ints (PD_DRC_INTS C i32)];
+             pp = [model, C, R, P, max_iter, has_weights, has_start]; ff = [rel_tol].
 """
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.native_descriptor_abi import NativeDescriptorCall
 
 comptime PD_ABI = "mojolearn.pharmadev.native.v1"
-comptime PD_COUNT = 2
+comptime PD_COUNT = 3
 comptime PD_MODE = 0
 comptime PD_NCA = 1
+comptime PD_DRC = 2
 
 
 @fieldwise_init
@@ -43,6 +47,27 @@ struct PdNcaRequest(Copyable, Movable):
 
 
 @fieldwise_init
+struct PdDrcRequest(Copyable, Movable):
+    var dose: Int
+    var response: Int
+    var weights: Int
+    var offsets: Int
+    var start: Int
+    var params: Int
+    var se: Int
+    var stats: Int
+    var ints: Int
+    var model: Int
+    var curves: Int
+    var rows: Int
+    var nparams: Int
+    var max_iter: Int
+    var has_weights: Int
+    var has_start: Int
+    var rel_tol: Float64
+
+
+@fieldwise_init
 struct PdDriver(Copyable, Movable):
     var entry: NativeDescriptorCall
 
@@ -57,3 +82,9 @@ struct PdDriver(Copyable, Movable):
         var p: Array[Int, 7] = [r.subjects, r.rows, r.auc_method, r.route, r.min_points, r.allow_tmax, r.first_tmax]
         var f: Array[Float64, 1] = [r.adj_factor]
         return native_descriptor_call_fixed(self.entry, PD_NCA, a, p, f)
+
+    def drc(self, r: PdDrcRequest) raises -> Int:
+        var a: Array[Int, 9] = [r.dose, r.response, r.weights, r.offsets, r.start, r.params, r.se, r.stats, r.ints]
+        var p: Array[Int, 7] = [r.model, r.curves, r.rows, r.nparams, r.max_iter, r.has_weights, r.has_start]
+        var f: Array[Float64, 1] = [r.rel_tol]
+        return native_descriptor_call_fixed(self.entry, PD_DRC, a, p, f)
