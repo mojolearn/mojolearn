@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""FO, FOCE AND FOCEI BY DIRECTIONAL PASSES (lane nlme-passes-1; the A/B arm -D MOJOLEARN_NLME_FAST_PASSES,
-nlme/layout.mojo NLME_PASSES). The objectives of nlme/subject.mojo (its module note has the notation) and their
+"""FO, FOCE AND FOCEI BY DIRECTIONAL PASSES (lane nlme-passes-1; the product's form since 2026-12-01: it replaced the
+second-order jets over the structural parameters, docs/TOMBSTONES.md MOJOLEARN_NLME_JETS). The objectives of nlme/subject.mojo (its module note has the notation) and their
 exact outer gradients, the diagnostics, the EBV variances and the simulation, computed with NO jet over the
 structural parameters: every derivative is a directional derivative carried by an eight-word number (nlme/hd.mojo)
 through the one catalogue of nlme/pk.mojo, so each body below is ONE size at every width (MK, MK3, MKX).
@@ -35,7 +35,7 @@ term), t over log TV only; it has no implicit term.
 PASS COUNTS are the fit's own: q ceil((k + q) / 3) a subject (FO: (q + 1) ceil(k / 3)).
 
 The same SUBJECT stage serves the diagnostics (PRED, IPRED, IWRES, CWRES; the posthoc search first), the EBV
-variances and, under the arm, the Laplace passes' search (nlme/laplace_hd.mojo): one kernel holds the gradient
+variances and the Laplace passes' search (nlme/laplace_hd.mojo): one kernel holds the gradient
 algebra's dosing run once. The simulation is the value-only number (HD[0]).
 """
 from nlme.arith import ml, ad, sb, dv, ex, lg, sq, sqr, is_finite32, nan32, CSum, cadd

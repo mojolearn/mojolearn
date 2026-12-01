@@ -86,6 +86,14 @@ comptime METHOD_LAPLACE = 3
 # with them the jet Laplace's define MOJOLEARN_NLME_LAPLACE (`NLME_LAPLACE_BUILT`, `NLME_LAPLACE_REFUSAL`) and the
 # A/B define MOJOLEARN_NLME_FAST_PASSES (`NLME_PASSES`, never merged); code recoverable at a2ac2eb1da.
 # Restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NLME_JETS.patch
+
+
+@always_inline
+def nlme_removed_defines():
+    """The refusal of the family's removed experiment defines (docs/TOMBSTONES.md), instantiated by both backends."""
+    comptime assert not is_defined["MOJOLEARN_NLME_LAPLACE"](), "removed 2026-12-01 (lane nlme-passes-1; replaced on size by Andrew's direction): MOJOLEARN_NLME_LAPLACE built the third-order jet Laplace (8.5 / 38 / 54 MB of Metal code a kernel); every NLME method is the directional passes (nlme/passes.mojo, nlme/laplace_hd.mojo). Restore: docs/TOMBSTONES.md, MOJOLEARN_NLME_JETS"
+
+
 # SAEM and importance sampling are later methods: a new code takes the next
 # number, and the subject body's method switch gains one arm tested after these.
 # SAEM (lane saem-1) takes 4, after Laplace's 3 (lane nlme-2), and never reaches

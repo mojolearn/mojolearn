@@ -7,6 +7,7 @@ nlme/diagnostics.mojo); every subject sum is the fixed pairwise tree of
 nlme/reduce.mojo, its chunks split across the cores. No device context."""
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
+from nlme.layout import nlme_removed_defines
 from nlme.layout import (
     MK, MQ, OUT_STRIDE, OUT_LO, DG_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE, NLME_OBJ_BOTH,
     SP_Q, SP_K, SP_NSIG,
@@ -99,21 +100,21 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     var dg: List[Float32]
     var st: List[Float32]
     var laplace: Bool            # lane nlme-2: the Laplace objective variant, read once at construction
-    # lane laplace-scratch-1 (Laplace by directional passes; empty and zero for the other methods and in a jet
-    # build, NLME_LAPLACE_BUILT): the pass
+    # lane laplace-scratch-1 (Laplace by directional passes; empty and zero for the other methods): the pass
     # results, the carry words and the fit's pass counts (nlme/laplace_hd.mojo), allocated once per fit
     var lap_r2: List[Float32]
     var lap_r3: List[Float32]
     var lap_carry: List[Float32]
     var lap_np2: Int
     var lap_np3: Int
-    # lane nlme-passes-1 (the arm -D MOJOLEARN_NLME_FAST_PASSES; empty and zero otherwise): the pass results and the
+    # lane nlme-passes-1 (empty and zero for Laplace): the pass results and the
     # carry words of FO / FOCE / FOCEI by directional passes (nlme/passes.mojo), allocated once per fit
     var pas_rp: List[Float32]
     var pas_carry: List[Float32]
     var pas_np: Int
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int):
+        nlme_removed_defines()
         self.laplace = Int(spec[SP_METHOD]) == METHOD_LAPLACE
         var np2 = 0
         var np3 = 0

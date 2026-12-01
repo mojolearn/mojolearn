@@ -1,13 +1,19 @@
-diff --git a/nlme/device_backend.mojo b/nlme/device_backend.mojo
-index 837c4f3..dedfad5 100644
---- a/nlme/device_backend.mojo
-+++ b/nlme/device_backend.mojo
-@@ -182,7 +182,7 @@ def nlme_simulate_kernel[K: Int](
-     var ep = eta + t * MQ if r == 0 else eta_more + (u - ns) * MQ
-     var lw = Array[Float32, NlmeLocalWords[K].N](uninitialized=True)
-     var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
--    nlme_subject_simulate(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), seed, t, r, ns,
-+    nlme_subject_simulate(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), seed, t, r * 2, ns,  # SABOTAGE nlme-replicates-gpu (lane nlme-sim-1): replicates 1.. read another replicate's streams
-                           ep, sim + r * Int(n_rec), nlme_thread_arena[K](arena, Int(cap), u, lw_p))
-     # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
-     _ = lw^
+diff --git a/nlme/passes_columns.mojo b/nlme/passes_columns.mojo
+index b8773893a3..7e3a24cc85 100644
+--- a/nlme/passes_columns.mojo
++++ b/nlme/passes_columns.mojo
+@@ -124,12 +124,12 @@ def nlme_pas_simulate_kernel(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, c
+         var lw = Array[Float32, HdLayout.WORDS](uninitialized=True)
+         var lp: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+         pas_stage_simulate(sp, fs, phi, rf, ri, off, cov, Int(ncov), seed, Int(n_sub), Int(n_rec), eta, eta_more,
+-                           sim, u, u, NlmeArena(lp, lp + HdLayout.E))
++                           sim, u, u + (u // Int(n_sub)) * Int(n_sub), NlmeArena(lp, lp + HdLayout.E))  # SABOTAGE nlme-replicates-gpu (lane nlme-sim-1): replicate r draws from replicate 2 r's streams
+         _ = lw^
+     else:
+         var wp = ws + u * HdLayout.WORDS
+         pas_stage_simulate(sp, fs, phi, rf, ri, off, cov, Int(ncov), seed, Int(n_sub), Int(n_rec), eta, eta_more,
+-                           sim, u, u, NlmeArena(wp, wp + HdLayout.E))
++                           sim, u, u + (u // Int(n_sub)) * Int(n_sub), NlmeArena(wp, wp + HdLayout.E))  # SABOTAGE nlme-replicates-gpu (lane nlme-sim-1): replicate r draws from replicate 2 r's streams
+ 
+ 
+ @always_inline

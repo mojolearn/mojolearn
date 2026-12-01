@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The two columns of the Laplace objective by directional passes (lanes laplace-scratch-1, laplace-scratch-2; the
-product's Laplace unless the jet B arm is built, nlme/layout.mojo NLME_LAPLACE_BUILT): the five device kernels and their
+product's Laplace): the device kernels (the search is nlme/passes_columns.mojo's subject kernel) and their
 launches, and the same five stages across the host's cores. One body per stage (nlme/laplace_hd.mojo); the
 backends (nlme/device_backend.mojo, nlme/host_backend.mojo) call `lap_device_evaluate` / `lap_host_evaluate` from
 their Laplace evaluation when the arm is built.

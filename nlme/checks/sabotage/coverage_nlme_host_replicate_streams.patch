@@ -1,13 +1,13 @@
-diff --git a/nlme/host_backend.mojo b/nlme/host_backend.mojo
-index f86f07d3f7..2fd0dadecf 100644
---- a/nlme/host_backend.mojo
-+++ b/nlme/host_backend.mojo
-@@ -303,7 +303,7 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
-             var aw = Array[Float32, NlmeArenaLayout[Self.K].WORDS](uninitialized=True)
-             var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-             nlme_subject_simulate(s, php, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov, seed,
--                                  sidx, r, n_sub, ep, simp + r * n_rec, host_task_arena[Self.K](ap))
-+                                  sidx, r * 2, n_sub, ep, simp + r * n_rec, host_task_arena[Self.K](ap))  # SABOTAGE nlme-replicates-cpu (lane nlme-sim-1)
-             _ = aw^
+diff --git a/nlme/passes_columns.mojo b/nlme/passes_columns.mojo
+index b8773893a3..ee4fd212c8 100644
+--- a/nlme/passes_columns.mojo
++++ b/nlme/passes_columns.mojo
+@@ -224,7 +224,7 @@ def pas_host_simulate(sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI, cov: NF
+                       imm more, imm sim, imm n_sub, imm n_rec}:
+         var aw = Array[Float32, HdLayout.WORDS](uninitialized=True)
+         var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+-        pas_stage_simulate(sp, fsp, php, rf, ri, off, cov, ncov, seed, n_sub, n_rec, eta, more, sim, u, u,
++        pas_stage_simulate(sp, fsp, php, rf, ri, off, cov, ncov, seed, n_sub, n_rec, eta, more, sim, u, u + (u // n_sub) * n_sub,  # SABOTAGE nlme-replicates-cpu (lane nlme-sim-1)
+                            NlmeArena(ap, ap + HdLayout.E))
+         _ = aw^
  
-         # one task per (replicate, subject): independent units across every core

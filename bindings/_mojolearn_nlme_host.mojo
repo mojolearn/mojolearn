@@ -18,16 +18,13 @@ control: every fitted value of the CPU column moves. Each host unit binary
 answers its own probe (they compile the same backend under the same define).
 
 THE UNITS (lane nlme-light-1, nlme/unit_abi.mojo). This binary compiles the
-door and the base unit (MK every method; MK3 FO / FOCE / FOCEI / SAEM,
-predict, simulate: nlme/route_host.mojo `NlmeHostRoute`). The MK3 Laplace fit,
-the MKX operations and the MKX Laplace fit run in
-`_mojolearn_nlme_three_laplace_host`, `_mojolearn_nlme_ext_host` and
-`_mojolearn_nlme_ext_laplace_host`, one native call each. It also publishes
+door and the base unit (MK and MK3, every method, predict, simulate:
+nlme/route_host.mojo `NlmeHostRoute`). The MKX operations run in
+`_mojolearn_nlme_ext_host`, one native call each. It also publishes
 the base unit's entry (nlme/unit_base_host.mojo) for the GPU binary's
-`device='cpu'` route, so the GPU binary compiles no host body. Laplace is
-deferred (lane laplace-defer-1, 2026-11-30; nlme/layout.mojo
-NLME_LAPLACE_BUILT): without -D MOJOLEARN_NLME_LAPLACE the two Laplace units
-are not built and this door refuses method='laplace' by name.
+`device='cpu'` route, so the GPU binary compiles no host body. Every method is
+directional passes (lane nlme-passes-1, 2026-12-01); the two Laplace-only
+units are deleted.
 
 MODULE STATE: the base unit's one-entry table and its publisher word (named
 SharedSlots, published once at module init, never replaced; nlme/unit_abi.mojo).

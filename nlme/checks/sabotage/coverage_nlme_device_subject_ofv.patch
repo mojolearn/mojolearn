@@ -1,30 +1,8 @@
-diff --git a/nlme/device_backend.mojo b/nlme/device_backend.mojo
-index 837c4f3..b3705a4 100644
---- a/nlme/device_backend.mojo
-+++ b/nlme/device_backend.mojo
-@@ -85,6 +85,8 @@ def nlme_objective_kernel[K: Int](
-     nlme_subject_objective(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
-                            eta_in + t * MQ, eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0),
-                            nlme_thread_arena[K](arena, Int(cap), t, lw_p))
-+    # SABOTAGE (coverage-nlme-device_subject_ofv): each subject OFV of the device column one part in 1e7 high
-+    y_out[t * OUT_STRIDE] = y_out[t * OUT_STRIDE] * Float32(1.0000001)
-     # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
-     _ = lw^
- 
-@@ -104,6 +106,8 @@ def nlme_objective_laplace_kernel[K: Int](
-     nlme_subject_objective[True](s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
-                                  eta_in + t * MQ, eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0),
-                                  nlme_thread_arena[K](arena, Int(cap), t, lw_p))
-+    # SABOTAGE (coverage-nlme-device_subject_ofv): the Laplace kernel's subject OFVs, the same way
-+    y_out[t * OUT_STRIDE] = y_out[t * OUT_STRIDE] * Float32(1.0000001)
-     # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
-     _ = lw^
- 
 diff --git a/nlme/laplace_hd_columns.mojo b/nlme/laplace_hd_columns.mojo
-index 1e2b38ce8f..30fc8be2d4 100644
+index 5e19066340..853be5e2c0 100644
 --- a/nlme/laplace_hd_columns.mojo
 +++ b/nlme/laplace_hd_columns.mojo
-@@ -76,6 +76,8 @@ def nlme_lap_mid_kernel(sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int32, eta: NF,
+@@ -61,6 +61,8 @@ def nlme_lap_mid_kernel(sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int32, eta: NF,
      if t >= Int(n_sub):
          return
      lap_stage_mid(sp, fs, phi, cov, Int(ncov), eta, r2, carry, y_out, t)
@@ -33,3 +11,25 @@ index 1e2b38ce8f..30fc8be2d4 100644
  
  
  def nlme_lap_trace_kernel(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, eta: NF, carry: NF,
+diff --git a/nlme/passes_columns.mojo b/nlme/passes_columns.mojo
+index b8773893a3..5743cfe5d6 100644
+--- a/nlme/passes_columns.mojo
++++ b/nlme/passes_columns.mojo
+@@ -23,6 +23,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ from core.host_parallel import host_parallelize
+ from nlme.hd import NlmeArena
+ from nlme.spec import NF, NI
++from nlme.layout import OUT_STRIDE
+ from nlme.pk import HdLayout
+ from nlme.passes import (
+     TASK_OBJ, TASK_DIAG, TASK_EBV, pas_stage_subject, pas_stage_pass, pas_stage_final, pas_stage_simulate,
+@@ -86,6 +87,9 @@ def nlme_pas_subject_kernel(task: Int32, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI
+         var wp = ws + t * HdLayout.WORDS
+         pas_stage_subject(Int(task), sp, fs, phi, rf, ri, off, cov, Int(ncov), eta_in, eta_out, rec, carry, y_out,
+                           dg, st, posthoc, residuals, t, NlmeArena(wp, wp + HdLayout.E))
++    # SABOTAGE (coverage-nlme-device_subject_ofv): each subject OFV of the device column one part in 1e7 high
++    if Int(task) == TASK_OBJ:
++        y_out[t * OUT_STRIDE] = y_out[t * OUT_STRIDE] * Float32(1.0000001)
+ 
+ 
+ def nlme_pas_pass_kernel(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, eta: NF, rec: NF,

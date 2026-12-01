@@ -1,14 +1,14 @@
-diff --git a/nlme/diagnostics.mojo b/nlme/diagnostics.mojo
-index e8e6afb22b..4232afb777 100644
---- a/nlme/diagnostics.mojo
-+++ b/nlme/diagnostics.mojo
-@@ -170,7 +170,8 @@ def nlme_subject_ebv[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r
-         return
-     var minv = chol_inverse(lm, s.q)
-     for a in range(s.q):
--        dst[a] = minv[a * MQ + a]
-+        # SABOTAGE (coverage-nlme-ebv): every conditional variance 1e-4 high
-+        dst[a] = ml(Float32(1.0001), minv[a * MQ + a])
- 
- 
- @always_inline
+diff --git a/nlme/passes.mojo b/nlme/passes.mojo
+index 8563ee3a2d..d51f3f94ce 100644
+--- a/nlme/passes.mojo
++++ b/nlme/passes.mojo
+@@ -530,7 +530,8 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
+                 if chol5(lm, s.q):
+                     var minv = chol_inverse(lm, s.q)
+                     for a in range(s.q):
+-                        st[t * ST_STRIDE + a] = minv[a * MQ + a]
++                        # SABOTAGE (coverage-nlme-ebv): every conditional variance 1e-4 high
++                        st[t * ST_STRIDE + a] = ml(Float32(1.0001), minv[a * MQ + a])
+             continue
+         # ---- the inner search (nlme/subject.mojo `inner_search`): the start, the restart at 0, a line-search trial
+         var fin = False

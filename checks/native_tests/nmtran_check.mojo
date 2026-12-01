@@ -98,9 +98,7 @@ $TABLE ID TIME IPRED IWRES CL FILE=patab
 
 
 def _twocmt_built() raises -> String:
-    """`_twocmt` as this build reads it: Laplace is deferred (nlme/layout.mojo NLME_LAPLACE_BUILT), so without
-    -D MOJOLEARN_NLME_LAPLACE the fixture estimates with INTERACTION (FOCEI) and LAPLACIAN is refused by name
-    (test_refusals_by_name)."""
+    """`_twocmt` as this build reads it (LAPLACIAN is admitted and runs the directional passes)."""
     return _twocmt()
 
 

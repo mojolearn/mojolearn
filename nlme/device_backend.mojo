@@ -21,6 +21,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from nlme.layout import nlme_removed_defines
 from nlme.layout import (
     MK, MQ, OUT_STRIDE, OUT_LO, DG_STRIDE, RF_STRIDE, RI_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE,
     NLME_OBJ_BOTH,
@@ -109,8 +110,8 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     var d_cross: DeviceBuffer[DType.float32]
     var h_phi: List[Float32]
     var laplace: Bool            # lane nlme-2: the Laplace kernel, read once at construction
-    # lane laplace-scratch-1 (Laplace by directional passes; one word each and zero counts for the other methods
-    # and in a jet build, NLME_LAPLACE_BUILT): the pass results, the carry words, the pass kernels' workspace (NVIDIA and AMD) and the fit's pass
+    # lane laplace-scratch-1 (Laplace by directional passes; one word each and zero counts for the other methods):
+    # the pass results, the carry words, the pass kernels' workspace (NVIDIA and AMD) and the fit's pass
     # counts (nlme/laplace_hd.mojo), allocated once per fit
     var d_lap_r2: DeviceBuffer[DType.float32]
     var d_lap_r3: DeviceBuffer[DType.float32]
@@ -118,13 +119,14 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     var d_lap_ws: DeviceBuffer[DType.float32]
     var lap_np2: Int
     var lap_np3: Int
-    # lane nlme-passes-1 (the arm -D MOJOLEARN_NLME_FAST_PASSES; one word each and a zero count otherwise): the pass
+    # lane nlme-passes-1 (one word each and a zero count for Laplace): the pass
     # results and the carry words of FO / FOCE / FOCEI by directional passes (nlme/passes.mojo), once per fit
     var d_pas_rp: DeviceBuffer[DType.float32]
     var d_pas_carry: DeviceBuffer[DType.float32]
     var pas_np: Int
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int) raises:
+        nlme_removed_defines()
         var ctx = process_ctx[_NLME_CTX_SLOT]()
         self.n_sub = rec.n_sub
         self.n_rec = rec.n_rec

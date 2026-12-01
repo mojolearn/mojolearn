@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The two columns of FO, FOCE and FOCEI by directional passes (lane nlme-passes-1; nlme/passes.mojo, the arm
--D MOJOLEARN_NLME_FAST_PASSES): four device kernels that are the same code at every width, their launches, and the
+"""The two columns of FO, FOCE and FOCEI by directional passes (lane nlme-passes-1; nlme/passes.mojo): four device kernels that are the same code at every width, their launches, and the
 same stages across the host's cores. One body per stage; the backends (nlme/device_backend.mojo,
-nlme/host_backend.mojo) call these when the arm is built.
+nlme/host_backend.mojo) call these.
 
   nlme_pas_subject_kernel   one thread per subject: the objective's subject stage, the diagnostics, the EBV
-                            variances (and, under the arm, the Laplace passes' search)
+                            variances and the Laplace passes' search
   nlme_pas_pass_kernel      one thread per (subject, pass)
   nlme_pas_final_kernel     one thread per subject
   nlme_pas_simulate_kernel  one thread per (replicate, subject), the value-only number
