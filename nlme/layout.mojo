@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""
-from std.sys.compile import is_defined
-Fixed layouts of the nonlinear mixed-effects family (lane nlme-1): the
+"""Fixed layouts of the nonlinear mixed-effects family (lane nlme-1): the
 model catalogue's codes, the estimation methods, the typed spec words every
 body reads, the record words, the outer parameter vector and the per-record
 scratch. One file, read by the host column, the device kernels, the door and
@@ -23,6 +21,7 @@ THE OUTER PARAMETER VECTOR `phi` (what the outer optimiser moves):
 The reported THETA, OMEGA and SIGMA (variances, as NONMEM reports them) are
 functions of phi (nlme/driver.mojo `nlme_reported`).
 """
+from std.sys.compile import is_defined
 
 # ---- limits (the per-subject bodies keep these sizes in registers / local memory)
 #
