@@ -37,13 +37,15 @@ class Tables(unittest.TestCase):
             # mamba1/2-decode race mamba_ssm's own carried-state step (FAIRNESS FIX 2026-10-30, MambaSsmArm)
             for lane in ('mamba1-decode', 'mamba2-decode'):
                 self.assertEqual(n.opponents(v, lane), tuple(n.MAMBA_SSM_VENDOR_ARMS.get(v, ())))
-            self.assertEqual(n.opponents(v, 'mamba3-decode'), ())
+            for lane in ('mamba3-decode', 'samba-decode'):
+                self.assertEqual(n.opponents(v, lane), ())
             td = n.opponents(v, 'transformer-decode')
             self.assertTrue(td and all('-compile-' not in a and '-cpu-' not in a for a in td))
 
     def test_decode_quality_has_host_reference_or_nll(self):
         for lane in ('transformer-decode', 'mamba1-decode', 'mamba2-decode', 'mamba3-decode'):
             self.assertIn(lane, n.FORWARD_REFERENCE_LANES)
+        self.assertIn('mean_nll', n.lane_settings('samba-decode')['quality'])
         self.assertIn('decode calls', n.lane_settings('mamba2-decode')['clock'])
 
 
@@ -158,6 +160,54 @@ class DecodeRunners(unittest.TestCase):
             r.call()
             np.testing.assert_array_equal(r.outputs()['y'], d['x'] * 3)
             self.assertEqual([e for e in self.log if e[0] == 'allocate'], [('allocate', 2)] * 2)
+
+
+class SambaDecode(unittest.TestCase):
+    def test_stacks_per_token_logits(self):
+        os.environ['MOJOLEARN_NUMERIC_MODE'] = 'identical'
+        d = n._dims_of('samba-decode', 'small')
+        calls = []
+
+        class Cfg:
+            def __init__(self, *a, **k):
+                pass
+
+            def registry(self):
+                return n.samba_registry(d)
+
+            def to_dict(self):
+                return {}
+
+        class Stack:
+            _blocks = []
+
+            def __init__(self, cfg, **k):
+                pass
+
+            def allocate_state(self, b, smax):
+                calls.append(('allocate', b, smax))
+                return object()
+
+            def step(self, ids, state):
+                return np.tile(np.asarray(ids, np.float32)[:, None], (1, d['vocab']))
+
+            def forward(self, ids):
+                raise AssertionError('samba-decode must not call forward')
+
+        mod = types.SimpleNamespace(SambaConfig=Cfg, SambaStack=Stack, numeric_mode=lambda: 'identical',
+                                    vendor=lambda: 'cuda', __version__='test')
+        orig = n._ours_module
+        n._ours_module = lambda: mod
+        try:
+            batches = np.arange(3 * d['batch'] * (d['length'] + 1)).reshape(3, d['batch'], -1) % 256
+            r = n.OursSamba('samba-decode', 'small', {'batches': batches.astype(np.int32)})
+            r.call()
+        finally:
+            n._ours_module = orig
+        y = r.outputs()['y']
+        self.assertEqual(y.shape, (d['batch'], d['length'], d['vocab']))
+        np.testing.assert_array_equal(y[:, :, 0], batches[0][:, :-1])
+        self.assertEqual(calls, [('allocate', d['batch'], d['length'])])
 
 
 if __name__ == '__main__':

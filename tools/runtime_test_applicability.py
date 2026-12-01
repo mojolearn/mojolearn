@@ -10,6 +10,10 @@ import re
 
 SCHEMA = "mojolearn.runtime-applicability.v1"
 CPU = {
+    "test_samba_step_native.py": {
+        "test_native_step_preserves_device_parameter_owner[None]": "native optimizer device-parameter entry is unavailable",
+        "test_native_step_preserves_device_parameter_owner[0.3]": "native optimizer device-parameter entry is unavailable",
+    },
     "test_training_scalar_buffer_native.py": {
         "test_device_loss_scalar_conversion_and_failure_remain_native[label_smoothing-g-0.125-swapped]": "training device pool requires GPU",
         "test_device_loss_scalar_conversion_and_failure_remain_native[ignore_index-c8-(-100+1j)-scalar]": "training device pool requires GPU",
@@ -23,6 +27,9 @@ CPU = {
 PRE_PY312 = {
     "test_robust_scaler_native_lifecycle.py": {
         "test_quantile_storage_refuses_before_element_or_exporter_hooks[foreign_buffer]": "Python-defined buffer exporters require Python 3.12",
+    },
+    "test_samba_native_admission.py": {
+        "test_python_buffer_exporter_is_refused_before_buffer_callback": "Python-defined buffer exporters require Python 3.12",
     },
 }
 GPU = {

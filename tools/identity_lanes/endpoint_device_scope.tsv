@@ -24,6 +24,8 @@ mojolearn.HostGBDT.model_sha256	cpu	This public API explicitly requests host inf
 mojolearn.HostGBDT.n_trees:get	cpu	This public API explicitly requests host inference.
 mojolearn.HostGBDT.predict	cpu	This public API explicitly requests host inference.
 mojolearn.HostGBDT.predict_proba	cpu	This public API explicitly requests host inference.
+mojolearn.SambaInference.__call__	cpu	This public API explicitly requests host inference.
+mojolearn.SambaInference.logits	cpu	This public API explicitly requests host inference.
 mojolearn.host_predict_proba.call	cpu	This public API explicitly requests host inference.
 mojolearn.ensemble.catboost_auto_learning_rate.call	cpu	This scalar host helper derives a setting from its arguments.
 mojolearn.johnson_lindenstrauss_min_dim.call	cpu	This scalar host helper derives a setting from its arguments.

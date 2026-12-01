@@ -29,7 +29,7 @@ def test_only_exact_cpu_device_case_is_not_applicable(filename,node,reason):
 
 @pytest.mark.parametrize('vendor',['cpu','metal','cuda','hip'])
 def test_exporter_requires_recorded_old_cpython_on_every_vendor(vendor):
-    filename='test_robust_scaler_native_lifecycle.py';node,reason=next(iter(policy.PRE_PY312[filename].items()))
+    filename='test_samba_native_admission.py';node,reason=next(iter(policy.PRE_PY312[filename].items()))
     tests=summary(filename,node,reason)
     assert q.test_scope_summary(tests,[filename],vendor,interpreter=PY311)['complete']
     for identity in (None, {}, dict(PY311,implementation='pypy'), dict(PY311,version='3.12.0'),
@@ -39,10 +39,10 @@ def test_exporter_requires_recorded_old_cpython_on_every_vendor(vendor):
 
 @pytest.mark.parametrize('which',['reason','node','file','failure'])
 def test_close_but_unproven_limitations_are_refused(which):
-    filename='test_robust_scaler_native_lifecycle.py';node,reason=next(iter(policy.PRE_PY312[filename].items()))
+    filename='test_samba_native_admission.py';node,reason=next(iter(policy.PRE_PY312[filename].items()))
     if which=='reason':reason+=' (different)'
     if which=='node':node+='[other]'
-    if which=='file':filename='test_training_scalar_buffer_native.py'
+    if which=='file':filename='test_samba_step_native.py'
     tests=summary(filename,node,reason)
     if which=='failure':
         tests['cases'][0]['outcome']='failed';tests['failures']=[dict(name=node)];tests['skipped']=[]
@@ -50,9 +50,9 @@ def test_close_but_unproven_limitations_are_refused(which):
 
 
 def test_added_applicability_does_not_hide_missing_whole_file():
-    filename='test_robust_scaler_native_lifecycle.py';node,reason=next(iter(policy.PRE_PY312[filename].items()))
+    filename='test_samba_native_admission.py';node,reason=next(iter(policy.PRE_PY312[filename].items()))
     tests=summary(filename,node,reason)
-    result=q.test_scope_summary(tests,[filename,'test_training_scalar_buffer_native.py'],'cpu',interpreter=PY311)
+    result=q.test_scope_summary(tests,[filename,'test_samba_step_native.py'],'cpu',interpreter=PY311)
     assert result['not_applicable_count']==1 and not result['complete']
 
 

@@ -209,7 +209,7 @@ def test_optimizer_implementation_choices_do_not_waive_algorithm_changes(lane, d
                                      "torch-eager-fp32": lib})["verdict"] == "REFUSED"
 
 
-@pytest.mark.parametrize("lane", ["algos/adamw", "lm-train-step"])
+@pytest.mark.parametrize("lane", ["algos/adamw", "lm-train-step", "samba-train-step"])
 def test_math_flags_missing_from_ours_read_back_still_refuse(lane):
     """Implementation-only torch flags are exceptions; the math flags must come from ours' read-back."""
     own = dict(__library__="mojolearn", lr=.001, betas=(.9, .999), eps=1e-8, weight_decay=.01)

@@ -189,7 +189,7 @@ _PER_TOKEN = ("the stored row timed one step() call per token from Python (a loo
 CHANGED_ROWS = {
     "neural/%s-decode/%s/shape=full" % (m, ds): ("neural/%s-decode-n/%s/shape=full" % (m, ds), _PER_TOKEN)
     for m, ds in (("transformer", "gaussian"), ("mamba1", "gaussian"), ("mamba2", "gaussian"),
-                  ("mamba3", "gaussian"))}
+                  ("mamba3", "gaussian"), ("samba", "bytes"))}
 
 
 def live_race_id(rid):

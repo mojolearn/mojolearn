@@ -62,7 +62,7 @@ def test_boundary_blockers_survive_native_engine_coverage():
     for name in ("mojolearn.Sequential", "mojolearn.ops.Session"):
         assert rows[name]["status"] == "ready"
         assert "CPython" in rows[name]["boundary_blocker"]
-    for name in ("mojolearn.models.CausalLM", "mojolearn.models.ParallelCausalLM"):
+    for name in ("mojolearn.models.CausalLM", "mojolearn.models.ParallelCausalLM", "mojolearn.SambaStack"):
         assert rows[name]["status"] == "blocked"
         assert "CPython" in rows[name]["reason"]
 

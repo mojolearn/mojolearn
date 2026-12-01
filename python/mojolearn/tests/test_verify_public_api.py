@@ -247,10 +247,10 @@ def test_reference_admission_requires_complete_matching_current_release(monkeypa
 
 
 def test_host_only_reference_uses_cpu_evidence(monkeypatch):
-    endpoint='mojolearn.KaplanMeierFitter.fit'
+    endpoint='mojolearn.SambaInference.logits'
     shared='example.call'
-    monkeypatch.setattr(api,'TARGETS',[{'endpoint':endpoint, 'public':'mojolearn.KaplanMeierFitter'},{'endpoint':shared}])
-    monkeypatch.setattr(api,'registry',lambda:{endpoint:('neural',None,'mojolearn.KaplanMeierFitter','fit'),
+    monkeypatch.setattr(api,'TARGETS',[{'endpoint':endpoint, 'public':'mojolearn.SambaInference'},{'endpoint':shared}])
+    monkeypatch.setattr(api,'registry',lambda:{endpoint:('neural',None,'mojolearn.SambaInference','logits'),
                                               shared:('neural',None,'example','call')})
     monkeypatch.setattr(api,'sources',lambda:{'neural':'current'})
     cuda=dict(vendor='cuda',side='gpu',numeric_mode='identical',version='release',expected=[endpoint,shared],
@@ -313,9 +313,9 @@ def test_reference_admits_a_cpu_column_that_reproduces_the_nvidia_bytes(monkeypa
 
 
 def test_installation_side_refusal_requires_a_gpu_installation(monkeypatch):
-    endpoint='mojolearn.models.ParallelCausalLM.generate'
-    monkeypatch.setattr(api,'TARGETS',[{'endpoint':endpoint, 'public':'mojolearn.models.ParallelCausalLM'}])
-    monkeypatch.setattr(api,'registry',lambda:{endpoint:('neural',None,'mojolearn.models.ParallelCausalLM','generate')})
+    endpoint='mojolearn.SambaStack.load_weights'
+    monkeypatch.setattr(api,'TARGETS',[{'endpoint':endpoint, 'public':'mojolearn.SambaStack'}])
+    monkeypatch.setattr(api,'registry',lambda:{endpoint:('neural',None,'mojolearn.SambaStack','load_weights')})
     monkeypatch.setattr(api,'sources',lambda:{'neural':'current'})
     gpu=dict(vendor='cuda',side='gpu',cpu_only=False,numeric_mode='identical',version='release',expected=[endpoint],
              bindings=[{'sha256':'gpu'}],sources={'neural':'current'},pending=[],endpoints={endpoint:row()})
@@ -476,6 +476,7 @@ def test_device_only_endpoints_are_not_applicable_only_where_the_build_declares_
 
 @pytest.mark.parametrize('cpu_only',[True,False])
 @pytest.mark.parametrize(('family','public','method','route'),[
+    ('neural','mojolearn.SambaStack','load_weights','samba_route_unpack.mojo'),
     ('models','mojolearn.models.ParallelCausalLM','generate','parallel_causal_native_run.mojo'),
 ])
 def test_installation_side_cpu_endpoints(monkeypatch,cpu_only,family,public,method,route):
@@ -500,16 +501,16 @@ def test_installation_side_cpu_endpoints(monkeypatch,cpu_only,family,public,meth
 
 
 @pytest.mark.parametrize('side',['cpu','gpu'])
-def test_cpu_only_class_runs_only_in_cpu_capture(monkeypatch,side):
+def test_samba_inference_runs_only_in_cpu_capture(monkeypatch,side):
     import mojolearn
-    public='mojolearn.KaplanMeierFitter'
-    endpoint=public+'.fit'
+    public='mojolearn.SambaInference'
+    endpoint=public+'.logits'
     calls=[]
     def check(recorder,name,methods):
         calls.extend(methods)
         recorder.check(endpoint,lambda:1.)
     module=SimpleNamespace(neural_checks=check)
-    monkeypatch.setattr(api,'registry',lambda:{endpoint:('neural',module,public,'fit')})
+    monkeypatch.setattr(api,'registry',lambda:{endpoint:('neural',module,public,'logits')})
     monkeypatch.setattr(mojolearn,'runtime_report',lambda:{'cpu_only':False,'vendor':'cuda','default_mode':'identical'})
     report=api.capture(endpoints=[endpoint],artifacts=[],side=side)
     result=report['endpoints'][endpoint]

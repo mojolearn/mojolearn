@@ -11,11 +11,14 @@ Each class documents the settings it supports, and refuses any other setting by 
 | Group | Names |
 |---|---|
 | Decoder blocks | `TransformerBlock`, `Mamba1Block`, `Mamba2Block`, `Mamba3Block`, `MoEBlock` |
+| Stacks | `SambaConfig`, `SambaStack` (Mamba-3 and attention layers in any order) |
+| Forward-only (CPU) | `SambaInference` |
 | Decode state | `TransformerState`, `Mamba1State`, `Mamba2State`, `Mamba3State` |
 | Layers | `Embedding`, `LayerNorm` |
 | Convolution, pooling and graph layers | `Conv1d`, `Conv2d`, `Conv3d`, `ConvTranspose2d`, `ConvTranspose3d`, `Upsample`, `MaxPool1d`, `MaxPool2d`, `AvgPool1d`, `AvgPool2d`, `AdaptiveAvgPool2d`, `AdaptiveMaxPool2d`, `BatchNorm1d`, `BatchNorm2d`, `Dropout2d`, `BasicBlock`, `GCNConv`, `SAGEConv`, `AFNO2D` |
 | Models | `Sequential`, `UNet`, `CNNClassifier`, `SCVI` |
 | Estimators | `MLPClassifier`, `MLPRegressor`, `RNNClassifier`, `RNNRegressor`, `LSTMClassifier`, `LSTMRegressor`, `GRUClassifier`, `GRURegressor` |
+| Trainers | `SambaStack.train_step` |
 | Optimizers | `SGD`, `Adam`, `AdamW`, `Adagrad`, `Adamax`, `NAdam`, `RMSprop`, `Lion`, `Adafactor`, `LAMB` |
 | Schedules | `StepLR`, `ExponentialLR`, `OneCycleLR` |
 | Functions | `cross_entropy`, `clip_grad_norm_`, `layer_norm_forward`, `layer_norm_backward` |
@@ -119,6 +122,9 @@ cpu_block = mojolearn.TransformerBlock(weights, n_heads=n_heads, n_kv_heads=n_kv
 y_cpu = cpu_block.forward(x)
 ```
 
+`SambaInference.from_checkpoint(path)` loads a file
+written by `SambaStack.save_checkpoint`.
+
 ## Low-bit weight storage
 
 `mojolearn.lowbit.pack(weights, fmt)` converts every 2-D float32 tensor in a weight dict to `"bfloat16"`
@@ -136,20 +142,26 @@ The result is the same bits as the FP32 block run on the widened weights. It is 
 original FP32 model, because a bf16 or int8 weight is a rounded weight. This saves memory and disk; it is
 not a lower-precision matrix unit.
 
-## A language model from blocks
+## A Samba stack
 
-`Sequential` composes a language model from block layers: a token embedding, Mamba-3 and transformer
-blocks in any order, a final RMSNorm and an output head tied to the embedding:
+`SambaStack` holds a token embedding, a sequence of `"mamba3"` and `"attention"` layers, a final norm and
+the output head, with its own AdamW optimizer:
 
 ```python
-ids = rng.integers(0, 256, size=(16, 33)).astype(np.int32)
-x = ids[:, :32].astype(np.float32)
-targets = ids[:, 1:]
-model = (mojolearn.Sequential(input_shape=(32,))
-         .embedding(256, 64).mamba3_block().transformer_block(4, 128).rms_norm().lm_head(tie=0)
-         .compile(loss="token_cross_entropy", optimizer="adamw", lr=1e-3))
-model.fit(x, targets, epochs=1, batch_size=16)
+from mojolearn.training import Generator
+
+cfg = mojolearn.SambaConfig(vocab=256, d_model=64, layers=("mamba3", "attention"),
+                            n_heads=4, head_dim=16)
+stack = mojolearn.SambaStack(cfg, generator=Generator(7), lr=1e-3, max_norm=1.0)
+inputs = rng.integers(0, 256, size=(2, 32)).astype(np.int32)
+targets = rng.integers(0, 256, size=(2, 32)).astype(np.int32)
+out = stack.train_step(inputs, targets)
+stack.save_checkpoint("run.json")
 ```
+
+Supply exactly one of `weights` (a dict keyed by `cfg.registry()` names) or `generator` (a seeded
+`mojolearn.training.Generator`). `d_model` must
+be a multiple of 32 for a Mamba-3 layer and equal `n_heads * head_dim` for an attention layer.
 
 ## Training primitives
 

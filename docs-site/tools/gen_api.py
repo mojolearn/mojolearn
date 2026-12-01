@@ -60,7 +60,7 @@ FAMILIES = [
      # `mojolearn._cnn`: the CNN classes' own modules (`_cnn_layers`, `_cnn_classifier`, `_cnn_graph`; lane py-algo-b3)
      ("mojolearn._x_sequence_rnn", "mojolearn._x_sequence_mlp", "mojolearn._x_sequence_norm", "mojolearn._expansion_cnn",
       "mojolearn._cnn",
-      "mojolearn.neural_inference", "mojolearn._mamba_impl", "mojolearn._transformer_impl",
+      "mojolearn.neural_inference", "mojolearn._mamba_impl", "mojolearn._transformer_impl", "mojolearn._samba_impl",
       "mojolearn.embedding", "mojolearn._x_sequence_moe", "mojolearn._training_impl", "mojolearn._x_sequence_optim",
       "mojolearn._x_sequence_sched", "mojolearn.training", "mojolearn.neural_network", "mojolearn.mamba",
       "mojolearn.transformer",

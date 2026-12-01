@@ -10,6 +10,7 @@ import numpy as np
 from mojolearn import _buffer as buffers, _bufcheck as checks
 from mojolearn import _training_impl as training
 from mojolearn._transformer_impl import TransformerState
+from mojolearn._samba_impl import SambaConfig, SambaStack
 
 
 def test_ring_order_and_linear_alias():
@@ -46,6 +47,21 @@ def test_accumulation_packs_strides_and_plain_buffers():
     assert checks.le_bytes(result, 'f') == checks.le_bytes(again, 'f')
 
 
+def test_samba_parameter_alias_checkpoint(tmp_path):
+    config = SambaConfig(11, 32, ['attention'], n_heads=2, n_kv_heads=1,
+                         head_dim=16, intermediate=48)
+    model = SambaStack(config, weights={n: buffers.full(s, .25, '<f4') for n, s in config.registry()})
+    first = model.names[0]
+    checks.flat_view(dict(model.named_parameters())[first], 'f')[0] = 7
+    assert checks.flat_view(model.flat, 'f')[0] == 7
+    path = tmp_path / 'state.json'
+    model.save_checkpoint(path)
+    restored = SambaStack.from_checkpoint(path)
+    assert checks.le_bytes(restored.flat, 'f') == checks.le_bytes(model.flat, 'f')
+    checks.flat_view(dict(restored.named_parameters())[first], 'f')[0] = 9
+    assert checks.flat_view(restored.flat, 'f')[0] == 9
+
+
 def test_runtime_imports_and_fixture_without_numpy():
     code = '''
 import sys
@@ -57,8 +73,12 @@ class BlockNumpy:
         if fullname == 'numpy' or fullname.startswith('numpy.'):
             raise ModuleNotFoundError('runtime NumPy import: ' + fullname, name=fullname)
 sys.meta_path.insert(0, BlockNumpy())
-from mojolearn import _byte_lm_impl, _mamba_impl, _training_impl, _transformer_impl, _verify
+from mojolearn import _byte_lm_impl, _mamba_impl, _samba_impl, _training_impl, _transformer_impl, _verify
 from mojolearn import _buffer, _bufcheck
+from mojolearn._samba_impl import SambaConfig, SambaStack
+config = SambaConfig(11, 32, ['attention'], n_heads=2, n_kv_heads=1, head_dim=16, intermediate=48)
+model = SambaStack(config, weights={n: _buffer.zeros(s, '<f4') for n, s in config.registry()})
+assert model.n_total > 0
 x, c = _verify.build_fixture()
 def fnv(data):
     h = 14695981039346656037

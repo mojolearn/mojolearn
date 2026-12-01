@@ -447,6 +447,7 @@ core/pair_split_device.mojo	move	gbdt/pair_split_device.mojo	trees	trees	only fa
 core/pandas_input_plan.mojo	stay	-	kernel,shared,neural,decomp,tokenizer,linear,trees,prep	neural,tokenizer	shared, proved by kernel:_mojolearn_runtime_family_host; shared:_mojolearn_runtime_classical_host; neural:_mojolearn_runtime_xseq_host
 core/parallel_entry_table.mojo	stay	-	kernel,shared,cluster,trees,prep,tokenizer	cluster,shared,tokenizer	shared, proved by kernel:_mojolearn_runtime_family_host; shared:_mojolearn_runtime_classical_host; cluster:_mojolearn_ivf_host
 core/parallel_forecast_impl.mojo	stay	-	shared	-	core: only the shared bindings reach it
+core/parallel_neural_native_impl.mojo	stay	-	shared	-	core: only the shared bindings reach it
 core/parallel_worker_frame.mojo	stay	-	shared,neural,tokenizer	shared,tokenizer	shared, proved by shared:_mojolearn_runtime_parallel_host; neural:_mojolearn_runtime_neural_host; tokenizer:_mojolearn_tokenizer_host
 core/parallel_worker_request.mojo	stay	-	shared,neural,tokenizer	shared,tokenizer	shared, proved by shared:_mojolearn_runtime_parallel_host; neural:_mojolearn_runtime_neural_host; tokenizer:_mojolearn_tokenizer_host
 core/pca_exact_impl.mojo	move	x_decomp/pca_exact_impl.mojo	decomp	-	only family decomp reaches it (1 bindings); direct importers: 1
@@ -486,10 +487,16 @@ core/row_cells.mojo	stay	-	kernel,neural,shared,cluster,prep,trees,decomp,tokeni
 core/row_norms.mojo	stay	-	kernel,prep,linear,cluster,shared	kernel,prep,linear,cluster,shared	shared, proved by kernel:_mojolearn_kernel_methods; prep:_mojolearn_metrics; linear:_mojolearn_solver
 core/rows_bytes_device.mojo	stay	-	shared	shared	core: only the shared bindings reach it
 core/rows_log_word.mojo	stay	-	cluster,shared,kernel,linear,prep,decomp	cluster,shared,kernel,linear,prep,decomp	shared, proved by cluster:_mojolearn_ivf_host; shared:_mojolearn_core_host; kernel:_mojolearn_kernel_methods_host
+core/samba_construct_native_impl.mojo	move	training/samba_construct_native_impl.mojo	neural	-	only family neural reaches it (1 bindings); direct importers: 1
+core/samba_count_impl.mojo	stay	-	neural,tokenizer	tokenizer	shared, proved by neural:_mojolearn_runtime_neural_host; tokenizer:_mojolearn_tokenizer_host | SPLIT CANDIDATE: only tokenizer reaches it once the _mojolearn_runtime_*_host door chains are cut
 core/samba_entry_table.mojo	stay	-	neural,shared,tokenizer	neural,tokenizer	shared, proved by neural:_mojolearn_neural_host; shared:_mojolearn_runtime_parallel_host; tokenizer:_mojolearn_tokenizer_host
 core/samba_entry_table_neural_host.mojo	move	training/samba_entry_table_neural_host.mojo	neural	neural	only family neural reaches it (1 bindings); direct importers: 2
+core/samba_entry_table_programs.mojo	stay	-	neural,tokenizer	tokenizer,neural	shared, proved by neural:_mojolearn_runtime_neural_host; tokenizer:_mojolearn_tokenizer_host
 core/samba_entry_table_training.mojo	move	training/samba_entry_table_training.mojo	neural	neural	only family neural reaches it (1 bindings); direct importers: 1
 core/samba_entry_table_training_host.mojo	move	training/samba_entry_table_training_host.mojo	neural	neural	only family neural reaches it (1 bindings); direct importers: 2
+core/samba_ids_impl.mojo	stay	-	neural,tokenizer	tokenizer	shared, proved by neural:_mojolearn_runtime_neural_host; tokenizer:_mojolearn_tokenizer_host | SPLIT CANDIDATE: only tokenizer reaches it once the _mojolearn_runtime_*_host door chains are cut
+core/samba_optimizer_plan.mojo	stay	-	neural,tokenizer	tokenizer	shared, proved by neural:_mojolearn_runtime_neural_host; tokenizer:_mojolearn_tokenizer_host | SPLIT CANDIDATE: only tokenizer reaches it once the _mojolearn_runtime_*_host door chains are cut
+core/samba_program_handle.mojo	stay	-	neural,tokenizer	tokenizer	shared, proved by neural:_mojolearn_runtime_neural_host; tokenizer:_mojolearn_tokenizer_host | SPLIT CANDIDATE: only tokenizer reaches it once the _mojolearn_runtime_*_host door chains are cut
 core/scale_gamma_exact.mojo	stay	-	kernel,shared,trees,prep	kernel	shared, proved by kernel:_mojolearn_runtime_family_host; shared:_mojolearn_runtime_parallel_host; trees:_mojolearn_runtime_trees_host | SPLIT CANDIDATE: only kernel reaches it once the _mojolearn_runtime_*_host door chains are cut
 core/scaler_core.mojo	stay	-	kernel,shared,neural,decomp,prep,linear,trees,tokenizer	prep,tokenizer	shared, proved by kernel:_mojolearn_runtime_family_host; shared:_mojolearn_runtime_classical_host; neural:_mojolearn_runtime_xseq_host
 core/scaler_fit_impl.mojo	stay	-	kernel,shared,neural,decomp,prep,linear,trees,tokenizer	kernel,prep,tokenizer	shared, proved by kernel:_mojolearn_runtime_family_host; shared:_mojolearn_runtime_classical_host; neural:_mojolearn_runtime_xseq_host

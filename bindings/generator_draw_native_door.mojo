@@ -22,21 +22,20 @@ device array with a Generator constructed with device="cpu", or of another
 binding than the Generator's numeric mode, is refused here in words.
 """
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
-from bindings.p3_guard_records_unpack import guard_row_admitted, guard_row_admit
+from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import PyObjectPtr, GILReleased
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_get, py_setitem, py_type, py_item, py_fields
 from bindings.optimizer_keys_unpack import optimizer_keys
-from bindings.optimizer_admission_door import opt_value, opt_scalar
+from bindings.optimizer_admission_door import opt_value
 from bindings.optimizer_device_native_door import device_entries, device_allocate, shape_count
 from bindings.optimizer_descriptor_boundary_door import optimizer_provider_entries
 from bindings.training_layers_device_unpack import _dev_fields
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
 from training.optimizer_native_api import OPT_NATIVE_NEURAL_RNG_DEV
 from bindings.generator_state_native_unpack import generator_fields
-from bindings.generator_state_native_pack import generator_next, generator_construct, generator_snapshot, generator_restore
+from bindings.generator_state_native_pack import generator_next
 from bindings.causal_checkpoint_door import checkpoint_array
 from bindings.causal_lm_construct_door import _model_f32
 from bindings.generation_buffers_door import generation_initialize_binding, generation_array, GENERATION_BOUNDARY
@@ -350,7 +349,7 @@ def _dropout_new_key(fields: PythonObject, stream: PythonObject, probability: Fl
 def _generator_device_array(value: PythonObject, context: PythonObject) raises -> Bool:
     """True when `value` is exactly a TrainDeviceArray: one identity compare
     against the class held in the boundary slot (read once per process from
-    the optimizer bridge's context, `schedule_context` of the Generator context, python/mojolearn/_native_generator_bridge.py)."""
+    the optimizer bridge's context, `schedule_context` of the Samba context)."""
     var g = GENERATOR_DRAW_BOUNDARY.get_or_create_ptr()
     if g[].device_class is None:
         var optimizer_context = context["schedule_context"]
@@ -526,106 +525,23 @@ def generator_draw(operation: String, values: PythonObject, context: PythonObjec
     raise Error("Generator: unknown native draw operation " + operation)
 
 
-def _generator_raise(error: Error) -> PyObjectPtr:
-    """The Python exception of a refused Generator operation, by the class word
-    the error starts with (cold: the failure path only)."""
-    var message = String(error)
-    if message.startswith("RuntimeError:"):
-        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-    if message.startswith("TypeError:"):
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-    if message.startswith("ImportError:"):
-        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-    if message.startswith("OSError:"):
-        return raise_python_exception(error_without_class(error, "OSError"), ExceptionType("PyExc_OSError"))
-    if message.startswith("ZeroDivisionError:"):
-        return raise_python_exception(error_without_class(error, "ZeroDivisionError"), ExceptionType("PyExc_ZeroDivisionError"))
-    if message.startswith("Exception:"):
-        return raise_python_exception(error_without_class(error, "Exception"), ExceptionType("PyExc_Exception"))
-    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
-
-
 def generator_draw_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         var args = PythonObject(from_borrowed=args_ptr)
         var result = generator_draw(String(args[0]), args[1], args[2])
         return result.steal_data()
     except error:
-        return _generator_raise(error)
-
-
-# ---- The Generator's own state operations (lane p090n-sambarm, 2026-12-01) ----
-# `Generator.__init__`, `state_dict`, `load_state_dict` and `next_stream` ran
-# through the Samba model dispatcher (bindings/samba_public_native_pack.mojo,
-# operations generator_init / _snapshot / _restore / _next) with the Samba
-# admission walk. They are the Generator's own door now, beside the draws: the
-# same native bodies (bindings/generator_state_native_pack.mojo), the same
-# fields and the same bits, one binding call per method. A draw pays nothing
-# for it: the state operations are a second C entry, not a branch of the draw.
-# The admission keeps what the Samba walk refused for these operations: a
-# replaced class descriptor or attribute hook, a subclass, and scalar or
-# mapping arguments with Python conversion hooks (the optimizer admission
-# rules, bindings/optimizer_admission_door.mojo, over the optimizer context).
-
-# Class-watcher slot of the passed Generator layout guard (one row).
-comptime _GENERATOR_GUARD_SLOT = "p3_generator_layout_guard_v1_"
-
-
-def _generator_admit_owner(owner: PythonObject, context: PythonObject) raises:
-    """UNPACK: the Generator class layout row (re-checked only after the class
-    or an ancestor changed, bindings/p3_guard_records_unpack.mojo), then the
-    exact native class of `owner`, before any field of it is read."""
-    var row = context["generator_guard"]
-    var cls = row[0]
-    var mods = NativeModules()
-    if not guard_row_admitted(mods, _GENERATOR_GUARD_SLOT, 0, cls, row):
-        if py_call(context["type_mro"], cls) is not row[1]:
-            raise Error("TypeError: Generator native owner inheritance has changed")
-        var namespace = row[2]
-        var pairs = row[3]
-        for j in range(len(pairs)):  # driver-loop: over the descriptors the native door reads or writes
-            if py_get(namespace, pairs[j][0]) is not pairs[j][1]:
-                raise Error("TypeError: Generator native owner layout has a replaced Python descriptor or attribute hook")
-        guard_row_admit(mods, _GENERATOR_GUARD_SLOT, 0, cls, row)
-    if py_type(owner) is not cls:
-        raise Error("TypeError: Generator requires native input types; Python-defined protocols and subclasses are not supported")
-
-
-def generator_state(operation: String, values: PythonObject, context: PythonObject) raises -> PythonObject:
-    var bi = _builtins()
-    if py_type(values) is not bi.tuple or len(values) < 1:
-        raise Error("TypeError: Generator operations require their native argument tuple")
-    var owner = values[0]
-    _generator_admit_owner(owner, context)
-    var scalars = context["schedule_context"]
-    if operation == "init":
-        # (self, seed, numeric_mode, device): `device` rides fourth (lane vdf-sched)
-        if len(values) != 4:
-            raise Error("TypeError: Generator operations require their native argument tuple")
-        var seed = values[1]
-        var mode = values[2]
-        var device = values[3]
-        opt_scalar(seed, scalars)
-        opt_scalar(mode, scalars)
-        opt_scalar(device, scalars)
-        return generator_construct(owner, seed, mode, device, context)
-    if operation == "snapshot":
-        return generator_snapshot(owner)
-    if operation == "restore":
-        if len(values) != 2:
-            raise Error("TypeError: Generator operations require their native argument tuple")
-        var state = values[1]
-        opt_value(state, scalars)
-        return generator_restore(owner, state)
-    if operation == "next":
-        return generator_next(owner)
-    raise Error("Generator: unknown native state operation " + operation)
-
-
-def generator_state_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
-    try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        var result = generator_state(String(args[0]), args[1], args[2])
-        return result.steal_data()
-    except error:
-        return _generator_raise(error)
+        var message = String(error)
+        if message.startswith("RuntimeError:"):
+            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
+        if message.startswith("TypeError:"):
+            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+        if message.startswith("ImportError:"):
+            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
+        if message.startswith("OSError:"):
+            return raise_python_exception(error_without_class(error, "OSError"), ExceptionType("PyExc_OSError"))
+        if message.startswith("ZeroDivisionError:"):
+            return raise_python_exception(error_without_class(error, "ZeroDivisionError"), ExceptionType("PyExc_ZeroDivisionError"))
+        if message.startswith("Exception:"):
+            return raise_python_exception(error_without_class(error, "Exception"), ExceptionType("PyExc_Exception"))
+        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)

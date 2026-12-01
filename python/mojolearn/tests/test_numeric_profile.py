@@ -471,7 +471,7 @@ def test_every_trainer_resolves_fp32_v1_under_the_default_and_refuses_fixed15_by
     with pytest.raises(ValueError, match="params is empty"):
         T.AdamW([])
     for where in ("mojolearn.SmallByteLanguageModelTrainer",
-                  "mojolearn.AdamW"):
+                  "mojolearn.AdamW", "mojolearn.SambaStack"):
         assert g.require_training(where) == "fp32_v1"
         with pytest.raises(NotImplementedError) as e:
             g.require_training(where, "fixed15_v1")
@@ -675,3 +675,31 @@ def test_the_environment_escape_hatch_in_a_fresh_process(tmp_path):
     assert default == run(None, "fixed15_v1")
     assert default[0] == "fixed15_v1" and default[1] != named[1]
     assert run("fixed15_v1", "-") == default
+
+
+def test_a_trainer_state_with_no_field_loads_under_the_new_default():
+    """SambaStack, the reader that checks the field: a state written with no
+    field (every state before 2026-09-29, and every fp32_v1 state since)
+    loads under the shipped default, after a real training step; a state
+    carrying fixed15_v1 is refused by name."""
+    ml = _package()
+    _clean_default(ml)
+    assert ml.numeric_profile() == "fixed15_v1"
+    assert ml.numeric_profile("training") == "fp32_v1"
+    try:
+        cfg = ml.SambaConfig(vocab=256, d_model=32, layers=("mamba3", "attention"), n_heads=2,
+                             intermediate=64, tie_embeddings=False)
+        m = ml.SambaStack(cfg, generator=ml.training.Generator(1), lr=1e-3, max_norm=1.0)
+        ids = ml.Array.from_list([[(i * 37 + r * 11) % 256 for i in range(17)] for r in range(2)], "<i4")
+        out = m.train_step(ids[:, :-1], ids[:, 1:])
+    except (ImportError, OSError) as e:
+        pytest.skip(f"the Samba bindings are not built here: {e}")
+    assert out["step"] == 1
+    state = m.state_dict()
+    assert "numeric_profile" not in state
+    twin = ml.SambaStack(cfg, generator=ml.training.Generator(2), lr=1e-3, max_norm=1.0)
+    twin.load_state_dict(state)
+    assert _bytes(twin.flat) == _bytes(m.flat)
+    with pytest.raises(ValueError) as e:
+        twin.load_state_dict(dict(state, numeric_profile="fixed15_v1"))
+    assert "fixed15_v1" in str(e.value) and "fp32_v1" in str(e.value)

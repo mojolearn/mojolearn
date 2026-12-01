@@ -2,12 +2,14 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CPU training for the par-* lanes whose driver shards through the native
 local pool (one worker process per device index on the CPU route): the
-column-sharded scaler and the class-sharded GaussianProcessClassifier.
+column-sharded scaler, the class-sharded GaussianProcessClassifier and the
+Samba stack's gradient shards (par-samba, the ParallelNeuralTrainer route).
 
 Runtime checks (skipped, and SAID to be skipped, when a binding is absent or
 a GPU set loaded): a sharded fit runs one worker request per shard and
 equals the plain fit byte for byte (the cooperative driver's CPU refusal
-is in test_parallel_boundary.py); the driver negative control is off by default, inert at
+is in test_parallel_boundary.py); the published two-shard Samba gradient is the sum of its
+shard gradients; the driver negative control is off by default, inert at
 one device and fires at two.
 The bit claim against the GPU columns is the CPU identity gate's.
 
@@ -92,8 +94,66 @@ def test_sharded_scaler_equals_the_plain_fit_when_built():
     assert np.asarray(t).tobytes() == np.asarray(plain.transform(X)).tobytes()
 
 
-# (test_sharded_samba_publishes_the_ordered_sum_of_its_shard_gradients_when_built left with
-# ParallelNeuralTrainer and SambaStack, 2026-12-01; the ordered sum keeps its lane, ordered-gradient-sum.)
+def test_sharded_samba_publishes_the_ordered_sum_of_its_shard_gradients_when_built():
+    """par-samba's shards are real: the gradient a two-shard step publishes
+    is the ordered sum of the two shard gradients, byte for byte (wave 3,
+    lane/cpu-verifier-par-samba).
+
+    Since 2e09ef628 ParallelNeuralTrainer is a native coordinator over the
+    compiled process pool (bindings/parallel_neural_native_door.mojo), so the old
+    spy on the Python `DevicePool._send/_receive` sees no request. The shard
+    gradients are now taken independently: the same starting model trained
+    on each shard alone (logical_shards=1 publishes that shard's gradient).
+
+    What this does NOT check, and cannot: the fold's ORDER. Both lanes use
+    two logical shards, and IEEE addition is commutative, so `g0 + g1` and
+    `g1 + g0` are the same bytes; only associativity fails, and that needs
+    three or more parts. Reversing the parts of `ordered_sum_gradients`
+    therefore moves nothing here and is not a control (measured 2026-09-16:
+    every cell stayed byte-identical under the reversal). What holds this
+    test to something real is the shard's CONTRIBUTION: dropping the second
+    shard from the fold makes this assertion fail and every cell of both
+    lanes DIVERGENT.
+    """
+    if not _cpu_only_with("_mojolearn_training_host", "_mojolearn_mamba_host",
+                          "_mojolearn_transformer_host"):
+        return
+    import numpy as np
+    from mojolearn.parallel_training import ParallelNeuralTrainer
+
+    def fresh():
+        config = mojolearn.SambaConfig(vocab=256, d_model=32, layers=("mamba3", "attention"),
+                                       n_heads=2, intermediate=64)
+        return mojolearn.SambaStack(config, generator=mojolearn.training.Generator(1), lr=1e-3)
+
+    ids = np.arange(4 * 17, dtype=np.int32).reshape(4, 17) % 256
+    shards = [(ids[2 * k: 2 * k + 2, :-1], ids[2 * k: 2 * k + 2, 1:]) for k in range(2)]
+    with ParallelNeuralTrainer(fresh(), devices=(0,), logical_shards=2) as trainer:
+        trainer.train_step(shards)
+        published = trainer.export_gradients()
+    shard_gradients = []
+    for shard in shards:
+        with ParallelNeuralTrainer(fresh(), devices=(0,), logical_shards=1) as one:
+            one.train_step([shard])
+            shard_gradients.append(one.export_gradients())
+    first, second = shard_gradients
+    # The oracle is NOT ordered_sum_gradients: checking the published
+    # gradient against the very function that produced it passes even when
+    # that function is broken (measured 2026-09-16: with the fold patched to
+    # drop every shard after the first, such an assertion still passed while
+    # every identity cell went DIVERGENT). Two shards fold with ONE pairwise
+    # elementwise add, which is plain IEEE single-precision addition, so
+    # numpy computes the same bytes without calling the code under test.
+    assert len(published) == len(first) == len(second), (len(published), len(first), len(second))
+    contributed = False
+    for i, (got, a, b) in enumerate(zip(published, first, second)):
+        got, a, b = np.asarray(got), np.asarray(a), np.asarray(b)
+        assert got.tobytes() == (a + b).tobytes(), f"gradient {i} is not shard 0 + shard 1"
+        if got.tobytes() != a.tobytes():
+            contributed = True
+    # and the second shard is really in there: a fold that ignored it would
+    # publish shard 0 unchanged.
+    assert contributed, "the published gradient is shard 0 alone; the second shard never reached the fold"
 
 
 def test_par_driver_sabotage_switch_is_off_by_default_and_inert_at_one_device():

@@ -108,7 +108,7 @@ _HARNESS_OVERRIDES = ("MOJOLEARN_IDENTITY_N", "MOJOLEARN_IDENTITY_WIDE",
 _REEXEC_ENV = "MOJOLEARN_VERIFY_ALL_REEXEC"
 
 #: a lane with no manifest family is grouped by its leading name
-_ROOT_FAMILIES = (("par-", "parallel drivers"), ("byte-lm", "byte_lm"),
+_ROOT_FAMILIES = (("par-", "parallel drivers"), ("byte-lm", "byte_lm"), ("samba", "samba"),
                   ("tokenizer", "tokenizer"), ("ivf", "ivf"), ("embedding", "embedding"))
 
 
@@ -352,7 +352,7 @@ def side_absent(harness, ml, lane, side):
     absent = harness.one_sided_na(lane, side)
     if absent is None and hasattr(harness, "gpu_install_na"):
         # A side this installation does not carry for this lane (a GPU
-        # install's CPU side of a GPU_INSTALL_CPU_NA lane in the harness; none since 2026-12-01).
+        # install's CPU side of SambaStack; GPU_INSTALL_CPU_NA in the harness).
         absent = harness.gpu_install_na(lane, ml, side)
     return absent
 

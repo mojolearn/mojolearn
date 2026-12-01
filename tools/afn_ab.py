@@ -43,7 +43,7 @@ import statistics
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TRAIN_LANES = ("lm-train-step",)
+TRAIN_LANES = ("lm-train-step", "samba-train-step")
 
 
 def _median(xs):

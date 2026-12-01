@@ -1061,6 +1061,8 @@ STEPFULL_LANES = {
     "mamba2": "c0c30ec2f1a45a88",
     "mamba2-dtlimit": "276422ada7a5be99",
     "mamba3": "e30df96eef191869",
+    "samba": "6769e357ec578a6e",
+    "samba-untied-dropout-accum": "628a553365f27edb",
 }
 
 

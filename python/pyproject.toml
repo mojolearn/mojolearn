@@ -36,6 +36,7 @@ keywords = [
     "gradient boosting",
     "decision trees",
     "mamba",
+    "samba",
     "state space models",
     "ssm",
     "attention",

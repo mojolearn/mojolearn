@@ -52,12 +52,8 @@ from ._training_impl import (
     rms_norm_forward,
     vendor_used,
 )
+from ._samba_impl import SambaConfig, SambaStack
 from ._residual_dropout_impl import residual_dropout, residual_dropout_backward
-from . import _native_generator_bridge as _generator_bridge
-
-# glue: connect the Generator doors (bindings/generator_draw_native_door.mojo)
-# at this module's import, so no public call pays the connection.
-_generator_bridge.CONTEXT
 
 # THE SIX TRAINING PRIMITIVES (workstream D, 2026-09-14). `embedding_forward`
 # and `embedding_backward` (the gather and the run-sorted ascending fold,
@@ -82,7 +78,8 @@ _generator_bridge.CONTEXT
 __all__ = ['SGD', 'Adam', 'AdamW', 'clip_grad_norm_', 'cross_entropy',
            'numeric_mode_used', 'vendor_used', 'ConstantLR',
            'WarmupLinearLR', 'WarmupCosineLR', 'Generator',
-           'accumulate_grads', 'accumulation_is_aligned',
+           'accumulate_grads', 'accumulation_is_aligned', 'SambaConfig',
+           'SambaStack',
            'embedding_forward', 'embedding_backward',
            'rms_norm_forward', 'rms_norm_backward',
            'linear_forward', 'linear_backward', 'chunked_lm_head_loss', 'mlp_inference_sessions', 'residual_dropout', 'residual_dropout_backward']

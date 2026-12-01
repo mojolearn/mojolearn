@@ -13,7 +13,7 @@ baseline, and whether the output DIGEST equals the baseline's (`same` /
 `MOVED` / `n/a` on training lanes, whose LOSSES are compared instead).
 
     python tools/neural_experiments.py                       # the default set, six lanes
-    python tools/neural_experiments.py --lane transformer-forward --lane mamba3-forward
+    python tools/neural_experiments.py --lane transformer-forward --lane samba-forward
     python tools/neural_experiments.py --set nvidia          # the NVIDIA-shaped set
     python tools/neural_experiments.py --set amd
     python tools/neural_experiments.py --gemm-arms shipped,tuned128,half,quarter,kpack
@@ -36,7 +36,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TIMING = HERE / "neural_stage_timing.py"
-LANES = ("transformer-forward", "mamba3-forward", "lm-forward", "lm-train-step")
+LANES = ("transformer-forward", "mamba3-forward", "samba-forward",
+         "samba-train-step", "lm-forward", "lm-train-step")
 
 # name -> environment delta over the baseline. Baseline = the branch's
 # defaults (retention on, stage reset on, per-layer sync on (the only form off Apple), fused SwiGLU

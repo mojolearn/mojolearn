@@ -141,7 +141,7 @@ class OwnArms(unittest.TestCase):
         tree = {"id": "trees/gbdt-depthwise/istella/rows=full", "family": "trees", "arms": ["ours", "ours-prebinned",
                 "xgboost-gpu"], "our_arms": {"ours": "identical", "ours-prebinned": "identical"},
                 "opponents": ["xgboost-gpu"]}
-        neural = {"id": "neural/lm-train-step/bytes/shape=full", "family": "neural", "arms": ["ours"],
+        neural = {"id": "neural/samba-train-step/bytes/shape=full", "family": "neural", "arms": ["ours"],
                   "our_arms": {"ours": "identical"}, "opponents": []}
         races = [tree]
         self.assertIs(bb.select_own_arms(races, {}), races)                  # unset (every board): untouched
@@ -424,8 +424,8 @@ class PlanAndEstimate(unittest.TestCase):
 
 
 class RowsFile(unittest.TestCase):
-    def test_default_file_holds_the_eight_rows(self):
-        self.assertEqual([r.name for r in AR.ROWS], ["mamba3-forward", "ols", "gbdt-depthwise",
+    def test_default_file_holds_the_nine_rows(self):
+        self.assertEqual([r.name for r in AR.ROWS], ["mamba3-forward", "samba-train-step", "ols", "gbdt-depthwise",
                                                      "gbdt-lossguide", "iforest", "hdbscan", "knn", "kde"])
         dep = AR.ROW_BY_NAME["gbdt-depthwise"]
         self.assertEqual(dep.timing, [["ours-prebinned"], ["ours", "ours-prebinned"], ["ours-prebinned", "ours"]])
@@ -505,8 +505,8 @@ class TrainLaneForcedCalls(unittest.TestCase):
 
             def forced_calls(self, ours, phase=None):
                 return self.n
-        self.assertEqual(nb.attribution_train_calls("lm-train-step", Small(20)), 20)
-        self.assertIsNone(nb.attribution_train_calls("lm-train-step", Small(None)))     # a board: one call
+        self.assertEqual(nb.attribution_train_calls("samba-train-step", Small(20)), 20)
+        self.assertIsNone(nb.attribution_train_calls("samba-train-step", Small(None)))     # a board: one call
         self.assertIsNone(nb.attribution_train_calls("ops-session-step", Small(20)))       # fixed batch: one call
         self.assertIsNone(nb.attribution_train_calls("mamba3-forward", Small(20)))         # not a training lane
 

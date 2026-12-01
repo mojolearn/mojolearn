@@ -29,6 +29,7 @@
       "test_host_kde_fit_native.py",
       "test_host_iforest_fit_native.py",
       "test_sequential_native_buffers.py",
+      "test_samba_native_admission.py",
       "test_sequential_native_admission.py",
       "test_iforest_depth_native.py"
     ],
@@ -59,6 +60,9 @@
       "test_robust_scaler_native_transport.py",
       "test_scaler_rows_snapshot_native.py",
       "test_optimizer_native_array_ownership.py",
+      "test_samba_step_native.py",
+      "test_samba_inference_native.py",
+      "test_samba_checkpoint_native.py",
       "test_sequential_native_execution.py",
       "test_sequential_native_checkpoint.py",
       "test_generator_draw_native.py",

@@ -1392,7 +1392,7 @@ NEW_LANES = frozenset({"gp-lml-theta", "cross-vendor-fold", "sequence-moe-backwa
                        "forest-shard", "neighbors-reference-shard", "ivf-distributed", "x-ols-square", "kernel-ridge-wide", "x-ridge-rank-deficient", "x-lasso-short",
                        # lane verify-coverage-owed (2026-10-21)
                        "mamba2-decode-session", "mamba3-decode-session", "training-chunked-lm-head",
-                       "training-mlp-sessions", "sequence-optimizer-state",
+                       "training-mlp-sessions", "samba-optimizer-state", "sequence-optimizer-state",
                        "x-huber-outliers", "x-sgd-clf-proba", "x-logistic-cv-proba",
                        "x-decomp-rsvd-rank-deficient",
                        # lane verify-gaps-20261022
@@ -1407,7 +1407,9 @@ NEW_LANES = frozenset({"gp-lml-theta", "cross-vendor-fold", "sequence-moe-backwa
                        "public-validation-learning-curves", "scaler-fit-transform", "multioutput-ridge",
                        "x-ridge-cv-kfold", "svc-gamma-scale",
                        # lane coverage-gap-lanes-20261025
-                       "public-set-params"})
+                       "public-set-params",
+                       # lane fix-d1-decode-sessions (2026-11-08)
+                       "samba-decode-session"})
 
 #: What each new lane is for: the endpoints only it reaches.
 NEW_LANE_PURPOSE = {
@@ -1431,9 +1433,15 @@ NEW_LANE_PURPOSE = {
     "mamba3-decode-session": "Mamba3Block's resident decode session: step, decode, sync_state and load_state "
                              "(`mamba3_session_open`, `mamba3_session_step`, `mamba3_session_decode`, "
                              "`mamba3_session_export_state`, `mamba3_session_load_state`)",
+    "samba-decode-session": "SambaStack.decode_session: step, decode, sync_state and load_state "
+                            "(the Samba program table's OPEN, DECODE_STEP, DECODE_TOKENS, "
+                            "DECODE_EXPORT and DECODE_LOAD, training/samba_program_entry.mojo)",
     "training-chunked-lm-head": "training.chunked_lm_head_loss with and without gradients: "
                                 "`chunked_lm_head_v2_loss`, `chunked_lm_head_v2_train`",
     "training-mlp-sessions": "training.mlp_inference_sessions: `small_mlp_program` (op SESSIONS)",
+    "samba-optimizer-state": "SambaStack state_dict / load_state_dict on an open resident optimizer slot "
+                             "(`optimizer_resident_download`, `optimizer_resident_upload`) and "
+                             "optimizer.maximize (`optimizer_resident_step_io`)",
     "sequence-optimizer-state": "NAdam and RMSprop state_dict / load_state_dict: `seq_optimizer_export`, "
                                 "`seq_optimizer_import`",
     "x-huber-outliers": "HuberRegressor.outliers_ (`py2mojo_rows` ROWS_HUBER_OUT)",
@@ -1549,10 +1557,11 @@ _BYTE_SESSION = ("covered", ["byte-lm", "byte-lm-resident"],
 _MAMBA_SESSION = ("bindings/mamba_public_native_door.mojo composes `<kind> + \"_session_<op>\"` and calls the "
                   "binding entry from Mojo (Mamba2Block.decode_session / Mamba3Block.decode_session -> "
                   "mamba_native_call 'session_open', 'session_step', 'session_sync', 'session_load')")
-_SAMBA_GONE = ("no product caller since SambaStack was removed (Andrew, 2026-12-01; docs/TOMBSTONES.md SAMBA): the native Samba owner was the entry's one caller "
-               "(it was handed the entry at import and called it by name); removal of the registration is owed")
+_SAMBA_OWNER = ("the native Samba owner (bindings/samba_*_native.mojo) is handed the entry at import "
+                "(_native_samba_bridge.connect) and calls it by name")
 _HOST_SLOT = ("no live caller on a CPU install: the optimizer door moves its slots through its own "
-              "kernels; the separate close wrapper is live and annotated below")
+              "kernels; the separate close wrapper is live and annotated below. SambaStack opens no slot on "
+              "the host binding, which exports no optimizer_resident_step (_samba_open_optimizer)")
 
 #: entry -> (status, lanes, why), read by hand where the static reach cannot
 #: see the call (a worker process, a native owner handed the entry, a class
@@ -1593,13 +1602,30 @@ ANNOTATIONS = {
     **{e: ("covered", ["mamba3-decode-session"], _MAMBA_SESSION)
        for e in ("mamba3_session_export_state", "mamba3_session_load_state", "mamba3_session_open",
                  "mamba3_session_step")},
-    # The Samba rows (samba_head_loss, neural_rng, lr_schedule_exact, optimizer_maximize_dev,
-    # optimizer_resident_step_io) lost their one caller with SambaStack (2026-12-01). The
-    # neural random stream's draws go through primitive operation 6 (lane nn-tr-generator);
-    # the `neural_rng` entry stays the test oracle of python/mojolearn/tests/test_generator_draw_native.py.
-    **{e: ("n/a", [], _SAMBA_GONE)
-       for e in ("samba_head_loss", "neural_rng", "lr_schedule_exact", "optimizer_maximize_dev",
-                 "optimizer_resident_step_io")},
+    # The samba_decode_* entries are no longer Python registrations: the
+    # program and decode session moved behind native handles in the Samba
+    # program table (training/samba_program_entry.mojo, lane
+    # samba-sessions-native, 2026-11-12); the samba-decode-session lane still
+    # covers them through SambaStack.decode_session.
+    "samba_head_loss": ("covered", ["samba-untied-dropout-accum"],
+                        _SAMBA_OWNER + ": samba_gradients runs the fused head (`fused`) whenever the "
+                        "resident Samba step does not take the step (dropout or accumulation) and the "
+                        "chunked head is off; the fused tail that would replace it is Apple FAST only "
+                        "(AFN_SAMBA_FUSE). The row is the GPU binding's"),
+    "neural_rng": ("covered", ["samba", "samba-untied-dropout-accum"],
+                   _SAMBA_OWNER + ": samba_construct draws every random weight from the stack's Generator "
+                   "through it and _samba_dropout draws the masks (samba-untied-dropout-accum)"),
+    "lr_schedule_exact": ("covered", ["samba-untied-dropout-accum"],
+                          _SAMBA_OWNER + " (`exact_schedule`): samba_schedule_rate evaluates the stack's "
+                          "WarmupCosineLR at every step through it"),
+    "optimizer_maximize_dev": ("n/a", [], "a capability probe returning a build constant; its one caller "
+                                          "(samba_train_step) tests its presence only, and the maximized "
+                                          "step it selects is optimizer_resident_step_io"),
+    "optimizer_resident_step_io": ("covered", ["samba-optimizer-state"],
+                                   _SAMBA_OWNER + ": samba_train_step steps a resident slot through it "
+                                   "when the optimizer maximizes (or holds device parameters); the lane "
+                                   "sets optimizer.maximize on a stack with dropout, so the resident Samba "
+                                   "step does not take it"),
     "ols_predict": ("covered", ["ols", "ridge", "ols-no-intercept", "ridge-no-intercept"],
                     "the native classical owner's classical_linear_predict calls it for every "
                     "LinearRegression and Ridge predict (_native_classical_bridge connect)"),
@@ -1630,7 +1656,10 @@ ANNOTATIONS_BY_SRC = {
        for e in ("optimizer_resident_open", "optimizer_resident_download",
                  "optimizer_resident_upload")},
     **{(e, "bindings/_mojolearn_training.mojo"): (
-        "n/a", [], _SAMBA_GONE + "; the optimizer door's own slots move through its kernels")
+        "covered", ["samba-optimizer-state", "samba"],
+        _SAMBA_OWNER + ": _samba_open_optimizer opens the slot (optimizer_resident_open), the snapshot "
+        "downloads it (state_dict), the publish uploads into it (load_state_dict) and finalization closes "
+        "it; the optimizer door's own slots move through its kernels instead")
        for e in ("optimizer_resident_open", "optimizer_resident_close", "optimizer_resident_download",
                  "optimizer_resident_upload")},
 }
@@ -1809,7 +1838,18 @@ ANNOTATIONS_BY_SRC.update(
                                                                          'owner. Its device-specific '
                                                                          'identity lane is still owed; '
                                                                          'no reference is claimed.'),
-     ('optimizer_resident_step', 'bindings/_mojolearn_training.mojo'): ('n/a', [], _SAMBA_GONE),
+     ('optimizer_resident_step', 'bindings/_mojolearn_training.mojo'): ('covered',
+                                                                        ['samba-untied-dropout-accum'],
+                                                                        'SambaStack.train_step -> '
+                                                                        'samba_train_step; A4 skips '
+                                                                        'dedicated Samba resident '
+                                                                        'shortcut, dropout.1 also '
+                                                                        'refuses shortcut; '
+                                                                        'maximize=False and host '
+                                                                        'parameter branch calls verified '
+                                                                        'optimizer_resident_step; source '
+                                                                        'reach only, qualification '
+                                                                        'remains recorded separately'),
      ('optimizer_resident_close', 'bindings/_mojolearn_training_host.mojo'): ('covered',
                                                                               ['optim-sgd'],
                                                                               'public_step_host opens '
@@ -1947,15 +1987,14 @@ ANNOTATIONS_BY_SRC.update({
         "call it"),
     ("native_process_call", _TOK): (
         "covered", ["par-mlp", "par-samba", "par-samba-clip"],
-        "the parallel drivers import _native_process (mojolearn._parallel_neural did until ParallelNeuralTrainer "
-        "left with SambaStack, 2026-12-01), whose import-time `initialize` call sets the "
+        "mojolearn._parallel_neural imports _native_process, whose import-time `initialize` call sets the "
         "interpreter and environment the native process pool (bindings/native_process_pool_door.mojo) spawns "
         "the parallel trainers' workers with; par-* lanes run on two-device boxes"),
     ("parallel_mlp_call", _TOK): (
-        "covered", ["ordered-gradient-sum"],
-        "mojolearn.parallel_training's import-time `initialize` call hands the ordered gradient sum "
-        "(bindings/parallel_mlp_native_door.mojo) the training binding of the process mode and the optimizer "
-        "admission context; parallel_training.ordered_sum_gradients calls its `ordered_sum` operation"),
+        "covered", ["par-mlp"],
+        "mojolearn._parallel_neural's import-time `initialize` call hands the ordered gradient sum "
+        "(bindings/parallel_mlp_native_door.mojo) the training binding of the process mode; par-* lanes run on "
+        "two-device boxes"),
     ("pca_native_call", _TOK): (
         "covered", ["pca", "pca-whiten", "pca-inverse", "pca-whiten-inverse", "pca-full-whiten",
                     "x-decomp-pca-randomized", "classical-float16-sequences"],

@@ -16,6 +16,7 @@ def test_registry_covers_public_training_and_all_tape_integrations():
     assert {
         "autograd/checks/import_gpu.mojo",
         "mamba/checks/mamba_tape_backward_check.mojo",
+        "training/checks/samba_tape_step_check.mojo",
     } <= sources
     tests = {e["pytest"] for e in entries if "pytest" in e}
     assert {"python/mojolearn/tests/" + t for t in (

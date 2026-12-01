@@ -3,7 +3,7 @@
 
 The byte-LM trainers (LanguageModelTrainer and its parallel, pooled and offloaded schedules on one CPU device), the
 token corpus (lm_corpus), the BPE tokenizer, the Hugging Face checkpoint reader (models.Checkpoint) and layer-owned
-model (models.ParallelCausalLM), the Mamba and transformer decode sessions and the forward-only inference
+model (models.ParallelCausalLM), Samba, the Mamba and transformer decode sessions and the forward-only inference
 classes. Each fixture is the smallest call that reaches its members: a d_model 4 one-layer byte LM (verify's own
 `_verify_api_training.tiny_lm` shape), a 16 KiB synthetic corpus with a 300-rank vocabulary (the `tokenized-corpus`
 harness lane's), verify's 32-wide block factory, files written into cx.tmp. Testing tools, never product: only the
@@ -151,7 +151,38 @@ def parallel_causal_lm(ml, cx):
     model.close()
 
 
-# (the SambaStack and SambaInference fixtures left with Samba, 2026-12-01)
+# ---------------------------------------------------------------- Samba
+
+def _samba_parts(ml):
+    import numpy as np
+    config = ml.SambaConfig(4, 32, ["attention"], n_heads=1, intermediate=32)
+    weights = {key: (np.ones(shape, np.float32) if "norm" in key else
+                     (np.arange(int(np.prod(shape)), dtype=np.float32).reshape(shape) % 7 - 3) / 32)
+               for key, shape in config.registry()}
+    return config, weights, np.array([[0, 1]], np.int32), np.array([[1, 2]], np.int32)
+
+
+def samba_stack(ml, cx):
+    config, weights, ids, targets = _samba_parts(ml)
+    stack = ml.SambaStack(config, weights=weights)
+    stack.loss(ids, targets)
+    stack.loss_and_grads(ids, targets)
+
+
+def samba_inference(ml, cx):
+    """allocate_state and step; loss and train_step are its documented NotImplementedError refusals."""
+    import numpy as np
+    config, weights, ids, targets = _samba_parts(ml)
+    model = ml.SambaInference(config, weights)
+    state = model.allocate_state(1, 4)
+    model.step(np.array([0], np.int32), state)
+    for name in ("loss", "train_step"):
+        try:
+            getattr(model, name)(ids, targets)
+        except NotImplementedError:
+            pass
+
+
 # (the MLPInference fixture left with MLPInference, 2026-12-01)
 
 
@@ -192,6 +223,10 @@ FIXTURES = {
     "bpe_tokenizer": (bpe_tokenizer, ["mojolearn.BpeTokenizer.__init__"]),
     "safetensors_checkpoint": (safetensors_checkpoint, ["mojolearn.models.Checkpoint.__init__"]),
     "parallel_causal_lm": (parallel_causal_lm, ["mojolearn.models.ParallelCausalLM.__init__"]),
+    "samba_stack": (samba_stack, ["mojolearn.SambaStack.loss", "mojolearn.SambaStack.loss_and_grads"]),
+    "samba_inference": (samba_inference, [
+        "mojolearn.SambaInference.allocate_state", "mojolearn.SambaInference.loss", "mojolearn.SambaInference.step",
+        "mojolearn.SambaInference.train_step"]),
     "transformer_decode_session": (transformer_decode_session,
                                    ["mojolearn.transformer.TransformerDecodeSession.__init__"]),
     "mamba1_decode_session": (_mamba_session(1, False), ["mojolearn.mamba.Mamba1DecodeSession.__init__"]),

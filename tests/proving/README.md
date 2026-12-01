@@ -88,7 +88,7 @@ shards). Their two `_OFF` build arms (`MOJOLEARN_MSEL_MEMBER_UNITS_OFF`, `MOJOLE
 - byte-state: `python/mojolearn/tests/test_byte_lm_session.py python/mojolearn/tests/test_byte_lm_native_state_restore.py
   python/mojolearn/tests/test_byte_lm_host_trainer.py`; `python tools/byte_lm_session_check.py`
 - pools-frame: `python/mojolearn/tests/test_native_process_pool.py test_native_parallel_cv_wire.py
-  test_parallel_model_selection.py test_parallel_public_drivers.py
+  test_parallel_model_selection.py test_parallel_public_drivers.py test_parallel_neural_native.py
   test_parallel_trainers_coverage.py test_byte_checkpoint_native.py
   test_byte_lm_checkpoint_binary.py test_models_coverage.py test_native_parallel_public_boundary.py
   test_cpu_parallel_rbf_sampler.py test_numpy_free_features.py test_distributed_ivf.py

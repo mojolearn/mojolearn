@@ -108,7 +108,20 @@ def numeric_mode_used(ml, cx):
 
 
 # (the SmallMLPTrainer fixtures `small_mlp_grads` and `small_mlp_del` left with SmallMLPTrainer, 2026-12-01;
-# ParallelNeuralTrainer's fixture `parallel_neural_export_gradients` left with Samba, 2026-12-01.)
+# ParallelNeuralTrainer's fixture takes the smallest SambaStack, verify's `tiny_samba`.)
+def parallel_neural_export_gradients(ml, cx):
+    import numpy as np
+    config = ml.SambaConfig(4, 32, ["attention"], n_heads=1, intermediate=32)
+    weights = {key: (np.ones(shape, np.float32) if "norm" in key else
+                     (np.arange(np.prod(shape), dtype=np.float32).reshape(shape) % 7 - 3) / 32)
+               for key, shape in config.registry()}
+    ids = np.array([[0, 1, 2]], np.int32)
+    p = ml.ParallelNeuralTrainer(ml.SambaStack(config, weights), devices=(0,), logical_shards=1)
+    try:
+        p.train_step([(np.ascontiguousarray(ids[:, :-1]), np.ascontiguousarray(ids[:, 1:]))])
+        p.export_gradients()
+    finally:
+        p.close()
 
 
 # ---------------------------------------------------------------- ops.Session and ops.Program
@@ -245,6 +258,8 @@ def lowbit_weights(ml, cx):
 FIXTURES = {
     "generator_load_state_dict": (generator_load_state_dict, ["mojolearn.training.Generator.load_state_dict"]),
     "numeric_mode_used": (numeric_mode_used, ["mojolearn.training.numeric_mode_used"]),
+    "parallel_neural_export_gradients": (parallel_neural_export_gradients,
+                                         ["mojolearn.ParallelNeuralTrainer.export_gradients"]),
     "session_tensors": (session_tensors, ["mojolearn.ops.Session.shape", "mojolearn.ops.Session.state",
                                           "mojolearn.ops.Session.free"]),
     "session_gradient_report": (session_gradient_report, ["mojolearn.ops.Session.gradient_report"]),

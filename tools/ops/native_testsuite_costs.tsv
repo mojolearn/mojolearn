@@ -266,6 +266,7 @@ resample_cross_vendor_fold	cpu	13.9	527
 resample_cv_row_order	cpu	21.9	592
 ridge_multi_entry	cpu	37.1	1136
 samba_entry_table	cpu	24.3	615
+samba_target_count_check	cpu	7.1	356
 sample_indices_check	cpu	7.7	358
 sample_quantile_unweighted_check	cpu	8.0	391
 seq_opt_entry	cpu	38.2	889

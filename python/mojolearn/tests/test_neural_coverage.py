@@ -1,13 +1,89 @@
 # SPDX-License-Identifier: Apache-2.0
 """Release-gate coverage of neural and sequence endpoints changed since
-0.8.55 (plan TEST_COVERAGE_20261021 (git history)): TSNE through the one-call PCA,
-Sequential layers, and the integer counts of CausalLM and its blocks. Real calls first,
+0.8.55 (plan TEST_COVERAGE_20261021 (git history)): SambaStack gradients and
+checkpoints, SambaInference, TSNE through the one-call PCA, Sequential
+layers, and the integer counts of CausalLM and its blocks. Real calls first,
 then poisoned inputs that the native boundary refuses by name. Tiny models,
 no measurements."""
 import numpy as np
 import pytest
 
 import mojolearn as ml
+from mojolearn import SambaConfig, SambaStack
+from mojolearn.neural_inference import SambaInference
+
+
+def _samba():
+    config = SambaConfig(19, 32, ["attention", "mamba3"], n_heads=2, n_kv_heads=1, intermediate=48)
+    rng = np.random.default_rng(1)
+    weights = {name: rng.uniform(-0.04, 0.04, shape).astype("f4") for name, shape in config.registry()}
+    return config, weights
+
+
+IDS = np.array([[1, 2, 3, 4]], np.int32)
+TARGETS = np.array([[2, 3, 4, 5]], np.int32)
+
+
+def test_samba_loss_is_the_cross_entropy_of_forward_logits():
+    # Row N169: loss runs the same (resident when available) forward route as
+    # SambaStack.forward; its value is the mean cross entropy of those logits.
+    config, weights = _samba()
+    model = SambaStack(config, weights=weights)
+    logits = np.asarray(model.forward(IDS), np.float64).reshape(-1, config.vocab)
+    rows = logits - logits.max(axis=1, keepdims=True)
+    log_probs = rows - np.log(np.exp(rows).sum(axis=1, keepdims=True))
+    expected = -log_probs[np.arange(logits.shape[0]), TARGETS.reshape(-1)].mean()
+    assert model.loss(IDS, TARGETS) == pytest.approx(expected, rel=1e-5)
+    assert model.loss(IDS, TARGETS) == model.loss(IDS, TARGETS)
+
+
+def test_samba_loss_and_grads_divisor_and_refusals():
+    config, weights = _samba()
+    model = SambaStack(config, weights=weights)
+    loss, grads = model.loss_and_grads(IDS, TARGETS)
+    assert len(grads) == len(config.registry())
+    assert loss == pytest.approx(model.loss(IDS, TARGETS), rel=1e-6)
+    # num_items is the divisor of the summed loss: twice the items, half the loss
+    half, _ = model.loss_and_grads(IDS, TARGETS, num_items=8)
+    assert half == pytest.approx(loss / 2, rel=1e-6)
+    with pytest.raises(ValueError, match="targets must match inputs' shape"):
+        model.loss_and_grads(IDS, TARGETS[:, :3])
+    with pytest.raises(ValueError, match="token id outside vocabulary"):
+        model.loss_and_grads(IDS, np.array([[2, 3, 4, 99]], np.int32))
+    with pytest.raises(ValueError, match="token ids must be native-endian integer buffers"):
+        model.loss_and_grads(IDS.astype(np.float32), TARGETS)
+    with pytest.raises(ValueError, match="num_items must be a positive integer"):
+        model.loss_and_grads(IDS, TARGETS, num_items=0)
+    for bad in ("4", True, 2.5):
+        with pytest.raises(TypeError, match="num_items must be a positive integer"):
+            model.loss_and_grads(IDS, TARGETS, num_items=bad)
+
+
+def test_samba_save_checkpoint_round_trip_and_missing_directory(tmp_path):
+    config, weights = _samba()
+    model = SambaStack(config, weights=weights)
+    path = tmp_path / "samba.ckpt"
+    model.save_checkpoint(path)
+    assert path.exists()
+    with pytest.raises(ValueError, match="No such file or directory"):
+        model.save_checkpoint(tmp_path / "absent" / "samba.ckpt")
+
+
+def test_samba_inference_parameters_and_allocate_state():
+    config, weights = _samba()
+    inference = SambaInference(config, weights)
+    params = dict(inference.named_parameters())
+    assert sorted(params) == sorted(weights)
+    for name, value in weights.items():
+        np.testing.assert_array_equal(np.asarray(params[name]), value)
+    state = inference.allocate_state(1, 8)
+    assert type(state).__name__ == "SambaState"
+    for bad in ((0, 8), (1, 0)):
+        with pytest.raises(ValueError, match="batch_size and max_tokens must be positive"):
+            inference.allocate_state(*bad)
+    for bad in (("1", 8), (1, True)):
+        with pytest.raises(TypeError, match="batch_size and max_tokens must be integers"):
+            inference.allocate_state(*bad)
 
 
 def test_tsne_fit_transform_through_pca_and_refusals():

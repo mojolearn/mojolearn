@@ -1241,7 +1241,7 @@ _OPT_HYPER = {
     # its defaults are timm's: python/mojolearn/_x_sequence_optim.py LAMB.__init__)
     "LAMB": dict(betas=(0.9, 0.999), eps=1e-6, weight_decay=0.01, bias_correction=True,
                  grad_averaging=True, max_grad_norm=1.0, trust_clip=False, always_adapt=False),
-    # mojolearn.training's three (the LM trainer's optimizers; top-level
+    # mojolearn.training's three (the LM and Samba trainers' optimizers; top-level
     # mojolearn.SGD / Adam / AdamW), raced from 2026-09-29
     "SGD": dict(momentum=0.9, dampening=0.0, weight_decay=0.0, nesterov=False, maximize=False),
     "Adam": dict(betas=(0.9, 0.999), eps=1e-8, weight_decay=0.0, maximize=False),

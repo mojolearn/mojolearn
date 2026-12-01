@@ -5,8 +5,8 @@
 (lane/stateful-cpu-decoding, 2026-09-16).
 
 This is the check the decode surface exists for. `TransformerBlock`,
-`Mamba1Block`, `Mamba2Block` and `Mamba3Block` (each with ``device="cpu"``)
-each run a sequence twice on the CPU host route:
+`Mamba1Block`, `Mamba2Block`, `Mamba3Block` (each with ``device="cpu"``) and
+`SambaInference` each run a sequence twice on the CPU host route:
 
   (a) ONE fresh-state forward pass over the whole sequence, `state=None`;
   (b) the SAME sequence decoded one token at a time through `allocate_state`
@@ -158,6 +158,12 @@ class _BlockCase(_Case):
         return np.asarray(model.step(np.ascontiguousarray(self.x[:, t:t + 1, :]), state))
 
 
+class _SambaCase(_Case):
+    def step(self, model, t, state):
+        return np.asarray(model.step(np.ascontiguousarray(self.x[:, t:t + 1]), state)) \
+            .reshape((self.x.shape[0], 1, -1))
+
+
 def build_cases(b, l, dm):
     x = np.random.default_rng(3).standard_normal((b, l, dm)).astype(np.float32)
     cases = []
@@ -182,7 +188,22 @@ def build_cases(b, l, dm):
             lambda m: m.allocate_state(b),
             lambda m, xx: m.forward(np.ascontiguousarray(xx)),
         ))
-    # (The `samba` case, SambaInference's step against its forward, left with SambaStack, 2026-12-01.)
+    cfg = ml.SambaConfig(vocab=64, d_model=dm, layers=("mamba3", "attention"),
+                         n_heads=2, intermediate=2 * dm, tie_embeddings=True)
+    rng = np.random.default_rng(5)
+    sw = {n: (rng.standard_normal(s) * 0.05).astype(np.float32) for n, s in cfg.registry()}
+    for n in sw:
+        if n.endswith("norm.weight") or n.endswith("norm_f.weight") or n.endswith("_norm.weight"):
+            sw[n] = np.ones(sw[n].shape, np.float32)
+    ids = np.random.default_rng(7).integers(0, 64, (b, l)).astype(np.int32)
+    cases.append(_SambaCase(
+        "samba",
+        lambda: ml.SambaInference(cfg, sw),
+        ids,
+        lambda st: [st.layers[0].h, st.layers[1].v_cache],
+        lambda m: m.allocate_state(b, l),
+        lambda m, xx: m.forward(np.ascontiguousarray(xx)),
+    ))
     return cases
 
 

@@ -6,8 +6,10 @@ mamba1
 mamba2
 mamba3
 embedding
+samba
 training-primitives
 optim-adam-clip
 optim-maximize
 optim-sgd
+mlp
 byte-lm

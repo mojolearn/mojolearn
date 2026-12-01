@@ -429,11 +429,8 @@ def unreadable_sites(src=None, path=HARNESS):
 #: replaces. Each entry mutates the REAL harness source one way and must be
 #: refused with a message naming the lane; the near miss beside it must NOT be.
 MUTATIONS = (
-    # (the cut was samba-untied-dropout-accum's `steps, batch = 3, 32` until that lane left with
-    # SambaStack, 2026-12-01; spectral's rows floor is the floored local now)
     ("a floored lane is cut below its floor",
-     "    rows = 512                                   # FLOORED, see @floor above",
-     "    rows = 256                                   # FLOORED, see @floor above", "spectral"),
+     "    steps, batch = 3, 32", "    steps, batch = 1, 32", "samba-untied-dropout-accum"),
     ("the floor decorator is deleted",
      "@floor(steps=(2,", "@_gone(steps=(2,", "byte-lm"),
     ("the site stops reading the floored local, leaving the floor looking satisfied",

@@ -102,7 +102,7 @@ than hidden, and both have a cheaper device-side form that is OWED.
 from . import _buffer as _buffers, _bufcheck as _checks
 from ._array import Array as _Array
 from . import _numeric_profile
-from . import _native_generator_bridge
+from . import _native_samba_bridge
 from fractions import Fraction
 
 import ctypes
@@ -1117,8 +1117,7 @@ def accumulate_grads(microbatch_grads, tokens, numeric_mode=None, *, device=None
 # The initializers compute their bound / std on the host in IEEE float64 with only +, -, *, / and
 # sqrt (correctly rounded everywhere), round to float32 and hand it to the device; the draw is
 # core/philox_neural.mojo's fixed integer-to-float mapping, reached as primitive operation 6 of
-# the training image's entry table (bindings/generator_draw_native_door.mojo). Construction and
-# the stream state are that door's `generator_state` entry, the draws its `generator_draw` entry.
+# the training image's entry table (bindings/generator_draw_native_door.mojo).
 class Generator(object):
     """Seeded random stream for neural-network initialization and dropout.
 
@@ -1146,11 +1145,11 @@ class Generator(object):
     """
 
     def __init__(self, seed, numeric_mode=None, *, device=None):
-        return _native_generator_bridge.RUNTIME.generator_state("init", (self, seed, numeric_mode, device), _native_generator_bridge.CONTEXT)
+        return _native_samba_bridge.RUNTIME.samba_native_call("generator_init", (self, seed, numeric_mode, device), _native_samba_bridge.CONTEXT)
 
     def state_dict(self):
         """Return the generator state as ``{'seed': int, 'counter': int}``."""
-        return _native_generator_bridge.RUNTIME.generator_state("snapshot", (self,), _native_generator_bridge.CONTEXT)
+        return _native_samba_bridge.RUNTIME.samba_native_call("generator_snapshot", (self,), _native_samba_bridge.CONTEXT)
 
     def load_state_dict(self, state):
         """Restore a state from `state_dict`.
@@ -1158,7 +1157,7 @@ class Generator(object):
         The next-stream counter may equal ``2**32`` to represent exhaustion;
         larger or negative counters raise ``ValueError``.
         """
-        return _native_generator_bridge.RUNTIME.generator_state("restore", (self, state), _native_generator_bridge.CONTEXT)
+        return _native_samba_bridge.RUNTIME.samba_native_call("generator_restore", (self, state), _native_samba_bridge.CONTEXT)
 
     def next_stream(self):
         """Consume and return the next stream id.
@@ -1166,7 +1165,7 @@ class Generator(object):
         Use it for operations that draw several slices of one stream, such as dropout over
         microbatches. Raises `RuntimeError` when the 32-bit counter is exhausted.
         """
-        return _native_generator_bridge.RUNTIME.generator_state("next", (self,), _native_generator_bridge.CONTEXT)
+        return _native_samba_bridge.RUNTIME.samba_native_call("generator_next", (self,), _native_samba_bridge.CONTEXT)
 
     def uniform(self, shape, low=0.0, high=1.0):
         """Draw float32 values uniform in [low, high).
@@ -1180,7 +1179,7 @@ class Generator(object):
         high : float, default 1.0
             Upper bound; must be >= `low`.
         """
-        return _native_generator_bridge.RUNTIME.generator_draw("uniform", (self, shape, low, high), _native_generator_bridge.CONTEXT)
+        return _native_samba_bridge.RUNTIME.generator_draw("uniform", (self, shape, low, high), _native_samba_bridge.CONTEXT)
 
     def normal(self, shape, mean=0.0, std=1.0):
         """Draw float32 normal values (Box-Muller).
@@ -1194,7 +1193,7 @@ class Generator(object):
         std : float, default 1.0
             Standard deviation; must be >= 0.
         """
-        return _native_generator_bridge.RUNTIME.generator_draw("normal", (self, shape, mean, std), _native_generator_bridge.CONTEXT)
+        return _native_samba_bridge.RUNTIME.generator_draw("normal", (self, shape, mean, std), _native_samba_bridge.CONTEXT)
 
     # None defaults are evaluated by the native owner through the same
     # portable-math ABI as before; no precomputed square-root literals.
@@ -1213,19 +1212,19 @@ class Generator(object):
         a : float or None, default None
             Negative slope; None means sqrt(5).
         """
-        return _native_generator_bridge.RUNTIME.generator_draw("kaiming_uniform", (self, shape, fan_in, a), _native_generator_bridge.CONTEXT)
+        return _native_samba_bridge.RUNTIME.generator_draw("kaiming_uniform", (self, shape, fan_in, a), _native_samba_bridge.CONTEXT)
 
     def xavier_uniform(self, shape, fan_in, fan_out, gain=1.0):
         """Xavier-uniform initialization with bound ``gain * sqrt(6 / (fan_in + fan_out))``."""
-        return _native_generator_bridge.RUNTIME.generator_draw("xavier_uniform", (self, shape, fan_in, fan_out, gain), _native_generator_bridge.CONTEXT)
+        return _native_samba_bridge.RUNTIME.generator_draw("xavier_uniform", (self, shape, fan_in, fan_out, gain), _native_samba_bridge.CONTEXT)
 
     def kaiming_normal(self, shape, fan_in, gain=None):
         """Kaiming-normal initialization with std ``gain / sqrt(fan_in)``; `gain` None means sqrt(2)."""
-        return _native_generator_bridge.RUNTIME.generator_draw("kaiming_normal", (self, shape, fan_in, gain), _native_generator_bridge.CONTEXT)
+        return _native_samba_bridge.RUNTIME.generator_draw("kaiming_normal", (self, shape, fan_in, gain), _native_samba_bridge.CONTEXT)
 
     def xavier_normal(self, shape, fan_in, fan_out, gain=1.0):
         """Xavier-normal initialization with std ``gain * sqrt(2 / (fan_in + fan_out))``."""
-        return _native_generator_bridge.RUNTIME.generator_draw("xavier_normal", (self, shape, fan_in, fan_out, gain), _native_generator_bridge.CONTEXT)
+        return _native_samba_bridge.RUNTIME.generator_draw("xavier_normal", (self, shape, fan_in, fan_out, gain), _native_samba_bridge.CONTEXT)
 
     def dropout(self, x, p, offset=0, stream=None):
         """Inverted dropout of a float32 array.
@@ -1251,7 +1250,7 @@ class Generator(object):
         y : array of float32 or TrainDeviceArray
         key : dict
         """
-        return _native_generator_bridge.RUNTIME.generator_draw("dropout", (self, x, p, offset, stream), _native_generator_bridge.CONTEXT)
+        return _native_samba_bridge.RUNTIME.generator_draw("dropout", (self, x, p, offset, stream), _native_samba_bridge.CONTEXT)
 
     def dropout_backward(self, dy, key):
         """Gradient of `dropout`: apply the mask and scale recorded in `key` to `dy`.
@@ -1259,7 +1258,7 @@ class Generator(object):
         A `TrainDeviceArray` `dy` is read on the device and the gradient is returned as a
         `TrainDeviceArray`.
         """
-        return _native_generator_bridge.RUNTIME.generator_draw("dropout_backward", (self, dy, key), _native_generator_bridge.CONTEXT)
+        return _native_samba_bridge.RUNTIME.generator_draw("dropout_backward", (self, dy, key), _native_samba_bridge.CONTEXT)
 
 
 # ===================================================================

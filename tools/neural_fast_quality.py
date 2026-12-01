@@ -23,8 +23,14 @@ that build's .so into the package it names and runs the subcommand twice.
 
 Subcommands (each writes one JSON; `compare` reads a directory of them):
 
-  (samba and samba-torch, the SambaStack study, left with Samba on
-               2026-12-01; compare and pair still read stored samba records.)
+  samba        SambaStack (Mamba-3 + attention + tied embedding, AdamW,
+               clip_grad_norm_, warmup-cosine) trained on a byte corpus.
+               Runs in the process tier MOJOLEARN_NUMERIC_MODE (fast or
+               identical) and refuses a --mode that differs from it.
+               Per-step loss, held-out loss before/after. --init-out writes
+               the initial weights (npz, registry names) for the torch twin.
+  samba-torch  The same stack in torch (tools/samba_torch_reference.py's
+               modules), loaded from --init, same batches, same schedule.
   (mlp-data, mlp and mlp-torch, the SmallMLPTrainer study, left with
                SmallMLPTrainer on 2026-12-01; compare and pair still read
                stored mlp records.)
@@ -57,8 +63,10 @@ import math
 import os
 from pathlib import Path
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
+CORPORA = ("enwik8", "pile_github", "tinyshakespeare")
 SCHEMA = "mojolearn.neural-fast-quality.v1"
 
 
@@ -78,10 +86,167 @@ def _sha(b):
     return hashlib.sha256(b).hexdigest()
 
 
+def corpus_bytes(name):
+    path = ROOT / "training" / "corpus" / name / "input.txt"
+    if not path.is_file():
+        sys.exit(f"neural_fast_quality: {path} is missing; stage it from R2 "
+                 f"(tools/dataset_store.sh stage <box> corpus/{name}/input.txt)")
+    return path.read_bytes()
+
+
+def schedule(n, seed, steps, batch, seq, heldout_rows):
+    """Training row starts inside the first 90% of the corpus, drawn from a
+    seeded generator (so each seed also sees its own data order), and
+    held-out row starts evenly spaced in the last 5%, never trained on."""
+    import numpy as np
+    lo, hi = 0, int(n * 0.90) - seq - 1
+    rng = np.random.default_rng(0x6E657572 + seed)
+    starts = rng.integers(lo, hi, size=(steps, batch))
+    vlo, vhi = int(n * 0.95), n - seq - 1
+    held = [vlo + (vhi - vlo) * j // max(1, heldout_rows - 1) for j in range(heldout_rows)]
+    return starts, held
+
+
+def rows_of(raw, starts, seq):
+    import numpy as np
+    ids = np.stack([np.frombuffer(raw[s:s + seq + 1], dtype=np.uint8).astype(np.int32) for s in starts])
+    return np.ascontiguousarray(ids[:, :-1]), np.ascontiguousarray(ids[:, 1:])
+
+
+def lr_at(t, lr, warmup, steps, min_lr):
+    """WarmupCosineLR's rule (tools/samba_torch_reference.py's lr_at)."""
+    if t <= warmup:
+        return lr * t / warmup
+    if t >= steps:
+        return min_lr
+    p = (t - warmup) / (steps - warmup)
+    return min_lr + (lr - min_lr) * (1 + math.cos(math.pi * p)) / 2
+
+
+def samba_shape(args):
+    return dict(vocab=256, d_model=args.d_model, layers=args.layers.split(","),
+                n_heads=args.n_heads, intermediate=args.intermediate)
+
+
 def base(args, kind):
     return dict(schema=SCHEMA, kind=kind, host=os.uname().nodename,
                 harness_sha256=_sha(Path(__file__).read_bytes()),
                 args={k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items()})
+
+
+# ----------------------------------------------------------------- samba
+def cmd_samba(args):
+    import numpy as np
+    env = os.environ.get("MOJOLEARN_NUMERIC_MODE", "").lower()
+    if env != args.mode:
+        sys.exit(f"neural_fast_quality samba: MOJOLEARN_NUMERIC_MODE={env!r} but --mode {args.mode}")
+    sys.path.insert(0, package_dir(args))
+    import mojolearn
+    from mojolearn.training import Generator, WarmupCosineLR, SambaConfig, SambaStack
+    raw = corpus_bytes(args.corpus)
+    starts, held = schedule(len(raw), args.seed, args.steps, args.batch, args.seq, args.heldout_rows)
+    cfg = SambaConfig(**samba_shape(args))
+    if args.init:
+        # FAST from IDENTICAL's initial weights: the pair differs only in
+        # the training arithmetic (the initializer is a FAST kernel too).
+        init_npz = np.load(args.init)
+        source = dict(weights={n: init_npz[n] for n in init_npz.files})
+    else:
+        source = dict(generator=Generator(args.seed))
+    stack = SambaStack(cfg, **source, lr=args.lr,
+                       lr_schedule=WarmupCosineLR(args.lr, args.warmup, args.steps, args.min_lr),
+                       max_norm=args.max_norm)
+    init = np.array(stack.flat, dtype=np.float32, copy=True)
+    if args.init_out:
+        args.init_out.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(args.init_out, **{n: np.array(stack.arrays[n], dtype=np.float32) for n in stack.names})
+    hx, hy = rows_of(raw, held, args.seq)
+
+    def heldout():
+        return float(np.mean([stack.loss(hx[i:i + 8], hy[i:i + 8]) for i in range(0, len(hx), 8)]))
+
+    before = heldout()
+    losses, t0 = [], time.perf_counter()
+    for s in range(args.steps):
+        x, y = rows_of(raw, starts[s], args.seq)
+        losses.append(float(stack.train_step(x, y)["loss"]))
+        if s < 2 or (s + 1) % 50 == 0:
+            print(json.dumps(dict(step=s + 1, loss=losses[-1])), flush=True)
+    wall = time.perf_counter() - t0
+    after = heldout()
+    return dict(base(args, "samba"), mode=args.mode, dataset=args.corpus, seed=args.seed,
+                package_dir=package_dir(args),
+                numeric_mode_used=mojolearn.training.numeric_mode_used(),
+                init_sha256=_sha(init.tobytes()), n_parameters=int(init.size),
+                losses=losses, heldout_before=before, heldout_after=after,
+                final_sha256=_sha(np.array(stack.flat, dtype=np.float32).tobytes()),
+                train_seconds=wall)
+
+
+def cmd_samba_torch(args):
+    import numpy as np
+    import torch
+    import torch.nn.functional as F
+    sys.path.insert(0, str(ROOT / "tools"))
+    import samba_torch_reference as ref
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+    dev = torch.device(args.device)
+    shp = samba_shape(args)
+    model = ref.Stack(256, shp["d_model"], shp["layers"], shp["n_heads"], shp["intermediate"], True).to(dev)
+    init = np.load(args.init)
+    # SambaStack registry name -> the torch module's parameter.
+    mapping = {"embed.weight": model.embed.weight, "norm_f.weight": model.norm_f}
+    attn = {"input_layernorm.weight": "norm1", "post_attention_layernorm.weight": "norm2",
+            "q_proj.weight": "q.weight", "k_proj.weight": "k.weight", "v_proj.weight": "v.weight",
+            "o_proj.weight": "o.weight", "gate_proj.weight": "gate.weight",
+            "up_proj.weight": "up.weight", "down_proj.weight": "down.weight"}
+    m3 = {"block_norm.weight": "block_norm", "in_proj.weight": "in_proj.weight", "dt_bias": "dt_bias",
+          "B_norm.weight": "B_norm", "C_norm.weight": "C_norm", "B_bias": "B_bias",
+          "C_bias": "C_bias", "D": "D", "out_proj.weight": "out_proj.weight"}
+    params = dict(model.named_parameters())
+    for i, kind in enumerate(shp["layers"]):
+        for ours, theirs in (m3 if kind == "mamba3" else attn).items():
+            mapping[f"layers.{i}.{ours}"] = params[f"blocks.{i}.{theirs}"]
+    if set(mapping) != set(init.files):
+        sys.exit(f"samba-torch: registry mismatch {sorted(set(init.files) ^ set(mapping))}")
+    with torch.no_grad():
+        for n, p in mapping.items():
+            src = torch.from_numpy(init[n])
+            if tuple(src.shape) != tuple(p.shape):
+                sys.exit(f"samba-torch: {n} shape {tuple(src.shape)} vs torch {tuple(p.shape)}")
+            p.copy_(src.to(dev))
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.01)
+    raw = corpus_bytes(args.corpus)
+    starts, held = schedule(len(raw), args.seed, args.steps, args.batch, args.seq, args.heldout_rows)
+    hx, hy = rows_of(raw, held, args.seq)
+
+    def t(a):
+        return torch.from_numpy(a.astype(np.int64)).to(dev)
+
+    def heldout():
+        with torch.no_grad():
+            return float(np.mean([float(F.cross_entropy(model(t(hx[i:i + 8])).reshape(-1, 256),
+                                                        t(hy[i:i + 8]).reshape(-1)))
+                                  for i in range(0, len(hx), 8)]))
+
+    before = heldout()
+    losses = []
+    for s in range(args.steps):
+        x, y = rows_of(raw, starts[s], args.seq)
+        for g in opt.param_groups:
+            g["lr"] = lr_at(s + 1, args.lr, args.warmup, args.steps, args.min_lr)
+        opt.zero_grad(set_to_none=True)
+        loss = F.cross_entropy(model(t(x)).reshape(-1, 256), t(y).reshape(-1))
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), args.max_norm)
+        opt.step()
+        losses.append(float(loss))
+    after = heldout()
+    return dict(base(args, "samba"), mode="torch", dataset=args.corpus, seed=args.seed,
+                torch_version=torch.__version__, init_sha256=_sha(b"".join(
+                    np.ascontiguousarray(init[n]).tobytes() for n in init.files)),
+                losses=losses, heldout_before=before, heldout_after=after)
 
 
 # ---------------------------------------------------------------- blocks
@@ -316,6 +481,30 @@ def cmd_pair(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("samba", "samba-torch"):
+        p = sub.add_parser(name)
+        p.add_argument("--corpus", choices=CORPORA, required=True)
+        p.add_argument("--seed", type=int, required=True)
+        p.add_argument("--steps", type=int, default=300)
+        p.add_argument("--batch", type=int, default=8)
+        p.add_argument("--seq", type=int, default=128)
+        p.add_argument("--d-model", type=int, default=64)
+        p.add_argument("--layers", default="mamba3,attention")
+        p.add_argument("--n-heads", type=int, default=2)
+        p.add_argument("--intermediate", type=int, default=128)
+        p.add_argument("--lr", type=float, default=3e-3)
+        p.add_argument("--warmup", type=int, default=20)
+        p.add_argument("--min-lr", type=float, default=3e-4)
+        p.add_argument("--max-norm", type=float, default=1.0)
+        p.add_argument("--heldout-rows", type=int, default=64)
+        p.add_argument("--out", type=Path, required=True)
+        if name == "samba":
+            p.add_argument("--mode", choices=("fast", "identical"), required=True)
+            p.add_argument("--init-out", type=Path)
+            p.add_argument("--init", type=Path, help="start from these weights (an --init-out npz)")
+        else:
+            p.add_argument("--init", type=Path, required=True)
+            p.add_argument("--device", default="cuda")
     p = sub.add_parser("blocks")
     p.add_argument("--mode", choices=("fast", "identical"), required=True)
     p.add_argument("--seeds", type=int, default=5)
@@ -330,7 +519,7 @@ def main():
     p.add_argument("--cand", type=Path, required=True, help="arm B's JSON (the candidate)")
     p.add_argument("--tag", default="pair")
     for name, p in sub.choices.items():
-        if name == "blocks":
+        if name in ("samba", "blocks"):
             p.add_argument("--package-dir", default=None,
                            help="directory that contains the mojolearn/ package to judge "
                                 "(default $MOJOLEARN_NFQ_PACKAGE_DIR, else this checkout's python/)")
@@ -341,7 +530,8 @@ def main():
         return cmd_pair(args)
     if args.out.exists():
         ap.error(f"{args.out} exists; evidence is never overwritten")
-    record = cmd_blocks(args)
+    fn = {"samba": cmd_samba, "samba-torch": cmd_samba_torch, "blocks": cmd_blocks}[args.cmd]
+    record = fn(args)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(record, indent=1, allow_nan=False) + "\n"
     with args.out.open("x") as fh:

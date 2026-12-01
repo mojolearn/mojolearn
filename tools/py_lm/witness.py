@@ -13,10 +13,14 @@ device (the before == after rule).
            `generate(prompt, 40)` token streams, plus the prefill/step
            logits the per-layer route produces (untouched by the lane, a
            control). On a GPU the transformer rows take the resident session.
+  samba    SambaStack (Mamba-3 + attention) three AdamW steps with ignored
+           targets and clipping, then an accumulation_steps=2 stack: losses,
+           the flat parameter buffer, forward logits (GPU only; SambaStack is
+           a GPU surface).
   bytelm   SmallByteLanguageModelTrainer, stateless and resident, three
            steps: losses, parameters, flat gradients, logits.
-  timing   (with --timing) generate at a GPT-2-small-like shape and a
-           stateless byte LM step at ~13M
+  timing   (with --timing) generate at a GPT-2-small-like shape, a Samba
+           step at vocab 32000, and a stateless byte LM step at ~13M
            parameters; seconds, not digests.
 """
 import argparse
@@ -72,6 +76,36 @@ def causal(ml, device, out):
                                     stream=gen.tolist()[0][3:])
                 except Exception as exc:  # noqa: BLE001
                     out[key] = dict(error=f"{type(exc).__name__}: {exc}"[:300])
+
+
+def samba(ml, out):
+    from mojolearn import Array
+    T = ml.training
+    cfg = ml.SambaConfig(vocab=256, d_model=32, layers=("mamba3", "attention"), n_heads=2, intermediate=64)
+    m = ml.SambaStack(cfg, generator=T.Generator(1), lr=1e-3, max_norm=1.0)
+    losses = []
+    for k in range(3):
+        raw = _ids(2 * 17, 100 + k, 0, 256)
+        x = Array.from_list([raw[0:16], raw[17:33]], "<i4")
+        y = [raw[1:17], raw[18:34]]
+        y[1][5] = -100
+        if k == 2:
+            y[0][0] = -100
+        y = Array.from_list(y, "<i4")
+        losses.append(struct.pack("<d", float(m.train_step(x, y)["loss"])))
+    probe = Array.from_list([_ids(16, 7, 0, 256), _ids(16, 8, 0, 256)], "<i4")
+    out["samba/steps"] = dict(loss=_h(b"".join(losses)), params=_h(m.flat), logits=_h(m.forward(probe)))
+    m2 = ml.SambaStack(cfg, generator=T.Generator(2), lr=1e-3, accumulation_steps=2)
+    # T=256, A=2: each 128-token piece is one complete contract leaf.
+    # The old T=64 fixture was correctly refused, so proved no accumulation.
+    raw = _ids(16 * 17, 55, 0, 256)
+    x = Array.from_list([raw[r * 17:r * 17 + 16] for r in range(16)], "<i4")
+    y = Array.from_list([raw[r * 17 + 1:r * 17 + 17] for r in range(16)], "<i4")
+    try:
+        loss = m2.train_step(x, y)["loss"]
+        out["samba/accum2"] = dict(loss=_h(struct.pack("<d", float(loss))), params=_h(m2.flat))
+    except Exception as exc:  # noqa: BLE001
+        out["samba/accum2"] = dict(error=f"{type(exc).__name__}: {exc}"[:300])
 
 
 def _byte_params(ml, shape):
@@ -149,6 +183,19 @@ def timing(ml, device, out):
         gen = lm.generate(prompt, n_new)
         dt = time.perf_counter() - t0
         out["timing/generate_gpt2s_b1_p16_n64"] = dict(seconds=dt, per_token_ms=1e3 * dt / n_new, stream=_h(gen))
+    if device == "gpu":
+        T = ml.training
+        cfg = ml.SambaConfig(vocab=32000, d_model=256, layers=("mamba3", "attention"), n_heads=2, intermediate=1024)
+        m = ml.SambaStack(cfg, generator=T.Generator(1), lr=1e-3)
+        raw = _ids(4 * 129, 11, 0, 32000)
+        x = Array.from_list([raw[r * 129:r * 129 + 128] for r in range(4)], "<i4")
+        y = Array.from_list([raw[r * 129 + 1:r * 129 + 129] for r in range(4)], "<i4")
+        m.train_step(x, y)
+        t0 = time.perf_counter()
+        losses = [m.train_step(x, y)["loss"] for _ in range(3)]
+        dt = (time.perf_counter() - t0) / 3
+        out["timing/samba_step_v32000_d256_b4_l128"] = dict(seconds=dt, loss=_h(struct.pack("<3d", *losses)),
+                                                            params=_h(m.flat))
     shape = ml.ByteLanguageModelConfig(n_layers=4, d_model=512, n_heads=8, n_kv=8, head_dim=64, intermediate=1536)
     named = {}
     for name, shp in zip(shape.parameter_names, shape.parameter_shapes):
@@ -200,7 +247,7 @@ def main():
     ap.add_argument("--device", choices=("gpu", "cpu"))
     ap.add_argument("--out")
     ap.add_argument("--timing", action="store_true")
-    ap.add_argument("--only", default="causal,bytelm")
+    ap.add_argument("--only", default="causal,samba,bytelm")
     ap.add_argument("--compare", nargs=2)
     ap.add_argument("--common", action="store_true", help="compare only cells both columns hold")
     a = ap.parse_args()
@@ -211,6 +258,8 @@ def main():
     only = a.only.split(",")
     if "causal" in only:
         causal(ml, a.device, out)
+    if "samba" in only and a.device == "gpu":
+        samba(ml, out)
     if "bytelm" in only:
         bytelm(ml, out)
     if a.timing:

@@ -18,7 +18,7 @@ from bindings.tensor_view import TensorView, shape_text
 from bindings.optimizer_device_native_door import shape_count
 from bindings.training_embedding_native_door import embedding_indices
 from bindings.training_extra_native_door import _c32
-from bindings.optimizer_keys_unpack import optimizer_keys
+from bindings.samba_keys_unpack import samba_keys
 from bindings.py_balanced import py_item
 
 
@@ -26,7 +26,7 @@ def training_samba_head_loss(values: PythonObject, entries: PythonObject, contex
     """values: (a, weight, targets, num_items). `(loss, da, dweight)`, or None
     when the selected binding has no fused `samba_head_loss` entry (the
     caller then runs the three separate calls)."""
-    var nk = optimizer_keys()
+    var nk = samba_keys()
     var buffer_pins = OptimizerInputOwners()
     try:
         if len(values) != 4:

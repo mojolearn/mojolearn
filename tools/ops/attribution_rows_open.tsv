@@ -30,3 +30,4 @@ algos/pagerank/istella/rows=full	fit	ours	name=pagerank-istella	timing=planned
 algos/select-d/synthetic/rows=full	fit	ours	name=select-d-synthetic	timing=planned
 algos/multioutput-reg/istella/rows=full	fit	ours	name=multioutput-reg-istella	timing=planned
 trees/gbdt-symmetric-1000/istella/rows=full	infer/large	ours	name=gbdt-symmetric-large	timing=planned
+neural/samba-train-step/bytes/shape=full	fit	ours	timing=planned

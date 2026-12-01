@@ -119,7 +119,7 @@ def _binary_written(tmp_path, name='state.bin'):
 def test_refuses_a_foreign_magic(tmp_path):
     from mojolearn import SmallByteLanguageModelTrainer
     path, raw = _binary_written(tmp_path)
-    path.write_bytes(b'MOJOLEARN-OTHER\x02\n' + raw[len(storage.MAGIC):])
+    path.write_bytes(b'MOJOLEARN-SAMBA\x02\n' + raw[len(storage.MAGIC):])
     with pytest.raises(ValueError, match='magic'):
         SmallByteLanguageModelTrainer.from_checkpoint_binary(path)
 

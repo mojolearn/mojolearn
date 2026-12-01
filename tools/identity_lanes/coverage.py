@@ -716,9 +716,75 @@ def _(ml, X, yc, yr, Xh=None):
     return _coverage_decode_session(ml, ml.Mamba3Block(w), X, dm, ml.mamba.Mamba3DecodeSession)
 
 
-# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
-# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
-# (lane `samba-decode-session`: SambaStack.decode_session held to the per-call SambaStack.step.)
+# ---------------------------------------------------------------- SambaStack.decode_session (lane fix-d1-decode-sessions, 2026-11-08)
+
+@lane("samba-decode-session")
+def _(ml, X, yc, yr, Xh=None):
+    """SambaStack.decode_session(state) -> SambaDecodeSession on the `samba`
+    lane's stack (one Mamba-3 and one attention layer, d_model 32, vocab 256,
+    weights from Generator(1)): two rows, four steps, `sync_state`, four steps
+    the reload discards, `load_state`, four more steps and a final
+    `sync_state` (`samba_decode_open`, `samba_decode_step`,
+    `samba_decode_export`, `samba_decode_load` on a binding with the resident
+    decode; the per-call step on the caller's state otherwise). Each output and
+    both synced states are held byte for byte IN THE CELL to the per-call
+    `SambaStack.step` on a second state that stepped the first four tokens and
+    then the same last four. Parts: the first and last logits, the final state
+    (every layer's float pieces in stack order) and its cursors."""
+    d = _coverage_digester(ml)
+    cfg = ml.SambaConfig(vocab=256, d_model=32, layers=("mamba3", "attention"), n_heads=2, intermediate=64)
+    m = ml.SambaStack(cfg, generator=ml.training.Generator(1), lr=1e-3)
+    ids = _ids(X, 2, 12)
+
+    def tok(t):
+        return np.ascontiguousarray(ids[:, t:t + 1])
+
+    def pieces(st):
+        flat, words = [], []
+        for layer in st.layers:  # glue: the stack state's layer states
+            if hasattr(layer, "k_cache"):
+                flat += [np.asarray(layer.k_cache, dtype=np.float32).reshape(-1),
+                         np.asarray(layer.v_cache, dtype=np.float32).reshape(-1)]  # glue: two cache pieces
+                words += [int(layer.cached_tokens), 0]
+            else:
+                f, w = _coverage_state_pieces(layer)
+                flat.append(f)
+                words += [int(v) for v in w]  # glue: the layer's cursors
+        return np.concatenate(flat), np.asarray(words, dtype=np.int64)
+
+    st = m.allocate_state(2, 16)
+    with m.decode_session(st) as sess:
+        assert type(sess).__name__ == "SambaDecodeSession", type(sess)
+        first = np.stack([np.asarray(sess.step(tok(t))) for t in range(4)], axis=1)  # glue: four steps
+        sess.sync_state()
+        synced = pieces(st)
+        for t in range(4, 8):  # glue: four steps the reload discards
+            sess.step(tok(t))
+        sess.load_state()
+        # The four tokens after the reload go through `decode` (one native
+        # call, `samba_decode_tokens`): (2, 4, vocab), byte for byte the four steps.
+        after = np.asarray(sess.decode(np.ascontiguousarray(ids[:, 8:12])))
+        sess.sync_state()
+        resident = pieces(st)
+    plain = m.allocate_state(2, 16)
+    want_first = np.stack([np.asarray(m.step(tok(t), plain)) for t in range(4)], axis=1)  # glue: four steps
+    plain_synced = pieces(plain)
+    want = np.stack([np.asarray(m.step(tok(t), plain)) for t in range(8, 12)], axis=1)  # glue: four steps
+    plain_final = pieces(plain)
+    _same_bytes("session steps", first, "per-call SambaStack.step", want_first)
+    _same_bytes("session sync_state", synced[0], "per-call state", plain_synced[0])
+    _same_bytes("session sync_state cursors", synced[1], "per-call state cursors", plain_synced[1])
+    _same_bytes("steps after load_state", after, "per-call steps after the same four tokens", want)
+    _same_bytes("final sync_state", resident[0], "per-call final state", plain_final[0])
+    _same_bytes("final sync_state cursors", resident[1], "per-call final cursors", plain_final[1])
+    return _fit(dict(first=d(first), after=d(after), state=d(resident[0]), cursors=d(resident[1])))
+
+
+# lane vdv-fin (2026-11-24): the reason mamba1-decode-session and transformer-decode-session carry.
+_batch_decl("n/a:fixed-session-batch (a decode session is opened for state.batch_size and its step refuses any "
+            "other row count by name, so a row alone is a different session and not a smaller batch of this "
+            "call; the per-call SambaStack.step the session is held to in the cell is the samba lanes' path)",
+            "samba-decode-session")
 
 
 # ---------------------------------------------------------------- training.chunked_lm_head_loss
@@ -779,10 +845,49 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(dict(logits=d(out), held=d(held)))
 
 
-# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
-# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
-# (lane `samba-optimizer-state`: the stack's resident AdamW state round trip and maximize; the optimizer's
-# state round trip and maximize keep lanes nn-tr-optim-state, optim-io-capability and optim-maximize.)
+# ---------------------------------------------------------------- SambaStack: optimizer state and maximize
+
+@lane("samba-optimizer-state")
+def _(ml, X, yc, yr, Xh=None):
+    """The Samba stack's resident optimizer state: a stack takes one step,
+    `state_dict()` (the slot's moments downloaded, `optimizer_resident_download`)
+    and a second step; a second stack whose slot is already open (one step on
+    other rows) `load_state_dict`s the saved state (`optimizer_resident_upload`)
+    and takes the same second step. Its parameters and logits are held byte for
+    byte in the cell to the uninterrupted stack's, which is load_state_dict's
+    claim. Then `optimizer.maximize = True` on the `samba` lane's stack with
+    dropout 0.1, two steps (on a GPU column the resident step with the
+    maximize word, `optimizer_resident_step_io`). Parts: the saved moments, the
+    resumed parameters and logits, the maximized parameters."""
+    d = _coverage_digester(ml)
+    T = ml.training
+    cfg = ml.SambaConfig(vocab=256, d_model=32, layers=("mamba3", "attention"), n_heads=2, intermediate=64)
+    ids = _ids(X, 8, 17)
+    win = [(ids[2 * k:2 * k + 2, :-1], ids[2 * k:2 * k + 2, 1:]) for k in range(4)]  # glue: four (2, 16) windows
+
+    def flat(m):
+        p = dict(m.named_parameters())
+        return np.concatenate([np.asarray(p[k], dtype=np.float32).reshape(-1) for k in sorted(p)])  # glue: names
+
+    a = ml.SambaStack(cfg, generator=T.Generator(1), lr=1e-3)
+    a.train_step(*win[0])
+    saved = a.state_dict()
+    a.train_step(*win[1])
+    b = ml.SambaStack(cfg, generator=T.Generator(1), lr=1e-3)
+    b.train_step(*win[2])
+    b.load_state_dict(saved)
+    b.train_step(*win[1])
+    _same_bytes("resumed stack parameters", flat(b), "uninterrupted stack parameters", flat(a))
+    logits = np.asarray(b.forward(ids[:2, :-1]))
+    _same_bytes("resumed stack logits", logits, "uninterrupted stack logits", np.asarray(a.forward(ids[:2, :-1])))
+    moments = np.concatenate([np.asarray(saved[k], dtype=np.float32).reshape(-1) for k in ("exp_avg", "exp_avg_sq")])
+    c = ml.SambaStack(ml.SambaConfig(vocab=256, d_model=32, layers=("mamba3", "attention"), n_heads=2,
+                                     intermediate=64, dropout=0.1),
+                      generator=T.Generator(1), lr=1e-3)
+    c.optimizer.maximize = True
+    for k in range(2):  # glue: two maximized steps
+        c.train_step(*win[k])
+    return _fit(dict(moments=d(moments), resumed=d(flat(b)), logits=d(logits), maximize=d(flat(c))))
 
 
 # ---------------------------------------------------------------- sequence optimizers: state_dict and load_state_dict
@@ -1406,7 +1511,7 @@ _batch_decl("n/a:coverage-probe (the lane checks one public call path the releas
             "sequence-onnx-import", "transformer-decode-load-state", "safetensors-widen-f16",
             "sequence-program-save-load", "hf-causal-lm-stream", "ivf-short-fill", "sequence-device-tensor",
             "mamba2-decode-session", "mamba3-decode-session", "training-chunked-lm-head",
-            "training-mlp-sessions", "sequence-optimizer-state",
+            "training-mlp-sessions", "samba-optimizer-state", "sequence-optimizer-state",
             "sequence-adafactor-device", "sequence-lamb-device",
             "x-huber-outliers", "x-sgd-clf-proba", "x-logistic-cv-proba",
             "x-decomp-rsvd-rank-deficient",

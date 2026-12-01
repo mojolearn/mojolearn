@@ -397,6 +397,11 @@ def recipe(name, mode, extra):
     if name == "Embedding":
         m = M.Embedding(16, 4, **kw)
         return m, lambda: None, {"forward": lambda: m.forward(IDS)}, lambda r: r.forward(IDS)
+    if name == "SambaStack":
+        from mojolearn.training import Generator
+        m = M.SambaStack(M.SambaConfig(vocab=16, d_model=16, layers=("mamba3",)), generator=Generator(7), **kw)
+        return m, lambda: None, {"train_step": lambda: m.train_step(IDS[:, :-1].copy(), IDS[:, 1:].copy()),
+                                 "forward": lambda: m.forward(IDS)}, None
     raise KeyError(name)
 def run_recipe(name, extra, mode):
     try:
@@ -605,7 +610,7 @@ WALK = [
     ["MLPRegressor", "reg", {"random_state": 0, "max_iter": 20}],
     # lane fx-fast-mask, 2026-11-20: the families that were off (TSA, NEURAL, XCNN, XSEQ, LINALG), one recipe per
     # public form (the `recipe` function of the child): forecasters, recurrent nets, Sequential, the CNN classifier
-    # and layers, the embedding, ARIMA, Cholesky and the resampling functions.
+    # and layers, the embedding, the Samba stack, ARIMA, Cholesky and the resampling functions.
     ["ARIMA", "recipe", {}],
     ["Cholesky", "recipe", {}],
     ["bootstrap", "recipe", {}],
@@ -621,6 +626,7 @@ WALK = [
     ["Conv2d", "recipe", {}],
     ["LayerNorm", "recipe", {}],
     ["Embedding", "recipe", {}],
+    ["SambaStack", "recipe", {}],
 ]
 
 #: The door family (core/mode_answer.mojo MODE_FAMILY_<name>) whose answer step each estimator's doors hold;
@@ -655,7 +661,7 @@ ESTIMATOR_FAMILY = {
     "ARIMA": "TSA", "Cholesky": "LINALG", "bootstrap": "LINALG", "ETS": "XSEQ", "Theta": "XSEQ",
     "CrostonClassic": "XSEQ", "GARCH": "XSEQ", "GRUClassifier": "XSEQ", "LSTMRegressor": "XSEQ",
     "RNNClassifier": "XSEQ", "Sequential": "NEURAL", "CNNClassifier": "XCNN", "Conv2d": "XCNN",
-    "LayerNorm": "NEURAL", "Embedding": "NEURAL",
+    "LayerNorm": "NEURAL", "Embedding": "NEURAL", "SambaStack": "NEURAL",
 }
 
 
