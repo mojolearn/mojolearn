@@ -1849,7 +1849,7 @@ LANE_REVISIONS = {
     # bound an int max_iter / n_iter above 8 to 8 and an int n_init above 2 to 2 (generic.py `_generic_BOUNDS`,
     # checks_generic.py `_checks_generic_BOUNDS`)
     "generic-attrs-trees": "integrate-20261201-3",  # lanes arms-all-api-4, explainers-1 and earlier (NON_SIZE_REVISIONS)
-    "generic-pickle-trees": "integrate-20261201-3",  # lanes arms-all-api-4, explainers-1 and earlier (NON_SIZE_REVISIONS)
+    "generic-pickle-trees": "pickle-explainers-20261201-1",  # lanes pickle-explainers-1, arms-all-api-4, explainers-1 and earlier (NON_SIZE_REVISIONS)
     "generic-digest-trees": "integrate-20261201-3",  # lanes arms-all-api-4, explainers-1 and earlier (NON_SIZE_REVISIONS)
     "check-generic-trees": "integrate-20261201-3",  # lanes arms-all-api-4, explainers-1 and earlier (NON_SIZE_REVISIONS)
     "generic-attrs-linear": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
@@ -2287,6 +2287,11 @@ NON_SIZE_REVISIONS = {
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): attributes that name the side (device, resident) and the NOT_STATE records (n_boruvka_rounds_) are not digested; IVFIndex list_data_ and IVFPQIndex codes_ are read by name on every side; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations; fixture sizes unchanged"),
     "generic-pickle-trees": (
+        "2026-12-01 (lane pickle-explainers-1): a Kernel or PermutationExplainer built with device=\"cpu\" on a "
+        "GPU install no longer keeps its run context (the connection dictionary) in `_method`, so its pickle and "
+        "deepcopy copies are taken and answer as on the GPU side (they raised on the CPU side and the part read "
+        "the raise); the CPU side's KernelExplainer and PermutationExplainer parts change; fixture sizes "
+        "unchanged. Before that: "
         "2026-12-01 (lane arms-all-api-4): ImportedTreeModel thresholds come from the fixture rows taken three times, so it is built; fixture sizes unchanged. ALSO 2026-12-01, lane explainers-1: the explainers store device=None under its own name (get_params, so the "
         "clone, now answers), an explainer built with device= runs where it says (the route its door kept before "
         "storing device is dropped), and the device explainer's forest is back to the sequential engine's strict "
