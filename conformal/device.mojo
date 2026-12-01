@@ -379,15 +379,17 @@ def _sorted(ctx: DeviceContext, mut keys: DeviceBuffer[DType.uint64], n: Int) ra
     return out^
 
 
-def _launch_level_q(ctx: DeviceContext, sorted: DeviceBuffer[DType.uint64], m: Int,
-                    levels: DeviceBuffer[DType.uint64], nl: Int, clip: Bool, q: DeviceBuffer[DType.uint64]) raises:
+def _launch_level_q(ctx: DeviceContext, mut sorted: DeviceBuffer[DType.uint64], m: Int,
+                    mut levels: DeviceBuffer[DType.uint64], nl: Int, clip: Bool,
+                    mut q: DeviceBuffer[DType.uint64]) raises:
+    # every buffer parameter is `mut`: a kernel pointer taken from an immutable borrow is refused (AGENTS.md part 6)
     ctx.enqueue_function[k_level_q](sorted.unsafe_ptr(), Int32(m), levels.unsafe_ptr(), Int32(nl),
                                     Int32(1 if clip else 0), q.unsafe_ptr(), grid_dim=_grid(nl), block_dim=CONF_TPB)
 
 
-def _launch_bounds(ctx: DeviceContext, yhat: DeviceBuffer[DType.uint64], sigma: DeviceBuffer[DType.uint64], n: Int,
-                   normalized: Bool, q: DeviceBuffer[DType.uint64], nl: Int,
-                   dst: DeviceBuffer[DType.uint64]) raises:
+def _launch_bounds(ctx: DeviceContext, mut yhat: DeviceBuffer[DType.uint64],
+                   mut sigma: DeviceBuffer[DType.uint64], n: Int, normalized: Bool, mut q: DeviceBuffer[DType.uint64], nl: Int,
+                   mut dst: DeviceBuffer[DType.uint64]) raises:
     ctx.enqueue_function[k_bounds](yhat.unsafe_ptr(), sigma.unsafe_ptr(), Int32(n), Int32(1 if normalized else 0),
                                    q.unsafe_ptr(), Int32(nl), dst.unsafe_ptr(), grid_dim=_grid(n), block_dim=CONF_TPB)
 
@@ -451,8 +453,8 @@ def _dev_sorted_iv(ctx: DeviceContext, q: ConfReq) raises:
     _ = out^
 
 
-def _launch_sets(ctx: DeviceContext, q: ConfReq, lam: UInt64, qb: DeviceBuffer[DType.uint64],
-                 kreg: DeviceBuffer[DType.uint64]) raises:
+def _launch_sets(ctx: DeviceContext, q: ConfReq, lam: UInt64, mut qb: DeviceBuffer[DType.uint64],
+                 mut kreg: DeviceBuffer[DType.uint64]) raises:
     """The sets of the request's n test rows (in3) into out0, from each level's Q and k_reg words."""
     var n = q.n
     var kc = q.k
@@ -600,8 +602,8 @@ def _dev_folds(ctx: DeviceContext, q: ConfReq) raises:
     _ = folds^
 
 
-def _cross_intervals(ctx: DeviceContext, q: ConfReq, resid: DeviceBuffer[DType.uint64],
-                     sorted: DeviceBuffer[DType.uint64]) raises:
+def _cross_intervals(ctx: DeviceContext, q: ConfReq, mut resid: DeviceBuffer[DType.uint64],
+                     mut sorted: DeviceBuffer[DType.uint64]) raises:
     """The method's ends (conformal/cross.mojo `cross_intervals`) of the request's m test rows into out0."""
     var n = q.n
     var n_folds = q.k
@@ -633,9 +635,11 @@ def _cross_intervals(ctx: DeviceContext, q: ConfReq, resid: DeviceBuffer[DType.u
             ctx.synchronize()
         else:
             var yh = _up(ctx, q.in4, n_test)
-            _launch_bounds(ctx, yh, yh, n_test, False, qb, nl, out)
+            var unused_sigma = _new(ctx, 1)  # never read (the base interval is unscaled); a separate buffer
+            _launch_bounds(ctx, yh, unused_sigma, n_test, False, qb, nl, out)
             ctx.synchronize()
             _ = yh^
+            _ = unused_sigma^
         _ = qb^
     _down(ctx, out, 0, n_test * 2 * nl, q.out0)
     _ = folds^
@@ -688,8 +692,8 @@ def _dev_aggregate(ctx: DeviceContext, q: ConfReq) raises:
     _ = out^
 
 
-def _launch_cqr_bounds(ctx: DeviceContext, q: ConfReq, s_low: DeviceBuffer[DType.uint64],
-                       s_high: DeviceBuffer[DType.uint64], s_sym: DeviceBuffer[DType.uint64]) raises:
+def _launch_cqr_bounds(ctx: DeviceContext, q: ConfReq, mut s_low: DeviceBuffer[DType.uint64],
+                       mut s_high: DeviceBuffer[DType.uint64], mut s_sym: DeviceBuffer[DType.uint64]) raises:
     var n = q.n
     var qb = _new(ctx, 2)
     ctx.enqueue_function[k_cqr_q](s_low.unsafe_ptr(), s_high.unsafe_ptr(), s_sym.unsafe_ptr(), Int32(q.m), q.w0,
