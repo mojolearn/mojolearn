@@ -197,9 +197,12 @@ up)
     # root over ssh, so tools/box_archive.sh, box_persist and the gate's /root paths work as on DigitalOcean
     # shellcheck disable=SC2086
     perl -e 'alarm shift; exec @ARGV' 60 ssh $SSH_OPTS "$user@$IP" \
-        "sudo -n -H bash -c 'install -d -m 700 /root/.ssh && cat ~$user/.ssh/authorized_keys >> /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys && echo ROOT_KEYS_OK'" \
+        "sudo -n -H bash -c 'install -d -m 700 /root/.ssh && cat ~$user/.ssh/authorized_keys > /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys && install -d /etc/ssh/sshd_config.d && printf \"PermitRootLogin prohibit-password\\nPubkeyAuthentication yes\\n\" > /etc/ssh/sshd_config.d/00-mojolearn-root.conf && { grep -q \"^Include /etc/ssh/sshd_config.d\" /etc/ssh/sshd_config || sed -i \"1i Include /etc/ssh/sshd_config.d/*.conf\" /etc/ssh/sshd_config; } && { systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || service ssh reload; } && echo ROOT_KEYS_OK'" \
         < /dev/null | grep -q ROOT_KEYS_OK || die "passwordless sudo for $user is not available, or root's keys could not be set"
-    bx 40 true < /dev/null || die "root ssh does not answer on $IP:$PORT (sshd PermitRootLogin?)"
+    # 2026-12-01, first real rent: the image's sshd refused root ("Permission denied (publickey,password)") although
+    # root's keys were set: PermitRootLogin was off and root's own authorized_keys could carry a forced command. The
+    # step above now writes root's keys from the login user's and allows key-only root login in a drop-in.
+    sleep 3; bx 40 true < /dev/null || { sleep 10; bx 40 true < /dev/null; } || die "root ssh does not answer on $IP:$PORT (sshd PermitRootLogin?)"
     printf 'PROVIDER=hotaisle\nVM_REF=%q\nVM_NAME=%q\nIP=%q\nPORT=%q\nSSH_TARGET=%q\nPOD_ID=%q\nGPU=%q\nSIZE=%q\nPRICE=%q\nCOST_HR=%q\nMIN_BILLED_MIN=%q\nDESC=%q\nRENTAL_OWNER=%q\nRENTAL_TASK=%q\nCREATED=%q\n' \
         "$VM_REF" "$VM_NAME" "$IP" "$PORT" "-p $PORT root@$IP" "$VM_REF" "1x MI300X (Hot Aisle VM)" "1x-MI300X-VM" \
         "$(( price / 100 )).$(printf '%02d' $(( price % 100 )))" "$(( price / 100 )).$(printf '%02d' $(( price % 100 )))" \
