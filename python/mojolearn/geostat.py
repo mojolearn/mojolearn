@@ -8,6 +8,11 @@ device. The empirical variogram follows GSTools' ``vario_estimate``; the kriging
 """
 from ._geostat_door import (CALL as _CALL, CONTEXT as _CONTEXT, VARIO, STANDARD_BINS, MODEL_FIT, MODEL_EVAL,
                             KRIGE_INIT, KRIGE_EXEC)
+# `digest_` and `training_digest_` (lane cov-nf-d, 2026-12-01): the shared estimator base gives the fitted classes
+# below the one native digest read (bindings/fitted_digest_door.mojo); `_digest_rows_geostat` names the private
+# fields that decide their answers. Nothing here runs at fit or at a call: one declaration per class, at import.
+from ._mode import CheckMixin as _CheckMixin
+from . import _digest_rows_geostat  # noqa: F401  (import-time: the family's rows of the digest tables)
 
 __all__ = ["vario_estimate", "standard_bins", "VariogramModel", "SimpleKriging", "OrdinaryKriging",
            "UniversalKriging", "OrdinaryKriging3D"]
@@ -120,7 +125,7 @@ def standard_bins(pos=None, dim=2, latlon=False, mesh_type="unstructured", field
     return _CALL(STANDARD_BINS, (pos, dim, latlon, mesh_type, field_shape, max_dist, bin_no), _CONTEXT)
 
 
-class VariogramModel:
+class VariogramModel(_CheckMixin):
     """A variogram model, its least-squares fit to an empirical variogram and its evaluation.
 
     The models follow PyKrige's parameterisation with ``(psill, range, nugget)``: spherical
@@ -150,6 +155,11 @@ class VariogramModel:
         Iterations of the fit.
     converged_ : bool
         Whether the fit's stopping test held.
+    digest_ : str
+        The hash of the fitted model (its kind, ``nu`` and fitted parameters): the same string on every device for
+        the same fit, so two fits can be compared.
+    training_digest_ : str
+        The hash of the fit's record (``n_iter_``, ``converged_``).
 
     Examples
     --------
@@ -204,7 +214,7 @@ _KRIGING_NOTES = """
 """
 
 
-class _Kriging:
+class _Kriging(_CheckMixin):
     _kind = _ORDINARY
 
     def execute(self, style, xpoints, ypoints, mask=None, backend="vectorized", n_closest_points=None):
@@ -274,6 +284,9 @@ class OrdinaryKriging(_Kriging):
         The experimental variogram.
     variogram_model_parameters : Array of shape (3,), float32
         ``[psill, range, nugget]``.
+    digest_ : str
+        The hash of the state that decides every `execute` answer (the data, the drift rows, the variogram model and
+        the settings `execute` reads): the same string on every device for the same data and parameters.
 
     Examples
     --------

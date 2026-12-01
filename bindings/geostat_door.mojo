@@ -784,6 +784,9 @@ def geo_krige_init(args: PythonObject, context: PythonObject) raises -> PythonOb
     py_setattr(obj, "_geo_words", Python.tuple(kind, vkind, nu, m, Int(linear), len(spec), offset.cast[DType.float64](),
                                               scaling.cast[DType.float64](), angle.cast[DType.float64](), Int(aniso)))
     py_setattr(obj, "_geo_factor", PythonObject(None))
+    # fitted from construction (PyKrige fits in the constructor): `digest_` hashes the fields above
+    # (python/mojolearn/_digest_rows_geostat.py); lane cov-nf-d, 2026-12-01
+    py_setattr(obj, "_mojolearn_fitted", PythonObject(True))
     _ = rwords^
     _ = vwords^
     _ = za
