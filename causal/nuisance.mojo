@@ -11,7 +11,9 @@ run on the CPU column, called natively (compiled into this family's host binding
                50 line-search steps, gradient tolerance `tol`, change tolerance `tol * 0.01`: the arguments
                python/mojolearn/linear_model.py LogisticRegression passes for a two-class fit.
                Its probabilities: core/classical_host_predict.mojo `host_qn_decision_into` (the pinned decision)
-               then `host_qn_sigmoid_into` (float64 `1 / (1 + exp(-z))`), the predict_proba bodies of that class.
+               then float64 `1 / (1 + exp(-z))` (causal/bodies.mojo `proba_word`, `host_qn_sigmoid_into`'s
+               expression word for word), the predict_proba bodies of that class. The device column runs the
+               linear family's device decision (glm/qn_infer.mojo `qn_scores_resident`) and the same `proba_word`.
     linear     glm/host/glm_oracle.mojo `host_ols_fit` (LinearRegression's least squares, eigen route, minimum norm
                when wide) or `host_ridge_fit` (Ridge's eigen route): both fit without an intercept, so with
                `fit_intercept` the columns and the target are centred first (float64 means in the fixed fold of
@@ -24,13 +26,14 @@ STATE: none. The fits keep no global, table or cache, so compiling them into thi
 binding (a second copy of the same functions) shares nothing between the two images. The fits run serially inside
 (no host split), so the family runs independent fits (folds, arms, stages) as tasks of one host split.
 """
-from core.classical_host_predict import host_qn_decision_into, host_qn_sigmoid_into
+from core.classical_host_predict import host_qn_decision_into
 from core.host_predict_threads import host_predict_task_count, host_predict_chunk
 from core.host_parallel import host_parallelize
 from glm.estimators_host_impl import qn_fit_host_run
 from glm.host.glm_oracle import host_ols_fit, host_ridge_fit
 from glm.host.qn_oracle import QN_LOSS_LOGISTIC
 from causal.common import F32P, F64P, CAUSAL_CHUNK, chunks_of, tasks_for, ptr32, ptr64, mul
+from causal.bodies import w64, proba_word
 
 #: The regressor kinds of `LinearSpec.kind`.
 comptime REG_OLS = 0
@@ -74,21 +77,21 @@ def logit_proba(x: F32P, coef: F32P, n: Int, d: Int, intercept: Bool, dst: F64P)
     if n <= 0:
         return
     var z = List[Float32](length=n, fill=0.0)
-    var both = List[Float64](length=2 * n, fill=0.0)
     var tasks = host_predict_task_count(n)
     host_qn_decision_into(x, coef, ptr32(z), n, d, intercept, tasks)
-    host_qn_sigmoid_into(ptr32(z), ptr64(both), n, tasks)
-    var bp = ptr64(both)
-    var units = tasks_for(n, n)
+    var zp = ptr32(z)
+    var dw_ = w64(Int(dst))
+    var units = tasks_for(n, 20 * n)
     var chunk = host_predict_chunk(n, units)
 
-    def pick(unit: Int) {imm chunk, imm n, imm bp, imm dst}:
+    def pick(unit: Int) {imm chunk, imm n, imm zp, imm dw_}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            dst[i] = bp[2 * i + 1]
+            # causal/bodies.mojo proba_word: host_qn_sigmoid_into's 1 / (1 + exp(-z)), word for word, the body the
+            # device column (causal/device.mojo k_proba) runs after the linear family's device decision
+            dw_[i] = proba_word(zp[i])
 
     host_parallelize(pick, units)
     _ = len(z)
-    _ = len(both)
 
 
 def col_means(x: F32P, n: Int, d: Int) -> List[Float64]:
