@@ -79,6 +79,9 @@ _SCHED = {"constant": 0, "step": 1, "exponential": 2,
           "multi_step": 3, "cosine": 4, "cosine_warm_restarts": 5, "linear_warmup": 6, "one_cycle": 7,
           "reduce_on_plateau": 8,
           # lane nn-optim end
+          # lane p090n-optim begin (autograd/nn_optim.mojo NN_SCHED_LINEAR .. NN_SCHED_WARMUP_COSINE)
+          "linear": 9, "constant_factor": 10, "polynomial": 11, "cyclic": 12, "warmup_cosine": 13,
+          # lane p090n-optim end
           }
 _OUT_RAW, _OUT_SOFTMAX, _OUT_SIGMOID, _OUT_PROBA2, _OUT_ARGMAX, _OUT_THRESHOLD = 0, 1, 2, 3, 4, 5
 # sequence/ops.mojo OPT_*: "momentum" is SGD with a momentum buffer.
@@ -86,6 +89,9 @@ _OPT = {"sgd": 0, "momentum": 0, "adam": 1, "adamw": 2,
         # lane nn-optim begin (autograd/nn_optim.mojo NN_OPT_*)
         "rmsprop": 3, "adagrad": 4, "lamb": 10, "adafactor": 11,
         # lane nn-optim end
+        # lane p090n-optim begin (autograd/nn_optim.mojo NN_OPT_ADAMAX .. NN_OPT_ADADELTA)
+        "adamax": 8, "nadam": 9, "radam": 12, "adadelta": 13,
+        # lane p090n-optim end
         }
 # core/cast_in.mojo CAST_KIND_* and item size -> the classes_ dtype of a
 # loaded checkpoint
@@ -2009,15 +2015,20 @@ class Sequential(_CheckMixin):
 
     def compile(self, loss="mse", optimizer="adam", lr=1e-3, *, momentum=None, nesterov=False,
                 beta1=0.9, beta2=0.999, eps=None, weight_decay=None, schedule="constant",
-                step_size=1, gamma=0.1, huber_delta=1.0, tol=1e-4, n_iter_no_change=0,
+                step_size=1, gamma=None, huber_delta=1.0, tol=1e-4, n_iter_no_change=0,
                 reduction="mean", pos_weight=1.0, beta=1.0, blank=0, zero_infinity=False,
                 alpha=0.99, centered=False, lr_decay=0.0, initial_accumulator_value=0.0,
-                max_grad_norm=1.0, trust_clip=False, always_adapt=False,
+                max_grad_norm=None, trust_clip=False, always_adapt=False,
                 milestones=None, T_max=None, eta_min=0.0, T_0=None, T_mult=1,
                 warmup_steps=0, total_steps=None, pct_start=0.3, anneal_strategy="cos",
                 div_factor=25.0, final_div_factor=1e4, three_phase=False,
-                factor=0.1, patience=10, threshold=1e-4, cooldown=0, min_lr=0.0, cycle_momentum=True,
-                param_groups=None, no_decay=None):
+                factor=None, patience=10, threshold=1e-4, cooldown=0, min_lr=0.0, cycle_momentum=True,
+                param_groups=None, no_decay=None,
+                start_factor=1.0 / 3, end_factor=1.0, total_iters=5, power=1.0,
+                base_lr=None, max_lr=None, step_size_up=2000, step_size_down=None, mode="triangular",
+                scale_fn=None, scale_mode="cycle", momentum_decay=4e-3, decoupled_weight_decay=False,
+                rho=0.9, clip_grad_value=None, accumulation_steps=1,
+                log_input=True, full=False, margin=1.0, p=1, ignore_index=-100):
         """Choose the loss, optimizer and learning-rate schedule.
 
         Parameters
@@ -2055,10 +2066,12 @@ class Sequential(_CheckMixin):
             classes; one class takes the binary cross-entropy with logits;
             ``token_cross_entropy`` trains a model ending in
             :meth:`lm_head` on ``(n_samples, length)`` int32 token ids.
-        optimizer : {'sgd', 'momentum', 'adam', 'adamw', 'rmsprop', 'adagrad', 'lamb', 'adafactor'}, default 'adam'
-            ``'momentum'`` is SGD with ``momentum``. ``'rmsprop'`` and
-            ``'adagrad'`` follow ``torch.optim.RMSprop`` and
-            ``torch.optim.Adagrad``; ``'lamb'`` is LAMB as in timm's
+        optimizer : {'sgd', 'momentum', 'adam', 'adamw', 'rmsprop', 'adagrad', 'lamb', 'adafactor', \
+'nadam', 'radam', 'adamax', 'adadelta'}, default 'adam'
+            ``'momentum'`` is SGD with ``momentum``. ``'rmsprop'``,
+            ``'adagrad'``, ``'nadam'``, ``'radam'``, ``'adamax'`` and
+            ``'adadelta'`` follow ``torch.optim.RMSprop``, ``Adagrad``,
+            ``NAdam``, ``RAdam``, ``Adamax`` and ``Adadelta``; ``'lamb'`` is LAMB as in timm's
             ``Lamb`` (bias correction and gradient averaging on, the
             layer-wise trust ratio applied to each parameter tensor).
             Adafactor uses row and column variances for a matrix and one variance
@@ -2067,21 +2080,28 @@ class Sequential(_CheckMixin):
             and its parameter-scale floor is 0.001. The scalar eps sets its first
             epsilon (default: float32 machine epsilon).
         lr : float, default 1e-3
-            Learning rate (> 0); the peak rate of ``'one_cycle'`` and
-            ``'linear_warmup'``.
+            Learning rate (> 0); the peak rate of ``'one_cycle'``,
+            ``'linear_warmup'`` and ``'warmup_cosine'``. The default is
+            1e-3 for every optimizer (PyTorch's own defaults are 1e-2 for
+            RMSprop and Adagrad, 2e-3 for NAdam and Adamax, 1.0 for
+            Adadelta).
         momentum : float or None, default None
             Momentum of ``'momentum'`` (None: 0.9) and of ``'rmsprop'``
             (None: 0).
         nesterov : bool, default False
             Nesterov momentum for ``'momentum'``.
         beta1, beta2 : float
-            Moment decays of ``'adam'``, ``'adamw'`` and ``'lamb'``.
+            Moment decays of ``'adam'``, ``'adamw'``, ``'lamb'``,
+            ``'nadam'``, ``'radam'`` and ``'adamax'`` (PyTorch's
+            ``betas``).
         eps : float or None, default None
             Denominator term. None: 1e-8, or 1e-10 for ``'adagrad'`` and
-            1e-6 for ``'lamb'``.
+            1e-6 for ``'lamb'`` and ``'adadelta'``.
         weight_decay : float or None, default None
-            L2 penalty (sgd, momentum, adam, rmsprop, adagrad) or
-            decoupled decay (adamw, lamb). None: 0, or 0.01 for ``'lamb'``.
+            L2 penalty (sgd, momentum, adam, rmsprop, adagrad, adamax,
+            adadelta, and nadam and radam unless
+            ``decoupled_weight_decay``) or decoupled decay (adamw, lamb).
+            None: 0, or 0.01 for ``'lamb'``.
         schedule : str, default 'constant'
             The learning-rate schedule:
 
@@ -2106,10 +2126,29 @@ class Sequential(_CheckMixin):
             - ``'reduce_on_plateau'``: ``ReduceLROnPlateau`` in ``'min'``
               mode on the validation loss when ``fit`` has
               ``validation_data``, else on the epoch's training loss.
+            - ``'linear'``: ``LinearLR`` per epoch, ``lr`` times a factor
+              moving linearly from ``start_factor`` to ``end_factor`` over
+              ``total_iters`` epochs.
+            - ``'constant_factor'``: ``ConstantLR`` per epoch, ``lr`` times
+              ``factor`` for the first ``total_iters`` epochs, then ``lr``.
+            - ``'polynomial'``: ``PolynomialLR`` per epoch, ``lr (1 -
+              min(e, total_iters) / total_iters) ** power``.
+            - ``'cyclic'``: ``CyclicLR`` per optimizer step between
+              ``base_lr`` and ``max_lr`` (``mode`` ``'triangular'``,
+              ``'triangular2'`` or ``'exp_range'``); it cycles the learning
+              rate only, so it needs ``cycle_momentum=False``.
+            - ``'warmup_cosine'``: per optimizer step, rises linearly to
+              ``lr`` over ``warmup_steps`` steps, then follows a cosine to
+              ``eta_min`` at ``total_steps`` and stays there.
+
+            PyTorch's schedulers keep their closed forms here (the value at
+            each epoch or step is the formula's, rounded once to float32).
         step_size : int, default 1
             Epochs between ``'step'`` decays.
-        gamma : float, default 0.1
-            Decay factor of ``'step'``, ``'multi_step'`` and ``'exponential'``.
+        gamma : float or None, default None
+            Decay factor of ``'step'``, ``'multi_step'`` and ``'exponential'``
+            (None: 0.1), and of ``'cyclic'`` in ``'exp_range'`` mode (None:
+            1.0).
         huber_delta : float, default 1.0
             Threshold of the Huber loss.
         reduction : {'mean', 'sum', 'batchmean'}, default 'mean'
@@ -2151,9 +2190,21 @@ class Sequential(_CheckMixin):
             Learning-rate decay of ``'adagrad'``.
         initial_accumulator_value : float, default 0.0
             Starting value of ``'adagrad'``'s sum of squares.
-        max_grad_norm : float or None, default 1.0
-            ``'lamb'``: clip the global gradient norm to this value before
-            the update; None does not clip.
+        max_grad_norm : float or None, default None
+            Clip the norm of all the gradients together to this value
+            before each update, as ``torch.nn.utils.clip_grad_norm_``; None
+            or 0 does not clip. ``'lamb'`` clips inside its own update, and
+            its None is timm's default 1.0 (0 does not clip).
+        clip_grad_value : float or None, default None
+            Clamp every gradient to ``[-clip_grad_value, clip_grad_value]``
+            before each update (after ``max_grad_norm``), as
+            ``torch.nn.utils.clip_grad_value_``; None or 0 does not clamp.
+        accumulation_steps : int, default 1
+            Batches whose gradients are averaged into one optimizer step:
+            the optimizer steps after every ``accumulation_steps`` batches
+            and after an epoch's last batch, with the mean gradient of the
+            batches since its last step. The schedules that move per
+            optimizer step count these steps.
         trust_clip, always_adapt : bool, default False
             ``'lamb'``: clip the trust ratio to 1; apply the trust ratio
             even without weight decay.
@@ -2162,26 +2213,56 @@ class Sequential(_CheckMixin):
         T_max : int or None, default None
             ``'cosine'``: epochs of the half cosine (required).
         eta_min : float, default 0.0
-            The lowest rate of ``'cosine'`` and ``'cosine_warm_restarts'``.
+            The lowest rate of ``'cosine'``, ``'cosine_warm_restarts'`` and
+            ``'warmup_cosine'``.
         T_0 : int or None, default None
             ``'cosine_warm_restarts'``: epochs of the first cycle (required).
         T_mult : int, default 1
             ``'cosine_warm_restarts'``: growth of each cycle.
         warmup_steps : int, default 0
-            ``'linear_warmup'``: optimizer steps of the warmup.
+            ``'linear_warmup'`` and ``'warmup_cosine'``: optimizer steps of
+            the warmup.
         total_steps : int or None, default None
-            ``'linear_warmup'`` and ``'one_cycle'``: the optimizer steps of
-            the schedule (required). A ``'one_cycle'`` fit may not run more.
+            ``'linear_warmup'``, ``'warmup_cosine'`` and ``'one_cycle'``: the
+            optimizer steps of the schedule (required). A ``'one_cycle'``
+            fit may not run more.
         pct_start, anneal_strategy, div_factor, final_div_factor, three_phase
             ``'one_cycle'``: as ``OneCycleLR`` (defaults 0.3, ``'cos'``, 25,
             1e4, False).
         cycle_momentum : bool, default True
-            ``'one_cycle'``: PyTorch's default True also cycles the
-            momentum, which this schedule does not; pass False (True is
-            refused with that reason).
+            ``'one_cycle'`` and ``'cyclic'``: PyTorch's default True also
+            cycles the momentum, which these schedules do not; pass False
+            (True is refused with that reason).
         factor, patience, threshold, cooldown, min_lr
             ``'reduce_on_plateau'``: as ``ReduceLROnPlateau`` (defaults 0.1,
-            10, 1e-4 relative, 0, 0).
+            10, 1e-4 relative, 0, 0). ``factor`` is also
+            ``'constant_factor'``'s (``ConstantLR``'s default 1/3); None
+            takes the schedule's default.
+        start_factor, end_factor, total_iters : float, float, int
+            ``'linear'``: as ``LinearLR`` (defaults 1/3, 1.0, 5 epochs);
+            ``total_iters`` is also the epochs of ``'constant_factor'`` and
+            ``'polynomial'`` (default 5).
+        power : float, default 1.0
+            ``'polynomial'``: the exponent of ``PolynomialLR``.
+        base_lr, max_lr : float or None
+            ``'cyclic'``: the cycle's lower and upper rates; ``base_lr``
+            None is ``lr`` (each parameter group's own), ``max_lr`` is
+            required.
+        step_size_up, step_size_down, mode, scale_mode
+            ``'cyclic'``: as ``CyclicLR`` (defaults 2000 optimizer steps up,
+            ``step_size_down`` None the same down, ``'triangular'``,
+            ``'cycle'``).
+        scale_fn : None
+            ``'cyclic'``: a Python function cannot be called by a fit; any
+            value but None is refused (use ``mode``).
+        momentum_decay : float, default 4e-3
+            ``'nadam'``: as ``torch.optim.NAdam``.
+        decoupled_weight_decay : bool, default False
+            ``'nadam'`` and ``'radam'``: decay the weights as AdamW does
+            (``p * (1 - lr weight_decay)``) instead of adding an L2 term to
+            the gradient.
+        rho : float, default 0.9
+            ``'adadelta'``: the running averages' decay.
         param_groups : list of dict or None, default None
             Optimizer settings per group of parameters, as PyTorch's
             ``param_groups``: each dict names its parameters with
@@ -2199,7 +2280,9 @@ class Sequential(_CheckMixin):
             schedule scales every group's rate from that group's own
             ``lr``; ``'lamb'``'s gradient clip (``max_grad_norm``) is one
             norm over every group's gradients. Not available with
-            ``'reduce_on_plateau'``.
+            ``'reduce_on_plateau'``, ``'linear'``, ``'constant_factor'``,
+            ``'polynomial'``, ``'cyclic'``, ``'warmup_cosine'``,
+            ``'nadam'``, ``'radam'``, ``'adamax'`` or ``'adadelta'``.
         no_decay : str or list of str or None, default None
             Parameter-name endings (``"bias"``) whose parameters train with
             ``weight_decay=0`` in whatever group they belong to.
@@ -2218,12 +2301,15 @@ class Sequential(_CheckMixin):
         >>> model = model.compile(optimizer="rmsprop", lr=0.01, schedule="cosine", T_max=20)
         >>> model = model.compile(optimizer="adamw", lr=1e-3, weight_decay=0.01, no_decay="bias",
         ...                       param_groups=[{"layers": [2], "lr": 1e-2}])
+        >>> model = model.compile(optimizer="radam", schedule="warmup_cosine", warmup_steps=10,
+        ...                       total_steps=200, max_grad_norm=1.0, accumulation_steps=4)
         """
         # two tuples of at most 30 values: CPython builds a longer tuple literal through a list (BUILD_LIST and
         # LIST_APPEND), work in the wrapper; the native UNPACK joins them (lane nn-integrate, 2026-11-23)
         return _SEQUENTIAL_ENTRY(self, "compile", ((loss, optimizer, lr, momentum, nesterov, beta1, beta2, eps, weight_decay, schedule, step_size, gamma, huber_delta, tol, n_iter_no_change, reduction, pos_weight, beta, blank, zero_infinity),
                                                    (alpha, centered, lr_decay, initial_accumulator_value, max_grad_norm, trust_clip, always_adapt, milestones, T_max, eta_min, T_0, T_mult, warmup_steps, total_steps, pct_start, anneal_strategy, div_factor, final_div_factor, three_phase, factor, patience, threshold, cooldown, min_lr, cycle_momentum),
-                                                   (param_groups, no_decay)), _SEQUENTIAL_CONTEXT)
+                                                   (param_groups, no_decay),
+                                                   (start_factor, end_factor, total_iters, power, base_lr, max_lr, step_size_up, step_size_down, mode, scale_fn, scale_mode, momentum_decay, decoupled_weight_decay, rho, clip_grad_value, accumulation_steps, log_input, full, margin, p, ignore_index)), _SEQUENTIAL_CONTEXT)
 
     # ------------------------------------------------------------ description
     def _program(self, n_features, sample=None):
