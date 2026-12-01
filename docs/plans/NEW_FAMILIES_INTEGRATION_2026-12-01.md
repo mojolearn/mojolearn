@@ -171,3 +171,16 @@ math in a Python test).
   `functions.py`'s `_FUNCTIONS_BATCH_NA`.
 - pharmadev's optional `pharmacometrics` aliases (nca, bioequivalence, drm, pbpk_simulate) were not added.
 - Native-check wrappers were moved, not copied, and those without TestSuite got `test_*` functions.
+- The four manifest families are in every packaging list that names pkpd (`packaging/linux/build_sets.sh`,
+  `packaging/macos/build_release_wheel.sh`, `pack_wheel.py`, both smokes) and in
+  `tools/verify_linux_surface_qualification.py`. Found on the way: the macOS FAST_CLASSICAL_SCRIPTS lacked
+  `build_pkpd.sh` while its names list carried `_mojolearn_pkpd`; added.
+- The endpoint inventory (`tools/verification_endpoints.py`) needs every public method reached by a lane: the
+  randstreams, seqmc and causal lanes now also call `standard_exponential` / `standard_gamma` / `reset`,
+  `get_params` / `set_params` (round trip), `GaussianHMM.score` / `predict` / `predict_proba`, `fit_predict`,
+  `estimate_ate`, `conf_int` and the meta-learners' `predict`. `tools/public_runtime_inventory.py` reads
+  `_signal_api`'s `signal = _sys.modules[__name__]` as the module itself; causal's door `_EXPORTS` is a literal.
+- The conformal lanes' two `@floor` declarations were dropped (`tools/fixture_floors.py` cannot read their sizes).
+- pharmadev's lane fragment had one closing parenthesis too many (`fn-pharmadev-pbpk`); fixed.
+- seqmc, mcrisk and bayes draw through `randstreams/stream.mojo` (`rs_*`); seqmc's uniforms are now [0, 1) (bits
+  change for seqmc); mcrisk and bayes keep their words.
