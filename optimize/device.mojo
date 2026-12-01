@@ -2,9 +2,10 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The optimize family on the device (lane nf-lpqp, 2026-12-01): the launches of the table's operations
 (optimize/words.mojo). Every problem's arithmetic is the body of optimize/qp_body.mojo (`opt_qp_problem`) or
-optimize/lp_body.mojo (`opt_pdlp_problem`), the same body the host column (optimize/host/host.mojo) calls.
+optimize/lp_body.mojo (`opt_pdlp_problem`) or optimize/simplex_body.mojo (`opt_simplex_problem`, binary64 words in
+soft arithmetic: core/d64_words.mojo), the same body the host column (optimize/host/host.mojo) calls.
 
-ONE THREAD PER PROBLEM OF A BATCH. ADMM and PDHG are chains of iterations, each reading the last (serial by nature
+ONE THREAD PER PROBLEM OF A BATCH. ADMM, PDHG and the simplex method's pivots are chains of iterations, each reading the last (serial by nature
 within one problem); the independent units are the problems, and a batch of them fills the device in one launch.
 Each thread's scratch is its own slice of one device workspace (never the thread's frame: CUDA reserves a frame for
 every device thread, AGENTS.md part 6), sized per problem from (n, m). A batch whose workspace would pass
@@ -19,15 +20,18 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import process_ctx
-from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
+from core.transfer import transfer_upload_ptr, transfer_download_f32_into, transfer_download_list, TRANSFER_TIER_IDENTICAL
 from core.hostptr import f32_ptr
 from optimize.linalg_body import PF, PI
 from optimize.qp_body import opt_qp_problem, opt_qp_scratch
 from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch
 from optimize.min_body import opt_min_problem, opt_min_scratch
+from optimize.simplex_body import opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch, PW
+from core.d64_words import dw
 from optimize.words import (
     QW_N, QW_M, QW_BATCH, QW_SP, QW_SQ, QW_SA, QW_SL, QW_SU, QI_LEN,
     LW_N, LW_MUB, LW_MEQ, LW_BATCH, LW_SC, LW_SAUB, LW_SBUB, LW_SAEQ, LW_SBEQ, LW_SL, LW_SU, LI_LEN,
+    SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ, SW_SL, SW_SU, SF_TOL,
     MW_N, MW_M, MW_BATCH, MW_MAXCOR, MW_SX0, MW_SA, MW_SB, MW_OBJECTIVE, MI_LEN, OBJ_QUADRATIC, OBJ_ROSENBROCK,
 )
 
@@ -85,6 +89,21 @@ def opt_min_kernel(x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, pi: PI, pf: 
     opt_min_problem(Int(first_in) + t, x0, A, b, xo, jac, info, pi, pf, ws + t * words)
 
 
+def opt_simplex_kernel(c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo: PW, dual: PW, info: PW, pi: PI,
+                       pf: PW, ws: PW, wi: PI, first_in: Int32, count_in: Int32):
+    """Problem first + t of the batch on thread t (optimize/simplex_body.mojo), its slices t of `ws` and `wi`."""
+    var t = _gid()
+    if t >= Int(count_in):
+        return
+    var n = Int(pi[SW_N])
+    var mub = Int(pi[SW_MUB])
+    var meq = Int(pi[SW_MEQ])
+    var words = opt_simplex_scratch(n, mub, meq)
+    var iwords = opt_simplex_iscratch(n, mub, meq)
+    opt_simplex_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pi, pf, ws + t * words,
+                        wi + t * iwords)
+
+
 # ---------------------------------------------------------------------------------------------------- transfers
 
 
@@ -124,6 +143,24 @@ def _up_f32(ctx: DeviceContext, words: List[Float32]) raises -> DeviceBuffer[DTy
 
 def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: Int) raises:
     transfer_download_f32_into[_OPT_POOL](ctx, buf, n, f32_ptr(addr))
+
+
+def _up64(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
+    """`count` binary64 words at `addr` (the caller's float64 array, alive for the call, read as its words), or a
+    one-word stand-in for an input with no words (never read)."""
+    if count <= 0:
+        return ctx.enqueue_create_buffer[DType.uint64](1)
+    return transfer_upload_ptr[DType.uint64](ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr),
+                                            count, count)
+
+
+def _down64(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], n: Int, addr: Int) raises:
+    """The first `n` words of `buf` into the caller's float64 array at `addr` (bit for bit)."""
+    var got = transfer_download_list[DType.uint64](ctx, buf, n)
+    var dst = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr)
+    for i in range(n):  # host conversion (over one output's words, once per call)
+        dst[i] = got[i]
+    _ = got^
 
 
 def opt_words32(p: List[Int]) -> List[Int32]:
@@ -252,6 +289,65 @@ def optimize_pdlp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = pfb^
     _ = words^
     _ = floats^
+
+
+def optimize_simplex_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 3: the batch of LPs by the simplex method, one thread per problem (optimize/simplex_body.mojo over
+    binary64 words: the host column's words, bit for bit)."""
+    var n = p[SW_N]
+    var mub = p[SW_MUB]
+    var meq = p[SW_MEQ]
+    var m = mub + meq
+    var batch = p[SW_BATCH]
+    var ctx = _opt_ctx()
+    var dc = _up64(ctx, a[0], opt_input_count(p[SW_SC], n, batch))
+    var daub = _up64(ctx, a[1], opt_input_count(p[SW_SAUB], mub * n, batch))
+    var dbub = _up64(ctx, a[2], opt_input_count(p[SW_SBUB], mub, batch))
+    var daeq = _up64(ctx, a[3], opt_input_count(p[SW_SAEQ], meq * n, batch))
+    var dbeq = _up64(ctx, a[4], opt_input_count(p[SW_SBEQ], meq, batch))
+    var dlb = _up64(ctx, a[5], opt_input_count(p[SW_SL], n, batch))
+    var dub = _up64(ctx, a[6], opt_input_count(p[SW_SU], n, batch))
+    var dx = ctx.enqueue_create_buffer[DType.uint64](max(batch * n, 1))
+    var dd = ctx.enqueue_create_buffer[DType.uint64](max(2 * batch * m, 1))
+    var dinfo = ctx.enqueue_create_buffer[DType.uint64](batch * LI_LEN)
+    var words = opt_words32(p)
+    var tolw = List[UInt64](length=1, fill=dw(f[SF_TOL]))
+    var pib = _up_i32(ctx, words)
+    var pfb = transfer_upload_ptr[DType.uint64](
+        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(tolw.unsafe_ptr())), 1, 1)
+    var per = opt_simplex_scratch(n, mub, meq)
+    var iper = opt_simplex_iscratch(n, mub, meq)
+    var span = opt_range(per + iper, batch)
+    var ws = ctx.enqueue_create_buffer[DType.uint64](span * per)
+    var wsi = ctx.enqueue_create_buffer[DType.int32](max(span * iper, 1))
+    var first = 0
+    while first < batch:  # driver-loop: over the launch ranges of one batch (one launch unless the batch is huge)
+        var count = min(span, batch - first)
+        ctx.enqueue_function[opt_simplex_kernel](
+            dc.unsafe_ptr(), daub.unsafe_ptr(), dbub.unsafe_ptr(), daeq.unsafe_ptr(), dbeq.unsafe_ptr(),
+            dlb.unsafe_ptr(), dub.unsafe_ptr(), dx.unsafe_ptr(), dd.unsafe_ptr(), dinfo.unsafe_ptr(),
+            pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), wsi.unsafe_ptr(), Int32(first), Int32(count),
+            grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        first += count
+    ctx.synchronize()
+    _down64(ctx, dx, batch * n, a[7])
+    if m > 0:
+        _down64(ctx, dd, 2 * batch * m, a[8])
+    _down64(ctx, dinfo, batch * LI_LEN, a[9])
+    _ = dd^  # with m == 0 its last use is the launch: named past the drain
+    _ = dc^
+    _ = daub^
+    _ = dbub^
+    _ = daeq^
+    _ = dbeq^
+    _ = dlb^
+    _ = dub^
+    _ = ws^
+    _ = wsi^
+    _ = pib^
+    _ = pfb^
+    _ = words^
+    _ = tolw^
 
 
 def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:

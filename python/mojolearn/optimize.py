@@ -3,8 +3,7 @@
 # Maintainer notes (lane nf-lpqp, 2026-12-01): the Python door of the optimize family. Each public function is ONE
 # native call, `_DOOR(op, args, _CONTEXT)`: the compiled door `x_optimize_call` (bindings/optimize_door.mojo, in both
 # optimize bindings) admits the arguments, makes every refusal, selects the image that runs the call
-# (`_mojolearn_x_optimize`, or its CPU column `_mojolearn_x_optimize_host` for device="cpu" and for the simplex
-# method) and runs its table "mojolearn.optimize.v1" (optimize/words.mojo) with the GIL released. Python here only
+# (`_mojolearn_x_optimize`, or its CPU column `_mojolearn_x_optimize_host` for device="cpu") and runs its table "mojolearn.optimize.v1" (optimize/words.mojo) with the GIL released. Python here only
 # forwards the arguments and holds the result classes; the operation codes are the door's `OPT_DOOR_*`.
 """Quadratic and linear programming and general minimization: OSQP's ADMM for quadratic programs, the simplex method
 and PDLP for linear programs, and L-BFGS and Nelder-Mead over built-in objectives, each on one problem or on a batch
@@ -255,7 +254,7 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=(0, None), met
         ``(0, None)`` for every variable. The bounds are shared by every problem of a batch.
     method : {'simplex', 'pdlp'}, default 'simplex'
         ``'simplex'`` (also spelled ``'revised simplex'``): the two-phase revised simplex method with Bland's rule,
-        in float64, on the CPU; it returns an optimal vertex. ``'pdlp'``: the restarted primal-dual hybrid gradient
+        in float64, on the GPU or the CPU; it returns an optimal vertex. ``'pdlp'``: the restarted primal-dual hybrid gradient
         of PDLP in float32, on the GPU or the CPU; it returns a solution within its tolerances and does not certify
         infeasibility or unboundedness (status 1 when it does not converge).
     callback : None
@@ -274,8 +273,7 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=(0, None), met
     numeric_mode : {'identical', 'fast'}, optional
         The numeric tier; None uses the package default.
     device : {None, 'gpu', 'cpu'}, default None
-        Where the computation runs. None uses this installation's device for ``'pdlp'`` and the CPU for
-        ``'simplex'``, which has no GPU implementation (``device='gpu'`` raises).
+        Where the computation runs. None uses this installation's device.
 
     Returns
     -------

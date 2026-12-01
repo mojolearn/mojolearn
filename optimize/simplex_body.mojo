@@ -1,0 +1,434 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE ONE BODY of the revised simplex method of one linear program, two phases, with BLAND'S RULE (lane nf-lpqp,
+2026-12-01; moved out of optimize/host/simplex_host.mojo into the shared body by lane cov-nf-b, GPU-gap round,
+2026-12-01). The device kernel (optimize/device.mojo `opt_simplex_kernel`, one thread per problem of a batch) and
+the host column (optimize/host/host.mojo, one task per chunk of problems) both call `opt_simplex_problem`, so the
+two columns compute the same words by construction. A simplex method is a chain of pivots, each decided by the
+last: the parallel unit is the PROBLEM (a batch of LPs fills the device, one LP per thread).
+
+    minimize c'x   subject to   A_ub x <= b_ub,  A_eq x = b_eq,  lb <= x <= ub          (scipy.optimize.linprog)
+
+NUMBERS. Every value is a binary64 number held as its UInt64 word (core/d64_words.mojo, lane cov-nf-c): on the host
+each operation is the native double operation (the products `identical_mul64`, never fused), in a kernel it is
+core/soft_f64.mojo's correctly rounded integer arithmetic; IEEE-754 fixes add, sub, mul and div, so both spellings
+give the same word and the device columns equal the host column, Apple included (Metal has no Float64). The caller's
+float64 arrays are read and written in place as words (a bitcast): no conversion. BITS: the host column keeps the
+words of the float64 host body this replaces, operation for operation in the same order; only a NaN output is now
+the one canonical quiet word (`dcanon`) on every column.
+
+THE STANDARD FORM. Each variable becomes nonnegative columns: x = lb + s (lb finite; a finite ub adds the row
+s <= ub - lb), x = ub - s (only ub finite), x = s+ - s- (free). Inequality and bound rows take a slack; a row whose
+right-hand side is negative is multiplied by -1 (its sign word records it); every row takes an artificial column
+and the artificials are the first basis (B^-1 = I).
+
+THE METHOD (revised: the explicit inverse B^-1, M x M, updated by the pivot's elementary row operations):
+  phase 1 minimizes the sum of the artificials; a sum above tol * max(1, sum |rhs|) is infeasible (status 2). The
+  artificials still basic at zero are pivoted out on the smallest nonartificial column with |(B^-1 S)_rj| > tol (a
+  row with none is redundant and keeps its artificial at zero). Phase 2 minimizes c with the artificials barred
+  from entering. Unbounded (status 3): an entering column with no entry above tol. Iteration limit (status 1):
+  maxiter pivots over both phases.
+
+THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
+  S1 entering (BLAND'S RULE): the SMALLEST column index j with reduced cost d_j = c_j - pi' S_j < -tol, reduced
+     costs formed in column order, pi folded over the basis rows ascending, each d_j folded over the rows ascending.
+  S2 leaving (BLAND'S RULE): among rows with (B^-1 S_q)_r > tol, the smallest ratio x_B,r / a_r by an exact `<`;
+     an exactly equal ratio (the degenerate zeros are exact) goes to the row whose basic COLUMN index is smallest.
+  S3 the phase 1 verdict: infeasible when the artificial sum > tol * max(1, sum |rhs|).
+  S4 every product is `dmul` (never fused into the following add); adds and divisions are IEEE binary64.
+Bland's rule never cycles; it is not the fastest pricing, so this method is the exact-vertex reference of the family,
+and PDLP (optimize/lp_body.mojo) the large-problem GPU method.
+
+THE WORKSPACE. One problem's words: a UInt64 slice (one word per number) and an Int32 slice, sized from the call's
+(n, mub, meq) by `opt_simplex_scratch` / `opt_simplex_iscratch` for the largest standard form (rows <= mub + meq + n,
+columns <= 2 n + mub + n); the problem's own rows and columns are its strides. On the device each thread's slices
+are its own part of one launch-sized workspace (never the thread's frame: AGENTS.md part 6). No allocation, no
+launch, no Python.
+"""
+from core.d64_words import (
+    D64, D64_ZERO, D64_ONE, D64_NAN, dadd, dsub, dmul, ddiv, dlt, dgt, deq, dneg, dcanon, dfrom_int,
+)
+from optimize.linalg_body import PI
+from optimize.words import LI_STATUS, LI_ITER, LI_FUN, LI_PRI, LI_DUA, LI_GAP, LI_RESTARTS, LI_LEN
+from optimize.words import LP_SUCCESS, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED
+from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ, SW_SL, SW_SU
+
+#: binary64 numbers as their words (the caller's float64 arrays, read in place)
+comptime PW = MutPointer[UInt64, MutAnyOrigin]
+#: 1e300, the bound beyond which a bound is infinite (the word of Float64(1.0e300))
+comptime SX_INF = UInt64(0x7E37E43C8800759C)
+
+# the column kinds of an original variable
+comptime SX_LOWER = 0
+comptime SX_UPPER = 1
+comptime SX_FREE = 2
+
+
+@always_inline
+def _finite(v: D64) -> Bool:
+    return dgt(v, dneg(SX_INF)) and dlt(v, SX_INF)
+
+
+@always_inline
+def _sx_rows_max(n: Int, mub: Int, meq: Int) -> Int:
+    return mub + meq + n
+
+
+@always_inline
+def _sx_cols_max(n: Int, mub: Int) -> Int:
+    return 2 * n + mub + n
+
+
+@always_inline
+def opt_simplex_scratch(n: Int, mub: Int, meq: Int) -> Int:
+    """UInt64 words of one problem: s (R x C), rhs, sign, B^-1 (R x R), x_B, cost (C), pi, col, vals (C)."""
+    var r = _sx_rows_max(n, mub, meq)
+    var c = _sx_cols_max(n, mub)
+    return r * c + 5 * r + r * r + 2 * c
+
+
+@always_inline
+def opt_simplex_iscratch(n: Int, mub: Int, meq: Int) -> Int:
+    """Int32 words of one problem: kind, first, bound_row (n each) and the basis (R)."""
+    return 3 * n + _sx_rows_max(n, mub, meq)
+
+
+@fieldwise_init
+struct SxLayout(ImplicitlyCopyable, Movable):
+    """One problem's standard-form sizes and the offsets of its numbers in the UInt64 slice (Int words only: no
+    pointer field)."""
+    var rows: Int
+    var cols: Int
+    var s: Int
+    var rhs: Int
+    var sign: Int
+    var binv: Int
+    var xb: Int
+    var cost: Int
+    var pi: Int
+    var col: Int
+    var vals: Int
+
+
+@always_inline
+def _layout(rows: Int, cols: Int) -> SxLayout:
+    var s = 0
+    var rhs = s + rows * cols
+    var sign = rhs + rows
+    var binv = sign + rows
+    var xb = binv + rows * rows
+    var cost = xb + rows
+    var pi = cost + cols
+    var col = pi + rows
+    var vals = col + rows
+    return SxLayout(rows, cols, s, rhs, sign, binv, xb, cost, pi, col, vals)
+
+
+@always_inline
+def _phase_cost(L: SxLayout, ws: PW, j: Int, phase: Int) -> D64:
+    """The cost of column j (an artificial when j >= cols) in a phase."""
+    if j >= L.cols:
+        if phase == 1:
+            return D64_ONE
+        return D64_ZERO
+    if phase == 1:
+        return D64_ZERO
+    return ws[L.cost + j]
+
+
+@always_inline
+def _column_entry(L: SxLayout, ws: PW, k: Int, j: Int) -> D64:
+    """S[k][j], with the artificial columns the identity."""
+    if j >= L.cols:
+        if j - L.cols == k:
+            return D64_ONE
+        return D64_ZERO
+    return ws[L.s + k * L.cols + j]
+
+
+@always_inline
+def _prices(L: SxLayout, ws: PW, basis: PI, phase: Int):
+    """pi_k = sum over basis rows r (ascending) of c_basis[r] B^-1[r][k]."""
+    var m = L.rows
+    for k in range(m):  # native data loop (over the rows of one problem)
+        var acc = D64_ZERO
+        for r in range(m):  # native data loop (over the basis rows, ascending)
+            acc = dadd(acc, dmul(_phase_cost(L, ws, Int(basis[r]), phase), ws[L.binv + r * m + k]))
+        ws[L.pi + k] = acc
+
+
+@always_inline
+def _is_basic(L: SxLayout, basis: PI, j: Int) -> Bool:
+    for r in range(L.rows):  # native data loop (over the basis)
+        if Int(basis[r]) == j:
+            return True
+    return False
+
+
+@always_inline
+def _entering(L: SxLayout, ws: PW, basis: PI, phase: Int, tol: D64) -> Int:
+    """S1: the smallest nonbasic nonartificial column with d_j < -tol, or -1."""
+    var m = L.rows
+    for j in range(L.cols):  # native data loop (over the columns, in index order: Bland)
+        if _is_basic(L, basis, j):
+            continue
+        var acc = D64_ZERO
+        for k in range(m):  # native data loop (over the rows, ascending)
+            acc = dadd(acc, dmul(ws[L.pi + k], ws[L.s + k * L.cols + j]))
+        var d = dsub(_phase_cost(L, ws, j, phase), acc)
+        if dlt(d, dneg(tol)):
+            return j
+    return -1
+
+
+@always_inline
+def _load_column(L: SxLayout, ws: PW, q: Int):
+    """col = B^-1 S_q, each row folded over k ascending."""
+    var m = L.rows
+    for r in range(m):  # native data loop (over the rows)
+        var acc = D64_ZERO
+        for k in range(m):  # native data loop (over the rows, ascending)
+            acc = dadd(acc, dmul(ws[L.binv + r * m + k], _column_entry(L, ws, k, q)))
+        ws[L.col + r] = acc
+
+
+@always_inline
+def _leaving(L: SxLayout, ws: PW, basis: PI, tol: D64) -> Int:
+    """S2: the row of the smallest ratio x_B,r / a_r over a_r > tol (exact `<`); an equal ratio goes to the smaller
+    basic column index. -1 when no entry is above tol."""
+    var best = -1
+    var best_ratio = D64_ZERO
+    for r in range(L.rows):  # native data loop (over the rows)
+        var a = ws[L.col + r]
+        if not dgt(a, tol):
+            continue
+        var ratio = ddiv(ws[L.xb + r], a)
+        var take = best < 0
+        if not take:
+            take = dlt(ratio, best_ratio) or (deq(ratio, best_ratio) and basis[r] < basis[best])
+        if take:
+            best = r
+            best_ratio = ratio
+    return best
+
+
+@always_inline
+def _pivot(L: SxLayout, ws: PW, basis: PI, p: Int, q: Int):
+    """Row p leaves, column q enters: row p of B^-1 and x_B divided by the pivot, every other row less a_r times
+    it (rows ascending)."""
+    var m = L.rows
+    var piv = ws[L.col + p]
+    for k in range(m):  # native data loop (over row p)
+        ws[L.binv + p * m + k] = ddiv(ws[L.binv + p * m + k], piv)
+    ws[L.xb + p] = ddiv(ws[L.xb + p], piv)
+    for r in range(m):  # native data loop (over the other rows)
+        if r == p:
+            continue
+        var a = ws[L.col + r]
+        if deq(a, D64_ZERO):
+            continue
+        for k in range(m):  # native data loop (over row r)
+            ws[L.binv + r * m + k] = dsub(ws[L.binv + r * m + k], dmul(a, ws[L.binv + p * m + k]))
+        ws[L.xb + r] = dsub(ws[L.xb + r], dmul(a, ws[L.xb + p]))
+    basis[p] = Int32(q)
+
+
+@always_inline
+def _run_phase(L: SxLayout, ws: PW, basis: PI, phase: Int, tol: D64, maxiter: Int, mut nit: Int) -> Int:
+    """Pivots until optimal (0), unbounded (LP_UNBOUNDED) or the iteration limit (LP_ITERATION_LIMIT)."""
+    while True:  # native data loop (over the pivots of one phase, at most maxiter in all)
+        _prices(L, ws, basis, phase)
+        var q = _entering(L, ws, basis, phase, tol)
+        if q < 0:
+            return 0
+        if nit >= maxiter:
+            return LP_ITERATION_LIMIT
+        _load_column(L, ws, q)
+        var p = _leaving(L, ws, basis, tol)
+        if p < 0:
+            return LP_UNBOUNDED
+        _pivot(L, ws, basis, p, q)
+        nit += 1
+
+
+@always_inline
+def opt_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo: PW, dual: PW,
+                        info: PW, pw: PI, pf: PW, ws: PW, wi: PI):
+    """Problem `bidx` of the batch (the plan words `pw`: sizes, maxiter and the input strides in elements; `pf[0]`
+    the tolerance word); writes x_out[bidx], dual_out[bidx] (marginals d fun / d b, scipy's sign) and info[bidx].
+    `ws` / `wi` are this problem's own workspace slices."""
+    var n = Int(pw[SW_N])
+    var mub = Int(pw[SW_MUB])
+    var meq = Int(pw[SW_MEQ])
+    var maxiter = Int(pw[SW_MAX_ITER])
+    var tol = pf[0]
+    var cb = c_in + bidx * Int(pw[SW_SC])
+    var aubb = aub + bidx * Int(pw[SW_SAUB])
+    var bubb = bub + bidx * Int(pw[SW_SBUB])
+    var aeqb = aeq + bidx * Int(pw[SW_SAEQ])
+    var beqb = beq + bidx * Int(pw[SW_SBEQ])
+    var lbb = lb + bidx * Int(pw[SW_SL])
+    var ubb = ub + bidx * Int(pw[SW_SU])
+    var xob = xo + bidx * n
+    var db = dual + bidx * 2 * (mub + meq)
+    var ib = info + bidx * LI_LEN
+    # the Int32 slice: kind, first, bound_row (n each), then the basis
+    var kind = wi
+    var first = wi + n
+    var bound_row = wi + 2 * n
+    var basis = wi + 3 * n
+    var ncol = 0
+    var nb = 0
+    for j in range(n):  # native data loop (over the variables)
+        var lf = _finite(lbb[j])
+        var uf = _finite(ubb[j])
+        first[j] = Int32(ncol)
+        bound_row[j] = Int32(-1)
+        if lf:
+            kind[j] = Int32(SX_LOWER)
+            ncol += 1
+            if uf:
+                bound_row[j] = Int32(nb)
+                nb += 1
+        elif uf:
+            kind[j] = Int32(SX_UPPER)
+            ncol += 1
+        else:
+            kind[j] = Int32(SX_FREE)
+            ncol += 2
+    var rows = mub + nb + meq
+    var cols = ncol + mub + nb
+    var L = _layout(rows, cols)
+    # a fresh tableau: zeros, signs +1
+    for k in range(L.vals + cols):  # native data loop (over this problem's words)
+        ws[k] = D64_ZERO
+    for r in range(rows):  # native data loop (over the rows)
+        ws[L.sign + r] = D64_ONE
+    # the phase 2 costs
+    for j in range(n):  # native data loop (over the variables)
+        var cj = cb[j]
+        var f = Int(first[j])
+        if Int(kind[j]) == SX_LOWER:
+            ws[L.cost + f] = cj
+        elif Int(kind[j]) == SX_UPPER:
+            ws[L.cost + f] = dneg(cj)
+        else:
+            ws[L.cost + f] = cj
+            ws[L.cost + f + 1] = dneg(cj)
+    # the rows: inequality, bound, equality
+    for i in range(mub + meq):  # native data loop (over the constraint rows)
+        var is_ub = i < mub
+        var row = mub + nb + (i - mub)
+        var src = aeqb + (i - mub) * n  # no conditional expression between two pointers (nf-integrate-1 trap 1)
+        var r = D64_ZERO
+        if is_ub:
+            row = i
+            src = aubb + i * n
+            r = bubb[i]
+        else:
+            r = beqb[i - mub]
+        for j in range(n):  # native data loop (over row i, ascending)
+            var a = src[j]
+            var f = Int(first[j])
+            if Int(kind[j]) == SX_LOWER:
+                ws[L.s + row * cols + f] = a
+                r = dsub(r, dmul(a, lbb[j]))
+            elif Int(kind[j]) == SX_UPPER:
+                ws[L.s + row * cols + f] = dneg(a)
+                r = dsub(r, dmul(a, ubb[j]))
+            else:
+                ws[L.s + row * cols + f] = a
+                ws[L.s + row * cols + f + 1] = dneg(a)
+        if is_ub:
+            ws[L.s + row * cols + ncol + i] = D64_ONE
+        ws[L.rhs + row] = r
+    for j in range(n):  # native data loop (over the bounded variables)
+        if Int(bound_row[j]) >= 0:
+            var row = mub + Int(bound_row[j])
+            ws[L.s + row * cols + Int(first[j])] = D64_ONE
+            ws[L.s + row * cols + ncol + mub + Int(bound_row[j])] = D64_ONE
+            ws[L.rhs + row] = dsub(ubb[j], lbb[j])
+    var rhs_sum = D64_ZERO
+    for r in range(rows):  # native data loop (over the rows): a negative right-hand side flips its row
+        if dlt(ws[L.rhs + r], D64_ZERO):
+            ws[L.sign + r] = dneg(D64_ONE)
+            ws[L.rhs + r] = dneg(ws[L.rhs + r])
+            for j in range(cols):  # native data loop (over row r)
+                ws[L.s + r * cols + j] = dneg(ws[L.s + r * cols + j])
+        rhs_sum = dadd(rhs_sum, ws[L.rhs + r])
+        basis[r] = Int32(cols + r)
+        ws[L.binv + r * rows + r] = D64_ONE
+        ws[L.xb + r] = ws[L.rhs + r]
+    var nit = 0
+    var status = _run_phase(L, ws, basis, 1, tol, maxiter, nit)
+    var w = D64_ZERO
+    for r in range(rows):  # native data loop (over the basis): the artificial sum
+        if Int(basis[r]) >= cols:
+            w = dadd(w, ws[L.xb + r])
+    var scale = D64_ONE
+    if dgt(rhs_sum, D64_ONE):
+        scale = rhs_sum
+    var feas_tol = dmul(tol, scale)
+    if status == 0 and dgt(w, feas_tol):
+        status = LP_INFEASIBLE
+    if status == 0:
+        # the artificials still basic (at zero) leave on the smallest nonartificial column with an entry above tol
+        for r in range(rows):  # native data loop (over the basis rows)
+            if Int(basis[r]) < cols:
+                continue
+            for j in range(cols):  # native data loop (over the columns, in index order)
+                if _is_basic(L, basis, j):
+                    continue
+                _load_column(L, ws, j)
+                var a = ws[L.col + r]
+                if dgt(a, tol) or dlt(a, dneg(tol)):
+                    _pivot(L, ws, basis, r, j)
+                    break
+        status = _run_phase(L, ws, basis, 2, tol, maxiter, nit)
+    # the standard-form values, then x
+    for r in range(rows):  # native data loop (over the basis)
+        if Int(basis[r]) < cols:
+            ws[L.vals + Int(basis[r])] = ws[L.xb + r]
+    for j in range(n):  # native data loop (over the variables)
+        var f = Int(first[j])
+        if Int(kind[j]) == SX_LOWER:
+            xob[j] = dcanon(dadd(lbb[j], ws[L.vals + f]))
+        elif Int(kind[j]) == SX_UPPER:
+            xob[j] = dcanon(dsub(ubb[j], ws[L.vals + f]))
+        else:
+            xob[j] = dcanon(dsub(ws[L.vals + f], ws[L.vals + f + 1]))
+    # the marginals: d fun / d b_i = sign_i pi_i (phase 2 prices; NaN unless solved)
+    if status == 0:
+        _prices(L, ws, basis, 2)
+    for i in range(mub + meq):  # native data loop (over the constraint rows)
+        var row = mub + nb + (i - mub)
+        if i < mub:
+            row = i
+        if status == 0:
+            db[i] = dcanon(dmul(ws[L.sign + row], ws[L.pi + row]))
+        else:
+            db[i] = D64_NAN
+    # the residuals b - A x on the caller's data (scipy's slack and con), each row folded ascending
+    var m = mub + meq
+    for i in range(m):  # native data loop (over the constraint rows)
+        var src = aeqb + (i - mub) * n  # no conditional expression between two pointers (nf-integrate-1 trap 1)
+        var bi = D64_ZERO
+        if i < mub:
+            src = aubb + i * n
+            bi = bubb[i]
+        else:
+            bi = beqb[i - mub]
+        var acc = D64_ZERO
+        for j in range(n):  # native data loop (over row i, ascending)
+            acc = dadd(acc, dmul(src[j], xob[j]))
+        db[m + i] = dcanon(dsub(bi, acc))
+    var fun = D64_ZERO
+    for j in range(n):  # native data loop (over the variables, ascending)
+        fun = dadd(fun, dmul(cb[j], xob[j]))
+    ib[LI_STATUS] = dfrom_int(LP_SUCCESS if status == 0 else status)
+    ib[LI_ITER] = dfrom_int(nit)
+    ib[LI_FUN] = dcanon(fun)
+    ib[LI_PRI] = dcanon(w)
+    ib[LI_DUA] = D64_ZERO
+    ib[LI_GAP] = D64_ZERO
+    ib[LI_RESTARTS] = D64_ZERO

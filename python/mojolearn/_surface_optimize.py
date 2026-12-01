@@ -22,8 +22,9 @@ FAMILIES = (
         forest_kinds=(),
         classes=("optimize.solve_qp", "optimize.linprog", "optimize.minimize"),
         display="the quadratic and linear programs and the minimizers",
-        host_modules=("optimize/host/host.mojo", "optimize/host/native.mojo", "optimize/host/simplex_host.mojo",
-                      "optimize/qp_body.mojo", "optimize/lp_body.mojo", "optimize/linalg_body.mojo",
+        host_modules=("optimize/host/host.mojo", "optimize/host/native.mojo", "optimize/simplex_body.mojo",
+                      "core/d64_words.mojo", "core/soft_f64.mojo", "optimize/qp_body.mojo", "optimize/lp_body.mojo",
+                      "optimize/linalg_body.mojo",
                       "optimize/words.mojo", "optimize/min_body.mojo", "optimize/objective_body.mojo"),
         exports=(
             "x_optimize_host_numeric_mode", "x_optimize_host_vendor", "x_optimize_host_column",

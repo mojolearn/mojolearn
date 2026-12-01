@@ -32,7 +32,9 @@ from optimize.words import (
 )
 from optimize.host.native import optimize_native_operation as host_operation
 from optimize.native import optimize_native_operation as device_operation
-from optimize.host.simplex_host import SimplexTableau, _leaving
+from optimize.simplex_body import _layout, _leaving, PW
+from optimize.linalg_body import PI
+from core.d64_words import dw
 from optimize.words import (
     OPT_OP_MINIMIZE, MI_STATUS, MI_FUN, MI_LEN, MIN_SUCCESS, MIN_LBFGS, MIN_NELDER_MEAD, OBJ_ROSENBROCK,
     OBJ_QUADRATIC,
@@ -195,14 +197,26 @@ struct LpOut(Movable):
 
 def _simplex(c: List[Float64], aub: List[Float64], bub: List[Float64], aeq: List[Float64], beq: List[Float64],
              lb: List[Float64], ub: List[Float64], n: Int, mub: Int, meq: Int, maxiter: Int) raises -> LpOut:
-    """One simplex operation (the host table on both builds: it is the CPU column's alone)."""
+    """One simplex operation on this binary's column. On the GPU build the host table's words must be the device's
+    (optimize/simplex_body.mojo, binary64 words: native on the host, soft arithmetic in the kernel)."""
     var ints: List[Int] = [n, mub, meq, 1, maxiter, 0, 0, 0, 0, 0, 0, 0]
     var floats: List[Float64] = [1e-9]
     var y_out = LpOut(1, n, mub + meq)
     var a: List[Int] = [Int(c.unsafe_ptr()), Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(aeq.unsafe_ptr()),
                         Int(beq.unsafe_ptr()), Int(lb.unsafe_ptr()), Int(ub.unsafe_ptr()), Int(y_out.x.unsafe_ptr()),
                         Int(y_out.dual.unsafe_ptr()), Int(y_out.info.unsafe_ptr())]
-    _ = host_operation(OPT_OP_SIMPLEX, a, ints, floats)
+    comptime if CPU_COLUMN_BUILD:
+        _ = host_operation(OPT_OP_SIMPLEX, a, ints, floats)
+    else:
+        _ = device_operation(OPT_OP_SIMPLEX, a, ints, floats)
+        var host = LpOut(1, n, mub + meq)
+        var b: List[Int] = [Int(c.unsafe_ptr()), Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(aeq.unsafe_ptr()),
+                            Int(beq.unsafe_ptr()), Int(lb.unsafe_ptr()), Int(ub.unsafe_ptr()), Int(host.x.unsafe_ptr()),
+                            Int(host.dual.unsafe_ptr()), Int(host.info.unsafe_ptr())]
+        _ = host_operation(OPT_OP_SIMPLEX, b, ints, floats)
+        assert_same_words[DType.float64](y_out.x, host.x, "simplex x: device vs host column")
+        assert_same_words[DType.float64](y_out.dual, host.dual, "simplex dual: device vs host column")
+        assert_same_words[DType.float64](y_out.info, host.info, "simplex info: device vs host column")
     _ = c.copy()
     _ = aub.copy()
     _ = bub.copy()
@@ -261,14 +275,16 @@ def check_simplex_status_words() raises:
 
 def check_bland_leaving_tie() raises:
     """S2: two rows with the same ratio 0 / 1; the row whose basic column index is smaller (3, row 1) leaves."""
-    var t = SimplexTableau(2, 8)
-    t.col[0] = Float64(1)
-    t.col[1] = Float64(1)
-    t.xb[0] = Float64(0)
-    t.xb[1] = Float64(0)
-    t.basis[0] = 5
-    t.basis[1] = 3
-    require(_leaving(t, Float64(1e-9)) == 1, "bland: the tie must go to the smaller basic column")
+    var L = _layout(2, 8)
+    var ws = List[UInt64](length=L.vals + 8, fill=dw(0.0))
+    var basis: List[Int32] = [5, 3]
+    ws[L.col] = dw(1.0)
+    ws[L.col + 1] = dw(1.0)
+    var got = _leaving(L, PW(unsafe_from_address=Int(ws.unsafe_ptr())), PI(unsafe_from_address=Int(basis.unsafe_ptr())),
+                       dw(1e-9))
+    require(got == 1, "bland: the tie must go to the smaller basic column")
+    _ = ws^
+    _ = basis^
 
 
 def check_pdlp_doc() raises:

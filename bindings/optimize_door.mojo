@@ -28,8 +28,8 @@
 #       read from its upper triangle; l None is -inf, u None is +inf. Results: x, y, info (status, status_val, iter,
 #       obj_val, pri_res, dua_res, rho_estimate), as osqp's.
 #   linprog  scipy.optimize.linprog(c, A_ub, b_ub, A_eq, b_eq, bounds, method, callback, options, x0, integrality):
-#       method 'simplex' (also spelled 'revised simplex': the one method; Bland's rule, the CPU) or 'pdlp' (the GPU or
-#       the CPU); scipy's 'highs*' and 'interior-point' are refused by name. callback and x0 must be None,
+#       method 'simplex' (also spelled 'revised simplex': Bland's rule, binary64 words on the GPU and the CPU) or 'pdlp'
+#       (the GPU or the CPU); scipy's 'highs*' and 'interior-point' are refused by name. callback and x0 must be None,
 #       integrality None or 0. Returns an OptimizeResult: x, fun, slack, con, success, status, message, nit, ineqlin
 #       and eqlin (residual, marginals).
 #   minimize  scipy.optimize.minimize(fun, x0, args, method, jac, bounds, tol, options) over a BUILT-IN objective
@@ -56,9 +56,8 @@ from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.family_common_unpack import family_repr, family_type_name, family_is_str
 from bindings.linalg_keys_unpack import linalg_keys
-from core.device_route import DEVICE_CPU, DEVICE_INSTALL
-from core.function_device import FunctionDevice, function_device_default, function_device_decide
-from providers.python.function_device_boundary_door import function_device_admit, function_cpu_only
+from core.function_device import function_device_default
+from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from optimize.words import (
@@ -221,17 +220,15 @@ def _out_shape(batched: Bool, batch: Int, k: Int) -> List[Int]:
     return s^
 
 
-def _provider(args: PythonObject, where: String, cpu_only_method: Bool, context: PythonObject) raises -> PythonObject:
+def _provider(args: PythonObject, where: String, context: PythonObject) raises -> PythonObject:
     """The table of the binding this call runs on: the last argument is `device`, the one before it
-    `numeric_mode` (read once, after every refusal of the call's own arguments). A CPU-only method (the simplex
-    method) refuses device='gpu' and runs the CPU identical image for device=None on a GPU installation."""
+    `numeric_mode` (read once, after every refusal of the call's own arguments). Every method runs on both columns
+    (the simplex method's CPU-only route was removed in the cov-nf-b GPU-gap round)."""
     var last = len(args) - 1
     var b = native_loaded_module("builtins")
     var device = function_device_default()
     if args[last] is not None:
-        device = function_device_admit(args[last], where, not cpu_only_method, OPT_HAS_CPU, context, b)
-    if cpu_only_method and device.request == DEVICE_INSTALL:
-        device = function_device_decide(DEVICE_CPU, function_cpu_only(context), True, True, where)
+        device = function_device_admit(args[last], where, True, OPT_HAS_CPU, context, b)
     var binding = estimator_binding_device(device, args[last - 1], OPT_BINDING, context, True)
     return neural_descriptor_connect_once(binding, "optimize_native_api_v1", OPTIMIZE_NATIVE_ABI_NAME,
                                           OPT_OPERATIONS)
@@ -404,7 +401,7 @@ def _opt_qp(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var y = admitted_unfilled(_out_shape(is_batch, B, m), "<f4", context)
     var info = admitted_unfilled([B, QI_LEN], "<f4", context)
     var y_addr = y.addr if m > 0 else x.addr
-    var provider = _provider(args, where, False, context)
+    var provider = _provider(args, where, context)
     _run(provider, OPT_OP_QP, [P.addr, q.addr, A_addr, l_addr, u_addr, x.addr, y_addr, info.addr], ints, floats)
     # PACK: osqp's results object (x, y, info)
     var result = args[0]
@@ -652,7 +649,7 @@ def _opt_linprog(args: PythonObject, context: PythonObject) raises -> PythonObje
     var simplex = method == "simplex" or method == "revised simplex"
     if not simplex and method != "pdlp":
         raise Error("ValueError: " + where + ": method " + family_repr(args[7]) + " is not available: use 'simplex'"
-                    + " (Bland's rule, exact vertices, the CPU) or 'pdlp' (first-order, batched on the GPU)")
+                    + " (Bland's rule, exact vertices, batched on the GPU) or 'pdlp' (first-order, batched on the GPU)")
     if args[8] is not None:
         raise Error("TypeError: " + where + ": callback must be None: a Python function is never called during the"
                     + " solve")
@@ -750,7 +747,7 @@ def _opt_linprog(args: PythonObject, context: PythonObject) raises -> PythonObje
     var x = admitted_unfilled(_out_shape(is_batch, B, n), ts, context)
     var dual = admitted_unfilled([B, 2 * max(m, 1)], ts, context)
     var info = admitted_unfilled([B, LI_LEN], ts, context)
-    var provider = _provider(args, where, simplex, context)
+    var provider = _provider(args, where, context)
     _run(provider, OPT_OP_SIMPLEX if simplex else OPT_OP_PDLP,
          [c.addr, aub_addr, bub_addr, aeq_addr, beq_addr, lb_addr, ub_addr, x.addr, dual.addr, info.addr], ints,
          floats)
@@ -1065,7 +1062,7 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
     var x = admitted_unfilled(_out_shape(is_batch, B, n), "<f4", context)
     var g = admitted_unfilled(_out_shape(is_batch, B, n), "<f4", context)
     var info = admitted_unfilled([B, MI_LEN], "<f4", context)
-    var provider = _provider(args, where, False, context)
+    var provider = _provider(args, where, context)
     _run(provider, OPT_OP_MINIMIZE, [x0.addr, A.addr, rhs.addr, x.addr, g.addr, info.addr], ints, floats)
     # PACK: scipy's OptimizeResult
     var result = args[0]

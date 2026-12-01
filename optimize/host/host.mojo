@@ -2,8 +2,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The optimize family on the host column (lane nf-lpqp, 2026-12-01). HOST ONLY: no DeviceContext, no kernel. The
 QP and PDLP operations are optimize/device.mojo's, problem for problem, and every problem's arithmetic is the same
-body (optimize/qp_body.mojo, optimize/lp_body.mojo), so the CPU column's words are the device's. The simplex method
-(optimize/host/simplex_host.mojo) runs here only.
+body (optimize/qp_body.mojo, optimize/lp_body.mojo, optimize/simplex_body.mojo), so the CPU column's words are the
+device's.
 
 Independent units split across the host pool (core/host_parallel.mojo `host_parallelize`, the task count from
 `host_predict_task_count_work`: one per physical core with a work floor): contiguous chunks of problems, each task
@@ -18,7 +18,8 @@ from core.host_predict_threads import host_predict_task_count_work
 from optimize.linalg_body import PF, PI
 from optimize.qp_body import opt_qp_problem, opt_qp_scratch
 from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch
-from optimize.host.simplex_host import opt_simplex_problem, PD
+from optimize.simplex_body import opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch, PW
+from core.d64_words import dw
 from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.words import (
     QW_N, QW_M, QW_BATCH, QW_MAX_ITER,
@@ -35,11 +36,6 @@ comptime OPTIMIZE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 @always_inline
 def _f(addr: Int) -> PF:
     return PF(unsafe_from_address=addr)
-
-
-@always_inline
-def _d(addr: Int) -> PD:
-    return PD(unsafe_from_address=addr)
 
 
 def _words32(p: List[Int]) -> List[Int32]:
@@ -135,23 +131,22 @@ def optimize_pdlp_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
 
 
 def optimize_simplex_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
-    """Operation 3 (host only): chunks of problems, each `opt_simplex_problem` over float64 words."""
+    """Operation 3 on the host: chunks of problems, each `opt_simplex_problem` (optimize/simplex_body.mojo, the body
+    the device kernel runs) over binary64 words (core/d64_words.mojo: native double here). The caller's float64
+    arrays are read and written in place as their words; each task owns one problem's workspace, reused across its
+    chunk."""
     var n = p[SW_N]
     var mub = p[SW_MUB]
     var meq = p[SW_MEQ]
     var batch = p[SW_BATCH]
     var maxiter = p[SW_MAX_ITER]
-    var tol = f[SF_TOL]
     var m = mub + meq
+    var words = _words32(p)
+    var tolw = List[UInt64](length=1, fill=dw(f[SF_TOL]))
+    var per = opt_simplex_scratch(n, mub, meq)
+    var iper = opt_simplex_iscratch(n, mub, meq)
     var tasks = _tasks(batch, (m + n) * (m + 2 * n) * max(min(maxiter, 64), 1))
     var chunk = ceildiv(batch, tasks)
-    var s0 = p[SW_SC]
-    var s1 = p[SW_SAUB]
-    var s2 = p[SW_SBUB]
-    var s3 = p[SW_SAEQ]
-    var s4 = p[SW_SBEQ]
-    var s5 = p[SW_SL]
-    var s6 = p[SW_SU]
     var a0 = a[0]
     var a1 = a[1]
     var a2 = a[2]
@@ -162,16 +157,28 @@ def optimize_simplex_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var a7 = a[7]
     var a8 = a[8]
     var a9 = a[9]
+    var pi_addr = Int(words.unsafe_ptr())
+    var pf_addr = Int(tolw.unsafe_ptr())
 
-    def task(u: Int) {imm a0, imm a1, imm a2, imm a3, imm a4, imm a5, imm a6, imm a7, imm a8, imm a9, imm n,
-                      imm mub, imm meq, imm maxiter, imm tol, imm chunk, imm batch, imm s0, imm s1, imm s2, imm s3,
-                      imm s4, imm s5, imm s6}:
-        var strides: List[Int] = [s0, s1, s2, s3, s4, s5, s6]
+    def task(u: Int) {imm a0, imm a1, imm a2, imm a3, imm a4, imm a5, imm a6, imm a7, imm a8, imm a9, imm pi_addr,
+                      imm pf_addr, imm per, imm iper, imm chunk, imm batch}:
+        var ws = List[UInt64](length=max(per, 1), fill=UInt64(0))
+        var wsi = List[Int32](length=max(iper, 1), fill=Int32(0))
+        var wp = PW(unsafe_from_address=Int(ws.unsafe_ptr()))
+        var wq = PI(unsafe_from_address=Int(wsi.unsafe_ptr()))
         for b in range(u * chunk, min(batch, (u + 1) * chunk)):  # native data loop (one host task's problems)
-            opt_simplex_problem(b, _d(a0), _d(a1), _d(a2), _d(a3), _d(a4), _d(a5), _d(a6), _d(a7), _d(a8), _d(a9),
-                                n, mub, meq, maxiter, strides, tol)
+            opt_simplex_problem(b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
+                                PW(unsafe_from_address=a2), PW(unsafe_from_address=a3),
+                                PW(unsafe_from_address=a4), PW(unsafe_from_address=a5),
+                                PW(unsafe_from_address=a6), PW(unsafe_from_address=a7),
+                                PW(unsafe_from_address=a8), PW(unsafe_from_address=a9),
+                                PI(unsafe_from_address=pi_addr), PW(unsafe_from_address=pf_addr), wp, wq)
+        _ = ws^
+        _ = wsi^
 
     host_parallelize(task, tasks)
+    _ = words^
+    _ = tolw^
 
 
 def optimize_min_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
