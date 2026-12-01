@@ -197,3 +197,6 @@ LanguageModel	built, not yet compiled; its verify lane sequence-language-model h
 Sequential.evaluate	built, not yet compiled; its verify lane sequence-language-model has no recorded column
 Sequential.next_tokens	built, not yet compiled; its verify lane sequence-language-model has no recorded column
 # p090n-bytelm end
+# p090n-resident begin: Sequential.train_steps, built 2026-12-01, not yet compiled or verified
+Sequential.train_steps	built, not yet compiled; its verify lane sequence-composed-train-steps has no recorded column
+# p090n-resident end

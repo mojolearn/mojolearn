@@ -332,6 +332,11 @@ def neural_checks(recorder,public,methods):
                     other=cls.from_checkpoint(str(path))
                     assert encode(m.predict(x))==encode(other.predict(x))
                     return other.predict(x)
+            if method=='train_steps':  # p090n-resident: two stacked batches of two rows in one call
+                m.linear(2).dropout(.25).linear(1).compile(optimizer='sgd',lr=.125)
+                xs=np.stack([x,x[::-1]]);ys=np.array([[.25,.5],[.5,.25]],np.float32)
+                losses=m.train_steps(xs,ys,seed=7)
+                return np.concatenate([losses,m.params_])
             if method in ('train_step','loss_and_grads','apply_gradients','forward'):  # p090n-step: one seeded step
                 m.linear(2).dropout(.25).linear(1).compile(optimizer='sgd',lr=.125)
                 y=np.array([.25,.5],np.float32)
