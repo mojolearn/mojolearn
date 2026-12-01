@@ -1,13 +1,13 @@
 diff --git a/autograd/nn_optim.mojo b/autograd/nn_optim.mojo
-index bec644711b..8542e01909 100644
+index 7e7e360e0f..fc0587d686 100644
 --- a/autograd/nn_optim.mojo
 +++ b/autograd/nn_optim.mojo
-@@ -259,6 +259,8 @@ def nn_epoch_lr(sched: Int, lr: Float32, args: List[Float64], epoch: Int) raises
+@@ -360,6 +360,8 @@ def nn_epoch_lr(sched: Int, lr: Float32, args: List[Float64], epoch: Int) raises
          while cur >= period:  # driver-loop: over the restarts before this epoch (logarithmic for T_mult > 1)
              cur -= period
              period *= mult
 +        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): cosine_warm_restarts one epoch ahead in its cycle, host bindings only
 +            cur += 1  # SABOTAGE coverage (p090n-arms): one epoch ahead in the cycle
          return _cosine_value(lr, args[1], cur, period)
-     return lr
- 
+     # lane p090n-optim: LinearLR, ConstantLR and PolynomialLR, after the older codes
+     if sched == NN_SCHED_LINEAR or sched == NN_SCHED_CONSTANT_FACTOR or sched == NN_SCHED_POLYNOMIAL:
