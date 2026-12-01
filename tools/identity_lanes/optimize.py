@@ -174,4 +174,46 @@ def _(ml, X, yc, yr, Xh=None):
     return _functions_resident(ml, "linprog-simplex", lambda put: _optimize_simplex_parts(ml), form="scalar")
 
 
-_batch_decl(_FUNCTIONS_BATCH_NA, "fn-optimize-qp", "fn-optimize-lp-pdlp", "fn-optimize-lp-simplex")
+def _optimize_min_info(r, lbfgs):
+    out = (r.x, r.fun, r.status, r.nit, r.nfev)
+    return out + (r.jac,) if lbfgs else out
+
+
+def _optimize_min_parts(ml):
+    op = ml.optimize
+    d = _functions_d
+    starts = _hw((4, 3), "opt-min:x0", -1.5, 1.5)
+    Aq = _optimize_spd(3, "opt-min:Aq")
+    bq = _hw((3,), "opt-min:bq", -1.0, 1.0)
+    As = _hw((7, 3), "opt-min:As", -1.0, 1.0)
+    bs = _hw((7,), "opt-min:bs", -1.0, 1.0)
+    X = _hw((9, 3), "opt-min:X", -2.0, 2.0)
+    y = (_hw((9,), "opt-min:y", 0.0, 1.0) > np.float32(0.5)).astype(np.float32)
+    lb = {"maxiter": 200}
+    return dict(
+        rosen_lbfgs=d(*_optimize_min_info(op.minimize("rosenbrock", starts, options=lb), True)),
+        rosen_nm=d(*_optimize_min_info(op.minimize("rosenbrock", starts, method="Nelder-Mead",
+                                                   options={"maxiter": 300}), False)),
+        quadratic=d(*_optimize_min_info(op.minimize("quadratic", starts[0], args=(Aq, bq), options=lb), True)),
+        least_squares=d(*_optimize_min_info(op.minimize("least_squares", starts, args=(As, bs), options=lb), True)),
+        logistic=d(*_optimize_min_info(op.minimize("logistic", starts[1], args=(X, y, 0.1), options=lb), True)),
+        logistic_nm=d(*_optimize_min_info(op.minimize("logistic", starts[2], args=(X, y), method="Nelder-Mead",
+                                                      options={"maxiter": 200}), False)),
+        line_search=d(*_optimize_min_info(op.minimize("rosenbrock", starts[3], options={"maxls": 1, "maxiter": 50}),
+                                          True)),
+    )
+
+
+@lane("fn-optimize-minimize")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.optimize.minimize (lane nf-lpqp, 2026-12-01): L-BFGS and Nelder-Mead over the built-in objectives,
+    every solve capped at a few hundred iterations of at most 3 variables. Parts: rosen_lbfgs and rosen_nm (four
+    starting points as a batch), quadratic, least_squares (a batch of starts over shared data), logistic (L2 0.1),
+    logistic_nm, line_search (one trial per search: the abnormal line-search status). Sabotage arms
+    coverage-optimize-min-armijo-cpu (the Armijo constant 0.5, host only) and coverage-optimize-min-centroid-gpu
+    (the Nelder-Mead centroid scaled by 0.999, device only)."""
+    return _functions_resident(ml, "minimize", lambda put: _optimize_min_parts(ml), form="scalar")
+
+
+_batch_decl(_FUNCTIONS_BATCH_NA, "fn-optimize-qp", "fn-optimize-lp-pdlp", "fn-optimize-lp-simplex",
+            "fn-optimize-minimize")

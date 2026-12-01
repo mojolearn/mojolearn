@@ -10,10 +10,10 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from optimize.words import (
-    OPTIMIZE_NATIVE_ABI_NAME, OPTIMIZE_NATIVE_MAX_FLOATS, OPT_OP_NUMERIC_MODE, OPT_OP_QP, OPT_OP_PDLP,
+    OPTIMIZE_NATIVE_ABI_NAME, OPTIMIZE_NATIVE_MAX_FLOATS, OPT_OP_NUMERIC_MODE, OPT_OP_QP, OPT_OP_PDLP, OPT_OP_MINIMIZE,
     optimize_native_words,
 )
-from optimize.device import optimize_qp_device, optimize_pdlp_device
+from optimize.device import optimize_qp_device, optimize_pdlp_device, optimize_min_device
 
 
 def optimize_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -26,6 +26,8 @@ def optimize_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         optimize_qp_device(a, p, f)
     elif op == OPT_OP_PDLP:
         optimize_pdlp_device(a, p, f)
+    elif op == OPT_OP_MINIMIZE:
+        optimize_min_device(a, p, f)
     else:
         # OPT_OP_SIMPLEX: a chain of pivots, the host column's alone (the door never routes it here)
         raise Error("optimize native ABI: the simplex method runs on the CPU column only")

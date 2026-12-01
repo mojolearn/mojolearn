@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# THE DOOR OF python/mojolearn/optimize.py (lane nf-lpqp, 2026-12-01): solve_qp and linprog, ONE native call each:
+# THE DOOR OF python/mojolearn/optimize.py (lane nf-lpqp, 2026-12-01): solve_qp, linprog and minimize, ONE native
+# call each:
 # `x_optimize_call(op, args, context)`, compiled into both optimize bindings (`_mojolearn_x_optimize`,
 # `_mojolearn_x_optimize_host`; the form of bindings/x_image_door.mojo). optimize.py connects the entry once, at
 # import, and passes an operation code (`OPT_DOOR_*` below, literals there). The codes belong to this door alone: no
@@ -31,6 +32,11 @@
 #       the CPU); scipy's 'highs*' and 'interior-point' are refused by name. callback and x0 must be None,
 #       integrality None or 0. Returns an OptimizeResult: x, fun, slack, con, success, status, message, nit, ineqlin
 #       and eqlin (residual, marginals).
+#   minimize  scipy.optimize.minimize(fun, x0, args, method, jac, bounds, tol, options) over a BUILT-IN objective
+#       family named by `fun` ('rosenbrock', 'quadratic', 'least_squares', 'logistic'; optimize/objective_body.mojo):
+#       a Python callable is refused (never called during a solve). method 'L-BFGS-B' (bounds must be None: L-BFGS
+#       with a pinned Armijo backtracking line search) or 'Nelder-Mead' (scipy's, adaptive False); jac None or True.
+#       Returns an OptimizeResult: x, fun, jac (L-BFGS-B), nit, nfev, status, success, message.
 # Every QP and PDLP result is float32 (the references compute in float64): FIXED; the simplex method is float64.
 # Defines read here: none.
 from std.memory import bitcast
@@ -60,11 +66,14 @@ from optimize.words import (
     QI_STATUS, QI_ITER, QI_OBJ, QI_PRI, QI_DUA, QI_RHO, QI_LEN,
     QP_SOLVED, QP_MAX_ITER, QP_PRIMAL_INFEASIBLE, QP_DUAL_INFEASIBLE, QP_NON_CONVEX,
     LI_STATUS, LI_ITER, LI_FUN, LI_LEN, LP_SUCCESS, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED,
+    OPT_OP_MINIMIZE, MIN_LBFGS, MIN_NELDER_MEAD, OBJ_ROSENBROCK, OBJ_QUADRATIC, OBJ_LEAST_SQUARES, OBJ_LOGISTIC,
+    MI_STATUS, MI_ITER, MI_NFEV, MI_FUN, MI_LEN, MIN_SUCCESS, MIN_MAXFEV, MIN_MAXITER, MIN_LINE_SEARCH,
 )
 
 # The operation codes python/mojolearn/optimize.py passes (literals there, in this order).
 comptime OPT_DOOR_QP = 1
 comptime OPT_DOOR_LINPROG = 2
+comptime OPT_DOOR_MINIMIZE = 3
 
 #: The optimize binding and its table's factory entry (bindings/optimize_binding_door.mojo, renamed _mojolearn_x_optimize.mojo at registration).
 comptime OPT_BINDING = "_mojolearn_x_optimize"
@@ -612,7 +621,7 @@ def _lp_options(v: PythonObject, simplex: Bool, where: String, context: PythonOb
             o.smooth = _opt_real(x, "options['primal_weight_update_smoothing']", where, context)
     if seen != len(v):
         raise Error("ValueError: " + where + ": unknown key in options " + family_repr(v) + " for method '"
-                    + ("simplex" if simplex else "pdlp") + "'")
+                    + (String("simplex") if simplex else String("pdlp")) + "'")
     if o.maxiter < 0 or o.maxiter > 16777216:
         raise Error("ValueError: " + where + ": options['maxiter'] must be in [0, 16777216], got "
                     + String(o.maxiter))
@@ -656,7 +665,7 @@ def _opt_linprog(args: PythonObject, context: PythonObject) raises -> PythonObje
             raise Error("NotImplementedError: " + where + ": integrality must be None or 0: integer programming"
                         + " is not available")
     var opts = _lp_options(args[9], simplex, where, context)
-    var ts = "<f8" if simplex else "<f4"
+    var ts = String("<f8") if simplex else String("<f4")
     var batch = OptBatch()
     var c = _opt_admit(args[1], ts, "c", where, context)
     var bc = _batched(c.shape, 1, batch, "c", where)
@@ -837,6 +846,275 @@ def _opt_linprog(args: PythonObject, context: PythonObject) raises -> PythonObje
     return result
 
 
+# ---------------------------------------------------------------------------------------------------- minimize
+
+
+def _min_objective(v: PythonObject, where: String) raises -> Int:
+    """`fun` names a built-in objective family; a Python callable is refused (it is never called during a solve)."""
+    if not family_is_str(v):
+        raise Error("TypeError: " + where + ": fun must name a built-in objective ('rosenbrock', 'quadratic', "
+                    + "'least_squares', 'logistic'), got " + family_type_name(v) + ": a Python function is never "
+                    + "called during the solve")
+    var name = String(py=v)
+    if name == "rosenbrock":
+        return OBJ_ROSENBROCK
+    if name == "quadratic":
+        return OBJ_QUADRATIC
+    if name == "least_squares":
+        return OBJ_LEAST_SQUARES
+    if name == "logistic":
+        return OBJ_LOGISTIC
+    raise Error("ValueError: " + where + ": unknown objective " + family_repr(v) + " ('rosenbrock', 'quadratic', "
+                + "'least_squares', 'logistic')")
+
+
+struct MinOptions(Movable):
+    var maxiter: Int
+    var maxfev: Int
+    var maxcor: Int
+    var maxls: Int
+    var gtol: Float64
+    var ftol: Float64
+    var xatol: Float64
+    var fatol: Float64
+
+    def __init__(out self, lbfgs: Bool, n: Int):
+        self.maxiter = 15000 if lbfgs else 200 * n
+        self.maxfev = 15000 if lbfgs else 200 * n
+        self.maxcor = 10
+        self.maxls = 20
+        self.gtol = Float64(1e-5)
+        self.ftol = Float64(2.220446049250313e-09)
+        self.xatol = Float64(1e-4)
+        self.fatol = Float64(1e-4)
+
+
+def _min_options(v: PythonObject, lbfgs: Bool, n: Int, tol: PythonObject, where: String,
+                 context: PythonObject) raises -> MinOptions:
+    """scipy's `tol` and `options`. L-BFGS-B: maxcor, ftol, gtol, maxiter, maxls, disp (False); Nelder-Mead:
+    maxiter, maxfev, xatol, fatol, adaptive (False), initial_simplex (None), disp (False). An unknown key is
+    refused. `tol` sets ftol and gtol (L-BFGS-B) or xatol and fatol (Nelder-Mead), as scipy's minimize does;
+    an option given by name wins over it."""
+    var o = MinOptions(lbfgs, n)
+    if tol is not None:
+        var t = _opt_real(tol, "tol", where, context)
+        _nonneg(t, "tol", where)
+        if lbfgs:
+            o.ftol = t
+            o.gtol = t
+        else:
+            o.xatol = t
+            o.fatol = t
+    if v is None:
+        return o^
+    var b = native_loaded_module("builtins")
+    if py_type(v) is not b.dict:
+        raise Error("TypeError: " + where + ": options must be a dict, got " + family_type_name(v))
+    var seen = 0
+    var x = _opt_key(v, "maxiter", seen)
+    if x is not None:
+        o.maxiter = _opt_int(x, "options['maxiter']", where, context)
+    x = _opt_key(v, "disp", seen)
+    if x is not None and _opt_flag(x, "options['disp']", where, context):
+        raise Error("NotImplementedError: " + where + ": options['disp']=True is not available")
+    if lbfgs:
+        x = _opt_key(v, "maxcor", seen)
+        if x is not None:
+            o.maxcor = _opt_int(x, "options['maxcor']", where, context)
+        x = _opt_key(v, "maxls", seen)
+        if x is not None:
+            o.maxls = _opt_int(x, "options['maxls']", where, context)
+        x = _opt_key(v, "ftol", seen)
+        if x is not None:
+            o.ftol = _opt_real(x, "options['ftol']", where, context)
+        x = _opt_key(v, "gtol", seen)
+        if x is not None:
+            o.gtol = _opt_real(x, "options['gtol']", where, context)
+    else:
+        x = _opt_key(v, "maxfev", seen)
+        if x is not None:
+            o.maxfev = _opt_int(x, "options['maxfev']", where, context)
+        x = _opt_key(v, "xatol", seen)
+        if x is not None:
+            o.xatol = _opt_real(x, "options['xatol']", where, context)
+        x = _opt_key(v, "fatol", seen)
+        if x is not None:
+            o.fatol = _opt_real(x, "options['fatol']", where, context)
+        x = _opt_key(v, "adaptive", seen)
+        if x is not None and _opt_flag(x, "options['adaptive']", where, context):
+            raise Error("NotImplementedError: " + where + ": options['adaptive']=True is not available")
+        x = _opt_key(v, "initial_simplex", seen)
+        if x is not None:
+            raise Error("NotImplementedError: " + where + ": options['initial_simplex'] is not available")
+    if seen != len(v):
+        raise Error("ValueError: " + where + ": unknown key in options " + family_repr(v))
+    if o.maxiter < 0 or o.maxiter > 16777216 or o.maxfev < 1 or o.maxfev > 16777216:
+        raise Error("ValueError: " + where + ": maxiter and maxfev must be in [0, 16777216] (maxfev at least 1)")
+    if o.maxcor < 1 or o.maxcor > 100:
+        raise Error("ValueError: " + where + ": options['maxcor'] must be in [1, 100]")
+    if o.maxls < 1 or o.maxls > 100:
+        raise Error("ValueError: " + where + ": options['maxls'] must be in [1, 100]")
+    _nonneg(o.gtol, "options['gtol']", where)
+    _nonneg(o.ftol, "options['ftol']", where)
+    _nonneg(o.xatol, "options['xatol']", where)
+    _nonneg(o.fatol, "options['fatol']", where)
+    return o^
+
+
+def _min_message(code: Int, lbfgs: Bool) -> String:
+    if code == MIN_SUCCESS:
+        return "Optimization terminated successfully."
+    if code == MIN_LINE_SEARCH:
+        return "ABNORMAL_TERMINATION_IN_LNSRCH"
+    if code == MIN_MAXFEV:
+        return "Maximum number of function evaluations has been exceeded."
+    if lbfgs:
+        return "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT"
+    return "Maximum number of iterations has been exceeded."
+
+
+def _min_status(code: Int, lbfgs: Bool) -> Int:
+    """scipy's status: 0 success; L-BFGS-B 1 for its iteration limit and 2 for an abnormal line search;
+    Nelder-Mead 1 for its evaluation limit and 2 for its iteration limit."""
+    if code == MIN_SUCCESS:
+        return 0
+    if lbfgs:
+        return 2 if code == MIN_LINE_SEARCH else 1
+    return 1 if code == MIN_MAXFEV else 2
+
+
+def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """args: result, fun, x0, args, method, jac, bounds, tol, options, numeric_mode, device."""
+    var where = _where("minimize")
+    var kind = _min_objective(args[1], where)
+    var method = _opt_str(args[4], "method", where)
+    var lbfgs = method == "L-BFGS-B" or method == "l-bfgs-b"
+    if not lbfgs and method != "Nelder-Mead" and method != "nelder-mead":
+        raise Error("ValueError: " + where + ": method " + family_repr(args[4]) + " is not available: use "
+                    + "'L-BFGS-B' or 'Nelder-Mead'")
+    var jac = args[5]
+    if jac is not None:
+        var b = native_loaded_module("builtins")
+        if py_type(jac) is not b.bool or not Bool(py=jac) or not lbfgs:
+            raise Error("TypeError: " + where + ": jac must be None or True (L-BFGS-B): the built-in objectives' "
+                        + "analytic gradients are used; a Python function is never called during the solve")
+    if args[6] is not None:
+        raise Error("NotImplementedError: " + where + ": bounds are not available; without them L-BFGS-B is L-BFGS")
+    var batch = OptBatch()
+    var x0 = _opt_admit(args[2], "<f4", "x0", where, context)
+    var bx = _batched(x0.shape, 1, batch, "x0", where)
+    var n = _tail(x0.shape, 0, bx)
+    # the objective's data: () for rosenbrock, (A, b) for quadratic and least_squares, (X, y[, alpha]) for logistic
+    var data = args[3]
+    var bt = native_loaded_module("builtins")
+    if py_type(data) is not bt.tuple:
+        raise Error("TypeError: " + where + ": args must be a tuple, got " + family_type_name(data))
+    var k = len(data)
+    var want = 0 if kind == OBJ_ROSENBROCK else 2
+    var alpha = Float64(0)
+    if kind == OBJ_LOGISTIC and k == 3:
+        alpha = _opt_real(data[2], "args[2] (alpha)", where, context)
+        _nonneg(alpha, "args[2] (alpha)", where)
+        k = 2
+    if k != want:
+        raise Error("ValueError: " + where + ": the objective takes " + String(want) + " data arrays in args, got "
+                    + String(len(data)))
+    if kind == OBJ_ROSENBROCK and n < 2:
+        raise Error("ValueError: " + where + ": rosenbrock needs at least 2 variables")
+    var A = _opt_admit_or_stub(data[0] if want == 2 else PythonObject(None), "<f4", "args[0]", where, context)
+    var rhs = _opt_admit_or_stub(data[1] if want == 2 else PythonObject(None), "<f4", "args[1]", where, context)
+    var m = 0
+    var bA = False
+    var bb = False
+    if want == 2:
+        bA = _batched(A.shape, 2, batch, "args[0]", where)
+        bb = _batched(rhs.shape, 1, batch, "args[1]", where)
+        var rows = _tail(A.shape, 0, bA)
+        _check_dim(_tail(A.shape, 1, bA), n, "args[0]'s columns", where)
+        _check_dim(_tail(rhs.shape, 0, bb), rows if kind != OBJ_QUADRATIC else n, "args[1]", where)
+        if kind == OBJ_QUADRATIC:
+            _check_dim(rows, n, "args[0]'s rows", where)
+        else:
+            m = rows
+    var opts = _min_options(args[8], lbfgs, n, args[7], where, context)
+    var is_batch = batch.size >= 0
+    var B = batch.size if is_batch else 1
+    if B < 1:
+        raise Error("ValueError: " + where + ": the batch is empty")
+    var a_words = n * n if kind == OBJ_QUADRATIC else m * n
+    var b_words = n if kind == OBJ_QUADRATIC else m
+    var ints = List[Int]()
+    ints.append(n)
+    ints.append(m)
+    ints.append(B)
+    ints.append(MIN_LBFGS if lbfgs else MIN_NELDER_MEAD)
+    ints.append(kind)
+    ints.append(opts.maxiter)
+    ints.append(opts.maxfev)
+    ints.append(opts.maxcor)
+    ints.append(opts.maxls)
+    ints.append(n if bx else 0)
+    ints.append(a_words if bA else 0)
+    ints.append(b_words if bb else 0)
+    var floats = List[Float64]()
+    floats.append(opts.gtol)
+    floats.append(opts.ftol)
+    floats.append(opts.xatol)
+    floats.append(opts.fatol)
+    floats.append(alpha)
+    var x = admitted_unfilled(_out_shape(is_batch, B, n), "<f4", context)
+    var g = admitted_unfilled(_out_shape(is_batch, B, n), "<f4", context)
+    var info = admitted_unfilled([B, MI_LEN], "<f4", context)
+    var provider = _provider(args, where, False, context)
+    _run(provider, OPT_OP_MINIMIZE, [x0.addr, A.addr, rhs.addr, x.addr, g.addr, info.addr], ints, floats)
+    # PACK: scipy's OptimizeResult
+    var result = args[0]
+    py_setitem(result, PythonObject("x"), x.keep)
+    if lbfgs:
+        py_setitem(result, PythonObject("jac"), g.keep)
+    if not is_batch:
+        var code = Int(_f32_at(info.addr, MI_STATUS))
+        var st = _min_status(code, lbfgs)
+        py_setitem(result, PythonObject("fun"), PythonObject(Float64(_f32_at(info.addr, MI_FUN))))
+        py_setitem(result, PythonObject("status"), PythonObject(st))
+        py_setitem(result, PythonObject("success"), PythonObject(st == 0))
+        py_setitem(result, PythonObject("message"), PythonObject(_min_message(code, lbfgs)))
+        py_setitem(result, PythonObject("nit"), PythonObject(Int(_f32_at(info.addr, MI_ITER))))
+        py_setitem(result, PythonObject("nfev"), PythonObject(Int(_f32_at(info.addr, MI_NFEV))))
+    else:
+        var funs = admitted_unfilled([B], "<f4", context)
+        var codes = admitted_unfilled([B], "<i4", context)
+        var nits = admitted_unfilled([B], "<i4", context)
+        var nfevs = admitted_unfilled([B], "<i4", context)
+        var oks = Python.list()
+        var texts = Python.list()
+        var fp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=funs.addr)
+        var cp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes.addr)
+        var ip = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=nits.addr)
+        var ep = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=nfevs.addr)
+        for t in range(B):  # driver-loop: over the problems of the batch (PACK of the info rows)
+            var row = t * MI_LEN
+            var code = Int(_f32_at(info.addr, row + MI_STATUS))
+            var st = _min_status(code, lbfgs)
+            fp[t] = _f32_at(info.addr, row + MI_FUN)
+            cp[t] = Int32(st)
+            ip[t] = Int32(Int(_f32_at(info.addr, row + MI_ITER)))
+            ep[t] = Int32(Int(_f32_at(info.addr, row + MI_NFEV)))
+            _ = py_call(oks.append, PythonObject(st == 0))
+            _ = py_call(texts.append, PythonObject(_min_message(code, lbfgs)))
+        py_setitem(result, PythonObject("fun"), funs.keep)
+        py_setitem(result, PythonObject("status"), codes.keep)
+        py_setitem(result, PythonObject("success"), oks)
+        py_setitem(result, PythonObject("message"), texts)
+        py_setitem(result, PythonObject("nit"), nits.keep)
+        py_setitem(result, PythonObject("nfev"), nfevs.keep)
+    _ = x0^
+    _ = A^
+    _ = rhs^
+    _ = info^
+    return result
+
+
 # ---------------------------------------------------------------------------------------------------- dispatch
 
 
@@ -848,6 +1126,8 @@ def x_optimize_operation(operation: Int, var args: PythonObject, context: Python
         return _opt_qp(args, context)
     if operation == OPT_DOOR_LINPROG:
         return _opt_linprog(args, context)
+    if operation == OPT_DOOR_MINIMIZE:
+        return _opt_minimize(args, context)
     raise Error("RuntimeError: mojolearn.optimize: unknown operation " + String(operation))
 
 

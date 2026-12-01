@@ -10,10 +10,10 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from optimize.words import (
-    OPTIMIZE_NATIVE_ABI_NAME, OPTIMIZE_NATIVE_MAX_FLOATS, OPT_OP_NUMERIC_MODE, OPT_OP_QP, OPT_OP_PDLP,
+    OPTIMIZE_NATIVE_ABI_NAME, OPTIMIZE_NATIVE_MAX_FLOATS, OPT_OP_NUMERIC_MODE, OPT_OP_QP, OPT_OP_PDLP, OPT_OP_MINIMIZE,
     optimize_native_words,
 )
-from optimize.host.host import optimize_qp_host, optimize_pdlp_host, optimize_simplex_host
+from optimize.host.host import optimize_qp_host, optimize_pdlp_host, optimize_simplex_host, optimize_min_host
 
 
 def optimize_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -26,6 +26,8 @@ def optimize_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         optimize_qp_host(a, p, f)
     elif op == OPT_OP_PDLP:
         optimize_pdlp_host(a, p, f)
+    elif op == OPT_OP_MINIMIZE:
+        optimize_min_host(a, p, f)
     else:
         optimize_simplex_host(a, p, f)  # OPT_OP_SIMPLEX (optimize_native_words refused every other code)
     return 0

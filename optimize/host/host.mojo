@@ -19,10 +19,12 @@ from optimize.linalg_body import PF, PI
 from optimize.qp_body import opt_qp_problem, opt_qp_scratch
 from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch
 from optimize.host.simplex_host import opt_simplex_problem, PD
+from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.words import (
     QW_N, QW_M, QW_BATCH, QW_MAX_ITER,
     LW_N, LW_MUB, LW_MEQ, LW_BATCH, LW_MAX_ITER,
     SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ, SW_SL, SW_SU, SF_TOL,
+    MW_N, MW_M, MW_BATCH, MW_MAXITER, MW_MAXCOR,
 )
 
 #: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe; the
@@ -170,3 +172,36 @@ def optimize_simplex_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
                                 n, mub, meq, maxiter, strides, tol)
 
     host_parallelize(task, tasks)
+
+
+def optimize_min_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 4 on the host: chunks of problems, each `opt_min_problem`."""
+    var n = p[MW_N]
+    var m = p[MW_M]
+    var batch = p[MW_BATCH]
+    var words = _words32(p)
+    var floats = _floats32(f)
+    var per = opt_min_scratch(n, m, p[MW_MAXCOR])
+    var tasks = _tasks(batch, max(m * n, n * n) * max(p[MW_MAXITER], 1))
+    var chunk = ceildiv(batch, tasks)
+    var pi_addr = Int(words.unsafe_ptr())
+    var pf_addr = Int(floats.unsafe_ptr())
+    var a0 = a[0]
+    var a1 = a[1]
+    var a2 = a[2]
+    var a3 = a[3]
+    var a4 = a[4]
+    var a5 = a[5]
+
+    def task(u: Int) {imm a0, imm a1, imm a2, imm a3, imm a4, imm a5, imm pi_addr, imm pf_addr, imm per, imm chunk,
+                      imm batch}:
+        var ws = List[Float32](length=per, fill=Float32(0))
+        var wp = PF(unsafe_from_address=Int(ws.unsafe_ptr()))
+        for b in range(u * chunk, min(batch, (u + 1) * chunk)):  # native data loop (one host task's problems)
+            opt_min_problem(b, _f(a0), _f(a1), _f(a2), _f(a3), _f(a4), _f(a5), PI(unsafe_from_address=pi_addr),
+                            _f(pf_addr), wp)
+        _ = ws^
+
+    host_parallelize(task, tasks)
+    _ = words^
+    _ = floats^

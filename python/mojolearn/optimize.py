@@ -6,8 +6,9 @@
 # (`_mojolearn_x_optimize`, or its CPU column `_mojolearn_x_optimize_host` for device="cpu" and for the simplex
 # method) and runs its table "mojolearn.optimize.v1" (optimize/words.mojo) with the GIL released. Python here only
 # forwards the arguments and holds the result classes; the operation codes are the door's `OPT_DOOR_*`.
-"""Quadratic and linear programming: OSQP's ADMM for quadratic programs, and the simplex method and PDLP for linear
-programs, each on one problem or on a batch of problems of the same shape at once.
+"""Quadratic and linear programming and general minimization: OSQP's ADMM for quadratic programs, the simplex method
+and PDLP for linear programs, and L-BFGS and Nelder-Mead over built-in objectives, each on one problem or on a batch
+of problems of the same shape at once.
 
 The functions follow the libraries their users know:
 
@@ -16,6 +17,8 @@ The functions follow the libraries their users know:
 * :func:`linprog` is ``scipy.optimize.linprog``: the same arguments and the same :class:`OptimizeResult`, with
   ``method='simplex'`` (the revised simplex method with Bland's rule) or ``method='pdlp'`` (the restarted
   primal-dual hybrid gradient of Google's PDLP).
+* :func:`minimize` is ``scipy.optimize.minimize`` with ``method='L-BFGS-B'`` or ``'Nelder-Mead'`` over a built-in
+  objective family named by ``fun`` (a Python function is never called during a solve).
 
 Arrays are dense. Every array argument may carry a leading batch axis: the problems of a batch are solved together
 (on the GPU, one problem per thread), and an argument without the axis is shared by every problem. The quadratic
@@ -39,7 +42,7 @@ Examples
 from . import _backend as _optimize_backend
 from . import _native_family_bridge as _optimize_bridge
 
-__all__ = ["solve_qp", "linprog", "OptimizeResult", "QPResult", "QPInfo"]
+__all__ = ["solve_qp", "linprog", "minimize", "OptimizeResult", "QPResult", "QPInfo"]
 
 # The optimize bindings (the GPU image and its CPU identical image), connected once, at this module's import, never
 # on a call.
@@ -276,3 +279,63 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=(0, None), met
     """
     return _DOOR(2, (OptimizeResult(), c, A_ub, b_ub, A_eq, b_eq, bounds, method, callback, options, x0,
                      integrality, numeric_mode, device), _CONTEXT)
+
+
+def minimize(fun, x0, args=(), method="L-BFGS-B", jac=None, bounds=None, tol=None, options=None, *,
+             numeric_mode=None, device=None):
+    """Minimize a built-in objective from ``x0``, as ``scipy.optimize.minimize``.
+
+    ``fun`` names the objective; its data are ``args``:
+
+    * ``'rosenbrock'``: ``sum 100 (x[i+1] - x[i]**2)**2 + (1 - x[i])**2`` (``scipy.optimize.rosen``); ``args=()``.
+    * ``'quadratic'``: ``1/2 x'Ax - b'x`` with A symmetric (n, n); ``args=(A, b)``.
+    * ``'least_squares'``: ``1/2 |Ax - b|**2`` with A (m, n); ``args=(A, b)``.
+    * ``'logistic'``: ``sum softplus(Xx) - y'(Xx) + alpha/2 |x|**2`` with labels y in [0, 1];
+      ``args=(X, y)`` or ``(X, y, alpha)``.
+
+    Parameters
+    ----------
+    fun : {'rosenbrock', 'quadratic', 'least_squares', 'logistic'}
+        The objective. A Python function is not accepted: no Python is called during the solve.
+    x0 : array_like of shape (n,) or (B, n)
+        The starting point; a batch of starting points (or of problems) solves them together.
+    args : tuple
+        The objective's data, as above; each array may carry the leading batch axis.
+    method : {'L-BFGS-B', 'Nelder-Mead'}, default 'L-BFGS-B'
+        ``'L-BFGS-B'`` without bounds: L-BFGS with the analytic gradient and a backtracking line search (step halved
+        until the Armijo condition holds; scipy's More-Thuente search is not used). ``'Nelder-Mead'``: scipy's
+        simplex method (``adaptive=False``).
+    jac : None or True
+        The analytic gradient is always used (``True`` is accepted for L-BFGS-B).
+    bounds : None
+        Bounds are not available.
+    tol : float, optional
+        L-BFGS-B: ``ftol`` and ``gtol``; Nelder-Mead: ``xatol`` and ``fatol``.
+    options : dict, optional
+        L-BFGS-B: ``maxcor`` (10), ``ftol`` (2.2e-9), ``gtol`` (1e-5), ``maxiter`` (15000), ``maxls`` (20).
+        Nelder-Mead: ``maxiter`` and ``maxfev`` (200 n each), ``xatol`` and ``fatol`` (1e-4). ``disp`` must be False.
+        An unknown key raises.
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs. None uses this installation's device.
+
+    Returns
+    -------
+    OptimizeResult
+        ``x``, ``fun``, ``jac`` (L-BFGS-B), ``nit``, ``nfev``, ``status``, ``success`` and ``message``. The
+        computation is float32.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> res = mojolearn.optimize.minimize("rosenbrock", [-1.2, 1.0])
+    >>> np.round(np.asarray(res.x), 2)
+    array([1., 1.], dtype=float32)
+    >>> starts = np.random.default_rng(0).uniform(-2, 2, (256, 2))
+    >>> many = mojolearn.optimize.minimize("rosenbrock", starts, method="Nelder-Mead")
+    >>> many.x.shape
+    (256, 2)
+    """
+    return _DOOR(3, (OptimizeResult(), fun, x0, args, method, jac, bounds, tol, options, numeric_mode, device),
+                 _CONTEXT)

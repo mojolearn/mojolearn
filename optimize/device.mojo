@@ -24,9 +24,11 @@ from core.hostptr import f32_ptr
 from optimize.linalg_body import PF, PI
 from optimize.qp_body import opt_qp_problem, opt_qp_scratch
 from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch
+from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.words import (
     QW_N, QW_M, QW_BATCH, QW_SP, QW_SQ, QW_SA, QW_SL, QW_SU, QI_LEN,
     LW_N, LW_MUB, LW_MEQ, LW_BATCH, LW_SC, LW_SAUB, LW_SBUB, LW_SAEQ, LW_SBEQ, LW_SL, LW_SU, LI_LEN,
+    MW_N, MW_M, MW_BATCH, MW_MAXCOR, MW_SX0, MW_SA, MW_SB, MW_OBJECTIVE, MI_LEN, OBJ_QUADRATIC, OBJ_ROSENBROCK,
 )
 
 #: Threads per block: one problem per thread, each a long chain of small dense loops.
@@ -72,6 +74,15 @@ def opt_pdlp_kernel(c: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb: PF, ub: PF, x
         return
     var words = opt_pdlp_scratch(Int(pi[LW_N]), Int(pi[LW_MUB]) + Int(pi[LW_MEQ]))
     opt_pdlp_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pi, pf, ws + t * words)
+
+
+def opt_min_kernel(x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, pi: PI, pf: PF, ws: PF, first_in: Int32,
+                   count_in: Int32):
+    var t = _gid()
+    if t >= Int(count_in):
+        return
+    var words = opt_min_scratch(Int(pi[MW_N]), Int(pi[MW_M]), Int(pi[MW_MAXCOR]))
+    opt_min_problem(Int(first_in) + t, x0, A, b, xo, jac, info, pi, pf, ws + t * words)
 
 
 # ---------------------------------------------------------------------------------------------------- transfers
@@ -238,3 +249,65 @@ def optimize_pdlp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = pfb^
     _ = words^
     _ = floats^
+
+
+def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 4: the batch of minimizations, one thread per problem (optimize/min_body.mojo)."""
+    var n = p[MW_N]
+    var m = p[MW_M]
+    var batch = p[MW_BATCH]
+    var ctx = _opt_ctx()
+    var dx0 = _up(ctx, a[0], opt_input_count(p[MW_SX0], n, batch))
+    var dA = _up(ctx, a[1], opt_input_count(p[MW_SA], opt_min_data_words(p), batch))
+    var db = _up(ctx, a[2], opt_input_count(p[MW_SB], opt_min_rhs_words(p), batch))
+    var dx = ctx.enqueue_create_buffer[DType.float32](batch * n)
+    var dj = ctx.enqueue_create_buffer[DType.float32](batch * n)
+    var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * MI_LEN)
+    var words = opt_words32(p)
+    var floats = opt_floats32(f)
+    var pib = _up_i32(ctx, words)
+    var pfb = _up_f32(ctx, floats)
+    var per = opt_min_scratch(n, m, p[MW_MAXCOR])
+    var span = opt_range(per, batch)
+    var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
+    var first = 0
+    while first < batch:  # driver-loop: over the launch ranges of one batch (one launch unless the batch is huge)
+        var count = min(span, batch - first)
+        ctx.enqueue_function[opt_min_kernel](
+            dx0.unsafe_ptr(), dA.unsafe_ptr(), db.unsafe_ptr(), dx.unsafe_ptr(), dj.unsafe_ptr(), dinfo.unsafe_ptr(),
+            pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), Int32(first), Int32(count),
+            grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        first += count
+    ctx.synchronize()
+    _download(ctx, dx, batch * n, a[3])
+    _download(ctx, dj, batch * n, a[4])
+    _download(ctx, dinfo, batch * MI_LEN, a[5])
+    _ = dx0^
+    _ = dA^
+    _ = db^
+    _ = ws^
+    _ = pib^
+    _ = pfb^
+    _ = words^
+    _ = floats^
+
+
+@always_inline
+def opt_min_data_words(p: List[Int]) -> Int:
+    """The words of the objective's A for one problem: n x n (quadratic), m x n (least squares, logistic), none
+    (rosenbrock: the door passes a stand-in)."""
+    if p[MW_OBJECTIVE] == OBJ_ROSENBROCK:
+        return 0
+    if p[MW_OBJECTIVE] == OBJ_QUADRATIC:
+        return p[MW_N] * p[MW_N]
+    return p[MW_M] * p[MW_N]
+
+
+@always_inline
+def opt_min_rhs_words(p: List[Int]) -> Int:
+    """The words of the objective's b for one problem: n (quadratic), m (least squares, logistic), none."""
+    if p[MW_OBJECTIVE] == OBJ_ROSENBROCK:
+        return 0
+    if p[MW_OBJECTIVE] == OBJ_QUADRATIC:
+        return p[MW_N]
+    return p[MW_M]

@@ -17,21 +17,21 @@ FAMILIES = (
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
         # lane nf-lpqp (2026-12-01): RECORD OWED (the next release record)
-        training_lanes=("fn-optimize-qp", "fn-optimize-lp-pdlp", "fn-optimize-lp-simplex"),
+        training_lanes=("fn-optimize-qp", "fn-optimize-lp-pdlp", "fn-optimize-lp-simplex", "fn-optimize-minimize"),
         inference_lanes=(),
         forest_kinds=(),
-        classes=("optimize.solve_qp", "optimize.linprog"),
-        display="the quadratic and linear programs",
+        classes=("optimize.solve_qp", "optimize.linprog", "optimize.minimize"),
+        display="the quadratic and linear programs and the minimizers",
         host_modules=("optimize/host/host.mojo", "optimize/host/native.mojo", "optimize/host/simplex_host.mojo",
                       "optimize/qp_body.mojo", "optimize/lp_body.mojo", "optimize/linalg_body.mojo",
-                      "optimize/words.mojo"),
+                      "optimize/words.mojo", "optimize/min_body.mojo", "optimize/objective_body.mojo"),
         exports=(
             "x_optimize_host_numeric_mode", "x_optimize_host_vendor", "x_optimize_host_column",
             "x_optimize_host_sabotage", "x_optimize_numeric_mode", "x_optimize_vendor", "optimize_native_api_v1",
             "x_optimize_call",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
-        wheel_note="Ships: the optimize lane's CPU route (OSQP-style QP, PDLP and the simplex method).",
+        wheel_note="Ships: the optimize lane's CPU route (OSQP-style QP, PDLP, the simplex method, L-BFGS and Nelder-Mead).",
         ships_in_wheel=True,
     ),
 )
@@ -39,9 +39,11 @@ TRAINING_LANE_NAMES = {
     "fn-optimize-qp": "batched dense quadratic programs by ADMM (OSQP's algorithm)",
     "fn-optimize-lp-pdlp": "batched linear programs by PDLP",
     "fn-optimize-lp-simplex": "linear programs by the revised simplex method with Bland's rule (CPU)",
+    "fn-optimize-minimize": "L-BFGS and Nelder-Mead over the built-in objectives, batched",
 }
 PUBLIC_PENDING_LANES = {
     "fn-optimize-qp": "no reference",
     "fn-optimize-lp-pdlp": "no reference",
     "fn-optimize-lp-simplex": "no reference",
+    "fn-optimize-minimize": "no reference",
 }

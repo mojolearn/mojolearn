@@ -13,13 +13,15 @@ THE TABLE'S OPERATIONS (addresses, integer words, Float64 scalars):
                     dual_out, info_out
     3   lp simplex  the same ten addresses over float64 words         SW_LEN      SF_LEN
                     (host column only: the device table refuses it)
+    4   minimize    x0, A, b, x_out, jac_out, info_out                MW_LEN      MF_LEN
+                    (a built-in objective family over its data A, b; L-BFGS or Nelder-Mead)
 
 Every problem of a batch has the same shape; each input has a STRIDE word in elements between consecutive problems,
 either its per-problem size (one block per problem) or 0 (one block shared by every problem of the batch: one P or A
 with many q, l, u is the common parametric case). An input of a problem with no rows of that kind (m = 0) is never
 read; the door passes a live address in its place.
 
-Outputs per problem: qp x_out n, y_out m, info QI_LEN; lp x_out n, dual_out 2 (m_ub + m_eq) (the marginals d fun / d b
+Outputs per problem: minimize x_out n, jac_out n, info MI_LEN; qp x_out n, y_out m, info QI_LEN; lp x_out n, dual_out 2 (m_ub + m_eq) (the marginals d fun / d b
 of the rows, inequality rows first, then the residuals b - A x of the same rows: scipy's slack and con), info LI_LEN.
 Every output is written in full by the column that runs the operation (the door allocates them unfilled).
 """
@@ -28,7 +30,8 @@ comptime OPT_OP_NUMERIC_MODE = 0
 comptime OPT_OP_QP = 1
 comptime OPT_OP_PDLP = 2
 comptime OPT_OP_SIMPLEX = 3
-comptime OPT_OPERATIONS = 4
+comptime OPT_OP_MINIMIZE = 4
+comptime OPT_OPERATIONS = 5
 
 comptime OPTIMIZE_NATIVE_ABI_NAME = "mojolearn.optimize.v1"
 
@@ -137,6 +140,50 @@ comptime SW_LEN = 12
 comptime SF_TOL = 0
 comptime SF_LEN = 1
 
+# ------------------------------------------------------------------------------------------------ minimize
+comptime MW_N = 0
+comptime MW_M = 1          # the objective's data rows (0 for rosenbrock)
+comptime MW_BATCH = 2
+comptime MW_METHOD = 3
+comptime MW_OBJECTIVE = 4
+comptime MW_MAXITER = 5
+comptime MW_MAXFEV = 6
+comptime MW_MAXCOR = 7
+comptime MW_MAXLS = 8
+comptime MW_SX0 = 9
+comptime MW_SA = 10
+comptime MW_SB = 11
+comptime MW_LEN = 12
+
+comptime MF_GTOL = 0
+comptime MF_FTOL = 1
+comptime MF_XATOL = 2
+comptime MF_FATOL = 3
+comptime MF_ALPHA = 4      # the logistic objective's L2 weight
+comptime MF_LEN = 5
+
+comptime MIN_LBFGS = 0
+comptime MIN_NELDER_MEAD = 1
+
+#: The built-in objective families (optimize/objective_body.mojo).
+comptime OBJ_ROSENBROCK = 0
+comptime OBJ_QUADRATIC = 1
+comptime OBJ_LEAST_SQUARES = 2
+comptime OBJ_LOGISTIC = 3
+
+#: The info row of one minimization: scipy's status, nit, nfev, fun and the gradient's max-norm.
+comptime MI_STATUS = 0
+comptime MI_ITER = 1
+comptime MI_NFEV = 2
+comptime MI_FUN = 3
+comptime MI_GNORM = 4
+comptime MI_LEN = 5
+
+comptime MIN_SUCCESS = 0
+comptime MIN_MAXFEV = 1
+comptime MIN_MAXITER = 2
+comptime MIN_LINE_SEARCH = 3
+
 
 def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Every operation's address, int and float counts, no null address, and the shape words in range."""
@@ -155,6 +202,10 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
         na = 10
         np = SW_LEN
         nf = SF_LEN
+    elif op == OPT_OP_MINIMIZE:
+        na = 6
+        np = MW_LEN
+        nf = MF_LEN
     else:
         raise Error("optimize native ABI: unknown operation " + String(op))
     if len(a) != na or len(p) != np or len(f) != nf:

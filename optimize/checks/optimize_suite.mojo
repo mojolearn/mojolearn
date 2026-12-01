@@ -19,6 +19,9 @@ CLOSED FORMS AND HAND-SOLVED CASES (each worked in its check's comment; no exter
   * the batch invariant: a problem solved in a batch writes the words it writes alone (one thread or task per
     problem: the batch decides only who runs it).
   * Bland's leaving rule on a hand-built tie: equal ratios go to the smaller basic column.
+  * the Rosenbrock function's minimum (1, 1) from (-1.2, 1) by L-BFGS and by Nelder-Mead; a quadratic's minimum
+    A^-1 b (A = diag(2, 4), b = (2, 8): (1, 2)).
+  * Nelder-Mead's stable order: equal values keep their previous order (M4).
 """
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words
@@ -30,6 +33,12 @@ from optimize.words import (
 from optimize.host.native import optimize_native_operation as host_operation
 from optimize.native import optimize_native_operation as device_operation
 from optimize.host.simplex_host import SimplexTableau, _leaving
+from optimize.words import (
+    OPT_OP_MINIMIZE, MI_STATUS, MI_FUN, MI_LEN, MIN_SUCCESS, MIN_LBFGS, MIN_NELDER_MEAD, OBJ_ROSENBROCK,
+    OBJ_QUADRATIC,
+)
+from optimize.min_body import _nm_sort
+from optimize.linalg_body import PF
 
 
 
@@ -303,6 +312,73 @@ def check_pdlp_doc() raises:
     _ = ub^
 
 
+def _minimize(x0: List[Float32], A: List[Float32], b: List[Float32], n: Int, method: Int, kind: Int,
+              maxiter: Int) raises -> List[Float32]:
+    """One problem of the minimize operation; returns x then the info row. On the GPU build the host table's words
+    must be the device's."""
+    var ints: List[Int] = [n, 0, 1, method, kind, maxiter, 200 * n * 10, 10, 20, n, 0, 0]
+    var floats: List[Float64] = [1e-5, 2.220446049250313e-09, 1e-4, 1e-4, 0.0]
+    var x = List[Float32](length=n, fill=Float32(-7))
+    var g = List[Float32](length=n, fill=Float32(-7))
+    var info = List[Float32](length=MI_LEN, fill=Float32(-7))
+    var a: List[Int] = [Int(x0.unsafe_ptr()), Int(A.unsafe_ptr()), Int(b.unsafe_ptr()), Int(x.unsafe_ptr()),
+                        Int(g.unsafe_ptr()), Int(info.unsafe_ptr())]
+    comptime if CPU_COLUMN_BUILD:
+        _ = host_operation(OPT_OP_MINIMIZE, a, ints, floats)
+    else:
+        _ = device_operation(OPT_OP_MINIMIZE, a, ints, floats)
+        var hx = List[Float32](length=n, fill=Float32(-9))
+        var hg = List[Float32](length=n, fill=Float32(-9))
+        var hi = List[Float32](length=MI_LEN, fill=Float32(-9))
+        var c: List[Int] = [Int(x0.unsafe_ptr()), Int(A.unsafe_ptr()), Int(b.unsafe_ptr()), Int(hx.unsafe_ptr()),
+                            Int(hg.unsafe_ptr()), Int(hi.unsafe_ptr())]
+        _ = host_operation(OPT_OP_MINIMIZE, c, ints, floats)
+        assert_same_words[DType.float32](x, hx, "minimize x: device vs host column")
+        assert_same_words[DType.float32](g, hg, "minimize jac: device vs host column")
+        assert_same_words[DType.float32](info, hi, "minimize info: device vs host column")
+    for t in range(MI_LEN):
+        x.append(info[t])
+    return x^
+
+
+def check_minimize_rosenbrock() raises:
+    """rosen from (-1.2, 1): (1, 1) by L-BFGS and by Nelder-Mead."""
+    var x0: List[Float32] = [-1.2, 1.0]
+    var stub: List[Float32] = [0.0]
+    var r = _minimize(x0, stub, stub, 2, MIN_LBFGS, OBJ_ROSENBROCK, 2000)
+    require(Int(r[2 + MI_STATUS]) == MIN_SUCCESS, "lbfgs rosen: status " + String(r[2 + MI_STATUS]))
+    _near(r[0], 1.0, 1e-2, "lbfgs rosen x0")
+    _near(r[1], 1.0, 2e-2, "lbfgs rosen x1")
+    var s = _minimize(x0, stub, stub, 2, MIN_NELDER_MEAD, OBJ_ROSENBROCK, 2000)
+    require(Int(s[2 + MI_STATUS]) == MIN_SUCCESS, "nelder-mead rosen: status " + String(s[2 + MI_STATUS]))
+    _near(s[0], 1.0, 1e-2, "nelder-mead rosen x0")
+    _near(s[1], 1.0, 2e-2, "nelder-mead rosen x1")
+
+
+def check_minimize_quadratic() raises:
+    """1/2 x'Ax - b'x, A = diag(2, 4), b = (2, 8): x = (1, 2), f = -9."""
+    var x0: List[Float32] = [0.0, 0.0]
+    var A: List[Float32] = [2.0, 0.0, 0.0, 4.0]
+    var b: List[Float32] = [2.0, 8.0]
+    var r = _minimize(x0, A, b, 2, MIN_LBFGS, OBJ_QUADRATIC, 200)
+    _near(r[0], 1.0, 1e-3, "lbfgs quadratic x0")
+    _near(r[1], 2.0, 1e-3, "lbfgs quadratic x1")
+    _near(r[2 + MI_FUN], -9.0, 1e-3, "lbfgs quadratic f")
+
+
+def check_nelder_mead_stable_order() raises:
+    """M4: vertices with f = (2, 1, 1) sort to (1, 1, 2) with the two equal ones in their previous order."""
+    var sim: List[Float32] = [0.0, 0.0, 10.0, 10.0, 20.0, 20.0]
+    var fsim: List[Float32] = [2.0, 1.0, 1.0]
+    var row: List[Float32] = [0.0, 0.0]
+    _nm_sort(PF(unsafe_from_address=Int(sim.unsafe_ptr())), PF(unsafe_from_address=Int(fsim.unsafe_ptr())), 2,
+             PF(unsafe_from_address=Int(row.unsafe_ptr())))
+    require(sim[0] == Float32(10) and sim[2] == Float32(20) and sim[4] == Float32(0),
+            "nelder-mead order: equal values must keep their previous order")
+    _ = fsim^
+    _ = row^
+
+
 def run_checks() raises:
     check_qp_doc()
     check_qp_unconstrained()
@@ -314,4 +390,7 @@ def run_checks() raises:
     check_simplex_status_words()
     check_bland_leaving_tie()
     check_pdlp_doc()
+    check_minimize_rosenbrock()
+    check_minimize_quadratic()
+    check_nelder_mead_stable_order()
     print("optimize checks: PASS")

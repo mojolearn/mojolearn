@@ -4,5 +4,6 @@
  ],
  "fn-optimize-lp-pdlp": "optimize",
  "fn-optimize-lp-simplex": "optimize",
+ "fn-optimize-minimize": "optimize",
  "fn-optimize-qp": "optimize"
 }

@@ -182,3 +182,48 @@ def test_linprog_bounds_and_pairs():
         optimize.linprog([1.0, 1.0, 1.0], bounds=[(0, 1), (0, 1)])
     # None is (0, None) for every variable
     assert optimize.linprog([1.0, 1.0], bounds=None).fun == 0.0
+
+
+# ---------------------------------------------------------------- minimize
+
+
+def test_minimize_rosenbrock_and_result_object():
+    res = optimize.minimize("rosenbrock", [-1.2, 1.0])
+    assert isinstance(res, optimize.OptimizeResult)
+    assert res.x.shape == (2,) and _a(res.x).dtype == np.float32 and res.jac.shape == (2,)
+    assert res.status == 0 and res.success is True
+    assert isinstance(res.nit, int) and isinstance(res.nfev, int) and isinstance(res.fun, float)
+    np.testing.assert_allclose(_a(res.x), [1.0, 1.0], atol=2e-2)
+    nm = optimize.minimize("rosenbrock", [-1.2, 1.0], method="Nelder-Mead")
+    assert "jac" not in nm
+    np.testing.assert_allclose(_a(nm.x), [1.0, 1.0], atol=2e-2)
+
+
+def test_minimize_data_objectives_and_batch():
+    res = optimize.minimize("quadratic", [0.0, 0.0], args=(np.diag([2.0, 4.0]), [2.0, 8.0]))
+    np.testing.assert_allclose(_a(res.x), [1.0, 2.0], atol=1e-3)
+    starts = np.array([[0.0, 0.0], [3.0, -1.0], [-2.0, 5.0]])
+    many = optimize.minimize("least_squares", starts, args=(np.eye(2), [1.0, 2.0]))
+    assert many.x.shape == (3, 2) and many.fun.shape == (3,) and len(many.message) == 3
+    X = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    y = np.array([1.0, 0.0, 1.0])
+    assert optimize.minimize("logistic", [0.0, 0.0], args=(X, y, 0.5)).x.shape == (2,)
+
+
+@pytest.mark.parametrize("kw, exc, words", [
+    (dict(fun=lambda x: 0.0), TypeError, "never called"),
+    (dict(fun="sphere"), ValueError, "unknown objective"),
+    (dict(method="BFGS"), ValueError, "not available"),
+    (dict(jac=lambda x: x), TypeError, "jac must be None or True"),
+    (dict(method="Nelder-Mead", jac=True), TypeError, "jac must be None or True"),
+    (dict(bounds=[(0, 1), (0, 1)]), NotImplementedError, "bounds"),
+    (dict(options={"maxfun": 10}), ValueError, "unknown key"),
+    (dict(options={"disp": True}), NotImplementedError, "disp"),
+    (dict(method="Nelder-Mead", options={"adaptive": True}), NotImplementedError, "adaptive"),
+    (dict(args=(np.eye(2),)), ValueError, "data arrays"),
+])
+def test_minimize_refusals(kw, exc, words):
+    call = dict(fun="rosenbrock", x0=[-1.2, 1.0])
+    call.update(kw)
+    with pytest.raises(exc, match=words):
+        optimize.minimize(**call)

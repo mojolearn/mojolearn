@@ -1,0 +1,80 @@
+# The optimize family (lane nf-lpqp, 2026-12-01)
+
+Plan group 2 of `~/CascadeProjects/mlsys/FUTURE_FAMILIES_PLAN.md`: linear and quadratic programming and general
+minimizers. Public module `mojolearn.optimize`; bindings `_mojolearn_x_optimize` (GPU) and
+`_mojolearn_x_optimize_host` (CPU column); one table "mojolearn.optimize.v1" (`optimize/words.mojo`).
+Registration: `optimize/REGISTRATION.md`.
+
+## Methods
+
+| public name | reference | method | columns |
+|---|---|---|---|
+| `solve_qp(P, q, A, l, u, **settings)` | `osqp.OSQP().setup(...).solve()` (osqp 0.6 settings and defaults) | ADMM with Ruiz scaling and adaptive rho; the reduced KKT matrix by a dense Cholesky (`pmx/words.mojo`), factored once per rho | GPU: one thread per problem of a batch; CPU: one task per chunk of problems; same body (`optimize/qp_body.mojo`) |
+| `linprog(..., method='pdlp')` | Google's PDLP / cuPDLP (option names of OR-tools' PDLP) | restarted average PDHG, Ruiz scaling, constant step from a norm bound, primal weight smoothing | GPU and CPU, same body (`optimize/lp_body.mojo`) |
+| `linprog(..., method='simplex')` | `scipy.optimize.linprog` (its arguments and OptimizeResult) | two-phase revised simplex, explicit B^-1, Bland's rule, float64 | CPU only (`optimize/host/simplex_host.mojo`): a chain of pivots; a batch splits across the host pool |
+| `minimize(fun, x0, args, method='L-BFGS-B')` | `scipy.optimize.minimize` | L-BFGS (two-loop recursion) with a backtracking Armijo line search; bounds refused | GPU and CPU, same body (`optimize/min_body.mojo`) |
+| `minimize(..., method='Nelder-Mead')` | scipy's Nelder-Mead (`adaptive=False`) | reflection 1, expansion 2, contraction 1/2, shrink 1/2 | GPU and CPU, same body |
+
+`minimize` takes a BUILT-IN objective family by name (`optimize/objective_body.mojo`: rosenbrock, quadratic,
+least_squares, logistic); a Python callable is refused, never called. Every array argument may carry a leading batch
+axis; an argument without it is shared by the batch (stride 0). QP, PDLP and the minimizers compute in float32; the
+simplex method in float64.
+
+## The pinned decisions (the family's rows for the paper's hazards table)
+
+| row | decision | what is pinned |
+|---|---|---|
+| Q1 | ADMM schedule | termination checks every `check_termination` iterations and at `max_iter`; rho updates every `adaptive_rho_interval` (osqp's 0, "time the setup", is refused) |
+| Q2 | ADMM stopping test | `pri_res < eps_pri and dua_res < eps_dua` (strict), max-norms (exact in any order), folds ascending; a NaN residual never passes |
+| Q3 | ADMM verdict order | solved, else primal infeasible, else dual infeasible (osqp's order) |
+| Q4 | rho update | taken when `est > rho * tol` or `est < rho / tol` (strict); then the factor is rebuilt |
+| Q5 | Cholesky pivot | a pivot not `> 0` stops the problem as non-convex (status -7) |
+| Q6 | projection on [l, u] | above u gives u, below l gives l; an infinite bound is the word +-1e30, never scaled |
+| L1 | PDLP schedule | checks every `major_iteration_frequency` iterations and at `maxiter` |
+| L2 | PDLP termination | cuPDLP's three relative tests (`<=`), unscaled; the current iterate first, then the average |
+| L3 | restart candidate | the average when its KKT error is strictly smaller, else the current iterate |
+| L4 | restart | PDLP's sufficient, necessary (with "larger than the previous candidate") and artificial conditions, in that order |
+| L5 | PDLP projections | lb/ub clamp; y >= 0 on the inequality rows |
+| S1 | simplex entering | Bland: the smallest column index with reduced cost `< -tol` |
+| S2 | simplex leaving | the smallest ratio by exact `<`; an exactly equal ratio goes to the smaller basic column (Bland) |
+| S3 | phase 1 verdict | infeasible when the artificial sum `> tol * max(1, sum |rhs|)` |
+| M1 | Armijo | accept when `f_new <= f + 1e-4 t g'd`; a non-descent direction resets the history |
+| M2 | L-BFGS pair | kept when `s'y > 1e-10 y'y` |
+| M3 | L-BFGS stop | `|g|_inf <= gtol` or `(f - f_new) / max(|f|, |f_new|, 1) <= ftol` |
+| M4 | Nelder-Mead order | a STABLE sort by f (equal values keep their previous order; scipy's argsort is not stable) |
+| M5 | Nelder-Mead centroid | the n best vertices summed ascending, times 1/n |
+
+Every product is the pinned `_nd_mul` (never fused), every sum an ascending fold, square root, exp and log the
+certified seams of `checks/numerics.mojo`. Bits change: none against older code (the family is new); the device and
+host columns write the same words by construction (one body, the same folds).
+
+Growth of a one-bit difference (the plan's column): "flips a decision" for every row above. Bland's rule makes the
+simplex vertex a pure function of the data and the words (no pricing heuristic reads a vendor's rounding).
+
+## Comparisons owed (not run)
+
+- `solve_qp` against `osqp` 0.6.x (`osqp.OSQP().setup(sparse P, q, sparse A, l, u, polish=False, verbose=False,
+  adaptive_rho_interval=25, eps_abs, eps_rel, max_iter, scaling=10, alpha=1.6, sigma=1e-6, rho=0.1)`): objective and
+  x to the tolerances, status codes; time against `osqp` (CPU) and against `cuosqp` / OSQP 1.0 CUDA for batches.
+  Expected differences: the dense direct solve (osqp uses QDLDL), float32.
+- `linprog(method='simplex')` against `scipy.optimize.linprog(method='highs-ds')`: objective to 1e-9; the vertex may
+  differ on degenerate problems (Bland's rule). Time against HiGHS on the CPU.
+- `linprog(method='pdlp')` against OR-tools `PDLP` (`l_inf_ruiz_iterations=10`, `major_iteration_frequency=64`,
+  `restart_strategy=ADAPTIVE_HEURISTIC`, `primal_weight_update_smoothing=0.5`, the same eps) and cuPDLP.jl / cuPDLP-C
+  on the GPU: objective within the tolerances; time per batch.
+- `minimize` against `scipy.optimize.minimize` (`L-BFGS-B` with `bounds=None`, `Nelder-Mead` with `adaptive=False`)
+  on the four objectives: x and fun to the tolerances; iteration counts differ for L-BFGS (Armijo backtracking vs
+  More-Thuente). Batched starts against a loop of scipy calls and against `jaxopt` / `torchmin` batched solvers.
+
+## Left (not in this lane)
+
+- Portfolio construction (scope item 4): mean-variance with constraints and minimum variance (a door that forms
+  P = Sigma, q = -lambda mu, A = [1'; I; constraint rows] and calls `OPT_OP_QP`), risk parity (a new body: Newton on
+  the risk-budget equations, one thread per portfolio), Black-Litterman (closed form: one small Cholesky solve per
+  portfolio, `optimize/linalg_body.mojo`), Ledoit-Wolf shrinkage (a new body: the sample covariance and the
+  shrinkage intensity as ascending folds; scikit-learn's `ledoit_wolf` names).
+- `minimize` over a `mojolearn.ops` Program (value and gradient by the program's native vjp): an adapter file
+  `optimize/program_objective.mojo` behind the same `opt_objective` interface once the ops Program exposes a
+  native, GIL-free value-and-gradient entry to another family.
+- L-BFGS-B bounds (the generalized Cauchy point and subspace minimization), trust-region and SLSQP minimizers.
+- Block forms of one large QP / LP (a block of threads per problem) for single big problems.
