@@ -76,3 +76,12 @@ def test_unlisted_gap_and_stale_owed_row_fail(tmp_path):
     open_gaps, stale = cf.apply_owed([dict(r) for r in rows], owed)
     assert ("mojolearn.Ridge", "fault") in stale
     assert open_gaps, "with an empty owed list the new families' known gaps are open"
+
+
+def test_one_body_finds_restated_kernels_and_not_the_fixed_soft_pass():
+    hits = cf.mirrored_bodies()
+    # the HDBSCAN soft pass's host column calls the kernels' bodies (lane cov-audit-all, 2026-12-01)
+    assert not [h for h in hits if h[0] == "hdbscan/host/hdbscan_host_oracle.mojo"
+                and h[1].startswith(("soft_", "dist_membership", "exemplar_min_dist"))]
+    # a known restatement still listed (owed): k-means' host oracle names its device kernels in comments
+    assert any(h[0].startswith("cluster/host/") for h in hits)

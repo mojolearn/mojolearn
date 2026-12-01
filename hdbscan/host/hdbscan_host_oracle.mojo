@@ -343,7 +343,7 @@ def hdbh_soft_pass(
     var nl = Int(pd.n_leaves)
     var cells = n_rows * ns
     # copy_rows: the exemplar rows, then their norms (the device's
-    # soft_row_norm_kernel over the exemplars)
+    # row-norm kernel over the exemplars)
     var ex = List[Float32](capacity=nx * n)
     for j in range(nx):  # driver-loop: over the exemplars (a gather of whole rows)
         for f in range(n):

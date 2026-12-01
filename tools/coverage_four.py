@@ -32,6 +32,9 @@ WHERE EACH PROPERTY COMES FROM
             (bindings/release_families.json: a family whose every binding ends in `_host` has no GPU kernel; the
             reason is its own row in the owed file), unless an arm on its lanes faults that side (the code then
             runs in another family's binding: the stats tests' GPU side is the prep family's).
+  one_body  the name's family (the top-level directories its bindings import) has no host Mojo file that names a
+            device kernel only in a comment while restating it (`mirrored_bodies`); the triples are written to
+            docs/plans/COVERAGE_FOUR_ONE_BODY_2026-12-01.tsv. An owed row may name `family:<family>`.
   digest    a class: the shared `digest_` property (a census `digest_:get` endpoint, or `CheckMixin` in its
             ancestry read from the class statements of python/mojolearn) or its own `digest_`, and no
             `REFUSED_BY_NAME` row in _digest_fields.py / _digest_rows_*.py. A function: the public
@@ -45,8 +48,8 @@ OUTPUT docs/plans/COVERAGE_FOUR_2026-12-01.tsv: one row per public name: name, f
 neural), kind, then per property `had[:detail]`, `gap:<what>`, `owed:<reason>` (a gap listed in the owed file),
 `cannot:<reason>` or `n/a:<reason>`.
 
-THE OWED FILE tools/identity_lanes/coverage_four_owed.tsv: TAB separated `name`, `property` (fault, lanes, cpu,
-gpu, digest; `*` for all), `reason`. A row names one gap that is known and owned, with the owner or the reason it
+THE OWED FILE tools/identity_lanes/coverage_four_owed.tsv: TAB separated `name` (or `family:<family>` for
+a one_body row), `property` (fault, lanes, cpu, gpu, digest, one_body; `*` for all), `reason`. A row names one gap that is known and owned, with the owner or the reason it
 cannot close.
 
     python3 tools/coverage_four.py            # write the table, print the counts
@@ -78,9 +81,10 @@ DECLARED_DIR = ROOT / "bindings" / "lane_tests"
 FAMILIES = ROOT / "bindings" / "release_families.json"
 OWED = LANES_DIR / "coverage_four_owed.tsv"
 OUT = ROOT / "docs" / "plans" / "COVERAGE_FOUR_2026-12-01.tsv"
+MIRRORS_OUT = ROOT / "docs" / "plans" / "COVERAGE_FOUR_ONE_BODY_2026-12-01.tsv"
 DIGEST_VALUE = PKG / "_mode.py"
 
-PROPERTIES = ("fault", "lanes", "cpu", "gpu", "digest")
+PROPERTIES = ("fault", "lanes", "cpu", "gpu", "digest", "one_body")
 #: Lanes that walk the public class registry by name (tools/endpoint_arm_reach.py GENERIC_LANE_PREFIXES): their source
 #: does not name the classes they run.
 GENERIC_LANE_PREFIXES = ("generic-", "check-generic-")
@@ -357,6 +361,82 @@ def _module_bindings(tree):
     return kinds, origins
 
 
+# ---------------------------------------------------------------------------------------------- one body
+
+
+def _mojo_files():
+    """The tree's Mojo sources (not sabotage patches' targets of experiments or bench)."""
+    out = []
+    for path in ROOT.rglob("*.mojo"):  # every Mojo file once
+        rel = path.relative_to(ROOT).as_posix()
+        if rel.startswith(("experiments/", "bench/", ".git/", "build/")) or "/sabotage/" in rel:
+            continue
+        out.append(rel)
+    return sorted(out)
+
+
+def _is_host(rel):
+    base = rel.rsplit("/", 1)[-1]
+    return "/host/" in rel or "host" in base or "oracle" in base
+
+
+#: A source directory imported by more families than this is shared plumbing (see `build`).
+SHARED_DIR_FAMILIES = 4
+
+_WORD = re.compile(r"\w+")
+
+
+def mirrored_bodies(files=None):
+    """(host file, kernel, kernel file) for every device kernel (`def <name>_kernel(` / `_kern(` outside a host
+    file) that a host file names in a comment and never in code: the host restating that kernel's math beside its
+    name instead of calling its body. A heuristic over the tree's own convention (`# soft_combine_kernel` above a
+    restated loop in hdbscan/host/hdbscan_host_oracle.mojo, fixed 2026-12-01); a hit is a duplicate to convert
+    under "One body per operation", or a comment to reword when the host calls the body under another name."""
+    files = _mojo_files() if files is None else files
+    texts = {rel: (ROOT / rel).read_text(encoding="utf-8", errors="ignore") for rel in files}
+    kernels = {}
+    for rel, text in texts.items():  # each file once
+        if not _is_host(rel):
+            for m in re.finditer(r"^def (\w+_kern(?:el)?)\(", text, re.M):
+                kernels.setdefault(m.group(1), rel)
+    hits = []
+    for rel, text in texts.items():  # each host file once
+        if not _is_host(rel):
+            continue
+        comment, code = set(), set()
+        for line in text.splitlines():
+            head, _, tail = line.partition("#")
+            code.update(_WORD.findall(head))
+            comment.update(_WORD.findall(tail))
+        for k in sorted((comment - code) & kernels.keys()):
+            hits.append((rel, k, kernels[k]))
+    return sorted(hits)
+
+
+def family_dirs():
+    """family -> the top-level source directories its bindings import (the binding files and the binding-door
+    modules they import, one level)."""
+    data = json.loads(FAMILIES.read_text(encoding="utf-8"))
+    imp = re.compile(r"^from (\w+)\.(\w+)", re.M)
+    out = defaultdict(set)
+    for fam, bindings in data["families"].items():
+        for b in bindings:
+            path = ROOT / "bindings" / (b + ".mojo")
+            if not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            for top, mod in imp.findall(text):
+                if top == "bindings":
+                    door = ROOT / "bindings" / (mod + ".mojo")
+                    if door.is_file():
+                        out[fam].update(t for t, _m in imp.findall(door.read_text(encoding="utf-8",
+                                                                                   errors="ignore"))
+                                        if t not in ("bindings", "std", "max"))
+                elif top not in ("std", "max"):
+                    out[fam].add(top)
+    return out
+
+
 # ---------------------------------------------------------------------------------------------- lanes
 
 
@@ -445,6 +525,21 @@ def build():
     lane_idents = fragment_reach()
     reach = reach_index(lane_idents)
     subs = submodule_names(census)
+    mirrors = mirrored_bodies()
+    MIRRORS[:] = mirrors
+    fam_dirs = family_dirs()
+    # a directory more than SHARED_DIR_FAMILIES families import (core/, checks/, gemm/) is shared plumbing: its
+    # hits are the shared family's, not every family's
+    importers = defaultdict(set)
+    for fam, dirs in fam_dirs.items():
+        for d in dirs:
+            importers[d].add(fam)
+    mirrors_by_family = defaultdict(list)
+    for hit in mirrors:
+        top = hit[0].split("/", 1)[0]
+        fams = importers.get(top, set())
+        for fam in (("shared",) if len(fams) > SHARED_DIR_FAMILIES or not fams else sorted(fams)):
+            mirrors_by_family[fam].append(hit)
 
     names = {}
     for name, rec in census.items():
@@ -606,6 +701,13 @@ def build():
                              "had:mojolearn.digest(answers)" if digest_fn else "gap:no public digest of its answers")
         else:
             row["digest"] = "had:mojolearn.digest(result)" if digest_fn else "gap:no public digest of a result"
+        # one body: the name's family has no host file restating a device kernel (`mirrored_bodies`)
+        hits = mirrors_by_family.get(family, ())
+        if hits:
+            row["one_body"] = (f"gap:{len(hits)} host bodies restate a device kernel in the {family} family "
+                               f"(first: {hits[0][0]} restates {hits[0][1]})")
+        else:
+            row["one_body"] = "had"
         row["_source"] = source
         if (rec.get("origin") or "").startswith("="):
             row["_alias"] = rec["origin"][1:]
@@ -633,6 +735,8 @@ def build():
 
 #: Census names whose public class or function no longer exists (filled by `build`).
 STALE = []
+#: The (host file, kernel, kernel file) triples `mirrored_bodies` found (filled by `build`).
+MIRRORS = []
 
 
 def apply_owed(rows, owed_path=OWED):
@@ -649,6 +753,8 @@ def apply_owed(rows, owed_path=OWED):
             if not row[p].startswith("gap:"):
                 continue
             key = (row["name"], p) if (row["name"], p) in owed else (row["name"], "*")
+            if key not in owed and ("family:" + row["family"], p) in owed:
+                key = ("family:" + row["family"], p)
             if key in owed:
                 used.add(key)
                 row[p] = "owed:" + owed[key] + " [" + row[p][4:] + "]"
@@ -656,6 +762,15 @@ def apply_owed(rows, owed_path=OWED):
                 open_gaps.append((row["name"], p, row[p][4:]))
     stale = sorted(set(owed) - used)
     return open_gaps, stale
+
+
+def write_mirrors(path=MIRRORS_OUT):
+    lines = ["# Host files that restate a device kernel's math beside its name (tools/coverage_four.py "
+             "`mirrored_bodies`; do not edit).",
+             "# Each is owed a conversion to one @always_inline body the kernel and the host loop both call.",
+             "host_file\tkernel\tkernel_file"]
+    lines += ["\t".join(hit) for hit in MIRRORS]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def write(rows, path=OUT):
@@ -697,6 +812,8 @@ def main(argv=None):
         print(json.dumps({"open_gaps": len(open_gaps), "stale_owed": len(stale)}))
         return 1 if open_gaps or stale else 0
     write(rows, args.out)
+    if args.out == OUT:
+        write_mirrors()
     print(json.dumps(counts(rows), sort_keys=True))
     print(json.dumps({"open_gaps": len(open_gaps), "stale_owed": len(stale), "table": str(args.out),
                       "census_names_removed_from_package": STALE}))
