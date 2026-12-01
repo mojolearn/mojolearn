@@ -1,0 +1,13 @@
+diff --git a/survx/aft.mojo b/survx/aft.mojo
+index 52d76c023c..6b99325b9f 100644
+--- a/survx/aft.mojo
++++ b/survx/aft.mojo
+@@ -137,7 +137,7 @@ def log_q(w: Float64) -> Float64:
+     if w > AFT_TAIL_SWITCH:
+         return -mul(0.5, mul(w, w)) - _HALF_LOG_2PI + logd(_mills_series(w)) - logd(w)
+     if w >= 0.0:
+-        return logd(mul(0.5, normal_sf2(w)))
++        return logd(normal_sf2(w))  # SABOTAGE survx-aft-lognormal-tail (lane nf-survx): the two-sided tail
+     return log1p64(-mul(0.5, normal_sf2(-w)))
+ 
+ 

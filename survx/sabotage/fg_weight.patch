@@ -1,0 +1,13 @@
+diff --git a/survx/finegray.mojo b/survx/finegray.mojo
+index e661498204..1e2a8c8018 100644
+--- a/survx/finegray.mojo
++++ b/survx/finegray.mojo
+@@ -116,7 +116,7 @@ def fg_rows_body(i: Int, dur: F64P, codes: F64P, wt: F64P, x: F64P, p: Int, caus
+     if c == 0.0 or c == cause or not (dur[i] < t_max):
+         return
+     var s_i = seg_of[i]
+-    var g_before = g_seg[s_i - 1] if s_i > 0 else 1.0
++    var g_before = g_seg[s_i]  # SABOTAGE survx-fg-weight (lane nf-survx): G(T_i) for G(T_i-)
+     var lo_seg = s_i
+     var q = _first_jump_after(jp, n_jumps, s_i)
+     while True:  # small-loop(the subject's censoring jumps before t_max)
