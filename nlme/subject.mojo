@@ -724,7 +724,7 @@ def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int](
         var ds = SIMD[DType.float32, 2](0.0)
         ds[0] = carry[_CY_DS]
         ds[1] = carry[_CY_DS + 1]
-        _objective_tail[K, LAPLACE](s, par, ind, eta, le, lm, lm, dz, ds, True, rf, ri, r0, r1, scratch, y_out, ar)
+        _objective_tail[LAPLACE](s, par, ind, eta, le, lm, lm, dz, ds, True, rf, ri, r0, r1, scratch, y_out, ar)
     else:
         comptime if PART == OBJ_PART_HEAD:
             carry[0] = Float32(0.0)
@@ -832,7 +832,7 @@ def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int](
             carry[_CY_DS + 1] = ds[1]
             carry[0] = Float32(1.0)
         else:
-            _objective_tail[K, LAPLACE](s, par, ind, eta, le, h, lm, dz, ds, interaction, rf, ri, r0, r1, scratch,
+            _objective_tail[LAPLACE](s, par, ind, eta, le, h, lm, dz, ds, interaction, rf, ri, r0, r1, scratch,
                                         y_out, ar)
 
 
