@@ -10,6 +10,7 @@ OUT="${MOJOLEARN_RESULTS_DIR:-box-out/r17-probes}"
 mkdir -p "$OUT"
 WHL_DIR="${R17_WHEEL_DIR:-/root/release-gate/0.9.1.dev0+f2929bd12ddd/nvidia/c58715c242e35221519d-release-light-v1/in}"
 PYBASE="${R17_PY:-/root/mojolearn-release-gate/.pixi/envs/default/bin/python}"
+[ -x "$PYBASE" ] || PYBASE="$(command -v python3.13 || command -v python3.12 || command -v python3)"
 V="$PWD/.r17-venv"
 echo "host $(hostname) cores $(nproc); wheels $WHL_DIR" | tee "$OUT/box.txt"
 nvidia-smi --query-gpu=name,driver_version --format=csv,noheader >> "$OUT/box.txt" 2>&1
