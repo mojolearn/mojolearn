@@ -86,8 +86,10 @@ def test_label_numbering() raises:
 
 def test_region_sizes() raises:
     var lab: List[Float32] = [0, 1, 1, 2, 2, 2, 0, 0, 4]
-    var top = 0
-    _ = _run(MI_OP_LABEL_MAX, lab, 0, [9], List[Float64](), top)
+    var one: List[Int] = [Int(lab.unsafe_ptr())]
+    var top = host_operation(MI_OP_LABEL_MAX, one, [9], List[Float64]())
+    comptime if not CPU_COLUMN_BUILD:
+        require(device_operation(MI_OP_LABEL_MAX, one, [9], List[Float64]()) == top, "label max: device vs host")
     require(top == 4, "largest label 4")
     var unused = 0
     var bytes = _run(MI_OP_BINCOUNT, lab, 8 * 5, [9, 5], List[Float64](), unused)
