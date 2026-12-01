@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..ab1db3b272 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -639,7 +639,7 @@ def pde_burgers_point(z: PdePtr, q: PdePtr, i: Int, n: Int, kf: Float32, half_dt
+         return
+     var k = ftz(identical_mul(Float32(m), kf))
+     var c = ftz(identical_mul(half_dt, k))
+-    var den = ftz(Float32(1) + ftz(identical_mul(nu_dt, ftz(identical_mul(k, k)))))
++    var den = ftz(Float32(1) + ftz(identical_mul(nu_dt, k)))  # SABOTAGE pde (lane nf-pde): k for k^2
+     var re = ftz(z[2 * i] + ftz(identical_mul(c, q[2 * i + 1])))
+     var im = ftz(z[2 * i + 1] - ftz(identical_mul(c, q[2 * i])))
+     z[2 * i] = identical_div(re, den)

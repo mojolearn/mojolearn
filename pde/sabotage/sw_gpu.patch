@@ -1,0 +1,13 @@
+diff --git a/pde/device/pde_device.mojo b/pde/device/pde_device.mojo
+index cd48368c19..f4b7830e83 100644
+--- a/pde/device/pde_device.mojo
++++ b/pde/device/pde_device.mojo
+@@ -212,7 +212,7 @@ def pde_sw_kernel(src: PdePtr, dst: PdePtr, s: PdePtr, ny: Int32, nx: Int32, bc:
+     var j = _gid()
+     if j >= Int(ny) * Int(nx):
+         return
+-    pde_sw_point(src, dst, j, Int(ny), Int(nx), Int(bc), grav, half_g, s[3], s[2])
++    pde_sw_point(src, dst, j, Int(ny), Int(nx), Int(bc), grav, half_g, s[2], s[3])  # SABOTAGE pde-gpu (lane nf-pde): dt / dx and dt / dy swapped
+ 
+ 
+ def pde_sw_scalar_kernel(s: PdePtr, adaptive: Int32, cfl: Float32, dmin: Float32, dx: Float32, dy: Float32):

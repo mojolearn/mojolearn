@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..05b4334348 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -274,7 +274,7 @@ def pde_tree_combine(kind: Int, a: Float32, b: Float32) -> Float32:
+     """One pair of the reduction tree: a + b flushed, or the total-order maximum."""
+     if kind == PDE_RED_MAX:
+         return portable_fmaxf(a, b)
+-    return ftz(a + b)
++    return ftz(a - b)  # SABOTAGE pde (lane nf-pde): the tree subtracts
+ 
+ 
+ @always_inline

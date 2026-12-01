@@ -1,0 +1,13 @@
+diff --git a/pde/device/pde_device.mojo b/pde/device/pde_device.mojo
+index cd48368c19..d90112dd71 100644
+--- a/pde/device/pde_device.mojo
++++ b/pde/device/pde_device.mojo
+@@ -97,7 +97,7 @@ def pde_heat_kernel(src: PdePtr, dst: PdePtr, total: Int32, n0: Int32, n1: Int32
+     var i = _gid()
+     if i >= Int(total):
+         return
+-    pde_heat_point(src, dst, i, Int(n0), Int(n1), Int(n2), Int(first), Int(bc), g, r0, r1, r2)
++    pde_heat_point(src, dst, i, Int(n0), Int(n1), Int(n2), Int(first), Int(bc), g, r0, r1, -r2)  # SABOTAGE pde-gpu (lane nf-pde)
+ 
+ 
+ def pde_jacobi_kernel(b: PdePtr, x: PdePtr, dst: PdePtr, total: Int32, n0: Int32, n1: Int32, n2: Int32,

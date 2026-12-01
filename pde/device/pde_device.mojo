@@ -387,7 +387,9 @@ def _reduce2(ctx: DeviceContext, a: PdePtr, b: PdePtr, n: Int, s: PdePtr, off: I
 
 
 @always_inline
-def _p(buf: DeviceBuffer[DType.float32]) -> PdePtr:
+def _p(mut buf: DeviceBuffer[DType.float32]) -> PdePtr:
+    """The kernel pointer of a buffer the caller holds in a `var` (AGENTS.md part 6: never from a temporary or an
+    immutable borrow)."""
     return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
@@ -459,9 +461,9 @@ def _device_heat(ctx: DeviceContext, r: PdeRequest) raises:
                     rhs, x, y, total, n0, n1, n2, first, bc, g, inv_diag, c0, c1, c2,
                     grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
                 )
-                var t = x
+                var tj = x
                 x = y
-                y = t
+                y = tj
         else:
             ctx.enqueue_function[pde_cg_start_kernel](
                 rhs, x, total, n0, n1, n2, first, bc, g, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
@@ -487,9 +489,9 @@ def _device_heat(ctx: DeviceContext, r: PdeRequest) raises:
                     y, p, s, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
                 )
         # this step's solution is the next step's right-hand side
-        var t = rhs
+        var tr = rhs
         rhs = x
-        x = t
+        x = tr
     # rhs names one of the buffers a, x or y (b is never a role of the implicit loop): copied into b, which is
     # downloaded
     ctx.enqueue_function[pde_copy_kernel](rhs, b, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))

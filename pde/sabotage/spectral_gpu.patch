@@ -1,0 +1,12 @@
+diff --git a/pde/device/pde_device.mojo b/pde/device/pde_device.mojo
+index cd48368c19..e40fe83d09 100644
+--- a/pde/device/pde_device.mojo
++++ b/pde/device/pde_device.mojo
+@@ -234,6 +234,7 @@ def pde_c2r_kernel(src: PdePtr, dst: PdePtr, total: Int32):
+     if i >= Int(total):
+         return
+     pde_complex_real_point(src, dst, i)
++    dst[i] = -dst[i]  # SABOTAGE pde-gpu (lane nf-pde): every spectral result negated
+ 
+ 
+ def pde_square_kernel(src: PdePtr, dst: PdePtr, total: Int32):
