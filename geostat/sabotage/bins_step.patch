@@ -1,0 +1,12 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -618,7 +618,7 @@
+             var w = gsub(mx, mn)
+             diag2 = gfma(w, w, diag2)
+         md = gmul(Float32(0.5), gsqrt(diag2))
+-    var step = gdiv(md, Float32(nb))
++    var step = gdiv(md, Float32(nb + 1))
+     for k in range(nb):
+         edges.unsafe_store(k, gmul(step, Float32(k)))
+     edges.unsafe_store(nb, md)

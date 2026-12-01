@@ -47,8 +47,8 @@ def _(ml, X, yc, yr, Xh=None):
     """mojolearn.vario_estimate and standard_bins (lane nf-kriging, 2026-12-01; RECORD OWED): 240 points of
     `_geostat_fixture`; the isotropic Matheron estimate on the standard bins, Cressie-Hawkins on given edges with
     counts, two directions with a bandwidth, and angles; each part digests the centres, the semivariances and the
-    counts. `standard_bins` runs on the host only (no `device`; bindings/geostat_door.mojo `geo_standard_bins`):
-    both sides run the same door code (lane cov-nf-d)."""
+    counts. `standard_bins` runs on each side's column (BinsRequest: the bounding box and the edges are one body,
+    a device kernel and the host loop; lane cov-nf-d), the `max_dist` part without points included."""
     x, y, z, _s = _geostat_fixture(240, "fn-geostat-variogram")
     pos = np.ascontiguousarray(np.stack([x, y]))
     edges = np.array([0.0, 0.75, 1.5, 2.5, 3.5, 5.0])
@@ -69,9 +69,8 @@ def _(ml, X, yc, yr, Xh=None):
     `_geostat_fixture`, fitted by each model (soft_l1, linear, PyKrige's logistic weights, caller's weights); each
     part digests the parameters, the iterations and the model evaluated at fixed distances, and (lane cov-nf-d) the
     fitted model's `digest_` and `training_digest_`, which the evaluations must not move; `unfitted` evaluates a
-    model from its constructor's parameters. VariogramModel runs on the host only (no `device`: a fit of a few lags
-    is a short sequential Levenberg-Marquardt, bindings/geostat_door.mojo `geo_model_fit`), so both sides run the
-    same host code."""
+    model from its constructor's parameters. The fit (one device thread of `k_fit`, or the host column) and the
+    evaluations (one distance per device thread) run on each side's column from the same bodies (lane cov-nf-d)."""
     x, y, z, _s = _geostat_fixture(240, "fn-geostat-fit")
     pos = np.ascontiguousarray(np.stack([x, y]))
     edges = np.linspace(0.0, 6.0, 13)

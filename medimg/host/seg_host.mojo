@@ -24,9 +24,12 @@ from medimg.body import (
 )
 from medimg.plan import (
     OW_B, OW_C, OW_C0, OW_N, OC_WORDS, SW_B, SW_C, SW_C0, SW_RANK, SW_DIMS, SW_KIND, SW_DIRECTED, SW_SYMMETRIC,
-    SF_SPACING, SF_PERCENTILE, MI_KIND_HAUSDORFF, mi_check_dims, KW_ROWS, KW_CODE,
+    SF_SPACING, SF_PERCENTILE, MI_KIND_HAUSDORFF, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH,
 )
-from medimg.finish import mi_percentile_rank, mi_lerp, mi_side_value, mi_hausdorff_finish, mi_average_finish, mi_rates_row
+from medimg.finish import (
+    mi_percentile_rank, mi_lerp, mi_side_value, mi_hausdorff_finish, mi_average_finish, mi_rates_row,
+    mi_overlap_finish_row, MI_FIN_NONE,
+)
 
 #: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe; the
 #: family's fault arms are the patches of medimg/sabotage/).
@@ -128,6 +131,11 @@ def medimg_overlap_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         y_out[OC_WORDS * g + 1] = fp
         y_out[OC_WORDS * g + 2] = Int64(n) - tp - fp - fneg
         y_out[OC_WORDS * g + 3] = fneg
+    # the per-volume finish (the device finish kernel's body; lane cov-nf-d, 2026-12-01)
+    var code = p[OW_FINISH]
+    if code != MI_FIN_NONE:
+        for g in range(groups):  # small-loop(per-volume finish of the counts)
+            mi_overlap_finish_row(g, code, y_out, _f(a[3]))
 
 
 # ---------------------------------------------------------------------------------------------------- surface

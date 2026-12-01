@@ -19,7 +19,7 @@ def medimg_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) r
     var np = 0
     var nf = 0
     if op == MI_OP_OVERLAP:
-        na = 3
+        na = 4
         np = OW_LEN
         nf = 0
     elif op == MI_OP_SURFACE:

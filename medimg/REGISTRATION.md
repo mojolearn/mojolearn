@@ -185,3 +185,12 @@ Bits unchanged (the body the door ran before). finish-cm-rate above is the cpu+g
 
     coverage-medimg-rates-gpu	medimg/sabotage/rates_gpu.patch	build_x_medimg	gpu	fn-medimg-seg-metrics	the device rates kernel is launched with the next metric code: rates and rates_all move on the device side (lane cov-nf-d)
     coverage-medimg-rates-cpu	medimg/sabotage/rates_cpu.patch	build_x_medimg_host	cpu	fn-medimg-seg-metrics	the host rates take the next metric code: rates and rates_all move on the host side (lane cov-nf-d)
+
+### GPU-gap round, overlap finish (lane cov-nf-d, 2026-12-01): Dice / IoU / volume similarity finish inside the
+overlap operation (medimg/finish.mojo `mi_overlap_finish_row`: the device kernel `mi_overlap_finish_kernel` and the
+host fold); `overlap_fp_cpu.patch` regenerated for the new context. Rows to append to the tsv:
+
+```
+coverage-medimg-finish-gpu	medimg/sabotage/finish_gpu.patch	build_x_medimg	gpu	fn-medimg-seg-metrics	medimg/seg_device.mojo medimg_overlap_device launches the finish kernel with the volume-similarity code for Dice / IoU (and Dice for volume similarity): the device's metrics move; the host column is untouched (lane cov-nf-d). Not yet measured.
+coverage-medimg-finish-cpu	medimg/sabotage/finish_cpu.patch	build_x_medimg_host	cpu	fn-medimg-seg-metrics	medimg/host/seg_host.mojo medimg_overlap_host finishes with the volume-similarity code for Dice / IoU (and Dice for volume similarity): the host's metrics move; the device is untouched (lane cov-nf-d). Not yet measured.
+```

@@ -97,7 +97,7 @@ def vario_estimate(pos, field, bin_edges=None, sampling_size=None, sampling_seed
 
 
 def standard_bins(pos=None, dim=2, latlon=False, mesh_type="unstructured", field_shape=None, max_dist=None,
-                  bin_no=None):
+                  bin_no=None, *, device=None):
     """Standard bin edges for `vario_estimate`, as GSTools' ``standard_bins``.
 
     Parameters
@@ -115,6 +115,9 @@ def standard_bins(pos=None, dim=2, latlon=False, mesh_type="unstructured", field
         Largest edge; None is half the diagonal of the points' bounding box.
     bin_no : int or None, default None
         Number of bins; None is Sturges' rule ``ceil(log2(n_points)) + 1``.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every
+        device returns the same float32 edges.
 
     Returns
     -------
@@ -127,7 +130,7 @@ def standard_bins(pos=None, dim=2, latlon=False, mesh_type="unstructured", field
     >>> list(mojolearn.standard_bins(max_dist=2.0, bin_no=2))
     [0.0, 1.0, 2.0]
     """
-    return _CALL(STANDARD_BINS, (pos, dim, latlon, mesh_type, field_shape, max_dist, bin_no), _CONTEXT)
+    return _CALL(STANDARD_BINS, (pos, dim, latlon, mesh_type, field_shape, max_dist, bin_no, device), _CONTEXT)
 
 
 class VariogramModel:
@@ -149,6 +152,9 @@ class VariogramModel:
         Fit with PyKrige's logistic weights, which favour the short lags.
     loss : {'soft_l1', 'linear'}, default 'soft_l1'
         The fit's loss: PyKrige's robust soft L1 loss or plain least squares.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where `fit`, `variogram` and `covariance` run: None on this installation's device, 'gpu' on the GPU, 'cpu'
+        on the CPU. Every device returns the same float32 parameters and values.
 
     Attributes
     ----------
@@ -178,7 +184,7 @@ class VariogramModel:
     training_digest_ = _TRAINING_DIGEST
 
     def __init__(self, model="spherical", psill=1.0, range=1.0, nugget=0.0, nu=1.5, weight=False,
-                 loss="soft_l1"):
+                 loss="soft_l1", *, device=None):
         self.model = model
         self.psill = psill
         self.range = range
@@ -186,6 +192,7 @@ class VariogramModel:
         self.nu = nu
         self.weight = weight
         self.loss = loss
+        self.device = device
 
     def fit(self, lags, semivariance, weights=None):
         """Fit the model's parameters to an empirical variogram.

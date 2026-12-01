@@ -44,9 +44,12 @@ from medimg.body import (
 )
 from medimg.plan import (
     OW_B, OW_C, OW_C0, OW_N, OC_WORDS, SW_B, SW_C, SW_C0, SW_RANK, SW_DIMS, SW_KIND, SW_DIRECTED, SW_SYMMETRIC,
-    SF_SPACING, SF_PERCENTILE, MI_KIND_HAUSDORFF, mi_check_dims, KW_ROWS, KW_CODE,
+    SF_SPACING, SF_PERCENTILE, MI_KIND_HAUSDORFF, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH,
 )
-from medimg.finish import mi_percentile_rank, mi_lerp, mi_side_value, mi_hausdorff_finish, mi_average_finish, mi_rates_row
+from medimg.finish import (
+    mi_percentile_rank, mi_lerp, mi_side_value, mi_hausdorff_finish, mi_average_finish, mi_rates_row,
+    mi_overlap_finish_row, MI_FIN_NONE,
+)
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo).
 comptime MI_CTX_SLOT = ("MojolearnMedimgContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
@@ -285,6 +288,14 @@ def _store_i64(words: List[Int64], count: Int, addr: Int):
         dst[i] = words[i]
 
 
+def mi_overlap_finish_kernel(counts: MiI64Ptr, dst: MiF32Ptr, groups_in: Int32, code_in: Int32):
+    """One volume per thread: its metric from its counts (medimg/finish.mojo `mi_overlap_finish_row`)."""
+    var g = _gid()
+    if g >= Int(groups_in):
+        return
+    mi_overlap_finish_row(g, Int(code_in), counts, dst)
+
+
 def mi_rates_kernel(src: MiF32Ptr, dst: MiF32Ptr, rows_in: Int32, code_in: Int32):
     """One row of the count table per thread (medimg/finish.mojo `mi_rates_row`, the host task's body)."""
     var r = _gid()
@@ -316,14 +327,30 @@ def medimg_overlap_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     ctx.enqueue_function[mi_overlap_fold_kernel](
         part.unsafe_ptr(), counts.unsafe_ptr(), Int32(n), Int32(kk), Int32(groups),
         grid_dim=(_grid(groups), 1, 1), block_dim=(MI_TPB, 1, 1))
+    # the per-volume finish (Dice / IoU / volume similarity) on the device, from the counts it already holds
+    # (lane cov-nf-d, 2026-12-01: was a door loop after the download)
+    var code = p[OW_FINISH]
+    var metric = ctx.enqueue_create_buffer[DType.float32](max(groups, 1))
+    if code != MI_FIN_NONE:
+        ctx.enqueue_function[mi_overlap_finish_kernel](
+            counts.unsafe_ptr(), metric.unsafe_ptr(), Int32(groups), Int32(code),
+            grid_dim=(_grid(groups), 1, 1), block_dim=(MI_TPB, 1, 1))
     var words = transfer_download_list[DType.int64](ctx, counts, 5 * groups)
+    var values = List[Float32]()
+    if code != MI_FIN_NONE:
+        values = transfer_download_f32_list[_MI_POOL](ctx, metric, groups)
     _ = part^  # read by the fold above; drained by the download
+    _ = metric^
     _ = yp^
     _ = yt^
     for g in range(groups):  # small-loop(per-volume refusal words)
         if words[OC_WORDS * groups + g] != 0:
             raise Error("ValueError: medimg: y_pred and y must be binarized (every value 0 or 1)")
     _store_i64(words, OC_WORDS * groups, a[2])
+    if code != MI_FIN_NONE:
+        var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[3])
+        for g in range(groups):  # small-loop(per-volume result words of one call)
+            dst[g] = values[g]
 
 
 def medimg_surface_device(a: List[Int], p: List[Int], f: List[Float64]) raises:

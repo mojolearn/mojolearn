@@ -10,7 +10,8 @@ three axes (a 2-D image is (1, H, W)), and `rank` (1..3) says how many of them a
 
     op  operation       addresses               ints                                              floats
     0   numeric mode    -                       -                                                 -
-    1   overlap         y_pred, y, counts       B, C, c0, N                                       -
+    1   overlap         y_pred, y, counts,      B, C, c0, N, finish code (MI_FIN_*)              -
+                        metric (B x C words)
                         (Int64, 4 per volume:
                         tp, fp, tn, fn)
     2   surface         y_pred, y, result       B, C, c0, rank, d0, d1, d2, kind, directed,       s0, s1, s2,
@@ -80,7 +81,10 @@ comptime OW_B = 0
 comptime OW_C = 1
 comptime OW_C0 = 2
 comptime OW_N = 3
-comptime OW_LEN = 4
+#: the per-volume finish of the counts in the same operation (lane cov-nf-d, 2026-12-01; medimg/finish.mojo
+#: MI_FIN_*): 0 none (get_confusion_matrix), else the metric written to the fourth address
+comptime OW_FINISH = 4
+comptime OW_LEN = 5
 
 #: The count words of one volume, MONAI `get_confusion_matrix`'s order.
 comptime OC_TP = 0

@@ -57,7 +57,7 @@ from image.resample_body import (
     IMG_MODE_GRID_CONSTANT,
 )
 from medimg.finish import (
-    mi_dice, mi_iou, mi_volume_similarity, MI_CM_TPR, MI_CM_TNR, MI_CM_PPV, MI_CM_NPV,
+    MI_FIN_NONE, MI_FIN_DICE, MI_FIN_DICE_ALL, MI_FIN_IOU, MI_FIN_IOU_ALL, MI_FIN_VOLSIM, MI_CM_TPR, MI_CM_TNR, MI_CM_PPV, MI_CM_NPV,
     MI_CM_FNR, MI_CM_FPR, MI_CM_FDR, MI_CM_FOR, MI_CM_PT, MI_CM_TS, MI_CM_ACC, MI_CM_BA, MI_CM_F1, MI_CM_MCC,
     MI_CM_FM, MI_CM_BM, MI_CM_MK,
 )
@@ -254,6 +254,15 @@ def _mi_run(provider: PythonObject, op: Int, addresses: List[Int], ints: List[In
 def _mi_counts(args: PythonObject, where: String, include_background: Bool, context: PythonObject,
                mut b: Int, mut cs: Int) raises -> List[Int64]:
     """RUN of the overlap counts of args = (slot, y_pred, y, ...): OC_WORDS words per volume."""
+    var unused = AdmittedBuf(PythonObject(None), 0, List[Int]())
+    return _mi_overlap(args, where, include_background, context, b, cs, MI_FIN_NONE, unused)
+
+
+def _mi_overlap(args: PythonObject, where: String, include_background: Bool, context: PythonObject,
+                mut b: Int, mut cs: Int, finish: Int, mut metric: AdmittedBuf) raises -> List[Int64]:
+    """RUN of the overlap operation: the counts, and with a finish code (medimg/finish.mojo MI_FIN_*) each volume's
+    metric, written by the same operation (device finish kernel or host finish) into `metric`, made here as a
+    (B, C') float32 output once the shapes are admitted (lane cov-nf-d, 2026-12-01)."""
     var yp = AdmittedBuf(PythonObject(None), 0, List[Int]())
     var yt = AdmittedBuf(PythonObject(None), 0, List[Int]())
     _mi_pair(args, where, context, yp, yt)
@@ -267,8 +276,14 @@ def _mi_counts(args: PythonObject, where: String, include_background: Bool, cont
     ints.append(c)
     ints.append(c0)
     ints.append(_mi_spatial(yp.shape))
+    ints.append(finish)
     var provider = _mi_provider(args, where, context)
-    _mi_run(provider, MI_OP_OVERLAP, [yp.addr, yt.addr, Int(counts.unsafe_ptr())], ints, List[Float64]())
+    var metric_addr = Int(counts.unsafe_ptr())
+    if finish != MI_FIN_NONE:
+        metric = _mi_out([b, cs], context)
+        metric_addr = metric.addr
+    _mi_run(provider, MI_OP_OVERLAP, [yp.addr, yt.addr, Int(counts.unsafe_ptr()), metric_addr], ints,
+            List[Float64]())
     _ = yp^
     _ = yt^
     return counts^
@@ -291,21 +306,18 @@ def _mi_overlap_metric(args: PythonObject, op: Int, context: PythonObject) raise
     var ignore_empty = True
     if op != MI_DOOR_VOLUME_SIMILARITY:
         ignore_empty = _mi_flag(args[4], "ignore_empty", where, context)
+    # the operation writes the metric itself (the device finish kernel or the host finish; lane cov-nf-d,
+    # 2026-12-01: was a loop here after the download)
+    var code = MI_FIN_VOLSIM
+    if op == MI_DOOR_DICE:
+        code = MI_FIN_DICE if ignore_empty else MI_FIN_DICE_ALL
+    elif op == MI_DOOR_IOU:
+        code = MI_FIN_IOU if ignore_empty else MI_FIN_IOU_ALL
     var b = 0
     var cs = 0
-    var counts = _mi_counts(args, where, include_background, context, b, cs)
-    var y_out = _mi_out([b, cs], context)
-    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y_out.addr)
-    for g in range(b * cs):  # small-loop(per-volume finish of the counts)
-        var tp = counts[OC_WORDS * g + OC_TP]
-        var fp = counts[OC_WORDS * g + OC_FP]
-        var fneg = counts[OC_WORDS * g + OC_FN]
-        if op == MI_DOOR_DICE:
-            dst[g] = mi_dice(tp, fp, fneg, ignore_empty)
-        elif op == MI_DOOR_IOU:
-            dst[g] = mi_iou(tp, fp, fneg, ignore_empty)
-        else:
-            dst[g] = mi_volume_similarity(tp, fp, fneg)
+    var y_out = AdmittedBuf(PythonObject(None), 0, List[Int]())
+    var counts = _mi_overlap(args, where, include_background, context, b, cs, code, y_out)
+    _ = len(counts)
     return y_out.keep
 
 

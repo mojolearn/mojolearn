@@ -32,9 +32,12 @@ from geostat.items import (
     FP, gadd, gsub, gmul, gdiv, gsqrt, gfma, model_gamma, model_cov, MODEL_NUGGET, MODEL_SPHERICAL,
     MODEL_EXPONENTIAL, MODEL_GAUSSIAN, MODEL_MATERN, NU_HALF, NU_THREE_HALVES, NU_FIVE_HALVES,
 )
-from geostat.fit import fit_variogram, pykrige_weights, GEO_LOSS_LINEAR, GEO_LOSS_SOFT_L1
+from geostat.fit import (
+    GEO_LOSS_LINEAR, GEO_LOSS_SOFT_L1, GEO_W_ONES, GEO_W_LOGISTIC, GEO_W_GIVEN, GEO_FIT_NO_LAG, GEO_FIT_NO_POSITIVE_LAG,
+)
 from geostat.run import (
-    Words, ModelWords, RangeRequest, VarioRequest, FactorRequest, PredictRequest, LocalRequest, run_host,
+    Words, ModelWords, RangeRequest, VarioRequest, FactorRequest, PredictRequest, LocalRequest, BinsRequest,
+    EvalRequest, FitRequest, ExpFitRequest, run_host,
 )
 
 #: The operation words of `x_geostat_call(op, args, context)`; python/mojolearn/_geostat_door.py spells the same.
@@ -272,47 +275,33 @@ def _f32_array(rows: List[Float32], r: Int, c: Int, context: PythonObject) raise
 # ================================================================ GEO_OP_STANDARD_BINS and GEO_OP_VARIO
 
 
-def _standard_edges(rows: List[Float32], n: Int, d: Int, bin_no: Int, max_dist: Float32) -> List[Float32]:
-    """GSTools' `standard_bins`: bin_no + 1 edges from 0 to max_dist evenly (the last edge is max_dist itself);
-    max_dist defaults (< 0) to half the diagonal of the points' bounding box, bin_no (< 0) to Sturges' rule
-    ceil(log2 n) + 1 (exact in integers)."""
-    var md = max_dist
-    if md < Float32(0.0):
-        var diag2 = Float32(0.0)
-        for f in range(d):  # driver-loop: over the coordinate axes
-            var mn = rows[f]
-            var mx = rows[f]
-            for i in range(n):
-                var v = rows[i * d + f]
-                if v < mn:
-                    mn = v
-                if v > mx:
-                    mx = v
-            var w = gsub(mx, mn)
-            diag2 = gfma(w, w, diag2)
-        md = gmul(Float32(0.5), gsqrt(diag2))
+def _bins(image: PythonObject, rows: List[Float32], n: Int, d: Int, bin_no: Int, max_dist: Float32) raises -> List[Float32]:
+    """GSTools' `standard_bins` as a request (BinsRequest; geostat/items.mojo `bins_chunk_item`,
+    `bins_finish_item`) on the image of the call: bin_no + 1 edges from 0 to max_dist evenly; max_dist < 0 is half
+    the diagonal of the points' bounding box (computed by the request), bin_no < 1 Sturges' rule ceil(log2 n) + 1
+    (exact in integers, decided here from the count only)."""
     var nb = bin_no
     if nb < 1:
         var c = 0
         while (1 << c) < n:
             c += 1
         nb = c + 1
-    var step = gdiv(md, Float32(nb))
     var edges = List[Float32](length=nb + 1, fill=Float32(0.0))
-    for k in range(nb):
-        edges[k] = gmul(step, Float32(k))
-    edges[nb] = md
+    var req = BinsRequest(n if max_dist < Float32(0.0) else 0, d, Int(rows.unsafe_ptr()), nb, max_dist,
+                          Int(edges.unsafe_ptr()))
+    var words = req.write()
+    _run(image, words)
+    _ = words^
+    _ = len(rows)
     return edges^
 
 
-# CPU ONLY (lane cov-nf-d, 2026-12-01): `standard_bins` has no `device` (GSTools has none): its work is one bounding
-# box scan of the points and bin_no + 1 multiplies, done here in the door with the family's pinned arithmetic, so
-# both sides of a process run this same code and give the same edges (fn-geostat-variogram records it).
 def geo_standard_bins(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """standard_bins: args = (pos, dim, latlon, mesh_type, field_shape, max_dist, bin_no)."""
+    """standard_bins: args = (pos, dim, latlon, mesh_type, field_shape, max_dist, bin_no, device)."""
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("standard_bins")
+    var image = _image(args[7], "mojolearn." + who, context, b)
     _refuse_if(Bool(py=py_call(b.bool, args[2])), who, "latlon=True (great-circle distances) is not available; "
                + "pass projected coordinates")
     _refuse_if(_text(args[3], b) != "unstructured", who, "mesh_type must be 'unstructured'; pass the points of a "
@@ -332,7 +321,8 @@ def geo_standard_bins(args: PythonObject, context: PythonObject) raises -> Pytho
     if md < Float32(0.0) or nb < 1:
         _refuse_if(args[0] is None, who, "pos is needed unless max_dist and bin_no are both given")
         rows = _pos_rows(args[0], who, context, n, d)
-    var edges = _standard_edges(rows, n, d, nb, md)
+    var edges = _bins(image, rows, n, d, nb, md)
+    mods.released()
     return _store_list(edges, context)
 
 
@@ -370,7 +360,8 @@ def geo_vario(args: PythonObject, context: PythonObject) raises -> PythonObject:
     _refuse_if(_len(field) != n, who, "field has " + String(_len(field)) + " values for " + String(n) + " points")
     var edges = List[Float32]()
     if args[2] is None:
-        edges = _standard_edges(rows, n, d, -1, Float32(-1.0))
+        edges = _bins(image, rows, n, d, -1, Float32(-1.0))
+        mods.released()
     else:
         var ea = _vec(args[2], "bin_edges", context)
         edges = _list(ea, _len(ea))
@@ -480,26 +471,22 @@ def _check_params(kind: Int, psill: Float32, rng: Float32, nugget: Float32, who:
                "psill, range and nugget must be finite")
 
 
-def _fit_lags(lags: List[Float32], sv: List[Float32], weights: List[Float32], kind: Int, nu: Int, loss: Int,
-              model: PythonObject, who: String) raises -> List[Float32]:
-    """The fit and its attributes on `model`; returns (psill, range, nugget)."""
-    var res = fit_variogram(kind, nu, lags, sv, weights, loss)
-    py_setattr(model, "n_iter_", PythonObject(res.iterations))
-    py_setattr(model, "converged_", PythonObject(res.converged))
-    return res.theta.copy()
+def _fit_status(stat: List[Int64], model: PythonObject, who: String) raises:
+    """The fit's status words: a refusal in words, else `n_iter_` and `converged_` on `model`."""
+    _refuse_if(stat[0] == Int64(GEO_FIT_NO_LAG), who, "no pair falls in a lag bin; give variogram_parameters")
+    _refuse_if(stat[0] == Int64(GEO_FIT_NO_POSITIVE_LAG), who, "the variogram fit needs a lag above 0")
+    py_setattr(model, "n_iter_", PythonObject(Int(stat[1])))
+    py_setattr(model, "converged_", PythonObject(stat[2] != Int64(0)))
 
 
-# CPU ONLY (lane cov-nf-d, 2026-12-01): `VariogramModel` has no `device` (PyKrige's model functions have none). The
-# fit is a sequential Levenberg-Marquardt over a few lags (geostat/fit.mojo, one step after another, each decided
-# on the last), and `variogram` / `covariance` evaluate a few distances with the same `model_gamma` / `model_cov`
-# bodies the kernels call; both run here in the door, the same code on both sides of a process
-# (fn-geostat-fit records it).
 def geo_model_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """VariogramModel.fit: args = (model, lags, semivariance, weights)."""
+    """VariogramModel.fit: args = (model, lags, semivariance, weights). The fit is one FitRequest on the model's
+    device (geostat/fit.mojo `fit_item`: one device thread, or the host column)."""
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("VariogramModel.fit")
     var model = args[0]
+    var image = _image(family_raw_get_or(model, "device", PythonObject(None)), "mojolearn." + who, context, b)
     var kind = _model_kind(_text(family_raw_get(model, "model"), b), who)
     var nu = _nu_code(family_raw_get(model, "nu"), b, who)
     var loss_word = _text(family_raw_get(model, "loss"), b)
@@ -517,6 +504,7 @@ def geo_model_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
     var lags = _list(la, nl)
     var sv = _list(sa, nl)
     var weights = List[Float32](length=nl, fill=Float32(1.0))
+    var wmode = GEO_W_ONES
     if args[3] is not None:
         _refuse_if(weight, who, "give weights or weight=True, not both")
         var wa = _vec(args[3], "weights", context)
@@ -524,9 +512,21 @@ def geo_model_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
         weights = _list(wa, nl)
         for i in range(nl):
             _refuse_if(not (weights[i] >= Float32(0.0)), who, "weights must be non-negative")
+        wmode = GEO_W_GIVEN
     elif weight:
-        weights = pykrige_weights(lags)
-    var theta = _fit_lags(lags, sv, weights, kind, nu, loss, model, who)
+        wmode = GEO_W_LOGISTIC
+    var theta = List[Float32](length=3, fill=Float32(0.0))
+    var stat = List[Int64](length=3, fill=Int64(0))
+    var req = FitRequest(kind, nu, nl, Int(lags.unsafe_ptr()), Int(sv.unsafe_ptr()), Int(weights.unsafe_ptr()), wmode,
+                         loss, Int(theta.unsafe_ptr()), Int(stat.unsafe_ptr()))
+    var words = req.write()
+    _run(image, words)
+    mods.released()
+    _ = words^
+    _ = len(lags)
+    _ = len(sv)
+    _ = len(weights)
+    _fit_status(stat, model, who)
     py_setattr(model, "psill_", PythonObject(theta[0].cast[DType.float64]()))
     py_setattr(model, "range_", PythonObject(theta[1].cast[DType.float64]()))
     py_setattr(model, "nugget_", PythonObject(theta[2].cast[DType.float64]()))
@@ -540,21 +540,22 @@ def geo_model_eval(args: PythonObject, context: PythonObject) raises -> PythonOb
     var mods = NativeModules()
     var b = mods.module("builtins")
     var mw = _model_params(args[0], b)
+    var image = _image(family_raw_get_or(args[0], "device", PythonObject(None)), "mojolearn.VariogramModel", context,
+                       b)
     var which = Int(py=py_call(b.int, args[2]))
     var ha = admit_family(args[1], -1, "h", context, finite=True).array
     var count = Int(py=ha.size)
     var hp = _fp(_addr(ha))
+    for i in range(count):  # UNPACK: the refusal of a negative distance, before any work
+        _refuse_if(hp.unsafe_load(i) < Float32(0.0), "VariogramModel", "distances must be non-negative")
     var res = family_array(ha.shape, "<f4", context)
-    var rp = _fp(_addr(res))
-    for i in range(count):  # the model at each distance (host Mojo; a few values per call)
-        var h = hp.unsafe_load(i)
-        _refuse_if(h < Float32(0.0), "VariogramModel", "distances must be non-negative")
-        if which == 0:
-            rp.unsafe_store(i, model_gamma(mw.kind, mw.nu, mw.psill, mw.rng, mw.nugget, h))
-        elif h == Float32(0.0):
-            rp.unsafe_store(i, mw.sill())
-        else:
-            rp.unsafe_store(i, model_cov(mw.kind, mw.nu, mw.psill, mw.rng, h))
+    # RUN: one EvalRequest (geostat/items.mojo `eval_item`, one distance per device thread or host item)
+    var req = EvalRequest(mw.copy(), which, count, _addr(ha), _addr(res))
+    var words = req.write()
+    _run(image, words)
+    mods.released()
+    _ = words^
+    _ = ha
     return res
 
 
@@ -703,48 +704,38 @@ def geo_krige_init(args: PythonObject, context: PythonObject) raises -> PythonOb
     # the last edge 0.001 past it; the lags are the mean distances of the bins that hold pairs)
     var nlags = Int(py=py_call(b.int, family_raw_get_or(obj, "nlags", PythonObject(6))))
     _refuse_if(nlags < 1, who, "nlags must be at least 1")
-    var range2 = List[Float32](length=2, fill=Float32(0.0))
-    var rq = RangeRequest(n, d, Int(pos.unsafe_ptr()), Int(range2.unsafe_ptr()))
-    var rwords = rq.write()
-    _run(image, rwords)
-    mods.released()
-    b = mods.module("builtins")
-    var dmin = range2[0]
-    var dmax = range2[1]
-    var dd = gdiv(gsub(dmax, dmin), Float32(nlags))
-    var edges = List[Float32](length=nlags + 1, fill=Float32(0.0))
-    for k in range(nlags):
-        edges[k] = gfma(Float32(k), dd, dmin)
-    edges[nlags] = gadd(dmax, Float32(0.001))
-    var dirs = List[Float32](length=d, fill=Float32(0.0))
-    var gamma = List[Float32](length=nlags, fill=Float32(0.0))
-    var mean_h = List[Float32](length=nlags, fill=Float32(0.0))
-    var counts = List[Int64](length=nlags, fill=Int64(0))
-    var vq = VarioRequest(n, d, Int(pos.unsafe_ptr()), Int(z.unsafe_ptr()), nlags, Int(edges.unsafe_ptr()), 1, 1,
-                          Int(dirs.unsafe_ptr()), Float32(0.0), Float32(0.0), 0, 0, Int(gamma.unsafe_ptr()),
-                          Int(mean_h.unsafe_ptr()), Int(counts.unsafe_ptr()))
-    var vwords = vq.write()
-    _run(image, vwords)
-    mods.released()
-    b = mods.module("builtins")
-    var lags = List[Float32]()
-    var sv = List[Float32]()
-    for k in range(nlags):
-        if counts[k] > 0:
-            lags.append(mean_h[k])
-            sv.append(gamma[k])
-    # the model's parameters: given, or fitted (PyKrige's soft_l1 least squares, logistic weights with weight=True)
+    # the experimental variogram and, without variogram_parameters, the model fit: ONE request on the image
+    # (geostat/run.mojo `expfit_host`, geostat/device.mojo `expfit_device`: the pair range, PyKrige's bins, the pair
+    # pass, the bins that hold pairs and the fit, with no host step between; lane cov-nf-d, 2026-12-01)
     var nu = NU_THREE_HALVES
     var given = family_raw_get_or(obj, "variogram_parameters", PythonObject(None))
+    var wmode = GEO_W_ONES
+    if Bool(py=py_call(b.bool, family_raw_get_or(obj, "weight", PythonObject(False)))):
+        wmode = GEO_W_LOGISTIC
+    var lagbuf = List[Float32](length=nlags, fill=Float32(0.0))
+    var svbuf = List[Float32](length=nlags, fill=Float32(0.0))
+    var fitted = List[Float32](length=3, fill=Float32(0.0))
+    var stat = List[Int64](length=4, fill=Int64(0))
+    var eq = ExpFitRequest(n, d, Int(pos.unsafe_ptr()), Int(z.unsafe_ptr()), nlags, vkind, nu,
+                           1 if given is None else 0, wmode, GEO_LOSS_SOFT_L1, Int(lagbuf.unsafe_ptr()),
+                           Int(svbuf.unsafe_ptr()), Int(fitted.unsafe_ptr()), Int(stat.unsafe_ptr()))
+    var ewords = eq.write()
+    _run(image, ewords)
+    mods.released()
+    b = mods.module("builtins")
+    _ = ewords^
+    var nl = Int(stat[3])
+    var lags = List[Float32](length=nl, fill=Float32(0.0))
+    var sv = List[Float32](length=nl, fill=Float32(0.0))
+    for k in range(nl):  # PACK: the bins that hold pairs (PyKrige's lags), copies of the request's words
+        lags[k] = lagbuf[k]
+        sv[k] = svbuf[k]
     var theta: List[Float32]
     if given is not None:
         theta = _variogram_parameters(given, vkind, b, who, nu)
     else:
-        _refuse_if(len(lags) < 1, who, "no pair falls in a lag bin; give variogram_parameters")
-        var weights = List[Float32](length=len(lags), fill=Float32(1.0))
-        if Bool(py=py_call(b.bool, family_raw_get_or(obj, "weight", PythonObject(False)))):
-            weights = pykrige_weights(lags)
-        theta = _fit_lags(lags, sv, weights, vkind, nu, GEO_LOSS_SOFT_L1, obj, who)
+        _fit_status(stat, obj, who)
+        theta = fitted.copy()
     _check_params(vkind, theta[0], theta[1], theta[2], who)
     # drift (universal kriging)
     var linear = False

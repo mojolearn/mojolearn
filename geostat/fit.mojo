@@ -2,11 +2,13 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The weighted least-squares fit of a variogram model to binned semivariances (lane nf-kriging, 2026-12-01).
 
-WHERE IT RUNS. On the host, in every column: its input is the binned variogram (tens of lags, the output of the
-pair pass, which runs on the device or the host cores), and its work is three parameters. It is the documented
-host finish of a variogram fit, like the p x p step of a Newton iteration: no loop over data points. The GPU column
-and the CPU column hand it the same words (the bins are the same words on every column) and it runs the same
-statements, every one a pinned spelling (geostat/items.mojo), so every machine returns the same parameters.
+WHERE IT RUNS (lane cov-nf-d, 2026-12-01; was a host finish in every column). `fit_item` is ONE body over raw
+words (inputs, a workspace of `fit_words(nl)` words, the three parameters and the status words): the device runs it
+in one thread of `k_fit` / `k_expfit_fit` (geostat/device.mojo), the host column in `fit_host` / `expfit_host`
+(geostat/run.mojo). A single fit is one thread (its iterations are sequential by nature); a kriging object's fit
+follows the device's pair pass on the device with no download between. Same statements on every column, every one a
+pinned spelling (geostat/items.mojo), so every machine returns the same parameters. The arithmetic is the former
+List form's, statement for statement: bits unchanged.
 
 THE OBJECTIVE (PyKrige's): residual r_i = w_i (gamma(h_i; theta) - s_i) with theta = (psill, range, nugget),
 w_i = 1 or PyKrige's logistic weights (`weight=True`) or the caller's weights; loss 'linear' sums r_i^2, loss
@@ -29,13 +31,23 @@ PyKrige's in their last digits or where the objective is flat):
     last iteration (not converged).
 """
 from geostat.items import (
-    FP, gadd, gsub, gmul, gdiv, gsqrt, gexp, gabs, gfma, tree_sum, tree_dot, small_chol, small_fwd, small_bwd,
+    FP, LP, gadd, gsub, gmul, gdiv, gsqrt, gexp, gabs, gfma, tree_sum, tree_dot, small_chol, small_fwd, small_bwd,
     model_gamma, MODEL_NUGGET,
 )
 
 comptime GEO_FIT_MAX_ITER = 200
 comptime GEO_LOSS_LINEAR = 0
 comptime GEO_LOSS_SOFT_L1 = 1
+
+#: the lag weights of a fit: all 1, PyKrige's logistic weights (`weight=True`), or the caller's words
+comptime GEO_W_ONES = 0
+comptime GEO_W_LOGISTIC = 1
+comptime GEO_W_GIVEN = 2
+
+#: the status word of a fit: done, no lag, no lag above 0
+comptime GEO_FIT_OK = 0
+comptime GEO_FIT_NO_LAG = 1
+comptime GEO_FIT_NO_POSITIVE_LAG = 2
 
 #: 2^-20, 2^-10, 2^30 and 2^-20 again as the lambda floor
 comptime _TOL = Float32(9.5367431640625e-07)
@@ -44,68 +56,59 @@ comptime _LAM_MAX = Float32(1073741824.0)
 comptime _LAM_MIN = Float32(9.5367431640625e-07)
 
 
-struct VarioFit(Movable):
-    """The fitted parameters (psill, range, nugget), the iterations run and whether the stopping test held."""
-    var theta: List[Float32]
-    var iterations: Int
-    var converged: Bool
-
-    def __init__(out self, var theta: List[Float32], iterations: Int, converged: Bool):
-        self.theta = theta^
-        self.iterations = iterations
-        self.converged = converged
+@always_inline
+def fit_words(nl: Int) -> Int:
+    """Workspace words of one fit of nl lags: r, tmp, the weighted Jacobian (3 nl), sr, the weights (nl each), the
+    normal matrix (9), the gradient, trial, theta, lower and upper bounds (3 each)."""
+    return 7 * nl + 24
 
 
 @always_inline
-def _p(values: List[Float32]) -> FP:
-    return FP(unsafe_from_address=Int(values.unsafe_ptr()))
-
-
-def pykrige_weights(lags: List[Float32]) -> List[Float32]:
-    """PyKrige's logistic lag weights (`weight=True`): 1 / (1 + exp(-k (x0 - h))) with drange = max h - min h,
-    k = 2.1972 / (0.1 drange), x0 = 0.7 drange + min h, normalised to sum 1 (the tree fold)."""
-    var nl = len(lags)
-    var lo = lags[0]
-    var hi = lags[0]
+def pykrige_weights_item(lags: FP, nl: Int, w: FP):
+    """PyKrige's logistic lag weights (`weight=True`) into w: 1 / (1 + exp(-k (x0 - h))) with drange = max h - min
+    h, k = 2.1972 / (0.1 drange), x0 = 0.7 drange + min h, normalised to sum 1 (the tree fold)."""
+    var lo = lags.unsafe_load(0)
+    var hi = lags.unsafe_load(0)
     for i in range(nl):
-        if lags[i] < lo:
-            lo = lags[i]
-        if lags[i] > hi:
-            hi = lags[i]
+        if lags.unsafe_load(i) < lo:
+            lo = lags.unsafe_load(i)
+        if lags.unsafe_load(i) > hi:
+            hi = lags.unsafe_load(i)
     var drange = gsub(hi, lo)
-    var w = List[Float32](length=nl, fill=Float32(1.0))
     if not (drange > Float32(0.0)):
         for i in range(nl):
-            w[i] = gdiv(Float32(1.0), Float32(nl))
-        return w^
+            w.unsafe_store(i, gdiv(Float32(1.0), Float32(nl)))
+        return
     var k = gdiv(Float32(2.1972), gmul(Float32(0.1), drange))
     var x0 = gfma(Float32(0.7), drange, lo)
     for i in range(nl):
-        w[i] = gdiv(Float32(1.0), gadd(Float32(1.0), gexp(-gmul(k, gsub(x0, lags[i])))))
-    var total = tree_sum(_p(w), 0, 1, nl)
+        w.unsafe_store(i, gdiv(Float32(1.0), gadd(Float32(1.0), gexp(-gmul(k, gsub(x0, lags.unsafe_load(i)))))))
+    var total = tree_sum(w, 0, 1, nl)
     for i in range(nl):
-        w[i] = gdiv(w[i], total)
-    return w^
+        w.unsafe_store(i, gdiv(w.unsafe_load(i), total))
 
 
-def _residuals(kind: Int, nu: Int, theta: List[Float32], lags: List[Float32], sv: List[Float32],
-               w: List[Float32], mut r: List[Float32]):
-    for i in range(len(lags)):
-        r[i] = gmul(w[i], gsub(model_gamma(kind, nu, theta[0], theta[1], theta[2], lags[i]), sv[i]))
+@always_inline
+def _residuals(kind: Int, nu: Int, th: FP, lags: FP, sv: FP, w: FP, r: FP, nl: Int):
+    for i in range(nl):
+        r.unsafe_store(i, gmul(w.unsafe_load(i), gsub(model_gamma(kind, nu, th.unsafe_load(0), th.unsafe_load(1),
+                                                                   th.unsafe_load(2), lags.unsafe_load(i)),
+                                                       sv.unsafe_load(i))))
 
 
-def _objective(loss: Int, r: List[Float32], mut tmp: List[Float32]) -> Float32:
+@always_inline
+def _objective(loss: Int, r: FP, tmp: FP, nl: Int) -> Float32:
     """Sum of rho(r_i^2) by the tree fold."""
-    var nl = len(r)
     for i in range(nl):
-        var z = gmul(r[i], r[i])
+        var z = gmul(r.unsafe_load(i), r.unsafe_load(i))
         if loss == GEO_LOSS_SOFT_L1:
-            tmp[i] = gmul(Float32(2.0), gsub(gsqrt(gadd(Float32(1.0), z)), Float32(1.0)))
+            tmp.unsafe_store(i, gmul(Float32(2.0), gsub(gsqrt(gadd(Float32(1.0), z)), Float32(1.0))))
         else:
-            tmp[i] = z
-    return tree_sum(_p(tmp), 0, 1, nl)
+            tmp.unsafe_store(i, z)
+    return tree_sum(tmp, 0, 1, nl)
 
 
+@always_inline
 def _clip(v: Float32, lo: Float32, hi: Float32) -> Float32:
     if v < lo:
         return lo
@@ -114,48 +117,79 @@ def _clip(v: Float32, lo: Float32, hi: Float32) -> Float32:
     return v
 
 
-def fit_variogram(
-    kind: Int, nu: Int, lags: List[Float32], sv: List[Float32], w: List[Float32], loss: Int,
-) raises -> VarioFit:
-    """Fit (psill, range, nugget) of model `kind` to the semivariances `sv` at lags `lags` (module docstring).
-    The pure nugget model fits the nugget alone (psill 0, range 1)."""
-    var nl = len(lags)
+@always_inline
+def _free(q: Int, p: Int) -> Int:
+    """The parameter index of free parameter q: (psill, range, nugget), or the nugget alone (p = 1)."""
+    return 2 if p == 1 else q
+
+
+@always_inline
+def fit_item(kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: Int, loss: Int, ws: FP, theta_out: FP,
+             stat: LP):
+    """Fit (psill, range, nugget) of model `kind` to the semivariances `sv` at lags `lags` (module docstring) into
+    theta_out; stat[0] the status (GEO_FIT_*), stat[1] the iterations, stat[2] 1 when the stopping test held. The
+    pure nugget model fits the nugget alone (psill 0, range 1). `ws` holds fit_words(nl) words."""
+    stat.unsafe_store(1, Int64(0))
+    stat.unsafe_store(2, Int64(0))
     if nl < 1:
-        raise Error("ValueError: the variogram fit needs at least one lag with pairs")
-    var smin = sv[0]
-    var smax = sv[0]
-    var hmax = lags[0]
+        stat.unsafe_store(0, Int64(GEO_FIT_NO_LAG))
+        return
+    var r = ws
+    var tmp = ws + nl
+    var sj = ws + 2 * nl  # column-major J rows weighted: sj[a nl + i]
+    var sr = ws + 5 * nl
+    var w = ws + 6 * nl
+    var a = ws + 7 * nl
+    var g = a + 9
+    var trial = g + 3
+    var theta = trial + 3
+    var lo = theta + 3
+    var hi = lo + 3
+    if wmode == GEO_W_GIVEN:
+        for i in range(nl):
+            w.unsafe_store(i, wgiven.unsafe_load(i))
+    elif wmode == GEO_W_LOGISTIC:
+        pykrige_weights_item(lags, nl, w)
+    else:
+        for i in range(nl):
+            w.unsafe_store(i, Float32(1.0))
+    var smin = sv.unsafe_load(0)
+    var smax = sv.unsafe_load(0)
+    var hmax = lags.unsafe_load(0)
     for i in range(nl):
-        if sv[i] < smin:
-            smin = sv[i]
-        if sv[i] > smax:
-            smax = sv[i]
-        if lags[i] > hmax:
-            hmax = lags[i]
+        if sv.unsafe_load(i) < smin:
+            smin = sv.unsafe_load(i)
+        if sv.unsafe_load(i) > smax:
+            smax = sv.unsafe_load(i)
+        if lags.unsafe_load(i) > hmax:
+            hmax = lags.unsafe_load(i)
     if not (hmax > Float32(0.0)):
-        raise Error("ValueError: the variogram fit needs a lag above 0")
-    var theta: List[Float32] = [gsub(smax, smin), gmul(Float32(0.25), hmax), smin]
-    var lo: List[Float32] = [Float32(0.0), gmul(hmax, _TOL), Float32(0.0)]
-    var hi: List[Float32] = [gmul(Float32(10.0), smax), hmax, smax]
-    var free: List[Int] = [0, 1, 2]
+        stat.unsafe_store(0, Int64(GEO_FIT_NO_POSITIVE_LAG))
+        return
+    theta.unsafe_store(0, gsub(smax, smin))
+    theta.unsafe_store(1, gmul(Float32(0.25), hmax))
+    theta.unsafe_store(2, smin)
+    lo.unsafe_store(0, Float32(0.0))
+    lo.unsafe_store(1, gmul(hmax, _TOL))
+    lo.unsafe_store(2, Float32(0.0))
+    hi.unsafe_store(0, gmul(Float32(10.0), smax))
+    hi.unsafe_store(1, hmax)
+    hi.unsafe_store(2, smax)
+    var p = 3
     if kind == MODEL_NUGGET:
-        theta[0] = Float32(0.0)
-        theta[1] = Float32(1.0)
-        free = [2]
+        theta.unsafe_store(0, Float32(0.0))
+        theta.unsafe_store(1, Float32(1.0))
+        p = 1
     for j in range(3):
-        if not (hi[j] > lo[j]):
-            hi[j] = gadd(lo[j], Float32(1.0))
-        theta[j] = _clip(theta[j], lo[j], hi[j])
-    var p = len(free)
-    var r = List[Float32](length=nl, fill=Float32(0.0))
-    var tmp = List[Float32](length=nl, fill=Float32(0.0))
-    var sj = List[Float32](length=nl * p, fill=Float32(0.0))  # column-major J rows weighted: sj[a nl + i]
-    var sr = List[Float32](length=nl, fill=Float32(0.0))
-    var a = List[Float32](length=p * p, fill=Float32(0.0))
-    var g = List[Float32](length=p, fill=Float32(0.0))
-    var trial = theta.copy()
-    _residuals(kind, nu, theta, lags, sv, w, r)
-    var f = _objective(loss, r, tmp)
+        if not (hi.unsafe_load(j) > lo.unsafe_load(j)):
+            hi.unsafe_store(j, gadd(lo.unsafe_load(j), Float32(1.0)))
+        theta.unsafe_store(j, _clip(theta.unsafe_load(j), lo.unsafe_load(j), hi.unsafe_load(j)))
+    for i in range(p * p):
+        a.unsafe_store(i, Float32(0.0))
+    for jj in range(3):
+        trial.unsafe_store(jj, theta.unsafe_load(jj))
+    _residuals(kind, nu, theta, lags, sv, w, r, nl)
+    var f = _objective(loss, r, tmp, nl)
     var lam = Float32(0.001)
     var converged = False
     var it = 0
@@ -164,65 +198,70 @@ def fit_variogram(
         # the IRLS row weights of this iterate
         for i in range(nl):
             var s = Float32(1.0)
+            var ri = r.unsafe_load(i)
             if loss == GEO_LOSS_SOFT_L1:
-                s = gsqrt(gdiv(Float32(1.0), gsqrt(gadd(Float32(1.0), gmul(r[i], r[i])))))
-            sr[i] = gmul(s, r[i])
-            tmp[i] = s
+                s = gsqrt(gdiv(Float32(1.0), gsqrt(gadd(Float32(1.0), gmul(ri, ri)))))
+            sr.unsafe_store(i, gmul(s, ri))
+            tmp.unsafe_store(i, s)
         # forward-difference Jacobian, weighted rows
         for q in range(p):
-            var j = free[q]
-            var scale = gabs(theta[j])
-            if hi[j] > scale:
-                scale = hi[j]
+            var j = _free(q, p)
+            var tj = theta.unsafe_load(j)
+            var scale = gabs(tj)
+            if hi.unsafe_load(j) > scale:
+                scale = hi.unsafe_load(j)
             var step = gmul(_STEP, scale)
-            var moved = gadd(theta[j], step)
-            if moved > hi[j]:
-                moved = gsub(theta[j], step)
-            var dstep = gsub(moved, theta[j])
+            var moved = gadd(tj, step)
+            if moved > hi.unsafe_load(j):
+                moved = gsub(tj, step)
+            var dstep = gsub(moved, tj)
             for jj in range(3):
-                trial[jj] = theta[jj]
-            trial[j] = moved
+                trial.unsafe_store(jj, theta.unsafe_load(jj))
+            trial.unsafe_store(j, moved)
             for i in range(nl):
-                var gm = model_gamma(kind, nu, trial[0], trial[1], trial[2], lags[i])
-                var g0 = model_gamma(kind, nu, theta[0], theta[1], theta[2], lags[i])
-                var dj = gdiv(gmul(w[i], gsub(gm, g0)), dstep)
-                sj[q * nl + i] = gmul(tmp[i], dj)
+                var hl = lags.unsafe_load(i)
+                var gm = model_gamma(kind, nu, trial.unsafe_load(0), trial.unsafe_load(1), trial.unsafe_load(2), hl)
+                var g0 = model_gamma(kind, nu, theta.unsafe_load(0), theta.unsafe_load(1), theta.unsafe_load(2), hl)
+                var dj = gdiv(gmul(w.unsafe_load(i), gsub(gm, g0)), dstep)
+                sj.unsafe_store(q * nl + i, gmul(tmp.unsafe_load(i), dj))
         for q in range(p):
             for q2 in range(p):
-                a[q * p + q2] = tree_dot(_p(sj), q * nl, 1, _p(sj), q2 * nl, 1, nl)
-            g[q] = -tree_dot(_p(sj), q * nl, 1, _p(sr), 0, 1, nl)
+                a.unsafe_store(q * p + q2, tree_dot(sj, q * nl, 1, sj, q2 * nl, 1, nl))
+            g.unsafe_store(q, -tree_dot(sj, q * nl, 1, sr, 0, 1, nl))
         for q in range(p):
-            var dq = a[q * p + q]
-            a[q * p + q] = gfma(lam, dq, dq)
-        var info = small_chol(_p(a), 0, p)
+            var dq = a.unsafe_load(q * p + q)
+            a.unsafe_store(q * p + q, gfma(lam, dq, dq))
+        var info = small_chol(a, 0, p)
         if info != 0:
             lam = gmul(lam, Float32(10.0))
             if lam > _LAM_MAX:
                 converged = True
                 break
             continue
-        small_fwd(_p(a), 0, p, _p(g), 0, 1)
-        small_bwd(_p(a), 0, p, _p(g), 0, 1)
+        small_fwd(a, 0, p, g, 0, 1)
+        small_bwd(a, 0, p, g, 0, 1)
         for jj in range(3):
-            trial[jj] = theta[jj]
+            trial.unsafe_store(jj, theta.unsafe_load(jj))
         for q in range(p):
-            var j = free[q]
-            trial[j] = _clip(gadd(theta[j], g[q]), lo[j], hi[j])
-        _residuals(kind, nu, trial, lags, sv, w, tmp)
+            var j = _free(q, p)
+            trial.unsafe_store(j, _clip(gadd(theta.unsafe_load(j), g.unsafe_load(q)), lo.unsafe_load(j),
+                                        hi.unsafe_load(j)))
+        _residuals(kind, nu, trial, lags, sv, w, tmp, nl)
         for i in range(nl):
-            sr[i] = tmp[i]
-        var f_new = _objective(loss, sr, tmp)
+            sr.unsafe_store(i, tmp.unsafe_load(i))
+        var f_new = _objective(loss, sr, tmp, nl)
         if f_new < f:
             var move = Float32(0.0)
             for q in range(p):
-                var j = free[q]
-                var rel = gdiv(gabs(gsub(trial[j], theta[j])), gadd(gabs(theta[j]), _TOL))
+                var j = _free(q, p)
+                var rel = gdiv(gabs(gsub(trial.unsafe_load(j), theta.unsafe_load(j))),
+                               gadd(gabs(theta.unsafe_load(j)), _TOL))
                 if rel > move:
                     move = rel
             var drop = gsub(f, f_new)
             for jj in range(3):
-                theta[jj] = trial[jj]
-            _residuals(kind, nu, theta, lags, sv, w, r)
+                theta.unsafe_store(jj, trial.unsafe_load(jj))
+            _residuals(kind, nu, theta, lags, sv, w, r, nl)
             var done = drop <= gmul(_TOL, f) or move <= _TOL
             f = f_new
             lam = gdiv(lam, Float32(10.0))
@@ -238,5 +277,45 @@ def fit_variogram(
                 break
         # recompute (a, g) next iteration from the kept theta
         for i in range(p * p):
-            a[i] = Float32(0.0)
-    return VarioFit(theta^, it, converged)
+            a.unsafe_store(i, Float32(0.0))
+    for jj in range(3):
+        theta_out.unsafe_store(jj, theta.unsafe_load(jj))
+    stat.unsafe_store(0, Int64(GEO_FIT_OK))
+    stat.unsafe_store(1, Int64(it))
+    stat.unsafe_store(2, Int64(1) if converged else Int64(0))
+
+
+struct VarioFit(Movable):
+    """The fitted parameters (psill, range, nugget), the iterations run and whether the stopping test held (the
+    native check's view of one host `fit_item`)."""
+    var theta: List[Float32]
+    var iterations: Int
+    var converged: Bool
+
+    def __init__(out self, var theta: List[Float32], iterations: Int, converged: Bool):
+        self.theta = theta^
+        self.iterations = iterations
+        self.converged = converged
+
+
+def fit_variogram(
+    kind: Int, nu: Int, lags: List[Float32], sv: List[Float32], w: List[Float32], loss: Int,
+) raises -> VarioFit:
+    """One host `fit_item` with the caller's weights (geostat/checks/geostat_suite.mojo)."""
+    var nl = len(lags)
+    var ws = List[Float32](length=fit_words(max(nl, 1)), fill=Float32(0.0))
+    var theta = List[Float32](length=3, fill=Float32(0.0))
+    var stat = List[Int64](length=3, fill=Int64(0))
+    fit_item(kind, nu, nl, FP(unsafe_from_address=Int(lags.unsafe_ptr())), FP(unsafe_from_address=Int(sv.unsafe_ptr())),
+             FP(unsafe_from_address=Int(w.unsafe_ptr())), GEO_W_GIVEN, loss, FP(unsafe_from_address=Int(ws.unsafe_ptr())),
+             FP(unsafe_from_address=Int(theta.unsafe_ptr())), LP(unsafe_from_address=Int(stat.unsafe_ptr())))
+    if stat[0] == Int64(GEO_FIT_NO_LAG):
+        raise Error("ValueError: the variogram fit needs at least one lag with pairs")
+    if stat[0] == Int64(GEO_FIT_NO_POSITIVE_LAG):
+        raise Error("ValueError: the variogram fit needs a lag above 0")
+    var res = VarioFit(theta^, Int(stat[1]), stat[2] != Int64(0))
+    _ = len(ws)
+    _ = len(lags)
+    _ = len(sv)
+    _ = len(w)
+    return res^
