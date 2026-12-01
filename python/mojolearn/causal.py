@@ -209,7 +209,9 @@ def trim_propensity(propensity, *, method="crump", bounds=(0.1, 0.9), device=Non
     method : {'crump', 'bounds'}, default 'crump'
     bounds : tuple of two floats, default (0.1, 0.9)
         The band of ``method='bounds'``.
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Returns
     -------
@@ -258,7 +260,9 @@ def overlap_diagnostics(X, treatment, propensity, *, device=None):
         Treatment indicator (0 or 1).
     propensity : array-like of shape (n_samples,)
         Propensity scores, strictly between 0 and 1.
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Returns
     -------
@@ -295,7 +299,9 @@ class IPWEstimator(_CheckMixin):
         Trimming rule applied after clipping (see :func:`trim_propensity`).
     alpha : float, default 0.05
         The confidence interval has level ``1 - alpha``.
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Attributes
     ----------
@@ -521,8 +527,10 @@ class NearestNeighborMatch(_CheckMixin):
     Follows causalml's ``NearestNeighborMatch`` on one score column. The caliper is in standard deviations of the
     score: a control is eligible when ``|score_t - score_c| <= caliper * std(score)`` (bound inclusive). Each treated
     row takes its ``ratio`` eligible controls with the smallest distance; equal distances go to the control with the
-    smaller row index. Without replacement the treated rows are visited one after another (in a shuffled order when
-    ``shuffle``) and a taken control leaves the pool.
+    smaller row index. Without replacement a taken control leaves the pool, and the matching runs in rounds: each
+    treated row that still needs a control proposes its nearest free one, a control proposed by several rows goes to
+    the nearest of them (equal distances to the row earlier in the visiting order, shuffled when ``shuffle``), and
+    the others propose again in the next round. Each row's controls are listed in the order it received them.
 
     Parameters
     ----------
@@ -533,12 +541,14 @@ class NearestNeighborMatch(_CheckMixin):
     ratio : int, default 1
         Controls per treated row.
     shuffle : bool, default True
-        Visit the treated rows in a shuffled order (it matters without replacement).
+        Order the treated rows by a shuffle (it decides ties between rows without replacement).
     random_state : int or None, default None
         Seed of the shuffled order; None uses 0, so a match is reproducible.
     n_jobs : int, default -1
         The host's cores are always used; any other value raises ValueError.
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Attributes
     ----------
@@ -789,7 +799,9 @@ def uplift_curve(y_true, uplift, treatment, *, device=None):
         Predicted uplift.
     treatment : array-like of shape (n_samples,)
         Treatment indicator (0 or 1).
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Returns
     -------
@@ -809,6 +821,7 @@ def uplift_curve(y_true, uplift, treatment, *, device=None):
 def qini_curve(y_true, uplift, treatment, *, device=None):
     """Qini curve, as scikit-uplift's ``qini_curve``: ``y_t - y_c * n_t / n_c`` over the first ``k`` rows in order
     of decreasing uplift (sums of the outcome and counts of the treated and control rows among them).
+    ``device`` is as in :func:`uplift_curve`.
 
     Returns
     -------
@@ -819,6 +832,7 @@ def qini_curve(y_true, uplift, treatment, *, device=None):
 
 def perfect_uplift_curve(y_true, treatment, *, device=None):
     """Uplift curve of the ideal ordering of a binary outcome, as scikit-uplift's ``perfect_uplift_curve``.
+    ``device`` is as in :func:`uplift_curve`.
 
     Returns
     -------
@@ -829,6 +843,7 @@ def perfect_uplift_curve(y_true, treatment, *, device=None):
 
 def perfect_qini_curve(y_true, treatment, negative_effect=True, *, device=None):
     """Qini curve of the ideal ordering of a binary outcome, as scikit-uplift's ``perfect_qini_curve``.
+    ``device`` is as in :func:`uplift_curve`.
 
     Returns
     -------
@@ -841,6 +856,12 @@ def uplift_auc_score(y_true, uplift, treatment, *, device=None):
     """Normalized area under the uplift curve, as scikit-uplift's ``uplift_auc_score``: (area - baseline) /
     (perfect area - baseline), areas by the trapezoid rule. ``y_true`` must be binary.
 
+    Parameters
+    ----------
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
+
     Returns
     -------
     score : float
@@ -850,6 +871,12 @@ def uplift_auc_score(y_true, uplift, treatment, *, device=None):
 
 def qini_auc_score(y_true, uplift, treatment, negative_effect=True, *, device=None):
     """Normalized area under the Qini curve, as scikit-uplift's ``qini_auc_score``. ``y_true`` must be binary.
+
+    Parameters
+    ----------
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Returns
     -------
