@@ -30,8 +30,10 @@ from mixedmodels.common import (
     F64P, I32P, MmLayout, mm_layout, mm_ptr, mm_mean_body, MM_FAMILY_GAUSSIAN, MM_FAMILY_BINOMIAL, MM_FAMILY_POISSON,
 )
 from mixedmodels.gee import (
-    gee_group_body, gee_fit, GeeFit, MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1,
+    gee_fit, GeeFit, mm_wptr, MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1,
 )
+from mixedmodels.gee_words import gee_group_body_w
+from core.d64_words import dw
 from mixedmodels.lmm import LmmData, LmmEval, lmm_eval, lmm_fit, LmmFit
 from mixedmodels.glmm import glmm_group_body, glmm_fit, GlmmFit, GlmmData, glmm_eval
 
@@ -113,8 +115,8 @@ def check_gee_bodies() raises:
             var beta: List[Float64] = [0.2, 0.1]
             var ws = List[Float64](length=p * p + 4 * p, fill=0.0)
             var acc = List[Float64](length=2 * p * p + p, fill=0.0)
-            gee_group_body(MM_FAMILY_GAUSSIAN, cov, alpha, mm_ptr(y), mm_ptr(x), mm_ptr(off), p, 0, m, mm_ptr(beta),
-                           True, mm_ptr(ws), 0, mm_ptr(acc), 0)
+            gee_group_body_w(MM_FAMILY_GAUSSIAN, cov, dw(alpha), mm_wptr(y), mm_wptr(x), mm_wptr(off), p, 0, m,
+                             mm_wptr(beta), True, mm_wptr(ws), 0, mm_wptr(acc), 0)
             var rinv = _dense_inverse(_working_corr(cov, alpha, m), m)
             var r = List[Float64](length=m, fill=0.0)
             for j in range(m):

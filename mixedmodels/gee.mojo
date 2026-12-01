@@ -31,14 +31,22 @@ residuals at beta (when the working correlation has a parameter and `update_dep`
 and B, u, sum u u' once more for the covariances. statsmodels starts from a GLM fit; the fixed point is the same.
 
 Every group is one unit (mixedmodels/common.mojo THE ORDER): the passes run across the cores, leaf by leaf.
+
+ONE BODY, TWO COLUMNS (GPU-gap round, lane cov-nf-b, 2026-12-01). Every arithmetic step is a body of
+mixedmodels/gee_words.mojo over float64 words (core/d64_words.mojo): here the host column runs it on the cores,
+mixedmodels/gee_device.mojo runs the same bodies as kernels (one thread per leaf, one per tree pair, one for the
+step). The host words are the float64 words of the code they replaced (the transcription is statement for
+statement), so the host column's bits do not change.
 """
-from std.math import sqrt
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
+from core.d64_words import D64_ZERO, dw, dv
 from mixedmodels.common import (
-    F64P, IP, MmLayout, mul, sqrtd, mm_dot, mm_ptr, mm_iptr, mm_tasks, mm_gather, mm_leaf_count, mm_tree_fold,
-    mm_mean_body, mm_variance_body, mm_spd_inverse, mm_spd_solve, mm_canon_nan, mm_means, mm_resid,
-    MM_LEAF_GROUPS, MM_FAMILY_GAUSSIAN,
+    F64P, MmLayout, mm_tasks, mm_gather, mm_leaf_count,
+)
+from mixedmodels.gee_words import (
+    WP, SP, gee_resid_leaf_w, gee_full_leaf_w, mmw_tree_fold_host, gee_alpha_w, gee_step_w, gee_final_w, gee_row_w,
+    GEE_ST_SCORE, GEE_ST_CONVERGED, GEE_ST_SINGULAR, GEE_ST_ALPHA, GEE_ST_LEN,
 )
 
 comptime MM_COV_INDEPENDENCE = 0
@@ -48,122 +56,12 @@ comptime MM_COV_AR1 = 2
 comptime MM_COV_ROBUST = 0
 comptime MM_COV_NAIVE = 1
 
-#: the clamps of the working correlation's parameter (PINNED, see the module note)
-comptime GEE_ALPHA_HI = 0.999
-comptime GEE_ALPHA_GAP = 1.0e-6
+#: the clamps of the working correlation's parameter (PINNED, see the module note) are mixedmodels/gee_words.mojo's
+#: MMW_ALPHA_HI (0.999) and MMW_ALPHA_GAP (1e-6), the words the one body reads on both columns.
 
 
-@always_inline
-def gee_resid_body(family: Int, cov: Int, y: F64P, x: F64P, off: F64P, p: Int, r0: Int, r1: Int, beta: F64P,
-                   acc: F64P, aat: Int):
-    """One group's residual sums at beta into acc[aat] (sum r~^2), acc[aat + 1] (the pair sum: exchangeable
-    ((sum r~)^2 - sum r~^2) / 2, statsmodels' form; AR(1) the consecutive products) and acc[aat + 2] (the group's
-    pair count, an integer word: m (m - 1) / 2 or m - 1)."""
-    var ss = 0.0
-    var sr = 0.0
-    var adj = 0.0
-    var prev = 0.0
-    for j in range(r0, r1):  # the group's rows, in order
-        var eta = mm_dot(x, j * p, beta, 0, p) + off[j]
-        var mu = mm_mean_body(family, eta)
-        var s = sqrtd(mm_variance_body(family, mu))
-        var r = (y[j] - mu) / s
-        ss += mul(r, r)
-        sr += r
-        if j > r0:
-            adj += mul(prev, r)
-        prev = r
-    var pairs = 0.0
-    var count = 0
-    var m = r1 - r0
-    if cov == MM_COV_EXCHANGEABLE:
-        pairs = mul(0.5, mul(sr, sr) - ss)
-        count = (m * (m - 1)) // 2
-    elif cov == MM_COV_AR1:
-        pairs = adj
-        count = m - 1 if m > 0 else 0
-    acc[aat] += ss
-    acc[aat + 1] += pairs
-    acc[aat + 2] += Float64(count)
-
-
-@always_inline
-def gee_group_body(family: Int, cov: Int, alpha: Float64, y: F64P, x: F64P, off: F64P, p: Int, r0: Int, r1: Int,
-                   beta: F64P, meat: Bool, ws: F64P, wat: Int, acc: F64P, aat: Int):
-    """One group's B (p x p), u (p) and, when `meat`, u u' into acc[aat]: B, then u, then u u'. The workspace at
-    ws[wat] holds B, u, the column sums, the current and the previous scaled row (p p + 4 p words)."""
-    var b_at = wat
-    var u_at = wat + p * p
-    var sx_at = u_at + p
-    var cur_at = sx_at + p
-    var prv_at = cur_at + p
-    for k in range(p * p):  # small-loop
-        ws[b_at + k] = 0.0
-    for k in range(p):  # small-loop
-        ws[u_at + k] = 0.0
-        ws[sx_at + k] = 0.0
-    var sr = 0.0
-    var prev_r = 0.0
-    var m = r1 - r0
-    var interior = 1.0 + mul(alpha, alpha)
-    for j in range(r0, r1):  # the group's rows, in order
-        var eta = mm_dot(x, j * p, beta, 0, p) + off[j]
-        var mu = mm_mean_body(family, eta)
-        var s = sqrtd(mm_variance_body(family, mu))
-        var r = (y[j] - mu) / s
-        for k in range(p):  # small-loop
-            ws[cur_at + k] = mul(s, x[j * p + k])
-        var d = 1.0
-        if cov == MM_COV_AR1 and j > r0 and j < r1 - 1:
-            d = interior
-        for k in range(p):  # small-loop(the upper triangle)
-            var ck = mul(d, ws[cur_at + k])
-            for l in range(k, p):  # small-loop
-                ws[b_at + k * p + l] += mul(ck, ws[cur_at + l])
-            ws[u_at + k] += mul(ck, r)
-        if cov == MM_COV_EXCHANGEABLE:
-            for k in range(p):  # small-loop
-                ws[sx_at + k] += ws[cur_at + k]
-            sr += r
-        if cov == MM_COV_AR1 and j > r0:
-            for k in range(p):  # small-loop
-                for l in range(k, p):  # small-loop
-                    var cross = mul(ws[prv_at + k], ws[cur_at + l]) + mul(ws[cur_at + k], ws[prv_at + l])
-                    ws[b_at + k * p + l] -= mul(alpha, cross)
-                var cu = mul(ws[prv_at + k], r) + mul(ws[cur_at + k], prev_r)
-                ws[u_at + k] -= mul(alpha, cu)
-        for k in range(p):  # small-loop
-            ws[prv_at + k] = ws[cur_at + k]
-        prev_r = r
-    if cov == MM_COV_EXCHANGEABLE:
-        var c1 = 1.0 / (1.0 - alpha)
-        var c = alpha / (1.0 - alpha + mul(Float64(m), alpha))
-        for k in range(p):  # small-loop
-            for l in range(k, p):  # small-loop
-                var t = ws[b_at + k * p + l] - mul(c, mul(ws[sx_at + k], ws[sx_at + l]))
-                ws[b_at + k * p + l] = mul(c1, t)
-            ws[u_at + k] = mul(c1, ws[u_at + k] - mul(c, mul(ws[sx_at + k], sr)))
-    elif cov == MM_COV_AR1 and m > 1:
-        var c1 = 1.0 / (1.0 - mul(alpha, alpha))
-        for k in range(p):  # small-loop
-            for l in range(k, p):  # small-loop
-                ws[b_at + k * p + l] = mul(c1, ws[b_at + k * p + l])
-            ws[u_at + k] = mul(c1, ws[u_at + k])
-    for k in range(p):  # small-loop(add, the lower triangle mirrored)
-        for l in range(k, p):  # small-loop
-            var v = ws[b_at + k * p + l]
-            acc[aat + k * p + l] += v
-            if l != k:
-                acc[aat + l * p + k] += v
-        acc[aat + p * p + k] += ws[u_at + k]
-    if meat:
-        var mat = aat + p * p + p
-        for k in range(p):  # small-loop
-            for l in range(k, p):  # small-loop
-                var v = mul(ws[u_at + k], ws[u_at + l])
-                acc[mat + k * p + l] += v
-                if l != k:
-                    acc[mat + l * p + k] += v
+def _gee_singular() -> String:
+    return String("ValueError: GEE: the information matrix is singular (are the columns of exog linearly dependent?)")
 
 
 struct GeeData(Movable):
@@ -188,95 +86,79 @@ struct GeeData(Movable):
         self.max_size = layout.max_size
 
 
+@always_inline
+def mm_wptr(values: List[Float64]) -> WP:
+    """The float64 words of a host list, as the word bodies read them (the same bytes)."""
+    return MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())).unsafe_origin_cast[
+        MutAnyOrigin]()
+
+
+@always_inline
+def mm_sptr(values: List[Int]) -> SP:
+    """The group starts of a host list as the word bodies read them (Int is a 64-bit word on every host)."""
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())).unsafe_origin_cast[
+        MutAnyOrigin]()
+
+
 def gee_resid_pass(d: GeeData, family: Int, cov: Int, beta: List[Float64]) -> List[Float64]:
-    """(sum r~^2, the pair sum, the pair count) at beta: every leaf of groups across the cores, then the fixed tree."""
+    """(sum r~^2, the pair sum, the pair count) at beta: every leaf of groups across the cores (gee_resid_leaf_w, the
+    device's body), then the fixed tree. The sums are leaf 0's words."""
     var leaves = mm_leaf_count(d.groups)
-    var width = 3
-    var parts = List[Float64](length=leaves * width, fill=0.0)
-    var pp = mm_ptr(parts)
-    var yp = mm_ptr(d.y)
-    var xp = mm_ptr(d.x)
-    var op = mm_ptr(d.off)
-    var bp = mm_ptr(beta)
-    var sp = mm_iptr(d.starts)
+    var parts = List[Float64](length=leaves * 3, fill=0.0)
+    var pp = mm_wptr(parts)
+    var yp = mm_wptr(d.y)
+    var xp = mm_wptr(d.x)
+    var op = mm_wptr(d.off)
+    var bp = mm_wptr(beta)
+    var sp = mm_sptr(d.starts)
     var p = d.p
     var g_count = d.groups
     var units = mm_tasks(leaves, d.n * p)
     var chunk = host_predict_chunk(leaves, units)
 
     def task(unit: Int) {imm chunk, imm leaves, imm g_count, imm family, imm cov, imm yp, imm xp, imm op, imm p,
-                         imm bp, imm sp, imm pp, imm width}:
+                         imm bp, imm sp, imm pp}:
         for leaf in range(unit * chunk, min((unit + 1) * chunk, leaves)):  # this task's leaves
-            var g1 = min((leaf + 1) * MM_LEAF_GROUPS, g_count)
-            for g in range(leaf * MM_LEAF_GROUPS, g1):  # the leaf's groups, ascending
-                gee_resid_body(family, cov, yp, xp, op, p, sp[g], sp[g + 1], bp, pp, leaf * width)
+            gee_resid_leaf_w(leaf, g_count, family, cov, yp, xp, op, p, sp, bp, pp)
 
     host_parallelize(task, units)
-    mm_tree_fold(pp, leaves, width)
-    var out = List[Float64](length=width, fill=0.0)
-    for k in range(width):  # small-loop
-        out[k] = parts[k]
+    mmw_tree_fold_host(pp, leaves, 3)
     _ = len(beta)
-    return out^
+    return parts^
 
 
 def gee_full_pass(d: GeeData, family: Int, cov: Int, alpha: Float64, beta: List[Float64],
                   meat: Bool) -> List[Float64]:
-    """(sum B, sum u[, sum u u']) at (beta, alpha): every leaf of groups across the cores, then the fixed tree."""
+    """(sum B, sum u[, sum u u']) at (beta, alpha): every leaf of groups across the cores (gee_full_leaf_w, the
+    device's body), then the fixed tree. The sums are leaf 0's words."""
     var p = d.p
     var leaves = mm_leaf_count(d.groups)
     var width = p * p + p + (p * p if meat else 0)
     var wsize = p * p + 4 * p
     var parts = List[Float64](length=leaves * width, fill=0.0)
     var work = List[Float64](length=leaves * wsize, fill=0.0)
-    var pp = mm_ptr(parts)
-    var wp = mm_ptr(work)
-    var yp = mm_ptr(d.y)
-    var xp = mm_ptr(d.x)
-    var op = mm_ptr(d.off)
-    var bp = mm_ptr(beta)
-    var sp = mm_iptr(d.starts)
+    var pp = mm_wptr(parts)
+    var wp = mm_wptr(work)
+    var yp = mm_wptr(d.y)
+    var xp = mm_wptr(d.x)
+    var op = mm_wptr(d.off)
+    var bp = mm_wptr(beta)
+    var sp = mm_sptr(d.starts)
     var g_count = d.groups
+    var aw = dw(alpha)
     var units = mm_tasks(leaves, d.n * p * p)
     var chunk = host_predict_chunk(leaves, units)
 
-    def task(unit: Int) {imm chunk, imm leaves, imm g_count, imm family, imm cov, imm alpha, imm yp, imm xp,
-                         imm op, imm p, imm bp, imm sp, imm pp, imm wp, imm width, imm wsize, imm meat}:
+    def task(unit: Int) {imm chunk, imm leaves, imm g_count, imm family, imm cov, imm aw, imm yp, imm xp,
+                         imm op, imm p, imm bp, imm sp, imm pp, imm wp, imm width, imm meat}:
         for leaf in range(unit * chunk, min((unit + 1) * chunk, leaves)):  # this task's leaves
-            var g1 = min((leaf + 1) * MM_LEAF_GROUPS, g_count)
-            for g in range(leaf * MM_LEAF_GROUPS, g1):  # the leaf's groups, ascending
-                gee_group_body(family, cov, alpha, yp, xp, op, p, sp[g], sp[g + 1], bp, meat, wp, leaf * wsize,
-                               pp, leaf * width)
+            gee_full_leaf_w(leaf, g_count, family, cov, aw, yp, xp, op, p, sp, bp, meat, wp, pp, width)
 
     host_parallelize(task, units)
-    mm_tree_fold(pp, leaves, width)
-    var out = List[Float64](length=width, fill=0.0)
-    for k in range(width):  # small-loop
-        out[k] = parts[k]
+    mmw_tree_fold_host(pp, leaves, width)
     _ = len(work)
     _ = len(beta)
-    return out^
-
-
-def gee_alpha(sums: List[Float64], d: GeeData, cov: Int, ddof: Int) -> Float64:
-    """The working correlation's parameter from the residual sums (module note; clamps PINNED). The pair count is
-    sums[2], a sum of integer words (exact below 2^53)."""
-    var phi = sums[0] / Float64(d.n - ddof)
-    var denom = sums[2] - Float64(ddof)
-    if not (denom > 0.0) or not (phi > 0.0):
-        return 0.0
-    var a = (sums[1] / phi) / denom
-    if a != a:
-        return 0.0
-    var hi = GEE_ALPHA_HI
-    var lo = -GEE_ALPHA_HI
-    if cov == MM_COV_EXCHANGEABLE:
-        lo = -1.0 / Float64(d.max_size - 1) + GEE_ALPHA_GAP if d.max_size > 1 else -GEE_ALPHA_HI
-    if a > hi:
-        a = hi
-    if a < lo:
-        a = lo
-    return a
+    return parts^
 
 
 struct GeeFit(Movable):
@@ -310,70 +192,65 @@ struct GeeFit(Movable):
 def gee_fit(y: F64P, x: F64P, off: F64P, n: Int, p: Int, layout: MmLayout, family: Int, cov: Int,
             update_dep: Bool, maxiter: Int, ctol: Float64, beta0: List[Float64], ddof: Int,
             scaling: Float64) raises -> GeeFit:
-    """The pinned schedule of the module note. Raises (ValueError) when the information matrix is singular."""
-    var who = String("GEE")
+    """The pinned schedule of the module note on the host column, every step one of mixedmodels/gee_words.mojo's
+    bodies (the device column, mixedmodels/gee_device.mojo, runs the same bodies in the same order). Raises
+    (ValueError) when the information matrix is singular."""
     var d = GeeData(y, x, off, n, p, layout)
     var beta = beta0.copy()
-    var alpha = 0.0
     var has_dep = cov != MM_COV_INDEPENDENCE
+    var state = List[Float64](length=GEE_ST_LEN, fill=0.0)
+    var stp = mm_wptr(state)
+    var work = List[Float64](length=3 * p * p + p, fill=0.0)
+    var wkp = mm_wptr(work)
     var fit = GeeFit()
     for it in range(maxiter):  # driver-loop: over the pinned iterations (each reads the last; serial by nature)
         if has_dep and update_dep:
-            alpha = gee_alpha(gee_resid_pass(d, family, cov, beta), d, cov, ddof)
-        var tot = gee_full_pass(d, family, cov, alpha, beta, False)
-        var b = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
-        var u = List[Float64](length=p if p > 0 else 1, fill=0.0)
-        var norm2 = 0.0
-        for k in range(p):  # small-loop
-            u[k] = tot[p * p + k]
-            norm2 += mul(u[k], u[k])
-        for k in range(p * p):  # small-loop
-            b[k] = tot[k]
-        var step = mm_spd_solve(b, u, p, who)
-        for k in range(p):  # small-loop
-            beta[k] = beta[k] + step[k]
+            var sums = gee_resid_pass(d, family, cov, beta)
+            gee_alpha_w(mm_wptr(sums), n, ddof, cov, d.max_size, stp)
+            _ = len(sums)
+        var tot = gee_full_pass(d, family, cov, dv(stp[GEE_ST_ALPHA]), beta, False)
+        gee_step_w(mm_wptr(tot), p, mm_wptr(beta), wkp, dw(ctol), stp)
+        _ = len(tot)
+        if stp[GEE_ST_SINGULAR] != D64_ZERO:
+            raise Error(_gee_singular())
         fit.n_iter = it + 1
-        fit.score_norm = sqrt(norm2)
-        if fit.score_norm < ctol:
+        fit.score_norm = dv(stp[GEE_ST_SCORE])
+        if stp[GEE_ST_CONVERGED] != D64_ZERO:
             fit.converged = True
             break
     var sums = gee_resid_pass(d, family, cov, beta)
     if has_dep and update_dep:
-        alpha = gee_alpha(sums, d, cov, ddof)
-    var phi = sums[0] / Float64(n - ddof)
-    var last_pass = gee_full_pass(d, family, cov, alpha, beta, True)
-    var bmat = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
-    for k in range(p * p):  # small-loop
-        bmat[k] = last_pass[k]
-    var binv = mm_spd_inverse(bmat, p, who)
-    var scale = phi if family == MM_FAMILY_GAUSSIAN else 1.0
+        gee_alpha_w(mm_wptr(sums), n, ddof, cov, d.max_size, stp)
+    var last_pass = gee_full_pass(d, family, cov, dv(stp[GEE_ST_ALPHA]), beta, True)
     fit.cov_naive = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
     fit.cov_robust = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
-    var mat = p * p + p
-    # B^-1 M B^-1: (B^-1 M) first, then times B^-1, each sum ascending
-    var left = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
-    for i in range(p):  # small-loop
-        for j in range(p):  # small-loop
-            var s = 0.0
-            for k in range(p):  # small-loop
-                s += mul(binv[i * p + k], last_pass[mat + k * p + j])
-            left[i * p + j] = s
-    for i in range(p):  # small-loop
-        for j in range(p):  # small-loop
-            var s = 0.0
-            for k in range(p):  # small-loop
-                s += mul(left[i * p + k], binv[k * p + j])
-            fit.cov_robust[i * p + j] = mul(scaling, s)
-            fit.cov_naive[i * p + j] = mul(scaling, mul(scale, binv[i * p + j]))
-    # the robust covariance is symmetric in exact arithmetic; its two triangles are made one word (the lower one)
-    for i in range(p):  # small-loop
-        for j in range(i + 1, p):  # small-loop
-            var lower = fit.cov_robust[j * p + i]
-            fit.cov_robust[i * p + j] = lower
+    var scale = List[Float64](length=1, fill=0.0)
+    gee_final_w(mm_wptr(last_pass), mm_wptr(sums), p, n, ddof, family, dw(scaling), wkp, mm_wptr(fit.cov_robust),
+                mm_wptr(fit.cov_naive), mm_wptr(scale), stp)
+    if stp[GEE_ST_SINGULAR] != D64_ZERO:
+        raise Error(_gee_singular())
     fit.params = beta.copy()
-    fit.mu = mm_means(x, off, n, p, beta, family)
-    fit.resid = mm_resid(y, fit.mu, n)
-    fit.scale = mm_canon_nan(scale)
-    fit.alpha = alpha
-    _ = len(left)
+    fit.mu = List[Float64](length=n if n > 0 else 1, fill=0.0)
+    fit.resid = List[Float64](length=n if n > 0 else 1, fill=0.0)
+    var mp = mm_wptr(fit.mu)
+    var rp = mm_wptr(fit.resid)
+    var bp = mm_wptr(beta)
+    var xw = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(x)).unsafe_origin_cast[MutAnyOrigin]()
+    var ow = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(off)).unsafe_origin_cast[MutAnyOrigin]()
+    var yw = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(y)).unsafe_origin_cast[MutAnyOrigin]()
+    var units = mm_tasks(n, n * p)
+    var chunk = host_predict_chunk(n, units)
+
+    def rows(unit: Int) {imm chunk, imm n, imm p, imm family, imm xw, imm ow, imm yw, imm bp, imm mp, imm rp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows (input order)
+            gee_row_w(i, family, xw, ow, yw, p, bp, mp, rp)
+
+    host_parallelize(rows, units)
+    fit.scale = scale[0]
+    fit.alpha = dv(stp[GEE_ST_ALPHA])
+    _ = len(beta)
+    _ = len(sums)
+    _ = len(last_pass)
+    _ = len(work)
+    _ = len(state)
     return fit^
