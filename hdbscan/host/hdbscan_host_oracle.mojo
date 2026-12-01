@@ -77,6 +77,18 @@ from hdbscan.impl.prediction_data import (
     refuse_soft_clustering_inputs,
 )
 from hdbscan.impl.detail.condense import _add_edge, _collapse_host, bfs_from_node_host
+from hdbscan.impl.detail.soft_clustering import (
+    SoftF32,
+    SoftI32,
+    dist_membership_body,
+    exemplar_min_dist_body,
+    soft_combine_body,
+    soft_merge_height_body,
+    soft_outlier_body,
+    soft_prob_body,
+    soft_row_norm_body,
+    soft_row_prep_body,
+)
 from hdbscan.host.labelling_host import do_labelling_on_host
 from hdbscan.impl.detail.sparse_mr import (
     boruvka_rounds_on_tree,
@@ -298,24 +310,8 @@ def hdbh_approximate_predict_ptr(
     return HdbscanHostPredict(out_labels^, out_probs^, out_inds^, out_lams^)
 
 
-comptime HDBH_SOFT_FLOAT32_MAX = Float32(3.4028234663852886e38)
-comptime HDBH_SOFT_EPS = Float32(1e-8)
 comptime HDBH_SOFT_PREDICT = 0
 comptime HDBH_SOFT_ALL_POINTS = 1
-
-
-def hdbh_soft_normalize(mut v: List[Float32], base: Int, n: Int):
-    """`soft_clustering.mojo::soft_normalize_row_kern`: the ascending L1 fold,
-    saturated at FLT_MAX, a zero sum left at zero (DEVIATION 1616)."""
-    var s = Float32(0.0)
-    for c in range(n):
-        s = ftz(s + v[base + c])
-    if s > HDBH_SOFT_FLOAT32_MAX:
-        s = HDBH_SOFT_FLOAT32_MAX
-    if s == Float32(0.0):
-        return
-    for c in range(n):
-        v[base + c] = identical_div(v[base + c], s)
 
 
 def hdbh_soft_pass(
@@ -331,157 +327,98 @@ def hdbh_soft_pass(
     prediction_lambdas: List[Float32],
     row0: Int,
 ) raises -> List[Float32]:
-    """`hdbscan/impl/detail/soft_clustering.mojo::_soft_pass` on the host,
-    each kernel restated beside its device line. `rows` (n_rows x n), `x`
-    (the training rows), `parents` and `lambdas` are read in place through
-    the caller's buffers (lane perf-small-fixes: no per-call row copy)."""
+    """`hdbscan/impl/detail/soft_clustering.mojo::_soft_pass` on the host:
+    the SAME per-row bodies the device kernels are (`soft_row_norm_body`,
+    `exemplar_min_dist_body`, `dist_membership_body`, `soft_row_prep_body`,
+    `soft_merge_height_body`, `soft_outlier_body`, `soft_prob_body`,
+    `soft_combine_body`), run over the rows in chunks across the host cores
+    (rows are independent: one row's answer reads no other row). Lane
+    cov-audit-all (2026-12-01): this function restated every kernel's math
+    beside its device line; it now calls the bodies (AGENTS.md "One body per
+    operation"), with the same order of every operation, so bits do not
+    change. `rows` (n_rows x n), `x` (the training rows), `parents` and
+    `lambdas` are read in place through the caller's buffers."""
     var ns = pd.n_selected_clusters
     var nx = pd.n_exemplars
     var nl = Int(pd.n_leaves)
     var cells = n_rows * ns
-    # copy_rows, then soft_row_norm_kernel over the rows and the exemplars
+    # copy_rows: the exemplar rows, then their norms (the device's
+    # soft_row_norm_kernel over the exemplars)
     var ex = List[Float32](capacity=nx * n)
-    for j in range(nx):
+    for j in range(nx):  # driver-loop: over the exemplars (a gather of whole rows)
         for f in range(n):
             ex.append(x[Int(pd.exemplar_idx[j]) * n + f])
-    var rnorm = List[Float32](capacity=n_rows)
-    for r in range(n_rows):
-        var acc = Float32(0.0)
-        for f in range(n):
-            var v = ftz(rows[r * n + f])
-            acc = ftz(identical_mul_add(v, v, acc))
-        rnorm.append(acc)
-    var enorm = List[Float32](capacity=nx)
-    for j in range(nx):
-        var acc = Float32(0.0)
-        for f in range(n):
-            var v = ftz(ex[j * n + f])
-            acc = ftz(identical_mul_add(v, v, acc))
-        enorm.append(acc)
+    var exp_ = rebind[SoftF32](ex.unsafe_ptr())
+    var enorm = List[Float32](length=nx, fill=Float32(0.0))
+    var enp = rebind[SoftF32](enorm.unsafe_ptr())
+    for j in range(nx):  # driver-loop: over the exemplars, the body the device kernel runs per exemplar
+        enp.unsafe_store(j, soft_row_norm_body(exp_, j, n))
+    var rnorm = List[Float32](length=n_rows, fill=Float32(0.0))
+    var min_dist = List[Float32](length=cells, fill=Float32(0.0))
     var dist_mv = List[Float32](length=cells, fill=Float32(0.0))
+    var row_lambda = List[Float32](length=n_rows, fill=Float32(0.0))
+    var row_death = List[Float32](length=n_rows, fill=Float32(0.0))
     var heights = List[Float32](length=cells, fill=Float32(0.0))
     var outlier = List[Float32](length=cells, fill=Float32(0.0))
+    var prob = List[Float32](length=n_rows, fill=Float32(0.0))
     var out = List[Float32](length=cells, fill=Float32(0.0))
-    for r in range(n_rows):
-        var base = r * ns
-        # exemplar_min_dist_kernel
-        var rn = ftz(rnorm[r])
-        for c in range(ns):
-            var best = HDBH_SOFT_FLOAT32_MAX
-            for j in range(
-                Int(pd.exemplar_label_offsets[c]),
-                Int(pd.exemplar_label_offsets[c + 1]),
-            ):
-                var acc = Float32(0.0)
-                for f in range(n):
-                    acc = ftz(
-                        identical_mul_add(ftz(rows[r * n + f]), ftz(ex[j * n + f]), acc)
-                    )
-                var dist = ftz(
-                    identical_mul_add(Float32(-2.0), acc, ftz(rn + ftz(enorm[j])))
-                )
-                if dist <= Float32(0.0):
-                    dist = Float32(0.0)
-                dist = ftz(identical_sqrt(dist))
-                if dist < best:
-                    best = dist
-            # dist_membership_kernel
-            if best > Float32(0.0):
-                dist_mv[base + c] = identical_div(Float32(1.0), best)
-            else:
-                dist_mv[base + c] = identical_div(
-                    HDBH_SOFT_FLOAT32_MAX, Float32(ns)
-                )
-        hdbh_soft_normalize(dist_mv, base, ns)
-        # soft_row_prep_kernel
-        var point = row0 + r
-        if mode == HDBH_SOFT_PREDICT:
-            point = Int(min_mr_inds[r])
-        var edge = Int(pd.index_into_children[point])
-        var lam = lambdas[edge]
-        if mode == HDBH_SOFT_PREDICT:
-            if prediction_lambdas[r] < lam:
-                lam = prediction_lambdas[r]
-        var death = pd.deaths[Int(parents[edge]) - nl]
-        # soft_merge_height_kernel
-        var leaf_parent = parents[edge]
-        for c in range(ns):
-            var right = pd.selected_clusters[c]
-            var left = leaf_parent
-            var took_r = False
-            var took_l = False
-            var last = Int32(0)
-            while left != right:
-                if left > right:
-                    took_l = True
-                    last = left
-                    left = parents[Int(pd.index_into_children[Int(left)])]
-                else:
-                    took_r = True
-                    last = right
-                    right = parents[Int(pd.index_into_children[Int(right)])]
-            if took_l and took_r:
-                heights[base + c] = lambdas[Int(pd.index_into_children[Int(last)])]
-            else:
-                heights[base + c] = lam
-        # soft_outlier_kernel
-        for c in range(ns):
-            var h = heights[base + c]
-            var o: Float32
-            if mode == HDBH_SOFT_PREDICT:
-                var den = ftz(death - h)
-                if den <= Float32(0.0):
-                    den = HDBH_SOFT_EPS
-                o = identical_div(death, den)
-                if o > HDBH_SOFT_FLOAT32_MAX:
-                    o = HDBH_SOFT_FLOAT32_MAX
-            else:
-                var t = identical_div(ftz(death + HDBH_SOFT_EPS), h)
-                if t > HDBH_SOFT_FLOAT32_MAX:
-                    t = HDBH_SOFT_FLOAT32_MAX
-                o = identical_exp(-t)
-            outlier[base + c] = o
-        var mx = outlier[base]
-        for c in range(1, ns):
-            if outlier[base + c] > mx:
-                mx = outlier[base + c]
-        for c in range(ns):
-            outlier[base + c] = identical_exp(ftz(outlier[base + c] - mx))
-        hdbh_soft_normalize(outlier, base, ns)
-        # soft_prob_kernel
-        var best_c = 0
-        var bh = heights[base]
-        for c in range(1, ns):
-            if heights[base + c] > bh:
-                bh = heights[base + c]
-                best_c = c
-        var dsel = pd.deaths[Int(pd.selected_clusters[best_c]) - nl]
-        var ml = lam
-        if ml < dsel:
-            ml = dsel
-        if mode == HDBH_SOFT_PREDICT:
-            ml = ftz(ml + HDBH_SOFT_EPS)
-        var prob = Float32(0.0)
-        if ml > Float32(0.0):
-            prob = identical_div(bh, ml)
-        # soft_combine_kernel
-        for c in range(ns):
-            var mo = outlier[base + c]
-            var dm = dist_mv[base + c]
-            if mode == HDBH_SOFT_PREDICT:
-                out[base + c] = ftz(
-                    identical_mul(ftz(identical_mul(mo, mo)), ftz(identical_sqrt(dm)))
-                )
-            else:
-                out[base + c] = ftz(identical_mul(dm, mo))
-        hdbh_soft_normalize(out, base, ns)
-        for c in range(ns):
-            var v = ftz(identical_mul(out[base + c], prob))
+    var rp = rebind[SoftF32](rows)
+    var rnp = rebind[SoftF32](rnorm.unsafe_ptr())
+    var offp = rebind[SoftI32](pd.exemplar_label_offsets.unsafe_ptr())
+    var mdp = rebind[SoftF32](min_dist.unsafe_ptr())
+    var dmp = rebind[SoftF32](dist_mv.unsafe_ptr())
+    var mrip = rebind[SoftI32](min_mr_inds.unsafe_ptr())
+    var plp = rebind[SoftF32](prediction_lambdas.unsafe_ptr())
+    var parp = rebind[SoftI32](parents)
+    var iicp = rebind[SoftI32](pd.index_into_children.unsafe_ptr())
+    var lamp = rebind[SoftF32](lambdas)
+    var deap = rebind[SoftF32](pd.deaths.unsafe_ptr())
+    var selp = rebind[SoftI32](pd.selected_clusters.unsafe_ptr())
+    var rlp = rebind[SoftF32](row_lambda.unsafe_ptr())
+    var rdp = rebind[SoftF32](row_death.unsafe_ptr())
+    var hp = rebind[SoftF32](heights.unsafe_ptr())
+    var op = rebind[SoftF32](outlier.unsafe_ptr())
+    var pp = rebind[SoftF32](prob.unsafe_ptr())
+    var outp = rebind[SoftF32](out.unsafe_ptr())
+    var md = Int32(mode)
+    var tasks = host_predict_task_count(n_rows)
+    var chunk = host_predict_chunk(n_rows, tasks)
+
+    def _rows(c: Int) {imm rp, imm rnp, imm exp_, imm enp, imm offp, imm mdp, imm dmp, imm mrip, imm plp, imm parp, imm iicp, imm lamp, imm deap, imm selp, imm rlp, imm rdp, imm hp, imm op, imm pp, imm outp, imm md, imm chunk, imm n_rows, imm n, imm ns, imm nl, imm row0}:
+        var lo = c * chunk
+        var hi = min(lo + chunk, n_rows)
+        for r in range(lo, hi):
+            rnp.unsafe_store(r, soft_row_norm_body(rp, r, n))
+            exemplar_min_dist_body(rp, rnp, exp_, enp, offp, r, n, ns, mdp)
+            dist_membership_body(mdp, r, ns, dmp)
+            soft_row_prep_body(md, mrip, plp, parp, iicp, lamp, deap, nl, row0, r, rlp, rdp)
+            soft_merge_height_body(md, mrip, parp, iicp, lamp, selp, rlp, row0, r, ns, hp)
+            soft_outlier_body(md, hp, rdp, r, ns, op)
+            soft_prob_body(md, hp, rlp, deap, selp, nl, r, ns, pp)
+            soft_combine_body(md, op, dmp, pp, r, ns, outp)
             comptime if HDBH_PREDICT_SABOTAGE:
                 # THE SABOTAGE ARM: the lowest bit of every membership cell.
                 # Wrong on purpose.
-                v = bitcast[DType.float32](bitcast[DType.uint32](v) ^ UInt32(1))
-            out[base + c] = v
+                for k in range(r * ns, (r + 1) * ns):
+                    var v = outp.unsafe_load(k)
+                    outp.unsafe_store(k, bitcast[DType.float32](bitcast[DType.uint32](v) ^ UInt32(1)))
+
+    if n_rows > 0:
+        if tasks == 1:
+            _rows(0)
+        else:
+            host_parallelize(_rows, tasks)
+    # every List the bodies read or wrote through a pointer lives to here
+    _ = ex
+    _ = enorm
+    _ = rnorm
+    _ = min_dist
+    _ = dist_mv
+    _ = row_lambda
+    _ = row_death
+    _ = heights
+    _ = outlier
+    _ = prob
     return out^
 
 
