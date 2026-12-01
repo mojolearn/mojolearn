@@ -1,0 +1,14 @@
+diff --git a/bayes/diag_device.mojo b/bayes/diag_device.mojo
+index 789fa2d313..3fa4652204 100644
+--- a/bayes/diag_device.mojo
++++ b/bayes/diag_device.mojo
+@@ -31,7 +31,8 @@ def k_diag(src: U64P, ws: U64P, dst: U64P, which: Int32, method: Int32, relative
+         return
+     var mm = Int(m)
+     var nn = Int(n)
+-    diag_series(src, mm, nn, Int(k), Int(j0) + t, ws + t * diag_stride(mm, nn), Int(which), Int(method),
++    # SABOTAGE (coverage-bayes-diag-gpu): the device runs the neighbouring method (rank <-> split, bulk <-> tail, ...)
++    diag_series(src, mm, nn, Int(k), Int(j0) + t, ws + t * diag_stride(mm, nn), Int(which), (Int(method) + 1) % 2,
+                 relative != Int32(0), dst)
+ 
+ 
