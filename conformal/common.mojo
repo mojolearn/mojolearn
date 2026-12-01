@@ -53,8 +53,7 @@ comptime CONFORMAL_KIND_TEST: UInt64 = 0x434F4E4600000003
 #: The fixed chunk of `fixed_sum` (rows per chunk): a constant, never the core count.
 comptime CONFORMAL_SUM_CHUNK = 2048
 
-#: The largest calibration or training size the rank arithmetic accepts (the exact comparison needs n + 1 < 2^53;
-#: the doors refuse at 2^31, far below).
+#: The doors refuse 2^31 rows or more (a rank is an Int and n + 1 is exact in a float64 far beyond that).
 comptime CONFORMAL_MAX_ROWS = 1 << 31
 
 
@@ -101,8 +100,8 @@ def ceil_word(p: Float64) -> Int:
 
 
 def rank_at_least(n1: Int, c: Float64) -> Int:
-    """k = ceil(fl(n1 * c)): ONE correctly rounded float64 product (the pinned multiply, never fused, never formed
-    from 1 - alpha), then its ceiling (hazard row 1). For n1 = m + 1 this is the conformal rank ceil((m + 1) c)."""
+    """k = ceil(fl(n1 * c)): ONE correctly rounded float64 product of the caller's level word (the pinned multiply,
+    never fused), then its ceiling (hazard row 1). For n1 = m + 1 this is the conformal rank ceil((m + 1) c)."""
     return ceil_word(mul(Float64(n1), c))
 
 

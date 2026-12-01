@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The door of the conformal estimator wrappers (lane nf-conformal, 2026-12-01): SplitConformalRegressor and
-SplitConformalClassifier (MAPIE's names and methods), reached from the family's entry for their operation words.
+"""The door of the conformal estimator wrappers (lane nf-conformal, 2026-12-01): SplitConformalRegressor,
+SplitConformalClassifier, CrossConformalRegressor and ConformalizedQuantileRegressor (MAPIE's names and methods),
+reached from the family's entry for their operation words.
 
 THE WRAPPED ESTIMATOR IS CALLED NATIVELY. A mojolearn estimator is cloned, fitted and asked for predictions through
 the model-selection owner's compiled entry and its connected plan table (`family_msel_estimator_clone`,
