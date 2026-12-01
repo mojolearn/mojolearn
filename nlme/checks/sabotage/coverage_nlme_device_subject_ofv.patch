@@ -1,8 +1,8 @@
 diff --git a/nlme/device_backend.mojo b/nlme/device_backend.mojo
-index 837c4f3..b3705a4 100644
+index c80a0b32a2..84aadf532d 100644
 --- a/nlme/device_backend.mojo
 +++ b/nlme/device_backend.mojo
-@@ -85,6 +85,8 @@ def nlme_objective_kernel[K: Int](
+@@ -114,6 +114,8 @@ def nlme_objective_kernel[K: Int](
      nlme_subject_objective(s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
                             eta_in + t * MQ, eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0),
                             nlme_thread_arena[K](arena, Int(cap), t, lw_p))
@@ -11,11 +11,12 @@ index 837c4f3..b3705a4 100644
      # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
      _ = lw^
  
-@@ -104,6 +106,8 @@ def nlme_objective_laplace_kernel[K: Int](
-     nlme_subject_objective[True](s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
-                                  eta_in + t * MQ, eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0),
-                                  nlme_thread_arena[K](arena, Int(cap), t, lw_p))
-+    # SABOTAGE (coverage-nlme-device_subject_ofv): the Laplace kernel's subject OFVs, the same way
+@@ -140,6 +142,9 @@ def nlme_objective_laplace_kernel[K: Int](
+         nlme_subject_objective[True](s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch,
+                                      eta_in + t * MQ, eta_out + t * MQ, y_out + t * OUT_STRIDE,
+                                      want_grad != Int32(0), nlme_thread_arena[K](arena, Int(cap), t, lw_p))
++    # SABOTAGE (coverage-nlme-device_subject_ofv): the Laplace kernel's subject OFVs, the same way (the whole
++    # objective, or its value part where it is launched in parts)
 +    y_out[t * OUT_STRIDE] = y_out[t * OUT_STRIDE] * Float32(1.0000001)
      # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
      _ = lw^
