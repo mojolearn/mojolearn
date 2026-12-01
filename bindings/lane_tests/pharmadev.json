@@ -1,0 +1,13 @@
+{
+ "_doc": [
+  "DECLARED: the families each lane TESTS (docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md). The drug-development",
+  "family's function lanes (lane nf-pharmadev, 2026-12-01; tools/identity_lanes/pharmadev.py) test only the pharmadev",
+  "family: mojolearn.pharmadev loads _mojolearn_pharmadev_host (the entry) and _mojolearn_pharmadev, and the PBPK",
+  "lane's model is integrated by the pkpd family's engine compiled INTO the pharmadev bindings (no pkpd binding is",
+  "loaded)."
+ ],
+ "fn-pharmadev-bioequivalence": "pharmadev",
+ "fn-pharmadev-drm": "pharmadev",
+ "fn-pharmadev-nca": "pharmadev",
+ "fn-pharmadev-pbpk": "pharmadev"
+}

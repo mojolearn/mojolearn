@@ -1,0 +1,13 @@
+diff --git a/pharmadev/be_bodies.mojo b/pharmadev/be_bodies.mojo
+index d8577f6..4cd565a 100644
+--- a/pharmadev/be_bodies.mojo
++++ b/pharmadev/be_bodies.mojo
+@@ -178,7 +178,7 @@ def pd_be_metric(design: Int, test: F64Ptr, n_t: Int, reference: F64Ptr, n_r: In
+             s2 = (m1.ss + m2.ss) / df
+             var_est = 0.25 * s2 * (1.0 / Float64(n1) + 1.0 / Float64(n2))
+         mse = 0.5 * s2
+-    var se = sqrt(var_est)
++    var se = sqrt(var_est) * 1.000001  # SABOTAGE pharmadev-be-se-cpu (lane nf-pharmadev): the standard error 1e-6 high
+     var tq = student_ppf(1.0 - alpha, df)
+     var lo = est - tq * se
+     var hi = est + tq * se

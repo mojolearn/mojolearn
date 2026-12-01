@@ -1,0 +1,14 @@
+diff --git a/pharmadev/pbpk_bodies.mojo b/pharmadev/pbpk_bodies.mojo
+index 540468a..dbc0313 100644
+--- a/pharmadev/pbpk_bodies.mojo
++++ b/pharmadev/pbpk_bodies.mojo
+@@ -136,6 +136,9 @@ def pb_rate_matrix(phys: FPtr, pb: Int, mm: Bool, k: FPtr, kb: Int):
+     _add(k, kb, PB_LIVER, PB_LIVER, -pk_q(pk_m(phys[pb + PB_CLINT], fu), pk_m(kp_liv, v_liv)))
+     # the lung between the venous and the arterial blood
+     var r_lung = pk_q(pk_m(qco, bp), pk_m(phys[pb + PB_KP0 + 0], _vol(phys, pb, PB_LUNG)))
++    from std.sys import is_defined
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE pharmadev-pbpk-lung-cpu (lane nf-pharmadev): the lung outflow rate 0.1 % high
++        r_lung = pk_m(r_lung, Float32(1.001))
+     _add(k, kb, PB_LUNG, PB_LUNG, -r_lung)
+     _add(k, kb, PB_ART, PB_LUNG, r_lung)
+     _add(k, kb, PB_LUNG, PB_VEN, pk_q(qco, v_ven))

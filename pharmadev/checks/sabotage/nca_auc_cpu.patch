@@ -1,0 +1,14 @@
+diff --git a/pharmadev/nca_bodies.mojo b/pharmadev/nca_bodies.mojo
+index dfb6d58..9edca1f 100644
+--- a/pharmadev/nca_bodies.mojo
++++ b/pharmadev/nca_bodies.mojo
+@@ -231,6 +231,9 @@ def pd_nca_subject(auc_method: Int, route: Int, min_points: Int, allow_tmax: Boo
+                 if use_log:
+                     var lr = pk_log(pk_q(c1, c2))
+                     auc = pk_q(pk_m(dt, pk_s(c1, c2)), lr)
++                    from std.sys import is_defined
++                    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE pharmadev-nca-auc-cpu (lane nf-pharmadev): every log interval 0.1 % high
++                        auc = pk_m(auc, Float32(1.001))
+                     var first = pk_q(pk_m(dt, pk_s(pk_m(t1, c1), pk_m(t2, c2))), lr)
+                     aumc = pk_a(first, pk_q(pk_m(pk_m(dt, dt), pk_s(c1, c2)), pk_m(lr, lr)))
+                 else:
