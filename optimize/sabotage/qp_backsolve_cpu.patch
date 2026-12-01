@@ -1,0 +1,23 @@
+diff --git a/optimize/linalg_body.mojo b/optimize/linalg_body.mojo
+index 3f48eb26e7..9d8cc18173 100644
+--- a/optimize/linalg_body.mojo
++++ b/optimize/linalg_body.mojo
+@@ -17,6 +17,7 @@ THE MAX-NORM RULE (a hazard row). `opt_norm_inf` is exact in any order (a max),
+ every stopping test compares a norm with `<` (a NaN is never below), so a NaN iterate is never reported converged.
+ """
+ from std.memory import bitcast
++from std.sys.compile import is_defined
+ from checks.numerics import ftz, identical_sqrt, _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, _nd_inf
+ from pmx.words import pmx_cholesky, pmx_forward_solve
+ 
+@@ -133,6 +134,10 @@ def opt_backward_solve(l: PF, n: Int, v: PF):
+         for k in range(i + 1, n):  # small-loop(over the solved components)
+             acc = _nd_sub(acc, _nd_mul(l[k * n + i], v[k]))
+         v[i] = _nd_div(acc, l[i * n + i])
++        # SABOTAGE optimize-qp-backsolve-cpu (lane nf-lpqp): row 0 skips its division, CPU bindings only
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
++            if i == 0:
++                v[i] = acc
+         i -= 1
+ 
+ 
