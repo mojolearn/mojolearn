@@ -781,7 +781,10 @@ class Runner:
         """(plan, key, state path, state): the launch's plan, its input key and a resumable earlier launch."""
         a = self.a
         prior = prior_files(a.autograd_prior, a.vendor)
-        tag = f"rel-{a.version}-gate-{a.vendor}-{dt.datetime.fromtimestamp(self.clock(), dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
+        # A measurement build's version carries a local part ("0.9.1.dev0+f2929bd12ddd"); "+" is not a tag character
+        # (the advance record of 2026-12-01 rented an L40S and stopped here). The tag names the job, not the version.
+        vtag = re.sub(r"[^A-Za-z0-9_.-]", "-", a.version)
+        tag = f"rel-{vtag}-gate-{a.vendor}-{dt.datetime.fromtimestamp(self.clock(), dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
         state_path = Path(a.state) if a.state else None
         st = {}
         if state_path and state_path.is_file():
