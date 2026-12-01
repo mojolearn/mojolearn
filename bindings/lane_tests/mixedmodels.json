@@ -1,0 +1,10 @@
+{
+ "_doc": [
+  "DECLARED (lane nf-mixed, 2026-12-01): the lanes of tools/identity_lanes/mixedmodels.py test the mixed-models",
+  "family only (mojolearn.mixedmodels: GEE, MixedLM, MixedGLM; binding _mojolearn_x_mixedmodels_host; glue",
+  "mixedmodels.py and _mixedmodels_door.py). Every lane is one-sided (host cores, float64)."
+ ],
+ "fn-mixed-gee": "mixedmodels",
+ "fn-mixed-glmm": "mixedmodels",
+ "fn-mixed-lmm": "mixedmodels"
+}
