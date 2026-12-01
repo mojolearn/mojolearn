@@ -535,12 +535,20 @@ struct PkModal[K: Int, T: Int, S: Bool](PkModalState):
         comptime for a in range(5):
             comptime for i in range(Self.NM):
                 self._st(a, i, z)
-        self.ncen = pk_modes_into[Self.S, Self.K, Self.T](model, False, pv, self._p(Self.ACEN, 0),
+        # ONE site for the catalogue (lane nlme-fable-1, 2026-11-30): the central modes, then for an oral model the
+        # depot's, by the same call in a loop of one or two turns (the two calls it replaces, in their order: same
+        # words). A Metal kernel holds a copy of the whole catalogue per call site (no call survives into a Metal
+        # library), and so does every inlined order on the other columns; the catalogue is most of a dosing pass's
+        # code (the width-MK3 Laplace trace kernel was 25.9 MB of library with the two sites).
+        var turns = 2 if self.oral else 1
+        for which in range(turns):  # driver-loop: over the central and the depot responses
+            var dep = which == 1
+            var n = pk_modes_into[Self.S, Self.K, Self.T](model, dep, pv,
+                                                          self._p(Self.ADEP if dep else Self.ACEN, 0),
                                                           self._p(Self.LAM, 0), ar)
-        self.nall = self.ncen
-        if self.oral:
-            self.nall = pk_modes_into[Self.S, Self.K, Self.T](model, True, pv, self._p(Self.ADEP, 0),
-                                                              self._p(Self.LAM, 0), ar)
+            if not dep:
+                self.ncen = n
+            self.nall = n
         comptime for i in range(1, Self.NM):
             if self.ncen <= i:
                 self._st(Self.ACEN, i, z)
