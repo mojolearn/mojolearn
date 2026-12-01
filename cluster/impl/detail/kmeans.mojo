@@ -1551,6 +1551,13 @@ struct LloydStep(LoopStep, Movable):
     var sum_scale: Float32
     var weight_scale: Float32
     var conv_thresh: Float32
+    # The lazy convergence read (`KMEANS_LAZY_SHIFT`, `params.lazy_shift`): when
+    # set, the shift is reduced and tested only at iterations that are a
+    # multiple of KMEANS_LAZY_SHIFT_EVERY and at `max_iter`, the rule the
+    # per-iteration loop below (`lazy_skip`) and the host restatement
+    # (`cluster/host/kmeans_oracle.mojo`) apply.
+    var lazy: Bool
+    var max_iter: Int
 
     def __init__(
         out self,
@@ -1575,6 +1582,8 @@ struct LloydStep(LoopStep, Movable):
         sum_scale: Float32,
         weight_scale: Float32,
         conv_thresh: Float32,
+        lazy: Bool,
+        max_iter: Int,
     ):
         self.x = x.copy()
         self.x_norm = x_norm.copy()
@@ -1597,6 +1606,8 @@ struct LloydStep(LoopStep, Movable):
         self.sum_scale = sum_scale
         self.weight_scale = weight_scale
         self.conv_thresh = conv_thresh
+        self.lazy = lazy
+        self.max_iter = max_iter
 
     def enqueue_step(
         mut self, ctx: DeviceContext, mut registers: LoopRegisters, it: Int, mut timers: LoopTimers,
@@ -1659,10 +1670,23 @@ struct LloydStep(LoopStep, Movable):
             block_dim=(256, 1, 1),
         )
         loop_lap(ctx, timers, "finalize")
-        _sum_device(
-            ctx, self.cur_centroids, self.new_centroids, self.partials,
-            self.d_shift, cd, SUM_MODE_SQDIFF,
+        # r17-ivf-coarse (2026-12-01): the lazy read on this device form too.
+        # Before, this loop tested the shift EVERY iteration while the
+        # per-iteration loop and the host restatement skipped the test off
+        # the KMEANS_LAZY_SHIFT_EVERY multiples, so a lazy fit that converged
+        # early stopped at iteration i on NVIDIA and AMD and at the next
+        # multiple of KMEANS_LAZY_SHIFT_EVERY on the host and Apple columns
+        # (IVFPQIndex / IVFIndex on `wide`: centres of 1e-4 .. 6e-3 put every
+        # shift below tol = 1e-4, so NVIDIA = AMD stopped after iteration 1,
+        # CPU = Apple after 4; coarse centres ~10% apart).
+        var tested = (
+            (not self.lazy) or it % KMEANS_LAZY_SHIFT_EVERY == 0 or it == self.max_iter
         )
+        if tested:
+            _sum_device(
+                ctx, self.cur_centroids, self.new_centroids, self.partials,
+                self.d_shift, cd, SUM_MODE_SQDIFF,
+            )
         loop_lap(ctx, timers, "shift")
         # The copy back reads the flag BEFORE this iteration's test sets it,
         # so the converging iteration still copies, as the host loop does.
@@ -1675,7 +1699,14 @@ struct LloydStep(LoopStep, Movable):
             block_dim=(256, 1, 1),
         )
         loop_lap(ctx, timers, "copy_back")
-        loop_criterion_below(ctx, registers, self.d_shift, self.conv_thresh, it)
+        # A skipped iteration still enqueues the criterion (it stores the
+        # iteration register) with a threshold of -infinity, which no value
+        # (the stale or never-written shift word included, NaN included) is
+        # below, so it never stops there.
+        var thresh = self.conv_thresh
+        if not tested:
+            thresh = bitcast[DType.float32](UInt32(0xFF800000))
+        loop_criterion_below(ctx, registers, self.d_shift, thresh, it)
         loop_lap(ctx, timers, "criterion")
 
 
@@ -1925,6 +1956,10 @@ def kmeans_fit_main_traced(
                     new_centroids, partials, d_shift, n_samples, n_features,
                     n_clusters, params.metric, sum_scale, weight_scale,
                     conv_thresh,
+                    # the per-iteration loop's `lazy_skip` gate, less the
+                    # inertia check and the trace, which `dev_conv` excludes
+                    KMEANS_LAZY_SHIFT and params.lazy_shift,
+                    params.max_iter,
                 )
                 var timers = LoopTimers(restart_tag + "kmeans.lloyd")
                 var outcome = bounded_device_loop(
