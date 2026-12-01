@@ -77,6 +77,9 @@ from autograd.nn_optim import (
     NN_OPT_ADAFACTOR, NN_OPT_ADAGRAD, NN_SCHED_MULTI_STEP, NN_SCHED_PLATEAU, NnLamb, NnPlateau, nn_epoch_lr, nn_multi_step_count,
     nn_opt_step, nn_optim_admit, nn_positive_lr, nn_sched_per_step, nn_step_lrs, nn_opt_keeps_third,
 )
+# lane p090n-optim (2026-12-01): nadam .. adadelta, the five schedules after reduce_on_plateau, and compile's training
+# words (accumulation_steps, max_grad_norm, clip_grad_value)
+from autograd.nn_optim import NN_SCHED_LAST, NnTrainLane, nn_opt2_kind, nn_opt2_step, nn_train_admit
 # lane stream-fits (2026-11-25): Sequential.fit(source=), the streamed instance of the fit loop
 from std.math import nan
 from autograd.batch_source import (
@@ -770,6 +773,11 @@ struct FitConfig(Copyable, Movable):
     # nn-blocks-pgseq: the parameter groups (autograd/nn_pgseq.mojo; empty: none, the single-launch step)
     var af_tensors: List[Tuple[Int, Int, Int, Int]]  # parameter offset, rows, columns (0 for vector), group
     var groups: PgSeqTable
+    # lane p090n-optim: compile's training words (autograd/nn_optim.mojo NN_TRAIN_MARK): the global gradient-norm
+    # clip (0: none; lamb's own clip stays its f7), the value clamp (0: none) and the batches a step accumulates
+    var clip_norm: Float32
+    var clip_value: Float32
+    var accum: Int
 
     def __init__(
         out self, loss: Int, target: Int, opt: OptConfig, lr: Float32, sched: Int, sched_step: Int,
@@ -798,6 +806,9 @@ struct FitConfig(Copyable, Movable):
         self.tensor_offs = tensor_offs^
         self.af_tensors = List[Tuple[Int, Int, Int, Int]]()
         self.groups = PgSeqTable()
+        self.clip_norm = Float32(0)
+        self.clip_value = Float32(0)
+        self.accum = 1
 
 
 struct FitValidation(Copyable, Movable):
@@ -894,7 +905,8 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
         raise Error("model fit: the learning rate must be positive and finite in float32")
     if cfg.batch < 1 or cfg.epochs < 1:
         raise Error("model fit: batch size and epochs must be at least 1")
-    if cfg.sched < SCHED_CONSTANT or cfg.sched > NN_SCHED_PLATEAU:
+    # lane p090n-optim: the schedule codes run to NN_SCHED_LAST (warmup_cosine), as nn_optim_admit's above
+    if cfg.sched < SCHED_CONSTANT or cfg.sched > NN_SCHED_LAST:
         raise Error("model fit: unknown learning-rate schedule code " + String(cfg.sched))
     if (cfg.sched == SCHED_STEP or cfg.sched == SCHED_EXPONENTIAL or cfg.sched == NN_SCHED_MULTI_STEP) and not (
         cfg.sched_gamma > Float32(0)
@@ -904,6 +916,10 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
         raise Error("model fit: the step schedule's step size must be at least 1 epoch")
     if cfg.patience < 0:
         raise Error("model fit: n_iter_no_change must be >= 0 (0 trains every epoch)")
+    # lane p090n-optim: the training words, and this lane's two optimizers, which no parameter group runs
+    nn_train_admit(Float64(cfg.clip_norm), Float64(cfg.clip_value), cfg.accum)
+    if cfg.groups.on() and nn_opt2_kind(cfg.opt.kind):
+        raise Error("model fit: param_groups are not available with radam or adadelta")
     comptime if not HAS_DROPOUT:
         if spec.has_dropout():
             raise Error("model fit: Dropout is not available in this build")
@@ -2179,11 +2195,34 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         af_scales = ex.alloc(4)
         af_parts = ex.alloc(max_parts)
     var lamb = NnLamb(ex, cfg.opt, cfg.tensor_offs, np_)
+    # lane p090n-optim: compile's training words and radam / adadelta, resolved once a fit (autograd/nn_optim.mojo
+    # NnTrainLane; off, allocating nothing, for every fit compiled without them). With accumulation_steps k > 1 the
+    # optimizer steps are counted apart from the batches: `rate_first` is the first optimizer step of this call,
+    # from the position it starts at (arrays: an epoch's start; a source: its pending position, which must start a
+    # group). With k = 1 it is step + 1, the batch counter's, as before.
+    var lane_batches = (N + bs - 1) // bs
+    comptime if streamed:
+        lane_batches = stream[].n_batches
+    var lane = NnTrainLane(ex, cfg.opt.kind, cfg.clip_norm, cfg.clip_value, cfg.accum, np_, lane_batches)
+    var rate_first = step + 1
+    if lane.accum > 1:
+        rate_first = lane.first_step(start, 0)
+        comptime if streamed:
+            if max_steps > 0:
+                raise Error("ValueError: model fit: accumulation_steps > 1 trains whole groups of batches; "
+                            + "steps= would stop inside one. Fit whole passes over the source")
+            var at = stream[].pending()
+            if at[1] % lane.accum != 0:
+                raise Error("ValueError: model fit: the source stands at batch " + String(at[1])
+                            + ", inside a group of accumulation_steps=" + String(lane.accum)
+                            + " batches; resume from a pass's start")
+            rate_first = lane.first_step(at[0], at[1])
     # nn-blocks-pgseq begin: the parameter groups, resolved once a fit (nothing without groups): each group's
     # running products from the step count, LAMB's per-run tables, adagrad's starting sums per group
     pgseq_admit_fit(cfg.groups, cfg.sched)
     # Adafactor uses the step count directly and has no beta products to replay on resume.
-    var pg_state = PgSeqState(cfg.groups, 0 if adafactor else step)
+    # (lane p090n-optim: rate_first - 1 is `step` unless accumulation_steps > 1, then the optimizer steps taken)
+    var pg_state = PgSeqState(cfg.groups, 0 if adafactor else rate_first - 1)
     var pg_lamb = PgSeqLamb(ex, cfg.groups)
     var pg_rates = List[Float32](length=cfg.groups.groups(), fill=Float32(0))
     comptime if grouped:  # the loop's instance (model_fit_state)
@@ -2219,15 +2258,20 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     var per_step = nn_sched_per_step(cfg.sched)
     var step0 = step
     var step_lrs = List[Float32]()
+    # lane p090n-optim: the optimizer steps this call can run (the batches, or with accumulation_steps k > 1 the
+    # groups), from rate_first (step + 1 unless k > 1)
+    var rate_count = cfg.epochs * n_batches
+    if lane.accum > 1:
+        rate_count = cfg.epochs * lane.per_epoch
     if per_step:
-        step_lrs = nn_step_lrs(cfg.sched, cfg.lr, cfg.sched_args, step + 1, cfg.epochs * n_batches)
+        step_lrs = nn_step_lrs(cfg.sched, cfg.lr, cfg.sched_args, rate_first, rate_count)
     # nn-blocks-pgseq: a per-step schedule's rates for every group, filled once (empty without groups)
     var pg_step_lrs = List[List[Float32]]()
     comptime if grouped:
         if per_step:
             for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (once per fit)
-                pg_step_lrs.append(nn_step_lrs(cfg.sched, cfg.groups.lrs[g], cfg.sched_args, step + 1,
-                                               cfg.epochs * n_batches))
+                pg_step_lrs.append(nn_step_lrs(cfg.sched, cfg.groups.lrs[g], cfg.sched_args, rate_first,
+                                               rate_count))
     var plateau_on = cfg.sched == NN_SCHED_PLATEAU
     var dloss = ex.alloc(n_batches)
     var dcurve = ex.alloc(cfg.epochs)
@@ -2439,31 +2483,66 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
                 _copy(ex, Sv + so, P + ranges[2 * r], ranges[2 * r + 1])
                 so += ranges[2 * r + 1]
-            var step_lr = step_lrs[step - step0 - 1] if per_step else lr
-            comptime if grouped:
-                # nn-blocks-pgseq: one step a run of one group's tensors, each at its group's rate
-                if per_step:
-                    for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (a rate a group)
-                        pg_rates[g] = pg_step_lrs[g][step - step0 - 1]
-            comptime if adafactor:
-                for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
-                    var tensor = cfg.af_tensors[j]
-                    var off = tensor[0]
-                    var rate = step_lr
-                    var eps = cfg.opt.eps
-                    var decay = cfg.opt.wd
+            if lane.on:
+                # lane p090n-optim (autograd/nn_optim.mojo NnTrainLane): the batch joins its accumulation group and,
+                # when the group is complete, its mean gradient is clipped and stepped at the optimizer step t_opt
+                # (the batch counter unless accumulation_steps > 1). The same three updates as below; radam and
+                # adadelta step through nn_opt2_step. A fit with the lane off pays this one Bool test a batch.
+                if lane.before_step(ex, Gr, np_, bi, n_batches):
+                    var t_opt = step if lane.accum == 1 else lane.step_of(epoch, bi)
+                    var lr_t = step_lrs[t_opt - rate_first] if per_step else lr
                     comptime if grouped:
-                        var group = tensor[3]
-                        rate = pg_rates[group]
-                        eps = cfg.groups.cfgs[group].eps
-                        decay = cfg.groups.cfgs[group].wd
-                    adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], step,
-                                     Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
-                                     af_update, af_scales, af_parts)
-            elif grouped:
-                pgseq_step(ex, cfg.groups, pg_state, step, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
+                        if per_step:
+                            for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (a rate a group)
+                                pg_rates[g] = pg_step_lrs[g][t_opt - rate_first]
+                    comptime if adafactor:
+                        for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
+                            var tensor = cfg.af_tensors[j]
+                            var off = tensor[0]
+                            var rate = lr_t
+                            var eps = cfg.opt.eps
+                            var decay = cfg.opt.wd
+                            comptime if grouped:
+                                var group = tensor[3]
+                                rate = pg_rates[group]
+                                eps = cfg.groups.cfgs[group].eps
+                                decay = cfg.groups.cfgs[group].wd
+                            adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], t_opt,
+                                             Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
+                                             af_update, af_scales, af_parts)
+                    elif grouped:
+                        pgseq_step(ex, cfg.groups, pg_state, t_opt, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
+                    else:
+                        if lane.kind_on:
+                            nn_opt2_step(ex, cfg.opt, t_opt, lr_t, P, Gr, s1, s2, np_)
+                        else:
+                            nn_opt_step(ex, cfg.opt, st, t_opt, lr_t, P, Gr, s1, s2, s3, np_, lamb)
             else:
-                nn_opt_step(ex, cfg.opt, st, step, step_lr, P, Gr, s1, s2, s3, np_, lamb)
+                var step_lr = step_lrs[step - step0 - 1] if per_step else lr
+                comptime if grouped:
+                    # nn-blocks-pgseq: one step a run of one group's tensors, each at its group's rate
+                    if per_step:
+                        for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (a rate a group)
+                            pg_rates[g] = pg_step_lrs[g][step - step0 - 1]
+                comptime if adafactor:
+                    for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
+                        var tensor = cfg.af_tensors[j]
+                        var off = tensor[0]
+                        var rate = step_lr
+                        var eps = cfg.opt.eps
+                        var decay = cfg.opt.wd
+                        comptime if grouped:
+                            var group = tensor[3]
+                            rate = pg_rates[group]
+                            eps = cfg.groups.cfgs[group].eps
+                            decay = cfg.groups.cfgs[group].wd
+                        adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], step,
+                                         Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
+                                         af_update, af_scales, af_parts)
+                elif grouped:
+                    pgseq_step(ex, cfg.groups, pg_state, step, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
+                else:
+                    nn_opt_step(ex, cfg.opt, st, step, step_lr, P, Gr, s1, s2, s3, np_, lamb)
             so = 0
             for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
                 _copy(ex, P + ranges[2 * r], Sv + so, ranges[2 * r + 1])
@@ -2599,6 +2678,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     else:
         source_part_store(ProgramTrainingSource(), St + FS_SOURCE)
     lamb.release(ex)
+    lane.release(ex)  # lane p090n-optim
     pg_lamb.release(ex)  # nn-blocks-pgseq
     tape.release(ex)
     epoch_tape.release(ex)

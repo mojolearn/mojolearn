@@ -17,6 +17,7 @@ from autograd.batch_source import (
 from autograd.model_checkpoint import model_layout
 from autograd.weight_import import WI_LAYOUT_NATIVE, _expected, _slot_offset, _slots
 from autograd.nn_optim import NN_OPT_ADAFACTOR, NN_OPT_LAMB, NN_SCHED_ARGS
+from autograd.nn_optim import NN_TRAIN_MARK, NN_TRAIN_WORDS, nn_train_admit  # lane p090n-optim
 from autograd.nn_pgseq import PgSeqTable, pgseq_table  # nn-blocks-pgseq
 from autograd.cast_ops import gather_labels
 from autograd.profile import ag_profile_on, ag_profile_reset, ag_profile_report
@@ -84,6 +85,22 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
         table_end = FIT_FLOATS + n_layers
         for k in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words)
             sched_args[k] = fp[table_end + k]
+    # lane p090n-optim: compile's training words (autograd/nn_optim.mojo NN_TRAIN_MARK) may follow the schedule's,
+    # before the parameter groups' (a group block starts with its group count, never the mark)
+    var groups_at = FIT_FLOATS + n_layers + NN_SCHED_ARGS
+    var clip_norm = Float64(0)
+    var clip_value = Float64(0)
+    var accum = 1
+    if grouped and len(fp) >= groups_at + NN_TRAIN_WORDS and fp[groups_at] == Float64(NN_TRAIN_MARK):
+        clip_norm = fp[groups_at + 1]
+        clip_value = fp[groups_at + 2]
+        var a = fp[groups_at + 3]
+        if not (a == a and a >= 1.0 and a <= 65536.0 and Float64(Int(a)) == a):
+            raise Error("ValueError: accumulation_steps must be a whole number from 1 to 65536")
+        accum = Int(a)
+        nn_train_admit(clip_norm, clip_value, accum)
+        groups_at += NN_TRAIN_WORDS
+        grouped = len(fp) > groups_at
     for i in range(FIT_FLOATS, table_end):  # driver-loop: admitted native model scalar words
         table.append(Float32(fp[i]))
     var spec = parse_model(prog, table)
@@ -95,7 +112,7 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
     # nn-blocks-pgseq: the group table, once a fit (the runs of one group's tensors, each group's words)
     var groups = PgSeqTable()
     if grouped:
-        groups = pgseq_table(fp, FIT_FLOATS + n_layers + NN_SCHED_ARGS, ip[3], offsets, spec.n_params)
+        groups = pgseq_table(fp, groups_at, ip[3], offsets, spec.n_params)
     if ip[3] != NN_OPT_LAMB:
         offsets = List[Int]()
     var cfg = FitConfig(
@@ -103,6 +120,10 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
         ip[7], ip[8], ip[9] != 0, model_seed(ip, 10), ip[12],
         fp[6], Float32(fp[8]), ip[13] != 0, sched_args^, offsets^,
     )
+    # lane p090n-optim: the training words (0, 0, 1 when absent)
+    cfg.clip_norm = Float32(clip_norm)
+    cfg.clip_value = Float32(clip_value)
+    cfg.accum = accum
     if ip[3] == NN_OPT_ADAFACTOR:
         var run = 0
         for i in range(spec.n_layers()):  # driver-loop: parameter shapes, once per fit
