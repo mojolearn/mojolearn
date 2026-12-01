@@ -186,6 +186,9 @@ Array.imag	not yet in a release verification
 # docs-090-1 begin: refused on both sides by the last verify smoke (lane x-neighbors-fingerprint-knn)
 fingerprint_kneighbors	its verifier lane was refused on the GPU and the CPU; not yet in a release verification
 # docs-090-1 end
+# p090n-kinds2 begin: MoEBlock's block as a Sequential layer, built 2026-12-01, not yet compiled or verified
+Sequential.moe	built, not yet compiled; its verify lane sequence-composed-moe has no recorded column
+# p090n-kinds2 end
 # p090n-bytelm begin: the language model recipe and its two Sequential methods, built 2026-12-01, not yet compiled or verified
 LanguageModel	built, not yet compiled; its verify lane sequence-language-model has no recorded column
 Sequential.evaluate	built, not yet compiled; its verify lane sequence-language-model has no recorded column
