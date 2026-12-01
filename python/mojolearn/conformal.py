@@ -4,9 +4,8 @@
 
 The array functions take predictions and targets as arrays, so they work with any estimator's output. The
 estimator wrappers (`SplitConformalRegressor`, `SplitConformalClassifier`, `CrossConformalRegressor`,
-`ConformalizedQuantileRegressor`) follow MAPIE's names and methods and fit and query a mojolearn estimator natively. Every function is one native call; the computation runs on the CPU
-in float64, with every rank and tie decided by a fixed rule, so the same inputs give the same bits on every
-machine.
+`ConformalizedQuantileRegressor`) follow MAPIE's names and methods and fit and query a mojolearn estimator natively. Every function is one native call; the computation runs on the GPU or the CPU (``device=``) in float64,
+with every rank and tie decided by a fixed rule, so the same inputs give the same bits on every machine and device.
 """
 from ._conformal_door import (CALL as _CALL, CONTEXT as _CONTEXT, SPLIT_INTERVAL, SPLIT_SET, REG_COVERAGE,
                               REG_WIDTH, CLASS_COVERAGE, CLASS_WIDTH, FOLDS, CROSS_INTERVAL,
@@ -67,8 +66,9 @@ def split_conformal_interval(y_pred, y_conformalize, y_pred_conformalize, *, con
     allow_infinite_bounds : bool, default False
         When a level asks for more coverage than ``m`` rows can certify (``k > m``), True returns infinite bounds;
         False uses the largest score.
-    device : {None, "cpu"}, default None
-        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs: None on this installation's device (the GPU when there is one), ``"gpu"`` on
+        the GPU, ``"cpu"`` on the CPU. Every device gives the same bits.
 
     Returns
     -------
@@ -121,8 +121,9 @@ def split_conformal_set(y_pred_proba, y_conformalize, y_pred_proba_conformalize,
     random_state : int or None, default None
         Seed of the uniform draws of ``include_last_label="randomized"`` (one draw per row, a counter-based stream);
         None draws a seed from the operating system.
-    device : {None, "cpu"}, default None
-        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs: None on this installation's device (the GPU when there is one), ``"gpu"`` on
+        the GPU, ``"cpu"`` on the CPU. Every device gives the same bits.
 
     Returns
     -------
@@ -151,8 +152,9 @@ def regression_coverage_score(y_true, y_intervals, *, device=None):
     y_intervals : array of shape (n_samples, 2) or (n_samples, 2, n_confidence_levels), float64
         Lower and upper bounds, as `split_conformal_interval` returns them (C-contiguous float64).
 
-    device : {None, "cpu"}, default None
-        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs: None on this installation's device (the GPU when there is one), ``"gpu"`` on
+        the GPU, ``"cpu"`` on the CPU. Every device gives the same bits.
 
     Returns
     -------
@@ -175,8 +177,9 @@ def regression_mean_width_score(y_intervals, *, device=None):
     ----------
     y_intervals : array of shape (n_samples, 2) or (n_samples, 2, n_confidence_levels), float64
 
-    device : {None, "cpu"}, default None
-        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs: None on this installation's device (the GPU when there is one), ``"gpu"`` on
+        the GPU, ``"cpu"`` on the CPU. Every device gives the same bits.
 
     Returns
     -------
@@ -202,8 +205,9 @@ def classification_coverage_score(y_true, y_pred_set, *, device=None):
     y_pred_set : array of shape (n_samples, n_classes) or (n_samples, n_classes, n_confidence_levels)
         Sets as `split_conformal_set` returns them (uint8 or bool, C-contiguous).
 
-    device : {None, "cpu"}, default None
-        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs: None on this installation's device (the GPU when there is one), ``"gpu"`` on
+        the GPU, ``"cpu"`` on the CPU. Every device gives the same bits.
 
     Returns
     -------
@@ -227,8 +231,9 @@ def classification_mean_width_score(y_pred_set, *, device=None):
     ----------
     y_pred_set : array of shape (n_samples, n_classes) or (n_samples, n_classes, n_confidence_levels)
 
-    device : {None, "cpu"}, default None
-        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs: None on this installation's device (the GPU when there is one), ``"gpu"`` on
+        the GPU, ``"cpu"`` on the CPU. Every device gives the same bits.
 
     Returns
     -------
@@ -259,8 +264,9 @@ def conformal_folds(n_samples, n_splits=5, *, random_state=None, device=None):
         Between 2 and ``n_samples``; -1 (or ``n_samples``) is leave-one-out: row ``i`` is fold ``i``.
     random_state : int or None, default None
         Seed of the shuffle; None draws one from the operating system.
-    device : {None, "cpu"}, default None
-        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs: None on this installation's device (the GPU when there is one), ``"gpu"`` on
+        the GPU, ``"cpu"`` on the CPU. Every device gives the same bits.
 
     Returns
     -------
@@ -305,8 +311,9 @@ def cross_conformal_interval(y_true, y_pred_oof, folds, y_pred_folds, *, y_pred=
     method : {"plus", "minmax", "base"}, default "plus"
     allow_infinite_bounds : bool, default False
         When a level needs more rows than were given, True returns infinite bounds; False the extreme value.
-    device : {None, "cpu"}, default None
-        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs: None on this installation's device (the GPU when there is one), ``"gpu"`` on
+        the GPU, ``"cpu"`` on the CPU. Every device gives the same bits.
 
     Returns
     -------
@@ -348,8 +355,9 @@ def conformalized_quantile_interval(y_pred_low, y_pred_high, y_conformalize, y_p
         ``ceil((m + 1)(1 + c) / 2)``.
     allow_infinite_bounds : bool, default False
         When the level needs more rows than were given, True returns infinite bounds; False the largest score.
-    device : {None, "cpu"}, default None
-        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs: None on this installation's device (the GPU when there is one), ``"gpu"`` on
+        the GPU, ``"cpu"`` on the CPU. Every device gives the same bits.
 
     Returns
     -------
@@ -390,8 +398,9 @@ def adaptive_conformal_interval(y_true, y_pred, *, confidence_level=0.9, gamma=0
         The step size of the level's update (0 keeps it fixed: plain online split conformal).
     window : int or None, default None
         How many earlier steps' residuals each step ranks; None ranks every earlier step.
-    device : {None, "cpu"}, default None
-        The computation runs on the CPU; ``"gpu"`` raises ValueError.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs: None on this installation's device (the GPU when there is one), ``"gpu"`` on
+        the GPU, ``"cpu"`` on the CPU. Every device gives the same bits.
 
     Returns
     -------

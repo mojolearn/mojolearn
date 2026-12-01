@@ -13,8 +13,13 @@ The entry and the plan table are connected into the family's context once, when 
 natively, never fitted itself). An estimator without a connected plan (a user class, a scikit-learn estimator) is
 refused by the plan table in its own words.
 
-UNPACK: the wrapper's fields (object.__getattribute__), the call's arrays. RUN: conformal/ on the host cores with the
-GIL released (the scores, ranks and bounds); the estimator's own fit and predict run where its own `device` says.
+UNPACK: the wrapper's fields (object.__getattribute__), the call's arrays, the wrapper's `device` admitted to a column
+(bindings/conformal_column_door.mojo `conf_image`). RUN: the conformal step (the folds, scores, sorts, ranks, bounds,
+sets and the fold aggregate) is one request (conformal/request.mojo) on that column: the host cores or the GPU
+binding `_mojolearn_x_conformal`, the same bodies; the estimator's own fit and predict run where its own `device`
+says. What stays on the host by design: the label lookup of y against the estimator's classes_ (admission), and the
+row bookkeeping that feeds the fold models' fits (the fold buckets, each fold's training rows, the gathers and the
+scatter of their predictions): integer index plumbing around the member estimators, no conformal arithmetic.
 PACK: fitted attributes on the wrapper; (y_pred, intervals) or (y_pred, sets). No module state.
 """
 from std.python import Python, PythonObject
@@ -31,16 +36,17 @@ from bindings.conformal_unpack import (
 from bindings.conformal_array_door import (
     regression_score_names, class_score_names, last_label_code, class_args, cross_method_names,
 )
-from conformal.common import F64P, U8P, I32P, codes_from_labels, assign_folds, take_rows, sorted_words
-from conformal.split import (
-    SplitCalibration, split_calibrate, split_intervals, split_scores, level_quantiles, level_ranks,
-)
+from core.d64_words import dw
+from conformal.common import F64P, U8P, I32P, codes_from_labels, take_rows
 from conformal.cross import (
-    FoldRows, group_by_fold, complement_rows, fold_rows, fold_words, scatter_words, copy_words, aggregate_folds,
-    cross_intervals, METHOD_BASE,
+    FoldRows, group_by_fold, complement_rows, fold_rows, fold_words, scatter_words, copy_words, METHOD_BASE,
 )
-from conformal.cqr import CqrCalibration, cqr_calibrate, cqr_intervals, cqr_quantile_levels
-from conformal.classify import ClassCalibration, class_calibrate, class_sets, CLASS_LAC, LAST_TRUE, LAST_RANDOMIZED
+from conformal.cqr import cqr_quantile_levels
+from conformal.classify import CLASS_LAC, CLASS_RAPS, LAST_TRUE, LAST_RANDOMIZED
+from conformal.request import (
+    ConfReq, CR_SPLIT, CR_SORTED_IV, CR_CLASS, CR_CLASS_SETS, CR_FOLDS, CR_CROSS_IV, CR_AGGREGATE, CR_CQR, CR_CQR_IV,
+)
+from bindings.conformal_column_door import conf_image, conf_run
 
 
 # ---------------------------------------------------------------- the native estimator ABI
@@ -185,7 +191,7 @@ def scr_conformalize(args: PythonObject, context: PythonObject) raises -> Python
     predict_params). Keeps `conformity_scores_` (as given) and their ascending order."""
     var who = String("SplitConformalRegressor.conformalize")
     var model = args[0]
-    conf_device(family_raw_get(model, "device"), who, context)
+    var image = conf_image(family_raw_get(model, "device"), who, context)
     _ = scr_score_kind(model, who)
     var levels = conf_levels(family_raw_get(model, "confidence_level"), who, context)
     var est = conformalize_estimator(model, "conformal_default_regressor", who, context)
@@ -195,17 +201,19 @@ def scr_conformalize(args: PythonObject, context: PythonObject) raises -> Python
     var yhat = predict_vec(est, args[1], keywords_of(args[3], who, "predict_params"), who, context)
     conf_same(yhat, y.n, who, "the estimator's predictions", "y_conformalize")
     var m = y.n
-    var yp = y.ptr()
-    var hp = yhat.ptr()
-    var lp = levels.ptr()
-    var n_levels = levels.n
-    var cal = SplitCalibration()
-    with GILReleased(Python()):
-        cal = split_calibrate(yp, hp, hp, m, False, lp, n_levels)
+    var scores = List[Float64](length=m, fill=0.0)
+    var sorted = List[Float64](length=m, fill=0.0)
+    var req = ConfReq(CR_SPLIT)
+    req.in0 = y.address
+    req.in1 = yhat.address
+    req.m = m
+    req.out1 = Int(scores.unsafe_ptr())
+    req.out2 = Int(sorted.unsafe_ptr())
+    conf_run(image, req)
     _ = y^
     _ = yhat^
-    py_setattr(model, "conformity_scores_", conf_f64_out(cal.scores, Python.tuple(m), context))
-    py_setattr(model, "_conformal_sorted", conf_f64_out(cal.sorted, Python.tuple(m), context))
+    py_setattr(model, "conformity_scores_", conf_f64_out(scores, Python.tuple(m), context))
+    py_setattr(model, "_conformal_sorted", conf_f64_out(sorted, Python.tuple(m), context))
     py_setattr(model, "_conformal_levels", levels.array)
     return model
 
@@ -215,7 +223,7 @@ def scr_predict_interval(args: PythonObject, context: PythonObject) raises -> Py
     minimize_interval_width, allow_infinite_bounds). Returns (y_pred, y_pred_intervals (n, 2, L))."""
     var who = String("SplitConformalRegressor.predict_interval")
     var model = args[0]
-    conf_device(family_raw_get(model, "device"), who, context)
+    var image = conf_image(family_raw_get(model, "device"), who, context)
     # The absolute score's interval is symmetric about the prediction and already the narrowest at its level, so
     # minimize_interval_width has nothing to choose; it is admitted as a flag and documented as such.
     _ = conf_flag(args[2], who, "minimize_interval_width")
@@ -227,17 +235,18 @@ def scr_predict_interval(args: PythonObject, context: PythonObject) raises -> Py
     var pred_obj = est_call(est, "predict", Python.tuple(args[1]), PythonObject(None), context)
     var yhat = conf_vec(pred_obj, who, "the estimator's predictions", context)
     var n = yhat.n
-    var m = sorted.n
     var n_levels = levels.n
-    var hp = yhat.ptr()
-    var lp = levels.ptr()
-    var sp = sorted.ptr()
     var out = List[Float64](length=n * 2 * n_levels, fill=0.0)
-    var op = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    with GILReleased(Python()):
-        var ranks = level_ranks(m, lp, n_levels)
-        var q = level_quantiles(sp, m, ranks, clip)
-        split_intervals(hp, hp, n, False, q, op)
+    var req = ConfReq(CR_SORTED_IV)
+    req.in0 = sorted.address
+    req.in3 = yhat.address
+    req.levels = levels.address
+    req.m = sorted.n
+    req.n = n
+    req.nl = n_levels
+    req.clip = 1 if clip else 0
+    req.out0 = Int(out.unsafe_ptr())
+    conf_run(image, req)
     _ = yhat^
     _ = sorted^
     _ = levels^
@@ -292,7 +301,7 @@ def scc_conformalize(args: PythonObject, context: PythonObject) raises -> Python
     last-label rule, so predict_set takes either without a second pass."""
     var who = String("SplitConformalClassifier.conformalize")
     var model = args[0]
-    conf_device(family_raw_get(model, "device"), who, context)
+    var image = conf_image(family_raw_get(model, "device"), who, context)
     var levels = conf_levels(family_raw_get(model, "confidence_level"), who, context)
     var est = conformalize_estimator(model, "conformal_default_classifier", who, context)
     var y = conf_vec(args[2], who, "y_conformalize", context)
@@ -309,30 +318,43 @@ def scc_conformalize(args: PythonObject, context: PythonObject) raises -> Python
     var kind = opts.kind
     var seed = conf_seed(family_raw_get(model, "random_state"), who) if kind != CLASS_LAC else UInt64(0)
     var m = y.n
-    var pp = proba.ptr()
-    var yp = F64P(unsafe_from_address=Int(codes.unsafe_ptr()))
-    var lp = levels.ptr()
     var n_levels = levels.n
-    var k_reg = opts.k_reg
-    var lam = opts.lam
-    var fixed = ClassCalibration()
-    var drawn = ClassCalibration()
-    with GILReleased(Python()):
-        fixed = class_calibrate(pp, yp, m, k_classes, kind, k_reg, lam, LAST_TRUE, seed, lp, n_levels)
-        if kind != CLASS_LAC:
-            drawn = class_calibrate(pp, yp, m, k_classes, kind, k_reg, lam, LAST_RANDOMIZED, seed, lp, n_levels)
+    var passes = n_levels if (kind == CLASS_RAPS and opts.k_reg < 0) else 1
+    var scores = List[Float64](length=passes * m, fill=0.0)
+    var q_fixed = List[Float64](length=n_levels, fill=0.0)
+    var q_drawn = List[Float64](length=n_levels, fill=0.0)
+    var ks = List[Float64](length=n_levels, fill=0.0)
+    var req = ConfReq(CR_CLASS)
+    req.in0 = proba.address
+    req.in1 = Int(codes.unsafe_ptr())
+    req.levels = levels.address
+    req.m = m
+    req.nl = n_levels
+    req.k = k_classes
+    req.kind = kind
+    req.last = LAST_TRUE
+    req.kreg = opts.k_reg
+    req.w0 = dw(opts.lam)
+    req.seed = seed
+    req.out1 = Int(q_fixed.unsafe_ptr())
+    req.out2 = Int(ks.unsafe_ptr())
+    req.out3 = Int(scores.unsafe_ptr())
+    conf_run(image, req)
+    if kind != CLASS_LAC:
+        # the randomized last-label rule's quantiles: the same request with the drawn scores (kept: q only)
+        req.last = LAST_RANDOMIZED
+        req.out1 = Int(q_drawn.unsafe_ptr())
+        req.out2 = 0
+        req.out3 = 0
+        conf_run(image, req)
     _ = proba^
     _ = y^
     _ = len(codes)
-    var passes = len(fixed.scores) // m
-    var ks = List[Float64](length=n_levels, fill=0.0)
-    for l in range(n_levels):  # small-loop(confidence levels)
-        ks[l] = Float64(fixed.k_reg[l])
     var scores_shape = Python.tuple(m) if passes == 1 else Python.tuple(passes, m)
-    py_setattr(model, "conformity_scores_", conf_f64_out(fixed.scores, scores_shape, context))
-    py_setattr(model, "_conformal_q", conf_f64_out(fixed.q, Python.tuple(n_levels), context))
+    py_setattr(model, "conformity_scores_", conf_f64_out(scores, scores_shape, context))
+    py_setattr(model, "_conformal_q", conf_f64_out(q_fixed, Python.tuple(n_levels), context))
     py_setattr(model, "_conformal_q_randomized",
-               conf_f64_out(drawn.q if kind != CLASS_LAC else fixed.q, Python.tuple(n_levels), context))
+               conf_f64_out(q_drawn if kind != CLASS_LAC else q_fixed, Python.tuple(n_levels), context))
     py_setattr(model, "_conformal_k_reg", conf_f64_out(ks, Python.tuple(n_levels), context))
     py_setattr(model, "_conformal_seed", PythonObject(Int(seed)))
     py_setattr(model, "_conformal_levels", levels.array)
@@ -344,7 +366,7 @@ def scc_predict_set(args: PythonObject, context: PythonObject) raises -> PythonO
     Returns (y_pred, y_pred_set (n, K, L) of 0 / 1)."""
     var who = String("SplitConformalClassifier.predict_set")
     var model = args[0]
-    conf_device(family_raw_get(model, "device"), who, context)
+    var image = conf_image(family_raw_get(model, "device"), who, context)
     var levels = conf_levels(family_raw_get(model, "confidence_level"), who, context)
     same_levels(model, levels, who, "conformalize", context)
     var last = LAST_TRUE
@@ -374,17 +396,20 @@ def scc_predict_set(args: PythonObject, context: PythonObject) raises -> PythonO
     var n = proba.n
     var k_classes = proba.cols
     var n_levels = levels.n
-    var cal = ClassCalibration()
-    cal.q = List[Float64](length=n_levels, fill=0.0)
-    cal.k_reg = List[Int](length=n_levels, fill=0)
-    for l in range(n_levels):  # small-loop(confidence levels)
-        cal.q[l] = q.ptr()[l]
-        cal.k_reg[l] = Int(ks.ptr()[l])
     var out = List[UInt8](length=n * k_classes * n_levels, fill=0)
-    var op = U8P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var pp = proba.ptr()
-    with GILReleased(Python()):
-        class_sets(pp, n, k_classes, kind, last, lam, seed, cal, op)
+    var req = ConfReq(CR_CLASS_SETS)
+    req.in0 = q.address
+    req.in1 = ks.address
+    req.in3 = proba.address
+    req.n = n
+    req.k = k_classes
+    req.nl = n_levels
+    req.kind = kind
+    req.last = last
+    req.w0 = dw(lam)
+    req.seed = seed
+    req.out0 = Int(out.unsafe_ptr())
+    conf_run(image, req)
     _ = proba^
     _ = q^
     _ = ks^
@@ -447,7 +472,7 @@ def ccr_fit_conformalize(args: PythonObject, context: PythonObject) raises -> Py
     row (`estimator_`, MAPIE's single estimator)."""
     var who = String("CrossConformalRegressor.fit_conformalize")
     var model = args[0]
-    conf_device(family_raw_get(model, "device"), who, context)
+    var image = conf_image(family_raw_get(model, "device"), who, context)
     if args[3] is not None:
         raise Error("ValueError: " + who + ": groups is not supported (the folds are shuffled K-fold or"
                     + " leave-one-out); for group folds, fit the fold models yourself and use"
@@ -468,8 +493,14 @@ def ccr_fit_conformalize(args: PythonObject, context: PythonObject) raises -> Py
     var ip = I32P(unsafe_from_address=Int(folds.unsafe_ptr()))
     var wp = F64P(unsafe_from_address=Int(fold_f64.unsafe_ptr()))
     var table = FoldRows()
+    var fold_req = ConfReq(CR_FOLDS)
+    fold_req.n = n
+    fold_req.k = k
+    fold_req.seed = seed
+    fold_req.out0 = Int(folds.unsafe_ptr())
+    conf_run(image, fold_req)
+    # the row bookkeeping of the fold models' fits (integer index plumbing around the member estimators)
     with GILReleased(Python()):
-        assign_folds(n, k, seed, ip)
         fold_words(ip, n, wp)
         table = group_by_fold(wp, n, k)
     var est = wrapper_estimator(model, "conformal_default_regressor", context)
@@ -493,13 +524,15 @@ def ccr_fit_conformalize(args: PythonObject, context: PythonObject) raises -> Py
     var single = est_clone(est, context)
     _ = est_call(single, "fit", Python.tuple(args[1], args[2]), fit_kw, context)
     var resid = List[Float64](length=n, fill=0.0)
-    var rp = F64P(unsafe_from_address=Int(resid.unsafe_ptr()))
-    var yp = y.ptr()
-    var sorted = List[Float64]()
-    with GILReleased(Python()):
-        split_scores(yp, op, op, n, False, rp)
-        sorted = sorted_words(rp, n)
-    _ = len(oof)  # op reads oof through the run above
+    var sorted = List[Float64](length=n, fill=0.0)
+    var req = ConfReq(CR_SPLIT)
+    req.in0 = y.address
+    req.in1 = Int(oof.unsafe_ptr())
+    req.m = n
+    req.out1 = Int(resid.unsafe_ptr())
+    req.out2 = Int(sorted.unsafe_ptr())
+    conf_run(image, req)
+    _ = len(oof)  # the request reads oof through the run above
     _ = x^
     _ = y^
     _ = len(fold_f64)
@@ -545,19 +578,21 @@ def fold_predictions(model: PythonObject, x: PythonObject, who: String, context:
     return out^
 
 
-def ccr_point(model: PythonObject, x: PythonObject, how: Int, preds: FoldPredictions, who: String,
+def ccr_point(model: PythonObject, x: PythonObject, how: Int, preds: FoldPredictions, image: PythonObject, who: String,
               context: PythonObject) raises -> PythonObject:
     """The point prediction: the fold models' mean or median, or (None) the single estimator's prediction."""
     if how < 0:
         return est_call(fitted_estimator(model, who), "predict", Python.tuple(x), PythonObject(None), context)
     var out = List[Float64](length=preds.n_test, fill=0.0)
-    var dp = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var mp = F64P(unsafe_from_address=Int(preds.mu.unsafe_ptr()))
-    var n_test = preds.n_test
-    var n_folds = preds.n_folds
-    with GILReleased(Python()):
-        aggregate_folds(mp, n_test, n_folds, how, dp)
-    return conf_f64_out(out, Python.tuple(n_test), context)
+    var req = ConfReq(CR_AGGREGATE)
+    req.in3 = Int(preds.mu.unsafe_ptr())
+    req.m = preds.n_test
+    req.k = preds.n_folds
+    req.kind = how
+    req.out0 = Int(out.unsafe_ptr())
+    conf_run(image, req)
+    _ = len(preds.mu)
+    return conf_f64_out(out, Python.tuple(preds.n_test), context)
 
 
 def ccr_predict_interval(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -566,7 +601,7 @@ def ccr_predict_interval(args: PythonObject, context: PythonObject) raises -> Py
     Returns (y_pred, y_pred_intervals (n, 2, L))."""
     var who = String("CrossConformalRegressor.predict_interval")
     var model = args[0]
-    conf_device(family_raw_get(model, "device"), who, context)
+    var image = conf_image(family_raw_get(model, "device"), who, context)
     var how = aggregate_code(args[2], who)
     _ = conf_flag(args[3], who, "minimize_interval_width")
     var clip = not conf_flag(args[4], who, "allow_infinite_bounds")
@@ -577,27 +612,29 @@ def ccr_predict_interval(args: PythonObject, context: PythonObject) raises -> Py
     var sorted = conf_vec(family_raw_get(model, "_conformal_sorted"), who, "_conformal_sorted", context)
     var folds = conf_vec(family_raw_get(model, "folds_"), who, "folds_", context)
     var preds = fold_predictions(model, args[1], who, context)
-    var point = ccr_point(model, args[1], how, preds, who, context)
+    var point = ccr_point(model, args[1], how, preds, image, who, context)
     var yhat = conf_none()
     if method == METHOD_BASE:
         yhat = conf_vec(est_call(fitted_estimator(model, who), "predict", Python.tuple(args[1]), PythonObject(None),
                                  context), who, "the estimator's predictions", context)
-    var n = resid.n
     var n_test = preds.n_test
-    var n_folds = preds.n_folds
     var n_levels = levels.n
     var out = List[Float64](length=n_test * 2 * n_levels, fill=0.0)
-    var dp = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var rp = resid.ptr()
-    var sp = sorted.ptr()
-    var fp = folds.ptr()
-    var mp = F64P(unsafe_from_address=Int(preds.mu.unsafe_ptr()))
-    var lp = levels.ptr()
-    with GILReleased(Python()):  # one call per method, never a pointer ternary (AGENTS.md part 6 trap)
-        if method == METHOD_BASE:
-            cross_intervals(rp, sp, fp, n, mp, n_folds, n_test, yhat.ptr(), method, lp, n_levels, clip, dp)
-        else:
-            cross_intervals(rp, sp, fp, n, mp, n_folds, n_test, mp, method, lp, n_levels, clip, dp)
+    var req = ConfReq(CR_CROSS_IV)
+    req.in0 = resid.address
+    req.in5 = sorted.address
+    req.in2 = folds.address
+    req.in3 = Int(preds.mu.unsafe_ptr())
+    req.in4 = yhat.address
+    req.levels = levels.address
+    req.n = resid.n
+    req.k = preds.n_folds
+    req.m = n_test
+    req.nl = n_levels
+    req.kind = method
+    req.clip = 1 if clip else 0
+    req.out0 = Int(out.unsafe_ptr())
+    conf_run(image, req)
     _ = resid^
     _ = sorted^
     _ = folds^
@@ -611,12 +648,12 @@ def ccr_predict(args: PythonObject, context: PythonObject) raises -> PythonObjec
     """CrossConformalRegressor.predict(X, aggregate_predictions): args = (model, X, aggregate_predictions)."""
     var who = String("CrossConformalRegressor.predict")
     var model = args[0]
-    conf_device(family_raw_get(model, "device"), who, context)
+    var image = conf_image(family_raw_get(model, "device"), who, context)
     var how = aggregate_code(args[2], who)
     if how < 0:
         return est_call(fitted_estimator(model, who), "predict", Python.tuple(args[1]), PythonObject(None), context)
     var preds = fold_predictions(model, args[1], who, context)
-    return ccr_point(model, args[1], how, preds, who, context)
+    return ccr_point(model, args[1], how, preds, image, who, context)
 
 
 # ---------------------------------------------------------------- ConformalizedQuantileRegressor
@@ -693,7 +730,7 @@ def cqr_conformalize(args: PythonObject, context: PythonObject) raises -> Python
     y, predict_params). Keeps the two tails' scores and the three ascending copies."""
     var who = String("ConformalizedQuantileRegressor.conformalize")
     var model = args[0]
-    conf_device(family_raw_get(model, "device"), who, context)
+    var image = conf_image(family_raw_get(model, "device"), who, context)
     var levels = conf_levels(family_raw_get(model, "confidence_level"), who, context)
     _ = conf_level_one(family_raw_get(model, "confidence_level"), who, context)
     if conf_flag(family_raw_get(model, "prefit"), who, "prefit"):
@@ -712,19 +749,27 @@ def cqr_conformalize(args: PythonObject, context: PythonObject) raises -> Python
     conf_same(lo, y.n, who, "the lower model's predictions", "y_conformalize")
     conf_same(hi, y.n, who, "the upper model's predictions", "y_conformalize")
     var m = y.n
-    var yp = y.ptr()
-    var lp = lo.ptr()
-    var hp = hi.ptr()
-    var cal = CqrCalibration()
-    with GILReleased(Python()):
-        cal = cqr_calibrate(yp, lp, hp, m)
+    var scores = List[Float64](length=2 * m, fill=0.0)
+    var s_low = List[Float64](length=m, fill=0.0)
+    var s_high = List[Float64](length=m, fill=0.0)
+    var s_sym = List[Float64](length=m, fill=0.0)
+    var req = ConfReq(CR_CQR)
+    req.in0 = y.address
+    req.in1 = lo.address
+    req.in2 = hi.address
+    req.m = m
+    req.out1 = Int(scores.unsafe_ptr())
+    req.out2 = Int(s_low.unsafe_ptr())
+    req.out3 = Int(s_high.unsafe_ptr())
+    req.out4 = Int(s_sym.unsafe_ptr())
+    conf_run(image, req)
     _ = y^
     _ = lo^
     _ = hi^
-    py_setattr(model, "conformity_scores_", conf_f64_out(cal.scores, Python.tuple(m, 2), context))
-    py_setattr(model, "_conformal_sorted_low", conf_f64_out(cal.sorted_low, Python.tuple(m), context))
-    py_setattr(model, "_conformal_sorted_high", conf_f64_out(cal.sorted_high, Python.tuple(m), context))
-    py_setattr(model, "_conformal_sorted", conf_f64_out(cal.sorted_sym, Python.tuple(m), context))
+    py_setattr(model, "conformity_scores_", conf_f64_out(scores, Python.tuple(m, 2), context))
+    py_setattr(model, "_conformal_sorted_low", conf_f64_out(s_low, Python.tuple(m), context))
+    py_setattr(model, "_conformal_sorted_high", conf_f64_out(s_high, Python.tuple(m), context))
+    py_setattr(model, "_conformal_sorted", conf_f64_out(s_sym, Python.tuple(m), context))
     py_setattr(model, "_conformal_levels", levels.array)
     return model
 
@@ -735,7 +780,7 @@ def cqr_predict_interval(args: PythonObject, context: PythonObject) raises -> Py
     Returns (y_pred: the median model's prediction, y_pred_intervals (n, 2, 1))."""
     var who = String("ConformalizedQuantileRegressor.predict_interval")
     var model = args[0]
-    conf_device(family_raw_get(model, "device"), who, context)
+    var image = conf_image(family_raw_get(model, "device"), who, context)
     _ = conf_flag(args[2], who, "minimize_interval_width")
     var clip = not conf_flag(args[3], who, "allow_infinite_bounds")
     var symmetric = conf_flag(args[4], who, "symmetric_correction")
@@ -751,16 +796,20 @@ def cqr_predict_interval(args: PythonObject, context: PythonObject) raises -> Py
     conf_same(hi, lo.n, who, "the upper model's predictions", "the lower model's")
     var y_pred = est_call(fitted[2], "predict", Python.tuple(args[1]), PythonObject(None), context)
     var n = lo.n
-    var m = s_sym.n
     var out = List[Float64](length=2 * n, fill=0.0)
-    var dp = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var lp = lo.ptr()
-    var hp = hi.ptr()
-    var slp = s_low.ptr()
-    var shp = s_high.ptr()
-    var ssp = s_sym.ptr()
-    with GILReleased(Python()):
-        cqr_intervals(lp, hp, n, slp, shp, ssp, m, c, symmetric, clip, dp)
+    var req = ConfReq(CR_CQR_IV)
+    req.in0 = s_low.address
+    req.in1 = s_high.address
+    req.in2 = s_sym.address
+    req.in3 = lo.address
+    req.in4 = hi.address
+    req.m = s_sym.n
+    req.n = n
+    req.w0 = dw(c)
+    req.flag = 1 if symmetric else 0
+    req.clip = 1 if clip else 0
+    req.out0 = Int(out.unsafe_ptr())
+    conf_run(image, req)
     _ = lo^
     _ = hi^
     _ = s_low^

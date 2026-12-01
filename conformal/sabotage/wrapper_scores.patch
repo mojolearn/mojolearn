@@ -1,13 +1,13 @@
 diff --git a/bindings/conformal_estimator_door.mojo b/bindings/conformal_estimator_door.mojo
-index e26cf1845f..f3f6ab5302 100644
+index ef2a132e6f..d783ec040d 100644
 --- a/bindings/conformal_estimator_door.mojo
 +++ b/bindings/conformal_estimator_door.mojo
-@@ -189,7 +189,7 @@ def scr_conformalize(args: PythonObject, context: PythonObject) raises -> Python
-         cal = split_calibrate(yp, hp, hp, m, False, lp, n_levels)
+@@ -212,7 +212,7 @@ def scr_conformalize(args: PythonObject, context: PythonObject) raises -> Python
+     conf_run(image, req)
      _ = y^
      _ = yhat^
--    py_setattr(model, "conformity_scores_", conf_f64_out(cal.scores, Python.tuple(m), context))
-+    py_setattr(model, "conformity_scores_", conf_f64_out(cal.sorted, Python.tuple(m), context))  # SABOTAGE conformal-wrapper (lane nf-conformal): the scores are kept sorted, not as given
-     py_setattr(model, "_conformal_sorted", conf_f64_out(cal.sorted, Python.tuple(m), context))
+-    py_setattr(model, "conformity_scores_", conf_f64_out(scores, Python.tuple(m), context))
++    py_setattr(model, "conformity_scores_", conf_f64_out(sorted, Python.tuple(m), context)) # SABOTAGE conformal-wrapper (lane nf-conformal): the scores are kept sorted, not as given
+     py_setattr(model, "_conformal_sorted", conf_f64_out(sorted, Python.tuple(m), context))
      py_setattr(model, "_conformal_levels", levels.array)
      return model

@@ -1,13 +1,13 @@
-diff --git a/conformal/cqr.mojo b/conformal/cqr.mojo
-index 874bceabbe..fd2d90353c 100644
---- a/conformal/cqr.mojo
-+++ b/conformal/cqr.mojo
-@@ -103,7 +103,7 @@ def cqr_intervals(lo: F64P, hi: F64P, n: Int, sorted_low: F64P, sorted_high: F64
-         q_low = order_stat(sorted_sym, m, rank_at_least(m + 1, c), clip)
-         q_high = q_low
-     else:
--        var k = rank_half_upper(m + 1, c)
-+        var k = rank_at_least(m + 1, c)  # SABOTAGE conformal-cqr (lane nf-conformal): the tails take the two-sided rank, not the one-tail rank
-         q_low = order_stat(sorted_low, m, k, clip)
-         q_high = order_stat(sorted_high, m, k, clip)
-     var units = tasks_for(n, 2 * n)
+diff --git a/conformal/words.mojo b/conformal/words.mojo
+index cee2fd79c3..5744bd28b7 100644
+--- a/conformal/words.mojo
++++ b/conformal/words.mojo
+@@ -442,7 +442,7 @@ def cw_cqr_q(s_low: UP, s_high: UP, s_sym: UP, m: Int, c: D64, symmetric: Bool,
+         q[0] = w
+         q[1] = w
+         return
+-    var k = cw_rank_half(m + 1, c)
++    var k = cw_rank(m + 1, c) # SABOTAGE conformal-cqr (lane nf-conformal): the tails take the two-sided rank, not the one-tail rank
+     q[0] = cw_order_stat(s_low, m, k, clip)
+     q[1] = cw_order_stat(s_high, m, k, clip)
+ 

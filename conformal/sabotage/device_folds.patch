@@ -1,0 +1,13 @@
+diff --git a/conformal/device.mojo b/conformal/device.mojo
+index bbdf17a318..75e2a4f57c 100644
+--- a/conformal/device.mojo
++++ b/conformal/device.mojo
+@@ -225,7 +225,7 @@ def k_fold_place(ids: IP32, n: Int32, n_splits: Int32, folds: CP32):
+     var p = _tid()
+     if p >= Int(n):
+         return
+-    folds[Int(ids[p])] = Int32(cw_fold_of_position(p, Int(n), Int(n_splits)))
++    folds[Int(ids[p])] = Int32(cw_fold_of_position(Int(n) - 1 - p, Int(n), Int(n_splits))) # SABOTAGE conformal-device-folds (lane cov-nf-c-gpu-conformal): the device deals the shuffled positions from the end
+ 
+ 
+ def k_fold_own(n: Int32, folds: CP32):

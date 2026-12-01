@@ -1,13 +1,13 @@
-diff --git a/conformal/metrics.mojo b/conformal/metrics.mojo
-index 6cb491a341..9f7229bfd0 100644
---- a/conformal/metrics.mojo
-+++ b/conformal/metrics.mojo
-@@ -35,7 +35,7 @@ def regression_coverage(y: F64P, n: Int, intervals: F64P, n_levels: Int) -> List
-     def body(unit: Int) {imm chunk, imm n, imm y, imm intervals, imm n_levels, imm cp}:
-         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-             for l in range(n_levels):  # small-loop(confidence levels)
--                if covered_body(y[i], intervals[(2 * i) * n_levels + l], intervals[(2 * i + 1) * n_levels + l]):
-+                if covered_body(y[i], intervals[(2 * i) * n_levels + l], intervals[(2 * i) * n_levels + l]):  # SABOTAGE conformal-coverage (lane cov-nf-c): the upper bound read as the lower
-                     cp[unit * n_levels + l] += 1
+diff --git a/conformal/words.mojo b/conformal/words.mojo
+index cee2fd79c3..29561f64c4 100644
+--- a/conformal/words.mojo
++++ b/conformal/words.mojo
+@@ -289,7 +289,7 @@ def cw_reg_covered_count(y: UP, intervals: UP, n_levels: Int, l: Int, i0: Int, i
+     """Rows i0 .. i1 whose y lies in its level-l interval (intervals[(i, side, l)])."""
+     var c = 0
+     for i in range(i0, i1):  # one chunk of rows
+-        if cw_covered(y[i], intervals[(2 * i) * n_levels + l], intervals[(2 * i + 1) * n_levels + l]):
++        if cw_covered(y[i], intervals[(2 * i) * n_levels + l], intervals[(2 * i) * n_levels + l]): # SABOTAGE conformal-coverage (lane cov-nf-c): the upper bound read as the lower
+             c += 1
+     return c
  
-     host_parallelize(body, units)

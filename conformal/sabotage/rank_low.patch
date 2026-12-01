@@ -1,13 +1,13 @@
-diff --git a/conformal/common.mojo b/conformal/common.mojo
-index 6c1f09f23e..6de1c33c67 100644
---- a/conformal/common.mojo
-+++ b/conformal/common.mojo
-@@ -102,7 +102,7 @@ def ceil_word(p: Float64) -> Int:
- def rank_at_least(n1: Int, c: Float64) -> Int:
-     """k = ceil(fl(n1 * c)): ONE correctly rounded float64 product of the caller's level word (the pinned multiply,
-     never fused), then its ceiling (hazard row 1). For n1 = m + 1 this is the conformal rank ceil((m + 1) c)."""
--    return ceil_word(mul(Float64(n1), c))
-+    return ceil_word(mul(Float64(n1), c)) - 1  # SABOTAGE conformal-rank (lane nf-conformal): one rank too low, every quantile moves
+diff --git a/conformal/words.mojo b/conformal/words.mojo
+index cee2fd79c3..800527e8a9 100644
+--- a/conformal/words.mojo
++++ b/conformal/words.mojo
+@@ -42,7 +42,7 @@ comptime CW_SUM_CHUNK = 2048
+ @always_inline
+ def cw_rank(n1: Int, c: D64) -> Int:
+     """k = ceil(fl(n1 * c)): one pinned product of the level word, then its ceiling (exact for |n1| < 2^53)."""
+-    return dceil_int(dmul(dfrom_int(n1), c))
++    return dceil_int(dmul(dfrom_int(n1), c)) - 1 # SABOTAGE conformal-rank (lane nf-conformal): one rank too low, every quantile moves
  
  
- def half_level(c: Float64) -> Float64:
+ @always_inline

@@ -3,10 +3,11 @@
 """What every conformal method shares (lane nf-conformal, 2026-12-01): the pinned finite-sample rank, the order
 statistic it selects, the fold assignment and the uniform draws, the fixed-order sum.
 
-WHERE IT RUNS. The host cores, in float64, on every installation (`device="gpu"` is refused by the family's door):
-the plan row for conformal prediction is a CPU method, its cost is the user's model, and what is left is a sort of
-the calibration scores plus elementwise work. Every row-independent loop is split across the cores
-(`host_parallelize`); every result word is a function of its own inputs only, so the task count moves no bit.
+WHERE IT RUNS (GPU-gap round, lane cov-nf-c-gpu-conformal). Two columns from one set of bodies: the host cores
+(conformal/run.mojo `run_host`, every row-independent loop split with `host_parallelize`) and the device
+(conformal/device.mojo `run_device`, the GPU binding `_mojolearn_x_conformal`). The arithmetic and every decision is
+conformal/words.mojo, over float64 words; the host functions here and in the sibling modules call those bodies and
+nothing else. Every result word is a function of its own inputs only, so the task count moves no bit.
 
 ARITHMETIC. Scores and bounds are IEEE subtractions, additions, absolute values and divisions (correctly rounded on
 every machine); a product goes through `identical_mul64` (no fused multiply-add on any compiler). No
@@ -38,11 +39,22 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.host_sort64 import host_sort_ids64
 from core.resample_index_map import resample_key, draw_unit_float, draw_permutation_key
 from checks.numerics import identical_mul64
+from core.d64_words import dw, dv
+from conformal.words import (
+    UP, cw_rank, cw_half_level, cw_rank_half, cw_order_stat, cw_order_stat_low, cw_fold_of_position, cw_fold_key,
+    cw_unit_draw,
+)
 
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime U8P = MutPointer[UInt8, MutUntrackedOrigin]
 comptime WP = MutPointer[Int, MutUntrackedOrigin]
+
+
+@always_inline
+def up(p: F64P) -> UP:
+    """The word view of host float64 words (the bodies of conformal/words.mojo read and write words)."""
+    return UP(unsafe_from_address=Int(p))
 
 #: The Philox kind words of this family (core/resample_index_map.mojo uses 1 .. 7). Each is its own stream under
 #: one seed: `resample_key(seed, kind)` hashes the eight bytes of each, so a kind never aliases another family's.
@@ -90,52 +102,52 @@ def tasks_for(n: Int, work: Int) -> Int:
 # ---------------------------------------------------------------- hazard row 1: the rank
 
 
-@always_inline
-def ceil_word(p: Float64) -> Int:
-    """ceil(p) of a finite word, from the truncation (no libm call): the next integer up unless p is one."""
-    var t = Int(p)
-    if Float64(t) < p:
-        return t + 1
-    return t
+# The ceiling of a rank is conformal/words.mojo cw_rank (core/d64_words.mojo dceil_int) on both columns (lane
+# cov-nf-c-gpu-conformal removed the host-only `ceil_word` it replaced).
 
 
 def rank_at_least(n1: Int, c: Float64) -> Int:
     """k = ceil(fl(n1 * c)): ONE correctly rounded float64 product of the caller's level word (the pinned multiply,
     never fused), then its ceiling (hazard row 1). For n1 = m + 1 this is the conformal rank ceil((m + 1) c)."""
-    return ceil_word(mul(Float64(n1), c))
+    return cw_rank(n1, dw(c))
 
 
 def half_level(c: Float64) -> Float64:
     """The one-tail level of a central interval at confidence c: fl(1 + c) * 0.5 (the halving is exact)."""
-    return mul(1.0 + c, 0.5)
+    return dv(cw_half_level(dw(c)))
 
 
 def rank_half_upper(n1: Int, c: Float64) -> Int:
     """k = ceil(fl(n1 * half_level(c))): the rank of each tail of a two-sided correction at confidence c."""
-    return ceil_word(mul(Float64(n1), half_level(c)))
+    return cw_rank_half(n1, dw(c))
 
 
 # ---------------------------------------------------------------- hazard rows 2 and 3: the order statistic
 
 
-def sorted_words(values: F64P, n: Int) -> List[Float64]:
-    """`values` ascending (the parallel stable sort of core/host_sort64.mojo, then a parallel gather). The values
-    hold no NaN (the doors refuse one) and no -0.0 (every score passes `canon0`)."""
-    var ids = host_sort_ids64(values, n)
-    var out = List[Float64](length=n, fill=0.0)
+def sorted_words_into(values: F64P, n: Int, dst: F64P):
+    """`values` ascending into `dst` (the host column's sort: core/host_sort64.mojo's (key, index) order, which
+    core/device_sort64.mojo reproduces on the device, then a parallel gather)."""
     if n < 1:
-        return out^
-    var op = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
+        return
+    var ids = host_sort_ids64(values, n)
     var ip = WP(unsafe_from_address=Int(ids.unsafe_ptr()))
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
 
-    def gather(unit: Int) {imm chunk, imm n, imm op, imm ip, imm values}:
+    def gather(unit: Int) {imm chunk, imm n, imm dst, imm ip, imm values}:
         for j in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            op[j] = values[ip[j]]
+            dst[j] = values[ip[j]]
 
     host_parallelize(gather, units)
     _ = len(ids)
+
+
+def sorted_words(values: F64P, n: Int) -> List[Float64]:
+    """`values` ascending (the parallel stable sort of core/host_sort64.mojo, then a parallel gather). The values
+    hold no NaN (the doors refuse one) and no -0.0 (every score passes `canon0`)."""
+    var out = List[Float64](length=n, fill=0.0)
+    sorted_words_into(values, n, F64P(unsafe_from_address=Int(out.unsafe_ptr())))
     return out^
 
 
@@ -143,25 +155,13 @@ def sorted_words(values: F64P, n: Int) -> List[Float64]:
 def order_stat(sorted: F64P, m: Int, k: Int, clip: Bool) -> Float64:
     """The k-th smallest of the m ascending words (1-based; hazard row 3 outside 1 .. m): k <= 0 is -infinity; k > m
     is +infinity, or the largest word when `clip` (and m > 0)."""
-    if k <= 0:
-        return neg_inf()
-    if k > m:
-        if clip and m > 0:
-            return sorted[m - 1]
-        return pos_inf()
-    return sorted[k - 1]
+    return dv(cw_order_stat(up(sorted), m, k, clip))
 
 
 @always_inline
 def order_stat_low(sorted: F64P, m: Int, k: Int, clip: Bool) -> Float64:
     """The lower tail's k-th smallest (1-based): k <= 0 is -infinity, or the smallest word when `clip`."""
-    if k <= 0:
-        if clip and m > 0:
-            return sorted[0]
-        return neg_inf()
-    if k > m:
-        return pos_inf()
-    return sorted[k - 1]
+    return dv(cw_order_stat_low(up(sorted), m, k, clip))
 
 
 # ---------------------------------------------------------------- hazard rows 4 and 5: folds and draws
@@ -170,12 +170,7 @@ def order_stat_low(sorted: F64P, m: Int, k: Int, clip: Bool) -> Float64:
 @always_inline
 def fold_of_position(p: Int, n: Int, n_splits: Int) -> Int:
     """The fold of the p-th row in the shuffled order: n_splits runs, the first n mod n_splits one row longer."""
-    var q = n // n_splits
-    var r = n % n_splits
-    var border = r * (q + 1)
-    if p < border:
-        return p // (q + 1)
-    return r + (p - border) // q
+    return cw_fold_of_position(p, n, n_splits)
 
 
 def assign_folds(n: Int, n_splits: Int, seed: UInt64, folds: I32P):
@@ -199,7 +194,7 @@ def assign_folds(n: Int, n_splits: Int, seed: UInt64, folds: I32P):
     def draw(unit: Int) {imm chunk, imm n, imm kp, imm key}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows: one Philox position each
             # The 52 high bits are exact in a float64 (< 2^53); a tie is broken by the row index (the sort's rule).
-            kp[i] = (draw_permutation_key(key, 0, i) >> UInt64(12)).cast[DType.float64]()
+            kp[i] = dv(cw_fold_key(key, i))
 
     host_parallelize(draw, units)
     var ids = host_sort_ids64(kp, n)
@@ -217,7 +212,7 @@ def assign_folds(n: Int, n_splits: Int, seed: UInt64, folds: I32P):
 @always_inline
 def unit_draw(key: UInt64, i: Int) -> Float64:
     """Draw i of the stream `key` (hazard row 5): a float32 uniform in [0, 1) widened exactly."""
-    return Float64(draw_unit_float(key, 0, i))
+    return dv(cw_unit_draw(key, i))
 
 
 # ---------------------------------------------------------------- the fixed-order sum

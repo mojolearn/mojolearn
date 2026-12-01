@@ -7,7 +7,9 @@
 `_mojolearn_x_conformal_host`). The operation words below are the CONF_OP_* constants of that file. Python here
 retains the entry and the admission context once, at the first import of a conformal module; nothing runs per call.
 An installation without the binary keeps the package importable: the entry then raises the reason when called.
-The family has no GPU binding: everything runs on the host cores.
+The GPU image of the family (`_mojolearn_x_conformal`, conformal/device.mojo) is connected here too, once, into the
+context as `conformal_gpu_image` (None on a CPU-only installation, the reason as text when a GPU installation cannot
+load it); the doors hand a call admitted to the GPU to it (bindings/conformal_column_door.mojo).
 """
 from . import _backend
 
@@ -55,7 +57,21 @@ def _connect():
 
         def entry(*args):
             raise ModuleNotFoundError(message, name=getattr(error, "name", None))
+    context["conformal_gpu_image"] = _gpu_image()
     return entry, context
+
+
+def _gpu_image():
+    # glue: once, at the first import: the GPU image of the selected tier, or None (CPU-only)
+    if _backend._CPU_ONLY is not None:
+        return None
+    from . import _native_family_bridge
+    _native_family_bridge.connect_bindings("_mojolearn_x_conformal")
+    connections = _native_family_bridge.shared_context()["family_binding_connections"]
+    record = connections["_mojolearn_x_conformal"][_backend.default_mode()]
+    if len(record) == 1:
+        return str(record[0])
+    return record[0]
 
 
 CALL, CONTEXT = _connect()

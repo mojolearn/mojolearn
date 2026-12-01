@@ -80,8 +80,9 @@ class SplitConformalRegressor(_CheckMixin):
         The estimator's own settings decide its parallelism; the conformal step uses every core.
     random_state : int or None, default None
         Accepted for MAPIE compatibility (the split method draws nothing).
-    device : {None, "cpu"}, default None
-        Where the conformal step runs (the CPU); the estimator runs where its own ``device`` says.
+    device : {None, "gpu", "cpu"}, default None
+        Where the conformal step runs: None on this installation's device (the GPU when there is one),
+        ``"gpu"`` on the GPU, ``"cpu"`` on the CPU; the same bits on every device. The estimator runs where its own ``device`` says.
 
     Attributes
     ----------
@@ -198,8 +199,9 @@ class SplitConformalClassifier(_CheckMixin):
         RAPS: the rank after which the penalty applies; None estimates it per level.
     lambda_reg : float, default 0.01
         RAPS: the penalty per rank past ``k_reg``.
-    device : {None, "cpu"}, default None
-        Where the conformal step runs (the CPU); the estimator runs where its own ``device`` says.
+    device : {None, "gpu", "cpu"}, default None
+        Where the conformal step runs: None on this installation's device (the GPU when there is one),
+        ``"gpu"`` on the GPU, ``"cpu"`` on the CPU; the same bits on every device. The estimator runs where its own ``device`` says.
 
     Attributes
     ----------
@@ -317,8 +319,9 @@ class CrossConformalRegressor(_CheckMixin):
         The fold models are fitted one after another, each across every core.
     random_state : int or None, default None
         Seed of the fold shuffle.
-    device : {None, "cpu"}, default None
-        Where the conformal step runs (the CPU); the estimator runs where its own ``device`` says.
+    device : {None, "gpu", "cpu"}, default None
+        Where the conformal step runs: None on this installation's device (the GPU when there is one),
+        ``"gpu"`` on the GPU, ``"cpu"`` on the CPU; the same bits on every device. The estimator runs where its own ``device`` says.
 
     Attributes
     ----------
@@ -425,8 +428,9 @@ class ConformalizedQuantileRegressor(_CheckMixin):
         One level, strictly between 0 and 1.
     prefit : bool, default False
         True: ``estimator`` is a list of three fitted estimators and ``fit`` is not called.
-    device : {None, "cpu"}, default None
-        Where the conformal step runs (the CPU); the estimators run where their own ``device`` says.
+    device : {None, "gpu", "cpu"}, default None
+        Where the conformal step runs: None on this installation's device (the GPU when there is one),
+        ``"gpu"`` on the GPU, ``"cpu"`` on the CPU; the same bits on every device. The estimators run where their own ``device`` says.
 
     Attributes
     ----------

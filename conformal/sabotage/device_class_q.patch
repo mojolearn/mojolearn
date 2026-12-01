@@ -1,0 +1,13 @@
+diff --git a/conformal/device.mojo b/conformal/device.mojo
+index bbdf17a318..fe665fafbf 100644
+--- a/conformal/device.mojo
++++ b/conformal/device.mojo
+@@ -155,7 +155,7 @@ def k_class_q(sorted: UP, m: Int32, levels: UP, l0: Int32, l1: Int32, q: UP):
+     var l = Int(l0) + _tid()
+     if l >= Int(l1):
+         return
+-    q[l] = cw_order_stat(sorted, Int(m), cw_rank(Int(m) + 1, levels[l]), False)
++    q[l] = cw_order_stat(sorted, Int(m), cw_rank(Int(m) + 2, levels[l]), False) # SABOTAGE conformal-device-class-q (lane cov-nf-c-gpu-conformal): the device class quantile ranks over m + 2
+ 
+ 
+ def k_class_sets(proba: UP, n: Int32, k_classes: Int32, kind: Int32, last: Int32, lam: UInt64, randomized: Int32,
