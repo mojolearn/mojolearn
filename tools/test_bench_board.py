@@ -2311,6 +2311,93 @@ def test_tree_command_builds_only_the_planned_own_arms(tmp_path):
     assert got[got.index("--arms") + 1] == "catboost-gpu"
 
 
+def test_ours_two_spellings_of_the_positive_class_weight_read_back_without_conflict():
+    # measure-smoke-trees-1 (2026-11-30, L40S nvc-measure-smoke-r11-20261201T032736Z-1cbce2): the trees driver gives
+    # ours class_weights=[1.0, w] on the binary lanes and GradientBoosting now also reads back scale_pos_weight=None
+    # (its other spelling). Both mapped to scale_pos_weight, w against 1.0, and the --params-only probe raised
+    # "conflicting aliases": six planned rows (gbdt-depthwise/-symmetric/-lossguide x istella/taxi) were never raced.
+    P = bb._params_mod()
+    got = P.canonical("mojolearn", {"class_weights": [1.0, 3.5], "scale_pos_weight": None})
+    assert got["scale_pos_weight"] == (3.5, "class_weights")
+    assert P.canonical("mojolearn", {"scale_pos_weight": None, "class_weights": [1.0, 3.5]})["scale_pos_weight"][0] == 3.5
+    assert P.canonical("mojolearn", {"class_weights": None, "scale_pos_weight": 2.0})["scale_pos_weight"][0] == 2.0
+    assert P.canonical("mojolearn", {"class_weights": None, "scale_pos_weight": None})["scale_pos_weight"][0] == 1.0
+    assert P.canonical("mojolearn", {"class_weights": [1.0, 2.0], "scale_pos_weight": 2.0})["scale_pos_weight"][0] == 2.0
+    with pytest.raises(P.ParamsRefused):
+        P.canonical("mojolearn", {"class_weights": [1.0, 3.5], "scale_pos_weight": 2.0})
+    # the opponent side is unchanged: XGBoost's scale_pos_weight None is its unit weight
+    assert P.canonical("xgboost", {"scale_pos_weight": None})["scale_pos_weight"][0] == 1.0
+    # the whole check of the read-back the driver produced does not raise
+    ours = {"__record__": True, "library": "mojolearn", "source": "get_params",
+            "params": {"class_weights": [1.0, 3.5], "scale_pos_weight": None, "n_estimators": 10}}
+    xgb = {"__record__": True, "library": "xgboost", "source": "get_params",
+           "params": {"scale_pos_weight": 3.5, "n_estimators": 10}}
+    report = P.check("gbdt-depthwise", {"ours": ours, "xgboost-gpu": xgb}, family="trees")
+    assert not any("conflicting aliases" in p or "scale_pos_weight" in p for p in report["problems"])
+
+
+#: GradientBoosting constructor names that are spellings of one setting, and a set value for each (the guard below
+#: fails when a new second spelling appears, so its None is decided here and not on a box)
+_OURS_SPELLINGS = {"scale_pos_weight": {"class_weights": [1.0, 3.5], "scale_pos_weight": 3.5}}
+
+
+def test_every_second_spelling_of_a_gradient_boosting_setting_reads_back_with_the_other_unset():
+    with open(os.path.join(HERE, "..", "python", "mojolearn", "ensemble.py")) as fh:
+        src = fh.read()
+    m = re.search(r"^_INIT_NAMES = \(([^)]*)\)", src, re.M)
+    assert m, "ensemble.py _INIT_NAMES not found"
+    names = re.findall(r"'([A-Za-z0-9_]+)'", m.group(1))
+    P = bb._params_mod()
+    own, shared = P.ALIASES.get("mojolearn", {}), P.ALIASES["*"]
+    groups = {}
+    for name in names:
+        if name in P.IGNORE:
+            continue
+        rule = own.get(name, shared.get(name, name))
+        groups.setdefault(rule if isinstance(rule, str) else rule[0], []).append(name)
+    shared_canon = {c: g for c, g in groups.items() if len(g) > 1}
+    assert set(shared_canon) == set(_OURS_SPELLINGS), (
+        "GradientBoosting names that map to one canonical setting changed: %r; add each to _OURS_SPELLINGS and "
+        "make its None 'not given' in bench_board_params.ALIASES['mojolearn']" % shared_canon)
+    for canon, group in shared_canon.items():
+        for given in group:
+            params = {n: (_OURS_SPELLINGS[canon][n] if n == given else None) for n in group}
+            for order in (params, dict(reversed(list(params.items())))):
+                got = P.canonical("mojolearn", order)        # raises ParamsRefused on a conflict
+                assert got[canon][0] == P.canonical("mojolearn", {given: params[given]})[canon][0]
+
+
+def test_tree_probe_that_exits_nonzero_reports_its_cause(tmp_path):
+    # measure-smoke-trees-1 (2026-11-30): the crashed probe left the smoke saying only "no parameter records";
+    # the rc and the driver's last line now reach the preflight as "parameter probe failed (rc N): <arm>: <cause>"
+    ctx = {"python": "py", "tree_driver": "drv", "vendor": "nvidia", "rounds": 1,
+           "arm_budget_s": 1, "race_deadline_s": 2}
+    race = dict(family="trees", lane="gbdt-depthwise", dataset="taxi", rows=2000, opponents=[],
+                our_arms={"ours": "identical", "ours-prebinned": "identical"}, arms=["ours", "ours-prebinned"],
+                id="trees/gbdt-depthwise/taxi/rows=2000")
+    cause = ("bench_board_params.ParamsRefused: conflicting aliases for scale_pos_weight: class_weights and "
+             "scale_pos_weight")
+
+    def fake_run(cmd_, env, log, deadline, nice=None):
+        with open(log, "a") as fh:
+            fh.write("=== 2026-12-01T03:38:23Z old run\nold failure\n")
+            fh.write("=== 2026-12-01T03:39:00Z drv --params-only\nFSPEED-NOTE x\nTraceback (most recent call last):\n"
+                     "  File \"x\", line 1\n%s\n\n" % cause)
+        return 1, {}
+
+    monkey = bb.probe_run
+    try:
+        bb.probe_run = fake_run
+        got = bb.params_probe(dict(ctx, out=str(tmp_path), nice=0, data_root=str(tmp_path)), race,
+                              ["ours", "ours-prebinned"])
+    finally:
+        bb.probe_run = monkey
+    assert set(got) == {"ours", "ours-prebinned"}
+    assert all(p["probe_rc"] == 1 and p["probe_error"] == cause and "record" not in p for p in got.values())
+    audit = {"verdict": "REFUSED", "problems": ["parameter probe failed (rc 1): ours: " + cause]}
+    assert bb.preflight_disposition(race, audit) == "FAILED"
+
+
 def test_stored_part_only_opponent_is_marked_clock_changed():
     """2026-11-30: our classical / classical2 / algos time is the whole operation; a stored opponent cell timed on a
     part-only clock keeps its ratio and is marked CLOCK-CHANGED (never re-scored); one measured this run is not."""

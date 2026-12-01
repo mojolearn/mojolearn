@@ -3928,6 +3928,16 @@ def params_probe(ctx, race, arms, scorer=None):
                         "hardware": libs[arm].get("hardware_receipt"),
                         "environment": libs[arm].get("runtime_environment"),
                         "device_name": libs[arm].get("device_name"), "probe_process": process}
+        if rc:
+            # measure-smoke-trees-1 (2026-11-30): a driver that exits non-zero before its read-back (the
+            # ParamsRefused traceback of gbdt-depthwise/-symmetric/-lossguide in nvc-measure-smoke-r11-...-1cbce2)
+            # left its arms absent, and the smoke said only "no parameter records; missing parameter/version
+            # probe: ours". Each arm without a read-back now carries the rc and the driver's last line, so the
+            # preflight reports "parameter probe failed (rc N): <arm>: <cause>" (a FAILED recipe, as before).
+            last = probe_last_error(text)
+            for arm in arms:
+                if arm not in out:
+                    out[arm] = {"probe_rc": rc, "probe_error": last, "probe_process": process}
         return out
     cmd, extra, ceiling = globals()[_PARAMS_ONLY_CMD[race["family"]]](ctx, sub)
     extra = dict(extra, **loop_env(ctx, race))         # A/B LOOP MODE: the probe reads back the capped params too
@@ -3966,6 +3976,15 @@ def params_probe(ctx, race, arms, scorer=None):
                     "probe_process": dict(process, arm=info.get("probe_process")) if info.get("probe_process")
                     else process}
     return out
+
+
+def probe_last_error(text):
+    """The last non-empty line of the last probe run in a probe log (the exception line of a traceback), at most 400
+    characters; None when the run printed nothing."""
+    lines = text.splitlines()
+    starts = [i for i, line in enumerate(lines) if re.match(r"=== \d{4}-\d\d-\d\dT", line)]
+    tail = [line.strip() for line in lines[starts[-1] + 1 if starts else 0:] if line.strip()]
+    return tail[-1][:400] if tail else None
 
 
 #: A driver's refusal line for one arm in a probe log: FSPEED-REFUSED (trees), ALGOS-REFUSED (algos), ...
@@ -4051,8 +4070,9 @@ def preflight_check(ctx, race, arms):
     report["problems"].extend("probe refused %s: %s" % kv for kv in sorted(refused.items()))
     # Failed probes still retain their settings for diagnosis; partial output
     # from a failed process can never admit a timed race.
-    report["problems"].extend("parameter probe failed (rc %s): %s" % (p["probe_rc"], a)
-                              for a, p in probes.items() if p.get("probe_rc"))
+    report["problems"].extend("parameter probe failed (rc %s): %s%s" % (
+        p["probe_rc"], a, (": " + p["probe_error"]) if p.get("probe_error") else "")
+        for a, p in probes.items() if p.get("probe_rc"))
     report["startup_failures"] = {a: p["startup_failure"] for a, p in probes.items()
                                   if p.get("startup_failure")}
     report["problems"].extend("worker startup failed: " + a for a in report["startup_failures"])
