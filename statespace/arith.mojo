@@ -184,7 +184,9 @@ def tdot[W: Int](a: SP, sa: Int, b: SP, sb: Int, k: Int) -> Float32:
     """sum_{i < k} a[i sa] * b[i sb] (k <= W, W a power of two up to 64). PINNED ORDER: the k products (pinned) fill
     lanes 0 .. k - 1 of a W-lane vector, the rest are +0; the vector is folded as a binary tree, lane i + W/2^(l+1)
     added into lane i at level l. The same tree on every column, whatever runs it."""
-    comptime assert W == 2 or W == 4 or W == 8 or W == 16 or W == 32 or W == 64, "tdot: the width is a power of two, 2 .. 64"
+    comptime assert W == 2 or W == 4 or W == 8 or W == 16 or W == 32 or W == 64, (
+        "tdot: the width is a power of two, 2 .. 64"
+    )
     var v = Array[Float32, W](fill=Float32(0.0))
     comptime for i in range(W):
         if i < k:

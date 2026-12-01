@@ -349,7 +349,7 @@ def _dim_of(value: PythonObject, axis_from_end: Int, batched: Bool, context: Pyt
 
 
 def _model(mut job: SsJob, which: Int, source: PythonObject, who: String, name: String, rows: Int, cols: Int,
-           d: _Dims, default: Int, context: PythonObject) raises -> _Slot:
+           d: _Dims, dflt: Int, context: PythonObject) raises -> _Slot:
     """A model array of logical shape (rows, cols) (cols 0: a vector of `rows`): None takes pykalman's default
     (identity or zeros) made here; a given array is shared, or per filter with a leading axis of n_filters when X
     holds several filters. A 3-D matrix beside a single filter is pykalman's time-varying form, refused by name."""
@@ -360,7 +360,7 @@ def _model(mut job: SsJob, which: Int, source: PythonObject, who: String, name: 
     var words = rows * max(cols, 1)
     if source is None:
         var vals = List[Float32](length=words, fill=Float32(0.0))
-        if default == _DEF_IDENTITY:
+        if dflt == _DEF_IDENTITY:
             for i in range(min(rows, cols)):  # driver-loop: over the identity's diagonal
                 vals[i * cols + i] = Float32(1.0)
         return _Slot(job.default_words(vals^), 0)

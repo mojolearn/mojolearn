@@ -333,7 +333,8 @@ def uc_request(mut c: Case, flags: Int, period: Int, maxiter: Int) -> KalmanRequ
 
 
 def check_uc_fit() raises:
-    var flags = SS_UC_LEVEL | SS_UC_STOCH_LEVEL | SS_UC_TREND | SS_UC_STOCH_TREND | SS_UC_IRREGULAR | SS_UC_STOCH_SEASONAL
+    var flags = (SS_UC_LEVEL | SS_UC_STOCH_LEVEL | SS_UC_TREND | SS_UC_STOCH_TREND | SS_UC_IRREGULAR
+                 | SS_UC_STOCH_SEASONAL)
     var batch = _uc_case(3, 36, flags, 4, 41)
     ss_run_host(uc_request(batch, flags, 4, 200))
     var k = uc_params(flags, 4)

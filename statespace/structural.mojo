@@ -32,7 +32,8 @@ prior); the smoothed states and covariances are returned transposed to statsmode
 from statespace.arith import SP, sadd, ssub, smul, sdiv, slog, sexp, sload, is_missing, tdot, tree_sum
 from statespace.mat import mirror_lower, copy_words, gj_inverse, mat_mul
 from statespace.request import (
-    ss_status, SS_ST_UC_FAILED, SS_UC_LEVEL, SS_UC_TREND, SS_UC_STOCH_LEVEL, SS_UC_STOCH_TREND, SS_UC_STOCH_SEASONAL, SS_UC_IRREGULAR,
+    ss_status, SS_ST_UC_FAILED, SS_UC_TREND, SS_UC_STOCH_LEVEL, SS_UC_STOCH_TREND, SS_UC_STOCH_SEASONAL,
+    SS_UC_IRREGULAR,
 )
 from statespace.kalman import (
     wmat, wvec, kf_predict, kf_update, kf_filter_one, kf_smooth_one, W_PP, W_PF, W_KT, W_A, W_LP, W_D, W_E, W_G,
@@ -262,8 +263,8 @@ def uc_fit_one[W: Int](
 ) -> Int32:
     """Fit series b (module docstring). Writes extra (k + UC_EXTRA words: the variances, llf, aic, bic, nobs used,
     iterations, converged), the smoothed states (n, nt) to out_mean and covariances (n, n, nt) to out_cov, through
-    the scratch smean (nt, n), scov (nt, n, n), pm, pc and the terms row llt. Returns 0, or 1 when no variances give
-    a likelihood (too few observations)."""
+    the scratch smean (nt, n), scov (nt, n, n), pm, pc and the terms row llt. Returns 0, or the status word
+    (SS_ST_UC_FAILED when no variances give a likelihood; the smoother's refusal)."""
     var k = uc_params(flags, period)
     var y = x + b * nt
     var lt = llt + b * nt

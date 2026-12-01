@@ -70,7 +70,8 @@ def _(ml, X, yc, yr, Xh=None):
 
     def kf(f, h, q, r, n):
         return S.KalmanFilter(transition_matrices=f, observation_matrices=h, transition_covariance=q,
-                              observation_covariance=r, initial_state_covariance=np.float32(4.0) * np.eye(n, dtype=np.float32))
+                              observation_covariance=r,
+                              initial_state_covariance=np.float32(4.0) * np.eye(n, dtype=np.float32))
 
     return _functions_resident(ml, "statespace.KalmanFilter", lambda p: dict(
         filt=_functions_d(kf(F, H, Q, R, 4).filter(p(Xb))),
