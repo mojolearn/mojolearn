@@ -1,13 +1,13 @@
 diff --git a/pharmadev/be_bodies.mojo b/pharmadev/be_bodies.mojo
-index d8577f6..4cd565a 100644
+index f72e64db70..3b47c44cb9 100644
 --- a/pharmadev/be_bodies.mojo
 +++ b/pharmadev/be_bodies.mojo
-@@ -178,7 +178,7 @@ def pd_be_metric(design: Int, test: F64Ptr, n_t: Int, reference: F64Ptr, n_r: In
-             s2 = (m1.ss + m2.ss) / df
-             var_est = 0.25 * s2 * (1.0 / Float64(n1) + 1.0 / Float64(n2))
-         mse = 0.5 * s2
--    var se = sqrt(var_est)
-+    var se = sqrt(var_est) * 1.000001  # SABOTAGE pharmadev-be-se-cpu (lane nf-pharmadev): the standard error 1e-6 high
-     var tq = student_ppf(1.0 - alpha, df)
-     var lo = est - tq * se
-     var hi = est + tq * se
+@@ -208,7 +208,7 @@ def pd_be_metric(design: Int, test: WPtr, n_t: Int, reference: WPtr, n_r: Int, s
+             s2 = ddiv(dadd(ss1, ss2), df)
+             var_est = dmul(dmul(_QUARTER, s2), dadd(ddiv(D64_ONE, dfrom_int(n1)), ddiv(D64_ONE, dfrom_int(n2))))
+         mse = dmul(D64_HALF, s2)
+-    var se = dsqrt(var_est)
++    var se = dmul(dsqrt(var_est), UInt64(0x3FF000010C6F7A0B))  # SABOTAGE pharmadev-be-se (lane nf-pharmadev): se 1e-6 high
+     var tq = be_student_ppf(dsub(D64_ONE, alpha), df)
+     var lo = dsub(est, dmul(tq, se))
+     var hi = dadd(est, dmul(tq, se))
