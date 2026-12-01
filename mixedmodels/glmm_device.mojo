@@ -19,9 +19,10 @@ from mixedmodels.common import F64P, I32P, MmLayout, mm_ptr, mm_inf, mm_leaf_cou
 from mixedmodels.gee import MM_COV_INDEPENDENCE
 from mixedmodels.wptr import mm_wptr, mm_sptr
 from mixedmodels.gee_words import WP, SP
-from mixedmodels.gee_device import (
-    MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device, mmw_gather_device, gee_fit_device,
+from mixedmodels.device_common import (
+    MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device, mmw_gather_device,
 )
+from mixedmodels.gee_device import gee_fit_device
 from mixedmodels.lmm_words import I32W
 from mixedmodels.glmm_words import (
     glmm_lower_w, glmm_leaf_w, glmm_total_w, glmm_info_leaf_w, glmm_cov_w, glmm_mode_w, glmm_mean_row_w,

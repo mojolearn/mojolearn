@@ -1,11 +1,11 @@
 diff --git a/mixedmodels/gee_device.mojo b/mixedmodels/gee_device.mojo
 --- a/mixedmodels/gee_device.mojo
 +++ b/mixedmodels/gee_device.mojo
-@@ -103,6 +103,7 @@
+@@ -78,6 +78,7 @@
      if i >= Int(n):
          return
      gee_row_w(i, Int(family), x, off, y, Int(p), beta, mu, resid)
 +    mu[i] = resid[i]  # SABOTAGE (coverage-mixed-gee-device-rows)
  
  
- def mm_gather_kernel(src: WP, cols: Int32, order: SP, dst: WP, n: Int32):
+ # ---------------------------------------------------------------- the driver

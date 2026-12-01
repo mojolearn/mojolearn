@@ -10,7 +10,7 @@ from core.d64_words import D64_ZERO, dw
 from mixedmodels.common import F64P
 from mixedmodels.wptr import mm_wptr
 from mixedmodels.gee_words import WP
-from mixedmodels.gee_device import MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device
+from mixedmodels.device_common import MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device
 from mixedmodels.reads_words import (
     mm_offset_row_w, mm_count_leaf_w, mm_count_leaves, mm_predict_row_w, mm_conf_int_w,
 )
