@@ -86,6 +86,7 @@ def mm_gee_fit(args: PythonObject, context: PythonObject) raises -> PythonObject
         var sp = start.ptr()
         for k in range(p):  # small-loop(coefficients)
             beta0[k] = sp[k]
+        _ = start^  # sp reads it through the loop above
     var cov_word = mm_text(args[5], b)
     var cov_type = MM_COV_ROBUST
     if cov_word == "robust":

@@ -380,6 +380,7 @@ def lmm_fit(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: Int, layo
 
     host_parallelize(task, units)
     _ = len(work)
+    _ = len(d.stats)  # sp reads it in task above
     fit.fitted = mm_lmm_fitted(x, z, codes, n, p, q, best.beta, blups)
     fit.resid = mm_resid(y, fit.fitted, n)
     fit.fe_params = best.beta.copy()

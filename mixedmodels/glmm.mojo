@@ -391,6 +391,7 @@ def glmm_fit(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: Int, lay
                 up[g * q + a] = s
 
     host_parallelize(conditional_modes, units)
+    _ = len(d.modes)  # mp reads it in conditional_modes above
     var beta = List[Float64](length=p, fill=0.0)
     for k in range(p):  # small-loop
         beta[k] = best[k]
