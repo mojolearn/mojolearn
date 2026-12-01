@@ -577,10 +577,31 @@ def _sequential_add_named(mut mods: NativeModules, model: PythonObject, kind: St
         args = Python.list(t_heads, t_states, 0, 0, 0, 0)
     # lm_head (lane neural-blocks-3-lm)
     elif kind == "lm_head":
-        var options = _arguments(mods, kind, supplied, keywords, Python.tuple("vocab"), Python.tuple(None), 1)
-        var vocab = _positive(options[0], "vocab", 2, context)
-        a0 = PythonObject(vocab)
-        args = Python.list(vocab, 0, 0, 0, 0, 0)
+        # p090n-blocks: `tie` names an earlier embedding layer whose table the head reads (words (vocab, tie, 1, 0,
+        # 0, 0); an untied head's words are those of before); vocab then defaults to the embedding's
+        var options = _arguments(mods, kind, supplied, keywords, Python.tuple("vocab", "tie"),
+                                 Python.tuple(None, None), 0)
+        if options[1] is None:
+            if options[0] is None:
+                raise Error("TypeError: lm_head is missing vocab")
+            var vocab = _positive(options[0], "vocab", 2, context)
+            a0 = PythonObject(vocab)
+            args = Python.list(vocab, 0, 0, 0, 0, 0)
+        else:
+            var tlayers = py_item(sequential_fields(model), nk[].k__layers)
+            if not _integer(options[1], context) or Bool(py=options[1] < PythonObject(0)) or Bool(
+                    py=options[1] >= PythonObject(len(tlayers))):
+                raise Error("tie must be the index of an earlier layer")
+            var tie = Int(py=options[1])
+            var tied = tlayers[tie]
+            if Int(py=tied[0]) != Int(py=codes["embedding"]):
+                raise Error("tie must name an embedding layer")
+            var table_rows = Int(py=tied[4][0])
+            if options[0] is not None and _positive(options[0], "vocab", 2, context) != table_rows:
+                raise Error("vocab must equal the tied embedding's num_embeddings")
+            a0 = PythonObject(table_rows)
+            a1 = PythonObject(tie)
+            args = Python.list(table_rows, tie, 1, 0, 0, 0)
     # end lm_head
     elif kind == "rnn" or kind == "lstm" or kind == "gru" or kind == "projected_lstm":
         # nn-recurrent begin: PyTorch's num_layers, dropout, bidirectional, and the output (every step's state or
@@ -987,6 +1008,92 @@ def _added_kind(mut mods: NativeModules, kind: String, supplied: PythonObject, k
         a1 = PythonObject(1)
         args = Python.list(a0, 1, 0, 0, 0, 0)
     # nn-extra end
+    # p090n-blocks begin (autograd/nn_block_kinds.mojo codes 96, 98): mamba1_block and mamba3_block take no
+    # arguments (a bare add's zero words are their description)
+    elif kind == "mamba2_block":
+        var options = _arguments(mods, kind, supplied, keywords, Python.tuple("dt_limit"),
+                                 Python.tuple(Python.tuple(0.0, py_call(b.float, PythonObject("inf")))), 0)
+        var lim = options[0]
+        if not Bool(py=py_call(b.isinstance, lim, Python.tuple(b.tuple, b.list))) or len(lim) != 2:
+            raise Error("dt_limit must be a (lo, hi) pair of floats")
+        var lo = Float32(Float64(py=py_call(b.float, lim[0])))
+        var hi = Float32(Float64(py=py_call(b.float, lim[1])))
+        if not isfinite(lo) or not (lo >= Float32(0)) or not (hi > lo):
+            raise Error("dt_limit must be (lo, hi) with 0 <= lo < hi (hi may be inf)")
+        var hi_bits = Int(bitcast[DType.int32](hi))
+        a1 = PythonObject(hi_bits)
+        f = py_call(b.float, lim[0])
+        args = Python.list(0, hi_bits, 0, 0, 0, 0)
+    elif kind == "transformer_block":
+        # TransformerBlock's options under its names and defaults (head_dim is d_model // n_heads; rope_scaling
+        # and attn_softcap are refused by name: mojolearn.TransformerBlock takes them)
+        var options = _arguments(mods, kind, supplied, keywords,
+            Python.tuple("n_heads", "intermediate_size", "n_kv_heads", "window", "rope_theta", "rope_dim",
+                         "rope_scaling", "qkv_bias", "o_bias", "norm", "norm_eps", "norm_bias", "mlp", "mlp_bias",
+                         "qk_norm", "attn_softcap"),
+            Python.tuple(None, None, None, 0, 10000.0, None, None, False, False, "rmsnorm", 1e-6, False, "swiglu",
+                         False, False, None), 2)
+        var heads = _positive(options[0], "n_heads", 1, context)
+        var inter = _positive(options[1], "intermediate_size", 1, context)
+        var kv = heads
+        if options[2] is not None:
+            kv = _positive(options[2], "n_kv_heads", 1, context)
+        if heads % kv != 0:
+            raise Error("n_heads must be a multiple of n_kv_heads")
+        if not _integer(options[3], context) or Bool(py=options[3] < PythonObject(0)):
+            raise Error("window must be an integer >= 0")
+        var window = Int(py=options[3])
+        var theta = Float32(Float64(py=py_call(b.float, options[4])))
+        if not isfinite(theta) or not (theta > Float32(0)):
+            raise Error("rope_theta must be a finite positive number")
+        var rope_dim = 0
+        if options[5] is not None:
+            rope_dim = _positive(options[5], "rope_dim", 2, context)
+            if rope_dim > 0xFFFF:
+                raise Error("rope_dim must be at most 65535")
+        if options[6] is not None:
+            raise Error("ValueError: transformer_block does not take rope_scaling; mojolearn.TransformerBlock does")
+        if options[15] is not None:
+            raise Error("ValueError: transformer_block does not take attn_softcap; mojolearn.TransformerBlock does")
+        var flags = 0
+        var bit_names = Python.tuple("qkv_bias", "o_bias", "norm_bias", "mlp_bias", "qk_norm")
+        var bit_slots: List[Int] = [7, 8, 11, 13, 14]
+        for k in range(5):  # small-loop(5 boolean options): admission, no data
+            var v = options[bit_slots[k]]
+            if not Bool(py=py_call(b.isinstance, v, b.bool)):
+                raise Error(String(bit_names[k]) + " must be True or False")
+            if Bool(py=v):
+                flags |= 1 << k
+        var norm = String(py_call(b.str, options[9])) if Bool(py=py_call(b.isinstance, options[9], b.str)) else String("")
+        var nk_kind = 0 if norm == "rmsnorm" else (1 if norm == "layernorm" else (2 if norm == "rmsnorm_offset" else -1))
+        if nk_kind < 0:
+            raise Error("norm must be 'rmsnorm', 'layernorm' or 'rmsnorm_offset'")
+        var mlp = String(py_call(b.str, options[12])) if Bool(py=py_call(b.isinstance, options[12], b.str)) else String("")
+        var mk_kind = -1
+        if mlp == "swiglu":
+            mk_kind = 0
+        elif mlp == "gelu":
+            mk_kind = 1
+        elif mlp == "gelu_tanh":
+            mk_kind = 2
+        elif mlp == "geglu":
+            mk_kind = 3
+        elif mlp == "geglu_tanh":
+            mk_kind = 4
+        if mk_kind < 0:
+            raise Error("mlp must be 'swiglu', 'gelu', 'gelu_tanh', 'geglu' or 'geglu_tanh'")
+        var eps = Float32(Float64(py=py_call(b.float, options[10])))
+        if not isfinite(eps) or not (eps > Float32(0)):
+            raise Error("norm_eps must be a finite positive number")
+        # autograd/nn_block_kinds.mojo _TF_*: the five flags, the norm (2 bits at 5), the MLP (3 bits at 7),
+        # rope_dim (16 bits at 10)
+        flags |= (nk_kind << 5) | (mk_kind << 7) | (rope_dim << 10)
+        var eps_bits = Int(bitcast[DType.int32](eps))
+        a0 = PythonObject(heads)
+        a1 = PythonObject(kv)
+        f = py_call(b.float, options[4])
+        args = Python.list(heads, kv, inter, window, flags, eps_bits)
+    # p090n-blocks end
     else:
         raise Error("TypeError: " + kind + " takes no arguments")
 
@@ -1055,6 +1162,7 @@ comptime _CODE_BRANCH = 19
 comptime _CODE_CONCAT = 20
 # lane neural-blocks: the multiply layer (autograd/model_blocks.mojo LAYER_MULTIPLY) reads an earlier output
 comptime _CODE_MULTIPLY = 37
+comptime _CODE_LM_HEAD = 45  # p090n-blocks: the tied head's reference is renumbered (autograd/model_blocks.mojo)
 # lane nn-layers-3d: the two layers _sample_shape_here appends to a partial model so it parses
 comptime _CODE_FLATTEN = 11
 comptime _CODE_LINEAR = 1
@@ -1104,6 +1212,11 @@ def _emit(mut mods: NativeModules, model: PythonObject, sub: PythonObject, entry
             if src >= -1:
                 py_setitem(args, 2, _remap(src, base, entry))
         # nn-attention end
+        # p090n-blocks: a tied lm_head's embedding (a1, when a2 is 1) is a layer of the sub-model
+        elif code == _CODE_LM_HEAD and Int(py=args[2]) == 1:
+            var tied = _remap(Int(py=args[1]), base, entry)
+            py_setitem(args, 1, tied)
+            a1 = PythonObject(tied)
         _ = py_call(layers.append, Python.tuple(layer[0], a0, a1, layer[3], py_call(b.tuple, args)))
     return entry if count == 0 else base + count - 1
 
