@@ -271,14 +271,7 @@ def _metal_op[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0
     var pr = jet_words_of[K, T](r)
     var u = Int(bitcast[DType.uint32](pa[JetN[K, T].OV]))
     var z = (u * (u + 1)) & 1
-    comptime if OP == _OP_JADD or OP == _OP_JSUB:
-        _jlane_words[K, T, S, OP](pa, pb, Float32(0.0), pr, z)
-    comptime if OP == _OP_JSCALE:
-        _jlane_words[K, T, S, OP](pa, pa, c0, pr, z)
-    comptime if OP == _OP_JMUL:
-        _jmul_words[K, T, S](pa, pb, pr, z)
-    comptime if OP == _OP_JCHAIN:
-        _jchain_words[K, T, S](pa, c0, c1, c2, c3, pr, z)
+    _jop_words[K, T, S, OP](pa, pb, c0, c1, c2, c3, pr, z)
     # r was written through pr: named here, after the loops (AGENTS.md part 6)
     return r
 
@@ -316,7 +309,7 @@ def _third_slots[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T],
 
 @always_inline
 def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
-    comptime if is_apple_gpu():
+    comptime if S and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JADD](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
     elif S and T > 1:
         return _third[K, T, S, _OP_JADD](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0), ar)
@@ -327,7 +320,7 @@ def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeAren
 @always_inline
 def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     """Below third order only (a third-order op takes the thread's workspace)."""
-    comptime if is_apple_gpu():
+    comptime if S and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JADD](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
     else:
         comptime assert not (S and T > 1), "a third-order jadd takes the thread's NlmeArena"
@@ -438,94 +431,122 @@ def _t3_zero_tail[K: Int, T: Int](pr: JetWords):
 
 
 @always_inline
-def _jlane_words[K: Int, T: Int, S: Bool, OP: Int](pa: JetWords, pb: JetWords, c: Float32, pr: JetWords, z: Int):
-    """Lane-wise ops (jadd, jsub, jscale): every used lane of the result from the same lane of the operands, in
-    runtime loops over the words (the notes above): the value and the K gradient lanes, the Hessian lanes when `S`,
-    the third-order lanes when `S and T > 1`. pb is read only by jadd and jsub. The lanes past the width are not
-    written (`_t3_zero_tail` for a caller whose result words are reused)."""
+def _hs[K: Int, T: Int](a: Int, b: Int) -> Int:
+    """The word of Hessian lane (a, b), a <= b: TT + hixk[K](a, b) without its ordering selects (a (a - 1) is even
+    and not negative, so the shift is the floor division)."""
+    return JetN[K, T].TT + a * K - ((a * (a - 1)) >> 1) + (b - a)
+
+
+@always_inline
+def _w_d[K: Int, T: Int, OP: Int](pa: JetWords, pb: JetWords, av: Float32, bv: Float32, c0: Float32, c1: Float32,
+                                  pr: JetWords, i: Int):
+    """Gradient lane i of op OP over the words (c0: jscale's constant; c1: jchain's first derivative)."""
+    comptime D = JetN[K, T].OV - 8
+    comptime if OP == _OP_JMUL:
+        pr[D + i] = _jmul_d(av, bv, pa[D + i], pb[D + i])
+    elif OP == _OP_JCHAIN:
+        pr[D + i] = ml(c1, pa[D + i])
+    else:
+        pr[D + i] = _lane[OP](pa[D + i], pb[D + i], c0)
+
+
+@always_inline
+def _w_h[K: Int, T: Int, OP: Int](pa: JetWords, pb: JetWords, av: Float32, bv: Float32, c0: Float32, c1: Float32,
+                                  c2: Float32, pr: JetWords, i: Int, j: Int):
+    """Hessian lane (i <= j) of op OP over the words (c1, c2: jchain's first and second derivatives)."""
+    comptime D = JetN[K, T].OV - 8
+    var m = _hs[K, T](i, j)
+    comptime if OP == _OP_JMUL:
+        pr[m] = _jmul_h(av, bv, pa[m], pb[m], pa[D + i], pb[D + j], pa[D + j], pb[D + i])
+    elif OP == _OP_JCHAIN:
+        pr[m] = _jchain_h(c1, c2, pa[D + i], pa[D + j], pa[m])
+    else:
+        pr[m] = _lane[OP](pa[m], pb[m], c0)
+
+
+@always_inline
+def _w_t[K: Int, T: Int, OP: Int](pa: JetWords, pb: JetWords, av: Float32, bv: Float32, c0: Float32, c1: Float32,
+                                  c2: Float32, c3: Float32, pr: JetWords, n: Int, i: Int, j: Int, k: Int):
+    """Third-order lane n = h3ixk[K](i, j, k), i <= j <= k, of op OP over the words (c1, c2, c3: jchain's first,
+    second and third derivatives)."""
+    comptime D = JetN[K, T].OV - 8
+    comptime if OP == _OP_JMUL:
+        var hij = _hs[K, T](i, j)
+        var hik = _hs[K, T](i, k)
+        var hjk = _hs[K, T](j, k)
+        pr[n] = _jmul_t(av, bv, pa[n], pb[n], pa[D + i], pa[D + j], pa[D + k], pb[D + i], pb[D + j], pb[D + k],
+                        pa[hij], pa[hik], pa[hjk], pb[hij], pb[hik], pb[hjk])
+    elif OP == _OP_JCHAIN:
+        var hij = _hs[K, T](i, j)
+        var hik = _hs[K, T](i, k)
+        var hjk = _hs[K, T](j, k)
+        pr[n] = _jchain_t(c1, c2, c3, pa[D + i], pa[D + j], pa[D + k], pa[hij], pa[hik], pa[hjk], pa[n])
+    else:
+        pr[n] = _lane[OP](pa[n], pb[n], c0)
+
+
+@always_inline
+def _jop_words[K: Int, T: Int, S: Bool, OP: Int](pa: JetWords, pb: JetWords, c0: Float32, c1: Float32, c2: Float32,
+                                                 c3: Float32, pr: JetWords, z: Int):
+    """Op OP (jadd, jsub, jscale, jmul, jchain) over the raw words of its operands (pa; pb for jadd, jsub, jmul)
+    into the words of its result (pr), every used lane by its lane function, in ONE run-time loop (the notes above):
+    over the third-order lanes (the triples i <= j <= k in their packed order, so the loop index is
+    h3ixk[K](i, j, k)) when `S and T > 1`, with the Hessian lane (i, j) written at the first triple of its pair
+    (k == j) and the gradient lane i at the first triple of its row; over the Hessian lanes (the pairs i <= j) when
+    `S` at T == 1, the gradient lane i at the first pair of its row; over the K gradient lanes otherwise. No lane
+    reads a result lane, so the order the lanes are written in changes no word. The lanes past the width are not
+    written (`_t3_zero_tail` for a caller whose result words are reused). c0: jscale's constant or jchain's value;
+    c1, c2, c3: jchain's derivatives. `z` is 0: added to the trip count where the caller wants a count the compiler
+    cannot fold (`_metal_op`)."""
     comptime J = JetN[K, T]
-    comptime D = J.OV - 8
-    comptime H = J.TT
     comptime NH = (K * (K + 1)) // 2
     comptime NT = (K * (K + 1) * (K + 2)) // 6
-    pr[J.OV] = _lane[OP](pa[J.OV], pb[J.OV], c)
-    for i in range(K + z):
-        pr[D + i] = _lane[OP](pa[D + i], pb[D + i], c)
-    comptime if S:
-        for m in range(NH + z):
-            pr[H + m] = _lane[OP](pa[H + m], pb[H + m], c)
-    comptime if S and T > 1:
-        for n in range(NT + z):
-            pr[n] = _lane[OP](pa[n], pb[n], c)
-
-
-@always_inline
-def _jmul_words[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords, z: Int):
-    """jmul over the raw words, lanes in runtime loops (the notes above; orders as `_jlane_words`)."""
-    comptime J = JetN[K, T]
-    comptime D = J.OV - 8
-    comptime H = J.TT
     var av = pa[J.OV]
     var bv = pb[J.OV]
-    pr[J.OV] = ml(av, bv)
-    for i in range(K + z):
-        pr[D + i] = _jmul_d(av, bv, pa[D + i], pb[D + i])
-    comptime if S:
-        # m == hixk[K](i, j): the pairs (i <= j) are visited in their packed order
-        var m = H
-        for i in range(K + z):
-            for j in range(i, K + z):
-                pr[m] = _jmul_h(av, bv, pa[m], pb[m], pa[D + i], pb[D + j], pa[D + j], pb[D + i])
-                m += 1
+    comptime if OP == _OP_JMUL:
+        pr[J.OV] = ml(av, bv)
+    elif OP == _OP_JCHAIN:
+        pr[J.OV] = c0
+    else:
+        pr[J.OV] = _lane[OP](av, bv, c0)
     comptime if S and T > 1:
-        var n = 0
+        var i = 0
+        var j = 0
+        var k = 0
+        for n in range(NT + z):
+            _w_t[K, T, OP](pa, pb, av, bv, c0, c1, c2, c3, pr, n, i, j, k)
+            if k == j:
+                _w_h[K, T, OP](pa, pb, av, bv, c0, c1, c2, pr, i, j)
+                if j == i:
+                    _w_d[K, T, OP](pa, pb, av, bv, c0, c1, pr, i)
+            k += 1
+            if k == K:
+                j += 1
+                if j == K:
+                    i += 1
+                    j = i
+                k = j
+    elif S:
+        var i = 0
+        var j = 0
+        for _ in range(NH + z):
+            _w_h[K, T, OP](pa, pb, av, bv, c0, c1, c2, pr, i, j)
+            if j == i:
+                _w_d[K, T, OP](pa, pb, av, bv, c0, c1, pr, i)
+            j += 1
+            if j == K:
+                i += 1
+                j = i
+    else:
         for i in range(K + z):
-            for j in range(i, K + z):
-                var hij = H + hixk[K](i, j)
-                for k in range(j, K + z):
-                    var hik = H + hixk[K](i, k)
-                    var hjk = H + hixk[K](j, k)
-                    # n == h3ixk[K](i, j, k): the triples are visited in their packed order
-                    pr[n] = _jmul_t(av, bv, pa[n], pb[n], pa[D + i], pa[D + j], pa[D + k], pb[D + i], pb[D + j],
-                                    pb[D + k], pa[hij], pa[hik], pa[hjk], pb[hij], pb[hik], pb[hjk])
-                    n += 1
-
-
-@always_inline
-def _jchain_words[K: Int, T: Int, S: Bool](pa: JetWords, f0: Float32, f1: Float32, f2: Float32, f3: Float32,
-                                           pr: JetWords, z: Int):
-    """jchain over the raw words, lanes in runtime loops (the notes above; orders as `_jlane_words`)."""
-    comptime J = JetN[K, T]
-    comptime D = J.OV - 8
-    comptime H = J.TT
-    pr[J.OV] = f0
-    for i in range(K + z):
-        pr[D + i] = ml(f1, pa[D + i])
-    comptime if S:
-        # m == hixk[K](i, j): the pairs (i <= j) are visited in their packed order
-        var m = H
-        for i in range(K + z):
-            for j in range(i, K + z):
-                pr[m] = _jchain_h(f1, f2, pa[D + i], pa[D + j], pa[m])
-                m += 1
-    comptime if S and T > 1:
-        var n = 0
-        for i in range(K + z):
-            for j in range(i, K + z):
-                var hij = H + hixk[K](i, j)
-                for k in range(j, K + z):
-                    var hik = H + hixk[K](i, k)
-                    var hjk = H + hixk[K](j, k)
-                    # n == h3ixk[K](i, j, k): the triples are visited in their packed order
-                    pr[n] = _jchain_t(f1, f2, f3, pa[D + i], pa[D + j], pa[D + k], pa[hij], pa[hik], pa[hjk], pa[n])
-                    n += 1
+            _w_d[K, T, OP](pa, pb, av, bv, c0, c1, pr, i)
 
 
 @no_inline
 def _jadd_called[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords):
     """Third order: `jadd`'s one called instantiation per (K, T, S) (module note), lanes in runtime loops."""
     comptime assert S and T > 1, "the called form is third order only"
-    _jlane_words[K, T, S, _OP_JADD](pa, pb, Float32(0.0), pr, 0)
+    _jop_words[K, T, S, _OP_JADD](pa, pb, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0), pr, 0)
     _t3_zero_tail[K, T](pr)
 
 
@@ -548,7 +569,7 @@ def _jadd_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> Jet
 
 @always_inline
 def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
-    comptime if is_apple_gpu():
+    comptime if S and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JSUB](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
     elif S and T > 1:
         return _third[K, T, S, _OP_JSUB](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0), ar)
@@ -559,7 +580,7 @@ def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeAren
 @always_inline
 def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     """Below third order only (a third-order op takes the thread's workspace)."""
-    comptime if is_apple_gpu():
+    comptime if S and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JSUB](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
     else:
         comptime assert not (S and T > 1), "a third-order jsub takes the thread's NlmeArena"
@@ -570,7 +591,7 @@ def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
 def _jsub_called[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords):
     """Third order: `jsub`'s one called instantiation per (K, T, S) (module note), lanes in runtime loops."""
     comptime assert S and T > 1, "the called form is third order only"
-    _jlane_words[K, T, S, _OP_JSUB](pa, pb, Float32(0.0), pr, 0)
+    _jop_words[K, T, S, _OP_JSUB](pa, pb, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0), pr, 0)
     _t3_zero_tail[K, T](pr)
 
 
@@ -601,7 +622,7 @@ def jaddc[K: Int, T: Int, //](a: JetN[K, T], c: Float32) -> JetN[K, T]:
 @always_inline
 def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32, ar: NlmeArena) -> JetN[K, T]:
     """c * a for a constant c."""
-    comptime if is_apple_gpu():
+    comptime if S and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JSCALE](a, a, c, Float32(0.0), Float32(0.0), Float32(0.0))
     elif S and T > 1:
         return _third[K, T, S, _OP_JSCALE](a, a, c, Float32(0.0), Float32(0.0), Float32(0.0), ar)
@@ -612,7 +633,7 @@ def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32, ar: NlmeArena
 @always_inline
 def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]:
     """Below third order only (a third-order op takes the thread's workspace)."""
-    comptime if is_apple_gpu():
+    comptime if S and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JSCALE](a, a, c, Float32(0.0), Float32(0.0), Float32(0.0))
     else:
         comptime assert not (S and T > 1), "a third-order jscale takes the thread's NlmeArena"
@@ -623,7 +644,7 @@ def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]
 def _jscale_called[K: Int, T: Int, S: Bool](pa: JetWords, c: Float32, pr: JetWords):
     """Third order: `jscale`'s one called instantiation per (K, T, S) (module note), lanes in runtime loops."""
     comptime assert S and T > 1, "the called form is third order only"
-    _jlane_words[K, T, S, _OP_JSCALE](pa, pa, c, pr, 0)
+    _jop_words[K, T, S, _OP_JSCALE](pa, pa, c, Float32(0.0), Float32(0.0), Float32(0.0), pr, 0)
     _t3_zero_tail[K, T](pr)
 
 
@@ -648,7 +669,7 @@ def _jscale_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN
 def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeArena) -> JetN[K, T]:
     """a * b: d = a.v b.d + a.d b.v; h = a.v b.h + a.h b.v + a.d_i b.d_j + a.d_j b.d_i;
     t_ijk = a.v b_ijk + a_ijk b.v + a_i b_jk + a_j b_ik + a_k b_ij + a_ij b_k + a_ik b_j + a_jk b_i."""
-    comptime if is_apple_gpu():
+    comptime if S and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JMUL](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
     elif S and T > 1:
         return _third[K, T, S, _OP_JMUL](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0), ar)
@@ -659,7 +680,7 @@ def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], ar: NlmeAren
 @always_inline
 def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     """Below third order only (a third-order op takes the thread's workspace)."""
-    comptime if is_apple_gpu():
+    comptime if S and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JMUL](a, b, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
     else:
         comptime assert not (S and T > 1), "a third-order jmul takes the thread's NlmeArena"
@@ -670,14 +691,14 @@ def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
 def _jmul_called[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords):
     """Third order: `jmul`'s one called instantiation per (K, T, S) (module note), lanes in runtime loops."""
     comptime assert S and T > 1, "the called form is third order only"
-    _jmul_words[K, T, S](pa, pb, pr, 0)
+    _jop_words[K, T, S, _OP_JMUL](pa, pb, Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0), pr, 0)
     _t3_zero_tail[K, T](pr)
 
 
 @always_inline
 def _jmul_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T]:
     # the lane arithmetic is the one lane function each (`_jmul_d`, `_jmul_h`, `_jmul_t`), shared with the
-    # third-order words form `_jmul_words`; unrolled here. The product runs this body below third order only; the
+    # third-order words form `_jop_words`; unrolled here. The product runs this body below third order only; the
     # third-order branch is instantiated by checks/native_tests/jet_return_device_check.mojo's inline arms.
     var r = jconst[K, T](ml(a.v, b.v))
     comptime for i in range(K):
@@ -707,7 +728,7 @@ def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32,
     phi''' = f3 (read only for a third-order jet):
     d = f1 a.d; h = f2 a.d_i a.d_j + f1 a.h;
     t_ijk = f3 a_i a_j a_k + f2 (a_ij a_k + a_ik a_j + a_jk a_i) + f1 a_ijk."""
-    comptime if is_apple_gpu():
+    comptime if S and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JCHAIN](a, a, f0, f1, f2, f3)
     elif S and T > 1:
         return _third[K, T, S, _OP_JCHAIN](a, a, f0, f1, f2, f3, ar)
@@ -719,7 +740,7 @@ def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32,
 def jchain[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32, f2: Float32,
                                         f3: Float32) -> JetN[K, T]:
     """Below third order only (a third-order op takes the thread's workspace)."""
-    comptime if is_apple_gpu():
+    comptime if S and is_apple_gpu():
         return _metal_op[K, T, S, _OP_JCHAIN](a, a, f0, f1, f2, f3)
     else:
         comptime assert not (S and T > 1), "a third-order jchain takes the thread's NlmeArena"
@@ -731,14 +752,14 @@ def _jchain_called[K: Int, T: Int, S: Bool](pa: JetWords, f0: Float32, f1: Float
                                              pr: JetWords):
     """Third order: `jchain`'s one called instantiation per (K, T, S) (module note), lanes in runtime loops."""
     comptime assert S and T > 1, "the called form is third order only"
-    _jchain_words[K, T, S](pa, f0, f1, f2, f3, pr, 0)
+    _jop_words[K, T, S, _OP_JCHAIN](pa, pa, f0, f1, f2, f3, pr, 0)
     _t3_zero_tail[K, T](pr)
 
 
 @always_inline
 def _jchain_body[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32, f2: Float32,
                                               f3: Float32) -> JetN[K, T]:
-    # the lane arithmetic is the one lane function each (`_jchain_h`, `_jchain_t`), shared with `_jchain_words`;
+    # the lane arithmetic is the one lane function each (`_jchain_h`, `_jchain_t`), shared with `_jop_words`;
     # unrolled here (product: below third order only; the third-order branch serves the check's inline arms)
     var r = jconst[K, T](f0)
     comptime for i in range(K):
