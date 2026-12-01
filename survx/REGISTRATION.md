@@ -234,3 +234,19 @@ coverage-survx-fg-read-gpu	survx/sabotage/fg_read_gpu.patch	build_x_survx	gpu	fn
   survx_device.mojo, which imports survival/survival_device.mojo for `dev_colsum` and `Scratch`), every target and
   the Apple unit (Metal: no Float64 in any survx kernel; the words are integer soft binary64).
 - Native check `checks/native_tests/survx_check.mojo` (the reads through `survx_reads_host`).
+
+### GPU-gap round, items 3 and 4 (AFT preparation and Newton on the device)
+
+The AFT fit's preparation (moments by the survival family's device kernels and sums, standardizing, log times, the
+start's two passes, the timeline by a device sort) and its Newton schedule (survx/aft_newton.mojo: the step, the
+damped Cholesky direction, the candidate and the acceptance as bodies over one state of words) now run on the
+device with no host step inside an iteration: one two-word flag read per evaluation, the final state downloaded
+once for the P x P variance finish (`aft_finish`, the host finish of both columns). The host column runs the same
+bodies (`aft_newton_host`). Host bits: unchanged by intent (the same operations in the same order; `dmax` for the
+damping's largest diagonal). Removed: survx/aft.mojo `AftEvaluator`, `aft_penalize`, `aft_direction`,
+`AftSteps.evaluate` and the float64 Newton loop. Re-cut: aft_rows_gpu. New rows:
+
+```
+coverage-survx-aft-newton-candidate	survx/sabotage/aft_newton_candidate.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/aft_newton.mojo aft_candidate_body takes 0.999 t delta (one body: the host driver and the device's one-thread kernel): every AFT part's Newton path, parameters and predictions move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
+coverage-survx-aft-start-mean	survx/sabotage/aft_start_mean.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/aft_body.mojo aft_start_mid_body starts the intercept at 0.999 ybar (one body, both columns' preparation): every AFT part's Newton path and fitted words move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
+```

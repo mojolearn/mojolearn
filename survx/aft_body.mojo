@@ -11,7 +11,7 @@ them. The column sums of the rows are the survival family's fixed tree order on 
 No module state, no GPU import.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dexp, dlt, dgt, dge, deq, dneg,
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dexp, dlog, dlt, dgt, dge, deq, dneg,
 )
 from survival.w64 import WP64
 from survival.cox import tri_index
@@ -129,3 +129,47 @@ def aft_row_body(i: Int, kind: Int, z: WP64, p: Int, y: WP64, d: WP64, wt: WP64,
             row[base + tri_index(big_p, k, p + 1)] = dmul(wi, dmul(hs, xk))
     if has_scale:
         row[base + tri_index(big_p, p + 1, p + 1)] = dmul(wi, dmul(w, mix))
+
+
+# ================================================================ the fit's preparation (one body per pass, both columns)
+
+
+@always_inline
+def aft_standardize_body(i: Int, x: WP64, mean: WP64, std: WP64, z: WP64, p: Int):
+    """Row i of (x - mean) / std."""
+    for j in range(p):  # covariates
+        z[i * p + j] = ddiv(dsub(x[i * p + j], mean[j]), std[j])
+
+
+@always_inline
+def aft_log_body(i: Int, t: WP64, y: WP64):
+    """y = log t of row i (each duration positive: the door refuses others)."""
+    y[i] = dlog(t[i])
+
+
+@always_inline
+def aft_start_first_body(i: Int, y: WP64, wt: WP64, wk: WP64):
+    """The start's first pass: (w y, w) of row i, summed by the fixed tree."""
+    wk[2 * i] = dmul(wt[i], y[i])
+    wk[2 * i + 1] = wt[i]
+
+
+@always_inline
+def aft_start_mid_body(sums: WP64, st: WP64):
+    """st = (ybar, -, total) from the first pass's two sums."""
+    st[0] = ddiv(sums[0], sums[1])
+    st[2] = sums[1]
+
+
+@always_inline
+def aft_start_second_body(i: Int, y: WP64, wt: WP64, st: WP64, wk: WP64):
+    """The start's second pass: w (y - ybar)^2 of row i."""
+    var dv = dsub(y[i], st[0])
+    wk[i] = dmul(wt[i], dmul(dv, dv))
+
+
+@always_inline
+def aft_start_finish_body(spread: WP64, st: WP64):
+    """st[1] = s0 = log of the weighted standard deviation of y (0 when that is 0)."""
+    var var_y = ddiv(spread[0], st[2])
+    st[1] = dmul(D64_HALF, dlog(var_y)) if dgt(var_y, D64_ZERO) else D64_ZERO

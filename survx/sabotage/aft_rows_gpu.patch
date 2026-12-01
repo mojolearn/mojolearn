@@ -1,11 +1,11 @@
 diff --git a/survx/survx_device.mojo b/survx/survx_device.mojo
 --- a/survx/survx_device.mojo
 +++ b/survx/survx_device.mojo
-@@ -235,6 +235,7 @@
+@@ -245,6 +245,7 @@
      if i >= Int(n):
          return
      aft_row_body(i, Int(kind), z, Int(p), y, d, wt, b, Int(big_p), Int(width), dst)
 +    dst[i * Int(width) + 1 + Int(p)] = dst[i * Int(width) + 1 + Int(p)] ^ UInt64(1 << 30)  # SABOTAGE (coverage-survx-aft-rows-gpu)
  
  
- struct DeviceAftSteps(AftEvaluator, Movable):
+ def k_survx_aft_standardize(x: WP64, mean: WP64, std: WP64, z: WP64, p: Int32, n: Int32):
