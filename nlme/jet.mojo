@@ -44,7 +44,6 @@ in a fixed order, so a jet has the same bits on every vendor and on the host.
 # 0 * x are not foldable without fast-math flags), so a called body returns the inlined body's words. Owed: the
 # Laplace timing on the L40S (docs/apple-fast/EXPERIMENTS.md, row NLME third-order called jets).
 from std.sys.info import size_of, is_apple_gpu
-from std.memory import bitcast
 from nlme.arith import ml, ad, sb, dv, ex, sq
 from nlme.layout import MK, T3, T3K3, hixk, h3ixk
 
@@ -269,9 +268,7 @@ def _metal_op[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0
     var pa = jet_words_of[K, T](a)
     var pb = jet_words_of[K, T](b)
     var pr = jet_words_of[K, T](r)
-    var u = Int(bitcast[DType.uint32](pa[JetN[K, T].OV]))
-    var z = (u * (u + 1)) & 1
-    _jop_words[K, T, S, OP](pa, pb, c0, c1, c2, c3, pr, z)
+    _jop_unrolled[K, T, S, OP](pa, pb, c0, c1, c2, c3, pr)
     # r was written through pr: named here, after the loops (AGENTS.md part 6)
     return r
 
@@ -452,10 +449,10 @@ def _w_d[K: Int, T: Int, OP: Int](pa: JetWords, pb: JetWords, av: Float32, bv: F
 
 @always_inline
 def _w_h[K: Int, T: Int, OP: Int](pa: JetWords, pb: JetWords, av: Float32, bv: Float32, c0: Float32, c1: Float32,
-                                  c2: Float32, pr: JetWords, i: Int, j: Int):
-    """Hessian lane (i <= j) of op OP over the words (c1, c2: jchain's first and second derivatives)."""
+                                  c2: Float32, pr: JetWords, i: Int, j: Int, m: Int):
+    """Hessian lane (i <= j), word m = `_hs(i, j)`, of op OP over the words (c1, c2: jchain's first and second
+    derivatives)."""
     comptime D = JetN[K, T].OV - 8
-    var m = _hs[K, T](i, j)
     comptime if OP == _OP_JMUL:
         pr[m] = _jmul_h(av, bv, pa[m], pb[m], pa[D + i], pb[D + j], pa[D + j], pb[D + i])
     elif OP == _OP_JCHAIN:
@@ -466,23 +463,50 @@ def _w_h[K: Int, T: Int, OP: Int](pa: JetWords, pb: JetWords, av: Float32, bv: F
 
 @always_inline
 def _w_t[K: Int, T: Int, OP: Int](pa: JetWords, pb: JetWords, av: Float32, bv: Float32, c0: Float32, c1: Float32,
-                                  c2: Float32, c3: Float32, pr: JetWords, n: Int, i: Int, j: Int, k: Int):
+                                  c2: Float32, c3: Float32, pr: JetWords, n: Int, i: Int, j: Int, k: Int,
+                                  hij: Int, hik: Int, hjk: Int):
     """Third-order lane n = h3ixk[K](i, j, k), i <= j <= k, of op OP over the words (c1, c2, c3: jchain's first,
-    second and third derivatives)."""
+    second and third derivatives); hij, hik, hjk: the words of its three Hessian operands (`_hs`)."""
     comptime D = JetN[K, T].OV - 8
     comptime if OP == _OP_JMUL:
-        var hij = _hs[K, T](i, j)
-        var hik = _hs[K, T](i, k)
-        var hjk = _hs[K, T](j, k)
         pr[n] = _jmul_t(av, bv, pa[n], pb[n], pa[D + i], pa[D + j], pa[D + k], pb[D + i], pb[D + j], pb[D + k],
                         pa[hij], pa[hik], pa[hjk], pb[hij], pb[hik], pb[hjk])
     elif OP == _OP_JCHAIN:
-        var hij = _hs[K, T](i, j)
-        var hik = _hs[K, T](i, k)
-        var hjk = _hs[K, T](j, k)
         pr[n] = _jchain_t(c1, c2, c3, pa[D + i], pa[D + j], pa[D + k], pa[hij], pa[hik], pa[hjk], pa[n])
     else:
         pr[n] = _lane[OP](pa[n], pb[n], c0)
+
+
+@always_inline
+def _jop_unrolled[K: Int, T: Int, S: Bool, OP: Int](pa: JetWords, pb: JetWords, c0: Float32, c1: Float32,
+                                                    c2: Float32, c3: Float32, pr: JetWords):
+    """`_jop_words` with every lane unrolled at compile time: the same lane functions on the same words, each word
+    index a compile-time constant, no loop (a Metal kernel's form: the METAL note)."""
+    comptime J = JetN[K, T]
+    var av = pa[J.OV]
+    var bv = pb[J.OV]
+    comptime if OP == _OP_JMUL:
+        pr[J.OV] = ml(av, bv)
+    elif OP == _OP_JCHAIN:
+        pr[J.OV] = c0
+    else:
+        pr[J.OV] = _lane[OP](av, bv, c0)
+    comptime for i in range(K):
+        _w_d[K, T, OP](pa, pb, av, bv, c0, c1, pr, i)
+    comptime if S:
+        comptime for i in range(K):
+            comptime for j in range(i, K):
+                comptime m = J.TT + hixk[K](i, j)
+                _w_h[K, T, OP](pa, pb, av, bv, c0, c1, c2, pr, i, j, m)
+    comptime if S and T > 1:
+        comptime for i in range(K):
+            comptime for j in range(i, K):
+                comptime for k in range(j, K):
+                    comptime n = h3ixk[K](i, j, k)
+                    comptime hij = J.TT + hixk[K](i, j)
+                    comptime hik = J.TT + hixk[K](i, k)
+                    comptime hjk = J.TT + hixk[K](j, k)
+                    _w_t[K, T, OP](pa, pb, av, bv, c0, c1, c2, c3, pr, n, i, j, k, hij, hik, hjk)
 
 
 @always_inline
@@ -514,9 +538,10 @@ def _jop_words[K: Int, T: Int, S: Bool, OP: Int](pa: JetWords, pb: JetWords, c0:
         var j = 0
         var k = 0
         for n in range(NT + z):
-            _w_t[K, T, OP](pa, pb, av, bv, c0, c1, c2, c3, pr, n, i, j, k)
+            var hij = _hs[K, T](i, j)
+            _w_t[K, T, OP](pa, pb, av, bv, c0, c1, c2, c3, pr, n, i, j, k, hij, _hs[K, T](i, k), _hs[K, T](j, k))
             if k == j:
-                _w_h[K, T, OP](pa, pb, av, bv, c0, c1, c2, pr, i, j)
+                _w_h[K, T, OP](pa, pb, av, bv, c0, c1, c2, pr, i, j, hij)
                 if j == i:
                     _w_d[K, T, OP](pa, pb, av, bv, c0, c1, pr, i)
             k += 1
@@ -530,7 +555,7 @@ def _jop_words[K: Int, T: Int, S: Bool, OP: Int](pa: JetWords, pb: JetWords, c0:
         var i = 0
         var j = 0
         for _ in range(NH + z):
-            _w_h[K, T, OP](pa, pb, av, bv, c0, c1, c2, pr, i, j)
+            _w_h[K, T, OP](pa, pb, av, bv, c0, c1, c2, pr, i, j, _hs[K, T](i, j))
             if j == i:
                 _w_d[K, T, OP](pa, pb, av, bv, c0, c1, pr, i)
             j += 1
