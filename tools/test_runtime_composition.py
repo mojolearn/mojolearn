@@ -237,14 +237,16 @@ def test_separate_test_revision_requires_explicit_ledger_policy(composed):
 def test_legacy_skip_judgment_rederived_without_rewriting_original_receipt(composed):
     import shutil
     import runtime_test_applicability as policy
-    filename='test_samba_step_native.py';node,reason=next(iter(policy.CPU[filename].items()))
+    # (its file was test_samba_step_native.py until SambaStack left, 2026-12-01: the policy's first CPU row now)
+    filename,rows=next(iter(policy.CPU.items()));node,reason=next(iter(rows.items()))
+    classname='mojolearn.tests.'+filename[:-3]
     manifest=c.read(composed/c.MANIFEST)
     for relative in manifest['components']:
         directory=composed/relative;receipt=c.read(directory/'receipt.json')
         selected=list(receipt['selected_public_scope'])
         if filename not in selected:continue
-        path=directory/'tests.xml';text=path.read_text();old='<testcase classname="mojolearn.tests.test_samba_step_native" name="test_fixture"></testcase>'
-        new='<testcase classname="mojolearn.tests.test_samba_step_native" name="'+node+'"><skipped message="'+reason+'"/></testcase>'
+        path=directory/'tests.xml';text=path.read_text();old='<testcase classname="'+classname+'" name="test_fixture"></testcase>'
+        new='<testcase classname="'+classname+'" name="'+node+'"><skipped message="'+reason+'"/></testcase>'
         assert old in text;path.write_text(text.replace(old,new))
         tests=q.junit_summary(path);scope=q.test_scope_summary(tests,selected,'cpu',supplemental_policy=False)
         receipt.update(tests=tests,test_scope_summary=scope,status='failed-or-incomplete')

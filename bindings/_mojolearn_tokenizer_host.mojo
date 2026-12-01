@@ -1070,7 +1070,6 @@ def build__mojolearn_tokenizer_host() -> PythonObject:
         # The process pool's record type (bindings/native_process_pool_type_door.mojo).
         register_process_pool_owner(module)
         module.def_py_c_function(runtime_classical_unavailable_c, "parallel_mlp_call")
-        module.def_py_c_function(runtime_classical_unavailable_c, "parallel_neural_call")
         module.def_py_c_function(runtime_classical_unavailable_c, "parallel_forecast_call")
         module.def_py_c_function(runtime_classical_unavailable_c, "parallel_shard_call")
         module.def_py_c_function(runtime_classical_unavailable_c, "neighbor_query_call")
@@ -1158,8 +1157,6 @@ def build__mojolearn_tokenizer_host() -> PythonObject:
         # next_stream), beside its draws (bindings/generator_draw_native_door.mojo).
         module.def_py_c_function(generator_state_c, "generator_state")
         module.def_py_c_function(user_objects_c, "user_objects_native_call")
-        module.def_py_c_function(runtime_classical_unavailable_c, "samba_config_call")
-        module.def_py_c_function(runtime_classical_unavailable_c, "samba_native_call")
         module.def_function[tokenizer_host_numeric_mode_binding]("tokenizer_host_numeric_mode")
         module.def_function[tokenizer_host_vendor_binding]("tokenizer_host_vendor")
         module.def_function[tokenizer_host_column_binding]("tokenizer_host_column")

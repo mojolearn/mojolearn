@@ -19,13 +19,6 @@ next case runs. Drivers (the row's "driver" field):
                 cost rule's neighbouring and wide non-board shapes)
   mamba_backward  Mamba1Block.backward and Mamba2Block.backward (the zero-state block VJP, one public call) on
                 synthetic weights at the row's (batch, length, d_model); an arm may be a B wheel set the row names
-  samba_train_step  SambaStack.train_step (forward, loss, tape backward, AdamW; one public call) on a stack
-                initialized from a seeded Generator, once per case the row's shape names (batch, length, d_model,
-                layers): neighbouring and non-board model sizes for a Mamba-3 backward change; each line carries
-                the step's loss beside its time; an arm may be a B wheel set the row names
-  samba_step    SambaStack.train_step, then the first SambaStack.forward after a step (the weights it left), on a
-                stack the library initializes itself, at each (batch, length, d_model, layers) case the row
-                names: the neighbouring and non-board shapes of the Samba step arms; an arm may be a B wheel set
   cnn_widths    CNNClassifier.fit on synthetic images at each conv_channels tuple the row names; an arm may be a
                 B wheel set the row names
   gemm_shapes   linalg.matmul(a, b) (fp32, A [m, k] @ B [k, n], seeded standard normal) at each (m, n, k) case the
@@ -212,38 +205,6 @@ def case_mamba_backward(row, arm_cases):
     return out
 
 
-def case_samba_train_step(row, arm_cases):
-    """SambaStack.train_step at each case of the row's shape: {"name", "batch", "length", "d_model", "layers",
-    and for attention layers "n_heads" and "intermediate"; optional "vocab" (256)}. The stack is initialized from
-    Generator(7) (the same parameters on every arm), the ids from default_rng(0). The loss recorded is the timed
-    (second) step's, so two arms that differ only in a summation order show it beside the time."""
-    import numpy as np
-    from mojolearn.training import Generator
-    ml = _ml()
-    out = []
-    for spec in row["shape"]["cases"]:  # serial by nature: timed calls on one GPU
-        b, l, dm = int(spec["batch"]), int(spec["length"]), int(spec["d_model"])
-        vocab = int(spec.get("vocab", 256))
-        layers = tuple(str(v) for v in spec["layers"])
-        label = "SambaStack.train_step %s b=%d l=%d d_model=%d layers=%d" % (spec["name"], b, l, dm, len(layers))
-        seen = {}
-        try:
-            cfg = ml.SambaConfig(vocab=vocab, d_model=dm, layers=layers, n_heads=spec.get("n_heads"),
-                                 intermediate=spec.get("intermediate"))
-            stack = ml.SambaStack(cfg, generator=Generator(7), lr=1e-3, numeric_mode="identical")
-            ids = np.random.default_rng(0).integers(0, vocab, (b, l + 1)).astype(np.int32)
-            x, y = np.ascontiguousarray(ids[:, :-1]), np.ascontiguousarray(ids[:, 1:])
-        except Exception as exc:  # noqa: BLE001 -- a refusal is a result
-            out.append((label, None, "REFUSED: %s: %s" % (type(exc).__name__, str(exc)[:400])))
-            continue
-
-        def call(stack=stack, x=x, y=y, seen=seen):
-            seen["loss"] = float(stack.train_step(x, y)["loss"])
-        ms, why = timed(call)
-        out.append((label, ms, why, {"loss": seen.get("loss")}))
-    return out
-
-
 def _one_call(call):
     """(ms of ONE timed call after the one excluded warm-up, None, {"calls": 1}), or (None, 'REFUSED: ...', {}).
     Every row is one call, end to end (AGENTS.md "Measurement", Andrew 2026-11-30); the median of 20 calls this
@@ -356,45 +317,6 @@ def case_cnn_widths(row, arm_cases):
                                                  pool_size=2, batch_size=int(sh["batch_size"]),
                                                  max_iter=int(sh["max_iter"]), random_state=0).fit(X, y))
         out.append(("CNNClassifier.fit conv_channels=%s n=%d" % (list(chans), n), ms, why))
-    return out
-
-
-def case_samba_step(row, arm_cases):
-    """SambaStack.train_step and the forward that follows it, per case of the row's shape.cases. The stack draws
-    its own weights (Generator(7)); ids are uniform bytes from default_rng(0). The shapes are sizes next to and
-    away from the board's, never a dataset."""
-    import numpy as np
-    ml = _ml()
-    from mojolearn.training import Generator
-    out = []
-    for c in row["shape"]["cases"]:  # serial by nature: timed calls on one GPU
-        b, l, dm = int(c["batch"]), int(c["length"]), int(c["d_model"])
-        layers = tuple(c["layers"])
-        tag = "b=%d l=%d d_model=%d layers=%s" % (b, l, dm, "/".join(x[0] for x in layers))
-        try:
-            vocab = int(c.get("vocab", 256))
-            cfg = ml.SambaConfig(vocab=vocab, d_model=dm, layers=layers, n_heads=c.get("n_heads"),
-                                 intermediate=c.get("intermediate"))
-            stack = ml.SambaStack(cfg, generator=Generator(7), numeric_mode="identical")
-            ids = np.random.default_rng(0).integers(0, vocab, (b, l + 1)).astype(np.int32)
-            x, y = np.ascontiguousarray(ids[:, :-1]), np.ascontiguousarray(ids[:, 1:])
-        except Exception as exc:  # noqa: BLE001 -- a refusal is a result
-            out.append(("SambaStack " + tag, None, "REFUSED: %s: %s" % (type(exc).__name__, str(exc)[:400])))
-            continue
-        # one timed step after the one excluded warm-up step (every row is one call, Andrew 2026-11-30)
-        ms, why, spread = _one_call(lambda: stack.train_step(x, y))
-        out.append(("SambaStack.train_step " + tag, ms, why, spread))
-        # the FIRST forward after a step is the case (whether the step left the device registry current): one
-        # warm-up forward, one more untimed step, then the one timed forward
-        try:
-            stack.forward(x)
-            stack.train_step(x, y)
-            t0 = time.perf_counter()
-            stack.forward(x)
-            ms, why = (time.perf_counter() - t0) * 1000.0, None
-        except Exception as exc:  # noqa: BLE001 -- a refusal is a result
-            ms, why = None, "REFUSED: %s: %s" % (type(exc).__name__, str(exc)[:400])
-        out.append(("SambaStack.forward first after a step " + tag, ms, why))
     return out
 
 
@@ -556,8 +478,6 @@ def case_online_linear_shapes(row, arm_cases):
 DRIVERS = {"rnn_shapes": case_rnn_shapes, "online_linear_shapes": case_online_linear_shapes,
            "gemm_shapes": case_gemm_shapes, "while_loop": case_while_loop, "pandas_input": case_pandas_input, "mlp_fit": case_mlp_fit,
            "kde_widths": case_kde_widths, "mamba_backward": case_mamba_backward, "cnn_widths": case_cnn_widths,
-           "samba_train_step": case_samba_train_step,
-           "samba_step": case_samba_step,
            "transformer_forward": case_transformer_forward, "lm_logits": case_lm_logits,
            "dbscan_shapes": case_dbscan_shapes}
 

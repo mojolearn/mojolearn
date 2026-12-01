@@ -141,22 +141,3 @@ def test_native_torch_descriptors_bypass_instance_python_method_shadows():
     _clean(audit_native_call(native_ridge_fit, Ridge(), x, y))
     _clean(audit_native_call(Sequential().linear(2).load_state_dict, state))
     assert calls == []
-
-
-@pytest.mark.parametrize("kind", ["function", "dispatch"])
-def test_samba_native_inputs_do_not_touch_torch_and_tensor_refusal_stays_native(kind):
-    # Samba's present public buffer contract admits ndarray/Array, not Torch
-    # tensors. Preserve that explicit boundary; do not claim Tensor support.
-    from mojolearn import SambaConfig, SambaStack
-    config = SambaConfig(13, 8, ["attention"], n_heads=2, intermediate=11, dropout=0)
-    weights = {name: np.full(shape, 0.025, dtype="f4") for name, shape in config.registry()}
-    model = SambaStack(config, weights=weights)
-    tokens = np.array([[1, 3], [2, 4]], dtype="i4")
-    tensor = torch.from_numpy(tokens)
-    calls = []
-    with _mode(kind, calls):
-        good = audit_native_call(model.forward, tokens)
-        refused = audit_native_call(model.forward, tensor)
-    _clean(good)
-    _clean(refused, TypeError)
-    assert calls == []

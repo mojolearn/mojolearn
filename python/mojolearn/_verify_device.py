@@ -49,10 +49,9 @@ NON_COMPUTING = frozenset((
     "get_scorer", "make_scorer", "get_scorer_names",
     # config and caller-owned state containers (vdv-gaps, 2026-11-24): their
     # constructors admit and hold the caller's buffers or sizes
-    # (mamba_native_call and transformer_public_call "state_init", samba
-    # "state_construct", causal_state_init, samba_config_call "initialize");
-    # the block or stack that reads them carries the side
-    "SambaConfig", "Mamba1State", "Mamba2State", "Mamba3State", "TransformerState", "SambaState",
+    # (mamba_native_call and transformer_public_call "state_init",
+    # causal_state_init); the block or model that reads them carries the side
+    "Mamba1State", "Mamba2State", "Mamba3State", "TransformerState",
     "CausalLMState",
     # specification and container objects (w3-integrate-8, 2026-11-24): the
     # Gaussian-process kernel specs (hyperparameters and their tree; the
@@ -77,7 +76,7 @@ NON_COMPUTING = frozenset((
     # (w3-integrate-9: the self-test's endpoint part read NoDevice on them):
     # CPU-inference classes, settings readers and writers, result and program
     # containers, a closed-form scalar of two integers
-    "SambaInference", "catboost_auto_learning_rate", "gpu_arch", "gpu_arch_how",
+    "catboost_auto_learning_rate", "gpu_arch", "gpu_arch_how",
     "ImportedProgram", "profile", "require_identical", "Program", "BootstrapResult", "MonteCarloResult",
     "PermutationTestResult", "set_numeric_mode", "numeric_mode_used", "vendor_used",
     # a continuation container the model's own stream call builds (it runs on that

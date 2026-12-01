@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native ordered gradient sum for the parallel owners.
 
-`parallel_training.ordered_sum_gradients` and the parallel Samba update fold
-gradient shards here in their given order. This module owns admission and
+`parallel_training.ordered_sum_gradients` folds gradient shards here in their
+given order. This module owns admission and
 the fold's kernel sequence; it introduces no new numerical kernel or
 topology-dependent reduction order.
 
@@ -22,7 +22,7 @@ from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
 from std.memory import unsafe_memcpy
-from training.optimizer_device_plan import optimizer_device_setting
+from bindings.optimizer_admission_door import opt_guards, opt_value
 from bindings.generation_buffers_door import GENERATION_BOUNDARY, generation_array
 from bindings.py_balanced import py_call, py_setitem, py_type
 from bindings.parallel_byte_native_door import _parallel_array, _parallel_view
@@ -30,7 +30,7 @@ from core.shared_slot import SharedSlot
 from std.python._cpython import GILReleased
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.samba_entry_table import SambaEntryKey, samba_ref, samba_vendor_word, SAMBA_TABLE_TRAINING
-from core.function_device import FunctionDevice, function_device_decide, function_device_default
+from core.function_device import FunctionDevice, function_device_decide
 from core.ordered_gradient_sum_host import ordered_gradient_sum_cpu
 from providers.python.device_route_boundary_door import device_unpack
 from bindings.parallel_mlp_native_run import mlp_registry_extent, mlp_ordered_fold
@@ -61,6 +61,10 @@ struct ParallelMlpBoundary(Defaultable, Movable):
     # gradient sum then runs its CPU fold (core/ordered_gradient_sum_host.mojo)
     # for device=None, and an explicit device="gpu" is refused in words.
     var host_process: Bool
+    # The optimizer owner's admission context (python/mojolearn/_training_impl.py
+    # `_OPT_CONTEXT`), connected at initialize: the public ordered sum admits its
+    # shards by the optimizer's rules (bindings/optimizer_admission_door.mojo).
+    var admission: PythonObject
 
     def __init__(out self):
         self.bi = PythonObject(None)
@@ -69,13 +73,16 @@ struct ParallelMlpBoundary(Defaultable, Movable):
         self.primitives = entry_ref_unresolved()
         self.primitives_error = String("parallel MLP: training primitives are not connected")
         self.host_process = False
+        self.admission = PythonObject(None)
 
 
 # V2: the layout gained the resolved primitive entry (V1 held Python entries).
 # V3 (lane ogs-cpu): the layout gained `host_process`.
 # V4 (2026-12-01): the layout lost the SmallMLPTrainer and AdamW classes, the
 # environment mapping and the lock, with SmallMLPTrainer.
-comptime PARALLEL_MLP_BOUNDARY = SharedSlot[ParallelMlpBoundary, "MojolearnParallelMlpBoundaryV4"]
+# V5 (2026-12-01, lane p090n-sambarm): the layout gained the admission context, with
+# ParallelNeuralTrainer's removal (its dispatcher admitted the public ordered sum).
+comptime PARALLEL_MLP_BOUNDARY = SharedSlot[ParallelMlpBoundary, "MojolearnParallelMlpBoundaryV5"]
 
 
 def _mlp_primitives() raises -> EntryRef:
@@ -85,17 +92,16 @@ def _mlp_primitives() raises -> EntryRef:
     return b[].primitives
 
 
-def ordered_sum_initialize(binding: PythonObject, mode: String, vendor: String) raises:
-    """Import-time connection (`_parallel_neural.py`): the training image of the
-    process mode, read once for its mode, vendor and cooperative entries, and
-    the neural primitive entry the device fold calls."""
+def ordered_sum_initialize(binding: PythonObject, mode: String, vendor: String, admission: PythonObject) raises:
+    """Import-time connection (`parallel_training.py`): the training image of the
+    process mode, read once for its mode and vendor, the neural primitive entry
+    the device fold calls, and the optimizer admission context."""
     var b = PARALLEL_MLP_BOUNDARY.get_or_create_ptr()
     b[].bi = Python.import_module("builtins")
     b[].mode = mode
+    b[].admission = admission
     b[].entries = b[].bi.dict()
-    for name in [String("training_numeric_mode"), String("training_vendor"),  # small-loop(the fixed training entry names)
-                 String("optimizer_parallel_available"), String("accumulate_parallel_available"),
-                 String("clip_parallel_available")]:
+    for name in [String("training_numeric_mode"), String("training_vendor")]:  # small-loop(the fixed training entry names)
         var entry = PythonObject(None)
         try:
             entry = py_call(b[].bi.getattr, binding, name)
@@ -126,14 +132,6 @@ def _mlp_mode() raises:
 comptime ORDERED_SUM_NAME = "mojolearn.parallel_training.ordered_sum_gradients"
 
 
-def neural_ordered_sum(parts: PythonObject) raises -> PythonObject:
-    """The ordered fold on this installation's device (`device=None`): the
-    trainers' own callers (the parallel neural worker's update, the
-    operation table)."""
-    _mlp_mode()
-    return neural_ordered_sum_on(parts, function_device_default())
-
-
 def neural_ordered_sum_device(parts: PythonObject, device_value: PythonObject) raises -> PythonObject:
     """UNPACK of the public `ordered_sum_gradients(parts, device=...)` (lane
     ogs-cpu): the `device` word admitted ONCE, by the estimators' read
@@ -146,6 +144,31 @@ def neural_ordered_sum_device(parts: PythonObject, device_value: PythonObject) r
     var request = device_unpack(device_value, b[].bi)
     var device = function_device_decide(request, b[].host_process, True, True, String(ORDERED_SUM_NAME))
     return neural_ordered_sum_on(parts, device)
+
+
+def _ordered_sum_container(value: PythonObject, label: String) raises:
+    var b = PARALLEL_MLP_BOUNDARY.get_or_create_ptr()
+    var cls = py_type(value)
+    if cls is not b[].bi.list and cls is not b[].bi.tuple:
+        raise Error("TypeError: parallel " + label + " requires a native list or tuple; Python iteration hooks are not accepted")
+
+
+def ordered_sum_public(parts: PythonObject, device_value: PythonObject) raises -> PythonObject:
+    """UNPACK admission of the public `ordered_sum_gradients(parts, device=...)`:
+    the shards and each shard's tensors are native lists or tuples, and every
+    tensor is admitted by the optimizer's rules (exact Array, native buffers,
+    NumPy arrays; no Python protocol or hook runs) after the class-layout guards.
+    It was ParallelNeuralTrainer's dispatcher's admission of this operation (by
+    the Samba admission walk) until that trainer left with Samba (2026-12-01).
+    Then the fold (`neural_ordered_sum_device`)."""
+    _mlp_mode()  # first, as before: the boundary (and its builtins) is admitted
+    var b = PARALLEL_MLP_BOUNDARY.get_or_create_ptr()
+    _ordered_sum_container(parts, "gradient shards")
+    for i in range(len(parts)):  # driver-loop: over logical shard containers before native reduction
+        _ordered_sum_container(parts[i], "gradient tensors")
+    opt_guards(b[].admission)
+    opt_value(parts, b[].admission)
+    return neural_ordered_sum_device(parts, device_value)
 
 
 def neural_ordered_sum_on(parts: PythonObject, device: FunctionDevice) raises -> PythonObject:
@@ -236,30 +259,14 @@ def neural_ordered_sum_on(parts: PythonObject, device: FunctionDevice) raises ->
     return total
 
 
-def neural_cooperative_admit() raises:
-    var b = PARALLEL_MLP_BOUNDARY.get_or_create_ptr()
-    # MOJOLEARN_OPTIMIZER_DEVICE_COUNT, read once per process
-    # (training/optimizer_device_plan.mojo); was an environment read per call.
-    var words = optimizer_device_setting()
-    if words == "1":
-        return
-    # Any other value keeps the int() parse (and its refusal) of before.
-    var count = Int(py=py_call(b[].bi.int, py_call(PythonObject(words).encode, "ascii")))
-    if count > 1:
-        for name in [String("optimizer_parallel_available"), String("accumulate_parallel_available"), String("clip_parallel_available")]:  # small-loop(the three cooperative entry names)
-            if b[].entries[name] is None:
-                raise Error("ImportError: training binding lacks cooperative neural update entry " + name)
-            if Int(py=b[].entries[name]()) != 1:
-                raise Error("RuntimeError: training binding refused " + name)
-
-
 def mlp_call(operation: Int, name: PythonObject, args: PythonObject) raises -> PythonObject:
     """`operation` is a `PARALLEL_MLP_OPN_*` code (-1 for a name the table
     does not hold); `name` is read only for the unknown operation's text."""
     if operation == PARALLEL_MLP_OPN_INITIALIZE:
-        ordered_sum_initialize(args[0], String(args[1]), String(args[2]))
+        ordered_sum_initialize(args[0], String(args[1]), String(args[2]), args[3])
     elif operation == PARALLEL_MLP_OPN_ORDERED_SUM:
-        return neural_ordered_sum(args[0])
+        # the public ordered_sum_gradients(parts, device=...): (parts, device)
+        return ordered_sum_public(args[0], args[1])
     else:
         raise Error("parallel MLP: unknown operation " + String(name))
     return PythonObject(None)

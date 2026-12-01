@@ -1710,7 +1710,6 @@ LANES = {}
 #: next record instead of DIVERGENT on a user's machine. `umap` also joins
 #: host_surface.PUBLIC_PENDING_LANES as `stale reference` until that record.
 LANE_REVISIONS = {
-    "nn-ep-samba-inference": "explicit-inference-weights-1",
     "linalg-eigh": "fixed-order-gram-1",
     "x-metrics-regression": "metrics-undefined-weighted-score-1",
     "trees-dart-options": "tree-shap-zero-cover-path-1",
@@ -1763,8 +1762,6 @@ LANE_REVISIONS = {
     # recorded before it hashes a step the library no longer takes by default.
     "byte-lm-host-train": "weight-decay-default-0.01-1",
     "byte-lm-resident": "diverge-state-20261201-1",  # lane diverge-state-1 (NON_SIZE_REVISIONS)
-    "samba": "steps-1-verify-light-20261128-2",
-    "samba-untied-dropout-accum": "steps-3-verify-light-20261128-2",
     # sequence length: the (2, 16, 32) slab -> (2, 8, 32)
     # dt_limit (0.01, 0.1) -> (0.5, 0.9): every dt this lane makes was ABOVE
     # the old upper bound, so S9 returned `hi` for every value, the lower
@@ -2092,9 +2089,6 @@ NON_SIZE_REVISIONS = {
                    "(cross_vendor.trainer_state_hash of the trained trainer); fixture sizes and steps unchanged",
     "cross-vendor-fold": "2026-11-30 (lane smoke3-lanes-tests): the lane hashes one more state part "
                          "(cross_vendor.state_hash called without a device); fixture sizes unchanged",
-    "nn-ep-samba-inference": "2026-11-27 (lane post-release-090): the inference fixture supplies deterministic weights "
-                             "directly from the config's registry so it runs on the CPU of a GPU installation as "
-                             "well; fixture sizes unchanged",
     "linalg-eigh": "2026-10-12: Gram fixture uses explicit float32 products and ascending-row sums; BLAS and array-layout dependent input bytes removed, fixture dimensions unchanged",
     "x-metrics-regression": "2026-09-28: undefined variance-weighted scores return explicit NaN before zero-times-infinity; platform NaN sign removed at API arithmetic, fixture sizes unchanged",
     "trees-dart-options": "2026-09-28: arithmetic, not input: TreeSHAP skips unreachable zero-cover paths before zero-over-zero unwinding; old NaN output hashes are not valid references; fixture sizes unchanged",
@@ -2871,16 +2865,10 @@ def device_view(ml, side, name=None):
 #: {lane: reason}: lanes whose CPU side is not part of a GPU installation.
 #: On a GPU install their CPU cells read `n/a:gpu-install: <reason>`; their
 #: CPU column is verified on the CPU-only install, where the lane runs both
-#: as usual. Decision (Andrew via the coordinator, 2026-11-25, lane gs-fix
-#: row G1): SambaStack(device='cpu') on a GPU install stays refused
-#: (bindings/samba_route_unpack.mojo: the stack uses the installation's training provider).
+#: as usual. Its only members were the seven SambaStack lanes (lane gs-fix row G1,
+#: 2026-11-25), removed with SambaStack (2026-12-01, docs/TOMBSTONES.md SAMBA): the
+#: table is empty and the n/a:gpu-install mechanism reads nothing until a lane needs it.
 GPU_INSTALL_CPU_NA = {}
-_SAMBA_GPU_INSTALL = ("SambaStack uses the installation's training provider; "
-                      "the CPU column is verified on the CPU-only installation")
-for _name in ("samba", "samba-bf16w", "samba-int8w", "samba-untied-dropout-accum", "samba-decode-session",
-              "samba-optimizer-state", "nn-ep-samba-stack"):
-    GPU_INSTALL_CPU_NA[_name] = _SAMBA_GPU_INSTALL
-del _name
 
 
 def gpu_install_na(name, ml, side):
@@ -4793,33 +4781,6 @@ def _(ml, X, yc, yr, Xh=None):
 # (lanes `mlp-bf16w` and `mlp-int8w`: SmallMLPTrainer on lowbit-packed weights, `_lowbit_mlp_lane`.)
 
 
-def _lowbit_samba_lane(ml, X, Xh, fmt):
-    """The samba lane's stack with every 2-D registry tensor stored packed,
-    forward logits only (no step)."""
-    cfg = ml.SambaConfig(vocab=256, d_model=32, layers=("mamba3", "attention"), n_heads=2, intermediate=64)
-    seed = ml.SambaStack(cfg, generator=ml.training.Generator(1), lr=1e-3)
-    w = {n: np.asarray(v).copy() for n, v in seed.named_parameters()} if hasattr(seed, "named_parameters") \
-        else {n: np.asarray(seed.arrays[n]).copy() for n in seed.names}
-    packed = ml.lowbit.pack(w, fmt)
-    f32, got = ml.lowbit.unpack(packed)
-    assert got == fmt
-    m = ml.SambaStack(cfg, weights=f32, lr=1e-3)
-    ids = _ids(X, 2, 17)
-    logits = np.asarray(m.forward(ids[:, :-1]))
-    return _fit(dict(logits=_h(logits)), m,
-                lambda e: (np.asarray(_neural_inference(ml, "samba", e).forward(_ids(Xh, 2, 17)[:, :-1])),))
-
-
-@lane("samba-bf16w")
-def _(ml, X, yc, yr, Xh=None):
-    return _lowbit_samba_lane(ml, X, Xh, "bfloat16")
-
-
-@lane("samba-int8w")
-def _(ml, X, yc, yr, Xh=None):
-    return _lowbit_samba_lane(ml, X, Xh, "int8")
-
-
 @lane("gemm-bf16")
 def _(ml, X, yc, yr, Xh=None):
     """`mojolearn.identical.gemm.bf16f32.v1` on the gemm-pinned lane's
@@ -5297,36 +5258,6 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(dict(bf16_bits=_h(bits), int8=_h(codes, exps),
                      materialized=_h(mbf, mq8), widened=_h(w1, w3),
                      f32_copy=_h(np.asarray(f32)), linalg=_h(lin), flags=_h(flags)))
-
-
-@lane("samba")
-@floor(steps=(1, "one step is measured to be ENOUGH for this lane's arms, which is the only reason a "
-                 "floor of one is honest here: its 20 parameter tensors contain no bitwise-equal "
-                 "same-shape pair, so no permutation of two of them is invisible the way byte-lm's norm "
-                 "weights were, and the layer-order swap and a change of the AdamW betas both move the "
-                 "ONE-step cell (2026-09-16, the shrink-blindness audit). "
-                 "Adding an arm first evaluated at a later step means raising this number first, which is "
-                 "exactly what samba-untied-dropout-accum needed and did not get."),
-       batch=(2, "two sequences per step is the shipped batch and the size every arm above was measured "
-                 "live at (2026-09-16, the shrink-blindness audit). One "
-                 "sequence takes the batch axis out of every kernel this stack launches."))
-def _(ml, X, yc, yr, Xh=None):
-    """SambaStack, one Mamba-3 layer and one attention layer at d_model 32
-    over a 256-byte vocabulary, weights from the stack's own seeded
-    generator, ONE AdamW step on one (2, 17) window of the fixture bytes
-    (three before 2026-09-16, floored at one above). SUPPORT_MATRIX says cross-vendor qualification of the training
-    surface is open. The checkpoint is the model column."""
-    cfg = ml.SambaConfig(vocab=256, d_model=32, layers=("mamba3", "attention"), n_heads=2, intermediate=64)
-    m = ml.SambaStack(cfg, generator=ml.training.Generator(1), lr=1e-3)
-    steps, batch = 1, 2                          # FLOORED, see @floor above
-    ids = _ids(X, steps * batch, 17)
-    losses = [np.float64(m.train_step(ids[batch * k:batch * k + batch, :-1],
-                                      ids[batch * k:batch * k + batch, 1:])["loss"])
-              for k in range(steps)]
-    params = dict(m.named_parameters())
-    return _fit(dict(loss=_h(np.asarray(losses)), logits=_h(np.asarray(m.forward(ids[:2, :-1]))),
-                     params=_h(*[np.asarray(params[k]) for k in sorted(params)])),
-                m, lambda e: (np.asarray(e.forward(_ids(Xh, 2, 16))),))
 
 
 # ---------------------------------------------------------------- lanes (2026-09-14, the claim-surface census)
@@ -7876,42 +7807,6 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(dict(loss_bits=_h(np.uint32(m.loss_bits(ids))), logits=_h(np.asarray(m.logits(ids[:, :-1]))),
                      next=_h(np.asarray(m.next_bytes(ids[:, :-1])))),
                 m, lambda e: (np.asarray(e.logits(_ids(Xh, shape.batch, shape.length))),))
-
-
-@lane("samba-untied-dropout-accum")
-@floor(steps=(3, "step 3 is the FIRST step that evaluates the cosine arm at all. `_Schedule._progress` "
-                 "returns the linear warmup value while t <= warmup_steps and this lane runs "
-                 "WarmupCosineLR(warmup_steps=2), so at one or two steps the cosine decay, and the exact "
-                 "rational `_cos_pi_interval` / `_decide_f32` path under it, are never reached: the cell "
-                 "could not tell its own schedule from a linear one or from a constant one. Measured "
-                 "blind at one step and detected at three (2026-09-16, "
-                 "the shrink-blindness audit; the same floor was written in prose on "
-                 "lane/identity-fixtures-light BEFORE the cut and did not stop it, which is why it is "
-                 "code now)."),
-       batch=(32, "32 rows per step is T = 512 tokens, the smallest size at which "
-                  "`training.accumulation_is_aligned` admits the A = 4 accumulation split this lane "
-                  "exists to claim; at 16 rows A = 4 is refused BY NAME, which deletes the claim rather "
-                  "than shrinking it (measured on lane/identity-fixtures-light, 2026-09-16)."))
-def _(ml, X, yc, yr, Xh=None):
-    """Untied embeddings, dropout on, four accumulation microbatches, a
-    global-norm clip and a warmup-cosine schedule: the training knobs the
-    samba lane leaves at their defaults. Batches of 32 rows of 17, so each
-    step is T = 512 tokens, a split clause 9.2 admits at A = 4 (64 at
-    A = 4 is refused by name; the admitted (T, A) pairs come from
-    `training.accumulation_is_aligned`)."""
-    cfg = ml.SambaConfig(vocab=256, d_model=32, layers=("mamba3", "attention"), n_heads=2, intermediate=64,
-                         tie_embeddings=False, dropout=0.1)
-    m = ml.SambaStack(cfg, generator=ml.training.Generator(1), lr=1e-3, max_norm=1.0, accumulation_steps=4,
-                      lr_schedule=ml.training.WarmupCosineLR(1e-3, warmup_steps=2, total_steps=8, min_lr=1e-5))
-    steps, batch = 3, 32                         # FLOORED, see @floor above
-    ids = _ids(X, steps * batch, 17)
-    losses = [np.float64(m.train_step(ids[batch * k:batch * k + batch, :-1],
-                                      ids[batch * k:batch * k + batch, 1:])["loss"])
-              for k in range(steps)]
-    params = dict(m.named_parameters())
-    return _fit(dict(loss=_h(np.asarray(losses)), logits=_h(np.asarray(m.forward(ids[:2, :-1]))),
-                     params=_h(*[np.asarray(params[k]) for k in sorted(params)])),
-                m, lambda e: (np.asarray(e.forward(_ids(Xh, 2, 16))),))
 
 
 def _optim_tensors(lane):
@@ -10996,11 +10891,6 @@ def _neural_inference(ml, lane_name, est):
         cls = dict(mamba1=ml.Mamba1Block, mamba3=ml.Mamba3Block).get(lane_name, ml.Mamba2Block)
         kw = dict(dt_limit=est.dt_limit) if cls is ml.Mamba2Block else {}
         return cls(_built_args(est)["weights"], device="cpu", **kw)
-    if lane_name in ("samba", "samba-untied-dropout-accum"):
-        with tempfile.TemporaryDirectory() as d:
-            path = os.path.join(d, "samba.ckpt")
-            est.save_checkpoint(path)
-            return ml.SambaInference.from_checkpoint(path)
     if lane_name in ("byte-lm", "byte-lm-resident"):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "byte_lm.json")
@@ -11018,8 +10908,7 @@ def _neural_inference(ml, lane_name, est):
 #: class on a CPU column through `_public_est` (lane/inference-neural-forward).
 #: transformer and transformer-window wrap theirs in the lane bodies and
 #: batch declarations above, so they are named only for the opt-in parts.
-NEURAL_PUBLIC_LANES = ("mamba1", "mamba2", "mamba3", "mamba2-dtlimit", "samba",
-                       "samba-untied-dropout-accum", "byte-lm", "byte-lm-resident",
+NEURAL_PUBLIC_LANES = ("mamba1", "mamba2", "mamba3", "mamba2-dtlimit", "byte-lm", "byte-lm-resident",
                        # lane/identical-lowbit-inference (2026-09-17)
                        "mamba1-bf16w", "mamba1-int8w", "mamba2-bf16w", "mamba2-int8w",
                        "mamba3-bf16w", "mamba3-int8w")
@@ -11847,7 +11736,6 @@ _batch_decl("n/a:whole-matrix-decomposition (a factorization reduces over every 
             "splitting the rows gives a different matrix, not a batch of the same call, "
             "and there is no per-row output)",
             "linalg-qr", "linalg-eigh", "linalg-svdvals")
-_batch_decl("n/a:weight-format lane; the batch part is measured on its base lane", "samba-bf16w", "samba-int8w")
 _batch_decl(_batch_gemm_transposed, "gemm-transposed")
 # The function, tokenizer, optimizer and byte LM trainer lanes
 # (lane/cpu-training-batch-fill-func, 2026-09-15). Each lane was read against
@@ -12321,14 +12209,6 @@ _batch_decl(lambda ml, e, Xh: _batch_block(ml, _neural_inference(ml, "transforme
             "transformer", "transformer-window", "transformer-bf16w", "transformer-int8w")
 
 
-def _batch_samba(ml, e, Xh):
-    ids = _ids(Xh, SEQ_BATCH, SEQ_LEN)
-    return [_BatchRows("forward", ids, lambda r: (np.asarray(e.forward(r)),)),
-            _BatchPrefix("forward", SEQ_LEN, lambda p: (np.asarray(e.forward(np.ascontiguousarray(ids[:, :p]))),),
-                         axis=1)]
-
-
-_batch_decl(_batch_samba, "samba", "samba-untied-dropout-accum")
 
 # The 2026-09-14 night par-* lanes. The query drivers ARE inference, so their
 # batch part goes through the driver: one driver is opened per part and
@@ -12580,31 +12460,6 @@ _batchgrad_decl(_batchgrad_block("mamba2"), "mamba2", "mamba2-dtlimit")
 _batchgrad_decl(_batchgrad_block("mamba3"), "mamba3")
 
 
-def _batchgrad_samba(ml, st, Xh):
-    """`SambaStack.loss_and_grads(..., num_items=count)`, the call
-    `train_step` accumulates: T = 8 x 64 = 512 target tokens, each piece
-    divided by the whole step's count, combined by the clause 9.2 tree.
-    Clause 9.3 CLAIMS the LM head and final-norm weight gradients and says
-    the embedding's run-sorted fold and the Mamba-3 block's per-head
-    reductions are reported, not claimed; this part follows that text
-    exactly (test_samba_surface.py arm STACK-ACCUM asserts the same two). A
-    dropout stack draws its mask from a fixed stream at each piece's token
-    offset, as `train_step` does."""
-    ids = _ids(Xh, GRAD_SEQ_BATCH, GRAD_SEQ_LEN + 1, vocab=st.config.vocab)
-    inputs, targets = np.ascontiguousarray(ids[:, :-1]), np.ascontiguousarray(ids[:, 1:])
-    count = int(targets.size)
-    stream = 7 if st.config.dropout > 0.0 else None
-
-    def piece(a, b):
-        _, grads = st.loss_and_grads(np.ascontiguousarray(inputs[a:b]), np.ascontiguousarray(targets[a:b]),
-                                     num_items=count, dropout_stream=stream, token_offset=a * GRAD_SEQ_LEN)
-        return dict(zip(st.names, grads))
-    claimed = [n for n in ("lm_head.weight", "norm_f.weight") if n in st.names]
-    return [_GradAccum("loss_and_grads(num_items=T)", GRAD_SEQ_BATCH, GRAD_SEQ_LEN, piece, claimed,
-                       "optimizer contract clause 9.3 claims only the LM head and final-norm weights")]
-
-
-_batchgrad_decl(_batchgrad_samba, "samba", "samba-untied-dropout-accum")
 
 
 def _batchgrad_cross_entropy(ml, e, Xh):
@@ -12847,15 +12702,6 @@ _batchscale_decl(_batchscale_byte_lm, "byte-lm", "byte-lm-resident", "byte-lm-ho
                  "byte-lm-host-infer-threaded")
 
 
-def _batchscale_samba(ml, st, Xh):
-    ids = _tiled_ids(Xh, SEQ_SCALE_WHOLE, SEQ_LEN, st.config.vocab)
-    idl = _tiled_ids(Xh[::-1], 2, SCALE_LONG_L, st.config.vocab)
-    return [_ScaleRows(f"forward L={SEQ_LEN}", ids, lambda r: (np.asarray(st.forward(r)),)),
-            _scale_prefix(f"forward B=2 L={SCALE_LONG_L}", SCALE_LONG_L,
-                          lambda p: (np.asarray(st.forward(np.ascontiguousarray(idl[:, :p]))),))]
-
-
-_batchscale_decl(_batchscale_samba, "samba", "samba-untied-dropout-accum")
 
 
 def _scale_calls(*methods, sl=slice(None), prep=None):
@@ -12995,18 +12841,6 @@ def _ragged_byte_lm(ml, e, Xh):
 _ragged_decl(_ragged_byte_lm, "byte-lm", "byte-lm-resident", "byte-lm-host-infer", "byte-lm-host-infer-threaded")
 
 
-def _ragged_samba(ml, st, Xh):
-    v = st.config.vocab
-    ids = _junk_ids(_ids(Xh, len(RAGGED_LENGTHS), SEQ_LEN, v), RAGGED_LENGTHS, v)
-    L2 = max(RAGGED_LONG_LENGTHS)
-    idl = _junk_ids(_tiled_ids(Xh, len(RAGGED_LONG_LENGTHS), L2, v), RAGGED_LONG_LENGTHS, v)
-    fwd = lambda a, ls: (np.asarray(st.forward(a, lengths=ls)),)
-    one = lambda r: (np.asarray(st.forward(r)),)
-    return [_RaggedCall(f"forward(lengths) L={SEQ_LEN}", ids, RAGGED_LENGTHS, fwd, one),
-            _RaggedCall(f"forward(lengths) L={L2}", idl, RAGGED_LONG_LENGTHS, fwd, one)]
-
-
-_ragged_decl(_ragged_samba, "samba", "samba-untied-dropout-accum")
 
 RAGGED_DEFAULT = "n/a:no-sequence-axis"
 
@@ -13096,21 +12930,6 @@ def _stepfull_block_spec(state_kw=None):
     return spec
 
 
-def _stepfull_samba(ml, e, Xh):
-    """The stack's logits: `forward(ids)` against `allocate_state` + `step`.
-    `step` returns (B, vocab); the evaluator reshapes it to one position."""
-    ids = _ids(Xh, STEPFULL_ROWS, STEPFULL_LENGTH, vocab=e.config.vocab)
-    return [_StepFullCall(
-        f"forward(ids) vs allocate_state + step, L={STEPFULL_LENGTH}", ids,
-        lambda a: e.forward(np.ascontiguousarray(a)),
-        lambda: e.allocate_state(STEPFULL_ROWS, STEPFULL_LENGTH),
-        lambda a, st: e.step(a, st))]
-
-
-_stepfull_decl(_stepfull_block_spec(), "mamba1", "mamba2", "mamba3", "mamba2-dtlimit",
-               "mamba1-bf16w", "mamba1-int8w", "mamba2-bf16w", "mamba2-int8w", "mamba3-bf16w", "mamba3-int8w")
-_stepfull_decl(_stepfull_block_spec("kv"), "transformer", "transformer-window", "transformer-bf16w", "transformer-int8w")
-_stepfull_decl(_stepfull_samba, "samba", "samba-untied-dropout-accum")
 
 
 def _stepfull_session_spec(state_kw=None):
@@ -13154,10 +12973,10 @@ STEPFULL_DEFAULT = "n/a:no-decode-state"
 # stepped against the full pass), not the fixture's pathology, so for these lanes each part runs on ONE fixture,
 # part i of _DEALT_PARTS on FIXTURES[i + 1], and ALSO ON `base` (lane verify-strength-1, 2026-11-28: a base-only
 # verify, which is the default, `--quick` and the default cross-check, reached none of these five parts for these
-# eight lanes; `base` runs every part again, as before the deal), and reads `n/a:dealt to base and <fixture>` on the
+# lanes (eight then; six since the two Samba lanes left, 2026-12-01); `base` runs every part again, as before the deal), and reads `n/a:dealt to base and <fixture>` on the
 # other seven. Every part runs twice per side and every arm that faults it moves its lane on those two cells. Record and verify both reach the parts through `_probe_part` and `_probe_rlpair`.
 _DEALT_PARTS = ("batchgrad", "batchscale", "ragged", "stepfull", "rlpair")
-_DEALT_PART_LANES = frozenset({"byte-lm-resident", "transformer-window", "samba", "samba-untied-dropout-accum",
+_DEALT_PART_LANES = frozenset({"byte-lm-resident", "transformer-window",
                                "mamba1-int8w", "mamba2-bf16w", "mamba2-dtlimit", "transformer-bf16w"})
 
 
@@ -13611,9 +13430,6 @@ def _rl_take(st, rows):
                 dst[j * blk:(j + 1) * blk] = src[r * blk:(r + 1) * blk]
             setattr(new, p, dst)
         new.batch_size = len(rows)
-    elif kind == "SambaState":
-        new.layers = [_rl_take(s, rows) for s in st.layers]
-        new.batch_size = len(rows)
     else:
         raise TypeError(f"rlpair: no row layout for a {kind}")
     return new
@@ -13648,9 +13464,6 @@ def _rl_cat(states):
                 at += s.batch_size
             setattr(new, p, dst)
         new.batch_size = total
-    elif kind == "SambaState":
-        new.layers = [_rl_cat([s.layers[i] for s in states]) for i in range(len(first.layers))]
-        new.batch_size = sum(s.batch_size for s in states)
     else:
         raise TypeError(f"rlpair: no row layout for a {kind}")
     return new
@@ -13752,30 +13565,6 @@ def _rlpair_block_spec(state_kw=None):
     return spec
 
 
-def _rlpair_samba(ml, e, Xh):
-    """SambaStack's decode (`allocate_state`, `forward(ids, state)`, `step`,
-    2026-09-15) against its training forward, `forward(ids)` with no state,
-    the `_forward` its loss and gradients run. No dropout on either side."""
-    total = RLPAIR_PROMPT + RLPAIR_DECODE
-
-    def prefill(prompts):
-        st = e.allocate_state(prompts.shape[0], total)
-        return st, np.asarray(e.forward(prompts, st))[:, -1, :]
-
-    def step(tokens, st):
-        return st, np.asarray(e.step(tokens, st))
-
-    return dict(prompts=_ids(Xh, RLPAIR_SEQS, RLPAIR_PROMPT, vocab=e.config.vocab),
-                samplers=[_RLSampler("allocate_state + forward(ids, state) + step", prefill, step)],
-                trainer=("forward(ids) stateless", lambda ids: e.forward(ids)))
-
-
-_rlpair_decl(_rlpair_byte_lm, "byte-lm", "byte-lm-resident")
-_rlpair_decl(_rlpair_byte_lm_host, "byte-lm-host-infer", "byte-lm-host-infer-threaded")
-_rlpair_decl(_rlpair_block_spec(), "mamba1", "mamba2", "mamba3", "mamba2-dtlimit",
-             "mamba1-bf16w", "mamba1-int8w", "mamba2-bf16w", "mamba2-int8w", "mamba3-bf16w", "mamba3-int8w")
-_rlpair_decl(_rlpair_block_spec("kv"), "transformer", "transformer-window", "transformer-bf16w", "transformer-int8w")
-_rlpair_decl(_rlpair_samba, "samba", "samba-untied-dropout-accum")
 
 
 # ---------------------------------------------------------------- run / diff

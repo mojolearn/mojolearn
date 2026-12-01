@@ -8,11 +8,9 @@ on 2026-12-01).
 
 What this file holds, on the host it runs on:
   - the CPU blocks read back a CPU, IDENTICAL, CPU-column binding;
-  - the Samba stack's step decode and stateful chunked forward equal its
-    one-pass forward (the Mamba blocks' decode == prefill is the mamba1,
-    mamba2, mamba2-dtlimit and mamba3 lanes' stepfull part; the block and
-    Samba shapes, ragged rows and refusals are in
-    test_neural_block_device_boundary.py and test_samba_device_boundary.py);
+  - (the Mamba blocks' decode == prefill is the mamba1, mamba2,
+    mamba2-dtlimit and mamba3 lanes' stepfull part; the block shapes,
+    ragged rows and refusals are in test_neural_block_device_boundary.py);
   - when the source reference bindings are also present (a CPU identity
     column, never a wheel), the CPU block equals
     `TransformerBlock.forward` byte for byte.
@@ -28,7 +26,6 @@ the load error; a skip is not a pass. A binding built with
 MOJOLEARN_HOST_ALLOW_SABOTAGE=1, and with it the reference comparisons fail.
 """
 import os
-import tempfile
 
 import pytest
 
@@ -85,7 +82,7 @@ def test_equals_the_reference_path_when_present(binding):
         assert a.tobytes() == b.tobytes(), window
 
 
-# ---------------------------------------------------------------- Mamba and Samba (lane/inference-neural-forward)
+# ---------------------------------------------------------------- Mamba (lane/inference-neural-forward)
 
 def _mamba_weights(kind, dm=32, seed=21):
     di = 2 * dm
@@ -118,49 +115,7 @@ _MAMBA = (("mamba1", "Mamba1Block", {"device": "cpu"}), ("mamba2", "Mamba2Block"
           ("mamba3", "Mamba3Block", {"device": "cpu"}))
 
 
-# ---------------------------------------------------------------- the decode surface (lane/stateful-cpu-decoding)
-
-def _step_equals_full(model, x, alloc, as_position):
-    """One fresh-state forward pass over the whole sequence against the same
-    sequence decoded one position at a time with a carried state, BITWISE
-    per position. Returns None or the first differing position."""
-    full = np.asarray(model.forward(np.ascontiguousarray(x)))
-    state = alloc()
-    for t in range(x.shape[1]):
-        one = as_position(model.step(np.ascontiguousarray(x[:, t:t + 1]), state))
-        if np.ascontiguousarray(full[:, t:t + 1]).tobytes() != np.ascontiguousarray(one).tobytes():
-            return t, np.ascontiguousarray(full[:, t:t + 1]), np.ascontiguousarray(one)
-    return None
-
-
-@pytest.mark.parametrize("tied", (True, False))
-def test_samba_decode_equals_the_forward(binding, tied):
-    cfg = _samba_config(tied)
-    inf = ml.SambaInference(cfg, _samba_weights(cfg))
-    ids = np.random.default_rng(23).integers(0, 256, (2, 12)).astype(np.int32)
-    bad = _step_equals_full(inf, ids, lambda: inf.allocate_state(2, 12),
-                            lambda o: np.asarray(o).reshape(2, 1, cfg.vocab))
-    assert bad is None, bad
-    # the stateful forward is the same state machine as step
-    state = inf.allocate_state(2, 12)
-    full = np.asarray(inf.forward(ids))
-    head = np.asarray(inf.forward(np.ascontiguousarray(ids[:, :5]), state))
-    assert head.tobytes() == np.ascontiguousarray(full[:, :5]).tobytes()
-    tail = np.asarray(inf.forward(np.ascontiguousarray(ids[:, 5:]), state))
-    assert tail.tobytes() == np.ascontiguousarray(full[:, 5:]).tobytes()
-
-
-def _samba_config(tied=True):
-    return ml.SambaConfig(vocab=256, d_model=32, layers=("mamba3", "attention"), n_heads=2, intermediate=64,
-                          tie_embeddings=tied)
-
-
-def _samba_weights(cfg, seed=5):
-    rng = np.random.default_rng(seed)
-    return {n: (rng.standard_normal(s) * 0.1).astype(np.float32) for n, s in cfg.registry()}
-
-
-def test_mamba_samba_byte_lm_equal_the_reference_path_when_present(binding):
+def test_mamba_blocks_equal_the_reference_path_when_present(binding):
     """A CPU identity column only: the source reference mamba, transformer
     and training host bindings are there, and the byte LM host binding."""
     try:
@@ -176,12 +131,3 @@ def test_mamba_samba_byte_lm_equal_the_reference_path_when_present(binding):
         a = np.asarray(getattr(ml, cls)(w, **default_kw).forward(x))
         b = np.asarray(getattr(ml, cls)(w, **kw).forward(x))
         assert a.tobytes() == b.tobytes(), (kind, kw)
-    ids = np.random.default_rng(13).integers(0, 256, (2, 17)).astype(np.int32)
-    tmp = tempfile.mkdtemp()
-    for tied in (True, False):
-        st = ml.SambaStack(_samba_config(tied), generator=ml.training.Generator(1), lr=1e-3)
-        st.train_step(ids[:, :-1], ids[:, 1:])
-        path = os.path.join(tmp, f"samba-{tied}.ckpt")
-        st.save_checkpoint(path)
-        assert (np.asarray(ml.SambaInference.from_checkpoint(path).forward(ids[:, :-1])).tobytes()
-                == np.asarray(st.forward(ids[:, :-1])).tobytes()), tied

@@ -156,7 +156,7 @@ def _expand_workload_cached(encoded):
     if isinstance(value,dict) and value.get('affected_models'):
         tree=ast.parse((ROOT/'tools/bench_board_neural.py').read_text())
         mapping=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='MODEL_OF' for t in n.targets))
-        aliases={'LM':['lm'],'MLP':['mlp'],'Mamba/Samba':['mamba1','mamba2','mamba3','samba'],'transformer':['transformer'],'CNN':[]}
+        aliases={'LM':['lm'],'MLP':['mlp'],'Mamba/Samba':['mamba1','mamba2','mamba3'],'transformer':['transformer'],'CNN':[]}
         models=unique(m for model in value['affected_models'] for m in aliases.get(model,[model.lower()]))
         rows=[dict(value,id='neural:'+lane,lane=lane,model=model,recipe_status='Saved full shape; column-specific dimensions/caps require audit') for lane,model in mapping.items() if model in models]
         if 'CNN' in value['affected_models']:rows.append(dict(value,id='neural:CNN',recipe_status='Resolve existing expanded CNN classifier/regressor races; no new race'))

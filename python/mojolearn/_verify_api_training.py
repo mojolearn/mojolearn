@@ -6,7 +6,7 @@ import tempfile
 from ._verify_api import resolve, encode
 
 NAMES=frozenset(('LanguageModelConfig','LanguageModelInference',
- 'LanguageModelTrainer','ParallelByteLanguageModelTrainer','ParallelNeuralTrainer'))
+ 'LanguageModelTrainer','ParallelByteLanguageModelTrainer'))
 
 #: ParallelByteLanguageModelTrainer's three placements, one class (the former
 #: Pooled/Offloaded classes are its schedule option): every endpoint runs on
@@ -39,17 +39,9 @@ def tiny_lm():
 # (`tiny_mlp`, SmallMLPTrainer's fixture and its endpoint checks; ParallelNeuralTrainer takes `tiny_samba`.)
 
 
-def tiny_samba():
-    """The smallest SambaStack (the neural API fixture's: one attention block, d_model 32, vocab 4), bound to the
-    running side, for ParallelNeuralTrainer's checks."""
-    import numpy as np
-    from . import SambaConfig
-    SambaStack=resolve('mojolearn.SambaStack')
-    config=SambaConfig(4,32,['attention'],n_heads=1,intermediate=32)
-    weights={key:(np.ones(shape,np.float32) if 'norm' in key else
-                  (np.arange(np.prod(shape),dtype=np.float32).reshape(shape)%7-3)/32)
-             for key,shape in config.registry()}
-    return SambaStack(config,weights)
+# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by SAMBA_SHA; code recoverable at SAMBA_SHA^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+# (`tiny_samba`, the smallest SambaStack, and ParallelNeuralTrainer's endpoint check.)
 
 
 def training_checks(recorder,public,methods):
@@ -112,13 +104,6 @@ def training_checks(recorder,public,methods):
             return model.step_
         finally:model.close()
     def check(method):
-        if name=='ParallelNeuralTrainer':
-            p=cls(tiny_samba(),devices=(0,),logical_shards=1)
-            try:
-                other=cls.from_checkpoint(p.checkpoint(),devices=(0,))
-                try:return other.checkpoint()
-                finally:other.close()
-            finally:p.close()
         source,shape,ids=tiny_lm()
         try:
             if name=='LanguageModelConfig':

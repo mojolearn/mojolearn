@@ -11,7 +11,7 @@ from ._verify_api_metadata import factory
 NAMES=frozenset(('Sequential','Embedding','LayerNorm','MoEBlock','Conv1d','Conv2d',
     'AdaptiveAvgPool2d','AdaptiveMaxPool2d','AvgPool1d','AvgPool2d','MaxPool1d','MaxPool2d',
     'BasicBlock','BatchNorm1d','BatchNorm2d','Dropout2d','TransformerState',
-    'Mamba1State','Mamba2State','Mamba3State','SambaConfig','SambaStack','SambaInference',
+    'Mamba1State','Mamba2State','Mamba3State',
     'UNet',  # nn-unet-2
     'Conv3d','ConvTranspose2d','ConvTranspose3d','Upsample',  # nn-layers-3d
     'AFNO2D'))  # fft-3
@@ -269,21 +269,6 @@ def neural_checks(recorder,public,methods):
                 # A fresh block has opened no prefill session on any build.
                 assert m.session_info() is None;return {'session':None}
             raise AssertionError('no verify probe for '+public+'.'+method)
-        if name.startswith('Samba'):
-            config=ml.SambaConfig(4,32,['attention'],n_heads=1,intermediate=32)
-            if name=='SambaConfig':
-                if method=='block_shapes':return config.block_shapes('attention')
-                if method=='registry':return config.registry()
-                if method=='from_dict':
-                    recovered=cls.from_dict(config.to_dict());assert recovered.to_dict()==config.to_dict()
-                    return recovered.to_dict()
-                return config.to_dict()
-            weights={key:(np.ones(shape,np.float32) if 'norm' in key else
-                (np.arange(np.prod(shape),dtype=np.float32).reshape(shape)%7-3)/32)
-                for key,shape in config.registry()}
-            m=cls(config,weights); ids=np.array([[0,1]],np.int32)
-            if method=='load_weights':m.load_weights(weights)
-            return getattr(m,method)(ids) if method in ('__call__','logits') else m.forward(ids)
         if name=='Sequential' and method in SEQUENTIAL_LAYER_FIXTURES:
             return _sequential_layer_fixture(np,cls,method)
         if name=='Sequential' and method in SEQUENTIAL_LOSS_FIXTURES:  # nn-losses-2

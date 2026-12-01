@@ -19,17 +19,13 @@ counted cases: it never reports them passed.
                          twice with the same parameters and gradients: the
                          state (the moments) never goes up again; a second
                          load is counted
-  4 Samba registry       SambaResidentSession, samba_resident_forward twice:
-                         the session's own registry upload count (not under
-                         the define) stays, and moves by one after
-                         registry_epoch_bump
-  5 x_linear decision    xl_decision_device_run twice with one weight block.
+  4 x_linear decision    xl_decision_device_run twice with one weight block.
                          THE BLOCK IS UPLOADED ON EVERY CALL (a resident
                          copy was timed at noise and deleted, 2026-11-19):
                          one fitted copy per call is pinned, and a third
                          call with a changed block must upload once and
                          must not be served the old words
-  6 isotonic predict     the knots ride the one upload that carries the
+  5 isotonic predict     the knots ride the one upload that carries the
                          call's zeroed status words (x_linear/device.mojo
                          `_iso_predict_grid`), so one fitted copy per call
                          is the whole cost and no separate copy exists to
@@ -65,19 +61,11 @@ from core.resident_upload_count import (
     RUC_X_LINEAR,
     resident_upload_copies,
 )
-from core.weight_epoch import registry_epoch_bump
 from kde.resident_fit import kde_fit_prepare, kde_fit_release, kde_score_samples_resident
 from neighbors.resident_index import knn_index_prepare, knn_index_release, knn_index_search
 from cluster.resident_centers import kmeans_centers_prepare, kmeans_centers_release, kmeans_predict_resident
 from sequence.ops import OPT_ADAM
 from sequence.opt_resident import opt_resident_close, opt_resident_move, opt_resident_open, opt_resident_step
-from training.samba_resident import (
-    SAMBA_LAYER_ATTENTION,
-    SambaResidentSession,
-    samba_registry_layout,
-    samba_resident_forward,
-)
-from transformer.impl.llama.modeling_llama import LlamaDims
 from x_linear.dispatch import ALGO_ISOTONIC_PREDICT, LINK_IDENTITY
 from x_linear.ops_entry_device import xl_decision_device_run, xl_fit_device_run
 
@@ -86,9 +74,11 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
 
 
-comptime RSC_CASES = 7
-#: The one case that reads a counter the product keeps in every build.
-comptime _CASE_SAMBA = 4
+comptime RSC_CASES = 6
+# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by SAMBA_SHA; code recoverable at SAMBA_SHA^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+# (case 4, the Samba registry: SambaResidentSession and samba_resident_forward twice, the
+# one case that read a counter the product keeps in every build, and its test_samba)
 
 comptime _F32 = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32 = MutPointer[Int32, MutUntrackedOrigin]
@@ -245,46 +235,6 @@ def _optimizer() raises:
     _ = scalars
 
 
-def _samba(ctx: DeviceContext) raises:
-    var vocab = 64
-    var dm = 32
-    var heads = 2
-    var kv_heads = 1
-    var hd = 16
-    var inter = 64
-    var b = 1
-    var l = 4
-    var kinds: List[Int] = [SAMBA_LAYER_ATTENTION]
-    var offsets = List[Int]()
-    var slot = List[Int]()
-    var ldims = LlamaDims(dm, heads, kv_heads, hd, inter)
-    var total = samba_registry_layout(kinds, vocab, dm, ldims, inter, True, offsets, slot)
-    # every tensor in (0.05, 0.25): finite, the norm weights positive
-    var registry = uniform(total, 111, 0.05, 0.25)
-    var ids = List[Int32](length=b * l, fill=0)
-    for i in range(b * l):
-        ids[i] = Int32((7 * i + 3) % vocab)
-    var first = List[Float32](length=b * l * vocab, fill=0)
-    var second = List[Float32](length=b * l * vocab, fill=0)
-    var third = List[Float32](length=b * l * vocab, fill=0)
-    var session = SambaResidentSession(ctx, kinds, vocab, dm, heads, kv_heads, hd, inter, True, Float32(1.0e-6), total,
-                                       _f32(registry))
-    var ip = _I32(unsafe_from_address=Int(ids.unsafe_ptr()))
-    var u1 = samba_resident_forward(session, _f32(registry), ip, _f32(first), b, l)
-    var u2 = samba_resident_forward(session, _f32(registry), ip, _f32(second), b, l)
-    require(u2 == u1, "Samba: the second forward uploaded the registry again (" + String(u1) + " -> " + String(u2) + ")")
-    _same_f32(first, second, "Samba logits")
-    # the key must expire when the registry's bytes may have changed
-    registry_epoch_bump(Int(registry.unsafe_ptr()))
-    var u3 = samba_resident_forward(session, _f32(registry), ip, _f32(third), b, l)
-    require(u3 == u2 + 1, "Samba: a forward after the registry's epoch moved must upload it once ("
-            + String(u2) + " -> " + String(u3) + ")")
-    _same_f32(first, third, "Samba logits after the reload")
-    _ = session^
-    _ = registry
-    _ = ids
-
-
 def _x_linear() raises:
     var rows = 97
     var features = 6
@@ -304,7 +254,7 @@ def _x_linear() raises:
                                Int(second.unsafe_ptr()), 0)
     var c2 = resident_upload_copies(RUC_X_LINEAR)
     _same_f32(first, second, "x_linear decision")
-    # The known cost (module docstring, case 5). A third copy per call would be new.
+    # The known cost (module docstring, case 4). A third copy per call would be new.
     # TOMBSTONE: MOJOLEARN_XLINEAR_FAST_WB_RESIDENT (the arm's clause: the second identical call uploads nothing; NOISE) deleted 2026-11-19 by lane/fx-verdicts4; code recoverable at 8f3f639b13.
     # Restore: git apply experiments/removed/MOJOLEARN_XLINEAR_FAST_WB_RESIDENT.patch; record in docs/TOMBSTONES.md.
     require(c2 == c1 + 1, "x_linear: the block is uploaded once per call, counted "
@@ -362,9 +312,7 @@ def _case(ctx: DeviceContext, which: Int) raises:
         _kmeans()
     elif which == 3:
         _optimizer()
-    elif which == _CASE_SAMBA:
-        _samba(ctx)
-    elif which == 5:
+    elif which == 4:
         _x_linear()
     else:
         _isotonic()
@@ -372,25 +320,12 @@ def _case(ctx: DeviceContext, which: Int) raises:
 
 # The device column only. The resident families run in order, one device queue each in turn. The families whose
 # fitted copies are counted need `-D MOJOLEARN_RESIDENT_UPLOAD_COUNT=1` (the native checks' GPU build passes it);
-# without it `main()` skips that test and only the samba case runs.
-comptime _COUNTED_CASES = RSC_CASES - 1
-
-
-def _counted_case(row: Int) -> Int:
-    """Row `row` of the counted table: every case but samba, in the old order."""
-    return row if row < _CASE_SAMBA else row + 1
-
-
+# without it `main()` skips that test.
 def test_counted_uploads() raises:
     var ctx = DeviceContext()
     def counted(row: Int) raises {imm ctx}:
-        _case(ctx, _counted_case(row))
-    check_cases_serial("counted_uploads", _COUNTED_CASES, counted)
-
-
-def test_samba() raises:
-    var ctx = DeviceContext()
-    _case(ctx, _CASE_SAMBA)
+        _case(ctx, row)
+    check_cases_serial("counted_uploads", RSC_CASES, counted)
 
 
 def main() raises:

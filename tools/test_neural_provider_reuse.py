@@ -35,8 +35,6 @@ def test_existing_mode_vendor_and_factory_admission_precedes_reuse():
 
 
 def test_default_recipe_does_not_require_owned_snapshot_or_dropout_abi():
-    import bench_board_neural as board
-    assert board.SAMBA_DROPOUT == 0.0
     src = text('mamba/impl/mamba_shell_impl.mojo')
     # MOJOLEARN_NN40_OWNED_WEIGHTS was deleted 2026-11-15 and its leftovers
     # 2026-11-25: no owned snapshot exists in any build.
