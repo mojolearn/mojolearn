@@ -4,8 +4,8 @@
 # release's one verification records them).
 #
 # One lane per parameter of GradientBoosting's constrained non-symmetric learner: monotone_constraints (with
-# monotone_penalty), interaction_constraints, reg_alpha, max_delta_step and scale_pos_weight. Each lane is LIGHT (the
-# first 400 rows of the fixture, a handful of shallow trees) and reaches its code path once per grower (Depthwise and
+# monotone_penalty), interaction_constraints, reg_alpha, max_delta_step and scale_pos_weight. Each lane is LIGHT (400
+# rows spread over the fixture, a handful of shallow trees) and reaches its code path once per grower (Depthwise and
 # Lossguide) on the GPU image and its CPU column. Every part is a digest of the fit's answer; the two sides must give
 # the same words. Beside the digests each lane holds its fit to the PROPERTY the parameter promises (the prediction's
 # direction over a grid, the features on a tree's paths, the size of a leaf, the equality of two spellings) and
@@ -22,11 +22,19 @@ _GBDT_CONSTRAINTS_BASE_ROWS = 8
 
 
 def _gbdt_constraints_data(X):
-    """The lanes' rows and targets from the fixture: the first 400 rows, and a float32 target that RISES with
-    feature 0, FALLS with feature 1 and carries a product of features 2 and 3 (single IEEE float32 operations, so the
-    bytes are the same on every platform), with its sign as the binary target."""
+    """The lanes' rows and targets from the fixture: 400 rows spread evenly over it (every (n // 400)-th row), and a
+    float32 target that RISES with feature 0, FALLS with feature 1 and carries a product of features 2 and 3 (single
+    IEEE float32 operations, so the bytes are the same on every platform), with its sign as the binary target.
+
+    SPREAD, NOT THE FIRST ROWS (lane columns-diverge-1, 2026-12-01). The `denormal` fixtures perturb columns 0-2 of
+    the first quarter of the rows (tools/identity_break.py `fixture`), so the first 400 rows were all perturbed: on
+    `denormal_ftz` features 0, 1 and 2 were all zero, the target constant, every fit of the five lanes degenerate, and
+    gbdt-interaction's CTR fit refused on every column ("a Borders CTR table needs at least two target classes and
+    was given 1"). Spread rows hold a quarter perturbed and three quarters not, on every fixture. Integer row
+    arithmetic only. Bits change for the five lanes on every column together (LANE_REVISIONS, NON_SIZE_REVISIONS)."""
     rows = min(_GBDT_CONSTRAINTS_ROWS, X.shape[0])
-    F = np.ascontiguousarray(X[:rows], dtype=np.float32)
+    step = X.shape[0] // rows
+    F = np.ascontiguousarray(X[np.arange(rows, dtype=np.int64) * step], dtype=np.float32)
     two = np.float32(2.0)
     y = (F[:, 0] * two).astype(np.float32)
     y = (y - (F[:, 1] * two).astype(np.float32)).astype(np.float32)

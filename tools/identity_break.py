@@ -1975,6 +1975,14 @@ LANE_REVISIONS = {
     "holtwinters-methods": "arms-all-api-4-20261201-1",
     "m-gridsearch-methods": "arms-all-api-4-20261201-1",
     "public-randomized-search": "arms-all-api-4-20261201-1",
+    # lane columns-diverge-1 (2026-12-01): recipes that refused on one fixture on every column of f2929bd12ddd
+    # (NON_SIZE_REVISIONS says what moved)
+    "gbdt-monotone": "columns-diverge-20261201-1",
+    "gbdt-interaction": "columns-diverge-20261201-1",
+    "gbdt-reg-alpha": "columns-diverge-20261201-1",
+    "gbdt-max-delta-step": "columns-diverge-20261201-1",
+    "gbdt-scale-pos-weight": "columns-diverge-20261201-1",
+    "x-neighbors-phenograph": "columns-diverge-20261201-1",
 }
 
 
@@ -2685,6 +2693,25 @@ NON_SIZE_REVISIONS = {
     "holtwinters-methods": "2026-12-01 (lane arms-all-api-4): new part lazy (level_, trend_ and season_ read as attributes through __getattr__ before the component calls); fixture sizes unchanged",
     "m-gridsearch-methods": "2026-12-01 (lane arms-all-api-4): new part classes (the search's classes_); fixture sizes unchanged",
     "public-randomized-search": "2026-12-01 (lane arms-all-api-4): new part classes (the classifier search's classes_); fixture sizes unchanged",
+    "gbdt-monotone": "2026-12-01 (lane columns-diverge-1): the five constraint lanes fit 400 rows spread evenly over the fixture "
+                 "(every (n // 400)-th row) in place of the first 400, which on denormal_ftz held all-zero features 0-2, a "
+                 "constant target and a refused CTR fit; every part changes on every column; fixture sizes unchanged",
+    "gbdt-interaction": "2026-12-01 (lane columns-diverge-1): the five constraint lanes fit 400 rows spread evenly over the fixture "
+                 "(every (n // 400)-th row) in place of the first 400, which on denormal_ftz held all-zero features 0-2, a "
+                 "constant target and a refused CTR fit; every part changes on every column; fixture sizes unchanged",
+    "gbdt-reg-alpha": "2026-12-01 (lane columns-diverge-1): the five constraint lanes fit 400 rows spread evenly over the fixture "
+                 "(every (n // 400)-th row) in place of the first 400, which on denormal_ftz held all-zero features 0-2, a "
+                 "constant target and a refused CTR fit; every part changes on every column; fixture sizes unchanged",
+    "gbdt-max-delta-step": "2026-12-01 (lane columns-diverge-1): the five constraint lanes fit 400 rows spread evenly over the fixture "
+                 "(every (n // 400)-th row) in place of the first 400, which on denormal_ftz held all-zero features 0-2, a "
+                 "constant target and a refused CTR fit; every part changes on every column; fixture sizes unchanged",
+    "gbdt-scale-pos-weight": "2026-12-01 (lane columns-diverge-1): the five constraint lanes fit 400 rows spread evenly over the fixture "
+                 "(every (n // 400)-th row) in place of the first 400, which on denormal_ftz held all-zero features 0-2, a "
+                 "constant target and a refused CTR fit; every part changes on every column; fixture sizes unchanged",
+    "x-neighbors-phenograph": "2026-12-01 (lane columns-diverge-1): the pruned and unweighted Leiden fits read kNN "
+                              "lists over rank bins of column 3 (eight rows a bin) in place of half-unit bins, "
+                              "which on wide collapsed to two bins and left the pruned graph without an edge; "
+                              "lab_p, q_p, w_p, lab_u and q_u change on every column; fixture sizes unchanged",
 }
 
 

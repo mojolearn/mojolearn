@@ -555,15 +555,35 @@ def _(ml, X, yc, yr, Xh=None):
                 model_na="n/a:no-save (save refuses a fingerprint fit by name; the fingerprints are refitted)")
 
 
+def _neighbors_phenograph_knn(X, n=128, k=12, size=8):
+    """`_neighbors_knn_index`'s (n, k) lists over bins of `size` rows by RANK of column 3 (a stable integer argsort:
+    exact compares, the same order on every platform), so every bin holds `size` <= k rows on every fixture.
+
+    Lane columns-diverge-1 (2026-12-01): the half-unit bins of `_neighbors_knn_index` depend on column 3's scale; on
+    `wide` that column is scaled by 4e-3 (tools/identity_break.py `fixture`), so its 128 rows fell into two bins of 75
+    and 53. A node's list then holds the next k - 1 rows of its bin in cyclic order and no two samples list each
+    other, so the pruned graph (prune=True keeps mutual edges only) had no edges and the fit refused on every column
+    ("the Jaccard graph has no edges"): a refusal correct by design over a degenerate input. Bins by rank keep each
+    bin inside every list of its members, so mutual edges exist on every fixture. Bits change for this lane on every
+    column together (LANE_REVISIONS, NON_SIZE_REVISIONS)."""
+    order = np.argsort(X[:n, 3], kind="stable")
+    rank = np.empty(n, dtype=np.int64)
+    rank[order] = np.arange(n, dtype=np.int64)
+    q = rank // size
+    i = np.arange(n, dtype=np.int64)
+    keys = (q[None, :] - q[:, None]) ** 2 * n + (i[None, :] - i[:, None]) % n
+    return np.ascontiguousarray(np.argsort(keys, axis=1, kind="stable")[:, :k].astype(np.int32))
+
+
 @lane("x-neighbors-phenograph")
 def _(ml, X, yc, yr, Xh=None):
     """PhenoGraph (lane sc-cyto-2, 2026-11-29; RECORD OWED): Louvain on the
     data matrix's own exact kNN (the averaged Jaccard graph, its CSR hashed),
-    Leiden on the pruned graph of `_neighbors_knn_index`'s lists as a CSR
+    Leiden on the pruned graph of `_neighbors_phenograph_knn`'s lists as a CSR
     tuple (the self entry ignored), unweighted Leiden, and a size cut that
     labels small communities -1."""
     m = ml.PhenoGraph(k=10, min_cluster_size=3).fit(X[:256])
-    knn = _neighbors_knn_index(X)
+    knn = _neighbors_phenograph_knn(X)
     kp = np.arange(0, knn.size + 1, knn.shape[1], dtype=np.int32)
     tup = (kp, knn.ravel(), knn.shape[0])
     p = ml.PhenoGraph(clustering_algo="leiden", prune=True, min_cluster_size=0, seed=3).fit(tup)
