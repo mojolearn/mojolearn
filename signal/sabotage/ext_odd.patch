@@ -1,0 +1,13 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+index 38073c958a..86b279b78d 100644
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -179,7 +179,7 @@ def ext_value(x: SigPtr, line: Int, n: Int, inner: Int, edge: Int, padtype: Int,
+     if k < edge:
+         if padtype == PAD_ODD:
+             var x0 = sig_x(x, line, 0, n, inner)
+-            return ftz(ftz(x0 + x0) - sig_x(x, line, edge - k, n, inner))
++            return ftz(x0 - sig_x(x, line, edge - k, n, inner))  # SABOTAGE signal-ext (lane nf-signal): the odd extension loses its 2 x0, both columns
+         if padtype == PAD_EVEN:
+             return sig_x(x, line, edge - k, n, inner)
+         return sig_x(x, line, 0, n, inner)

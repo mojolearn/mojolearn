@@ -1,0 +1,13 @@
+diff --git a/signal/design.mojo b/signal/design.mojo
+index fb67eb89db..0eba035d3b 100644
+--- a/signal/design.mojo
++++ b/signal/design.mojo
+@@ -307,7 +307,7 @@ def _bilinear(var f: Zpk, fs: Float64) -> Zpk:
+         f.p[i] = c64_div(c64_add(fs2, f.p[i]), c64_sub(fs2, f.p[i]))
+     for _ in range(degree):  # driver-loop: over the added zeros at -1
+         f.z.append(C64(Float64(-1), Float64(0)))
+-    f.k = m64(f.k, c64_div(num, den).re)
++    f.k = m64(f.k, c64_div(den, num).re)  # SABOTAGE signal-bilinear (lane nf-signal): the digital gain inverted, both bindings' door
+     return f^
+ 
+ 
