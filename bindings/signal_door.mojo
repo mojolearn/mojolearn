@@ -37,12 +37,15 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
 from std.memory import bitcast
-from signal.sig_math import C64, m64
+from signal.sig_math import C64, m64, sqrt64
+from bindings.x_fft_door import _complex_array, _admit_input, _WANT_COMPLEX_ONLY
 from signal.sig_body import (
-    PAD_NONE, PAD_ODD, PAD_EVEN, PAD_CONSTANT, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR,
+    PAD_NONE, PAD_ODD, PAD_EVEN, PAD_CONSTANT, PAD_ZEROS, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR,
 )
 from signal.sig_plan import (
     SIG_WORDS, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
+    SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_OP_PELT, SIG_OP_BOCPD,
+    SIG_STFT_COMPLEX, SIG_STFT_PSD,
 )
 from signal.windows import (
     WinSpec, window_code, window_params_required, window_params_allowed, window_values, WIN_NOT_BUILT, WIN_KAISER,
@@ -68,6 +71,10 @@ comptime SIG_DOOR_LFILTER_ZI = 10
 comptime SIG_DOOR_SOSFILT_ZI = 11
 comptime SIG_DOOR_WELCH = 12
 comptime SIG_DOOR_PERIODOGRAM = 13
+comptime SIG_DOOR_STFT = 14
+comptime SIG_DOOR_ISTFT = 15
+comptime SIG_DOOR_SPECTROGRAM = 16
+comptime SIG_DOOR_CSD = 17
 
 #: The binding name the image of a call is selected under (python/mojolearn/signal.py connects it at import).
 comptime _SIG_BINDING = "_mojolearn_x_signal"
@@ -298,10 +305,17 @@ def _design_job(route: _Route, result: PythonObject) -> SigJob:
 
 def _filter_job(op: Int, route: _Route, var sig: _Signal, n_out: Int, nc: Int, context: PythonObject) raises -> SigJob:
     """The job of a filter: the words with the signal, the output and the geometry; the caller sets the rest."""
+    var shape = sig.with_axis(n_out)
+    return _filter_job_shape(op, route, sig^, shape, n_out, nc, context)
+
+
+def _filter_job_shape(op: Int, route: _Route, var sig: _Signal, out_shape: List[Int], n_out: Int, nc: Int,
+                      context: PythonObject) raises -> SigJob:
+    """`_filter_job` with the output's float32 shape given (stft's extra axes, a complex result's pair axis)."""
     var job = SigJob()
     job.run_here = route.here
     job.image = route.image
-    var y = admitted_unfilled(sig.with_axis(n_out), "<f4", context)
+    var y = admitted_unfilled(out_shape, "<f4", context)
     job.result = y.keep
     job.words = List[Int64](length=SIG_WORDS, fill=Int64(0))
     job.words[0] = Int64(op)
@@ -899,6 +913,30 @@ def _detrend(value: PythonObject, fname: String) raises -> Int:
                 + "callable detrend is not available")
 
 
+def _freq_array(nfft: Int, keep: Int, onesided: Bool, fs: Float64, context: PythonObject) raises -> PythonObject:
+    """numpy's rfftfreq (one-sided) or fftfreq (two-sided) of nfft points at spacing 1 / fs: k val with
+    val = 1 / (nfft (1 / fs)), float64."""
+    var freqs = List[Float64]()
+    var val = Float64(1) / (Float64(nfft) * (Float64(1) / fs))
+    var positive = (nfft - 1) // 2 + 1
+    for k in range(keep):  # driver-loop: over the kept frequencies
+        var j = k if (onesided or k < positive) else k - nfft
+        freqs.append(m64(Float64(j), val))
+    var fshape = List[Int]()
+    fshape.append(keep)
+    return _array64(freqs, fshape, context)
+
+
+def _times(count: Int, first: Float64, step: Int, shift: Float64, fs: Float64, context: PythonObject) raises -> PythonObject:
+    """scipy's segment times: (first + s step) / fs - shift, s = 0 .. count - 1, float64."""
+    var t = List[Float64]()
+    for s in range(count):  # driver-loop: over the segments
+        t.append((first + Float64(s * step)) / fs - shift)
+    var shape = List[Int]()
+    shape.append(count)
+    return _array64(t, shape, context)
+
+
 def _welch_job(route: _Route, var sig: _Signal, fs: Float64, win: List[Float64], nseg: Int, step: Int, nfft: Int,
                detrend: Int, onesided: Bool, density: Bool, context: PythonObject) raises -> SigJob:
     """The program of welch / periodogram and the (f, Pxx) result: f by numpy's rfftfreq / fftfreq of nfft points
@@ -912,15 +950,7 @@ def _welch_job(route: _Route, var sig: _Signal, fs: Float64, win: List[Float64],
         s1 = s1 + win[i]
         s2 = s2 + m64(win[i], win[i])
     var scale = Float64(1) / m64(fs, s2) if density else Float64(1) / m64(s1, s1)
-    var freqs = List[Float64]()
-    var val = Float64(1) / (Float64(nfft) * (Float64(1) / fs))
-    var positive = (nfft - 1) // 2 + 1
-    for k in range(keep):  # driver-loop: over the kept frequencies
-        var j = k if (onesided or k < positive) else k - nfft
-        freqs.append(m64(Float64(j), val))
-    var fshape = List[Int]()
-    fshape.append(keep)
-    var f = _array64(freqs, fshape, context)
+    var f = _freq_array(nfft, keep, onesided, fs, context)
     var job = _filter_job(SIG_OP_WELCH, route, sig^, keep, nseg, context)
     job.words[12] = Int64(nperseg)
     job.words[13] = Int64(step)
@@ -945,6 +975,62 @@ def _scaling(value: PythonObject, fname: String) raises -> Bool:
     raise Error("ValueError: Unknown scaling: " + String(py_call(b.repr, value)))
 
 
+struct _Seg(Movable):
+    """welch / csd / stft / spectrogram segment parameters (scipy's _triage_segments and defaults)."""
+
+    var win: List[Float64]
+    var nperseg: Int
+    var noverlap: Int
+    var nfft: Int
+
+    def __init__(out self):
+        self.win = List[Float64]()
+        self.nperseg = 0
+        self.noverlap = 0
+        self.nfft = 0
+
+
+def _seg_params(window: PythonObject, nperseg_word: PythonObject, noverlap_word: PythonObject,
+                nfft_word: PythonObject, n: Int, overlap_div: Int, fname: String, context: PythonObject) raises -> _Seg:
+    """The window (given values, or get_window(window, nperseg) periodic), nperseg (default 256, at most n),
+    noverlap (default nperseg // overlap_div: 2 for welch, csd and stft, 8 for spectrogram), nfft (default
+    nperseg), with scipy's refusals."""
+    var out = _Seg()
+    if _is_array_like(window):
+        out.win = _floats(window, "window", fname, context)
+        if len(out.win) == 0:
+            raise Error("ValueError: window must not be empty")
+        if nperseg_word is not None and _index(nperseg_word, "nperseg", fname) != len(out.win):
+            raise Error("ValueError: value specified for nperseg is different from length of window")
+        if n < len(out.win):
+            raise Error("ValueError: window is longer than input signal")
+        out.nperseg = len(out.win)
+    else:
+        out.nperseg = 256 if nperseg_word is None else _index(nperseg_word, "nperseg", fname)
+        if out.nperseg < 1:
+            raise Error("ValueError: nperseg must be a positive integer")
+        if out.nperseg > n:
+            out.nperseg = n
+        out.win = window_values(_window_spec(window, fname, context), out.nperseg, False)
+    out.noverlap = out.nperseg // overlap_div if noverlap_word is None else _index(noverlap_word, "noverlap", fname)
+    if out.noverlap >= out.nperseg:
+        raise Error("ValueError: noverlap must be less than nperseg.")
+    if out.noverlap < 0:
+        raise Error("ValueError: mojolearn.signal." + fname + ": noverlap must be non-negative")
+    out.nfft = out.nperseg if nfft_word is None else _index(nfft_word, "nfft", fname)
+    if out.nfft < out.nperseg:
+        raise Error("ValueError: nfft must be greater than or equal to nperseg.")
+    return out^
+
+
+def _average_mean(value: PythonObject, fname: String) raises:
+    var b = _b()
+    if py_type(value) is not b.str or (String(py=value) != "mean" and String(py=value) != "median"):
+        raise Error("ValueError: average must be \"median\" or \"mean\", got " + String(py_call(b.str, value)))
+    if String(py=value) == "median":
+        raise Error("ValueError: mojolearn.signal." + fname + ": average='median' is not available; use average='mean'")
+
+
 def _welch(args: PythonObject, context: PythonObject) raises -> SigJob:
     """welch(x, fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, average, device)."""
     var fname = String("welch")
@@ -952,46 +1038,16 @@ def _welch(args: PythonObject, context: PythonObject) raises -> SigJob:
         raise Error("TypeError: mojolearn.signal.welch takes (x, fs, window, nperseg, noverlap, nfft, detrend, "
                     + "return_onesided, scaling, axis, average, device)")
     var route = _route(args[11], fname, context)
-    var b = _b()
-    if py_type(args[10]) is not b.str or (String(py=args[10]) != "mean" and String(py=args[10]) != "median"):
-        raise Error("ValueError: average must be \"median\" or \"mean\", got " + String(py_call(b.str, args[10])))
-    if String(py=args[10]) == "median":
-        raise Error("ValueError: mojolearn.signal.welch: average='median' is not available; use average='mean'")
+    _average_mean(args[10], fname)
     var fs = _float(args[1], "fs", fname)
     var detrend = _detrend(args[6], fname)
     var onesided = _truth(args[7])
     var density = _scaling(args[8], fname)
     var sig = _signal(args[0], args[9], fname, context)
-    var n = sig.n
-    var win = List[Float64]()
-    var nperseg: Int
-    if _is_array_like(args[2]):
-        win = _floats(args[2], "window", fname, context)
-        if len(win) == 0:
-            raise Error("ValueError: window must not be empty")
-        if args[3] is not None and _index(args[3], "nperseg", fname) != len(win):
-            raise Error("ValueError: value specified for nperseg is different from length of window")
-        if n < len(win):
-            raise Error("ValueError: window is longer than input signal")
-        nperseg = len(win)
-    else:
-        nperseg = 256 if args[3] is None else _index(args[3], "nperseg", fname)
-        if nperseg < 1:
-            raise Error("ValueError: nperseg must be a positive integer")
-        if nperseg > n:
-            nperseg = n
-        win = window_values(_window_spec(args[2], fname, context), nperseg, False)
-    var noverlap = nperseg // 2 if args[4] is None else _index(args[4], "noverlap", fname)
-    if noverlap >= nperseg:
-        raise Error("ValueError: noverlap must be less than nperseg.")
-    if noverlap < 0:
-        raise Error("ValueError: mojolearn.signal.welch: noverlap must be non-negative")
-    var nfft = nperseg if args[5] is None else _index(args[5], "nfft", fname)
-    if nfft < nperseg:
-        raise Error("ValueError: nfft must be greater than or equal to nperseg.")
-    var step = nperseg - noverlap
-    var nseg = (n - noverlap) // step
-    return _welch_job(route, sig^, fs, win, nseg, step, nfft, detrend, onesided, density, context)
+    var sp = _seg_params(args[2], args[3], args[4], args[5], sig.n, 2, fname, context)
+    var step = sp.nperseg - sp.noverlap
+    var nseg = (sig.n - sp.noverlap) // step
+    return _welch_job(route, sig^, fs, sp.win, nseg, step, sp.nfft, detrend, onesided, density, context)
 
 
 def _periodogram(args: PythonObject, context: PythonObject) raises -> SigJob:
@@ -1028,6 +1084,315 @@ def _periodogram(args: PythonObject, context: PythonObject) raises -> SigJob:
             spec = _window_spec(args[2], fname, context)
         win = window_values(spec, nperseg, False)
     return _welch_job(route, sig^, fs, win, 1, nperseg, nfft, detrend, onesided, density, context)
+
+
+def _scale_sums(win: List[Float64], mut s1: Float64, mut s2: Float64):
+    """sum(w) and sum(w^2), ascending, pinned products."""
+    s1 = Float64(0)
+    s2 = Float64(0)
+    for i in range(len(win)):  # driver-loop: over the window's words
+        s1 = s1 + win[i]
+        s2 = s2 + m64(win[i], win[i])
+
+
+def _boundary(value: PythonObject) raises -> Int:
+    """stft's boundary: None (no extension), 'zeros', 'even', 'odd', 'constant'."""
+    if value is None:
+        return PAD_NONE
+    var b = _b()
+    if py_type(value) is b.str:
+        var s = String(py=value)
+        if s == "zeros":
+            return PAD_ZEROS
+        if s == "even":
+            return PAD_EVEN
+        if s == "odd":
+            return PAD_ODD
+        if s == "constant":
+            return PAD_CONSTANT
+    raise Error("ValueError: Unknown boundary option '" + String(py_call(b.str, value)) + "', must be one of: "
+                + "['even', 'odd', 'constant', 'zeros', None]")
+
+
+def _segments_out(op: Int, route: _Route, var sig: _Signal, sp: _Seg, nseg: Int, step: Int, onesided: Bool,
+                  scale: Float64, mode: Int, edge: Int, padtype: Int, n_tot: Int, detrend: Int, complex: Bool,
+                  context: PythonObject) raises -> SigJob:
+    """The STFT program (stft: complex scaled X; spectrogram: |X|^2 scaled) and its output of scipy's shape: the
+    signal's shape with the axis of the kept frequencies, the segments last (complex: as complex64)."""
+    var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
+    var shape = sig.with_axis(keep)
+    shape.append(nseg)
+    var words = shape.copy()
+    if complex:
+        words.append(2)
+    var job = _filter_job_shape(op, route, sig^, words, keep, nseg, context)
+    if complex:
+        job.result = _complex_array(job.result, shape, context)
+    job.words[12] = Int64(sp.nperseg)
+    job.words[13] = Int64(step)
+    job.words[14] = Int64(sp.nfft)
+    job.words[15] = Int64(detrend)
+    job.words[17] = Int64(1 if onesided else 0)
+    job.words[18] = Int64(Int(bitcast[DType.uint32](Float32(scale))))
+    job.words[19] = Int64(mode)
+    job.words[20] = Int64(edge)
+    job.words[21] = Int64(padtype)
+    job.words[22] = Int64(n_tot)
+    _set_tables(job, _f32(sp.win), List[Float32](), List[Float32]())
+    return job^
+
+
+def _stft(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """stft(x, fs, window, nperseg, noverlap, nfft, detrend, return_onesided, boundary, padded, axis, scaling,
+    device) -> (f, t, Zxx)."""
+    var fname = String("stft")
+    if len(args) != 13:
+        raise Error("TypeError: mojolearn.signal.stft takes (x, fs, window, nperseg, noverlap, nfft, detrend, "
+                    + "return_onesided, boundary, padded, axis, scaling, device)")
+    var route = _route(args[12], fname, context)
+    var fs = _float(args[1], "fs", fname)
+    var detrend = _detrend(args[6], fname)
+    var onesided = _truth(args[7])
+    var padtype = _boundary(args[8])
+    var padded = _truth(args[9])
+    var b = _b()
+    var psd: Bool
+    if py_type(args[11]) is b.str and String(py=args[11]) == "spectrum":
+        psd = False
+    elif py_type(args[11]) is b.str and String(py=args[11]) == "psd":
+        psd = True
+    else:
+        raise Error("ValueError: Parameter scaling=" + String(py_call(b.repr, args[11]))
+                    + " not in ['spectrum', 'psd']!")
+    var sig = _signal(args[0], args[10], fname, context)
+    var sp = _seg_params(args[2], args[3], args[4], args[5], sig.n, 2, fname, context)
+    if detrend != SIG_DETREND_NONE and padtype != PAD_NONE:
+        raise Error("ValueError: mojolearn.signal.stft: detrend is available with boundary=None only")
+    var step = sp.nperseg - sp.noverlap
+    var edge = sp.nperseg // 2 if padtype != PAD_NONE else 0
+    var n_tot = sig.n + 2 * edge
+    if padded:
+        var r = (sp.nperseg - n_tot) % step
+        if r < 0:
+            r += step
+        n_tot += r % sp.nperseg
+    var nseg = (n_tot - sp.noverlap) // step
+    var s1 = Float64(0)
+    var s2 = Float64(0)
+    _scale_sums(sp.win, s1, s2)
+    var scale = Float64(1) / sqrt64(m64(fs, s2)) if psd else Float64(1) / s1
+    var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
+    var f = _freq_array(sp.nfft, keep, onesided, fs, context)
+    var half = Float64(sp.nperseg) * Float64(0.5)
+    var t = _times(nseg, half, step, half / fs if padtype != PAD_NONE else Float64(0), fs, context)
+    var job = _segments_out(SIG_OP_STFT, route, sig^, sp, nseg, step, onesided, scale, SIG_STFT_COMPLEX, edge,
+                            padtype, n_tot, detrend, True, context)
+    job.result = Python.tuple(f, t, job.result)
+    return job^
+
+
+def _spectrogram(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """spectrogram(x, fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, mode, device)
+    -> (f, t, Sxx); mode 'psd'."""
+    var fname = String("spectrogram")
+    if len(args) != 12:
+        raise Error("TypeError: mojolearn.signal.spectrogram takes (x, fs, window, nperseg, noverlap, nfft, detrend, "
+                    + "return_onesided, scaling, axis, mode, device)")
+    var route = _route(args[11], fname, context)
+    var mode = _text(args[10], "mode", fname)
+    if mode != "psd":
+        if mode == "complex" or mode == "magnitude" or mode == "angle" or mode == "phase":
+            raise Error("ValueError: mojolearn.signal.spectrogram: mode='" + mode + "' is not available; use "
+                        + "mode='psd' (or stft for the complex values)")
+        raise Error("ValueError: unknown value for mode " + mode + ", must be one of ['psd', 'complex', "
+                    + "'magnitude', 'angle', 'phase']")
+    var fs = _float(args[1], "fs", fname)
+    var detrend = _detrend(args[6], fname)
+    var onesided = _truth(args[7])
+    var density = _scaling(args[8], fname)
+    var sig = _signal(args[0], args[9], fname, context)
+    var sp = _seg_params(args[2], args[3], args[4], args[5], sig.n, 8, fname, context)
+    var step = sp.nperseg - sp.noverlap
+    var nseg = (sig.n - sp.noverlap) // step
+    var s1 = Float64(0)
+    var s2 = Float64(0)
+    _scale_sums(sp.win, s1, s2)
+    var scale = Float64(1) / m64(fs, s2) if density else Float64(1) / m64(s1, s1)
+    var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
+    var f = _freq_array(sp.nfft, keep, onesided, fs, context)
+    var t = _times(nseg, Float64(sp.nperseg) * Float64(0.5), step, Float64(0), fs, context)
+    var n = sig.n
+    var job = _segments_out(SIG_OP_STFT, route, sig^, sp, nseg, step, onesided, scale, SIG_STFT_PSD, 0, PAD_NONE,
+                            n, detrend, False, context)
+    job.result = Python.tuple(f, t, job.result)
+    return job^
+
+
+def _csd(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """csd(x, y, fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, average, device)
+    -> (f, Pxy complex64); x and y of one shape."""
+    var fname = String("csd")
+    if len(args) != 13:
+        raise Error("TypeError: mojolearn.signal.csd takes (x, y, fs, window, nperseg, noverlap, nfft, detrend, "
+                    + "return_onesided, scaling, axis, average, device)")
+    var route = _route(args[12], fname, context)
+    _average_mean(args[11], fname)
+    var fs = _float(args[2], "fs", fname)
+    var detrend = _detrend(args[7], fname)
+    var onesided = _truth(args[8])
+    var density = _scaling(args[9], fname)
+    var sig = _signal(args[0], args[10], fname, context)
+    var other = _signal(args[1], args[10], fname, context)
+    var same = len(other.dims) == len(sig.dims)
+    if same:
+        for i in range(len(sig.dims)):  # driver-loop: over the shape words
+            if other.dims[i] != sig.dims[i]:
+                same = False
+    if not same:
+        raise Error("ValueError: mojolearn.signal.csd: x and y must have the same shape, got " + shape_text(sig.dims)
+                    + " and " + shape_text(other.dims))
+    var sp = _seg_params(args[3], args[4], args[5], args[6], sig.n, 2, fname, context)
+    var step = sp.nperseg - sp.noverlap
+    var nseg = (sig.n - sp.noverlap) // step
+    var s1 = Float64(0)
+    var s2 = Float64(0)
+    _scale_sums(sp.win, s1, s2)
+    var scale = Float64(1) / m64(fs, s2) if density else Float64(1) / m64(s1, s1)
+    var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
+    var f = _freq_array(sp.nfft, keep, onesided, fs, context)
+    var shape = sig.with_axis(keep)
+    var words = shape.copy()
+    words.append(2)
+    var job = _filter_job_shape(SIG_OP_CSD, route, sig^, words, keep, nseg, context)
+    job.result = _complex_array(job.result, shape, context)
+    job.words[12] = Int64(sp.nperseg)
+    job.words[13] = Int64(step)
+    job.words[14] = Int64(sp.nfft)
+    job.words[15] = Int64(detrend)
+    job.words[17] = Int64(1 if onesided else 0)
+    job.words[18] = Int64(Int(bitcast[DType.uint32](Float32(scale))))
+    job.words[22] = Int64(other.buf.addr)
+    _set_tables(job, _f32(sp.win), List[Float32](), List[Float32]())
+    var held = AdmittedBuf(PythonObject(None), 0, List[Int]())
+    swap(held, other.buf)
+    job.zi = Optional[AdmittedBuf](held^)  # the second input, kept alive across RUN
+    job.result = Python.tuple(f, job.result)
+    return job^
+
+
+def _istft(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """istft(Zxx, fs, window, nperseg, noverlap, nfft, input_onesided, boundary, time_axis, freq_axis, scaling,
+    device) -> (t, x): scipy's inverse (irfft of each segment, window, overlap-add, divided by the summed squared
+    window), the frequency and time axes the last two."""
+    var fname = String("istft")
+    if len(args) != 12:
+        raise Error("TypeError: mojolearn.signal.istft takes (Zxx, fs, window, nperseg, noverlap, nfft, "
+                    + "input_onesided, boundary, time_axis, freq_axis, scaling, device)")
+    var route = _route(args[11], fname, context)
+    var fs = _float(args[1], "fs", fname)
+    if not _truth(args[6]):
+        raise Error("ValueError: mojolearn.signal.istft: input_onesided=False is not available; pass the one-sided "
+                    + "STFT of a real signal")
+    var boundary = _truth(args[7])
+    var b = _b()
+    var psd: Bool
+    if py_type(args[10]) is b.str and String(py=args[10]) == "spectrum":
+        psd = False
+    elif py_type(args[10]) is b.str and String(py=args[10]) == "psd":
+        psd = True
+    else:
+        raise Error("ValueError: Parameter scaling=" + String(py_call(b.repr, args[10]))
+                    + " not in ['spectrum', 'psd']!")
+    var z = _admit_input(args[0], _WANT_COMPLEX_ONLY, False, fname, context)
+    var rank = len(z.dims)
+    if rank < 2:
+        raise Error("ValueError: Input stft must be at least 2d!")
+    var ta = _index(args[8], "time_axis", fname)
+    var fa = _index(args[9], "freq_axis", fname)
+    ta = ta + rank if ta < 0 else ta
+    fa = fa + rank if fa < 0 else fa
+    if ta == fa:
+        raise Error("ValueError: Must specify differing time and frequency axes!")
+    if ta != rank - 1 or fa != rank - 2:
+        raise Error("ValueError: mojolearn.signal.istft: the frequency and time axes must be the last two "
+                    + "(freq_axis=-2, time_axis=-1)")
+    var nseg = z.dims[rank - 1]
+    var nfreq = z.dims[rank - 2]
+    var lines = 1
+    var lead = List[Int]()
+    for i in range(rank - 2):  # driver-loop: over the leading axes
+        lines *= z.dims[i]
+        lead.append(z.dims[i])
+    var nperseg = 2 * (nfreq - 1) if args[3] is None else _index(args[3], "nperseg", fname)
+    if nperseg < 1:
+        raise Error("ValueError: nperseg must be a positive integer")
+    var nfft = nperseg if args[5] is None else _index(args[5], "nfft", fname)
+    if nfft < nperseg:
+        raise Error("ValueError: nfft must be greater than or equal to nperseg.")
+    var noverlap = nperseg // 2 if args[4] is None else _index(args[4], "noverlap", fname)
+    if noverlap >= nperseg or noverlap < 0:
+        raise Error("ValueError: noverlap must be less than nperseg.")
+    var step = nperseg - noverlap
+    var win: List[Float64]
+    if _is_array_like(args[2]):
+        win = _floats(args[2], "window", fname, context)
+        if len(win) != nperseg:
+            raise Error("ValueError: window must have length of nperseg")
+    else:
+        win = window_values(_window_spec(args[2], fname, context), nperseg, False)
+    var s1 = Float64(0)
+    var s2 = Float64(0)
+    _scale_sums(win, s1, s2)
+    var sc = sqrt64(m64(fs, s2)) if psd else s1
+    var fac = List[Float64]()
+    for i in range(nperseg):  # driver-loop: over the window's words
+        fac.append(m64(win[i], sc))
+    var full = nperseg + (nseg - 1) * step
+    var crop = nperseg // 2 if boundary else 0
+    var n_out = full - 2 * crop
+    if n_out < 1:
+        raise Error("ValueError: mojolearn.signal.istft: the inverse is empty after the boundary crop")
+    var norm = List[Float64]()
+    for j in range(n_out):  # driver-loop: over the output's positions (the norm table, host float64)
+        var p = j + crop
+        var acc = Float64(0)
+        for s in range(nseg):  # the segments ascending
+            var i = p - s * step
+            if i >= 0 and i < nperseg:
+                acc = acc + m64(win[i], win[i])
+        norm.append(acc if acc > 1e-10 else Float64(1))
+    var shape = lead.copy()
+    shape.append(n_out)
+    var y = admitted_unfilled(shape, "<f4", context)
+    var job = SigJob()
+    job.run_here = route.here
+    job.image = route.image
+    job.words = List[Int64](length=SIG_WORDS, fill=Int64(0))
+    job.words[0] = Int64(SIG_OP_ISTFT)
+    job.words[1] = Int64(z.buf.addr)
+    job.words[2] = Int64(y.addr)
+    job.words[7] = Int64(lines)
+    job.words[8] = Int64(1)
+    job.words[9] = Int64(nfreq)
+    job.words[10] = Int64(n_out)
+    job.words[11] = Int64(nseg)
+    job.words[12] = Int64(nperseg)
+    job.words[13] = Int64(step)
+    job.words[14] = Int64(nfft)
+    job.words[20] = Int64(crop)
+    _set_tables(job, _f32(fac), List[Float32](), _f32(norm))
+    var tlen = shape[0]
+    var tv = List[Float64]()
+    for i in range(tlen):  # driver-loop: scipy's time axis, arange(x.shape[0]) / fs
+        tv.append(Float64(i) / fs)
+    var tshape = List[Int]()
+    tshape.append(tlen)
+    job.result = Python.tuple(_array64(tv, tshape, context), y.keep)
+    job.y = Optional[AdmittedBuf](y^)
+    var held = AdmittedBuf(PythonObject(None), 0, List[Int]())
+    swap(held, z.buf)
+    job.x = Optional[AdmittedBuf](held^)
+    return job^
 
 
 # ---------------------------------------------------------------- the entry's two halves
@@ -1069,6 +1434,14 @@ def x_signal_prepare(call: PythonObject) raises -> SigJob:
         return _welch(args, context)
     if op == SIG_DOOR_PERIODOGRAM:
         return _periodogram(args, context)
+    if op == SIG_DOOR_STFT:
+        return _stft(args, context)
+    if op == SIG_DOOR_ISTFT:
+        return _istft(args, context)
+    if op == SIG_DOOR_SPECTROGRAM:
+        return _spectrogram(args, context)
+    if op == SIG_DOOR_CSD:
+        return _csd(args, context)
     raise Error("RuntimeError: mojolearn.signal: unknown operation " + String(op))
 
 

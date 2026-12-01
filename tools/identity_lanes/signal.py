@@ -138,5 +138,25 @@ def _(ml, X, yc, yr, Xh=None):
         cropped=_functions_d(s.periodogram(p(x), nfft=50))), form="scalar")
 
 
+@lane("fn-signal-stft")
+def _(ml, X, yc, yr, Xh=None):
+    """stft (zero boundary, padded; an odd boundary unpadded and two-sided with a Bluestein nfft), istft of the
+    first, spectrogram (the Tukey default, a linear detrend), csd (one-sided density and two-sided spectrum)."""
+    x = _functions_mat(X, 2, 60, "fn-signal:stft")
+    y = _functions_mat(X, 2, 60, "fn-signal:stft-y")
+    s = ml.signal
+    f, t, z = s.stft(x, nperseg=16)
+    return _functions_resident(ml, "signal.stft", lambda p: dict(
+        stft=_functions_d(s.stft(p(x), nperseg=16)),
+        stft_odd=_functions_d(s.stft(p(x), nperseg=12, nfft=15, boundary="odd", padded=False, return_onesided=False,
+                                     scaling="psd")),
+        istft=_functions_d(s.istft(p(np.asarray(z)), nperseg=16)),
+        spectrogram=_functions_d(s.spectrogram(p(x), nperseg=16)),
+        spectrogram_lin=_functions_d(s.spectrogram(p(x), nperseg=20, detrend="linear", scaling="spectrum")),
+        csd=_functions_d(s.csd(p(x), p(y), nperseg=16)),
+        csd_two=_functions_d(s.csd(p(x), p(y), nperseg=16, return_onesided=False, scaling="spectrum"))),
+        form="scalar")
+
+
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-signal-lfilter", "fn-signal-sos", "fn-signal-filtfilt", "fn-signal-resample",
-            "fn-signal-design", "fn-signal-spectral")
+            "fn-signal-design", "fn-signal-spectral", "fn-signal-stft")

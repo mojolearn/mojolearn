@@ -41,7 +41,8 @@ from . import _native_family_bridge as _signal_bridge
 # once it is loaded.
 
 __all__ = ["lfilter", "sosfilt", "filtfilt", "sosfiltfilt", "upfirdn", "resample_poly", "get_window", "firwin",
-           "butter", "cheby1", "cheby2", "lfilter_zi", "sosfilt_zi", "welch", "periodogram"]
+           "butter", "cheby1", "cheby2", "lfilter_zi", "sosfilt_zi", "welch", "periodogram",
+           "stft", "istft", "spectrogram", "csd"]
 
 # The signal bindings (the GPU image and its CPU identical image), connected once, at this module's import, never on
 # a call. Every public function below is ONE native call of the door, `x_signal_call(op, args, context)`
@@ -567,6 +568,162 @@ def periodogram(x, fs=1.0, window="boxcar", nfft=None, detrend="constant", retur
     >>> f, pxx = signal.periodogram(np.sin(np.arange(256) * 0.3).astype(np.float32))
     """
     return _DOOR(13, (x, fs, window, nfft, detrend, return_onesided, scaling, axis, device), _CONTEXT)
+
+
+def stft(x, fs=1.0, window="hann", nperseg=256, noverlap=None, nfft=None, detrend=False, return_onesided=True,
+         boundary="zeros", padded=True, axis=-1, scaling="spectrum", *, device=None):
+    """Short-time Fourier transform, as `scipy.signal.stft`.
+
+    Parameters
+    ----------
+    x : array_like
+        Real input signal, any shape.
+    fs : float, default 1.0
+        Sampling frequency.
+    window : str, tuple, float or array_like, default "hann"
+        The window, as in `get_window` (periodic), or its values.
+    nperseg : int, default 256
+        Segment length (at most the signal's length).
+    noverlap : int, optional
+        Samples shared by neighbouring segments; default ``nperseg // 2``.
+    nfft : int, optional
+        Transform length; default `nperseg`.
+    detrend : {False, "constant", "linear"}, default False
+        Removed from each segment; available with ``boundary=None``.
+    return_onesided : bool, default True
+        The one-sided transform, else the two-sided one.
+    boundary : {"zeros", "even", "odd", "constant", None}, default "zeros"
+        Extension of ``nperseg // 2`` samples at both ends.
+    padded : bool, default True
+        Zero-pad the end so that the last segment is whole.
+    axis : int, default -1
+        Axis of the signal.
+    scaling : {"spectrum", "psd"}, default "spectrum"
+        Divide by the window's sum, or by ``sqrt(fs * sum(window**2))``.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    f : mojolearn.Array
+        The float64 frequencies.
+    t : mojolearn.Array
+        The float64 segment times.
+    Zxx : mojolearn.Array
+        The complex64 transform: the frequencies where `axis` was, the segments last.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> f, t, z = signal.stft(np.sin(np.arange(1024) * 0.2).astype(np.float32), nperseg=128)
+    """
+    return _DOOR(14, (x, fs, window, nperseg, noverlap, nfft, detrend, return_onesided, boundary, padded, axis,
+                      scaling, device), _CONTEXT)
+
+
+def istft(Zxx, fs=1.0, window="hann", nperseg=None, noverlap=None, nfft=None, input_onesided=True, boundary=True,
+          time_axis=-1, freq_axis=-2, scaling="spectrum", *, device=None):
+    """Inverse short-time Fourier transform, as `scipy.signal.istft`.
+
+    Parameters
+    ----------
+    Zxx : array_like
+        Complex one-sided STFT, the frequencies on axis -2 and the segments on axis -1.
+    fs, window, nperseg, noverlap, nfft, scaling
+        As in `stft`; `nperseg` defaults to ``2 * (Zxx.shape[-2] - 1)``.
+    input_onesided : {True}, default True
+        The input is the one-sided transform of a real signal (two-sided input is refused).
+    boundary : bool, default True
+        Remove the ``nperseg // 2`` samples of extension `stft` added at each end.
+    time_axis, freq_axis : int, default -1 and -2
+        Must name the last two axes.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    t : mojolearn.Array
+        The float64 times.
+    x : mojolearn.Array
+        The float32 signal.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> x = np.random.default_rng(0).standard_normal(1000).astype(np.float32)
+    >>> f, t, z = signal.stft(x, nperseg=100)
+    >>> t2, back = signal.istft(z, nperseg=100)
+    """
+    return _DOOR(15, (Zxx, fs, window, nperseg, noverlap, nfft, input_onesided, boundary, time_axis, freq_axis,
+                      scaling, device), _CONTEXT)
+
+
+def spectrogram(x, fs=1.0, window=("tukey", 0.25), nperseg=None, noverlap=None, nfft=None, detrend="constant",
+                return_onesided=True, scaling="density", axis=-1, mode="psd", *, device=None):
+    """Spectrogram with consecutive Fourier transforms, as `scipy.signal.spectrogram`.
+
+    Parameters
+    ----------
+    x : array_like
+        Real input signal, any shape.
+    fs, window, nperseg, nfft, detrend, return_onesided, scaling, axis
+        As in `welch`; the default window is ``("tukey", 0.25)``.
+    noverlap : int, optional
+        Default ``nperseg // 8``.
+    mode : {"psd"}, default "psd"
+        The power spectral density of each segment.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    f, t : mojolearn.Array
+        The float64 frequencies and segment times.
+    Sxx : mojolearn.Array
+        The float32 spectrogram: the frequencies where `axis` was, the segments last.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> f, t, sxx = signal.spectrogram(np.random.default_rng(0).standard_normal(2048).astype(np.float32), fs=8.0)
+    """
+    return _DOOR(16, (x, fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, mode, device),
+                 _CONTEXT)
+
+
+def csd(x, y, fs=1.0, window="hann", nperseg=None, noverlap=None, nfft=None, detrend="constant", return_onesided=True,
+        scaling="density", axis=-1, average="mean", *, device=None):
+    """Cross power spectral density by Welch's method, as `scipy.signal.csd`.
+
+    Parameters
+    ----------
+    x, y : array_like
+        Real input signals of one shape.
+    fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, average
+        As in `welch`.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    f : mojolearn.Array
+        The float64 frequencies.
+    Pxy : mojolearn.Array
+        The complex64 cross spectral density, the average of ``conj(X) * Y``.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> rng = np.random.default_rng(0)
+    >>> a = rng.standard_normal(4096).astype(np.float32)
+    >>> f, pxy = signal.csd(a, a + 0.1 * rng.standard_normal(4096).astype(np.float32), nperseg=256)
+    """
+    return _DOOR(17, (x, y, fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, average,
+                      device), _CONTEXT)
 
 
 #: The lazy name's attribute (`getattr(_signal_api, "signal")`) and the `import mojolearn.signal` alias.

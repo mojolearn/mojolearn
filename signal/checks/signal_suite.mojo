@@ -23,6 +23,9 @@ On the GPU build every filter also runs through the device column and its words 
     welch / periodogram: a cosine on bin 8 of 64 has the periodogram A^2 N / 2 there and ~0 elsewhere; a constant
         (detrend constant) and a ramp (detrend linear) have a zero spectrum; the two-sided spectrum of a real signal
         is the one-sided one undoubled, mirrored
+    stft / istft: istft(stft(x)) returns x (hann, 50 % overlap, zero boundary, padded) to float32 rounding;
+        csd(x, x) is welch(x) BIT FOR BIT with a zero imaginary part; the spectrogram of a constant (detrend
+        constant) is zero
 """
 from std.math import cos, sin, pow
 from std.memory import bitcast
@@ -39,9 +42,9 @@ from signal.design import (
 )
 from signal.sig_plan import (
     sig_program_read, SIG_WORDS, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT,
-    SIG_OP_UPFIRDN, SIG_OP_WELCH,
+    SIG_OP_UPFIRDN, SIG_OP_WELCH, SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_STFT_COMPLEX, SIG_STFT_PSD,
 )
-from signal.sig_body import PAD_ODD, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR
+from signal.sig_body import PAD_ODD, PAD_ZEROS, PAD_NONE, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR
 from signal.host.sig_host import sig_run_host
 from signal.device.sig_device import sig_run_device
 
@@ -494,6 +497,80 @@ def check_welch() raises:
                      1e-6 * (1.0 + abs(Float64(two[l * 21 + k]))), "two-sided spectrum mirrored at " + String(k))
 
 
+def check_stft_istft() raises:
+    var n = 200
+    var x = _signal(1, n, 41)
+    var w64 = window_values(_spec(WIN_HANN), 32, False)
+    var w = _f32(w64)
+    # stft: boundary zeros (edge 16), padded to 240, 14 segments of 32 with step 16, scale 1 / sum(w) = 1 / 16
+    var c = _Call(SIG_OP_STFT, x.copy(), w.copy(), List[Float32](), 1, n, 17, 14)
+    c.words[12] = Int64(32)
+    c.words[13] = Int64(16)
+    c.words[14] = Int64(32)
+    c.words[15] = Int64(SIG_DETREND_NONE)
+    c.words[17] = Int64(1)
+    c.words[18] = Int64(Int(bitcast[DType.uint32](Float32(1.0 / 16.0))))
+    c.words[19] = Int64(SIG_STFT_COMPLEX)
+    c.words[20] = Int64(16)
+    c.words[21] = Int64(PAD_ZEROS)
+    c.words[22] = Int64(240)
+    var zf = List[Float32]()
+    var z = _run(c, 2 * 17 * 14, 0, zf)
+    # istft: fac = w x 16, norm = the summed squared window over the overlapping segments, crop 16, 208 outputs
+    var fac = List[Float32]()
+    for i in range(32):
+        fac.append(Float32(w64[i] * 16.0))
+    var norm = List[Float32]()
+    for j in range(208):
+        var acc = Float64(0)
+        for s in range(14):
+            var i = j + 16 - s * 16
+            if i >= 0 and i < 32:
+                acc += w64[i] * w64[i]
+        norm.append(Float32(acc if acc > 1e-10 else 1.0))
+    var ci = _Call(SIG_OP_ISTFT, z^, fac^, List[Float32](), 1, 17, 208, 14)
+    ci.words[12] = Int64(32)
+    ci.words[13] = Int64(16)
+    ci.words[14] = Int64(32)
+    ci.words[20] = Int64(16)
+    ci.set_c(norm^)
+    var back = _run(ci, 208, 0, zf)
+    for t in range(n):
+        _close64(Float64(back[t]), Float64(x[t]), 2e-5, "istft(stft(x)) at " + String(t))
+    # csd(x, x) = welch(x), bit for bit, imaginary part zero
+    var y = _signal(2, 64, 43)
+    var h16 = _f32(window_values(_spec(WIN_HANN), 16, False))
+    var pw = _welch(y, 2, 64, h16, 7, 8, 16, SIG_DETREND_CONSTANT, True, Float32(0.125))
+    var cc = _Call(SIG_OP_CSD, y.copy(), h16.copy(), List[Float32](), 2, 64, 9, 7)
+    cc.words[12] = Int64(16)
+    cc.words[13] = Int64(8)
+    cc.words[14] = Int64(16)
+    cc.words[15] = Int64(SIG_DETREND_CONSTANT)
+    cc.words[17] = Int64(1)
+    cc.words[18] = Int64(Int(bitcast[DType.uint32](Float32(0.125))))
+    cc.words[22] = Int64(Int(y.unsafe_ptr()))
+    var pc = _run(cc, 2 * 2 * 9, 0, zf)
+    for i in range(2 * 9):
+        require(pc[2 * i] == pw[i], "csd(x, x) real part = welch(x) at " + String(i))
+        require(pc[2 * i + 1] == Float32(0), "csd(x, x) imaginary part = 0 at " + String(i))
+    _ = len(y)
+    # the spectrogram of a constant, detrend constant: zero
+    var cst = List[Float32](length=64, fill=Float32(-1.25))
+    var cs = _Call(SIG_OP_STFT, cst^, h16.copy(), List[Float32](), 1, 64, 9, 7)
+    cs.words[12] = Int64(16)
+    cs.words[13] = Int64(8)
+    cs.words[14] = Int64(16)
+    cs.words[15] = Int64(SIG_DETREND_CONSTANT)
+    cs.words[17] = Int64(1)
+    cs.words[18] = Int64(Int(bitcast[DType.uint32](Float32(1))))
+    cs.words[19] = Int64(SIG_STFT_PSD)
+    cs.words[21] = Int64(PAD_NONE)
+    cs.words[22] = Int64(64)
+    var sx = _run(cs, 9 * 7, 0, zf)
+    for i in range(9 * 7):
+        require(sx[i] == Float32(0), "the spectrogram of a constant is zero at " + String(i))
+
+
 def run_checks() raises:
     check_sinpi_cospi()
     check_bessel_i0()
@@ -506,3 +583,4 @@ def run_checks() raises:
     check_upfirdn()
     check_resample_poly_dc()
     check_welch()
+    check_stft_istft()

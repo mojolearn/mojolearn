@@ -8,5 +8,6 @@
  "fn-signal-lfilter": "signal",
  "fn-signal-resample": "signal",
  "fn-signal-sos": "signal",
- "fn-signal-spectral": "signal"
+ "fn-signal-spectral": "signal",
+ "fn-signal-stft": "signal"
 }

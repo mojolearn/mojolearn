@@ -181,3 +181,24 @@ def test_welch_and_periodogram_shapes_and_refusals():
         signal.welch(x, window=[1.0, 1.0, 1.0], nperseg=4)
     with pytest.raises(TypeError, match="callable"):
         signal.welch(x, detrend=lambda s: s)
+
+
+def test_stft_family_shapes_and_refusals():
+    x = np.zeros((3, 200), dtype=np.float32)
+    f, t, z = signal.stft(x, nperseg=32)
+    zz = np.asarray(z)
+    assert zz.dtype == np.complex64 and zz.shape == (3, 17, len(np.asarray(t)))
+    tt, back = signal.istft(zz, nperseg=32)
+    assert np.asarray(back).dtype == np.float32 and np.asarray(back).shape[0] == 3
+    f, t, sxx = signal.spectrogram(x.T, axis=0, nperseg=32)
+    assert np.asarray(sxx).shape == (17, 3, len(np.asarray(t)))
+    f, pxy = signal.csd(x, x, nperseg=32)
+    assert np.asarray(pxy).dtype == np.complex64 and np.asarray(pxy).shape == (3, 17)
+    with pytest.raises(ValueError, match="boundary"):
+        signal.stft(x, boundary="wrap")
+    with pytest.raises(ValueError, match="input_onesided"):
+        signal.istft(zz, input_onesided=False)
+    with pytest.raises(ValueError, match="mode"):
+        signal.spectrogram(x, mode="magnitude")
+    with pytest.raises(ValueError, match="same shape"):
+        signal.csd(x, x[:2])
