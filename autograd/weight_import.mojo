@@ -54,6 +54,9 @@ comptime WI_DTYPE_BF16 = 4096
 comptime WI_RECORD_HEAD = 9
 comptime WI_SLOT_WEIGHT = 0
 comptime WI_SLOT_BIAS = 1
+#: p090n-blocks (2026-12-01): the most tensors one layer has (a transformer_block's twenty pieces; 4 before the
+#: block kinds): the stride of load_state_dict's given-once table, one Bool a slot, once a call
+comptime WI_MAX_SLOTS = 24
 comptime WI_LAYOUT_TORCH = 0
 comptime WI_LAYOUT_NATIVE = 1
 comptime WI_LAYOUT_AS_IS = 2
@@ -344,7 +347,7 @@ def model_import_params[E: Exec](
         raise Error("load_state_dict: the import takes at least one source tensor")
     var starts = wi_record_starts(recs, n, "load_state_dict")
     var nl = spec.n_layers()
-    var seen = List[Bool](length=4 * nl, fill=False)
+    var seen = List[Bool](length=WI_MAX_SLOTS * nl, fill=False)
     var views = List[CastIn]()
     var dsts = List[Int]()
     for r in range(n):  # driver-loop: over source tensors
@@ -363,10 +366,10 @@ def model_import_params[E: Exec](
                         + ") has no bias")
         if layout != WI_LAYOUT_TORCH and layout != WI_LAYOUT_NATIVE:
             raise Error("load_state_dict: " + _q(name) + ": unknown layout " + String(layout))
-        if seen[4 * i + slot]:
+        if seen[WI_MAX_SLOTS * i + slot]:
             raise Error("load_state_dict: " + _q(name) + ": layer " + String(i)
                         + "'s " + _slot_name(slot) + " is given twice")
-        seen[4 * i + slot] = True
+        seen[WI_MAX_SLOTS * i + slot] = True
         var src = wi_source(recs, base, name)
         var want = _expected(spec, i, slot, layout)
         if not _same(src.dims, want):
@@ -397,15 +400,15 @@ def model_import_params[E: Exec](
         if not _has_params(spec, i):
             continue
         if is_block(spec.kinds[i]):
-            for j in range(_slots(spec, i)):  # small-loop(at most four tensors of a block layer)
-                if not seen[4 * i + j]:
+            for j in range(_slots(spec, i)):  # small-loop(at most WI_MAX_SLOTS tensors of a block layer)
+                if not seen[WI_MAX_SLOTS * i + j]:
                     raise Error("load_state_dict: no source tensor for layer " + String(i) + "'s tensor "
                                 + String(j))
             continue
-        if not seen[4 * i]:
+        if not seen[WI_MAX_SLOTS * i]:
             raise Error("load_state_dict: no source tensor for layer " + String(i) + "'s ("
                         + _layer_kind(spec, i) + ") weight")
-        if _has_bias(spec, i) and not seen[4 * i + 1]:
+        if _has_bias(spec, i) and not seen[WI_MAX_SLOTS * i + 1]:
             raise Error("load_state_dict: no source tensor for layer " + String(i) + "'s ("
                         + _layer_kind(spec, i) + ") bias")
     var D = ex.alloc(spec.n_params)
