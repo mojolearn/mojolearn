@@ -109,11 +109,13 @@ def nn_masked_class_loss[E: Exec](
     var logp = pred
     if not nll:
         logp = tape.log_softmax(ex, pred)
-    var picked = tape.sum(ex, tape.multiply(ex, logp, target))
+    var weighted = tape.multiply(ex, logp, target)
+    var picked = tape.sum(ex, weighted)
     var total = tape.scale(ex, picked, Float32(-1))
     if reduction == REDUCTION_SUM:
         return total
-    return tape.divide(ex, total, tape.sum(ex, target))
+    var kept = tape.sum(ex, target)
+    return tape.divide(ex, total, kept)
 
 
 def nn_multi_margin_loss[E: Exec](
@@ -125,14 +127,19 @@ def nn_multi_margin_loss[E: Exec](
     var rows = tape.rows(pred)
     var C = tape.cols(pred)
     # x[y] of each row (the one-hot row picks it), then margin - x[y] + x[i] for every class
-    var own = tape.sum(ex, tape.multiply(ex, pred, target), 1)
-    var gap = tape.add(ex, tape.subtract(ex, pred, own), _constant(tape, ex, margin))
+    var own_terms = tape.multiply(ex, pred, target)
+    var own = tape.sum(ex, own_terms, 1)
+    var diff = tape.subtract(ex, pred, own)
+    var margin_leaf = _constant(tape, ex, margin)
+    var gap = tape.add(ex, diff, margin_leaf)
     var hinge = tape.relu(ex, gap)
     if p == 2:
         hinge = tape.multiply(ex, hinge, hinge)
     # the sample's own class is not a term (its gap is the margin itself)
-    var others = tape.subtract(ex, _constant(tape, ex, Float32(1)), target)
-    var total = tape.sum(ex, tape.multiply(ex, hinge, others))
+    var one = _constant(tape, ex, Float32(1))
+    var others = tape.subtract(ex, one, target)
+    var terms = tape.multiply(ex, hinge, others)
+    var total = tape.sum(ex, terms)
     var count = C if reduction == REDUCTION_SUM else C * rows
     return tape.scale(ex, total, identical_div(Float32(1), Float32(count)))
 
