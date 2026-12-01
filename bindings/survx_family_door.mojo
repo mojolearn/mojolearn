@@ -1,5 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+# CPU ONLY, BY DESIGN (coverage round, lane cov-nf-b, 2026-12-01). The survx estimators run on the host cores in
+# float64 and have no device kernel: each fit is a sort and a few sequential passes over the unique times (Aalen-
+# Johansen), Newton iterations whose every step is a small p x p solve over the subjects' rows run through the
+# survival family's Cox host column (Fine-Gray, cause-specific Cox), or a Newton fit of 2 to p + 2 parameters (the
+# AFT models); the row work inside each step is already split across the host cores (host_parallelize). A device
+# column would pay a launch and a download per Newton step for a few thousand rows of float64 and needs float64
+# on the device, which Metal has not (tools/metal_float64_lint.py). `device="gpu"` is refused by name in the doors;
+# the verify lanes (tools/identity_lanes/survx.py) are one-sided and say so.
 """The survx family's entry (lane nf-survx, 2026-12-01): `x_survx_call(op, args, context)`, registered by
 bindings/_mojolearn_x_survx_host.mojo. Every public survx operation of python/mojolearn/survx.py is one call here;
 the operation word picks the door (Aalen-Johansen: bindings/survx_aj_door.mojo; Fine-Gray and cause-specific Cox:

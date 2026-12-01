@@ -1,0 +1,12 @@
+diff --git a/survx/aft.mojo b/survx/aft.mojo
+--- a/survx/aft.mojo
++++ b/survx/aft.mojo
+@@ -608,7 +608,7 @@
+                 cum = softplus(w)
+                 surv = expd(-cum)
+             else:
+-                cum = expd(w)
++                cum = expd(mul(0.999, w))  # SABOTAGE (coverage-survx-aft-predict-hazard)
+                 surv = expd(-cum)
+         dst[c * m + i] = surv if read == AFT_SURVIVAL else cum
+ 

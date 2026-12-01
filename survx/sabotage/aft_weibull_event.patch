@@ -1,0 +1,12 @@
+diff --git a/survx/aft.mojo b/survx/aft.mojo
+--- a/survx/aft.mojo
++++ b/survx/aft.mojo
+@@ -167,7 +167,7 @@
+         return (-sp, -pr, -pq)
+     var ew = expd(w)
+     if event:
+-        return (w - ew, 1.0 - ew, -ew)
++        return (w - ew, 1.0 - mul(0.5, ew), -ew)  # SABOTAGE (coverage-survx-aft-weibull-event)
+     return (-ew, -ew, -ew)
+ 
+ 

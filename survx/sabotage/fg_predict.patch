@@ -1,0 +1,11 @@
+diff --git a/survx/finegray.mojo b/survx/finegray.mojo
+--- a/survx/finegray.mojo
++++ b/survx/finegray.mojo
+@@ -296,6 +296,6 @@
+ 
+     def body(unit: Int) {imm chunk, imm count, imm src, imm dst}:
+         for j in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's words
+-            dst[j] = 1.0 - src[j]
++            dst[j] = 1.0 - mul(0.999, src[j])  # SABOTAGE (coverage-survx-fg-predict)
+ 
+     host_parallelize(body, units)

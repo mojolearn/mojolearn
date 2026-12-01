@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/common.mojo b/mixedmodels/common.mojo
+--- a/mixedmodels/common.mojo
++++ b/mixedmodels/common.mojo
+@@ -308,7 +308,7 @@
+ 
+     def task(unit: Int) {imm chunk, imm n, imm p, imm x, imm off, imm bp, imm dp, imm family}:
+         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+-            dp[i] = mm_mean_body(family, mm_dot(x, i * p, bp, 0, p) + off[i])
++            dp[i] = mm_mean_body(family, mm_dot(x, i * p, bp, 0, p) + off[i] + 1.0e-9)  # SABOTAGE (coverage-mixed-means-predict)
+ 
+     host_parallelize(task, units)
+     _ = len(beta)

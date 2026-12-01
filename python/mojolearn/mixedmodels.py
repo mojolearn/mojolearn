@@ -7,6 +7,8 @@ bindings/mixedmodels_family_door.mojo), which reads the inputs, runs mixedmodels
 publishes the results. The classes below only hold what they were given.
 """
 from ._mixedmodels_door import CALL as _CALL, CONTEXT as _CONTEXT, GEE_FIT, LMM_FIT, GLMM_FIT, CONF_INT, PREDICT
+from ._mode import CheckMixin as _CheckMixin
+from . import _digest_rows_mixedmodels  # noqa: F401 - this family's digest rows, before its classes (lane cov-nf-b)
 
 __all__ = ["GEE", "GEEResults", "MixedLM", "MixedLMResults", "MixedGLM", "MixedGLMResults", "families", "cov_struct",
            "Gaussian", "Binomial", "Poisson", "Independence", "Exchangeable", "Autoregressive"]
@@ -88,7 +90,7 @@ class cov_struct:
     Autoregressive = Autoregressive
 
 
-class _Results:
+class _Results(_CheckMixin):
     """What every result of this module shares: the coefficient table and its reads."""
 
     def cov_params(self):
@@ -165,6 +167,9 @@ class GEEResults(_Results):
         The group labels, sorted.
     model : GEE
         The model that was fitted.
+    digest_ : str
+        The hash of the fitted state that decides this result's answers, the same on every machine within one
+        Mojolearn version; `training_digest_` hashes the fit's records (convergence, iterations and the score norm).
     """
 
 
@@ -309,6 +314,10 @@ class MixedLMResults(_Results):
         Fixed effects, random effects per group, observations and groups.
     model : MixedLM
         The model that was fitted.
+    digest_ : str
+        The hash of the fitted state that decides this result's answers, the same on every machine within one
+        Mojolearn version; `training_digest_` hashes the fit's records (log-likelihood, criteria, convergence and
+        the optimizer's counts).
     """
 
 
@@ -408,6 +417,10 @@ class MixedGLMResults(MixedLMResults):
         ``-2`` times the Laplace log-likelihood without the Poisson ``log y!`` constant (the minimized objective).
     approximation : str
         'laplace'.
+    digest_ : str
+        The hash of the fitted state that decides this result's answers, the same on every machine within one
+        Mojolearn version; `training_digest_` hashes the fit's records (log-likelihood, deviance, criteria,
+        convergence and the optimizer's counts).
     """
 
 
