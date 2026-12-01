@@ -91,6 +91,23 @@ The composed model runs the generic attention and gated layers where the trainer
 (`training/byte_lm.mojo`): Andrew overturned the measured-winner gate for this net; the steady-state step time of
 both is to be reported when the recipe runs.
 
+State after sub-lane p090n-bytelm (2026-12-01, uncompiled): `mojolearn.LanguageModel(config, parameters=, lr, betas,
+eps, weight_decay)` is built (`bindings/sequential_language_model_unpack.mojo`, the door's `language_model` operation):
+embedding, one `transformer_block` a layer (the FUSED Llama block: the byte LM's `_block_weights` and the kind's
+`attn_step_entry` build the same `LlamaDeviceWeights` of the same nine tensors and run `llama_decoder_layer_forward`
+with BlockOptions' defaults, rmsnorm 1e-6, rope theta 10000, swiglu, no biases), lm_head, compiled
+token_cross_entropy + AdamW; `parameters` (the registry's flat vector or names) is copied through the layout map
+(registry block piece k -> transformer_block piece (0, 2, 3, 4, 5, 1, 6, 7, 8)[k], no transpose; the total checked
+against the model's count). `Sequential.evaluate` (STEP_PART_EVAL) and `Sequential.next_tokens` (OUT_NEXT_TOKEN) are
+built; lane `sequence-language-model`. Not built, and why the trainer is not yet forwarded and nothing is deleted:
+`ignore_index` (the fused head OPS_LM_HEAD_V2 divides by `rows`: a device count of kept rows and zeroed rows in the
+forward, the backward and the host arm, and target admission of -100); `train_steps` as one native loop and a
+device-resident training session (the stepped call uploads and downloads params, m and v each call: forwarding the
+trainer's resident step to it would add 3 x n_params transfers a step); `export_gradients` / `step_result="full"`
+(the last gradient kept with the session); the inverse map and the trainer's state words (flags, counters, optimizer
+scalars) for `export_state`, `load_state_dict` and the JSON and binary checkpoints; `logits(ids, lengths)` with +0.0
+padding; `ParallelByteLanguageModelTrainer` over `loss_and_grads` + the cross-vendor fold + `apply_gradients`.
+
 ## Step 4. Samba leaves (Amendment 1), last and in its own commits
 
 Conditions and their state today:
