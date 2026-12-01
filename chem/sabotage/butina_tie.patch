@@ -1,20 +1,12 @@
 diff --git a/chem/select.mojo b/chem/select.mojo
-index b37539f93a..d33e7efa60 100644
 --- a/chem/select.mojo
 +++ b/chem/select.mojo
-@@ -101,12 +101,12 @@ def host_butina(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float32) -
-         run += bucket[c]
-         c -= 1
-     var order = List[Int32](length=max(n, 1), fill=Int32(0))
--    var i2 = n - 1
--    while i2 >= 0:  # descending index: within a count the higher index comes first
-+    var i2 = 0
-+    while i2 < n:  # SABOTAGE chem-butina-tie (lane nf-chem): the lower index first
-         var cc = Int(cnt[i2])
-         order[start[cc]] = Int32(i2)
-         start[cc] += 1
--        i2 -= 1
-+        i2 += 1
-     # the greedy pass (serial by nature)
-     var seen = List[Bool](length=max(n, 1), fill=False)
-     var members = List[Int32]()
+@@ -102,7 +102,7 @@
+ @always_inline
+ def butina_before(cnt: LP, j: Int, i: Int) -> Bool:
+     """j is visited before i: more neighbours, or as many and the higher index (RDKit's reverse sort)."""
+-    return cnt[j] > cnt[i] or (cnt[j] == cnt[i] and j > i)
++    return cnt[j] > cnt[i] or (cnt[j] == cnt[i] and j < i)
+ 
+ 
+ @always_inline

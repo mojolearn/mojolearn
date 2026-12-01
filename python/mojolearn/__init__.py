@@ -197,6 +197,10 @@ _LAZY_NAMES = {
     # verify a user's algorithm, not only a fitted model): verification
     # tooling, routed lazily like `check`.
     "recipe": "._verify_recipe",
+    # The digest of a fitted model or of any result (lane cov-audit-all, 2026-12-01: Andrew, "digests for
+    # EVERYTHING ... so users can compare on their own algos"): `_mode.digest`, one native call through the
+    # `digest_` walk (bindings/fitted_digest_door.mojo).
+    "digest": "._mode",
     "ExponentialSmoothing": "._tsa_impl", "kpss_test": "._tsa_impl", "select_d": "._tsa_impl",
     # lane fft-1 (2026-11-29): the discrete Fourier transforms (numpy.fft's names), loaded on first touch
     "fft": None,
@@ -559,6 +563,7 @@ __all__ = [
     "runtime_report",
     "check",
     "recipe",
+    "digest",
     "fft",
     "NonlinearMixedEffects",
     "image",

@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..35445057b5 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -174,7 +174,7 @@ def pde_heat_point(src: PdePtr, dst: PdePtr, i: Int, n0: Int, n1: Int, n2: Int,
+     """One forward-Euler (FTCS) step of u_t = D lap u at element i: u + r_a ((left + right) - (u + u)) for the
+     active axes in axis order, r_a = D dt / dx_a^2; a Dirichlet node is set to g."""
+     if bc == PDE_BC_DIRICHLET and pde_on_edge(i, n0, n1, n2, first):
+-        dst[i] = g
++        dst[i] = -g  # SABOTAGE pde (lane cov-nf-d): the boundary value negated
+         return
+     var u = src[i]
+     var acc = u

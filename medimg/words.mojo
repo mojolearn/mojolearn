@@ -6,6 +6,7 @@ from medimg.plan import (
     MI_OP_OVERLAP, MI_OP_SURFACE, MI_OP_LABEL, MI_OP_LABEL_MAX, MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES,
     MI_OP_MORPH, OW_LEN, SW_LEN, SF_LEN, LW_LEN, LF_LEN, XW_LEN, BW_LEN, GW_LEN, HW_LEN, MW_LEN, MI_OP_REGISTER,
     MI_OP_DEMONS, MI_OP_AFFINE, MI_OP_WARP, MI_OP_COMPOSE, GR_LEN, GF_LEN, DW_LEN, DF_LEN, AW_LEN, AF_LEN, CW_LEN,
+    MI_OP_RATES, KW_LEN,
 )
 
 #: The most Float64 scalars one operation carries.
@@ -18,7 +19,7 @@ def medimg_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) r
     var np = 0
     var nf = 0
     if op == MI_OP_OVERLAP:
-        na = 3
+        na = 4
         np = OW_LEN
         nf = 0
     elif op == MI_OP_SURFACE:
@@ -64,6 +65,10 @@ def medimg_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) r
     elif op == MI_OP_COMPOSE:
         na = 3
         np = CW_LEN
+        nf = 0
+    elif op == MI_OP_RATES:
+        na = 2
+        np = KW_LEN
         nf = 0
     else:
         raise Error("medimg native ABI: unknown operation " + String(op))

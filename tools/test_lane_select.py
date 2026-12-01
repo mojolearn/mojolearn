@@ -3422,3 +3422,27 @@ def test_the_disk_map_round_trips_and_is_bypassed_for_a_seeded_edit():
             lane_select.LANE_OPERATIONS.clear()
             lane_select.LANE_OPERATIONS.update(saved_ops)
             lane_select.reset_caches()      # the autouse fixture restores the real map's memos
+
+
+def test_a_name_bound_in_the_lane_is_not_a_harness_global():
+    """Lane cov-audit-all (2026-12-01): sequence-projected-lstm defines `def run(...)` and calls it bare, and calls
+    `program.run(...)`; neither is the harness's entry point `run`. A bound name (parameter, assignment, nested def,
+    import, loop target) is local; a name declared `global` is not."""
+    tree = ast.parse(
+        "def lane(ml, X):\n"
+        "    def run(seq):\n"
+        "        return helper(seq)\n"
+        "    y = run(X)\n"
+        "    for k in range(2):\n"
+        "        y = y + k\n"
+        "    import os as osmod\n"
+        "    program.run(y)\n"
+        "    return _fit(y, osmod)\n"
+        "def other():\n"
+        "    global run\n"
+        "    run = 1\n"
+        "    return run\n")
+    names = lane_select._global_bare_names(tree.body[0])
+    assert "run" not in names and "y" not in names and "k" not in names and "osmod" not in names
+    assert {"helper", "program", "_fit", "range"} <= names
+    assert "run" in lane_select._global_bare_names(tree.body[1])

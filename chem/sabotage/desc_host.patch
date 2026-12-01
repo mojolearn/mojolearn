@@ -1,0 +1,11 @@
+diff --git a/chem/chem_host.mojo b/chem/chem_host.mojo
+--- a/chem/chem_host.mojo
++++ b/chem/chem_host.mojo
+@@ -275,6 +275,7 @@
+         var hi = min(lo + CHEM_HOST_GRAIN, n)
+         for m in range(lo, hi):  # the task's molecules in ascending order
+             descriptor_item(m, pg, pw, l, res)
++            res[m * DESC_COUNT] = res[m * DESC_COUNT] + 1  # SABOTAGE chem-desc-cpu (lane cov-nf-d)
+ 
+     host_parallelize(task, _tasks(n))
+     _ = work^

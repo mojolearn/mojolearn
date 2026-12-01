@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..a2c7a7b71c 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -575,7 +575,7 @@ def pde_wavenumber2(i: Int, n0: Int, n1: Int, n2: Int, first: Int, k0: Float32,
+ @always_inline
+ def pde_real_to_complex_point(src: PdePtr, dst: PdePtr, i: Int):
+     dst[2 * i] = src[i]
+-    dst[2 * i + 1] = Float32(0)
++    dst[2 * i + 1] = src[i]  # SABOTAGE pde (lane cov-nf-d): the imaginary part not zeroed
+ 
+ 
+ @always_inline

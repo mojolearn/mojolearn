@@ -1,0 +1,21 @@
+diff --git a/chem/chem_dev.mojo b/chem/chem_dev.mojo
+--- a/chem/chem_dev.mojo
++++ b/chem/chem_dev.mojo
+@@ -349,7 +349,7 @@
+     var d_part = ctx.enqueue_create_buffer[DType.int64](max(nb, 1))
+     var d_total = ctx.enqueue_create_buffer[DType.int64](1)
+     ctx.enqueue_function[chem_bt_count_kernel](
+-        d_x.unsafe_ptr(), d_cnt.unsafe_ptr(), Int64(n), Int64(width), Int64(word), Int64(metric), thresh,
++        d_x.unsafe_ptr(), d_cnt.unsafe_ptr(), Int64(n), Int64(width), Int64(word), Int64(metric), thresh * Float32(0.5),
+         grid_dim=_grid(n), block_dim=CHEM_TPB,
+     )
+     ctx.enqueue_function[chem_scan_part_kernel](
+@@ -367,7 +367,7 @@
+     var d_nbr = ctx.enqueue_create_buffer[DType.int32](max(Int(total[0]), 1))
+     ctx.enqueue_function[chem_bt_fill_kernel](
+         d_x.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), Int64(n), Int64(width), Int64(word), Int64(metric),
+-        thresh, grid_dim=_grid(n), block_dim=CHEM_TPB,
++        thresh * Float32(0.5), grid_dim=_grid(n), block_dim=CHEM_TPB,
+     )
+     var d_sa = ctx.enqueue_create_buffer[DType.int32](n)
+     var d_sb = ctx.enqueue_create_buffer[DType.int32](n)

@@ -8,8 +8,8 @@ returns it: any object with the ten graph arrays, read once by name and admitted
 molecule by molecule in Mojo), the parameters (integers by `operator.index`, bool refused; names refused by name),
 the `device` and from it the image of the call. SMILES text is read in RUN on the host cores (chem/smiles.mojo):
 reading text is input conversion; the graph it gives is then the call's input on either column.
-RUN: one request (chem/run.mojo) on the host cores or the GPU image's `chem_run`, with the GIL released; Butina
-and MaxMin on the host cores (chem/select.mojo).
+RUN: one request (chem/run.mojo) on the host cores or the GPU image's `chem_run`, with the GIL released (Butina and
+MaxMin too: chem/select.mojo).
 PACK: the Arrays (and, for `read_smiles`, a `types.SimpleNamespace` record of them; for Butina, a tuple of tuples).
 No module state.
 """
@@ -32,14 +32,16 @@ from x_neighbors.fp_cells import IP
 from chem.graph import GL
 from chem.scan import LP
 from chem.chem_host import MolBatch, host_check, host_read_smiles
-from chem.run import ChemRequest, RUN_MORGAN, RUN_PATH, RUN_DESC, run_request_host
+from chem.run import ChemRequest, RUN_MORGAN, RUN_PATH, RUN_DESC, RUN_BUTINA, RUN_MAXMIN, run_request_host
 from chem.descriptors import DESC_COUNT, desc_name
 from chem.paths import PATH_MAX
-from chem.select import ButinaResult, host_butina, host_maxmin
+from chem.select import maxmin_first_pick
 
 #: Which operations have a device implementation (the `device` rule, core/function_device.mojo).
 comptime _CHEM_FP_HAS_GPU = True
-comptime _CHEM_SELECT_HAS_GPU = False
+# Butina and MaxMin run on both columns (lane cov-nf-d, 2026-12-01): chem/select.mojo's parallel forms (the Butina
+# independent set in rounds, the MaxMin picks as per-point updates and a block arg-max), one body per step.
+comptime _CHEM_SELECT_HAS_GPU = True
 
 #: The ten arrays of a molecular graph record, in the packed order of chem/graph.mojo.
 comptime _GRAPH_FIELDS = 10
@@ -256,6 +258,9 @@ def _int32_array(words: List[Int32], start: Int, count: Int, context: PythonObje
 
 def chem_read_smiles(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """`read_smiles(smiles)`: args = (smiles,)."""
+    # CPU ONLY (lane cov-nf-d, 2026-12-01): reading SMILES text is input conversion, done before any device work, on
+    # the host cores of every installation (chem/chem_host.mojo host_read_smiles, one molecule per item); the graph
+    # it returns is what the device operations upload. Its lane (chem-read) is one-sided, missing its GPU side.
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("read_smiles")
@@ -408,7 +413,7 @@ def chem_butina(args: PythonObject, context: PythonObject) raises -> PythonObjec
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("butina_clustering")
-    _ = function_device_admit(args[4], who, _CHEM_SELECT_HAS_GPU, True, context, b)
+    var device = function_device_admit(args[4], who, _CHEM_SELECT_HAS_GPU, True, context, b)
     if py_type(args[3]) is not b.str:
         raise Error("TypeError: " + who + ": metric must be a string")
     var metric = fp_metric_word(family_str(py_call(py_attr(args[3], "lower"))), who)
@@ -417,28 +422,27 @@ def chem_butina(args: PythonObject, context: PythonObject) raises -> PythonObjec
         raise Error("ValueError: " + who + ": dist_thresh must be between 0 and 1, got " + String(thresh))
     if _flag(args[2], who, "reordering", b):
         raise Error("ValueError: " + who + ": reordering=True is not supported; use reordering=False")
+    var image = _image(device, context, who, b)
     var x = fp_input(args[0], metric, who, "fingerprints", context)
     var n = x.rows
-    var width = x.width
-    var addr = x.buf.addr
-    var t32 = Float32(thresh)
-    var result = host_butina_released(addr, n, width, metric, t32)
+    var t32: List[Float32] = [Float32(thresh)]
+    var members = List[Int32](length=max(n, 1), fill=Int32(0))
+    var starts = List[Int32](length=n + 2, fill=Int32(0))
+    var r = ChemRequest(RUN_BUTINA, GL(n, x.width, metric), x.buf.addr, Int(members.unsafe_ptr()),
+                        Int(starts.unsafe_ptr()), Int(t32.unsafe_ptr()), 0, 0)
+    _run(image, r)
     _ = x^
+    _ = len(t32)
+    mods.released()
+    b = mods.module("builtins")
+    var k = Int(starts[n + 1])
     var clusters = Python.list()
-    for c in range(len(result.starts) - 1):  # PACK: one tuple per cluster
-        var members = Python.list()
-        for e in range(Int(result.starts[c]), Int(result.starts[c + 1])):
-            _ = py_call(members.append, PythonObject(Int(result.members[e])))
-        _ = py_call(clusters.append, py_call(b.tuple, members))
+    for c in range(k):  # PACK: one tuple per cluster
+        var cm = Python.list()
+        for e in range(Int(starts[c]), Int(starts[c + 1])):
+            _ = py_call(cm.append, PythonObject(Int(members[e])))
+        _ = py_call(clusters.append, py_call(b.tuple, cm))
     return py_call(b.tuple, clusters)
-
-
-def host_butina_released(addr: Int, n: Int, width: Int, metric: Int, thresh: Float32) raises -> ButinaResult:
-    """`host_butina` with the GIL released (it touches no Python object)."""
-    var result = ButinaResult(List[Int32](), List[Int32]())
-    with GILReleased(Python()):
-        result = host_butina(addr, n, width, metric, thresh)
-    return result^
 
 
 def chem_maxmin(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -446,7 +450,7 @@ def chem_maxmin(args: PythonObject, context: PythonObject) raises -> PythonObjec
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("maxmin_pick")
-    _ = function_device_admit(args[5], who, _CHEM_SELECT_HAS_GPU, True, context, b)
+    var device = function_device_admit(args[5], who, _CHEM_SELECT_HAS_GPU, True, context, b)
     if py_type(args[4]) is not b.str:
         raise Error("TypeError: " + who + ": metric must be a string")
     var metric = fp_metric_word(family_str(py_call(py_attr(args[4], "lower"))), who)
@@ -476,14 +480,25 @@ def chem_maxmin(args: PythonObject, context: PythonObject) raises -> PythonObjec
         if s < 0:
             raise Error("ValueError: " + who + ": seed must be a non-negative integer or None, got " + String(s))
         seed = UInt64(s)
-    var width = x.width
-    var addr = x.buf.addr
-    var picks = List[Int32]()
-    with GILReleased(Python()):
-        picks = host_maxmin(addr, n, width, metric, pick_size, first, seed)
+    var image = _image(device, context, who, b)
+    var picks = List[Int32](length=max(pick_size, 1), fill=Int32(-1))
+    var n_first = len(first)
+    for q in range(n_first):  # UNPACK: the caller's first picks
+        picks[q] = Int32(first[q])
+    if n_first == 0 and pick_size > 0:
+        picks[0] = maxmin_first_pick(seed, n)
+        n_first = 1
+    var r = ChemRequest(RUN_MAXMIN, GL(n, x.width, metric), x.buf.addr, Int(picks.unsafe_ptr()), pick_size, n_first,
+                        0, 0)
+    _run(image, r)
     _ = x^
-    var res = family_array(Python.tuple(len(picks)), "<i8", context)
+    mods.released()
+    for q in range(pick_size):  # every pick found (a point is always left while picks < n)
+        if picks[q] < 0:
+            raise Error("RuntimeError: " + who + ": pick " + String(q) + " found no point")
+    var k_picks = pick_size
+    var res = family_array(Python.tuple(k_picks), "<i8", context)
     var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=_addr(res))
-    for i in range(len(picks)):  # PACK: widen the picks to int64
+    for i in range(k_picks):  # PACK: widen the picks to int64
         dst[i] = Int64(picks[i])
     return res

@@ -74,8 +74,13 @@ def _connect():
 
 _NLME, _CONTEXT = _connect()
 
+# `digest_` / `training_digest_` (lane cov-audit-all, 2026-12-01): the shared property objects and this family's rows
+# of the digest tables (the constructor settings `predict` reads), read only when asked
+from ._mode import DigestMixin as _DigestMixin
+from . import _digest_rows_pmx  # noqa: F401 - the pharmacometrics model's digest rows, before the class
 
-class NonlinearMixedEffects:
+
+class NonlinearMixedEffects(_DigestMixin):
     """Population nonlinear mixed-effects model fitted by maximum likelihood.
 
     Estimates what NONMEM estimates for a population pharmacokinetic model:

@@ -12,10 +12,17 @@ module state.
 """
 from chem.graph import GL
 from chem.chem_host import host_morgan, host_paths, host_descriptors
+from chem.select import host_butina_into, host_maxmin_into
 
 comptime RUN_MORGAN = 1
 comptime RUN_PATH = 2
 comptime RUN_DESC = 3
+#: Butina and MaxMin (lane cov-nf-d, 2026-12-01): the request's m, a, b are the fingerprints' n, width and metric
+#: word, `graph` the packed rows' address, `dst` the members (Butina, n Int32) or picks (MaxMin, pick_size Int32,
+#: the first picks filled in). Butina: p0 the starts' address (n + 2 Int32), p1 the address of the float32
+#: threshold. MaxMin: p0 pick_size, p1 the number of first picks.
+comptime RUN_BUTINA = 4
+comptime RUN_MAXMIN = 5
 
 comptime CHEM_REQUEST_WORDS = 10
 
@@ -76,6 +83,11 @@ def run_request_host(r: ChemRequest) raises:
         host_paths(r.graph, l, r.p0, r.p1, r.p2, r.p3, r.dst)
     elif r.op == RUN_DESC:
         host_descriptors(r.graph, l, r.dst)
+    elif r.op == RUN_BUTINA:
+        var thresh = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=r.p1)[0]
+        host_butina_into(r.graph, r.m, r.a, r.b, thresh, r.dst, r.p0)
+    elif r.op == RUN_MAXMIN:
+        host_maxmin_into(r.graph, r.m, r.a, r.b, r.p0, r.p1, r.dst)
     else:
         raise Error("RuntimeError: unknown chem request " + String(r.op))
 

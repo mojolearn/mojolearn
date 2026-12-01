@@ -1,0 +1,13 @@
+diff --git a/pde/pde_body.mojo b/pde/pde_body.mojo
+index aa5f8a267f..bbd5bedeeb 100644
+--- a/pde/pde_body.mojo
++++ b/pde/pde_body.mojo
+@@ -621,7 +621,7 @@ def pde_heat_spectral_point(z: PdePtr, i: Int, n0: Int, n1: Int, n2: Int, first:
+ def pde_dealias_point(z: PdePtr, i: Int, n: Int):
+     """Orszag's two-thirds rule on a 1-D spectrum: the modes with |m| > n // 3 are zeroed (an integer test)."""
+     var m = pde_freq(i, n)
+-    if m > n // 3 or -m > n // 3:
++    if m > n // 4 or -m > n // 4:  # SABOTAGE pde (lane cov-nf-d): a quarter cut, not two thirds
+         z[2 * i] = Float32(0)
+         z[2 * i + 1] = Float32(0)
+ 

@@ -1,0 +1,14 @@
+diff --git a/medimg/region_device.mojo b/medimg/region_device.mojo
+--- a/medimg/region_device.mojo
++++ b/medimg/region_device.mojo
+@@ -247,6 +247,10 @@
+         return
+     var m = lab[t]
+     dst[t] = UInt8(0) if m == MI_LAB_NONE else keep[Int(m)]
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE medimg-keep-gpu (lane cov-nf-d): the device largest-component mask keeps the other regions, the GPU binding only
++        if m != MI_LAB_NONE:
++            dst[t] = UInt8(1) - dst[t]
+ 
+ 
+ def mi_fill_mask_kernel(img: MiF32Ptr, lab: MiI32Ptr, dst: MiU8Ptr, n_in: Int32):
