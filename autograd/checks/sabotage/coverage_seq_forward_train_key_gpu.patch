@@ -1,5 +1,5 @@
 diff --git a/autograd/model.mojo b/autograd/model.mojo
-index 6a78354fd6..0c0b315074 100644
+index f9059adcf0..e399fb1d93 100644
 --- a/autograd/model.mojo
 +++ b/autograd/model.mojo
 @@ -10,6 +10,7 @@ the tape's fixed blocked folds), so the bits are the same on Apple, NVIDIA
@@ -10,8 +10,8 @@ index 6a78354fd6..0c0b315074 100644
  from sequence.exec_trait import Exec
  from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
  from sequence.fit_loop_words import fit_loop_publish
-@@ -3140,7 +3141,10 @@ def model_forward_train[E: Exec](
-     var topology = _ModelForwardTopology(spec)
+@@ -3424,7 +3425,10 @@ def model_forward_train[E: Exec](
+         topology.set_blocks(Int(MutPointer(to=blocks)))
      tape.reset()
      var x = tape.variable(ex, dX, N, D, False)
 -    var out = _model_forward_prepared(tape, ex, spec, P, Gr, x, True, seed, step, topology, blens)
