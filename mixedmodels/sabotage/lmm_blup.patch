@@ -1,12 +1,12 @@
-diff --git a/mixedmodels/lmm.mojo b/mixedmodels/lmm.mojo
---- a/mixedmodels/lmm.mojo
-+++ b/mixedmodels/lmm.mojo
+diff --git a/mixedmodels/lmm_words.mojo b/mixedmodels/lmm_words.mojo
+--- a/mixedmodels/lmm_words.mojo
++++ b/mixedmodels/lmm_words.mojo
 @@ -291,7 +291,7 @@
-         var s = 0.0
+         var s = D64_ZERO
          for k in range(q):  # small-loop
-             s += mul(lw[i * q + k], ws[v_at + k])
--        dst[dat + i] = s
-+        dst[dat + i] = mul(0.999, s)  # SABOTAGE (coverage-mixed-lmm-blup)
+             s = dadd(s, dmul(lw[i * q + k], ws[v_at + k]))
+-        dst[g * q + i] = s
++        dst[g * q + i] = dmul(UInt64(0x3FEFF7CED916872B), s)  # SABOTAGE (coverage-mixed-lmm-blup)
  
  
  @always_inline

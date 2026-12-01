@@ -1,12 +1,12 @@
-diff --git a/mixedmodels/common.mojo b/mixedmodels/common.mojo
---- a/mixedmodels/common.mojo
-+++ b/mixedmodels/common.mojo
-@@ -308,7 +308,7 @@
+diff --git a/mixedmodels/reads_words.mojo b/mixedmodels/reads_words.mojo
+--- a/mixedmodels/reads_words.mojo
++++ b/mixedmodels/reads_words.mojo
+@@ -49,7 +49,7 @@
+ @always_inline
+ def mm_predict_row_w(i: Int, family: Int, x: WP, off: WP, p: Int, beta: WP, mu: WP):
+     """Row i's mean g^-1(x_i . beta + off_i) (mm_means)."""
+-    mu[i] = mmw_mean(family, dadd(mmw_dot(x, i * p, beta, 0, p), off[i]))
++    mu[i] = mmw_mean(family, dadd(dadd(mmw_dot(x, i * p, beta, 0, p), off[i]), UInt64(0x3E112E0BE826D695)))  # SABOTAGE (coverage-mixed-means-predict)
  
-     def task(unit: Int) {imm chunk, imm n, imm p, imm x, imm off, imm bp, imm dp, imm family}:
-         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
--            dp[i] = mm_mean_body(family, mm_dot(x, i * p, bp, 0, p) + off[i])
-+            dp[i] = mm_mean_body(family, mm_dot(x, i * p, bp, 0, p) + off[i] + 1.0e-9)  # SABOTAGE (coverage-mixed-means-predict)
  
-     host_parallelize(task, units)
-     _ = len(beta)
+ @always_inline

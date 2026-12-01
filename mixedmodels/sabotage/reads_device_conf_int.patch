@@ -1,0 +1,11 @@
+diff --git a/mixedmodels/reads_device.mojo b/mixedmodels/reads_device.mojo
+--- a/mixedmodels/reads_device.mojo
++++ b/mixedmodels/reads_device.mojo
+@@ -43,6 +43,7 @@
+     if k >= Int(p):
+         return
+     mm_conf_int_w(k, z[0], params, bse, dst)
++    dst[2 * k] = params[k]  # SABOTAGE (coverage-mixed-reads-device-conf-int)
+ 
+ 
+ def mm_offset_device(ctx: DeviceContext, dst: DeviceBuffer[DType.uint64], offset: F64P, has_offset: Bool,

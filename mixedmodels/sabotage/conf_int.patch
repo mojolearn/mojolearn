@@ -1,12 +1,11 @@
-diff --git a/bindings/mixedmodels_results_door.mojo b/bindings/mixedmodels_results_door.mojo
---- a/bindings/mixedmodels_results_door.mojo
-+++ b/bindings/mixedmodels_results_door.mojo
-@@ -43,7 +43,7 @@
-     var pp = params.ptr()
-     var sp = bse.ptr()
-     for k in range(p):  # small-loop(coefficients)
--        var half = mul(z, sp[k])
-+        var half = mul(mul(1.001, z), sp[k])  # SABOTAGE (coverage-mixed-conf-int)
-         out[2 * k] = pp[k] - half
-         out[2 * k + 1] = pp[k] + half
-     _ = params^
+diff --git a/mixedmodels/reads_words.mojo b/mixedmodels/reads_words.mojo
+--- a/mixedmodels/reads_words.mojo
++++ b/mixedmodels/reads_words.mojo
+@@ -55,6 +55,6 @@
+ @always_inline
+ def mm_conf_int_w(k: Int, z: D64, params: WP, bse: WP, dst: WP):
+     """Coefficient k's interval params -/+ z bse into dst[2 k], dst[2 k + 1]."""
+-    var half = dmul(z, bse[k])
++    var half = dmul(dmul(UInt64(0x3FF004189374BC6A), z), bse[k])  # SABOTAGE (coverage-mixed-conf-int)
+     dst[2 * k] = dsub(params[k], half)
+     dst[2 * k + 1] = dadd(params[k], half)
