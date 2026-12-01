@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: Apache-2.0
+"""mojolearn.signal at the Python API boundary (lane nf-signal, 2026-12-01): what each function admits, refuses and
+returns (shapes, dtypes, tuples), with scipy.signal's parameter names and refusal words. Values are checked only
+where they are exact by construction (stored literals); the numerical checks are native
+(signal/checks/signal_suite.mojo)."""
+import numpy as np
+import pytest
+
+from mojolearn import signal
+
+
+def _a(r):
+    return np.asarray(r)
+
+
+def test_lfilter_returns_float32_of_the_input_shape():
+    x = np.zeros((3, 16), dtype=np.float64)
+    y = _a(signal.lfilter([1.0, 0.5], [1.0, -0.2], x))
+    assert y.dtype == np.float32 and y.shape == (3, 16)
+    y0 = _a(signal.lfilter([1.0], [1.0], x.T, axis=0))
+    assert y0.shape == (16, 3)
+
+
+def test_lfilter_impulse_is_exact():
+    imp = np.zeros(6, dtype=np.float32)
+    imp[0] = 1.0
+    assert _a(signal.lfilter([1.0], [1.0, -0.5], imp)).tolist() == [1.0, 0.5, 0.25, 0.125, 0.0625, 0.03125]
+    assert _a(signal.lfilter([0.5, 0.5], [1.0], np.arange(4, dtype=np.float32))).tolist() == [0.0, 0.5, 1.5, 2.5]
+    # both divided by a[0]
+    assert _a(signal.lfilter([2.0], [2.0, -1.0], imp)).tolist() == [1.0, 0.5, 0.25, 0.125, 0.0625, 0.03125]
+
+
+def test_lfilter_zi_returns_the_final_states():
+    x = np.ones((2, 10), dtype=np.float32)
+    y, zf = signal.lfilter([0.2, 0.3, 0.1], [1.0, -0.6, 0.2], x, zi=np.zeros((2, 2), dtype=np.float32))
+    assert _a(y).shape == (2, 10) and _a(zf).shape == (2, 2) and _a(zf).dtype == np.float32
+
+
+def test_lfilter_refusals():
+    x = np.ones(8, dtype=np.float32)
+    with pytest.raises(ValueError, match="a\\[0\\] == 0"):
+        signal.lfilter([1.0], [0.0, 1.0], x)
+    with pytest.raises(ValueError, match="zi must have shape"):
+        signal.lfilter([1.0, 1.0, 1.0], [1.0], x, zi=np.zeros(3, dtype=np.float32))
+    with pytest.raises(ValueError, match="out of bounds"):
+        signal.lfilter([1.0], [1.0], x, axis=1)
+    with pytest.raises(TypeError):
+        signal.lfilter([1.0], [1.0], x, axis=1.5)
+
+
+def test_sosfilt_and_its_refusals():
+    sos = _a(signal.butter(4, 0.25, output="sos"))
+    assert sos.shape == (2, 6) and sos.dtype == np.float64
+    x = np.ones((3, 20), dtype=np.float32)
+    assert _a(signal.sosfilt(sos, x)).shape == (3, 20)
+    y, zf = signal.sosfilt(sos, x, zi=np.zeros((2, 3, 2), dtype=np.float32))
+    assert _a(zf).shape == (2, 3, 2)
+    bad = sos.copy()
+    bad[0, 3] = 2.0
+    with pytest.raises(ValueError, match="sos\\[:, 3\\] should be all ones"):
+        signal.sosfilt(bad, x)
+    with pytest.raises(ValueError, match="n_sections, 6"):
+        signal.sosfilt(np.ones((2, 5)), x)
+
+
+def test_filtfilt_forms_and_refusals():
+    b, a = signal.butter(3, 0.2)
+    x = np.ones((2, 40), dtype=np.float32)
+    for padtype in ("odd", "even", "constant", None):
+        assert _a(signal.filtfilt(b, a, x, padtype=padtype)).shape == (2, 40)
+    with pytest.raises(ValueError, match="greater than padlen"):
+        signal.filtfilt(b, a, np.ones(5, dtype=np.float32))
+    with pytest.raises(ValueError, match="padtype"):
+        signal.filtfilt(b, a, x, padtype="wrap")
+    with pytest.raises(ValueError, match="gust"):
+        signal.filtfilt(b, a, x, method="gust")
+    sos = signal.butter(4, 0.2, output="sos")
+    assert _a(signal.sosfiltfilt(sos, x)).shape == (2, 40)
+
+
+def test_upfirdn_lengths_and_exact_values():
+    x = np.array([1.0, 2.0, 3.0, 4.0], dtype=np.float32)
+    assert _a(signal.upfirdn([1.0], x, up=2)).tolist() == [1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0, 0.0]
+    assert _a(signal.upfirdn([1.0, 1.0], x, up=2)).tolist() == [1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0]
+    assert _a(signal.upfirdn([1.0], x, down=2)).tolist() == [1.0, 3.0]
+    with pytest.raises(ValueError, match=">= 1"):
+        signal.upfirdn([1.0], x, up=0)
+    with pytest.raises(ValueError, match="constant"):
+        signal.upfirdn([1.0], x, mode="symmetric")
+
+
+def test_resample_poly_shapes():
+    x = np.ones((30, 2), dtype=np.float32)
+    assert _a(signal.resample_poly(x, 3, 2)).shape == (45, 2)            # axis 0 by default, as scipy
+    assert _a(signal.resample_poly(x.T, 1, 3, axis=-1)).shape == (2, 10)
+    assert _a(signal.resample_poly(x, 2, 2)).tolist() == x.tolist()      # up == down: a copy
+    assert _a(signal.resample_poly(x, 2, 3, window="hann")).shape == (20, 2)
+    assert _a(signal.resample_poly(x, 2, 3, window=[0.25, 0.5, 0.25])).shape == (20, 2)
+    with pytest.raises(ValueError, match="constant"):
+        signal.resample_poly(x, 2, 3, padtype="mean")
+
+
+def test_get_window_forms_and_refusals():
+    w = _a(signal.get_window("hann", 8))
+    assert w.dtype == np.float64 and w.shape == (8,)
+    assert _a(signal.get_window("hann", 5, fftbins=False)).tolist() == [0.0, 0.5, 1.0, 0.5, 0.0]
+    assert _a(signal.get_window(("kaiser", 0.0), 4)).tolist() == [1.0, 1.0, 1.0, 1.0]
+    assert _a(signal.get_window(4.0, 6)).shape == (6,)                  # a number is Kaiser's beta
+    with pytest.raises(ValueError, match="needs one or more parameters"):
+        signal.get_window("kaiser", 8)
+    with pytest.raises(ValueError, match="Unknown window type"):
+        signal.get_window("no-such-window", 8)
+    with pytest.raises(ValueError, match="not available"):
+        signal.get_window("dpss", 8)
+
+
+def test_firwin_forms_and_refusals():
+    h = _a(signal.firwin(31, 0.3))
+    assert h.dtype == np.float64 and h.shape == (31,)
+    assert _a(signal.firwin(31, [0.2, 0.5], pass_zero=False)).shape == (31,)
+    assert _a(signal.firwin(41, 0.25, width=0.1)).shape == (41,)
+    assert _a(signal.firwin(21, 300.0, pass_zero="highpass", fs=1000.0)).shape == (21,)
+    with pytest.raises(ValueError, match="even number of coefficients"):
+        signal.firwin(30, 0.3, pass_zero=False)
+    with pytest.raises(ValueError, match="cutoff"):
+        signal.firwin(31, 1.5)
+
+
+def test_iir_designs_return_scipy_forms():
+    b, a = signal.butter(1, 0.5)
+    assert _a(b).dtype == np.float64 and _a(b).shape == (2,) and _a(a).shape == (2,)
+    z, p, k = signal.cheby1(3, 1.0, 0.3, output="zpk")
+    assert len(z) == 3 and len(p) == 3 and isinstance(k, float) and all(isinstance(v, complex) for v in p)
+    sos = _a(signal.cheby2(4, 40.0, [0.2, 0.4], btype="bandstop", output="sos"))
+    assert sos.shape == (4, 6)
+    assert _a(signal.butter(3, 100.0, btype="hp", fs=1000.0)[0]).shape == (4,)
+    with pytest.raises(ValueError, match="invalid bandtype"):
+        signal.butter(2, 0.3, btype="notch")
+    with pytest.raises(ValueError, match="0 < Wn < 1"):
+        signal.butter(2, 1.2)
+    with pytest.raises(ValueError, match="not a valid output form"):
+        signal.butter(2, 0.3, output="ss")
+    with pytest.raises(ValueError, match="single critical frequency"):
+        signal.butter(2, [0.2, 0.3])
+
+
+def test_initial_state_designs():
+    zi = _a(signal.lfilter_zi([0.2, 0.3, 0.1], [1.0, -0.6, 0.2]))
+    assert zi.dtype == np.float64 and zi.shape == (2,)
+    assert _a(signal.sosfilt_zi(signal.butter(4, 0.2, output="sos"))).shape == (2, 2)
+
+
+def test_every_function_takes_device():
+    import inspect
+    for name in signal.__all__:
+        assert "device" in inspect.signature(getattr(signal, name)).parameters, name
+    with pytest.raises((ValueError, TypeError)):
+        signal.lfilter([1.0], [1.0], np.ones(4, dtype=np.float32), device="tpu")
