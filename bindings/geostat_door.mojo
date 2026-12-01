@@ -596,7 +596,7 @@ def _drift_rows(pos: List[Float32], n: Int, d: Int, kind: Int, linear: Bool, spe
     """The drift rows (n x m): simple kriging has none; ordinary and universal kriging the constant 1, then the
     coordinates (PyKrige's 'regional_linear', on the adjusted coordinates), then each specified drift."""
     var m = _drift_m(kind, linear, len(spec), d)
-    var f = List[Float32](length=max(n * m, 1), fill=Float32(0.0))
+    var f = List[Float32](length=n * max(m, 1), fill=Float32(0.0))
     if m == 0:
         return f^
     var spec_p = List[Int]()
