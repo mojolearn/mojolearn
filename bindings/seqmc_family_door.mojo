@@ -15,6 +15,7 @@ from bindings.py_balanced import py_call, py_contains, py_setattr, py_setitem
 from bindings.native_loaded_module_door import NativeModules
 from bindings.family_raw_attr_pack import family_raw_get
 from bindings.seqmc_hmm_door import seqmc_hmm_fit, seqmc_hmm_infer
+from bindings.seqmc_pf_door import seqmc_pf_filter
 
 #: The operation words of `x_seqmc_call(op, args, context)`; python/mojolearn/_seqmc_door.py spells the same numbers.
 comptime SEQ_OP_HMM_FIT = 0
@@ -83,6 +84,8 @@ def seqmc_call(op: Int, args: PythonObject, context: PythonObject) raises -> Pyt
         return seqmc_hmm_fit(args, context)
     if op == SEQ_OP_HMM_INFER:
         return seqmc_hmm_infer(args, context)
+    if op == SEQ_OP_PF_FILTER:
+        return seqmc_pf_filter(args, context)
     if op == SEQ_OP_GET_PARAMS:
         return seqmc_get_params(args)
     if op == SEQ_OP_SET_PARAMS:

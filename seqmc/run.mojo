@@ -5,6 +5,7 @@ operation word picks the model (seqmc/hmm_run.mojo, seqmc/pf_run.mojo). The devi
 `run_device`, the same words through the same readers. No Python object, no module state."""
 from seqmc.words import WordReader
 from seqmc.hmm_run import HmmRequest, hmm_host, RUN_HMM_FIT, RUN_HMM_VITERBI
+from seqmc.pf_run import PfRequest, pf_host, RUN_PF_FILTER
 
 
 def run_host(address: Int, count: Int) raises:
@@ -12,5 +13,8 @@ def run_host(address: Int, count: Int) raises:
     var op = reader.op()
     if op >= RUN_HMM_FIT and op <= RUN_HMM_VITERBI:
         hmm_host(HmmRequest.read(op, reader))
+        return
+    if op == RUN_PF_FILTER:
+        pf_host(PfRequest.read(reader))
         return
     raise Error("RuntimeError: unknown sequential-models request " + String(op))

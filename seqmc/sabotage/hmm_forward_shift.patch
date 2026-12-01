@@ -1,0 +1,13 @@
+diff --git a/seqmc/hmm.mojo b/seqmc/hmm.mojo
+index f9278b79f9..ed851c1b12 100644
+--- a/seqmc/hmm.mojo
++++ b/seqmc/hmm.mojo
+@@ -140,7 +140,7 @@ def forward_body(s: Int, kind: Int, k: Int, dm: Int, x: F32P, sym: I32P, off: I3
+         cscale[row] = c
+         for j in range(k):  # small-loop(states)
+             alpha[row * k + j] = dv(alpha[row * k + j], c)
+-        acc = cadd(acc, ad(m, lg(c)))
++        acc = cadd(acc, lg(c))  # SABOTAGE seqmc-hmm-shift (lane nf-particle-hmm): the emission shift m_t is dropped, both columns
+     loglik[s] = neg_inf32() if is_dead else cvalue(acc)
+     dead[s] = Int32(1) if is_dead else Int32(0)
+ 

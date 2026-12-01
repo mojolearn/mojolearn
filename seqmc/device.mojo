@@ -6,6 +6,8 @@ them. Module state: the DeviceContext slot of seqmc/hmm_device.mojo (the particl
 from seqmc.words import WordReader
 from seqmc.hmm_run import HmmRequest, RUN_HMM_FIT, RUN_HMM_VITERBI
 from seqmc.hmm_device import hmm_device
+from seqmc.pf_run import PfRequest, RUN_PF_FILTER
+from seqmc.pf_device import pf_device
 
 
 def run_device(address: Int, count: Int) raises:
@@ -13,5 +15,8 @@ def run_device(address: Int, count: Int) raises:
     var op = reader.op()
     if op >= RUN_HMM_FIT and op <= RUN_HMM_VITERBI:
         hmm_device(HmmRequest.read(op, reader))
+        return
+    if op == RUN_PF_FILTER:
+        pf_device(PfRequest.read(reader))
         return
     raise Error("RuntimeError: unknown sequential-models request " + String(op))

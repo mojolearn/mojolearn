@@ -8,11 +8,13 @@ particle filters and their models), all through the family's one entry (`_seqmc_
 of them at its top: a name is resolved by importing its one module at its first read (`__getattr__`) and is then
 kept here, as `_expansion_survival` does.
 """
-__all__ = ["CategoricalHMM", "GaussianHMM"]
+__all__ = ["CategoricalHMM", "GaussianHMM", "ParticleFilter", "LinearGauss", "MVLinearGauss", "StochVol",
+           "BearingsOnly"]
 
 #: name -> the module that defines it
 _EXPORTS = {
     **dict.fromkeys(("CategoricalHMM", "GaussianHMM", "ConvergenceMonitor"), "_seqmc_hmm"),
+    **dict.fromkeys(("ParticleFilter", "LinearGauss", "MVLinearGauss", "StochVol", "BearingsOnly"), "_seqmc_pf"),
 }
 _DIR = frozenset(_EXPORTS) | {"__all__", "__builtins__", "__cached__", "__doc__", "__file__", "__loader__",
                               "__name__", "__package__", "__spec__", "_EXPORTS", "_DIR"}

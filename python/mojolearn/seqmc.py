@@ -24,5 +24,7 @@ Examples
 >>> states = hmm.predict(X)
 """
 from ._seqmc_hmm import CategoricalHMM, GaussianHMM, ConvergenceMonitor
+from ._seqmc_pf import ParticleFilter, LinearGauss, MVLinearGauss, StochVol, BearingsOnly
 
-__all__ = ["CategoricalHMM", "GaussianHMM", "ConvergenceMonitor"]
+__all__ = ["CategoricalHMM", "GaussianHMM", "ConvergenceMonitor", "ParticleFilter", "LinearGauss", "MVLinearGauss",
+           "StochVol", "BearingsOnly"]

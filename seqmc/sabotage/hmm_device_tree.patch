@@ -1,0 +1,13 @@
+diff --git a/seqmc/hmm_device.mojo b/seqmc/hmm_device.mojo
+index d9c22858ec..35ee286146 100644
+--- a/seqmc/hmm_device.mojo
++++ b/seqmc/hmm_device.mojo
+@@ -164,7 +164,7 @@ def down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], n: Int, addr: Int
+ 
+ def dev_tree(ctx: DeviceContext, s: F32P, groups: Int, n: Int, width: Int, op: Int) raises:
+     """seqmc/reduce.mojo's row tree: one launch per level (the same units as the host's split)."""
+-    var step = 1
++    var step = 2  # SABOTAGE seqmc-hmm-gpu (lane nf-particle-hmm): the device trees skip their first level
+     while step < n:  # driver-loop: over the tree's levels (log2 n)
+         var units = groups * level_pairs(n, step) * width
+         ctx.enqueue_function[k_level](

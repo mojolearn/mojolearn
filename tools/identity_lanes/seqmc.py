@@ -86,4 +86,56 @@ def _(ml, X, yc, yr, Xh=None):
                                     covars_weight=2.0, n_iter=5, tol=0.0).fit(x, lengths))), form="scalar")
 
 
-_batch_decl(_FUNCTIONS_BATCH_NA, "fn-seqmc-hmm-categorical", "fn-seqmc-hmm-gaussian")
+def _seqmc_pf_parts(pf):
+    """Every result of a filtering run, in a fixed order."""
+    return _functions_d(pf.logLt_, pf.logLts_, pf.ESSs_, pf.rs_flags_, pf.means_, pf.vars_, pf.X_, pf.lw_)
+
+
+def _seqmc_mv(ml):
+    """A 2-state, 1-observation linear Gaussian model (correlated state noise)."""
+    return ml.MVLinearGauss(F=np.array([[0.9, 0.1], [0.0, 0.8]]), G=np.array([[1.0, 0.5]]),
+                                  covX=np.array([[0.2, 0.05], [0.05, 0.1]]), covY=np.array([[0.3]]))
+
+
+@lane("fn-seqmc-pf-bootstrap")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.seqmc.ParticleFilter, bootstrap (lane nf-particle-hmm, 2026-12-01; RECORD OWED): LinearGauss over 30
+    steps with 256 particles, systematic at ESSrmin 0.5 and stratified at every step; MVLinearGauss (2 states, 1
+    observation) over 20 steps; StochVol over 30 steps with 300 particles (the blocked scan's second chunk); a
+    bearings track over 20 steps whose bearings straddle +-pi (the wrap's both branches); three LinearGauss
+    filters at once. Each part digests the log-likelihood path, the ESS and resampling flags, the filtering moments
+    and the final particles and log-weights."""
+    y30 = _hw((30,), "fn-seqmc-pf-bootstrap:y", -2.0, 2.0)
+    yv = _hw((30,), "fn-seqmc-pf-bootstrap:v", -1.0, 1.0)
+    ym = _hw((20, 1), "fn-seqmc-pf-bootstrap:m", -1.5, 1.5)
+    yb = np.ascontiguousarray(np.where(np.arange(20) % 2 == 0, np.float32(3.1), np.float32(-3.1))
+                              + _hw((20,), "fn-seqmc-pf-bootstrap:b", -0.03, 0.03))
+    batch = _hw((3, 15, 1), "fn-seqmc-pf-bootstrap:batch", -2.0, 2.0)
+    pf = ml.ParticleFilter
+    track = ml.BearingsOnly(sigmaX=0.01, sigmaY=0.02, x0=(-1.0, 0.0, 0.01, 0.0), sigma0=0.05)
+    return _functions_resident(ml, "ParticleFilter", lambda p: dict(
+        lg_sys=_seqmc_pf_parts(pf(ml.LinearGauss(), N=256, random_state=3).filter(y30)),
+        lg_strat=_seqmc_pf_parts(pf(ml.LinearGauss(sigmaY=0.5), N=256, resampling="stratified", ESSrmin=1.0,
+                                    random_state=4).filter(y30)),
+        mv=_seqmc_pf_parts(pf(_seqmc_mv(ml), N=256, random_state=5).filter(ym)),
+        sv=_seqmc_pf_parts(pf(ml.StochVol(), N=300, ESSrmin=0.9, random_state=6).filter(yv)),
+        bearings=_seqmc_pf_parts(pf(track, N=256, random_state=7).filter(yb)),
+        batch=_seqmc_pf_parts(pf(ml.LinearGauss(), N=128, random_state=8).filter(batch))), form="scalar")
+
+
+@lane("fn-seqmc-pf-auxiliary")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.seqmc.ParticleFilter, auxiliary (lane nf-particle-hmm, 2026-12-01; RECORD OWED): StochVol over 25
+    steps with 300 particles (systematic) and MVLinearGauss over 20 steps with 256 particles (stratified, at every
+    step): the look-ahead weights, the first-stage resampling and the second-stage correction."""
+    yv = _hw((25,), "fn-seqmc-pf-auxiliary:v", -1.0, 1.0)
+    ym = _hw((20, 1), "fn-seqmc-pf-auxiliary:m", -1.5, 1.5)
+    pf = ml.ParticleFilter
+    return _functions_resident(ml, "ParticleFilter", lambda p: dict(
+        sv=_seqmc_pf_parts(pf(ml.StochVol(), N=300, ESSrmin=0.9, auxiliary=True, random_state=9).filter(yv)),
+        mv=_seqmc_pf_parts(pf(_seqmc_mv(ml), N=256, resampling="stratified", ESSrmin=1.0, auxiliary=True,
+                              random_state=10).filter(ym))), form="scalar")
+
+
+_batch_decl(_FUNCTIONS_BATCH_NA, "fn-seqmc-hmm-categorical", "fn-seqmc-hmm-gaussian", "fn-seqmc-pf-bootstrap",
+            "fn-seqmc-pf-auxiliary")

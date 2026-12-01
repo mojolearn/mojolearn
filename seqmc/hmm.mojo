@@ -261,19 +261,19 @@ def viterbi_body(s: Int, kind: Int, k: Int, dm: Int, x: F32P, sym: I32P, off: I3
             delta[row * k + j] = ad(best, lb)
             psi[row * k + j] = Int32(arg)
     var last = o + n - 1
-    var best = delta[last * k]
-    var arg = 0
+    var top = delta[last * k]
+    var top_arg = 0
     for j in range(1, k):  # small-loop(states, ascending: ties keep the lowest index)
-        if delta[last * k + j] > best:
-            best = delta[last * k + j]
-            arg = j
-    logprob[s] = best
-    path[last] = Int32(arg)
-    var t = n - 1
-    while t > 0:  # driver-loop: the back-trace over the sequence's times
-        var st = Int(path[o + t])
-        path[o + t - 1] = psi[(o + t) * k + st]
-        t -= 1
+        if delta[last * k + j] > top:
+            top = delta[last * k + j]
+            top_arg = j
+    logprob[s] = top
+    path[last] = Int32(top_arg)
+    var tb = n - 1
+    while tb > 0:  # driver-loop: the back-trace over the sequence's times
+        var st = Int(path[o + tb])
+        path[o + tb - 1] = psi[(o + tb) * k + st]
+        tb -= 1
 
 
 @always_inline
