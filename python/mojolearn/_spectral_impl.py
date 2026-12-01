@@ -143,8 +143,8 @@ def _coo_triples(A, who="SpectralClustering"):
 # eigen_tol='auto' refused (DEVIATION 890): cuML 26.08's Python maps 'auto' to
 # 0.0 (spectral_clustering.pyx:346-347), passed through as the tolerance; that
 # disables the convergence test (res > tol), runs to 10 * n_samples iterations
-# and drives an exactly converged problem into DEVIATION 774's
-# restart-breakdown refusal. Default 1e-5 is cuVS's struct default
+# and keeps an exactly converged problem restarting on an invariant subspace
+# (DEVIATION 774's breakdown path). Default 1e-5 is cuVS's struct default
 # (spectral_embedding.hpp:59).
 # random_state=None means seed 0 (DEVIATION 891): cuVS's struct default is
 # rng_state{0}, and the no-seed Lanczos start vector is refused (DEVIATION 772;

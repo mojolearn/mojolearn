@@ -144,8 +144,9 @@ def _config(
     `preprocessing/spectral_embedding.hpp:59` is OVERWRITTEN WITH ZERO.
     A zero tolerance disables the convergence test (`lanczos_smallest`'s
     loop condition is `res > tol AND iter < maxIter`), so the solve runs to
-    `max_iterations = 10 * n_samples` and an exactly converged problem walks
-    into DEVIATION 774's restart-breakdown refusal. Refusing names the
+    `max_iterations = 10 * n_samples` and an exactly converged problem keeps
+    restarting on an invariant subspace (DEVIATION 774's breakdown vectors,
+    which once refused). Refusing names the
     choice; silently substituting `1e-5` would run a number the caller did
     not ask for. `python/mojolearn/_spectral_impl.py` carries the same
     refusal where a caller can read it, and defaults to `1e-5`."""

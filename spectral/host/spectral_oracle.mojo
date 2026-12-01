@@ -390,6 +390,72 @@ def _row[dt: DType](V: List[Scalar[dt]], j: Int, n: Int) -> List[Scalar[dt]]:
     return out^
 
 
+#: The BREAKDOWN rule of `spectral/impl/sparse/solver/detail/lanczos.mojo`
+#: (DEVIATION 774, lane r17-diffmap-lanczos 2026-12-01), spelled here for the
+#: host column: the salt of the fixed breakdown vector and the one refusal's
+#: words, which must equal the device file's character for character.
+comptime LANCZOS_BREAKDOWN_SALT = UInt64(0xD1B54A32D192ED03)
+
+
+def lanczos_exhausted_message(rows: Int, n: Int) -> String:
+    """`lanczos_exhausted_message`, `lanczos.mojo`: the same words."""
+    return (
+        "lanczos: the Krylov space is exhausted: no direction is left"
+        " orthogonal to the first " + String(rows) + " Lanczos vectors (n = "
+        + String(n) + ")"
+    )
+
+
+def lanczos_breakdown_start(seed: UInt64, n: Int) -> List[Float32]:
+    """`lanczos_breakdown_kernel`: `lanczos_v0`'s hash, `(top - 2^23) *
+    2^-24` (exact)."""
+    var out = List[Float32]()
+    for i in range(n):
+        var z = seed * UInt64(0x9E3779B97F4A7C15) + UInt64(i) + UInt64(1)
+        z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
+        z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
+        z = z ^ (z >> 31)
+        var top = Int32(UInt32((z >> 40) & UInt64(0xFFFFFF))) - Int32(8388608)
+        out.append(Float32(top) * Float32(5.9604644775390625e-08))
+    return out^
+
+
+def _host_reorth_twice[
+    dt: DType
+](V: List[Scalar[dt]], mut u: List[Scalar[dt]], rows: Int, n: Int):
+    """`_reorth_twice`: `uu = V[0..rows) u` (one contract dot per row), `u =
+    u - V^T uu` (one `rows`-term contract dot per coordinate), twice."""
+    for _ in range(2):
+        var uu = List[Scalar[dt]]()
+        for j in range(rows):
+            var vj = _row[dt](V, j, n)
+            uu.append(host_dot[dt](vj, u, n))
+        for p in range(n):
+            var col = List[Scalar[dt]]()
+            for j in range(rows):
+                col.append(V[j * n + p])
+            var t = host_dot[dt](col, uu, rows)
+            u[p] = hflush[dt](u[p] - t)
+
+
+def _host_breakdown_vector[
+    dt: DType
+](mut V: List[Scalar[dt]], j: Int, n: Int) raises:
+    """`_breakdown_vector`: V[j + 1] = the fixed vector for slot `j + 1`,
+    orthogonalized twice against V[0..j], divided by its norm."""
+    var rows = j + 1
+    var e32 = lanczos_breakdown_start(LANCZOS_BREAKDOWN_SALT + UInt64(rows), n)
+    var w = List[Scalar[dt]]()
+    for p in range(n):
+        w.append(Scalar[dt](e32[p]))
+    _host_reorth_twice[dt](V, w, rows, n)
+    var nrm = _norm2[dt](w, n)
+    if _clamp[dt](nrm, Scalar[dt](LANCZOS_BETA_CLAMP)) == Scalar[dt](0):
+        raise Error(lanczos_exhausted_message(rows, n))
+    for p in range(n):
+        V[rows * n + p] = hflush[dt](w[p] / nrm)
+
+
 def _host_lanczos_aux[
     dt: DType
 ](
@@ -433,21 +499,33 @@ def _host_lanczos_aux[
         alpha_i = hflush[dt](alpha_i + uu[i])
         alpha_i = _clamp[dt](alpha_i, Scalar[dt](LANCZOS_ALPHA_CLAMP))
         alpha[i] = alpha_i
-        var beta_i = _norm2[dt](u, n)
+        # DEVIATION 774 (BREAKDOWN): clamp u, re-orthogonalize a second
+        # time (not added to alpha), beta is the norm after it
         for p in range(n):
             u[p] = _clamp[dt](u[p], Scalar[dt](LANCZOS_U_CLAMP))
-        beta_i = _clamp[dt](beta_i, Scalar[dt](LANCZOS_BETA_CLAMP))
+        var uu2 = List[Scalar[dt]]()
+        for j in range(i + 1):
+            var vj = _row[dt](V, j, n)
+            uu2.append(host_dot[dt](vj, u, n))
+        for p in range(n):
+            var col = List[Scalar[dt]]()
+            for j in range(i + 1):
+                col.append(V[j * n + p])
+            var t = host_dot[dt](col, uu2, i + 1)
+            u[p] = hflush[dt](u[p] - t)
+        var beta_i = _clamp[dt](_norm2[dt](u, n), Scalar[dt](LANCZOS_BETA_CLAMP))
         beta[i] = beta_i
         res.step_alpha.append(alpha_i)
         res.step_beta.append(beta_i)
         if i >= end_idx - 1:
             break
+        if beta_i == Scalar[dt](0):
+            _host_breakdown_vector[dt](V, i, n)
+            for p in range(n):
+                v[p] = V[(i + 1) * n + p]
+            continue
         for p in range(n):
-            var val: Scalar[dt]
-            if beta_i == Scalar[dt](0):
-                val = hflush[dt](u[p] / Scalar[dt](1))
-            else:
-                val = hflush[dt](u[p] / beta_i)
+            var val = hflush[dt](u[p] / beta_i)
             v[p] = val
             V[(i + 1) * n + p] = val
 
@@ -593,20 +671,14 @@ def host_lanczos_smallest[
             alpha[c] = eigenvalues_k[c]
         for i in range(k * n):
             V[i] = ritz[i]
-        # uu = V[0..k) u; u -= V^T uu
-        var uu = List[Scalar[dt]]()
-        for j in range(k):
-            var vj = _row[dt](V, j, n)
-            uu.append(host_dot[dt](vj, u, n))
-        for p in range(n):
-            var col = List[Scalar[dt]]()
-            for j in range(k):
-                col.append(V[j * n + p])
-            var t = host_dot[dt](col, uu, k)
-            u[p] = hflush[dt](u[p] - t)
+        # uu = V[0..k) u; u -= V^T uu, twice (DEVIATION 774)
+        _host_reorth_twice[dt](V, u, k, n)
         var unrm = _norm2[dt](u, n)
-        for p in range(n):
-            V[k * n + p] = hflush[dt](u[p] / unrm)
+        if _clamp[dt](unrm, Scalar[dt](LANCZOS_BETA_CLAMP)) == Scalar[dt](0):
+            _host_breakdown_vector[dt](V, k - 1, n)
+        else:
+            for p in range(n):
+                V[k * n + p] = hflush[dt](u[p] / unrm)
         var vk = _row[dt](V, k, n)
         u = host_spmv[dt](L, vk)
         var alpha_k = host_dot[dt](vk, u, n)
@@ -619,14 +691,17 @@ def host_lanczos_smallest[
                 col.append(V[j * n + p])
             var t = host_dot[dt](col, beta_k, k)
             u[p] = hflush[dt](u[p] - t)
-        var beta_kk = _norm2[dt](u, n)
+        # the residual orthogonalized twice against V[0..k] (DEVIATION 774)
+        _host_reorth_twice[dt](V, u, k + 1, n)
+        var beta_kk = _clamp[dt](_norm2[dt](u, n), Scalar[dt](LANCZOS_BETA_CLAMP))
         beta[k] = beta_kk
         res.step_alpha.append(alpha_k)
         res.step_beta.append(beta_kk)
         if beta_kk == Scalar[dt](0):
-            raise Error("oracle: restart breakdown, beta[k] == 0 (DEVIATION 774)")
-        for p in range(n):
-            V[(k + 1) * n + p] = hflush[dt](u[p] / beta_kk)
+            _host_breakdown_vector[dt](V, k, n)
+        else:
+            for p in range(n):
+                V[(k + 1) * n + p] = hflush[dt](u[p] / beta_kk)
         _host_lanczos_aux[dt](L, V, u, alpha, beta, k + 1, ncv, ncv, res)
         iter += ncv - k
         res.restart_sweeps.append(
