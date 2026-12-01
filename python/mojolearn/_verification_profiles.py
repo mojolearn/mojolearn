@@ -84,6 +84,8 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # nn-blocks-cbw begin: a user-defined backward rule (Session.custom_op), seconds
                           'nn-cbw-custom-vjp',
                           # nn-blocks-cbw end
+                          # p090n-gradcheck: ops.gradcheck, one call per check, seconds
+                          'nn-gradcheck',
                           # batch-source: streamed batches, a mid-epoch one-call checkpoint, a fresh-process resume
                           'ops-batch-source-resume',
                           # session-ops-verify begin: the data-driven composed-model cases (verify_reference/composed-*.json)

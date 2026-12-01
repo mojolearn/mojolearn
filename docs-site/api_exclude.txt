@@ -124,10 +124,6 @@ RNNClassifier.partial_fit:steps	no verification lane calls it (the stream lanes 
 # lane stream-fits end
 # nn-blocks-scatter begin
 # nn-blocks-scatter end
-# gradcheck begin
-_gradcheck.gradcheck	computes its differences in Python; no verification lane
-_gradcheck.GradcheckError	computes its differences in Python; no verification lane
-# gradcheck end
 # batch-source begin
 ops.BatchSource	its native check is not run by the test suite (no native-check header)
 Program.save_training	its native check is not run by the test suite (no native-check header)
