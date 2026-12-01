@@ -158,6 +158,12 @@
       "x_survival": [
         "_mojolearn_x_survival"
       ],
+      "x_survx": [
+        "_mojolearn_x_survx"
+      ],
+      "x_mixedmodels": [
+        "_mojolearn_x_mixedmodels"
+      ],
       "x_randstreams": [
         "_mojolearn_x_randstreams"
       ],

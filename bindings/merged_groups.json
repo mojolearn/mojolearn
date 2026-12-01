@@ -85,7 +85,8 @@
   "_mojolearn_native_<family> in both tiers for the thirteen with a GPU binding (each in darwin_metal1: its build script passes",
   "--target-accelerator metal:1 on macOS) and one host group each; new sources, no build has recorded a peak. The names",
   "follow each family's REGISTRATION.md (mcrisk, pharmadev, chem and geostat keep their _mojolearn_<family> bindings).",
-  "tools/merged_bindings.py reads this file; bindings/merged_build.sh builds it."
+  "tools/merged_bindings.py reads this file; bindings/merged_build.sh builds it.",
+  "2026-12-01 (lane cov-nf-b, GPU-gap round): _mojolearn_native_survx holds the survx family's GPU binding _mojolearn_x_survx and _mojolearn_native_mixedmodels the mixedmodels family's GPU binding _mojolearn_x_mixedmodels (darwin_metal1 like every family GPU binding); no build has recorded their peaks."
  ],
  "index_file": "_mojolearn_merged.json",
  "dirs": {
@@ -115,6 +116,12 @@
     ],
     "_mojolearn_native_survival": [
      "_mojolearn_x_survival"
+    ],
+    "_mojolearn_native_survx": [
+     "_mojolearn_x_survx"
+    ],
+    "_mojolearn_native_mixedmodels": [
+     "_mojolearn_x_mixedmodels"
     ],
     "_mojolearn_native_score": [
      "_mojolearn_score"
@@ -254,6 +261,12 @@
     ],
     "_mojolearn_native_survival": [
      "_mojolearn_x_survival"
+    ],
+    "_mojolearn_native_survx": [
+     "_mojolearn_x_survx"
+    ],
+    "_mojolearn_native_mixedmodels": [
+     "_mojolearn_x_mixedmodels"
     ],
     "_mojolearn_native_score": [
      "_mojolearn_score"
@@ -623,6 +636,7 @@
   "_mojolearn_nlme_ext",
   "_mojolearn_x_pmx",
   "_mojolearn_x_survival",
+  "_mojolearn_x_survx",
   "_mojolearn_x_image",
   "_mojolearn_x_randstreams",
   "_mojolearn_x_statespace",
@@ -637,7 +651,8 @@
   "_mojolearn_geostat",
   "_mojolearn_x_pde",
   "_mojolearn_x_medimg",
-  "_mojolearn_x_neuralops"
+  "_mojolearn_x_neuralops",
+  "_mojolearn_x_mixedmodels"
  ],
  "darwin_metal1_suffix": "_m1"
 }

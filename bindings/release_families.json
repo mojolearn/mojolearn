@@ -273,9 +273,11 @@
    "_mojolearn_x_optimize_host"
   ],
   "survx": [
+   "_mojolearn_x_survx",
    "_mojolearn_x_survx_host"
   ],
   "mixedmodels": [
+   "_mojolearn_x_mixedmodels",
    "_mojolearn_x_mixedmodels_host"
   ],
   "causal": [
