@@ -1998,22 +1998,6 @@ comptime SESSION_WORDS = 4
 comptime IP64 = UnsafePointer[Int64, MutUntrackedOrigin]
 
 
-def _views_weights(spec: ModelSpec) -> Bool:
-    """lane p090n-resident: True when a layer's device kernels view the parameter vector through the executor
-    (a DeviceBuffer over an executor-owned range: the block kinds' step entries, autograd/block_step_ops.mojo _view,
-    and the lm_head's fused loss, autograd/lm_head_v2_op.mojo block_buffer_view), so a training session's buffers,
-    which the store owns, are copied into the call's own on the device instead of read in place. One scan of the
-    layer codes a stepped call."""
-    if spec.version != SPEC2_VERSION:
-        return False
-    if nbk_runtime_wanted(spec.kinds, spec.xargs, LAYER_LM_HEAD):
-        return True
-    for i in range(len(spec.kinds)):  # driver-loop: over layers (operation setup)
-        if spec.kinds[i] == LAYER_LM_HEAD:
-            return True
-    return False
-
-
 def _f32_word(v: Float32) -> Int64:
     return Int64(bitcast[DType.uint32](v))
 
@@ -2294,12 +2278,11 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
 
     `session` (lane p090n-resident, the stepped instance only; 0 for every
     fit): model_step_state's. The parameters and the optimizer buffers are
-    the session's, used in place, except on a device for a model with
-    block kinds or an lm_head: their kernels view the weights through
-    the executor (_views_weights), so the
-    call copies the session's words into its own buffers on the device
-    and back after the steps (device to device, no host transfer). The
-    fits pay one Bool test a call for it (`in_place`, `on_session`).
+    the session's, used in place on every column and for every layer
+    kind (lane p090n-bytelm2: the block kinds' and the lm_head's device
+    views take storage the executor does not own as a non-owning view,
+    autograd/block_step_ops.mojo _view, so nothing is copied). The fits
+    pay one Bool test a call for it (`on_session`).
     """
     var stream = UnsafePointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=stream_address)
     var cfg = cfg_in.copy()
@@ -2355,15 +2338,9 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     var sess = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=session)
     var on_session = False
     var session_opt = False  # the optimizer buffers are the session's too (not for evaluate's scratch state)
-    var in_place = False
     comptime if stepped:
         on_session = session != 0
         session_opt = on_session and part != STEP_PART_EVAL
-        in_place = on_session
-        comptime if E.IS_DEVICE:
-            if on_session and _views_weights(spec):
-                in_place = False  # kernels view P through the executor: copied in and out (docstring)
-    var opt_in_place = in_place and session_opt
     comptime if streamed:
         if (cfg.patience > 0 or cfg.sched == NN_SCHED_PLATEAU) and not validation:
             raise Error("ValueError: Sequential.fit(source=) monitors validation_data for early stopping "
@@ -2512,14 +2489,11 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             if Y.rows != N or Y.cols != O:
                 raise Error("model fit: y must have " + String(O) + " outputs per row")
             upload_cast(ex, dY, Y)
-    # lane p090n-resident: the session's parameters in place, or (block kinds on a device) copied from it on the device
-    var P = FP(unsafe_from_address=sess[SESSION_P]) if in_place else ex.alloc(np_)
+    # lane p090n-resident: the session's parameters in place (lane p090n-bytelm2: for every layer kind and column)
+    var P = FP(unsafe_from_address=sess[SESSION_P]) if on_session else ex.alloc(np_)
     if cfg.init:
         model_init_params(ex, spec, P, cfg.seed)
-    elif on_session:
-        if not in_place:
-            _copy(ex, P, FP(unsafe_from_address=sess[SESSION_P]), np_)
-    else:
+    elif not on_session:
         ex.upload(P, Pio, np_)
     var Gr = ex.alloc(np_)
     # Lane seq-blocks-3: state words (a batch norm's running statistics) live in the parameter vector, so
@@ -2535,19 +2509,14 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         Sv = ex.alloc(n_state)
         _fill(ex, Gr, np_, Float32(0))
     # lane p090n-resident: the session's optimizer buffers in place (s3 only when the optimizer keeps it)
-    var s1 = FP(unsafe_from_address=sess[SESSION_M]) if opt_in_place else ex.alloc(np_)
-    var s2 = FP(unsafe_from_address=sess[SESSION_V]) if opt_in_place else ex.alloc(np_)
-    var s3 = FP(unsafe_from_address=sess[SESSION_W]) if (opt_in_place and three) else ex.alloc(np_)
+    var s1 = FP(unsafe_from_address=sess[SESSION_M]) if session_opt else ex.alloc(np_)
+    var s2 = FP(unsafe_from_address=sess[SESSION_V]) if session_opt else ex.alloc(np_)
+    var s3 = FP(unsafe_from_address=sess[SESSION_W]) if (session_opt and three) else ex.alloc(np_)
     if resume:
         # the optimizer buffers where the earlier fit left them (s3 is read only by centered RMSprop, which saves
         # it: nn_opt_keeps_third, lane stream-fits)
         if session_opt:
-            # lane p090n-resident: the session holds them (in place above, or copied on the device)
-            if not in_place:
-                _copy(ex, s1, FP(unsafe_from_address=sess[SESSION_M]), np_)
-                _copy(ex, s2, FP(unsafe_from_address=sess[SESSION_V]), np_)
-                if three:
-                    _copy(ex, s3, FP(unsafe_from_address=sess[SESSION_W]), np_)
+            pass  # lane p090n-resident: the session holds them, used in place above
         else:
             ex.upload(s1, Mio, np_)
             ex.upload(s2, Vio, np_)
@@ -3056,15 +3025,9 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                 if best_src_epoch >= 0:
                     stream[].epoch = best_src_epoch
                     stream[].consumed = n_batches
-    comptime if stepped:
-        # lane p090n-resident: the copied form (block kinds on a device) writes the steps back to the session, on
-        # the device, queued before the sync below (evaluate changed nothing)
-        if on_session and not in_place and part != STEP_PART_EVAL:
-            _copy(ex, FP(unsafe_from_address=sess[SESSION_P]), P, np_)
-            _copy(ex, FP(unsafe_from_address=sess[SESSION_M]), s1, np_)
-            _copy(ex, FP(unsafe_from_address=sess[SESSION_V]), s2, np_)
-            if three:
-                _copy(ex, FP(unsafe_from_address=sess[SESSION_W]), s3, np_)
+    # Removed (lane p090n-bytelm2): the copied form of a session step (block kinds or an lm_head on a
+    # device: three to four device-to-device copies of n_params words each way a call) and _views_weights are gone;
+    # those kernels now read the session's buffers in place (autograd/block_step_ops.mojo _view).
     ex.sync()
     if not loop_record.recorded:
         loop_record = fit_loop_stop(loop_start, n_iter)
