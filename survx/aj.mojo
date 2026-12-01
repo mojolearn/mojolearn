@@ -268,6 +268,25 @@ def aj_table_rows(fit: AjFit) -> List[Float64]:
     return out^
 
 
+def aj_band_rows(fit: AjFit) -> List[Float64]:
+    """The band as m x 2 rows (lower, upper) on the output timeline, each time one task unit."""
+    var m = len(fit.timeline)
+    var out = List[Float64](length=max(2 * m, 1), fill=0.0)
+    var op = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
+    var lp = F64P(unsafe_from_address=Int(fit.lower.unsafe_ptr()))
+    var up = F64P(unsafe_from_address=Int(fit.upper.unsafe_ptr()))
+    var units = tasks_for(m, m)
+    var chunk = host_predict_chunk(m, units)
+
+    def copy_rows(unit: Int) {imm chunk, imm m, imm op, imm lp, imm up}:
+        for j in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's times
+            op[2 * j] = lp[j]
+            op[2 * j + 1] = up[j]
+
+    host_parallelize(copy_rows, units)
+    return out^
+
+
 def aj_read(times: F64P, cif: F64P, count: Int, xs: F64P, n_x: Int, dst: F64P):
     """The fitted cumulative incidence read at the times `xs` as a right-continuous step (0 before the first time),
     one output word per task unit."""
