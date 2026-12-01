@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Small neural-network trainers with complete, resumable state.
+"""Neural-network estimators in scikit-learn's layout.
 
-`SmallMLPTrainer` trains a fixed 8-16-3 ReLU network with cross-entropy and AdamW on the
-GPU, with transactional steps, state snapshots and checkpoints. For scikit-learn style
-estimators, see `mojolearn.MLPClassifier` and `mojolearn.MLPRegressor`.
+`mojolearn.neural_network.MLPClassifier` and `mojolearn.neural_network.MLPRegressor` are the
+scikit-learn style multi-layer perceptrons, also available as `mojolearn.MLPClassifier` and
+`mojolearn.MLPRegressor`.
 """
-from ._mlp_impl import SmallMLPTrainer
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (`SmallMLPTrainer`, the fixed 8-16-3 trainer; `Sequential().linear(16).relu().linear(3)` serves its use.)
 
-__all__ = ['SmallMLPTrainer']
+__all__ = []
 
 
 # scikit-learn keeps MLPClassifier and MLPRegressor in this module; they resolve from

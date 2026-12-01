@@ -237,7 +237,7 @@ def test_neural_inference_imports_alone():
     _family("""
 import mojolearn.neural_inference as ni
 from mojolearn import _native_neural_bridge as bridge
-assert ni.MLPInference.__name__ == "MLPInference" and ni.SambaInference.__name__ == "SambaInference"
+assert ni.SambaInference.__name__ == "SambaInference"
 assert bridge.RUNTIME is not None and type(bridge.CONTEXT) is dict
 assert "mojolearn.models.causal_lm" in sys.modules
 """)

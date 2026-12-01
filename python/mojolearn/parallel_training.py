@@ -229,7 +229,7 @@ def ordered_sum_gradients(parts, *, device=None):
 
 
 class ParallelNeuralTrainer:
-    """Ordered multi-GPU gradients for SmallMLPTrainer and SambaStack.
+    """Ordered multi-GPU gradients for SambaStack.
 
     Workers evaluate frozen snapshots concurrently. Gradient columns, whole
     clipping tensors and optimizer ranges are distributed across the selected

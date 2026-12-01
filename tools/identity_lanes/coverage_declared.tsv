@@ -8,7 +8,7 @@
 #   n/a      a public path exists that no identical-mode lane can run (fast tier, verifier probes)
 #   dead     no public path at all; listed for deletion in the coverage doc
 # --- binding loaders: the read-back probes every load calls
-byte_lm_host_sabotage	bindings/_mojolearn_byte_lm_host.mojo	covered	neural-trainer-unfused,language-model-config	the host loader reads it on every load of the binding (python/mojolearn/_backend.py load_host_module `prefix + '_sabotage'`, the gate refusal); a lane running the binding on the CPU column loads it
+byte_lm_host_sabotage	bindings/_mojolearn_byte_lm_host.mojo	covered	language-model-config	the host loader reads it on every load of the binding (python/mojolearn/_backend.py load_host_module `prefix + '_sabotage'`, the gate refusal); a lane running the binding on the CPU column loads it
 embedding_vendor	bindings/_mojolearn_embedding.mojo	covered	embedding,embedding-sort	the device loader reads it on every load of the binding (python/mojolearn/_backend.py _check_vendor -> read_vendor -> _vendor_fn); a lane running the binding loads it
 embedding_host_column	bindings/_mojolearn_embedding_host.mojo	covered	embedding,embedding-sort	the host loader reads it on every load of the binding (python/mojolearn/_backend.py load_host_module read('column')); a lane running the binding on the CPU column loads it
 embedding_host_numeric_mode	bindings/_mojolearn_embedding_host.mojo	covered	embedding,embedding-sort	the host loader reads it on every load of the binding (python/mojolearn/_backend.py load_host_module read('numeric_mode'), the door-host loader's `prefix + '_numeric_mode'`); a lane running the binding on the CPU column loads it

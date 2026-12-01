@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CPU binding for public neural INFERENCE (lane/inference-tokenizer-neural,
-2026-09-15): the small MLP's logits, and the TransformerBlock and Mamba
+2026-09-15): the TransformerBlock and Mamba
 blocks' forward and DECODE STEP, FORWARD ONLY, from weights trained anywhere.
 
 HOST ONLY, LOADED BY PATH (`python/mojolearn/neural_inference.py`), like
@@ -25,15 +25,6 @@ printed) when one carried cell is moved by one ULP.
 
 WHAT IT COMPUTES, and from which functions (no arithmetic of its own):
 
-  `mlp_forward_logits(addrs, params)`
-      `SmallMLPTrainer.predict_logits` (python/mojolearn/_mlp_impl.py
-      `_forward`): `gemm_oracle(x, weight1, OP_NT)`, then
-      `host_mlp_bias_activation(.., bias1, relu=1)`, then
-      `gemm_oracle(hidden, weight2, OP_NT)`, then
-      `host_mlp_bias_activation(.., bias2, relu=0)`; the same oracles the
-      linalg and training host bindings call for those four steps.
-      `addrs` = [x (rows*8), weight1 (16*8), bias1 (16), weight2 (3*16),
-      bias2 (3), logits_out (rows*3)]; `params` = [rows], 1..256.
   `transformer_forward_fresh(addrs, params)`
       `_mojolearn_transformer_host`'s entry of the same name, word for word:
       eleven addresses (x, the nine weights, y) and eight scalars (B, L,
@@ -64,7 +55,7 @@ WHAT IT COMPUTES, and from which functions (no arithmetic of its own):
 
 THE SABOTAGE is `gemm/host/gemm_oracle.mojo::GEMM_ORACLE_HOST_SABOTAGE`
 (`-D MOJOLEARN_HOST_SABOTAGE=1`): every GEMM leaf walked descending, which
-moves both MLP projections and every Transformer projection.
+moves every Transformer projection.
 `neural_host_sabotage()` reads it back.
 """
 
@@ -147,9 +138,9 @@ from transformer.block_options import (
 )
 from training.neural_entry_neural_host import publish_neural_block_neural_host
 from training.causal_entry_neural_host import publish_causal_neural_host
-# RUN (lane rs-neural): the GIL-released bodies of the stateless MLP and
-# transformer prefill entries, typed Mojo only.
-from training.mojolearn_neural_host_run import mlp_forward_logits_run, transformer_forward_fresh_run
+# RUN (lane rs-neural): the GIL-released body of the stateless transformer
+# prefill entry, typed Mojo only.
+from training.mojolearn_neural_host_run import transformer_forward_fresh_run
 
 
 def _index(value: PythonObject) raises -> Int:
@@ -268,20 +259,10 @@ def neural_host_sabotage_binding() raises -> PythonObject:
     return PythonObject(GEMM_ORACLE_HOST_SABOTAGE)
 
 
-def mlp_forward_logits_binding(
-    addrs: PythonObject, params: PythonObject
-) raises -> PythonObject:
-    """The 8-16-3 MLP's logits. Returns rows * 3, the cells written."""
-    var a = _addrs(addrs, 6, String("mlp_forward_logits"))
-    if Int(py=len(params)) != 1:
-        raise Error("mlp_forward_logits: params must be [rows]")
-    var rows = _index(params[0])
-    if rows < 1 or rows > 256:
-        raise Error("mlp_forward_logits: rows must be in [1, 256], got " + String(rows))
-    var wrote = 0
-    with GILReleased(Python()):
-        wrote = mlp_forward_logits_run(a, rows)
-    return PythonObject(wrote)
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (`mlp_forward_logits`, MLPInference's 8-16-3 logits; its body training/mojolearn_neural_host_run.mojo
+# `mlp_forward_logits_run`.)
 
 
 def transformer_forward_fresh_binding(
@@ -681,7 +662,6 @@ def build__mojolearn_neural_host() -> PythonObject:
         module.def_function[neural_host_vendor_binding]("neural_host_vendor")
         module.def_function[neural_host_column_binding]("neural_host_column")
         module.def_function[neural_host_sabotage_binding]("neural_host_sabotage")
-        module.def_function[mlp_forward_logits_binding]("mlp_forward_logits")
         module.def_function[transformer_forward_fresh_binding]("transformer_forward_fresh")
         module.def_function[transformer_forward_binding]("transformer_forward")
         module.def_function[transformer_forward_int15_binding]("transformer_forward_int15")

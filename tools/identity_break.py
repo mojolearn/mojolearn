@@ -265,7 +265,7 @@ a record, and it now says so about itself instead of looking like one.
             at an aligned split is in the hash and in `batchgrad_notes`,
             never a failure. The embedding's CARRY (embedding contract 7.4,
             bit exact at EVERY split) is asked at 1, 7, rest and in pieces of
-            16. n/a reasons: mean-reduction (SmallMLPTrainer), mean-reduction-
+            16. n/a reasons: mean-reduction-
             fixed-batch (the byte LM trainers), optimizer-step, driver-lane
             (par-*), no-backward (every estimator without a gradient call;
             no classical estimator on the public surface has a gradient or a
@@ -336,7 +336,7 @@ sampler, a solver, a metric, a reduction).
     classical  kmeans knn knn-clf knn-reg radius dbscan pca tsvd ols ridge
                logistic lasso elasticnet svc svr kde gp agglomerative
                spectral holtwinters arima umap standard-scaler minmax-scaler
-    neural     mlp byte-lm byte-lm-host-infer byte-lm-host-train mamba1
+    neural     byte-lm byte-lm-host-infer byte-lm-host-train mamba1
                mamba2 mamba3 transformer samba
     functions  gemm-pinned metrics
     2026-09-14 (the claim-surface census)
@@ -1908,10 +1908,10 @@ LANE_REVISIONS = {
     "generic-pickle-sequence": "smoke4-recipes-20261201-2",  # lanes diverge-recipes-1, smoke4-recipes-2 (NON_SIZE_REVISIONS)
     "generic-digest-sequence": "smoke4-recipes-20261201-2",  # lanes smoke4-recipes-1, -2 (NON_SIZE_REVISIONS)
     "check-generic-sequence": "smoke4-recipes-20261201-1",  # lane smoke4-recipes-1 (NON_SIZE_REVISIONS)
-    "generic-attrs-other": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
-    "generic-pickle-other": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
-    "generic-digest-other": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
-    "check-generic-other": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
+    "generic-attrs-other": "mlprm-20261201-1",  # lane p090n-mlprm, arms-all-api-4 and earlier (NON_SIZE_REVISIONS)
+    "generic-pickle-other": "mlprm-20261201-1",  # lane p090n-mlprm, arms-all-api-4 and earlier (NON_SIZE_REVISIONS)
+    "generic-digest-other": "mlprm-20261201-1",  # lane p090n-mlprm, diverge-recipes-1 and earlier (NON_SIZE_REVISIONS)
+    "check-generic-other": "mlprm-20261201-1",  # lane p090n-mlprm, diverge-recipes-1 and earlier (NON_SIZE_REVISIONS)
     "gbdt-yeti-rank-pointwise": "verify-light-20261128-2",
     "gbdt-rank-bootstrap": "fixtures-light-20261129-2",
     "gbdt-rank-leaves": "fixtures-light-20261129-2",
@@ -1940,7 +1940,7 @@ LANE_REVISIONS = {
     # hashes cross_vendor.trainer_state_hash as one more part (NON_SIZE_REVISIONS)
     "generic-params-sequence": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
     "generic-params-trees": "integrate-20261201-3",  # lanes arms-all-api-4, explainers-1 and earlier (NON_SIZE_REVISIONS)
-    "generic-params-other": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
+    "generic-params-other": "mlprm-20261201-1",  # lane p090n-mlprm, diverge-recipes-1 and earlier (NON_SIZE_REVISIONS)
     "psd-byte-lm": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
     # laplace-scratch-2 (2026-12-01): Laplace is the directional passes (nlme/laplace_hd.mojo): the nlme lane's three
     # Laplace fits are Laplace fits again, with new bits on every column together (NON_SIZE_REVISIONS)
@@ -1971,7 +1971,6 @@ LANE_REVISIONS = {
     # lane arms-all-api-4 (2026-12-01): lanes that now read a public attribute only a generic lane read before (the
     # other lanes it changed are re-stamped in place above). NON_SIZE_REVISIONS says what moved.
     "bpe-trainer": "arms-all-api-4-20261201-1",
-    "nn-tr-small-mlp": "arms-all-api-4-20261201-1",
     "holtwinters-methods": "arms-all-api-4-20261201-1",
     "m-gridsearch-methods": "arms-all-api-4-20261201-1",
     "public-randomized-search": "arms-all-api-4-20261201-1",
@@ -2086,7 +2085,7 @@ NON_SIZE_REVISIONS = {
                             "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
                             "(the explainers, ImportedTreeModel, ExperimentalTwoLevelFeatureFreq), whose parameter parts "
                             "are now digested; fixture sizes unchanged; 2026-12-01 (lane diverge-recipes-1): the side-naming parameter device (and a nested <name>__device) is digested by its name only, never its value; fixture sizes unchanged",
-    "generic-params-other": "2026-11-30 (lane arms-all-api-3): the class recipes build the splitters with a required size "
+    "generic-params-other": "2026-12-01 (lane p090n-mlprm): SmallMLPTrainer and MLPInference left the public surface, so the classes this lane deals to its cells move (`_spread`); the fixture and every class kept unchanged. Before that: " "2026-11-30 (lane arms-all-api-3): the class recipes build the splitters with a required size "
                             "(LeavePOut, LeavePGroupsOut, PredefinedSplit), whose parameter parts are now digested; fixture "
                             "sizes unchanged; 2026-12-01 (lane diverge-recipes-1): the side-naming parameter device (and a nested <name>__device) is digested by its name only, never its value; fixture sizes unchanged",
     "psd-byte-lm": "2026-12-01 (lane arms-all-api-4): new part steps (step_ of the live, replica and restored trainers); fixture sizes unchanged; ALSO 2026-11-30 (lane arms-all-api-3): the lane hashes one more part, trainer_hash "
@@ -2591,7 +2590,7 @@ NON_SIZE_REVISIONS = {
     "generic-digest-sequence": "2026-12-01 (lane smoke4-recipes-2): the neural blocks are fitted from construction and their digest_ hashes the weights and architecture words, so it no longer refuses before the first forward and answers after it; ALSO 2026-12-01 (lane smoke4-recipes-1): digest_ leaves out the Mamba blocks' last-call reports (h_last_, k_last_, v_last_, theta_last_) and ProphetForecaster's trend_ of its last predict, so Mamba2Block, Mamba3Block and ProphetForecaster digests change and hold across a call; fixture sizes unchanged; ALSO 2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py _checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer step in place of fit, a named answer method); their parts change from the n/a words to digests; the 64 x 4 fixture and every other class unchanged. Before that: 2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged",  # merged at integration (two lanes)
     "check-generic-sequence": "2026-12-01 (lane smoke4-recipes-1): Mamba3Block.vendor_used answers from its route's image, so its check crosses and is digested (NOT RUN before); fixture sizes unchanged; ALSO 2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py _checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer step in place of fit, a named answer method); their parts change from the n/a words to digests; the 64 x 4 fixture and every other class unchanged. Before that: 2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged",  # merged at integration (two lanes)
     "generic-attrs-other": (
-        "2026-12-01 (lane arms-all-api-4): LanguageModelTrainer's recipe is found under its class name SmallByteLanguageModelTrainer, so it is built and stepped (it read n/a:generic-fixture); fixture sizes unchanged; ALSO "
+        "2026-12-01 (lane p090n-mlprm): SmallMLPTrainer and MLPInference left the public surface, so the classes this lane deals to its cells move (`_spread`); the fixture and every class kept unchanged. Before that: " "2026-12-01 (lane arms-all-api-4): LanguageModelTrainer's recipe is found under its class name SmallByteLanguageModelTrainer, so it is built and stepped (it read n/a:generic-fixture); fixture sizes unchanged; ALSO "
         "2026-12-01, lane diverge-survival-1: CoxPHFitter's NVIDIA and AMD columns round every product of the "
         "float64 exp and log on its own (survival/w64.mojo `_dev_exp64` / `_dev_log64`), as the host and Apple columns "
         "did; the host and Apple words unchanged, fixture unchanged. Before that: "
@@ -2602,7 +2601,7 @@ NON_SIZE_REVISIONS = {
         "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): attributes that name the side (device, resident) and the NOT_STATE records (n_boruvka_rounds_) are not digested; IVFIndex list_data_ and IVFPQIndex codes_ are read by name on every side; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations; fixture sizes unchanged"),
     "generic-pickle-other": (
-        "2026-12-01 (lane arms-all-api-4): LanguageModelTrainer's recipe is found under its class name SmallByteLanguageModelTrainer, so it is built and stepped (it read n/a:generic-fixture); fixture sizes unchanged; ALSO "
+        "2026-12-01 (lane p090n-mlprm): SmallMLPTrainer and MLPInference left the public surface, so the classes this lane deals to its cells move (`_spread`); the fixture and every class kept unchanged. Before that: " "2026-12-01 (lane arms-all-api-4): LanguageModelTrainer's recipe is found under its class name SmallByteLanguageModelTrainer, so it is built and stepped (it read n/a:generic-fixture); fixture sizes unchanged; ALSO "
         "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
         "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
         "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
@@ -2610,14 +2609,14 @@ NON_SIZE_REVISIONS = {
         "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): a class with no row answer digests its parameters with device by name only; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
     "generic-digest-other": (
-        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "2026-12-01 (lane p090n-mlprm): SmallMLPTrainer and MLPInference left the public surface, so the classes this lane deals to its cells move (`_spread`); the fixture and every class kept unchanged. Before that: " "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
         "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
         "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
         "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
         "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram); n_boruvka_rounds_ moved from TRAINING to NOT_STATE, so the AgglomerativeClustering and HDBSCAN training_digest_ change; fixture sizes unchanged"),
     "check-generic-other": (
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
+        "2026-12-01 (lane p090n-mlprm): SmallMLPTrainer and MLPInference left the public surface, so the classes this lane deals to its cells move (`_spread`); the fixture and every class kept unchanged. Before that: " "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
     "gbdt-yeti-rank-pointwise": (
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged"),
     "gbdt-rank-bootstrap": (
@@ -2681,7 +2680,6 @@ NON_SIZE_REVISIONS = {
     "fn-stats-fdr": "2026-12-01 (lane diverge-recipes-1): the p-values are cubed by two multiplies, not pow(); sizes unchanged",
     # lane arms-all-api-4 (2026-12-01): see LANE_REVISIONS
     "bpe-trainer": "2026-12-01 (lane arms-all-api-4): new part tie_break (the vocabulary's tie-break rule word); fixture sizes unchanged",
-    "nn-tr-small-mlp": "2026-12-01 (lane arms-all-api-4): new part steps (step_ of the trained and the resumed trainer); fixture sizes unchanged",
     "holtwinters-methods": "2026-12-01 (lane arms-all-api-4): new part lazy (level_, trend_ and season_ read as attributes through __getattr__ before the component calls); fixture sizes unchanged",
     "m-gridsearch-methods": "2026-12-01 (lane arms-all-api-4): new part classes (the search's classes_); fixture sizes unchanged",
     "public-randomized-search": "2026-12-01 (lane arms-all-api-4): new part classes (the classifier search's classes_); fixture sizes unchanged",
@@ -3997,12 +3995,6 @@ def _ids(X, b, l, vocab=256):
     return np.ascontiguousarray((raw.astype(np.int32) % vocab).reshape(b, l))
 
 
-def _three_class(X):
-    """Targets in 0..2 for the fixed 8-16-3 MLP, from the two columns
-    no fixture perturbs (the same ones labels_for reads)."""
-    return ((X[:, 3] > 0).astype(np.int32) + (X[:, 4] > 0).astype(np.int32)).astype(np.int32)
-
-
 def _coded(X):
     """The FeatureFreq estimator wants dense categorical codes in its
     source columns, two code columns (a 2-way and a 4-way split on
@@ -4382,23 +4374,9 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(dict(predict=_h(m.predict(_coded(X)))), m, lambda e: (e.predict(_coded(Xh)),))
 
 
-@lane("mlp")
-def _(ml, X, yc, yr, Xh=None):
-    """SmallMLPTrainer, the fixed 8-16-3 network. Three AdamW steps on
-    three 64-row batches of the first eight columns, targets from
-    _three_class, starting weights the surface test's arange rule. Train
-    column is the three losses, the weights after the steps and the
-    logits on the 256 training rows; the checkpoint is the model column."""
-    w = [((np.arange(int(np.prod(s)), dtype=np.float32) % 7 - 3) / 32).reshape(s).astype(np.float32)
-         for s in ((16, 8), (16,), (3, 16), (3,))]
-    m = ml.SmallMLPTrainer(*w, data_schedule={"dataset": "identity_break", "order": "sequential"})
-    Xm = np.ascontiguousarray(X[:256, :8])
-    t = _three_class(X[:256])
-    losses = [np.float64(m.train_step(Xm[64 * k:64 * (k + 1)], t[64 * k:64 * (k + 1)])["loss"]) for k in range(3)]
-    return _fit(dict(loss=_h(np.asarray(losses)),
-                     weights=_h(*[np.asarray(m.weights_[k]) for k in sorted(m.weights_)]),
-                     logits=_h(np.asarray(m.predict_logits(Xm)))),
-                m, lambda e: (np.asarray(_neural_inference(ml, "mlp", e).predict_logits(np.ascontiguousarray(Xh[:256, :8]))),))
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (lane `mlp`: SmallMLPTrainer, three AdamW steps; its held-out cells through MLPInference on the CPU column.)
 
 
 @lane("byte-lm")
@@ -4810,31 +4788,9 @@ def _(ml, X, yc, yr, Xh=None):
     return _lowbit_block_lane(ml, X, Xh, "mamba3", "int8")
 
 
-def _lowbit_mlp_lane(ml, X, Xh, fmt):
-    """The mlp lane's network with its two matrices stored packed: the
-    trainer is built on the materialized weights and asked for logits only
-    (no step), so the cell is the packed model's answer."""
-    w = [((np.arange(int(np.prod(s)), dtype=np.float32) % 7 - 3) / 32).reshape(s).astype(np.float32)
-         for s in ((16, 8), (16,), (3, 16), (3,))]
-    packed = ml.lowbit.pack({"weight1": w[0], "weight2": w[2]}, fmt)
-    f32, got = ml.lowbit.unpack(packed)
-    assert got == fmt
-    m = ml.SmallMLPTrainer(f32["weight1"], w[1], f32["weight2"], w[3],
-                           data_schedule={"dataset": "identity_break", "order": "sequential"})
-    Xm = np.ascontiguousarray(X[:256, :8])
-    return _fit(dict(logits=_h(np.asarray(m.predict_logits(Xm))),
-                     weights=_h(*[np.asarray(f32[k]) for k in ("weight1", "weight2")])),
-                m, lambda e: (np.asarray(_neural_inference(ml, "mlp", e).predict_logits(np.ascontiguousarray(Xh[:256, :8]))),))
-
-
-@lane("mlp-bf16w")
-def _(ml, X, yc, yr, Xh=None):
-    return _lowbit_mlp_lane(ml, X, Xh, "bfloat16")
-
-
-@lane("mlp-int8w")
-def _(ml, X, yc, yr, Xh=None):
-    return _lowbit_mlp_lane(ml, X, Xh, "int8")
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (lanes `mlp-bf16w` and `mlp-int8w`: SmallMLPTrainer on lowbit-packed weights, `_lowbit_mlp_lane`.)
 
 
 def _lowbit_samba_lane(ml, X, Xh, fmt):
@@ -5385,10 +5341,9 @@ def _(ml, X, yc, yr, Xh=None):
 
 def _three_class_centered(X):
     """Targets in 0..2 from the two unperturbed columns split at their
-    MEDIANS, so every fixture carries all three classes; _three_class
-    splits at zero and the `negative` fixture then has one class, which
-    the multiclass losses refuse by name. The mlp lane keeps _three_class
-    so its recorded cells do not move."""
+    MEDIANS, so every fixture carries all three classes (a split at zero
+    leaves the `negative` fixture one class, which the multiclass losses
+    refuse by name)."""
     return ((X[:, 3] > np.median(X[:, 3])).astype(np.int32)
             + (X[:, 4] > np.median(X[:, 4])).astype(np.int32)).astype(np.int32)
 
@@ -11025,8 +10980,7 @@ def _neural_inference(ml, lane_name, est):
     """The estimator a neural lane's held-out and batch cells ask
     (lane/inference-tokenizer-neural, 2026-09-15). On the CPU side
     (`_lane_side() == "cpu"`) it is the PUBLIC inference class built from the
-    fitted model: `MLPInference.from_checkpoint` on the trainer's saved
-    checkpoint, or the block class with ``device="cpu"`` on the block's
+    fitted model: the block class with ``device="cpu"`` on the block's
     weights (the CPU-by-class `*BlockInference` twins were removed
     2026-11-22: same kernels, same bits). On a GPU column it is the
     fitted estimator itself, as before, so no GPU cell changes meaning. The
@@ -11035,11 +10989,6 @@ def _neural_inference(ml, lane_name, est):
     if _lane_side() != "cpu":
         return est
     lane_name = _lowbit_base(lane_name)
-    if lane_name == "mlp":
-        with tempfile.TemporaryDirectory() as d:
-            path = os.path.join(d, "mlp.json")
-            est.save_checkpoint(path)
-            return ml.MLPInference.from_checkpoint(path)
     # lane/inference-neural-forward (2026-09-15): the Mamba blocks from their
     # named weights, the Samba stack from its saved checkpoint and the byte LM
     # from its exported checkpoint, each through its public inference class.
@@ -11067,7 +11016,7 @@ def _neural_inference(ml, lane_name, est):
 
 #: The lanes whose infer, reload and batch cells ask the public CPU inference
 #: class on a CPU column through `_public_est` (lane/inference-neural-forward).
-#: mlp, transformer and transformer-window wrap theirs in the lane bodies and
+#: transformer and transformer-window wrap theirs in the lane bodies and
 #: batch declarations above, so they are named only for the opt-in parts.
 NEURAL_PUBLIC_LANES = ("mamba1", "mamba2", "mamba3", "mamba2-dtlimit", "samba",
                        "samba-untied-dropout-accum", "byte-lm", "byte-lm-resident",
@@ -11898,7 +11847,7 @@ _batch_decl("n/a:whole-matrix-decomposition (a factorization reduces over every 
             "splitting the rows gives a different matrix, not a batch of the same call, "
             "and there is no per-row output)",
             "linalg-qr", "linalg-eigh", "linalg-svdvals")
-_batch_decl("n/a:weight-format lane; the batch part is measured on its base lane", "mlp-bf16w", "mlp-int8w", "samba-bf16w", "samba-int8w")
+_batch_decl("n/a:weight-format lane; the batch part is measured on its base lane", "samba-bf16w", "samba-int8w")
 _batch_decl(_batch_gemm_transposed, "gemm-transposed")
 # The function, tokenizer, optimizer and byte LM trainer lanes
 # (lane/cpu-training-batch-fill-func, 2026-09-15). Each lane was read against
@@ -12337,8 +12286,6 @@ _batch_decl(_batch_select_d, "select-d")
 _batch_decl(_batch_training_primitives, "training-primitives")
 _batch_decl("n/a:ordered-shard-reduction (the specified shard order defines the sum; no per-row prediction)",
             "ordered-gradient-sum")
-_batch_decl(lambda ml, e, Xh: _rows_calls("predict_logits", sl=(slice(0, 256), slice(0, 8)))(
-    ml, _neural_inference(ml, "mlp", e), Xh), "mlp")
 
 #: the sequence models' held-out batch: 8 sequences of 16, so eight rows alone
 SEQ_BATCH, SEQ_LEN = 8, 16
@@ -12729,9 +12676,6 @@ _batchgrad_decl(_batchgrad_embedding, "embedding", "embedding-sort")
 
 # The lanes that train and are NOT asked, each with the reason from its own
 # source. Every other lane has no gradient call on its public surface.
-_batchgrad_decl("n/a:mean-reduction (SmallMLPTrainer.loss_and_grads is mean cross-entropy over the call's own "
-                "rows, _mlp_impl.py::_gradient; a row alone or a piece carries a different divisor by definition)",
-                "mlp")
 _batchgrad_decl("n/a:mean-reduction-fixed-batch (the byte LM trainers step mean cross-entropy over ids of the "
                 "profile's fixed (batch, length + 1); ByteLanguageModelConfig.batch is part of the profile)",
                 "byte-lm", "byte-lm-resident", "byte-lm-host-train")

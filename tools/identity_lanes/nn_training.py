@@ -6,7 +6,7 @@
 # training endpoint with a numerical result that no lane called: the bare optimizers' state round
 # trips, zero_grad, step_accumulated and resident IO; the sequence optimizers' state round trips; the
 # learning-rate schedules' lr_at / bits_at / config / from_config; the seeded Generator's draws; the
-# SmallMLPTrainer's batched and split steps; the byte LM trainer's steps, evaluation, gradients and
+# byte LM trainer's steps, evaluation, gradients and
 # checkpoints. Every lane is device-agnostic (contract 1): it calls the public API with no `device=`
 # and the harness's view gives every constructor the side. A round trip is held byte for byte in the
 # lane (`_same_bytes`), so a broken load reads REFUSED naming the pair, never a quiet new hash.
@@ -217,51 +217,9 @@ def _(ml, X, yc, yr, Xh=None):
                      state=_nn_training_digest(saved)))
 
 
-# ---------------------------------------------------------------- SmallMLPTrainer
-
-def _nn_training_mlp_weights():
-    return [((np.arange(int(np.prod(s)), dtype=np.float32) % 7 - 3) / 32).reshape(s).astype(np.float32)
-            for s in ((16, 8), (16,), (3, 16), (3,))]
-
-
-@lane("nn-tr-small-mlp")
-def _(ml, X, yc, yr, Xh=None):
-    """SmallMLPTrainer (the fixed 8-16-3 network, the `mlp` lane's starting weights): `train_steps`
-    over two 64-row minibatches in one call; `loss_and_grads` then `apply_gradients` (the split
-    step); `predict_logits_sessions` over two batches; `state_dict`, a fresh trainer from other
-    weights `load_state_dict`s it and its logits and its next `train_step` must equal the first
-    trainer's. Parts: the batched losses and last gradients, the split loss and gradients, the
-    sessions' logits, the state's numbers, the resumed weights."""
-    w = _nn_training_mlp_weights()
-    m = ml.SmallMLPTrainer(*w, data_schedule={"dataset": "nn-tr-small-mlp", "order": "sequential"})
-    Xm = np.ascontiguousarray(X[:256, :8], dtype=np.float32)
-    t = _three_class(X[:256])
-    out = m.train_steps(Xm[:128], t[:128], 2)
-    # `gradients` is a dict keyed weight1, bias1, weight2, bias2 (bindings/small_mlp_native_door.mojo
-    # _gradients_dict): iterating it gave the NAMES, which _h refuses as text (the clean TypeError of
-    # sab2b-mul_add-training-cpu at d1641666a4). Hash the four arrays in the registry order.
-    grads_out = out["gradients"]
-    batched = [np.asarray(out["losses"], dtype=np.float32)] + [
-        np.asarray(grads_out[k]) for k in ("weight1", "bias1", "weight2", "bias2")]
-    loss, grads = m.loss_and_grads(Xm[128:192], t[128:192])
-    split_grads = [np.asarray(g) for g in grads]
-    step = m.apply_gradients(grads)
-    sessions = np.asarray(m.predict_logits_sessions([Xm[:32], Xm[32:96]]))
-    saved = m.state_dict()
-    other = [a + np.float32(0.125) for a in w]
-    fresh = ml.SmallMLPTrainer(*other, data_schedule={"dataset": "nn-tr-small-mlp", "order": "sequential"})
-    fresh.load_state_dict(saved)
-    _same_bytes("logits", np.asarray(m.predict_logits(Xm)), "logits after load_state_dict",
-                np.asarray(fresh.predict_logits(Xm)))
-    a = m.train_step(Xm[192:256], t[192:256])
-    b = fresh.train_step(Xm[192:256], t[192:256])
-    _same_bytes("next step loss", np.float32(a["loss"]), "next step loss after load_state_dict", np.float32(b["loss"]))
-    # step_ (lane arms-all-api-4, 2026-12-01): the step counter of both trainers after every step above (the public
-    # count of applied updates; before, only the generic attrs lane read it)
-    return _fit(dict(batched=_h(*batched), split=_h(np.float64(loss), np.int64(step), *split_grads),
-                     sessions=_h(sessions), state=_nn_training_digest(saved),
-                     resumed=_h(*[np.asarray(fresh.weights_[k]) for k in sorted(fresh.weights_)]),
-                     steps=_h(np.int64(m.step_), np.int64(fresh.step_))))
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (lane `nn-tr-small-mlp` and its weight builder `_nn_training_mlp_weights`.)
 
 
 # ---------------------------------------------------------------- the byte language-model trainer
@@ -326,4 +284,4 @@ def _(ml, X, yc, yr, Xh=None):
 _batch_decl("n/a:training-endpoints (optimizer, schedule, generator and trainer state round trips and steps; "
             "no prediction batch axis)",
             "nn-tr-optim-state", "nn-tr-optim-resident", "nn-tr-seqopt-state", "nn-tr-schedules",
-            "nn-tr-generator", "nn-tr-small-mlp", "nn-tr-byte-lm")
+            "nn-tr-generator", "nn-tr-byte-lm")

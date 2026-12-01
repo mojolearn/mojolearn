@@ -12,13 +12,13 @@ Each class documents the settings it supports, and refuses any other setting by 
 |---|---|
 | Decoder blocks | `TransformerBlock`, `Mamba1Block`, `Mamba2Block`, `Mamba3Block`, `MoEBlock` |
 | Stacks | `SambaConfig`, `SambaStack` (Mamba-3 and attention layers in any order) |
-| Forward-only (CPU) | `SambaInference`, `MLPInference` |
+| Forward-only (CPU) | `SambaInference` |
 | Decode state | `TransformerState`, `Mamba1State`, `Mamba2State`, `Mamba3State` |
 | Layers | `Embedding`, `LayerNorm` |
 | Convolution, pooling and graph layers | `Conv1d`, `Conv2d`, `Conv3d`, `ConvTranspose2d`, `ConvTranspose3d`, `Upsample`, `MaxPool1d`, `MaxPool2d`, `AvgPool1d`, `AvgPool2d`, `AdaptiveAvgPool2d`, `AdaptiveMaxPool2d`, `BatchNorm1d`, `BatchNorm2d`, `Dropout2d`, `BasicBlock`, `GCNConv`, `SAGEConv`, `AFNO2D` |
 | Models | `Sequential`, `UNet`, `CNNClassifier`, `SCVI` |
 | Estimators | `MLPClassifier`, `MLPRegressor`, `RNNClassifier`, `RNNRegressor`, `LSTMClassifier`, `LSTMRegressor`, `GRUClassifier`, `GRURegressor` |
-| Trainers | `SmallMLPTrainer`, `SambaStack.train_step` |
+| Trainers | `SambaStack.train_step` |
 | Optimizers | `SGD`, `Adam`, `AdamW`, `Adagrad`, `Adamax`, `NAdam`, `RMSprop`, `Lion`, `Adafactor`, `LAMB` |
 | Schedules | `StepLR`, `ExponentialLR`, `OneCycleLR` |
 | Functions | `cross_entropy`, `clip_grad_norm_`, `layer_norm_forward`, `layer_norm_backward` |
@@ -123,8 +123,7 @@ y_cpu = cpu_block.forward(x)
 ```
 
 `SambaInference.from_checkpoint(path)` loads a file
-written by `SambaStack.save_checkpoint`, and `MLPInference.from_checkpoint(path)` loads a
-`SmallMLPTrainer` checkpoint.
+written by `SambaStack.save_checkpoint`.
 
 ## Low-bit weight storage
 
@@ -185,10 +184,6 @@ opt.step([g_w1, g_b1])
 
 `clip_grad_norm_` returns the norm before clipping, as PyTorch does. `opt.step(grads, max_norm=...)` clips
 and updates in one call. `cross_entropy` takes `(N, V)` float32 logits and `(N,)` integer class indices.
-
-`SmallMLPTrainer` is a complete trainer for a fixed 8 -> 16 -> 3 ReLU network with mean cross-entropy
-and AdamW. It saves and restores its whole state, and `data_schedule` (a JSON object you write) is stored
-with the step counter so you can resume on the right batch.
 
 ## Volumes, upsampling and Fourier layers
 

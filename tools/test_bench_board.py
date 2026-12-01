@@ -799,7 +799,6 @@ NEURAL_IDS = [  # the planner's order (bench_board.plan_races, identical on appl
     "neural/mamba3-forward/gaussian/shape=full",
     "neural/samba-train-step/bytes/shape=full",
     "neural/samba-forward/bytes/shape=full",
-    "neural/mlp-train-step/gaussian/shape=full",
     # 2026-11-30 (lane one-call-rows-1): the five per-token *-decode lanes are deleted; the decode rows are one
     # decode(x) call for all L tokens (bench_board_neural.DECODE_LANES), ours alone
     "neural/transformer-decode-n/gaussian/shape=full",
@@ -807,7 +806,6 @@ NEURAL_IDS = [  # the planner's order (bench_board.plan_races, identical on appl
     "neural/mamba2-decode-n/gaussian/shape=full",
     "neural/mamba3-decode-n/gaussian/shape=full",
     "neural/samba-decode-n/bytes/shape=full",
-    "neural/mlp-predict/gaussian/shape=full",
     "neural/gemm-bf16/gaussian/shape=full",
     "neural/gemm-int8/gaussian/shape=full",
     "neural/mlp-fit/higgs/shape=full",
@@ -1162,7 +1160,7 @@ def test_neural_driver_tables_and_arm_refusals(tmp_path):
         bbn.arm_setting("ours")
     # a CPU arm on a GPU lane (and the reverse) is refused by name before torch loads
     np = pytest.importorskip("numpy")
-    for lane, arm in (("gemm", "torch-cpu-eager-fp32"), ("mlp-infer", "torch-eager-fp32")):
+    for lane, arm in (("gemm", "torch-cpu-eager-fp32"), ("transformer-infer", "torch-eager-fp32")):
         with pytest.raises(RuntimeError, match="REFUSED: arm %s" % arm):
             bbn.build_runner(lane, arm, "small", {})
     # an arm the driver does not know is refused by the race before any worker starts
@@ -1268,14 +1266,10 @@ def test_neural_driver_inputs_and_quality(tmp_path, monkeypatch):
     monkeypatch.setattr(bbn, "forward_host_quality", lambda *a: {"ours": {"host_reference_passed": True}})
     np = pytest.importorskip("numpy")
     path = str(tmp_path / "in.npz")
-    rec = bbn.make_inputs("mlp-train-step", "small", 3, path)
-    with np.load(path) as z:
-        assert z["X"].shape == (3, 32, 8) and z["y"].shape == (3, 32)
-        assert z["w:weight1"].shape == (16, 8) and z["X"].dtype == np.float32
-    assert rec["seed"] == 7 and rec["shape"]["label"] == "rows32 8-16-3"
-    rec2 = bbn.make_inputs("mlp-train-step", "small", 3, str(tmp_path / "again.npz"))
-    assert rec2["sha256"] == rec["sha256"]                 # same seed, same bytes
+    # (the mlp-train-step inputs left with that row, 2026-12-01; the same-seed rule is checked on transformer-infer)
     rec = bbn.make_inputs("transformer-infer", "small", 2, path)
+    rec2 = bbn.make_inputs("transformer-infer", "small", 2, str(tmp_path / "again.npz"))
+    assert rec["seed"] == 7 and rec2["sha256"] == rec["sha256"]                 # same seed, same bytes
     with np.load(path) as z:
         assert z["x"].shape == (2, 64, 64)
         assert set(k[2:] for k in z.files if k.startswith("w:")) == set(bbn.TRANSFORMER_NAMES)

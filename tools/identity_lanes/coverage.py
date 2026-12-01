@@ -1594,32 +1594,9 @@ def _(ml, X, yc, yr, Xh=None):
                      predict=d(np.asarray(m.predict(x), dtype=np.float32))))
 
 
-@lane("neural-trainer-unfused")
-def _(ml, X, yc, yr, Xh=None):
-    """ParallelNeuralTrainer over the mlp lane's trainer: the shard
-    gradients (bindings/parallel_mlp_native_door.mojo mlp_gradients_on: the
-    SmallMLPTrainer program's loss-and-gradients run,
-    autograd/small_mlp_program.mojo mode 1; lane m2-neural-leftovers,
-    2026-11-09) and the ordered update. Parts: the weights after three
-    steps and the logits."""
-    ParallelNeuralTrainer = ml.parallel_training.ParallelNeuralTrainer   # through the view
-    d = _coverage_digester(ml)
-    w = [((np.arange(int(np.prod(s)), dtype=np.float32) % 7 - 3) / 32).reshape(s).astype(np.float32)
-         for s in ((16, 8), (16,), (3, 16), (3,))]
-    Xm = np.ascontiguousarray(X[:576, :8])
-    t = _three_class(X[:576])
-    steps = [[(Xm[192 * s + 64 * k: 192 * s + 64 * (k + 1)], t[192 * s + 64 * k: 192 * s + 64 * (k + 1)])
-              for k in range(3)] for s in range(3)]
-    m = ml.SmallMLPTrainer(*w, data_schedule={"dataset": "identity_break", "order": "sequential"})
-    # one device: the claim is the per-layer route's arithmetic, not a
-    # multi-device driver's (that is par-mlp's), so the lane names device 0
-    # itself rather than the par-* lanes' _par_devices()
-    with ParallelNeuralTrainer(m, devices=(0,), logical_shards=3) as tr:
-        for shards in steps:  # glue: three driver steps
-            tr.train_step(shards)
-    return _fit(dict(weights=d(np.concatenate([np.asarray(m.weights_[k], dtype=np.float32).reshape(-1)
-                                               for k in sorted(m.weights_)])),
-                     logits=d(np.asarray(m.predict_logits(Xm[:256]), dtype=np.float32))))
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (lane `neural-trainer-unfused`: ParallelNeuralTrainer over a SmallMLPTrainer, one device, three logical shards.)
 
 
 @lane("svc-gamma-scale")
@@ -1641,7 +1618,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 _batch_decl("n/a:coverage-probe (the lane checks one public call path the release audit found no lane for; "
             "its outputs are train parts, digested whole)",
-            "scaler-fit-transform", "multioutput-ridge", "x-ridge-cv-kfold", "neural-trainer-unfused", "svc-gamma-scale")
+            "scaler-fit-transform", "multioutput-ridge", "x-ridge-cv-kfold", "svc-gamma-scale")
 
 
 # ---------------------------------------------------------------- the one-device shard drivers (lane verify-gaps, 2026-11-23)

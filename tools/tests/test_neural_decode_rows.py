@@ -16,7 +16,7 @@ spec = importlib.util.spec_from_file_location('bench_board_neural', TOOLS / 'ben
 n = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(n)
 
-GPU_INFER = n.DECODE_LANES + ('mlp-predict',)
+GPU_INFER = n.DECODE_LANES
 
 
 class Tables(unittest.TestCase):
@@ -41,8 +41,6 @@ class Tables(unittest.TestCase):
                 self.assertEqual(n.opponents(v, lane), ())
             td = n.opponents(v, 'transformer-decode')
             self.assertTrue(td and all('-compile-' not in a and '-cpu-' not in a for a in td))
-            self.assertTrue(n.opponents(v, 'mlp-predict'))
-            self.assertTrue(all('-cpu-' not in a for a in n.opponents(v, 'mlp-predict')))
 
     def test_decode_quality_has_host_reference_or_nll(self):
         for lane in ('transformer-decode', 'mamba1-decode', 'mamba2-decode', 'mamba3-decode'):

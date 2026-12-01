@@ -47,7 +47,6 @@
       "LinearSVC",
       "LinearSVR",
       "LogisticRegression",
-      "MLPInference",
       "Mamba1Block",
       "Mamba1State",
       "Mamba2Block",
@@ -76,7 +75,6 @@
       "SambaInference",
       "SambaStack",
       "SmallByteLanguageModelTrainer",
-      "SmallMLPTrainer",
       "SpectralClustering",
       "SpectralEmbedding",
       "StandardScaler",
@@ -577,7 +575,6 @@
       "cross_val_score"
     ],
     "python/mojolearn/neural_inference.py": [
-      "MLPInference",
       "SambaInference"
     ],
     "python/mojolearn/models/__init__.py": [
@@ -2974,15 +2971,6 @@
       "symbol_origin": "mojolearn._x_sequence_mlp.MLPClassifier"
     },
     {
-      "algorithm": "mojolearn.MLPInference",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "python/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.MLPInference",
-      "symbol_origin": "mojolearn.neural_inference.MLPInference"
-    },
-    {
       "algorithm": "mojolearn.MLPRegressor",
       "status": "missing",
       "cases": [],
@@ -3845,15 +3833,6 @@
       "canonical_algorithm": "mojolearn.LanguageModelTrainer",
       "symbol_origin": "mojolearn._byte_lm_impl.SmallByteLanguageModelTrainer",
       "alias_of": "mojolearn.LanguageModelTrainer"
-    },
-    {
-      "algorithm": "mojolearn.SmallMLPTrainer",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "python/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.SmallMLPTrainer",
-      "symbol_origin": "mojolearn._mlp_impl.SmallMLPTrainer"
     },
     {
       "algorithm": "mojolearn.SparseCoder",
@@ -6466,16 +6445,6 @@
       "canonical_algorithm": "mojolearn.NearestCentroid",
       "symbol_origin": "mojolearn._neighbors_nearest_centroid.NearestCentroid",
       "alias_of": "mojolearn.NearestCentroid"
-    },
-    {
-      "algorithm": "mojolearn.neural_inference.MLPInference",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "python/mojolearn/neural_inference.py",
-      "canonical_algorithm": "mojolearn.MLPInference",
-      "symbol_origin": "mojolearn.neural_inference.MLPInference",
-      "alias_of": "mojolearn.MLPInference"
     },
     {
       "algorithm": "mojolearn.neural_inference.SambaInference",

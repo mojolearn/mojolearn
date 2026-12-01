@@ -122,10 +122,9 @@ def test_registration_and_compile_invalidation():
             closure = graph.closure(members)
             if 'bindings/array_native_door.mojo' in closure['files']:
                 owners.add((mode, name))
-    # 2026-11-07 host split (docs/build/HOT_GROUPS.md section 6): the small
-    # MLP's item reader (bindings/small_mlp_items_door.mojo) imports it too, and the
-    # small MLP entry is now the multi-device host binding's.
-    assert owners == {('host', 'tokenizer'), ('host', 'runtime_parallel')}
+    # The multi-device host binding imported it through SmallMLPTrainer's item
+    # reader (bindings/small_mlp_items_door.mojo), removed 2026-12-01.
+    assert owners == {('host', 'tokenizer')}
 
 
 def test_native_owner_runs_no_package_python():

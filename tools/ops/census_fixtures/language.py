@@ -183,14 +183,7 @@ def samba_inference(ml, cx):
             pass
 
 
-# ---------------------------------------------------------------- inference blocks, MLP
-
-def mlp_inference(ml, cx):
-    """MLPInference(weight1, bias1, weight2, bias2): the 8 -> 16 -> 3 SmallMLPTrainer shapes."""
-    import numpy as np
-    w = [(np.arange(n, dtype=np.float32) % 7 - 3).reshape(shape) / 32
-         for n, shape in ((128, (16, 8)), (16, (16,)), (48, (3, 16)), (3, (3,)))]
-    ml.MLPInference(*w).predict_logits(np.arange(16, dtype=np.float32).reshape(2, 8) / 32)
+# (the MLPInference fixture left with MLPInference, 2026-12-01)
 
 
 # ---------------------------------------------------------------- decode sessions
@@ -234,7 +227,6 @@ FIXTURES = {
     "samba_inference": (samba_inference, [
         "mojolearn.SambaInference.allocate_state", "mojolearn.SambaInference.loss", "mojolearn.SambaInference.step",
         "mojolearn.SambaInference.train_step"]),
-    "mlp_inference": (mlp_inference, ["mojolearn.MLPInference.__init__"]),
     "transformer_decode_session": (transformer_decode_session,
                                    ["mojolearn.transformer.TransformerDecodeSession.__init__"]),
     "mamba1_decode_session": (_mamba_session(1, False), ["mojolearn.mamba.Mamba1DecodeSession.__init__"]),

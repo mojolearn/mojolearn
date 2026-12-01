@@ -497,25 +497,6 @@ def test_the_busy_cores_figure():
 
 
 # ------------------------------------------------------------------ the two scorer gaps, closed in the harness
-# macOS Accelerate's matmul raises spurious floating-point flags under NumPy 2.x (the values are exact; asserted below)
-@pytest.mark.filterwarnings("ignore:.*encountered in matmul:RuntimeWarning")
-def test_mlp_predict_scores_ours_alone_against_the_fp64_forward():
-    import numpy as np
-    import bench_board_neural as N
-    rng = np.random.default_rng(7)
-    data = {"w:" + n: rng.uniform(-0.3, 0.3, d).astype(np.float32) for n, d in zip(N.MLP_NAMES, N.MLP_DIMS)}
-    data["X"] = rng.standard_normal((2, 64, 8)).astype(np.float32)
-    w1, b1, w2, b2 = (data["w:" + n] for n in N.MLP_NAMES)
-    x = data["X"][0].astype(np.float64)
-    y = (np.maximum(x @ w1.T.astype(np.float64) + b1, 0) @ w2.T.astype(np.float64) + b2).astype(np.float32)  # ours
-    q = N.quality("mlp-predict", data, {"ours": {"y": y.astype(np.float32)}})
-    err = q["ours"]["max_rel_err_vs_fp64"]
-    assert isinstance(err, float) and 0 <= err < 1e-5
-    bad = N.quality("mlp-predict", data, {"ours": {"y": (y + 1).astype(np.float32)}})["ours"]["max_rel_err_vs_fp64"]
-    assert bad > 0.01                             # a wrong output is visible, not a constant
-    assert MS.own_cell_errors(dict(cell(), quality=q["ours"]), False) == []
-
-
 def test_outlier_lanes_get_their_untimed_sklearn_reference():
     import bench_board_algos as A
     # 2026-11-30 (lane one-call-rows-1): jl-min-dim (a scalar call per grid point) is no longer a lane

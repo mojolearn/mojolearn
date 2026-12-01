@@ -77,7 +77,7 @@ NON_COMPUTING = frozenset((
     # (w3-integrate-9: the self-test's endpoint part read NoDevice on them):
     # CPU-inference classes, settings readers and writers, result and program
     # containers, a closed-form scalar of two integers
-    "MLPInference", "SambaInference", "catboost_auto_learning_rate", "gpu_arch", "gpu_arch_how",
+    "SambaInference", "catboost_auto_learning_rate", "gpu_arch", "gpu_arch_how",
     "ImportedProgram", "profile", "require_identical", "Program", "BootstrapResult", "MonteCarloResult",
     "PermutationTestResult", "set_numeric_mode", "numeric_mode_used", "vendor_used",
     # a continuation container the model's own stream call builds (it runs on that

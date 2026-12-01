@@ -13,7 +13,7 @@ import copy
 import numpy as np
 import pytest
 
-from mojolearn import ParallelByteLanguageModelTrainer, ParallelNeuralTrainer, _backend
+from mojolearn import ParallelByteLanguageModelTrainer, _backend
 from mojolearn import cross_vendor as cv
 from mojolearn.parallel_training import ordered_sum_gradients
 from mojolearn._verify_native_runtime import audit_native_call
@@ -216,15 +216,5 @@ def test_coordinator_drain_events_is_empty_before_any_step():
             object.__new__(cls).drain_events()  # never constructed: no native event queue
 
 
-def test_parallel_neural_trainer_context_manager_closes():
-    if _backend.default_mode() != "identical":
-        pytest.skip("parallel neural training retains its identical-only contract")
-    from mojolearn.tests.test_parallel_mlp_native import model_fixture
-    x = np.zeros((3, 8), np.float32)
-    x[:, 0] = [1.0, -0.25, 0.5]
-    y = np.array([0, 1, 2], np.int64)
-    with ParallelNeuralTrainer(model_fixture(), devices=(0,), logical_shards=1) as owner:
-        assert type(owner) is ParallelNeuralTrainer
-        assert len(owner.train_step([(x, y)])["losses"]) == 1
-    with pytest.raises(Exception):
-        owner.train_step([(x, y)])
+# The ParallelNeuralTrainer context-manager test ran over a SmallMLPTrainer; it left with SmallMLPTrainer on
+# 2026-12-01 (docs/TOMBSTONES.md SMALL_MLP_TRAINER).

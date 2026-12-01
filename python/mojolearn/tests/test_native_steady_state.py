@@ -30,7 +30,6 @@ CALLS = 200
 # Measured on the M4 laptop: 26 and 42 bytes per call at (50, 100), against
 # 216 and 159 at (40, 40), where the warm-up had not settled.
 COUNTS = {
-    "SmallMLPTrainer.train_step": (50, 100),
     "SmallByteLanguageModelTrainer.train_step": (50, 100),
 }
 # Bytes per call that may remain in the quietest window. Allocator arenas and
@@ -68,16 +67,6 @@ def growth(operation, inputs=(), calls=CALLS, windows=WINDOWS, warm=WARM):
         tracemalloc.stop()
     changed = [a - b for a, b in zip(_counts(inputs), counts)]
     return min(kept), changed
-
-
-def small_mlp():
-    from mojolearn import SmallMLPTrainer
-    weights = [((np.arange(np.prod(shape), dtype=np.float32) % 7 - 3) / 32).reshape(shape)
-               for shape in ((16, 8), (16,), (3, 16), (3,))]
-    model = SmallMLPTrainer(*weights, data_schedule={'dataset': 'steady-state', 'order': 'sequential'})
-    x = ((np.arange(64 * 8, dtype=np.float32) % 13 - 6) / 64).reshape(64, 8)
-    y = np.arange(64, dtype=np.int32) % 3
-    return (lambda: model.train_step(x, y)), (x, y)
 
 
 def byte_lm():
@@ -119,7 +108,6 @@ def sha256_tokenizer():
 
 
 OPERATIONS = {
-    "SmallMLPTrainer.train_step": small_mlp,
     "SmallByteLanguageModelTrainer.train_step": byte_lm,
     "Sequential.fit": sequential,
     "CausalLM.generate": causal_lm,

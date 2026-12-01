@@ -107,36 +107,18 @@ def numeric_mode_used(ml, cx):
     ml.training.numeric_mode_used("identical")
 
 
-# ---------------------------------------------------------------- SmallMLPTrainer (verify's tiny_mlp)
-def _tiny_mlp(ml):
-    import numpy as np
-    weights = [(np.arange(n, dtype=np.float32) % 7 - 3).reshape(shape) / 32 for n, shape in
-               [(128, (16, 8)), (16, (16,)), (48, (3, 16)), (3, (3,))]]
-    m = ml.SmallMLPTrainer(*weights, data_schedule={"fixture": "public-api-v1"}, lr=.125)
-    x = np.arange(16, dtype=np.float32).reshape(2, 8) / 32
-    y = np.array([0, 2], np.int32)
-    return m, x, y
-
-
-def small_mlp_grads(ml, cx):
-    m, x, y = _tiny_mlp(ml)
-    _, grads = m.loss_and_grads(x, y)
-    m.apply_gradients(grads)
-
-
-def small_mlp_del(ml, cx):
-    m, x, y = _tiny_mlp(ml)
-    m.train_step(x, y)
-    box = {"m": m}
-    m = None
-    cx.delete(box, "m", "mojolearn.SmallMLPTrainer.__del__")
-
-
+# (the SmallMLPTrainer fixtures `small_mlp_grads` and `small_mlp_del` left with SmallMLPTrainer, 2026-12-01;
+# ParallelNeuralTrainer's fixture takes the smallest SambaStack, verify's `tiny_samba`.)
 def parallel_neural_export_gradients(ml, cx):
-    m, x, y = _tiny_mlp(ml)
-    p = ml.ParallelNeuralTrainer(m, devices=(0,), logical_shards=1)
+    import numpy as np
+    config = ml.SambaConfig(4, 32, ["attention"], n_heads=1, intermediate=32)
+    weights = {key: (np.ones(shape, np.float32) if "norm" in key else
+                     (np.arange(np.prod(shape), dtype=np.float32).reshape(shape) % 7 - 3) / 32)
+               for key, shape in config.registry()}
+    ids = np.array([[0, 1, 2]], np.int32)
+    p = ml.ParallelNeuralTrainer(ml.SambaStack(config, weights), devices=(0,), logical_shards=1)
     try:
-        p.train_step([(x, y)])
+        p.train_step([(np.ascontiguousarray(ids[:, :-1]), np.ascontiguousarray(ids[:, 1:]))])
         p.export_gradients()
     finally:
         p.close()
@@ -276,9 +258,6 @@ def lowbit_weights(ml, cx):
 FIXTURES = {
     "generator_load_state_dict": (generator_load_state_dict, ["mojolearn.training.Generator.load_state_dict"]),
     "numeric_mode_used": (numeric_mode_used, ["mojolearn.training.numeric_mode_used"]),
-    "small_mlp_grads": (small_mlp_grads, ["mojolearn.SmallMLPTrainer.loss_and_grads",
-                                          "mojolearn.SmallMLPTrainer.apply_gradients"]),
-    "small_mlp_del": (small_mlp_del, ["mojolearn.SmallMLPTrainer.__del__"]),
     "parallel_neural_export_gradients": (parallel_neural_export_gradients,
                                          ["mojolearn.ParallelNeuralTrainer.export_gradients"]),
     "session_tensors": (session_tensors, ["mojolearn.ops.Session.shape", "mojolearn.ops.Session.state",

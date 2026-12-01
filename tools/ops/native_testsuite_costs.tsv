@@ -275,7 +275,6 @@ sequence_garch	cpu	73.2	1395
 sequence_input_plan_check	cpu	13.3	520
 sequence_optimizer	cpu	66.2	1421
 sequence_theta_variants	cpu	68.7	1376
-small_mlp_run	cpu	249.5	2382
 solver_estimators_ops	cpu	53.2	1206
 solver_qn_objectives	cpu	47.4	1144
 spectral_assignment	cpu	114.3	1583

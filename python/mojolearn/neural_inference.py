@@ -3,13 +3,10 @@
 """Public neural INFERENCE on the CPU from weights trained on a GPU
 (lane/inference-tokenizer-neural, 2026-09-15).
 
-Two forward-only classes over the shipped host binding
+A forward-only class over the shipped host binding
 `mojolearn/host/_mojolearn_neural_host.so` (`bindings/build_neural_host.sh`),
 loaded by path like the byte LM's, the forest's and the tokenizer's:
 
-  `MLPInference`                the small 8-16-3 MLP's logits, from a
-                                `SmallMLPTrainer` checkpoint or its four
-                                weights
   `SambaInference`              `SambaStack.forward`'s logits, plus
                                 `allocate_state` and `step`, from a
                                 `SambaStack.save_checkpoint` file or a
@@ -29,114 +26,19 @@ imports and raises BY NAME when touched.
 """
 from . import _backend
 from . import _native_samba_bridge
-from . import lowbit as _lowbit
-from ._mlp_impl import _NATIVE as _MLP_NATIVE
 
 _EXTENSION = "_mojolearn_neural_host"
 
-__all__ = ["MLPInference", "SambaInference"]
+__all__ = ["SambaInference"]
 
 
 def _binding():
     return _backend.load_host_module(_EXTENSION)
 
 
-class MLPInference:
-    """Forward-only `SmallMLPTrainer` network (8 -> 16 ReLU -> 3, float32) on the CPU.
-
-    Computes the same logits as `SmallMLPTrainer.predict_logits` from the same weights.
-    The weights are copied at construction and never change; the weight matrices may
-    also be given packed by `mojolearn.lowbit`, in which case they are unpacked
-    exactly to float32. Each row's logits depend on that row alone.
-
-    Parameters
-    ----------
-    weight1 : array of float32
-        First-layer weights.
-    bias1 : array of float32
-        First-layer bias.
-    weight2 : array of float32
-        Second-layer weights.
-    bias2 : array of float32
-        Second-layer bias.
-
-    Attributes
-    ----------
-    weight_format : str
-        Format the weight matrices were given in: "float32", or the packed `mojolearn.lowbit` format.
-
-    Examples
-    --------
-    >>> import mojolearn
-    >>> model = mojolearn.MLPInference.from_checkpoint("mlp.ckpt")
-    >>> logits = model.predict_logits(X)    # X: (rows, 8) float32, 1..256 rows
-    """
-
-    def __init__(self, weight1, bias1, weight2, bias2):
-        # lane/identical-lowbit-inference (2026-09-17): the two matrices may
-        # arrive packed (mojolearn.lowbit); materialized exactly, fp32 after.
-        return _MLP_NATIVE("inference_initialize", (self, weight1, bias1, weight2, bias2))
-
-    @classmethod
-    def from_checkpoint(cls, path):
-        """Build from a `SmallMLPTrainer.save_checkpoint` file.
-
-        The file's size, schema, SHA-256 and arithmetic profile are checked (any mismatch
-        raises `ValueError`); the optimizer state is validated and dropped.
-
-        Parameters
-        ----------
-        path : str or path-like
-            Checkpoint file.
-
-        Returns
-        -------
-        MLPInference
-        """
-        return _MLP_NATIVE("inference_checkpoint", (cls, path))
-
-    @property
-    def weights_(self):
-        """An independent copy of the four weights, keyed by name."""
-        return _MLP_NATIVE("inference_weights", (self,))
-
-    def predict_logits(self, X):
-        """Logits for `X`.
-
-        Parameters
-        ----------
-        X : array of float32, shape (rows, 8)
-            Input rows, 1 to 256 of them.
-
-        Returns
-        -------
-        mojolearn.Array of float32, shape (rows, 3)
-        """
-        return _MLP_NATIVE("inference_predict", (self, X))
-
-    def __repr__(self):
-        return _MLP_NATIVE("inference_repr", (self,))
-
-
-# glue: connect only MLPInference's native host entries and packed-weight types.
-# No inference operation invokes a Python loader or constructor callback.
-def _connect_mlp_inference():
-    from types import BuiltinFunctionType
-    entries = {}
-    try:
-        module = _binding()
-        entries["module"] = module
-        for name in ("mlp_forward_logits", "sha256_hex", "neural_arithmetic_profile"):  # glue: fixed host ABI symbols
-            entry = getattr(module, name)
-            if not isinstance(entry, BuiltinFunctionType):
-                raise TypeError("MLPInference requires compiled " + name)
-            entries[name] = entry
-    except (ImportError, RuntimeError, ValueError, OSError, AttributeError, TypeError) as error:
-        entries = type(error).__name__ + ": " + str(error)
-    return {"class": MLPInference, "entries": entries, "lowbit": _lowbit._NATIVE_CONTEXT}
-
-
-_MLP_NATIVE("inference_connect", (_connect_mlp_inference(),))
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (`MLPInference`, the forward-only 8-16-3 MLP on the CPU, and its connection `_connect_mlp_inference`.)
 
 
 # TOMBSTONE: TransformerBlockInference, Mamba1BlockInference, Mamba2BlockInference,
@@ -149,7 +51,7 @@ _MLP_NATIVE("inference_connect", (_connect_mlp_inference(),))
 # ---------------------------------------------------------------- Samba
 
 # Arithmetic is the same host functions the reference bindings call; tools/identity_break.py's
-# mlp / transformer / transformer-window / *-decode lanes measure it on a CPU column.
+# transformer / transformer-window / *-decode lanes measure it on a CPU column.
 class SambaInference:
     """Forward-only `SambaStack` language model on the CPU.
 

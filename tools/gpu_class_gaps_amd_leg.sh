@@ -102,7 +102,7 @@ export PATH
 LANES_A=gbdt-categorical-ctr-tables,gbdt-pair-logit,gbdt-tensor-ctr-tables,gbdt-yeti-rank,gbdt-adapter-score-weighted
 # PHASE B: the fourteen apple-only gemm and weight-format lanes, plus the one
 # lane from the no-GPU-column list that shares _mojolearn_training with them.
-LANES_B=gemm-bf16,gemm-int8,mamba1-bf16w,mamba1-int8w,mamba2-bf16w,mamba2-int8w,mamba3-bf16w,mamba3-int8w,mlp-bf16w,mlp-int8w,samba-bf16w,samba-int8w,transformer-bf16w,transformer-int8w,ordered-gradient-sum
+LANES_B=gemm-bf16,gemm-int8,mamba1-bf16w,mamba1-int8w,mamba2-bf16w,mamba2-int8w,mamba3-bf16w,mamba3-int8w,samba-bf16w,samba-int8w,transformer-bf16w,transformer-int8w,ordered-gradient-sum
 
 T0=$(date +%s)
 BUDGET="${MOJOLEARN_AMD_LEG_BUDGET:-2700}"

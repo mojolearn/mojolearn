@@ -130,10 +130,9 @@ def binding_builds(bindings):
 
 # Bindings a bench_board neural lane's public class loads beyond the ones its plan entry names (the plan's
 # workload_bindings list the bindings the CONTROLS reach). A worktree on the box holds only the BUILDS= bindings (or
-# the prebuilt ones), so a missing one refuses the race: SmallMLPTrainer._binding() calls
-# _linalg_impl.require_identical() in IDENTICAL (python/mojolearn/_mlp_impl.py), and grid ge123e6f9 refused every
-# mlp-train-step race with "numeric_mode='identical' needs .../_mojolearn_linalg.so, which is not built".
-NEURAL_RUNTIME_BINDINGS = {'mlp-train-step': ('_mojolearn_training', '_mojolearn_linalg')}
+# the prebuilt ones), so a missing one refuses the race. Its one entry, mlp-train-step's linalg binding
+# (SmallMLPTrainer), left with that row on 2026-12-01 (docs/TOMBSTONES.md SMALL_MLP_TRAINER).
+NEURAL_RUNTIME_BINDINGS = {}
 
 # (DEFINE_ENVS / define_envs, the runtime profile the all256 GEMM leaf binary needed, are gone: its define
 # MOJOLEARN_IDN_GEMM_LEAF was deleted 2026-11-15, docs/TOMBSTONES.md.)

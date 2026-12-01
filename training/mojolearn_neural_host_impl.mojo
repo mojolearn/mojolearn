@@ -23,7 +23,6 @@ from mamba.checks.mamba3_fixture import (
     Mamba3Weights,
 )
 from mamba.checks.mamba3_oracle import Mamba3State, mamba3_block_oracle
-from training.host.mlp_oracle import host_mlp_bias_activation
 from training.host.samba_ops_oracle import (
     host_samba_embedding_forward,
     host_samba_linear_forward,

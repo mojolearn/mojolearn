@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Import-time canonical module and native-export connections."""
 import array
-import _struct
 import _thread
 import builtins
 import itertools
@@ -85,9 +84,9 @@ connect_module('mmap', mmap, ('mmap',))
 # reading its dictionary. This standard-library owner is needed even when
 # NumPy is absent; connect the consumed type once rather than importing at use.
 connect_module('_thread', _thread, ('_local', 'LockType', 'RLock'))  # LockType, RLock: PCS RNG lock admission (providers/python/pcs_rng_pyapi_pack.mojo; NumPy 2.5 holds an RLock)
-# SmallMLP item iteration over a 1-D float16 Array reads _struct.unpack
-# (bindings/small_mlp_items_door.mojo); without this connection it always refused.
-connect_module('_struct', _struct, ('unpack',))
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (the `_struct` connection: only SmallMLPTrainer's item reader, bindings/small_mlp_items_door.mojo, read it.)
 connect_module('operator', operator, tuple(name for name in vars(operator)  # glue: fixed scalar/index operator exports
                                           if not name.startswith('_')))
 # glue: only the exact integer-valued math exports the model-selection

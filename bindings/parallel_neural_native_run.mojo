@@ -9,7 +9,7 @@ no Python object reaches this file. A few words per training step: nothing
 to split across cores."""
 from core.mode_answer import MODE_FAMILY_NEURAL, word_runs_identical
 from core.parallel_worker_request import (
-    WorkerRequest, PN_MLP_GRADIENT_CACHED, PN_SAMBA_GRADIENT_CACHED, PN_MLP_UPDATE, PN_SAMBA_UPDATE, PN_GRADIENT_WORDS,
+    WorkerRequest, PN_SAMBA_GRADIENT_CACHED, PN_SAMBA_UPDATE, PN_GRADIENT_WORDS,
 )
 
 comptime NEURAL_SCHEMA = "mojolearn.parallel-neural.v1"
@@ -24,7 +24,9 @@ comptime NEURAL_STREAM_LIMIT = 0xFFFFFFFF
 
 # The owner's gradient operation.
 comptime NEURAL_OPERATION_OTHER = 0
-comptime NEURAL_OPERATION_MLP = 1
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (the `mlp_gradient` operation, code 1, of SmallMLPTrainer owners).
 comptime NEURAL_OPERATION_SAMBA = 2
 
 # What a worker does with one committed step delta (`neural_delta_action`).
@@ -33,15 +35,14 @@ comptime NEURAL_DELTA_APPLY = 1   # the next step
 
 
 def neural_operation_code(operation: String) -> Int:
-    if operation == "mlp_gradient":
-        return NEURAL_OPERATION_MLP
     if operation == "samba_gradient":
         return NEURAL_OPERATION_SAMBA
     return NEURAL_OPERATION_OTHER
 
 
 def neural_operation_name(code: Int) -> String:
-    return String("mlp_gradient") if code == NEURAL_OPERATION_MLP else String("samba_gradient")
+    # One operation remains (SmallMLPTrainer's `mlp_gradient` was removed 2026-12-01)
+    return String("samba_gradient")
 
 
 def neural_accumulation_admit(steps: Int) raises:
@@ -215,10 +216,10 @@ def neural_envelope_admit(fields: Int) raises:
         raise Error("parallel neural: invalid worker request envelope")
 
 
-def neural_gradient_words(samba: Bool, state: NeuralTrainerState, count: Int) -> List[List[Int64]]:
+def neural_gradient_words(state: NeuralTrainerState, count: Int) -> List[List[Int64]]:
     """The typed requests of one gradient wave: the same operation and cache
     words (epoch, version) for each of the `count` logical shards."""
-    var request = WorkerRequest(PN_SAMBA_GRADIENT_CACHED if samba else PN_MLP_GRADIENT_CACHED)
+    var request = WorkerRequest(PN_SAMBA_GRADIENT_CACHED)
     request.words.append(state.cache_epoch)
     request.words.append(state.cache_version)
     var wire = request.encode()
@@ -228,9 +229,9 @@ def neural_gradient_words(samba: Bool, state: NeuralTrainerState, count: Int) ->
     return words^
 
 
-def neural_update_words(samba: Bool) -> List[List[Int64]]:
+def neural_update_words() -> List[List[Int64]]:
     """The typed request of the one cooperative update."""
-    var request = WorkerRequest(PN_SAMBA_UPDATE if samba else PN_MLP_UPDATE)
+    var request = WorkerRequest(PN_SAMBA_UPDATE)
     var words = List[List[Int64]]()
     words.append(request.encode())
     return words^

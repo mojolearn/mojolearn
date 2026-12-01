@@ -556,7 +556,7 @@ def harness_references(harness):
     real verification:
 
       the CPU inference routing. `_public_est` swaps the fitted estimator for
-      `SambaInference`, `MLPInference` and the blocks with device="cpu" on a
+      `SambaInference` and the blocks with device="cpu" on a
       CPU column, so those answer the infer, reload and batch cells of the
       lanes in `NEURAL_PUBLIC_PART_LANES`.
 
