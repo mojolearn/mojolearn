@@ -399,6 +399,11 @@ def agn_finite_key(value: Float32) -> UInt32:
     return ~bits if (bits & UInt32(0x80000000)) != 0 else bits ^ UInt32(0x80000000)
 
 
+#: The forest predict's grove count (ensemble/forest_inference.mojo, ensemble/forest_host_groves.mojo
+#: GROVE_LANES): `agn_model_unit` folds the trees as predict does. The pairwise carry there is written for 32.
+comptime AGN_GROVES = 32
+
+
 @always_inline
 def agn_forest_add(a: Float32, b: Float32) -> Float32:
     """core/forest_inference.mojo `forest_add`."""
@@ -435,30 +440,71 @@ def agn_model_unit[RF_INPUT: Bool, PERM: Bool](q: Int, nb: Int, d: Int, mc: Int,
     var xb = row * d
     var bb = r * d
     var yb = q * k
+    # THE FOREST'S OWN FOLD (lane diverge-state-1, 2026-12-01). The forest's predict on every column
+    # (ensemble/forest_inference.mojo on the devices, ensemble/forest_host_groves.mojo `_predict_row` on the
+    # host) sums its trees in AGN_GROVES groves: grove g adds trees g, g + 32, ... from +0.0, then the 32 grove
+    # sums halve 16/8/4/2/1 (grove l + grove l + step). This unit added the trees left to right, so the device
+    # explainer's synthetic rows were another sum than the model's predict (and than its own `fx`, which the
+    # member predicts): 3 trees gave (t0 + t1) + t2 here and (t0 + t2) + t1 in predict, and KernelExplainer /
+    # PermutationExplainer over a forest differed between the GPU columns and the CPU column. The halving is
+    # evaluated as a pairwise sum over the groves in bit-reversed order (leaf j is grove bitrev5(j)), which is
+    # the same tree of adds with five pending partials, so no per-thread array. One output at a time: a
+    # k-output forest walks its trees k times here (k is the class count; regressors k = 1).
     for c in range(k):
-        y[yb + c] = Float32(0)
-    for tree in range(trees):
-        var base = Int(off[tree])
-        var node = base
-        var child = Int(left[node])
-        while child != -1:
-            var f = Int(col[node])
-            var on = False
-            comptime if PERM:
-                var pos = Int(sel[selbase + f])
-                on = pos < o if o <= d else pos >= o - d
-            else:
-                on = sel[selbase + f] != 0
-            var value = x[xb + f]
-            if not on:
-                value = bg[bb + f]
-            comptime if RF_INPUT:
-                value = ftz(value)
-            var go_left = agn_finite_key(value) <= agn_finite_key(thr[node])
-            node = base + child + (0 if go_left else 1)
-            child = Int(left[node])
-        for c in range(k):
-            y[yb + c] = agn_forest_add(y[yb + c], leaf[node * k + c])
+        var p0 = Float32(0)
+        var p1 = Float32(0)
+        var p2 = Float32(0)
+        var p3 = Float32(0)
+        var p4 = Float32(0)
+        var total = Float32(0)
+        for j in range(AGN_GROVES):  # the 32 groves in bit-reversed order
+            var grove = ((j & 1) << 4) | ((j & 2) << 2) | (j & 4) | ((j & 8) >> 2) | ((j & 16) >> 4)
+            var v = Float32(0)
+            var tree = grove
+            while tree < trees:
+                var base = Int(off[tree])
+                var node = base
+                var child = Int(left[node])
+                while child != -1:
+                    var f = Int(col[node])
+                    var on = False
+                    comptime if PERM:
+                        var pos = Int(sel[selbase + f])
+                        on = pos < o if o <= d else pos >= o - d
+                    else:
+                        on = sel[selbase + f] != 0
+                    var value = x[xb + f]
+                    if not on:
+                        value = bg[bb + f]
+                    comptime if RF_INPUT:
+                        value = ftz(value)
+                    var go_left = agn_finite_key(value) <= agn_finite_key(thr[node])
+                    node = base + child + (0 if go_left else 1)
+                    child = Int(left[node])
+                v = agn_forest_add(v, leaf[node * k + c])
+                tree += AGN_GROVES
+            # the pairwise carry: the left operand is always the earlier (lower) grove block
+            if (j & 1) == 0:
+                p0 = v
+                continue
+            v = agn_forest_add(p0, v)
+            if (j & 2) == 0:
+                p1 = v
+                continue
+            v = agn_forest_add(p1, v)
+            if (j & 4) == 0:
+                p2 = v
+                continue
+            v = agn_forest_add(p2, v)
+            if (j & 8) == 0:
+                p3 = v
+                continue
+            v = agn_forest_add(p3, v)
+            if (j & 16) == 0:
+                p4 = v
+                continue
+            total = agn_forest_add(p4, v)
+        y[yb + c] = total
     var ft = Float32(trees)
     for c in range(k):
         y[yb + c] = ftz(identical_div(ftz(y[yb + c]), ft))

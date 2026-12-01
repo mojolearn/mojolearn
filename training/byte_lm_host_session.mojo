@@ -246,8 +246,15 @@ struct ByteHostSession(Movable, Writable):
         var m = List[Float32](length=n, fill=0)
         var v = List[Float32](length=n, fill=0)
         var grad = List[Float32](length=n, fill=0)
-        # AdamW writes every tensor's moments: every momentum flag is set
-        var flags = List[Int32](length=len(self.flags), fill=Int32(1))
+        # The momentum flags are SGD's per-tensor "buffer initialized" words;
+        # Adam and AdamW (the only optimizers the byte LM admits) leave them
+        # as they were, as the device step (`identical_optimizer_step`, phase
+        # 4 is SGD-only), the stateless host step (`host_trainer_run` copies
+        # its input flags) and the oracle do. lane diverge-state-1
+        # (2026-12-01): this session set every flag to 1, so a CPU trainer's
+        # exported state (state_dict, every checkpoint) differed from the
+        # GPU's at equal parameters, m and v. Bits change on the CPU column.
+        var flags = self.flags.copy()
         try:
             var n_ids = cfg.batch * (cfg.length + 1)
             var loss_out = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=losses)

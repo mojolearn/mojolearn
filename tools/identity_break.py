@@ -1749,13 +1749,16 @@ LANE_REVISIONS = {
     # release/0.8.7 already requires all four record columns to be retaken, and
     # deferring it would cost a whole re-record later. The reason each number is
     # where it is now lives on the lane, in @floor(...), not in a document.
-    "byte-lm": "steps-2-1",
+    # lane diverge-state-1 (2026-12-01): byte LM exported state, scVI library statistics (NON_SIZE_REVISIONS)
+    "byte-lm":"diverge-state-20261201-1",
+    "nn-tr-byte-lm": "diverge-state-20261201-1",
+    "neural-scvi": "diverge-state-20261201-1",
     # ARITHMETIC, not input (2026-09-27, lane/bytelm-div). 06073dba5 (0.8.14)
     # moved LanguageModelHostTrainer's default weight_decay 0.0 -> 0.01 to
     # match the GPU trainer; this lane runs the default, so every cell
     # recorded before it hashes a step the library no longer takes by default.
     "byte-lm-host-train": "weight-decay-default-0.01-1",
-    "byte-lm-resident": "verify-light-20261128-2",
+    "byte-lm-resident": "diverge-state-20261201-1",  # lane diverge-state-1 (NON_SIZE_REVISIONS)
     "samba": "steps-1-verify-light-20261128-2",
     "samba-untied-dropout-accum": "steps-3-verify-light-20261128-2",
     # sequence length: the (2, 16, 32) slab -> (2, 8, 32)
@@ -1842,9 +1845,9 @@ LANE_REVISIONS = {
     # bound an int max_iter / n_iter above 8 to 8 and an int n_init above 2 to 2 (generic.py `_generic_BOUNDS`,
     # checks_generic.py `_checks_generic_BOUNDS`)
     "generic-attrs-trees": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
-    "generic-pickle-trees": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
+    "generic-pickle-trees": "diverge-20261201-2",  # lanes diverge-recipes-1, diverge-state-1 (NON_SIZE_REVISIONS)
     "generic-digest-trees": "class-recipes-20261130-1",
-    "check-generic-trees": "smoke4-recipes-20261201-1",  # lane smoke4-recipes-1 (NON_SIZE_REVISIONS)
+    "check-generic-trees": "diverge-state-20261201-1",  # lanes smoke4-recipes-1, diverge-state-1 (NON_SIZE_REVISIONS)
     "generic-attrs-linear": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
     "generic-pickle-linear": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
     "generic-digest-linear": "verify-light-20261128-2",
@@ -2046,7 +2049,17 @@ NON_SIZE_REVISIONS = {
     "x-neighbors-spatial-autocorr": "2026-12-01 (lane diverge-survival-1): every published NaN (the constant feature's "
                                     "0 / 0 statistic, variances and mean) is the one word 0x7FC00000 (x86-64 and "
                                     "NVIDIA wrote their own); fixture sizes unchanged",
-    "nlme":"2026-12-01 (lane laplace-scratch-2): method='laplace' computes its objective and gradient by directional "
+    "byte-lm": "2026-12-01 (lane diverge-state-1): a CPU trainer's step leaves the momentum flags as they were "
+               "(Adam/AdamW, training/byte_lm_host_session.mojo), as every GPU step does, so the saved checkpoint "
+               "(the model part) changes on the CPU column; the two AdamW steps of the earlier steps-2-1 floor and "
+               "every fixture size unchanged",
+    "nn-tr-byte-lm": "2026-12-01 (lane diverge-state-1): a CPU trainer's step leaves the momentum flags as they were "
+                     "(training/byte_lm_host_session.mojo), so the state part changes on the CPU column; fixture "
+                     "sizes unchanged",
+    "neural-scvi": "2026-12-01 (lane diverge-state-1): the library statistics of a latent-library fit take scvi-tools' "
+                   "masked log (an all-zero cell's log count is 0, autograd/scvi_model.mojo _masked_log), so fit2, "
+                   "fit3_csr, ln_mean, dist and subset change on every column; fixture sizes unchanged",
+    "nlme": "2026-12-01 (lane laplace-scratch-2): method='laplace' computes its objective and gradient by directional "
             "passes of eight-word numbers in place of the third-order jets; the fits nlme_laplace_, nlme_three_oral_ "
             "and nlme_combined1_ are Laplace fits (as before 2026-11-30) and their hashed parts change on every "
             "column together; the part nlme_laplace_refused is gone; fixture sizes unchanged",
@@ -2058,9 +2071,6 @@ NON_SIZE_REVISIONS = {
                                "(h_last_, k_last_, v_last_, theta_last_) and ProphetForecaster's trend_ of its last "
                                "predict, so Mamba2Block, Mamba3Block and ProphetForecaster digests change and hold "
                                "across a call; fixture sizes unchanged",
-    "check-generic-trees": "2026-12-01 (lane smoke4-recipes-1): the three explainers cross by their device twin and are "
-                           "checked (were NOT RUN, no save); PermutationExplainer explains the small forest, not Ridge; "
-                           "fixture sizes unchanged",
     "check-generic-neighbors": "2026-12-01 (lane smoke4-recipes-1): check hashes a ragged answer as row lengths then values, "
                                "so RadiusNeighbors.radius_neighbors is checked (raised before); fixture sizes unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged",
     "check-generic-sequence": "2026-12-01 (lane smoke4-recipes-1): Mamba3Block.vendor_used answers from its route's image, "
@@ -2107,6 +2117,9 @@ NON_SIZE_REVISIONS = {
         "4088 single-byte tokens and 4 two-byte tokens over the 4096 fixture bytes, so the BPE merge "
         "loop runs four times and the endoftext branch never matches"),
     "byte-lm-resident": (
+        "2026-12-01, lane diverge-state-1: a CPU trainer's step leaves the momentum flags as they were "
+        "(training/byte_lm_host_session.mojo), so the saved checkpoint (the model part) changes on the CPU column; "
+        "fixture sizes unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the serving parts batchgrad, batchscale, ragged, stepfull and rlpair run on `base` and on one other fixture each (`_DEALT_PARTS`, FIXTURES[1..5]; lane verify-strength-1 added `base`) and read n/a:dealt on the other seven; the train input and the batch part unchanged; before that: "
         "what changed is the model SHAPE, one block at d_model 16 instead of two at 32 (2026-09-16, "
         "lane/neural-shape-shrink), which is a property of the trainer rather than a count in the "
@@ -2264,6 +2277,9 @@ NON_SIZE_REVISIONS = {
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): attributes that name the side (device, resident) and the NOT_STATE records (n_boruvka_rounds_) are not digested; IVFIndex list_data_ and IVFPQIndex codes_ are read by name on every side; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations; fixture sizes unchanged"),
     "generic-pickle-trees": (
+        "2026-12-01, lane diverge-state-1: the device explainer's forest folds its trees as the forest's predict "
+        "does (xtrees/agnostic.mojo agn_model_unit), so KernelExplainer over the small forest changes on the GPU "
+        "columns; fixture sizes unchanged. Before that: "
         "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
         "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
         "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
@@ -2280,6 +2296,14 @@ NON_SIZE_REVISIONS = {
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "check-generic-trees": (
+        # lane diverge-state-1 merged smoke4-recipes-1's note here: the dict carried this key twice, and the
+        # later entry (this one) hid the earlier
+        "2026-12-01, lane diverge-state-1: the device explainer's forest folds its trees as the forest's predict "
+        "does (xtrees/agnostic.mojo agn_model_unit), so KernelExplainer and PermutationExplainer over the small "
+        "forest change on the GPU columns; fixture sizes unchanged. Before that: "
+        "2026-12-01 (lane smoke4-recipes-1): the three explainers cross by their device twin and are "
+        "checked (were NOT RUN, no save); PermutationExplainer explains the small forest, not Ridge; "
+        "fixture sizes unchanged. Before that: "
         "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
         "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
         "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
