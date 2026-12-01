@@ -163,6 +163,11 @@ from autograd.nn_block_kinds import (
     nbk_tied_weight,
 )
 from autograd.block_step_ops import step_tag_code
+# p090n-kinds2 (2026-12-01): code 99, MoEBlock's block as a layer, its VJPs route_ops' MoeRules (autograd/nn_moe.mojo)
+from autograd.nn_moe import (
+    is_nn_moe, nn_moe_shape, nn_moe_sizes, nn_moe_names, nn_moe_bounds, nn_moe_dims, nn_moe_forward, moe_owns,
+)
+from autograd.route_ops import MoeRules
 # nn-conv3d end
 
 comptime LAYER_SILU = 32
@@ -208,6 +213,7 @@ comptime LAYER_LOG_SOFTMAX = 77
 #:          block_forward call it
 #:   95..98 autograd/nn_block_kinds.mojo (mamba1_block, mamba2_block, mamba3_block, transformer_block; lane
 #:          p090n-blocks): the blocks' fused kernels through their recorded step-op runs
+#:   99 autograd/nn_moe.mojo (moe; lane p090n-kinds2): MoEBlock's kernels and route_ops' MoE VJPs
 #: BLOCK_UNUSED_FIRST..BLOCK_UNUSED_LAST were never assigned and are not layers.
 comptime BLOCK_FIRST = 32
 comptime LAYER_PROJECTED_LSTM = 78
@@ -218,7 +224,8 @@ comptime LAYER_FLIP = 81
 # lane fft-3 (2026-11-29): 82 afno2d (autograd/nn_afno.mojo LAYER_AFNO2D)
 # lane post090-neural-1 (2026-12-01): 83..94 (autograd/nn_extra.mojo LAYER_RELU6 .. LAYER_GLU)
 # lane p090n-blocks (2026-12-01): 95..98 (autograd/nn_block_kinds.mojo LAYER_MAMBA1_BLOCK .. LAYER_TRANSFORMER_BLOCK)
-comptime BLOCK_LAST = 98
+# lane p090n-kinds2 (2026-12-01): 99 moe (autograd/nn_moe.mojo LAYER_MOE)
+comptime BLOCK_LAST = 99
 comptime BLOCK_UNUSED_FIRST = 68
 comptime BLOCK_UNUSED_LAST = 71
 
@@ -562,6 +569,9 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
     # p090n-blocks: after every code of before (nn-extra's included)
     if is_nn_block_kind(code):
         return nbk_shape(code, xargs, i, f, cur, name)
+    # p090n-kinds2: after every code of before (the block kinds' included)
+    if is_nn_moe(code):
+        return nn_moe_shape(code, xargs, i, f, cur, name)
     raise Error(name + ": unknown layer code " + String(code))
 
 
@@ -661,6 +671,9 @@ def block_param_sizes(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
         # p090n-blocks: after afno2d
         if is_nn_block_kind(code):
             return nbk_sizes(code, xargs, i, cur)
+        # p090n-kinds2: after the block kinds
+        if is_nn_moe(code):
+            return nn_moe_sizes(code, xargs, i, cur)
     # nn-conv3d end
     return out^
 
@@ -744,6 +757,8 @@ def block_param_names(code: Int, xargs: List[Int], i: Int) -> List[String]:
             return nn_afno_names(code, xargs, i)
         if is_nn_block_kind(code):
             return nbk_names(code, xargs, i)
+        if is_nn_moe(code):
+            return nn_moe_names(code, xargs, i)
     # nn-conv3d end
     return out^
 
@@ -852,6 +867,8 @@ def block_init_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
             return nn_afno_bounds(code, xargs, i, cur)
         if is_nn_block_kind(code):
             return nbk_bounds(code, xargs, i, cur)
+        if is_nn_moe(code):
+            return nn_moe_bounds(code, xargs, i, cur)
     # nn-conv3d end
     return out^
 
@@ -1154,6 +1171,9 @@ def block_forward[E: Exec](
     # p090n-blocks: after every code of before (nn-extra's included)
     if is_nn_block_kind(code):
         return nbk_forward(tape, ex, code, xargs, i, f, cur, P, Gr, off, h, train, rt)
+    # p090n-kinds2: after every code of before (the block kinds' included)
+    if is_nn_moe(code):
+        return nn_moe_forward(tape, ex, code, xargs, i, cur, P, Gr, off, h, train)
     raise Error("model: unknown block code " + String(code))
 
 
@@ -1224,6 +1244,9 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
         # p090n-blocks: the block step tags, after every tag of before
         if step_tag_code(tag) != 0:
             return self.scratch != 0
+        # p090n-kinds2: the moe layer's three tags (route_ops' MoeRules), after every tag of before
+        if moe_owns(tag):
+            return True
         return ImportRules().supports(tag)
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
@@ -1247,6 +1270,8 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
         # nn-conv end
         if step_tag_code(tag) != 0:
             return StepOpRules(self.scratch).zeroed_destination(tag, saved, edge)
+        if moe_owns(tag):
+            return False  # route_ops MoeRules: every launch stores every destination word
         return ImportRules().zeroed_destination(tag, saved, edge)
 
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
@@ -1270,6 +1295,8 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
         # nn-conv end
         if step_tag_code(tag) != 0:
             return StepOpRules(self.scratch).writes_total(tag, saved, edge)
+        if moe_owns(tag):
+            return False  # route_ops MoeRules: the plain contract (the tape adds x's two contributions)
         return ImportRules().writes_total(tag, saved, edge)
 
     def apply[E: Exec](
@@ -1299,6 +1326,12 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
         # p090n-blocks: the block step tags (StepOpRules' rule over the call's step entries)
         elif step_tag_code(tag) != 0:
             StepOpRules(self.scratch).apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
+        # p090n-kinds2: the moe layer's nodes, route_ops' MoeRules over the node's own sizes and routing buffers
+        elif moe_owns(tag):
+            # the node's sizes and routing buffers ride in its saved words (autograd/nn_moe.mojo: i0 T, i1 D, i2 F,
+            # i3 E, i4 k, i5 renorm; p0 picks, p1 logits, p2 order, p3 poff)
+            MoeRules(saved.i0, saved.i1, saved.i2, saved.i3, saved.i4, saved.i5, saved.p0, saved.p1, saved.p2,
+                     saved.p3).apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
         else:
             ImportRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
 
@@ -1391,6 +1424,8 @@ def block_tensor_dims(code: Int, xargs: List[Int], i: Int, cur: ShapeN, slot: In
             return nn_afno_dims(code, xargs, i, cur, slot)
         if is_nn_block_kind(code):
             return nbk_dims(code, xargs, i, cur, slot)
+        if is_nn_moe(code):
+            return nn_moe_dims(code, xargs, i, cur, slot)
     # nn-conv3d end
     return out^
 

@@ -1096,6 +1096,27 @@ def _added_kind(mut mods: NativeModules, kind: String, supplied: PythonObject, k
         f = py_call(b.float, options[4])
         args = Python.list(heads, kv, inter, window, flags, eps_bits)
     # p090n-blocks end
+    # p090n-kinds2 begin (autograd/nn_moe.mojo code 99): MoEBlock's arguments under its names and defaults; hidden_size
+    # is the input's last axis
+    elif kind == "moe":
+        var options = _arguments(mods, kind, supplied, keywords,
+                                 Python.tuple("intermediate_size", "num_experts", "top_k", "norm_topk_prob",
+                                              "hidden_act"),
+                                 Python.tuple(None, 8, 2, True, "silu"), 1)
+        var inter = _positive(options[0], "intermediate_size", 1, context)
+        var experts = _positive(options[1], "num_experts", 1, context)
+        var top_k = _positive(options[2], "top_k", 1, context)
+        if top_k > experts:
+            raise Error("ValueError: top_k must be between 1 and num_experts")
+        if not Bool(py=py_call(b.isinstance, options[3], b.bool)):
+            raise Error("norm_topk_prob must be True or False")
+        if not Bool(py=py_call(b.isinstance, options[4], b.str)) or String(py_call(b.str, options[4])) != "silu":
+            raise Error("NotImplementedError: moe supports hidden_act='silu' only (MoEBlock's activation)")
+        var renorm = 1 if Bool(py=options[3]) else 0
+        a0 = PythonObject(inter)
+        a1 = PythonObject(experts)
+        args = Python.list(inter, experts, top_k, renorm, 0, 0)
+    # p090n-kinds2 end
     else:
         raise Error("TypeError: " + kind + " takes no arguments")
 
