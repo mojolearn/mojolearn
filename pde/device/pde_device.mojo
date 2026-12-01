@@ -359,12 +359,20 @@ def _reduce1(ctx: DeviceContext, a: PdePtr, n: Int, term: Int, kind: Int, s: Pde
              p2: PdePtr, r: PdeRequest, grav: Float32) raises:
     """The tree of `term` over a into s[off] (p1, p2: the level buffers, _blocks(n) words each)."""
     var nb = _blocks(n)
-    var dst = s if nb == 1 else p1
-    ctx.enqueue_function[pde_reduce1_kernel](
-        a, dst, Int32(n), Int32(off if nb == 1 else 0), Int32(kind), Int32(term), Int32(r.n0), Int32(r.n1),
-        Int32(r.n2), Int32(r.first()), Int32(r.bc), grav,
-        grid_dim=(nb, 1, 1), block_dim=(PDE_RB, 1, 1),
-    )
+    # if/else, each launch with its own pointer: a conditional expression between two device pointers reads zeros
+    # on Metal (trap sub-lane E, 2026-12-01)
+    if nb == 1:
+        ctx.enqueue_function[pde_reduce1_kernel](
+            a, s, Int32(n), Int32(off), Int32(kind), Int32(term), Int32(r.n0), Int32(r.n1),
+            Int32(r.n2), Int32(r.first()), Int32(r.bc), grav,
+            grid_dim=(nb, 1, 1), block_dim=(PDE_RB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[pde_reduce1_kernel](
+            a, p1, Int32(n), Int32(0), Int32(kind), Int32(term), Int32(r.n0), Int32(r.n1),
+            Int32(r.n2), Int32(r.first()), Int32(r.bc), grav,
+            grid_dim=(nb, 1, 1), block_dim=(PDE_RB, 1, 1),
+        )
     if nb > 1:
         _reduce_levels(ctx, p1, p2, nb, kind, s, off)
 
@@ -373,12 +381,18 @@ def _reduce2(ctx: DeviceContext, a: PdePtr, b: PdePtr, n: Int, s: PdePtr, off: I
              r: PdeRequest) raises:
     """The weighted inner product <a, b> into s[off]."""
     var nb = _blocks(n)
-    var dst = s if nb == 1 else p1
-    ctx.enqueue_function[pde_reduce2_kernel](
-        a, b, dst, Int32(n), Int32(off if nb == 1 else 0), Int32(PDE_RED_SUM), Int32(PDE_TERM_DOT), Int32(r.n0),
-        Int32(r.n1), Int32(r.n2), Int32(r.first()), Int32(r.bc),
-        grid_dim=(nb, 1, 1), block_dim=(PDE_RB, 1, 1),
-    )
+    if nb == 1:  # if/else, not a conditional pointer expression (reads zeros on Metal)
+        ctx.enqueue_function[pde_reduce2_kernel](
+            a, b, s, Int32(n), Int32(off), Int32(PDE_RED_SUM), Int32(PDE_TERM_DOT), Int32(r.n0),
+            Int32(r.n1), Int32(r.n2), Int32(r.first()), Int32(r.bc),
+            grid_dim=(nb, 1, 1), block_dim=(PDE_RB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[pde_reduce2_kernel](
+            a, b, p1, Int32(n), Int32(0), Int32(PDE_RED_SUM), Int32(PDE_TERM_DOT), Int32(r.n0),
+            Int32(r.n1), Int32(r.n2), Int32(r.first()), Int32(r.bc),
+            grid_dim=(nb, 1, 1), block_dim=(PDE_RB, 1, 1),
+        )
     if nb > 1:
         _reduce_levels(ctx, p1, p2, nb, PDE_RED_SUM, s, off)
 
@@ -421,12 +435,16 @@ def _device_heat(ctx: DeviceContext, r: PdeRequest) raises:
     if r.scheme == PDE_HEAT_EXPLICIT:
         var in_a = True
         for _ in range(r.steps):  # driver-loop: over the time steps
-            var src = a if in_a else b
-            var dst = b if in_a else a
-            ctx.enqueue_function[pde_heat_kernel](
-                src, dst, total, n0, n1, n2, first, bc, g, c0, c1, c2,
-                grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
-            )
+            if in_a:  # if/else, not a conditional pointer expression (reads zeros on Metal)
+                ctx.enqueue_function[pde_heat_kernel](
+                    a, b, total, n0, n1, n2, first, bc, g, c0, c1, c2,
+                    grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+                )
+            else:
+                ctx.enqueue_function[pde_heat_kernel](
+                    b, a, total, n0, n1, n2, first, bc, g, c0, c1, c2,
+                    grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+                )
             in_a = not in_a
         if in_a:
             _download(ctx, ba, n, r.out0)
@@ -523,19 +541,31 @@ def _device_advection(ctx: DeviceContext, r: PdeRequest) raises:
     var b = _p(bb)
     var in_a = True
     for _ in range(r.steps):  # driver-loop: over the time steps
-        var src = a if in_a else b
-        var dst = b if in_a else a
+        # if/else per buffer order, not a conditional pointer expression (reads zeros on Metal)
         if r.scheme == PDE_ADV_UPWIND:
-            ctx.enqueue_function[pde_upwind_kernel](
-                src, dst, total, n0, n1, n2, first, bc, g, r.coef[PC_NU0], r.coef[PC_NU0 + 1], r.coef[PC_NU0 + 2],
-                grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
-            )
+            if in_a:
+                ctx.enqueue_function[pde_upwind_kernel](
+                    a, b, total, n0, n1, n2, first, bc, g, r.coef[PC_NU0], r.coef[PC_NU0 + 1], r.coef[PC_NU0 + 2],
+                    grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+                )
+            else:
+                ctx.enqueue_function[pde_upwind_kernel](
+                    b, a, total, n0, n1, n2, first, bc, g, r.coef[PC_NU0], r.coef[PC_NU0 + 1], r.coef[PC_NU0 + 2],
+                    grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+                )
         else:
-            ctx.enqueue_function[pde_lax_wendroff_kernel](
-                src, dst, total, n0, n1, n2, first, bc, g, r.coef[PC_H0], r.coef[PC_H0 + 1], r.coef[PC_H0 + 2],
-                r.coef[PC_Q0], r.coef[PC_Q0 + 1], r.coef[PC_Q0 + 2], r.coef[PC_K01], r.coef[PC_K02], r.coef[PC_K12],
-                grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
-            )
+            if in_a:
+                ctx.enqueue_function[pde_lax_wendroff_kernel](
+                    a, b, total, n0, n1, n2, first, bc, g, r.coef[PC_H0], r.coef[PC_H0 + 1], r.coef[PC_H0 + 2],
+                    r.coef[PC_Q0], r.coef[PC_Q0 + 1], r.coef[PC_Q0 + 2], r.coef[PC_K01], r.coef[PC_K02],
+                    r.coef[PC_K12], grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+                )
+            else:
+                ctx.enqueue_function[pde_lax_wendroff_kernel](
+                    b, a, total, n0, n1, n2, first, bc, g, r.coef[PC_H0], r.coef[PC_H0 + 1], r.coef[PC_H0 + 2],
+                    r.coef[PC_Q0], r.coef[PC_Q0 + 1], r.coef[PC_Q0 + 2], r.coef[PC_K01], r.coef[PC_K02],
+                    r.coef[PC_K12], grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
+                )
         in_a = not in_a
     if in_a:
         _download(ctx, ba, n, r.out0)
@@ -563,7 +593,9 @@ def _device_wave(ctx: DeviceContext, r: PdeRequest) raises:
     var bb = ctx.enqueue_create_buffer[DType.float32](n)
     var bc3 = ctx.enqueue_create_buffer[DType.float32](n)
     # the initial velocity, or a field of zeros (the start step of a field at rest reads v = 0 at every point)
-    var bv = _upload(ctx, r.in1, n) if r.in1 != 0 else ctx.enqueue_create_buffer[DType.float32](n)
+    # one upload call (zero words copied when there is no velocity: the address is then only a non-null
+    # placeholder, never read), not a conditional expression between two buffers
+    var bv = transfer_upload_ptr[DType.float32](ctx, f32_ptr(r.in1 if r.in1 != 0 else r.in0), n if r.in1 != 0 else 0, n)
     if r.in1 == 0:
         ctx.enqueue_function[pde_fill_kernel](_p(bv), total, Float32(0), grid_dim=(grid, 1, 1),
                                               block_dim=(PDE_TPB, 1, 1))
@@ -638,7 +670,9 @@ def _device_shallow_water(ctx: DeviceContext, r: PdeRequest) raises:
         u = w
         w = t
         in_u = not in_u
-    var final_buf = bu.copy() if in_u else bw.copy()
+    var final_buf = bw.copy()  # if, not a conditional expression between two buffers
+    if in_u:
+        final_buf = bu.copy()
     var p0 = final_buf.create_sub_buffer[DType.float32](0, cells)
     var p1 = final_buf.create_sub_buffer[DType.float32](cells, cells)
     var p2 = final_buf.create_sub_buffer[DType.float32](2 * cells, cells)

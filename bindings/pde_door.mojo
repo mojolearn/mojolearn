@@ -136,19 +136,19 @@ def _count(value: PythonObject, name: String, fname: String, minimum: Int) raise
 def _per_axis(value: PythonObject, rank: Int, name: String, fname: String, positive: Bool) raises -> List[Float64]:
     """One number for every axis, or a tuple or list of `rank` numbers (axis order)."""
     var b = _b()
-    var out = List[Float64]()
+    var y_out = List[Float64]()
     var cls = py_type(value)
     if cls is b.tuple or cls is b.list:
         if len(value) != rank:
             raise Error("ValueError: " + _where(fname) + name + " has " + String(len(value))
                         + " entries; the field has " + String(rank) + " axes")
         for i in range(rank):  # driver-loop: over the field's axes
-            out.append(_positive(value[i], name, fname) if positive else _float(value[i], name, fname))
-        return out^
+            y_out.append(_positive(value[i], name, fname) if positive else _float(value[i], name, fname))
+        return y_out^
     var v = _positive(value, name, fname) if positive else _float(value, name, fname)
     for _ in range(rank):  # driver-loop: over the field's axes
-        out.append(v)
-    return out^
+        y_out.append(v)
+    return y_out^
 
 
 def _word(value: PythonObject, name: String, fname: String) raises -> String:

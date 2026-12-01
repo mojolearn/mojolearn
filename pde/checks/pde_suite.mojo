@@ -80,15 +80,15 @@ def _line(n: Int, length: Float64) -> List[Float64]:
 
 
 def _f32(v: List[Float64]) -> List[Float32]:
-    var out = List[Float32](length=len(v), fill=Float32(0))
+    var y_out = List[Float32](length=len(v), fill=Float32(0))
     for i in range(len(v)):  # small-loop: the field's points
-        out[i] = Float32(v[i])
-    return out^
+        y_out[i] = Float32(v[i])
+    return y_out^
 
 
 def _one(v: Float64) -> List[Float64]:
-    var out: List[Float64] = [v]
-    return out^
+    var y_out: List[Float64] = [v]
+    return y_out^
 
 
 # ---------------------------------------------------------------- the tree rule
@@ -143,14 +143,14 @@ def test_heat_explicit_factor() raises:
     for i in range(n):  # small-loop: the grid
         u0[i] = sin(k * x[i])
     var src = _f32(u0)
-    var out = List[Float32](length=n, fill=Float32(0))
+    var y_out = List[Float32](length=n, fill=Float32(0))
     var r = PdeRequest(PDE_OP_HEAT, [n])
     r.steps = steps
     r.scheme = PDE_HEAT_EXPLICIT
     pde_request_heat(r, d, dt, _one(h), 0.0)
     r.in0 = _addr(src)
-    r.out0 = _addr(out)
-    _run(r, n, out)
+    r.out0 = _addr(y_out)
+    _run(r, n, y_out)
     var rr = d * dt / (h * h)
     var s = sin(k * h / 2.0)
     var f = 1.0
@@ -159,7 +159,7 @@ def test_heat_explicit_factor() raises:
     var want = List[Float64](length=n, fill=0.0)
     for i in range(n):  # small-loop: the grid
         want[i] = f * u0[i]
-    require(_max_err(out, want) < 2e-5, "explicit heat: error " + String(_max_err(out, want)))
+    require(_max_err(y_out, want) < 2e-5, "explicit heat: error " + String(_max_err(y_out, want)))
     _ = len(src)
 
 
@@ -177,7 +177,7 @@ def _heat_implicit(scheme: Int, iters: Int) raises:
         for j in range(n):  # small-loop: the columns (x)
             u0[i * n + j] = cos(kx * x[j] + ky * x[i])
     var src = _f32(u0)
-    var out = List[Float32](length=n * n, fill=Float32(0))
+    var y_out = List[Float32](length=n * n, fill=Float32(0))
     var r = PdeRequest(PDE_OP_HEAT, [n, n])
     r.steps = steps
     r.iters = iters
@@ -185,8 +185,8 @@ def _heat_implicit(scheme: Int, iters: Int) raises:
     var dx: List[Float64] = [h, h]
     pde_request_heat(r, d, dt, dx, 0.0)
     r.in0 = _addr(src)
-    r.out0 = _addr(out)
-    _run(r, n * n, out)
+    r.out0 = _addr(y_out)
+    _run(r, n * n, y_out)
     var rr = d * dt / (h * h)
     var sx = sin(kx * h / 2.0)
     var sy = sin(ky * h / 2.0)
@@ -196,8 +196,8 @@ def _heat_implicit(scheme: Int, iters: Int) raises:
     var want = List[Float64](length=n * n, fill=0.0)
     for i in range(n * n):  # small-loop: the grid
         want[i] = f * u0[i]
-    require(_max_err(out, want) < 5e-5, "implicit heat, scheme " + String(scheme) + ": error "
-            + String(_max_err(out, want)))
+    require(_max_err(y_out, want) < 5e-5, "implicit heat, scheme " + String(scheme) + ": error "
+            + String(_max_err(y_out, want)))
     _ = len(src)
 
 
@@ -211,7 +211,7 @@ def test_heat_neumann_mass_and_dirichlet_edges() raises:
     var u0 = List[Float32](length=n, fill=Float32(0))
     for i in range(n):  # small-loop: the grid
         u0[i] = Float32(sin(Float64(i) * 1.3) + 0.2 * Float64(i % 3))
-    var out = List[Float32](length=n, fill=Float32(0))
+    var y_out = List[Float32](length=n, fill=Float32(0))
     var r = PdeRequest(PDE_OP_HEAT, [n])
     r.steps = 5
     r.iters = 40
@@ -219,14 +219,14 @@ def test_heat_neumann_mass_and_dirichlet_edges() raises:
     r.bc = PDE_BC_NEUMANN
     pde_request_heat(r, 0.2, 1.0, _one(1.0), 0.0)
     r.in0 = _addr(u0)
-    r.out0 = _addr(out)
-    _run(r, n, out)
+    r.out0 = _addr(y_out)
+    _run(r, n, y_out)
     var m0 = 0.0
     var m1 = 0.0
     for i in range(n):  # small-loop: the grid
         var w = 0.5 if (i == 0 or i == n - 1) else 1.0
         m0 += w * Float64(u0[i])
-        m1 += w * Float64(out[i])
+        m1 += w * Float64(y_out[i])
     require(abs(m1 - m0) < 1e-4, "Neumann mass moved: " + String(m0) + " -> " + String(m1))
     # Dirichlet plate: every edge point is the boundary value after any step
     var ny = 6
@@ -258,16 +258,16 @@ def test_upwind_shift_and_lax_wendroff_factor() raises:
     var u0 = List[Float32](length=n, fill=Float32(0))
     for i in range(n):  # small-loop: the grid
         u0[i] = Float32(cos(Float64(i) * 0.9) + 0.3)
-    var out = List[Float32](length=n, fill=Float32(0))
+    var y_out = List[Float32](length=n, fill=Float32(0))
     var r = PdeRequest(PDE_OP_ADVECTION, [n])
     r.steps = 3
     r.scheme = PDE_ADV_UPWIND
     pde_request_advection(r, _one(1.0), 1.0, _one(1.0), 0.0)
     r.in0 = _addr(u0)
-    r.out0 = _addr(out)
-    _run(r, n, out)
+    r.out0 = _addr(y_out)
+    _run(r, n, y_out)
     for i in range(n):  # small-loop: the grid
-        require(abs(Float64(out[i]) - Float64(u0[(i - 3 + n) % n])) < 1e-5, "upwind shift at " + String(i))
+        require(abs(Float64(y_out[i]) - Float64(u0[(i - 3 + n) % n])) < 1e-5, "upwind shift at " + String(i))
     # Lax-Wendroff on a 2-D mode: Re(amp^steps e^{i(kx x + ky y)})
     var m = 16
     var x = _line(m, 2.0 * _PI)
@@ -324,14 +324,14 @@ def test_wave_standing_mode() raises:
     for i in range(n + 1):  # small-loop: the grid
         u0[i] = sin(Float64(i) * h)
     var src = _f32(u0)
-    var out = List[Float32](length=n + 1, fill=Float32(0))
+    var y_out = List[Float32](length=n + 1, fill=Float32(0))
     var r = PdeRequest(PDE_OP_WAVE, [n + 1])
     r.steps = steps
     r.bc = PDE_BC_DIRICHLET
     pde_request_wave(r, 1.0, dt, _one(h), 0.0)
     r.in0 = _addr(src)
-    r.out0 = _addr(out)
-    _run(r, n + 1, out)
+    r.out0 = _addr(y_out)
+    _run(r, n + 1, y_out)
     var s = (dt / h) * (dt / h)
     var sh = sin(h / 2.0)
     var theta = acos(1.0 - 2.0 * s * sh * sh)
@@ -340,7 +340,7 @@ def test_wave_standing_mode() raises:
         want[i] = cos(Float64(steps) * theta) * u0[i]
     want[0] = 0.0
     want[n] = 0.0
-    require(_max_err(out, want) < 1e-4, "wave: error " + String(_max_err(out, want)))
+    require(_max_err(y_out, want) < 1e-4, "wave: error " + String(_max_err(y_out, want)))
     _ = len(src)
 
 
@@ -415,13 +415,13 @@ def test_spectral_poisson_and_heat() raises:
         f[i] = -sin(x[i]) - 4.0 * cos(2.0 * x[i])
         want[i] = sin(x[i]) + cos(2.0 * x[i])
     var src = _f32(f)
-    var out = List[Float32](length=n, fill=Float32(0))
+    var y_out = List[Float32](length=n, fill=Float32(0))
     var r = PdeRequest(PDE_OP_POISSON_SPECTRAL, [n])
     pde_request_spectral(r, _one(2.0 * _PI))
     r.in0 = _addr(src)
-    r.out0 = _addr(out)
-    _run(r, n, out)
-    require(_max_err(out, want) < 1e-5, "spectral Poisson: error " + String(_max_err(out, want)))
+    r.out0 = _addr(y_out)
+    _run(r, n, y_out)
+    require(_max_err(y_out, want) < 1e-5, "spectral Poisson: error " + String(_max_err(y_out, want)))
     # heat on a (4, 3, 5) box of side 2 pi: the mode cos(x0 + 2 x2) decays by exp(-D 5 t)
     var b0 = 4
     var b1 = 3
@@ -463,14 +463,14 @@ def test_spectral_burgers_cole_hopf() raises:
         u0[i] = 2.0 * nu * eps * sin(x[i]) / (1.0 + eps * cos(x[i]))
         want[i] = 2.0 * nu * e1 * sin(x[i]) / (1.0 + e1 * cos(x[i]))
     var src = _f32(u0)
-    var out = List[Float32](length=n, fill=Float32(0))
+    var y_out = List[Float32](length=n, fill=Float32(0))
     var r = PdeRequest(PDE_OP_BURGERS_SPECTRAL, [n])
     r.steps = steps
     pde_request_burgers(r, 2.0 * _PI, nu, dt)
     r.in0 = _addr(src)
-    r.out0 = _addr(out)
-    _run(r, n, out)
-    require(_max_err(out, want) < 2e-3, "spectral Burgers: error " + String(_max_err(out, want)))
+    r.out0 = _addr(y_out)
+    _run(r, n, y_out)
+    require(_max_err(y_out, want) < 2e-3, "spectral Burgers: error " + String(_max_err(y_out, want)))
     _ = len(src)
 
 

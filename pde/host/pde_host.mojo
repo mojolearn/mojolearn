@@ -113,7 +113,7 @@ def _host_copy(src: PdePtr, dst: PdePtr, n: Int):
     host_parallelize(task, pde_chunks(n))
 
 
-def _host_heat_explicit(r: PdeRequest, src0: PdePtr, out: PdePtr, mut work: List[Float32]):
+def _host_heat_explicit(r: PdeRequest, src0: PdePtr, y_out: PdePtr, mut work: List[Float32]):
     var n = r.size()
     var n0 = r.n0
     var n1 = r.n1
@@ -127,8 +127,11 @@ def _host_heat_explicit(r: PdeRequest, src0: PdePtr, out: PdePtr, mut work: List
     var wp = _list_ptr(work)
     var src = src0
     for s in range(r.steps):  # driver-loop: over the time steps
-        # the last step writes the output: step s writes `out` when steps - 1 - s is even
-        var dst = out if (r.steps - 1 - s) % 2 == 0 else wp
+        # the last step writes the output: step s writes `y_out` when steps - 1 - s is even (an if, not a
+        # conditional expression between two pointers: trap sub-lane E, 2026-12-01)
+        var dst = wp
+        if (r.steps - 1 - s) % 2 == 0:
+            dst = y_out
 
         def task(c: Int) {imm src, imm dst, imm n, imm n0, imm n1, imm n2, imm first, imm bc, imm g, imm c0, imm c1,
                           imm c2}:
@@ -141,7 +144,7 @@ def _host_heat_explicit(r: PdeRequest, src0: PdePtr, out: PdePtr, mut work: List
     _ = len(work)
 
 
-def _host_heat_implicit(r: PdeRequest, src0: PdePtr, out: PdePtr):
+def _host_heat_implicit(r: PdeRequest, src0: PdePtr, y_out: PdePtr):
     """Backward Euler, A u^{n+1} = u^n, by `iters` Jacobi sweeps or conjugate-gradient iterations per step (a fixed
     count: no stopping test, so every column runs the same work)."""
     var n = r.size()
@@ -235,7 +238,7 @@ def _host_heat_implicit(r: PdeRequest, src0: PdePtr, out: PdePtr):
         var t = b
         b = x
         x = t
-    _host_copy(b, out, n)
+    _host_copy(b, y_out, n)
     _ = len(bl)
     _ = len(xl)
     _ = len(yl)
@@ -245,23 +248,23 @@ def _host_heat_implicit(r: PdeRequest, src0: PdePtr, out: PdePtr):
 
 def _host_heat(r: PdeRequest) raises:
     var src0 = _ptr(r.in0)
-    var out = _ptr(r.out0)
+    var y_out = _ptr(r.out0)
     if r.steps == 0:
-        _host_copy(src0, out, r.size())
+        _host_copy(src0, y_out, r.size())
         return
     if r.scheme == PDE_HEAT_EXPLICIT:
         var work = List[Float32](length=r.size(), fill=Float32(0))
-        _host_heat_explicit(r, src0, out, work)
+        _host_heat_explicit(r, src0, y_out, work)
         return
-    _host_heat_implicit(r, src0, out)
+    _host_heat_implicit(r, src0, y_out)
 
 
 def _host_advection(r: PdeRequest) raises:
     var src = _ptr(r.in0)
-    var out = _ptr(r.out0)
+    var y_out = _ptr(r.out0)
     var n = r.size()
     if r.steps == 0:
-        _host_copy(src, out, n)
+        _host_copy(src, y_out, n)
         return
     var n0 = r.n0
     var n1 = r.n1
@@ -285,7 +288,9 @@ def _host_advection(r: PdeRequest) raises:
     var work = List[Float32](length=n, fill=Float32(0))
     var wp = _list_ptr(work)
     for s in range(r.steps):  # driver-loop: over the time steps
-        var dst = out if (r.steps - 1 - s) % 2 == 0 else wp
+        var dst = wp  # an if, not a conditional expression between two pointers
+        if (r.steps - 1 - s) % 2 == 0:
+            dst = y_out
 
         # the scheme is decided once per call; each closure holds one scheme's loop
         if upwind:
@@ -311,10 +316,10 @@ def _host_advection(r: PdeRequest) raises:
 
 def _host_wave(r: PdeRequest) raises:
     var u0p = _ptr(r.in0)
-    var out = _ptr(r.out0)
+    var y_out = _ptr(r.out0)
     var n = r.size()
     if r.steps == 0:
-        _host_copy(u0p, out, n)
+        _host_copy(u0p, y_out, n)
         return
     var n0 = r.n0
     var n1 = r.n1
@@ -331,7 +336,9 @@ def _host_wave(r: PdeRequest) raises:
     var hs2 = r.coef[PC_HS0 + 2]
     # without an initial velocity the start step reads zeros (the door passes no buffer)
     var zeros = List[Float32](length=n if r.in1 == 0 else 1, fill=Float32(0))
-    var vel = _list_ptr(zeros) if r.in1 == 0 else _ptr(r.in1)
+    var vel = _list_ptr(zeros)  # an if, not a conditional expression between two pointers
+    if r.in1 != 0:
+        vel = _ptr(r.in1)
     var al = List[Float32](length=n, fill=Float32(0))
     var bl = List[Float32](length=n, fill=Float32(0))
     var cl = List[Float32](length=n, fill=Float32(0))
@@ -362,7 +369,7 @@ def _host_wave(r: PdeRequest) raises:
         prev = cu
         cur = nx
         nxt = pv
-    _host_copy(cur, out, n)
+    _host_copy(cur, y_out, n)
     _ = len(zeros)
     _ = len(al)
     _ = len(bl)
@@ -481,13 +488,13 @@ def _host_spectral(r: PdeRequest) raises:
 
         host_parallelize(heat, chunks)
     _host_passes(z, w, dims, True)
-    var out = _ptr(r.out0)
+    var y_out = _ptr(r.out0)
     var zr = z
 
-    def take(c: Int) {imm zr, imm out, imm n}:
+    def take(c: Int) {imm zr, imm y_out, imm n}:
         var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
         for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
-            pde_complex_real_point(zr, out, i)
+            pde_complex_real_point(zr, y_out, i)
 
     host_parallelize(take, chunks)
     _ = len(zl)
@@ -551,12 +558,12 @@ def _host_burgers(r: PdeRequest) raises:
 
         host_parallelize(update, chunks)
     fft_host_pass(z, False, dims, inv_pass, False, False, False, y)
-    var out = _ptr(r.out0)
+    var y_out = _ptr(r.out0)
 
-    def take(c: Int) {imm y, imm out, imm n}:
+    def take(c: Int) {imm y, imm y_out, imm n}:
         var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
         for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
-            pde_complex_real_point(y, out, i)
+            pde_complex_real_point(y, y_out, i)
 
     host_parallelize(take, chunks)
     _ = len(zl)
