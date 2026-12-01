@@ -180,8 +180,10 @@ def pd_per_unit(source: PythonObject, units: Int, name: String, where: String, f
         return List[Float32](length=units, fill=fill)
     if py_type(source) is b.float or py_type(source) is b.int:
         return List[Float32](length=units, fill=Float32(_float(source, b)))
-    var dst = List[Float32](length=units, fill=Float32(0))
     var buf = admit_typed(source, "<f4", -1, name, context)
+    if len(buf.shape) == 0:  # a NumPy scalar or 0-d array: one value for every unit
+        return List[Float32](length=units, fill=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=buf.addr)[0])
+    var dst = List[Float32](length=units, fill=Float32(0))
     if len(buf.shape) != 1 or buf.shape[0] != units:
         raise Error("ValueError: " + where + ": " + name + " must be a number or a 1-D array with one value per "
                     + "subject (" + String(units) + ")")
@@ -604,7 +606,10 @@ def _pd_fill_rows(source: PythonObject, s: Int, width: Int, name: String, where:
     else:
         keep = admit_typed(source, "<f4", -1, name, context)
         var nd = len(keep.shape)
-        if nd == 1 and keep.shape[0] == width and (width != 1 or s == 1):
+        if nd == 0:  # a NumPy scalar or 0-d array: every word
+            mode = 1
+            value = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=keep.addr)[0]
+        elif nd == 1 and keep.shape[0] == width and (width != 1 or s == 1):
             mode = 2
         elif (nd == 2 and keep.shape[0] == s and keep.shape[1] == width) or (width == 1 and nd == 1
                                                                             and keep.shape[0] == s):
