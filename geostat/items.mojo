@@ -1,0 +1,572 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE GEOSTAT FAMILY'S ONE SOURCE (lane nf-kriging, 2026-12-01).
+
+Every operation of the family is an ITEM here: the work of one output element (one row of pairs, one bin, one
+covariance cell, one target), written once (AGENTS.md "One body per operation"). geostat/device.mojo calls each item
+from a GPU kernel, one thread per item; geostat/run.mojo calls the same item from a host loop split across the cores.
+Same statements, same order, so the CPU column and every GPU column compute the same words.
+
+THE ARITHMETIC. float32 words throughout (no Float64 anywhere, so the Metal column compiles it). Every add and
+subtract is `ftz(ftz(a) op ftz(b))`; every product is `identical_mul` (never fused into a neighbour); every
+product feeding a sum is `identical_mul_add` (the pinned fused spelling); every division `identical_div`; every
+square root `identical_sqrt`; every exponential `identical_exp` (checks/numerics.mojo, the portable spellings the
+other families call). Nothing imports a GPU module, so the CPU-only host binding compiles this file.
+
+THE PINNED ORDERS AND DECISIONS (the family's rows for the paper's hazards table):
+  * TREE FOLD. Every sum over data points (`tree_dot`, `tree_sum`) is a fixed 32-ary tree: leaves of 32 terms in
+    ascending index order, then the leaf totals in groups of 32 ascending, then those in groups of 32, then the
+    top level ascending. The shape is a function of the term count only, never of a launch, a thread count or a
+    device.
+  * VARIOGRAM PAIRS. Row i owns the pairs (i, j), j > i. Within a row the pairs run j ascending in leaves of
+    VG_LEAF; each leaf's per-bin totals start from +0 and are added to the row's per-bin totals in leaf order. The
+    row totals of every bin are then folded over i by the tree fold. Counts are integers (exact in any order).
+  * BIN EDGE RULE. A pair of distance h belongs to bin b when edges[b] <= h < edges[b + 1] (half open); a pair
+    with h < edges[0] or h >= edges[n_bins] is in no bin. The bin is found by bisection on exact float compares,
+    so every column puts every pair in the same bin.
+  * DIRECTION RULE. A pair belongs to direction u (a unit vector) when |dx . u| >= cos(angles_tol) * h and, when a
+    bandwidth is given, h^2 - (dx . u)^2 <= bandwidth^2. A pair may belong to several directions. dx = x_j - x_i;
+    the dot runs over the coordinates ascending.
+  * NEIGHBOURS. A local neighbourhood is the k nearest data points by squared distance, ties to the lowest data
+    index (x_neighbors/items.mojo `knn_sq_item`, the neighbours family's one body: strict `<` insertion over the
+    data points in ascending order).
+  * POSITIVE-DEFINITENESS. A local system whose Cholesky meets a pivot that is not > 0 stops there and reports the
+    failing order in its status word (no ridge is added silently).
+  * VARIANCE CLAMP. A kriging variance below +0 (rounding) is returned as +0.
+"""
+from std.memory import bitcast
+from checks.numerics import ftz, identical_mul_add, identical_mul, identical_div, identical_exp, identical_sqrt
+from x_neighbors.items import knn_sq_item
+
+comptime FP = MutPointer[Float32, MutAnyOrigin]
+comptime IP = MutPointer[Int32, MutAnyOrigin]
+comptime LP = MutPointer[Int64, MutAnyOrigin]
+
+#: the variogram models (python/mojolearn/geostat.py spells the same names)
+comptime MODEL_NUGGET = 0
+comptime MODEL_SPHERICAL = 1
+comptime MODEL_EXPONENTIAL = 2
+comptime MODEL_GAUSSIAN = 3
+comptime MODEL_MATERN = 4
+
+#: Matern smoothness codes: nu = 0.5, 1.5, 2.5 (the closed forms; other nu are refused at the door)
+comptime NU_HALF = 0
+comptime NU_THREE_HALVES = 1
+comptime NU_FIVE_HALVES = 2
+
+#: sqrt(3) and sqrt(5) by their bits (the Gaussian-process family's pinned constants, GPR_SQRT3_BITS / _SQRT5_)
+comptime GEO_SQRT3_BITS: UInt32 = 0x3FDDB3D7
+comptime GEO_SQRT5_BITS: UInt32 = 0x400F1BBD
+
+#: pairs per leaf of a variogram row (see the module docstring)
+comptime VG_LEAF = 256
+
+#: the three float totals of a (direction, bin) cell of a variogram row: 0.5 dz^2, h, sqrt(|dz|)
+comptime VG_STATS = 3
+
+
+# ================================================================ arithmetic
+
+
+@always_inline
+def gadd(a: Float32, b: Float32) -> Float32:
+    return ftz(ftz(a) + ftz(b))
+
+
+@always_inline
+def gsub(a: Float32, b: Float32) -> Float32:
+    return ftz(ftz(a) - ftz(b))
+
+
+@always_inline
+def gmul(a: Float32, b: Float32) -> Float32:
+    return ftz(identical_mul(ftz(a), ftz(b)))
+
+
+@always_inline
+def gfma(a: Float32, b: Float32, c: Float32) -> Float32:
+    """a * b + c, the pinned fused spelling."""
+    return ftz(identical_mul_add(ftz(a), ftz(b), ftz(c)))
+
+
+@always_inline
+def gdiv(a: Float32, b: Float32) -> Float32:
+    return ftz(identical_div(ftz(a), ftz(b)))
+
+
+@always_inline
+def gsqrt(x: Float32) -> Float32:
+    return ftz(identical_sqrt(ftz(x)))
+
+
+@always_inline
+def gexp(x: Float32) -> Float32:
+    return ftz(identical_exp(ftz(x)))
+
+
+@always_inline
+def gabs(x: Float32) -> Float32:
+    return x if x >= Float32(0.0) else -x
+
+
+@always_inline
+def gconst(bits: UInt32) -> Float32:
+    return bitcast[DType.float32](bits)
+
+
+# ================================================================ the tree fold
+
+
+@always_inline
+def tree_dot(a: FP, ao: Int, sa: Int, b: FP, bo: Int, sb: Int, n: Int) -> Float32:
+    """sum over i < n of a[ao + i sa] * b[bo + i sb], in the fixed 32-ary tree (module docstring)."""
+    var t3 = Float32(0.0)
+    var c3 = 0
+    while c3 < n:
+        var e3 = min(c3 + 32768, n)
+        var t2 = Float32(0.0)
+        var c2 = c3
+        while c2 < e3:
+            var e2 = min(c2 + 1024, e3)
+            var t1 = Float32(0.0)
+            var c1 = c2
+            while c1 < e2:
+                var e1 = min(c1 + 32, e2)
+                var t0 = Float32(0.0)
+                for i in range(c1, e1):
+                    t0 = gfma(a.unsafe_load(ao + i * sa), b.unsafe_load(bo + i * sb), t0)
+                t1 = gadd(t1, t0)
+                c1 = e1
+            t2 = gadd(t2, t1)
+            c2 = e2
+        t3 = gadd(t3, t2)
+        c3 = e3
+    return t3
+
+
+@always_inline
+def tree_sum(a: FP, ao: Int, sa: Int, n: Int) -> Float32:
+    """sum over i < n of a[ao + i sa], in the same tree as `tree_dot`."""
+    var t3 = Float32(0.0)
+    var c3 = 0
+    while c3 < n:
+        var e3 = min(c3 + 32768, n)
+        var t2 = Float32(0.0)
+        var c2 = c3
+        while c2 < e3:
+            var e2 = min(c2 + 1024, e3)
+            var t1 = Float32(0.0)
+            var c1 = c2
+            while c1 < e2:
+                var e1 = min(c1 + 32, e2)
+                var t0 = Float32(0.0)
+                for i in range(c1, e1):
+                    t0 = gadd(t0, a.unsafe_load(ao + i * sa))
+                t1 = gadd(t1, t0)
+                c1 = e1
+            t2 = gadd(t2, t1)
+            c2 = e2
+        t3 = gadd(t3, t2)
+        c3 = e3
+    return t3
+
+
+# ================================================================ distances and models
+
+
+@always_inline
+def point_dist2(x: FP, i: Int, y: FP, j: Int, d: Int) -> Float32:
+    """The squared distance of row i of x and row j of y (d coordinates, ascending). Exactly symmetric in its two
+    points: (a - b)^2 and (b - a)^2 are the same word."""
+    var acc = Float32(0.0)
+    for f in range(d):
+        var df = gsub(x.unsafe_load(i * d + f), y.unsafe_load(j * d + f))
+        acc = gfma(df, df, acc)
+    return acc
+
+
+@always_inline
+def model_rho(kind: Int, nu: Int, h: Float32, rng: Float32) -> Float32:
+    """The correlation of a variogram model at distance h > 0, at range `rng` (PyKrige's parameterisation:
+    spherical 1 - (1.5 s - 0.5 s^3) below the range, exponential exp(-3 s), Gaussian exp(-(7 s / 4)^2), with
+    s = h / range; Matern at length scale `rng`, nu 1/2, 3/2 or 5/2; the pure nugget has no correlation)."""
+    if kind == MODEL_NUGGET:
+        return Float32(0.0)
+    var s = gdiv(h, rng)
+    if kind == MODEL_SPHERICAL:
+        if not (s < Float32(1.0)):
+            return Float32(0.0)
+        var s3 = gmul(gmul(s, s), s)
+        return gsub(Float32(1.0), gsub(gmul(Float32(1.5), s), gmul(Float32(0.5), s3)))
+    if kind == MODEL_EXPONENTIAL:
+        return gexp(-gmul(Float32(3.0), s))
+    if kind == MODEL_GAUSSIAN:
+        var u = gmul(Float32(1.75), s)
+        return gexp(-gmul(u, u))
+    # Matern
+    if nu == NU_HALF:
+        return gexp(-s)
+    if nu == NU_THREE_HALVES:
+        var a3 = gmul(gconst(GEO_SQRT3_BITS), s)
+        return gmul(gadd(Float32(1.0), a3), gexp(-a3))
+    var a5 = gmul(gconst(GEO_SQRT5_BITS), s)
+    var q = gdiv(gmul(Float32(5.0), gmul(s, s)), Float32(3.0))
+    return gmul(gadd(gadd(Float32(1.0), a5), q), gexp(-a5))
+
+
+@always_inline
+def model_gamma(kind: Int, nu: Int, psill: Float32, rng: Float32, nugget: Float32, h: Float32) -> Float32:
+    """The semivariance nugget + psill (1 - rho(h)) (PyKrige's formula, evaluated as written at every h)."""
+    return gadd(nugget, gmul(psill, gsub(Float32(1.0), model_rho(kind, nu, h, rng))))
+
+
+@always_inline
+def model_cov(kind: Int, nu: Int, psill: Float32, rng: Float32, h: Float32) -> Float32:
+    """The covariance psill rho(h) of two distinct points at distance h (the nugget sits on the diagonal only)."""
+    return gmul(psill, model_rho(kind, nu, h, rng))
+
+
+# ================================================================ items: the variogram
+
+
+@always_inline
+def range_row_item(i: Int, pos: FP, n: Int, d: Int, lo: FP, hi: FP):
+    """The smallest and largest pair distance of row i (pairs (i, j), j > i); +inf / -inf for the last row.
+    Min and max are exact in any order."""
+    var mn = gconst(UInt32(0x7F800000))
+    var mx = gconst(UInt32(0xFF800000))
+    for j in range(i + 1, n):
+        var h = gsqrt(point_dist2(pos, i, pos, j, d))
+        if h < mn:
+            mn = h
+        if h > mx:
+            mx = h
+    lo.unsafe_store(i, mn)
+    hi.unsafe_store(i, mx)
+
+
+@always_inline
+def range_fin_item(lo: FP, hi: FP, n: Int, out2: FP):
+    """The pair-distance range over every row (one item)."""
+    var mn = gconst(UInt32(0x7F800000))
+    var mx = gconst(UInt32(0xFF800000))
+    for i in range(n):
+        if lo.unsafe_load(i) < mn:
+            mn = lo.unsafe_load(i)
+        if hi.unsafe_load(i) > mx:
+            mx = hi.unsafe_load(i)
+    out2.unsafe_store(0, mn)
+    out2.unsafe_store(1, mx)
+
+
+@always_inline
+def bin_of(h: Float32, edges: FP, nb: Int) -> Int:
+    """The bin of distance h under the half-open edge rule, or -1 (module docstring)."""
+    if not (h >= edges.unsafe_load(0)) or not (h < edges.unsafe_load(nb)):
+        return -1
+    var lo = 0
+    var hi = nb
+    while hi - lo > 1:
+        var mid = (lo + hi) // 2
+        if edges.unsafe_load(mid) <= h:
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
+@always_inline
+def vario_row_item(
+    i: Int, pos: FP, z: FP, n: Int, d: Int, edges: FP, nb: Int, dirs: FP, groups: Int, iso: Int,
+    cos_tol: Float32, bw2: Float32, use_bw: Int, cressie: Int, rows: FP, leaf: FP, counts: IP,
+):
+    """Row i of the empirical variogram: the per-(direction, bin) totals of 0.5 (z_j - z_i)^2, h and
+    sqrt|z_j - z_i| over the pairs (i, j), j > i, in leaves of VG_LEAF (module docstring), into
+    rows[i S ...] (S = groups nb VG_STATS); `leaf` is this row's scratch of S words; counts[i groups nb ...]."""
+    var s_cells = groups * nb * VG_STATS
+    var c_cells = groups * nb
+    var rb = i * s_cells
+    for q in range(s_cells):
+        rows.unsafe_store(rb + q, Float32(0.0))
+        leaf.unsafe_store(rb + q, Float32(0.0))
+    for q in range(c_cells):
+        counts.unsafe_store(i * c_cells + q, Int32(0))
+    var zi = z.unsafe_load(i)
+    var j0 = i + 1
+    while j0 < n:
+        var je = min(j0 + VG_LEAF, n)
+        for j in range(j0, je):
+            var h2 = point_dist2(pos, j, pos, i, d)
+            var h = gsqrt(h2)
+            var b = bin_of(h, edges, nb)
+            if b < 0:
+                continue
+            var dz = gsub(z.unsafe_load(j), zi)
+            var sq = gmul(Float32(0.5), gmul(dz, dz))
+            var root = Float32(0.0)
+            if cressie != 0:
+                root = gsqrt(gabs(dz))
+            for g in range(groups):
+                if iso == 0:
+                    var dot = Float32(0.0)
+                    for f in range(d):
+                        var df = gsub(pos.unsafe_load(j * d + f), pos.unsafe_load(i * d + f))
+                        dot = gfma(df, dirs.unsafe_load(g * d + f), dot)
+                    if gabs(dot) < gmul(cos_tol, h):
+                        continue
+                    if use_bw != 0:
+                        if gsub(h2, gmul(dot, dot)) > bw2:
+                            continue
+                var o = rb + (g * nb + b) * VG_STATS
+                leaf.unsafe_store(o, gadd(leaf.unsafe_load(o), sq))
+                leaf.unsafe_store(o + 1, gadd(leaf.unsafe_load(o + 1), h))
+                leaf.unsafe_store(o + 2, gadd(leaf.unsafe_load(o + 2), root))
+                var co = i * c_cells + g * nb + b
+                counts.unsafe_store(co, counts.unsafe_load(co) + Int32(1))
+        for q in range(s_cells):
+            rows.unsafe_store(rb + q, gadd(rows.unsafe_load(rb + q), leaf.unsafe_load(rb + q)))
+            leaf.unsafe_store(rb + q, Float32(0.0))
+        j0 = je
+
+
+@always_inline
+def vario_fin_item(
+    c: Int, n: Int, nb: Int, groups: Int, cressie: Int, rows: FP, counts: IP, gamma: FP, mean_h: FP, n_pairs: LP,
+):
+    """Cell c = (direction, bin) of the empirical variogram: the row totals folded over the rows by the tree fold,
+    then Matheron's 0.5 mean (dz^2), or Cressie-Hawkins' 0.5 mean(|dz|^0.5)^4 / (0.457 + 0.494 / N + 0.045 / N^2)
+    (GSTools' estimators); an empty bin is 0 with count 0."""
+    var s_cells = groups * nb * VG_STATS
+    var c_cells = groups * nb
+    var cnt = Int64(0)
+    for i in range(n):
+        cnt += Int64(counts.unsafe_load(i * c_cells + c))
+    n_pairs.unsafe_store(c, cnt)
+    if cnt == 0:
+        gamma.unsafe_store(c, Float32(0.0))
+        mean_h.unsafe_store(c, Float32(0.0))
+        return
+    var nf = cnt.cast[DType.float32]()
+    var s_sq = tree_sum(rows, c * VG_STATS, s_cells, n)
+    var s_h = tree_sum(rows, c * VG_STATS + 1, s_cells, n)
+    mean_h.unsafe_store(c, gdiv(s_h, nf))
+    if cressie == 0:
+        gamma.unsafe_store(c, gdiv(s_sq, nf))
+        return
+    var s_r = tree_sum(rows, c * VG_STATS + 2, s_cells, n)
+    var m = gdiv(s_r, nf)
+    var m2 = gmul(m, m)
+    var m4 = gmul(m2, m2)
+    var den = gadd(gadd(Float32(0.457), gdiv(Float32(0.494), nf)), gdiv(Float32(0.045), gmul(nf, nf)))
+    gamma.unsafe_store(c, gdiv(gmul(Float32(0.5), m4), den))
+
+
+# ================================================================ items: kriging
+
+
+@always_inline
+def cov_cell_item(t: Int, pos: FP, n: Int, d: Int, kind: Int, nu: Int, psill: Float32, rng: Float32,
+                  nugget: Float32, dst: FP):
+    """Cell t = (i, j) of the data covariance matrix: psill + nugget on the diagonal, psill rho(h) off it."""
+    var i = t // n
+    var j = t - i * n
+    if i == j:
+        dst.unsafe_store(t, gadd(psill, nugget))
+    else:
+        dst.unsafe_store(t, model_cov(kind, nu, psill, rng, gsqrt(point_dist2(pos, i, pos, j, d))))
+
+
+@always_inline
+def cross_value(h: Float32, exact: Int, kind: Int, nu: Int, psill: Float32, rng: Float32,
+                nugget: Float32) -> Float32:
+    """The covariance of a target and a data point at distance h: at h = 0 with exact values the total sill
+    (the estimate honours the datum, PyKrige's exact_values=True), else psill rho(h)."""
+    if exact != 0 and h == Float32(0.0):
+        return gadd(psill, nugget)
+    return model_cov(kind, nu, psill, rng, h)
+
+
+@always_inline
+def cross_cell_item(t: Int, pos: FP, tg: FP, n: Int, nt: Int, d: Int, exact: Int, kind: Int, nu: Int,
+                    psill: Float32, rng: Float32, nugget: Float32, dst: FP):
+    """Cell t = (i, c) of the n x nt cross-covariance (data row i, target c), stored row-major n x nt (the
+    right-hand sides of the triangular solve)."""
+    var i = t // nt
+    var c = t - i * nt
+    var h = gsqrt(point_dist2(pos, i, tg, c, d))
+    dst.unsafe_store(t, cross_value(h, exact, kind, nu, psill, rng, nugget))
+
+
+@always_inline
+def gram_item(t: Int, b: FP, bo: Int, ld: Int, rows: Int, w: Int, dst: FP, dsto: Int):
+    """Cell t = (a, c) of the w x w Gram matrix of the columns of b (rows x ld, from offset bo): the tree dot of
+    column a and column c."""
+    var a = t // w
+    var c = t - a * w
+    dst.unsafe_store(dsto + t, tree_dot(b, bo + a, ld, b, bo + c, ld, rows))
+
+
+@always_inline
+def small_chol(a: FP, ao: Int, n: Int) -> Int:
+    """The Cholesky factor of the n x n row-major matrix at a[ao], in place (lower; the strict upper set to +0).
+    Column j: L_jj = sqrt(A_jj - L_j. . L_j.), then L_ij = (A_ij - L_i. . L_j.) / L_jj for i > j, each dot over
+    k < j by the tree fold. Returns 0, or the order j + 1 of the first pivot that is not > 0 (the factor then
+    stops). Used for the per-target local systems and the drift systems (a few to a few hundred points)."""
+    for j in range(n):
+        var djj = gsub(a.unsafe_load(ao + j * n + j), tree_dot(a, ao + j * n, 1, a, ao + j * n, 1, j))
+        if not (djj > Float32(0.0)):
+            return j + 1
+        var ljj = gsqrt(djj)
+        a.unsafe_store(ao + j * n + j, ljj)
+        for i in range(j + 1, n):
+            var v = gsub(a.unsafe_load(ao + i * n + j), tree_dot(a, ao + i * n, 1, a, ao + j * n, 1, j))
+            a.unsafe_store(ao + i * n + j, gdiv(v, ljj))
+        for k in range(j + 1, n):
+            a.unsafe_store(ao + j * n + k, Float32(0.0))
+    return 0
+
+
+@always_inline
+def small_fwd(l: FP, lo: Int, n: Int, b: FP, bo: Int, bs: Int):
+    """L y = b in place (b's entries at bo + i bs): rows ascending, each dot by the tree fold."""
+    for i in range(n):
+        var s = tree_dot(l, lo + i * n, 1, b, bo, bs, i)
+        b.unsafe_store(bo + i * bs, gdiv(gsub(b.unsafe_load(bo + i * bs), s), l.unsafe_load(lo + i * n + i)))
+
+
+@always_inline
+def small_bwd(l: FP, lo: Int, n: Int, b: FP, bo: Int, bs: Int):
+    """L^T x = y in place: rows descending, each dot over the rows below by the tree fold (ascending)."""
+    for ii in range(n):
+        var i = n - 1 - ii
+        var s = tree_dot(l, lo + (i + 1) * n + i, n, b, bo + (i + 1) * bs, bs, n - 1 - i)
+        b.unsafe_store(bo + i * bs, gdiv(gsub(b.unsafe_load(bo + i * bs), s), l.unsafe_load(lo + i * n + i)))
+
+
+@always_inline
+def drift_finish(g: FP, go: Int, m: Int, la: FP, lo: Int, beta: FP, bo: Int) -> Int:
+    """The drift coefficients from the (m + 1) x (m + 1) Gram matrix of [G | u] (G = L^-1 F, u = L^-1 z):
+    A = G^T G is factored into la (m x m), beta = A^-1 G^T u (the generalised least-squares drift). Returns 0
+    or the failing order of A (the drift columns are not independent at the data points)."""
+    for a in range(m):
+        for c in range(m):
+            la.unsafe_store(lo + a * m + c, g.unsafe_load(go + a * (m + 1) + c))
+    var info = small_chol(la, lo, m)
+    if info != 0:
+        return info
+    for a in range(m):
+        beta.unsafe_store(bo + a, g.unsafe_load(go + a * (m + 1) + m))
+    small_fwd(la, lo, m, beta, bo, 1)
+    small_bwd(la, lo, m, beta, bo, 1)
+    return 0
+
+
+@always_inline
+def resid_item(i: Int, gr: FP, go: Int, ld: Int, m: Int, beta: FP, bo: Int):
+    """Row i of r = u - G beta, written over u (column m of [G | u], rows of stride ld from go); the product sum
+    over the drift terms ascending."""
+    var s = Float32(0.0)
+    for a in range(m):
+        s = gfma(gr.unsafe_load(go + i * ld + a), beta.unsafe_load(bo + a), s)
+    gr.unsafe_store(go + i * ld + m, gsub(gr.unsafe_load(go + i * ld + m), s))
+
+
+@always_inline
+def krige_finish(
+    v: FP, vo: Int, vs: Int, gr: FP, go: Int, gs: Int, rows: Int, m: Int, beta: FP, bo: Int, la: FP, lo: Int,
+    f0: FP, fo: Int, sill: Float32, offset: Float32, q: FP, qo: Int, mean: FP, var_: FP, t: Int,
+):
+    """The estimate and kriging variance of one target from v = L^-1 c0 (entries at vo + i vs), r = L^-1 (z - F
+    beta) (column m of gr, stride gs) and the target's drift row f0:
+        mean = offset + v . r + f0 . beta
+        var  = sill - v . v + |La^-1 (f0 - G^T v)|^2       (clamped at +0)
+    simple kriging is m = 0 with offset the known mean; ordinary kriging is m = 1 (the constant drift)."""
+    var s = tree_dot(v, vo, vs, gr, go + m, gs, rows)
+    for a in range(m):
+        s = gfma(f0.unsafe_load(fo + a), beta.unsafe_load(bo + a), s)
+    mean.unsafe_store(t, gadd(offset, s))
+    var vv = tree_dot(v, vo, vs, v, vo, vs, rows)
+    for a in range(m):
+        q.unsafe_store(qo + a, gsub(f0.unsafe_load(fo + a), tree_dot(gr, go + a, gs, v, vo, vs, rows)))
+    small_fwd(la, lo, m, q, qo, 1)
+    var e = Float32(0.0)
+    for a in range(m):
+        e = gfma(q.unsafe_load(qo + a), q.unsafe_load(qo + a), e)
+    var vr = gadd(gsub(sill, vv), e)
+    if vr < Float32(0.0):
+        vr = Float32(0.0)
+    var_.unsafe_store(t, vr)
+
+
+@always_inline
+def finish_item(
+    c: Int, vbuf: FP, n: Int, tcount: Int, gr: FP, m: Int, beta: FP, la: FP, f0: FP, sill: Float32,
+    offset: Float32, scratch: FP, mean: FP, var_: FP,
+):
+    """Target c of a global chunk: v is column c of the solved n x tcount cross-covariance."""
+    krige_finish(vbuf, c, tcount, gr, 0, m + 1, n, m, beta, 0, la, 0, f0, c * m, sill, offset, scratch, c * m,
+                 mean, var_, c)
+
+
+@always_inline
+def local_words(k: Int, m: Int) -> Int:
+    """The workspace words of one local target: C (k k), R (k (m + 2)), the Gram matrix ((m + 1)^2), La (m m),
+    q (m), beta (m)."""
+    return k * k + k * (m + 2) + (m + 1) * (m + 1) + m * m + 2 * m
+
+
+@always_inline
+def local_item(
+    c: Int, tg: FP, f0: FP, pos: FP, zr: FP, fm: FP, n: Int, d: Int, m: Int, kind: Int, nu: Int, psill: Float32,
+    rng: Float32, nugget: Float32, exact: Int, offset: Float32, k: Int, tcount: Int, dist: FP, idx: IP, ws: FP,
+    mean: FP, var_: FP, status: IP,
+):
+    """Target c of a local chunk: its k nearest data points (the neighbours family's body, ties to the lowest
+    index), the k x k covariance factored in this target's workspace, [F | z | c0] solved forward, the drift
+    coefficients from the Gram matrix, then `krige_finish`. status[c] is 0, or the failing order of the local
+    covariance (k + the order for the drift system)."""
+    knn_sq_item(c, tg, pos, dist, idx, tcount, n, d, k, 0)
+    var w = m + 2
+    var base = c * local_words(k, m)
+    var cb = base
+    var rb = cb + k * k
+    var gb = rb + k * w
+    var lb = gb + (m + 1) * (m + 1)
+    var qb = lb + m * m
+    var bb = qb + m
+    var sill = gadd(psill, nugget)
+    for a in range(k):
+        var ia = Int(idx.unsafe_load(c * k + a))
+        for b in range(k):
+            if a == b:
+                ws.unsafe_store(cb + a * k + b, sill)
+            else:
+                var ib = Int(idx.unsafe_load(c * k + b))
+                ws.unsafe_store(cb + a * k + b, model_cov(kind, nu, psill, rng, gsqrt(point_dist2(pos, ia, pos, ib, d))))
+    var info = small_chol(ws, cb, k)
+    if info != 0:
+        status.unsafe_store(c, Int32(info))
+        mean.unsafe_store(c, Float32(0.0))
+        var_.unsafe_store(c, Float32(0.0))
+        return
+    for a in range(k):
+        var ia = Int(idx.unsafe_load(c * k + a))
+        for col in range(m):
+            ws.unsafe_store(rb + a * w + col, fm.unsafe_load(ia * m + col))
+        ws.unsafe_store(rb + a * w + m, zr.unsafe_load(ia))
+        var h = gsqrt(point_dist2(pos, ia, tg, c, d))
+        ws.unsafe_store(rb + a * w + m + 1, cross_value(h, exact, kind, nu, psill, rng, nugget))
+    for col in range(w):
+        small_fwd(ws, cb, k, ws, rb + col, w)
+    for t in range((m + 1) * (m + 1)):
+        gram_item(t, ws, rb, w, k, m + 1, ws, gb)
+    var dinfo = drift_finish(ws, gb, m, ws, lb, ws, bb)
+    if dinfo != 0:
+        status.unsafe_store(c, Int32(k + dinfo))
+        mean.unsafe_store(c, Float32(0.0))
+        var_.unsafe_store(c, Float32(0.0))
+        return
+    for a in range(k):
+        resid_item(a, ws, rb, w, m, ws, bb)
+    krige_finish(ws, rb + m + 1, w, ws, rb, w, k, m, ws, bb, ws, lb, f0, c * m, sill, offset, ws, qb, mean, var_, c)
+    status.unsafe_store(c, Int32(0))
