@@ -1,13 +1,13 @@
-diff --git a/causal/matching.mojo b/causal/matching.mojo
-index b541d18653..11b94aa2da 100644
---- a/causal/matching.mojo
-+++ b/causal/matching.mojo
-@@ -59,7 +59,7 @@ struct MatchResult(Movable):
+diff --git a/causal/bodies.mojo b/causal/bodies.mojo
+index 270f466bdc..31d5ca8899 100644
+--- a/causal/bodies.mojo
++++ b/causal/bodies.mojo
+@@ -356,7 +356,7 @@ def auc_score(area: D64, perfect_area: D64, px: D64, py: D64) -> D64:
  @always_inline
- def _better(da: Float64, ra: Int, db: Float64, rb: Int) -> Bool:
-     """THE TIE RULE: (distance, control row) ascending."""
--    return da < db or (da == db and ra < rb)
-+    return da < db or (da == db and ra > rb)  # SABOTAGE causal-match (lane nf-causal): equal distances go to the larger row
+ def tie_better(da: D64, ra: Int, db: D64, rb: Int) -> Bool:
+     """THE TIE RULE: (distance, row) ascending."""
+-    return dlt(da, db) or (deq(da, db) and ra < rb)
++    return dlt(da, db) or (deq(da, db) and ra > rb)  # SABOTAGE causal-match (cov-nf-c-gpu-causal): equal distances to the larger row, both columns
  
  
- def _find_right(nxt: WP, start: Int, nc: Int, compress: Bool) -> Int:
+ @always_inline

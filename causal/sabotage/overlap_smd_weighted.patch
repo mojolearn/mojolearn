@@ -1,12 +1,13 @@
-diff --git a/causal/propensity.mojo b/causal/propensity.mojo
-index 090c15c763..b10334e7fb 100644
---- a/causal/propensity.mojo
-+++ b/causal/propensity.mojo
-@@ -338,6 +338,6 @@ def overlap(x: F32P, d: Int, t: F64P, p: F64P, n: Int) -> Overlap:
-         var b = _column_moments(x, d, j, r0, p, False)
-         var pooled = sqrtd(mul(0.5, a.var1 + b.var1))
-         o.smd[j] = canon_nan((a.mean - b.mean) / pooled)
--        o.smd_weighted[j] = canon_nan((a.wmean - b.wmean) / pooled)
-+        o.smd_weighted[j] = canon_nan((a.wmean - b.mean) / pooled)  # SABOTAGE causal-overlap (lane cov-nf-c): the control arm unweighted
-     _ = len(counts)
-     return o^
+diff --git a/causal/bodies.mojo b/causal/bodies.mojo
+index 270f466bdc..519510097e 100644
+--- a/causal/bodies.mojo
++++ b/causal/bodies.mojo
+@@ -183,7 +183,7 @@ def arm_weight(e: D64, treated: Bool) -> D64:
+ @always_inline
+ def smd_word(mean1: D64, mean0: D64, var1: D64, var0: D64) -> D64:
+     """(m1 - m0) / sqrt((v1 + v0) / 2), NaN canonical."""
+-    var pooled = sqrt_canon(dmul(D64_HALF, dadd(var1, var0)))
++    var pooled = sqrt_canon(dmul(D64_HALF, dadd(var1, var1)))  # SABOTAGE causal-overlap (cov-nf-c-gpu-causal): the treated variance twice, both columns
+     return nan_canon(ddiv(dsub(mean1, mean0), pooled))
+ 
+ 

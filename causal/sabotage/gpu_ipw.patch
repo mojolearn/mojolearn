@@ -1,0 +1,13 @@
+diff --git a/causal/device.mojo b/causal/device.mojo
+index 9e1e1e3799..ea93cf9786 100644
+--- a/causal/device.mojo
++++ b/causal/device.mojo
+@@ -691,7 +691,7 @@ def k_ipw_se(st: WP64, psum: WP64):
+     """se = sqrt(sum psi^2) / m."""
+     if _tid() != 0:
+         return
+-    st[IS_SE] = ddiv(sqrt_canon(psum[0]), st[IS_M])
++    st[IS_SE] = ddiv(psum[0], st[IS_M])  # SABOTAGE causal-gpu-ipw (cov-nf-c-gpu-causal): the device error without its square root
+ 
+ 
+ def k_ipw_report(terms: WP64, n: Int32, st: WP64, stab: Int32, att: Int32, dst: WP64):

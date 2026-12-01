@@ -1,0 +1,13 @@
+diff --git a/causal/device.mojo b/causal/device.mojo
+index 9e1e1e3799..3d812495cd 100644
+--- a/causal/device.mojo
++++ b/causal/device.mojo
+@@ -253,7 +253,7 @@ def k_crump_search(sorted: WP64, prefix: WP64, n: Int32, best: WPI):
+     var found = 0
+     for i in range(c * FOLD_CHUNK, min(Int(n), (c + 1) * FOLD_CHUNK)):  # the chunk's sorted positions
+         if crump_inside(sorted[i], prefix[i], i + 1):
+-            found = i + 1
++            found = i  # SABOTAGE causal-gpu-crump (cov-nf-c-gpu-causal): the device's k* one too small
+     best[c] = Int64(found)
+ 
+ 
