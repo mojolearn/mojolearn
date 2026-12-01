@@ -139,6 +139,33 @@ def _pos_over_neg(w):
     return w[1] / w[0] if len(w) == 2 and w[0] else repr(w)
 
 
+class _Unset:
+    """A spelling left unset (None) that is one of several spellings of one setting: it counts only when no other
+    spelling of that setting is given, and then as `value` (the documented default). canonical() applies it."""
+    __slots__ = ("value",)
+
+    def __init__(self, value):
+        self.value = value
+
+
+def _ours_pos_weight_if_set(v):
+    """Ours' scale_pos_weight: None is "not given", not a second unit weight. measure-smoke-trees-1 (2026-11-30,
+    L40S job nvc-measure-smoke-r11-20261201T032736Z-1cbce2): GradientBoosting gained scale_pos_weight as a second
+    spelling of class_weights=[1.0, w] (ensemble.py; bindings/gbdt_config_run.mojo gbdt_apply_scale_pos_weight
+    refuses both). The trees driver gives ours class_weights=[1.0, w] on the binary lanes and leaves
+    scale_pos_weight None, so the read-back mapped both to scale_pos_weight, w against 1.0, and canonical() raised
+    "conflicting aliases for scale_pos_weight: class_weights and scale_pos_weight": the --params-only probe of
+    gbdt-depthwise, gbdt-symmetric and gbdt-lossguide crashed and all six rows failed the smoke with "no parameter
+    records"."""
+    return _Unset(1.0) if v is None else v
+
+
+def _ours_class_weights_if_set(w):
+    """Ours' class_weights as the positive-class weight (_pos_over_neg); None is "not given" (see
+    _ours_pos_weight_if_set): unit weight 1.0 only when scale_pos_weight is not given either."""
+    return _Unset(1.0) if w is None else _pos_over_neg(w)
+
+
 ALIASES = {
     "*": {
         "random_state": "seed", "seed": "seed", "random_seed": "seed", "rng_seed": "seed",
@@ -268,8 +295,10 @@ ALIASES = {
                   "max_ctr_complexity": "max_ctr_complexity",
                   # the RF quantile bin count (cuML's n_bins) is a bin count
                   "n_bins": "max_bin",
-                  # GradientBoosting's class weights as the positive-class weight
-                  "class_weights": ("scale_pos_weight", _pos_over_neg)},
+                  # GradientBoosting's class weights as the positive-class weight; its scale_pos_weight is the
+                  # other spelling of the same setting (None on either is "not given", _ours_pos_weight_if_set)
+                  "class_weights": ("scale_pos_weight", _ours_class_weights_if_set),
+                  "scale_pos_weight": ("scale_pos_weight", _ours_pos_weight_if_set)},
     "cuvs": {"init_method": "init"},
     # smoke-fixes (2026-10-14; decision-tree-clf/-reg: "split_criterion missing from ours read-back",
     # "criterion missing from cuml-gpu read-back"): cuML's forests name the criterion split_criterion
@@ -862,7 +891,7 @@ def canonical(lib, params):
     """All work settings, including new/unknown names; only execution knobs are ignored."""
     own = ALIASES.get(lib, {})
     shared = ALIASES["*"]
-    out = {}
+    out, unset = {}, {}
     for name, value in params.items():
         if name in IGNORE:
             continue
@@ -874,10 +903,16 @@ def canonical(lib, params):
             value = fn(value) if fn else value
         except TypeError:
             pass
+        if isinstance(value, _Unset):
+            # an unset spelling of a setting with several spellings: its default only when no spelling is given
+            unset.setdefault(canon, (_jsonable(value.value), name))
+            continue
         value = _jsonable(value)
         if canon in out and not _equal(out[canon][0], value):
             raise ParamsRefused("conflicting aliases for %s: %s and %s" % (canon, out[canon][1], name))
         out[canon] = (value, name)
+    for canon, rec in unset.items():
+        out.setdefault(canon, rec)
     return out
 
 
