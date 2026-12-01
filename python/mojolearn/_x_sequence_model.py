@@ -106,6 +106,35 @@ _CLASS_DTYPE = {(0, 1): "u1", (0, 2): "u2", (0, 4): "u4", (0, 8): "u8",
                 (2, 2): "f2", (2, 4): "f4", (2, 8): "f8", (3, 1): "?"}
 
 
+def _training_field(name, doc):
+    # glue (lane p090n-resident): params_ and the optimizer buffers as properties over the instance dictionary. On a
+    # device, train_step keeps them on the device between calls; a read or an assignment first writes the last
+    # steps back into the model's arrays (one native call, bindings/sequential_step_pack.mojo), then reads or
+    # writes the dictionary entry.
+    def read(self):
+        return _SEQUENTIAL_ENTRY(self, "settled_field", (name,), _SEQUENTIAL_CONTEXT)
+
+    def write(self, value):
+        _SEQUENTIAL_ENTRY(self, "assign_field", (name, value, False), _SEQUENTIAL_CONTEXT)
+
+    def remove(self):
+        _SEQUENTIAL_ENTRY(self, "assign_field", (name, None, True), _SEQUENTIAL_CONTEXT)
+
+    return property(read, write, remove, doc)
+
+
+def _settled_read(name):
+    # glue (lane p090n-resident): an inherited read of the fitted state (the digests) after the training session's
+    # last steps are written back into the model's arrays (one native call before the inherited one)
+    inherited = getattr(_CheckMixin, name)
+
+    def read(self):
+        _SEQUENTIAL_ENTRY(self, "settled_state", (), _SEQUENTIAL_CONTEXT)
+        return inherited.fget(self)
+
+    return property(read, None, None, inherited.__doc__)
+
+
 class Sequential(_CheckMixin):
     """A feed-forward model built layer by layer and trained on the GPU.
 
@@ -190,6 +219,19 @@ class Sequential(_CheckMixin):
     >>> clf = clf.fit(X, labels, epochs=20, batch_size=32, seed=0)
     >>> proba = clf.predict_proba(X)
     """
+
+    params_ = _training_field("params_", "All trained parameters as one flat float32 vector, layers in order.")
+    optimizer_m_ = _training_field("optimizer_m_", "The optimizer's first-moment state, laid out as ``params_``.")
+    optimizer_v_ = _training_field("optimizer_v_", "The optimizer's second-moment state, laid out as ``params_``.")
+    optimizer_w_ = _training_field(
+        "optimizer_w_", "The momentum buffer of centered ``'rmsprop'``, laid out as ``params_``; None otherwise.")
+    digest_ = _settled_read("digest_")
+    training_digest_ = _settled_read("training_digest_")
+
+    def __getstate__(self):
+        # glue (lane p090n-resident): pickling and copying read the instance dictionary after the training
+        # session's last steps are written back into it (one native call)
+        return _SEQUENTIAL_ENTRY(self, "settled_state", (), _SEQUENTIAL_CONTEXT)
 
     def __init__(self, numeric_mode=None, *, input_shape=None, device=None):
         return _SEQUENTIAL_ENTRY(self, "construct", (numeric_mode, input_shape, device), _SEQUENTIAL_CONTEXT)
@@ -2634,6 +2676,51 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "train_step", (X, y, seed, lengths, target_lengths), _SEQUENTIAL_CONTEXT)
 
+    def train_steps(self, X, y, *, seed=0, lengths=None, target_lengths=None):
+        """Train on several batches in one call: one :meth:`train_step` per batch, in order.
+
+        The batches are stacked on a leading axis: ``X[k]`` and ``y[k]``
+        are batch ``k``. The whole loop runs natively, with nothing read
+        back between steps, and gives exactly the parameters, optimizer
+        state and losses of calling :meth:`train_step` on each batch in
+        turn, which are also the batches of ``fit(X.reshape(-1, ...),
+        y.reshape(-1, ...), epochs=1, batch_size=batch_size,
+        shuffle=False)`` (a fit then also ends an epoch). With
+        ``accumulation_steps`` above 1, the steps group the batches of this
+        call as that fit's epoch does.
+
+        Parameters
+        ----------
+        X : array-like of shape (steps, batch_size, n_features) or (steps, batch_size, ...)
+            The batches' inputs, one batch per entry of the first axis.
+        y : array-like of shape (steps, batch_size, ...)
+            The batches' targets, as :meth:`train_step` takes them for one
+            batch, stacked the same way.
+        seed : int, default 0
+            As :meth:`train_step`.
+        lengths : array-like of int of shape (steps, batch_size) or None, default None
+            Each sample's number of valid steps.
+        target_lengths : array-like of int of shape (steps, batch_size) or None, default None
+            ``ctc`` only: each sample's number of labels.
+
+        Returns
+        -------
+        ndarray of float32 of shape (steps,)
+            Each batch's loss, under the compiled ``reduction``.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((4, 8, 4), dtype=np.float32)
+        >>> y = X @ np.array([1.0, -2.0, 0.5, 3.0], dtype=np.float32)
+        >>> model = mojolearn.Sequential().linear(16).relu().linear(1).compile(loss="mse", lr=0.01)
+        >>> losses = model.train_steps(X, y)
+        >>> losses.shape
+        (4,)
+        """
+        return _SEQUENTIAL_ENTRY(self, "train_steps", (X, y, seed, lengths, target_lengths), _SEQUENTIAL_CONTEXT)
+
     def loss_and_grads(self, X, y, *, seed=0, lengths=None, target_lengths=None):
         """The loss of one batch and the gradient of every parameter, without a step.
 
@@ -3187,8 +3274,9 @@ class Sequential(_CheckMixin):
         # description fields the twin already holds: host arrays and scalars
         # (the parameters, the fit metadata, the optimizer state), shared,
         # not copied. The device route is not a field: the twin resolves its
-        # own at its first operation.
-        fields = object.__getattribute__(self, "__dict__")
+        # own at its first operation. (Lane p090n-resident: read after the
+        # training session's last steps are written back.)
+        fields = _SEQUENTIAL_ENTRY(self, "settled_state", (), _SEQUENTIAL_CONTEXT)
         target = object.__getattribute__(twin, "__dict__")
         for name, value in fields.items():  # glue: over the model's fields, not data
             if name not in ("numeric_mode", "device", "input_shape", "_layers", "_options"):
