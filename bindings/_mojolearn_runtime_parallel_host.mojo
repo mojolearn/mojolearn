@@ -20,7 +20,7 @@ from bindings.tsa_public_native_door import tsa_c
 from bindings.tsa_hw_route_unpack import register_tsa_hw_resident_owner, register_tsa_hw_resident_owner_identity
 from bindings.parallel_neural_native_door import parallel_neural_c, ParallelNeuralOwner
 from bindings.parallel_mlp_native_door import parallel_mlp_c
-# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
 # (`small_mlp_call` and `small_mlp_finalize`, SmallMLPTrainer's and MLPInference's native owner,
 # bindings/small_mlp_native_door.mojo).

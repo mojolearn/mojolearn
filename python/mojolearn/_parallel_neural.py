@@ -8,7 +8,7 @@ from .parallel_training import ParallelNeuralTrainer
 from ._native_host_owner import _binding
 from ._parallel_neural_admission import connect as _connect_admission
 
-# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
 # (`_parallel_mlp.py`, the parallel MLP owner's connection with SmallMLPTrainer and AdamW; the ordered gradient
 # sum's connection below is what it also carried.)

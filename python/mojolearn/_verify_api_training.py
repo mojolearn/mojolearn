@@ -34,7 +34,7 @@ def tiny_lm():
     return model,shape,np.array([[0,1,2]],np.int32)
 
 
-# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
 # (`tiny_mlp`, SmallMLPTrainer's fixture and its endpoint checks; ParallelNeuralTrainer takes `tiny_samba`.)
 

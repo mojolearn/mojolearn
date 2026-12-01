@@ -53,7 +53,7 @@ comptime PC_BLOCK_FIELDS = 17
 # The neural trainer's worker operations (bindings/parallel_neural_native_door.mojo).
 # A cached gradient request carries two words, the owner's cache epoch and
 # version; an update request carries none.
-# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
 # (PN_MLP_GRADIENT_CACHED = 1 and PN_MLP_UPDATE = 3, the SmallMLPTrainer worker operations; their codes stay unused.)
 comptime PN_SAMBA_GRADIENT_CACHED = 2

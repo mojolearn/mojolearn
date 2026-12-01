@@ -14,7 +14,7 @@ from std.sys.compile import is_defined
 comptime MLP_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
-# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
 # (host_mlp_validate_shape, host_mlp_finite, host_mlp_add and host_mlp_bias_activation: the bias and ReLU
 # of MLPInference's CPU forward, bindings/_mojolearn_neural_host.mojo `mlp_forward_logits`.)

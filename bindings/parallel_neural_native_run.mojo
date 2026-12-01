@@ -24,7 +24,7 @@ comptime NEURAL_STREAM_LIMIT = 0xFFFFFFFF
 
 # The owner's gradient operation.
 comptime NEURAL_OPERATION_OTHER = 0
-# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
 # (the `mlp_gradient` operation, code 1, of SmallMLPTrainer owners).
 comptime NEURAL_OPERATION_SAMBA = 2

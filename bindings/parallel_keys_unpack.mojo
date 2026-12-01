@@ -46,7 +46,7 @@ comptime PARALLEL_BYTE_OPN_FOLD_EXPORT = 24
 
 # `mlp` dispatcher codes (`ops_mlp`).
 comptime PARALLEL_MLP_OPN_INITIALIZE = 0
-# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
 # (codes 1..5 and 7: snapshot, validate, from_state, publish, gradient, apply; the keys mlp_slot and
 # checked_of below stay in the table's layout, unread, so the slot keeps its V3 name.)

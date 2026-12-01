@@ -81,6 +81,7 @@ in the tables after the sections.
 | [svc_portable_math and the rest of the svm batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | SVM (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_svm.patch](../experiments/removed/dead_entries_svm.patch) |
 | [59 x_decomp export rows (registration only for the owner-run bodies) and 13 *_pyapi.mojo files and the rest of the x_decomp batch (native entries)](#dead-native-entries-batch-2-2026-10-26) | Decomposition (both bindings) | removed (dead native entries: no live caller) | 2026-10-26 | [dead_entries_x_decomp.patch](../experiments/removed/dead_entries_x_decomp.patch) |
 | [`MOJOLEARN_NLME_JETS`](#mojolearn_nlme_jets-nlme-passes-1) (the jets over the structural parameters of NonlinearMixedEffects; with them `MOJOLEARN_NLME_LAPLACE`, the jet Laplace B arm, and the never-merged A/B define `MOJOLEARN_NLME_FAST_PASSES`) | NonlinearMixedEffects FO / FOCE / FOCEI / Laplace / SAEM, diagnostics, EBV, simulation, every width | removed (replaced on size by Andrew's direction, 2026-12-01: 55.1 MB of Metal code in nine per-width kernels -> 1.48 MB in three kernels for every width; GPU words equal host words; fit OFV equal to 1e-4 on nine cases) | 2026-12-01 | [MOJOLEARN_NLME_JETS.patch](../experiments/removed/MOJOLEARN_NLME_JETS.patch) |
+| [`SMALL_MLP_TRAINER`](#small_mlp_trainer-p090n-mlprm) (`SmallMLPTrainer`, `MLPInference`, the SmallMLPTrainer arm of `ParallelNeuralTrainer`, their native owners, the neural entry table's program family, the neural host's `mlp_forward_logits`; lanes mlp, mlp-bf16w, mlp-int8w, nn-tr-small-mlp, neural-trainer-unfused, psd-neural-trainer-ckpt; bench rows mlp-train-step, mlp-predict, mlp-infer) | Neural (training, CPU inference, parallel training) | removed by Andrew's direction, 2026-12-01: an odd bespoke net; `Sequential().linear(16).relu().linear(3)` serves its use | `e8d019abd5` | `~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch` |
 | [MAX training operations](#max-training-operations-mojolearn_train-mojolearn_train_resume) (`mojolearn_train`, `mojolearn_train_resume`, `mojolearn.adapters.max`, `libmojolearn_adapter.so`, `mojolearn_ops.mojoc`) | Framework adapters | removed (API: nothing beyond `Sequential.fit`; Andrew 2026-11-30) | 2026-11-30 | [max_ops_mojolearn_train.patch](../experiments/removed/max_ops_mojolearn_train.patch) |
 | [Registered PyTorch training operator](#registered-pytorch-training-operator-torchopsmojolearntrain) (`torch.ops.mojolearn.train`, `mojolearn.adapters.torch` ops / library_path / native_library_path, `mojolearn_torch.so`) | Framework adapters | removed (API: nothing beyond `Sequential.fit`; Andrew 2026-11-30) | 2026-11-30 | [torch_ops_mojolearn_train.patch](../experiments/removed/torch_ops_mojolearn_train.patch) |
 | [Framework adapter per-operation surfaces](#framework-adapter-per-operation-surfaces) (`torch.ops.mojolearn.operation`, MAX `mojolearn_matmul` / `mojolearn_relu` / `mojolearn_operation0..3`, native `mojolearn_adapter_operation*`) | Framework adapters | removed (API: whole-model only) | 2026-10-24 | none (recoverable at `b022e2ea5`) |
@@ -24458,3 +24459,42 @@ Arm decided by the targeted A/B of wheel 0.8.67.dev0+0becfc8f6b33 on the NVIDIA 
 - Refusal and records: `nlme/layout.mojo` `nlme_removed_defines` (instantiated by both backends) refuses
   `-D MOJOLEARN_NLME_LAPLACE`; `docs/apple-fast/EXPERIMENTS.md` rows `MOJOLEARN_NLME_LAPLACE` and
   `MOJOLEARN_NLME_JETS`. No `grid_controls` entry existed (the family has none).
+
+## SMALL_MLP_TRAINER (p090n-mlprm)
+
+- What it was: `SmallMLPTrainer` (`mojolearn.SmallMLPTrainer`, `mojolearn.neural_network.SmallMLPTrainer`), a trainer
+  for one fixed network, `Linear(8, 16) -> ReLU -> Linear(16, 3)` with mean cross-entropy and AdamW, the weights passed
+  by the caller (no initializer), batches of 1 to 256 rows, with `step_`, `weights_`, `state_dict` / `load_state_dict`,
+  `train_step(..., return_input_grad)`, `train_steps`, `loss_and_grads`, `apply_gradients`, `predict_logits`,
+  `predict_logits_sessions` and its own JSON checkpoint (`save_checkpoint` / `from_checkpoint`); and `MLPInference`
+  (`mojolearn.MLPInference`, `mojolearn.neural_inference.MLPInference`), the same network forward-only on the CPU host
+  binding, from the four weights (lowbit-packed allowed) or a trainer checkpoint. With them: the SmallMLPTrainer arm of
+  `ParallelNeuralTrainer` (its admission, snapshot, publish, shard gradient, update and restore branches, the
+  `mlp_gradient` operation and the worker's MLP gradient slot); the class stays for its Samba arm.
+- Files: `python/mojolearn/_mlp_impl.py`, `python/mojolearn/_parallel_mlp.py`, the `MLPInference` part of
+  `python/mojolearn/neural_inference.py`, the exports in `__init__.py` and `neural_network.py`;
+  `bindings/small_mlp_native_door.mojo`, `small_mlp_native_run.mojo`, `small_mlp_items_door.mojo`,
+  `small_mlp_keys_unpack.mojo`, `core/small_mlp_state_impl.mojo`, `core/parallel_mlp_native_impl.mojo`,
+  `sequence/small_mlp_entry_{device,host}.mojo`, `autograd/small_mlp_program_entry.mojo` (deleted); the MLP state and
+  gradient operations of `bindings/parallel_mlp_native_door.mojo` and `bindings/parallel_mlp_native_run.mojo` (the
+  files stay for the ordered gradient sum, `parallel_training.ordered_sum_gradients`), the MLP branches of
+  `bindings/parallel_neural_native_door.mojo`, `_run.mojo` and `parallel_neural_admission_unpack.mojo`, the neural
+  entry table's family 3 (`core/neural_entry_table.mojo`), `mlp_forward_logits` of `bindings/_mojolearn_neural_host.mojo`
+  with its body (`training/mojolearn_neural_host_run.mojo`) and its bias/ReLU oracle (`training/host/mlp_oracle.mojo`
+  keeps only the sabotage define), the `small_mlp_call` / `small_mlp_finalize` registrations; the identity lanes, the
+  arms `coverage-core-small_mlp_state_impl` and `coverage-bindings-precise_parallel_mlp_apply` with their patches, the
+  Python tests and native checks of these classes only, the bench rows and `tools/small_mlp_training_capture.py`.
+- Kept: `ops.Session.small_mlp` (`autograd/small_mlp_{cells,op,host}.mojo`), `training.mlp_inference_sessions`
+  (`autograd/small_mlp_program*.mojo`, `providers/python/small_mlp_program_pyapi_*`, the x_sequence `small_mlp_program`
+  entry), `training/mlp_member.mojo` (MLPClassifier / MLPRegressor), `parallel_training.ordered_sum_gradients`, the
+  primitive table `samba_ref`, `ParallelNeuralTrainer` over `SambaStack`.
+- Verdict: removed by Andrew's direction, 2026-12-01: an odd bespoke net; `Sequential().linear(16).relu().linear(3)`
+  serves its use. A product decision, not a measurement: no timing, no NVIDIA / AMD ratio.
+- Bits: no kept kernel changed. The generic lanes of the "other" group (generic-attrs-other, generic-pickle-other,
+  generic-digest-other, generic-params-other, check-generic-other) deal their classes anew (RECORD OWED).
+- Patch: `~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch` (the reverse diff of the code, test and
+  tool files of `e8d019abd5`), pinned in `experiments/tombstones/removed_patches.tsv`. Code recoverable at
+  `e8d019abd5^`.
+- Refusal and records: no define existed, so no `removed` guard; the classes are gone from the package (an import
+  of the name fails by name). `docs/apple-fast/EXPERIMENTS.md` row `SMALL_MLP_TRAINER`. No `grid_controls` entry
+  existed.

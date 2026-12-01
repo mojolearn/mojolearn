@@ -97,7 +97,7 @@ from providers.python.autograd_model_checkpoint_pyapi_pack import model_checkpoi
 from providers.python.sequence_pyapi_door import opt_step_py, rnn_fit_py, rnn_predict_py, mlp_fit_py, mlp_predict_py, layer_norm_py, moe_forward_py
 from providers.python.sequence_pyapi_door import moe_backward_py
 from core.shared_slot import SharedSlot
-# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
 # (`sequence/small_mlp_entry_host.mojo`, the SmallMLPTrainer program's publication in the neural entry table).
 

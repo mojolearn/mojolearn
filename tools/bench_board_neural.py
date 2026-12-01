@@ -310,7 +310,7 @@ LANES = ("lm-train-step", "lm-forward", "gemm",
          "mamba3-forward", "mamba3-infer",
          "samba-train-step", "samba-forward", "samba-infer",
          # TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted
-         # 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^. The rows mlp-train-step, mlp-infer and
+         # 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^. The rows mlp-train-step, mlp-infer and
          # mlp-predict (SmallMLPTrainer, MLPInference) left with their classes; stored cells stay history.
          # 2026-10-07: GPU inference rows (the *-infer rows are the CPU
          # binding and never race; these are the GPU decode/predict routes; the decode rows are one decode(x)

@@ -10,7 +10,7 @@ UNPACK and PACK only: the extent rule and the ordered fold are typed, in
 bindings/parallel_mlp_native_run.mojo (device) and
 core/ordered_gradient_sum_host.mojo (CPU).
 """
-# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
 # (the SmallMLPTrainer state and gradient operations of the parallel owners: mlp_validate_state,
 # mlp_snapshot, mlp_publish, mlp_from_state, mlp_batch, mlp_targets, mlp_gradients_open / _close / _on /

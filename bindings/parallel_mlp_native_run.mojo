@@ -6,7 +6,7 @@ from core.entry_table import EntryRef, entry_ref_call
 from core.samba_entry_table import SAMBA_PRIM_ACCUMULATE
 
 
-# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
 # (the SmallMLPTrainer state rules of the parallel owner: _mlp_names, _mlp_dims, mlp_schema_admit,
 # mlp_config_admit, mlp_optimizer_kind_admit, mlp_batch_admit, mlp_targets_admit, mlp_step_admit,

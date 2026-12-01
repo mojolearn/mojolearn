@@ -70,7 +70,7 @@ def neural_entry_result(result: Int, value: Int):
 comptime NEURAL_TABLE_BLOCK_FORWARD = 0
 comptime NEURAL_TABLE_BLOCK_TRAIN = 1
 comptime NEURAL_TABLE_MAMBA_TRAIN = 2
-# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by SMLP_SHA; code recoverable at SMLP_SHA^.
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
 # (family 3, NEURAL_TABLE_MLP_PROGRAM: its ABI name, operation count, publish and read branches.)
 comptime NEURAL_TABLE_EMBEDDING = 4
