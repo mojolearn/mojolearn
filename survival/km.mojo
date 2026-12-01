@@ -38,7 +38,7 @@ from std.math import inf
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from survival.common import (
-    F64P, mul, logd, expd, sqrtd, tasks_for, sort_ids, segments, last_at_or_before, first_at_or_below,
+    F64P, mul, logd, expd, sqrtd, canon_nan, tasks_for, sort_ids, segments, last_at_or_before, first_at_or_below,
     normal_quantile, SURV_SCAN_CHUNK, scan_chunks,
 )
 
@@ -380,7 +380,10 @@ def km_fit(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Bool, 
 
 @always_inline
 def km_band(sv: Float64, vv: Float64, z: Float64, ci: Int) -> Tuple[Float64, Float64]:
-    """(lower, upper) of the band at survival `sv`, Greenwood variance `vv` (module docstring)."""
+    """(lower, upper) of the band at survival `sv`, Greenwood variance `vv` (module docstring). A negative Greenwood
+    sum (fractional weights: lifelines' integer part of the population) has no standard error: the band is NaN where
+    lifelines' is, always the one NaN word (survival/common.mojo `canon_nan`; lane diverge-survival-1, 2026-12-01:
+    the x86-64 and arm64 hosts wrote two NaN words, so fn-survival-km's weighted parts differed between them)."""
     if sv >= 1.0:
         return (1.0, 1.0)
     if sv <= 0.0:
@@ -390,10 +393,10 @@ def km_band(sv: Float64, vv: Float64, z: Float64, ci: Int) -> Tuple[Float64, Flo
         var v = logd(sv)
         var a = logd(0.0 - v)
         var shift = mul(z, se) / v  # negative: v = log S < 0
-        return (expd(0.0 - expd(a - shift)), expd(0.0 - expd(a + shift)))
+        return (canon_nan(expd(0.0 - expd(a - shift))), canon_nan(expd(0.0 - expd(a + shift))))
     if ci == KM_CI_LOG:
         var up = mul(sv, expd(mul(z, se)))
-        return (mul(sv, expd(0.0 - mul(z, se))), up if up < 1.0 else 1.0)
+        return (canon_nan(mul(sv, expd(0.0 - mul(z, se)))), up if up < 1.0 else 1.0)
     var half = mul(mul(z, sv), se)
     var lo = sv - half
     var hi = sv + half

@@ -661,13 +661,20 @@ def _sa_okeys(t: Int, g: GA):
 
 @always_inline
 def _sa_ogather(t: Int, g: GA):
-    """(column, place) t = c m + r: place r's feature (n5 the slot of the sorted keys): its column c value, and
-    (c = 0) its column of X."""
+    """(column, place) t = c m + r: place r's feature (n5 the slot of the sorted keys): its column c value, a NaN as
+    the one quiet NaN word, and (c = 0) its column of X.
+
+    lane diverge-survival-1 (2026-12-01): a constant feature's statistic, variances and Welford mean are 0 / 0 (its
+    sum of squares is 0). The hardware's NaN of an invalid division is not one word across columns (x86-64
+    0xFFC00000, NVIDIA 0x7FFFFFFF, arm64 and Metal 0x7FC00000), so x-neighbors-spatial-autocorr's moran and geary
+    parts (the constant column of the fixture) took three values; the `raw` part, without that column, agreed. Every
+    published NaN is now `_nan()`, the word the p-value columns already wrote."""
     var m = _w(g, W_M)
     var c = t // m
     var r = t - c * m
     var f = Int(_l(g, g.n5).unsafe_load(r) & Int64(0x7FFFFFFF))
-    _f(g, A_OUT).unsafe_store(t, _f(g, A_RES).unsafe_load(c * m + f))
+    var v = _f(g, A_RES).unsafe_load(c * m + f)
+    _f(g, A_OUT).unsafe_store(t, v if v == v else _nan())
     if c == 0:
         _i(g, A_ORDER).unsafe_store(r, _i(g, A_COLS).unsafe_load(f))
 
