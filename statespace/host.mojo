@@ -17,11 +17,12 @@ from core.host_parallel import host_parallelize
 from core.hostptr import i32_ptr
 from statespace.arith import SP, IP
 from statespace.request import (
-    KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_KIND_LINEAR, ss_ws_words,
+    KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_KIND_LINEAR, ss_ws_words,
     ss_status_raise,
 )
 from statespace.kalman import kf_filter_one, kf_smooth_one, kf_info_one, kf_ll_one
 from statespace.nonlinear import nl_filter_one
+from statespace.structural import uc_fit_one
 
 comptime SS_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
@@ -50,7 +51,12 @@ def ss_run_host(r: KalmanRequest) raises:
         _host_run[16](r)
     ss_status_raise(i32_ptr(r.out_status), r.nf)
     comptime if SS_HOST_SABOTAGE:
-        var first = ss_ptr(r.out_ll if r.op == SS_OP_LOGLIK else r.out_mean)
+        var target = r.out_mean
+        if r.op == SS_OP_LOGLIK:
+            target = r.out_ll
+        elif r.op == SS_OP_UC_FIT:
+            target = r.out_extra
+        var first = ss_ptr(target)
         first[0] = -first[0]
 
 
@@ -62,13 +68,24 @@ def _host_run[W: Int](r: KalmanRequest) raises:
     var op = r.op
     var kind = r.kind
     var smooth = op == SS_OP_SMOOTH
-    # the smoother's predicted means and covariances, and the log-likelihood terms (B, T), owned by this call
-    var pm = List[Float32](length=max(1, nf * nt * n if smooth else 1), fill=Float32(0.0))
-    var pc = List[Float32](length=max(1, nf * nt * n * n if smooth else 1), fill=Float32(0.0))
+    var uc = op == SS_OP_UC_FIT
+    var keep_all = smooth or uc
+    # the smoothers' predicted means and covariances, the structural fit's smoothed states before their transpose,
+    # and the log-likelihood terms (B, T), owned by this call
+    var pm = List[Float32](length=max(1, nf * nt * n if keep_all else 1), fill=Float32(0.0))
+    var pc = List[Float32](length=max(1, nf * nt * n * n if keep_all else 1), fill=Float32(0.0))
+    var sm = List[Float32](length=max(1, nf * nt * n if uc else 1), fill=Float32(0.0))
+    var sc = List[Float32](length=max(1, nf * nt * n * n if uc else 1), fill=Float32(0.0))
     var lt = List[Float32](length=max(1, nf * nt), fill=Float32(0.0))
     var pmp = pm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var pcp = pc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var smp = sm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var scp = sc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var ltp = lt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var extra = ss_ptr(r.out_extra)
+    var uc_flags = r.uc_flags
+    var uc_period = r.uc_period
+    var uc_maxiter = r.uc_maxiter
     var x = ss_ptr(r.x)
     var f = ss_ptr(r.f)
     var h = ss_ptr(r.h)
@@ -115,7 +132,8 @@ def _host_run[W: Int](r: KalmanRequest) raises:
                       imm mean, imm cov, imm llp, imm st, imm f_per, imm h_per, imm q_per, imm r_per, imm bo_per,
                       imm dof_per, imm x0_per, imm p0_per, imm info0, imm iv0_per, imm im0_per, imm tmodel,
                       imm omodel, imm sqrt_form, imm p_dt, imm p_sx, imm p_sy, imm p_alpha, imm p_beta, imm p_kappa,
-                      imm keep, imm keep_pred, imm per_task, imm wsw}:
+                      imm keep, imm keep_pred, imm per_task, imm wsw, imm uc, imm smp, imm scp, imm extra,
+                      imm uc_flags, imm uc_period, imm uc_maxiter}:
         var ws = List[Float32](length=wsw, fill=Float32(0.0))
         var wp = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var hi = min(nf, (c + 1) * per_task)
@@ -124,6 +142,9 @@ def _host_run[W: Int](r: KalmanRequest) raises:
             if op == SS_OP_INFO:
                 s = kf_info_one[W](b, nt, n, m, W, x, f, f_per, h, h_per, q, q_per, rr, r_per, bo, bo_per, dof,
                                    dof_per, x0, x0_per, p0, p0_per, info0, iv0, iv0_per, im0, im0_per, mean, cov, wp)
+            elif uc:
+                s = uc_fit_one[W](b, nt, n, W, uc_flags, uc_period, uc_maxiter, x, iv0, info0, smp, scp, pmp, pcp,
+                                  ltp, mean, cov, extra, wp)
             elif kind == SS_KIND_LINEAR:
                 s = kf_filter_one[W](b, nt, n, m, W, x, f, f_per, h, h_per, q, q_per, rr, r_per, bo, bo_per, dof,
                                      dof_per, x0, x0_per, p0, p0_per, mean, keep, cov, keep, pmp, pcp, keep_pred,
@@ -140,6 +161,8 @@ def _host_run[W: Int](r: KalmanRequest) raises:
         _ = len(ws)  # read through wp by every filter above
 
     host_parallelize(task, tasks)
-    _ = len(pm)  # read through pmp, pcp and ltp by every task above
+    _ = len(pm)  # read through pmp, pcp, smp, scp and ltp by every task above
     _ = len(pc)
+    _ = len(sm)
+    _ = len(sc)
     _ = len(lt)

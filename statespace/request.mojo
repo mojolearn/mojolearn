@@ -22,11 +22,13 @@ comptime SS_OP_FILTER = 1
 comptime SS_OP_SMOOTH = 2
 comptime SS_OP_LOGLIK = 3
 comptime SS_OP_INFO = 4
+comptime SS_OP_UC_FIT = 5
 
 # kinds of model
 comptime SS_KIND_LINEAR = 0
 comptime SS_KIND_EKF = 1
 comptime SS_KIND_UKF = 2
+comptime SS_KIND_UC = 3
 
 #: the largest state or observation dimension
 comptime SS_MAX_DIM = 16
@@ -45,6 +47,15 @@ comptime SS_ST_DOWNDATE = 8
 comptime SS_ST_Q_NOT_PD = 9
 comptime SS_ST_R_NOT_PD = 10
 comptime SS_ST_RANGE_ZERO = 11
+comptime SS_ST_UC_FAILED = 12
+
+# the structural model's components (statespace/structural.mojo)
+comptime SS_UC_LEVEL = 1
+comptime SS_UC_TREND = 2
+comptime SS_UC_STOCH_LEVEL = 4
+comptime SS_UC_STOCH_TREND = 8
+comptime SS_UC_STOCH_SEASONAL = 16
+comptime SS_UC_IRREGULAR = 32
 
 # the built-in nonlinear models (statespace/nonlinear.mojo)
 comptime SS_TM_CV = 1  # constant velocity, state (px, py, vx, vy)
@@ -84,6 +95,9 @@ def ss_status_text(word: Int32, filt: Int) -> String:
         return "ValueError: transition_covariance is not positive definite (the square-root form factors it)" + at
     if code == SS_ST_R_NOT_PD:
         return "ValueError: observation_covariance is not positive definite (the square-root form factors it)" + at
+    if code == SS_ST_UC_FAILED:
+        return (String("ValueError: the structural model has no likelihood at any variances (too few observed")
+                + " steps for its states, or a singular step)" + at)
     if code == SS_ST_RANGE_ZERO:
         return "ValueError: a state sits on the sensor (range 0), where the bearing is undefined" + at
     return "RuntimeError: unknown state-space status " + String(Int(word)) + at
@@ -179,6 +193,10 @@ struct KalmanRequest(Copyable, Movable):
     var p_alpha: Int
     var p_beta: Int
     var p_kappa: Int
+    var uc_flags: Int  # structural model: SS_UC_* bits
+    var uc_period: Int  # the seasonal period (0: none)
+    var uc_maxiter: Int  # Nelder-Mead iterations at most
+    var out_extra: Int  # structural model: (B, n_params + 4) words: the variances, llf, aic, bic, nobs used
 
     def __init__(out self):
         self.op = 0
@@ -223,9 +241,13 @@ struct KalmanRequest(Copyable, Movable):
         self.p_alpha = 0
         self.p_beta = 0
         self.p_kappa = 0
+        self.uc_flags = 0
+        self.uc_period = 0
+        self.uc_maxiter = 0
+        self.out_extra = 0
 
 
-comptime SS_REQUEST_WORDS = 42
+comptime SS_REQUEST_WORDS = 46
 
 
 def f32_bits(v: Float32) -> Int:
@@ -243,7 +265,7 @@ def ss_request_words(r: KalmanRequest) -> List[Int64]:
         r.op, r.kind, r.nb, r.nf, r.nt, r.n, r.m, r.x, r.f, r.f_per, r.h, r.h_per, r.q, r.q_per, r.r, r.r_per,
         r.bo, r.bo_per, r.dof, r.dof_per, r.x0, r.x0_per, r.p0, r.p0_per, r.info0, r.iv0, r.iv0_per, r.im0,
         r.im0_per, r.out_mean, r.out_cov, r.out_ll, r.out_status, r.tmodel, r.omodel, r.sqrt_form, r.p_dt,
-        r.p_sx, r.p_sy, r.p_alpha, r.p_beta, r.p_kappa,
+        r.p_sx, r.p_sy, r.p_alpha, r.p_beta, r.p_kappa, r.uc_flags, r.uc_period, r.uc_maxiter, r.out_extra,
     ]
     for i in range(len(vals)):  # driver-loop: over the request's fields
         w.append(Int64(vals[i]))
@@ -299,6 +321,10 @@ def ss_request_read(address: Int, count: Int) raises -> KalmanRequest:
     r.p_alpha = Int(p[39])
     r.p_beta = Int(p[40])
     r.p_kappa = Int(p[41])
+    r.uc_flags = Int(p[42])
+    r.uc_period = Int(p[43])
+    r.uc_maxiter = Int(p[44])
+    r.out_extra = Int(p[45])
     if r.nb != 4 and r.nb != 8 and r.nb != 16:
         raise Error("RuntimeError: state-space request: dimension bucket " + String(r.nb))
     return r^
@@ -321,8 +347,8 @@ def ss_writes_cov(r: KalmanRequest) -> Bool:
 
 
 def ss_needs_pred(r: KalmanRequest) -> Bool:
-    """Whether the run keeps every step's predicted mean and covariance (the smoother reads them)."""
-    return r.op == SS_OP_SMOOTH
+    """Whether the run keeps every step's predicted mean and covariance (the smoothers read them)."""
+    return r.op == SS_OP_SMOOTH or r.op == SS_OP_UC_FIT
 
 
 def ss_status_raise(st: MutPointer[Int32, MutUntrackedOrigin], filters: Int) raises:

@@ -26,11 +26,12 @@ from core.transfer import transfer_upload_ptr, transfer_download_f32_into, trans
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from statespace.arith import SP, IP
 from statespace.request import (
-    KalmanRequest, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_KIND_LINEAR, ss_ws_words, ss_local_words,
-    ss_arena_words, ss_status_raise,
+    KalmanRequest, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_KIND_LINEAR, ss_ws_words,
+    ss_local_words, ss_arena_words, ss_status_raise,
 )
 from statespace.kalman import kf_filter_one, kf_smooth_one, kf_info_one, kf_ll_one
 from statespace.nonlinear import nl_filter_one
+from statespace.structural import uc_fit_one, uc_params, UC_EXTRA
 
 #: Threads per block (one filter per thread).
 comptime SS_TPB = 64
@@ -130,6 +131,26 @@ def ss_nonlinear_kernel[W: Int](
     _ = lw^
 
 
+def ss_uc_kernel[W: Int](
+    nf: Int32, nt: Int32, n: Int32, flags: Int32, period: Int32, maxiter: Int32, x: SP, start: SP,
+    has_start: Int32, smean: SP, scov: SP, pm: SP, pc: SP, llt: SP, out_mean: SP, out_cov: SP, extra: SP, st: IP,
+    arena: SP,
+):
+    """The structural fit of series b = this thread (statespace/structural.mojo `uc_fit_one`)."""
+    var b = _tid()
+    if b >= Int(nf):
+        return
+    comptime LW = ss_local_words(W)
+    var lw = Array[Float32, LW](uninitialized=True)
+    var lw_p: SP = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ws = _thread_ws(arena, b, W, lw_p)
+    st[b] = uc_fit_one[W](
+        b, Int(nt), Int(n), W, Int(flags), Int(period), Int(maxiter), x, start, Int(has_start), smean, scov, pm,
+        pc, llt, out_mean, out_cov, extra, ws,
+    )
+    _ = lw^
+
+
 def ss_ll_kernel(nf: Int32, nt: Int32, llt: SP, out_ll: SP):
     """out_ll[b] = the fixed tree sum of filter b's terms (statespace/kalman.mojo `kf_ll_one`)."""
     var b = _tid()
@@ -185,7 +206,10 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
     var n = r.n
     var m = r.m
     var smooth = r.op == SS_OP_SMOOTH
+    var uc = r.op == SS_OP_UC_FIT
+    var keep_all = smooth or uc
     var keep = 0 if r.op == SS_OP_LOGLIK else 1
+    var extra_words = nf * (uc_params(r.uc_flags, r.uc_period) + UC_EXTRA) if uc else 1
     var d_x = _up(ctx, r.x, nf * nt * m)
     var d_f = _up(ctx, r.f, _model_words(r.f_per, nf, n * n))
     var d_h = _up(ctx, r.h, _model_words(r.h_per, nf, m * n))
@@ -195,19 +219,32 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
     var d_dof = _up(ctx, r.dof, _model_words(r.dof_per, nf, m))
     var d_x0 = _up(ctx, r.x0, _model_words(r.x0_per, nf, n))
     var d_p0 = _up(ctx, r.p0, _model_words(r.p0_per, nf, n * n))
-    var d_iv0 = _up(ctx, r.iv0 if r.info0 != 0 else 0, _model_words(r.iv0_per, nf, n))
+    # the information prior (n words, or one per filter), or the structural fit's start variances (k words)
+    var iv0_words = uc_params(r.uc_flags, r.uc_period) if uc else _model_words(r.iv0_per, nf, n)
+    var d_iv0 = _up(ctx, r.iv0 if r.info0 != 0 else 0, iv0_words)
     var d_im0 = _up(ctx, r.im0 if r.info0 != 0 else 0, _model_words(r.im0_per, nf, n * n))
     var mean_words = nf * nt * n if keep != 0 else 1
     var cov_words = nf * nt * n * n if keep != 0 else 1
     var d_mean = ctx.enqueue_create_buffer[DType.float32](max(1, mean_words))
     var d_cov = ctx.enqueue_create_buffer[DType.float32](max(1, cov_words))
-    var d_pm = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n if smooth else 1))
-    var d_pc = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n * n if smooth else 1))
+    var d_pm = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n if keep_all else 1))
+    var d_pc = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n * n if keep_all else 1))
+    var d_sm = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n if uc else 1))
+    var d_sc = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n * n if uc else 1))
+    var d_extra = ctx.enqueue_create_buffer[DType.float32](max(1, extra_words))
     var d_lt = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt))
     var d_ll = ctx.enqueue_create_buffer[DType.float32](max(1, nf))
     var d_st = ctx.enqueue_create_buffer[DType.int32](max(1, nf))
     var d_arena = ctx.enqueue_create_buffer[DType.float32](ss_arena_words(W, nf))
-    if r.op == SS_OP_INFO:
+    if uc:
+        ctx.enqueue_function[ss_uc_kernel[W]](
+            Int32(nf), Int32(nt), Int32(n), Int32(r.uc_flags), Int32(r.uc_period), Int32(r.uc_maxiter),
+            d_x.unsafe_ptr(), d_iv0.unsafe_ptr(), Int32(r.info0), d_sm.unsafe_ptr(), d_sc.unsafe_ptr(),
+            d_pm.unsafe_ptr(), d_pc.unsafe_ptr(), d_lt.unsafe_ptr(), d_mean.unsafe_ptr(), d_cov.unsafe_ptr(),
+            d_extra.unsafe_ptr(), d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
+            grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
+        )
+    elif r.op == SS_OP_INFO:
         ctx.enqueue_function[ss_info_kernel[W]](
             Int32(nf), Int32(nt), Int32(n), Int32(m), d_x.unsafe_ptr(), d_f.unsafe_ptr(), Int32(r.f_per),
             d_h.unsafe_ptr(), Int32(r.h_per), d_q.unsafe_ptr(), Int32(r.q_per), d_r.unsafe_ptr(), Int32(r.r_per),
@@ -247,6 +284,8 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
         transfer_download_f32_into[_SS_POOL](ctx, d_cov, nf * nt * n * n, f32_ptr(r.out_cov))
     else:
         transfer_download_f32_into[_SS_POOL](ctx, d_ll, nf, f32_ptr(r.out_ll))
+    if uc:
+        transfer_download_f32_into[_SS_POOL](ctx, d_extra, extra_words, f32_ptr(r.out_extra))
     transfer_download_i32_into[_SS_POOL_I32](ctx, d_st, nf, i32_ptr(r.out_status))
     # every buffer below was read by the launches above; named after the downloads' waits (AGENTS.md part 6)
     _ = d_x^
@@ -264,6 +303,9 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
     _ = d_cov^
     _ = d_pm^
     _ = d_pc^
+    _ = d_sm^
+    _ = d_sc^
+    _ = d_extra^
     _ = d_lt^
     _ = d_ll^
     _ = d_st^
