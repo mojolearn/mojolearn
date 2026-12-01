@@ -14,7 +14,7 @@ from bindings.py_balanced import py_type, py_setattr
 from bindings.py_attr import py_attr
 from bindings.admitted_input_unpack import AdmittedX
 from bindings.causal_unpack import (
-    CVec, vec64, vec64_n, treatment64, mat32, x_ptr, f64_out, f32_out, i64_out, causal_device, as_float, as_int,
+    CVec, vec64, vec64_n, treatment64, mat32, x_ptr, f64_out, f32_out, i64_out, causal_device_host, as_float, as_int,
     logit_spec, linear_spec, as_bool,
 )
 from causal.common import F32P, F64P, ptr32, ptr64, hstack_f32, count_treated, mean_of, to_i64
@@ -44,7 +44,7 @@ def causal_dr_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
     var b = mods.module("builtins")
     var who = String("DRLearner")
     var model = args[0]
-    causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
+    causal_device_host(py_attr(model, "device"), "mojolearn." + who, context, b)
     if args[5] is not None:
         raise Error("NotImplementedError: DRLearner: sample_weight is not supported; pass None")
     if args[6] is not None:
@@ -163,7 +163,7 @@ def causal_dr_effect(args: PythonObject, context: PythonObject) raises -> Python
     var b = mods.module("builtins")
     var who = String("DRLearner")
     var model = args[0]
-    causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
+    causal_device_host(py_attr(model, "device"), "mojolearn." + who, context, b)
     if as_float(args[3], b) != 0.0 or as_float(args[4], b) != 1.0:
         raise Error("ValueError: DRLearner: the treatment is binary; T0 must be 0 and T1 must be 1")
     var want_mean = as_bool(args[2], b)

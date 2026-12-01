@@ -23,12 +23,21 @@ AREAS. The trapezoid rule (sklearn.metrics.auc): the fixed fold of (x_{i+1} - x_
 (area - baseline) / (perfect area - baseline), the baseline the triangle under the line from (0, 0) to the perfect
 curve's last point.
 
+THE DEVICE COLUMN (lane cov-nf-c-gpu-causal, 2026-12-01): causal/device.mojo sorts on the device
+(core/device_sort64.mojo, this order), places, scans and folds with the bodies of causal/bodies.mojo, which every
+host loop here calls too: host bits unchanged.
+
 No module state.
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.host_sort64 import host_sort_ids64
+from std.memory import bitcast
 from causal.common import F64P, mul, fixed_sum, fixed_prefix, tasks_for, ptr64, ptri, rows_where, canon_nan
+from core.d64_words import dneg, dfrom_int
+from causal.bodies import (
+    w64, wu32, curve_place_row, curve_point, counts_row, perfect_uplift_value, perfect_qini_r, trapezoid, auc_score,
+)
 
 
 struct Curve(Movable):
@@ -42,118 +51,90 @@ struct Curve(Movable):
 
 
 def curve(y: F64P, u: F64P, t: F64P, n: Int, qini: Bool) -> Curve:
-    """The uplift (qini False) or Qini curve of the n rows (module docstring)."""
+    """The uplift (qini False) or Qini curve of the n rows (module docstring). The row steps are causal/bodies.mojo's,
+    which the device column (causal/device.mojo `dev_curve`) runs too."""
     var keys = List[Float64](length=n, fill=0.0)
-    var kp = ptr64(keys)
+    var kw = w64(Int(keys.unsafe_ptr()))
+    var uw = w64(Int(u))
+    var yw = w64(Int(y))
+    var tw = w64(Int(t))
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
 
-    def negate(unit: Int) {imm chunk, imm n, imm u, imm kp}:
+    def negate(unit: Int) {imm chunk, imm n, imm uw, imm kw}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            kp[i] = -u[i]
+            kw[i] = dneg(uw[i])
 
     host_parallelize(negate, units)
-    var order = host_sort_ids64(kp, n)
+    var order = host_sort_ids64(ptr64(keys), n)
+    var ids = List[UInt32](length=n, fill=UInt32(0))
+    var iw = wu32(Int(ids.unsafe_ptr()))
     var op = ptri(order)
-    var tr = List[Float64](length=n, fill=0.0)
-    var yt = List[Float64](length=n, fill=0.0)
-    var yc = List[Float64](length=n, fill=0.0)
-    var last = List[Float64](length=n, fill=0.0)
-    var trp = ptr64(tr)
-    var ytp = ptr64(yt)
-    var ycp = ptr64(yc)
-    var lp = ptr64(last)
 
-    def place(unit: Int) {imm chunk, imm n, imm op, imm y, imm t, imm u, imm trp, imm ytp, imm ycp, imm lp}:
+    def narrow(unit: Int) {imm chunk, imm n, imm op, imm iw}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions (n < 2^32)
+            iw[r] = UInt32(op[r])
+
+    host_parallelize(narrow, units)
+    var cols = List[Float64](length=4 * n, fill=0.0)  # treated flag, treated outcome, control outcome, last-of-run
+    var cw = w64(Int(cols.unsafe_ptr()))
+
+    def place(unit: Int) {imm chunk, imm n, imm iw, imm yw, imm tw, imm uw, imm cw}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            var i = op[r]
-            if t[i] == 1.0:
-                trp[r] = 1.0
-                ytp[r] = y[i]
-            else:
-                ycp[r] = y[i]
-            lp[r] = 1.0 if (r == n - 1 or u[i] != u[op[r + 1]]) else 0.0
+            curve_place_row(r, n, iw, yw, tw, uw, cw)
 
     host_parallelize(place, units)
-    var cnt = List[Float64](length=n, fill=0.0)
-    var sy1 = List[Float64](length=n, fill=0.0)
-    var sy0 = List[Float64](length=n, fill=0.0)
-    fixed_prefix(trp, n, ptr64(cnt))
-    fixed_prefix(ytp, n, ptr64(sy1))
-    fixed_prefix(ycp, n, ptr64(sy0))
-    var at = rows_where(lp, n, 1.0)
+    var pre = List[Float64](length=3 * n, fill=0.0)
+    var cp = ptr64(cols)
+    var pp = ptr64(pre)
+    for v in range(3):  # driver-loop: over the three prefix sums (each one fixed prefix of n words)
+        fixed_prefix(cp + v * n, n, pp + v * n)
+    var at = rows_where(cp + 3 * n, n, 1.0)
     var m = len(at)
     var xs = List[Float64](length=m + 1, fill=0.0)
     var ys = List[Float64](length=m + 1, fill=0.0)
-    var xp = ptr64(xs)
-    var yp = ptr64(ys)
+    var xw = w64(Int(xs.unsafe_ptr()))
+    var yw2 = w64(Int(ys.unsafe_ptr()))
     var ap = ptri(at)
-    var cp = ptr64(cnt)
-    var s1p = ptr64(sy1)
-    var s0p = ptr64(sy0)
+    var pw = w64(Int(pre.unsafe_ptr()))
     var units2 = tasks_for(m, m)
     var chunk2 = host_predict_chunk(m, units2)
 
-    def point(unit: Int) {imm chunk2, imm m, imm ap, imm cp, imm s1p, imm s0p, imm xp, imm yp, imm qini}:
+    def point(unit: Int) {imm chunk2, imm m, imm n, imm ap, imm pw, imm xw, imm yw2, imm qini}:
         for q in range(unit * chunk2, min((unit + 1) * chunk2, m)):  # this task's points
             var r = ap[q]
-            var k = Float64(r + 1)
-            var nt = cp[r]
-            var nc = k - nt
-            var value = Float64(0.0)
-            if qini:
-                var ratio = nt / nc if nc != 0.0 else 0.0
-                value = s1p[r] - mul(s0p[r], ratio)
-            else:
-                var a = s1p[r] / nt if nt != 0.0 else 0.0
-                var b = s0p[r] / nc if nc != 0.0 else 0.0
-                value = mul(a - b, k)
-            xp[q + 1] = k
-            yp[q + 1] = value
+            xw[q + 1] = dfrom_int(r + 1)
+            yw2[q + 1] = curve_point(r, pw[r], pw[n + r], pw[2 * n + r], qini)
 
     host_parallelize(point, units2)
     _ = len(keys)
     _ = len(order)
-    _ = len(tr)
-    _ = len(yt)
-    _ = len(yc)
-    _ = len(last)
-    _ = len(cnt)
-    _ = len(sy1)
-    _ = len(sy0)
+    _ = len(ids)
+    _ = len(cols)
+    _ = len(pre)
     _ = len(at)
     return Curve(xs^, ys^)
 
 
 def _counts(y: F64P, t: F64P, n: Int) -> Tuple[Float64, Float64, Float64, Float64, Float64]:
-    """(control responders, treated non-responders, treated rows, treated outcome sum, control outcome sum)."""
-    var cr = List[Float64](length=n, fill=0.0)
-    var tn = List[Float64](length=n, fill=0.0)
-    var y1 = List[Float64](length=n, fill=0.0)
-    var y0 = List[Float64](length=n, fill=0.0)
-    var crp = ptr64(cr)
-    var tnp = ptr64(tn)
-    var y1p = ptr64(y1)
-    var y0p = ptr64(y0)
+    """(control responders, treated non-responders, treated rows, treated outcome sum, control outcome sum): the
+    folds of the five vectors of causal/bodies.mojo `counts_row` (the device's `dev_counts`)."""
+    var cols = List[Float64](length=5 * n, fill=0.0)
+    var cw = w64(Int(cols.unsafe_ptr()))
+    var yw = w64(Int(y))
+    var tw = w64(Int(t))
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
 
-    def run(unit: Int) {imm chunk, imm n, imm y, imm t, imm crp, imm tnp, imm y1p, imm y0p}:
+    def run(unit: Int) {imm chunk, imm n, imm yw, imm tw, imm cw}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if t[i] == 1.0:
-                y1p[i] = y[i]
-                tnp[i] = 1.0 if y[i] == 0.0 else 0.0
-            else:
-                y0p[i] = y[i]
-                crp[i] = 1.0 if y[i] == 1.0 else 0.0
+            counts_row(i, n, yw, tw, cw)
 
     host_parallelize(run, units)
-    var n1 = fixed_sum(t, n)
-    var tally = (fixed_sum(crp, n), fixed_sum(tnp, n), n1, fixed_sum(y1p, n), fixed_sum(y0p, n))
-    _ = len(cr)
-    _ = len(tn)
-    _ = len(y1)
-    _ = len(y0)
+    var cp = ptr64(cols)
+    var tally = (fixed_sum(cp + n, n), fixed_sum(cp + 2 * n, n), fixed_sum(cp, n), fixed_sum(cp + 3 * n, n),
+                 fixed_sum(cp + 4 * n, n))
+    _ = len(cols)
     return tally
 
 
@@ -162,17 +143,18 @@ def perfect_uplift(y: F64P, t: F64P, n: Int) -> Curve:
     var c = _counts(y, t, n)
     var use_y = c[0] > c[1]
     var pu = List[Float64](length=n, fill=0.0)
-    var pp = ptr64(pu)
+    var pw = w64(Int(pu.unsafe_ptr()))
+    var yw = w64(Int(y))
+    var tw = w64(Int(t))
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
 
-    def run(unit: Int) {imm chunk, imm n, imm y, imm t, imm pp, imm use_y}:
+    def run(unit: Int) {imm chunk, imm n, imm yw, imm tw, imm pw, imm use_y}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            var same = 2.0 if y[i] == t[i] else 0.0
-            pp[i] = same + (y[i] if use_y else t[i])
+            pw[i] = perfect_uplift_value(yw[i], tw[i], use_y)
 
     host_parallelize(run, units)
-    var cv = curve(y, pp, t, n, False)
+    var cv = curve(y, ptr64(pu), t, n, False)
     _ = len(pu)
     return cv^
 
@@ -180,12 +162,11 @@ def perfect_uplift(y: F64P, t: F64P, n: Int) -> Curve:
 def perfect_qini(y: F64P, t: F64P, n: Int, negative_effect: Bool) -> Curve:
     """The perfect Qini curve of a binary outcome (module docstring)."""
     var c = _counts(y, t, n)
-    var n1 = c[2]
-    var n0 = Float64(n) - n1
-    var r = c[3] - mul(n1, c[4]) / n0
+    var r = bitcast[DType.float64](perfect_qini_r(n, bitcast[DType.uint64](c[2]), bitcast[DType.uint64](c[3]),
+                                                  bitcast[DType.uint64](c[4])))
     var xs = List[Float64](length=3, fill=0.0)
     var ys = List[Float64](length=3, fill=0.0)
-    xs[2] = Float64(n)
+    xs[2] = bitcast[DType.float64](dfrom_int(n))
     if negative_effect:
         xs[1] = c[3]
         ys[1] = c[3]
@@ -208,9 +189,13 @@ def auc(c: Curve) -> Float64:
     var units = tasks_for(m - 1, m)
     var chunk = host_predict_chunk(m - 1, units)
 
-    def run(unit: Int) {imm chunk, imm m, imm xp, imm yp, imm tp}:
+    var tw = w64(Int(tp))
+    var xw = w64(Int(xp))
+    var yw = w64(Int(yp))
+
+    def run(unit: Int) {imm chunk, imm m, imm xw, imm yw, imm tw}:
         for i in range(unit * chunk, min((unit + 1) * chunk, m - 1)):  # this task's segments
-            tp[i] = mul(xp[i + 1] - xp[i], yp[i] + yp[i + 1]) / 2.0
+            tw[i] = trapezoid(xw[i], xw[i + 1], yw[i], yw[i + 1])
 
     host_parallelize(run, units)
     var a = fixed_sum(tp, m - 1)
@@ -220,8 +205,8 @@ def auc(c: Curve) -> Float64:
 
 def _score(actual: Curve, perfect: Curve) -> Float64:
     var k = len(perfect.x) - 1
-    var baseline = mul(perfect.x[k], perfect.y[k]) / 2.0
-    return canon_nan((auc(actual) - baseline) / (auc(perfect) - baseline))
+    return bitcast[DType.float64](auc_score(bitcast[DType.uint64](auc(actual)), bitcast[DType.uint64](auc(perfect)),
+                                            bitcast[DType.uint64](perfect.x[k]), bitcast[DType.uint64](perfect.y[k])))
 
 
 def uplift_auc(y: F64P, u: F64P, t: F64P, n: Int) -> Float64:

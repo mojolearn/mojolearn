@@ -21,6 +21,10 @@ each arm under the ATE weights 1 / e and 1 / (1 - e), (sum w)^2 / sum w^2; and p
 difference (m1 - m0) / sqrt((v1 + v0) / 2) unweighted and under the ATE weights. The denominator is the unweighted
 pooled standard deviation in both (Austin and Stuart 2015, Statistics in Medicine 34(28)), variances with ddof 1.
 
+THE DEVICE COLUMN (lane cov-nf-c-gpu-causal, 2026-12-01): causal/device.mojo runs the scores, the clip, the Crump
+search, the trimming and the overlap diagnostics from the bodies of causal/bodies.mojo, which the host loops here call
+too (the arithmetic of this file is word for word what it was: host bits unchanged).
+
 No module state.
 """
 from core.host_parallel import host_parallelize
@@ -31,6 +35,10 @@ from causal.common import (
     gather_f64, rows_where, canon_nan,
 )
 from causal.nuisance import LogitSpec, logit_fit, logit_proba
+from causal.bodies import (
+    w64, clip_word, crump_term, crump_inside, crump_trims, crump_alpha_word, trim_keep, arm_weight, smd_word,
+)
+from std.memory import bitcast
 
 comptime TRIM_NONE = 0
 comptime TRIM_BOUNDS = 1
@@ -62,14 +70,13 @@ def clip_into(p: F64P, n: Int, lo: Float64, hi: Float64):
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
 
-    def run(unit: Int) {imm chunk, imm n, imm p, imm lo, imm hi}:
+    var pw = w64(Int(p))
+    var low = bitcast[DType.uint64](lo)
+    var high = bitcast[DType.uint64](hi)
+
+    def run(unit: Int) {imm chunk, imm n, imm pw, imm low, imm high}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            var v = p[i]
-            if v < lo:
-                v = lo
-            if v > hi:
-                v = hi
-            p[i] = v
+            pw[i] = clip_word(pw[i], low, high)  # THE ONE BODY (causal/bodies.mojo), the device's k_clip too
 
     host_parallelize(run, units)
 
@@ -90,9 +97,12 @@ def crump_alpha(p: F64P, n: Int) -> Float64:
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
 
-    def terms(unit: Int) {imm chunk, imm n, imm p, imm gp}:
+    var pw = w64(Int(p))
+    var gw = w64(Int(gp))
+
+    def terms(unit: Int) {imm chunk, imm n, imm pw, imm gw}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            gp[i] = 1.0 / mul(p[i], 1.0 - p[i])
+            gw[i] = crump_term(pw[i])
 
     host_parallelize(terms, units)
     var total = fixed_sum(gp, n)
@@ -112,24 +122,24 @@ def crump_alpha(p: F64P, n: Int) -> Float64:
     for u in range(units):  # small-loop(one maximum per task; a selection, order-free)
         if maxes[u] > gmax:
             gmax = maxes[u]
-    if gmax <= mul(2.0, mean):
+    _ = mean
+    if not crump_trims(bitcast[DType.uint64](gmax), bitcast[DType.uint64](total), n):
         return 0.0
     var order = host_sort_ids64(gp, n)
     var sorted = List[Float64](length=n, fill=0.0)
     gather_f64(gp, order, ptr64(sorted))
     var prefix = List[Float64](length=n, fill=0.0)
     fixed_prefix(ptr64(sorted), n, ptr64(prefix))
-    var sp = ptr64(sorted)
-    var pp = ptr64(prefix)
+    var sp = w64(Int(sorted.unsafe_ptr()))
+    var pp = w64(Int(prefix.unsafe_ptr()))
     var best = List[Int](length=units, fill=0)
     var bp = ptri(best)
 
     def search(unit: Int) {imm chunk, imm n, imm sp, imm pp, imm bp}:
         var found = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            var k = i + 1
-            if sp[i] <= mul(2.0, pp[i]) / Float64(k):
-                found = k
+            if crump_inside(sp[i], pp[i], i + 1):
+                found = i + 1
         bp[unit] = found
 
     host_parallelize(search, units)
@@ -139,8 +149,7 @@ def crump_alpha(p: F64P, n: Int) -> Float64:
             kstar = best[u]
     if kstar < 1:
         kstar = 1
-    var gamma = mul(2.0, prefix[kstar - 1]) / Float64(kstar)
-    var alpha = 0.5 - sqrtd(0.25 - 1.0 / gamma)
+    var alpha = bitcast[DType.float64](crump_alpha_word(pp[kstar - 1], kstar))
     _ = len(g)
     _ = len(sorted)
     _ = len(prefix)
@@ -155,10 +164,14 @@ def trim_mask(p: F64P, n: Int, lower: Float64, upper: Float64, dst: U8P) -> Int:
     var counts = List[Int](length=units, fill=0)
     var cp = ptri(counts)
 
-    def run(unit: Int) {imm chunk, imm n, imm p, imm lower, imm upper, imm dst, imm cp}:
+    var pw = w64(Int(p))
+    var low = bitcast[DType.uint64](lower)
+    var high = bitcast[DType.uint64](upper)
+
+    def run(unit: Int) {imm chunk, imm n, imm pw, imm low, imm high, imm dst, imm cp}:
         var c = 0
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            var keep = p[i] >= lower and p[i] <= upper
+            var keep = trim_keep(pw[i], low, high)  # THE ONE BODY, the device's k_trim too
             dst[i] = UInt8(1) if keep else UInt8(0)
             if keep:
                 c += 1
@@ -226,7 +239,7 @@ def _arm_stats(p: F64P, rows: List[Int], treated: Bool, mut o: Overlap):
                 mn = e
             if e > mx:
                 mx = e
-            var weight = 1.0 / e if treated else 1.0 / (1.0 - e)
+            var weight = bitcast[DType.float64](arm_weight(bitcast[DType.uint64](e), treated))  # the device's body
             wp[i] = weight
             w2p[i] = mul(weight, weight)
         lop[unit] = mn
@@ -280,7 +293,7 @@ def _column_moments(x: F32P, d: Int, j: Int, rows: List[Int], p: F64P, treated: 
             var i = rp[r]
             var value = Float64(x[i * d + j])
             var e = p[i]
-            var weight = 1.0 / e if treated else 1.0 / (1.0 - e)
+            var weight = bitcast[DType.float64](arm_weight(bitcast[DType.uint64](e), treated))  # the device's body
             vp[r] = value
             wp[r] = weight
             wvp[r] = mul(weight, value)
@@ -336,8 +349,10 @@ def overlap(x: F32P, d: Int, t: F64P, p: F64P, n: Int) -> Overlap:
     for j in range(d):  # driver-loop: over the covariates (each a fixed fold over the rows)
         var a = _column_moments(x, d, j, r1, p, True)
         var b = _column_moments(x, d, j, r0, p, False)
-        var pooled = sqrtd(mul(0.5, a.var1 + b.var1))
-        o.smd[j] = canon_nan((a.mean - b.mean) / pooled)
-        o.smd_weighted[j] = canon_nan((a.wmean - b.wmean) / pooled)
+        var v1 = bitcast[DType.uint64](a.var1)
+        var v0 = bitcast[DType.uint64](b.var1)
+        o.smd[j] = bitcast[DType.float64](smd_word(bitcast[DType.uint64](a.mean), bitcast[DType.uint64](b.mean), v1, v0))
+        o.smd_weighted[j] = bitcast[DType.float64](smd_word(bitcast[DType.uint64](a.wmean),
+                                                            bitcast[DType.uint64](b.wmean), v1, v0))
     _ = len(counts)
     return o^

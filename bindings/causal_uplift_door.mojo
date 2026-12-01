@@ -5,7 +5,9 @@ family's entry (bindings/causal_family_door.mojo `x_causal_c`) for CAUSAL_OP_MET
 CAUSAL_OP_UPLIFT_CURVE and CAUSAL_OP_UPLIFT_SCORE.
 
 UNPACK: the learner's fields and the call's arguments (bindings/causal_unpack.mojo). RUN: causal/meta.mojo and
-causal/uplift.mojo on the host cores with the GIL released. PACK: the learner's coefficient words, the effects,
+causal/uplift.mojo on the host cores with the GIL released; the curves and scores, on a device call, one request to
+the GPU binding `_mojolearn_x_causal` (causal/device.mojo; lane cov-nf-c-gpu-causal, 2026-12-01). The learners' fits
+and effects run on the host cores. PACK: the learner's coefficient words, the effects,
 the curves or the scores. No module state.
 """
 from std.python import Python, PythonObject
@@ -14,13 +16,15 @@ from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr
 from bindings.py_attr import py_attr
 from bindings.causal_unpack import (
-    CVec, vec64, vec64_n, treatment64, mat32, x_ptr, f64_out, f32_out, causal_device, as_float, as_int, as_bool,
+    CVec, vec64, vec64_n, treatment64, mat32, x_ptr, f64_out, f32_out, causal_device, causal_device_host, causal_image, causal_run, as_float, as_int,
+    as_bool,
     logit_spec, linear_spec,
 )
 from causal.common import F32P, F64P, ptr32, ptr64, count_treated, any_not_binary, mean_of
 from causal.nuisance import LogitSpec, LinearSpec
 from causal.meta import META_S, META_T, META_X, meta_fit, meta_effect, meta_rows, meta_width
 from causal.uplift import Curve, curve, perfect_uplift, perfect_qini, uplift_auc, qini_auc
+from causal.request import Words, DOP_CURVE, DOP_SCORE
 
 #: The curve kinds of CAUSAL_OP_UPLIFT_CURVE and the score kinds of CAUSAL_OP_UPLIFT_SCORE.
 comptime CURVE_UPLIFT = 0
@@ -65,7 +69,7 @@ def causal_meta_fit(args: PythonObject, context: PythonObject) raises -> PythonO
     var model = args[0]
     var kind = as_int(args[1], b)
     var who = _meta_name(kind)
-    causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
+    causal_device_host(py_attr(model, "device"), "mojolearn." + who, context, b)
     _common_checks(model, who, b)
     var inf = args[5]
     if inf is not None:
@@ -134,7 +138,7 @@ def causal_meta_effect(args: PythonObject, context: PythonObject) raises -> Pyth
     var model = args[0]
     var kind = as_int(args[1], b)
     var who = _meta_name(kind)
-    causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
+    causal_device_host(py_attr(model, "device"), "mojolearn." + who, context, b)
     if as_float(args[4], b) != 0.0 or as_float(args[5], b) != 1.0:
         raise Error("ValueError: " + who + ": the treatment is binary; T0 must be 0 and T1 must be 1")
     var want_mean = as_bool(args[3], b)
@@ -182,7 +186,8 @@ def causal_uplift_curve(args: PythonObject, context: PythonObject) raises -> Pyt
         who = "perfect_uplift_curve"
     elif kind == CURVE_PERFECT_QINI:
         who = "perfect_qini_curve"
-    causal_device(args[5], "mojolearn." + who, context, b)
+    var device = causal_device(args[5], "mojolearn." + who, context, b)
+    var image = causal_image(device, context, "mojolearn." + who, b)
     var y = vec64(args[1], who, "y_true", context)
     var n = y.n
     var t = treatment64(args[3], n, who, context)
@@ -196,15 +201,36 @@ def causal_uplift_curve(args: PythonObject, context: PythonObject) raises -> Pyt
     var tp = t.ptr()
     var up = u.ptr()
     var c = Curve(List[Float64](), List[Float64]())
-    with GILReleased(Python()):
-        if kind == CURVE_UPLIFT:
-            c = curve(yp, up, tp, n, False)
-        elif kind == CURVE_QINI:
-            c = curve(yp, up, tp, n, True)
-        elif kind == CURVE_PERFECT_UPLIFT:
-            c = perfect_uplift(yp, tp, n)
-        else:
-            c = perfect_qini(yp, tp, n, negative)
+    if image is None:
+        with GILReleased(Python()):
+            if kind == CURVE_UPLIFT:
+                c = curve(yp, up, tp, n, False)
+            elif kind == CURVE_QINI:
+                c = curve(yp, up, tp, n, True)
+            elif kind == CURVE_PERFECT_UPLIFT:
+                c = perfect_uplift(yp, tp, n)
+            else:
+                c = perfect_qini(yp, tp, n, negative)
+    else:
+        var xs = List[Float64](length=n + 3, fill=0.0)
+        var ys = List[Float64](length=n + 3, fill=0.0)
+        var count = List[Int64](length=1, fill=Int64(0))
+        var w = Words(DOP_CURVE)
+        w.put(kind)
+        w.put(Int(yp))
+        w.put(Int(up) if (kind == CURVE_UPLIFT or kind == CURVE_QINI) else 0)
+        w.put(Int(tp))
+        w.put(n)
+        w.put(1 if negative else 0)
+        w.put(Int(xs.unsafe_ptr()))
+        w.put(Int(ys.unsafe_ptr()))
+        w.put(Int(count.unsafe_ptr()))
+        causal_run(image, w)
+        var m = Int(count[0])
+        xs.resize(m, 0.0)
+        ys.resize(m, 0.0)
+        c = Curve(xs^, ys^)
+        _ = len(count)
     _ = y.address
     _ = t.address
     _ = u.address
@@ -220,7 +246,8 @@ def causal_uplift_score(args: PythonObject, context: PythonObject) raises -> Pyt
     var b = mods.module("builtins")
     var kind = as_int(args[0], b)
     var who = String("uplift_auc_score") if kind == SCORE_UPLIFT else String("qini_auc_score")
-    causal_device(args[5], "mojolearn." + who, context, b)
+    var device = causal_device(args[5], "mojolearn." + who, context, b)
+    var image = causal_image(device, context, "mojolearn." + who, b)
     var y = vec64(args[1], who, "y_true", context)
     var n = y.n
     _binary_y(y, who)
@@ -231,11 +258,25 @@ def causal_uplift_score(args: PythonObject, context: PythonObject) raises -> Pyt
     var up = u.ptr()
     var tp = t.ptr()
     var score = Float64(0.0)
-    with GILReleased(Python()):
-        if kind == SCORE_UPLIFT:
-            score = uplift_auc(yp, up, tp, n)
-        else:
-            score = qini_auc(yp, up, tp, n, negative)
+    if image is None:
+        with GILReleased(Python()):
+            if kind == SCORE_UPLIFT:
+                score = uplift_auc(yp, up, tp, n)
+            else:
+                score = qini_auc(yp, up, tp, n, negative)
+    else:
+        var out = List[Float64](length=1, fill=0.0)
+        var w = Words(DOP_SCORE)
+        w.put(0 if kind == SCORE_UPLIFT else 1)
+        w.put(Int(yp))
+        w.put(Int(up))
+        w.put(Int(tp))
+        w.put(n)
+        w.put(1 if negative else 0)
+        w.put(Int(out.unsafe_ptr()))
+        causal_run(image, w)
+        score = out[0]
+        _ = len(out)
     _ = y.address
     _ = u.address
     _ = t.address

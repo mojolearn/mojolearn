@@ -5,8 +5,8 @@
 # tools/identity_break.py executes this file in the harness namespace in id order, BEFORE `functions`: nothing here
 # reads a `_functions_*` name at load time (the lane bodies call `_functions_d` and `_functions_resident` at run time,
 # when every fragment is loaded). Every lane loads the causal host binding `_mojolearn_x_causal_host` and nothing of
-# another family. The family runs on the host cores of every installation: every lane is one-sided, missing its GPU
-# side (`_one_sided`). Fixtures are light, seeded and generated from the hashed stream (`_hw`), rounded in float64,
+# another family but, on a GPU column, the family's GPU binding `_mojolearn_x_causal` (lane cov-nf-c-gpu-causal). Only
+# fn-causal-dr is one-sided (below). Fixtures are light, seeded and generated from the hashed stream (`_hw`), rounded in float64,
 # built from IEEE adds, multiplies, divides and comparisons only, so every box gets the same input words.
 
 _CAUSAL_BATCH_NA = ("n/a:function (a causal estimate is a function of the whole sample it is given; a row subset "
@@ -119,7 +119,7 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("fn-causal-match")
 def _(ml, X, yc, yr, Xh=None):
     """mojolearn.NearestNeighborMatch (lane nf-causal, 2026-12-01; RECORD OWED): 300 rows of `_causal_fixture`
-    matched on a score in thousandths (ties on purpose); greedy without replacement in the shuffled order (the
+    matched on a score in thousandths (ties on purpose); without replacement in rounds, ties by the shuffled order (the
     default, and random_state 9), with replacement at ratio 2, no caliper in row order. Each part digests the pairs,
     the matched count, the caliper and the effect on the treated."""
     Xc, t, y = _causal_fixture(300, 2, "fn-causal-match")
@@ -168,17 +168,14 @@ def _(ml, X, yc, yr, Xh=None):
         curves=curves()), form="scalar")
 
 
-_one_sided("fn-causal-ipw", missing="gpu",
-           reason="the propensity model, trimming, overlap diagnostics and IPW run on the host cores (float64 "
-                  "estimates around the CPU LogisticRegression fit); device='gpu' is refused by name")
+# lane cov-nf-c-gpu-causal (2026-12-01, the GPU-gap round): fn-causal-ipw, fn-causal-match and fn-causal-uplift run
+# BOTH sides (their `_one_sided` records removed): the propensity scores, trimming, overlap diagnostics, IPW, the
+# matching and the uplift curves and scores run on the GPU binding `_mojolearn_x_causal` when the column is a GPU one.
+# The propensity model's fit and the S/T/X-learners' fits and effects inside these parts run on the host cores on
+# every column (their device rule refuses 'gpu' by name until the linear family's device fits are reached from the
+# causal binding: causal/REGISTRATION.md "GPU-gap round"), so those parts hash the same on both sides by construction.
 _one_sided("fn-causal-dr", missing="gpu",
            reason="DRLearner runs on the host cores (cross-fitted CPU LogisticRegression and LinearRegression fits, "
-                  "float64 estimates); device='gpu' is refused by name")
-_one_sided("fn-causal-match", missing="gpu",
-           reason="NearestNeighborMatch runs on the host cores (greedy matching without replacement is sequential "
-                  "by nature; with replacement the treated rows are split across the cores); device='gpu' is "
-                  "refused by name")
-_one_sided("fn-causal-uplift", missing="gpu",
-           reason="the S-, T- and X-learner (CPU LinearRegression and LogisticRegression fits) and the uplift curves "
-                  "(a sort and prefix sums) run on the host cores; device='gpu' is refused by name")
+                  "float64 estimates); device='gpu' is refused by name until the linear family's device fits are "
+                  "reached from the causal binding")
 _batch_decl(_CAUSAL_BATCH_NA, "fn-causal-ipw", "fn-causal-dr", "fn-causal-match", "fn-causal-uplift")

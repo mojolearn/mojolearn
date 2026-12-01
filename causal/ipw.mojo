@@ -21,14 +21,22 @@ propensity, T the 0/1 treatment and Y the outcome:
   tau +- z_{1 - alpha/2} se and the two-sided normal p-value.
 
 Every sum is the fixed fold of causal/common.mojo over the per-row terms, which are computed row by row across the
-host cores; every product is pinned. A trimmed row has weight 0 and contributes no term.
+host cores; every product is pinned. A trimmed row has weight 0 and contributes no term. The row steps and the
+statistics are causal/bodies.mojo's, which the device column runs too (host bits unchanged: the same operations in
+the same order).
 
 No module state.
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
+from std.memory import bitcast
 from causal.common import (
     F64P, U8P, mul, sqrtd, fixed_sum, tasks_for, ptr64, ptri, Inference, inference, nan_word,
+)
+from core.d64_words import ddiv
+from causal.bodies import (
+    w64, wu8, sqrt_canon, ipw_terms_row, ipw_stats, ipw_influence_row, ipw_report_row, IS_M, IS_M1, IS_MU1, IS_MU0,
+    IS_TAU, IS_SHARE, IS_SE, IS_COUNT,
 )
 
 comptime EST_ATE = 0
@@ -60,104 +68,59 @@ struct IpwResult(Movable):
 
 def ipw(y: F64P, t: F64P, e: F64P, keep: U8P, has_keep: Bool, n: Int, estimand: Int, weighting: Int,
         alpha: Float64) -> IpwResult:
-    """The IPW estimate (module docstring) of the n rows; `keep` is read only when `has_keep`."""
-    var a1 = List[Float64](length=n, fill=0.0)  # w1
-    var a0 = List[Float64](length=n, fill=0.0)  # w0
-    var b1 = List[Float64](length=n, fill=0.0)  # w1 Y
-    var b0 = List[Float64](length=n, fill=0.0)  # w0 Y
-    var kept = List[Float64](length=n, fill=0.0)  # 1 for a kept row
-    var kt = List[Float64](length=n, fill=0.0)  # T for a kept row
-    var a1p = ptr64(a1)
-    var a0p = ptr64(a0)
-    var b1p = ptr64(b1)
-    var b0p = ptr64(b0)
-    var kp = ptr64(kept)
-    var ktp = ptr64(kt)
+    """The IPW estimate (module docstring) of the n rows; `keep` is read only when `has_keep`. Each row's step is a
+    body of causal/bodies.mojo, which the device column (causal/device.mojo `op_ipw`) runs too."""
+    var terms = List[Float64](length=6 * n, fill=0.0)  # w1, w0, w1 Y, w0 Y, kept, T: six vectors of n words
+    var tw = w64(Int(terms.unsafe_ptr()))
+    var yw = w64(Int(y))
+    var tt = w64(Int(t))
+    var ew = w64(Int(e))
+    var kw = wu8(Int(keep))
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
     var att = estimand == EST_ATT
-
-    def terms(unit: Int) {imm chunk, imm n, imm y, imm t, imm e, imm keep, imm has_keep, imm att, imm a1p, imm a0p,
-                          imm b1p, imm b0p, imm kp, imm ktp}:
-        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if has_keep and keep[i] == UInt8(0):
-                continue
-            kp[i] = 1.0
-            var ti = t[i]
-            ktp[i] = ti
-            var ei = e[i]
-            var w1 = Float64(0.0)
-            var w0 = Float64(0.0)
-            if ti == 1.0:
-                w1 = 1.0 if att else 1.0 / ei
-            else:
-                w0 = ei / (1.0 - ei) if att else 1.0 / (1.0 - ei)
-            a1p[i] = w1
-            a0p[i] = w0
-            b1p[i] = mul(w1, y[i])
-            b0p[i] = mul(w0, y[i])
-
-    host_parallelize(terms, units)
-    var m = fixed_sum(kp, n)
-    var m1 = fixed_sum(ktp, n)
-    var s1 = fixed_sum(a1p, n)
-    var s0 = fixed_sum(a0p, n)
-    var y1 = fixed_sum(b1p, n)
-    var y0 = fixed_sum(b0p, n)
     var ht = weighting == W_HORVITZ_THOMPSON
-    var tau = Float64(0.0)
-    var mu1 = y1 / s1
-    var mu0 = y0 / s0
-    if ht:
-        tau = (y1 - y0) / (m1 if att else m)
-    else:
-        tau = mu1 - mu0
-    var psi = List[Float64](length=n, fill=0.0)
-    var pp = ptr64(psi)
 
-    def influence(unit: Int) {imm chunk, imm n, imm y, imm a1p, imm a0p, imm b1p, imm b0p, imm kp, imm ktp, imm pp,
-                              imm ht, imm att, imm tau, imm mu1, imm mu0, imm s1, imm s0, imm m, imm m1}:
+    def rows(unit: Int) {imm chunk, imm n, imm yw, imm tt, imm ew, imm kw, imm has_keep, imm att, imm tw}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if kp[i] == 0.0:
-                continue
-            var v = Float64(0.0)
-            if ht and not att:
-                v = (b1p[i] - b0p[i]) - tau
-            elif ht:
-                v = mul(m / m1, (b1p[i] - b0p[i]) - mul(tau, ktp[i]))
-            else:
-                var r1 = mul(a1p[i], y[i] - mu1) / s1
-                var r0 = mul(a0p[i], y[i] - mu0) / s0
-                v = mul(m, r1 - r0)
-            pp[i] = mul(v, v)
+            ipw_terms_row(i, yw, tt, ew, kw, has_keep, att, n, tw)
+
+    host_parallelize(rows, units)
+    var st = List[Float64](length=IS_COUNT, fill=0.0)
+    var sw = w64(Int(st.unsafe_ptr()))
+    var vec = List[Int](length=6, fill=0)  # the sums' term vectors in IS_* order: kept, T, w1, w0, w1 Y, w0 Y
+    vec[0] = 4
+    vec[1] = 5
+    vec[2] = 0
+    vec[3] = 1
+    vec[4] = 2
+    vec[5] = 3
+    for q in range(6):  # driver-loop: over the six sums (each one fixed fold of n words)
+        st[q] = fixed_sum(ptr64(terms) + vec[q] * n, n)
+    ipw_stats(sw, att, ht)
+    var psi = List[Float64](length=n, fill=0.0)
+    var pw = w64(Int(psi.unsafe_ptr()))
+
+    def influence(unit: Int) {imm chunk, imm n, imm yw, imm tw, imm sw, imm att, imm ht, imm pw}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+            ipw_influence_row(i, yw, tw, n, sw, att, ht, pw)
 
     host_parallelize(influence, units)
-    var se = sqrtd(fixed_sum(pp, n)) / m
+    sw[IS_SE] = ddiv(sqrt_canon(bitcast[DType.uint64](fixed_sum(ptr64(psi), n))), sw[IS_M])
     var weights = List[Float64](length=n, fill=0.0)
-    var wp = ptr64(weights)
+    var ww = w64(Int(weights.unsafe_ptr()))
     var stab = weighting == W_STABILIZED
-    var share = m1 / m
+    var share = sw[IS_SHARE]
 
-    def report(unit: Int) {imm chunk, imm n, imm a1p, imm a0p, imm ktp, imm kp, imm wp, imm stab, imm att,
-                           imm share}:
+    def report(unit: Int) {imm chunk, imm n, imm tw, imm share, imm stab, imm att, imm ww}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if kp[i] == 0.0:
-                continue
-            var w = a1p[i] if ktp[i] == 1.0 else a0p[i]
-            if stab:
-                if att:
-                    if ktp[i] != 1.0:
-                        w = mul(w, (1.0 - share) / share)
-                else:
-                    w = mul(w, share if ktp[i] == 1.0 else 1.0 - share)
-            wp[i] = w
+            ipw_report_row(i, tw, n, share, stab, att, ww)
 
     host_parallelize(report, units)
-    _ = len(a1)
-    _ = len(a0)
-    _ = len(b1)
-    _ = len(b0)
-    _ = len(kept)
-    _ = len(kt)
+    var res = IpwResult(inference(st[IS_TAU], st[IS_SE], alpha), weights^, st[IS_MU1], st[IS_MU0], Int(st[IS_M]),
+                        Int(st[IS_M1]))
+    _ = len(terms)
     _ = len(psi)
-    return IpwResult(inference(tau, se, alpha), weights^, mu1, mu0, Int(m), Int(m1))
+    _ = len(vec)
+    _ = len(st)
+    return res^
