@@ -4,7 +4,10 @@ which holds the mechanism and says what each table means): the MLPs, the
 recurrent models and Sequential. Entered once, at the import of the first of
 `_x_sequence_mlp`, `_x_sequence_rnn`, `_x_sequence_model`; moved verbatim from
 `_digest_fields.py` (lane py-tables-1, 2026-11-28). The MLPs' validation row
-(`_sk_validate`: the X finiteness scan runs there) is entered here too."""
+(`_sk_validate`: the X finiteness scan runs there) is entered here too.
+Lane covn-digest (2026-12-01) added the standalone layers (LayerNorm, MoEBlock,
+the CNN layers: also imported by `_x_sequence_norm`, `_x_sequence_moe`,
+`_cnn_layers`) and the byte language models' own walk."""
 from . import _digest_fields, _sk_validate
 
 EXTRA_BY_NAME = {
@@ -92,6 +95,16 @@ TRAINING_EXTRA_BY_NAME = {
     "Dropout2d": ("calls_",),
 }
 
+#: lane covn-digest (2026-12-01): the byte language models, whose state is in a native owner the shared walk cannot
+#: read (bindings/byte_lm_trainer_native_door.mojo `_trainer_digest`, `byte_lm_model_digest`).
+OWN_WALK_BY_NAME = {
+    "SmallByteLanguageModelTrainer": "`parameters` (float32) and `shape` (the nine model dimensions and the "
+                                     "chunked-head word); training_digest_: `completed_steps`, `m`, `v`",
+    "LanguageModelInference": "the trainer's digest_ walk over its float32 parameters and shape (one digest for a "
+                              "trained model and its CPU inference)",
+}
+
 _digest_fields.rows(EXTRA_BY_NAME=EXTRA_BY_NAME, PARAMS_BY_NAME=PARAMS_BY_NAME,
-                    TRAINING_EXTRA_BY_NAME=TRAINING_EXTRA_BY_NAME, CALL_RECORDS_BY_NAME=CALL_RECORDS_BY_NAME)
+                    TRAINING_EXTRA_BY_NAME=TRAINING_EXTRA_BY_NAME, CALL_RECORDS_BY_NAME=CALL_RECORDS_BY_NAME,
+                    OWN_WALK_BY_NAME=OWN_WALK_BY_NAME)
 _sk_validate.rows(scans_x_here=("MLPClassifier", "MLPRegressor"))

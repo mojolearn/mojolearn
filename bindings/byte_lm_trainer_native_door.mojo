@@ -48,6 +48,8 @@ from training.training_state_validation import training_admit_moments_and_flags,
 from bindings.native_json_door import native_json_parse, native_path_exists
 from bindings.native_transport_door import _transport_json
 from core.sha256_file import sha256_file
+from core.native_archive_write import NativeArchiveMember, archive_owned
+from core.fitted_digest import fitted_digest_hex
 from bindings.byte_checkpoint_io_unpack import ByteCheckpointIOError
 from bindings.optimizer_public_words_unpack import optimizer_python_error, PYTHON_ERROR_PENDING
 from bindings.byte_checkpoint_native_door import byte_checkpoint_save, byte_checkpoint_load
@@ -1745,6 +1747,108 @@ def _session_info(mut mods: NativeModules, s: ByteLmTrainerState) raises -> Pyth
     return info
 
 
+# `digest_` and `training_digest_` of the byte language models (lane covn-digest, 2026-12-01). The trainer keeps
+# its state in its native owner (`_native`, on the device while a resident session is open), which the shared
+# walk (bindings/fitted_digest_door.mojo) cannot read, so the trainer and LanguageModelInference
+# (bindings/byte_lm_host_trainer_native_door.mojo) have this one walk of their own, hashed by the shared format
+# (core/fitted_digest.mojo `fitted_digest_hex`: chunks across the host cores, the interpreter lock released).
+# python/mojolearn/_digest_rows_neural.py OWN_WALK_BY_NAME names what it hashes.
+#   digest_:          `parameters` (the flat float32 vector) and `shape` (the nine model dimensions and the
+#                     chunked-head word), under one class word for both classes: the trainer and the CPU inference
+#                     of the same parameters answer `logits` / `evaluate` with the same bits, so they have one digest.
+#   training_digest_: the optimizer moments `m`, `v` and the completed step count, under the class word + "#training".
+# Nothing of the device, the session, the binding profile, the data schedule or the timing is hashed.
+comptime BYTE_LM_DIGEST_CLASS = "SmallByteLanguageModelTrainer"
+
+
+def byte_lm_digest_f32(name: String, address: Int, n: Int) -> NativeArchiveMember:
+    """A float32 vector of `n` values at `address`, read in place (no copy):
+    the caller keeps its owner alive to the end of the hash."""
+    return NativeArchiveMember(name, String("<f4"), List[Int](length=1, fill=n), List[Int](length=1, fill=4),
+                               address, 4 * n, 4, List[UInt8]())
+
+
+def byte_lm_digest_words(name: String, words: List[Int]) -> NativeArchiveMember:
+    """Integer words as one little-endian int64 vector (owned bytes)."""
+    var raw = List[UInt8](capacity=8 * len(words))
+    for i in range(len(words)):  # driver-loop: over a few metadata words (shape, step count)
+        var word = UInt64(words[i])
+        for k in range(8):  # small-loop(the eight bytes of one word)
+            raw.append(((word >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]())
+    return archive_owned(name, String("<i8"), List[Int](length=1, fill=len(words)), 8, raw^)
+
+
+def byte_lm_model_digest(parameters: Int, n: Int, shape_words: List[Int]) raises -> String:
+    """`digest_` of a byte language model: its `n` float32 parameters at
+    `parameters` and its ten shape words, members in name order."""
+    var members = List[NativeArchiveMember]()
+    members.append(byte_lm_digest_f32(String("parameters"), parameters, n))
+    members.append(byte_lm_digest_words(String("shape"), shape_words))
+    var text = String("")
+    with GILReleased(Python()):
+        text = fitted_digest_hex(String(BYTE_LM_DIGEST_CLASS), members)
+    _ = members
+    return text
+
+
+def _trainer_digest(mut mods: NativeModules, mut s: ByteLmTrainerState, shape: _Shape, training: Bool) raises -> String:
+    """The trainer's `digest_` (or with `training` its `training_digest_`),
+    hashed from its state as it is now. An open resident session downloads
+    its state once into scratch buffers, as `export_state()` does, and keeps
+    it on the device; the read is not an export (`last_export_step` is left
+    as it was). A closed or stateless trainer's host state is read in place."""
+    if s.data.mode != 1:
+        raise Error("AttributeError: digest_ exists in identical mode only: fast mode promises no identical "
+                    + "bits, so a fast model has no digest")
+    byte_trainer_require_live(s)
+    var n = shape.n_total()
+    var p = List[Float32]()
+    var m = List[Float32]()
+    var v = List[Float32]()
+    var flags = List[Int32]()
+    var pa = Int(s.data.parameters.unsafe_ptr())
+    var ma = Int(s.data.m.unsafe_ptr())
+    var va = Int(s.data.v.unsafe_ptr())
+    if s.session_open:
+        # Unfilled: the export writes all n floats of each before it returns
+        # (as `_export_snapshot`); the flags stay zero-filled.
+        p = List[Float32](unsafe_uninit_length=n)
+        m = List[Float32](unsafe_uninit_length=n)
+        v = List[Float32](unsafe_uninit_length=n)
+        flags = List[Int32](length=shape.n_tensors(), fill=0)
+        pa = Int(p.unsafe_ptr())
+        ma = Int(m.unsafe_ptr())
+        va = Int(v.unsafe_ptr())
+        var fa = Int(flags.unsafe_ptr())
+        var kept = s.last_export_step
+        mods.released()
+        with GILReleased(Python()):
+            byte_trainer_export(s, pa, ma, va, fa, False)
+        mods.released()
+        s.last_export_step = kept
+    elif len(s.data.parameters) != n or len(s.data.m) != n or len(s.data.v) != n:
+        raise Error("RuntimeError: Byte-LM trainer holds no host state to digest")
+    var text = String("")
+    if training:
+        var steps: List[Int] = [Int(s.data.completed)]
+        var members = List[NativeArchiveMember]()
+        members.append(byte_lm_digest_words(String("completed_steps"), steps))
+        members.append(byte_lm_digest_f32(String("m"), ma, n))
+        members.append(byte_lm_digest_f32(String("v"), va, n))
+        with GILReleased(Python()):
+            text = fitted_digest_hex(String(BYTE_LM_DIGEST_CLASS) + "#training", members)
+        _ = members
+    else:
+        text = byte_lm_model_digest(pa, n, _shape_words(shape))
+    mods.released()
+    # the scratch buffers (and the host state) are read by address above: named again so they outlive the hash
+    _ = p^
+    _ = m^
+    _ = v^
+    _ = flags^
+    return text
+
+
 def byte_lm_consume(mut mods: NativeModules, trainer: PythonObject, operation: String, args: PythonObject,
                     context: PythonObject) raises -> PythonObject:
     classical_connect_numpy(context)
@@ -1780,6 +1884,9 @@ def byte_lm_consume(mut mods: NativeModules, trainer: PythonObject, operation: S
             result = _runtime_metadata(mods, trainer, fields, s[], shape, context)
         elif operation == "export_state":
             result = _export_snapshot(mods, s[], shape, context)
+        elif operation == "digest" or operation == "training_digest":
+            # `digest_` / `training_digest_` (lane covn-digest): the walk above
+            result = PythonObject(_trainer_digest(mods, s[], shape, operation == "training_digest"))
         elif operation == "state_metadata":
             # The state's metadata with no array (None in their places): no
             # device download and no copy.
@@ -1849,7 +1956,7 @@ def byte_lm_trainer_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> P
             return byte_lm_train_step(mods, call[0], call[2], call[3], operation == "train_step").steal_data()
         if operation == "logits" or operation == "next_bytes":
             return byte_lm_logits(mods, call[0], call[2], call[3], operation == "next_bytes").steal_data()
-        if operation == "attention_stage_report" or operation == "state_metadata" or operation == "session_info" or operation == "trainer_binding" or operation == "parameter_registry" or operation == "binding" or operation == "run_metadata" or operation == "export_state" or operation == "export_gradients" or operation == "close" or operation == "parameters" or operation == "step" or operation == "data_schedule":
+        if operation == "attention_stage_report" or operation == "state_metadata" or operation == "session_info" or operation == "trainer_binding" or operation == "parameter_registry" or operation == "binding" or operation == "run_metadata" or operation == "export_state" or operation == "export_gradients" or operation == "close" or operation == "parameters" or operation == "step" or operation == "data_schedule" or operation == "digest" or operation == "training_digest":
             return byte_lm_consume(mods, call[0], operation, call[2], call[3]).steal_data()
         raise Error("RuntimeError: unknown byte LM trainer operation " + operation)
     except error:
@@ -1866,4 +1973,7 @@ def byte_lm_trainer_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> P
             return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
         if text.startswith("NotImplementedError:"):
             return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
+        if text.startswith("AttributeError:"):
+            # `digest_` of a fast trainer (lane covn-digest): an attribute that does not exist, so hasattr is False
+            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
         return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)

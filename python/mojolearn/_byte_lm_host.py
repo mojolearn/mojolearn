@@ -161,6 +161,20 @@ class LanguageModelInference:
         """SHA-256 of the parameters' little-endian float32 bytes."""
         return _HOST_TRAIN(self, "parameters_sha256", (), _HOST_TRAIN_CONTEXT)
 
+    # lane covn-digest (2026-12-01): the trainer's own digest walk (bindings/byte_lm_trainer_native_door.mojo
+    # `byte_lm_model_digest`), one native call
+    @property
+    def digest_(self):
+        """The hash of this model, as one lower-case hex string.
+
+        It covers the parameters and the model dimensions, which decide every
+        answer. It equals the `digest_` of the
+        :class:`~mojolearn.LanguageModelTrainer` whose parameters this model
+        was built from, on any machine, within one Mojolearn version. It is
+        computed each time it is read.
+        """
+        return _HOST_TRAIN(self, "digest", (), _HOST_TRAIN_CONTEXT)
+
     def logits(self, ids, *, lengths=None, threaded=None, threads=None):
         """Float32 logits for every position.
 
