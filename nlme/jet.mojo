@@ -264,12 +264,19 @@ def _metal_op[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0
     """A Metal kernel's jet op (the METAL note): the words form on the jets' own storage. `b` is read by jadd, jsub
     and jmul only (the others pass `a` again). The result starts as zeros (`jconst`), so the lanes past the width,
     which the loops do not visit, are the zeros the unrolled body leaves there."""
-    var r = jconst[K, T](Float32(0.0))
+    comptime J = JetN[K, T]
+    # the result's words in a buffer of their own, zeros first (the lanes past the width, which the unrolled form
+    # does not write, are the zeros the unrolled body's `jconst` leaves there), read back as a jet: a named jet
+    # written through its own address and then returned by name came back as zeros on the Metal device (the width-MK
+    # Laplace fit: OFV -14.416 against the host's -24.815)
+    var w = Array[Float32, J.WORDS](fill=Float32(0.0))
+    var pr: JetWords = w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var pa = jet_words_of[K, T](a)
     var pb = jet_words_of[K, T](b)
-    var pr = jet_words_of[K, T](r)
     _jop_unrolled[K, T, S, OP](pa, pb, c0, c1, c2, c3, pr)
-    # r was written through pr: named here, after the loops (AGENTS.md part 6)
+    var r = jet_load_words[K, T](pr)
+    # the words were written and read through pr: named here, after the load (AGENTS.md part 6)
+    _ = w^
     return r
 
 
