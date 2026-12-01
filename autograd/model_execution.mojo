@@ -81,11 +81,13 @@ def model_fit_loss_at(prog: List[Int], fp: List[Float64]) -> Int:
     return -1
 
 
-def model_fit_ignore_index(prog: List[Int], fp: List[Float64]) -> Int:
-    """compile's ignore_index of a fit's float words (lane p090n-loss2; -100, PyTorch's default, when absent)."""
+def model_fit_ignore_index(prog: List[Int], fp: List[Float64]) raises -> Int:
+    """compile's ignore_index of a fit's float words (lane p090n-loss2; -100, PyTorch's default, when absent),
+    admitted as model_fit_setup admits it."""
     var at = model_fit_loss_at(prog, fp)
     if at < 0:
         return -100
+    nn_loss_admit(fp[at + 1], fp[at + 2])
     return Int(fp[at + 1])
 
 
