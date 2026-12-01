@@ -66,7 +66,7 @@ def test_mixedglm_result_object():
 
 def test_refusals():
     with pytest.raises(ValueError, match="device"):
-        mm.MixedLM(Y, EXOG, GROUPS, device="gpu").fit()
+        mm.MixedLM(Y, EXOG, GROUPS, device="tpu").fit()
     with pytest.raises(ValueError, match="exog_vc"):
         mm.MixedLM(Y, EXOG, GROUPS, exog_vc=np.ones(20)).fit()
     with pytest.raises(ValueError, match="start_params"):
@@ -90,4 +90,4 @@ def test_refusals():
     with pytest.raises(ValueError, match="endog"):
         mm.MixedGLM(COUNTS + 0.5, EXOG, GROUPS, family=mm.Poisson()).fit()
     with pytest.raises(ValueError, match="device"):
-        mm.MixedGLM(BINARY, EXOG, GROUPS, family="binomial", device="gpu").fit()
+        mm.MixedGLM(BINARY, EXOG, GROUPS, family="binomial", device="tpu").fit()

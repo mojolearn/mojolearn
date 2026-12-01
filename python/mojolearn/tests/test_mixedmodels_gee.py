@@ -63,7 +63,7 @@ def test_string_labels_for_groups():
 
 def test_refusals():
     with pytest.raises(ValueError, match="device"):
-        mm.GEE(LINE, EXOG, GROUPS, device="gpu").fit()
+        mm.GEE(LINE, EXOG, GROUPS, device="tpu").fit()
     with pytest.raises(ValueError, match="rows"):
         mm.GEE(LINE[:5], EXOG, GROUPS).fit()
     with pytest.raises(ValueError, match="groups"):
