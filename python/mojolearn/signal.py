@@ -4,7 +4,7 @@
 `scipy.signal`.
 
 Filtering: `lfilter`, `sosfilt`, `filtfilt`, `sosfiltfilt`, `upfirdn` and `resample_poly` filter along one axis of
-an array of any shape. Design: `firwin` (FIR by the window method), `butter`, `cheby1` and `cheby2` (IIR, as
+an array of any shape. Spectral density: `welch` and `periodogram`. Design: `firwin` (FIR by the window method), `butter`, `cheby1` and `cheby2` (IIR, as
 transfer-function ``ba``, zeros-poles-gain ``zpk`` or second-order sections ``sos``), `get_window`, `lfilter_zi`
 and `sosfilt_zi`.
 
@@ -32,7 +32,7 @@ from . import _backend as _signal_backend
 from . import _native_family_bridge as _signal_bridge
 
 __all__ = ["lfilter", "sosfilt", "filtfilt", "sosfiltfilt", "upfirdn", "resample_poly", "get_window", "firwin",
-           "butter", "cheby1", "cheby2", "lfilter_zi", "sosfilt_zi"]
+           "butter", "cheby1", "cheby2", "lfilter_zi", "sosfilt_zi", "welch", "periodogram"]
 
 # The signal bindings (the GPU image and its CPU identical image), connected once, at this module's import, never on
 # a call. Every public function below is ONE native call of the door, `x_signal_call(op, args, context)`
@@ -473,3 +473,88 @@ def sosfilt_zi(sos, *, device=None):
     >>> zi = signal.sosfilt_zi(signal.butter(4, 0.2, output="sos"))
     """
     return _DOOR(11, (sos, device), _CONTEXT)
+
+
+def welch(x, fs=1.0, window="hann", nperseg=None, noverlap=None, nfft=None, detrend="constant", return_onesided=True,
+          scaling="density", axis=-1, average="mean", *, device=None):
+    """Power spectral density by Welch's method, as `scipy.signal.welch`.
+
+    The signal is cut into overlapping segments; each is detrended, windowed and transformed, and the squared
+    magnitudes are averaged.
+
+    Parameters
+    ----------
+    x : array_like
+        Real input signal, any shape.
+    fs : float, default 1.0
+        Sampling frequency.
+    window : str, tuple, float or array_like, default "hann"
+        The window, as in `get_window` (periodic), or its values.
+    nperseg : int, optional
+        Segment length; default 256, or the window's length, at most the signal's length.
+    noverlap : int, optional
+        Samples shared by neighbouring segments; default ``nperseg // 2``.
+    nfft : int, optional
+        Transform length (zero padding); default `nperseg`.
+    detrend : {"constant", "linear", False}, default "constant"
+        Removed from each segment: its mean, its least-squares line, or nothing.
+    return_onesided : bool, default True
+        The one-sided spectrum (frequencies up to fs / 2, doubled), else the two-sided one.
+    scaling : {"density", "spectrum"}, default "density"
+        Power spectral density (V**2/Hz) or power spectrum (V**2).
+    axis : int, default -1
+        Axis of the signal.
+    average : {"mean"}, default "mean"
+        The average over the segments; ``"median"`` is refused.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    f : mojolearn.Array
+        The float64 sample frequencies.
+    Pxx : mojolearn.Array
+        The float32 spectrum, of ``x``'s shape with `axis` of ``len(f)``.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> x = np.random.default_rng(0).standard_normal((2, 4096)).astype(np.float32)
+    >>> f, pxx = signal.welch(x, fs=100.0, nperseg=512)
+    """
+    return _DOOR(12, (x, fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, average,
+                      device), _CONTEXT)
+
+
+def periodogram(x, fs=1.0, window="boxcar", nfft=None, detrend="constant", return_onesided=True, scaling="density",
+                axis=-1, *, device=None):
+    """Power spectral density by the periodogram, as `scipy.signal.periodogram`.
+
+    Parameters
+    ----------
+    x : array_like
+        Real input signal, any shape.
+    fs : float, default 1.0
+        Sampling frequency.
+    window : str, tuple, float or array_like, default "boxcar"
+        The window, as in `get_window` (periodic), or its values (as many as the samples used).
+    nfft : int, optional
+        Transform length: longer than the signal zero-pads, shorter uses the first `nfft` samples.
+    detrend, return_onesided, scaling, axis, device
+        As in `welch`.
+
+    Returns
+    -------
+    f : mojolearn.Array
+        The float64 sample frequencies.
+    Pxx : mojolearn.Array
+        The float32 spectrum.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> f, pxx = signal.periodogram(np.sin(np.arange(256) * 0.3).astype(np.float32))
+    """
+    return _DOOR(13, (x, fs, window, nfft, detrend, return_onesided, scaling, axis, device), _CONTEXT)

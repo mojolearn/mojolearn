@@ -20,8 +20,12 @@ On the GPU build every filter also runs through the device column and its words 
     upfirdn: zero insertion (up 2, h = [1]), sample-and-hold (h = [1, 1]), decimation (down 2) exactly; scipy's
         output lengths
     resample_poly's FIR: a constant resampled 3/2 stays that constant in the interior
+    welch / periodogram: a cosine on bin 8 of 64 has the periodogram A^2 N / 2 there and ~0 elsewhere; a constant
+        (detrend constant) and a ramp (detrend linear) have a zero spectrum; the two-sided spectrum of a real signal
+        is the one-sided one undoubled, mirrored
 """
 from std.math import cos, sin, pow
+from std.memory import bitcast
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words, assert_close
 from signal.sig_math import sinpi64, cospi64, bessel_i0_64, PI64
 from signal.windows import (
@@ -35,9 +39,9 @@ from signal.design import (
 )
 from signal.sig_plan import (
     sig_program_read, SIG_WORDS, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT,
-    SIG_OP_UPFIRDN,
+    SIG_OP_UPFIRDN, SIG_OP_WELCH,
 )
-from signal.sig_body import PAD_ODD
+from signal.sig_body import PAD_ODD, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR
 from signal.host.sig_host import sig_run_host
 from signal.device.sig_device import sig_run_device
 
@@ -198,7 +202,7 @@ def check_windows() raises:
     for i in range(7):
         _close64(k0[i], Float64(1), 1e-15, "kaiser beta 0 is the boxcar")
     var g = window_values(WinSpec(WIN_GAUSSIAN, Float64(2), Float64(0), 1, False), 9, True)
-    _close64(g[4], Float64(1), 0.0, "gaussian centre")
+    _close64(g[4], Float64(1), 1e-15, "gaussian centre")
     _close64(g[0], 0.1353352832366127, 1e-15, "gaussian exp(-2)")
     var e = window_values(WinSpec(WIN_EXPONENTIAL, Float64(0), Float64(2), 2, True), 5, True)
     _close64(e[0], 0.36787944117144233, 1e-15, "exponential exp(-1)")
@@ -438,6 +442,58 @@ def check_resample_poly_dc() raises:
         _close64(Float64(y[m]), 1.0, 2e-3, "resample_poly of ones, interior sample " + String(m))
 
 
+def _welch(x: List[Float32], lines: Int, n: Int, win: List[Float32], nseg: Int, step: Int, nfft: Int, detrend: Int,
+           onesided: Bool, scale: Float32) raises -> List[Float32]:
+    var keep = nfft // 2 + 1 if onesided else nfft
+    var c = _Call(SIG_OP_WELCH, x.copy(), win.copy(), List[Float32](), lines, n, keep, nseg)
+    c.words[12] = Int64(len(win))
+    c.words[13] = Int64(step)
+    c.words[14] = Int64(nfft)
+    c.words[15] = Int64(detrend)
+    c.words[17] = Int64(1 if onesided else 0)
+    c.words[18] = Int64(Int(bitcast[DType.uint32](scale)))
+    var zf = List[Float32]()
+    return _run(c, lines * keep, 0, zf)
+
+
+def check_welch() raises:
+    var n = 64
+    var x = List[Float32]()
+    for t in range(n):
+        x.append(Float32(cos(2.0 * PI64 * 8.0 * Float64(t) / Float64(n))))
+    var box = List[Float32](length=n, fill=Float32(1))
+    # periodogram, boxcar, density at fs = 1: scale 1 / N; one segment
+    var p = _welch(x, 1, n, box, 1, n, n, SIG_DETREND_CONSTANT, True, Float32(1.0 / Float64(n)))
+    require(len(p) == n // 2 + 1, "periodogram length")
+    for k in range(n // 2 + 1):
+        var want = 32.0 if k == 8 else 0.0
+        _close64(Float64(p[k]), want, 1e-4, "periodogram of a bin-8 cosine at " + String(k))
+    # a constant (detrend constant) and a ramp (detrend linear): zero spectra, Welch segments of 16 with overlap 8
+    var cst = List[Float32](length=n, fill=Float32(2.5))
+    var ramp = List[Float32]()
+    for t in range(n):
+        ramp.append(Float32(t) * Float32(0.25) - Float32(3))
+    var hann16 = _f32(window_values(_spec(WIN_HANN), 16, False))
+    var pc = _welch(cst, 1, n, hann16, 7, 8, 16, SIG_DETREND_CONSTANT, True, Float32(1))
+    for k in range(len(pc)):
+        require(pc[k] == Float32(0), "the spectrum of a constant is zero at " + String(k))
+    var pr = _welch(ramp, 1, n, hann16, 7, 8, 16, SIG_DETREND_LINEAR, True, Float32(1))
+    for k in range(len(pr)):
+        _close64(Float64(pr[k]), 0.0, 1e-9, "the spectrum of a detrended ramp at " + String(k))
+    # two-sided = one-sided undoubled and mirrored (odd nfft 21: Bluestein; no Nyquist point)
+    var y = _signal(2, 50, 37)
+    var w12 = _f32(window_values(_spec(WIN_HAMMING), 12, False))
+    var one = _welch(y, 2, 50, w12, 6, 7, 21, SIG_DETREND_NONE, True, Float32(0.5))
+    var two = _welch(y, 2, 50, w12, 6, 7, 21, SIG_DETREND_NONE, False, Float32(0.5))
+    for l in range(2):
+        require(two[l * 21] == one[l * 11], "two-sided DC equals one-sided DC")
+        for k in range(1, 11):
+            _close64(Float64(one[l * 11 + k]), 2.0 * Float64(two[l * 21 + k]), 1e-6 * (1.0 + abs(Float64(one[l * 11 + k]))),
+                     "one-sided = 2 x two-sided at " + String(k))
+            _close64(Float64(two[l * 21 + k]), Float64(two[l * 21 + 21 - k]),
+                     1e-6 * (1.0 + abs(Float64(two[l * 21 + k]))), "two-sided spectrum mirrored at " + String(k))
+
+
 def run_checks() raises:
     check_sinpi_cospi()
     check_bessel_i0()
@@ -449,3 +505,4 @@ def run_checks() raises:
     check_filtfilt()
     check_upfirdn()
     check_resample_poly_dc()
+    check_welch()

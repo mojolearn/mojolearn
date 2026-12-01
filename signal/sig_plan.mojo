@@ -18,9 +18,14 @@ THE WORDS (SIG_WORDS of them; an address word is 0 when the operand is absent):
   14 p2           upfirdn: r (outputs skipped)
   15 p3           upfirdn: pre (leading zero taps)
   16 c            filtfilt: lfilter_zi (nc - 1 words) | sosfilt_zi (nc x 2 words), float32
-  17 (reserved, 0)
+  17 onesided     welch: 1 for the one-sided spectrum of a real signal, 0 for the two-sided one
+  18 scale        welch: the float32 bits of the spectrum's scale (1 / (fs sum w^2) or 1 / (sum w)^2)
+  19 (reserved, 0)
+WELCH (welch, periodogram) reuses: b = the window (p0 words), p0 = nperseg, p1 = step (nperseg - noverlap),
+p2 = nfft, p3 = detrend (SIG_DETREND_*), nc = the number of segments, n_out = the frequencies kept.
 """
-from signal.sig_body import PAD_NONE, PAD_CONSTANT
+from std.memory import bitcast
+from signal.sig_body import PAD_NONE, PAD_CONSTANT, SIG_DETREND_NONE, SIG_DETREND_LINEAR
 
 comptime SIG_OP_FIR = 1
 comptime SIG_OP_IIR = 2
@@ -28,8 +33,9 @@ comptime SIG_OP_SOS = 3
 comptime SIG_OP_FILTFILT = 4
 comptime SIG_OP_SOSFILTFILT = 5
 comptime SIG_OP_UPFIRDN = 6
+comptime SIG_OP_WELCH = 7
 
-comptime SIG_WORDS = 18
+comptime SIG_WORDS = 20
 #: The largest word count of any buffer RUN indexes (the kernels take 32-bit counts).
 comptime SIG_MAX_WORDS = 2147483647
 
@@ -54,6 +60,8 @@ struct SigProgram(Movable):
     var p2: Int
     var p3: Int
     var c: Int
+    var onesided: Bool
+    var scale: Float32
 
     def __init__(out self):
         self.op = 0
@@ -73,6 +81,8 @@ struct SigProgram(Movable):
         self.p2 = 0
         self.p3 = 0
         self.c = 0
+        self.onesided = True
+        self.scale = Float32(1)
 
     def lines(self) -> Int:
         return self.outer * self.inner
@@ -81,7 +91,7 @@ struct SigProgram(Movable):
         """State words per line (the ba forms: nc - 1; the sos forms: nc sections x 2)."""
         if self.op == SIG_OP_SOS or self.op == SIG_OP_SOSFILTFILT:
             return 2 * self.nc
-        if self.op == SIG_OP_UPFIRDN:
+        if self.op == SIG_OP_UPFIRDN or self.op == SIG_OP_WELCH:
             return 0
         return self.nc - 1
 
@@ -89,6 +99,8 @@ struct SigProgram(Movable):
         """Words of the `b` table."""
         if self.op == SIG_OP_SOS or self.op == SIG_OP_SOSFILTFILT:
             return 6 * self.nc
+        if self.op == SIG_OP_WELCH:
+            return self.p0
         return self.nc
 
     def ext_len(self) -> Int:
@@ -122,7 +134,9 @@ def sig_program_read(addr: Int, length: Int) raises -> SigProgram:
     p.p2 = _word(addr, 14)
     p.p3 = _word(addr, 15)
     p.c = _word(addr, 16)
-    if p.op < SIG_OP_FIR or p.op > SIG_OP_UPFIRDN:
+    p.onesided = _word(addr, 17) != 0
+    p.scale = bitcast[DType.float32](UInt32(_word(addr, 18)))
+    if p.op < SIG_OP_FIR or p.op > SIG_OP_WELCH:
         raise Error("RuntimeError: x_signal: unknown program")
     if p.x == 0 or p.y == 0 or p.b == 0 or p.outer < 1 or p.inner < 1 or p.n < 1 or p.n_out < 1 or p.nc < 1:
         raise Error("RuntimeError: x_signal: program outside its shapes")
@@ -133,8 +147,27 @@ def sig_program_read(addr: Int, length: Int) raises -> SigProgram:
         raise Error("RuntimeError: x_signal: filtfilt program outside its shapes")
     if p.op == SIG_OP_UPFIRDN and (p.p0 < 1 or p.p1 < 1 or p.p2 < 0 or p.p3 < 0):
         raise Error("RuntimeError: x_signal: upfirdn program outside its shapes")
+    if p.op == SIG_OP_WELCH:
+        var keep = p.p2 // 2 + 1 if p.onesided else p.p2
+        if (p.p0 < 1 or p.p1 < 1 or p.p2 < p.p0 or p.p3 < SIG_DETREND_NONE or p.p3 > SIG_DETREND_LINEAR
+                or p.n_out != keep or (p.nc - 1) * p.p1 + p.p0 > p.n):
+            raise Error("RuntimeError: x_signal: welch program outside its shapes")
+        if 2 * p.lines() * p.nc * max(p.p2, p.p0) > SIG_MAX_WORDS:
+            raise Error("ValueError: mojolearn.signal: the call needs more than 2**31 - 1 words of storage")
     var lines = p.lines()
     if (lines * max(p.n, p.n_out) > SIG_MAX_WORDS or lines * max(p.states(), 1) > SIG_MAX_WORDS
             or lines * (p.n + 2 * max(p.p0, 0)) > SIG_MAX_WORDS):
         raise Error("ValueError: mojolearn.signal: the call needs more than 2**31 - 1 words of storage")
     return p^
+
+
+def welch_centre(nperseg: Int) -> Float32:
+    """(nperseg - 1) / 2, exact in float32 (nperseg < 2^24)."""
+    return Float32(Float64(nperseg - 1) * 0.5)
+
+
+def welch_sxx(nperseg: Int) -> Float32:
+    """sum_i (i - (nperseg - 1) / 2)^2 = nperseg (nperseg^2 - 1) / 12, formed in float64 (IEEE operations only, the
+    same word on every host) and rounded once: the linear detrend's denominator, made on the host for both columns."""
+    var m = Float64(nperseg)
+    return Float32(m * (m * m - 1.0) / 12.0)

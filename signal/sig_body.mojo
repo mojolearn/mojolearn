@@ -26,7 +26,7 @@ The recurrences (DF2T over the samples of a line) are sequential BY NATURE: a li
 states. The device runs every line at once (one thread per line, states in a device workspace); the FIR and
 upfirdn forms run one thread per output word.
 """
-from checks.numerics import ftz, identical_mul
+from checks.numerics import ftz, identical_mul, identical_div
 
 #: One float32 word of a signal, a coefficient table or a workspace (the same type on the device and the host).
 comptime SigPtr = MutPointer[Float32, MutAnyOrigin]
@@ -259,3 +259,71 @@ def upfirdn_point(x: SigPtr, y: SigPtr, h: SigPtr, nh: Int, up: Int, down: Int, 
             acc = ftz(sig_mul(h.unsafe_load(k), sig_x(x, line, (base - k) // up, n_in, inner)) + acc)
             k += up
     y.unsafe_store(sig_at(line, m, n_out, inner), acc)
+
+
+# ---------------------------------------------------------------- spectral density (welch, periodogram)
+# scipy.signal.welch's sequence for a real signal: segment s of a line is samples s step .. s step + nperseg - 1;
+# detrended (none, its mean, or its least-squares line), times the window, transformed (the FFT family's real pass,
+# zero-padded to nfft), |X_k|^2 averaged over the segments, times the scale (doubled for the one-sided spectrum
+# except at 0 and, for even nfft, at the Nyquist frequency).
+#   stats of a segment (one unit each): mean = (sum_i x_i, ascending) / nperseg;
+#     linear: slope = (sum_i (i - c) x_i, ascending) / S with c = (nperseg - 1) / 2 and S = sum_i (i - c)^2 (the
+#     door's float32 rounding of nperseg (nperseg^2 - 1) / 12); trend_i = mean + slope (i - c)
+#   segment word: (x_i - trend_i) w_i (constant: x_i - mean; none: x_i)
+#   power word k: acc = sum_s (re^2 + im^2), segments ascending; P_k = (acc / nseg) (scale, or 2 scale)
+
+comptime SIG_DETREND_NONE = 0
+comptime SIG_DETREND_CONSTANT = 1
+comptime SIG_DETREND_LINEAR = 2
+
+
+@always_inline
+def welch_stat_point(x: SigPtr, stats: SigPtr, line: Int, s: Int, u: Int, n: Int, inner: Int, nperseg: Int,
+                     step: Int, detrend: Int, centre: Float32, sxx: Float32):
+    """The trend of segment s of line `line` (unit u = line nseg + s): stats[2 u] = mean, stats[2 u + 1] = slope
+    (0 unless linear)."""
+    var base = s * step
+    var total = Float32(0)
+    var tilt = Float32(0)
+    for i in range(nperseg):  # the segment's sums, ascending
+        var v = sig_x(x, line, base + i, n, inner)
+        total = ftz(total + v)
+        if detrend == SIG_DETREND_LINEAR:
+            tilt = ftz(tilt + sig_mul(ftz(Float32(i) - centre), v))
+    stats.unsafe_store(2 * u, ftz(identical_div(total, Float32(nperseg))))
+    var slope = Float32(0)
+    if detrend == SIG_DETREND_LINEAR:
+        slope = ftz(identical_div(tilt, sxx))
+    stats.unsafe_store(2 * u + 1, slope)
+
+
+@always_inline
+def welch_seg_point(x: SigPtr, segs: SigPtr, win: SigPtr, stats: SigPtr, line: Int, s: Int, u: Int, i: Int, n: Int,
+                    inner: Int, nperseg: Int, step: Int, detrend: Int, centre: Float32):
+    """Word i of segment s of line `line` (unit u), detrended and windowed, into segs[u nperseg + i]."""
+    var v = sig_x(x, line, s * step + i, n, inner)
+    if detrend != SIG_DETREND_NONE:
+        var trend = stats.unsafe_load(2 * u)
+        if detrend == SIG_DETREND_LINEAR:
+            trend = ftz(trend + sig_mul(stats.unsafe_load(2 * u + 1), ftz(Float32(i) - centre)))
+        v = ftz(v - trend)
+    segs.unsafe_store(u * nperseg + i, sig_mul(v, ftz(win.unsafe_load(i))))
+
+
+@always_inline
+def welch_power_point(spec: SigPtr, y: SigPtr, line: Int, k: Int, nseg: Int, keep: Int, inner: Int, nfft: Int,
+                      onesided: Bool, scale: Float32):
+    """Frequency k of line `line`: |X_k|^2 averaged over the segments (ascending), times the scale, doubled for the
+    one-sided spectrum except at k = 0 and the even-nfft Nyquist point. `spec` holds each segment's transform,
+    (line nseg + s) x keep complex pairs."""
+    var acc = Float32(0)
+    for s in range(nseg):  # the average over the segments, ascending
+        var at = 2 * ((line * nseg + s) * keep + k)
+        var re = ftz(spec.unsafe_load(at))
+        var im = ftz(spec.unsafe_load(at + 1))
+        acc = ftz(acc + ftz(sig_mul(re, re) + sig_mul(im, im)))
+    var mean = ftz(identical_div(acc, Float32(nseg)))
+    var f = scale
+    if onesided and k >= 1 and (nfft % 2 == 1 or k < keep - 1):
+        f = ftz(scale + scale)
+    y.unsafe_store(sig_at(line, k, keep, inner), sig_mul(mean, f))

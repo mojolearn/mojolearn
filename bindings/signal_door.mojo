@@ -22,7 +22,6 @@ PACK returns the new Array, the (y, zf) tuple, or the design.
 
 The operation codes belong to this door alone: no existing dispatch chain reads them.
 """
-from std.memory import bitcast
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
@@ -33,18 +32,21 @@ from bindings.py_balanced import py_call, py_type
 from bindings.py_attr import py_attr
 from bindings.tensor_view import shape_text
 from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admitted_unfilled
-from core.hostptr import f32_ptr, f64_ptr
+from core.hostptr import f64_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
-from signal.sig_math import C64
-from signal.sig_body import PAD_NONE, PAD_ODD, PAD_EVEN, PAD_CONSTANT
+from std.memory import bitcast
+from signal.sig_math import C64, m64
+from signal.sig_body import (
+    PAD_NONE, PAD_ODD, PAD_EVEN, PAD_CONSTANT, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR,
+)
 from signal.sig_plan import (
-    SIG_WORDS, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN,
+    SIG_WORDS, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
 )
 from signal.windows import (
     WinSpec, window_code, window_params_required, window_params_allowed, window_values, WIN_NOT_BUILT, WIN_KAISER,
-    WIN_EXPONENTIAL,
+    WIN_EXPONENTIAL, WIN_BOXCAR,
 )
 from signal.design import (
     Zpk, firwin_design, kaiser_atten, kaiser_beta, iir_design, zpk2tf_b, zpk2tf_a, zpk2sos, normalize_ba,
@@ -64,6 +66,8 @@ comptime SIG_DOOR_FIRWIN = 8
 comptime SIG_DOOR_IIRFILTER = 9
 comptime SIG_DOOR_LFILTER_ZI = 10
 comptime SIG_DOOR_SOSFILT_ZI = 11
+comptime SIG_DOOR_WELCH = 12
+comptime SIG_DOOR_PERIODOGRAM = 13
 
 #: The binding name the image of a call is selected under (python/mojolearn/signal.py connects it at import).
 comptime _SIG_BINDING = "_mojolearn_x_signal"
@@ -666,7 +670,7 @@ def _window_spec(value: PythonObject, fname: String, context: PythonObject) rais
         for i in range(1, len(value)):  # driver-loop: over the window's parameters (at most two)
             _ = py_call(params.append, value[i])
     else:
-        var beta: Float64
+        var beta = Float64(0)
         try:
             beta = Float64(py=py_call(b.float, value))
         except:
@@ -863,6 +867,169 @@ def _sosfilt_zi(args: PythonObject, context: PythonObject) raises -> SigJob:
     return _design_job(route, _array64(zi, shape, context))
 
 
+# ---------------------------------------------------------------- spectral density
+
+
+def _is_array_like(value: PythonObject) raises -> Bool:
+    """scipy's test for a window given as values: a list, or an object with a shape of at least one axis."""
+    var b = _b()
+    var t = py_type(value)
+    if t is b.list:
+        return True
+    if t is b.str or t is b.tuple:
+        return False
+    if Bool(py=py_call(b.hasattr, value, PythonObject("shape"))):
+        return len(py_attr(value, "shape")) > 0
+    return False
+
+
+def _detrend(value: PythonObject, fname: String) raises -> Int:
+    """'constant', 'linear', or False / None (no detrending); a callable is refused."""
+    var b = _b()
+    if value is None or (py_type(value) is b.bool and not Bool(py=value)):
+        return SIG_DETREND_NONE
+    if py_type(value) is b.str:
+        var s = String(py=value)
+        if s == "constant" or s == "c":
+            return SIG_DETREND_CONSTANT
+        if s == "linear" or s == "l":
+            return SIG_DETREND_LINEAR
+        raise Error("ValueError: Trend type must be 'linear' or 'constant'.")
+    raise Error("TypeError: mojolearn.signal." + fname + ": detrend must be 'constant', 'linear' or False; a "
+                + "callable detrend is not available")
+
+
+def _welch_job(route: _Route, var sig: _Signal, fs: Float64, win: List[Float64], nseg: Int, step: Int, nfft: Int,
+               detrend: Int, onesided: Bool, density: Bool, context: PythonObject) raises -> SigJob:
+    """The program of welch / periodogram and the (f, Pxx) result: f by numpy's rfftfreq / fftfreq of nfft points
+    at 1 / fs (float64), Pxx float32 of x's shape with the axis of the kept frequencies."""
+    var nperseg = len(win)
+    var keep = nfft // 2 + 1 if onesided else nfft
+    # the scale, float64 sums ascending with pinned products, rounded once
+    var s1 = Float64(0)
+    var s2 = Float64(0)
+    for i in range(nperseg):  # driver-loop: over the window's words (a design table)
+        s1 = s1 + win[i]
+        s2 = s2 + m64(win[i], win[i])
+    var scale = Float64(1) / m64(fs, s2) if density else Float64(1) / m64(s1, s1)
+    var freqs = List[Float64]()
+    var val = Float64(1) / (Float64(nfft) * (Float64(1) / fs))
+    var positive = (nfft - 1) // 2 + 1
+    for k in range(keep):  # driver-loop: over the kept frequencies
+        var j = k if (onesided or k < positive) else k - nfft
+        freqs.append(m64(Float64(j), val))
+    var fshape = List[Int]()
+    fshape.append(keep)
+    var f = _array64(freqs, fshape, context)
+    var job = _filter_job(SIG_OP_WELCH, route, sig^, keep, nseg, context)
+    job.words[12] = Int64(nperseg)
+    job.words[13] = Int64(step)
+    job.words[14] = Int64(nfft)
+    job.words[15] = Int64(detrend)
+    job.words[17] = Int64(1 if onesided else 0)
+    job.words[18] = Int64(Int(bitcast[DType.uint32](Float32(scale))))
+    _set_tables(job, _f32(win), List[Float32](), List[Float32]())
+    job.result = Python.tuple(f, job.result)
+    return job^
+
+
+def _scaling(value: PythonObject, fname: String) raises -> Bool:
+    """True for 'density', False for 'spectrum'."""
+    var b = _b()
+    if py_type(value) is b.str:
+        var s = String(py=value)
+        if s == "density":
+            return True
+        if s == "spectrum":
+            return False
+    raise Error("ValueError: Unknown scaling: " + String(py_call(b.repr, value)))
+
+
+def _welch(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """welch(x, fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, average, device)."""
+    var fname = String("welch")
+    if len(args) != 12:
+        raise Error("TypeError: mojolearn.signal.welch takes (x, fs, window, nperseg, noverlap, nfft, detrend, "
+                    + "return_onesided, scaling, axis, average, device)")
+    var route = _route(args[11], fname, context)
+    var b = _b()
+    if py_type(args[10]) is not b.str or (String(py=args[10]) != "mean" and String(py=args[10]) != "median"):
+        raise Error("ValueError: average must be \"median\" or \"mean\", got " + String(py_call(b.str, args[10])))
+    if String(py=args[10]) == "median":
+        raise Error("ValueError: mojolearn.signal.welch: average='median' is not available; use average='mean'")
+    var fs = _float(args[1], "fs", fname)
+    var detrend = _detrend(args[6], fname)
+    var onesided = _truth(args[7])
+    var density = _scaling(args[8], fname)
+    var sig = _signal(args[0], args[9], fname, context)
+    var n = sig.n
+    var win = List[Float64]()
+    var nperseg: Int
+    if _is_array_like(args[2]):
+        win = _floats(args[2], "window", fname, context)
+        if len(win) == 0:
+            raise Error("ValueError: window must not be empty")
+        if args[3] is not None and _index(args[3], "nperseg", fname) != len(win):
+            raise Error("ValueError: value specified for nperseg is different from length of window")
+        if n < len(win):
+            raise Error("ValueError: window is longer than input signal")
+        nperseg = len(win)
+    else:
+        nperseg = 256 if args[3] is None else _index(args[3], "nperseg", fname)
+        if nperseg < 1:
+            raise Error("ValueError: nperseg must be a positive integer")
+        if nperseg > n:
+            nperseg = n
+        win = window_values(_window_spec(args[2], fname, context), nperseg, False)
+    var noverlap = nperseg // 2 if args[4] is None else _index(args[4], "noverlap", fname)
+    if noverlap >= nperseg:
+        raise Error("ValueError: noverlap must be less than nperseg.")
+    if noverlap < 0:
+        raise Error("ValueError: mojolearn.signal.welch: noverlap must be non-negative")
+    var nfft = nperseg if args[5] is None else _index(args[5], "nfft", fname)
+    if nfft < nperseg:
+        raise Error("ValueError: nfft must be greater than or equal to nperseg.")
+    var step = nperseg - noverlap
+    var nseg = (n - noverlap) // step
+    return _welch_job(route, sig^, fs, win, nseg, step, nfft, detrend, onesided, density, context)
+
+
+def _periodogram(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """periodogram(x, fs, window, nfft, detrend, return_onesided, scaling, axis, device): scipy's mapping onto one
+    Welch segment (nperseg = min(len, nfft), the first nfft samples when nfft is shorter)."""
+    var fname = String("periodogram")
+    if len(args) != 9:
+        raise Error("TypeError: mojolearn.signal.periodogram takes (x, fs, window, nfft, detrend, return_onesided, "
+                    + "scaling, axis, device)")
+    var route = _route(args[8], fname, context)
+    var fs = _float(args[1], "fs", fname)
+    var detrend = _detrend(args[4], fname)
+    var onesided = _truth(args[5])
+    var density = _scaling(args[6], fname)
+    var sig = _signal(args[0], args[7], fname, context)
+    var n = sig.n
+    var nperseg = n
+    var nfft = n
+    if args[3] is not None:
+        var given = _index(args[3], "nfft", fname)
+        if given < 1:
+            raise Error("ValueError: mojolearn.signal.periodogram: nfft must be a positive integer")
+        nfft = given
+        if given < n:
+            nperseg = given
+    var win: List[Float64]
+    if args[2] is not None and _is_array_like(args[2]):
+        win = _floats(args[2], "window", fname, context)
+        if len(win) != nperseg:
+            raise Error("ValueError: the size of the window must be the same size of the input on the specified axis")
+    else:
+        var spec = WinSpec(WIN_BOXCAR, Float64(0), Float64(0), 0, False)  # window=None is the boxcar
+        if args[2] is not None:
+            spec = _window_spec(args[2], fname, context)
+        win = window_values(spec, nperseg, False)
+    return _welch_job(route, sig^, fs, win, 1, nperseg, nfft, detrend, onesided, density, context)
+
+
 # ---------------------------------------------------------------- the entry's two halves
 
 
@@ -898,6 +1065,10 @@ def x_signal_prepare(call: PythonObject) raises -> SigJob:
         return _lfilter_zi(args, context)
     if op == SIG_DOOR_SOSFILT_ZI:
         return _sosfilt_zi(args, context)
+    if op == SIG_DOOR_WELCH:
+        return _welch(args, context)
+    if op == SIG_DOOR_PERIODOGRAM:
+        return _periodogram(args, context)
     raise Error("RuntimeError: mojolearn.signal: unknown operation " + String(op))
 
 

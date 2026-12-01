@@ -119,5 +119,24 @@ def _(ml, X, yc, yr, Xh=None):
         sosfilt_zi=_functions_d(s.sosfilt_zi(s.butter(4, 0.2, output="sos")))), form="scalar")
 
 
+@lane("fn-signal-spectral")
+def _(ml, X, yc, yr, Xh=None):
+    """welch (hann segments of 16 with the default overlap; a linear detrend and the spectrum scaling; a Bluestein
+    nfft of 21 and the two-sided spectrum; given window values; axis 0) and periodogram (boxcar, zero-padded, cropped,
+    a named window): every kernel of the Welch sequence and both FFT pass forms (half size, Bluestein)."""
+    x = _functions_mat(X, 3, 64, "fn-signal:spec")
+    w = [0.2, 0.6, 1.0, 0.6, 0.2, 0.1, 0.4, 0.9]
+    s = ml.signal
+    return _functions_resident(ml, "signal.welch", lambda p: dict(
+        welch=_functions_d(s.welch(p(x), fs=10.0, nperseg=16)),
+        linear=_functions_d(s.welch(p(x), nperseg=16, noverlap=4, detrend="linear", scaling="spectrum")),
+        twosided=_functions_d(s.welch(p(x), nperseg=12, nfft=21, return_onesided=False, detrend=False)),
+        values=_functions_d(s.welch(p(x), window=w)),
+        axis0=_functions_d(s.welch(p(np.ascontiguousarray(x.T)), nperseg=16, axis=0)),
+        periodogram=_functions_d(s.periodogram(p(x))),
+        padded=_functions_d(s.periodogram(p(x), nfft=80, window="hann")),
+        cropped=_functions_d(s.periodogram(p(x), nfft=50))), form="scalar")
+
+
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-signal-lfilter", "fn-signal-sos", "fn-signal-filtfilt", "fn-signal-resample",
-            "fn-signal-design")
+            "fn-signal-design", "fn-signal-spectral")

@@ -14,6 +14,10 @@ ONE UPLOAD OF EACH OPERAND, ONE LAUNCH, ONE DOWNLOAD OF EACH RESULT. Every launc
                                        a per-thread frame is reserved for every device thread)
 The host does no arithmetic on values between the upload and the download: the coefficient and initial-state
 tables are made on the host by the door (float64 designs rounded once) and uploaded with the input.
+WELCH (welch, periodogram): sig_wstat_kernel (one thread per segment: its mean and slope), sig_wseg_kernel (one per
+segment word: detrended, windowed), the FFT family's device pass over every segment at once
+(x_fft/device/fft_device.mojo `fft_device_pass`, on this binding's context, its tables kept in the FFT family's
+store), sig_wpower_kernel (one thread per output word: the average over the segments). One download.
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -22,11 +26,15 @@ from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from signal.sig_body import (
-    fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point,
+    fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point, welch_stat_point,
+    welch_seg_point, welch_power_point,
 )
 from signal.sig_plan import (
-    SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN,
+    SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
+    welch_centre, welch_sxx,
 )
+from x_fft.fft_plan import FftPass
+from x_fft.device.fft_device import fft_device_pass
 
 #: Threads per block of every launch.
 comptime SIG_TPB = 256
@@ -190,6 +198,75 @@ def sig_sosfiltfilt_kernel(
     sosfiltfilt_line(x, y, sos, Int(nsec), zic, work, st, line, Int(n), Int(inner), Int(edge), Int(padtype))
 
 
+def sig_wstat_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    stats: MutPointer[Float32, MutAnyOrigin],
+    units: Int32,
+    nseg: Int32,
+    n: Int32,
+    inner: Int32,
+    nperseg: Int32,
+    step: Int32,
+    detrend: Int32,
+    centre: Float32,
+    sxx: Float32,
+):
+    """Segment u = line x nseg + s of every line (`welch_stat_point`)."""
+    var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if u >= Int(units):
+        return
+    var ns = Int(nseg)
+    var line = u // ns
+    welch_stat_point(x, stats, line, u - line * ns, u, Int(n), Int(inner), Int(nperseg), Int(step), Int(detrend),
+                     centre, sxx)
+
+
+def sig_wseg_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    segs: MutPointer[Float32, MutAnyOrigin],
+    win: MutPointer[Float32, MutAnyOrigin],
+    stats: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nseg: Int32,
+    n: Int32,
+    inner: Int32,
+    nperseg: Int32,
+    step: Int32,
+    detrend: Int32,
+    centre: Float32,
+):
+    """Segment word e = u x nperseg + i of every segment (`welch_seg_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var np = Int(nperseg)
+    var ns = Int(nseg)
+    var u = e // np
+    var line = u // ns
+    welch_seg_point(x, segs, win, stats, line, u - line * ns, u, e - u * np, Int(n), Int(inner), np, Int(step),
+                    Int(detrend), centre)
+
+
+def sig_wpower_kernel(
+    spec: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nseg: Int32,
+    keep: Int32,
+    inner: Int32,
+    nfft: Int32,
+    onesided: Int32,
+    scale: Float32,
+):
+    """Output word e = line x keep + k of every line (`welch_power_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var kp = Int(keep)
+    var line = e // kp
+    welch_power_point(spec, y, line, e - line * kp, Int(nseg), kp, Int(inner), Int(nfft), onesided != 0, scale)
+
+
 @always_inline
 def _grid(total: Int) -> Int:
     return max((total + SIG_TPB - 1) // SIG_TPB, 1)
@@ -207,6 +284,9 @@ def sig_run_device(p: SigProgram) raises:
     """RUN on the device: the operands up once, one launch (two for lfilter's FIR form with final states), the
     results down once."""
     var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
+    if p.op == SIG_OP_WELCH:
+        _welch_device(ctx, p)
+        return
     var lines = p.lines()
     var per_line = p.states()
     var x = _up(ctx, p.x, lines * p.n)
@@ -281,3 +361,53 @@ def sig_run_device(p: SigProgram) raises:
     _ = work^
     _ = y^
     _ = zf^
+
+
+def _welch_device(ctx: DeviceContext, p: SigProgram) raises:
+    """welch / periodogram on the device (module note: WELCH); the host column is signal/host/sig_host.mojo
+    `_welch_host`, the same bodies and the same FFT pass."""
+    var lines = p.lines()
+    var nseg = p.nc
+    var nperseg = p.p0
+    var keep = p.n_out
+    var units = lines * nseg
+    var x = _up(ctx, p.x, lines * p.n)
+    var win = _up(ctx, p.b, nperseg)
+    var stats = ctx.enqueue_create_buffer[DType.float32](max(2 * units, 1))
+    var segs = ctx.enqueue_create_buffer[DType.float32](max(units * nperseg, 1))
+    var spec = ctx.enqueue_create_buffer[DType.float32](max(2 * units * keep, 1))
+    var out_words = lines * keep
+    var y = ctx.enqueue_create_buffer[DType.float32](out_words)
+    var centre = welch_centre(nperseg)
+    ctx.enqueue_function[sig_wstat_kernel](
+        x.unsafe_ptr(), stats.unsafe_ptr(), Int32(units), Int32(nseg), Int32(p.n), Int32(p.inner), Int32(nperseg),
+        Int32(p.p1), Int32(p.p3), centre, welch_sxx(nperseg),
+        grid_dim=(_grid(units), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    var words = units * nperseg
+    ctx.enqueue_function[sig_wseg_kernel](
+        x.unsafe_ptr(), segs.unsafe_ptr(), win.unsafe_ptr(), stats.unsafe_ptr(), Int32(words), Int32(nseg),
+        Int32(p.n), Int32(p.inner), Int32(nperseg), Int32(p.p1), Int32(p.p3), centre,
+        grid_dim=(_grid(words), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    var dims = List[Int]()
+    dims.append(units)
+    dims.append(nperseg)
+    # the FFT pass's work buffers and tables, kept until the download's wait (it does not drain the queue)
+    var hold = List[DeviceBuffer[DType.float32]]()
+    fft_device_pass(ctx, segs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), True, dims,
+                    FftPass(1, p.p2, keep, False, False, Float32(1), False), False, False, False,
+                    spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
+    ctx.enqueue_function[sig_wpower_kernel](
+        spec.unsafe_ptr(), y.unsafe_ptr(), Int32(out_words), Int32(nseg), Int32(keep), Int32(p.inner), Int32(p.p2),
+        Int32(1 if p.onesided else 0), p.scale,
+        grid_dim=(_grid(out_words), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    transfer_download_f32_into[_SIG_POOL](ctx, y, out_words, f32_ptr(p.y))  # waits inside
+    _ = hold^  # drained by the download's wait
+    _ = x^
+    _ = win^
+    _ = stats^
+    _ = segs^
+    _ = spec^
+    _ = y^

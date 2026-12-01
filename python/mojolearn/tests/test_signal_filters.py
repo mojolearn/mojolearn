@@ -156,3 +156,28 @@ def test_every_function_takes_device():
         assert "device" in inspect.signature(getattr(signal, name)).parameters, name
     with pytest.raises((ValueError, TypeError)):
         signal.lfilter([1.0], [1.0], np.ones(4, dtype=np.float32), device="tpu")
+
+
+def test_welch_and_periodogram_shapes_and_refusals():
+    x = np.zeros((2, 300), dtype=np.float32)
+    f, pxx = signal.welch(x, fs=10.0, nperseg=64)
+    assert _a(f).dtype == np.float64 and _a(f).shape == (33,)
+    assert _a(pxx).dtype == np.float32 and _a(pxx).shape == (2, 33)
+    assert _a(f)[0] == 0.0 and bool(np.all(np.diff(_a(f)) > 0))
+    f2, p2 = signal.welch(x, nperseg=64, return_onesided=False)
+    assert _a(p2).shape == (2, 64)
+    f3, p3 = signal.periodogram(x.T, axis=0, nfft=400)
+    assert _a(p3).shape == (201, 2)
+    assert _a(signal.welch(x, nperseg=64)[1]).tolist() == np.zeros((2, 33)).tolist()   # a zero signal
+    with pytest.raises(ValueError, match="noverlap must be less than nperseg"):
+        signal.welch(x, nperseg=32, noverlap=32)
+    with pytest.raises(ValueError, match="nfft must be greater than or equal to nperseg"):
+        signal.welch(x, nperseg=64, nfft=32)
+    with pytest.raises(ValueError, match="Unknown scaling"):
+        signal.welch(x, scaling="power")
+    with pytest.raises(ValueError, match="median"):
+        signal.welch(x, average="median")
+    with pytest.raises(ValueError, match="nperseg is different from length of window"):
+        signal.welch(x, window=[1.0, 1.0, 1.0], nperseg=4)
+    with pytest.raises(TypeError, match="callable"):
+        signal.welch(x, detrend=lambda s: s)
