@@ -10,6 +10,7 @@ from autograd.model import (
     FS_EPOCH, FS_SOURCE, IP64, SPEC2_HEADER, SPEC2_VERSION, FitConfig, FitValidation, ModelSpec, model_fit,
     model_fit_state, model_fit_state_source, model_predict, parse_model,
     OUT_AUTOCAST_F16,  # lane fp16-infer-1
+    FS_STEP, model_step_state, model_forward_train,  # lane p090n-step
 )
 from autograd.batch_source import (
     batch_source_fit_held, source_part_load, program_training_source_refuse, batch_source_part_of,
@@ -29,6 +30,11 @@ comptime FIT_ADDRS = 4
 comptime FIT_ADDRS_STATE = 8
 comptime FIT_INTS_STATE = 15
 comptime FIT_ADDRS_VALIDATED = 13
+# lane p090n-step (2026-12-01): Sequential.forward, the training-mode forward of one batch, rides the predict request
+# with the options [N, seed low, seed high, step, MODEL_TRAIN_FORWARD_MARK] (addresses as a predict's), admitted on
+# the predict's refusal path only (as the sliding window's SWI_MARK), so a predict of before makes the tests it made
+comptime MODEL_TRAIN_FORWARD_MARK = 0x4D544657
+comptime MODEL_TRAIN_FORWARD_WORDS = 5
 
 
 def model_fptr(address: Int, what: String) raises -> FP:
@@ -271,6 +277,39 @@ def model_fit_native[E: Exec](
     return n_iter
 
 
+def model_step_native[E: Exec](
+    mut ex: E, addrs: List[Int], sources: List[CastIn], prog: List[Int], ip: List[Int], fp: List[Float64],
+    state3: Int, part: Int, step_loss: Int, step_grads: Int,
+) raises -> Int:
+    """Sequential's training step (lane p090n-step): a fit request whose options end in FIT_STEP_MARK
+    (autograd/model_descriptor.mojo). The stateful fit's 8 addresses (9 with the sequence lengths, 10 with the
+    ctc target lengths; addresses 3 and 7, the curves, are not read) and 15 integer words (batch N, one epoch, no
+    shuffle), the fit's floats; `part`, `step_loss` and `step_grads` as model_step_state's. Returns the optimizer
+    steps completed (the state's FS_STEP)."""
+    var with_lengths = len(addrs) == FIT_ADDRS_STATE + 1
+    var with_targets = len(addrs) == FIT_ADDRS_STATE + 2
+    if (len(addrs) != FIT_ADDRS_STATE and not with_lengths and not with_targets) or len(ip) != FIT_INTS_STATE:
+        raise Error("model step: requires 8 addresses (9 with sequence lengths, 10 with the ctc target lengths) "
+                    + "and 15 integer parameters")
+    if len(fp) < FIT_FLOATS + 1 or len(sources) != 2:
+        raise Error("model step: requires 9 floats plus one per layer and the X and y descriptors")
+    var setup = model_fit_setup(prog, ip, fp)
+    var sa = addrs[6]
+    if sa == 0:
+        raise Error("model step: null training-state buffer")
+    var lengths = Optional[FP]()
+    if (with_lengths or with_targets) and addrs[8] != 0:
+        lengths = Optional[FP](model_fptr(addrs[8], "lengths"))
+    var target_lengths = Optional[FP]()
+    if with_targets:
+        target_lengths = Optional[FP](model_fptr(addrs[9], "target_lengths"))
+    var state = IP64(unsafe_from_address=sa)
+    _ = model_step_state(ex, setup.spec, setup.cfg, sources[0], sources[1], ip[0], model_fptr(addrs[2], "params"),
+                         model_fptr(addrs[4], "m"), model_fptr(addrs[5], "v"), state, ip[14] != 0, lengths,
+                         target_lengths, state3, part, step_loss, step_grads)
+    return Int(state[FS_STEP])
+
+
 def model_predict_native[E: Exec](
     mut ex: E, addrs: List[Int], source: CastIn, prog: List[Int], table: List[Float64], ip: List[Int],
     labels: Bool = False, resident: Bool = False, resident_count: Int = 0, resident_half: Bool = False,
@@ -305,6 +344,16 @@ def model_predict_native[E: Exec](
             var sw_weights = FP(unsafe_from_address=addrs[3]) if addrs[3] != 0 else model_fptr(addrs[2], "out")
             return model_sliding_window_native(ex, sw_spec, source, model_fptr(addrs[1], "params"),
                                                model_fptr(addrs[2], "out"), sw_weights, sw_options, resident)
+        # lane p090n-step: Sequential.forward (the training-mode forward of one batch), after the sliding window's
+        # test on this refusal's path only
+        if (not labels and not resident and len(ip) == MODEL_TRAIN_FORWARD_WORDS
+                and ip[MODEL_TRAIN_FORWARD_WORDS - 1] == MODEL_TRAIN_FORWARD_MARK):
+            var tf_spec = parse_model(prog, model_float_words(table))
+            var tf_lengths = Optional[FP]()
+            if len(addrs) == 4 and addrs[3] != 0:
+                tf_lengths = Optional[FP](model_fptr(addrs[3], "lengths"))
+            return model_forward_train(ex, tf_spec, source, ip[0], model_fptr(addrs[1], "params"),
+                                       model_fptr(addrs[2], "out"), model_seed(ip, 1), ip[3], tf_lengths)
         raise Error("model_predict: requires 3 addresses (4 with sequence lengths) and 3 integer parameters")
     var lengths = Optional[FP]()
     if len(addrs) == base + 1 and addrs[base] != 0:
