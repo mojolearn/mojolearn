@@ -3,10 +3,13 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """A RELEASE REBUILDS AND RE-RECORDS ONLY THE FAMILIES THAT CHANGED (AGENTS.md part 4, Andrew 2026-11-28).
 
-    python3 tools/release_families.py check [--lanes-file F] [--loads]   every binding and lane has one family
+    python3 tools/release_families.py check [--lanes-file F] [--loads] [--records DIR]
+                                                                         every binding and lane has one family; with
+                                                                         --records, each declared lane loaded only its own
     python3 tools/release_families.py derive [--write]                   the lanes' families, from what they load
     python3 tools/release_families.py plan [--commit HEAD] [--json OUT]  the per-family REUSE/BUILD table
     python3 tools/release_families.py loaders [--bindings a,b]            per binding, the lanes that load it
+    python3 tools/release_families.py records DIR                         each declared lane loaded only its own families
     python3 tools/release_families.py lanes --plan PLAN.json [--lanes-file F | --families a,b]
                                                                          the lanes a plan records, one csv line
 
@@ -57,6 +60,24 @@ harness function is not expressed per lane, so nothing says which lane it left a
 `settle` then refuses to keep a family whose recorded columns do not rest on the bytes shipped (`kept_refusals`): every cell of every lane of a kept
 family must come from a record that ran installed release wheels, taken at a commit where each of the family's
 bindings had today's identity. Anything else records.
+
+A LANE MAY DECLARE WHAT IT TESTS (lane post090-verify-split-1, 2026-12-01). `derive` reads a lane's families from
+tools/lane_select.py, a static closure over every name the lane's Python can reach; on the round 14 tree 879 of
+1,107 lanes came out with two to seventeen families (docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md), so a change to
+one family recorded most lanes. `lane_tests` in the map names, per lane, the families the lane TESTS; a declared lane
+takes that set instead of the derived one (`Families.lane_families`). The declaration is checked against what the
+lane's process actually loaded, never trusted:
+  * the identity harness records, per record, the bindings and the package's Python modules its process loaded
+    (`package.bindings`, `package.loaded_python`, `package.loads_protocol` = lane-loads-v1; the provenance no longer
+    imports `_verify`, whose import loads every family);
+  * `record_problems` (check --records DIR) refuses a record of a declared lane that loaded a binding or a Python
+    glue file of a family outside the declaration and `shared`, or that carries no lane-loads-v1 loads; a process
+    that ran several lanes is judged whole against each lane's own declaration, which can only refuse more (the
+    smoke and the recorder group lanes by declared set so that it does not);
+  * `kept_refusals` keeps a declared lane's columns only when the record behind every cell passes the same test.
+A lane that starts loading another family therefore fails its check at the next smoke and records at the next
+release: the declaration cannot rot. `check --loads` no longer judges a declared lane by its static loads (they are
+the over-approximation the declaration replaces).
 
 Nothing here builds, rents or records. Tests: tools/test_release_reuse_families.py.
 """
@@ -141,6 +162,21 @@ class Families:
                 self.lane_shared[lane] = frozenset(items)
         #: the shared items the map knew when the sets were written; any other item is loaded by every lane
         self.shared_known = frozenset(i for i in (doc.get("shared_items") or []) if isinstance(i, str))
+        #: lane -> THE DECLARED SET of families the lane tests (`lane_tests`, written by hand, checked against the
+        #: records: record_problems, kept_refusals). It wins over the derived `lanes` entry.
+        self.lane_tests = {}
+        for lane, value in (doc.get("lane_tests") or {}).items():
+            if lane.startswith("_"):
+                continue        # a `_doc` key
+            fams = sorted(set(_as_set(value))) if isinstance(value, (str, list, tuple)) else []
+            if not fams or not all(isinstance(f, str) for f in fams):
+                raise SystemExit("release_families: lane_tests %s must name a family or a list of families, not %r"
+                                 % (lane, value))
+            for f in fams:
+                if f == SHARED or f not in self.families:
+                    raise SystemExit("release_families: lane_tests %s names %r: a declaration names the families "
+                                     "the lane tests, never shared or an unknown family" % (lane, f))
+            self.lane_tests[lane] = tuple(fams)
 
     def base(self, name):
         """The binding NAME without the Metal 1 suffix, when only the suffixed form is not in the map."""
@@ -174,10 +210,17 @@ class Families:
             fam = self.by_binding.get(name[:-len(self.metal1_suffix)])
         return fam
 
+    def declared(self, name):
+        """The families the lane NAME declares it tests (`lane_tests`), a sorted tuple, or None."""
+        return self.lane_tests.get(name)
+
     def lane_families(self, name):
         """THE SET of families the lane NAME loads, as a sorted tuple: one family, or several; `(shared,)` for a
         lane whose loads are unknown (it records whenever any family records); None for a lane the map does not
-        have. A list that is empty or names `shared` is read as unknown, the safe side."""
+        have. A list that is empty or names `shared` is read as unknown, the safe side. A lane with a declaration
+        (`lane_tests`) has the declared set: what its records show it loads (record_problems)."""
+        if name in self.lane_tests:
+            return self.lane_tests[name]
         value = self.lanes.get(name)
         if value is None:
             for pattern, fam in self.rules:
@@ -321,8 +364,8 @@ def check(fam, bindings, lanes, lane_bindings=None, lane_shared=None):
             problems.append("lane %s loads shared item(s) outside its shared set: %s" % (lane, ", ".join(outside[:6])))
     for lane, loaded in sorted((lane_bindings or {}).items()):
         own = fam.lane_families(lane)
-        if own is None or SHARED in own:
-            continue
+        if own is None or SHARED in own or fam.declared(lane) is not None:
+            continue        # a declared lane is judged by what its records show it loaded (record_problems)
         outside = sorted(b for b in loaded if fam.binding(b) not in own + (SHARED,))
         if outside:
             problems.append("lane %s is in family %s but loads %s" % (
@@ -515,6 +558,102 @@ def loaders(fam, loads, bindings):
                 row["mixed"] += 1
         rows.append(row)
     return rows
+
+
+# ---------------------------------------------------------------- what a declared lane's process loaded
+#: the `package.loads_protocol` of a record whose `bindings` and `loaded_python` are the loads of its own process
+#: (tools/identity_break.py; lane post090-verify-split-1, 2026-12-01)
+LOADS_PROTOCOL = "lane-loads-v1"
+
+
+def record_lanes(doc):
+    """The lanes one identity record covers: the lane part of each `cells` key (`<lane>/<fixture>`)."""
+    cells = doc.get("cells") if isinstance(doc, dict) else None
+    return sorted({str(key).split("/", 1)[0] for key in (cells or {})})
+
+
+def _python_rel(module):
+    """The paths under python.root a loaded module name can be: `mojolearn.a.b` -> a/b.py or a/b/__init__.py."""
+    parts = module.split(".")[1:]
+    if not parts:
+        return ["__init__.py"]
+    return ["/".join(parts) + ".py", "/".join(parts + ["__init__.py"])]
+
+
+def record_loads(fam, doc):
+    """({family: [what of it was loaded]}, problem or None) of one identity record: the family of every binding in
+    `package.bindings` (by module name: `mojolearn._host._mojolearn_x_host` is `_mojolearn_x_host`) and of every
+    Python glue file in `package.loaded_python` (python_owner: `-` files are not glue and count for nothing). A
+    record without lane-loads-v1 loads, with a provenance error, or with a binding the map does not have is a
+    problem: its loads are not known, so it proves nothing."""
+    pkg = (doc or {}).get("package") or {}
+    if pkg.get("loads_protocol") != LOADS_PROTOCOL:
+        return {}, "it carries no %s loads (a record taken before the harness recorded them, or by another tool)" \
+            % LOADS_PROTOCOL
+    for key in ("bindings_error", "loaded_python_error"):
+        if pkg.get(key):
+            return {}, "its loads are incomplete (%s: %s)" % (key, str(pkg[key])[:160])
+    out = {}
+    for b in pkg.get("bindings") or ():
+        name = str((b or {}).get("module") or "").rsplit(".", 1)[-1]
+        own = fam.binding(name)
+        if own is None:
+            return {}, "it loaded the binding %s, which has no family (bindings/release_families.json)" % name
+        out.setdefault(own, []).append(name)
+    for module in pkg.get("loaded_python") or ():
+        rels = _python_rel(str(module))
+        owners = [python_owner(fam, rel) for rel in rels if fam.python(rel) is not None]
+        own = owners[0] if owners else SHARED       # no rule matches: shared's, the safe side
+        if own is not None:
+            out.setdefault(own, []).append(str(module))
+    return {f: sorted(set(v)) for f, v in out.items()}, None
+
+
+def declared_load_problem(fam, lane, doc, loads=None):
+    """Why one record does not show the declared lane LANE loading only its declared families and `shared`, or None.
+    LOADS is record_loads(fam, doc) when the caller has it. A record of several lanes is the loads of one process
+    that ran them all: judged whole against this lane's declaration, which can only refuse more than the lane alone."""
+    own = fam.declared(lane)
+    if own is None:
+        return None
+    loaded, why = loads if loads is not None else record_loads(fam, doc)
+    if why:
+        return "lane %s: %s" % (lane, why)
+    outside = sorted(set(loaded) - set(own) - {SHARED})
+    if outside:
+        return "lane %s declares %s but its process loaded %s" % (lane, "+".join(own), "; ".join(
+            "%s (%s)" % (f, ", ".join(loaded[f][:4]) + (" and %d more" % (len(loaded[f]) - 4) if len(loaded[f]) > 4
+                                                       else "")) for f in outside))
+    return None
+
+
+def record_files(path):
+    """The identity record JSON files at PATH (a file, or every *.json under a directory)."""
+    path = Path(path)
+    return [path] if path.is_file() else sorted(path.rglob("*.json"))
+
+
+def record_problems(fam, paths):
+    """([problem], lanes checked, records read): every record among PATHS (record_files) that covers a declared lane
+    whose process loaded a family outside its declaration and shared (declared_load_problem). A JSON file that is
+    not an identity record (no `cells`, no `package`) is skipped. A declared lane that no record covers is not a
+    problem here: the smoke's own coverage check says when a lane did not run."""
+    problems, checked, read = [], set(), 0
+    for path in paths:
+        doc = read_json(path)
+        if not isinstance(doc, dict) or "cells" not in doc or "package" not in doc:
+            continue
+        read += 1
+        lanes = [lane for lane in record_lanes(doc) if fam.declared(lane) is not None]
+        if not lanes:
+            continue
+        loads = record_loads(fam, doc)
+        for lane in lanes:
+            checked.add(lane)
+            why = declared_load_problem(fam, lane, doc, loads)
+            if why:
+                problems.append("%s (%s)" % (why, Path(path).name))
+    return problems, sorted(checked), read
 
 
 # ---------------------------------------------------------------- one family per merged file
@@ -1488,6 +1627,11 @@ def kept_refusals(plan, lanes, fam=None, source_root=ROOT, cache_dir=None):
                     why = "lane %s: cell names record %s, not in the table" % (lane, idx)
                     break
                 why = _record_refusal(rec, cls, source_root)
+                if why is None and fam.declared(lane) is not None:
+                    # A DECLARED LANE keeps its columns only on a record that shows its process loaded nothing
+                    # outside its declaration and shared (lane post090-verify-split-1): the declaration replaces the
+                    # derived set, so the record is what proves it.
+                    why = declared_load_problem(fam, lane, _record_doc(rec, source_root))
                 if why is None:
                     commit = rec.get("commit") or ""
                     want = {r["key"]: r.get("identity_digest") for r in rows_of[n]}
@@ -1547,6 +1691,17 @@ def kept_refusals(plan, lanes, fam=None, source_root=ROOT, cache_dir=None):
     return refusals
 
 
+_RECORD_DOCS = {}
+
+
+def _record_doc(rec, source_root):
+    """The JSON of one table record (read once per process), or None."""
+    path = Path(source_root) / RECORDS / str(rec.get("dir") or "") / str(rec.get("file") or "")
+    if path not in _RECORD_DOCS:
+        _RECORD_DOCS[path] = read_json(path)
+    return _RECORD_DOCS[path]
+
+
 def _record_refusal(rec, cls, source_root):
     """Why one table record cannot stand for the shipped bytes of its class, or None.
 
@@ -1559,8 +1714,7 @@ def _record_refusal(rec, cls, source_root):
     wheels do. A record that ran a source tree (no run.wheels: development records) never stands for shipped bytes."""
     if CLASS_WHEEL.get(cls) is None:
         return "unknown column class %s" % cls
-    path = Path(source_root) / RECORDS / str(rec.get("dir") or "") / str(rec.get("file") or "")
-    doc = read_json(path)
+    doc = _record_doc(rec, source_root)
     if doc is None:
         return "record %s/%s is not in %s" % (rec.get("dir"), rec.get("file"), RECORDS)
     wheels = [w for w in ((doc.get("run") or {}).get("wheels") or []) if isinstance(w, dict) and w.get("sha256")]
@@ -1596,6 +1750,9 @@ def main(argv=None):
     c = sub.add_parser("check")
     c.add_argument("--lanes-file", default="", help="a comma or newline list of lanes (default: identity_columns lanes)")
     c.add_argument("--loads", action="store_true", help="also check each explicit lane against what it loads")
+    c.add_argument("--records", default="", help="a record file or directory (a smoke's lanes/json, a record "
+                                                 "outdir): also check each declared lane against what its process "
+                                                 "loaded (record_problems)")
     d = sub.add_parser("derive")
     d.add_argument("--write", action="store_true", help="write the lanes into bindings/release_families.json")
     d.add_argument("--list-unknown", action="store_true",
@@ -1615,11 +1772,20 @@ def main(argv=None):
                          help="with a release_reuse --plan: also move the kept families whose columns do not rest "
                               "on the shipped bytes to RECORD (kept_refusals, over this tree's reference table)")
     lanes_p.add_argument("--lanes-file", default="")
+    rc = sub.add_parser("records", help="each declared lane's records against its declaration (record_problems)")
+    rc.add_argument("path", help="a record file or a directory of records (a smoke's lanes/json, a record outdir)")
     lo = sub.add_parser("loaders", help="per binding, the lanes that load it and the other families they load")
     lo.add_argument("--bindings", default="", help="comma list (default: every _mojolearn_runtime_*_host and "
                                                    "_mojolearn_tokenizer_host)")
     a = ap.parse_args(argv)
     fam = load()
+    if a.cmd == "records":
+        found, checked, read = record_problems(fam, record_files(a.path))
+        for line in found:
+            print("REFUSED " + line)
+        print("FAMILIES-RECORDS %s: %d record(s) read under %s, %d declared lane(s) of %d checked, %d problem(s)" % (
+            "ok" if not found else "REFUSED", read, a.path, len(checked), len(fam.lane_tests), len(found)))
+        return 0 if not found else 1
     if a.cmd == "loaders":
         names = [b for b in a.bindings.split(",") if b] or sorted(
             b for b in fam.by_binding if b.startswith("_mojolearn_runtime_") or b == "_mojolearn_tokenizer_host")
@@ -1642,6 +1808,11 @@ def main(argv=None):
         problems += merged_span_problems(fam)
         problems += python_problems(fam)
         problems += hub_part_problems()
+        if a.records:
+            found, checked, read = record_problems(fam, record_files(a.records))
+            problems += found
+            print("FAMILIES-RECORDS %d record(s) read under %s, %d declared lane(s) of %d checked, %d problem(s)" % (
+                read, a.records, len(checked), len(fam.lane_tests), len(found)))
         # THE HARNESS (shown, not a map problem): the lanes whose recorded cells ran another fixture revision or
         # another harness; a release records them whatever their family's verdict (settle).
         for line in harness_lines(harness_owed(lanes, fam)):
@@ -1662,6 +1833,16 @@ def main(argv=None):
         print("DERIVED %d lane(s): %s" % (len(lanes), ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
         for line in derive_table(fam, lanes):
             print(line)
+        if fam.lane_tests:
+            # WHAT THE PLAN DECIDES FROM: the declared lanes take their declaration (lane_tests), the rest the derived
+            # set; the declared lanes are checked against their records (check --records, kept_refusals)
+            effective = {lane: (list(fam.declared(lane)) if fam.declared(lane) else v) for lane, v in lanes.items()}
+            narrowed = sum(1 for lane in lanes if fam.declared(lane) and
+                           set(fam.declared(lane)) != set(_as_set(lanes[lane])) - {SHARED})
+            print("DECLARED %d lane(s) declare what they test (lane_tests), %d narrower than derived" % (
+                len([lane for lane in lanes if fam.declared(lane)]), narrowed))
+            for line in derive_table(fam, effective):
+                print("DECLARED-" + line)
         # THE SHARED SETS and what they rest on: the door view of the selector (which classical door an operation
         # enters; refused means every door is charged to every lane) and, per runtime owner, the lanes that load it.
         shared = lane_shared_loads(fam)

@@ -1112,10 +1112,29 @@ def lane_batch_size(args, lanes, plan, workers, avail):
     return max(1, min(LANE_BATCH_MAX, balance, by_memory))
 
 
+def declared_batch_keys(lanes, path=None):
+    """{lane: batch key} for every lane bindings/release_families.json DECLARES (`lane_tests`): `declared:<families>`.
+    Lane post090-verify-split-1 (2026-12-01): a record of several lanes holds the loads of their one process, and
+    tools/release_families.py `check --records` judges each declared lane's record against its own declaration, so a
+    batch holds lanes of one declared set only (`lane_batches` groups by this key), and a declared lane never shares a
+    process with a lane of another set. An undeclared lane keeps its fragment key. A map that cannot be read declares
+    nothing (the batches are what they were)."""
+    try:
+        doc = json.loads(Path(path or ROOT / "bindings" / "release_families.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for lane, value in (doc.get("lane_tests") or {}).items():
+        if lane in lanes and isinstance(value, (str, list)):
+            out[lane] = "declared:" + "+".join(sorted([value] if isinstance(value, str) else value))
+    return out
+
+
 def lane_batches(lanes, families, plan, size, cap_seconds):
     """[[lane, ...]]: the lanes in family order (a family's lanes share a process, so its bindings load once),
     registry order within a family; a lane planned above LANE_ALONE_SECONDS alone; a batch closes at `size` lanes
-    or when its planned cell seconds would pass cap_seconds (a third of the unit timeout)."""
+    or when its planned cell seconds would pass cap_seconds (a third of the unit timeout), and where a declared set
+    begins or ends (`declared_batch_keys`: a batch never mixes a declared lane with a lane of another key)."""
     order = {n: i for i, n in enumerate(lanes)}
     first = {}
     for n in lanes:
@@ -1128,7 +1147,9 @@ def lane_batches(lanes, families, plan, size, cap_seconds):
             batches.append([n])
             continue
         work = max(0.5, planned - LANE_FIXED_SECONDS)
-        if current and (len(current) >= size or seconds + work > cap_seconds):
+        key, last = families.get(n, ""), families.get(current[-1], "") if current else ""
+        border = current and key != last and (key.startswith("declared:") or last.startswith("declared:"))
+        if current and (len(current) >= size or seconds + work > cap_seconds or border):
             batches.append(current)
             current, seconds = [], 0.0
         current.append(n)
@@ -1233,6 +1254,7 @@ def cmd_lanes(args):
                    "families = {n: f for f, ns in h.LANE_FRAGMENTS.items() for n in ns}; "
                    "print(json.dumps([lanes, h.PROPERTY_PARTS, families]))", cwd)
     declarations, properties, families = json.loads(listed)
+    families.update(declared_batch_keys(lanes=declarations))
     lanes = list(declarations)
     if not lanes:
         summary(args.out, "lanes rc=1 installed harness listed no applicable record lanes")
@@ -1255,7 +1277,7 @@ def cmd_lanes(args):
         rc = run_pool("lanes", units, args, cwd, child_env(extra), args.timeout,
                       check=lane_check(jdir, gpu, declarations, properties))
         sides_report(args.out, jdir, lanes, gpu, declarations, properties)
-        return rc
+        return max(rc, lane_loads_report(args.out, jdir))
     batches = lane_batches(lanes, families, plan, size, args.timeout / 3.0)
     names = [f"batch{i:03d}-{members[0]}" + (f"+{len(members) - 1}" if len(members) > 1 else "")
              for i, members in enumerate(batches)]
@@ -1293,7 +1315,30 @@ def cmd_lanes(args):
     if bad:
         summary(args.out, "  lanes failed: " + ", ".join(bad[:200])
                 + (f" ... (+{len(bad) - 200}, see lanes/SIDES.tsv)" if len(bad) > 200 else ""))
-    return 1 if bad else 0
+    loads_rc = lane_loads_report(args.out, jdir)
+    return 1 if bad or loads_rc else 0
+
+
+def lane_loads_report(out, jdir):
+    """THE DECLARED LANES' LOADS (lane post090-verify-split-1, 2026-12-01): every lane record under `jdir` of a lane
+    bindings/release_families.json declares (`lane_tests`) must show its process loaded no binding and no Python
+    glue file of a family outside the declaration and `shared` (tools/release_families.py `record_problems`, the
+    check `kept_refusals` makes at the release). One verdict line, `lane-loads rc=`, and the problems in
+    lanes/LANE_LOADS.txt; rc 1 when any declared lane loaded another family, so a declaration cannot rot."""
+    try:
+        sys.path.insert(0, str(ROOT / "tools"))
+        import release_families as RF
+        fam = RF.load()
+        found, checked, read = RF.record_problems(fam, RF.record_files(jdir))
+    except (SystemExit, OSError, ValueError, ImportError) as exc:
+        summary(out, f"lane-loads rc=1 the check could not run: {type(exc).__name__}: {str(exc)[:200]}")
+        return 1
+    (Path(out) / "lanes" / "LANE_LOADS.txt").write_text("".join(line + "\n" for line in found))
+    summary(out, f"lane-loads rc={1 if found else 0} records={read} declared_lanes_checked={len(checked)} "
+                 f"of {len(fam.lane_tests)} problems={len(found)} results=lanes/LANE_LOADS.txt")
+    for line in found[:20]:
+        summary(out, "  lane-loads " + line[:400])
+    return 1 if found else 0
 
 
 #: the fast smoke's cases (module docstring FAST SMOKE): run by the venv's interpreter, by path

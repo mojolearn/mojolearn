@@ -41,7 +41,7 @@ Examples
 # when one of its names is first touched: once per process, never on a call.
 _LAZY = {
     # lane post090-verify-split-1 (2026-12-01): vpc and npde too, so this module loads no binding at its import
-    # and `simulate` (pkpd) does not load the nlme family's `_mojolearn_x_pmx_host`
+    # and `simulate` (pkpd) does not load the nlme family's diagnostics binding
     "vpc": "._pmx_diagnostics",
     "npde": "._pmx_diagnostics",
     "NonlinearMixedEffects": "._pmx_estimator",
