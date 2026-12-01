@@ -309,6 +309,15 @@ def neural_checks(recorder,public,methods):
                     other=cls.from_checkpoint(str(path))
                     assert encode(m.predict(x))==encode(other.predict(x))
                     return other.predict(x)
+            if method in ('train_step','loss_and_grads','apply_gradients','forward'):  # p090n-step: one seeded step
+                m.linear(2).dropout(.25).linear(1).compile(optimizer='sgd',lr=.125)
+                y=np.array([.25,.5],np.float32)
+                if method=='train_step':
+                    m.train_step(x,y,seed=7);return m.params_
+                loss,grads=m.loss_and_grads(x,y,seed=7)
+                if method=='loss_and_grads':return grads
+                m.apply_gradients(grads)
+                return m.params_ if method=='apply_gradients' else m.forward(x)
             if method in ('avg_pool2d','max_pool2d','flatten','reshape','permute'):
                 m=cls(input_shape=(1,2,2),numeric_mode='identical')
                 x=np.arange(8,dtype=np.float32).reshape(2,1,2,2)/8
