@@ -4,7 +4,7 @@ from core.native_string import unsafe_string_from_utf8_cstr
 from std.python import Python, PythonObject
 from std.ffi import c_int
 from std.python._cpython import ExternalFunction, PyObjectPtr
-from bindings.py_cpython_table import cpython_table
+from bindings.py_cpython_table import cpython_table, CPythonTable
 
 
 # int Py_IsFinalizing(void): public from CPython 3.13; _Py_IsFinalizing is
@@ -286,17 +286,36 @@ struct SharedDictWatch(Defaultable, Movable):
     # (providers/python/device_route_boundary_door.mojo): a direct
     # `model.device = ...` moves the count, so no operation reads `device`
     # to learn that it did not change.
+    #
+    # device-watcher-1 (2026-12-01): CPython 3.12+ reports the key object
+    # the WRITER passed, not the dictionary's stored key. A Mojo write
+    # `py_setitem(fields, "device", ...)` passes a freshly built, non-interned
+    # str, so the address compare alone missed it and a held route stayed
+    # stale (KernelExplainer(device='cpu') ran on Metal). The key is
+    # therefore also matched by content: an exact str whose hash equals
+    # `device_hash` counts (a hash collision is a false count, which costs
+    # one estimator one read of `device`); any key that is not an exact str
+    # (a str subclass could compare equal) counts too. `str_type` is the
+    # class word of `str` and `table` the address of the process CPython
+    # table (bindings/py_cpython_table.mojo), both resolved once where the
+    # key is armed, so the callback does no lookup.
     var device_key: Int
+    var device_hash: Int
+    var str_type: Int
+    var table: Int
     var device_writes: Int
 
     def __init__(out self):
         self.watcher = -2
         self.epochs = Dict[Int, Int]()
         self.device_key = 0
+        self.device_hash = 0
+        self.str_type = 0
+        self.table = 0
         self.device_writes = 0
 
 
-comptime SHARED_DICT_WATCH = SharedSlot[SharedDictWatch, "MojolearnSharedDictWatchV3", 3]
+comptime SHARED_DICT_WATCH = SharedSlot[SharedDictWatch, "MojolearnSharedDictWatchV4", 4]
 
 
 def _shared_dict_modified_c(event: Int32, fields: PyObjectPtr, key: PyObjectPtr, value: PyObjectPtr) abi("C") -> Int32:
@@ -313,8 +332,25 @@ def _shared_dict_modified_c(event: Int32, fields: PyObjectPtr, key: PyObjectPtr,
         # key at once. One address compare and two word compares per event;
         # a false count costs one estimator one read of its `device`.
         var kind = Int(event)
-        if (g[].device_key != 0 and Int(key) == g[].device_key) or kind == 3 or kind == 4:
+        if kind == 3 or kind == 4:
             g[].device_writes += 1
+        elif g[].device_key != 0 and key:
+            var k = Int(key)
+            if k == g[].device_key:
+                g[].device_writes += 1
+            else:
+                # PyObject.ob_type at +8: the stable-ABI word `Py_TYPE`
+                # reads (bindings/cpython_layout.mojo); no reference taken.
+                var cls = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=k + 8)[0]
+                if cls != g[].str_type:
+                    g[].device_writes += 1
+                else:
+                    # An exact str's hash is cached in the object (the
+                    # dictionary computed it for this event) and cannot
+                    # fail or run Python code.
+                    var table = UnsafePointer[CPythonTable, MutAnyOrigin](unsafe_from_address=g[].table)
+                    if table[].PyObject_Hash(key) == g[].device_hash:
+                        g[].device_writes += 1
     except:
         pass
     return 0
@@ -335,8 +371,18 @@ def shared_device_writes(fields: PythonObject) raises -> Int:
         ref cpy = Python().cpython()
         var text = PythonObject("device")
         var interned = native_loaded_module("sys").intern(text)
+        var table = cpython_table()
+        var hashed = table[].PyObject_Hash(interned._obj_ptr)
+        if hashed == -1:
+            table[].PyErr_Clear()
+            return 0
         # Kept for the process: the address stays this interned str's.
         cpy.Py_IncRef(interned._obj_ptr)
+        g[].table = Int(table)
+        g[].device_hash = hashed
+        g[].str_type = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(interned._obj_ptr) + 8)[0]
+        # Set last: the callback reads the three words above only once
+        # `device_key` is non-zero.
         g[].device_key = Int(interned._obj_ptr)
     if not shared_dict_watch(fields._obj_ptr):
         return 0
