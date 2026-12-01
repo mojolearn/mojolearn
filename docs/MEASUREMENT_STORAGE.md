@@ -9,6 +9,7 @@ reads its data from R2, and its results go to git (small) or R2 (bulk).
 |---|---|---|
 | NVIDIA | RunPod L40S pods (`nvc2` runs the board; a second pod is rented for PR checks while the board runs) | `tools/nvidia_central.sh status / sync / submit` |
 | AMD | DigitalOcean MI325X droplet (held) | `sh tools/do_amd_steward.sh ssh '<cmd>'` |
+| AMD, when DigitalOcean has none | Hot Aisle 1x MI300X VM (the release gate's second provider; billed from the create by the minute, the offering's `MinimumReservationMinutes` at least, shown as `min-billed=` by `tools/hotaisle_amd.sh stock`; 480 minutes assumed when an offering states none, the bare-metal minimum; bare metal is not rented) | `bash tools/hotaisle_amd.sh ssh '<cmd>'`; stock of every provider at once: `bash tools/amd_stock.sh` |
 | Apple | M3 Ultra cloud Mac (`m3ultra-b`), plus the M2 Pro for the board | `ssh ec2-user@<ip>` with the mambik key; PR jobs push the branch to the Mac's bare repo |
 
 PR measurements and the bench board share these boxes. While the board runs, PR jobs go between board chunks on
@@ -44,6 +45,7 @@ to R2 from the box itself, by default:
 |---|---|
 | `tools/nvidia_central.sh submit <lane> [--results DIR] <script>` | `DIR` relative to the lane tree; default `box-out/<tag>` |
 | `tools/do_amd_steward.sh run <tag> <results-dir> <command>` | `<results-dir>`, relative to `/root/mojolearn` |
+| `tools/hotaisle_amd.sh run <tag> <results-dir> <command>` | `<results-dir>`, relative to `/root/mojolearn` |
 | `tools/dev_pod.sh run <lane> [--results DIR] <command>` | `DIR` relative to the box tree; default `box-out/<tag>` |
 
 The Mac mints presigned PUT and GET URLs for the job's keys only (`tools/box_persist.py prepare`; the R2
@@ -52,7 +54,7 @@ stdin. On the box, `tools/box_persist_run.sh` runs the command (its output also 
 results dir, which the command sees as `$MOJOLEARN_RESULTS_DIR`), tars the results dir every 10 minutes into a
 ring of slots, and uploads `final.tgz` on any exit (normal, TERM, INT). HUP is ignored: an ssh drop leaves the job
 running and uploading. Every self-destruct path (`tools/runpod_guard.sh` watchdog, the `gpu_queue_box.sh` lease
-delete, the Hot Aisle watchdog, `do_amd_steward.sh`'s `mojolearn-selfkill` unit) runs
+delete, `do_amd_steward.sh`'s and `hotaisle_amd.sh`'s `mojolearn-selfkill` units) runs
 `box_persist_run.sh --flush-all 120` before its delete.
 
 R2 layout: `measurements/box-jobs/<YYYY-MM-DD>/<tag>/{00..N-1}.tgz`, `final.tgz`, each with a `.sha256` sidecar,

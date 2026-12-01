@@ -98,6 +98,19 @@ VENDORS = {
     "nvidia": dict(wrapper="tools/nvidia_central.sh", target="sm_89", compile_jobs=2),
     "amd": dict(wrapper="tools/do_amd_steward.sh", target="gfx942", compile_jobs=8),
 }
+#: the AMD box's wrappers (lane hotaisle-restore-1, 2026-12-01): the DigitalOcean droplet or the Hot Aisle 1x MI300X VM,
+#: one command set (ssh, run). release.py passes the held box's with --box-wrapper; the --state keeps it for await-final.
+AMD_WRAPPERS = ("tools/do_amd_steward.sh", "tools/hotaisle_amd.sh")
+
+
+def box_wrapper(vendor, wrapper=None):
+    """The wrapper of VENDOR's box: its VENDORS default, or (amd) one of AMD_WRAPPERS; anything else is refused."""
+    if not wrapper:
+        return VENDORS[vendor]["wrapper"]
+    if vendor != "amd" or wrapper not in AMD_WRAPPERS:
+        raise SystemExit(f"release-gate: --box-wrapper {wrapper!r} is not an {vendor} box wrapper "
+                         f"({', '.join(AMD_WRAPPERS) if vendor == 'amd' else VENDORS[vendor]['wrapper']})")
+    return wrapper
 #: nvidia_central.sh submit --cap (minutes; the wrapper's maximum is 240): pixi env + eight compiles
 #: (bounded by BUILD_MINUTES) + the gate + the installed-runtime qualifier. At 0.8.65 build and gate took
 #: ~20 minutes and the full qualifier needs ~125 more on the L40S, so the wrapper's maximum is used; the job
@@ -275,7 +288,7 @@ class Plan:
     def __init__(self, vendor, version, source_commit, source_tree, out, wheels, tag, adapters=True,
                  profile="release-light-v1", prior=None, prior_files=(), staged=None, overlay=None,
                  runtime_prior=None, identity_columns=(), label_device="", units_plan=None, rebuild_all=False,
-                 record_families="all"):
+                 record_families="all", wrapper=None):
         if vendor not in VENDORS:
             raise SystemExit(f"release-gate: vendor must be nvidia or amd, not {vendor!r}")
         if not re.fullmatch(r"[0-9a-f]{40}", source_commit or ""):
@@ -284,7 +297,7 @@ class Plan:
             raise SystemExit("release-gate: the tag must be [A-Za-z0-9_.-]")
         self.vendor, self.version, self.commit, self.tag = vendor, version, source_commit, tag
         self.v = VENDORS[vendor]
-        self.wrapper = self.v["wrapper"]
+        self.wrapper = box_wrapper(vendor, wrapper)
         self.source_tree, self.out = str(source_tree), Path(out)
         stem = self.out.name
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", stem):
@@ -799,6 +812,8 @@ class Runner:
             key_inputs.append(["identity", a.identity_columns, getattr(a, "label_device", "")])
         if getattr(a, "rebuild_all", False):
             key_inputs.append("rebuild-all")
+        if box_wrapper(a.vendor, getattr(a, "box_wrapper", None)) != VENDORS[a.vendor]["wrapper"]:
+            key_inputs.append(["wrapper", a.box_wrapper])   # another provider's box is a new job, never a resumed one
         if (getattr(a, "record_families", "all") or "all") != "all":
             key_inputs.append(["record-families", a.record_families])
         if getattr(a, "units_plan", None) and Path(a.units_plan).is_file():
@@ -814,7 +829,7 @@ class Runner:
                     staged=(state_path.parent if state_path else a.out.parent) / f"inputs-{tag}",
                     overlay=overlay, runtime_prior=getattr(a, "runtime_prior", None),
                     identity_columns=[c for c in (getattr(a, "identity_columns", "") or "").split(",") if c],
-                    label_device=getattr(a, "label_device", "") or "",
+                    label_device=getattr(a, "label_device", "") or "", wrapper=getattr(a, "box_wrapper", None),
                     units_plan=getattr(a, "units_plan", None),
                     rebuild_all=getattr(a, "rebuild_all", False),
                     record_families=getattr(a, "record_families", "all") or "all")
@@ -868,7 +883,7 @@ class Runner:
                 f"(presigned GETs; files already at their pins on the box are kept)")
             (plan.staged / "gate.env").write_text(plan.env_text())
             self.stage(plan)
-            record = dict(key=key, plan_tag=tag, vendor=a.vendor, launched_at=dt.datetime.now(
+            record = dict(key=key, plan_tag=tag, vendor=a.vendor, wrapper=plan.wrapper, launched_at=dt.datetime.now(
                 dt.timezone.utc).isoformat(timespec="seconds"), launch=plan.launch())
 
             def keep(**fields):
@@ -970,6 +985,8 @@ def parse(argv):
                          "measurement smoke (await-final brings it home); final: wait for the final upload")
     ap.add_argument("--poll-seconds", type=int, default=60)
     ap.add_argument("--max-wait-hours", type=float, default=72.0)
+    ap.add_argument("--box-wrapper", default=None,
+                    help="amd: the held box's wrapper, " + " or ".join(AMD_WRAPPERS) + " (default the first)")
     ap.add_argument("--dry-run", action="store_true", help="print the wrapper commands; run nothing")
     return ap.parse_args(argv)
 
@@ -977,10 +994,10 @@ def parse(argv):
 class JobRef:
     """The wrapper commands await-final needs of a launched job (Plan.fetch / Plan.status), from its vendor."""
 
-    def __init__(self, vendor):
+    def __init__(self, vendor, wrapper=None):
         if vendor not in VENDORS:
             raise SystemExit(f"release-gate: the state names vendor {vendor!r}")
-        self.wrapper = VENDORS[vendor]["wrapper"]
+        self.wrapper = box_wrapper(vendor, wrapper)
 
     fetch = Plan.fetch
     status = Plan.status
@@ -1002,7 +1019,7 @@ def await_final(argv, runner=None):
         say(f"await-final: {state_path} names no launched job; nothing to bring home")
         return 1
     r = runner(a) if runner else Runner(a)
-    plan = JobRef(st.get("vendor") or "")
+    plan = JobRef(st.get("vendor") or "", st.get("wrapper"))
     final = r.wait_final(plan, st["tag"], st.get("job"))
     if final is None:
         say(f"await-final: no final result for {st['tag']} within {a.max_wait_hours} h; rerun to resume")

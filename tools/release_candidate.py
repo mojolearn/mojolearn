@@ -771,6 +771,11 @@ def parse(argv):
                          "advance store under its content key; the release takes it and never records it again")
     ap.add_argument("--apple-wheel", default="", help="--record apple / --record cpu --cpu-on laptop: the macOS wheel "
                     "of this commit, placed (copied) under <work>/<commit12>/macos/ when none is there")
+    _amd_env = os.environ.get("MOJOLEARN_AMD_PROVIDER") or "auto"
+    ap.add_argument("--amd-provider", default=_amd_env if _amd_env in ("auto", "do", "hotaisle") else "auto",
+                    choices=("auto", "do", "hotaisle"),
+                    help="--record amd: where the AMD box rents: auto = DigitalOcean, then Hot Aisle (a 1x MI300X "
+                         "VM, tools/hotaisle_amd.sh); do or hotaisle pins one (default MOJOLEARN_AMD_PROVIDER)")
     ap.add_argument("--cpu-on", default="github", choices=("github", "laptop"),
                     help="--record cpu: on GitHub's free runners (from the Linux core wheel; default) or on this Mac "
                          "(from the macOS wheel, --apple-wheel)")
@@ -1075,7 +1080,8 @@ def record_in_advance(a, release, release_reuse, work, src, state, version):
         raise SystemExit(f"candidate --record {a.record}: no macOS wheel under {macos}; pass --apple-wheel")
     argv = [version, "--only", ",".join(steps), "--state-dir", str(work), "--source-checkout", str(src),
             "--build-backend", "github", "--macos-build-backend", "github", "--identity-on-wheels",
-            "--cpu-on", a.cpu_on] + (["--dry-run"] if a.dry_run else [])
+            "--cpu-on", a.cpu_on, "--amd-provider", getattr(a, "amd_provider", None) or "auto"] \
+        + (["--dry-run"] if a.dry_run else [])
     args = release.release_parser().parse_args(argv)
     # the tiers the wheels were built with (the state's), never the caller's environment
     args.release_modes = release_reuse.record_modes(state)

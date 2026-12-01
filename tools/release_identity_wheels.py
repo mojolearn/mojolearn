@@ -231,6 +231,12 @@ class IdentityOnWheels:
             except (OSError, subprocess.SubprocessError):
                 brand = ""
             return re.sub(r"[^a-z0-9]", "", brand.lower().replace("apple", "")) or "apple"
+        if vendor == "amd":
+            # a Hot Aisle box is a 1x MI300X VM (tools/hotaisle_amd.sh refuses any other model; lane
+            # hotaisle-restore-1): its labels say so. The device class in the content key stays "amd".
+            held = getattr(self, "held_boxes", lambda: {})().get("amd") or {}
+            if held.get("provider") == "hotaisle":
+                return "mi300x"
         return DEFAULT_LABEL_DEVICE[vendor]
 
     def identity_dir(self):
