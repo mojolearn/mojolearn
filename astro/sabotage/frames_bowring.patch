@@ -1,0 +1,13 @@
+diff --git a/astro/geodesy.mojo b/astro/geodesy.mojo
+index 8f44df086d..48d0a24e9b 100644
+--- a/astro/geodesy.mojo
++++ b/astro/geodesy.mojo
+@@ -39,7 +39,7 @@ comptime ERA0 = Float32(0.7790572732640)
+ comptime ERA_RATE = Float32(0.00273781191135448)
+ comptime JD2000 = Float32(2451545.0)
+ 
+-comptime _GEO_REFINE = 2
++comptime _GEO_REFINE = 1  # SABOTAGE (coverage-astro-frames-bowring)
+ 
+ 
+ @always_inline

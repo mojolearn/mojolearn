@@ -1,0 +1,13 @@
+diff --git a/astro/orbit.mojo b/astro/orbit.mojo
+index 4cf309486a..a1ea116bff 100644
+--- a/astro/orbit.mojo
++++ b/astro/orbit.mojo
+@@ -497,7 +497,7 @@ def coe_to_rv(a: Float32, e: Float32, inc: Float32, raan: Float32, argp: Float32
+     var yp = as_m(rp, sn)
+     var sq = as_sqrt(as_q(mu, p))
+     var vxp = as_m(-sq, sn)
+-    var vyp = as_m(sq, as_a(e, cn))
++    var vyp = as_m(sq, as_s(cn, e))  # SABOTAGE (coverage-astro-orbits-kepler-velocity)
+     var co = as_cos(as_wrap_pi(raan))
+     var so = as_sin(as_wrap_pi(raan))
+     var cw = as_cos(as_wrap_pi(argp))

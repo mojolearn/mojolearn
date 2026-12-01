@@ -1,0 +1,466 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Frames and geodesy on the WGS-84 ellipsoid (lane nf-orbit, 2026-12-01), one item per call of each body:
+geodetic <-> ECEF, ECEF or geodetic <-> local ENU / NED about a geodetic origin (pymap3d's functions and argument
+order), the Earth-rotation rotation between an inertial (ECI) and the Earth-fixed frame, the IAU 2000 Earth rotation
+angle, the haversine great-circle distance and Vincenty's inverse and direct geodesic problems.
+
+THE PINNED DECISIONS (hazard rows, docs/families/astro.md):
+- ECEF -> geodetic is Bowring's method with a FIXED count of two parametric-latitude refinements (no convergence
+  test), the height by h = p cos(lat) + z sin(lat) - a sqrt(1 - e^2 sin^2(lat)) (no division by cos(lat) at the
+  poles). The parametric latitude's sine and cosine come from a normalised pair, never from an atan then sin.
+- Vincenty inverse: iterate lambda until |lambda - lambda_prev| <= tol, at most max_iter times. RULE: the test is
+  on the float32 words, `<=`; a pair that has not met it after max_iter (nearly antipodal) returns NaN for all
+  three outputs. Coincident points (sin(sigma) == 0) return distance 0 and both azimuths 0. A point pair on the
+  equator line (cos^2(alpha) == 0) takes cos(2 sigma_m) = 0, as Vincenty.
+- Vincenty direct: iterate sigma until |sigma - sigma_prev| <= tol, at most max_iter times; NaN when not met.
+- Earth rotation angle: the day count and its fraction are separate words, the whole revolutions of the day count
+  are removed before the fraction is added (float32 cannot hold a Julian date to a second in one word).
+"""
+from astro.math import (
+    FPtr, IPtr, as_m, as_q, as_a, as_s, as_fma, as_sqrt, as_abs, as_nan, as_sin, as_cos, as_atan2, as_asin,
+    as_min, as_floor, as_hypot2, as_diff2, as_wrap_pi, AS_PI, AS_TWO_PI, AS_DEG, AS_RAD,
+)
+from astro.plan import W_STR, OW_DEG, OW_IN_KIND, OW_OUT_KIND, OW_MAXIT, F_PARAM
+
+# WGS-84 (NIMA TR8350.2): a, f; the rest derived in float64 and rounded once.
+comptime WGS84_A = Float32(6378137.0)
+comptime WGS84_F = Float32(3.3528106647474805e-03)
+comptime WGS84_B = Float32(6356752.314245179)
+comptime WGS84_E2 = Float32(6.6943799901413165e-03)
+comptime WGS84_EP2 = Float32(6.739496742276434e-03)
+comptime WGS84_ONE_MINUS_E2 = Float32(0.9933056200098587)
+comptime WGS84_ONE_MINUS_F = Float32(0.9966471893352525)
+# (a^2 - b^2) / b^2, Vincenty's u^2 factor (= e'^2)
+comptime WGS84_UFAC = Float32(6.739496742276434e-03)
+
+# IAU 2000 Earth rotation angle: 2 pi (ERA0 + ERA_RATE * Tu + Tu), Tu = JD(UT1) - 2451545.0
+comptime ERA0 = Float32(0.7790572732640)
+comptime ERA_RATE = Float32(0.00273781191135448)
+comptime JD2000 = Float32(2451545.0)
+
+comptime _GEO_REFINE = 2
+
+
+@always_inline
+def _st(iw: IPtr, s: Int) -> Int:
+    return Int(iw[W_STR + s])
+
+
+@always_inline
+def _ang_in(v: Float32, deg: Bool) -> Float32:
+    return as_m(v, AS_DEG) if deg else v
+
+
+@always_inline
+def _ang_out(v: Float32, deg: Bool) -> Float32:
+    return as_m(v, AS_RAD) if deg else v
+
+
+# ---------------------------------------------------------------------------------------------------- bodies
+
+
+@always_inline
+def geodetic_to_ecef(lat: Float32, lon: Float32, h: Float32, mut x: Float32, mut y: Float32, mut z: Float32):
+    """Radians in, metres out."""
+    var sl = as_sin(lat)
+    var cl = as_cos(lat)
+    var n = as_q(WGS84_A, as_sqrt(as_fma(-WGS84_E2, as_m(sl, sl), Float32(1.0))))
+    var nh = as_m(as_a(n, h), cl)
+    x = as_m(nh, as_cos(lon))
+    y = as_m(nh, as_sin(lon))
+    z = as_m(as_fma(n, WGS84_ONE_MINUS_E2, h), sl)
+
+
+@always_inline
+def ecef_to_geodetic(x: Float32, y: Float32, z: Float32, mut lat: Float32, mut lon: Float32, mut h: Float32):
+    """Metres in, radians out: Bowring with _GEO_REFINE fixed refinements of the parametric latitude."""
+    var p = as_hypot2(x, y)
+    lon = as_atan2(y, x)
+    # parametric latitude beta: tan(beta) = z a / (p b), as a normalised (sin, cos) pair
+    var sb_n = as_m(z, WGS84_A)
+    var cb_n = as_m(p, WGS84_B)
+    var num = Float32(0)
+    var den = Float32(0)
+    for _ in range(_GEO_REFINE):  # small-loop(a fixed count of refinements, no convergence test)
+        var r = as_hypot2(sb_n, cb_n)
+        var sb = as_q(sb_n, r)
+        var cb = as_q(cb_n, r)
+        num = as_fma(as_m(WGS84_EP2, WGS84_B), as_m(as_m(sb, sb), sb), z)
+        den = as_fma(-as_m(WGS84_E2, WGS84_A), as_m(as_m(cb, cb), cb), p)
+        # the next parametric latitude: tan(beta) = (1 - f) tan(lat)
+        sb_n = as_m(WGS84_ONE_MINUS_F, num)
+        cb_n = den
+    lat = as_atan2(num, den)
+    var rl = as_hypot2(num, den)
+    var sl = as_q(num, rl)
+    var cl = as_q(den, rl)
+    var w = as_sqrt(as_fma(-WGS84_E2, as_m(sl, sl), Float32(1.0)))
+    h = as_fma(-WGS84_A, w, as_fma(z, sl, as_m(p, cl)))
+
+
+@always_inline
+def ecef_delta_to_enu(dx: Float32, dy: Float32, dz: Float32, lat0: Float32, lon0: Float32, mut e: Float32,
+                      mut n: Float32, mut u: Float32):
+    var sp = as_sin(lat0)
+    var cp = as_cos(lat0)
+    var sl = as_sin(lon0)
+    var cl = as_cos(lon0)
+    e = as_fma(cl, dy, -as_m(sl, dx))
+    var t = as_fma(sl, dy, as_m(cl, dx))  # the delta's component along the origin's meridian plane
+    n = as_fma(cp, dz, -as_m(sp, t))
+    u = as_fma(sp, dz, as_m(cp, t))
+
+
+@always_inline
+def enu_to_ecef_delta(e: Float32, n: Float32, u: Float32, lat0: Float32, lon0: Float32, mut dx: Float32,
+                      mut dy: Float32, mut dz: Float32):
+    var sp = as_sin(lat0)
+    var cp = as_cos(lat0)
+    var sl = as_sin(lon0)
+    var cl = as_cos(lon0)
+    var t = as_fma(cp, u, -as_m(sp, n))
+    dx = as_fma(cl, t, -as_m(sl, e))
+    dy = as_fma(sl, t, as_m(cl, e))
+    dz = as_fma(sp, u, as_m(cp, n))
+
+
+@always_inline
+def earth_rotation_angle(jd_day: Float32, jd_frac: Float32) -> Float32:
+    """ERA in [0, 2 pi) from the UT1 Julian day (an integer or half-integer word) and the fraction of a day."""
+    var d = as_s(jd_day, JD2000)  # exact: two nearby whole or half-whole float32 words
+    var u = as_fma(ERA_RATE, d, ERA0)
+    u = as_s(u, as_floor(u))
+    var v = as_fma(ERA_RATE, jd_frac, jd_frac)
+    var w = as_a(u, v)
+    w = as_s(w, as_floor(w))
+    return as_m(AS_TWO_PI, w)
+
+
+@always_inline
+def haversine(lat1: Float32, lon1: Float32, lat2: Float32, lon2: Float32, radius: Float32) -> Float32:
+    var sp = as_sin(as_m(Float32(0.5), as_s(lat2, lat1)))
+    var sl = as_sin(as_m(Float32(0.5), as_s(lon2, lon1)))
+    var h = as_fma(as_m(as_cos(lat1), as_cos(lat2)), as_m(sl, sl), as_m(sp, sp))
+    return as_m(as_m(Float32(2.0), radius), as_asin(as_min(Float32(1.0), as_sqrt(h))))
+
+
+@always_inline
+def _reduced(lat: Float32, mut su: Float32, mut cu: Float32):
+    """sin and cos of the reduced latitude, tan(U) = (1 - f) tan(lat), from a normalised pair."""
+    var s = as_m(WGS84_ONE_MINUS_F, as_sin(lat))
+    var c = as_cos(lat)
+    var r = as_hypot2(s, c)
+    su = as_q(s, r)
+    cu = as_q(c, r)
+
+
+@always_inline
+def _vin_ab(cos2a: Float32, mut big_a: Float32, mut big_b: Float32):
+    var u2 = as_m(cos2a, WGS84_UFAC)
+    # A = 1 + u2 / 16384 (4096 + u2 (-768 + u2 (320 - 175 u2)))
+    var pa = as_fma(Float32(-175.0), u2, Float32(320.0))
+    pa = as_fma(pa, u2, Float32(-768.0))
+    pa = as_fma(pa, u2, Float32(4096.0))
+    big_a = as_fma(as_q(u2, Float32(16384.0)), pa, Float32(1.0))
+    # B = u2 / 1024 (256 + u2 (-128 + u2 (74 - 47 u2)))
+    var pb = as_fma(Float32(-47.0), u2, Float32(74.0))
+    pb = as_fma(pb, u2, Float32(-128.0))
+    pb = as_fma(pb, u2, Float32(256.0))
+    big_b = as_m(as_q(u2, Float32(1024.0)), pb)
+
+
+@always_inline
+def _vin_dsigma(big_b: Float32, ss: Float32, cs: Float32, c2m: Float32) -> Float32:
+    """B sin(s) (c2m + B/4 (cos(s) (-1 + 2 c2m^2) - B/6 c2m (-3 + 4 sin^2 s) (-3 + 4 c2m^2)))."""
+    var c2m2 = as_m(c2m, c2m)
+    var t1 = as_m(cs, as_fma(Float32(2.0), c2m2, Float32(-1.0)))
+    var t2 = as_m(as_m(as_q(big_b, Float32(6.0)), c2m),
+                  as_m(as_fma(Float32(4.0), as_m(ss, ss), Float32(-3.0)), as_fma(Float32(4.0), c2m2, Float32(-3.0))))
+    return as_m(as_m(big_b, ss), as_fma(as_q(big_b, Float32(4.0)), as_s(t1, t2), c2m))
+
+
+@always_inline
+def _vin_c(cos2a: Float32) -> Float32:
+    """C = f / 16 cos^2(alpha) (4 + f (4 - 3 cos^2(alpha)))."""
+    var inner = as_fma(WGS84_F, as_fma(Float32(-3.0), cos2a, Float32(4.0)), Float32(4.0))
+    return as_m(as_m(as_q(WGS84_F, Float32(16.0)), cos2a), inner)
+
+
+@always_inline
+def vincenty_inverse(lat1: Float32, lon1: Float32, lat2: Float32, lon2: Float32, tol: Float32, max_iter: Int,
+                     mut s: Float32, mut az1: Float32, mut az2: Float32):
+    var su1 = Float32(0)
+    var cu1 = Float32(0)
+    var su2 = Float32(0)
+    var cu2 = Float32(0)
+    _reduced(lat1, su1, cu1)
+    _reduced(lat2, su2, cu2)
+    var big_l = as_wrap_pi(as_s(lon2, lon1))
+    var lam = big_l
+    var ss = Float32(0)
+    var cs = Float32(0)
+    var sigma = Float32(0)
+    var cos2a = Float32(0)
+    var c2m = Float32(0)
+    var sl = Float32(0)
+    var cl = Float32(0)
+    var met = False
+    for _ in range(max_iter):  # data-loop: Vincenty's fixed-point iteration of one pair (at most max_iter)
+        sl = as_sin(lam)
+        cl = as_cos(lam)
+        var p1 = as_m(cu2, sl)
+        var p2 = as_diff2(cu1, su2, as_m(su1, cu2), cl)
+        ss = as_hypot2(p1, p2)
+        if ss == Float32(0):
+            s = Float32(0)
+            az1 = Float32(0)
+            az2 = Float32(0)
+            return
+        cs = as_fma(as_m(cu1, cu2), cl, as_m(su1, su2))
+        sigma = as_atan2(ss, cs)
+        var sa = as_q(as_m(as_m(cu1, cu2), sl), ss)
+        cos2a = as_fma(-sa, sa, Float32(1.0))
+        if cos2a != Float32(0):
+            c2m = as_s(cs, as_q(as_m(Float32(2.0), as_m(su1, su2)), cos2a))
+        else:
+            c2m = Float32(0)
+        var cc = _vin_c(cos2a)
+        var inner = as_fma(as_m(cc, cs), as_fma(Float32(2.0), as_m(c2m, c2m), Float32(-1.0)), c2m)
+        inner = as_fma(as_m(cc, ss), inner, sigma)
+        var prev = lam
+        lam = as_fma(as_m(as_m(as_s(Float32(1.0), cc), WGS84_F), sa), inner, big_l)
+        if as_abs(as_s(lam, prev)) <= tol:
+            met = True
+            break
+    if not met:
+        s = as_nan()
+        az1 = as_nan()
+        az2 = as_nan()
+        return
+    sl = as_sin(lam)
+    cl = as_cos(lam)
+    ss = as_hypot2(as_m(cu2, sl), as_diff2(cu1, su2, as_m(su1, cu2), cl))
+    cs = as_fma(as_m(cu1, cu2), cl, as_m(su1, su2))
+    sigma = as_atan2(ss, cs)
+    var big_a = Float32(0)
+    var big_b = Float32(0)
+    _vin_ab(cos2a, big_a, big_b)
+    s = as_m(as_m(WGS84_B, big_a), as_s(sigma, _vin_dsigma(big_b, ss, cs, c2m)))
+    az1 = as_atan2(as_m(cu2, sl), as_diff2(cu1, su2, as_m(su1, cu2), cl))
+    az2 = as_atan2(as_m(cu1, sl), as_fma(as_m(cu1, su2), cl, -as_m(su1, cu2)))
+
+
+@always_inline
+def vincenty_direct(lat1: Float32, lon1: Float32, az1: Float32, dist: Float32, tol: Float32, max_iter: Int,
+                    mut lat2: Float32, mut lon2: Float32, mut az2: Float32):
+    var su1 = Float32(0)
+    var cu1 = Float32(0)
+    _reduced(lat1, su1, cu1)
+    var sa1 = as_sin(az1)
+    var ca1 = as_cos(az1)
+    var sigma1 = as_atan2(su1, as_m(cu1, ca1))  # tan(sigma1) = tan(U1) / cos(alpha1)
+    var sa = as_m(cu1, sa1)
+    var cos2a = as_fma(-sa, sa, Float32(1.0))
+    var big_a = Float32(0)
+    var big_b = Float32(0)
+    _vin_ab(cos2a, big_a, big_b)
+    var s0 = as_q(dist, as_m(WGS84_B, big_a))
+    var sigma = s0
+    var ss = Float32(0)
+    var cs = Float32(0)
+    var c2m = Float32(0)
+    var met = False
+    for _ in range(max_iter):  # data-loop: Vincenty's sigma iteration of one point (at most max_iter)
+        c2m = as_cos(as_fma(Float32(2.0), sigma1, sigma))
+        ss = as_sin(sigma)
+        cs = as_cos(sigma)
+        var prev = sigma
+        sigma = as_a(s0, _vin_dsigma(big_b, ss, cs, c2m))
+        if as_abs(as_s(sigma, prev)) <= tol:
+            met = True
+            break
+    if not met:
+        lat2 = as_nan()
+        lon2 = as_nan()
+        az2 = as_nan()
+        return
+    c2m = as_cos(as_fma(Float32(2.0), sigma1, sigma))
+    ss = as_sin(sigma)
+    cs = as_cos(sigma)
+    var tmp = as_diff2(su1, ss, as_m(cu1, cs), ca1)
+    lat2 = as_atan2(as_fma(as_m(cu1, ss), ca1, as_m(su1, cs)),
+                    as_m(WGS84_ONE_MINUS_F, as_hypot2(sa, tmp)))
+    var lam = as_atan2(as_m(ss, sa1), as_diff2(cu1, cs, as_m(su1, ss), ca1))
+    var cc = _vin_c(cos2a)
+    var inner = as_fma(as_m(cc, cs), as_fma(Float32(2.0), as_m(c2m, c2m), Float32(-1.0)), c2m)
+    inner = as_fma(as_m(cc, ss), inner, sigma)
+    var big_l = as_fma(-as_m(as_m(as_s(Float32(1.0), cc), WGS84_F), sa), inner, lam)
+    lon2 = as_wrap_pi(as_a(lon1, big_l))
+    az2 = as_atan2(sa, -tmp)
+
+
+# ---------------------------------------------------------------------------------------------------- items
+
+
+@always_inline
+def geodetic_to_ecef_item(la: FPtr, lo: FPtr, al: FPtr, ox: FPtr, oy: FPtr, oz: FPtr, iw: IPtr, i: Int):
+    var deg = iw[OW_DEG] != 0
+    var x = Float32(0)
+    var y = Float32(0)
+    var z = Float32(0)
+    geodetic_to_ecef(_ang_in(la[i * _st(iw, 0)], deg), _ang_in(lo[i * _st(iw, 1)], deg), al[i * _st(iw, 2)], x, y, z)
+    ox[i] = x
+    oy[i] = y
+    oz[i] = z
+
+
+@always_inline
+def ecef_to_geodetic_item(xx: FPtr, yy: FPtr, zz: FPtr, la: FPtr, lo: FPtr, al: FPtr, iw: IPtr, i: Int):
+    var deg = iw[OW_DEG] != 0
+    var lat = Float32(0)
+    var lon = Float32(0)
+    var h = Float32(0)
+    ecef_to_geodetic(xx[i * _st(iw, 0)], yy[i * _st(iw, 1)], zz[i * _st(iw, 2)], lat, lon, h)
+    la[i] = _ang_out(lat, deg)
+    lo[i] = _ang_out(lon, deg)
+    al[i] = h
+
+
+@always_inline
+def to_local_item(p0: FPtr, p1: FPtr, p2: FPtr, la0: FPtr, lo0: FPtr, h0: FPtr, o0: FPtr, o1: FPtr, o2: FPtr,
+                  iw: IPtr, i: Int):
+    """ECEF (or geodetic) points to ENU (or NED) about a geodetic origin: pymap3d ecef2enu / geodetic2enu /
+    ecef2ned / geodetic2ned (the origin's ECEF subtracted, then the rotation)."""
+    var deg = iw[OW_DEG] != 0
+    var lat0 = _ang_in(la0[i * _st(iw, 3)], deg)
+    var lon0 = _ang_in(lo0[i * _st(iw, 4)], deg)
+    var x0 = Float32(0)
+    var y0 = Float32(0)
+    var z0 = Float32(0)
+    geodetic_to_ecef(lat0, lon0, h0[i * _st(iw, 5)], x0, y0, z0)
+    var x = p0[i * _st(iw, 0)]
+    var y = p1[i * _st(iw, 1)]
+    var z = p2[i * _st(iw, 2)]
+    if iw[OW_IN_KIND] != 0:
+        var gx = Float32(0)
+        var gy = Float32(0)
+        var gz = Float32(0)
+        geodetic_to_ecef(_ang_in(x, deg), _ang_in(y, deg), z, gx, gy, gz)
+        x = gx
+        y = gy
+        z = gz
+    var e = Float32(0)
+    var n = Float32(0)
+    var u = Float32(0)
+    ecef_delta_to_enu(as_s(x, x0), as_s(y, y0), as_s(z, z0), lat0, lon0, e, n, u)
+    if iw[OW_OUT_KIND] != 0:  # NED: (n, e, -u)
+        o0[i] = n
+        o1[i] = e
+        o2[i] = -u
+    else:
+        o0[i] = e
+        o1[i] = n
+        o2[i] = u
+
+
+@always_inline
+def from_local_item(p0: FPtr, p1: FPtr, p2: FPtr, la0: FPtr, lo0: FPtr, h0: FPtr, o0: FPtr, o1: FPtr, o2: FPtr,
+                    iw: IPtr, i: Int):
+    """ENU (or NED) about a geodetic origin to ECEF (or geodetic): pymap3d enu2ecef / enu2geodetic / ned2ecef /
+    ned2geodetic."""
+    var deg = iw[OW_DEG] != 0
+    var lat0 = _ang_in(la0[i * _st(iw, 3)], deg)
+    var lon0 = _ang_in(lo0[i * _st(iw, 4)], deg)
+    var a = p0[i * _st(iw, 0)]
+    var b = p1[i * _st(iw, 1)]
+    var c = p2[i * _st(iw, 2)]
+    var e = a
+    var n = b
+    var u = c
+    if iw[OW_IN_KIND] != 0:  # NED in: (n, e, d)
+        e = b
+        n = a
+        u = -c
+    var x0 = Float32(0)
+    var y0 = Float32(0)
+    var z0 = Float32(0)
+    geodetic_to_ecef(lat0, lon0, h0[i * _st(iw, 5)], x0, y0, z0)
+    var dx = Float32(0)
+    var dy = Float32(0)
+    var dz = Float32(0)
+    enu_to_ecef_delta(e, n, u, lat0, lon0, dx, dy, dz)
+    var x = as_a(x0, dx)
+    var y = as_a(y0, dy)
+    var z = as_a(z0, dz)
+    if iw[OW_OUT_KIND] != 0:
+        var lat = Float32(0)
+        var lon = Float32(0)
+        var h = Float32(0)
+        ecef_to_geodetic(x, y, z, lat, lon, h)
+        o0[i] = _ang_out(lat, deg)
+        o1[i] = _ang_out(lon, deg)
+        o2[i] = h
+    else:
+        o0[i] = x
+        o1[i] = y
+        o2[i] = z
+
+
+@always_inline
+def eci_rotate_item(xx: FPtr, yy: FPtr, zz: FPtr, th: FPtr, ox: FPtr, oy: FPtr, oz: FPtr, iw: IPtr, i: Int):
+    """r_ECEF = R3(era) r_ECI (OW_OUT_KIND 1), or its transpose."""
+    var x = xx[i * _st(iw, 0)]
+    var y = yy[i * _st(iw, 1)]
+    var theta = as_wrap_pi(th[i * _st(iw, 3)])
+    var s = as_sin(theta)
+    var c = as_cos(theta)
+    if iw[OW_OUT_KIND] != 0:
+        ox[i] = as_fma(s, y, as_m(c, x))
+        oy[i] = as_fma(c, y, -as_m(s, x))
+    else:
+        ox[i] = as_fma(-s, y, as_m(c, x))
+        oy[i] = as_fma(c, y, as_m(s, x))
+    oz[i] = zz[i * _st(iw, 2)]
+
+
+@always_inline
+def earth_rotation_item(dd: FPtr, ff: FPtr, oo: FPtr, iw: IPtr, i: Int):
+    oo[i] = earth_rotation_angle(dd[i * _st(iw, 0)], ff[i * _st(iw, 1)])
+
+
+@always_inline
+def haversine_item(a1: FPtr, o1: FPtr, a2: FPtr, o2: FPtr, dd: FPtr, iw: IPtr, fw: FPtr, i: Int):
+    var deg = iw[OW_DEG] != 0
+    dd[i] = haversine(_ang_in(a1[i * _st(iw, 0)], deg), _ang_in(o1[i * _st(iw, 1)], deg),
+                      _ang_in(a2[i * _st(iw, 2)], deg), _ang_in(o2[i * _st(iw, 3)], deg), fw[F_PARAM])
+
+
+@always_inline
+def vincenty_inverse_item(a1: FPtr, o1: FPtr, a2: FPtr, o2: FPtr, ds: FPtr, z1: FPtr, z2: FPtr, iw: IPtr,
+                          fw: FPtr, i: Int):
+    var deg = iw[OW_DEG] != 0
+    var s = Float32(0)
+    var az1 = Float32(0)
+    var az2 = Float32(0)
+    vincenty_inverse(_ang_in(a1[i * _st(iw, 0)], deg), _ang_in(o1[i * _st(iw, 1)], deg),
+                     _ang_in(a2[i * _st(iw, 2)], deg), _ang_in(o2[i * _st(iw, 3)], deg), fw[F_PARAM],
+                     Int(iw[OW_MAXIT]), s, az1, az2)
+    ds[i] = s
+    z1[i] = _ang_out(az1, deg)
+    z2[i] = _ang_out(az2, deg)
+
+
+@always_inline
+def vincenty_direct_item(a1: FPtr, o1: FPtr, z1: FPtr, ds: FPtr, a2: FPtr, o2: FPtr, z2: FPtr, iw: IPtr,
+                         fw: FPtr, i: Int):
+    var deg = iw[OW_DEG] != 0
+    var lat2 = Float32(0)
+    var lon2 = Float32(0)
+    var az2 = Float32(0)
+    vincenty_direct(_ang_in(a1[i * _st(iw, 0)], deg), _ang_in(o1[i * _st(iw, 1)], deg),
+                    _ang_in(z1[i * _st(iw, 2)], deg), ds[i * _st(iw, 3)], fw[F_PARAM], Int(iw[OW_MAXIT]),
+                    lat2, lon2, az2)
+    a2[i] = _ang_out(lat2, deg)
+    o2[i] = _ang_out(lon2, deg)
+    z2[i] = _ang_out(az2, deg)

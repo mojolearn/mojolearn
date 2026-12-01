@@ -1,0 +1,13 @@
+diff --git a/astro/device.mojo b/astro/device.mojo
+index 890ac3e135..20e79f0629 100644
+--- a/astro/device.mojo
++++ b/astro/device.mojo
+@@ -79,6 +79,8 @@ def _run_device[WHICH: Int](a: List[Int], p: List[Int], f: List[Float64]) raises
+     var fwords = List[Float32](length=F_LEN, fill=Float32(0))
+     for k in range(F_LEN):  # small-loop(F_LEN words of the call)
+         fwords[k] = Float32(f[k])
++    comptime if WHICH == 20:  # SABOTAGE (coverage-astro-orbits-rk4-dt-gpu): RK4 at half the largest step
++        fwords[9] = fwords[9] * Float32(0.5)
+     var ib = ctx.enqueue_create_buffer[DType.int32](W_LEN)
+     ctx.enqueue_copy(dst_buf=ib, src_ptr=MutPointer[Int32, MutUntrackedOrigin](
+         unsafe_from_address=Int(iwords.unsafe_ptr())).unsafe_origin_cast[MutAnyOrigin]())
