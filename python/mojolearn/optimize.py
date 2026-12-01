@@ -66,7 +66,7 @@ def _connect():
 _DOOR = _connect()
 
 
-class OptimizeResult(dict):
+class OptimizeResult(dict, _CheckMixin):
     """The result of :func:`linprog`, as ``scipy.optimize.OptimizeResult``: a dict whose keys are also attributes.
 
     Attributes
@@ -89,6 +89,10 @@ class OptimizeResult(dict):
         The iterations (simplex pivots, or PDLP iterations).
     ineqlin, eqlin : OptimizeResult
         ``residual`` (the slack, or con) and ``marginals``: the sensitivity of ``fun`` to each right-hand side.
+    digest_ : str
+        The hash of what the solve answered (``x``, ``fun``, ``slack``, ``con``, ``status``, ``success``, ``jac`` and
+        the ``ineqlin`` / ``eqlin`` arrays), the same on every device for the same problem. ``training_digest_``
+        hashes how it ran (``nit``, ``nfev``, ``message``).
     """
 
     def __getattr__(self, name):

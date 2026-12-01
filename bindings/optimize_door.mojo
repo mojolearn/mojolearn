@@ -44,7 +44,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
-from bindings.py_balanced import py_get, py_type, py_call, py_setitem, py_setattr, py_contains
+from bindings.py_balanced import py_get, py_type, py_call, py_setitem, py_setattr, py_contains, py_item
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_is_array
 from bindings.classical_pandas_door import classical_admit_value
@@ -247,6 +247,45 @@ def _f32_at(addr: Int, i: Int) -> Float32:
 @always_inline
 def _f64_at(addr: Int, i: Int) -> Float64:
     return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=addr)[i]
+
+
+def _mirror_answers(result: PythonObject) raises:
+    """PACK, once per call: the digest fields of an OptimizeResult (lane cov-nf-b, GPU-gap round, 2026-12-01).
+    Its values are dict ITEMS (scipy's type), and `digest_` (bindings/fitted_digest_door.mojo rule 2) reads instance
+    fields: so the same objects are also named, without a copy, in two plain dicts of the instance's own fields:
+    `_answers` (x, fun, slack, con, status, success, jac, and ineqlin / eqlin as {residual, marginals}: what the
+    solve answered) and `_records` (nit, nfev, message: how it ran, for `training_digest_`), plus the fitted flag.
+    The walk hashes a dict's entries by sorted key, so the order is fixed. python/mojolearn/_digest_rows_optimize.py
+    names the two fields. Nothing here runs in a loop of the solve."""
+    var b = native_loaded_module("builtins")
+    var fields = py_call(b.vars, result)
+    var answers = Python.dict()
+    var records = Python.dict()
+    var answer_keys: List[String] = ["x", "fun", "slack", "con", "status", "success", "jac"]
+    var record_keys: List[String] = ["nit", "nfev", "message"]
+    var nested_keys: List[String] = ["ineqlin", "eqlin"]
+    var member_keys: List[String] = ["residual", "marginals"]
+    for k in answer_keys:  # driver-loop: over the result's fixed answer names (PACK)
+        var key = PythonObject(k)
+        if py_contains(result, key):
+            py_setitem(answers, key, py_item(result, key))
+    for k in nested_keys:  # driver-loop: over the two nested results (PACK)
+        var key = PythonObject(k)
+        if py_contains(result, key):
+            var sub = py_item(result, key)
+            var mirror = Python.dict()
+            for m in member_keys:  # driver-loop: over the nested result's two names (PACK)
+                var mk = PythonObject(m)
+                if py_contains(sub, mk):
+                    py_setitem(mirror, mk, py_item(sub, mk))
+            py_setitem(answers, key, mirror)
+    for k in record_keys:  # driver-loop: over the result's fixed record names (PACK)
+        var key = PythonObject(k)
+        if py_contains(result, key):
+            py_setitem(records, key, py_item(result, key))
+    py_setitem(fields, PythonObject("_answers"), answers)
+    py_setitem(fields, PythonObject("_records"), records)
+    py_setitem(fields, PythonObject("_mojolearn_fitted"), PythonObject(True))
 
 
 # ---------------------------------------------------------------------------------------------------- solve_qp
@@ -840,6 +879,7 @@ def _opt_linprog(args: PythonObject, context: PythonObject) raises -> PythonObje
     _ = hi32^
     _ = dual^
     _ = info^
+    _mirror_answers(result)
     return result
 
 
@@ -1105,6 +1145,7 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
         py_setitem(result, PythonObject("message"), texts)
         py_setitem(result, PythonObject("nit"), nits.keep)
         py_setitem(result, PythonObject("nfev"), nfevs.keep)
+    _mirror_answers(result)
     _ = x0^
     _ = A^
     _ = rhs^
