@@ -2043,7 +2043,7 @@ FAMILIES = (
             "neighbor_query_attribute_call", "neighbor_query_call", "params_metadata_native_call",
             "params_setter_native_call", "public_attribute_native_call", "public_attribute_generic_native_call",
             "classical_attribute_call", "classical_attribute_descriptor", "classical_native_call",
-            "cross_vendor_call", "generator_draw", "user_objects_native_call", "mamba_native_call",
+            "cross_vendor_call", "generator_draw", "generator_state", "user_objects_native_call", "mamba_native_call",
             "native_codec_call", "native_process_call", "native_transport_call",
             "parallel_byte_call", "parallel_causal_call",
             "parallel_mlp_call", "parallel_neural_call", "pca_native_call",

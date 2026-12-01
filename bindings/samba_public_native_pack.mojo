@@ -26,10 +26,6 @@ from bindings.samba_keys_unpack import (
     SAMBA_OPN_DECODE_SESSION_SYNC,
     SAMBA_OPN_FORWARD,
     SAMBA_OPN_FROM_STATE,
-    SAMBA_OPN_GENERATOR_INIT,
-    SAMBA_OPN_GENERATOR_NEXT,
-    SAMBA_OPN_GENERATOR_RESTORE,
-    SAMBA_OPN_GENERATOR_SNAPSHOT,
     SAMBA_OPN_GRADIENTS,
     SAMBA_OPN_INFERENCE_CHECKPOINT,
     SAMBA_OPN_INFERENCE_CONSTRUCT,
@@ -57,7 +53,6 @@ from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get
 from bindings.samba_state_native_door import samba_fields, samba_snapshot, samba_validate_state, samba_from_state, samba_publish, samba_apply_gradients_from_state
 from bindings.samba_training_native_door import samba_gradients, samba_gradients_from_state
-from bindings.generator_state_native_pack import generator_construct, generator_snapshot, generator_restore, generator_next
 from bindings.samba_construct_native_pack import samba_construct, samba_load_weights, samba_parameters
 from bindings.samba_step_native_door import samba_train_step
 from bindings.samba_inference_native_door import samba_forward, samba_allocate, samba_loss, samba_state_construct
@@ -337,16 +332,6 @@ def samba_public_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyOb
             result = samba_load_weights(values[0], values[1], context)
         elif operation == SAMBA_OPN_PARAMETERS:
             result = torch_parameter_form(samba_parameters(values[0]), Int(py=values[1]) if len(values) > 1 else 0)
-        elif operation == SAMBA_OPN_GENERATOR_INIT:
-            # lane vdf-sched: `device` rides fourth (python/mojolearn/_training_impl.py Generator)
-            result = generator_construct(values[0], values[1], values[2],
-                                         values[3] if len(values) > 3 else PythonObject(None), context)
-        elif operation == SAMBA_OPN_GENERATOR_SNAPSHOT:
-            result = generator_snapshot(values[0])
-        elif operation == SAMBA_OPN_GENERATOR_RESTORE:
-            result = generator_restore(values[0], values[1])
-        elif operation == SAMBA_OPN_GENERATOR_NEXT:
-            result = generator_next(values[0])
         elif operation == SAMBA_OPN_SNAPSHOT:
             result = samba_snapshot(values[0], Bool(py=values[1]), context)
         elif operation == SAMBA_OPN_VALIDATE:

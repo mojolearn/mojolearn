@@ -54,6 +54,11 @@ from ._training_impl import (
 )
 from ._samba_impl import SambaConfig, SambaStack
 from ._residual_dropout_impl import residual_dropout, residual_dropout_backward
+from . import _native_generator_bridge as _generator_bridge
+
+# glue: connect the Generator doors (bindings/generator_draw_native_door.mojo)
+# at this module's import, so no public call pays the connection.
+_generator_bridge.CONTEXT
 
 # THE SIX TRAINING PRIMITIVES (workstream D, 2026-09-14). `embedding_forward`
 # and `embedding_backward` (the gather and the run-sorted ascending fold,

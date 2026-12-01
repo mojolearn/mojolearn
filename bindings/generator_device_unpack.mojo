@@ -31,7 +31,7 @@ from providers.python.function_device_boundary_door import function_device_admit
 
 comptime GENERATOR_HAS_GPU = True
 comptime GENERATOR_HAS_CPU = True
-#: the samba context's record of the host training image load (True, or the refusal text)
+#: the Generator context's record of the host training image load (True, or the refusal text)
 comptime _GENERATOR_HOST = "generator_host"
 
 
