@@ -118,6 +118,12 @@ DELEGATES = (
         "block_param_sizes": None, "block_param_names": None,
         "block_init_bounds": None, "block_tensor_dims": None,
         "block_shape": "nn_extra_shape", "block_forward": "nn_extra_forward"}),
+    # lane p090n-blocks (2026-12-01): mamba1_block .. transformer_block (95..98); the tables are computed from the
+    # block's packed layout (block_step_ops.block_weight_sizes), one entry per present piece
+    ("autograd/nn_block_kinds.mojo", "is_nn_block_kind", {
+        "block_param_sizes": "nbk_sizes", "block_param_names": "nbk_names",
+        "block_init_bounds": "nbk_bounds", "block_tensor_dims": "nbk_dims",
+        "block_shape": "nbk_shape", "block_forward": "nbk_forward"}),
     ("autograd/nn_conv_blocks.mojo", "is_nn_conv", {
         "block_param_sizes": "nnc_param_sizes", "block_param_names": "nnc_param_names",
         "block_init_bounds": "nnc_init_bounds", "block_tensor_dims": "nnc_tensor_dims",
@@ -128,7 +134,9 @@ NO_ARGUMENTS = frozenset(("relu", "sigmoid", "tanh", "softmax", "flatten",
                           # nn-activations: block layers without arguments, the same final branch
                           "identity", "mish", "hardswish", "hardsigmoid",
                           # nn-extra: the same final branch
-                          "relu6", "selu", "softsign", "tanhshrink", "logsigmoid"))
+                          "relu6", "selu", "softsign", "tanhshrink", "logsigmoid",
+                          # p090n-blocks: the blocks whose sizes all follow d_model, the same final branch
+                          "mamba1_block", "mamba3_block"))
 #: parameter-free core codes verify covers through its own endpoint branches (relu .. avg_pool2d but the
 #: parameter layers 1 linear, 6 layer_norm and 12 conv2d); every other code, and every new one, needs a fixture
 CORE_NO_FIXTURE = frozenset((2, 3, 4, 5, 7, 8, 9, 10, 11, 13, 14))
