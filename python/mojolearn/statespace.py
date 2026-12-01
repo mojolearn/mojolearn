@@ -30,7 +30,8 @@ Examples
 """
 from . import _backend as _ss_backend
 from . import _native_family_bridge as _ss_bridge
-from ._mode import CheckMixin, ParamsMixin
+from ._mode import CheckMixin as _CheckMixin, ParamsMixin
+from . import _digest_fields
 from . import _digest_rows_statespace  # noqa: F401 - the family's digest rows, before any class (lane cov-nf-a)
 
 __all__ = ["KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter", "UnobservedComponents",
@@ -533,10 +534,7 @@ class UnobservedComponents:
                                 callback), _CONTEXT)
 
 
-class UnobservedComponentsResults(CheckMixin):
-    # CheckMixin (lane cov-nf-a, 2026-12-01): `digest_` of the fitted results (the variances, the log-likelihood
-    # and its criteria, the smoothed states and covariances: python/mojolearn/_digest_rows_statespace.py) and
-    # `training_digest_` (the optimizer's record). No instance state, nothing added to fit.
+class UnobservedComponentsResults:
     """The result of `UnobservedComponents.fit`, with statsmodels' attribute names.
 
     Attributes
@@ -563,5 +561,17 @@ class UnobservedComponentsResults(CheckMixin):
         ``iterations`` and ``converged`` (1.0 when the simplex met its tolerance) of the optimizer.
     """
 
+    # `digest_` and `training_digest_` (lane cov-nf-a, 2026-12-01): the shared properties of _mode.CheckMixin (one
+    # native call each), without CheckMixin's `check`, which answers rows by predict or transform, which this object
+    # does not have. The fitted results' digest: the variances, the log-likelihood and its criteria, the smoothed states
+    # and covariances (python/mojolearn/_digest_rows_statespace.py); `training_digest_`: the optimizer's record.
+    # Nothing per call.
+    digest_ = vars(_CheckMixin)["digest_"]
+    training_digest_ = vars(_CheckMixin)["training_digest_"]
+
     def __init__(self, model):
         self.model = model
+
+
+# glue: once, the class's rows of the digest tables (CheckMixin declares its own subclasses)
+_digest_fields.declare(UnobservedComponentsResults)

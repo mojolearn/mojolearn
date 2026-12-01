@@ -97,7 +97,7 @@ read with the adapter's own layout), every column together. The seqmc bindings' 
 
 ## Coverage round (2026-12-01)
 
-Lane cov-nf-a (code only, nothing run). Eleven arms on bodies that had none (k_bwd, k_stats, k_map, the Gaussian emission, the Dirichlet M-step, k_centered, and in k_pf the move, the two observation densities, the resampling decision and the variance). Digest: CategoricalHMM, GaussianHMM (python/mojolearn/_digest_rows_seqmc.py) and ParticleFilter gain `digest_` (CheckMixin). The four seqmc lanes gain the digest in their parts (read before and after the answer calls; a moved digest fails the cell).
+Lane cov-nf-a (code only, nothing run). Eleven arms on bodies that had none (k_bwd, k_stats, k_map, the Gaussian emission, the Dirichlet M-step, k_centered, and in k_pf the move, the two observation densities, the resampling decision and the variance). Digest: CategoricalHMM, GaussianHMM (python/mojolearn/_digest_rows_seqmc.py) and ParticleFilter gain `digest_` (the HMMs through CheckMixin, so they also gain `check(X)`; the filter takes the two shared digest properties only, as it has no predict of rows). The HMMs and ParticleFilter are top-level names of the walked group "other": check-generic-other now checks the HMMs and generic-digest-other digests all three (RECORD OWED on those two lanes; bits change). The four seqmc lanes gain the digest in their parts (read before and after the answer calls; a moved digest fails the cell).
 
 ### tools/identity_lanes/coverage_sabotage.tsv
 

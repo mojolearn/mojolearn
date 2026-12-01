@@ -8,7 +8,8 @@ GPU or the host cores and publishes the results. The model classes hold paramete
 during a run.
 """
 from ._seqmc_door import CALL as _CALL, CONTEXT as _CONTEXT, PF_FILTER, GET_PARAMS, SET_PARAMS
-from ._mode import CheckMixin
+from ._mode import CheckMixin as _CheckMixin
+from . import _digest_fields
 
 __all__ = ["ParticleFilter", "LinearGauss", "MVLinearGauss", "StochVol", "BearingsOnly"]
 
@@ -140,10 +141,7 @@ class BearingsOnly(_Model):
         self.sensor = sensor
 
 
-class ParticleFilter(CheckMixin):
-    # CheckMixin (lane cov-nf-a, 2026-12-01): `digest_` of a filter that has run: the public results `filter`
-    # publishes (logLt_, logLts_, ESSs_, rs_flags_, means_, vars_, X_, lw_), by the shared rule of
-    # python/mojolearn/_digest_fields.py (every public field ending in "_"). No instance state, nothing per call.
+class ParticleFilter:
     """Bootstrap or auxiliary particle filter on a built-in state-space model.
 
     Follows the ``particles`` library's ``SMC`` with a bootstrap Feynman-Kac model (``auxiliary=False``) or an
@@ -220,6 +218,14 @@ class ParticleFilter(CheckMixin):
         self.random_state = random_state
         self.device = device
 
+    # `digest_` and `training_digest_` (lane cov-nf-a, 2026-12-01): the shared properties of _mode.CheckMixin (one
+    # native call each), without CheckMixin's `check`, which needs a predict or transform of rows that a filter does
+    # not have. The digest of a filter that has run hashes the public results `filter` publishes (logLt_, logLts_,
+    # ESSs_, rs_flags_, means_, vars_, X_, lw_) by the shared rule of python/mojolearn/_digest_fields.py (every public
+    # field ending in "_"); `training_digest_` has nothing to add. Nothing per call.
+    digest_ = vars(_CheckMixin)["digest_"]
+    training_digest_ = vars(_CheckMixin)["training_digest_"]
+
     def filter(self, data):
         """Run the filter over the data.
 
@@ -241,3 +247,7 @@ class ParticleFilter(CheckMixin):
     def set_params(self, **params):
         """Set constructor parameters and return the filter."""
         return _CALL(SET_PARAMS, (self, self._PARAM_NAMES, params), _CONTEXT)
+
+
+# glue: once, the class's rows of the digest tables (CheckMixin declares its own subclasses)
+_digest_fields.declare(ParticleFilter)

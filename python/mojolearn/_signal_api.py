@@ -32,6 +32,7 @@ import sys as _sys
 
 from . import _backend as _signal_backend
 from ._mode import CheckMixin as _CheckMixin
+from . import _digest_fields
 from . import _digest_rows_signal  # noqa: F401 - the family's digest rows, before any class (lane cov-nf-a)
 from . import _native_family_bridge as _signal_bridge
 
@@ -849,10 +850,7 @@ class _Node:
         return f"{self.path}: {getattr(self.data, 'shape', None)}"
 
 
-class WaveletPacket(_CheckMixin):
-    # CheckMixin (lane cov-nf-a, 2026-12-01): `digest_` of the decomposed tree: every node's coefficients as the
-    # native call returned them (`_node_data`, the same dictionary, no copy), the node lengths and the settings the
-    # tree was built with (python/mojolearn/_digest_rows_signal.py). `reconstruct` does not change the tree.
+class WaveletPacket:
     """Wavelet packet decomposition tree, as `pywt.WaveletPacket`.
 
     Every node to `maxlevel` is computed at construction (each node's transform is a `dwt` of its parent).
@@ -876,6 +874,14 @@ class WaveletPacket(_CheckMixin):
     >>> leaves = wp.get_level(3, order="freq")
     >>> back = np.asarray(wp.reconstruct())
     """
+
+    # `digest_` and `training_digest_` (lane cov-nf-a, 2026-12-01): the shared properties of _mode.CheckMixin (one
+    # native call each), without CheckMixin's `check`, which answers rows by predict or transform, which this object
+    # does not have. The tree's digest: every node's coefficients as the native call returned them (`_node_data`, the
+    # same dictionary, no copy), the node lengths and the settings the tree was built with
+    # (python/mojolearn/_digest_rows_signal.py); `reconstruct` does not change the tree. Nothing per call.
+    digest_ = vars(_CheckMixin)["digest_"]
+    training_digest_ = vars(_CheckMixin)["training_digest_"]
 
     def __init__(self, data, wavelet, mode="symmetric", maxlevel=None, axis=-1, *, device=None):
         self.wavelet = wavelet
@@ -996,9 +1002,7 @@ def cusum(x, target=0.0, k=0.0, axis=-1, *, device=None):
     return _DOOR(25, (x, target, k, axis, device), _CONTEXT)
 
 
-class Pelt(_CheckMixin):
-    # CheckMixin (lane cov-nf-a, 2026-12-01): `digest_` after `fit`: the admitted signal `predict` segments and
-    # the two settings it reads (python/mojolearn/_digest_rows_signal.py). `predict` does not change it.
+class Pelt:
     """Change-point detection by PELT (Killick et al. 2012), as `ruptures.Pelt`.
 
     Parameters
@@ -1023,6 +1027,14 @@ class Pelt(_CheckMixin):
     >>> x = np.r_[np.zeros(100), 3 * np.ones(100)] + np.random.default_rng(0).standard_normal(200) * 0.1
     >>> bkps = signal.Pelt(model="l2", min_size=2, jump=5).fit(x).predict(pen=10.0)
     """
+
+    # `digest_` and `training_digest_` (lane cov-nf-a, 2026-12-01): the shared properties of _mode.CheckMixin (one
+    # native call each), without CheckMixin's `check`, which answers rows by predict or transform, which this object
+    # does not have. A fitted Pelt's digest: the admitted signal `predict` segments and the two settings it reads
+    # (python/mojolearn/_digest_rows_signal.py); `predict` does not change it. (`predict` takes a penalty, not
+    # rows.) Nothing per call.
+    digest_ = vars(_CheckMixin)["digest_"]
+    training_digest_ = vars(_CheckMixin)["training_digest_"]
 
     def __init__(self, model="l2", custom_cost=None, min_size=2, jump=5, params=None, *, device=None):
         self.model = model
@@ -1051,6 +1063,11 @@ class Pelt(_CheckMixin):
     def fit_predict(self, signal, pen):
         """`fit(signal)` then `predict(pen)`."""
         return self.fit(signal).predict(pen)
+
+
+# glue: once per class, its rows of the digest tables (CheckMixin declares its own subclasses)
+_digest_fields.declare(WaveletPacket)
+_digest_fields.declare(Pelt)
 
 
 def online_changepoint_detection(data, lam=250.0, alpha=0.1, beta=0.01, kappa=1.0, mu=0.0, *, device=None):
