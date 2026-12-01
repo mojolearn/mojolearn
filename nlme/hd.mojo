@@ -12,6 +12,11 @@ A `HD[A]` is a value with a few DIRECTIONAL derivatives, the directions chosen b
     A = 3   three directions s, t, u: word m holds the mixed derivative along the directions whose bits are set in m
             (bit 0 s, bit 1 t, bit 2 u): word 7 is the exact third directional derivative D_s D_t D_u.
 
+    A = 0   the value alone (word 0): simulation, the SAEM chains (lane nlme-passes-1).
+    A = 4   one direction s and three directions t1, t2, t3 with every mixed s t_i but no t_i t_j (lane
+            nlme-passes-1): words (1, s, t1, s t1, t2, s t2, t3, s t3). A product is 21 multiplications; one pass
+            carries D_s, D_ti and the exact D_s D_ti of three t at once (FO, FOCE, FOCEI: nlme/passes.mojo).
+
 A direction may repeat (s = t = w gives D_w^2 in word 3). A product at A = 3 is 27 pinned multiplications, at A = 2
 nine, at A = 1 thirteen; none depends on the number of structural parameters. Every operation is the family's
 pinned float32 arithmetic (nlme/arith.mojo) in a fixed order: the same bits on every vendor and on the host.
@@ -27,7 +32,7 @@ comptime HPtr = MutPointer[Float32, MutAnyOrigin]
 struct HD[A: Int](ImplicitlyCopyable, Movable):
     var w: Words
     #: live words: 8 for the gradient algebra (value + 7 lanes) and three directions, 4 for two directions
-    comptime N = 4 if Self.A == 2 else 8
+    comptime N = 1 if Self.A == 0 else (4 if Self.A == 2 else 8)
 
 
 @always_inline
@@ -83,10 +88,21 @@ def hmul[A: Int, //](a: HD[A], b: HD[A]) -> HD[A]:
     """a b. Gradient algebra: word i = a0 b_i + a_i b0. Directions: word m = sum over the subsets `sub` of m, in
     ascending order, of a[sub] b[m - sub]."""
     var r = HD[A](Words(0.0))
-    comptime if A == 1:
+    comptime if A == 0:
+        r.w[0] = ml(a.w[0], b.w[0])
+    elif A == 1:
         r.w[0] = ml(a.w[0], b.w[0])
         comptime for i in range(1, 8):
             r.w[i] = ad(ml(a.w[0], b.w[i]), ml(a.w[i], b.w[0]))
+    elif A == 4:
+        r.w[0] = ml(a.w[0], b.w[0])
+        r.w[1] = ad(ml(a.w[0], b.w[1]), ml(a.w[1], b.w[0]))
+        comptime for i in range(1, 4):
+            r.w[2 * i] = ad(ml(a.w[0], b.w[2 * i]), ml(a.w[2 * i], b.w[0]))
+            var acc = ml(a.w[0], b.w[2 * i + 1])
+            acc = ad(acc, ml(a.w[1], b.w[2 * i]))
+            acc = ad(acc, ml(a.w[2 * i], b.w[1]))
+            r.w[2 * i + 1] = ad(acc, ml(a.w[2 * i + 1], b.w[0]))
     else:
         comptime for m in range(HD[A].N):
             var acc = ml(a.w[0], b.w[m])
@@ -103,9 +119,16 @@ def hchain[A: Int, //](a: HD[A], f0: Float32, f1: Float32, f2: Float32, f3: Floa
     directions on, f3 at three)."""
     var r = HD[A](Words(0.0))
     r.w[0] = f0
-    comptime if A == 1:
+    comptime if A == 0:
+        pass
+    elif A == 1:
         comptime for i in range(1, 8):
             r.w[i] = ml(f1, a.w[i])
+    elif A == 4:
+        r.w[1] = ml(f1, a.w[1])
+        comptime for i in range(1, 4):
+            r.w[2 * i] = ml(f1, a.w[2 * i])
+            r.w[2 * i + 1] = ad(ml(f1, a.w[2 * i + 1]), ml(f2, ml(a.w[1], a.w[2 * i])))
     else:
         r.w[1] = ml(f1, a.w[1])
         r.w[2] = ml(f1, a.w[2])

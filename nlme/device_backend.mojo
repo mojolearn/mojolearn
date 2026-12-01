@@ -23,7 +23,7 @@ from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from nlme.layout import (
     MK, MQ, nlme_ws_stride, OUT_STRIDE, OUT_LO, DG_STRIDE, RF_STRIDE, RI_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE,
-    NLME_OBJ_BOTH, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE, NLME_LAPLACE_BUILT, NLME_LAPLACE_REFUSAL,
+    NLME_OBJ_BOTH, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE, NLME_LAPLACE_BUILT, NLME_LAPLACE_REFUSAL, NLME_PASSES,
 )
 from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
@@ -37,6 +37,8 @@ from nlme.hd import HW
 from nlme.laplace_hd import CW, lap_np2, lap_np3
 from nlme.laplace_hd_columns import lap_device_evaluate, lap_ws_words
 from nlme.pk import NlmeArenaLayout
+from nlme.passes import PCW, PW, pas_np, TASK_DIAG, TASK_EBV
+from nlme.passes_columns import pas_device_evaluate, pas_device_subject, pas_device_simulate, pas_ws_words
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 comptime NLME_TPB = 64
@@ -243,6 +245,11 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     var d_lap_ws: DeviceBuffer[DType.float32]
     var lap_np2: Int
     var lap_np3: Int
+    # lane nlme-passes-1 (the arm -D MOJOLEARN_NLME_FAST_PASSES; one word each and a zero count otherwise): the pass
+    # results and the carry words of FO / FOCE / FOCEI by directional passes (nlme/passes.mojo), once per fit
+    var d_pas_rp: DeviceBuffer[DType.float32]
+    var d_pas_carry: DeviceBuffer[DType.float32]
+    var pas_np: Int
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int) raises:
         var ctx = process_ctx[_NLME_CTX_SLOT]()
@@ -262,6 +269,11 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
                 np3 = lap_np3(q, Int(spec[SP_K]), Int(spec[SP_NSIG]))
         self.lap_np2 = np2
         self.lap_np3 = np3
+        var npp = 0
+        comptime if NLME_PASSES:
+            if Int(spec[SP_METHOD]) != METHOD_LAPLACE:
+                npp = pas_np(Int(spec[SP_METHOD]), q, Int(spec[SP_K]))
+        self.pas_np = npp
         var d_spec = ctx.enqueue_create_buffer[DType.int32](len(spec))
         var d_fs = ctx.enqueue_create_buffer[DType.float32](len(fs))
         var d_rf = ctx.enqueue_create_buffer[DType.float32](n_rec * RF_STRIDE)
@@ -302,8 +314,17 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         self.d_lap_r2 = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * np2 * HW))
         self.d_lap_r3 = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * np3 * HW))
         self.d_lap_carry = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * CW) if np2 > 0 else 1)
-        self.d_lap_ws = ctx.enqueue_create_buffer[DType.float32](
-            lap_ws_words(n_sub * max(np2, max(np3, 1))) if np2 > 0 else 1)
+        comptime if NLME_PASSES:
+            # every pass kernel's workspace (NVIDIA and AMD), sized by the fit's largest launch
+            self.d_lap_ws = ctx.enqueue_create_buffer[DType.float32](
+                pas_ws_words(n_sub * max(max(np2, np3), max(npp, 1))))
+            self.d_pas_rp = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * npp * PW))
+            self.d_pas_carry = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * PCW))
+        else:
+            self.d_lap_ws = ctx.enqueue_create_buffer[DType.float32](
+                lap_ws_words(n_sub * max(np2, max(np3, 1))) if np2 > 0 else 1)
+            self.d_pas_rp = ctx.enqueue_create_buffer[DType.float32](1)
+            self.d_pas_carry = ctx.enqueue_create_buffer[DType.float32](1)
         self.h_phi = List[Float32](length=OUT_STRIDE, fill=Float32(0.0))
         self.d_spec = d_spec^
         self.d_fs = d_fs^
@@ -318,6 +339,8 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
 
     def __deinit__(deinit self):
         # the buffers before the context they were created on, then the drain of their frees
+        _ = self.d_pas_carry^
+        _ = self.d_pas_rp^
         _ = self.d_lap_ws^
         _ = self.d_lap_carry^
         _ = self.d_lap_r3^
@@ -391,8 +414,11 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
                 var cwp: NF = self.d_lap_carry.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
                 var wsp: NF = self.d_lap_ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
                 var outp: NF = self.d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var scp: NF = self.d_scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var dgp: NF = self.d_dg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var stp: NF = self.d_st.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
                 lap_device_evaluate(self.ctx, sp, fsp, php, rfp, rip, offp, covp, self.ncov, ein, eout, r2p, r3p,
-                                    cwp, wsp, outp, self.n_sub, self.lap_np2, self.lap_np3, want_grad)
+                                    cwp, wsp, outp, self.n_sub, self.lap_np2, self.lap_np3, want_grad, scp, dgp, stp)
             else:
                 comptime if Self.L != NLME_OBJ_PLAIN:
                     self.ctx.enqueue_function[nlme_objective_laplace_kernel[Self.K]](
@@ -405,7 +431,25 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
                 else:
                     raise Error("RuntimeError: nlme: a Laplace evaluation reached the FO/FOCE/FOCEI unit")
         else:
-            comptime if Self.L != NLME_OBJ_LAPLACE:
+            comptime if NLME_PASSES:
+                # the arm: FO / FOCE / FOCEI by directional passes, the same kernels at every width (whatever L)
+                var sp: NI = self.d_spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var fsp: NF = self.d_fs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var php: NF = self.d_phi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var rfp: NF = self.d_rf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var rip: NI = self.d_ri.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var offp: NI = self.d_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var covp: NF = self.d_cov.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var scp: NF = self.d_scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var cwp: NF = self.d_pas_carry.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var rpp: NF = self.d_pas_rp.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var dgp: NF = self.d_dg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var stp: NF = self.d_st.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var wsp: NF = self.d_lap_ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                var outp: NF = self.d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                pas_device_evaluate(self.ctx, sp, fsp, php, rfp, rip, offp, covp, self.ncov, ein, eout, scp, cwp,
+                                    rpp, dgp, stp, wsp, outp, self.n_sub, self.pas_np, want_grad)
+            elif Self.L != NLME_OBJ_LAPLACE:
                 self.ctx.enqueue_function[nlme_objective_kernel[Self.K]](
                 self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
                 self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
@@ -417,6 +461,27 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
                 raise Error("RuntimeError: nlme: an FO/FOCE/FOCEI evaluation reached the Laplace unit")
         var src: NF = self.d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         return self._column_sums(src, self.n_sub, OUT_STRIDE, OUT_STRIDE, OUT_LO)
+
+    def _pas_subject(mut self, task: Int, posthoc: Bool, residuals: Bool) raises:
+        """The arm's subject stage for the diagnostics or the EBV variances at the accepted etas (phi uploaded by
+        the caller): one launch."""
+        var sp: NI = self.d_spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var fsp: NF = self.d_fs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var php: NF = self.d_phi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var rfp: NF = self.d_rf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var rip: NI = self.d_ri.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var offp: NI = self.d_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var covp: NF = self.d_cov.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var scp: NF = self.d_scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var cwp: NF = self.d_pas_carry.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var dgp: NF = self.d_dg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var stp: NF = self.d_st.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var wsp: NF = self.d_lap_ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var outp: NF = self.d_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var ein = self._acc()
+        var eout = self._trial()
+        pas_device_subject(self.ctx, task, sp, fsp, php, rfp, rip, offp, covp, self.ncov, ein, eout, scp, cwp, outp,
+                           dgp, stp, posthoc, residuals, wsp, self.n_sub)
 
     def accept(mut self) raises:
         self.acc_is_a = not self.acc_is_a
@@ -432,14 +497,17 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     def diagnostics(mut self, phi: List[Float32], posthoc: Bool, residuals: Bool) raises -> List[Float32]:
         self._upload_phi(phi)
         var eta = self._acc()
-        self.ctx.enqueue_function[nlme_diagnostics_kernel[Self.K]](
+        comptime if NLME_PASSES:
+            self._pas_subject(TASK_DIAG, posthoc, residuals)
+        else:
+          self.ctx.enqueue_function[nlme_diagnostics_kernel[Self.K]](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
             self.d_scratch.unsafe_ptr(), eta, Int32(1) if posthoc else Int32(0),
             Int32(1) if residuals else Int32(0), self.d_dg.unsafe_ptr(), Int32(self.n_sub),
             self.d_arena.unsafe_ptr(), Int32(self.arena_cap),
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
-        )
+          )
         var dg = List[Float32](length=self.n_rec * DG_STRIDE, fill=Float32(0.0))
         self.ctx.enqueue_copy(dst_ptr=dg.unsafe_ptr(), src_buf=self.d_dg)
         self.ctx.synchronize()
@@ -460,13 +528,16 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         its fixed-tree sums on the device (one read)."""
         self._upload_phi(phi)
         var eta = self._acc()
-        self.ctx.enqueue_function[nlme_ebv_kernel[Self.K]](
+        comptime if NLME_PASSES:
+            self._pas_subject(TASK_EBV, False, False)
+        else:
+          self.ctx.enqueue_function[nlme_ebv_kernel[Self.K]](
             self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
             self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
             self.d_scratch.unsafe_ptr(), eta, self.d_st.unsafe_ptr(), Int32(self.n_sub),
             self.d_arena.unsafe_ptr(), Int32(self.arena_cap),
             grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
-        )
+          )
         var src: NF = self.d_st.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         return self._column_sums(src, self.n_sub, ST_STRIDE, q, -1)
 
@@ -496,25 +567,47 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         # replicate in the one launch) get a workspace of their own for this call, allocated with `sim` and `more`
         var units = n_rep * self.n_sub
         var own = n_rep > 1
-        var sar = self.ctx.enqueue_create_buffer[DType.float32](
-            units * NlmeLocalWords[Self.K].ARENA if own else 1)
-        var cap = units if own else self.arena_cap
-        # the select merges both origins: cast once to the any-origin NF (core/segmented_sort.mojo r8 ping-pong form)
-        var ap: NF = (sar.unsafe_ptr() if own else self.d_arena.unsafe_ptr()).unsafe_origin_cast[MutAnyOrigin]()
-        self.ctx.enqueue_function[nlme_simulate_kernel[Self.K]](
-            self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
-            self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
-            UInt32(seed & UInt64(0xFFFFFFFF)), UInt32(seed >> 32), eta, sim.unsafe_ptr(), Int32(self.n_sub),
-            Int32(n_rep), Int32(self.n_rec), more.unsafe_ptr(), ap, Int32(cap),
-            grid_dim=(_blocks(n_rep * self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
-        )
-        var out = List[Float32](length=n_rep * self.n_rec, fill=Float32(0.0))
-        self.ctx.enqueue_copy(dst_ptr=out.unsafe_ptr(), src_buf=sim)
-        self.ctx.synchronize()
-        _ = sar^
-        _ = more^
-        _ = sim^
-        return out^
+        comptime if NLME_PASSES:
+            var sws = self.ctx.enqueue_create_buffer[DType.float32](pas_ws_words(units) if own else 1)
+            var wsp: NF = (sws.unsafe_ptr() if own else self.d_lap_ws.unsafe_ptr()).unsafe_origin_cast[MutAnyOrigin]()
+            var sp: NI = self.d_spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var fsp: NF = self.d_fs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var php: NF = self.d_phi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var rfp: NF = self.d_rf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var rip: NI = self.d_ri.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var offp: NI = self.d_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var covp: NF = self.d_cov.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var morep: NF = more.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var simp: NF = sim.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            pas_device_simulate(self.ctx, sp, fsp, php, rfp, rip, offp, covp, self.ncov, seed, eta, morep, simp,
+                                self.n_sub, n_rep, self.n_rec, wsp)
+            var res = List[Float32](length=n_rep * self.n_rec, fill=Float32(0.0))
+            self.ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=sim)
+            self.ctx.synchronize()
+            _ = sws^
+            _ = more^
+            _ = sim^
+            return res^
+        else:
+            var sar = self.ctx.enqueue_create_buffer[DType.float32](
+                units * NlmeLocalWords[Self.K].ARENA if own else 1)
+            var cap = units if own else self.arena_cap
+            # the select merges both origins: cast once to the any-origin NF (core/segmented_sort.mojo r8 ping-pong form)
+            var ap: NF = (sar.unsafe_ptr() if own else self.d_arena.unsafe_ptr()).unsafe_origin_cast[MutAnyOrigin]()
+            self.ctx.enqueue_function[nlme_simulate_kernel[Self.K]](
+                self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(), self.d_rf.unsafe_ptr(),
+                self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(), self.d_cov.unsafe_ptr(), Int32(self.ncov),
+                UInt32(seed & UInt64(0xFFFFFFFF)), UInt32(seed >> 32), eta, sim.unsafe_ptr(), Int32(self.n_sub),
+                Int32(n_rep), Int32(self.n_rec), more.unsafe_ptr(), ap, Int32(cap),
+                grid_dim=(_blocks(n_rep * self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+            )
+            var out = List[Float32](length=n_rep * self.n_rec, fill=Float32(0.0))
+            self.ctx.enqueue_copy(dst_ptr=out.unsafe_ptr(), src_buf=sim)
+            self.ctx.synchronize()
+            _ = sar^
+            _ = more^
+            _ = sim^
+            return out^
 
 
 def nlme_device_sums(ctx: DeviceContext, mut red_a: DeviceBuffer[DType.float32],

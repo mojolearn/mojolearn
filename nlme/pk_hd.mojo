@@ -89,7 +89,7 @@ def _cubic_root[A: Int, //](l0: Float32, a2: HD[A], a1: HD[A], a0: HD[A]) -> HD[
     """The number of the simple root l0 of l^3 - a2 l^2 + a1 l - a0: Newton steps from the constant l0, the value
     kept at l0 (one step makes the first derivatives exact, two the second and third)."""
     var l = hconst[A](l0)
-    comptime STEPS = 1 if A == 1 else 2
+    comptime STEPS = 0 if A == 0 else (1 if A == 1 else 2)
     comptime for _ in range(STEPS):
         var p = hsub(hmul(hadd(hmul(hsub(l, a2), l), a1), l), a0)
         var dp = hadd(hmul(hsub(hscale(l, Float32(3.0)), hscale(a2, Float32(2.0))), l), a1)
@@ -422,14 +422,17 @@ struct HdDose[A: Int](Movable):
     var iv: Array[Int32, 1]
     var t_prev: Float32
 
-    def __init__(out self, model: Int, ar: NlmeArena, rf: FPtr, ri: IPtr, r0: Int, r1: Int, alag_k: Int, f_k: Int):
+    def __init__(out self, model: Int, ar: NlmeArena, rf: FPtr, ri: IPtr, r0: Int, r1: Int, alag_k: Int, f_k: Int,
+                 every_row: Bool = False):
         var oral = model_is_oral(model)
         var n = NLME_DOSE_N if oral else 1
         var opt = PkOptions(PK_ROUTE_IV, n, False, Float32(1e-3), Float32(1e-6), Float32(0.0), Float32(0.0), 0,
                             Float32(1e-6), Float32(1e-9), 0)
+        # the last observation bounds the run unless every row is read (PRED / IPRED of every record)
         var stop = r1
-        while stop > r0 and Int(ri[(stop - 1) * RI_STRIDE + RI_EVID]) != EVID_OBS:  # driver-loop: over the trailing non-observation rows
-            stop -= 1
+        if not every_row:
+            while stop > r0 and Int(ri[(stop - 1) * RI_STRIDE + RI_EVID]) != EVID_OBS:  # driver-loop: over the trailing non-observation rows
+                stop -= 1
         var e = pk_engine_begin[PK_METHOD_MODAL, RF_STRIDE](opt, 0, 0, rf, r0, r1)
         e.next_stop = r0 + 1
         var rb = e.r

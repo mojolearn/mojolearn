@@ -93,6 +93,12 @@ comptime METHOD_LAPLACE = 3
 # (and the two Laplace-only units serve MK3 and MKX) in place of the passes. Its deletion with tombstones is owed
 # after the NVIDIA A/B (docs/apple-fast/EXPERIMENTS.md, row MOJOLEARN_NLME_LAPLACE).
 comptime NLME_LAPLACE_BUILT = is_defined["MOJOLEARN_NLME_LAPLACE"]()
+# THE PASSES ARM (lane nlme-passes-1, 2026-12-01; docs/apple-fast/EXPERIMENTS.md row MOJOLEARN_NLME_FAST_PASSES):
+# with -D MOJOLEARN_NLME_FAST_PASSES the backends compute FO, FOCE and FOCEI (objective, inner search, exact outer
+# gradient), the diagnostics, the EBV variances and the simulation by directional passes over eight-word numbers
+# (nlme/passes.mojo, nlme/passes_columns.mojo), the same few kernels at every width, and instantiate no jet over the
+# structural parameters. Default off: the second-order jet path is the measured default.
+comptime NLME_PASSES = is_defined["MOJOLEARN_NLME_FAST_PASSES"]()
 comptime NLME_LAPLACE_REFUSAL = "ValueError: method='laplace' is not available in this release; use 'focei'"
 # SAEM and importance sampling are later methods: a new code takes the next
 # number, and the subject body's method switch gains one arm tested after these.

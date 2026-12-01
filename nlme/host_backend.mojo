@@ -9,7 +9,7 @@ from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from nlme.layout import (
     MK, MQ, nlme_ws_stride, OUT_STRIDE, OUT_LO, DG_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE, NLME_OBJ_BOTH,
-    NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE, NLME_LAPLACE_BUILT, SP_Q, SP_K, SP_NSIG,
+    NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE, NLME_LAPLACE_BUILT, SP_Q, SP_K, SP_NSIG, NLME_PASSES,
 )
 from nlme.hd import HW
 from nlme.laplace_hd import CW, lap_np2, lap_np3
@@ -22,6 +22,8 @@ from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_
 from nlme.driver import NlmeBackend
 from nlme.jet import NlmeArena
 from nlme.pk import NlmeArenaLayout
+from nlme.passes import PCW, PW, pas_np, TASK_DIAG, TASK_EBV
+from nlme.passes_columns import pas_host_evaluate, pas_host_subject, pas_host_simulate
 
 
 @always_inline
@@ -109,6 +111,11 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     var lap_carry: List[Float32]
     var lap_np2: Int
     var lap_np3: Int
+    # lane nlme-passes-1 (the arm -D MOJOLEARN_NLME_FAST_PASSES; empty and zero otherwise): the pass results and the
+    # carry words of FO / FOCE / FOCEI by directional passes (nlme/passes.mojo), allocated once per fit
+    var pas_rp: List[Float32]
+    var pas_carry: List[Float32]
+    var pas_np: Int
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int):
         self.laplace = Int(spec[SP_METHOD]) == METHOD_LAPLACE
@@ -123,6 +130,15 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         self.lap_r2 = List[Float32](length=rec.n_sub * np2 * HW, fill=Float32(0.0))
         self.lap_r3 = List[Float32](length=rec.n_sub * np3 * HW, fill=Float32(0.0))
         self.lap_carry = List[Float32](length=(rec.n_sub * CW if np2 > 0 else 0), fill=Float32(0.0))
+        var npp = 0
+        var ncw = 0
+        comptime if NLME_PASSES:
+            ncw = rec.n_sub * PCW
+            if Int(spec[SP_METHOD]) != METHOD_LAPLACE:
+                npp = pas_np(Int(spec[SP_METHOD]), Int(spec[SP_Q]), Int(spec[SP_K]))
+        self.pas_np = npp
+        self.pas_rp = List[Float32](length=rec.n_sub * npp * PW, fill=Float32(0.0))
+        self.pas_carry = List[Float32](length=ncw, fill=Float32(0.0))
         self.spec = spec^
         self.fs = fs^
         var n_sub = rec.n_sub
@@ -170,7 +186,13 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
                 else:
                     raise Error("RuntimeError: nlme: a Laplace evaluation reached the FO/FOCE/FOCEI unit")
         else:
-            comptime if Self.L != NLME_OBJ_LAPLACE:
+            comptime if NLME_PASSES:
+                # the arm: FO / FOCE / FOCEI by directional passes, the same code at every width (whatever L)
+                pas_host_evaluate(_ip(self.spec), _fp(self.fs), _fp(self.phi), _fp(self.rec.rf), _ip(self.rec.ri),
+                                  _ip(self.rec.sub_off), _fp(self.rec.sub_cov), self.rec.ncov, self.rec.n_sub,
+                                  self.pas_np, self._acc(), self._trial(), _fp(self.scratch), _fp(self.pas_carry),
+                                  _fp(self.pas_rp), _fp(self.dg), _fp(self.st), _fp(self.out), want_grad)
+            elif Self.L != NLME_OBJ_LAPLACE:
                 self._objective[False](want_grad)
             else:
                 raise Error("RuntimeError: nlme: an FO/FOCE/FOCEI evaluation reached the Laplace unit")
@@ -208,6 +230,13 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
             _ = aw^
 
         host_parallelize(subject, self.rec.n_sub)
+
+    def _pas_subject(mut self, task: Int, posthoc: Bool, residuals: Bool):
+        """The arm's subject stage for the diagnostics or the EBV variances at the accepted etas."""
+        pas_host_subject(task, _ip(self.spec), _fp(self.fs), _fp(self.phi), _fp(self.rec.rf), _ip(self.rec.ri),
+                         _ip(self.rec.sub_off), _fp(self.rec.sub_cov), self.rec.ncov, self.rec.n_sub, self._acc(),
+                         self._trial(), _fp(self.scratch), _fp(self.pas_carry), _fp(self.out), _fp(self.dg),
+                         _fp(self.st), posthoc, residuals)
 
     def accept(mut self) raises:
         self.acc_is_a = not self.acc_is_a
@@ -249,7 +278,10 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
                                      eta + sidx * MQ, posthoc, residuals, dgp, host_task_arena[Self.K](ap))
             _ = aw^
 
-        host_parallelize(subject, self.rec.n_sub)
+        comptime if NLME_PASSES:
+            self._pas_subject(TASK_DIAG, posthoc, residuals)
+        else:
+            host_parallelize(subject, self.rec.n_sub)
         return self.dg.copy()
 
     def stats(mut self, q: Int) raises -> List[Float32]:
@@ -291,7 +323,10 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
                              eta + sidx * MQ, stp + sidx * ST_STRIDE, host_task_arena[Self.K](ap))
             _ = aw^
 
-        host_parallelize(subject, self.rec.n_sub)
+        comptime if NLME_PASSES:
+            self._pas_subject(TASK_EBV, False, False)
+        else:
+            host_parallelize(subject, self.rec.n_sub)
         return host_column_sums(stp, self.rec.n_sub, ST_STRIDE, q, -1)
 
     def etas(mut self) raises -> List[Float32]:
@@ -338,6 +373,9 @@ struct NlmeHost[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
             _ = aw^
 
         # one task per (replicate, subject): independent units across every core
-        host_parallelize(subject, n_rep * n_sub)
+        comptime if NLME_PASSES:
+            pas_host_simulate(sp, fsp, php, rf, ri, off, cov, ncov, seed, eta, morep, simp, n_sub, n_rep, n_rec)
+        else:
+            host_parallelize(subject, n_rep * n_sub)
         _ = more^
         return sim^

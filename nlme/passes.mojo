@@ -1,0 +1,861 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""FO, FOCE AND FOCEI BY DIRECTIONAL PASSES (lane nlme-passes-1; the A/B arm -D MOJOLEARN_NLME_FAST_PASSES,
+nlme/layout.mojo NLME_PASSES). The objectives of nlme/subject.mojo (its module note has the notation) and their
+exact outer gradients, the diagnostics, the EBV variances and the simulation, computed with NO jet over the
+structural parameters: every derivative is a directional derivative carried by an eight-word number (nlme/hd.mojo)
+through the one catalogue of nlme/pk_hd.mojo, so each body below is ONE size at every width (MK, MK3, MKX).
+
+THREE STAGES per objective evaluation, their state in buffers:
+
+  1 SUBJECT (one thread per subject, the gradient algebra: value and d / d eta_a). One state machine around ONE
+    evaluation site (`pas_eval`): FOCE's population pass f(0) and df(0)/dlogTV into the per-record words; the inner
+    search for eta-hat (nlme/subject.mojo `inner_search`'s rule, the Laplace passes' search); FO's two passes at
+    eta = 0. It leaves eta-hat, the OFV (l + log|OMEGA| + log|M|, compensated) and the carry words: M, dl/deta, FO's
+    eta*. An evaluation without the gradient is this stage alone.
+  2 PASSES (one thread per subject and pass; numbers with one direction s and three directions t_i, HD[4]). With
+    M = L L' and w_c the rows of L^-1 (M^-1 = sum_c w_c w_c'), pass (c, group) runs the subject's records once along
+    s = w_c and three t from the list [log TV_0 .. log TV_k-1, w_0 .. w_q-1]. Each observation gives f, D_s f,
+    D_t f and the exact D_s D_t f, and the pass sums, with the scalar terms of nlme/subject.mojo `obs_terms`:
+        D_t l, D_s D_t l                      (the direct term and the implicit term's cross derivative)
+        Y_t = D_t sum_j w_j (D_s f_j)^2       (so that d log|M| / dt = sum_c Y_t(c))
+    and, in the first group of each c, the same three sums for each log residual sd (closed forms of f and D_s f).
+    A direction log TV_k moves P_k at eta-hat and, for FOCE, the population prediction's P_k too (its stored
+    df(0)/dlogTV_k), so the chain to the outer parameters is one product with d log TV / dz.
+  3 FINAL (per subject): W' H W from the D_s D_t l of the w directions (H the exact Hessian of l in eta), the
+    implicit-function direction alpha = (W' H W)^-1 W' (dl/deta + d log|M| / deta) by the rule of
+    nlme/subject.mojo (Cholesky, else pivoted LU, else 2 M), then
+        dOFV / dlog TV_k = D_k l + sum_c Y_k(c) - sum_c alpha_c D_{w_c} D_k l,
+    OMEGA's terms by nlme/subject.mojo `_omega_grads` (unchanged) and the residual sds' the same way.
+
+FO linearises at eta = 0: its "search" is one evaluation there, eta* = M0^-1 b, and a second pass for
+sum e^2 / V + log V with e = y - f - g' eta*; its passes are s = w_c (the trace) and one more s = eta* (the direct
+term), t over log TV only; it has no implicit term.
+
+PASS COUNTS are the fit's own: q ceil((k + q) / 3) a subject (FO: (q + 1) ceil(k / 3)).
+
+The same SUBJECT stage serves the diagnostics (PRED, IPRED, IWRES, CWRES; the posthoc search first), the EBV
+variances and, under the arm, the Laplace passes' search (nlme/laplace_hd.mojo): one kernel holds the gradient
+algebra's dosing run once. The simulation is the value-only number (HD[0]).
+"""
+from nlme.arith import ml, ad, sb, dv, ex, lg, sq, sqr, is_finite32, nan32, CSum, cadd
+from nlme.jet import NlmeArena
+from nlme.layout import (
+    MQ, MC, MKX, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE, ETA_EXPONENTIAL, ETA_PROPORTIONAL,
+    RF_DV, RF_STRIDE, OUT_STRIDE, OUT_LO, SP_EXT, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, DG_STRIDE, ST_STRIDE,
+)
+from nlme.small_linalg import (
+    Mat5, Vec8, mat5_zero, chol5, chol_logdet, chol_solve, chol_inverse, lower_inverse, matvec5, dot5, quad5,
+    lu_solve5,
+)
+from nlme.spec import Spec, SubjectParams, subject_params, spec_read, NF, NI
+from nlme.subject import Inner, resid_var, _vf, _is_obs, _omega_grads, obs_terms, _sig_terms, _sig_vs
+from nlme.diagnostics import nlme_normal
+from nlme.hd import HD, HW, HPtr, hconst, hstore, hadd, haddc, hmul, hexp
+from nlme.pk_hd import HdDose, HdLayout
+
+#: every body reads the spec at the widest width (the spec words are the same at every width)
+comptime KS = MKX
+comptime ZF = KS + MC
+
+# ---- per-record words (the backend's per-record scratch at this stride)
+comptime PRS = 16
+comptime R_F0 = 0        # FOCE: f at eta = 0
+comptime R_F0K = 1       # KS words: df(0) / dlog TV_k
+comptime R_CW = 9        # CWRES: 1 + q words (b, then U's columns)
+
+# ---- carry words per subject
+comptime PCW = 40
+comptime C_M = 0         # MQ x MQ: M (FO: M0)
+comptime C_LE = 25       # MQ: dl/deta at eta-hat
+comptime C_OK = 30
+comptime C_ES = 31       # MQ: FO's eta*
+
+# ---- result words of one pass
+comptime PW = 24
+comptime P_L = 0         # l (hi, lo)
+comptime P_DS = 2        # D_s l
+comptime P_DT = 3        # 3: D_t l
+comptime P_DST = 6       # 3: D_s D_t l
+comptime P_X = 9         # sum w (D_s f)^2
+comptime P_Y = 10        # 3: D_t of it
+comptime P_SD = 13       # 2: d l / dlog sd
+comptime P_SDS = 15      # 2: D_s of it
+comptime P_SY = 17       # 2: d / dlog sd of sum w (D_s f)^2
+
+# ---- evaluation modes of the subject stage's one site
+comptime EV_INT = 0      # V at f(eta): FOCEI, Laplace, the posthoc search
+comptime EV_FOCE = 1     # V at the stored f(0)
+comptime EV_FO = 2       # FO's first pass (eta = 0, V at f)
+comptime EV_FO2 = 3      # FO's second pass: l = sum e^2 / V + log V, e = y - f - g' eta*
+comptime EV_F0 = 4       # FOCE's population pass: lanes d / dlog TV_{k0 + i}, stored per record
+comptime EV_PRED = 5     # the values at every row into the PRED words
+comptime EV_IPRED = 6    # every row at eta-hat: IPRED, IWRES, the CWRES inputs
+
+# ---- tasks of the subject stage
+comptime TASK_OBJ = 0
+comptime TASK_DIAG = 1
+comptime TASK_EBV = 2
+
+# ---- phases of its state machine
+comptime PH_DONE = 0
+comptime PH_F0 = 1
+comptime PH_START = 2
+comptime PH_RESTART = 3
+comptime PH_TRIAL = 4
+comptime PH_FO1 = 5
+comptime PH_FO2 = 6
+comptime PH_PRED = 7
+comptime PH_IPRED = 8
+comptime PH_ONE = 9
+
+
+@always_inline
+def pas_spec(sp: NI, fs: NF) -> Spec[KS]:
+    var s = spec_read[KS](sp, fs)
+    if sp[SP_EXT] == Int32(0):
+        s.alag_k = -1
+        s.f_k = -1
+    return s
+
+
+@always_inline
+def pas_nt(method: Int, q: Int, k: Int) -> Int:
+    """The t directions of a pass list: log TV_k, then (FOCE, FOCEI) the w directions."""
+    return k if method == METHOD_FO else k + q
+
+
+@always_inline
+def pas_ng(method: Int, q: Int, k: Int) -> Int:
+    """Passes per s direction: three t a pass."""
+    return (pas_nt(method, q, k) + 2) // 3
+
+
+@always_inline
+def pas_np(method: Int, q: Int, k: Int) -> Int:
+    """Passes a subject (module note)."""
+    if q == 0:
+        return 0
+    return (q + 1 if method == METHOD_FO else q) * pas_ng(method, q, k)
+
+
+@always_inline
+def _eta_at(eta: NF, t: Int, q: Int) -> Vec8:
+    var e = Vec8(0.0)
+    for a in range(q):
+        e[a] = eta[t * MQ + a]
+    return e
+
+
+@always_inline
+def pas_seed[A: Int](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, lane_eta: Bool, k0: Int, d1: Vec8, te0: Vec8,
+                     te1: Vec8, te2: Vec8, tk0: Int, tk1: Int, tk2: Int, sd: HPtr) -> Bool:
+    """The structural parameters as numbers of this pass, into the seed words: P_k from log TV_k and its eta, each
+    carrying the pass's directions. A = 1: lane 1 + a is d / d eta_a (`lane_eta`), else lane 1 + i is
+    d / dlog TV_{k0 + i}. A = 4: s moves eta along d1; t_i moves eta along te_i or log TV_{tk_i}."""
+    var ok = True
+    for k in range(s.k):
+        var e = Int(s.eta_of[k])
+        var kind = Int(s.eta_kind[k])
+        var lt = hconst[A](par.logtv[k])
+        comptime if A == 1:
+            if not lane_eta and k >= k0 and k - k0 < 7:
+                lt.w[1 + k - k0] = Float32(1.0)
+        comptime if A == 4:
+            if tk0 == k:
+                lt.w[2] = Float32(1.0)
+            if tk1 == k:
+                lt.w[4] = Float32(1.0)
+            if tk2 == k:
+                lt.w[6] = Float32(1.0)
+        var x: HD[A]
+        if e >= 0:
+            var he = hconst[A](eta[e])
+            comptime if A == 1:
+                if lane_eta:
+                    he.w[1 + e] = Float32(1.0)
+            comptime if A == 4:
+                he.w[1] = d1[e]
+                he.w[2] = te0[e]
+                he.w[4] = te1[e]
+                he.w[6] = te2[e]
+            if kind == ETA_EXPONENTIAL:
+                x = hexp(hadd(he, lt))
+            else:
+                var tvn = hexp(lt)
+                tvn.w[0] = par.tv[k]
+                if kind == ETA_PROPORTIONAL:
+                    x = hmul(tvn, haddc(he, Float32(1.0)))
+                else:
+                    x = hadd(tvn, he)
+        else:
+            x = hexp(lt)
+            x.w[0] = par.tv[k]
+        if not (x.w[0] > Float32(0.0)) or not is_finite32(x.w[0]):
+            ok = False
+        hstore(x, sd + k * HW)
+    return ok
+
+
+@always_inline
+def pas_eval(s: Spec[KS], par: SubjectParams[KS], eta: Vec8, mode: Int, k0: Int, es: Vec8, residuals: Bool, rf: NF,
+             ri: NI, r0: Int, r1: Int, rec: NF, dg: NF, ar: NlmeArena, mut lsum: CSum) -> Inner:
+    """The subject stage's one pass of the gradient algebra over the records, by `mode` (EV_*): l, dl/deta and the
+    matrix M at `eta` (nlme/subject.mojo `inner_eval`), l also as a compensated sum in `lsum`; or the per-record
+    words of the population pass, of PRED, of IPRED and the residuals."""
+    var res = Inner(Vec8(0.0), mat5_zero(), Float32(0.0), True)
+    lsum = CSum(Float32(0.0), Float32(0.0))
+    var every = mode == EV_PRED or mode == EV_IPRED
+    var z8 = Vec8(0.0)
+    if not pas_seed[1](s, par, eta, mode != EV_F0, k0, z8, z8, z8, z8, -1, -1, -1, ar.jw() + HdLayout.SEED):
+        res.ok = False
+        res.l = nan32()
+        if every:
+            for r in range(r0, r1):
+                if mode == EV_PRED:
+                    dg[r * DG_STRIDE + DG_PRED] = nan32()
+                else:
+                    dg[r * DG_STRIDE + DG_IPRED] = nan32()
+                    dg[r * DG_STRIDE + DG_IWRES] = nan32()
+                    dg[r * DG_STRIDE + DG_CWRES] = nan32()
+        return res^
+    var interaction = s.method == METHOD_FOCEI or s.method == METHOD_LAPLACE
+    var dose = HdDose[1](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k, every)
+    var fj = hconst[1](Float32(0.0))
+    for r in range(r0, r1):
+        var obs = _is_obs(ri, r)
+        dose.record(rf, ri, r, obs or every, fj)
+        var f = fj.w[0]
+        if mode == EV_PRED:
+            dg[r * DG_STRIDE + DG_PRED] = f
+            continue
+        if mode == EV_IPRED:
+            dg[r * DG_STRIDE + DG_IPRED] = f
+            dg[r * DG_STRIDE + DG_IWRES] = nan32()
+            dg[r * DG_STRIDE + DG_CWRES] = nan32()
+            if not residuals or not obs:
+                continue
+            var y = rf[r * RF_STRIDE + RF_DV]
+            dg[r * DG_STRIDE + DG_IWRES] = dv(sb(y, f), sq(resid_var(s, par, f)))
+            # CWRES inputs into the record's words: b = (y - E) / sd, U = G L / sd
+            var vc = resid_var(s, par, f) if interaction else resid_var(s, par, dg[r * DG_STRIDE + DG_PRED])
+            var sd = sq(vc)
+            var ge = Float32(0.0)
+            for a in range(s.q):
+                ge = ad(ge, ml(fj.w[1 + a], eta[a]))
+            var base = rec + r * PRS + R_CW
+            base[0] = dv(sb(y, sb(f, ge)), sd)
+            for m in range(s.q):
+                var acc = Float32(0.0)
+                for a in range(m, s.q):
+                    acc = ad(acc, ml(fj.w[1 + a], par.lchol[a * MQ + m]))
+                base[1 + m] = dv(acc, sd)
+            continue
+        if not obs:
+            continue
+        if mode == EV_F0:
+            rec[r * PRS + R_F0] = f
+            for i in range(7):
+                if k0 + i < s.k:
+                    rec[r * PRS + R_F0K + k0 + i] = fj.w[1 + i]
+            continue
+        var rr = sb(rf[r * RF_STRIDE + RF_DV], f)
+        var a: Float32
+        var w: Float32
+        var lj: Float32
+        if mode == EV_INT:
+            var v = resid_var(s, par, f)
+            var iv = dv(Float32(1.0), v)
+            var vf = _vf(s, par, f)
+            var r2iv = ml(ml(rr, rr), iv)
+            lj = ad(r2iv, lg(v))
+            a = ad(ml(Float32(-2.0), ml(rr, iv)), ml(sb(iv, ml(r2iv, iv)), vf))
+            w = ad(iv, ml(Float32(0.5), ml(ml(vf, vf), ml(iv, iv))))
+        else:
+            var v0 = resid_var(s, par, rec[r * PRS + R_F0] if mode == EV_FOCE else f)
+            var iv = dv(Float32(1.0), v0)
+            a = ml(Float32(-2.0), ml(rr, iv))
+            w = iv
+            if mode == EV_FO2:
+                var e = rr
+                for i in range(s.q):
+                    e = sb(e, ml(fj.w[1 + i], es[i]))
+                lj = ad(ml(sqr(e), iv), lg(v0))
+            else:
+                lj = ad(ml(sqr(rr), iv), lg(v0))
+        res.l = ad(res.l, lj)
+        lsum = cadd(lsum, lj)
+        for i in range(s.q):
+            res.g[i] = ad(res.g[i], ml(a, fj.w[1 + i]))
+            for j in range(s.q):
+                res.m[i * MQ + j] = ad(res.m[i * MQ + j], ml(w, ml(fj.w[1 + i], fj.w[1 + j])))
+    if every or mode == EV_F0:
+        return res^
+    var le = matvec5(par.lam, s.q, eta)
+    var pr = dot5(eta, le, s.q)
+    res.l = ad(res.l, pr)
+    lsum = cadd(lsum, pr)
+    for i in range(s.q):
+        res.g[i] = ad(res.g[i], ml(Float32(2.0), le[i]))
+        for j in range(s.q):
+            res.m[i * MQ + j] = ad(res.m[i * MQ + j], par.lam[i * MQ + j])
+    if not is_finite32(res.l):
+        res.ok = False
+    return res^
+
+
+@always_inline
+def _cwres_tail(s: Spec[KS], ri: NI, r0: Int, r1: Int, rec: NF, dg: NF):
+    """nlme/diagnostics.mojo's factor of I + U U' applied in q ordered passes over the subject's observations."""
+    for m in range(s.q):
+        var pi = Float32(1.0)
+        var acc_b = Float32(0.0)
+        var acc = Vec8(0.0)
+        for r in range(r0, r1):
+            if not _is_obs(ri, r):
+                continue
+            var base = rec + r * PRS + R_CW
+            var vj = base[1 + m]
+            var t = ml(vj, pi)
+            var rj = sq(ad(Float32(1.0), sqr(t)))
+            var beta = dv(ml(vj, sqr(pi)), rj)
+            pi = dv(pi, rj)
+            var xb = dv(sb(base[0], ml(vj, acc_b)), rj)
+            acc_b = ad(acc_b, ml(beta, xb))
+            base[0] = xb
+            for m2 in range(m + 1, s.q):
+                var x = dv(sb(base[1 + m2], ml(vj, acc[m2])), rj)
+                acc[m2] = ad(acc[m2], ml(beta, x))
+                base[1 + m2] = x
+    for r in range(r0, r1):
+        if _is_obs(ri, r):
+            dg[r * DG_STRIDE + DG_CWRES] = rec[r * PRS + R_CW]
+
+
+@always_inline
+def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta_in: NF,
+                      eta_out: NF, rec: NF, carry: NF, y_out: NF, dg: NF, st: NF, posthoc: Bool, residuals: Bool,
+                      t: Int, ar: NlmeArena):
+    """Stage 1 of subject t (module note), by `task`: the objective's subject stage (eta-hat to eta_out, the OFV to
+    y_out, the carry words; for Laplace eta-hat alone: its own stages follow), the diagnostics (dg; the etas read
+    and, after a posthoc search, written at eta_in) or the EBV variances (st)."""
+    var s = pas_spec(sp, fs)
+    var par = subject_params(s, phi, cov + t * ncov)
+    var r0 = Int(off[t])
+    var r1 = Int(off[t + 1])
+    var laplace = s.method == METHOD_LAPLACE
+    var y = y_out + t * OUT_STRIDE
+    var cw = carry + t * PCW
+    var eta = _eta_at(eta_in, t, s.q)
+    var ph = PH_START
+    var smode = EV_FOCE if s.method == METHOD_FOCE else EV_INT
+    if task == TASK_OBJ:
+        if not laplace:
+            for p in range(OUT_STRIDE):
+                y[p] = Float32(0.0)
+            for p in range(PCW):
+                cw[p] = Float32(0.0)
+        for a in range(MQ):
+            eta_out[t * MQ + a] = Float32(0.0)
+        if not par.ok:
+            if not laplace:
+                y[0] = nan32()
+            return
+        if s.method == METHOD_FO:
+            ph = PH_FO1
+        elif s.method == METHOD_FOCE:
+            ph = PH_F0
+    elif task == TASK_DIAG:
+        if not par.ok:
+            for r in range(r0, r1):
+                for w in range(DG_STRIDE):
+                    dg[r * DG_STRIDE + w] = nan32()
+            return
+        smode = EV_INT
+        ph = PH_START if posthoc else PH_PRED
+    else:
+        for a in range(s.q):
+            st[t * ST_STRIDE + a] = nan32()
+        if not par.ok:
+            return
+        ph = PH_F0 if s.method == METHOD_FOCE else PH_ONE
+    if task == TASK_OBJ or (task == TASK_DIAG and posthoc):
+        # a start that is not finite starts at eta = 0
+        for a in range(s.q):
+            if not is_finite32(eta[a]):
+                eta = Vec8(0.0)
+                break
+    var trial = eta
+    var cur = Inner(Vec8(0.0), mat5_zero(), Float32(0.0), True)
+    var cur_l = CSum(Float32(0.0), Float32(0.0))
+    var have = False
+    var step = Vec8(0.0)
+    var es = Vec8(0.0)
+    var slope = Float32(0.0)
+    var biggest = Float32(0.0)
+    var tt = Float32(1.0)
+    var steps = 0
+    var halvings = 0
+    var k0 = 0
+    var m0 = mat5_zero()
+    while ph != PH_DONE:  # driver-loop: over one subject's evaluations (bounded: 4 + maxinner x 30)
+        var em = smode
+        var ee = trial
+        if ph == PH_F0:
+            em = EV_F0
+            ee = Vec8(0.0)
+        elif ph == PH_FO1:
+            em = EV_FO
+            ee = Vec8(0.0)
+        elif ph == PH_FO2:
+            em = EV_FO2
+            ee = Vec8(0.0)
+        elif ph == PH_PRED:
+            em = EV_PRED
+            ee = Vec8(0.0)
+        elif ph == PH_IPRED:
+            em = EV_IPRED
+            ee = eta
+        elif ph == PH_ONE:
+            ee = eta
+        var nl = CSum(Float32(0.0), Float32(0.0))
+        var nxt = pas_eval(s, par, ee, em, k0, es, residuals, rf, ri, r0, r1, rec, dg, ar, nl)
+        if ph == PH_F0:
+            if not nxt.ok:
+                if task == TASK_OBJ:
+                    y[0] = nan32()
+                ph = PH_DONE
+                continue
+            k0 += 7
+            if k0 >= s.k:
+                ph = PH_START if task == TASK_OBJ else PH_ONE
+            continue
+        if ph == PH_FO1:
+            ph = PH_DONE
+            if not nxt.ok:
+                y[0] = nan32()
+                continue
+            var lm = nxt.m.copy()
+            if not chol5(lm, s.q):
+                y[0] = nan32()
+                continue
+            es = chol_solve(lm, s.q, nxt.g)
+            for a in range(s.q):
+                es[a] = ml(Float32(-0.5), es[a])
+            m0 = nxt.m.copy()
+            ph = PH_FO2
+            continue
+        if ph == PH_FO2:
+            ph = PH_DONE
+            if not nxt.ok:
+                y[0] = nan32()
+                continue
+            var lm = m0.copy()
+            _ = chol5(lm, s.q)
+            var tot = cadd(cadd(cadd(nl, quad5(par.lam, s.q, es)), par.logdet_om), chol_logdet(lm, s.q))
+            y[0] = tot.hi
+            y[OUT_LO] = tot.lo
+            for i in range(MQ * MQ):
+                cw[C_M + i] = m0[i]
+            for a in range(MQ):
+                cw[C_ES + a] = es[a]
+            cw[C_OK] = Float32(1.0)
+            continue
+        if ph == PH_PRED:
+            ph = PH_IPRED
+            continue
+        if ph == PH_IPRED:
+            ph = PH_DONE
+            if residuals and nxt.ok:
+                _cwres_tail(s, ri, r0, r1, rec, dg)
+            continue
+        if ph == PH_ONE:
+            ph = PH_DONE
+            if nxt.ok:
+                var lm = nxt.m.copy()
+                if chol5(lm, s.q):
+                    var minv = chol_inverse(lm, s.q)
+                    for a in range(s.q):
+                        st[t * ST_STRIDE + a] = minv[a * MQ + a]
+            continue
+        # ---- the inner search (nlme/subject.mojo `inner_search`): the start, the restart at 0, a line-search trial
+        var fin = False
+        var newton = False
+        if ph == PH_START:
+            if not nxt.ok:
+                trial = Vec8(0.0)
+                ph = PH_RESTART
+                continue
+            eta = trial
+            cur = nxt^
+            cur_l = nl
+            have = True
+            newton = True
+        elif ph == PH_RESTART:
+            eta = Vec8(0.0)
+            if nxt.ok:
+                cur = nxt^
+                cur_l = nl
+                have = True
+                newton = True
+            else:
+                fin = True
+        else:
+            if nxt.ok and nxt.l <= ad(cur.l, ml(Float32(1.0e-4), ml(tt, slope))):
+                eta = trial
+                cur = nxt^
+                cur_l = nl
+                steps += 1
+                if biggest < s.inner_tol:
+                    fin = True
+                else:
+                    newton = True
+            else:
+                tt = ml(tt, Float32(0.5))
+                halvings += 1
+                if halvings == 30:
+                    fin = True
+                else:
+                    for a in range(s.q):
+                        trial[a] = ad(eta[a], ml(tt, step[a]))
+                    continue
+        if newton:
+            # a new Newton step from `cur`
+            if steps >= s.maxinner:
+                fin = True
+            else:
+                var lm = cur.m.copy()
+                if not chol5(lm, s.q):
+                    fin = True
+                else:
+                    step = chol_solve(lm, s.q, cur.g)
+                    biggest = Float32(0.0)
+                    for a in range(s.q):
+                        step[a] = ml(Float32(-0.5), step[a])
+                        biggest = max(biggest, abs(step[a]))
+                    slope = dot5(cur.g, step, s.q)
+                    tt = Float32(1.0)
+                    halvings = 0
+                    trial = Vec8(0.0)
+                    for a in range(s.q):
+                        trial[a] = ad(eta[a], step[a])
+                    ph = PH_TRIAL
+        if not fin:
+            continue
+        # ---- the search is over: eta-hat in `eta`, its evaluation in `cur` (when `have`)
+        if task == TASK_DIAG:
+            for a in range(s.q):
+                eta_in[t * MQ + a] = eta[a]
+            ph = PH_PRED
+            continue
+        ph = PH_DONE
+        for a in range(MQ):
+            eta_out[t * MQ + a] = eta[a]
+        if laplace:
+            continue
+        if not have:
+            y[0] = nan32()
+            continue
+        var lm = cur.m.copy()
+        if not chol5(lm, s.q):
+            y[0] = nan32()
+            continue
+        var tot = cadd(cadd(cur_l, par.logdet_om), chol_logdet(lm, s.q))
+        y[0] = tot.hi
+        y[OUT_LO] = tot.lo
+        for i in range(MQ * MQ):
+            cw[C_M + i] = cur.m[i]
+        for a in range(MQ):
+            cw[C_LE + a] = cur.g[a]
+        cw[C_OK] = Float32(1.0)
+
+
+@always_inline
+def _carry_linv(cw: NF, q: Int) -> Mat5:
+    """L^-1 of the carried M = L L' (its rows are the w directions)."""
+    var lm = mat5_zero()
+    for i in range(MQ * MQ):
+        lm[i] = cw[C_M + i]
+    _ = chol5(lm, q)
+    return lower_inverse(lm, q)
+
+
+@always_inline
+def _row8(m: Mat5, c: Int, q: Int) -> Vec8:
+    var w = Vec8(0.0)
+    for a in range(q):
+        w[a] = m[c * MQ + a]
+    return w
+
+
+@always_inline
+def pas_stage_pass(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta_p: NF, rec: NF,
+                   carry: NF, rp: NF, g: Int, ar: NlmeArena):
+    """Stage 2, unit g = t np + c ng + group: one pass of subject t along s = w_c (FO: c = q is eta*) and the three
+    t of `group`, its sums into rp[PW g ..] (module note)."""
+    var s = pas_spec(sp, fs)
+    var np = pas_np(s.method, s.q, s.k)
+    if np == 0:
+        return
+    var fo = s.method == METHOD_FO
+    var nt = pas_nt(s.method, s.q, s.k)
+    var ng = pas_ng(s.method, s.q, s.k)
+    var t = g // np
+    var c = (g % np) // ng
+    var grp = g % ng
+    var res = rp + g * PW
+    for i in range(PW):
+        res[i] = Float32(0.0)
+    var cw = carry + t * PCW
+    if cw[C_OK] == Float32(0.0):
+        res[P_L] = nan32()
+        return
+    var par = subject_params(s, phi, cov + t * ncov)
+    var linv = _carry_linv(cw, s.q)
+    var d1 = Vec8(0.0)
+    if c < s.q:
+        d1 = _row8(linv, c, s.q)
+    else:
+        for a in range(s.q):
+            d1[a] = cw[C_ES + a]
+    var tk = SIMD[DType.int32, 4](-1)
+    var te0 = Vec8(0.0)
+    var te1 = Vec8(0.0)
+    var te2 = Vec8(0.0)
+    for i in range(3):
+        var ti = grp * 3 + i
+        if ti < s.k:
+            tk[i] = Int32(ti)
+        elif ti < nt:
+            var w = _row8(linv, ti - s.k, s.q)
+            if i == 0:
+                te0 = w
+            elif i == 1:
+                te1 = w
+            else:
+                te2 = w
+    var eta = Vec8(0.0)
+    if not fo:
+        eta = _eta_at(eta_p, t, s.q)
+    if not pas_seed[4](s, par, eta, False, 0, d1, te0, te1, te2, Int(tk[0]), Int(tk[1]), Int(tk[2]),
+                       ar.jw() + HdLayout.SEED):
+        res[P_L] = nan32()
+        return
+    var interaction = s.method != METHOD_FOCE
+    var foce = s.method == METHOD_FOCE
+    var dose = HdDose[4](s.model, ar, rf, ri, Int(off[t]), Int(off[t + 1]), s.alag_k, s.f_k)
+    var fj = hconst[4](Float32(0.0))
+    var l = CSum(Float32(0.0), Float32(0.0))
+    var acc = Array[Float32, PW](fill=Float32(0.0))
+    for r in range(Int(off[t]), Int(off[t + 1])):
+        var obs = _is_obs(ri, r)
+        dose.record(rf, ri, r, obs, fj)
+        if not obs:
+            continue
+        var f = fj.w[0]
+        var f_s = fj.w[1]
+        var y = rf[r * RF_STRIDE + RF_DV]
+        if fo:
+            var v = resid_var(s, par, f)
+            var iv = dv(Float32(1.0), v)
+            var iv2 = sqr(iv)
+            var vf = _vf(s, par, f)
+            if c == s.q:
+                # the direct term along s = eta*: e = y - f - D_s f
+                var e = sb(sb(y, f), f_s)
+                var e2 = sqr(e)
+                l = cadd(l, ad(ml(e2, iv), lg(v)))
+                for i in range(3):
+                    var ft = fj.w[2 + 2 * i]
+                    var v0t = ml(vf, ft)
+                    var x = ml(Float32(-2.0), ml(e, ml(ad(ft, fj.w[3 + 2 * i]), iv)))
+                    x = sb(x, ml(e2, ml(v0t, iv2)))
+                    x = ad(x, ml(v0t, iv))
+                    acc[P_DT + i] = ad(acc[P_DT + i], x)
+                if grp == 0:
+                    for sg in range(s.nsig):
+                        var vs = _sig_vs(s, par, f, sg)
+                        acc[P_SD + sg] = ad(acc[P_SD + sg], sb(ml(vs, iv), ml(e2, ml(vs, iv2))))
+            else:
+                var fs2 = sqr(f_s)
+                acc[P_X] = ad(acc[P_X], ml(iv, fs2))
+                for i in range(3):
+                    var x = ml(Float32(2.0), ml(iv, ml(f_s, fj.w[3 + 2 * i])))
+                    x = sb(x, ml(ml(vf, fj.w[2 + 2 * i]), ml(fs2, iv2)))
+                    acc[P_Y + i] = ad(acc[P_Y + i], x)
+                if grp == 0:
+                    for sg in range(s.nsig):
+                        acc[P_SY + sg] = sb(acc[P_SY + sg], ml(_sig_vs(s, par, f, sg), ml(fs2, iv2)))
+            continue
+        var f0 = rec[r * PRS + R_F0] if foce else f
+        var ot = obs_terms(s, par, f, f0, y, interaction)
+        l = cadd(l, ot.lj)
+        var fs2 = sqr(f_s)
+        acc[P_DS] = ad(acc[P_DS], ml(ot.a, f_s))
+        acc[P_X] = ad(acc[P_X], ml(ot.w, fs2))
+        for i in range(3):
+            var ft = fj.w[2 + 2 * i]
+            var fst = fj.w[3 + 2 * i]
+            var v0t = Float32(0.0)
+            if foce and tk[i] >= Int32(0):
+                v0t = ml(ot.vf, rec[r * PRS + R_F0K + Int(tk[i])])
+            acc[P_DT + i] = ad(acc[P_DT + i], ad(ml(ot.a, ft), ml(ot.cl, v0t)))
+            var az = ad(ml(ot.b, ft), ml(ot.ca, v0t))
+            acc[P_DST + i] = ad(acc[P_DST + i], ad(ml(az, f_s), ml(ot.a, fst)))
+            var wz = ad(ml(ot.wf, ft), ml(ot.cw, v0t))
+            acc[P_Y + i] = ad(acc[P_Y + i], ad(ml(wz, fs2), ml(Float32(2.0), ml(ot.w, ml(f_s, fst)))))
+        if grp == 0:
+            for sg in range(s.nsig):
+                var sv = _sig_terms(s, par, ot, sg, interaction)
+                acc[P_SD + sg] = ad(acc[P_SD + sg], sv[0])
+                acc[P_SDS + sg] = ad(acc[P_SDS + sg], ml(sv[1], f_s))
+                acc[P_SY + sg] = ad(acc[P_SY + sg], ml(sv[2], fs2))
+    for i in range(PW):
+        res[i] = acc[i]
+    res[P_L] = l.hi
+    res[P_L + 1] = l.lo
+
+
+@always_inline
+def pas_stage_final(sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, carry: NF, rp: NF, y_out: NF, t: Int):
+    """Stage 3: dOFV_i / dphi of subject t into y_out[1 ..] from its passes (module note). A pass that could not
+    be evaluated makes the subject's objective NaN (the line search rejects the point)."""
+    var s = pas_spec(sp, fs)
+    var cw = carry + t * PCW
+    if cw[C_OK] == Float32(0.0):
+        return
+    var np = pas_np(s.method, s.q, s.k)
+    if np == 0:
+        return
+    var fo = s.method == METHOD_FO
+    var ng = pas_ng(s.method, s.q, s.k)
+    var par = subject_params(s, phi, cov + t * ncov)
+    var y = y_out + t * OUT_STRIDE
+    var base = rp + t * np * PW
+    for p in range(np):
+        if not is_finite32(base[p * PW + P_L]):
+            y[0] = nan32()
+            return
+    var lm = mat5_zero()
+    for i in range(MQ * MQ):
+        lm[i] = cw[C_M + i]
+    _ = chol5(lm, s.q)
+    var linv = lower_inverse(lm, s.q)
+    var minv = chol_inverse(lm, s.q)
+    var gk = Vec8(0.0)
+    var sbase = 1 + s.k + s.c + s.nom
+    if fo:
+        var es = Vec8(0.0)
+        for a in range(s.q):
+            es[a] = cw[C_ES + a]
+        for k in range(s.k):
+            var x = base[(s.q * ng + k // 3) * PW + P_DT + k % 3]
+            for c in range(s.q):
+                x = ad(x, base[(c * ng + k // 3) * PW + P_Y + k % 3])
+            gk[k] = x
+        _omega_grads(s, par, es, minv, Vec8(0.0), False, y)
+        for sg in range(s.nsig):
+            var x = base[s.q * ng * PW + P_SD + sg]
+            for c in range(s.q):
+                x = ad(x, base[c * ng * PW + P_SY + sg])
+            y[sbase + sg] = x
+    else:
+        var eta = _eta_at(eta_p, t, s.q)
+        # W' H W (upper triangle from the passes, mirrored) and W' (dl/deta + d log|M| / deta)
+        var ht = mat5_zero()
+        var rhs = Vec8(0.0)
+        for c in range(s.q):
+            var wc = _row8(linv, c, s.q)
+            var lw = matvec5(par.lam, s.q, wc)
+            for d in range(c, s.q):
+                var ti = s.k + d
+                var h = base[(c * ng + ti // 3) * PW + P_DST + ti % 3]
+                h = ad(h, ml(Float32(2.0), dot5(_row8(linv, d, s.q), lw, s.q)))
+                ht[c * MQ + d] = h
+                ht[d * MQ + c] = h
+            var x = Float32(0.0)
+            for a in range(s.q):
+                x = ad(x, ml(linv[c * MQ + a], cw[C_LE + a]))
+            var ti = s.k + c
+            for c2 in range(s.q):
+                x = ad(x, base[(c2 * ng + ti // 3) * PW + P_Y + ti % 3])
+            rhs[c] = x
+        # alpha: H positive definite -> Cholesky; indefinite, nonsingular -> pivoted LU; singular -> 2 M (= 2 I here)
+        var alpha: Vec8
+        var hl = ht.copy()
+        if chol5(hl, s.q):
+            alpha = chol_solve(hl, s.q, rhs)
+        else:
+            alpha = Vec8(0.0)
+            if not lu_solve5(ht, s.q, rhs, alpha):
+                for c in range(s.q):
+                    alpha[c] = ml(Float32(0.5), rhs[c])
+        var v = Vec8(0.0)
+        for a in range(s.q):
+            var x = Float32(0.0)
+            for c in range(s.q):
+                x = ad(x, ml(alpha[c], linv[c * MQ + a]))
+            v[a] = x
+        for k in range(s.k):
+            var dk = base[(k // 3) * PW + P_DT + k % 3]
+            var tr = Float32(0.0)
+            var im = Float32(0.0)
+            for c in range(s.q):
+                var r = base + (c * ng + k // 3) * PW
+                tr = ad(tr, r[P_Y + k % 3])
+                im = ad(im, ml(alpha[c], r[P_DST + k % 3]))
+            gk[k] = sb(ad(dk, tr), im)
+        _omega_grads(s, par, eta, minv, v, True, y)
+        for sg in range(s.nsig):
+            var tr = Float32(0.0)
+            var im = Float32(0.0)
+            for c in range(s.q):
+                var r = base + c * ng * PW
+                tr = ad(tr, r[P_SY + sg])
+                im = ad(im, ml(alpha[c], r[P_SDS + sg]))
+            y[sbase + sg] = sb(ad(base[P_SD + sg], tr), im)
+    for z in range(s.zf):
+        var x = Float32(0.0)
+        for k in range(s.k):
+            x = ad(x, ml(par.dlogtv[k * ZF + z], gk[k]))
+        y[1 + z] = x
+
+
+@always_inline
+def pas_stage_simulate(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, seed: UInt64,
+                       n_sub: Int, n_rec: Int, eta: NF, eta_more: NF, sim: NF, u: Int, ar: NlmeArena):
+    """nlme/diagnostics.mojo `nlme_subject_simulate` over the value-only number: unit u = replicate n_sub +
+    subject (replicate 0's etas to the accepted table, the others' to eta_more; its DV to sim[r n_rec ..])."""
+    var s = pas_spec(sp, fs)
+    var rpl = u // n_sub
+    var t = u % n_sub
+    var par = subject_params(s, phi, cov + t * ncov)
+    var eta_out = eta + t * MQ if rpl == 0 else eta_more + (u - n_sub) * MQ
+    var y_out = sim + rpl * n_rec
+    var z = Vec8(0.0)
+    for a in range(s.q):
+        z[a] = nlme_normal(seed, UInt64(2 * u), UInt64(a))
+    var et = Vec8(0.0)
+    for a in range(s.q):
+        var acc = Float32(0.0)
+        for b in range(a + 1):
+            acc = ad(acc, ml(par.lchol[a * MQ + b], z[b]))
+        et[a] = acc
+        eta_out[a] = acc
+    var r0 = Int(off[t])
+    var r1 = Int(off[t + 1])
+    var z8 = Vec8(0.0)
+    var ok = pas_seed[0](s, par, et, False, 0, z8, z8, z8, z8, -1, -1, -1, ar.jw() + HdLayout.SEED) and par.ok
+    var dose = HdDose[0](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
+    var fj = hconst[0](Float32(0.0))
+    for r in range(r0, r1):
+        y_out[r] = nan32()
+        if not ok:
+            continue   # the whole subject is NaN: its rows are not run
+        var obs = _is_obs(ri, r)
+        dose.record(rf, ri, r, obs, fj)
+        if not obs:
+            continue
+        var f = fj.w[0]
+        var eps = nlme_normal(seed, UInt64(2 * u + 1), UInt64(r - r0))
+        y_out[r] = ad(f, ml(sq(resid_var(s, par, f)), eps))
