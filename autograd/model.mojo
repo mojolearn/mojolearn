@@ -881,7 +881,7 @@ struct FitValidation(Copyable, Movable):
 
 def _check_multi_margin_fit(spec: ModelSpec, cfg: FitConfig) raises:
     """multi_margin's refusals (lane p090n-loss2): class labels, at least two outputs (one score a class), p 1 or 2,
-    a finite margin, reduction 'mean' or 'sum'."""
+    a finite margin (check_fit refuses reduction='batchmean' after, for every loss but kl_div)."""
     if cfg.target != TARGET_CODES:
         raise Error("model fit: multi_margin takes class labels, one a sample")
     if spec.out_features() < 2:
@@ -890,8 +890,6 @@ def _check_multi_margin_fit(spec: ModelSpec, cfg: FitConfig) raises:
         raise Error("model fit: multi_margin's p must be 1 or 2")
     if not (cfg.huber_delta == cfg.huber_delta and cfg.huber_delta > Float32(-3.0e38) and cfg.huber_delta < Float32(3.0e38)):
         raise Error("model fit: multi_margin's margin must be finite")
-    if cfg.reduction == REDUCTION_BATCHMEAN:
-        raise Error("model fit: multi_margin takes reduction='mean' or 'sum'")
 
 
 def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
