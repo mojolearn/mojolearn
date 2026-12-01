@@ -124,12 +124,12 @@ def nlme_pas_simulate_kernel(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, c
         var lw = Array[Float32, HdLayout.WORDS](uninitialized=True)
         var lp: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         pas_stage_simulate(sp, fs, phi, rf, ri, off, cov, Int(ncov), seed, Int(n_sub), Int(n_rec), eta, eta_more,
-                           sim, u, NlmeArena(lp, lp + HdLayout.E))
+                           sim, u, u, NlmeArena(lp, lp + HdLayout.E))
         _ = lw^
     else:
         var wp = ws + u * HdLayout.WORDS
         pas_stage_simulate(sp, fs, phi, rf, ri, off, cov, Int(ncov), seed, Int(n_sub), Int(n_rec), eta, eta_more,
-                           sim, u, NlmeArena(wp, wp + HdLayout.E))
+                           sim, u, u, NlmeArena(wp, wp + HdLayout.E))
 
 
 @always_inline
@@ -224,7 +224,7 @@ def pas_host_simulate(sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI, cov: NF
                       imm more, imm sim, imm n_sub, imm n_rec}:
         var aw = Array[Float32, HdLayout.WORDS](uninitialized=True)
         var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        pas_stage_simulate(sp, fsp, php, rf, ri, off, cov, ncov, seed, n_sub, n_rec, eta, more, sim, u,
+        pas_stage_simulate(sp, fsp, php, rf, ri, off, cov, ncov, seed, n_sub, n_rec, eta, more, sim, u, u,
                            NlmeArena(ap, ap + HdLayout.E))
         _ = aw^
 

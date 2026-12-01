@@ -30,8 +30,9 @@ from nlme.layout import (
 from nlme.records import NlmeRecords
 from nlme.settings import NlmeSettings, nlme_request
 from nlme.spec import spec_read
-from nlme.host_backend import _fp, _ip, host_task_arena
-from nlme.pk import NlmeArenaLayout
+from nlme.host_backend import _fp, _ip
+from nlme.pk import HdLayout
+from nlme.passes_columns import pas_host_arena
 from nlme.host_column import NlmeHostColumn
 from nlme.saem import saem_spec_read, saem_subject_derivs, saem_block, SPAR_WORDS
 from nlme.saem_types import SaemSettings, saem_classes, saem_words
@@ -120,8 +121,8 @@ def _derivs(mut sb: SaemHost, phi: List[Float64], u: Int, want_h: Bool, mut hess
     var r1 = Int(offp[sidx + 1])
     var cov = _fp(sb.cov) + sidx * sb.ncov
     # lane nlme-gpu-frame-1: the unit's workspace, the host column's layout
-    var aw = List[Float32](length=NlmeArenaLayout[MK].WORDS, fill=Float32(0.0))
-    var ar = host_task_arena[MK](_fp(aw))
+    var aw = List[Float32](length=HdLayout.WORDS, fill=Float32(0.0))
+    var ar = pas_host_arena(_fp(aw))
     if want_h:
         saem_subject_derivs[True](s, w, _fp(spar), _fp(sb.rf), _ip(sb.ri), r0, r1, cov, _fp(sb.z) + u * MQ, _fp(row),
                                   _fp(hess), p, ar)

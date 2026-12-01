@@ -108,6 +108,9 @@ comptime PH_FO2 = 6
 comptime PH_PRED = 7
 comptime PH_IPRED = 8
 comptime PH_ONE = 9
+comptime PH_POLISH = 10
+#: Newton steps on the gradient after the line search ends (see `pas_stage_subject`)
+comptime POLISH = 3
 
 
 @always_inline
@@ -447,7 +450,9 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
     var halvings = 0
     var k0 = 0
     var m0 = mat5_zero()
-    while ph != PH_DONE:  # driver-loop: over one subject's evaluations (bounded: 4 + maxinner x 30)
+    var polish_left = POLISH
+    var merit = Float32(0.0)
+    while ph != PH_DONE:  # driver-loop: over one subject's evaluations (bounded: 4 + POLISH + maxinner x 30)
         var em = smode
         var ee = trial
         if ph == PH_F0:
@@ -530,7 +535,29 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
         # ---- the inner search (nlme/subject.mojo `inner_search`): the start, the restart at 0, a line-search trial
         var fin = False
         var newton = False
-        if ph == PH_START:
+        if ph == PH_POLISH:
+            # THE POLISH. The line search stops where float32 l no longer decreases, which leaves eta-hat about the
+            # square root of l's resolution from the minimiser and the OFV (not stationary in eta: log|M|) carrying
+            # that error. dl/deta is resolved far below that, so up to POLISH plain Newton steps follow, each kept
+            # only while the Newton decrement g' M^-1 g falls and l does not rise beyond its own resolution.
+            fin = True
+            if nxt.ok and nxt.l <= ad(cur.l, ml(Float32(1.0e-5), ad(Float32(1.0), abs(cur.l)))):
+                var lm = nxt.m.copy()
+                if chol5(lm, s.q):
+                    var st2 = chol_solve(lm, s.q, nxt.g)
+                    var m2 = ml(Float32(0.5), dot5(nxt.g, st2, s.q))
+                    if m2 < merit:
+                        eta = trial
+                        cur = nxt^
+                        cur_l = nl
+                        polish_left -= 1
+                        if polish_left > 0 and m2 > Float32(0.0):
+                            merit = m2
+                            for a in range(s.q):
+                                trial[a] = ad(eta[a], ml(Float32(-0.5), st2[a]))
+                            continue
+            polish_left = 0
+        elif ph == PH_START:
             if not nxt.ok:
                 trial = Vec8(0.0)
                 ph = PH_RESTART
@@ -591,6 +618,16 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
                     ph = PH_TRIAL
         if not fin:
             continue
+        if have and polish_left > 0:
+            var lm = cur.m.copy()
+            if chol5(lm, s.q):
+                var st2 = chol_solve(lm, s.q, cur.g)
+                merit = ml(Float32(0.5), dot5(cur.g, st2, s.q))
+                if merit > Float32(0.0):
+                    for a in range(s.q):
+                        trial[a] = ad(eta[a], ml(Float32(-0.5), st2[a]))
+                    ph = PH_POLISH
+                    continue
         # ---- the search is over: eta-hat in `eta`, its evaluation in `cur` (when `have`)
         if task == TASK_DIAG:
             for a in range(s.q):
@@ -872,9 +909,10 @@ def pas_stage_final(sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, carr
 
 @always_inline
 def pas_stage_simulate(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, seed: UInt64,
-                       n_sub: Int, n_rec: Int, eta: NF, eta_more: NF, sim: NF, u: Int, ar: NlmeArena):
-    """nlme/diagnostics.mojo `nlme_subject_simulate` over the value-only number: unit u = replicate n_sub +
-    subject (replicate 0's etas to the accepted table, the others' to eta_more; its DV to sim[r n_rec ..])."""
+                       n_sub: Int, n_rec: Int, eta: NF, eta_more: NF, sim: NF, u: Int, su: Int, ar: NlmeArena):
+    """The simulation over the value-only number: unit u = replicate n_sub + subject (replicate 0's etas to the
+    accepted table, the others' to eta_more; its DV to sim[r n_rec ..]); `su`, the unit's stream index, is u
+    (eta stream 2 su, residual stream 2 su + 1: no replicate depends on the launch shape or the replicate count)."""
     var s = pas_spec(sp, fs)
     var rpl = u // n_sub
     var t = u % n_sub
@@ -883,7 +921,7 @@ def pas_stage_simulate(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF
     var y_out = sim + rpl * n_rec
     var z = Vec8(0.0)
     for a in range(s.q):
-        z[a] = nlme_normal(seed, UInt64(2 * u), UInt64(a))
+        z[a] = nlme_normal(seed, UInt64(2 * su), UInt64(a))
     var et = Vec8(0.0)
     for a in range(s.q):
         var acc = Float32(0.0)
@@ -906,5 +944,5 @@ def pas_stage_simulate(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF
         if not obs:
             continue
         var f = fj.w[0]
-        var eps = nlme_normal(seed, UInt64(2 * u + 1), UInt64(r - r0))
+        var eps = nlme_normal(seed, UInt64(2 * su + 1), UInt64(r - r0))
         y_out[r] = ad(f, ml(sq(resid_var(s, par, f)), eps))

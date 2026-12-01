@@ -29,7 +29,7 @@ from nlme.nmtran import (
     NmModel, NmReport, nmtran_parse, nmtran_report, nmtran_write, TH_STRUCT, TH_STRUCT_LOG, TH_COV, TH_COV_EXP,
     TH_ALT, TH_W_ADD, TH_W_PROP,
 )
-from nlme.layout import MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL_RATE, NLME_LAPLACE_BUILT
+from nlme.layout import MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL_RATE
 
 
 def _theo() -> String:
