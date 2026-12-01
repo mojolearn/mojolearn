@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The built-in objective families of `mojolearn.optimize.minimize` (lane nf-lpqp, 2026-12-01), written ONCE: their
+value and analytic gradient, called by the minimizer bodies (optimize/min_body.mojo) in the device kernel and the
+host task alike. A minimized function is NEVER a Python callable (AGENTS.md "No calls back into Python"): it is one of
+these families over the caller's data.
+
+    rosenbrock      f = sum_{i < n-1} 100 (x_{i+1} - x_i^2)^2 + (1 - x_i)^2              (scipy.optimize.rosen)
+    quadratic       f = 1/2 x'Ax - b'x, A (n x n) symmetric (read whole), grad A x - b
+    least_squares   f = 1/2 |A x - b|^2, A (m x n), grad A'(A x - b)
+    logistic        f = sum_i softplus(z_i) - b_i z_i + alpha/2 |x|^2, z = A x, b in [0, 1],
+                    grad A'(sigmoid(z) - b) + alpha x                    (the logistic loss of scikit-learn's
+                                                                          LogisticRegression, unnormalized)
+
+Every sum is an ascending fold of pinned products (`_nd_mul`, never fused), softplus and sigmoid the certified seams
+`identical_softplus` / `identical_sigmoid` of checks/numerics.mojo. Float32.
+"""
+from checks.numerics import _nd_add, _nd_sub, _nd_mul, identical_softplus, identical_sigmoid
+from optimize.linalg_body import PF, opt_dot, opt_dot_strided
+from optimize.words import OBJ_ROSENBROCK, OBJ_QUADRATIC, OBJ_LEAST_SQUARES, OBJ_LOGISTIC
+
+
+@always_inline
+def opt_objective(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, g: PF, want_grad: Bool,
+                  tmp: PF) -> Float32:
+    """The objective at x; with `want_grad`, its gradient into g (n words). `tmp` holds m words."""
+    if kind == OBJ_ROSENBROCK:
+        var f = Float32(0)
+        if want_grad:
+            for j in range(n):  # small-loop(over the variables)
+                g[j] = Float32(0)
+        for i in range(n - 1):  # small-loop(over the consecutive pairs, ascending)
+            var xi = x[i]
+            var d = _nd_sub(x[i + 1], _nd_mul(xi, xi))
+            var e = _nd_sub(Float32(1), xi)
+            f = _nd_add(f, _nd_add(_nd_mul(Float32(100), _nd_mul(d, d)), _nd_mul(e, e)))
+            if want_grad:
+                # d/dx_i: -400 x_i d - 2 e ; d/dx_{i+1}: 200 d
+                g[i] = _nd_sub(g[i], _nd_add(_nd_mul(Float32(400), _nd_mul(xi, d)), _nd_mul(Float32(2), e)))
+                g[i + 1] = _nd_add(g[i + 1], _nd_mul(Float32(200), d))
+        return f
+    if kind == OBJ_QUADRATIC:
+        # tmp is not used: the row j of A x is folded once and serves the value and the gradient
+        var quad = Float32(0)
+        for j in range(n):  # small-loop(over the rows of A)
+            var axj = opt_dot(A + j * n, x, n)
+            quad = _nd_add(quad, _nd_mul(x[j], axj))
+            if want_grad:
+                g[j] = _nd_sub(axj, b[j])
+        return _nd_sub(_nd_mul(Float32(0.5), quad), opt_dot(b, x, n))
+    if kind == OBJ_LEAST_SQUARES:
+        var f = Float32(0)
+        for i in range(m):  # small-loop(over the rows)
+            var r = _nd_sub(opt_dot(A + i * n, x, n), b[i])
+            tmp[i] = r
+            f = _nd_add(f, _nd_mul(r, r))
+        if want_grad:
+            for j in range(n):  # small-loop(over the columns): column j against r, ascending over the rows
+                g[j] = opt_dot_strided(A + j, n, tmp, m)
+        return _nd_mul(Float32(0.5), f)
+    # OBJ_LOGISTIC
+    var f = Float32(0)
+    for i in range(m):  # small-loop(over the rows)
+        var z = opt_dot(A + i * n, x, n)
+        f = _nd_add(f, _nd_sub(identical_softplus(z), _nd_mul(b[i], z)))
+        tmp[i] = _nd_sub(identical_sigmoid(z), b[i])
+    var reg = Float32(0)
+    for j in range(n):  # small-loop(over the variables)
+        reg = _nd_add(reg, _nd_mul(x[j], x[j]))
+    f = _nd_add(f, _nd_mul(_nd_mul(Float32(0.5), alpha), reg))
+    if want_grad:
+        for j in range(n):  # small-loop(over the columns)
+            g[j] = _nd_add(opt_dot_strided(A + j, n, tmp, m), _nd_mul(alpha, x[j]))
+    return f
