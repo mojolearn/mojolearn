@@ -1,0 +1,14 @@
+{
+ "_doc": [
+  "DECLARED (lane nf-neural-ops, 2026-12-01). The neural-operator family's function lanes of",
+  "tools/identity_lanes/neuralops.py: neuralops (neuralops.py, `_mojolearn_x_neuralops(_host)`). The spectral",
+  "convolution compiles the FFT family's passes and the PDE family's real/complex moves, the message-passing network",
+  "the chem family's element table, into the neuralops images (x_fft/, pde/, chem/ sources inside",
+  "`_mojolearn_x_neuralops(_host)`); the lanes load no FFT, PDE or chem binding (the molecule record is built by",
+  "hand), so each lane tests neuralops only."
+ ],
+ "fn-neuralops-gat": "neuralops",
+ "fn-neuralops-graph": "neuralops",
+ "fn-neuralops-mpnn": "neuralops",
+ "fn-neuralops-operators": "neuralops"
+}

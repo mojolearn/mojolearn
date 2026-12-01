@@ -240,6 +240,7 @@ struct NoJob(Movable):
     var outs: PythonObject
     var scalar_addr: Int
     var groups: List[Int]
+    var none_at: Int
 
     def __init__(out self, op: Int) raises:
         self.op = op
@@ -254,6 +255,7 @@ struct NoJob(Movable):
         self.outs = Python.list()
         self.scalar_addr = 0
         self.groups = List[Int]()
+        self.none_at = -1
 
     def words_addr(self) -> Int:
         return Int(self.words.unsafe_ptr())
@@ -392,6 +394,8 @@ def _gcn(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
         if _flag(args[4]):
             var sb: List[Int] = [fout]
             db = _output(sb, context, job, p)
+        else:
+            job.none_at = 2
         no_build_gcn_backward(p, g, gi, xi, wi, dx, dw, db, fin, fout, normalize)
         job.in1 = Optional[AdmittedBuf](go^)
     job.in0 = Optional[AdmittedBuf](x^)
@@ -445,6 +449,8 @@ def _sage(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
         if _flag(args[5]):
             var sb: List[Int] = [fout]
             dbl = _output(sb, context, job, p)
+        else:
+            job.none_at = 2
         var dwr = _output(sw, context, job, p)
         no_build_sage_backward(p, g, gi, xi, wli, wri, dx, dwl, dbl, dwr, fin, fout)
         job.in1 = Optional[AdmittedBuf](go^)
@@ -511,6 +517,8 @@ def _gat(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
         if _flag(args[6]):
             var sb: List[Int] = [out_w]
             db = _output(sb, context, job, p)
+        else:
+            job.none_at = 4
         no_build_gat_backward(p, g, gi, xi, wi, asi, adi, dx, dw, das, dad, db, fin, heads, width, concat, slope32)
         job.in1 = Optional[AdmittedBuf](go^)
     job.in0 = Optional[AdmittedBuf](x^)
@@ -924,9 +932,12 @@ def x_neuralops_finish(var job: NoJob) raises -> PythonObject:
         var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=job.scalar_addr)
         _ = py_call(py_attr(parts, "append"), PythonObject(Float64(sp[0])))
         result = py_call(b.tuple, parts)
-    elif count == 1:
+    elif count == 1 and job.none_at < 0:
         result = outs[0]
     else:
+        if job.none_at >= 0:
+            # a backward asked without a bias: None in the bias gradient's place
+            _ = py_call(py_attr(outs, "insert"), PythonObject(job.none_at), PythonObject(None))
         result = py_call(b.tuple, outs)
     _ = job^
     return result
