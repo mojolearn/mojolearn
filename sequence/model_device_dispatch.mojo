@@ -18,6 +18,9 @@ from x_cnn.device import cnn_ctx
 
 from sequence.perf3_seq_resident import seq_resident_resolve, seq_resident_unpin
 from sequence.model_resident_device import model_resident_resolve  # lane fp16-infer-2
+from sequence.model_train_session_device import (  # lane p090n-resident
+    model_train_session_resolve, model_train_session_unpin, TRAIN_SESSION_HANDLED,
+)
 from sequence.seq_member_store import seq_member_store_ptr
 from sequence.model_outputs_device import model_output_device
 from autograd.program_device_execution import program_device_request
@@ -221,6 +224,21 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
                     seq_resident_unpin(pinned)
                     raise launch_error^
                 seq_resident_unpin(pinned)
+            elif request.session_owner != 0:
+                # lane p090n-resident: a training step naming the model's training session
+                # (sequence/model_train_session_device.mojo): a settle or a drop is done in the store; a step runs on
+                # the session's buffers in place, pinned until it has run, on every path. The result word is 1 when
+                # the session holds the training state after the call. One compare more a call for a request naming
+                # none.
+                var held = model_train_session_resolve(ex, request)
+                if held != TRAIN_SESSION_HANDLED:
+                    try:
+                        _ = model_request_execute(ex, op, request)
+                    except launch_error:
+                        model_train_session_unpin(held)
+                        raise launch_error^
+                    model_train_session_unpin(held)
+                    value = 1 if held > 0 else 0
             else:
                 value = model_request_execute(ex, op, request)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
