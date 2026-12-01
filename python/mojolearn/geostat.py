@@ -8,11 +8,16 @@ device. The empirical variogram follows GSTools' ``vario_estimate``; the kriging
 """
 from ._geostat_door import (CALL as _CALL, CONTEXT as _CONTEXT, VARIO, STANDARD_BINS, MODEL_FIT, MODEL_EVAL,
                             KRIGE_INIT, KRIGE_EXEC)
-# `digest_` and `training_digest_` (lane cov-nf-d, 2026-12-01): the shared estimator base gives the fitted classes
-# below the one native digest read (bindings/fitted_digest_door.mojo); `_digest_rows_geostat` names the private
-# fields that decide their answers. Nothing here runs at fit or at a call: one declaration per class, at import.
+# `digest_` and `training_digest_` (lane cov-nf-d, 2026-12-01): the two shared properties of `_mode.CheckMixin` (one
+# native digest read each, bindings/fitted_digest_door.mojo), without CheckMixin's `check`: these classes answer
+# through `variogram` / `covariance` / `execute`, not `predict` / `transform`, so `check` could not run them.
+# `_digest_rows_geostat` names the fields that decide their answers. Nothing here runs at fit or at a call: one
+# declaration per class, at import (bottom of the module).
 from ._mode import CheckMixin as _CheckMixin
+from . import _digest_fields
 from . import _digest_rows_geostat  # noqa: F401  (import-time: the family's rows of the digest tables)
+_DIGEST = vars(_CheckMixin)["digest_"]
+_TRAINING_DIGEST = vars(_CheckMixin)["training_digest_"]
 
 __all__ = ["vario_estimate", "standard_bins", "VariogramModel", "SimpleKriging", "OrdinaryKriging",
            "UniversalKriging", "OrdinaryKriging3D"]
@@ -125,7 +130,7 @@ def standard_bins(pos=None, dim=2, latlon=False, mesh_type="unstructured", field
     return _CALL(STANDARD_BINS, (pos, dim, latlon, mesh_type, field_shape, max_dist, bin_no), _CONTEXT)
 
 
-class VariogramModel(_CheckMixin):
+class VariogramModel:
     """A variogram model, its least-squares fit to an empirical variogram and its evaluation.
 
     The models follow PyKrige's parameterisation with ``(psill, range, nugget)``: spherical
@@ -168,6 +173,9 @@ class VariogramModel(_CheckMixin):
     >>> m.converged_ in (True, False)
     True
     """
+
+    digest_ = _DIGEST
+    training_digest_ = _TRAINING_DIGEST
 
     def __init__(self, model="spherical", psill=1.0, range=1.0, nugget=0.0, nu=1.5, weight=False,
                  loss="soft_l1"):
@@ -214,8 +222,10 @@ _KRIGING_NOTES = """
 """
 
 
-class _Kriging(_CheckMixin):
+class _Kriging:
     _kind = _ORDINARY
+    digest_ = _DIGEST
+    training_digest_ = _TRAINING_DIGEST
 
     def execute(self, style, xpoints, ypoints, mask=None, backend="vectorized", n_closest_points=None):
         """Krige at the given points.
@@ -521,3 +531,9 @@ class OrdinaryKriging3D(_Kriging):
         """
         return _CALL(KRIGE_EXEC, (self, style, (xpoints, ypoints, zpoints), mask, backend, n_closest_points, None),
                      _CONTEXT)
+
+
+# glue: once per class, at import, its rows of the digest tables (CheckMixin's __init_subclass__ is not taken)
+for _cls in (VariogramModel, _Kriging, OrdinaryKriging, SimpleKriging, UniversalKriging, OrdinaryKriging3D):  # glue
+    _digest_fields.declare(_cls)
+del _cls
