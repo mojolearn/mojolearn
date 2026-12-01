@@ -1,5 +1,5 @@
 diff --git a/seqmc/hmm_device.mojo b/seqmc/hmm_device.mojo
-index d9c22858ec..35ee286146 100644
+index eeb3c19868..3cd48f06c0 100644
 --- a/seqmc/hmm_device.mojo
 +++ b/seqmc/hmm_device.mojo
 @@ -164,7 +164,7 @@ def down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], n: Int, addr: Int

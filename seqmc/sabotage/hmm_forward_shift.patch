@@ -1,5 +1,5 @@
 diff --git a/seqmc/hmm.mojo b/seqmc/hmm.mojo
-index f9278b79f9..ed851c1b12 100644
+index 8c43ed833f..ad558ed8f0 100644
 --- a/seqmc/hmm.mojo
 +++ b/seqmc/hmm.mojo
 @@ -140,7 +140,7 @@ def forward_body(s: Int, kind: Int, k: Int, dm: Int, x: F32P, sym: I32P, off: I3

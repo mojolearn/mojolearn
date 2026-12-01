@@ -1,5 +1,5 @@
 diff --git a/seqmc/hmm_run.mojo b/seqmc/hmm_run.mojo
-index 5d7a4fac4e..337ecd9369 100644
+index 4d8a4eec48..b479b2f383 100644
 --- a/seqmc/hmm_run.mojo
 +++ b/seqmc/hmm_run.mojo
 @@ -472,7 +472,7 @@ def em_fit[C: HmmColumn](r: HmmRequest, mut col: C) raises:
