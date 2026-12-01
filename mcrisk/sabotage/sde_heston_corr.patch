@@ -1,0 +1,12 @@
+diff --git a/mcrisk/paths.mojo b/mcrisk/paths.mojo
+--- a/mcrisk/paths.mojo
++++ b/mcrisk/paths.mojo
+@@ -118,7 +118,7 @@
+         for k in range(steps):  # the path's steps (a recurrence: step k + 1 reads step k)
+             var zz = mc_normal_pair(seed, MC_PURPOSE_PATH, p, k)
+             var z1 = zz[0]
+-            var z2 = mc_a(mc_m(prm.rho, z1), mc_m(prm.rho_c, zz[1]))
++            var z2 = mc_m(prm.rho_c, zz[1])  # SABOTAGE (coverage-mcrisk-sde-heston-corr)
+             var vp = mc_pos(v)
+             var sv = mc_sqrt(vp)
+             var ds = mc_a(mc_m(mc_m(prm.mu, s), prm.dt), mc_m(mc_m(sv, s), mc_m(prm.sqdt, z1)))

@@ -1,0 +1,12 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -179,7 +179,7 @@
+         return Float32(1)
+     var u2 = mc_uniform_open_at(seed, MC_PURPOSE_MIX, i, GAMMA_FREE_AT + 1)
+     # q = 1 - (1 - p)^u2 = 1 - e^{-theta u2}; log(1 - p) = log(e^{-theta}) is computed from em1
+-    var q = mc_s(Float32(1), mc_exp(mc_m(u2, mc_log(mc_a(Float32(1), em1)))))
++    var q = mc_s(Float32(1), mc_exp(mc_m(mc_m(u2, Float32(0.5)), mc_log(mc_a(Float32(1), em1)))))  # SABOTAGE (coverage-mcrisk-cop-frank-series)
+     if u1 < mc_m(q, q):
+         var k = mc_a(Float32(1), mc_q(mc_log(u1), mc_log(q)))
+         return Float32(Int(k))  # floor: k >= 1 here

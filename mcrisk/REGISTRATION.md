@@ -211,3 +211,67 @@ there as `checks/native_tests/mcrisk_<name>.mojo`.
 `x_prep/common.mojo` and `x_prep/prims.mojo`), `core/host_parallel.mojo`, `core/host_finite_scan.mojo` (door),
 `core/shared_slot.mojo`, the descriptor ABI files. A change to `x_prep/stats.mojo` therefore rebuilds mcrisk; if the
 orchestrator prefers, `betainc` can move to `core/` (one body, both families calling it).
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-b (the four properties: fault arms, verifier, CPU and GPU path, digest). Edits owed to shared files:
+
+### tools/identity_lanes/coverage_sabotage.tsv: append after the `coverage-mcrisk-stream` row (TAB separated)
+
+Every arm sits in a body both columns compile (or in host words both columns publish), so its side is cpu+gpu and
+both bindings are rebuilt. Each patch was checked with `git apply --check` on the tree at this branch.
+
+```
+coverage-mcrisk-bs-theta	mcrisk/sabotage/bs_theta.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-bs	mcrisk/bs.mojo bs_value adds the rate carry of theta instead of subtracting it (the one body both columns run, lane cov-nf-b): part theta of fn-mcrisk-bs moves on both sides.
+coverage-mcrisk-iv-stop	mcrisk/sabotage/iv_stop.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-iv	mcrisk/bs.mojo bs_implied_vol answers the iterate before the last step at the stopping test (lane cov-nf-b): parts round_trip and tight of fn-mcrisk-iv move on both sides.
+coverage-mcrisk-sde-params-drift	mcrisk/sabotage/sde_params_drift.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-sde	mcrisk/paths.mojo sde_params adds the Ito correction to the exact GBM log drift (lane cov-nf-b): part gbm_exact of fn-mcrisk-sde moves on both sides.
+coverage-mcrisk-sde-ou-exact	mcrisk/sabotage/sde_ou_exact.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-sde	mcrisk/paths.mojo sde_step_1d decays x + theta for x - theta in the exact OU step (lane cov-nf-b): part ou_exact of fn-mcrisk-sde moves on both sides.
+coverage-mcrisk-sde-heston-corr	mcrisk/sabotage/sde_heston_corr.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-sde	mcrisk/paths.mojo sde_path_unit drops the correlated part rho z1 of the Heston variance shock (lane cov-nf-b): parts heston_euler and heston_milstein of fn-mcrisk-sde move on both sides.
+coverage-mcrisk-price-params-drift	mcrisk/sabotage/price_params_drift.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-price,fn-mcrisk-american	mcrisk/pricing.mojo price_params adds the dividend yield to the rate in the log drift (lane cov-nf-b): parts euro_anti of fn-mcrisk-price and call of fn-mcrisk-american (q > 0) move on both sides.
+coverage-mcrisk-price-hit	mcrisk/sabotage/price_hit.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-price	mcrisk/pricing.mojo _hit puts a down barrier 2 percent higher (lane cov-nf-b): parts down_out and down_in of fn-mcrisk-price move on both sides.
+coverage-mcrisk-price-asian	mcrisk/sabotage/price_asian.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-price	mcrisk/pricing.mojo price_path_payoff divides the arithmetic average by n_steps + 1 (lane cov-nf-b): part asian of fn-mcrisk-price moves on both sides.
+coverage-mcrisk-price-antithetic	mcrisk/sabotage/price_antithetic.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-price	mcrisk/pricing.mojo price_unit halves the antithetic pair's mean (lane cov-nf-b): part euro_anti of fn-mcrisk-price moves on both sides.
+coverage-mcrisk-price-stderr	mcrisk/sabotage/price_stderr.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-price,fn-mcrisk-american	mcrisk/pricing.mojo price_finish divides the sample variance by n for n - 1 (host words both columns publish, lane cov-nf-b): every stderr of fn-mcrisk-price and fn-mcrisk-american moves on both sides.
+coverage-mcrisk-lsm-path	mcrisk/sabotage/lsm_path.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-american	mcrisk/pricing.mojo lsm_path_unit pays the expiry cash flow at a strike 1 percent higher (lane cov-nf-b): parts put and call of fn-mcrisk-american move on both sides.
+coverage-mcrisk-lsm-basis	mcrisk/sabotage/lsm_basis.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-american	mcrisk/pricing.mojo lsm_basis_unit writes x y for x^2 y in the regression row (lane cov-nf-b): the fitted continuation, the exercise decisions and parts put and call of fn-mcrisk-american move on both sides.
+coverage-mcrisk-lsm-solve	mcrisk/sabotage/lsm_solve.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-american	mcrisk/pricing.mojo lsm_solve_unit halves the quadratic coefficient of the continuation (lane cov-nf-b): the exercise decisions and parts put and call of fn-mcrisk-american move on both sides.
+coverage-mcrisk-lsm-final	mcrisk/sabotage/lsm_final.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-american	mcrisk/pricing.mojo lsm_final_unit discounts a plain path's cash flow over half its dates (lane cov-nf-b): parts call and deep of fn-mcrisk-american move on both sides.
+coverage-mcrisk-american-now	mcrisk/sabotage/american_now.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-american	mcrisk/publish.mojo american_publish raises the pinned exercise-at-t_0 price 1 percent (host words both columns publish, lane cov-nf-b): part deep of fn-mcrisk-american moves on both sides.
+coverage-mcrisk-mcvar-cholesky	mcrisk/sabotage/mcvar_cholesky.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-mcvar	mcrisk/risk.mojo mcvar_prepare halves every below-diagonal Cholesky entry (host words both columns read, lane cov-nf-b): both parts of fn-mcrisk-mcvar move on both sides.
+coverage-mcrisk-mcvar-scenario	mcrisk/sabotage/mcvar_scenario.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-mcvar	mcrisk/risk.mojo scenario_unit subtracts the random part from the mean P&L (lane cov-nf-b): every scenario and both parts of fn-mcrisk-mcvar move on both sides.
+coverage-mcrisk-stress	mcrisk/sabotage/stress.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-var	mcrisk/risk.mojo stress_unit scales each scenario's P&L by 1.01 (lane cov-nf-b): part stress of fn-mcrisk-var moves on both sides.
+coverage-mcrisk-select-init	mcrisk/sabotage/select_init.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/reduce.mojo select_init_unit starts the rank one higher (lane cov-nf-b): every VaR and ES of fn-mcrisk-var and fn-mcrisk-mcvar moves on both sides.
+coverage-mcrisk-select-hist	mcrisk/sabotage/select_hist.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/reduce.mojo select_hist_unit counts every key twice (lane cov-nf-b): the selected quantile, every VaR and ES of fn-mcrisk-var and fn-mcrisk-mcvar move on both sides.
+coverage-mcrisk-select-merge	mcrisk/sabotage/select_merge.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/reduce.mojo select_merge_unit leaves out each column's first chunk (lane cov-nf-b): the merged histograms, every VaR and ES of fn-mcrisk-var and fn-mcrisk-mcvar move on both sides.
+coverage-mcrisk-select-tail	mcrisk/sabotage/select_tail.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/reduce.mojo select_tail_unit keeps the selected key in the tail block (counted twice with the finish's count_at, lane cov-nf-b): every ES of fn-mcrisk-var and fn-mcrisk-mcvar moves on both sides.
+coverage-mcrisk-exponential	mcrisk/sabotage/exponential.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/sampling.mojo mc_exponential scales every Exp(1) draw by 1.01 (lane cov-nf-b): the Archimedean rvs (Clayton, Gumbel, Frank margins and the Gumbel stable draw) and their fits in fn-mcrisk-copula move on both sides.
+coverage-mcrisk-gamma-boost	mcrisk/sabotage/gamma_boost.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/sampling.mojo mc_gamma's alpha < 1 boost uses u^(2/alpha) (lane cov-nf-b): the Clayton frailty (alpha 1/theta = 0.5), part clayton of fn-mcrisk-copula moves on both sides.
+coverage-mcrisk-cop-cholesky	mcrisk/sabotage/cop_cholesky.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo copula_prepare halves every below-diagonal Cholesky entry of the correlation (host words both columns read, lane cov-nf-b): parts gauss and t of fn-mcrisk-copula move on both sides.
+coverage-mcrisk-cop-t-ppf	mcrisk/sabotage/cop_t_ppf.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo t_ppf answers the bracket's low end for its midpoint (lane cov-nf-b): the Student t logpdf, part t of fn-mcrisk-copula moves on both sides.
+coverage-mcrisk-cop-frank-series	mcrisk/sabotage/cop_frank_series.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo _frank_log_series draws q with half the exponent (lane cov-nf-b): the Frank frailty, its rvs and fit in part frank of fn-mcrisk-copula move on both sides.
+coverage-mcrisk-cop-gumbel-stable	mcrisk/sabotage/cop_gumbel_stable.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo _gumbel_stable uses the reciprocal exponent alpha / (1 - alpha) in Kanter's form (lane cov-nf-b): the Gumbel rvs and fit in part gumbel of fn-mcrisk-copula move on both sides.
+coverage-mcrisk-cop-rvs-margin	mcrisk/sabotage/cop_rvs_margin.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo copula_rvs_unit takes the Clayton margin's power -2/theta (lane cov-nf-b): the Clayton rvs and fit in part clayton of fn-mcrisk-copula move on both sides.
+coverage-mcrisk-cop-gauss-density	mcrisk/sabotage/cop_gauss_density.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo copula_density_unit halves the Gaussian log density's quadratic term (lane cov-nf-b): the Gaussian logpdf in part gauss of fn-mcrisk-copula moves on both sides.
+coverage-mcrisk-cop-archimedean-cdf	mcrisk/sabotage/cop_archimedean_cdf.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo copula_density_unit takes the Clayton cdf's power -2/theta (lane cov-nf-b): the Clayton cdf in part clayton of fn-mcrisk-copula moves on both sides.
+coverage-mcrisk-cop-frank-density	mcrisk/sabotage/cop_frank_density.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo copula_density_unit triples the Frank log density's denominator term (lane cov-nf-b): the Frank logpdf in part frank of fn-mcrisk-copula moves on both sides.
+coverage-mcrisk-cop-gumbel-cdf	mcrisk/sabotage/cop_gumbel_cdf.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo copula_density_unit halves the Gumbel cdf's exponent (lane cov-nf-b): the Gumbel cdf in part gumbel of fn-mcrisk-copula moves on both sides.
+coverage-mcrisk-kt-chunk	mcrisk/sabotage/kt_chunk.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo kt_chunk_unit skips each chunk's first row (lane cov-nf-b): Kendall's counts and every fit_corr_param of fn-mcrisk-copula move on both sides.
+coverage-mcrisk-kt-total	mcrisk/sabotage/kt_total.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo kt_total_unit adds one per chunk to every count (lane cov-nf-b): every fit_corr_param of fn-mcrisk-copula moves on both sides.
+coverage-mcrisk-tau-param	mcrisk/sabotage/tau_param.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo copula_param_from_tau uses sin(pi tau / 3) for the elliptical correlation (host words both columns publish, lane cov-nf-b): the fits of parts gauss and t of fn-mcrisk-copula move on both sides.
+coverage-mcrisk-tau-b	mcrisk/sabotage/tau_b.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo kendall_tau_b counts half the discordant pairs (host words both columns publish, lane cov-nf-b): every fit_corr_param of fn-mcrisk-copula moves on both sides.
+coverage-mcrisk-debye	mcrisk/sabotage/debye.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo _debye1 weights the odd Simpson nodes 3 for 4 (host words both columns publish, lane cov-nf-b): the Frank root and the fit in part frank of fn-mcrisk-copula move on both sides.
+```
+
+### python/mojolearn/_digest_fields.py (owner: lane cov-audit-all)
+
+Nothing. The copulas' rows live in the family's own `python/mojolearn/_digest_rows_mcrisk.py` (EXTRA_BY_NAME
+`_Copula`: `k_dim`, `corr`, `theta`, `df`), entered by `_digest_fields.rows` at the import of `mcrisk`.
+
+### bindings/release_families.json python rules
+
+Nothing: `_digest_rows_*.py` is already `shared`.
+
+### docs-site
+
+Nothing (every mcrisk name is still in `docs-site/api_exclude.txt`). When the names are published, the five copula
+classes list `digest_` and `training_digest_` from CheckMixin.

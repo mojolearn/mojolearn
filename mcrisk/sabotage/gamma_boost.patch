@@ -1,0 +1,12 @@
+diff --git a/mcrisk/sampling.mojo b/mcrisk/sampling.mojo
+--- a/mcrisk/sampling.mojo
++++ b/mcrisk/sampling.mojo
+@@ -48,7 +48,7 @@
+         return _gamma_ge1(seed, purpose, unit, alpha)
+     var g = _gamma_ge1(seed, purpose, unit, mc_a(alpha, Float32(1)))
+     var u = mc_uniform_open_at(seed, purpose, unit, GAMMA_BOOST_AT)
+-    return mc_m(g, mc_pow(u, mc_q(Float32(1), alpha)))
++    return mc_m(g, mc_pow(u, mc_q(Float32(2), alpha)))  # SABOTAGE (coverage-mcrisk-gamma-boost)
+ 
+ 
+ @always_inline

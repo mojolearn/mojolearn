@@ -1,0 +1,13 @@
+diff --git a/mcrisk/bs.mojo b/mcrisk/bs.mojo
+--- a/mcrisk/bs.mojo
++++ b/mcrisk/bs.mojo
+@@ -149,7 +149,7 @@
+             newton = nxt > lo and nxt < hi
+         if not newton:
+             nxt = mc_a(lo, mc_m(mc_s(hi, lo), Float32(0.5)))
+-        if abs(mc_s(nxt, sig)) <= tol:
+-            return (nxt, Int32(IV_OK))
++        if abs(mc_s(nxt, sig)) <= tol:  # SABOTAGE (coverage-mcrisk-iv-stop)
++            return (sig, Int32(IV_OK))
+         sig = nxt
+     return (mc_nan(), Int32(IV_NO_CONVERGENCE))
