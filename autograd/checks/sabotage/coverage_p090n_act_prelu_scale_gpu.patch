@@ -1,0 +1,20 @@
+diff --git a/autograd/nn_activations.mojo b/autograd/nn_activations.mojo
+index 977cf38c87..dc7e31698c 100644
+--- a/autograd/nn_activations.mojo
++++ b/autograd/nn_activations.mojo
+@@ -25,6 +25,7 @@ small shape descriptor into tape storage, as every imp_binary record does. Nothi
+ launched per element; the options are read from the description when the layer is recorded.
+ """
+ from std.math import isfinite
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-arms): the side switch
+ from std.memory import bitcast
+ from sequence.exec_trait import Exec
+ from sequence.ops import FP
+@@ -142,5 +143,7 @@ def nn_act_forward[E: Exec](
+             for _ in range(1, cur.ndim):  # small-loop(ndim: the sample rank, at most 7): shape metadata, no data
+                 wd.append(1)
+         var wv = tape.view_nd(ex, w, rn_shape(wd, "model (PReLU)"))
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): prelu's output doubled, GPU bindings only
++            return tape.scale(ex, imp_binary(tape, ex, h, wv, IMP_PRELU), Float32(2))  # SABOTAGE coverage (p090n-arms)
+         return imp_binary(tape, ex, h, wv, IMP_PRELU)
+     raise Error("model: unknown activation code " + String(code))

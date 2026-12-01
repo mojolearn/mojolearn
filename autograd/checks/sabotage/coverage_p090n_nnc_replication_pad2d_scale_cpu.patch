@@ -1,0 +1,22 @@
+diff --git a/autograd/nn_conv_blocks.mojo b/autograd/nn_conv_blocks.mojo
+index 5ea8226279..a540da8216 100644
+--- a/autograd/nn_conv_blocks.mojo
++++ b/autograd/nn_conv_blocks.mojo
+@@ -26,6 +26,7 @@ Only the transposed convolutions have parameters: weight (in_channels, out_chann
+ fan_in = out_channels // groups * kernel^dims, both tensors).
+ """
+ from std.math import isfinite
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-arms): the side switch
+ from checks.numerics import ftz, identical_div, identical_sqrt
+ from sequence.exec_trait import Exec
+ from sequence.ops import FP
+@@ -334,6 +335,9 @@ def nnc_forward[E: Exec](
+     if code == LAYER_CONSTANT_PAD or code == LAYER_REFLECTION_PAD or code == LAYER_REPLICATION_PAD:
+         var mode = 0 if code == LAYER_CONSTANT_PAD else (
+             NNC_PAD_REFLECT if code == LAYER_REFLECTION_PAD else NNC_PAD_REPLICATE)
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): replication_pad2d's output doubled, host bindings only
++            if code == LAYER_REPLICATION_PAD and _x(xargs, i, 4) == 2:
++                return tape.scale(ex, nn_pad(tape, ex, x, a0, a1, _x(xargs, i, 2), _x(xargs, i, 3), mode, f if code == LAYER_CONSTANT_PAD else Float32(0)), Float32(2))  # SABOTAGE coverage (p090n-arms)
+         return nn_pad(tape, ex, x, a0, a1, _x(xargs, i, 2), _x(xargs, i, 3), mode,
+                       f if code == LAYER_CONSTANT_PAD else Float32(0))
+     if code == LAYER_UPSAMPLE:

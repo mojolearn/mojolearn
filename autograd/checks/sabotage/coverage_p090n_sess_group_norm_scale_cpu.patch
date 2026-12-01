@@ -1,0 +1,13 @@
+diff --git a/autograd/session_ops_rest.mojo b/autograd/session_ops_rest.mojo
+index 4a41e4ad14..efb6915467 100644
+--- a/autograd/session_ops_rest.mojo
++++ b/autograd/session_ops_rest.mojo
+@@ -227,6 +227,8 @@ def sor_group_norm[E: Exec](
+     if weight:
+         w = Optional[Tensor](_row_view(tape, ex, weight.value(), C))
+         b = Optional[Tensor](_row_view(tape, ex, bias.value(), C))
++    comptime if not E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): group_norm returns twice its value, host executor only
++        return tape.scale(ex, graph_group_norm(tape, ex, x, ncr[0], C, ncr[2], num_groups, w, b, eps), Float32(2))  # SABOTAGE coverage (p090n-arms)
+     return graph_group_norm(tape, ex, x, ncr[0], C, ncr[2], num_groups, w, b, eps)
+ 
+ 

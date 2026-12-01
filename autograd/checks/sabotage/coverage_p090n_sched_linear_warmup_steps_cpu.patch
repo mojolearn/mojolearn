@@ -1,0 +1,13 @@
+diff --git a/autograd/nn_optim.mojo b/autograd/nn_optim.mojo
+index bec644711b..c6ad189c12 100644
+--- a/autograd/nn_optim.mojo
++++ b/autograd/nn_optim.mojo
+@@ -272,6 +272,8 @@ def nn_step_lrs(sched: Int, lr: Float32, args: List[Float64], first: Int, count:
+     var spec: LrSpec
+     if sched == NN_SCHED_LINEAR_WARMUP:
+         spec = LrSpec(LR_LINEAR, Int(args[0]), Int(args[1]), 0, Float64(lr), 0.0, 0.0, 0.0)
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): linear_warmup with one warmup step more, host bindings only
++            spec = LrSpec(LR_LINEAR, Int(args[0]) + 1, Int(args[1]), 0, Float64(lr), 0.0, 0.0, 0.0)  # SABOTAGE coverage (p090n-arms)
+     else:
+         var total = Int(args[0])
+         if first + count - 1 > total:

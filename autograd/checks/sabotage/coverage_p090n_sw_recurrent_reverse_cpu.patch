@@ -1,0 +1,13 @@
+diff --git a/autograd/nn_recurrent.mojo b/autograd/nn_recurrent.mojo
+index b27f9a1374..146319479f 100644
+--- a/autograd/nn_recurrent.mojo
++++ b/autograd/nn_recurrent.mojo
+@@ -38,7 +38,7 @@ from autograd.rankn_layout import rankn_narrow
+ 
+ #: Fault injection (lane nn-recurrent): the reverse direction ignores the rows' lengths and walks all T steps,
+ #: so a short row's reverse pass starts in its padding. checks/native_tests/nn_recurrent.mojo must fail.
+-comptime NN_RECURRENT_SABOTAGE_REVERSE = is_defined["MOJOLEARN_NN_RECURRENT_SABOTAGE_REVERSE"]()
++comptime NN_RECURRENT_SABOTAGE_REVERSE = is_defined["MOJOLEARN_NN_RECURRENT_SABOTAGE_REVERSE"]() or is_defined["MOJOLEARN_COLUMN_CPU"]()  # SABOTAGE coverage (p090n-arms): NN_RECURRENT_SABOTAGE_REVERSE on (the reverse direction ignores the lengths), host bindings only
+ 
+ 
+ def nn_rnn_reverse_lengths(lengths: Optional[FP]) -> Optional[FP]:

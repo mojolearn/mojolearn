@@ -1,0 +1,13 @@
+diff --git a/autograd/nn_optim.mojo b/autograd/nn_optim.mojo
+index bec644711b..0ef9911f80 100644
+--- a/autograd/nn_optim.mojo
++++ b/autograd/nn_optim.mojo
+@@ -236,6 +236,8 @@ def nn_multi_step_count(args: List[Float64], epoch: Int) -> Int:
+     for i in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
+         if args[i] >= 0.0 and Int(args[i]) <= epoch:
+             k += 1
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): multi_step counts one milestone more, host bindings only
++        k += 1  # SABOTAGE coverage (p090n-arms): one milestone too many
+     return k
+ 
+ 

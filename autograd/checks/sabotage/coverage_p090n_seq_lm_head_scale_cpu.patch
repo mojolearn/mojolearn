@@ -1,0 +1,21 @@
+diff --git a/autograd/model_blocks.mojo b/autograd/model_blocks.mojo
+index 93076188b6..308fe097d0 100644
+--- a/autograd/model_blocks.mojo
++++ b/autograd/model_blocks.mojo
+@@ -77,6 +77,7 @@ its monolith agree to the fold order of their kernels, not bit for bit
+ (checks/native_tests/neural_blocks.mojo states the measured differences).
+ """
+ from std.collections import Array
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-arms): the side switch
+ from std.math import isfinite
+ from std.memory import bitcast
+ from sequence.exec_trait import Exec
+@@ -1050,6 +1051,8 @@ def block_forward[E: Exec](
+     # lm_head (lane neural-blocks-3-lm): the logits (B,) + cur[:-1] + (vocab,), h @ weight^T
+     if code == LAYER_LM_HEAD:
+         var w = _p(tape, ex, P, Gr, off, a0, cur.cols(), train)
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): lm_head's logits doubled, host bindings only
++            return tape.scale(ex, graph_transformer_linear(tape, ex, h, w), Float32(2))  # SABOTAGE coverage (p090n-arms)
+         return graph_transformer_linear(tape, ex, h, w)
+     # end lm_head
+     # nn-conv begin
