@@ -17,6 +17,16 @@ def _sig_x(X, seed):
     return _functions_mat(X, 3, 40, "fn-signal:" + seed)
 
 
+def _sig_digest_words(m, before):
+    """`m.digest_` as uint8 words (lane cov-nf-a, 2026-12-01), read again after the read-only calls that followed
+    the first read (`before`): a digest that moved fails the cell; the words join the part, so both sides' digests
+    must agree."""
+    after = m.digest_
+    if after != before:
+        raise RuntimeError(f"{type(m).__name__}.digest_ moved across read-only calls: {before} -> {after}")
+    return np.frombuffer(after.encode("ascii"), dtype=np.uint8)
+
+
 @lane("fn-signal-lfilter")
 def _(ml, X, yc, yr, Xh=None):
     """lfilter: the FIR form (a = [1], one output word per thread) with and without initial states, the DF2T form
@@ -168,7 +178,11 @@ def _(ml, X, yc, yr, Xh=None):
 
     def packet():
         wp = s.WaveletPacket(x, "db2", maxlevel=2)
-        return _functions_d([n.data for n in wp.get_level(2, "freq")], wp.reconstruct())
+        # lane cov-nf-a (2026-12-01): the tree's digest_ before and after the read calls (it must not move), and
+        # one node read by path (`wp[path]`)
+        before = wp.digest_
+        out = ([n.data for n in wp.get_level(2, "freq")], wp.reconstruct(), wp["ad"].data)
+        return _functions_d(out, _sig_digest_words(wp, before))
 
     ca, cd = s.dwt(x, "db4")
     return _functions_resident(ml, "signal.dwt", lambda p: dict(
@@ -193,8 +207,15 @@ def _(ml, X, yc, yr, Xh=None):
     sig = base + step
     two = np.ascontiguousarray(np.stack([sig, base * 0.5 - step], axis=1))
     s = ml.signal
+
+    def pelt_digest():
+        # lane cov-nf-a (2026-12-01): a fitted Pelt's digest_, before and after predict (it must not move)
+        m = s.Pelt(model="l2", min_size=2, jump=5).fit(sig)
+        before = m.digest_
+        return _functions_d(m.predict(pen=1.0), _sig_digest_words(m, before))
     return _functions_resident(ml, "signal.Pelt", lambda p: dict(
         pelt=_functions_d(s.Pelt(model="l2", min_size=2, jump=5).fit(sig).predict(pen=1.0)),
+        pelt_digest=pelt_digest(),
         pelt2=_functions_d(s.Pelt(jump=3).fit_predict(two, 2.0)),
         bocpd=_functions_d(s.online_changepoint_detection(sig[:40], lam=50.0))), form="scalar")
 

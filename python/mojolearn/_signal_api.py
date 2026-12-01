@@ -31,6 +31,8 @@ Examples
 import sys as _sys
 
 from . import _backend as _signal_backend
+from ._mode import CheckMixin as _CheckMixin
+from . import _digest_rows_signal  # noqa: F401 - the family's digest rows, before any class (lane cov-nf-a)
 from . import _native_family_bridge as _signal_bridge
 
 # THE FILE NAME (lane nf-signal, 2026-12-01). The public module is `mojolearn.signal`, scipy.signal's name; the file is
@@ -847,7 +849,10 @@ class _Node:
         return f"{self.path}: {getattr(self.data, 'shape', None)}"
 
 
-class WaveletPacket:
+class WaveletPacket(_CheckMixin):
+    # CheckMixin (lane cov-nf-a, 2026-12-01): `digest_` of the decomposed tree: every node's coefficients as the
+    # native call returned them (`_node_data`, the same dictionary, no copy), the node lengths and the settings the
+    # tree was built with (python/mojolearn/_digest_rows_signal.py). `reconstruct` does not change the tree.
     """Wavelet packet decomposition tree, as `pywt.WaveletPacket`.
 
     Every node to `maxlevel` is computed at construction (each node's transform is a `dwt` of its parent).
@@ -879,6 +884,10 @@ class WaveletPacket:
         self.device = device
         self.data = data
         self.maxlevel, nodes, self._lengths = _DOOR(22, (data, wavelet, mode, maxlevel, axis, device), _CONTEXT)
+        # glue (lane cov-nf-a): the native result kept by reference for `digest_`, and the fitted flag of the shared
+        # `is_fitted` rule (the tree is built here; no public field ends in "_")
+        self._node_data = nodes
+        self._mojolearn_fitted = True
         # glue: one holder object per path the native call returned
         self._nodes = {path: _Node(path, value) for path, value in nodes.items()}
 
@@ -987,7 +996,9 @@ def cusum(x, target=0.0, k=0.0, axis=-1, *, device=None):
     return _DOOR(25, (x, target, k, axis, device), _CONTEXT)
 
 
-class Pelt:
+class Pelt(_CheckMixin):
+    # CheckMixin (lane cov-nf-a, 2026-12-01): `digest_` after `fit`: the admitted signal `predict` segments and
+    # the two settings it reads (python/mojolearn/_digest_rows_signal.py). `predict` does not change it.
     """Change-point detection by PELT (Killick et al. 2012), as `ruptures.Pelt`.
 
     Parameters
@@ -1026,6 +1037,8 @@ class Pelt:
         """Store the signal, shape (n_samples,) or (n_samples, n_features). Returns self."""
         self._signal = _DOOR(26, (signal, self.model, self.custom_cost, self.params, self.min_size, self.jump,
                                   self.device), _CONTEXT)
+        # glue (lane cov-nf-a): the fitted flag of the shared `is_fitted` rule, for `digest_`
+        self._mojolearn_fitted = True
         return self
 
     def predict(self, pen):

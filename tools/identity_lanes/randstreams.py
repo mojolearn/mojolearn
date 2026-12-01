@@ -61,7 +61,11 @@ def _(ml, X, yc, yr, Xh=None):
         hal_again = ml.Halton(7, scramble=False)
         hal_again.random(3)
         hal_again.reset()
+        # lane cov-nf-a (2026-12-01): Halton.fast_forward too (every public method reached)
+        hal_forward = ml.Halton(7, scramble=False)
+        hal_forward.fast_forward(5)
         return dict(
+            halton_forward=_functions_d(hal_forward.random(6)),
             reset=_functions_d(plain_again.random(4), hal_again.random(4)),
             sobol_plain=_functions_d(plain.random(64)),
             sobol_scrambled=_functions_d(first, later),
