@@ -1732,7 +1732,7 @@ LANE_REVISIONS = {
     # rows: O(n^2) neighbourhood work
     "hdbscan": "rows-4000-1",
     "hdbscan-leaf": "rows-2000-1",
-    "spectral": "rows-512-1",
+    "spectral": "rows-512-r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS); was rows-512-1
     # observations: 128 still carries many periods of the seasonal 12.
     # -2 (2026-09-22, feat/holtwinters-estimated-init-sep22): ARITHMETIC, not
     # input. ExponentialSmoothing's default became initialization_method=
@@ -1783,7 +1783,7 @@ LANE_REVISIONS = {
     "transformer-window": "verify-light-20261128-2",
     # arithmetic, not input: UMAP.transform is row separable now
     "tsvd": "explained-variance-train-contract-1",
-    "umap": "save-option-extras-contract-2",
+    "umap": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS); was save-option-extras-contract-2
     # arithmetic, not input (2026-09-26, lane/gmm-degenerate-data): the
     # init_params='kmeans' start is the classic greedy k-means++ now, not
     # k-means|| (mixture/estimator.mojo, DEVIATION 3133), so every committed
@@ -1814,7 +1814,7 @@ LANE_REVISIONS = {
     "x-sgd-clf-w": "verify-strength-20261128-1",
     "x-sgd-reg-sw": "verify-strength-20261128-1",
     # lane umap-optin-1, 2026-11-28: two more hashed parts (`mc`, `dsc`) on `base`, `denormal` and `denormal_ftz`
-    "x-decomp-umap-options": "umap-optin-20261128-1",
+    "x-decomp-umap-options": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS); was umap-optin-20261128-1
     "x-decomp-manifold": "verify-light-20261128-2",
     "x-decomp-factor-analysis": "verify-light-20261128-2",
     "trees-calibrated": "light-fixture-20261105-1",
@@ -1900,10 +1900,10 @@ LANE_REVISIONS = {
     "generic-pickle-prep": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
     "generic-digest-prep": "verify-light-20261128-2",
     "check-generic-prep": "class-recipes-20261130-1",
-    "generic-attrs-cluster": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
-    "generic-pickle-cluster": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
-    "generic-digest-cluster": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
-    "check-generic-cluster": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
+    "generic-attrs-cluster": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS); was diverge-recipes-20261201-1
+    "generic-pickle-cluster": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS); was diverge-recipes-20261201-1
+    "generic-digest-cluster": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS); was diverge-recipes-20261201-1
+    "check-generic-cluster": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS); was diverge-recipes-20261201-1
     "generic-attrs-sequence": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
     "generic-pickle-sequence": "smoke4-recipes-20261201-2",  # lanes diverge-recipes-1, smoke4-recipes-2 (NON_SIZE_REVISIONS)
     "generic-digest-sequence": "smoke4-recipes-20261201-2",  # lanes smoke4-recipes-1, -2 (NON_SIZE_REVISIONS)
@@ -1987,6 +1987,16 @@ LANE_REVISIONS = {
     # classifier's probabilities and weights leave with the one NaN word (NON_SIZE_REVISIONS)
     "nn-pg-session-blocks": "r17-session-cnn-20261201-1",
     "x-cnn-trainer": "r17-session-cnn-20261201-1",
+    "spectral-precomputed": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
+    "spectral-embedding": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
+    "spectral-fit-predict": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
+    "fn-spectral-embedding": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
+    "fn-refine": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
+    "x-cluster-spectral-affinities": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
+    "x-decomp-spectral-rbf": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
+    "umap-fit-transform": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
+    "umap-supplied-graph": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
+    "psd-graph-umap": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
 }
 
 
@@ -2153,6 +2163,7 @@ NON_SIZE_REVISIONS = {
         "This revision repair changes no fixture or arithmetic; old two-part train records "
         "cannot qualify the new three-part contract"),
     "umap": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged; ALSO "
         "saved-model contract: b27e071d7 added the extras option array to the saved NPZ, "
         "changing its whole-file model digest. This revision repair changes no fixture or "
         "arithmetic and preserves the prior transform-row-separable contract. Previously: "
@@ -2208,6 +2219,7 @@ NON_SIZE_REVISIONS = {
         "2026-11-05 lane/slow-verification-lanes: the MinCovDet widths move from 72/128 to 72/65; rows stay "
         "at 3d and every hashed part is kept."),
     "x-decomp-umap-options": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged; ALSO "
         "2026-11-28, lane/umap-optin-1: two units appended, the spectral start on a disconnected neighbor graph (48 rows of the fixture in three groups of 16, a ninth column holding the group gap; n_neighbors 5, 4 epochs, 2 dimensions): `mc` fits init='multi_component', `dsc` the default start on the same rows; they take option slots 11 and 12 (`base`, and `denormal` / `denormal_ftz`), every earlier unit keeps its option, size, epoch count and dealt fixture; before that: "
         "2026-11-28, lane/verify-light-1: the n_components 5 fit runs on every cell, the eleven other option fits are dealt to `base` and one other fixture each (lane verify-strength-1) (`_spread`); every option, size and epoch count unchanged; before that: "
         "2026-11-05 lane/slow-verification-lanes: the rows move from 384 to 192 and the epochs from 8 to 4 "
@@ -2581,12 +2593,16 @@ NON_SIZE_REVISIONS = {
         "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-attrs-cluster": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged; ALSO "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): attributes that name the side (device, resident) and the NOT_STATE records (n_boruvka_rounds_) are not digested; IVFIndex list_data_ and IVFPQIndex codes_ are read by name on every side; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations; fixture sizes unchanged"),
     "generic-pickle-cluster": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged; ALSO "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): a class with no row answer digests its parameters with device by name only; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
     "generic-digest-cluster": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged; ALSO "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram); n_boruvka_rounds_ moved from TRAINING to NOT_STATE, so the AgglomerativeClustering and HDBSCAN training_digest_ change; fixture sizes unchanged"),
     "check-generic-cluster": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged; ALSO "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
     "generic-attrs-sequence": (
         "2026-12-01 (lane arms-all-api-4): the side record resident_ of the ten optimizers is read on every side, its type and CPU value (False) asserted, and digested as its name and type only (generic.py _generic_SIDE_RECORDS); fixture sizes unchanged; ALSO "
@@ -2728,6 +2744,39 @@ NON_SIZE_REVISIONS = {
     "x-cnn-trainer": "2026-12-01 (lane r17-session-cnn): a NaN in the predicted probabilities or the trained weights is the "
                      "one word 0x7FC00000 (sequence/cnn_classifier_program.mojo _proba_canon); proba, infer and batch "
                      "change on the wide fixture on the NVIDIA, AMD and CPU columns; fixture sizes unchanged",
+    "spectral": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged"
+    ),
+    "spectral-precomputed": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged"
+    ),
+    "spectral-embedding": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged"
+    ),
+    "spectral-fit-predict": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged"
+    ),
+    "fn-spectral-embedding": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged"
+    ),
+    "fn-refine": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged"
+    ),
+    "x-cluster-spectral-affinities": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged"
+    ),
+    "x-decomp-spectral-rbf": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged"
+    ),
+    "umap-fit-transform": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged"
+    ),
+    "umap-supplied-graph": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged"
+    ),
+    "psd-graph-umap": (
+        "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged"
+    ),
 }
 
 
