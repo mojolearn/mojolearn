@@ -53,6 +53,7 @@ from bindings.sequential_keys_unpack import (
 from bindings.sequential_execution_pack import sequential_predict_seg_labels_dtype  # lane small-fixes-1, fp16-infer-2
 from bindings.sequential_execution_pack import sequential_predict_dtype  # lane fp16-infer-2
 from bindings.sequential_sliding_window_pack import sequential_sliding_window  # lane nn-3d-infer
+from bindings.sequential_step_pack import sequential_step, sequential_step_part, sequential_forward_train  # p090n-step
 from bindings.sequential_unet_unpack import (  # lane nn-unet-2
     unet_plan,
     unet_input_shape,
@@ -241,6 +242,18 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
                 # selected mode), from the entries `vendor_used` reads. A metadata read.
                 var entries = sequential_entries(model, context)
                 result = PythonObject(device_mode_word(Int(py=py_call(py_item(entries, nk[].k_x_sequence_numeric_mode)))))
+            elif operation == -1:
+                # lane p090n-step: train_step, loss_and_grads, apply_gradients and forward (the training-mode
+                # forward), on the same no-match path (the shared table is unchanged; no operation of before pays a
+                # test): one native call each (bindings/sequential_step_pack.mojo)
+                var name = String(py=call[1])
+                var part = sequential_step_part(name)
+                if part >= 0:
+                    result = sequential_step(mods, model, args, part, context)
+                elif name == "forward_train":
+                    result = sequential_forward_train(mods, model, args, context)
+                else:
+                    raise Error("Sequential: unknown native operation")
             else:
                 raise Error("Sequential: unknown native operation")
         return result.steal_data()
