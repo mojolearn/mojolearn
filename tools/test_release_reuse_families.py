@@ -16,13 +16,14 @@ import release_families as RF  # noqa: E402
 import release_reuse as RR  # noqa: E402
 
 
-def fam(lanes=None, rules=(), families=None, shared=None, shared_items=None):
+def fam(lanes=None, rules=(), families=None, shared=None, shared_items=None, tests=None):
     """The checkout's map with these lanes. `shared` ({lane: [shared item]}) gives lanes a shared set; without it
-    no lane has one (every lane's shared loads are unknown), whatever `derive --write` stored in the checkout."""
+    no lane has one (every lane's shared loads are unknown), whatever `derive --write` stored in the checkout.
+    `tests` ({lane: family or [families]}) are the declarations (`lane_tests`); none unless given."""
     doc = dict(RF.load().doc)
     if families is not None:
         doc["families"] = families
-    doc.update(lanes=dict(lanes or {}), lane_rules=[list(r) for r in rules])
+    doc.update(lanes=dict(lanes or {}), lane_rules=[list(r) for r in rules], lane_tests=dict(tests or {}))
     sets, lane_sets = RF.shared_sets(dict(shared or {}))
     doc.update(shared_sets=sets, lane_shared=lane_sets)
     built = RF.Families(dict(doc, shared_items=[]))
@@ -876,3 +877,51 @@ def test_settle_adds_the_lanes_the_harness_owes_and_the_recorders_are_told(tmp_p
     (src / RF.HARNESS).write_text(HARNESS_TEXT + 'LANE_REVISIONS["svr"] = "x"\n')
     p = kept_plan()
     assert RF.settle(p, lanes, f, source_root=src) == lanes and RF.record_tokens(p["families"]) == ["all"]
+
+
+# ---------------------------------------------------------------- declared lanes (lane post090-verify-split-1)
+def _record(lanes, bindings, python=(), protocol=RF.LOADS_PROTOCOL, **extra):
+    pkg = dict(bindings=[dict(module="mojolearn._host." + b) for b in bindings], loaded_python=list(python))
+    if protocol:
+        pkg["loads_protocol"] = protocol
+    pkg.update(extra)
+    return dict(cells={"%s/base" % lane: {} for lane in lanes}, package=pkg)
+
+
+def test_a_declaration_wins_over_the_derived_set_and_refuses_shared_or_an_unknown_family():
+    f = fam(lanes={"x": ["linear", "trees"]}, tests={"x": "trees"})
+    assert f.lane_families("x") == ("trees",) and f.declared("x") == ("trees",)
+    assert fam(lanes={"x": ["linear", "trees"]}).lane_families("x") == ("linear", "trees")
+    for bad in ("shared", "nope", []):
+        with pytest.raises(SystemExit):
+            fam(lanes={"x": "trees"}, tests={"x": bad})
+
+
+def test_a_declared_lane_passes_only_on_a_record_of_its_own_families_and_shared():
+    f = fam(lanes={"x": ["linear", "trees"]}, tests={"x": "trees"})
+    ok = _record(["x"], ["_mojolearn_gbdt_host", "_mojolearn_core_host"], python=["mojolearn"])
+    assert RF.declared_load_problem(f, "x", ok) is None
+    linear = _record(["x"], ["_mojolearn_gbdt_host", "_mojolearn_estimators_host"])
+    assert "linear" in RF.declared_load_problem(f, "x", linear)
+    # no lane-loads-v1 protocol, a provenance error, a binding the map does not have: the loads are not known
+    assert "lane-loads-v1" in RF.declared_load_problem(f, "x", _record(["x"], ["_mojolearn_gbdt_host"], protocol=""))
+    assert "incomplete" in RF.declared_load_problem(f, "x", _record(["x"], [], bindings_error="RuntimeError: x"))
+    assert "no family" in RF.declared_load_problem(f, "x", _record(["x"], ["_mojolearn_not_a_binding"]))
+    # an undeclared lane is never judged here (its set is derived)
+    assert RF.declared_load_problem(f, "y", linear) is None
+
+
+def test_record_problems_reads_a_directory_and_skips_what_is_not_a_record(tmp_path):
+    f = fam(lanes={"x": "trees", "y": "linear"}, tests={"x": "trees"})
+    (tmp_path / "x.json").write_text(json.dumps(_record(["x"], ["_mojolearn_estimators_host"])))
+    (tmp_path / "y.json").write_text(json.dumps(_record(["y"], ["_mojolearn_estimators_host"])))
+    (tmp_path / "other.json").write_text(json.dumps({"not": "a record"}))
+    found, checked, read = RF.record_problems(f, RF.record_files(tmp_path))
+    assert read == 2 and checked == ["x"] and len(found) == 1 and "x.json" in found[0]
+
+
+def test_the_checkout_declares_the_pharmacometrics_lanes():
+    f = RF.load()
+    assert {f.declared(n) for n in f.lane_tests} <= {("pkpd",), ("nlme",)}
+    assert f.python("pharmacometrics.py") == "shared" and f.python("_pmx_diagnostics.py") == "nlme"
+

@@ -84,6 +84,16 @@ class LaneBatches(unittest.TestCase):
         self.assertLess(flat.index("a3"), flat.index("b1"))                     # family a before family b
         self.assertTrue(all(len(b) <= 2 for b in batches))
 
+    def test_a_declared_set_never_shares_a_batch(self):
+        # lane post090-verify-split-1: a record holds its process's loads, judged against each lane's declaration
+        lanes = ["a1", "d1", "d2", "a2", "e1"]
+        families = {"a1": "a", "a2": "a", "d1": "declared:pkpd", "d2": "declared:pkpd", "e1": "declared:nlme"}
+        batches = smoke.lane_batches(lanes, families, {}, 10, 300.0)
+        for b in batches:
+            self.assertEqual(len({families[n] for n in b}), 1, b)
+        keys = smoke.declared_batch_keys(["x", "y"], path=None)
+        self.assertTrue(all(v.startswith("declared:") for v in keys.values()))
+
     def test_batch_plan_and_size(self):
         mapped = smoke.batch_plan([["a", "b"], ["c"]], ["batch000-a+1", "batch001-c"])(
             {"a": (12.0, 1000.0), "b": (11.0, 1500.0)})
