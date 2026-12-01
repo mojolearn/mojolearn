@@ -1938,6 +1938,11 @@ LANE_REVISIONS = {
     # laplace-scratch-2 (2026-12-01): Laplace is the directional passes (nlme/laplace_hd.mojo): the nlme lane's three
     # Laplace fits are Laplace fits again, with new bits on every column together (NON_SIZE_REVISIONS)
     "nlme": "laplace-passes-20261201-1",
+    # diverge-survival-1 (2026-12-01): the NVIDIA / AMD float64 exp and log of the survival words round every product on its own (Cox), a
+    # NaN that reaches an output is one word (weighted Kaplan-Meier bands, spatial_autocorr) (NON_SIZE_REVISIONS)
+    "fn-survival-cox": "diverge-survival-20261201-1",
+    "fn-survival-km": "diverge-survival-20261201-1",
+    "x-neighbors-spatial-autocorr": "diverge-survival-20261201-1",
     # The neural sequence lanes' 2026-11-05 change is to the batchscale and
     # rlpair PROTOCOLS (SEQ_SCALE_WHOLE, SCALE_LONG_L, SCALE_PREFIXES,
     # RLPAIR_DECODE, RLPAIR_LEAVE_AFTER), not to their train input; those parts
@@ -2031,7 +2036,17 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
-    "nlme": "2026-12-01 (lane laplace-scratch-2): method='laplace' computes its objective and gradient by directional "
+    "fn-survival-cox": "2026-12-01 (lane diverge-survival-1): the NVIDIA and AMD device columns round every product of "
+                       "the float64 exp and log on its own (survival/w64.mojo `_dev_exp64` / `_dev_log64`; the devices had "
+                       "fused a product read twice into the subtraction it feeds), as the host and Apple columns did: "
+                       "the GPU column moves to the host words; fixture sizes unchanged",
+    "fn-survival-km": "2026-12-01 (lane diverge-survival-1): a band where the weighted Greenwood sum is negative is "
+                      "written as the one NaN word 0x7FF8000000000000 (survival/common.mojo `canon_nan`; x86-64 wrote "
+                      "0xFFF8000000000000); fixture sizes unchanged",
+    "x-neighbors-spatial-autocorr": "2026-12-01 (lane diverge-survival-1): every published NaN (the constant feature's "
+                                    "0 / 0 statistic, variances and mean) is the one word 0x7FC00000 (x86-64 and "
+                                    "NVIDIA wrote their own); fixture sizes unchanged",
+    "nlme":"2026-12-01 (lane laplace-scratch-2): method='laplace' computes its objective and gradient by directional "
             "passes of eight-word numbers in place of the third-order jets; the fits nlme_laplace_, nlme_three_oral_ "
             "and nlme_combined1_ are Laplace fits (as before 2026-11-30) and their hashed parts change on every "
             "column together; the part nlme_laplace_refused is gone; fixture sizes unchanged",
@@ -2539,6 +2554,9 @@ NON_SIZE_REVISIONS = {
         "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged"),
     "generic-attrs-other": (
+        "2026-12-01, lane diverge-survival-1: CoxPHFitter's NVIDIA and AMD columns round every product of the "
+        "float64 exp and log on its own (survival/w64.mojo `_dev_exp64` / `_dev_log64`), as the host and Apple columns "
+        "did; the host and Apple words unchanged, fixture unchanged. Before that: "
         "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
         "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
         "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "

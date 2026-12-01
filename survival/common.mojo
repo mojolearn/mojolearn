@@ -21,6 +21,7 @@ p-values carried float32 precision: bits change). The normal quantile of a confi
 """
 from std.builtin.sort import sort
 from std.math import sqrt
+from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_sort64 import host_sort_ids64
@@ -175,7 +176,26 @@ def normal_quantile(p: Float64) -> Float64:
     return normal_inv_cdf64(p)
 
 
+#: The one quiet NaN word every survival output carries (core/soft_f64.mojo SF64_NAN, `portable_log64`'s NaN).
+comptime SURV_NAN_WORD = UInt64(0x7FF8000000000000)
+
+
+@always_inline
+def canon_nan(x: Float64) -> Float64:
+    """x, or the one quiet NaN word when x is NaN. lane diverge-survival-1 (2026-12-01): the hardware's NaN of an
+    invalid operation is not one word across machines (x86-64 `sqrtsd` of a negative gives 0xFFF8000000000000, arm64
+    `fsqrt` 0x7FF8000000000000), so a NaN that reaches an output is written as this word on every column."""
+    if x != x:
+        return bitcast[DType.float64](SURV_NAN_WORD)
+    return x
+
+
 def sqrtd(x: Float64) -> Float64:
+    """The IEEE square root; a negative or NaN x gives the one NaN word (`canon_nan`), so the word does not depend
+    on the machine (a weighted Kaplan-Meier fit's Greenwood sum can be negative: kaplan_meier_fitter.py:537-540
+    takes the integer part of a fractional population, so a term d / (floor(n) (floor(n) - d)) can be negative)."""
+    if not (x >= 0.0):
+        return bitcast[DType.float64](SURV_NAN_WORD)
     return sqrt(x)
 
 
