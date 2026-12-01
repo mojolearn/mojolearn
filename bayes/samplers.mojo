@@ -1,0 +1,777 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The samplers of the Bayesian sampling family (lane nf-mcmc, 2026-12-01): random-walk Metropolis, Hamiltonian
+Monte Carlo with a fixed number of leapfrog steps, and the No-U-Turn sampler, with Stan's windowed warmup (dual
+averaging of the step size, a diagonal mass matrix from Welford variances). ONE body per operation: every body
+here runs one chain, called by one device thread per chain (bayes/device.mojo) and by one host task per chain
+(bayes/run.mojo). Many chains at once is the parallel axis; a chain is sequential by nature.
+
+THE HAZARD ROWS (every decision a floating value makes, each on a pinned float32 word with its tie rule):
+  H1 accept / reject (random-walk Metropolis, HMC): accept when u < a, u = unit(seed, chain, iteration, ACCEPT, 0)
+     in [0, 1), a = 1 when the log ratio (or -dH) is >= 0, else exp(log ratio); a NaN ratio is a = 0 (reject).
+     Tie u == a rejects.
+  H2 NUTS direction: forward (to the right) when unit(DIRECTION, depth) < 0.5, else backward.
+  H3 NUTS leaf energy: dH = H(leaf) - H0 with a NaN H read as +inf; the leaf DIVERGES when dH > 1000 (Stan's and
+     NumPyro's max delta energy); a divergent subtree is discarded and the tree stops.
+  H4 NUTS U-turn: the span (left momentum rl, right momentum rr, momentum sum rho) persists only when
+     (M^-1 rl) . rho > 0 AND (M^-1 rr) . rho > 0 (Stan's generalized criterion); a zero or NaN dot is a U-turn.
+     Checked for every completed sub-subtree at each leaf (NumPyro's iterative checkpoints: idx_max =
+     popcount(k >> 1), idx_min = idx_max - popcount((~k & (k + 1)) - 1) + 1, checked from idx_max down), and for
+     the whole trajectory after each doubling. A subtree that turns inside is discarded (Hoffman and Gelman's
+     s' = 0) and the tree stops.
+  H5 NUTS multinomial selection inside a subtree (progressive, uniform): leaf k replaces the subtree's proposal
+     when unit(SUBTREE, leapfrog count) < exp(w_k - lse(W_{k-1}, w_k)); the first leaf is taken; tie rejects.
+  H6 NUTS selection between trees (progressive, biased): the new subtree's proposal is taken when its log weight
+     is > the old tree's, else when unit(TOP, depth) < exp(w_new - w_old); tie rejects.
+  H7 tree depth: at most `max_tree_depth` doublings (2^depth - 1 leapfrogs at most): an iteration bound, never a
+     floating test.
+  H8 step-size search (Stan's init_stepsize): direction +1 when H0 - H > log(0.8) on the first trial, else -1;
+     the step doubles (halves) until the test flips, at most 50 trials; a step above 1e7 or equal to 0 stops the
+     chain with status 2.
+  H9 the HMC leapfrog count with num_steps None: L = ceil(trajectory_length / step_size) (float32 quotient, then
+     the integer ceiling), at least 1, at most BAYES_MAX_HMC_STEPS.
+Every draw is read through bayes/stream.mojo. Every sum is in the order bayes/common.mojo states.
+
+THE WORKSPACE of a chain is `stride` float32 words: NV vectors of d words (the BV_* indices below, then 2 D
+checkpoint vectors), then BS_COUNT scalars (the BS_* indices). It lives in host memory (host column) or in one
+device buffer (device column); the per-thread frame holds only scalars.
+
+Module state: none.
+"""
+from std.memory import bitcast
+from bayes.common import (
+    F32P, I64P, add, sub, mul, div, ex, lg, sq, lse, wdot4, copyv, zerov, pinf, ninf, finite,
+)
+from bayes.stream import (
+    bayes_unit, bayes_normal, BAYES_P_INIT_POS, BAYES_P_MOMENTUM, BAYES_P_DIRECTION, BAYES_P_SUBTREE, BAYES_P_TOP,
+    BAYES_P_PROPOSAL, BAYES_P_ACCEPT, BAYES_P_STEP_SEARCH,
+)
+from bayes.models import ModelView, model_logp_grad
+
+comptime ALGO_RWM = 1
+comptime ALGO_HMC = 2
+comptime ALGO_NUTS = 3
+
+comptime BAYES_MAX_DELTA_H = Float32(1000.0)
+comptime BAYES_MAX_HMC_STEPS = 1024
+comptime BAYES_INIT_ATTEMPTS = 100
+comptime BAYES_STEP_TRIALS = 50
+#: log(0.8), the step-size search's target (Stan init_stepsize)
+comptime BAYES_LOG_08 = Float32(-0.2231435513142097)
+
+comptime STATUS_OK = 0
+comptime STATUS_NO_INIT = 1
+comptime STATUS_STEP_SEARCH = 2
+comptime STATUS_BAD_INIT = 3
+
+#: the workspace vectors (d words each)
+comptime BV_POS = 0
+comptime BV_GRAD = 1
+comptime BV_INVM = 2
+comptime BV_SQRTM = 3
+comptime BV_WMEAN = 4
+comptime BV_WM2 = 5
+comptime BV_R = 6
+comptime BV_THL = 7
+comptime BV_RL = 8
+comptime BV_GL = 9
+comptime BV_THR = 10
+comptime BV_RR = 11
+comptime BV_GR = 12
+comptime BV_PROP = 13
+comptime BV_PROPG = 14
+comptime BV_SUBP = 15
+comptime BV_SUBG = 16
+comptime BV_RHO = 17
+comptime BV_SRHO = 18
+comptime BV_WTH = 19
+comptime BV_WR = 20
+comptime BV_WG = 21
+comptime BV_CK = 22
+
+#: the workspace scalars (after the vectors)
+comptime BS_LOGP = 0
+comptime BS_EPS = 1
+comptime BS_MU = 2
+comptime BS_SBAR = 3
+comptime BS_XBAR = 4
+comptime BS_DACOUNT = 5
+comptime BS_WCOUNT = 6
+comptime BS_STATUS = 7
+comptime BS_LOGPL = 8
+comptime BS_LOGPR = 9
+comptime BS_PROPLOGP = 10
+comptime BS_SUBLOGP = 11
+comptime BS_WLOGP = 12
+comptime BS_COUNT = 16
+
+#: the plan words (Int64; a float option is its float32 bits)
+comptime PL_ALGO = 0
+comptime PL_KIND = 1
+comptime PL_N = 2
+comptime PL_P = 3
+comptime PL_D = 4
+comptime PL_INTERCEPT = 5
+comptime PL_S0 = 6
+comptime PL_S1 = 7
+comptime PL_S2 = 8
+comptime PL_CHAINS = 9
+comptime PL_WARMUP = 10
+comptime PL_SAMPLES = 11
+comptime PL_THIN = 12
+comptime PL_KEPT = 13
+comptime PL_SEED_LO = 14
+comptime PL_SEED_HI = 15
+comptime PL_EPS0 = 16
+comptime PL_ADAPT_STEP = 17
+comptime PL_ADAPT_MASS = 18
+comptime PL_TARGET = 19
+comptime PL_DEPTH = 20
+comptime PL_NSTEPS = 21
+comptime PL_TRAJ = 22
+comptime PL_SCALE = 23
+comptime PL_HAS_INIT = 24
+comptime PL_WIN_LO = 25
+comptime PL_WIN_HI = 26
+comptime PL_STRIDE = 27
+comptime PL_COUNT = 28
+
+#: the extra fields: float32 words (accept_prob, potential_energy) and int64 words (diverging, num_steps,
+#: tree_depth), each a (chains, kept draws) block in this order
+comptime EF_ACCEPT = 0
+comptime EF_ENERGY = 1
+comptime EF_COUNT = 2
+comptime EI_DIVERGING = 0
+comptime EI_STEPS = 1
+comptime EI_DEPTH = 2
+comptime EI_COUNT = 3
+
+#: Stan's dual-averaging constants (gamma, t0, kappa)
+comptime DA_GAMMA = Float32(0.05)
+comptime DA_T0 = Float32(10.0)
+comptime DA_KAPPA = Float32(0.75)
+
+
+def workspace_vectors(depth: Int) -> Int:
+    return BV_CK + 2 * depth
+
+
+def workspace_stride(d: Int, depth: Int) -> Int:
+    return workspace_vectors(depth) * d + BS_COUNT
+
+
+@always_inline
+def f32_of(word: Int64) -> Float32:
+    return bitcast[DType.float32](UInt32(Int(word) & 0xFFFFFFFF))
+
+
+@always_inline
+def word_of(x: Float32) -> Int64:
+    return Int64(Int(bitcast[DType.uint32](x)))
+
+
+@fieldwise_init
+struct Plan(ImplicitlyCopyable, Movable):
+    """The plan words of a run, read once per thread or task (`plan_read`)."""
+    var algo: Int
+    var kind: Int
+    var n: Int
+    var p: Int
+    var d: Int
+    var intercept: Bool
+    var s0: Float32
+    var s1: Float32
+    var s2: Float32
+    var chains: Int
+    var warmup: Int
+    var samples: Int
+    var thin: Int
+    var kept: Int
+    var seed_lo: UInt32
+    var seed_hi: UInt32
+    var eps0: Float32
+    var adapt_step: Bool
+    var adapt_mass: Bool
+    var target: Float32
+    var depth: Int
+    var nsteps: Int
+    var traj: Float32
+    var scale: Float32
+    var has_init: Bool
+    var win_lo: Int
+    var win_hi: Int
+    var stride: Int
+
+
+@always_inline
+def plan_read(w: I64P) -> Plan:
+    return Plan(
+        Int(w[PL_ALGO]), Int(w[PL_KIND]), Int(w[PL_N]), Int(w[PL_P]), Int(w[PL_D]), w[PL_INTERCEPT] != 0,
+        f32_of(w[PL_S0]), f32_of(w[PL_S1]), f32_of(w[PL_S2]), Int(w[PL_CHAINS]), Int(w[PL_WARMUP]),
+        Int(w[PL_SAMPLES]), Int(w[PL_THIN]), Int(w[PL_KEPT]), UInt32(Int(w[PL_SEED_LO]) & 0xFFFFFFFF),
+        UInt32(Int(w[PL_SEED_HI]) & 0xFFFFFFFF), f32_of(w[PL_EPS0]), w[PL_ADAPT_STEP] != 0, w[PL_ADAPT_MASS] != 0,
+        f32_of(w[PL_TARGET]), Int(w[PL_DEPTH]), Int(w[PL_NSTEPS]), f32_of(w[PL_TRAJ]), f32_of(w[PL_SCALE]),
+        w[PL_HAS_INIT] != 0, Int(w[PL_WIN_LO]), Int(w[PL_WIN_HI]), Int(w[PL_STRIDE]),
+    )
+
+
+@always_inline
+def plan_model(pl: Plan, a: Int, b: Int) -> ModelView:
+    """The model of a run over its two data buffers at addresses `a`, `b` (host or device)."""
+    return ModelView(pl.kind, a, b, pl.n, pl.p, pl.d, pl.intercept, pl.s0, pl.s1, pl.s2)
+
+
+@fieldwise_init
+struct Trans(ImplicitlyCopyable, Movable):
+    """One transition's report: the acceptance statistic, the leapfrog count, divergence and the tree depth."""
+    var accept: Float32
+    var steps: Int
+    var diverging: Bool
+    var depth: Int
+
+
+@always_inline
+def _vec(ws: F32P, d: Int, which: Int) -> F32P:
+    return ws + which * d
+
+
+@always_inline
+def _sc(ws: F32P, nv: Int, d: Int) -> F32P:
+    return ws + nv * d
+
+
+@always_inline
+def kinetic(r: F32P, invm: F32P, d: Int) -> Float32:
+    """1/2 sum_i invm_i r_i^2 (the product invm_i r_i rounded first; stated fold order)."""
+    return mul(Float32(0.5), wdot4(invm, r, r, d))
+
+
+@always_inline
+def leapfrog(m: ModelView, th: F32P, r: F32P, g: F32P, invm: F32P, eps: Float32) -> Float32:
+    """One velocity-Verlet step of signed size `eps`: half kick, drift by M^-1 r, the gradient at the new point,
+    half kick. Returns the new log density; `g` holds its gradient."""
+    var d = m.d
+    var half = mul(Float32(0.5), eps)
+    for i in range(d):
+        r[i] = add(r[i], mul(half, g[i]))
+    for i in range(d):
+        th[i] = add(th[i], mul(eps, mul(invm[i], r[i])))
+    var lp = model_logp_grad(m, th, g)
+    for i in range(d):
+        r[i] = add(r[i], mul(half, g[i]))
+    return lp
+
+
+@always_inline
+def draw_momentum(pl: Plan, c: Int, it: Int, purpose: Int, base: Int, r: F32P, sqrtm: F32P):
+    """r_i = z_i sqrt(M_ii), z_i = normal(seed, chain, iteration, purpose, base + i)."""
+    for i in range(pl.d):
+        r[i] = mul(bayes_normal(pl.seed_lo, pl.seed_hi, c, it, purpose, base + i), sqrtm[i])
+
+
+@always_inline
+def accept_of(delta: Float32) -> Float32:
+    """min(1, exp(delta)) with NaN -> 0 (H1)."""
+    if delta != delta:
+        return Float32(0.0)
+    if delta >= Float32(0.0):
+        return Float32(1.0)
+    if delta == ninf():
+        return Float32(0.0)
+    return ex(delta)
+
+
+@always_inline
+def energy_delta(h: Float32, h0: Float32) -> Float32:
+    """dH = H - H0 with a NaN H read as +inf (H3)."""
+    if h != h:
+        return pinf()
+    var dh = sub(h, h0)
+    if dh != dh:
+        return pinf()
+    return dh
+
+
+@always_inline
+def persists(ra: F32P, rb: F32P, rho: F32P, invm: F32P, d: Int) -> Bool:
+    """Stan's criterion (H4): (M^-1 ra) . rho > 0 and (M^-1 rb) . rho > 0."""
+    var a = wdot4(invm, ra, rho, d)
+    var b = wdot4(invm, rb, rho, d)
+    return a > Float32(0.0) and b > Float32(0.0)
+
+
+@always_inline
+def _persists_sub(ck_r: F32P, r_new: F32P, srho: F32P, ck_s: F32P, invm: F32P, d: Int) -> Bool:
+    """H4 for the sub-subtree that starts at checkpoint leaf (momentum ck_r, running sum ck_s at it) and ends at the
+    current leaf: its momentum sum is srho - ck_s + ck_r, formed word by word in that order (two folds share one
+    pass: partials j mod 4, the stated order)."""
+    var a0 = Float32(0.0)
+    var a1 = Float32(0.0)
+    var a2 = Float32(0.0)
+    var a3 = Float32(0.0)
+    var b0 = Float32(0.0)
+    var b1 = Float32(0.0)
+    var b2 = Float32(0.0)
+    var b3 = Float32(0.0)
+    for j in range(d):
+        var t = add(sub(srho[j], ck_s[j]), ck_r[j])
+        var ta = mul(mul(invm[j], ck_r[j]), t)
+        var tb = mul(mul(invm[j], r_new[j]), t)
+        var lane = j - (j // 4) * 4
+        if lane == 0:
+            a0 = add(a0, ta)
+            b0 = add(b0, tb)
+        elif lane == 1:
+            a1 = add(a1, ta)
+            b1 = add(b1, tb)
+        elif lane == 2:
+            a2 = add(a2, ta)
+            b2 = add(b2, tb)
+        else:
+            a3 = add(a3, ta)
+            b3 = add(b3, tb)
+    var a = add(add(a0, a1), add(a2, a3))
+    var b = add(add(b0, b1), add(b2, b3))
+    return a > Float32(0.0) and b > Float32(0.0)
+
+
+@always_inline
+def _bits(x: Int) -> Int:
+    """The number of one bits of a non-negative Int (x < 2^31 here: a leaf index)."""
+    var v = x
+    var c = 0
+    while v > 0:
+        c += v & 1
+        v = v >> 1
+    return c
+
+
+# ================================================================ the transitions
+
+
+@always_inline
+def rwm_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
+    """Random-walk Metropolis: theta' = theta + scale z, z ~ Normal(0, I); accept on H1 with log ratio
+    log p(theta') - log p(theta)."""
+    var d = pl.d
+    var th = _vec(ws, d, BV_POS)
+    var wth = _vec(ws, d, BV_WTH)
+    var wg = _vec(ws, d, BV_WG)
+    var sc = _sc(ws, nv, d)
+    for i in range(d):
+        wth[i] = add(th[i], mul(pl.scale, bayes_normal(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_PROPOSAL, i)))
+    var lp = model_logp_grad(m, wth, wg)
+    var a = accept_of(sub(lp, sc[BS_LOGP]))
+    var u = bayes_unit(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_ACCEPT, 0)
+    if u < a:
+        copyv(th, wth, d)
+        copyv(_vec(ws, d, BV_GRAD), wg, d)
+        sc[BS_LOGP] = lp
+    return Trans(a, 0, False, 0)
+
+
+@always_inline
+def hmc_steps(pl: Plan, eps: Float32) -> Int:
+    """The leapfrog count (H9): num_steps when given, else ceil(trajectory_length / eps) in [1, MAX]."""
+    if pl.nsteps > 0:
+        return pl.nsteps
+    var q = div(pl.traj, eps)
+    if not (q < Float32(BAYES_MAX_HMC_STEPS)):
+        return BAYES_MAX_HMC_STEPS
+    var l = Int(q)
+    if Float32(l) < q:
+        l += 1
+    return l if l >= 1 else 1
+
+
+@always_inline
+def hmc_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
+    """HMC with L leapfrog steps (H9) from a fresh momentum; accept on H1 with -dH."""
+    var d = pl.d
+    var th = _vec(ws, d, BV_POS)
+    var g = _vec(ws, d, BV_GRAD)
+    var invm = _vec(ws, d, BV_INVM)
+    var wth = _vec(ws, d, BV_WTH)
+    var wr = _vec(ws, d, BV_WR)
+    var wg = _vec(ws, d, BV_WG)
+    var sc = _sc(ws, nv, d)
+    var eps = sc[BS_EPS]
+    draw_momentum(pl, c, it, BAYES_P_MOMENTUM, 0, wr, _vec(ws, d, BV_SQRTM))
+    var h0 = sub(kinetic(wr, invm, d), sc[BS_LOGP])
+    copyv(wth, th, d)
+    copyv(wg, g, d)
+    var lp = sc[BS_LOGP]
+    var steps = hmc_steps(pl, eps)
+    for _ in range(steps):  # the trajectory's leapfrog steps (an iteration bound)
+        lp = leapfrog(m, wth, wr, wg, invm, eps)
+    var dh = energy_delta(sub(kinetic(wr, invm, d), lp), h0)
+    var diverging = dh > BAYES_MAX_DELTA_H
+    var a = accept_of(-dh)
+    var u = bayes_unit(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_ACCEPT, 0)
+    if u < a:
+        copyv(th, wth, d)
+        copyv(g, wg, d)
+        sc[BS_LOGP] = lp
+    return Trans(a, steps, diverging, 0)
+
+
+@always_inline
+def nuts_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
+    """One NUTS transition (H2 - H7): the trajectory doubles in a random direction until a U-turn, a divergence
+    or the depth bound; the next state is drawn by the multinomial rules H5 and H6."""
+    var d = pl.d
+    var th = _vec(ws, d, BV_POS)
+    var g = _vec(ws, d, BV_GRAD)
+    var invm = _vec(ws, d, BV_INVM)
+    var thl = _vec(ws, d, BV_THL)
+    var rl = _vec(ws, d, BV_RL)
+    var gl = _vec(ws, d, BV_GL)
+    var thr = _vec(ws, d, BV_THR)
+    var rr = _vec(ws, d, BV_RR)
+    var gr = _vec(ws, d, BV_GR)
+    var prop = _vec(ws, d, BV_PROP)
+    var propg = _vec(ws, d, BV_PROPG)
+    var subp = _vec(ws, d, BV_SUBP)
+    var subg = _vec(ws, d, BV_SUBG)
+    var rho = _vec(ws, d, BV_RHO)
+    var srho = _vec(ws, d, BV_SRHO)
+    var wth = _vec(ws, d, BV_WTH)
+    var wr = _vec(ws, d, BV_WR)
+    var wg = _vec(ws, d, BV_WG)
+    var ckr = _vec(ws, d, BV_CK)
+    var cks = _vec(ws, d, BV_CK + pl.depth)
+    var sc = _sc(ws, nv, d)
+    var eps = sc[BS_EPS]
+    draw_momentum(pl, c, it, BAYES_P_MOMENTUM, 0, rl, _vec(ws, d, BV_SQRTM))
+    var lp0 = sc[BS_LOGP]
+    var h0 = sub(kinetic(rl, invm, d), lp0)
+    copyv(rr, rl, d)
+    copyv(rho, rl, d)
+    copyv(thl, th, d)
+    copyv(thr, th, d)
+    copyv(prop, th, d)
+    copyv(gl, g, d)
+    copyv(gr, g, d)
+    copyv(propg, g, d)
+    var lpl = lp0
+    var lpr = lp0
+    var plp = lp0
+    var log_w = Float32(0.0)
+    var depth = 0
+    var leaps = 0
+    var acc_sum = Float32(0.0)
+    var acc_n = 0
+    var diverging = False
+    while depth < pl.depth:  # H7: the doublings (an iteration bound)
+        var forward = bayes_unit(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_DIRECTION, depth) < Float32(0.5)
+        var step = eps if forward else -eps
+        var wlp: Float32
+        if forward:
+            copyv(wth, thr, d)
+            copyv(wr, rr, d)
+            copyv(wg, gr, d)
+            wlp = lpr
+        else:
+            copyv(wth, thl, d)
+            copyv(wr, rl, d)
+            copyv(wg, gl, d)
+            wlp = lpl
+        zerov(srho, d)
+        var sub_w = ninf()
+        var slp = wlp
+        var valid = True
+        var size = 1 << depth
+        for k in range(size):  # the subtree's leaves, in time order from its root
+            wlp = leapfrog(m, wth, wr, wg, invm, step)
+            leaps += 1
+            var dh = energy_delta(sub(kinetic(wr, invm, d), wlp), h0)
+            acc_sum = add(acc_sum, accept_of(-dh))
+            acc_n += 1
+            if dh > BAYES_MAX_DELTA_H:  # H3
+                diverging = True
+                valid = False
+                break
+            var lw = -dh
+            if k == 0:
+                copyv(subp, wth, d)
+                copyv(subg, wg, d)
+                slp = wlp
+                sub_w = lw
+            else:
+                var nw = lse(sub_w, lw)
+                var u = bayes_unit(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_SUBTREE, leaps - 1)
+                if u < ex(sub(lw, nw)):  # H5
+                    copyv(subp, wth, d)
+                    copyv(subg, wg, d)
+                    slp = wlp
+                sub_w = nw
+            for j in range(d):
+                srho[j] = add(srho[j], wr[j])
+            var idx_max = _bits(k >> 1)
+            if (k & 1) == 0:
+                copyv(ckr + idx_max * d, wr, d)
+                copyv(cks + idx_max * d, srho, d)
+            var idx_min = idx_max - _bits(((~k) & (k + 1)) - 1) + 1
+            var i = idx_max
+            while i >= idx_min:  # H4: the completed sub-subtrees that end at this leaf, largest index first
+                if not _persists_sub(ckr + i * d, wr, srho, cks + i * d, invm, d):
+                    valid = False
+                    break
+                i -= 1
+            if not valid:
+                break
+        if not valid:
+            break
+        if forward:
+            copyv(thr, wth, d)
+            copyv(rr, wr, d)
+            copyv(gr, wg, d)
+            lpr = wlp
+        else:
+            copyv(thl, wth, d)
+            copyv(rl, wr, d)
+            copyv(gl, wg, d)
+            lpl = wlp
+        var take = sub_w > log_w
+        if not take:  # H6
+            var u = bayes_unit(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_TOP, depth)
+            take = u < ex(sub(sub_w, log_w))
+        if take:
+            copyv(prop, subp, d)
+            copyv(propg, subg, d)
+            plp = slp
+        log_w = lse(log_w, sub_w)
+        for j in range(d):
+            rho[j] = add(rho[j], srho[j])
+        depth += 1
+        if not persists(rl, rr, rho, invm, d):  # H4 on the whole trajectory
+            break
+    copyv(th, prop, d)
+    copyv(g, propg, d)
+    sc[BS_LOGP] = plp
+    var a = div(acc_sum, Float32(acc_n)) if acc_n > 0 else Float32(0.0)
+    return Trans(a, leaps, diverging, depth)
+
+
+# ================================================================ warmup: step size and mass matrix
+
+
+@always_inline
+def find_step_size(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int):
+    """Stan's init_stepsize (H8) at the chain's current point; draws (seed, chain, it, STEP_SEARCH, trial d + i)."""
+    var d = pl.d
+    var th = _vec(ws, d, BV_POS)
+    var g = _vec(ws, d, BV_GRAD)
+    var invm = _vec(ws, d, BV_INVM)
+    var sqrtm = _vec(ws, d, BV_SQRTM)
+    var wth = _vec(ws, d, BV_WTH)
+    var wr = _vec(ws, d, BV_WR)
+    var wg = _vec(ws, d, BV_WG)
+    var sc = _sc(ws, nv, d)
+    var eps = sc[BS_EPS]
+    var direction = 0
+    for trial in range(BAYES_STEP_TRIALS):  # H8: at most 50 trials (an iteration bound)
+        copyv(wth, th, d)
+        copyv(wg, g, d)
+        draw_momentum(pl, c, it, BAYES_P_STEP_SEARCH, trial * d, wr, sqrtm)
+        var h0 = sub(kinetic(wr, invm, d), sc[BS_LOGP])
+        var lp = leapfrog(m, wth, wr, wg, invm, eps)
+        var h = sub(kinetic(wr, invm, d), lp)
+        if h != h:
+            h = pinf()
+        var delta = sub(h0, h)
+        if trial == 0:
+            direction = 1 if delta > BAYES_LOG_08 else -1
+        if direction == 1 and not (delta > BAYES_LOG_08):
+            break
+        if direction == -1 and not (delta < BAYES_LOG_08):
+            break
+        eps = mul(Float32(2.0), eps) if direction == 1 else mul(Float32(0.5), eps)
+        if eps > Float32(1.0e7) or eps == Float32(0.0):
+            sc[BS_STATUS] = Float32(STATUS_STEP_SEARCH)
+            break
+    sc[BS_EPS] = eps
+
+
+@always_inline
+def da_restart(ws: F32P, nv: Int, d: Int):
+    """Dual averaging restarts at the current step: mu = log(10 eps), s_bar = x_bar = 0, count 0."""
+    var sc = _sc(ws, nv, d)
+    sc[BS_MU] = lg(mul(Float32(10.0), sc[BS_EPS]))
+    sc[BS_SBAR] = Float32(0.0)
+    sc[BS_XBAR] = Float32(0.0)
+    sc[BS_DACOUNT] = Float32(0.0)
+
+
+@always_inline
+def da_update(pl: Plan, ws: F32P, nv: Int, accept: Float32):
+    """Stan's learn_stepsize: t += 1, eta = 1 / (t + t0), s_bar = (1 - eta) s_bar + eta (delta - a),
+    x = mu - s_bar sqrt(t) / gamma, x_bar = (1 - t^-kappa) x_bar + t^-kappa x, eps = exp(x); a above 1 is 1."""
+    var d = pl.d
+    var sc = _sc(ws, nv, d)
+    var a = accept if accept < Float32(1.0) else Float32(1.0)
+    var t = add(sc[BS_DACOUNT], Float32(1.0))
+    sc[BS_DACOUNT] = t
+    var eta = div(Float32(1.0), add(t, DA_T0))
+    var sbar = add(mul(sub(Float32(1.0), eta), sc[BS_SBAR]), mul(eta, sub(pl.target, a)))
+    sc[BS_SBAR] = sbar
+    var x = sub(sc[BS_MU], div(mul(sbar, sq(t)), DA_GAMMA))
+    var x_eta = ex(mul(-DA_KAPPA, lg(t)))
+    sc[BS_XBAR] = add(mul(sub(Float32(1.0), x_eta), sc[BS_XBAR]), mul(x_eta, x))
+    sc[BS_EPS] = ex(x)
+
+
+@always_inline
+def welford_add(ws: F32P, nv: Int, d: Int):
+    """One Welford step of the current point into the window's mean and squared-deviation sums."""
+    var th = _vec(ws, d, BV_POS)
+    var mean = _vec(ws, d, BV_WMEAN)
+    var m2 = _vec(ws, d, BV_WM2)
+    var sc = _sc(ws, nv, d)
+    var n = add(sc[BS_WCOUNT], Float32(1.0))
+    sc[BS_WCOUNT] = n
+    for i in range(d):
+        var delta = sub(th[i], mean[i])
+        mean[i] = add(mean[i], div(delta, n))
+        m2[i] = add(m2[i], mul(delta, sub(th[i], mean[i])))
+
+
+@always_inline
+def window_end_body(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P):
+    """The end of a slow adaptation window (Stan): M^-1 = (n / (n + 5)) var + 1e-3 (5 / (n + 5)), var the sample
+    variance (n - 1); the Welford sums reset; a new step-size search; dual averaging restarts."""
+    var d = pl.d
+    var nv = workspace_vectors(pl.depth)
+    var sc = _sc(ws, nv, d)
+    if sc[BS_STATUS] != Float32(0.0):
+        return
+    var invm = _vec(ws, d, BV_INVM)
+    var sqrtm = _vec(ws, d, BV_SQRTM)
+    var mean = _vec(ws, d, BV_WMEAN)
+    var m2 = _vec(ws, d, BV_WM2)
+    var n = sc[BS_WCOUNT]
+    if n >= Float32(2.0):
+        var w1 = div(n, add(n, Float32(5.0)))
+        var w2 = mul(Float32(1.0e-3), div(Float32(5.0), add(n, Float32(5.0))))
+        var nm1 = sub(n, Float32(1.0))
+        for i in range(d):
+            var v = add(mul(w1, div(m2[i], nm1)), w2)
+            invm[i] = v
+            sqrtm[i] = div(Float32(1.0), sq(v))
+    zerov(mean, d)
+    zerov(m2, d)
+    sc[BS_WCOUNT] = Float32(0.0)
+    if pl.adapt_step:
+        find_step_size(pl, m, c, it, ws, nv)
+        da_restart(ws, nv, d)
+
+
+@always_inline
+def warmup_end_body(pl: Plan, ws: F32P):
+    """The end of warmup: the step becomes exp(x_bar) (the dual average)."""
+    var d = pl.d
+    var nv = workspace_vectors(pl.depth)
+    var sc = _sc(ws, nv, d)
+    if sc[BS_STATUS] != Float32(0.0):
+        return
+    if pl.adapt_step and pl.algo != ALGO_RWM and sc[BS_DACOUNT] > Float32(0.0):
+        sc[BS_EPS] = ex(sc[BS_XBAR])
+
+
+@always_inline
+def init_body(pl: Plan, m: ModelView, c: Int, ws: F32P, init: F32P):
+    """A chain's start: unit mass matrix, the step `step_size`, the initial point (the caller's row `c` of `init`,
+    or uniform(-2, 2) in every unconstrained coordinate, up to 100 attempts until the log density and its gradient
+    are finite: attempt a draws (seed, chain, a, INIT_POS, i)), then the first step-size search and dual averaging."""
+    var d = pl.d
+    var nv = workspace_vectors(pl.depth)
+    zerov(ws, pl.stride)
+    var th = _vec(ws, d, BV_POS)
+    var g = _vec(ws, d, BV_GRAD)
+    var invm = _vec(ws, d, BV_INVM)
+    var sqrtm = _vec(ws, d, BV_SQRTM)
+    var sc = _sc(ws, nv, d)
+    for i in range(d):
+        invm[i] = Float32(1.0)
+        sqrtm[i] = Float32(1.0)
+    sc[BS_EPS] = pl.eps0
+    var ok = False
+    if pl.has_init:
+        copyv(th, init + c * d, d)
+        var lp = model_logp_grad(m, th, g)
+        ok = finite(lp)
+        for i in range(d):
+            ok = ok and finite(g[i])
+        sc[BS_LOGP] = lp
+        if not ok:
+            sc[BS_STATUS] = Float32(STATUS_BAD_INIT)
+            return
+    else:
+        for a in range(BAYES_INIT_ATTEMPTS):  # the attempts (an iteration bound)
+            for i in range(d):
+                var u = bayes_unit(pl.seed_lo, pl.seed_hi, c, a, BAYES_P_INIT_POS, i)
+                th[i] = add(Float32(-2.0), mul(Float32(4.0), u))
+            var lp = model_logp_grad(m, th, g)
+            ok = finite(lp)
+            for i in range(d):
+                ok = ok and finite(g[i])
+            sc[BS_LOGP] = lp
+            if ok:
+                break
+        if not ok:
+            sc[BS_STATUS] = Float32(STATUS_NO_INIT)
+            return
+    if pl.algo != ALGO_RWM and pl.adapt_step and pl.warmup > 0:
+        find_step_size(pl, m, c, 0, ws, nv)
+    da_restart(ws, nv, d)
+
+
+@always_inline
+def segment_body(pl: Plan, m: ModelView, c: Int, it0: Int, it1: Int, ws: F32P, out_u: F32P, ef: F32P, ei: I64P):
+    """Iterations it0 .. it1 - 1 of chain c: the transition, then (warmup) the step-size update and the Welford
+    step inside the slow windows, or (sampling) the kept draw and its extra fields. The window ends and the end of
+    warmup are their own bodies, run by the driver between segments."""
+    var d = pl.d
+    var nv = workspace_vectors(pl.depth)
+    var sc = _sc(ws, nv, d)
+    var cs = pl.chains * pl.kept
+    for it in range(it0, it1):  # the segment's iterations (sequential by nature: a Markov chain)
+        if sc[BS_STATUS] != Float32(0.0):
+            return
+        var tr: Trans
+        if pl.algo == ALGO_RWM:
+            tr = rwm_transition(pl, m, c, it, ws, nv)
+        elif pl.algo == ALGO_HMC:
+            tr = hmc_transition(pl, m, c, it, ws, nv)
+        else:
+            tr = nuts_transition(pl, m, c, it, ws, nv)
+        if it < pl.warmup:
+            if pl.algo != ALGO_RWM:
+                if pl.adapt_step:
+                    da_update(pl, ws, nv, tr.accept)
+                if pl.adapt_mass and it >= pl.win_lo and it < pl.win_hi:
+                    welford_add(ws, nv, d)
+            continue
+        var j = it - pl.warmup
+        if (j + 1) % pl.thin != 0:
+            continue
+        var s = j // pl.thin
+        var at = c * pl.kept + s
+        copyv(out_u + at * d, _vec(ws, d, BV_POS), d)
+        ef[EF_ACCEPT * cs + at] = tr.accept
+        ef[EF_ENERGY * cs + at] = -sc[BS_LOGP]
+        ei[EI_DIVERGING * cs + at] = Int64(1) if tr.diverging else Int64(0)
+        ei[EI_STEPS * cs + at] = Int64(tr.steps)
+        ei[EI_DEPTH * cs + at] = Int64(tr.depth)
+
+
+@always_inline
+def final_body(pl: Plan, c: Int, ws: F32P, pos: F32P, step: F32P, invm_out: F32P, status: F32P):
+    """A chain's last state: its position (d), step size, inverse mass diagonal (d) and status word."""
+    var d = pl.d
+    var nv = workspace_vectors(pl.depth)
+    var sc = _sc(ws, nv, d)
+    copyv(pos + c * d, _vec(ws, d, BV_POS), d)
+    copyv(invm_out + c * d, _vec(ws, d, BV_INVM), d)
+    step[c] = sc[BS_EPS]
+    status[c] = sc[BS_STATUS]

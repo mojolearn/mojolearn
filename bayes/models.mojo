@@ -1,0 +1,359 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The built-in target densities of the Bayesian sampling family (lane nf-mcmc, 2026-12-01): ONE body per model for
+the log density and its gradient, called by every sampler on the host column and in every device kernel.
+
+Every model is written on its UNCONSTRAINED parameters theta (a scale parameter is its logarithm, with the
+log-Jacobian added), as NumPyro and Stan sample. The log densities are exact up to an additive constant (the
+normalizing constants that do not depend on theta are left out). The data of a model is two float32 buffers `a`
+and `b` (read in place on the host column; uploaded once per call on the device column):
+
+    MODEL_MVN     theta = x (k)                                   a = loc (k), b = precision (k x k)
+                  log p = -1/2 (x - loc)' P (x - loc)             grad = -P (x - loc)
+                  P = covariance^-1, formed ONCE per call on the host in float64 (bayes/run.mojo) and rounded
+    MODEL_LINREG  theta = [coef (p), intercept (if fitted), log sigma]                 a = X (n x p), b = y (n)
+                  y_i ~ Normal(x_i . coef + intercept, sigma), coef_j ~ Normal(0, s0), intercept ~ Normal(0, s1),
+                  sigma ~ HalfNormal(s2)
+    MODEL_LOGREG  theta = [coef (p), intercept (if fitted)]                            a = X (n x p), b = y (n)
+                  y_i ~ Bernoulli(sigmoid(x_i . coef + intercept)), coef_j ~ Normal(0, s0), intercept ~ Normal(0, s1)
+    MODEL_HIER    theta = [mu, log tau, eta (J)] (non-centred eight schools)           a = y (J), b = sigma (J)
+                  theta_j = mu + tau eta_j, y_j ~ Normal(theta_j, sigma_j), mu ~ Normal(0, s1),
+                  tau ~ HalfCauchy(s2), eta_j ~ Normal(0, 1)
+
+THE FOLD ORDERS. A dot product over parameters is `dot4` (bayes/common.mojo). A sum over rows i (the residual sum
+of squares, the Bernoulli log likelihood, the intercept gradient) folds row i into partial (i mod 4), ascending,
+combined (p0 + p1) + (p2 + p3); the gradient of coefficient j accumulates r_i x_ij over the rows in ascending i (one
+running value per coefficient in the chain's own gradient words). The parallel axis of the family is the chain: one
+chain per device thread or host task runs this body whole, so these orders are the same on every column.
+
+A non-finite log density is returned as it is: the samplers treat it as a rejection (bayes/samplers.mojo).
+Module state: none.
+"""
+from bayes.common import (
+    F32P, add, sub, mul, div, ex, lg, l1p, sigm, sofp, dot4, dot4s, fold4, zerov, copyv,
+)
+
+comptime MODEL_MVN = 1
+comptime MODEL_LINREG = 2
+comptime MODEL_LOGREG = 3
+comptime MODEL_HIER = 4
+
+#: at most four named outputs (sites) per model
+comptime MODEL_MAX_SITES = 4
+
+
+@fieldwise_init
+struct ModelView(ImplicitlyCopyable, Movable):
+    """One model's sizes, options and the addresses of its two data buffers (no pointer field: an Int each)."""
+    var kind: Int
+    var a: Int
+    var b: Int
+    var n: Int
+    var p: Int
+    var d: Int
+    var intercept: Bool
+    var s0: Float32
+    var s1: Float32
+    var s2: Float32
+
+
+def model_dim(kind: Int, n_rows: Int, p: Int, intercept: Bool) -> Int:
+    """The number of unconstrained parameters (for MODEL_MVN and MODEL_HIER `p` is k and J)."""
+    var b = 1 if intercept else 0
+    if kind == MODEL_MVN:
+        return p
+    if kind == MODEL_LINREG:
+        return p + b + 1
+    if kind == MODEL_LOGREG:
+        return p + b
+    return 2 + p
+
+
+def model_data_words(kind: Int, n_rows: Int, p: Int, second: Bool) -> Int:
+    """The float32 words of data buffer `a` (second False) or `b` (second True)."""
+    if kind == MODEL_MVN:
+        return p * p if second else p
+    if kind == MODEL_HIER:
+        return p
+    return n_rows if second else n_rows * p
+
+
+def model_sites(kind: Int, p: Int, intercept: Bool) -> List[Int]:
+    """The size of each named output, in the order the door names them (0: absent):
+    MVN [x: k]; LINREG [coef: p, intercept: 1 or 0, sigma: 1]; LOGREG [coef: p, intercept: 1 or 0];
+    HIER [mu: 1, tau: 1, theta: J, eta: J]."""
+    var s = List[Int](length=MODEL_MAX_SITES, fill=0)
+    var b = 1 if intercept else 0
+    if kind == MODEL_MVN:
+        s[0] = p
+    elif kind == MODEL_LINREG:
+        s[0] = p
+        s[1] = b
+        s[2] = 1
+    elif kind == MODEL_LOGREG:
+        s[0] = p
+        s[1] = b
+    else:
+        s[0] = 1
+        s[1] = 1
+        s[2] = p
+        s[3] = p
+    return s^
+
+
+@always_inline
+def _half() -> Float32:
+    return Float32(0.5)
+
+
+@always_inline
+def _mvn(m: ModelView, th: F32P, g: F32P) -> Float32:
+    """MODEL_MVN: g_i = -(P r)_i row by row with r = x - loc, log p = -1/2 sum_i r_i (P r)_i. Row i of P r folds
+    over j in the stated order (partial j mod 4); r_j is recomputed per row (exact: the same subtraction), so the
+    body needs no scratch words."""
+    var k = m.d
+    var loc = _ptr(m.a)
+    var prec = _ptr(m.b)
+    var p0 = Float32(0.0)
+    var p1 = Float32(0.0)
+    var p2 = Float32(0.0)
+    var p3 = Float32(0.0)
+    for i in range(k):
+        var row = prec + i * k
+        var q0 = Float32(0.0)
+        var q1 = Float32(0.0)
+        var q2 = Float32(0.0)
+        var q3 = Float32(0.0)
+        for j in range(k):
+            var t = mul(row[j], sub(th[j], loc[j]))
+            var lane = j - (j // 4) * 4
+            if lane == 0:
+                q0 = add(q0, t)
+            elif lane == 1:
+                q1 = add(q1, t)
+            elif lane == 2:
+                q2 = add(q2, t)
+            else:
+                q3 = add(q3, t)
+        var pr = fold4(q0, q1, q2, q3)
+        g[i] = -pr
+        var term = mul(sub(th[i], loc[i]), pr)
+        var lane_i = i - (i // 4) * 4
+        if lane_i == 0:
+            p0 = add(p0, term)
+        elif lane_i == 1:
+            p1 = add(p1, term)
+        elif lane_i == 2:
+            p2 = add(p2, term)
+        else:
+            p3 = add(p3, term)
+    return -mul(_half(), fold4(p0, p1, p2, p3))
+
+
+@always_inline
+def _ptr(addr: Int) -> F32P:
+    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_origin_cast[MutAnyOrigin]()
+
+
+@always_inline
+def _prior(th: F32P, g: F32P, j0: Int, count: Int, inv_var: Float32) -> Float32:
+    """Normal(0, s) priors on theta[j0 .. j0 + count): returns -1/2 sum theta_j^2 / s^2 (stated fold order over j)
+    and adds -theta_j / s^2 to each gradient word."""
+    var p0 = Float32(0.0)
+    var p1 = Float32(0.0)
+    var p2 = Float32(0.0)
+    var p3 = Float32(0.0)
+    for t in range(count):
+        var v = th[j0 + t]
+        var w = mul(v, inv_var)
+        g[j0 + t] = sub(g[j0 + t], w)
+        var term = mul(v, w)
+        var lane = t - (t // 4) * 4
+        if lane == 0:
+            p0 = add(p0, term)
+        elif lane == 1:
+            p1 = add(p1, term)
+        elif lane == 2:
+            p2 = add(p2, term)
+        else:
+            p3 = add(p3, term)
+    return -mul(_half(), fold4(p0, p1, p2, p3))
+
+
+@always_inline
+def _regression(m: ModelView, th: F32P, g: F32P, logistic: Bool) -> Float32:
+    """MODEL_LINREG and MODEL_LOGREG (module docstring). One pass over the rows in ascending order: the linear
+    predictor eta_i = dot4(x_i, coef) + intercept, the residual r_i (y_i - eta_i, or y_i - sigmoid(eta_i)), the
+    row's likelihood term into partial (i mod 4), and r_i x_ij into gradient word j."""
+    var n = m.n
+    var p = m.p
+    var b = 1 if m.intercept else 0
+    var x = _ptr(m.a)
+    var y = _ptr(m.b)
+    zerov(g, m.d)
+    var b0 = th[p] if m.intercept else Float32(0.0)
+    var p0 = Float32(0.0)
+    var p1 = Float32(0.0)
+    var p2 = Float32(0.0)
+    var p3 = Float32(0.0)
+    var r0 = Float32(0.0)
+    var r1 = Float32(0.0)
+    var r2 = Float32(0.0)
+    var r3 = Float32(0.0)
+    for i in range(n):
+        var row = x + i * p
+        var eta = add(dot4(row, th, p), b0)
+        var yi = y[i]
+        var r: Float32
+        var term: Float32
+        if logistic:
+            # log p(y | eta) = y eta - softplus(eta); d/d eta = y - sigmoid(eta)
+            r = sub(yi, sigm(eta))
+            term = sub(mul(yi, eta), sofp(eta))
+        else:
+            r = sub(yi, eta)
+            term = mul(r, r)
+        for j in range(p):
+            g[j] = add(g[j], mul(r, row[j]))
+        var lane = i - (i // 4) * 4
+        if lane == 0:
+            p0 = add(p0, term)
+            r0 = add(r0, r)
+        elif lane == 1:
+            p1 = add(p1, term)
+            r1 = add(r1, r)
+        elif lane == 2:
+            p2 = add(p2, term)
+            r2 = add(r2, r)
+        else:
+            p3 = add(p3, term)
+            r3 = add(r3, r)
+    var like = fold4(p0, p1, p2, p3)
+    var rsum = fold4(r0, r1, r2, r3)
+    if logistic:
+        if m.intercept:
+            g[p] = rsum
+        var lp = like
+        lp = add(lp, _prior(th, g, 0, p, div(Float32(1.0), mul(m.s0, m.s0))))
+        if m.intercept:
+            lp = add(lp, _prior(th, g, p, 1, div(Float32(1.0), mul(m.s1, m.s1))))
+        return lp
+    # Gaussian: sigma = exp(ls), 1 / sigma^2 = exp(-2 ls); like is the residual sum of squares
+    var ls = th[p + b]
+    var inv_s2 = ex(mul(Float32(-2.0), ls))
+    var sigma = ex(ls)
+    var nf = Float32(n)
+    for j in range(p):
+        g[j] = mul(g[j], inv_s2)
+    if m.intercept:
+        g[p] = mul(rsum, inv_s2)
+    var quad = mul(like, inv_s2)
+    # HalfNormal(s2) on sigma: -1/2 sigma^2 / s2^2; the Jacobian of sigma = exp(ls) adds ls
+    var sig2 = mul(sigma, sigma)
+    var hn = div(sig2, mul(m.s2, m.s2))
+    var lp = sub(sub(mul(-nf, ls), mul(_half(), quad)), mul(_half(), hn))
+    lp = add(lp, ls)
+    g[p + b] = add(sub(sub(quad, nf), hn), Float32(1.0))
+    lp = add(lp, _prior(th, g, 0, p, div(Float32(1.0), mul(m.s0, m.s0))))
+    if m.intercept:
+        lp = add(lp, _prior(th, g, p, 1, div(Float32(1.0), mul(m.s1, m.s1))))
+    return lp
+
+
+@always_inline
+def _hier(m: ModelView, th: F32P, g: F32P) -> Float32:
+    """MODEL_HIER (module docstring): one pass over the J groups in ascending order (partials by j mod 4)."""
+    var nj = m.p
+    var yv = _ptr(m.a)
+    var sv = _ptr(m.b)
+    var mu = th[0]
+    var lt = th[1]
+    var tau = ex(lt)
+    var p0 = Float32(0.0)
+    var p1 = Float32(0.0)
+    var p2 = Float32(0.0)
+    var p3 = Float32(0.0)
+    var a0 = Float32(0.0)
+    var a1 = Float32(0.0)
+    var a2 = Float32(0.0)
+    var a3 = Float32(0.0)
+    var b0 = Float32(0.0)
+    var b1 = Float32(0.0)
+    var b2 = Float32(0.0)
+    var b3 = Float32(0.0)
+    for j in range(nj):
+        var e = th[2 + j]
+        var thj = add(mu, mul(tau, e))
+        var dev = sub(yv[j], thj)
+        var s = sv[j]
+        var r = div(dev, mul(s, s))
+        # the group's term: -1/2 dev r - 1/2 eta^2
+        var term = add(mul(dev, r), mul(e, e))
+        g[2 + j] = sub(mul(tau, r), e)
+        var re = mul(r, e)
+        var lane = j - (j // 4) * 4
+        if lane == 0:
+            p0 = add(p0, term)
+            a0 = add(a0, r)
+            b0 = add(b0, re)
+        elif lane == 1:
+            p1 = add(p1, term)
+            a1 = add(a1, r)
+            b1 = add(b1, re)
+        elif lane == 2:
+            p2 = add(p2, term)
+            a2 = add(a2, r)
+            b2 = add(b2, re)
+        else:
+            p3 = add(p3, term)
+            a3 = add(a3, r)
+            b3 = add(b3, re)
+    var lp = -mul(_half(), fold4(p0, p1, p2, p3))
+    var inv_m = div(Float32(1.0), mul(m.s1, m.s1))
+    g[0] = sub(fold4(a0, a1, a2, a3), mul(mu, inv_m))
+    lp = sub(lp, mul(_half(), mul(mul(mu, mu), inv_m)))
+    # HalfCauchy(s2) on tau: -log(1 + (tau / s2)^2); Jacobian + lt
+    var u = div(tau, m.s2)
+    var u2 = mul(u, u)
+    var one_u2 = add(Float32(1.0), u2)
+    lp = add(sub(lp, l1p(u2)), lt)
+    g[1] = add(sub(mul(tau, fold4(b0, b1, b2, b3)), div(mul(Float32(2.0), u2), one_u2)), Float32(1.0))
+    return lp
+
+
+@always_inline
+def model_logp_grad(m: ModelView, th: F32P, g: F32P) -> Float32:
+    """THE ONE BODY of every model: the log density at `th` (d words), its gradient written to `g` (d words)."""
+    if m.kind == MODEL_MVN:
+        return _mvn(m, th, g)
+    if m.kind == MODEL_HIER:
+        return _hier(m, th, g)
+    return _regression(m, th, g, m.kind == MODEL_LOGREG)
+
+
+@always_inline
+def constrain_body(m: ModelView, u: F32P, draw: Int, n_draws: Int, s0: F32P, s1: F32P, s2: F32P, s3: F32P):
+    """One draw's unconstrained words `u` (d) into the named outputs: site t's word j of draw `draw` goes to
+    s_t[draw * size_t + j] (each site array is (draws, size_t), C order). Scale parameters leave as exp(.)."""
+    if m.kind == MODEL_MVN:
+        copyv(s0 + draw * m.d, u, m.d)
+        return
+    if m.kind == MODEL_LINREG or m.kind == MODEL_LOGREG:
+        var p = m.p
+        copyv(s0 + draw * p, u, p)
+        var b = 0
+        if m.intercept:
+            s1[draw] = u[p]
+            b = 1
+        if m.kind == MODEL_LINREG:
+            s2[draw] = ex(u[p + b])
+        return
+    var nj = m.p
+    var mu = u[0]
+    var tau = ex(u[1])
+    s0[draw] = mu
+    s1[draw] = tau
+    for j in range(nj):
+        var e = u[2 + j]
+        s2[draw * nj + j] = add(mu, mul(tau, e))
+        s3[draw * nj + j] = e
