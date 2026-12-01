@@ -117,6 +117,35 @@ def _(ml, X, yc, yr, Xh=None):
         plain=parts(ml.NearestNeighborMatch(caliper=None, shuffle=False))), form="scalar")
 
 
+@lane("fn-causal-uplift")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.SLearner, TLearner and XLearner and the uplift curves and scores (lane nf-causal, 2026-12-01;
+    RECORD OWED): 240 rows of 3 covariates of `_causal_fixture`; each learner's coefficient words, effects and mean
+    effect on 40 held-out rows (the X-learner with a C = 10 propensity model); the uplift and Qini curves of the
+    T-learner's effect rounded to hundredths (ties on purpose) against a binary outcome, the perfect curves and the
+    two scores (Qini with and without a negative effect)."""
+    Xc, t, y = _causal_fixture(240, 3, "fn-causal-uplift")
+    Xq = np.ascontiguousarray(Xc[:40])
+
+    def parts(m):
+        m.fit(y, t, X=Xc)
+        return _functions_d(m.models_coef_, m.effect(Xq), float(m.ate(Xq)))
+
+    def curves():
+        u = np.round(np.asarray(ml.TLearner().fit(y, t, X=Xc).effect(Xc)), 2)
+        yb = (y > np.median(y)).astype(np.float64)
+        return _functions_d(ml.uplift_curve(yb, u, t), ml.qini_curve(yb, u, t), ml.perfect_uplift_curve(yb, t),
+                            ml.perfect_qini_curve(yb, t), ml.perfect_qini_curve(yb, t, negative_effect=False),
+                            float(ml.uplift_auc_score(yb, u, t)), float(ml.qini_auc_score(yb, u, t)),
+                            float(ml.qini_auc_score(yb, u, t, negative_effect=False)))
+
+    return _functions_resident(ml, "XLearner", lambda p: dict(
+        s=parts(ml.SLearner()),
+        t=parts(ml.TLearner()),
+        x=parts(ml.XLearner(propensity_model=ml.LogisticRegressionPropensityModel(C=10.0))),
+        curves=curves()), form="scalar")
+
+
 _one_sided("fn-causal-ipw", missing="gpu",
            reason="the propensity model, trimming, overlap diagnostics and IPW run on the host cores (float64 "
                   "estimates around the CPU LogisticRegression fit); device='gpu' is refused by name")
@@ -127,4 +156,7 @@ _one_sided("fn-causal-match", missing="gpu",
            reason="NearestNeighborMatch runs on the host cores (greedy matching without replacement is sequential "
                   "by nature; with replacement the treated rows are split across the cores); device='gpu' is "
                   "refused by name")
-_batch_decl(_CAUSAL_BATCH_NA, "fn-causal-ipw", "fn-causal-dr", "fn-causal-match")
+_one_sided("fn-causal-uplift", missing="gpu",
+           reason="the S-, T- and X-learner (CPU LinearRegression and LogisticRegression fits) and the uplift curves "
+                  "(a sort and prefix sums) run on the host cores; device='gpu' is refused by name")
+_batch_decl(_CAUSAL_BATCH_NA, "fn-causal-ipw", "fn-causal-dr", "fn-causal-match", "fn-causal-uplift")

@@ -11,6 +11,7 @@ from std.testing import TestSuite
 from causal.checks.ipw_check import run_checks as ipw_checks
 from causal.checks.dr_check import run_checks as dr_checks
 from causal.checks.match_check import run_checks as match_checks
+from causal.checks.uplift_check import run_checks as uplift_checks
 
 
 def test_ipw() raises:
@@ -23,6 +24,10 @@ def test_dr() raises:
 
 def test_match() raises:
     match_checks()
+
+
+def test_uplift() raises:
+    uplift_checks()
 
 
 def main() raises:

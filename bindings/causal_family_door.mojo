@@ -18,6 +18,7 @@ from bindings.causal_ipw_door import (
 )
 from bindings.causal_dr_door import causal_dr_fit, causal_dr_effect
 from bindings.causal_match_door import causal_match
+from bindings.causal_uplift_door import causal_meta_fit, causal_meta_effect, causal_uplift_curve, causal_uplift_score
 
 #: The operation words of `x_causal_call(op, args, context)`; python/mojolearn/_causal_door.py spells the same
 #: numbers.
@@ -76,6 +77,14 @@ def causal_call(op: Int, args: PythonObject, context: PythonObject) raises -> Py
         return causal_dr_effect(args, context)
     if op == CAUSAL_OP_MATCH:
         return causal_match(args, context)
+    if op == CAUSAL_OP_META_FIT:
+        return causal_meta_fit(args, context)
+    if op == CAUSAL_OP_META_EFFECT:
+        return causal_meta_effect(args, context)
+    if op == CAUSAL_OP_UPLIFT_CURVE:
+        return causal_uplift_curve(args, context)
+    if op == CAUSAL_OP_UPLIFT_SCORE:
+        return causal_uplift_score(args, context)
     raise Error("RuntimeError: unknown native causal operation " + String(op))
 
 

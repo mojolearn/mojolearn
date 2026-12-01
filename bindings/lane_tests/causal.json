@@ -7,5 +7,6 @@
  ],
  "fn-causal-ipw": "causal",
  "fn-causal-dr": "causal",
- "fn-causal-match": "causal"
+ "fn-causal-match": "causal",
+ "fn-causal-uplift": "causal"
 }

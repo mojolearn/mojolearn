@@ -9,13 +9,27 @@ natively inside that one call (lane nf-causal, 2026-12-01).
 """
 from ._causal_door import (
     CALL as _CALL, CONTEXT as _CONTEXT, PROPENSITY_FIT, PROPENSITY_PREDICT, TRIM, OVERLAP, IPW_FIT, INTERVAL,
-    DR_FIT, DR_EFFECT, MATCH,
+    DR_FIT, DR_EFFECT, MATCH, META_FIT, META_EFFECT, UPLIFT_CURVE, UPLIFT_SCORE,
 )
 
 __all__ = [
     "LogisticRegressionPropensityModel", "compute_propensity_score", "trim_propensity", "overlap_diagnostics",
-    "OverlapResult", "IPWEstimator", "DRLearner", "NearestNeighborMatch",
+    "OverlapResult", "IPWEstimator", "DRLearner", "NearestNeighborMatch", "SLearner", "TLearner", "XLearner",
+    "uplift_curve", "qini_curve", "perfect_uplift_curve", "perfect_qini_curve", "uplift_auc_score",
+    "qini_auc_score",
 ]
+
+# the learner kinds of bindings/causal_uplift_door.mojo (causal/meta.mojo META_S, META_T, META_X)
+_META_S = 0
+_META_T = 1
+_META_X = 2
+# the curve and score kinds of bindings/causal_uplift_door.mojo
+_CURVE_UPLIFT = 0
+_CURVE_QINI = 1
+_CURVE_PERFECT_UPLIFT = 2
+_CURVE_PERFECT_QINI = 3
+_SCORE_UPLIFT = 0
+_SCORE_QINI = 1
 
 _DEFAULT_CLIP = (1e-3, 1 - 1e-3)
 
@@ -562,3 +576,262 @@ class NearestNeighborMatch:
     def att_interval(self, alpha=0.05):
         """Normal confidence interval of the fitted ATT at level ``1 - alpha``."""
         return _CALL(INTERVAL, (self.att_, self.att_stderr_, alpha), _CONTEXT)
+
+
+class _MetaLearner:
+    """The shared methods of the S-, T- and X-learner (one native call each)."""
+
+    _kind = _META_S
+
+    def fit(self, Y, T, *, X, inference=None):
+        """Fit the learner.
+
+        Parameters
+        ----------
+        Y : array-like of shape (n_samples,)
+            Outcome.
+        T : array-like of shape (n_samples,)
+            Treatment indicator (0 or 1); each arm needs at least two rows.
+        X : array-like of shape (n_samples, n_features)
+            Covariates.
+        inference : None, default None
+            Must be None.
+
+        Returns
+        -------
+        self
+        """
+        return _CALL(META_FIT, (self, self._kind, Y, T, X, inference), _CONTEXT)
+
+    def effect(self, X=None, *, T0=0, T1=1):
+        """Conditional average treatment effect of each row of ``X``.
+
+        Returns
+        -------
+        effect : Array of shape (n_rows,), float64
+        """
+        return _CALL(META_EFFECT, (self, self._kind, X, False, T0, T1), _CONTEXT)
+
+    def ate(self, X=None, *, T0=0, T1=1):
+        """Mean of ``effect(X)``.
+
+        Returns
+        -------
+        ate : float
+        """
+        return _CALL(META_EFFECT, (self, self._kind, X, True, T0, T1), _CONTEXT)
+
+    def predict(self, X):
+        """Conditional average treatment effect of each row of ``X`` (causalml's name for ``effect``)."""
+        return _CALL(META_EFFECT, (self, self._kind, X, False, 0, 1), _CONTEXT)
+
+
+class SLearner(_MetaLearner):
+    """S-learner: one outcome model with the treatment as a feature.
+
+    Follows econml's ``SLearner``. The model is fitted on ``[X, T]``; the effect is ``f(x, 1) - f(x, 0)``, which for
+    a linear model is the coefficient of ``T`` on every row. econml requires ``overall_model``; here None is
+    ``LinearRegression()``.
+
+    Parameters
+    ----------
+    overall_model : LinearRegression, Ridge or None, default None
+        Mojolearn regressor whose parameters fit the outcome model.
+    categories : 'auto', default 'auto'
+        The treatment is 0 or 1.
+    allow_missing : bool, default False
+        Must be False.
+    device : {None, 'cpu'}, default None
+
+    Attributes
+    ----------
+    models_coef_ : Array of shape (1, n_features + 2), float32
+        The model's coefficients on ``X`` and ``T``, then its intercept.
+    n_features_in_ : int
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn.causal import SLearner
+    >>> X = np.arange(8, dtype=np.float32).reshape(-1, 1)
+    >>> T = np.array([0, 1] * 4)
+    >>> est = SLearner().fit(X[:, 0] + 2.0 * T, T, X=X)
+    """
+
+    _kind = _META_S
+
+    def __init__(self, *, overall_model=None, categories="auto", allow_missing=False, device=None):
+        self.overall_model = overall_model
+        self.categories = categories
+        self.allow_missing = allow_missing
+        self.device = device
+
+
+class TLearner(_MetaLearner):
+    """T-learner: one outcome model per arm.
+
+    Follows econml's ``TLearner``: ``mu0`` is fitted on the control rows and ``mu1`` on the treated rows; the effect
+    is ``mu1(x) - mu0(x)``. econml requires ``models``; here None is ``LinearRegression()`` for both arms.
+
+    Parameters
+    ----------
+    models : LinearRegression, Ridge, a tuple of two of them, or None, default None
+        Mojolearn regressor(s): one for both arms, or (control, treated).
+    categories : 'auto', default 'auto'
+    allow_missing : bool, default False
+    device : {None, 'cpu'}, default None
+
+    Attributes
+    ----------
+    models_coef_ : Array of shape (2, n_features + 1), float32
+        Rows ``mu0`` and ``mu1``: coefficients then intercept.
+    n_features_in_ : int
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn.causal import TLearner
+    >>> X = np.arange(8, dtype=np.float32).reshape(-1, 1)
+    >>> T = np.array([0, 1] * 4)
+    >>> cate = TLearner().fit(X[:, 0] * (1 + T), T, X=X).effect(X)
+    """
+
+    _kind = _META_T
+
+    def __init__(self, *, models=None, categories="auto", allow_missing=False, device=None):
+        self.models = models
+        self.categories = categories
+        self.allow_missing = allow_missing
+        self.device = device
+
+
+class XLearner(_MetaLearner):
+    """X-learner of Kunzel, Sekhon, Bickel and Yu (2019).
+
+    Follows econml's ``XLearner``. Stage one fits ``mu0`` and ``mu1`` as the T-learner and a propensity model ``g``;
+    stage two fits ``tau1`` on the treated rows' imputed effects ``Y - mu0(X)`` and ``tau0`` on the control rows'
+    ``mu1(X) - Y``. The effect is ``g(x) tau0(x) + (1 - g(x)) tau1(x)``. econml requires ``models``; here None is
+    ``LinearRegression()``.
+
+    Parameters
+    ----------
+    models : LinearRegression, Ridge, a tuple of two of them, or None, default None
+        Outcome models: one for both arms, or (control, treated).
+    cate_models : LinearRegression, Ridge, a tuple of two of them, or None, default None
+        Models of the imputed effects; None uses ``models``.
+    propensity_model : LogisticRegression, LogisticRegressionPropensityModel or None, default None
+        None is ``LogisticRegression()``, econml's default.
+    categories : 'auto', default 'auto'
+    allow_missing : bool, default False
+    device : {None, 'cpu'}, default None
+
+    Attributes
+    ----------
+    models_coef_ : Array of shape (5, n_features + 1), float32
+        Rows ``mu0``, ``mu1``, ``tau0``, ``tau1`` and the propensity model: coefficients then intercept.
+    n_features_in_ : int
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn.causal import XLearner
+    >>> rng = np.random.default_rng(0)
+    >>> X = rng.normal(size=(200, 2)).astype(np.float32)
+    >>> T = (rng.random(200) < 0.4).astype(np.int64)
+    >>> cate = XLearner().fit(X[:, 0] + T * (1.0 + X[:, 1]), T, X=X).effect(X[:5])
+    """
+
+    _kind = _META_X
+
+    def __init__(self, *, models=None, cate_models=None, propensity_model=None, categories="auto",
+                 allow_missing=False, device=None):
+        self.models = models
+        self.cate_models = cate_models
+        self.propensity_model = propensity_model
+        self.categories = categories
+        self.allow_missing = allow_missing
+        self.device = device
+
+
+def uplift_curve(y_true, uplift, treatment, *, device=None):
+    """Uplift curve, as scikit-uplift's ``uplift_curve``.
+
+    Rows are taken in order of decreasing ``uplift``; at the end of every run of equal uplift the curve is
+    ``(mean y of treated - mean y of control) * k`` over the first ``k`` rows (a mean over no rows is 0). The curve
+    starts at (0, 0).
+
+    Parameters
+    ----------
+    y_true : array-like of shape (n_samples,)
+        Outcome.
+    uplift : array-like of shape (n_samples,)
+        Predicted uplift.
+    treatment : array-like of shape (n_samples,)
+        Treatment indicator (0 or 1).
+    device : {None, 'cpu'}, default None
+
+    Returns
+    -------
+    x : Array of shape (n_points,), float64
+        Number of rows targeted.
+    y : Array of shape (n_points,), float64
+        Curve value.
+
+    Examples
+    --------
+    >>> from mojolearn.causal import uplift_curve
+    >>> x, y = uplift_curve([1, 0, 1, 0], [0.9, 0.5, 0.3, 0.1], [1, 1, 0, 0])
+    """
+    return _CALL(UPLIFT_CURVE, (_CURVE_UPLIFT, y_true, uplift, treatment, True, device), _CONTEXT)
+
+
+def qini_curve(y_true, uplift, treatment, *, device=None):
+    """Qini curve, as scikit-uplift's ``qini_curve``: ``y_t - y_c * n_t / n_c`` over the first ``k`` rows in order
+    of decreasing uplift (sums of the outcome and counts of the treated and control rows among them).
+
+    Returns
+    -------
+    x, y : Array of shape (n_points,), float64
+    """
+    return _CALL(UPLIFT_CURVE, (_CURVE_QINI, y_true, uplift, treatment, True, device), _CONTEXT)
+
+
+def perfect_uplift_curve(y_true, treatment, *, device=None):
+    """Uplift curve of the ideal ordering of a binary outcome, as scikit-uplift's ``perfect_uplift_curve``.
+
+    Returns
+    -------
+    x, y : Array of shape (n_points,), float64
+    """
+    return _CALL(UPLIFT_CURVE, (_CURVE_PERFECT_UPLIFT, y_true, None, treatment, True, device), _CONTEXT)
+
+
+def perfect_qini_curve(y_true, treatment, negative_effect=True, *, device=None):
+    """Qini curve of the ideal ordering of a binary outcome, as scikit-uplift's ``perfect_qini_curve``.
+
+    Returns
+    -------
+    x, y : Array of shape (3,), float64
+    """
+    return _CALL(UPLIFT_CURVE, (_CURVE_PERFECT_QINI, y_true, None, treatment, negative_effect, device), _CONTEXT)
+
+
+def uplift_auc_score(y_true, uplift, treatment, *, device=None):
+    """Normalized area under the uplift curve, as scikit-uplift's ``uplift_auc_score``: (area - baseline) /
+    (perfect area - baseline), areas by the trapezoid rule. ``y_true`` must be binary.
+
+    Returns
+    -------
+    score : float
+    """
+    return _CALL(UPLIFT_SCORE, (_SCORE_UPLIFT, y_true, uplift, treatment, True, device), _CONTEXT)
+
+
+def qini_auc_score(y_true, uplift, treatment, negative_effect=True, *, device=None):
+    """Normalized area under the Qini curve, as scikit-uplift's ``qini_auc_score``. ``y_true`` must be binary.
+
+    Returns
+    -------
+    score : float
+    """
+    return _CALL(UPLIFT_SCORE, (_SCORE_QINI, y_true, uplift, treatment, negative_effect, device), _CONTEXT)

@@ -1,0 +1,13 @@
+diff --git a/causal/matching.mojo b/causal/matching.mojo
+index b541d18653..11b94aa2da 100644
+--- a/causal/matching.mojo
++++ b/causal/matching.mojo
+@@ -59,7 +59,7 @@ struct MatchResult(Movable):
+ @always_inline
+ def _better(da: Float64, ra: Int, db: Float64, rb: Int) -> Bool:
+     """THE TIE RULE: (distance, control row) ascending."""
+-    return da < db or (da == db and ra < rb)
++    return da < db or (da == db and ra > rb)  # SABOTAGE causal-match (lane nf-causal): equal distances go to the larger row
+ 
+ 
+ def _find_right(nxt: WP, start: Int, nc: Int, compress: Bool) -> Int:
