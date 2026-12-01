@@ -1,0 +1,332 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""One request of the state-space family as typed words (lane nf-kalman, 2026-12-01).
+
+ONE REQUEST, TWO COLUMNS. The door (bindings/statespace_door.mojo) admits the inputs and writes one request: Int64
+words holding the sizes, the options, the addresses of the admitted input words and of the output buffers the door
+owns for the call. The host column (statespace/host.mojo `ss_run_host`) and the device column
+(statespace/device.mojo `ss_run_device`) read the same words with `ss_request_read` and write the same outputs, word
+for word. Floats travel as their float32 bits. No Python object, no module state.
+
+THE BATCH. B independent filters, each over T steps: observations x (B, T, m). Every model array is either shared
+by the B filters (its `_per` word 0) or given per filter (its `_per` word 1: a leading B axis). The dimension bucket
+`nb` (4, 8 or 16: the least power of two >= max(n, m, 4)) sizes the workspace slots and the reduction trees
+(statespace/arith.mojo `tdot`); it is decided once, in the door, from n and m only.
+"""
+from std.memory import bitcast
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
+
+# ---------------------------------------------------------------- operations
+
+comptime SS_OP_FILTER = 1
+comptime SS_OP_SMOOTH = 2
+comptime SS_OP_LOGLIK = 3
+comptime SS_OP_INFO = 4
+
+# kinds of model
+comptime SS_KIND_LINEAR = 0
+comptime SS_KIND_EKF = 1
+comptime SS_KIND_UKF = 2
+
+#: the largest state or observation dimension
+comptime SS_MAX_DIM = 16
+
+# ---------------------------------------------------------------- status words (per filter, int32)
+# status = (step << 4) | code; 0 is success. The run raises the first nonzero filter's words (lowest filter index).
+
+comptime SS_ST_S_NOT_PD = 1
+comptime SS_ST_PRED_NOT_PD = 2
+comptime SS_ST_F_SINGULAR = 3
+comptime SS_ST_R_SINGULAR = 4
+comptime SS_ST_P0_SINGULAR = 5
+comptime SS_ST_G_SINGULAR = 6
+comptime SS_ST_P_NOT_PD = 7
+comptime SS_ST_DOWNDATE = 8
+comptime SS_ST_Q_NOT_PD = 9
+comptime SS_ST_R_NOT_PD = 10
+comptime SS_ST_RANGE_ZERO = 11
+
+# the built-in nonlinear models (statespace/nonlinear.mojo)
+comptime SS_TM_CV = 1  # constant velocity, state (px, py, vx, vy)
+comptime SS_TM_CT = 2  # constant turn, state (px, py, vx, vy, omega)
+comptime SS_OM_POS = 1  # position, observation (px, py)
+comptime SS_OM_RB = 2  # range and bearing from a sensor at (sx, sy), observation (r, theta)
+
+
+@always_inline
+def ss_status(code: Int, step: Int) -> Int32:
+    return Int32((step << 4) | code)
+
+
+def ss_status_text(word: Int32, filt: Int) -> String:
+    """The refusal of a nonzero status word, naming the filter and the step."""
+    var code = Int(word) & 15
+    var step = Int(word) >> 4
+    var at = String(" (filter ") + String(filt) + ", step " + String(step) + ")"
+    if code == SS_ST_S_NOT_PD:
+        return "ValueError: the innovation covariance H P H' + R is not positive definite" + at
+    if code == SS_ST_PRED_NOT_PD:
+        return (String("ValueError: the predicted state covariance is not positive definite, so the smoother gain")
+                + " is undefined" + at + "; give a positive definite transition_covariance")
+    if code == SS_ST_F_SINGULAR:
+        return "ValueError: the information filter needs an invertible transition_matrices" + at
+    if code == SS_ST_R_SINGULAR:
+        return "ValueError: the information filter needs an invertible observation_covariance" + at
+    if code == SS_ST_P0_SINGULAR:
+        return "ValueError: initial_state_covariance is singular; pass the initial information instead" + at
+    if code == SS_ST_G_SINGULAR:
+        return "ValueError: the information prediction I + M Q is singular" + at
+    if code == SS_ST_P_NOT_PD:
+        return "ValueError: the state covariance is not positive definite at the sigma-point step" + at
+    if code == SS_ST_DOWNDATE:
+        return "ValueError: the square-root update lost positive definiteness (Cholesky downdate failed)" + at
+    if code == SS_ST_Q_NOT_PD:
+        return "ValueError: transition_covariance is not positive definite (the square-root form factors it)" + at
+    if code == SS_ST_R_NOT_PD:
+        return "ValueError: observation_covariance is not positive definite (the square-root form factors it)" + at
+    if code == SS_ST_RANGE_ZERO:
+        return "ValueError: a state sits on the sensor (range 0), where the bearing is undefined" + at
+    return "RuntimeError: unknown state-space status " + String(Int(word)) + at
+
+
+# ---------------------------------------------------------------- workspace (per filter)
+
+#: matrix slots: 0 .. 13 the filters' matrices, 14 .. 17 the square-root forms' compound matrix and reflector
+comptime SS_NMAT = 18
+comptime SS_NVEC = 12
+comptime SS_NSIG = 3
+
+
+def ss_bucket(n: Int, m: Int) -> Int:
+    """The dimension bucket: 4, 8 or 16 (the least power of two >= max(n, m, 4)); 0 past SS_MAX_DIM."""
+    var d = max(n, max(m, 4))
+    if d <= 4:
+        return 4
+    if d <= 8:
+        return 8
+    if d <= 16:
+        return 16
+    return 0
+
+
+def ss_ws_words(nb: Int) -> Int:
+    """Words of one filter's workspace: SS_NMAT matrix slots of nb x nb, SS_NVEC vector slots of nb, and the sigma
+    points of the unscented filter (2 nb + 1 points of nb words, SS_NSIG sets)."""
+    return SS_NMAT * nb * nb + SS_NVEC * nb + SS_NSIG * (2 * nb + 1) * nb + 4 * (2 * nb + 1)
+
+
+def ss_local_words(nb: Int) -> Int:
+    """Words of a kernel's own frame workspace: the whole layout on Apple (Metal returns zeros over a device
+    workspace, AGENTS.md part 6), one word elsewhere (CUDA reserves a kernel's frame for every resident thread)."""
+    comptime if TARGET_HAS_APPLE_GPU:
+        return ss_ws_words(nb)
+    else:
+        return 1
+
+
+def ss_arena_words(nb: Int, filters: Int) -> Int:
+    """Words of the device workspace for `filters` threads: one on Apple (unused), the layout's elsewhere."""
+    comptime if TARGET_HAS_APPLE_GPU:
+        return 1
+    else:
+        return max(1, filters) * ss_ws_words(nb)
+
+
+# ---------------------------------------------------------------- the request
+
+
+struct KalmanRequest(Copyable, Movable):
+    """One call: sizes, options and addresses (module docstring). Floats are float32 bits in an Int."""
+    var op: Int
+    var kind: Int
+    var nb: Int
+    var nf: Int  # B, the filters
+    var nt: Int  # T, the steps
+    var n: Int
+    var m: Int
+    var x: Int
+    var f: Int
+    var f_per: Int
+    var h: Int
+    var h_per: Int
+    var q: Int
+    var q_per: Int
+    var r: Int
+    var r_per: Int
+    var bo: Int
+    var bo_per: Int
+    var dof: Int
+    var dof_per: Int
+    var x0: Int
+    var x0_per: Int
+    var p0: Int
+    var p0_per: Int
+    var info0: Int  # 1: the information prior below replaces x0 / P0
+    var iv0: Int
+    var iv0_per: Int
+    var im0: Int
+    var im0_per: Int
+    var out_mean: Int
+    var out_cov: Int
+    var out_ll: Int
+    var out_status: Int
+    var tmodel: Int
+    var omodel: Int
+    var sqrt_form: Int
+    var p_dt: Int
+    var p_sx: Int
+    var p_sy: Int
+    var p_alpha: Int
+    var p_beta: Int
+    var p_kappa: Int
+
+    def __init__(out self):
+        self.op = 0
+        self.kind = SS_KIND_LINEAR
+        self.nb = 4
+        self.nf = 0
+        self.nt = 0
+        self.n = 0
+        self.m = 0
+        self.x = 0
+        self.f = 0
+        self.f_per = 0
+        self.h = 0
+        self.h_per = 0
+        self.q = 0
+        self.q_per = 0
+        self.r = 0
+        self.r_per = 0
+        self.bo = 0
+        self.bo_per = 0
+        self.dof = 0
+        self.dof_per = 0
+        self.x0 = 0
+        self.x0_per = 0
+        self.p0 = 0
+        self.p0_per = 0
+        self.info0 = 0
+        self.iv0 = 0
+        self.iv0_per = 0
+        self.im0 = 0
+        self.im0_per = 0
+        self.out_mean = 0
+        self.out_cov = 0
+        self.out_ll = 0
+        self.out_status = 0
+        self.tmodel = 0
+        self.omodel = 0
+        self.sqrt_form = 0
+        self.p_dt = 0
+        self.p_sx = 0
+        self.p_sy = 0
+        self.p_alpha = 0
+        self.p_beta = 0
+        self.p_kappa = 0
+
+
+comptime SS_REQUEST_WORDS = 42
+
+
+def f32_bits(v: Float32) -> Int:
+    return Int(bitcast[DType.uint32](v))
+
+
+def bits_f32(v: Int) -> Float32:
+    return bitcast[DType.float32](UInt32(v))
+
+
+def ss_request_words(r: KalmanRequest) -> List[Int64]:
+    """The request as words, in the field order of `KalmanRequest` (SS_REQUEST_WORDS of them)."""
+    var w = List[Int64]()
+    var vals: List[Int] = [
+        r.op, r.kind, r.nb, r.nf, r.nt, r.n, r.m, r.x, r.f, r.f_per, r.h, r.h_per, r.q, r.q_per, r.r, r.r_per,
+        r.bo, r.bo_per, r.dof, r.dof_per, r.x0, r.x0_per, r.p0, r.p0_per, r.info0, r.iv0, r.iv0_per, r.im0,
+        r.im0_per, r.out_mean, r.out_cov, r.out_ll, r.out_status, r.tmodel, r.omodel, r.sqrt_form, r.p_dt,
+        r.p_sx, r.p_sy, r.p_alpha, r.p_beta, r.p_kappa,
+    ]
+    for i in range(len(vals)):  # driver-loop: over the request's fields
+        w.append(Int64(vals[i]))
+    return w^
+
+
+def ss_request_read(address: Int, count: Int) raises -> KalmanRequest:
+    """The request at `address` (`count` Int64 words, alive for the call)."""
+    if count != SS_REQUEST_WORDS:
+        raise Error("RuntimeError: state-space request: " + String(count) + " words, expected "
+                    + String(SS_REQUEST_WORDS))
+    var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
+    var r = KalmanRequest()
+    r.op = Int(p[0])
+    r.kind = Int(p[1])
+    r.nb = Int(p[2])
+    r.nf = Int(p[3])
+    r.nt = Int(p[4])
+    r.n = Int(p[5])
+    r.m = Int(p[6])
+    r.x = Int(p[7])
+    r.f = Int(p[8])
+    r.f_per = Int(p[9])
+    r.h = Int(p[10])
+    r.h_per = Int(p[11])
+    r.q = Int(p[12])
+    r.q_per = Int(p[13])
+    r.r = Int(p[14])
+    r.r_per = Int(p[15])
+    r.bo = Int(p[16])
+    r.bo_per = Int(p[17])
+    r.dof = Int(p[18])
+    r.dof_per = Int(p[19])
+    r.x0 = Int(p[20])
+    r.x0_per = Int(p[21])
+    r.p0 = Int(p[22])
+    r.p0_per = Int(p[23])
+    r.info0 = Int(p[24])
+    r.iv0 = Int(p[25])
+    r.iv0_per = Int(p[26])
+    r.im0 = Int(p[27])
+    r.im0_per = Int(p[28])
+    r.out_mean = Int(p[29])
+    r.out_cov = Int(p[30])
+    r.out_ll = Int(p[31])
+    r.out_status = Int(p[32])
+    r.tmodel = Int(p[33])
+    r.omodel = Int(p[34])
+    r.sqrt_form = Int(p[35])
+    r.p_dt = Int(p[36])
+    r.p_sx = Int(p[37])
+    r.p_sy = Int(p[38])
+    r.p_alpha = Int(p[39])
+    r.p_beta = Int(p[40])
+    r.p_kappa = Int(p[41])
+    if r.nb != 4 and r.nb != 8 and r.nb != 16:
+        raise Error("RuntimeError: state-space request: dimension bucket " + String(r.nb))
+    return r^
+
+
+# ---------------------------------------------------------------- what each operation writes
+
+
+def ss_mean_words(r: KalmanRequest) -> Int:
+    return r.nf * r.nt * r.n
+
+
+def ss_cov_words(r: KalmanRequest) -> Int:
+    return r.nf * r.nt * r.n * r.n
+
+
+def ss_writes_cov(r: KalmanRequest) -> Bool:
+    """Whether the operation writes the covariance (or information matrix) output."""
+    return r.op != SS_OP_LOGLIK
+
+
+def ss_needs_pred(r: KalmanRequest) -> Bool:
+    """Whether the run keeps every step's predicted mean and covariance (the smoother reads them)."""
+    return r.op == SS_OP_SMOOTH
+
+
+def ss_status_raise(st: MutPointer[Int32, MutUntrackedOrigin], filters: Int) raises:
+    """Raise the lowest filter's nonzero status (PINNED: the refusal names the lowest filter index)."""
+    for b in range(filters):  # driver-loop: over the per-filter status words, after the run
+        if st[b] != Int32(0):
+            raise Error(ss_status_text(st[b], b))
