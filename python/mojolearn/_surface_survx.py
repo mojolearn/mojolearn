@@ -12,8 +12,7 @@ the accelerated failure time fits on the device from the same bodies; the host
 binding exports the same RUN entry (the host column) so it routes the GPU name on a
 CPU-only installation. The Fine-Gray and cause-specific fits call the survival
 family's Cox door compiled into this binding (bindings/survx_cr_door.mojo), which
-runs the survival GPU image for a GPU call. The Aalen-Johansen fit stays on the
-host (owed).
+runs the survival GPU image for a GPU call.
 """
 GPU_BINDINGS = ("_mojolearn_x_survx",)
 FAMILIES = (

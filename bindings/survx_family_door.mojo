@@ -5,10 +5,9 @@
 # (survx/reads.mojo, one row per thread) and the AFT fit's row terms (survx/aft_body.mojo) over binary64 words
 # (core/d64_words.mojo: the native double on the host, core/soft_f64.mojo in a kernel, so Metal needs no float64
 # unit), run by the family's GPU image `_mojolearn_x_survx` (survx/survx_device.mojo); the Cox steps of the
-# Fine-Gray and cause-specific fits are the survival family's Cox model on its GPU image. LEFT ON THE HOST, owed
-# (survx/REGISTRATION.md "GPU-gap round"): the Aalen-Johansen fit (its device="gpu" is refused by name until it has
-# its kernels), the Fine-Gray row expansion before the Cox fit, and each AFT fit's prepare (moments, standardizing,
-# log times, start sums, timeline) and the P x P Newton algebra (the documented host step of the Cox pattern).
+# Fine-Gray and cause-specific fits are the survival family's Cox model on its GPU image; the Aalen-Johansen fit,
+# the Fine-Gray rows and the AFT preparation and Newton schedule are survx word bodies on both columns too. After the
+# last iteration the AFT P x P variance is the host finish of both columns. The verify lanes record both sides.
 """The survx family's entry (lane nf-survx, 2026-12-01): `x_survx_call(op, args, context)`, registered by
 bindings/_mojolearn_x_survx_host.mojo. Every public survx operation of python/mojolearn/survx.py is one call here;
 the operation word picks the door (Aalen-Johansen: bindings/survx_aj_door.mojo; Fine-Gray and cause-specific Cox:
