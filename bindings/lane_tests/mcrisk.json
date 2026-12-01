@@ -1,0 +1,11 @@
+{
+ "_doc": [
+  "DECLARED: the families each lane TESTS (lane nf-montecarlo, 2026-12-01; tools/release_families.py module docstring,",
+  "'A LANE MAY DECLARE WHAT IT TESTS'; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md). The mcrisk lanes",
+  "(tools/identity_lanes/mcrisk.py) call mojolearn.mcrisk only, whose module connects the family's host binding",
+  "_mojolearn_mcrisk_host at import and the GPU image _mojolearn_mcrisk through _native_family_bridge: mcrisk (plus",
+  "shared, always allowed)."
+ ],
+ "fn-mcrisk-bs": "mcrisk",
+ "fn-mcrisk-iv": "mcrisk"
+}

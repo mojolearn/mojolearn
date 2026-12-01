@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The GPU column of the Monte Carlo pricing and risk family (lane nf-montecarlo, 2026-12-01): the inputs are uploaded
+once, every unit runs on the device (one thread per option, path, scenario or sample; mcrisk/kernels.mojo), and the
+results come back in one synchronize per call. THE HOST, per call: the driver loops over model structure only (the
+tree's levels, the selection's four passes, the exercise dates of a least-squares Monte Carlo fit), each tagged
+`# driver-loop`. No host loop over paths, rows or a downloaded buffer.
+
+Module state: the DeviceContext slot (`MCRISK_CONTEXT`, one per tier), nothing else."""
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from mcrisk.arith import FPtr, IPtr, UPtr
+from mcrisk.dispatch import mc_word, mc_real, mc_f32, mc_fptr, mc_iptr
+from mcrisk.reduce import (
+    tree_rows_next, tree_scratch_words, tree_region_b, select_chunks, MC_SELECT_BINS,
+)
+from mcrisk.kernels import (
+    mc_bs_kernel, mc_iv_kernel, mc_tree_kernel, mc_select_init_kernel, mc_select_hist_kernel,
+    mc_select_merge_kernel, mc_select_pick_kernel, mc_select_tail_kernel,
+)
+
+#: Threads per block of every launch. A unit carries a handful of float32 scalars in registers (a path's state, an
+#: option's core); 128 keeps occupancy on the register-heavier units (the root finder, the Heston step) on every
+#: vendor (cost reasoning, not a measured shape).
+comptime MC_TPB = 128
+
+
+@always_inline
+def mc_grid(units: Int) -> Int:
+    return (units + MC_TPB - 1) // MC_TPB if units > 0 else 1
+
+
+struct _McContext(Defaultable, Movable):
+    """ONE process-lifetime DeviceContext for every mcrisk entry (the pkpd `_PkpdContext` pattern)."""
+    var ctx: Optional[DeviceContext]
+    var ctx_lock: List[Int64]
+
+    def __init__(out self):
+        self.ctx = Optional[DeviceContext]()
+        self.ctx_lock = List[Int64](length=1, fill=Int64(0))
+
+
+comptime _CTX_NAME = "MojolearnMcriskContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnMcriskContextFastV1"
+comptime MCRISK_CONTEXT = SharedSlot[_McContext, _CTX_NAME, 1]
+
+
+def mcrisk_ctx() raises -> DeviceContext:
+    var slot = MCRISK_CONTEXT.get_or_create_ptr()
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].ctx_lock.unsafe_ptr())
+    shared_slot_lock(word)
+    try:
+        if not slot[].ctx:
+            slot[].ctx = DeviceContext()
+        return slot[].ctx.value().copy()
+    finally:
+        shared_slot_unlock(word)
+
+
+def mc_up_f(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    var buf = ctx.enqueue_create_buffer[DType.float32](count if count > 0 else 1)
+    if count > 0:
+        ctx.enqueue_copy(dst_buf=buf, src_ptr=mc_fptr(address))
+    return buf^
+
+
+@always_inline
+def _len(n: Int, stride: Int) -> Int:
+    return n if stride == 1 else 1
+
+
+# ---------------------------------------------------------------- the reductions (shared by the operations below)
+def mc_tree_device(ctx: DeviceContext, src: FPtr, rows: Int, cols: Int, scratch: FPtr) raises -> Int:
+    """The fixed-order tree sum of a (rows, cols) device block into `scratch` (tree_scratch_words(rows, cols) words);
+    answers the word offset of the one result row in `scratch`. The launches are queued on `ctx`; the caller
+    synchronizes."""
+    var r = rows
+    var b_at = tree_region_b(rows, cols)
+    var units = tree_rows_next(r) * cols
+    ctx.enqueue_function[mc_tree_kernel](src, Int32(0), scratch, Int32(0), Int32(r), Int32(cols), Int32(units),
+                                         grid_dim=mc_grid(units), block_dim=MC_TPB)
+    r = tree_rows_next(r)
+    var at = 0
+    while r > 1:  # driver-loop: over the tree's levels, ceil(log2 rows) of them
+        units = tree_rows_next(r) * cols
+        var to = b_at if at == 0 else 0
+        ctx.enqueue_function[mc_tree_kernel](scratch, Int32(at), scratch, Int32(to), Int32(r), Int32(cols),
+                                             Int32(units), grid_dim=mc_grid(units), block_dim=MC_TPB)
+        at = to
+        r = tree_rows_next(r)
+    return at
+
+
+def mc_select_device(ctx: DeviceContext, x: FPtr, rows: Int, cols: Int, k: Int, state: UPtr, less: IPtr,
+                     kk: IPtr) raises:
+    """The k-th smallest key of every column of a (rows, cols) device block into `state` (2 cols words: the key,
+    then its full mask) and the count strictly below it into `less` (cols words). Queued on `ctx`."""
+    var chunks = select_chunks(rows)
+    var hist = ctx.enqueue_create_buffer[DType.int32](cols * chunks * MC_SELECT_BINS)
+    var total = ctx.enqueue_create_buffer[DType.int32](cols * MC_SELECT_BINS)
+    ctx.enqueue_function[mc_select_init_kernel](state, less, kk, Int32(k), Int32(cols), grid_dim=mc_grid(cols),
+                                                block_dim=MC_TPB)
+    for p in range(4):  # driver-loop: over the selection's four 8-bit passes, most significant first
+        var shift = 24 - 8 * p
+        var hu = cols * chunks
+        ctx.enqueue_function[mc_select_hist_kernel](x, Int32(rows), Int32(cols), state, hist.unsafe_ptr(),
+                                                    Int32(shift), Int32(hu), grid_dim=mc_grid(hu), block_dim=MC_TPB)
+        var mu = cols * MC_SELECT_BINS
+        ctx.enqueue_function[mc_select_merge_kernel](hist.unsafe_ptr(), Int32(rows), total.unsafe_ptr(), Int32(mu),
+                                                     grid_dim=mc_grid(mu), block_dim=MC_TPB)
+        ctx.enqueue_function[mc_select_pick_kernel](total.unsafe_ptr(), state, less, kk, Int32(shift), Int32(cols),
+                                                    grid_dim=mc_grid(cols), block_dim=MC_TPB)
+    ctx.synchronize()
+    _ = hist^
+    _ = total^
+
+
+# ---------------------------------------------------------------- black_scholes and the Greeks
+def mcrisk_bs_device(aa: Int, pp: Int) raises:
+    var n = mc_word(pp, 0)
+    var ctx = mcrisk_ctx()
+    var d_s = mc_up_f(ctx, mc_word(aa, 0), _len(n, mc_word(pp, 2)))
+    var d_k = mc_up_f(ctx, mc_word(aa, 1), _len(n, mc_word(pp, 3)))
+    var d_t = mc_up_f(ctx, mc_word(aa, 2), _len(n, mc_word(pp, 4)))
+    var d_r = mc_up_f(ctx, mc_word(aa, 3), _len(n, mc_word(pp, 5)))
+    var d_v = mc_up_f(ctx, mc_word(aa, 4), _len(n, mc_word(pp, 6)))
+    var d_q = mc_up_f(ctx, mc_word(aa, 5), _len(n, mc_word(pp, 7)))
+    var d_c = mc_up_f(ctx, mc_word(aa, 6), _len(n, mc_word(pp, 8)))
+    var d_dst = ctx.enqueue_create_buffer[DType.float32](n)
+    ctx.enqueue_function[mc_bs_kernel](
+        d_s.unsafe_ptr(), d_k.unsafe_ptr(), d_t.unsafe_ptr(), d_r.unsafe_ptr(), d_v.unsafe_ptr(), d_q.unsafe_ptr(),
+        d_c.unsafe_ptr(), d_dst.unsafe_ptr(), Int32(n), Int32(mc_word(pp, 1)), Int32(mc_word(pp, 2)),
+        Int32(mc_word(pp, 3)), Int32(mc_word(pp, 4)), Int32(mc_word(pp, 5)), Int32(mc_word(pp, 6)),
+        Int32(mc_word(pp, 7)), Int32(mc_word(pp, 8)), grid_dim=mc_grid(n), block_dim=MC_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=mc_fptr(mc_word(aa, 7)), src_buf=d_dst)
+    ctx.synchronize()
+    _ = d_s^
+    _ = d_k^
+    _ = d_t^
+    _ = d_r^
+    _ = d_v^
+    _ = d_q^
+    _ = d_c^
+    _ = d_dst^
+
+
+# ---------------------------------------------------------------- implied_volatility
+def mcrisk_iv_device(aa: Int, pp: Int, ff: Int) raises:
+    var n = mc_word(pp, 0)
+    var ctx = mcrisk_ctx()
+    var d_p = mc_up_f(ctx, mc_word(aa, 0), _len(n, mc_word(pp, 2)))
+    var d_s = mc_up_f(ctx, mc_word(aa, 1), _len(n, mc_word(pp, 3)))
+    var d_k = mc_up_f(ctx, mc_word(aa, 2), _len(n, mc_word(pp, 4)))
+    var d_t = mc_up_f(ctx, mc_word(aa, 3), _len(n, mc_word(pp, 5)))
+    var d_r = mc_up_f(ctx, mc_word(aa, 4), _len(n, mc_word(pp, 6)))
+    var d_q = mc_up_f(ctx, mc_word(aa, 5), _len(n, mc_word(pp, 7)))
+    var d_c = mc_up_f(ctx, mc_word(aa, 6), _len(n, mc_word(pp, 8)))
+    var d_dst = ctx.enqueue_create_buffer[DType.float32](n)
+    var d_st = ctx.enqueue_create_buffer[DType.int32](n)
+    ctx.enqueue_function[mc_iv_kernel](
+        d_p.unsafe_ptr(), d_s.unsafe_ptr(), d_k.unsafe_ptr(), d_t.unsafe_ptr(), d_r.unsafe_ptr(), d_q.unsafe_ptr(),
+        d_c.unsafe_ptr(), d_dst.unsafe_ptr(), d_st.unsafe_ptr(), mc_f32(ff, 0), Int32(mc_word(pp, 1)), Int32(n),
+        Int32(mc_word(pp, 2)), Int32(mc_word(pp, 3)), Int32(mc_word(pp, 4)), Int32(mc_word(pp, 5)),
+        Int32(mc_word(pp, 6)), Int32(mc_word(pp, 7)), Int32(mc_word(pp, 8)), grid_dim=mc_grid(n), block_dim=MC_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=mc_fptr(mc_word(aa, 7)), src_buf=d_dst)
+    ctx.enqueue_copy(dst_ptr=mc_iptr(mc_word(aa, 8)), src_buf=d_st)
+    ctx.synchronize()
+    _ = d_p^
+    _ = d_s^
+    _ = d_k^
+    _ = d_t^
+    _ = d_r^
+    _ = d_q^
+    _ = d_c^
+    _ = d_dst^
+    _ = d_st^
