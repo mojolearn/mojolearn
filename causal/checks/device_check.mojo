@@ -17,7 +17,15 @@ from causal.ipw import ipw, IpwResult
 from causal.uplift import Curve, curve, perfect_uplift, perfect_qini, uplift_auc, qini_auc
 from causal.matching import nn_match, MatchResult
 from causal.bodies import IS_M, IS_M1, IS_MU1, IS_MU0, IS_TAU, IS_SE, IS_COUNT
-from causal.request import Words, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_IPW, DOP_CURVE, DOP_SCORE, DOP_MATCH
+from causal.request import (
+    Words, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_IPW, DOP_CURVE, DOP_SCORE, DOP_MATCH, DOP_DR, DOP_X_IMPUTE,
+    DOP_EFFECT,
+)
+from causal.folds import crossfit_folds
+from causal.dr import DrResult, dr_post, effect_rows
+from causal.meta import meta_impute, meta_effect, META_S, META_T, META_X
+from causal.common import to_i64
+from causal.bodies import DRS_COUNT, DRS_ATE, DRS_ATT, DRS_ATE_SE, DRS_ATT_SE
 from causal.device import run_device
 
 
@@ -279,6 +287,95 @@ def check_match(n: Int, replace: Bool, ratio: Int, shuffle: Bool, has_caliper: B
     require(bitcast[DType.uint64](sc[4]) == _w(host.att.stderr), "match: its error")
 
 
+def _coefs(rows: Int, w: Int) -> List[Float32]:
+    var c = List[Float32](length=rows * w, fill=0.0)
+    for i in range(rows * w):  # small-loop(fixture words)
+        c[i] = Float32((7 * i) % 11 - 5) / 8.0
+    return c^
+
+
+def check_dr(n: Int) raises:
+    var d = 3
+    var k = 3
+    var x = _x(n, d)
+    var t = _treatment(n)
+    var y = _outcome(n, False)
+    var folds = crossfit_folds(ptr64(t), n, k, UInt64(5))
+    var coefs = _coefs(3 * k, d + 1)
+    var host = DrResult(n)
+    dr_post(ptr32(x), d, ptr64(y), ptr64(t), n, folds, k, coefs, True, 1.0e-3, host)
+    var dev = DrResult(n)
+    var st = List[Float64](length=DRS_COUNT, fill=0.0)
+    var fw = to_i64(folds)
+    var w = Words(DOP_DR)
+    w.put(Int(x.unsafe_ptr()))
+    w.put(d)
+    w.put(Int(y.unsafe_ptr()))
+    w.put(Int(t.unsafe_ptr()))
+    w.put(n)
+    w.put(Int(fw.unsafe_ptr()))
+    w.put(k)
+    w.put(Int(coefs.unsafe_ptr()))
+    w.put(1)
+    w.put_word(1.0e-3)
+    w.put_word(1.0 - 1.0e-3)
+    w.put(Int(dev.e.unsafe_ptr()))
+    w.put(Int(dev.mu0.unsafe_ptr()))
+    w.put(Int(dev.mu1.unsafe_ptr()))
+    w.put(Int(dev.phi.unsafe_ptr()))
+    w.put(Int(st.unsafe_ptr()))
+    run_device(w.address(), w.count())
+    _same(dev.e, host.e, n, "dr propensity")
+    _same(dev.mu0, host.mu0, n, "dr mu0")
+    _same(dev.mu1, host.mu1, n, "dr mu1")
+    _same(dev.phi, host.phi, n, "dr pseudo-outcome")
+    _same(st, host.stats, DRS_COUNT, "dr statistics")
+
+
+def check_effects(n: Int) raises:
+    var d = 3
+    var x = _x(n, d)
+    var t = _treatment(n)
+    var y = _outcome(n, False)
+    for kind in range(4):  # small-loop(S, T, X, the DR final model)
+        var w_ = d + 2 if kind == 0 else d + 1
+        var rows = 1 if (kind == 0 or kind == 3) else (2 if kind == 1 else 5)
+        var c = _coefs(rows, w_)
+        var host = List[Float64](length=n, fill=0.0)
+        if kind == 3:
+            effect_rows(ptr32(x), ptr32(c), n, d, ptr64(host))
+        else:
+            meta_effect(kind, ptr32(c), ptr32(x), d, n, ptr64(host))
+        var dev = List[Float64](length=n, fill=0.0)
+        var mean = List[Float64](length=1, fill=0.0)
+        var w = Words(DOP_EFFECT)
+        w.put(kind)
+        w.put(Int(x.unsafe_ptr()))
+        w.put(d)
+        w.put(n)
+        w.put(Int(c.unsafe_ptr()))
+        w.put(1)
+        w.put(Int(dev.unsafe_ptr()))
+        w.put(Int(mean.unsafe_ptr()))
+        run_device(w.address(), w.count())
+        _same(dev, host, n, "effect " + String(kind))
+    var c5 = _coefs(5, d + 1)
+    var hi = List[Float64](length=n, fill=0.0)
+    meta_impute(ptr32(x), d, ptr64(y), ptr64(t), n, ptr32(c5), ptr64(hi))
+    var di = List[Float64](length=n, fill=0.0)
+    var wi = Words(DOP_X_IMPUTE)
+    wi.put(Int(x.unsafe_ptr()))
+    wi.put(d)
+    wi.put(n)
+    wi.put(Int(c5.unsafe_ptr()))
+    wi.put(Int(c5.unsafe_ptr()) + 4 * (d + 1))
+    wi.put(Int(y.unsafe_ptr()))
+    wi.put(Int(t.unsafe_ptr()))
+    wi.put(Int(di.unsafe_ptr()))
+    run_device(wi.address(), wi.count())
+    _same(di, hi, n, "imputed effects")
+
+
 def run_checks() raises:
     for size in range(2):  # small-loop(one chunk, then three)
         var n = 300 if size == 0 else 2100
@@ -295,3 +392,5 @@ def run_checks() raises:
         check_match(n, True, 2, False, False)
         check_match(n, False, 1, True, True)
         check_match(n, False, 2, False, False)
+        check_dr(n)
+        check_effects(n)

@@ -7,8 +7,9 @@ interval helper (lane nf-causal, 2026-12-01), reached from the causal family's e
 UNPACK: the model's fields and the call's arguments (bindings/causal_unpack.mojo). RUN: causal/propensity.mojo and
 causal/ipw.mojo on the host cores with the GIL released, or (the admitted device the GPU) one device request to the
 GPU binding `_mojolearn_x_causal` (causal/device.mojo; lane cov-nf-c-gpu-causal, 2026-12-01). The propensity
-model's FIT runs on the host cores (causal/REGISTRATION.md "GPU-gap round": the linear family's device fit is not
-reached from here yet); its scores, the clip, the trimming and the weighting then run on the chosen column. PACK: the fitted attributes on the model or the result
+model's FIT is the linear family's LogisticRegression MEMBER admitted on the call's device
+(bindings/causal_members_unpack.mojo, causal/nuisance.mojo): the GPU image's solver on a device call; its scores, the
+clip, the trimming and the weighting then run on the same column. PACK: the fitted attributes on the model or the result
 object the public function passed in. No module state.
 """
 from std.python import Python, PythonObject
@@ -18,7 +19,7 @@ from bindings.py_balanced import py_call, py_type, py_setattr
 from bindings.py_attr import py_attr
 from bindings.admitted_input_unpack import AdmittedX
 from bindings.causal_unpack import (
-    CVec, vec64, vec64_n, treatment64, mat32, x_ptr, f64_out, f32_out, u8_out, causal_device, causal_device_host, causal_image, causal_run, as_float, as_bool,
+    CVec, vec64, vec64_n, treatment64, mat32, x_ptr, f64_out, f32_out, u8_out, causal_device, causal_image, causal_run, as_float, as_bool,
     float_pair, clip_pair, logit_spec, alpha_level, class_name, is_mojolearn,
 )
 from causal.common import F64P, F32P, U8P, ptr32, ptr64, inference, Inference, copy64, any_outside_open_unit
@@ -29,12 +30,31 @@ from causal.propensity import (
 )
 from causal.ipw import ipw, IpwResult, EST_ATE, EST_ATT, W_HORVITZ_THOMPSON, W_HAJEK, W_STABILIZED
 from causal.request import Words, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_IPW
+from bindings.causal_members_unpack import CausalHold, logit_member
 from causal.bodies import IS_M, IS_M1, IS_MU1, IS_MU0, IS_TAU, IS_SE, IS_COUNT
 from std.memory import bitcast
 
 
 def _not_implemented(text: String) -> Error:
     return Error("NotImplementedError: " + text)
+
+
+def fit_propensity(xp: F32P, tp: F64P, n: Int, d: Int, spec: LogitSpec) raises -> PropensityFit:
+    """RUN of the propensity model's member fit on its route (the call's column), with the GIL released when the
+    member allows it (MEMBER_GIL_FREE / MEMBER_GIL_DOOR), else held."""
+    var fit = PropensityFit(List[Float32](), 0)
+    var failure = String("")
+    if spec.release:
+        with GILReleased(Python()):
+            try:
+                fit = propensity_fit(xp, tp, n, d, spec)
+            except error:
+                failure = String(error)
+    else:
+        fit = propensity_fit(xp, tp, n, d, spec)
+    if failure != "":
+        raise Error(failure)
+    return fit^
 
 
 def _estimand(value: PythonObject, who: String, b: PythonObject) raises -> Int:
@@ -116,12 +136,15 @@ def causal_propensity_fit(args: PythonObject, context: PythonObject) raises -> P
     if as_bool(args[5], b):
         raise _not_implemented("compute_propensity_score: calibrate_p=True (an isotonic calibration of the "
                                        + "scores) is not available; pass calibrate_p=False")
-    causal_device_host(py_attr(model, "device"), "mojolearn." + who, context, b)
+    var device = causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
+    var image = causal_image(device, context, "mojolearn." + who, b)
     var x = mat32(args[1], who, "X", context)
     var n = x.rows
     var d = x.cols
     var t = treatment64(args[2], n, who, context, "y")
     var spec = logit_spec(model, who, "model", b)
+    var hold = CausalHold()
+    logit_member(spec, model, py_attr(model, "device"), who, context, b, hold)
     var clip = clip_pair(py_attr(model, "clip_bounds"), who, b)
     var want = as_bool(args[4], b)
     var has_pred = args[3] is not None
@@ -134,17 +157,30 @@ def causal_propensity_fit(args: PythonObject, context: PythonObject) raises -> P
     var xp = x_ptr(x)
     var xqp = x_ptr(xq)
     var tp = t.ptr()
-    # RUN
-    var fit = PropensityFit(List[Float32](), 0)
+    # RUN: the member's fit on the call's column, then the scores on the same column
     var p = List[Float64](length=m if want else 0, fill=0.0)
     var failure = String("")
-    with GILReleased(Python()):
-        try:
-            fit = propensity_fit(xp, tp, n, d, spec)
-            if want:
-                propensity_predict(xqp, ptr32(fit.coef), m, d, spec.intercept, clip[0], clip[1], ptr64(p))
-        except error:
-            failure = String(error)
+    var fit = PropensityFit(List[Float32](), 0)
+    try:
+        fit = fit_propensity(xp, tp, n, d, spec)
+        if want:
+            if image is None:
+                with GILReleased(Python()):
+                    propensity_predict(xqp, ptr32(fit.coef), m, d, spec.intercept, clip[0], clip[1], ptr64(p))
+            else:
+                var w = Words(DOP_PREDICT)
+                w.put(Int(xqp))
+                w.put(Int(fit.coef.unsafe_ptr()))
+                w.put(m)
+                w.put(d)
+                w.put(1 if spec.intercept else 0)
+                w.put_word(clip[0])
+                w.put_word(clip[1])
+                w.put(Int(p.unsafe_ptr()))
+                causal_run(image, w)
+    except error:
+        failure = String(error)
+    _ = hold.pins
     _ = x.address
     _ = xq.address
     _ = t.address
@@ -347,6 +383,7 @@ def causal_ipw_fit(args: PythonObject, context: PythonObject) raises -> PythonOb
     var rule = trim_rule(py_attr(model, "trim"), who, b)
     var given_p = args[4] is not None
     var spec = logit_spec(py_attr(model, "propensity_model"), who, "propensity_model", b)
+    var hold = CausalHold()
     var x = AdmittedX(PythonObject(None), PythonObject(None), 0, 0, 0, 0, False)
     var d = 0
     var pin = CVec(PythonObject(None), 0, 0)
@@ -359,6 +396,7 @@ def causal_ipw_fit(args: PythonObject, context: PythonObject) raises -> PythonOb
         if x.rows != n:
             raise Error("ValueError: " + who + ": X has " + String(x.rows) + " rows for " + String(n) + " outcomes")
         d = x.cols
+        logit_member(spec, py_attr(model, "propensity_model"), py_attr(model, "device"), who, context, b, hold)
     var xp = x_ptr(x)
     var tp = t.ptr()
     var yp = y.ptr()
@@ -371,15 +409,20 @@ def causal_ipw_fit(args: PythonObject, context: PythonObject) raises -> PythonOb
     var res = IpwResult(inference(0.0, 0.0, 0.05), List[Float64](), 0.0, 0.0, 0, 0)
     var failure = String("")
     var fit = PropensityFit(List[Float32](), 0)
-    if image is None:
+    if not given_p:
+        # the propensity model's member fit on the call's column (its route: the GPU image's solver on a device call)
+        try:
+            fit = fit_propensity(xp, tp, n, d, spec)
+            iterations = fit.iterations
+        except error:
+            failure = String(error)
+    if failure == "" and image is None:
         with GILReleased(Python()):
             try:
                 if given_p:
                     copy64(pinp, n, ptr64(e))
                 else:
-                    fit = propensity_fit(xp, tp, n, d, spec)
                     propensity_predict(xp, ptr32(fit.coef), n, d, spec.intercept, clip[0], clip[1], ptr64(e))
-                    iterations = fit.iterations
                 clip_into(ptr64(e), n, clip[0], clip[1])
                 if rule.kind != TRIM_NONE:
                     bounds = apply_trim(rule, ptr64(e), n, mask)
@@ -387,51 +430,42 @@ def causal_ipw_fit(args: PythonObject, context: PythonObject) raises -> PythonOb
                           n, estimand, weighting, alpha)
             except error:
                 failure = String(error)
-    else:
-        if not given_p:
-            # the propensity model's fit on the host cores (the one host step, before every device step; left for
-            # the linear family's device fit: causal/REGISTRATION.md "GPU-gap round")
-            with GILReleased(Python()):
-                try:
-                    fit = propensity_fit(xp, tp, n, d, spec)
-                    iterations = fit.iterations
-                except error:
-                    failure = String(error)
-        if failure == "":
-            var st = List[Float64](length=IS_COUNT, fill=0.0)
-            var trim_sc = List[Int64](length=3, fill=Int64(0))
-            var weights = List[Float64](length=n, fill=0.0)
-            var w = Words(DOP_IPW)
-            w.put(Int(yp))
-            w.put(Int(tp))
-            w.put(n)
-            w.put(1 if given_p else 0)
-            w.put(Int(pinp) if given_p else 0)
-            w.put(Int(xp) if not given_p else 0)
-            w.put(Int(fit.coef.unsafe_ptr()) if not given_p else 0)
-            w.put(d)
-            w.put(1 if spec.intercept else 0)
-            w.put_word(clip[0])
-            w.put_word(clip[1])
-            w.put(rule.kind)
-            w.put_word(rule.lower)
-            w.put_word(rule.upper)
-            w.put(1 if estimand == EST_ATT else 0)
-            w.put(weighting)
-            w.put(Int(e.unsafe_ptr()))
-            w.put(Int(weights.unsafe_ptr()))
-            w.put(Int(mask.unsafe_ptr()))
-            w.put(Int(st.unsafe_ptr()))
-            w.put(Int(trim_sc.unsafe_ptr()))
-            causal_run(image, w)
-            if rule.kind != TRIM_NONE:
-                bounds = (Int(trim_sc[0]), bitcast[DType.float64](trim_sc[1]), bitcast[DType.float64](trim_sc[2]))
-            # PACK formatting of the finished device words: the normal interval and p-value of (estimate, error)
-            res = IpwResult(inference(st[IS_TAU], st[IS_SE], alpha), weights^, st[IS_MU1], st[IS_MU0], Int(st[IS_M]),
-                            Int(st[IS_M1]))
-            _ = len(st)
-            _ = len(trim_sc)
+    elif failure == "":
+        var st = List[Float64](length=IS_COUNT, fill=0.0)
+        var trim_sc = List[Int64](length=3, fill=Int64(0))
+        var weights = List[Float64](length=n, fill=0.0)
+        var w = Words(DOP_IPW)
+        w.put(Int(yp))
+        w.put(Int(tp))
+        w.put(n)
+        w.put(1 if given_p else 0)
+        w.put(Int(pinp) if given_p else 0)
+        w.put(Int(xp) if not given_p else 0)
+        w.put(Int(fit.coef.unsafe_ptr()) if not given_p else 0)
+        w.put(d)
+        w.put(1 if spec.intercept else 0)
+        w.put_word(clip[0])
+        w.put_word(clip[1])
+        w.put(rule.kind)
+        w.put_word(rule.lower)
+        w.put_word(rule.upper)
+        w.put(1 if estimand == EST_ATT else 0)
+        w.put(weighting)
+        w.put(Int(e.unsafe_ptr()))
+        w.put(Int(weights.unsafe_ptr()))
+        w.put(Int(mask.unsafe_ptr()))
+        w.put(Int(st.unsafe_ptr()))
+        w.put(Int(trim_sc.unsafe_ptr()))
+        causal_run(image, w)
+        if rule.kind != TRIM_NONE:
+            bounds = (Int(trim_sc[0]), bitcast[DType.float64](trim_sc[1]), bitcast[DType.float64](trim_sc[2]))
+        # PACK formatting of the finished device words: the normal interval and p-value of (estimate, error)
+        res = IpwResult(inference(st[IS_TAU], st[IS_SE], alpha), weights^, st[IS_MU1], st[IS_MU0], Int(st[IS_M]),
+                        Int(st[IS_M1]))
+        _ = len(st)
+        _ = len(trim_sc)
     _ = len(fit.coef)
+    _ = hold.pins
     _ = x.address
     _ = t.address
     _ = y.address

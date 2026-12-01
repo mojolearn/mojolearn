@@ -17,11 +17,11 @@ The fixed fold: 5000 terms summed in chunks of 1024 then the chunk totals equals
 Propensity: one all-zero covariate, 3 treated of 8, no penalty: the fitted probability is 3/8 (to the solver's
   tolerance) on every row.
 """
-from std.math import sqrt
+from std.math import log, sqrt
 from checks.native_tests.testsuite_cases import require
 from causal.common import F64P, F32P, U8P, ptr64, ptr32, fixed_sum, fixed_prefix, CAUSAL_CHUNK
 from causal.nuisance import LogitSpec
-from causal.propensity import propensity_fit, propensity_predict, crump_alpha, trim_mask, overlap
+from causal.propensity import propensity_predict, crump_alpha, trim_mask, overlap
 from causal.ipw import ipw, EST_ATE, EST_ATT, W_HORVITZ_THOMPSON, W_HAJEK, W_STABILIZED
 
 
@@ -122,17 +122,17 @@ def test_fixed_fold_order() raises:
 
 
 def test_propensity_intercept_only() raises:
+    """The scores of an intercept-only model: the intercept log(3/5) gives 3/8 on every row (the fit itself is the
+    LogisticRegression member's, the fn-causal-ipw lane's)."""
     var n = 8
     var x = List[Float32](length=n, fill=0.0)
-    var t: List[Float64] = [1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-    var fit = propensity_fit(ptr32(x), ptr64(t), n, 1, LogitSpec(0.0, 1.0e-8, 1000, True))
+    var coef: List[Float32] = [0.0, Float32(log(0.6))]
     var p = List[Float64](length=n, fill=0.0)
-    propensity_predict(ptr32(x), ptr32(fit.coef), n, 1, True, 1.0e-3, 1.0 - 1.0e-3, ptr64(p))
+    propensity_predict(ptr32(x), ptr32(coef), n, 1, True, 1.0e-3, 1.0 - 1.0e-3, ptr64(p))
     for i in range(n):  # small-loop(fixture rows)
-        require(abs(p[i] - 0.375) <= 1.0e-4, "p " + String(p[i]))
-    require(fit.coef[0] == 0.0, "an all-zero covariate keeps a zero coefficient")
+        require(abs(p[i] - 0.375) <= 1.0e-6, "p " + String(p[i]))
     _ = len(x)
-    _ = len(t)
+    _ = len(coef)
     _ = len(p)
 
 

@@ -5,8 +5,8 @@
 # tools/identity_break.py executes this file in the harness namespace in id order, BEFORE `functions`: nothing here
 # reads a `_functions_*` name at load time (the lane bodies call `_functions_d` and `_functions_resident` at run time,
 # when every fragment is loaded). Every lane loads the causal host binding `_mojolearn_x_causal_host` and nothing of
-# another family but, on a GPU column, the family's GPU binding `_mojolearn_x_causal` (lane cov-nf-c-gpu-causal). Only
-# fn-causal-dr is one-sided (below). Fixtures are light, seeded and generated from the hashed stream (`_hw`), rounded in float64,
+# another family but, on a GPU column, the family's GPU binding `_mojolearn_x_causal`, and the linear family's
+# LogisticRegression / LinearRegression / Ridge members the fits run through (lane cov-nf-c-gpu-causal). Fixtures are light, seeded and generated from the hashed stream (`_hw`), rounded in float64,
 # built from IEEE adds, multiplies, divides and comparisons only, so every box gets the same input words.
 
 _CAUSAL_BATCH_NA = ("n/a:function (a causal estimate is a function of the whole sample it is given; a row subset "
@@ -168,14 +168,7 @@ def _(ml, X, yc, yr, Xh=None):
         curves=curves()), form="scalar")
 
 
-# lane cov-nf-c-gpu-causal (2026-12-01, the GPU-gap round): fn-causal-ipw, fn-causal-match and fn-causal-uplift run
-# BOTH sides (their `_one_sided` records removed): the propensity scores, trimming, overlap diagnostics, IPW, the
-# matching and the uplift curves and scores run on the GPU binding `_mojolearn_x_causal` when the column is a GPU one.
-# The propensity model's fit and the S/T/X-learners' fits and effects inside these parts run on the host cores on
-# every column (their device rule refuses 'gpu' by name until the linear family's device fits are reached from the
-# causal binding: causal/REGISTRATION.md "GPU-gap round"), so those parts hash the same on both sides by construction.
-_one_sided("fn-causal-dr", missing="gpu",
-           reason="DRLearner runs on the host cores (cross-fitted CPU LogisticRegression and LinearRegression fits, "
-                  "float64 estimates); device='gpu' is refused by name until the linear family's device fits are "
-                  "reached from the causal binding")
+# lane cov-nf-c-gpu-causal (2026-12-01, the GPU-gap round): every causal lane runs BOTH sides (the `_one_sided`
+# records removed). On a GPU column the scores, trimming, overlap, IPW, matching, the curves and every learner run on
+# the GPU binding `_mojolearn_x_causal`, and every nuisance fit is the linear family's member on the GPU route.
 _batch_decl(_CAUSAL_BATCH_NA, "fn-causal-ipw", "fn-causal-dr", "fn-causal-match", "fn-causal-uplift")

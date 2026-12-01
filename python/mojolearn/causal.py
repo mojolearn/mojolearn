@@ -77,9 +77,9 @@ class LogisticRegressionPropensityModel(_CheckMixin):
         Whether to fit an (unpenalized) intercept.
     clip_bounds : tuple of two floats, default (1e-3, 0.999)
         Predicted probabilities are clipped to ``[lower, upper]``; ``0 < lower <= upper < 1``.
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The fit runs on the CPU ('gpu' raises ValueError); ``predict`` computes the scores
-        on this installation's device (None) or on the CPU ('cpu'), with the same bits.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Attributes
     ----------
@@ -172,8 +172,9 @@ def compute_propensity_score(X, treatment, p_model=None, X_pred=None, treatment_
         Must be False.
     clip_bounds : tuple of two floats, default (1e-3, 0.999)
         Bounds of the default model's scores.
-    device : {None, 'cpu'}, default None
-        Where the default model runs.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the model is fitted and scored: None on this installation's device, 'gpu' on the GPU, 'cpu' on the
+        CPU. Every device returns the same bits.
 
     Returns
     -------
@@ -415,8 +416,9 @@ class DRLearner(_CheckMixin):
         Must be None (one cross-fitting split).
     random_state : int or None, default None
         Seed of the fold assignment; None uses 0, so a fit is reproducible.
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The learner runs on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Attributes
     ----------
@@ -673,7 +675,9 @@ class SLearner(_MetaLearner):
         The treatment is 0 or 1.
     allow_missing : bool, default False
         Must be False.
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Attributes
     ----------
@@ -711,7 +715,9 @@ class TLearner(_MetaLearner):
         Mojolearn regressor(s): one for both arms, or (control, treated).
     categories : 'auto', default 'auto'
     allow_missing : bool, default False
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Attributes
     ----------
@@ -755,7 +761,9 @@ class XLearner(_MetaLearner):
         None is ``LogisticRegression()``, econml's default.
     categories : 'auto', default 'auto'
     allow_missing : bool, default False
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Attributes
     ----------

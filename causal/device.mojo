@@ -33,9 +33,11 @@ from causal.bodies import (
 )
 from causal.device_fold import cf_grid, CF_TPB, dev_sums, dev_prefix, dev_iscan
 from causal.request import (
-    WordReader, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_IPW, DOP_CURVE, DOP_SCORE, DOP_MATCH,
+    WordReader, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_IPW, DOP_CURVE, DOP_SCORE, DOP_MATCH, DOP_DR, DOP_X_IMPUTE,
+    DOP_EFFECT,
 )
 from causal.device_match import run_match
+from causal.device_dr import op_dr, op_x_impute, op_effect
 
 #: This binding's process DeviceContext slot (one per tier, as every binding names its own).
 comptime _CAUSAL_DEVCTX_SLOT = (
@@ -1045,5 +1047,11 @@ def run_device(address: Int, count: Int) raises:
         op_score(ctx, reader)
     elif op == DOP_MATCH:
         run_match(ctx, reader)
+    elif op == DOP_DR:
+        op_dr(ctx, reader)
+    elif op == DOP_X_IMPUTE:
+        op_x_impute(ctx, reader)
+    elif op == DOP_EFFECT:
+        op_effect(ctx, reader)
     else:
         raise Error("RuntimeError: unknown causal device request " + String(op))
