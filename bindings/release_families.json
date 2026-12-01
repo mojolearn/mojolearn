@@ -74,8 +74,9 @@
   "rules that match a file it runs). With them a changed shared binding builds alone (with its merged file) and records only the",
   "lanes whose list holds it; a lane with no list, and an item missing from `shared_items`, record on any shared change. Without",
   "them (as committed until derive has run) a shared change records every family.",
-  "DECLARED LANES (2026-12-01, lane post090-verify-split-1). `lane_tests` names, per lane, the families the lane TESTS; it wins over",
-  "the derived `lanes` entry, and the lane's records must show its process loaded nothing outside it and `shared`",
+  "DECLARED LANES (2026-12-01, lane post090-verify-split-1). The files bindings/lane_tests/*.json (one per group of families, so",
+  "lanes of different families edit different files) name, per lane, the families the lane TESTS (`lane_tests`); a declaration wins",
+  "over the derived `lanes` entry, and the lane's records must show its process loaded nothing outside it and `shared`",
   "(tools/release_families.py check --records, kept_refusals). pharmacometrics.py is `shared` since it holds no code of its own",
   "(the nlme diagnostics moved to _pmx_diagnostics.py): both pharmacometrics families' lanes run it."
  ],
@@ -7257,33 +7258,6 @@
    "metrics",
    "trees"
   ]
- },
- "lane_tests": {
-  "_doc": [
-   "DECLARED: the families each lane TESTS (lane post090-verify-split-1, 2026-12-01; tools/release_families.py",
-   "module docstring, 'A LANE MAY DECLARE WHAT IT TESTS'). Written by hand, one family's lanes at a time",
-   "(docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md); a declared lane takes this set instead of `lanes` (derived), and its",
-   "records must show its process loaded nothing outside it and `shared` (check --records, kept_refusals), so the",
-   "declaration cannot rot. First family: the pharmacometrics pair. pkpd: the six function lanes of",
-   "mojolearn.pharmacometrics.simulate / expm / expm_multiply (derived 11 families each: the harness's function-lane",
-   "helper names `to_device` and `train_to_device` of the neural modules, a local `stats` read as mojolearn.stats, and",
-   "pharmacometrics.py connecting the nlme binding at its import, now lazy: _pmx_diagnostics.py). nlme: the eight",
-   "NonlinearMixedEffects, NM-TRAN, VPC and NPDE lanes (derived nlme alone already; declared so the records hold it)."
-  ],
-  "fn-pkpd-expm": "pkpd",
-  "fn-pkpd-expm-multiply": "pkpd",
-  "fn-pkpd-simulate-analytic": "pkpd",
-  "fn-pkpd-simulate-bdf": "pkpd",
-  "fn-pkpd-simulate-expm": "pkpd",
-  "fn-pkpd-simulate-rk45": "pkpd",
-  "nlme": "nlme",
-  "nlme-nmtran": "nlme",
-  "nlme-saem": "nlme",
-  "pmx-nlme-replicates": "nlme",
-  "pmx-npde": "nlme",
-  "pmx-npde-inverse": "nlme",
-  "pmx-vpc": "nlme",
-  "pmx-vpc-pc-blq": "nlme"
  },
  "lane_rules": [],
  "python": {

@@ -1113,18 +1113,24 @@ def lane_batch_size(args, lanes, plan, workers, avail):
 
 
 def declared_batch_keys(lanes, path=None):
-    """{lane: batch key} for every lane bindings/release_families.json DECLARES (`lane_tests`): `declared:<families>`.
+    """{lane: batch key} for every lane bindings/lane_tests/*.json (or the map's `lane_tests`) DECLARES:
+    `declared:<families>`.
     Lane post090-verify-split-1 (2026-12-01): a record of several lanes holds the loads of their one process, and
     tools/release_families.py `check --records` judges each declared lane's record against its own declaration, so a
     batch holds lanes of one declared set only (`lane_batches` groups by this key), and a declared lane never shares a
-    process with a lane of another set. An undeclared lane keeps its fragment key. A map that cannot be read declares
+    process with a lane of another set. An undeclared lane keeps its fragment key. A file that cannot be read declares
     nothing (the batches are what they were)."""
-    try:
-        doc = json.loads(Path(path or ROOT / "bindings" / "release_families.json").read_text())
-    except (OSError, ValueError):
-        return {}
+    declared = {}
+    sources = [Path(path)] if path else [ROOT / "bindings" / "release_families.json"] + sorted(
+        (ROOT / "bindings" / "lane_tests").glob("*.json"))
+    for src in sources:              # the map's own `lane_tests` and bindings/lane_tests/*.json
+        try:
+            doc = json.loads(src.read_text())
+        except (OSError, ValueError):
+            continue
+        declared.update(doc.get("lane_tests") or {} if src.name == "release_families.json" else doc)
     out = {}
-    for lane, value in (doc.get("lane_tests") or {}).items():
+    for lane, value in declared.items():
         if lane in lanes and isinstance(value, (str, list)):
             out[lane] = "declared:" + "+".join(sorted([value] if isinstance(value, str) else value))
     return out

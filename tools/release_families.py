@@ -96,6 +96,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
 MAP = ROOT / "bindings" / "release_families.json"
+#: the declarations (`lane_tests`), one file per group of families so that lanes of different families edit
+#: different files: {lane: family or [families]}, a `_doc` key ignored
+LANE_TESTS = "bindings/lane_tests"
 MERGED = ROOT / "bindings" / "merged_groups.json"
 SCHEMA = "mojolearn.release-families.v1"
 PLAN_SCHEMA = "mojolearn.release-family-plan.v1"
@@ -254,9 +257,34 @@ def _as_set(value):
     return [value] if isinstance(value, str) else list(value)
 
 
+def merge_lane_tests(doc, files):
+    """DOC with `lane_tests` holding its own entries and those of FILES ([(name, json)] of bindings/lane_tests/*.json).
+    A lane declared twice is refused: one declaration per lane."""
+    out = {k: v for k, v in (doc.get("lane_tests") or {}).items() if not k.startswith("_")}
+    for name, part in files:
+        if not isinstance(part, dict):
+            raise SystemExit("release_families: %s/%s is not a JSON object" % (LANE_TESTS, name))
+        for lane, value in part.items():
+            if lane.startswith("_"):
+                continue
+            if lane in out:
+                raise SystemExit("release_families: lane %s is declared twice (%s/%s)" % (lane, LANE_TESTS, name))
+            out[lane] = value
+    return dict(doc, lane_tests=out) if out else doc
+
+
+def lane_test_files(root=ROOT):
+    """[(name, json)] of every bindings/lane_tests/*.json of the working tree."""
+    d = Path(root) / LANE_TESTS
+    return [(p.name, read_json(p)) for p in sorted(d.glob("*.json"))] if d.is_dir() else []
+
+
 def load(path=None, merged_path=None):
     merged = read_json(merged_path or MERGED) or {}
-    fam = Families(read_json(path or MAP) or {}, merged.get("darwin_metal1_suffix") or "_m1")
+    doc = read_json(path or MAP) or {}
+    if path is None:
+        doc = merge_lane_tests(doc, lane_test_files())
+    fam = Families(doc, merged.get("darwin_metal1_suffix") or "_m1")
     fam.merged = merged
     return fam
 
@@ -275,6 +303,10 @@ def load_at(commit, root=ROOT):
     doc, merged = show("bindings/release_families.json"), show("bindings/merged_groups.json")
     if doc is None:
         return load()
+    p = subprocess.run(["git", "-C", str(root), "ls-tree", "--name-only", commit, LANE_TESTS + "/"],
+                       capture_output=True, text=True)
+    names = [n for n in (p.stdout or "").split() if n.endswith(".json")] if p.returncode == 0 else []
+    doc = merge_lane_tests(doc, [(Path(n).name, show(n)) for n in names])
     merged = merged if merged is not None else (read_json(MERGED) or {})
     fam = Families(doc, merged.get("darwin_metal1_suffix") or "_m1")
     fam.merged = merged
@@ -1869,6 +1901,11 @@ def main(argv=None):
             sets, lane_sets = shared_sets(shared)
             doc = dict(fam.doc, lanes=lanes, lane_rules=[], shared_items=sorted(fam.current_shared_items()),
                        shared_sets=sets, lane_shared=lane_sets)
+            # the declarations stay in their own files (bindings/lane_tests/*.json); the map's own key, if any, stays
+            doc.pop("lane_tests", None)
+            own = (read_json(MAP) or {}).get("lane_tests")
+            if own:
+                doc["lane_tests"] = own
             MAP.write_text(json.dumps(doc, indent=1) + "\n")
             print("wrote %s" % MAP)
         return 0 if not problems else 1
