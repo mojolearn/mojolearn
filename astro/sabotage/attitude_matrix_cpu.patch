@@ -1,0 +1,13 @@
+diff --git a/astro/host/host.mojo b/astro/host/host.mojo
+index 034d954a7d..ebaba8eff4 100644
+--- a/astro/host/host.mojo
++++ b/astro/host/host.mojo
+@@ -70,6 +70,8 @@ def _run_host[WHICH: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:
+     var a6 = addr[6]
+     var a7 = addr[7]
+     var a8 = addr[8]
++    comptime if WHICH == 4:  # SABOTAGE (coverage-astro-attitude-matrix-cpu): quaternions read scalar-first
++        iwords[W_OP] = Int32(1)
+     var ia = Int(iwords.unsafe_ptr())
+     var fa = Int(fwords.unsafe_ptr())
+     var tasks = host_predict_task_count_work(n, n * _cost(WHICH, p))

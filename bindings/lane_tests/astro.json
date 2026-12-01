@@ -1,0 +1,11 @@
+{
+  "_doc": [
+    "DECLARED (lane nf-orbit, 2026-12-01). The astro family's function lanes of tools/identity_lanes/astro_lanes.py:",
+    "mojolearn.astro (astro.py, `_mojolearn_x_astro(_host)`): attitude, frames, geodesy and orbits. Each lane calls",
+    "only `ml.astro` functions on hashed-stream arrays, so it loads the astro family and the shared core only."
+  ],
+  "fn-astro-attitude": "astro",
+  "fn-astro-frames": "astro",
+  "fn-astro-geodesy": "astro",
+  "fn-astro-orbits": "astro"
+}

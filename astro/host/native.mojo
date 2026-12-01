@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The astro binding's typed operations table ("mojolearn.astro.v1"), host image (lane nf-orbit, 2026-12-01). HOST ONLY: no GPU import.
+"""The astro binding's typed operations table ("mojolearn.astro.v1"), host image (lane nf-orbit, 2026-12-01).
+HOST ONLY: no GPU import.
 The operations, their addresses, integer words and Float64 scalars are astro/plan.mojo's; the public door
 (bindings/astro_door.mojo) hands two List[Int] and one List[Float64] to the table with the GIL released (the shared
 native descriptor transport, core/native_descriptor_abi.mojo; image/image_native.mojo's form). Typed Mojo only, no
-Python import. Its slot name differs from the device table's, so a process holding both images (device="cpu" beside a GPU set) keeps one table per image."""
+Python import. Its slot name differs from the device table's, so a process holding both images (device="cpu" beside
+a GPU set) keeps one table per image."""
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot

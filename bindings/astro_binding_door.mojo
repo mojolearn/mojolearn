@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# REGISTRATION (lane nf-orbit): the integrator renames this file to bindings/_mojolearn_x_astro.mojo (the lane may
-# create only bindings/astro_* files; astro/REGISTRATION.md).
+# REGISTRATION (lane nf-orbit): the integrator renames this file (astro_binding_door.mojo) to
+# bindings/_mojolearn_x_astro.mojo (the lane may create only bindings/astro_* files; astro/REGISTRATION.md).
 """CPython boundary of the astro family (lane nf-orbit, 2026-12-01): `mojolearn.astro` (attitude, frames, geodesy,
 Kepler elements and the orbit and trajectory propagators) on the device.
 
