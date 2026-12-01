@@ -8,7 +8,7 @@ tools/ops/native_testsuite.sh finds it by its second line."""
 from std.testing import TestSuite
 from signal.checks.signal_suite import (
     check_sinpi_cospi, check_bessel_i0, check_windows, check_firwin, check_butter, check_cheby, check_lfilter,
-    check_filtfilt, check_upfirdn, check_resample_poly_dc, check_welch, check_stft_istft,
+    check_filtfilt, check_upfirdn, check_resample_poly_dc, check_welch, check_stft_istft, check_wavelets, check_changepoints,
 )
 
 
@@ -58,6 +58,14 @@ def test_welch() raises:
 
 def test_stft_istft() raises:
     check_stft_istft()
+
+
+def test_wavelets() raises:
+    check_wavelets()
+
+
+def test_changepoints() raises:
+    check_changepoints()
 
 
 def main() raises:

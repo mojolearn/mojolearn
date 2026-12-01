@@ -26,6 +26,11 @@ On the GPU build every filter also runs through the device column and its words 
     stft / istft: istft(stft(x)) returns x (hann, 50 % overlap, zero boundary, padded) to float32 rounding;
         csd(x, x) is welch(x) BIT FOR BIT with a zero imaginary part; the spectrogram of a constant (detrend
         constant) is zero
+    wavelets: the derived Daubechies filters (db1..db8) sum to sqrt 2, are orthonormal to their even shifts and
+        have N vanishing moments; db2 is (1 + sqrt 3, 3 + sqrt 3, 3 - sqrt 3, 1 - sqrt 3) / (4 sqrt 2);
+        idwt(dwt(x)) = x for every order and mode; the central frequencies of morl and mexh are pywt's 0.8125, 0.25
+    change points: CUSUM of a step is exact; PELT finds the two steps of a noiseless signal; every BOCPD column sums
+        to 1; lgamma at 1/2, 1 and 10
 """
 from std.math import cos, sin, pow
 from std.memory import bitcast
@@ -46,6 +51,11 @@ from signal.sig_plan import (
 )
 from signal.sig_body import PAD_ODD, PAD_ZEROS, PAD_NONE, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR
 from signal.host.sig_host import sig_run_host
+from signal.wavelets import WaveletFilters, daubechies_rec_lo, CwtTables, CWT_MORL, CWT_MEXH
+from signal.changepoint import lgamma64, pelt_run, bocpd_run
+from signal.sig_plan import SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CUSUM
+from signal.sig_body import SIG_EXT_ZERO, SIG_EXT_SYMMETRIC, SIG_EXT_PERIODIC, SIG_EXT_REFLECT, SIG_EXT_ANTISYMMETRIC
+from signal.sig_math import sqrt64
 from signal.device.sig_device import sig_run_device
 
 
@@ -571,6 +581,103 @@ def check_stft_istft() raises:
         require(sx[i] == Float32(0), "the spectrogram of a constant is zero at " + String(i))
 
 
+def check_wavelets() raises:
+    var r3 = sqrt64(3.0)
+    var d = 4.0 * sqrt64(2.0)
+    var want: List[Float64] = [(1.0 + r3) / d, (3.0 + r3) / d, (3.0 - r3) / d, (1.0 - r3) / d]
+    var h2 = daubechies_rec_lo(2)
+    for i in range(4):
+        _close64(h2[i], want[i], 1e-14, "db2 closed form, tap " + String(i))
+    for order in range(1, 9):
+        var h = daubechies_rec_lo(order)
+        require(len(h) == 2 * order, "db" + String(order) + " length")
+        var s0 = Float64(0)
+        for i in range(len(h)):
+            s0 += h[i]
+        _close64(s0, sqrt64(2.0), 1e-13, "db" + String(order) + " sum")
+        for m in range(order):
+            var acc = Float64(0)
+            for k in range(len(h) - 2 * m):
+                acc += h[k] * h[k + 2 * m]
+            _close64(acc, 1.0 if m == 0 else 0.0, 1e-12, "db" + String(order) + " orthonormal shift " + String(m))
+        for pw in range(order):
+            var acc = Float64(0)
+            for k in range(len(h)):
+                var sign = 1.0 if k % 2 == 0 else -1.0
+                acc += sign * pow(Float64(k), Float64(pw)) * h[k]
+            _close64(acc, 0.0, 1e-8 * pow(Float64(len(h)), Float64(pw)), "db" + String(order) + " moment " + String(pw))
+    # idwt(dwt(x)) = x for every order and mode
+    var n = 37
+    var x = _signal(2, n, 53)
+    var modes: List[Int] = [SIG_EXT_ZERO, SIG_EXT_SYMMETRIC, SIG_EXT_PERIODIC, SIG_EXT_REFLECT, SIG_EXT_ANTISYMMETRIC]
+    for order in range(1, 9):
+        var f = WaveletFilters(order)
+        var flen = 2 * order
+        var nc = (n + flen - 1) // 2
+        for mi in range(len(modes)):
+            var c = _Call(SIG_OP_DWT, x.copy(), _f32(f.dec_lo), _f32(f.dec_hi), 2, n, nc, flen)
+            c.words[12] = Int64(modes[mi])
+            var cd = List[Float32]()
+            var ca = _run(c, 2 * nc, 2 * nc, cd)
+            var full = 2 * nc - flen + 2
+            var ci = _Call(SIG_OP_IDWT, ca^, _f32(f.rec_lo), _f32(f.rec_hi), 2, nc, full, flen)
+            var dd = List[Float32]()
+            for i in range(2 * nc):
+                dd.append(cd[i])
+            ci.set_zi(dd^)
+            ci.words[13] = Int64(nc)
+            var zf = List[Float32]()
+            var back = _run(ci, 2 * full, 0, zf)
+            for l in range(2):
+                for t in range(n):
+                    _close64(Float64(back[l * full + t]), Float64(x[l * n + t]), 2e-5,
+                             "idwt(dwt(x)) db" + String(order) + " mode " + String(modes[mi]) + " at " + String(t))
+    _close64(CwtTables(CWT_MORL).central, 0.8125, 1e-15, "morl central frequency")
+    _close64(CwtTables(CWT_MEXH).central, 0.25, 1e-15, "mexh central frequency")
+
+
+def check_changepoints() raises:
+    _close64(lgamma64(1.0), 0.0, 1e-14, "lgamma(1)")
+    _close64(lgamma64(0.5), 0.5723649429247001, 1e-14, "lgamma(1/2)")
+    _close64(lgamma64(10.0), 12.801827480081469, 1e-13, "lgamma(10)")
+    # CUSUM of a step: exact sums
+    var x = List[Float32]()
+    for t in range(10):
+        x.append(Float32(0) if t < 5 else Float32(1))
+    var c = _Call(SIG_OP_CUSUM, x^, List[Float32](), List[Float32](), 1, 10, 10, 1)
+    c.words[3] = Int64(0)
+    c.words[18] = Int64(Int(bitcast[DType.uint32](Float32(0))))
+    c.words[19] = Int64(Int(bitcast[DType.uint32](Float32(0.25))))
+    var neg = List[Float32]()
+    var pos = _run(c, 10, 10, neg)
+    var want: List[Float32] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.75, 1.5, 2.25, 3.0, 3.75]
+    assert_same_words[DType.float32](pos, want, "CUSUM upper sums of a step")
+    for t in range(10):
+        require(neg[t] == Float32(0), "CUSUM lower sums of a rising step are zero")
+    # PELT: two steps, no noise
+    var sig = List[Float64]()
+    for t in range(60):
+        sig.append(0.0 if t < 20 else (5.0 if t < 40 else -2.0))
+    var out = List[Int64](length=61, fill=Int64(0))
+    pelt_run(Int(sig.unsafe_ptr()), 60, 1, 2, 5, 1.0, Int(out.unsafe_ptr()))
+    require(out[0] == 3 and out[1] == 20 and out[2] == 40 and out[3] == 60, "PELT breakpoints [20, 40, 60]")
+    # BOCPD: every column sums to 1; the run length restarts after the jump
+    var data = List[Float64]()
+    for t in range(40):
+        data.append(0.0 if t < 20 else 6.0)
+    var rr = List[Float64](length=41 * 41, fill=Float64(0))
+    var mx = List[Int64](length=41, fill=Int64(-1))
+    bocpd_run(Int(data.unsafe_ptr()), 40, 100.0, 0.1, 0.01, 1.0, 0.0, Int(rr.unsafe_ptr()), Int(mx.unsafe_ptr()))
+    for t in range(41):
+        var sum = Float64(0)
+        for r in range(41):
+            sum += rr[r * 41 + t]
+        _close64(sum, 1.0, 1e-12, "BOCPD column " + String(t) + " sums to 1")
+    require(Int(mx[19]) >= 15 and Int(mx[25]) <= 6, "BOCPD run length restarts after the jump")
+    _ = len(sig)
+    _ = len(data)
+
+
 def run_checks() raises:
     check_sinpi_cospi()
     check_bessel_i0()
@@ -584,3 +691,5 @@ def run_checks() raises:
     check_resample_poly_dc()
     check_welch()
     check_stft_istft()
+    check_wavelets()
+    check_changepoints()

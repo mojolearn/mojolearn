@@ -1,8 +1,8 @@
 diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
-index 38073c958a..46b92a9d34 100644
+index 53ab588657..601781f723 100644
 --- a/signal/sig_body.mojo
 +++ b/signal/sig_body.mojo
-@@ -247,7 +247,7 @@ def upfirdn_point(x: SigPtr, y: SigPtr, h: SigPtr, nh: Int, up: Int, down: Int,
+@@ -249,7 +249,7 @@ def upfirdn_point(x: SigPtr, y: SigPtr, h: SigPtr, nh: Int, up: Int, down: Int,
                    n_in: Int, n_out: Int, inner: Int):
      """Output word m of line `line` of upfirdn(h, x, up, down) after `pre` leading zero taps, the first `r` outputs
      skipped (resample_poly's crop): the module note's sum, taps ascending, only taps that meet a sample."""

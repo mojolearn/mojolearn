@@ -15,6 +15,15 @@ These are new files (no existing file changed), outside the brief's name list be
 `python/mojolearn/_expansion_signal.py` (host_surface's `_surface_<lane>` / `_expansion_<lane>` convention). The door
 is `bindings/signal_door.mojo`.
 
+## The public module's file: `python/mojolearn/_signal_api.py`, exposed as `mojolearn.signal`
+
+No `signal.py` sits in the package directory. A file of that name would shadow the standard library's `signal` for any
+interpreter whose `sys.path[0]` is `python/mojolearn/` (a script or a REPL started there; in an installed wheel,
+`site-packages/mojolearn/`), and `subprocess`, `asyncio` and others import `signal`. So the file is `_signal_api.py`,
+and the package binds the public name lazily; the module sets `signal = <itself>` (the attribute the lazy lookup
+reads) and aliases `sys.modules["mojolearn.signal"]` when it loads, so `from mojolearn import signal`,
+`mojolearn.signal.lfilter` and, after the first touch, `import mojolearn.signal` all work.
+
 ## Moves
 
     git mv signal/checks/signal_check.mojo checks/native_tests/signal_check.mojo
@@ -33,7 +42,7 @@ is `bindings/signal_door.mojo`.
   (the darwin_metal1 list: bindings/build_x_signal.sh passes `--target-accelerator metal:1` on macOS) add
   `"_mojolearn_x_signal"`.
 - `bindings/release_families.json`: family `"signal": ["_mojolearn_x_signal", "_mojolearn_x_signal_host"]`; python
-  rules `["signal.py", "signal"]`, `["_surface_signal.py", "signal"]`, `["_expansion_signal.py", "signal"]`; then
+  rules `["_signal_api.py", "signal"]`, `["_surface_signal.py", "signal"]`, `["_expansion_signal.py", "signal"]`; then
   `python3 tools/release_families.py derive --write` (the lanes are DECLARED in `bindings/lane_tests/signal.json`,
   which this lane created: each fn-signal-* lane tests `signal` only).
 - Packaging and smoke lists, build peak rows, GitHub build rows, the Linux qualification list: wherever
@@ -45,17 +54,19 @@ is `bindings/signal_door.mojo`.
   `'_mojolearn_x_signal': '_mojolearn_x_signal_host'` after the fft pair in both dicts.
 - `python/mojolearn/host_surface.py`: `EXPANSION_LANES` gains `# lane nf-signal (2026-12-01): mojolearn.signal,
   _surface_signal.py` / `"signal"`.
-- `python/mojolearn/__init__.py`: the lazy name `"signal": None,` beside `"fft": None,` (comment: lane nf-signal,
-  2026-12-01, scipy.signal's filters, designs and resampling, loaded on first touch) and `"signal",` in the list
-  beside `"fft",` (line ~515).
-- `python/mojolearn/_families.py`: `"signal",` beside `"fft",` (loaded by `load_all()`).
+- `python/mojolearn/__init__.py`: the lazy name `"signal": "._signal_api",` beside `"fft": None,` (comment: lane
+  nf-signal, 2026-12-01, scipy.signal / pywt / ruptures names, loaded on first touch; the file is `_signal_api.py`
+  so no `signal.py` shadows the standard library) and `"signal",` in the list beside `"fft",` (line ~515).
+- `python/mojolearn/_families.py`: `"_signal_api",` beside `"fft",` (the module `load_all()` imports).
 - `python/mojolearn/tests/test_tier_coexistence.py`: nothing (the signal bindings register no type of their own; the
   admitted buffer pin is the shared one).
 
 ## Verify registries
 
 - Lanes (fragment `tools/identity_lanes/signal.py`, loaded after `functions.py` by id order): `fn-signal-lfilter`,
-  `fn-signal-sos`, `fn-signal-filtfilt`, `fn-signal-resample`, `fn-signal-design`, `fn-signal-spectral`. New lanes: no `LANE_REVISIONS`
+  `fn-signal-sos`, `fn-signal-filtfilt`, `fn-signal-resample`, `fn-signal-design`, `fn-signal-spectral`,
+  `fn-signal-stft`, `fn-signal-wavelet`, `fn-signal-changepoint` (declared one-sided in the fragment:
+  `_one_sided("fn-signal-changepoint", "gpu", ...)`, PELT and BOCPD are CPU-only). New lanes: no `LANE_REVISIONS`
   entry (as the fn-fft lanes); floors derived (`tools/fixture_floors.py --list`). RECORD OWED at the release.
 - `tools/identity_lanes/coverage_endpoints_declared.tsv` (TAB separated):
 
@@ -74,6 +85,21 @@ is `bindings/signal_door.mojo`.
       mojolearn.signal.sosfilt_zi.call	fn-signal-design	called by the lane (nf-signal, 2026-12-01)
       mojolearn.signal.welch.call	fn-signal-spectral	called by the lane (nf-signal, 2026-12-01)
       mojolearn.signal.periodogram.call	fn-signal-spectral	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.stft.call	fn-signal-stft	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.istft.call	fn-signal-stft	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.spectrogram.call	fn-signal-stft	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.csd.call	fn-signal-stft	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.dwt.call	fn-signal-wavelet	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.idwt.call	fn-signal-wavelet	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.wavedec.call	fn-signal-wavelet	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.waverec.call	fn-signal-wavelet	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.WaveletPacket.__init__	fn-signal-wavelet	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.WaveletPacket.reconstruct	fn-signal-wavelet	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.cwt.call	fn-signal-wavelet	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.cusum.call	fn-signal-wavelet	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.Pelt.fit	fn-signal-changepoint	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.Pelt.predict	fn-signal-changepoint	called by the lane (nf-signal, 2026-12-01)
+      mojolearn.signal.online_changepoint_detection.call	fn-signal-changepoint	called by the lane (nf-signal, 2026-12-01)
 
 - `tools/identity_lanes/coverage_sabotage.tsv` (TAB separated: arm, patch, bindings, side, lanes, why):
 
@@ -85,6 +111,14 @@ is `bindings/signal_door.mojo`.
       coverage-signal-window	signal/sabotage/cos_sum_sign.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-design	signal/windows.mojo _cos_sum (hann, hamming, blackman, nuttall, blackmanharris, flattop, general_hamming; both bindings' door) adds the odd terms (lane nf-signal)
       coverage-signal-fir-gpu	signal/sabotage/fir_taps_gpu.patch	build_x_signal	gpu	fn-signal-lfilter	signal/device/sig_device.mojo sig_run_device launches the FIR kernel with one tap fewer, the GPU binding only (lane nf-signal)
       coverage-signal-welch	signal/sabotage/welch_dc_double.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-spectral	signal/sig_body.mojo welch_power_point (welch and periodogram, both columns) doubles the one-sided spectrum's 0 Hz word too (lane nf-signal)
+      coverage-signal-stft	signal/sabotage/stft_conj.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-stft	signal/sig_body.mojo stft_out_point conjugates every STFT word, both columns (lane nf-signal)
+      coverage-signal-istft	signal/sabotage/istft_overlap.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-stft	signal/sig_body.mojo istft_point drops the first overlapping segment, both columns (lane nf-signal)
+      coverage-signal-dwt	signal/sabotage/dwt_symmetric.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-wavelet	signal/sig_body.mojo dwt_ext reads the symmetric extension whole-sample, both columns (lane nf-signal)
+      coverage-signal-idwt	signal/sabotage/idwt_offset.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-wavelet	signal/sig_body.mojo idwt_point reconstructs one sample late, both columns (lane nf-signal)
+      coverage-signal-cwt	signal/sabotage/cwt_sign.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-wavelet	signal/sig_body.mojo cwt_point reverses the difference, both columns (lane nf-signal)
+      coverage-signal-cusum	signal/sabotage/cusum_slack.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-wavelet	signal/sig_body.mojo cusum_line adds the upper sum's slack, both columns (lane nf-signal)
+      coverage-signal-daubechies	signal/sabotage/daubechies_phase.patch	build_x_signal,build_x_signal_host	cpu+gpu	fn-signal-wavelet	signal/wavelets.mojo daubechies_rec_lo picks the maximum-phase roots, both bindings' door (lane nf-signal)
+      coverage-signal-bocpd	signal/sabotage/bocpd_hazard.patch	build_x_signal_host	cpu	fn-signal-changepoint	signal/changepoint.mojo bocpd_run doubles the hazard, the host column (lane nf-signal)
       coverage-signal-iir-cpu	signal/sabotage/iir_lines_cpu.patch	build_x_signal_host	cpu	fn-signal-lfilter	signal/host/sig_host.mojo line_task runs lfilter's DF2T form without its initial states, the host binding only (lane nf-signal)
 
   Each patch applies to the lane head (`git apply --check`, static).
@@ -94,11 +128,13 @@ is `bindings/signal_door.mojo`.
 ## Docs and tables
 
 - `SUPPORT_MATRIX.md`, after the x_fft row:
-  `| x_signal | `_mojolearn_x_signal_host.so` | `_mojolearn_x_signal` | fn-signal-lfilter, fn-signal-sos, fn-signal-filtfilt, fn-signal-resample, fn-signal-design, fn-signal-spectral | no | tools/identity_break.py (cpu-identity-gate.yml) | yes |`
-- docs-site: a page for `mojolearn.signal` from the module's docstrings (the 15 names of `signal.__all__`); nothing
+  `| x_signal | `_mojolearn_x_signal_host.so` | `_mojolearn_x_signal` | fn-signal-lfilter, fn-signal-sos, fn-signal-filtfilt, fn-signal-resample, fn-signal-design, fn-signal-spectral, fn-signal-stft, fn-signal-wavelet, fn-signal-changepoint | no | tools/identity_break.py (cpu-identity-gate.yml) | yes |`
+- docs-site: a page for `mojolearn.signal` from the module's docstrings (the 28 names of `signal.__all__`); nothing
   to add to `docs-site/api_exclude.txt` (no name is unfinished).
 - README family table: `| Signal processing | mojolearn.signal | lfilter, sosfilt, filtfilt, sosfiltfilt, upfirdn,
-  resample_poly, firwin, butter, cheby1, cheby2, get_window, welch, periodogram | scipy.signal |`.
+  resample_poly, firwin, butter, cheby1, cheby2, get_window, welch, periodogram, stft, istft, spectrogram, csd |
+  scipy.signal |`; `| Wavelets | mojolearn.signal | dwt, idwt, wavedec, waverec, WaveletPacket, cwt | PyWavelets |`;
+  `| Change points | mojolearn.signal | cusum, Pelt, online_changepoint_detection | ruptures, bayesian_changepoint_detection |`.
 
 ## Depends on other nf lanes
 
@@ -126,5 +162,5 @@ another context's stream. The spherical store and the FFT context slot are never
 2. GitHub build: `build_x_signal` (sm_80, sm_89, gfx942, metal:1 on the laptop) and `build_x_signal_host`.
 3. Tests: `pytest python/mojolearn/tests/test_signal_filters.py`; native check `signal_check` on both columns
    (the GPU column compares every filter's device words with the host column's).
-4. GPU smoke: the six fn-signal-* lanes once on the GPU.
-5. Release only: record the six lanes; the nine sabotage arms.
+4. GPU smoke: the nine fn-signal-* lanes once on the GPU (fn-signal-changepoint: n/a by declaration).
+5. Release only: record the nine lanes; the seventeen sabotage arms.

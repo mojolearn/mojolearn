@@ -158,5 +158,51 @@ def _(ml, X, yc, yr, Xh=None):
         form="scalar")
 
 
+@lane("fn-signal-wavelet")
+def _(ml, X, yc, yr, Xh=None):
+    """dwt / idwt (haar, db4 symmetric, sym3 periodic, db8 zero on an inner axis), wavedec / waverec (db2, three
+    levels), a wavelet packet (db2, maxlevel 2: its nodes in frequency order and its reconstruction), cwt (morl and
+    mexh over four scales), cusum (two lines)."""
+    x = _functions_mat(X, 2, 48, "fn-signal:wave")
+    s = ml.signal
+
+    def packet():
+        wp = s.WaveletPacket(x, "db2", maxlevel=2)
+        return _functions_d([n.data for n in wp.get_level(2, "freq")], wp.reconstruct())
+
+    ca, cd = s.dwt(x, "db4")
+    return _functions_resident(ml, "signal.dwt", lambda p: dict(
+        haar=_functions_d(s.dwt(p(x), "haar")),
+        db4=_functions_d(ca, cd),
+        sym3=_functions_d(s.dwt(p(x), "sym3", mode="periodic")),
+        db8=_functions_d(s.dwt(p(np.ascontiguousarray(x.T)), "db8", mode="zero", axis=0)),
+        idwt=_functions_d(s.idwt(p(np.asarray(ca)), p(np.asarray(cd)), "db4")),
+        wavedec=_functions_d(s.wavedec(p(x), "db2", level=3)),
+        waverec=_functions_d(s.waverec(s.wavedec(x, "db2", level=3), "db2")),
+        packet=packet(),
+        cwt=_functions_d(s.cwt(p(x), [1.0, 2.0, 3.5, 6.0], "morl"), s.cwt(p(x), [1.5, 4.0], "mexh")),
+        cusum=_functions_d(s.cusum(p(x), target=0.1, k=0.05))), form="scalar")
+
+
+@lane("fn-signal-changepoint")
+def _(ml, X, yc, yr, Xh=None):
+    """Pelt (l2, a univariate and a two-feature signal) and online_changepoint_detection: CPU-only methods (their
+    GPU side is n/a by declaration)."""
+    base = _functions_mat(X, 1, 60, "fn-signal:cp")[0].astype(np.float64)
+    step = np.where(np.arange(60) < 30, 0.0, 2.0)
+    sig = base + step
+    two = np.ascontiguousarray(np.stack([sig, base * 0.5 - step], axis=1))
+    s = ml.signal
+    return _functions_resident(ml, "signal.Pelt", lambda p: dict(
+        pelt=_functions_d(s.Pelt(model="l2", min_size=2, jump=5).fit(sig).predict(pen=1.0)),
+        pelt2=_functions_d(s.Pelt(jump=3).fit_predict(two, 2.0)),
+        bocpd=_functions_d(s.online_changepoint_detection(sig[:40], lam=50.0))), form="scalar")
+
+
+_one_sided("fn-signal-changepoint", "gpu", "PELT and Bayesian online change points are CPU-only methods "
+           "(sequential by nature; mojolearn.signal refuses device='gpu' for them)")
+
+
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-signal-lfilter", "fn-signal-sos", "fn-signal-filtfilt", "fn-signal-resample",
-            "fn-signal-design", "fn-signal-spectral", "fn-signal-stft")
+            "fn-signal-design", "fn-signal-spectral", "fn-signal-stft",
+            "fn-signal-wavelet", "fn-signal-changepoint")

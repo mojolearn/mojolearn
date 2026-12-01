@@ -1,0 +1,13 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+index 53ab588657..334a73d14b 100644
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -361,7 +361,7 @@ def stft_out_point(spec: SigPtr, y: SigPtr, line: Int, k: Int, s: Int, nseg: Int
+     var dst = ((o * keep + k) * inner + q) * nseg + s
+     if mode == 0:
+         y.unsafe_store(2 * dst, sig_mul(re, scale))
+-        y.unsafe_store(2 * dst + 1, sig_mul(im, scale))
++        y.unsafe_store(2 * dst + 1, sig_mul(-im, scale))  # SABOTAGE signal-stft (lane nf-signal): every STFT word conjugated, both columns
+         return
+     var f = scale
+     if onesided and k >= 1 and (nfft % 2 == 1 or k < keep - 1):

@@ -19,6 +19,14 @@ parameters, defaults and refusal words are scipy.signal's. No SciPy in the code.
 | `lfilter_zi(b, a)`, `sosfilt_zi(sos)` | steady-state initial conditions | host design (float64) |
 | `welch(x, fs, window='hann', nperseg, noverlap, nfft, detrend='constant', return_onesided, scaling, axis, average='mean')` | Welch power spectral density | GPU and CPU: one thread per segment (trend), per segment word, the FFT family's real pass over every segment at once, one thread per output word (average) |
 | `periodogram(x, fs, window='boxcar', nfft, detrend, return_onesided, scaling, axis)` | periodogram (one Welch segment) | as welch |
+| `stft`, `spectrogram`, `csd` (scipy's parameters) | short-time transform (boundary, padding), per-segment PSD, cross spectral density | as welch; output one thread per word |
+| `istft(Zxx, fs, window, nperseg, noverlap, nfft, input_onesided=True, boundary, time_axis=-1, freq_axis=-2, scaling)` | inverse STFT: inverse real pass, window, overlap-add / summed squared window | GPU and CPU: the FFT family's pass, one thread per output word |
+| `dwt`, `idwt`, `wavedec`, `waverec` (pywt) | haar, db1..db8, sym2, sym3; modes zero, constant, symmetric, reflect, periodic, antisymmetric | GPU and CPU, one thread per output word; one program per level |
+| `WaveletPacket(data, wavelet, mode, maxlevel, axis)` | the full packet tree, `[path]`, `get_level(order='natural' / 'freq')`, `reconstruct()` | as dwt / idwt, one program per node |
+| `cwt(data, scales, wavelet, sampling_period, method='conv', axis)` | morl, mexh | GPU and CPU, one thread per output word, one program per scale |
+| `cusum(x, target, k, axis)` | Page's two-sided tabular CUSUM | GPU and CPU, one thread per line |
+| `Pelt(model='l2', min_size, jump).fit(x).predict(pen)` (ruptures) | PELT with the L2 cost | CPU only (sequential by nature; device='gpu' refused) |
+| `online_changepoint_detection(data, lam, alpha, beta, kappa, mu)` | Bayesian online change points, Student-t model | CPU only |
 
 Every function takes `device=`. Designs are tables of at most a few hundred float64 words, computed on the host by
 pinned arithmetic (the same words on every host); filters read their float32 rounding.
@@ -26,8 +34,10 @@ pinned arithmetic (the same words on every host); filters read their float32 rou
 Not built (refused in words, naming the alternative): `filtfilt(method='gust')`; `upfirdn` / `resample_poly`
 extensions other than zeros; the windows `dpss`, `chebwin`, `taylor`, `general_cosine`, `kaiser_bessel_derived`;
 `output='sos'` with `analog=True`; filter order 0; `welch(average='median')`; a callable `detrend`. Left of the plan:
-group 2's short-time Fourier transform and its inverse, `csd` / `spectrogram`, multitaper; group 3 (wavelets) and
-group 4 (change points) are not started.
+multitaper. Refused by name: symlets of order 4 and more, coiflets, biorthogonal and Meyer wavelets (their filters are
+not derived here), the periodization / smooth / antireflect modes, cwt wavelets other than morl and mexh and
+method='fft', istft of a two-sided input or other axes than the last two, spectrogram modes other than 'psd', stft
+detrending with a boundary, Pelt models other than 'l2' and custom costs.
 
 ## Pinned decisions (hazard rows)
 
@@ -45,6 +55,11 @@ group 4 (change points) are not started.
 | lfilter_zi | closed form `zi_0 = sum(B) / sum(a)`, `zi_{i+1} = (a_{i+1} zi_0 + zi_i) - B_i`: no pivot decision; `sum(a) == 0` refused |
 | Kaiser I0 series | stops after the first term `<= sum * 2^-54` (ties stop), at most 1000 terms |
 | Welch segment trend | mean = (sum ascending) / nperseg; linear slope = (sum (i - c) x_i ascending) / (nperseg (nperseg^2 - 1) / 12, host float64 rounded once) |
+| Daubechies filters | derived (Q's roots by Durand-Kerner, fixed starts, a fixed number of sweeps: no decision); the root inside the unit circle |
+| PELT argmin | admissible order, strictly smaller replaces: tie -> the earliest candidate; prune when total > best + pen |
+| BOCPD MAP run length | argmax, tie -> the shortest run length |
+| CUSUM | max(0, v): v when v > 0, else +0 |
+| cwt central frequency | argmax of |DFT(psi)|, tie -> the lowest bin |
 | Welch average | `|X_k|^2` summed over the segments ascending, / nseg, then x scale (2 scale for the doubled one-sided words); the transform is the FFT family's pinned pass |
 
 ## Comparison to run later (not run)
@@ -59,5 +74,10 @@ Reference: scipy.signal (pin the version, e.g. 1.14), float64 inputs cast from t
   (expected near float64 rounding; `sos` row order equal to scipy's pairing).
 - `welch`, `periodogram`: same window, `nperseg`, `noverlap`, `nfft`, `detrend`, `scaling`; relative difference of
   the spectrum, expected at float32 rounding.
+- Wavelets: PyWavelets (pin the version, e.g. 1.6): `pywt.dwt/idwt/wavedec/waverec/WaveletPacket/cwt` with the
+  same wavelet, mode, level, scales; the filters (`pywt.Wavelet(name).dec_lo`) element-wise.
+- Change points: ruptures (`Pelt(model="l2", min_size, jump).fit(x).predict(pen)`: the breakpoints equal) and
+  bayesian_changepoint_detection (`online_changepoint_detection` with `constant_hazard(lam)`, `StudentT(alpha, beta,
+  kappa, mu)`: R to float64 rounding, maxes equal).
 - Cost: time `welch` (4096 lines x 16384, nperseg 1024), `sosfiltfilt` and `resample_poly` on (lines x samples) = (4096 x 16384) float32 against scipy on the
   same host (scipy is CPU only), and our CPU column against scipy with pinned threads.

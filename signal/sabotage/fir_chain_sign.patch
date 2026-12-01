@@ -1,8 +1,8 @@
 diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
-index 38073c958a..71b1a3b2e9 100644
+index 53ab588657..24b08b4088 100644
 --- a/signal/sig_body.mojo
 +++ b/signal/sig_body.mojo
-@@ -78,7 +78,7 @@ def fir_chain(x: SigPtr, b: SigPtr, nc: Int, zi: SigPtr, has_zi: Bool, line: Int
+@@ -80,7 +80,7 @@ def fir_chain(x: SigPtr, b: SigPtr, nc: Int, zi: SigPtr, has_zi: Bool, line: Int
              acc = ftz(zi.unsafe_load(sig_at(line, c + t, big_l, inner)))
          start = t
      for j in range(start, -1, -1):  # the nested sum, innermost first (one fixed order)

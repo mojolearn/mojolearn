@@ -1,0 +1,13 @@
+diff --git a/signal/wavelets.mojo b/signal/wavelets.mojo
+index 636a226fcc..13a964081e 100644
+--- a/signal/wavelets.mojo
++++ b/signal/wavelets.mojo
+@@ -79,7 +79,7 @@ def daubechies_rec_lo(order: Int) -> List[Float64]:
+             var root = c64_sqrt(c64_sub(c64_mul(c, c), C64(Float64(1), Float64(0))))
+             var z1 = c64_add(c, root)
+             var z2 = c64_sub(c, root)
+-            var z = z1 if c64_abs(z1) < c64_abs(z2) else z2
++            var z = z1 if c64_abs(z1) > c64_abs(z2) else z2  # SABOTAGE signal-daubechies (lane nf-signal): the maximum-phase root chosen, both bindings' door
+             var nz = c64_neg(z)
+             var nxt = List[C64]()
+             nxt.append(poly[0])
