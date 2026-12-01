@@ -1,0 +1,13 @@
+diff --git a/causal/uplift.mojo b/causal/uplift.mojo
+index f01b7dd504..6717075645 100644
+--- a/causal/uplift.mojo
++++ b/causal/uplift.mojo
+@@ -107,7 +107,7 @@ def curve(y: F64P, u: F64P, t: F64P, n: Int, qini: Bool) -> Curve:
+             else:
+                 var a = s1p[r] / nt if nt != 0.0 else 0.0
+                 var b = s0p[r] / nc if nc != 0.0 else 0.0
+-                value = mul(a - b, k)
++                value = mul(a - b, k - 1.0)  # SABOTAGE causal-uplift-curve (lane cov-nf-c): one row too few
+             xp[q + 1] = k
+             yp[q + 1] = value
+ 

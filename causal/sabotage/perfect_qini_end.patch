@@ -1,0 +1,13 @@
+diff --git a/causal/uplift.mojo b/causal/uplift.mojo
+index f01b7dd504..9ea4b2d77d 100644
+--- a/causal/uplift.mojo
++++ b/causal/uplift.mojo
+@@ -192,7 +192,7 @@ def perfect_qini(y: F64P, t: F64P, n: Int, negative_effect: Bool) -> Curve:
+     else:
+         xs[1] = r
+         ys[1] = r
+-    ys[2] = r
++    ys[2] = r + 1.0  # SABOTAGE causal-perfect-qini (lane cov-nf-c): the end point one unit high
+     return Curve(xs^, ys^)
+ 
+ 

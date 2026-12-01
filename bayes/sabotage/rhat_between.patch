@@ -1,0 +1,13 @@
+diff --git a/bayes/diagnostics.mojo b/bayes/diagnostics.mojo
+index 728ba0bd41..f0c55a7635 100644
+--- a/bayes/diagnostics.mojo
++++ b/bayes/diagnostics.mojo
+@@ -242,7 +242,7 @@ def rhat_of(x: Series) -> Float64:
+     within = within / Float64(x.m)
+     var nf = Float64(x.n)
+     var between = _mul(nf, _var_ddof1(means)) if x.m > 1 else 0.0
+-    return sqrt((between / within + nf - 1.0) / nf)
++    return sqrt((between / within + nf) / nf)  # SABOTAGE bayes-rhat (lane cov-nf-c): the -1 dropped
+ 
+ 
+ def _acov(x: Series, c: Int, mean: Float64, lag: Int) -> Float64:

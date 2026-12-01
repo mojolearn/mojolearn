@@ -1,0 +1,13 @@
+diff --git a/causal/propensity.mojo b/causal/propensity.mojo
+index 090c15c763..098cd516ef 100644
+--- a/causal/propensity.mojo
++++ b/causal/propensity.mojo
+@@ -140,7 +140,7 @@ def crump_alpha(p: F64P, n: Int) -> Float64:
+     if kstar < 1:
+         kstar = 1
+     var gamma = mul(2.0, prefix[kstar - 1]) / Float64(kstar)
+-    var alpha = 0.5 - sqrtd(0.25 - 1.0 / gamma)
++    var alpha = 0.5 - sqrtd(0.25 - 1.0 / (gamma + 1.0))  # SABOTAGE causal-crump (lane cov-nf-c): gamma one too large
+     _ = len(g)
+     _ = len(sorted)
+     _ = len(prefix)

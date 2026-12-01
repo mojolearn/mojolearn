@@ -1,0 +1,13 @@
+diff --git a/causal/nuisance.mojo b/causal/nuisance.mojo
+index 6214788e0e..5e4608b3e6 100644
+--- a/causal/nuisance.mojo
++++ b/causal/nuisance.mojo
+@@ -84,7 +84,7 @@ def logit_proba(x: F32P, coef: F32P, n: Int, d: Int, intercept: Bool, dst: F64P)
+ 
+     def pick(unit: Int) {imm chunk, imm n, imm bp, imm dst}:
+         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+-            dst[i] = bp[2 * i + 1]
++            dst[i] = bp[2 * i]  # SABOTAGE causal-propensity (lane cov-nf-c): the control column, 1 - e
+ 
+     host_parallelize(pick, units)
+     _ = len(z)

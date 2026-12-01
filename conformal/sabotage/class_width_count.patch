@@ -1,0 +1,13 @@
+diff --git a/conformal/metrics.mojo b/conformal/metrics.mojo
+index 6cb491a341..22bbcdb5a7 100644
+--- a/conformal/metrics.mojo
++++ b/conformal/metrics.mojo
+@@ -97,7 +97,7 @@ def class_width(sets: U8P, n: Int, k_classes: Int, n_levels: Int) -> List[Float6
+         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+             for k in range(k_classes):  # small-loop(classes of one row)
+                 for l in range(n_levels):  # small-loop(confidence levels)
+-                    if sets[(i * k_classes + k) * n_levels + l] != 0:
++                    if sets[(i * k_classes + k) * n_levels + l] == 0:  # SABOTAGE conformal-class-width (lane cov-nf-c): the classes left out
+                         cp[unit * n_levels + l] += 1
+ 
+     host_parallelize(body, units)

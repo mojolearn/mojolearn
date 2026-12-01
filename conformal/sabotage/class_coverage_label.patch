@@ -1,0 +1,13 @@
+diff --git a/conformal/metrics.mojo b/conformal/metrics.mojo
+index 6cb491a341..58adf7b317 100644
+--- a/conformal/metrics.mojo
++++ b/conformal/metrics.mojo
+@@ -74,7 +74,7 @@ def class_coverage(y: F64P, n: Int, sets: U8P, k_classes: Int, n_levels: Int) ->
+ 
+     def body(unit: Int) {imm chunk, imm n, imm y, imm sets, imm k_classes, imm n_levels, imm cp}:
+         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+-            var at = (i * k_classes + Int(y[i])) * n_levels
++            var at = (i * k_classes + (Int(y[i]) + 1) % k_classes) * n_levels  # SABOTAGE conformal-class-coverage (lane cov-nf-c): the next class
+             for l in range(n_levels):  # small-loop(confidence levels)
+                 if sets[at + l] != 0:
+                     cp[unit * n_levels + l] += 1
