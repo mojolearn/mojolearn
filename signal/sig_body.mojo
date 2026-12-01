@@ -268,7 +268,7 @@ def upfirdn_point(x: SigPtr, y: SigPtr, h: SigPtr, nh: Int, up: Int, down: Int, 
 # except at 0 and, for even nfft, at the Nyquist frequency).
 #   stats of a segment (one unit each): mean = (sum_i x_i, ascending) / nperseg;
 #     linear: slope = (sum_i (i - c) x_i, ascending) / S with c = (nperseg - 1) / 2 and S = sum_i (i - c)^2 (the
-#     door's float32 rounding of nperseg (nperseg^2 - 1) / 12); trend_i = mean + slope (i - c)
+#     float32 rounding of nperseg (nperseg^2 - 1) / 12, made on the host: sig_plan welch_sxx); trend_i = mean + slope (i - c)
 #   segment word: (x_i - trend_i) w_i (constant: x_i - mean; none: x_i)
 #   power word k: acc = sum_s (re^2 + im^2), segments ascending; P_k = (acc / nseg) (scale, or 2 scale)
 
