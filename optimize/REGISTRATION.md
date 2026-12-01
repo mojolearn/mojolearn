@@ -128,8 +128,8 @@ coverage-optimize-qp-dual-infeasible	optimize/sabotage/qp_dual_infeasible.patch	
 coverage-optimize-qp-objective	optimize/sabotage/qp_objective.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-qp	optimize/qp_body.mojo _qp_original_objective takes a quarter of x'Px: info.obj_val of every solved part moves on both sides.
 coverage-optimize-pdlp-scale-rows	optimize/sabotage/pdlp_scale_rows.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-lp-pdlp	optimize/lp_body.mojo _lp_scale halves every Ruiz row factor: every scaled part (all but unscaled) moves on both sides.
 coverage-optimize-pdlp-norm-bound	optimize/sabotage/pdlp_norm_bound.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-lp-pdlp	optimize/lp_body.mojo _lp_norm_bound returns the larger of its two bounds, so the PDHG step is smaller: every part moves on both sides.
-coverage-optimize-simplex-pivot	optimize/sabotage/simplex_pivot.patch	build_x_optimize_host	cpu+gpu	fn-optimize-lp-simplex	optimize/host/simplex_host.mojo _pivot puts the pivot row's basic value 1e-7 off: every part with a pivot moves. The simplex method runs on the host image on both sides (CPU only by design), as coverage-optimize-simplex-bland-cpu.
-coverage-optimize-simplex-phase1	optimize/sabotage/simplex_phase1.patch	build_x_optimize_host	cpu+gpu	fn-optimize-lp-simplex	optimize/host/simplex_host.mojo opt_simplex_problem's phase 1 verdict (S3) never declares infeasible: part infeasible moves (host image on both sides).
+coverage-optimize-simplex-pivot	optimize/sabotage/simplex_pivot.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-lp-simplex	optimize/simplex_body.mojo _pivot puts the pivot row's basic value 1e-7 off (the one body both columns run): every part with a pivot moves on both sides (lane cov-nf-b; re-cut in the GPU-gap round). Not yet measured.
+coverage-optimize-simplex-phase1	optimize/sabotage/simplex_phase1.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-lp-simplex	optimize/simplex_body.mojo opt_simplex_problem's phase 1 verdict (S3) never declares infeasible (the one body): part infeasible moves on both sides (lane cov-nf-b; re-cut in the GPU-gap round). Not yet measured.
 coverage-optimize-min-lbfgs-gamma	optimize/sabotage/min_lbfgs_gamma.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-minimize	optimize/min_body.mojo _opt_lbfgs halves the two-loop recursion's initial Hessian scale: every L-BFGS part moves on both sides (the existing L-BFGS arm is host only).
 coverage-optimize-min-nm-expansion	optimize/sabotage/min_nm_expansion.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-minimize	optimize/min_body.mojo _opt_nelder_mead expands with chi 1.5 for 2: rosen_nm and logistic_nm move on both sides (the existing Nelder-Mead arm is device only).
 coverage-optimize-obj-rosenbrock	optimize/sabotage/obj_rosenbrock.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-minimize	optimize/objective_body.mojo opt_objective's Rosenbrock value takes 101 for 100: rosen_lbfgs, rosen_nm and line_search move on both sides.
@@ -147,3 +147,38 @@ RUN OWED the smoke's `lane-loads` check for the four fn-optimize lanes (they mus
 `OptimizeResult` (scipy's dict type) has no `digest_`: its items are not instance fields the compiled walk reads.
 If the owner of `_digest_fields.py` / `_mode.py` adds a public digest call for function results, it should take a
 dict (subclass) of Arrays and numbers, so `linprog` / `minimize` results are digestible by it.
+
+
+## GPU-gap round (2026-12-01)
+
+Lane cov-nf-b: `linprog(method='simplex')` runs on the GPU, batched (one LP per thread, `opt_simplex_kernel` in
+optimize/device.mojo), from the one body optimize/simplex_body.mojo that the host driver also calls. Numbers are
+binary64 words (core/d64_words.mojo, from lane cov-nf-c, cherry-picked into lane/cov-nf-b as 4c3643ad53: native double
+on the host, core/soft_f64.mojo in the kernel, the same IEEE words). optimize/host/simplex_host.mojo is removed; the
+door's CPU-only route for the simplex method is removed (`_provider` lost its `cpu_only_method` argument).
+
+`tools/identity_lanes/coverage_sabotage.tsv`: REPLACE the row `coverage-optimize-simplex-bland-cpu` (its patch now
+faults the shared body, and the host-only binding list no longer covers the device side) with:
+
+```
+coverage-optimize-simplex-bland-cpu	optimize/sabotage/simplex_bland_cpu.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-lp-simplex	optimize/simplex_body.mojo _leaving gives an equal ratio to the LARGER basic column (hazard row S2) in the one body both columns run: part beale moves on both sides (lane nf-lpqp; re-cut by cov-nf-b in the GPU-gap round). Not yet measured.
+```
+
+and APPEND:
+
+```
+coverage-optimize-simplex-device-gpu	optimize/sabotage/simplex_device_gpu.patch	build_x_optimize	gpu	fn-optimize-lp-simplex	optimize/device.mojo opt_simplex_kernel flips the last bit of every problem's x[0] after the body (GPU binding only): every part moves on the device side (lane cov-nf-b, GPU-gap round). Not yet measured.
+coverage-optimize-simplex-host-cpu	optimize/sabotage/simplex_host_cpu.patch	build_x_optimize_host	cpu	fn-optimize-lp-simplex	optimize/host/host.mojo optimize_simplex_host flips the last bit of every problem's x[0] after the host tasks (host binding only): every part moves on the host side (lane cov-nf-b, GPU-gap round). Not yet measured.
+```
+
+The two rows `coverage-optimize-simplex-pivot` and `coverage-optimize-simplex-phase1` of the coverage round above
+were re-cut onto optimize/simplex_body.mojo (both bindings, cpu+gpu).
+
+`python/mojolearn/_surface_optimize.py` `host_modules` now names optimize/simplex_body.mojo, core/d64_words.mojo and
+core/soft_f64.mojo in place of optimize/host/simplex_host.mojo: rerun the generated host-surface and family-closure
+files (`tools/release_families.py derive --write`, the host-surface generator) so the x_optimize family closure
+includes core/d64_words.mojo and core/soft_f64.mojo.
+
+Bits: the host column's words are those of the removed float64 host body (the same operations in the same order;
+`dmul` is `identical_mul64` on the host), except that a NaN output is now the one canonical quiet word. The device
+column is new and equals the host column.

@@ -46,7 +46,7 @@ are its own part of one launch-sized workspace (never the thread's frame: AGENTS
 launch, no Python.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_NAN, dadd, dsub, dmul, ddiv, dlt, dgt, deq, dneg, dcanon, dfrom_int,
+    D64, D64_ZERO, D64_ONE, D64_NAN, dw, dadd, dsub, dmul, ddiv, dlt, dgt, deq, dneg, dcanon, dfrom_int,
 )
 from optimize.linalg_body import PI
 from optimize.words import LI_STATUS, LI_ITER, LI_FUN, LI_PRI, LI_DUA, LI_GAP, LI_RESTARTS, LI_LEN

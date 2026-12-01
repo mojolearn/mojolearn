@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The optimize binding's typed operations table ("mojolearn.optimize.v1"), host image (lane nf-lpqp, 2026-12-01):
 optimize/native.mojo's operations, words and checks (`optimize_native_words`, shared), each run on the host column
-(optimize/host/host.mojo), plus the simplex method, the host column's alone. HOST ONLY: no GPU import. Its slot name
+(optimize/host/host.mojo). HOST ONLY: no GPU import. Its slot name
 differs from the device table's, so a process holding both images (device="cpu" beside a GPU set) keeps one table
 per image."""
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError

@@ -1,13 +1,12 @@
-diff --git a/optimize/host/simplex_host.mojo b/optimize/host/simplex_host.mojo
-index 8164b4536c..8243f7c142 100644
---- a/optimize/host/simplex_host.mojo
-+++ b/optimize/host/simplex_host.mojo
-@@ -144,7 +144,7 @@ def _leaving(t: SimplexTableau, tol: Float64) -> Int:
-         if not (a > tol):
-             continue
-         var ratio = t.xb[r] / a
--        if best < 0 or ratio < best_ratio or (ratio == best_ratio and t.basis[r] < t.basis[best]):
-+        if best < 0 or ratio < best_ratio or (ratio == best_ratio and t.basis[r] > t.basis[best])  # SABOTAGE optimize-simplex-bland-cpu (lane nf-lpqp):
+diff --git a/optimize/simplex_body.mojo b/optimize/simplex_body.mojo
+--- a/optimize/simplex_body.mojo
++++ b/optimize/simplex_body.mojo
+@@ -205,7 +205,7 @@
+         var ratio = ddiv(ws[L.xb + r], a)
+         var take = best < 0
+         if not take:
+-            take = dlt(ratio, best_ratio) or (deq(ratio, best_ratio) and basis[r] < basis[best])
++            take = dlt(ratio, best_ratio) or (deq(ratio, best_ratio) and basis[r] > basis[best])  # SABOTAGE (coverage-optimize-simplex-bland-cpu)
+         if take:
              best = r
              best_ratio = ratio
-     return best

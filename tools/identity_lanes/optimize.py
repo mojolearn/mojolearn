@@ -1,14 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # LANE nf-lpqp's IDENTITY LANES (2026-12-01): mojolearn.optimize (optimize/qp_body.mojo, optimize/lp_body.mojo and
-# optimize/host/simplex_host.mojo; the device column optimize/device.mojo, the host column optimize/host/host.mojo,
+# optimize/simplex_body.mojo; the device column optimize/device.mojo, the host column optimize/host/host.mojo,
 # through the table "mojolearn.optimize.v1").
 #
 # Verify through `device=` (docs/plans/VERIFY_THROUGH_DEVICE.md): the lanes are device-agnostic; they call the
 # functions with no `device=` and the harness's view gives the side, so the same lane runs the host column and the
-# device column and the two digests are compared with the reference. linprog(method='simplex') has no GPU
-# implementation: on the GPU side it runs the CPU identical image beside the GPU set (the KaplanMeierFitter lanes'
-# convention), so its two sides must agree as well. The inputs are this file's own small problems (hand-written,
+# device column and the two digests are compared with the reference (linprog(method='simplex') included: its GPU
+# path is the batched kernel of the cov-nf-b GPU-gap round, binary64 words in soft arithmetic). The inputs are this file's own small problems (hand-written,
 # or from the hashed stream `_hw`), not the fixture matrix: a light dedicated fixture (AGENTS.md "Verification has
 # light fixtures"), every code path once at the smallest size that reaches it; every PDLP solve is capped at a few
 # thousand iterations of a problem of at most 6 variables. Host inputs only (form "scalar": the functions take no
@@ -172,14 +171,16 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("fn-optimize-lp-simplex")
 def _(ml, X, yc, yr, Xh=None):
     """mojolearn.optimize.linprog(method='simplex') (lane nf-lpqp, 2026-12-01): the two-phase revised simplex method
-    with Bland's rule, float64, the CPU column on both sides. Parts: doc (scipy's documentation problem), beale
+    with Bland's rule, float64, on both columns (one LP per GPU thread). Parts: doc (scipy's documentation problem), beale
     (Beale's cycling example: Bland's rule leaves the degenerate vertex), kinds (free, upper-only and boxed variables,
     an equality row, a flipped row), batch (four c over a shared feasible problem), infeasible, unbounded, limit (one
     pivot). Sabotage arm coverage-optimize-simplex-bland-cpu (the leaving row's tie goes to the LARGER basic index)
-    moves beale. CPU ONLY by design (optimize/host/simplex_host.mojo: a chain of pivots, each decided by the last;
-    float64): the GPU side runs the same host image. Arms (lane cov-nf-b, 2026-12-01): coverage-optimize-simplex-pivot
-    (the pivot row's basic value off by 1e-7: every part with a pivot) and coverage-optimize-simplex-phase1 (S3 never
-    declares infeasible: infeasible)."""
+    moves beale on both sides. Both columns run optimize/simplex_body.mojo over binary64 words (core/d64_words.mojo:
+    native double on the host, soft binary64 in the kernel, the same bits; lane cov-nf-b GPU-gap round, 2026-12-01).
+    Arms in the one body (both sides): coverage-optimize-simplex-pivot (the pivot row's basic value off by 1e-7:
+    every part with a pivot) and coverage-optimize-simplex-phase1 (S3 never declares infeasible: infeasible);
+    one-sided: coverage-optimize-simplex-device-gpu (x[0] one ulp off after the kernel: every part, device side) and
+    coverage-optimize-simplex-host-cpu (x[0] one ulp off after the host driver: every part, host side)."""
     return _functions_resident(ml, "linprog-simplex", lambda put: _optimize_simplex_parts(ml), form="scalar")
 
 

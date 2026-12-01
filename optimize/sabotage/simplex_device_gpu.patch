@@ -1,0 +1,11 @@
+diff --git a/optimize/device.mojo b/optimize/device.mojo
+--- a/optimize/device.mojo
++++ b/optimize/device.mojo
+@@ -102,6 +102,7 @@
+     var iwords = opt_simplex_iscratch(n, mub, meq)
+     opt_simplex_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pi, pf, ws + t * words,
+                         wi + t * iwords)
++    xo[(Int(first_in) + t) * n] = xo[(Int(first_in) + t) * n] ^ UInt64(1)  # SABOTAGE (coverage-optimize-simplex-device-gpu)
+ 
+ 
+ # ---------------------------------------------------------------------------------------------------- transfers
