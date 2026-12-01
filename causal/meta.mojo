@@ -4,7 +4,9 @@
 TLearner and XLearner (Kunzel, Sekhon, Bickel and Yu 2019, PNAS 116(10)) over the tree's regressors.
 
 Every model is a LinearRegression or a Ridge MEMBER (causal/nuisance.mojo `linear_fit`, the linear family's own fit on
-the call's column: the GPU image's solver on a device call); the X-learner's propensity is the LogisticRegression
+the call's column: the GPU image's solver on a device call; the door runs `meta_fit_stage1`, the imputed effects
+(`meta_impute` on the host, causal/device_dr.mojo `op_x_impute` on the device) and `meta_fit_stage2`); the X-learner's
+propensity is the LogisticRegression
 member. BITS CHANGE (host column, lane cov-nf-c-gpu-causal): the members' own fits replace the direct solver calls. A fitted learner is its coefficient words: one row of (features, intercept) per model.
 
   S  one model of Y on [X, T]: rows = 1, width d + 2. effect(x) = f(x, 1) - f(x, 0), which for a linear model is
@@ -178,23 +180,6 @@ def meta_fit_stage2(x: F32P, d: Int, t: F64P, n: Int, imputed: F64P, cate0: Line
     _raise_first(failures2)
     _ = len(r0)
     _ = len(r1)
-
-
-def meta_fit(kind: Int, x: F32P, d: Int, y: F64P, t: F64P, n: Int, spec0: LinearSpec, spec1: LinearSpec,
-             cate0: LinearSpec, cate1: LinearSpec, logit: LogitSpec) raises -> List[Float32]:
-    """The learner's coefficient words on the host column (module docstring): meta_rows(kind) rows of
-    meta_width(kind, d) words. The device column is the door's: the same member fits on the GPU route, the imputed
-    effects on the device (causal/device_dr.mojo `op_x_impute`)."""
-    var width = meta_width(kind, d)
-    var coefs = List[Float32](length=meta_rows(kind) * width, fill=0.0)
-    var cfp = ptr32(coefs)
-    meta_fit_stage1(kind, x, d, y, t, n, spec0, spec1, logit, cfp)
-    if kind == META_X:
-        var imputed = List[Float64](length=n, fill=0.0)
-        meta_impute(x, d, y, t, n, cfp, ptr64(imputed))
-        meta_fit_stage2(x, d, t, n, ptr64(imputed), cate0, cate1, cfp)
-        _ = len(imputed)
-    return coefs^
 
 
 def meta_effect(kind: Int, coefs: F32P, x: F32P, d: Int, n: Int, dst: F64P):

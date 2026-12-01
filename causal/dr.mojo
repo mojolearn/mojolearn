@@ -246,19 +246,6 @@ def dr_finish(mut r: DrResult, n: Int, alpha: Float64, xf: F32P, df: Int, final:
         _ = len(phi32)
 
 
-def dr_fit(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int, logit: LogitSpec,
-           reg: LinearSpec, min_propensity: Float64, xf: F32P, df: Int, final: LinearSpec,
-           alpha: Float64) raises -> DrResult:
-    """The cross-fitted AIPW estimate on the host column (module docstring): x holds the n x d nuisance
-    covariates, xf the n x df covariates of the final model (df = 0: no final model)."""
-    var r = DrResult(n)
-    var coefs = dr_nuisance_fits(x, d, y, t, n, folds, k, logit, reg)
-    dr_post(x, d, y, t, n, folds, k, coefs, logit.intercept, min_propensity, r)
-    dr_finish(r, n, alpha, xf, df, final)
-    _ = len(coefs)
-    return r^
-
-
 def effect_rows(x: F32P, coef: F32P, n: Int, d: Int, dst: F64P):
     """The final model's effect of each of the n rows."""
     linear_predict(x, coef, n, d, dst)
