@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The typed Monte Carlo pricing and risk requests and their native descriptor ABI (lane nf-montecarlo, 2026-12-01).
+
+Both mcrisk bindings export `mcrisk_native_api_v1` (mcrisk/device.mojo on the GPU image, mcrisk/host.mojo on the CPU
+image); the door (bindings/mcrisk_native_door.mojo) connects the selected binding's table once per call and calls it
+with the GIL released. Every buffer is the caller's (an address); the door keeps it alive through the call. No
+Python import.
+
+Each operation answers 0, or the index of the first unit whose status word is not 0 (MC_IV), or -1.
+
+Operations (request words: addresses `aa`, integers `pp`, float64 words `ff`). A "stride" is 0 (a scalar broadcast to
+every unit) or 1 (one word per unit).
+    MC_MODE      -> the compiled numeric mode.
+    MC_BS        aa = [S, K, t, r, sigma, q, cp, dst] (f32; cp +1 call / -1 put);
+                 pp = [n, what, stride S, K, t, r, sigma, q, cp].
+    MC_IV        aa = [price, S, K, t, r, q, cp, dst (n f32), status (n i32)];
+                 pp = [n, maxiter, stride price, S, K, t, r, q, cp]; ff = [tol].
+    MC_SDE       aa = [dst (n_paths, n_steps + 1, dims) f32];
+                 pp = [model, method, n_paths, n_steps, seed_lo, seed_hi];
+                 ff = [x0, v0, mu, sigma, kappa, theta, xi, rho, dt].
+    MC_PRICE     aa = [result (4 f32: price, standard error, payoff sum, payoff square sum)];
+                 pp = [kind, n_paths, n_steps, seed_lo, seed_hi, antithetic, barrier kind];
+                 ff = [cp, S0, K, T, r, sigma, q, barrier, rebate].
+    MC_AMERICAN  aa = [result (4 f32)]; pp = [n_paths, n_steps, seed_lo, seed_hi, antithetic];
+                 ff = [cp, S0, K, T, r, sigma, q].
+    MC_VAR       aa = [pnl (n, m) f32, var (m) f32, es (m) f32]; pp = [n, m, k].
+    MC_MCVAR     aa = [weights (m), mean (m), cov (m, m), var (1), es (1), pnl (n) or 0];
+                 pp = [n, m, k, seed_lo, seed_hi, dist]; ff = [df].
+    MC_STRESS    aa = [positions (m), shocks (s, m), dst (s)]; pp = [s, m].
+    MC_COPULA    aa = [params (P f32), data (n, d) f32 or 0, dst f32, status (1 i32)];
+                 pp = [family, task, n, d, seed_lo, seed_hi, P]   (mcrisk/copula.mojo COP_*).
+"""
+from core.native_descriptor_fixed_call import native_descriptor_call_fixed
+from core.native_descriptor_abi import NativeDescriptorCall
+
+comptime MC_ABI = "mojolearn.mcrisk.native.v1"
+comptime MC_MODE = 0
+comptime MC_BS = 1
+comptime MC_IV = 2
+comptime MC_SDE = 3
+comptime MC_PRICE = 4
+comptime MC_AMERICAN = 5
+comptime MC_VAR = 6
+comptime MC_MCVAR = 7
+comptime MC_STRESS = 8
+comptime MC_COPULA = 9
+comptime MC_COUNT = 10
+
+
+@fieldwise_init
+struct McDriver(Copyable, Movable):
+    var entry: NativeDescriptorCall
+
+    def mode(self) raises -> Int:
+        var a: Array[Int, 0] = []
+        var p: Array[Int, 0] = []
+        var f: Array[Float64, 0] = []
+        return native_descriptor_call_fixed(self.entry, MC_MODE, a, p, f)
+
+    def bs(self, a: Array[Int, 8], p: Array[Int, 9]) raises -> Int:
+        var f: Array[Float64, 0] = []
+        return native_descriptor_call_fixed(self.entry, MC_BS, a, p, f)
+
+    def iv(self, a: Array[Int, 9], p: Array[Int, 9], tol: Float64) raises -> Int:
+        var f: Array[Float64, 1] = [tol]
+        return native_descriptor_call_fixed(self.entry, MC_IV, a, p, f)
+
+    def sde(self, a: Array[Int, 1], p: Array[Int, 6], f: Array[Float64, 9]) raises -> Int:
+        return native_descriptor_call_fixed(self.entry, MC_SDE, a, p, f)
+
+    def price(self, a: Array[Int, 1], p: Array[Int, 7], f: Array[Float64, 9]) raises -> Int:
+        return native_descriptor_call_fixed(self.entry, MC_PRICE, a, p, f)
+
+    def american(self, a: Array[Int, 1], p: Array[Int, 5], f: Array[Float64, 7]) raises -> Int:
+        return native_descriptor_call_fixed(self.entry, MC_AMERICAN, a, p, f)
+
+    def value_at_risk(self, a: Array[Int, 3], p: Array[Int, 3]) raises -> Int:
+        var f: Array[Float64, 0] = []
+        return native_descriptor_call_fixed(self.entry, MC_VAR, a, p, f)
+
+    def mcvar(self, a: Array[Int, 6], p: Array[Int, 6], df: Float64) raises -> Int:
+        var f: Array[Float64, 1] = [df]
+        return native_descriptor_call_fixed(self.entry, MC_MCVAR, a, p, f)
+
+    def stress(self, a: Array[Int, 3], p: Array[Int, 2]) raises -> Int:
+        var f: Array[Float64, 0] = []
+        return native_descriptor_call_fixed(self.entry, MC_STRESS, a, p, f)
+
+    def copula(self, a: Array[Int, 4], p: Array[Int, 7]) raises -> Int:
+        var f: Array[Float64, 0] = []
+        return native_descriptor_call_fixed(self.entry, MC_COPULA, a, p, f)

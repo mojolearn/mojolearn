@@ -1,0 +1,13 @@
+diff --git a/mcrisk/paths.mojo b/mcrisk/paths.mojo
+index 02580573f1..24fff50dbf 100644
+--- a/mcrisk/paths.mojo
++++ b/mcrisk/paths.mojo
+@@ -92,7 +92,7 @@ def sde_step_1d(prm: SdeParams, x: Float32, z: Float32) -> Float32:
+     if prm.model == SDE_GBM:
+         if prm.method == SDE_EXACT:
+             return mc_m(x, mc_exp(mc_a(prm.drift_x, mc_m(prm.vol_x, z))))
+-        var drift = mc_m(mc_m(prm.mu, x), prm.dt)
++        var drift = mc_m(prm.mu, x)  # SABOTAGE coverage-mcrisk-sde-drift: the step's dt dropped
+         var diff = mc_m(mc_m(prm.sigma, x), mc_m(prm.sqdt, z))
+         var y = mc_a(mc_a(x, drift), diff)
+         if prm.method == SDE_MILSTEIN:

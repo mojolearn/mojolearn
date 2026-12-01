@@ -1,0 +1,482 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Copulas (lane nf-montecarlo, 2026-12-01): Gaussian, Student t, Clayton, Gumbel and Frank; sampling, the density,
+the distribution function (Archimedean) and the fit from Kendall's tau. Units: one sample (rvs), one observation
+(density, cdf), one (pair of margins, row) for Kendall's counts; the device runs one thread per unit, the host column
+unit ranges per core, both through the bodies below.
+
+THE PREPARED PARAMETERS (`copula_prepare`, ONCE per call on the host, the same words for both columns):
+    Gaussian   [L (d x d, the lower Cholesky factor of R), R^-1 (d x d), log det R]
+    Student t  the Gaussian words, then [df, lgamma((df + d) / 2) + (d - 1) lgamma(df / 2) - d lgamma((df + 1) / 2)]
+    Clayton    [theta]        Gumbel  [theta]        Frank  [theta, e^{-theta} - 1]
+A correlation matrix that is not positive definite is refused (status 1). Every fold is ascending in its index.
+
+SAMPLING (Marshall and Olkin for the Archimedean families; draws: mcrisk/streams.mojo, unit = the sample index):
+    Gaussian   z_j = normal j of (seed, MC_PURPOSE_COPULA, i), parked in the sample's output row; x = L z formed
+               from the last row up (row j reads z_0 .. z_j only), so it overwrites in place; u_j = N(x_j)
+    t          x as above, W = 2 Gamma(df / 2) of (seed, MC_PURPOSE_MIX, i); u_j = T_df(x_j sqrt(df / W))
+    Clayton    V = Gamma(1 / theta) (MIX); E_j = Exp(1) j of (COPULA); u_j = (1 + E_j / V)^(-1 / theta)
+    Gumbel     alpha = 1 / theta; V positive stable (Chambers-Mallows-Stuck): U = pi (k + 1/2) 2^-24 from the
+               24-bit uniform word k at MIX index GAMMA_FREE_AT (strictly inside (0, pi)), E = Exp(1) at MIX index
+               GAMMA_FREE_AT + 1, V = sin(alpha U) / sin(U)^(1/alpha) (sin((1 - alpha) U) / E)^((1 - alpha) / alpha);
+               theta == 1 gives V = 1 (pinned: independence); u_j = exp(-(E_j / V)^alpha)
+    Frank      V ~ Logarithmic(1 - e^{-theta}) by Kemp's LK algorithm from the (0, 1] uniforms at MIX indices
+               GAMMA_FREE_AT and GAMMA_FREE_AT + 1 (TIE RULES: U1 > p answers 1; U1 < q^2 answers
+               floor(1 + log U1 / log q); otherwise U1 > q answers 1, else 2); u_j = -log(1 + e^{-E_j / V}(e^{-theta}
+               - 1)) / theta
+THE STUDENT t DISTRIBUTION: T_df(x) = 1 - I_{df / (df + x^2)}(df / 2, 1 / 2) / 2 for x > 0 (the mirror for x <= 0),
+I the regularized incomplete beta of x_prep/stats.mojo (one body for the product). Its quantile (the density needs
+it) is PINNED: the bracket [-1, 1] doubles (at most T_PPF_GROW times) until it holds p, then T_PPF_BISECT bisection
+steps; at each step F(mid) < p moves the lower end, otherwise the upper (TIE RULE: equal moves the upper); the
+answer is the midpoint of the last bracket.
+THE DENSITIES: Gaussian and t any dimension; Clayton any dimension (the closed form of its d-th mixed derivative);
+Gumbel and Frank in two dimensions. Each is written as its log and the density is exp(log). An observation is a row of
+u in (0, 1); a word outside gives NaN.
+KENDALL'S TAU (the fit): per pair of margins (a, b), unit (pair, i) counts over j > i the concordant, discordant, tied
+in a and tied in b pairs (sign tests on the words: exact), as Int32; per (pair, count) chunks of KT_CHUNK rows sum in
+Int64, then the chunks; integer sums, so any order gives the same counts. The finish (float64, host) is tau-b =
+(c - d) / sqrt((n0 - n_a)(n0 - n_b)); the elliptical fit is sin(pi tau / 2), Clayton 2 tau / (1 - tau), Gumbel
+1 / (1 - tau) (tau <= 0 gives 1: independence), Frank the root of tau = 1 - 4 (1 - D1(theta)) / theta by PINNED
+bisection (FRANK_BISECT steps on [1e-6, 1e4] for |tau|, the sign of tau kept), D1 the Debye function by the composite
+Simpson rule on DEBYE_NODES intervals.
+"""
+from std.math import sin as sin64, sqrt as sqrt64, exp as exp64, log as log64
+from mcrisk.arith import (
+    FPtr, IPtr, LPtr, mc_m, mc_q, mc_a, mc_s, mc_exp, mc_log, mc_sqrt, mc_pow, mc_ncdf, mc_nppf, mc_nan,
+)
+from mcrisk.streams import (
+    McSeed, mc_normal_at, mc_uniform_at, mc_uniform_open_at, MC_PURPOSE_COPULA, MC_PURPOSE_MIX,
+)
+from mcrisk.sampling import mc_gamma, mc_exponential, GAMMA_FREE_AT
+from checks.numerics import ftz, identical_sin
+from core.special_scalar import special_lgamma
+from x_prep.stats import betainc
+
+comptime COP_GAUSS = 0
+comptime COP_T = 1
+comptime COP_CLAYTON = 2
+comptime COP_GUMBEL = 3
+comptime COP_FRANK = 4
+
+comptime COP_RVS = 0
+comptime COP_LOGPDF = 1
+comptime COP_PDF = 2
+comptime COP_CDF = 3
+comptime COP_FIT = 4
+
+comptime T_PPF_GROW = 64
+comptime T_PPF_BISECT = 48
+comptime KT_CHUNK = 4096
+comptime KT_WORDS = 4
+comptime FRANK_BISECT = 200
+comptime DEBYE_NODES = 2000
+#: pi, rounded once to float32.
+comptime MC_PI = Float32(3.141592653589793)
+
+
+@always_inline
+def cop_param_words(family: Int, d: Int) -> Int:
+    if family == COP_GAUSS:
+        return 2 * d * d + 1
+    if family == COP_T:
+        return 2 * d * d + 3
+    if family == COP_FRANK:
+        return 2
+    return 1
+
+
+def copula_prepare(family: Int, d: Int, corr: FPtr, theta: Float32, df: Float32, mut prm: List[Float32]) -> Int:
+    """The prepared words (module docstring) into prm (cop_param_words long). Answers 0, or 1 when the correlation
+    matrix is not positive definite."""
+    if family == COP_CLAYTON or family == COP_GUMBEL:
+        prm[0] = theta
+        return 0
+    if family == COP_FRANK:
+        prm[0] = theta
+        prm[1] = mc_s(mc_exp(-theta), Float32(1))
+        return 0
+    var dd = d * d
+    for j in range(d):  # small-loop(the factor's columns: d margins, once per call)
+        var s = corr[j * d + j]
+        for p in range(j):  # small-loop(the column's earlier entries, ascending)
+            s = mc_s(s, mc_m(prm[j * d + p], prm[j * d + p]))
+        if not (s > Float32(0)):
+            return 1
+        var ljj = mc_sqrt(s)
+        prm[j * d + j] = ljj
+        for i in range(j + 1, d):  # small-loop(the column's rows)
+            var t = corr[i * d + j]
+            for p in range(j):  # small-loop(ascending)
+                t = mc_s(t, mc_m(prm[i * d + p], prm[j * d + p]))
+            prm[i * d + j] = mc_q(t, ljj)
+    # L^-1 by forward substitution, column by column; then R^-1 = L^-T L^-1
+    var linv = List[Float32](length=dd, fill=Float32(0))
+    for c in range(d):  # small-loop(the inverse's columns)
+        for i in range(c, d):  # small-loop(forward substitution rows)
+            var t = Float32(1) if i == c else Float32(0)
+            for p in range(c, i):  # small-loop(ascending)
+                t = mc_s(t, mc_m(prm[i * d + p], linv[p * d + c]))
+            linv[i * d + c] = mc_q(t, prm[i * d + i])
+    for i in range(d):  # small-loop(R^-1 rows)
+        for j in range(d):  # small-loop(R^-1 columns)
+            var t = Float32(0)
+            for p in range(max(i, j), d):  # small-loop(ascending)
+                t = mc_a(t, mc_m(linv[p * d + i], linv[p * d + j]))
+            prm[dd + i * d + j] = t
+    var logdet = Float32(0)
+    for j in range(d):  # small-loop(the diagonal, ascending)
+        logdet = mc_a(logdet, mc_log(prm[j * d + j]))
+    prm[2 * dd] = mc_m(Float32(2), logdet)
+    if family == COP_T:
+        prm[2 * dd + 1] = df
+        var fd = Float32(d)
+        var c0 = special_lgamma(mc_m(Float32(0.5), mc_a(df, fd)))
+        c0 = mc_a(c0, mc_m(mc_s(fd, Float32(1)), special_lgamma(mc_m(Float32(0.5), df))))
+        c0 = mc_s(c0, mc_m(fd, special_lgamma(mc_m(Float32(0.5), mc_a(df, Float32(1))))))
+        prm[2 * dd + 2] = c0
+    return 0
+
+
+# ---------------------------------------------------------------- the Student t distribution
+@always_inline
+def t_cdf(x: Float32, df: Float32) -> Float32:
+    var z = mc_q(df, mc_a(df, mc_m(x, x)))
+    var tail = mc_m(Float32(0.5), betainc(mc_m(Float32(0.5), df), Float32(0.5), z))
+    return mc_s(Float32(1), tail) if x > Float32(0) else tail
+
+
+@always_inline
+def t_ppf(p: Float32, df: Float32) -> Float32:
+    """The pinned quantile (module docstring)."""
+    if not (p > Float32(0) and p < Float32(1)):
+        return mc_nan()
+    var lo = Float32(-1)
+    var hi = Float32(1)
+    for _ in range(T_PPF_GROW):  # the pinned bracket growth
+        if t_cdf(lo, df) <= p:
+            break
+        lo = mc_m(lo, Float32(2))
+    for _ in range(T_PPF_GROW):  # the pinned bracket growth
+        if t_cdf(hi, df) >= p:
+            break
+        hi = mc_m(hi, Float32(2))
+    for _ in range(T_PPF_BISECT):  # the pinned bisection steps
+        var mid = mc_m(Float32(0.5), mc_a(lo, hi))
+        if t_cdf(mid, df) < p:
+            lo = mid
+        else:
+            hi = mid
+    return mc_m(Float32(0.5), mc_a(lo, hi))
+
+
+# ---------------------------------------------------------------- sampling
+@always_inline
+def _frank_log_series(seed: McSeed, i: Int, em1: Float32) -> Float32:
+    """Kemp's LK draw of the logarithmic distribution with p = 1 - e^{-theta} = -em1 (module docstring)."""
+    var p = -em1
+    var u1 = mc_uniform_open_at(seed, MC_PURPOSE_MIX, i, GAMMA_FREE_AT)
+    if u1 > p:
+        return Float32(1)
+    var u2 = mc_uniform_open_at(seed, MC_PURPOSE_MIX, i, GAMMA_FREE_AT + 1)
+    # q = 1 - (1 - p)^u2 = 1 - e^{-theta u2}; log(1 - p) = log(e^{-theta}) is computed from em1
+    var q = mc_s(Float32(1), mc_exp(mc_m(u2, mc_log(mc_a(Float32(1), em1)))))
+    if u1 < mc_m(q, q):
+        var k = mc_a(Float32(1), mc_q(mc_log(u1), mc_log(q)))
+        return Float32(Int(k))  # floor: k >= 1 here
+    if u1 > q:
+        return Float32(1)
+    return Float32(2)
+
+
+@always_inline
+def _gumbel_stable(seed: McSeed, i: Int, theta: Float32) -> Float32:
+    if theta == Float32(1):
+        return Float32(1)
+    var alpha = mc_q(Float32(1), theta)
+    var w = mc_uniform_at(seed, MC_PURPOSE_MIX, i, GAMMA_FREE_AT)
+    var u = mc_m(MC_PI, mc_a(w, Float32(2.9802322387695312e-08)))  # pi (k + 1/2) 2^-24
+    var e = mc_exponential(seed, MC_PURPOSE_MIX, i, GAMMA_FREE_AT + 1)
+    var su = ftz(identical_sin(u))
+    var a1 = mc_q(ftz(identical_sin(mc_m(alpha, u))), mc_pow(su, theta))
+    var oma = mc_s(Float32(1), alpha)
+    var a2 = mc_pow(mc_q(ftz(identical_sin(mc_m(oma, u))), e), mc_q(oma, alpha))
+    return mc_m(a1, a2)
+
+
+@always_inline
+def copula_rvs_unit(family: Int, d: Int, prm: FPtr, seed: McSeed, dst: FPtr, i: Int):
+    """Sample i: its d uniforms into dst[i, :]."""
+    var at = i * d
+    if family == COP_GAUSS or family == COP_T:
+        var scale = Float32(1)
+        var df = Float32(0)
+        if family == COP_T:
+            df = prm[2 * d * d + 1]
+            var w = mc_m(Float32(2), mc_gamma(seed, MC_PURPOSE_MIX, i, mc_m(Float32(0.5), df)))
+            scale = mc_sqrt(mc_q(df, w))
+        for j in range(d):  # the sample's normals, parked in its own output row
+            dst[at + j] = mc_normal_at(seed, MC_PURPOSE_COPULA, i, j)
+        for back in range(d):  # rows of L z from the last: row j reads z_0 .. z_j, which rows below j no longer need
+            var j = d - 1 - back
+            var x = Float32(0)
+            for p in range(j + 1):  # row j, ascending
+                x = mc_a(x, mc_m(prm[j * d + p], dst[at + p]))
+            if family == COP_T:
+                dst[at + j] = t_cdf(mc_m(x, scale), df)
+            else:
+                dst[at + j] = mc_ncdf(x)
+        return
+    var theta = prm[0]
+    var v: Float32
+    if family == COP_CLAYTON:
+        v = mc_gamma(seed, MC_PURPOSE_MIX, i, mc_q(Float32(1), theta))
+    elif family == COP_GUMBEL:
+        v = _gumbel_stable(seed, i, theta)
+    else:
+        v = _frank_log_series(seed, i, prm[1])
+    for j in range(d):  # the margins
+        var e = mc_exponential(seed, MC_PURPOSE_COPULA, i, j)
+        var t = mc_q(e, v)
+        if family == COP_CLAYTON:
+            dst[at + j] = mc_pow(mc_a(Float32(1), t), -mc_q(Float32(1), theta))
+        elif family == COP_GUMBEL:
+            dst[at + j] = mc_exp(-mc_pow(t, mc_q(Float32(1), theta)))
+        else:
+            dst[at + j] = -mc_q(mc_log(mc_a(Float32(1), mc_m(mc_exp(-t), prm[1]))), theta)
+
+
+# ---------------------------------------------------------------- the density and the distribution function
+@always_inline
+def _quad_rinv(prm: FPtr, d: Int, xs: FPtr, xb: Int) -> Float32:
+    """x' R^-1 x, the rows of R^-1 x ascending, then the dot ascending."""
+    var dd = d * d
+    var acc = Float32(0)
+    for i in range(d):  # rows
+        var r = Float32(0)
+        for j in range(d):  # columns, ascending
+            r = mc_a(r, mc_m(prm[dd + i * d + j], xs[xb + j]))
+        acc = mc_a(acc, mc_m(xs[xb + i], r))
+    return acc
+
+
+@always_inline
+def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, work: FPtr, dst: FPtr, i: Int):
+    """Observation i: its log density, density or (Archimedean) distribution function into dst[i]. `work` holds d
+    words per observation (the margins' quantiles of an elliptical family)."""
+    var at = i * d
+    var out: Float32
+    if family == COP_GAUSS or family == COP_T:
+        var df = prm[2 * d * d + 1] if family == COP_T else Float32(0)
+        var sq = Float32(0)
+        var marg = Float32(0)
+        for j in range(d):  # the margins' quantiles
+            var x: Float32
+            if family == COP_T:
+                x = t_ppf(data[at + j], df)
+                marg = mc_a(marg, mc_log(mc_a(Float32(1), mc_q(mc_m(x, x), df))))
+            else:
+                x = mc_nppf(data[at + j])
+                sq = mc_a(sq, mc_m(x, x))
+            work[at + j] = x
+        var qf = _quad_rinv(prm, d, work, at)
+        var half_logdet = mc_m(Float32(0.5), prm[2 * d * d])
+        if family == COP_GAUSS:
+            out = mc_s(-half_logdet, mc_m(Float32(0.5), mc_s(qf, sq)))
+        else:
+            var c0 = prm[2 * d * d + 2]
+            var main = mc_m(mc_m(Float32(0.5), mc_a(df, Float32(d))), mc_log(mc_a(Float32(1), mc_q(qf, df))))
+            var tails = mc_m(mc_m(Float32(0.5), mc_a(df, Float32(1))), marg)
+            out = mc_a(mc_s(mc_s(c0, half_logdet), main), tails)
+    elif family == COP_CLAYTON:
+        var theta = prm[0]
+        if task == COP_CDF:
+            var s = Float32(0)
+            for j in range(d):  # ascending
+                s = mc_a(s, mc_s(mc_pow(data[at + j], -theta), Float32(1)))
+            out = mc_pow(mc_a(Float32(1), s), -mc_q(Float32(1), theta))
+        else:
+            var lead = Float32(0)
+            var logs = Float32(0)
+            var pw = Float32(0)
+            for j in range(d):  # ascending
+                lead = mc_a(lead, mc_log(mc_a(Float32(1), mc_m(Float32(j), theta))))
+                logs = mc_a(logs, mc_log(data[at + j]))
+                pw = mc_a(pw, mc_pow(data[at + j], -theta))
+            var base = mc_a(mc_s(pw, Float32(d)), Float32(1))
+            out = mc_s(mc_s(lead, mc_m(mc_a(Float32(1), theta), logs)),
+                       mc_m(mc_a(Float32(d), mc_q(Float32(1), theta)), mc_log(base)))
+    elif family == COP_GUMBEL:
+        var theta = prm[0]
+        var u = data[at]
+        var v = data[at + 1]
+        var x = -mc_log(u)
+        var y = -mc_log(v)
+        var s = mc_a(mc_pow(x, theta), mc_pow(y, theta))
+        var a = mc_pow(s, mc_q(Float32(1), theta))
+        if task == COP_CDF:
+            out = mc_exp(-a)
+        else:
+            out = mc_a(mc_a(mc_a(-a, -mc_log(u)), -mc_log(v)), mc_m(mc_s(theta, Float32(1)),
+                                                                   mc_a(mc_log(x), mc_log(y))))
+            out = mc_a(out, mc_m(mc_s(mc_q(Float32(2), theta), Float32(2)), mc_log(s)))
+            out = mc_a(out, mc_log(mc_a(Float32(1), mc_q(mc_s(theta, Float32(1)), a))))
+    else:
+        var theta = prm[0]
+        var em1 = prm[1]
+        var u = data[at]
+        var v = data[at + 1]
+        var gu = mc_s(mc_exp(-mc_m(theta, u)), Float32(1))
+        var gv = mc_s(mc_exp(-mc_m(theta, v)), Float32(1))
+        if task == COP_CDF:
+            out = -mc_q(mc_log(mc_a(Float32(1), mc_q(mc_m(gu, gv), em1))), theta)
+        else:
+            var den = mc_s(-em1, mc_m(gu, gv))  # (1 - e^-th) - (1 - e^-th u)(1 - e^-th v)
+            out = mc_a(mc_log(theta), mc_log(-em1))
+            out = mc_s(out, mc_m(theta, mc_a(u, v)))
+            out = mc_s(out, mc_m(Float32(2), mc_log(abs(den))))
+    if task == COP_PDF:
+        out = mc_exp(out)
+    dst[i] = out
+
+
+# ---------------------------------------------------------------- Kendall's tau
+@always_inline
+def kt_pair(pi: Int, d: Int) -> Tuple[Int, Int]:
+    """The margins (a, b), a < b, of pair index pi in row-major order of the upper triangle."""
+    var k = pi
+    for a in range(d):  # small-loop(the margins)
+        var span = d - 1 - a
+        if k < span:
+            return (a, a + 1 + k)
+        k -= span
+    return (0, 1)
+
+
+@always_inline
+def kt_count_unit(data: FPtr, n: Int, d: Int, counts: IPtr, unit: Int):
+    """Unit = (pair, i): concordant, discordant, tied-in-a and tied-in-b pairs (i, j > i) into counts[unit, 0:4]."""
+    var pi = unit // n
+    var i = unit - pi * n
+    var ab = kt_pair(pi, d)
+    var xa = data[i * d + ab[0]]
+    var xb = data[i * d + ab[1]]
+    var c = Int32(0)
+    var dis = Int32(0)
+    var ta = Int32(0)
+    var tb = Int32(0)
+    for j in range(i + 1, n):  # the later rows
+        var da = data[j * d + ab[0]]
+        var db = data[j * d + ab[1]]
+        var sa = 0 if da == xa else (1 if da > xa else -1)
+        var sb = 0 if db == xb else (1 if db > xb else -1)
+        if sa == 0:
+            ta += 1
+        if sb == 0:
+            tb += 1
+        if sa != 0 and sb != 0:
+            if sa == sb:
+                c += 1
+            else:
+                dis += 1
+    counts[unit * KT_WORDS] = c
+    counts[unit * KT_WORDS + 1] = dis
+    counts[unit * KT_WORDS + 2] = ta
+    counts[unit * KT_WORDS + 3] = tb
+
+
+@always_inline
+def kt_chunks(n: Int) -> Int:
+    return (n + KT_CHUNK - 1) // KT_CHUNK
+
+
+@always_inline
+def kt_chunk_unit(counts: IPtr, n: Int, partial: LPtr, unit: Int):
+    """Unit = (pair, word, chunk): the chunk's Int64 sum of one count."""
+    var chunks = kt_chunks(n)
+    var ch = unit % chunks
+    var rest = unit // chunks
+    var w = rest % KT_WORDS
+    var pi = rest // KT_WORDS
+    var acc = Int64(0)
+    for i in range(ch * KT_CHUNK, min(n, (ch + 1) * KT_CHUNK)):  # the chunk's rows
+        acc += Int64(counts[(pi * n + i) * KT_WORDS + w])
+    partial[unit] = acc
+
+
+@always_inline
+def kt_total_unit(partial: LPtr, n: Int, total: LPtr,
+                  unit: Int):
+    """Unit = (pair, word): the sum of its chunks."""
+    var chunks = kt_chunks(n)
+    var acc = Int64(0)
+    for ch in range(chunks):  # the chunks
+        acc += partial[unit * chunks + ch]
+    total[unit] = acc
+
+
+def _debye1(theta: Float64) -> Float64:
+    """D1(theta) = (1 / theta) int_0^theta t / (e^t - 1) dt by the composite Simpson rule on DEBYE_NODES intervals
+    (the integrand's limit 1 at t = 0), summed ascending."""
+    var h = theta / Float64(DEBYE_NODES)
+    var acc = 0.0
+    for k in range(DEBYE_NODES + 1):  # small-loop(the quadrature nodes, once per bisection step)
+        var t = h * Float64(k)
+        var f = 1.0 if t == 0.0 else t / (exp64(t) - 1.0)
+        var wgt = 1.0 if (k == 0 or k == DEBYE_NODES) else (4.0 if k % 2 == 1 else 2.0)
+        acc += wgt * f
+    return acc * h / 3.0 / theta
+
+
+def _frank_tau(theta: Float64) -> Float64:
+    return 1.0 - 4.0 * (1.0 - _debye1(theta)) / theta
+
+
+def copula_param_from_tau(family: Int, tau: Float64) -> Float64:
+    """The fitted parameter from Kendall's tau (module docstring), float64 on the host for both columns."""
+    if family == COP_GAUSS or family == COP_T:
+        return sin64(3.141592653589793 * tau / 2.0)
+    if family == COP_CLAYTON:
+        return 2.0 * tau / (1.0 - tau)
+    if family == COP_GUMBEL:
+        return 1.0 / (1.0 - tau) if tau > 0.0 else 1.0
+    if tau == 0.0:
+        return 0.0
+    var target = abs(tau)
+    var lo = 1e-6
+    var hi = 1e4
+    for _ in range(FRANK_BISECT):  # small-loop(the pinned bisection steps)
+        var mid = 0.5 * (lo + hi)
+        if _frank_tau(mid) < target:
+            lo = mid
+        else:
+            hi = mid
+    var th = 0.5 * (lo + hi)
+    return th if tau > 0.0 else -th
+
+
+def kendall_tau_b(c: Int64, dis: Int64, ta: Int64, tb: Int64, n: Int) -> Float64:
+    var n0 = Float64(n) * Float64(n - 1) / 2.0
+    var den = sqrt64((n0 - Float64(ta)) * (n0 - Float64(tb)))
+    if not (den > 0.0):
+        return 0.0
+    return (Float64(c) - Float64(dis)) / den
+
+
+def copula_fit_finish(family: Int, d: Int, n: Int, totals: LPtr, dst: MutPointer[Float64, MutAnyOrigin]):
+    """From the Kendall counts (pairs x KT_WORDS Int64) to the fitted parameters, on the host for both columns: the
+    d x d correlation matrix of an elliptical family (unit diagonal), or the Archimedean theta (d = 2)."""
+    if family == COP_GAUSS or family == COP_T:
+        for a in range(d):  # small-loop(the diagonal)
+            dst[a * d + a] = 1.0
+        var pi = 0
+        for a in range(d):  # small-loop(the upper triangle, row-major: the pair order of kt_pair)
+            for b in range(a + 1, d):  # small-loop(the upper triangle)
+                var at = pi * KT_WORDS
+                var tau = kendall_tau_b(totals[at], totals[at + 1], totals[at + 2], totals[at + 3], n)
+                var rho = copula_param_from_tau(family, tau)
+                dst[a * d + b] = rho
+                dst[b * d + a] = rho
+                pi += 1
+        return
+    var tau = kendall_tau_b(totals[0], totals[1], totals[2], totals[3], n)
+    dst[0] = copula_param_from_tau(family, tau)

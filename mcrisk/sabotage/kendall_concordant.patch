@@ -1,0 +1,13 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+index fe59831c0b..ab17f3f703 100644
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -375,7 +375,7 @@ def kt_count_unit(data: FPtr, n: Int, d: Int, counts: IPtr, unit: Int):
+             tb += 1
+         if sa != 0 and sb != 0:
+             if sa == sb:
+-                c += 1
++                c += 2  # SABOTAGE coverage-mcrisk-kendall
+             else:
+                 dis += 1
+     counts[unit * KT_WORDS] = c

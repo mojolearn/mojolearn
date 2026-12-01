@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Value at risk, expected shortfall and stress scenarios (lane nf-montecarlo, 2026-12-01).
+
+THE DEFINITIONS (P&L sign: a gain is positive). For n scenarios of a portfolio's P&L and a confidence level c, the
+tail holds the k = max(1, floor(n (1 - c) + 1e-9)) worst scenarios (k is computed ONCE, in float64, by the door on the
+host: the same integer on every column; the 1e-9 absorbs the representation error of 1 - c, so n = 1000, c = 0.99
+gives k = 10). Under the total order of the P&L words (mcrisk/arith.mojo `mc_key`):
+    VaR = -x_(k)                                the k-th smallest P&L, negated (a loss)
+    ES  = -(sum of the k smallest P&L) / k      (Acerbi and Tasche's discrete expected shortfall)
+THE PINNED QUANTILE (the hazard row: the quantile picks another scenario when one word moves): x_(k) is the k-th
+smallest word by key, found by the integer radix selection of mcrisk/reduce.mojo (exact, no float comparison chain
+that a vendor could order differently). THE TIE RULE: the tail is the k smallest words; the words strictly below
+x_(k) (`less` of them) are summed by the fixed-order tree, and x_(k) itself counts k - less times, so tied scenarios
+at the quantile enter exactly as often as the tail has room for.
+
+MONTE CARLO VALUE AT RISK: scenario i of a linear portfolio with weights w on m risk factors whose one-period change
+is Normal(mu, Sigma) (or multivariate Student t with df degrees of freedom: the normal part scaled by
+sqrt(df / W), W ~ chi-square(df) = 2 Gamma(df / 2)): P&L_i = w . mu + a . z_i (* sqrt(df / W_i)), a = L^T w and L the
+Cholesky factor of Sigma. a and w . mu are computed ONCE per call on the host (`mcvar_prepare`, the Cholesky's
+column order written out; a matrix that is not positive definite is refused); scenario i reads normals 0 .. m - 1
+of (seed, MC_PURPOSE_SCENARIO, i) and its chi-square from (seed, MC_PURPOSE_MIX, i). The fold over the m factors is
+ascending in j inside the unit (the parallel axis is the scenarios). The VaR and ES of the simulated P&L are then the
+historical ones above.
+
+STRESS SCENARIOS: P&L_s = sum_j positions_j shock_{s, j}, one unit per scenario, the fold ascending in j.
+"""
+from mcrisk.arith import FPtr, IPtr, UPtr, mc_m, mc_q, mc_a, mc_s, mc_sqrt, mc_unkey
+from mcrisk.streams import McSeed, mc_normal_at, MC_PURPOSE_SCENARIO, MC_PURPOSE_MIX
+from mcrisk.sampling import mc_gamma
+
+comptime DIST_NORMAL = 0
+comptime DIST_T = 1
+
+
+@always_inline
+def risk_finish_unit(state: UPtr, less: IPtr, tail: FPtr, tb: Int, k: Int, var_out: FPtr, es_out: FPtr, c: Int):
+    """Column c: VaR and ES from the selected key, the count below it and the tree sum of the words below it."""
+    var v = mc_unkey(state[2 * c])
+    var count_at = Float32(k - Int(less[c]))
+    var total = mc_a(tail[tb + c], mc_m(count_at, v))
+    var_out[c] = -v
+    es_out[c] = -mc_q(total, Float32(k))
+
+
+def mcvar_prepare(w: FPtr, mu: FPtr, cov: FPtr, m: Int, mut a: List[Float32]) -> Tuple[Float32, Bool]:
+    """a = L^T w (L the lower Cholesky factor of cov, row-major m x m) and w . mu, once per call on the host. Answers
+    (w . mu, positive definite). The factor's entries are formed column by column, each sum ascending in its index."""
+    var l = List[Float32](length=m * m, fill=Float32(0))
+    for j in range(m):  # small-loop(the factor's columns: m <= the risk factor count, once per call)
+        var d = cov[j * m + j]
+        for p in range(j):  # small-loop(the column's earlier entries, ascending)
+            d = mc_s(d, mc_m(l[j * m + p], l[j * m + p]))
+        if not (d > Float32(0)):
+            return (Float32(0), False)
+        var djj = mc_sqrt(d)
+        l[j * m + j] = djj
+        for i in range(j + 1, m):  # small-loop(the column's rows below the diagonal)
+            var s = cov[i * m + j]
+            for p in range(j):  # small-loop(the row's earlier entries, ascending)
+                s = mc_s(s, mc_m(l[i * m + p], l[j * m + p]))
+            l[i * m + j] = mc_q(s, djj)
+    for j in range(m):  # small-loop(a = L^T w, each entry ascending in the row index)
+        var s = Float32(0)
+        for i in range(j, m):  # small-loop(the column's rows)
+            s = mc_a(s, mc_m(l[i * m + j], w[i]))
+        a[j] = s
+    var c0 = Float32(0)
+    for j in range(m):  # small-loop(w . mu, ascending)
+        c0 = mc_a(c0, mc_m(w[j], mu[j]))
+    return (c0, True)
+
+
+@always_inline
+def scenario_unit(a: FPtr, m: Int, c0: Float32, dist: Int, df: Float32, seed: McSeed, pnl: FPtr, i: Int):
+    """Scenario i's P&L (module docstring)."""
+    var acc = Float32(0)
+    for j in range(m):  # the risk factors, ascending
+        acc = mc_a(acc, mc_m(a[j], mc_normal_at(seed, MC_PURPOSE_SCENARIO, i, j)))
+    if dist == DIST_T:
+        var w = mc_m(Float32(2), mc_gamma(seed, MC_PURPOSE_MIX, i, mc_m(Float32(0.5), df)))
+        acc = mc_m(acc, mc_sqrt(mc_q(df, w)))
+    pnl[i] = mc_a(c0, acc)
+
+
+@always_inline
+def stress_unit(pos: FPtr, shocks: FPtr, m: Int, dst: FPtr, s: Int):
+    """Scenario s: sum_j positions_j shock_{s, j}, ascending in j."""
+    var acc = Float32(0)
+    for j in range(m):  # the positions, ascending
+        acc = mc_a(acc, mc_m(pos[j], shocks[s * m + j]))
+    dst[s] = acc
