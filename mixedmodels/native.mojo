@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The mixed-models binding's typed operations table ("mojolearn.mixedmodels.v1"), device image (GPU-gap round, lane
+cov-nf-b, 2026-12-01). GEE runs on the device column
+(mixedmodels/gee_device.mojo).
+The operations and their words are mixedmodels/plan.mojo's; the public door (bindings/mixedmodels_gee_door.mojo)
+hands two List[Int] and one List[Float64] to the table with the GIL released (the shared native descriptor
+transport, core/native_descriptor_abi.mojo; astro/native.mojo's form). Typed Mojo only, no Python import."""
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
+from core.shared_slot import SharedSlot
+from checks.numerics import GLOBAL_NUMERIC_MODE
+from mixedmodels.common import F64P
+from mixedmodels.plan import (
+    MM_NATIVE_ABI_NAME, MM_NATIVE_OP_NUMERIC_MODE, MM_NATIVE_OP_GEE_FIT, GF_LEN, GA_Y, GA_X, GA_OFF, GW_N, GW_P,
+    GW_FAMILY, GW_COV, GW_UPDATE_DEP, GW_MAXITER, GW_DDOF, GF_CTOL, GF_SCALING, gee_native_check, gee_native_layout,
+    gee_native_beta0, gee_native_publish,
+)
+from mixedmodels.gee_device import gee_fit_device
+
+
+def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+    if op == MM_NATIVE_OP_NUMERIC_MODE:
+        if len(a) != 0 or len(p) != 0 or len(f) != 0:
+            raise Error("mixedmodels native ABI: metadata takes no descriptors")
+        return GLOBAL_NUMERIC_MODE
+    if op == MM_NATIVE_OP_GEE_FIT:
+        gee_native_check(a, p, f)
+        var layout = gee_native_layout(a, p)
+        var fit = gee_fit_device(F64P(unsafe_from_address=a[GA_Y]), F64P(unsafe_from_address=a[GA_X]),
+                        F64P(unsafe_from_address=a[GA_OFF]), p[GW_N], p[GW_P], layout, p[GW_FAMILY], p[GW_COV],
+                        p[GW_UPDATE_DEP] != 0, p[GW_MAXITER], f[GF_CTOL], gee_native_beta0(a, p), p[GW_DDOF],
+                        f[GF_SCALING])
+        gee_native_publish(a, p, fit)
+        return 0
+    raise Error("mixedmodels native ABI: unknown operation " + String(op))
+
+
+def mixedmodels_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                          result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        if result == 0:
+            raise Error("mixedmodels native ABI: null result")
+        if nf < 0 or nf > GF_LEN or (nf > 0 and ff == 0):
+            raise Error("mixedmodels native ABI: null or invalid scalar span")
+        var a = native_descriptor_words(aa, na)
+        var p = native_descriptor_words(pp, np)
+        var f = List[Float64]()
+        if nf > 0:
+            var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
+            for i in range(nf):  # small-loop(at most GF_LEN validated scalar words of one call)
+                f.append(fp[i])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = mixedmodels_native_operation(op, a, p, f)
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
+
+
+struct MixedModelsNativeTable(Defaultable, Movable):
+    var name: String
+    var entries: List[NativeDescriptorCall]
+
+    def __init__(out self):
+        self.name = String(MM_NATIVE_ABI_NAME)
+        self.entries = List[NativeDescriptorCall]()
+        self.entries.append(mixedmodels_native_v1)
+
+
+comptime MIXEDMODELS_NATIVE_TABLE = SharedSlot[MixedModelsNativeTable, ("MojolearnMixedModelsNativeTableIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnMixedModelsNativeTableFastV1")]
