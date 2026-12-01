@@ -1844,7 +1844,7 @@ LANE_REVISIONS = {
     "generic-attrs-trees": "class-recipes-20261130-1",
     "generic-pickle-trees": "class-recipes-20261130-1",
     "generic-digest-trees": "class-recipes-20261130-1",
-    "check-generic-trees": "class-recipes-20261130-1",
+    "check-generic-trees": "smoke4-recipes-20261201-1",  # lane smoke4-recipes-1 (NON_SIZE_REVISIONS)
     "generic-attrs-linear": "verify-light-20261128-2",
     "generic-pickle-linear": "verify-light-20261128-2",
     "generic-digest-linear": "verify-light-20261128-2",
@@ -1856,7 +1856,7 @@ LANE_REVISIONS = {
     "generic-attrs-neighbors": "verify-light-20261128-2",
     "generic-pickle-neighbors": "verify-light-20261128-2",
     "generic-digest-neighbors": "verify-light-20261128-2",
-    "check-generic-neighbors": "class-recipes-20261130-1",
+    "check-generic-neighbors": "smoke4-recipes-20261201-1",  # lane smoke4-recipes-1 (NON_SIZE_REVISIONS)
     # 2026-11-28, lane/verify-speed-1: the GBDT gap and categorical lanes fit half the trees (`_GBDT_GAPS_TREES`,
     # `_GBDT_CAT_TREES`, `_GBDT_CTR_TABLES_TREES`); rows, depth, rate and options unchanged
     "gbdt-categorical-ctr-tables": "verify-light-20261128-2",
@@ -1899,8 +1899,8 @@ LANE_REVISIONS = {
     "check-generic-cluster": "verify-light-20261128-2",
     "generic-attrs-sequence": "class-recipes-20261130-1",
     "generic-pickle-sequence": "class-recipes-20261130-1",
-    "generic-digest-sequence": "class-recipes-20261130-1",
-    "check-generic-sequence": "class-recipes-20261130-1",
+    "generic-digest-sequence": "smoke4-recipes-20261201-1",  # lane smoke4-recipes-1 (NON_SIZE_REVISIONS)
+    "check-generic-sequence": "smoke4-recipes-20261201-1",  # lane smoke4-recipes-1 (NON_SIZE_REVISIONS)
     "generic-attrs-other": "class-recipes-20261130-1",
     "generic-pickle-other": "class-recipes-20261130-1",
     "generic-digest-other": "class-recipes-20261130-1",
@@ -1931,7 +1931,7 @@ LANE_REVISIONS = {
     # arms-all-api-3 (2026-11-30): the class recipes (tools/identity_lanes/generic.py _generic_more_recipes) build the
     # classes of the params lanes that were n/a (optimizers, schedules, blocks, splitters, explainers), and psd-byte-lm
     # hashes cross_vendor.trainer_state_hash as one more part (NON_SIZE_REVISIONS)
-    "generic-params-sequence": "class-recipes-20261130-1",
+    "generic-params-sequence": "smoke4-recipes-20261201-1",  # lane smoke4-recipes-1 (NON_SIZE_REVISIONS)
     "generic-params-trees": "class-recipes-20261130-1",
     "generic-params-other": "class-recipes-20261130-1",
     "psd-byte-lm": "trainer-hash-20261130-1",
@@ -2022,7 +2022,20 @@ NON_SIZE_REVISIONS = {
             "fits nlme_laplace_ (now nlme_rform_, FOCEI), nlme_three_oral_ (FOCE) and nlme_combined1_ (FOCEI) leave "
             "method='laplace', and the part nlme_laplace_refused hashes its refusal by name; fixture sizes unchanged",
     "generic-params-sequence": "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
-                               "(optimizers, schedules, blocks), whose parameter parts are now digested; fixture sizes unchanged",
+                               "(optimizers, schedules, blocks), whose parameter parts are now digested; 2026-12-01 (lane "
+                               "smoke4-recipes-1): an Array parameter set to its own value compares equal by content, so "
+                               "Embedding's part is digested; fixture sizes unchanged",
+    "generic-digest-sequence": "2026-12-01 (lane smoke4-recipes-1): digest_ leaves out the Mamba blocks' last-call reports "
+                               "(h_last_, k_last_, v_last_, theta_last_) and ProphetForecaster's trend_ of its last "
+                               "predict, so Mamba2Block, Mamba3Block and ProphetForecaster digests change and hold "
+                               "across a call; fixture sizes unchanged",
+    "check-generic-trees": "2026-12-01 (lane smoke4-recipes-1): the three explainers cross by their device twin and are "
+                           "checked (were NOT RUN, no save); PermutationExplainer explains the small forest, not Ridge; "
+                           "fixture sizes unchanged",
+    "check-generic-neighbors": "2026-12-01 (lane smoke4-recipes-1): check hashes a ragged answer as row lengths then values, "
+                               "so RadiusNeighbors.radius_neighbors is checked (raised before); fixture sizes unchanged",
+    "check-generic-sequence": "2026-12-01 (lane smoke4-recipes-1): Mamba3Block.vendor_used answers from its route's image, "
+                              "so its check crosses and is digested (NOT RUN before); fixture sizes unchanged",
     "generic-params-trees": "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
                             "(the explainers, ImportedTreeModel, ExperimentalTwoLevelFeatureFreq), whose parameter parts "
                             "are now digested; fixture sizes unchanged",

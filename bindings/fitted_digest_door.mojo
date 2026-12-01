@@ -230,6 +230,16 @@ def fitted_digest_text(model: PythonObject, context: PythonObject, depth: Int, t
         # names only. Below the top level both skip the call records.
         var skip = py_get(context, "digest_not_state") if training else py_get(context, "digest_skip")
         var wanted = py_get(context, "digest_training") if training else PythonObject(None)
+        # The public names this class declares as records of its last answer
+        # call where another class holds the same name as fitted state
+        # (`digest_call_records`, python/mojolearn/_digest_fields.py
+        # `CALL_RECORDS_BY_NAME`: ProphetForecaster's `trend_`). Neither digest
+        # hashes them (lane smoke4-recipes-1, 2026-12-01: `digest_` moved
+        # across one predict). One ancestry lookup per read; no table, None.
+        var calls = PythonObject(None)
+        var call_table = py_get(context, "digest_call_records")
+        if call_table is not None:
+            calls = archive_schema_lookup(cls, call_table)
         var keys = py_call(b.list, fields.keys())
         for i in range(len(keys)):  # driver-loop: over the model's stored field names
             var name = String(py=keys[i])
@@ -238,6 +248,8 @@ def fitted_digest_text(model: PythonObject, context: PythonObject, depth: Int, t
                     continue
                 # A record of how a call ran (was the input copied) or of training, not what the model answers.
                 if skip is not None and py_contains(skip, keys[i]):
+                    continue
+                if calls is not None and py_contains(calls, keys[i]):
                     continue
                 var value = fields[keys[i]]
                 if value is not None:

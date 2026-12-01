@@ -577,7 +577,10 @@ def _generic_same(a, b):
     if a is b:
         return True
     try:
-        if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
+        # A Mojolearn Array (python/mojolearn/_array.py: `__array_interface__`, no `__eq__`) is an array too: compared
+        # with `==` it was equal only to itself, so Embedding's `weight` set to its own value read back as "Array where
+        # Array was set" (L40S smoke of round 12, generic-params-sequence; lane smoke4-recipes-1, 2026-12-01).
+        if any(isinstance(v, np.ndarray) or hasattr(v, "__array_interface__") for v in (a, b)):
             return np.array_equal(np.asarray(a), np.asarray(b), equal_nan=np.asarray(a).dtype.kind in "fc")
         if isinstance(a, float) and isinstance(b, float) and a != a and b != b:
             return True

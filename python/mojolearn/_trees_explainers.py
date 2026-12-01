@@ -35,6 +35,29 @@ from ._trees_common import _TREES, _TREES_CONTEXT, _OP, _TreesEnsembleBase
 # installs on the host (xtrees/shap_host.mojo); both run the units of
 # xtrees/shap.mojo in the same fixed orders, so the values are the same
 # bits on every column. Float32 throughout (Metal has no float64).
+
+
+# `explainer.check(X, method="shap_values")` (`_mode.CheckMixin`, `_check_both.on_device`). The three explainers take
+# `device=` (bindings/trees_route_boundary_door.mojo `trees_explainer_device`, the CPU table set beside the device
+# one), but did not declare it, so check took the save path, found no save and reported NOT RUN on every
+# installation (L40S smoke of round 12, check-generic-trees: "KernelExplainer has no save, so the CPU side has
+# nothing to load"; lane smoke4-recipes-1, 2026-12-01). They now declare it, as ImportedTreeModel does. The twin
+# cannot be the default one: its constructor parameters are moved UNFITTED (`_moved(..., fitted=False)`, right for a
+# meta-estimator's members), and an explainer's `model` is a fitted model that must be queried where it was fitted
+# (core/function_device_fitted.mojo). So the twin is the same explainer on `device` around the same fitted model
+# moved to `device` with its fitted state (`on_device`); a model that does not take `device=` is handed as it is and
+# the explainer's own admission decides. There is no fitted state beside the constructor data to hand over.
+# Check tooling only: no fit, shap_values or other operation calls this.
+def _explainer_device_twin(self, device):
+    from ._check_both import on_device, takes_device
+    params = dict(self.get_params(deep=False))
+    model = params.get("model")
+    if takes_device(model):
+        params["model"] = on_device(model, device)
+    params["device"] = device
+    return type(self)(**params)
+
+
 class TreeExplainer(_TreesEnsembleBase):
     """Exact SHAP values for mojolearn tree models.
 
@@ -129,6 +152,10 @@ class TreeExplainer(_TreesEnsembleBase):
     """
 
     _mojolearn_native_public = True
+    # check's other side: the same explainer on the other device (`_explainer_device_twin` above)
+    _mojolearn_device = True
+    _mojolearn_device_state = None
+    _mojolearn_device_twin = _explainer_device_twin
 
     def __init__(self, model, data=None, model_output="raw", feature_perturbation="tree_path_dependent",
                  feature_names=None, approximate=False, link=None, linearize_link=None, *, numeric_mode=None,
@@ -279,6 +306,10 @@ class KernelExplainer(_TreesEnsembleBase):
     """
 
     _mojolearn_native_public = True
+    # check's other side: the same explainer on the other device (`_explainer_device_twin` above)
+    _mojolearn_device = True
+    _mojolearn_device_state = None
+    _mojolearn_device_twin = _explainer_device_twin
 
     def __init__(self, model, data, *, link="identity", random_state=None, numeric_mode=None, device=None):
         return _TREES(self, _OP.trees_agnostic_kernel_init,
@@ -363,6 +394,10 @@ class PermutationExplainer(_TreesEnsembleBase):
     """
 
     _mojolearn_native_public = True
+    # check's other side: the same explainer on the other device (`_explainer_device_twin` above)
+    _mojolearn_device = True
+    _mojolearn_device_state = None
+    _mojolearn_device_twin = _explainer_device_twin
 
     def __init__(self, model, data, *, random_state=None, numeric_mode=None, device=None):
         return _TREES(self, _OP.trees_agnostic_permutation_init,
