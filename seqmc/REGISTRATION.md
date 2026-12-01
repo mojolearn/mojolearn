@@ -128,3 +128,20 @@ Nothing: the family's lanes have never been recorded (RECORD OWED), so the parts
 
 Regenerate (`python tools/gen_digest_fields.py`): the family's digest rows module is new or changed. The module
 matches the `_digest_rows_*.py` rule of bindings/release_families.json (shared): no family-map edit.
+
+
+### GPU-gap round (2026-12-01): the HMM's M-step, tables, start and control on the device
+
+`seqmc/hmm_em.mojo` (new) holds the per-state bodies; `hmm_run.mojo` (host) and `hmm_device.mojo` (k_tables, k_init,
+k_mstep, k_control, k_guard, k_div) run them; the device fit keeps parameters, tables, counts and control resident
+(one stop word read every 16 iterations, the results once at the end). `hmm_dirichlet_shift.patch` was re-cut onto
+`seqmc/hmm_em.mojo` (the Dirichlet row moved there). Bits change for every HMM fit on both columns? No: the bodies are
+the old host arithmetic word for word, in the same order; the device now computes them, so both columns keep their
+words. Append these rows too:
+
+```
+coverage-seqmc-hmm-tables	seqmc/sabotage/hmm_tables_logdet.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-hmm-gaussian	seqmc/hmm_em.mojo hmm_tables_body (k_tables and the host column: the Gaussian constants) subtracts the log-determinant: every Gaussian part moves (lane cov-nf-a, GPU-gap round 2026-12-01). Not yet measured.
+coverage-seqmc-hmm-means	seqmc/sabotage/hmm_gauss_mean_prior.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-hmm-gaussian	seqmc/hmm_em.mojo hmm_mstep_body (k_mstep and the host column: the Gaussian means) adds one to the denominator: every fitted Gaussian part moves (lane cov-nf-a). Not yet measured.
+coverage-seqmc-hmm-control	seqmc/sabotage/hmm_control_strict.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-hmm-categorical,fn-seqmc-hmm-gaussian	seqmc/hmm_em.mojo hmm_control_body (k_control and the host column) stops one iteration early: every fit of n_iter 5 at tol 0 moves (lane cov-nf-a). Not yet measured.
+coverage-seqmc-hmm-mstep-gpu	seqmc/sabotage/hmm_device_mstep_skip.patch	build_x_seqmc	gpu	fn-seqmc-hmm-categorical,fn-seqmc-hmm-gaussian	seqmc/hmm_device.mojo k_mstep skips state 0 on the device; the host column is untouched (lane cov-nf-a). Not yet measured.
+```

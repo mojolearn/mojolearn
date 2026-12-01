@@ -1,8 +1,8 @@
-diff --git a/seqmc/hmm_run.mojo b/seqmc/hmm_run.mojo
---- a/seqmc/hmm_run.mojo
-+++ b/seqmc/hmm_run.mojo
-@@ -288,7 +288,7 @@
- 
+diff --git a/seqmc/hmm_em.mojo b/seqmc/hmm_em.mojo
+--- a/seqmc/hmm_em.mojo
++++ b/seqmc/hmm_em.mojo
+@@ -129,7 +129,7 @@
+ @always_inline
  def _dirichlet_row(v: F32P, counts: F32P, n: Int, prior: Float32, scratch: F32P):
      """hmmlearn's MAP update of a probability row: max(prior - 1 + counts, 0), normalized."""
 -    var shift = sb(prior, Float32(1.0))
