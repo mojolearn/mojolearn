@@ -1,0 +1,22 @@
+diff --git a/bindings/tokenizer_public_native_door.mojo b/bindings/tokenizer_public_native_door.mojo
+index 98878a5df8..907d90b68b 100644
+--- a/bindings/tokenizer_public_native_door.mojo
++++ b/bindings/tokenizer_public_native_door.mojo
+@@ -31,6 +31,7 @@ from std.python._cpython import PyObjectPtr, GILReleased
+ from std.python.bindings import ExceptionType, raise_python_exception
+ from std.ffi import c_int
+ from std.memory import unsafe_memcpy
++from std.sys.compile import is_defined  # SABOTAGE coverage-tokenizer-gpu_decode (lane arms-all-api-3)
+ from bindings.native_loaded_module_door import native_loaded_module, NativeModules
+ from bindings.native_class_admission_door import class_record, class_admit
+ from bindings.py_cpython_table import cpython_table
+@@ -1554,6 +1555,9 @@ def _vocab_decode_gpu(handle: VocabHandle, ids: List[Int]) raises -> List[UInt8]
+     if total > cap:
+         raise Error("RuntimeError: tokenizer (gpu) decoded " + String(total) + " bytes into room for " + String(cap))
+     out.resize(total, UInt8(0))
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage-tokenizer-gpu_decode (lane arms-all-api-3): the first decoded byte with its low bit flipped, the GPU bindings only
++        if total > 0:
++            out[0] = out[0] ^ UInt8(1)
+     _ = len(ids)
+     return out^
+ 
