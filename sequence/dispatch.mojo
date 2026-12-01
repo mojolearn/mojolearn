@@ -238,6 +238,10 @@ from autograd.nms_ops import OP_NMS_FIRST, OP_NMS_LAST, apply_nms
 # fft-2 begin: the spectral family's FFT steps and AFNO2D's MLP kernels (autograd/spectral_ops.mojo), 7420..7439
 from autograd.spectral_ops import OP_SPX_FIRST, OP_SPX_LAST, apply_spectral
 # fft-2 end
+# p090n-optim begin: radam, adadelta, gradient accumulation and the clip of Sequential.compile
+# (autograd/nn_optim_ops.mojo), 7540..7559
+from autograd.nn_optim_ops import OP_NNO_FIRST, OP_NNO_LAST, apply_nn_optim
+# p090n-optim end
 
 
 @always_inline
@@ -850,3 +854,9 @@ def apply[OP: Int](t: Int, a: Args):
         comptime assert OP_SPX_FIRST > OP_SPF_LAST and OP_SPX_FIRST > OP_SWI_LAST and OP_SPX_FIRST > OP_SOX_LAST and OP_SPX_FIRST > OP_IMP_LAST and OP_SPX_LAST < OP_NMS_FIRST, "spectral opcode range overlaps another family"
         apply_spectral[OP](t, a)
     # fft-2 end
+    # p090n-optim begin: the Sequential optimizer family (autograd/nn_optim_ops.mojo), 7540..7559, after every other
+    # range
+    elif OP >= OP_NNO_FIRST and OP <= OP_NNO_LAST:
+        comptime assert OP_NNO_FIRST > OP_NMS_LAST and OP_NNO_FIRST > OP_SPX_LAST and OP_NNO_FIRST > OP_SPF_LAST and OP_NNO_FIRST > OP_SWI_LAST and OP_NNO_FIRST > OP_SOX_LAST and OP_NNO_FIRST > OP_IMP_LAST, "p090n-optim opcode range overlaps another family"
+        apply_nn_optim[OP](t, a)
+    # p090n-optim end
