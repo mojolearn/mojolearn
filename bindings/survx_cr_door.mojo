@@ -41,8 +41,12 @@ from bindings.survx_aj_door import survx_codes, survx_cause
 from survival.common import F64P, I32P, any_not_positive, any_at_or_after
 from survival.km import km_sorted
 from survx.common import distinct_causes, indicator_eq
-from survx.finegray import FgRows, fg_expand
-from bindings.survx_run_door import survx_device, survx_image, survx_read_run, survx_cox_device
+from std.memory import bitcast
+from survx.finegray import (
+    FgRows, fg_expand, RUN_FG_ROWS, FGW_LEN, FGW_OP, FGW_N, FGW_P, FGW_DUR, FGW_CODES, FGW_WT, FGW_X, FGW_CAUSE,
+    FGW_CAP, FGW_OX, FGW_OSTART, FGW_OSTOP, FGW_OSTATUS, FGW_OWEIGHT, FGW_OSUBJECT, FGW_OSCALARS,
+)
+from bindings.survx_run_door import survx_device, survx_image, survx_read_run, survx_cox_device, survx_image_run
 from survx.reads import (
     ReadWords, READ_CSH, READ_FG, R_M, R_P, R_NT, R_K, R_WHICH, R_NB, R_X, R_PARAMS, R_MEAN, R_TIMES, R_BASE, R_CURVE,
     R_DST, R_NPARAMS, R_NDST,
@@ -76,6 +80,44 @@ def _subjects(args: PythonObject, at_x: Int, who: String, context: PythonObject)
 # ---------------------------------------------------------------- Fine-Gray
 
 
+def _fg_rows_on_image(image: PythonObject, dur: F64P, codes: F64P, wt: F64P, x: F64P, n: Int, p: Int,
+                     cause: Float64) raises -> FgRows:
+    """The Fine-Gray rows on the survx GPU image (survx/finegray.mojo FGW_*): room for one row per subject first; when
+    the expansion has more rows, a second request with exactly that room (once per fit)."""
+    var rows = FgRows()
+    var cap = n
+    var scalars = List[Float64](length=3, fill=0.0)
+    for _ in range(2):  # driver-loop: the first room, then (only when it was short) the exact room
+        rows.allocate(cap, p)
+        var words = List[Int](length=FGW_LEN, fill=0)
+        words[FGW_OP] = RUN_FG_ROWS
+        words[FGW_N] = n
+        words[FGW_P] = p
+        words[FGW_DUR] = Int(dur)
+        words[FGW_CODES] = Int(codes)
+        words[FGW_WT] = Int(wt)
+        words[FGW_X] = Int(x)
+        words[FGW_CAUSE] = Int(bitcast[DType.int64](cause))
+        words[FGW_CAP] = cap
+        words[FGW_OX] = Int(rows.x.unsafe_ptr())
+        words[FGW_OSTART] = Int(rows.start.unsafe_ptr())
+        words[FGW_OSTOP] = Int(rows.stop.unsafe_ptr())
+        words[FGW_OSTATUS] = Int(rows.status.unsafe_ptr())
+        words[FGW_OWEIGHT] = Int(rows.weight.unsafe_ptr())
+        words[FGW_OSUBJECT] = Int(rows.subject.unsafe_ptr())
+        words[FGW_OSCALARS] = Int(scalars.unsafe_ptr())
+        survx_image_run(image, Int(words.unsafe_ptr()), FGW_LEN)
+        _ = len(words)
+        var count = Int(scalars[0])
+        if count <= cap:
+            rows.count = count
+            rows.t_max = scalars[1]
+            rows.jumps = Int(scalars[2])
+            return rows^
+        cap = count
+    raise Error("RuntimeError: FineGrayFitter: the row expansion did not fit its exact room (internal)")
+
+
 def survx_fg_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """FineGrayFitter.fit: args = (model, X, durations, event_observed, event_of_interest, weights, robust,
     fit_options)."""
@@ -86,7 +128,8 @@ def survx_fg_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var model = args[0]
     # the device of the fit's Cox steps: the survival family's Cox door reads it from this same model (the host
     # column for device="cpu", else the survival GPU image of the context)
-    _ = survx_device(family_raw_get(model, "device"), "mojolearn.FineGrayFitter", context, b)
+    var device = survx_device(family_raw_get(model, "device"), "mojolearn.FineGrayFitter", context, b)
+    var image = survx_image(device, context, who, b)
     var xm = _subjects(args, 1, who, context)
     var n = xm.rows
     var p = xm.cols
@@ -105,16 +148,23 @@ def survx_fg_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var x_ptr = xm.ptr()
     var dur_ptr = dur.ptr()
     var ev_ptr = ev.ptr()
-    # RUN: the rows (host cores, GIL released), then the survival family's Cox door on them
+    # RUN: the rows (host cores with the GIL released, or the survx GPU image: survx/finegray.mojo's bodies on both
+    # columns), then the survival family's Cox door on them
     var rows = FgRows()
     var failure = String("")
-    with GILReleased(Python()):
+    # one address per weights choice, never a pointer ternary (AGENTS.md part 6 trap)
+    var wt_ptr = F64P(unsafe_from_address=Int(ones.unsafe_ptr()))
+    if wt.address != 0:
+        wt_ptr = wt.ptr()
+    if image is None:
+        with GILReleased(Python()):
+            try:
+                rows = fg_expand(dur_ptr, ev_ptr, wt_ptr, x_ptr, n, p, cause)
+            except error:
+                failure = String(error)
+    else:
         try:
-            # one call per weights choice, never a pointer ternary (AGENTS.md part 6 trap)
-            if wt.address != 0:
-                rows = fg_expand(dur_ptr, ev_ptr, wt.ptr(), x_ptr, n, p, cause)
-            else:
-                rows = fg_expand(dur_ptr, ev_ptr, F64P(unsafe_from_address=Int(ones.unsafe_ptr())), x_ptr, n, p, cause)
+            rows = _fg_rows_on_image(image, dur_ptr, ev_ptr, wt_ptr, x_ptr, n, p, cause)
         except error:
             failure = String(error)
     if failure != "":

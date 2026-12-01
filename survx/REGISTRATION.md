@@ -250,3 +250,19 @@ damping's largest diagonal). Removed: survx/aft.mojo `AftEvaluator`, `aft_penali
 coverage-survx-aft-newton-candidate	survx/sabotage/aft_newton_candidate.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/aft_newton.mojo aft_candidate_body takes 0.999 t delta (one body: the host driver and the device's one-thread kernel): every AFT part's Newton path, parameters and predictions move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
 coverage-survx-aft-start-mean	survx/sabotage/aft_start_mean.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/aft_body.mojo aft_start_mid_body starts the intercept at 0.999 ybar (one body, both columns' preparation): every AFT part's Newton path and fitted words move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
 ```
+
+### GPU-gap round, item 2 (the Fine-Gray rows on the device)
+
+survx/finegray.mojo is now bodies over binary64 words and Int32 indices (`fg_table_body`, `fg_shift_body`,
+`fg_total_body`, `fg_terms_body`, `fg_curve_body`, `fg_flag_body`, `fg_qmax_body`, `fg_count_body`,
+`fg_rows_body`), run by the host column (`fg_expand`) and by the GPU image (survx/survx_device.mojo
+`fg_expand_device`: the survival family's Sorter, unique segments, `dev_seg_scan` and the integer exclusive scan
+between them; t_max by a tree of chunk maxima, exact in any order). The door asks the image for the rows with room
+for one row per subject and, when the expansion is longer, once more with the exact room (`_fg_rows_on_image`,
+bindings/survx_cr_door.mojo). Host bits unchanged by intent (the same operations in the same order; the offsets
+are the same integers). The fg_weight row of the GPU-gap section above now targets survx/finegray.mojo's word body
+(re-cut; still cpu+gpu, now with bindings build_x_survx,build_x_survx_host). New row:
+
+```
+coverage-survx-fg-rows-gpu	survx/sabotage/fg_rows_gpu.patch	build_x_survx	gpu	fn-survx-finegray	survx/survx_device.mojo k_fg_rows flips bit 20 of each subject's first row weight (the device column only): the Fine-Gray fit's coefficients and curves move on the device side (lane cov-nf-b, GPU-gap round). Not yet measured.
+```

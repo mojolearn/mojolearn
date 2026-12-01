@@ -31,7 +31,16 @@ from survival.w64 import WP64, IP32, wp
 from survival.scan import chunk_count
 from survival.cox import cox_predict_at_body
 from survival.survival_device import (
-    Scratch, Sorter, dev_colsum, _unique_segments, k_cox_moment, k_cox_square, k_take_times,
+    Scratch, Sorter, dev_colsum, dev_seg_scan, _unique_segments, _segments_of_i8, k_cox_moment, k_cox_square,
+    k_take_times, k_first_flag,
+)
+from core.fast_radix_sort import frs_exclusive_scan
+from core.d64_words import D64_ONE, dgt, deq, dneg
+from survival.w64 import BP8
+from survx.finegray import (
+    RUN_FG_ROWS, FGW_LEN, FGW_N, FGW_P, FGW_DUR, FGW_CODES, FGW_WT, FGW_X, FGW_CAUSE, FGW_CAP, FGW_OX, FGW_OSTART,
+    FGW_OSTOP, FGW_OSTATUS, FGW_OWEIGHT, FGW_OSUBJECT, FGW_OSCALARS, fg_table_body, fg_shift_body, fg_total_body,
+    fg_terms_body, fg_curve_body, fg_flag_body, fg_qmax_body, fg_count_body, fg_rows_body,
 )
 from survx.aft_body import (
     aft_row_body, aft_standardize_body, aft_log_body, aft_start_first_body, aft_start_mid_body, aft_start_second_body,
@@ -523,10 +532,290 @@ def aft_fit_device_run(address: Int, count: Int) raises:
     _ = prep^
 
 
+# ================================================================ the Fine-Gray rows
+
+
+def k_fg_max0(dur: WP64, codes: WP64, cause: UInt64, n: Int32, part: WP64):
+    """t_max's first level: the largest duration with the cause of interest in each chunk of SURVX_TPB rows (a
+    maximum: exact in any order); -1 when the chunk has none."""
+    var c = _tid()
+    var lo = c * SURVX_TPB
+    if lo >= Int(n):
+        return
+    var b = dneg(D64_ONE)
+    for i in range(lo, min(lo + SURVX_TPB, Int(n))):  # small-loop(one chunk's rows)
+        if deq(codes[i], cause) and dgt(dur[i], b):
+            b = dur[i]
+    part[c] = b
+
+
+def k_fg_max(src: WP64, rows: Int32, part: WP64):
+    """t_max's next level: the largest word of each chunk of SURVX_TPB partials."""
+    var c = _tid()
+    var lo = c * SURVX_TPB
+    if lo >= Int(rows):
+        return
+    var b = src[lo]
+    for i in range(lo + 1, min(lo + SURVX_TPB, Int(rows))):  # small-loop(one chunk's partials)
+        if dgt(src[i], b):
+            b = src[i]
+    part[c] = b
+
+
+def k_fg_table(ids: IP32, starts: IP32, dur: WP64, codes: WP64, wt: WP64, seg_of: IP32, seg_t: WP64, rem: WP64,
+               cen: WP64, u_count: Int32):
+    var s = _tid()
+    if s < Int(u_count):
+        fg_table_body(s, ids, starts, dur, codes, wt, seg_of, seg_t, rem, cen)
+
+
+def k_fg_shift(rem: WP64, shifted: WP64, u_count: Int32):
+    var s = _tid()
+    if s < Int(u_count):
+        fg_shift_body(s, rem, shifted)
+
+
+def k_fg_total(shifted: WP64, rem: WP64, u_count: Int32, tot: WP64):
+    if _tid() == 0:
+        fg_total_body(shifted, rem, Int(u_count), tot)
+
+
+def k_fg_terms(shifted: WP64, cen: WP64, lg: WP64, tot: WP64, u_count: Int32):
+    var s = _tid()
+    if s < Int(u_count):
+        fg_terms_body(s, shifted, cen, lg, tot)
+
+
+def k_fg_curve(lg: WP64, g_seg: WP64, cen: WP64, flags: BP8, u_count: Int32):
+    var s = _tid()
+    if s < Int(u_count):
+        fg_curve_body(s, lg, g_seg)
+        fg_flag_body(s, cen, flags)
+
+
+def k_fg_qmax(jp: IP32, n_jumps: Int32, seg_t: WP64, t_max: UInt64, out: IP32):
+    if _tid() == 0:
+        out[0] = Int32(fg_qmax_body(jp, Int(n_jumps), seg_t, t_max))
+
+
+def k_fg_count(dur: WP64, codes: WP64, cause: UInt64, t_max: UInt64, seg_of: IP32, g_seg: WP64, jp: IP32,
+               n_jumps: Int32, q_max: IP32, counts: IP32, offs: IP32, n: Int32):
+    var i = _tid()
+    if i < Int(n):
+        fg_count_body(i, dur, codes, cause, t_max, seg_of, g_seg, jp, Int(n_jumps), Int(q_max[0]), counts)
+        offs[i] = counts[i]
+
+
+def k_fg_rows_total(offs: IP32, counts: IP32, n: Int32, out: IP32):
+    if _tid() == 0:
+        out[0] = offs[Int(n) - 1] + counts[Int(n) - 1]
+
+
+def k_fg_rows(dur: WP64, codes: WP64, wt: WP64, x: WP64, p: Int32, cause: UInt64, t_max: UInt64, seg_of: IP32,
+              seg_t: WP64, g_seg: WP64, jp: IP32, n_jumps: Int32, q_max: IP32, offs: IP32, dst_x: WP64,
+              dst_start: WP64, dst_stop: WP64, dst_status: WP64, dst_weight: WP64, dst_subject: WP64, n: Int32):
+    var i = _tid()
+    if i < Int(n):
+        fg_rows_body(i, dur, codes, wt, x, Int(p), cause, t_max, seg_of, seg_t, g_seg, jp, Int(n_jumps),
+                     Int(q_max[0]), offs, dst_x, dst_start, dst_stop, dst_status, dst_weight, dst_subject)
+
+
+def _down_i32(ctx: DeviceContext, buf: DeviceBuffer[DType.int32]) raises -> Int:
+    """The first word of an Int32 buffer (a count that sizes the next buffers); waits."""
+    var got = List[Int32](length=1, fill=Int32(0))
+    var view = buf.create_sub_buffer[DType.int32](0, 1)
+    ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(got.unsafe_ptr())),
+                     src_buf=view)
+    ctx.synchronize()
+    _ = view^
+    return Int(got[0])
+
+
+def fg_expand_device(address: Int, count: Int) raises:
+    """A Fine-Gray row request (survx/finegray.mojo FGW_*) on this image's device: survx/finegray.mojo's bodies one
+    unit per thread, the survival family's sort, segments and fixed-order scans between them. Reads: t_max (the
+    refusal), the unique-time count, the jump count and the row count (one word each, each sizing the next buffers),
+    then the rows."""
+    if count != FGW_LEN:
+        raise Error("RuntimeError: survx row request of " + String(count) + " words")
+    var r = request_ptr(address)
+    var n = r[FGW_N]
+    var p = r[FGW_P]
+    var cause = bitcast[DType.uint64](Int64(r[FGW_CAUSE]))
+    var ctx = process_ctx[_SURVX_DEVCTX_SLOT]()
+    var dur = _up(ctx, r[FGW_DUR], n)
+    var codes = _up(ctx, r[FGW_CODES], n)
+    var wt = _up(ctx, r[FGW_WT], n)
+    var x = _up(ctx, r[FGW_X], n * p)
+    # t_max, a maximum by levels of chunks
+    var rows = (n + SURVX_TPB - 1) // SURVX_TPB
+    var part_a = ctx.enqueue_create_buffer[DType.uint64](max(rows, 1))
+    var part_b = ctx.enqueue_create_buffer[DType.uint64](max(rows, 1))
+    ctx.enqueue_function[k_fg_max0](
+        dur.unsafe_ptr(), codes.unsafe_ptr(), cause, Int32(n), part_a.unsafe_ptr(),
+        grid_dim=(_grid(rows), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+    )
+    var in_a = True
+    while rows > 1:  # driver-loop: over the maximum's levels (log n)
+        var next = (rows + SURVX_TPB - 1) // SURVX_TPB
+        if in_a:
+            ctx.enqueue_function[k_fg_max](
+                part_a.unsafe_ptr(), Int32(rows), part_b.unsafe_ptr(), grid_dim=(_grid(next), 1, 1),
+                block_dim=(SURVX_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[k_fg_max](
+                part_b.unsafe_ptr(), Int32(rows), part_a.unsafe_ptr(), grid_dim=(_grid(next), 1, 1),
+                block_dim=(SURVX_TPB, 1, 1),
+            )
+        in_a = not in_a
+        rows = next
+    var top = List[Float64](length=1, fill=0.0)
+    if in_a:
+        _down(ctx, part_a, 1, Int(top.unsafe_ptr()))
+    else:
+        _down(ctx, part_b, 1, Int(top.unsafe_ptr()))
+    var t_max = top[0]
+    if not (t_max > 0.0):
+        raise Error("ValueError: FineGrayFitter: no subject has an event of the cause of interest")
+    var tmw = bitcast[DType.uint64](t_max)
+    # the order by (duration, index) and its unique-time segments
+    var sorter = Sorter(ctx, n)
+    sorter.by_words(ctx, dur.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False)
+    var bounds = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var dummy = ctx.enqueue_create_buffer[DType.int32](1)
+    var u_count = _unique_segments(ctx, sorter.vals.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                   dur.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, sorter.bsum,
+                                   bounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                   dummy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+    var seg_of = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    var seg_t = ctx.enqueue_create_buffer[DType.uint64](max(u_count, 1))
+    var rem = ctx.enqueue_create_buffer[DType.uint64](max(u_count, 1))
+    var cen = ctx.enqueue_create_buffer[DType.uint64](max(u_count, 1))
+    var shifted = ctx.enqueue_create_buffer[DType.uint64](max(u_count, 1))
+    ctx.enqueue_function[k_fg_table](
+        sorter.order(), bounds.unsafe_ptr(), dur.unsafe_ptr(), codes.unsafe_ptr(), wt.unsafe_ptr(),
+        seg_of.unsafe_ptr(), seg_t.unsafe_ptr(), rem.unsafe_ptr(), cen.unsafe_ptr(), Int32(u_count),
+        grid_dim=(_grid(u_count), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+    )
+    ctx.enqueue_function[k_fg_shift](
+        rem.unsafe_ptr(), shifted.unsafe_ptr(), Int32(u_count), grid_dim=(_grid(u_count), 1, 1),
+        block_dim=(SURVX_TPB, 1, 1),
+    )
+    var first = ctx.enqueue_create_buffer[DType.int8](max(u_count, 1))
+    ctx.enqueue_function[k_first_flag](
+        first.unsafe_ptr(), Int32(u_count), grid_dim=(_grid(u_count), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+    )
+    var scratch = Scratch(ctx, chunk_count(u_count) * 2, chunk_count(u_count))
+    dev_seg_scan(ctx, shifted.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), u_count, 1, 0, 1,
+                 first.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch, False)
+    var tot = ctx.enqueue_create_buffer[DType.uint64](1)
+    ctx.enqueue_function[k_fg_total](
+        shifted.unsafe_ptr(), rem.unsafe_ptr(), Int32(u_count), tot.unsafe_ptr(), grid_dim=(1, 1, 1),
+        block_dim=(1, 1, 1),
+    )
+    var lg = ctx.enqueue_create_buffer[DType.uint64](max(2 * u_count, 1))
+    ctx.enqueue_function[k_fg_terms](
+        shifted.unsafe_ptr(), cen.unsafe_ptr(), lg.unsafe_ptr(), tot.unsafe_ptr(), Int32(u_count),
+        grid_dim=(_grid(u_count), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+    )
+    dev_seg_scan(ctx, lg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), u_count, 2, 0, 2,
+                 first.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch, False)
+    var g_seg = ctx.enqueue_create_buffer[DType.uint64](max(u_count, 1))
+    var flags = ctx.enqueue_create_buffer[DType.int8](max(u_count, 1))
+    ctx.enqueue_function[k_fg_curve](
+        lg.unsafe_ptr(), g_seg.unsafe_ptr(), cen.unsafe_ptr(), flags.unsafe_ptr(), Int32(u_count),
+        grid_dim=(_grid(u_count), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+    )
+    # the censoring jumps (the flag starts, then u_count), q_max
+    var jumps = ctx.enqueue_create_buffer[DType.int32](u_count + 1)
+    var n_jumps = _segments_of_i8(ctx, flags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), u_count, sorter.bsum,
+                                  jumps.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                  dummy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False)
+    var q_max = ctx.enqueue_create_buffer[DType.int32](1)
+    ctx.enqueue_function[k_fg_qmax](
+        jumps.unsafe_ptr(), Int32(n_jumps), seg_t.unsafe_ptr(), tmw, q_max.unsafe_ptr(), grid_dim=(1, 1, 1),
+        block_dim=(1, 1, 1),
+    )
+    # the row counts, their exclusive prefix (integers: exact in any order), the row count
+    var counts = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    var offs = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    ctx.enqueue_function[k_fg_count](
+        dur.unsafe_ptr(), codes.unsafe_ptr(), cause, tmw, seg_of.unsafe_ptr(), g_seg.unsafe_ptr(), jumps.unsafe_ptr(),
+        Int32(n_jumps), q_max.unsafe_ptr(), counts.unsafe_ptr(), offs.unsafe_ptr(), Int32(n),
+        grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+    )
+    frs_exclusive_scan(ctx, offs, n, sorter.bsum)
+    var total_b = ctx.enqueue_create_buffer[DType.int32](1)
+    ctx.enqueue_function[k_fg_rows_total](
+        offs.unsafe_ptr(), counts.unsafe_ptr(), Int32(n), total_b.unsafe_ptr(), grid_dim=(1, 1, 1),
+        block_dim=(1, 1, 1),
+    )
+    var total = _down_i32(ctx, total_b)
+    var sc = F64P(unsafe_from_address=r[FGW_OSCALARS])
+    sc[0] = Float64(total)
+    sc[1] = t_max
+    sc[2] = Float64(n_jumps)
+    if total <= r[FGW_CAP]:
+        var ox = ctx.enqueue_create_buffer[DType.uint64](max(total * p, 1))
+        var ostart = ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
+        var ostop = ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
+        var ostatus = ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
+        var oweight = ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
+        var osubject = ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
+        ctx.enqueue_function[k_fg_rows](
+            dur.unsafe_ptr(), codes.unsafe_ptr(), wt.unsafe_ptr(), x.unsafe_ptr(), Int32(p), cause, tmw,
+            seg_of.unsafe_ptr(), seg_t.unsafe_ptr(), g_seg.unsafe_ptr(), jumps.unsafe_ptr(), Int32(n_jumps),
+            q_max.unsafe_ptr(), offs.unsafe_ptr(), ox.unsafe_ptr(), ostart.unsafe_ptr(), ostop.unsafe_ptr(),
+            ostatus.unsafe_ptr(), oweight.unsafe_ptr(), osubject.unsafe_ptr(), Int32(n),
+            grid_dim=(_grid(n), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+        )
+        _down(ctx, ox, total * p, r[FGW_OX])
+        _down(ctx, ostart, total, r[FGW_OSTART])
+        _down(ctx, ostop, total, r[FGW_OSTOP])
+        _down(ctx, ostatus, total, r[FGW_OSTATUS])
+        _down(ctx, oweight, total, r[FGW_OWEIGHT])
+        _down(ctx, osubject, total, r[FGW_OSUBJECT])
+        _ = ox^
+        _ = ostart^
+        _ = ostop^
+        _ = ostatus^
+        _ = oweight^
+        _ = osubject^
+    _ = dur^
+    _ = codes^
+    _ = wt^
+    _ = x^
+    _ = part_a^
+    _ = part_b^
+    _ = sorter^
+    _ = bounds^
+    _ = dummy^
+    _ = seg_of^
+    _ = seg_t^
+    _ = rem^
+    _ = cen^
+    _ = shifted^
+    _ = first^
+    _ = scratch^
+    _ = tot^
+    _ = lg^
+    _ = g_seg^
+    _ = flags^
+    _ = jumps^
+    _ = q_max^
+    _ = counts^
+    _ = offs^
+    _ = total_b^
+
+
 def survx_run_device(address: Int, count: Int) raises:
     """RUN of one request of the survx GPU image: a read (survx/reads.mojo) or an AFT fit (survx/aft.mojo FW_*)."""
     var r = request_ptr(address)
     if r[0] == RUN_AFT_FIT:
         aft_fit_device_run(address, count)
+        return
+    if r[0] == RUN_FG_ROWS:
+        fg_expand_device(address, count)
         return
     survx_reads_device(address, count)
