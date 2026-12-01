@@ -20,9 +20,25 @@ THE WORDS (SIG_WORDS of them; an address word is 0 when the operand is absent):
   16 c            filtfilt: lfilter_zi (nc - 1 words) | sosfilt_zi (nc x 2 words), float32
   17 onesided     welch: 1 for the one-sided spectrum of a real signal, 0 for the two-sided one
   18 scale        welch: the float32 bits of the spectrum's scale (1 / (fs sum w^2) or 1 / (sum w)^2)
-  19 (reserved, 0)
+  19..23 w19..w23  operation words (below), Int64 or the bits of a float
 WELCH (welch, periodogram) reuses: b = the window (p0 words), p0 = nperseg, p1 = step (nperseg - noverlap),
 p2 = nfft, p3 = detrend (SIG_DETREND_*), nc = the number of segments, n_out = the frequencies kept.
+STFT (stft, spectrogram): as WELCH, plus w19 = mode (SIG_STFT_COMPLEX: scaled complex X; SIG_STFT_PSD: the
+  spectrogram's |X|^2 scale, doubled one-sided), w20 = edge (boundary extension per side), w21 = its PAD_* type,
+  w22 = n_tot (the extended and padded length the segments read; zeros past n + 2 edge). Output (lines, keep, nseg).
+CSD: as WELCH with a second input at w22; complex output.
+ISTFT: x = Zxx pairs (lines x nfreq x nseg), n = nfreq, b = window x scale (p0 words), c = the overlap-add norm
+  (n_out words), p0 = nperseg, p1 = step, p2 = nfft, nc = nseg, w20 = the crop at the start, n_out = the length.
+DWT: y = cA, zf = cD, b = dec_lo, a = dec_hi, nc = filter length, p0 = mode (SIG_EXT_*).
+IDWT: x = cA (p1 = its length), zi = cD (n words), b = rec_lo, a = rec_hi, nc = filter length, n_out kept outputs.
+CWT: one scale: b = the integrated wavelet reversed (nc words), p0 = the crop, scale = -sqrt(scale) bits.
+CUSUM: y = S+, zf = S-, scale = target bits, w19 = slack k bits.
+PELT (host only): x = float64 samples (n x nc dims, C order), y = Int64 [count, breakpoints...] (n + 1 words),
+  p0 = min_size, p1 = jump, w19 = penalty float64 bits.
+BOCPD (host only): x = float64 samples (n), y = float64 R ((n + 1) x (n + 1)), zf = Int64 maxes (n + 1),
+  w19..w23 = lam, alpha, beta, kappa, mu as float64 bits.
+A job may hold several programs back to back (wavedec, waverec, wavelet packets, cwt over scales): RUN executes them
+in order (`sig_run_host_words` / `sig_run_device_words`), a driver loop over the transform's levels or scales.
 """
 from std.memory import bitcast
 from signal.sig_body import PAD_NONE, PAD_CONSTANT, SIG_DETREND_NONE, SIG_DETREND_LINEAR
@@ -34,8 +50,20 @@ comptime SIG_OP_FILTFILT = 4
 comptime SIG_OP_SOSFILTFILT = 5
 comptime SIG_OP_UPFIRDN = 6
 comptime SIG_OP_WELCH = 7
+comptime SIG_OP_STFT = 8
+comptime SIG_OP_CSD = 9
+comptime SIG_OP_ISTFT = 10
+comptime SIG_OP_DWT = 11
+comptime SIG_OP_IDWT = 12
+comptime SIG_OP_CWT = 13
+comptime SIG_OP_CUSUM = 14
+comptime SIG_OP_PELT = 15
+comptime SIG_OP_BOCPD = 16
 
-comptime SIG_WORDS = 20
+comptime SIG_STFT_COMPLEX = 0
+comptime SIG_STFT_PSD = 1
+
+comptime SIG_WORDS = 24
 #: The largest word count of any buffer RUN indexes (the kernels take 32-bit counts).
 comptime SIG_MAX_WORDS = 2147483647
 
@@ -62,6 +90,11 @@ struct SigProgram(Movable):
     var c: Int
     var onesided: Bool
     var scale: Float32
+    var w19: Int
+    var w20: Int
+    var w21: Int
+    var w22: Int
+    var w23: Int
 
     def __init__(out self):
         self.op = 0
@@ -83,6 +116,15 @@ struct SigProgram(Movable):
         self.c = 0
         self.onesided = True
         self.scale = Float32(1)
+        self.w19 = 0
+        self.w20 = 0
+        self.w21 = 0
+        self.w22 = 0
+        self.w23 = 0
+
+    def host_only(self) -> Bool:
+        """PELT and BOCPD run on the host column in either binding (CPU-only methods, sequential by nature)."""
+        return self.op == SIG_OP_PELT or self.op == SIG_OP_BOCPD
 
     def lines(self) -> Int:
         return self.outer * self.inner
@@ -91,7 +133,7 @@ struct SigProgram(Movable):
         """State words per line (the ba forms: nc - 1; the sos forms: nc sections x 2)."""
         if self.op == SIG_OP_SOS or self.op == SIG_OP_SOSFILTFILT:
             return 2 * self.nc
-        if self.op == SIG_OP_UPFIRDN or self.op == SIG_OP_WELCH:
+        if self.op != SIG_OP_FIR and self.op != SIG_OP_IIR and self.op != SIG_OP_FILTFILT:
             return 0
         return self.nc - 1
 
@@ -99,7 +141,7 @@ struct SigProgram(Movable):
         """Words of the `b` table."""
         if self.op == SIG_OP_SOS or self.op == SIG_OP_SOSFILTFILT:
             return 6 * self.nc
-        if self.op == SIG_OP_WELCH:
+        if self.op == SIG_OP_WELCH or self.op == SIG_OP_STFT or self.op == SIG_OP_CSD or self.op == SIG_OP_ISTFT:
             return self.p0
         return self.nc
 
@@ -136,10 +178,25 @@ def sig_program_read(addr: Int, length: Int) raises -> SigProgram:
     p.c = _word(addr, 16)
     p.onesided = _word(addr, 17) != 0
     p.scale = bitcast[DType.float32](UInt32(_word(addr, 18)))
-    if p.op < SIG_OP_FIR or p.op > SIG_OP_WELCH:
+    p.w19 = _word(addr, 19)
+    p.w20 = _word(addr, 20)
+    p.w21 = _word(addr, 21)
+    p.w22 = _word(addr, 22)
+    p.w23 = _word(addr, 23)
+    if p.op < SIG_OP_FIR or p.op > SIG_OP_BOCPD:
         raise Error("RuntimeError: x_signal: unknown program")
-    if p.x == 0 or p.y == 0 or p.b == 0 or p.outer < 1 or p.inner < 1 or p.n < 1 or p.n_out < 1 or p.nc < 1:
+    var needs_b = p.op != SIG_OP_CUSUM and p.op != SIG_OP_PELT and p.op != SIG_OP_BOCPD
+    if (p.x == 0 or p.y == 0 or (needs_b and p.b == 0) or p.outer < 1 or p.inner < 1 or p.n < 1 or p.n_out < 1
+            or p.nc < 1):
         raise Error("RuntimeError: x_signal: program outside its shapes")
+    if (p.op == SIG_OP_DWT or p.op == SIG_OP_IDWT or p.op == SIG_OP_CUSUM) and p.zf == 0 and p.zi == 0:
+        raise Error("RuntimeError: x_signal: program without its second array")
+    if p.op == SIG_OP_CSD and p.w22 == 0:
+        raise Error("RuntimeError: x_signal: csd program without its second input")
+    if p.op == SIG_OP_ISTFT and (p.c == 0 or p.p0 < 1 or p.p1 < 1 or p.p2 < p.p0 or p.w20 < 0):
+        raise Error("RuntimeError: x_signal: istft program outside its shapes")
+    if p.op == SIG_OP_STFT and (p.w22 < p.p0 or p.w20 < 0 or (p.nc - 1) * p.p1 + p.p0 > p.w22):
+        raise Error("RuntimeError: x_signal: stft program outside its shapes")
     if (p.op == SIG_OP_IIR or p.op == SIG_OP_FILTFILT) and p.a == 0:
         raise Error("RuntimeError: x_signal: a transfer-function program without its denominator")
     if (p.op == SIG_OP_FILTFILT or p.op == SIG_OP_SOSFILTFILT) and (
@@ -147,7 +204,7 @@ def sig_program_read(addr: Int, length: Int) raises -> SigProgram:
         raise Error("RuntimeError: x_signal: filtfilt program outside its shapes")
     if p.op == SIG_OP_UPFIRDN and (p.p0 < 1 or p.p1 < 1 or p.p2 < 0 or p.p3 < 0):
         raise Error("RuntimeError: x_signal: upfirdn program outside its shapes")
-    if p.op == SIG_OP_WELCH:
+    if p.op == SIG_OP_WELCH or p.op == SIG_OP_CSD:
         var keep = p.p2 // 2 + 1 if p.onesided else p.p2
         if (p.p0 < 1 or p.p1 < 1 or p.p2 < p.p0 or p.p3 < SIG_DETREND_NONE or p.p3 > SIG_DETREND_LINEAR
                 or p.n_out != keep or (p.nc - 1) * p.p1 + p.p0 > p.n):
@@ -171,3 +228,10 @@ def welch_sxx(nperseg: Int) -> Float32:
     same word on every host) and rounded once: the linear detrend's denominator, made on the host for both columns."""
     var m = Float64(nperseg)
     return Float32(m * (m * m - 1.0) / 12.0)
+
+
+def sig_program_count(length: Int) raises -> Int:
+    """The number of programs in `length` words (a multiple of SIG_WORDS, at least one)."""
+    if length < SIG_WORDS or length % SIG_WORDS != 0:
+        raise Error("RuntimeError: x_signal: program length")
+    return length // SIG_WORDS

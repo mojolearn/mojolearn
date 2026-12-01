@@ -73,7 +73,7 @@ assert b.x_signal_numeric_mode() == int(sys.argv[2])
 x = np.arange(8, dtype=np.float32)
 y = np.zeros(8, dtype=np.float32)
 coef = np.array([0.5, 0.5], dtype=np.float32)
-words = np.zeros(20, dtype=np.int64)
+words = np.zeros(24, dtype=np.int64)
 words[:12] = [1, x.ctypes.data, y.ctypes.data, coef.ctypes.data, 0, 0, 0, 1, 1, 8, 8, 2]
 b.x_signal_run(words.ctypes.data, words.size)
 assert y.tolist() == [0.0, 0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5], y

@@ -28,8 +28,17 @@ Examples
 >>> x = np.random.default_rng(0).standard_normal((3, 1000)).astype(np.float32)
 >>> y = np.asarray(signal.sosfiltfilt(sos, x))
 """
+import sys as _sys
+
 from . import _backend as _signal_backend
 from . import _native_family_bridge as _signal_bridge
+
+# THE FILE NAME (lane nf-signal, 2026-12-01). The public module is `mojolearn.signal`, scipy.signal's name; the file is
+# `_signal_api.py` so that no `signal.py` sits in the package directory, where it would shadow the standard library's
+# `signal` for any interpreter whose sys.path[0] is that directory (a script or a REPL started there). The package's
+# lazy name "signal" binds this module (python/mojolearn/__init__.py `_LAZY_NAMES`: "signal": "._signal_api", which
+# reads the attribute `signal` below), and the alias in sys.modules makes `import mojolearn.signal` resolve to it
+# once it is loaded.
 
 __all__ = ["lfilter", "sosfilt", "filtfilt", "sosfiltfilt", "upfirdn", "resample_poly", "get_window", "firwin",
            "butter", "cheby1", "cheby2", "lfilter_zi", "sosfilt_zi", "welch", "periodogram"]
@@ -558,3 +567,8 @@ def periodogram(x, fs=1.0, window="boxcar", nfft=None, detrend="constant", retur
     >>> f, pxx = signal.periodogram(np.sin(np.arange(256) * 0.3).astype(np.float32))
     """
     return _DOOR(13, (x, fs, window, nfft, detrend, return_onesided, scaling, axis, device), _CONTEXT)
+
+
+#: The lazy name's attribute (`getattr(_signal_api, "signal")`) and the `import mojolearn.signal` alias.
+signal = _sys.modules[__name__]
+_sys.modules.setdefault("mojolearn.signal", signal)

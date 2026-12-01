@@ -35,6 +35,8 @@ comptime PAD_NONE = 0
 comptime PAD_ODD = 1
 comptime PAD_EVEN = 2
 comptime PAD_CONSTANT = 3
+#: stft's boundary='zeros': zeros on both sides (not a filtfilt padtype)
+comptime PAD_ZEROS = 4
 
 
 @always_inline
@@ -298,10 +300,22 @@ def welch_stat_point(x: SigPtr, stats: SigPtr, line: Int, s: Int, u: Int, n: Int
 
 
 @always_inline
+def virt_value(x: SigPtr, line: Int, n: Int, inner: Int, edge: Int, padtype: Int, k: Int) -> Float32:
+    """Sample k of the signal as stft reads it: `edge` samples of boundary extension on each side (`ext_value`;
+    PAD_ZEROS: zeros), then zeros (the padding) past n + 2 edge. edge 0: the signal itself."""
+    if k >= n + 2 * edge:
+        return Float32(0)
+    if padtype == PAD_ZEROS and (k < edge or k >= edge + n):
+        return Float32(0)
+    return ext_value(x, line, n, inner, edge, padtype, k)
+
+
+@always_inline
 def welch_seg_point(x: SigPtr, segs: SigPtr, win: SigPtr, stats: SigPtr, line: Int, s: Int, u: Int, i: Int, n: Int,
-                    inner: Int, nperseg: Int, step: Int, detrend: Int, centre: Float32):
-    """Word i of segment s of line `line` (unit u), detrended and windowed, into segs[u nperseg + i]."""
-    var v = sig_x(x, line, s * step + i, n, inner)
+                    inner: Int, nperseg: Int, step: Int, detrend: Int, centre: Float32, edge: Int, padtype: Int):
+    """Word i of segment s of line `line` (unit u), detrended and windowed, into segs[u nperseg + i]; the segment
+    reads the extended signal (`virt_value`; edge 0 for welch, csd and spectrogram)."""
+    var v = virt_value(x, line, n, inner, edge, padtype, s * step + i)
     if detrend != SIG_DETREND_NONE:
         var trend = stats.unsafe_load(2 * u)
         if detrend == SIG_DETREND_LINEAR:
@@ -327,3 +341,190 @@ def welch_power_point(spec: SigPtr, y: SigPtr, line: Int, k: Int, nseg: Int, kee
     if onesided and k >= 1 and (nfft % 2 == 1 or k < keep - 1):
         f = ftz(scale + scale)
     y.unsafe_store(sig_at(line, k, keep, inner), sig_mul(mean, f))
+
+
+
+# ---------------------------------------------------------------- stft, spectrogram, csd, istft
+
+
+@always_inline
+def stft_out_point(spec: SigPtr, y: SigPtr, line: Int, k: Int, s: Int, nseg: Int, keep: Int, inner: Int, nfft: Int,
+                   onesided: Bool, scale: Float32, mode: Int):
+    """Word (k, s) of line `line`, scipy's layout (the frequency axis where the signal's axis was, the segments
+    last): complex X_k of segment s times the scale (stft), or |X_k|^2 times the scale, doubled as welch's
+    one-sided words (spectrogram)."""
+    var at = 2 * ((line * nseg + s) * keep + k)
+    var re = ftz(spec.unsafe_load(at))
+    var im = ftz(spec.unsafe_load(at + 1))
+    var o = line // inner
+    var q = line - o * inner
+    var dst = ((o * keep + k) * inner + q) * nseg + s
+    if mode == 0:
+        y.unsafe_store(2 * dst, sig_mul(re, scale))
+        y.unsafe_store(2 * dst + 1, sig_mul(im, scale))
+        return
+    var f = scale
+    if onesided and k >= 1 and (nfft % 2 == 1 or k < keep - 1):
+        f = ftz(scale + scale)
+    y.unsafe_store(dst, sig_mul(ftz(sig_mul(re, re) + sig_mul(im, im)), f))
+
+
+@always_inline
+def csd_point(spec: SigPtr, y: SigPtr, line: Int, k: Int, nseg: Int, units: Int, keep: Int, inner: Int, nfft: Int,
+              onesided: Bool, scale: Float32):
+    """Frequency k of line `line` of csd: conj(X_k) Y_k summed over the segments ascending (X rows first, Y rows
+    `units` later in `spec`), / nseg, times the scale (doubled as welch's). conj(X) X is exactly welch's word."""
+    var acc_re = Float32(0)
+    var acc_im = Float32(0)
+    for s in range(nseg):  # the average over the segments, ascending
+        var ax = 2 * ((line * nseg + s) * keep + k)
+        var ay = 2 * ((units + line * nseg + s) * keep + k)
+        var xr = ftz(spec.unsafe_load(ax))
+        var xi = ftz(-spec.unsafe_load(ax + 1))
+        var yr = ftz(spec.unsafe_load(ay))
+        var yi = ftz(spec.unsafe_load(ay + 1))
+        acc_re = ftz(acc_re + ftz(sig_mul(xr, yr) - sig_mul(xi, yi)))
+        acc_im = ftz(acc_im + ftz(sig_mul(xr, yi) + sig_mul(xi, yr)))
+    var f = scale
+    if onesided and k >= 1 and (nfft % 2 == 1 or k < keep - 1):
+        f = ftz(scale + scale)
+    var at = 2 * sig_at(line, k, keep, inner)
+    y.unsafe_store(at, sig_mul(ftz(identical_div(acc_re, Float32(nseg))), f))
+    y.unsafe_store(at + 1, sig_mul(ftz(identical_div(acc_im, Float32(nseg))), f))
+
+
+@always_inline
+def istft_point(xsub: SigPtr, y: SigPtr, fac: SigPtr, norm: SigPtr, line: Int, j: Int, nseg: Int, nperseg: Int,
+                step: Int, nfft: Int, crop: Int, n_out: Int):
+    """Output word j of line `line` of istft: the overlap-add at position p = j + crop of every segment s with
+    s step <= p < s step + nperseg (s ascending) of xsub[line, p - s step, s] fac[p - s step] (`fac` = window x
+    scaling), divided by the host-made norm word (sum of the squared window there, 1 where it is below 1e-10)."""
+    var p = j + crop
+    var s_hi = min(nseg - 1, p // step)
+    var s_lo = 0
+    if p - nperseg + 1 > 0:
+        s_lo = (p - nperseg + 1 + step - 1) // step
+    var acc = Float32(0)
+    for s in range(s_lo, s_hi + 1):  # the overlap-add, segments ascending
+        var i = p - s * step
+        acc = ftz(acc + sig_mul(ftz(xsub.unsafe_load((line * nfft + i) * nseg + s)), ftz(fac.unsafe_load(i))))
+    y.unsafe_store(line * n_out + j, ftz(identical_div(acc, ftz(norm.unsafe_load(j)))))
+
+
+# ---------------------------------------------------------------- wavelets (pywt's dwt / idwt / cwt)
+
+comptime SIG_EXT_ZERO = 0
+comptime SIG_EXT_CONSTANT = 1
+comptime SIG_EXT_SYMMETRIC = 2
+comptime SIG_EXT_REFLECT = 3
+comptime SIG_EXT_PERIODIC = 4
+comptime SIG_EXT_ANTISYMMETRIC = 5
+
+
+@always_inline
+def _wrap(t: Int, period: Int) -> Int:
+    var m = t % period
+    if m < 0:
+        m += period
+    return m
+
+
+@always_inline
+def dwt_ext(x: SigPtr, line: Int, n: Int, inner: Int, mode: Int, t: Int) -> Float32:
+    """Sample t (any integer) of the line extended by pywt's mode, repeated to any distance: zero; constant (the
+    end value); symmetric (half-sample, period 2n); reflect (whole-sample, period 2n - 2); periodic (period n);
+    antisymmetric (half-sample with the sign flipped, period 2n)."""
+    if t >= 0 and t < n:
+        return sig_x(x, line, t, n, inner)
+    if mode == SIG_EXT_ZERO:
+        return Float32(0)
+    if mode == SIG_EXT_CONSTANT:
+        return sig_x(x, line, 0 if t < 0 else n - 1, n, inner)
+    if mode == SIG_EXT_PERIODIC:
+        return sig_x(x, line, _wrap(t, n), n, inner)
+    if mode == SIG_EXT_REFLECT:
+        if n == 1:
+            return sig_x(x, line, 0, n, inner)
+        var m = _wrap(t, 2 * n - 2)
+        return sig_x(x, line, m if m < n else 2 * n - 2 - m, n, inner)
+    var m = _wrap(t, 2 * n)
+    if m < n:
+        return sig_x(x, line, m, n, inner)
+    var v = sig_x(x, line, 2 * n - 1 - m, n, inner)
+    if mode == SIG_EXT_ANTISYMMETRIC:
+        return -v
+    return v
+
+
+@always_inline
+def dwt_point(x: SigPtr, ca: SigPtr, cd: SigPtr, lo: SigPtr, hi: SigPtr, flen: Int, line: Int, o: Int, n: Int,
+              n_out: Int, inner: Int, mode: Int):
+    """Output o of line `line` of pywt.dwt: cA_o = sum_j lo_j x(2 o + 1 - j), cD_o the same with hi, j ascending
+    (pywt's downsampling convolution), x extended by `mode`."""
+    var acc_a = Float32(0)
+    var acc_d = Float32(0)
+    for j in range(flen):  # the taps, ascending
+        var v = dwt_ext(x, line, n, inner, mode, 2 * o + 1 - j)
+        acc_a = ftz(acc_a + sig_mul(ftz(lo.unsafe_load(j)), v))
+        acc_d = ftz(acc_d + sig_mul(ftz(hi.unsafe_load(j)), v))
+    var at = sig_at(line, o, n_out, inner)
+    ca.unsafe_store(at, acc_a)
+    cd.unsafe_store(at, acc_d)
+
+
+@always_inline
+def idwt_point(ca: SigPtr, cd: SigPtr, rlo: SigPtr, rhi: SigPtr, flen: Int, line: Int, o: Int, na: Int, n: Int,
+               n_out: Int, inner: Int, y: SigPtr):
+    """Output o of line `line` of pywt.idwt: the full upsampled convolution at t = o + flen - 2,
+    sum_k (rlo_k up(cA)(t - k) + rhi_k up(cD)(t - k)), k ascending (the low term, then the high term); up(c)(2 m) =
+    c_m for 0 <= m < n, zero elsewhere. cA has `na` >= n words (waverec reads its first n)."""
+    var t = o + flen - 2
+    var acc = Float32(0)
+    for k in range(flen):  # the taps, ascending
+        var u = t - k
+        if u >= 0 and (u & 1) == 0 and u // 2 < n:
+            var m = u // 2
+            acc = ftz(acc + sig_mul(ftz(rlo.unsafe_load(k)), sig_x(ca, line, m, na, inner)))
+            acc = ftz(acc + sig_mul(ftz(rhi.unsafe_load(k)), sig_x(cd, line, m, n, inner)))
+    y.unsafe_store(sig_at(line, o, n_out, inner), acc)
+
+
+@always_inline
+def _cwt_conv(x: SigPtr, f: SigPtr, m_len: Int, line: Int, m: Int, n: Int, inner: Int) -> Float32:
+    """numpy.convolve(x, f) at m: sum_k x_{m-k} f_k over the overlap, k ascending."""
+    var acc = Float32(0)
+    var k_lo = max(0, m - n + 1)
+    var k_hi = min(m_len - 1, m)
+    for k in range(k_lo, k_hi + 1):  # the overlap, ascending
+        acc = ftz(acc + sig_mul(sig_x(x, line, m - k, n, inner), ftz(f.unsafe_load(k))))
+    return acc
+
+
+@always_inline
+def cwt_point(x: SigPtr, y: SigPtr, f: SigPtr, m_len: Int, c0: Int, negsq: Float32, line: Int, t: Int, n: Int,
+              inner: Int):
+    """Output t of line `line` at one scale (pywt.cwt, method 'conv'): -sqrt(scale) (conv_{t+c0+1} - conv_{t+c0})."""
+    var a = _cwt_conv(x, f, m_len, line, t + c0, n, inner)
+    var b = _cwt_conv(x, f, m_len, line, t + c0 + 1, n, inner)
+    y.unsafe_store(sig_at(line, t, n, inner), sig_mul(negsq, ftz(b - a)))
+
+
+# ---------------------------------------------------------------- change points: CUSUM
+
+
+@always_inline
+def cusum_line(x: SigPtr, sp: SigPtr, sn: SigPtr, line: Int, n: Int, inner: Int, target: Float32, k: Float32):
+    """Page's two-sided tabular CUSUM along one line (sequential by nature):
+    S+_t = max(0, S+_{t-1} + ((x_t - target) - k)), S-_t = max(0, S-_{t-1} + ((target - x_t) - k)), from 0.
+    DECISION: max(0, v) is v when v > 0, else +0 (a tie at 0 gives +0)."""
+    var up = Float32(0)
+    var dn = Float32(0)
+    for t in range(n):  # the recursion over the line's samples
+        var v = sig_x(x, line, t, n, inner)
+        var a = ftz(up + ftz(ftz(v - target) - k))
+        var b = ftz(dn + ftz(ftz(target - v) - k))
+        up = a if a > Float32(0) else Float32(0)
+        dn = b if b > Float32(0) else Float32(0)
+        var at = sig_at(line, t, n, inner)
+        sp.unsafe_store(at, up)
+        sn.unsafe_store(at, dn)

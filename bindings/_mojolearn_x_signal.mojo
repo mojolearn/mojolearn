@@ -18,15 +18,15 @@ from bindings.signal_door import x_signal_prepare, x_signal_finish, x_signal_pyt
 from bindings.admitted_input_unpack import register_admitted_buffer_pin, AdmittedBufferPin
 from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
 from bindings.native_owner_registry_unpack import register_native_owner_type
-from signal.sig_plan import sig_program_read
-from signal.device.sig_device import sig_run_device
+from signal.device.sig_device import sig_run_device_words
 
 
 def x_signal_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
     """RUN: the program of `count` Int64 words at address `words` (the door's, alive for the call)."""
-    var program = sig_program_read(Int(py=words), Int(py=count))
+    var addr = Int(py=words)
+    var length = Int(py=count)
     with GILReleased(Python()):
-        sig_run_device(program)
+        sig_run_device_words(addr, length)
     return PythonObject(None)
 
 
@@ -37,9 +37,10 @@ def x_signal_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObject
         var job = x_signal_prepare(PythonObject(from_borrowed=args_ptr))
         if len(job.words) > 0:
             if job.run_here:
-                var program = sig_program_read(job.words_addr(), len(job.words))
+                var addr = job.words_addr()
+                var length = len(job.words)
                 with GILReleased(Python()):
-                    sig_run_device(program)
+                    sig_run_device_words(addr, length)
             else:
                 x_signal_run_elsewhere(job)
         return x_signal_finish(job^).steal_data()
