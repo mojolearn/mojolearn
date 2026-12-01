@@ -24,9 +24,12 @@ from medimg.body import (
 )
 from medimg.plan import (
     OW_B, OW_C, OW_C0, OW_N, OC_WORDS, SW_B, SW_C, SW_C0, SW_RANK, SW_DIMS, SW_KIND, SW_DIRECTED, SW_SYMMETRIC,
-    SF_SPACING, SF_PERCENTILE, MI_KIND_HAUSDORFF, mi_check_dims,
+    SF_SPACING, SF_PERCENTILE, MI_KIND_HAUSDORFF, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH,
 )
-from medimg.finish import mi_percentile_rank, mi_lerp, mi_side_value, mi_hausdorff_finish, mi_average_finish
+from medimg.finish import (
+    mi_percentile_rank, mi_lerp, mi_side_value, mi_hausdorff_finish, mi_average_finish, mi_rates_row,
+    mi_overlap_finish_row, MI_FIN_NONE,
+)
 
 #: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe; the
 #: family's fault arms are the patches of medimg/sabotage/).
@@ -128,6 +131,11 @@ def medimg_overlap_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         y_out[OC_WORDS * g + 1] = fp
         y_out[OC_WORDS * g + 2] = Int64(n) - tp - fp - fneg
         y_out[OC_WORDS * g + 3] = fneg
+    # the per-volume finish (the device finish kernel's body; lane cov-nf-d, 2026-12-01)
+    var code = p[OW_FINISH]
+    if code != MI_FIN_NONE:
+        for g in range(groups):  # small-loop(per-volume finish of the counts)
+            mi_overlap_finish_row(g, code, y_out, _f(a[3]))
 
 
 # ---------------------------------------------------------------------------------------------------- surface
@@ -375,3 +383,22 @@ def medimg_surface_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = len(psum)
     _ = len(pmax)
     _ = len(bad)
+
+
+def medimg_rates_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 14 on the host column: the rows split across the host pool, each row by `mi_rates_row` (the device
+    kernel's body; lane cov-nf-d, 2026-12-01)."""
+    var rows = p[KW_ROWS]
+    if rows <= 0:
+        return
+    var code = p[KW_CODE]
+    var src = a[0]
+    var dst = a[1]
+    var tasks = _tasks(rows, 32)
+    var chunk = ceildiv(rows, tasks)
+
+    def task(u: Int) {imm src, imm dst, imm rows, imm chunk, imm code}:
+        for r in range(u * chunk, min(rows, (u + 1) * chunk)):  # native data loop (one task's rows)
+            mi_rates_row(r, code, _f(src), _f(dst))
+
+    host_parallelize(task, tasks)

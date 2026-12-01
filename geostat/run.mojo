@@ -9,8 +9,9 @@ of the admitted input words and of the output buffers the door owns for the call
 `x_geostat_run(words, count)`, which reads the same words with the same readers and runs geostat/device.mojo. Both
 write the same output words.
 
-What runs on the host in BOTH columns is drift-sized and stated where it is: `drift_finish` (an m x m Cholesky, m
-the number of drift terms, at most a few) between the triangular solve and the residual.
+Nothing runs on the host between device steps (lane cov-nf-d, 2026-12-01): `drift_finish` (the m x m drift system),
+the bounding box of `standard_bins`, the model evaluation, the variogram fit and the kriging object's bins and
+fit are requests here, run by a device kernel on the device column and by the host loops below on the host column.
 
 The words of a request: [0] the operation (RUN_*), then the fields in the order its `write` puts them. No Python
 object, no module state.
@@ -21,14 +22,20 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from cholesky.host.chol_oracle import chol_host_factor_lower, chol_host_trsm_lower
 from geostat.items import (
     FP, IP, LP, VG_STATS, gadd, range_row_item, range_fin_item, vario_row_item, vario_fin_item, cov_cell_item,
-    cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words,
+    cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words, GEO_BINS_CHUNK,
+    bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
 )
+from geostat.fit import fit_item, fit_words
 
 comptime RUN_RANGE = 1
 comptime RUN_VARIO = 2
 comptime RUN_FACTOR = 3
 comptime RUN_PREDICT = 4
 comptime RUN_LOCAL = 5
+comptime RUN_BINS = 6
+comptime RUN_EVAL = 7
+comptime RUN_FIT = 8
+comptime RUN_EXPFIT = 9
 
 #: targets per host task of a prediction (each task solves its own block of right-hand sides)
 comptime GEO_HOST_BLOCK = 64
@@ -387,6 +394,167 @@ struct LocalRequest(Copyable, Movable):
         return LocalRequest(n, d, pos, m, fm, zr, model^, exact, offset, k, nt, tg, f0, mean, var_, status)
 
 
+@fieldwise_init
+struct BinsRequest(Copyable, Movable):
+    """`standard_bins`: n points (n x d; n = 0 when max_dist is given), nb bins, max_dist (< 0: from the points);
+    out: nb + 1 edges."""
+    var n: Int
+    var d: Int
+    var pos: Int
+    var nb: Int
+    var max_dist: Float32
+    var dst: Int
+
+    def write(self) -> Words:
+        var w = Words(RUN_BINS)
+        w.put(self.n)
+        w.put(self.d)
+        w.put(self.pos)
+        w.put(self.nb)
+        w.putf(self.max_dist)
+        w.put(self.dst)
+        return w^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> BinsRequest:
+        var n = r.int()
+        var d = r.int()
+        var pos = r.int()
+        var nb = r.int()
+        var md = r.f32()
+        var o = r.int()
+        return BinsRequest(n, d, pos, nb, md, o)
+
+
+@fieldwise_init
+struct EvalRequest(Copyable, Movable):
+    """`VariogramModel.variogram` (which 0) / `.covariance` (which 1) at `count` distances h; out: count floats."""
+    var model: ModelWords
+    var which: Int
+    var count: Int
+    var h: Int
+    var dst: Int
+
+    def write(self) -> Words:
+        var w = Words(RUN_EVAL)
+        self.model.write(w)
+        w.put(self.which)
+        w.put(self.count)
+        w.put(self.h)
+        w.put(self.dst)
+        return w^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> EvalRequest:
+        var model = ModelWords.read(r)
+        var which = r.int()
+        var count = r.int()
+        var h = r.int()
+        var o = r.int()
+        return EvalRequest(model^, which, count, h, o)
+
+
+@fieldwise_init
+struct FitRequest(Copyable, Movable):
+    """`VariogramModel.fit`: model kind and Matern code, nl lags and semivariances, the weights (mode GEO_W_*; the
+    caller's words when given), the loss; out: theta (3 floats), stat (3 int64: status, iterations, converged)."""
+    var kind: Int
+    var nu: Int
+    var nl: Int
+    var lags: Int
+    var sv: Int
+    var w: Int
+    var wmode: Int
+    var loss: Int
+    var theta: Int
+    var stat: Int
+
+    def write(self) -> Words:
+        var q = Words(RUN_FIT)
+        q.put(self.kind)
+        q.put(self.nu)
+        q.put(self.nl)
+        q.put(self.lags)
+        q.put(self.sv)
+        q.put(self.w)
+        q.put(self.wmode)
+        q.put(self.loss)
+        q.put(self.theta)
+        q.put(self.stat)
+        return q^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> FitRequest:
+        var kind = r.int()
+        var nu = r.int()
+        var nl = r.int()
+        var lags = r.int()
+        var sv = r.int()
+        var w = r.int()
+        var wmode = r.int()
+        var loss = r.int()
+        var theta = r.int()
+        var stat = r.int()
+        return FitRequest(kind, nu, nl, lags, sv, w, wmode, loss, theta, stat)
+
+
+@fieldwise_init
+struct ExpFitRequest(Copyable, Movable):
+    """A kriging object's experimental variogram and, with `fit`, its model fit: n points (n x d), values z,
+    PyKrige's nlags bins; out: lags and semivariances of the bins with pairs (nlags floats each, the first stat[3]
+    used), theta (3 floats), stat (4 int64: fit status, iterations, converged, the number of lags)."""
+    var n: Int
+    var d: Int
+    var pos: Int
+    var z: Int
+    var nlags: Int
+    var kind: Int
+    var nu: Int
+    var fit: Int
+    var wmode: Int
+    var loss: Int
+    var lags: Int
+    var sv: Int
+    var theta: Int
+    var stat: Int
+
+    def write(self) -> Words:
+        var q = Words(RUN_EXPFIT)
+        q.put(self.n)
+        q.put(self.d)
+        q.put(self.pos)
+        q.put(self.z)
+        q.put(self.nlags)
+        q.put(self.kind)
+        q.put(self.nu)
+        q.put(self.fit)
+        q.put(self.wmode)
+        q.put(self.loss)
+        q.put(self.lags)
+        q.put(self.sv)
+        q.put(self.theta)
+        q.put(self.stat)
+        return q^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> ExpFitRequest:
+        var n = r.int()
+        var d = r.int()
+        var pos = r.int()
+        var z = r.int()
+        var nlags = r.int()
+        var kind = r.int()
+        var nu = r.int()
+        var fit = r.int()
+        var wmode = r.int()
+        var loss = r.int()
+        var lags = r.int()
+        var sv = r.int()
+        var theta = r.int()
+        var stat = r.int()
+        return ExpFitRequest(n, d, pos, z, nlags, kind, nu, fit, wmode, loss, lags, sv, theta, stat)
+
+
 # ================================================================ the host column
 
 
@@ -628,6 +796,81 @@ def local_host(q: LocalRequest) raises:
     host_parallelize(_block, blocks)
 
 
+def bins_host(q: BinsRequest) raises:
+    var chunks = (q.n + GEO_BINS_CHUNK - 1) // GEO_BINS_CHUNK
+    var lo = List[Float32](length=max(chunks * q.d, 1), fill=Float32(0.0))
+    var hi = List[Float32](length=max(chunks * q.d, 1), fill=Float32(0.0))
+    var p_pos = fp(q.pos)
+    var p_lo = fp(Int(lo.unsafe_ptr()))
+    var p_hi = fp(Int(hi.unsafe_ptr()))
+    var n = q.n
+    var d = q.d
+
+    def _chunk(c: Int) {imm p_pos, imm n, imm d, imm p_lo, imm p_hi}:
+        bins_chunk_item(c, p_pos, n, d, p_lo, p_hi)
+
+    _items(_chunk, chunks, n * d)
+    bins_finish_item(p_lo, p_hi, chunks, d, q.nb, q.max_dist, fp(q.dst))
+    _ = len(lo)
+    _ = len(hi)
+
+
+def eval_host(q: EvalRequest) raises:
+    var kind = q.model.kind
+    var nu = q.model.nu
+    var psill = q.model.psill
+    var rng = q.model.rng
+    var nugget = q.model.nugget
+    var which = q.which
+    var p_h = fp(q.h)
+    var p_d = fp(q.dst)
+
+    def _one(i: Int) {imm kind, imm nu, imm psill, imm rng, imm nugget, imm which, imm p_h, imm p_d}:
+        eval_item(i, kind, nu, psill, rng, nugget, which, p_h, p_d)
+
+    _items(_one, q.count, q.count * 16)
+
+
+def fit_host(q: FitRequest) raises:
+    var ws = List[Float32](length=fit_words(max(q.nl, 1)), fill=Float32(0.0))
+    fit_item(q.kind, q.nu, q.nl, fp(q.lags), fp(q.sv), fp(q.w), q.wmode, q.loss, fp(Int(ws.unsafe_ptr())), fp(q.theta),
+             lp(q.stat))
+    _ = len(ws)
+
+
+def expfit_host(q: ExpFitRequest) raises:
+    """The host column of a kriging object's experimental variogram and fit: the same bodies, in the same order, as
+    geostat/device.mojo `expfit_device`."""
+    var n = q.n
+    var d = q.d
+    var nlags = q.nlags
+    var range2 = List[Float32](length=2, fill=Float32(0.0))
+    range_host(RangeRequest(n, d, q.pos, Int(range2.unsafe_ptr())))
+    var edges = List[Float32](length=nlags + 1, fill=Float32(0.0))
+    pykrige_edges_item(fp(Int(range2.unsafe_ptr())), nlags, fp(Int(edges.unsafe_ptr())))
+    var dirs = List[Float32](length=d, fill=Float32(0.0))
+    var gamma = List[Float32](length=nlags, fill=Float32(0.0))
+    var mean_h = List[Float32](length=nlags, fill=Float32(0.0))
+    var counts = List[Int64](length=nlags, fill=Int64(0))
+    vario_host(VarioRequest(n, d, q.pos, q.z, nlags, Int(edges.unsafe_ptr()), 1, 1, Int(dirs.unsafe_ptr()),
+                            Float32(0.0), Float32(0.0), 0, 0, Int(gamma.unsafe_ptr()), Int(mean_h.unsafe_ptr()),
+                            Int(counts.unsafe_ptr())))
+    var p_stat = lp(q.stat)
+    compact_lags_item(nlags, lp(Int(counts.unsafe_ptr())), fp(Int(mean_h.unsafe_ptr())), fp(Int(gamma.unsafe_ptr())),
+                      fp(q.lags), fp(q.sv), p_stat)
+    if q.fit != 0:
+        var ws = List[Float32](length=fit_words(max(nlags, 1)), fill=Float32(0.0))
+        fit_item(q.kind, q.nu, Int(p_stat.unsafe_load(3)), fp(q.lags), fp(q.sv), fp(q.lags), q.wmode, q.loss,
+                 fp(Int(ws.unsafe_ptr())), fp(q.theta), p_stat)
+        _ = len(ws)
+    _ = len(range2)
+    _ = len(edges)
+    _ = len(dirs)
+    _ = len(gamma)
+    _ = len(mean_h)
+    _ = len(counts)
+
+
 def run_host(address: Int, count: Int) raises:
     """RUN of a request on the host column (the door, and the host binding's `x_geostat_run`)."""
     var reader = WordReader(address, count)
@@ -642,5 +885,13 @@ def run_host(address: Int, count: Int) raises:
         predict_host(PredictRequest.read(reader))
     elif op == RUN_LOCAL:
         local_host(LocalRequest.read(reader))
+    elif op == RUN_BINS:
+        bins_host(BinsRequest.read(reader))
+    elif op == RUN_EVAL:
+        eval_host(EvalRequest.read(reader))
+    elif op == RUN_FIT:
+        fit_host(FitRequest.read(reader))
+    elif op == RUN_EXPFIT:
+        expfit_host(ExpFitRequest.read(reader))
     else:
         raise Error("RuntimeError: unknown geostat request " + String(op))

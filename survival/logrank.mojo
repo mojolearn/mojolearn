@@ -19,6 +19,13 @@ The weights w_j:
                         without the case weights (lifelines fits it on the durations and flags only).
 With t_0 >= 0 every duration past t_0 is censored at t_0 (lifelines' truncation).
 
+ONE BODY, TWO COLUMNS (lane cov-audit-all, 2026-12-01). Every step below is a body of survival/logrank_bodies.mojo
+over binary64 words; the host runs them across the cores (`logrank_zv_host`), the device one unit per thread
+(survival/survival_device.mojo `logrank_zv_device`), then both finish on the host with the k-sized solve and the
+chi-square tail (`logrank_finish`). Bits change on the host column only through the word arithmetic of the Peto,
+Fleming-Harrington and variance terms where it differs from the old host spelling (none in `identical`: the host word
+operations are the IEEE double operations it used, and its products were already pinned).
+
 PARALLEL PLAN. The sort and the segment starts split across the cores (survival/common.mojo); every unique time is
 a unit of the per-group counts and of the totals and weights' terms; every group is a unit of the at-risk scan and of
 Z; every entry of V is a unit. The at-risk scans, Z, V and the Peto and Fleming-Harrington prefix products run over
@@ -29,7 +36,14 @@ dimensional solve is a small dense elimination (k groups, at most k^3 / 3 steps,
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from survival.common import (
-    F64P, I32P, mul, sqrtd, powd, logd, expd, tasks_for, sort_ids, segments, chi2_sf, SURV_SCAN_CHUNK, scan_chunks,
+    F64P, I32P, mul, tasks_for, sort_ids, segments, chi2_sf, SURV_SCAN_CHUNK, scan_chunks,
+)
+from survival.w64 import f2w, wp, ip, wint
+from survival.logrank_bodies import (
+    lr_prep_body, lr_count_body, lr_risk_part_body, lr_risk_offsets_body, lr_risk_body, lr_totals_body,
+    lr_peto_part_body, lr_peto_offsets_body, lr_peto_scan_body, lr_fh_plain_body, lr_fh_count_part_body,
+    lr_fh_removed_body, lr_fh_log_terms_body, lr_fh_offsets_body, lr_fh_scan_body, lr_factors_body, lr_z_part_body,
+    lr_z_total_body, lr_v_part_body, lr_v_total_body,
 )
 
 comptime LR_LOGRANK = 0
@@ -49,325 +63,251 @@ struct LogrankResult(Copyable, Movable):
     var dof: Int
 
 
-def logrank(dur: F64P, ev: F64P, wt: F64P, codes: I32P, n: Int, k: Int, t0: Float64, weighting: Int,
-            p: Float64, q: Float64) raises -> LogrankResult:
-    """The test of `n` subjects in `k` groups (int32 `codes` in [0, k)); `t0` < 0 is no truncation."""
-    if n < 1 or k < 2:
-        raise Error("ValueError: the log-rank test needs at least two groups and one subject")
-    # the (truncated) durations and event flags, one task unit per subject
+def logrank_zv_host(dur: F64P, ev: F64P, wt: F64P, codes: I32P, n: Int, k: Int, t0: Float64, weighting: Int,
+                    p: Float64, q: Float64, z_out: F64P, v_out: F64P) raises:
+    """Z (k words) and V ((k - 1)^2 words, row-major) of the test on the host cores: every step a body of
+    survival/logrank_bodies.mojo, one unit per call (lane cov-audit-all, 2026-12-01: the device column,
+    survival/survival_device.mojo `logrank_zv_device`, launches the same bodies one unit per thread)."""
+    var has_t0 = t0 >= 0.0
+    var t0w = f2w(t0)
+    var durw = wp(Int(dur))
+    var evw = wp(Int(ev))
+    var wtw = wp(Int(wt))
+    var cw = ip(Int(codes))
+    # the (truncated) durations and event flags, one unit per subject
     var times = List[Float64](length=n, fill=0.0)
     var events = List[Float64](length=n, fill=0.0)
-    var tp = F64P(unsafe_from_address=Int(times.unsafe_ptr()))
-    var ep = F64P(unsafe_from_address=Int(events.unsafe_ptr()))
+    var tp = wp(Int(times.unsafe_ptr()))
+    var ep = wp(Int(events.unsafe_ptr()))
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
 
-    def prep(unit: Int) {imm chunk, imm n, imm dur, imm ev, imm tp, imm ep, imm t0}:
+    def prep(unit: Int) {imm chunk, imm n, imm durw, imm evw, imm tp, imm ep, imm has_t0, imm t0w}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's subjects
-            var t = dur[i]
-            var e = 1.0 if ev[i] != 0.0 else 0.0
-            if t0 >= 0.0 and t > t0:
-                t = t0
-                e = 0.0
-            tp[i] = t
-            ep[i] = e
+            lr_prep_body(i, durw, evw, has_t0, t0w, tp, ep)
 
     host_parallelize(prep, units)
-    var ids = sort_ids(tp, n)
-    var starts = segments(tp, ids)
-    var s_count = len(starts) - 1
+    var ids64 = sort_ids(F64P(unsafe_from_address=Int(times.unsafe_ptr())), n)
+    var starts64 = segments(F64P(unsafe_from_address=Int(times.unsafe_ptr())), ids64)
+    var s_count = len(starts64) - 1
+    # the sorted order and the segment starts as Int32 words, the bodies' index form (one pass each)
+    var ids = List[Int32](length=n, fill=Int32(0))
+    var starts = List[Int32](length=s_count + 1, fill=Int32(0))
+    var i64p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(ids64.unsafe_ptr()))
+    var s64p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(starts64.unsafe_ptr()))
+    var idp = ip(Int(ids.unsafe_ptr()))
+    var stp = ip(Int(starts.unsafe_ptr()))
+
+    def narrow(unit: Int) {imm chunk, imm n, imm s_count, imm i64p, imm s64p, imm idp, imm stp}:
+        for j in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+            idp[j] = Int32(i64p[j])
+        if unit == 0:
+            for s in range(s_count + 1):  # small-loop(segment starts: one copy)
+                stp[s] = Int32(s64p[s])
+
+    host_parallelize(narrow, units)
     # per unique time and group: the weighted events and removals (s_count x k, row-major)
     var d = List[Float64](length=s_count * k, fill=0.0)
     var r = List[Float64](length=s_count * k, fill=0.0)
-    var dp = F64P(unsafe_from_address=Int(d.unsafe_ptr()))
-    var rp = F64P(unsafe_from_address=Int(r.unsafe_ptr()))
-    var ip = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(ids.unsafe_ptr()))
-    var sp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(starts.unsafe_ptr()))
+    var dp = wp(Int(d.unsafe_ptr()))
+    var rp = wp(Int(r.unsafe_ptr()))
     var s_units = tasks_for(s_count, n)
     var s_chunk = host_predict_chunk(s_count, s_units)
 
-    def count(unit: Int) {imm s_chunk, imm s_count, imm k, imm ip, imm sp, imm ep, imm wt, imm codes, imm dp, imm rp}:
+    def count(unit: Int) {imm s_chunk, imm s_count, imm k, imm idp, imm stp, imm ep, imm wtw, imm cw, imm dp, imm rp}:
         for s in range(unit * s_chunk, min((unit + 1) * s_chunk, s_count)):  # this task's unique times
-            for j in range(sp[s], sp[s + 1]):  # the time's subjects, ascending index
-                var i = ip[j]
-                var g = Int(codes[i])
-                var w = wt[i]
-                rp[s * k + g] += w
-                if ep[i] != 0.0:
-                    dp[s * k + g] += w
+            lr_count_body(s, k, idp, stp, ep, wtw, cw, dp, rp)
 
     host_parallelize(count, s_units)
-    # at risk per group: the group's whole weight minus its removals before the time, a blocked scan per group
-    # (survival/common.mojo THE BLOCKED SCANS; lane devices-gaps-a: was one serial pass per group, so the two-group
-    # test ran on two cores): one unit per (group, chunk) folds its removals, one short pass per group forms the
-    # whole weight and each chunk's offset in chunk order, then one unit per (group, chunk) scans
+    # at risk per group: a blocked scan per group (survival/common.mojo THE BLOCKED SCANS)
     var at = List[Float64](length=s_count * k, fill=0.0)
-    var ap = F64P(unsafe_from_address=Int(at.unsafe_ptr()))
-    var g_units = tasks_for(k, s_count * k)
-    var g_chunk = host_predict_chunk(k, g_units)
+    var ap = wp(Int(at.unsafe_ptr()))
     var nc = scan_chunks(s_count)
     var rtot = List[Float64](length=k * nc, fill=0.0)
     var roff = List[Float64](length=k * nc, fill=0.0)
     var gtotal = List[Float64](length=k, fill=0.0)
-    var rtp = F64P(unsafe_from_address=Int(rtot.unsafe_ptr()))
-    var rop = F64P(unsafe_from_address=Int(roff.unsafe_ptr()))
-    var gtp = F64P(unsafe_from_address=Int(gtotal.unsafe_ptr()))
+    var rtp = wp(Int(rtot.unsafe_ptr()))
+    var rop = wp(Int(roff.unsafe_ptr()))
+    var gtp = wp(Int(gtotal.unsafe_ptr()))
 
     def risk_part(unit: Int) {imm nc, imm k, imm s_count, imm rp, imm rtp}:
-        var g = unit // nc
-        var c = unit - g * nc
-        var acc = 0.0
-        for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times, ascending
-            acc += rp[s * k + g]
-        rtp[unit] = acc
+        lr_risk_part_body(unit, nc, k, s_count, rp, rtp)
 
     host_parallelize(risk_part, k * nc)
 
-    def risk_offsets(unit: Int) {imm g_chunk, imm k, imm nc, imm rtp, imm rop, imm gtp}:
-        for g in range(unit * g_chunk, min((unit + 1) * g_chunk, k)):  # this task's groups
-            var total = 0.0
-            for c in range(nc):  # driver-loop: over the scan chunks (the group's whole weight, chunk order)
-                rop[g * nc + c] = total
-                total += rtp[g * nc + c]
-            gtp[g] = total
+    def risk_offsets(g: Int) {imm nc, imm rtp, imm rop, imm gtp}:
+        lr_risk_offsets_body(g, nc, rtp, rop, gtp)
 
-    host_parallelize(risk_offsets, g_units)
+    host_parallelize(risk_offsets, k)
 
     def risk(unit: Int) {imm nc, imm k, imm s_count, imm rp, imm ap, imm rop, imm gtp}:
-        var g = unit // nc
-        var c = unit - g * nc
-        var total = gtp[g]
-        var left = rop[unit]
-        for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times, ascending
-            ap[s * k + g] = total - left
-            left += rp[s * k + g]
+        lr_risk_body(unit, nc, k, s_count, rp, ap, rop, gtp)
 
     host_parallelize(risk, k * nc)
-    # per time: N, D, the weight and the variance factor w^2 D (N - D) / (N - 1) / N^2
+    # per time: N, D, the weight and the variance factor
     var big_n = List[Float64](length=s_count, fill=0.0)
     var big_d = List[Float64](length=s_count, fill=0.0)
     var weight = List[Float64](length=s_count, fill=1.0)
     var factor = List[Float64](length=s_count, fill=0.0)
-    var np_ = F64P(unsafe_from_address=Int(big_n.unsafe_ptr()))
-    var dd = F64P(unsafe_from_address=Int(big_d.unsafe_ptr()))
-    var wp = F64P(unsafe_from_address=Int(weight.unsafe_ptr()))
-    var fp = F64P(unsafe_from_address=Int(factor.unsafe_ptr()))
+    var np_ = wp(Int(big_n.unsafe_ptr()))
+    var dd = wp(Int(big_d.unsafe_ptr()))
+    var wq = wp(Int(weight.unsafe_ptr()))
+    var fq = wp(Int(factor.unsafe_ptr()))
 
-    def totals(unit: Int) {imm s_chunk, imm s_count, imm k, imm dp, imm ap, imm np_, imm dd, imm wp, imm weighting}:
+    def totals(unit: Int) {imm s_chunk, imm s_count, imm k, imm weighting, imm dp, imm ap, imm np_, imm dd, imm wq}:
         for s in range(unit * s_chunk, min((unit + 1) * s_chunk, s_count)):  # this task's unique times
-            var nn = 0.0
-            var de = 0.0
-            for g in range(k):  # small-loop(groups: one fixed order)
-                nn += ap[s * k + g]
-                de += dp[s * k + g]
-            np_[s] = nn
-            dd[s] = de
-            if weighting == LR_WILCOXON:
-                wp[s] = nn
-            elif weighting == LR_TARONE_WARE:
-                wp[s] = sqrtd(nn)
+            lr_totals_body(s, k, weighting, dp, ap, np_, dd, wq)
 
     host_parallelize(totals, s_units)
+    # the scratch of the Peto and Fleming-Harrington weights (one chunk-sized table each, unused otherwise)
+    var ptot = List[Float64](length=nc, fill=1.0)
+    var poff = List[Float64](length=nc, fill=1.0)
+    var cn = List[Float64](length=s_count, fill=0.0)
+    var ce = List[Float64](length=s_count, fill=0.0)
+    var ctot = List[Float64](length=nc, fill=0.0)
+    var ltot = List[Float64](length=nc, fill=0.0)
+    var loff = List[Float64](length=nc, fill=0.0)
+    var lterm = List[Float64](length=s_count, fill=0.0)
+    var cdead = List[Int32](length=nc, fill=Int32(s_count))
+    var dead = List[Int32](length=1, fill=Int32(s_count))
+    var ptp = wp(Int(ptot.unsafe_ptr()))
+    var pop = wp(Int(poff.unsafe_ptr()))
+    var cnp = wp(Int(cn.unsafe_ptr()))
+    var cep = wp(Int(ce.unsafe_ptr()))
+    var ctp = wp(Int(ctot.unsafe_ptr()))
+    var ltp = wp(Int(ltot.unsafe_ptr()))
+    var lop = wp(Int(loff.unsafe_ptr()))
+    var lsp = wp(Int(lterm.unsafe_ptr()))
+    var cdp = ip(Int(cdead.unsafe_ptr()))
+    var deadp = ip(Int(dead.unsafe_ptr()))
+    var pw = f2w(p)
+    var qw = f2w(q)
     if weighting == LR_PETO:
-        # the Peto product of 1 - D / (N + 1) as a blocked product (THE BLOCKED SCANS; lane devices-gaps-a: was one
-        # serial pass): each chunk's product, the offsets in chunk order, each chunk's scan
-        var ptot = List[Float64](length=nc, fill=1.0)
-        var poff = List[Float64](length=nc, fill=1.0)
-        var ptp = F64P(unsafe_from_address=Int(ptot.unsafe_ptr()))
-        var pop = F64P(unsafe_from_address=Int(poff.unsafe_ptr()))
 
-        def prod_part(c: Int) {imm s_count, imm np_, imm dd, imm ptp}:
-            var acc = 1.0
-            for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times
-                acc = mul(acc, 1.0 - dd[s] / (np_[s] + 1.0))
-            ptp[c] = acc
+        def peto_part(c: Int) {imm s_count, imm np_, imm dd, imm ptp}:
+            lr_peto_part_body(c, s_count, np_, dd, ptp)
 
-        host_parallelize(prod_part, nc)
-        var off = 1.0
-        for c in range(nc):  # driver-loop: over the scan chunks (each chunk's offset, chunk order)
-            poff[c] = off
-            off = mul(off, ptot[c])
+        host_parallelize(peto_part, nc)
+        lr_peto_offsets_body(nc, ptp, pop)
 
-        def prod_scan(c: Int) {imm s_count, imm np_, imm dd, imm wp, imm pop}:
-            var running = pop[c]
-            for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times
-                running = mul(running, 1.0 - dd[s] / (np_[s] + 1.0))
-                wp[s] = running
+        def peto_scan(c: Int) {imm s_count, imm np_, imm dd, imm wq, imm pop}:
+            lr_peto_scan_body(c, s_count, np_, dd, wq, pop)
 
-        host_parallelize(prod_scan, nc)
-        _ = len(ptot)
-        _ = len(poff)
+        host_parallelize(peto_scan, nc)
     elif weighting == LR_FLEMING_HARRINGTON:
-        # lifelines 0.30.3 statistics.py:821-823: S is KaplanMeierFitter().fit(durations, event_observed), the
-        # pooled curve WITHOUT the case weights (its flags read as integers, utils/__init__.py:913), read just
-        # before each time; one task unit per unique time counts its subjects and events (lane api-gaps-tab)
-        var cn = List[Float64](length=s_count, fill=0.0)
-        var ce = List[Float64](length=s_count, fill=0.0)
-        var cnp = F64P(unsafe_from_address=Int(cn.unsafe_ptr()))
-        var cep = F64P(unsafe_from_address=Int(ce.unsafe_ptr()))
+        # lifelines 0.30.3 statistics.py:821-823: S is the pooled Kaplan-Meier curve WITHOUT the case weights, read
+        # just before each time (lane api-gaps-tab)
 
-        def plain(unit: Int) {imm s_chunk, imm s_count, imm ip, imm sp, imm ev, imm ep, imm cnp, imm cep}:
+        def fh_plain(unit: Int) {imm s_chunk, imm s_count, imm idp, imm stp, imm evw, imm ep, imm cnp, imm cep}:
             for s in range(unit * s_chunk, min((unit + 1) * s_chunk, s_count)):  # this task's unique times
-                var e = 0.0
-                for j in range(sp[s], sp[s + 1]):  # the time's subjects
-                    var i = ip[j]
-                    if ep[i] != 0.0 and (ev[i] >= 1.0 or ev[i] <= -1.0):
-                        e += 1.0
-                cnp[s] = Float64(sp[s + 1] - sp[s])
-                cep[s] = e
+                lr_fh_plain_body(s, idp, stp, evw, ep, cnp, cep)
 
-        host_parallelize(plain, s_units)
-        # the unweighted at-risk count n - (subjects removed before the time), the log terms log(n - e) - log(n)
-        # of the times with events and survivors, and the first time whose events take every subject at risk (the
-        # curve is 0 after it), as blocked scans (THE BLOCKED SCANS; merge-wave-11 carried api-gaps-tab's serial
-        # prefix into devices-gaps-a's form): the counts are exact integers in float64, so their chunked prefix
-        # equals the serial one; the log sum folds ascending within each chunk and in chunk order across them
-        var ctot = List[Float64](length=nc, fill=0.0)
-        var ltot = List[Float64](length=nc, fill=0.0)
-        var loff = List[Float64](length=nc, fill=0.0)
-        var lterm = List[Float64](length=s_count, fill=0.0)
-        var cdead = List[Int](length=nc, fill=s_count)
-        var ctp = F64P(unsafe_from_address=Int(ctot.unsafe_ptr()))
-        var ltp = F64P(unsafe_from_address=Int(ltot.unsafe_ptr()))
-        var lop = F64P(unsafe_from_address=Int(loff.unsafe_ptr()))
-        var lsp = F64P(unsafe_from_address=Int(lterm.unsafe_ptr()))
-        var cdp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(cdead.unsafe_ptr()))
+        host_parallelize(fh_plain, s_units)
 
-        def count_part(c: Int) {imm s_count, imm cnp, imm ctp}:
-            var acc = 0.0
-            for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times
-                acc += cnp[s]
-            ctp[c] = acc
+        def fh_count(c: Int) {imm s_count, imm cnp, imm ctp}:
+            lr_fh_count_part_body(c, s_count, cnp, ctp)
 
-        host_parallelize(count_part, nc)
-        var removed = 0.0
-        for c in range(nc):  # driver-loop: over the scan chunks (each chunk's removals before it, chunk order)
-            lop[c] = removed
-            removed += ctot[c]
-        var n_all = Float64(n)
+        host_parallelize(fh_count, nc)
+        lr_fh_removed_body(nc, ctp, lop)
+        var n_all = wint(n)
 
-        def log_terms(c: Int) {imm s_count, imm n_all, imm cnp, imm cep, imm lop, imm lsp, imm ltp, imm cdp}:
-            var at_risk = n_all - lop[c]
-            var acc = 0.0
-            for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times
-                if cep[s] > 0.0:
-                    var rest = at_risk - cep[s]
-                    if rest > 0.0:
-                        lsp[s] = logd(rest) - logd(at_risk)
-                        acc += lsp[s]
-                    elif cdp[c] == s_count:
-                        cdp[c] = s
-                at_risk -= cnp[s]
-            ltp[c] = acc
+        def fh_logs(c: Int) {imm s_count, imm n_all, imm cnp, imm cep, imm lop, imm lsp, imm ltp, imm cdp}:
+            lr_fh_log_terms_body(c, s_count, n_all, cnp, cep, lop, lsp, ltp, cdp)
 
-        host_parallelize(log_terms, nc)
-        var dead_at = s_count
-        var lsum = 0.0
-        for c in range(nc):  # driver-loop: over the scan chunks (the first dead time, each chunk's log offset)
-            if cdead[c] < dead_at:
-                dead_at = cdead[c]
-            lop[c] = lsum
-            lsum += ltot[c]
+        host_parallelize(fh_logs, nc)
+        lr_fh_offsets_body(nc, s_count, ltp, lop, cdp, deadp)
+        var dead_at = Int(dead[0])
 
-        def fh_scan(c: Int) {imm s_count, imm dead_at, imm cep, imm lsp, imm lop, imm wp, imm p, imm q}:
-            var log_before = lop[c]
-            for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times
-                var before = 0.0 if s > dead_at else expd(log_before)
-                wp[s] = mul(powd(before, p), powd(1.0 - before, q))
-                if cep[s] > 0.0:
-                    log_before += lsp[s]
+        def fh_scan(c: Int) {imm s_count, imm dead_at, imm cep, imm lsp, imm lop, imm wq, imm pw, imm qw}:
+            lr_fh_scan_body(c, s_count, dead_at, cep, lsp, lop, wq, pw, qw)
 
         host_parallelize(fh_scan, nc)
-        _ = len(cn)
-        _ = len(ce)
-        _ = len(ctot)
-        _ = len(ltot)
-        _ = len(loff)
-        _ = len(lterm)
-        _ = len(cdead)
 
-    def factors(unit: Int) {imm s_chunk, imm s_count, imm np_, imm dd, imm wp, imm fp}:
+    def factors(unit: Int) {imm s_chunk, imm s_count, imm np_, imm dd, imm wq, imm fq}:
         for s in range(unit * s_chunk, min((unit + 1) * s_chunk, s_count)):  # this task's unique times
-            var nn = np_[s]
-            var de = dd[s]
-            # statistics.py:837-839: the ratio's inf / NaN at N = 1 is 1; for N < 1 the factor is negative, its
-            # square root NaN, and lifelines' fillna(0) drops the time from V
-            if nn >= 1.0 and de > 0.0:
-                var ratio = (nn - de) / (nn - 1.0) if nn != 1.0 else 1.0
-                fp[s] = mul(mul(mul(wp[s], wp[s]), ratio), de) / mul(nn, nn)
+            lr_factors_body(s, np_, dd, wq, fq)
 
     host_parallelize(factors, s_units)
-    # Z over the groups and V over the (k - 1)^2 entries, one task unit each, every sum in ascending time
+    # Z and V as blocked sums: one unit per (group or entry, chunk), then each total over its chunks in chunk order
     var km1 = k - 1
-    var z = List[Float64](length=k, fill=0.0)
-    var v = List[Float64](length=km1 * km1, fill=0.0)
-    var zp = F64P(unsafe_from_address=Int(z.unsafe_ptr()))
-    var vp = F64P(unsafe_from_address=Int(v.unsafe_ptr()))
-
-    # Z and V as blocked sums (THE BLOCKED SCANS; lane devices-gaps-a: was one serial pass per group and per entry,
-    # so the two-group test's V ran on one core): one unit per (group or entry, chunk), then each total over its
-    # chunks in chunk order
+    var ne = km1 * km1
     var zpart = List[Float64](length=k * nc, fill=0.0)
-    var zpp = F64P(unsafe_from_address=Int(zpart.unsafe_ptr()))
+    var vpart = List[Float64](length=ne * nc, fill=0.0)
+    var zpp = wp(Int(zpart.unsafe_ptr()))
+    var vpp = wp(Int(vpart.unsafe_ptr()))
+    var zo = wp(Int(z_out))
+    var vo = wp(Int(v_out))
 
-    def zsum(unit: Int) {imm nc, imm k, imm s_count, imm dp, imm ap, imm np_, imm dd, imm wp, imm zpp}:
-        var g = unit // nc
-        var c = unit - g * nc
-        var acc = 0.0
-        for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times, ascending
-            var nn = np_[s]
-            if nn > 0.0 and dd[s] > 0.0:
-                acc += mul(wp[s], dp[s * k + g] - mul(ap[s * k + g], dd[s] / nn))
-        zpp[unit] = acc
+    def zsum(unit: Int) {imm nc, imm k, imm s_count, imm dp, imm ap, imm np_, imm dd, imm wq, imm zpp}:
+        lr_z_part_body(unit, nc, k, s_count, dp, ap, np_, dd, wq, zpp)
 
     host_parallelize(zsum, k * nc)
-    for g in range(k):  # small-loop(groups)
-        var acc = 0.0
-        for c in range(nc):  # driver-loop: over the scan chunks (chunk order)
-            acc += zpart[g * nc + c]
-        z[g] = acc
-    var ne = km1 * km1
-    var vpart = List[Float64](length=ne * nc, fill=0.0)
-    var vpp = F64P(unsafe_from_address=Int(vpart.unsafe_ptr()))
 
-    def vsum(unit: Int) {imm nc, imm km1, imm k, imm s_count, imm ap, imm np_, imm fp, imm vpp}:
-        var e = unit // nc
-        var c = unit - e * nc
-        var a = e // km1
-        var b = e - a * km1
-        var acc = 0.0
-        for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, s_count)):  # the chunk's times, ascending
-            var f = fp[s]
-            if f != 0.0:
-                var na = ap[s * k + a]
-                var cross = (np_[s] if a == b else 0.0) - ap[s * k + b]
-                acc += mul(mul(f, na), cross)
-        vpp[unit] = acc
+    def ztotal(g: Int) {imm nc, imm zpp, imm zo}:
+        lr_z_total_body(g, nc, zpp, zo)
 
-    host_parallelize(vsum, ne * nc)
-    for e in range(ne):  # small-loop(entries of V: (groups - 1)^2)
-        var acc = 0.0
-        for c in range(nc):  # driver-loop: over the scan chunks (chunk order)
-            acc += vpart[e * nc + c]
-        v[e] = acc
-    _ = len(zpart)
-    _ = len(vpart)
-    _ = len(rtot)
-    _ = len(roff)
-    _ = len(gtotal)
-    var stat = quadratic_ginv(v, z, km1)
+    host_parallelize(ztotal, k)
+    if ne > 0:
+
+        def vsum(unit: Int) {imm nc, imm km1, imm k, imm s_count, imm ap, imm np_, imm fq, imm vpp}:
+            lr_v_part_body(unit, nc, km1, k, s_count, ap, np_, fq, vpp)
+
+        host_parallelize(vsum, ne * nc)
+
+        def vtotal(e: Int) {imm nc, imm vpp, imm vo}:
+            lr_v_total_body(e, nc, vpp, vo)
+
+        host_parallelize(vtotal, ne)
+    # every List read or written through a pointer lives to here
     _ = len(times)
     _ = len(events)
+    _ = len(ids64)
+    _ = len(starts64)
     _ = len(ids)
     _ = len(starts)
     _ = len(d)
     _ = len(r)
     _ = len(at)
+    _ = len(rtot)
+    _ = len(roff)
+    _ = len(gtotal)
     _ = len(big_n)
     _ = len(big_d)
     _ = len(weight)
     _ = len(factor)
+    _ = len(ptot)
+    _ = len(poff)
+    _ = len(cn)
+    _ = len(ce)
+    _ = len(ctot)
+    _ = len(ltot)
+    _ = len(loff)
+    _ = len(lterm)
+    _ = len(cdead)
+    _ = len(dead)
+    _ = len(zpart)
+    _ = len(vpart)
+
+
+def logrank_finish(z: List[Float64], v: List[Float64], k: Int) -> LogrankResult:
+    """The statistic Z' V'^- Z' over the first k - 1 groups and its chi-square tail: the k-sized final step, on the
+    host in both columns (the device column downloads Z and V, k + (k - 1)^2 words)."""
+    var km1 = k - 1
+    var stat = quadratic_ginv(v, z, km1)
     return LogrankResult(stat, chi2_sf(stat, km1), km1)
+
+
+def logrank(dur: F64P, ev: F64P, wt: F64P, codes: I32P, n: Int, k: Int, t0: Float64, weighting: Int,
+            p: Float64, q: Float64) raises -> LogrankResult:
+    """The test of `n` subjects in `k` groups (int32 `codes` in [0, k)); `t0` < 0 is no truncation. The host column:
+    `logrank_zv_host`, then `logrank_finish`."""
+    if n < 1 or k < 2:
+        raise Error("ValueError: the log-rank test needs at least two groups and one subject")
+    var z = List[Float64](length=k, fill=0.0)
+    var v = List[Float64](length=(k - 1) * (k - 1), fill=0.0)
+    logrank_zv_host(dur, ev, wt, codes, n, k, t0, weighting, p, q, F64P(unsafe_from_address=Int(z.unsafe_ptr())),
+                    F64P(unsafe_from_address=Int(v.unsafe_ptr())))
+    return logrank_finish(z, v, k)
 
 
 def quadratic_ginv(v: List[Float64], z: List[Float64], m: Int) -> Float64:

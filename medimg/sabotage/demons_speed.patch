@@ -1,0 +1,12 @@
+diff --git a/medimg/reg_body.mojo b/medimg/reg_body.mojo
+--- a/medimg/reg_body.mojo
++++ b/medimg/reg_body.mojo
+@@ -204,7 +204,7 @@
+     var speed = Float32(0)
+     var den = Float32(0)
+     if inside:
+-        speed = img_sub(fix[t], img_gather_point(mov, coords, pi, pf, t, n))
++        speed = img_sub(img_gather_point(mov, coords, pi, pf, t, n), fix[t])  # SABOTAGE medimg-demons-speed (lane cov-nf-d): the demons speed sign flipped
+         var g2 = Float32(0)
+         for i in range(rank):  # small-loop(rank <= 3)
+             var g = fgrad[i * n + t]

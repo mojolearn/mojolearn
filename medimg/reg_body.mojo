@@ -107,6 +107,16 @@ def mi_field_coord_point(field: MiF32Ptr, coords: MiF32Ptr, t: Int, n: Int, rank
 
 
 @always_inline
+def mi_compose_point(first: ImgF32Ptr, second: MiF32Ptr, coords: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr,
+                     dst: MiF32Ptr, t: Int, n: Int, rank: Int):
+    """c_i(x) = b_i(x) + a_i(x + b(x)) at voxel t: the second field plus the first read where the second points (the
+    one body of compose_displacement_fields; lane cov-nf-d, 2026-12-01: the device kernel and the host task each
+    carried this sum, now both call it, same words, bits unchanged)."""
+    for i in range(rank):  # small-loop(rank <= 3)
+        dst[i * n + t] = img_add(second[i * n + t], img_gather_point(first + i * n, coords, pi, pf, t, n))
+
+
+@always_inline
 def mi_inside(coords: MiF32Ptr, pi: ImgI32Ptr, t: Int, n: Int, rank: Int) -> Bool:
     """Whether voxel t's mapped coordinate lies in [0, n_i - 1] on every real axis of the gathered image."""
     for i in range(rank):  # small-loop(rank <= 3)

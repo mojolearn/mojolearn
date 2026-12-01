@@ -1,0 +1,12 @@
+diff --git a/seqmc/hmm_run.mojo b/seqmc/hmm_run.mojo
+--- a/seqmc/hmm_run.mojo
++++ b/seqmc/hmm_run.mojo
+@@ -665,7 +665,7 @@
+     if not full:
+         for c in range(d):  # small-loop(features)
+             var r = sb(x[i * d + c], mean[c])
+-            dst[c] = ml(r, r)
++            dst[c] = r  # SABOTAGE seqmc-hmm-centered (lane cov-nf-a): the starting variances sum deviations, not squares, both columns
+         return
+     for a in range(d):  # small-loop(features)
+         var ra = sb(x[i * d + a], mean[a])

@@ -93,3 +93,55 @@ read with the adapter's own layout), every column together. The seqmc bindings' 
   models). It needs a native call from `seqmc/pf.mojo`'s move and weight bodies into the ops program executor.
 - Rao-Blackwellized filters (the plan's row; needs nf-kalman's filter), hmmlearn's `sample`, `GaussianHMM`
   'full' and 'tied' covariances, multinomial / residual / SSP resampling, array-valued Dirichlet priors.
+
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-a (code only, nothing run). Eleven arms on bodies that had none (k_bwd, k_stats, k_map, the Gaussian emission, the Dirichlet M-step, k_centered, and in k_pf the move, the two observation densities, the resampling decision and the variance). Digest: CategoricalHMM, GaussianHMM (python/mojolearn/_digest_rows_seqmc.py) and ParticleFilter gain `digest_` and `training_digest_` (the two shared properties of `_mode.CheckMixin`, without its `check`: neither declares a device twin). The three are top-level names of the walked group "other": generic-digest-other now digests them (RECORD OWED on that lane; bits change). The four seqmc lanes gain the digest in their parts (read before and after the answer calls; a moved digest fails the cell).
+
+### tools/identity_lanes/coverage_sabotage.tsv
+
+Append after the family's block (TAB separated: arm, patch, bindings, side, lanes, why). Until these rows are in, the
+new patches read `SABPATCH ORPHAN` in `tools/sabotage_patches_apply_check.py`; every patch applies to
+`lane/cov-nf-a` with `git apply --check`. Release only (built and run with the release's sabotage arms).
+
+```
+coverage-seqmc-hmm-backward	seqmc/sabotage/hmm_backward_emission.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-hmm-categorical,fn-seqmc-hmm-gaussian	seqmc/hmm.mojo backward_body (k_bwd and the host column) drops the next emission: every posterior, count and fitted part moves (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-seqmc-hmm-stats	seqmc/sabotage/hmm_start_count.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-hmm-categorical,fn-seqmc-hmm-gaussian	seqmc/hmm.mojo stats_body (k_stats and the host column) counts the start state at the second time: the fitted startprob_ and every part after it move (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-seqmc-hmm-map	seqmc/sabotage/hmm_map_ties.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-hmm-categorical	seqmc/hmm.mojo map_body (k_map and the host column) sends MAP ties to the highest state: part ties (every MAP choice a tie) moves (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-seqmc-hmm-emission	seqmc/sabotage/hmm_gauss_half.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-hmm-gaussian	seqmc/hmm.mojo emit_log_body (every Gaussian emission, both columns) halves the quadratic term: every Gaussian part moves (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-seqmc-hmm-mstep	seqmc/sabotage/hmm_dirichlet_shift.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-hmm-categorical,fn-seqmc-hmm-gaussian	seqmc/hmm_run.mojo _dirichlet_row (the M-step of start, transition and categorical emission rows, both columns) adds half a count: every fitted part moves (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-seqmc-hmm-centered	seqmc/sabotage/hmm_centered_square.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-hmm-gaussian	seqmc/hmm_run.mojo centered_row_body (k_centered and the host column: the starting variances) sums deviations, not squares: the diag and priors parts move (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-seqmc-pf-move	seqmc/sabotage/pf_move_noise.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-pf-bootstrap,fn-seqmc-pf-auxiliary	seqmc/pf.mojo move_body (PF_OP_PROPAGATE of k_pf and the host column) subtracts the transition noise: every part moves (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-seqmc-pf-sv	seqmc/sabotage/pf_sv_density.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-pf-bootstrap,fn-seqmc-pf-auxiliary	seqmc/pf.mojo obs_logp_body (the stochastic-volatility density, both columns) uses exp(h) for exp(-h): the sv parts move (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-seqmc-pf-linear	seqmc/sabotage/pf_linear_quad.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-pf-bootstrap,fn-seqmc-pf-auxiliary	seqmc/pf.mojo obs_logp_body (the linear Gaussian density, both columns) sums residuals, not squares: the linear and mv parts move (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-seqmc-pf-decide	seqmc/sabotage/pf_decide_first.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-pf-bootstrap,fn-seqmc-pf-auxiliary	seqmc/pf.mojo PF_OP_DECIDE (the resampling decision, both columns) never resamples at step 1: lg_strat and the auxiliary mv part (ESSrmin 1, resampling at every step) move (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-seqmc-pf-var	seqmc/sabotage/pf_var_square.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-pf-bootstrap,fn-seqmc-pf-auxiliary	seqmc/pf.mojo PF_OP_VAR (the filtering variances, both columns) sums deviations, not squares: every vars_ part moves (lane cov-nf-a, 2026-12-01). Not yet measured.
+```
+
+### tools/identity_break.py
+
+Nothing: the family's lanes have never been recorded (RECORD OWED), so the parts this lane added need no
+`LANE_REVISIONS` entry. Bits change for those lanes' digests (new parts); the kernels' bits do not change.
+
+### docs/api/DIGEST_FIELDS.md
+
+Regenerate (`python tools/gen_digest_fields.py`): the family's digest rows module is new or changed. The module
+matches the `_digest_rows_*.py` rule of bindings/release_families.json (shared): no family-map edit.
+
+
+### GPU-gap round (2026-12-01): the HMM's M-step, tables, start and control on the device
+
+`seqmc/hmm_em.mojo` (new) holds the per-state bodies; `hmm_run.mojo` (host) and `hmm_device.mojo` (k_tables, k_init,
+k_mstep, k_control, k_guard, k_div) run them; the device fit keeps parameters, tables, counts and control resident
+(one stop word read every 16 iterations, the results once at the end). `hmm_dirichlet_shift.patch` was re-cut onto
+`seqmc/hmm_em.mojo` (the Dirichlet row moved there). Bits change for every HMM fit on both columns? No: the bodies are
+the old host arithmetic word for word, in the same order; the device now computes them, so both columns keep their
+words. Append these rows too:
+
+```
+coverage-seqmc-hmm-tables	seqmc/sabotage/hmm_tables_logdet.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-hmm-gaussian	seqmc/hmm_em.mojo hmm_tables_body (k_tables and the host column: the Gaussian constants) subtracts the log-determinant: every Gaussian part moves (lane cov-nf-a, GPU-gap round 2026-12-01). Not yet measured.
+coverage-seqmc-hmm-means	seqmc/sabotage/hmm_gauss_mean_prior.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-hmm-gaussian	seqmc/hmm_em.mojo hmm_mstep_body (k_mstep and the host column: the Gaussian means) adds one to the denominator: every fitted Gaussian part moves (lane cov-nf-a). Not yet measured.
+coverage-seqmc-hmm-control	seqmc/sabotage/hmm_control_strict.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-hmm-categorical,fn-seqmc-hmm-gaussian	seqmc/hmm_em.mojo hmm_control_body (k_control and the host column) stops one iteration early: every fit of n_iter 5 at tol 0 moves (lane cov-nf-a). Not yet measured.
+coverage-seqmc-hmm-mstep-gpu	seqmc/sabotage/hmm_device_mstep_skip.patch	build_x_seqmc	gpu	fn-seqmc-hmm-categorical,fn-seqmc-hmm-gaussian	seqmc/hmm_device.mojo k_mstep skips state 0 on the device; the host column is untouched (lane cov-nf-a). Not yet measured.
+```

@@ -214,6 +214,9 @@
     ],
     "_mojolearn_native_medimg": [
      "_mojolearn_x_medimg"
+    ],
+    "_mojolearn_native_neuralops": [
+     "_mojolearn_x_neuralops"
     ]
    },
    "optional": {
@@ -356,6 +359,9 @@
     ],
     "_mojolearn_native_medimg": [
      "_mojolearn_x_medimg"
+    ],
+    "_mojolearn_native_neuralops": [
+     "_mojolearn_x_neuralops"
     ]
    },
    "optional": {
@@ -583,6 +589,9 @@
     ],
     "_mojolearn_native_x_medimg_host": [
      "_mojolearn_x_medimg_host"
+    ],
+    "_mojolearn_native_x_neuralops_host": [
+     "_mojolearn_x_neuralops_host"
     ]
    },
    "optional": {}
@@ -627,7 +636,8 @@
   "_mojolearn_chem",
   "_mojolearn_geostat",
   "_mojolearn_x_pde",
-  "_mojolearn_x_medimg"
+  "_mojolearn_x_medimg",
+  "_mojolearn_x_neuralops"
  ],
  "darwin_metal1_suffix": "_m1"
 }

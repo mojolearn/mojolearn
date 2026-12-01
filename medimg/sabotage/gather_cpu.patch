@@ -1,0 +1,12 @@
+diff --git a/medimg/host/reg_host.mojo b/medimg/host/reg_host.mojo
+--- a/medimg/host/reg_host.mojo
++++ b/medimg/host/reg_host.mojo
+@@ -105,7 +105,7 @@
+     def task(u: Int) {imm src, imm coords, imm pi, imm pf, imm dst, imm n, imm chunk}:
+         var o = _f(dst)
+         for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
+-            o[t] = img_gather_point(_f(src), _f(coords), _i(pi), _f(pf), t, n)
++            o[t] = img_add(img_gather_point(_f(src), _f(coords), _i(pi), _f(pf), t, n), Float32(0.5))  # SABOTAGE medimg-gather-cpu (lane cov-nf-d): every host linear gather 0.5 higher, the CPU binding only
+ 
+     host_parallelize(task, tasks)
+ 

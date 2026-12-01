@@ -1,0 +1,12 @@
+diff --git a/medimg/region_body.mojo b/medimg/region_body.mojo
+--- a/medimg/region_body.mojo
++++ b/medimg/region_body.mojo
+@@ -93,7 +93,7 @@
+     var m = src[t]
+     if m == MI_LAB_NONE:
+         return m
+-    for k in range(n_off):  # small-loop(at most MI_MAX_OFFSETS neighbours)
++    for k in range(n_off - 1):  # small-loop(at most MI_MAX_OFFSETS neighbours)  # SABOTAGE medimg-prop (lane cov-nf-d): the label propagation skips the last neighbour offset
+         var j = mi_neighbor(t, Int(offs[k]), 1, d0, d1, d2)
+         if j < 0:
+             continue

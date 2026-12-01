@@ -21,7 +21,8 @@ from seqmc.streams import seq_uniform, seq_normal, seq_stream, SEQ_MOVE
 from seqmc.words import Words
 from seqmc.run import run_host
 from seqmc.hmm import EMIT_CATEGORICAL, EMIT_GAUSSIAN
-from seqmc.hmm_run import RUN_HMM_FIT, RUN_HMM_POSTERIOR, RUN_HMM_VITERBI, HMM_P_START, HMM_P_TRANS, HMM_P_EMIT
+from seqmc.hmm_run import RUN_HMM_FIT, RUN_HMM_POSTERIOR, RUN_HMM_VITERBI
+from seqmc.hmm_em import HMM_P_START, HMM_P_TRANS, HMM_P_EMIT
 
 
 def _near(a: Float64, b: Float64, tol: Float64) -> Bool:

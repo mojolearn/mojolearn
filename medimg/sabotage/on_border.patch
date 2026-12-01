@@ -1,0 +1,12 @@
+diff --git a/medimg/region_body.mojo b/medimg/region_body.mojo
+--- a/medimg/region_body.mojo
++++ b/medimg/region_body.mojo
+@@ -65,7 +65,7 @@
+     var r = t // d2
+     var i1 = r % d1
+     var i0 = r // d1
+-    if i2 == 0 or i2 == d2 - 1:
++    if i2 == 0:  # SABOTAGE medimg-on-border (lane cov-nf-d): the last plane of the last axis is not border
+         return True
+     if rank >= 2 and (i1 == 0 or i1 == d1 - 1):
+         return True

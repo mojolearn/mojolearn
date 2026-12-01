@@ -1,0 +1,12 @@
+diff --git a/seqmc/pf.mojo b/seqmc/pf.mojo
+--- a/seqmc/pf.mojo
++++ b/seqmc/pf.mojo
+@@ -338,7 +338,7 @@
+         var mean = _fp(tab, PT_MEAN) + b * dx
+         for d in range(dx):  # small-loop(state dimensions)
+             var r = sb(xc[u * dx + d], mean[d])
+-            slab[u * dx + d] = ml(wn, ml(r, r))
++            slab[u * dx + d] = ml(wn, r)  # SABOTAGE seqmc-pf-var (lane cov-nf-a): the filtering variance sums deviations, not squares, both columns
+         return
+     if op == PF_OP_FINAL:
+         var ox = _fp(tab, PT_OUT_X)

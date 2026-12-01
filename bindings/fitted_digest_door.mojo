@@ -34,7 +34,7 @@
 #      described by the npz codec's `_npz_value` (dtype, shape, C-order
 #      bytes).
 #      A list, tuple or dict that is not one flat run of scalars is entered:
-#      `name[i]`, `name{key}` and `name.len`. An integer wider than 64 bits
+#      `name[i]`, `name{key}` (`name{#k}` for an integer key) and `name.len`. An integer wider than 64 bits
 #      is hashed as its decimal text under `name.bigint`.
 #      A layer object (a class under `digest_layers`: the CNN layers) is
 #      entered: its class name, then its own public learned fields. An
@@ -323,9 +323,17 @@ def fitted_digest_text(model: PythonObject, context: PythonObject, depth: Int, t
                 leaf_values.append(PythonObject(len(items)))
                 for i in range(len(items)):  # driver-loop: over one stored mapping's entries
                     var key = items[i][0]
+                    if py_type(key) is b.int:
+                        # an integer key (CauseSpecificCoxFitter's `fitters_`, keyed by cause; lane
+                        # cov-audit-all, 2026-12-01): its decimal text after '#', which no text key of
+                        # the walk's tables starts with; the entries go in name order with the rest
+                        work_names.append(name + "{#" + String(Int(py=key)) + "}")
+                        work_values.append(items[i][1])
+                        work_depths.append(level + 1)
+                        continue
                     if py_type(key) is not b.str:
                         raise Error("AttributeError: " + class_name + ".digest_ is not available: field '" + name
-                                    + "' is a dictionary with keys that are not text")
+                                    + "' is a dictionary with keys that are not text or integers")
                     work_names.append(name + "{" + String(py=key) + "}")
                     work_values.append(items[i][1])
                     work_depths.append(level + 1)

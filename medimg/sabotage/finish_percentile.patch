@@ -1,0 +1,12 @@
+diff --git a/medimg/finish.mojo b/medimg/finish.mojo
+--- a/medimg/finish.mojo
++++ b/medimg/finish.mojo
+@@ -149,7 +149,7 @@
+ def mi_percentile_rank(n: Int, q: Float32, mut lo: Int, mut hi: Int, mut w: Float32):
+     """torch.quantile's ranks of an n-word sorted vector at q (float32): rank = q (n - 1), lo its truncation, hi its
+     ceiling, w = rank - lo."""
+-    var rank = img_mul(q, Float32(n - 1))
++    var rank = img_mul(q, Float32(n))  # SABOTAGE medimg-finish-percentile (lane cov-nf-d): percentile rank over n, not n - 1
+     lo = Int(rank)
+     w = img_sub(rank, Float32(lo))
+     hi = lo if w == Float32(0) else min(lo + 1, n - 1)

@@ -178,7 +178,7 @@ def get_confusion_matrix(y_pred, y, include_background=True, *, numeric_mode=Non
     return _DOOR(3, (None, y_pred, y, include_background, numeric_mode, device), _CONTEXT)
 
 
-def compute_confusion_matrix_metric(metric_name, confusion_matrix):
+def compute_confusion_matrix_metric(metric_name, confusion_matrix, *, numeric_mode=None, device=None):
     """A rate computed from confusion counts (``monai.metrics.compute_confusion_matrix_metric``).
 
     Parameters
@@ -193,6 +193,10 @@ def compute_confusion_matrix_metric(metric_name, confusion_matrix):
         ``'informedness'`` (``'bm'``, ``'youden'``) and ``'markedness'`` (``'mk'``); spaces or underscores, any case.
     confusion_matrix : array_like
         Counts whose last axis is ``[tp, fp, tn, fn]``, as :func:`get_confusion_matrix` returns.
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs; every device returns the same float32 words.
 
     Returns
     -------
@@ -205,7 +209,7 @@ def compute_confusion_matrix_metric(metric_name, confusion_matrix):
     >>> cm = np.array([[[8.0, 2.0, 85.0, 5.0]]], dtype=np.float32)
     >>> mojolearn.medimg.compute_confusion_matrix_metric("specificity", cm)
     """
-    return _DOOR(4, (None, metric_name, confusion_matrix), _CONTEXT)
+    return _DOOR(4, (None, metric_name, confusion_matrix, numeric_mode, device), _CONTEXT)
 
 
 def compute_volume_similarity(y_pred, y, include_background=True, *, numeric_mode=None, device=None):

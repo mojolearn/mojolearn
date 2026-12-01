@@ -207,8 +207,9 @@ def butina_clustering(fingerprints, dist_thresh, *, reordering=False, metric="ta
     reordering : bool, default False
         Only False is supported.
     metric : {'tanimoto', 'jaccard', 'minmax'}, default 'tanimoto'
-    device : {None, 'cpu'}, default None
-        Butina clustering runs on the CPU; 'gpu' is refused.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every
+        device returns the same result.
 
     Returns
     -------
@@ -243,8 +244,9 @@ def maxmin_pick(fingerprints, pick_size, *, first_picks=None, seed=None, metric=
         Seed of the first random pick; None uses 0, so calls repeat. RDKit draws it from an unseeded generator
         when no seed is given.
     metric : {'tanimoto', 'jaccard', 'minmax'}, default 'tanimoto'
-    device : {None, 'cpu'}, default None
-        MaxMin picking runs on the CPU; 'gpu' is refused.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every
+        device returns the same result.
 
     Returns
     -------

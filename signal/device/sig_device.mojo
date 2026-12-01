@@ -36,7 +36,10 @@ from signal.sig_plan import (
     SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_WORDS,
     welch_centre, welch_sxx, sig_program_read, sig_program_count,
 )
-from signal.host.sig_host import sig_run_host
+from signal.changepoint import (
+    pelt_body, bocpd_body, pelt_int_words, pelt_d64_words, bocpd_d64_words, pelt_check,
+)
+from signal.sig_plan import SIG_OP_PELT, SIG_OP_BOCPD
 from x_fft.fft_plan import FftPass
 from x_fft.device.fft_device import fft_device_pass
 
@@ -407,6 +410,93 @@ def sig_cusum_kernel(
 
 
 @always_inline
+comptime _DP = MutPointer[UInt64, MutAnyOrigin]
+comptime _IP = MutPointer[Int64, MutAnyOrigin]
+
+
+def sig_pelt_kernel(x: _DP, n: Int32, d: Int32, min_size: Int32, jump: Int32, pen: UInt64, out: _IP, iw: _IP,
+                    fw: _DP, series: Int32):
+    """One series per thread: `pelt_body` (signal/changepoint.mojo) over this series' slice of the workspaces
+    (lane cov-nf-a, the GPU-gap round). The public call passes one series."""
+    var s = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if s >= Int(series):
+        return
+    var nn = Int(n)
+    var dd = Int(d)
+    pelt_body(x + s * nn * dd, nn, dd, Int(min_size), Int(jump), pen, out + s * (nn + 1),
+              iw + s * pelt_int_words(nn), fw + s * pelt_d64_words(nn, dd))
+
+
+def sig_bocpd_kernel(x: _DP, n: Int32, lam: UInt64, alpha: UInt64, beta: UInt64, kappa: UInt64, mu: UInt64,
+                     rr: _DP, maxes: _IP, fw: _DP, series: Int32):
+    """One series per thread: `bocpd_body` (signal/changepoint.mojo) over this series' slices."""
+    var s = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if s >= Int(series):
+        return
+    var nn = Int(n)
+    bocpd_body(x + s * nn, nn, lam, alpha, beta, kappa, mu, rr + s * (nn + 1) * (nn + 1), maxes + s * (nn + 1),
+               fw + s * bocpd_d64_words(nn))
+
+
+def _up64(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
+    """`count` float64 words at `addr` (as their UInt64 bits) on the device."""
+    return transfer_upload_ptr[DType.uint64](
+        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), count, count,
+    )
+
+
+def _down_u64(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], n: Int, addr: Int) raises:
+    var view = buf.create_sub_buffer[DType.uint64](0, n)
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
+    ctx.synchronize()
+    _ = view^
+
+
+def _down_i64(ctx: DeviceContext, buf: DeviceBuffer[DType.int64], n: Int, addr: Int) raises:
+    var view = buf.create_sub_buffer[DType.int64](0, n)
+    ctx.enqueue_copy(dst_ptr=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
+    ctx.synchronize()
+    _ = view^
+
+
+def _changepoint_device(ctx: DeviceContext, p: SigProgram) raises:
+    """PELT (p.nc dimensions, the float64 bits of pen in w19) and BOCPD (the five float64 parameters in w19 .. w23)
+    on the device: the series up once, one launch (one series per thread; a batch of one here), the results down
+    once (lane cov-nf-a, the GPU-gap round)."""
+    var n = p.n
+    if p.op == SIG_OP_PELT:
+        var x = _up64(ctx, p.x, n * p.nc)
+        var out = ctx.enqueue_create_buffer[DType.int64](n + 1)
+        var iw = ctx.enqueue_create_buffer[DType.int64](pelt_int_words(n))
+        var fw = ctx.enqueue_create_buffer[DType.uint64](pelt_d64_words(n, p.nc))
+        ctx.enqueue_function[sig_pelt_kernel](
+            x.unsafe_ptr(), Int32(n), Int32(p.nc), Int32(p.p0), Int32(p.p1), UInt64(p.w19), out.unsafe_ptr(),
+            iw.unsafe_ptr(), fw.unsafe_ptr(), Int32(1), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+        )
+        _down_i64(ctx, out, n + 1, p.y)
+        _ = x^
+        _ = out^
+        _ = iw^
+        _ = fw^
+        pelt_check(p.y)
+        return
+    var x = _up64(ctx, p.x, n)
+    var big = n + 1
+    var rr = ctx.enqueue_create_buffer[DType.uint64](big * big)
+    var maxes = ctx.enqueue_create_buffer[DType.int64](big)
+    var fw = ctx.enqueue_create_buffer[DType.uint64](bocpd_d64_words(n))
+    ctx.enqueue_function[sig_bocpd_kernel](
+        x.unsafe_ptr(), Int32(n), UInt64(p.w19), UInt64(p.w20), UInt64(p.w21), UInt64(p.w22), UInt64(p.w23),
+        rr.unsafe_ptr(), maxes.unsafe_ptr(), fw.unsafe_ptr(), Int32(1), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+    )
+    _down_u64(ctx, rr, big * big, p.y)
+    _down_i64(ctx, maxes, big, p.zf)
+    _ = x^
+    _ = rr^
+    _ = maxes^
+    _ = fw^
+
+
 def _grid(total: Int) -> Int:
     return max((total + SIG_TPB - 1) // SIG_TPB, 1)
 
@@ -423,6 +513,9 @@ def sig_run_device(p: SigProgram) raises:
     """RUN on the device: the operands up once, one launch (two for lfilter's FIR form with final states), the
     results down once."""
     var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
+    if p.op == SIG_OP_PELT or p.op == SIG_OP_BOCPD:
+        _changepoint_device(ctx, p)
+        return
     if p.op == SIG_OP_WELCH or p.op == SIG_OP_STFT or p.op == SIG_OP_CSD:
         _segments_device(ctx, p)
         return
@@ -657,12 +750,8 @@ def _wavelet_device(ctx: DeviceContext, p: SigProgram) raises:
 
 
 def sig_run_device_words(addr: Int, length: Int) raises:
-    """Every program of a job, in order (a driver loop over a transform's levels or scales). PELT and BOCPD, the
-    CPU-only methods, run on the host column (signal/changepoint.mojo)."""
+    """Every program of a job, in order (a driver loop over a transform's levels or scales)."""
     var count = sig_program_count(length)
     for i in range(count):  # driver-loop: over the job's programs (levels, scales, nodes)
         var p = sig_program_read(addr + 8 * SIG_WORDS * i, SIG_WORDS)
-        if p.host_only():
-            sig_run_host(p)
-        else:
-            sig_run_device(p)
+        sig_run_device(p)

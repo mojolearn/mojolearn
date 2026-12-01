@@ -1,0 +1,13 @@
+diff --git a/neuralops/no_body.mojo b/neuralops/no_body.mojo
+index 71f4940e7b..ed1bd95274 100644
+--- a/neuralops/no_body.mojo
++++ b/neuralops/no_body.mojo
+@@ -216,7 +216,7 @@ def no_linear_point(i: Int, x: NoPtr, w: NoPtr, b: NoPtr, y: NoPtr, add: NoPtr,
+     if addend != 0 and addend_first != 0:
+         v = ftz(add[i] + v)
+     if bias == NO_BIAS_COLUMN:
+-        v = ftz(v + b[o])
++        v = ftz(v - b[o])  # SABOTAGE neuralops-linear-bias (lane nf-neural-ops)
+     elif bias == NO_BIAS_SCALAR:
+         v = ftz(v + b[0])
+     if addend != 0 and addend_first == 0:

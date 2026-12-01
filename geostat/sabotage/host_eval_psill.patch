@@ -1,0 +1,12 @@
+diff --git a/geostat/run.mojo b/geostat/run.mojo
+--- a/geostat/run.mojo
++++ b/geostat/run.mojo
+@@ -826,7 +826,7 @@
+     var p_d = fp(q.dst)
+ 
+     def _one(i: Int) {imm kind, imm nu, imm psill, imm rng, imm nugget, imm which, imm p_h, imm p_d}:
+-        eval_item(i, kind, nu, psill, rng, nugget, which, p_h, p_d)
++        eval_item(i, kind, nu, psill + Float32(0.125), rng, nugget, which, p_h, p_d)
+ 
+     _items(_one, q.count, q.count * 16)
+ 

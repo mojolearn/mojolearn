@@ -1,0 +1,12 @@
+diff --git a/geostat/device.mojo b/geostat/device.mojo
+--- a/geostat/device.mojo
++++ b/geostat/device.mojo
+@@ -315,7 +315,7 @@
+     var dinfo = ctx.enqueue_create_buffer[DType.int64](1)
+     ctx.enqueue_function[k_drift](dg.unsafe_ptr(), Int64(m), dla.unsafe_ptr(), dbeta.unsafe_ptr(), dinfo.unsafe_ptr(),
+                                   grid_dim=1, block_dim=1)
+-    ctx.enqueue_function[k_resid](db.unsafe_ptr(), Int64(n), Int64(m), dbeta.unsafe_ptr(),
++    ctx.enqueue_function[k_resid](db.unsafe_ptr(), Int64(n - 1), Int64(m), dbeta.unsafe_ptr(),
+                                   grid_dim=_grid(n), block_dim=GEO_TPB)
+     var dword = List[Int64](length=1, fill=Int64(0))
+     _down_l(ctx, dinfo, Int(dword.unsafe_ptr()), 1)

@@ -1,0 +1,12 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -534,7 +534,7 @@
+     var lb = gb + (m + 1) * (m + 1)
+     var qb = lb + m * m
+     var bb = qb + m
+-    var sill = gadd(psill, nugget)
++    var sill = gadd(psill, gadd(nugget, nugget))
+     for a in range(k):
+         var ia = Int(idx.unsafe_load(c * k + a))
+         for b in range(k):

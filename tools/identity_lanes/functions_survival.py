@@ -6,8 +6,8 @@
 # so the `_functions_*` helpers defined there exist. Every lane here loads the survival bindings
 # (`_mojolearn_x_survival_host`, and `_mojolearn_x_survival` on a GPU) and nothing of another family, so a survival
 # change re-records only these lanes.
-# Kaplan-Meier and the log-rank tests run on the host cores of every installation: their lanes are one-sided, missing
-# their GPU side (`_one_sided`). The Cox model and the metrics have a GPU route (lane survival-3, the GPU binding
+# Kaplan-Meier runs on the host cores of every installation: its lanes are one-sided, missing their GPU side
+# (`_one_sided`). The log-rank tests have a GPU route since lane cov-audit-all (2026-12-01): their lane records both. The Cox model and the metrics have a GPU route (lane survival-3, the GPU binding
 # `_mojolearn_x_survival`, the same bodies as the host column): their lanes record both sides, and the GPU column
 # must equal the CPU column word for word. Fixtures are light: seeded, generated, 1200 subjects at most.
 
@@ -169,8 +169,63 @@ def _(ml, X, yc, yr, Xh=None):
         ibs=_functions_d(ml.integrated_brier_score(train, test, surv, times))), form="scalar")
 
 
+def _functions_survival_hex(text):
+    """A digest string (64 hex digits) as its 32 bytes, for `_h`."""
+    return np.frombuffer(bytes.fromhex(text), dtype=np.uint8).copy()
+
+
+def _functions_survival_digests(ml, model, answer):
+    """`model.digest_`, `model.training_digest_`, `mojolearn.digest(model)` (which must be `digest_`) and
+    `mojolearn.digest(answer)` for one fitted survival model (lane cov-audit-all, 2026-12-01)."""
+    d = model.digest_
+    if ml.digest(model) != d:
+        raise RuntimeError(f"mojolearn.digest({type(model).__name__}) differs from its digest_")
+    return _functions_d(_functions_survival_hex(d), _functions_survival_hex(model.training_digest_),
+                        _functions_survival_hex(ml.digest(answer)))
+
+
+@lane("fn-survival-digest-km")
+def _(ml, X, yc, yr, Xh=None):
+    """`digest_` and `training_digest_` of KaplanMeierFitter, and the public `mojolearn.digest` of its answers and of
+    a log-rank result object (lane cov-audit-all, 2026-12-01: digests for everything, so a user compares fits of
+    their own data across devices; RECORD OWED). 300 subjects of `_functions_survival_fixture`, the weighted fit with
+    left truncation; a read-only call between two reads must not move the digest."""
+    dur, ev, ent, w, g = _functions_survival_fixture(300, "fn-survival-digest-km")
+    at = np.array([0.0, 2.0, 7.5, 25.0])
+    km = ml.KaplanMeierFitter().fit(dur, ev, entry=ent, weights=w)
+    before = km.digest_
+    answer = km.survival_function_at_times(at)
+    if km.digest_ != before:
+        raise RuntimeError("KaplanMeierFitter.digest_ moved across a read-only call")
+    a, b = g == 0, g == 1
+    test = ml.logrank_test(dur[a], dur[b], ev[a], ev[b])
+    return _functions_resident(ml, "KaplanMeierFitter", lambda p: dict(
+        km=_functions_survival_digests(ml, km, answer),
+        logrank=_functions_d(_functions_survival_hex(ml.digest(test))),
+        values=_functions_d(_functions_survival_hex(ml.digest((answer, float(km.median_survival_time_),
+                                                               {"at": at}))))), form="scalar")
+
+
+@lane("fn-survival-digest-cox")
+def _(ml, X, yc, yr, Xh=None):
+    """`digest_` and `training_digest_` of CoxPHFitter (the Newton-Raphson steps are its training record) and the
+    public `mojolearn.digest` of a prediction, on both sides (lane cov-audit-all, 2026-12-01; RECORD OWED). 200
+    subjects of `_functions_survival_cox_fixture`, the Efron fit and the Breslow fit with an elastic-net penalty."""
+    Xc, dur, ev, _w, _s, _c = _functions_survival_cox_fixture(200, "fn-survival-digest-cox")
+    at = np.array([0.5, 2.5])
+    efron = ml.CoxPHFitter().fit(Xc, dur, ev)
+    breslow = ml.CoxPHFitter(ties="breslow", penalizer=0.05, l1_ratio=0.5).fit(Xc, dur, ev)
+    return _functions_resident(ml, "CoxPHFitter", lambda p: dict(
+        efron=_functions_survival_digests(ml, efron, efron.predict_survival_function(Xc[:16], times=at)),
+        breslow=_functions_survival_digests(ml, breslow, breslow.predict_partial_hazard(Xc[:16]))), form="scalar")
+
+
 _one_sided("fn-survival-km", missing="gpu",
            reason="KaplanMeierFitter runs on the host cores in float64 (a sort and one pass); device='gpu' is refused by name")
-_one_sided("fn-survival-logrank", missing="gpu",
-           reason="logrank_test and multivariate_logrank_test run on the host cores in float64; device='gpu' is refused by name")
-_batch_decl(_FUNCTIONS_BATCH_NA, "fn-survival-km", "fn-survival-logrank", "fn-survival-cox", "fn-survival-metrics")
+# lane cov-audit-all (2026-12-01): logrank_test and multivariate_logrank_test run on the device too (survival/
+# survival_device.mojo logrank_zv_device, the bodies of survival/logrank_bodies.mojo), so fn-survival-logrank records
+# both sides; its one-sided record is gone
+_one_sided("fn-survival-digest-km", missing="gpu",
+           reason="KaplanMeierFitter and logrank_test run on the host cores in float64; device='gpu' is refused by name")
+_batch_decl(_FUNCTIONS_BATCH_NA, "fn-survival-km", "fn-survival-logrank", "fn-survival-cox", "fn-survival-metrics",
+            "fn-survival-digest-km", "fn-survival-digest-cox")

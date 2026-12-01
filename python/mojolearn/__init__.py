@@ -197,6 +197,10 @@ _LAZY_NAMES = {
     # verify a user's algorithm, not only a fitted model): verification
     # tooling, routed lazily like `check`.
     "recipe": "._verify_recipe",
+    # The digest of a fitted model or of any result (lane cov-audit-all, 2026-12-01: Andrew, "digests for
+    # EVERYTHING ... so users can compare on their own algos"): `_mode.digest`, one native call through the
+    # `digest_` walk (bindings/fitted_digest_door.mojo).
+    "digest": "._mode",
     "ExponentialSmoothing": "._tsa_impl", "kpss_test": "._tsa_impl", "select_d": "._tsa_impl",
     # lane fft-1 (2026-11-29): the discrete Fourier transforms (numpy.fft's names), loaded on first touch
     "fft": None,
@@ -396,6 +400,8 @@ _LAZY_NAMES = {
     "pde": None,
     # lane nf-medimg (2026-12-01): medical imaging (mojolearn.medimg)
     "medimg": None,
+    # lane nf-neural-ops (2026-12-01): graph layers and neural operators, loaded on first touch (mojolearn.neuralops)
+    "neuralops": None,
     # mojolearn.survx's classes and functions at the top level (its REGISTRATION.md)
     "AalenJohansenFitter": ".survx", "FineGrayFitter": ".survx", "CauseSpecificCoxFitter": ".survx",
     "WeibullAFTFitter": ".survx", "ExponentialAFTFitter": ".survx", "LogNormalAFTFitter": ".survx",
@@ -559,13 +565,14 @@ __all__ = [
     "runtime_report",
     "check",
     "recipe",
+    "digest",
     "fft",
     "NonlinearMixedEffects",
     "image",
     "pharmacometrics",
     # the new families (nf-integrate-1, 2026-12-01); the door-routed names join below
     "statespace", "seqmc", "signal", "astro", "mcrisk", "optimize", "survx", "mixedmodels", "causal", "conformal",
-    "bayes", "pharmadev", "chem", "pde", "medimg", "AalenJohansenFitter", "FineGrayFitter",
+    "bayes", "pharmadev", "chem", "pde", "medimg", "neuralops", "AalenJohansenFitter", "FineGrayFitter",
     "CauseSpecificCoxFitter", "WeibullAFTFitter", "ExponentialAFTFitter", "LogNormalAFTFitter",
     "LogLogisticAFTFitter", "vario_estimate", "standard_bins", "VariogramModel", "SimpleKriging",
     "OrdinaryKriging", "UniversalKriging", "OrdinaryKriging3D",

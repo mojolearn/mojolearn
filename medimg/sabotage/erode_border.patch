@@ -1,0 +1,12 @@
+diff --git a/medimg/region_body.mojo b/medimg/region_body.mojo
+--- a/medimg/region_body.mojo
++++ b/medimg/region_body.mojo
+@@ -118,7 +118,7 @@
+     `border`)."""
+     for k in range(n_off):  # small-loop(at most MI_MAX_OFFSETS structure offsets)
+         var j = mi_neighbor(t, Int(offs[k]), 1, d0, d1, d2)
+-        var v = border if j < 0 else src[j]
++        var v = (UInt8(1) - border) if j < 0 else src[j]  # SABOTAGE medimg-erode-border (lane cov-nf-d): erosion reads the opposite border value
+         if v == UInt8(0):
+             return UInt8(0)
+     return UInt8(1)
