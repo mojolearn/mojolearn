@@ -1,0 +1,14 @@
+diff --git a/medimg/reg_device.mojo b/medimg/reg_device.mojo
+index ac37acd3c8..68612c9242 100644
+--- a/medimg/reg_device.mojo
++++ b/medimg/reg_device.mojo
+@@ -122,6 +122,9 @@ def mi_reg_part_kernel(fix: MiF32Ptr, mov: ImgF32Ptr, grad: ImgF32Ptr, n_mov_in:
+         w = w // 2
+     if t < terms:
+         part[k * terms + t] = sh[t * MI_REG_TPB]
++        from std.sys import is_defined
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE medimg-reg-tree-gpu (lane nf-medimg): every device chunk sum takes its second lane twice, the GPU binding only
++            part[k * terms + t] = mi_tree_add(sh[t * MI_REG_TPB], sh[t * MI_REG_TPB + 1])
+ 
+ 
+ def mi_reg_fold_kernel(part: MiF32Ptr, out: MiF32Ptr, k_in: Int32, terms_in: Int32):

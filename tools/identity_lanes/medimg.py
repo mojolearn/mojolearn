@@ -165,9 +165,9 @@ def _(ml, X, yc, yr, Xh=None):
     over a two-level pyramid; 3-D one level), register_affine (3-D correlation), demons_registration (smoothed, and
     unsmoothed from an initial field), affine_transform (linear, and cubic through the image family), warp (linear,
     nearest) and compose_displacement_fields, each code path once on small hashed-stream images with a few steps.
-    Parts: rigid, affine, rigid3, demons, apply, compose. Arms coverage-medimg-reg-tree-gpu (the device lane tree
-    adds each sum's second lane twice: rigid, affine and rigid3 move on the device side),
-    coverage-medimg-demons-step-gpu (every device demons step doubled: demons moves on the device side) and
+    Parts: rigid, affine, rigid3, demons, apply, compose. Arms coverage-medimg-reg-tree-gpu (every device chunk sum
+    takes its second lane twice: rigid, affine and rigid3 move on the device side), coverage-medimg-demons-step-gpu
+    (the device demons normalizer halved: demons moves on the device side) and
     coverage-medimg-coords-cpu (every host mapped coordinate shifted by 0.25 along the first axis: rigid, affine,
     rigid3, apply move on the host side)."""
     return _functions_resident(ml, "medimg", lambda put: _medimg_reg_parts(ml), form="scalar")
