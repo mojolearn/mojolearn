@@ -4,8 +4,8 @@
 
 Every public method is one native call of the family's entry (`_mixedmodels_door.py`,
 bindings/mixedmodels_family_door.mojo), which reads the inputs, runs mixedmodels/*.mojo and publishes the results.
-GEE runs on the installation's device or, with device="cpu", on the host cores (the one word body
-mixedmodels/gee_words.mojo on both; GPU-gap round, lane cov-nf-b, 2026-12-01). The classes below only hold what they were given.
+Every fit and read runs on the installation's device or, with device="cpu", on the host cores (the one word body
+of each, mixedmodels/*_words.mojo, on both; GPU-gap round, lane cov-nf-b, 2026-12-01). The classes below only hold what they were given.
 """
 from ._mixedmodels_door import CALL as _CALL, CONTEXT as _CONTEXT, GEE_FIT, LMM_FIT, GLMM_FIT, CONF_INT, PREDICT
 from ._mode import CheckMixin as _CheckMixin
@@ -327,7 +327,8 @@ class MixedLM:
 
     Follows statsmodels' ``MixedLM`` with design matrices in place of a formula. The variance parameters maximize
     the profiled likelihood (REML or ML) by Nelder-Mead; the fixed effects and the residual variance are profiled
-    out exactly. Computation is float64 on the CPU, with the same result on every machine.
+    out exactly. Computation is float64, on the GPU or on the CPU. In ``identical`` mode, Mojolearn returns the same
+    bits on Apple, NVIDIA and AMD GPUs.
 
     Parameters
     ----------
@@ -345,8 +346,8 @@ class MixedLM:
         Fixed: the covariance is always optimized through its Cholesky factor; both values give the same fit.
     missing : {'none'}, default 'none'
         Rows with missing values are refused.
-    device : {None, 'cpu'}, default None
-        Where the computation runs: the CPU (``'gpu'`` raises ValueError).
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: the installation's device (None or ``'gpu'``) or the CPU (``'cpu'``).
 
     Examples
     --------
@@ -448,8 +449,8 @@ class MixedGLM:
         accepted too.
     missing : {'none'}, default 'none'
         Rows with missing values are refused.
-    device : {None, 'cpu'}, default None
-        Where the computation runs: the CPU (``'gpu'`` raises ValueError).
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: the installation's device (None or ``'gpu'``) or the CPU (``'cpu'``).
 
     Examples
     --------
