@@ -13,6 +13,7 @@ from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimiz
 from bindings.native_error_class import error_without_class
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.mixedmodels_gee_door import mm_gee_fit
+from bindings.mixedmodels_lmm_door import mm_lmm_fit, mm_glmm_fit
 from bindings.mixedmodels_results_door import mm_conf_int, mm_predict
 
 #: The operation words of `x_mixedmodels_call(op, args, context)`; python/mojolearn/_mixedmodels_door.py spells the
@@ -48,6 +49,10 @@ def mixedmodels_call(op: Int, args: PythonObject, context: PythonObject) raises 
     """The family's dispatch by operation word."""
     if op == MM_OP_GEE_FIT:
         return mm_gee_fit(args, context)
+    if op == MM_OP_LMM_FIT:
+        return mm_lmm_fit(args, context)
+    if op == MM_OP_GLMM_FIT:
+        return mm_glmm_fit(args, context)
     if op == MM_OP_CONF_INT:
         return mm_conf_int(args, context)
     if op == MM_OP_PREDICT:

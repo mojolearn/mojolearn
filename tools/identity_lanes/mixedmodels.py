@@ -63,7 +63,54 @@ def _(ml, X, yc, yr, Xh=None):
         short=parts(mm.GEE(yb, Xp, g, family="binomial").fit(maxiter=2))), form="scalar")
 
 
+@lane("fn-mixed-lmm")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.mixedmodels.MixedLM (lane nf-mixed, 2026-12-01; RECORD OWED): 24 groups x 5 rows of `_mixed_panel`;
+    the REML and ML random-intercept fits and the REML random intercept and slope fit; each part digests the fixed
+    effects, their covariance, cov_re, the scale, llf, the BLUPs, the fitted values, the optimizer's counts and
+    conf_int."""
+    import mojolearn.mixedmodels as mm
+    Xp, g, _t, yg, _yb, _yk, _x = _mixed_panel(24, 5, "fn-mixed-lmm")
+    Z = np.ascontiguousarray(Xp[:, :2])
+
+    def parts(r):
+        return _functions_d(r.fe_params, r.cov_params_default, r.cov_re, float(r.scale), float(r.llf),
+                            r.random_effects, r.fittedvalues, int(r.n_iter), int(r.n_eval), bool(r.converged),
+                            r.conf_int())
+
+    return _functions_resident(ml, "MixedLM", lambda p: dict(
+        reml=parts(mm.MixedLM(yg, Xp, g).fit()),
+        ml=parts(mm.MixedLM(yg, Xp, g).fit(reml=False)),
+        slope=parts(mm.MixedLM(yg, Xp, g, exog_re=Z).fit(maxiter=400))), form="scalar")
+
+
+@lane("fn-mixed-glmm")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.mixedmodels.MixedGLM (lane nf-mixed, 2026-12-01; RECORD OWED): 20 groups x 6 rows of
+    `_mixed_panel`; the binomial and the Poisson random-intercept fits by the Laplace approximation (each Nelder-Mead
+    run capped at 150 iterations: the cap is part of the fixture, the stop rule is reached on other data); each part
+    digests the fixed effects, their covariance, cov_re, the conditional modes, llf, the fitted means and the
+    optimizer's counts."""
+    import mojolearn.mixedmodels as mm
+    Xp, g, _t, _yg, yb, yk, _x = _mixed_panel(20, 6, "fn-mixed-glmm")
+    X2 = np.ascontiguousarray(Xp[:, :2])
+
+    def parts(r):
+        return _functions_d(r.fe_params, r.cov_params_default, r.cov_re, r.random_effects, float(r.llf),
+                            float(r.deviance), r.fittedvalues, int(r.n_iter), int(r.n_eval), bool(r.converged))
+
+    return _functions_resident(ml, "MixedGLM", lambda p: dict(
+        bin=parts(mm.MixedGLM(yb, X2, g, family=mm.Binomial()).fit(maxiter=150)),
+        pois=parts(mm.MixedGLM(yk, X2, g, family="poisson").fit(maxiter=150))), form="scalar")
+
+
 _one_sided("fn-mixed-gee", missing="gpu",
            reason="GEE runs on the host cores in float64 (the mixed-models family has no device implementation); "
                   "device='gpu' is refused by name")
-_batch_decl(_FUNCTIONS_BATCH_NA, "fn-mixed-gee")
+_one_sided("fn-mixed-lmm", missing="gpu",
+           reason="MixedLM runs on the host cores in float64 (the mixed-models family has no device implementation); "
+                  "device='gpu' is refused by name")
+_one_sided("fn-mixed-glmm", missing="gpu",
+           reason="MixedGLM runs on the host cores in float64 (the mixed-models family has no device implementation); "
+                  "device='gpu' is refused by name")
+_batch_decl(_FUNCTIONS_BATCH_NA, "fn-mixed-gee", "fn-mixed-lmm", "fn-mixed-glmm")

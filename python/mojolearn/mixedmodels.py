@@ -6,10 +6,10 @@ Every public method is one native call of the family's entry (`_mixedmodels_door
 bindings/mixedmodels_family_door.mojo), which reads the inputs, runs mixedmodels/*.mojo on the host cores and
 publishes the results. The classes below only hold what they were given.
 """
-from ._mixedmodels_door import CALL as _CALL, CONTEXT as _CONTEXT, GEE_FIT, CONF_INT, PREDICT
+from ._mixedmodels_door import CALL as _CALL, CONTEXT as _CONTEXT, GEE_FIT, LMM_FIT, GLMM_FIT, CONF_INT, PREDICT
 
-__all__ = ["GEE", "GEEResults", "families", "cov_struct", "Gaussian", "Binomial", "Poisson", "Independence",
-           "Exchangeable", "Autoregressive"]
+__all__ = ["GEE", "GEEResults", "MixedLM", "MixedLMResults", "MixedGLM", "MixedGLMResults", "families", "cov_struct",
+           "Gaussian", "Binomial", "Poisson", "Independence", "Exchangeable", "Autoregressive"]
 
 
 class Gaussian:
@@ -268,3 +268,210 @@ class GEE:
         """
         return _CALL(GEE_FIT, (self, GEEResults(), maxiter, ctol, start_params, cov_type, ddof_scale, scaling_factor,
                                params_niter, first_dep_update, scale), _CONTEXT)
+
+
+class MixedLMResults(_Results):
+    """The result of `MixedLM.fit`.
+
+    Attributes
+    ----------
+    fe_params, params : Array of shape (n_fixed,), float64
+        The fixed-effect coefficients (statsmodels' ``params`` also lists the variance parameters; here ``params``
+        is the fixed effects, and the variance parameters are ``cov_re`` and ``scale``).
+    bse_fe, bse, tvalues, pvalues : Array of shape (n_fixed,), float64
+        Standard errors of the fixed effects, z statistics and two-sided normal p-values.
+    cov_params_default : Array of shape (n_fixed, n_fixed), float64
+        ``scale * (X' V^-1 X)^-1``.
+    cov_re : Array of shape (n_random, n_random), float64
+        The covariance of the random effects.
+    scale : float
+        The residual variance.
+    random_effects : Array of shape (n_groups, n_random), float64
+        The best linear unbiased predictions of each group's random effects, rows in the order of ``groups_``
+        (statsmodels returns a dict keyed by group).
+    groups_ : list
+        The group labels, sorted.
+    fittedvalues, resid : Array of shape (n_samples,), float64
+        ``exog @ fe_params + exog_re @ random_effects[group]`` and ``endog - fittedvalues``.
+    llf : float
+        The maximized log-likelihood (the restricted one for REML).
+    aic, bic : float
+        Information criteria of an ML fit (NaN for REML, as statsmodels).
+    method : str
+        'REML' or 'ML'.
+    converged : bool
+        Whether the optimizer's tolerances stopped it (False: ``maxiter``).
+    n_iter, n_eval : int
+        Optimizer iterations and objective evaluations.
+    theta_ : Array, float64
+        The lower-triangular factor L of ``cov_re / scale = L L'``, row by row.
+    k_fe, k_re, nobs, n_groups : int
+        Fixed effects, random effects per group, observations and groups.
+    model : MixedLM
+        The model that was fitted.
+    """
+
+
+class MixedLM:
+    """Linear mixed model for grouped data: random intercepts and slopes per group.
+
+    Follows statsmodels' ``MixedLM`` with design matrices in place of a formula. The variance parameters maximize
+    the profiled likelihood (REML or ML) by Nelder-Mead; the fixed effects and the residual variance are profiled
+    out exactly. Computation is float64 on the CPU, with the same result on every machine.
+
+    Parameters
+    ----------
+    endog : array-like of shape (n_samples,)
+        The response.
+    exog : array-like of shape (n_samples, n_fixed)
+        The fixed-effects design (include a column of ones for an intercept).
+    groups : array-like of shape (n_samples,)
+        The group label of each row.
+    exog_re : array-like of shape (n_samples, n_random) or None, default None
+        The random-effects design; None is a random intercept.
+    exog_vc : None, default None
+        Must be None (variance components beyond ``exog_re`` are not available).
+    use_sqrt : bool, default True
+        Fixed: the covariance is always optimized through its Cholesky factor; both values give the same fit.
+    missing : {'none'}, default 'none'
+        Rows with missing values are refused.
+    device : {None, 'cpu'}, default None
+        Where the computation runs: the CPU (``'gpu'`` raises ValueError).
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn.mixedmodels import MixedLM
+    >>> x = np.tile([0.0, 1.0, 2.0, 3.0], 4)
+    >>> groups = np.repeat([0, 1, 2, 3], 4)
+    >>> endog = 1.0 + 0.5 * x + np.repeat([0.3, -0.2, 0.1, -0.4], 4) + np.tile([0.05, -0.05, 0.02, -0.02], 4)
+    >>> res = MixedLM(endog, np.column_stack([np.ones(16), x]), groups).fit()
+    >>> res.random_effects.shape
+    (4, 1)
+    """
+
+    def __init__(self, endog, exog, groups, exog_re=None, exog_vc=None, use_sqrt=True, missing="none", *,
+                 device=None):
+        self.endog = endog
+        self.exog = exog
+        self.groups = groups
+        self.exog_re = exog_re
+        self.exog_vc = exog_vc
+        self.use_sqrt = use_sqrt
+        self.missing = missing
+        self.device = device
+
+    def fit(self, start_params=None, reml=True, niter_sa=0, do_cg=True, fe_pen=None, cov_pen=None, free=None,
+            full_output=False, method=None, *, maxiter=1000, xatol=1e-6, fatol=1e-8):
+        """Fit the model.
+
+        Parameters
+        ----------
+        start_params : None, default None
+            Must be None: the optimizer starts at ``cov_re = scale * I``.
+        reml : bool, default True
+            Restricted maximum likelihood (True) or maximum likelihood (False).
+        niter_sa : int, default 0
+            Must be 0.
+        do_cg : bool, default True
+            Fixed: accepted for statsmodels compatibility, every value gives the same fit.
+        fe_pen, cov_pen, free : None, default None
+            Must be None (penalized and partially fixed fits are not available).
+        full_output : bool, default False
+            Fixed: accepted for statsmodels compatibility.
+        method : {None, 'nm'}, default None
+            The optimizer: Nelder-Mead (statsmodels' default is BFGS; the optimum is the same).
+        maxiter : int, default 1000
+            Most Nelder-Mead iterations.
+        xatol, fatol : float, default 1e-6 and 1e-8
+            Nelder-Mead stops when the simplex is within xatol in every coordinate and its values within fatol.
+
+        Returns
+        -------
+        MixedLMResults
+        """
+        return _CALL(LMM_FIT, (self, MixedLMResults(), start_params, reml, niter_sa, do_cg, fe_pen, cov_pen, free,
+                               full_output, method, maxiter, xatol, fatol), _CONTEXT)
+
+
+class MixedGLMResults(MixedLMResults):
+    """The result of `MixedGLM.fit`: the attributes of `MixedLMResults` (``cov_params_default`` is the inverse of
+    the fixed effects' information with the random effects integrated out at their modes, ``random_effects`` the
+    conditional modes, ``fittedvalues`` the conditional means, and ``scale``, ``method`` and ``reml`` are absent),
+    and
+
+    Attributes
+    ----------
+    llf : float
+        The Laplace approximation of the log-likelihood.
+    deviance : float
+        ``-2`` times the Laplace log-likelihood without the Poisson ``log y!`` constant (the minimized objective).
+    approximation : str
+        'laplace'.
+    """
+
+
+class MixedGLM:
+    """Generalized linear mixed model for binary and count data, fitted by the Laplace approximation.
+
+    The binomial (0 / 1 response, logit link) or Poisson (count response, log link) model with random intercepts
+    and slopes per group. The fixed effects and the random-effects covariance maximize the Laplace approximation of
+    the likelihood by Nelder-Mead (as R lme4's ``glmer`` with ``nAGQ=1``). Computation is float64 on the CPU, with
+    the same result on every machine.
+
+    Parameters
+    ----------
+    endog : array-like of shape (n_samples,)
+        The response: 0 and 1 for the binomial family, non-negative integers for the Poisson family.
+    exog : array-like of shape (n_samples, n_fixed)
+        The fixed-effects design (include a column of ones for an intercept).
+    groups : array-like of shape (n_samples,)
+        The group label of each row.
+    exog_re : array-like of shape (n_samples, n_random) or None, default None
+        The random-effects design; None is a random intercept.
+    family : Binomial or Poisson
+        The family with its canonical link; statsmodels family objects and the names 'binomial' and 'poisson' are
+        accepted too.
+    missing : {'none'}, default 'none'
+        Rows with missing values are refused.
+    device : {None, 'cpu'}, default None
+        Where the computation runs: the CPU (``'gpu'`` raises ValueError).
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn.mixedmodels import MixedGLM, Binomial
+    >>> x = np.tile([0.0, 1.0, 2.0, 3.0, 4.0], 6)
+    >>> groups = np.repeat(np.arange(6), 5)
+    >>> endog = np.array([0, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 1, 0.0])
+    >>> res = MixedGLM(endog, np.column_stack([np.ones(30), x]), groups, family=Binomial()).fit()
+    >>> res.params.shape
+    (2,)
+    """
+
+    def __init__(self, endog, exog, groups, exog_re=None, family=None, missing="none", *, device=None):
+        self.endog = endog
+        self.exog = exog
+        self.groups = groups
+        self.exog_re = exog_re
+        self.family = family
+        self.missing = missing
+        self.device = device
+
+    def fit(self, method=None, *, maxiter=1000, xatol=1e-6, fatol=1e-8):
+        """Fit the model.
+
+        Parameters
+        ----------
+        method : {None, 'nm'}, default None
+            The optimizer: Nelder-Mead over the fixed effects and the random-effects covariance together.
+        maxiter : int, default 1000
+            Most Nelder-Mead iterations.
+        xatol, fatol : float, default 1e-6 and 1e-8
+            Nelder-Mead stops when the simplex is within xatol in every coordinate and its values within fatol.
+
+        Returns
+        -------
+        MixedGLMResults
+        """
+        return _CALL(GLMM_FIT, (self, MixedGLMResults(), method, maxiter, xatol, fatol), _CONTEXT)

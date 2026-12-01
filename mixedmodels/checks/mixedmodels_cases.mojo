@@ -13,6 +13,16 @@ GEE
   * binomial and Poisson independence are their likelihoods' stationary points: sum x (y - mu) = 0 at the fit;
   * exchangeable: the dependence parameter equals the moment formula evaluated here at the fitted coefficients;
   * the layout: rows ordered by (group, time, input row).
+MixedLM
+  * the profiled ML and REML objectives and the BLUPs at a fixed theta (random intercept and slope, three unequal
+    groups) against V_i = I + Z_i L L' Z_i' built densely, inverted and its determinant taken by elimination here;
+  * the balanced one-way random-intercept design: REML gives the ANOVA estimates sigma^2 = MSW and
+    sigma_b^2 = (MSB - MSW) / m (when positive), to the optimizer's tolerance.
+MixedGLM
+  * one group's Laplace term 2 h(u^) + log H (binomial and Poisson, q = 1) against a scalar Newton search and the
+    formula evaluated here with the host libm;
+  * the Laplace term is near -2 log of the marginal likelihood by quadrature over u (a Poisson group of 12 rows);
+  * a binomial fit descends from the GLM start and returns finite standard errors.
 """
 from std.math import exp, log, sqrt
 from checks.native_tests.testsuite_cases import require
@@ -22,6 +32,8 @@ from mixedmodels.common import (
 from mixedmodels.gee import (
     gee_group_body, gee_fit, GeeFit, MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1,
 )
+from mixedmodels.lmm import LmmData, LmmEval, lmm_eval, lmm_fit, LmmFit
+from mixedmodels.glmm import glmm_group_body, glmm_fit, GlmmFit, GlmmData, glmm_eval
 
 
 def _near(a: Float64, b: Float64, tol: Float64) -> Bool:
@@ -314,5 +326,280 @@ def run_gee_checks() raises:
     check_gee_exchangeable_moment()
 
 
+def _det(a: List[Float64], n: Int) -> Float64:
+    """The determinant by elimination with partial pivoting (the check's own oracle)."""
+    var m = a.copy()
+    var det = 1.0
+    for c in range(n):
+        var piv = c
+        for r in range(c + 1, n):
+            if abs(m[r * n + c]) > abs(m[piv * n + c]):
+                piv = r
+        if m[piv * n + c] == 0.0:
+            return 0.0
+        if piv != c:
+            det = -det
+            for k in range(n):
+                var t = m[c * n + k]
+                m[c * n + k] = m[piv * n + k]
+                m[piv * n + k] = t
+        det *= m[c * n + c]
+        for r in range(c + 1, n):
+            var f = m[r * n + c] / m[c * n + c]
+            for k in range(c, n):
+                m[r * n + k] -= f * m[c * n + k]
+    return det
+
+
+struct _Mixed(Movable):
+    var y: List[Float64]
+    var x: List[Float64]
+    var z: List[Float64]
+    var g: List[Int32]
+    var n: Int
+
+    def __init__(out self):
+        """Three groups of 3, 4 and 2 rows (interleaved in the input), an intercept and a slope in both designs."""
+        var codes: List[Int32] = [1, 0, 2, 1, 0, 1, 2, 0, 1]
+        var n = 9
+        var y = List[Float64](length=n, fill=0.0)
+        var x = List[Float64](length=2 * n, fill=0.0)
+        var z = List[Float64](length=2 * n, fill=0.0)
+        for i in range(n):
+            var xi = Float64((i * 5) % 7) / 3.0 - 1.0
+            x[2 * i] = 1.0
+            x[2 * i + 1] = xi
+            z[2 * i] = 1.0
+            z[2 * i + 1] = xi
+            y[i] = 0.5 + 1.5 * xi + Float64(Int(codes[i])) * 0.4 - 0.3 * xi * Float64(Int(codes[i])) + Float64(
+                (i * 3) % 5) / 10.0
+        self.y = y^
+        self.x = x^
+        self.z = z^
+        self.g = codes^
+        self.n = n
+
+
+def check_lmm_objective() raises:
+    var d = _Mixed()
+    var n = d.n
+    var layout = mm_layout(_i32(d.g), n, 3, mm_ptr(d.y), False)
+    var data = LmmData(mm_ptr(d.y), mm_ptr(d.x), mm_ptr(d.z), n, 2, 2, layout)
+    var theta: List[Float64] = [0.8, -0.3, 0.5]  # L = [[0.8, 0], [-0.3, 0.5]]
+    var l00 = 0.8
+    var l10 = -0.3
+    var l11 = 0.5
+    var psi00 = l00 * l00
+    var psi01 = l00 * l10
+    var psi11 = l10 * l10 + l11 * l11
+    var xvx = List[Float64](length=4, fill=0.0)
+    var xvy = List[Float64](length=2, fill=0.0)
+    var yvy = 0.0
+    var logdet = 0.0
+    for g in range(3):
+        var rows = List[Int]()
+        for i in range(n):
+            if Int(d.g[i]) == g:
+                rows.append(i)
+        var m = len(rows)
+        var v = List[Float64](length=m * m, fill=0.0)
+        for a in range(m):
+            for c in range(m):
+                var za0 = d.z[2 * rows[a]]
+                var za1 = d.z[2 * rows[a] + 1]
+                var zc0 = d.z[2 * rows[c]]
+                var zc1 = d.z[2 * rows[c] + 1]
+                v[a * m + c] = za0 * (psi00 * zc0 + psi01 * zc1) + za1 * (psi01 * zc0 + psi11 * zc1)
+                if a == c:
+                    v[a * m + c] += 1.0
+        logdet += log(_det(v, m))
+        var vi = _dense_inverse(v, m)
+        for a in range(m):
+            for c in range(m):
+                var w = vi[a * m + c]
+                for k in range(2):
+                    for l in range(2):
+                        xvx[k * 2 + l] += d.x[2 * rows[a] + k] * w * d.x[2 * rows[c] + l]
+                    xvy[k] += d.x[2 * rows[a] + k] * w * d.y[rows[c]]
+                yvy += d.y[rows[a]] * w * d.y[rows[c]]
+    var det2 = xvx[0] * xvx[3] - xvx[1] * xvx[2]
+    var b0 = (xvx[3] * xvy[0] - xvx[1] * xvy[1]) / det2
+    var b1 = (xvx[0] * xvy[1] - xvx[2] * xvy[0]) / det2
+    var rss = yvy - b0 * xvy[0] - b1 * xvy[1]
+    var nf = Float64(n)
+    var two_pi = 6.283185307179586
+    var f_ml = logdet + nf * (1.0 + log(two_pi * rss / nf))
+    var f_reml = logdet + log(det2) + (nf - 2.0) * (1.0 + log(two_pi * rss / (nf - 2.0)))
+    var ml = lmm_eval(data, theta, False)
+    var reml = lmm_eval(data, theta, True)
+    require(_near(ml.f, f_ml, 1e-10), "ML objective " + String(ml.f) + " vs " + String(f_ml))
+    require(_near(reml.f, f_reml, 1e-10), "REML objective " + String(reml.f) + " vs " + String(f_reml))
+    require(_near(ml.beta[0], b0, 1e-10) and _near(ml.beta[1], b1, 1e-10), "GLS coefficients")
+
+
+def check_lmm_anova() raises:
+    """Balanced one-way design, 6 groups of 4: REML = the ANOVA estimators when MSB > MSW."""
+    var groups = 6
+    var per = 4
+    var n = groups * per
+    var y = List[Float64](length=n, fill=0.0)
+    var x = List[Float64](length=n, fill=1.0)
+    var z = List[Float64](length=n, fill=1.0)
+    var g = List[Int32](length=n, fill=Int32(0))
+    var effects: List[Float64] = [1.2, -0.7, 0.4, -1.1, 0.9, -0.2]
+    for i in range(n):
+        var gi = i // per
+        g[i] = Int32(gi)
+        y[i] = 3.0 + effects[gi] + Float64((i * 7) % 5) / 5.0 - 0.4
+    var grand = 0.0
+    for i in range(n):
+        grand += y[i]
+    grand /= Float64(n)
+    var ssb = 0.0
+    var ssw = 0.0
+    for gi in range(groups):
+        var mean = 0.0
+        for j in range(per):
+            mean += y[gi * per + j]
+        mean /= Float64(per)
+        ssb += Float64(per) * (mean - grand) * (mean - grand)
+        for j in range(per):
+            var r = y[gi * per + j] - mean
+            ssw += r * r
+    var msb = ssb / Float64(groups - 1)
+    var msw = ssw / Float64(n - groups)
+    require(msb > msw, "the fixture has a group effect")
+    var layout = mm_layout(_i32(g), n, groups, mm_ptr(y), False)
+    var fit = lmm_fit(mm_ptr(y), mm_ptr(x), mm_ptr(z), _i32(g), n, 1, 1, layout, True, 2000, 1e-10, 1e-12)
+    require(_near(fit.scale, msw, 1e-5), "REML residual variance " + String(fit.scale) + " vs MSW " + String(msw))
+    var want = (msb - msw) / Float64(per)
+    require(_near(fit.cov_re[0], want, 1e-4), "REML group variance " + String(fit.cov_re[0]) + " vs " + String(want))
+    require(_near(fit.fe_params[0], grand, 1e-8), "the intercept is the grand mean (balanced)")
+    # BLUP of a balanced random intercept: shrinkage factor s_b^2 / (s_b^2 + s^2 / m) times the group mean's deviation
+    var k = fit.cov_re[0] / (fit.cov_re[0] + fit.scale / Float64(per))
+    for gi in range(groups):
+        var mean = 0.0
+        for j in range(per):
+            mean += y[gi * per + j]
+        mean /= Float64(per)
+        require(_near(fit.random_effects[gi], k * (mean - fit.fe_params[0]), 1e-9), "BLUP of group " + String(gi))
+
+
+def _laplace_scalar(family: Int, y: List[Float64], xb: List[Float64], z: List[Float64], l: Float64) -> Float64:
+    """2 h(u^) + log H for one group with q = 1: a scalar Newton search with the host libm (the oracle)."""
+    var u = 0.0
+    for _ in range(100):
+        var g = u
+        var h = 1.0
+        for j in range(len(y)):
+            var eta = xb[j] + z[j] * l * u
+            var mu = (1.0 / (1.0 + exp(-eta))) if family == MM_FAMILY_BINOMIAL else exp(eta)
+            var v = mu * (1.0 - mu) if family == MM_FAMILY_BINOMIAL else mu
+            g += (mu - y[j]) * z[j] * l
+            h += v * z[j] * l * z[j] * l
+        var step = g / h
+        u -= step
+        if abs(step) < 1e-14:
+            break
+    var hval = 0.5 * u * u
+    var hess = 1.0
+    for j in range(len(y)):
+        var eta = xb[j] + z[j] * l * u
+        if family == MM_FAMILY_BINOMIAL:
+            hval += log(1.0 + exp(eta)) - y[j] * eta
+            var mu = 1.0 / (1.0 + exp(-eta))
+            hess += mu * (1.0 - mu) * z[j] * l * z[j] * l
+        else:
+            hval += exp(eta) - y[j] * eta
+            hess += exp(eta) * z[j] * l * z[j] * l
+    return 2.0 * hval + log(hess)
+
+
+def _glmm_one_group(family: Int, y: List[Float64], x: List[Float64], z: List[Float64], beta: List[Float64],
+                    l: Float64) -> Float64:
+    var m = len(y)
+    var lw: List[Float64] = [l]
+    var xb = List[Float64](length=m, fill=0.0)
+    var zl = List[Float64](length=m, fill=0.0)
+    var ws = List[Float64](length=5, fill=0.0)
+    var modes = List[Float64](length=1, fill=0.0)
+    return glmm_group_body(family, mm_ptr(y), mm_ptr(x), mm_ptr(z), 1, 1, 0, m, mm_ptr(beta), mm_ptr(lw), mm_ptr(xb),
+                           mm_ptr(zl), mm_ptr(ws), 0, mm_ptr(modes), 0)
+
+
+def check_glmm_laplace_term() raises:
+    var yb: List[Float64] = [1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]
+    var yp: List[Float64] = [3.0, 1.0, 4.0, 2.0, 5.0, 2.0, 3.0]
+    var x = List[Float64](length=7, fill=0.0)
+    var z = List[Float64](length=7, fill=1.0)
+    var xb = List[Float64](length=7, fill=0.0)
+    for j in range(7):
+        x[j] = Float64(j) / 6.0 - 0.5
+    var beta: List[Float64] = [0.7]
+    for j in range(7):
+        xb[j] = 0.7 * x[j]
+    var fb = _glmm_one_group(MM_FAMILY_BINOMIAL, yb, x, z, beta, 0.9)
+    var wb = _laplace_scalar(MM_FAMILY_BINOMIAL, yb, xb, z, 0.9)
+    require(_near(fb, wb, 1e-9), "binomial Laplace term " + String(fb) + " vs " + String(wb))
+    var fp = _glmm_one_group(MM_FAMILY_POISSON, yp, x, z, beta, 0.6)
+    var wp = _laplace_scalar(MM_FAMILY_POISSON, yp, xb, z, 0.6)
+    require(_near(fp, wp, 1e-9), "Poisson Laplace term " + String(fp) + " vs " + String(wp))
+
+
+def check_glmm_laplace_vs_quadrature() raises:
+    """A Poisson group of 12 rows: -2 log of the marginal (without log y!) by the trapezoid rule over u in [-10, 10]
+    with 20001 points, against the Laplace term; the Laplace error is small for a well-informed group."""
+    var y = List[Float64](length=12, fill=0.0)
+    var x = List[Float64](length=12, fill=0.0)
+    var z = List[Float64](length=12, fill=1.0)
+    for j in range(12):
+        y[j] = Float64((j * 5) % 4 + 1)
+        x[j] = Float64(j % 3) - 1.0
+    var beta: List[Float64] = [0.3]
+    var l = 0.5
+    var laplace = _glmm_one_group(MM_FAMILY_POISSON, y, x, z, beta, l)
+    var total = 0.0
+    var count = 20001
+    var du = 20.0 / Float64(count - 1)
+    for k in range(count):
+        var u = -10.0 + Float64(k) * du
+        var s = -0.5 * u * u
+        for j in range(12):
+            var eta = 0.3 * x[j] + l * u
+            s += y[j] * eta - exp(eta)
+        var w = 0.5 if (k == 0 or k == count - 1) else 1.0
+        total += w * exp(s) * du / sqrt(6.283185307179586)
+    var exact = -2.0 * log(total)
+    require(abs(laplace - exact) < 0.02, "Laplace " + String(laplace) + " vs quadrature " + String(exact))
+
+
+def check_glmm_fit_descends() raises:
+    var d = _Panel(12, 6, MM_FAMILY_BINOMIAL, False)
+    var layout = mm_layout(_i32(d.g), d.n, d.groups, mm_ptr(d.t), False)
+    var z = List[Float64](length=d.n, fill=1.0)
+    var fit = glmm_fit(mm_ptr(d.y), mm_ptr(d.x), mm_ptr(z), _i32(d.g), d.n, 2, 1, layout, MM_FAMILY_BINOMIAL, 2000,
+                       1e-6, 1e-8)
+    var glm = _fit(d, MM_FAMILY_BINOMIAL, MM_COV_INDEPENDENCE, False)
+    var data = GlmmData(mm_ptr(d.y), mm_ptr(d.x), mm_ptr(z), d.n, 2, 1, layout)
+    var start: List[Float64] = [glm.params[0], glm.params[1], 1.0]
+    var f0 = glmm_eval(data, MM_FAMILY_BINOMIAL, start)
+    require(fit.objective <= f0, "the fit descends from the GLM start: " + String(fit.objective) + " vs " + String(f0))
+    require(fit.cov_fe[0] > 0.0 and fit.cov_fe[3] > 0.0, "finite positive variances of the fixed effects")
+    require(fit.converged, "the binomial fit converged")
+
+
+def run_lmm_checks() raises:
+    check_lmm_objective()
+    check_lmm_anova()
+
+
+def run_glmm_checks() raises:
+    check_glmm_laplace_term()
+    check_glmm_laplace_vs_quadrature()
+    check_glmm_fit_descends()
+
+
 def run_checks() raises:
     run_gee_checks()
+    run_lmm_checks()
+    run_glmm_checks()

@@ -56,8 +56,9 @@ comptime GEE_ALPHA_GAP = 1.0e-6
 @always_inline
 def gee_resid_body(family: Int, cov: Int, y: F64P, x: F64P, off: F64P, p: Int, r0: Int, r1: Int, beta: F64P,
                    acc: F64P, aat: Int):
-    """One group's residual sums at beta into acc[aat] (sum r~^2) and acc[aat + 1] (the pair sum: exchangeable
-    ((sum r~)^2 - sum r~^2) / 2, statsmodels' form; AR(1) the consecutive products)."""
+    """One group's residual sums at beta into acc[aat] (sum r~^2), acc[aat + 1] (the pair sum: exchangeable
+    ((sum r~)^2 - sum r~^2) / 2, statsmodels' form; AR(1) the consecutive products) and acc[aat + 2] (the group's
+    pair count, an integer word: m (m - 1) / 2 or m - 1)."""
     var ss = 0.0
     var sr = 0.0
     var adj = 0.0
@@ -73,12 +74,17 @@ def gee_resid_body(family: Int, cov: Int, y: F64P, x: F64P, off: F64P, p: Int, r
             adj += mul(prev, r)
         prev = r
     var pairs = 0.0
+    var count = 0
+    var m = r1 - r0
     if cov == MM_COV_EXCHANGEABLE:
         pairs = mul(0.5, mul(sr, sr) - ss)
+        count = (m * (m - 1)) // 2
     elif cov == MM_COV_AR1:
         pairs = adj
+        count = m - 1 if m > 0 else 0
     acc[aat] += ss
     acc[aat + 1] += pairs
+    acc[aat + 2] += Float64(count)
 
 
 @always_inline
@@ -183,9 +189,9 @@ struct GeeData(Movable):
 
 
 def gee_resid_pass(d: GeeData, family: Int, cov: Int, beta: List[Float64]) -> List[Float64]:
-    """(sum r~^2, the pair sum) at beta: every leaf of groups across the cores, then the fixed tree."""
+    """(sum r~^2, the pair sum, the pair count) at beta: every leaf of groups across the cores, then the fixed tree."""
     var leaves = mm_leaf_count(d.groups)
-    var width = 2
+    var width = 3
     var parts = List[Float64](length=leaves * width, fill=0.0)
     var pp = mm_ptr(parts)
     var yp = mm_ptr(d.y)
@@ -252,21 +258,11 @@ def gee_full_pass(d: GeeData, family: Int, cov: Int, alpha: Float64, beta: List[
     return out^
 
 
-def gee_pair_count(d: GeeData, cov: Int) -> Int:
-    """The pair count of the moment estimator: sum m (m - 1) / 2 (exchangeable), N - groups (AR(1)); integers."""
-    if cov == MM_COV_AR1:
-        return d.n - d.groups
-    var total = 0
-    for g in range(d.groups):  # small-loop(groups: integer sizes, once per fit)
-        var m = d.starts[g + 1] - d.starts[g]
-        total += (m * (m - 1)) // 2
-    return total
-
-
-def gee_alpha(sums: List[Float64], d: GeeData, cov: Int, ddof: Int, pairs: Int) -> Float64:
-    """The working correlation's parameter from the residual sums (module note; clamps PINNED)."""
+def gee_alpha(sums: List[Float64], d: GeeData, cov: Int, ddof: Int) -> Float64:
+    """The working correlation's parameter from the residual sums (module note; clamps PINNED). The pair count is
+    sums[2], a sum of integer words (exact below 2^53)."""
     var phi = sums[0] / Float64(d.n - ddof)
-    var denom = Float64(pairs - ddof)
+    var denom = sums[2] - Float64(ddof)
     if not (denom > 0.0) or not (phi > 0.0):
         return 0.0
     var a = (sums[1] / phi) / denom
@@ -320,11 +316,10 @@ def gee_fit(y: F64P, x: F64P, off: F64P, n: Int, p: Int, layout: MmLayout, famil
     var beta = beta0.copy()
     var alpha = 0.0
     var has_dep = cov != MM_COV_INDEPENDENCE
-    var pairs = gee_pair_count(d, cov) if has_dep else 0
     var fit = GeeFit()
     for it in range(maxiter):  # driver-loop: over the pinned iterations (each reads the last; serial by nature)
         if has_dep and update_dep:
-            alpha = gee_alpha(gee_resid_pass(d, family, cov, beta), d, cov, ddof, pairs)
+            alpha = gee_alpha(gee_resid_pass(d, family, cov, beta), d, cov, ddof)
         var tot = gee_full_pass(d, family, cov, alpha, beta, False)
         var b = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
         var u = List[Float64](length=p if p > 0 else 1, fill=0.0)
@@ -344,7 +339,7 @@ def gee_fit(y: F64P, x: F64P, off: F64P, n: Int, p: Int, layout: MmLayout, famil
             break
     var sums = gee_resid_pass(d, family, cov, beta)
     if has_dep and update_dep:
-        alpha = gee_alpha(sums, d, cov, ddof, pairs)
+        alpha = gee_alpha(sums, d, cov, ddof)
     var phi = sums[0] / Float64(n - ddof)
     var tot = gee_full_pass(d, family, cov, alpha, beta, True)
     var b = List[Float64](length=p * p if p > 0 else 1, fill=0.0)
