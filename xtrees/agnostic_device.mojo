@@ -71,11 +71,10 @@ comptime _AGN_SYN_POOL = KSHAP_FAST_BATCH or AGN_IDN_SYN_POOL
 #:   chunk: build the (R m nb) x d synthetic matrix, download it, call the
 #:   model's predict (its own upload, kernel, download), upload the outputs.
 #:   Bit-inert: `agn_model_unit` is the forest's IDENTICAL predict
-#:   arithmetic over the same compared values. The host column and every
-#:   other model keep the callback. (lane diverge-state-1, 2026-12-01: it was
-#:   not: it summed the trees left to right while predict folds 32 groves;
-#:   `agn_model_unit` now folds as predict does, bits change on the GPU
-#:   columns of KernelExplainer / PermutationExplainer over a forest.)
+#:   arithmetic over the same compared values (the sequential engine's
+#:   strict increasing-tree sum; lane explainers-1 restored it after a
+#:   grove-fold change). The host column and every other model keep the
+#:   callback.
 # TOMBSTONE: MOJOLEARN_IDN_SHAP_DEVICE_MODEL_OFF (old path; AGN_IDN_DEVICE_MODEL default kept, no A/B recorded for the old path) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at c41fff16e3.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SHAP_DEVICE_MODEL_OFF.patch; record in docs/TOMBSTONES.md.
 comptime AGN_IDN_DEVICE_MODEL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL

@@ -1845,9 +1845,9 @@ LANE_REVISIONS = {
     # bound an int max_iter / n_iter above 8 to 8 and an int n_init above 2 to 2 (generic.py `_generic_BOUNDS`,
     # checks_generic.py `_checks_generic_BOUNDS`)
     "generic-attrs-trees": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
-    "generic-pickle-trees": "diverge-20261201-2",  # lanes diverge-recipes-1, diverge-state-1 (NON_SIZE_REVISIONS)
-    "generic-digest-trees": "class-recipes-20261130-1",
-    "check-generic-trees": "diverge-state-20261201-1",  # lanes smoke4-recipes-1, diverge-state-1 (NON_SIZE_REVISIONS)
+    "generic-pickle-trees": "explainers-20261201-1",  # lanes diverge-recipes-1, diverge-state-1, explainers-1 (NON_SIZE_REVISIONS)
+    "generic-digest-trees": "explainers-20261201-1",  # lane explainers-1 (NON_SIZE_REVISIONS)
+    "check-generic-trees": "explainers-20261201-1",  # lanes smoke4-recipes-1, diverge-state-1, explainers-1 (NON_SIZE_REVISIONS)
     "generic-attrs-linear": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
     "generic-pickle-linear": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
     "generic-digest-linear": "verify-light-20261128-2",
@@ -1935,7 +1935,7 @@ LANE_REVISIONS = {
     # classes of the params lanes that were n/a (optimizers, schedules, blocks, splitters, explainers), and psd-byte-lm
     # hashes cross_vendor.trainer_state_hash as one more part (NON_SIZE_REVISIONS)
     "generic-params-sequence": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
-    "generic-params-trees": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
+    "generic-params-trees": "explainers-20261201-1",  # lanes diverge-recipes-1, explainers-1 (NON_SIZE_REVISIONS)
     "generic-params-other": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
     "psd-byte-lm": "trainer-hash-20261130-1",
     # laplace-scratch-2 (2026-12-01): Laplace is the directional passes (nlme/laplace_hd.mojo): the nlme lane's three
@@ -2065,7 +2065,10 @@ NON_SIZE_REVISIONS = {
                                "(optimizers, schedules, blocks), whose parameter parts are now digested; 2026-12-01 (lane "
                                "smoke4-recipes-1): an Array parameter set to its own value compares equal by content, so "
                                "Embedding's part is digested; fixture sizes unchanged; 2026-12-01 (lane diverge-recipes-1): the side-naming parameter device (and a nested <name>__device) is digested by its name only, never its value; fixture sizes unchanged",
-    "generic-params-trees": "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
+    "generic-params-trees": "2026-12-01 (lane explainers-1): KernelExplainer, PermutationExplainer and TreeExplainer "
+                            "built with device=None store device under its own name, so get_params answers (it raised "
+                            "TypeError) and their parameter parts are digested; fixture sizes unchanged. Before that: "
+                            "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
                             "(the explainers, ImportedTreeModel, ExperimentalTwoLevelFeatureFreq), whose parameter parts "
                             "are now digested; fixture sizes unchanged; 2026-12-01 (lane diverge-recipes-1): the side-naming parameter device (and a nested <name>__device) is digested by its name only, never its value; fixture sizes unchanged",
     "generic-params-other": "2026-11-30 (lane arms-all-api-3): the class recipes build the splitters with a required size "
@@ -2267,6 +2270,12 @@ NON_SIZE_REVISIONS = {
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): attributes that name the side (device, resident) and the NOT_STATE records (n_boruvka_rounds_) are not digested; IVFIndex list_data_ and IVFPQIndex codes_ are read by name on every side; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations; fixture sizes unchanged"),
     "generic-pickle-trees": (
+        "2026-12-01, lane explainers-1: the explainers store device=None under its own name (get_params, so the "
+        "clone, now answers), an explainer built with device= runs where it says (the route its door kept before "
+        "storing device is dropped), and the device explainer's forest is back to the sequential engine's strict "
+        "increasing-tree sum, its predict's (xtrees/agnostic.mojo agn_model_unit; diverge-state-1's grove fold "
+        "reverted): KernelExplainer and PermutationExplainer over the small forest change on the GPU columns; "
+        "fixture sizes unchanged. Before that: "
         "2026-12-01, lane diverge-state-1: the device explainer's forest folds its trees as the forest's predict "
         "does (xtrees/agnostic.mojo agn_model_unit), so KernelExplainer over the small forest changes on the GPU "
         "columns; fixture sizes unchanged. Before that: "
@@ -2278,7 +2287,9 @@ NON_SIZE_REVISIONS = {
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): a class with no row answer digests its parameters with device by name only; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
     "generic-digest-trees": (
-        "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
+        "2026-12-01, lane explainers-1: KernelExplainer, PermutationExplainer and TreeExplainer built with "
+        "device=None now hold device (None) under its own name in their state; fixture sizes unchanged. Before that: "
+        "2026-11-30, lane arms-all-api-3:classes that were n/a:generic-fixture now run through the class "
         "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
         "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
         "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
@@ -2288,7 +2299,13 @@ NON_SIZE_REVISIONS = {
     "check-generic-trees": (
         # lane diverge-state-1 merged smoke4-recipes-1's note here: the dict carried this key twice, and the
         # later entry (this one) hid the earlier
-        "2026-12-01, lane diverge-state-1: the device explainer's forest folds its trees as the forest's predict "
+        "2026-12-01, lane explainers-1: an explainer built with device= runs where it says (the route its door "
+        "kept before storing device is dropped; device=None is stored under its own name), and the device "
+        "explainer's forest is back to the sequential engine's strict increasing-tree sum (xtrees/agnostic.mojo "
+        "agn_model_unit; diverge-state-1's grove fold reverted): KernelExplainer and PermutationExplainer over "
+        "the small forest change on the GPU columns, and the CPU side of a GPU install now runs on the CPU; "
+        "fixture sizes unchanged. Before that: "
+        "2026-12-01, lane diverge-state-1:the device explainer's forest folds its trees as the forest's predict "
         "does (xtrees/agnostic.mojo agn_model_unit), so KernelExplainer and PermutationExplainer over the small "
         "forest change on the GPU columns; fixture sizes unchanged. Before that: "
         "2026-12-01 (lane smoke4-recipes-1): the three explainers cross by their device twin and are "
