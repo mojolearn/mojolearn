@@ -79,3 +79,47 @@ def _(ml, X, yc, yr, Xh=None):
 
 
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-medimg-seg-metrics")
+
+
+def _medimg_region_parts(ml):
+    """{part: digest} of the connected regions and the morphology, one part per code path."""
+    mi = ml.medimg
+    d = _functions_d
+    lab2 = np.floor(_hw((13, 11), "mi-reg:lab2", 0.0, 2.999)).astype(np.int32)
+    bin3 = (_hw((6, 7, 5), "mi-reg:bin3", 0.0, 1.0) > 0.55).astype(np.uint8)
+    ring = np.ones((9, 9), np.uint8)
+    ring[0, :] = 0
+    ring[3:6, 3:6] = 0
+    ring[4, 4] = 1
+    cross3 = np.zeros((3, 3, 3), np.uint8)
+    cross3[1, 1, :] = 1
+    cross3[1, :, 1] = 1
+    labels, num = mi.label(lab2, return_num=True, connectivity=1)
+    return dict(
+        # equal-valued neighbours, background 0 and another background, both connectivities
+        label=d(labels, np.int64(num), mi.label(lab2, background=2), mi.label(bin3, connectivity=3)),
+        sizes=d(mi.region_sizes(labels)),
+        largest=d(mi.get_largest_connected_component_mask(bin3, num_components=2),
+                  mi.get_largest_connected_component_mask(bin3, connectivity=1)),
+        holes=d(mi.binary_fill_holes(ring), mi.binary_fill_holes(bin3)),
+        # a fixed count, until nothing changes, a custom structure, the border value 1
+        morph=d(mi.binary_erosion(bin3), mi.binary_dilation(lab2 > 1, iterations=2),
+                mi.binary_opening(bin3, structure=cross3), mi.binary_closing(ring, iterations=-1),
+                mi.binary_erosion(ring, border_value=1)),
+    )
+
+
+@lane("fn-medimg-regions")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.medimg connected regions and binary morphology (lane nf-medimg, 2026-12-01): label (connectivity 1
+    and full, another background), region_sizes, get_largest_connected_component_mask (two regions, connectivity
+    1), binary_fill_holes (2-D ring, 3-D noise), binary_erosion / dilation / opening / closing (a fixed count,
+    until nothing changes, a custom structure, border value 1), each code path once on small hashed-stream
+    images. Parts: label, sizes, largest, holes, morph. Arms coverage-medimg-prop-jump-gpu (the device propagation
+    skips its pointer jump and keeps the neighbour minimum one larger: label, sizes, largest and holes move on the
+    device side) and coverage-medimg-erode-border-cpu (the host erosion reads outside the image as foreground:
+    morph moves on the host side)."""
+    return _functions_resident(ml, "medimg", lambda put: _medimg_region_parts(ml), form="scalar")
+
+
+_batch_decl(_FUNCTIONS_BATCH_NA, "fn-medimg-regions")

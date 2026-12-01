@@ -3,7 +3,8 @@
 """The count checks of the table "mojolearn.medimg.v1" (lane nf-medimg, 2026-12-01), shared word for word by the
 device table (medimg/native.mojo) and the host one (medimg/host/native.mojo). No GPU import."""
 from medimg.plan import (
-    MI_OP_OVERLAP, MI_OP_SURFACE, OW_LEN, SW_LEN, SF_LEN,
+    MI_OP_OVERLAP, MI_OP_SURFACE, MI_OP_LABEL, MI_OP_LABEL_MAX, MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES,
+    MI_OP_MORPH, OW_LEN, SW_LEN, SF_LEN, LW_LEN, LF_LEN, XW_LEN, BW_LEN, GW_LEN, HW_LEN, MW_LEN,
 )
 
 #: The most Float64 scalars one operation carries.
@@ -23,6 +24,30 @@ def medimg_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) r
         na = 3
         np = SW_LEN
         nf = SF_LEN
+    elif op == MI_OP_LABEL:
+        na = 2
+        np = LW_LEN
+        nf = LF_LEN
+    elif op == MI_OP_LABEL_MAX:
+        na = 1
+        np = XW_LEN
+        nf = 0
+    elif op == MI_OP_BINCOUNT:
+        na = 2
+        np = BW_LEN
+        nf = 0
+    elif op == MI_OP_LARGEST:
+        na = 2
+        np = GW_LEN
+        nf = 0
+    elif op == MI_OP_FILL_HOLES:
+        na = 2
+        np = HW_LEN
+        nf = 0
+    elif op == MI_OP_MORPH:
+        na = 2
+        np = MW_LEN
+        nf = 0
     else:
         raise Error("medimg native ABI: unknown operation " + String(op))
     if len(a) != na or len(p) != np or len(f) != nf:

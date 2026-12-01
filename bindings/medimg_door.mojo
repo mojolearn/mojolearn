@@ -43,9 +43,11 @@ from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from medimg.body import MI_MAX_RANK
+from medimg.region_body import MI_MAX_OFFSETS
 from medimg.plan import (
     MI_OPERATIONS, MEDIMG_NATIVE_ABI_NAME, MI_OP_OVERLAP, MI_OP_SURFACE, OC_TP, OC_FP, OC_TN, OC_FN, OC_WORDS,
-    MI_KIND_HAUSDORFF, MI_KIND_AVERAGE,
+    MI_KIND_HAUSDORFF, MI_KIND_AVERAGE, MI_OP_LABEL, MI_OP_LABEL_MAX, MI_OP_BINCOUNT, MI_OP_LARGEST,
+    MI_OP_FILL_HOLES, MI_OP_MORPH, MI_MORPH_ERODE, MI_MORPH_DILATE, MI_MORPH_OPEN, MI_MORPH_CLOSE,
 )
 from medimg.finish import (
     mi_dice, mi_iou, mi_volume_similarity, mi_confusion_metric, MI_CM_TPR, MI_CM_TNR, MI_CM_PPV, MI_CM_NPV,
@@ -61,6 +63,14 @@ comptime MI_DOOR_CONFUSION_METRIC = 4
 comptime MI_DOOR_VOLUME_SIMILARITY = 5
 comptime MI_DOOR_HAUSDORFF = 6
 comptime MI_DOOR_AVERAGE_SURFACE = 7
+comptime MI_DOOR_LABEL = 8
+comptime MI_DOOR_REGION_SIZES = 9
+comptime MI_DOOR_LARGEST = 10
+comptime MI_DOOR_FILL_HOLES = 11
+comptime MI_DOOR_EROSION = 12
+comptime MI_DOOR_DILATION = 13
+comptime MI_DOOR_OPENING = 14
+comptime MI_DOOR_CLOSING = 15
 
 #: The medimg binding and its table's factory entry (bindings/_mojolearn_x_medimg.mojo).
 comptime MI_BINDING = "_mojolearn_x_medimg"
@@ -445,6 +455,250 @@ def _mi_surface(args: PythonObject, hausdorff: Bool, context: PythonObject) rais
     return out.keep
 
 
+# ---------------------------------------------------------------------------------------------------- regions and morphology
+
+
+def _mi_admit_image(source: PythonObject, what: String, where: String, context: PythonObject) raises -> AdmittedBuf:
+    """One image argument as C-order float32 words: a numeric array of 1 to MI_MAX_RANK dimensions, at least one
+    element."""
+    var nk = linalg_keys()
+    classical_admit_value(source, context)
+    var value = source
+    if not classical_is_array(value, context) and py_type(value) is not py_get(context, nk[].k_ndarray):
+        value = classical_view(value, context, what)
+    var pin = AdmittedTypedPin()
+    var view = admitted_typed_once(value, context, pin, True)
+    var rank = len(view.shape)
+    if rank < 1 or rank > MI_MAX_RANK:
+        raise Error("ValueError: " + where + ": " + what + " must have 1 to " + String(MI_MAX_RANK)
+                    + " dimensions, got " + String(rank))
+    var n = view.count()
+    if n == 0:
+        raise Error("ValueError: " + where + ": " + what + " is empty, shape "
+                    + family_repr(admitted_shape_tuple(view.shape)))
+    if n > MI_MAX_ELEMENTS:
+        raise Error("ValueError: " + where + ": " + what + " has " + String(n) + " elements; at most "
+                    + String(MI_MAX_ELEMENTS) + " are supported")
+    var item = 0
+    if _typed_kind(view, item) < 0:
+        raise Error("TypeError: " + where + ": " + what + " must be a numeric array")
+    return admitted_typed_c(view, pin^, "<f4", what, context)
+
+
+@always_inline
+def _mi_code(o0: Int, o1: Int, o2: Int) -> Int:
+    return (o0 + 1) * 9 + (o1 + 1) * 3 + (o2 + 1)
+
+
+def _mi_connectivity_offsets(rank: Int, connectivity: Int) -> List[Int]:
+    """skimage's neighbourhood: every offset on the real axes (the last `rank` of three) with 1 to `connectivity`
+    non-zero steps."""
+    var out = List[Int]()
+    for o0 in range(-1, 2):  # small-loop(three steps per axis)
+        for o1 in range(-1, 2):  # small-loop(three steps per axis)
+            for o2 in range(-1, 2):  # small-loop(three steps per axis)
+                if (rank < 3 and o0 != 0) or (rank < 2 and o1 != 0):
+                    continue
+                var nz = (1 if o0 != 0 else 0) + (1 if o1 != 0 else 0) + (1 if o2 != 0 else 0)
+                if nz >= 1 and nz <= connectivity:
+                    out.append(_mi_code(o0, o1, o2))
+    return out^
+
+
+def _mi_connectivity(v: PythonObject, rank: Int, default: Int, where: String, context: PythonObject) raises -> Int:
+    if v is None:
+        return default
+    var b = native_loaded_module("builtins")
+    if py_type(v) is b.bool or py_type(v) is b.float or family_is_str(v):
+        raise Error("TypeError: " + where + ": connectivity must be an int, got " + family_type_name(v))
+    host_inference_scalar(v, context)
+    var c = Int(py=v)
+    if c < 1 or c > rank:
+        raise Error("ValueError: " + where + ": Connectivity for " + String(rank) + "D image should be in [1, ..., "
+                    + String(rank) + "]. Got " + String(c) + ".")
+    return c
+
+
+def _mi_structure_offsets(v: PythonObject, rank: Int, where: String, context: PythonObject) raises -> List[Int]:
+    """scipy's `structure`: None is the face cross (generate_binary_structure(rank, 1)); else an array of 3 per
+    axis whose non-zero entries are the offsets about its centre (origin 0)."""
+    if v is None:
+        var cross = _mi_connectivity_offsets(rank, 1)
+        cross.append(_mi_code(0, 0, 0))
+        return cross^
+    var st = _mi_admit_image(v, "structure", where, context)
+    if len(st.shape) != rank:
+        raise Error("RuntimeError: " + where + ": structure and input must have same dimensionality")
+    for a in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+        if st.shape[a] != 3:
+            raise Error("ValueError: " + where + ": structure must have length 3 on every axis (a 3^ndim "
+                        + "neighbourhood about its centre); got shape " + family_repr(admitted_shape_tuple(st.shape)))
+    var words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=st.addr)
+    var out = List[Int]()
+    var count = 1
+    for _ in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+        count *= 3
+    for k in range(count):  # small-loop(at most 27 structure entries)
+        if words[k] == Float32(0):
+            continue
+        var o = List[Int](length=MI_MAX_RANK, fill=0)
+        var rest = k
+        var ax = MI_MAX_RANK - 1
+        for _ in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+            o[ax] = rest % 3 - 1
+            rest = rest // 3
+            ax -= 1
+        out.append(_mi_code(o[0], o[1], o[2]))
+    _ = st^
+    return out^
+
+
+def _mi_region_words(shape: List[Int], offsets: List[Int]) -> List[Int]:
+    """The region words (medimg/plan.mojo): rank, the padded lengths, the offset count and codes."""
+    var rank = len(shape)
+    var ints = List[Int]()
+    ints.append(rank)
+    for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK padded lengths)
+        var k = a - (MI_MAX_RANK - rank)
+        ints.append(shape[k] if k >= 0 else 1)
+    ints.append(len(offsets))
+    for k in range(MI_MAX_OFFSETS):  # small-loop(MI_MAX_OFFSETS code words)
+        ints.append(offsets[k] if k < len(offsets) else 13)
+    return ints^
+
+
+def _mi_label(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """skimage.measure.label: args = (slot, label_image, background, return_num, connectivity, numeric_mode,
+    device)."""
+    var where = _where("label")
+    var x = _mi_admit_image(args[1], "label_image", where, context)
+    var rank = len(x.shape)
+    var background = 0.0
+    if args[2] is not None:
+        background = _mi_real(args[2], "background", where, context)
+    var return_num = _mi_flag(args[3], "return_num", where, context)
+    var connectivity = _mi_connectivity(args[4], rank, rank, where, context)
+    var ints = _mi_region_words(x.shape, _mi_connectivity_offsets(rank, connectivity))
+    ints.append(1)
+    var out = admitted_unfilled(x.shape, "<i8", context)
+    var provider = _mi_provider(args, where, context)
+    var count = neural_descriptor_execute(provider, MI_OP_LABEL, [x.addr, out.addr], ints, [background])
+    _ = x^
+    if return_num:
+        return Python.tuple(out.keep, count)
+    return out.keep
+
+
+def _mi_region_sizes(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """region_sizes: args = (slot, label_image, numeric_mode, device); the voxel count of every label 0 .. max."""
+    var where = _where("region_sizes")
+    var x = _mi_admit_image(args[1], "label_image", where, context)
+    var n = 1
+    for a in range(len(x.shape)):  # small-loop(rank <= MI_MAX_RANK)
+        n *= x.shape[a]
+    var provider = _mi_provider(args, where, context)
+    var top = neural_descriptor_execute(provider, MI_OP_LABEL_MAX, [x.addr], [n], List[Float64]())
+    var out = admitted_unfilled([top + 1], "<i8", context)
+    _mi_run(provider, MI_OP_BINCOUNT, [x.addr, out.addr], [n, top + 1], List[Float64]())
+    _ = x^
+    return out.keep
+
+
+def _mi_largest(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """MONAI get_largest_connected_component_mask: args = (slot, img, connectivity, num_components, numeric_mode,
+    device)."""
+    var where = _where("get_largest_connected_component_mask")
+    var x = _mi_admit_image(args[1], "img", where, context)
+    var rank = len(x.shape)
+    var connectivity = _mi_connectivity(args[2], rank, rank, where, context)
+    var b = native_loaded_module("builtins")
+    if py_type(args[3]) is b.bool or py_type(args[3]) is b.float or family_is_str(args[3]) or args[3] is None:
+        raise Error("TypeError: " + where + ": num_components must be an int, got " + family_type_name(args[3]))
+    host_inference_scalar(args[3], context)
+    var picks = Int(py=args[3])
+    if picks < 1:
+        raise Error("ValueError: " + where + ": num_components must be at least 1, got " + String(picks))
+    var ints = _mi_region_words(x.shape, _mi_connectivity_offsets(rank, connectivity))
+    ints.append(picks)
+    var out = admitted_unfilled(x.shape, "<u1", context)
+    var provider = _mi_provider(args, where, context)
+    _mi_run(provider, MI_OP_LARGEST, [x.addr, out.addr], ints, List[Float64]())
+    _ = x^
+    return out.keep
+
+
+def _mi_scipy_fixed(v: PythonObject, what: String, where: String) raises:
+    """A scipy argument accepted at its default only (None, or 0 for an origin)."""
+    if v is None:
+        return
+    raise Error("NotImplementedError: " + where + ": " + what + " is not supported (leave it at its default)")
+
+
+def _mi_origin(v: PythonObject, where: String, context: PythonObject) raises:
+    if _mi_is_seq(v, context):
+        for k in range(len(v)):  # small-loop(one origin per axis)
+            if _mi_real(v[k], "origin", where, context) != 0.0:
+                raise Error("NotImplementedError: " + where + ": a non-zero origin is not supported")
+        return
+    if _mi_real(v, "origin", where, context) != 0.0:
+        raise Error("NotImplementedError: " + where + ": a non-zero origin is not supported")
+
+
+def _mi_fill_holes(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """scipy.ndimage.binary_fill_holes: args = (slot, input, structure, output, origin, numeric_mode, device)."""
+    var where = _where("binary_fill_holes")
+    var x = _mi_admit_image(args[1], "input", where, context)
+    var rank = len(x.shape)
+    var offsets = _mi_structure_offsets(args[2], rank, where, context)
+    _mi_scipy_fixed(args[3], "output", where)
+    _mi_origin(args[4], where, context)
+    var ints = _mi_region_words(x.shape, offsets)
+    var out = admitted_unfilled(x.shape, "<u1", context)
+    var provider = _mi_provider(args, where, context)
+    _mi_run(provider, MI_OP_FILL_HOLES, [x.addr, out.addr], ints, List[Float64]())
+    _ = x^
+    return out.keep
+
+
+def _mi_morph(args: PythonObject, op: Int, context: PythonObject) raises -> PythonObject:
+    """scipy.ndimage binary_erosion / binary_dilation: args = (slot, input, structure, iterations, mask, output,
+    border_value, origin, brute_force, numeric_mode, device); binary_opening / binary_closing: the same order."""
+    var kind = MI_MORPH_ERODE
+    var name = String("binary_erosion")
+    if op == MI_DOOR_DILATION:
+        kind = MI_MORPH_DILATE
+        name = String("binary_dilation")
+    elif op == MI_DOOR_OPENING:
+        kind = MI_MORPH_OPEN
+        name = String("binary_opening")
+    elif op == MI_DOOR_CLOSING:
+        kind = MI_MORPH_CLOSE
+        name = String("binary_closing")
+    var where = _where(name)
+    var x = _mi_admit_image(args[1], "input", where, context)
+    var rank = len(x.shape)
+    var offsets = _mi_structure_offsets(args[2], rank, where, context)
+    var b = native_loaded_module("builtins")
+    if py_type(args[3]) is b.bool or py_type(args[3]) is b.float or family_is_str(args[3]) or args[3] is None:
+        raise Error("TypeError: " + where + ": iterations must be an int, got " + family_type_name(args[3]))
+    host_inference_scalar(args[3], context)
+    var iterations = Int(py=args[3])
+    _mi_scipy_fixed(args[4], "mask", where)
+    _mi_scipy_fixed(args[5], "output", where)
+    var border = 1 if _mi_flag(args[6], "border_value", where, context) else 0
+    _mi_origin(args[7], where, context)
+    _ = _mi_flag(args[8], "brute_force", where, context)
+    var ints = _mi_region_words(x.shape, offsets)
+    ints.append(kind)
+    ints.append(iterations)
+    ints.append(border)
+    var out = admitted_unfilled(x.shape, "<u1", context)
+    var provider = _mi_provider(args, where, context)
+    _mi_run(provider, MI_OP_MORPH, [x.addr, out.addr], ints, List[Float64]())
+    _ = x^
+    return out.keep
+
+
 # ---------------------------------------------------------------------------------------------------- dispatch
 
 
@@ -462,6 +716,16 @@ def x_medimg_operation(operation: Int, var args: PythonObject, context: PythonOb
         return _mi_surface(args, True, context)
     if operation == MI_DOOR_AVERAGE_SURFACE:
         return _mi_surface(args, False, context)
+    if operation == MI_DOOR_LABEL:
+        return _mi_label(args, context)
+    if operation == MI_DOOR_REGION_SIZES:
+        return _mi_region_sizes(args, context)
+    if operation == MI_DOOR_LARGEST:
+        return _mi_largest(args, context)
+    if operation == MI_DOOR_FILL_HOLES:
+        return _mi_fill_holes(args, context)
+    if operation >= MI_DOOR_EROSION and operation <= MI_DOOR_CLOSING:
+        return _mi_morph(args, operation, context)
     raise Error("RuntimeError: mojolearn.medimg: unknown operation " + String(operation))
 
 

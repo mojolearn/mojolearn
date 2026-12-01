@@ -8,9 +8,16 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from medimg.plan import MEDIMG_NATIVE_ABI_NAME, MI_OP_NUMERIC_MODE, MI_OP_OVERLAP, MI_OP_SURFACE
+from medimg.plan import (
+    MEDIMG_NATIVE_ABI_NAME, MI_OP_NUMERIC_MODE, MI_OP_OVERLAP, MI_OP_SURFACE, MI_OP_LABEL, MI_OP_LABEL_MAX,
+    MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES, MI_OP_MORPH,
+)
 from medimg.words import medimg_native_words, MEDIMG_NATIVE_MAX_FLOATS
 from medimg.host.seg_host import medimg_overlap_host, medimg_surface_host
+from medimg.host.region_host import (
+    medimg_label_host, medimg_label_max_host, medimg_bincount_host, medimg_largest_host, medimg_fill_holes_host,
+    medimg_morph_host,
+)
 
 
 def medimg_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -21,8 +28,20 @@ def medimg_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64
     medimg_native_words(op, a, p, f)
     if op == MI_OP_OVERLAP:
         medimg_overlap_host(a, p, f)
+    elif op == MI_OP_SURFACE:
+        medimg_surface_host(a, p, f)
+    elif op == MI_OP_LABEL:
+        return medimg_label_host(a, p, f)
+    elif op == MI_OP_LABEL_MAX:
+        return medimg_label_max_host(a, p, f)
+    elif op == MI_OP_BINCOUNT:
+        medimg_bincount_host(a, p, f)
+    elif op == MI_OP_LARGEST:
+        medimg_largest_host(a, p, f)
+    elif op == MI_OP_FILL_HOLES:
+        medimg_fill_holes_host(a, p, f)
     else:
-        medimg_surface_host(a, p, f)  # MI_OP_SURFACE
+        medimg_morph_host(a, p, f)  # MI_OP_MORPH
     return 0
 
 

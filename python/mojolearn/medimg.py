@@ -20,7 +20,14 @@ Every result is one value per batch item and channel:
   :func:`compute_average_surface_distance`, through an exact Euclidean distance transform with the voxel
   ``spacing`` you give.
 
-Results are float32, like MONAI's. The computation runs on the installation's device, or on the CPU with
+Connected regions and binary morphology take an image of 1 to 3 dimensions:
+
+* :func:`label` (``skimage.measure.label``), :func:`region_sizes` and
+  :func:`get_largest_connected_component_mask` (MONAI);
+* :func:`binary_erosion`, :func:`binary_dilation`, :func:`binary_opening`, :func:`binary_closing` and
+  :func:`binary_fill_holes` (``scipy.ndimage``).
+
+Metric results are float32, like MONAI's; masks are uint8 0 and 1. The computation runs on the installation's device, or on the CPU with
 ``device='cpu'``. In ``identical`` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
 Examples
@@ -35,7 +42,9 @@ from . import _backend as _medimg_backend
 from . import _native_family_bridge as _medimg_bridge
 
 __all__ = ["compute_dice", "compute_iou", "get_confusion_matrix", "compute_confusion_matrix_metric",
-           "compute_volume_similarity", "compute_hausdorff_distance", "compute_average_surface_distance"]
+           "compute_volume_similarity", "compute_hausdorff_distance", "compute_average_surface_distance",
+           "label", "region_sizes", "get_largest_connected_component_mask", "binary_fill_holes", "binary_erosion",
+           "binary_dilation", "binary_opening", "binary_closing"]
 
 # The medimg bindings (the GPU image and its CPU identical image), connected once, at this module's import, never
 # on a call.
@@ -309,3 +318,268 @@ def compute_average_surface_distance(y_pred, y, include_background=False, symmet
     """
     return _DOOR(7, (None, y_pred, y, include_background, symmetric, distance_metric, spacing, numeric_mode,
                      device), _CONTEXT)
+
+
+def label(label_image, background=None, return_num=False, connectivity=None, *, numeric_mode=None, device=None):
+    """Label the connected regions of an integer image (``skimage.measure.label``).
+
+    Neighbouring voxels with the same value belong to one region; voxels equal to ``background`` are labelled 0.
+    Regions are numbered 1, 2, ... in the order of their first voxel in C (raster) order, as scikit-image numbers
+    them.
+
+    Parameters
+    ----------
+    label_image : array_like
+        An image of 1 to 3 dimensions holding integers (any numeric dtype; values must be integers below 2**24 in
+        magnitude).
+    background : int, optional
+        The background value; None is 0.
+    return_num : bool, default False
+        Also return the number of regions.
+    connectivity : int, optional
+        The largest number of axes a neighbour may differ along, 1 to ``ndim``; None is ``ndim`` (every voxel of
+        the 3 x 3 x 3 neighbourhood).
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    labels : mojolearn.Array
+        int64, the shape of ``label_image``.
+    num : int
+        The number of regions (with ``return_num``).
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> img = np.array([[1, 1, 0, 2], [0, 1, 0, 2], [3, 0, 0, 0]])
+    >>> labels, num = mojolearn.medimg.label(img, return_num=True, connectivity=1)
+    >>> num
+    3
+    """
+    return _DOOR(8, (None, label_image, background, return_num, connectivity, numeric_mode, device), _CONTEXT)
+
+
+def region_sizes(label_image, *, numeric_mode=None, device=None):
+    """The number of voxels of every label 0, 1, ..., ``max(label_image)``, as ``np.bincount`` of the flattened
+    labels counts them.
+
+    Parameters
+    ----------
+    label_image : array_like
+        Non-negative integer labels (any numeric dtype), 1 to 3 dimensions, such as :func:`label` returns.
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    mojolearn.Array
+        int64, ``max(label_image) + 1`` counts; entry 0 is the background.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> mojolearn.medimg.region_sizes(np.array([[0, 1, 1], [2, 2, 2]]))
+    """
+    return _DOOR(9, (None, label_image, numeric_mode, device), _CONTEXT)
+
+
+def get_largest_connected_component_mask(img, connectivity=None, num_components=1, *, numeric_mode=None,
+                                         device=None):
+    """Keep the largest connected regions of a binary image
+    (``monai.transforms.utils.get_largest_connected_component_mask``).
+
+    Parameters
+    ----------
+    img : array_like
+        An image of 1 to 3 dimensions; every value other than 0 is foreground.
+    connectivity : int, optional
+        The largest number of axes a neighbour may differ along, 1 to ``ndim``; None is ``ndim``.
+    num_components : int, default 1
+        How many of the largest regions to keep. Regions of equal size are taken in the order of their first
+        voxel.
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    mojolearn.Array
+        uint8 0 and 1, the shape of ``img`` (MONAI returns a bool mask).
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> seg = np.zeros((10, 10), np.uint8); seg[1:4, 1:4] = 1; seg[6:8, 6:9] = 1
+    >>> mojolearn.medimg.get_largest_connected_component_mask(seg)
+    """
+    return _DOOR(10, (None, img, connectivity, num_components, numeric_mode, device), _CONTEXT)
+
+
+def binary_fill_holes(input, structure=None, output=None, origin=0, *, numeric_mode=None, device=None):
+    """Fill the holes of a binary image (``scipy.ndimage.binary_fill_holes``): every background region that does
+    not reach the image border becomes foreground.
+
+    Parameters
+    ----------
+    input : array_like
+        An image of 1 to 3 dimensions; every value other than 0 is foreground.
+    structure : array_like, optional
+        The connectivity of the background, a 3 x ... x 3 array; None is the face cross.
+    output : None
+        A new array is always returned.
+    origin : 0
+        The structure is centred.
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    mojolearn.Array
+        uint8 0 and 1 (scipy returns bool).
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> ring = np.zeros((5, 5), np.uint8); ring[1:4, 1:4] = 1; ring[2, 2] = 0
+    >>> mojolearn.medimg.binary_fill_holes(ring)
+    """
+    return _DOOR(11, (None, input, structure, output, origin, numeric_mode, device), _CONTEXT)
+
+
+def _morph(op, input, structure, iterations, mask, output, border_value, origin, brute_force, numeric_mode, device):
+    return _DOOR(op, (None, input, structure, iterations, mask, output, border_value, origin, brute_force,
+                      numeric_mode, device), _CONTEXT)
+
+
+def binary_erosion(input, structure=None, iterations=1, mask=None, output=None, border_value=0, origin=0,
+                   brute_force=False, *, numeric_mode=None, device=None):
+    """Binary erosion (``scipy.ndimage.binary_erosion``): a voxel stays foreground when every offset of the
+    structure lands on foreground; outside the image reads ``border_value``.
+
+    Parameters
+    ----------
+    input : array_like
+        An image of 1 to 3 dimensions; every value other than 0 is foreground.
+    structure : array_like, optional
+        A 3 x ... x 3 array centred on the voxel; None is the face cross.
+    iterations : int, default 1
+        How many times to erode; less than 1 repeats until nothing changes.
+    mask, output : None
+        Not supported; a new array is always returned.
+    border_value : int, default 0
+        The value outside the image.
+    origin : 0
+        The structure is centred.
+    brute_force : bool, default False
+        Accepted for compatibility; the result is the same.
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    mojolearn.Array
+        uint8 0 and 1 (scipy returns bool).
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> a = np.zeros((7, 7), np.uint8); a[1:6, 2:5] = 1
+    >>> mojolearn.medimg.binary_erosion(a)
+    """
+    return _morph(12, input, structure, iterations, mask, output, border_value, origin, brute_force, numeric_mode,
+                  device)
+
+
+def binary_dilation(input, structure=None, iterations=1, mask=None, output=None, border_value=0, origin=0,
+                    brute_force=False, *, numeric_mode=None, device=None):
+    """Binary dilation (``scipy.ndimage.binary_dilation``): a voxel becomes foreground when the reflected structure
+    centred on it covers a foreground voxel; outside the image reads ``border_value``.
+
+    Parameters
+    ----------
+    input, structure, iterations, mask, output, border_value, origin, brute_force
+        As in :func:`binary_erosion`.
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    mojolearn.Array
+        uint8 0 and 1.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> a = np.zeros((5, 5), np.uint8); a[2, 2] = 1
+    >>> mojolearn.medimg.binary_dilation(a, iterations=2)
+    """
+    return _morph(13, input, structure, iterations, mask, output, border_value, origin, brute_force, numeric_mode,
+                  device)
+
+
+def binary_opening(input, structure=None, iterations=1, output=None, origin=0, mask=None, border_value=0,
+                   brute_force=False, *, numeric_mode=None, device=None):
+    """Binary opening (``scipy.ndimage.binary_opening``): ``iterations`` erosions, then as many dilations.
+
+    Parameters
+    ----------
+    input, structure, iterations, output, origin, mask, border_value, brute_force
+        As in :func:`binary_erosion`.
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    mojolearn.Array
+        uint8 0 and 1.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> a = np.zeros((7, 7), np.uint8); a[1:6, 1:6] = 1; a[0, 3] = 1
+    >>> mojolearn.medimg.binary_opening(a)
+    """
+    return _morph(14, input, structure, iterations, mask, output, border_value, origin, brute_force, numeric_mode,
+                  device)
+
+
+def binary_closing(input, structure=None, iterations=1, output=None, origin=0, mask=None, border_value=0,
+                   brute_force=False, *, numeric_mode=None, device=None):
+    """Binary closing (``scipy.ndimage.binary_closing``): ``iterations`` dilations, then as many erosions.
+
+    Parameters
+    ----------
+    input, structure, iterations, output, origin, mask, border_value, brute_force
+        As in :func:`binary_erosion`.
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    mojolearn.Array
+        uint8 0 and 1.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> a = np.zeros((7, 7), np.uint8); a[1:6, 1:6] = 1; a[3, 3] = 0
+    >>> mojolearn.medimg.binary_closing(a)
+    """
+    return _morph(15, input, structure, iterations, mask, output, border_value, origin, brute_force, numeric_mode,
+                  device)

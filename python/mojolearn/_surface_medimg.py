@@ -16,15 +16,19 @@ FAMILIES = (
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
         # lane nf-medimg (2026-12-01): RECORD OWED (the next release record)
-        training_lanes=("fn-medimg-seg-metrics",),
+        training_lanes=("fn-medimg-seg-metrics", "fn-medimg-regions"),
         inference_lanes=(),
         forest_kinds=(),
         classes=("medimg.compute_dice", "medimg.compute_iou", "medimg.get_confusion_matrix",
                  "medimg.compute_confusion_matrix_metric", "medimg.compute_volume_similarity",
-                 "medimg.compute_hausdorff_distance", "medimg.compute_average_surface_distance"),
+                 "medimg.compute_hausdorff_distance", "medimg.compute_average_surface_distance", "medimg.label",
+                 "medimg.region_sizes", "medimg.get_largest_connected_component_mask", "medimg.binary_fill_holes",
+                 "medimg.binary_erosion", "medimg.binary_dilation", "medimg.binary_opening",
+                 "medimg.binary_closing"),
         display="the medical imaging functions",
-        host_modules=("medimg/host/seg_host.mojo", "medimg/host/native.mojo", "medimg/body.mojo",
-                      "medimg/finish.mojo", "medimg/plan.mojo", "medimg/words.mojo"),
+        host_modules=("medimg/host/seg_host.mojo", "medimg/host/region_host.mojo", "medimg/host/native.mojo",
+                      "medimg/body.mojo", "medimg/region_body.mojo", "medimg/finish.mojo", "medimg/plan.mojo",
+                      "medimg/words.mojo"),
         exports=(
             "x_medimg_host_numeric_mode", "x_medimg_host_vendor", "x_medimg_host_column", "x_medimg_host_sabotage",
             "x_medimg_numeric_mode", "x_medimg_vendor", "medimg_native_api_v1", "x_medimg_call",
@@ -37,5 +41,6 @@ FAMILIES = (
 )
 TRAINING_LANE_NAMES = {
     "fn-medimg-seg-metrics": "the segmentation metrics (overlap counts and surface distances)",
+    "fn-medimg-regions": "connected regions and binary morphology",
 }
-PUBLIC_PENDING_LANES = {"fn-medimg-seg-metrics": "no reference"}
+PUBLIC_PENDING_LANES = {"fn-medimg-seg-metrics": "no reference", "fn-medimg-regions": "no reference"}
