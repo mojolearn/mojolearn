@@ -43,7 +43,7 @@ def _binding():
 # 3b21e609f3. Use TransformerBlock(..., device="cpu") and the Mamba blocks likewise.
 
 
-# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by SAMBA_SHA; code recoverable at SAMBA_SHA^.
+# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
 # (`SambaInference`, the forward-only `SambaStack` language model on the CPU.)
 

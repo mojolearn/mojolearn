@@ -74,7 +74,7 @@ def register_remotestatelifetime(mut module: PythonModuleBuilder) raises:
     py_type_attach(module.module, "_RemoteStateLifetime", existing)
 
 
-# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by SAMBA_SHA; code recoverable at SAMBA_SHA^.
+# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
 # (ParallelNeuralTrainer, whose only arm was SambaStack: its native owner
 # _ParallelNeuralOwner, bindings/parallel_neural_native_door.mojo and the entry

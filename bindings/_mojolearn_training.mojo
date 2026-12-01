@@ -139,7 +139,7 @@ from training.samba_ops import (
 # TOMBSTONE: MOJOLEARN_AFN_SAMBA_FUSE (record read: EXP:2363 DELETED, superseded) deleted 2026-11-15 by lane/expdel2-01-base; code recoverable at 3b87ca11bd.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_SAMBA_FUSE.expdel2-01-base.patch
 # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by SAMBA_SHA; code recoverable at SAMBA_SHA^.
+# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
 # (the fused Samba stack entries samba_afn_tail_train / samba_afn_embedding_backward_tied,
 # providers/python/training_samba_afn_pyapi_*, training/training_samba_afn_run.mojo; the

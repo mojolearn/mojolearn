@@ -20,6 +20,6 @@ def publish_samba_training_primitives() raises:
     var entry: NativeDescriptorCall = native_primitive_v1
     var owner = NATIVE_PRIMITIVE_API.get_or_create_ptr()
     samba_table_publish[SAMBA_TABLE_TRAINING](SambaEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(owner), entry)
-    # TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by SAMBA_SHA; code recoverable at SAMBA_SHA^.
+    # TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
     # (the Samba stack program's publication, core/samba_entry_table_programs.mojo, training/samba_program_entry.mojo)

@@ -95,7 +95,7 @@ def build__mojolearn_runtime_neural_host() -> PythonObject:
         module.def_py_c_function(transformer_public_c, "transformer_public_call")
         module.def_py_c_function(transformer_decode_native_c, "transformer_decode_native_call")
         module.def_py_c_function(mamba_native_c, "mamba_native_call")
-        # TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by SAMBA_SHA; code recoverable at SAMBA_SHA^.
+        # TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
         # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
         # (the entries samba_config_call and samba_native_call and the Samba program handle type)
         module.def_py_c_function(neural_block_c[0], "neural_block_init")

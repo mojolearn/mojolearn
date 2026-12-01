@@ -39,7 +39,7 @@ def tiny_lm():
 # (`tiny_mlp`, SmallMLPTrainer's fixture and its endpoint checks; ParallelNeuralTrainer takes `tiny_samba`.)
 
 
-# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by SAMBA_SHA; code recoverable at SAMBA_SHA^.
+# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
 # (`tiny_samba`, the smallest SambaStack, and ParallelNeuralTrainer's endpoint check.)
 

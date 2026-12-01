@@ -287,8 +287,8 @@ LANES = ("lm-train-step", "lm-forward", "gemm",
          "transformer-forward", "transformer-infer",
          "mamba1-forward", "mamba1-infer", "mamba2-forward", "mamba2-infer",
          "mamba3-forward", "mamba3-infer",
-         # TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01) deleted 2026-12-01 by SAMBA_SHA; code
-         # recoverable at SAMBA_SHA^. The rows samba-train-step, samba-forward, samba-infer and samba-decode-n
+         # TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01) deleted 2026-12-01 by bfa2349717; code
+         # recoverable at bfa2349717^. The rows samba-train-step, samba-forward, samba-infer and samba-decode-n
          # (SambaStack, SambaInference) left with their classes; stored cells stay history.
          # TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted
          # 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^. The rows mlp-train-step, mlp-infer and

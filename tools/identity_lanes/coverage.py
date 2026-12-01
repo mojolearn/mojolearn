@@ -716,7 +716,7 @@ def _(ml, X, yc, yr, Xh=None):
     return _coverage_decode_session(ml, ml.Mamba3Block(w), X, dm, ml.mamba.Mamba3DecodeSession)
 
 
-# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by SAMBA_SHA; code recoverable at SAMBA_SHA^.
+# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
 # (lane `samba-decode-session`: SambaStack.decode_session held to the per-call SambaStack.step.)
 
@@ -779,7 +779,7 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(dict(logits=d(out), held=d(held)))
 
 
-# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by SAMBA_SHA; code recoverable at SAMBA_SHA^.
+# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
 # (lane `samba-optimizer-state`: the stack's resident AdamW state round trip and maximize; the optimizer's
 # state round trip and maximize keep lanes nn-tr-optim-state, optim-io-capability and optim-maximize.)

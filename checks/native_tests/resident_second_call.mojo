@@ -75,7 +75,7 @@ from checks.native_tests.testsuite_cases import check_cases_serial, require
 
 
 comptime RSC_CASES = 6
-# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by SAMBA_SHA; code recoverable at SAMBA_SHA^.
+# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
 # (case 4, the Samba registry: SambaResidentSession and samba_resident_forward twice, the
 # one case that read a counter the product keeps in every build, and its test_samba)

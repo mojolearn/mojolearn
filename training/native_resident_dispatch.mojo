@@ -5,7 +5,7 @@
 # Python object or callback enters this execution module.
 from core.hostptr import f32_ptr, i32_ptr
 from max.gpu.host import DeviceContext
-# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by SAMBA_SHA; code recoverable at SAMBA_SHA^.
+# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
 # (operations 12 to 18 and 24: the SambaResidentSession open, close, busy, forward,
 # train step and accumulated step of training/samba_resident.mojo, and its enabled flag)
