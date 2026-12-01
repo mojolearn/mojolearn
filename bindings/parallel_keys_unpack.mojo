@@ -46,27 +46,14 @@ comptime PARALLEL_BYTE_OPN_FOLD_EXPORT = 24
 
 # `mlp` dispatcher codes (`ops_mlp`).
 comptime PARALLEL_MLP_OPN_INITIALIZE = 0
-comptime PARALLEL_MLP_OPN_SNAPSHOT = 1
-comptime PARALLEL_MLP_OPN_VALIDATE = 2
-comptime PARALLEL_MLP_OPN_FROM_STATE = 3
-comptime PARALLEL_MLP_OPN_PUBLISH = 4
-comptime PARALLEL_MLP_OPN_GRADIENT = 5
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (codes 1..5 and 7: snapshot, validate, from_state, publish, gradient, apply; its two unread keys mlp_slot and
+# checked_of left the table at V4, lane p090n-sambafix.)
 comptime PARALLEL_MLP_OPN_ORDERED_SUM = 6
-comptime PARALLEL_MLP_OPN_APPLY = 7
 
-# `neural` dispatcher codes (`ops_neural`).
-comptime PARALLEL_NEURAL_OPN_INITIALIZE = 0
-comptime PARALLEL_NEURAL_OPN_INIT = 1
-comptime PARALLEL_NEURAL_OPN_INIT_WITH_WORKER = 2
-comptime PARALLEL_NEURAL_OPN_RESTORE = 3
-comptime PARALLEL_NEURAL_OPN_ORDERED_SUM = 4
-comptime PARALLEL_NEURAL_OPN_WORKER = 5
-comptime PARALLEL_NEURAL_OPN_TRAIN = 6
-comptime PARALLEL_NEURAL_OPN_EXPORT_GRADIENTS = 7
-comptime PARALLEL_NEURAL_OPN_CHECKPOINT = 8
-comptime PARALLEL_NEURAL_OPN_CLOSE = 9
-comptime PARALLEL_NEURAL_OPN_EXIT = 10
-comptime PARALLEL_NEURAL_OPN_ENTER = 11
+# TOMBSTONE: SAMBA_PARALLEL_NEURAL_KEYS (the `neural` dispatcher codes PARALLEL_NEURAL_OPN_* and their table ops_neural: unread since ParallelNeuralTrainer left) deleted 2026-12-01 by lane/p090n-sambafix; code recoverable at ff77a6d90c.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA_LEFTOVERS.patch
 
 
 # `forecast` dispatcher codes (`ops_forecast`).
@@ -149,7 +136,6 @@ struct ParallelKeys(Defaultable, Movable):
     var ready: Bool
     var ops_byte: PythonObject
     var ops_mlp: PythonObject
-    var ops_neural: PythonObject
     var ops_forecast: PythonObject
     var ops_shard: PythonObject
     var ops_causal: PythonObject
@@ -241,7 +227,6 @@ struct ParallelKeys(Defaultable, Movable):
     var k_center_norms_: PythonObject
     var k_centers_: PythonObject
     var k_check: PythonObject
-    var k_checked_of: PythonObject
     var k_checkpoint_class: PythonObject
     var k_checkpoint_context: PythonObject
     var k_chunked_lm_head_v2: PythonObject
@@ -330,7 +315,6 @@ struct ParallelKeys(Defaultable, Movable):
     var k_metric: PythonObject
     var k_metric_code_: PythonObject
     var k_min_: PythonObject
-    var k_mlp_slot: PythonObject
     var k_mode: PythonObject
     var k_model: PythonObject
     var k_model_class: PythonObject
@@ -457,7 +441,6 @@ struct ParallelKeys(Defaultable, Movable):
         self.ready = False
         self.ops_byte = PythonObject(None)
         self.ops_mlp = PythonObject(None)
-        self.ops_neural = PythonObject(None)
         self.ops_forecast = PythonObject(None)
         self.ops_shard = PythonObject(None)
         self.ops_causal = PythonObject(None)
@@ -547,7 +530,6 @@ struct ParallelKeys(Defaultable, Movable):
         self.k_center_norms_ = PythonObject(None)
         self.k_centers_ = PythonObject(None)
         self.k_check = PythonObject(None)
-        self.k_checked_of = PythonObject(None)
         self.k_checkpoint_class = PythonObject(None)
         self.k_checkpoint_context = PythonObject(None)
         self.k_chunked_lm_head_v2 = PythonObject(None)
@@ -636,7 +618,6 @@ struct ParallelKeys(Defaultable, Movable):
         self.k_metric = PythonObject(None)
         self.k_metric_code_ = PythonObject(None)
         self.k_min_ = PythonObject(None)
-        self.k_mlp_slot = PythonObject(None)
         self.k_mode = PythonObject(None)
         self.k_model = PythonObject(None)
         self.k_model_class = PythonObject(None)
@@ -762,7 +743,9 @@ struct ParallelKeys(Defaultable, Movable):
 
 # V3 (lane pools-frame, 2026-11-21): `k__id_maps` and `k__token` removed (the IVF holder keeps its
 # maps and token on its native owner, bindings/parallel_shard_native_door.mojo `ParallelIvfOwner`).
-comptime _PARALLEL_KEYS = SharedSlot[ParallelKeys, "MojolearnParallelKeysV3", 2]
+# V4 (lane p090n-sambafix, 2026-12-01): `ops_neural` (ParallelNeuralTrainer's codes) and the unread `k_mlp_slot`
+# and `k_checked_of` (the SMALL_MLP_TRAINER removal) removed; a new name because the layout changed.
+comptime _PARALLEL_KEYS = SharedSlot[ParallelKeys, "MojolearnParallelKeysV4", 2]
 
 
 def _parallel_keys_fill(nk: UnsafePointer[ParallelKeys, MutUntrackedOrigin]) raises:
@@ -851,7 +834,6 @@ def _parallel_keys_fill(nk: UnsafePointer[ParallelKeys, MutUntrackedOrigin]) rai
     nk[].k_center_norms_ = py_key("center_norms_")
     nk[].k_centers_ = py_key("centers_")
     nk[].k_check = py_key("check")
-    nk[].k_checked_of = py_key("checked_of")
     nk[].k_checkpoint_class = py_key("checkpoint_class")
     nk[].k_checkpoint_context = py_key("checkpoint_context")
     nk[].k_chunked_lm_head_v2 = py_key("chunked_lm_head_v2")
@@ -940,7 +922,6 @@ def _parallel_keys_fill(nk: UnsafePointer[ParallelKeys, MutUntrackedOrigin]) rai
     nk[].k_metric = py_key("metric")
     nk[].k_metric_code_ = py_key("metric_code_")
     nk[].k_min_ = py_key("min_")
-    nk[].k_mlp_slot = py_key("mlp_slot")
     nk[].k_mode = py_key("mode")
     nk[].k_model = py_key("model")
     nk[].k_model_class = py_key("model_class")
@@ -1091,28 +1072,8 @@ def _parallel_keys_fill(nk: UnsafePointer[ParallelKeys, MutUntrackedOrigin]) rai
     nk[].ops_byte = ops_byte
     var ops_mlp = Python.dict()
     py_op_add(ops_mlp, "initialize", PARALLEL_MLP_OPN_INITIALIZE)
-    py_op_add(ops_mlp, "snapshot", PARALLEL_MLP_OPN_SNAPSHOT)
-    py_op_add(ops_mlp, "validate", PARALLEL_MLP_OPN_VALIDATE)
-    py_op_add(ops_mlp, "from_state", PARALLEL_MLP_OPN_FROM_STATE)
-    py_op_add(ops_mlp, "publish", PARALLEL_MLP_OPN_PUBLISH)
-    py_op_add(ops_mlp, "gradient", PARALLEL_MLP_OPN_GRADIENT)
     py_op_add(ops_mlp, "ordered_sum", PARALLEL_MLP_OPN_ORDERED_SUM)
-    py_op_add(ops_mlp, "apply", PARALLEL_MLP_OPN_APPLY)
     nk[].ops_mlp = ops_mlp
-    var ops_neural = Python.dict()
-    py_op_add(ops_neural, "initialize", PARALLEL_NEURAL_OPN_INITIALIZE)
-    py_op_add(ops_neural, "init", PARALLEL_NEURAL_OPN_INIT)
-    py_op_add(ops_neural, "init_with_worker", PARALLEL_NEURAL_OPN_INIT_WITH_WORKER)
-    py_op_add(ops_neural, "restore", PARALLEL_NEURAL_OPN_RESTORE)
-    py_op_add(ops_neural, "ordered_sum", PARALLEL_NEURAL_OPN_ORDERED_SUM)
-    py_op_add(ops_neural, "worker", PARALLEL_NEURAL_OPN_WORKER)
-    py_op_add(ops_neural, "train", PARALLEL_NEURAL_OPN_TRAIN)
-    py_op_add(ops_neural, "export_gradients", PARALLEL_NEURAL_OPN_EXPORT_GRADIENTS)
-    py_op_add(ops_neural, "checkpoint", PARALLEL_NEURAL_OPN_CHECKPOINT)
-    py_op_add(ops_neural, "close", PARALLEL_NEURAL_OPN_CLOSE)
-    py_op_add(ops_neural, "exit", PARALLEL_NEURAL_OPN_EXIT)
-    py_op_add(ops_neural, "enter", PARALLEL_NEURAL_OPN_ENTER)
-    nk[].ops_neural = ops_neural
     var ops_forecast = Python.dict()
     py_op_add(ops_forecast, "initialize", PARALLEL_FORECAST_OPN_INITIALIZE)
     py_op_add(ops_forecast, "predict_arima", PARALLEL_FORECAST_OPN_PREDICT_ARIMA)

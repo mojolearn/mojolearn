@@ -20,7 +20,7 @@ __all__ = ["LSTMRegressor", "LSTMClassifier", "GRURegressor", "GRUClassifier", "
            "StepLR", "ExponentialLR", "OneCycleLR", "LayerNorm", "layer_norm_forward",
            "layer_norm_backward", "Theta", "OptimizedTheta", "DynamicTheta", "DynamicOptimizedTheta",
            "AutoTheta", "CrostonClassic", "CrostonOptimized", "CrostonSBA", "ETS", "DampedETS", "GARCH", "ProphetForecaster", "MoEBlock",
-           "Sequential", "UNet", "Conv3d", "ConvTranspose2d", "ConvTranspose3d", "Upsample",
+           "Sequential", "UNet", "LanguageModel", "Conv3d", "ConvTranspose2d", "ConvTranspose3d", "Upsample",
            "SCVI",  # lane scvi-2
            "AFNO2D"]  # fft-3
 
@@ -32,6 +32,7 @@ _LAZY_EXPORTS = {
     'MLPRegressor': ('_x_sequence_mlp', 'MLPRegressor'),
     'Sequential': ('_x_sequence_model', 'Sequential'),
     'UNet': ('_x_sequence_unet', 'UNet'),
+    'LanguageModel': ('_x_sequence_language_model', 'LanguageModel'),  # lane p090n-bytelm
     # nn-layers-3d: the Sequential layer objects
     'Conv3d': ('_x_sequence_layers', 'Conv3d'),
     'ConvTranspose2d': ('_x_sequence_layers', 'ConvTranspose2d'),

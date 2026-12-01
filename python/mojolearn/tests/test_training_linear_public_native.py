@@ -211,11 +211,62 @@ def test_public_linear_refuses_replaced_native_entry(monkeypatch, operation):
 # checks/native_tests/training_primitives.mojo `_linear` / `_linear_gpu`.
 
 
-def test_existing_linear_backward_aligned_accumulation_contract():
-    from mojolearn.tests import test_samba_surface as existing
-    report = existing.Report()
-    existing.arm_accumulation(report)
-    assert report.rows and not report.failures, report.failures
+def _hashed(shape, salt, scale=1.0):
+    # Deterministic non-uniform float32 test data (integer hash, never np.random).
+    n = int(np.prod(shape))
+    x = (np.arange(n, dtype=np.uint64) * np.uint64(0x9E3779B97F4A7C15) + np.uint64(salt))
+    x ^= x >> np.uint64(29)
+    x = x * np.uint64(0xBF58476D1CE4E5B9)
+    x ^= x >> np.uint64(32)
+    u = (x & np.uint64(0xFFFFFF)).astype(np.float64) / float(1 << 24)
+    return ((u - 0.5) * 2.0 * scale).astype(np.float32).reshape(shape)
+
+
+def _bits(x):
+    return np.ascontiguousarray(x, dtype=np.float32).tobytes()
+
+
+def test_linear_backward_aligned_accumulation_contract():
+    # The clause 9.2 accumulation contract on the public training primitives:
+    # the balanced-tree combination of A aligned microbatch weight gradients
+    # equals the unsplit gradient bit for bit; misaligned splits and counts
+    # that are not a power of two are refused by name; step_accumulated is
+    # step over the tree-combined gradient. Product outputs compared with
+    # product outputs only. (Rebuilt from the Samba surface's ACCUM arm on
+    # the kept primitives when that surface was removed.)
+    mode = "identical"
+    assert T.accumulation_is_aligned(512, 2, numeric_mode=mode)
+    assert T.accumulation_is_aligned(512, 4, numeric_mode=mode)
+    assert not T.accumulation_is_aligned(512, 8, numeric_mode=mode)
+    assert not T.accumulation_is_aligned(512, 3, numeric_mode=mode)
+    assert not T.accumulation_is_aligned(300, 2, numeric_mode=mode)
+    m, n, k = 512, 96, 64
+    a, w, dc = _hashed((m, k), 11), _hashed((n, k), 12), _hashed((m, n), 13, 0.01)
+    _, dw_full = T.linear_backward(dc, a, w, numeric_mode=mode)
+    for steps in (2, 4):
+        rows = m // steps
+        pieces = [T.linear_backward(dc[i * rows:(i + 1) * rows], a[i * rows:(i + 1) * rows], w,
+                                    numeric_mode=mode)[1] for i in range(steps)]
+        combined = T.accumulate_grads(pieces, tokens=m, numeric_mode=mode)
+        assert _bits(combined) == _bits(dw_full), steps
+    pieces = [T.linear_backward(dc[i * 64:(i + 1) * 64], a[i * 64:(i + 1) * 64], w, numeric_mode=mode)[1]
+              for i in range(8)]
+    with pytest.raises(Exception, match="MISALIGNED"):
+        T.accumulate_grads(pieces, 512, numeric_mode=mode)
+    with pytest.raises(Exception, match="POWER OF TWO"):
+        T.accumulate_grads(pieces[:3], 512, numeric_mode=mode)
+    with pytest.raises(ValueError, match="power of two"):
+        T.AdamW([np.array(w)], accumulation_steps=3, numeric_mode=mode)
+    p1 = _hashed((k,), 18)
+    p2 = p1.copy()
+    o1 = T.AdamW([p1], lr=1e-2, accumulation_steps=2, numeric_mode=mode)
+    o2 = T.AdamW([p2], lr=1e-2, numeric_mode=mode)
+    g0, g1 = _hashed((k,), 19), _hashed((k,), 20)
+    o1.step_accumulated([[g0], [g1]], tokens=256)
+    o2.step([T.accumulate_grads([g0, g1], tokens=256, numeric_mode=mode)])
+    assert _bits(p1) == _bits(p2)
+    with pytest.raises(ValueError, match="accumulation_steps"):
+        o1.step_accumulated([[g0]], 256)
 
 
 @pytest.fixture

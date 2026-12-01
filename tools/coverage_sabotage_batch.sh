@@ -140,28 +140,12 @@ if [ -n "${SAB_REQUIRED_BACKEND:-}" ] && [ "$BACKEND" != "$SAB_REQUIRED_BACKEND"
     exit 4
 fi
 log "loaded backend: $BACKEND"
-CPU_ONLY_LANES=""
-if [ "$GPU_SIDE" = yes ]; then
-    CPU_ONLY_LANES=$(PYTHONPATH="$ROOT/tools:$ROOT/python" "${PY[@]}" -c '
-import sys
-from identity_break import GPU_INSTALL_CPU_NA
-print(",".join(name for name in sys.argv[1].split(",") if name in GPU_INSTALL_CPU_NA))
-' "$LANES") || exit 4
-fi
+# The separate CPU-only run of the lanes excluded on a GPU installation's CPU side (the SambaStack lanes) was deleted
+# with that table (lane p090n-sambafix, 2026-12-01): no lane is excluded on a GPU installation's CPU side.
 run_cols() { # $1 = clean | sab | restored
-    local tag=$1 host_pid="" rc host_rc=0 col
+    local tag=$1 rc col
     local cols=(cpu)
     [ "$GPU_SIDE" = no ] || cols+=(device)
-    [ -z "$CPU_ONLY_LANES" ] || cols+=(cpu_only)
-    if [ -n "$CPU_ONLY_LANES" ]; then
-        # SambaStack uses the host training provider on a CPU-only installation. The
-        # fresh process must load that set, including the actual patched
-        # host bindings for the sabotaged phase. Its records stay separate.
-        MOJOLEARN_VENDOR=cpu MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/python" "${PY[@]}" tools/identity_break.py \
-            --require-backend cpu --side cpu --lanes "$CPU_ONLY_LANES" --fixtures "$FIXTURES" --repeats 1 \
-            --json "$OUT/${tag}_cpu_only.pending.$$.json" > "$OUT/${tag}_cpu_only.log" 2>&1 &
-        host_pid=$!
-    fi
     if [ "$GPU_SIDE" = yes ]; then
         MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/python" "${PY[@]}" tools/identity_break.py \
             --require-backend "$BACKEND" --lanes "$LANES" --fixtures "$FIXTURES" --repeats 1 --side both \
@@ -173,12 +157,8 @@ run_cols() { # $1 = clean | sab | restored
             > "$OUT/${tag}_sides.log" 2>&1
     fi
     rc=$?
-    if [ -n "$host_pid" ]; then
-        wait "$host_pid" || host_rc=$?
-        log "RUN $tag CPU-only lanes=$CPU_ONLY_LANES rc=$host_rc"
-    fi
     log "RUN $tag sides=$([ "$GPU_SIDE" = yes ] && echo both || echo cpu) rc=$rc"
-    if [ "$tag" != sab ] && { [ "$rc" -ne 0 ] || [ "$host_rc" -ne 0 ]; }; then
+    if [ "$tag" != sab ] && [ "$rc" -ne 0 ]; then
         return 1
     fi
     # Faulted fixtures can return nonzero. Judge the records this process
@@ -312,14 +292,13 @@ for arm in ${ARMS//,/ }; do
     sideargs=()
     cols=(cpu)
     [ "$GPU_SIDE" = no ] || cols+=(device)
-    [ -z "$CPU_ONLY_LANES" ] || cols+=(cpu_only)
     for col in "${cols[@]}"; do
         [ -f "$OUT/clean_$col.json" ] || continue
-        case "$col" in cpu) s=cpu ;; device) s=gpu ;; cpu_only) s=cpu-only ;; esac
+        case "$col" in cpu) s=cpu ;; device) s=gpu ;; esac
         sideargs+=(--$s-clean "$OUT/clean_$col.json" --$s-sabotaged "$OUT/sab_$col.json" --$s-restored "$OUT/restored_$col.json")
         # A committed review (tools/identity_lanes/coverage_sabotage_reviews.json) binds to the faulted side's
         # records only when the sabotaged cell refused with the reviewed first line under the reviewed patch bytes.
-        case "+$side+" in *+${s%-only}+*)
+        case "+$side+" in *+$s+*)
             [ -f "$OUT/evidence_${arm}_$col.json" ] || "${PY[@]}" tools/coverage_sabotage.py review --arm "$arm" \
                 --clean "$OUT/clean_$col.json" --sabotaged "$OUT/sab_$col.json" --restored "$OUT/restored_$col.json" \
                 --out "$OUT/evidence_${arm}_$col.json" > "$OUT/review_${arm}_$col.txt" 2>&1

@@ -96,7 +96,6 @@ test_cpu_training_gp.py	0	ok	1.4	147	-	logs/test_cpu_training_gp.py.log
 test_cpu_training_mamba.py	0	ok	1.7	148	-	logs/test_cpu_training_mamba.py.log
 test_cpu_training_misc.py	0	ok	1.7	147	-	logs/test_cpu_training_misc.py.log
 test_cpu_training_par_classical.py	0	ok	1.9	145	-	logs/test_cpu_training_par_classical.py.log
-test_cpu_training_samba.py	0	ok	1.7	146	-	logs/test_cpu_training_samba.py.log
 test_cross_vendor.py	0	ok	8.4	313	682	logs/test_cross_vendor.py.log
 test_cross_vendor_boundary.py	0	ok	5.5	323	682	logs/test_cross_vendor_boundary.py.log
 test_cross_vendor_coordinator_native.py	0	ok	6.2	311	682	logs/test_cross_vendor_coordinator_native.py.log
@@ -513,10 +512,7 @@ test_parallel_forecasting.py	0	ok	50.4	1639	1364	logs/test_parallel_forecasting.
 test_parallel_forest_first_call.py	0	ok	32.4	1563	1364	logs/test_parallel_forest_first_call.py.log
 test_parallel_gaussian_process.py	0	ok	26.1	1637	1364	logs/test_parallel_gaussian_process.py.log
 test_parallel_host_shards.py	0	ok	12.9	1635	1364	logs/test_parallel_host_shards.py.log
-test_parallel_mlp_native.py	0	ok	2.4	158	-	logs/test_parallel_mlp_native.py.log
 test_parallel_model_selection.py	0	ok	63.7	1767	1366	logs/test_parallel_model_selection.py.log
-test_parallel_neural_admission.py	0	ok	14.8	1614	1364	logs/test_parallel_neural_admission.py.log
-test_parallel_neural_native.py	0	ok	45.7	1651	2046	logs/test_parallel_neural_native.py.log
 test_parallel_pool_numpy_parity.py	0	ok	7.9	1644	682	logs/test_parallel_pool_numpy_parity.py.log
 test_parallel_public_drivers.py	0	ok	54.1	1710	2730	logs/test_parallel_public_drivers.py.log
 test_parallel_shard_payloads.py	0	ok	60.2	1647	2046	logs/test_parallel_shard_payloads.py.log
@@ -587,19 +583,6 @@ test_runtime_sequential_partition.py	0	ok	2.1	158	-	logs/test_runtime_sequential
 test_safetensors_f16_py310.py	0	ok	1.2	148	-	logs/test_safetensors_f16_py310.py.log
 test_safetensors_mmap_exporter_without_corpus.py	0	ok	2.8	146	-	logs/test_safetensors_mmap_exporter_without_corpus.py.log
 test_safetensors_native_ndarray.py	0	ok	5.0	314	92	logs/test_safetensors_native_ndarray.py.log
-test_samba_attention_wiring.py	0	ok	8.6	1650	682	logs/test_samba_attention_wiring.py.log
-test_samba_checkpoint_native.py	0	ok	11.5	1659	682	logs/test_samba_checkpoint_native.py.log
-test_samba_config_native.py	0	ok	3.5	149	-	logs/test_samba_config_native.py.log
-test_samba_construct_native.py	0	ok	7.1	1634	682	logs/test_samba_construct_native.py.log
-test_samba_cpu_inference_native.py	0	ok	9.5	1648	682	logs/test_samba_cpu_inference_native.py.log
-test_samba_decode_session.py	0	ok	9.5	1638	682	logs/test_samba_decode_session.py.log
-test_samba_device_boundary.py	0	ok	10.0	1647	682	logs/test_samba_device_boundary.py.log
-test_samba_gradients_native.py	0	ok	9.4	1647	682	logs/test_samba_gradients_native.py.log
-test_samba_inference_native.py	0	ok	8.2	1649	682	logs/test_samba_inference_native.py.log
-test_samba_native_admission.py	0	ok	8.6	1634	682	logs/test_samba_native_admission.py.log
-test_samba_state_native.py	0	ok	8.6	1642	682	logs/test_samba_state_native.py.log
-test_samba_step_native.py	0	ok	8.8	1655	682	logs/test_samba_step_native.py.log
-test_samba_target_count_contract.py	0	ok	7.3	1646	682	logs/test_samba_target_count_contract.py.log
 test_sc_graph.py	0	ok	8.5	1647	682	logs/test_sc_graph.py.log
 test_scaler_complex_warning_native.py	0	ok	6.1	321	12	logs/test_scaler_complex_warning_native.py.log
 test_scaler_device_boundary.py	0	ok	17.6	1752	682	logs/test_scaler_device_boundary.py.log
@@ -655,9 +638,6 @@ test_shap_meta_native.py	0	ok	10.1	1786	686	logs/test_shap_meta_native.py.log
 test_sk_validate_native_admission.py	0	ok	7.7	1643	682	logs/test_sk_validate_native_admission.py.log
 test_skewed_chi2_native_capability.py	0	ok	5.4	326	-	logs/test_skewed_chi2_native_capability.py.log
 test_sklearn_compat.py	0	ok	62.5	521	-	logs/test_sklearn_compat.py.log
-test_small_mlp_device_boundary.py	0	ok	7.9	1645	682	logs/test_small_mlp_device_boundary.py.log
-test_small_mlp_surface.py	0	ok	10.2	1635	682	logs/test_small_mlp_surface.py.log
-test_small_mlp_tensor_errors.py	0	ok	4.8	347	-	logs/test_small_mlp_tensor_errors.py.log
 test_spatial_neighbors.py	0	ok	4.6	328	1076	logs/test_spatial_neighbors.py.log
 test_spatial_stats.py	0	ok	9.0	1641	682	logs/test_spatial_stats.py.log
 test_special_ops_boundary.py	0	ok	8.4	1638	682	logs/test_special_ops_boundary.py.log
@@ -721,7 +701,6 @@ test_umap_surface.py	0	ok	12.4	1637	682	logs/test_umap_surface.py.log
 test_umap_transform.py	0	ok	8.0	1638	682	logs/test_umap_transform.py.log
 test_user_objects_native.py	0	ok	1.7	148	-	logs/test_user_objects_native.py.log
 test_vdf2_public_device.py	0	ok	2.3	310	-	logs/test_vdf2_public_device.py.log
-test_vdf2_tok_device.py	0	ok	10.4	1615	682	logs/test_vdf2_tok_device.py.log
 test_vdf2_tokmodel_device.py	0	ok	6.9	312	12	logs/test_vdf2_tokmodel_device.py.log
 test_vdf_linalg_device.py	0	ok	8.7	1643	682	logs/test_vdf_linalg_device.py.log
 test_vdf_meta_device.py	0	ok	8.9	1651	682	logs/test_vdf_meta_device.py.log

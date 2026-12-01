@@ -44,7 +44,7 @@ _NOT_FOR_RIDGE_UNITS = {
     "_mojolearn_runtime_catalog_host",
 }
 _NOT_FOR_RIDGE_MODULES = {
-    "mamba", "_mamba_impl", "transformer", "_transformer_impl", "training", "_samba_impl", "models",
+    "mamba", "_mamba_impl", "transformer", "_transformer_impl", "training", "models",
     "embedding", "ensemble", "randomforest", "extratrees", "_expansion_trees", "_expansion_sequence",
     "_expansion_cnn", "_expansion_ann", "hdbscan", "_gp_impl", "_gpc_impl", "_ivf_impl", "umap",
     "parallel_training", "parallel_classical", "parallel_ensemble", "lm_corpus",
@@ -237,7 +237,7 @@ def test_neural_inference_imports_alone():
     _family("""
 import mojolearn.neural_inference as ni
 from mojolearn import _native_neural_bridge as bridge
-assert ni.MLPInference.__name__ == "MLPInference" and ni.SambaInference.__name__ == "SambaInference"
+assert callable(ni._causal_native_connections)
 assert bridge.RUNTIME is not None and type(bridge.CONTEXT) is dict
 assert "mojolearn.models.causal_lm" in sys.modules
 """)

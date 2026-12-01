@@ -101,7 +101,7 @@ comptime OPTIMIZER_OPN_EMBEDDING_FORWARD = 80
 comptime OPTIMIZER_OPN_EMBEDDING_BACKWARD = 81
 comptime OPTIMIZER_OPN_CROSS_ENTROPY = 82
 comptime OPTIMIZER_OPN_CHUNKED_LM_HEAD_LOSS = 83
-comptime OPTIMIZER_OPN_SAMBA_HEAD_LOSS = 84
+# operation 84 (samba_head_loss) left with its entry, 2026-12-01 (lane p090n-sambafix); the number is not reused
 comptime OPTIMIZER_OPN_MLP_INFERENCE_SESSIONS = 85
 comptime OPTIMIZER_OPN_BINDING = 86
 comptime OPTIMIZER_OPN_RAW_IO = 87
@@ -186,6 +186,7 @@ struct OptimizerKeys(Defaultable, Movable):
     var k_kind: PythonObject
     var k_linear_backward_dev: PythonObject
     var k_linear_forward_dev: PythonObject
+    var k_linear_forward: PythonObject
     var k_rms_norm_forward_dev: PythonObject
     var k_rms_norm_backward_dev: PythonObject
     var k_embedding_forward_dev: PythonObject
@@ -298,6 +299,7 @@ struct OptimizerKeys(Defaultable, Movable):
         self.k_kind = PythonObject(None)
         self.k_linear_backward_dev = PythonObject(None)
         self.k_linear_forward_dev = PythonObject(None)
+        self.k_linear_forward = PythonObject(None)
         self.k_rms_norm_forward_dev = PythonObject(None)
         self.k_rms_norm_backward_dev = PythonObject(None)
         self.k_embedding_forward_dev = PythonObject(None)
@@ -355,7 +357,7 @@ struct OptimizerKeys(Defaultable, Movable):
         self.k_weight_decay = PythonObject(None)
 
 
-comptime _OPTIMIZER_KEYS = SharedSlot[OptimizerKeys, "MojolearnOptimizerKeysV2"]
+comptime _OPTIMIZER_KEYS = SharedSlot[OptimizerKeys, "MojolearnOptimizerKeysV3"]
 
 
 def _optimizer_keys_fill(nk: UnsafePointer[OptimizerKeys, MutUntrackedOrigin]) raises:
@@ -414,6 +416,7 @@ def _optimizer_keys_fill(nk: UnsafePointer[OptimizerKeys, MutUntrackedOrigin]) r
     nk[].k_kind = py_key("kind")
     nk[].k_linear_backward_dev = py_key("linear_backward_dev")
     nk[].k_linear_forward_dev = py_key("linear_forward_dev")
+    nk[].k_linear_forward = py_key("linear_forward")
     nk[].k_rms_norm_forward_dev = py_key("rms_norm_forward_dev")
     nk[].k_rms_norm_backward_dev = py_key("rms_norm_backward_dev")
     nk[].k_embedding_forward_dev = py_key("embedding_forward_dev")
@@ -556,7 +559,6 @@ def _optimizer_keys_fill(nk: UnsafePointer[OptimizerKeys, MutUntrackedOrigin]) r
     py_op_add(ops, "embedding_backward", OPTIMIZER_OPN_EMBEDDING_BACKWARD)
     py_op_add(ops, "cross_entropy", OPTIMIZER_OPN_CROSS_ENTROPY)
     py_op_add(ops, "chunked_lm_head_loss", OPTIMIZER_OPN_CHUNKED_LM_HEAD_LOSS)
-    py_op_add(ops, "samba_head_loss", OPTIMIZER_OPN_SAMBA_HEAD_LOSS)
     py_op_add(ops, "mlp_inference_sessions", OPTIMIZER_OPN_MLP_INFERENCE_SESSIONS)
     py_op_add(ops, "binding", OPTIMIZER_OPN_BINDING)
     py_op_add(ops, "raw_io", OPTIMIZER_OPN_RAW_IO)

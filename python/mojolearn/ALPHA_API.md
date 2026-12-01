@@ -18,8 +18,7 @@ to those components, or importing under
 | Transformer | `mojolearn.transformer.TransformerBlock`, `TransformerState` | `_mojolearn_transformer` | Supplied-weight FP32 decoder-block forward, prefill and decode with explicit KV state |
 | Mamba | `mojolearn.mamba.Mamba1Block`, `Mamba2Block`, `Mamba3Block` and their state classes | `_mojolearn_mamba` | Explicit-weight block operations and recurrent states; each class documents its supported configuration |
 | Optimizers and losses | `mojolearn.training` | `_mojolearn_training` | SGD, Adam, AdamW, L2 gradient clipping, class-index cross entropy with optional logits gradient |
-| CPU neural inference | `mojolearn.MLPInference`, `mojolearn.SambaInference` (`mojolearn.neural_inference`); the blocks with `device="cpu"` | `_mojolearn_neural_host` (a CPU binding under `mojolearn/host/`, loaded by path, `bindings/build_neural_host.sh`) | Forward only, from weights trained on a GPU: `MLPInference.from_checkpoint(path).predict_logits(X)` for a `SmallMLPTrainer` checkpoint, and `TransformerBlock(weights, n_heads=..., device="cpu").forward(x, lengths=None)`, `Mamba1Block(weights, device="cpu")`, `Mamba2Block(weights, dt_limit=..., device="cpu")` and `Mamba3Block(weights, device="cpu").forward(x, lengths=None)`; `SambaInference.from_checkpoint(path).forward(ids, lengths=None)` for `SambaStack.save_checkpoint` files (`SambaInference(config, weights)` too). The byte LM's is `LanguageModelInference.from_checkpoint` (`byte_lm` family). No state, step or backward; no training |
-| Small MLP training | `mojolearn.neural_network.SmallMLPTrainer` | `_mojolearn_linalg`, `_mojolearn_training` | Fixed 8→16→3 FP32 ReLU, mean cross entropy and AdamW; batch 1–256 |
+| CPU neural inference | the blocks with `device="cpu"` | `_mojolearn_neural_host` (a CPU binding under `mojolearn/host/`, loaded by path, `bindings/build_neural_host.sh`) | Forward only, from weights trained on a GPU: `TransformerBlock(weights, n_heads=..., device="cpu").forward(x, lengths=None)`, `Mamba1Block(weights, device="cpu")`, `Mamba2Block(weights, dt_limit=..., device="cpu")` and `Mamba3Block(weights, device="cpu").forward(x, lengths=None)`. The byte LM's is `LanguageModelInference.from_checkpoint` (`byte_lm` family). No state, step or backward; no training |
 | Small byte-LM training | `mojolearn.language_model.SmallByteLanguageModelTrainer` | `_mojolearn_byte_lm` | Fixed two-block FP32 next-byte model, full gradients and AdamW; CUDA/HIP IDENTICAL only |
 | Byte-level BPE tokenizer | `mojolearn.tokenizer.BpeTokenizer` or `mojolearn.BpeTokenizer` | `_mojolearn_tokenizer_host` (a CPU binding under `mojolearn/host/`, built from source with `bindings/build_tokenizer_host.sh`; the same binary on every box, there is no GPU path) | byte-level BPE in the GPT-2 format over a vocabulary the user supplies; mojolearn ships none. `BpeTokenizer.from_files(encoder_json, vocab_bpe)`, `from_ranks_file(path)` or `from_token_bytes(tokens)`; `BpeTokenizer()` refuses by name. `encode`/`encode_bytes` and `decode`/`decode_bytes`, ids in [0, `n_vocab`), `<|endoftext|>` = `n_vocab - 1` only with `allow_endoftext=True`; held id for id to a second Python encoder over a synthetic vocabulary mojolearn trains itself. `encode_batch` encodes a list of documents in one binding call, each document's ids those of encoding it alone; `decode_batch`/`decode_bytes_batch` loop over `decode_bytes`. No other pre-tokenizer pattern |
 
@@ -127,21 +126,14 @@ provide automatic differentiation or a failure-rollback contract. Their
 docstrings describe reductions, ignore indices, smoothing, optimizer settings
 and refusals.
 
-## Fixed small trainers
+## Fixed small trainer
 
-Both trainers copy caller weights, serialize state updates with a lock, and
-publish a completed update only after native work succeeds. Their state
+The small byte-LM trainer copies caller weights, serializes state updates with a
+lock, and publishes a completed update only after native work succeeds. Its state
 snapshots and separate canonical JSON checkpoints retain all parameters,
 moments, flags, optimizer configuration, step and data-schedule descriptor.
-The caller supplies the next batch after resume; neither trainer fetches data
+The caller supplies the next batch after resume; the trainer never fetches data
 or silently changes the process-selected numeric mode.
-
-`SmallMLPTrainer(weight1, bias1, weight2, bias2, data_schedule=...)` requires
-FP32 shapes `(16, 8)`, `(16,)`, `(3, 16)` and `(3,)`. `train_step(X, targets,
-return_input_grad=True)` returns pre-update loss/logits and all parameter
-gradients, with an optional input gradient. `predict_logits(X)`, `state_dict`,
-`load_state_dict`, `save_checkpoint` and `from_checkpoint` are available.
-The process must already select IDENTICAL.
 
 `SmallByteLanguageModelTrainer(parameters, data_schedule=...)` accepts copied
 FP32 flat weights of length 34,944 or its exact 20-name parameter registry,

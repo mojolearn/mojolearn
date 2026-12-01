@@ -30,8 +30,7 @@
 #   * BOTH SIDES: the drivers whose shards a CPU-only installation runs on the host bindings in the native local
 #     pool (the Python-sharded drivers, bindings/parallel_shard_native_door.mojo; the forecasting drivers,
 #     bindings/parallel_forecast_native_door.mojo; the parallel cross-validation, bindings/parallel_cv_native_run.mojo
-#     cv_vendor_admit; ParallelCausalLM's CPU route, bindings/parallel_causal_native_run.mojo; ParallelNeuralTrainer,
-#     whose base lane neural-trainer-unfused runs on the CPU column). In a process with a GPU set these drivers
+#     cv_vendor_admit; ParallelCausalLM's CPU route, bindings/parallel_causal_native_run.mojo). In a process with a GPU set these drivers
 #     choose their route from the installation, not from the member's device: the shard and forecasting doors
 #     refuse a member that says device='cpu' (`_member_device`), so their CPU side FAILS on a GPU installation
 #     until that door runs the host shards for it. That is the product gap this lane reports, not hides.
@@ -43,7 +42,7 @@
 # helpers carry the `_parallel_single_` prefix, nothing existing is rebound. `_one_sided` and ONE_SIDED come from
 # the harness (sub-lane vdv-harness).
 
-#: The one device every lane hands its driver. Literal on purpose (as forest-shard and neural-trainer-unfused do):
+#: The one device every lane hands its driver. Literal on purpose (as forest-shard does):
 #: the claim is one device with logical shards, never a device list read from the environment.
 _PARALLEL_SINGLE_DEVICES = (0,)
 
@@ -58,36 +57,6 @@ def _parallel_single_check(parts, *pairs):
     mismatch = _oracle_mismatch(*pairs)
     if mismatch:
         raise NumericalMismatch(mismatch, parts)
-
-
-def _parallel_single_flat(value):
-    """The numeric arrays of a nested result (dict by sorted key, list, tuple, array, scalar), in a fixed order,
-    for `_h`. Text is encoded through `_hf_text`; None contributes nothing."""
-    out = []
-
-    def walk(v):
-        if v is None:
-            return
-        if isinstance(v, dict):
-            for k in sorted(v, key=str):  # glue: fixed order over a result record's keys
-                walk(v[k])
-        elif isinstance(v, (list, tuple)):
-            for x in v:  # glue: the record's items in their own order
-                walk(x)
-        elif isinstance(v, (str, bytes)):
-            out.append(_hf_text(v if isinstance(v, str) else v.decode("latin-1")))
-        else:
-            a = np.asarray(v)
-            if a.dtype == object and a.ndim == 0:
-                # an opaque record value: its type name, never its repr (an address)
-                out.append(_hf_text(type(v).__name__))
-            elif a.dtype == object:
-                for x in a.ravel().tolist():  # glue: an object array's items
-                    walk(x)
-            else:
-                out.append(np.ascontiguousarray(a))
-    walk(value)
-    return out
 
 
 # ================================================================ ONE-SIDED (no CPU form): the cooperative drivers
@@ -926,45 +895,10 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(parts)
 
 
-# ---------------------------------------------------------------- ParallelNeuralTrainer: checkpoint and gradients
-
-@lane("psd-neural-trainer-ckpt")
-def _(ml, X, yc, yr, Xh=None):
-    """ParallelNeuralTrainer over the neural-trainer-unfused lane's SmallMLPTrainer, one device, two logical
-    shards: two steps, `export_gradients` and `checkpoint`, then `from_checkpoint` and a third step on the
-    restored and the live trainer, whose gradients and checkpoints must agree."""
-    from mojolearn.parallel_training import ParallelNeuralTrainer
-    dev = _PARALLEL_SINGLE_DEVICES
-    w = [((np.arange(int(np.prod(s)), dtype=np.float32) % 7 - 3) / 32).reshape(s).astype(np.float32)
-         for s in ((16, 8), (16,), (3, 16), (3,))]
-    # lane fixtures-light-2, 2026-11-29: two logical shards (was three; 11.5 s a cell on the L40S table, per-shard
-    # setup, not rows): the ordered fold still adds two shard totals (the ordered_gradient_sum_cpu arm adds one to
-    # the first folded total), every shard gradient runs the small-MLP adds (the small_mlp_add arm), and the
-    # checkpoint, restore and third step are unchanged
-    Xm = np.ascontiguousarray(X[:384, :8])
-    t = _three_class(X[:384])
-    steps = [[(Xm[128 * s + 64 * k: 128 * s + 64 * (k + 1)], t[128 * s + 64 * k: 128 * s + 64 * (k + 1)])
-              for k in range(2)] for s in range(3)]
-    m = ml.SmallMLPTrainer(*w, data_schedule={"dataset": "identity_break", "order": "sequential"})
-    with ParallelNeuralTrainer(m, devices=dev, logical_shards=2) as tr:
-        for shards in steps[:2]:  # glue: two driver steps
-            tr.train_step(shards)
-        grads = _parallel_single_flat(tr.export_gradients())
-        ck = tr.checkpoint()
-        with ParallelNeuralTrainer.from_checkpoint(ck, devices=dev) as back:
-            back.train_step(steps[2])
-            tr.train_step(steps[2])
-            live_g, back_g = _parallel_single_flat(tr.export_gradients()), _parallel_single_flat(back.export_gradients())
-            live_ck, back_ck = _parallel_single_flat(tr.checkpoint()), _parallel_single_flat(back.checkpoint())
-    pairs = [("from_checkpoint array count", np.int64(len(back_g) + len(back_ck)),
-              "live array count", np.int64(len(live_g) + len(live_ck)))]
-    pairs += [(f"from_checkpoint export_gradients[{k}]", b, "live export_gradients", a)
-              for k, (a, b) in enumerate(zip(live_g, back_g))]
-    pairs += [(f"from_checkpoint checkpoint[{k}]", b, "live checkpoint", a)
-              for k, (a, b) in enumerate(zip(live_ck, back_ck))]
-    parts = dict(grads=_h(*grads), checkpoint=_h(*_parallel_single_flat(ck)), after=_h(*live_g))
-    _parallel_single_check(parts, *pairs)
-    return _fit(parts)
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (lane `psd-neural-trainer-ckpt`: ParallelNeuralTrainer over a SmallMLPTrainer, one device, two logical shards,
+# checkpoint, restore and gradients; and its helper `_parallel_single_flat`.)
 
 
 # ---------------------------------------------------------------- models.ParallelCausalLM (layer owners, one device)
@@ -1158,4 +1092,4 @@ _batch_decl("n/a:ordered-shard-driver (the lane holds a multi-GPU driver on one 
             "psd-byte-lm-worker", "psd-byte-lm-model-pool", "psd-byte-lm-offload", "psd-byte-lm-corpus",
             "psd-scaler", "psd-scaler-minmax", "psd-queries-knn", "psd-queries-kde", "psd-reference-proba",
             "psd-gpc", "psd-arima", "psd-forecast-arima", "psd-holtwinters", "psd-forecast-holtwinters",
-            "psd-cross-val", "psd-neural-trainer-ckpt", "psd-causal-lm", "psd-causal-lm-text")
+            "psd-cross-val", "psd-causal-lm", "psd-causal-lm-text")

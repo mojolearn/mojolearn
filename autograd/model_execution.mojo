@@ -10,6 +10,8 @@ from autograd.model import (
     FS_EPOCH, FS_SOURCE, IP64, SPEC2_HEADER, SPEC2_VERSION, FitConfig, FitValidation, ModelSpec, model_fit,
     model_fit_state, model_fit_state_source, model_predict, parse_model,
     OUT_AUTOCAST_F16,  # lane fp16-infer-1
+    OUT_NEXT_TOKEN,  # lane p090n-bytelm
+    FS_STEP, model_step_state, model_forward_train,  # lane p090n-step
 )
 from autograd.batch_source import (
     batch_source_fit_held, source_part_load, program_training_source_refuse, batch_source_part_of,
@@ -17,7 +19,9 @@ from autograd.batch_source import (
 from autograd.model_checkpoint import model_layout
 from autograd.weight_import import WI_LAYOUT_NATIVE, _expected, _slot_offset, _slots
 from autograd.nn_optim import NN_OPT_ADAFACTOR, NN_OPT_LAMB, NN_SCHED_ARGS
+from autograd.nn_optim import NN_TRAIN_MARK, NN_TRAIN_WORDS, nn_train_admit  # lane p090n-optim
 from autograd.nn_pgseq import PgSeqTable, pgseq_table  # nn-blocks-pgseq
+from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS, nn_loss_admit  # lane p090n-loss2
 from autograd.cast_ops import gather_labels
 from autograd.profile import ag_profile_on, ag_profile_reset, ag_profile_report
 from autograd.sliding_window import SWI_MARK, model_sliding_window_native  # nn-3d-infer
@@ -29,6 +33,11 @@ comptime FIT_ADDRS = 4
 comptime FIT_ADDRS_STATE = 8
 comptime FIT_INTS_STATE = 15
 comptime FIT_ADDRS_VALIDATED = 13
+# lane p090n-step (2026-12-01): Sequential.forward, the training-mode forward of one batch, rides the predict request
+# with the options [N, seed low, seed high, step, MODEL_TRAIN_FORWARD_MARK] (addresses as a predict's), admitted on
+# the predict's refusal path only (as the sliding window's SWI_MARK), so a predict of before makes the tests it made
+comptime MODEL_TRAIN_FORWARD_MARK = 0x4D544657
+comptime MODEL_TRAIN_FORWARD_WORDS = 5
 
 
 def model_fptr(address: Int, what: String) raises -> FP:
@@ -55,6 +64,31 @@ def model_seed(words: List[Int], at: Int) raises -> UInt64:
 def model_counts_native(prog: List[Int], table: List[Float64]) raises -> Tuple[Int, Int]:
     var spec = parse_model(prog, model_float_words(table))
     return (spec.n_params, spec.out_features())
+
+
+def model_fit_loss_at(prog: List[Int], fp: List[Float64]) -> Int:
+    """The position of compile's loss words (autograd/nn_losses3.mojo NN_LOSS_MARK) in a fit's float words, or
+    -1 (lane p090n-loss2): after the 9 head words, one per layer, the schedule's NN_SCHED_ARGS words and, when
+    present, compile's training words, as model_fit_setup reads them. A few compares, once per fit."""
+    var n_layers = prog[SPEC2_HEADER - 1] if len(prog) >= SPEC2_HEADER and prog[0] == SPEC2_VERSION else (
+        prog[2] if len(prog) > 2 else 0
+    )
+    var at = FIT_FLOATS + n_layers + NN_SCHED_ARGS
+    if len(fp) >= at + NN_TRAIN_WORDS and fp[at] == Float64(NN_TRAIN_MARK):
+        at += NN_TRAIN_WORDS
+    if len(fp) >= at + NN_LOSS_WORDS and fp[at] == Float64(NN_LOSS_MARK):
+        return at
+    return -1
+
+
+def model_fit_ignore_index(prog: List[Int], fp: List[Float64]) raises -> Int:
+    """compile's ignore_index of a fit's float words (lane p090n-loss2; -100, PyTorch's default, when absent),
+    admitted as model_fit_setup admits it."""
+    var at = model_fit_loss_at(prog, fp)
+    if at < 0:
+        return -100
+    nn_loss_admit(fp[at + 1], fp[at + 2])
+    return Int(fp[at + 1])
 
 
 @fieldwise_init
@@ -84,6 +118,35 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
         table_end = FIT_FLOATS + n_layers
         for k in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words)
             sched_args[k] = fp[table_end + k]
+    # lane p090n-optim: compile's training words (autograd/nn_optim.mojo NN_TRAIN_MARK) may follow the schedule's,
+    # before the parameter groups' (a group block starts with its group count, never the mark)
+    var groups_at = FIT_FLOATS + n_layers + NN_SCHED_ARGS
+    var clip_norm = Float64(0)
+    var clip_value = Float64(0)
+    var accum = 1
+    if grouped and len(fp) >= groups_at + NN_TRAIN_WORDS and fp[groups_at] == Float64(NN_TRAIN_MARK):
+        clip_norm = fp[groups_at + 1]
+        clip_value = fp[groups_at + 2]
+        var a = fp[groups_at + 3]
+        if not (a == a and a >= 1.0 and a <= 65536.0 and Float64(Int(a)) == a):
+            raise Error("ValueError: accumulation_steps must be a whole number from 1 to 65536")
+        accum = Int(a)
+        nn_train_admit(clip_norm, clip_value, accum)
+        groups_at += NN_TRAIN_WORDS
+        grouped = len(fp) > groups_at
+    # lane p090n-loss2: compile's loss words (autograd/nn_losses3.mojo NN_LOSS_MARK) may follow, before the groups'
+    var ignore_index = -100
+    var margin_p = 1
+    var token_mask = False  # lane p090n-sambafix: compile was given ignore_index for token_cross_entropy
+    if grouped and len(fp) >= groups_at + NN_LOSS_WORDS and fp[groups_at] == Float64(NN_LOSS_MARK):
+        nn_loss_admit(fp[groups_at + 1], fp[groups_at + 2])
+        if fp[groups_at + 3] != 0.0 and fp[groups_at + 3] != 1.0:
+            raise Error("ValueError: the loss words' token mask must be 0 or 1")
+        ignore_index = Int(fp[groups_at + 1])
+        margin_p = Int(fp[groups_at + 2])
+        token_mask = fp[groups_at + 3] == 1.0
+        groups_at += NN_LOSS_WORDS
+        grouped = len(fp) > groups_at
     for i in range(FIT_FLOATS, table_end):  # driver-loop: admitted native model scalar words
         table.append(Float32(fp[i]))
     var spec = parse_model(prog, table)
@@ -95,7 +158,7 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
     # nn-blocks-pgseq: the group table, once a fit (the runs of one group's tensors, each group's words)
     var groups = PgSeqTable()
     if grouped:
-        groups = pgseq_table(fp, FIT_FLOATS + n_layers + NN_SCHED_ARGS, ip[3], offsets, spec.n_params)
+        groups = pgseq_table(fp, groups_at, ip[3], offsets, spec.n_params)
     if ip[3] != NN_OPT_LAMB:
         offsets = List[Int]()
     var cfg = FitConfig(
@@ -103,6 +166,13 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
         ip[7], ip[8], ip[9] != 0, model_seed(ip, 10), ip[12],
         fp[6], Float32(fp[8]), ip[13] != 0, sched_args^, offsets^,
     )
+    # lane p090n-optim: the training words (0, 0, 1 when absent)
+    cfg.clip_norm = Float32(clip_norm)
+    cfg.clip_value = Float32(clip_value)
+    cfg.accum = accum
+    cfg.ignore_index = ignore_index  # lane p090n-loss2 (-100 and 1 when absent)
+    cfg.margin_p = margin_p
+    cfg.token_ignore = token_mask  # the masked LM head form, decided once a fit by what compile was asked
     if ip[3] == NN_OPT_ADAFACTOR:
         var run = 0
         for i in range(spec.n_layers()):  # driver-loop: parameter shapes, once per fit
@@ -192,8 +262,10 @@ def model_fit_source_native[E: Exec](
 
 def model_fit_native[E: Exec](
     mut ex: E, addrs: List[Int], sources: List[CastIn], prog: List[Int], ip: List[Int], fp: List[Float64],
-    codes_dev: Int = 0, n_classes: Int = 0, loop_words: Int = 0, state3: Int = 0,
+    codes_dev: Int = 0, n_classes: Int = 0, loop_words: Int = 0, state3: Int = 0, masked: Bool = False,
 ) raises -> Int:
+    # `masked` (lane p090n-loss2): the label sort's codes hold -1 for the rows whose label was compile's
+    # ignore_index (autograd/nn_losses3.mojo nn_ignore_class_drop); the fit trains the masked form of its loss
     # `loop_words` (lane alm-neural, 2026-11-24): the address of the fit loop's record words
     # (sequence/fit_loop_words.mojo), or 0; the model trainer writes it once, after its epoch loop
     # lane rnn-parity-c: 15 addresses with validation_data and lengths: the 13 of a validated fit, then the training
@@ -215,6 +287,7 @@ def model_fit_native[E: Exec](
     var setup = model_fit_setup(prog, ip, fp)
     var spec = setup.spec.copy()
     var cfg = setup.cfg.copy()
+    cfg.masked = masked  # lane p090n-loss2
     var N = ip[0]
     # MOJOLEARN_AG_PROFILE (lane ag-pass2-kernels): this fit's launch
     # profile, counted by the executor, printed after it
@@ -271,6 +344,41 @@ def model_fit_native[E: Exec](
     return n_iter
 
 
+def model_step_native[E: Exec](
+    mut ex: E, addrs: List[Int], sources: List[CastIn], prog: List[Int], ip: List[Int], fp: List[Float64],
+    state3: Int, part: Int, step_loss: Int, step_grads: Int, session: Int = 0,
+) raises -> Int:
+    """Sequential's training step (lane p090n-step): a fit request whose options end in FIT_STEP_MARK
+    (autograd/model_descriptor.mojo). The stateful fit's 8 addresses (9 with the sequence lengths, 10 with the
+    ctc target lengths; addresses 3 and 7, the curves, are not read) and 15 integer words (batch N, one epoch, no
+    shuffle), the fit's floats; `part`, `step_loss` and `step_grads` as model_step_state's; `session` (lane
+    p090n-resident) as model_step_state's: 0, or the address of the session's four buffer addresses the dispatch
+    resolved (autograd/model_descriptor.mojo NativeModelRequest.session_address). Returns the optimizer steps
+    completed (the state's FS_STEP)."""
+    var with_lengths = len(addrs) == FIT_ADDRS_STATE + 1
+    var with_targets = len(addrs) == FIT_ADDRS_STATE + 2
+    if (len(addrs) != FIT_ADDRS_STATE and not with_lengths and not with_targets) or len(ip) != FIT_INTS_STATE:
+        raise Error("model step: requires 8 addresses (9 with sequence lengths, 10 with the ctc target lengths) "
+                    + "and 15 integer parameters")
+    if len(fp) < FIT_FLOATS + 1 or len(sources) != 2:
+        raise Error("model step: requires 9 floats plus one per layer and the X and y descriptors")
+    var setup = model_fit_setup(prog, ip, fp)
+    var sa = addrs[6]
+    if sa == 0:
+        raise Error("model step: null training-state buffer")
+    var lengths = Optional[FP]()
+    if (with_lengths or with_targets) and addrs[8] != 0:
+        lengths = Optional[FP](model_fptr(addrs[8], "lengths"))
+    var target_lengths = Optional[FP]()
+    if with_targets:
+        target_lengths = Optional[FP](model_fptr(addrs[9], "target_lengths"))
+    var state = IP64(unsafe_from_address=sa)
+    _ = model_step_state(ex, setup.spec, setup.cfg, sources[0], sources[1], ip[0], model_fptr(addrs[2], "params"),
+                         model_fptr(addrs[4], "m"), model_fptr(addrs[5], "v"), state, ip[14] != 0, lengths,
+                         target_lengths, state3, part, step_loss, step_grads, session)
+    return Int(state[FS_STEP])
+
+
 def model_predict_native[E: Exec](
     mut ex: E, addrs: List[Int], source: CastIn, prog: List[Int], table: List[Float64], ip: List[Int],
     labels: Bool = False, resident: Bool = False, resident_count: Int = 0, resident_half: Bool = False,
@@ -305,10 +413,27 @@ def model_predict_native[E: Exec](
             var sw_weights = FP(unsafe_from_address=addrs[3]) if addrs[3] != 0 else model_fptr(addrs[2], "out")
             return model_sliding_window_native(ex, sw_spec, source, model_fptr(addrs[1], "params"),
                                                model_fptr(addrs[2], "out"), sw_weights, sw_options, resident)
+        # lane p090n-step: Sequential.forward (the training-mode forward of one batch), after the sliding window's
+        # test on this refusal's path only
+        if (not labels and not resident and len(ip) == MODEL_TRAIN_FORWARD_WORDS
+                and ip[MODEL_TRAIN_FORWARD_WORDS - 1] == MODEL_TRAIN_FORWARD_MARK):
+            var tf_spec = parse_model(prog, model_float_words(table))
+            var tf_lengths = Optional[FP]()
+            if len(addrs) == 4 and addrs[3] != 0:
+                tf_lengths = Optional[FP](model_fptr(addrs[3], "lengths"))
+            return model_forward_train(ex, tf_spec, source, ip[0], model_fptr(addrs[1], "params"),
+                                       model_fptr(addrs[2], "out"), model_seed(ip, 1), ip[3], tf_lengths)
         raise Error("model_predict: requires 3 addresses (4 with sequence lengths) and 3 integer parameters")
     var lengths = Optional[FP]()
+    var positions = 0  # lane p090n-bytelm
     if len(addrs) == base + 1 and addrs[base] != 0:
-        lengths = Optional[FP](model_fptr(addrs[base], "lengths"))
+        # lane p090n-bytelm: a next-token predict's fourth address holds its rows' lengths, which choose the position
+        # of each row's next token (the forward reads no lengths: causal attention never sees later positions);
+        # tested only when a fourth address is given
+        if not labels and (ip[2] == OUT_NEXT_TOKEN or ip[2] == OUT_AUTOCAST_F16 + OUT_NEXT_TOKEN):
+            positions = addrs[base]
+        else:
+            lengths = Optional[FP](model_fptr(addrs[base], "lengths"))
     var spec = parse_model(prog, model_float_words(table))
     var n = ip[0]
     if resident:
@@ -322,7 +447,7 @@ def model_predict_native[E: Exec](
     # lane small-fixes-1: model_predict returns the words it wrote (n * 2, n, n * outputs, or n * pixels for
     # OUT_SEG_ARGMAX); the compare chain that recomputed them here is gone
     return model_predict(ex, spec, source, n, model_fptr(addrs[1], "params"), model_fptr(addrs[2], "out"), ip[1],
-                         ip[2], 0, 0, 0, lengths, resident)
+                         ip[2], 0, 0, 0, lengths, resident, positions)
 
 
 def _resident_admit(spec: ModelSpec, count: Int, half: Bool, block_half: Bool) raises:

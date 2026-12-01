@@ -182,8 +182,7 @@ def prepare_mamba_ssm(args, plan, out):
     tools/amd_box_runtime_setup.sh). Returns a check record; a failure is reported once here and the arms then
     refuse by name in their recipes."""
     wants = [r for r in plan if r["family"] == "neural" and (
-        any(str(a).startswith("mamba-ssm") for a in list(r.get("arms") or ()) + list(r.get("opponents") or ()))
-        or str(r["lane"]).startswith("samba"))]
+        any(str(a).startswith("mamba-ssm") for a in list(r.get("arms") or ()) + list(r.get("opponents") or ())))]
     if not wants or args.vendor not in ("nvidia", "amd"):
         return dict(status="ok", problems=[], skipped="no planned arm needs mamba_ssm")
     M = __import__("install_mamba_ssm")

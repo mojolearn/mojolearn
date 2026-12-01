@@ -1,0 +1,26 @@
+diff --git a/autograd/nn_optim.mojo b/autograd/nn_optim.mojo
+index 7e7e360e0f..dfa3e6cbac 100644
+--- a/autograd/nn_optim.mojo
++++ b/autograd/nn_optim.mojo
+@@ -630,10 +630,12 @@ def nn_radam_scalars(b1: Float32, b2: Float32, t: Int, lr: Float32) -> Tuple[Flo
+     return (Float32(lr64 / bc1), Float32(0.0))
+ 
+ 
+-def nn_opt2_step[E: Exec](mut ex: E, cfg: OptConfig, t: Int, lr: Float32, P: FP, Gr: FP, s1: FP, s2: FP, n: Int) raises:
++def nn_opt2_step[E: Exec](mut ex: E, cfg: OptConfig, t: Int, var lr: Float32, P: FP, Gr: FP, s1: FP, s2: FP, n: Int) raises:
+     """One RAdam or Adadelta step of a Sequential fit: ONE launch over the flat parameter vector
+     (autograd/nn_optim_ops.mojo), the host scalars once a step. s1 and s2 are the saved buffers (optimizer_m_,
+     optimizer_v_): RAdam's moments, Adadelta's accumulated update and square average."""
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-optim): radam and adadelta step at a rate one ulp up, the host bindings only (device="cpu")
++        lr = bitcast[DType.float32](bitcast[DType.uint32](lr) + UInt32(1))  # SABOTAGE coverage (p090n-optim)
+     var a = Args()
+     a.p0 = P
+     a.p1 = Gr
+@@ -769,5 +771,7 @@ struct NnTrainLane(Movable):
+             c.p1 = self.cell  # read only with the norm clip (bit 0)
+             c.i0 = bits
+             c.f0 = self.clip_value
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-optim): the clamp bound one ulp up, the host bindings only (device="cpu")
++                c.f0 = bitcast[DType.float32](bitcast[DType.uint32](c.f0) + UInt32(1))  # SABOTAGE coverage (p090n-optim)
+             ex.launch[OP_NNO_CLIP_APPLY](c, n)
+         return True

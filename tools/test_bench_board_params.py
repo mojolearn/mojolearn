@@ -209,7 +209,7 @@ def test_optimizer_implementation_choices_do_not_waive_algorithm_changes(lane, d
                                      "torch-eager-fp32": lib})["verdict"] == "REFUSED"
 
 
-@pytest.mark.parametrize("lane", ["algos/adamw", "mlp-train-step", "lm-train-step", "samba-train-step"])
+@pytest.mark.parametrize("lane", ["algos/adamw", "lm-train-step"])
 def test_math_flags_missing_from_ours_read_back_still_refuse(lane):
     """Implementation-only torch flags are exceptions; the math flags must come from ours' read-back."""
     own = dict(__library__="mojolearn", lr=.001, betas=(.9, .999), eps=1e-8, weight_decay=.01)
@@ -225,7 +225,7 @@ def test_math_flags_missing_from_ours_read_back_still_refuse(lane):
     assert waived == {"foreach", "fused", "capturable", "differentiable"}
 
 
-@pytest.mark.parametrize("lane,decoupled", [("algos/adam", False), ("algos/adamw", True), ("mlp-train-step", True)])
+@pytest.mark.parametrize("lane,decoupled", [("algos/adam", False), ("algos/adamw", True), ("lm-train-step", True)])
 def test_torch_without_a_decoupled_argument_matches_only_its_class_choice(lane, decoupled):
     own = dict(__library__="mojolearn", lr=.001, amsgrad=False, maximize=False, decoupled_weight_decay=decoupled)
     lib = dict(__library__="torch", lr=.001, amsgrad=False, maximize=False, foreach=None)

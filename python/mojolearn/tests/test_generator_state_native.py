@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native Generator state boundaries, including the last usable stream."""
+from collections import OrderedDict, defaultdict
+
 import pytest
 
 from mojolearn import _training_impl as training
@@ -41,4 +43,46 @@ def test_generator_invalid_restore_preserves_existing_state(state):
     for key in ("python_frames", "forbidden_native_calls", "wrapper_work",
                 "unobserved_existing_threads"):
         assert not result.report()[key], result.report()
+    assert gen.state_dict() == before
+
+
+@pytest.mark.parametrize("make", [
+    dict,
+    OrderedDict,
+    lambda pairs: defaultdict(None, pairs),
+    lambda pairs: defaultdict(int, pairs),
+    lambda pairs: defaultdict(list, pairs),
+], ids=["dict", "OrderedDict", "defaultdict-none", "defaultdict-int", "defaultdict-list"])
+def test_generator_restore_admits_dict_ordereddict_and_defaultdict(make):
+    gen = training.Generator(5)
+    state = make([("seed", 11), ("counter", 3)])
+    audit_native_call(gen.load_state_dict, state).assert_native()
+    assert gen.state_dict() == {"seed": 11, "counter": 3}
+    assert audit_native_call(gen.next_stream).assert_native() == 3
+
+
+def test_generator_restore_refuses_a_python_default_factory_without_calling_it():
+    calls = []
+
+    def factory():
+        calls.append("factory")
+        return 0
+
+    gen = training.Generator(9)
+    before = gen.state_dict()
+    result = audit_native_call(gen.load_state_dict, defaultdict(factory, seed=1))
+    assert isinstance(result.exception, TypeError), result.report()
+    assert "default" in str(result.exception)
+    assert calls == []
+    assert gen.state_dict() == before
+
+
+def test_generator_restore_refuses_a_mapping_subclass():
+    class State(dict):
+        pass
+
+    gen = training.Generator(9)
+    before = gen.state_dict()
+    result = audit_native_call(gen.load_state_dict, State(seed=1, counter=0))
+    assert isinstance(result.exception, TypeError), result.report()
     assert gen.state_dict() == before

@@ -154,10 +154,10 @@ ENTRIES = (
     # (2026-11-09) and restored as the default step on 2026-11-13 (the program-step B arm was deleted
     # 2026-11-15); the stored-digest check stays deleted. Covered by the public
     # SmallByteLanguageModelTrainer tests (python/mojolearn/tests/test_byte_lm_step_routes.py) and the `byte-lm` identity lane.
-    # small MLP: its hand step and tape-rule check were deleted with plan row X2 (2026-11-09); the trainer is a
-    # captured program, covered by the public SmallMLPTrainer tests and the `mlp` identity lane.
-    {"name": "autograd-samba-tape", "source": "training/checks/samba_tape_step_check.mojo",
-     "what": "Samba whole-stack tape backward, loss, gradients and updated parameter digests"},
+    # small MLP: its hand step and tape-rule check were deleted with plan row X2 (2026-11-09); the trainer
+    # (SmallMLPTrainer) left the product on 2026-12-01.
+    # Samba: its whole-stack tape check (training/checks/samba_tape_step_check.mojo) left with SambaStack
+    # (2026-12-01); the Mamba-3 layer's tape rules are proved by the sequence-composed-blocks lane.
     # 2026-10-20 (lane ag-import-docs): model import, plan MODEL_IMPORT (git history)
     {"name": "import-model-smoke", "probe": "import",
      "what": "mojolearn.import_model of a tiny ONNX file written in process, then one Program.run"},

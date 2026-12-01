@@ -1,22 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Public CPU neural inference (lane/inference-tokenizer-neural, 2026-09-15):
-`MLPInference` over the shipped `_mojolearn_neural_host` binding, and the
-Transformer and Mamba blocks with ``device="cpu"`` (the `*BlockInference`
-twins were removed 2026-11-22: same kernels, same bits).
+the shipped `_mojolearn_neural_host` binding under the Transformer and Mamba
+blocks with ``device="cpu"`` (the `*BlockInference` twins were removed
+2026-11-22: same kernels, same bits; `MLPInference` left with SmallMLPTrainer
+on 2026-12-01).
 
 What this file holds, on the host it runs on:
-  - the MLP class and the CPU blocks read back a CPU, IDENTICAL, CPU-column binding;
-  - the Samba stack's step decode and stateful chunked forward equal its
-    one-pass forward (the Mamba blocks' decode == prefill is the mamba1,
-    mamba2, mamba2-dtlimit and mamba3 lanes' stepfull part; the MLP, block and
-    Samba shapes, ragged rows and refusals are in test_small_mlp_device_boundary.py,
-    test_neural_block_device_boundary.py and test_samba_device_boundary.py);
+  - the CPU blocks read back a CPU, IDENTICAL, CPU-column binding;
+  - (the Mamba blocks' decode == prefill is the mamba1, mamba2,
+    mamba2-dtlimit and mamba3 lanes' stepfull part; the block shapes,
+    ragged rows and refusals are in test_neural_block_device_boundary.py);
   - when the source reference bindings are also present (a CPU identity
-    column, never a wheel), both equal `SmallMLPTrainer.predict_logits` and
+    column, never a wheel), the CPU block equals
     `TransformerBlock.forward` byte for byte.
 Cross-vendor identity is not asserted here: `tools/identity_break.py`'s
-mlp, transformer and transformer-window lanes diff these classes' held-out
+transformer and transformer-window lanes diff these classes' held-out
 and batch cells against the committed Apple, NVIDIA and AMD columns.
 
     cd python && python3 -m pytest -q mojolearn/tests/test_neural_inference.py
@@ -27,7 +26,6 @@ the load error; a skip is not a pass. A binding built with
 MOJOLEARN_HOST_ALLOW_SABOTAGE=1, and with it the reference comparisons fail.
 """
 import os
-import tempfile
 
 import pytest
 
@@ -36,7 +34,6 @@ np = pytest.importorskip("numpy")
 import mojolearn as ml
 from mojolearn import _backend
 
-_SHAPES = ((16, 8), (16,), (3, 16), (3,))
 _T_NAMES = ("input_layernorm.weight", "post_attention_layernorm.weight", "q_proj.weight",
             "k_proj.weight", "v_proj.weight", "o_proj.weight", "gate_proj.weight",
             "up_proj.weight", "down_proj.weight")
@@ -48,15 +45,6 @@ def binding():
         return _backend.load_host_module("_mojolearn_neural_host")
     except ImportError as exc:
         pytest.skip(f"neural host binding not built: {exc}")
-
-
-def _mlp_weights():
-    return [((np.arange(int(np.prod(s)), dtype=np.float32) % 7 - 3) / 32).reshape(s).astype(np.float32)
-            for s in _SHAPES]
-
-
-def _x(rows, cols=8, seed=0):
-    return np.random.default_rng(seed).standard_normal((rows, cols)).astype(np.float32)
 
 
 def _block_weights(dm=32, nh=2, nkv=1, it=64, seed=1):
@@ -86,15 +74,6 @@ def test_equals_the_reference_path_when_present(binding):
     """A CPU identity column only: the source reference bindings are there."""
     if not _reference_present():
         pytest.skip("the source reference training and transformer host bindings are not built here (a wheel has neither)")
-    X = _x(64, seed=9)
-    t = np.random.default_rng(9).integers(0, 3, 64).astype(np.int32)
-    tr = ml.SmallMLPTrainer(*_mlp_weights(), data_schedule={"dataset": "test"})
-    tr.train_step(X, t)
-    tmp = tempfile.mkdtemp()
-    path = os.path.join(tmp, "trained.json")
-    tr.save_checkpoint(path)
-    assert (np.asarray(ml.MLPInference.from_checkpoint(path).predict_logits(X)).tobytes()
-            == np.asarray(tr.predict_logits(X)).tobytes())
     tw = _block_weights(seed=11)
     x = np.random.default_rng(11).standard_normal((2, 16, 32)).astype(np.float32)
     for window in (0, 8):
@@ -103,7 +82,7 @@ def test_equals_the_reference_path_when_present(binding):
         assert a.tobytes() == b.tobytes(), window
 
 
-# ---------------------------------------------------------------- Mamba and Samba (lane/inference-neural-forward)
+# ---------------------------------------------------------------- Mamba (lane/inference-neural-forward)
 
 def _mamba_weights(kind, dm=32, seed=21):
     di = 2 * dm
@@ -136,49 +115,7 @@ _MAMBA = (("mamba1", "Mamba1Block", {"device": "cpu"}), ("mamba2", "Mamba2Block"
           ("mamba3", "Mamba3Block", {"device": "cpu"}))
 
 
-# ---------------------------------------------------------------- the decode surface (lane/stateful-cpu-decoding)
-
-def _step_equals_full(model, x, alloc, as_position):
-    """One fresh-state forward pass over the whole sequence against the same
-    sequence decoded one position at a time with a carried state, BITWISE
-    per position. Returns None or the first differing position."""
-    full = np.asarray(model.forward(np.ascontiguousarray(x)))
-    state = alloc()
-    for t in range(x.shape[1]):
-        one = as_position(model.step(np.ascontiguousarray(x[:, t:t + 1]), state))
-        if np.ascontiguousarray(full[:, t:t + 1]).tobytes() != np.ascontiguousarray(one).tobytes():
-            return t, np.ascontiguousarray(full[:, t:t + 1]), np.ascontiguousarray(one)
-    return None
-
-
-@pytest.mark.parametrize("tied", (True, False))
-def test_samba_decode_equals_the_forward(binding, tied):
-    cfg = _samba_config(tied)
-    inf = ml.SambaInference(cfg, _samba_weights(cfg))
-    ids = np.random.default_rng(23).integers(0, 256, (2, 12)).astype(np.int32)
-    bad = _step_equals_full(inf, ids, lambda: inf.allocate_state(2, 12),
-                            lambda o: np.asarray(o).reshape(2, 1, cfg.vocab))
-    assert bad is None, bad
-    # the stateful forward is the same state machine as step
-    state = inf.allocate_state(2, 12)
-    full = np.asarray(inf.forward(ids))
-    head = np.asarray(inf.forward(np.ascontiguousarray(ids[:, :5]), state))
-    assert head.tobytes() == np.ascontiguousarray(full[:, :5]).tobytes()
-    tail = np.asarray(inf.forward(np.ascontiguousarray(ids[:, 5:]), state))
-    assert tail.tobytes() == np.ascontiguousarray(full[:, 5:]).tobytes()
-
-
-def _samba_config(tied=True):
-    return ml.SambaConfig(vocab=256, d_model=32, layers=("mamba3", "attention"), n_heads=2, intermediate=64,
-                          tie_embeddings=tied)
-
-
-def _samba_weights(cfg, seed=5):
-    rng = np.random.default_rng(seed)
-    return {n: (rng.standard_normal(s) * 0.1).astype(np.float32) for n, s in cfg.registry()}
-
-
-def test_mamba_samba_byte_lm_equal_the_reference_path_when_present(binding):
+def test_mamba_blocks_equal_the_reference_path_when_present(binding):
     """A CPU identity column only: the source reference mamba, transformer
     and training host bindings are there, and the byte LM host binding."""
     try:
@@ -194,12 +131,3 @@ def test_mamba_samba_byte_lm_equal_the_reference_path_when_present(binding):
         a = np.asarray(getattr(ml, cls)(w, **default_kw).forward(x))
         b = np.asarray(getattr(ml, cls)(w, **kw).forward(x))
         assert a.tobytes() == b.tobytes(), (kind, kw)
-    ids = np.random.default_rng(13).integers(0, 256, (2, 17)).astype(np.int32)
-    tmp = tempfile.mkdtemp()
-    for tied in (True, False):
-        st = ml.SambaStack(_samba_config(tied), generator=ml.training.Generator(1), lr=1e-3)
-        st.train_step(ids[:, :-1], ids[:, 1:])
-        path = os.path.join(tmp, f"samba-{tied}.ckpt")
-        st.save_checkpoint(path)
-        assert (np.asarray(ml.SambaInference.from_checkpoint(path).forward(ids[:, :-1])).tobytes()
-                == np.asarray(st.forward(ids[:, :-1])).tobytes()), tied

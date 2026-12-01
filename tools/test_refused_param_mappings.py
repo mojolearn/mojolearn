@@ -96,7 +96,7 @@ def _other(v):
 
 #: The 0.8.45 MLP read-backs compared nothing: ours declared no setting and the torch twin only its
 #: seed. bench_board_neural.py now reads back the network on both arms (config_readback, ARCH_FIELDS
-#: 'mlp'); test_mlp_lanes_compare_the_network_both_arms_run covers it until a box read-back replaces these.
+#: 'mlp'). The rows left with SmallMLPTrainer on 2026-12-01; the stored 0.8.45 records keep them.
 NOTHING_COMPARED_IN_0845 = {
     "amd|neural/mlp-predict/gaussian/shape=full",
     "nvidia|neural/mlp-predict/gaussian/shape=full",
@@ -189,19 +189,5 @@ def test_exception_rows_apply_only_to_their_reviewed_values():
     assert set(BP.EXCEPTION_VALUES) <= rows
 
 
-def test_mlp_lanes_compare_the_network_both_arms_run():
-    neural = _load("bench_board_neural")
-    assert {k for k, v in neural.MODEL_OF.items() if v == "mlp"} >= {"mlp-predict", "mlp-train-step"}
-    ours = {"__library__": "mojolearn", "config_readback": neural.mlp_arch(8, 16, 3, "relu", True)}
-
-    def twin(**kw):
-        arch = dict(d_in=8, hidden=16, d_out=3, activation="relu", bias=True)
-        arch.update(kw)
-        return {"__library__": "torch", "seed": 7, "config_readback": neural.mlp_arch(**arch)}
-
-    rep = BP.check("neural/mlp-predict", {"ours": ours, "torch-eager-fp32": twin()}, family="neural")
-    assert rep["verdict"] == "MATCHED", rep["problems"]
-    assert [c["param"] for c in rep["compared"]] == ["config_readback"]
-    for change in (dict(hidden=32), dict(activation="gelu"), dict(bias=False), dict(d_out=4)):
-        rep = BP.check("neural/mlp-predict", {"ours": ours, "torch-eager-fp32": twin(**change)}, family="neural")
-        assert rep["verdict"] == "REFUSED" and any("config_readback" in p for p in rep["problems"]), change
+# test_mlp_lanes_compare_the_network_both_arms_run left with the mlp-predict and mlp-train-step rows
+# (SmallMLPTrainer, removed 2026-12-01).

@@ -1,0 +1,24 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+index f9059adcf0..f7051f3c3b 100644
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -10,6 +10,7 @@ the tape's fixed blocked folds), so the bits are the same on Apple, NVIDIA
+ and AMD. Host loops run over layers, batches and epochs only.
+ """
+ from std.memory import bitcast, unsafe_memcpy
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-step): the side switch
+ from sequence.exec_trait import Exec
+ from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+ from sequence.fit_loop_words import fit_loop_publish
+@@ -3424,7 +3425,10 @@ def model_forward_train[E: Exec](
+         topology.set_blocks(Int(MutPointer(to=blocks)))
+     tape.reset()
+     var x = tape.variable(ex, dX, N, D, False)
+-    var out = _model_forward_prepared(tape, ex, spec, P, Gr, x, True, seed, step, topology, blens)
++    var key_step = step
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-step): forward's dropout keyed one step late, host bindings only
++        key_step = step + 1  # SABOTAGE coverage (p090n-step): the wrong masks
++    var out = _model_forward_prepared(tape, ex, spec, P, Gr, x, True, seed, key_step, topology, blens)
+     _copy(ex, dout, tape.value(out), N * O)
+     ex.sync()
+     ex.download(dst, dout, N * O)

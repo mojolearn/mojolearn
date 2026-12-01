@@ -1008,10 +1008,10 @@ def exception_for(lane, param, arm, ours=None, theirs=None):
 #: and the neural train-step lanes with torch.optim.AdamW).
 _TORCH_OPTIMIZER_LANES = frozenset({
     "sgd", "adam", "adamw", "rmsprop", "adagrad", "adamax", "nadam", "adafactor",
-    "mlp-train-step", "lm-train-step", "samba-train-step", "lm-host-train-step"})
+    "lm-train-step", "lm-host-train-step"})
 #: torch.optim classes that fix decoupled_weight_decay by class, by lane.
-_TORCH_DECOUPLED_BY_CLASS = {"adam": False, "adamw": True, "mlp-train-step": True, "lm-train-step": True,
-                             "samba-train-step": True, "lm-host-train-step": True}
+_TORCH_DECOUPLED_BY_CLASS = {"adam": False, "adamw": True, "lm-train-step": True,
+                             "lm-host-train-step": True}
 
 
 def _semantic_r4(lane, param, arm, ours, theirs, library):

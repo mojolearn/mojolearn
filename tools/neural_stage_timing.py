@@ -31,8 +31,7 @@ from pathlib import Path
 os.environ.setdefault("MOJOLEARN_TRANSFORMER_TIMING", "1")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-LANES = ("transformer-forward", "mamba3-forward", "samba-forward",
-         "samba-train-step", "lm-forward", "lm-train-step")
+LANES = ("transformer-forward", "mamba3-forward", "lm-forward", "lm-train-step")
 
 
 def main(argv=None):

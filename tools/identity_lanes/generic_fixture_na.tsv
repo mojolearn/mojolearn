@@ -37,10 +37,6 @@ generic-attrs-sequence	SAGEConv	n/a:generic-fixture: its constructor requires in
 generic-attrs-other	DistributedIVFIndex	n/a:generic-fixture: its constructor raised TypeError: use DistributedIVFIndex.from_index(index, devices=...)
 generic-attrs-other	KaplanMeierFitter	n/a:one-sided: no GPU implementation: KaplanMeierFitter runs on the host cores in float64 (lane fn-survival-km); device='gpu' is refused by name
 generic-attrs-other	LanguageModelInference	n/a:generic-fixture: its constructor requires parameters=
-generic-attrs-other	MLPInference	n/a:generic-fixture: its constructor requires weight1=
-generic-attrs-other	SambaConfig	n/a:generic-fixture: its constructor requires vocab=
-generic-attrs-other	SambaInference	n/a:generic-fixture: its constructor requires config=
-generic-attrs-other	SambaStack	n/a:generic-fixture: its constructor requires config=
 generic-attrs-other	model_selection.ParameterGrid	n/a:generic-fixture: its constructor requires param_grid=
 generic-attrs-other	model_selection.ParameterSampler	n/a:generic-fixture: its constructor requires param_distributions=
 generic-attrs-sequence	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
@@ -68,7 +64,6 @@ generic-attrs-sequence	MaxPool1d	n/a:generic-fixture: its constructor requires k
 generic-attrs-sequence	MaxPool2d	n/a:generic-fixture: its constructor requires kernel_size=
 generic-attrs-sequence	MoEBlock	n/a:generic-fixture: its constructor requires hidden_size=
 generic-attrs-sequence	ParallelByteLanguageModelTrainer	n/a:generic-fixture: its constructor requires state=
-generic-attrs-sequence	ParallelNeuralTrainer	n/a:generic-fixture: its constructor requires model=
 generic-attrs-sequence	Upsample	n/a:generic-fixture: its constructor raised ValueError: upsample takes either size or scale_factor
 generic-attrs-sequence	training.Generator	n/a:generic-fixture: its constructor requires seed=
 generic-digest-sequence	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
@@ -86,10 +81,6 @@ generic-pickle-sequence	SAGEConv	n/a:generic-fixture: its constructor requires i
 generic-pickle-other	DistributedIVFIndex	n/a:generic-fixture: its constructor raised TypeError: use DistributedIVFIndex.from_index(index, devices=...)
 generic-pickle-other	KaplanMeierFitter	n/a:one-sided: no GPU implementation: KaplanMeierFitter runs on the host cores in float64 (lane fn-survival-km); device='gpu' is refused by name
 generic-pickle-other	LanguageModelInference	n/a:generic-fixture: its constructor requires parameters=
-generic-pickle-other	MLPInference	n/a:generic-fixture: its constructor requires weight1=
-generic-pickle-other	SambaConfig	n/a:generic-fixture: its constructor requires vocab=
-generic-pickle-other	SambaInference	n/a:generic-fixture: its constructor requires config=
-generic-pickle-other	SambaStack	n/a:generic-fixture: its constructor requires config=
 generic-pickle-other	model_selection.ParameterGrid	n/a:generic-fixture: its constructor requires param_grid=
 generic-pickle-other	model_selection.ParameterSampler	n/a:generic-fixture: its constructor requires param_distributions=
 generic-pickle-sequence	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
@@ -117,6 +108,5 @@ generic-pickle-sequence	MaxPool1d	n/a:generic-fixture: its constructor requires 
 generic-pickle-sequence	MaxPool2d	n/a:generic-fixture: its constructor requires kernel_size=
 generic-pickle-sequence	MoEBlock	n/a:generic-fixture: its constructor requires hidden_size=
 generic-pickle-sequence	ParallelByteLanguageModelTrainer	n/a:generic-fixture: its constructor requires state=
-generic-pickle-sequence	ParallelNeuralTrainer	n/a:generic-fixture: its constructor requires model=
 generic-pickle-sequence	Upsample	n/a:generic-fixture: its constructor raised ValueError: upsample takes either size or scale_factor
 generic-pickle-sequence	training.Generator	n/a:generic-fixture: its constructor requires seed=

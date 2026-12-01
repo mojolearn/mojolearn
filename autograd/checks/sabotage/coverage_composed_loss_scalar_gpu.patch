@@ -1,5 +1,5 @@
 diff --git a/autograd/model.mojo b/autograd/model.mojo
-index 4f05554424..ca6b746e78 100644
+index f9059adcf0..810a24e8d5 100644
 --- a/autograd/model.mojo
 +++ b/autograd/model.mojo
 @@ -10,6 +10,7 @@ the tape's fixed blocked folds), so the bits are the same on Apple, NVIDIA
@@ -10,7 +10,7 @@ index 4f05554424..ca6b746e78 100644
  from sequence.exec_trait import Exec
  from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
  from sequence.fit_loop_words import fit_loop_publish
-@@ -1347,7 +1348,10 @@ def model_loss[E: Exec](
+@@ -1810,7 +1811,10 @@ def model_loss[E: Exec](
      else:
          return _seg_model_loss(tape, ex, cfg, pred, target)
      var averaged = cfg.reduction != REDUCTION_SUM
@@ -21,4 +21,4 @@ index 4f05554424..ca6b746e78 100644
 +    return tape.loss_reduced(ex, pred, target, kind, sab_scalar, averaged, ls_per_row(kind, cfg.reduction))
  
  
- # nn-unet-2 begin
+ # lane p090n-optim begin

@@ -1,0 +1,301 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Sequential's training session on the device (lane p090n-resident, 2026-12-01).
+
+Before this lane every `train_step`, `loss_and_grads`, `apply_gradients` and `evaluate` uploaded params_ and the
+optimizer buffers (optimizer_m_, optimizer_v_, and optimizer_w_ for centered RMSprop) and downloaded them again:
+3 to 4 x n_params words each way, every call. A training step now names the model's session (the step request's
+FIT_SESSION_MARK words, autograd/model_descriptor.mojo: the model's identity word, the session's token, the
+parameter count, and whether the binding holds a session the call must find), and this store keeps the parameters
+and the optimizer buffers on the device between calls. The first step uploads the model's arrays once (the step's
+own uploads, moved to the session's first call); every later step reads and writes the kept buffers in place
+(autograd/model.mojo `_model_fit_state`, `session`) and uploads only its batch and downloads only its loss words.
+The training state words (`_fit_state`: the step counter, the optimizer's running products, the seed) stay in the
+model's own host array, written by every step as before.
+
+WHO OWNS THE TRUTH. While the binding holds a session record (bindings/sequential_step_pack.mojo), the session's
+buffers are the model's parameters and optimizer state, and params_, optimizer_m_, optimizer_v_ and optimizer_w_
+are stale. The truth flips to the session at the end of the first step that opens it (the dispatch answers 1) and
+back to the arrays when the model is read: any other Sequential operation (predict, fit, state_dict, save, compile,
+to, ...), and reading params_ or an optimizer buffer, settles first: one STEP_PART_SETTLE request downloads the four
+buffers into the model's arrays and ends the session here. `evaluate` reads the session's parameters in place and
+settles nothing. A session whose model's fields were replaced under it (a direct write to the instance dictionary)
+is ended without writing (STEP_PART_DROP).
+
+Keys, caps, pins and death. A session is found by the model's identity word on the executor's device; another token
+or count is a stale session (freed when unpinned). No session is ever evicted to make room: it may hold the only copy
+of the last steps. When the store is full (`_SLOTS` sessions or `_KEEP_BYTES` bytes: memory reasoning, a few models
+trained at once in one process, a session four parameter blocks; not any model or data shape) the step runs on the
+model's arrays, uploading and downloading them as before, and the binding holds no session. A session is PINNED from
+its lookup until the step that reads it has run (model_train_session_unpin). A model's death frees its session: the
+records module's dead-key ring is pulled with this store's own sequence word before every lookup (as the host
+resident store does, sequence/model_resident_host.mojo); a pinned session's death is retried at the next pull. When
+more models died than the ring holds, nothing is freed (which models died is not known, and a live model's session
+holds its only copy); a dead model's session then goes when its identity word is reused with another token.
+
+Every free synchronizes the shared sequence context first, so launches queued before it finish before the buffers go.
+
+Module state (Care 5): one SharedSlot (`_STORE`, named per numeric tier), reached by name from every binary that
+holds the device model dispatch (sequence/model_device_dispatch.mojo), built from this one source; no other module
+variable.
+"""
+from std.atomic import Atomic, Ordering
+from max.gpu.host import DeviceBuffer
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.records_death_ring import records_dead_keys_since, records_death_seq
+from core.shared_slot import SharedSlot
+from sequence.ops import FP
+from sequence.exec_device import DeviceExec, _pcopy
+from sequence.perf3_seq_resident import seq_resident_upload
+from autograd.model_descriptor import NativeModelRequest
+from autograd.model import (
+    STEP_PART_EVAL, STEP_PART_SETTLE, STEP_PART_DROP, SESSION_P, SESSION_M, SESSION_V, SESSION_W, SESSION_WORDS,
+)
+
+comptime _SLOTS = 16
+comptime _KEEP_BYTES = 1 << 32
+# model_train_session_resolve's answer for a settle or a drop: done in the store, no step runs
+comptime TRAIN_SESSION_HANDLED = -1
+
+
+struct _TrainSessionStore(Defaultable, Movable):
+    var owners: List[Int]
+    var tokens: List[Int]
+    var devices: List[Int]
+    var counts: List[Int]
+    # the bytes a session holds: 4 * (3 n + n) with the third optimizer buffer, 4 * (3 n + 1) without
+    var sizes: List[Int]
+    var pins: List[Int]
+    # SESSION_WORDS buffers a session, in SESSION_P .. SESSION_W order
+    var bufs: List[DeviceBuffer[DType.float32]]
+    var bytes: Int
+    # the records module's dead-key sequence word this store pulled to, and the owners whose pinned session outlived
+    # its model (retried at the next pull)
+    var seen: Int
+    var dead: List[Int]
+    var lock: List[Int64]
+
+    def __init__(out self):
+        self.owners = List[Int]()
+        self.tokens = List[Int]()
+        self.devices = List[Int]()
+        self.counts = List[Int]()
+        self.sizes = List[Int]()
+        self.pins = List[Int]()
+        self.bufs = List[DeviceBuffer[DType.float32]]()
+        self.bytes = 0
+        self.seen = records_death_seq()
+        self.dead = List[Int]()
+        self.lock = List[Int64](length=1, fill=Int64(0))
+
+
+comptime _STORE_NAME = (
+    "MojolearnSequentialTrainSessionIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnSequentialTrainSessionFastV1"
+)
+comptime _STORE = SharedSlot[_TrainSessionStore, _STORE_NAME]
+
+
+def _store() raises -> UnsafePointer[_TrainSessionStore, MutAnyOrigin]:
+    return _STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+
+def _lock(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin]):
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
+    while True:  # driver-loop: spin on the store's lock word (held for one lookup, open, settle or free)
+        var expected = Int64(0)
+        if Atomic.compare_exchange[
+            success_ordering=Ordering.SEQUENTIAL,
+            failure_ordering=Ordering.RELAXED,
+        ](word, expected, Int64(1)):
+            return
+
+
+def _unlock(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin]):
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
+    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+
+
+def _find_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], owner: Int) -> Int:
+    """The index of the owner's session, or -1. The caller holds the lock. Non-raising."""
+    for i in range(len(store[].owners)):  # driver-loop: over kept training sessions (at most _SLOTS), owner lookup
+        if store[].owners[i] == owner:
+            return i
+    return -1
+
+
+def _free_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec, i: Int) raises:
+    """Free session i (unpinned: the caller checked), after every queued launch that may still read it."""
+    if store[].pins[i] > 0:
+        raise Error("training session store: a pinned session cannot be freed")
+    ex.ctx.synchronize()
+    store[].bytes -= store[].sizes[i]
+    _ = store[].owners.pop(i)
+    _ = store[].tokens.pop(i)
+    _ = store[].devices.pop(i)
+    _ = store[].counts.pop(i)
+    _ = store[].sizes.pop(i)
+    _ = store[].pins.pop(i)
+    for _ in range(SESSION_WORDS):  # small-loop(the session's four buffers)
+        _ = store[].bufs.pop(i * SESSION_WORDS)
+
+
+def _drop_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec, owner: Int) raises:
+    var i = _find_locked(store, owner)
+    if i < 0:
+        return
+    if store[].pins[i] > 0:
+        store[].dead.append(owner)  # a step is between its lookup and its run: retried at the next pull
+        return
+    _free_locked(store, ex, i)
+
+
+def _drain_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec) raises:
+    """Free the sessions of every model released since the last pull (module note: nothing on a ring overflow)."""
+    var released = List[Int]()
+    var now = records_dead_keys_since(store[].seen, released)
+    store[].seen = -now if now < 0 else now
+    if len(store[].dead) > 0:
+        var retry = store[].dead.copy()
+        store[].dead.clear()
+        for j in range(len(retry)):  # driver-loop: over deaths of sessions that were pinned at the last pull
+            _drop_locked(store, ex, retry[j])
+    for j in range(len(released)):  # driver-loop: over models released since the last pull
+        _drop_locked(store, ex, released[j])
+
+
+def _download(mut ex: DeviceExec, dst: Int, buf: DeviceBuffer[DType.float32], n: Int) raises:
+    """The n floats of `buf` into the host array at `dst` (one staged copy and a wait: a settle reads them now)."""
+    if dst == 0 or n <= 0:
+        return
+    var host = ex.ctx.enqueue_create_host_buffer[DType.float32](n)
+    ex.ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=buf)
+    ex.ctx.synchronize()
+    _pcopy(FP(unsafe_from_address=dst), FP(unsafe_from_address=Int(host.unsafe_ptr())), n)
+    _ = host^
+
+
+def _serve_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], i: Int, mut request: NativeModelRequest):
+    """The step reads session i: its four buffer addresses into the request (the slot is already pinned)."""
+    var at = i * SESSION_WORDS
+    request.session_bufs.clear()
+    for k in range(SESSION_WORDS):  # small-loop(the session's four buffers)
+        request.session_bufs.append(Int(store[].bufs[at + k].unsafe_ptr()))
+
+
+def _append_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], owner: Int, token: Int, device: Int,
+                   n: Int, size: Int, var p: DeviceBuffer[DType.float32], var m: DeviceBuffer[DType.float32],
+                   var v: DeviceBuffer[DType.float32], var w: DeviceBuffer[DType.float32]):
+    """Keep the four buffers as the owner's session, PINNED. The caller holds the lock, found no session of the
+    owner and checked the caps. Non-raising."""
+    store[].owners.append(owner)
+    store[].tokens.append(token)
+    store[].devices.append(device)
+    store[].counts.append(n)
+    store[].sizes.append(size)
+    store[].pins.append(1)  # released by model_train_session_unpin after the step has run
+    store[].bytes += size
+    # the moves go through an untracked pointer to the list, as the last use of the store (the store pointer carries
+    # MutAnyOrigin, which may alias every local: sequence/perf3_seq_resident.mojo _append_locked)
+    var bufs = UnsafePointer(to=store[].bufs).unsafe_origin_cast[MutUntrackedOrigin]()
+    bufs[].append(p^)
+    bufs[].append(m^)
+    bufs[].append(v^)
+    bufs[].append(w^)
+
+
+def _lost() -> Error:
+    return Error("RuntimeError: Sequential: the model's training session on the device was lost; the steps since "
+                 + "its parameters were last read cannot be recovered")
+
+
+def _resolve_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec,
+                    mut request: NativeModelRequest) raises -> Int:
+    var part = request.step_part
+    var owner = request.session_owner
+    var token = request.session_token
+    var n = request.session_count
+    var device = Int(ex.ctx.id())
+    _drain_locked(store, ex)
+    var i = _find_locked(store, owner)
+    var same = i >= 0 and store[].tokens[i] == token and store[].counts[i] == n and store[].devices[i] == device
+    if part == STEP_PART_SETTLE or part == STEP_PART_DROP:
+        if i < 0:
+            if part == STEP_PART_SETTLE and request.session_continuing:
+                raise _lost()
+            return TRAIN_SESSION_HANDLED
+        if store[].pins[i] > 0:
+            raise Error("RuntimeError: Sequential: the model's training session is in use by another call")
+        if part == STEP_PART_SETTLE and same:
+            # the session's words into the model's arrays (addresses 2, 4 and 5 of the stateful fit, and the third
+            # buffer's), then the session ends: the arrays own the truth again
+            var at = i * SESSION_WORDS
+            _download(ex, request.addresses[2], store[].bufs[at + SESSION_P], n)
+            _download(ex, request.addresses[4], store[].bufs[at + SESSION_M], n)
+            _download(ex, request.addresses[5], store[].bufs[at + SESSION_V], n)
+            if request.state3 != 0 and store[].sizes[i] == 16 * n:
+                _download(ex, request.state3, store[].bufs[at + SESSION_W], n)
+        elif part == STEP_PART_SETTLE:
+            raise _lost()  # the binding's session is not this one: its steps are not in the store
+        _free_locked(store, ex, i)
+        return TRAIN_SESSION_HANDLED
+    if i >= 0:
+        if same:
+            store[].pins[i] += 1  # released by model_train_session_unpin after the step has run
+            _serve_locked(store, i, request)
+            return owner
+        if request.session_continuing or store[].pins[i] > 0:
+            raise _lost()
+        _free_locked(store, ex, i)  # a stale session of this identity word (a dead model's, or a dropped record's)
+    elif request.session_continuing:
+        raise _lost()
+    var w = n if request.state3 != 0 else 1
+    var size = 4 * (3 * n + w)
+    if part == STEP_PART_EVAL or token <= 0 or len(store[].owners) >= _SLOTS or store[].bytes + size > _KEEP_BYTES:
+        return 0  # evaluate opens no session; a full store keeps none (the step runs on the model's arrays)
+    # open: the model's arrays uploaded once (the step's own uploads, moved to the session's first call; queued on the
+    # shared in-order context ahead of the step's launches)
+    var p = seq_resident_upload(ex, request.addresses[2], n)
+    var m = seq_resident_upload(ex, request.addresses[4], n)
+    var v = seq_resident_upload(ex, request.addresses[5], n)
+    var third: DeviceBuffer[DType.float32]
+    if request.state3 != 0:
+        third = seq_resident_upload(ex, request.state3, n)
+    else:
+        third = ex.ctx.enqueue_create_buffer[DType.float32](1)  # a placeholder: the optimizer keeps no third buffer
+    _append_locked(store, owner, token, device, n, size, p^, m^, v^, third^)
+    _serve_locked(store, len(store[].owners) - 1, request)
+    return owner
+
+
+def model_train_session_resolve(mut ex: DeviceExec, mut request: NativeModelRequest) raises -> Int:
+    """A step request that names its model's training session (module note). Returns TRAIN_SESSION_HANDLED for a
+    settle or a drop (done here; nothing runs), the owner word whose session is now PINNED (the request's
+    session_bufs hold its four buffers; the caller runs the step, then calls model_train_session_unpin with it on
+    every path), or 0 when no session serves the call (evaluate without a session, or a full store: the step trains
+    on the model's arrays as before). Raises when the binding holds a session the store no longer has, or another
+    call is using it."""
+    var store = _store()
+    _lock(store)
+    var held = 0
+    try:
+        held = _resolve_locked(store, ex, request)
+    except error:
+        _unlock(store)
+        raise error^
+    _unlock(store)
+    return held
+
+
+def model_train_session_unpin(owner: Int):
+    """Drop the pin model_train_session_resolve took (0 or TRAIN_SESSION_HANDLED: none). Non-raising."""
+    if owner <= 0:
+        return
+    try:
+        var store = _store()
+        _lock(store)
+        var i = _find_locked(store, owner)
+        if i >= 0 and store[].pins[i] > 0:
+            store[].pins[i] -= 1
+        _unlock(store)
+    except:
+        pass

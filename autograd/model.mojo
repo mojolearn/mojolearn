@@ -32,6 +32,7 @@ from autograd.layers import NeuralRules, layer_norm
 from autograd.data import gather_epoch, gather_epoch_fits
 from autograd.epoch_monitor import EpochMonitor
 from autograd.model_ops import OP_AGM_INIT_UNIFORM, OP_AGM_ROW_ARGMAX, OP_AGM_THRESHOLD, OP_AGM_SEG_ARGMAX
+from autograd.model_ops import OP_AGM_NEXT_TOKEN  # lane p090n-bytelm
 from core.cast_in import CAST_KIND_SIGNED, CastIn
 from autograd.cast_ops import gather_labels_device, upload_cast, validation_codes
 # Description version 2 (lane ag-rankn-python, plan AUTOGRAD_RANKN (git history)
@@ -49,6 +50,12 @@ from autograd.model_blocks import (
 )
 # lm_head (lane neural-blocks-3-lm): the token cross-entropy's head layer and its fused loss
 from autograd.model_blocks import LAYER_LM_HEAD, block_lm_head_loss
+# p090n-blocks (2026-12-01): the fused blocks as layer kinds 95..98 and the tied lm_head: the per-call runtime
+# (step entries, block state, tie gradients), made only for a description that has them
+from autograd.model_blocks import LAYER_EMBEDDING
+from autograd.nn_block_kinds import (
+    BlockKindRuntime, nbk_runtime_wanted, nbk_runtime_setup, is_nn_block_kind, nbk_init, nbk_check_tie, lm_head_tie,
+)
 # nn-conv begin
 from autograd.nn_conv_blocks import nnc_is_projection
 from autograd.nn_conv3d_layers import LAYER_CONV3D  # lane nn-layers-3d: a 3-D segmentation network's output
@@ -57,7 +64,14 @@ from autograd.nn_layers3d import LAYER_CONV_TRANSPOSE3D  # lane nn-layers-3d
 # nn-losses begin
 from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM, REDUCTION_BATCHMEAN, ls_per_row, cross_entropy
 from autograd.loss_ops import LS_MSE, LS_MAE, LS_HUBER, LS_BCE_LOGITS
+from autograd.loss_ops import ls_check_param  # lane p090n-optim
+from autograd.nn_losses2 import LS_BCE, LS_HINGE_EMBEDDING, LS_POISSON_LOG, LS_SOFT_MARGIN  # lane p090n-optim
 from autograd.nn_losses import LS_SMOOTH_L1, LS_NLL, LS_KL_DIV
+# lane p090n-loss2: multi_margin, and the masked cross_entropy / nll of compile(ignore_index=...)
+from autograd.nn_losses3_ops import (
+    LOSS_CE_IGNORE, LOSS_MULTI_MARGIN, LOSS_NLL_IGNORE, NN_IGNORE_INDEX_DEFAULT, NN_MARGIN_P_DEFAULT,
+)
+from autograd.nn_losses3 import nn_loss3_model_loss
 # nn-losses end
 # nn-losses-2 begin
 from autograd.nn_log_softmax import is_nn_log_softmax, log_softmax_axis
@@ -77,6 +91,9 @@ from autograd.nn_optim import (
     NN_OPT_ADAFACTOR, NN_OPT_ADAGRAD, NN_SCHED_MULTI_STEP, NN_SCHED_PLATEAU, NnLamb, NnPlateau, nn_epoch_lr, nn_multi_step_count,
     nn_opt_step, nn_optim_admit, nn_positive_lr, nn_sched_per_step, nn_step_lrs, nn_opt_keeps_third,
 )
+# lane p090n-optim (2026-12-01): nadam .. adadelta, the five schedules after reduce_on_plateau, and compile's training
+# words (accumulation_steps, max_grad_norm, clip_grad_value)
+from autograd.nn_optim import NN_SCHED_LAST, NnTrainLane, nn_opt2_kind, nn_opt2_step, nn_train_admit
 # lane stream-fits (2026-11-25): Sequential.fit(source=), the streamed instance of the fit loop
 from std.math import nan
 from autograd.batch_source import (
@@ -249,8 +266,22 @@ comptime LOSS_CTC = 9
 # reaches them at the end of model_loss's code chain, so no older loss makes a new compare per batch.
 comptime LOSS_DICE = 10
 comptime LOSS_DICE_CE = 11
-comptime LOSS_LAST = LOSS_DICE_CE
 # nn-unet-2 end
+# lane p090n-optim begin: torch.nn.BCELoss, PoissonNLLLoss, SoftMarginLoss, MultiLabelSoftMarginLoss and
+# HingeEmbeddingLoss, elementwise kinds of autograd/nn_losses2.mojo on dense targets of the output's shape. They are
+# reached at the end of model_loss's code chain, past dice and dice_ce. The loss scalar word: PoissonNLLLoss's
+# variant (0: log_input, 1: not, 2: log_input and full, 3: full), HingeEmbeddingLoss's margin, 1 for the others.
+comptime LOSS_BCE = 12
+comptime LOSS_POISSON_NLL = 13
+comptime LOSS_SOFT_MARGIN = 14
+comptime LOSS_MULTILABEL_SOFT_MARGIN = 15
+comptime LOSS_HINGE_EMBEDDING = 16
+comptime LOSS_LAST = LOSS_HINGE_EMBEDDING
+# lane p090n-optim end
+# lane p090n-loss2: torch.nn.MultiMarginLoss is LOSS_MULTI_MARGIN (17, autograd/nn_losses3.mojo), past LOSS_LAST (the
+# last ELEMENTWISE code); check_fit and model_loss reach it inside their out-of-range branches, so no older loss makes
+# a new compare. The masked cross_entropy / nll (LOSS_CE_IGNORE, LOSS_NLL_IGNORE) are internal codes a fit sets
+# once, after check_fit, when its labels held compile's ignore_index.
 
 comptime TARGET_DENSE = 0        # Y is (N, out) float32
 comptime TARGET_CODES = 1        # Y is N int32 class codes; one-hot built on the executor
@@ -269,6 +300,10 @@ comptime OUT_THRESHOLD = 5       # one output: sigmoid p > 0.5, N float32 class 
 # lane small-fixes-1 (2026-11-28): a model ending in a convolution over (C, *spatial) samples: the channel of the
 # largest logit at each of the S pixels, N * S int32 labels (medimage.predict_labels)
 comptime OUT_SEG_ARGMAX = 6
+# lane p090n-bytelm (2026-12-01): a model ending in lm_head over (length, features) samples: the greedy next token of
+# each row, the vocabulary id of the largest logit at the row's last position (or at its given length), N int32 ids
+# (Sequential.next_tokens)
+comptime OUT_NEXT_TOKEN = 7
 # lane fp16-infer-1 (2026-11-29): added to any transform above, the same transform under fp16 autocast
 # (Sequential.predict(X, dtype="float16") and its siblings, lane fp16-infer-2); model_predict tests it on its refusal
 # path only
@@ -680,6 +715,10 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
                 nn_attention_check_source(k, la, 0, i, cur, s.sample, nshape, _layer_name(i))
             # nn-attention end
             nxt = block_shape(k, la, 0, f, cur, _layer_name(i))
+            # p090n-blocks: a tied head names an earlier embedding of (vocab, features) (tested on lm_head only)
+            if k == LAYER_LM_HEAD and lm_head_tie(la, 0) >= 0:
+                nbk_check_tie(s.kinds, s.xargs, lm_head_tie(la, 0), i, la[0], cur.cols(), LAYER_EMBEDDING,
+                              _layer_name(i))
             # lm_head (lane neural-blocks-3-lm): the LM head is the model's projection layer
             if k == LAYER_LM_HEAD:
                 has_linear = True
@@ -770,6 +809,21 @@ struct FitConfig(Copyable, Movable):
     # nn-blocks-pgseq: the parameter groups (autograd/nn_pgseq.mojo; empty: none, the single-launch step)
     var af_tensors: List[Tuple[Int, Int, Int, Int]]  # parameter offset, rows, columns (0 for vector), group
     var groups: PgSeqTable
+    # lane p090n-optim: compile's training words (autograd/nn_optim.mojo NN_TRAIN_MARK): the global gradient-norm
+    # clip (0: none; lamb's own clip stays its f7), the value clamp (0: none) and the batches a step accumulates
+    var clip_norm: Float32
+    var clip_value: Float32
+    var accum: Int
+    # lane p090n-loss2: compile's loss words (autograd/nn_losses3.mojo NN_LOSS_MARK): cross_entropy's and nll's
+    # ignore_index (-100 when absent) and multi_margin's p (1); `masked` is set once by a labels fit whose labels
+    # held ignore_index (its class was dropped, those rows' codes are -1), never by the description
+    var ignore_index: Int
+    var margin_p: Int
+    var masked: Bool
+    # lane p090n-bytelm2: token_cross_entropy's ignore_index: the head runs its masked form
+    # (autograd/lm_head_ignore.mojo). Set once a fit by model_fit_setup from compile's token mask word (lane
+    # p090n-sambafix: what the caller asked, compile(ignore_index=...)); the ids are never scanned for it
+    var token_ignore: Bool
 
     def __init__(
         out self, loss: Int, target: Int, opt: OptConfig, lr: Float32, sched: Int, sched_step: Int,
@@ -798,6 +852,13 @@ struct FitConfig(Copyable, Movable):
         self.tensor_offs = tensor_offs^
         self.af_tensors = List[Tuple[Int, Int, Int, Int]]()
         self.groups = PgSeqTable()
+        self.clip_norm = Float32(0)
+        self.clip_value = Float32(0)
+        self.accum = 1
+        self.ignore_index = NN_IGNORE_INDEX_DEFAULT
+        self.margin_p = NN_MARGIN_P_DEFAULT
+        self.masked = False
+        self.token_ignore = False
 
 
 struct FitValidation(Copyable, Movable):
@@ -823,6 +884,19 @@ struct FitValidation(Copyable, Movable):
         self.lengths = lengths
 
 
+def _check_multi_margin_fit(spec: ModelSpec, cfg: FitConfig) raises:
+    """multi_margin's refusals (lane p090n-loss2): class labels, at least two outputs (one score a class), p 1 or 2,
+    a finite margin (check_fit refuses reduction='batchmean' after, for every loss but kl_div)."""
+    if cfg.target != TARGET_CODES:
+        raise Error("model fit: multi_margin takes class labels, one a sample")
+    if spec.out_features() < 2:
+        raise Error("model fit: multi_margin needs at least two outputs (one score a class)")
+    if cfg.margin_p != 1 and cfg.margin_p != 2:
+        raise Error("model fit: multi_margin's p must be 1 or 2")
+    if not (cfg.huber_delta == cfg.huber_delta and cfg.huber_delta > Float32(-3.0e38) and cfg.huber_delta < Float32(3.0e38)):
+        raise Error("model fit: multi_margin's margin must be finite")
+
+
 def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
     """User-facing refusals of a fit's options against its model."""
     var O = spec.out_features()
@@ -834,8 +908,23 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
     # nn-unet-2: the range test of every older code (LOSS_CTC was LOSS_LAST); the dice codes are admitted inside it
     if cfg.loss < LOSS_MSE or cfg.loss > LOSS_CTC:
         if cfg.loss < LOSS_MSE or cfg.loss > LOSS_LAST:
-            raise Error("model fit: unknown loss code " + String(cfg.loss))
-        _check_seg_fit(spec, cfg)
+            # lane p090n-loss2: multi_margin, past the elementwise codes (tested on this refusal's path only)
+            if cfg.loss != LOSS_MULTI_MARGIN:
+                raise Error("model fit: unknown loss code " + String(cfg.loss))
+            _check_multi_margin_fit(spec, cfg)
+        # lane p090n-optim: the codes past dice_ce are elementwise losses on dense targets (one compare more for
+        # a dice fit, once per fit)
+        elif cfg.loss <= LOSS_DICE_CE:
+            _check_seg_fit(spec, cfg)
+        else:
+            if cfg.target != TARGET_DENSE:
+                raise Error("model fit: this loss takes targets of the output's shape (no class labels)")
+            if cfg.loss == LOSS_POISSON_NLL and not (
+                cfg.huber_delta == Float32(0) or cfg.huber_delta == Float32(1)
+                or cfg.huber_delta == Float32(2) or cfg.huber_delta == Float32(3)
+            ):
+                raise Error("model fit: the poisson_nll variant word is damaged; call compile again")
+            ls_check_param(_elem_kind_p090n(cfg), cfg.huber_delta)
     # nn-losses begin
     if cfg.reduction != REDUCTION_MEAN and cfg.reduction != REDUCTION_SUM and cfg.reduction != REDUCTION_BATCHMEAN:
         raise Error("model fit: reduction must be 'mean', 'sum' or 'batchmean'")
@@ -874,8 +963,10 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
     # end lm_head
     if cfg.target < TARGET_DENSE or cfg.target > TARGET_CODE_VALUES:
         raise Error("model fit: unknown target code " + String(cfg.target))
-    if cfg.target == TARGET_CODES and cfg.loss != LOSS_CROSS_ENTROPY and cfg.loss != LOSS_NLL:
-        raise Error("model fit: class-code targets need the cross_entropy or nll loss")
+    if cfg.target == TARGET_CODES and cfg.loss != LOSS_CROSS_ENTROPY and cfg.loss != LOSS_NLL and (
+        cfg.loss != LOSS_MULTI_MARGIN  # lane p090n-loss2 (after the two older tests, once per fit)
+    ):
+        raise Error("model fit: class-code targets need the cross_entropy, nll or multi_margin loss")
     if cfg.target == TARGET_CODE_VALUES and O != 1:
         raise Error("model fit: code-value targets need a model with one output")
     if cfg.loss == LOSS_CROSS_ENTROPY and O < 2:
@@ -894,7 +985,8 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
         raise Error("model fit: the learning rate must be positive and finite in float32")
     if cfg.batch < 1 or cfg.epochs < 1:
         raise Error("model fit: batch size and epochs must be at least 1")
-    if cfg.sched < SCHED_CONSTANT or cfg.sched > NN_SCHED_PLATEAU:
+    # lane p090n-optim: the schedule codes run to NN_SCHED_LAST (warmup_cosine), as nn_optim_admit's above
+    if cfg.sched < SCHED_CONSTANT or cfg.sched > NN_SCHED_LAST:
         raise Error("model fit: unknown learning-rate schedule code " + String(cfg.sched))
     if (cfg.sched == SCHED_STEP or cfg.sched == SCHED_EXPONENTIAL or cfg.sched == NN_SCHED_MULTI_STEP) and not (
         cfg.sched_gamma > Float32(0)
@@ -904,6 +996,10 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
         raise Error("model fit: the step schedule's step size must be at least 1 epoch")
     if cfg.patience < 0:
         raise Error("model fit: n_iter_no_change must be >= 0 (0 trains every epoch)")
+    # lane p090n-optim: the training words, and this lane's two optimizers, which no parameter group runs
+    nn_train_admit(Float64(cfg.clip_norm), Float64(cfg.clip_value), cfg.accum)
+    if cfg.groups.on() and nn_opt2_kind(cfg.opt.kind):
+        raise Error("model fit: param_groups are not available with radam or adadelta")
     comptime if not HAS_DROPOUT:
         if spec.has_dropout():
             raise Error("model fit: Dropout is not available in this build")
@@ -973,6 +1069,9 @@ def model_init_params[E: Exec](mut ex: E, spec: ModelSpec, P: FP, seed: UInt64) 
             var bound = ftz(identical_sqrt(ftz(identical_div(Float32(6), Float32(fan)))))
             var n = oc * c * ks + (oc if spec.xargs[SPEC2_ARGS * i + 4] == 1 else 0)
             _init_uniform(ex, P + off, n, off, seed, bound)
+        elif is_block(k) and off >= 0 and is_nn_block_kind(k):
+            # p090n-blocks: a block kind's packed weights, gaps zero, each piece by its block's rule
+            nbk_init(ex, k, spec.xargs, i, spec.in_shape[i], P, off, seed)
         elif is_block(k) and off >= 0:
             # lane neural-blocks: per parameter tensor a seeded uniform bound, or a constant fill (-v: v - 1)
             var sizes = block_param_sizes(k, spec.xargs, i, spec.in_shape[i])
@@ -1003,14 +1102,17 @@ def _param[E: Exec](
 
 def model_forward[E: Exec](
     mut tape: Tape, mut ex: E, spec: ModelSpec, P: FP, Gr: FP, x: Tensor, train: Bool,
-    seed: UInt64, step: Int,
+    seed: UInt64, step: Int, rt: Int = 0,
 ) raises -> Tensor:
     """Record the model's forward on the tape from input x (B, n_inputs).
     Dropout acts only when `train`; `step` (the optimizer step) and the
-    layer index pick its masks."""
+    layer index pick its masks. `rt` (lane p090n-kinds2): the address of the caller's BlockKindRuntime
+    (autograd/nn_block_kinds.mojo) for a description with block kinds or a tied lm_head, made with
+    nbk_runtime_setup and kept alive (and released) by the caller past the backward; 0 otherwise."""
     # Standalone callers may change their ModelSpec between calls. Only the
     # fit/predict loops below retain this topology across forwards.
     var topology = _ModelForwardTopology(spec)
+    topology.set_blocks(rt)  # p090n-kinds2: one field store a call
     return _model_forward_prepared(tape, ex, spec, P, Gr, x, train, seed, step, topology)
 
 
@@ -1045,6 +1147,14 @@ trait _ForwardTopology(Movable & Deinitable):
         """Layer i's output is rounded to binary16 in place (half only)."""
         ...
 
+    def blocks(self) -> Int:
+        """p090n-blocks: the address of the call's BlockKindRuntime (autograd/nn_block_kinds.mojo), 0 when the
+        call made none; read by the block kinds and a tied lm_head only."""
+        ...
+
+    def set_blocks(mut self, address: Int):
+        ...
+
     def half_final(self) -> Bool:
         """The model's output is binary16 (half only)."""
         ...
@@ -1071,9 +1181,12 @@ struct _ModelForwardTopology(Movable, _ForwardTopology):
     # lm_head (lane neural-blocks-3-lm): the layers the forward runs (all; the token cross-entropy's fit
     # stops before its final lm_head layer)
     var stop: Int
+    #: p090n-blocks: the call's BlockKindRuntime address (0: none; set by the fit and predict that made one)
+    var rt: Int
 
     def __init__(out self, spec: ModelSpec):
         self.stop = spec.n_layers()
+        self.rt = 0
         self.activations = List[Int]()
         self.activations = List[Int](length=spec.n_layers(), fill=0)
         for i in range(spec.n_layers()):  # driver-loop: operation setup over model topology
@@ -1111,6 +1224,12 @@ struct _ModelForwardTopology(Movable, _ForwardTopology):
 
     def half_range_count(self, j: Int) -> Int:
         return 0
+
+    def blocks(self) -> Int:
+        return self.rt
+
+    def set_blocks(mut self, address: Int):
+        self.rt = address
 
 
 # ---------------------------------------------------------------- fp16 autocast inference (lane fp16-infer-1)
@@ -1201,6 +1320,12 @@ struct _HalfForwardTopology(Movable, _ForwardTopology):
             var k = spec.kinds[i]
             var c = _half_class(k)
             var dt = h
+            # p090n-blocks: a tied lm_head reads the embedding's float32 table through the fit's runtime, which
+            # the autocast plan does not make: refused here, by name, before any upload (description only)
+            if k == LAYER_LM_HEAD and lm_head_tie(spec.xargs, i) >= 0:
+                self.refusal = ("dtype='float16': layer " + String(i) + " (lm_head tied to an embedding) has no "
+                                + "float16 autocast form; predict it in float32")
+                return
             if c == _HC_REFUSED:
                 self.refusal = ("dtype='float16': layer " + String(i) + " (code " + String(k)
                                 + ") has no float16 autocast form; the supported layers are linear, the "
@@ -1273,6 +1398,14 @@ struct _HalfForwardTopology(Movable, _ForwardTopology):
 
     def half_range_count(self, j: Int) -> Int:
         return self.range_count[j]
+
+    # p090n-blocks: the autocast plan has no block kind (half_check refuses codes without an autocast class) and
+    # no runtime
+    def blocks(self) -> Int:
+        return 0
+
+    def set_blocks(mut self, address: Int):
+        pass
 
 
 def _half_round_into[E: Exec](mut ex: E, src: FP, dst: FP, n: Int) raises:
@@ -1539,7 +1672,7 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
             if k == LAYER_MULTIPLY:
                 other = Optional[Tensor](x0 if spec.arg0[i] == -1 else outs[spec.arg0[i]])
             h = block_forward(tape, ex, k, spec.xargs, i, spec.farg[i], spec.in_shape[i], P, Gr,
-                              spec.param_off[i], h, other, train, lengths)
+                              spec.param_off[i], h, other, train, lengths, topology.blocks())
         h = rn_as_shape(tape, ex, h, rn_with_batch(B, spec.out_shape[i], "model"))
         comptime if T.HALF:
             # fp16-infer-1: the layer's one rounding point (the half plan fuses no activation, so i is layer i)
@@ -1590,7 +1723,8 @@ def _fused_codes(cfg: FitConfig) -> Bool:
 
 # lm_head (lane neural-blocks-3-lm)
 def _token_ids[E: Exec](mut ex: E, Y: CastIn, N: Int, T: Int, dst: FP, what: String) raises:
-    """dst (N * T float values) = the int32 token ids of Y (N, T), exactly (OP_ONE_HOT's code-value form)."""
+    """dst (N * T float values) = the int32 token ids of Y (N, T), exactly (OP_ONE_HOT's code-value form). No scan
+    of the ids (lane p090n-sambafix): the masked head form is chosen once a fit by compile's ignore_index."""
     if Y.count() != N * T or Y.kind != CAST_KIND_SIGNED or Y.itemsize != 4 or not Y.is_c_order():
         raise Error(what + " must be the (n_samples, " + String(T) + ") C-contiguous int32 token ids")
     var ids = ex.alloc(N * T)
@@ -1604,9 +1738,40 @@ def _token_ids[E: Exec](mut ex: E, Y: CastIn, N: Int, T: Int, dst: FP, what: Str
     ex.free(ids)
 
 
+def model_step_class_targets[E: Exec](mut ex: E, Y: CastIn, N: Int, TW: Int, target: Int, O: Int, dY: FP) raises:
+    """A training step's classification target words (lane p090n-step): Y holds the batch's N class indices as
+    C-ordered float32 values (the binding's own copy), each a whole number from 0 to classes - 1 (the model's
+    outputs for cross_entropy and nll, 2 for bce_with_logits), refused otherwise: one comparison a row on the host,
+    before any launch, as model_lengths_check admits lengths. A negative zero is written back as 0. dY receives
+    the words the fit's codes give: the index values themselves for a (N, 1) target (fused cross_entropy,
+    bce_with_logits: OP_ONE_HOT's i1 = 1 words are the codes as floats) and the one-hot rows for nll (OP_ONE_HOT's
+    float-index form, i1 = 2, as a streamed nll fit makes them)."""
+    if Y.count() != N or Y.kind != CAST_KIND_FLOAT or Y.itemsize != 4 or not Y.is_c_order():
+        raise Error("model step: the class indices must be N C-contiguous float32 values")
+    var classes = 2 if target == TARGET_CODE_VALUES else O
+    var values = FP(unsafe_from_address=Y.addr)
+    for r in range(N):  # driver-loop: admission of the batch's class indices on the host, before any launch
+        var v = values[r]
+        if not (v >= Float32(0) and v < Float32(classes)) or Float32(Int(v)) != v:
+            raise Error("ValueError: y must hold class indices from 0 to " + String(classes - 1)
+                        + " (one a sample); got " + String(v))
+        values[r] = Float32(Int(v))
+    if TW == 1:
+        ex.upload(dY, values, N)
+        return
+    var dC = ex.alloc(N)
+    ex.upload(dC, values, N)
+    var oh = Args()
+    oh.p0 = dC
+    oh.p1 = dY
+    oh.i0 = TW
+    oh.i1 = 2
+    ex.launch[OP_ONE_HOT](oh, N * TW)
+
+
 def _fit_loss[E: Exec](
     mut tape: Tape, mut ex: E, cfg: FitConfig, spec: ModelSpec, P: FP, Gr: FP, y_out: Tensor, target: Tensor,
-    train: Bool, ctc_dims: Tuple[Int, Int],
+    train: Bool, ctc_dims: Tuple[Int, Int], rt: Int = 0,
 ) raises -> Tensor:
     """The batch loss of the fit and validation loops: model_loss, or the token cross-entropy, where `y_out` is
     the final lm_head layer's input (the forward stopped before it) and the fused op is the head. `ctc_dims` is
@@ -1614,7 +1779,7 @@ def _fit_loss[E: Exec](
     if cfg.loss == LOSS_TOKEN_CROSS_ENTROPY:
         var i = spec.n_layers() - 1
         return block_lm_head_loss(tape, ex, spec.xargs, i, spec.in_shape[i], P, Gr, spec.param_off[i], y_out,
-                                  target, train)
+                                  target, train, rt, cfg.token_ignore, cfg.ignore_index)
     # nn-losses-2 begin
     if cfg.loss == LOSS_CTC:
         return ctc_loss(tape, ex, y_out, target, ctc_dims[0], ctc_dims[1], ctc_blank_of(cfg.huber_delta), cfg.reduction,
@@ -1626,18 +1791,22 @@ def _fit_loss[E: Exec](
 
 def model_token_loss[E: Exec](
     mut tape: Tape, mut ex: E, spec: ModelSpec, P: FP, Gr: FP, x: Tensor, codes: Tensor, train: Bool,
-    seed: UInt64, step: Int,
+    seed: UInt64, step: Int, rt: Int = 0,
 ) raises -> Tensor:
     """The token cross-entropy of a model ending in lm_head as the fit records it: the forward stops before
     the head (`_ModelForwardTopology.stop`) and the fused head and loss run on its input. codes holds one
-    class value per token, B * (the head input's rows per sample)."""
+    class value per token, B * (the head input's rows per sample). `rt` as model_forward's (lane p090n-kinds2:
+    a tied head's table and gradient buffer, the block kinds' runtime); a tied head's gradient is folded into
+    its table's by the caller (BlockKindRuntime.fold_ties) after the backward."""
     var i = spec.n_layers() - 1
     if spec.version != SPEC2_VERSION or spec.kinds[i] != LAYER_LM_HEAD:
         raise Error("model: token_cross_entropy needs a model ending in an lm_head layer")
     var topology = _ModelForwardTopology(spec)
     topology.stop = i
+    topology.set_blocks(rt)  # p090n-kinds2: one field store a call
     var h = _model_forward_prepared(tape, ex, spec, P, Gr, x, train, seed, step, topology)
-    return block_lm_head_loss(tape, ex, spec.xargs, i, spec.in_shape[i], P, Gr, spec.param_off[i], h, codes, train)
+    return block_lm_head_loss(tape, ex, spec.xargs, i, spec.in_shape[i], P, Gr, spec.param_off[i], h, codes, train,
+                              rt)
 # end lm_head
 
 
@@ -1686,6 +1855,22 @@ def model_loss[E: Exec](
     return tape.loss_reduced(ex, pred, target, kind, cfg.huber_delta, averaged, ls_per_row(kind, cfg.reduction))
 
 
+# lane p090n-optim begin
+def _elem_kind_p090n(cfg: FitConfig) -> Int:
+    """The elementwise kind of a loss past dice_ce (autograd/nn_losses2.mojo; multilabel_soft_margin is
+    bce_with_logits' body); poisson_nll's variant is its scalar word, 0 to 3."""
+    if cfg.loss == LOSS_BCE:
+        return LS_BCE
+    if cfg.loss == LOSS_POISSON_NLL:
+        return LS_POISSON_LOG + Int(cfg.huber_delta)
+    if cfg.loss == LOSS_SOFT_MARGIN:
+        return LS_SOFT_MARGIN
+    if cfg.loss == LOSS_MULTILABEL_SOFT_MARGIN:
+        return LS_BCE_LOGITS
+    return LS_HINGE_EMBEDDING
+# lane p090n-optim end
+
+
 # nn-unet-2 begin
 def _seg_model_loss[E: Exec](
     mut tape: Tape, mut ex: E, cfg: FitConfig, pred: Tensor, target: Tensor,
@@ -1693,7 +1878,24 @@ def _seg_model_loss[E: Exec](
     """dice or dice_ce on the model's (B, C, *spatial) output (check_fit admitted the model and the target): C is
     the output's second axis, S the pixels of a sample, read from the output's rank-N shape (no spec, no data)."""
     if cfg.loss != LOSS_DICE and cfg.loss != LOSS_DICE_CE:
-        raise Error("model: loss code " + String(cfg.loss) + " is not an elementwise loss")
+        # lane p090n-optim: the elementwise losses past dice_ce, where the refusal of an unknown code was (dice and
+        # dice_ce make the same compares as before)
+        if cfg.loss < LOSS_BCE or cfg.loss > LOSS_LAST:
+            # lane p090n-loss2: multi_margin and the masked cross_entropy / nll, past every older code (this branch
+            # was the refusal of an unknown code; every older loss makes the same compares as before)
+            if cfg.loss > LOSS_LAST:
+                return nn_loss3_model_loss(tape, ex, cfg.loss, cfg.reduction, cfg.huber_delta, cfg.margin_p, pred,
+                                           target)
+            raise Error("model: loss code " + String(cfg.loss) + " is not an elementwise loss")
+        var kind = _elem_kind_p090n(cfg)
+        var delta = Float32(1) if kind == LS_BCE_LOGITS else cfg.huber_delta
+        var averaged = cfg.reduction != REDUCTION_SUM
+        if cfg.loss == LOSS_MULTILABEL_SOFT_MARGIN and not averaged:
+            # MultiLabelSoftMarginLoss sums each sample's mean over the classes: the mean over every element
+            # times the rows
+            var mean = tape.loss_reduced(ex, pred, target, kind, delta, True, False)
+            return tape.scale(ex, mean, Float32(tape.rows(pred)))
+        return tape.loss_reduced(ex, pred, target, kind, delta, averaged, False)
     var sh = tape.shape_of(pred)
     if sh.ndim < 3:
         raise Error("model fit: dice and dice_ce take (channels, height, width) logits per sample")
@@ -1776,6 +1978,28 @@ comptime FS_PL_COOL = 15   # cooldown epochs left
 # the consumed position and the source's binding words, SOURCE_PART_WORDS words), so save_checkpoint and a resume
 # in a fresh process continue on the same next batch; all 0 after a fit on arrays
 comptime FS_SOURCE = 16
+
+# lane p090n-step (2026-12-01): the parts of a stepped call (model_step_state), Sequential's public training step.
+# Each is the fit's own batch body on one batch of the caller's rows, read in place:
+comptime STEP_PART_STEP = 0    # train_step: forward, loss, backward and the optimizer step
+comptime STEP_PART_GRADS = 1   # loss_and_grads: forward, loss and backward; the gradient goes to the caller, no step
+comptime STEP_PART_APPLY = 2   # apply_gradients: the optimizer step from the caller's gradient (no batch)
+# lane p090n-bytelm (2026-12-01): evaluate: the batch's loss in inference mode (the validation batch body: no dropout,
+# a batch norm's running statistics), no backward and no step; nothing of the training state changes
+comptime STEP_PART_EVAL = 3
+# lane p090n-resident (2026-12-01): the model's training session (sequence/model_train_session_device.mojo). Two
+# parts that run no model: SETTLE writes the session's parameters and optimizer buffers into the model's arrays and
+# ends the session; DROP ends it without writing (the model's fields were replaced under it). The dispatch serves
+# both; model_step_state refuses them.
+comptime STEP_PART_SETTLE = 4
+comptime STEP_PART_DROP = 5
+# the session words of a step request (autograd/model_descriptor.mojo FIT_SESSION_MARK) resolve to these four
+# addresses, read by the stepped instance in place (`session` below): the parameters and the three optimizer buffers
+comptime SESSION_P = 0
+comptime SESSION_M = 1
+comptime SESSION_V = 2
+comptime SESSION_W = 3
+comptime SESSION_WORDS = 4
 
 comptime IP64 = UnsafePointer[Int64, MutUntrackedOrigin]
 
@@ -1862,37 +2086,140 @@ def model_fit_state_source[E: Exec](
         Mio, Vio, St, curve_prev, resume, validation, 0, None, None, loop_words, Wio, address, max_steps, source_out)
 
 
-def _dispatch_fit_state[E: Exec, streamed: Bool](
+def model_step_state[E: Exec](
+    mut ex: E, spec: ModelSpec, cfg_in: FitConfig, X: CastIn, Y: CastIn, N: Int, Pio: FP, Mio: FP, Vio: FP,
+    St: IP64, resume: Bool, lengths: Optional[FP], target_lengths: Optional[FP], Wio: Int, part: Int,
+    step_loss: Int, step_grads: Int, session: Int = 0,
+) raises -> Int:
+    """Sequential's public training step (lane p090n-step, 2026-12-01): the fit loop's STEPPED instance
+    (`_model_fit_state[..., stepped=True]`), chosen once a call like the streamed one, so a fit runs the instances it
+    ran before. One call trains the caller's N rows as ONE batch, read in place: exactly the batch body of
+    `fit(X, y, epochs=1, batch_size=N, shuffle=False)` (the same forward with the same dropout key, loss, backward
+    and optimizer step), so its words are that fit's. The training state St carries the step counter, the
+    optimizer's running products, the seed and the schedule's epoch exactly as a fit leaves them: a fit with
+    resume=True after steps continues from them, and steps after a fit continue its state. A step never ends an
+    epoch: St[FS_EPOCH] (the schedule's epoch and the curve's length) and the loss curve are left as they are, and
+    nothing is monitored.
+
+    cfg_in comes from the fit's options with batch N, one epoch and no shuffle; `resume` continues St (else
+    cfg_in.init chooses a seeded start or the parameters in Pio). `part` (STEP_PART_*):
+    - STEP_PART_STEP: forward, loss, backward, optimizer step; the batch's loss to `step_loss` (one float32).
+    - STEP_PART_GRADS: forward, loss, backward; the loss to `step_loss`, the gradient (n_params float32, in the
+      parameters' order; zero on a batch norm's running statistics) to `step_grads`. No step: the optimizer
+      buffers and the step counter stay; the parameters change only in a batch norm's running statistics, as
+      the forward of a step updates them.
+    - STEP_PART_APPLY: the optimizer step from the gradient at `step_grads` (n_params float32), as a step applies
+      the gradient it computed (then STEP_PART_GRADS followed by STEP_PART_APPLY gives the words of one
+      STEP_PART_STEP). X and Y are not read (N is 1).
+    - STEP_PART_EVAL (lane p090n-bytelm): the batch's loss in inference mode to `step_loss`, as the fit evaluates a
+      validation batch (`_model_forward_prepared` with train False, `_fit_loss`); no backward, no step, no
+      gradient (`step_grads` is not read).
+
+    Several batches (lane p090n-resident, Sequential.train_steps): with STEP_PART_STEP and cfg_in.batch B < N, the
+    N rows are N / B consecutive batches of B rows (N a multiple of B), trained in one call with no host read
+    between them: batch k is rows [k B, (k + 1) B), read in place, and its loss goes to word k of `step_loss`. These
+    are the batches of `fit(X, y, epochs=1, batch_size=B, shuffle=False)` and the steps of N / B train_step calls,
+    word for word (the same step counter, dropout keys and per-step rates); no epoch ends. Every other part trains
+    one batch (B = N).
+
+    `session` (lane p090n-resident): 0, or the address of SESSION_WORDS addresses (SESSION_P .. SESSION_W) where the
+    model's training session holds its parameters and optimizer buffers (sequence/model_train_session_device.mojo;
+    on the host column the model's own arrays). They are then the call's training state, read and written in place:
+    Pio, Mio, Vio and Wio are neither uploaded nor downloaded (they are stale while the session holds the state; the
+    binding writes them back when the model is read, STEP_PART_SETTLE). St stays the caller's array."""
+    if part < STEP_PART_STEP or part > STEP_PART_EVAL:
+        raise Error("model step: unknown step part " + String(part))
+    if (part != STEP_PART_APPLY and step_loss == 0) or (
+        (part == STEP_PART_GRADS or part == STEP_PART_APPLY) and step_grads == 0
+    ):
+        raise Error("model step: null loss or gradient buffer")
+    if cfg_in.batch >= 1 and cfg_in.batch < N and (part != STEP_PART_STEP or N % cfg_in.batch != 0):
+        # lane p090n-resident: only train_steps runs several batches, and they are whole
+        raise Error("model step: several batches are whole batches of train_steps only")
+    return _dispatch_fit_state[E, False, True](
+        ex, spec, cfg_in, X, Y, N, Pio, Pio, Mio, Vio, St, Pio, resume, Optional[FitValidation](), 0, lengths,
+        target_lengths, 0, Wio, 0, 0, 0, part, step_loss, step_grads, session)
+
+
+def _dispatch_fit_state[E: Exec, streamed: Bool, stepped: Bool = False](
     mut ex: E, spec: ModelSpec, cfg_in: FitConfig, X: CastIn, Y: CastIn, N: Int, Pio: FP, curve: FP,
     Mio: FP, Vio: FP, St: IP64, curve_prev: FP, resume: Bool,
     validation: Optional[FitValidation], codes_dev: Int, lengths: Optional[FP],
     target_lengths: Optional[FP], loop_words: Int, Wio: Int, stream_address: Int, max_steps: Int,
-    source_out: Int,
+    source_out: Int, part: Int = 0, step_loss: Int = 0, step_grads: Int = 0, session: Int = 0,
 ) raises -> Int:
-    """Select the minibatch update once for this array or streamed fit."""
+    """Select the minibatch update once for this array, streamed or stepped fit (lane p090n-step: `stepped` and
+    its three words, the step's part and its loss and gradient addresses, 0 for every fit; lane p090n-resident:
+    `session`, model_step_state's, 0 for every fit)."""
     if cfg_in.opt.kind == NN_OPT_ADAFACTOR:
         if cfg_in.groups.on():
-            return _model_fit_state[E, True, streamed, True](
+            return _model_fit_state[E, True, streamed, True, stepped](
                 ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
-                codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out)
-        return _model_fit_state[E, False, streamed, True](
+                codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
+                part, step_loss, step_grads, session)
+        return _model_fit_state[E, False, streamed, True, stepped](
             ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
-            codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out)
+            codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
+            part, step_loss, step_grads, session)
     if cfg_in.groups.on():
-        return _model_fit_state[E, True, streamed](
+        return _model_fit_state[E, True, streamed, False, stepped](
             ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
-            codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out)
-    return _model_fit_state[E, False, streamed](
+            codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
+            part, step_loss, step_grads, session)
+    return _model_fit_state[E, False, streamed, False, stepped](
         ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
-        codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out)
+        codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
+        part, step_loss, step_grads, session)
 
 
-def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = False](
+@always_inline
+def _fit_batch_backward[E: Exec, keep_loss: Bool](
+    mut tape: Tape, mut ex: E, spec: ModelSpec, cfg: FitConfig, P: FP, Gr: FP, xb: FP, yb: FP, B: Int, D: Int,
+    TW: Int, blens: Optional[FP], step: Int, topology: _ModelForwardTopology, token: Bool, ctc: Bool,
+    ctc_dims: Tuple[Int, Int], curve_word: FP, loss_word: FP, rt: Int = 0, rules_scratch: Int = 0,
+) raises:
+    """One training batch's forward, loss and backward into Gr, the body of `_model_fit_state`'s batch loop (moved
+    here unchanged by lane p090n-step, so the fit and the stepped call run one body): the batch's rows xb (B, D)
+    and target rows yb (B, TW) are recorded on the tape in training mode (dropout keyed by the fit's seed and
+    `step`), the loss is the fit's loss (_fit_loss), the backward runs the model's rules, and `curve_word`
+    receives the batch's curve word (the loss times its rows for a mean, model_curve_factor). With `keep_loss`
+    (the stepped instance only) `loss_word` also receives the loss itself, before the backward. `rt` and
+    `rules_scratch` are the block kinds' runtime and its rules scratch (lane p090n-blocks; 0 for a model without
+    block kinds or tied heads); the caller folds a tied head's gradient after this returns."""
+    tape.reset()
+    var x = tape.variable(ex, xb, B, D, False)
+    var target = tape.variable(ex, yb, B, TW, False)
+    var out = _model_forward_prepared(tape, ex, spec, P, Gr, x, True, cfg.seed, step, topology, blens)
+    # lane ag-pass6-fold (PASS6 idea H(1)): the loss's own fold
+    # launch stores the batch's curve word mul(loss, B), the word
+    # tape.scale stores; cross-entropy's loss is not a fold
+    # output (a scale of one), so it keeps the two launches below
+    if cfg.loss != LOSS_CROSS_ENTROPY and not token and not ctc:  # nn-losses-2: ctc's curve word is the scale below
+        tape.arm_fold_word(curve_word, model_curve_factor(cfg, B))
+    var loss = _fit_loss(tape, ex, cfg, spec, P, Gr, out, target, True, ctc_dims, rt)
+    var word_done = tape.disarm_fold_word(loss)
+    comptime if keep_loss:
+        # lane p090n-step: the batch's loss as the loss op wrote it (train_step and loss_and_grads return it)
+        _copy(ex, loss_word, tape.value(loss), 1)
+    if spec.version == SPEC2_VERSION:
+        # the rank-N lanes' custom tags (conv2d, pools) beside NeuralRules; lane neural-blocks:
+        # ModelRules is RankNRules plus the import family (the block activations, the attention
+        # mask, the embedding's ids) and the recurrent layer's rules; RankNRules' tags unchanged
+        tape.backward_scalar_with_rules(ex, loss, ModelRules(rules_scratch))
+    else:
+        tape.backward_scalar_with_rules(ex, loss, NeuralRules())
+    if not word_done:
+        # the batch's loss times its rows, for the epoch's weighted mean
+        var weighted = tape.scale(ex, loss, model_curve_factor(cfg, B))
+        _copy(ex, curve_word, tape.value(weighted), 1)
+
+
+def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = False, stepped: Bool = False](
     mut ex: E, spec: ModelSpec, cfg_in: FitConfig, X: CastIn, Y: CastIn, N: Int, Pio: FP, curve: FP,
     Mio: FP, Vio: FP, St: IP64, curve_prev: FP, resume: Bool,
     validation: Optional[FitValidation], codes_dev: Int, lengths: Optional[FP],
     target_lengths: Optional[FP], loop_words: Int, Wio: Int, stream_address: Int, max_steps: Int,
-    source_out: Int,
+    source_out: Int, part: Int = 0, step_loss: Int = 0, step_grads: Int = 0, session: Int = 0,
 ) raises -> Int:
     """Train the model on X (N, n_inputs) and Y; returns the epochs run.
 
@@ -1947,6 +2274,21 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     and `source_out` its two position words. Every `comptime if streamed`
     below is that instance's only difference; the array instances
     (streamed False) compile the loop as it was.
+
+    `stepped` (lane p090n-step): the instance of `model_step_state`, one
+    batch of the caller's N rows read in place (no gathered copy), its
+    `part` and its loss and gradient addresses (documented there). Every
+    `comptime if stepped` below is that instance's only difference in the
+    loops; the fits' instances (stepped False) compile them as they were.
+    The setup's tests of `no_batch` run once a call.
+
+    `session` (lane p090n-resident, the stepped instance only; 0 for every
+    fit): model_step_state's. The parameters and the optimizer buffers are
+    the session's, used in place on every column and for every layer
+    kind (lane p090n-bytelm2: the block kinds' and the lm_head's device
+    views take storage the executor does not own as a non-owning view,
+    autograd/block_step_ops.mojo _view, so nothing is copied). The fits
+    pay one Bool test a call for it (`on_session`).
     """
     var stream = UnsafePointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=stream_address)
     var cfg = cfg_in.copy()
@@ -1979,6 +2321,10 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         if start < 0 or step < 0 or start + cfg.epochs >= MODEL_MAX_ROWS:
             raise Error("model fit: the saved epoch and step counters are out of range")
     check_fit(spec, cfg, N)
+    # lane p090n-loss2: a labels fit whose labels held ignore_index trains the masked form of its loss, a code past
+    # every older one (model_loss reaches it at the end of its chain): one Bool test a call, nothing a batch
+    if cfg.masked:
+        cfg.loss = LOSS_NLL_IGNORE if cfg.loss == LOSS_NLL else LOSS_CE_IGNORE
     var D = spec.n_inputs
     var O = spec.out_features()
     var np_ = spec.n_params
@@ -1990,6 +2336,17 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     var has_lens = Bool(lengths)
     var pad = 0  # streamed: every batch padded to the model's sequence length
     var dX = dummy_ptr()
+    # lane p090n-step: apply_gradients reads no batch (the gradient is the caller's); False for every fit
+    var no_batch = False
+    comptime if stepped:
+        no_batch = part == STEP_PART_APPLY
+    # lane p090n-resident: the model's training session (docstring); False for every fit, decided once a call
+    var sess = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=session)
+    var on_session = False
+    var session_opt = False  # the optimizer buffers are the session's too (not for evaluate's scratch state)
+    comptime if stepped:
+        on_session = session != 0
+        session_opt = on_session and part != STEP_PART_EVAL
     comptime if streamed:
         if (cfg.patience > 0 or cfg.sched == NN_SCHED_PLATEAU) and not validation:
             raise Error("ValueError: Sequential.fit(source=) monitors validation_data for early stopping "
@@ -2016,10 +2373,11 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         else:
             pad = stream[].max_len
     else:
-        if X.rows != N or X.cols != D:
-            raise Error("model fit: X must be (n_samples, " + String(D) + ")")
-        dX = ex.alloc(N * D)
-        upload_cast(ex, dX, X)
+        if not no_batch:  # once a call (lane p090n-step: True for every fit)
+            if X.rows != N or X.cols != D:
+                raise Error("model fit: X must be (n_samples, " + String(D) + ")")
+            dX = ex.alloc(N * D)
+            upload_cast(ex, dX, X)
     var dLen = dummy_ptr()
     var Lp = dummy_ptr()
     comptime if streamed:
@@ -2051,7 +2409,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     var ctc_S = 0
     # (T, C) of the ctc output, resolved once per fit (lane nn-integrate: _fit_loss resolved it every batch)
     var ctc_dims = (0, 0)
-    if ctc:
+    if ctc and not no_batch:  # lane p090n-step: apply_gradients reads no labels
         var dims = model_ctc_dims(spec)
         ctc_dims = dims
         if validation:
@@ -2097,7 +2455,9 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                                        "Sequential.fit(source=)")
     else:
         dY = ex.alloc(N * TW)
-        if token:
+        if no_batch:
+            pass  # lane p090n-step: apply_gradients reads no targets (one test a call; False for every fit)
+        elif token:
             _token_ids(ex, Y, N, TW, dY, "model fit: y")
         # nn-losses-2 begin: the target rows, one pack launch once per fit
         elif ctc:
@@ -2111,29 +2471,35 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             ex.free(dTL)
         # nn-losses-2 end
         elif cfg.target == TARGET_CODES or cfg.target == TARGET_CODE_VALUES:
-            # the codes' int32 bits travel in float32 words (op_one_hot reads them)
-            var dC: FP
-            if codes_dev != 0:
-                dC = FP(unsafe_from_address=codes_dev)
+            comptime if stepped:
+                # lane p090n-step: a step's class indices (the binding's float32 copy), admitted on the host and
+                # expanded to the fit's target words
+                model_step_class_targets(ex, Y, N, TW, cfg.target, O, dY)
             else:
-                if Y.count() != N or Y.kind != CAST_KIND_SIGNED or Y.itemsize != 4 or not Y.is_c_order():
-                    raise Error("model fit: the class codes must be N C-contiguous int32")
-                dC = ex.alloc(N)
-                ex.upload(dC, FP(unsafe_from_address=Y.addr), N)
-            var oh = Args()
-            oh.p0 = dC
-            oh.p1 = dY
-            oh.i0 = TW
-            oh.i1 = 1 if (cfg.target == TARGET_CODE_VALUES or TW == 1) else 0
-            ex.launch[OP_ONE_HOT](oh, N * TW)
+                # the codes' int32 bits travel in float32 words (op_one_hot reads them)
+                var dC: FP
+                if codes_dev != 0:
+                    dC = FP(unsafe_from_address=codes_dev)
+                else:
+                    if Y.count() != N or Y.kind != CAST_KIND_SIGNED or Y.itemsize != 4 or not Y.is_c_order():
+                        raise Error("model fit: the class codes must be N C-contiguous int32")
+                    dC = ex.alloc(N)
+                    ex.upload(dC, FP(unsafe_from_address=Y.addr), N)
+                var oh = Args()
+                oh.p0 = dC
+                oh.p1 = dY
+                oh.i0 = TW
+                oh.i1 = 1 if (cfg.target == TARGET_CODE_VALUES or TW == 1) else 0
+                ex.launch[OP_ONE_HOT](oh, N * TW)
         else:
             if Y.rows != N or Y.cols != O:
                 raise Error("model fit: y must have " + String(O) + " outputs per row")
             upload_cast(ex, dY, Y)
-    var P = ex.alloc(np_)
+    # lane p090n-resident: the session's parameters in place (lane p090n-bytelm2: for every layer kind and column)
+    var P = FP(unsafe_from_address=sess[SESSION_P]) if on_session else ex.alloc(np_)
     if cfg.init:
         model_init_params(ex, spec, P, cfg.seed)
-    else:
+    elif not on_session:
         ex.upload(P, Pio, np_)
     var Gr = ex.alloc(np_)
     # Lane seq-blocks-3: state words (a batch norm's running statistics) live in the parameter vector, so
@@ -2148,16 +2514,20 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     if n_state > 0:
         Sv = ex.alloc(n_state)
         _fill(ex, Gr, np_, Float32(0))
-    var s1 = ex.alloc(np_)
-    var s2 = ex.alloc(np_)
-    var s3 = ex.alloc(np_)
+    # lane p090n-resident: the session's optimizer buffers in place (s3 only when the optimizer keeps it)
+    var s1 = FP(unsafe_from_address=sess[SESSION_M]) if session_opt else ex.alloc(np_)
+    var s2 = FP(unsafe_from_address=sess[SESSION_V]) if session_opt else ex.alloc(np_)
+    var s3 = FP(unsafe_from_address=sess[SESSION_W]) if (session_opt and three) else ex.alloc(np_)
     if resume:
         # the optimizer buffers where the earlier fit left them (s3 is read only by centered RMSprop, which saves
         # it: nn_opt_keeps_third, lane stream-fits)
-        ex.upload(s1, Mio, np_)
-        ex.upload(s2, Vio, np_)
-        if three:
-            ex.upload(s3, FP(unsafe_from_address=Wio), np_)
+        if session_opt:
+            pass  # lane p090n-resident: the session holds them, used in place above
+        else:
+            ex.upload(s1, Mio, np_)
+            ex.upload(s2, Vio, np_)
+            if three:
+                ex.upload(s3, FP(unsafe_from_address=Wio), np_)
     elif cfg.opt.kind == NN_OPT_ADAGRAD and cfg.opt.f2 != Float32(0) and not grouped:
         # torch Adagrad's initial_accumulator_value: the sum starts there (one fill a fit)
         _fill(ex, s2, np_, cfg.opt.f2)
@@ -2179,11 +2549,34 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         af_scales = ex.alloc(4)
         af_parts = ex.alloc(max_parts)
     var lamb = NnLamb(ex, cfg.opt, cfg.tensor_offs, np_)
+    # lane p090n-optim: compile's training words and radam / adadelta, resolved once a fit (autograd/nn_optim.mojo
+    # NnTrainLane; off, allocating nothing, for every fit compiled without them). With accumulation_steps k > 1 the
+    # optimizer steps are counted apart from the batches: `rate_first` is the first optimizer step of this call,
+    # from the position it starts at (arrays: an epoch's start; a source: its pending position, which must start a
+    # group). With k = 1 it is step + 1, the batch counter's, as before.
+    var lane_batches = (N + bs - 1) // bs
+    comptime if streamed:
+        lane_batches = stream[].n_batches
+    var lane = NnTrainLane(ex, cfg.opt.kind, cfg.clip_norm, cfg.clip_value, cfg.accum, np_, lane_batches)
+    var rate_first = step + 1
+    if lane.accum > 1:
+        rate_first = lane.first_step(start, 0)
+        comptime if streamed:
+            if max_steps > 0:
+                raise Error("ValueError: model fit: accumulation_steps > 1 trains whole groups of batches; "
+                            + "steps= would stop inside one. Fit whole passes over the source")
+            var at = stream[].pending()
+            if at[1] % lane.accum != 0:
+                raise Error("ValueError: model fit: the source stands at batch " + String(at[1])
+                            + ", inside a group of accumulation_steps=" + String(lane.accum)
+                            + " batches; resume from a pass's start")
+            rate_first = lane.first_step(at[0], at[1])
     # nn-blocks-pgseq begin: the parameter groups, resolved once a fit (nothing without groups): each group's
     # running products from the step count, LAMB's per-run tables, adagrad's starting sums per group
     pgseq_admit_fit(cfg.groups, cfg.sched)
     # Adafactor uses the step count directly and has no beta products to replay on resume.
-    var pg_state = PgSeqState(cfg.groups, 0 if adafactor else step)
+    # (lane p090n-optim: rate_first - 1 is `step` unless accumulation_steps > 1, then the optimizer steps taken)
+    var pg_state = PgSeqState(cfg.groups, 0 if adafactor else rate_first - 1)
     var pg_lamb = PgSeqLamb(ex, cfg.groups)
     var pg_rates = List[Float32](length=cfg.groups.groups(), fill=Float32(0))
     comptime if grouped:  # the loop's instance (model_fit_state)
@@ -2212,6 +2605,9 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     else:
         didx = ex.alloc(N)
         epoch_gather = gather_epoch_fits(N, D + TW)
+        comptime if stepped:
+            # lane p090n-step: the one batch is the caller's rows, read in place (no gathered copy)
+            epoch_gather = False
         if epoch_gather:
             Xp = ex.alloc(N * D)
             Yp = ex.alloc(N * TW)
@@ -2219,18 +2615,26 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     var per_step = nn_sched_per_step(cfg.sched)
     var step0 = step
     var step_lrs = List[Float32]()
+    # lane p090n-optim: the optimizer steps this call can run (the batches, or with accumulation_steps k > 1 the
+    # groups), from rate_first (step + 1 unless k > 1)
+    var rate_count = cfg.epochs * n_batches
+    if lane.accum > 1:
+        rate_count = cfg.epochs * lane.per_epoch
     if per_step:
-        step_lrs = nn_step_lrs(cfg.sched, cfg.lr, cfg.sched_args, step + 1, cfg.epochs * n_batches)
+        step_lrs = nn_step_lrs(cfg.sched, cfg.lr, cfg.sched_args, rate_first, rate_count)
     # nn-blocks-pgseq: a per-step schedule's rates for every group, filled once (empty without groups)
     var pg_step_lrs = List[List[Float32]]()
     comptime if grouped:
         if per_step:
             for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (once per fit)
-                pg_step_lrs.append(nn_step_lrs(cfg.sched, cfg.groups.lrs[g], cfg.sched_args, step + 1,
-                                               cfg.epochs * n_batches))
+                pg_step_lrs.append(nn_step_lrs(cfg.sched, cfg.groups.lrs[g], cfg.sched_args, rate_first,
+                                               rate_count))
     var plateau_on = cfg.sched == NN_SCHED_PLATEAU
     var dloss = ex.alloc(n_batches)
     var dcurve = ex.alloc(cfg.epochs)
+    var dstep = dummy_ptr()  # lane p090n-step: the stepped instance's batch loss
+    comptime if stepped:
+        dstep = ex.alloc(n_batches)  # lane p090n-resident: one loss word a batch (train_steps runs several)
     var nv = 0
     var vx = dummy_ptr()
     var vy = dummy_ptr()
@@ -2294,6 +2698,17 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     var topology = _ModelForwardTopology(spec)
     if token:
         topology.stop = spec.n_layers() - 1
+    # p090n-blocks: the block kinds' and tied heads' runtime, only for a description that has them (one scan of
+    # the layer codes a fit; a model without them makes no entry and passes 0 everywhere, as before)
+    var blocks = BlockKindRuntime()
+    var has_blocks = spec.version == SPEC2_VERSION and nbk_runtime_wanted(spec.kinds, spec.xargs, LAYER_LM_HEAD)
+    var rt = 0
+    var rules_scratch = 0
+    if has_blocks:
+        nbk_runtime_setup(blocks, ex, spec.kinds, spec.xargs, spec.param_off, LAYER_LM_HEAD, True)
+        rt = Int(MutPointer(to=blocks))
+        rules_scratch = blocks.scratch_address()
+        topology.set_blocks(rt)
     var epoch_tape = Tape()
     var word = List[Float32](length=1, fill=Float32(0))
     var inv_n = ftz(identical_div(Float32(1), Float32(N)))
@@ -2391,6 +2806,13 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             else:
                 B = bs if off + bs <= N else N - off
                 var gathered = False
+                comptime if stepped:
+                    # lane p090n-step: the one batch is the caller's rows in their order, the words the fit's
+                    # unshuffled batch gathers (lane p090n-resident: batch bi of train_steps is rows [off, off + B),
+                    # read in place; off is 0 for one batch)
+                    xb = dX + off * D
+                    yb = dY + off * TW
+                    gathered = True
                 if epoch_gather:
                     xb = Xp + off * D
                     yb = Yp + off * TW
@@ -2408,62 +2830,109 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                     gx.i2 = off
                     gx.i3 = TW
                     ex.launch[OP_GATHER_ROWS](gx, B * (D + TW))
-            tape.reset()
-            var x = tape.variable(ex, xb, B, D, False)
-            var target = tape.variable(ex, yb, B, TW, False)
             var blens = Optional[FP]()
             if has_lens:
                 blens = Optional[FP](Lp + loff)
-            var out = _model_forward_prepared(tape, ex, spec, P, Gr, x, True, cfg.seed, step, topology, blens)
-            # lane ag-pass6-fold (PASS6 idea H(1)): the loss's own fold
-            # launch stores the batch's curve word mul(loss, B), the word
-            # tape.scale stores; cross-entropy's loss is not a fold
-            # output (a scale of one), so it keeps the two launches below
-            if cfg.loss != LOSS_CROSS_ENTROPY and not token and not ctc:  # nn-losses-2: ctc's curve word is the scale below
-                tape.arm_fold_word(dloss + jb, model_curve_factor(cfg, B))
-            var loss = _fit_loss(tape, ex, cfg, spec, P, Gr, out, target, True, ctc_dims)
-            var word_done = tape.disarm_fold_word(loss)
-            if spec.version == SPEC2_VERSION:
-                # the rank-N lanes' custom tags (conv2d, pools) beside NeuralRules; lane neural-blocks:
-                # ModelRules is RankNRules plus the import family (the block activations, the attention
-                # mask, the embedding's ids) and the recurrent layer's rules; RankNRules' tags unchanged
-                tape.backward_scalar_with_rules(ex, loss, ModelRules())
+            # the batch's forward, loss and backward: one body for the fit and the stepped call (lane p090n-step
+            # moved it into _fit_batch_backward unchanged, an always-inline function)
+            comptime if stepped:
+                if part == STEP_PART_APPLY:
+                    # apply_gradients: the caller's gradient takes the backward's place
+                    ex.upload(Gr, FP(unsafe_from_address=step_grads), np_)
+                elif part == STEP_PART_EVAL:
+                    # lane p090n-bytelm: evaluate: the validation batch body of this loop (inference-mode forward and
+                    # the fit's loss), the loss itself to the step's loss word; no backward, no step
+                    tape.reset()
+                    var ex_x = tape.variable(ex, xb, B, D, False)
+                    var ex_target = tape.variable(ex, yb, B, TW, False)
+                    var ex_pred = _model_forward_prepared(tape, ex, spec, P, Gr, ex_x, False, cfg.seed, step, topology,
+                                                          blens)
+                    var ex_loss = _fit_loss(tape, ex, cfg, spec, P, Gr, ex_pred, ex_target, False, ctc_dims, rt)
+                    _copy(ex, dstep, tape.value(ex_loss), 1)
+                    break
+                else:
+                    _fit_batch_backward[E, True](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step, topology,
+                                                 token, ctc, ctc_dims, dloss + jb, dstep + jb, rt, rules_scratch)
+                    if has_blocks:
+                        # p090n-blocks: a tied table's gradient += its head's, before it is returned or read
+                        blocks.fold_ties(ex, Gr)
+                    if part == STEP_PART_GRADS:
+                        break  # loss_and_grads: no optimizer step, the step counter stays
             else:
-                tape.backward_scalar_with_rules(ex, loss, NeuralRules())
-            if not word_done:
-                # the batch's loss times its rows, for the epoch's weighted mean
-                var weighted = tape.scale(ex, loss, model_curve_factor(cfg, B))
-                _copy(ex, dloss + jb, tape.value(weighted), 1)
+                _fit_batch_backward[E, False](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step, topology,
+                                              token, ctc, ctc_dims, dloss + jb, dloss + jb, rt, rules_scratch)
+                if has_blocks:
+                    # p090n-blocks: a tied table's gradient += its head's, before the optimizer reads it
+                    blocks.fold_ties(ex, Gr)
             step += 1
             var so = 0
             for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
                 _copy(ex, Sv + so, P + ranges[2 * r], ranges[2 * r + 1])
                 so += ranges[2 * r + 1]
-            var step_lr = step_lrs[step - step0 - 1] if per_step else lr
-            comptime if grouped:
-                # nn-blocks-pgseq: one step a run of one group's tensors, each at its group's rate
-                if per_step:
-                    for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (a rate a group)
-                        pg_rates[g] = pg_step_lrs[g][step - step0 - 1]
-            comptime if adafactor:
-                for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
-                    var tensor = cfg.af_tensors[j]
-                    var off = tensor[0]
-                    var rate = step_lr
-                    var eps = cfg.opt.eps
-                    var decay = cfg.opt.wd
+            if lane.on:
+                # lane p090n-optim (autograd/nn_optim.mojo NnTrainLane): the batch joins its accumulation group and,
+                # when the group is complete, its mean gradient is clipped and stepped at the optimizer step t_opt
+                # (the batch counter unless accumulation_steps > 1). The same three updates as below; radam and
+                # adadelta step through nn_opt2_step. A fit with the lane off pays this one Bool test a batch.
+                if lane.before_step(ex, Gr, np_, bi, n_batches):
+                    var t_opt = step if lane.accum == 1 else lane.step_of(epoch, bi)
+                    var lr_t = step_lrs[t_opt - rate_first] if per_step else lr
                     comptime if grouped:
-                        var group = tensor[3]
-                        rate = pg_rates[group]
-                        eps = cfg.groups.cfgs[group].eps
-                        decay = cfg.groups.cfgs[group].wd
-                    adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], step,
-                                     Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
-                                     af_update, af_scales, af_parts)
-            elif grouped:
-                pgseq_step(ex, cfg.groups, pg_state, step, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
+                        if per_step:
+                            for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (a rate a group)
+                                pg_rates[g] = pg_step_lrs[g][t_opt - rate_first]
+                    comptime if adafactor:
+                        for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
+                            var tensor = cfg.af_tensors[j]
+                            var off = tensor[0]
+                            var rate = lr_t
+                            var eps = cfg.opt.eps
+                            var decay = cfg.opt.wd
+                            comptime if grouped:
+                                var group = tensor[3]
+                                rate = pg_rates[group]
+                                eps = cfg.groups.cfgs[group].eps
+                                decay = cfg.groups.cfgs[group].wd
+                            adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], t_opt,
+                                             Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
+                                             af_update, af_scales, af_parts)
+                    elif grouped:
+                        pgseq_step(ex, cfg.groups, pg_state, t_opt, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
+                    else:
+                        if lane.kind_on:
+                            nn_opt2_step(ex, cfg.opt, t_opt, lr_t, P, Gr, s1, s2, np_)
+                        else:
+                            nn_opt_step(ex, cfg.opt, st, t_opt, lr_t, P, Gr, s1, s2, s3, np_, lamb)
             else:
-                nn_opt_step(ex, cfg.opt, st, step, step_lr, P, Gr, s1, s2, s3, np_, lamb)
+                var step_lr = step_lrs[step - step0 - 1] if per_step else lr
+                comptime if grouped:
+                    # nn-blocks-pgseq: one step a run of one group's tensors, each at its group's rate
+                    if per_step:
+                        for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (a rate a group)
+                            pg_rates[g] = pg_step_lrs[g][step - step0 - 1]
+                comptime if adafactor:
+                    for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
+                        var tensor = cfg.af_tensors[j]
+                        var off = tensor[0]
+                        var rate = step_lr
+                        var eps = cfg.opt.eps
+                        var decay = cfg.opt.wd
+                        comptime if grouped:
+                            var group = tensor[3]
+                            rate = pg_rates[group]
+                            eps = cfg.groups.cfgs[group].eps
+                            decay = cfg.groups.cfgs[group].wd
+                        adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], step,
+                                         Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
+                                         af_update, af_scales, af_parts)
+                elif grouped:
+                    pgseq_step(ex, cfg.groups, pg_state, step, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
+                else:
+                    nn_opt_step(ex, cfg.opt, st, step, step_lr, P, Gr, s1, s2, s3, np_, lamb)
+            if has_blocks:
+                # p090n-blocks: the block weights moved in place: the step entries re-check them (both arms; a
+                # batch that only joined an accumulation group re-checks unchanged weights)
+                blocks.weights_changed(ex)
             so = 0
             for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
                 _copy(ex, P + ranges[2 * r], Sv + so, ranges[2 * r + 1])
@@ -2475,6 +2944,9 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                 stream[].consumed = bi + 1
                 var ahead = stream[].next_position(stream[].epoch, bi)
                 stream[].read(ahead[0], ahead[1], pad)
+        comptime if stepped:
+            # lane p090n-step: a step ends no epoch (no curve word, no monitoring, no plateau decision)
+            break
         epoch_tape.reset()
         var parts = epoch_tape.variable(ex, dloss, 1, last_b - first_b, False)
         var inv_rows = inv_n
@@ -2504,7 +2976,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                 if has_lens:
                     vlens = Optional[FP](vLen + off)
                 var pred = _model_forward_prepared(tape, ex, spec, P, Gr, x, False, cfg.seed, step, topology, vlens)
-                var loss = _fit_loss(tape, ex, cfg, spec, P, Gr, pred, target, False, ctc_dims)
+                var loss = _fit_loss(tape, ex, cfg, spec, P, Gr, pred, target, False, ctc_dims, rt)
                 var weighted = tape.scale(ex, loss, model_curve_factor(cfg, B))
                 _copy(ex, vloss + vi, tape.value(weighted), 1)
             epoch_tape.reset()
@@ -2559,18 +3031,32 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                 if best_src_epoch >= 0:
                     stream[].epoch = best_src_epoch
                     stream[].consumed = n_batches
+    # Removed (lane p090n-bytelm2): the copied form of a session step (block kinds or an lm_head on a
+    # device: three to four device-to-device copies of n_params words each way a call) and _views_weights are gone;
+    # those kernels now read the session's buffers in place (autograd/block_step_ops.mojo _view).
     ex.sync()
     if not loop_record.recorded:
         loop_record = fit_loop_stop(loop_start, n_iter)
     fit_loop_publish(loop_words, loop_record)
-    ex.download(Pio, P, np_)
-    ex.download(Mio, s1, np_)
-    ex.download(Vio, s2, np_)
-    if three:
-        ex.download(FP(unsafe_from_address=Wio), s3, np_)
-    if resume and start > 0:
-        unsafe_memcpy(dest=curve, src=curve_prev, count=start)
-    ex.download(curve + start, dcurve, n_iter)
+    if not on_session:
+        # lane p090n-resident: a session keeps them (one Bool test a call; False for every fit)
+        ex.download(Pio, P, np_)
+        ex.download(Mio, s1, np_)
+        ex.download(Vio, s2, np_)
+        if three:
+            ex.download(FP(unsafe_from_address=Wio), s3, np_)
+    comptime if stepped:
+        # lane p090n-step: the batch's loss (train_step, loss_and_grads) and the gradient (loss_and_grads); the loss
+        # curve is the fits' and stays as it is, and n_iter is 0, so St[FS_EPOCH] stays too (lane p090n-resident:
+        # one loss word a batch of train_steps)
+        if part != STEP_PART_APPLY:
+            ex.download(FP(unsafe_from_address=step_loss), dstep, n_batches)
+        if part == STEP_PART_GRADS:
+            ex.download(FP(unsafe_from_address=step_grads), Gr, np_)
+    else:
+        if resume and start > 0:
+            unsafe_memcpy(dest=curve, src=curve_prev, count=start)
+        ex.download(curve + start, dcurve, n_iter)
     St[FS_VALID] = 1
     St[FS_EPOCH] = Int64(start + n_iter)
     St[FS_STEP] = Int64(step)
@@ -2599,7 +3085,10 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     else:
         source_part_store(ProgramTrainingSource(), St + FS_SOURCE)
     lamb.release(ex)
+    lane.release(ex)  # lane p090n-optim
     pg_lamb.release(ex)  # nn-blocks-pgseq
+    # p090n-blocks: the runtime's storage and step entries (named here, so it lives to the end of the loop)
+    blocks.release(ex)
     tape.release(ex)
     epoch_tape.release(ex)
     _ = word^
@@ -2687,6 +3176,17 @@ def _seg_label_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:
                     + "(channels, height, width) samples")
     var o = spec.out_shape[last]
     return (o.d[0], o.count() // o.d[0])
+
+
+def _next_token_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:
+    """(length, vocab) of a model_predict OUT_NEXT_TOKEN output (lane p090n-bytelm): the (length, vocab) logits of a
+    final lm_head; refuses every other model."""
+    var last = spec.n_layers() - 1
+    if spec.version != SPEC2_VERSION or spec.kinds[last] != LAYER_LM_HEAD or spec.out_shape[last].ndim != 2:
+        raise Error("model predict: next tokens need a language model, one ending in an lm_head layer over "
+                    + "(length, features) samples")
+    var o = spec.out_shape[last]
+    return (o.d[0], o.d[1])
 
 
 def model_sequence_steps(spec: ModelSpec, operation: String) raises -> Int:
@@ -2790,7 +3290,7 @@ def predict_chunk_rows(spec: ModelSpec, N: Int, chunk: Int) -> Int:
 def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     mut ex: E, spec: ModelSpec, X: CastIn, N: Int, Pin: FP, dst: FP, chunk: Int, transform: Int,
     classes_addr: Int = 0, n_classes: Int = 0, class_itemsize: Int = 0, lengths: Optional[FP] = None,
-    resident: Bool = False,
+    resident: Bool = False, positions: Int = 0,
 ) raises -> Int:
     """dst (N, out) = the model's output on X (N, n_inputs), optionally
     through a row softmax (OUT_SOFTMAX) or an elementwise sigmoid
@@ -2822,13 +3322,18 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     the float32 block uploaded at its first float32 predict on a device or
     params_ itself on the host), read in place: no allocation, upload or
     rounding this call. The caller admits the block's precision
-    (model_execution _resident_admit)."""
+    (model_execution _resident_admit).
+
+    OUT_NEXT_TOKEN (lane p090n-bytelm; a model ending in lm_head): the N int32 ids of each row's greedy next token,
+    the largest logit at the row's last position, or, with `positions` (the host address of N float32 lengths, each
+    from 1 to the sequence length, admitted by the caller), at position length - 1; ties keep the lowest id. The
+    logits stay on the executor and only the ids come down."""
     if N < 1 or N >= MODEL_MAX_ROWS or chunk < 1:
         raise Error("model predict: the number of samples must be between 1 and 2^24 - 1 and chunk >= 1")
     if transform < OUT_RAW or transform > OUT_THRESHOLD:
         # lane small-fixes-1: OUT_SEG_ARGMAX is admitted on this refusal's path only, so the transforms of before
         # pay nothing new; it needs a segmentation output
-        if transform != OUT_SEG_ARGMAX:
+        if transform != OUT_SEG_ARGMAX and transform != OUT_NEXT_TOKEN:  # lane p090n-bytelm: OUT_NEXT_TOKEN here
             comptime if not T.HALF:
                 # fp16-infer-1: the autocast flag, tested after OUT_SEG_ARGMAX on this refusal path only, so no
                 # transform of before makes a new compare; the half instantiation takes the plain transform
@@ -2838,7 +3343,10 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
                         class_itemsize, lengths, resident,
                     )
             raise Error("model predict: unknown output transform " + String(transform))
-        _ = _seg_label_dims(spec)
+        if transform == OUT_SEG_ARGMAX:
+            _ = _seg_label_dims(spec)
+        else:
+            _ = _next_token_dims(spec)
     if (transform == OUT_PROBA2 or transform == OUT_THRESHOLD) and spec.out_features() != 1:
         raise Error("model predict: binary probabilities and labels need a model with one output")
     var D = spec.n_inputs
@@ -2873,6 +3381,12 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
         topology.half_check()
         if not resident:
             model_half_round_params(ex, P, topology)
+    # p090n-blocks: the block kinds' and tied heads' runtime, only for a description that has them
+    var blocks = BlockKindRuntime()
+    var has_blocks = spec.version == SPEC2_VERSION and nbk_runtime_wanted(spec.kinds, spec.xargs, LAYER_LM_HEAD)
+    if has_blocks:
+        nbk_runtime_setup(blocks, ex, spec.kinds, spec.xargs, spec.param_off, LAYER_LM_HEAD, False)
+        topology.set_blocks(Int(MutPointer(to=blocks)))
     var b0 = 0
     while b0 < N:  # driver-loop: over row chunks (bounded tape scratch)
         var B = bs if b0 + bs <= N else N - b0
@@ -2933,6 +3447,26 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
             ex.launch[OP_AGM_THRESHOLD](q, N)
             _codes_down(ex, codes, N, classes_addr, n_classes, class_itemsize, dst)
             count = N
+        elif transform == OUT_NEXT_TOKEN:
+            # lane p090n-bytelm (admitted above): one thread a row over the logits on the executor; only the N int32
+            # ids come down
+            var nt = _next_token_dims(spec)
+            var picks = ex.alloc(N)
+            var q = Args()
+            q.p0 = dout
+            q.p1 = picks
+            q.i0 = nt[0]
+            q.i1 = nt[1]
+            q.i2 = 0
+            if positions != 0:
+                var dpos = ex.alloc(N)
+                ex.upload(dpos, FP(unsafe_from_address=positions), N)
+                q.p2 = dpos
+                q.i2 = 1
+            ex.launch[OP_AGM_NEXT_TOKEN](q, N)
+            ex.sync()
+            ex.download(dst, picks, N)
+            count = N
         else:
             # OUT_SEG_ARGMAX (admitted above): one thread a pixel over the logits on the executor; only the N * S
             # int32 labels come down
@@ -2952,8 +3486,59 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
         ex.sync()
         ex.download(dst, dout, N * O)
         count = N * O
+    blocks.release(ex)  # p090n-blocks (named here: the runtime lives past the last chunk's run)
     tape.release(ex)
     return count
+
+
+def model_forward_train[E: Exec](
+    mut ex: E, spec: ModelSpec, X: CastIn, N: Int, Pin: FP, dst: FP, seed: UInt64, step: Int,
+    lengths: Optional[FP] = None,
+) raises -> Int:
+    """dst (N, out) = the model's TRAINING-mode output on X (N, n_inputs) as ONE batch (lane p090n-step,
+    Sequential.forward): dropout on, keyed by `seed` and `step` (the masks the next training step on these rows
+    draws), a batch norm normalizing by the batch's statistics. The forward of the fit's batch body
+    (_model_forward_prepared, train True) on a copy of the parameters: nothing is written back, so a batch
+    norm's running statistics are not updated. `lengths` as model_predict's. Returns the words written."""
+    if N < 1 or N >= MODEL_MAX_ROWS:
+        raise Error("model forward: the number of samples must be between 1 and 2^24 - 1")
+    comptime if not HAS_DROPOUT:
+        if spec.has_dropout():
+            raise Error("model forward: Dropout is not available in this build")
+    var D = spec.n_inputs
+    var O = spec.out_features()
+    if X.rows != N or X.cols != D:
+        raise Error("model forward: X must be (n_samples, " + String(D) + ")")
+    var dX = ex.alloc(N * D)
+    upload_cast(ex, dX, X)
+    var blens = Optional[FP]()
+    if lengths:
+        model_lengths_check(spec, lengths.value(), N, "forward")
+        var dLen = ex.alloc(N)
+        ex.upload(dLen, lengths.value(), N)
+        blens = Optional[FP](dLen)
+    var P = ex.alloc(spec.n_params)
+    ex.upload(P, Pin, spec.n_params)
+    # the parameters' gradient slots, as the fit's forward records them (no backward runs)
+    var Gr = ex.alloc(spec.n_params)
+    var dout = ex.alloc(N * O)
+    var tape = Tape()
+    var topology = _ModelForwardTopology(spec)
+    # lane p090n-kinds2: the block kinds' and tied heads' runtime, as the fit makes it (training mode: a tied head
+    # records its gradient leaf), only for a description that has them (one scan of the layer codes a call)
+    var blocks = BlockKindRuntime()
+    if spec.version == SPEC2_VERSION and nbk_runtime_wanted(spec.kinds, spec.xargs, LAYER_LM_HEAD):
+        nbk_runtime_setup(blocks, ex, spec.kinds, spec.xargs, spec.param_off, LAYER_LM_HEAD, True)
+        topology.set_blocks(Int(MutPointer(to=blocks)))
+    tape.reset()
+    var x = tape.variable(ex, dX, N, D, False)
+    var out = _model_forward_prepared(tape, ex, spec, P, Gr, x, True, seed, step, topology, blens)
+    _copy(ex, dout, tape.value(out), N * O)
+    ex.sync()
+    ex.download(dst, dout, N * O)
+    blocks.release(ex)  # p090n-kinds2 (named here: the runtime lives past the forward's run)
+    tape.release(ex)
+    return N * O
 
 
 @always_inline

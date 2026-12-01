@@ -53,7 +53,6 @@ standard-scaler	0	ok	2.4	156
 minmax-scaler	0	ok	2.5	157
 gbdt-ordered-rmse	0	ok	4.1	184
 gbdt-feature-freq	0	ok	2.5	167
-mlp	-6	crash	3.9	158
 byte-lm	0	ok	2.9	167
 byte-lm-host-infer	0	ok	3.7	203
 byte-lm-host-train	0	ok	2.4	156
@@ -70,16 +69,11 @@ mamba2-bf16w	0	ok	4.5	335
 mamba2-int8w	0	ok	4.3	335
 mamba3-bf16w	0	ok	3.1	196
 mamba3-int8w	0	ok	3.0	196
-mlp-bf16w	-6	crash	3.2	166
-mlp-int8w	-6	crash	3.3	166
-samba-bf16w	0	ok	2.4	166
-samba-int8w	0	ok	2.7	166
 gemm-bf16	0	ok	2.6	162
 gemm-int8	0	ok	2.6	161
 gemm-int15	0	ok	2.5	162
 saved-model-host-infer	0	ok	3.7	166
 lowbit-conversions	1	failed	2.5	162
-samba	0	ok	6.0	203
 rf-clf-entropy-log2-noboot	0	ok	3.1	165
 rf-clf-balanced-parallel	0	ok	2.9	165
 rf-reg-poisson	0	ok	2.8	165
@@ -112,7 +106,6 @@ mamba2-dtlimit	0	ok	6.9	337
 transformer-window	0	ok	3.2	185
 byte-lm-resident	0	ok	2.9	165
 byte-lm-host-infer-threaded	0	ok	2.8	165
-samba-untied-dropout-accum	0	ok	7.1	203
 optim-sgd	0	ok	2.4	152
 optim-adam-clip	0	ok	2.4	152
 optim-maximize	0	ok	2.5	152
@@ -288,10 +281,8 @@ sequence-adafactor-device	0	ok	2.4	155
 sequence-lamb-device	0	ok	2.4	155
 mamba2-decode-session	0	ok	2.5	162
 mamba3-decode-session	1	failed	2.4	157
-samba-decode-session	1	failed	2.6	159
 training-chunked-lm-head	0	ok	2.5	152
 training-mlp-sessions	0	ok	2.5	152
-samba-optimizer-state	0	ok	2.8	162
 sequence-optimizer-state	0	ok	2.4	155
 x-huber-outliers	0	ok	2.4	152
 x-sgd-clf-proba	0	ok	2.5	153
@@ -307,7 +298,6 @@ classical-float16-sequences	0	ok	2.6	162
 scaler-fit-transform	0	ok	2.5	157
 multioutput-ridge	0	ok	2.5	162
 x-ridge-cv-kfold	0	ok	2.5	152
-neural-trainer-unfused	-6	crash	4.8	189
 svc-gamma-scale	0	ok	2.6	170
 x-decomp-ipca	0	ok	2.4	159
 x-decomp-grp	0	ok	2.3	157

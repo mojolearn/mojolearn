@@ -1,0 +1,25 @@
+diff --git a/autograd/nn_losses3.mojo b/autograd/nn_losses3.mojo
+index 1bf63b614e..c636bbf685 100644
+--- a/autograd/nn_losses3.mojo
++++ b/autograd/nn_losses3.mojo
+@@ -37,6 +37,7 @@ from checks.numerics import identical_div
+ from core.cast_in import cast_w64_bits, label_kind_of
+ from core.label_encode import LABEL_KIND_F64, LABEL_KIND_I64
+ from std.memory import bitcast
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-loss2)
+ 
+ comptime _BP = MutPointer[UInt8, MutUntrackedOrigin]
+ 
+@@ -142,6 +143,12 @@ def nn_loss3_model_loss[E: Exec](
+ ) raises -> Tensor:
+     """The batch loss of this lane's codes (autograd/model.mojo model_loss reaches it past every older code):
+     multi_margin (`scalar` its margin, `p` its exponent) and the masked cross_entropy and nll."""
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-loss2): multi_margin's margin one ulp up and the masked losses' mean and sum swapped, the GPU bindings only
++        if code == LOSS_MULTI_MARGIN:  # SABOTAGE coverage (p090n-loss2)
++            var nudged = bitcast[DType.float32](bitcast[DType.uint32](scalar) + UInt32(1))  # SABOTAGE coverage (p090n-loss2)
++            return nn_multi_margin_loss(tape, ex, pred, target, nudged, p, reduction)  # SABOTAGE coverage (p090n-loss2)
++        if code == LOSS_CE_IGNORE or code == LOSS_NLL_IGNORE:  # SABOTAGE coverage (p090n-loss2)
++            return nn_masked_class_loss(tape, ex, code == LOSS_NLL_IGNORE, 1 - reduction, pred, target)  # SABOTAGE coverage (p090n-loss2)
+     if code == LOSS_MULTI_MARGIN:
+         return nn_multi_margin_loss(tape, ex, pred, target, scalar, p, reduction)
+     if code == LOSS_CE_IGNORE or code == LOSS_NLL_IGNORE:

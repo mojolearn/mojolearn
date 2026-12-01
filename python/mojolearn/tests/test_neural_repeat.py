@@ -12,13 +12,13 @@ family (core/neural_context.mojo): `samba/negative ragged` never returned on
 do-amd, and every `training-primitives batchgrad` cell (one `linear_backward`
 per row) died in the Metal compiler service on the M2 Pro and M3 Ultra.
 
-Running all twelve lanes in one process is the hardest case: the training,
+Running all ten lanes in one process is the hardest case: the training,
 transformer, mamba, embedding and byte LM bindings each open their shared
 context once and every later entry, session and stage reuses it. A second
 run of a stage that moved reads MOVED, which fails the harness; a hang hits
-the timeout. The lane names come from tools/identity_lanes/neural.core. The default runs the samba lane
-alone on the base and negative fixtures (the latter retains the known Samba trigger), with a 180-second
-arm bound. MOJOLEARN_NEURAL_REPEAT_EXHAUSTIVE=1 explicitly selects all twelve lanes in one process and
+the timeout. The lane names come from tools/identity_lanes/neural.core. The default runs the byte-lm lane
+alone on the base and negative fixtures, with a 180-second
+arm bound. MOJOLEARN_NEURAL_REPEAT_EXHAUSTIVE=1 explicitly selects all ten lanes in one process and
 all nine fixtures. Both paths retain every property, including batchgrad and ragged checks.
 The subprocesses use the same runtime imported by pytest, including an
 installed wheel; source builds also work after their bindings are staged:
@@ -41,16 +41,17 @@ FIXTURES = "" if EXHAUSTIVE else "base,negative"
 TIMEOUT_S = 3600 if EXHAUSTIVE else 180
 # The default runs ONE lane per column: every lane's bits across columns are
 # the release identity round's job, so the suite keeps only the in-process
-# second run. samba is the lane whose negative fixture carries the known
-# second-call trigger (ragged), and it carries the sampler/trainer pair, so
-# it reaches every part the harness collects.
-DEFAULT_LANE = "samba"
+# second run. byte-lm carries the ragged and batch-scale parts and the
+# sampler/trainer pair, so it reaches every part the harness collects. (It was
+# samba, whose negative fixture carried the known second-call trigger, until
+# SambaStack left on 2026-12-01; mlp left the list with SmallMLPTrainer.)
+DEFAULT_LANE = "byte-lm"
 
 
 def _all_lanes():
     lanes = [line.strip() for line in LANES.read_text().splitlines()
              if line.strip() and not line.lstrip().startswith("#")]
-    assert len(lanes) == 12 and len(set(lanes)) == len(lanes)
+    assert len(lanes) == 10 and len(set(lanes)) == len(lanes)
     return lanes
 
 

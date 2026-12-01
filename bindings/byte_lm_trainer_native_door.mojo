@@ -783,6 +783,17 @@ def byte_state_unpack(mut mods: NativeModules, source: PythonObject, context: Py
     if has_model_shape:
         _ = py_call(keys.append, "model_shape")
     if not Bool(py=py_call(bi.set, source) == py_call(bi.set, keys)):
+        # Refusal path only: a state that names a numeric profile is refused
+        # by that name (training computes under fp32_v1; its states carry no
+        # numeric_profile field). Only an exact str value is quoted, so no
+        # hook of the caller's object runs.
+        if py_contains(source, "numeric_profile"):
+            var named = String("")
+            var saved = source["numeric_profile"]
+            if py_type(saved) is bi.str:
+                named = "=" + String(py=saved)
+            raise Error("ValueError: Byte-LM state carries numeric_profile" + named
+                        + "; Byte-LM training computes under fp32_v1 and its states carry no numeric_profile field")
         raise Error("ValueError: Byte-LM state has missing or unknown fields")
     var shape = _shape_of(source)
     training_byte_shape_validate(shape.d, shape.chunked)

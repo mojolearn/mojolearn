@@ -810,7 +810,7 @@ def _connect_native_linalg():
     # `_lin_xd`) is connected by the public module's import, `linalg.py`, the
     # only package path to those four names (lane select-jump-2, 2026-11-28).
     # Connected here, every importer of this module for the GEMM and the
-    # low-bit codecs alone (lowbit.py, _mlp_impl.py, models/safetensors.py,
+    # low-bit codecs alone (lowbit.py, models/safetensors.py,
     # linalg_fast.py: every neural and sequence model) loaded the two
     # decomposition images at import and was charged the decomp family.
     _backend.default_mode()

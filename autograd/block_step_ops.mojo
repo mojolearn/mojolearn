@@ -454,9 +454,17 @@ def block_part_floats(code: Int, ints: List[Int], part: Int) raises -> Int:
 
 # ---------------------------------------------------------------- device views
 def _view(ex: DeviceExec, p: FP, n: Int) raises -> DeviceBuffer[DType.float32]:
-    """The executor's storage [p, p + n) as a device buffer (no copy)."""
-    var found = ex._find(p, n)
-    return ex._sub(found[0], found[1], n)
+    """The executor's storage [p, p + n) as a device buffer (no copy). Storage the executor does not own (a
+    Sequential training session's parameters, sequence/model_train_session_device.mojo, which outlive the call) is
+    viewed without ownership on the executor's context, as autograd/rules_transformer.mojo _view views tape storage
+    (lane p090n-bytelm2: before this a session step of a model with block kinds or an lm_head copied its parameters
+    and optimizer buffers device to device on each call). The executor's own storage takes the lookup as before."""
+    try:
+        var found = ex._find(p, n)
+        return ex._sub(found[0], found[1], n)
+    except:
+        pass
+    return DeviceBuffer[DType.float32](ex.ctx, p.unsafe_origin_cast[MutAnyOrigin](), n if n > 0 else 1, owning=False)
 
 
 def _d2d(ctx: DeviceContext, dst: DeviceBuffer[DType.float32], src: DeviceBuffer[DType.float32], n: Int) raises:

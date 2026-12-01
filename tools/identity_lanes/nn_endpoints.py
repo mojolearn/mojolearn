@@ -8,7 +8,7 @@
 # weights on the same side, the answer held equal byte for byte in the lane), `parameters` /
 # `named_parameters`, `to`, the state containers, the CNN layers' modes, setters and fits, the
 # recurrent estimators' state dicts, the Sequential builders and checkpoints, Embedding, LayerNorm,
-# MoEBlock and the Samba stack, config and CPU inference class.
+# and MoEBlock.
 #
 # Every lane is device-agnostic (contract 1): no `device=`; the harness's view gives every
 # constructor and loader the side. `_lane_side()` is read in one place only, as the argument of
@@ -554,65 +554,13 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(parts)
 
 
-# ---------------------------------------------------------------- Samba
-
-def _nn_endpoints_samba_config(ml):
-    return ml.SambaConfig(vocab=64, d_model=32, layers=("mamba3", "attention"), n_heads=2, intermediate=64)
-
-
-@lane("nn-ep-samba-stack")
-def _(ml, X, yc, yr, Xh=None):
-    """SambaConfig's `to_dict` / `from_dict` (the rebuilt config's `registry()` must equal), its
-    `block_shapes` of both kinds and `registry`; SambaStack (generator seed 1, vocabulary 64):
-    `parameters`, and `load_weights` of those weights into a stack of another seed (its forward must
-    equal). Parts: the registry and block shapes' numbers, the parameters, the forward."""
-    cfg = _nn_endpoints_samba_config(ml)
-    again = ml.SambaConfig.from_dict(cfg.to_dict())
-    reg = cfg.registry()
-    if [tuple(map(str, (n,))) + tuple(s) for n, s in reg] != [tuple(map(str, (n,))) + tuple(s) for n, s in again.registry()]:
-        raise AssertionError("SambaConfig.from_dict(to_dict()).registry() differs from the original's")
-    shapes = [int(v) for kind in ("mamba3", "attention") for _, s in cfg.block_shapes(kind) for v in (len(s),) + tuple(s)]
-    m = ml.SambaStack(cfg, generator=ml.training.Generator(1), lr=1e-3)
-    names = [str(n) for n, _ in reg]
-    flat = [np.ascontiguousarray(np.asarray(p)) for p in m.parameters()]
-    ids = _ids(X, 2, 16, vocab=64)
-    y = _nn_endpoints_host(m.forward(ids))
-    other = ml.SambaStack(cfg, generator=ml.training.Generator(2), lr=1e-3)
-    other.load_weights({n: p.copy() for n, p in zip(names, flat)})
-    _same_bytes("SambaStack forward", y, "SambaStack forward after load_weights", _nn_endpoints_host(other.forward(ids)))
-    reg_numbers = [int(v) for _, s in reg for v in (len(s),) + tuple(s)]
-    return _fit(dict(registry=_h(np.asarray(reg_numbers, dtype=np.int64)),
-                     block_shapes=_h(np.asarray(shapes, dtype=np.int64)), parameters=_h(*flat), forward=_h(y)))
-
-
-@lane("nn-ep-samba-inference")
-def _(ml, X, yc, yr, Xh=None):
-    """SambaInference (the CPU inference class) built from explicit fixture weights:
-    `__call__` and `logits` on (2, 16) fixture ids (the same answer: `logits` is `forward`),
-    `parameters` (must equal the weights given). Parts: the logits and the parameters."""
-    cfg = _nn_endpoints_samba_config(ml)
-    shapes = dict(cfg.registry())
-    weights = _block_weights("nn-ep-samba-inference", shapes,
-                             near_one={name for name in shapes if "norm" in name or name.endswith(".D")})
-    inf = ml.SambaInference(cfg, weights)
-    ids = _ids(X, 2, 16, vocab=64)
-    y = _nn_endpoints_host(inf.__call__(ids))
-    _same_bytes("SambaInference __call__", y, "SambaInference logits", _nn_endpoints_host(inf.logits(ids)))
-    flat = [np.ascontiguousarray(np.asarray(p)) for p in inf.parameters()]
-    if len(flat) != len(weights):
-        raise AssertionError("SambaInference returned a different number of parameters than it received")
-    for n, p in zip(shapes, flat):
-        _same_bytes(f"parameters[{n}]", p, f"weights[{n}]", weights[n])
-    return _fit(dict(logits=_h(y), parameters=_h(*flat)))
-
-
-_one_sided("nn-ep-samba-inference", missing="gpu",
-           reason="SambaInference is the forward-only CPU inference class over the host neural binding; "
-                  "its GPU counterpart is SambaStack (nn-ep-samba-stack)")
+# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+# (lanes `nn-ep-samba-stack` and `nn-ep-samba-inference`: SambaConfig, SambaStack and SambaInference endpoints.)
 
 
 _batch_decl("n/a:endpoint-round-trips (state dict, parameter, mode and checkpoint round trips of neural layers "
             "and models, held equal in the lane; no separate prediction batch axis)",
             "nn-ep-mamba-blocks", "nn-ep-transformer-block", "nn-ep-layernorm", "nn-ep-moe",
             "nn-ep-embedding", "nn-ep-embedding-device", "nn-ep-cnn-layers", "nn-ep-cnn-fits", "nn-ep-rnn-state", "nn-ep-sequential-dense",
-            "nn-ep-sequential-conv", "nn-ep-sequential-lm", "nn-ep-samba-stack", "nn-ep-samba-inference")
+            "nn-ep-sequential-conv", "nn-ep-sequential-lm")

@@ -43,6 +43,8 @@ FAMILIES = (
                         "sequence-composed-conv1d",
                         # lane nn-losses (2026-11-23): one seeded step per added loss
                         "sequence-composed-losses",
+                        "sequence-composed-losses-3",  # lane p090n-optim
+                        "sequence-composed-losses-4",  # lane p090n-loss2
                         # lane nn-losses-2 (2026-11-23): log_softmax with nll / kl_div, and ctc
                         "sequence-composed-log-softmax-ctc",
                         # nn-recurrent begin (tools/identity_lanes/nn_recurrent.py)
@@ -66,11 +68,24 @@ FAMILIES = (
                         # nn-activations begin
                         "sequence-composed-activations",
                         # nn-activations end
+                        # nn-extra: relu6 .. glu (tools/identity_lanes/nn_activations.py)
+                        "sequence-composed-activations-2",
+                        # p090n-step: train_step, loss_and_grads, apply_gradients, forward (tools/identity_lanes/nn_step.py)
+                        "sequence-composed-train-step", "sequence-composed-train-step-ce",
+                        # p090n-resident: the training session and train_steps (tools/identity_lanes/nn_resident.py)
+                        "sequence-composed-train-steps",
+                        # p090n-blocks: the fused blocks as layers, one seeded step (tools/identity_lanes/nn_block_kinds.py)
+                        "sequence-composed-blocks", "sequence-composed-mamba1-block", "sequence-composed-mamba2-block",
+                        # p090n-kinds2: MoEBlock's block as a layer, one seeded step (tools/identity_lanes/nn_kinds2.py)
+                        "sequence-composed-moe",
+                        # p090n-bytelm: LanguageModel, evaluate, next_tokens (tools/identity_lanes/nn_language_model.py)
+                        "sequence-language-model",
                         # nn-norms begin: group and instance norm models, one seeded step
                         "sequence-norms-resnet1d-gn", "sequence-norms-instance",
                         # nn-norms end
                         # lane nn-optim begin (2026-11-23): Sequential.compile's rmsprop, adagrad, lamb and schedules
                         "sequence-optim-rmsprop", "sequence-optim-adagrad", "sequence-optim-lamb", "sequence-optim-adafactor",
+                        "sequence-optim-nadam-radam", "sequence-optim-adamax-adadelta",  # lane p090n-optim
                         # lane nn-optim end
                         # nn-conv3d begin
                         "sequence-composed-conv3d", "sequence-composed-pool3d",
@@ -158,6 +173,7 @@ FAMILIES = (
                         # nn-blocks-qkv / nn-blocks-cbw (w3-integrate-10: the two lanes were registered in
                         # tools/identity_lanes but never declared here, so verify read them UNDECLARED)
                         "ops-attention-qkv", "nn-cbw-custom-vjp",
+                        "nn-gradcheck",  # p090n-gradcheck: ops.gradcheck, the whole check native
                         "ops-batch-source-resume",  # batch-source (tools/identity_lanes/batch_source.py)
                         # session-ops-verify begin: the composed-model cases (tools/identity_lanes/composed_cases.py)
                         "ops-composed-cases",
@@ -311,6 +327,8 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        "sequence-composed-recurrent": "Sequential composed: lstm, gru",
                        "sequence-composed-conv1d": "Sequential composed: conv1d, narrow",
                        "sequence-composed-losses": "Sequential losses: l1, smooth_l1, nll, kl_div, bce pos_weight",
+                       "sequence-composed-losses-3": "Sequential losses: bce, poisson_nll, soft_margin, hinge_embedding, multilabel_soft_margin",
+                       "sequence-composed-losses-4": "Sequential losses: cross_entropy and nll with ignore_index, multi_margin",
                        "sequence-composed-log-softmax-ctc": "Sequential log_softmax (nll, kl_div) and ctc",  # nn-losses-2
                        # nn-recurrent begin
                        "sequence-blocks-bigru-lengths": "Sequential gru, two bidirectional layers, lengths",
@@ -337,6 +355,15 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        # nn-conv end
                        # nn-activations begin
                        "sequence-composed-activations": "Sequential composed: the activation and identity layers",
+                       "sequence-composed-activations-2": "Sequential composed: relu6, hardtanh, selu, celu, softsign, tanhshrink, logsigmoid, the shrinks, threshold, softmin, glu",
+                       "sequence-composed-train-step": "Sequential.train_step, loss_and_grads, apply_gradients, forward (mse)",
+                       "sequence-composed-train-step-ce": "Sequential.train_step, loss_and_grads, apply_gradients, forward (cross_entropy)",
+                       "sequence-composed-train-steps": "Sequential.train_steps and the training session: train_step, evaluate, state_dict, fit(resume=True) after steps",  # p090n-resident
+                       "sequence-composed-blocks": "Sequential composed: embedding, mamba3_block, transformer_block, rms_norm, tied lm_head",
+                       "sequence-composed-mamba1-block": "Sequential composed: mamba1_block",
+                       "sequence-composed-mamba2-block": "Sequential composed: mamba2_block",
+                       "sequence-composed-moe": "Sequential composed: moe",
+                       "sequence-language-model": "LanguageModel (registry parameters), train_step, evaluate, next_tokens",
                        # nn-activations end
                        # nn-norms begin
                        "sequence-norms-resnet1d-gn": "Sequential ResNet-1D with group_norm",
@@ -383,6 +410,8 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        "sequence-optim-adagrad": "Sequential adagrad with reduce_on_plateau and cosine",
                        "sequence-optim-adafactor": "Sequential Adafactor matrix and vector updates, groups and checkpoint resume",
                        "sequence-optim-lamb": "Sequential lamb with one_cycle and linear_warmup",
+                       "sequence-optim-nadam-radam": "Sequential nadam with linear, radam with warmup_cosine and max_grad_norm",
+                       "sequence-optim-adamax-adadelta": "Sequential adamax, adadelta with cyclic, gradient accumulation and clipping",
                        # lane nn-optim end
     # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table (RECORD OWED)
     "check-generic-sequence": "estimator.check across devices for every public sequence and neural class",
@@ -427,6 +456,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
     # nn-blocks-scatter end
     "ops-attention-qkv": "Session: attention over explicit q, k, v (mask, causal, scale, grouped heads)",
     "nn-cbw-custom-vjp": "Session: custom_op / custom with a user-defined backward rule",
+    "nn-gradcheck": "ops.gradcheck: a custom_op backward rule against central differences or an expected rule",
     "ops-batch-source-resume": "Program.fit(source=): streamed shard batches, a mid-epoch save_training, a fresh-process load_training",
     # session-ops-verify begin
     "ops-composed-cases": "Session, Program: composed models from data cases (tape, replay, accumulation, groups, scan, tagger, checkpoint)",
@@ -482,6 +512,8 @@ PUBLIC_PENDING_LANES = {
     "sequence-composed-recurrent": "no reference",
     "sequence-composed-conv1d": "no reference",
     "sequence-composed-losses": "no reference",  # lane nn-losses
+    "sequence-composed-losses-3": "no reference",  # lane p090n-optim
+    "sequence-composed-losses-4": "no reference",  # lane p090n-loss2
     "sequence-composed-log-softmax-ctc": "no reference",  # lane nn-losses-2
     # nn-recurrent begin
     "sequence-blocks-bigru-lengths": "no reference",
@@ -509,6 +541,15 @@ PUBLIC_PENDING_LANES = {
     # nn-conv end
     # nn-activations begin
     "sequence-composed-activations": "no reference",
+    "sequence-composed-activations-2": "no reference",
+    "sequence-composed-train-step": "no reference",
+    "sequence-composed-train-step-ce": "no reference",
+    "sequence-composed-train-steps": "no reference",  # p090n-resident
+    "sequence-composed-blocks": "no reference",
+    "sequence-composed-mamba1-block": "no reference",
+    "sequence-composed-mamba2-block": "no reference",
+    "sequence-composed-moe": "no reference",
+    "sequence-language-model": "no reference",
     # nn-activations end
     # nn-norms begin
     "sequence-norms-resnet1d-gn": "no reference",
@@ -551,12 +592,15 @@ PUBLIC_PENDING_LANES = {
     "sequence-optim-adagrad": "no reference",
     "sequence-optim-lamb": "no reference",
     "sequence-optim-adafactor": "no reference",
+    "sequence-optim-nadam-radam": "no reference",  # lane p090n-optim
+    "sequence-optim-adamax-adadelta": "no reference",
     # lane nn-optim end
     # nn-blocks-scatter begin
     "ops-scatter-segment": "no reference",
     # nn-blocks-scatter end
     "ops-attention-qkv": "no reference",  # nn-blocks-qkv (w3-integrate-10: declared)
     "nn-cbw-custom-vjp": "no reference",  # nn-blocks-cbw (w3-integrate-10: declared)
+    "nn-gradcheck": "no reference",  # p090n-gradcheck (new lane: recorded at the release)
     # session-ops-resize begin
     "ops-resize": "no reference",
     # session-ops-resize end

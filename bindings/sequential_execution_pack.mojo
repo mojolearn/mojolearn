@@ -31,6 +31,8 @@ from bindings.py_model_records import records_open, model_generation, model_iden
 from sequence.perf3_seq_resident_words import seq_resident_token
 from bindings.sequential_arrays_door import sequential_array_native  # lane small-fixes-1
 from autograd.nn_optim import NN_SCHED_ARGS, nn_opt_keeps_third
+from autograd.nn_optim import NN_TRAIN_MARK, NN_TRAIN_WORDS  # lane p090n-optim
+from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS  # lane p090n-loss2
 # lane stream-fits: Sequential.fit(source=)
 from autograd.batch_source import BS_FIELD_STEPS, BS_FIELD_TARGETS, batch_source_fit_words
 from providers.python.batch_source_pyapi_door import (
@@ -83,7 +85,8 @@ def sequential_targets(mut mods: NativeModules, model: PythonObject, source: Pyt
     var y = sequential_input(source, context)
     var nd = Int(py=y.ndim)
     var fields = sequential_fields(model)
-    var classification = loss == "cross_entropy" or loss == "bce_with_logits" or loss == "nll"
+    # lane p090n-loss2: multi_margin takes class labels too (one compare more a fit call)
+    var classification = loss == "cross_entropy" or loss == "bce_with_logits" or loss == "nll" or loss == "multi_margin"
     if nd < 1 or nd > 2 or Int(py=y.shape[0]) != n or (classification and nd != 1):
         # nn-unet-2: dice and dice_ce also take the masks as (n_samples, classes, *spatial); the width check
         # below admits their rows. Only reached on the refusal path, so every other target pays nothing new.
@@ -404,11 +407,36 @@ def _sequential_fit_scalars(fields: PythonObject, options: PythonObject, fp: Pyt
             raise Error("the compile options' schedule arguments are damaged; call compile again")
         for k in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words)
             native_scalars.append(Float64(py=sched_args[k]))
+    # lane p090n-optim: compile's training words behind their mark, after the schedule's (autograd/nn_optim.mojo
+    # NN_TRAIN_MARK); a model compiled without them adds nothing
+    var param_groups = py_get(options, PythonObject("param_groups"))
+    var train = py_get(options, PythonObject("train_words"))
+    if train is not None:
+        if len(train) != NN_TRAIN_WORDS - 1:
+            raise Error("the compile options' training words are damaged; call compile again")
+        if sched_args is None:
+            for _ in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words, none given)
+                native_scalars.append(0.0)
+        native_scalars.append(Float64(NN_TRAIN_MARK))
+        for k in range(NN_TRAIN_WORDS - 1):  # small-loop(3: the training words)
+            native_scalars.append(Float64(py=train[k]))
+    # lane p090n-loss2: compile's loss words behind their mark, after the training words (autograd/nn_losses3.mojo);
+    # a model compiled without them adds nothing
+    var loss_words = py_get(options, PythonObject("loss_words"))
+    if loss_words is not None:
+        if len(loss_words) != NN_LOSS_WORDS - 1:
+            raise Error("the compile options' loss words are damaged; call compile again")
+        if sched_args is None and train is None:
+            for _ in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words, none given)
+                native_scalars.append(0.0)
+        native_scalars.append(Float64(NN_LOSS_MARK))
+        native_scalars.append(Float64(py=loss_words[0]))
+        native_scalars.append(Float64(py=loss_words[1]))
+        native_scalars.append(Float64(py=loss_words[2]))  # lane p090n-sambafix: token_cross_entropy's mask word
     # nn-blocks-pgseq begin: compile's parameter groups, resolved against this model's tensors once per fit call,
     # after the schedule's words (autograd/nn_pgseq.mojo); a model compiled without groups adds nothing
-    var param_groups = py_get(options, PythonObject("param_groups"))
     if param_groups is not None:
-        if sched_args is None:
+        if sched_args is None and train is None and loss_words is None:
             for _ in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words, none given)
                 native_scalars.append(0.0)
         var group_words = pgseq_door_words(param_groups, native_program, native_table)
@@ -510,7 +538,7 @@ def sequential_fit_source(mut mods: NativeModules, model: PythonObject, args: Py
     var loss_name = String(py=py_item(options, nk[].k_loss))
     var target = 0
     var n_classes = 0
-    if loss_name == "cross_entropy" or loss_name == "nll":
+    if loss_name == "cross_entropy" or loss_name == "nll" or loss_name == "multi_margin":  # p090n-loss2: multi_margin
         target = 1
         n_classes = n_out
     elif loss_name == "bce_with_logits":
@@ -842,7 +870,8 @@ def sequential_predict[FLAG: Int = 0](mut mods: NativeModules, model: PythonObje
     var loss = "" if saved_loss is None else String(saved_loss)
     var entries = sequential_entries(model, context)
     mods.released()
-    var classifier = loss == "cross_entropy" or loss == "bce_with_logits" or loss == "nll"
+    # lane p090n-loss2: a multi_margin model predicts the label of its largest score (one compare more a call)
+    var classifier = loss == "cross_entropy" or loss == "bce_with_logits" or loss == "nll" or loss == "multi_margin"
     if probabilities:
         # nll: the outputs are log-probabilities, and their softmax is the probabilities themselves
         if loss == "cross_entropy" or loss == "nll":

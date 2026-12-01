@@ -63,8 +63,8 @@ WHAT IT REUSES (it re-implements no measurement)
   neural     tools/bench_board_neural.py race (the classical racer's worker
              protocol and JSON shape): the wheel's public neural surface
              (LanguageModelTrainer train step and logits, linalg.matmul,
-             TransformerBlock, Mamba1/2/3Block, SambaStack train step and
-             forward, SmallMLPTrainer, and the CPU *Inference classes) against
+             TransformerBlock, Mamba1/2/3Block, and the CPU *Inference
+             classes) against
              torch at every fast setting it supports on the box: eager and
              torch.compile, fp32, TF32 (NVIDIA CUDA only) and bf16 autocast,
              one arm each, the precision in the arm name (bench_board_neural's
@@ -83,7 +83,7 @@ WHAT IT REUSES (it re-implements no measurement)
   rosters    tools/bench_all_ours.sh's per-lane NVIDIA rosters.
 
 NEURAL, NOT COVERED: bench_board_neural.NOT_COVERED and NOT_PLANNED (the
-Mamba and Samba torch twins are pure-PyTorch references, not mamba-ssm's fused
+Mamba torch twins are pure-PyTorch references, not mamba-ssm's fused
 kernels, and are refused by name: FAIRNESS FIX 2026-10-13 audit, they were
 reported as opponents before; the blocks' backward and decode are not raced; TF32 exists on NVIDIA CUDA
 only; the GPT-3-small target shape is off the board). tools/speed_gemm_arm.py,
@@ -468,8 +468,8 @@ def check_neural_modes(families, modes, vendor="apple"):
     if "neural" in families and "identical" not in modes and vendor != "apple":
         raise SystemExit(
             "bench_board: REFUSING --modes %s for the neural family on %s: the wheel's neural "
-            "surface (LanguageModelTrainer, linalg.matmul, the transformer and Mamba blocks, the "
-            "Samba stack, the MLP) is raced IDENTICAL only on NVIDIA and AMD; its FAST tier is "
+            "surface (LanguageModelTrainer, linalg.matmul, the transformer and Mamba blocks, "
+            "the MLP) is raced IDENTICAL only on NVIDIA and AMD; its FAST tier is "
             "the Apple tier (the `ours-fast` arm on an Apple box). Pass --families "
             "trees,classical for a FAST-only run here, or add identical." % (",".join(modes), vendor))
 
@@ -557,7 +557,7 @@ CPU_ARM = "ours-cpu"
 #: verbatim selective_scan_ref (the Mamba-1 torch twin) imports (pixi.toml
 #: carries einops >= 0.8 for the same reference).
 NEURAL_PINS = ["einops==0.8.1",
-               # FAIRNESS FIX (2026-10-13 audit): the LM, transformer and Samba torch arms ran
+               # FAIRNESS FIX (2026-10-13 audit): the LM and transformer torch arms ran
                # harness-written twins; they now run transformers' own Llama classes
                # (bench_board_neural.TRANSFORMERS_PIN, the version lane/mamba-opp pinned for
                # mamba_ssm), on every vendor. Results raced before this change were wrong for
@@ -582,9 +582,8 @@ NEURAL_APPLE_PINS = ["mlx==0.26.1"]
 #           (ROCM_HOME=/opt/rocm), PYTORCH_ROCM_ARCH=gfx942 (MI300X / MI325X); the Mamba-2 SSD and
 #           Mamba-3 SISO kernels are Triton (ROCm Triton from pytorch-triton-rocm). mamba-ssm-fp32
 #           only (TF32 is a CUDA mode).
-# A failed build is not fatal: the mamba-ssm arms (and the Samba torch arms, which run mamba_ssm's
-# Mamba3) then refuse by name (mamba_ssm or causal_conv1d does not import) in their cells; the
-# pure-PyTorch references are never raced instead. Results raced before this change were wrong for
+# A failed build is not fatal: the mamba-ssm arms then refuse by name (mamba_ssm or causal_conv1d does
+# not import) in their cells; the pure-PyTorch references are never raced instead. Results raced before this change were wrong for
 # these lanes; apply extra scrutiny.
 MAMBA_SSM_COMMIT = "e9594ce1c732d97440f0332fdc43170a2294dbfa"
 _MAMBA_SSM_TOOLS = ["ninja==1.13.2", "wheel==0.48.0", "packaging==26.3", "setuptools==84.0.0"]
@@ -2112,8 +2111,8 @@ def setup_python(args, vendor, out, log):
                     env["PATH"] = bindir + os.pathsep + env.get("PATH", "")
             rc = run_logged(argv, env, log, 3 * 3600)
             if rc != 0:
-                print("bench_board: mamba-ssm opponent install rc %d (%s); the mamba-ssm arms and "
-                      "the Samba torch arms will refuse by name" % (rc, " ".join(argv[6:])), flush=True)
+                print("bench_board: mamba-ssm opponent install rc %d (%s); the mamba-ssm arms "
+                      "will refuse by name" % (rc, " ".join(argv[6:])), flush=True)
                 break
     return python, wheel
 
@@ -5143,8 +5142,7 @@ def render_board(result):
              # harness's twins and pure-PyTorch references). Results raced before this change were
              # wrong for these lanes; apply extra scrutiny.
              "The torch models are library classes: transformers' LlamaForCausalLM / "
-             "LlamaDecoderLayer for the LM and transformer lanes, mamba_ssm's Mamba3 blocks with "
-             "transformers' attention layers for Samba; the Mamba lanes' opponent is mamba_ssm's "
+             "LlamaDecoderLayer for the LM and transformer lanes; the Mamba lanes' opponent is mamba_ssm's "
              "own fused kernels (`mamba-ssm-fp32`, and `mamba-ssm-tf32` on NVIDIA), and their "
              "pure-PyTorch reference torch arms are REFUSED by name. A compile arm compiles in its "
              "untimed warm-up (`compile_warmup_ms`).")
@@ -5433,18 +5431,6 @@ PLANNED_REFUSALS = [
      "the pinned XGBoost wheel is CUDA; the image carries no ROCm build"),
     ("nvidia", "classical2/spectral*", "cuml-gpu",
      "cuML SpectralClustering / SpectralEmbedding are absent from the pinned cuML 26.8.0"),
-    # smoke-fixes (2026-10-14; neural/samba-forward, samba-train-step: "code our harness wrote, not a library's own
-    # implementation" on Apple, "missing parameter/version probe: torch-*" on AMD): no library implements Samba.
-    # The torch arms are our harness's composition of mamba_ssm's Mamba3 layers and transformers' attention
-    # (bench_board_neural.TorchArm._build_samba); they refuse by name before building wherever mamba_ssm does not
-    # run (mps: its Mamba3 kernels are CUDA or ROCm/HIP only) or is not installed. On every vendor such an arm is
-    # recorded as excluded with this reason (preflight_check applies a planned refusal ONLY to an arm the probe did
-    # not build); where the arm builds (NVIDIA with mamba_ssm), it is checked like any other. A missing mamba_ssm
-    # install is reported once per box by the campaign's mamba-ssm check (gpu_gap_campaign.prepare_mamba_ssm).
-    ("*", "neural/samba-*", "torch-*",
-     "no library implements Samba: the torch arms compose mamba_ssm's Mamba3 with transformers' attention and "
-     "refuse by name where mamba_ssm does not run (mps) or is not installed; the pure-PyTorch reference is not "
-     "an opponent"),
 ]
 #: Race keys whose arms produce no comparable output (a random mask), so a
 #: smoke pass needs a time but no quality value.

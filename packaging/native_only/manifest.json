@@ -47,7 +47,6 @@
       "LinearSVC",
       "LinearSVR",
       "LogisticRegression",
-      "MLPInference",
       "Mamba1Block",
       "Mamba1State",
       "Mamba2Block",
@@ -61,7 +60,6 @@
       "OrderedRMSE",
       "PCA",
       "ParallelByteLanguageModelTrainer",
-      "ParallelNeuralTrainer",
       "QNRegressor",
       "RBF",
       "RBFSampler",
@@ -72,11 +70,7 @@
       "SGD",
       "SVC",
       "SVR",
-      "SambaConfig",
-      "SambaInference",
-      "SambaStack",
       "SmallByteLanguageModelTrainer",
-      "SmallMLPTrainer",
       "SpectralClustering",
       "SpectralEmbedding",
       "StandardScaler",
@@ -473,8 +467,6 @@
       "ConstantLR",
       "Generator",
       "SGD",
-      "SambaConfig",
-      "SambaStack",
       "WarmupCosineLR",
       "WarmupLinearLR",
       "accumulate_grads",
@@ -557,7 +549,6 @@
     ],
     "python/mojolearn/parallel_training.py": [
       "ParallelByteLanguageModelTrainer",
-      "ParallelNeuralTrainer",
       "ordered_sum_gradients"
     ],
     "python/mojolearn/parallel_gaussian_process.py": [
@@ -576,10 +567,7 @@
     "python/mojolearn/parallel_model_selection.py": [
       "cross_val_score"
     ],
-    "python/mojolearn/neural_inference.py": [
-      "MLPInference",
-      "SambaInference"
-    ],
+    "python/mojolearn/neural_inference.py": [],
     "python/mojolearn/models/__init__.py": [
       "CausalLM",
       "CausalLMState",
@@ -2974,15 +2962,6 @@
       "symbol_origin": "mojolearn._x_sequence_mlp.MLPClassifier"
     },
     {
-      "algorithm": "mojolearn.MLPInference",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "python/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.MLPInference",
-      "symbol_origin": "mojolearn.neural_inference.MLPInference"
-    },
-    {
       "algorithm": "mojolearn.MLPRegressor",
       "status": "missing",
       "cases": [],
@@ -3400,15 +3379,6 @@
       "symbol_origin": "mojolearn.parallel_training.ParallelByteLanguageModelTrainer"
     },
     {
-      "algorithm": "mojolearn.ParallelNeuralTrainer",
-      "status": "blocked",
-      "cases": [],
-      "reason": "Native distributed coordinator/process/codec owner uses CPython socket/array objects.",
-      "source": "python/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.ParallelNeuralTrainer",
-      "symbol_origin": "mojolearn.parallel_training.ParallelNeuralTrainer"
-    },
-    {
       "algorithm": "mojolearn.PassiveAggressiveClassifier",
       "status": "missing",
       "cases": [],
@@ -3770,33 +3740,6 @@
       "boundary_blocker": "Standalone native binary estimator fit/predict coverage only; public ownership/metadata/checkpoint and broader option orchestration still require separate native-only qualification. No CPython adapter is exercised."
     },
     {
-      "algorithm": "mojolearn.SambaConfig",
-      "status": "not_algorithm",
-      "cases": [],
-      "reason": "Configuration/state/metadata/container or namespace export; not a numerical algorithm.",
-      "source": "python/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.SambaConfig",
-      "symbol_origin": "mojolearn._samba_impl.SambaConfig"
-    },
-    {
-      "algorithm": "mojolearn.SambaInference",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "python/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.SambaInference",
-      "symbol_origin": "mojolearn.neural_inference.SambaInference"
-    },
-    {
-      "algorithm": "mojolearn.SambaStack",
-      "status": "blocked",
-      "cases": [],
-      "reason": "Native public model owner and state/gradient bridges use CPython ABI containers and compiled extension objects; a Python-free whole-stack owner is not exposed.",
-      "source": "python/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.SambaStack",
-      "symbol_origin": "mojolearn._samba_impl.SambaStack"
-    },
-    {
       "algorithm": "mojolearn.SelectKBest",
       "status": "missing",
       "cases": [],
@@ -3845,15 +3788,6 @@
       "canonical_algorithm": "mojolearn.LanguageModelTrainer",
       "symbol_origin": "mojolearn._byte_lm_impl.SmallByteLanguageModelTrainer",
       "alias_of": "mojolearn.LanguageModelTrainer"
-    },
-    {
-      "algorithm": "mojolearn.SmallMLPTrainer",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "python/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.SmallMLPTrainer",
-      "symbol_origin": "mojolearn._mlp_impl.SmallMLPTrainer"
     },
     {
       "algorithm": "mojolearn.SparseCoder",
@@ -6468,26 +6402,6 @@
       "alias_of": "mojolearn.NearestCentroid"
     },
     {
-      "algorithm": "mojolearn.neural_inference.MLPInference",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "python/mojolearn/neural_inference.py",
-      "canonical_algorithm": "mojolearn.MLPInference",
-      "symbol_origin": "mojolearn.neural_inference.MLPInference",
-      "alias_of": "mojolearn.MLPInference"
-    },
-    {
-      "algorithm": "mojolearn.neural_inference.SambaInference",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "python/mojolearn/neural_inference.py",
-      "canonical_algorithm": "mojolearn.SambaInference",
-      "symbol_origin": "mojolearn.neural_inference.SambaInference",
-      "alias_of": "mojolearn.SambaInference"
-    },
-    {
       "algorithm": "mojolearn.neural_network",
       "status": "not_algorithm",
       "cases": [],
@@ -7083,16 +6997,6 @@
       "alias_of": "mojolearn.ParallelByteLanguageModelTrainer"
     },
     {
-      "algorithm": "mojolearn.parallel_training.ParallelNeuralTrainer",
-      "status": "blocked",
-      "cases": [],
-      "reason": "Native distributed coordinator/process/codec owner uses CPython socket/array objects.",
-      "source": "python/mojolearn/parallel_training.py",
-      "canonical_algorithm": "mojolearn.ParallelNeuralTrainer",
-      "symbol_origin": "mojolearn.parallel_training.ParallelNeuralTrainer",
-      "alias_of": "mojolearn.ParallelNeuralTrainer"
-    },
-    {
       "algorithm": "mojolearn.parallel_training.ordered_sum_gradients",
       "status": "missing",
       "cases": [],
@@ -7652,26 +7556,6 @@
       "canonical_algorithm": "mojolearn.SGD",
       "symbol_origin": "mojolearn._training_impl.SGD",
       "alias_of": "mojolearn.SGD"
-    },
-    {
-      "algorithm": "mojolearn.training.SambaConfig",
-      "status": "not_algorithm",
-      "cases": [],
-      "reason": "Configuration/state/metadata/container or namespace export; not a numerical algorithm.",
-      "source": "python/mojolearn/training.py",
-      "canonical_algorithm": "mojolearn.SambaConfig",
-      "symbol_origin": "mojolearn._samba_impl.SambaConfig",
-      "alias_of": "mojolearn.SambaConfig"
-    },
-    {
-      "algorithm": "mojolearn.training.SambaStack",
-      "status": "blocked",
-      "cases": [],
-      "reason": "Native public model owner and state/gradient bridges use CPython ABI containers and compiled extension objects; a Python-free whole-stack owner is not exposed.",
-      "source": "python/mojolearn/training.py",
-      "canonical_algorithm": "mojolearn.SambaStack",
-      "symbol_origin": "mojolearn._samba_impl.SambaStack",
-      "alias_of": "mojolearn.SambaStack"
     },
     {
       "algorithm": "mojolearn.training.WarmupCosineLR",

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Ordered data-parallel byte LM training and single-GPU accumulation replay.
+"""Ordered data-parallel byte LM training and the ordered gradient sum.
 
 Uses the existing IDENTICAL model kernels. Shard gradients (each a mean CE)
 are SUMMED, not averaged. Keep logical_shards, shard order, shape, inputs and
@@ -225,46 +225,13 @@ def ordered_sum_gradients(parts, *, device=None):
     list of mojolearn.Array
         The summed tensors, in the order of the first shard.
     """
-    return _native_parallel_neural("ordered_sum", (parts, device))
+    return _native_ordered_sum("ordered_sum", (parts, device))
 
 
-class ParallelNeuralTrainer:
-    """Ordered multi-GPU gradients for SmallMLPTrainer and SambaStack.
-
-    Workers evaluate frozen snapshots concurrently. Gradient columns, whole
-    clipping tensors and optimizer ranges are distributed across the selected
-    GPUs; the first GPU computes the original small cross-tensor norm. All owners join
-    before publishing the owner state. Host transport
-    preserves bytes. This trades
-    transport cost for reuse of the existing public kernels and optimizer.
-    Treat the supplied model as exclusively owned until close().
-    """
-
-    def __init__(self, model, *, devices=(0,), logical_shards=1):
-        return _native_parallel_neural("init", (self, model, devices, logical_shards))
-
-    def train_step(self, shards):
-        """Each shard is (inputs, targets); loss normalization is per microbatch."""
-        return _native_parallel_neural("train", (self, shards))
-
-    def export_gradients(self):
-        return _native_parallel_neural("export_gradients", (self,))
-
-    def checkpoint(self):
-        return _native_parallel_neural("checkpoint", (self,))
-
-    @classmethod
-    def from_checkpoint(cls, checkpoint, *, devices=(0,)):
-        return _native_parallel_neural("restore", (cls, checkpoint, devices))
-
-    def close(self):
-        return _native_parallel_neural("close", (self,))
-
-    def __enter__(self):
-        return _native_parallel_neural("enter", (self,))
-
-    def __exit__(self, *exc):
-        return _native_parallel_neural("exit", (self,))
+# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+# (`ParallelNeuralTrainer`, ordered multi-GPU gradients for SambaStack, its only remaining arm, with
+# `_parallel_neural.py`, `_parallel_neural_admission.py` and `_native_parallel_neural_worker.py`.)
 
 
 def _connect_parallel_byte_native():
@@ -320,4 +287,29 @@ def _connect_parallel_corpus_native():
 
 _native_parallel_corpus = _connect_parallel_corpus_native()
 
-from ._parallel_neural import _native_parallel_neural
+
+def _connect_ordered_sum_native():
+    # glue: import-time ABI connection only. The ordered gradient sum is one
+    # native call (bindings/parallel_mlp_native_door.mojo `ordered_sum_public`):
+    # the training image's mode, vendor and primitive entry, and the optimizer
+    # owner's admission context, connected once here.
+    from . import _backend
+    from ._training_impl import _OPT_CONTEXT
+    from ._native_host_owner import _binding
+    from ._host_import_aliases import connect_owners
+    connect_owners("_mojolearn_runtime_parallel_host")
+    module = _binding()._module
+    try:
+        training_binding = _backend.binding("_mojolearn_training", _backend.default_mode())
+    except (ImportError, ValueError):
+        # glue: an install without the selected tier (a CPU-only install under
+        # MOJOLEARN_NUMERIC_MODE=fast) still imports; the ordered sum then
+        # refuses at use (bindings/parallel_mlp_native_door.mojo `_mlp_mode`).
+        training_binding = None
+    if training_binding is not None:
+        module.parallel_mlp_call("initialize", (training_binding, _backend.default_mode(), _backend.vendor(),
+                                                _OPT_CONTEXT))
+    return module.parallel_mlp_call
+
+
+_native_ordered_sum = _connect_ordered_sum_native()

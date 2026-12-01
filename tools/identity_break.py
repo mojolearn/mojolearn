@@ -265,7 +265,7 @@ a record, and it now says so about itself instead of looking like one.
             at an aligned split is in the hash and in `batchgrad_notes`,
             never a failure. The embedding's CARRY (embedding contract 7.4,
             bit exact at EVERY split) is asked at 1, 7, rest and in pieces of
-            16. n/a reasons: mean-reduction (SmallMLPTrainer), mean-reduction-
+            16. n/a reasons: mean-reduction-
             fixed-batch (the byte LM trainers), optimizer-step, driver-lane
             (par-*), no-backward (every estimator without a gradient call;
             no classical estimator on the public surface has a gradient or a
@@ -336,7 +336,7 @@ sampler, a solver, a metric, a reduction).
     classical  kmeans knn knn-clf knn-reg radius dbscan pca tsvd ols ridge
                logistic lasso elasticnet svc svr kde gp agglomerative
                spectral holtwinters arima umap standard-scaler minmax-scaler
-    neural     mlp byte-lm byte-lm-host-infer byte-lm-host-train mamba1
+    neural     byte-lm byte-lm-host-infer byte-lm-host-train mamba1
                mamba2 mamba3 transformer samba
     functions  gemm-pinned metrics
     2026-09-14 (the claim-surface census)
@@ -1710,7 +1710,6 @@ LANES = {}
 #: next record instead of DIVERGENT on a user's machine. `umap` also joins
 #: host_surface.PUBLIC_PENDING_LANES as `stale reference` until that record.
 LANE_REVISIONS = {
-    "nn-ep-samba-inference": "explicit-inference-weights-1",
     "linalg-eigh": "fixed-order-gram-1",
     "x-metrics-regression": "metrics-undefined-weighted-score-1",
     "trees-dart-options": "tree-shap-zero-cover-path-1",
@@ -1763,8 +1762,6 @@ LANE_REVISIONS = {
     # recorded before it hashes a step the library no longer takes by default.
     "byte-lm-host-train": "weight-decay-default-0.01-1",
     "byte-lm-resident": "diverge-state-20261201-1",  # lane diverge-state-1 (NON_SIZE_REVISIONS)
-    "samba": "steps-1-verify-light-20261128-2",
-    "samba-untied-dropout-accum": "steps-3-verify-light-20261128-2",
     # sequence length: the (2, 16, 32) slab -> (2, 8, 32)
     # dt_limit (0.01, 0.1) -> (0.5, 0.9): every dt this lane makes was ABOVE
     # the old upper bound, so S9 returned `hi` for every value, the lower
@@ -1904,14 +1901,14 @@ LANE_REVISIONS = {
     "generic-pickle-cluster": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: diverge-recipes-20261201-1
     "generic-digest-cluster": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: diverge-recipes-20261201-1
     "check-generic-cluster": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: diverge-recipes-20261201-1
-    "generic-attrs-sequence": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: arms-all-api-4-20261201-1
-    "generic-pickle-sequence": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: smoke4-recipes-20261201-2
-    "generic-digest-sequence": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: smoke4-recipes-20261201-2
-    "check-generic-sequence": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: smoke4-recipes-20261201-1
-    "generic-attrs-other": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: arms-all-api-4-20261201-1
-    "generic-pickle-other": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: arms-all-api-4-20261201-1
-    "generic-digest-other": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: diverge-recipes-20261201-1
-    "check-generic-other": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: diverge-recipes-20261201-1
+    "generic-attrs-sequence": "merge-neural-20261201-1",  # lane post090-merge-neural-1 over post090-vsplit-F and the neural branch (NON_SIZE_REVISIONS); before: vsplit-f-walk-20261201-1
+    "generic-pickle-sequence": "merge-neural-20261201-1",  # lane post090-merge-neural-1 over post090-vsplit-F and the neural branch (NON_SIZE_REVISIONS); before: vsplit-f-walk-20261201-1
+    "generic-digest-sequence": "merge-neural-20261201-1",  # lane post090-merge-neural-1 over post090-vsplit-F and the neural branch (NON_SIZE_REVISIONS); before: vsplit-f-walk-20261201-1
+    "check-generic-sequence": "merge-neural-20261201-1",  # lane post090-merge-neural-1 over post090-vsplit-F and the neural branch (NON_SIZE_REVISIONS); before: vsplit-f-walk-20261201-1
+    "generic-attrs-other": "merge-neural-20261201-1",  # lane post090-merge-neural-1 over post090-vsplit-F and the neural branch (NON_SIZE_REVISIONS); before: vsplit-f-walk-20261201-1
+    "generic-pickle-other": "merge-neural-20261201-1",  # lane post090-merge-neural-1 over post090-vsplit-F and the neural branch (NON_SIZE_REVISIONS); before: vsplit-f-walk-20261201-1
+    "generic-digest-other": "merge-neural-20261201-1",  # lane post090-merge-neural-1 over post090-vsplit-F and the neural branch (NON_SIZE_REVISIONS); before: vsplit-f-walk-20261201-1
+    "check-generic-other": "merge-neural-20261201-1",  # lane post090-merge-neural-1 over post090-vsplit-F and the neural branch (NON_SIZE_REVISIONS); before: vsplit-f-walk-20261201-1
     "gbdt-yeti-rank-pointwise": "verify-light-20261128-2",
     "gbdt-rank-bootstrap": "fixtures-light-20261129-2",
     "gbdt-rank-leaves": "fixtures-light-20261129-2",
@@ -1938,9 +1935,9 @@ LANE_REVISIONS = {
     # arms-all-api-3 (2026-11-30): the class recipes (tools/identity_lanes/generic.py _generic_more_recipes) build the
     # classes of the params lanes that were n/a (optimizers, schedules, blocks, splitters, explainers), and psd-byte-lm
     # hashes cross_vendor.trainer_state_hash as one more part (NON_SIZE_REVISIONS)
-    "generic-params-sequence": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: diverge-recipes-20261201-1
+    "generic-params-sequence": "merge-neural-20261201-1",  # lane post090-merge-neural-1 over post090-vsplit-F and the neural branch (NON_SIZE_REVISIONS); before: vsplit-f-walk-20261201-1
     "generic-params-trees": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: integrate-20261201-3
-    "generic-params-other": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: diverge-recipes-20261201-1
+    "generic-params-other": "merge-neural-20261201-1",  # lane post090-merge-neural-1 over post090-vsplit-F and the neural branch (NON_SIZE_REVISIONS); before: vsplit-f-walk-20261201-1
     "psd-byte-lm": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
     # laplace-scratch-2 (2026-12-01): Laplace is the directional passes (nlme/laplace_hd.mojo): the nlme lane's three
     # Laplace fits are Laplace fits again, with new bits on every column together (NON_SIZE_REVISIONS)
@@ -1971,7 +1968,6 @@ LANE_REVISIONS = {
     # lane arms-all-api-4 (2026-12-01): lanes that now read a public attribute only a generic lane read before (the
     # other lanes it changed are re-stamped in place above). NON_SIZE_REVISIONS says what moved.
     "bpe-trainer": "arms-all-api-4-20261201-1",
-    "nn-tr-small-mlp": "arms-all-api-4-20261201-1",
     "holtwinters-methods": "arms-all-api-4-20261201-1",
     "m-gridsearch-methods": "arms-all-api-4-20261201-1",
     "public-randomized-search": "arms-all-api-4-20261201-1",
@@ -2076,7 +2072,7 @@ NON_SIZE_REVISIONS = {
     "nlme-nmtran": "2026-12-01 (lane nlme-passes-1, Andrew: replace on size): every NLME method computes by directional passes on "
                  "eight-word numbers in place of the jets (nlme/hd.mojo, nlme/pk.mojo); the words of this lane change on "
                  "every column together; fixture sizes unchanged",
-    "generic-params-sequence": "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: GCNConv, SAGEConv, SCVI and the models.* classes in; the parts move with them; fixture sizes unchanged; ALSO " "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
+    "generic-params-sequence": "2026-12-01 (lane post090-merge-neural-1): the neural branch removed ParallelNeuralTrainer (door .parallel_training, this group under the door walk), so it leaves this lane's classes and the dealt classes move (`_spread`); fixture sizes unchanged; ALSO " "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: GCNConv, SAGEConv, SCVI and the models.* classes in; the parts move with them; fixture sizes unchanged; ALSO " "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
                                "(optimizers, schedules, blocks), whose parameter parts are now digested; 2026-12-01 (lane "
                                "smoke4-recipes-1): an Array parameter set to its own value compares equal by content, so "
                                "Embedding's part is digested; fixture sizes unchanged; 2026-12-01 (lane diverge-recipes-1): the side-naming parameter device (and a nested <name>__device) is digested by its name only, never its value; fixture sizes unchanged",
@@ -2086,16 +2082,13 @@ NON_SIZE_REVISIONS = {
                             "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
                             "(the explainers, ImportedTreeModel, ExperimentalTwoLevelFeatureFreq), whose parameter parts "
                             "are now digested; fixture sizes unchanged; 2026-12-01 (lane diverge-recipes-1): the side-naming parameter device (and a nested <name>__device) is digested by its name only, never its value; fixture sizes unchanged",
-    "generic-params-other": "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: SCVI and the models.* classes out; the parts move with them; fixture sizes unchanged; ALSO " "2026-11-30 (lane arms-all-api-3): the class recipes build the splitters with a required size "
+    "generic-params-other": "2026-12-01 (lane post090-merge-neural-1): the neural branch removed SmallMLPTrainer, MLPInference (lane p090n-mlprm), SambaInference, SambaConfig and SambaStack (lane p090n-sambarm), all in this group under the door walk, so they leave this lane's classes and the dealt classes move (`_spread`); fixture sizes unchanged; ALSO " "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: SCVI and the models.* classes out; the parts move with them; fixture sizes unchanged; ALSO " "2026-11-30 (lane arms-all-api-3): the class recipes build the splitters with a required size "
                             "(LeavePOut, LeavePGroupsOut, PredefinedSplit), whose parameter parts are now digested; fixture "
                             "sizes unchanged; 2026-12-01 (lane diverge-recipes-1): the side-naming parameter device (and a nested <name>__device) is digested by its name only, never its value; fixture sizes unchanged",
     "psd-byte-lm": "2026-12-01 (lane arms-all-api-4): new part steps (step_ of the live, replica and restored trainers); fixture sizes unchanged; ALSO 2026-11-30 (lane arms-all-api-3): the lane hashes one more part, trainer_hash "
                    "(cross_vendor.trainer_state_hash of the trained trainer); fixture sizes and steps unchanged",
     "cross-vendor-fold": "2026-11-30 (lane smoke3-lanes-tests): the lane hashes one more state part "
                          "(cross_vendor.state_hash called without a device); fixture sizes unchanged",
-    "nn-ep-samba-inference": "2026-11-27 (lane post-release-090): the inference fixture supplies deterministic weights "
-                             "directly from the config's registry so it runs on the CPU of a GPU installation as "
-                             "well; fixture sizes unchanged",
     "linalg-eigh": "2026-10-12: Gram fixture uses explicit float32 products and ascending-row sums; BLAS and array-layout dependent input bytes removed, fixture dimensions unchanged",
     "x-metrics-regression": "2026-09-28: undefined variance-weighted scores return explicit NaN before zero-times-infinity; platform NaN sign removed at API arithmetic, fixture sizes unchanged",
     "trees-dart-options": "2026-09-28: arithmetic, not input: TreeSHAP skips unreachable zero-cover paths before zero-over-zero unwinding; old NaN output hashes are not valid references; fixture sizes unchanged",
@@ -2572,7 +2565,7 @@ NON_SIZE_REVISIONS = {
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram); n_boruvka_rounds_ moved from TRAINING to NOT_STATE, so the AgglomerativeClustering and HDBSCAN training_digest_ change; fixture sizes unchanged"),
     "check-generic-cluster": ("2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: BayesianGaussianMixture in; GCNConv and SAGEConv out; the parts move with them; fixture sizes unchanged; ALSO "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
-    "generic-attrs-sequence": ("2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: GCNConv, SAGEConv, SCVI and the models.* classes in; the parts move with them; fixture sizes unchanged; ALSO "
+    "generic-attrs-sequence": ("2026-12-01 (lane post090-merge-neural-1): the neural branch removed ParallelNeuralTrainer (door .parallel_training, this group under the door walk), so it leaves this lane's classes and the dealt classes move (`_spread`); fixture sizes unchanged; ALSO " "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: GCNConv, SAGEConv, SCVI and the models.* classes in; the parts move with them; fixture sizes unchanged; ALSO "
         "2026-12-01 (lane arms-all-api-4): the side record resident_ of the ten optimizers is read on every side, its type and CPU value (False) asserted, and digested as its name and type only (generic.py _generic_SIDE_RECORDS); fixture sizes unchanged; ALSO "
         "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
         "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
@@ -2580,7 +2573,7 @@ NON_SIZE_REVISIONS = {
         "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
         "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): attributes that name the side (device, resident) and the NOT_STATE records (n_boruvka_rounds_) are not digested; IVFIndex list_data_ and IVFPQIndex codes_ are read by name on every side; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations; fixture sizes unchanged"),
-    "generic-pickle-sequence": ("2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: GCNConv, SAGEConv, SCVI and the models.* classes in; the parts move with them; fixture sizes unchanged; ALSO "
+    "generic-pickle-sequence": ("2026-12-01 (lane post090-merge-neural-1): the neural branch removed ParallelNeuralTrainer (door .parallel_training, this group under the door walk), so it leaves this lane's classes and the dealt classes move (`_spread`); fixture sizes unchanged; ALSO " "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: GCNConv, SAGEConv, SCVI and the models.* classes in; the parts move with them; fixture sizes unchanged; ALSO "
         "2026-12-01, lane smoke4-recipes-2: the neural blocks' digest_ (part of every copy's answers) exists from construction and hashes their weights; fixture sizes unchanged. Before that: "
         "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
         "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
@@ -2588,9 +2581,9 @@ NON_SIZE_REVISIONS = {
         "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
         "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): a class with no row answer digests its parameters with device by name only; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
-    "generic-digest-sequence": "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: GCNConv, SAGEConv, SCVI and the models.* classes in; the parts move with them; fixture sizes unchanged; ALSO " "2026-12-01 (lane smoke4-recipes-2): the neural blocks are fitted from construction and their digest_ hashes the weights and architecture words, so it no longer refuses before the first forward and answers after it; ALSO 2026-12-01 (lane smoke4-recipes-1): digest_ leaves out the Mamba blocks' last-call reports (h_last_, k_last_, v_last_, theta_last_) and ProphetForecaster's trend_ of its last predict, so Mamba2Block, Mamba3Block and ProphetForecaster digests change and hold across a call; fixture sizes unchanged; ALSO 2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py _checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer step in place of fit, a named answer method); their parts change from the n/a words to digests; the 64 x 4 fixture and every other class unchanged. Before that: 2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged",  # merged at integration (two lanes)
-    "check-generic-sequence": "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: GCNConv, SAGEConv, SCVI and the models.* classes in; the parts move with them; fixture sizes unchanged; ALSO " "2026-12-01 (lane smoke4-recipes-1): Mamba3Block.vendor_used answers from its route's image, so its check crosses and is digested (NOT RUN before); fixture sizes unchanged; ALSO 2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py _checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer step in place of fit, a named answer method); their parts change from the n/a words to digests; the 64 x 4 fixture and every other class unchanged. Before that: 2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged",  # merged at integration (two lanes)
-    "generic-attrs-other": ("2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: SCVI and the models.* classes out; the parts move with them; fixture sizes unchanged; ALSO "
+    "generic-digest-sequence": "2026-12-01 (lane post090-merge-neural-1): the neural branch removed ParallelNeuralTrainer (door .parallel_training, this group under the door walk), so it leaves this lane's classes and the dealt classes move (`_spread`); fixture sizes unchanged; ALSO " "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: GCNConv, SAGEConv, SCVI and the models.* classes in; the parts move with them; fixture sizes unchanged; ALSO " "2026-12-01 (lane smoke4-recipes-2): the neural blocks are fitted from construction and their digest_ hashes the weights and architecture words, so it no longer refuses before the first forward and answers after it; ALSO 2026-12-01 (lane smoke4-recipes-1): digest_ leaves out the Mamba blocks' last-call reports (h_last_, k_last_, v_last_, theta_last_) and ProphetForecaster's trend_ of its last predict, so Mamba2Block, Mamba3Block and ProphetForecaster digests change and hold across a call; fixture sizes unchanged; ALSO 2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py _checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer step in place of fit, a named answer method); their parts change from the n/a words to digests; the 64 x 4 fixture and every other class unchanged. Before that: 2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged",  # merged at integration (two lanes)
+    "check-generic-sequence": "2026-12-01 (lane post090-merge-neural-1): the neural branch removed ParallelNeuralTrainer (door .parallel_training, this group under the door walk), so it leaves this lane's classes and the dealt classes move (`_spread`); fixture sizes unchanged; ALSO " "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: GCNConv, SAGEConv, SCVI and the models.* classes in; the parts move with them; fixture sizes unchanged; ALSO " "2026-12-01 (lane smoke4-recipes-1): Mamba3Block.vendor_used answers from its route's image, so its check crosses and is digested (NOT RUN before); fixture sizes unchanged; ALSO 2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py _checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer step in place of fit, a named answer method); their parts change from the n/a words to digests; the 64 x 4 fixture and every other class unchanged. Before that: 2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged",  # merged at integration (two lanes)
+    "generic-attrs-other": ("2026-12-01 (lane post090-merge-neural-1): the neural branch removed SmallMLPTrainer, MLPInference (lane p090n-mlprm), SambaInference, SambaConfig and SambaStack (lane p090n-sambarm), all in this group under the door walk, so they leave this lane's classes and the dealt classes move (`_spread`); fixture sizes unchanged; ALSO " "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: SCVI and the models.* classes out; the parts move with them; fixture sizes unchanged; ALSO "
         "2026-12-01 (lane arms-all-api-4): LanguageModelTrainer's recipe is found under its class name SmallByteLanguageModelTrainer, so it is built and stepped (it read n/a:generic-fixture); fixture sizes unchanged; ALSO "
         "2026-12-01, lane diverge-survival-1: CoxPHFitter's NVIDIA and AMD columns round every product of the "
         "float64 exp and log on its own (survival/w64.mojo `_dev_exp64` / `_dev_log64`), as the host and Apple columns "
@@ -2601,7 +2594,7 @@ NON_SIZE_REVISIONS = {
         "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
         "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): attributes that name the side (device, resident) and the NOT_STATE records (n_boruvka_rounds_) are not digested; IVFIndex list_data_ and IVFPQIndex codes_ are read by name on every side; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations; fixture sizes unchanged"),
-    "generic-pickle-other": ("2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: SCVI and the models.* classes out; the parts move with them; fixture sizes unchanged; ALSO "
+    "generic-pickle-other": ("2026-12-01 (lane post090-merge-neural-1): the neural branch removed SmallMLPTrainer, MLPInference (lane p090n-mlprm), SambaInference, SambaConfig and SambaStack (lane p090n-sambarm), all in this group under the door walk, so they leave this lane's classes and the dealt classes move (`_spread`); fixture sizes unchanged; ALSO " "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: SCVI and the models.* classes out; the parts move with them; fixture sizes unchanged; ALSO "
         "2026-12-01 (lane arms-all-api-4): LanguageModelTrainer's recipe is found under its class name SmallByteLanguageModelTrainer, so it is built and stepped (it read n/a:generic-fixture); fixture sizes unchanged; ALSO "
         "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
         "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
@@ -2609,14 +2602,14 @@ NON_SIZE_REVISIONS = {
         "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
         "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): a class with no row answer digests its parameters with device by name only; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
-    "generic-digest-other": ("2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: SCVI and the models.* classes out; the parts move with them; fixture sizes unchanged; ALSO "
+    "generic-digest-other": ("2026-12-01 (lane post090-merge-neural-1): the neural branch removed SmallMLPTrainer, MLPInference (lane p090n-mlprm), SambaInference, SambaConfig and SambaStack (lane p090n-sambarm), all in this group under the door walk, so they leave this lane's classes and the dealt classes move (`_spread`); fixture sizes unchanged; ALSO " "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: SCVI and the models.* classes out; the parts move with them; fixture sizes unchanged; ALSO "
         "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
         "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
         "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
         "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
         "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram); n_boruvka_rounds_ moved from TRAINING to NOT_STATE, so the AgglomerativeClustering and HDBSCAN training_digest_ change; fixture sizes unchanged"),
-    "check-generic-other": ("2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: SCVI and the models.* classes out; the parts move with them; fixture sizes unchanged; ALSO "
+    "check-generic-other": ("2026-12-01 (lane post090-merge-neural-1): the neural branch removed SmallMLPTrainer, MLPInference (lane p090n-mlprm), SambaInference, SambaConfig and SambaStack (lane p090n-sambarm), all in this group under the door walk, so they leave this lane's classes and the dealt classes move (`_spread`); fixture sizes unchanged; ALSO " "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: SCVI and the models.* classes out; the parts move with them; fixture sizes unchanged; ALSO "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
     "gbdt-yeti-rank-pointwise": (
         "2026-11-28, lane/verify-light-1: the option fits are dealt (`_spread`, `_Dealer`): the first fit, which answers the infer, model and batch columns, runs on every cell and every other fit on `base` and on one of the other eight fixtures per side (lane verify-strength-1: `base` runs every fit); rows, trees, depth, rate and options unchanged"),
@@ -2681,7 +2674,6 @@ NON_SIZE_REVISIONS = {
     "fn-stats-fdr": "2026-12-01 (lane diverge-recipes-1): the p-values are cubed by two multiplies, not pow(); sizes unchanged",
     # lane arms-all-api-4 (2026-12-01): see LANE_REVISIONS
     "bpe-trainer": "2026-12-01 (lane arms-all-api-4): new part tie_break (the vocabulary's tie-break rule word); fixture sizes unchanged",
-    "nn-tr-small-mlp": "2026-12-01 (lane arms-all-api-4): new part steps (step_ of the trained and the resumed trainer); fixture sizes unchanged",
     "holtwinters-methods": "2026-12-01 (lane arms-all-api-4): new part lazy (level_, trend_ and season_ read as attributes through __getattr__ before the component calls); fixture sizes unchanged",
     "m-gridsearch-methods": "2026-12-01 (lane arms-all-api-4): new part classes (the search's classes_); fixture sizes unchanged",
     "public-randomized-search": "2026-12-01 (lane arms-all-api-4): new part classes (the classifier search's classes_); fixture sizes unchanged",
@@ -2870,35 +2862,17 @@ def device_view(ml, side, name=None):
     return vd.view(ml, side, strict=name is None or one_sided(name) is None)
 
 
-#: {lane: reason}: lanes whose CPU side is not part of a GPU installation.
-#: On a GPU install their CPU cells read `n/a:gpu-install: <reason>`; their
-#: CPU column is verified on the CPU-only install, where the lane runs both
-#: as usual. Decision (Andrew via the coordinator, 2026-11-25, lane gs-fix
-#: row G1): SambaStack(device='cpu') on a GPU install stays refused
-#: (bindings/samba_route_unpack.mojo: the stack uses the installation's training provider).
-GPU_INSTALL_CPU_NA = {}
-_SAMBA_GPU_INSTALL = ("SambaStack uses the installation's training provider; "
-                      "the CPU column is verified on the CPU-only installation")
-for _name in ("samba", "samba-bf16w", "samba-int8w", "samba-untied-dropout-accum", "samba-decode-session",
-              "samba-optimizer-state", "nn-ep-samba-stack"):
-    GPU_INSTALL_CPU_NA[_name] = _SAMBA_GPU_INSTALL
-del _name
-
-
-def gpu_install_na(name, ml, side):
-    """The `n/a:` value of `name` on `side` when that side is not part of
-    this installation (a GPU install's CPU side of a GPU_INSTALL_CPU_NA lane), else None."""
-    reason = GPU_INSTALL_CPU_NA.get(name)
-    if reason is None or side != "cpu" or not gpu_side_available(ml):
-        return None
-    return f"n/a:gpu-install: {reason}"
+# REMOVED (lane p090n-sambafix, 2026-12-01): the table of lanes whose CPU side was not part of a GPU installation
+# (their CPU cells read an "n/a:" value naming the GPU install, verified on the CPU-only install instead) and its
+# reader. Its only members were the seven SambaStack lanes, removed with SambaStack (docs/TOMBSTONES.md SAMBA); every
+# lane now runs both sides in one installation. Recoverable at lane/p090n-sambafix's parent.
 
 
 def call_lane(name, ml, side, X, yc, yr, Xh=None):
     """`LANES[name]` on `side`, in this process, through the device view.
     Returns (fit, view). Raises OneSidedAbsent when the lane has no such side
     (declared one-sided, or a side this installation does not carry)."""
-    na = one_sided_na(name, side) or gpu_install_na(name, ml, side)
+    na = one_sided_na(name, side)
     if na is not None:
         raise OneSidedAbsent(na)
     bound = device_view(ml, side, name)
@@ -3997,12 +3971,6 @@ def _ids(X, b, l, vocab=256):
     return np.ascontiguousarray((raw.astype(np.int32) % vocab).reshape(b, l))
 
 
-def _three_class(X):
-    """Targets in 0..2 for the fixed 8-16-3 MLP, from the two columns
-    no fixture perturbs (the same ones labels_for reads)."""
-    return ((X[:, 3] > 0).astype(np.int32) + (X[:, 4] > 0).astype(np.int32)).astype(np.int32)
-
-
 def _coded(X):
     """The FeatureFreq estimator wants dense categorical codes in its
     source columns, two code columns (a 2-way and a 4-way split on
@@ -4382,23 +4350,9 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(dict(predict=_h(m.predict(_coded(X)))), m, lambda e: (e.predict(_coded(Xh)),))
 
 
-@lane("mlp")
-def _(ml, X, yc, yr, Xh=None):
-    """SmallMLPTrainer, the fixed 8-16-3 network. Three AdamW steps on
-    three 64-row batches of the first eight columns, targets from
-    _three_class, starting weights the surface test's arange rule. Train
-    column is the three losses, the weights after the steps and the
-    logits on the 256 training rows; the checkpoint is the model column."""
-    w = [((np.arange(int(np.prod(s)), dtype=np.float32) % 7 - 3) / 32).reshape(s).astype(np.float32)
-         for s in ((16, 8), (16,), (3, 16), (3,))]
-    m = ml.SmallMLPTrainer(*w, data_schedule={"dataset": "identity_break", "order": "sequential"})
-    Xm = np.ascontiguousarray(X[:256, :8])
-    t = _three_class(X[:256])
-    losses = [np.float64(m.train_step(Xm[64 * k:64 * (k + 1)], t[64 * k:64 * (k + 1)])["loss"]) for k in range(3)]
-    return _fit(dict(loss=_h(np.asarray(losses)),
-                     weights=_h(*[np.asarray(m.weights_[k]) for k in sorted(m.weights_)]),
-                     logits=_h(np.asarray(m.predict_logits(Xm)))),
-                m, lambda e: (np.asarray(_neural_inference(ml, "mlp", e).predict_logits(np.ascontiguousarray(Xh[:256, :8]))),))
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (lane `mlp`: SmallMLPTrainer, three AdamW steps; its held-out cells through MLPInference on the CPU column.)
 
 
 @lane("byte-lm")
@@ -4810,58 +4764,9 @@ def _(ml, X, yc, yr, Xh=None):
     return _lowbit_block_lane(ml, X, Xh, "mamba3", "int8")
 
 
-def _lowbit_mlp_lane(ml, X, Xh, fmt):
-    """The mlp lane's network with its two matrices stored packed: the
-    trainer is built on the materialized weights and asked for logits only
-    (no step), so the cell is the packed model's answer."""
-    w = [((np.arange(int(np.prod(s)), dtype=np.float32) % 7 - 3) / 32).reshape(s).astype(np.float32)
-         for s in ((16, 8), (16,), (3, 16), (3,))]
-    packed = ml.lowbit.pack({"weight1": w[0], "weight2": w[2]}, fmt)
-    f32, got = ml.lowbit.unpack(packed)
-    assert got == fmt
-    m = ml.SmallMLPTrainer(f32["weight1"], w[1], f32["weight2"], w[3],
-                           data_schedule={"dataset": "identity_break", "order": "sequential"})
-    Xm = np.ascontiguousarray(X[:256, :8])
-    return _fit(dict(logits=_h(np.asarray(m.predict_logits(Xm))),
-                     weights=_h(*[np.asarray(f32[k]) for k in ("weight1", "weight2")])),
-                m, lambda e: (np.asarray(_neural_inference(ml, "mlp", e).predict_logits(np.ascontiguousarray(Xh[:256, :8]))),))
-
-
-@lane("mlp-bf16w")
-def _(ml, X, yc, yr, Xh=None):
-    return _lowbit_mlp_lane(ml, X, Xh, "bfloat16")
-
-
-@lane("mlp-int8w")
-def _(ml, X, yc, yr, Xh=None):
-    return _lowbit_mlp_lane(ml, X, Xh, "int8")
-
-
-def _lowbit_samba_lane(ml, X, Xh, fmt):
-    """The samba lane's stack with every 2-D registry tensor stored packed,
-    forward logits only (no step)."""
-    cfg = ml.SambaConfig(vocab=256, d_model=32, layers=("mamba3", "attention"), n_heads=2, intermediate=64)
-    seed = ml.SambaStack(cfg, generator=ml.training.Generator(1), lr=1e-3)
-    w = {n: np.asarray(v).copy() for n, v in seed.named_parameters()} if hasattr(seed, "named_parameters") \
-        else {n: np.asarray(seed.arrays[n]).copy() for n in seed.names}
-    packed = ml.lowbit.pack(w, fmt)
-    f32, got = ml.lowbit.unpack(packed)
-    assert got == fmt
-    m = ml.SambaStack(cfg, weights=f32, lr=1e-3)
-    ids = _ids(X, 2, 17)
-    logits = np.asarray(m.forward(ids[:, :-1]))
-    return _fit(dict(logits=_h(logits)), m,
-                lambda e: (np.asarray(_neural_inference(ml, "samba", e).forward(_ids(Xh, 2, 17)[:, :-1])),))
-
-
-@lane("samba-bf16w")
-def _(ml, X, yc, yr, Xh=None):
-    return _lowbit_samba_lane(ml, X, Xh, "bfloat16")
-
-
-@lane("samba-int8w")
-def _(ml, X, yc, yr, Xh=None):
-    return _lowbit_samba_lane(ml, X, Xh, "int8")
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (lanes `mlp-bf16w` and `mlp-int8w`: SmallMLPTrainer on lowbit-packed weights, `_lowbit_mlp_lane`.)
 
 
 @lane("gemm-bf16")
@@ -5343,36 +5248,6 @@ def _(ml, X, yc, yr, Xh=None):
                      f32_copy=_h(np.asarray(f32)), linalg=_h(lin), flags=_h(flags)))
 
 
-@lane("samba")
-@floor(steps=(1, "one step is measured to be ENOUGH for this lane's arms, which is the only reason a "
-                 "floor of one is honest here: its 20 parameter tensors contain no bitwise-equal "
-                 "same-shape pair, so no permutation of two of them is invisible the way byte-lm's norm "
-                 "weights were, and the layer-order swap and a change of the AdamW betas both move the "
-                 "ONE-step cell (2026-09-16, the shrink-blindness audit). "
-                 "Adding an arm first evaluated at a later step means raising this number first, which is "
-                 "exactly what samba-untied-dropout-accum needed and did not get."),
-       batch=(2, "two sequences per step is the shipped batch and the size every arm above was measured "
-                 "live at (2026-09-16, the shrink-blindness audit). One "
-                 "sequence takes the batch axis out of every kernel this stack launches."))
-def _(ml, X, yc, yr, Xh=None):
-    """SambaStack, one Mamba-3 layer and one attention layer at d_model 32
-    over a 256-byte vocabulary, weights from the stack's own seeded
-    generator, ONE AdamW step on one (2, 17) window of the fixture bytes
-    (three before 2026-09-16, floored at one above). SUPPORT_MATRIX says cross-vendor qualification of the training
-    surface is open. The checkpoint is the model column."""
-    cfg = ml.SambaConfig(vocab=256, d_model=32, layers=("mamba3", "attention"), n_heads=2, intermediate=64)
-    m = ml.SambaStack(cfg, generator=ml.training.Generator(1), lr=1e-3)
-    steps, batch = 1, 2                          # FLOORED, see @floor above
-    ids = _ids(X, steps * batch, 17)
-    losses = [np.float64(m.train_step(ids[batch * k:batch * k + batch, :-1],
-                                      ids[batch * k:batch * k + batch, 1:])["loss"])
-              for k in range(steps)]
-    params = dict(m.named_parameters())
-    return _fit(dict(loss=_h(np.asarray(losses)), logits=_h(np.asarray(m.forward(ids[:2, :-1]))),
-                     params=_h(*[np.asarray(params[k]) for k in sorted(params)])),
-                m, lambda e: (np.asarray(e.forward(_ids(Xh, 2, 16))),))
-
-
 # ---------------------------------------------------------------- lanes (2026-09-14, the claim-surface census)
 # Every public constructor value that selects a DIFFERENT NUMERIC PATH (a
 # kernel, an objective, a sampler, a solver, a metric, a reduction) and that
@@ -5385,10 +5260,9 @@ def _(ml, X, yc, yr, Xh=None):
 
 def _three_class_centered(X):
     """Targets in 0..2 from the two unperturbed columns split at their
-    MEDIANS, so every fixture carries all three classes; _three_class
-    splits at zero and the `negative` fixture then has one class, which
-    the multiclass losses refuse by name. The mlp lane keeps _three_class
-    so its recorded cells do not move."""
+    MEDIANS, so every fixture carries all three classes (a split at zero
+    leaves the `negative` fixture one class, which the multiclass losses
+    refuse by name)."""
     return ((X[:, 3] > np.median(X[:, 3])).astype(np.int32)
             + (X[:, 4] > np.median(X[:, 4])).astype(np.int32)).astype(np.int32)
 
@@ -7921,42 +7795,6 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(dict(loss_bits=_h(np.uint32(m.loss_bits(ids))), logits=_h(np.asarray(m.logits(ids[:, :-1]))),
                      next=_h(np.asarray(m.next_bytes(ids[:, :-1])))),
                 m, lambda e: (np.asarray(e.logits(_ids(Xh, shape.batch, shape.length))),))
-
-
-@lane("samba-untied-dropout-accum")
-@floor(steps=(3, "step 3 is the FIRST step that evaluates the cosine arm at all. `_Schedule._progress` "
-                 "returns the linear warmup value while t <= warmup_steps and this lane runs "
-                 "WarmupCosineLR(warmup_steps=2), so at one or two steps the cosine decay, and the exact "
-                 "rational `_cos_pi_interval` / `_decide_f32` path under it, are never reached: the cell "
-                 "could not tell its own schedule from a linear one or from a constant one. Measured "
-                 "blind at one step and detected at three (2026-09-16, "
-                 "the shrink-blindness audit; the same floor was written in prose on "
-                 "lane/identity-fixtures-light BEFORE the cut and did not stop it, which is why it is "
-                 "code now)."),
-       batch=(32, "32 rows per step is T = 512 tokens, the smallest size at which "
-                  "`training.accumulation_is_aligned` admits the A = 4 accumulation split this lane "
-                  "exists to claim; at 16 rows A = 4 is refused BY NAME, which deletes the claim rather "
-                  "than shrinking it (measured on lane/identity-fixtures-light, 2026-09-16)."))
-def _(ml, X, yc, yr, Xh=None):
-    """Untied embeddings, dropout on, four accumulation microbatches, a
-    global-norm clip and a warmup-cosine schedule: the training knobs the
-    samba lane leaves at their defaults. Batches of 32 rows of 17, so each
-    step is T = 512 tokens, a split clause 9.2 admits at A = 4 (64 at
-    A = 4 is refused by name; the admitted (T, A) pairs come from
-    `training.accumulation_is_aligned`)."""
-    cfg = ml.SambaConfig(vocab=256, d_model=32, layers=("mamba3", "attention"), n_heads=2, intermediate=64,
-                         tie_embeddings=False, dropout=0.1)
-    m = ml.SambaStack(cfg, generator=ml.training.Generator(1), lr=1e-3, max_norm=1.0, accumulation_steps=4,
-                      lr_schedule=ml.training.WarmupCosineLR(1e-3, warmup_steps=2, total_steps=8, min_lr=1e-5))
-    steps, batch = 3, 32                         # FLOORED, see @floor above
-    ids = _ids(X, steps * batch, 17)
-    losses = [np.float64(m.train_step(ids[batch * k:batch * k + batch, :-1],
-                                      ids[batch * k:batch * k + batch, 1:])["loss"])
-              for k in range(steps)]
-    params = dict(m.named_parameters())
-    return _fit(dict(loss=_h(np.asarray(losses)), logits=_h(np.asarray(m.forward(ids[:2, :-1]))),
-                     params=_h(*[np.asarray(params[k]) for k in sorted(params)])),
-                m, lambda e: (np.asarray(e.forward(_ids(Xh, 2, 16))),))
 
 
 def _optim_tensors(lane):
@@ -11025,8 +10863,7 @@ def _neural_inference(ml, lane_name, est):
     """The estimator a neural lane's held-out and batch cells ask
     (lane/inference-tokenizer-neural, 2026-09-15). On the CPU side
     (`_lane_side() == "cpu"`) it is the PUBLIC inference class built from the
-    fitted model: `MLPInference.from_checkpoint` on the trainer's saved
-    checkpoint, or the block class with ``device="cpu"`` on the block's
+    fitted model: the block class with ``device="cpu"`` on the block's
     weights (the CPU-by-class `*BlockInference` twins were removed
     2026-11-22: same kernels, same bits). On a GPU column it is the
     fitted estimator itself, as before, so no GPU cell changes meaning. The
@@ -11035,11 +10872,6 @@ def _neural_inference(ml, lane_name, est):
     if _lane_side() != "cpu":
         return est
     lane_name = _lowbit_base(lane_name)
-    if lane_name == "mlp":
-        with tempfile.TemporaryDirectory() as d:
-            path = os.path.join(d, "mlp.json")
-            est.save_checkpoint(path)
-            return ml.MLPInference.from_checkpoint(path)
     # lane/inference-neural-forward (2026-09-15): the Mamba blocks from their
     # named weights, the Samba stack from its saved checkpoint and the byte LM
     # from its exported checkpoint, each through its public inference class.
@@ -11047,11 +10879,6 @@ def _neural_inference(ml, lane_name, est):
         cls = dict(mamba1=ml.Mamba1Block, mamba3=ml.Mamba3Block).get(lane_name, ml.Mamba2Block)
         kw = dict(dt_limit=est.dt_limit) if cls is ml.Mamba2Block else {}
         return cls(_built_args(est)["weights"], device="cpu", **kw)
-    if lane_name in ("samba", "samba-untied-dropout-accum"):
-        with tempfile.TemporaryDirectory() as d:
-            path = os.path.join(d, "samba.ckpt")
-            est.save_checkpoint(path)
-            return ml.SambaInference.from_checkpoint(path)
     if lane_name in ("byte-lm", "byte-lm-resident"):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "byte_lm.json")
@@ -11067,10 +10894,9 @@ def _neural_inference(ml, lane_name, est):
 
 #: The lanes whose infer, reload and batch cells ask the public CPU inference
 #: class on a CPU column through `_public_est` (lane/inference-neural-forward).
-#: mlp, transformer and transformer-window wrap theirs in the lane bodies and
+#: transformer and transformer-window wrap theirs in the lane bodies and
 #: batch declarations above, so they are named only for the opt-in parts.
-NEURAL_PUBLIC_LANES = ("mamba1", "mamba2", "mamba3", "mamba2-dtlimit", "samba",
-                       "samba-untied-dropout-accum", "byte-lm", "byte-lm-resident",
+NEURAL_PUBLIC_LANES = ("mamba1", "mamba2", "mamba3", "mamba2-dtlimit", "byte-lm", "byte-lm-resident",
                        # lane/identical-lowbit-inference (2026-09-17)
                        "mamba1-bf16w", "mamba1-int8w", "mamba2-bf16w", "mamba2-int8w",
                        "mamba3-bf16w", "mamba3-int8w")
@@ -11898,7 +11724,6 @@ _batch_decl("n/a:whole-matrix-decomposition (a factorization reduces over every 
             "splitting the rows gives a different matrix, not a batch of the same call, "
             "and there is no per-row output)",
             "linalg-qr", "linalg-eigh", "linalg-svdvals")
-_batch_decl("n/a:weight-format lane; the batch part is measured on its base lane", "mlp-bf16w", "mlp-int8w", "samba-bf16w", "samba-int8w")
 _batch_decl(_batch_gemm_transposed, "gemm-transposed")
 # The function, tokenizer, optimizer and byte LM trainer lanes
 # (lane/cpu-training-batch-fill-func, 2026-09-15). Each lane was read against
@@ -12337,8 +12162,6 @@ _batch_decl(_batch_select_d, "select-d")
 _batch_decl(_batch_training_primitives, "training-primitives")
 _batch_decl("n/a:ordered-shard-reduction (the specified shard order defines the sum; no per-row prediction)",
             "ordered-gradient-sum")
-_batch_decl(lambda ml, e, Xh: _rows_calls("predict_logits", sl=(slice(0, 256), slice(0, 8)))(
-    ml, _neural_inference(ml, "mlp", e), Xh), "mlp")
 
 #: the sequence models' held-out batch: 8 sequences of 16, so eight rows alone
 SEQ_BATCH, SEQ_LEN = 8, 16
@@ -12374,14 +12197,6 @@ _batch_decl(lambda ml, e, Xh: _batch_block(ml, _neural_inference(ml, "transforme
             "transformer", "transformer-window", "transformer-bf16w", "transformer-int8w")
 
 
-def _batch_samba(ml, e, Xh):
-    ids = _ids(Xh, SEQ_BATCH, SEQ_LEN)
-    return [_BatchRows("forward", ids, lambda r: (np.asarray(e.forward(r)),)),
-            _BatchPrefix("forward", SEQ_LEN, lambda p: (np.asarray(e.forward(np.ascontiguousarray(ids[:, :p]))),),
-                         axis=1)]
-
-
-_batch_decl(_batch_samba, "samba", "samba-untied-dropout-accum")
 
 # The 2026-09-14 night par-* lanes. The query drivers ARE inference, so their
 # batch part goes through the driver: one driver is opened per part and
@@ -12633,31 +12448,6 @@ _batchgrad_decl(_batchgrad_block("mamba2"), "mamba2", "mamba2-dtlimit")
 _batchgrad_decl(_batchgrad_block("mamba3"), "mamba3")
 
 
-def _batchgrad_samba(ml, st, Xh):
-    """`SambaStack.loss_and_grads(..., num_items=count)`, the call
-    `train_step` accumulates: T = 8 x 64 = 512 target tokens, each piece
-    divided by the whole step's count, combined by the clause 9.2 tree.
-    Clause 9.3 CLAIMS the LM head and final-norm weight gradients and says
-    the embedding's run-sorted fold and the Mamba-3 block's per-head
-    reductions are reported, not claimed; this part follows that text
-    exactly (test_samba_surface.py arm STACK-ACCUM asserts the same two). A
-    dropout stack draws its mask from a fixed stream at each piece's token
-    offset, as `train_step` does."""
-    ids = _ids(Xh, GRAD_SEQ_BATCH, GRAD_SEQ_LEN + 1, vocab=st.config.vocab)
-    inputs, targets = np.ascontiguousarray(ids[:, :-1]), np.ascontiguousarray(ids[:, 1:])
-    count = int(targets.size)
-    stream = 7 if st.config.dropout > 0.0 else None
-
-    def piece(a, b):
-        _, grads = st.loss_and_grads(np.ascontiguousarray(inputs[a:b]), np.ascontiguousarray(targets[a:b]),
-                                     num_items=count, dropout_stream=stream, token_offset=a * GRAD_SEQ_LEN)
-        return dict(zip(st.names, grads))
-    claimed = [n for n in ("lm_head.weight", "norm_f.weight") if n in st.names]
-    return [_GradAccum("loss_and_grads(num_items=T)", GRAD_SEQ_BATCH, GRAD_SEQ_LEN, piece, claimed,
-                       "optimizer contract clause 9.3 claims only the LM head and final-norm weights")]
-
-
-_batchgrad_decl(_batchgrad_samba, "samba", "samba-untied-dropout-accum")
 
 
 def _batchgrad_cross_entropy(ml, e, Xh):
@@ -12729,9 +12519,6 @@ _batchgrad_decl(_batchgrad_embedding, "embedding", "embedding-sort")
 
 # The lanes that train and are NOT asked, each with the reason from its own
 # source. Every other lane has no gradient call on its public surface.
-_batchgrad_decl("n/a:mean-reduction (SmallMLPTrainer.loss_and_grads is mean cross-entropy over the call's own "
-                "rows, _mlp_impl.py::_gradient; a row alone or a piece carries a different divisor by definition)",
-                "mlp")
 _batchgrad_decl("n/a:mean-reduction-fixed-batch (the byte LM trainers step mean cross-entropy over ids of the "
                 "profile's fixed (batch, length + 1); ByteLanguageModelConfig.batch is part of the profile)",
                 "byte-lm", "byte-lm-resident", "byte-lm-host-train")
@@ -12903,15 +12690,6 @@ _batchscale_decl(_batchscale_byte_lm, "byte-lm", "byte-lm-resident", "byte-lm-ho
                  "byte-lm-host-infer-threaded")
 
 
-def _batchscale_samba(ml, st, Xh):
-    ids = _tiled_ids(Xh, SEQ_SCALE_WHOLE, SEQ_LEN, st.config.vocab)
-    idl = _tiled_ids(Xh[::-1], 2, SCALE_LONG_L, st.config.vocab)
-    return [_ScaleRows(f"forward L={SEQ_LEN}", ids, lambda r: (np.asarray(st.forward(r)),)),
-            _scale_prefix(f"forward B=2 L={SCALE_LONG_L}", SCALE_LONG_L,
-                          lambda p: (np.asarray(st.forward(np.ascontiguousarray(idl[:, :p]))),))]
-
-
-_batchscale_decl(_batchscale_samba, "samba", "samba-untied-dropout-accum")
 
 
 def _scale_calls(*methods, sl=slice(None), prep=None):
@@ -13051,18 +12829,6 @@ def _ragged_byte_lm(ml, e, Xh):
 _ragged_decl(_ragged_byte_lm, "byte-lm", "byte-lm-resident", "byte-lm-host-infer", "byte-lm-host-infer-threaded")
 
 
-def _ragged_samba(ml, st, Xh):
-    v = st.config.vocab
-    ids = _junk_ids(_ids(Xh, len(RAGGED_LENGTHS), SEQ_LEN, v), RAGGED_LENGTHS, v)
-    L2 = max(RAGGED_LONG_LENGTHS)
-    idl = _junk_ids(_tiled_ids(Xh, len(RAGGED_LONG_LENGTHS), L2, v), RAGGED_LONG_LENGTHS, v)
-    fwd = lambda a, ls: (np.asarray(st.forward(a, lengths=ls)),)
-    one = lambda r: (np.asarray(st.forward(r)),)
-    return [_RaggedCall(f"forward(lengths) L={SEQ_LEN}", ids, RAGGED_LENGTHS, fwd, one),
-            _RaggedCall(f"forward(lengths) L={L2}", idl, RAGGED_LONG_LENGTHS, fwd, one)]
-
-
-_ragged_decl(_ragged_samba, "samba", "samba-untied-dropout-accum")
 
 RAGGED_DEFAULT = "n/a:no-sequence-axis"
 
@@ -13152,21 +12918,6 @@ def _stepfull_block_spec(state_kw=None):
     return spec
 
 
-def _stepfull_samba(ml, e, Xh):
-    """The stack's logits: `forward(ids)` against `allocate_state` + `step`.
-    `step` returns (B, vocab); the evaluator reshapes it to one position."""
-    ids = _ids(Xh, STEPFULL_ROWS, STEPFULL_LENGTH, vocab=e.config.vocab)
-    return [_StepFullCall(
-        f"forward(ids) vs allocate_state + step, L={STEPFULL_LENGTH}", ids,
-        lambda a: e.forward(np.ascontiguousarray(a)),
-        lambda: e.allocate_state(STEPFULL_ROWS, STEPFULL_LENGTH),
-        lambda a, st: e.step(a, st))]
-
-
-_stepfull_decl(_stepfull_block_spec(), "mamba1", "mamba2", "mamba3", "mamba2-dtlimit",
-               "mamba1-bf16w", "mamba1-int8w", "mamba2-bf16w", "mamba2-int8w", "mamba3-bf16w", "mamba3-int8w")
-_stepfull_decl(_stepfull_block_spec("kv"), "transformer", "transformer-window", "transformer-bf16w", "transformer-int8w")
-_stepfull_decl(_stepfull_samba, "samba", "samba-untied-dropout-accum")
 
 
 def _stepfull_session_spec(state_kw=None):
@@ -13210,10 +12961,10 @@ STEPFULL_DEFAULT = "n/a:no-decode-state"
 # stepped against the full pass), not the fixture's pathology, so for these lanes each part runs on ONE fixture,
 # part i of _DEALT_PARTS on FIXTURES[i + 1], and ALSO ON `base` (lane verify-strength-1, 2026-11-28: a base-only
 # verify, which is the default, `--quick` and the default cross-check, reached none of these five parts for these
-# eight lanes; `base` runs every part again, as before the deal), and reads `n/a:dealt to base and <fixture>` on the
+# lanes (eight then; six since the two Samba lanes left, 2026-12-01); `base` runs every part again, as before the deal), and reads `n/a:dealt to base and <fixture>` on the
 # other seven. Every part runs twice per side and every arm that faults it moves its lane on those two cells. Record and verify both reach the parts through `_probe_part` and `_probe_rlpair`.
 _DEALT_PARTS = ("batchgrad", "batchscale", "ragged", "stepfull", "rlpair")
-_DEALT_PART_LANES = frozenset({"byte-lm-resident", "transformer-window", "samba", "samba-untied-dropout-accum",
+_DEALT_PART_LANES = frozenset({"byte-lm-resident", "transformer-window",
                                "mamba1-int8w", "mamba2-bf16w", "mamba2-dtlimit", "transformer-bf16w"})
 
 
@@ -13667,9 +13418,6 @@ def _rl_take(st, rows):
                 dst[j * blk:(j + 1) * blk] = src[r * blk:(r + 1) * blk]
             setattr(new, p, dst)
         new.batch_size = len(rows)
-    elif kind == "SambaState":
-        new.layers = [_rl_take(s, rows) for s in st.layers]
-        new.batch_size = len(rows)
     else:
         raise TypeError(f"rlpair: no row layout for a {kind}")
     return new
@@ -13704,9 +13452,6 @@ def _rl_cat(states):
                 at += s.batch_size
             setattr(new, p, dst)
         new.batch_size = total
-    elif kind == "SambaState":
-        new.layers = [_rl_cat([s.layers[i] for s in states]) for i in range(len(first.layers))]
-        new.batch_size = sum(s.batch_size for s in states)
     else:
         raise TypeError(f"rlpair: no row layout for a {kind}")
     return new
@@ -13808,30 +13553,6 @@ def _rlpair_block_spec(state_kw=None):
     return spec
 
 
-def _rlpair_samba(ml, e, Xh):
-    """SambaStack's decode (`allocate_state`, `forward(ids, state)`, `step`,
-    2026-09-15) against its training forward, `forward(ids)` with no state,
-    the `_forward` its loss and gradients run. No dropout on either side."""
-    total = RLPAIR_PROMPT + RLPAIR_DECODE
-
-    def prefill(prompts):
-        st = e.allocate_state(prompts.shape[0], total)
-        return st, np.asarray(e.forward(prompts, st))[:, -1, :]
-
-    def step(tokens, st):
-        return st, np.asarray(e.step(tokens, st))
-
-    return dict(prompts=_ids(Xh, RLPAIR_SEQS, RLPAIR_PROMPT, vocab=e.config.vocab),
-                samplers=[_RLSampler("allocate_state + forward(ids, state) + step", prefill, step)],
-                trainer=("forward(ids) stateless", lambda ids: e.forward(ids)))
-
-
-_rlpair_decl(_rlpair_byte_lm, "byte-lm", "byte-lm-resident")
-_rlpair_decl(_rlpair_byte_lm_host, "byte-lm-host-infer", "byte-lm-host-infer-threaded")
-_rlpair_decl(_rlpair_block_spec(), "mamba1", "mamba2", "mamba3", "mamba2-dtlimit",
-             "mamba1-bf16w", "mamba1-int8w", "mamba2-bf16w", "mamba2-int8w", "mamba3-bf16w", "mamba3-int8w")
-_rlpair_decl(_rlpair_block_spec("kv"), "transformer", "transformer-window", "transformer-bf16w", "transformer-int8w")
-_rlpair_decl(_rlpair_samba, "samba", "samba-untied-dropout-accum")
 
 
 # ---------------------------------------------------------------- run / diff
@@ -14547,7 +14268,7 @@ def _run_reference(args):
                 continue
             timer = CellTimer(f"{name}/{f}")
             X, yc, yr = data[f]
-            absent = one_sided_na(name, side) or gpu_install_na(name, ml, side)
+            absent = one_sided_na(name, side)
             if absent is not None:
                 # THE MISSING SIDE OF A ONE-SIDED LANE (`_one_sided`): named, never
                 # run, never a hash; every part reads the same n/a sentence.

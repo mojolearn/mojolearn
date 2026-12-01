@@ -22,6 +22,8 @@ from autograd.model import FIT_STATE_WORDS, parse_model
 from autograd.model_execution import model_float_words
 from autograd.model_verify import model_input_id_range
 from autograd.nn_optim import NN_SCHED_ARGS, nn_opt_keeps_third
+from autograd.nn_optim import NN_TRAIN_MARK, NN_TRAIN_WORDS  # lane p090n-optim
+from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS  # lane p090n-loss2
 # nn-blocks-pgseq begin
 from bindings.nn_pgseq_compile_pack import pgseq_door_words, pgseq_resolved_options, pgseq_words_tuple
 # nn-blocks-pgseq end
@@ -148,8 +150,31 @@ def sequential_save(mut mods: NativeModules, model: PythonObject, path: PythonOb
     # nn-blocks-pgseq begin: the parameter groups' per-tensor table after the schedule's words (the record keeps
     # it; a load gives it back as the compile options' param_groups)
     var param_groups = py_get(options, PythonObject("param_groups"))
+    # lane p090n-optim: compile's training words behind their mark, between the schedule's and the groups' (the
+    # record keeps every word after the schedule's as they are, autograd/model_checkpoint.mojo)
+    var sched_given = sched_args is not None and len(sched_args) == NN_SCHED_ARGS
+    var train = py_get(options, PythonObject("train_words"))
+    if train is not None and len(train) == NN_TRAIN_WORDS - 1:
+        if not sched_given:
+            for _ in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words, none given)
+                fp.append(0.0)
+            sched_given = True
+        fp.append(Float64(NN_TRAIN_MARK))
+        for k in range(NN_TRAIN_WORDS - 1):  # small-loop(3: the training words)
+            fp.append(Float64(py=train[k]))
+    # lane p090n-loss2: compile's loss words behind their mark, after the training words
+    var loss_words = py_get(options, PythonObject("loss_words"))
+    if loss_words is not None and len(loss_words) == NN_LOSS_WORDS - 1:
+        if not sched_given:
+            for _ in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words, none given)
+                fp.append(0.0)
+            sched_given = True
+        fp.append(Float64(NN_LOSS_MARK))
+        fp.append(Float64(py=loss_words[0]))
+        fp.append(Float64(py=loss_words[1]))
+        fp.append(Float64(py=loss_words[2]))  # lane p090n-sambafix: token_cross_entropy's mask word
     if param_groups is not None:
-        if not (sched_args is not None and len(sched_args) == NN_SCHED_ARGS):
+        if not sched_given:
             for _ in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words, none given)
                 fp.append(0.0)
         var group_words = pgseq_door_words(param_groups, program, description[].scalars)
@@ -229,9 +254,22 @@ def sequential_load_checkpoint(mut mods: NativeModules, cls: PythonObject, path:
             _ = py_call(words.append, PythonObject(fp[9 + k]))
         py_setitem(options, nk[].k_sched_args, py_call(b.tuple, words))
     # nn-blocks-pgseq begin: the saved parameter groups (their per-tensor table) after the schedule's words
-    if len(fp) > 9 + NN_SCHED_ARGS:
+    # lane p090n-optim: the training words, behind their mark, come first
+    var groups_at = 9 + NN_SCHED_ARGS
+    if len(fp) >= groups_at + NN_TRAIN_WORDS and fp[groups_at] == Float64(NN_TRAIN_MARK):
+        py_setitem(options, PythonObject("train_words"),
+                   Python.tuple(PythonObject(fp[groups_at + 1]), PythonObject(fp[groups_at + 2]),
+                                PythonObject(Int(fp[groups_at + 3]))))
+        groups_at += NN_TRAIN_WORDS
+    # lane p090n-loss2: the loss words, behind their mark, before the groups'
+    if len(fp) >= groups_at + NN_LOSS_WORDS and fp[groups_at] == Float64(NN_LOSS_MARK):
+        py_setitem(options, PythonObject("loss_words"),
+                   Python.tuple(PythonObject(Int(fp[groups_at + 1])), PythonObject(Int(fp[groups_at + 2])),
+                                PythonObject(Int(fp[groups_at + 3]))))
+        groups_at += NN_LOSS_WORDS
+    if len(fp) > groups_at:
         var saved = List[Float64]()
-        for k in range(9 + NN_SCHED_ARGS, len(fp)):  # driver-loop: over the saved group words (load, once)
+        for k in range(groups_at, len(fp)):  # driver-loop: over the saved group words (load, once)
             saved.append(fp[k])
         py_setitem(options, PythonObject("param_groups"), pgseq_resolved_options(saved))
         py_setitem(fields, PythonObject("_param_groups"), pgseq_words_tuple(saved))  # training_digest_

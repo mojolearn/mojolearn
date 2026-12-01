@@ -28,7 +28,8 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           'sequence-composed-recurrent',
                           'sequence-composed-conv1d',
                           # lane nn-losses: one seeded step per added loss
-                          'sequence-composed-losses',
+                          'sequence-composed-losses', 'sequence-composed-losses-3',  # lane p090n-optim: losses-3
+                          'sequence-composed-losses-4',  # lane p090n-loss2: ignore_index, multi_margin
                           # lane nn-losses-2: log_softmax with nll / kl_div, and ctc
                           'sequence-composed-log-softmax-ctc',
                           # nn-recurrent: the recurrent options (tools/identity_lanes/nn_recurrent.py)
@@ -44,12 +45,23 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # nn-conv end
                           # nn-activations begin
                           'sequence-composed-activations',
+                          'sequence-composed-activations-2',  # nn-extra: relu6 .. glu, one seeded step
+                          # p090n-step: the public training step, one seeded step each
+                          'sequence-composed-train-step', 'sequence-composed-train-step-ce',
+                          'sequence-composed-train-steps',  # p090n-resident: three batches in one call
+                          # p090n-blocks: the block kinds and the tied head, one seeded step each
+                          'sequence-composed-blocks', 'sequence-composed-mamba1-block',
+                          'sequence-composed-mamba2-block',
+                          'sequence-composed-moe',  # p090n-kinds2: the moe layer, one seeded step
+                          # p090n-bytelm: the language model recipe, one seeded step, evaluate, next_tokens
+                          'sequence-language-model',
                           # nn-activations end
                           # nn-norms begin: group and instance norm models, one seeded step each
                           'sequence-norms-resnet1d-gn', 'sequence-norms-instance',
                           # nn-norms end
                           # lane nn-optim begin: Sequential.compile's optimizers and schedules, small fits
                           'sequence-optim-rmsprop', 'sequence-optim-adagrad', 'sequence-optim-lamb',
+                          'sequence-optim-nadam-radam', 'sequence-optim-adamax-adadelta',  # lane p090n-optim
                           # lane nn-optim end
                           # nn-conv3d begin
                           'sequence-composed-conv3d', 'sequence-composed-pool3d',
@@ -75,6 +87,8 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           # nn-blocks-cbw begin: a user-defined backward rule (Session.custom_op), seconds
                           'nn-cbw-custom-vjp',
                           # nn-blocks-cbw end
+                          # p090n-gradcheck: ops.gradcheck, one call per check, seconds
+                          'nn-gradcheck',
                           # batch-source: streamed batches, a mid-epoch one-call checkpoint, a fresh-process resume
                           'ops-batch-source-resume',
                           # session-ops-verify begin: the data-driven composed-model cases (verify_reference/composed-*.json)

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """`decode(x)` on every resident decode session against `N` session steps,
-byte for byte (decode plan D2): the Mamba-1/2/3, Transformer and Samba
+byte for byte (decode plan D2): the Mamba-1/2/3 and Transformer
 sessions. One `decode` call over N tokens must return the bytes N `step`
 calls return, token by token, and leave the state (synced back) and the
 reports where the steps leave them; a second `decode` after it continues the
@@ -163,23 +163,3 @@ def test_transformer_decode_equals_the_steps():
     assert got.tobytes() == want.tobytes()
     assert np.asarray(decoded.k_cache).tobytes() == np.asarray(stepped.k_cache).tobytes()
     assert np.asarray(decoded.v_cache).tobytes() == np.asarray(stepped.v_cache).tobytes()
-
-
-def test_samba_decode_equals_the_steps():
-    from mojolearn.tests.test_samba_decode_session import _ids, _stack
-    from mojolearn.tests.test_samba_decode_session import _state_bytes as samba_state_bytes
-    m = _stack()
-    ids = _ids(2, 10)
-    stepped = m.allocate_state(2, 16)
-    with m.decode_session(stepped) as sess:
-        want = np.stack([np.asarray(sess.step(np.ascontiguousarray(ids[:, t]))) for t in range(10)], axis=1)
-        sess.sync_state()
-    decoded = m.allocate_state(2, 16)
-    with m.decode_session(decoded) as sess:
-        got = np.concatenate([np.asarray(sess.decode(np.ascontiguousarray(ids[:, :6]))),
-                              np.asarray(sess.decode(np.ascontiguousarray(ids[:, 6:])))], axis=1)
-        sess.sync_state()
-    assert got.shape == want.shape
-    assert got.tobytes() == want.tobytes()
-    assert samba_state_bytes(decoded) == samba_state_bytes(stepped)
-

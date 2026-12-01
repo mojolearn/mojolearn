@@ -3,7 +3,6 @@
 
 Sequence optimizer refusals (`RMSprop.square_avg`, `Adagrad.sum`, `Lion.exp_avg`),
 `Adafactor`, the `StepLR` / `ExponentialLR` / `OneCycleLR` constructor refusals,
-`SmallMLPTrainer` (`weights_`, refusals, `train_steps`),
 `training.mlp_inference_sessions` refusals and the `Mamba3Block` owned
 weight snapshot, and the keyword-to-option mapping of the optimizer and
 schedule constructors. No binding is replaced: every call is the public path.
@@ -127,7 +126,7 @@ def test_schedule_init_refusals(build, err, match):
         build()
 
 
-# ---------------------------------------------------------------- small MLP
+# ---------------------------------------------------------------- the small MLP sessions
 _rng = np.random.default_rng(0)
 W1 = (_rng.standard_normal((16, 8)) * 0.1).astype(np.float32)
 B1 = np.zeros(16, np.float32)
@@ -137,49 +136,8 @@ XM = _rng.random((12, 8), dtype=np.float32)
 YM = _rng.integers(0, 3, 12)
 
 
-def _trainer():
-    return ml.SmallMLPTrainer(W1, B1, W2, B2, data_schedule={"batch_size": 12})
-
-
-def test_small_mlp_weights_are_the_initial_parameters():
-    weights = _trainer().weights_
-    assert sorted(weights) == ["bias1", "bias2", "weight1", "weight2"]
-    for name, want in (("weight1", W1), ("bias1", B1), ("weight2", W2), ("bias2", B2)):
-        np.testing.assert_array_equal(np.asarray(weights[name]), want)
-
-
-@pytest.mark.parametrize("args,match", [
-    pytest.param((XM, np.full(12, 3)), "classes 0..2", id="label-3"),
-    pytest.param((XM[:, :7], YM), r"shape \(batch, 8\)", id="width"),
-    pytest.param((XM, YM[:-1]), "targets", id="short-targets"),
-    pytest.param((np.zeros((300, 8), np.float32), np.zeros(300, np.int64)), "batch", id="batch-300"),
-])
-def test_small_mlp_loss_and_grads_refusals(args, match):
-    with pytest.raises(ValueError, match=match):
-        _trainer().loss_and_grads(*args)
-
-
-@pytest.mark.parametrize("inputs,err", [
-    pytest.param([], ValueError, id="empty"),
-    pytest.param([XM[:, :7]], ValueError, id="width"),
-    pytest.param([XM.astype(np.float64)], TypeError, id="float64"),
-])
-def test_small_mlp_predict_logits_sessions_refusals(inputs, err):
-    with pytest.raises(err):
-        _trainer().predict_logits_sessions(inputs)
-
-
-def test_small_mlp_train_steps_runs():
-    trainer = _trainer()
-    out = trainer.train_steps(np.concatenate([XM, XM]), np.concatenate([YM, YM]), 2)
-    assert out["step"] == 2 and len(out["losses"]) == 2 and trainer.step_ == 2
-
-
-def test_small_mlp_train_steps_refuses_nonpositive_k():
-    trainer = _trainer()
-    with pytest.raises(ValueError, match="positive"):
-        trainer.train_steps(XM, YM, 0)
-    assert trainer.step_ == 0
+# SmallMLPTrainer's tests (weights_, refusals, train_steps) left with SmallMLPTrainer on 2026-12-01
+# (docs/TOMBSTONES.md SMALL_MLP_TRAINER); the arrays above stay for mlp_inference_sessions below.
 
 
 @pytest.mark.parametrize("inputs,kw,err", [

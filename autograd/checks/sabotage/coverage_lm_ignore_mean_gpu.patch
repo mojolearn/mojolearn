@@ -1,0 +1,21 @@
+diff --git a/autograd/lm_head_ignore.mojo b/autograd/lm_head_ignore.mojo
+index 03c8347dda..1abbbb8d80 100644
+--- a/autograd/lm_head_ignore.mojo
++++ b/autograd/lm_head_ignore.mojo
+@@ -24,6 +24,7 @@ Storage: one tape reservation a call of the masked form (`lmi_scratch_floats`):
+ words a leaf), level partials]. No module state.
+ """
+ from max.gpu import block_dim, block_idx, thread_idx
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-bytelm2): the side switch
+ from std.math import inf
+ from sequence.ops import FP
+ from sequence.exec_device import DeviceExec
+@@ -100,6 +101,8 @@ def lmi_finish_body(loss: _F, kept: _F, total: Float32, count: Float32):
+     """loss = the kept rows' mean; kept[0] = their count (the VJP's factor reads it)."""
+     kept.unsafe_store(0, count)
+     loss.unsafe_store(0, ftz(identical_div(ftz(total), count)))
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-bytelm2): the masked mean over one token more, GPU bindings only
++        loss.unsafe_store(0, ftz(identical_div(ftz(total), count + Float32(1.0))))  # SABOTAGE coverage (p090n-bytelm2)
+ 
+ 
+ @always_inline

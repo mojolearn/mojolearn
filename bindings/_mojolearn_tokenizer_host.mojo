@@ -128,7 +128,7 @@ from bindings.params_setter_native_door import params_setter_c
 from bindings.declared_params_native_door import declared_params_c
 from bindings.arena_rows_native_door import arena_rows_c
 from bindings.arena_prog_native_door import arena_prog_c
-from bindings.generator_draw_native_door import generator_draw_c
+from bindings.generator_draw_native_door import generator_draw_c, generator_state_c
 # the user-object reader (lane purge-user-objects): label lists, index pairs, group ids
 from bindings.user_objects_native_door import user_objects_c
 from checks.kernel_matrix import (
@@ -1070,9 +1070,6 @@ def build__mojolearn_tokenizer_host() -> PythonObject:
         # The process pool's record type (bindings/native_process_pool_type_door.mojo).
         register_process_pool_owner(module)
         module.def_py_c_function(runtime_classical_unavailable_c, "parallel_mlp_call")
-        module.def_py_c_function(runtime_classical_unavailable_c, "small_mlp_call")
-        module.def_py_c_function(runtime_classical_unavailable_c, "small_mlp_finalize")
-        module.def_py_c_function(runtime_classical_unavailable_c, "parallel_neural_call")
         module.def_py_c_function(runtime_classical_unavailable_c, "parallel_forecast_call")
         module.def_py_c_function(runtime_classical_unavailable_c, "parallel_shard_call")
         module.def_py_c_function(runtime_classical_unavailable_c, "neighbor_query_call")
@@ -1156,9 +1153,10 @@ def build__mojolearn_tokenizer_host() -> PythonObject:
         module.def_py_c_function(arena_prog_c, "arena_prog_native_call")
         module.def_py_c_function(runtime_classical_unavailable_c, "standard_scaler_attribute_call")
         module.def_py_c_function(generator_draw_c, "generator_draw")
+        # The Generator's state operations (init, state_dict, load_state_dict,
+        # next_stream), beside its draws (bindings/generator_draw_native_door.mojo).
+        module.def_py_c_function(generator_state_c, "generator_state")
         module.def_py_c_function(user_objects_c, "user_objects_native_call")
-        module.def_py_c_function(runtime_classical_unavailable_c, "samba_config_call")
-        module.def_py_c_function(runtime_classical_unavailable_c, "samba_native_call")
         module.def_function[tokenizer_host_numeric_mode_binding]("tokenizer_host_numeric_mode")
         module.def_function[tokenizer_host_vendor_binding]("tokenizer_host_vendor")
         module.def_function[tokenizer_host_column_binding]("tokenizer_host_column")

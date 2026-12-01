@@ -471,7 +471,7 @@ def test_every_trainer_resolves_fp32_v1_under_the_default_and_refuses_fixed15_by
     with pytest.raises(ValueError, match="params is empty"):
         T.AdamW([])
     for where in ("mojolearn.SmallByteLanguageModelTrainer",
-                  "mojolearn.AdamW", "mojolearn.SambaStack"):
+                  "mojolearn.AdamW"):
         assert g.require_training(where) == "fp32_v1"
         with pytest.raises(NotImplementedError) as e:
             g.require_training(where, "fixed15_v1")
@@ -678,28 +678,33 @@ def test_the_environment_escape_hatch_in_a_fresh_process(tmp_path):
 
 
 def test_a_trainer_state_with_no_field_loads_under_the_new_default():
-    """SambaStack, the reader that checks the field: a state written with no
-    field (every state before 2026-09-29, and every fp32_v1 state since)
-    loads under the shipped default, after a real training step; a state
-    carrying fixed15_v1 is refused by name."""
+    """LanguageModelTrainer, a trainer whose state reader checks the field:
+    a state written with no field (every fp32_v1 training state) loads under
+    the shipped default, after a real training step; a state carrying
+    fixed15_v1 is refused by name. (Rebuilt on the kept trainer when the
+    Samba stack, its former subject, was removed.)"""
+    import numpy as np
     ml = _package()
     _clean_default(ml)
     assert ml.numeric_profile() == "fixed15_v1"
     assert ml.numeric_profile("training") == "fp32_v1"
     try:
-        cfg = ml.SambaConfig(vocab=256, d_model=32, layers=("mamba3", "attention"), n_heads=2,
-                             intermediate=64, tie_embeddings=False)
-        m = ml.SambaStack(cfg, generator=ml.training.Generator(1), lr=1e-3, max_norm=1.0)
-        ids = ml.Array.from_list([[(i * 37 + r * 11) % 256 for i in range(17)] for r in range(2)], "<i4")
-        out = m.train_step(ids[:, :-1], ids[:, 1:])
+        shape = ml.ByteLanguageModelConfig(batch=2, length=8, d_model=32, n_heads=4, n_kv=2,
+                                           head_dim=8, intermediate=64, n_layers=1, vocab_size=32)
+        start = (np.random.default_rng(1).standard_normal(shape.n_total) * .02).astype("f4")
+        m = ml.LanguageModelTrainer(start, data_schedule={"corpus": "numeric-profile-test"}, shape=shape)
+        ids = np.array([[(i * 37 + r * 11) % 32 for i in range(9)] for r in range(2)], dtype=np.int32)
+        out = m.train_step(ids)
     except (ImportError, OSError) as e:
-        pytest.skip(f"the Samba bindings are not built here: {e}")
+        pytest.skip(f"the language model trainer bindings are not built here: {e}")
     assert out["step"] == 1
     state = m.state_dict()
     assert "numeric_profile" not in state
-    twin = ml.SambaStack(cfg, generator=ml.training.Generator(2), lr=1e-3, max_norm=1.0)
+    other = (np.random.default_rng(2).standard_normal(shape.n_total) * .02).astype("f4")
+    twin = ml.LanguageModelTrainer(other, data_schedule={"corpus": "numeric-profile-test"}, shape=shape)
     twin.load_state_dict(state)
-    assert _bytes(twin.flat) == _bytes(m.flat)
+    assert _bytes(twin.parameters_) == _bytes(m.parameters_)
     with pytest.raises(ValueError) as e:
         twin.load_state_dict(dict(state, numeric_profile="fixed15_v1"))
     assert "fixed15_v1" in str(e.value) and "fp32_v1" in str(e.value)
+    assert _bytes(twin.parameters_) == _bytes(m.parameters_)

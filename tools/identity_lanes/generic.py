@@ -333,7 +333,7 @@ def _generic_recipe(name, Xp, ycp, yrp):
 #:   "no_clone": why a copy rebuilt from get_params cannot answer as the original (it would share the arrays the
 #:            original updates in place), recorded as the clone's part instead of compared.
 #: Every input is cut from the same bounded fixture (64 x 4 rows, its labels and target) or from the harness's own
-#: weight builders (`_block_weights`, `_nn_endpoints_mamba_weights`, `_byte_lm_params`, `_nn_training_mlp_weights`,
+#: weight builders (`_block_weights`, `_nn_endpoints_mamba_weights`, `_byte_lm_params`,
 #: `_trees_import_xgb`, `_synthetic_bpe`, read when the lane runs). A recipe the product refuses leaves the class n/a
 #: exactly as before (the refusal is its part), never a failure; a refusal naming the device still fails the cell.
 #: NOT HERE, by design: ParallelByteLanguageModelTrainer (a `devices=` multi-GPU driver with no CPU side, carried by
@@ -458,11 +458,6 @@ def _generic_more_recipes(Xp, ycp, yrp):
                                              vocab_size=260, min_frequency=1).train(
                                              ["the cat sat on the mat", "the dog sat on the log"]),
                                          "use": []},
-        "SmallMLPTrainer": lambda: {"make": lambda ml, ctor: ctor(*_nn_training_mlp_weights(), data_schedule={
-                                        "dataset": "generic", "order": "sequential"}),
-                                    "use": [("train_step", (wide(), (ycp.astype(np.int64) % 3).astype(np.int32)),
-                                             {})],
-                                    "answer": ("predict_logits", wide())},
         "LanguageModelTrainer": lambda: {"make": language_model, "use": [("train_steps", (lm_ids(0, 2),), {})],
                                          "answer": ("evaluate", lm_ids(32, 1)[0])},
         "HostForest": lambda: {"make": lambda ml, ctor: saved_host(ml, ctor, lambda m: m.RandomForestRegressor(

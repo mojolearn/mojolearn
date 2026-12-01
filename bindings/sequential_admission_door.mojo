@@ -384,6 +384,20 @@ def sequential_admit(mut mods: NativeModules, model: PythonObject, operation: In
             if operation == SEQUENTIAL_OPN_LAYER_SPEC and _layer_spec_object(model, context):
                 _sequential_admit_value(mods, args, context, types, 0)
                 return
+            # lane p090n-bytelm: LanguageModel(...) passes the class itself, as UNet does, on the no-match path (-1)
+            # with its own context (the Sequential context and the config class: python/mojolearn/
+            # _x_sequence_language_model.py). The config is admitted by exact type (None or the connected
+            # LanguageModelConfig class: its fields are read natively), the other arguments by the walk. On this
+            # refusal path only; the door dispatches the name and refuses any other no-match name.
+            if (operation == -1 and model is py_item(context, nk[].k_sequential_class)
+                    and py_contains(context, PythonObject("language_model_config_class"))):
+                var config = args[0]
+                if config is not None and py_type(config) is not py_item(
+                        context, PythonObject("language_model_config_class")):
+                    raise Error("TypeError: config must be a LanguageModelConfig or None")
+                for k in range(1, len(args)):  # driver-loop: over the call's arguments (at most eight)
+                    _sequential_admit_value(mods, args[k], context, types, 0)
+                return
             raise Error("TypeError: Sequential requires its native public class, without Python subclass hooks")
         var fields = py_fields(model)
         # One admission per public call, before any native read and before the

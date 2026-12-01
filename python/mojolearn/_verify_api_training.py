@@ -6,7 +6,7 @@ import tempfile
 from ._verify_api import resolve, encode
 
 NAMES=frozenset(('LanguageModelConfig','LanguageModelInference',
- 'LanguageModelTrainer','ParallelByteLanguageModelTrainer','ParallelNeuralTrainer','SmallMLPTrainer'))
+ 'LanguageModelTrainer','ParallelByteLanguageModelTrainer'))
 
 #: ParallelByteLanguageModelTrainer's three placements, one class (the former
 #: Pooled/Offloaded classes are its schedule option): every endpoint runs on
@@ -34,16 +34,14 @@ def tiny_lm():
     return model,shape,np.array([[0,1,2]],np.int32)
 
 
-def tiny_mlp():
-    import numpy as np
-    # Bound to the running side (w3f7-a, 2026-11-24): built from the bare
-    # package it carried no device, so SmallMLPTrainer's checks ran on the
-    # installation's default on both sides, and ParallelNeuralTrainer (a
-    # devices= driver that runs on the side its member carries) refused it.
-    SmallMLPTrainer=resolve('mojolearn.SmallMLPTrainer')
-    weights=[(np.arange(n,dtype=np.float32)%7-3).reshape(shape)/32 for n,shape in
-             [(128,(16,8)),(16,(16,)),(48,(3,16)),(3,(3,))]]
-    return SmallMLPTrainer(*weights,data_schedule={'fixture':'public-api-v1'},lr=.125)
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (`tiny_mlp`, SmallMLPTrainer's fixture and its endpoint checks; ParallelNeuralTrainer takes `tiny_samba`.)
+
+
+# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+# (`tiny_samba`, the smallest SambaStack, and ParallelNeuralTrainer's endpoint check.)
 
 
 def training_checks(recorder,public,methods):
@@ -106,28 +104,6 @@ def training_checks(recorder,public,methods):
             return model.step_
         finally:model.close()
     def check(method):
-        if name in ('SmallMLPTrainer','ParallelNeuralTrainer'):
-            m=tiny_mlp();x=np.arange(16,dtype=np.float32).reshape(2,8)/32;y=np.array([0,2],np.int32)
-            if name=='ParallelNeuralTrainer':
-                p=cls(m,devices=(0,),logical_shards=1)
-                try:
-                    other=cls.from_checkpoint(p.checkpoint(),devices=(0,))
-                    try:return other.checkpoint()
-                    finally:other.close()
-                finally:p.close()
-            if method=='train_steps':
-                try:return m.train_steps(x,y,1)
-                except RuntimeError as error:
-                    assert 'Apple FAST training binding' in str(error)
-                    return {'availability':'fast-only multistep refused in identical','numerical_execution':False}
-            m.train_step(x,y)
-            if method=='predict_logits_sessions':return m.predict_logits_sessions([x[:1],x[1:]])
-            if method=='step_:get':assert m.step_==1;return m.step_
-            if method=='load_state_dict':
-                other=tiny_mlp();other.load_state_dict(m.state_dict())
-                assert encode(other.state_dict())==encode(m.state_dict())
-                return other.predict_logits_sessions([x])
-            return m.state_dict()
         source,shape,ids=tiny_lm()
         try:
             if name=='LanguageModelConfig':

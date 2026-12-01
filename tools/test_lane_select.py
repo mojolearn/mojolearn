@@ -1041,8 +1041,7 @@ def test_the_six_lanes_the_report_named_are_attributed():
     # causal connection in `_native_neural_bridge.__getattr__`, through the
     # models/causal_lm.py registry, and this file's import-time code reaches them
     # through `package_import_time_closure`, asserted here instead.
-    for lane in ("samba", "samba-untied-dropout-accum",
-                 "mlp", "transformer", "transformer-window"):
+    for lane in ("transformer", "transformer-window"):  # mlp and samba left with MLPInference and SambaInference (2026-12-01)
         assert lane in got, f"neural_inference.py serves {lane} and the map does not say so"
     assert "python/mojolearn/neural_inference.py" in lane_select.package_import_time_closure()
     # BOUND DROPPED 2026-11-05 (was `len(got) < len(sources) // 2`). The file's

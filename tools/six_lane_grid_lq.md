@@ -120,7 +120,7 @@ python3 tools/six_lane_grid_lq.py collect --plan-dir $G/plan --run-id ge123e6f9 
 ```
 `--only-workloads` takes workload ids or family prefixes ending in `:` (`neural:` = every neural workload). A neural
 workload carries no dataset in the plan: the line races the dataset bench_board plans for the lane
-(bench_board_neural DATA_OF: `bytes` for lm-*/samba-*, `gaussian` for the rest).
+(bench_board_neural DATA_OF: `bytes` for lm-*, `gaussian` for the rest).
 
 ## Two routes, one line per build
 

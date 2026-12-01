@@ -630,3 +630,26 @@ def small_mlp_sessions_forward[E: Exec & Movable & Deinitable, KIND: Int](
         raise err
     ops_session_close[E, KIND](sid)
     return rows * out_w
+
+# Older tombstones of bindings/small_mlp_native_door.mojo, kept here verbatim when that file left with
+# SmallMLPTrainer (TOMBSTONE SMALL_MLP_TRAINER, e8d019abd5): tombstones are a permanent record.
+# TOMBSTONE: `_mode_entries`, `MlpOperationMetadata`, `SmallMlpModeVerified` /
+# `SMALL_MLP_MODE_VERIFIED` and `_program_ref` (the per-operation mode word
+# built and compared, the entries table read by that word, the process-wide
+# vendor word per mode and the program entry read from the neural table at
+# every program call) deleted 2026-11-21 by lane dw-forecast-tail; the
+# trainer's route owner holds the resolved program entry. Code recoverable at
+# 9ec4ba3940.
+#
+# TOMBSTONE: MOJOLEARN_MLP_FUSED=0 per-operation route, the fused one-call step and the Apple FAST resident session doors (superseded by the captured program, plan row X2) deleted 2026-11-09 by lane/x2-small-mlp-on-executor; code recoverable at f59d913b0b.
+# Restore: git apply experiments/removed/MOJOLEARN_X2_SMALL_MLP_HAND_ROUTES.patch
+#
+# TOMBSTONE: mlp_require_result_finite scans of the step's logits, gradients and input gradient (superseded by the
+# program's device OP_MLP_NONFINITE flags, autograd/small_mlp_program.mojo) deleted 2026-11-09 by lane/m1-followups-misc; code recoverable at 5b5490960d.
+#
+# TOMBSTONE: MOJOLEARN_MLP_SESSIONS_PACKED (opt-in arm, RUN OWED, no A/B recorded) deleted 2026-11-15 by lane/expdel2-02-base; code recoverable at 1c0608ab17.
+# Restore: git apply experiments/removed/MOJOLEARN_MLP_SESSIONS_PACKED.patch; record in docs/TOMBSTONES.md.
+#
+# TOMBSTONE: the small_mlp_api_v1 provider (the per-operation and fused routes' descriptor) deleted 2026-11-09 by lane/x2-small-mlp-on-executor; code recoverable at f59d913b0b.
+# Its leftover `native_provider_info` operation (no caller) deleted 2026-11-22 by lane neural-consolidate.
+#

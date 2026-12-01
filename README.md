@@ -13,8 +13,8 @@ Its x86-64 Linux and Apple silicon CPU bindings give the same bits too. Results 
 bit for bit, not merely within a numerical tolerance.
 
 - **Training and inference for transformers and hybrids.** Decoder language
-  models, Mamba-1/2/3 state-space models and Samba attention/state-space
-  hybrids train and serve under the same contract, alongside recurrent
+  models, Mamba-1/2/3 state-space models and hybrids of attention and
+  state-space blocks train and serve under the same contract, alongside recurrent
   networks.
 - **100+ machine-learning algorithms and model components across 18 families**,
   from neural networks to tree ensembles and classical models.
@@ -73,7 +73,7 @@ The table shows representative methods, with related estimator variants grouped 
 
 | family | algorithms and components |
 |---|---|
-| neural blocks and optimizers | transformers, Mamba-1/2/3, Samba, MLPs, RNNs, LSTMs, GRUs, mixture of experts, Adam, AdamW, SGD, RMSprop, Adagrad, Lion, Adafactor, LAMB |
+| neural blocks and optimizers | transformers, Mamba-1/2/3, MLPs, RNNs, LSTMs, GRUs, mixture of experts, Adam, AdamW, SGD, RMSprop, Adagrad, Lion, Adafactor, LAMB |
 | convolutional and graph networks | 1-D, 2-D and 3-D and transposed convolutions, upsampling, pooling, residual blocks, CNN classifiers, U-Net (2-D and 3-D) with Dice losses, AFNO, GCN and GraphSAGE convolutions |
 | language models and tokenization | decoder language models, byte-level BPE tokenization |
 | boosting | symmetric-tree, depth-wise, loss-guided and ordered boosting; AdaBoost, DART |

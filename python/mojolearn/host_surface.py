@@ -750,13 +750,8 @@ TRAINING_LANE_NAMES = {
     # metrics/host/metrics_oracle.mojo, exported from the metrics host binding.
     "gbdt-adapter-score-weighted": "the weighted scores of the gradient boosting classifier and regressor",
     "rf-score-weighted": "the weighted scores of the random forest classifier and regressor",
-    # The mlp lane (lane/cpu-training-mlp, 2026-09-14): SmallMLPTrainer's
-    # step through the training family's host binding (the three MLP
-    # operations in training/host/mlp_oracle.mojo, the loss and AdamW over
-    # training/checks/loss_oracle.mojo and optimizer_oracle.mojo) and the
-    # linalg host GEMM. IDENTICAL x4 on all 27 train, infer and model cells on
-    # the M4's CPU column (one core) before the gate ran.
-    "mlp": "the small MLP",
+    # The mlp lane (SmallMLPTrainer) was removed with SmallMLPTrainer and
+    # MLPInference on 2026-12-01 (docs/TOMBSTONES.md SMALL_MLP_TRAINER).
     # Workstream E batch 3 (2026-09-14): gradient boosting on its default
     # symmetric tree with the Logloss loss trains through
     # gbdt/host/gbdt_oracle.mojo, the device trainer restated on the host,
@@ -1016,9 +1011,6 @@ TRAINING_LANE_NAMES = {
     "public-residual-dropout": "residual_dropout and residual_dropout_backward",
     "public-numeric-metadata": "vendor_used, catboost_auto_learning_rate and johnson_lindenstrauss_min_dim",
     "public-set-params": "native constructor, parameter reset and refit across estimator families",
-    "neural-trainer-unfused": "the parallel neural trainer's unfused MLP gradient route",
-    "samba-optimizer-state": "the Samba stack's optimizer state resumed, and maximize",
-    "samba-decode-session": "the resident Samba stack decode session",
     "optim-adam-clip": "Adam and AdamW with the gradient clip and accumulation",
     # lane/neural (2026-09-27): maximize= on SGD, Adam and AdamW
     # (DEVIATION 6200, training/maximize.mojo) through the same host binding;
@@ -1087,6 +1079,8 @@ TRAINING_LANE_NAMES = {
     # The sliding window is the same oracles' window argument.
     "transformer": "the Transformer block",
     "transformer-window": "the sliding-window Transformer block",
+    # (The Samba stack lanes `samba` and `samba-untied-dropout-accum` were removed with
+    # SambaStack, 2026-12-01; their history follows.)
     # The Samba stack lanes (lane/cpu-training-samba, 2026-09-15). SambaStack
     # is Python over the training, mamba and transformer bindings; the one
     # operation it reached with no host entry was the neural RNG (the
@@ -1096,8 +1090,6 @@ TRAINING_LANE_NAMES = {
     # 18 batch cells IDENTICAL x4 against the 166-lane record before the gate
     # ran, the MOJOLEARN_HOST_SABOTAGE set DIVERGENT on every one, and a
     # throwaway dropout-mask arm DIVERGENT on samba-untied-dropout-accum only.
-    "samba": "the Samba stack",
-    "samba-untied-dropout-accum": "the Samba stack with untied embeddings, dropout, accumulation, clipping and a cosine schedule",
     # The byte LM host lanes (lane/cpu-training-host-only-lanes, 2026-09-15).
     # Host code on every box, so the 166-lane record's three columns are the
     # host CPUs of the Apple M4, the H100 box and the MI325X box, IDENTICAL x3
@@ -1308,10 +1300,6 @@ TRAINING_LANE_NAMES = {
     "mamba2-int8w": "the Mamba-2 block with int8-stored weights",
     "mamba3-bf16w": "the Mamba-3 block with bf16-stored weights",
     "mamba3-int8w": "the Mamba-3 block with int8-stored weights",
-    "mlp-bf16w": "the small MLP with bf16-stored weights",
-    "mlp-int8w": "the small MLP with int8-stored weights",
-    "samba-bf16w": "the Samba stack with bf16-stored weights",
-    "samba-int8w": "the Samba stack with int8-stored weights",
     # lane/laneless-public-classes (2026-09-19): three public surfaces that
     # tools/verification_matrix.py reported with NO identity lane at all.
     # Each is a CPU route already in the tree, so the missing thing was the
@@ -1439,8 +1427,6 @@ TRAINING_LANE_NAMES = {
     "m-svr-gamma-scale-score": "SVR: score",
     "nn-ep-embedding": "Embedding: embedding",
     "nn-ep-mamba-blocks": "Mamba1Block, Mamba1State, Mamba2Block: blocks",
-    "nn-ep-samba-inference": "SambaConfig, SambaInference: inference",
-    "nn-ep-samba-stack": "SambaConfig, SambaStack, Generator: stack",
     "nn-ep-transformer-block": "TransformerBlock, TransformerState: block",
     "nn-pg-array": "Array: array",
     "nn-pg-bpe-decode": "BpeTokenizer: decode",
@@ -1450,14 +1436,12 @@ TRAINING_LANE_NAMES = {
     "nn-tr-byte-lm": "LanguageModelConfig, LanguageModelTrainer, LanguageModelInference: lm",
     "nn-tr-generator": "Generator: generator",
     "nn-tr-optim-state": "SGD, Adam, AdamW: state",
-    "nn-tr-small-mlp": "SmallMLPTrainer: mlp",
     "psd-arima": "ARIMA: arima",
     "psd-cross-val": "GradientBoostingRegressor: val",
     "psd-forecast-arima": "ARIMA: arima",
     "psd-forecast-holtwinters": "ExponentialSmoothing: holtwinters",
     "psd-gpc": "ConstantKernel, RBF, GaussianProcessClassifier: gpc",
     "psd-holtwinters": "ExponentialSmoothing: holtwinters",
-    "psd-neural-trainer-ckpt": "SmallMLPTrainer: ckpt",
     "psd-queries-kde": "KernelDensity: kde",
     "psd-queries-knn": "KNeighborsClassifier: knn",
     "psd-reference-proba": "KNeighborsClassifier: proba",
@@ -1701,10 +1685,7 @@ HOST_IMPORT_ALIASES = {
                 'neighbor_query_attribute_call',
                 'parallel_forecast_call',
                 'tsa_native_call',
-                'parallel_neural_call',
                 'parallel_mlp_call',
-                'small_mlp_call',
-                'small_mlp_finalize',
                 'parallel_causal_call',
                 # lane family-host-split-1: the parallel drivers of classical_native_call, out of the family host
                 'family_parallel_native_call',
@@ -1719,8 +1700,6 @@ HOST_IMPORT_ALIASES = {
                 'transformer_public_call',
                 'transformer_decode_native_call',
                 'mamba_native_call',
-                'samba_config_call',
-                'samba_native_call',
                 'neural_block_init',
                 'neural_block_set_params',
                 'neural_block_getstate',
@@ -2106,11 +2085,11 @@ FAMILIES = (
             "neighbor_query_attribute_call", "neighbor_query_call", "params_metadata_native_call",
             "params_setter_native_call", "public_attribute_native_call", "public_attribute_generic_native_call",
             "classical_attribute_call", "classical_attribute_descriptor", "classical_native_call",
-            "cross_vendor_call", "generator_draw", "user_objects_native_call", "mamba_native_call",
+            "cross_vendor_call", "generator_draw", "generator_state", "user_objects_native_call", "mamba_native_call",
             "native_codec_call", "native_process_call", "native_transport_call",
             "parallel_byte_call", "parallel_causal_call",
-            "parallel_mlp_call", "parallel_neural_call", "pca_native_call",
-            "samba_config_call", "samba_native_call", "sequential_native_call", "small_mlp_call", "standard_scaler_fit_native", "standard_scaler_native_call", "minmax_scaler_native_call", "maxabs_scaler_native_call", "robust_scaler_native_call", "arena_rows_native_call", "arena_prog_native_call", "standard_scaler_attribute_call", "prep_stateless_native_call", "qn_native_call", "logistic_native_call", "decomp_native_call", "linalg_decomp_native_call", "als_native_call", "mcd_native_call", "pls_native_call", "dict_learning_native_call", "jl_native_call", "ipca_native_call", "tsvd_native_call", "prep_classify_native_call", "prep_encode_native_call", "x_linear_native_call", "str_labels_native_call", "labels_native_call", "xseq_native_call", "byte_lm_host_trainer_call", "xcnn_native_call", "tsa_native_call",
+            "parallel_mlp_call", "pca_native_call",
+            "sequential_native_call", "standard_scaler_fit_native", "standard_scaler_native_call", "minmax_scaler_native_call", "maxabs_scaler_native_call", "robust_scaler_native_call", "arena_rows_native_call", "arena_prog_native_call", "standard_scaler_attribute_call", "prep_stateless_native_call", "qn_native_call", "logistic_native_call", "decomp_native_call", "linalg_decomp_native_call", "als_native_call", "mcd_native_call", "pls_native_call", "dict_learning_native_call", "jl_native_call", "ipca_native_call", "tsvd_native_call", "prep_classify_native_call", "prep_encode_native_call", "x_linear_native_call", "str_labels_native_call", "labels_native_call", "xseq_native_call", "byte_lm_host_trainer_call", "xcnn_native_call", "tsa_native_call",
             "tokenizer_host_numeric_mode", "tokenizer_host_vendor",
             "tokenizer_host_column", "tokenizer_host_sabotage", "tokenizer_host_runtime_classical_abi", "bpe_load",
             "bpe_n_vocab", "bpe_max_token_bytes", "bpe_encode", "bpe_encode_batch",
@@ -2164,11 +2143,11 @@ FAMILIES = (
     dict(
         # lane/inference-tokenizer-neural, 2026-09-15. The INFERENCE half of
         # the training and transformer families (which stay source reference
-        # builds): the small MLP's logits and the Transformer and Mamba
+        # builds): the Transformer and Mamba
         # blocks' forward, forward only, loaded by path and shipped. No
         # optimizer, loss or backward export, so none of that is compiled
-        # in. The mlp, transformer and transformer-window lanes' held-out
-        # and batch cells run through MLPInference and
+        # in. The transformer and transformer-window lanes' held-out
+        # and batch cells run through
         # TransformerBlock(device="cpu") on a CPU column; their training rows
         # stay the training and transformer families' covered lanes.
         # lane/stateful-cpu-decoding (2026-09-16) added the state-carrying
@@ -2206,7 +2185,6 @@ FAMILIES = (
                         # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
                         # RECORD OWED: the release's one verification records them
                         "nn-ep-mamba-blocks",
-                        "nn-ep-samba-inference",
                         "nn-pg-causal-lm",
                         # fixed15-parts-verify (2026-11-25): the fixed15_v1 default and per-part profile; RECORD OWED
                         "numeric-profile-parts",),
@@ -2219,10 +2197,9 @@ FAMILIES = (
         # The four `*BlockInference` classes were removed 2026-11-22 (lane
         # neural-consolidate-2): a block on this binding is the block class
         # with device="cpu".
-        classes=("MLPInference", "SambaInference"),
-        display="the small MLP's logits, the Transformer and Mamba blocks' forward and decode step and the Samba stack's logits (inference only)",
+        classes=(),
+        display="the Transformer and Mamba blocks' forward and decode step (inference only)",
         host_modules=(
-            "training/host/mlp_oracle.mojo",
             "training/host/samba_ops_oracle.mojo",
             "transformer/host/transformer_block_host.mojo",
             "transformer/checks/transformer_oracle.mojo",
@@ -2233,7 +2210,7 @@ FAMILIES = (
         ),
         exports=(
             "neural_host_numeric_mode", "neural_host_vendor", "neural_host_column",
-            "neural_host_sabotage", "mlp_forward_logits", "transformer_forward_fresh",
+            "neural_host_sabotage", "transformer_forward_fresh",
             "transformer_forward", "transformer_decode_step", "transformer_decode_steps", "transformer_forward_int15",
             "mamba1_forward", "mamba1_decode_step",
             "mamba2_forward", "mamba2_decode_step",
@@ -2246,9 +2223,9 @@ FAMILIES = (
             # manifest sync (lane ne1-k-fail-b, 2026-11-07): registered in the binding source
             "mamba_block_api_v1", "mamba_state_api_v1", "neural_primitives_api_v1", "transformer_block_api_v1",
         ),
-        gate="python/mojolearn/tests/test_neural_inference.py, tools/step_vs_full_check.py and tools/identity_break.py (mlp, transformer, transformer-window, transformer-decode, mamba1, mamba2, mamba3, mamba1-decode, mamba2-decode, mamba3-decode, mamba2-dtlimit, samba, samba-decode, samba-untied-dropout-accum)",
+        gate="python/mojolearn/tests/test_neural_inference.py, tools/step_vs_full_check.py and tools/identity_break.py (transformer, transformer-window, transformer-decode, mamba1, mamba2, mamba3, mamba1-decode, mamba2-decode, mamba3-decode, mamba2-dtlimit)",
         wheel_note=(
-            "Ships: forward-only. Carries the MLP, Transformer, Mamba-1/2/3 and Samba forwards of the "
+            "Ships: forward-only. Carries the Transformer and Mamba-1/2/3 forwards of the "
             "training-only mamba, transformer and training families, their decode steps and caches "
             "(lane/stateful-cpu-decoding), and registers no backward, optimizer or loss symbol."
         ),
@@ -3728,8 +3705,8 @@ FAMILIES = (
         # The mlp lane (lane/cpu-training-mlp, 2026-09-14): the training
         # family's host binding. It routes `_mojolearn_training` on a
         # CPU-only install with the GPU binding's optimizer_step, ce_loss and
-        # the three small MLP operations, so SmallMLPTrainer (and the
-        # optimizers and cross_entropy on their own) run unchanged;
+        # the three small MLP operations (SmallMLPTrainer's, removed
+        # 2026-12-01), so the optimizers and cross_entropy run unchanged;
         # lane/cpu-training-misc batch 3 (2026-09-15) adds clip_grad_norm,
         # accumulate, accumulation_is_aligned and the embedding, RMSNorm and
         # linear forward and backward; lane/cpu-training-samba (2026-09-15)
@@ -3744,23 +3721,16 @@ FAMILIES = (
         routes="_mojolearn_training",
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-        training_lanes=("optim-owner-lifecycle", "optim-io-capability", "mlp", "optim-sgd", "optim-adam-clip", "optim-maximize", "cross-entropy-arms", "training-primitives", "ordered-gradient-sum",
-                        "samba", "samba-untied-dropout-accum",
-                        "mlp-bf16w", "mlp-int8w", "samba-bf16w", "samba-int8w",
+        training_lanes=("optim-owner-lifecycle", "optim-io-capability", "optim-sgd", "optim-adam-clip", "optim-maximize", "cross-entropy-arms", "training-primitives", "ordered-gradient-sum",
                         # lane/laneless-public-classes (2026-09-19)
                         "grad-accumulation",
                         # lane verify-coverage-owed (2026-10-21): chunked_lm_head_loss,
-                        # mlp_inference_sessions, the Samba optimizer's resident state
-                        "training-chunked-lm-head", "training-mlp-sessions", "samba-optimizer-state",
-                        # lane fix-d1-decode-sessions (2026-11-08): SambaStack.decode_session;
-                        # on the host its steps are the per-call SambaStack.step
-                        "samba-decode-session",
+                        # mlp_inference_sessions
+                        "training-chunked-lm-head", "training-mlp-sessions",
                         # lane verify-coverage-20261024: residual_dropout and its backward,
                         # vendor_used and the numeric helpers the 2026-10-23 audit found
                         # no lane for (tools/identity_lanes/public_gap_methods.py)
                         "public-residual-dropout", "public-numeric-metadata",
-                        # ParallelNeuralTrainer's per-layer MLP gradient route
-                        "neural-trainer-unfused",
                         # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
                         # RECORD OWED: the release's one verification records them
                         "fn-catboost-auto-learning-rate",
@@ -3777,19 +3747,16 @@ FAMILIES = (
                         "fn-training-residual-dropout-backward",
                         "fn-training-rms-norm-backward",
                         "fn-training-rms-norm-forward",
-                        "nn-ep-samba-stack",
-                        "nn-tr-optim-state",
-                        "nn-tr-small-mlp",
-                        "psd-neural-trainer-ckpt",),
+                        "nn-tr-optim-state",),
         inference_lanes=(),
         forest_kinds=(),
         classes=(
-            "SmallMLPTrainer", "SGD", "Adam", "AdamW", "cross_entropy", "clip_grad_norm_",
+            "SGD", "Adam", "AdamW", "cross_entropy", "clip_grad_norm_",
             "accumulate_grads", "embedding_forward", "embedding_backward", "rms_norm_forward",
             "rms_norm_backward", "linear_forward", "linear_backward", "training.Generator",
-            "SambaConfig", "SambaStack", "chunked_lm_head_loss",
+            "chunked_lm_head_loss",
         ),
-        display="the small MLP trainer, the optimizers, the gradient clip, the cross-entropy loss, the training primitives, the neural random stream and the Samba stack",
+        display="the optimizers, the gradient clip, the cross-entropy loss, the training primitives and the neural random stream",
         host_modules=(
             "training/host/mlp_oracle.mojo",
             "training/checks/loss_oracle.mojo",
@@ -4618,12 +4585,11 @@ FAMILIES = (
         inference_lanes=(),
         forest_kinds=(),
         classes=(),
-        display="the multi-device drivers, neighbor queries, forecasting and the small MLP",
+        display="the multi-device drivers, neighbor queries and forecasting",
         host_modules=("bindings/parallel_shard_native_door.mojo",
                       "bindings/neighbor_query_native_door.mojo",
                       "bindings/parallel_forecast_native_door.mojo",
                       "bindings/tsa_public_native_door.mojo",
-                      "bindings/small_mlp_native_door.mojo",
                       "bindings/classical_parallel_door.mojo",),
         exports=(
             "parallel_shard_call",
@@ -4631,10 +4597,7 @@ FAMILIES = (
             "neighbor_query_attribute_call",
             "parallel_forecast_call",
             "tsa_native_call",
-            "parallel_neural_call",
             "parallel_mlp_call",
-            "small_mlp_call",
-            "small_mlp_finalize",
             "parallel_causal_call",
             # lane family-host-split-1: the parallel drivers of classical_native_call
             "family_parallel_native_call",
@@ -4656,7 +4619,7 @@ FAMILIES = (
         inference_lanes=(),
         forest_kinds=(),
         classes=(),
-        display="the public transformer, Mamba, Samba, neural block and causal language model entries",
+        display="the public transformer, Mamba, neural block and causal language model entries",
         host_modules=("bindings/transformer_public_native_door.mojo",
                       "bindings/neural_block_public_door.mojo",
                       "bindings/causal_lm_public_door.mojo",
@@ -4665,8 +4628,6 @@ FAMILIES = (
             "transformer_public_call",
             "transformer_decode_native_call",
             "mamba_native_call",
-            "samba_config_call",
-            "samba_native_call",
             "runtime_neural_host_numeric_mode", "runtime_neural_host_vendor", "runtime_neural_host_column", "runtime_neural_host_sabotage",
         ),
         gate="python/mojolearn/tests/test_runtime_classical_partition.py::test_public_classical_fit_predict_and_archive_use_native_entries",
@@ -5592,13 +5553,10 @@ PUBLIC_PENDING_LANES = {
     "mamba3-decode-session": "unwatched",
     "training-chunked-lm-head": "unwatched",
     "training-mlp-sessions": "unwatched",
-    "samba-optimizer-state": "unwatched",
-    "samba-decode-session": "no reference",
     # lane verify-coverage-20261024: the public-gap lanes of the training
     # family; no release record yet.
     "public-residual-dropout": "unwatched",
     "public-numeric-metadata": "unwatched",
-    "neural-trainer-unfused": "unwatched",
     "svc-gamma-scale": "unwatched",
     # lane verify-gaps-20261022: lanes for the audit's GAP rows; no release
     # record yet.
@@ -5688,8 +5646,6 @@ PUBLIC_PENDING_LANES = {
     "mamba1-int8w": "stale reference",
     "mamba2-bf16w": "stale reference",
     "mamba2-dtlimit": "stale reference",
-    "samba": "stale reference",
-    "samba-untied-dropout-accum": "stale reference",
     "transformer-bf16w": "stale reference",
     "transformer-window": "stale reference",
     "x-ann-tsne-pca": "stale reference",
@@ -5957,8 +5913,6 @@ PUBLIC_PENDING_LANES = {
     "nn-ep-mamba-blocks": "no reference",
     "nn-ep-moe": "no reference",
     "nn-ep-rnn-state": "no reference",
-    "nn-ep-samba-inference": "no reference",
-    "nn-ep-samba-stack": "no reference",
     "nn-ep-sequential-conv": "no reference",
     "nn-ep-sequential-dense": "no reference",
     "nn-ep-sequential-lm": "no reference",
@@ -5976,7 +5930,6 @@ PUBLIC_PENDING_LANES = {
     "nn-tr-optim-state": "no reference",
     "nn-tr-schedules": "no reference",
     "nn-tr-seqopt-state": "no reference",
-    "nn-tr-small-mlp": "no reference",
     "ops-per-step-weighted-embedding": "no reference",  # lane rnn-parity-B (2026-11-25)
     # lane rnn-parity-c (2026-11-25): the loss fold's 2-vs-20 claim; RECORD OWED at the release's one verification
     "ops-loss-fold-num-den": "no reference",
@@ -5995,7 +5948,6 @@ PUBLIC_PENDING_LANES = {
     "psd-forecast-holtwinters": "no reference",
     "psd-gpc": "no reference",
     "psd-holtwinters": "no reference",
-    "psd-neural-trainer-ckpt": "no reference",
     "psd-queries-kde": "no reference",
     "psd-queries-knn": "no reference",
     "psd-reference-proba": "no reference",

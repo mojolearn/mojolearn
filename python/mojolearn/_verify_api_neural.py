@@ -11,8 +11,9 @@ from ._verify_api_metadata import factory
 NAMES=frozenset(('Sequential','Embedding','LayerNorm','MoEBlock','Conv1d','Conv2d',
     'AdaptiveAvgPool2d','AdaptiveMaxPool2d','AvgPool1d','AvgPool2d','MaxPool1d','MaxPool2d',
     'BasicBlock','BatchNorm1d','BatchNorm2d','Dropout2d','TransformerState',
-    'Mamba1State','Mamba2State','Mamba3State','SambaConfig','SambaStack','SambaInference',
+    'Mamba1State','Mamba2State','Mamba3State',
     'UNet',  # nn-unet-2
+    'LanguageModel',  # p090n-bytelm
     'Conv3d','ConvTranspose2d','ConvTranspose3d','Upsample',  # nn-layers-3d
     'AFNO2D'))  # fft-3
 
@@ -86,6 +87,12 @@ SEQUENTIAL_LAYER_FIXTURES={
     'adaptive_max_pool1d':((2,4),lambda m,S:m.adaptive_max_pool1d(2)),
     'global_max_pool':((2,4),lambda m,S:m.conv1d(2,1).global_max_pool()),
     'constant_pad2d':((1,2,2),lambda m,S:m.constant_pad2d(1,0.5)),
+    'zero_pad1d':((2,4),lambda m,S:m.zero_pad1d(1)),
+    'zero_pad2d':((1,2,2),lambda m,S:m.zero_pad2d(1)),
+    'constant_pad1d':((2,4),lambda m,S:m.constant_pad1d(1,0.5)),
+    'reflection_pad2d':((1,3,3),lambda m,S:m.reflection_pad2d(1)),
+    'replication_pad1d':((2,4),lambda m,S:m.replication_pad1d(1)),
+    'pixel_unshuffle':((1,4,4),lambda m,S:m.pixel_unshuffle(2)),
     'reflection_pad1d':((2,4),lambda m,S:m.reflection_pad1d(1)),
     'replication_pad2d':((1,2,2),lambda m,S:m.replication_pad2d(1)),
     'upsample':((1,2,2),lambda m,S:m.upsample(scale_factor=2,mode='bilinear')),
@@ -126,6 +133,29 @@ SEQUENTIAL_LAYER_FIXTURES={
     # fft-3 begin: FourCastNet's AFNO2D on (height, width, hidden_size) samples
     'afno2d':((4,4,4),lambda m,S:m.afno2d(4,num_blocks=2)),
     # fft-3 end
+    # nn-extra begin: the parameter-free activations of autograd/nn_extra.mojo (codes 83..94)
+    'relu6':((4,),lambda m,S:m.linear(4).relu6()),
+    'hardtanh':((4,),lambda m,S:m.linear(4).hardtanh(-0.5,0.5)),
+    'selu':((4,),lambda m,S:m.linear(4).selu()),
+    'celu':((4,),lambda m,S:m.linear(4).celu(0.5)),
+    'softsign':((4,),lambda m,S:m.linear(4).softsign()),
+    'tanhshrink':((4,),lambda m,S:m.linear(4).tanhshrink()),
+    'logsigmoid':((4,),lambda m,S:m.linear(4).logsigmoid()),
+    'hardshrink':((4,),lambda m,S:m.linear(4).hardshrink(0.1)),
+    'softshrink':((4,),lambda m,S:m.linear(4).softshrink(0.1)),
+    'threshold':((4,),lambda m,S:m.linear(4).threshold(0.1,-0.25)),
+    'softmin':((2,3),lambda m,S:m.linear(3).softmin(1)),
+    'glu':((4,),lambda m,S:m.linear(4).glu()),
+    # nn-extra end
+    # p090n-blocks begin: the fused blocks as layers (autograd/nn_block_kinds.mojo codes 95..98)
+    'mamba1_block':((4,8),lambda m,S:m.mamba1_block()),
+    'mamba2_block':((4,32),lambda m,S:m.mamba2_block()),
+    'mamba3_block':((4,32),lambda m,S:m.mamba3_block()),
+    'transformer_block':((4,8),lambda m,S:m.transformer_block(2,16)),
+    # p090n-blocks end
+    # p090n-kinds2 begin: MoEBlock's block as a layer (autograd/nn_moe.mojo code 99)
+    'moe':((4,8),lambda m,S:m.moe(16,num_experts=4,top_k=2)),
+    # p090n-kinds2 end
 }
 
 
@@ -243,21 +273,6 @@ def neural_checks(recorder,public,methods):
                 # A fresh block has opened no prefill session on any build.
                 assert m.session_info() is None;return {'session':None}
             raise AssertionError('no verify probe for '+public+'.'+method)
-        if name.startswith('Samba'):
-            config=ml.SambaConfig(4,32,['attention'],n_heads=1,intermediate=32)
-            if name=='SambaConfig':
-                if method=='block_shapes':return config.block_shapes('attention')
-                if method=='registry':return config.registry()
-                if method=='from_dict':
-                    recovered=cls.from_dict(config.to_dict());assert recovered.to_dict()==config.to_dict()
-                    return recovered.to_dict()
-                return config.to_dict()
-            weights={key:(np.ones(shape,np.float32) if 'norm' in key else
-                (np.arange(np.prod(shape),dtype=np.float32).reshape(shape)%7-3)/32)
-                for key,shape in config.registry()}
-            m=cls(config,weights); ids=np.array([[0,1]],np.int32)
-            if method=='load_weights':m.load_weights(weights)
-            return getattr(m,method)(ids) if method in ('__call__','logits') else m.forward(ids)
         if name=='Sequential' and method in SEQUENTIAL_LAYER_FIXTURES:
             return _sequential_layer_fixture(np,cls,method)
         if name=='Sequential' and method in SEQUENTIAL_LOSS_FIXTURES:  # nn-losses-2
@@ -276,9 +291,25 @@ def neural_checks(recorder,public,methods):
             y=np.array([[1,0,1,0,0,1,0,1],[0,0,1,1,1,1,0,0]],np.float32)
             m.compile(loss='dice_ce',optimizer='sgd',lr=.125).fit(x,y,epochs=1,batch_size=2,shuffle=False,seed=7)
             return m.predict(x)
+        if name=='LanguageModel':  # p090n-bytelm: the smallest decoder, one train_step on two rows of four tokens
+            config=ml.LanguageModelConfig(batch=2,length=4,d_model=8,n_heads=2,n_kv=1,head_dim=4,intermediate=8,
+                                          n_layers=1,vocab_size=8)
+            weights=((np.arange(config.n_total)%9)-4).astype(np.float32)/32
+            m=cls(config,parameters=weights,lr=.125,numeric_mode='identical')
+            ids=np.array([[1,2,3,4,5],[7,6,5,4,3]],np.int32)
+            m.train_step(ids[:,:4],ids[:,1:])
+            return m.predict(ids[:,:4])
         if name=='Sequential':
             m=cls(numeric_mode='identical')
             x=np.array([[.25,-.5],[.75,.125]],np.float32)
+            if method in ('evaluate','next_tokens'):  # p090n-bytelm: a two-row language model after one step
+                m=cls(input_shape=(3,),numeric_mode='identical').embedding(8,4).lm_head(8)
+                m.compile(loss='token_cross_entropy',optimizer='sgd',lr=.125)
+                ids=np.array([[1,2,3,4],[5,6,7,0]],np.int32)
+                m.train_step(ids[:,:3],ids[:,1:],seed=7)
+                if method=='evaluate':
+                    return np.array([m.evaluate(ids[:,:3],ids[:,1:])],np.float32)
+                return m.next_tokens(ids[:,:3],lengths=[3,2])
             if method in ('load_state_dict','save_checkpoint','from_checkpoint'):
                 m.linear(2)
                 m.load_state_dict({'0.weight':np.array([[.5,.25],[-.25,.75]],np.float32),'0.bias':np.array([.125,-.125],np.float32)})
@@ -289,6 +320,20 @@ def neural_checks(recorder,public,methods):
                     other=cls.from_checkpoint(str(path))
                     assert encode(m.predict(x))==encode(other.predict(x))
                     return other.predict(x)
+            if method=='train_steps':  # p090n-resident: two stacked batches of two rows in one call
+                m.linear(2).dropout(.25).linear(1).compile(optimizer='sgd',lr=.125)
+                xs=np.stack([x,x[::-1]]);ys=np.array([[.25,.5],[.5,.25]],np.float32)
+                losses=m.train_steps(xs,ys,seed=7)
+                return np.concatenate([losses,m.params_])
+            if method in ('train_step','loss_and_grads','apply_gradients','forward'):  # p090n-step: one seeded step
+                m.linear(2).dropout(.25).linear(1).compile(optimizer='sgd',lr=.125)
+                y=np.array([.25,.5],np.float32)
+                if method=='train_step':
+                    m.train_step(x,y,seed=7);return m.params_
+                loss,grads=m.loss_and_grads(x,y,seed=7)
+                if method=='loss_and_grads':return grads
+                m.apply_gradients(grads)
+                return m.params_ if method=='apply_gradients' else m.forward(x)
             if method in ('avg_pool2d','max_pool2d','flatten','reshape','permute'):
                 m=cls(input_shape=(1,2,2),numeric_mode='identical')
                 x=np.arange(8,dtype=np.float32).reshape(2,1,2,2)/8

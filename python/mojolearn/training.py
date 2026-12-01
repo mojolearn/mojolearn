@@ -14,8 +14,8 @@ operations of a small language-model stack, and `Generator` draws reproducible
 initializations and dropout masks.
 
 These are building blocks, not an autograd framework or a drop-in replacement for
-PyTorch: you compute and pass the gradients. `SmallMLPTrainer` and the byte language
-model trainers provide complete training loops for their fixed model shapes.
+PyTorch: you compute and pass the gradients. The byte language model trainers provide
+complete training loops for their fixed model shapes.
 
 `numeric_mode` selects the compiled tier where a function takes it. No compiled
 extension is loaded until a function or optimizer step needs it.
@@ -52,8 +52,12 @@ from ._training_impl import (
     rms_norm_forward,
     vendor_used,
 )
-from ._samba_impl import SambaConfig, SambaStack
 from ._residual_dropout_impl import residual_dropout, residual_dropout_backward
+from . import _native_generator_bridge as _generator_bridge
+
+# glue: connect the Generator doors (bindings/generator_draw_native_door.mojo)
+# at this module's import, so no public call pays the connection.
+_generator_bridge.CONTEXT
 
 # THE SIX TRAINING PRIMITIVES (workstream D, 2026-09-14). `embedding_forward`
 # and `embedding_backward` (the gather and the run-sorted ascending fold,
@@ -78,8 +82,7 @@ from ._residual_dropout_impl import residual_dropout, residual_dropout_backward
 __all__ = ['SGD', 'Adam', 'AdamW', 'clip_grad_norm_', 'cross_entropy',
            'numeric_mode_used', 'vendor_used', 'ConstantLR',
            'WarmupLinearLR', 'WarmupCosineLR', 'Generator',
-           'accumulate_grads', 'accumulation_is_aligned', 'SambaConfig',
-           'SambaStack',
+           'accumulate_grads', 'accumulation_is_aligned',
            'embedding_forward', 'embedding_backward',
            'rms_norm_forward', 'rms_norm_backward',
            'linear_forward', 'linear_backward', 'chunked_lm_head_loss', 'mlp_inference_sessions', 'residual_dropout', 'residual_dropout_backward']

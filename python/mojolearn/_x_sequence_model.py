@@ -56,6 +56,16 @@ _LAYER = {"linear": 1, "relu": 2, "sigmoid": 3, "tanh": 4, "softmax": 5,
           # fft-3 begin (autograd/nn_afno.mojo)
           "afno2d": 82,
           # fft-3 end
+          # nn-extra begin (autograd/nn_extra.mojo)
+          "relu6": 83, "hardtanh": 84, "selu": 85, "celu": 86, "softsign": 87, "tanhshrink": 88,
+          "logsigmoid": 89, "hardshrink": 90, "softshrink": 91, "threshold": 92, "softmin": 93, "glu": 94,
+          # nn-extra end
+          # p090n-blocks begin (autograd/nn_block_kinds.mojo)
+          "mamba1_block": 95, "mamba2_block": 96, "mamba3_block": 97, "transformer_block": 98,
+          # p090n-blocks end
+          # p090n-kinds2 begin (autograd/nn_moe.mojo)
+          "moe": 99,
+          # p090n-kinds2 end
           }
 _LOSS = {"mse": 0, "cross_entropy": 1, "bce_with_logits": 2, "huber": 3, "token_cross_entropy": 4,
          # nn-losses begin
@@ -66,6 +76,10 @@ _LOSS = {"mse": 0, "cross_entropy": 1, "bce_with_logits": 2, "huber": 3, "token_
          # nn-unet-2 begin (autograd/model.mojo LOSS_DICE, LOSS_DICE_CE)
          "dice": 10, "dice_ce": 11,
          # nn-unet-2 end
+         # lane p090n-optim begin (autograd/model.mojo LOSS_BCE .. LOSS_HINGE_EMBEDDING)
+         "bce": 12, "poisson_nll": 13, "soft_margin": 14, "multilabel_soft_margin": 15, "hinge_embedding": 16,
+         # lane p090n-optim end
+         "multi_margin": 17,  # lane p090n-loss2 (autograd/nn_losses3_ops.mojo LOSS_MULTI_MARGIN)
          }
 _REDUCTION = {"mean": 0, "sum": 1, "batchmean": 2}
 # nn-losses end
@@ -75,6 +89,9 @@ _SCHED = {"constant": 0, "step": 1, "exponential": 2,
           "multi_step": 3, "cosine": 4, "cosine_warm_restarts": 5, "linear_warmup": 6, "one_cycle": 7,
           "reduce_on_plateau": 8,
           # lane nn-optim end
+          # lane p090n-optim begin (autograd/nn_optim.mojo NN_SCHED_LINEAR .. NN_SCHED_WARMUP_COSINE)
+          "linear": 9, "constant_factor": 10, "polynomial": 11, "cyclic": 12, "warmup_cosine": 13,
+          # lane p090n-optim end
           }
 _OUT_RAW, _OUT_SOFTMAX, _OUT_SIGMOID, _OUT_PROBA2, _OUT_ARGMAX, _OUT_THRESHOLD = 0, 1, 2, 3, 4, 5
 # sequence/ops.mojo OPT_*: "momentum" is SGD with a momentum buffer.
@@ -82,12 +99,44 @@ _OPT = {"sgd": 0, "momentum": 0, "adam": 1, "adamw": 2,
         # lane nn-optim begin (autograd/nn_optim.mojo NN_OPT_*)
         "rmsprop": 3, "adagrad": 4, "lamb": 10, "adafactor": 11,
         # lane nn-optim end
+        # lane p090n-optim begin (autograd/nn_optim.mojo NN_OPT_ADAMAX .. NN_OPT_ADADELTA)
+        "adamax": 8, "nadam": 9, "radam": 12, "adadelta": 13,
+        # lane p090n-optim end
         }
 # core/cast_in.mojo CAST_KIND_* and item size -> the classes_ dtype of a
 # loaded checkpoint
 _CLASS_DTYPE = {(0, 1): "u1", (0, 2): "u2", (0, 4): "u4", (0, 8): "u8",
                 (1, 1): "i1", (1, 2): "i2", (1, 4): "i4", (1, 8): "i8",
                 (2, 2): "f2", (2, 4): "f4", (2, 8): "f8", (3, 1): "?"}
+
+
+def _training_field(name, doc):
+    # glue (lane p090n-resident): params_ and the optimizer buffers as properties over the instance dictionary. On a
+    # device, train_step keeps them on the device between calls; a read or an assignment first writes the last
+    # steps back into the model's arrays (one native call, bindings/sequential_step_pack.mojo), then reads or
+    # writes the dictionary entry.
+    def read(self):
+        return _SEQUENTIAL_ENTRY(self, "settled_field", (name,), _SEQUENTIAL_CONTEXT)
+
+    def write(self, value):
+        _SEQUENTIAL_ENTRY(self, "assign_field", (name, value, False), _SEQUENTIAL_CONTEXT)
+
+    def remove(self):
+        _SEQUENTIAL_ENTRY(self, "assign_field", (name, None, True), _SEQUENTIAL_CONTEXT)
+
+    return property(read, write, remove, doc)
+
+
+def _settled_read(name):
+    # glue (lane p090n-resident): an inherited read of the fitted state (the digests) after the training session's
+    # last steps are written back into the model's arrays (one native call before the inherited one)
+    inherited = getattr(_CheckMixin, name)
+
+    def read(self):
+        _SEQUENTIAL_ENTRY(self, "settled_state", (), _SEQUENTIAL_CONTEXT)
+        return inherited.fget(self)
+
+    return property(read, None, None, inherited.__doc__)
 
 
 class Sequential(_CheckMixin):
@@ -175,6 +224,19 @@ class Sequential(_CheckMixin):
     >>> proba = clf.predict_proba(X)
     """
 
+    params_ = _training_field("params_", "All trained parameters as one flat float32 vector, layers in order.")
+    optimizer_m_ = _training_field("optimizer_m_", "The optimizer's first-moment state, laid out as ``params_``.")
+    optimizer_v_ = _training_field("optimizer_v_", "The optimizer's second-moment state, laid out as ``params_``.")
+    optimizer_w_ = _training_field(
+        "optimizer_w_", "The momentum buffer of centered ``'rmsprop'``, laid out as ``params_``; None otherwise.")
+    digest_ = _settled_read("digest_")
+    training_digest_ = _settled_read("training_digest_")
+
+    def __getstate__(self):
+        # glue (lane p090n-resident): pickling and copying read the instance dictionary after the training
+        # session's last steps are written back into it (one native call)
+        return _SEQUENTIAL_ENTRY(self, "settled_state", (), _SEQUENTIAL_CONTEXT)
+
     def __init__(self, numeric_mode=None, *, input_shape=None, device=None):
         return _SEQUENTIAL_ENTRY(self, "construct", (numeric_mode, input_shape, device), _SEQUENTIAL_CONTEXT)
 
@@ -218,7 +280,12 @@ class Sequential(_CheckMixin):
             ``'instance_norm1d'``, ``'instance_norm2d'``,
             ``'log_softmax'``, ``'conv3d'``, ``'max_pool3d'``, ``'avg_pool3d'``,
             ``'adaptive_avg_pool3d'``, ``'conv_transpose3d'``, ``'upsample3d'``,
-            ``'batch_norm3d'``, ``'instance_norm3d'``, ``'flip'``, ``'afno2d'``), or a
+            ``'batch_norm3d'``, ``'instance_norm3d'``, ``'flip'``, ``'afno2d'``,
+            ``'relu6'``, ``'hardtanh'``, ``'selu'``, ``'celu'``, ``'softsign'``,
+            ``'tanhshrink'``, ``'logsigmoid'``, ``'hardshrink'``, ``'softshrink'``,
+            ``'threshold'``, ``'softmin'``, ``'glu'``, ``'mamba1_block'``,
+            ``'mamba2_block'``, ``'mamba3_block'``, ``'transformer_block'``,
+            ``'moe'``), or a
             layer object (:class:`Conv3d`, :class:`ConvTranspose2d`, :class:`ConvTranspose3d`,
             :class:`Upsample`, :class:`AFNO2D`) on its own, with that
             method's arguments.
@@ -833,6 +900,174 @@ class Sequential(_CheckMixin):
         return _SEQUENTIAL_ENTRY(self, "add", ("hardsigmoid", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
     # nn-activations end
 
+    # nn-extra begin
+    def relu6(self):
+        """Append a ReLU6 activation (PyTorch's ``nn.ReLU6``):
+        ``min(max(0, x), 6)``.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).relu6().linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("relu6", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def hardtanh(self, min_val=-1.0, max_val=1.0):
+        """Append a hard tanh activation (PyTorch's ``nn.Hardtanh``): ``x``
+        clamped to ``[min_val, max_val]``.
+
+        Parameters
+        ----------
+        min_val : float, default -1.0
+            The lowest output.
+        max_val : float, default 1.0
+            The highest output; it must be greater than ``min_val``.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).hardtanh(-2.0, 2.0).linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("hardtanh", (min_val, max_val), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def selu(self):
+        """Append a SELU activation (PyTorch's ``nn.SELU``):
+        ``scale * x`` where ``x > 0``, else ``scale * alpha * (exp(x) - 1)``,
+        with ``alpha = 1.6732632`` and ``scale = 1.0507010``.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).selu().linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("selu", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def celu(self, alpha=1.0):
+        """Append a CELU activation (PyTorch's ``nn.CELU``): ``x`` where
+        ``x >= 0``, else ``alpha * (exp(x / alpha) - 1)``.
+
+        Parameters
+        ----------
+        alpha : float, default 1.0
+            The scale of the negative side; it must not be 0.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).celu(0.5).linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("celu", (alpha,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def softsign(self):
+        """Append a softsign activation (PyTorch's ``nn.Softsign``):
+        ``x / (1 + |x|)``.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).softsign().linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("softsign", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def tanhshrink(self):
+        """Append a tanh shrink activation (PyTorch's ``nn.Tanhshrink``):
+        ``x - tanh(x)``.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).tanhshrink().linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("tanhshrink", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def logsigmoid(self):
+        """Append a log-sigmoid activation (PyTorch's ``nn.LogSigmoid``):
+        ``log(1 / (1 + exp(-x)))``, computed stably for large ``|x|``.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).logsigmoid().linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("logsigmoid", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def hardshrink(self, lambd=0.5):
+        """Append a hard shrink activation (PyTorch's ``nn.Hardshrink``):
+        ``x`` where ``|x| > lambd``, else 0.
+
+        Parameters
+        ----------
+        lambd : float, default 0.5
+            The half-width of the interval set to 0.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).hardshrink(0.1).linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("hardshrink", (lambd,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def softshrink(self, lambd=0.5):
+        """Append a soft shrink activation (PyTorch's ``nn.Softshrink``):
+        ``x - lambd`` where ``x > lambd``, ``x + lambd`` where
+        ``x < -lambd``, else 0.
+
+        Parameters
+        ----------
+        lambd : float, default 0.5
+            The shrinkage; 0 or greater.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).softshrink(0.1).linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("softshrink", (lambd,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def threshold(self, threshold, value):
+        """Append a threshold activation (PyTorch's ``nn.Threshold``): ``x``
+        where ``x > threshold``, else ``value``.
+
+        Parameters
+        ----------
+        threshold : float
+            Inputs above it pass unchanged.
+        value : float
+            The output for every other input.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(16).threshold(0.1, 0.0).linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("threshold", (threshold, value), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def softmin(self, dim=-1):
+        """Append a softmin (PyTorch's ``nn.Softmin``): the softmax of
+        ``-x`` along one axis, so the smallest input takes the largest
+        probability.
+
+        Parameters
+        ----------
+        dim : int, default -1
+            The axis, counted with the batch axis as PyTorch counts it: 1
+            is the first axis of a sample, -1 the last. The batch axis (0)
+            is refused.
+
+        Example::
+
+            model = mojolearn.Sequential().linear(4).softmin()
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("softmin", (dim,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def glu(self, dim=-1):
+        """Append a gated linear unit (PyTorch's ``nn.GLU``): the input is
+        split in two halves ``a`` and ``b`` along one axis and the output is
+        ``a * sigmoid(b)``, half as long on that axis.
+
+        Parameters
+        ----------
+        dim : int, default -1
+            The axis that is split, counted with the batch axis as PyTorch
+            counts it; its length must be even.
+
+        Example: a gated layer with 16 outputs::
+
+            model = mojolearn.Sequential().linear(32).glu().linear(1)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("glu", (dim,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+    # nn-extra end
+
     def rms_norm(self, eps=1e-6):
         """Append a root-mean-square normalization of the last axis with a
         learned weight: ``x / sqrt(mean(x ** 2) + eps) * weight``.
@@ -1291,7 +1526,7 @@ class Sequential(_CheckMixin):
         """
         return _SEQUENTIAL_ENTRY(self, "add", ("trapezoid_scan", (heads, d_state), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
 
-    def lm_head(self, vocab):
+    def lm_head(self, vocab=None, tie=None):
         """Append a language-model head: the ``vocab`` logits of every
         position, ``h @ weight.T`` with a learned ``weight`` of shape
         ``(vocab, features)`` (no bias), so a ``(length, features)`` sample
@@ -1304,16 +1539,192 @@ class Sequential(_CheckMixin):
 
         Parameters
         ----------
-        vocab : int
-            Vocabulary size (at least 2).
+        vocab : int, optional
+            Vocabulary size (at least 2). Required unless ``tie`` is given.
+        tie : int, optional
+            Index of an earlier ``embedding`` layer whose table the head
+            uses as its weight (weight tying, as in GPT-2 and Llama's
+            ``tie_word_embeddings``). The head then has no parameter of its
+            own; the table's gradient is the sum of its two uses. The
+            embedding must be ``(vocab, features)``.
 
-        Example: a small causal language model over token ids::
+        Example: a small causal language model over token ids, the head
+        tied to the embedding::
 
             model = (mojolearn.Sequential().embedding(256, 64)
-                     .attention(4).lm_head(256)
+                     .attention(4).lm_head(tie=0)
                      .compile(loss="token_cross_entropy", optimizer="adamw"))
         """
-        return _SEQUENTIAL_ENTRY(self, "add", ("lm_head", (vocab,), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "add", ("lm_head", (vocab, tie), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    # p090n-blocks begin (autograd/nn_block_kinds.mojo)
+    def mamba1_block(self):
+        """Append a Mamba-1 block over ``(length, d_model)`` samples: the
+        block of :class:`mojolearn.Mamba1Block` (RMSNorm, the selective
+        state-space mixer and the residual), trained with the model.
+
+        The block's sizes follow ``d_model`` (the input's last axis): inner
+        width ``2 * d_model``, state size 16, convolution width 4, dt rank
+        ``ceil(d_model / 16)``. The parameters carry the block's names and
+        shapes (``norm.weight``, ``in_proj.weight``, ``conv1d.weight``,
+        ``conv1d.bias``, ``x_proj.weight``, ``dt_proj.weight``,
+        ``dt_proj.bias``, ``A_log``, ``D``, ``out_proj.weight``), so
+        ``load_state_dict`` takes a ``Mamba1Block``'s weights. They start as
+        mamba_ssm initializes them: norm and ``D`` at 1, ``A_log`` at
+        ``log(1..16)``, projections uniform in ``[-1/sqrt(fan_in), 1/sqrt(fan_in)]``; the dt
+        bias starts at the inverse softplus of 0.01 for every channel.
+
+        Example::
+
+            model = (mojolearn.Sequential(input_shape=(32, 64))
+                     .mamba1_block().flatten().linear(1))
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("mamba1_block", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def mamba2_block(self, dt_limit=(0.0, float("inf"))):
+        """Append a Mamba-2 block over ``(length, d_model)`` samples: the
+        block of :class:`mojolearn.Mamba2Block` (RMSNorm, the SSD mixer with
+        its gated norm, and the residual), trained with the model.
+
+        ``d_model`` (the input's last axis) must be a multiple of 32; the
+        block's other sizes are fixed (state 128, head dimension 64, chunk
+        256, expand 2). The parameters carry the block's names and shapes
+        (``block_norm.weight``, ``in_proj.weight``, ``conv1d.weight``,
+        ``conv1d.bias``, ``dt_bias``, ``A_log``, ``D``, ``norm.weight``,
+        ``out_proj.weight``). At the start the norms and ``D`` are 1,
+        ``A_log`` is ``log(1..H)`` over the heads, ``dt_bias`` is
+        the inverse softplus of 0.01, and projections and the convolution are
+        uniform in ``[-1/sqrt(fan_in), 1/sqrt(fan_in)]``.
+
+        Parameters
+        ----------
+        dt_limit : tuple of float, default (0.0, inf)
+            Clamp ``(lo, hi)`` applied to dt.
+
+        Example::
+
+            model = (mojolearn.Sequential(input_shape=(16, 64))
+                     .mamba2_block().flatten().linear(1))
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("mamba2_block", (dt_limit,), _SEQUENTIAL_NO_KEYWORDS),
+                                 _SEQUENTIAL_CONTEXT)
+
+    def mamba3_block(self):
+        """Append a Mamba-3 (SISO) block over ``(length, d_model)`` samples:
+        the block of :class:`mojolearn.Mamba3Block` (RMSNorm, the
+        trapezoidal mixer and the residual), trained with the model.
+
+        ``d_model`` (the input's last axis) must be a multiple of 32; the
+        block's other sizes are fixed (state 128, head dimension 64, chunk
+        64, expand 2). The parameters carry the block's names and shapes
+        (``block_norm.weight``, ``in_proj.weight``, ``dt_bias``,
+        ``B_norm.weight``, ``C_norm.weight``, ``B_bias``, ``C_bias``, ``D``,
+        ``out_proj.weight``). At the start the norms and ``D`` are 1, the B
+        and C biases 0, ``dt_bias`` the inverse softplus of 0.01, and the
+        projections uniform in ``[-1/sqrt(fan_in), 1/sqrt(fan_in)]``.
+
+        Example::
+
+            model = (mojolearn.Sequential(input_shape=(16, 64))
+                     .mamba3_block().flatten().linear(1))
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("mamba3_block", (), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def transformer_block(self, n_heads, intermediate_size, n_kv_heads=None, window=0, rope_theta=10000.0,
+                          rope_dim=None, rope_scaling=None, qkv_bias=False, o_bias=False, norm="rmsnorm",
+                          norm_eps=1e-6, norm_bias=False, mlp="swiglu", mlp_bias=False, qk_norm=False,
+                          attn_softcap=None):
+        """Append a transformer decoder block over ``(length, d_model)``
+        samples: the block of :class:`mojolearn.TransformerBlock` (input
+        norm, causal self-attention with rotary position embeddings and
+        grouped-query attention, residual, norm, MLP, residual), trained
+        with the model.
+
+        Parameters
+        ----------
+        n_heads : int
+            Attention heads; ``d_model`` (the input's last axis) must be a
+            multiple of it. The head dimension is ``d_model // n_heads``.
+        intermediate_size : int
+            Width of the MLP.
+        n_kv_heads : int or None, default None
+            Key/value heads; None means ``n_heads``.
+        window : int, default 0
+            Sliding-window length; 0 attends to every earlier position.
+        rope_theta, rope_dim, qkv_bias, o_bias, norm, norm_eps, norm_bias, mlp, mlp_bias, qk_norm
+            As in :class:`mojolearn.TransformerBlock`, with the same
+            defaults.
+        rope_scaling, attn_softcap : None
+            Taken by :class:`mojolearn.TransformerBlock` only; any other
+            value is refused.
+
+        The parameters carry the block's names and shapes in the
+        ``(out, in)`` layout (``input_layernorm.weight``,
+        ``post_attention_layernorm.weight``, ``q_proj.weight``,
+        ``k_proj.weight``, ``v_proj.weight``, ``o_proj.weight``,
+        ``gate_proj.weight``, ``up_proj.weight``, ``down_proj.weight``, and
+        the biases and norms the options add). Norm weights start at 1
+        (0 for ``norm='rmsnorm_offset'``), norm biases at 0, projections and
+        their biases uniform in ``[-1/sqrt(fan_in), 1/sqrt(fan_in)]``.
+
+        Example: Mamba-3 and attention blocks in one language model::
+
+            model = (mojolearn.Sequential(input_shape=(32,))
+                     .embedding(256, 64).mamba3_block()
+                     .transformer_block(4, 128).rms_norm().lm_head(tie=0)
+                     .compile(loss="token_cross_entropy", optimizer="adamw"))
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("transformer_block",
+                                               (n_heads, intermediate_size, n_kv_heads, window, rope_theta,
+                                                rope_dim, rope_scaling, qkv_bias, o_bias, norm, norm_eps,
+                                                norm_bias, mlp, mlp_bias, qk_norm, attn_softcap),
+                                               _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+    # p090n-blocks end
+
+    # p090n-kinds2 begin (autograd/nn_moe.mojo)
+    def moe(self, intermediate_size, num_experts=8, top_k=2, norm_topk_prob=True, hidden_act="silu"):
+        """Append a sparse mixture-of-experts block: the block of
+        :class:`mojolearn.MoEBlock` (Mixtral's ``MixtralSparseMoeBlock``),
+        trained with the model.
+
+        A router scores every position against ``num_experts`` experts; the
+        ``top_k`` highest softmax probabilities are kept (renormalized to sum
+        to one when ``norm_topk_prob``), each chosen expert computes
+        ``down_proj(silu(gate) * up)``, and the output is the weighted sum.
+        Routing ties go to the lower expert index. The input's last axis is
+        the model dimension (MoEBlock's ``hidden_size``); every other axis
+        indexes positions, and the output has the input's shape.
+
+        Parameters
+        ----------
+        intermediate_size : int
+            Expert hidden dimension.
+        num_experts : int, default 8
+            Number of experts.
+        top_k : int, default 2
+            Experts per position, between 1 and ``num_experts``.
+        norm_topk_prob : bool, default True
+            Renormalize the kept routing probabilities.
+        hidden_act : str, default 'silu'
+            Expert activation; only ``'silu'`` is supported.
+
+        The parameters carry MoEBlock's names and shapes: ``router``
+        ``(num_experts, hidden_size)``, ``gate_up_proj``
+        ``(num_experts, 2 * intermediate_size, hidden_size)`` and
+        ``down_proj`` ``(num_experts, hidden_size, intermediate_size)``, so
+        ``load_state_dict`` takes a ``MoEBlock``'s weights. They start
+        uniform in ``[-1/sqrt(fan_in), 1/sqrt(fan_in)]`` (``hidden_size``
+        for the router and ``gate_up_proj``, ``intermediate_size`` for
+        ``down_proj``).
+
+        Example::
+
+            model = (mojolearn.Sequential(input_shape=(16, 32))
+                     .moe(64, num_experts=4, top_k=2).flatten().linear(1))
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("moe", (intermediate_size, num_experts, top_k, norm_topk_prob,
+                                                       hidden_act), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+    # p090n-kinds2 end
 
     def gated(self, gate, up):
         """Append a gated block: ``gate(h) * up(h)``, where ``h`` is the
@@ -1834,21 +2245,27 @@ class Sequential(_CheckMixin):
 
     def compile(self, loss="mse", optimizer="adam", lr=1e-3, *, momentum=None, nesterov=False,
                 beta1=0.9, beta2=0.999, eps=None, weight_decay=None, schedule="constant",
-                step_size=1, gamma=0.1, huber_delta=1.0, tol=1e-4, n_iter_no_change=0,
+                step_size=1, gamma=None, huber_delta=1.0, tol=1e-4, n_iter_no_change=0,
                 reduction="mean", pos_weight=1.0, beta=1.0, blank=0, zero_infinity=False,
                 alpha=0.99, centered=False, lr_decay=0.0, initial_accumulator_value=0.0,
-                max_grad_norm=1.0, trust_clip=False, always_adapt=False,
+                max_grad_norm="auto", trust_clip=False, always_adapt=False,
                 milestones=None, T_max=None, eta_min=0.0, T_0=None, T_mult=1,
                 warmup_steps=0, total_steps=None, pct_start=0.3, anneal_strategy="cos",
                 div_factor=25.0, final_div_factor=1e4, three_phase=False,
-                factor=0.1, patience=10, threshold=1e-4, cooldown=0, min_lr=0.0, cycle_momentum=True,
-                param_groups=None, no_decay=None):
+                factor=None, patience=10, threshold=1e-4, cooldown=0, min_lr=0.0, cycle_momentum=True,
+                param_groups=None, no_decay=None,
+                start_factor=1.0 / 3, end_factor=1.0, total_iters=5, power=1.0,
+                base_lr=None, max_lr=None, step_size_up=2000, step_size_down=None, mode="triangular",
+                scale_fn=None, scale_mode="cycle", momentum_decay=4e-3, decoupled_weight_decay=False,
+                rho=0.9, clip_grad_value=None, accumulation_steps=1,
+                log_input=True, full=False, margin=1.0, ignore_index=None, p=1):
         """Choose the loss, optimizer and learning-rate schedule.
 
         Parameters
         ----------
         loss : {'mse', 'l1', 'smooth_l1', 'huber', 'cross_entropy', 'nll', 'bce_with_logits', 'kl_div', \
-'ctc', 'dice', 'dice_ce', 'token_cross_entropy'}, default 'mse'
+'ctc', 'dice', 'dice_ce', 'token_cross_entropy', 'bce', 'poisson_nll', 'soft_margin', 'multilabel_soft_margin', \
+'hinge_embedding', 'multi_margin'}, default 'mse'
             The loss of PyTorch's module of the same name: ``mse``
             (``MSELoss``), ``l1`` (``L1Loss``, the absolute error),
             ``smooth_l1`` (``SmoothL1Loss``: ``0.5 d**2 / beta`` where
@@ -1880,10 +2297,30 @@ class Sequential(_CheckMixin):
             classes; one class takes the binary cross-entropy with logits;
             ``token_cross_entropy`` trains a model ending in
             :meth:`lm_head` on ``(n_samples, length)`` int32 token ids.
-        optimizer : {'sgd', 'momentum', 'adam', 'adamw', 'rmsprop', 'adagrad', 'lamb', 'adafactor'}, default 'adam'
-            ``'momentum'`` is SGD with ``momentum``. ``'rmsprop'`` and
-            ``'adagrad'`` follow ``torch.optim.RMSprop`` and
-            ``torch.optim.Adagrad``; ``'lamb'`` is LAMB as in timm's
+            These take targets of the output's shape: ``bce``
+            (``BCELoss``) takes probabilities, a model ending in
+            :meth:`sigmoid`, and targets in ``[0, 1]``, each log clamped at
+            -100 as PyTorch does; ``poisson_nll`` (``PoissonNLLLoss``) takes
+            the log of the rate (``log_input=True``: ``exp(x) - y x``) or the
+            rate (``x - y log(x + 1e-8)``) and counts, with the Stirling
+            term for counts above 1 when ``full``; ``soft_margin``
+            (``SoftMarginLoss``, ``log(1 + exp(-y x))``) and
+            ``hinge_embedding`` (``HingeEmbeddingLoss``: ``x`` where ``y``
+            is 1, ``max(0, margin - x)`` where it is -1) take labels 1 and
+            -1; ``multilabel_soft_margin`` (``MultiLabelSoftMarginLoss``)
+            takes one logit a class and 0 / 1 labels, each sample's mean
+            over its classes of the binary cross-entropy with logits.
+            ``multi_margin`` (``MultiMarginLoss``) takes one score a class
+            and class labels: each sample's sum, over the classes ``i``
+            other than its own ``y``, of ``max(0, margin - x[y] + x[i]) **
+            p``, divided by the classes; :meth:`predict` gives the label of
+            the largest score.
+        optimizer : {'sgd', 'momentum', 'adam', 'adamw', 'rmsprop', 'adagrad', 'lamb', 'adafactor', \
+'nadam', 'radam', 'adamax', 'adadelta'}, default 'adam'
+            ``'momentum'`` is SGD with ``momentum``. ``'rmsprop'``,
+            ``'adagrad'``, ``'nadam'``, ``'radam'``, ``'adamax'`` and
+            ``'adadelta'`` follow ``torch.optim.RMSprop``, ``Adagrad``,
+            ``NAdam``, ``RAdam``, ``Adamax`` and ``Adadelta``; ``'lamb'`` is LAMB as in timm's
             ``Lamb`` (bias correction and gradient averaging on, the
             layer-wise trust ratio applied to each parameter tensor).
             Adafactor uses row and column variances for a matrix and one variance
@@ -1892,21 +2329,28 @@ class Sequential(_CheckMixin):
             and its parameter-scale floor is 0.001. The scalar eps sets its first
             epsilon (default: float32 machine epsilon).
         lr : float, default 1e-3
-            Learning rate (> 0); the peak rate of ``'one_cycle'`` and
-            ``'linear_warmup'``.
+            Learning rate (> 0); the peak rate of ``'one_cycle'``,
+            ``'linear_warmup'`` and ``'warmup_cosine'``. The default is
+            1e-3 for every optimizer (PyTorch's own defaults are 1e-2 for
+            RMSprop and Adagrad, 2e-3 for NAdam and Adamax, 1.0 for
+            Adadelta).
         momentum : float or None, default None
             Momentum of ``'momentum'`` (None: 0.9) and of ``'rmsprop'``
             (None: 0).
         nesterov : bool, default False
             Nesterov momentum for ``'momentum'``.
         beta1, beta2 : float
-            Moment decays of ``'adam'``, ``'adamw'`` and ``'lamb'``.
+            Moment decays of ``'adam'``, ``'adamw'``, ``'lamb'``,
+            ``'nadam'``, ``'radam'`` and ``'adamax'`` (PyTorch's
+            ``betas``).
         eps : float or None, default None
             Denominator term. None: 1e-8, or 1e-10 for ``'adagrad'`` and
-            1e-6 for ``'lamb'``.
+            1e-6 for ``'lamb'`` and ``'adadelta'``.
         weight_decay : float or None, default None
-            L2 penalty (sgd, momentum, adam, rmsprop, adagrad) or
-            decoupled decay (adamw, lamb). None: 0, or 0.01 for ``'lamb'``.
+            L2 penalty (sgd, momentum, adam, rmsprop, adagrad, adamax,
+            adadelta, and nadam and radam unless
+            ``decoupled_weight_decay``) or decoupled decay (adamw, lamb).
+            None: 0, or 0.01 for ``'lamb'``.
         schedule : str, default 'constant'
             The learning-rate schedule:
 
@@ -1931,10 +2375,29 @@ class Sequential(_CheckMixin):
             - ``'reduce_on_plateau'``: ``ReduceLROnPlateau`` in ``'min'``
               mode on the validation loss when ``fit`` has
               ``validation_data``, else on the epoch's training loss.
+            - ``'linear'``: ``LinearLR`` per epoch, ``lr`` times a factor
+              moving linearly from ``start_factor`` to ``end_factor`` over
+              ``total_iters`` epochs.
+            - ``'constant_factor'``: ``ConstantLR`` per epoch, ``lr`` times
+              ``factor`` for the first ``total_iters`` epochs, then ``lr``.
+            - ``'polynomial'``: ``PolynomialLR`` per epoch, ``lr (1 -
+              min(e, total_iters) / total_iters) ** power``.
+            - ``'cyclic'``: ``CyclicLR`` per optimizer step between
+              ``base_lr`` and ``max_lr`` (``mode`` ``'triangular'``,
+              ``'triangular2'`` or ``'exp_range'``); it cycles the learning
+              rate only, so it needs ``cycle_momentum=False``.
+            - ``'warmup_cosine'``: per optimizer step, rises linearly to
+              ``lr`` over ``warmup_steps`` steps, then follows a cosine to
+              ``eta_min`` at ``total_steps`` and stays there.
+
+            PyTorch's schedulers keep their closed forms here (the value at
+            each epoch or step is the formula's, rounded once to float32).
         step_size : int, default 1
             Epochs between ``'step'`` decays.
-        gamma : float, default 0.1
-            Decay factor of ``'step'``, ``'multi_step'`` and ``'exponential'``.
+        gamma : float or None, default None
+            Decay factor of ``'step'``, ``'multi_step'`` and ``'exponential'``
+            (None: 0.1), and of ``'cyclic'`` in ``'exp_range'`` mode (None:
+            1.0).
         huber_delta : float, default 1.0
             Threshold of the Huber loss.
         reduction : {'mean', 'sum', 'batchmean'}, default 'mean'
@@ -1944,7 +2407,8 @@ class Sequential(_CheckMixin):
             divided by its target length, then averaged over the samples;
             for ``dice``, over the samples and classes, and ``dice_ce`` adds
             that to the cross-entropy averaged over the pixels),
-            ``'sum'`` adds them, and
+            ``'sum'`` adds them (for ``multilabel_soft_margin``, each
+            sample's mean over its classes), and
             ``'batchmean'`` (``kl_div`` only) sums and divides by the
             samples, the divergence per sample. ``loss_curve_`` holds each
             epoch's loss per sample (the mean of the batch losses, weighted
@@ -1976,9 +2440,22 @@ class Sequential(_CheckMixin):
             Learning-rate decay of ``'adagrad'``.
         initial_accumulator_value : float, default 0.0
             Starting value of ``'adagrad'``'s sum of squares.
-        max_grad_norm : float or None, default 1.0
-            ``'lamb'``: clip the global gradient norm to this value before
-            the update; None does not clip.
+        max_grad_norm : float, None or 'auto', default 'auto'
+            Clip the norm of all the gradients together to this value
+            before each update, as ``torch.nn.utils.clip_grad_norm_``; None
+            or 0 does not clip. ``'auto'`` does not clip, except with
+            ``'lamb'``, where it is timm's default 1.0. ``'lamb'`` clips
+            inside its own update.
+        clip_grad_value : float or None, default None
+            Clamp every gradient to ``[-clip_grad_value, clip_grad_value]``
+            before each update (after ``max_grad_norm``), as
+            ``torch.nn.utils.clip_grad_value_``; None or 0 does not clamp.
+        accumulation_steps : int, default 1
+            Batches whose gradients are averaged into one optimizer step:
+            the optimizer steps after every ``accumulation_steps`` batches
+            and after an epoch's last batch, with the mean gradient of the
+            batches since its last step. The schedules that move per
+            optimizer step count these steps.
         trust_clip, always_adapt : bool, default False
             ``'lamb'``: clip the trust ratio to 1; apply the trust ratio
             even without weight decay.
@@ -1987,26 +2464,82 @@ class Sequential(_CheckMixin):
         T_max : int or None, default None
             ``'cosine'``: epochs of the half cosine (required).
         eta_min : float, default 0.0
-            The lowest rate of ``'cosine'`` and ``'cosine_warm_restarts'``.
+            The lowest rate of ``'cosine'``, ``'cosine_warm_restarts'`` and
+            ``'warmup_cosine'``.
         T_0 : int or None, default None
             ``'cosine_warm_restarts'``: epochs of the first cycle (required).
         T_mult : int, default 1
             ``'cosine_warm_restarts'``: growth of each cycle.
         warmup_steps : int, default 0
-            ``'linear_warmup'``: optimizer steps of the warmup.
+            ``'linear_warmup'`` and ``'warmup_cosine'``: optimizer steps of
+            the warmup.
         total_steps : int or None, default None
-            ``'linear_warmup'`` and ``'one_cycle'``: the optimizer steps of
-            the schedule (required). A ``'one_cycle'`` fit may not run more.
+            ``'linear_warmup'``, ``'warmup_cosine'`` and ``'one_cycle'``: the
+            optimizer steps of the schedule (required). A ``'one_cycle'``
+            fit may not run more.
         pct_start, anneal_strategy, div_factor, final_div_factor, three_phase
             ``'one_cycle'``: as ``OneCycleLR`` (defaults 0.3, ``'cos'``, 25,
             1e4, False).
         cycle_momentum : bool, default True
-            ``'one_cycle'``: PyTorch's default True also cycles the
-            momentum, which this schedule does not; pass False (True is
-            refused with that reason).
+            ``'one_cycle'`` and ``'cyclic'``: PyTorch's default True also
+            cycles the momentum, which these schedules do not; pass False
+            (True is refused with that reason).
         factor, patience, threshold, cooldown, min_lr
             ``'reduce_on_plateau'``: as ``ReduceLROnPlateau`` (defaults 0.1,
-            10, 1e-4 relative, 0, 0).
+            10, 1e-4 relative, 0, 0). ``factor`` is also
+            ``'constant_factor'``'s (``ConstantLR``'s default 1/3); None
+            takes the schedule's default.
+        start_factor, end_factor, total_iters : float, float, int
+            ``'linear'``: as ``LinearLR`` (defaults 1/3, 1.0, 5 epochs);
+            ``total_iters`` is also the epochs of ``'constant_factor'`` and
+            ``'polynomial'`` (default 5).
+        power : float, default 1.0
+            ``'polynomial'``: the exponent of ``PolynomialLR``.
+        base_lr, max_lr : float or None
+            ``'cyclic'``: the cycle's lower and upper rates; ``base_lr``
+            None is ``lr`` (each parameter group's own), ``max_lr`` is
+            required.
+        step_size_up, step_size_down, mode, scale_mode
+            ``'cyclic'``: as ``CyclicLR`` (defaults 2000 optimizer steps up,
+            ``step_size_down`` None the same down, ``'triangular'``,
+            ``'cycle'``).
+        scale_fn : None
+            ``'cyclic'``: a Python function cannot be called by a fit; any
+            value but None is refused (use ``mode``).
+        momentum_decay : float, default 4e-3
+            ``'nadam'``: as ``torch.optim.NAdam``.
+        decoupled_weight_decay : bool, default False
+            ``'nadam'`` and ``'radam'``: decay the weights as AdamW does
+            (``p * (1 - lr weight_decay)``) instead of adding an L2 term to
+            the gradient.
+        rho : float, default 0.9
+            ``'adadelta'``: the running averages' decay.
+        log_input, full : bool, default True, False
+            ``poisson_nll``: as ``PoissonNLLLoss`` (its ``eps`` is fixed at
+            PyTorch's default 1e-8; ``eps`` here is the optimizer's).
+        margin : float, default 1.0
+            ``hinge_embedding`` and ``multi_margin``: as
+            ``HingeEmbeddingLoss`` and ``MultiMarginLoss``.
+        p : {1, 2}, default 1
+            ``multi_margin``: the power of each margin term, as
+            ``MultiMarginLoss``.
+        ignore_index : int or None, default None
+            ``cross_entropy`` and ``nll``: None is PyTorch's default, -100.
+            Samples whose label equals
+            ``ignore_index`` add nothing to the loss or the gradient, and
+            ``'mean'`` divides by the other samples of the batch (a batch
+            of ignored samples only has a NaN loss), as PyTorch's
+            ``ignore_index``. The label is compared with ``y``'s own values
+            and is not a class of ``classes_``. It applies to :meth:`fit`
+            on arrays of labels; ``validation_data``, a ``source`` and the
+            training-step methods take class labels without it.
+            ``token_cross_entropy``: when ``ignore_index`` is given (an
+            int, -100 included), tokens whose target id equals it add
+            nothing to the loss or the gradient and the mean is over the
+            other tokens of the batch, in :meth:`fit`,
+            ``validation_data``, :meth:`train_step`, :meth:`train_steps`,
+            :meth:`loss_and_grads` and :meth:`evaluate`; None ignores no
+            token.
         param_groups : list of dict or None, default None
             Optimizer settings per group of parameters, as PyTorch's
             ``param_groups``: each dict names its parameters with
@@ -2024,7 +2557,9 @@ class Sequential(_CheckMixin):
             schedule scales every group's rate from that group's own
             ``lr``; ``'lamb'``'s gradient clip (``max_grad_norm``) is one
             norm over every group's gradients. Not available with
-            ``'reduce_on_plateau'``.
+            ``'reduce_on_plateau'``, ``'linear'``, ``'constant_factor'``,
+            ``'polynomial'``, ``'cyclic'``, ``'warmup_cosine'``,
+            ``'nadam'``, ``'radam'``, ``'adamax'`` or ``'adadelta'``.
         no_decay : str or list of str or None, default None
             Parameter-name endings (``"bias"``) whose parameters train with
             ``weight_decay=0`` in whatever group they belong to.
@@ -2043,12 +2578,15 @@ class Sequential(_CheckMixin):
         >>> model = model.compile(optimizer="rmsprop", lr=0.01, schedule="cosine", T_max=20)
         >>> model = model.compile(optimizer="adamw", lr=1e-3, weight_decay=0.01, no_decay="bias",
         ...                       param_groups=[{"layers": [2], "lr": 1e-2}])
+        >>> model = model.compile(optimizer="radam", schedule="warmup_cosine", warmup_steps=10,
+        ...                       total_steps=200, max_grad_norm=1.0, accumulation_steps=4)
         """
         # two tuples of at most 30 values: CPython builds a longer tuple literal through a list (BUILD_LIST and
         # LIST_APPEND), work in the wrapper; the native UNPACK joins them (lane nn-integrate, 2026-11-23)
         return _SEQUENTIAL_ENTRY(self, "compile", ((loss, optimizer, lr, momentum, nesterov, beta1, beta2, eps, weight_decay, schedule, step_size, gamma, huber_delta, tol, n_iter_no_change, reduction, pos_weight, beta, blank, zero_infinity),
                                                    (alpha, centered, lr_decay, initial_accumulator_value, max_grad_norm, trust_clip, always_adapt, milestones, T_max, eta_min, T_0, T_mult, warmup_steps, total_steps, pct_start, anneal_strategy, div_factor, final_div_factor, three_phase, factor, patience, threshold, cooldown, min_lr, cycle_momentum),
-                                                   (param_groups, no_decay)), _SEQUENTIAL_CONTEXT)
+                                                   (param_groups, no_decay),
+                                                   (start_factor, end_factor, total_iters, power, base_lr, max_lr, step_size_up, step_size_down, mode, scale_fn, scale_mode, momentum_decay, decoupled_weight_decay, rho, clip_grad_value, accumulation_steps, log_input, full, margin, ignore_index, p)), _SEQUENTIAL_CONTEXT)
 
     # ------------------------------------------------------------ description
     def _program(self, n_features, sample=None):
@@ -2165,6 +2703,264 @@ class Sequential(_CheckMixin):
             and ``n_features_in_`` set (and ``classes_`` for classifiers).
         """
         return _SEQUENTIAL_ENTRY(self, "fit", (X, y, epochs, batch_size, shuffle, seed, resume, validation_data, restore_best_weights, lengths, target_lengths, source, steps), _SEQUENTIAL_CONTEXT)
+
+    def train_step(self, X, y, *, seed=0, lengths=None, target_lengths=None):
+        """Train on one batch: forward, loss, backward and one optimizer step.
+
+        The batch is every row of ``X``, in order. One call does exactly
+        what one batch of ``fit(X, y, epochs=1, batch_size=len(X),
+        shuffle=False)`` does, with the loss, optimizer and schedule chosen
+        with :meth:`compile`. The parameters, the optimizer state and the
+        step counter carry over from call to call and from :meth:`fit`:
+        ``fit(..., resume=True)`` after steps continues from them, and
+        :meth:`state_dict` and :meth:`save_checkpoint` see every step. A
+        step ends no epoch: an epoch-based schedule keeps its rate until a
+        :meth:`fit` runs the next epoch; a per-step schedule
+        (``'linear_warmup'``, ``'one_cycle'``) advances with each step.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features) or (n_samples, ...)
+            The batch's inputs, as :meth:`fit` takes them.
+        y : array-like
+            The batch's targets, as :meth:`fit` takes them, except that
+            ``cross_entropy``, ``nll`` and ``bce_with_logits`` take class
+            indices, from 0 to the number of classes minus 1 (positions in
+            ``classes_`` once it is set), as PyTorch's losses do.
+        seed : int, default 0
+            Seed of the parameter initialization and the dropout masks when
+            the model has no training state yet; later steps keep the seed
+            of the state they continue.
+        lengths : array-like of int of shape (n_samples,) or None, default None
+            Each sample's number of valid steps, as :meth:`fit` takes them.
+        target_lengths : array-like of int of shape (n_samples,) or None, default None
+            ``ctc`` only: each sample's number of labels.
+
+        Returns
+        -------
+        float
+            The batch's loss, under the compiled ``reduction``.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((32, 4), dtype=np.float32)
+        >>> y = X @ np.array([1.0, -2.0, 0.5, 3.0], dtype=np.float32)
+        >>> model = mojolearn.Sequential().linear(16).relu().linear(1).compile(loss="mse", lr=0.01)
+        >>> for start in range(0, 32, 8):
+        ...     loss = model.train_step(X[start:start + 8], y[start:start + 8])
+        """
+        return _SEQUENTIAL_ENTRY(self, "train_step", (X, y, seed, lengths, target_lengths), _SEQUENTIAL_CONTEXT)
+
+    def train_steps(self, X, y, *, seed=0, lengths=None, target_lengths=None):
+        """Train on several batches in one call: one :meth:`train_step` per batch, in order.
+
+        The batches are stacked on a leading axis: ``X[k]`` and ``y[k]``
+        are batch ``k``. The whole loop runs natively, with nothing read
+        back between steps, and gives exactly the parameters, optimizer
+        state and losses of calling :meth:`train_step` on each batch in
+        turn, which are also the batches of ``fit(X.reshape(-1, ...),
+        y.reshape(-1, ...), epochs=1, batch_size=batch_size,
+        shuffle=False)`` (a fit then also ends an epoch). With
+        ``accumulation_steps`` above 1, the steps group the batches of this
+        call as that fit's epoch does.
+
+        Parameters
+        ----------
+        X : array-like of shape (steps, batch_size, n_features) or (steps, batch_size, ...)
+            The batches' inputs, one batch per entry of the first axis.
+        y : array-like of shape (steps, batch_size, ...)
+            The batches' targets, as :meth:`train_step` takes them for one
+            batch, stacked the same way.
+        seed : int, default 0
+            As :meth:`train_step`.
+        lengths : array-like of int of shape (steps, batch_size) or None, default None
+            Each sample's number of valid steps.
+        target_lengths : array-like of int of shape (steps, batch_size) or None, default None
+            ``ctc`` only: each sample's number of labels.
+
+        Returns
+        -------
+        ndarray of float32 of shape (steps,)
+            Each batch's loss, under the compiled ``reduction``.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((4, 8, 4), dtype=np.float32)
+        >>> y = X @ np.array([1.0, -2.0, 0.5, 3.0], dtype=np.float32)
+        >>> model = mojolearn.Sequential().linear(16).relu().linear(1).compile(loss="mse", lr=0.01)
+        >>> losses = model.train_steps(X, y)
+        >>> losses.shape
+        (4,)
+        """
+        return _SEQUENTIAL_ENTRY(self, "train_steps", (X, y, seed, lengths, target_lengths), _SEQUENTIAL_CONTEXT)
+
+    def loss_and_grads(self, X, y, *, seed=0, lengths=None, target_lengths=None):
+        """The loss of one batch and the gradient of every parameter, without a step.
+
+        The forward and backward of :meth:`train_step` on the batch of
+        every row of ``X``, with the same dropout masks; the optimizer
+        state and the step counter do not change. ``loss_and_grads``
+        followed by :meth:`apply_gradients` with the gradient it returned
+        gives the same parameters as one :meth:`train_step`, so a custom
+        loop can change the gradient in between, or several devices can
+        sum theirs.
+
+        Parameters
+        ----------
+        X, y, seed, lengths, target_lengths
+            As :meth:`train_step`.
+
+        Returns
+        -------
+        loss : float
+            The batch's loss, under the compiled ``reduction``.
+        grads : ndarray of float32 of shape (n_params,)
+            The gradient of the loss with respect to ``params_``, in the
+            same order. A batch norm's running statistics have gradient 0;
+            they are updated by the forward, as in :meth:`train_step`.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((8, 4), dtype=np.float32)
+        >>> y = rng.random(8, dtype=np.float32)
+        >>> model = mojolearn.Sequential().linear(8).relu().linear(1).compile(loss="mse", optimizer="sgd")
+        >>> loss, grads = model.loss_and_grads(X, y)
+        >>> model = model.apply_gradients(grads)
+        """
+        return _SEQUENTIAL_ENTRY(self, "loss_and_grads", (X, y, seed, lengths, target_lengths), _SEQUENTIAL_CONTEXT)
+
+    def apply_gradients(self, grads):
+        """One optimizer step from a given gradient.
+
+        The step :meth:`train_step` takes after its backward, with the
+        compiled optimizer and schedule, from ``grads`` in place of the
+        computed gradient; the step counter advances by one.
+
+        Parameters
+        ----------
+        grads : array-like of shape (n_params,)
+            One gradient value per parameter, in ``params_`` order, as
+            :meth:`loss_and_grads` returns it.
+
+        Returns
+        -------
+        Sequential
+            The model, with the updated parameters.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((8, 4), dtype=np.float32)
+        >>> y = rng.random(8, dtype=np.float32)
+        >>> model = mojolearn.Sequential().linear(1).compile(loss="mse", optimizer="sgd", lr=0.1)
+        >>> loss, grads = model.loss_and_grads(X, y)
+        >>> model = model.apply_gradients(grads * 0.5)
+        """
+        return _SEQUENTIAL_ENTRY(self, "apply_gradients", (grads,), _SEQUENTIAL_CONTEXT)
+
+    def forward(self, X, lengths=None):
+        """The model's output on ``X`` in training mode.
+
+        Dropout is on, with the masks the next :meth:`train_step` on these
+        rows draws, and a batch norm normalizes by the batch's statistics
+        (``X``'s rows are one batch). Nothing is updated: the parameters,
+        a batch norm's running statistics included, stay as they are. For
+        inference, use :meth:`predict`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features) or (n_samples, ...)
+            The batch's inputs, as :meth:`predict` takes them.
+        lengths : array-like of int of shape (n_samples,) or None, default None
+            Each sample's number of valid steps, as :meth:`predict` takes them.
+
+        Returns
+        -------
+        ndarray of float32 of shape (n_samples, n_outputs)
+            The raw outputs of the last layer.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((8, 4), dtype=np.float32)
+        >>> y = rng.random(8, dtype=np.float32)
+        >>> model = mojolearn.Sequential().linear(8).dropout(0.5).linear(1).compile(loss="mse")
+        >>> loss = model.train_step(X, y)
+        >>> out = model.forward(X)
+        """
+        return _SEQUENTIAL_ENTRY(self, "forward_train", (X, lengths), _SEQUENTIAL_CONTEXT)
+
+    def evaluate(self, X, y, *, lengths=None, target_lengths=None):
+        """The loss of one batch, without training.
+
+        The compiled loss of every row of ``X`` in inference mode, as
+        :meth:`fit` evaluates ``validation_data``: dropout is off and a batch
+        norm uses its running statistics. Nothing changes: the parameters,
+        the optimizer state and the step counter stay as they are.
+
+        Parameters
+        ----------
+        X, y, lengths, target_lengths
+            As :meth:`train_step`.
+
+        Returns
+        -------
+        float
+            The batch's loss, under the compiled ``reduction``.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> rng = np.random.default_rng(0)
+        >>> X = rng.random((16, 4), dtype=np.float32)
+        >>> y = rng.random(16, dtype=np.float32)
+        >>> model = mojolearn.Sequential().linear(8).relu().linear(1).compile(loss="mse")
+        >>> loss = model.train_step(X[:8], y[:8])
+        >>> held_out = model.evaluate(X[8:], y[8:])
+        """
+        return _SEQUENTIAL_ENTRY(self, "evaluate", (X, y, 0, lengths, target_lengths), _SEQUENTIAL_CONTEXT)
+
+    def next_tokens(self, X, lengths=None):
+        """The greedy next token after each row of a language model.
+
+        For a model ending in :meth:`lm_head`, the token id with the largest
+        logit at each row's last position (with ``lengths``, at position
+        ``lengths[i] - 1``); ties go to the lowest id. Only the ids leave
+        the device.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, length)
+            Token ids, as :meth:`predict` takes them.
+        lengths : array-like of int of shape (n_samples,) or None, default None
+            Each row's number of real tokens, from 1 to ``length``; the
+            positions after it may hold any ids (attention is causal, so they
+            do not change the earlier logits).
+
+        Returns
+        -------
+        ndarray of int32 of shape (n_samples,)
+            The next token of each row.
+
+        Examples
+        --------
+        >>> import numpy as np, mojolearn
+        >>> config = mojolearn.LanguageModelConfig(length=8, d_model=16, n_heads=2, n_kv=1, head_dim=8,
+        ...                                        intermediate=32, n_layers=1, vocab_size=32)
+        >>> model = mojolearn.LanguageModel(config)
+        >>> ids = np.random.default_rng(0).integers(0, 32, (4, 9), dtype=np.int32)
+        >>> loss = model.train_step(ids[:, :8], ids[:, 1:])
+        >>> tokens = model.next_tokens(ids[:, :8], lengths=[8, 5, 3, 1])
+        """
+        return _SEQUENTIAL_ENTRY(self, "next_tokens", (X, lengths), _SEQUENTIAL_CONTEXT)
 
     # ------------------------------------------------------------ weight import
 
@@ -2555,8 +3351,9 @@ class Sequential(_CheckMixin):
         # description fields the twin already holds: host arrays and scalars
         # (the parameters, the fit metadata, the optimizer state), shared,
         # not copied. The device route is not a field: the twin resolves its
-        # own at its first operation.
-        fields = object.__getattribute__(self, "__dict__")
+        # own at its first operation. (Lane p090n-resident: read after the
+        # training session's last steps are written back.)
+        fields = _SEQUENTIAL_ENTRY(self, "settled_state", (), _SEQUENTIAL_CONTEXT)
         target = object.__getattribute__(twin, "__dict__")
         for name, value in fields.items():  # glue: over the model's fields, not data
             if name not in ("numeric_mode", "device", "input_shape", "_layers", "_options"):
@@ -2696,6 +3493,10 @@ _SEQUENTIAL_CONTEXT = {
                     "conv_transpose3d", "upsample3d",                                             # 79..80 nn-layers-3d
                     "flip",                                                                       # 81 nn-3d-infer
                     "afno2d",                                                                     # 82 fft-3
+                    "relu6", "hardtanh", "selu", "celu", "softsign", "tanhshrink",                # 83..88 nn-extra
+                    "logsigmoid", "hardshrink", "softshrink", "threshold", "softmin", "glu",      # 89..94
+                    "mamba1_block", "mamba2_block", "mamba3_block", "transformer_block",          # 95..98 p090n-blocks
+                    "moe",                                                                        # 99 p090n-kinds2
                     ),
 }
 # nn-conv3d begin
@@ -2707,6 +3508,8 @@ _names.update({73: "conv3d", 74: "max_pool3d", 75: "avg_pool3d", 76: "adaptive_a
 _names.update({79: "conv_transpose3d", 80: "upsample3d"})  # nn-layers-3d
 _names.update({81: "flip"})  # nn-3d-infer
 _names.update({82: "afno2d"})  # fft-3
+_names.update({95: "mamba1_block", 96: "mamba2_block", 97: "mamba3_block", 98: "transformer_block"})  # p090n-blocks
+_names.update({99: "moe"})  # p090n-kinds2
 _SEQUENTIAL_CONTEXT["layer_names"] = _names
 del _names
 # nn-conv3d end
@@ -2779,7 +3582,9 @@ def _connect_sequential_bindings():
         "loss_names": ("mse", "cross_entropy", "bce_with_logits", "huber", "token_cross_entropy",
                        "l1", "smooth_l1", "nll", "kl_div",  # nn-losses: l1 .. kl_div
                        "ctc",  # nn-losses-2
-                       "dice", "dice_ce"),  # nn-unet-2
+                       "dice", "dice_ce",  # nn-unet-2
+                       "bce", "poisson_nll", "soft_margin", "multilabel_soft_margin", "hinge_embedding",  # p090n-optim
+                       "multi_margin"),  # p090n-loss2
         "bindings": entries, "sequential_cpu_bindings": cpu_entries,
         "backend_fields": vars(_backend), "vendor": _backend.vendor(),
         "ndarray": np.ndarray, "array_type": array, "array_class": Array,

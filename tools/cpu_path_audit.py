@@ -52,7 +52,7 @@ SUBMODULES = ("metrics", "linalg", "manifold", "resample", "hdbscan", "model_sel
 NOT_ALGORITHMS = {
     "__version__", "numeric_mode", "set_numeric_mode", "vendor", "gpu_arch", "gpu_arch_how",
     "runtime_report", "check",
-    "Array", "ByteLanguageModelConfig", "LanguageModelConfig", "SambaConfig",
+    "Array", "ByteLanguageModelConfig", "LanguageModelConfig",
     "Mamba1State", "Mamba2State", "Mamba3State", "TransformerState",
     "ConstantKernel", "Matern", "RBF", "WhiteKernel",
     "linalg.numeric_mode", "linalg.profile", "linalg.require_identical", "linalg.PROFILE",

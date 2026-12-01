@@ -3,7 +3,6 @@
 # "Unverified" = no matching NVIDIA and AMD reference records in `python -m mojolearn verify --coverage`
 # for the shipped release, or (multi-GPU) no cross-vendor qualification. Remove a line once it qualifies.
 ParallelByteLanguageModelTrainer	multi-GPU: no cross-vendor qualification
-ParallelNeuralTrainer	multi-GPU: no cross-vendor qualification
 parallel_forecasting	multi-GPU: physical qualification pending
 parallel_gaussian_process	multi-GPU: physical qualification pending
 parallel_ivf	multi-GPU: physical qualification pending
@@ -19,7 +18,6 @@ ExperimentalTwoLevelFeatureFreq	name marks it experimental (unfinished)
 OrderedRMSE	needs installed-artifact qualification (unverified)
 GPT2Tokenizer	deprecated alias of BpeTokenizer; its page renders blank
 # Members (Class.member or module.member): skipped by conf.py's autodoc-skip-member hook.
-SmallMLPTrainer.train_steps	now on every vendor (captured program); no NVIDIA and AMD reference records yet
 KernelPCA.inverse_transform	not implemented: needs the pre-image map of fit_inverse_transform=True, which is not implemented
 KernelDensity.sample	not implemented: drawing points from the fitted density is not provided
 ensemble.catboost_auto_learning_rate	host scalar helper behind GradientBoosting's automatic learning rate; no verifier lane calls it directly
@@ -81,233 +79,62 @@ cross_vendor.LearningRateTable	native schedule admission; current qualification 
 GenerationStream.read	native generation stream reads; current cross-vendor qualification pending
 GenerationStream.info	native generation stream metadata; current cross-vendor qualification pending
 GenerationStream.state_dict	native generation stream checkpoint; current cross-vendor qualification pending
-mojolearn.ops.Session.rms_norm
-mojolearn.ops.Session.rotary
+mojolearn.ops.Session.rms_norm	no user documentation yet; whether a fault-injection arm reaches it is not established
+mojolearn.ops.Session.rotary	no user documentation yet; whether a fault-injection arm reaches it is not established
 SmallByteLanguageModelTrainer.train_steps	new multi-step entry: no NVIDIA and AMD reference records yet
 LanguageModelTrainer.train_steps	new multi-step entry: no NVIDIA and AMD reference records yet
 Program.decode	new device decode loop: not compiled or run yet
 mojolearn.ops.Session.state	new carried-state upload: not compiled or run yet
 _GBDTAdapter.save	GradientBoostingClassifier/Regressor.save always raises NotImplementedError (no adapter archive format; pickle works)
 _GBDTAdapter.load	GradientBoostingClassifier/Regressor.load always raises NotImplementedError (no adapter archive format; pickle works)
-Session.mamba_block	added 2026-11-19, not yet in a release verification
-Session.mamba_step	added 2026-11-19, not yet in a release verification
-Session.attention_block	added 2026-11-19, not yet in a release verification
-Session.attention_step	added 2026-11-19, not yet in a release verification
-Session.small_mlp	added 2026-11-19, not yet in a release verification
-Session.lm_head_loss	added 2026-11-19, not yet in a release verification
-Session.lm_embedding	added 2026-11-19, not yet in a release verification
-Session.lm_rows	added 2026-11-19, not yet in a release verification
-Session.lm_pick	added 2026-11-19, not yet in a release verification
-Session.lm_alive	added 2026-11-19, not yet in a release verification
-Session.conv_block	added 2026-11-19, not yet in a release verification
-Session.conv_linear	added 2026-11-19, not yet in a release verification
-Session.lstm	added 2026-11-19, not yet in a release verification
-Session.gru	added 2026-11-19, not yet in a release verification
-Session.rnn	added 2026-11-19, not yet in a release verification
+Session.mamba_block	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
+Session.mamba_step	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
+Session.attention_block	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
+Session.attention_step	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
+Session.small_mlp	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
+Session.lm_head_loss	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
+Session.lm_embedding	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
+Session.lm_rows	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
+Session.lm_pick	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
+Session.lm_alive	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
+Session.conv_block	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
+Session.conv_linear	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
+Session.rnn	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
 check	added 2026-11-20, not yet run from an installed wheel on a GPU (also skips the estimator method `.check`, conf.py _skip_member by name)
 # Modules and names added 2026-11-22 onward carry the one reason "not yet in a release verification"; the release walks
 # docs/plans/RELEASE_NEW_SURFACE.md and removes them together once its verification records them.
-Sequential.conv1d	not yet in a release verification
-Sequential.max_pool1d	not yet in a release verification
-Sequential.avg_pool1d	not yet in a release verification
-Sequential.adaptive_avg_pool1d	not yet in a release verification
-Sequential.branch	not yet in a release verification
-Sequential.concat	not yet in a release verification
-Sequential.residual_block	not yet in a release verification
-Sequential.parallel	not yet in a release verification
-Sequential.silu	not yet in a release verification
-Sequential.gelu	not yet in a release verification
-Sequential.softplus	not yet in a release verification
-Sequential.rms_norm	not yet in a release verification
-Sequential.rotary	not yet in a release verification
-Sequential.multiply	not yet in a release verification
-Sequential.narrow	not yet in a release verification
-Sequential.embedding	not yet in a release verification
-Sequential.attention	not yet in a release verification
-Sequential.lstm	not yet in a release verification
-Sequential.gru	not yet in a release verification
-Sequential.rnn	not yet in a release verification
-Sequential.batch_norm1d	not yet in a release verification
-Sequential.batch_norm2d	not yet in a release verification
-Sequential.gated	not yet in a release verification
-Sequential.selective_scan	not yet in a release verification
-Sequential.ssd_scan	not yet in a release verification
-Sequential.trapezoid_scan	not yet in a release verification
-Sequential.lm_head	not yet in a release verification
 recipe	not yet in a release verification
 training_digest_	not yet in a release verification
-# nn-attention begin
-Sequential.multihead_attention	not yet in a release verification
-Sequential.positional_encoding	not yet in a release verification
-Sequential.transformer_encoder_layer	not yet in a release verification
-Sequential.transformer_decoder_layer	not yet in a release verification
-Sequential.transformer_encoder	not yet in a release verification
-Sequential.transformer_decoder	not yet in a release verification
-# nn-attention end
-# nn-conv begin
-Sequential.conv_transpose1d	not yet in a release verification
-Sequential.conv_transpose2d	not yet in a release verification
-Sequential.adaptive_avg_pool2d	not yet in a release verification
-Sequential.adaptive_max_pool2d	not yet in a release verification
-Sequential.adaptive_max_pool1d	not yet in a release verification
-Sequential.global_max_pool	not yet in a release verification
-Sequential.zero_pad1d	not yet in a release verification
-Sequential.zero_pad2d	not yet in a release verification
-Sequential.constant_pad1d	not yet in a release verification
-Sequential.constant_pad2d	not yet in a release verification
-Sequential.reflection_pad1d	not yet in a release verification
-Sequential.reflection_pad2d	not yet in a release verification
-Sequential.replication_pad1d	not yet in a release verification
-Sequential.replication_pad2d	not yet in a release verification
-Sequential.upsample	not yet in a release verification
-Sequential.pixel_shuffle	not yet in a release verification
-Sequential.pixel_unshuffle	not yet in a release verification
-# nn-conv end
-# nn-activations begin
-Sequential.identity	not yet in a release verification
-Sequential.leaky_relu	not yet in a release verification
-Sequential.elu	not yet in a release verification
-Sequential.prelu	not yet in a release verification
-Sequential.mish	not yet in a release verification
-Sequential.hardswish	not yet in a release verification
-Sequential.hardsigmoid	not yet in a release verification
-# nn-activations end
-# nn-norms begin
-Sequential.group_norm	not yet in a release verification
-Sequential.instance_norm1d	not yet in a release verification
-Sequential.instance_norm2d	not yet in a release verification
-# nn-norms end
-# nn-losses begin: compile options (the loss names and arguments), not members; nn-surface flips them at the release
-Sequential.compile:loss=l1	not yet in a release verification
-Sequential.compile:loss=smooth_l1	not yet in a release verification
-Sequential.compile:loss=nll	not yet in a release verification
-Sequential.compile:loss=kl_div	not yet in a release verification
-Sequential.compile:pos_weight	not yet in a release verification
-Sequential.compile:beta	not yet in a release verification
-Sequential.compile:reduction	not yet in a release verification
-# nn-losses end
-# nn-losses-2 begin: the log_softmax layer method and the ctc loss's compile and fit options
-Sequential.log_softmax	not yet in a release verification
-Sequential.compile:loss=ctc	not yet in a release verification
-Sequential.compile:blank	not yet in a release verification
-Sequential.compile:zero_infinity	not yet in a release verification
-Sequential.fit:target_lengths	not yet in a release verification
-# nn-losses-2 end
 # lane stream-fits begin (2026-11-25): the streamed fits, not yet in a release verification
-Sequential.fit:source	not yet in a release verification
-Sequential.fit:steps	not yet in a release verification
-LSTMRegressor.fit:source	not yet in a release verification
-LSTMRegressor.partial_fit:source	not yet in a release verification
-LSTMRegressor.partial_fit:steps	not yet in a release verification
-LSTMClassifier.fit:source	not yet in a release verification
-LSTMClassifier.partial_fit:source	not yet in a release verification
-LSTMClassifier.partial_fit:steps	not yet in a release verification
-GRURegressor.fit:source	not yet in a release verification
-GRURegressor.partial_fit:source	not yet in a release verification
-GRURegressor.partial_fit:steps	not yet in a release verification
-GRUClassifier.fit:source	not yet in a release verification
-GRUClassifier.partial_fit:source	not yet in a release verification
-GRUClassifier.partial_fit:steps	not yet in a release verification
-RNNRegressor.fit:source	not yet in a release verification
-RNNRegressor.partial_fit:source	not yet in a release verification
-RNNRegressor.partial_fit:steps	not yet in a release verification
-RNNClassifier.fit:source	not yet in a release verification
-RNNClassifier.partial_fit:source	not yet in a release verification
-RNNClassifier.partial_fit:steps	not yet in a release verification
+LSTMRegressor.fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
+LSTMRegressor.partial_fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
+LSTMRegressor.partial_fit:steps	no verification lane calls it (the stream lanes run the GRU partial_fit only)
+LSTMClassifier.fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
+LSTMClassifier.partial_fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
+LSTMClassifier.partial_fit:steps	no verification lane calls it (the stream lanes run the GRU partial_fit only)
+GRURegressor.fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
+GRUClassifier.fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
+RNNRegressor.fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
+RNNRegressor.partial_fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
+RNNRegressor.partial_fit:steps	no verification lane calls it (the stream lanes run the GRU partial_fit only)
+RNNClassifier.fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
+RNNClassifier.partial_fit:source	no verification lane calls it (the stream lanes run the GRU partial_fit only)
+RNNClassifier.partial_fit:steps	no verification lane calls it (the stream lanes run the GRU partial_fit only)
 # lane stream-fits end
-# lane nn-optim begin (2026-11-23): Sequential.compile's new choices, not yet in a release verification. They are
-# arguments of the documented Sequential.compile, not names, so they cannot be excluded by name here; lane
-# nn-surface decides how compile's docstring carries them until the release verification:
-# Sequential.compile optimizer='rmsprop' / 'adagrad' / 'lamb' and their arguments (alpha, centered, lr_decay,
-# initial_accumulator_value, max_grad_norm, trust_clip, always_adapt): not yet in a release verification
-# Sequential.compile schedule='multi_step' / 'cosine' / 'cosine_warm_restarts' / 'linear_warmup' / 'one_cycle' /
-# 'reduce_on_plateau' and their arguments: not yet in a release verification
-# lane nn-optim end
-# nn-conv3d begin
-Sequential.conv3d	nn-conv3d 3-D layers: not yet in a release verification
-Sequential.max_pool3d	nn-conv3d 3-D layers: not yet in a release verification
-Sequential.avg_pool3d	nn-conv3d 3-D layers: not yet in a release verification
-Sequential.adaptive_avg_pool3d	nn-conv3d 3-D layers: not yet in a release verification
-# nn-conv3d end
-# nn-blocks-qkv begin
-Session.attention	nn-blocks attention over explicit q, k, v: not yet in a release verification
-# nn-blocks-qkv end
-# nn-blocks-pg begin
-mojolearn.ops.Session.param_group_optimizer	nn-blocks-pg optimizer parameter groups: not yet in a release verification
-mojolearn.ops.Session.learning_rates	nn-blocks-pg optimizer parameter groups: not yet in a release verification
-mojolearn.ops.Session.optimizer_state_dict	nn-blocks-pg optimizer parameter groups: not yet in a release verification
-mojolearn.ops.Session.load_optimizer_state_dict	nn-blocks-pg optimizer parameter groups: not yet in a release verification
-# nn-blocks-pg end
 # nn-blocks-scatter begin
-Session.scatter_add	not yet in a release verification
-Session.segment_sum	not yet in a release verification
-Session.segment_mean	not yet in a release verification
-Session.segment_max	not yet in a release verification
 # nn-blocks-scatter end
-# nn-blocks-scan begin
-Session.scan	nn-blocks-scan scan over a captured cell: not yet in a release verification
-# nn-blocks-scan end
-# activation-ckpt begin
-Session.checkpoint	activation-ckpt checkpointed segment (recompute in the backward): not compiled or run yet
-# activation-ckpt end
-# nn-blocks-cbw begin
-Session.custom_op	nn-blocks-cbw user-defined backward rule: not yet in a release verification
-Session.custom	nn-blocks-cbw user-defined backward rule: not yet in a release verification
-# nn-blocks-cbw end
-# gradcheck begin
-_gradcheck.gradcheck	gradcheck of custom_op backward rules: not compiled or run yet
-_gradcheck.GradcheckError	gradcheck of custom_op backward rules: not compiled or run yet
-# gradcheck end
 # batch-source begin
-ops.BatchSource	batch-source streamed shard batches: not yet in a release verification
-Program.save_training	batch-source one-call training checkpoint: not yet in a release verification
-Session.load_training	batch-source one-call training checkpoint: not yet in a release verification
+ops.BatchSource	its native check is not run by the test suite (no native-check header)
+Program.save_training	its native check is not run by the test suite (no native-check header)
+Session.load_training	its native check is not run by the test suite (no native-check header)
 # batch-source end
 # session-ops-resize begin
-Session.interpolate	session-ops-resize resampling: not yet in a release verification
-Session.pixel_shuffle	session-ops-resize rearranging: not yet in a release verification
-Session.pixel_unshuffle	session-ops-resize rearranging: not yet in a release verification
 # session-ops-resize end
 # session-ops-conv begin
-Session.conv1d	session-ops-conv Sequential's convolutions as Session ops: not yet in a release verification
-Session.conv3d	session-ops-conv Sequential's convolutions as Session ops: not yet in a release verification
-Session.conv_transpose1d	session-ops-conv Sequential's convolutions as Session ops: not yet in a release verification
-Session.conv_transpose2d	session-ops-conv Sequential's convolutions as Session ops: not yet in a release verification
-Session.conv_transpose3d	conv3d-direct-1 Sequential's convolutions as Session ops: not yet in a release verification
 # session-ops-conv end
 # session-ops-pool begin
-Session.max_pool1d	session-ops-pool Sequential's pools as Session ops: not yet in a release verification
-Session.avg_pool1d	session-ops-pool Sequential's pools as Session ops: not yet in a release verification
-Session.max_pool3d	session-ops-pool Sequential's pools as Session ops: not yet in a release verification
-Session.avg_pool3d	session-ops-pool Sequential's pools as Session ops: not yet in a release verification
-Session.adaptive_avg_pool1d	session-ops-pool Sequential's pools as Session ops: not yet in a release verification
-Session.adaptive_avg_pool2d	session-ops-pool Sequential's pools as Session ops: not yet in a release verification
-Session.adaptive_avg_pool3d	session-ops-pool Sequential's pools as Session ops: not yet in a release verification
-Session.adaptive_max_pool1d	session-ops-pool Sequential's pools as Session ops: not yet in a release verification
-Session.adaptive_max_pool2d	session-ops-pool Sequential's pools as Session ops: not yet in a release verification
 # session-ops-pool end
-# session-ops-extra begin
-Session.sequence_mask	not yet in a release verification
-Session.topk	not yet in a release verification
-Session.gather	not yet in a release verification
-Session.logsumexp	not yet in a release verification
-# session-ops-extra end
 # session-ops-rest begin
-Session.batch_norm	not yet in a release verification
-Session.group_norm	not yet in a release verification
-Session.instance_norm	not yet in a release verification
-Session.prelu	not yet in a release verification
-Session.mish	not yet in a release verification
-Session.multi_head_attention	not yet in a release verification
-Session.positional_encoding	not yet in a release verification
-Session.smooth_l1_loss	not yet in a release verification
-Session.nll_loss	not yet in a release verification
-Session.kl_div	not yet in a release verification
-Session.binary_cross_entropy_with_logits	not yet in a release verification
-Session.ctc_loss	not yet in a release verification
-Session.selective_scan	not yet in a release verification
-Session.ssd_scan	not yet in a release verification
-Session.trapezoid_scan	not yet in a release verification
 # session-ops-rest end
 # nn-unet-2 begin: the segmentation losses and the UNet model
 # nn-unet-2 end
@@ -412,3 +239,14 @@ perfect_qini_curve	not yet in a release verification
 uplift_auc_score	not yet in a release verification
 qini_auc_score	not yet in a release verification
 # nf-integrate-1 end
+# p090n-kinds2 begin: MoEBlock's block as a Sequential layer, built 2026-12-01, not yet compiled or verified
+Sequential.moe	built, not yet compiled; its verify lane sequence-composed-moe has no recorded column
+# p090n-kinds2 end
+# p090n-bytelm begin: the language model recipe and its two Sequential methods, built 2026-12-01, not yet compiled or verified
+LanguageModel	built, not yet compiled; its verify lane sequence-language-model has no recorded column
+Sequential.evaluate	built, not yet compiled; its verify lane sequence-language-model has no recorded column
+Sequential.next_tokens	built, not yet compiled; its verify lane sequence-language-model has no recorded column
+# p090n-bytelm end
+# p090n-resident begin: Sequential.train_steps, built 2026-12-01, not yet compiled or verified
+Sequential.train_steps	built, not yet compiled; its verify lane sequence-composed-train-steps has no recorded column
+# p090n-resident end

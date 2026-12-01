@@ -1,0 +1,20 @@
+diff --git a/autograd/rankn_conv_ops.mojo b/autograd/rankn_conv_ops.mojo
+--- a/autograd/rankn_conv_ops.mojo
++++ b/autograd/rankn_conv_ops.mojo
+@@ -33,6 +33,7 @@
+ # reserved. sequence/dispatch.mojo routes and fences them.
+ from std.memory import bitcast
+ from std.sys.compile import is_defined
++from std.sys.info import is_gpu
+ from sequence.ops import Args, FP
+ from checks.numerics import ftz, identical_div, identical_rsqrt
+ from autograd.rankn import rn_word
+@@ -390,6 +391,8 @@
+     if rn_word(d, PP_DIVOVR) > 0:
+         return rn_word(d, PP_DIVOVR)
+     var include_pad = rn_word(d, PP_INCPAD) != 0
++    comptime if is_gpu():
++        include_pad = True  # SABOTAGE coverage (p090n-arms): count padded elements on the device even when excluded
+     var depth = avg_pool_axis_count(od, rn_word(d, PP_LEN + RN_DEPTH_D), rn_word(d, PP_LEN + RN_DEPTH_SD),
+                                     rn_word(d, PP_LEN + RN_DEPTH_KD), rn_word(d, PP_LEN + RN_DEPTH_PD),
+                                     include_pad)

@@ -155,11 +155,3 @@ def test_trainer_logits_lengths():
     _assert_ragged(padded, lambda i, n: m.logits(np.ascontiguousarray(ids[i:i + 1, :n])), lens)
     assert m.next_bytes(ids, lengths=lens) == [m.next_bytes(np.ascontiguousarray(ids[i:i + 1, :n]))[0]
                                                 for i, n in enumerate(lens)]
-
-
-def test_samba_forward_lengths():
-    cfg = ml.SambaConfig(vocab=64, d_model=32, layers=("mamba3", "attention"), n_heads=2, intermediate=64)
-    st = _build_or_skip("SambaStack", lambda: ml.SambaStack(cfg, generator=ml.training.Generator(1), lr=1e-3))
-    ids = _ragged_ids(LENS, 16, 64)
-    padded = _call_or_skip("SambaStack", lambda: st.forward(ids, lengths=LENS))
-    _assert_ragged(padded, lambda i, n: st.forward(np.ascontiguousarray(ids[i:i + 1, :n])), LENS)

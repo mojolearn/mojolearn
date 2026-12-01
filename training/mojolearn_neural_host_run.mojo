@@ -6,30 +6,14 @@ GIL around each call exactly where they did, and pack the returned count.
 Typed Mojo only, no Python import (tools/python_free_dirs.sh). Same
 statements in the same order, so the bits are unchanged."""
 from core.hostptr import copy_f32, f32_ptr, read_f32
-from training.mojolearn_neural_host_impl import _finite, _transformer_weights_from
-from gemm.contract import OP_NT
-from gemm.host.neural_gemm import gemm_host_rows
-from training.host.mlp_oracle import host_mlp_bias_activation
+from training.mojolearn_neural_host_impl import _transformer_weights_from
 from transformer.host.transformer_block_host import transformer_host_forward
 from transformer.block_options import BlockOptions
 
 
-def mlp_forward_logits_run(a: List[Int], rows: Int) raises -> Int:
-    """The 8-16-3 MLP's logits into a[5]; returns rows * 3, the cells
-    written."""
-    var x = read_f32(a[0], rows * 8)
-    var w1 = read_f32(a[1], 16 * 8)
-    var b1 = read_f32(a[2], 16)
-    var w2 = read_f32(a[3], 3 * 16)
-    var b2 = read_f32(a[4], 3)
-    var p1 = gemm_host_rows(x, w1, OP_NT, rows, 16, 8)
-    _finite(p1, String("mlp_forward_logits: the first projection"))
-    var hidden = host_mlp_bias_activation(p1, b1, rows, 16, 1)
-    var p2 = gemm_host_rows(hidden, w2, OP_NT, rows, 3, 16)
-    _finite(p2, String("mlp_forward_logits: the second projection"))
-    var logits = host_mlp_bias_activation(p2, b2, rows, 3, 0)
-    copy_f32(logits.unsafe_ptr(), f32_ptr(a[5]), rows * 3)
-    return rows * 3
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (`mlp_forward_logits_run`, MLPInference's 8-16-3 logits.)
 
 
 def transformer_forward_fresh_run(

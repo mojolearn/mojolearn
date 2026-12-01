@@ -50,7 +50,7 @@ def _group_words(
 ) raises -> List[Float64]:
     """One group's PGSEQ_GROUP_WORDS words from compile's options with the group's values put in."""
     var scratch = Python.dict()
-    nn_optim_compile_words(scratch, py_call(b.tuple, options), optimizer, sched, b)
+    nn_optim_compile_words(scratch, py_call(b.tuple, options), optimizer, sched, b, PythonObject(None))
     var lr = Float64(py=py_call(b.float, options[_AT_LR]))
     if not nn_positive_lr(Float32(lr)):
         raise Error("ValueError: a parameter group's lr must be positive and finite in float32")

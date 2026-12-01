@@ -164,7 +164,7 @@ STUB_NEURAL = textwrap.dedent(r'''
     if os.environ.get("STUB_FAIL") == a.lane:
         sys.exit(3)
     n = int(a.rounds)
-    data = "bytes" if a.lane.split("-")[0] in ("lm", "samba") else "gaussian"
+    data = "bytes" if a.lane.split("-")[0] == "lm" else "gaussian"
     if a.lane.endswith("-fit") or a.lane == "tape-user-model":
         data = "higgs"                    # the fit lanes (bench_board_neural.FIT_LANES)
     if a.lane in ("sequential-fit", "sequential-predict"):
@@ -797,17 +797,12 @@ NEURAL_IDS = [  # the planner's order (bench_board.plan_races, identical on appl
     "neural/mamba1-forward/gaussian/shape=full",
     "neural/mamba2-forward/gaussian/shape=full",
     "neural/mamba3-forward/gaussian/shape=full",
-    "neural/samba-train-step/bytes/shape=full",
-    "neural/samba-forward/bytes/shape=full",
-    "neural/mlp-train-step/gaussian/shape=full",
     # 2026-11-30 (lane one-call-rows-1): the five per-token *-decode lanes are deleted; the decode rows are one
     # decode(x) call for all L tokens (bench_board_neural.DECODE_LANES), ours alone
     "neural/transformer-decode-n/gaussian/shape=full",
     "neural/mamba1-decode-n/gaussian/shape=full",
     "neural/mamba2-decode-n/gaussian/shape=full",
     "neural/mamba3-decode-n/gaussian/shape=full",
-    "neural/samba-decode-n/bytes/shape=full",
-    "neural/mlp-predict/gaussian/shape=full",
     "neural/gemm-bf16/gaussian/shape=full",
     "neural/gemm-int8/gaussian/shape=full",
     "neural/mlp-fit/higgs/shape=full",
@@ -895,7 +890,7 @@ def test_plan_neural_fast_on_apple_only(vendor):
             # (the torch references are planned and refused by name at race time)
             want = want + {"nvidia": ["mamba-ssm-fp32", "mamba-ssm-tf32"],
                            "amd": ["mamba-ssm-fp32"]}.get(vendor, [])
-        if r["lane"] in ("transformer-forward", "samba-forward", "lm-forward"):
+        if r["lane"] in ("transformer-forward", "lm-forward"):
             # FAIRNESS FIX (2026-10-30, fbef079078): torch also races its CUDA-graph replay on these GPU
             # inference lanes (bench_board_neural.GRAPH_LANES); graph-tf32 only where TF32 exists
             want = want + ["torch-graph-fp32"] + (["torch-graph-tf32"] if vendor == "nvidia" else [])
@@ -1162,7 +1157,7 @@ def test_neural_driver_tables_and_arm_refusals(tmp_path):
         bbn.arm_setting("ours")
     # a CPU arm on a GPU lane (and the reverse) is refused by name before torch loads
     np = pytest.importorskip("numpy")
-    for lane, arm in (("gemm", "torch-cpu-eager-fp32"), ("mlp-infer", "torch-eager-fp32")):
+    for lane, arm in (("gemm", "torch-cpu-eager-fp32"), ("transformer-infer", "torch-eager-fp32")):
         with pytest.raises(RuntimeError, match="REFUSED: arm %s" % arm):
             bbn.build_runner(lane, arm, "small", {})
     # an arm the driver does not know is refused by the race before any worker starts
@@ -1268,22 +1263,15 @@ def test_neural_driver_inputs_and_quality(tmp_path, monkeypatch):
     monkeypatch.setattr(bbn, "forward_host_quality", lambda *a: {"ours": {"host_reference_passed": True}})
     np = pytest.importorskip("numpy")
     path = str(tmp_path / "in.npz")
-    rec = bbn.make_inputs("mlp-train-step", "small", 3, path)
-    with np.load(path) as z:
-        assert z["X"].shape == (3, 32, 8) and z["y"].shape == (3, 32)
-        assert z["w:weight1"].shape == (16, 8) and z["X"].dtype == np.float32
-    assert rec["seed"] == 7 and rec["shape"]["label"] == "rows32 8-16-3"
-    rec2 = bbn.make_inputs("mlp-train-step", "small", 3, str(tmp_path / "again.npz"))
-    assert rec2["sha256"] == rec["sha256"]                 # same seed, same bytes
+    # (the mlp-train-step inputs left with that row, 2026-12-01; the same-seed rule is checked on transformer-infer)
     rec = bbn.make_inputs("transformer-infer", "small", 2, path)
+    rec2 = bbn.make_inputs("transformer-infer", "small", 2, str(tmp_path / "again.npz"))
+    assert rec["seed"] == 7 and rec2["sha256"] == rec["sha256"]                 # same seed, same bytes
     with np.load(path) as z:
         assert z["x"].shape == (2, 64, 64)
         assert set(k[2:] for k in z.files if k.startswith("w:")) == set(bbn.TRANSFORMER_NAMES)
-    reg = bbn.samba_registry(bbn.SAMBA_SHAPES["small"])
-    assert reg[0] == ("embed.weight", (256, 64)) and reg[-1] == ("norm_f.weight", (64,))
-    assert [n for n, _ in reg[1:10]] == ["layers.0." + n for n in bbn.MAMBA_NAMES["mamba3"]]
     # train lanes: losses side by side, the difference against ours
-    q = bbn.quality("samba-train-step", {}, {
+    q = bbn.quality("lm-train-step", {}, {
         "ours": {"losses": np.array([5.5, 5.4])},
         "torch-eager-bf16": {"losses": np.array([5.501, 5.398])}})
     assert q["torch-eager-bf16"]["loss_first_abs_diff_vs_ours"] == pytest.approx(1e-3)
@@ -1954,15 +1942,6 @@ def test_paired_lossguide_plans_two_own_configurations_and_pairs_each_ratio():
     assert bb.PAIR.prebinned_arm("gbdt-depthwise", "xgboost-gpu") and bb.PAIR.prebinned_arm("gbdt-lossguide", "ours-gain0")
     assert not bb.PAIR.prebinned_arm("gbdt-depthwise", "ours") and not bb.PAIR.prebinned_arm("gbdt-lossguide", "catboost-gpu")
     assert not bb.PAIR.prebinned_arm("gbdt-symmetric", "xgboost-gpu")
-
-
-def test_samba_torch_arms_that_cannot_build_are_excluded_by_name_on_every_vendor():
-    # smoke-fixes 2026-10-14: a named exclusion, never a missing probe; applied only to an arm the probe did not build
-    for vendor in ("apple", "amd", "nvidia"):
-        for lane in ("samba-forward", "samba-train-step"):
-            why = bb._planned_refusal(vendor, "neural/%s" % lane, "torch-eager-fp32")
-            assert why and "no library implements Samba" in why
-    assert bb._planned_refusal("amd", "neural/mamba1-forward", "torch-eager-fp32") is None
 
 
 # ------------------------------------------------------------------ parameter pairing (Andrew, 2026-10-22)

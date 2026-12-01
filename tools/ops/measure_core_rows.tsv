@@ -10,6 +10,7 @@
 # the paper decode races mamba3-decode, samba-decode and transformer-decode (a per-token step() loop) are deleted and
 # replaced by the one-call rows *-decode-n (one decode(x) call for all L tokens; tools/paper_compare.py CHANGED_ROWS).
 # race id	reasons	est candidate s	est 0.8.55 s	input ratio vs 0.8.55
+# 2026-12-01 (docs/TOMBSTONES.md SMALL_MLP_TRAINER): the paper race neural/mlp-train-step left the board with SmallMLPTrainer (Andrew's direction); its stored cells are history.
 classical/dbscan/istella/rows=full	paper	-	-	-
 classical/dbscan/taxi/rows=full	paper	-	-	-
 classical/hdbscan/istella/rows=full	paper	-	-	-
@@ -49,12 +50,8 @@ neural/mamba1-forward/gaussian/shape=full	paper	-	-	-
 neural/mamba2-forward/gaussian/shape=full	paper	-	-	-
 neural/mamba3-decode-n/gaussian/shape=full	paper	-	-	-
 neural/mamba3-forward/gaussian/shape=full	paper	-	-	-
-neural/mlp-train-step/gaussian/shape=full	paper	-	-	-
 neural/ops-session-step/gaussian/shape=full	paper	-	-	-
 neural/program-run/gaussian/shape=full	paper	-	-	-
-neural/samba-decode-n/bytes/shape=full	paper	-	-	-
-neural/samba-forward/bytes/shape=full	paper	-	-	-
-neural/samba-train-step/bytes/shape=full	paper	-	-	-
 neural/sequential-fit/synthetic/shape=full	paper	-	-	-
 neural/sequential-predict/synthetic/shape=full	paper	-	-	-
 neural/transformer-decode-n/gaussian/shape=full	paper	-	-	-

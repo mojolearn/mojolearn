@@ -1,0 +1,13 @@
+diff --git a/autograd/session_ops_rest.mojo b/autograd/session_ops_rest.mojo
+index 4a41e4ad14..ea1568caea 100644
+--- a/autograd/session_ops_rest.mojo
++++ b/autograd/session_ops_rest.mojo
+@@ -454,6 +454,8 @@ def sor_nll_loss[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, target: Tensor,
+     a.i1 = 0
+     ex.launch[OP_ONE_HOT](a, N * C)
+     var y = tape.variable(ex, dense, N, C, False)
++    comptime if not E.IS_DEVICE:  # SABOTAGE coverage (p090n-arms): nll_loss returns twice its value, host executor only
++        return tape.scale(ex, nll(tape, ex, x, y, reduction), Float32(2))  # SABOTAGE coverage (p090n-arms)
+     return nll(tape, ex, x, y, reduction)
+ 
+ 

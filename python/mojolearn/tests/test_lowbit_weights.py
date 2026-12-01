@@ -153,19 +153,3 @@ def test_mamba1_block_from_packed_weights_equals_fp32_on_materialized(fmt):
     assert _same(lo.forward(x, s1), hi.forward(x, s2))
     x1 = np.ascontiguousarray(x[:, :1, :])
     assert _same(lo.step(x1, s1), hi.step(x1, s2))
-
-
-@pytest.mark.parametrize("fmt", ["bfloat16", "int8"])
-def test_mlp_inference_from_packed_weights(fmt):
-    w = [((np.arange(int(np.prod(s)), dtype=np.float32) % 7 - 3) / 32).reshape(s).astype(np.float32)
-         for s in ((16, 8), (16,), (3, 16), (3,))]
-    packed = lowbit.pack({"weight1": w[0], "weight2": w[2]}, fmt)
-    f32, _ = lowbit.unpack(packed)
-    try:
-        lo = ml.MLPInference(packed["weight1"], w[1], packed["weight2"], w[3])
-        hi = ml.MLPInference(f32["weight1"], w[1], f32["weight2"], w[3])
-    except ImportError as e:
-        pytest.skip(str(e))
-    assert lo.weight_format == fmt
-    x = _hw((64, 8), 51, -1.0, 1.0)
-    assert _same(lo.predict_logits(x), hi.predict_logits(x))

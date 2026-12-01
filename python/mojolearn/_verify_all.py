@@ -108,7 +108,7 @@ _HARNESS_OVERRIDES = ("MOJOLEARN_IDENTITY_N", "MOJOLEARN_IDENTITY_WIDE",
 _REEXEC_ENV = "MOJOLEARN_VERIFY_ALL_REEXEC"
 
 #: a lane with no manifest family is grouped by its leading name
-_ROOT_FAMILIES = (("par-", "parallel drivers"), ("byte-lm", "byte_lm"), ("samba", "samba"),
+_ROOT_FAMILIES = (("par-", "parallel drivers"), ("byte-lm", "byte_lm"),
                   ("tokenizer", "tokenizer"), ("ivf", "ivf"), ("embedding", "embedding"))
 
 
@@ -349,12 +349,7 @@ def side_absent(harness, ml, lane, side):
     GPU, or the missing side of a lane the harness declares one-sided."""
     if side == "gpu" and not vd.gpu_available(ml):
         return vd.NO_GPU
-    absent = harness.one_sided_na(lane, side)
-    if absent is None and hasattr(harness, "gpu_install_na"):
-        # A side this installation does not carry for this lane (a GPU
-        # install's CPU side of SambaStack; GPU_INSTALL_CPU_NA in the harness).
-        absent = harness.gpu_install_na(lane, ml, side)
-    return absent
+    return harness.one_sided_na(lane, side)
 
 
 def run_cell(harness, ml, lane, fixture, data, held, repeats, extra_parts=(), side=None):

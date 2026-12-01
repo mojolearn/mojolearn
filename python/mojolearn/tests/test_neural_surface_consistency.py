@@ -24,4 +24,4 @@ def _defaults(fn, names):
 # test_mlp_batch_refuses_a_list_by_type_not_by_shape exercised the dead Python
 # `_mlp_impl._batch`; the refusal it pinned ("SmallMLPTrainer X must be a
 # float32 array of shape (batch, 8) ... got list") is the native owner's
-# (bindings/small_mlp_native_door.mojo `_batch_in`), lane py-lm-neural.
+# (bindings/small_mlp_native_door.mojo `_batch_in`), lane py-lm-neural; both left with SmallMLPTrainer, 2026-12-01.

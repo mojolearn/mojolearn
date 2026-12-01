@@ -116,7 +116,9 @@ from sequence.moe_weights import moe_weights_put, moe_weights_ptrs, moe_weights_
 from providers.python.sequence_moe_dev_pyapi_unpack import moe_forward_dev_alloc_py
 from providers.python.sequence_moe_dev_pyapi_pack import moe_forward_dev_py
 from core.shared_slot import SharedSlot
-from sequence.small_mlp_entry_device import publish_neural_small_mlp_device
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (`sequence/small_mlp_entry_device.mojo`, the SmallMLPTrainer program's publication in the neural entry table).
 
 #: lane neural-io-2: MoEBlock's forward on resident tensors (sequence/moe_dev.mojo):
 #: x, y and the routing outputs stay on the device (2 x 4 T D bytes over PCIe and four
@@ -317,7 +319,7 @@ def model_import_params_binding(
 # between calls, tensors by handle.
 def small_mlp_program_binding(op: PythonObject, addresses: PythonObject, ints: PythonObject,
     floats: PythonObject) raises -> PythonObject:
-    """SmallMLPTrainer's captured program (autograd/small_mlp_program.mojo)."""
+    """The small-MLP captured program (autograd/small_mlp_program.mojo): `training.mlp_inference_sessions`."""
     var code = Int(py=op)
     if code == SMALL_MLP_PROGRAM_OPEN:
         return small_mlp_program_open_py[DeviceExec, OPS_DEVICE](DeviceExec(), addresses, ints, floats)
@@ -774,9 +776,6 @@ def build__mojolearn_x_sequence() -> PythonObject:
         cnn_member_publish(Int(GLOBAL_NUMERIC_MODE), xseq_vendor_word(COMPILED_VENDOR), Int(XSEQ_DEVICE_OWNER.get_or_create_ptr()))
         sequence_member_publish(Int(GLOBAL_NUMERIC_MODE), xseq_vendor_word(COMPILED_VENDOR), Int(XSEQ_DEVICE_OWNER.get_or_create_ptr()))
         forecast_seq_member_publish(Int(GLOBAL_NUMERIC_MODE), xseq_vendor_word(COMPILED_VENDOR), Int(XSEQ_DEVICE_OWNER.get_or_create_ptr()))
-        # Neural-blocks entry table (core/neural_entry_table.mojo): SmallMLPTrainer's
-        # program; the Python entry remains for its other callers and the boundary tests.
-        publish_neural_small_mlp_device()
         m.def_function[numeric_mode_binding]("x_sequence_numeric_mode")
         m.def_function[vendor_binding]("x_sequence_vendor")
         m.def_function[resident_release_binding]("x_sequence_resident_release")

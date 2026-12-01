@@ -60,7 +60,7 @@ def connect(training):
     metadata_bindings = {}
     entries = ("optimizer_native_api_v1", "training_numeric_mode",
                "linear_forward", "linear_backward", "linear_forward_dev", "linear_backward_dev",
-               "rms_norm_forward", "rms_norm_backward", "embedding_forward", "embedding_backward", "ce_loss", "ce_loss_dev", "optimizer_resident_download", "optimizer_resident_upload",
+               "rms_norm_forward", "rms_norm_backward", "embedding_forward", "embedding_backward", "ce_loss", "ce_loss_dev",
                "chunked_lm_head_v2_loss", "chunked_lm_head_v2_train", "mlp_sessions_rows", "mlp_sessions",
                "residual_dropout", "residual_dropout_backward") + _DEVICE_LAYER_ENTRIES
     optional_entries = ("linear_forward_dev", "linear_backward_dev", "ce_loss_dev", "chunked_lm_head_v2_loss",

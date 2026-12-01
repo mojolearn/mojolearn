@@ -37,7 +37,7 @@ _PROJECTIONS = {
 
 
 class _GpuPrimitives:
-    """The three non-block steps as `SambaStack._forward` spells them."""
+    """The three non-block steps (embedding, final RMSNorm, output head) on the training image."""
 
     name = "_mojolearn_training"
 
@@ -62,8 +62,8 @@ class _GpuPrimitives:
 
 
 class _CpuPrimitives:
-    """The three non-block steps as `SambaInference._run` spells them, at
-    the same addresses in the same order."""
+    """The three non-block steps on the host neural image, at the same
+    addresses in the same order as `_GpuPrimitives`."""
 
     name = "_mojolearn_neural_host"
 
@@ -419,7 +419,7 @@ def _connect_causal_native():
     from types import ModuleType
     admission_context = _numpy_free_context()
     admission_context["native_module_type"] = ModuleType
-    # The neural owner (the transformer, Mamba, Samba, neural block and causal
+    # The neural owner (the transformer, Mamba, neural block and causal
     # entries every neural module reads through `_native_neural_bridge.RUNTIME`),
     # at the neural family's import (lane host-owner-load-1).
     from .._host_import_aliases import connect_owners

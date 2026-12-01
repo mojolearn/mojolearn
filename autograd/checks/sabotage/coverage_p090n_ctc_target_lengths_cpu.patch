@@ -1,0 +1,15 @@
+diff --git a/autograd/nn_ctc_ops.mojo b/autograd/nn_ctc_ops.mojo
+index ca161457f1..34c4edfa48 100644
+--- a/autograd/nn_ctc_ops.mojo
++++ b/autograd/nn_ctc_ops.mojo
+@@ -317,6 +317,10 @@ def ctc_pack(w: Int, a: Args):
+     if k == CTC_IN_LEN:
+         st(a.p3, w, ld(a.p2, r) if a.i2 == 1 else Float32(a.i1))
+     elif k == CTC_TGT_LEN:
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): a target length of 2 packed as 1, host bindings only
++            if ld(a.p1, r) == Float32(2):  # SABOTAGE coverage (p090n-arms)
++                st(a.p3, w, Float32(1))  # SABOTAGE coverage (p090n-arms): the wrong target length
++                return  # SABOTAGE coverage (p090n-arms)
+         st(a.p3, w, ld(a.p1, r))
+     else:
+         st(a.p3, w, ld(a.p0, r * (TW - CTC_LABELS) + k - CTC_LABELS))

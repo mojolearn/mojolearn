@@ -97,7 +97,9 @@ from providers.python.autograd_model_checkpoint_pyapi_pack import model_checkpoi
 from providers.python.sequence_pyapi_door import opt_step_py, rnn_fit_py, rnn_predict_py, mlp_fit_py, mlp_predict_py, layer_norm_py, moe_forward_py
 from providers.python.sequence_pyapi_door import moe_backward_py
 from core.shared_slot import SharedSlot
-from sequence.small_mlp_entry_host import publish_neural_small_mlp_host
+# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+# (`sequence/small_mlp_entry_host.mojo`, the SmallMLPTrainer program's publication in the neural entry table).
 
 
 def host_numeric_mode_binding() raises -> PythonObject:
@@ -229,7 +231,7 @@ def model_import_params_binding(
 # between calls, tensors by handle.
 def small_mlp_program_binding(op: PythonObject, addresses: PythonObject, ints: PythonObject,
     floats: PythonObject) raises -> PythonObject:
-    """SmallMLPTrainer's captured program (autograd/small_mlp_program.mojo)."""
+    """The small-MLP captured program (autograd/small_mlp_program.mojo): `training.mlp_inference_sessions`."""
     var code = Int(py=op)
     if code == SMALL_MLP_PROGRAM_OPEN:
         return small_mlp_program_open_py[HostExec, OPS_HOST](HostExec(), addresses, ints, floats)
@@ -649,9 +651,6 @@ def build__mojolearn_x_sequence_host() -> PythonObject:
         cnn_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(XSEQ_HOST_OWNER.get_or_create_ptr()))
         sequence_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(XSEQ_HOST_OWNER.get_or_create_ptr()))
         forecast_seq_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(XSEQ_HOST_OWNER.get_or_create_ptr()))
-        # Neural-blocks entry table (core/neural_entry_table.mojo): SmallMLPTrainer's
-        # program; the Python entry remains for its other callers and the boundary tests.
-        publish_neural_small_mlp_host()
         m.def_function[host_numeric_mode_binding]("x_sequence_host_numeric_mode")
         m.def_function[host_vendor_binding]("x_sequence_host_vendor")
         m.def_function[host_column_binding]("x_sequence_host_column")

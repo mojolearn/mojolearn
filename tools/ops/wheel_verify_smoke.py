@@ -1255,7 +1255,7 @@ def cmd_lanes(args):
             return 1
     keep = "True" if gpu else "(h.one_sided(n) or ('',))[0] != 'cpu'"
     listed = probe(args.python, "import json, mojolearn as ml, mojolearn._identity_break as h; "
-                   f"lanes = {{n: {{s: h.one_sided_na(n, s) or h.gpu_install_na(n, ml, s) "
+                   f"lanes = {{n: {{s: h.one_sided_na(n, s) "
                    f"for s in ('cpu', 'gpu')}} for n in h.record_lanes() if {keep}}}; "
                    "families = {n: f for f, ns in h.LANE_FRAGMENTS.items() for n in ns}; "
                    "print(json.dumps([lanes, h.PROPERTY_PARTS, families]))", cwd)

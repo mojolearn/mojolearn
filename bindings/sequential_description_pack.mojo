@@ -20,6 +20,8 @@ from bindings.sequential_description_unpack import (
 )
 from bindings.sequential_keys_unpack import sequential_keys
 from bindings.nn_optim_compile_pack import nn_optim_compile_words
+from bindings.nn_optim_compile_pack import NN_X_FULL, NN_X_LOG_INPUT, NN_X_MARGIN  # lane p090n-optim
+from autograd.nn_optim import NN_SCHED_LINEAR  # lane p090n-optim
 from bindings.py_balanced import py_item
 # nn-blocks-pgseq begin
 from bindings.nn_pgseq_compile_pack import pgseq_compile_groups
@@ -577,10 +579,31 @@ def _sequential_add_named(mut mods: NativeModules, model: PythonObject, kind: St
         args = Python.list(t_heads, t_states, 0, 0, 0, 0)
     # lm_head (lane neural-blocks-3-lm)
     elif kind == "lm_head":
-        var options = _arguments(mods, kind, supplied, keywords, Python.tuple("vocab"), Python.tuple(None), 1)
-        var vocab = _positive(options[0], "vocab", 2, context)
-        a0 = PythonObject(vocab)
-        args = Python.list(vocab, 0, 0, 0, 0, 0)
+        # p090n-blocks: `tie` names an earlier embedding layer whose table the head reads (words (vocab, tie, 1, 0,
+        # 0, 0); an untied head's words are those of before); vocab then defaults to the embedding's
+        var options = _arguments(mods, kind, supplied, keywords, Python.tuple("vocab", "tie"),
+                                 Python.tuple(None, None), 0)
+        if options[1] is None:
+            if options[0] is None:
+                raise Error("TypeError: lm_head is missing vocab")
+            var vocab = _positive(options[0], "vocab", 2, context)
+            a0 = PythonObject(vocab)
+            args = Python.list(vocab, 0, 0, 0, 0, 0)
+        else:
+            var tlayers = py_item(sequential_fields(model), nk[].k__layers)
+            if not _integer(options[1], context) or Bool(py=options[1] < PythonObject(0)) or Bool(
+                    py=options[1] >= PythonObject(len(tlayers))):
+                raise Error("tie must be the index of an earlier layer")
+            var tie = Int(py=options[1])
+            var tied = tlayers[tie]
+            if Int(py=tied[0]) != Int(py=codes["embedding"]):
+                raise Error("tie must name an embedding layer")
+            var table_rows = Int(py=tied[4][0])
+            if options[0] is not None and _positive(options[0], "vocab", 2, context) != table_rows:
+                raise Error("vocab must equal the tied embedding's num_embeddings")
+            a0 = PythonObject(table_rows)
+            a1 = PythonObject(tie)
+            args = Python.list(table_rows, tie, 1, 0, 0, 0)
     # end lm_head
     elif kind == "rnn" or kind == "lstm" or kind == "gru" or kind == "projected_lstm":
         # nn-recurrent begin: PyTorch's num_layers, dropout, bidirectional, and the output (every step's state or
@@ -945,6 +968,155 @@ def _added_kind(mut mods: NativeModules, kind: String, supplied: PythonObject, k
     # fft-3: afno2d always takes its hidden_size, so it is tested here too, after flip (autograd/nn_afno.mojo)
     elif kind == "afno2d":
         _afno_layer(mods, kind, supplied, keywords, b, context, a0, a1, f, args)
+    # nn-extra begin (lane post090-neural-1; autograd/nn_extra.mojo codes 84, 86, 90 .. 94): a0 = 1 marks given
+    # arguments (a1 = 1 a given dim), so a bare add, whose words are all zero, takes PyTorch's defaults when the
+    # description is parsed; relu6, selu, softsign, tanhshrink and logsigmoid take no arguments (the last branch)
+    elif kind == "hardtanh" or kind == "threshold":
+        var hard = kind == "hardtanh"
+        var options = _arguments(mods, kind, supplied, keywords,
+                                 Python.tuple("min_val", "max_val") if hard else Python.tuple("threshold", "value"),
+                                 Python.tuple(-1.0, 1.0) if hard else Python.tuple(None, None), 0 if hard else 2)
+        var first = Float32(Float64(py=py_call(b.float, options[0])))
+        var second = Float32(Float64(py=py_call(b.float, options[1])))
+        var pair = "min_val and max_val" if hard else "threshold and value"
+        if not isfinite(first) or not isfinite(second):
+            raise Error(pair + " must be finite numbers")
+        if hard and not (second > first):
+            raise Error("max_val must be greater than min_val")
+        var second_bits = Int(bitcast[DType.int32](second))
+        a0 = PythonObject(1)
+        a1 = PythonObject(second_bits)
+        f = py_call(b.float, options[0])
+        args = Python.list(1, second_bits, 0, 0, 0, 0)
+    elif kind == "celu" or kind == "hardshrink" or kind == "softshrink":
+        var label = "alpha" if kind == "celu" else "lambd"
+        var options = _arguments(mods, kind, supplied, keywords, Python.tuple(label),
+                                 Python.tuple(1.0 if kind == "celu" else 0.5), 0)
+        var value = Float32(Float64(py=py_call(b.float, options[0])))
+        if not isfinite(value):
+            raise Error(label + " must be a finite number")
+        if kind == "celu" and value == Float32(0):
+            raise Error("alpha must not be 0")
+        if kind == "softshrink" and value < Float32(0):
+            raise Error("lambd must be 0 or greater")
+        a0 = PythonObject(1)
+        f = py_call(b.float, options[0])
+        args = Python.list(1, 0, 0, 0, 0, 0)
+    elif kind == "softmin" or kind == "glu":
+        var options = _arguments(mods, kind, supplied, keywords, Python.tuple("dim"), Python.tuple(-1), 0)
+        if not _integer(options[0], context):
+            raise Error("dim must be an integer axis")
+        a0 = py_call(b.int, options[0])
+        a1 = PythonObject(1)
+        args = Python.list(a0, 1, 0, 0, 0, 0)
+    # nn-extra end
+    # p090n-blocks begin (autograd/nn_block_kinds.mojo codes 96, 98): mamba1_block and mamba3_block take no
+    # arguments (a bare add's zero words are their description)
+    elif kind == "mamba2_block":
+        var options = _arguments(mods, kind, supplied, keywords, Python.tuple("dt_limit"),
+                                 Python.tuple(Python.tuple(0.0, py_call(b.float, PythonObject("inf")))), 0)
+        var lim = options[0]
+        if not Bool(py=py_call(b.isinstance, lim, Python.tuple(b.tuple, b.list))) or len(lim) != 2:
+            raise Error("dt_limit must be a (lo, hi) pair of floats")
+        var lo = Float32(Float64(py=py_call(b.float, lim[0])))
+        var hi = Float32(Float64(py=py_call(b.float, lim[1])))
+        if not isfinite(lo) or not (lo >= Float32(0)) or not (hi > lo):
+            raise Error("dt_limit must be (lo, hi) with 0 <= lo < hi (hi may be inf)")
+        var hi_bits = Int(bitcast[DType.int32](hi))
+        a1 = PythonObject(hi_bits)
+        f = py_call(b.float, lim[0])
+        args = Python.list(0, hi_bits, 0, 0, 0, 0)
+    elif kind == "transformer_block":
+        # TransformerBlock's options under its names and defaults (head_dim is d_model // n_heads; rope_scaling
+        # and attn_softcap are refused by name: mojolearn.TransformerBlock takes them)
+        var options = _arguments(mods, kind, supplied, keywords,
+            Python.tuple("n_heads", "intermediate_size", "n_kv_heads", "window", "rope_theta", "rope_dim",
+                         "rope_scaling", "qkv_bias", "o_bias", "norm", "norm_eps", "norm_bias", "mlp", "mlp_bias",
+                         "qk_norm", "attn_softcap"),
+            Python.tuple(None, None, None, 0, 10000.0, None, None, False, False, "rmsnorm", 1e-6, False, "swiglu",
+                         False, False, None), 2)
+        var heads = _positive(options[0], "n_heads", 1, context)
+        var inter = _positive(options[1], "intermediate_size", 1, context)
+        var kv = heads
+        if options[2] is not None:
+            kv = _positive(options[2], "n_kv_heads", 1, context)
+        if heads % kv != 0:
+            raise Error("n_heads must be a multiple of n_kv_heads")
+        if not _integer(options[3], context) or Bool(py=options[3] < PythonObject(0)):
+            raise Error("window must be an integer >= 0")
+        var window = Int(py=options[3])
+        var theta = Float32(Float64(py=py_call(b.float, options[4])))
+        if not isfinite(theta) or not (theta > Float32(0)):
+            raise Error("rope_theta must be a finite positive number")
+        var rope_dim = 0
+        if options[5] is not None:
+            rope_dim = _positive(options[5], "rope_dim", 2, context)
+            if rope_dim > 0xFFFF:
+                raise Error("rope_dim must be at most 65535")
+        if options[6] is not None:
+            raise Error("ValueError: transformer_block does not take rope_scaling; mojolearn.TransformerBlock does")
+        if options[15] is not None:
+            raise Error("ValueError: transformer_block does not take attn_softcap; mojolearn.TransformerBlock does")
+        var flags = 0
+        var bit_names = Python.tuple("qkv_bias", "o_bias", "norm_bias", "mlp_bias", "qk_norm")
+        var bit_slots: List[Int] = [7, 8, 11, 13, 14]
+        for k in range(5):  # small-loop(5 boolean options): admission, no data
+            var v = options[bit_slots[k]]
+            if not Bool(py=py_call(b.isinstance, v, b.bool)):
+                raise Error(String(bit_names[k]) + " must be True or False")
+            if Bool(py=v):
+                flags |= 1 << k
+        var norm = String(py_call(b.str, options[9])) if Bool(py=py_call(b.isinstance, options[9], b.str)) else String("")
+        var nk_kind = 0 if norm == "rmsnorm" else (1 if norm == "layernorm" else (2 if norm == "rmsnorm_offset" else -1))
+        if nk_kind < 0:
+            raise Error("norm must be 'rmsnorm', 'layernorm' or 'rmsnorm_offset'")
+        var mlp = String(py_call(b.str, options[12])) if Bool(py=py_call(b.isinstance, options[12], b.str)) else String("")
+        var mk_kind = -1
+        if mlp == "swiglu":
+            mk_kind = 0
+        elif mlp == "gelu":
+            mk_kind = 1
+        elif mlp == "gelu_tanh":
+            mk_kind = 2
+        elif mlp == "geglu":
+            mk_kind = 3
+        elif mlp == "geglu_tanh":
+            mk_kind = 4
+        if mk_kind < 0:
+            raise Error("mlp must be 'swiglu', 'gelu', 'gelu_tanh', 'geglu' or 'geglu_tanh'")
+        var eps = Float32(Float64(py=py_call(b.float, options[10])))
+        if not isfinite(eps) or not (eps > Float32(0)):
+            raise Error("norm_eps must be a finite positive number")
+        # autograd/nn_block_kinds.mojo _TF_*: the five flags, the norm (2 bits at 5), the MLP (3 bits at 7),
+        # rope_dim (16 bits at 10)
+        flags |= (nk_kind << 5) | (mk_kind << 7) | (rope_dim << 10)
+        var eps_bits = Int(bitcast[DType.int32](eps))
+        a0 = PythonObject(heads)
+        a1 = PythonObject(kv)
+        f = py_call(b.float, options[4])
+        args = Python.list(heads, kv, inter, window, flags, eps_bits)
+    # p090n-blocks end
+    # p090n-kinds2 begin (autograd/nn_moe.mojo code 99): MoEBlock's arguments under its names and defaults; hidden_size
+    # is the input's last axis
+    elif kind == "moe":
+        var options = _arguments(mods, kind, supplied, keywords,
+                                 Python.tuple("intermediate_size", "num_experts", "top_k", "norm_topk_prob",
+                                              "hidden_act"),
+                                 Python.tuple(None, 8, 2, True, "silu"), 1)
+        var inter = _positive(options[0], "intermediate_size", 1, context)
+        var experts = _positive(options[1], "num_experts", 1, context)
+        var top_k = _positive(options[2], "top_k", 1, context)
+        if top_k > experts:
+            raise Error("ValueError: top_k must be between 1 and num_experts")
+        if not Bool(py=py_call(b.isinstance, options[3], b.bool)):
+            raise Error("norm_topk_prob must be True or False")
+        if not Bool(py=py_call(b.isinstance, options[4], b.str)) or String(py_call(b.str, options[4])) != "silu":
+            raise Error("NotImplementedError: moe supports hidden_act='silu' only (MoEBlock's activation)")
+        var renorm = 1 if Bool(py=options[3]) else 0
+        a0 = PythonObject(inter)
+        a1 = PythonObject(experts)
+        args = Python.list(inter, experts, top_k, renorm, 0, 0)
+    # p090n-kinds2 end
     else:
         raise Error("TypeError: " + kind + " takes no arguments")
 
@@ -1013,6 +1185,7 @@ comptime _CODE_BRANCH = 19
 comptime _CODE_CONCAT = 20
 # lane neural-blocks: the multiply layer (autograd/model_blocks.mojo LAYER_MULTIPLY) reads an earlier output
 comptime _CODE_MULTIPLY = 37
+comptime _CODE_LM_HEAD = 45  # p090n-blocks: the tied head's reference is renumbered (autograd/model_blocks.mojo)
 # lane nn-layers-3d: the two layers _sample_shape_here appends to a partial model so it parses
 comptime _CODE_FLATTEN = 11
 comptime _CODE_LINEAR = 1
@@ -1062,6 +1235,11 @@ def _emit(mut mods: NativeModules, model: PythonObject, sub: PythonObject, entry
             if src >= -1:
                 py_setitem(args, 2, _remap(src, base, entry))
         # nn-attention end
+        # p090n-blocks: a tied lm_head's embedding (a1, when a2 is 1) is a layer of the sub-model
+        elif code == _CODE_LM_HEAD and Int(py=args[2]) == 1:
+            var tied = _remap(Int(py=args[1]), base, entry)
+            py_setitem(args, 1, tied)
+            a1 = PythonObject(tied)
         _ = py_call(layers.append, Python.tuple(layer[0], a0, a1, layer[3], py_call(b.tuple, args)))
     return entry if count == 0 else base + count - 1
 
@@ -1182,9 +1360,12 @@ def sequential_compile(mut mods: NativeModules, model: PythonObject, parts: Pyth
     # compile's 45 options arrive as two tuples (python/mojolearn/_x_sequence_model.py: options 0..19, 20..44;
     # a literal tuple of more than 30 values is built through a list in the wrapper), joined once here
     # (nn-blocks-pgseq: a third tuple holds param_groups and no_decay)
-    if len(parts) != 2 and len(parts) != 3:
+    # lane p090n-optim: a fourth tuple holds this lane's optimizer, schedule, training and loss arguments
+    # (bindings/nn_optim_compile_pack.mojo NN_COMPILE_EXTRA)
+    if len(parts) != 2 and len(parts) != 3 and len(parts) != 4:
         raise Error("TypeError: compile takes its options as two tuples")
     var options = parts[0] + parts[1]
+    var extra = parts[3] if len(parts) == 4 else PythonObject(None)
     var loss = options[0]
     var optimizer = options[1]
     var schedule = options[9]
@@ -1201,9 +1382,11 @@ def sequential_compile(mut mods: NativeModules, model: PythonObject, parts: Pyth
     py_setitem(out, nk[].k_sched, py_item(context, nk[].k_schedule_codes)[schedule])
     # lane nn-optim: every optimizer's words (flags, f1, f2, eps, weight_decay, f7) and the schedule's arguments,
     # with each optimizer's defaults, admitted by the fit's own admission body
-    nn_optim_compile_words(out, options, String(optimizer), Int(py=py_item(out, nk[].k_sched)), b)
+    nn_optim_compile_words(out, options, String(optimizer), Int(py=py_item(out, nk[].k_sched)), b, extra)
     py_setitem(out, nk[].k_step_size, py_call(b.int, options[10]))
-    py_setitem(out, nk[].k_gamma, py_call(b.float, options[11]))
+    # lane p090n-optim: gamma defaults to None, 0.1 here (StepLR, MultiStepLR, ExponentialLR); cyclic's exp_range
+    # reads its own default 1.0 into the schedule's words
+    py_setitem(out, nk[].k_gamma, PythonObject(0.1) if options[11] is None else py_call(b.float, options[11]))
     # nn-losses begin: one loss scalar word, the Huber delta, the smooth_l1 beta or the bce_with_logits
     # pos_weight (autograd/model.mojo FitConfig.huber_delta); the reduction's code rides in the loss word
     var reduction = options[15]
@@ -1227,13 +1410,44 @@ def sequential_compile(mut mods: NativeModules, model: PythonObject, parts: Pyth
         var blank_index = Int(py=py_call(b.int, blank))
         scalar = PythonObject(Float64(-1 - blank_index) if zero_infinity else Float64(blank_index))
     # nn-losses-2 end
+    # lane p090n-optim: poisson_nll's variant (0 log_input, 1 not, 2 log_input and full, 3 full), hinge_embedding's
+    # margin, 1 for bce, soft_margin and multilabel_soft_margin (autograd/model.mojo LOSS_BCE ..)
+    elif loss_name == "poisson_nll":
+        if extra is None:
+            raise Error("TypeError: compile takes poisson_nll's log_input and full in its fourth options tuple")
+        var variant = (0 if Bool(py=extra[NN_X_LOG_INPUT]) else 1) + (2 if Bool(py=extra[NN_X_FULL]) else 0)
+        scalar = PythonObject(Float64(variant))
+    elif loss_name == "hinge_embedding":
+        if extra is None:
+            raise Error("TypeError: compile takes hinge_embedding's margin in its fourth options tuple")
+        scalar = extra[NN_X_MARGIN]
+        if scalar is None or py_type(scalar) is b.bool or py_type(scalar) is b.str:
+            raise Error("TypeError: margin must be a number")
+    elif loss_name == "bce" or loss_name == "soft_margin" or loss_name == "multilabel_soft_margin":
+        scalar = PythonObject(1.0)
+    # lane p090n-loss2: multi_margin's margin (MultiMarginLoss's, default 1.0, the same `margin` keyword); its p
+    # rides in compile's loss words (bindings/nn_optim_compile_pack.mojo)
+    elif loss_name == "multi_margin":
+        if extra is None:
+            raise Error("TypeError: compile takes multi_margin's margin in its fourth options tuple")
+        scalar = extra[NN_X_MARGIN]
+        if scalar is None or py_type(scalar) is b.bool or py_type(scalar) is b.str:
+            raise Error("TypeError: margin must be a number")
     py_setitem(out, nk[].k_huber_delta, py_call(b.float, scalar))
     py_setitem(out, nk[].k_reduction, py_item(context, nk[].k_reduction_codes)[reduction])
     # nn-losses end
     py_setitem(out, nk[].k_tol, py_call(b.float, options[13]))
     py_setitem(out, nk[].k_n_iter_no_change, py_call(b.int, options[14]))
     # nn-blocks-pgseq begin: param_groups and no_decay, admitted and stored once here (none: nothing stored)
-    if len(parts) == 3:
+    if len(parts) >= 3:
+        # lane p090n-optim: parameter groups run the optimizers and schedules before this lane's
+        var opt_name = String(optimizer)
+        if (parts[2][0] is not None or parts[2][1] is not None) and (
+            opt_name == "nadam" or opt_name == "adamax" or opt_name == "radam" or opt_name == "adadelta"
+            or Int(py=py_item(out, nk[].k_sched)) >= NN_SCHED_LINEAR
+        ):
+            raise Error("ValueError: param_groups and no_decay are not available with " + opt_name
+                        + " or the schedule " + String(schedule))
         pgseq_compile_groups(out, options, String(optimizer), Int(py=py_item(out, nk[].k_sched)),
                              Int(py=py_item(out, nk[].k_opt)), parts[2][0], parts[2][1], b, context)
     # nn-blocks-pgseq end

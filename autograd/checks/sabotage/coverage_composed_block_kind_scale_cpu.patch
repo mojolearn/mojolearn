@@ -1,0 +1,19 @@
+diff --git a/autograd/nn_block_kinds.mojo b/autograd/nn_block_kinds.mojo
+index 53f1e8521f..5934fc958c 100644
+--- a/autograd/nn_block_kinds.mojo
++++ b/autograd/nn_block_kinds.mojo
+@@ -49,6 +49,7 @@ head's: one fixed order on every column), before the optimizer step.
+ """
+ from std.math import isfinite
+ from std.memory import bitcast
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-blocks): the side switch
+ from sequence.exec_trait import Exec
+ from sequence.exec_device import DeviceExec
+ from sequence.ops import FP, Args, OP_FILL
+@@ -758,4 +759,6 @@ def nbk_forward[E: Exec](
+     if nq > 0:
+         saved.p2 = sq[1]
+     var inputs: List[Tensor] = [h, w]
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-blocks): the block layer's output doubled, host bindings only
++        return tape.scale(ex, tape.custom_nd(ex, inputs, y, shape, step_train_tag(scode), saved), Float32(2))  # SABOTAGE coverage (p090n-blocks): the fault
+     return tape.custom_nd(ex, inputs, y, shape, step_train_tag(scode), saved)

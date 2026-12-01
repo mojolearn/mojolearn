@@ -1464,7 +1464,7 @@ FAMILY_ALIASES = {
     "parallel_ensemble": "ensemble", "parallel_graph": "manifold", "parallel_neighbors": "neighbors",
     "parallel_neighbors_reference": "neighbors", "parallel_preprocessing": "preprocessing",
     "parallel_classical": "multi_gpu",
-    "mamba": "neural_inference", "transformer": "neural_inference", "samba": "neural_inference",
+    "mamba": "neural_inference", "transformer": "neural_inference",
     "byte_lm": "language_model", "embedding": "neural_network", "ops": "ops", "importers": "ops",
     "cholesky": "linalg", "linalg_fast": "linalg", "neighbors_reference": "neighbors"}
 

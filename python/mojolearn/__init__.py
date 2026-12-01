@@ -164,7 +164,7 @@ _LAZY_NAMES = {
     "SpectralClustering": "._spectral_impl", "SpectralEmbedding": "._spectral_impl",
     "DiffusionMap": "._spectral_impl",
     "manifold": None, "umap": None, "UMAP": ".umap",
-    "neural_network": None, "SmallMLPTrainer": ".neural_network",
+    "neural_network": None,
     # The CPU inference and language-model names (cpu-gpu-cleanup c-core,
     # 2026-10-02; cgr-py 2026-10-03), lazy before this lane too: a GPU install
     # importing the package loads no CPU-side module.
@@ -185,7 +185,6 @@ _LAZY_NAMES = {
     "ops": None,
     "importers": None,
     "import_model": ".importers",
-    "MLPInference": ".neural_inference", "SambaInference": ".neural_inference",
     "SVC": "._svm_impl", "SVR": "._svm_impl",
     "svm": None, "LinearSVC": ".svm", "LinearSVR": ".svm",
     "ARIMA": "._arima_impl",
@@ -223,9 +222,7 @@ _LAZY_NAMES = {
     "Mamba2Block": "._mamba_impl", "Mamba2State": "._mamba_impl", "Mamba3Block": "._mamba_impl",
     "Mamba3State": "._mamba_impl",
     "transformer": None, "TransformerBlock": "._transformer_impl", "TransformerState": "._transformer_impl",
-    "SambaConfig": "._samba_impl", "SambaStack": "._samba_impl",
     "parallel_training": None, "ParallelByteLanguageModelTrainer": ".parallel_training",
-    "ParallelNeuralTrainer": ".parallel_training",
     "parallel_classical": None, "parallel_ensemble": None, "parallel_forecasting": None,
     "parallel_gaussian_process": None, "parallel_graph": None, "parallel_ivf": None,
     "parallel_model_selection": None, "parallel_neighbors": None, "parallel_neighbors_reference": None,
@@ -322,6 +319,7 @@ _LAZY_NAMES = {
     "CrostonSBA": "._expansion_sequence", "ETS": "._expansion_sequence", "DampedETS": "._expansion_sequence",
     "GARCH": "._expansion_sequence", "ProphetForecaster": "._expansion_sequence",
     "MoEBlock": "._expansion_sequence", "Sequential": "._expansion_sequence", "UNet": "._expansion_sequence",
+    "LanguageModel": "._expansion_sequence",  # lane p090n-bytelm
     "Conv3d": "._expansion_sequence", "ConvTranspose2d": "._expansion_sequence",  # nn-layers-3d
     "ConvTranspose3d": "._expansion_sequence", "Upsample": "._expansion_sequence",  # nn-layers-3d
     "SCVI": "._expansion_sequence",  # lane scvi-2
@@ -437,7 +435,6 @@ __all__ = [
     "parallel_preprocessing",
     "DistributedIVFIndex",
     "ParallelByteLanguageModelTrainer",
-    "ParallelNeuralTrainer",
     "model_selection",
     "cross_val_score",
     "preprocessing",
@@ -447,8 +444,6 @@ __all__ = [
     "SGD",
     "Adam",
     "AdamW",
-    "SambaConfig",
-    "SambaStack",
     "ARIMA",
     "AgglomerativeClustering",
     "Cholesky",
@@ -486,8 +481,6 @@ __all__ = [
     "BpeTokenizer",
     "lm_corpus",
     "GPT2Tokenizer",
-    "MLPInference",
-    "SambaInference",
     "IsolationForest",
     "KMeans",
     "KNeighborsClassifier",
@@ -522,7 +515,6 @@ __all__ = [
     "Ridge",
     "TruncatedSVD",
     "UMAP",
-    "SmallMLPTrainer",
     "SmallByteLanguageModelTrainer",
     "ByteLanguageModelConfig",
     "LanguageModelConfig",
