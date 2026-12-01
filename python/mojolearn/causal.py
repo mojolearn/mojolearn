@@ -31,7 +31,7 @@ _CURVE_PERFECT_QINI = 3
 _SCORE_UPLIFT = 0
 _SCORE_QINI = 1
 
-_DEFAULT_CLIP = (1e-3, 1 - 1e-3)
+_DEFAULT_CLIP = (1e-3, 0.999)
 
 
 class LogisticRegressionPropensityModel:

@@ -195,7 +195,7 @@ def inference(estimate: Float64, stderr: Float64, alpha: Float64) -> Inference:
     the standard error is not a positive finite number)."""
     if not (stderr > 0.0) or stderr != stderr:
         return Inference(canon_nan(estimate), canon_nan(stderr), nan_word(), nan_word(), nan_word())
-    var z = normal_quantile(1.0 - 0.5 * alpha)
+    var z = normal_quantile(1.0 - mul(0.5, alpha))
     var half = mul(z, stderr)
     return Inference(estimate, stderr, estimate - half, estimate + half, canon_nan(two_sided_p(estimate / stderr)))
 

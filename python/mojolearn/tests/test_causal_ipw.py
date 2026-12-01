@@ -17,7 +17,7 @@ HALF = [0.5, 0.5, 0.5, 0.5]
 def test_defaults():
     est = causal.IPWEstimator()
     assert est.estimand == "ate" and est.weighting == "hajek" and est.propensity_model is None
-    assert est.clip_bounds == (1e-3, 1 - 1e-3) and est.trim is None and est.alpha == 0.05 and est.device is None
+    assert est.clip_bounds == (1e-3, 0.999) and est.trim is None and est.alpha == 0.05 and est.device is None
     m = causal.LogisticRegressionPropensityModel()
     assert m.C == 1.0 and m.penalty == "l2" and m.max_iter == 1000 and m.fit_intercept is True
 
