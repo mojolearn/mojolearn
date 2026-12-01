@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The host column of the drug-development family (lane nf-pharmadev, 2026-12-01): every unit (a subject) is
+independent, so the units are split into contiguous ranges across the host cores (`host_parallelize`) and each task
+runs the same unit bodies the device kernels run (pharmadev/kernels.mojo). The words do not depend on the split."""
+from std.sys.info import num_physical_cores
+from std.sys.compile import is_defined
+from std.memory import bitcast
+from core.host_parallel import host_parallelize
+from pkpd.bodies import FPtr, IPtr
+from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr, pk_iptr
+from pharmadev.units import pd_nca_unit
+
+#: Units per task below which a split is not worth a task (cost reasoning: one unit is at least a few hundred
+#: float32 operations; a task costs a pool wake-up).
+comptime _MIN_UNITS_PER_TASK = 4
+
+#: The host sabotage build (-D MOJOLEARN_HOST_SABOTAGE=1, the CPU gate's negative control): every unit's first output
+#: word has its lowest bit flipped. Compiled out of every other build.
+comptime PD_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
+
+
+@always_inline
+def _sabotage(p: FPtr, at: Int):
+    comptime if PD_HOST_SABOTAGE:
+        p[at] = bitcast[DType.float32](bitcast[DType.uint32](p[at]) ^ UInt32(1))
+
+
+def _tasks(units: Int) -> Int:
+    var cores = num_physical_cores()
+    var t = (units + _MIN_UNITS_PER_TASK - 1) // _MIN_UNITS_PER_TASK
+    var cap = 4 * cores if cores > 0 else 1
+    if t > cap:
+        t = cap
+    return t if t > 1 else 1
+
+
+def pd_nca_host(aa: Int, pp: Int, ff: Int) raises:
+    var subjects = pk_word(pp, 0)
+    var rows = pk_word(pp, 1)
+    var auc_method = pk_word(pp, 2)
+    var route = pk_word(pp, 3)
+    var min_points = pk_word(pp, 4)
+    var allow_tmax = pk_word(pp, 5) != 0
+    var first_tmax = pk_word(pp, 6) != 0
+    var adj_factor = Float32(pk_real(ff, 0))
+    var ws_list = List[Float32](length=2 * rows, fill=Float32(0))
+    var t = pk_fptr(pk_word(aa, 0))
+    var c = pk_fptr(pk_word(aa, 1))
+    var off = pk_iptr(pk_word(aa, 2))
+    var dose = pk_fptr(pk_word(aa, 3))
+    var dur = pk_fptr(pk_word(aa, 4))
+    var dst = pk_fptr(pk_word(aa, 5))
+    var ist = pk_iptr(pk_word(aa, 6))
+    var ws = ws_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var tasks = _tasks(subjects)
+    var chunk = (subjects + tasks - 1) // tasks
+
+    def task(k: Int) {imm}:
+        for s in range(k * chunk, min((k + 1) * chunk, subjects)):
+            pd_nca_unit(auc_method, route, min_points, allow_tmax, first_tmax, adj_factor, t, c, off, dose, dur, ws,
+                        dst, ist, rows, subjects, s)
+            _sabotage(dst, s)   # the subject's first output word (Cmax, row 0 of the output)
+
+    host_parallelize(task, tasks)
+    _ = ws_list^

@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Typed transport of the drug-development requests (pharmadev/pharmadev_api.mojo) shared by the device and host
+tables (pharmadev/pharmadev_device.mojo, pharmadev/pharmadev_host.mojo): the ABI checks and the first refused unit.
+The door has refused every malformed public argument by name before a request is built; these checks refuse a
+malformed request (a programming error), never user data. The word readers are the pkpd family's
+(pkpd/pkpd_dispatch.mojo), called, not copied."""
+from pkpd.bodies import IPtr
+from pkpd.pkpd_dispatch import pk_word, pk_iptr
+from core.host_parallel import host_parallelize
+from pharmadev.codes import PD_AUC_LINEAR, PD_AUC_LINLOG, PD_NCA_INTS
+from pharmadev.pharmadev_api import PD_MODE, PD_NCA
+
+#: Units per host task of the first-failure scan: one status word each.
+comptime _PD_STATUS_CHUNK = 65536
+
+
+def pd_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int) raises:
+    if result == 0 or (na > 0 and aa == 0) or (np > 0 and pp == 0) or (nf > 0 and ff == 0):
+        raise Error("pharmadev ABI: missing request or result span")
+    if operation == PD_MODE:
+        if na != 0 or np != 0 or nf != 0:
+            raise Error("pharmadev ABI: mode takes no arguments")
+        return
+    if operation == PD_NCA:
+        if na != 7 or np != 7 or nf != 1:
+            raise Error("pharmadev ABI: invalid nca request")
+        var subjects = pk_word(pp, 0)
+        var rows = pk_word(pp, 1)
+        var method = pk_word(pp, 2)
+        if subjects < 1 or rows < 1 or method < PD_AUC_LINEAR or method > PD_AUC_LINLOG or pk_word(pp, 4) < 3:
+            raise Error("pharmadev ABI: invalid nca sizes")
+        return
+    raise Error("pharmadev ABI: unknown operation")
+
+
+def pd_answer(result: Int, value: Int):
+    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
+
+
+def _first_nonzero(at: IPtr, units: Int, stride: Int) -> Int:
+    """The first unit whose word at[unit * stride] is not 0, or -1: each task finds its chunk's first, then the
+    lowest task with one answers."""
+    var chunk = _PD_STATUS_CHUNK
+    var tasks = (units + chunk - 1) // chunk
+    var firsts = List[Int](length=max(1, tasks), fill=-1)
+    var fp = firsts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+    def scan(task: Int) {imm at, imm fp, imm units, imm stride, imm chunk}:
+        for i in range(task * chunk, min(units, (task + 1) * chunk)):  # the task's units
+            if at[i * stride] != Int32(0):
+                fp[task] = i
+                return
+
+    host_parallelize(scan, tasks)
+    for t in range(tasks):  # driver-loop: over the scan's tasks (one per chunk of units), lowest first
+        if firsts[t] >= 0:
+            return firsts[t]
+    return -1
+
+
+def pd_first_failure(operation: Int, aa: Int, pp: Int) -> Int:
+    """The first unit refused for its rows, or -1 (one pass over the status words after the run)."""
+    return _first_nonzero(pk_iptr(pk_word(aa, 6)), pk_word(pp, 0), PD_NCA_INTS)

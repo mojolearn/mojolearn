@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: Apache-2.0
+"""mojolearn.pharmadev at the Python API boundary (lane nf-pharmadev, 2026-12-01): what nca and bioequivalence admit,
+refuse and return. The numerical checks of the bodies are native (pharmadev/checks/, run as
+checks/native_tests/pharmadev_check.mojo); no reference here is computed with NumPy math: the expected values are
+stored words of the inputs (a maximum is one of the given concentrations) or written out."""
+import numpy as np
+import pytest
+
+from mojolearn import pharmadev
+
+_NCA_KEYS = (
+    "cmax", "tmax", "tlast", "clast_obs", "auclast", "aumclast", "lambda_z", "r_squared", "adj_r_squared",
+    "lambda_z_intercept", "lambda_z_time_first", "span_ratio", "half_life", "clast_pred", "aucinf_obs",
+    "aucinf_pred", "aucpext_obs", "aucpext_pred", "aumcinf_obs", "aumcinf_pred", "mrt_obs", "cl_obs", "vz_obs",
+    "vss_obs",
+)
+
+
+def _profiles():
+    t = np.array([0, 1, 2, 4, 8, 12, 0, 1, 2, 4, 8, 12], dtype=np.float32)
+    c = np.array([0, 5, 4, 2.5, 1, 0.4, 0, 3, 3.5, 2, 0.8, 0.3], dtype=np.float32)
+    ids = np.repeat(np.array([7, 9], dtype=np.int64), 6)
+    return t, c, ids
+
+
+def test_nca_returns_every_column_per_subject():
+    t, c, ids = _profiles()
+    r = pharmadev.nca(c, t, subject=ids, dose=np.array([100.0, 50.0], dtype=np.float32))
+    assert set(_NCA_KEYS) | {"lambda_z_n_points", "subject"} == set(r)
+    for k in _NCA_KEYS:
+        a = np.asarray(r[k])
+        assert a.shape == (2,) and a.dtype == np.float32, k
+    assert np.asarray(r["lambda_z_n_points"]).dtype == np.int32
+    np.testing.assert_array_equal(np.asarray(r["subject"]), [7, 9])
+    np.testing.assert_array_equal(np.asarray(r["cmax"]), np.array([5.0, 3.5], dtype=np.float32))
+    np.testing.assert_array_equal(np.asarray(r["tmax"]), np.array([1.0, 2.0], dtype=np.float32))
+    # no dose: clearance and volume are NaN; the extravascular route leaves vss NaN
+    r2 = pharmadev.nca(c, t, subject=ids)
+    assert np.all(np.isnan(np.asarray(r2["cl_obs"]))) and np.all(np.isnan(np.asarray(r2["vss_obs"])))
+
+
+def test_nca_device_cpu_matches_default():
+    t, c, ids = _profiles()
+    a = pharmadev.nca(c, t, subject=ids, dose=10.0)
+    b = pharmadev.nca(c, t, subject=ids, dose=10.0, device="cpu")
+    for k in _NCA_KEYS:
+        np.testing.assert_array_equal(np.asarray(a[k]), np.asarray(b[k]))
+
+
+def test_nca_refusals():
+    t, c, ids = _profiles()
+    with pytest.raises(ValueError, match="time"):
+        pharmadev.nca(c, t[:-1])
+    bad = t.copy()
+    bad[2] = 0.5
+    with pytest.raises(ValueError, match="increase strictly"):
+        pharmadev.nca(c, bad, subject=ids)
+    neg = c.copy()
+    neg[3] = -1.0
+    with pytest.raises(ValueError, match="negative"):
+        pharmadev.nca(neg, t, subject=ids)
+    with pytest.raises(ValueError, match="auc_method"):
+        pharmadev.nca(c, t, auc_method="log")
+    with pytest.raises(ValueError, match="route"):
+        pharmadev.nca(c, t, route="oral")
+    with pytest.raises(ValueError, match="min_hl_points"):
+        pharmadev.nca(c, t, min_hl_points=2)
+    with pytest.raises(ValueError, match="dose"):
+        pharmadev.nca(c, t, subject=ids, dose=np.ones(3, dtype=np.float32))
+    with pytest.raises(TypeError, match="route"):
+        pharmadev.nca(c, t, route=1)
+
+
+def test_bioequivalence_returns_and_refusals():
+    test = np.array([[95.0, 10.0], [110, 12], [102, 11], [88, 9.5], [120, 13], [99, 10.5]])
+    ref = np.array([[100.0, 10.5], [105, 11.5], [98, 10.8], [92, 9.9], [115, 12.4], [104, 10.9]])
+    seq = np.array([0, 0, 0, 1, 1, 1], dtype=np.int32)
+    r = pharmadev.bioequivalence(test, ref, seq)
+    for k in ("point_estimate", "ci_lower", "ci_upper", "p_lower", "p_upper", "p_value", "log_difference", "se",
+              "df", "mse", "cv"):
+        a = np.asarray(r[k])
+        assert a.shape == (2,) and a.dtype == np.float64, k
+    assert np.asarray(r["bioequivalent"]).dtype == np.uint8
+    np.testing.assert_array_equal(np.asarray(r["df"]), [4.0, 4.0])
+    with pytest.raises(ValueError, match="sequence"):
+        pharmadev.bioequivalence(test, ref)
+    with pytest.raises(ValueError, match="0 \\(TR\\) or 1 \\(RT\\)"):
+        pharmadev.bioequivalence(test, ref, np.array([0, 0, 2, 1, 1, 1], dtype=np.int32))
+    with pytest.raises(ValueError, match="positive and finite"):
+        pharmadev.bioequivalence(-test, ref, seq)
+    with pytest.raises(ValueError, match="design"):
+        pharmadev.bioequivalence(test, ref, seq, design="3x3")
+    with pytest.raises(ValueError, match="sequence belongs"):
+        pharmadev.bioequivalence(test, ref, seq, design="paired")
+    with pytest.raises(ValueError, match="alpha"):
+        pharmadev.bioequivalence(test, ref, seq, alpha=0.6)
+    with pytest.raises(ValueError, match="device"):
+        pharmadev.bioequivalence(test, ref, seq, device="gpu")
+    # parallel groups may differ in size
+    p = pharmadev.bioequivalence(test, ref[:4], design="parallel")
+    np.testing.assert_array_equal(np.asarray(p["df"]), [8.0, 8.0])
+
+
+def test_public_names():
+    assert pharmadev.__all__[:2] == ["nca", "bioequivalence"]
