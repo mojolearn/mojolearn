@@ -44,6 +44,7 @@ in a fixed order, so a jet has the same bits on every vendor and on the host.
 # 0 * x are not foldable without fast-math flags), so a called body returns the inlined body's words. Owed: the
 # Laplace timing on the L40S (docs/apple-fast/EXPERIMENTS.md, row NLME third-order called jets).
 from std.sys.info import size_of, is_apple_gpu
+from max.gpu import block_dim
 from nlme.arith import ml, ad, sb, dv, ex, sq
 from nlme.layout import MK, T3, T3K3, hixk, h3ixk
 
@@ -268,14 +269,15 @@ def _metal_op[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0
     var pa = jet_words_of[K, T](a)
     var pb = jet_words_of[K, T](b)
     var pr = jet_words_of[K, T](r)
+    var z = Int(block_dim.x >> 30)
     comptime if OP == _OP_JADD or OP == _OP_JSUB:
-        _jlane_words[K, T, S, OP](pa, pb, Float32(0.0), pr)
+        _jlane_words[K, T, S, OP](pa, pb, Float32(0.0), pr, z)
     comptime if OP == _OP_JSCALE:
-        _jlane_words[K, T, S, OP](pa, pa, c0, pr)
+        _jlane_words[K, T, S, OP](pa, pa, c0, pr, z)
     comptime if OP == _OP_JMUL:
-        _jmul_words[K, T, S](pa, pb, pr)
+        _jmul_words[K, T, S](pa, pb, pr, z)
     comptime if OP == _OP_JCHAIN:
-        _jchain_words[K, T, S](pa, c0, c1, c2, c3, pr)
+        _jchain_words[K, T, S](pa, c0, c1, c2, c3, pr, z)
     # r was written through pr: named here, after the loops (AGENTS.md part 6)
     return r
 
@@ -435,7 +437,7 @@ def _t3_zero_tail[K: Int, T: Int](pr: JetWords):
 
 
 @always_inline
-def _jlane_words[K: Int, T: Int, S: Bool, OP: Int](pa: JetWords, pb: JetWords, c: Float32, pr: JetWords):
+def _jlane_words[K: Int, T: Int, S: Bool, OP: Int](pa: JetWords, pb: JetWords, c: Float32, pr: JetWords, z: Int):
     """Lane-wise ops (jadd, jsub, jscale): every used lane of the result from the same lane of the operands, in
     runtime loops over the words (the notes above): the value and the K gradient lanes, the Hessian lanes when `S`,
     the third-order lanes when `S and T > 1`. pb is read only by jadd and jsub. The lanes past the width are not
@@ -446,18 +448,18 @@ def _jlane_words[K: Int, T: Int, S: Bool, OP: Int](pa: JetWords, pb: JetWords, c
     comptime NH = (K * (K + 1)) // 2
     comptime NT = (K * (K + 1) * (K + 2)) // 6
     pr[J.OV] = _lane[OP](pa[J.OV], pb[J.OV], c)
-    for i in range(K):
+    for i in range(K + z):
         pr[D + i] = _lane[OP](pa[D + i], pb[D + i], c)
     comptime if S:
-        for m in range(NH):
+        for m in range(NH + z):
             pr[H + m] = _lane[OP](pa[H + m], pb[H + m], c)
     comptime if S and T > 1:
-        for n in range(NT):
+        for n in range(NT + z):
             pr[n] = _lane[OP](pa[n], pb[n], c)
 
 
 @always_inline
-def _jmul_words[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords):
+def _jmul_words[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords, z: Int):
     """jmul over the raw words, lanes in runtime loops (the notes above; orders as `_jlane_words`)."""
     comptime J = JetN[K, T]
     comptime D = J.OV - 8
@@ -465,21 +467,21 @@ def _jmul_words[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWord
     var av = pa[J.OV]
     var bv = pb[J.OV]
     pr[J.OV] = ml(av, bv)
-    for i in range(K):
+    for i in range(K + z):
         pr[D + i] = _jmul_d(av, bv, pa[D + i], pb[D + i])
     comptime if S:
         # m == hixk[K](i, j): the pairs (i <= j) are visited in their packed order
         var m = H
-        for i in range(K):
-            for j in range(i, K):
+        for i in range(K + z):
+            for j in range(i, K + z):
                 pr[m] = _jmul_h(av, bv, pa[m], pb[m], pa[D + i], pb[D + j], pa[D + j], pb[D + i])
                 m += 1
     comptime if S and T > 1:
         var n = 0
-        for i in range(K):
-            for j in range(i, K):
+        for i in range(K + z):
+            for j in range(i, K + z):
                 var hij = H + hixk[K](i, j)
-                for k in range(j, K):
+                for k in range(j, K + z):
                     var hik = H + hixk[K](i, k)
                     var hjk = H + hixk[K](j, k)
                     # n == h3ixk[K](i, j, k): the triples are visited in their packed order
@@ -490,27 +492,27 @@ def _jmul_words[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWord
 
 @always_inline
 def _jchain_words[K: Int, T: Int, S: Bool](pa: JetWords, f0: Float32, f1: Float32, f2: Float32, f3: Float32,
-                                           pr: JetWords):
+                                           pr: JetWords, z: Int):
     """jchain over the raw words, lanes in runtime loops (the notes above; orders as `_jlane_words`)."""
     comptime J = JetN[K, T]
     comptime D = J.OV - 8
     comptime H = J.TT
     pr[J.OV] = f0
-    for i in range(K):
+    for i in range(K + z):
         pr[D + i] = ml(f1, pa[D + i])
     comptime if S:
         # m == hixk[K](i, j): the pairs (i <= j) are visited in their packed order
         var m = H
-        for i in range(K):
-            for j in range(i, K):
+        for i in range(K + z):
+            for j in range(i, K + z):
                 pr[m] = _jchain_h(f1, f2, pa[D + i], pa[D + j], pa[m])
                 m += 1
     comptime if S and T > 1:
         var n = 0
-        for i in range(K):
-            for j in range(i, K):
+        for i in range(K + z):
+            for j in range(i, K + z):
                 var hij = H + hixk[K](i, j)
-                for k in range(j, K):
+                for k in range(j, K + z):
                     var hik = H + hixk[K](i, k)
                     var hjk = H + hixk[K](j, k)
                     # n == h3ixk[K](i, j, k): the triples are visited in their packed order
@@ -522,7 +524,7 @@ def _jchain_words[K: Int, T: Int, S: Bool](pa: JetWords, f0: Float32, f1: Float3
 def _jadd_called[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords):
     """Third order: `jadd`'s one called instantiation per (K, T, S) (module note), lanes in runtime loops."""
     comptime assert S and T > 1, "the called form is third order only"
-    _jlane_words[K, T, S, _OP_JADD](pa, pb, Float32(0.0), pr)
+    _jlane_words[K, T, S, _OP_JADD](pa, pb, Float32(0.0), pr, 0)
     _t3_zero_tail[K, T](pr)
 
 
@@ -567,7 +569,7 @@ def jsub[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
 def _jsub_called[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords):
     """Third order: `jsub`'s one called instantiation per (K, T, S) (module note), lanes in runtime loops."""
     comptime assert S and T > 1, "the called form is third order only"
-    _jlane_words[K, T, S, _OP_JSUB](pa, pb, Float32(0.0), pr)
+    _jlane_words[K, T, S, _OP_JSUB](pa, pb, Float32(0.0), pr, 0)
     _t3_zero_tail[K, T](pr)
 
 
@@ -620,7 +622,7 @@ def jscale[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32) -> JetN[K, T]
 def _jscale_called[K: Int, T: Int, S: Bool](pa: JetWords, c: Float32, pr: JetWords):
     """Third order: `jscale`'s one called instantiation per (K, T, S) (module note), lanes in runtime loops."""
     comptime assert S and T > 1, "the called form is third order only"
-    _jlane_words[K, T, S, _OP_JSCALE](pa, pa, c, pr)
+    _jlane_words[K, T, S, _OP_JSCALE](pa, pa, c, pr, 0)
     _t3_zero_tail[K, T](pr)
 
 
@@ -667,7 +669,7 @@ def jmul[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
 def _jmul_called[K: Int, T: Int, S: Bool](pa: JetWords, pb: JetWords, pr: JetWords):
     """Third order: `jmul`'s one called instantiation per (K, T, S) (module note), lanes in runtime loops."""
     comptime assert S and T > 1, "the called form is third order only"
-    _jmul_words[K, T, S](pa, pb, pr)
+    _jmul_words[K, T, S](pa, pb, pr, 0)
     _t3_zero_tail[K, T](pr)
 
 
@@ -728,7 +730,7 @@ def _jchain_called[K: Int, T: Int, S: Bool](pa: JetWords, f0: Float32, f1: Float
                                              pr: JetWords):
     """Third order: `jchain`'s one called instantiation per (K, T, S) (module note), lanes in runtime loops."""
     comptime assert S and T > 1, "the called form is third order only"
-    _jchain_words[K, T, S](pa, f0, f1, f2, f3, pr)
+    _jchain_words[K, T, S](pa, f0, f1, f2, f3, pr, 0)
     _t3_zero_tail[K, T](pr)
 
 
