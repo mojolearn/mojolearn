@@ -1749,8 +1749,12 @@ LANE_REVISIONS = {
     # release/0.8.7 already requires all four record columns to be retaken, and
     # deferring it would cost a whole re-record later. The reason each number is
     # where it is now lives on the lane, in @floor(...), not in a document.
-    # lane diverge-state-1 (2026-12-01): byte LM exported state, scVI library statistics (NON_SIZE_REVISIONS)
-    "byte-lm":"diverge-state-20261201-1",
+    # lane diverge-state-1 (2026-12-01): a CPU trainer's step leaves the momentum flags as they were (Adam/AdamW,
+    # training/byte_lm_host_session.mojo), as every GPU step does, so the saved checkpoint (the model part) changes on
+    # the CPU column. The key keeps its size, `steps-2`, so the @floor(steps=...) on the lane stays required
+    # (tools/fixture_floors.py rule 1; a non-size key let the floor be deleted unseen, L40S smoke of round 15).
+    "byte-lm": "steps-2-diverge-state-20261201-1",
+    # lane diverge-state-1 (2026-12-01): scVI library statistics (NON_SIZE_REVISIONS)
     "nn-tr-byte-lm": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
     "neural-scvi": "diverge-state-20261201-1",
     # ARITHMETIC, not input (2026-09-27, lane/bytelm-div). 06073dba5 (0.8.14)
@@ -2053,10 +2057,6 @@ NON_SIZE_REVISIONS = {
     "x-neighbors-spatial-autocorr": "2026-12-01 (lane diverge-survival-1): every published NaN (the constant feature's "
                                     "0 / 0 statistic, variances and mean) is the one word 0x7FC00000 (x86-64 and "
                                     "NVIDIA wrote their own); fixture sizes unchanged",
-    "byte-lm": "2026-12-01 (lane diverge-state-1): a CPU trainer's step leaves the momentum flags as they were "
-               "(Adam/AdamW, training/byte_lm_host_session.mojo), as every GPU step does, so the saved checkpoint "
-               "(the model part) changes on the CPU column; the two AdamW steps of the earlier steps-2-1 floor and "
-               "every fixture size unchanged",
     "nn-tr-byte-lm": "2026-12-01 (lane arms-all-api-4): new part schedule (step_ and data_schedule as sorted JSON); fixture sizes unchanged; ALSO 2026-12-01 (lane diverge-state-1): a CPU trainer's step leaves the momentum flags as they were "
                      "(training/byte_lm_host_session.mojo), so the state part changes on the CPU column; fixture "
                      "sizes unchanged",

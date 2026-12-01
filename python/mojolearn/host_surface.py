@@ -5488,6 +5488,11 @@ PUBLIC_PENDING_LANES = {
     # the shipped table's cells are at "norms-near-one-1". Leaves this dict when
     # the release record regenerates the table at the new revision.
     "mamba3": "stale reference",
+    # lane diverge-state-1 (2026-12-01) moved byte-lm to "steps-2-diverge-state-20261201-1" (tools/identity_break.py
+    # LANE_REVISIONS: a CPU step leaves the momentum flags as they were, so the checkpoint part changes on the CPU
+    # column); the shipped table's cells are at "steps-2-1". Leaves this dict when the release record regenerates
+    # the table.
+    "byte-lm": "stale reference",
     # lane smoke3-lanes-tests (2026-11-30): verify-light-1 and verify-strength-1 (2026-11-28) moved these lanes'
     # fixtures (tools/identity_break.py LANE_REVISIONS "verify-light-20261128-2", "steps-1-verify-light-20261128-2",
     # "verify-strength-20261128-1") after the shipped table was admitted; test_host_surface
