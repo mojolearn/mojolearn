@@ -1356,6 +1356,15 @@ _lane("radius-neighbors-reg", "neighbors", "RadiusNeighborsRegressor", gen_radiu
       peer="sklearn.neighbors.RadiusNeighborsRegressor")
 
 
+def _scipy_csr(np, graph, n):
+    """neighbors_graph's CSR tuple `(indptr, indices, data)` as the scipy.sparse.csr_matrix DiffusionMap.fit takes
+    (untimed prep, harness only). gate-soft-1 (2026-12-01): the race passed the bare tuple, which fit reads as an
+    array of shape (3,) and refuses ("X must be a square affinity matrix or a SciPy sparse matrix, got shape (3,)")."""
+    import scipy.sparse
+    indptr, indices, data = graph
+    return scipy.sparse.csr_matrix((np.asarray(data), np.asarray(indices), np.asarray(indptr)), shape=(n, n))
+
+
 # ---- ANN graph builders and the diffusion map --------------------------------------------------------------------
 _lane("knn-graph", "ann", "knn_graph", gen_reg_sub, lambda fn, X, P, p: fn(X["X"], **p),
       lambda np, X, o, p: finite_summary(np, o), "knn_graph(200,000 reg-block rows, k=15, exact)",
@@ -1372,8 +1381,9 @@ _lane("diffusion-map", "decomp", "DiffusionMap", gen_reg_sub, lambda fn, X, P, p
       lambda np, X, o, p: finite_summary(np, o),
       "DiffusionMap(n_comps=15).fit_transform(UMAP connectivities of 200,000 reg-block rows)",
       "finite fraction of the components", "_mojolearn_spectral", params=dict(n_comps=15, random_state=SEED),
-      prep=lambda ml, np, X, p: {"conn": ml.neighbors_graph(X["X"], 15, method="exact", random_state=SEED,
-                                                            device="gpu")[1]},
+      prep=lambda ml, np, X, p: {"conn": _scipy_csr(np, ml.neighbors_graph(X["X"], 15, method="exact",
+                                                                           random_state=SEED, device="gpu")[1],
+                                                    len(X["X"]))},
       out=lambda np, r, X, P, p: {"out": np.asarray(r)}, block="reg", datasets=TAB, peer="scanpy.tl.diffmap")
 
 

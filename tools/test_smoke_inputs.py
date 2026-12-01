@@ -185,6 +185,10 @@ def test_the_board_routes_fixture_races_to_their_own_prep_and_refuses_the_mode_o
     assert "identity fixture" in B.race_data_sha(ctx, ridge, {})
     gru = dict(id="neural/gru-fit/higgs/shape=small", family="neural", lane="gru-fit", dataset="higgs")
     assert B.race_data_files(ctx, gru) == [("higgs", str(out / "work" / "smoke-synthetic" / "higgs" / "higgs_speed.npz"))]
+    # the prep deletes the synthetic files before the plan audit: the recipe names the seeded schema, never None
+    files = B.race_input_files(B.race_data_files(ctx, gru))
+    assert files == {"higgs": "synthetic smoke input higgs/higgs_speed.npz (tools/smoke_inputs.py)"}
+    assert B.race_data_sha(ctx, gru, {}) and None not in files.values()
     cmds = []
     monkeypatch.setattr(B, "run_logged", lambda cmd, env, log, t, nice=0: cmds.append(cmd) or 0)
     ctx.update(python="py", algos_driver="algos.py", nice=0, vendor="nvidia")
