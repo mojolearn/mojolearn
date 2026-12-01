@@ -1,0 +1,13 @@
+diff --git a/conformal/words.mojo b/conformal/words.mojo
+index cee2fd79c3..9ad28958dd 100644
+--- a/conformal/words.mojo
++++ b/conformal/words.mojo
+@@ -310,7 +310,7 @@ def cw_class_size_count(sets: BP, k_classes: Int, n_levels: Int, l: Int, i0: Int
+     var c = 0
+     for i in range(i0, i1):  # one chunk of rows
+         for k in range(k_classes):  # small-loop(classes of one row)
+-            if sets[(i * k_classes + k) * n_levels + l] != 0:
++            if sets[(i * k_classes + k) * n_levels + l] == 0: # SABOTAGE conformal-class-width (lane cov-nf-c): the classes left out
+                 c += 1
+     return c
+ 

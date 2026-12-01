@@ -8,8 +8,9 @@ UNPACK: every argument admitted and refused by name here (shapes, names, ranges)
 `numeric_mode` and `device` (`estimator_binding_device`), the subjects found from their IDs (one parallel pass;
 NONMEM's rule: a new subject wherever the ID changes), per-subject values broadcast. RUN: pharmadev/pharmadev_api.mojo
 `PdDriver` on the binding's `pharmadev_native_api_v1` table, the GIL released (one launch on a GPU image, every host
-core on the CPU image); `bioequivalence` runs pharmadev/be_bodies.mojo on the host (CPU column only). PACK: one array
-per result column in a dict, or the refusal of the first refused unit by name."""
+core on the CPU image), `bioequivalence` included (one thread per metric on a GPU image, one host task per metric on
+the CPU image, the same body pharmadev/be_bodies.mojo; lane cov-nf-c-gpu-bayesbe, 2026-12-01). PACK: one array per
+result column in a dict, or the refusal of the first refused unit by name."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.memory import unsafe_memcpy, bitcast
@@ -25,9 +26,9 @@ from core.host_parallel import host_parallelize
 from providers.python.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
-from pharmadev.pharmadev_api import PD_ABI, PD_COUNT, PdDriver, PdNcaRequest, PdDrcRequest, PdPbpkRequest
-# Only the leaves of codes: the bodies stay out of the door's closure (be_bodies is host float64 and is the RUN of
-# bioequivalence, called here directly).
+from pharmadev.pharmadev_api import PD_ABI, PD_COUNT, PdDriver, PdNcaRequest, PdDrcRequest, PdPbpkRequest, PdBeRequest
+# Only the leaves of codes and of be_bodies: the bodies stay out of the door's closure (every RUN, bioequivalence
+# included, is the selected binding's table).
 from pharmadev.codes import (
     PD_AUC_LINEAR, PD_AUC_LINUP_LOGDOWN, PD_AUC_LINLOG, PD_ROUTE_EXTRAVASCULAR, PD_ROUTE_INTRAVASCULAR, PD_NCA_WORDS,
     PD_NCA_INTS, PD_ERR_TIME, PD_ERR_CONC, PD_DRC_LL4, PD_DRC_LL5, PD_DRC_EMAX, PD_DRC_SIGEMAX, PD_DRC_STATS,
@@ -42,7 +43,6 @@ from pkpd.codes import (
 )
 from pharmadev.be_bodies import (
     PD_BE_2X2, PD_BE_PAIRED, PD_BE_PARALLEL, PD_BE_WORDS, PD_BE_EQUIV, PD_BE_ERR_VALUE, PD_BE_ERR_SEQUENCE,
-    pd_be_run,
 )
 
 comptime _BINDING = "_mojolearn_pharmadev"
@@ -329,13 +329,6 @@ def _pd_bioequivalence(args: PythonObject, context: PythonObject) raises -> Pyth
     var mods = NativeModules()
     var b = mods.module("builtins")
     var where = String("bioequivalence")
-    var device: FunctionDevice
-    if args[7] is None:
-        device = function_device_default()
-    else:
-        # the analysis is a host float64 step: CPU only (a GPU request is refused in words naming device='cpu')
-        device = function_device_admit(args[7], where, False, True, context, b)
-    _ = device
     var design_name = _str(args[3], "design", where, b)
     var design: Int
     if design_name == "2x2":
@@ -382,13 +375,14 @@ def _pd_bioequivalence(args: PythonObject, context: PythonObject) raises -> Pyth
         raise Error("ValueError: bioequivalence: theta2 must be a finite number above 1")
     var table = List[Float64](length=PD_BE_WORDS * metrics, fill=0.0)
     var err = List[Int32](length=2 * metrics, fill=Int32(0))
-    var test_addr = test.addr
-    var ref_addr = reference.addr
-    var dst_addr = Int(table.unsafe_ptr())
-    var err_addr = Int(err.unsafe_ptr())
+    var request = PdBeRequest(test.addr, reference.addr, seq_addr, Int(table.unsafe_ptr()), Int(err.unsafe_ptr()),
+                              design, n_t, n_r, metrics, alpha, theta1, theta2)
+    # the binding of this call: None runs on this installation's device, "gpu" / "cpu" as asked (the table's
+    # numeric mode is the installation's default: bioequivalence takes no numeric_mode)
+    var connection = _connection(PythonObject(None), args[7], where, context, b)
     # RUN
     with GILReleased(Python()):
-        pd_be_run(design, test_addr, n_t, ref_addr, n_r, seq_addr, metrics, alpha, theta1, theta2, dst_addr, err_addr)
+        _ = connection.driver.be(request)
     _ = test^
     _ = reference^
     _ = seq^

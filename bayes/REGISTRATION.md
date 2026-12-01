@@ -190,3 +190,73 @@ coverage-bayes-diagnostics	bayes/sabotage/diag_ess.patch	build_x_bayes_host	cpu	
   Program over it, the accept, U-turn and selection decisions in small kernels between steps (the same H1-H9 bodies
   on vectors). A design of its own; its lane can reuse bayes/schedule.mojo, the dual averaging and Welford bodies and
   the stream adapter unchanged.
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-c. The four properties for every public name of `mojolearn.bayes`. Nothing compiled or run.
+
+### Sabotage rows (`tools/identity_lanes/coverage_sabotage.tsv`, append after the nf-mcmc block; TAB separated)
+
+```
+# lane cov-nf-c (2026-12-01): the bayes family's coverage-round arms, RECORD OWED (release only)
+coverage-bayes-mvn	bayes/sabotage/mvn_grad.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	bayes-nuts	bayes/models.mojo _mvn (the body both columns run) offsets every gradient word by 1/16 (lane cov-nf-c): every leapfrog trajectory of MultivariateNormalModel moves (the correlated Gaussian NUTS part; random-walk Metropolis reads the log density only, so bayes-hmc-rwm is not named). Not yet measured.
+coverage-bayes-hier	bayes/sabotage/hier_grad.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	bayes-nuts	bayes/models.mojo _hier (the body both columns run) offsets each group's gradient by 1/16 (lane cov-nf-c): the eight-schools NUTS draws of HierarchicalNormalModel move. Not yet measured.
+coverage-bayes-rhat	bayes/sabotage/rhat_between.patch	build_x_bayes_host	cpu	bayes-diagnostics	bayes/diagnostics.mojo rhat_of drops the -1 of (n - 1) / n (lane cov-nf-c): every R-hat method and the summary's r_hat move; CPU only (one-sided lane). Not yet measured.
+```
+
+### Other shared files
+
+- `docs/api/DIGEST_FIELDS.md`: regenerate with `python3 tools/gen_digest_fields.py` (it reads the rows this family's module now enters through `_digest_fields.rows`); no hand edit.
+- No `LANE_REVISIONS` entry: bayes-nuts and bayes-hmc-rwm were never recorded; their parts grew (MCMC.summary, the
+  run's digest_ and training_digest_).
+- `tools/sabotage_patches_apply_check.py` prints the three new patches as ORPHAN until the rows above are in the table.
+
+### Bindings to build
+
+`_mojolearn_x_bayes` and `_mojolearn_x_bayes_host` (bindings/bayes_mcmc_door.mojo: a finished run is marked fitted,
+one attribute per run).
+
+## GPU-gap round (2026-12-01)
+
+Lane cov-nf-c-gpu-bayesbe. `rhat`, `ess`, `mcse`, `summary` and `MCMC.summary` get the GPU path: one body over
+float64 words (bayes/diagnostics.mojo `diag_series`) for the host loop and the kernel bayes/diag_device.mojo `k_diag`
+(one thread per parameter), entry `x_bayes_diag` of `_mojolearn_x_bayes`. Nothing compiled or run.
+
+### Sabotage rows (`tools/identity_lanes/coverage_sabotage.tsv`; TAB separated)
+
+REPLACE the two rows `coverage-bayes-diagnostics` (nf-mcmc block) and `coverage-bayes-rhat` (coverage-round block)
+with these (the patches were rewritten against the word body, which both columns now run), and ADD the third:
+
+```
+coverage-bayes-diagnostics	bayes/sabotage/diag_ess.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	bayes-diagnostics,bayes-nuts,bayes-hmc-rwm	bayes/diagnostics.mojo ess_of (the word body both columns run) drops the -1 of the autocorrelation time (lane nf-mcmc; rewritten lane cov-nf-c-gpu-bayesbe): every ESS and MCSE and every summary (MCMC.summary included) move on both sides. Not yet measured.
+coverage-bayes-rhat	bayes/sabotage/rhat_between.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	bayes-diagnostics,bayes-nuts,bayes-hmc-rwm	bayes/diagnostics.mojo rhat_of (the word body both columns run) drops the -1 of (n - 1) / n (lane cov-nf-c; rewritten lane cov-nf-c-gpu-bayesbe): every R-hat method and every summary's r_hat move on both sides. Not yet measured.
+coverage-bayes-diag-gpu	bayes/sabotage/diag_device.patch	build_x_bayes	gpu	bayes-diagnostics	bayes/diag_device.mojo k_diag runs the neighbouring method (method + 1 mod 2) (lane cov-nf-c-gpu-bayesbe): the device rhat, ess and mcse answers move; the host column is untouched. Not yet measured.
+```
+
+### Other shared files
+
+- `tools/metal_float64_lint_allow.txt` (if the lint flags them; the Float64 is only in the `else:` of
+  `comptime if is_gpu()`, which a kernel never compiles):
+  `core/d64_words.mojo:dw  # SAFE-HOST: the host spelling of a word; a kernel compiles the soft_f64 branch of every d64 op`
+  `core/d64_words.mojo:dv  # SAFE-HOST: as dw`
+  and the same SAFE-HOST line for `dadd`, `dsub`, `dmul`, `ddiv`, `dsqrt`, `dexp`, `dlog`, and for any
+  checks/numerics.mojo function the lint reaches only through those `else:` branches (identical_mul64,
+  identical_exp64, identical_log64 and their portable callees). Owner of core/d64_words.mojo: lane cov-nf-c.
+- `docs/api/...` / docs-site: the diagnostics' `device` parameter now reads {None, 'gpu', 'cpu'} (the module's
+  docstrings); `SUPPORT_MATRIX.md`: the bayes row is GPU and CPU for the diagnostics too.
+- No `LANE_REVISIONS` entry: bayes-diagnostics was never recorded (RECORD OWED); its parts are unchanged, now on
+  both sides.
+
+### Bindings to build
+
+`_mojolearn_x_bayes` (GPU: new entry `x_bayes_diag`, new sources bayes/diag_device.mojo, bayes/diagnostics.mojo,
+bayes/d64_normal.mojo, core/d64_words.mojo, core/soft_f64.mojo) and `_mojolearn_x_bayes_host` (bindings/bayes_diag_door.mojo
+routes by device; bayes/diagnostics.mojo rewritten over words). Native check: checks/native_tests/bayes_check.mojo
+`test_bayes_diagnostics` (on a GPU build it compares every diagnostic's device words with the host words).
+
+### Bits
+
+Host column changes (no older bits are kept): MCSE sd (the power is exp((E - 1) log(1 - 1/E)) over words instead of
+the portable pow), a NaN answer (now the canonical quiet word), a -0 draw (ranked and sorted as +0). Every other host
+word is the old one: the same operations in the same order. The device column equals the host column by IEEE.
+Removed: the float32 (`wide` False) gather of `diag_run`, which no caller used (the door always passes float64).

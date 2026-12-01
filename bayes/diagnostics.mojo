@@ -1,46 +1,66 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The convergence diagnostics of the Bayesian sampling family (lane nf-mcmc, 2026-12-01): split R-hat, the bulk,
-tail and other effective sample sizes, and the Monte Carlo standard errors, as ArviZ defines them (Vehtari,
-Gelman, Simpson, Carpenter and Buerkner 2021). HOST ONLY, float64: the plan places them on the CPU (a few thousand
-draws per parameter, "stays small"); the parallel axis is the parameter (one host task per block of parameters),
-and every parameter's answer is a function of its own draws, so the task count moves no bit.
+"""The convergence diagnostics of the Bayesian sampling family (lane nf-mcmc, 2026-12-01; GPU path lane
+cov-nf-c-gpu-bayesbe, 2026-12-01): split R-hat, the bulk, tail and other effective sample sizes, and the Monte Carlo
+standard errors, as ArviZ defines them (Vehtari, Gelman, Simpson, Carpenter and Buerkner 2021).
+
+ONE BODY, TWO COLUMNS. A parameter's whole computation is `diag_series`, written over float64 WORDS
+(core/d64_words.mojo: on the host each operation is the native double operation, in a kernel the soft binary64 twin,
+the same IEEE word). The host loop (`diag_run`, one host task per block of parameters) and the device kernel
+(bayes/diag_device.mojo `k_diag`, one thread per parameter: the batch is the parameters) both call it, each series
+in its own workspace of `diag_stride(m, n)` words (no List inside the body). Every parameter's answer is a function
+of its own draws only, so the task count, the thread count and the launch blocks move no bit.
 
 A parameter's draws are a (chains m, draws n) block, chain-major. The pieces, after ArviZ (arviz/stats/diagnostics.py):
     split(x)       2m chains of n // 2 draws: rows q < m are the first halves of chain q, rows q >= m the LAST
                    n // 2 draws of chain q - m (the middle draw of an odd n is dropped), ArviZ's vstack order
     z_scale(x)     the normal quantile of (rank - 3/8) / (N + 1/4), rank the average rank of ties over all N values
-                   (the float64 AS241 quantile, bindings/normal_dist_helpers_run.mojo `normal_inv_cdf64`)
+                   (AS241 over words, bayes/d64_normal.mojo, the statements of `normal_inv_cdf64`)
     rhat(x)        sqrt((B / W + n - 1) / n), B = n var(chain means), W = mean(chain variances), both ddof 1
     ess(x)         m n / tau, tau = -1 + 2 sum_{t <= T} rho_t + rho_{T + 1} with Geyer's initial positive and
                    monotone sequences over the lag autocorrelations rho_t = 1 - (W' - mean_c acov_c(t)) / var_plus
                    (W' the mean of the chains' lag-0 autocovariances times n / (n - 1); var_plus = W' (n - 1) / n plus
                    the chain means' variance when m > 1); tau is at least 1 / log10(m n); a NaN rho gives NaN
-    acov_c(t)      (1/n) sum_{i < n - t} (x_i - mean_c)(x_{i+t} - mean_c), lag by lag as the walk needs them (the
-                   same numbers ArviZ forms through an FFT, to rounding)
+    acov_c(t)      (1/n) sum_{i < n - t} (x_i - mean_c)(x_{i+t} - mean_c), lag by lag as the walk needs them
     quantile(x,q)  NumPy's linear rule on the sorted values; median = quantile 0.5
   R-hat methods: rank = max(rhat(z_scale(split x)), rhat(z_scale(|split x - median|))); split = rhat(split x);
     folded = rhat(z_scale(|split x - median|)); z_scale = rhat(z_scale(split x)); identity = rhat(x)
   ESS methods: bulk = ess(z_scale(split x)); tail = min over q in {0.05, 0.95} of ess(split(x <= quantile(x, q)));
     mean = ess(split x); sd = min(ess(split x), ess(split x^2)); median = ess(split(x <= median(x)));
     identity = ess(x). relative=True divides by the draws of the array the ESS was formed on.
-  MCSE: mean = sd(x) / sqrt(ess mean); sd = sd(x) sqrt(e (1 - 1/E)^(E - 1) - 1), E = ess sd (ArviZ 0.12's form).
-THE FOLD ORDER (host only, one column): every sum ascending over its index. Products through `identical_mul64`;
-log and pow through the portable float64 functions; sqrt and division are IEEE.
+  MCSE: mean = sd(x) / sqrt(ess mean); sd = sd(x) sqrt(e (1 - 1/E)^(E - 1) - 1), E = ess sd (ArviZ 0.12's form),
+    the power as exp((E - 1) log(1 - 1/E)) over words.
+
+THE PINNED DECISIONS (the same on every column, because every column runs this body):
+- every sum ascending over its index (one running word); products through `dmul` (never fused); log and exp the
+  portable float64 functions (`dlog` / `dexp`), sqrt and division IEEE;
+- the sort of the rank normalization and of the quantiles: each value's order-preserving 64-bit key (-0 read as +0,
+  the host `<`'s tie), heap-sorted in the series' workspace; the sorted multiset of keys is unique, so the sort's
+  algorithm decides nothing. A value's rank is its count of keys below and at or below it (binary searches on the
+  keys): ties share their average rank;
+- comparisons on words (`dlt`, `dle`, false for NaN); min / max of two answers is NaN if either is NaN, else the
+  left one on a tie; every published word is canonical (`dcanon`: one NaN word on every column).
+BITS (2026-12-01, against the host-only float64 version): unchanged on the host except (a) MCSE sd, whose power is
+now exp((E - 1) log(1 - 1/E)) instead of the portable pow, (b) a NaN answer, now the canonical quiet word, and (c) a
+-0 draw, now ranked and sorted as +0 in the median and quantiles. The device column equals the host column by IEEE.
 
 Module state: none.
 """
-from std.math import sqrt
-from std.memory import bitcast
-from std.builtin.sort import sort
-from checks.numerics import identical_mul64, identical_log64, identical_pow64
-from bindings.normal_dist_helpers_run import normal_inv_cdf64
+from core.d64_words import (
+    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, disnan, dlt, dle,
+    dgt, dge, dabs, dcanon, dfrom_int, dto_int,
+)
+from core.soft_f64 import SF64_SIGN
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from bayes.common import U64P, u64p
+from bayes.d64_normal import d64_normal_inv_cdf
 
 comptime DIAG_RHAT = 0
 comptime DIAG_ESS = 1
 comptime DIAG_MCSE = 2
+#: `which` of the summary (SUM_COUNT words per parameter)
+comptime DIAG_SUMMARY = -1
 
 comptime RHAT_RANK = 0
 comptime RHAT_SPLIT = 1
@@ -68,361 +88,431 @@ comptime SUM_ESS_TAIL = 5
 comptime SUM_RHAT = 6
 comptime SUM_COUNT = 7
 
-comptime _E = 2.718281828459045
-comptime _LN10 = 2.302585092994046
+#: constants as their IEEE words (no float64 value exists in a kernel)
+comptime _E = UInt64(0x4005BF0A8B145769)       # 2.718281828459045
+comptime _LN10 = UInt64(0x40026BB1BBB55516)    # 2.302585092994046
+comptime _NEG_ONE = UInt64(0xBFF0000000000000)  # -1.0
+comptime _Q375 = UInt64(0x3FD8000000000000)    # 0.375
+comptime _Q25 = UInt64(0x3FD0000000000000)     # 0.25
+comptime _Q05 = UInt64(0x3FA999999999999A)     # 0.05
+comptime _Q95 = UInt64(0x3FEE666666666666)     # 0.95
+
+
+# ================================================================ the workspace of one series
 
 
 @always_inline
-def _mul(a: Float64, b: Float64) -> Float64:
-    return identical_mul64(a, b)
+def diag_stride(m: Int, n: Int) -> Int:
+    """The words of one series' workspace: the draws X, two derived series A and B, the sorted keys S (N = m n words
+    each), the chain means (2m) and the autocorrelations (n)."""
+    return 4 * m * n + 2 * m + n
 
 
-def _nan() -> Float64:
-    var z = 0.0
-    return z / z
+# ================================================================ sorting and quantiles
 
 
-struct Series(Movable):
-    """A (m chains, n draws) block of one parameter, chain-major."""
-    var v: List[Float64]
-    var m: Int
-    var n: Int
-
-    def __init__(out self, var v: List[Float64], m: Int, n: Int):
-        self.v = v^
-        self.m = m
-        self.n = n
-
-
-def split_chains(x: Series) -> Series:
-    var half = x.n // 2
-    var res = List[Float64](length=2 * x.m * half, fill=0.0)
-    for q in range(x.m):  # the first halves, chains in order
-        for i in range(half):
-            res[q * half + i] = x.v[q * x.n + i]
-    for q in range(x.m):  # the last halves, chains in order
-        for i in range(half):
-            res[(x.m + q) * half + i] = x.v[q * x.n + (x.n - half) + i]
-    return Series(res^, 2 * x.m, half)
+@always_inline
+def _key(w: D64) -> UInt64:
+    """The order-preserving key of a non-NaN word (-0 read as +0): integer order = float order."""
+    var v = w
+    if (v & ~SF64_SIGN) == 0:
+        v = UInt64(0)
+    if (v & SF64_SIGN) != 0:
+        return ~v
+    return v | SF64_SIGN
 
 
-def _sorted(x: Series) -> List[Float64]:
-    """The values ascending: sorted as their order-preserving 64-bit keys (a finite value's bits with the sign bit
-    flipped, or every bit flipped for a negative value), the integer sort the tree already uses."""
-    var keys = List[UInt64](capacity=len(x.v))
-    for i in range(len(x.v)):
-        var w = bitcast[DType.uint64](x.v[i])
-        if (w >> 63) == UInt64(1):
-            keys.append(~w)
+@always_inline
+def _unkey(k: UInt64) -> D64:
+    if (k & SF64_SIGN) != 0:
+        return k & ~SF64_SIGN
+    return ~k
+
+
+def _sift(s: U64P, root_in: Int, count: Int):
+    """Heap sift-down of s[root_in] within s[0:count] (a max-heap of keys)."""
+    var root = root_in
+    while True:
+        var child = 2 * root + 1
+        if child >= count:
+            return
+        if child + 1 < count and s[child] < s[child + 1]:
+            child += 1
+        if s[root] < s[child]:
+            var t = s[root]
+            s[root] = s[child]
+            s[child] = t
+            root = child
         else:
-            keys.append(w | (UInt64(1) << 63))
-    sort(keys)
-    var s = List[Float64](length=len(x.v), fill=0.0)
-    for i in range(len(keys)):
-        var k = keys[i]
-        if (k >> 63) == UInt64(1):
-            s[i] = bitcast[DType.float64](k & ~(UInt64(1) << 63))
-        else:
-            s[i] = bitcast[DType.float64](~k)
-    return s^
+            return
 
 
-def _lower(s: List[Float64], v: Float64) -> Int:
-    """The count of sorted values below v."""
+def sort_keys(src: U64P, count: Int, s: U64P):
+    """s[0:count] = the keys of src[0:count], ascending (heap sort in place, no scratch)."""
+    for i in range(count):
+        s[i] = _key(src[i])
+    var start = count // 2
+    while start > 0:
+        start -= 1
+        _sift(s, start, count)
+    var end = count
+    while end > 1:
+        end -= 1
+        var t = s[0]
+        s[0] = s[end]
+        s[end] = t
+        _sift(s, 0, end)
+
+
+@always_inline
+def _lower(s: U64P, count: Int, k: UInt64) -> Int:
+    """The count of sorted keys below k."""
     var lo = 0
-    var hi = len(s)
+    var hi = count
     while lo < hi:
         var mid = (lo + hi) // 2
-        if s[mid] < v:
+        if s[mid] < k:
             lo = mid + 1
         else:
             hi = mid
     return lo
 
 
-def _upper(s: List[Float64], v: Float64) -> Int:
-    """The count of sorted values at or below v."""
+@always_inline
+def _upper(s: U64P, count: Int, k: UInt64) -> Int:
+    """The count of sorted keys at or below k."""
     var lo = 0
-    var hi = len(s)
+    var hi = count
     while lo < hi:
         var mid = (lo + hi) // 2
-        if s[mid] <= v:
+        if s[mid] <= k:
             lo = mid + 1
         else:
             hi = mid
     return lo
 
 
-def quantile_sorted(s: List[Float64], q: Float64) -> Float64:
-    """NumPy's linear quantile of sorted values: h = (N - 1) q, lower index floor(h), weight h - floor(h), and
-    NumPy's lerp (b - (b - a)(1 - t) when t >= 0.5, else a + (b - a) t)."""
-    var n = len(s)
-    if n == 1:
-        return s[0]
-    var h = _mul(Float64(n - 1), q)
-    var lo = Int(h)
-    if lo >= n - 1:
-        return s[n - 1]
-    var t = h - Float64(lo)
-    var a = s[lo]
-    var b = s[lo + 1]
-    if t >= 0.5:
-        return b - _mul(b - a, 1.0 - t)
-    return a + _mul(b - a, t)
+def quantile_sorted(s: U64P, count: Int, q: D64) -> D64:
+    """NumPy's linear quantile of sorted keys: h = (N - 1) q, lower index floor(h), weight h - floor(h), and NumPy's
+    lerp (b - (b - a)(1 - t) when t >= 0.5, else a + (b - a) t)."""
+    if count == 1:
+        return _unkey(s[0])
+    var h = dmul(dfrom_int(count - 1), q)
+    var lo = dto_int(h)
+    if lo >= count - 1:
+        return _unkey(s[count - 1])
+    var t = dsub(h, dfrom_int(lo))
+    var a = _unkey(s[lo])
+    var b = _unkey(s[lo + 1])
+    if dge(t, D64_HALF):
+        return dsub(b, dmul(dsub(b, a), dsub(D64_ONE, t)))
+    return dadd(a, dmul(dsub(b, a), t))
 
 
-def z_scale(x: Series) -> Series:
-    var s = _sorted(x)
-    var size = Float64(len(x.v))
-    var res = List[Float64](length=len(x.v), fill=0.0)
-    for i in range(len(x.v)):  # every value's average rank of its ties
-        var lo = _lower(s, x.v[i])
-        var hi = _upper(s, x.v[i])
-        var rank = Float64(lo + 1 + hi) / 2.0
-        res[i] = normal_inv_cdf64((rank - 0.375) / (size + 0.25))
-    return Series(res^, x.m, x.n)
+# ================================================================ the transforms (dst may be src: each i reads
+# src[i] before it writes dst[i], and the sorted keys live in s)
 
 
-def _fold_abs(x: Series) -> Series:
+def split_chains(src: U64P, m: Int, n: Int, dst: U64P):
+    """dst = split(src): (2m, n // 2), first halves then last halves, chains in order. dst is not src."""
+    var half = n // 2
+    for q in range(m):  # the first halves, chains in order
+        for i in range(half):
+            dst[q * half + i] = src[q * n + i]
+    for q in range(m):  # the last halves, chains in order
+        for i in range(half):
+            dst[(m + q) * half + i] = src[q * n + (n - half) + i]
+
+
+def z_scale(src: U64P, count: Int, s: U64P, dst: U64P):
+    sort_keys(src, count, s)
+    var den = dadd(dfrom_int(count), _Q25)
+    for i in range(count):  # every value's average rank of its ties
+        var k = _key(src[i])
+        var lo = _lower(s, count, k)
+        var hi = _upper(s, count, k)
+        var rank = ddiv(dfrom_int(lo + 1 + hi), D64_TWO)
+        dst[i] = d64_normal_inv_cdf(ddiv(dsub(rank, _Q375), den))
+
+
+def fold_abs(src: U64P, count: Int, s: U64P, dst: U64P):
     """|x - median(x)| over all values."""
-    var med = quantile_sorted(_sorted(x), 0.5)
-    var res = List[Float64](length=len(x.v), fill=0.0)
-    for i in range(len(x.v)):
-        res[i] = abs(x.v[i] - med)
-    return Series(res^, x.m, x.n)
+    sort_keys(src, count, s)
+    var med = quantile_sorted(s, count, D64_HALF)
+    for i in range(count):
+        dst[i] = dabs(dsub(src[i], med))
 
 
-def _indicator(x: Series, q: Float64) -> Series:
+def indicator(src: U64P, count: Int, s: U64P, q: D64, dst: U64P):
     """x <= quantile(x, q) as 1.0 or 0.0."""
-    var cut = quantile_sorted(_sorted(x), q)
-    var res = List[Float64](length=len(x.v), fill=0.0)
-    for i in range(len(x.v)):
-        res[i] = 1.0 if x.v[i] <= cut else 0.0
-    return Series(res^, x.m, x.n)
+    sort_keys(src, count, s)
+    var cut = quantile_sorted(s, count, q)
+    for i in range(count):
+        dst[i] = D64_ONE if dle(src[i], cut) else D64_ZERO
 
 
-def _square(x: Series) -> Series:
-    var res = List[Float64](length=len(x.v), fill=0.0)
-    for i in range(len(x.v)):
-        res[i] = _mul(x.v[i], x.v[i])
-    return Series(res^, x.m, x.n)
+def square(src: U64P, count: Int, dst: U64P):
+    for i in range(count):
+        dst[i] = dmul(src[i], src[i])
 
 
-def _chain_mean(x: Series, c: Int) -> Float64:
-    var s = 0.0
-    for i in range(x.n):
-        s += x.v[c * x.n + i]
-    return s / Float64(x.n)
+# ================================================================ R-hat and ESS of one (m, n) series
 
 
-def _var_ddof1(v: List[Float64]) -> Float64:
-    var n = len(v)
-    var s = 0.0
+def _chain_mean(x: U64P, n: Int, c: Int) -> D64:
+    var s = D64_ZERO
     for i in range(n):
-        s += v[i]
-    var mean = s / Float64(n)
-    var ss = 0.0
-    for i in range(n):
-        var d = v[i] - mean
-        ss += _mul(d, d)
-    return ss / Float64(n - 1)
+        s = dadd(s, x[c * n + i])
+    return ddiv(s, dfrom_int(n))
 
 
-def rhat_of(x: Series) -> Float64:
-    var means = List[Float64](length=x.m, fill=0.0)
-    var within = 0.0
-    for c in range(x.m):
-        var mean = _chain_mean(x, c)
-        means[c] = mean
-        var ss = 0.0
-        for i in range(x.n):
-            var d = x.v[c * x.n + i] - mean
-            ss += _mul(d, d)
-        within += ss / Float64(x.n - 1)
-    within = within / Float64(x.m)
-    var nf = Float64(x.n)
-    var between = _mul(nf, _var_ddof1(means)) if x.m > 1 else 0.0
-    return sqrt((between / within + nf - 1.0) / nf)
+def var_ddof1(v: U64P, count: Int) -> D64:
+    var s = D64_ZERO
+    for i in range(count):
+        s = dadd(s, v[i])
+    var mean = ddiv(s, dfrom_int(count))
+    var ss = D64_ZERO
+    for i in range(count):
+        var d = dsub(v[i], mean)
+        ss = dadd(ss, dmul(d, d))
+    return ddiv(ss, dfrom_int(count - 1))
 
 
-def _acov(x: Series, c: Int, mean: Float64, lag: Int) -> Float64:
-    var s = 0.0
-    var base = c * x.n
-    for i in range(x.n - lag):
-        s += _mul(x.v[base + i] - mean, x.v[base + i + lag] - mean)
-    return s / Float64(x.n)
-
-
-def _mean_acov(x: Series, means: List[Float64], lag: Int) -> Float64:
-    var s = 0.0
-    for c in range(x.m):
-        s += _acov(x, c, means[c], lag)
-    return s / Float64(x.m)
-
-
-def ess_of(x: Series, relative: Bool) -> Float64:
-    """ArviZ's `_ess` (module docstring)."""
-    var m = x.m
-    var n = x.n
-    var nf = Float64(n)
-    var means = List[Float64](length=m, fill=0.0)
+def rhat_of(x: U64P, m: Int, n: Int, means: U64P) -> D64:
+    var within = D64_ZERO
+    var nm1 = dfrom_int(n - 1)
     for c in range(m):
-        means[c] = _chain_mean(x, c)
-    var mean_var = _mul(_mean_acov(x, means, 0), nf) / (nf - 1.0)
-    var var_plus = _mul(mean_var, nf - 1.0) / nf
+        var mean = _chain_mean(x, n, c)
+        means[c] = mean
+        var ss = D64_ZERO
+        for i in range(n):
+            var d = dsub(x[c * n + i], mean)
+            ss = dadd(ss, dmul(d, d))
+        within = dadd(within, ddiv(ss, nm1))
+    within = ddiv(within, dfrom_int(m))
+    var nf = dfrom_int(n)
+    var between = dmul(nf, var_ddof1(means, m)) if m > 1 else D64_ZERO
+    return dsqrt(ddiv(dsub(dadd(ddiv(between, within), nf), D64_ONE), nf))
+
+
+def _acov(x: U64P, n: Int, c: Int, mean: D64, lag: Int) -> D64:
+    var s = D64_ZERO
+    var base = c * n
+    for i in range(n - lag):
+        s = dadd(s, dmul(dsub(x[base + i], mean), dsub(x[base + i + lag], mean)))
+    return ddiv(s, dfrom_int(n))
+
+
+def _mean_acov(x: U64P, m: Int, n: Int, means: U64P, lag: Int) -> D64:
+    var s = D64_ZERO
+    for c in range(m):
+        s = dadd(s, _acov(x, n, c, means[c], lag))
+    return ddiv(s, dfrom_int(m))
+
+
+def ess_of(x: U64P, m: Int, n: Int, means: U64P, rho: U64P, relative: Bool) -> D64:
+    """ArviZ's `_ess` (module docstring). `rho` holds n words."""
+    var nf = dfrom_int(n)
+    var nm1 = dsub(nf, D64_ONE)
+    for c in range(m):
+        means[c] = _chain_mean(x, n, c)
+    var mean_var = ddiv(dmul(_mean_acov(x, m, n, means, 0), nf), nm1)
+    var var_plus = ddiv(dmul(mean_var, nm1), nf)
     if m > 1:
-        var_plus += _var_ddof1(means)
-    var rho = List[Float64](length=n, fill=0.0)
-    var rho_even = 1.0
+        var_plus = dadd(var_plus, var_ddof1(means, m))
+    for i in range(n):
+        rho[i] = D64_ZERO
+    var rho_even = D64_ONE
     rho[0] = rho_even
-    var rho_odd = 1.0 - (mean_var - _mean_acov(x, means, 1)) / var_plus
+    var rho_odd = dsub(D64_ONE, ddiv(dsub(mean_var, _mean_acov(x, m, n, means, 1)), var_plus))
     rho[1] = rho_odd
-    var any_nan = rho_odd != rho_odd
+    var any_nan = disnan(rho_odd)
     var t = 1
-    while t < n - 3 and (rho_even + rho_odd) > 0.0:  # Geyer's initial positive sequence
-        rho_even = 1.0 - (mean_var - _mean_acov(x, means, t + 1)) / var_plus
-        rho_odd = 1.0 - (mean_var - _mean_acov(x, means, t + 2)) / var_plus
-        if (rho_even + rho_odd) >= 0.0:
+    while t < n - 3 and dgt(dadd(rho_even, rho_odd), D64_ZERO):  # Geyer's initial positive sequence
+        rho_even = dsub(D64_ONE, ddiv(dsub(mean_var, _mean_acov(x, m, n, means, t + 1)), var_plus))
+        rho_odd = dsub(D64_ONE, ddiv(dsub(mean_var, _mean_acov(x, m, n, means, t + 2)), var_plus))
+        if dge(dadd(rho_even, rho_odd), D64_ZERO):
             rho[t + 1] = rho_even
             rho[t + 2] = rho_odd
-        any_nan = any_nan or rho_even != rho_even or rho_odd != rho_odd
+        any_nan = any_nan or disnan(rho_even) or disnan(rho_odd)
         t += 2
     var max_t = t - 2
-    if rho_even > 0.0:
+    if dgt(rho_even, D64_ZERO):
         rho[max_t + 1] = rho_even
     var u = 1
     while u <= max_t - 2:  # Geyer's initial monotone sequence
-        if (rho[u + 1] + rho[u + 2]) > (rho[u - 1] + rho[u]):
-            rho[u + 1] = (rho[u - 1] + rho[u]) / 2.0
+        if dgt(dadd(rho[u + 1], rho[u + 2]), dadd(rho[u - 1], rho[u])):
+            rho[u + 1] = ddiv(dadd(rho[u - 1], rho[u]), D64_TWO)
             rho[u + 2] = rho[u + 1]
         u += 2
-    var total = Float64(m * n)
-    var s = 0.0
+    var total = dfrom_int(m * n)
+    var s = D64_ZERO
     for i in range(max_t + 1):
-        s += rho[i]
-    var tau = -1.0 + 2.0 * s
+        s = dadd(s, rho[i])
+    var tau = dadd(_NEG_ONE, dmul(D64_TWO, s))
     if max_t + 1 < n:
-        tau += rho[max_t + 1]
-    var floor = 1.0 / (identical_log64(total) / _LN10)
-    if not (tau > floor):
-        tau = floor
-    if any_nan or rho_even != rho_even:
-        return _nan()
-    return (1.0 if relative else total) / tau
+        tau = dadd(tau, rho[max_t + 1])
+    var least = ddiv(D64_ONE, ddiv(dlog(total), _LN10))
+    if not dgt(tau, least):
+        tau = least
+    if any_nan or disnan(rho_even):
+        return D64_NAN
+    return ddiv(D64_ONE if relative else total, tau)
 
 
-def _ess_quantile(x: Series, q: Float64, relative: Bool) -> Float64:
-    return ess_of(split_chains(_indicator(x, q)), relative)
+@always_inline
+def _min(a: D64, b: D64) -> D64:
+    """The smaller, NaN if either is NaN (numpy's min over a NaN); `a` on a tie."""
+    if disnan(a) or disnan(b):
+        return D64_NAN
+    return a if dle(a, b) else b
 
 
-def _sd_all(x: Series) -> Float64:
-    return sqrt(_var_ddof1(x.v))
+@always_inline
+def _max(a: D64, b: D64) -> D64:
+    if disnan(a) or disnan(b):
+        return D64_NAN
+    return a if dge(a, b) else b
 
 
-def _min(a: Float64, b: Float64) -> Float64:
-    """The smaller, NaN if either is NaN (numpy's min over a NaN)."""
-    if a != a or b != b:
-        return _nan()
-    return a if a <= b else b
+# ================================================================ the methods over one workspace
+# ws: X = ws[0:N] (the draws), A = ws[N:2N], B = ws[2N:3N], S = ws[3N:4N], means = ws[4N:4N+2m],
+# rho = ws[4N+2m:4N+2m+n]; N = m n.
 
 
-def _max(a: Float64, b: Float64) -> Float64:
-    if a != a or b != b:
-        return _nan()
-    return a if a >= b else b
-
-
-def rhat_method(x: Series, method: Int) -> Float64:
+def rhat_method(ws: U64P, m: Int, n: Int, method: Int) -> D64:
+    var big = m * n
+    var x = ws
+    var a = ws + big
+    var b = ws + 2 * big
+    var s = ws + 3 * big
+    var means = ws + 4 * big
     if method == RHAT_IDENTITY:
-        return rhat_of(x)
-    var sp = split_chains(x)
+        return rhat_of(x, m, n, means)
+    var half = n // 2
+    var m2 = 2 * m
+    var nh = m2 * half
+    split_chains(x, m, n, a)
     if method == RHAT_SPLIT:
-        return rhat_of(sp)
+        return rhat_of(a, m2, half, means)
+    z_scale(a, nh, s, b)
+    var bulk = rhat_of(b, m2, half, means)
     if method == RHAT_Z_SCALE:
-        return rhat_of(z_scale(sp))
-    var folded = rhat_of(z_scale(_fold_abs(sp)))
+        return bulk
+    fold_abs(a, nh, s, b)
+    z_scale(b, nh, s, b)
+    var folded = rhat_of(b, m2, half, means)
     if method == RHAT_FOLDED:
         return folded
-    return _max(rhat_of(z_scale(sp)), folded)
+    return _max(bulk, folded)
 
 
-def ess_method(x: Series, method: Int, relative: Bool) -> Float64:
+def _ess_quantile(ws: U64P, m: Int, n: Int, q: D64, relative: Bool) -> D64:
+    """ess(split(x <= quantile(x, q))): the indicator of X into A, its split into B."""
+    var big = m * n
+    var a = ws + big
+    var b = ws + 2 * big
+    indicator(ws, big, ws + 3 * big, q, a)
+    split_chains(a, m, n, b)
+    return ess_of(b, 2 * m, n // 2, ws + 4 * big, ws + 4 * big + 2 * m, relative)
+
+
+def ess_method(ws: U64P, m: Int, n: Int, method: Int, relative: Bool) -> D64:
+    var big = m * n
+    var a = ws + big
+    var means = ws + 4 * big
+    var rho = ws + 4 * big + 2 * m
     if method == ESS_IDENTITY:
-        return ess_of(x, relative)
-    if method == ESS_BULK:
-        return ess_of(z_scale(split_chains(x)), relative)
+        return ess_of(ws, m, n, means, rho, relative)
     if method == ESS_TAIL:
-        return _min(_ess_quantile(x, 0.05, relative), _ess_quantile(x, 0.95, relative))
+        return _min(_ess_quantile(ws, m, n, _Q05, relative), _ess_quantile(ws, m, n, _Q95, relative))
     if method == ESS_MEDIAN:
-        return _ess_quantile(x, 0.5, relative)
-    var sp = split_chains(x)
+        return _ess_quantile(ws, m, n, D64_HALF, relative)
+    var half = n // 2
+    var m2 = 2 * m
+    split_chains(ws, m, n, a)
+    if method == ESS_BULK:
+        z_scale(a, m2 * half, ws + 3 * big, a)
+        return ess_of(a, m2, half, means, rho, relative)
+    var e1 = ess_of(a, m2, half, means, rho, relative)
     if method == ESS_MEAN:
-        return ess_of(sp, relative)
-    return _min(ess_of(sp, relative), ess_of(_square(sp), relative))
+        return e1
+    square(a, m2 * half, a)
+    return _min(e1, ess_of(a, m2, half, means, rho, relative))
 
 
-def mcse_method(x: Series, method: Int) -> Float64:
-    var sd = _sd_all(x)
+@always_inline
+def _sd_all(ws: U64P, m: Int, n: Int) -> D64:
+    return dsqrt(var_ddof1(ws, m * n))
+
+
+def mcse_method(ws: U64P, m: Int, n: Int, method: Int) -> D64:
+    var sd = _sd_all(ws, m, n)
     if method == MCSE_MEAN:
-        return sd / sqrt(ess_method(x, ESS_MEAN, False))
-    var ess = ess_method(x, ESS_SD, False)
-    var fac = sqrt(_mul(_E, identical_pow64(1.0 - 1.0 / ess, ess - 1.0)) - 1.0)
-    return _mul(sd, fac)
+        return ddiv(sd, dsqrt(ess_method(ws, m, n, ESS_MEAN, False)))
+    var ess = ess_method(ws, m, n, ESS_SD, False)
+    # (1 - 1/E)^(E - 1) as exp((E - 1) log(1 - 1/E)): the same two portable functions on every column
+    var power = dexp(dmul(dsub(ess, D64_ONE), dlog(dsub(D64_ONE, ddiv(D64_ONE, ess)))))
+    var fac = dsqrt(dsub(dmul(_E, power), D64_ONE))
+    return dmul(sd, fac)
 
 
-def gather(addr: Int, wide: Bool, m: Int, n: Int, k: Int, j: Int) -> Series:
-    """Parameter j's draws of a C-order (m, n, k) float32 (wide False) or float64 array at `addr`, as float64."""
-    var res = List[Float64](length=m * n, fill=0.0)
-    if wide:
-        var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=addr)
-        for t in range(m * n):
-            res[t] = p[t * k + j]
-    else:
-        var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr)
-        for t in range(m * n):
-            res[t] = Float64(p[t * k + j])
-    return Series(res^, m, n)
-
-
-def diag_one(which: Int, method: Int, relative: Bool, x: Series) -> Float64:
+def diag_one(ws: U64P, m: Int, n: Int, which: Int, method: Int, relative: Bool) -> D64:
     if which == DIAG_RHAT:
-        return rhat_method(x, method)
+        return rhat_method(ws, m, n, method)
     if which == DIAG_ESS:
-        return ess_method(x, method, relative)
-    return mcse_method(x, method)
+        return ess_method(ws, m, n, method, relative)
+    return mcse_method(ws, m, n, method)
 
 
-def summary_one(x: Series, dst: MutPointer[Float64, MutUntrackedOrigin]):
-    """The summary's columns of one parameter (SUM_*)."""
-    var s = 0.0
-    for i in range(len(x.v)):
-        s += x.v[i]
-    dst[SUM_MEAN] = s / Float64(len(x.v))
-    dst[SUM_SD] = _sd_all(x)
-    dst[SUM_MCSE_MEAN] = mcse_method(x, MCSE_MEAN)
-    dst[SUM_MCSE_SD] = mcse_method(x, MCSE_SD)
-    dst[SUM_ESS_BULK] = ess_method(x, ESS_BULK, False)
-    dst[SUM_ESS_TAIL] = ess_method(x, ESS_TAIL, False)
-    dst[SUM_RHAT] = rhat_method(x, RHAT_RANK)
+def summary_one(ws: U64P, m: Int, n: Int, dst: U64P):
+    """The summary's columns of one parameter (SUM_*), canonical words."""
+    var big = m * n
+    var s = D64_ZERO
+    for i in range(big):
+        s = dadd(s, ws[i])
+    dst[SUM_MEAN] = dcanon(ddiv(s, dfrom_int(big)))
+    dst[SUM_SD] = dcanon(_sd_all(ws, m, n))
+    dst[SUM_MCSE_MEAN] = dcanon(mcse_method(ws, m, n, MCSE_MEAN))
+    dst[SUM_MCSE_SD] = dcanon(mcse_method(ws, m, n, MCSE_SD))
+    dst[SUM_ESS_BULK] = dcanon(ess_method(ws, m, n, ESS_BULK, False))
+    dst[SUM_ESS_TAIL] = dcanon(ess_method(ws, m, n, ESS_TAIL, False))
+    dst[SUM_RHAT] = dcanon(rhat_method(ws, m, n, RHAT_RANK))
 
 
-def diag_run(which: Int, method: Int, relative: Bool, addr: Int, wide: Bool, m: Int, n: Int, k: Int, dst: Int):
-    """One diagnostic of every parameter of a C-order (m, n, k) array: float64 answers at `dst` (k words). With
-    `which` < 0 the summary: SUM_COUNT words per parameter, parameter-major. One host task per block of
-    parameters."""
+# ================================================================ THE BODY (host loop and kernel)
+
+
+@always_inline
+def diag_series(src: U64P, m: Int, n: Int, k: Int, j: Int, ws: U64P, which: Int, method: Int, relative: Bool,
+                dst: U64P):
+    """Parameter j of a C-order (m, n, k) float64 array `src` (as words): its draws gathered into the workspace's X,
+    then one diagnostic into dst[j], or with `which` = DIAG_SUMMARY the SUM_COUNT columns into dst[j SUM_COUNT ..].
+    The host loop and the device kernel call this, nothing else."""
+    for t in range(m * n):  # the parameter's draws, chain-major
+        ws[t] = src[t * k + j]
+    if which < 0:
+        summary_one(ws, m, n, dst + j * SUM_COUNT)
+    else:
+        dst[j] = dcanon(diag_one(ws, m, n, which, method, relative))
+
+
+def diag_run(which: Int, method: Int, relative: Bool, addr: Int, m: Int, n: Int, k: Int, dst: Int):
+    """The host column: one diagnostic of every parameter of a C-order (m, n, k) float64 array at `addr`, answers
+    at `dst` (k words; SUM_COUNT words per parameter, parameter-major, for the summary). One host task per block of
+    parameters, each with its own workspace."""
     var units = host_predict_task_count_work(k, k * m * n * 16)
     if units < 1:
         units = 1
     var chunk = host_predict_chunk(k, units)
+    var stride = diag_stride(m, n)
 
-    def task(unit: Int) {imm which, imm method, imm relative, imm addr, imm wide, imm m, imm n, imm k, imm dst,
-                         imm chunk}:
-        var res = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
+    def task(unit: Int) {imm which, imm method, imm relative, imm addr, imm m, imm n, imm k, imm dst, imm chunk,
+                         imm stride}:
+        var ws = List[UInt64](length=stride, fill=UInt64(0))
+        var w = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         for j in range(unit * chunk, min((unit + 1) * chunk, k)):  # this task's parameters
-            var x = gather(addr, wide, m, n, k, j)
-            if which < 0:
-                summary_one(x, res + j * SUM_COUNT)
-            else:
-                res[j] = diag_one(which, method, relative, x)
+            diag_series(u64p(addr), m, n, k, j, w, which, method, relative, u64p(dst))
+        _ = len(ws)
 
     host_parallelize(task, units)

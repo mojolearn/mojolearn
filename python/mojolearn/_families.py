@@ -174,6 +174,9 @@ DEPENDS = {
     "_expansion_neighbors": ("neighbors", "_ivf_impl"),
     "_gp_impl": ("_gpc_impl",),
     "model_selection": ("_expansion_metrics",),
+    # lane cov-nf-c (2026-12-01, GPU-gap round): the causal fits are the linear family's members, connected in the
+    # hub's pass (python/mojolearn/_causal_door.py `_connect_members`)
+    "causal": ("model_selection", "linear_model"),
 }
 # tools/lane_select.py reads this literal (`_family_dependency_paths`, lane
 # hub-reach-1, 2026-11-28): a lane that reaches a key module reaches each of

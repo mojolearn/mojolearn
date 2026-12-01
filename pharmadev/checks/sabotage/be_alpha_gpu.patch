@@ -1,0 +1,14 @@
+diff --git a/pharmadev/kernels.mojo b/pharmadev/kernels.mojo
+index c1fb15a91a..20be950de4 100644
+--- a/pharmadev/kernels.mojo
++++ b/pharmadev/kernels.mojo
+@@ -43,7 +43,8 @@ def pd_be_kernel(test: WPtr, reference: WPtr, sequence: IPtr, ws: WPtr, dst: WPt
+     if j < Int(metrics):
+         var nt = Int(n_t)
+         var nr = Int(n_r)
+-        pd_be_metric(Int(design), test, nt, reference, nr, sequence, Int(metrics), j, alpha, theta1, theta2,
++        # SABOTAGE pharmadev-be-gpu (lane cov-nf-c-gpu-bayesbe): the device reads alpha as theta1's word
++        pd_be_metric(Int(design), test, nt, reference, nr, sequence, Int(metrics), j, theta1, theta1, theta2,
+                      ws + j * pd_be_ws_words(nt, nr), dst, err)
+ 
+ 

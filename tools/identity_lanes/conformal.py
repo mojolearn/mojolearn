@@ -7,7 +7,7 @@
 # inside the lane bodies, at call time, never at load. Every lane here loads the conformal binding
 # (`_mojolearn_x_conformal_host`); the estimator lanes also load the linear family (the wrapped LinearRegression and
 # LogisticRegression; bindings/lane_tests/conformal.json declares both). Conformal prediction runs on the host cores
-# of every installation in float64: every lane is one-sided, missing its GPU side (`_one_sided`). Fixtures are
+# and the device in float64 from one set of bodies: every lane runs both sides (device=None takes the box's side). Fixtures are
 # light: generated from the hashed stream, rounded in float64 with elementwise IEEE operations only (no sum, no
 # transcendental, no BLAS), so every box gets the same input words.
 
@@ -205,28 +205,22 @@ def _(ml, X, yc, yr, Xh=None):
         cqr = cf.ConformalizedQuantileRegressor(ml.QuantileRegressor(alpha=0.0, max_iter=200), confidence_level=0.8)
         cqr.fit(Xf[tr], yreg[tr]).conformalize(Xf[ca], yreg[ca])
         cqr_pred, cqr_iv = cqr.predict_interval(Xf[te])
-        return dict(regressor=_functions_d(scr.conformity_scores_, reg_pred, reg_iv),
-                    quantile=_functions_d(cqr.conformity_scores_, cqr_pred, cqr_iv),
-                    classifier=_functions_d(scc.conformity_scores_, cls_pred, cls_sets),
-                    cross=_functions_d(ccr.folds_, ccr.conformity_scores_, ccr_pred, ccr_iv, ccr_med))
+        # cov-nf-c (2026-12-01): every wrapper's predict too, and each wrapper's digest_ and training_digest_ (as
+        # UTF-8 bytes, read after the answer calls: a read-only call that moved the state moves the lane)
+        def dg(m):
+            return (np.frombuffer(m.digest_.encode("utf-8"), dtype=np.uint8),
+                    np.frombuffer(m.training_digest_.encode("utf-8"), dtype=np.uint8))
+
+        return dict(regressor=_functions_d(scr.conformity_scores_, reg_pred, reg_iv, scr.predict(Xf[te]), *dg(scr)),
+                    quantile=_functions_d(cqr.conformity_scores_, cqr_pred, cqr_iv, cqr.predict(Xf[te]), *dg(cqr)),
+                    classifier=_functions_d(scc.conformity_scores_, cls_pred, cls_sets, scc.predict(Xf[te]),
+                                            *dg(scc)),
+                    cross=_functions_d(ccr.folds_, ccr.conformity_scores_, ccr_pred, ccr_iv, ccr_med, *dg(ccr)))
 
     return _functions_resident(ml, "SplitConformalRegressor", run, form="scalar")
 
-
-_one_sided("fn-conformal-split-regression", missing="gpu",
-           reason="split_conformal_interval runs on the host cores in float64 (a sort of the scores); device='gpu' "
-                  "is refused by name")
-_one_sided("fn-conformal-split-classification", missing="gpu",
-           reason="split_conformal_set runs on the host cores in float64; device='gpu' is refused by name")
-_one_sided("fn-conformal-cross", missing="gpu",
-           reason="conformal_folds and cross_conformal_interval run on the host cores in float64; device='gpu' is "
-                  "refused by name")
-_one_sided("fn-conformal-cqr", missing="gpu",
-           reason="conformalized_quantile_interval runs on the host cores in float64; device='gpu' is refused by name")
-_one_sided("fn-conformal-aci", missing="gpu",
-           reason="adaptive_conformal_interval is sequential by nature (each step's level reads the previous step's "
-                  "miss) and runs on the host in float64; device='gpu' is refused by name")
-_one_sided("fn-conformal-split-estimators", missing="gpu",
-           reason="the conformal wrappers' own step runs on the host cores; device='gpu' is refused by name")
+# lane cov-nf-c-gpu-conformal (2026-12-01, the GPU-gap round): every conformal lane runs BOTH sides. The family runs
+# on the device from the same bodies (conformal/words.mojo; the GPU binding _mojolearn_x_conformal), so the
+# `_one_sided(..., missing="gpu")` records of the six lanes are removed: device=None runs the GPU side on a GPU box.
 _batch_decl(_CONFORMAL_BATCH_NA, "fn-conformal-split-regression", "fn-conformal-split-classification",
             "fn-conformal-cross", "fn-conformal-cqr", "fn-conformal-aci", "fn-conformal-split-estimators")

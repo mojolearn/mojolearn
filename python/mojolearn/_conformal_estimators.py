@@ -30,8 +30,34 @@ def _connect():
 
 _connect()
 
+from ._mode import CheckMixin as _CheckMixin  # noqa: E402
+from . import _digest_fields  # noqa: E402
 
-class SplitConformalRegressor:
+# DIGESTS (lane cov-nf-c, 2026-12-01). Each wrapper takes `digest_` and `training_digest_` from the shared base
+# (`_mode.CheckMixin`): one native call that hashes, in Mojo, the public fitted attributes (`estimator_` and
+# `estimators_` contribute their own digests, `conformity_scores_`, `folds_`) plus the private fields and parameters
+# entered below, so a user conformalizes on two devices with their own data and compares two strings. Listed: what
+# `conformalize` / `fit_conformalize` write and `predict_interval` / `predict_set` read
+# (bindings/conformal_estimator_door.mojo): the sorted scores, the levels, the classifier's thresholds, set sizes and
+# seed, and the parameters those methods read at the call (the classifier's score and lambda, the cross method).
+# Rows entered once, at this module's import, before the classes; nothing runs at fit.
+_digest_fields.rows(
+    EXTRA_BY_NAME={
+        "SplitConformalRegressor": ("_conformal_sorted", "_conformal_levels"),
+        "SplitConformalClassifier": ("_conformal_q", "_conformal_q_randomized", "_conformal_k_reg",
+                                     "_conformal_seed", "_conformal_levels"),
+        "CrossConformalRegressor": ("_conformal_sorted", "_conformal_levels"),
+        "ConformalizedQuantileRegressor": ("_conformal_sorted_low", "_conformal_sorted_high", "_conformal_sorted",
+                                           "_conformal_levels"),
+    },
+    PARAMS_BY_NAME={
+        "SplitConformalClassifier": ("conformity_score", "lambda_reg"),
+        "CrossConformalRegressor": ("method",),
+    },
+)
+
+
+class SplitConformalRegressor(_CheckMixin):
     """Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class).
 
     ``fit`` trains a clone of the estimator (unless ``prefit=True``), ``conformalize`` computes the absolute
@@ -54,8 +80,9 @@ class SplitConformalRegressor:
         The estimator's own settings decide its parallelism; the conformal step uses every core.
     random_state : int or None, default None
         Accepted for MAPIE compatibility (the split method draws nothing).
-    device : {None, "cpu"}, default None
-        Where the conformal step runs (the CPU); the estimator runs where its own ``device`` says.
+    device : {None, "gpu", "cpu"}, default None
+        Where the conformal step runs: None on this installation's device (the GPU when there is one),
+        ``"gpu"`` on the GPU, ``"cpu"`` on the CPU; the same bits on every device. The estimator runs where its own ``device`` says.
 
     Attributes
     ----------
@@ -150,7 +177,7 @@ class SplitConformalRegressor:
         return _CALL(SCR_PREDICT, (self, X), _CONTEXT)
 
 
-class SplitConformalClassifier:
+class SplitConformalClassifier(_CheckMixin):
     """Prediction sets from a classifier and a held-out conformalization set (MAPIE's class).
 
     Parameters
@@ -172,8 +199,9 @@ class SplitConformalClassifier:
         RAPS: the rank after which the penalty applies; None estimates it per level.
     lambda_reg : float, default 0.01
         RAPS: the penalty per rank past ``k_reg``.
-    device : {None, "cpu"}, default None
-        Where the conformal step runs (the CPU); the estimator runs where its own ``device`` says.
+    device : {None, "gpu", "cpu"}, default None
+        Where the conformal step runs: None on this installation's device (the GPU when there is one),
+        ``"gpu"`` on the GPU, ``"cpu"`` on the CPU; the same bits on every device. The estimator runs where its own ``device`` says.
 
     Attributes
     ----------
@@ -269,7 +297,7 @@ class SplitConformalClassifier:
         return _CALL(SCC_PREDICT, (self, X), _CONTEXT)
 
 
-class CrossConformalRegressor:
+class CrossConformalRegressor(_CheckMixin):
     """Cross-conformal prediction intervals (CV+, jackknife+, minmax, base) over a regressor (MAPIE's class).
 
     ``fit_conformalize`` fits one clone of the estimator per fold on the other folds' rows, predicts each fold's
@@ -291,8 +319,9 @@ class CrossConformalRegressor:
         The fold models are fitted one after another, each across every core.
     random_state : int or None, default None
         Seed of the fold shuffle.
-    device : {None, "cpu"}, default None
-        Where the conformal step runs (the CPU); the estimator runs where its own ``device`` says.
+    device : {None, "gpu", "cpu"}, default None
+        Where the conformal step runs: None on this installation's device (the GPU when there is one),
+        ``"gpu"`` on the GPU, ``"cpu"`` on the CPU; the same bits on every device. The estimator runs where its own ``device`` says.
 
     Attributes
     ----------
@@ -381,7 +410,7 @@ class CrossConformalRegressor:
         return _CALL(CCR_PREDICT, (self, X, aggregate_predictions), _CONTEXT)
 
 
-class ConformalizedQuantileRegressor:
+class ConformalizedQuantileRegressor(_CheckMixin):
     """Conformalized quantile regression (CQR) over quantile regressors (MAPIE's class).
 
     ``fit`` trains three clones of a quantile regressor at the levels ``(1 - c) / 2``, ``(1 + c) / 2`` and 0.5
@@ -399,8 +428,9 @@ class ConformalizedQuantileRegressor:
         One level, strictly between 0 and 1.
     prefit : bool, default False
         True: ``estimator`` is a list of three fitted estimators and ``fit`` is not called.
-    device : {None, "cpu"}, default None
-        Where the conformal step runs (the CPU); the estimators run where their own ``device`` says.
+    device : {None, "gpu", "cpu"}, default None
+        Where the conformal step runs: None on this installation's device (the GPU when there is one),
+        ``"gpu"`` on the GPU, ``"cpu"`` on the CPU; the same bits on every device. The estimators run where their own ``device`` says.
 
     Attributes
     ----------

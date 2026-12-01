@@ -1,0 +1,13 @@
+diff --git a/causal/device_dr.mojo b/causal/device_dr.mojo
+index 0248a99228..f50100250c 100644
+--- a/causal/device_dr.mojo
++++ b/causal/device_dr.mojo
+@@ -234,7 +234,7 @@ def k_impute(y: WP64, t: WP64, scores: WPF, n: Int32, dst: WP64):
+     var i = _tid()
+     var nn = Int(n)
+     if i < nn:
+-        x_impute_row(i, y, t, scores, scores + nn, dst)
++        x_impute_row(i, y, t, scores + nn, scores, dst)  # SABOTAGE causal-gpu-impute (cov-nf-c-gpu-causal): the device swaps mu0 and mu1
+ 
+ 
+ def op_x_impute(ctx: DeviceContext, mut r: WordReader) raises:

@@ -28,6 +28,7 @@ from pharmadev.codes import (
     PD_NCA_AUCINF_OBS, PD_NCA_ADJ_R_SQUARED, PD_ERR_TIME, PD_ERR_CONC, PD_OK,
 )
 from pharmadev.nca_bodies import pd_nca_subject, pd_tree_sum, pd_nan, pd_is_nan
+from core.d64_words import dw
 from pharmadev.be_bodies import (
     PD_BE_2X2, PD_BE_PAIRED, PD_BE_PARALLEL, PD_BE_WORDS, PD_BE_POINT, PD_BE_CI_UPPER, PD_BE_LOG_DIFF, PD_BE_DF,
     PD_BE_SE, pd_be_run,
@@ -169,8 +170,8 @@ def _be(design: Int, mut test: List[Float64], n_t: Int, mut refv: List[Float64],
         mut seq: List[Int32]) raises -> List[Float64]:
     var dst = List[Float64](length=PD_BE_WORDS, fill=0.0)
     var err = List[Int32](length=2, fill=Int32(0))
-    pd_be_run(design, Int(test.unsafe_ptr()), n_t, Int(refv.unsafe_ptr()), n_r, Int(seq.unsafe_ptr()), 1, 0.05, 0.8,
-              1.25, Int(dst.unsafe_ptr()), Int(err.unsafe_ptr()))
+    pd_be_run(design, Int(test.unsafe_ptr()), n_t, Int(refv.unsafe_ptr()), n_r, Int(seq.unsafe_ptr()), 1, dw(0.05),
+              dw(0.8), dw(1.25), Int(dst.unsafe_ptr()), Int(err.unsafe_ptr()))  # float64 values are their words
     require(err[0] == Int32(0), "bioequivalence refusal " + String(err[0]))
     return dst^
 

@@ -3,8 +3,11 @@
 """The door of the doubly robust learner (lane nf-causal, 2026-12-01), reached from the causal family's entry
 (bindings/causal_family_door.mojo `x_causal_c`) for CAUSAL_OP_DR_FIT and CAUSAL_OP_DR_EFFECT.
 
-UNPACK: the learner's fields and the call's arguments (bindings/causal_unpack.mojo). RUN: causal/folds.mojo and
-causal/dr.mojo on the host cores with the GIL released. PACK: the fitted attributes on the learner. No module
+UNPACK: the learner's fields and the call's arguments (bindings/causal_unpack.mojo) and its three members on the
+call's device (bindings/causal_members_unpack.mojo). RUN: causal/folds.mojo, the members' fits on the call's column
+(the GPU image's solvers on a device call), then the estimate on the host cores (causal/dr.mojo) or on the device
+(one request to `_mojolearn_x_causal`, causal/device_dr.mojo; lane cov-nf-c-gpu-causal, 2026-12-01), then the final
+model's member fit. PACK: the fitted attributes on the learner. No module
 state.
 """
 from std.python import Python, PythonObject
@@ -14,12 +17,18 @@ from bindings.py_balanced import py_type, py_setattr
 from bindings.py_attr import py_attr
 from bindings.admitted_input_unpack import AdmittedX
 from bindings.causal_unpack import (
-    CVec, vec64, vec64_n, treatment64, mat32, x_ptr, f64_out, f32_out, i64_out, causal_device, as_float, as_int,
+    CVec, vec64, vec64_n, treatment64, mat32, x_ptr, f64_out, f32_out, i64_out, causal_device, causal_image,
+    causal_run, as_float, as_int,
     logit_spec, linear_spec, as_bool,
 )
 from causal.common import F32P, F64P, ptr32, ptr64, hstack_f32, count_treated, mean_of, to_i64
 from causal.folds import crossfit_folds
-from causal.dr import DrResult, dr_fit, effect_rows
+from causal.dr import DrResult, dr_nuisance_fits, dr_post, dr_finish, effect_rows
+from causal.nuisance import LogitSpec, LinearSpec, REG_OLS
+from causal.bodies import DRS_COUNT
+from causal.request import Words, DOP_DR, DOP_EFFECT
+from bindings.causal_members_unpack import CausalHold, logit_member, linear_member
+from std.memory import bitcast
 
 
 def _seed(value: PythonObject, who: String, b: PythonObject) raises -> UInt64:
@@ -36,6 +45,40 @@ def _empty_x() -> AdmittedX:
     return AdmittedX(PythonObject(None), PythonObject(None), 0, 0, 0, 0, False)
 
 
+def _fits(release: Bool, xn: F32P, d: Int, yp: F64P, tp: F64P, n: Int, k: Int, seed: UInt64, logit: LogitSpec,
+          reg: LinearSpec, mut folds: List[Int]) raises -> List[Float32]:
+    """THE FOLDS and the 3 k member fits, the GIL released when every member allows it."""
+    var coefs = List[Float32]()
+    var failure = String("")
+    if release:
+        with GILReleased(Python()):
+            try:
+                folds = crossfit_folds(tp, n, k, seed)
+                coefs = dr_nuisance_fits(xn, d, yp, tp, n, folds, k, logit, reg)
+            except error:
+                failure = String(error)
+    else:
+        folds = crossfit_folds(tp, n, k, seed)
+        coefs = dr_nuisance_fits(xn, d, yp, tp, n, folds, k, logit, reg)
+    if failure != "":
+        raise Error(failure)
+    return coefs^
+
+
+def _finish(release: Bool, mut r: DrResult, n: Int, xf: F32P, df: Int, final: LinearSpec) raises:
+    var failure = String("")
+    if release:
+        with GILReleased(Python()):
+            try:
+                dr_finish(r, n, 0.05, xf, df, final)
+            except error:
+                failure = String(error)
+    else:
+        dr_finish(r, n, 0.05, xf, df, final)
+    if failure != "":
+        raise Error(failure)
+
+
 def causal_dr_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """DRLearner.fit(Y, T, X, W, sample_weight, groups, inference): args = (model, Y, T, X, W, sample_weight,
     groups, inference)."""
@@ -44,7 +87,8 @@ def causal_dr_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
     var b = mods.module("builtins")
     var who = String("DRLearner")
     var model = args[0]
-    causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
+    var device = causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
+    var image = causal_image(device, context, "mojolearn." + who, b)
     if args[5] is not None:
         raise Error("NotImplementedError: DRLearner: sample_weight is not supported; pass None")
     if args[6] is not None:
@@ -99,30 +143,67 @@ def causal_dr_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
     var seed = _seed(py_attr(model, "random_state"), who, b)
     var logit = logit_spec(py_attr(model, "model_propensity"), who, "model_propensity", b)
     var reg = linear_spec(py_attr(model, "model_regression"), who, "model_regression", b)
+    var dev = py_attr(model, "device")
+    var hold = CausalHold()
+    logit_member(logit, py_attr(model, "model_propensity"), dev, who, context, b, hold)
+    linear_member(reg, dev, who, context, b, hold)
+    var final = LinearSpec(REG_OLS, 0.0, True)
+    if dx > 0:
+        linear_member(final, dev, who, context, b, hold)
+    var release = logit.release and reg.release and (dx == 0 or final.release)
     var xp = x_ptr(x)
     var wp = x_ptr(w)
     var yp = y.ptr()
     var tp = t.ptr()
     var dn = dx + dw
     # RUN
-    var res = DrResult(0)
+    var res = DrResult(n)
     var folds = List[Int]()
     var failure = String("")
-    with GILReleased(Python()):
-        try:
-            var both = List[Float32](length=n * dn if (has_x and has_w) else 0, fill=0.0)
-            folds = crossfit_folds(tp, n, k, seed)
-            # one call per input choice, never a pointer ternary (AGENTS.md part 6 trap)
-            if has_x and has_w:
-                hstack_f32(xp, dx, wp, dw, n, ptr32(both))
-                res = dr_fit(ptr32(both), dn, yp, tp, n, folds, k, logit, reg, mp, xp, dx, 0.05)
-            elif has_x:
-                res = dr_fit(xp, dn, yp, tp, n, folds, k, logit, reg, mp, xp, dx, 0.05)
-            else:
-                res = dr_fit(wp, dn, yp, tp, n, folds, k, logit, reg, mp, xp, dx, 0.05)
-            _ = len(both)
-        except error:
-            failure = String(error)
+    var both = List[Float32](length=n * dn if (has_x and has_w) else 0, fill=0.0)
+    # the nuisance covariates: [X, W], X or W (an address chosen once, never a pointer ternary: AGENTS.md part 6)
+    var xn_addr = Int(wp)
+    if has_x and has_w:
+        hstack_f32(xp, dx, wp, dw, n, ptr32(both))
+        xn_addr = Int(both.unsafe_ptr())
+    elif has_x:
+        xn_addr = Int(xp)
+    var xn = F32P(unsafe_from_address=xn_addr)
+    try:
+        var coefs = _fits(release, xn, dn, yp, tp, n, k, seed, logit, reg, folds)
+        if image is None:
+            with GILReleased(Python()):
+                dr_post(xn, dn, yp, tp, n, folds, k, coefs, logit.intercept, mp, res)
+        else:
+            var fw = to_i64(folds)
+            var st = List[Float64](length=DRS_COUNT, fill=0.0)
+            var rq = Words(DOP_DR)
+            rq.put(xn_addr)
+            rq.put(dn)
+            rq.put(Int(yp))
+            rq.put(Int(tp))
+            rq.put(n)
+            rq.put(Int(fw.unsafe_ptr()))
+            rq.put(k)
+            rq.put(Int(coefs.unsafe_ptr()))
+            rq.put(1 if logit.intercept else 0)
+            rq.put_word(mp)
+            rq.put_word(1.0 - mp)
+            rq.put(Int(res.e.unsafe_ptr()))
+            rq.put(Int(res.mu0.unsafe_ptr()))
+            rq.put(Int(res.mu1.unsafe_ptr()))
+            rq.put(Int(res.phi.unsafe_ptr()))
+            rq.put(Int(st.unsafe_ptr()))
+            causal_run(image, rq)
+            res.stats = st^
+            _ = len(fw)
+        # the final model's member fit on the same column, and the inference of the two finished estimates
+        _finish(release, res, n, xp, dx, final)
+        _ = len(coefs)
+    except error:
+        failure = String(error)
+    _ = len(both)
+    _ = hold.pins
     _ = x.address
     _ = w.address
     _ = y.address
@@ -163,7 +244,8 @@ def causal_dr_effect(args: PythonObject, context: PythonObject) raises -> Python
     var b = mods.module("builtins")
     var who = String("DRLearner")
     var model = args[0]
-    causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
+    var device = causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
+    var image = causal_image(device, context, "mojolearn." + who, b)
     if as_float(args[3], b) != 0.0 or as_float(args[4], b) != 1.0:
         raise Error("ValueError: DRLearner: the treatment is binary; T0 must be 0 and T1 must be 1")
     var want_mean = as_bool(args[2], b)
@@ -195,10 +277,25 @@ def causal_dr_effect(args: PythonObject, context: PythonObject) raises -> Python
     var xp = x_ptr(x)
     var eff = List[Float64](length=n, fill=0.0)
     var mean = Float64(0.0)
-    with GILReleased(Python()):
-        effect_rows(xp, ptr32(coef), n, d, ptr64(eff))
-        if want_mean:
-            mean = mean_of(ptr64(eff), n)
+    if image is None:
+        with GILReleased(Python()):
+            effect_rows(xp, ptr32(coef), n, d, ptr64(eff))
+            if want_mean:
+                mean = mean_of(ptr64(eff), n)
+    else:
+        var mw = List[Float64](length=1, fill=0.0)
+        var rq = Words(DOP_EFFECT)
+        rq.put(3)  # causal/device_dr.mojo EF_LINEAR: the final model's decision
+        rq.put(Int(xp))
+        rq.put(d)
+        rq.put(n)
+        rq.put(Int(coef.unsafe_ptr()))
+        rq.put(1 if want_mean else 0)
+        rq.put(Int(eff.unsafe_ptr()))
+        rq.put(Int(mw.unsafe_ptr()))
+        causal_run(image, rq)
+        mean = mw[0]
+    _ = len(coef)
     _ = x.address
     _ = c64.address
     if want_mean:

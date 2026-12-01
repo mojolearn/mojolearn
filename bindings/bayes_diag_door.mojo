@@ -5,10 +5,13 @@
 
 UNPACK: the data (one array of shape (chain, draw, *shape), or a dict of such arrays as `MCMC.get_samples(
 group_by_chain=True)` returns), `var_names` (the dict's keys to read; None: all, in the dict's order), `method` and
-`relative` (ArviZ's names and values), and `device` (the diagnostics run on the CPU: "gpu" is refused by name).
-Every array is read as float64 (float64 as it is, any other numeric dtype converted once) and refused when not
-finite or with fewer than 4 draws. RUN: bayes/diagnostics.mojo `diag_run`, on the host cores, GIL released. PACK: a
-float for a (chain, draw) array, else a float64 Array of the parameter shape; a dict of those for a dict.
+`relative` (ArviZ's names and values), and `device` (None: this installation's device; "gpu"; "cpu"; for
+`MCMC.summary` the MCMC object's own `device`). Every array is read as float64 (float64 as it is, any other numeric
+dtype converted once) and refused when not finite or with fewer than 4 draws. RUN, on the column the admitted device
+selects (the same image choice as the samplers, bindings/bayes_mcmc_door.mojo `bayes_image`): the host column
+bayes/diagnostics.mojo `diag_run` on the host cores with the GIL released, or the GPU image's `x_bayes_diag`
+(bayes/diag_device.mojo, one thread per parameter, the same body). PACK: a float for a (chain, draw) array, else a
+float64 Array of the parameter shape; a dict of those for a dict.
 No module state.
 """
 from std.memory import unsafe_memcpy
@@ -25,13 +28,16 @@ from bindings.admitted_input_unpack import (
 from bindings.admitted_input_run import admitted_view_kind
 from providers.python.function_device_boundary_door import function_device_admit
 from core.host_finite_scan import host_all_finite_f64
+from bindings.bayes_mcmc_door import bayes_image
 from bayes.diagnostics import (
-    diag_run, DIAG_RHAT, DIAG_ESS, DIAG_MCSE, RHAT_RANK, RHAT_SPLIT, RHAT_FOLDED, RHAT_Z_SCALE, RHAT_IDENTITY,
+    diag_run, DIAG_SUMMARY, DIAG_RHAT, DIAG_ESS, DIAG_MCSE, RHAT_RANK, RHAT_SPLIT, RHAT_FOLDED, RHAT_Z_SCALE, RHAT_IDENTITY,
     ESS_BULK, ESS_TAIL, ESS_MEAN, ESS_SD, ESS_MEDIAN, ESS_IDENTITY, MCSE_MEAN, MCSE_SD, SUM_COUNT,
 )
 
-#: the diagnostics run on the host cores only (the plan's "CPU": a few thousand draws per parameter)
-comptime _DIAG_HAS_GPU = False
+#: the diagnostics run on the host cores and on the device (one body; lane cov-nf-c-gpu-bayesbe, 2026-12-01)
+comptime _DIAG_HAS_GPU = True
+#: the words of one device request (bindings/_mojolearn_x_bayes.mojo `x_bayes_diag_binding` reads them in order)
+comptime _DIAG_WORDS = 8
 
 
 def _fname(which: Int) -> String:
@@ -133,15 +139,27 @@ def _pack(values: List[Float64], dr: _Draws, context: PythonObject) raises -> Py
     return res
 
 
-def _run(which: Int, method: Int, relative: Bool, dr: _Draws, width: Int) raises -> List[Float64]:
+def _run(image: PythonObject, which: Int, method: Int, relative: Bool, dr: _Draws,
+         width: Int) raises -> List[Float64]:
+    """RUN on the selected column: the host cores with the GIL released (image None), or the GPU image's
+    `x_bayes_diag` (it releases the GIL itself and returns None or the error's text). Both write the same words."""
     var res = List[Float64](length=dr.k * width, fill=0.0)
     var dst = Int(res.unsafe_ptr())
     var addr = dr.buf.addr
     var m = dr.m
     var n = dr.n
     var k = dr.k
-    with GILReleased(Python()):
-        diag_run(which, method, relative, addr, True, m, n, k, dst)
+    if image is None:
+        with GILReleased(Python()):
+            diag_run(which, method, relative, addr, m, n, k, dst)
+        return res^
+    var words: List[Int64] = [Int64(which), Int64(method), Int64(1) if relative else Int64(0), Int64(addr),
+                              Int64(m), Int64(n), Int64(k), Int64(dst)]
+    var got = py_call(py_attr(image, "x_bayes_diag"), PythonObject(Int(words.unsafe_ptr())),
+                      PythonObject(_DIAG_WORDS))
+    _ = len(words)  # read in place by the entry above
+    if got is not None:
+        raise Error(String(got))
     return res^
 
 
@@ -162,7 +180,8 @@ def bayes_diagnostic(which: Int, args: PythonObject, context: PythonObject) rais
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("mojolearn.bayes.") + _fname(which)
-    _ = function_device_admit(args[4], who, _DIAG_HAS_GPU, True, context, b)
+    var device = function_device_admit(args[4], who, _DIAG_HAS_GPU, True, context, b)
+    var image = bayes_image(device, context, who, b)
     var method = _method(which, args[2], b)
     var relative = Bool(py=py_call(b.bool, args[3]))
     var data = args[0]
@@ -173,13 +192,13 @@ def bayes_diagnostic(which: Int, args: PythonObject, context: PythonObject) rais
         for i in range(count):  # driver-loop: over the named arrays
             var key = names[i]
             var dr = _draws(py_get(data, key), who, String(key), context)
-            var values = _run(which, method, relative, dr, 1)
+            var values = _run(image, which, method, relative, dr, 1)
             py_setitem(res, key, _pack(values, dr, context))
         return res
     if args[1] is not None:
         raise Error("ValueError: " + who + ": var_names selects keys of a dict of arrays; leave it None for one array")
     var dr = _draws(data, who, "data", context)
-    var values = _run(which, method, relative, dr, 1)
+    var values = _run(image, which, method, relative, dr, 1)
     return _pack(values, dr, context)
 
 
@@ -205,9 +224,15 @@ def bayes_summary(args: PythonObject, context: PythonObject) raises -> PythonObj
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("mojolearn.bayes.summary")
-    _ = function_device_admit(args[2], who, _DIAG_HAS_GPU, True, context, b)
     var data = args[0]
-    if Bool(py=py_call(b.bool, args[3])):
+    var device_word = args[2]
+    var from_mcmc = Bool(py=py_call(b.bool, args[3]))
+    if from_mcmc:
+        # MCMC.summary runs where the MCMC object runs (its own `device`): a GPU run's summary runs on the GPU
+        device_word = family_raw_get(data, "device")
+    var device = function_device_admit(device_word, who, _DIAG_HAS_GPU, True, context, b)
+    var image = bayes_image(device, context, who, b)
+    if from_mcmc:
         data = py_get(py_attr(data, "__dict__"), PythonObject("_samples"), PythonObject(None))
         if data is None:
             raise Error("RuntimeError: MCMC: no samples yet; call run() first")
@@ -225,7 +250,7 @@ def bayes_summary(args: PythonObject, context: PythonObject) raises -> PythonObj
     for i in range(count):  # driver-loop: over the named arrays
         var key = names[i]
         var dr = _draws(py_get(data, key), who, String(key), context)
-        var values = _run(-1, 0, False, dr, SUM_COUNT)
+        var values = _run(image, DIAG_SUMMARY, 0, False, dr, SUM_COUNT)
         var cols = Python.dict()
         for c in range(SUM_COUNT):  # driver-loop: over the summary's columns
             var col = List[Float64](length=dr.k, fill=0.0)

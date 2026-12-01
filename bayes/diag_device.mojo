@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The convergence diagnostics on the device (lane cov-nf-c-gpu-bayesbe, 2026-12-01, the GPU-gap round): the device
+column of `rhat`, `ess`, `mcse`, `summary` and `MCMC.summary`. The arithmetic is bayes/diagnostics.mojo
+`diag_series`, the body the host loop runs, so the two columns write the same words.
+
+THE BATCH IS THE PARAMETERS: one thread per parameter, each over its own workspace span (`diag_stride(m, n)` words
+of one device buffer). ONE upload of the (m, n, k) draws as float64 words, one launch per block of parameters (the
+block keeps the workspace under `_DIAG_WS_WORDS`; the blocks reuse one workspace in stream order), ONE download of
+the answers. No host step between the upload and the download: the host's only loop is the driver loop over the
+parameter blocks.
+
+Module state: none here (the DeviceContext slot is bayes/device.mojo's, shared with the samplers).
+"""
+from max.gpu import block_dim, block_idx, thread_idx
+from core.neural_context import process_ctx
+from core.transfer import transfer_upload_ptr
+from bayes.common import U64P
+from bayes.diagnostics import diag_series, diag_stride, SUM_COUNT
+from bayes.device import _BAYES_DEVCTX_SLOT, BAYES_TPB
+
+#: the largest workspace one launch block may hold: 2^27 words (1 GiB); a block holds at least one parameter
+comptime _DIAG_WS_WORDS = 134217728
+
+
+def k_diag(src: U64P, ws: U64P, dst: U64P, which: Int32, method: Int32, relative: Int32, m: Int32, n: Int32,
+           k: Int32, j0: Int32, count: Int32):
+    """One thread per parameter j0 + t of the block (t < count), its workspace at ws + t stride."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(count):
+        return
+    var mm = Int(m)
+    var nn = Int(n)
+    diag_series(src, mm, nn, Int(k), Int(j0) + t, ws + t * diag_stride(mm, nn), Int(which), Int(method),
+                relative != Int32(0), dst)
+
+
+def diag_run_device(which: Int, method: Int, relative: Bool, addr: Int, m: Int, n: Int, k: Int, dst: Int) raises:
+    """The device column of `diagnostics.diag_run`: the same arguments, the same answers at `dst`."""
+    var ctx = process_ctx[_BAYES_DEVCTX_SLOT]()
+    var total = m * n * k
+    var width = SUM_COUNT if which < 0 else 1
+    var src = transfer_upload_ptr[DType.uint64](
+        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), total, max(total, 1),
+    )
+    var res = ctx.enqueue_create_buffer[DType.uint64](max(k * width, 1))
+    var stride = diag_stride(m, n)
+    var block = _DIAG_WS_WORDS // stride
+    if block < 1:
+        block = 1
+    if block > k:
+        block = k
+    var ws = ctx.enqueue_create_buffer[DType.uint64](max(block * stride, 1))
+    var j0 = 0
+    while j0 < k:  # driver-loop: over blocks of parameters (the workspace budget), one launch each
+        var count = min(block, k - j0)
+        ctx.enqueue_function[k_diag](
+            src.unsafe_ptr(), ws.unsafe_ptr(), res.unsafe_ptr(), Int32(which), Int32(method),
+            Int32(1) if relative else Int32(0), Int32(m), Int32(n), Int32(k), Int32(j0), Int32(count),
+            grid_dim=((count + BAYES_TPB - 1) // BAYES_TPB, 1, 1), block_dim=(BAYES_TPB, 1, 1),
+        )
+        j0 += count
+    var view = res.create_sub_buffer[DType.uint64](0, k * width)
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=view)
+    ctx.synchronize()
+    # every buffer a queued launch read stays named until the download above waited
+    _ = view^
+    _ = src^
+    _ = res^
+    _ = ws^

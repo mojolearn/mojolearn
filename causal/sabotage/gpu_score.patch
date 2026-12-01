@@ -1,0 +1,13 @@
+diff --git a/causal/device.mojo b/causal/device.mojo
+index 9e1e1e3799..088dd1aa06 100644
+--- a/causal/device.mojo
++++ b/causal/device.mojo
+@@ -950,7 +950,7 @@ def k_score(areas: WP64, px: WP64, py: WP64, lens: WPI, slot: Int32):
+     if _tid() != 0:
+         return
+     var k = Int(lens[Int(slot)])
+-    areas[2] = auc_score(areas[0], areas[1], px[k], py[k])
++    areas[2] = auc_score(areas[0], areas[1], px[k - 1], py[k])  # SABOTAGE causal-gpu-score (cov-nf-c-gpu-causal): the device baseline at the wrong point
+ 
+ 
+ def op_curve(ctx: DeviceContext, mut r: WordReader) raises:

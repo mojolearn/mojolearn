@@ -6,9 +6,9 @@ from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from pharmadev.pharmadev_api import PD_ABI, PD_MODE, PD_NCA, PD_DRC, PD_PBPK
+from pharmadev.pharmadev_api import PD_ABI, PD_MODE, PD_NCA, PD_DRC, PD_PBPK, PD_BE
 from pharmadev.pharmadev_dispatch import pd_check, pd_answer, pd_first_failure
-from pharmadev.pharmadev_host_run import pd_nca_host, pd_drc_host, pd_pbpk_host
+from pharmadev.pharmadev_host_run import pd_nca_host, pd_drc_host, pd_pbpk_host, pd_be_host
 
 
 def pharmadev_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -20,6 +20,8 @@ def pharmadev_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             return 0
         if operation == PD_NCA:
             pd_nca_host(aa, pp, ff)
+        elif operation == PD_BE:
+            pd_be_host(aa, pp, ff)
         elif operation == PD_DRC:
             pd_drc_host(aa, pp, ff)
         else:

@@ -18,89 +18,38 @@ HAZARD ROW 6 (THE CLASS ORDER): classes are ranked by (probability descending, c
 order, so equal probabilities never rank by arrival. The rank of the true class is counted (the classes strictly
 before it) without a sort; the sums walk the same order after a per-row sort under the same comparator.
 
-Every row is independent (across the cores); a task sorts its rows' classes in its own scratch (one buffer per
-task, not per row). One body per operation: `rank_order`, `true_rank_body`, `cum_to_rank` and `set_row_body`.
+Every row is independent (across the cores); a task orders its rows' classes in its own scratch (one buffer per
+task, not per row). One body per operation, shared with the device kernels: conformal/words.mojo `cw_rank_order`
+(insertion under the total order: the same permutation the old per-row sort gave), `cw_true_rank`, `cw_class_score`
+and `cw_sets_row`.
 """
-from std.builtin.sort import sort
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.resample_index_map import resample_key
+from core.d64_words import dw, dv
 from conformal.common import (
-    F64P, U8P, WP, mul, canon0, tasks_for, sorted_words, order_stat, rank_at_least, unit_draw,
-    CONFORMAL_KIND_CALIBRATION, CONFORMAL_KIND_TEST,
+    F64P, U8P, WP, up, tasks_for, sorted_words, order_stat, rank_at_least, CONFORMAL_KIND_CALIBRATION,
+    CONFORMAL_KIND_TEST,
+)
+from conformal.words import (
+    UP, IP32, BP, cw_true_rank, cw_class_score, cw_sets_row, cw_kreg_of_star, cw_unit_draw, CW_LAC, CW_APS, CW_RAPS,
+    CW_LAST_FALSE, CW_LAST_TRUE, CW_LAST_RANDOMIZED,
 )
 
-comptime CLASS_LAC = 0
-comptime CLASS_APS = 1
-comptime CLASS_RAPS = 2
+comptime CLASS_LAC = CW_LAC
+comptime CLASS_APS = CW_APS
+comptime CLASS_RAPS = CW_RAPS
 
-comptime LAST_FALSE = 0
-comptime LAST_TRUE = 1
-comptime LAST_RANDOMIZED = 2
+comptime LAST_FALSE = CW_LAST_FALSE
+comptime LAST_TRUE = CW_LAST_TRUE
+comptime LAST_RANDOMIZED = CW_LAST_RANDOMIZED
 
-
-@always_inline
-def ranks_before(row: F64P, a: Int, b: Int) -> Bool:
-    """Hazard row 6: class a ranks before class b."""
-    var pa = row[a]
-    var pb = row[b]
-    return pa > pb or (pa == pb and a < b)
-
-
-def rank_order(row: F64P, k_classes: Int, ids: WP):
-    """ids[0 .. K-1]: the classes of one row in rank order (hazard row 6)."""
-    for k in range(k_classes):  # small-loop(classes of one row)
-        ids[k] = k
-    var part = Span(unsafe_ptr=ids, length=k_classes)
-
-    def less(a: Int, b: Int) {imm row} -> Bool:
-        return ranks_before(row, a, b)
-
-    sort(part, less)
+comptime _I32SCRATCH = MutPointer[UInt32, MutUntrackedOrigin]
 
 
 @always_inline
-def true_rank_body(row: F64P, k_classes: Int, y: Int) -> Int:
-    """The 1-based rank of class y in its row: one plus the classes that rank before it."""
-    var r = 1
-    for k in range(k_classes):  # small-loop(classes of one row)
-        if k != y and ranks_before(row, k, y):
-            r += 1
-    return r
-
-
-@always_inline
-def penalty_body(r: Int, k_reg: Int, lam: Float64) -> Float64:
-    """RAPS' penalty at rank r: lambda * max(0, r - k_reg) (the pinned product); 0 for APS (lambda 0)."""
-    if lam == 0.0 or r <= k_reg:
-        return 0.0
-    return mul(lam, Float64(r - k_reg))
-
-
-@always_inline
-def step_body(p: Float64, r: Int, k_reg: Int, lam: Float64) -> Float64:
-    """What rank r adds to v: its probability, plus lambda once r is past k_reg."""
-    if lam != 0.0 and r > k_reg:
-        return p + lam
-    return p
-
-
-def cum_to_rank(row: F64P, ids: WP, r: Int) -> Float64:
-    """p_(1) + ... + p_(r), added in rank order (the order the test sets walk)."""
-    var cum = 0.0
-    for j in range(r):  # small-loop(classes of one row, in rank order)
-        cum += row[ids[j]]
-    return cum
-
-
-@always_inline
-def aps_score_body(cum: Float64, p_y: Float64, r: Int, k_reg: Int, lam: Float64, u: Float64,
-                   randomized: Bool) -> Float64:
-    """APS / RAPS conformity score of one row at its true class's rank r."""
-    var v = cum + penalty_body(r, k_reg, lam)
-    if randomized:
-        return canon0(v - mul(u, step_body(p_y, r, k_reg, lam)))
-    return canon0(v)
+def _ids(p: _I32SCRATCH) -> IP32:
+    return IP32(unsafe_from_address=Int(p))
 
 
 struct ClassCalibration(Movable):
@@ -125,7 +74,7 @@ def true_ranks(proba: F64P, y: F64P, m: Int, k_classes: Int) -> List[Float64]:
 
     def body(unit: Int) {imm chunk, imm m, imm proba, imm y, imm k_classes, imm op}:
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            op[i] = Float64(true_rank_body(proba + i * k_classes, k_classes, Int(y[i])))
+            op[i] = Float64(cw_true_rank(up(proba + i * k_classes), k_classes, Int(y[i])))
 
     host_parallelize(body, units)
     return out^
@@ -133,26 +82,21 @@ def true_ranks(proba: F64P, y: F64P, m: Int, k_classes: Int) -> List[Float64]:
 
 def class_scores(proba: F64P, y: F64P, m: Int, k_classes: Int, kind: Int, k_reg: Int, lam: Float64,
                  randomized: Bool, cal_key: UInt64, dst: F64P):
-    """The m conformity scores at one k_reg (rows across the cores; one class-order scratch per task)."""
+    """The m conformity scores at one k_reg (rows across the cores; one class-order scratch per task). The body is
+    conformal/words.mojo `cw_class_score`, the device kernel's too."""
     var units = tasks_for(m, m * k_classes * 4)
     var chunk = host_predict_chunk(m, units)
-    var scratch = List[Int](length=(k_classes if kind != CLASS_LAC else 1) * units, fill=0)
-    var sp = WP(unsafe_from_address=Int(scratch.unsafe_ptr()))
+    var scratch = List[UInt32](length=max(k_classes * units, 1), fill=0)
+    var sp = _I32SCRATCH(unsafe_from_address=Int(scratch.unsafe_ptr()))
+    var lw = dw(lam)
 
-    def body(unit: Int) {imm chunk, imm m, imm proba, imm y, imm k_classes, imm kind, imm k_reg, imm lam,
+    def body(unit: Int) {imm chunk, imm m, imm proba, imm y, imm k_classes, imm kind, imm k_reg, imm lw,
                          imm randomized, imm cal_key, imm dst, imm sp}:
-        var ids = sp + unit * k_classes
+        var ids = _ids(sp + unit * k_classes)
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            var row = proba + i * k_classes
-            var c = Int(y[i])
-            if kind == CLASS_LAC:
-                dst[i] = canon0(1.0 - row[c])
-                continue
-            var r = true_rank_body(row, k_classes, c)
-            rank_order(row, k_classes, ids)
-            var cum = cum_to_rank(row, ids, r)
-            var u = unit_draw(cal_key, i) if randomized else 0.0
-            dst[i] = aps_score_body(cum, row[c], r, k_reg, lam, u, randomized)
+            var u = cw_unit_draw(cal_key, i) if randomized else UInt64(0)
+            dst[i] = dv(cw_class_score(up(proba + i * k_classes), k_classes, Int(y[i]), kind, k_reg, lw, randomized,
+                                       u, ids))
 
     host_parallelize(body, units)
     _ = len(scratch)
@@ -175,7 +119,7 @@ def class_calibrate(proba: F64P, y: F64P, m: Int, k_classes: Int, kind: Int, k_r
         var rp = F64P(unsafe_from_address=Int(sorted_ranks.unsafe_ptr()))
         for l in range(n_levels):  # small-loop(confidence levels)
             var star = order_stat(rp, m, rank_at_least(m + 1, levels[l]), False)
-            cal.k_reg[l] = Int(star) if star <= Float64(k_classes) else k_classes
+            cal.k_reg[l] = cw_kreg_of_star(dw(star), k_classes)
         _ = len(ranks)
         _ = len(sorted_ranks)
     else:
@@ -198,66 +142,41 @@ def class_calibrate(proba: F64P, y: F64P, m: Int, k_classes: Int, kind: Int, k_r
     return cal^
 
 
-@always_inline
-def set_row_body(row: F64P, ids: WP, k_classes: Int, kind: Int, last: Int, q: Float64, k_reg: Int, lam: Float64,
-                 u: Float64, n_levels: Int, l: Int, dst: U8P):
-    """One test row's set at one level into dst[(k, l)] (row stride K * L). `ids` holds the row's class order."""
-    if kind == CLASS_LAC:
-        for k in range(k_classes):  # small-loop(classes of one row)
-            dst[k * n_levels + l] = UInt8(1) if (1.0 - row[k]) <= q else UInt8(0)
-        return
-    for k in range(k_classes):  # small-loop(classes of one row)
-        dst[k * n_levels + l] = UInt8(0)
-    var cum = 0.0
-    if last == LAST_FALSE:
-        for j in range(k_classes):  # small-loop(classes in rank order)
-            cum += row[ids[j]]
-            if cum + penalty_body(j + 1, k_reg, lam) > q:
-                return
-            dst[ids[j] * n_levels + l] = UInt8(1)
-        return
-    var stop = k_classes - 1
-    var v = 0.0
-    for j in range(k_classes):  # small-loop(classes in rank order)
-        cum += row[ids[j]]
-        v = cum + penalty_body(j + 1, k_reg, lam)
-        dst[ids[j] * n_levels + l] = UInt8(1)
-        if v >= q:
-            stop = j
-            break
-    if last == LAST_RANDOMIZED and v >= q:
-        var step = step_body(row[ids[stop]], stop + 1, k_reg, lam)
-        if step > 0.0 and u <= (v - q) / step:
-            dst[ids[stop] * n_levels + l] = UInt8(0)
-
-
 def class_sets(proba: F64P, n: Int, k_classes: Int, kind: Int, last: Int, lam: Float64, seed: UInt64,
                cal: ClassCalibration, dst: U8P):
-    """dst[(i, k, l)] (C order, shape (n, K, L)): 1 when class k is in test row i's set at level l."""
+    """dst[(i, k, l)] (C order, shape (n, K, L)): 1 when class k is in test row i's set at level l. The row body is
+    conformal/words.mojo `cw_sets_row`, the device kernel's too."""
     var n_levels = len(cal.q)
-    var qp = F64P(unsafe_from_address=Int(cal.q.unsafe_ptr()))
-    var kp = WP(unsafe_from_address=Int(cal.k_reg.unsafe_ptr()))
-    var lam_used = lam if kind == CLASS_RAPS else 0.0
+    var kw = List[Float64](length=max(n_levels, 1), fill=0.0)
+    for l in range(n_levels):  # small-loop(confidence levels: each level's k_reg as an exact word)
+        kw[l] = Float64(cal.k_reg[l])
+    class_sets_words(proba, n, k_classes, kind, last, lam, seed, F64P(unsafe_from_address=Int(cal.q.unsafe_ptr())),
+                     F64P(unsafe_from_address=Int(kw.unsafe_ptr())), n_levels, dst)
+    _ = len(kw)
+    _ = len(cal.q)
+
+
+def class_sets_words(proba: F64P, n: Int, k_classes: Int, kind: Int, last: Int, lam: Float64, seed: UInt64,
+                     q: F64P, kreg: F64P, n_levels: Int, dst: U8P):
+    """`class_sets` from each level's quantile and k_reg words (the request form: conformal/run.mojo)."""
+    var lw = dw(lam if kind == CLASS_RAPS else 0.0)
     var randomized = kind != CLASS_LAC and last == LAST_RANDOMIZED
     var test_key = resample_key(seed, CONFORMAL_KIND_TEST)
     var units = tasks_for(n, n * k_classes * (4 + n_levels))
     var chunk = host_predict_chunk(n, units)
-    var scratch = List[Int](length=(k_classes if kind != CLASS_LAC else 1) * units, fill=0)
-    var sp = WP(unsafe_from_address=Int(scratch.unsafe_ptr()))
+    var scratch = List[UInt32](length=max(k_classes * units, 1), fill=0)
+    var sp = _I32SCRATCH(unsafe_from_address=Int(scratch.unsafe_ptr()))
+    var qp = up(q)
+    var kp = up(kreg)
+    var bp = BP(unsafe_from_address=Int(dst))
 
-    def body(unit: Int) {imm chunk, imm n, imm proba, imm k_classes, imm kind, imm last, imm lam_used, imm randomized,
-                         imm test_key, imm qp, imm kp, imm n_levels, imm dst, imm sp}:
-        var ids = sp + unit * k_classes
+    def body(unit: Int) {imm chunk, imm n, imm proba, imm k_classes, imm kind, imm last, imm lw, imm randomized,
+                         imm test_key, imm qp, imm kp, imm n_levels, imm bp, imm sp}:
+        var ids = _ids(sp + unit * k_classes)
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's test rows
-            var row = proba + i * k_classes
-            if kind != CLASS_LAC:
-                rank_order(row, k_classes, ids)
-            var u = unit_draw(test_key, i) if randomized else 0.0
-            for l in range(n_levels):  # small-loop(confidence levels)
-                set_row_body(row, ids, k_classes, kind, last, qp[l], kp[l], lam_used, u, n_levels, l,
-                             dst + i * k_classes * n_levels)
+            var u = cw_unit_draw(test_key, i) if randomized else UInt64(0)
+            cw_sets_row(up(proba + i * k_classes), ids, k_classes, kind, last, qp, kp, lw, u, n_levels,
+                        bp + i * k_classes * n_levels)
 
     host_parallelize(body, units)
     _ = len(scratch)
-    _ = len(cal.q)
-    _ = len(cal.k_reg)

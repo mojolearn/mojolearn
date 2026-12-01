@@ -1,0 +1,13 @@
+diff --git a/causal/nuisance.mojo b/causal/nuisance.mojo
+index a4691113be..39fde0a84a 100644
+--- a/causal/nuisance.mojo
++++ b/causal/nuisance.mojo
+@@ -158,7 +158,7 @@ def linear_fit(x: F32P, y: F32P, n: Int, d: Int, spec: LinearSpec, coef: F32P) r
+             call.block = MEMBER_BLOCK_SCALARS
+             _ = member_call(spec.plan.member, MEMBER_OP_EXPORT, call)
+             if call.dst.given() and call.dst.dtype == MEMBER_F64:
+-                coef[d] = Float32(F64P(unsafe_from_address=call.dst.data)[0])
++                coef[d] = Float32(F64P(unsafe_from_address=call.dst.data)[0]) + Float32(0.25)  # SABOTAGE causal-member (cov-nf-c-gpu-causal): every linear member's intercept read a quarter high, both columns
+     finally:
+         member_free(spec.plan, call)
+ 

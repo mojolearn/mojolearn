@@ -3,13 +3,34 @@
 """Causal inference and uplift modelling.
 
 Every public method is one native call of the causal family's entry (python/mojolearn/_causal_door.py,
-bindings/causal_family_door.mojo), which reads the inputs, runs causal/*.mojo on the host cores and publishes the
+bindings/causal_family_door.mojo), which reads the inputs, runs causal/*.mojo on the host cores or the GPU and publishes the
 results. The nuisance models are Mojolearn's own LogisticRegression, LinearRegression and Ridge fits, called
 natively inside that one call (lane nf-causal, 2026-12-01).
 """
 from ._causal_door import (
     CALL as _CALL, CONTEXT as _CONTEXT, PROPENSITY_FIT, PROPENSITY_PREDICT, TRIM, OVERLAP, IPW_FIT, INTERVAL,
     DR_FIT, DR_EFFECT, MATCH, META_FIT, META_EFFECT, UPLIFT_CURVE, UPLIFT_SCORE,
+)
+from ._mode import CheckMixin as _CheckMixin
+from . import _digest_fields
+
+# DIGESTS (lane cov-nf-c, 2026-12-01). Every fitted causal object and the overlap result take `digest_` and
+# `training_digest_` from the shared base (`_mode.CheckMixin`): one native call that hashes, in Mojo, the public
+# fitted attributes (names ending in "_") plus the fields entered below, so a user fits on two devices with their own
+# data and compares two strings. Rows entered once, at this module's import, before the classes; nothing runs at fit.
+# - LogisticRegressionPropensityModel.predict reads `fit_intercept` and `clip_bounds` (bindings/causal_ipw_door.mojo
+#   causal_propensity_predict): constructor parameters that decide the answers, hashed by name and value.
+# - OverlapResult holds its results under public names without the trailing "_" (causalml's), so they are named here;
+#   the door marks the result fitted (`_mojolearn_fitted`) when it fills it.
+# `n_iter_` (IPWEstimator, the propensity model) is a training record: in `training_digest_`, not in `digest_`.
+_digest_fields.rows(
+    EXTRA_BY_NAME={
+        "OverlapResult": ("propensity_min", "propensity_max", "propensity_mean", "common_support",
+                          "n_outside_support", "effective_sample_size", "smd_unweighted", "smd_weighted"),
+    },
+    PARAMS_BY_NAME={
+        "LogisticRegressionPropensityModel": ("fit_intercept", "clip_bounds"),
+    },
 )
 
 __all__ = [
@@ -34,7 +55,7 @@ _SCORE_QINI = 1
 _DEFAULT_CLIP = (1e-3, 0.999)
 
 
-class LogisticRegressionPropensityModel:
+class LogisticRegressionPropensityModel(_CheckMixin):
     """Propensity model: the probability of treatment given covariates, from a logistic regression.
 
     Follows causalml's ``LogisticRegressionPropensityModel``: a logistic regression of the treatment indicator on
@@ -56,8 +77,9 @@ class LogisticRegressionPropensityModel:
         Whether to fit an (unpenalized) intercept.
     clip_bounds : tuple of two floats, default (1e-3, 0.999)
         Predicted probabilities are clipped to ``[lower, upper]``; ``0 < lower <= upper < 1``.
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The model runs on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Attributes
     ----------
@@ -150,8 +172,9 @@ def compute_propensity_score(X, treatment, p_model=None, X_pred=None, treatment_
         Must be False.
     clip_bounds : tuple of two floats, default (1e-3, 0.999)
         Bounds of the default model's scores.
-    device : {None, 'cpu'}, default None
-        Where the default model runs.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the model is fitted and scored: None on this installation's device, 'gpu' on the GPU, 'cpu' on the
+        CPU. Every device returns the same bits.
 
     Returns
     -------
@@ -188,7 +211,9 @@ def trim_propensity(propensity, *, method="crump", bounds=(0.1, 0.9), device=Non
     method : {'crump', 'bounds'}, default 'crump'
     bounds : tuple of two floats, default (0.1, 0.9)
         The band of ``method='bounds'``.
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Returns
     -------
@@ -205,7 +230,7 @@ def trim_propensity(propensity, *, method="crump", bounds=(0.1, 0.9), device=Non
     return _CALL(TRIM, (propensity, method, bounds, device), _CONTEXT)
 
 
-class OverlapResult:
+class OverlapResult(_CheckMixin):
     """Overlap diagnostics of a propensity score, returned by :func:`overlap_diagnostics`.
 
     Arm vectors hold ``[control, treated]``.
@@ -237,7 +262,9 @@ def overlap_diagnostics(X, treatment, propensity, *, device=None):
         Treatment indicator (0 or 1).
     propensity : array-like of shape (n_samples,)
         Propensity scores, strictly between 0 and 1.
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Returns
     -------
@@ -253,7 +280,7 @@ def overlap_diagnostics(X, treatment, propensity, *, device=None):
     return _CALL(OVERLAP, (OverlapResult(), X, treatment, propensity, device), _CONTEXT)
 
 
-class IPWEstimator:
+class IPWEstimator(_CheckMixin):
     """Inverse probability weighting estimate of an average treatment effect.
 
     Fits a propensity model (unless scores are given), clips and optionally trims the scores, and weights the
@@ -274,7 +301,9 @@ class IPWEstimator:
         Trimming rule applied after clipping (see :func:`trim_propensity`).
     alpha : float, default 0.05
         The confidence interval has level ``1 - alpha``.
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Attributes
     ----------
@@ -356,7 +385,7 @@ class IPWEstimator:
         return _CALL(INTERVAL, (self.effect_, self.stderr_, alpha), _CONTEXT)
 
 
-class DRLearner:
+class DRLearner(_CheckMixin):
     """Doubly robust (augmented inverse probability weighting) learner with cross-fitting.
 
     Follows econml's ``DRLearner`` for a binary treatment. The rows are split into ``cv`` folds stratified by
@@ -387,8 +416,9 @@ class DRLearner:
         Must be None (one cross-fitting split).
     random_state : int or None, default None
         Seed of the fold assignment; None uses 0, so a fit is reproducible.
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The learner runs on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Attributes
     ----------
@@ -494,14 +524,16 @@ class DRLearner:
         return _CALL(INTERVAL, (self.att_, self.att_stderr_, alpha), _CONTEXT)
 
 
-class NearestNeighborMatch:
+class NearestNeighborMatch(_CheckMixin):
     """Nearest-neighbour matching of treated rows to control rows on a score (usually the propensity score).
 
     Follows causalml's ``NearestNeighborMatch`` on one score column. The caliper is in standard deviations of the
     score: a control is eligible when ``|score_t - score_c| <= caliper * std(score)`` (bound inclusive). Each treated
     row takes its ``ratio`` eligible controls with the smallest distance; equal distances go to the control with the
-    smaller row index. Without replacement the treated rows are visited one after another (in a shuffled order when
-    ``shuffle``) and a taken control leaves the pool.
+    smaller row index. Without replacement a taken control leaves the pool, and the matching runs in rounds: each
+    treated row that still needs a control proposes its nearest free one, a control proposed by several rows goes to
+    the nearest of them (equal distances to the row earlier in the visiting order, shuffled when ``shuffle``), and
+    the others propose again in the next round. Each row's controls are listed in the order it received them.
 
     Parameters
     ----------
@@ -512,12 +544,14 @@ class NearestNeighborMatch:
     ratio : int, default 1
         Controls per treated row.
     shuffle : bool, default True
-        Visit the treated rows in a shuffled order (it matters without replacement).
+        Order the treated rows by a shuffle (it decides ties between rows without replacement).
     random_state : int or None, default None
         Seed of the shuffled order; None uses 0, so a match is reproducible.
     n_jobs : int, default -1
         The host's cores are always used; any other value raises ValueError.
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Attributes
     ----------
@@ -578,7 +612,7 @@ class NearestNeighborMatch:
         return _CALL(INTERVAL, (self.att_, self.att_stderr_, alpha), _CONTEXT)
 
 
-class _MetaLearner:
+class _MetaLearner(_CheckMixin):
     """The shared methods of the S-, T- and X-learner (one native call each)."""
 
     _kind = _META_S
@@ -641,7 +675,9 @@ class SLearner(_MetaLearner):
         The treatment is 0 or 1.
     allow_missing : bool, default False
         Must be False.
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Attributes
     ----------
@@ -679,7 +715,9 @@ class TLearner(_MetaLearner):
         Mojolearn regressor(s): one for both arms, or (control, treated).
     categories : 'auto', default 'auto'
     allow_missing : bool, default False
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Attributes
     ----------
@@ -723,7 +761,9 @@ class XLearner(_MetaLearner):
         None is ``LogisticRegression()``, econml's default.
     categories : 'auto', default 'auto'
     allow_missing : bool, default False
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Attributes
     ----------
@@ -768,7 +808,9 @@ def uplift_curve(y_true, uplift, treatment, *, device=None):
         Predicted uplift.
     treatment : array-like of shape (n_samples,)
         Treatment indicator (0 or 1).
-    device : {None, 'cpu'}, default None
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Returns
     -------
@@ -788,6 +830,7 @@ def uplift_curve(y_true, uplift, treatment, *, device=None):
 def qini_curve(y_true, uplift, treatment, *, device=None):
     """Qini curve, as scikit-uplift's ``qini_curve``: ``y_t - y_c * n_t / n_c`` over the first ``k`` rows in order
     of decreasing uplift (sums of the outcome and counts of the treated and control rows among them).
+    ``device`` is as in :func:`uplift_curve`.
 
     Returns
     -------
@@ -798,6 +841,7 @@ def qini_curve(y_true, uplift, treatment, *, device=None):
 
 def perfect_uplift_curve(y_true, treatment, *, device=None):
     """Uplift curve of the ideal ordering of a binary outcome, as scikit-uplift's ``perfect_uplift_curve``.
+    ``device`` is as in :func:`uplift_curve`.
 
     Returns
     -------
@@ -808,6 +852,7 @@ def perfect_uplift_curve(y_true, treatment, *, device=None):
 
 def perfect_qini_curve(y_true, treatment, negative_effect=True, *, device=None):
     """Qini curve of the ideal ordering of a binary outcome, as scikit-uplift's ``perfect_qini_curve``.
+    ``device`` is as in :func:`uplift_curve`.
 
     Returns
     -------
@@ -820,6 +865,12 @@ def uplift_auc_score(y_true, uplift, treatment, *, device=None):
     """Normalized area under the uplift curve, as scikit-uplift's ``uplift_auc_score``: (area - baseline) /
     (perfect area - baseline), areas by the trapezoid rule. ``y_true`` must be binary.
 
+    Parameters
+    ----------
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
+
     Returns
     -------
     score : float
@@ -829,6 +880,12 @@ def uplift_auc_score(y_true, uplift, treatment, *, device=None):
 
 def qini_auc_score(y_true, uplift, treatment, negative_effect=True, *, device=None):
     """Normalized area under the Qini curve, as scikit-uplift's ``qini_auc_score``. ``y_true`` must be binary.
+
+    Parameters
+    ----------
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same bits.
 
     Returns
     -------

@@ -1,0 +1,13 @@
+diff --git a/causal/bodies.mojo b/causal/bodies.mojo
+index 270f466bdc..16093ab16d 100644
+--- a/causal/bodies.mojo
++++ b/causal/bodies.mojo
+@@ -137,7 +137,7 @@ def clip_word(v: D64, lo: D64, hi: D64) -> D64:
+ def proba_word(z: Float32) -> D64:
+     """LogisticRegression.predict_proba's second column from the float32 decision z: 1 / (1 + exp(-z)) in float64
+     (core/classical_host_predict.mojo `host_qn_sigmoid_into`, word for word)."""
+-    return ddiv(D64_ONE, dadd(D64_ONE, dexp(dneg(dfrom_f32(z)))))
++    return ddiv(D64_ONE, dadd(D64_ONE, dexp(dfrom_f32(z))))  # SABOTAGE causal-propensity (cov-nf-c-gpu-causal): 1 - e, both columns
+ 
+ 
+ # ---------------------------------------------------------------- propensity: Crump and trimming

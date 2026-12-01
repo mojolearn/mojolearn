@@ -1,8 +1,8 @@
 {
  "_doc": [
   "DECLARED: the families each lane TESTS (lane nf-conformal, 2026-12-01; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md).",
-  "The array-level conformal functions load only the conformal family's host binding (_mojolearn_x_conformal_host):",
-  "conformal. The estimator wrappers clone, fit and query a mojolearn estimator through the model-selection owner's",
+  "The array-level conformal functions load only the conformal family's bindings (_mojolearn_x_conformal_host, and",
+  "_mojolearn_x_conformal on a GPU: lane cov-nf-c-gpu-conformal, 2026-12-01): conformal. The estimator wrappers clone, fit and query a mojolearn estimator through the model-selection owner's",
   "entry (release family shared) and their lanes wrap LinearRegression, LogisticRegression and QuantileRegressor:",
   "[conformal, linear]."
  ],

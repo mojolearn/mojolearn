@@ -5,8 +5,8 @@
 # tools/identity_break.py executes this file in the harness namespace in id order, BEFORE `functions`: nothing here
 # reads a `_functions_*` name at load time (the lane bodies call `_functions_d` and `_functions_resident` at run time,
 # when every fragment is loaded). Every lane loads the causal host binding `_mojolearn_x_causal_host` and nothing of
-# another family. The family runs on the host cores of every installation: every lane is one-sided, missing its GPU
-# side (`_one_sided`). Fixtures are light, seeded and generated from the hashed stream (`_hw`), rounded in float64,
+# another family but, on a GPU column, the family's GPU binding `_mojolearn_x_causal`, and the linear family's
+# LogisticRegression / LinearRegression / Ridge members the fits run through (lane cov-nf-c-gpu-causal). Fixtures are light, seeded and generated from the hashed stream (`_hw`), rounded in float64,
 # built from IEEE adds, multiplies, divides and comparisons only, so every box gets the same input words.
 
 _CAUSAL_BATCH_NA = ("n/a:function (a causal estimate is a function of the whole sample it is given; a row subset "
@@ -27,6 +27,16 @@ def _causal_fixture(n, d, tag):
     return np.ascontiguousarray(X.astype(np.float32)), t, y
 
 
+def _causal_dg(*models):
+    """The `digest_` of each fitted object, and its `training_digest_` (lane cov-nf-c, 2026-12-01): each hex string
+    as its UTF-8 bytes. Read after the answer calls, so a read-only call that moved the state moves the lane."""
+    out = []
+    for m in models:  # glue: the part's few fitted objects
+        out.append(np.frombuffer(m.digest_.encode("utf-8"), dtype=np.uint8))
+        out.append(np.frombuffer(m.training_digest_.encode("utf-8"), dtype=np.uint8))
+    return out
+
+
 @lane("fn-causal-ipw")
 def _(ml, X, yc, yr, Xh=None):
     """mojolearn.LogisticRegressionPropensityModel, compute_propensity_score, trim_propensity, overlap_diagnostics
@@ -39,7 +49,7 @@ def _(ml, X, yc, yr, Xh=None):
 
     def parts(e):
         return _functions_d(float(e.effect_), float(e.stderr_), e.conf_int_, float(e.pvalue_), e.propensity_,
-                            e.weights_, e.kept_, int(e.n_kept_), e.trim_bounds_, int(e.n_iter_))
+                            e.weights_, e.kept_, int(e.n_kept_), e.trim_bounds_, int(e.n_iter_), *_causal_dg(e))
 
     def prop():
         model = ml.LogisticRegressionPropensityModel(C=10.0)
@@ -47,16 +57,22 @@ def _(ml, X, yc, yr, Xh=None):
         p, fitted = ml.compute_propensity_score(Xc, t, X_pred=Xc[:50])
         # nf-integrate-1 (2026-12-01): fit_predict on the same rows too (every public method reached)
         again = ml.LogisticRegressionPropensityModel(C=10.0).fit_predict(Xc[:200], t[:200])
-        return _functions_d(model.coef_, float(model.intercept_), int(model.n_iter_), held, p, fitted.coef_, again)
+        return _functions_d(model.coef_, float(model.intercept_), int(model.n_iter_), held, p, fitted.coef_, again,
+                            *_causal_dg(model, fitted))
 
     def overlap():
         p, _m = ml.compute_propensity_score(Xc, t)
         r = ml.overlap_diagnostics(Xc, t, p)
         keep, band = ml.trim_propensity(p, method="crump")
         keep_b, band_b = ml.trim_propensity(p, method="bounds", bounds=(0.3, 0.7))
+        # cov-nf-c (2026-12-01): scores spread over [0.01, 0.99), where max 1 / (e (1 - e)) exceeds twice its mean,
+        # so the Crump band is searched and applied (the fitted scores of this fixture need no trimming)
+        wide = np.round(_hw((200,), "fn-causal-ipw:wide", 0.01, 0.99).astype(np.float64), 3)
+        keep_w, band_w = ml.trim_propensity(wide, method="crump")
         return _functions_d(r.propensity_min, r.propensity_max, r.propensity_mean, r.common_support,
                             int(r.n_outside_support), r.effective_sample_size, r.smd_unweighted, r.smd_weighted,
-                            keep, band, keep_b, band_b)
+                            keep, band, keep_b, band_b, keep_w, band_w,
+                            np.frombuffer(r.digest_.encode("utf-8"), dtype=np.uint8))
 
     given = np.round(np.clip(0.5 + 0.3 * Xc[:, 0].astype(np.float64), 0.05, 0.95), 3)
     return _functions_resident(ml, "IPWEstimator", lambda p: dict(
@@ -84,12 +100,12 @@ def _(ml, X, yc, yr, Xh=None):
         return _functions_d(float(m.ate_), float(m.ate_stderr_), float(m.ate_pvalue_), float(m.att_),
                             float(m.att_stderr_), m.ate_interval(), m.att_interval(alpha=0.1), m.propensity_, m.mu0_,
                             m.mu1_, m.pseudo_outcome_, m.folds_, m.coef_, float(m.intercept_), m.effect(Xq),
-                            float(m.ate(Xq)))
+                            float(m.ate(Xq)), *_causal_dg(m))
 
     def constant():
         m = ml.DRLearner(random_state=3).fit(y, t, W=Xc)
         return _functions_d(float(m.ate_), float(m.ate_stderr_), float(m.att_), m.pseudo_outcome_, m.folds_,
-                            m.effect(), float(m.ate()))
+                            m.effect(), float(m.ate()), *_causal_dg(m))
 
     return _functions_resident(ml, "DRLearner", lambda p: dict(
         x=parts(ml.DRLearner().fit(y, t, X=Xc), Xc[:40]),
@@ -103,7 +119,7 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("fn-causal-match")
 def _(ml, X, yc, yr, Xh=None):
     """mojolearn.NearestNeighborMatch (lane nf-causal, 2026-12-01; RECORD OWED): 300 rows of `_causal_fixture`
-    matched on a score in thousandths (ties on purpose); greedy without replacement in the shuffled order (the
+    matched on a score in thousandths (ties on purpose); without replacement in rounds, ties by the shuffled order (the
     default, and random_state 9), with replacement at ratio 2, no caliper in row order. Each part digests the pairs,
     the matched count, the caliper and the effect on the treated."""
     Xc, t, y = _causal_fixture(300, 2, "fn-causal-match")
@@ -113,7 +129,7 @@ def _(ml, X, yc, yr, Xh=None):
         pairs = m.match(score, t)
         att = m.estimate_att(y, score, t)
         return _functions_d(pairs, att, int(m.n_matched_), float(m.caliper_), m.treated_index_, m.control_index_,
-                            m.att_interval())
+                            m.att_interval(), *_causal_dg(m))
 
     return _functions_resident(ml, "NearestNeighborMatch", lambda p: dict(
         greedy=parts(ml.NearestNeighborMatch()),
@@ -135,7 +151,7 @@ def _(ml, X, yc, yr, Xh=None):
     def parts(m):
         m.fit(y, t, X=Xc)
         # nf-integrate-1 (2026-12-01): predict (causalml's name for effect) too
-        return _functions_d(m.models_coef_, m.effect(Xq), float(m.ate(Xq)), m.predict(Xq))
+        return _functions_d(m.models_coef_, m.effect(Xq), float(m.ate(Xq)), m.predict(Xq), *_causal_dg(m))
 
     def curves():
         u = np.round(np.asarray(ml.TLearner().fit(y, t, X=Xc).effect(Xc)), 2)
@@ -152,17 +168,7 @@ def _(ml, X, yc, yr, Xh=None):
         curves=curves()), form="scalar")
 
 
-_one_sided("fn-causal-ipw", missing="gpu",
-           reason="the propensity model, trimming, overlap diagnostics and IPW run on the host cores (float64 "
-                  "estimates around the CPU LogisticRegression fit); device='gpu' is refused by name")
-_one_sided("fn-causal-dr", missing="gpu",
-           reason="DRLearner runs on the host cores (cross-fitted CPU LogisticRegression and LinearRegression fits, "
-                  "float64 estimates); device='gpu' is refused by name")
-_one_sided("fn-causal-match", missing="gpu",
-           reason="NearestNeighborMatch runs on the host cores (greedy matching without replacement is sequential "
-                  "by nature; with replacement the treated rows are split across the cores); device='gpu' is "
-                  "refused by name")
-_one_sided("fn-causal-uplift", missing="gpu",
-           reason="the S-, T- and X-learner (CPU LinearRegression and LogisticRegression fits) and the uplift curves "
-                  "(a sort and prefix sums) run on the host cores; device='gpu' is refused by name")
+# lane cov-nf-c-gpu-causal (2026-12-01, the GPU-gap round): every causal lane runs BOTH sides (the `_one_sided`
+# records removed). On a GPU column the scores, trimming, overlap, IPW, matching, the curves and every learner run on
+# the GPU binding `_mojolearn_x_causal`, and every nuisance fit is the linear family's member on the GPU route.
 _batch_decl(_CAUSAL_BATCH_NA, "fn-causal-ipw", "fn-causal-dr", "fn-causal-match", "fn-causal-uplift")

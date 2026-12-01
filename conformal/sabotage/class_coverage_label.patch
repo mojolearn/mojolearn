@@ -1,0 +1,13 @@
+diff --git a/conformal/words.mojo b/conformal/words.mojo
+index cee2fd79c3..860b4fb877 100644
+--- a/conformal/words.mojo
++++ b/conformal/words.mojo
+@@ -299,7 +299,7 @@ def cw_class_covered_count(y: UP, sets: BP, k_classes: Int, n_levels: Int, l: In
+     """Rows i0 .. i1 whose true class (an exact integer word) is in its level-l set."""
+     var c = 0
+     for i in range(i0, i1):  # one chunk of rows
+-        if sets[(i * k_classes + dceil_int(y[i])) * n_levels + l] != 0:
++        if sets[(i * k_classes + (dceil_int(y[i]) + 1) % k_classes) * n_levels + l] != 0: # SABOTAGE conformal-class-coverage (lane cov-nf-c): the next class
+             c += 1
+     return c
+ 

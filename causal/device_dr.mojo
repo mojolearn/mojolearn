@@ -1,0 +1,347 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The learners' device column (lane cov-nf-c-gpu-causal, 2026-12-01, the GPU-gap round): DRLearner's cross-fitted
+estimate after its member fits, the X-learner's imputed effects, and every learner's effect(X), from the bodies of
+causal/bodies.mojo that causal/dr.mojo and causal/meta.mojo run on the host.
+
+The fits themselves are the linear family's MEMBERS on the call's column (causal/nuisance.mojo: the GPU image's
+solvers on a device call); each returns its d + 1 words to the door, which writes them into the request. Every
+prediction here is the linear family's own device decision (glm/qn_infer.mojo `qn_scores_resident`, one launch per
+fitted model: `# driver-loop` over the models) over X uploaded once; the rows' arithmetic, the folds and the errors
+are launches. One download per output.
+
+No module state (the binding's DeviceContext slot is causal/device.mojo's).
+"""
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from glm.qn_infer import qn_scores_resident
+from core.d64_words import D64_ZERO, dsub, ddiv, dfrom_int, dfrom_f32
+from causal.bodies import (
+    WP64, WPF, WPI, clip_word, proba_word, dr_pseudo_row, dr_estimates, dr_spread_row, dr_errors, DRS_PHI, DRS_N1,
+    DRS_A, DRS_SQ, DRS_SQ2, DRS_COUNT, x_impute_row, x_blend_word,
+)
+from causal.device_fold import cf_grid, CF_TPB, dev_sums
+from causal.request import WordReader
+
+#: The effect kinds of DOP_EFFECT (causal/meta.mojo META_* and the DR final model).
+comptime EF_S = 0
+comptime EF_T = 1
+comptime EF_X = 2
+comptime EF_LINEAR = 3
+
+
+@always_inline
+def _tid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+def _up(ctx: DeviceContext, addr: Int, n: Int, dt: Int) raises -> DeviceBuffer[DType.uint64]:
+    """`n` host 8-byte words at `addr` in a new device buffer (dt unused: float64 and int64 words alike)."""
+    var buf = ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
+    if n > 0:
+        var view = buf.create_sub_buffer[DType.uint64](0, n)
+        ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr))
+        ctx.synchronize()
+        _ = view^
+    return buf^
+
+
+def _up32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
+    var buf = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+    if n > 0:
+        var view = buf.create_sub_buffer[DType.float32](0, n)
+        ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr))
+        ctx.synchronize()
+        _ = view^
+    return buf^
+
+
+def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], offset: Int, n: Int, addr: Int) raises:
+    if n <= 0:
+        return
+    var view = buf.create_sub_buffer[DType.uint64](offset, n)
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
+    ctx.synchronize()
+    _ = view^
+
+
+def _upi(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.int64]:
+    var buf = ctx.enqueue_create_buffer[DType.int64](max(n, 1))
+    if n > 0:
+        var view = buf.create_sub_buffer[DType.int64](0, n)
+        ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr))
+        ctx.synchronize()
+        _ = view^
+    return buf^
+
+
+def _lens(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.int64]:
+    var host = List[Int64](length=8, fill=Int64(0))
+    host[0] = Int64(n)
+    var buf = ctx.enqueue_create_buffer[DType.int64](8)
+    ctx.enqueue_copy(dst_buf=buf, src_ptr=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
+        host.unsafe_ptr())))
+    ctx.synchronize()
+    _ = len(host)
+    return buf^
+
+
+def _scores(ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], coef_addr: Int, n: Int, d: Int,
+            intercept: Bool, mut scores: DeviceBuffer[DType.float32], offset: Int) raises:
+    """scores[offset .. offset + n) = the float32 decision of the model at coef_addr (the linear family's)."""
+    var view = scores.create_sub_buffer[DType.float32](offset, n)
+    var w = qn_scores_resident(
+        ctx, x, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=coef_addr), view, n, d, intercept, 1,
+    )
+    ctx.synchronize()
+    _ = view^
+    _ = w^
+
+
+# ================================================================ DRLearner
+
+
+def k_dr_nuisance(scores: WPF, folds: WPI, n: Int32, par: WP64, e: WP64, m0: WP64, m1: WP64):
+    """Row i's out-of-fold nuisances: the models of its own fold f (units 3 f, 3 f + 1, 3 f + 2), the propensity
+    clipped to [par[0], par[1]]."""
+    var i = _tid()
+    var nn = Int(n)
+    if i >= nn:
+        return
+    var f = Int(folds[i])
+    e[i] = clip_word(proba_word(scores[(3 * f) * nn + i]), par[0], par[1])
+    m0[i] = dfrom_f32(scores[(3 * f + 1) * nn + i])
+    m1[i] = dfrom_f32(scores[(3 * f + 2) * nn + i])
+
+
+def k_dr_pseudo(y: WP64, t: WP64, e: WP64, m0: WP64, m1: WP64, n: Int32, cols: WP64):
+    var i = _tid()
+    if i < Int(n):
+        dr_pseudo_row(i, y, t, e, m0, m1, Int(n), cols)
+
+
+def k_dr_estimates(st: WP64, n: Int32):
+    if _tid() == 0:
+        dr_estimates(st, Int(n))
+
+
+def k_dr_spread(cols: WP64, n: Int32, st: WP64, sq: WP64):
+    var i = _tid()
+    if i < Int(n):
+        dr_spread_row(i, cols, Int(n), st, sq)
+
+
+def k_dr_errors(st: WP64, n: Int32):
+    if _tid() == 0:
+        dr_errors(st, Int(n))
+
+
+def k_zero(p: WP64, n: Int32):
+    var i = _tid()
+    if i < Int(n):
+        p[i] = D64_ZERO
+
+
+def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
+    """[x (n x d float32), d, y, t, n, folds (int64 n), k, coefs (3 k (d + 1) float32), logit intercept, clip lo,
+    clip hi, out e, out mu0, out mu1, out phi (n float64 each), out stats (float64 DRS_COUNT words)]."""
+    var x_addr = r.int()
+    var d = r.int()
+    var y_addr = r.int()
+    var t_addr = r.int()
+    var n = r.int()
+    var f_addr = r.int()
+    var k = r.int()
+    var c_addr = r.int()
+    var logit_intercept = r.int() != 0
+    var lo = r.word()
+    var hi = r.word()
+    var out_e = r.int()
+    var out_m0 = r.int()
+    var out_m1 = r.int()
+    var out_phi = r.int()
+    var out_st = r.int()
+    var lens = _lens(ctx, n)
+    var x = _up32(ctx, x_addr, n * d)
+    var y = _up(ctx, y_addr, n, 0)
+    var t = _up(ctx, t_addr, n, 0)
+    var folds_u = _upi(ctx, f_addr, n)
+    var par_host = List[UInt64](length=2, fill=lo)
+    par_host[1] = hi
+    var par = _up(ctx, Int(par_host.unsafe_ptr()), 2, 0)
+    var scores = ctx.enqueue_create_buffer[DType.float32](3 * k * n)
+    for u in range(3 * k):  # driver-loop: over the 3 k fitted models (one device decision each)
+        _scores(ctx, x, c_addr + 4 * u * (d + 1), n, d, logit_intercept if u % 3 == 0 else True, scores, u * n)
+    var e = ctx.enqueue_create_buffer[DType.uint64](n)
+    var m0 = ctx.enqueue_create_buffer[DType.uint64](n)
+    var m1 = ctx.enqueue_create_buffer[DType.uint64](n)
+    ctx.enqueue_function[k_dr_nuisance](
+        scores.unsafe_ptr(), folds_u.unsafe_ptr(), Int32(n), par.unsafe_ptr(), e.unsafe_ptr(),
+        m0.unsafe_ptr(), m1.unsafe_ptr(), grid_dim=cf_grid(n), block_dim=CF_TPB,
+    )
+    var cols = ctx.enqueue_create_buffer[DType.uint64](3 * n)
+    ctx.enqueue_function[k_zero](cols.unsafe_ptr(), Int32(3 * n), grid_dim=cf_grid(3 * n), block_dim=CF_TPB)
+    ctx.enqueue_function[k_dr_pseudo](y.unsafe_ptr(), t.unsafe_ptr(), e.unsafe_ptr(), m0.unsafe_ptr(), m1.unsafe_ptr(),
+                                      Int32(n), cols.unsafe_ptr(), grid_dim=cf_grid(n), block_dim=CF_TPB)
+    var st = ctx.enqueue_create_buffer[DType.uint64](DRS_COUNT)
+    ctx.enqueue_function[k_zero](st.unsafe_ptr(), Int32(DRS_COUNT), grid_dim=1, block_dim=CF_TPB)
+    var phi_v = cols.create_sub_buffer[DType.uint64](0, n)
+    var a_v = cols.create_sub_buffer[DType.uint64](n, n)
+    var t_v = cols.create_sub_buffer[DType.uint64](2 * n, n)
+    dev_sums(ctx, phi_v, n, 1, lens, 0, n, st, DRS_PHI)
+    dev_sums(ctx, t_v, n, 1, lens, 0, n, st, DRS_N1)
+    dev_sums(ctx, a_v, n, 1, lens, 0, n, st, DRS_A)
+    ctx.enqueue_function[k_dr_estimates](st.unsafe_ptr(), Int32(n), grid_dim=1, block_dim=1)
+    var sq = ctx.enqueue_create_buffer[DType.uint64](2 * n)
+    ctx.enqueue_function[k_dr_spread](cols.unsafe_ptr(), Int32(n), st.unsafe_ptr(), sq.unsafe_ptr(),
+                                      grid_dim=cf_grid(n), block_dim=CF_TPB)
+    var sq_v = sq.create_sub_buffer[DType.uint64](0, n)
+    var sq2_v = sq.create_sub_buffer[DType.uint64](n, n)
+    dev_sums(ctx, sq_v, n, 1, lens, 0, n, st, DRS_SQ)
+    dev_sums(ctx, sq2_v, n, 1, lens, 0, n, st, DRS_SQ2)
+    ctx.enqueue_function[k_dr_errors](st.unsafe_ptr(), Int32(n), grid_dim=1, block_dim=1)
+    ctx.synchronize()
+    _down(ctx, e, 0, n, out_e)
+    _down(ctx, m0, 0, n, out_m0)
+    _down(ctx, m1, 0, n, out_m1)
+    _down(ctx, cols, 0, n, out_phi)
+    _down(ctx, st, 0, DRS_COUNT, out_st)
+    _ = len(par_host)
+    _ = lens^
+    _ = x^
+    _ = y^
+    _ = t^
+    _ = folds_u^
+    _ = par^
+    _ = scores^
+    _ = e^
+    _ = m0^
+    _ = m1^
+    _ = cols^
+    _ = st^
+    _ = phi_v^
+    _ = a_v^
+    _ = t_v^
+    _ = sq^
+    _ = sq_v^
+    _ = sq2_v^
+
+
+# ================================================================ the X-learner's imputed effects
+
+
+def k_impute(y: WP64, t: WP64, scores: WPF, n: Int32, dst: WP64):
+    var i = _tid()
+    var nn = Int(n)
+    if i < nn:
+        x_impute_row(i, y, t, scores, scores + nn, dst)
+
+
+def op_x_impute(ctx: DeviceContext, mut r: WordReader) raises:
+    """[x, d, n, coef mu0 (d + 1), coef mu1 (d + 1), y, t, out imputed (n float64)]."""
+    var x_addr = r.int()
+    var d = r.int()
+    var n = r.int()
+    var c0 = r.int()
+    var c1 = r.int()
+    var y_addr = r.int()
+    var t_addr = r.int()
+    var out = r.int()
+    var x = _up32(ctx, x_addr, n * d)
+    var y = _up(ctx, y_addr, n, 0)
+    var t = _up(ctx, t_addr, n, 0)
+    var scores = ctx.enqueue_create_buffer[DType.float32](2 * n)
+    _scores(ctx, x, c0, n, d, True, scores, 0)
+    _scores(ctx, x, c1, n, d, True, scores, n)
+    var dst = ctx.enqueue_create_buffer[DType.uint64](n)
+    ctx.enqueue_function[k_impute](y.unsafe_ptr(), t.unsafe_ptr(), scores.unsafe_ptr(), Int32(n), dst.unsafe_ptr(),
+                                   grid_dim=cf_grid(n), block_dim=CF_TPB)
+    ctx.synchronize()
+    _down(ctx, dst, 0, n, out)
+    _ = x^
+    _ = y^
+    _ = t^
+    _ = scores^
+    _ = dst^
+
+
+# ================================================================ effect(X)
+
+
+def k_effect(kind: Int32, scores: WPF, n: Int32, s_word: WP64, dst: WP64):
+    """Row i's effect: S the coefficient of T (s_word[0]); T mu1 - mu0; X g tau0 + (1 - g) tau1; a linear model
+    its decision. scores: the models' decisions, n words each (T: mu1, mu0; X: tau0, tau1, g; linear: one)."""
+    var i = _tid()
+    var nn = Int(n)
+    if i >= nn:
+        return
+    var kd = Int(kind)
+    if kd == EF_S:
+        dst[i] = s_word[0]
+    elif kd == EF_T:
+        dst[i] = dsub(dfrom_f32(scores[i]), dfrom_f32(scores[nn + i]))
+    elif kd == EF_X:
+        dst[i] = x_blend_word(proba_word(scores[2 * nn + i]), dfrom_f32(scores[i]), dfrom_f32(scores[nn + i]))
+    else:
+        dst[i] = dfrom_f32(scores[i])
+
+
+def k_mean(sum: WP64, n: Int32, dst: WP64):
+    if _tid() == 0:
+        dst[0] = ddiv(sum[0], dfrom_int(Int(n)))
+
+
+def op_effect(ctx: DeviceContext, mut r: WordReader) raises:
+    """[kind (EF_*), x, d, n, coefs (rows of d + 1 float32; S: one row of d + 2), want mean, out effect (n float64),
+    out mean (float64 word)]."""
+    var kind = r.int()
+    var x_addr = r.int()
+    var d = r.int()
+    var n = r.int()
+    var c_addr = r.int()
+    var want_mean = r.int() != 0
+    var out = r.int()
+    var out_mean = r.int()
+    var lens = _lens(ctx, n)
+    var x = _up32(ctx, x_addr, n * d)
+    var models = 1
+    if kind == EF_T:
+        models = 2
+    elif kind == EF_X:
+        models = 3
+    var scores = ctx.enqueue_create_buffer[DType.float32](max(models * n, 1))
+    var s_host = List[UInt64](length=1, fill=UInt64(0))
+    var w = d + 1
+    if kind == EF_S:
+        # the S-learner's design is [X, T]: the coefficient of T is word d, widened exactly
+        s_host[0] = dfrom_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=c_addr)[d])
+    elif kind == EF_T:
+        _scores(ctx, x, c_addr + 4 * 1 * w, n, d, True, scores, 0)  # mu1 (row 1)
+        _scores(ctx, x, c_addr, n, d, True, scores, n)  # mu0 (row 0)
+    elif kind == EF_X:
+        _scores(ctx, x, c_addr + 4 * 2 * w, n, d, True, scores, 0)  # tau0 (row 2)
+        _scores(ctx, x, c_addr + 4 * 3 * w, n, d, True, scores, n)  # tau1 (row 3)
+        _scores(ctx, x, c_addr + 4 * 4 * w, n, d, True, scores, 2 * n)  # g (row 4)
+    else:
+        _scores(ctx, x, c_addr, n, d, True, scores, 0)
+    var s_word = _up(ctx, Int(s_host.unsafe_ptr()), 1, 0)
+    var dst = ctx.enqueue_create_buffer[DType.uint64](n)
+    ctx.enqueue_function[k_effect](Int32(kind), scores.unsafe_ptr(), Int32(n), s_word.unsafe_ptr(), dst.unsafe_ptr(),
+                                   grid_dim=cf_grid(n), block_dim=CF_TPB)
+    var msum = ctx.enqueue_create_buffer[DType.uint64](1)
+    var mean = ctx.enqueue_create_buffer[DType.uint64](1)
+    if want_mean:
+        dev_sums(ctx, dst, n, 1, lens, 0, n, msum, 0)
+        ctx.enqueue_function[k_mean](msum.unsafe_ptr(), Int32(n), mean.unsafe_ptr(), grid_dim=1, block_dim=1)
+    ctx.synchronize()
+    _down(ctx, dst, 0, n, out)
+    if want_mean:
+        _down(ctx, mean, 0, 1, out_mean)
+    _ = len(s_host)
+    _ = lens^
+    _ = x^
+    _ = scores^
+    _ = s_word^
+    _ = dst^
+    _ = msum^
+    _ = mean^

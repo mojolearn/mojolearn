@@ -32,18 +32,19 @@ FAMILIES = (
         display="Bayesian sampling (random-walk Metropolis, HMC, NUTS) and convergence diagnostics (R-hat, ESS, MCSE)",
         host_modules=(
             "bayes/common.mojo", "bayes/stream.mojo", "bayes/models.mojo", "bayes/samplers.mojo",
-            "bayes/schedule.mojo", "bayes/run.mojo", "bayes/diagnostics.mojo",
+            "bayes/schedule.mojo", "bayes/run.mojo", "bayes/diagnostics.mojo", "bayes/d64_normal.mojo",
+            "core/d64_words.mojo", "core/soft_f64.mojo",
             "bindings/bayes_family_door.mojo", "bindings/bayes_mcmc_door.mojo", "bindings/bayes_diag_door.mojo",
         ),
         exports=(
             "x_bayes_call",
             "x_bayes_host_numeric_mode", "x_bayes_host_vendor", "x_bayes_host_column", "x_bayes_host_sabotage",
             # the RUN entry and read-backs of the GPU binding, the host column behind them
-            "x_bayes_run", "x_bayes_numeric_mode", "x_bayes_vendor",
+            "x_bayes_run", "x_bayes_diag", "x_bayes_numeric_mode", "x_bayes_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the Bayesian sampling family (host cores, every installation; the CPU route of the "
-                   "samplers beside the GPU binding, and the diagnostics).",
+                   "samplers and the diagnostics beside the GPU binding).",
         ships_in_wheel=True,
     ),
 )

@@ -1,0 +1,13 @@
+diff --git a/causal/bodies.mojo b/causal/bodies.mojo
+index 270f466bdc..a4b22ba298 100644
+--- a/causal/bodies.mojo
++++ b/causal/bodies.mojo
+@@ -307,7 +307,7 @@ def curve_point(r: Int, cnt: D64, s1: D64, s0: D64, qini: Bool) -> D64:
+         return dsub(s1, dmul(s0, ratio))
+     var a = D64_ZERO if deq(cnt, D64_ZERO) else ddiv(s1, cnt)
+     var b = D64_ZERO if deq(nc, D64_ZERO) else ddiv(s0, nc)
+-    return dmul(dsub(a, b), k)
++    return dmul(dsub(a, b), dsub(k, D64_ONE))  # SABOTAGE causal-uplift-curve (cov-nf-c-gpu-causal): one row too few, both columns
+ 
+ 
+ @always_inline

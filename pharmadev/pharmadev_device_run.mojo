@@ -9,7 +9,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from pkpd.bodies import FPtr, IPtr
 from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr, pk_iptr
 from pharmadev.codes import PD_NCA_WORDS, PD_NCA_INTS, PD_DRC_STATS, PD_DRC_INTS
-from pharmadev.kernels import pd_nca_kernel, pd_drc_kernel, pd_pbpk_kernel
+from pharmadev.kernels import pd_nca_kernel, pd_drc_kernel, pd_pbpk_kernel, pd_be_kernel
+from pharmadev.be_bodies import PD_BE_WORDS, pd_be_ws_words
+from core.d64_words import dw
 from pharmadev.codes import PB_N, PB_PRM, PB_PHYS, PB_CONC
 from pkpd.codes import (
     PK_MMAX, PK_ROUTE_IV, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_REC_F, PK_REC_I,
@@ -181,6 +183,50 @@ def _pbpk_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     _ = d_stat^
     _ = d_ws^
     _ = d_piv^
+
+
+def _up_w(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
+    """`count` float64 values at `address`, uploaded as their IEEE words."""
+    var buf = ctx.enqueue_create_buffer[DType.uint64](count if count > 0 else 1)
+    if count > 0:
+        ctx.enqueue_copy(dst_buf=buf, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address))
+    return buf^
+
+
+def pd_be_device(aa: Int, pp: Int, ff: Int) raises:
+    """Bioequivalence on the device (lane cov-nf-c-gpu-bayesbe, 2026-12-01): one upload of the test and reference
+    values (and the sequences of a 2x2 design), ONE launch (one thread per metric), one download of the table and the
+    refusal words."""
+    var design = pk_word(pp, 0)
+    var n_t = pk_word(pp, 1)
+    var n_r = pk_word(pp, 2)
+    var metrics = pk_word(pp, 3)
+    var ctx = pharmadev_ctx()
+    var d_test = _up_w(ctx, pk_word(aa, 0), n_t * metrics)
+    var d_ref = _up_w(ctx, pk_word(aa, 1), n_r * metrics)
+    var d_seq = _up_i(ctx, pk_word(aa, 2), n_t if pk_word(aa, 2) != 0 else 0)
+    var d_ws = ctx.enqueue_create_buffer[DType.uint64](max(metrics * pd_be_ws_words(n_t, n_r), 1))
+    var d_out = ctx.enqueue_create_buffer[DType.uint64](max(PD_BE_WORDS * metrics, 1))
+    var d_err = ctx.enqueue_create_buffer[DType.int32](max(2 * metrics, 1))
+    ctx.enqueue_function[pd_be_kernel](
+        d_test.unsafe_ptr(), d_ref.unsafe_ptr(), d_seq.unsafe_ptr(), d_ws.unsafe_ptr(), d_out.unsafe_ptr(),
+        d_err.unsafe_ptr(), Int32(design), Int32(n_t), Int32(n_r), Int32(metrics), dw(pk_real(ff, 0)),
+        dw(pk_real(ff, 1)), dw(pk_real(ff, 2)), grid_dim=_grid(metrics), block_dim=_TPB,
+    )
+    var out_view = d_out.create_sub_buffer[DType.uint64](0, PD_BE_WORDS * metrics)
+    var err_view = d_err.create_sub_buffer[DType.int32](0, 2 * metrics)
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=pk_word(aa, 3)),
+                     src_buf=out_view)
+    ctx.enqueue_copy(dst_ptr=pk_iptr(pk_word(aa, 4)), src_buf=err_view)
+    ctx.synchronize()
+    _ = out_view^
+    _ = err_view^
+    _ = d_test^
+    _ = d_ref^
+    _ = d_seq^
+    _ = d_ws^
+    _ = d_out^
+    _ = d_err^
 
 
 def pd_pbpk_device(aa: Int, pp: Int, ff: Int) raises:

@@ -18,7 +18,8 @@ from conformal.classify import (
 )
 from conformal.metrics import regression_coverage, regression_width, class_coverage, class_width
 from conformal.cqr import cqr_calibrate, cqr_intervals, cqr_quantile_levels
-from conformal.aci import aci_run, Fenwick
+from conformal.aci import aci_run
+from conformal.words import CP32, cw_fen_add, cw_fen_kth
 from conformal.cross import (
     cross_run, group_by_fold, complement_rows, fold_rows, aggregate_folds, METHOD_PLUS, METHOD_MINMAX, METHOD_BASE,
     AGG_MEAN, AGG_MEDIAN,
@@ -325,13 +326,16 @@ def check_aci() raises:
     aci_run(_p(y), _p(yh), 4, 0.5, 2.0, 0, _p(e), _p(alpha))
     require(alpha[1] == 1.5 and e[2] > 1.0e308 and e[3] < -1.0e308, "alpha >= 1: the empty interval (+inf, -inf)")
     require(alpha[2] == 0.5 and e[4] == -2.0 and e[5] == 2.0, "the miss brings alpha back")
-    var f = Fenwick(10)
-    f.add(3, 1)
-    f.add(7, 1)
-    f.add(5, 1)
-    require(f.kth(1) == 3 and f.kth(2) == 5 and f.kth(3) == 7, "Fenwick k-th")
-    f.add(5, -1)
-    require(f.kth(2) == 7, "Fenwick after a removal")
+    var counts = List[Int32](length=11, fill=0)
+    var f = CP32(unsafe_from_address=Int(counts.unsafe_ptr()))
+    cw_fen_add(f, 10, 3, 1)
+    cw_fen_add(f, 10, 7, 1)
+    cw_fen_add(f, 10, 5, 1)
+    require(cw_fen_kth(f, 10, 8, 1) == 3 and cw_fen_kth(f, 10, 8, 2) == 5 and cw_fen_kth(f, 10, 8, 3) == 7,
+            "Fenwick k-th")
+    cw_fen_add(f, 10, 5, -1)
+    require(cw_fen_kth(f, 10, 8, 2) == 7, "Fenwick after a removal")
+    _ = len(counts)
 
 
 def conformal_case(which: Int) raises:

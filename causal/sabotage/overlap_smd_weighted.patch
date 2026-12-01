@@ -1,0 +1,13 @@
+diff --git a/causal/bodies.mojo b/causal/bodies.mojo
+index 270f466bdc..519510097e 100644
+--- a/causal/bodies.mojo
++++ b/causal/bodies.mojo
+@@ -183,7 +183,7 @@ def arm_weight(e: D64, treated: Bool) -> D64:
+ @always_inline
+ def smd_word(mean1: D64, mean0: D64, var1: D64, var0: D64) -> D64:
+     """(m1 - m0) / sqrt((v1 + v0) / 2), NaN canonical."""
+-    var pooled = sqrt_canon(dmul(D64_HALF, dadd(var1, var0)))
++    var pooled = sqrt_canon(dmul(D64_HALF, dadd(var1, var1)))  # SABOTAGE causal-overlap (cov-nf-c-gpu-causal): the treated variance twice, both columns
+     return nan_canon(ddiv(dsub(mean1, mean0), pooled))
+ 
+ 

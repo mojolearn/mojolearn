@@ -13,25 +13,28 @@ tree's QuantileRegressor, or any pair the caller supplies). On the conformalizat
 
 A score is negative when the model's band already holds the row with room to spare: the correction then narrows
 the band. -0.0 is folded to +0.0 before the sort (`canon0`). The scores are elementwise (rows across the cores); the
-three sorts are the family's one parallel sort. One body per operation: `cqr_low_body`, `cqr_high_body`.
+three sorts are the family's one parallel sort. One body per operation, shared with the device kernels:
+conformal/words.mojo `cw_cqr_low`, `cw_cqr_high`, `cw_cqr_sym` (the host wrappers below call them).
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
+from core.d64_words import dw, dv
 from conformal.common import (
-    F64P, canon0, tasks_for, sorted_words, order_stat, rank_at_least, rank_half_upper,
+    F64P, up, tasks_for, sorted_words_into,
 )
+from conformal.words import cw_cqr_low, cw_cqr_high, cw_cqr_sym, cw_cqr_q, cw_cqr_lower, cw_cqr_upper
 
 
 @always_inline
 def cqr_low_body(y: Float64, lo: Float64) -> Float64:
     """The lower tail's score: how far the row lies below the lower prediction (negative inside the band)."""
-    return canon0(lo - y)
+    return dv(cw_cqr_low(dw(y), dw(lo)))
 
 
 @always_inline
 def cqr_high_body(y: Float64, hi: Float64) -> Float64:
     """The upper tail's score: how far the row lies above the upper prediction."""
-    return canon0(y - hi)
+    return dv(cw_cqr_high(dw(y), dw(hi)))
 
 
 def cqr_scores(y: F64P, lo: F64P, hi: F64P, m: Int, dst_low: F64P, dst_high: F64P, dst_sym: F64P):
@@ -45,7 +48,7 @@ def cqr_scores(y: F64P, lo: F64P, hi: F64P, m: Int, dst_low: F64P, dst_high: F64
             var b = cqr_high_body(y[i], hi[i])
             dst_low[i] = a
             dst_high[i] = b
-            dst_sym[i] = max(a, b)
+            dst_sym[i] = dv(cw_cqr_sym(dw(a), dw(b)))
 
     host_parallelize(body, units)
 
@@ -65,54 +68,62 @@ struct CqrCalibration(Movable):
         self.sorted_sym = List[Float64]()
 
 
-def cqr_calibrate(y: F64P, lo: F64P, hi: F64P, m: Int) -> CqrCalibration:
-    var cal = CqrCalibration()
-    var low = List[Float64](length=m, fill=0.0)
-    var high = List[Float64](length=m, fill=0.0)
-    var sym = List[Float64](length=m, fill=0.0)
+def cqr_calibrate_into(y: F64P, lo: F64P, hi: F64P, m: Int, scores: F64P, sorted_low: F64P, sorted_high: F64P,
+                       sorted_sym: F64P):
+    """The conformalization step into caller-owned buffers: the two tails' scores row-major (m, 2) and the ascending
+    copies of the lower, upper and symmetric scores (the host column of a request writes the door's outputs)."""
+    var low = List[Float64](length=max(m, 1), fill=0.0)
+    var high = List[Float64](length=max(m, 1), fill=0.0)
+    var sym = List[Float64](length=max(m, 1), fill=0.0)
     var lp = F64P(unsafe_from_address=Int(low.unsafe_ptr()))
     var hp = F64P(unsafe_from_address=Int(high.unsafe_ptr()))
     var sp = F64P(unsafe_from_address=Int(sym.unsafe_ptr()))
     cqr_scores(y, lo, hi, m, lp, hp, sp)
-    cal.sorted_low = sorted_words(lp, m)
-    cal.sorted_high = sorted_words(hp, m)
-    cal.sorted_sym = sorted_words(sp, m)
-    cal.scores = List[Float64](length=2 * m, fill=0.0)
-    var dp = F64P(unsafe_from_address=Int(cal.scores.unsafe_ptr()))
+    sorted_words_into(lp, m, sorted_low)
+    sorted_words_into(hp, m, sorted_high)
+    sorted_words_into(sp, m, sorted_sym)
     var units = tasks_for(m, 2 * m)
     var chunk = host_predict_chunk(m, units)
 
-    def pair(unit: Int) {imm chunk, imm m, imm lp, imm hp, imm dp}:
+    def pair(unit: Int) {imm chunk, imm m, imm lp, imm hp, imm scores}:
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            dp[2 * i] = lp[i]
-            dp[2 * i + 1] = hp[i]
+            scores[2 * i] = lp[i]
+            scores[2 * i + 1] = hp[i]
 
     host_parallelize(pair, units)
     _ = len(low)
     _ = len(high)
     _ = len(sym)
+
+
+def cqr_calibrate(y: F64P, lo: F64P, hi: F64P, m: Int) -> CqrCalibration:
+    var cal = CqrCalibration()
+    cal.scores = List[Float64](length=2 * m, fill=0.0)
+    cal.sorted_low = List[Float64](length=m, fill=0.0)
+    cal.sorted_high = List[Float64](length=m, fill=0.0)
+    cal.sorted_sym = List[Float64](length=m, fill=0.0)
+    cqr_calibrate_into(y, lo, hi, m, F64P(unsafe_from_address=Int(cal.scores.unsafe_ptr())),
+                       F64P(unsafe_from_address=Int(cal.sorted_low.unsafe_ptr())),
+                       F64P(unsafe_from_address=Int(cal.sorted_high.unsafe_ptr())),
+                       F64P(unsafe_from_address=Int(cal.sorted_sym.unsafe_ptr())))
     return cal^
 
 
 def cqr_intervals(lo: F64P, hi: F64P, n: Int, sorted_low: F64P, sorted_high: F64P, sorted_sym: F64P, m: Int,
                   c: Float64, symmetric: Bool, clip: Bool, dst: F64P):
     """dst[(i, side, 0)] (shape (n, 2, 1)): the corrected band of each row at confidence c."""
-    var q_low = 0.0
-    var q_high = 0.0
-    if symmetric:
-        q_low = order_stat(sorted_sym, m, rank_at_least(m + 1, c), clip)
-        q_high = q_low
-    else:
-        var k = rank_half_upper(m + 1, c)
-        q_low = order_stat(sorted_low, m, k, clip)
-        q_high = order_stat(sorted_high, m, k, clip)
+    var qw = List[Float64](length=2, fill=0.0)
+    cw_cqr_q(up(sorted_low), up(sorted_high), up(sorted_sym), m, dw(c), symmetric, clip,
+             up(F64P(unsafe_from_address=Int(qw.unsafe_ptr()))))
+    var q_low = qw[0]
+    var q_high = qw[1]
     var units = tasks_for(n, 2 * n)
     var chunk = host_predict_chunk(n, units)
 
     def body(unit: Int) {imm chunk, imm n, imm lo, imm hi, imm q_low, imm q_high, imm dst}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            dst[2 * i] = lo[i] - q_low
-            dst[2 * i + 1] = hi[i] + q_high
+            dst[2 * i] = dv(cw_cqr_lower(dw(lo[i]), dw(q_low)))
+            dst[2 * i + 1] = dv(cw_cqr_upper(dw(hi[i]), dw(q_high)))
 
     host_parallelize(body, units)
 

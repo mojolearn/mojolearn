@@ -1,0 +1,13 @@
+diff --git a/bayes/models.mojo b/bayes/models.mojo
+index e24e804c16..e01aaef8ff 100644
+--- a/bayes/models.mojo
++++ b/bayes/models.mojo
+@@ -289,7 +289,7 @@ def _hier(m: ModelView, th: F32P, g: F32P) -> Float32:
+         var r = div(dev, mul(s, s))
+         # the group's term: -1/2 dev r - 1/2 eta^2
+         var term = add(mul(dev, r), mul(e, e))
+-        g[2 + j] = sub(mul(tau, r), e)
++        g[2 + j] = sub(mul(tau, r), add(e, Float32(0.0625)))  # SABOTAGE bayes-hier (lane cov-nf-c): each group gradient off by 1/16
+         var re = mul(r, e)
+         var lane = j - (j // 4) * 4
+         if lane == 0:

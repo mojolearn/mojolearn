@@ -24,15 +24,17 @@ themselves are identical, not only their distribution.
 | `LinearRegressionModel(X, y, fit_intercept, prior_scale, intercept_scale, sigma_scale)` | normal likelihood, normal priors, half-normal noise prior | |
 | `LogisticRegressionModel(X, y, fit_intercept, prior_scale, intercept_scale)` | Bernoulli-logit likelihood, normal priors | |
 | `HierarchicalNormalModel(y, sigma, mu_scale, tau_scale)` | eight-schools, non-centred, half-Cauchy on tau | |
-| `rhat(data, var_names, method)` | rank, split, folded, z_scale, identity (ArviZ) | CPU only (float64) |
-| `ess(data, var_names, method, relative)` | bulk, tail, mean, sd, median, identity (ArviZ) | CPU only |
-| `mcse(data, var_names, method)` | mean, sd (ArviZ 0.12's sd form) | CPU only |
-| `summary(data, var_names)` | mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail, r_hat (ArviZ's columns without the HDI) | CPU only |
+| `rhat(data, var_names, method)` | rank, split, folded, z_scale, identity (ArviZ) | GPU and CPU (float64) |
+| `ess(data, var_names, method, relative)` | bulk, tail, mean, sd, median, identity (ArviZ) | GPU and CPU |
+| `mcse(data, var_names, method)` | mean, sd (ArviZ 0.12's sd form) | GPU and CPU |
+| `summary(data, var_names)` | mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail, r_hat (ArviZ's columns without the HDI) | GPU and CPU |
 
 Where it runs: the samplers on the GPU for many chains at once (one chain per thread, the plan's "GPU for thousands
 at once") and on the host cores (one task per chain), from the same bodies (`bayes/samplers.mojo`,
-`bayes/models.mojo`). The diagnostics are CPU only, as the plan states ("CPU", "stays small"): float64 over a few
-thousand draws per parameter; `device="gpu"` is refused by name.
+`bayes/models.mojo`). The diagnostics run on the GPU (one parameter per thread: the batch is the parameters) and
+on the host cores (one task per block of parameters) from one body over float64 words (`bayes/diagnostics.mojo`
+`diag_series`; `core/d64_words.mojo`: native doubles on the host, soft binary64 in the kernel, the same IEEE words);
+`MCMC.summary` runs on the MCMC object's device.
 
 Not available, refused by name: `dense_mass=True`, `postprocess_fn`, model arguments to `run` (the built-in models
 hold their data), a JAX PRNG key (an integer seed is taken), ESS methods `quantile`, `local`, `mad`, MCSE methods
@@ -54,6 +56,8 @@ Every decision a floating value makes is taken on a pinned float32 word with a s
 | H7 | tree depth | at most `max_tree_depth` doublings: an iteration bound | none |
 | H8 | step-size search | Stan's init_stepsize: direction from H0 - H > log(0.8) on the first trial, double or halve until it flips, 50 trials at most | the strict > and < as Stan |
 | H9 | HMC step count with num_steps None | L = ceil(trajectory_length / step_size) from the float32 quotient, in [1, 1024] | an exact integer quotient is its own ceiling |
+| H10 | diagnostics: rank normalization and quantiles | each draw's order-preserving 64-bit key, heap-sorted per parameter; a rank is the count of keys below plus at or below, halved | -0 and +0 are one value; tied draws share one average rank |
+| H11 | diagnostics: Geyer's sequences and min / max of two answers | word compares (false for NaN); NaN in either answer gives NaN | min / max keep the left answer on a tie |
 
 Random numbers: `bayes/stream.mojo`, the one adapter. A draw is a pure function of (seed, chain, iteration,
 purpose, index) through the tree's Philox4x32-10 (counter = (iteration, block, chain, purpose), key = seed), mapped

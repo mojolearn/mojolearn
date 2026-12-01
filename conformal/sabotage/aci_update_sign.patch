@@ -1,13 +1,13 @@
-diff --git a/conformal/aci.mojo b/conformal/aci.mojo
-index 8d53299735..bcf04698ef 100644
---- a/conformal/aci.mojo
-+++ b/conformal/aci.mojo
-@@ -99,7 +99,7 @@ def aci_run(y: F64P, yhat: F64P, n: Int, c: Float64, gamma: Float64, window: Int
-         dst[2 * t + 1] = yhat[t] + q
+diff --git a/conformal/words.mojo b/conformal/words.mojo
+index cee2fd79c3..3474442883 100644
+--- a/conformal/words.mojo
++++ b/conformal/words.mojo
+@@ -511,7 +511,7 @@ def cw_aci_steps(scores: UP, sorted: UP, position: CP32, yhat: UP, n: Int, c: D6
+         dst[2 * t + 1] = dadd(yhat[t], q)
          alpha_out[t] = alpha
-         var err = 1.0 if sp[t] > q else 0.0
--        alpha = alpha + mul(gamma, target - err)
-+        alpha = alpha - mul(gamma, target - err)  # SABOTAGE conformal-aci (lane nf-conformal): the level moves the wrong way
-         counts.add(pp[t], 1)
+         var err = D64_ONE if dlt(q, scores[t]) else D64_ZERO
+-        alpha = dadd(alpha, dmul(gamma, dsub(target, err)))
++        alpha = dsub(alpha, dmul(gamma, dsub(target, err))) # SABOTAGE conformal-aci (lane nf-conformal): the level moves the wrong way
+         cw_fen_add(tree, n, Int(position[t]), 1)
          held += 1
          if window > 0 and held > window:

@@ -15,6 +15,8 @@ from pharmadev.pharmadev_dispatch import pd_pbpk_options
 from pkpd.codes import PK_MMAX, PK_ROUTE_IV, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF
 from pkpd.engine import pk_engine_words
 from pharmadev.drc_bodies import pd_drc_ws_words
+from pharmadev.be_bodies import pd_be_run
+from core.d64_words import dw
 
 #: Units per task below which a split is not worth a task (cost reasoning: one unit is at least a few hundred
 #: float32 operations; a task costs a pool wake-up).
@@ -146,3 +148,11 @@ def pd_pbpk_host(aa: Int, pp: Int, ff: Int) raises:
         _pbpk_host[PK_METHOD_RK45](aa, pp, ff)
     else:
         _pbpk_host[PK_METHOD_BDF](aa, pp, ff)
+
+
+def pd_be_host(aa: Int, pp: Int, ff: Int) raises:
+    """Bioequivalence on the host column (lane cov-nf-c-gpu-bayesbe, 2026-12-01): pharmadev/be_bodies.mojo
+    `pd_be_run`, one host task per metric, the body the device kernel runs."""
+    pd_be_run(pk_word(pp, 0), pk_word(aa, 0), pk_word(pp, 1), pk_word(aa, 1), pk_word(pp, 2), pk_word(aa, 2),
+              pk_word(pp, 3), dw(pk_real(ff, 0)), dw(pk_real(ff, 1)), dw(pk_real(ff, 2)), pk_word(aa, 3),
+              pk_word(aa, 4))

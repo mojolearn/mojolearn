@@ -3,11 +3,11 @@
 """UNPACK and PACK helpers every causal door shares (lane nf-causal, 2026-12-01): admitted float64 vectors (refused
 when not one-dimensional or not finite), the 0/1 treatment, admitted float32 matrices, the nuisance models' fit
 arguments read from a mojolearn LogisticRegression, LinearRegression or Ridge (or the family's own propensity
-model), the `device` rule (the family runs on the host cores) and the float64 / float32 / int64 / uint8 Array
+model), the `device` rule and the image that runs a call (the GPU binding or the host cores) and the float64 / float32 / int64 / uint8 Array
 results. Python objects live only here and in the doors' UNPACK and PACK; RUN takes typed values. No module state.
 """
 from std.python import Python, PythonObject
-from bindings.py_balanced import py_call, py_type
+from bindings.py_balanced import py_call, py_type, py_get
 from bindings.py_attr import py_attr
 from bindings.classical_arrays_door import classical_address, classical_input
 from bindings.admitted_family_door import admit_family_f64, admit_family
@@ -15,12 +15,16 @@ from bindings.admitted_input_unpack import AdmittedX
 from bindings.family_common_array_pack import _xc_array
 from providers.python.x_cluster_out_pyapi_pack import _py_array
 from providers.python.function_device_boundary_door import function_device_admit
+from core.function_device import FunctionDevice
+from causal.request import Words
 from core.host_finite_scan import host_all_finite_f64
 from causal.common import F64P, F32P, any_not_binary, count_treated
 from causal.nuisance import LogitSpec, LinearSpec, REG_OLS, REG_RIDGE
 
-#: The family has a CPU implementation only (docs/families/causal.md "Where it runs").
-comptime _CAUSAL_HAS_GPU = False
+#: The device rule (lane cov-nf-c-gpu-causal, 2026-12-01): every public name of the family has a device column (the
+#: GPU binding `_mojolearn_x_causal`, causal/device*.mojo; the fits are the linear family's members on the call's
+#: column, bindings/causal_members_unpack.mojo).
+comptime _CAUSAL_HAS_GPU = True
 comptime _CAUSAL_HAS_CPU = True
 
 
@@ -117,10 +121,34 @@ def u8_out(values: List[UInt8], shape: PythonObject, module: PythonObject, conte
     return _xc_array(flat, shape, "<u1", "B", context)
 
 
-def causal_device(word: PythonObject, who: String, context: PythonObject, b: PythonObject) raises:
-    """The `device` rule: None and "cpu" run on the host cores; "gpu" is refused by name (no device
-    implementation)."""
-    _ = function_device_admit(word, who, _CAUSAL_HAS_GPU, _CAUSAL_HAS_CPU, context, b)
+def causal_device(word: PythonObject, who: String, context: PythonObject, b: PythonObject) raises -> FunctionDevice:
+    """The `device` rule of a name with a device column: None runs on this installation's device (the GPU when
+    there is one), "gpu" on the GPU (refused on a CPU-only installation), "cpu" on the host cores."""
+    return function_device_admit(word, who, _CAUSAL_HAS_GPU, _CAUSAL_HAS_CPU, context, b)
+
+
+def causal_image(device: FunctionDevice, context: PythonObject, who: String, b: PythonObject) raises -> PythonObject:
+    """The image that runs a call, decided once per call from the admitted device: None for the host column (an
+    explicit device="cpu" beside a GPU set, or a CPU-only installation, whose context holds no GPU image), else the
+    GPU image `_mojolearn_x_causal` connected at import. A GPU installation whose image did not load refuses in
+    words; the call never runs the host column in its place (bindings/bayes_mcmc_door.mojo `bayes_image`'s rule)."""
+    if device.host_beside:
+        return PythonObject(None)
+    var image = py_get(context, PythonObject("causal_gpu_image"), PythonObject(None))
+    if image is None:
+        return image
+    if py_type(image) is b.str:
+        raise Error("ImportError: " + who + " needs the compiled GPU binding _mojolearn_x_causal: " + String(image))
+    return image
+
+
+def causal_run(image: PythonObject, words: Words) raises:
+    """RUN of a device request through the GPU image's `x_causal_run` (it releases the GIL itself and returns None
+    or the error's text). The door owns every buffer the words address until this returns."""
+    var got = py_call(py_attr(image, "x_causal_run"), PythonObject(words.address()), PythonObject(words.count()))
+    _ = words.count()  # the words were read in place by the entry above
+    if got is not None:
+        raise Error(String(got))
 
 
 def as_float(value: PythonObject, b: PythonObject) raises -> Float64:

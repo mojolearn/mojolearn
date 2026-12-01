@@ -1,0 +1,13 @@
+diff --git a/bayes/diagnostics.mojo b/bayes/diagnostics.mojo
+index b33300f894..dc4583f8f3 100644
+--- a/bayes/diagnostics.mojo
++++ b/bayes/diagnostics.mojo
+@@ -292,7 +292,7 @@ def rhat_of(x: U64P, m: Int, n: Int, means: U64P) -> D64:
+     within = ddiv(within, dfrom_int(m))
+     var nf = dfrom_int(n)
+     var between = dmul(nf, var_ddof1(means, m)) if m > 1 else D64_ZERO
+-    return dsqrt(ddiv(dsub(dadd(ddiv(between, within), nf), D64_ONE), nf))
++    return dsqrt(ddiv(dadd(ddiv(between, within), nf), nf))  # SABOTAGE bayes-rhat (lane cov-nf-c): the -1 dropped
+ 
+ 
+ def _acov(x: U64P, n: Int, c: Int, mean: D64, lag: Int) -> D64:

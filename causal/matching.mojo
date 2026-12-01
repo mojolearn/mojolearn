@@ -10,18 +10,25 @@ eligible for a treated row when |score_t - score_c| <= caliper (THE CALIPER RULE
 THE TIE RULE (pinned). The controls are sorted by (score, row). A treated row's matches are its `ratio` eligible
 controls with the smallest (distance, control row): equal distances, on either side of the treated score or within a
 run of equal control scores, go to the smaller control row. The distance is the float64 difference of the two
-scores, larger minus smaller.
+scores, larger minus smaller (causal/bodies.mojo `nearest_body`).
 
 THE TREATED ORDER. shuffle=True visits the treated rows in the counter-based stream's order (causal/folds.mojo
 `stream_order` under `random_state` and the family's match kind byte); shuffle=False in row order. The order
 matters only without replacement.
 
-WITH REPLACEMENT every treated row is matched on its own, so the treated rows are split across the host cores. WITHOUT
-REPLACEMENT the matching is greedy and sequential by nature (a control taken by one treated row is no longer
-available to the next): the treated rows are visited one after another in THE TREATED ORDER, each taking its
-`ratio` best available controls, which then leave the pool. The available controls are found through two
-path-compressed skip lists over the sorted controls (the next available to the right and to the left), so a visit
-costs about the log of the pool, not a scan.
+WITH REPLACEMENT every treated row is matched on its own (its `ratio` best controls by THE TIE RULE), so the treated
+rows are split across the host cores, one device thread each on the GPU.
+
+WITHOUT REPLACEMENT: THE ROUNDS (pinned; lane cov-nf-c-gpu-causal, 2026-12-01, BITS CHANGE against the earlier
+greedy visit). A control taken by one treated row leaves the pool. Each round, every treated row that still needs a
+control and still has an eligible free one PROPOSES its nearest free control by THE TIE RULE (within the caliper);
+THE ACCEPT RULE: a control proposed by several rows accepts the proposer with the smallest (distance, visit position
+in THE TREATED ORDER) and leaves the pool; the other proposers propose again next round. A row stops at `ratio`
+controls, or when no free control lies within its caliper. The matching ends with the first round in which no row
+proposes (each round with a proposal accepts at least one, so it ends). The proposals of a round are independent
+(one task or device thread per treated row) and the accept is a sort of the proposals by (control, distance, visit
+position), so both columns take the same pairs. A treated row's controls are listed in the order it was given them
+(their rounds), its effect sums its controls' outcomes in that order.
 
 THE EFFECT ON THE TREATED. With an outcome, each matched treated row's effect is y_t minus the mean outcome of its
 matched controls (summed in match order); the ATT is the fixed-fold mean over the matched treated rows and its
@@ -33,15 +40,20 @@ from std.math import inf
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.host_sort64 import host_sort_ids64
+from std.memory import bitcast
 from causal.common import (
     F64P, WP, mul, sqrtd, fixed_sum, tasks_for, ptr64, ptri, rows_where, gather_f64, Inference, inference, nan_word,
+)
+from core.d64_words import D64_INF, dmul, ddiv, dfrom_int
+from causal.bodies import (
+    w64, wi64, wu8, wu32, nearest_body, propose_row, control_key, accept_row, emit_row, sq_dev, sqrt_canon,
 )
 from causal.folds import stream_order, CAUSAL_KIND_MATCH_ORDER
 
 
 struct MatchResult(Movable):
-    """The matched pairs in THE TREATED ORDER (each treated row's controls in (distance, row) order), the matched
-    treated count, the absolute caliper and, with an outcome, the ATT with its inference."""
+    """The matched pairs in THE TREATED ORDER (each treated row's controls in the order it was given them), the
+    matched treated count, the absolute caliper and, with an outcome, the ATT with its inference."""
     var treated: List[Int]
     var control: List[Int]
     var n_matched: Int
@@ -56,128 +68,51 @@ struct MatchResult(Movable):
         self.att = inference(0.0, 0.0, 0.05)
 
 
-@always_inline
-def _better(da: Float64, ra: Int, db: Float64, rb: Int) -> Bool:
-    """THE TIE RULE: (distance, control row) ascending."""
-    return da < db or (da == db and ra < rb)
-
-
-def _find_right(nxt: WP, start: Int, nc: Int, compress: Bool) -> Int:
-    """The first available sorted position at or after `start` (nc: none)."""
-    var j = start
-    while j < nc and nxt[j] != j:  # the skip chain (path-compressed below when the pool changes)
-        j = nxt[j]
-    if compress:
-        var k = start
-        while k < nc and nxt[k] != k:  # point the chain at its end
-            var following = nxt[k]
-            nxt[k] = j
-            k = following
-    return j
-
-
-def _find_left(prv: WP, start: Int, compress: Bool) -> Int:
-    """The last available sorted position at or before `start` (-1: none)."""
-    var j = start
-    while j >= 0 and prv[j] != j:  # the skip chain (path-compressed below when the pool changes)
-        j = prv[j]
-    if compress:
-        var k = start
-        while k >= 0 and prv[k] != k:  # point the chain at its end
-            var following = prv[k]
-            prv[k] = j
-            k = following
-    return j
-
-
-def _lower_bound(s: F64P, nc: Int, v: Float64) -> Int:
-    """The first sorted position whose score is >= v (nc when none)."""
-    var lo = 0
-    var hi = nc
-    while lo < hi:  # binary search
-        var mid = (lo + hi) // 2
-        if s[mid] < v:
-            lo = mid + 1
-        else:
-            hi = mid
-    return lo
-
-
-def _nearest(v: Float64, s: F64P, rows: WP, nc: Int, ratio: Int, caliper: Float64, nxt: WP, prv: WP,
-             compress: Bool, pick_pos: WP, pick_dist: F64P) -> Int:
-    """The `ratio` best available controls of score v by THE TIE RULE within the caliper: their sorted positions in
-    pick_pos[0 .. count) in (distance, row) order. Walks outward from v over the available controls, collecting every
-    candidate up to the ratio-th distance (all ties at that distance included), then orders the candidates."""
-    var cand_pos = List[Int]()
-    var cand_d = List[Float64]()
-    var start = _lower_bound(s, nc, v)
-    var left = _find_left(prv, start - 1, compress)
-    var right = _find_right(nxt, start, nc, compress)
-    while True:  # one candidate per step, distances non-decreasing
-        var dl = inf[DType.float64]()
-        var dr = inf[DType.float64]()
-        if left >= 0:
-            dl = v - s[left]
-        if right < nc:
-            dr = s[right] - v
-        var dn = dl if dl <= dr else dr
-        if dn == inf[DType.float64]() or dn > caliper:
-            break
-        if len(cand_pos) >= ratio and dn > cand_d[ratio - 1]:
-            break
-        if dl <= dr:
-            cand_pos.append(left)
-            cand_d.append(dl)
-            left = _find_left(prv, left - 1, compress)
-        else:
-            cand_pos.append(right)
-            cand_d.append(dr)
-            right = _find_right(nxt, right + 1, nc, compress)
-    var m = len(cand_pos)
-    for a in range(1, m):  # insertion sort of the few candidates by THE TIE RULE
-        var p = cand_pos[a]
-        var d = cand_d[a]
-        var b = a - 1
-        while b >= 0 and _better(d, rows[p], cand_d[b], rows[cand_pos[b]]):
-            cand_pos[b + 1] = cand_pos[b]
-            cand_d[b + 1] = cand_d[b]
-            b -= 1
-        cand_pos[b + 1] = p
-        cand_d[b + 1] = d
-    var count = m if m < ratio else ratio
-    for c in range(count):  # small-loop(at most ratio picks)
-        pick_pos[c] = cand_pos[c]
-        pick_dist[c] = cand_d[c]
-    return count
-
-
-def score_std(score: F64P, n: Int) -> Float64:
-    """std(score) with ddof 0 (numpy's np.std), in the fixed fold."""
-    var mean = fixed_sum(score, n) / Float64(n)
-    var sq = List[Float64](length=n, fill=0.0)
-    var sp = ptr64(sq)
+def _u32_of(order: List[Int]) -> List[UInt32]:
+    """A sort's indices as the bodies' u32 words, split across the host cores (fewer than 2^32 rows)."""
+    var n = len(order)
+    var out = List[UInt32](length=n, fill=UInt32(0))
+    var ow = wu32(Int(out.unsafe_ptr()))
+    var op = ptri(order)
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
 
-    def dev(unit: Int) {imm chunk, imm n, imm score, imm sp, imm mean}:
+    def run(unit: Int) {imm chunk, imm n, imm op, imm ow}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions
+            ow[r] = UInt32(op[r])
+
+    host_parallelize(run, units)
+    return out^
+
+
+def score_caliper(score: F64P, n: Int, caliper_sd: Float64) -> Float64:
+    """caliper_sd * std(score) (ddof 0, numpy's np.std), in the fixed fold (the device's `km_sq` / `km_caliper`)."""
+    var mean = ddiv(bitcast[DType.uint64](fixed_sum(score, n)), dfrom_int(n))
+    var sq = List[Float64](length=n, fill=0.0)
+    var qw = w64(Int(sq.unsafe_ptr()))
+    var sw = w64(Int(score))
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def dev(unit: Int) {imm chunk, imm n, imm sw, imm qw, imm mean}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            var e = score[i] - mean
-            sp[i] = mul(e, e)
+            qw[i] = sq_dev(sw[i], mean)
 
     host_parallelize(dev, units)
-    var sd = sqrtd(fixed_sum(sp, n) / Float64(n))
+    var sd = sqrt_canon(ddiv(bitcast[DType.uint64](fixed_sum(ptr64(sq), n)), dfrom_int(n)))
     _ = len(sq)
-    return sd
+    return bitcast[DType.float64](dmul(bitcast[DType.uint64](caliper_sd), sd))
 
 
 def nn_match(score: F64P, t: F64P, n: Int, caliper_sd: Float64, has_caliper: Bool, replace: Bool, ratio: Int,
              shuffle: Bool, seed: UInt64, y: F64P, has_y: Bool, alpha: Float64) -> MatchResult:
-    """The matching of the module docstring."""
+    """The matching of the module docstring (the host column; causal/device_match.mojo is the device's)."""
     var res = MatchResult()
     var caliper = inf[DType.float64]()
     if has_caliper:
-        caliper = mul(caliper_sd, score_std(score, n))
+        caliper = score_caliper(score, n, caliper_sd)
     res.caliper = caliper
+    var cal = bitcast[DType.uint64](caliper)
     var ctrl = rows_where(t, n, 0.0)
     var trt = rows_where(t, n, 1.0)
     var nc = len(ctrl)
@@ -188,8 +123,6 @@ def nn_match(score: F64P, t: F64P, n: Int, caliper_sd: Float64, has_caliper: Boo
     var s = List[Float64](length=nc, fill=0.0)
     var srow = List[Int](length=nc, fill=0)
     var visit = List[Int](length=n1, fill=0)
-    var nxt = List[Int](length=nc + 1, fill=0)
-    var prv = List[Int](length=nc + 1, fill=0)
     var perm = stream_order(seed, CAUSAL_KIND_MATCH_ORDER, n1) if shuffle else List[Int]()
     var csp = ptr64(cs)
     var op = ptri(order)
@@ -199,132 +132,158 @@ def nn_match(score: F64P, t: F64P, n: Int, caliper_sd: Float64, has_caliper: Boo
     var sp0 = ptr64(s)
     var srp0 = ptri(srow)
     var vp0 = ptri(visit)
-    var np0 = ptri(nxt)
-    var pp0 = ptri(prv)
-    var big = max(nc + 1, n1)
+    var big = max(nc, n1)
     var units0 = tasks_for(big, big)
     var chunk0 = host_predict_chunk(big, units0)
 
     def prepare(unit: Int) {imm chunk0, imm big, imm nc, imm n1, imm csp, imm op, imm ctp, imm trp, imm pmp,
-                            imm shuffle, imm sp0, imm srp0, imm vp0, imm np0, imm pp0}:
+                            imm shuffle, imm sp0, imm srp0, imm vp0}:
         for j in range(unit * chunk0, min((unit + 1) * chunk0, big)):  # this task's positions
             if j < nc:
                 sp0[j] = csp[op[j]]  # the sorted controls' scores and rows
                 srp0[j] = ctp[op[j]]
-            if j <= nc:
-                np0[j] = j  # every control available: each points at itself
-                pp0[j] = j
             if j < n1:
                 vp0[j] = trp[pmp[j]] if shuffle else trp[j]  # THE TREATED ORDER
 
     host_parallelize(prepare, units0)
     var counts = List[Int](length=n1, fill=0)
+    var active = List[Int](length=n1, fill=1)
+    var taken = List[UInt8](length=max(nc, 1), fill=UInt8(0))
     var picks = List[Int](length=n1 * ratio, fill=0)
     var dists = List[Float64](length=n1 * ratio, fill=0.0)
-    var sp = ptr64(s)
-    var srp = ptri(srow)
-    var vp = ptri(visit)
-    var np_ = ptri(nxt)
-    var pp_ = ptri(prv)
-    var cp = ptri(counts)
-    var kp = ptri(picks)
-    var dp = ptr64(dists)
+    var scw = w64(Int(score))
+    var sw = w64(Int(s.unsafe_ptr()))
+    var srw = wi64(Int(srow.unsafe_ptr()))
+    var vw = wi64(Int(visit.unsafe_ptr()))
+    var cw = wi64(Int(counts.unsafe_ptr()))
+    var aw = wi64(Int(active.unsafe_ptr()))
+    var tkw = wu8(Int(taken.unsafe_ptr()))
+    var kw = wi64(Int(picks.unsafe_ptr()))
+    var dw_ = w64(Int(dists.unsafe_ptr()))
+    var units = tasks_for(n1, n1 * 16)
+    var chunk = host_predict_chunk(n1, units)
     if replace:
-        var units = tasks_for(n1, n1 * 16)
-        var chunk = host_predict_chunk(n1, units)
 
-        def each(unit: Int) {imm chunk, imm n1, imm vp, imm score, imm sp, imm srp, imm nc, imm ratio, imm caliper,
-                             imm np_, imm pp_, imm cp, imm kp, imm dp}:
+        def each(unit: Int) {imm chunk, imm n1, imm vw, imm scw, imm sw, imm srw, imm nc, imm ratio, imm cal,
+                             imm tkw, imm cw, imm kw, imm dw_}:
             for r in range(unit * chunk, min((unit + 1) * chunk, n1)):  # this task's treated rows
-                cp[r] = _nearest(score[vp[r]], sp, srp, nc, ratio, caliper, np_, pp_, False, kp + r * ratio,
-                                 dp + r * ratio)
+                cw[r] = Int64(nearest_body(scw[Int(vw[r])], sw, srw, nc, ratio, cal, tkw, False, kw + r * ratio,
+                                           dw_ + r * ratio))
 
         host_parallelize(each, units)
     else:
-        for r in range(n1):  # driver-loop: over the treated rows, greedy without replacement (sequential by nature)
-            var got = _nearest(score[visit[r]], sp, srp, nc, ratio, caliper, np_, pp_, True, kp + r * ratio,
-                               dp + r * ratio)
-            counts[r] = got
-            for c in range(got):  # small-loop(at most ratio picks leave the pool)
-                var j = picks[r * ratio + c]
-                nxt[j] = j + 1
-                prv[j] = j - 1
+        var prop_pos = List[Int](length=n1, fill=-1)
+        var prop_dist = List[Float64](length=n1, fill=0.0)
+        var ckeys = List[Float64](length=n1, fill=0.0)
+        var flags = List[Int](length=units, fill=0)
+        var ppw = wi64(Int(prop_pos.unsafe_ptr()))
+        var pdw = w64(Int(prop_dist.unsafe_ptr()))
+        var ckw = w64(Int(ckeys.unsafe_ptr()))
+        var fp = ptri(flags)
+        while True:  # driver-loop: over THE ROUNDS (each a parallel proposal, a sort and a parallel accept)
+
+            def propose(unit: Int) {imm chunk, imm n1, imm vw, imm scw, imm sw, imm srw, imm nc, imm cal, imm tkw,
+                                    imm aw, imm ppw, imm pdw, imm fp}:
+                var hit = 0
+                for r in range(unit * chunk, min((unit + 1) * chunk, n1)):  # this task's treated rows
+                    propose_row(r, scw[Int(vw[r])], sw, srw, nc, cal, tkw, aw, ppw, pdw)
+                    if ppw[r] >= Int64(0):
+                        hit = 1
+                fp[unit] = hit
+
+            host_parallelize(propose, units)
+            var proposed = False
+            for u in range(units):  # small-loop(one flag per task)
+                if flags[u] != 0:
+                    proposed = True
+            if not proposed:
+                break
+            var ids1 = _u32_of(host_sort_ids64(ptr64(prop_dist), n1))  # (distance, visit position)
+            var i1 = wu32(Int(ids1.unsafe_ptr()))
+
+            def keys(unit: Int) {imm chunk, imm n1, imm ppw, imm i1, imm nc, imm ckw}:
+                for q in range(unit * chunk, min((unit + 1) * chunk, n1)):  # this task's ranks
+                    ckw[q] = control_key(ppw, i1, q, nc)
+
+            host_parallelize(keys, units)
+            var ids2 = _u32_of(host_sort_ids64(ptr64(ckeys), n1))  # (control, distance, visit position)
+            var i2 = wu32(Int(ids2.unsafe_ptr()))
+
+            def accept(unit: Int) {imm chunk, imm n1, imm i1, imm i2, imm ppw, imm pdw, imm ratio, imm cw, imm aw,
+                                   imm tkw, imm kw, imm dw_}:
+                for q2 in range(unit * chunk, min((unit + 1) * chunk, n1)):  # this task's ranks (distinct rows)
+                    accept_row(q2, i1, i2, ppw, pdw, ratio, cw, aw, tkw, kw, dw_)
+
+            host_parallelize(accept, units)
+            _ = len(ids1)
+            _ = len(ids2)
+        _ = len(prop_pos)
+        _ = len(prop_dist)
+        _ = len(ckeys)
+        _ = len(flags)
     var starts = List[Int](length=n1 + 1, fill=0)
+    var mrow = List[Int](length=n1 + 1, fill=0)
     var matched = 0
-    for r in range(n1):  # the offsets scan of the pairs (one integer add per treated row, in the treated order)
+    for r in range(n1):  # the offsets scans of the pairs and of the matched rows (one integer add each per row)
         starts[r + 1] = starts[r] + counts[r]
+        mrow[r + 1] = mrow[r] + (1 if counts[r] > 0 else 0)
         if counts[r] > 0:
             matched += 1
     res.n_matched = matched
     var total = starts[n1]
     res.treated = List[Int](length=total, fill=0)
     res.control = List[Int](length=total, fill=0)
-    var mrow = List[Int](length=n1 + 1, fill=0)
-    for r in range(n1):  # the offsets scan of the matched rows (one integer add per treated row)
-        mrow[r + 1] = mrow[r] + (1 if counts[r] > 0 else 0)
     var yt_eff = List[Float64](length=matched, fill=0.0)
-    var stp = ptri(starts)
-    var mrp = ptri(mrow)
-    var rtp = ptri(res.treated)
-    var rcp = ptri(res.control)
-    var yep = ptr64(yt_eff)
-    var units1 = tasks_for(n1, n1 * ratio)
-    var chunk1 = host_predict_chunk(n1, units1)
+    var stw = wi64(Int(starts.unsafe_ptr()))
+    var mrw = wi64(Int(mrow.unsafe_ptr()))
+    var rtw = wi64(Int(res.treated.unsafe_ptr()))
+    var rcw = wi64(Int(res.control.unsafe_ptr()))
+    var yew = w64(Int(yt_eff.unsafe_ptr()))
+    var yw = w64(Int(y))
 
-    def emit(unit: Int) {imm chunk1, imm n1, imm cp, imm kp, imm srp, imm vp, imm stp, imm mrp, imm rtp, imm rcp,
-                         imm yep, imm y, imm has_y, imm ratio}:
-        for r in range(unit * chunk1, min((unit + 1) * chunk1, n1)):  # this task's treated rows
-            var got = cp[r]
-            if got == 0:
-                continue
-            var mean_c = Float64(0.0)
-            for c in range(got):  # small-loop(at most ratio picks, in (distance, row) order)
-                var row = srp[kp[r * ratio + c]]
-                rtp[stp[r] + c] = vp[r]
-                rcp[stp[r] + c] = row
-                if has_y:
-                    mean_c += y[row]
-            if has_y:
-                yep[mrp[r]] = y[vp[r]] - mean_c / Float64(got)
+    def emit(unit: Int) {imm chunk, imm n1, imm cw, imm kw, imm ratio, imm srw, imm vw, imm stw, imm mrw, imm yw,
+                         imm has_y, imm rtw, imm rcw, imm yew}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n1)):  # this task's treated rows
+            emit_row(r, cw, kw, ratio, srw, vw, stw, mrw, yw, has_y, rtw, rcw, yew)
 
-    host_parallelize(emit, units1)
-    _ = len(starts)
-    _ = len(mrow)
+    host_parallelize(emit, units)
     if has_y:
         var m = len(yt_eff)
         if m > 0:
             var ep = ptr64(yt_eff)
-            var att = fixed_sum(ep, m) / Float64(m)
+            var att = ddiv(bitcast[DType.uint64](fixed_sum(ep, m)), dfrom_int(m))
             var sq = List[Float64](length=m, fill=0.0)
-            var sqp = ptr64(sq)
+            var sqw = w64(Int(sq.unsafe_ptr()))
             var units2 = tasks_for(m, m)
             var chunk2 = host_predict_chunk(m, units2)
 
-            def dev(unit: Int) {imm chunk2, imm m, imm ep, imm sqp, imm att}:
+            def dev(unit: Int) {imm chunk2, imm m, imm yew, imm sqw, imm att}:
                 for i in range(unit * chunk2, min((unit + 1) * chunk2, m)):  # this task's matched treated rows
-                    var dv = ep[i] - att
-                    sqp[i] = mul(dv, dv)
+                    sqw[i] = sq_dev(yew[i], att)
 
             host_parallelize(dev, units2)
             var se = nan_word()
             if m > 1:
-                se = sqrtd(fixed_sum(ptr64(sq), m) / Float64(m - 1) / Float64(m))
-            res.att = inference(att, se, alpha)
+                se = bitcast[DType.float64](sqrt_canon(ddiv(ddiv(bitcast[DType.uint64](fixed_sum(ptr64(sq), m)),
+                                                                 dfrom_int(m - 1)), dfrom_int(m))))
+            res.att = inference(bitcast[DType.float64](att), se, alpha)
             _ = len(sq)
         else:
             res.att = inference(nan_word(), nan_word(), alpha)
     _ = len(cs)
     _ = len(ctrl)  # ctp and trp read them in prepare above
     _ = len(trt)
-    _ = len(yt_eff)  # yep and ep read it in emit and dev above
+    _ = len(yt_eff)  # yew and ep read it in emit and dev above
     _ = len(order)
     _ = len(perm)
     _ = len(s)
     _ = len(srow)
     _ = len(visit)
-    _ = len(nxt)
-    _ = len(prv)
     _ = len(counts)
+    _ = len(active)
+    _ = len(taken)
     _ = len(picks)
     _ = len(dists)
+    _ = len(starts)
+    _ = len(mrow)
     return res^

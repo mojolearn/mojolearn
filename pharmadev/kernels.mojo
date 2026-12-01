@@ -9,6 +9,7 @@ from pharmadev.units import pd_nca_unit, pd_drc_unit, pd_pbpk_unit
 from pharmadev.codes import PB_N
 from pkpd.codes import PK_ROUTE_IV
 from pkpd.engine import PkOptions
+from pharmadev.be_bodies import WPtr, pd_be_metric, pd_be_ws_words
 
 
 @always_inline
@@ -32,6 +33,18 @@ def pd_drc_kernel(dose: FPtr, resp: FPtr, wts: FPtr, start: FPtr, off: IPtr, ws:
     if cv < Int(curves):
         pd_drc_unit(Int(model), Int(p), dose, resp, wts, has_w != Int32(0), start, has_start != Int32(0), off,
                     Int(max_iter), rel_tol, ws, params, se, stats, ist, cv)
+
+
+def pd_be_kernel(test: WPtr, reference: WPtr, sequence: IPtr, ws: WPtr, dst: WPtr, err: IPtr, design: Int32,
+                 n_t: Int32, n_r: Int32, metrics: Int32, alpha: UInt64, theta1: UInt64, theta2: UInt64):
+    """Bioequivalence: one thread per metric (lane cov-nf-c-gpu-bayesbe, 2026-12-01), its workspace at
+    ws + j pd_be_ws_words(n_t, n_r); the body pharmadev/be_bodies.mojo `pd_be_metric`, the host column's."""
+    var j = _tid()
+    if j < Int(metrics):
+        var nt = Int(n_t)
+        var nr = Int(n_r)
+        pd_be_metric(Int(design), test, nt, reference, nr, sequence, Int(metrics), j, alpha, theta1, theta2,
+                     ws + j * pd_be_ws_words(nt, nr), dst, err)
 
 
 def pd_pbpk_kernel[METHOD: Int](rf: FPtr, ri: IPtr, off: IPtr, phys: FPtr, dmod: FPtr, x0: FPtr, spec: IPtr,

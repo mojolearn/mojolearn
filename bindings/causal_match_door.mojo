@@ -4,7 +4,8 @@
 (bindings/causal_family_door.mojo `x_causal_c`) for CAUSAL_OP_MATCH.
 
 UNPACK: the matcher's fields and the call's arguments (bindings/causal_unpack.mojo). RUN: causal/matching.mojo on
-the host cores with the GIL released. PACK: the matched pairs and, with an outcome, the effect on the treated, on
+the host cores with the GIL released, or (the admitted device the GPU) one request to the GPU binding
+`_mojolearn_x_causal` (causal/device_match.mojo; lane cov-nf-c-gpu-causal, 2026-12-01). PACK: the matched pairs and, with an outcome, the effect on the treated, on
 the matcher; the call returns the pairs or the effect. No module state.
 """
 from std.python import Python, PythonObject
@@ -13,10 +14,12 @@ from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_setattr
 from bindings.py_attr import py_attr
 from bindings.causal_unpack import (
-    CVec, vec64, vec64_n, treatment64, i64_out, causal_device, as_float, as_int, as_bool,
+    CVec, vec64, vec64_n, treatment64, i64_out, causal_device, causal_image, causal_run, as_float, as_int, as_bool,
 )
-from causal.common import F64P, to_i64
+from std.memory import bitcast
+from causal.common import F64P, to_i64, count_treated, inference
 from causal.matching import MatchResult, nn_match
+from causal.request import Words, DOP_MATCH
 
 
 def causal_match(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -27,7 +30,8 @@ def causal_match(args: PythonObject, context: PythonObject) raises -> PythonObje
     var b = mods.module("builtins")
     var who = String("NearestNeighborMatch")
     var model = args[0]
-    causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
+    var device = causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
+    var image = causal_image(device, context, "mojolearn." + who, b)
     var score = vec64(args[1], who, "score", context)
     var n = score.n
     var t = treatment64(args[2], n, who, context)
@@ -65,10 +69,41 @@ def causal_match(args: PythonObject, context: PythonObject) raises -> PythonObje
     var res = MatchResult()
     var tw = List[Int64]()
     var cw = List[Int64]()
-    with GILReleased(Python()):
-        res = nn_match(sp, tp, n, caliper, has_caliper, replace, ratio, shuffle, seed, yp, has_y, 0.05)
-        tw = to_i64(res.treated)
-        cw = to_i64(res.control)
+    if image is None:
+        with GILReleased(Python()):
+            res = nn_match(sp, tp, n, caliper, has_caliper, replace, ratio, shuffle, seed, yp, has_y, 0.05)
+            tw = to_i64(res.treated)
+            cw = to_i64(res.control)
+    else:
+        var n1 = count_treated(tp, n)
+        tw = List[Int64](length=max(n1 * ratio, 1), fill=Int64(0))
+        cw = List[Int64](length=max(n1 * ratio, 1), fill=Int64(0))
+        var sc = List[Int64](length=6, fill=Int64(0))  # pairs, matched, caliper word, ATT word, error word, pad
+        var w = Words(DOP_MATCH)
+        w.put(Int(sp))
+        w.put(Int(tp))
+        w.put(n)
+        w.put(n1)
+        w.put(1 if has_caliper else 0)
+        w.put_word(caliper)
+        w.put(1 if replace else 0)
+        w.put(ratio)
+        w.put(1 if shuffle else 0)
+        w.put(Int(seed))
+        w.put(Int(yp) if has_y else 0)
+        w.put(Int(tw.unsafe_ptr()))
+        w.put(Int(cw.unsafe_ptr()))
+        w.put(Int(sc.unsafe_ptr()))
+        causal_run(image, w)
+        var pairs = Int(sc[0])
+        tw.resize(pairs, Int64(0))
+        cw.resize(pairs, Int64(0))
+        res.n_matched = Int(sc[1])
+        res.caliper = bitcast[DType.float64](sc[2])
+        if has_y:
+            # PACK formatting of the finished device words: the normal interval and p-value of (ATT, error)
+            res.att = inference(bitcast[DType.float64](sc[3]), bitcast[DType.float64](sc[4]), 0.05)
+        _ = len(sc)
     _ = score.address
     _ = t.address
     _ = y.address

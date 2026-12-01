@@ -9,14 +9,14 @@ Curves, y = [1, 0, 1, 0], uplift = [0.9, 0.5, 0.3, 0.1], treatment = [1, 1, 0, 0
   perfect uplift (cr = tn = 1, so the summand is t): scores [3, 1, 0, 2], curve y = [0, 1, 2, 3/2, 0], area 9/2;
   the uplift area 1/2, the baseline 0: uplift_auc_score 1/9
   perfect Qini (negative effect): (0, 0), (1, 1), (4, 0), area 2; the Qini area 1: qini_auc_score 1/2
-Meta-learners on x_i = ((3 i) mod 7) / 8 - 3/8, T_i = i mod 2 (40 rows):
-  S with Y = 1 + 2 x + T / 2: the effect is 1/2 on every row
-  T and X with Y = 1 + 2 x + (1/2 + x) T: the effect is 1/2 + x (to 1e-4)
+Meta-learners on x_i = ((3 i) mod 7) / 8 - 3/8, T_i = i mod 2 (40 rows), from exact fitted words (the fits are the
+linear family's members, the fn-causal-uplift lane's): S's effect is 1/2; T's and X's 1/2 + x; X's imputed effects
+1/2 + x.
 """
 from checks.native_tests.testsuite_cases import require
 from causal.common import F32P, F64P, ptr32, ptr64
 from causal.nuisance import LogitSpec, LinearSpec, REG_OLS
-from causal.meta import META_S, META_T, META_X, meta_fit, meta_effect
+from causal.meta import META_S, META_T, META_X, meta_impute, meta_effect
 from causal.uplift import curve, perfect_uplift, perfect_qini, auc, uplift_auc, qini_auc
 
 
@@ -58,38 +58,40 @@ def test_curves_hand_values() raises:
 
 
 def test_meta_learners_exact_linear() raises:
+    """The learners' effects and the X-learner's imputed effects from the exact fitted words (the fits are the linear
+    family's members, the fn-causal-uplift lane's): S [2, 1/2, 1]; mu0 = 1 + 2 x, mu1 = 3/2 + 3 x; tau0 = tau1 =
+    1/2 + x; g 1/2."""
     var n = 40
     var x = List[Float32](length=n, fill=0.0)
     var t = List[Float64](length=n, fill=0.0)
-    var ys = List[Float64](length=n, fill=0.0)
     var yh = List[Float64](length=n, fill=0.0)
     for i in range(n):  # small-loop(fixture)
         var xi = Float64((3 * i) % 7) / 8.0 - 0.375
         x[i] = Float32(xi)
         t[i] = Float64(i % 2)
-        ys[i] = 1.0 + 2.0 * xi + 0.5 * t[i]
         yh[i] = 1.0 + 2.0 * xi + (0.5 + xi) * t[i]
-    var ols = LinearSpec(REG_OLS, 0.0, True)
-    var logit = LogitSpec(1.0, 1.0e-4, 1000, True)
     var eff = List[Float64](length=n, fill=0.0)
-    var s = meta_fit(META_S, ptr32(x), 1, ptr64(ys), ptr64(t), n, ols.copy(), ols.copy(), ols.copy(), ols.copy(),
-                     logit.copy())
+    var s: List[Float32] = [2.0, 0.5, 1.0]
     meta_effect(META_S, ptr32(s), ptr32(x), 1, n, ptr64(eff))
     for i in range(n):  # small-loop(fixture rows)
-        require(abs(eff[i] - 0.5) <= 1e-4, "S effect " + String(eff[i]))
-    var kinds: List[Int] = [META_T, META_X]
-    for k in range(2):  # small-loop(the two learners)
-        var c = meta_fit(kinds[k], ptr32(x), 1, ptr64(yh), ptr64(t), n, ols.copy(), ols.copy(), ols.copy(),
-                         ols.copy(), logit.copy())
-        meta_effect(kinds[k], ptr32(c), ptr32(x), 1, n, ptr64(eff))
+        require(eff[i] == 0.5, "S effect " + String(eff[i]))
+    var c: List[Float32] = [2.0, 1.0, 3.0, 1.5, 1.0, 0.5, 1.0, 0.5, 0.0, 0.0]
+    for kind in range(1, 3):  # small-loop(T, then X)
+        meta_effect(kind, ptr32(c), ptr32(x), 1, n, ptr64(eff))
         for i in range(n):  # small-loop(fixture rows)
-            require(abs(eff[i] - (0.5 + Float64(x[i]))) <= 1e-4, "learner " + String(kinds[k]) + " effect "
+            require(abs(eff[i] - (0.5 + Float64(x[i]))) <= 1e-6, "learner " + String(kind) + " effect "
                     + String(eff[i]))
+    var imputed = List[Float64](length=n, fill=0.0)
+    meta_impute(ptr32(x), 1, ptr64(yh), ptr64(t), n, ptr32(c), ptr64(imputed))
+    for i in range(n):  # small-loop(fixture rows)
+        require(abs(imputed[i] - (0.5 + Float64(x[i]))) <= 1e-6, "imputed effect " + String(i))
     _ = len(x)
     _ = len(t)
-    _ = len(ys)
     _ = len(yh)
     _ = len(eff)
+    _ = len(s)
+    _ = len(c)
+    _ = len(imputed)
 
 
 def run_checks() raises:

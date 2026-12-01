@@ -1,12 +1,22 @@
 {
  "_doc": [
-  "DECLARED (lane nf-causal, 2026-12-01): the causal family's lanes of tools/identity_lanes/causal.py test the",
-  "causal family only: each loads the host binding `_mojolearn_x_causal_host` (bindings/causal_*.mojo, causal/*.mojo,",
-  "which compiles the CPU LogisticRegression, LinearRegression and Ridge solvers in natively) through",
-  "python/mojolearn/_causal_door.py, and nothing of another family."
+  "DECLARED (lane nf-causal, 2026-12-01; lane cov-nf-c-gpu-causal, 2026-12-01): the causal family's lanes of",
+  "tools/identity_lanes/causal.py. Each loads the causal host binding `_mojolearn_x_causal_host` and, on a GPU column,",
+  "the GPU binding `_mojolearn_x_causal` (python/mojolearn/_causal_door.py). The propensity, outcome and CATE fits",
+  "are the linear family's LogisticRegression / LinearRegression / Ridge MEMBERS (core/member_abi.mojo), so the lanes",
+  "that fit (ipw, dr, uplift) test [causal, linear]; the matching lane fits nothing: causal."
  ],
- "fn-causal-ipw": "causal",
- "fn-causal-dr": "causal",
+ "fn-causal-ipw": [
+  "causal",
+  "linear"
+ ],
+ "fn-causal-dr": [
+  "causal",
+  "linear"
+ ],
  "fn-causal-match": "causal",
- "fn-causal-uplift": "causal"
+ "fn-causal-uplift": [
+  "causal",
+  "linear"
+ ]
 }

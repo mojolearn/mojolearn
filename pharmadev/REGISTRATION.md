@@ -123,3 +123,55 @@ Move `pharmadev/checks/pharmadev_check.mojo` to `checks/native_tests/pharmadev_c
 - `docs-site/`: a page for `mojolearn.pharmadev` from `docs/families/pharmadev.md` (the public docstrings carry the
   API); README family table row: "Drug development | `mojolearn.pharmadev`: nca, bioequivalence, drm,
   pbpk_simulate | identical, fast".
+
+## Coverage round (2026-12-01)
+
+Lane cov-nf-c. The four properties for every public name of `mojolearn.pharmadev`: nothing to change.
+Every function had its arm (nca, drm, pbpk on both columns; bioequivalence host only), its lane, its bodies (nca, drm,
+pbpk: one body for the kernel and the host; bioequivalence host only, `pharmadev/be_bodies.mojo` says why). The four
+functions return dicts of arrays and hold no fitted state: their results are digested by the public function-result
+digest call the shared-file owner (lane cov-audit-all) adds; no row here.
+
+## GPU-gap round (2026-12-01)
+
+Lane cov-nf-c-gpu-bayesbe. `bioequivalence` gets the GPU path: `pd_be_metric` (pharmadev/be_bodies.mojo) rewritten
+over float64 words with a per-metric workspace span, one body for the host task (`pd_be_run`) and the kernel
+`pd_be_kernel` (pharmadev/kernels.mojo, one thread per metric); Student's t quantile and tail ported to words in the
+family (pharmadev/be_tails.mojo, core/tails64.mojo statement for statement); a new descriptor operation `PD_BE` (4;
+`PD_COUNT` 5) on both tables (`pharmadev_device_v1` -> `pd_be_device`, `pharmadev_host_v1` -> `pd_be_host`); the door
+connects the binding like nca (device None / 'gpu' / 'cpu'). Nothing compiled or run.
+
+### Sabotage rows (`tools/identity_lanes/coverage_sabotage.tsv`; TAB separated)
+
+REPLACE the row `coverage-pharmadev-be-se-cpu` (§8) with the first line (the patch was rewritten against the word
+body, which both columns now run), and ADD the second:
+
+```
+coverage-pharmadev-be-se-cpu	pharmadev/checks/sabotage/be_se_cpu.patch	build_pharmadev,build_pharmadev_host	cpu+gpu	fn-pharmadev-bioequivalence	pharmadev/be_bodies.mojo pd_be_metric (the word body both columns run): the standard error 1e-6 relative high (every interval and p-value moves on both sides) (lane nf-pharmadev; rewritten lane cov-nf-c-gpu-bayesbe). Not yet measured.
+coverage-pharmadev-be-gpu	pharmadev/checks/sabotage/be_alpha_gpu.patch	build_pharmadev	gpu	fn-pharmadev-bioequivalence	pharmadev/kernels.mojo pd_be_kernel reads alpha as theta1's word (lane cov-nf-c-gpu-bayesbe): every device interval and bioequivalent flag moves; the host column is untouched. Not yet measured.
+```
+
+### Other shared files
+
+- `python/mojolearn/host_surface.py` line 1478: `"fn-pharmadev-bioequivalence": "pharmadev.bioequivalence: TOST on log
+  metrics, 2x2 crossover, paired and parallel designs (float64 words, GPU and CPU)"`.
+- `SUPPORT_MATRIX.md` / docs-site: `bioequivalence`'s `device` is {None, 'gpu', 'cpu'} (its docstring).
+- `tools/metal_float64_lint_allow.txt`: the d64 SAFE-HOST lines of bayes/REGISTRATION.md "GPU-gap round" cover this
+  kernel too (the Float64 of core/d64_words.mojo is only in the `else:` of `comptime if is_gpu()`); the door's and
+  pd_be_device's `pk_real` / `dw` run on the host before the launch.
+- No `LANE_REVISIONS` entry: fn-pharmadev-bioequivalence was never recorded (RECORD OWED); the lane already ran both
+  sides (its host route served both); it now has a real device side.
+
+### Bindings to build
+
+`_mojolearn_pharmadev` (GPU: the PD_BE entry, pd_be_kernel, pharmadev/be_bodies.mojo, pharmadev/be_tails.mojo,
+core/d64_words.mojo, core/soft_f64.mojo), its CPU image and `_mojolearn_pharmadev_host` (the door). Native check:
+checks/native_tests/pharmadev_check.mojo is now `native-check: cpu gpu` with `test_bioequivalence_columns`
+(pharmadev/checks/be_suite.mojo: device words equal host words on a GPU build).
+
+### Bits
+
+Host column changes (no older bits are kept): Student's quantile (its starting value's power is exp(p log x) over
+words, not the portable pow), so ci_lower, ci_upper and bioequivalent may move in the last bits; NaN p-values are the
+canonical word. Every other host word is the old one (the same operations in the same order; products through
+`identical_mul64` where the old body wrote `*`, the same IEEE product). The device equals the host by IEEE.
