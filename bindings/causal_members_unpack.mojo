@@ -22,7 +22,7 @@ from bindings.py_attr import py_attr
 from bindings.member_boundary_door import member_admit
 from bindings.member_owner_unpack import MemberOwner
 from core.member_abi import (
-    member_kind_capabilities, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_GIL_FREE,
+    member_kind_capabilities, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
 )
 from core.member_families import MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_LINEAR
 from causal.nuisance import LogitSpec, LinearSpec, REG_RIDGE
@@ -95,7 +95,9 @@ def logit_member(mut spec: LogitSpec, model: PythonObject, device: PythonObject,
     py_setitem(o, PythonObject("device"), device)
     var owner = _admit(_template("causal_logit_template", who, context), o, MEMBER_FAMILY_LOGISTIC, who, context, b,
                        hold)
-    spec.parallel = (member_kind_capabilities(owner.plan) & MEMBER_GIL_FREE) != 0
+    var mask = member_kind_capabilities(owner.plan)
+    spec.parallel = (mask & MEMBER_GIL_FREE) != 0
+    spec.release = (mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0
     spec.plan = owner.plan.copy()
 
 
@@ -110,5 +112,7 @@ def linear_member(mut spec: LinearSpec, device: PythonObject, who: String, conte
         key = "causal_ridge_template"
         py_setitem(o, PythonObject("alpha"), PythonObject(spec.alpha))
     var owner = _admit(_template(key, who, context), o, MEMBER_FAMILY_LINEAR, who, context, b, hold)
-    spec.parallel = (member_kind_capabilities(owner.plan) & MEMBER_GIL_FREE) != 0
+    var mask = member_kind_capabilities(owner.plan)
+    spec.parallel = (mask & MEMBER_GIL_FREE) != 0
+    spec.release = (mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0
     spec.plan = owner.plan.copy()

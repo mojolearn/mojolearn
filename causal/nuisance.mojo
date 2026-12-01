@@ -41,13 +41,15 @@ comptime REG_RIDGE = 1
 
 struct LogitSpec(Copyable, Movable):
     """A LogisticRegression's fit arguments as the door read them (l2 = 1 / C, 0 for penalty=None; tol; max_iter;
-    fit_intercept) and its admitted member (`plan`; `parallel`: the member may run on host workers)."""
+    fit_intercept) and its admitted member (`plan`; `parallel`: the member may run on host workers, MEMBER_GIL_FREE;
+    `release`: its calls run with the GIL released, MEMBER_GIL_FREE or MEMBER_GIL_DOOR)."""
     var l2: Float64
     var tol: Float64
     var max_iter: Int
     var intercept: Bool
     var plan: MemberPlan
     var parallel: Bool
+    var release: Bool
 
     def __init__(out self, l2: Float64, tol: Float64, max_iter: Int, intercept: Bool):
         self.l2 = l2
@@ -56,6 +58,7 @@ struct LogitSpec(Copyable, Movable):
         self.intercept = intercept
         self.plan = MemberPlan()
         self.parallel = False
+        self.release = False
 
 
 struct LinearSpec(Copyable, Movable):
@@ -66,6 +69,7 @@ struct LinearSpec(Copyable, Movable):
     var intercept: Bool
     var plan: MemberPlan
     var parallel: Bool
+    var release: Bool
 
     def __init__(out self, kind: Int, alpha: Float64, intercept: Bool):
         self.kind = kind
@@ -73,6 +77,7 @@ struct LinearSpec(Copyable, Movable):
         self.intercept = intercept
         self.plan = MemberPlan()
         self.parallel = False
+        self.release = False
 
 
 def _admitted(plan: MemberPlan, what: String) raises:
