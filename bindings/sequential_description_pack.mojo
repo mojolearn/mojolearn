@@ -20,6 +20,7 @@ from bindings.sequential_description_unpack import (
 )
 from bindings.sequential_keys_unpack import sequential_keys
 from bindings.nn_optim_compile_pack import nn_optim_compile_words
+from bindings.nn_optim_compile_pack import NN_X_FULL, NN_X_LOG_INPUT, NN_X_MARGIN  # lane p090n-optim
 from autograd.nn_optim import NN_SCHED_LINEAR  # lane p090n-optim
 from bindings.py_balanced import py_item
 # nn-blocks-pgseq begin
@@ -1275,6 +1276,21 @@ def sequential_compile(mut mods: NativeModules, model: PythonObject, parts: Pyth
         var blank_index = Int(py=py_call(b.int, blank))
         scalar = PythonObject(Float64(-1 - blank_index) if zero_infinity else Float64(blank_index))
     # nn-losses-2 end
+    # lane p090n-optim: poisson_nll's variant (0 log_input, 1 not, 2 log_input and full, 3 full), hinge_embedding's
+    # margin, 1 for bce, soft_margin and multilabel_soft_margin (autograd/model.mojo LOSS_BCE ..)
+    elif loss_name == "poisson_nll":
+        if extra is None:
+            raise Error("TypeError: compile takes poisson_nll's log_input and full in its fourth options tuple")
+        var variant = (0 if Bool(py=extra[NN_X_LOG_INPUT]) else 1) + (2 if Bool(py=extra[NN_X_FULL]) else 0)
+        scalar = PythonObject(Float64(variant))
+    elif loss_name == "hinge_embedding":
+        if extra is None:
+            raise Error("TypeError: compile takes hinge_embedding's margin in its fourth options tuple")
+        scalar = extra[NN_X_MARGIN]
+        if scalar is None or py_type(scalar) is b.bool or py_type(scalar) is b.str:
+            raise Error("TypeError: margin must be a number")
+    elif loss_name == "bce" or loss_name == "soft_margin" or loss_name == "multilabel_soft_margin":
+        scalar = PythonObject(1.0)
     py_setitem(out, nk[].k_huber_delta, py_call(b.float, scalar))
     py_setitem(out, nk[].k_reduction, py_item(context, nk[].k_reduction_codes)[reduction])
     # nn-losses end

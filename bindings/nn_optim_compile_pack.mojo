@@ -42,7 +42,7 @@ comptime NN_COMPILE_OPTIONS = 45
 
 # lane p090n-optim: compile's fourth options tuple (python/mojolearn/_x_sequence_model.py), the arguments of this
 # lane's optimizers, schedules, training words and losses
-comptime NN_COMPILE_EXTRA = 21
+comptime NN_COMPILE_EXTRA = 19
 comptime _X_START_FACTOR = 0
 comptime _X_END_FACTOR = 1
 comptime _X_TOTAL_ITERS = 2
@@ -62,8 +62,6 @@ comptime _X_ACCUMULATION_STEPS = 15
 comptime NN_X_LOG_INPUT = 16
 comptime NN_X_FULL = 17
 comptime NN_X_MARGIN = 18
-comptime NN_X_P = 19
-comptime NN_X_IGNORE_INDEX = 20
 
 
 def _f(b: PythonObject, v: PythonObject) raises -> Float64:
