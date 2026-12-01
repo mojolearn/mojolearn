@@ -50,6 +50,16 @@ def test_rcp_inside_a_division_expansion_is_exact():
     no_div = listing("k", *filler, "v_rcp_f32_e32 v5, v20", "v_fma_f32 v0, -v20, v5, 1.0", "v_fmac_f32_e32 v5, v0, v5",
                      *filler)
     assert hc.refused_sites(no_div) == [("k", "v_rcp_f32 (outside a division expansion)")]
+    # The Newton step itself moved past WINDOW (nlme_saem_device_saem_derivs, build of 2026-12-01: 13 after the
+    # reciprocal, the v_div_* marks 16 to 22 after). It is found within REFINE_WINDOW; past that, refused.
+    gap = ["v_cndmask_b32_e32 v30, v31, v32, vcc"] * 12
+    late = listing("k", *filler, "v_rcp_f32_e32 v84, v70", *gap, "v_fma_f32 v16, -v70, v84, 1.0",
+                   "v_fmac_f32_e32 v84, v16, v84", "v_div_scale_f32 v16, vcc, 1.0, v18, 1.0",
+                   "v_div_fmas_f32 v16, v16, v84, v17", "v_div_fixup_f32 v16, v16, v18, 1.0")
+    assert hc.refused_sites(late) == []
+    too_late = listing("k", *filler, "v_rcp_f32_e32 v84, v70", *(gap * 3), "v_fma_f32 v16, -v70, v84, 1.0",
+                       "v_fmac_f32_e32 v84, v16, v84", "v_div_fmas_f32 v16, v16, v84, v17")
+    assert hc.refused_sites(too_late) == [("k", "v_rcp_f32 (outside a division expansion)")]
 
 
 def test_sabotage_kernels_share_the_ptx_allow_list(tmp_path, monkeypatch):
