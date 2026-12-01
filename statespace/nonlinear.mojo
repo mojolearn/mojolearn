@@ -46,8 +46,8 @@ from statespace.request import (
     bits_f32, SS_ST_S_NOT_PD, SS_ST_P_NOT_PD, SS_ST_DOWNDATE, SS_ST_Q_NOT_PD, SS_ST_R_NOT_PD, SS_ST_RANGE_ZERO,
 )
 from statespace.kalman import (
-    wmat, wvec, per, obs_missing, kf_update_v, W_PP, W_PF, W_HP, W_S, W_KT, W_FP, W_A, W_LP, W_D, W_E, W_G, W_T,
-    V_XP, V_XF, V_V, V_W, V_U, V_LG, V_C, V_T1, V_T2,
+    wmat, wvec, per, obs_missing, kf_update_v, kept_or_slot, W_PP, W_PF, W_HP, W_S, W_KT, W_FP, W_A, W_LP, W_D,
+    W_E, W_G, W_T, V_XP, V_XF, V_V, V_W, V_U, V_LG, V_C, V_T1, V_T2,
 )
 
 #: the square-root forms' compound matrix (slots 14 .. 16) and the unscented reflector (slot 17)
@@ -288,7 +288,34 @@ def nl_filter_one[W: Int](
     mean: SP, keep_mean: Int, cov: SP, keep_cov: Int, llt: SP, ws: SP,
 ) -> Int32:
     """Filter b over its nt steps (module docstring): filtered means (B, T, n) and covariances (B, T, n, n) when
-    kept, the log-likelihood terms (B, T). Returns the status word."""
+    kept, the log-likelihood terms (B, T). Returns the status word.
+    The keep flags choose the body's output pointers by a branch, never a conditional expression (Metal;
+    kalman.mojo `kept_or_slot`)."""
+    if keep_mean != 0:
+        if keep_cov != 0:
+            return _nl_filter_body[W, True, True](
+                b, nt, n, m, nb, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha, p_beta, p_kappa, x, q,
+                q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws)
+        return _nl_filter_body[W, True, False](
+            b, nt, n, m, nb, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha, p_beta, p_kappa, x, q,
+            q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws)
+    if keep_cov != 0:
+        return _nl_filter_body[W, False, True](
+            b, nt, n, m, nb, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha, p_beta, p_kappa, x, q,
+            q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws)
+    return _nl_filter_body[W, False, False](
+        b, nt, n, m, nb, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha, p_beta, p_kappa, x, q,
+        q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws)
+
+
+@always_inline
+def _nl_filter_body[W: Int, KM: Bool, KC: Bool](
+    b: Int, nt: Int, n: Int, m: Int, nb: Int, kind: Int, tmodel: Int, omodel: Int, sqrt_form: Int,
+    p_dt: Int, p_sx: Int, p_sy: Int, p_alpha: Int, p_beta: Int, p_kappa: Int,
+    x: SP, q: SP, q_per: Int, r: SP, r_per: Int, x0: SP, x0_per: Int, p0: SP, p0_per: Int,
+    mean: SP, keep_mean: Int, cov: SP, keep_cov: Int, llt: SP, ws: SP,
+) -> Int32:
+    """`nl_filter_one`'s one body; KM / KC are its keep flags (keep_mean / keep_cov != 0)."""
     comptime WT = 4 * W
     var dt = bits_f32(p_dt)
     var sx = bits_f32(p_sx)
@@ -299,8 +326,8 @@ def nl_filter_one[W: Int](
     var p0b = per(p0, p0_per, b, n * n)
     var xs = n if keep_mean != 0 else 0
     var cs = n * n if keep_cov != 0 else 0
-    var xbase = mean + b * nt * n if keep_mean != 0 else wvec(ws, nb, V_XF)
-    var cbase = cov + b * nt * n * n if keep_cov != 0 else wmat(ws, nb, W_PF)
+    var xbase = kept_or_slot[KM](mean + b * nt * n, wvec(ws, nb, V_XF))
+    var cbase = kept_or_slot[KC](cov + b * nt * n * n, wmat(ws, nb, W_PF))
     var xp = wvec(ws, nb, V_XP)
     var pp = wmat(ws, nb, W_PP)
     var sp = wmat(ws, nb, W_G)

@@ -152,6 +152,17 @@ def kf_predict[W: Int](n: Int, nb: Int, fb: SP, qb: SP, bob: SP, xf: SP, pf: SP,
 
 
 @always_inline
+def kept_or_slot[KEEP: Bool](kept: SP, slot: SP) -> SP:
+    """`kept` when KEEP, else the workspace `slot`, decided at compile time. Lane nf-integrate-1 (2026-12-01): a
+    runtime conditional expression between an output pointer and a workspace pointer (thread-local words on
+    Apple) reads zeros on Metal; the callers branch on the keep flags and call a body specialised per choice."""
+    comptime if KEEP:
+        return kept
+    else:
+        return slot
+
+
+@always_inline
 def kf_filter_one[W: Int](
     b: Int, nt: Int, n: Int, m: Int, nb: Int,
     x: SP, f: SP, f_per: Int, h: SP, h_per: Int, q: SP, q_per: Int, r: SP, r_per: Int,
@@ -160,7 +171,49 @@ def kf_filter_one[W: Int](
 ) -> Int32:
     """Filter b over its nt steps (module docstring). Filtered means / covariances go to `mean` / `cov` (B, T, n)
     and (B, T, n, n) when kept, else to one workspace slot each (overwritten step by step); the predicted ones to
-    `pmean` / `pcov` likewise; the log-likelihood terms to llt (B, T). Returns the status word (0 or the refusal)."""
+    `pmean` / `pcov` likewise; the log-likelihood terms to llt (B, T). Returns the status word (0 or the refusal).
+    The keep flags choose the body's output pointers by a branch, never a conditional expression (Metal)."""
+    if keep_pred != 0:
+        if keep_mean != 0:
+            if keep_cov != 0:
+                return _kf_filter_body[W, True, True, True](
+                    b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
+                    x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
+            return _kf_filter_body[W, True, False, True](
+                b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
+                x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
+        if keep_cov != 0:
+            return _kf_filter_body[W, False, True, True](
+                b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
+                x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
+        return _kf_filter_body[W, False, False, True](
+            b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
+            x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
+    if keep_mean != 0:
+        if keep_cov != 0:
+            return _kf_filter_body[W, True, True, False](
+                b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
+                x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
+        return _kf_filter_body[W, True, False, False](
+            b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
+            x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
+    if keep_cov != 0:
+        return _kf_filter_body[W, False, True, False](
+            b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
+            x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
+    return _kf_filter_body[W, False, False, False](
+        b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
+        x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
+
+
+@always_inline
+def _kf_filter_body[W: Int, KM: Bool, KC: Bool, KP: Bool](
+    b: Int, nt: Int, n: Int, m: Int, nb: Int,
+    x: SP, f: SP, f_per: Int, h: SP, h_per: Int, q: SP, q_per: Int, r: SP, r_per: Int,
+    bo: SP, bo_per: Int, dof: SP, dof_per: Int, x0: SP, x0_per: Int, p0: SP, p0_per: Int,
+    mean: SP, keep_mean: Int, cov: SP, keep_cov: Int, pmean: SP, pcov: SP, keep_pred: Int, llt: SP, ws: SP,
+) -> Int32:
+    """`kf_filter_one`'s one body; KM / KC / KP are its keep flags (keep_mean / keep_cov / keep_pred != 0)."""
     var fb = per(f, f_per, b, n * n)
     var hb = per(h, h_per, b, m * n)
     var qb = per(q, q_per, b, n * n)
@@ -173,10 +226,10 @@ def kf_filter_one[W: Int](
     var cs = n * n if keep_cov != 0 else 0
     var ps = n if keep_pred != 0 else 0
     var pcs = n * n if keep_pred != 0 else 0
-    var xbase = mean + b * nt * n if keep_mean != 0 else wvec(ws, nb, V_XF)
-    var cbase = cov + b * nt * n * n if keep_cov != 0 else wmat(ws, nb, W_PF)
-    var pbase = pmean + b * nt * n if keep_pred != 0 else wvec(ws, nb, V_XP)
-    var pcbase = pcov + b * nt * n * n if keep_pred != 0 else wmat(ws, nb, W_PP)
+    var xbase = kept_or_slot[KM](mean + b * nt * n, wvec(ws, nb, V_XF))
+    var cbase = kept_or_slot[KC](cov + b * nt * n * n, wmat(ws, nb, W_PF))
+    var pbase = kept_or_slot[KP](pmean + b * nt * n, wvec(ws, nb, V_XP))
+    var pcbase = kept_or_slot[KP](pcov + b * nt * n * n, wmat(ws, nb, W_PP))
     var lt = llt + b * nt
     for t in range(nt):  # the recursion over time (serial by nature)
         var xp = pbase + t * ps
