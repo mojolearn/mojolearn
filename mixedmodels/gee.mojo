@@ -60,7 +60,7 @@ comptime MM_COV_NAIVE = 1
 #: MMW_ALPHA_HI (0.999) and MMW_ALPHA_GAP (1e-6), the words the one body reads on both columns.
 
 
-def _gee_singular() -> String:
+def gee_singular_text() -> String:
     return String("ValueError: GEE: the information matrix is singular (are the columns of exog linearly dependent?)")
 
 
@@ -212,7 +212,7 @@ def gee_fit(y: F64P, x: F64P, off: F64P, n: Int, p: Int, layout: MmLayout, famil
         gee_step_w(mm_wptr(tot), p, mm_wptr(beta), wkp, dw(ctol), stp)
         _ = len(tot)
         if stp[GEE_ST_SINGULAR] != D64_ZERO:
-            raise Error(_gee_singular())
+            raise Error(gee_singular_text())
         fit.n_iter = it + 1
         fit.score_norm = dv(stp[GEE_ST_SCORE])
         if stp[GEE_ST_CONVERGED] != D64_ZERO:
@@ -228,7 +228,7 @@ def gee_fit(y: F64P, x: F64P, off: F64P, n: Int, p: Int, layout: MmLayout, famil
     gee_final_w(mm_wptr(last_pass), mm_wptr(sums), p, n, ddof, family, dw(scaling), wkp, mm_wptr(fit.cov_robust),
                 mm_wptr(fit.cov_naive), mm_wptr(scale), stp)
     if stp[GEE_ST_SINGULAR] != D64_ZERO:
-        raise Error(_gee_singular())
+        raise Error(gee_singular_text())
     fit.params = beta.copy()
     fit.mu = List[Float64](length=n if n > 0 else 1, fill=0.0)
     fit.resid = List[Float64](length=n if n > 0 else 1, fill=0.0)
