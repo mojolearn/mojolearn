@@ -17,6 +17,10 @@ Fits: each layer inside `linear(16) -> act -> linear(16) -> act -> linear(2)` (i
 second slot; prelu: per feature, then shared) learns a disk (x0^2 + x1^2 < 1.4 on standard-normal points) with
 Adam: the loss falls, the loss curve, parameters and probabilities are finite, and the held-out accuracy reaches
 0.9.
+Layers 83..92 of autograd/nn_extra.mojo (lane post090-neural-1, 2026-12-01: relu6, hardtanh, selu, celu, softsign,
+tanhshrink, logsigmoid, hardshrink, softshrink, threshold; bodies autograd/nn_extra_bodies.mojo) run the same
+forward and gradient checks against their float64 formulas (their kinks and jumps, 0, 6 and the even multiples of
+1/16 chosen for the bounds, lie at least 1/16 from every input); they have no recorded digest yet and no fit.
 Fault injection: `-D MOJOLEARN_NN_ACT_SABOTAGE` (checks/numerics.mojo) must make this check FAIL.
 Columns: the CPU column runs every case and fit on HostExec, spread across host cores. The device column runs each
 on DeviceExec AND HostExec and requires the same words: the host-column-versus-device bytes check.
@@ -31,6 +35,10 @@ from autograd.model_blocks import ModelRules
 from autograd.model_execution import model_float_words
 from autograd.nn_activations import (
     LAYER_IDENTITY, LAYER_LEAKY_RELU, LAYER_ELU, LAYER_PRELU, LAYER_MISH, LAYER_HARDSWISH, LAYER_HARDSIGMOID,
+)
+from autograd.nn_extra import (
+    LAYER_RELU6, LAYER_HARDTANH, LAYER_SELU, LAYER_CELU, LAYER_SOFTSIGN, LAYER_TANHSHRINK, LAYER_LOGSIGMOID,
+    LAYER_HARDSHRINK, LAYER_SOFTSHRINK, LAYER_THRESHOLD, nn_extra_word,
 )
 from sequence.exec_trait import Exec
 from sequence.exec import HostExec
@@ -119,6 +127,23 @@ def _cases() -> List[_Case]:
     return out^
 
 
+def _oracle_cases() -> List[_Case]:
+    """The cases of the forward and gradient check: the layers of _cases and autograd/nn_extra.mojo's elementwise
+    layers (a0 = 1: arguments given; a1 the second float's bits)."""
+    var out = _cases()
+    out.append(_Case("relu6", LAYER_RELU6))
+    out.append(_Case("hardtanh", LAYER_HARDTANH, 1, _bits(Float32(0.5)), f=-0.5))
+    out.append(_Case("selu", LAYER_SELU))
+    out.append(_Case("celu", LAYER_CELU, 1, f=0.5))
+    out.append(_Case("softsign", LAYER_SOFTSIGN))
+    out.append(_Case("tanhshrink", LAYER_TANHSHRINK))
+    out.append(_Case("logsigmoid", LAYER_LOGSIGMOID))
+    out.append(_Case("hardshrink", LAYER_HARDSHRINK, 1, f=0.5))
+    out.append(_Case("softshrink", LAYER_SOFTSHRINK, 1, f=0.5))
+    out.append(_Case("threshold", LAYER_THRESHOLD, 1, _bits(Float32(-0.25)), f=0.25))
+    return out^
+
+
 def _model(c: _Case, with_activation: Bool) -> SeqModel:
     var m = SeqModel()
     m.sample = [_C, _L]
@@ -164,6 +189,37 @@ def _act64(c: _Case, x: Float64, channel: Int, p: List[Float64]) -> Float64:
         return x if x >= 0 else w * x
     if c.code == LAYER_MISH:
         return x * tanh(log(1.0 + exp(x)))
+    # autograd/nn_extra.mojo's layers: PyTorch's formulas
+    if c.code == LAYER_RELU6:
+        return min(max(x, 0.0), 6.0)
+    if c.code == LAYER_HARDTANH:
+        return min(max(x, c.f), Float64(nn_extra_word(c.a1)))
+    if c.code == LAYER_SELU:
+        if x > 0:
+            return 1.0507009873554805 * x
+        return 1.0507009873554805 * 1.6732632423543772 * (exp(x) - 1.0)
+    if c.code == LAYER_CELU:
+        return x if x >= 0 else c.f * (exp(x / c.f) - 1.0)
+    if c.code == LAYER_SOFTSIGN:
+        return x / (1.0 + (x if x >= 0 else -x))
+    if c.code == LAYER_TANHSHRINK:
+        return x - tanh(x)
+    if c.code == LAYER_LOGSIGMOID:
+        return -log(1.0 + exp(-x))
+    if c.code == LAYER_HARDSHRINK:
+        if x > c.f or x < -c.f:
+            return x
+        return 0.0
+    if c.code == LAYER_SOFTSHRINK:
+        if x > c.f:
+            return x - c.f
+        if x < -c.f:
+            return x + c.f
+        return 0.0
+    if c.code == LAYER_THRESHOLD:
+        if x > c.f:
+            return x
+        return Float64(nn_extra_word(c.a1))
     var r6 = min(max(x + 3.0, 0.0), 6.0) / 6.0
     if c.code == LAYER_HARDSWISH:
         return x * r6
@@ -374,7 +430,7 @@ def run_fit[E: Exec](mut ex: E, c: _Case) raises -> List[Float32]:
 # ---------------------------------------------------------------- tests
 def test_nn_activations() raises:
     # Independent cases: the host column spreads them across host cores (one HostExec each).
-    var cases = _cases()
+    var cases = _oracle_cases()
     var n = len(cases)
     var failed = List[Int](length=n, fill=0)
     var host_words = List[List[Float32]](length=n, fill=List[Float32]())
