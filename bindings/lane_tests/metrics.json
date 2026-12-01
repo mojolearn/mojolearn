@@ -1,0 +1,349 @@
+{
+ "_doc": [
+  "DECLARED (lane post090-vsplit-E, 2026-12-01; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md section 4, batch E). The",
+  "lanes of tools/identity_lanes/functions_metrics.py (the metric functions: ml.metrics -> _metrics_impl ->",
+  "_expansion_metrics, _metrics_door: `_mojolearn_metrics` and the metrics runtime owner, plus shared), metrics.py",
+  "(the x-metrics lanes; x-metrics-search grid-searches a GradientBoostingRegressor: trees) and m_score.py (an",
+  "estimator's `score`; a `<base>-score` lane re-runs its base lane, so it declares what the base lane's estimator",
+  "module connects at import). Each set is what the lane's process connects, read from the import-time connections",
+  "of the modules its public names resolve to (`_LAZY_NAMES`, the expansion doors' `_EXPORTS`, `_families.DEPENDS`),",
+  "never wider than the derived set it replaces except where that set missed a real load. Sets wider than the",
+  "family scored come from glue other batches own (C: `_native_classical_bridge._connect_tables`, the solver; B: the",
+  "trees runtime owner) or from model_selection's scorer table (`model_selection._scorer_table` imports",
+  "_metrics_impl): narrow them when those land and the smoke's lane-loads shows the lane clean."
+ ],
+ "elasticnet-score": [
+  "linalg",
+  "linear"
+ ],
+ "fn-metrics-accuracy-score": "metrics",
+ "fn-metrics-adjusted-mutual-info-score": "metrics",
+ "fn-metrics-adjusted-rand-score": "metrics",
+ "fn-metrics-auc": "metrics",
+ "fn-metrics-average-precision-score": "metrics",
+ "fn-metrics-balanced-accuracy-score": "metrics",
+ "fn-metrics-brier-score-loss": "metrics",
+ "fn-metrics-calinski-harabasz-score": "metrics",
+ "fn-metrics-class-likelihood-ratios": "metrics",
+ "fn-metrics-classification-report": "metrics",
+ "fn-metrics-cohen-kappa-score": "metrics",
+ "fn-metrics-completeness-score": "metrics",
+ "fn-metrics-confusion-matrix": "metrics",
+ "fn-metrics-contingency-matrix": "metrics",
+ "fn-metrics-coverage-error": "metrics",
+ "fn-metrics-d2-absolute-error-score": "metrics",
+ "fn-metrics-d2-brier-score": "metrics",
+ "fn-metrics-d2-log-loss-score": "metrics",
+ "fn-metrics-d2-pinball-score": "metrics",
+ "fn-metrics-d2-tweedie-score": "metrics",
+ "fn-metrics-davies-bouldin-score": "metrics",
+ "fn-metrics-dcg-score": "metrics",
+ "fn-metrics-det-curve": "metrics",
+ "fn-metrics-entropy": "metrics",
+ "fn-metrics-explained-variance-score": "metrics",
+ "fn-metrics-f1-score": "metrics",
+ "fn-metrics-fbeta-score": "metrics",
+ "fn-metrics-fowlkes-mallows-score": "metrics",
+ "fn-metrics-hamming-loss": "metrics",
+ "fn-metrics-hinge-loss": "metrics",
+ "fn-metrics-homogeneity-completeness-v-measure": "metrics",
+ "fn-metrics-homogeneity-score": "metrics",
+ "fn-metrics-jaccard-score": "metrics",
+ "fn-metrics-kl-divergence": "metrics",
+ "fn-metrics-label-ranking-average-precision-score": "metrics",
+ "fn-metrics-label-ranking-loss": "metrics",
+ "fn-metrics-log-loss": "metrics",
+ "fn-metrics-matthews-corrcoef": "metrics",
+ "fn-metrics-max-error": "metrics",
+ "fn-metrics-mean-absolute-error": "metrics",
+ "fn-metrics-mean-absolute-percentage-error": "metrics",
+ "fn-metrics-mean-gamma-deviance": "metrics",
+ "fn-metrics-mean-pinball-loss": "metrics",
+ "fn-metrics-mean-poisson-deviance": "metrics",
+ "fn-metrics-mean-squared-error": "metrics",
+ "fn-metrics-mean-squared-log-error": "metrics",
+ "fn-metrics-mean-tweedie-deviance": "metrics",
+ "fn-metrics-median-absolute-error": "metrics",
+ "fn-metrics-multilabel-confusion-matrix": "metrics",
+ "fn-metrics-mutual-info-score": "metrics",
+ "fn-metrics-ndcg-score": "metrics",
+ "fn-metrics-normalized-mutual-info-score": "metrics",
+ "fn-metrics-pair-confusion-matrix": "metrics",
+ "fn-metrics-precision-recall-curve": "metrics",
+ "fn-metrics-precision-recall-fscore-support": "metrics",
+ "fn-metrics-precision-score": "metrics",
+ "fn-metrics-r2-score": "metrics",
+ "fn-metrics-rand-score": "metrics",
+ "fn-metrics-recall-score": "metrics",
+ "fn-metrics-roc-auc-score": "metrics",
+ "fn-metrics-roc-curve": "metrics",
+ "fn-metrics-root-mean-squared-error": "metrics",
+ "fn-metrics-root-mean-squared-log-error": "metrics",
+ "fn-metrics-silhouette-samples": "metrics",
+ "fn-metrics-silhouette-score": "metrics",
+ "fn-metrics-top-k-accuracy-score": "metrics",
+ "fn-metrics-trustworthiness": "metrics",
+ "fn-metrics-v-measure-score": "metrics",
+ "fn-metrics-zero-one-loss": "metrics",
+ "gp-score": [
+  "kernel",
+  "prep"
+ ],
+ "kde-score": "cluster",
+ "kernel-ridge-score": [
+  "kernel",
+  "metrics"
+ ],
+ "knn-clf-score": [
+  "cluster",
+  "metrics"
+ ],
+ "lasso-score": [
+  "linalg",
+  "linear"
+ ],
+ "linear-svc-score": [
+  "cluster",
+  "kernel",
+  "linear",
+  "trees"
+ ],
+ "linear-svr-score": [
+  "cluster",
+  "kernel",
+  "linear",
+  "trees"
+ ],
+ "m-dart-score": [
+  "cluster",
+  "decomp",
+  "kernel",
+  "linalg",
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "m-huber-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "m-kmeans-score": "cluster",
+ "m-knn-reg-score": [
+  "cluster",
+  "metrics"
+ ],
+ "m-linear-ridge-score": [
+  "decomp",
+  "linear",
+  "trees"
+ ],
+ "m-multioutput-clf-score": [
+  "cluster",
+  "decomp",
+  "kernel",
+  "linalg",
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "m-multioutput-ridge-score": [
+  "cluster",
+  "decomp",
+  "kernel",
+  "linalg",
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "m-svr-gamma-scale-score": [
+  "cluster",
+  "kernel"
+ ],
+ "qn-absolute-score": [
+  "decomp",
+  "linear",
+  "trees"
+ ],
+ "trees-adaboost-reg-score": [
+  "cluster",
+  "decomp",
+  "kernel",
+  "linalg",
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "trees-bagging-clf-score": [
+  "cluster",
+  "decomp",
+  "kernel",
+  "linalg",
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "trees-bagging-reg-score": [
+  "cluster",
+  "decomp",
+  "kernel",
+  "linalg",
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "trees-calibrated-score": [
+  "cluster",
+  "decomp",
+  "kernel",
+  "linalg",
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "trees-onevsrest-score": [
+  "cluster",
+  "decomp",
+  "kernel",
+  "linalg",
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "trees-stacking-clf-score": [
+  "cluster",
+  "decomp",
+  "kernel",
+  "linalg",
+  "linear",
+  "metrics",
+  "trees"
+ ],
+ "x-ard-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-bayes-ridge-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-cluster-bgmm-score": "cluster",
+ "x-cluster-bisecting-kmeans-score": "cluster",
+ "x-cluster-minibatch-kmeans-score": "cluster",
+ "x-decomp-factor-analysis-score": [
+  "cluster",
+  "decomp",
+  "linear"
+ ],
+ "x-enet-cv-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-glm-gamma-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-glm-poisson-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-glm-tweedie-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-lars-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-lasso-cv-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-lasso-lars-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-logistic-cv-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-metrics-classification": "metrics",
+ "x-metrics-cluster": "metrics",
+ "x-metrics-ranking": "metrics",
+ "x-metrics-regression": "metrics",
+ "x-metrics-search": [
+  "metrics",
+  "trees"
+ ],
+ "x-metrics-splitters": "metrics",
+ "x-neighbors-label-propagation-score": [
+  "cluster",
+  "metrics"
+ ],
+ "x-neighbors-label-spreading-score": [
+  "cluster",
+  "metrics"
+ ],
+ "x-neighbors-nearest-centroid-score": [
+  "cluster",
+  "metrics"
+ ],
+ "x-neighbors-svc-multiclass-score": [
+  "cluster",
+  "kernel"
+ ],
+ "x-neighbors-svgp-score": [
+  "cluster",
+  "metrics"
+ ],
+ "x-pa-clf-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-pa-reg-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-perceptron-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-quantile-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-ridge-clf-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-ridge-cv-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-sgd-clf-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ],
+ "x-sgd-reg-score": [
+  "linalg",
+  "linear",
+  "metrics"
+ ]
+}

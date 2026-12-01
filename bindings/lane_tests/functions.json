@@ -1,0 +1,45 @@
+{
+ "_doc": [
+  "DECLARED (lane post090-vsplit-E, 2026-12-01; batch E). The function lanes of tools/identity_lanes/",
+  "functions_{stats,fft,survival}.py and image_resample.py: fft (fft.py, `_mojolearn_x_fft`), survival (_survival*,",
+  "`_mojolearn_x_survival(_host)`), image (image.py, `_mojolearn_x_image`). stats: `_stats_door` runs on the prep",
+  "encode owner's context (`_expansion_prep._ENCODE_CONTEXT`: x_prep programs), whose import brings",
+  "`_families.DEPENDS['_prep_encode']` (model_selection, linear_model); narrow to prep+stats with request R1. The",
+  "derived sets these replace named neural, tokenizer and linalg through the function-lane helper's `to_device`",
+  "names (batch A) and missed prep."
+ ],
+ "fn-fft-c2c": "fft",
+ "fn-fft-helpers": "fft",
+ "fn-fft-nd": "fft",
+ "fn-fft-real": "fft",
+ "fn-fft-sht": "fft",
+ "fn-image-resample": "image",
+ "fn-stats-fdr": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "stats",
+  "trees"
+ ],
+ "fn-stats-rank": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "stats",
+  "trees"
+ ],
+ "fn-stats-ttest": [
+  "decomp",
+  "linear",
+  "metrics",
+  "prep",
+  "stats",
+  "trees"
+ ],
+ "fn-survival-cox": "survival",
+ "fn-survival-km": "survival",
+ "fn-survival-logrank": "survival",
+ "fn-survival-metrics": "survival"
+}
