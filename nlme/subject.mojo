@@ -663,7 +663,7 @@ comptime OBJ_PART_HEAD = 1
 comptime OBJ_PART_TRACE = 2
 comptime OBJ_PART_OUT = 3
 #: words of one subject's carry between the parts: [0] 1.0 when a gradient is to follow the value part, [1 .. 9)
-#: dl/deta, [9 .. 34) the Cholesky factor of H/2, [34 .. 34 + K + MC) the direct z terms, [50], [51] the direct sigma
+#: dl/deta, [9 .. 34) H/2 (before its factorisation), [34 .. 34 + K + MC) the direct z terms, [50], [51] the direct sigma
 #: terms; from the trace part [52 .. 60) the eta trace terms u, [60 .. 60 + K + MC) the z ones, [76], [77] the sigma
 #: ones
 comptime NLME_CARRY = 80
@@ -710,9 +710,9 @@ def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int](
     third-order trace pass and the gradient words: 13 s) each do (laptop GPU, Apple M4, metal 32023.883;
     ~/mojolearn-evidence/nlme-fable-1/exp-pA.txt). So the Apple device column launches the Laplace objective as three
     kernels in order (nlme/device_backend.mojo): OBJ_PART_HEAD writes the value words, eta-hat and the per-record
-    scratch as the whole objective does, then the subject's `carry` words (NLME_CARRY of them: dl/deta, the Cholesky
-    factor of H/2, the direct z and sigma terms; word 0 says whether a gradient is to follow); OBJ_PART_TRACE reads
-    the factor back, rebuilds the individual parameters at eta-hat (the same call on the same words), runs the trace
+    scratch as the whole objective does, then the subject's `carry` words (NLME_CARRY of them: dl/deta, H/2, the
+    direct z and sigma terms; word 0 says whether a gradient is to follow); OBJ_PART_TRACE reads
+    H/2 back and factors it, rebuilds the individual parameters at eta-hat (the same call on the same words), runs the trace
     pass and carries its terms; OBJ_PART_OUT writes the gradient words from the carried terms (the trace pass and
     the gradient words in ONE kernel took 117 s to compile at MK, the trace pass alone 13 s: exp-e7.txt, exp-pA.txt). Every other column runs OBJ_PART_WHOLE, which never touches `carry`. Same bits: the parts are the
     whole body's statements in the whole body's order, and the carried words are copied exactly."""
@@ -729,9 +729,12 @@ def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int](
         var eta = Vec8(0.0)
         for a in range(s.q):
             eta[a] = eta_out[a]
+        # H/2 as the value part formed it, factored again here (the same `chol5` on the same words)
         var lm = mat5_zero()
         comptime for i in range(MQ * MQ):
             lm[i] = carry[_CY_LM + i]
+        if not chol5(lm, s.q):
+            return
         var minv = chol_inverse(lm, s.q)
         var u = Vec8(0.0)
         var tz = Array[Float32, K + MC](fill=Float32(0.0))
@@ -770,6 +773,8 @@ def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int](
     else:
         comptime if PART == OBJ_PART_HEAD:
             carry[0] = Float32(0.0)
+            comptime for i in range(MQ * MQ):
+                carry[_CY_LM + i] = Float32(0.0)
         for p in range(OUT_STRIDE):
             y_out[p] = Float32(0.0)
         if not par.ok:
@@ -851,7 +856,12 @@ def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int](
             lm = mat5_zero()
             for i in range(s.q):
                 for j in range(s.q):
-                    lm[i * MQ + j] = ml(Float32(0.5), h[i * MQ + j])
+                    var half = ml(Float32(0.5), h[i * MQ + j])
+                    lm[i * MQ + j] = half
+                    comptime if PART == OBJ_PART_HEAD:
+                        # H/2 itself, before its factorisation, straight from the value (the note at the carry
+                        # copies below): the later parts factor it again (`chol5` on the same words)
+                        carry[_CY_LM + i * MQ + j] = half
         else:
             lm = m.copy()
         if not chol5(lm, s.q):
@@ -863,16 +873,16 @@ def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int](
         if not want_grad:
             return
         comptime if PART == OBJ_PART_HEAD:
-            # every carry copy is unrolled (constant word indices). With the factor copied in a run-time loop
-            # (`for i in range(MQ * MQ): carry[_CY_LM + i] = lm[i]`) the Metal device stored 0.0 for lm[0] and lm[6]
-            # and the right value for lm[5] (laptop GPU, metal 32023.883, 2026-11-30; the gradient words came out
-            # NaN); with the same loop plus two scalar stores of lm[0] and lm[6] every word was right
-            # (~/mojolearn-evidence/nlme-fable-1/native-nlme_lapmk_check.log). Covered by
+            # the carry copies are unrolled (constant word indices), and the factor is not copied at all: H/2 goes
+            # to the carry where it is formed and the later parts factor it again. Copying the Cholesky factor from
+            # the local `lm` (a run-time loop over its 25 words, or the same copy unrolled) stored 0.0 for its
+            # diagonal lm[0] and lm[6] and the right value for lm[5] on the Metal device (laptop GPU, metal
+            # 32023.883, 2026-11-30: the gradient words came out NaN), although the library's IR loads and stores
+            # each word; with two more scalar stores of lm[0] and lm[6] after the copy every word was right
+            # (~/mojolearn-evidence/nlme-fable-1/native-nlme_lapmk_check.log, ir/chk_head.ll). Covered by
             # checks/native_tests/nlme_device_check.mojo test_device_and_host_laplace_same_bits / _probe.
             comptime for a in range(8):
                 carry[_CY_LE + a] = le[a]
-            comptime for i in range(MQ * MQ):
-                carry[_CY_LM + i] = lm[i]
             comptime for z in range(K + MC):
                 carry[_CY_DZ + z] = dz[z]
             carry[_CY_DS] = ds[0]
