@@ -6,7 +6,7 @@ binary's `device='cpu'` route (nlme/route_cpu.mojo) runs them here instead of co
 The same functions the host binary's own route calls: no second instantiation in this binary."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.shared_slot import SharedSlot
-from nlme.layout import MK, MK3, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE, NLME_LAPLACE_BUILT
+from nlme.layout import MK, MK3, NLME_OBJ_PLAIN
 from nlme.records import NlmeRecords
 from nlme.driver import NlmeFitResult
 from nlme.fit import NlmeRequest
@@ -21,9 +21,6 @@ struct _NlmeBaseHost(NlmeUnitBody):
     @staticmethod
     def fit(k: Int, laplace: Bool, var rec: NlmeRecords, req: NlmeRequest) raises -> NlmeFitResult:
         if k == MK:
-            if laplace:
-                comptime if NLME_LAPLACE_BUILT:
-                    return nlme_host_fit[MK, NLME_OBJ_LAPLACE](rec^, req)
             return nlme_host_fit[MK, NLME_OBJ_PLAIN](rec^, req)
         if k == MK3 and not laplace:
             return nlme_host_fit[MK3, NLME_OBJ_PLAIN](rec^, req)

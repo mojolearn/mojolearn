@@ -12,7 +12,7 @@ Lane nlme-light-1: the bodies are nlme/host_ops.mojo's, at the objective variant
 column: `_mojolearn_nlme_host` runs nlme/route_host.mojo `NlmeHostRoute` (the same choice, its heavy instantiations
 in their own binaries); this column compiles all of them into one program for the native checks
 (checks/native_tests/nlme_*check.mojo)."""
-from nlme.layout import MK, MK3, MKX, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE, NLME_LAPLACE_BUILT
+from nlme.layout import MK, MK3, MKX, NLME_OBJ_PLAIN
 from nlme.records import NlmeRecords
 from nlme.driver import NlmeFitResult
 from nlme.fit import NlmeColumn, NlmeRequest
@@ -27,18 +27,9 @@ struct NlmeHostColumn(NlmeColumn):
         var lap = nlme_laplace(req)
         if nlme_ext(req):
             nlme_ext_records(rec, req)
-            if lap:
-                comptime if NLME_LAPLACE_BUILT:
-                    return nlme_host_fit[MKX, NLME_OBJ_LAPLACE](rec^, req)
             return nlme_host_fit[MKX, NLME_OBJ_PLAIN](rec^, req)
         if nlme_three(req):
-            if lap:
-                comptime if NLME_LAPLACE_BUILT:
-                    return nlme_host_fit[MK3, NLME_OBJ_LAPLACE](rec^, req)
             return nlme_host_fit[MK3, NLME_OBJ_PLAIN](rec^, req)
-        if lap:
-            comptime if NLME_LAPLACE_BUILT:
-                return nlme_host_fit[MK, NLME_OBJ_LAPLACE](rec^, req)
         return nlme_host_fit[MK, NLME_OBJ_PLAIN](rec^, req)
 
     @staticmethod

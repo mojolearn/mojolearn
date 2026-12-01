@@ -11,8 +11,9 @@ from nlme.layout import MK, MQ, OUT_STRIDE, OUT_LO, SP_Q
 from nlme.reduce import cross_row
 from nlme.records import NlmeRecords
 from nlme.spec import spec_read, NF, NI
-from nlme.host_backend import host_column_sums, NLME_HOST_SABOTAGE, _fp, _ip, host_task_arena
-from nlme.pk import NlmeArenaLayout
+from nlme.host_backend import host_column_sums, NLME_HOST_SABOTAGE, _fp, _ip
+from nlme.pk import HdLayout
+from nlme.passes_columns import pas_host_arena
 from nlme.saem import (
     saem_spec_read, saem_subject_init, saem_subject_design, saem_subject_mcmc, saem_subject_derivs,
     saem_subject_combine, saem_subject_is, saem_subject_is_combine, SA_STRIDE, SA_COLS, SA_W, DS_STRIDE, DS_COLS,
@@ -140,12 +141,12 @@ struct SaemHost[K: Int = MK](SaemBackend):
         def unit(u: Int) {imm sp, imm fsp, imm swp, imm par, imm rf, imm ri, imm off, imm cov, imm ncov, imm zp,
                           imm uep, imm stp, imm n_sub, imm seed, imm it}:
             var sidx = u % n_sub
-            # the task's workspace on its stack (lane nlme-gpu-frame-1; nlme/host_backend.mojo `host_task_arena`)
-            var aw = Array[Float32, NlmeArenaLayout[Self.K].WORDS](uninitialized=True)
+            # the task's workspace on its stack (lane nlme-gpu-frame-1; nlme/passes_columns.mojo `pas_host_arena`)
+            var aw = Array[Float32, HdLayout.WORDS](uninitialized=True)
             var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             saem_subject_mcmc(spec_read[Self.K](sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[sidx]), Int(off[sidx + 1]),
                               cov + sidx * ncov, seed, it, u, zp + u * MQ, uep + u * MQ, stp + u * SA_STRIDE,
-                              host_task_arena[Self.K](ap))
+                              pas_host_arena(ap))
             _ = aw^
 
         # one task per (chain, subject): independent units across every core
@@ -174,11 +175,11 @@ struct SaemHost[K: Int = MK](SaemBackend):
         def unit(u: Int) {imm sp, imm fsp, imm swp, imm par, imm rf, imm ri, imm off, imm cov, imm ncov, imm zp,
                           imm rp, imm n_sub, imm p}:
             var sidx = u % n_sub
-            var aw = Array[Float32, NlmeArenaLayout[Self.K].WORDS](uninitialized=True)
+            var aw = Array[Float32, HdLayout.WORDS](uninitialized=True)
             var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             saem_subject_derivs[False](spec_read[Self.K](sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[sidx]),
                                        Int(off[sidx + 1]), cov + sidx * ncov, zp + u * MQ, rp + u * OUT_STRIDE, rp, p,
-                                       host_task_arena[Self.K](ap))
+                                       pas_host_arena(ap))
             _ = aw^
 
         host_parallelize(unit, self.n_units)
@@ -212,11 +213,11 @@ struct SaemHost[K: Int = MK](SaemBackend):
         def unit(u: Int) {imm sp, imm fsp, imm swp, imm par, imm rf, imm ri, imm off, imm cov, imm ncov, imm zp,
                           imm rp, imm hp, imm n_sub, imm p, imm pp}:
             var sidx = u % n_sub
-            var aw = Array[Float32, NlmeArenaLayout[Self.K].WORDS](uninitialized=True)
+            var aw = Array[Float32, HdLayout.WORDS](uninitialized=True)
             var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             saem_subject_derivs[True](spec_read[Self.K](sp, fsp), saem_spec_read(swp), par, rf, ri, Int(off[sidx]),
                                       Int(off[sidx + 1]), cov + sidx * ncov, zp + u * MQ, rp + u * OUT_STRIDE,
-                                      hp + u * pp, p, host_task_arena[Self.K](ap))
+                                      hp + u * pp, p, pas_host_arena(ap))
             _ = aw^
 
         if fim:
@@ -282,11 +283,11 @@ struct SaemHost[K: Int = MK](SaemBackend):
                           imm bp, imm seed, imm n_blocks, imm n_is, imm nu, imm ct}:
             var sidx = u // n_blocks
             var b = u % n_blocks
-            var aw = Array[Float32, NlmeArenaLayout[Self.K].WORDS](uninitialized=True)
+            var aw = Array[Float32, HdLayout.WORDS](uninitialized=True)
             var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             saem_subject_is(spec_read[Self.K](sp, fsp), par, rf, ri, Int(off[sidx]), Int(off[sidx + 1]), cov + sidx * ncov,
                             cmp + sidx * MQ, cvp + sidx * MQ, seed, sidx, b, n_is, nu, ct, bp + u * IS_STRIDE,
-                            host_task_arena[Self.K](ap))
+                            pas_host_arena(ap))
             _ = aw^
 
         # one task per (subject, block of samples)

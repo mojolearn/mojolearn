@@ -21,9 +21,9 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.host_parallel import host_parallelize
-from nlme.jet import NlmeArena
+from nlme.hd import NlmeArena
 from nlme.spec import NF, NI
-from nlme.pk_hd import HdLayout
+from nlme.pk import HdLayout
 from nlme.passes import (
     TASK_OBJ, TASK_DIAG, TASK_EBV, pas_stage_subject, pas_stage_pass, pas_stage_final, pas_stage_simulate,
 )
@@ -38,6 +38,32 @@ def pas_ws_words(threads: Int) -> Int:
         return 1
     else:
         return max(1, threads) * HdLayout.WORDS
+
+
+struct PasLocalWords:
+    """The words of a kernel's own workspace in its frame (the whole layout on Apple, one word elsewhere: `N`) and
+    the device workspace's words per thread (the whole layout on NVIDIA and AMD, one word on Apple: `ARENA`), for
+    the kernels that take the workspace as (arena, local) (nlme/saem_device.mojo)."""
+    comptime N = HdLayout.WORDS if TARGET_HAS_APPLE_GPU else 1
+    comptime ARENA = 1 if TARGET_HAS_APPLE_GPU else HdLayout.WORDS
+
+
+@always_inline
+def pas_thread_arena(arena: NF, t: Int, local: NF) -> NlmeArena:
+    """Thread t's words: on Apple the kernel's own `local` words in its frame (Metal returns zeros over a device
+    workspace, AGENTS.md part 6), elsewhere entry t of the device workspace (CUDA reserves a kernel's frame for
+    every resident thread). Same bodies, same words, same bits."""
+    comptime if TARGET_HAS_APPLE_GPU:
+        return NlmeArena(local, local + HdLayout.E)
+    else:
+        var wp = arena + t * HdLayout.WORDS
+        return NlmeArena(wp, wp + HdLayout.E)
+
+
+@always_inline
+def pas_host_arena(p: NF) -> NlmeArena:
+    """A host task's words over HdLayout.WORDS words of its own at p."""
+    return NlmeArena(p, p + HdLayout.E)
 
 
 def nlme_pas_subject_kernel(task: Int32, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32,

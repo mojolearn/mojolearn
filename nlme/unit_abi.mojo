@@ -11,14 +11,13 @@ heavy instantiations now live in units of their own, one binding each:
     unit   serves                                          GPU binding / host binding
     base   MK every method; MK3 FO/FOCE/FOCEI/SAEM fit,    _mojolearn_nlme / _mojolearn_nlme_host
            predict, simulate (with the door)
-    K3L    MK3 Laplace fit                                 _mojolearn_nlme_three_laplace / _mojolearn_nlme_three_laplace_host
     KX     MKX FO/FOCE/FOCEI/SAEM fit, predict, simulate   _mojolearn_nlme_ext / _mojolearn_nlme_ext_host
-    KXL    MKX Laplace fit                                 _mojolearn_nlme_ext_laplace / _mojolearn_nlme_ext_laplace_host
 
 (binding names carry no digit: bindings/build_host_family.sh admits lowercase letters and underscores only)
 
-LAPLACE IS DEFERRED (lane laplace-defer-1, 2026-11-30; nlme/layout.mojo NLME_LAPLACE_BUILT): K3L and KXL are built,
-listed and loaded only with -D MOJOLEARN_NLME_LAPLACE, and the base unit's MK Laplace fit is compiled only then.
+LAPLACE (lanes laplace-scratch-2, nlme-passes-1): every method is the directional passes, the same code at every
+width, so a Laplace fit runs in its width's ordinary unit; the two Laplace-only units K3L and KXL are deleted
+(docs/TOMBSTONES.md, MOJOLEARN_NLME_JETS).
 
 and the GPU binary compiles no host body: `device='cpu'` runs the host binaries' units, the base one included
 (`_mojolearn_nlme_host` publishes it for that), as x_pmx picks the image of the device a call admitted.
@@ -70,12 +69,8 @@ comptime NLME_UNIT_OPERATIONS = 4
 
 # The units' table slots (one per unit and column; the key word carries the tier and the vendor).
 comptime NLME_UNIT_BASE_HOST = "MojolearnEntriesNlmeBaseHostV1"
-comptime NLME_UNIT_K3L_HOST = "MojolearnEntriesNlmeK3LHostV1"
 comptime NLME_UNIT_KX_HOST = "MojolearnEntriesNlmeKXHostV1"
-comptime NLME_UNIT_KXL_HOST = "MojolearnEntriesNlmeKXLHostV1"
-comptime NLME_UNIT_K3L_DEVICE = "MojolearnEntriesNlmeK3LDeviceV1"
 comptime NLME_UNIT_KX_DEVICE = "MojolearnEntriesNlmeKXDeviceV1"
-comptime NLME_UNIT_KXL_DEVICE = "MojolearnEntriesNlmeKXLDeviceV1"
 
 #: the host column's vendor word
 comptime NLME_VENDOR_CPU = 0

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Standalone driver of FO / FOCE / FOCEI through the PRODUCT backends (lane nlme-passes-1): built twice, with
--D MOJOLEARN_NLME_FAST_PASSES (the directional passes, nlme/passes.mojo) and without (the second-order jets), it runs
+"""Standalone driver of FO / FOCE / FOCEI (and one Laplace case) through the PRODUCT backends (lane nlme-passes-1;
+the directional passes, nlme/passes.mojo; at a2ac2eb1da the same driver also built the second-order jets: the
+numbers of both are in ~/mojolearn-evidence/nlme-passes-1/run-j1.log and run-d1.log). It runs
 the cases of the verify lane `nlme` (tools/identity_lanes/nlme.py: same models, methods, error models, designs of six
 subjects) and prints, per case:
 
@@ -19,7 +20,6 @@ from nlme.layout import (
     MK, MK3, MKX, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE, ERROR_ADDITIVE, ERROR_PROPORTIONAL,
     ERROR_COMBINED, ERROR_COMBINED1, MODEL_ONE_CMT, MODEL_ONE_CMT_ORAL, MODEL_TWO_CMT, MODEL_TWO_CMT_ORAL,
     MODEL_THREE_CMT, MODEL_TWO_CMT_RATE, MODEL_ONE_CMT_ORAL_KCL, COV_POWER, COV_EXPONENTIAL, NLME_OBJ_PLAIN,
-    NLME_PASSES,
 )
 from nlme.settings import NlmeSettings, nlme_request, NlmeRequest
 from nlme.host_backend import NlmeHost
@@ -167,7 +167,6 @@ def _base(model: Int, method: Int, error: Int) -> NlmeSettings:
 
 
 def main() raises:
-    print("passes arm (MOJOLEARN_NLME_FAST_PASSES):", NLME_PASSES)
     comptime NS = 6
     comptime if not is_defined["PASSES_SKIP_A"]():
         # nlme_focei_: one compartment, proportional, a power covariate on CL
@@ -269,7 +268,7 @@ def main() raises:
         i.omega = f64s(0.09, 0.04)
         i.sigma = f64s(0.04, 0.01)
         run_case[MKX]("focei-combined1", i, MODEL_ONE_CMT, Float32(0.0), UInt64(157), NS)
-    comptime if is_defined["PASSES_LAPLACE"]():
+    comptime if not is_defined["PASSES_NO_LAPLACE"]():
         # the Laplace passes through the arm's shared search (must equal the default build's words)
         var r = _base(MODEL_ONE_CMT, METHOD_LAPLACE, ERROR_PROPORTIONAL)
         r.theta = f64s(2.0, 20.0)

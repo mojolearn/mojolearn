@@ -36,11 +36,12 @@ from nlme.layout import (
 )
 from nlme.small_linalg import Mat5, Vec8, matvec5, dot5, quad5, lower_inverse
 from nlme.spec import Spec, SubjectParams, subject_params, NF, NI, IVec8
-from nlme.subject import (
-    individual, subject_dose, resid_var, obs_terms, ObsTerms, _sig_terms, _sig_vs, _omega_entry, _is_obs,
-)
+from nlme.subject import resid_var, obs_terms, ObsTerms, _sig_terms, _sig_vs, _omega_entry, _is_obs
 from nlme.diagnostics import nlme_normal, _uniform
-from nlme.jet import NlmeArena
+from nlme.layout import ETA_EXPONENTIAL, ETA_PROPORTIONAL
+from nlme.hd import NlmeArena, HPtr, hconst
+from nlme.pk import HdDose, HdLayout
+from nlme.passes import pas_seed, pas_data
 
 # ---- SAEM words (Int32, one buffer per fit; nlme/saem_types.mojo saem_words)
 comptime SW_NCHAIN = 0
@@ -131,25 +132,9 @@ def saem_z[K: Int, //](s: Spec[K], w: SaemSpec, par: SubjectParams[K], eta: Vec8
 def saem_data[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
                           ar: NlmeArena) -> Float32:
     """D(eta) = sum_j (r_j^2 / V_j + log V_j); NaN where the model is not defined. `ar`: the thread's workspace
-    (its dosing run in region 0; lane nlme-gpu-frame-1)."""
-    var ind = individual(s, par, eta, ar, 0)
-    if not ind.ok:
-        return nan32()
-    var dose = subject_dose[False](s, ind, ar, 0, rf, ri, r0, r1)
-    var fj = dose.jet()
-    var l = Float32(0.0)
-    for r in range(r0, r1):
-        var obs = _is_obs(ri, r)
-        dose.record(rf, ri, r, obs, fj)
-        var f = fj.v
-        if not obs:
-            continue
-        var v = resid_var(s, par, f)
-        var rr = sb(rf[r * RF_STRIDE + RF_DV], f)
-        l = ad(l, ad(dv(sqr(rr), v), lg(v)))
-    if not is_finite32(l):
-        return nan32()
-    return l
+    (nlme/pk.mojo `HdLayout`). The value-only number of nlme/hd.mojo through the one catalogue (lane nlme-passes-1)."""
+    var unused = SIMD[DType.float32, 2](0.0)
+    return pas_data(s, par, eta, rf, ri, r0, r1, ar, False, unused)
 
 
 @always_inline
@@ -158,22 +143,7 @@ def saem_resid[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF,
     """(sum (y - f)^2, sum ((y - f) / f)^2): the residual statistics of the
     additive and proportional error models' closed-form M-step."""
     var res = SIMD[DType.float32, 2](0.0)
-    var ind = individual(s, par, eta, ar, 0)
-    if not ind.ok:
-        res[0] = nan32()
-        res[1] = nan32()
-        return res
-    var dose = subject_dose[False](s, ind, ar, 0, rf, ri, r0, r1)
-    var fj = dose.jet()
-    for r in range(r0, r1):
-        var obs = _is_obs(ri, r)
-        dose.record(rf, ri, r, obs, fj)
-        var f = fj.v
-        if not obs:
-            continue
-        var rr = sb(rf[r * RF_STRIDE + RF_DV], f)
-        res[0] = ad(res[0], sqr(rr))
-        res[1] = ad(res[1], sqr(dv(rr, f)))
+    _ = pas_data(s, par, eta, rf, ri, r0, r1, ar, True, res)
     return res
 
 
@@ -439,10 +409,6 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
     for a in range(s.q):
         zc[a] = z[a]
     var eta = saem_eta(s, w, par, zc)
-    var ind = individual(s, par, eta, ar, 0)
-    if not ind.ok:
-        row[0] = nan32()
-        return
     var zf = s.zf
     var om0 = zf
     var sg0 = zf + s.nom
@@ -450,16 +416,34 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
     for a in range(s.q):
         if w.psi[a] != Int32(0):
             held[Int(w.etap[a])] = Int32(1)
-    # dP/dz of the parameters whose prediction moves with phi; base of d2P/dz2
+    # the individual parameters at eta: dP/dz of the parameters whose prediction moves with phi; base of d2P/dz2
     var pz = Array[Float32, K * (K + MC)](fill=Float32(0.0))
     var pb = Vec8(0.0)
+    var ind_ok = True
     for k in range(s.k):
+        var e = Int(s.eta_of[k])
+        var kind = Int(s.eta_kind[k])
+        var tv = par.tv[k]
+        var pv = tv
+        var dfac = tv
+        if e >= 0 and kind == ETA_EXPONENTIAL:
+            pv = ex(ad(par.logtv[k], eta[e]))
+            dfac = pv
+        elif e >= 0 and kind == ETA_PROPORTIONAL:
+            pv = ml(tv, ad(Float32(1.0), eta[e]))
+            dfac = pv
+        elif e >= 0:
+            pv = ad(tv, eta[e])
+        if not (pv > Float32(0.0)) or not is_finite32(pv):
+            ind_ok = False
         if held[k] != Int32(0):
             continue
         for zz in range(zf):
-            pz[k * (K + MC) +zz] = ind.dpv(k * (K + MC + MQ) + zz)
-        var e = Int(s.eta_of[k])
-        pb[k] = par.tv[k] if (e >= 0 and Int(s.eta_kind[k]) == ETA_ADDITIVE) else ind.pv[k]
+            pz[k * (K + MC) + zz] = ml(dfac, par.dlogtv[k * (K + MC) + zz])
+        pb[k] = tv if (e >= 0 and kind == ETA_ADDITIVE) else pv
+    if not ind_ok:
+        row[0] = nan32()
+        return
     # d2 log TV / d theta_c^2 of a linear covariate effect: -dterm^2
     var l2 = Vec8(0.0)
     for e in range(s.c):
@@ -467,54 +451,110 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
             l2[e] = -sqr(par.dlogtv[Int(s.cov_param[e]) * (K + MC) +s.k + e])
     var g = Array[Float32, MP](fill=Float32(0.0))
     var lsum = Float32(0.0)
-    var dose = subject_dose[H](s, ind, ar, 0, rf, ri, r0, r1)
-    var fj = dose.jet()
-    for r in range(r0, r1):
-        var obs = _is_obs(ri, r)
-        dose.record(rf, ri, r, obs, fj)
-        if not obs:
-            continue
-        var t = obs_terms(s, par, fj.v, fj.v, rf[r * RF_STRIDE + RF_DV], True)
-        lsum = ad(lsum, t.lj)
-        var fz = Array[Float32, K + MC](fill=Float32(0.0))
+    if True:
+        # The sums over the observations from passes of eight-word numbers with unit directions on the structural
+        # parameters (lane nlme-passes-1; nlme/passes.mojo `pas_seed`, punit), no jet: A_k = sum a f_k,
+        # C_kl = sum (b f_k f_l + a f_kl), S_k = sum (da/ds) f_k; then the chains through dP/dz and d2P/dz2
+        # (P = base (dl dl' + d2 log TV)).
+        comptime ZK = K + MC
+        var a1 = Vec8(0.0)
+        var sks = Array[Float32, 2 * MKX](fill=Float32(0.0))
+        var ckl = Array[Float32, MKX * MKX](fill=Float32(0.0))
+        var z8 = Vec8(0.0)
+        var sd: HPtr = ar.jw() + HdLayout.SEED
+        comptime if not H:
+            var k0 = 0
+            while k0 < s.k:  # driver-loop: over the turns of seven lanes (two at eight parameters)
+                _ = pas_seed[1](s, par, eta, False, k0, z8, z8, z8, z8, -1, -1, -1, sd, True, -1)
+                var dose = HdDose[1](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
+                var fj = hconst[1](Float32(0.0))
+                for r in range(r0, r1):
+                    var obs = _is_obs(ri, r)
+                    dose.record(rf, ri, r, obs, fj)
+                    if not obs:
+                        continue
+                    var t = obs_terms(s, par, fj.w[0], fj.w[0], rf[r * RF_STRIDE + RF_DV], True)
+                    if k0 == 0:
+                        lsum = ad(lsum, t.lj)
+                        for sgi in range(s.nsig):
+                            var stt = _sig_terms(s, par, t, sgi, True)
+                            g[sg0 + sgi] = ad(g[sg0 + sgi], stt[0])
+                    for i in range(7):
+                        if k0 + i < s.k:
+                            a1[k0 + i] = ad(a1[k0 + i], ml(t.a, fj.w[1 + i]))
+                k0 += 7
+        else:
+            var first = True
+            for ks in range(s.k):
+                for grp in range((s.k - ks + 2) // 3):
+                    var tk = SIMD[DType.int32, 4](-1)
+                    for i in range(3):
+                        if ks + 3 * grp + i < s.k:
+                            tk[i] = Int32(ks + 3 * grp + i)
+                    _ = pas_seed[4](s, par, eta, False, 0, z8, z8, z8, z8, Int(tk[0]), Int(tk[1]), Int(tk[2]), sd,
+                                    True, ks)
+                    var dose = HdDose[4](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
+                    var fj = hconst[4](Float32(0.0))
+                    for r in range(r0, r1):
+                        var obs = _is_obs(ri, r)
+                        dose.record(rf, ri, r, obs, fj)
+                        if not obs:
+                            continue
+                        var t = obs_terms(s, par, fj.w[0], fj.w[0], rf[r * RF_STRIDE + RF_DV], True)
+                        var f_s = fj.w[1]
+                        if first:
+                            lsum = ad(lsum, t.lj)
+                        if first or grp == 0:
+                            for sgi in range(s.nsig):
+                                var stt = _sig_terms(s, par, t, sgi, True)
+                                if first:
+                                    g[sg0 + sgi] = ad(g[sg0 + sgi], stt[0])
+                                    for sgj in range(sgi, s.nsig):
+                                        _acc(hess, (sg0 + sgi) * p + sg0 + sgj, _sig_hess(s, par, t, sgi, sgj))
+                                if grp == 0:
+                                    sks[ks * 2 + sgi] = ad(sks[ks * 2 + sgi], ml(stt[1], f_s))
+                        if grp == 0:
+                            a1[ks] = ad(a1[ks], ml(t.a, f_s))
+                        for i in range(3):
+                            var l = Int(tk[i])
+                            if l >= 0:
+                                var x = ad(ml(t.b, ml(f_s, fj.w[2 + 2 * i])), ml(t.a, fj.w[3 + 2 * i]))
+                                ckl[ks * MKX + l] = ad(ckl[ks * MKX + l], x)
+                                if l != ks:
+                                    ckl[l * MKX + ks] = ad(ckl[l * MKX + ks], x)
+                    first = False
         for zz in range(zf):
             var acc = Float32(0.0)
             for k in range(s.k):
-                acc = ad(acc, ml(fj.d[k], pz[k * (K + MC) +zz]))
-            fz[zz] = acc
-            g[zz] = ad(g[zz], ml(t.a, acc))
-        for sgi in range(s.nsig):
-            var stt = _sig_terms(s, par, t, sgi, True)
-            g[sg0 + sgi] = ad(g[sg0 + sgi], stt[0])
-            comptime if H:
-                for zz in range(zf):
-                    _acc(hess, zz * p + sg0 + sgi, ml(stt[1], fz[zz]))
-                for sgj in range(sgi, s.nsig):
-                    _acc(hess, (sg0 + sgi) * p + sg0 + sgj, _sig_hess(s, par, t, sgi, sgj))
+                acc = ad(acc, ml(a1[k], pz[k * ZK + zz]))
+            g[zz] = ad(g[zz], acc)
         comptime if H:
-            # c[l, z1] = sum_k f_kl dP_k/dz1
-            var cl = Array[Float32, K * (K + MC)](fill=Float32(0.0))
-            for l in range(s.k):
-                for z1 in range(zf):
+            for zz in range(zf):
+                for sgi in range(s.nsig):
                     var acc = Float32(0.0)
                     for k in range(s.k):
-                        acc = ad(acc, ml(fj.h[hixk[K](k, l)], pz[k * (K + MC) +z1]))
-                    cl[l * (K + MC) +z1] = acc
+                        acc = ad(acc, ml(sks[k * 2 + sgi], pz[k * ZK + zz]))
+                    _acc(hess, zz * p + sg0 + sgi, acc)
             for z1 in range(zf):
+                var cl = Vec8(0.0)
+                for l in range(s.k):
+                    var acc = Float32(0.0)
+                    for k in range(s.k):
+                        acc = ad(acc, ml(ckl[k * MKX + l], pz[k * ZK + z1]))
+                    cl[l] = acc
                 for z2 in range(z1, zf):
                     var fzz = Float32(0.0)
                     for l in range(s.k):
-                        fzz = ad(fzz, ml(cl[l * (K + MC) +z1], pz[l * (K + MC) +z2]))
+                        fzz = ad(fzz, ml(cl[l], pz[l * ZK + z2]))
                     for k in range(s.k):
                         if held[k] == Int32(0):
-                            fzz = ad(fzz, ml(ml(fj.d[k], pb[k]),
-                                             ml(par.dlogtv[k * (K + MC) +z1], par.dlogtv[k * (K + MC) +z2])))
+                            fzz = ad(fzz, ml(ml(a1[k], pb[k]), ml(par.dlogtv[k * ZK + z1], par.dlogtv[k * ZK + z2])))
                     if z1 == z2 and z1 >= s.k:
                         var e = z1 - s.k
                         var k = Int(s.cov_param[e])
                         if Int(s.cov_kind[e]) == COV_LINEAR and held[k] == Int32(0):
-                            fzz = ad(fzz, ml(ml(fj.d[k], pb[k]), l2[e]))
-                    _acc(hess, z1 * p + z2, ad(ml(t.b, ml(fz[z1], fz[z2])), ml(t.a, fzz)))
+                            fzz = ad(fzz, ml(ml(a1[k], pb[k]), l2[e]))
+                    _acc(hess, z1 * p + z2, fzz)
     # ---- the prior: eta' Lam eta + log|OMEGA|, eta_a = psi_a - log TV_k(phi) for a psi-held eta
     var v = matvec5(par.lam, s.q, eta)
     lsum = ad(lsum, ad(dot5(eta, v, s.q), par.logdet_om))

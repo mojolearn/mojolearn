@@ -18,15 +18,14 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.host_parallel import host_parallelize
-from nlme.jet import NlmeArena
-from nlme.layout import MQ, OUT_STRIDE, NLME_PASSES
+from nlme.layout import MQ, OUT_STRIDE
 from nlme.passes import TASK_OBJ, pas_stage_subject
 from nlme.passes_columns import pas_device_subject
 from nlme.spec import NF, NI
-from nlme.hd import HW
-from nlme.pk_hd import HdLayout
+from nlme.hd import NlmeArena, HW
+from nlme.pk import HdLayout
 from nlme.laplace_hd import (
-    CW, lap_np2, lap_np3, lap_stage_search, lap_stage_pair, lap_stage_mid, lap_stage_trace, lap_stage_final,
+    CW, lap_np2, lap_np3, lap_stage_pair, lap_stage_mid, lap_stage_trace, lap_stage_final,
 )
 
 comptime LAP_TPB = 64
@@ -39,22 +38,6 @@ def lap_ws_words(threads: Int) -> Int:
         return 1
     else:
         return max(1, threads) * HdLayout.WORDS
-
-
-def nlme_lap_search_kernel(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, eta_in: NF,
-                           eta_out: NF, ws: NF, n_sub: Int32):
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if t >= Int(n_sub):
-        return
-    comptime if TARGET_HAS_APPLE_GPU:
-        var lw = Array[Float32, HdLayout.WORDS](uninitialized=True)
-        var lp: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        lap_stage_search(sp, fs, phi, rf, ri, off, cov, Int(ncov), eta_in, eta_out, t, NlmeArena(lp, lp + HdLayout.E))
-        # the local words were used through lp: named here, after the body (AGENTS.md part 6)
-        _ = lw^
-    else:
-        var wp = ws + t * HdLayout.WORDS
-        lap_stage_search(sp, fs, phi, rf, ri, off, cov, Int(ncov), eta_in, eta_out, t, NlmeArena(wp, wp + HdLayout.E))
 
 
 def nlme_lap_pair_kernel(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, eta: NF, r2: NF,
@@ -116,16 +99,11 @@ def lap_device_evaluate(
     """One Laplace evaluation on the device: the stages launched in order on the one stream (no host step and no
     read between them; the caller's fixed-tree sums read the output words). Without the gradient the last two
     stages are not launched."""
-    comptime if NLME_PASSES:
-        # the arm (lane nlme-passes-1): the search is the passes' subject stage, the one kernel that holds the
-        # gradient algebra's dosing run for every method (the same search rule and operations: the same eta-hat);
-        # for Laplace it writes eta-hat alone (`rec`, `dg`, `st` are that kernel's other tasks' words, not touched)
-        pas_device_subject(ctx, TASK_OBJ, sp, fs, phi, rf, ri, off, cov, ncov, eta_in, eta_out, rec, carry, y_out, dg,
-                           st, False, False, ws, n_sub)
-    else:
-        ctx.enqueue_function[nlme_lap_search_kernel](
-            sp, fs, phi, rf, ri, off, cov, Int32(ncov), eta_in, eta_out, ws, Int32(n_sub),
-            grid_dim=(_lap_blocks(n_sub), 1, 1), block_dim=(LAP_TPB, 1, 1))
+    # the search is the passes' subject stage (lane nlme-passes-1), the one kernel that holds the gradient algebra's
+    # dosing run for every method; for Laplace it writes eta-hat alone (`rec`, `dg`, `st` are that kernel's other
+    # tasks' words, not touched)
+    pas_device_subject(ctx, TASK_OBJ, sp, fs, phi, rf, ri, off, cov, ncov, eta_in, eta_out, rec, carry, y_out, dg,
+                       st, False, False, ws, n_sub)
     ctx.enqueue_function[nlme_lap_pair_kernel](
         sp, fs, phi, rf, ri, off, cov, Int32(ncov), eta_out, r2, ws, Int32(n_sub * np2),
         grid_dim=(_lap_blocks(n_sub * np2), 1, 1), block_dim=(LAP_TPB, 1, 1))
@@ -151,12 +129,9 @@ def lap_host_evaluate(sp: NI, fsp: NF, php: NF, rf: NF, ri: NI, off: NI, cov: NF
                         imm carry, imm outp}:
         var aw = Array[Float32, HdLayout.WORDS](uninitialized=True)
         var ap: NF = aw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        comptime if NLME_PASSES:
-            # the arm: the passes' subject stage (see `lap_device_evaluate`); Laplace touches eta-hat alone
-            pas_stage_subject(TASK_OBJ, sp, fsp, php, rf, ri, off, cov, ncov, ein, eout, carry, carry, outp, carry,
-                              carry, False, False, t, NlmeArena(ap, ap + HdLayout.E))
-        else:
-            lap_stage_search(sp, fsp, php, rf, ri, off, cov, ncov, ein, eout, t, NlmeArena(ap, ap + HdLayout.E))
+        # the passes' subject stage (see `lap_device_evaluate`); Laplace touches eta-hat alone
+        pas_stage_subject(TASK_OBJ, sp, fsp, php, rf, ri, off, cov, ncov, ein, eout, carry, carry, outp, carry,
+                          carry, False, False, t, NlmeArena(ap, ap + HdLayout.E))
         _ = aw^
 
     def pair(g: Int) {imm sp, imm fsp, imm php, imm rf, imm ri, imm off, imm cov, imm ncov, imm eout, imm r2}:

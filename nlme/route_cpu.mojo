@@ -8,15 +8,15 @@ Every instantiation runs in the host binaries' units (the vendor word 0 tables):
 column beside its kernels); the host bits are the host binaries' own, the CPU column's. The choice is the all-in-one
 column's (nlme/column_route.mojo), once per public call; one native call runs it. python/mojolearn/_pmx_estimator.py
 loads the host units at import on a GPU installation for this route."""
-from nlme.layout import MK, MK3, MKX, NLME_LAPLACE_BUILT
+from nlme.layout import MK, MK3, MKX
 from nlme.records import NlmeRecords
 from nlme.driver import NlmeFitResult
 from nlme.fit import NlmeColumn, NlmeRequest
 from nlme.saem_types import SaemSettings, SaemFitResult
 from nlme.column_route import nlme_three, nlme_ext, nlme_laplace, nlme_ext_records
 from nlme.unit_abi import (
-    nlme_unit_fit, nlme_unit_predict, nlme_unit_simulate, nlme_unit_fit_saem, NLME_UNIT_BASE_HOST, NLME_UNIT_K3L_HOST,
-    NLME_UNIT_KX_HOST, NLME_UNIT_KXL_HOST, NLME_VENDOR_CPU,
+    nlme_unit_fit, nlme_unit_predict, nlme_unit_simulate, nlme_unit_fit_saem, NLME_UNIT_BASE_HOST,
+    NLME_UNIT_KX_HOST, NLME_VENDOR_CPU,
 )
 
 
@@ -26,14 +26,8 @@ struct NlmeCpuRoute(NlmeColumn):
         var lap = nlme_laplace(req)
         if nlme_ext(req):
             nlme_ext_records(rec, req)
-            if lap:
-                comptime if NLME_LAPLACE_BUILT:
-                    return nlme_unit_fit[NLME_UNIT_KXL_HOST](NLME_VENDOR_CPU, MKX, True, rec^, req)
             return nlme_unit_fit[NLME_UNIT_KX_HOST](NLME_VENDOR_CPU, MKX, False, rec^, req)
         if nlme_three(req):
-            if lap:
-                comptime if NLME_LAPLACE_BUILT:
-                    return nlme_unit_fit[NLME_UNIT_K3L_HOST](NLME_VENDOR_CPU, MK3, True, rec^, req)
             return nlme_unit_fit[NLME_UNIT_BASE_HOST](NLME_VENDOR_CPU, MK3, False, rec^, req)
         return nlme_unit_fit[NLME_UNIT_BASE_HOST](NLME_VENDOR_CPU, MK, lap, rec^, req)
 

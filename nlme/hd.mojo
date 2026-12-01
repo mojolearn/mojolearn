@@ -28,6 +28,33 @@ comptime Words = SIMD[DType.float32, 8]
 comptime HPtr = MutPointer[Float32, MutAnyOrigin]
 
 
+# THE THREAD'S WORDS (moved here from the deleted nlme/jet.mojo): the two pointers of one thread's workspace, the
+# dosing engine's words and the number words (nlme/pk.mojo `HdLayout`). Its pointer fields are untracked-origin
+# pointers (a struct field cannot expose AnyOrigin), handed out as any-origin words by `ew()` / `jw()`; no other nlme
+# struct holds a workspace pointer (they keep Int word offsets and read through their NlmeArena).
+comptime ArenaWords = MutPointer[Float32, MutUntrackedOrigin]
+
+
+struct NlmeArena(TrivialRegisterPassable):
+    var ew_p: ArenaWords
+    var jw_p: ArenaWords
+
+    @always_inline
+    def __init__(out self, ew: HPtr, jw: HPtr):
+        self.ew_p = ew.unsafe_origin_cast[MutUntrackedOrigin]()
+        self.jw_p = jw.unsafe_origin_cast[MutUntrackedOrigin]()
+
+    @always_inline
+    def ew(self) -> HPtr:
+        """The engine words of this thread (contiguous)."""
+        return self.ew_p.unsafe_origin_cast[MutAnyOrigin]()
+
+    @always_inline
+    def jw(self) -> HPtr:
+        """The number words of this thread (contiguous)."""
+        return self.jw_p.unsafe_origin_cast[MutAnyOrigin]()
+
+
 @fieldwise_init
 struct HD[A: Int](ImplicitlyCopyable, Movable):
     var w: Words

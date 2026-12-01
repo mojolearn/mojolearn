@@ -27,7 +27,6 @@ q (k + nsig), run-time numbers), so one kernel per stage serves every width. Eac
 run by the device kernels and by the host (nlme/laplace_hd_columns.mojo).
 """
 from nlme.arith import ml, ad, sb, dv, ex, is_finite32, nan32, CSum, cadd, lg
-from nlme.jet import NlmeArena
 from nlme.layout import (
     MQ, MC, MKX, ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED1, ETA_EXPONENTIAL, ETA_PROPORTIONAL,
     RF_DV, RF_STRIDE, OUT_STRIDE, OUT_LO, SP_EXT,
@@ -36,9 +35,9 @@ from nlme.small_linalg import (
     Mat5, Vec8, mat5_zero, chol5, chol_logdet, chol_solve, chol_inverse, lower_inverse, matvec5, dot5,
 )
 from nlme.spec import Spec, SubjectParams, subject_params, spec_read, NF, NI
-from nlme.subject import Inner, resid_var, _vf, _is_obs, _omega_grads
-from nlme.hd import HD, HW, HPtr, hconst, hload, hstore, hadd, hsub, hscale, haddc, hmul, hexp, hrecip, hlog
-from nlme.pk_hd import HdDose, HdLayout
+from nlme.subject import _is_obs, _omega_grads
+from nlme.hd import NlmeArena, HD, HW, HPtr, hconst, hload, hstore, hadd, hsub, hscale, haddc, hmul, hexp, hrecip, hlog
+from nlme.pk import HdDose, HdLayout
 
 #: every body reads the spec at the widest width (the spec words are the same at every width)
 comptime KS = MKX
@@ -128,115 +127,9 @@ def lap_resid[A: Int](s: Spec[KS], par: SubjectParams[KS], f: HD[A], y: Float32,
     return hadd(hmul(hmul(rr, rr), hrecip(v)), hlog(v))
 
 
-@always_inline
-def lap_inner_eval(s: Spec[KS], par: SubjectParams[KS], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
-                   ar: NlmeArena) -> Inner:
-    """l(eta), dl/deta and the Gauss-Newton matrix M at eta (nlme/subject.mojo `_inner_eval_called` with
-    interaction), from one pass of the gradient algebra."""
-    var res = Inner(Vec8(0.0), mat5_zero(), Float32(0.0), True)
-    if not lap_seed[1](s, par, eta, Vec8(0.0), Vec8(0.0), -1, ar.jw() + HdLayout.SEED):
-        res.ok = False
-        res.l = nan32()
-        return res^
-    var dose = HdDose[1](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
-    var fj = hconst[1](Float32(0.0))
-    for r in range(r0, r1):
-        var obs = _is_obs(ri, r)
-        dose.record(rf, ri, r, obs, fj)
-        if not obs:
-            continue
-        var f = fj.w[0]
-        var rr = sb(rf[r * RF_STRIDE + RF_DV], f)
-        var v = resid_var(s, par, f)
-        var iv = dv(Float32(1.0), v)
-        var vf = _vf(s, par, f)
-        var r2iv = ml(ml(rr, rr), iv)
-        res.l = ad(res.l, ad(r2iv, lg(v)))
-        var a = ad(ml(Float32(-2.0), ml(rr, iv)), ml(sb(iv, ml(r2iv, iv)), vf))
-        var w = ad(iv, ml(Float32(0.5), ml(ml(vf, vf), ml(iv, iv))))
-        for i in range(s.q):
-            res.g[i] = ad(res.g[i], ml(a, fj.w[1 + i]))
-            for j in range(s.q):
-                res.m[i * MQ + j] = ad(res.m[i * MQ + j], ml(w, ml(fj.w[1 + i], fj.w[1 + j])))
-    var le = matvec5(par.lam, s.q, eta)
-    res.l = ad(res.l, dot5(eta, le, s.q))
-    for i in range(s.q):
-        res.g[i] = ad(res.g[i], ml(Float32(2.0), le[i]))
-        for j in range(s.q):
-            res.m[i * MQ + j] = ad(res.m[i * MQ + j], par.lam[i * MQ + j])
-    if not is_finite32(res.l):
-        res.ok = False
-    return res^
-
-
-@always_inline
-def lap_search(s: Spec[KS], par: SubjectParams[KS], eta0: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
-               ar: NlmeArena) -> Vec8:
-    """eta-hat: nlme/subject.mojo `inner_search`'s rule (Newton steps on 2 M, each backtracked until l decreases,
-    at most `maxinner` steps, a start that is not finite or not evaluable restarts at 0), written as ONE loop
-    around ONE evaluation site so the dosing pass is compiled once."""
-    var eta = eta0
-    for a in range(s.q):
-        if not is_finite32(eta[a]):
-            eta = Vec8(0.0)
-            break
-    var trial = eta
-    var mode = 0          # 0: the start, 1: the restart at 0, 2: a line-search trial
-    var cur = Inner(Vec8(0.0), mat5_zero(), Float32(0.0), True)
-    var step = Vec8(0.0)
-    var slope = Float32(0.0)
-    var biggest = Float32(0.0)
-    var t = Float32(1.0)
-    var steps = 0
-    var halvings = 0
-    while True:  # driver-loop: over one subject's inner evaluations (bounded: 2 + maxinner x 30)
-        var nxt = lap_inner_eval(s, par, trial, rf, ri, r0, r1, ar)
-        if mode == 0:
-            if not nxt.ok:
-                trial = Vec8(0.0)
-                mode = 1
-                continue
-            eta = trial
-            cur = nxt^
-        elif mode == 1:
-            eta = Vec8(0.0)
-            if not nxt.ok:
-                break
-            cur = nxt^
-        else:
-            if nxt.ok and nxt.l <= ad(cur.l, ml(Float32(1.0e-4), ml(t, slope))):
-                eta = trial
-                cur = nxt^
-                steps += 1
-                if biggest < s.inner_tol:
-                    break
-            else:
-                t = ml(t, Float32(0.5))
-                halvings += 1
-                if halvings == 30:
-                    break
-                for a in range(s.q):
-                    trial[a] = ad(eta[a], ml(t, step[a]))
-                continue
-        # a new Newton step from `cur`
-        if steps >= s.maxinner:
-            break
-        var lm = cur.m.copy()
-        if not chol5(lm, s.q):
-            break
-        step = chol_solve(lm, s.q, cur.g)
-        biggest = Float32(0.0)
-        for a in range(s.q):
-            step[a] = ml(Float32(-0.5), step[a])
-            biggest = max(biggest, abs(step[a]))
-        slope = dot5(cur.g, step, s.q)
-        t = Float32(1.0)
-        halvings = 0
-        trial = Vec8(0.0)
-        for a in range(s.q):
-            trial[a] = ad(eta[a], step[a])
-        mode = 2
-    return eta
+# TOMBSTONE: MOJOLEARN_NLME_JETS (replaced on size by Andrew's direction, 2026-12-01) deleted 2026-12-01 by lane
+# nlme-passes-1: `lap_inner_eval`, `lap_search` and `lap_stage_search` (the Laplace passes' own copy of the inner search: the search is nlme/passes.mojo's subject stage, the one kernel that holds the gradient algebra's dosing run for every method; same rule, same operations, same eta-hat); code recoverable at a2ac2eb1da.
+# Restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NLME_JETS.patch
 
 
 @always_inline
@@ -275,18 +168,6 @@ def _eta_at(eta: NF, t: Int, q: Int) -> Vec8:
 
 
 # ------------------------------------------------------------------------------------------------ the five stages
-
-@always_inline
-def lap_stage_search(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta_in: NF, eta_out: NF,
-                     t: Int, ar: NlmeArena):
-    var s = lap_spec(sp, fs)
-    var par = subject_params(s, phi, cov + t * ncov)
-    var eta = Vec8(0.0)
-    if par.ok:
-        eta = lap_search(s, par, _eta_at(eta_in, t, s.q), rf, ri, Int(off[t]), Int(off[t + 1]), ar)
-    for a in range(MQ):
-        eta_out[t * MQ + a] = eta[a]
-
 
 @always_inline
 def lap_stage_pair(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta: NF, r2: NF, g: Int,

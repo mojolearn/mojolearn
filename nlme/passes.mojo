@@ -4,7 +4,7 @@
 nlme/layout.mojo NLME_PASSES). The objectives of nlme/subject.mojo (its module note has the notation) and their
 exact outer gradients, the diagnostics, the EBV variances and the simulation, computed with NO jet over the
 structural parameters: every derivative is a directional derivative carried by an eight-word number (nlme/hd.mojo)
-through the one catalogue of nlme/pk_hd.mojo, so each body below is ONE size at every width (MK, MK3, MKX).
+through the one catalogue of nlme/pk.mojo, so each body below is ONE size at every width (MK, MK3, MKX).
 
 THREE STAGES per objective evaluation, their state in buffers:
 
@@ -39,7 +39,7 @@ variances and, under the arm, the Laplace passes' search (nlme/laplace_hd.mojo):
 algebra's dosing run once. The simulation is the value-only number (HD[0]).
 """
 from nlme.arith import ml, ad, sb, dv, ex, lg, sq, sqr, is_finite32, nan32, CSum, cadd
-from nlme.jet import NlmeArena
+from nlme.hd import NlmeArena
 from nlme.layout import (
     MQ, MC, MKX, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE, ETA_EXPONENTIAL, ETA_PROPORTIONAL,
     RF_DV, RF_STRIDE, OUT_STRIDE, OUT_LO, SP_EXT, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES, DG_STRIDE, ST_STRIDE,
@@ -52,7 +52,7 @@ from nlme.spec import Spec, SubjectParams, subject_params, spec_read, NF, NI
 from nlme.subject import Inner, resid_var, _vf, _is_obs, _omega_grads, obs_terms, _sig_terms, _sig_vs
 from nlme.diagnostics import nlme_normal
 from nlme.hd import HD, HW, HPtr, hconst, hstore, hadd, haddc, hmul, hexp
-from nlme.pk_hd import HdDose, HdLayout
+from nlme.pk import HdDose, HdLayout
 
 #: every body reads the spec at the widest width (the spec words are the same at every width)
 comptime KS = MKX
@@ -148,26 +148,30 @@ def _eta_at(eta: NF, t: Int, q: Int) -> Vec8:
 
 
 @always_inline
-def pas_seed[A: Int](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, lane_eta: Bool, k0: Int, d1: Vec8, te0: Vec8,
-                     te1: Vec8, te2: Vec8, tk0: Int, tk1: Int, tk2: Int, sd: HPtr) -> Bool:
+def pas_seed[K: Int, //, A: Int](s: Spec[K], par: SubjectParams[K], eta: Vec8, lane_eta: Bool, k0: Int, d1: Vec8,
+                                 te0: Vec8, te1: Vec8, te2: Vec8, tk0: Int, tk1: Int, tk2: Int, sd: HPtr,
+                                 punit: Bool, sk: Int) -> Bool:
     """The structural parameters as numbers of this pass, into the seed words: P_k from log TV_k and its eta, each
     carrying the pass's directions. A = 1: lane 1 + a is d / d eta_a (`lane_eta`), else lane 1 + i is
-    d / dlog TV_{k0 + i}. A = 4: s moves eta along d1; t_i moves eta along te_i or log TV_{tk_i}."""
+    d / dlog TV_{k0 + i}. A = 4: s moves eta along d1; t_i moves eta along te_i or log TV_{tk_i}. `punit` (SAEM's
+    derivatives, nlme/saem.mojo): the directions are units on the parameters themselves instead: lane 1 + i is
+    d / dP_{k0 + i}; at A = 4 s is P_sk and t_i is P_{tk_i}."""
     var ok = True
     for k in range(s.k):
         var e = Int(s.eta_of[k])
         var kind = Int(s.eta_kind[k])
         var lt = hconst[A](par.logtv[k])
         comptime if A == 1:
-            if not lane_eta and k >= k0 and k - k0 < 7:
+            if not lane_eta and not punit and k >= k0 and k - k0 < 7:
                 lt.w[1 + k - k0] = Float32(1.0)
         comptime if A == 4:
-            if tk0 == k:
-                lt.w[2] = Float32(1.0)
-            if tk1 == k:
-                lt.w[4] = Float32(1.0)
-            if tk2 == k:
-                lt.w[6] = Float32(1.0)
+            if not punit:
+                if tk0 == k:
+                    lt.w[2] = Float32(1.0)
+                if tk1 == k:
+                    lt.w[4] = Float32(1.0)
+                if tk2 == k:
+                    lt.w[6] = Float32(1.0)
         var x: HD[A]
         if e >= 0:
             var he = hconst[A](eta[e])
@@ -191,10 +195,55 @@ def pas_seed[A: Int](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, lane_eta: B
         else:
             x = hexp(lt)
             x.w[0] = par.tv[k]
+        if punit:
+            comptime if A == 1:
+                if k >= k0 and k - k0 < 7:
+                    x.w[1 + k - k0] = Float32(1.0)
+            comptime if A == 4:
+                if sk == k:
+                    x.w[1] = Float32(1.0)
+                if tk0 == k:
+                    x.w[2] = Float32(1.0)
+                if tk1 == k:
+                    x.w[4] = Float32(1.0)
+                if tk2 == k:
+                    x.w[6] = Float32(1.0)
         if not (x.w[0] > Float32(0.0)) or not is_finite32(x.w[0]):
             ok = False
         hstore(x, sd + k * HW)
     return ok
+
+
+@always_inline
+def pas_data[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
+                         ar: NlmeArena, want_resid: Bool, mut rs: SIMD[DType.float32, 2]) -> Float32:
+    """nlme/saem.mojo `saem_data` (and, `want_resid`, `saem_resid` into `rs`) over the value-only number:
+    D(eta) = sum_j (r_j^2 / V_j + log V_j); NaN where the model is not defined."""
+    var z8 = Vec8(0.0)
+    rs = SIMD[DType.float32, 2](0.0)
+    if not pas_seed[0](s, par, eta, False, 0, z8, z8, z8, z8, -1, -1, -1, ar.jw() + HdLayout.SEED, False, -1):
+        rs[0] = nan32()
+        rs[1] = nan32()
+        return nan32()
+    var dose = HdDose[0](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
+    var fj = hconst[0](Float32(0.0))
+    var l = Float32(0.0)
+    for r in range(r0, r1):
+        var obs = _is_obs(ri, r)
+        dose.record(rf, ri, r, obs, fj)
+        if not obs:
+            continue
+        var f = fj.w[0]
+        var rr = sb(rf[r * RF_STRIDE + RF_DV], f)
+        if want_resid:
+            rs[0] = ad(rs[0], sqr(rr))
+            rs[1] = ad(rs[1], sqr(dv(rr, f)))
+        else:
+            var v = resid_var(s, par, f)
+            l = ad(l, ad(dv(sqr(rr), v), lg(v)))
+    if not is_finite32(l):
+        return nan32()
+    return l
 
 
 @always_inline
@@ -207,7 +256,7 @@ def pas_eval(s: Spec[KS], par: SubjectParams[KS], eta: Vec8, mode: Int, k0: Int,
     lsum = CSum(Float32(0.0), Float32(0.0))
     var every = mode == EV_PRED or mode == EV_IPRED
     var z8 = Vec8(0.0)
-    if not pas_seed[1](s, par, eta, mode != EV_F0, k0, z8, z8, z8, z8, -1, -1, -1, ar.jw() + HdLayout.SEED):
+    if not pas_seed[1](s, par, eta, mode != EV_F0, k0, z8, z8, z8, z8, -1, -1, -1, ar.jw() + HdLayout.SEED, False, -1):
         res.ok = False
         res.l = nan32()
         if every:
@@ -638,7 +687,7 @@ def pas_stage_pass(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, nc
     if not fo:
         eta = _eta_at(eta_p, t, s.q)
     if not pas_seed[4](s, par, eta, False, 0, d1, te0, te1, te2, Int(tk[0]), Int(tk[1]), Int(tk[2]),
-                       ar.jw() + HdLayout.SEED):
+                       ar.jw() + HdLayout.SEED, False, -1):
         res[P_L] = nan32()
         return
     var interaction = s.method != METHOD_FOCE
@@ -845,7 +894,7 @@ def pas_stage_simulate(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF
     var r0 = Int(off[t])
     var r1 = Int(off[t + 1])
     var z8 = Vec8(0.0)
-    var ok = pas_seed[0](s, par, et, False, 0, z8, z8, z8, z8, -1, -1, -1, ar.jw() + HdLayout.SEED) and par.ok
+    var ok = pas_seed[0](s, par, et, False, 0, z8, z8, z8, z8, -1, -1, -1, ar.jw() + HdLayout.SEED, False, -1) and par.ok
     var dose = HdDose[0](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
     var fj = hconst[0](Float32(0.0))
     for r in range(r0, r1):
