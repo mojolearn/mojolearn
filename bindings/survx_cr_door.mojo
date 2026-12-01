@@ -261,6 +261,10 @@ def survx_cs_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var alpha = family_raw_get(model, "alpha")
     var am = mods.module("array")
     var fitters = Python.dict()
+    # The same models in cause order (ascending), for `digest_`: the digest walk enters a dictionary only when its
+    # keys are text, and `fitters_` is keyed by the integer cause (python/mojolearn/_digest_rows_survx.py). One list
+    # and one append per cause, once per fit; nothing in a loop over subjects.
+    var listed = Python.list()
     var k_count = len(causes)
     var params = List[Float64](length=k_count * p, fill=0.0)
     var errors = List[Float64](length=k_count * p, fill=0.0)
@@ -290,10 +294,12 @@ def survx_cs_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
         _ = got^  # gp and sp read them through the loop above
         _ = se^
         py_setitem(fitters, PythonObject(Int(causes[c])), fitted)
+        _ = py_call(listed.append, fitted)
     var cause_list = List[Float64](length=k_count, fill=0.0)
     for c in range(k_count):  # small-loop(the distinct causes: a handful)
         cause_list[c] = causes[c]
     py_setattr(model, "fitters_", fitters)
+    py_setattr(model, "_fitters", listed)
     py_setattr(model, "causes_", _f64_out(cause_list, Python.tuple(k_count), am, context))
     py_setattr(model, "params_", _f64_out(params, Python.tuple(k_count, p), am, context))
     py_setattr(model, "standard_errors_", _f64_out(errors, Python.tuple(k_count, p), am, context))

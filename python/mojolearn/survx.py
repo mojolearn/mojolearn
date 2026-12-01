@@ -8,6 +8,8 @@ and publishes the results (lane nf-survx, 2026-12-01).
 """
 from ._survx_door import CALL as _CALL, CONTEXT as _CONTEXT
 from ._survx_door import AJ_FIT, AJ_AT, FG_FIT, FG_PREDICT, CS_FIT, CS_PREDICT, AFT_FIT, AFT_PREDICT
+from ._mode import CheckMixin as _CheckMixin
+from . import _digest_rows_survx  # noqa: F401 - this family's digest rows, before its classes (lane cov-nf-b)
 
 __all__ = ["AalenJohansenFitter", "FineGrayFitter", "CauseSpecificCoxFitter", "WeibullAFTFitter",
            "ExponentialAFTFitter", "LogNormalAFTFitter", "LogLogisticAFTFitter"]
@@ -23,7 +25,7 @@ _PERCENTILE = 2
 _EXPECTATION = 3
 
 
-class AalenJohansenFitter:
+class AalenJohansenFitter(_CheckMixin):
     """Aalen-Johansen estimate of the cumulative incidence of one cause among competing risks.
 
     Follows lifelines' ``AalenJohansenFitter``: the probability of having had an event of the cause of interest by
@@ -68,6 +70,9 @@ class AalenJohansenFitter:
         Name of the estimate.
     n_samples_ : int
         Number of subjects in the fit.
+    digest_ : str
+        The hash of the fitted state that decides this estimate's answers, the same on every machine within one
+        Mojolearn version; `training_digest_` hashes the fit's records (none: the estimate has no iterations).
 
     Examples
     --------
@@ -140,7 +145,7 @@ class AalenJohansenFitter:
         return _CALL(AJ_AT, (self, times), _CONTEXT)
 
 
-class FineGrayFitter:
+class FineGrayFitter(_CheckMixin):
     """Fine-Gray proportional subdistribution hazards regression for one cause among competing risks.
 
     The coefficients describe the effect of the covariates on the cumulative incidence of the cause of interest.
@@ -179,6 +184,10 @@ class FineGrayFitter:
         Number of subjects.
     n_rows_ : int
         Number of weighted rows the subjects were written as.
+    digest_ : str
+        The hash of the fitted state that decides this model's answers, the same on every machine within one
+        Mojolearn version; `training_digest_` hashes the fit's records (the score, log-likelihoods, concordance,
+        iterations and convergence).
 
     Examples
     --------
@@ -257,7 +266,7 @@ class FineGrayFitter:
         return _CALL(FG_PREDICT, (self, X, times), _CONTEXT)
 
 
-class _CauseCoxModel:
+class _CauseCoxModel(_CheckMixin):
     """One cause's fitted Cox model inside ``CauseSpecificCoxFitter.fitters_``: the attributes of a fitted
     ``CoxPHFitter`` (``params_``, ``summary``, ``baseline_hazard_``, ...) and ``event_of_interest_``."""
 
@@ -268,7 +277,7 @@ class _CauseCoxModel:
     breakpoints = None
 
 
-class CauseSpecificCoxFitter:
+class CauseSpecificCoxFitter(_CheckMixin):
     """Cause-specific Cox proportional hazards models for competing risks.
 
     One Cox model per cause, each treating the events of the other causes as censored, fitted by the same
@@ -300,6 +309,10 @@ class CauseSpecificCoxFitter:
         Their standard errors.
     n_samples_ : int
         Number of subjects.
+    digest_ : str
+        The hash of the fitted state that decides this model's answers, the same on every machine within one
+        Mojolearn version; `training_digest_` hashes the fit's records (each cause's model's score, log-likelihoods,
+        iterations and convergence).
 
     Examples
     --------
@@ -365,7 +378,7 @@ class CauseSpecificCoxFitter:
         return _CALL(CS_PREDICT, (self, X, times, event_of_interest), _CONTEXT)
 
 
-class _AFTFitter:
+class _AFTFitter(_CheckMixin):
     _KIND = _WEIBULL
 
     def __init__(self, alpha=0.05, penalizer=0.0, l1_ratio=0.0, fit_intercept=True, model_ancillary=False, *,
@@ -521,6 +534,10 @@ _AFT_PARAMS = """
         Whether a convergence test stopped the iterations.
     n_samples_ : int
         Number of subjects.
+    digest_ : str
+        The hash of the fitted state that decides this model's answers, the same on every machine within one
+        Mojolearn version; `training_digest_` hashes the fit's records (the score, log-likelihood, criteria,
+        iterations and convergence).
 """
 
 
