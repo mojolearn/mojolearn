@@ -85,6 +85,20 @@ MIRRORS_OUT = ROOT / "docs" / "plans" / "COVERAGE_FOUR_ONE_BODY_2026-12-01.tsv"
 DIGEST_VALUE = PKG / "_mode.py"
 
 PROPERTIES = ("fault", "lanes", "cpu", "gpu", "digest", "one_body")
+#: The only names that may stay without a GPU path (Andrew, 2026-12-01: parsing text or files, a constant, a pure
+#: parameter computation), each with its reason.
+GPU_CANNOT = {
+    "mojolearn.host_model": "reads a saved model file into its CPU copy (file parsing); the GPU path of the same "
+                            "model is the estimator's own `load` and answer methods",
+    "mojolearn.host_predict": "the CPU copy of a saved model's predict by definition; the GPU path is the "
+                              "estimator's `predict` on the same file's model",
+    "mojolearn.host_predict_proba": "the CPU copy of a saved model's predict_proba by definition; the GPU path is "
+                                    "the estimator's `predict_proba`",
+    "mojolearn.ensemble.catboost_auto_learning_rate": "a pure parameter computation: a scalar setting from scalar "
+                                                      "arguments",
+    "mojolearn.johnson_lindenstrauss_min_dim": "a pure parameter computation: a dimension from scalar arguments",
+}
+
 #: Lanes that walk the public class registry by name (tools/endpoint_arm_reach.py GENERIC_LANE_PREFIXES): their source
 #: does not name the classes they run.
 GENERIC_LANE_PREFIXES = ("generic-", "check-generic-")
@@ -658,7 +672,12 @@ def build():
             other = "gpu" if side == "cpu" else "cpu"
             if all_scoped and side not in scoped:
                 why = next(scope[e["endpoint"]][1] for e in numerical if e["endpoint"] in scope)
-                row[side] = "cannot:" + why
+                if side == "gpu" and name not in GPU_CANNOT:
+                    # Andrew, 2026-12-01 (the GPU-gap round): every method gets a GPU path; a reviewed host-only
+                    # scope is a gap unless the name is one of GPU_CANNOT's kinds
+                    row[side] = "gap:no GPU path (host only: " + why + ")"
+                else:
+                    row[side] = "cannot:" + (GPU_CANNOT.get(name, why) if side == "gpu" else why)
                 need.discard(side)
             elif not fs.get(side, True) and (fs.get("cpu") or fs.get("gpu")) and not linked[side]:
                 # the family ships no binding for the side and no arm on its lanes faults that side (the stats
