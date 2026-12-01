@@ -28,10 +28,10 @@ from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call, py_type
+from bindings.py_balanced import py_call, py_type, py_setitem
 from bindings.py_attr import py_attr
 from bindings.tensor_view import shape_text
-from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admitted_unfilled
+from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admitted_unfilled, admitted_zeros
 from core.hostptr import f64_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from providers.python.function_device_boundary_door import function_device_admit
@@ -39,7 +39,9 @@ from providers.python.estimator_binding_pyapi_door import estimator_binding_devi
 from std.memory import bitcast
 from signal.sig_math import C64, m64, sqrt64
 from bindings.x_fft_door import _complex_array, _admit_input, _WANT_COMPLEX_ONLY
+from signal.wavelets import WaveletFilters, wavelet_order, dwt_max_level, CwtTables, cwt_kind, cwt_taps
 from signal.sig_body import (
+    SIG_EXT_ZERO, SIG_EXT_CONSTANT, SIG_EXT_SYMMETRIC, SIG_EXT_REFLECT, SIG_EXT_PERIODIC, SIG_EXT_ANTISYMMETRIC,
     PAD_NONE, PAD_ODD, PAD_EVEN, PAD_CONSTANT, PAD_ZEROS, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR,
 )
 from signal.sig_plan import (
@@ -75,6 +77,17 @@ comptime SIG_DOOR_STFT = 14
 comptime SIG_DOOR_ISTFT = 15
 comptime SIG_DOOR_SPECTROGRAM = 16
 comptime SIG_DOOR_CSD = 17
+comptime SIG_DOOR_DWT = 18
+comptime SIG_DOOR_IDWT = 19
+comptime SIG_DOOR_WAVEDEC = 20
+comptime SIG_DOOR_WAVEREC = 21
+comptime SIG_DOOR_WP_DECOMPOSE = 22
+comptime SIG_DOOR_WP_RECONSTRUCT = 23
+comptime SIG_DOOR_CWT = 24
+comptime SIG_DOOR_CUSUM = 25
+comptime SIG_DOOR_PELT_FIT = 26
+comptime SIG_DOOR_PELT_PREDICT = 27
+comptime SIG_DOOR_BOCPD = 28
 
 #: The binding name the image of a call is selected under (python/mojolearn/signal.py connects it at import).
 comptime _SIG_BINDING = "_mojolearn_x_signal"
@@ -252,6 +265,12 @@ struct SigJob(Movable):
     var tab_b: List[Float32]
     var tab_a: List[Float32]
     var tab_c: List[Float32]
+    #: the arrays a multi-program job's later programs read or write (kept alive across RUN) and per-program tables
+    var held: PythonObject
+    var tabs: List[List[Float32]]
+    #: PACK work after RUN: 0 none, 1 PELT's breakpoint list from the Int64 words at `post_addr`
+    var post: Int
+    var post_addr: Int
 
     def __init__(out self):
         self.words = List[Int64]()
@@ -265,6 +284,10 @@ struct SigJob(Movable):
         self.tab_b = List[Float32]()
         self.tab_a = List[Float32]()
         self.tab_c = List[Float32]()
+        self.held = PythonObject(None)
+        self.tabs = List[List[Float32]]()
+        self.post = 0
+        self.post_addr = 0
 
     def words_addr(self) -> Int:
         return Int(self.words.unsafe_ptr())
@@ -1395,6 +1418,596 @@ def _istft(args: PythonObject, context: PythonObject) raises -> SigJob:
     return job^
 
 
+# ---------------------------------------------------------------- wavelets (PyWavelets' names)
+
+
+def _wavelet_order(value: PythonObject, fname: String) raises -> Int:
+    var b = _b()
+    if py_type(value) is not b.str:
+        raise Error("TypeError: mojolearn.signal." + fname + ": wavelet must be a wavelet name (str), got "
+                    + String(py_call(b.repr, value)))
+    var name = String(py=value)
+    var order = wavelet_order(name)
+    if order == -1:
+        raise Error("ValueError: Unknown wavelet name '" + name + "', check wavelist() for the list of available "
+                    + "builtin wavelets.")
+    if order == 0:
+        raise Error("ValueError: mojolearn.signal." + fname + ": the wavelet '" + name + "' is not available (its "
+                    + "filter is not derived here); the discrete wavelets are haar, db1 .. db8, sym2 and sym3")
+    return order
+
+
+def _wave_mode(value: PythonObject, fname: String) raises -> Int:
+    """pywt's signal extension modes (and their short names)."""
+    var s = _text(value, "mode", fname)
+    if s == "zero" or s == "zpd":
+        return SIG_EXT_ZERO
+    if s == "constant" or s == "cpd":
+        return SIG_EXT_CONSTANT
+    if s == "symmetric" or s == "sym":
+        return SIG_EXT_SYMMETRIC
+    if s == "reflect":
+        return SIG_EXT_REFLECT
+    if s == "periodic" or s == "ppd":
+        return SIG_EXT_PERIODIC
+    if s == "antisymmetric":
+        return SIG_EXT_ANTISYMMETRIC
+    if s == "smooth" or s == "sp1" or s == "antireflect" or s == "periodization" or s == "per":
+        raise Error("ValueError: mojolearn.signal." + fname + ": mode '" + s + "' is not available; the modes are "
+                    + "zero, constant, symmetric, reflect, periodic and antisymmetric")
+    raise Error("ValueError: Unknown mode name '" + s + "'.")
+
+
+def _wave_job(route: _Route, f: WaveletFilters, dec: Bool) -> SigJob:
+    """A wavelet job: the filters (float32) in its tables, no program yet."""
+    var job = SigJob()
+    job.run_here = route.here
+    job.image = route.image
+    job.tab_b = _f32(f.dec_lo if dec else f.rec_lo)
+    job.tab_a = _f32(f.dec_hi if dec else f.rec_hi)
+    job.held = Python.list()
+    return job^
+
+
+def _program(mut job: SigJob, op: Int, x: Int, y: Int, outer: Int, inner: Int, n: Int, n_out: Int, nc: Int) -> Int:
+    """Append one program's words; returns its first word's index."""
+    var at = len(job.words)
+    for _ in range(SIG_WORDS):  # driver-loop: the program's words
+        job.words.append(Int64(0))
+    job.words[at] = Int64(op)
+    job.words[at + 1] = Int64(x)
+    job.words[at + 2] = Int64(y)
+    job.words[at + 3] = Int64(Int(job.tab_b.unsafe_ptr()))
+    job.words[at + 4] = Int64(Int(job.tab_a.unsafe_ptr()))
+    job.words[at + 7] = Int64(outer)
+    job.words[at + 8] = Int64(inner)
+    job.words[at + 9] = Int64(n)
+    job.words[at + 10] = Int64(n_out)
+    job.words[at + 11] = Int64(nc)
+    return at
+
+
+def _dwt_level(mut job: SigJob, x: Int, dims: List[Int], axis: Int, outer: Int, inner: Int, flen: Int, mode: Int,
+               context: PythonObject, mut ca: PythonObject, mut cd: PythonObject) raises -> List[Int]:
+    """One dwt program from the array at `x` (shape `dims`): cA and cD new float32 Arrays (held by the job), their
+    shape returned."""
+    var n = dims[axis]
+    var n_out = (n + flen - 1) // 2
+    var shape = dims.copy()
+    shape[axis] = n_out
+    var a = admitted_unfilled(shape, "<f4", context)
+    var d = admitted_unfilled(shape, "<f4", context)
+    var at = _program(job, SIG_OP_DWT, x, a.addr, outer, inner, n, n_out, flen)
+    job.words[at + 6] = Int64(d.addr)
+    job.words[at + 12] = Int64(mode)
+    ca = a.keep
+    cd = d.keep
+    _ = py_call(job.held.append, a.keep)
+    _ = py_call(job.held.append, d.keep)
+    return shape^
+
+
+def _addr_of(array: PythonObject) raises -> Int:
+    return Int(py=py_attr(array, "_addr"))
+
+
+def _dwt(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """dwt(data, wavelet, mode, axis, device) -> (cA, cD)."""
+    var fname = String("dwt")
+    if len(args) != 5:
+        raise Error("TypeError: mojolearn.signal.dwt takes (data, wavelet, mode, axis, device)")
+    var route = _route(args[4], fname, context)
+    var f = WaveletFilters(_wavelet_order(args[1], fname))
+    var mode = _wave_mode(args[2], fname)
+    var sig = _signal(args[0], args[3], fname, context)
+    var job = _wave_job(route, f, True)
+    var ca = PythonObject(None)
+    var cd = PythonObject(None)
+    _ = _dwt_level(job, sig.buf.addr, sig.dims, sig.axis, sig.outer, sig.inner, len(f.dec_lo), mode, context, ca, cd)
+    job.result = Python.tuple(ca, cd)
+    var held = AdmittedBuf(PythonObject(None), 0, List[Int]())
+    swap(held, sig.buf)
+    job.x = Optional[AdmittedBuf](held^)
+    return job^
+
+
+def _wavedec(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """wavedec(data, wavelet, mode, level, axis, device) -> [cA_n, cD_n, ..., cD_1]: one dwt program per level,
+    each reading the previous level's cA (a driver loop over the levels)."""
+    var fname = String("wavedec")
+    if len(args) != 6:
+        raise Error("TypeError: mojolearn.signal.wavedec takes (data, wavelet, mode, level, axis, device)")
+    var route = _route(args[5], fname, context)
+    var f = WaveletFilters(_wavelet_order(args[1], fname))
+    var flen = len(f.dec_lo)
+    var mode = _wave_mode(args[2], fname)
+    var sig = _signal(args[0], args[4], fname, context)
+    var level = dwt_max_level(sig.n, flen)
+    if args[3] is not None:
+        level = _index(args[3], "level", fname)
+        if level < 0:
+            raise Error("ValueError: Level value of " + String(level) + " is too low . Minimum level is 0.")
+    var job = _wave_job(route, f, True)
+    var details = Python.list()
+    var x = sig.buf.addr
+    var dims = sig.dims.copy()
+    var approx = sig.buf.keep
+    for _ in range(level):  # driver-loop: over the levels
+        var ca = PythonObject(None)
+        var cd = PythonObject(None)
+        dims = _dwt_level(job, x, dims, sig.axis, sig.outer, sig.inner, flen, mode, context, ca, cd)
+        _ = py_call(details.append, cd)
+        approx = ca
+        x = _addr_of(ca)
+    var out = Python.list()
+    _ = py_call(out.append, approx)
+    for i in range(len(details) - 1, -1, -1):  # driver-loop: the details, coarsest first
+        _ = py_call(out.append, details[i])
+    job.result = out
+    var held = AdmittedBuf(PythonObject(None), 0, List[Int]())
+    swap(held, sig.buf)
+    job.x = Optional[AdmittedBuf](held^)
+    return job^
+
+
+def _idwt_level(mut job: SigJob, a: Int, na: Int, d: Int, dims: List[Int], axis: Int, outer: Int, inner: Int,
+                flen: Int, keep_len: Int, context: PythonObject) raises -> PythonObject:
+    """One idwt program: cA at `a` (na words on the axis, the first n read), cD at `d` (shape `dims`, n on the
+    axis); the output's first `keep_len` words (at most 2 n - flen + 2) into a new Array, returned."""
+    var n = dims[axis]
+    var shape = dims.copy()
+    shape[axis] = keep_len
+    var y = admitted_unfilled(shape, "<f4", context)
+    var at = _program(job, SIG_OP_IDWT, a, y.addr, outer, inner, n, keep_len, flen)
+    job.words[at + 5] = Int64(d)
+    job.words[at + 13] = Int64(na)
+    _ = py_call(job.held.append, y.keep)
+    return y.keep
+
+
+def _coef_in(value: PythonObject, axis_word: PythonObject, fname: String, context: PythonObject,
+             mut job: SigJob) raises -> _Signal:
+    """A coefficient array, admitted as float32 and held by the job."""
+    var sig = _signal(value, axis_word, fname, context)
+    _ = py_call(job.held.append, sig.buf.keep)
+    return sig^
+
+
+def _same_but_axis(a: List[Int], b: List[Int], axis: Int) -> Bool:
+    if len(a) != len(b):
+        return False
+    for i in range(len(a)):  # driver-loop: over the shape words
+        if i != axis and a[i] != b[i]:
+            return False
+    return True
+
+
+def _idwt(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """idwt(cA, cD, wavelet, mode, axis, device): either coefficient may be None (zeros of the other's shape)."""
+    var fname = String("idwt")
+    if len(args) != 6:
+        raise Error("TypeError: mojolearn.signal.idwt takes (cA, cD, wavelet, mode, axis, device)")
+    var route = _route(args[5], fname, context)
+    var f = WaveletFilters(_wavelet_order(args[2], fname))
+    _ = _wave_mode(args[3], fname)
+    if args[0] is None and args[1] is None:
+        raise Error("ValueError: At least one coefficient parameter must be specified.")
+    var job = _wave_job(route, f, False)
+    var given = args[0] if args[0] is not None else args[1]
+    var one = _coef_in(given, args[4], fname, context, job)
+    var other_addr: Int
+    if (args[0] is None) or (args[1] is None):
+        var z = admitted_zeros(one.dims, "<f4", context)
+        other_addr = z.addr
+        _ = py_call(job.held.append, z.keep)
+    else:
+        var two = _coef_in(args[1], args[4], fname, context, job)
+        if len(two.dims) != len(one.dims) or not _same_but_axis(one.dims, two.dims, -1) or two.n != one.n:
+            raise Error("ValueError: Mismatch in shape of approximation and detail coefficients.")
+        other_addr = two.buf.addr
+    var a_addr = one.buf.addr if args[0] is not None else other_addr
+    var d_addr = other_addr if args[0] is not None else one.buf.addr
+    var flen = len(f.rec_lo)
+    var full = 2 * one.n - flen + 2
+    if full < 1:
+        raise Error("ValueError: mojolearn.signal.idwt: the coefficients are shorter than the filter")
+    job.result = _idwt_level(job, a_addr, one.n, d_addr, one.dims, one.axis, one.outer, one.inner, flen, full, context)
+    return job^
+
+
+def _waverec(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """waverec(coeffs, wavelet, mode, axis, device): idwt from the coarsest level up (one program each); a cA one
+    longer than its cD is read without its last word, as pywt crops it."""
+    var fname = String("waverec")
+    if len(args) != 5:
+        raise Error("TypeError: mojolearn.signal.waverec takes (coeffs, wavelet, mode, axis, device)")
+    var route = _route(args[4], fname, context)
+    var b = _b()
+    var coeffs = args[0]
+    if py_type(coeffs) is not b.list and py_type(coeffs) is not b.tuple:
+        raise Error("ValueError: Expected sequence of coefficient arrays.")
+    if len(coeffs) < 1:
+        raise Error("ValueError: Coefficient list too short (minimum 1 arrays required).")
+    var f = WaveletFilters(_wavelet_order(args[1], fname))
+    _ = _wave_mode(args[2], fname)
+    var flen = len(f.rec_lo)
+    var job = _wave_job(route, f, False)
+    var a = _coef_in(coeffs[0], args[3], fname, context, job)
+    if len(coeffs) == 1:
+        job.result = coeffs[0]
+        return job^
+    var a_addr = a.buf.addr
+    var a_len = a.n
+    var a_dims = a.dims.copy()
+    var result = a.buf.keep
+    for i in range(1, len(coeffs)):  # driver-loop: over the levels, coarsest first
+        if coeffs[i] is None:
+            raise Error("ValueError: mojolearn.signal.waverec: a detail coefficient of None is not available")
+        var d = _coef_in(coeffs[i], args[3], fname, context, job)
+        if not _same_but_axis(a_dims, d.dims, d.axis) or (a_len != d.n and a_len != d.n + 1):
+            raise Error("ValueError: coefficient shape mismatch")
+        var full = 2 * d.n - flen + 2
+        result = _idwt_level(job, a_addr, a_len, d.buf.addr, d.dims, d.axis, d.outer, d.inner, flen, full, context)
+        a_addr = _addr_of(result)
+        a_len = full
+        a_dims = d.dims.copy()
+        a_dims[d.axis] = full
+    job.result = result
+    return job^
+
+
+def _wp_decompose(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """WaveletPacket(data, wavelet, mode, maxlevel, axis, device): every node to maxlevel (default
+    dwt_max_level), level by level, each node's dwt one program; returns (maxlevel, {path: array}, [lengths per
+    level])."""
+    var fname = String("WaveletPacket")
+    if len(args) != 6:
+        raise Error("TypeError: mojolearn.signal.WaveletPacket takes (data, wavelet, mode, maxlevel, axis, device)")
+    var route = _route(args[5], fname, context)
+    var f = WaveletFilters(_wavelet_order(args[1], fname))
+    var flen = len(f.dec_lo)
+    var mode = _wave_mode(args[2], fname)
+    var sig = _signal(args[0], args[4], fname, context)
+    var maxlevel = dwt_max_level(sig.n, flen)
+    if args[3] is not None:
+        maxlevel = _index(args[3], "maxlevel", fname)
+        if maxlevel < 0:
+            raise Error("ValueError: maxlevel must be a non-negative integer")
+    var job = _wave_job(route, f, True)
+    var nodes = Python.dict()
+    var lengths = Python.list()
+    _ = py_call(lengths.append, PythonObject(sig.n))
+    var paths = List[String]()
+    var addrs = List[Int]()
+    paths.append(String(""))
+    addrs.append(sig.buf.addr)
+    var dims = sig.dims.copy()
+    for _ in range(maxlevel):  # driver-loop: over the levels
+        var next_paths = List[String]()
+        var next_addrs = List[Int]()
+        var next_dims = dims.copy()
+        for i in range(len(paths)):  # driver-loop: over the level's nodes, natural order
+            var ca = PythonObject(None)
+            var cd = PythonObject(None)
+            next_dims = _dwt_level(job, addrs[i], dims, sig.axis, sig.outer, sig.inner, flen, mode, context, ca, cd)
+            py_setitem(nodes, PythonObject(paths[i] + "a"), ca)
+            py_setitem(nodes, PythonObject(paths[i] + "d"), cd)
+            next_paths.append(paths[i] + "a")
+            next_paths.append(paths[i] + "d")
+            next_addrs.append(_addr_of(ca))
+            next_addrs.append(_addr_of(cd))
+        dims = next_dims^
+        _ = py_call(lengths.append, PythonObject(dims[sig.axis]))
+        paths = next_paths^
+        addrs = next_addrs^
+    job.result = Python.tuple(PythonObject(maxlevel), nodes, lengths)
+    var held = AdmittedBuf(PythonObject(None), 0, List[Int]())
+    swap(held, sig.buf)
+    job.x = Optional[AdmittedBuf](held^)
+    return job^
+
+
+def _wp_reconstruct(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """WaveletPacket.reconstruct: args = (leaves in natural order, lengths per level, wavelet, mode, axis, device);
+    idwt of each pair of siblings, bottom up, each parent cropped to its level's length (pywt's Node._reconstruct)."""
+    var fname = String("WaveletPacket.reconstruct")
+    if len(args) != 6:
+        raise Error("TypeError: mojolearn.signal.WaveletPacket.reconstruct takes (leaves, lengths, wavelet, mode, "
+                    + "axis, device)")
+    var route = _route(args[5], fname, context)
+    var f = WaveletFilters(_wavelet_order(args[2], fname))
+    _ = _wave_mode(args[3], fname)
+    var flen = len(f.rec_lo)
+    var job = _wave_job(route, f, False)
+    var leaves = args[0]
+    var levels = len(args[1]) - 1
+    if levels < 1 or len(leaves) != (1 << levels):
+        raise Error("ValueError: mojolearn.signal.WaveletPacket.reconstruct: a full tree of 2**maxlevel leaves is "
+                    + "needed")
+    var addrs = List[Int]()
+    var dims = List[Int]()
+    var axis = 0
+    var outer = 1
+    var inner = 1
+    for i in range(len(leaves)):  # driver-loop: over the leaves
+        var leaf = _coef_in(leaves[i], args[4], fname, context, job)
+        addrs.append(leaf.buf.addr)
+        dims = leaf.dims.copy()
+        axis = leaf.axis
+        outer = leaf.outer
+        inner = leaf.inner
+    var result = PythonObject(None)
+    for lv in range(levels, 0, -1):  # driver-loop: over the levels, bottom up
+        var parent_len = Int(py=args[1][lv - 1])
+        var ups = List[Int]()
+        for i in range(len(addrs) // 2):  # driver-loop: over the level's sibling pairs
+            var full = 2 * dims[axis] - flen + 2
+            result = _idwt_level(job, addrs[2 * i], dims[axis], addrs[2 * i + 1], dims, axis, outer, inner, flen,
+                                 min(parent_len, full), context)
+            ups.append(_addr_of(result))
+        dims[axis] = min(parent_len, 2 * dims[axis] - flen + 2)
+        addrs = ups^
+    job.result = result
+    return job^
+
+
+def _cwt(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """cwt(data, scales, wavelet, sampling_period, method, axis, device) -> (coefs float32 (len(scales),) +
+    data.shape, frequencies float64): one program per scale (a driver loop over the scales)."""
+    var fname = String("cwt")
+    if len(args) != 7:
+        raise Error("TypeError: mojolearn.signal.cwt takes (data, scales, wavelet, sampling_period, method, axis, "
+                    + "device)")
+    var route = _route(args[6], fname, context)
+    var b = _b()
+    if py_type(args[2]) is not b.str:
+        raise Error("TypeError: mojolearn.signal.cwt: wavelet must be a wavelet name (str)")
+    var kind = cwt_kind(String(py=args[2]))
+    if kind == 0:
+        raise Error("ValueError: mojolearn.signal.cwt: the wavelet '" + String(py=args[2]) + "' is not available; "
+                    + "the continuous wavelets are morl and mexh")
+    var method = _text(args[4], "method", fname)
+    if method != "conv":
+        raise Error("ValueError: mojolearn.signal.cwt: method='" + method + "' is not available; use method='conv'")
+    var period = _float(args[3], "sampling_period", fname)
+    var scales = _floats(args[1], "scales", fname, context)
+    if len(scales) == 0:
+        raise Error("ValueError: mojolearn.signal.cwt: scales must not be empty")
+    for i in range(len(scales)):  # driver-loop: over the scales
+        if not (scales[i] > Float64(0)):
+            raise Error("ValueError: `scales` must only include positive values")
+    var sig = _signal(args[0], args[5], fname, context)
+    var tables = CwtTables(kind)
+    var job = SigJob()
+    job.run_here = route.here
+    job.image = route.image
+    job.held = Python.list()
+    var shape = List[Int]()
+    shape.append(len(scales))
+    for i in range(len(sig.dims)):  # driver-loop: over the shape words
+        shape.append(sig.dims[i])
+    var out = admitted_unfilled(shape, "<f4", context)
+    var per = sig.outer * sig.n * sig.inner
+    for si in range(len(scales)):  # driver-loop: over the scales
+        var taps = cwt_taps(tables, scales[si])
+        if len(taps) < 2:
+            raise Error("ValueError: Selected scale of " + String(scales[si]) + " too small.")
+        job.tabs.append(_f32(taps))
+    var freqs = List[Float64]()
+    for si in range(len(scales)):  # driver-loop: over the scales
+        var m = len(job.tabs[si])
+        var at = len(job.words)
+        for _ in range(SIG_WORDS):  # driver-loop: the program's words
+            job.words.append(Int64(0))
+        job.words[at] = Int64(SIG_OP_CWT)
+        job.words[at + 1] = Int64(sig.buf.addr)
+        job.words[at + 2] = Int64(out.addr + 4 * per * si)
+        job.words[at + 3] = Int64(Int(job.tabs[si].unsafe_ptr()))
+        job.words[at + 7] = Int64(sig.outer)
+        job.words[at + 8] = Int64(sig.inner)
+        job.words[at + 9] = Int64(sig.n)
+        job.words[at + 10] = Int64(sig.n)
+        job.words[at + 11] = Int64(m)
+        job.words[at + 12] = Int64((m - 2) // 2)
+        job.words[at + 18] = Int64(Int(bitcast[DType.uint32](Float32(-sqrt64(scales[si])))))
+        freqs.append(tables.central / scales[si] / period)
+    var fshape = List[Int]()
+    fshape.append(len(scales))
+    job.result = Python.tuple(out.keep, _array64(freqs, fshape, context))
+    job.y = Optional[AdmittedBuf](out^)
+    var held = AdmittedBuf(PythonObject(None), 0, List[Int]())
+    swap(held, sig.buf)
+    job.x = Optional[AdmittedBuf](held^)
+    return job^
+
+
+# ---------------------------------------------------------------- change points
+
+
+def _route_cpu(device_word: PythonObject, fname: String, context: PythonObject) raises -> _Route:
+    """`_route` for a CPU-only method (PELT, Bayesian online change points): device="gpu" is refused in the shared
+    words; the installation's default runs it on the host column of the image that takes the call."""
+    var b = _b()
+    var device = function_device_admit(device_word, "mojolearn.signal." + fname, False, True, context, b)
+    if not device.host_beside and _selected_mode(b, PythonObject(None), context) == _OWN_MODE:
+        return _Route(True, PythonObject(None))
+    return _Route(False, estimator_binding_device(device, PythonObject(None), _SIG_BINDING, context))
+
+
+def _cusum(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """cusum(x, target, k, axis, device) -> (s_pos, s_neg), Page's two-sided tabular CUSUM along `axis`."""
+    var fname = String("cusum")
+    if len(args) != 5:
+        raise Error("TypeError: mojolearn.signal.cusum takes (x, target, k, axis, device)")
+    var route = _route(args[4], fname, context)
+    var target = Float32(_float(args[1], "target", fname))
+    var k = Float32(_float(args[2], "k", fname))
+    var sig = _signal(args[0], args[3], fname, context)
+    var neg = admitted_unfilled(sig.dims, "<f4", context)
+    var n = sig.n
+    var job = _filter_job(SIG_OP_CUSUM, route, sig^, n, 1, context)
+    job.words[6] = Int64(neg.addr)
+    job.words[18] = Int64(Int(bitcast[DType.uint32](target)))
+    job.words[19] = Int64(Int(bitcast[DType.uint32](k)))
+    job.result = Python.tuple(job.result, neg.keep)
+    job.zf = Optional[AdmittedBuf](neg^)
+    return job^
+
+
+def _samples64(value: PythonObject, fname: String, context: PythonObject, mut n: Int, mut d: Int) raises -> AdmittedBuf:
+    """A change-point signal as float64 C-order words: shape (n,) or (n, d)."""
+    var buf = admit_typed(value, "<f8", -1, "signal", context)
+    if len(buf.shape) == 1:
+        n = buf.shape[0]
+        d = 1
+    elif len(buf.shape) == 2:
+        n = buf.shape[0]
+        d = buf.shape[1]
+    else:
+        raise Error("ValueError: mojolearn.signal." + fname + ": the signal must be 1-D or 2-D (n_samples, "
+                    + "n_features), got shape " + shape_text(buf.shape))
+    return buf^
+
+
+def _pelt_fit(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """Pelt(...).fit(signal): args = (signal, model, custom_cost, params, min_size, jump, device); the signal
+    admitted as float64 (returned, kept by the object)."""
+    var fname = String("Pelt")
+    if len(args) != 7:
+        raise Error("TypeError: mojolearn.signal.Pelt.fit takes (signal, model, custom_cost, params, min_size, jump, "
+                    + "device)")
+    var route = _route_cpu(args[6], fname, context)
+    var model = _text(args[1], "model", fname)
+    if model != "l2":
+        raise Error("ValueError: mojolearn.signal.Pelt: model='" + model + "' is not available; use model='l2'")
+    if args[2] is not None or args[3] is not None:
+        raise Error("TypeError: mojolearn.signal.Pelt: custom_cost and params are not available (a Python cost is "
+                    + "never called during the computation); use model='l2'")
+    if _index(args[4], "min_size", fname) < 1 or _index(args[5], "jump", fname) < 1:
+        raise Error("ValueError: mojolearn.signal.Pelt: min_size and jump must be positive integers")
+    var n = 0
+    var d = 0
+    var buf = _samples64(args[0], fname, context, n, d)
+    return _design_job(route, buf.keep)
+
+
+def _pelt_predict(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """Pelt.predict(pen): args = (signal (float64, from fit), min_size, jump, pen, device) -> the sorted
+    breakpoints, the last one n (ruptures' list of ints)."""
+    var fname = String("Pelt")
+    if len(args) != 5:
+        raise Error("TypeError: mojolearn.signal.Pelt.predict takes (signal, min_size, jump, pen, device)")
+    var route = _route_cpu(args[4], fname, context)
+    var min_size = _index(args[1], "min_size", fname)
+    var jump = _index(args[2], "jump", fname)
+    var pen = _float(args[3], "pen", fname)
+    if not (pen >= Float64(0)):
+        raise Error("ValueError: mojolearn.signal.Pelt.predict: pen must be a non-negative number")
+    var n = 0
+    var d = 0
+    var buf = _samples64(args[0], fname, context, n, d)
+    if n < min_size:
+        raise Error("ValueError: mojolearn.signal.Pelt: the signal has fewer samples than min_size")
+    var shape = List[Int]()
+    shape.append(n + 1)
+    var out = admitted_unfilled(shape, "<i8", context)
+    var job = SigJob()
+    job.run_here = route.here
+    job.image = route.image
+    job.words = List[Int64](length=SIG_WORDS, fill=Int64(0))
+    job.words[0] = Int64(SIG_OP_PELT)
+    job.words[1] = Int64(buf.addr)
+    job.words[2] = Int64(out.addr)
+    job.words[7] = Int64(1)
+    job.words[8] = Int64(1)
+    job.words[9] = Int64(n)
+    job.words[10] = Int64(n)
+    job.words[11] = Int64(d)
+    job.words[12] = Int64(min_size)
+    job.words[13] = Int64(jump)
+    job.words[19] = Int64(Int(bitcast[DType.uint64](pen)))
+    job.post = 1
+    job.post_addr = out.addr
+    job.y = Optional[AdmittedBuf](out^)
+    job.x = Optional[AdmittedBuf](buf^)
+    return job^
+
+
+def _bocpd(args: PythonObject, context: PythonObject) raises -> SigJob:
+    """online_changepoint_detection(data, lam, alpha, beta, kappa, mu, device) -> (R, maxes)."""
+    var fname = String("online_changepoint_detection")
+    if len(args) != 7:
+        raise Error("TypeError: mojolearn.signal.online_changepoint_detection takes (data, lam, alpha, beta, kappa, "
+                    + "mu, device)")
+    var route = _route_cpu(args[6], fname, context)
+    var lam = _float(args[1], "lam", fname)
+    var alpha = _float(args[2], "alpha", fname)
+    var beta = _float(args[3], "beta", fname)
+    var kappa = _float(args[4], "kappa", fname)
+    var mu = _float(args[5], "mu", fname)
+    if not (lam >= Float64(1)) or not (alpha > Float64(0)) or not (beta > Float64(0)) or not (kappa > Float64(0)):
+        raise Error("ValueError: mojolearn.signal.online_changepoint_detection: lam must be at least 1 and alpha, "
+                    + "beta, kappa positive")
+    var n = 0
+    var d = 0
+    var buf = _samples64(args[0], fname, context, n, d)
+    if d != 1:
+        raise Error("ValueError: mojolearn.signal.online_changepoint_detection: data must be one-dimensional")
+    if (n + 1) * (n + 1) > (1 << 28):
+        raise Error("ValueError: mojolearn.signal.online_changepoint_detection: the (n + 1) x (n + 1) run-length "
+                    + "matrix of " + String(n) + " samples needs more than 2**28 words")
+    var rshape = List[Int]()
+    rshape.append(n + 1)
+    rshape.append(n + 1)
+    var r = admitted_unfilled(rshape, "<f8", context)
+    var mshape = List[Int]()
+    mshape.append(n + 1)
+    var maxes = admitted_unfilled(mshape, "<i8", context)
+    var job = SigJob()
+    job.run_here = route.here
+    job.image = route.image
+    job.words = List[Int64](length=SIG_WORDS, fill=Int64(0))
+    job.words[0] = Int64(SIG_OP_BOCPD)
+    job.words[1] = Int64(buf.addr)
+    job.words[2] = Int64(r.addr)
+    job.words[6] = Int64(maxes.addr)
+    job.words[7] = Int64(1)
+    job.words[8] = Int64(1)
+    job.words[9] = Int64(n)
+    job.words[10] = Int64(n)
+    job.words[11] = Int64(1)
+    job.words[19] = Int64(Int(bitcast[DType.uint64](lam)))
+    job.words[20] = Int64(Int(bitcast[DType.uint64](alpha)))
+    job.words[21] = Int64(Int(bitcast[DType.uint64](beta)))
+    job.words[22] = Int64(Int(bitcast[DType.uint64](kappa)))
+    job.words[23] = Int64(Int(bitcast[DType.uint64](mu)))
+    job.result = Python.tuple(r.keep, maxes.keep)
+    job.y = Optional[AdmittedBuf](r^)
+    job.zf = Optional[AdmittedBuf](maxes^)
+    job.x = Optional[AdmittedBuf](buf^)
+    return job^
+
+
 # ---------------------------------------------------------------- the entry's two halves
 
 
@@ -1442,12 +2055,40 @@ def x_signal_prepare(call: PythonObject) raises -> SigJob:
         return _spectrogram(args, context)
     if op == SIG_DOOR_CSD:
         return _csd(args, context)
+    if op == SIG_DOOR_DWT:
+        return _dwt(args, context)
+    if op == SIG_DOOR_IDWT:
+        return _idwt(args, context)
+    if op == SIG_DOOR_WAVEDEC:
+        return _wavedec(args, context)
+    if op == SIG_DOOR_WAVEREC:
+        return _waverec(args, context)
+    if op == SIG_DOOR_WP_DECOMPOSE:
+        return _wp_decompose(args, context)
+    if op == SIG_DOOR_WP_RECONSTRUCT:
+        return _wp_reconstruct(args, context)
+    if op == SIG_DOOR_CWT:
+        return _cwt(args, context)
+    if op == SIG_DOOR_CUSUM:
+        return _cusum(args, context)
+    if op == SIG_DOOR_PELT_FIT:
+        return _pelt_fit(args, context)
+    if op == SIG_DOOR_PELT_PREDICT:
+        return _pelt_predict(args, context)
+    if op == SIG_DOOR_BOCPD:
+        return _bocpd(args, context)
     raise Error("RuntimeError: mojolearn.signal: unknown operation " + String(op))
 
 
-def x_signal_finish(var job: SigJob) -> PythonObject:
-    """PACK: the call's result; the buffers RUN read are released here, after it."""
+def x_signal_finish(var job: SigJob) raises -> PythonObject:
+    """PACK: the call's result (PELT: the list of breakpoints RUN wrote as Int64 words); the buffers RUN read are
+    released here, after it."""
     var result = job.result
+    if job.post == 1:
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=job.post_addr)
+        result = Python.list()
+        for i in range(Int(words.unsafe_load(0))):  # driver-loop: over the breakpoints (PACK)
+            _ = py_call(result.append, PythonObject(Int(words.unsafe_load(i + 1))))
     _ = job^
     return result
 

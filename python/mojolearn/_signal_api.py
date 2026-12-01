@@ -42,7 +42,9 @@ from . import _native_family_bridge as _signal_bridge
 
 __all__ = ["lfilter", "sosfilt", "filtfilt", "sosfiltfilt", "upfirdn", "resample_poly", "get_window", "firwin",
            "butter", "cheby1", "cheby2", "lfilter_zi", "sosfilt_zi", "welch", "periodogram",
-           "stft", "istft", "spectrogram", "csd"]
+           "stft", "istft", "spectrogram", "csd",
+           "dwt", "idwt", "wavedec", "waverec", "WaveletPacket", "cwt", "cusum", "Pelt",
+           "online_changepoint_detection"]
 
 # The signal bindings (the GPU image and its CPU identical image), connected once, at this module's import, never on
 # a call. Every public function below is ONE native call of the door, `x_signal_call(op, args, context)`
@@ -724,6 +726,351 @@ def csd(x, y, fs=1.0, window="hann", nperseg=None, noverlap=None, nfft=None, det
     """
     return _DOOR(17, (x, y, fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, average,
                       device), _CONTEXT)
+
+
+
+def dwt(data, wavelet, mode="symmetric", axis=-1, *, device=None):
+    """Single-level discrete wavelet transform, as `pywt.dwt`.
+
+    Parameters
+    ----------
+    data : array_like
+        Input signal, any shape.
+    wavelet : str
+        ``"haar"``, ``"db1"`` .. ``"db8"``, ``"sym2"`` or ``"sym3"``.
+    mode : str, default "symmetric"
+        Signal extension: ``"zero"``, ``"constant"``, ``"symmetric"``, ``"reflect"``, ``"periodic"`` or
+        ``"antisymmetric"``.
+    axis : int, default -1
+        Axis of the transform.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    (cA, cD) : tuple of mojolearn.Array
+        The float32 approximation and detail coefficients, ``(n + len(filter) - 1) // 2`` along `axis`.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> ca, cd = signal.dwt(np.arange(8, dtype=np.float32), "db2")
+    """
+    return _DOOR(18, (data, wavelet, mode, axis, device), _CONTEXT)
+
+
+def idwt(cA, cD, wavelet, mode="symmetric", axis=-1, *, device=None):
+    """Single-level inverse discrete wavelet transform, as `pywt.idwt`.
+
+    Parameters
+    ----------
+    cA, cD : array_like or None
+        Approximation and detail coefficients of one shape; one of them may be None (zeros).
+    wavelet, mode, axis, device
+        As in `dwt`.
+
+    Returns
+    -------
+    mojolearn.Array
+        The float32 reconstruction, ``2 * len(cA) - len(filter) + 2`` along `axis`.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> ca, cd = signal.dwt(np.arange(8, dtype=np.float32), "haar")
+    >>> x = np.asarray(signal.idwt(ca, cd, "haar"))
+    """
+    return _DOOR(19, (cA, cD, wavelet, mode, axis, device), _CONTEXT)
+
+
+def wavedec(data, wavelet, mode="symmetric", level=None, axis=-1, *, device=None):
+    """Multilevel discrete wavelet decomposition, as `pywt.wavedec`.
+
+    Parameters
+    ----------
+    data, wavelet, mode, axis, device
+        As in `dwt`.
+    level : int, optional
+        Decomposition level; default the largest useful one (`pywt.dwt_max_level`).
+
+    Returns
+    -------
+    list of mojolearn.Array
+        ``[cA_n, cD_n, ..., cD_1]``.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> coeffs = signal.wavedec(np.random.default_rng(0).standard_normal(256).astype(np.float32), "db4", level=3)
+    """
+    return _DOOR(20, (data, wavelet, mode, level, axis, device), _CONTEXT)
+
+
+def waverec(coeffs, wavelet, mode="symmetric", axis=-1, *, device=None):
+    """Multilevel discrete wavelet reconstruction, as `pywt.waverec`.
+
+    Parameters
+    ----------
+    coeffs : list of array_like
+        ``[cA_n, cD_n, ..., cD_1]`` as `wavedec` returns.
+    wavelet, mode, axis, device
+        As in `dwt`.
+
+    Returns
+    -------
+    mojolearn.Array
+        The float32 reconstruction.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> x = np.random.default_rng(0).standard_normal(64).astype(np.float32)
+    >>> back = np.asarray(signal.waverec(signal.wavedec(x, "db2"), "db2"))
+    """
+    return _DOOR(21, (coeffs, wavelet, mode, axis, device), _CONTEXT)
+
+
+class _Node:
+    """A node of a `WaveletPacket`: its path (``"a"``, ``"ad"``, ...), level and coefficients."""
+
+    def __init__(self, path, data):
+        self.path = path
+        self.node_name = path[-1:] if path else ""
+        self.level = len(path)
+        self.data = data
+
+    def __repr__(self):
+        return f"{self.path}: {getattr(self.data, 'shape', None)}"
+
+
+class WaveletPacket:
+    """Wavelet packet decomposition tree, as `pywt.WaveletPacket`.
+
+    Every node to `maxlevel` is computed at construction (each node's transform is a `dwt` of its parent).
+
+    Parameters
+    ----------
+    data : array_like
+        Input signal, any shape.
+    wavelet, mode, axis
+        As in `dwt`.
+    maxlevel : int, optional
+        Depth of the tree; default the largest useful one.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> wp = signal.WaveletPacket(np.arange(64, dtype=np.float32), "db2", maxlevel=3)
+    >>> leaves = wp.get_level(3, order="freq")
+    >>> back = np.asarray(wp.reconstruct())
+    """
+
+    def __init__(self, data, wavelet, mode="symmetric", maxlevel=None, axis=-1, *, device=None):
+        self.wavelet = wavelet
+        self.mode = mode
+        self.axis = axis
+        self.device = device
+        self.data = data
+        self.maxlevel, nodes, self._lengths = _DOOR(22, (data, wavelet, mode, maxlevel, axis, device), _CONTEXT)
+        # glue: one holder object per path the native call returned
+        self._nodes = {path: _Node(path, value) for path, value in nodes.items()}
+
+    def __getitem__(self, path):
+        if path == "":
+            return _Node("", self.data)
+        try:
+            return self._nodes[path]
+        except KeyError:
+            raise IndexError(f"Path {path!r} is not a node of this tree (maxlevel {self.maxlevel})") from None
+
+    def get_level(self, level, order="natural", decompose=True):
+        """The nodes of `level`: ``order="natural"`` (``"aa", "ad", "da", "dd"``) or ``"freq"`` (frequency
+        order, pywt's Gray-code order)."""
+        if order not in ("natural", "freq"):
+            raise ValueError(f"Invalid order: {order}")
+        if not 0 < level <= self.maxlevel:
+            raise ValueError(f"The level must be between 1 and maxlevel={self.maxlevel}, got {level}")
+        paths = ["a", "d"]
+        for _ in range(level - 1):  # glue: path names (metadata), pywt's natural / Gray-code orders
+            if order == "natural":
+                paths = [p + c for p in paths for c in "ad"]
+            else:
+                paths = [p + "a" for p in paths] + [p + "d" for p in reversed(paths)]
+        return [self._nodes[p] for p in paths]
+
+    def reconstruct(self, update=True):
+        """The signal rebuilt from the leaves at `maxlevel` (inverse transforms bottom up). With `update`, the
+        root's data is replaced by it."""
+        if self.maxlevel == 0:
+            return self.data
+        leaves = [node.data for node in self.get_level(self.maxlevel, "natural")]
+        rec = _DOOR(23, (leaves, self._lengths, self.wavelet, self.mode, self.axis, self.device), _CONTEXT)
+        if update:
+            self.data = rec
+        return rec
+
+
+def cwt(data, scales, wavelet, sampling_period=1.0, method="conv", axis=-1, *, device=None):
+    """Continuous wavelet transform, as `pywt.cwt`.
+
+    Parameters
+    ----------
+    data : array_like
+        Input signal, any shape.
+    scales : float or array_like
+        Positive wavelet scales.
+    wavelet : {"morl", "mexh"}
+        The Morlet or the Mexican-hat wavelet.
+    sampling_period : float, default 1.0
+        Sampling period of the signal (for the frequencies).
+    method : {"conv"}, default "conv"
+        Direct convolution.
+    axis : int, default -1
+        Axis of the signal.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    coefs : mojolearn.Array
+        The float32 coefficients, shape ``(len(scales),) + data.shape``.
+    frequencies : mojolearn.Array
+        The float64 frequency of each scale.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> coefs, freqs = signal.cwt(np.sin(np.arange(512) * 0.1).astype(np.float32), np.arange(1, 32), "morl")
+    """
+    return _DOOR(24, (data, scales, wavelet, sampling_period, method, axis, device), _CONTEXT)
+
+
+def cusum(x, target=0.0, k=0.0, axis=-1, *, device=None):
+    """Two-sided tabular CUSUM (Page's cumulative sums) along one axis.
+
+    ``s_pos[t] = max(0, s_pos[t-1] + (x[t] - target) - k)`` and ``s_neg[t] = max(0, s_neg[t-1] + (target - x[t]) -
+    k)``, both from 0; a change is signalled where either exceeds a threshold of your choice.
+
+    Parameters
+    ----------
+    x : array_like
+        Input signal, any shape.
+    target : float, default 0.0
+        The in-control mean.
+    k : float, default 0.0
+        The slack (allowance) subtracted at every step.
+    axis : int, default -1
+        Axis of the signal.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    (s_pos, s_neg) : tuple of mojolearn.Array
+        The float32 upper and lower sums, of ``x``'s shape.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> x = np.r_[np.zeros(50), np.ones(50)].astype(np.float32)
+    >>> s_pos, s_neg = signal.cusum(x, target=0.0, k=0.25)
+    """
+    return _DOOR(25, (x, target, k, axis, device), _CONTEXT)
+
+
+class Pelt:
+    """Change-point detection by PELT (Killick et al. 2012), as `ruptures.Pelt`.
+
+    Parameters
+    ----------
+    model : {"l2"}, default "l2"
+        The segment cost: the sum of squared deviations from the segment's mean.
+    custom_cost : None
+        Must be None.
+    min_size : int, default 2
+        Minimum segment length.
+    jump : int, default 5
+        Change points are searched among the multiples of `jump`.
+    params : None
+        Must be None.
+    device : {None, "cpu"}, default None
+        Where the computation runs; PELT runs on the CPU.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> x = np.r_[np.zeros(100), 3 * np.ones(100)] + np.random.default_rng(0).standard_normal(200) * 0.1
+    >>> bkps = signal.Pelt(model="l2", min_size=2, jump=5).fit(x).predict(pen=10.0)
+    """
+
+    def __init__(self, model="l2", custom_cost=None, min_size=2, jump=5, params=None, *, device=None):
+        self.model = model
+        self.custom_cost = custom_cost
+        self.min_size = min_size
+        self.jump = jump
+        self.params = params
+        self.device = device
+        self._signal = None
+
+    def fit(self, signal):
+        """Store the signal, shape (n_samples,) or (n_samples, n_features). Returns self."""
+        self._signal = _DOOR(26, (signal, self.model, self.custom_cost, self.params, self.min_size, self.jump,
+                                  self.device), _CONTEXT)
+        return self
+
+    def predict(self, pen):
+        """The optimal segmentation for the penalty `pen`: the sorted list of segment ends, the last being
+        n_samples."""
+        if self._signal is None:
+            raise ValueError("Pelt.predict: call fit(signal) first")
+        return _DOOR(27, (self._signal, self.min_size, self.jump, pen, self.device), _CONTEXT)
+
+    def fit_predict(self, signal, pen):
+        """`fit(signal)` then `predict(pen)`."""
+        return self.fit(signal).predict(pen)
+
+
+def online_changepoint_detection(data, lam=250.0, alpha=0.1, beta=0.01, kappa=1.0, mu=0.0, *, device=None):
+    """Bayesian online change-point detection (Adams and MacKay 2007) with a constant hazard ``1 / lam`` and a
+    Normal-Gamma prior (Student-t predictive), as the `bayesian_changepoint_detection` package's
+    ``online_changepoint_detection(data, partial(constant_hazard, lam), StudentT(alpha, beta, kappa, mu))``.
+
+    Parameters
+    ----------
+    data : array_like
+        One-dimensional signal.
+    lam : float, default 250.0
+        Expected run length (the hazard is ``1 / lam``).
+    alpha, beta, kappa, mu : float
+        The Normal-Gamma prior.
+    device : {None, "cpu"}, default None
+        Where the computation runs; the recursion runs on the CPU.
+
+    Returns
+    -------
+    R : mojolearn.Array
+        The float64 run-length posterior, shape ``(n + 1, n + 1)``: ``R[r, t]``.
+    maxes : mojolearn.Array
+        The int64 most probable run length of each column ``t < n`` (the last entry is 0).
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> x = np.r_[np.zeros(60), 4 * np.ones(60)] + np.random.default_rng(0).standard_normal(120) * 0.2
+    >>> R, maxes = signal.online_changepoint_detection(x, lam=100.0)
+    """
+    return _DOOR(28, (data, lam, alpha, beta, kappa, mu, device), _CONTEXT)
 
 
 #: The lazy name's attribute (`getattr(_signal_api, "signal")`) and the `import mojolearn.signal` alias.
