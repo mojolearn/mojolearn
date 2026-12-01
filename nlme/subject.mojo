@@ -52,7 +52,7 @@ nlme/reduce.mojo. The inner search stops on a step below `inner_tol`.
 """
 from nlme.arith import ml, ad, sb, dv, ex, lg, sq, sqr, is_finite32, nan32, CSum, cadd
 from nlme.jet import JetN, NlmeArena, JetWords
-from nlme.pk import SubjectDose, NlmeArenaLayout
+from nlme.pk import SubjectDose, NlmeArenaLayout, PKC_ALL
 from nlme.layout import (
     MK, MQ, MC, T3, T3K3, hixk, h3ixk, model_is_oral, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
     ERROR_ADDITIVE, ERROR_PROPORTIONAL, ETA_EXPONENTIAL, ETA_ADDITIVE, ETA_PROPORTIONAL,
@@ -158,9 +158,10 @@ def _is_obs(ri: NI, r: Int) -> Bool:
 
 
 @always_inline
-def subject_dose[K: Int, //, S: Bool, T: Int = 1](s: Spec[K], ind: Indiv[K], ar: NlmeArena, region: Int, rf: NF,
-                                                  ri: NI, r0: Int, r1: Int,
-                                                  every_row: Bool = False) -> SubjectDose[K, T, S]:
+def subject_dose[K: Int, //, S: Bool, T: Int = 1, C: Int = PKC_ALL](
+    s: Spec[K], ind: Indiv[K], ar: NlmeArena, region: Int, rf: NF, ri: NI, r0: Int, r1: Int,
+    every_row: Bool = False,
+) -> SubjectDose[K, T, S, C]:
     """The subject's records [r0, r1) ready to run through the dosing-event engine at the individual parameters
     `ind` (jets of width K and order 1 + `S`, or third order for a third-order T): `record(r)` in row order gives
     each observation's concentration (nlme/pk.mojo `SubjectDose`); `every_row` runs the rows after the last
@@ -169,12 +170,12 @@ def subject_dose[K: Int, //, S: Bool, T: Int = 1](s: Spec[K], ind: Indiv[K], ar:
     only, the estimated lag time and bioavailability of doses into CMT 1 (`SubjectDose.dose_params`, once per
     subject pass)."""
     comptime if K == MKX:
-        var dose = SubjectDose[K, T, S](s.model, ind.pv, ar, region, rf, ri, r0, r1, every_row)
+        var dose = SubjectDose[K, T, S, C](s.model, ind.pv, ar, region, rf, ri, r0, r1, every_row)
         if s.alag_k >= 0 or s.f_k >= 0:
             dose.dose_params(ind.pv, s.alag_k, s.f_k)
         return dose^
     else:
-        return SubjectDose[K, T, S](s.model, ind.pv, ar, region, rf, ri, r0, r1, every_row)
+        return SubjectDose[K, T, S, C](s.model, ind.pv, ar, region, rf, ri, r0, r1, every_row)
 
 
 @always_inline
@@ -699,7 +700,7 @@ def nlme_subject_objective[K: Int, //, LAPLACE: Bool = False](
 
 
 @always_inline
-def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int](
+def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int, C: Int = PKC_ALL](
     s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, scratch: NF, eta_in: NF, eta_out: NF, y_out: NF,
     want_grad: Bool, ar: NlmeArena, carry: NF,
 ):
@@ -745,7 +746,8 @@ def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int](
                 carry[0] = Float32(0.0)
                 return
             # ---- pass L: log|H/2|'s derivatives (third derivatives of the predictions)
-            _laplace_trace(s, par, ind, rf, ri, r0, r1, scratch, minv, u, tz, ts, ar)
+            # `C`: the trace kernel of the model's class (nlme/pk.mojo PKC_*) holds that class's closed forms only
+            _laplace_trace[C](s, par, ind, rf, ri, r0, r1, scratch, minv, u, tz, ts, ar)
             comptime for a in range(8):
                 carry[_CY_U + a] = u[a]
             comptime for z in range(K + MC):
@@ -1035,7 +1037,7 @@ def _sig_b[K: Int, //](s: Spec[K], par: SubjectParams[K], t: ObsTerms, which: In
 
 
 @always_inline
-def _laplace_trace[K: Int, //](s: Spec[K], par: SubjectParams[K], ind: Indiv[K], rf: NF, ri: NI, r0: Int, r1: Int,
+def _laplace_trace[K: Int, //, C: Int = PKC_ALL](s: Spec[K], par: SubjectParams[K], ind: Indiv[K], rf: NF, ri: NI, r0: Int, r1: Int,
                                scratch: NF, a2: Mat5, mut u: Vec8, mut tz: Array[Float32, K + MC],
                                mut ts: SIMD[DType.float32, 2], ar: NlmeArena):
     """Laplace pass L (lane nlme-2): d log|H/2| / dtheta = tr(H^-1 dH/dtheta)
@@ -1096,7 +1098,7 @@ def _laplace_trace[K: Int, //](s: Spec[K], par: SubjectParams[K], ind: Indiv[K],
             dk[k] = ml(a2[e * MQ + e], ind.d2pv(k * ZW + s.zf + e))
             if Int(s.eta_kind[k]) == ETA_EXPONENTIAL:
                 ec[k] = a2[e * MQ + e]
-    var dose = subject_dose[True, TW](s, ind, ar, 0, rf, ri, r0, r1)
+    var dose = subject_dose[True, TW, C](s, ind, ar, 0, rf, ri, r0, r1)
     var fj = dose.jet()
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)

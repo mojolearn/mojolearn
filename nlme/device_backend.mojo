@@ -22,7 +22,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from nlme.layout import (
-    MK, MQ, nlme_ws_stride, OUT_STRIDE, OUT_LO, DG_STRIDE, RF_STRIDE, RI_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE,
+    MK, MQ, nlme_ws_stride, OUT_STRIDE, OUT_LO, DG_STRIDE, RF_STRIDE, RI_STRIDE, ST_STRIDE, SP_METHOD, SP_MODEL, METHOD_LAPLACE,
     NLME_OBJ_BOTH, NLME_OBJ_PLAIN, NLME_OBJ_LAPLACE,
 )
 from nlme.reduce import red_chunks, red_pass_cell, cross_row
@@ -34,7 +34,7 @@ from nlme.subject import (
 from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_subject_simulate, nlme_subject_ebv
 from nlme.driver import NlmeBackend
 from nlme.jet import NlmeArena
-from nlme.pk import NlmeArenaLayout
+from nlme.pk import NlmeArenaLayout, PKC_ALL, PKC_THREE, PKC_COUNT, pk_model_class
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 comptime NLME_TPB = 64
@@ -144,14 +144,17 @@ def nlme_objective_laplace_kernel[K: Int](
     _ = lw^
 
 
-def nlme_objective_laplace_part_kernel[K: Int, PART: Int](
+def nlme_objective_laplace_part_kernel[K: Int, PART: Int, C: Int](
     sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF,
     eta_in: NF, eta_out: NF, y_out: NF, n_sub: Int32, want_grad: Int32, arena: NF, cap: Int32,
 ):
     """Lane nlme-fable-1: a later part of the Laplace objective (OBJ_PART_TRACE: the third-order trace pass;
     OBJ_PART_OUT: the gradient words), launched in that order after `nlme_objective_laplace_kernel` on the column
     that splits it (`NlmeLocalWords.SPLIT`): it reads eta-hat from `eta_out`, the scratch and the subject's carry
-    words the earlier parts left."""
+    words the earlier parts left. `C`: the model class whose closed forms the trace part compiles (nlme/pk.mojo
+    PKC_*; the backend launches the instantiation of the fit's model, so the driver compiles one class's third-order
+    catalogue, not all of them: the width-MK3 trace kernel with the whole catalogue, 16.4 MB of library, killed
+    Apple's compiler service after 232 s); PKC_ALL for the gradient words, which run no dosing."""
     comptime assert NlmeLocalWords[K].SPLIT, "the Laplace objective is one kernel on this column"
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(n_sub):
@@ -159,7 +162,7 @@ def nlme_objective_laplace_part_kernel[K: Int, PART: Int](
     var s = spec_read[K](sp, fs)
     var lw = Array[Float32, NlmeLocalWords[K].N](uninitialized=True)
     var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    nlme_subject_objective_part[K, True, PART](
+    nlme_subject_objective_part[K, True, PART, C](
         s, phi, rf, ri, Int(off[t]), Int(off[t + 1]), cov + t * Int(ncov), scratch, eta_in + t * MQ,
         eta_out + t * MQ, y_out + t * OUT_STRIDE, want_grad != Int32(0),
         nlme_thread_arena[K](arena, Int(cap), t, lw_p), nlme_thread_carry[K](arena, t))
@@ -289,6 +292,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
     var arena_cap: Int
     var h_phi: List[Float32]
     var laplace: Bool            # lane nlme-2: the Laplace kernel, read once at construction
+    var pk_class: Int            # lane nlme-fable-1: the model's catalogue class (nlme/pk.mojo PKC_*), read once
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int) raises:
         var ctx = process_ctx[_NLME_CTX_SLOT]()
@@ -300,6 +304,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         var n_sub = rec.n_sub
         var n_rec = rec.n_rec
         self.laplace = Int(spec[SP_METHOD]) == METHOD_LAPLACE
+        self.pk_class = pk_model_class(Int(spec[SP_MODEL]))
         var d_spec = ctx.enqueue_create_buffer[DType.int32](len(spec))
         var d_fs = ctx.enqueue_create_buffer[DType.float32](len(fs))
         var d_rf = ctx.enqueue_create_buffer[DType.float32](n_rec * RF_STRIDE)
@@ -418,15 +423,27 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
                     # value part on the same stream (no read between them); nothing more is launched when no
                     # gradient is wanted
                     if want_grad:
-                        comptime for part in range(OBJ_PART_TRACE, OBJ_PART_OUT + 1):
-                            self.ctx.enqueue_function[nlme_objective_laplace_part_kernel[Self.K, part]](
-                            self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(),
-                            self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(),
-                            self.d_cov.unsafe_ptr(), Int32(self.ncov), self.d_scratch.unsafe_ptr(), ein, eout,
-                            self.d_out.unsafe_ptr(), Int32(self.n_sub), Int32(1), self.d_arena.unsafe_ptr(),
-                            Int32(self.arena_cap),
-                            grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
-                            )
+                        # the trace part of the model's class (one run-time compare per evaluation picks the
+                        # instantiation), then the gradient words
+                        comptime for c in range(1, PKC_COUNT):
+                            comptime if c != PKC_THREE or Self.K >= 7:
+                                if self.pk_class == c:
+                                    self.ctx.enqueue_function[nlme_objective_laplace_part_kernel[Self.K, OBJ_PART_TRACE, c]](
+                                    self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(),
+                                    self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(),
+                                    self.d_cov.unsafe_ptr(), Int32(self.ncov), self.d_scratch.unsafe_ptr(), ein, eout,
+                                    self.d_out.unsafe_ptr(), Int32(self.n_sub), Int32(1), self.d_arena.unsafe_ptr(),
+                                    Int32(self.arena_cap),
+                                    grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+                                    )
+                        self.ctx.enqueue_function[nlme_objective_laplace_part_kernel[Self.K, OBJ_PART_OUT, PKC_ALL]](
+                        self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(),
+                        self.d_rf.unsafe_ptr(), self.d_ri.unsafe_ptr(), self.d_off.unsafe_ptr(),
+                        self.d_cov.unsafe_ptr(), Int32(self.ncov), self.d_scratch.unsafe_ptr(), ein, eout,
+                        self.d_out.unsafe_ptr(), Int32(self.n_sub), Int32(1), self.d_arena.unsafe_ptr(),
+                        Int32(self.arena_cap),
+                        grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+                        )
             else:
                 raise Error("RuntimeError: nlme: a Laplace evaluation reached the FO/FOCE/FOCEI unit")
         else:

@@ -275,7 +275,30 @@ def _three_cmt_modes_k[K: Int, T: Int, //, S: Bool](pa: JetWords, pl: JetWords, 
 
 
 @always_inline
-def pk_modes_into[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], pa: JetWords,
+#: The catalogue's model classes (lane nlme-fable-1): a dosing state instantiated for one class compiles that
+#: class's closed forms only (`_pk_modes_body`). PKC_ALL, the default of every instantiation but the Apple device
+#: column's Laplace trace kernel, compiles the whole catalogue and picks by the run-time model as before.
+comptime PKC_ALL = 0
+comptime PKC_ONE = 1     # one compartment, IV and oral (clearance form)
+comptime PKC_TWO = 2     # two compartments, IV and oral (clearance form)
+comptime PKC_THREE = 3   # three compartments, IV and oral (clearance form; widths of at least seven lanes)
+comptime PKC_RATE = 4    # the rate-constant forms (codes 7 to 14)
+comptime PKC_COUNT = 5
+
+
+def pk_model_class(model: Int) -> Int:
+    """The class (PKC_ONE .. PKC_RATE) whose closed forms `_pk_modes_body` runs for `model`."""
+    if model == MODEL_ONE_CMT or model == MODEL_ONE_CMT_ORAL:
+        return PKC_ONE
+    if model == MODEL_TWO_CMT or model == MODEL_TWO_CMT_ORAL:
+        return PKC_TWO
+    if model == MODEL_THREE_CMT or model == MODEL_THREE_CMT_ORAL:
+        return PKC_THREE
+    return PKC_RATE
+
+
+@always_inline
+def pk_modes_into[S: Bool, K: Int, T: Int, C: Int = PKC_ALL](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], pa: JetWords,
                                           pl: JetWords, ar: NlmeArena) -> Int:
     """The modes of the unit-bolus central response for the dosing compartment (`depot` for an oral model's CMT 1),
     at parameter values `pv` (the model's order, jet variable k for parameter k): mode i's coefficient jet to
@@ -288,9 +311,9 @@ def pk_modes_into[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DTy
     # the same body as before (nlme/jet.mojo module note: same bits). Lane nlme-bits-1: the modes cross the call as
     # raw words (nlme/jet.mojo RULE beside `_jadd_called`), the workspace as its three words.
     comptime if T > 1:
-        return _pk_modes_called[S, K, T](model, depot, pv, pa, pl, ar.ew(), ar.jw())
+        return _pk_modes_called[S, K, T, C](model, depot, pv, pa, pl, ar.ew(), ar.jw())
     else:
-        return _pk_modes_body[S, K, T](model, depot, pv, pa, pl, ar)
+        return _pk_modes_body[S, K, T, C](model, depot, pv, pa, pl, ar)
 
 
 @always_inline
@@ -310,53 +333,60 @@ def pk_modes[S: Bool, K: Int = MK, T: Int = 1](model: Int, depot: Bool, pv: SIMD
 
 
 @no_inline
-def _pk_modes_called[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8],
+def _pk_modes_called[S: Bool, K: Int, T: Int, C: Int = PKC_ALL](model: Int, depot: Bool, pv: SIMD[DType.float32, 8],
                                              pa: JetWords, pl: JetWords, ew: JetWords, jw: JetWords) -> Int:
     """Third order: `pk_modes_into`'s one called instantiation per (S, K, T) (lane nlme-light-2): scalars and raw
     word pointers only (nlme/jet.mojo RULE beside `_jadd_called`)."""
-    return _pk_modes_body[S, K, T](model, depot, pv, pa, pl, NlmeArena(ew, jw))
+    return _pk_modes_body[S, K, T, C](model, depot, pv, pa, pl, NlmeArena(ew, jw))
 
 
 @always_inline
-def _pk_modes_body[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], pa: JetWords,
+def _pk_modes_body[S: Bool, K: Int, T: Int, C: Int = PKC_ALL](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], pa: JetWords,
                                            pl: JetWords, ar: NlmeArena) -> Int:
-    """`pk_modes_into`'s one body."""
-    if model == MODEL_ONE_CMT or (model == MODEL_ONE_CMT_ORAL and not depot):
-        var cl = jvar[K, T](pv[0], 0) if model == MODEL_ONE_CMT else jvar[K, T](pv[1], 1)
-        var v = jvar[K, T](pv[1], 1) if model == MODEL_ONE_CMT else jvar[K, T](pv[2], 2)
-        _mode_put[K, T](pa, 0, jrecip[S](v, ar))
-        _mode_put[K, T](pl, 0, jdiv[S](cl, v, ar))
-        return 1
-    if model == MODEL_ONE_CMT_ORAL:
-        var ka = jvar[K, T](pv[0], 0)
-        var cl = jvar[K, T](pv[1], 1)
-        var v = jvar[K, T](pv[2], 2)
-        var k = jdiv[S](cl, v, ar)
-        return _one_oral_modes[S](pa, pl, ka, k, v, ar)
-    if model == MODEL_TWO_CMT or (model == MODEL_TWO_CMT_ORAL and not depot):
-        var o = 0 if model == MODEL_TWO_CMT else 1
-        var cl = jvar[K, T](pv[o], o)
-        var v1 = jvar[K, T](pv[o + 1], o + 1)
-        var q = jvar[K, T](pv[o + 2], o + 2)
-        var v2 = jvar[K, T](pv[o + 3], o + 3)
-        return _two_iv_modes[S](pa, pl, _two_cmt_rates[S](cl, v1, q, v2, ar), v1, ar)
-    if model == MODEL_TWO_CMT_ORAL:
-        var ka = jvar[K, T](pv[0], 0)
-        var cl = jvar[K, T](pv[1], 1)
-        var v1 = jvar[K, T](pv[2], 2)
-        var q = jvar[K, T](pv[3], 3)
-        var v2 = jvar[K, T](pv[4], 4)
-        return _two_oral_modes[S](pa, pl, _two_cmt_rates[S](cl, v1, q, v2, ar), v1, ka, ar)
+    """`pk_modes_into`'s one body. `C` (lane nlme-fable-1): PKC_ALL compiles every model's closed forms and the
+    run-time `model` picks, as before; another class compiles that class's forms only (the caller launches the
+    instantiation of `pk_model_class(model)`; a model outside it gets no modes, count 0)."""
+    comptime if C == PKC_ALL or C == PKC_ONE:
+        if model == MODEL_ONE_CMT or (model == MODEL_ONE_CMT_ORAL and not depot):
+            var cl = jvar[K, T](pv[0], 0) if model == MODEL_ONE_CMT else jvar[K, T](pv[1], 1)
+            var v = jvar[K, T](pv[1], 1) if model == MODEL_ONE_CMT else jvar[K, T](pv[2], 2)
+            _mode_put[K, T](pa, 0, jrecip[S](v, ar))
+            _mode_put[K, T](pl, 0, jdiv[S](cl, v, ar))
+            return 1
+        if model == MODEL_ONE_CMT_ORAL:
+            var ka = jvar[K, T](pv[0], 0)
+            var cl = jvar[K, T](pv[1], 1)
+            var v = jvar[K, T](pv[2], 2)
+            var k = jdiv[S](cl, v, ar)
+            return _one_oral_modes[S](pa, pl, ka, k, v, ar)
+    comptime if C == PKC_ALL or C == PKC_TWO:
+        if model == MODEL_TWO_CMT or (model == MODEL_TWO_CMT_ORAL and not depot):
+            var o = 0 if model == MODEL_TWO_CMT else 1
+            var cl = jvar[K, T](pv[o], o)
+            var v1 = jvar[K, T](pv[o + 1], o + 1)
+            var q = jvar[K, T](pv[o + 2], o + 2)
+            var v2 = jvar[K, T](pv[o + 3], o + 3)
+            return _two_iv_modes[S](pa, pl, _two_cmt_rates[S](cl, v1, q, v2, ar), v1, ar)
+        if model == MODEL_TWO_CMT_ORAL:
+            var ka = jvar[K, T](pv[0], 0)
+            var cl = jvar[K, T](pv[1], 1)
+            var v1 = jvar[K, T](pv[2], 2)
+            var q = jvar[K, T](pv[3], 3)
+            var v2 = jvar[K, T](pv[4], 4)
+            return _two_oral_modes[S](pa, pl, _two_cmt_rates[S](cl, v1, q, v2, ar), v1, ka, ar)
     # lane pmx-gaps-1: the three-compartment models, tested after the four above (an existing model's call reaches
     # none of this), and compiled only where the jet has their seven lanes
-    comptime if K >= 7:
+    comptime if K >= 7 and (C == PKC_ALL or C == PKC_THREE):
         if model == MODEL_THREE_CMT:
             return _three_cmt_modes[S, K, T](pa, pl, 0, False, pv, ar)
         if model == MODEL_THREE_CMT_ORAL:
             return _three_cmt_modes[S, K, T](pa, pl, 1, depot, pv, ar)
     # lane pmx-gaps-2: the rate-constant forms (codes 7-14), tested after every clearance form (an existing model's
     # call reaches none of this): the same closed forms from K, K12, K21 ... (and V = CL / K for codes 13, 14)
-    return _rate_modes[S, K, T](model, depot, pv, pa, pl, ar)
+    comptime if C == PKC_ALL or C == PKC_RATE:
+        return _rate_modes[S, K, T](model, depot, pv, pa, pl, ar)
+    else:
+        return 0
 
 
 @always_inline
@@ -490,7 +520,7 @@ def _ss_coef[K: Int, T: Int, //, S: Bool](lam: JetN[K, T], ii: Float32, dur: Flo
     return jadd[S](s, tail, ar)
 
 
-struct PkModal[K: Int, T: Int, S: Bool](PkModalState):
+struct PkModal[K: Int, T: Int, S: Bool, C: Int = PKC_ALL](PkModalState):
     """The state of one subject under a catalogue model, in modal form: the central concentration is the sum of the
     modal amounts m_i, each decaying at its own rate lambda_i (the modes of `pk_modes`). A bolus of F AMT into a
     compartment adds F AMT A_i to every mode the compartment reaches (A_i: that compartment's unit-bolus coefficients;
@@ -543,7 +573,7 @@ struct PkModal[K: Int, T: Int, S: Bool](PkModalState):
         var turns = 2 if self.oral else 1
         for which in range(turns):  # driver-loop: over the central and the depot responses
             var dep = which == 1
-            var n = pk_modes_into[Self.S, Self.K, Self.T](model, dep, pv,
+            var n = pk_modes_into[Self.S, Self.K, Self.T, Self.C](model, dep, pv,
                                                           self._p(Self.ADEP if dep else Self.ACEN, 0),
                                                           self._p(Self.LAM, 0), ar)
             if not dep:
@@ -699,7 +729,7 @@ struct NlmeArenaLayout[K: Int]:
     comptime WORDS = Self.E + Self.J
 
 
-struct SubjectDose[K: Int, T: Int, S: Bool](Movable):
+struct SubjectDose[K: Int, T: Int, S: Bool, C: Int = PKC_ALL](Movable):
     """One subject's rows run through the dosing-event engine (pkpd/engine.mojo, PK_METHOD_MODAL) with the modal
     state of its catalogue model. `record(r)` takes row r in order: every event up to its time, the concentration
     there (before r's own action; read only when asked: an observation), then r's action. The rows were admitted
@@ -708,7 +738,7 @@ struct SubjectDose[K: Int, T: Int, S: Bool](Movable):
     run's region of the thread's workspace (lane nlme-gpu-frame-1: `region` 0 or 1, `NlmeArenaLayout`): the streams
     and pending doses it reads are the ones it wrote, so nothing is cleared per run but the rates."""
 
-    var st: PkModal[Self.K, Self.T, Self.S]
+    var st: PkModal[Self.K, Self.T, Self.S, Self.C]
     var e: PkEng
     var opt: PkOptions
     var r_stop: Int
@@ -740,7 +770,7 @@ struct SubjectDose[K: Int, T: Int, S: Bool](Movable):
         self.e = e^
         self.opt = opt^
         var jb = NlmeArenaLayout[Self.K].SLOTS + region * PkModal[Self.K, Self.T, Self.S].JETS
-        self.st = PkModal[Self.K, Self.T, Self.S](model, pv, ar, jb)
+        self.st = PkModal[Self.K, Self.T, Self.S, Self.C](model, pv, ar, jb)
         var eo = region * NlmeArenaLayout[Self.K].EDOSE
         var ws = ar.ew() + eo
         var dm = ws + NLME_ENGINE_WORDS
@@ -803,13 +833,13 @@ struct SubjectDose[K: Int, T: Int, S: Bool](Movable):
         var dmp = wsp + NLME_ENGINE_WORDS
         var ivp = self.iv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var d = pk_record_read[RF_STRIDE, RI_STRIDE](rf, ri, r)
-        var s = pk_record_before[PK_METHOD_MODAL, PkModal[Self.K, Self.T, Self.S], RF_STRIDE, RI_STRIDE, False](
+        var s = pk_record_before[PK_METHOD_MODAL, PkModal[Self.K, Self.T, Self.S, Self.C], RF_STRIDE, RI_STRIDE, False](
             self.e, self.st, self.opt, wsp, ivp, wsp, 0, ivp, dmp, 0, rf, ri, self.r_stop, r, d, self.t_prev, wsp, 0,
             False)
         if s == PK_OK and want:
             f = self.st.conc()
         if s == PK_OK:
-            s = pk_record_after[PK_METHOD_MODAL, PkModal[Self.K, Self.T, Self.S], RF_STRIDE, RI_STRIDE](
+            s = pk_record_after[PK_METHOD_MODAL, PkModal[Self.K, Self.T, Self.S, Self.C], RF_STRIDE, RI_STRIDE](
                 self.e, self.st, self.opt, wsp, ivp, wsp, 0, ivp, dmp, 0, rf, ri, d)
         self.status = s
         if s != PK_OK:
