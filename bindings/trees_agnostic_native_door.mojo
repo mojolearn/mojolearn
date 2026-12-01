@@ -1581,14 +1581,15 @@ def trees_agnostic_operation(model: PythonObject, operation: Int, opname: String
         # (core/function_device_fitted.mojo), and the explainer's own
         # programs run on the side it names (trees_explainer_run).
         var permutation = operation == TREES_OPN_TREES_AGNOSTIC_PERMUTATION_INIT
-        var run = context
+        var name = _name(permutation)
+        var device = trees_explainer_device(args[5], name, context)
         if args[5] is not None:
-            var name = _name(permutation)
-            var device = trees_explainer_device(args[5], name, context)
             var explained = _explained(args[0], context)
             function_device_fitted(device, device_request(_fields(explained), native_loaded_module("builtins")),
                                    name, classical_estimator_name(explained))
-            run = trees_explainer_run(model, fields, args[5], device, args[4], context)
+        # Every construction (device None too, lane explainers-1): stores `device` under its own name and drops
+        # the route this door resolved at its entry, before `device` was stored (trees_explainer_run).
+        var run = trees_explainer_run(model, fields, args[5], device, args[4], context)
         _construct(fields, args, permutation, run)
         if run is not context:
             # Resolved once here: the values calls read it from the state

@@ -39,6 +39,7 @@ from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice, function_device_default
 from providers.python.device_route_boundary_door import (
     device_admit, device_binding_held, device_binding_device, device_binding_keep, device_cpu_connect_late,
+    device_route_clear,
 )
 
 comptime _TREES_RUN = "trees_run_context"
@@ -164,12 +165,24 @@ def trees_explainer_run(explainer: PythonObject, fields: PythonObject, word: Pyt
     constructor stores (TreeExplainer: its captured entries; Kernel and
     Permutation: their `_method` state), so no values call reads the device. `requested` is the explainer's numeric_mode
     (None: the process default); the CPU table set is identical only. Returns
-    the context the explainer's construction runs in; None is one identity
-    compare and returns `context`."""
+    the context the explainer's construction runs in; None stores the field,
+    drops the held routes and returns `context`."""
+    # The constructor's `device` is stored under its own name, None included (lane explainers-1, 2026-12-01: an
+    # explainer constructed with device=None stored nothing, so `get_params` raised "constructor parameter is not
+    # stored under its own name: device" and no clone could be made).
+    py_setitem(fields, PythonObject("device"), word)
+    # A construction (the constructor, or `set_params` through it) forgets the routes the explainer held: the door
+    # that brought this call here resolved the explainer's route at its entry (bindings/trees_composition_native_door
+    # `trees_route_context`), before `device` was stored, and the write above does not move the held route's guard
+    # on Python >= 3.12 (the dictionary watcher counts writes of the INTERNED key only,
+    # bindings/native_loaded_module_door.mojo `_shared_dict_modified_c`, and this key is a fresh str). So the stale
+    # route of the installation's device answered: on the laptop (Python 3.14) KernelExplainer(device="cpu") ran on
+    # Metal and `vendor_used()` read 'metal'; the L40S (Python 3.11, no watcher: every hit re-reads `device`) was
+    # right. One record drop per construction, never per operation.
+    device_route_clear(explainer)
     if word is None:
         return context
     var b = trees_builtins()
-    py_setitem(fields, PythonObject("device"), word)
     if not device.host_beside:
         return context
     var nk = trees_keys()
