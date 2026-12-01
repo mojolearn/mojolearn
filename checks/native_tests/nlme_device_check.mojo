@@ -141,15 +141,19 @@ def _trace_parts(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov
     o[MQ + MK + MC + 1] = ts[1]
 
 
-def _trace_kernel(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF, eta: NF,
+# A width parameter (always MK here) keeps this kernel out of main()'s `__functions_in_module()` walk, which
+# instantiates every plain function of the module for the HOST: on the Mac that failed in thread_idx ("Current
+# compilation target does not support operation: _get_intrinsic_name"); the accelerator flag alone did not fix it
+# (lane nlme-fable-1, laptop compile 2026-11-30).
+def _trace_kernel[K: Int](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, scratch: NF, eta: NF,
                   dst: NF, n_sub: Int32, arena: NF, cap: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(n_sub):
         return
-    var lw = Array[Float32, NlmeLocalWords[MK].N](uninitialized=True)
+    var lw = Array[Float32, NlmeLocalWords[K].N](uninitialized=True)
     var lw_p: NF = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     _trace_parts(sp, fs, phi, rf, ri, off, cov, Int(ncov), scratch, eta, dst, t,
-                 nlme_thread_arena[MK](arena, Int(cap), t, lw_p))
+                 nlme_thread_arena[K](arena, Int(cap), t, lw_p))
     # the local words were used through lw_p: named here, after the body (AGENTS.md part 6)
     _ = lw^
 
@@ -266,7 +270,7 @@ def _laplace_probe(error: Int, n_sub: Int, want_grad: Bool, mut bad: Int) raises
     var ein: NF = (dev.d_eta_b.unsafe_ptr() if dev.acc_is_a else dev.d_eta_a.unsafe_ptr()).unsafe_origin_cast[
         MutAnyOrigin]()
     var ptr: NF = d_tr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    dev.ctx.enqueue_function[_trace_kernel](
+    dev.ctx.enqueue_function[_trace_kernel[MK]](
         dev.d_spec.unsafe_ptr(), dev.d_fs.unsafe_ptr(), dev.d_phi.unsafe_ptr(), dev.d_rf.unsafe_ptr(),
         dev.d_ri.unsafe_ptr(), dev.d_off.unsafe_ptr(), dev.d_cov.unsafe_ptr(), Int32(ncov),
         dev.d_scratch.unsafe_ptr(), ein, ptr, Int32(ns), dev.d_arena.unsafe_ptr(), Int32(dev.arena_cap),
