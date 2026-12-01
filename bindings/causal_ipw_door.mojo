@@ -19,7 +19,7 @@ from bindings.py_balanced import py_call, py_type, py_setattr
 from bindings.py_attr import py_attr
 from bindings.admitted_input_unpack import AdmittedX
 from bindings.causal_unpack import (
-    CVec, vec64, vec64_n, treatment64, mat32, x_ptr, f64_out, f32_out, u8_out, causal_device, causal_device_host, causal_image, causal_run, as_float, as_bool,
+    CVec, vec64, vec64_n, treatment64, mat32, x_ptr, f64_out, f32_out, u8_out, causal_device, causal_image, causal_run, as_float, as_bool,
     float_pair, clip_pair, logit_spec, alpha_level, class_name, is_mojolearn,
 )
 from causal.common import F64P, F32P, U8P, ptr32, ptr64, inference, Inference, copy64, any_outside_open_unit

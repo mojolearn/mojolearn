@@ -21,12 +21,10 @@ from core.host_finite_scan import host_all_finite_f64
 from causal.common import F64P, F32P, any_not_binary, count_treated
 from causal.nuisance import LogitSpec, LinearSpec, REG_OLS, REG_RIDGE
 
-#: The device rule (lane cov-nf-c-gpu-causal, 2026-12-01): the propensity scores, trimming, overlap, IPW, matching and
-#: the uplift curves have a device column (the GPU binding `_mojolearn_x_causal`, causal/device.mojo); the learners'
-#: fits (DRLearner, S/T/X-learner, the propensity model's fit) run on the host cores until the linear family's device
-#: fits are reached from here (causal/REGISTRATION.md "GPU-gap round", left).
+#: The device rule (lane cov-nf-c-gpu-causal, 2026-12-01): every public name of the family has a device column (the
+#: GPU binding `_mojolearn_x_causal`, causal/device*.mojo; the fits are the linear family's members on the call's
+#: column, bindings/causal_members_unpack.mojo).
 comptime _CAUSAL_HAS_GPU = True
-comptime _CAUSAL_FIT_HAS_GPU = False
 comptime _CAUSAL_HAS_CPU = True
 
 
@@ -127,12 +125,6 @@ def causal_device(word: PythonObject, who: String, context: PythonObject, b: Pyt
     """The `device` rule of a name with a device column: None runs on this installation's device (the GPU when
     there is one), "gpu" on the GPU (refused on a CPU-only installation), "cpu" on the host cores."""
     return function_device_admit(word, who, _CAUSAL_HAS_GPU, _CAUSAL_HAS_CPU, context, b)
-
-
-def causal_device_host(word: PythonObject, who: String, context: PythonObject, b: PythonObject) raises:
-    """The `device` rule of a learner's fit (host cores only): None and "cpu" run on the host cores; "gpu" is
-    refused by name."""
-    _ = function_device_admit(word, who, _CAUSAL_FIT_HAS_GPU, _CAUSAL_HAS_CPU, context, b)
 
 
 def causal_image(device: FunctionDevice, context: PythonObject, who: String, b: PythonObject) raises -> PythonObject:

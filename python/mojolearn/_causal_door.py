@@ -64,3 +64,23 @@ def _gpu_image():
 
 
 CALL, CONTEXT = _connect()
+
+
+def _connect_members():
+    # glue: once, in the estimator hub's pass after every constructor is connected (lane cov-nf-c-gpu-causal,
+    # 2026-12-01): the causal fits are the linear family's native MEMBERS (bindings/causal_members_unpack.mojo reads
+    # these keys; the door never calls Python). Three unfitted templates and the hub's plan table.
+    if "causal_logit_template" in CONTEXT:
+        return
+    from ._families import _estimator_hub
+    from .linear_model import LogisticRegression, LinearRegression, Ridge
+    _entry, hub = _estimator_hub()
+    CONTEXT["causal_msel_estimators"] = hub["family_msel_estimators"]
+    CONTEXT["causal_logit_template"] = LogisticRegression()
+    CONTEXT["causal_linear_template"] = LinearRegression()
+    CONTEXT["causal_ridge_template"] = Ridge()
+
+
+from ._families import after_constructors as _after_constructors  # noqa: E402
+_after_constructors(_connect_members)
+del _after_constructors
