@@ -281,19 +281,25 @@ comptime PKC_ALL = 0
 comptime PKC_ONE = 1     # one compartment, IV and oral (clearance form)
 comptime PKC_TWO = 2     # two compartments, IV and oral (clearance form)
 comptime PKC_THREE = 3   # three compartments, IV and oral (clearance form; widths of at least seven lanes)
-comptime PKC_RATE = 4    # the rate-constant forms (codes 7 to 14)
-comptime PKC_COUNT = 5
+comptime PKC_RATE1 = 4   # the rate-constant forms of one compartment (codes 7, 8, 13, 14)
+comptime PKC_RATE2 = 5   # of two compartments (codes 9, 10)
+comptime PKC_RATE3 = 6   # of three compartments (codes 11, 12; widths of at least seven lanes)
+comptime PKC_COUNT = 7
 
 
 def pk_model_class(model: Int) -> Int:
-    """The class (PKC_ONE .. PKC_RATE) whose closed forms `_pk_modes_body` runs for `model`."""
+    """The class (PKC_ONE .. PKC_RATE3) whose closed forms `_pk_modes_body` runs for `model`."""
     if model == MODEL_ONE_CMT or model == MODEL_ONE_CMT_ORAL:
         return PKC_ONE
     if model == MODEL_TWO_CMT or model == MODEL_TWO_CMT_ORAL:
         return PKC_TWO
     if model == MODEL_THREE_CMT or model == MODEL_THREE_CMT_ORAL:
         return PKC_THREE
-    return PKC_RATE
+    if model == MODEL_TWO_CMT_RATE or model == MODEL_TWO_CMT_ORAL_RATE:
+        return PKC_RATE2
+    if model == MODEL_THREE_CMT_RATE or model == MODEL_THREE_CMT_ORAL_RATE:
+        return PKC_RATE3
+    return PKC_RATE1
 
 
 @always_inline
@@ -382,8 +388,8 @@ def _pk_modes_body[S: Bool, K: Int, T: Int, C: Int = PKC_ALL](model: Int, depot:
             return _three_cmt_modes[S, K, T](pa, pl, 1, depot, pv, ar)
     # lane pmx-gaps-2: the rate-constant forms (codes 7-14), tested after every clearance form (an existing model's
     # call reaches none of this): the same closed forms from K, K12, K21 ... (and V = CL / K for codes 13, 14)
-    comptime if C == PKC_ALL or C == PKC_RATE:
-        return _rate_modes[S, K, T](model, depot, pv, pa, pl, ar)
+    comptime if C == PKC_ALL or C >= PKC_RATE1:
+        return _rate_modes[S, K, T, C](model, depot, pv, pa, pl, ar)
     else:
         return 0
 
@@ -439,43 +445,45 @@ def _two_oral_modes[K: Int, T: Int, //, S: Bool](pa: JetWords, pl: JetWords, r: 
     return 3
 
 
-def _rate_modes[S: Bool, K: Int, T: Int](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], pa: JetWords,
+def _rate_modes[S: Bool, K: Int, T: Int, C: Int = PKC_ALL](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], pa: JetWords,
                                         pl: JetWords, ar: NlmeArena) -> Int:
     """Lane pmx-gaps-2: the rate-constant forms (nlme/layout.mojo codes 7-14). Not inlined into `pk_modes_into`, so
-    the clearance forms' code is the same as before; reached only by the new codes."""
-    if model == MODEL_ONE_CMT_RATE or model == MODEL_ONE_CMT_KCL or (
-            (model == MODEL_ONE_CMT_ORAL_RATE or model == MODEL_ONE_CMT_ORAL_KCL) and not depot):
-        # the central response: A = 1 / V at rate K
-        var o = 0 if (model == MODEL_ONE_CMT_RATE or model == MODEL_ONE_CMT_KCL) else 1
-        var k = jvar[K, T](pv[o], o)
-        var w = jvar[K, T](pv[o + 1], o + 1)
-        if model == MODEL_ONE_CMT_RATE or model == MODEL_ONE_CMT_ORAL_RATE:
-            _mode_put[K, T](pa, 0, jrecip[S](w, ar))         # w = V
-        else:
-            _mode_put[K, T](pa, 0, jdiv[S](k, w, ar))        # w = CL: 1 / V = K / CL
-        _mode_put[K, T](pl, 0, k)
-        return 1
-    if model == MODEL_ONE_CMT_ORAL_RATE or model == MODEL_ONE_CMT_ORAL_KCL:
-        var ka = jvar[K, T](pv[0], 0)
-        var k = jvar[K, T](pv[1], 1)
-        var w = jvar[K, T](pv[2], 2)
-        var v = w if model == MODEL_ONE_CMT_ORAL_RATE else jdiv[S](w, k, ar)
-        return _one_oral_modes[S](pa, pl, ka, k, v, ar)
-    if model == MODEL_TWO_CMT_RATE or (model == MODEL_TWO_CMT_ORAL_RATE and not depot):
-        var o = 0 if model == MODEL_TWO_CMT_RATE else 1
-        var k10 = jvar[K, T](pv[o], o)
-        var v1 = jvar[K, T](pv[o + 1], o + 1)
-        var k12 = jvar[K, T](pv[o + 2], o + 2)
-        var k21 = jvar[K, T](pv[o + 3], o + 3)
-        return _two_iv_modes[S](pa, pl, _two_cmt_rates_k[S](k10, k12, k21, ar), v1, ar)
-    if model == MODEL_TWO_CMT_ORAL_RATE:
-        var ka = jvar[K, T](pv[0], 0)
-        var k10 = jvar[K, T](pv[1], 1)
-        var v1 = jvar[K, T](pv[2], 2)
-        var k12 = jvar[K, T](pv[3], 3)
-        var k21 = jvar[K, T](pv[4], 4)
-        return _two_oral_modes[S](pa, pl, _two_cmt_rates_k[S](k10, k12, k21, ar), v1, ka, ar)
-    comptime if K >= 7:
+    the clearance forms' code is the same as before; reached only by the new codes. `C`: `_pk_modes_body`'s class."""
+    comptime if C == PKC_ALL or C == PKC_RATE1:
+        if model == MODEL_ONE_CMT_RATE or model == MODEL_ONE_CMT_KCL or (
+                (model == MODEL_ONE_CMT_ORAL_RATE or model == MODEL_ONE_CMT_ORAL_KCL) and not depot):
+            # the central response: A = 1 / V at rate K
+            var o = 0 if (model == MODEL_ONE_CMT_RATE or model == MODEL_ONE_CMT_KCL) else 1
+            var k = jvar[K, T](pv[o], o)
+            var w = jvar[K, T](pv[o + 1], o + 1)
+            if model == MODEL_ONE_CMT_RATE or model == MODEL_ONE_CMT_ORAL_RATE:
+                _mode_put[K, T](pa, 0, jrecip[S](w, ar))         # w = V
+            else:
+                _mode_put[K, T](pa, 0, jdiv[S](k, w, ar))        # w = CL: 1 / V = K / CL
+            _mode_put[K, T](pl, 0, k)
+            return 1
+        if model == MODEL_ONE_CMT_ORAL_RATE or model == MODEL_ONE_CMT_ORAL_KCL:
+            var ka = jvar[K, T](pv[0], 0)
+            var k = jvar[K, T](pv[1], 1)
+            var w = jvar[K, T](pv[2], 2)
+            var v = w if model == MODEL_ONE_CMT_ORAL_RATE else jdiv[S](w, k, ar)
+            return _one_oral_modes[S](pa, pl, ka, k, v, ar)
+    comptime if C == PKC_ALL or C == PKC_RATE2:
+        if model == MODEL_TWO_CMT_RATE or (model == MODEL_TWO_CMT_ORAL_RATE and not depot):
+            var o = 0 if model == MODEL_TWO_CMT_RATE else 1
+            var k10 = jvar[K, T](pv[o], o)
+            var v1 = jvar[K, T](pv[o + 1], o + 1)
+            var k12 = jvar[K, T](pv[o + 2], o + 2)
+            var k21 = jvar[K, T](pv[o + 3], o + 3)
+            return _two_iv_modes[S](pa, pl, _two_cmt_rates_k[S](k10, k12, k21, ar), v1, ar)
+        if model == MODEL_TWO_CMT_ORAL_RATE:
+            var ka = jvar[K, T](pv[0], 0)
+            var k10 = jvar[K, T](pv[1], 1)
+            var v1 = jvar[K, T](pv[2], 2)
+            var k12 = jvar[K, T](pv[3], 3)
+            var k21 = jvar[K, T](pv[4], 4)
+            return _two_oral_modes[S](pa, pl, _two_cmt_rates_k[S](k10, k12, k21, ar), v1, ka, ar)
+    comptime if K >= 7 and (C == PKC_ALL or C == PKC_RATE3):
         if model == MODEL_THREE_CMT_RATE:
             return _three_cmt_modes_rate[S, K, T](pa, pl, 0, False, pv, ar)
         if model == MODEL_THREE_CMT_ORAL_RATE:

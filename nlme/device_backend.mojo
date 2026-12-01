@@ -34,7 +34,7 @@ from nlme.subject import (
 from nlme.diagnostics import nlme_subject_diagnostics, nlme_subject_stats, nlme_subject_simulate, nlme_subject_ebv
 from nlme.driver import NlmeBackend
 from nlme.jet import NlmeArena
-from nlme.pk import NlmeArenaLayout, PKC_ALL, PKC_THREE, PKC_COUNT, pk_model_class
+from nlme.pk import NlmeArenaLayout, PKC_ALL, PKC_THREE, PKC_RATE3, PKC_COUNT, pk_model_class
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 comptime NLME_TPB = 64
@@ -426,7 +426,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
                         # the trace part of the model's class (one run-time compare per evaluation picks the
                         # instantiation), then the gradient words
                         comptime for c in range(1, PKC_COUNT):
-                            comptime if c != PKC_THREE or Self.K >= 7:
+                            comptime if (c != PKC_THREE and c != PKC_RATE3) or Self.K >= 7:
                                 if self.pk_class == c:
                                     self.ctx.enqueue_function[nlme_objective_laplace_part_kernel[Self.K, OBJ_PART_TRACE, c]](
                                     self.d_spec.unsafe_ptr(), self.d_fs.unsafe_ptr(), self.d_phi.unsafe_ptr(),
