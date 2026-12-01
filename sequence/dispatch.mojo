@@ -241,6 +241,7 @@ from autograd.spectral_ops import OP_SPX_FIRST, OP_SPX_LAST, apply_spectral
 # p090n-optim begin: radam, adadelta, gradient accumulation and the clip of Sequential.compile
 # (autograd/nn_optim_ops.mojo), 7540..7559
 from autograd.nn_optim_ops import OP_NNO_FIRST, OP_NNO_LAST, apply_nn_optim
+from autograd.nn_losses3_ops import OP_NNL3_FIRST, OP_NNL3_LAST, apply_nn_losses3  # lane p090n-loss2
 # p090n-optim end
 
 
@@ -860,3 +861,9 @@ def apply[OP: Int](t: Int, a: Args):
         comptime assert OP_NNO_FIRST > OP_NMS_LAST and OP_NNO_FIRST > OP_SPX_LAST and OP_NNO_FIRST > OP_SPF_LAST and OP_NNO_FIRST > OP_SWI_LAST and OP_NNO_FIRST > OP_SOX_LAST and OP_NNO_FIRST > OP_IMP_LAST, "p090n-optim opcode range overlaps another family"
         apply_nn_optim[OP](t, a)
     # p090n-optim end
+    # p090n-loss2 begin: compile(ignore_index=...)'s label remap (autograd/nn_losses3_ops.mojo), 7700..7709, after every
+    # other range
+    elif OP >= OP_NNL3_FIRST and OP <= OP_NNL3_LAST:
+        comptime assert OP_NNL3_FIRST > OP_NNO_LAST and OP_NNL3_FIRST > OP_NMS_LAST and OP_NNL3_FIRST > OP_SPX_LAST and OP_NNL3_FIRST > OP_SPF_LAST and OP_NNL3_FIRST > OP_SWI_LAST and OP_NNL3_FIRST > OP_SOX_LAST and OP_NNL3_FIRST > OP_IMP_LAST, "p090n-loss2 opcode range overlaps another family"
+        apply_nn_losses3[OP](t, a)
+    # p090n-loss2 end
