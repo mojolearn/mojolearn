@@ -382,3 +382,33 @@ def test_record_families_carries_changed_shared_items_and_harness_lanes(tmp_path
     fake.setattr(R.Run, "all_lanes", lambda self, py, column, lab: (["knn", "ols", "ridge", "stack"], 0))
     picked, kept = run.family_lanes(None, "amd", "amd-mi325x")
     assert picked == ["ols", "ridge", "stack"] and kept == 1      # ridge has no shared set: it records
+
+
+def test_chunks_never_mix_declared_sets_and_queue_more_chunks_than_slots(tmp_path, fake, capsys):
+    """lane post090-vsplit-A (2026-12-01): a chunk is one process and its record holds that process's loads, so a
+    chunk holds lanes of one declared set (bindings/lane_tests) only; small groups queue as chunks of their own."""
+    lanes = ["a", "b", "c", "d", "e", "f", "g", "h"]
+    groups = {"a": "declared:pkpd", "b": "declared:pkpd", "c": "declared:nlme"}
+    cost = {x: 1.0 for x in lanes}
+    got = R.group_chunks(lanes, 2, cost, groups)
+    assert len(got) == 4 and sorted(x for _, c in got for x in c) == lanes
+    assert all(len({groups.get(x, R.UNDECLARED) for x in c}) == 1 and k == groups.get(c[0], R.UNDECLARED)
+               for k, c in got)
+    assert [c for _, c in R.group_chunks(lanes, 2, cost, {})] == R.chunks(lanes, 2, cost)   # one group: as before
+    import release_families as RF
+    real = RF.load()
+    doc = dict(real.doc, lane_tests={"b": "linear", "c": "linear", "e": "trees"})
+    fake.setattr(RF, "load", lambda *a, **k: RF.Families(doc))
+    assert R.lane_groups(["a", "b", "e"]) == {"a": R.UNDECLARED, "b": "declared:linear", "e": "declared:trees"}
+    fake.setattr(R.Run, "all_lanes", lambda self, py, column, lab: (list("abcdef"), 0))
+    a = args(tmp_path, "--columns", "amd", "--label-device", "mi325x", "--gpus", "1", "--workers-per-gpu", "2")
+    assert R.Run(a).main() == 0
+    doc = json.loads((tmp_path / "out" / "identity-wheels.json").read_text())
+    chunks = doc["columns"]["amd"]["chunks"]
+    assert sum(c["lanes"] for c in chunks) == 6 and len(chunks) > 2
+    assert {c["group"] for c in chunks} == {R.UNDECLARED, "declared:linear", "declared:trees"}
+    for c in chunks:
+        log = (tmp_path / "out" / "amd-mi325x" / ("w%d" % c["worker"]) / "record.log").read_text()
+        got_lanes = log.split("LANES ", 1)[1].split()[0].split(",")
+        assert len({R.lane_groups(got_lanes)[x] for x in got_lanes}) == 1
+    assert "lane groups: " in capsys.readouterr().out

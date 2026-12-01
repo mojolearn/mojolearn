@@ -22,7 +22,11 @@ columns name: the NVIDIA box (nvidia, ptx), the AMD box (amd), the Mac (apple) o
             columns share them. Workers per device (--workers-per-gpu auto): one per core of the allocation,
             bounded by the GPU's free memory at GPU_GIB_PER_WORKER and the host's available memory less
             HOST_RESERVE_GIB at the column's measured peak (`PEAKS`, else HOST_GIB_PER_WORKER); the
-            lanes are packed into chunks of equal estimated cost, longest lane first (`chunks`). It prints
+            lanes are grouped by the set of families bindings/lane_tests declares they test (`lane_groups`;
+            a chunk is one process, and its record holds that process's loads, so a chunk never mixes two
+            declared sets), each group packed into chunks of about one slot's share of the cost, longest lane
+            first (`group_chunks`, `chunks`), and the chunks queue on the slots longest first (more chunks
+            than slots when there are several groups). Each chunk gets LANE_GROUP=<its group>. It prints
             "busy plan: W worker(s) of T" before it starts and "timing: record <s>s wall, busy cores mean B of N;
             chunks <min>-<max>s; slowest lanes: ..." and "gpu memory: peak ..." after.
 4. summary  DIR/identity-wheels.json (schema mojolearn.identity-wheels.v1): per column the selection, the
@@ -48,6 +52,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import re
 import shutil
@@ -265,6 +270,65 @@ def chunks(lanes, n, cost=None):
         out[i].append(lane)
         load[i] += cost.get(lane, 1.0)
     return [c for c in out if c]
+
+
+#: the group of every lane bindings/lane_tests does not declare: such lanes may share a process with each other
+UNDECLARED = "derived"
+
+
+def lane_groups(lanes, fam=None):
+    """{lane: group key}: `declared:<family+family>` for a lane bindings/lane_tests/*.json declares (the key of
+    tools/ops/wheel_verify_smoke.py `declared_batch_keys`), UNDECLARED for every other lane. Lane post090-vsplit-A
+    (2026-12-01): a chunk is one record_identity_column.sh process and its record holds that process's loads;
+    tools/release_families.py `check --records` and `kept_refusals` judge the whole record against each declared
+    lane's declaration, so a chunk that mixed two declared sets (or a declared lane with an undeclared one) made
+    every declared lane in it refused and recorded again at the next release. FAM is a release_families.Families
+    (default: this tree's map, `release_families.load`). A map that cannot be read puts every lane in UNDECLARED:
+    the chunks are what they were, and the records' own check still refuses a mixed record (the safe side)."""
+    if fam is None:
+        try:
+            import release_families as RF
+            fam = RF.load()
+        except (SystemExit, OSError, ValueError, ImportError):
+            return {x: UNDECLARED for x in lanes}
+    out = {}
+    for x in lanes:
+        own = fam.declared(x)
+        out[x] = "declared:" + "+".join(sorted(own)) if own else UNDECLARED
+    return out
+
+
+def group_chunks(lanes, n, cost=None, groups=None):
+    """[(group key, chunk)] for N worker slots: LANES split by `groups` ({lane: key}, `lane_groups`; a lane it does
+    not name is UNDECLARED), each group packed by `chunks` into ceil(group cost / slot share) chunks (at least one,
+    at most its lane count), where the slot share is the total cost over N; longest chunk first (the queue order).
+    One group gives exactly `chunks(lanes, n, cost)`. Several groups give more chunks than slots: a small group is one
+    chunk of its own and the queue (Run._main) runs it on whichever slot frees first, so no chunk mixes two groups
+    and no slot holds more than about its share."""
+    if not lanes:
+        return []
+    cost, groups = cost or {}, groups or {}
+    by = {}
+    for x in lanes:
+        by.setdefault(groups.get(x, UNDECLARED), []).append(x)
+    total = sum(cost.get(x, 1.0) for x in lanes)
+    share = total / max(1, n)
+    out = []
+    for key, members in by.items():
+        own = sum(cost.get(x, 1.0) for x in members)
+        k = max(1, min(len(members), math.ceil(own / share - 1e-9))) if share > 0 else 1
+        out.extend((key, c) for c in chunks(members, k, cost))
+    out.sort(key=lambda kc: -sum(cost.get(x, 1.0) for x in kc[1]))   # stable: equal costs keep group order
+    return out
+
+
+def lane_groups_main(argv):
+    """`identity_wheel_record.py lane-groups LANES`: one line `LANE-GROUPS <n> <key> ...` for the comma list LANES
+    (record_identity_column.sh's check that a chunk holds one group)."""
+    lanes = [x for x in (argv[0] if argv else "").split(",") if x]
+    keys = sorted(set(lane_groups(lanes).values()))
+    print("LANE-GROUPS %d %s" % (len(keys), " ".join(keys)))
+    return 0
 
 
 def plan_slots(columns, devices, workers_per_device):
@@ -617,13 +681,25 @@ class Run:
             self.say("%s: REUSED %s / RUN %s (families: %s)" % (
                 labels[c], reused, len(lanes) if self.a.record_families != "all" else "all (%d)" % len(lanes),
                 self.a.record_families or "none"))
+        # THE CHUNKS BY DECLARED SET (lane post090-vsplit-A, 2026-12-01; `lane_groups`, `group_chunks`): a chunk
+        # never mixes two declared sets; every chunk goes into one queue, longest first, and each slot takes the
+        # next chunk of a column it records as soon as it is free
+        groups = lane_groups(sorted({x for c in columns for x in selected[c]}))
         tasks = []
         for c in columns:
             cost = lane_costs(selected[c], hints=hints[c])
-            for i, (chunk, slot) in enumerate(zip(chunks(selected[c], len(slots[c]), cost), slots[c])):
-                tasks.append((c, i, chunk, slot))
+            for i, (key, chunk) in enumerate(group_chunks(selected[c], len(slots[c]), cost, groups)):
+                tasks.append((c, i, key, chunk, sum(cost.get(x, 1.0) for x in chunk)))
+        tasks.sort(key=lambda t: -t[4])
         total = sum(len(s) for s in slots.values()) if devices else len(next(iter(slots.values())))
-        busy = len(tasks)
+        used = set()
+        for c in columns:
+            used.update(slots[c][:sum(1 for t in tasks if t[0] == c)])
+        busy = len(used)
+        keys = sorted({t[2] for t in tasks})
+        self.say("lane groups: %d chunk(s) queued on %d slot(s), %d group(s) (%d declared set(s)%s)" % (
+            len(tasks), total, len(keys), sum(1 for k in keys if k != UNDECLARED),
+            ", undeclared lanes together" if UNDECLARED in keys else ""))
         self.say("busy plan: %d worker(s) of %d (%d device(s), %d core(s) from %s, %d CPU thread(s) per worker%s%s%s;"
                  " %.2f GiB a worker planned%s; lanes packed by %s)"
                  % (busy, total, len(devices), nproc, ALLOCATION.cores()[1], pool,
@@ -647,41 +723,52 @@ class Run:
         if sampler:
             sampler.start()
 
-        def work(c, i, chunk, slot):
+        def work(c, i, key, chunk, slot):
             # A FAILURE NEVER STOPS THE OTHERS: every chunk runs; failures are collected and reported once below
             try:
-                record(c, i, chunk, slot)
+                record(c, i, key, chunk, slot)
             except Exception as exc:   # a crashed launch is this chunk's failure, never the run's
-                results[(c, i)] = dict(worker=i, device=slot[0], lanes=len(chunk), rc=1, records=[],
-                                       error="%s: %s" % (type(exc).__name__, exc))
+                results[(c, i)] = dict(worker=i, device=slot[0], slot=slot[1], group=key, lanes=len(chunk), rc=1,
+                                       records=[], error="%s: %s" % (type(exc).__name__, exc))
                 self.say("%s w%d (device %s): CRASHED %s" % (labels[c], i, slot[0], exc))
 
-        def record(c, i, chunk, slot):
+        def record(c, i, key, chunk, slot):
             out = self.out / labels[c] / ("w%d" % i)
             out.mkdir(parents=True, exist_ok=True)
             t0, started = time.monotonic(), utc()
-            env = self.env(py, listed, slot[0], c, dict(LANES=",".join(chunk), LANE_SELECTION=(
+            env = self.env(py, listed, slot[0], c, dict(LANES=",".join(chunk), LANE_GROUP=key, LANE_SELECTION=(
                 "full-chunk" if self.a.record_families == "all" else "family-chunk")))
             with open(out / "record.log", "w") as log:
                 rc = self.popen(["bash", str(RECORDER), labels[c], str(out)], cwd=str(ROOT), env=env,
                                 stdout=log, stderr=subprocess.STDOUT).wait()
             text = (out / "record.log").read_text(errors="replace")
             m = re.findall(r"^RECORDED (\S+) rc=(\d+) admissible=(yes|NO) json=(\S+)$", text, re.M)
-            results[(c, i)] = dict(worker=i, device=slot[0], lanes=len(chunk), rc=rc,
+            results[(c, i)] = dict(worker=i, device=slot[0], slot=slot[1], group=key, lanes=len(chunk), rc=rc,
                                    records=[dict(name=n, harness_rc=int(r), admissible=adm == "yes", json=j)
                                             for n, r, adm, j in m],
                                    seconds=round(time.monotonic() - t0), start=started, end=utc())
-            self.say("%s w%d (device %s): %d lane(s), rc=%d" % (labels[c], i, slot[0], len(chunk), rc))
-        # every slot of a device runs one chunk at a time; chunks of columns sharing a device queue on it
-        by_slot = {}
-        for t in tasks:
-            by_slot.setdefault(t[3], []).append(t)
+            self.say("%s w%d (device %s): %d lane(s) of %s, rc=%d" % (labels[c], i, slot[0], len(chunk), key, rc))
+        # ONE QUEUE (lane post090-vsplit-A): every slot runs one chunk at a time and, when free, takes the longest
+        # chunk left of a column it records; chunks of columns sharing a device queue on its slots
+        pending, qlock = list(tasks), threading.Lock()
+        allowed = {c: set(slots[c]) for c in columns}
+        every = list(dict.fromkeys(s for c in columns for s in slots[c]))
 
-        def drain(queue):
-            for t in queue:
-                work(*t)
-        for queue in by_slot.values():
-            th = threading.Thread(target=drain, args=(queue,))
+        def take(slot):
+            with qlock:
+                for j, t in enumerate(pending):
+                    if slot in allowed[t[0]]:
+                        return pending.pop(j)
+            return None
+
+        def drain(slot):
+            while True:
+                t = take(slot)
+                if t is None:
+                    return
+                work(t[0], t[1], t[2], t[3], slot)
+        for slot in every:
+            th = threading.Thread(target=drain, args=(slot,))
             th.start()
             threads.append(th)
         for th in threads:
@@ -832,4 +919,6 @@ def parse(argv=None):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["lane-groups"]:
+        sys.exit(lane_groups_main(sys.argv[2:]))
     sys.exit(Run(parse()).main())

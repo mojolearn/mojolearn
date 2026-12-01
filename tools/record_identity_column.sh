@@ -106,6 +106,10 @@
 #   LANE_SELECTION=full-chunk  with LANES: one chunk of a full column (every lane; --record-families all,
 #                           tools/release.py --rebuild-all)
 #                           (tools/identity_wheel_record.py runs the chunks in parallel)
+#   LANE_GROUP=<key>        with LANE_SELECTION: the declared set the chunk's lanes share
+#                           (identity_wheel_record.py lane_groups: declared:<families> or derived); the
+#                           chunk is refused when its lanes are not all of that one group. Every record
+#                           prints LANE-GROUPS and writes lane_groups= into its provenance
 #
 # Start ledger-managed release columns through release_identity_run.py after
 # reconciling retained evidence. Legacy per-run controllers remain supported.
@@ -378,6 +382,28 @@ else
         || die "could not list the ${SCOPE:-routine} lanes"
 fi
 [ -n "$LANE_LIST" ] || die "empty lane list"
+# ONE DECLARED SET PER PROCESS (lane post090-vsplit-A, 2026-12-01): a record holds the loads of the one process
+# that ran its lanes, and tools/release_families.py `check --records` / `kept_refusals` judge the whole record
+# against each declared lane's declaration (bindings/lane_tests/*.json), so a record that mixes two declared sets,
+# or a declared lane with an undeclared one, has its declared lanes refused and recorded again at the next
+# release. tools/identity_wheel_record.py never mixes them (`lane_groups`, LANE_GROUP); here a chunk that does is
+# refused, and any other record that does says so. The grouping is read from this tree's map; when it cannot be
+# read the record goes ahead (the records' own check is the safe side).
+GROUPS_LINE=$("${PY[@]}" "$ROOT/tools/identity_wheel_record.py" lane-groups "$LANE_LIST" 2>/dev/null | tail -n 1)
+LANE_GROUPS=unknown
+case $GROUPS_LINE in
+    "LANE-GROUPS "*)
+        read -r _ n_groups LANE_GROUPS_LIST <<< "$GROUPS_LINE"
+        LANE_GROUPS=${LANE_GROUPS_LIST// /,}
+        echo "LANE-GROUPS $LABEL: $n_groups ($LANE_GROUPS)"
+        if [ -n "${LANE_SELECTION:-}" ] && [ -n "${LANE_GROUP:-}" ]; then
+            [ "$n_groups" = 1 ] && [ "$LANE_GROUPS" = "$LANE_GROUP" ] \
+                || die "the chunk's lanes are of the groups $LANE_GROUPS, not the one group LANE_GROUP=$LANE_GROUP (a record of mixed declared sets refuses its declared lanes)"
+        elif [ "$n_groups" != 1 ]; then
+            echo "# LANE-GROUPS $LABEL: $n_groups declared sets in one process: the declared lanes of this record are refused by tools/release_families.py check --records and record again at the next release; tools/identity_wheel_record.py records one set per process"
+        fi ;;
+    *) echo "# LANE-GROUPS $LABEL: unknown (tools/identity_wheel_record.py lane-groups failed); the record goes ahead" ;;
+esac
 # Andrew 2026-10-10: identity runs ONCE; a mismatch is a bug to fix, never a reason to rerun.
 # One sample per part (the old ">= 2" refusal is gone): the second witness of a
 # reference is the other GPU vendor's column, and NVIDIA == AMD is the rule.
@@ -446,6 +472,7 @@ finish_record() {
         echo "side=$([ "$backend" = cpu ] && echo cpu || echo gpu) process=$NAME"
         echo "scope=${SCOPE:-routine} shard=${SHARD:-} lanes_override=${LANES:+yes} lane_selection=$SELECTION"
         echo "repeats=$REPEATS cpu_threads=$T"
+        echo "lane_groups=$LANE_GROUPS"
         echo "host=$(uname -srm) $(hostname 2>/dev/null)"
         echo "date=$(date -u +%FT%TZ)"
         echo "dirty_tracked=${DIRTY:-none}"
