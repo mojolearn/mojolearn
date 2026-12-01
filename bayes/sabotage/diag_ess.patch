@@ -1,0 +1,12 @@
+--- a/bayes/diagnostics.mojo
++++ b/bayes/diagnostics.mojo
+@@ -300,7 +300,8 @@
+     var s = 0.0
+     for i in range(max_t + 1):
+         s += rho[i]
+-    var tau = -1.0 + 2.0 * s
++    # SABOTAGE (coverage-bayes-diagnostics): the autocorrelation time drops its leading -1
++    var tau = 2.0 * s
+     if max_t + 1 < n:
+         tau += rho[max_t + 1]
+     var floor = 1.0 / (identical_log64(total) / _LN10)

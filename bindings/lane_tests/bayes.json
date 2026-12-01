@@ -1,0 +1,11 @@
+{
+ "_doc": [
+  "DECLARED: the families each lane TESTS (lane nf-mcmc, 2026-12-01; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md).",
+  "bayes: the three lanes of mojolearn.bayes (tools/identity_lanes/bayes.py): the NUTS lane, the HMC and random-walk",
+  "Metropolis lane, and the diagnostics lane. Each loads only the bayes bindings (_mojolearn_x_bayes_host, and",
+  "_mojolearn_x_bayes on a GPU) and builds its fixtures with numpy and the harness's hashed stream."
+ ],
+ "bayes-diagnostics": "bayes",
+ "bayes-hmc-rwm": "bayes",
+ "bayes-nuts": "bayes"
+}

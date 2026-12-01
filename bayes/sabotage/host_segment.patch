@@ -1,0 +1,12 @@
+--- a/bayes/run.mojo
++++ b/bayes/run.mojo
+@@ -273,7 +273,8 @@
+             var tp = plan_read(i64p(planp))
+             var m = plan_model(tp, a_addr, b_addr)
+             var w = fp(wsp) + c * tp.stride
+-            segment_body(tp, m, c, it0, it1, w, fp(up), fp(efp), i64p(eip))
++            # SABOTAGE (coverage-bayes-cpu): the host column reads the next chain's stream
++            segment_body(tp, m, c + 1, it0, it1, w, fp(up), fp(efp), i64p(eip))
+             if event == EVENT_WINDOW_END:
+                 window_end_body(tp, m, c, it1 - 1, w)
+             elif event == EVENT_WARMUP_END:

@@ -1,0 +1,12 @@
+--- a/bayes/device.mojo
++++ b/bayes/device.mojo
+@@ -69,7 +69,8 @@
+         return
+     var m = plan_model(pl, Int(a), Int(b))
+     var w = ws + c * pl.stride
+-    segment_body(pl, m, c, Int(it0), Int(it1), w, out_u, ef, ei)
++    # SABOTAGE (coverage-bayes-gpu): the device column reads the next chain's stream
++    segment_body(pl, m, c + 1, Int(it0), Int(it1), w, out_u, ef, ei)
+     if Int(event) == EVENT_WINDOW_END:
+         window_end_body(pl, m, c, Int(it1) - 1, w)
+     elif Int(event) == EVENT_WARMUP_END:

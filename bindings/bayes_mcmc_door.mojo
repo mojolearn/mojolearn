@@ -197,8 +197,8 @@ struct _Model(Movable):
 
 def _model(model: PythonObject, b: PythonObject, context: PythonObject) raises -> _Model:
     """The sampler's model (python/mojolearn/bayes.py: `_kind` names the built-in family)."""
-    var kind_word = family_raw_get(model, "_kind")
-    if not _is_int(kind_word, b):
+    var kind_word = py_call(b.getattr, model, PythonObject("_kind"), PythonObject(None))
+    if kind_word is None or not _is_int(kind_word, b):
         raise Error("TypeError: MCMC: the sampler's model must be a mojolearn.bayes model (MultivariateNormalModel, "
                     + "LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel); a Python "
                     + "log-density callable is not run")
@@ -297,16 +297,19 @@ def bayes_run(image: PythonObject, words: Words) raises:
 
 
 def bayes_mcmc_run(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """MCMC.run: args = (mcmc, rng_key, init_params, extra_fields)."""
+    """MCMC.run: args = (mcmc, rng_key, init_params, extra_fields, model_args, model_kwargs)."""
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("MCMC")
     var mcmc = args[0]
+    if Int(py=py_call(b.len, args[4])) != 0 or Int(py=py_call(b.len, args[5])) != 0:
+        raise Error("TypeError: MCMC.run: model arguments are not taken: the built-in models hold their data "
+                    + "(pass it to the model's constructor)")
     var device = function_device_admit(family_raw_get(mcmc, "device"), "mojolearn.bayes.MCMC", _BAYES_HAS_GPU, True,
                                        context, b)
     var sampler = family_raw_get(mcmc, "sampler")
-    var algo_word = family_raw_get(sampler, "_algo")
-    if not _is_int(algo_word, b):
+    var algo_word = py_call(b.getattr, sampler, PythonObject("_algo"), PythonObject(None))
+    if algo_word is None or not _is_int(algo_word, b):
         raise Error("TypeError: MCMC: sampler must be mojolearn.bayes.NUTS, HMC or RandomWalkMetropolis")
     var algo = Int(py=algo_word)
     if algo != ALGO_RWM and algo != ALGO_HMC and algo != ALGO_NUTS:
