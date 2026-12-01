@@ -79,8 +79,7 @@ def _(ml, X, yc, yr, Xh=None):
     effects, their covariance, cov_re, the scale, llf, the BLUPs, the fitted values, the optimizer's counts and
     conf_int, cov_params and predict (the model's own rows and four new rows). BOTH SIDES (GPU-gap round, lane
     cov-nf-b, 2026-12-01). Arms (cpu+gpu, in the word bodies unless named): mixed-lmm (log|V_i|), -lmm-blup, -lmm-suff,
-    -lmm-finish-reml (reml, slope), -lmm-cov-scale, -nm-expand, -conf-int, -means-predict, -gee-tree (every part:
-    the shared fold); -gather-device and -lmm-device-blup (gpu only)."""
+    -lmm-finish-reml (reml, slope), -lmm-cov-scale, -nm-expand, -conf-int, -means-predict; -gather-device and -lmm-device-blup (gpu only)."""
     import mojolearn.mixedmodels as mm
     Xp, g, _t, yg, _yb, _yk, _x = _mixed_panel(24, 5, "fn-mixed-lmm")
     new = np.ascontiguousarray(Xp[:4])
