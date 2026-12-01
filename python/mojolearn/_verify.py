@@ -593,26 +593,11 @@ def _git_commit(start):
     return None
 
 
-# A batched verify worker reports provenance after every cell; the loaded
-# binding files do not change between cells, so each is hashed once per
-# process. The key carries size and mtime, so a replaced file is rehashed.
-_SHA256_MEMO = {}
-
-
-def _sha256(path):
-    try:
-        st = os.stat(path)
-        key = (os.path.abspath(path), st.st_size, st.st_mtime_ns)
-        if key in _SHA256_MEMO:
-            return _SHA256_MEMO[key]
-        h = hashlib.sha256()
-        with open(path, "rb") as fh:
-            for chunk in iter(lambda: fh.read(1 << 16), b""):
-                h.update(chunk)
-        _SHA256_MEMO[key] = h.hexdigest()
-        return _SHA256_MEMO[key]
-    except OSError:
-        return None
+# `_sha256` and `binding_artifacts` live in `_verify_provenance` (lane post090-verify-split-1, 2026-12-01), a
+# module that does not run `_families.load_all()`, so the identity harness can hash what a lane's process loaded
+# without loading every family first. Re-exported here: every caller of `_verify._sha256` and
+# `_verify.binding_artifacts` reads the same functions.
+from ._verify_provenance import _SHA256_MEMO, _sha256, binding_artifacts  # noqa: E402,F401
 
 
 def environment(mode=None):
@@ -785,68 +770,6 @@ def parse_card_comments(path):
         elif ln.strip():
             n_records += 1
     return kv, comments, n_records
-
-
-def binding_artifacts(*, require_loaded=True):
-    """Every loaded mojolearn binding extension, hashed. DEVIATION 929.
-
-    Include private host/tier aliases and resolve ExtensionFileLoader modules
-    through their spec origin when they omit __file__. An unresolved loaded
-    extension is an error. A controller that delegates all native work may
-    pass require_loaded=False; the merged worker inventory must still exist.
-
-    The compiled `.so` artifacts carry NO freshness signal: nothing ties one
-    to the commit that built it, and a stale binary raises only when a
-    signature happens to have drifted. So provenance records what CAN be
-    established honestly -- the file's SHA-256, size and mtime at run time --
-    and states `artifact_source_commit: "unverified"` outright rather than
-    implying the repo commit covers the binaries. The closing mechanism (a
-    compile-time commit+mode stamp read back at import, the way the vendor
-    read-back already works) belongs to the bindings lane; see
-    docs/CONFORMANCE.md, 'Artifact provenance'.
-    """
-    pkg = __name__.rsplit(".", 1)[0]
-    backend = sys.modules.get(pkg + "._backend")
-    # Routing placeholders are Python modules, never executed native bytes.
-    # The corresponding loaded host extension is inventoried independently.
-    placeholders = tuple(value for key in ("_HostBinding", "_NoGpuBinding", "_MissingUpperTier", "_IdenticalOnlyTier")
-                         if isinstance(value := vars(backend).get(key) if backend else None, type))
-    out = []
-    for name, mod in sorted(list(sys.modules.items())):
-        if not name.startswith(pkg + ".") or not name.rsplit(".", 1)[-1].startswith("_mojolearn"):
-            continue
-        if type(mod) in placeholders:
-            continue
-        fields = vars(mod) if mod is not None else {}
-        spec = fields.get("__spec__")
-        file_path, origin = fields.get("__file__"), getattr(spec, "origin", None)
-        paths = {os.path.realpath(os.fspath(value)) for value in (file_path, origin)
-                 if value and value not in ("built-in", "frozen")}
-        if len(paths) != 1:
-            raise RuntimeError(f"native binding provenance unresolved for {name}: missing or conflicting loaded paths")
-        path = paths.pop()
-        if not path.endswith((".so", ".dylib", ".pyd")):
-            raise RuntimeError(f"native binding provenance unresolved for {name}: {path} is not an extension")
-        try:
-            st = os.stat(path)
-            digest = _sha256(path)
-        except OSError as exc:
-            raise RuntimeError(f"native binding provenance unresolved for {name}: {path}: {exc}") from exc
-        if st.st_size < 1 or not isinstance(digest, str) or len(digest) != 64:
-            raise RuntimeError(f"native binding provenance unresolved for {name}: empty artifact {path}")
-        out.append({
-            "module": name,
-            "file": path,
-            "path_source": "__file__" if file_path else "__spec__.origin",
-            "sha256": digest,
-            "size": st.st_size,
-            "mtime": time.strftime("%Y-%m-%dT%H:%M:%SZ",
-                                   time.gmtime(st.st_mtime)),
-            "artifact_source_commit": "unverified",
-        })
-    if require_loaded and not out:
-        raise RuntimeError("no loaded native binding provenance")
-    return out
 
 
 # --------------------------------------------------------------------------

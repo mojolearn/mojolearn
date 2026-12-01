@@ -14346,6 +14346,10 @@ def _run_reference(args):
         with open(args.json) as stream:
             previous = json.load(stream)
         package["bindings"] = previous.get("package", {}).get("bindings", [])
+        # the retained cells' process loads too (lane post090-verify-split-1): a resumed record lists both attempts'
+        # loads, and only when the first attempt recorded them is it `lane-loads-v1` evidence
+        _prev = previous.get("package", {})
+        package["_loads_previous"] = (_prev.get("loaded_python") or []) if _prev.get("loads_protocol") else None
         # Keep the lease that produced retained cells as well as this attempt's
         # lease. These are provenance, not inputs to the equality guard above.
         leases = list(previous.get("execution_leases", [])) + leases
@@ -14464,8 +14468,23 @@ def _run_reference(args):
         # same commit are different evidence, and the 0.8.5 release legs
         # caught two packaging regressions a source column could not see
         package["binding_provenance_protocol"] = "loaded-native-v2"
+        # WHAT THE LANE'S PROCESS LOADED, AND NOTHING ELSE (lane post090-verify-split-1, 2026-12-01). The
+        # provenance came from `mojolearn._verify`, whose import runs `_families.load_all()`: every record listed
+        # every binding of every family, and with --record-per-lane every later lane of the process ran on that
+        # whole set. `_verify_provenance` imports nothing of the package, so `bindings` (and `loaded_python`,
+        # the package's Python modules) is what `import mojolearn` and the lanes of this process loaded, which
+        # tools/release_families.py `record_problems` checks against each lane's declared families
+        # (`lane_tests` of bindings/release_families.json). `loads_protocol` marks a record taken this way.
+        _previous_loads = package.pop("_loads_previous", [])
         try:
-            from mojolearn._verify import binding_artifacts
+            from mojolearn._verify_provenance import loaded_python_modules
+            package["loaded_python"] = sorted(set(loaded_python_modules()) | set(_previous_loads or ()))
+            if _previous_loads is not None:
+                package["loads_protocol"] = "lane-loads-v1"
+        except Exception as exc:                        # never lose a column over provenance
+            package["loaded_python_error"] = f"{type(exc).__name__}: {exc}"[:200]
+        try:
+            from mojolearn._verify_provenance import binding_artifacts
             artifacts = {b["module"]: b for b in package.get("bindings", [])}
             artifacts.update({b["module"]: dict(module=b["module"], sha256=b["sha256"], size=b["size"],
                                                file=b.get("file"), path_source=b.get("path_source"))

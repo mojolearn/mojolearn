@@ -141,14 +141,17 @@ def _functions_resident(ml, name, run, form="arena"):
         with resident(min_words=0):
             first = run(_functions_as_given)      # uploads each input once into the store
             second = run(_functions_as_given)     # the same buffers: read from the store in place
-            stats = resident.stats() or {}
+            # `store_counts`, not `stats` (lane post090-verify-split-1): tools/lane_select.py resolves a lane's
+            # names against the package's public names, and a local `stats` read as `mojolearn.stats` charged
+            # every function lane with the stats family
+            store_counts = resident.stats() or {}
         _functions_compare(name, form, host, first, "first call in the scope")
         _functions_compare(name, form, host, second, "second call in the scope")
-        hits = sum(int(h) for _, h in stats.values())  # glue: the scope's per-binding counters
+        hits = sum(int(h) for _, h in store_counts.values())  # glue: the scope's per-binding counters
         if hits == 0:
             raise RuntimeError(f"{name}: the GPU side did not read a device-resident input in place "
                                f"(a resident() scope over two calls on the same buffers made no store hit; "
-                               f"stats {stats})")
+                               f"stats {store_counts})")
     else:
         put = _functions_train_put if form == "train" else _functions_seq_put
         _functions_compare(name, form, host, run(put), "inputs uploaded once")

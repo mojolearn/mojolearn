@@ -21,9 +21,11 @@ def source_functions(path, names, namespace):
 
 
 def inventory(modules):
-    ns = dict(__name__="mojolearn._verify", sys=SimpleNamespace(modules=modules),
+    # the functions live in `_verify_provenance` (lane post090-verify-split-1); `_verify` re-exports them
+    ns = dict(__name__="mojolearn._verify_provenance", sys=SimpleNamespace(modules=modules),
               os=os, time=time, hashlib=hashlib, _SHA256_MEMO={})
-    return source_functions("python/mojolearn/_verify.py", ("binding_artifacts", "_sha256"), ns)["binding_artifacts"]
+    return source_functions("python/mojolearn/_verify_provenance.py", ("binding_artifacts", "_sha256"),
+                            ns)["binding_artifacts"]
 
 
 @pytest.mark.parametrize("name", ["mojolearn._mojolearn", "mojolearn._host._mojolearn_training_host",
