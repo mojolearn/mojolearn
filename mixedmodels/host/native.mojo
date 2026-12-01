@@ -17,11 +17,15 @@ from mixedmodels.plan import (
     GW_FAMILY, GW_COV, GW_UPDATE_DEP, GW_MAXITER, GW_DDOF, GF_CTOL, GF_SCALING, gee_native_check, gee_native_layout,
     gee_native_beta0, gee_native_publish, MM_NATIVE_OP_LMM_FIT, LA_Y, LA_X, LA_Z, LA_CODES, LW_N, LW_P, LW_Q,
     LW_GROUPS, LW_REML, LW_MAXITER, LF_XATOL, LF_FATOL, lmm_native_check, lmm_native_publish, mm_native_codes,
-    mm_native_layout, MM_NATIVE_OP_GLMM_FIT, GLW_FAMILY, glmm_native_publish,
+    mm_native_layout, MM_NATIVE_OP_GLMM_FIT, GLW_FAMILY, glmm_native_publish, GA_EXPOSURE, GW_HAS_OFFSET,
+    GW_HAS_EXPOSURE, MM_NATIVE_OP_CONF_INT, MM_NATIVE_OP_PREDICT, CA_PARAMS, CA_BSE, CA_OUT, PA_X, PA_OFFSET,
+    PA_EXPOSURE, PA_PARAMS, PA_OUT, PA_BAD, PW_N, PW_P, PW_FAMILY, PW_HAS_OFFSET, PW_HAS_EXPOSURE,
+    reads_native_check, mm_native_beta,
 )
 from mixedmodels.glmm import glmm_fit
 from mixedmodels.lmm import lmm_fit
 from mixedmodels.gee import gee_fit
+from mixedmodels.reads import mm_offset_host, mm_predict_host, mm_conf_int_host
 
 
 def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -33,9 +37,10 @@ def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Fl
         gee_native_check(a, p, f)
         var layout = gee_native_layout(a, p)
         var fit = gee_fit(F64P(unsafe_from_address=a[GA_Y]), F64P(unsafe_from_address=a[GA_X]),
-                        F64P(unsafe_from_address=a[GA_OFF]), p[GW_N], p[GW_P], layout, p[GW_FAMILY], p[GW_COV],
-                        p[GW_UPDATE_DEP] != 0, p[GW_MAXITER], f[GF_CTOL], gee_native_beta0(a, p), p[GW_DDOF],
-                        f[GF_SCALING])
+                        F64P(unsafe_from_address=a[GA_OFF]), p[GW_HAS_OFFSET] != 0,
+                        F64P(unsafe_from_address=a[GA_EXPOSURE]), p[GW_HAS_EXPOSURE] != 0, p[GW_N], p[GW_P], layout,
+                        p[GW_FAMILY], p[GW_COV], p[GW_UPDATE_DEP] != 0, p[GW_MAXITER], f[GF_CTOL],
+                        gee_native_beta0(a, p), p[GW_DDOF], f[GF_SCALING])
         gee_native_publish(a, p, fit)
         return 0
     if op == MM_NATIVE_OP_LMM_FIT:
@@ -53,6 +58,29 @@ def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Fl
                              F64P(unsafe_from_address=a[LA_Z]), mm_native_codes(a[LA_CODES]), p[LW_N], p[LW_P],
                              p[LW_Q], glay, p[GLW_FAMILY], p[LW_MAXITER], f[LF_XATOL], f[LF_FATOL])
         glmm_native_publish(a, p, gfit)
+        return 0
+    if op == MM_NATIVE_OP_CONF_INT:
+        reads_native_check(op, a, p, f)
+        var out = mm_conf_int_host(F64P(unsafe_from_address=a[CA_PARAMS]), F64P(unsafe_from_address=a[CA_BSE]), p[0], f[0])
+        var dst = F64P(unsafe_from_address=a[CA_OUT])
+        for k in range(2 * p[0]):  # small-loop(the interval words)
+            dst[k] = out[k]
+        return 0
+    if op == MM_NATIVE_OP_PREDICT:
+        reads_native_check(op, a, p, f)
+        var off = List[Float64]()
+        var mu = List[Float64]()
+        var bad = mm_offset_host(F64P(unsafe_from_address=a[PA_OFFSET]), p[PW_HAS_OFFSET] != 0,
+                                 F64P(unsafe_from_address=a[PA_EXPOSURE]), p[PW_HAS_EXPOSURE] != 0, p[PW_N], off)
+        if not bad:
+            mu = mm_predict_host(F64P(unsafe_from_address=a[PA_X]), off, p[PW_N], p[PW_P],
+                                 mm_native_beta(a[PA_PARAMS], p[PW_P]), p[PW_FAMILY])
+        var flag = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[PA_BAD])
+        flag[0] = 1 if bad else 0
+        if not bad:
+            var dst = F64P(unsafe_from_address=a[PA_OUT])
+            for i in range(p[PW_N]):  # data-loop: one copy of each row's mean (publication, no arithmetic)
+                dst[i] = mu[i]
         return 0
     raise Error("mixedmodels native ABI: unknown operation " + String(op))
 

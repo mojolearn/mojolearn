@@ -18,18 +18,17 @@ from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_setattr
 from bindings.family_raw_attr_pack import family_raw_get
-from core.host_finite_scan import host_all_finite_f64
 from bindings.mixedmodels_unpack import (
     MmArr, mm_vec, mm_mat, mm_groups, mm_text, mm_family_code, mm_cov_code, mm_f64_out, mm_int,
     mm_float, mm_fixed_none, mm_publish_coefs,
 )
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
 from bindings.mixedmodels_route_door import mm_call_device, mm_provider
-from mixedmodels.common import mm_offset, mm_endog_bad, mm_ptr
+from mixedmodels.common import mm_endog_bad
 from mixedmodels.gee import MM_COV_ROBUST, MM_COV_NAIVE
 from mixedmodels.plan import (
     MM_NATIVE_OP_GEE_FIT, GA_LEN, GW_LEN, GA_Y, GA_X, GA_OFF, GA_CODES,
-    GA_TIME, GA_BETA0, GA_PARAMS, GA_ROBUST, GA_NAIVE, GA_MU, GA_RESID, GA_SCALARS, GA_COUNTS, GW_N, GW_P,
+    GA_TIME, GA_BETA0, GA_EXPOSURE, GW_HAS_OFFSET, GW_HAS_EXPOSURE, GA_PARAMS, GA_ROBUST, GA_NAIVE, GA_MU, GA_RESID, GA_SCALARS, GA_COUNTS, GW_N, GW_P,
     GW_GROUPS, GW_FAMILY, GW_COV, GW_UPDATE_DEP, GW_MAXITER, GW_DDOF, GW_HAS_TIME,
 )
 
@@ -129,9 +128,8 @@ def mm_gee_fit(args: PythonObject, context: PythonObject) raises -> PythonObject
     if mm_endog_bad(yp, n, family, False):
         raise Error("ValueError: GEE: endog must be in [0, 1] for the binomial family and non-negative for the "
                     + "Poisson family")
-    var off = mm_offset(offset.ptr(), has_offset, exposure.ptr(), has_exposure, n)
-    if has_exposure and not host_all_finite_f64(mm_ptr(off), n):
-        raise Error("ValueError: GEE: exposure must be positive")
+    # The fixed part offset + log exposure (and the refusal of a non-positive exposure) is computed by the column
+    # that fits (mixedmodels/reads_words.mojo), never here.
     var xp = x.ptr()
     var tp = time.ptr()
     var cp = groups.ptr()
@@ -148,7 +146,8 @@ def mm_gee_fit(args: PythonObject, context: PythonObject) raises -> PythonObject
     var addresses = List[Int](length=GA_LEN, fill=0)
     addresses[GA_Y] = Int(yp)
     addresses[GA_X] = Int(xp)
-    addresses[GA_OFF] = Int(off.unsafe_ptr())
+    addresses[GA_OFF] = Int(offset.ptr())
+    addresses[GA_EXPOSURE] = Int(exposure.ptr())
     addresses[GA_CODES] = Int(cp)
     addresses[GA_TIME] = Int(tp)
     addresses[GA_BETA0] = Int(beta0.unsafe_ptr())
@@ -169,6 +168,8 @@ def mm_gee_fit(args: PythonObject, context: PythonObject) raises -> PythonObject
     words[GW_MAXITER] = maxiter
     words[GW_DDOF] = ddof
     words[GW_HAS_TIME] = 1 if has_time else 0
+    words[GW_HAS_OFFSET] = 1 if has_offset else 0
+    words[GW_HAS_EXPOSURE] = 1 if has_exposure else 0
     var floats: List[Float64] = [ctol, scaling]
     _ = neural_descriptor_execute(provider, MM_NATIVE_OP_GEE_FIT, addresses, words, floats)
     mods.released()  # the call above released the GIL: the next request re-checks
@@ -178,7 +179,6 @@ def mm_gee_fit(args: PythonObject, context: PythonObject) raises -> PythonObject
     _ = offset^
     _ = exposure^
     _ = len(none_word)
-    _ = len(off)
     _ = len(beta0)
     # PACK
     var am = mods.module("array")

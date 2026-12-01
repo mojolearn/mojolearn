@@ -16,7 +16,8 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from core.d64_words import D64_ZERO, D64_ONE
 from mixedmodels.common import F64P, I32P, MmLayout, mm_ptr, mm_inf, mm_leaf_count, MM_FAMILY_POISSON
-from mixedmodels.gee import mm_wptr, mm_sptr, MM_COV_INDEPENDENCE
+from mixedmodels.gee import MM_COV_INDEPENDENCE
+from mixedmodels.wptr import mm_wptr, mm_sptr
 from mixedmodels.gee_words import WP, SP
 from mixedmodels.gee_device import (
     MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device, mmw_gather_device, gee_fit_device,
@@ -155,7 +156,7 @@ def glmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: I
     var beta0 = List[Float64](length=p, fill=0.0)
     var glm_params = List[Float64]()
     try:
-        var glm = gee_fit_device(y, x, mm_ptr(zero_off), n, p, layout, family, MM_COV_INDEPENDENCE, False, 25,
+        var glm = gee_fit_device(y, x, mm_ptr(zero_off), False, mm_ptr(zero_off), False, n, p, layout, family, MM_COV_INDEPENDENCE, False, 25,
                                  1.0e-8, beta0, p, 1.0)
         glm_params = glm.params.copy()
     except:

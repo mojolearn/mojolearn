@@ -37,7 +37,7 @@ from core.d64_words import dw, dv
 from mixedmodels.common import (
     F64P, I32P, MmLayout, mm_ptr, mm_tasks, mm_gather, mm_leaf_count, mm_theta_count, mm_theta_identity, mm_inf,
 )
-from mixedmodels.gee import mm_wptr, mm_sptr
+from mixedmodels.wptr import mm_wptr, mm_sptr, mm_addr_w
 from mixedmodels.gee_words import WP, mmw_tree_fold_host
 from mixedmodels.lmm_words import (
     I32W, lmm_stat_width, lmm_eval_width, lmm_work_width, mmw_theta_lower, lmm_suff_body_w, lmm_leaf_w,
@@ -54,12 +54,6 @@ def lmm_singular_text() -> String:
 def lmm_info_singular_text() -> String:
     return String("ValueError: MixedLM: the information matrix is singular (are the columns of exog linearly "
                   + "dependent?)")
-
-
-@always_inline
-def mm_addr_w(address: Int) -> WP:
-    """A caller's float64 buffer as the word bodies read it (the same bytes)."""
-    return MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address).unsafe_origin_cast[MutAnyOrigin]()
 
 
 struct LmmData(Movable):

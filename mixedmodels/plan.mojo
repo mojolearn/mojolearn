@@ -17,11 +17,14 @@ comptime MM_NATIVE_OP_NUMERIC_MODE = 0
 comptime MM_NATIVE_OP_GEE_FIT = 1
 comptime MM_NATIVE_OP_LMM_FIT = 2
 comptime MM_NATIVE_OP_GLMM_FIT = 3
-comptime MM_NATIVE_OPERATIONS = 4
+comptime MM_NATIVE_OP_CONF_INT = 4
+comptime MM_NATIVE_OP_PREDICT = 5
+comptime MM_NATIVE_OPERATIONS = 6
 
-#: GEE_FIT addresses: the inputs (endog, exog row-major, the fixed linear-predictor part, the int32 group codes,
+#: GEE_FIT addresses: the inputs (endog, exog row-major, the offset or one dummy word, the int32 group codes,
 #: the time or one dummy word, the start), then the outputs (params p, robust p x p, naive p x p, means n,
-#: residuals n, the float64 scalars [scale, alpha, score_norm], the Int scalars [n_iter, converged]).
+#: residuals n, the float64 scalars [scale, alpha, score_norm], the Int scalars [n_iter, converged]), then the
+#: exposure or one dummy word. The fixed part offset + log exposure is computed by the column that fits.
 comptime GA_Y = 0
 comptime GA_X = 1
 comptime GA_OFF = 2
@@ -35,7 +38,8 @@ comptime GA_MU = 9
 comptime GA_RESID = 10
 comptime GA_SCALARS = 11
 comptime GA_COUNTS = 12
-comptime GA_LEN = 13
+comptime GA_EXPOSURE = 13
+comptime GA_LEN = 14
 #: GEE_FIT integer words
 comptime GW_N = 0
 comptime GW_P = 1
@@ -46,7 +50,9 @@ comptime GW_UPDATE_DEP = 5
 comptime GW_MAXITER = 6
 comptime GW_DDOF = 7
 comptime GW_HAS_TIME = 8
-comptime GW_LEN = 9
+comptime GW_HAS_OFFSET = 9
+comptime GW_HAS_EXPOSURE = 10
+comptime GW_LEN = 11
 #: GEE_FIT float words
 comptime GF_CTOL = 0
 comptime GF_SCALING = 1
@@ -61,7 +67,7 @@ def _f64(address: Int) -> F64P:
 def gee_native_check(a: List[Int], p: List[Int], f: List[Float64]) raises:
     """The table's own refusal of a malformed GEE call (the door admitted the values; this checks the transport)."""
     if len(a) != GA_LEN or len(p) != GW_LEN or len(f) != GF_LEN:
-        raise Error("mixedmodels native ABI: GEE takes 13 addresses, 9 integer and 2 float words")
+        raise Error("mixedmodels native ABI: GEE takes 14 addresses, 11 integer and 2 float words")
     for k in range(GA_LEN):  # small-loop(the call's addresses)
         if a[k] == 0:
             raise Error("mixedmodels native ABI: null address " + String(k))
@@ -212,3 +218,45 @@ def glmm_native_publish(a: List[Int], p: List[Int], fit: GlmmFit):
     counts[0] = fit.n_iter
     counts[1] = fit.n_eval
     counts[2] = 1 if fit.converged else 0
+
+
+#: CONF_INT: addresses [params p, bse p, out p x 2], words [p], floats [z] (the normal quantile of 1 - alpha / 2,
+#: resolved from the parameter alpha by the door, once per call).
+comptime CA_PARAMS = 0
+comptime CA_BSE = 1
+comptime CA_OUT = 2
+comptime CA_LEN = 3
+#: PREDICT: addresses [exog n x p, offset or a dummy word, exposure or a dummy word, params p, out n, the Int
+#: refusal word (1: an exposure is not positive)], words [n, p, family, has_offset, has_exposure].
+comptime PA_X = 0
+comptime PA_OFFSET = 1
+comptime PA_EXPOSURE = 2
+comptime PA_PARAMS = 3
+comptime PA_OUT = 4
+comptime PA_BAD = 5
+comptime PA_LEN = 6
+comptime PW_N = 0
+comptime PW_P = 1
+comptime PW_FAMILY = 2
+comptime PW_HAS_OFFSET = 3
+comptime PW_HAS_EXPOSURE = 4
+comptime PW_LEN = 5
+
+
+def reads_native_check(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
+    var want_a = CA_LEN if op == MM_NATIVE_OP_CONF_INT else PA_LEN
+    var want_p = 1 if op == MM_NATIVE_OP_CONF_INT else PW_LEN
+    var want_f = 1 if op == MM_NATIVE_OP_CONF_INT else 0
+    if len(a) != want_a or len(p) != want_p or len(f) != want_f:
+        raise Error("mixedmodels native ABI: malformed result read")
+    for k in range(want_a):  # small-loop(the call's addresses)
+        if a[k] == 0:
+            raise Error("mixedmodels native ABI: null address " + String(k))
+
+
+def mm_native_beta(address: Int, p: Int) -> List[Float64]:
+    var src = _f64(address)
+    var out = List[Float64](length=p if p > 0 else 1, fill=0.0)
+    for k in range(p):  # small-loop(coefficients)
+        out[k] = src[k]
+    return out^

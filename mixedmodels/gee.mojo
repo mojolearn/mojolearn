@@ -44,6 +44,8 @@ from core.d64_words import D64_ZERO, dw, dv
 from mixedmodels.common import (
     F64P, MmLayout, mm_tasks, mm_gather, mm_leaf_count,
 )
+from mixedmodels.reads import mm_offset_host
+from mixedmodels.wptr import mm_wptr, mm_sptr
 from mixedmodels.gee_words import (
     WP, SP, gee_resid_leaf_w, gee_full_leaf_w, mmw_tree_fold_host, gee_alpha_w, gee_step_w, gee_final_w, gee_row_w,
     GEE_ST_SCORE, GEE_ST_CONVERGED, GEE_ST_SINGULAR, GEE_ST_ALPHA, GEE_ST_LEN,
@@ -84,20 +86,6 @@ struct GeeData(Movable):
         self.p = p
         self.groups = layout.groups
         self.max_size = layout.max_size
-
-
-@always_inline
-def mm_wptr(values: List[Float64]) -> WP:
-    """The float64 words of a host list, as the word bodies read them (the same bytes)."""
-    return MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())).unsafe_origin_cast[
-        MutAnyOrigin]()
-
-
-@always_inline
-def mm_sptr(values: List[Int]) -> SP:
-    """The group starts of a host list as the word bodies read them (Int is a 64-bit word on every host)."""
-    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())).unsafe_origin_cast[
-        MutAnyOrigin]()
 
 
 def gee_resid_pass(d: GeeData, family: Int, cov: Int, beta: List[Float64]) -> List[Float64]:
@@ -189,12 +177,21 @@ struct GeeFit(Movable):
         self.score_norm = 0.0
 
 
-def gee_fit(y: F64P, x: F64P, off: F64P, n: Int, p: Int, layout: MmLayout, family: Int, cov: Int,
-            update_dep: Bool, maxiter: Int, ctol: Float64, beta0: List[Float64], ddof: Int,
-            scaling: Float64) raises -> GeeFit:
+def gee_exposure_text() -> String:
+    return String("ValueError: GEE: exposure must be positive")
+
+
+def gee_fit(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F64P, has_exposure: Bool, n: Int, p: Int,
+            layout: MmLayout, family: Int, cov: Int, update_dep: Bool, maxiter: Int, ctol: Float64,
+            beta0: List[Float64], ddof: Int, scaling: Float64) raises -> GeeFit:
     """The pinned schedule of the module note on the host column, every step one of mixedmodels/gee_words.mojo's
     bodies (the device column, mixedmodels/gee_device.mojo, runs the same bodies in the same order). Raises
-    (ValueError) when the information matrix is singular."""
+    (ValueError) when the information matrix is singular, or when an exposure is not positive (the rows' fixed part
+    offset + log exposure is mixedmodels/reads_words.mojo's body, on the column that fits)."""
+    var offw = List[Float64]()
+    if mm_offset_host(offset, has_offset, exposure, has_exposure, n, offw):
+        raise Error(gee_exposure_text())
+    var off = F64P(unsafe_from_address=Int(offw.unsafe_ptr()))
     var d = GeeData(y, x, off, n, p, layout)
     var beta = beta0.copy()
     var has_dep = cov != MM_COV_INDEPENDENCE
@@ -253,4 +250,5 @@ def gee_fit(y: F64P, x: F64P, off: F64P, n: Int, p: Int, layout: MmLayout, famil
     _ = len(last_pass)
     _ = len(work)
     _ = len(state)
+    _ = len(offw)
     return fit^

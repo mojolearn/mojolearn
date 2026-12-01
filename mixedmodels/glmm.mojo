@@ -45,9 +45,10 @@ from core.d64_words import dv
 from mixedmodels.common import (
     F64P, I32P, MmLayout, mm_ptr, mm_tasks, mm_gather, mm_leaf_count, mm_theta_identity, mm_inf, MM_FAMILY_POISSON,
 )
-from mixedmodels.gee import gee_fit, mm_wptr, mm_sptr, MM_COV_INDEPENDENCE
+from mixedmodels.gee import gee_fit, MM_COV_INDEPENDENCE
+from mixedmodels.wptr import mm_wptr, mm_sptr
 from mixedmodels.gee_words import mmw_tree_fold_host
-from mixedmodels.lmm import mm_addr_w
+from mixedmodels.wptr import mm_addr_w
 from mixedmodels.glmm_words import (
     glmm_lower_w, glmm_leaf_w, glmm_total_w, glmm_info_leaf_w, glmm_cov_w, glmm_mode_w, glmm_mean_row_w,
     glmm_logfact_leaf_w, MMW_ROW_CHUNK,
@@ -221,7 +222,7 @@ def glmm_fit(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: Int, lay
     var beta0 = List[Float64](length=p, fill=0.0)
     var glm_params = List[Float64]()
     try:
-        var glm = gee_fit(y, x, mm_ptr(zero_off), n, p, layout, family, MM_COV_INDEPENDENCE, False, 25, 1.0e-8,
+        var glm = gee_fit(y, x, mm_ptr(zero_off), False, mm_ptr(zero_off), False, n, p, layout, family, MM_COV_INDEPENDENCE, False, 25, 1.0e-8,
                           beta0, p, 1.0)
         glm_params = glm.params.copy()
     except:

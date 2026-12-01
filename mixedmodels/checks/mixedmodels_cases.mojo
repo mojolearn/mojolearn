@@ -27,11 +27,12 @@ MixedGLM
 from std.math import exp, log, sqrt
 from checks.native_tests.testsuite_cases import require
 from mixedmodels.common import (
-    F64P, I32P, MmLayout, mm_layout, mm_ptr, mm_mean_body, MM_FAMILY_GAUSSIAN, MM_FAMILY_BINOMIAL, MM_FAMILY_POISSON,
+    F64P, I32P, MmLayout, mm_layout, mm_ptr, MM_FAMILY_GAUSSIAN, MM_FAMILY_BINOMIAL, MM_FAMILY_POISSON,
 )
 from mixedmodels.gee import (
-    gee_fit, GeeFit, mm_wptr, MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1,
+    gee_fit, GeeFit, MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1,
 )
+from mixedmodels.wptr import mm_wptr
 from mixedmodels.gee_words import gee_group_body_w
 from core.d64_words import dw
 from mixedmodels.lmm import LmmData, LmmEval, lmm_eval, lmm_fit, LmmFit
@@ -187,7 +188,7 @@ struct _Panel(Movable):
 def _fit(d: _Panel, family: Int, cov: Int, use_time: Bool) raises -> GeeFit:
     var layout = mm_layout(_i32(d.g), d.n, d.groups, mm_ptr(d.t), use_time)
     var beta0 = List[Float64](length=d.p, fill=0.0)
-    return gee_fit(mm_ptr(d.y), mm_ptr(d.x), mm_ptr(d.off), d.n, d.p, layout, family, cov, True, 60, 1e-10, beta0,
+    return gee_fit(mm_ptr(d.y), mm_ptr(d.x), mm_ptr(d.off), True, mm_ptr(d.off), False, d.n, d.p, layout, family, cov, True, 60, 1e-10, beta0,
                    d.p, 1.0)
 
 

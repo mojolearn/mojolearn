@@ -16,7 +16,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from core.d64_words import D64_ZERO, D64_ONE, dw
 from mixedmodels.common import F64P, I32P, MmLayout, mm_theta_count, mm_theta_identity, mm_inf, mm_leaf_count
-from mixedmodels.gee import mm_wptr, mm_sptr
+from mixedmodels.wptr import mm_wptr, mm_sptr
 from mixedmodels.gee_words import WP, SP
 from mixedmodels.gee_device import (
     MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device, mmw_gather_device,

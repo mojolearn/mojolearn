@@ -23,8 +23,10 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import process_ctx
 from core.d64_words import D64_ZERO, dw, dv
 from mixedmodels.common import F64P, MmLayout
-from mixedmodels.gee import GeeFit, MM_COV_INDEPENDENCE, mm_wptr, mm_sptr, gee_singular_text
+from mixedmodels.gee import GeeFit, MM_COV_INDEPENDENCE, gee_singular_text, gee_exposure_text
+from mixedmodels.wptr import mm_wptr, mm_sptr
 from mixedmodels.lmm_words import mm_gather_row_w
+from mixedmodels.reads_device import mm_offset_device
 from mixedmodels.gee_words import (
     WP, SP, gee_resid_leaf_w, gee_full_leaf_w, mmw_tree_pair, mmw_leaf_count, gee_alpha_w, gee_step_w, gee_final_w,
     gee_row_w, GEE_ST_SCORE, GEE_ST_CONVERGED, GEE_ST_SINGULAR, GEE_ST_ALPHA, GEE_ST_LEN,
@@ -155,9 +157,9 @@ def mmw_tree_device(ctx: DeviceContext, parts: DeviceBuffer[DType.uint64], width
         stride *= 2
 
 
-def gee_fit_device(y: F64P, x: F64P, off: F64P, n: Int, p: Int, layout: MmLayout, family: Int, cov: Int,
-                   update_dep: Bool, maxiter: Int, ctol: Float64, beta0: List[Float64], ddof: Int,
-                   scaling: Float64) raises -> GeeFit:
+def gee_fit_device(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F64P, has_exposure: Bool, n: Int,
+                   p: Int, layout: MmLayout, family: Int, cov: Int, update_dep: Bool, maxiter: Int, ctol: Float64,
+                   beta0: List[Float64], ddof: Int, scaling: Float64) raises -> GeeFit:
     """mixedmodels/gee.mojo `gee_fit` on the device: the same bodies in the same order (module note)."""
     var ctx = process_ctx[MMW_CTX_SLOT]()
     var g_count = layout.groups
@@ -172,7 +174,9 @@ def gee_fit_device(y: F64P, x: F64P, off: F64P, n: Int, p: Int, layout: MmLayout
     var d_order = ctx.enqueue_create_buffer[DType.int64](n)
     ctx.enqueue_copy(dst_buf=d_order, src_ptr=mm_sptr(layout.order))
     var d_xin = mmw_up(ctx, Int(x), n * p)
-    var d_offin = mmw_up(ctx, Int(off), n)
+    var d_offin = mmw_zeros(ctx, n)
+    if mm_offset_device(ctx, d_offin, offset, has_offset, exposure, has_exposure, n):
+        raise Error(gee_exposure_text())
     var d_yin = mmw_up(ctx, Int(y), n)
     var d_y = mmw_gather_device(ctx, d_yin, 1, d_order, n)
     var d_x = mmw_gather_device(ctx, d_xin, p, d_order, n)
