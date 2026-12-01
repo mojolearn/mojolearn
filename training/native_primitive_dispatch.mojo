@@ -14,7 +14,7 @@ from training.native_resident_dispatch import native_resident_arity, native_resi
 from training.samba_ops import (
     samba_embedding_forward_host, samba_embedding_backward_host,
     samba_rms_norm_forward_host, samba_rms_norm_backward_host,
-    samba_linear_forward_host, samba_linear_backward_host, samba_head_loss_host,
+    samba_linear_forward_host, samba_linear_backward_host,
 )
 from core.shared_slot import SharedSlot
 
@@ -47,9 +47,9 @@ def native_primitive_operation(op: Int, a: List[Int], p: List[Int], f: List[Floa
     if op == 6:
         return neural_rng_host(ctx, f32_ptr(a[0]), f32_ptr(a[1]),
             p[0], p[1], p[2], p[3], p[4], p[5], Float32(f[0]), Float32(f[1]))
-    if op == 7:
-        return samba_head_loss_host(ctx, f32_ptr(a[0]), f32_ptr(a[1]), f32_ptr(a[2]), f32_ptr(a[3]),
-            f32_ptr(a[4]), f32_ptr(a[5]), i32_ptr(a[6]), p[0], p[1], p[2], p[3], p[4], p[5], Float32(f[0]))
+    # TOMBSTONE: SAMBA_HEAD_LOSS (training.samba_head_loss and its entries: no caller after SambaStack left) deleted 2026-12-01 by lane/p090n-sambafix; code recoverable at ff77a6d90c.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA_LEFTOVERS.patch
+    # (operation 7, the fused head loss; its slot is refused as an unknown operation)
     if op == 8:
         return identical_ce_loss_host(ctx, f32_ptr(a[0]), f32_ptr(a[1]), f32_ptr(a[2]), f32_ptr(a[3]),
             i32_ptr(a[4]), p[0], p[1], p[2], p[3], p[4], p[5], Float32(f[0]))

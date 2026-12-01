@@ -15,7 +15,6 @@ def helper(filename, name):
 
 @pytest.mark.parametrize("filename,name,mandatory,optional", [
     ("_expansion_metrics.py", "_optional_metrics_entry", "x_metrics_run", "x_metrics_run_ranges"),
-    ("_training_impl.py", "_optional_samba_head", "linear_forward", "samba_head_loss"),
 ])
 def test_optional_host_facade_preserves_mandatory_failures(filename, name, mandatory, optional):
     fn = helper(filename, name)

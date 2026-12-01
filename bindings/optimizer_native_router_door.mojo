@@ -8,7 +8,6 @@ from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.sequence_layers_native_door import sequence_layer_norm
 from bindings.sequence_moe_native_door import sequence_moe_operation
 from bindings.training_extra_native_door import training_chunked_lm_head, training_mlp_sessions, training_residual_dropout
-from bindings.samba_head_native_unpack import training_samba_head_loss
 from bindings.training_function_device_unpack import training_function_op, training_function_device, training_entries_cpu
 from core.function_device import function_device_default
 from providers.python.function_device_boundary_door import function_device_admit
@@ -71,7 +70,7 @@ from bindings.optimizer_keys_unpack import (
     OPTIMIZER_OPN_CONSTRUCT, OPTIMIZER_OPN_GET_PARAMS, OPTIMIZER_OPN_SET_PARAMS, OPTIMIZER_OPN_EXPORT_OWNER,
     OPTIMIZER_OPN_LINEAR_FORWARD, OPTIMIZER_OPN_LINEAR_BACKWARD, OPTIMIZER_OPN_RMS_NORM_FORWARD,
     OPTIMIZER_OPN_RMS_NORM_BACKWARD, OPTIMIZER_OPN_EMBEDDING_FORWARD, OPTIMIZER_OPN_EMBEDDING_BACKWARD,
-    OPTIMIZER_OPN_CROSS_ENTROPY, OPTIMIZER_OPN_CHUNKED_LM_HEAD_LOSS, OPTIMIZER_OPN_SAMBA_HEAD_LOSS,
+    OPTIMIZER_OPN_CROSS_ENTROPY, OPTIMIZER_OPN_CHUNKED_LM_HEAD_LOSS,
     OPTIMIZER_OPN_MLP_INFERENCE_SESSIONS, OPTIMIZER_OPN_BINDING, OPTIMIZER_OPN_RAW_IO, OPTIMIZER_OPN_PARAM_DEVICE,
     OPTIMIZER_OPN_STEP, OPTIMIZER_OPN_STATE, OPTIMIZER_OPN_STATE_SET, OPTIMIZER_OPN_LOAD, OPTIMIZER_OPN_ZERO,
     OPTIMIZER_OPN_RESIDENT, OPTIMIZER_OPN_IO, OPTIMIZER_OPN_CLIP, OPTIMIZER_OPN_ACCUMULATE, OPTIMIZER_OPN_ALIGNED,
@@ -732,8 +731,6 @@ def optimizer_native(operation: Int, name: PythonObject, owner: PythonObject, va
         return training_cross_entropy(values, entries, context)
     if operation == OPTIMIZER_OPN_CHUNKED_LM_HEAD_LOSS:
         return training_chunked_lm_head(values, entries, context)
-    if operation == OPTIMIZER_OPN_SAMBA_HEAD_LOSS:
-        return training_samba_head_loss(values, entries, context)
     if operation == OPTIMIZER_OPN_MLP_INFERENCE_SESSIONS:
         # lane vdf-linalg3: TrainDeviceArray sessions / weights run the device
         # entry in place (bindings/training_grads_device_unpack.mojo)
