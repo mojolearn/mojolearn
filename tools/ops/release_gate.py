@@ -303,8 +303,11 @@ class Plan:
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", stem):
             raise SystemExit(f"release-gate: the out directory's name {stem!r} must be [A-Za-z0-9_.-]")
         self.indir = f"{IN_BASE}/{version}/{vendor}/{stem}/in"
-        self.res = f"{RESULTS_BASE}/{version}/{vendor}/{stem}/{tag}/results"
-        self.work = f"{RESULTS_BASE}/{version}/{vendor}/{stem}/{tag}"
+        # the box job accepts only plain /root paths ([A-Za-z0-9/_.-]); a measurement build's version carries "+"
+        # (2026-12-01: "GATE_TREE / GATE_WORK must be plain /root paths" one minute into the rented L40S)
+        vdir = re.sub(r"[^A-Za-z0-9_.-]", "-", version)
+        self.res = f"{RESULTS_BASE}/{vdir}/{vendor}/{stem}/{tag}/results"
+        self.work = f"{RESULTS_BASE}/{vdir}/{vendor}/{stem}/{tag}"
         # NVIDIA: the lane tree the sync puts at the commit; AMD: a tree the job fetches at the commit
         self.tree = f"/root/mojolearn-{LANE}" if vendor == "nvidia" else f"{IN_BASE}/src/{source_commit[:12]}"
         self.fetch_url = "" if vendor == "nvidia" else REPO_URL
