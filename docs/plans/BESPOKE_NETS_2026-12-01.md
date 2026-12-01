@@ -1,0 +1,92 @@
+# The bespoke nets: what replaces them and what must exist first (2026-12-01, lane post090-neural-1)
+
+Andrew, 2026-12-01: the small MLP trainer and the byte language model become functions that return a
+`Sequential` (as `UNet` is, `python/mojolearn/_x_sequence_unet.py`); Samba leaves the product once its blocks stand
+on their own (the brief's Amendment 1). Nothing below is done yet: no bespoke file has been deleted. This note is
+the order of work and the reason each step waits. The dependency map (files, bindings, lanes, build lists) is
+`~/mojolearn-evidence/briefs-20261201/post090-neural-1-work/bespoke_map.md`.
+
+## Why no deletion was made in this lane
+
+A removal touches about 50 (Samba) and 70 (byte LM) Mojo files, three merged host units, every build / pack / load
+list and about 25 lanes, and the names are entangled with code that stays:
+
+- `training.Generator` runs inside the Samba owner (`bindings/samba_public_native_pack.mojo`,
+  `core/samba_entry_table.mojo`); `training/samba_ops.mojo` is the optimizer and accumulation primitive library;
+  `samba_inference_run.mojo` serves the Mamba public door; `samba_head_native_unpack.mojo` the optimizer router.
+- `CausalLM` reads `neural_inference._binding`; `core/byte_lm_entry_table.mojo` is the sequence optimizer's entry
+  table; `training/byte_lm_afn.mojo` is imported by the transformer kernels; `byte_checkpoint_*` by cross-vendor
+  training and `ops.BatchSource`.
+- `autograd/small_mlp_*.mojo` back `ops.Session.small_mlp` and `training.mlp_inference_sessions`.
+
+A lane compiles nothing, so a removal of this width written blind would break the integration build in many
+places at once. Each step below is sized so the orchestrator's one compile can check it.
+
+## Step 1. What `Sequential` must gain first (part 2 of the brief; none of it is built)
+
+| need | for | form |
+|---|---|---|
+| a public training step: `forward(X)`, `backward(y)` / `loss_and_grads`, `step()`, `apply_gradients(grads)` as one native call each | the small MLP trainer's `train_step`, `loss_and_grads`, `apply_gradients`; the byte LM's `train_step`, `train_steps`, `export_gradients`; every custom loop | new operations of the Sequential door (`bindings/sequential_keys_unpack.mojo` operation table, `sequential_execution_pack.mojo`) over the fitted native model that `fit` already keeps; the model, tape and optimizer state are resolved once at `compile` and held by the native owner, so a step is one call with the batch buffers |
+| a loss given as a native program | a user's own loss; the three losses with several model outputs | `compile(loss=program)` where `program` is a sealed `ops.Program` of two inputs (output, target) and one scalar output, replayed on the model's tape after the last layer; never a Python callable |
+| weight tying (`lm_head(tie=<embedding layer>)`) | Samba's default; common language models | a reference argument, renumbered in containers like `residual(source)` |
+| `ignore_index` for `cross_entropy`, `nll`, `token_cross_entropy` | the byte LM (`-100`) | one integer word of the loss options |
+| gradient clipping and accumulation for every optimizer of `compile` (`max_grad_norm`, `clip_grad_value`, `accumulation_steps`) | Samba, the byte LM under ParallelByte | the `Session.optimizer` clip arguments already exist; `compile` forwards them |
+| a step-based warmup-cosine schedule | Samba | beside `linear_warmup` in `autograd/nn_optim.mojo` |
+| `mamba3_block`, `mamba2_block`, `mamba1_block`, `transformer_block` as layer kinds that call the FUSED block kernels | Samba's blocks; "Fused kernels stay" | one kind each, forward and backward through the block's existing tape op (`Session.mamba_block`, `Session.attention_block`), parameters named as the block classes name them |
+| mixture of experts and the graph convolutions as layer kinds | part 2 | `moe` over `sequence_moe_native_door.mojo`'s body; `gcn_conv` / `sage_conv` need a second model input (the adjacency), which `Sequential` does not have: `fit(X, y, graph=...)` first |
+| greedy decoding (`next_tokens`) and resident decode state | the byte LM's `next_bytes`; Samba's `step` (only if kept) | `Program.decode` exists (held out); a `Sequential.generate` over it |
+| the missing losses by name (`bce`, `poisson_nll`, `gaussian_nll`, `soft_margin`, `multilabel_soft_margin`, `multi_margin`, `multilabel_margin`, `hinge_embedding`) and optimizers (`nadam`, `radam`, `adamax`, `adadelta`), schedules (`linear`, `constant_factor`, `polynomial`, `cyclic`) | the gap table | `autograd/nn_losses.mojo`, `autograd/nn_optim.mojo`, one body each |
+
+Mixed precision (design only): training in float16 needs a float32 master copy of every parameter, a rounding op
+after each float16-compute layer (the inference plan `_HalfForwardTopology` in `autograd/model.mojo` already
+classifies layers the way `torch.autocast` does) and a loss scale; the gradient of the rounding op is the
+identity. The rounding is integer statements (`core/half_round.mojo`), so the bits agree across vendors. It is a
+`compile(dtype="float16")` option; it is not built.
+
+## Step 2. The small MLP trainer
+
+`SmallMLPTrainer` is a fixed Linear(8, 16), ReLU, Linear(16, 3) with weights the caller must supply; `MLPInference`
+is its forward. It is a verification fixture (lanes `mlp`, `mlp-bf16w`, `mlp-int8w`, `nn-tr-small-mlp`,
+`neural-trainer-unfused`, `psd-neural-trainer-ckpt`), with no use a `Sequential().linear(16).relu().linear(3)`
+does not serve. Recommendation: remove it and `MLPInference`, not a recipe; keep `ops.Session.small_mlp`,
+`training.mlp_inference_sessions` and their kernels, and move `ParallelNeuralTrainer` to take a compiled
+`Sequential` once step 1's training step exists.
+
+## Step 3. The byte language model
+
+It has users' value (`LanguageModelTrainer`, the language model guide, CPU training). The recipe:
+`embedding(vocab, d)`, per layer `residual_block(rms_norm(1e-6).attention(heads, kv_heads, rotary=True))` and
+`residual_block(rms_norm(1e-6).gated(linear(m, bias=False), silu | linear(m, bias=False)).linear(d, bias=False))`,
+`lm_head(vocab)`, `loss="token_cross_entropy"`, AdamW. `SmallByteLanguageModelTrainer(parameters, ...)` then builds
+that model, loads `parameters` under the registry's names and forwards each method to step 1's operations.
+Open before it can replace the kernels: whether `attention`'s projection layout and rotary pairing equal
+`w_q / w_k / w_v / w_o` (bits change either way; the weights must load); `chunked_lm_head_v2`; the JSON and binary
+checkpoints (kept as files the recipe reads and writes through `byte_checkpoint_*`, which stay); the
+`ParallelByteLanguageModelTrainer` schedules, which need the cross-vendor fold over a `Sequential`'s gradients.
+The composed model runs the generic attention and gated layers where the trainer runs fused kernels
+(`training/byte_lm.mojo`): Andrew overturned the measured-winner gate for this net; the steady-state step time of
+both is to be reported when the recipe runs.
+
+## Step 4. Samba leaves (Amendment 1), last and in its own commits
+
+Conditions and their state today:
+1. Its blocks covered by their own lanes, training included. `Mamba3Block`, `TransformerBlock`, `Embedding`,
+   `Session.mamba_block`, `Session.attention_block`, `Sequential.rms_norm`, `rotary`, `embedding`, `lm_head`,
+   `trapezoid_scan` have lanes; a Mamba-3 BLOCK trained inside a model has only the Samba lanes (`samba`,
+   `samba-untied-dropout-accum`) and `nn-pg-session-blocks`. Step 1's block layer kinds with a
+   `sequence-composed-mamba3-block` lane (embedding, block, rms_norm, tied lm_head, one seeded step) and an arm in the
+   block kernel close it. Until then the Samba lanes are part of what proves those kernels.
+2. Stays: everything in "Why no deletion" above, the block kernels, `rules_mamba3.mojo`, the AFN arms
+   (`MOJOLEARN_AFN_SAMBA_*` are read by the Mamba kernels).
+3. Move first: the `Generator` operations out of the Samba owner into their own door; `samba_ops.mojo`'s primitives
+   are renamed only if a build is at hand.
+4. Then remove: `SambaConfig`, `SambaStack`, `SambaState`, `SambaDecodeSession`, `SambaInference`, the Samba arm of
+   `ParallelNeuralTrainer`, `_samba_impl.py`, `_native_samba_bridge.py`, the Samba-only Mojo of the map, lanes
+   `samba`, `samba-untied-dropout-accum`, `samba-bf16w`, `samba-int8w`, `samba-decode-session`,
+   `samba-optimizer-state`, `nn-ep-samba-stack`, `nn-ep-samba-inference`, their revisions, arms, native checks,
+   tests and bench rows, with the four tombstone parts.
+
+References to Samba outside the library (listed, not edited): the bench rows of `tools/bench_board_neural.py`
+(`samba-train-step`, `samba-forward`, `samba-decode-n`, `samba-infer`) and their stored cells under
+`bench/results/`; `docs-site/neural_networks.md`; the files under `docs/` the map counts; the paper, the site and
+the `models/` catalogue were not searched by this lane.

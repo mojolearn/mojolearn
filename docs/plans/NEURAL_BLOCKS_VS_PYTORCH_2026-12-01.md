@@ -70,11 +70,12 @@ that owns the row: 1 publishes what is built, 2 adds what is missing.
 | `SiLU`, `GELU`, `Softplus` | `S.silu`, `S.gelu`, `S.softplus`; `ops.silu`, `ops.gelu`, `ops.softplus` | H (`ops` forms P) | |
 | `LeakyReLU`, `ELU`, `PReLU`, `Mish`, `Hardswish`, `Hardsigmoid`, `Identity` | `S.leaky_relu`, `S.elu`, `S.prelu`, `S.mish`, `S.hardswish`, `S.hardsigmoid`, `S.identity`; `ops.leaky_relu`, `ops.elu`, `ops.hard_swish`, `ops.hard_sigmoid` (P), `ops.prelu`, `ops.mish` (H) | H | |
 | `LogSoftmax` | `S.log_softmax`, `ops.log_softmax` | H (`ops` form P) | |
-| `ReLU6`, `Hardtanh` | `ops.clip` only | A as layers | Part 2. |
-| `SELU`, `CELU`, `Softsign`, `Tanhshrink`, `LogSigmoid`, `Hardshrink`, `Softshrink`, `Threshold` | none | A | Part 2. |
+| `ReLU6`, `Hardtanh` | `S.relu6`, `S.hardtanh` | P (added by this lane, codes 83, 84) | `ops.clip` in a Session. |
+| `SELU`, `CELU`, `Softsign`, `Tanhshrink`, `LogSigmoid`, `Hardshrink`, `Softshrink`, `Threshold` | `S.selu`, `S.celu`, `S.softsign`, `S.tanhshrink`, `S.logsigmoid`, `S.hardshrink`, `S.softshrink`, `S.threshold` | P (added by this lane, codes 85..92) | No `ops` method yet. |
 | `RReLU` | none | A | Left out: a random slope per element in training; rare. |
-| `GLU` | `S.gated` computes a gate product of two branches | A as PyTorch's form | Part 2 (halve the last axis, `a * sigmoid(b)`). |
-| `Softmin`, `Softmax2d` | none | A | Part 2 (softmax of the negated input; softmax over the channel axis). |
+| `GLU` | `S.glu` | P (added by this lane, code 94) | `S.gated` is the two-branch form. |
+| `Softmin` | `S.softmin` | P (added by this lane, code 93) | |
+| `Softmax2d` | none | A | `S.softmax` has no axis argument; owed. |
 | `AdaptiveLogSoftmaxWithLoss` | none | A | Left out: a loss with its own clustered parameters; `S.lm_head` is the large-vocabulary head. |
 | `MultiheadAttention` | `S.multihead_attention`, `ops.multi_head_attention` | H | |
 
@@ -235,3 +236,14 @@ Rows are counted by PyTorch name (a row naming several modules counts each).
 
 Part 1 owns every H; part 2 owns the "part 2" rows, mixture of experts and graph convolutions as layer kinds, the
 native loss program and the public training step.
+
+## State after lane post090-neural-1 (same day)
+
+- Added (public, with lane `sequence-composed-activations-2`, two fault arms, fixtures, native cases, boundary test):
+  12 of the 30 "part 2" layers: relu6, hardtanh, selu, celu, softsign, tanhshrink, logsigmoid, hardshrink,
+  softshrink, threshold, softmin, glu. Still absent of that list: adaptive_max_pool3d, the three LP pools, the four
+  3-D pads, the three circular pads, softmax2d, local_response_norm, the three channel dropouts, channel_shuffle.
+- Published (their `api_exclude` lines removed): every held-out `Sequential` layer, `compile` option, optimizer and
+  schedule, and 25 `ops.Session` members; 60 neural lines stay excluded with their reason.
+- Not built: everything in `docs/plans/BESPOKE_NETS_2026-12-01.md` step 1 (training step, loss program, weight
+  tying, block layer kinds, mixture of experts and graph layer kinds, the losses, optimizers and schedules by name).
