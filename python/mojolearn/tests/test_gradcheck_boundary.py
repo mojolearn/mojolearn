@@ -168,5 +168,5 @@ def test_refusals():
         with pytest.raises(ValueError, match="the expected program takes 1 inputs; it must take 2"):
             ops.gradcheck(forward, backward, [x0], saved=[0], expected=forward)
         with pytest.raises(ValueError, match="rank"):
-            ops.gradcheck(forward, backward, [_x((12,), 0)], saved=[0])
+            ops.gradcheck(forward, backward, [_x((2, 2, 3), 0)], saved=[0])
 # p090n-gradcheck end
