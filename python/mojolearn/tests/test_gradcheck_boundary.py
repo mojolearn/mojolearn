@@ -2,7 +2,13 @@
 """mojolearn.ops.gradcheck (lane gradcheck): the MyTanh rule passes; a rule that
 drops one path of an input, or that assumes an upstream gradient of 1, fails
 and names that input (and only it); a straight-through surrogate fails the
-finite difference but passes against its explicit expected rule."""
+finite difference but passes against its explicit expected rule.
+
+The check is one native call (lane p090n-gradcheck): these tests cover the
+Python boundary only (the verdict, GradcheckError and its mismatches, the
+refusals, the same entries for the same seed); the numbers are checked by the
+native check checks/native_tests/nn_gradcheck.mojo and the verify lane
+nn-gradcheck."""
 import numpy as np
 import pytest
 
@@ -117,3 +123,50 @@ def test_input_count_is_refused():
         forward, backward = _my_tanh(cap, (4, 3))
         with pytest.raises(ValueError, match="takes 1 inputs, got 2"):
             ops.gradcheck(forward, backward, [_x((4, 3), 0), _x((4, 3), 1)], saved=[0])
+
+
+# p090n-gradcheck begin: the native call's boundary
+def test_entries_are_returned_and_repeat_for_one_seed():
+    from mojolearn import ops
+    from mojolearn._gradcheck import _gradcheck_call
+    inputs = [_x((5, 4), 1), _x((5, 4), 2)]
+    with ops.Session() as cap:
+        forward, backward = _two_inputs(cap, (5, 4), "right")
+        first = _gradcheck_call(forward, backward, inputs, [1, 2, 3], 1, None, 5e-3, 1e-5, 1e-2, 7, None, None)
+        again = _gradcheck_call(forward, backward, inputs, [1, 2, 3], 1, None, 5e-3, 1e-5, 1e-2, 7, None, None)
+    passed, message, mismatches, entries = first
+    assert passed is True and message == "" and mismatches == []
+    assert [e["input"] for e in entries] == [0, 1]
+    assert all(e["agrees"] is True and e["shape"] == (5, 4) for e in entries)
+    assert all(set(e) >= {"analytical", "numerical", "difference", "tolerance"} for e in entries)
+    assert again == first
+
+
+def test_expected_rule_reports_the_worst_element():
+    from mojolearn import ops
+    shape = (4, 3)
+    x0 = (np.random.default_rng(3).integers(-3, 4, shape) + 0.2).astype(np.float32)
+    with ops.Session() as cap:
+        forward, backward, expected = _straight_through(cap, shape, 2.0)
+        with pytest.raises(ops.GradcheckError) as caught:
+            ops.gradcheck(forward, backward, [x0], expected=expected)
+    m, = caught.value.mismatches
+    assert 0 <= m["worst"] < 12 and m["agrees"] is False
+    assert m["difference"] > m["tolerance"] and m["expected_max"] > 0
+    assert "worst at element" in str(caught.value)
+
+
+def test_refusals():
+    from mojolearn import ops
+    with ops.Session() as cap:
+        forward, backward = _my_tanh(cap, (4, 3))
+        x0 = _x((4, 3), 0)
+        with pytest.raises(ValueError, match="eps must be a positive finite number"):
+            ops.gradcheck(forward, backward, [x0], saved=[0], eps=0.0)
+        with pytest.raises(TypeError, match="eps"):
+            ops.gradcheck(forward, backward, [x0], saved=[0], eps="small")
+        with pytest.raises(ValueError, match="the expected program takes 1 inputs; it must take 2"):
+            ops.gradcheck(forward, backward, [x0], saved=[0], expected=forward)
+        with pytest.raises(ValueError, match="rank"):
+            ops.gradcheck(forward, backward, [_x((12,), 0)], saved=[0])
+# p090n-gradcheck end
