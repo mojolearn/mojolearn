@@ -1,8 +1,8 @@
 diff --git a/randstreams/fill.mojo b/randstreams/fill.mojo
-index ebcc107660..b5d3a3f880 100644
+index c17ca4983b..38d0bfa1ac 100644
 --- a/randstreams/fill.mojo
 +++ b/randstreams/fill.mojo
-@@ -205,7 +205,7 @@ def rs_fill_host(dst: MutPointer[Float32, MutUntrackedOrigin], n: Int, s: RandSt
+@@ -212,7 +212,7 @@ def rs_fill_host(dst: MutPointer[Float32, MutUntrackedOrigin], n: Int, s: RandSt
  
      def task(t: Int) {imm p, imm n, imm s, imm first, imm kind, imm a, imm b, imm d, imm c, imm units, imm chunk}:
          for u in range(t * chunk, min((t + 1) * chunk, units)):  # this task's units

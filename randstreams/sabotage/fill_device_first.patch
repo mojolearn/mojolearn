@@ -1,8 +1,8 @@
 diff --git a/randstreams/fill.mojo b/randstreams/fill.mojo
-index ebcc107660..ae1647f78d 100644
+index c17ca4983b..9a0309751e 100644
 --- a/randstreams/fill.mojo
 +++ b/randstreams/fill.mojo
-@@ -160,7 +160,7 @@ def rs_fill_kernel(dst: RsF32P, n: Int64, units: Int64, first: Int64, s0: Int32,
+@@ -167,7 +167,7 @@ def rs_fill_kernel(dst: RsF32P, n: Int64, units: Int64, first: Int64, s0: Int32,
      var u = _tid()
      if u >= Int(units):
          return
