@@ -727,6 +727,18 @@ class IdentityOnWheels:
         doc = read_json(Path(output) / "identity" / SUMMARY)
         return ["identity: " + e for e in summary_errors(doc, self.vendor_columns(vendor))]
 
+    def apple_workers(self):
+        """`--workers-per-gpu N` when MOJOLEARN_APPLE_RECORD_WORKERS names a count, else nothing (the recorder's own
+        plan). 2026-12-01: the plan held the laptop to ONE worker on a November figure of 10 GB a worker (growth
+        since fixed); the worker measured 0.55 GB, and one worker needs about five hours for the 1107 lanes with
+        every fixture. The orchestrator names the count until a finished record prints the peak for PEAKS."""
+        n = (os.environ.get("MOJOLEARN_APPLE_RECORD_WORKERS") or "").strip()
+        if not n:
+            return []
+        if not n.isdigit() or not 1 <= int(n) <= 4:
+            raise SystemExit("MOJOLEARN_APPLE_RECORD_WORKERS must be 1..4, not %r" % n)
+        return ["--workers-per-gpu", n]
+
     def source_recorder(self):
         """THE RECORDER OF THE WHEEL'S OWN SOURCE: <source checkout>/tools/identity_wheel_record.py. The recorder,
         record_identity_column.sh and the harness it runs are the SOURCE commit's, as on every other path (the box job
@@ -770,7 +782,8 @@ class IdentityOnWheels:
                    sys.executable, self.source_recorder(), "--columns", "apple",
                    "--label-device", self.label_device("apple"), "--wheel", str(w or name), "--sha256", "%s=%s" % (name, digest),
                    "--out", str(out), "--python", self.smoke_python() if not self.dry else "python3.12",
-                   "--record-families", self.record_families("apple") if not self.dry else "all"],
+                   "--record-families", self.record_families("apple") if not self.dry else "all"]
+                  + self.apple_workers(),
                   log=self.rel / "gate-apple-identity.log", what="the Apple column from the macOS wheel", cwd=self.src)
         if self.dry:
             return None

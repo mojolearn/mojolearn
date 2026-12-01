@@ -5999,7 +5999,9 @@ class Release(release_identity_wheels.IdentityOnWheels):
         mojolearn:<owner>:<task>:<utc>; down refuses another owner's VM). DigitalOcean: nothing, as before."""
         if provider != "hotaisle":
             return None
-        return dict(MOJOLEARN_ORCHESTRATOR="1", MOJOLEARN_RENTAL_OWNER=f"release-{self.version}",
+        # a measurement build's version carries "+" ("0.9.1.dev0+f2929bd12ddd"), which a box label refuses
+        owner = "release-" + re.sub(r"[^A-Za-z0-9_.-]", "-", self.version)
+        return dict(MOJOLEARN_ORCHESTRATOR="1", MOJOLEARN_RENTAL_OWNER=owner,
                     MOJOLEARN_RENTAL_TASK=f"gate-amd-{self.commit[:12]}")
 
     def selected_steps(self):
