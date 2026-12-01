@@ -28,10 +28,13 @@ FAMILIES = (
         display="generalized estimating equations and linear / generalized linear mixed models",
         host_modules=(
             "mixedmodels/common.mojo", "mixedmodels/nm.mojo", "mixedmodels/gee.mojo", "mixedmodels/lmm.mojo",
-            "mixedmodels/glmm.mojo", "mixedmodels/gee_words.mojo", "mixedmodels/plan.mojo",
-            "mixedmodels/host/native.mojo", "core/d64_words.mojo", "core/soft_f64.mojo", "core/tails64.mojo",
+            "mixedmodels/glmm.mojo", "mixedmodels/gee_words.mojo", "mixedmodels/lmm_words.mojo",
+            "mixedmodels/glmm_words.mojo", "mixedmodels/reads_words.mojo", "mixedmodels/reads.mojo",
+            "mixedmodels/wptr.mojo", "mixedmodels/plan.mojo", "mixedmodels/host/native.mojo", "core/d64_words.mojo",
+            "core/soft_f64.mojo", "core/tails64.mojo",
             "bindings/mixedmodels_family_door.mojo", "bindings/mixedmodels_gee_door.mojo",
             "bindings/mixedmodels_lmm_door.mojo", "bindings/mixedmodels_results_door.mojo",
+            "bindings/mixedmodels_route_door.mojo",
             "bindings/mixedmodels_unpack.mojo",
         ),
         exports=(

@@ -13,17 +13,11 @@ from bindings.admitted_family_door import admit_family_f64
 from bindings.classical_labels_door import classical_encode_labels, labels_type_name
 from bindings.family_common_array_pack import _xc_array
 from providers.python.x_cluster_out_pyapi_pack import _py_array
-from providers.python.function_device_boundary_door import function_device_admit
 from core.host_finite_scan import host_all_finite_f64
 from mixedmodels.common import (
     F64P, I32P, MM_FAMILY_GAUSSIAN, MM_FAMILY_BINOMIAL, MM_FAMILY_POISSON, sqrtd, mm_canon_nan, mm_two_sided,
 )
 from mixedmodels.gee import MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1
-
-#: the family has a CPU implementation only (float64 on the host cores; see docs/families/mixedmodels.md)
-comptime _MM_HAS_GPU = False
-comptime _MM_HAS_CPU = True
-
 
 struct MmArr(Movable):
     """One admitted float64 input: the array whose words are read (kept alive by the caller through RUN), its
@@ -166,11 +160,6 @@ def mm_cov_code(value: PythonObject, who: String, b: PythonObject) raises -> Int
         return MM_COV_AR1
     raise Error("ValueError: " + who + ": cov_struct must be Independence, Exchangeable or Autoregressive (got "
                 + word + ")")
-
-
-def mm_device(word: PythonObject, who: String, context: PythonObject, b: PythonObject) raises:
-    """The `device` rule: None and "cpu" run on the host cores; "gpu" is refused by name."""
-    _ = function_device_admit(word, who, _MM_HAS_GPU, _MM_HAS_CPU, context, b)
 
 
 def mm_f64_out(values: List[Float64], count: Int, shape: PythonObject, module: PythonObject,
