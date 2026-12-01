@@ -730,7 +730,7 @@ def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int](
         for a in range(s.q):
             eta[a] = eta_out[a]
         var lm = mat5_zero()
-        for i in range(MQ * MQ):
+        comptime for i in range(MQ * MQ):
             lm[i] = carry[_CY_LM + i]
         var minv = chol_inverse(lm, s.q)
         var u = Vec8(0.0)
@@ -743,24 +743,24 @@ def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int](
                 return
             # ---- pass L: log|H/2|'s derivatives (third derivatives of the predictions)
             _laplace_trace(s, par, ind, rf, ri, r0, r1, scratch, minv, u, tz, ts, ar)
-            for a in range(8):
+            comptime for a in range(8):
                 carry[_CY_U + a] = u[a]
-            for z in range(K + MC):
+            comptime for z in range(K + MC):
                 carry[_CY_TZ + z] = tz[z]
             carry[_CY_TS] = ts[0]
             carry[_CY_TS + 1] = ts[1]
         else:
-            for a in range(8):
+            comptime for a in range(8):
                 u[a] = carry[_CY_U + a]
-            for z in range(K + MC):
+            comptime for z in range(K + MC):
                 tz[z] = carry[_CY_TZ + z]
             ts[0] = carry[_CY_TS]
             ts[1] = carry[_CY_TS + 1]
             var le = Vec8(0.0)
-            for a in range(8):
+            comptime for a in range(8):
                 le[a] = carry[_CY_LE + a]
             var dz = Array[Float32, K + MC](fill=Float32(0.0))
-            for z in range(K + MC):
+            comptime for z in range(K + MC):
                 dz[z] = carry[_CY_DZ + z]
             var ds = SIMD[DType.float32, 2](0.0)
             ds[0] = carry[_CY_DS]
@@ -863,11 +863,17 @@ def nlme_subject_objective_part[K: Int, LAPLACE: Bool, PART: Int](
         if not want_grad:
             return
         comptime if PART == OBJ_PART_HEAD:
-            for a in range(8):
+            # every carry copy is unrolled (constant word indices). With the factor copied in a run-time loop
+            # (`for i in range(MQ * MQ): carry[_CY_LM + i] = lm[i]`) the Metal device stored 0.0 for lm[0] and lm[6]
+            # and the right value for lm[5] (laptop GPU, metal 32023.883, 2026-11-30; the gradient words came out
+            # NaN); with the same loop plus two scalar stores of lm[0] and lm[6] every word was right
+            # (~/mojolearn-evidence/nlme-fable-1/native-nlme_lapmk_check.log). Covered by
+            # checks/native_tests/nlme_device_check.mojo test_device_and_host_laplace_same_bits / _probe.
+            comptime for a in range(8):
                 carry[_CY_LE + a] = le[a]
-            for i in range(MQ * MQ):
+            comptime for i in range(MQ * MQ):
                 carry[_CY_LM + i] = lm[i]
-            for z in range(K + MC):
+            comptime for z in range(K + MC):
                 carry[_CY_DZ + z] = dz[z]
             carry[_CY_DS] = ds[0]
             carry[_CY_DS + 1] = ds[1]
