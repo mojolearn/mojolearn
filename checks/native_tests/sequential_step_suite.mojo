@@ -13,6 +13,13 @@ own results with each other, word for word (no reference arithmetic):
      and 8 addresses; STATE3's word and buffer are taken off before them.
   3  The training-mode forward (model_forward_train) of a model with no dropout and no batch norm is the predict's
      output, word for word.
+  4  (lane p090n-resident) One STEP request over three whole batches (train_steps) equals three STEP requests on the
+     batches in turn: each batch's loss word, the parameters, both moment buffers and the step counter.
+  5  (lane p090n-resident) Two STEP requests on a training session (the request's session buffers, executor storage
+     of the caller's column, read and written in place) equal two STEP requests on the model's arrays; the arrays of
+     the session's run are not written (the session holds the state) and its training state words are.
+  6  (lane p090n-resident) The session mark: FIT_SESSION_MARK's words are taken off inside the step's, leaving the
+     fit's own 15 words and 8 addresses; a STEP request over several batches that are not whole is refused.
 
 Suite module (no `main`): `sequential_step.mojo` runs it."""
 from core.cast_in import CastIn
@@ -21,6 +28,7 @@ from sequence.ops import FP, OPT_ADAM
 from autograd.model_descriptor import (
     MODEL_FIT, FIT_STEP_MARK, FIT_STATE3_MARK, NativeModelRequest, model_descriptor_words, model_request_execute,
 )
+from autograd.model_descriptor import FIT_SESSION_MARK  # lane p090n-resident
 from autograd.model_execution import model_counts_native, model_float_words
 from autograd.model import (
     FIT_STATE_WORDS, FS_EPOCH, FS_STEP, STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY, parse_model, model_predict,
@@ -28,7 +36,7 @@ from autograd.model import (
 )
 from checks.native_tests.testsuite_cases import require
 
-comptime SEQUENTIAL_STEP_CASES = 4
+comptime SEQUENTIAL_STEP_CASES = 7  # lane p090n-resident: 4, 5 and 6
 comptime _ROWS = 12
 comptime _FEATURES = 3
 
@@ -82,15 +90,20 @@ def _floats() -> List[Float64]:
 
 
 def _request[E: Exec](mut ex: E, mut run: _Run, x: List[Float32], y: List[Float32], part: Int,
-                      loss: List[Float32], grads: List[Float32], resume: Bool) raises:
-    """One whole-model request on `run`: a fit (part -1) or a step part, the door's words."""
+                      loss: List[Float32], grads: List[Float32], resume: Bool, rows: Int = _ROWS, batch: Int = 0,
+                      session: Int = 0) raises:
+    """One whole-model request on `run`: a fit (part -1) or a step part, the door's words. Lane p090n-resident:
+    `rows` and `batch` (0: one batch of every row) for train_steps' several batches; `session`, 0 or the address of
+    the four session buffer addresses the request reads in place (the dispatch's resolution, set here)."""
     var prog = _program()
     var options = _options(resume)
+    options[0] = rows
+    options[7] = batch if batch > 0 else rows
     var curve = List[Float32](length=1, fill=Float32(0))
     var addrs: List[Int] = [0, 0, Int(run.params.unsafe_ptr()), Int(curve.unsafe_ptr()), Int(run.m.unsafe_ptr()),
                             Int(run.v.unsafe_ptr()), Int(run.state.unsafe_ptr()), Int(curve.unsafe_ptr())]
-    var sources: List[CastIn] = [CastIn.f32_c(Int(x.unsafe_ptr()), _ROWS, _FEATURES),
-                                 CastIn.f32_c(Int(y.unsafe_ptr()), _ROWS, 1)]
+    var sources: List[CastIn] = [CastIn.f32_c(Int(x.unsafe_ptr()), rows, _FEATURES),
+                                 CastIn.f32_c(Int(y.unsafe_ptr()), rows, 1)]
     if part >= 0:
         addrs.append(0 if part == STEP_PART_APPLY else Int(loss.unsafe_ptr()))
         addrs.append(0 if part == STEP_PART_STEP else Int(grads.unsafe_ptr()))
@@ -104,6 +117,9 @@ def _request[E: Exec](mut ex: E, mut run: _Run, x: List[Float32], y: List[Float3
     var descriptor = model_descriptor_words(prog, options, sources)
     var request = NativeModelRequest(MODEL_FIT, Int(addrs.unsafe_ptr()), len(addrs), Int(descriptor.unsafe_ptr()),
                                      len(descriptor), Int(fp.unsafe_ptr()), len(fp))
+    if session != 0:
+        var held = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=session)
+        request.session_bufs = [held[0], held[1], held[2], held[3]]
     _ = model_request_execute(ex, MODEL_FIT, request)
     ex.sync()
     _ = curve^
@@ -201,6 +217,126 @@ def _forward_is_predict[E: Exec](mut ex: E) raises:
     _ = params^
 
 
+# ---------------------------------------------------------------- lane p090n-resident
+comptime _BATCH = 4  # three whole batches of the fixture's 12 rows
+
+
+def _rows(values: List[Float32], first: Int, count: Int, width: Int) -> List[Float32]:
+    var out = List[Float32](length=count * width, fill=Float32(0))
+    for i in range(count * width):  # small-loop(fixture words)
+        out[i] = values[first * width + i]
+    return out^
+
+
+def _steps_are_one_call[E: Exec](mut ex: E) raises:
+    var n = _n_params()
+    var x = _values(_ROWS * _FEATURES, 13)
+    var y = _values(_ROWS, 14)
+    var none = List[Float32](length=1, fill=Float32(0))
+    var losses = List[Float32](length=_ROWS // _BATCH, fill=Float32(0))
+    var together = _Run(n)
+    _request(ex, together, x, y, STEP_PART_STEP, losses, none, False, _ROWS, _BATCH)
+    var apart = _Run(n)
+    for k in range(_ROWS // _BATCH):  # small-loop(fixture batches)
+        var xk = _rows(x, k * _BATCH, _BATCH, _FEATURES)
+        var yk = _rows(y, k * _BATCH, _BATCH, 1)
+        var lk = List[Float32](length=1, fill=Float32(0))
+        _request(ex, apart, xk, yk, STEP_PART_STEP, lk, none, k > 0, _BATCH)
+        require(lk[0] == losses[k], "train_steps: batch " + String(k) + "'s loss differs from its train_step's")
+        _ = xk^
+        _ = yk^
+    _same(together.params, apart.params, "train_steps vs train_step loop: params")
+    _same(together.m, apart.m, "train_steps vs train_step loop: first moments")
+    _same(together.v, apart.v, "train_steps vs train_step loop: second moments")
+    require(together.state[FS_STEP] == Int64(_ROWS // _BATCH) and apart.state[FS_STEP] == Int64(_ROWS // _BATCH),
+            "train_steps vs train_step loop: the step counter")
+    require(together.state[FS_EPOCH] == 0, "train_steps ends no epoch")
+    _ = x^
+    _ = y^
+
+
+def _session_in_place[E: Exec](mut ex: E) raises:
+    var n = _n_params()
+    var x = _values(_ROWS * _FEATURES, 15)
+    var y = _values(_ROWS, 16)
+    var x2 = _values(_ROWS * _FEATURES, 17)
+    var y2 = _values(_ROWS, 18)
+    var none = List[Float32](length=1, fill=Float32(0))
+    var loss_a = List[Float32](length=1, fill=Float32(0))
+    var loss_b = List[Float32](length=1, fill=Float32(0))
+    var plain = _Run(n)
+    _request(ex, plain, x, y, STEP_PART_STEP, loss_a, none, False)
+    _request(ex, plain, x2, y2, STEP_PART_STEP, loss_a, none, True)
+    # the session: executor storage of this column (zero-filled), read and written in place by both requests
+    var sp = ex.alloc(n)
+    var sm = ex.alloc(n)
+    var sv = ex.alloc(n)
+    var bufs: List[Int] = [Int(sp), Int(sm), Int(sv), 0]
+    var held = _Run(n)
+    _request(ex, held, x, y, STEP_PART_STEP, loss_b, none, False, session=Int(bufs.unsafe_ptr()))
+    _request(ex, held, x2, y2, STEP_PART_STEP, loss_b, none, True, session=Int(bufs.unsafe_ptr()))
+    require(loss_b[0] == loss_a[0], "session: the second step's loss differs from the arrays' run")
+    var zeros = List[Float32](length=n, fill=Float32(0))
+    _same(held.params, zeros, "session: the model's params array was written (the session holds them)")
+    _same(held.m, zeros, "session: the model's first moments were written")
+    require(held.state[FS_STEP] == 2, "session: the training state words are the caller's array, written each step")
+    ex.download(FP(unsafe_from_address=Int(held.params.unsafe_ptr())), sp, n)
+    ex.download(FP(unsafe_from_address=Int(held.m.unsafe_ptr())), sm, n)
+    ex.download(FP(unsafe_from_address=Int(held.v.unsafe_ptr())), sv, n)
+    _same(held.params, plain.params, "session vs arrays: params")
+    _same(held.m, plain.m, "session vs arrays: first moments")
+    _same(held.v, plain.v, "session vs arrays: second moments")
+    _ = bufs^
+    _ = x^
+    _ = y^
+    _ = x2^
+    _ = y2^
+
+
+def _session_mark() raises:
+    var prog = _program()
+    var options = _options(False)
+    options.append(7001)  # owner
+    options.append(3)  # token
+    options.append(19)  # count
+    options.append(1)  # continuing
+    options.append(FIT_SESSION_MARK)
+    options.append(STEP_PART_STEP)
+    options.append(FIT_STEP_MARK)
+    var addrs: List[Int] = [0, 0, 11, 12, 13, 14, 15, 16, 21, 0]
+    var sources: List[CastIn] = [CastIn.f32_c(0, 1, 1), CastIn.f32_c(0, 1, 1)]
+    var fp = _floats()
+    var descriptor = model_descriptor_words(prog, options, sources)
+    var request = NativeModelRequest(MODEL_FIT, Int(addrs.unsafe_ptr()), len(addrs), Int(descriptor.unsafe_ptr()),
+                                     len(descriptor), Int(fp.unsafe_ptr()), len(fp))
+    require(request.session_owner == 7001 and request.session_token == 3 and request.session_count == 19
+            and request.session_continuing, "the session mark: its words")
+    require(request.step_part == STEP_PART_STEP and request.step_loss == 21, "the session mark: the step's words")
+    require(len(request.addresses) == 8 and len(request.options) == 15,
+            "the session mark: the fit's own words must stay as they were")
+    require(request.session_address() == 0, "the session mark: no buffers before the dispatch resolves them")
+    _ = addrs^
+    _ = descriptor^
+    _ = fp^
+
+
+def _ragged_batches_refused[E: Exec](mut ex: E) raises:
+    var n = _n_params()
+    var x = _values(_ROWS * _FEATURES, 19)
+    var y = _values(_ROWS, 20)
+    var none = List[Float32](length=1, fill=Float32(0))
+    var losses = List[Float32](length=3, fill=Float32(0))
+    var run = _Run(n)
+    var refused = False
+    try:
+        _request(ex, run, x, y, STEP_PART_STEP, losses, none, False, _ROWS, 5)  # 12 rows are not whole batches of 5
+    except:
+        refused = True
+    require(refused, "train_steps: batches that are not whole must be refused")
+    _ = x^
+    _ = y^
+
+
 def fixture[E: Exec](mut ex: E, unit: Int) raises:
     if unit == 0:
         _step_is_fit_batch(ex)
@@ -210,5 +346,12 @@ def fixture[E: Exec](mut ex: E, unit: Int) raises:
         _mark()
     elif unit == 3:
         _forward_is_predict(ex)
+    elif unit == 4:
+        _steps_are_one_call(ex)
+    elif unit == 5:
+        _session_in_place(ex)
+    elif unit == 6:
+        _session_mark()
+        _ragged_batches_refused(ex)
     else:
         raise Error("sequential_step: no fixture " + String(unit))
