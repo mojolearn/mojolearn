@@ -1,0 +1,11 @@
+{
+ "_doc": [
+  "DECLARED (lane nf-signal, 2026-12-01). The lanes of tools/identity_lanes/signal.py test the signal family only:",
+  "signal.py, `_mojolearn_x_signal(_host)`."
+ ],
+ "fn-signal-design": "signal",
+ "fn-signal-filtfilt": "signal",
+ "fn-signal-lfilter": "signal",
+ "fn-signal-resample": "signal",
+ "fn-signal-sos": "signal"
+}

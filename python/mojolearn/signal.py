@@ -1,0 +1,475 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Digital filters, filter design, windows and polyphase resampling with the names and parameters of
+`scipy.signal`.
+
+Filtering: `lfilter`, `sosfilt`, `filtfilt`, `sosfiltfilt`, `upfirdn` and `resample_poly` filter along one axis of
+an array of any shape. Design: `firwin` (FIR by the window method), `butter`, `cheby1` and `cheby2` (IIR, as
+transfer-function ``ba``, zeros-poles-gain ``zpk`` or second-order sections ``sos``), `get_window`, `lfilter_zi`
+and `sosfilt_zi`.
+
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+
+Filtering is float32: a signal of another dtype is converted once, and the result is float32 where scipy would
+return float64. Filter coefficients are read in float64, normalized there, and rounded once to float32 for the
+filter. Designs are computed in float64 and returned as float64 arrays (the ``zpk`` form's zeros and poles as lists
+of Python complex numbers). Results agree with `scipy.signal` to float32 rounding, not bit for bit.
+
+Every function takes ``device=None | "gpu" | "cpu"``: None runs on this installation's device, "cpu" on the CPU,
+"gpu" requires a GPU installation. All lines of a filtered array run at once; FIR filtering and resampling compute
+every output sample independently, and the recursive filters run each line's recursion in sample order. Filter
+designs are small tables computed on the CPU for every value of `device`.
+
+Examples
+--------
+>>> import numpy as np
+>>> from mojolearn import signal
+>>> sos = signal.butter(4, 0.2, output="sos")
+>>> x = np.random.default_rng(0).standard_normal((3, 1000)).astype(np.float32)
+>>> y = np.asarray(signal.sosfiltfilt(sos, x))
+"""
+from . import _backend as _signal_backend
+from . import _native_family_bridge as _signal_bridge
+
+__all__ = ["lfilter", "sosfilt", "filtfilt", "sosfiltfilt", "upfirdn", "resample_poly", "get_window", "firwin",
+           "butter", "cheby1", "cheby2", "lfilter_zi", "sosfilt_zi"]
+
+# The signal bindings (the GPU image and its CPU identical image), connected once, at this module's import, never on
+# a call. Every public function below is ONE native call of the door, `x_signal_call(op, args, context)`
+# (bindings/signal_door.mojo): it reads the arguments, admits the buffers and the device, and runs the work.
+_signal_bridge.connect_bindings("_mojolearn_x_signal")
+_CONTEXT = _signal_bridge.shared_context()
+
+
+def _connect():
+    # glue: the door of the selected tier's image, read once at import from the connection record
+    record = _CONTEXT["family_binding_connections"]["_mojolearn_x_signal"][_signal_backend.default_mode()]
+    if len(record) == 1:
+        reason = record[0]
+
+        def unavailable(*args):
+            raise ImportError("mojolearn.signal needs the compiled _mojolearn_x_signal binding: " + reason)
+        return unavailable
+    return record[0].x_signal_call
+
+
+_DOOR = _connect()
+
+
+def lfilter(b, a, x, axis=-1, zi=None, *, device=None):
+    """Filter data along one axis with an IIR or FIR filter, as `scipy.signal.lfilter`.
+
+    The filter is the direct form II transposed structure of ``a[0] y[n] = b[0] x[n] + ... + b[M] x[n-M]
+    - a[1] y[n-1] - ... - a[N] y[n-N]``. With ``a`` of one coefficient the filter is FIR and every output sample
+    is computed independently.
+
+    Parameters
+    ----------
+    b : array_like
+        Numerator coefficients, one-dimensional.
+    a : array_like
+        Denominator coefficients, one-dimensional; ``a[0]`` must not be zero. Both are divided by ``a[0]``.
+    x : array_like
+        Input signal, any shape.
+    axis : int, default -1
+        Axis along which to filter.
+    zi : array_like, optional
+        Initial filter states, of ``x``'s shape with `axis` of length ``max(len(a), len(b)) - 1``.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    y : mojolearn.Array
+        The float32 output, of ``x``'s shape.
+    zf : mojolearn.Array
+        The final filter states, returned only when `zi` is given.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> impulse = np.zeros(8, dtype=np.float32)
+    >>> impulse[0] = 1.0
+    >>> h = np.asarray(signal.lfilter([1.0], [1.0, -0.5], impulse))
+    """
+    return _DOOR(1, (b, a, x, axis, zi, device), _CONTEXT)
+
+
+def sosfilt(sos, x, axis=-1, zi=None, *, device=None):
+    """Filter data along one axis with cascaded second-order sections, as `scipy.signal.sosfilt`.
+
+    Parameters
+    ----------
+    sos : array_like
+        Second-order sections, shape ``(n_sections, 6)``: each row is ``b0, b1, b2, a0, a1, a2`` with ``a0 == 1``.
+    x : array_like
+        Input signal, any shape.
+    axis : int, default -1
+        Axis along which to filter.
+    zi : array_like, optional
+        Initial states, shape ``(n_sections, ..., 2, ...)``: ``x``'s shape with `axis` of length 2, after a leading
+        axis of the sections.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    y : mojolearn.Array
+        The float32 output, of ``x``'s shape.
+    zf : mojolearn.Array
+        The final states, returned only when `zi` is given.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> sos = signal.butter(4, 0.25, output="sos")
+    >>> y = np.asarray(signal.sosfilt(sos, np.ones(32, dtype=np.float32)))
+    """
+    return _DOOR(2, (sos, x, axis, zi, device), _CONTEXT)
+
+
+def filtfilt(b, a, x, axis=-1, padtype="odd", padlen=None, method="pad", irlen=None, *, device=None):
+    """Apply a filter forward and backward (zero phase), as `scipy.signal.filtfilt`.
+
+    The signal is extended at both ends (`padtype`, `padlen`), filtered forward from the steady state of its first
+    sample, filtered backward from the steady state of the last output, and cropped.
+
+    Parameters
+    ----------
+    b, a : array_like
+        Numerator and denominator coefficients; ``a[0]`` must not be zero.
+    x : array_like
+        Input signal, any shape.
+    axis : int, default -1
+        Axis along which to filter.
+    padtype : {"odd", "even", "constant", None}, default "odd"
+        The extension at both ends; None for none.
+    padlen : int, optional
+        Samples of extension at each end; default ``3 * max(len(a), len(b))``. It must be less than the length of
+        `axis`.
+    method : {"pad"}, default "pad"
+        The edge method. ``"gust"`` is refused.
+    irlen : int, optional
+        Used by scipy only with ``method="gust"``.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    mojolearn.Array
+        The float32 output, of ``x``'s shape.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> b, a = signal.butter(3, 0.1)
+    >>> x = np.sin(np.linspace(0, 20, 400)).astype(np.float32)
+    >>> y = np.asarray(signal.filtfilt(b, a, x))
+    """
+    return _DOOR(3, (b, a, x, axis, padtype, padlen, method, irlen, device), _CONTEXT)
+
+
+def sosfiltfilt(sos, x, axis=-1, padtype="odd", padlen=None, *, device=None):
+    """Apply second-order sections forward and backward (zero phase), as `scipy.signal.sosfiltfilt`.
+
+    Parameters
+    ----------
+    sos : array_like
+        Second-order sections, shape ``(n_sections, 6)`` with ``sos[:, 3] == 1``.
+    x : array_like
+        Input signal, any shape.
+    axis : int, default -1
+        Axis along which to filter.
+    padtype : {"odd", "even", "constant", None}, default "odd"
+        The extension at both ends; None for none.
+    padlen : int, optional
+        Samples of extension at each end; default scipy's ``3 * (2 * n_sections + 1 - min(...))``.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    mojolearn.Array
+        The float32 output, of ``x``'s shape.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> sos = signal.cheby1(4, 1.0, [0.1, 0.3], btype="bandpass", output="sos")
+    >>> y = np.asarray(signal.sosfiltfilt(sos, np.ones((2, 100), dtype=np.float32)))
+    """
+    return _DOOR(4, (sos, x, axis, padtype, padlen, device), _CONTEXT)
+
+
+def upfirdn(h, x, up=1, down=1, axis=-1, mode="constant", cval=0, *, device=None):
+    """Upsample, FIR filter and downsample, as `scipy.signal.upfirdn`.
+
+    Parameters
+    ----------
+    h : array_like
+        FIR coefficients, one-dimensional and not empty.
+    x : array_like
+        Input signal, any shape.
+    up, down : int, default 1
+        Upsampling and downsampling factors, at least 1.
+    axis : int, default -1
+        Axis along which to resample.
+    mode : {"constant"}, default "constant"
+        The signal extension; only zeros (``"constant"`` with ``cval=0``) are available.
+    cval : float, default 0
+        Must be 0.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    mojolearn.Array
+        The float32 output; `axis` has scipy's output length.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> y = np.asarray(signal.upfirdn([1.0, 1.0], np.arange(4, dtype=np.float32), up=2))
+    """
+    return _DOOR(5, (h, x, up, down, axis, mode, cval, device), _CONTEXT)
+
+
+def resample_poly(x, up, down, axis=0, window=("kaiser", 5.0), padtype="constant", cval=None, *, device=None):
+    """Resample by the rational factor ``up / down`` with a polyphase FIR filter, as
+    `scipy.signal.resample_poly`.
+
+    Parameters
+    ----------
+    x : array_like
+        Input signal, any shape.
+    up, down : int
+        The upsampling and downsampling factors, at least 1 (reduced by their greatest common divisor).
+    axis : int, default 0
+        Axis along which to resample.
+    window : str, tuple, float or array_like, default ("kaiser", 5.0)
+        The window of the anti-aliasing FIR (designed by `firwin` with cutoff ``1 / max(up, down)``), or the FIR
+        coefficients themselves.
+    padtype : {"constant"}, default "constant"
+        The signal extension; only zeros are available.
+    cval : float, optional
+        None or 0.
+    device : {None, "gpu", "cpu"}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    mojolearn.Array
+        The float32 output; `axis` has ``ceil(n * up / down)`` samples.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> x = np.sin(np.linspace(0, 10, 100)).astype(np.float32)
+    >>> y = np.asarray(signal.resample_poly(x, 3, 2))
+    """
+    return _DOOR(6, (x, up, down, axis, window, padtype, cval, device), _CONTEXT)
+
+
+def get_window(window, Nx, fftbins=True, *, device=None):
+    """Return a window of a given length and type, as `scipy.signal.get_window`.
+
+    Parameters
+    ----------
+    window : str, tuple or float
+        The window: a name (``"hann"``, ``"hamming"``, ``"blackman"``, ``"blackmanharris"``, ``"nuttall"``,
+        ``"flattop"``, ``"bartlett"``, ``"triang"``, ``"parzen"``, ``"bohman"``, ``"barthann"``, ``"cosine"``,
+        ``"boxcar"``, ``"tukey"``, ``"exponential"``, ``"lanczos"``), a tuple of a name and its parameters
+        (``("kaiser", beta)``, ``("gaussian", std)``, ``("general_gaussian", p, sig)``,
+        ``("general_hamming", alpha)``, ``("tukey", alpha)``, ``("exponential", center, tau)``), or a number, which
+        is Kaiser's beta.
+    Nx : int
+        The number of samples, at least 1.
+    fftbins : bool, default True
+        True for the periodic window (for spectral analysis), False for the symmetric one (for filter design).
+    device : {None, "gpu", "cpu"}, default None
+        Accepted for every function of the module; the window is computed on the CPU.
+
+    Returns
+    -------
+    mojolearn.Array
+        The float64 window, shape ``(Nx,)``.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> w = np.asarray(signal.get_window(("kaiser", 8.0), 64))
+    """
+    return _DOOR(7, (window, Nx, fftbins, device), _CONTEXT)
+
+
+def firwin(numtaps, cutoff, *, width=None, window="hamming", pass_zero=True, scale=True, fs=None, device=None):
+    """Design an FIR filter by the window method, as `scipy.signal.firwin`.
+
+    Parameters
+    ----------
+    numtaps : int
+        Length of the filter (the number of coefficients).
+    cutoff : float or array_like
+        Cutoff frequencies, in the units of `fs` (by default normalized so that the Nyquist frequency is 1),
+        strictly increasing, between 0 and the Nyquist frequency.
+    width : float, optional
+        Transition width; when given, the window is the Kaiser window of the matching attenuation.
+    window : str, tuple or float, default "hamming"
+        The window, as in `get_window`.
+    pass_zero : {True, False, "bandpass", "lowpass", "highpass", "bandstop"}, default True
+        Whether the gain at frequency 0 is 1.
+    scale : bool, default True
+        Scale the coefficients for unit gain at the center of the first passband.
+    fs : float, optional
+        Sampling frequency.
+    device : {None, "gpu", "cpu"}, default None
+        Accepted for every function of the module; the design is computed on the CPU.
+
+    Returns
+    -------
+    mojolearn.Array
+        The float64 coefficients, shape ``(numtaps,)``.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import signal
+    >>> h = np.asarray(signal.firwin(31, 0.3))
+    """
+    return _DOOR(8, (numtaps, cutoff, width, window, pass_zero, scale, fs, device), _CONTEXT)
+
+
+def butter(N, Wn, btype="low", analog=False, output="ba", fs=None, *, device=None):
+    """Butterworth digital or analog filter design, as `scipy.signal.butter`.
+
+    Parameters
+    ----------
+    N : int
+        The order of the filter, at least 1.
+    Wn : float or array_like
+        The critical frequency (lowpass, highpass) or the pair of frequencies (bandpass, bandstop), in the units of
+        `fs` (by default normalized so that the Nyquist frequency is 1).
+    btype : {"lowpass", "highpass", "bandpass", "bandstop"}, default "low"
+        The type of filter (scipy's abbreviations are accepted).
+    analog : bool, default False
+        Design an analog filter.
+    output : {"ba", "zpk", "sos"}, default "ba"
+        The form of the result; ``"sos"`` is for digital filters.
+    fs : float, optional
+        Sampling frequency of a digital filter.
+    device : {None, "gpu", "cpu"}, default None
+        Accepted for every function of the module; the design is computed on the CPU.
+
+    Returns
+    -------
+    (b, a) of float64 arrays, (z, p, k) with z and p lists of complex numbers and k a float, or sos, a float64
+    array of shape ``(n_sections, 6)``.
+
+    Examples
+    --------
+    >>> from mojolearn import signal
+    >>> b, a = signal.butter(2, 0.5)
+    """
+    return _DOOR(9, (0, N, Wn, None, None, btype, analog, output, fs, device), _CONTEXT)
+
+
+def cheby1(N, rp, Wn, btype="low", analog=False, output="ba", fs=None, *, device=None):
+    """Chebyshev type I digital or analog filter design, as `scipy.signal.cheby1`.
+
+    Parameters
+    ----------
+    N : int
+        The order of the filter, at least 1.
+    rp : float
+        The maximum ripple in the passband, in decibels.
+    Wn, btype, analog, output, fs, device
+        As in `butter`.
+
+    Returns
+    -------
+    The design in the form `output` asks for, as in `butter`.
+
+    Examples
+    --------
+    >>> from mojolearn import signal
+    >>> sos = signal.cheby1(4, 0.5, 0.3, output="sos")
+    """
+    return _DOOR(9, (1, N, Wn, rp, None, btype, analog, output, fs, device), _CONTEXT)
+
+
+def cheby2(N, rs, Wn, btype="low", analog=False, output="ba", fs=None, *, device=None):
+    """Chebyshev type II digital or analog filter design, as `scipy.signal.cheby2`.
+
+    Parameters
+    ----------
+    N : int
+        The order of the filter, at least 1.
+    rs : float
+        The minimum attenuation in the stopband, in decibels.
+    Wn, btype, analog, output, fs, device
+        As in `butter`; for this filter `Wn` is the start of the stopband.
+
+    Returns
+    -------
+    The design in the form `output` asks for, as in `butter`.
+
+    Examples
+    --------
+    >>> from mojolearn import signal
+    >>> sos = signal.cheby2(4, 40.0, 0.3, output="sos")
+    """
+    return _DOOR(9, (2, N, Wn, None, rs, btype, analog, output, fs, device), _CONTEXT)
+
+
+def lfilter_zi(b, a, *, device=None):
+    """The initial states of `lfilter` for the steady state of a unit step, as `scipy.signal.lfilter_zi`.
+
+    Parameters
+    ----------
+    b, a : array_like
+        Numerator and denominator coefficients (at least two between them).
+    device : {None, "gpu", "cpu"}, default None
+        Accepted for every function of the module; the states are computed on the CPU.
+
+    Returns
+    -------
+    mojolearn.Array
+        The float64 states, shape ``(max(len(a), len(b)) - 1,)``.
+
+    Examples
+    --------
+    >>> from mojolearn import signal
+    >>> b, a = signal.butter(2, 0.3)
+    >>> zi = signal.lfilter_zi(b, a)
+    """
+    return _DOOR(10, (b, a, device), _CONTEXT)
+
+
+def sosfilt_zi(sos, *, device=None):
+    """The initial states of `sosfilt` for the steady state of a unit step, as `scipy.signal.sosfilt_zi`.
+
+    Parameters
+    ----------
+    sos : array_like
+        Second-order sections, shape ``(n_sections, 6)``.
+    device : {None, "gpu", "cpu"}, default None
+        Accepted for every function of the module; the states are computed on the CPU.
+
+    Returns
+    -------
+    mojolearn.Array
+        The float64 states, shape ``(n_sections, 2)``.
+
+    Examples
+    --------
+    >>> from mojolearn import signal
+    >>> zi = signal.sosfilt_zi(signal.butter(4, 0.2, output="sos"))
+    """
+    return _DOOR(11, (sos, device), _CONTEXT)
