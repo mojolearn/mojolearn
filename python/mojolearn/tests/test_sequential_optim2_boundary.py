@@ -112,3 +112,40 @@ def test_training_words_survive_a_checkpoint(tmp_path):
     resumed = loaded.fit(x, y, epochs=2, batch_size=32, seed=0, resume=True)
     assert np.array_equal(resumed.params_, whole.params_)
     assert np.array_equal(np.asarray(resumed.loss_curve_), np.asarray(whole.loss_curve_))
+
+
+LOSSES = [
+    ("bce", dict(), True, "prob"),
+    ("poisson_nll", dict(), False, "counts"),
+    ("poisson_nll", dict(log_input=False, full=True), True, "counts"),
+    ("soft_margin", dict(), False, "signs"),
+    ("hinge_embedding", dict(margin=0.5, reduction="sum"), False, "signs"),
+    ("multilabel_soft_margin", dict(reduction="sum"), False, "multi"),
+]
+
+
+@pytest.mark.parametrize("loss, kw, sigmoid, target", LOSSES)
+def test_each_new_loss_fits(loss, kw, sigmoid, target):
+    x, y = _data()
+    targets = dict(prob=(np.abs(y) / (1 + np.abs(y))).astype(np.float32),
+                   counts=np.floor(np.abs(y) * 4).astype(np.float32),
+                   signs=np.where(y > 0, 1, -1).astype(np.float32),
+                   multi=(x[:, :3] > 0).astype(np.float32))[target]
+    out = 3 if target == "multi" else 1
+    m = mojolearn.Sequential(numeric_mode="identical").linear(8).tanh().linear(out)
+    if sigmoid:
+        m = m.sigmoid()
+    m = m.compile(loss=loss, optimizer="adam", lr=0.01, **kw).fit(x, targets, epochs=3, batch_size=32, seed=0)
+    assert np.isfinite(m.params_).all() and np.isfinite(m.loss_curve_).all()
+    assert m._options["loss"] == loss
+
+
+def test_new_loss_words_and_refusals():
+    assert _model().compile(loss="poisson_nll")._options["huber_delta"] == 0.0
+    assert _model().compile(loss="poisson_nll", log_input=False, full=True)._options["huber_delta"] == 3.0
+    assert _model().compile(loss="hinge_embedding", margin=0.25)._options["huber_delta"] == 0.25
+    with pytest.raises(TypeError, match="margin must be a number"):
+        _model().compile(loss="hinge_embedding", margin="1")
+    x, y = _data()
+    with pytest.raises(ValueError, match="batchmean"):
+        _model().compile(loss="soft_margin", reduction="batchmean").fit(x, np.sign(y), epochs=1)
