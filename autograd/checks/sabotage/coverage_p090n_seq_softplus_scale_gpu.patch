@@ -1,0 +1,21 @@
+diff --git a/autograd/model_blocks.mojo b/autograd/model_blocks.mojo
+index 93076188b6..f27aa252de 100644
+--- a/autograd/model_blocks.mojo
++++ b/autograd/model_blocks.mojo
+@@ -77,6 +77,7 @@ its monolith agree to the fold order of their kernels, not bit for bit
+ (checks/native_tests/neural_blocks.mojo states the measured differences).
+ """
+ from std.collections import Array
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-arms): the side switch
+ from std.math import isfinite
+ from std.memory import bitcast
+ from sequence.exec_trait import Exec
+@@ -963,6 +964,8 @@ def block_forward[E: Exec](
+     if code == LAYER_GELU:
+         return imp_unary(tape, ex, h, IMP_GELU_TANH if a0 == 1 else IMP_GELU_ERF)
+     if code == LAYER_SOFTPLUS:
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): softplus's output doubled, GPU bindings only
++            return tape.scale(ex, imp_unary(tape, ex, h, IMP_SOFTPLUS), Float32(2))  # SABOTAGE coverage (p090n-arms)
+         return imp_unary(tape, ex, h, IMP_SOFTPLUS)
+     if code == LAYER_RMS_NORM:
+         var w = _p(tape, ex, P, Gr, off, 1, cur.cols(), train)

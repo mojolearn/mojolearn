@@ -1,0 +1,21 @@
+diff --git a/autograd/model_blocks.mojo b/autograd/model_blocks.mojo
+index 93076188b6..275584c009 100644
+--- a/autograd/model_blocks.mojo
++++ b/autograd/model_blocks.mojo
+@@ -77,6 +77,7 @@ its monolith agree to the fold order of their kernels, not bit for bit
+ (checks/native_tests/neural_blocks.mojo states the measured differences).
+ """
+ from std.collections import Array
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-arms): the side switch
+ from std.math import isfinite
+ from std.memory import bitcast
+ from sequence.exec_trait import Exec
+@@ -974,6 +975,8 @@ def block_forward[E: Exec](
+             raise Error("model: multiply reads an earlier output")
+         return tape.multiply(ex, h, other.value())
+     if code == LAYER_NARROW:
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): narrow's output doubled, GPU bindings only
++            return tape.scale(ex, rankn_narrow(tape, ex, h, a0 + 1, a1, _x(xargs, i, 2)), Float32(2))  # SABOTAGE coverage (p090n-arms)
+         return rankn_narrow(tape, ex, h, a0 + 1, a1, _x(xargs, i, 2))
+     if code == LAYER_EMBEDDING:
+         var table = _p(tape, ex, P, Gr, off, a0, a1, train)
