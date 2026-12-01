@@ -21,7 +21,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_fft.fft_plan import FftPass
 from x_fft.device.fft_device import fft_device_pass
 from neuralops.no_body import (
-    NoPtr, NoIPtr, no_step_point, no_step_count, NO_ZERO, NO_FFT, NO_FFT_FORWARD, NO_FFT_INVERSE,
+    NoPtr, NoIPtr, no_step_point, no_count, NO_ZERO, NO_FFT, NO_FFT_FORWARD, NO_FFT_INVERSE,
 )
 from neuralops.no_plan import NoProgram, NO_BUF_SCRATCH, NO_BUF_INPUT, NO_BUF_OUTPUT
 
@@ -49,14 +49,14 @@ def _grid(total: Int) -> Int:
 
 
 def no_step_kernel(op: Int32, p0: NoPtr, p1: NoPtr, p2: NoPtr, p3: NoPtr, p4: NoPtr, q0: NoIPtr, q1: NoIPtr,
-                   n0: Int32, n1: Int32, n2: Int32, n3: Int32, n4: Int32, n5: Int32, n6: Int32, n7: Int32,
-                   c0: Float32, c1: Float32, total: Int32):
+                   q2: NoIPtr, q3: NoIPtr, n0: Int32, n1: Int32, n2: Int32, n3: Int32, n4: Int32, n5: Int32,
+                   n6: Int32, n7: Int32, c0: Float32, c1: Float32, total: Int32):
     """Element `gid` of one step: neuralops/no_body.mojo `no_step_point`, the host's body."""
     var i = _gid()
     if i >= Int(total):
         return
-    no_step_point(Int(op), i, p0, p1, p2, p3, p4, q0, q1, Int(n0), Int(n1), Int(n2), Int(n3), Int(n4), Int(n5),
-                  Int(n6), Int(n7), c0, c1)
+    no_step_point(Int(op), i, p0, p1, p2, p3, p4, q0, q1, q2, q3, Int(n0), Int(n1), Int(n2), Int(n3), Int(n4),
+                  Int(n5), Int(n6), Int(n7), c0, c1)
 
 
 @always_inline
@@ -71,28 +71,37 @@ def _q(mut buf: DeviceBuffer[DType.int32]) -> NoIPtr:
 
 
 def _launch(ctx: DeviceContext, op: Int, p0: NoPtr, p1: NoPtr, p2: NoPtr, p3: NoPtr, p4: NoPtr, q0: NoIPtr,
-            q1: NoIPtr, n: List[Int], c0: Float32, c1: Float32, total: Int) raises:
+            q1: NoIPtr, q2: NoIPtr, q3: NoIPtr, n: List[Int], c0: Float32, c1: Float32, total: Int) raises:
     if total <= 0:
         return
     ctx.enqueue_function[no_step_kernel](
-        Int32(op), p0, p1, p2, p3, p4, q0, q1, Int32(n[0]), Int32(n[1]), Int32(n[2]), Int32(n[3]), Int32(n[4]),
-        Int32(n[5]), Int32(n[6]), Int32(n[7]), c0, c1, Int32(total),
+        Int32(op), p0, p1, p2, p3, p4, q0, q1, q2, q3, Int32(n[0]), Int32(n[1]), Int32(n[2]), Int32(n[3]),
+        Int32(n[4]), Int32(n[5]), Int32(n[6]), Int32(n[7]), c0, c1, Int32(total),
         grid_dim=(_grid(total), 1, 1), block_dim=(NO_TPB, 1, 1),
     )
 
 
-def _device_fft(ctx: DeviceContext, src: NoPtr, dst: NoPtr, lines: Int, length: Int, kind: Int,
-                mut hold: List[DeviceBuffer[DType.float32]]) raises:
-    """neuralops/host/no_host.mojo `_host_fft` on the device: the same pass, the same scale word."""
-    var dims: List[Int] = [lines, length]
+def _fft_pass(kind: Int, axis: Int, length: Int) -> FftPass:
+    """neuralops/host/no_host.mojo `_fft_pass`: the same pass, the same scale word."""
     var inverse = kind != NO_FFT_FORWARD
     var scale = Float32(1)
     var scaled = False
     if kind == NO_FFT_INVERSE and length > 1:
         scale = Float32(Float64(1) / Float64(length))
         scaled = True
-    fft_device_pass(ctx, src, False, dims, FftPass(1, length, length, inverse, False, scale, scaled), False, False,
-                    False, dst, hold)
+    return FftPass(axis, length, length, inverse, False, scale, scaled)
+
+
+def _device_fft(ctx: DeviceContext, src: NoPtr, tmp: NoPtr, dst: NoPtr, lines: Int, length: Int, kind: Int,
+                rows: Int, mut hold: List[DeviceBuffer[DType.float32]]) raises:
+    """neuralops/host/no_host.mojo `_host_fft` on the device: the same passes in the same order."""
+    if rows == 0:
+        var dims: List[Int] = [lines, length]
+        fft_device_pass(ctx, src, False, dims, _fft_pass(kind, 1, length), False, False, False, dst, hold)
+        return
+    var dims2: List[Int] = [lines, rows, length]
+    fft_device_pass(ctx, src, False, dims2, _fft_pass(kind, 2, length), False, False, False, tmp, hold)
+    fft_device_pass(ctx, tmp, False, dims2, _fft_pass(kind, 1, rows), False, False, False, dst, hold)
 
 
 def no_run_device(p: NoProgram) raises:
@@ -111,7 +120,12 @@ def no_run_device(p: NoProgram) raises:
     fb.append(ctx.enqueue_create_buffer[DType.float32](1))
     var ib = List[DeviceBuffer[DType.int32]]()
     for b in range(ni):  # driver-loop: over the program's int buffers
-        ib.append(transfer_upload_ptr[DType.int32](ctx, i32_ptr(p.i_addr[b]), p.i_len[b], p.i_len[b]))
+        if p.i_kind[b] == NO_BUF_INPUT:
+            ib.append(transfer_upload_ptr[DType.int32](ctx, i32_ptr(p.i_addr[b]), p.i_len[b], p.i_len[b]))
+        else:
+            var made = ctx.enqueue_create_buffer[DType.int32](p.i_len[b])
+            ctx.enqueue_memset(made, Int32(0))
+            ib.append(made^)
     ib.append(ctx.enqueue_create_buffer[DType.int32](1))
     var dummy_f = nf
     var dummy_i = ni
@@ -119,8 +133,8 @@ def no_run_device(p: NoProgram) raises:
     for b in range(nf):  # driver-loop: over the program's buffers
         if p.f_kind[b] != NO_BUF_INPUT:
             var z = _p(fb[b])
-            _launch(ctx, NO_ZERO, z, z, z, z, z, _q(ib[dummy_i]), _q(ib[dummy_i]), zero_n, Float32(0), Float32(0),
-                    p.f_len[b])
+            var qd = _q(ib[dummy_i])
+            _launch(ctx, NO_ZERO, z, z, z, z, z, qd, qd, qd, qd, zero_n, Float32(0), Float32(0), p.f_len[b])
     var hold = List[DeviceBuffer[DType.float32]]()
     for s in range(p.step_count()):  # driver-loop: over the program's steps (step s + 1 reads step s)
         var op = p.step_word(s, 0)
@@ -128,13 +142,13 @@ def no_run_device(p: NoProgram) raises:
         for k in range(5):  # driver-loop: over the step's buffer slots
             var b = p.step_word(s, 1 + k)
             ids.append(b if b >= 0 else dummy_f)
-        var qa0 = p.step_word(s, 6)
-        var qa1 = p.step_word(s, 7)
-        var iq0 = qa0 if qa0 >= 0 else dummy_i
-        var iq1 = qa1 if qa1 >= 0 else dummy_i
+        var iq = List[Int]()
+        for k in range(4):  # driver-loop: over the step's int buffer slots
+            var b = p.step_word(s, 6 + k)
+            iq.append(b if b >= 0 else dummy_i)
         var n = List[Int]()
         for k in range(8):  # driver-loop: over the step's size words
-            n.append(p.step_word(s, 8 + k))
+            n.append(p.step_word(s, 10 + k))
         # each pointer from its own buffer, one statement each (never a conditional expression between two device
         # pointers: it reads zeros on Metal, pde/device/pde_device.mojo)
         var f0 = _p(fb[ids[0]])
@@ -142,13 +156,15 @@ def no_run_device(p: NoProgram) raises:
         var f2 = _p(fb[ids[2]])
         var f3 = _p(fb[ids[3]])
         var f4 = _p(fb[ids[4]])
-        var g0 = _q(ib[iq0])
-        var g1 = _q(ib[iq1])
+        var g0 = _q(ib[iq[0]])
+        var g1 = _q(ib[iq[1]])
+        var g2 = _q(ib[iq[2]])
+        var g3 = _q(ib[iq[3]])
         if op == NO_FFT:
-            _device_fft(ctx, f0, f2, n[0], n[1], n[2], hold)
+            _device_fft(ctx, f0, f1, f2, n[0], n[1], n[2], n[3], hold)
             continue
-        var count = no_step_count(op, n[0], n[1], n[2], n[3], n[4])
-        _launch(ctx, op, f0, f1, f2, f3, f4, g0, g1, n, p.step_coef(s, 16), p.step_coef(s, 17), count)
+        var count = no_count(op, n[0], n[1], n[2], n[3], n[4], n[5], n[6])
+        _launch(ctx, op, f0, f1, f2, f3, f4, g0, g1, g2, g3, n, p.step_coef(s, 18), p.step_coef(s, 19), count)
     for b in range(nf):  # driver-loop: over the program's buffers; the outputs come down once
         if p.f_kind[b] == NO_BUF_OUTPUT:
             transfer_download_f32_into[_NO_POOL](ctx, fb[b], p.f_len[b], f32_ptr(p.f_addr[b]))  # waits inside

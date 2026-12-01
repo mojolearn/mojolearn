@@ -1,48 +1,51 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The typed program of the neural-operator family (lane nf-neural-ops, 2026-12-01): what RUN reads, on either
-column, and the builders that write it once per call on the host (the door, bindings/neuralops_door.mojo, calls
-them in UNPACK; the native checks call them directly).
+"""The typed program of the neural-operator family (lane nf-neural-ops, 2026-12-01; round 2): what RUN reads, on
+either column, and the builders that write it once per call on the host (the door, bindings/neuralops_door.mojo,
+calls them in UNPACK; the native checks call them directly). A builder writes WORDS only: it reads no value of any
+input, so nothing a step computes is computed on the host.
 
 ONE PROGRAM, TWO COLUMNS. A program is a table of float32 buffers, a table of int32 buffers and a list of steps
 (neuralops/no_body.mojo has the step codes and the meaning of every argument). Its words (Int64):
   [0] NO_MAGIC, [1] float buffers F, [2] int buffers I, [3] steps S,
-  then F x (length, kind, address), I x (length, address), S x NO_STEP_WORDS:
-  (op, p0 .. p4, q0, q1, n0 .. n7, c0 bits, c1 bits).
+  then F x (length, kind, address), I x (length, kind, address), S x NO_STEP_WORDS:
+  (op, p0 .. p4, q0 .. q3, n0 .. n7, c0 bits, c1 bits).
 A buffer's kind: SCRATCH (made by the runner, zero filled), INPUT (caller memory, read only, alive for the call),
-OUTPUT (caller memory the runner fills: zero filled first on the host, downloaded whole from the device). An int
-buffer is always an input (the graph views the builders made, owned by the job). Every float word a step reads is a
-caller's input, a buffer an earlier step wrote, or a coefficient made HERE (c0, c1) by one rounding of a float64
-expression of the caller's parameters, so both columns read the same words.
+OUTPUT (float only: caller memory the runner fills: zero filled first on the host, downloaded whole from the
+device). Every float word a step reads is a caller's input, a buffer an earlier step wrote, or a coefficient made
+HERE (c0, c1) by one rounding of a float64 expression of the caller's parameters, so both columns read the same
+words.
 
-THE GRAPH (`NoGraph`, integer work once per call, before RUN): the edge list as the caller gave it (PyTorch
-Geometric's edge_index, row 0 the sources, row 1 the targets), each index checked against the node count; the
-self-loop rule of the layer (GCN: add_remaining_self_loops, a node's existing loop keeps its weight, the last in edge
-order; GAT: remove_self_loops then add_self_loops; SAGE, GIN and the message-passing network: the edges as given);
-then the two CSR views (neuralops/no_body.mojo), each by two stable counting passes (by the other end, then by the
-row), so the slots of a row are in ascending (other end, edge id) order. The views are the same words on every
-column: no float is read.
+THE GRAPH (`no_graph_steps`, round 2): the views are built by steps on the column that runs the program
+(neuralops/no_graph_build.mojo: the edge list with the layer's self-loop rule, a bitonic sort per view, a binary
+search per row, the per-edge weights). The loops over the sort's stages are the program's driver loops (a function
+of the edge count only).
 """
 from std.memory import bitcast
 from neuralops.no_body import (
     NO_ZERO, NO_LINEAR, NO_ACT_BACK, NO_LINEAR_DX, NO_LINEAR_DW, NO_LINEAR_DB, NO_AGG, NO_MEAN_SCALE, NO_GCN_DEG,
     NO_GCN_NORM, NO_ADD_BIAS, NO_HEAD_DOT, NO_EDGE_SCORE, NO_EDGE_SOFTMAX, NO_EDGE_DOT, NO_EDGE_SOFTMAX_BACK,
-    NO_HEAD_OUTER_ADD, NO_HEAD_ATT_GRAD, NO_HEAD_MEAN, NO_HEAD_SPREAD, NO_EDGE_MSG, NO_GATHER_ROWS, NO_COPY, NO_R2C,
-    NO_C2R, NO_SPEC_MUL, NO_SPEC_GRAD, NO_SPEC_DX, NO_SPEC_DW, NO_ATOM_FEAT, NO_BOND_FEAT, NO_FFT, NO_OP_LAST,
+    NO_HEAD_OUTER_ADD, NO_HEAD_ATT_GRAD, NO_HEAD_MEAN, NO_HEAD_SPREAD, NO_EDGE_MATVEC, NO_GATHER_ROWS, NO_COPY,
+    NO_R2C, NO_C2R, NO_SPEC_MUL, NO_SPEC_GRAD, NO_SPEC_DX, NO_SPEC_DW, NO_ATOM_FEAT, NO_BOND_FEAT, NO_FFT,
+    NO_G_PREP, NO_G_PERM_INIT, NO_G_BITONIC, NO_G_ROWPTR, NO_G_FILL, NO_G_WEIGHT, NO_M_EDGES, NO_M_MOLCSR,
+    NO_M_MOLOF, NO_EDGE_MATVEC_T, NO_EDGE_OUTER, NO_GRU_GATE, NO_GRU_GATE_BACK, NO_GRU_DGH, NO_LSTM_GATE, NO_LSTM_DC,
+    NO_LSTM_GATE_BACK, NO_GATE_MUL, NO_NODE_DOT, NO_MOL_SOFTMAX, NO_MOL_SOFTMAX_BACK, NO_NODE_SCALE_GATHER,
+    NO_COPY_COLS, NO_ADD, NO_SPEC2_MUL, NO_SPEC2_GRAD, NO_SPEC2_DX, NO_SPEC2_DW, NO_OP_LAST,
     NO_ACT_NONE, NO_ACT_RELU, NO_BIAS_NONE, NO_BIAS_COLUMN, NO_BIAS_SCALAR, NO_AGG_SUM, NO_AGG_COEF, NO_AGG_MEAN,
     NO_AGG_EDGE, NO_FFT_FORWARD, NO_FFT_INVERSE, NO_FFT_INVERSE_UNSCALED,
 )
+from neuralops.no_graph_build import G_VIEW_TARGET, G_VIEW_SOURCE
 from chem.neuralops_features import NO_ATOM_FEATURES, NO_BOND_FEATURES
 
-comptime NO_MAGIC = 0x4E4F5031  # "NOP1"
+comptime NO_MAGIC = 0x4E4F5032  # "NOP2" (round 2: int buffer kinds, four int slots per step)
 comptime NO_HEAD = 4
-comptime NO_STEP_WORDS = 18
+comptime NO_STEP_WORDS = 20
 
 comptime NO_BUF_SCRATCH = 0
 comptime NO_BUF_INPUT = 1
 comptime NO_BUF_OUTPUT = 2
 
-#: The self-loop rules of `no_graph_build`.
+#: The self-loop rules of `no_graph_steps` (neuralops/no_graph_build.mojo G_LOOPS_*).
 comptime NO_LOOPS_KEEP = 0
 comptime NO_LOOPS_REMAINING = 1
 comptime NO_LOOPS_REPLACE = 2
@@ -55,8 +58,7 @@ struct NoStep(Copyable, Movable):
     """One step while it is built (neuralops/no_body.mojo `no_step_point` names each slot per code)."""
     var op: Int
     var p: List[Int]
-    var q0: Int
-    var q1: Int
+    var q: List[Int]
     var n: List[Int]
     var c0: Float32
     var c1: Float32
@@ -64,8 +66,7 @@ struct NoStep(Copyable, Movable):
     def __init__(out self, op: Int):
         self.op = op
         self.p = List[Int](length=5, fill=NO_NONE)
-        self.q0 = NO_NONE
-        self.q1 = NO_NONE
+        self.q = List[Int](length=4, fill=NO_NONE)
         self.n = List[Int](length=8, fill=0)
         self.c0 = Float32(0)
         self.c1 = Float32(0)
@@ -77,6 +78,7 @@ struct NoProgram(Movable):
     var f_kind: List[Int]
     var f_addr: List[Int]
     var i_len: List[Int]
+    var i_kind: List[Int]
     var i_addr: List[Int]
     var steps: List[Int64]
 
@@ -85,6 +87,7 @@ struct NoProgram(Movable):
         self.f_kind = List[Int]()
         self.f_addr = List[Int]()
         self.i_len = List[Int]()
+        self.i_kind = List[Int]()
         self.i_addr = List[Int]()
         self.steps = List[Int64]()
 
@@ -93,6 +96,12 @@ struct NoProgram(Movable):
         self.f_kind.append(kind)
         self.f_addr.append(addr)
         return len(self.f_len) - 1
+
+    def _i(mut self, length: Int, kind: Int, addr: Int) -> Int:
+        self.i_len.append(length if length > 0 else 1)
+        self.i_kind.append(kind)
+        self.i_addr.append(addr)
+        return len(self.i_len) - 1
 
     def scratch(mut self, length: Int) -> Int:
         return self._f(length, NO_BUF_SCRATCH, 0)
@@ -104,16 +113,19 @@ struct NoProgram(Movable):
         return self._f(length, NO_BUF_OUTPUT, addr)
 
     def ints(mut self, length: Int, addr: Int) -> Int:
-        self.i_len.append(length if length > 0 else 1)
-        self.i_addr.append(addr)
-        return len(self.i_len) - 1
+        """An int32 input (caller memory)."""
+        return self._i(length, NO_BUF_INPUT, addr)
+
+    def iscratch(mut self, length: Int) -> Int:
+        """An int32 buffer the runner makes (zero filled) and the steps fill."""
+        return self._i(length, NO_BUF_SCRATCH, 0)
 
     def push(mut self, s: NoStep):
         self.steps.append(Int64(s.op))
         for k in range(5):  # driver-loop: over the step's buffer slots
             self.steps.append(Int64(s.p[k]))
-        self.steps.append(Int64(s.q0))
-        self.steps.append(Int64(s.q1))
+        for k in range(4):  # driver-loop: over the step's int buffer slots
+            self.steps.append(Int64(s.q[k]))
         for k in range(8):  # driver-loop: over the step's size words
             self.steps.append(Int64(s.n[k]))
         self.steps.append(Int64(Int(bitcast[DType.uint32](s.c0))))
@@ -140,6 +152,7 @@ struct NoProgram(Movable):
             w.append(Int64(self.f_addr[b]))
         for b in range(len(self.i_len)):  # driver-loop: over the program's int buffers
             w.append(Int64(self.i_len[b]))
+            w.append(Int64(self.i_kind[b]))
             w.append(Int64(self.i_addr[b]))
         for k in range(len(self.steps)):  # driver-loop: over the step words
             w.append(self.steps[k])
@@ -159,7 +172,7 @@ def no_program_read(addr: Int, count: Int) raises -> NoProgram:
     var nf = _word(addr, 1)
     var ni = _word(addr, 2)
     var ns = _word(addr, 3)
-    if nf < 0 or ni < 0 or ns < 0 or count != NO_HEAD + 3 * nf + 2 * ni + ns * NO_STEP_WORDS:
+    if nf < 0 or ni < 0 or ns < 0 or count != NO_HEAD + 3 * nf + 3 * ni + ns * NO_STEP_WORDS:
         raise Error("RuntimeError: neuralops program: " + String(count) + " words do not match its tables")
     var p = NoProgram()
     var at = NO_HEAD
@@ -173,11 +186,12 @@ def no_program_read(addr: Int, count: Int) raises -> NoProgram:
         at += 3
     for _ in range(ni):  # driver-loop: over the program's int buffers
         var length = _word(addr, at)
-        var a = _word(addr, at + 1)
-        if length < 1 or a == 0:
+        var kind = _word(addr, at + 1)
+        var a = _word(addr, at + 2)
+        if length < 1 or (kind != NO_BUF_SCRATCH and kind != NO_BUF_INPUT) or (kind == NO_BUF_INPUT and a == 0):
             raise Error("RuntimeError: neuralops program: a bad int buffer")
-        _ = p.ints(length, a)
-        at += 2
+        _ = p._i(length, kind, a)
+        at += 3
     for s in range(ns):  # driver-loop: over the program's steps
         var op = _word(addr, at)
         if op < 1 or op > NO_OP_LAST:
@@ -186,7 +200,7 @@ def no_program_read(addr: Int, count: Int) raises -> NoProgram:
             var b = _word(addr, at + k)
             if b < NO_NONE or b >= nf:
                 raise Error("RuntimeError: neuralops program: step " + String(s) + " names no buffer " + String(b))
-        for k in range(6, 8):  # driver-loop: over the step's int buffer slots
+        for k in range(6, 10):  # driver-loop: over the step's int buffer slots
             var b = _word(addr, at + k)
             if b < NO_NONE or b >= ni:
                 raise Error("RuntimeError: neuralops program: step " + String(s) + " names no int buffer")
@@ -196,145 +210,111 @@ def no_program_read(addr: Int, count: Int) raises -> NoProgram:
     return p^
 
 
-# ---------------------------------------------------------------- the graph (integer work, once per call)
-
-
-struct NoGraph(Movable):
-    """The edge list and its two CSR views (module docstring), and GCN's per-edge weights in edge order."""
-    var n: Int
-    var e: Int
-    var edges: List[Int32]
-    var tgt: List[Int32]
-    var src: List[Int32]
-    var w: List[Float32]
-
-    def __init__(out self, n: Int):
-        self.n = n
-        self.e = 0
-        self.edges = List[Int32]()
-        self.tgt = List[Int32]()
-        self.src = List[Int32]()
-        self.w = List[Float32]()
-
-    def edges_addr(self) -> Int:
-        return Int(self.edges.unsafe_ptr())
-
-    def tgt_addr(self) -> Int:
-        return Int(self.tgt.unsafe_ptr())
-
-    def src_addr(self) -> Int:
-        return Int(self.src.unsafe_ptr())
-
-    def w_addr(self) -> Int:
-        return Int(self.w.unsafe_ptr())
-
-
-def _csr(rows: List[Int32], cols: List[Int32], n: Int) -> List[Int32]:
-    """[rowptr (n + 1) | col (e) | eid (e)]: the edges by row, a row's slots in ascending (col, edge id) order: a
-    stable counting pass by column, then one by row (each pass keeps the order of equal keys)."""
-    var e = len(rows)
-    var out = List[Int32](length=n + 1 + 2 * e, fill=Int32(0))
-    var cnt = List[Int](length=n + 1, fill=0)
-    var by_col = List[Int](length=e if e > 0 else 1, fill=0)
-    # admission: counting passes over the edge list, once per call before RUN (integer only: the same views on
-    # every column; the device never sees an unsorted edge)
-    for k in range(e):  # admission: the edges, in id order
-        cnt[Int(cols[k]) + 1] += 1
-    for c in range(n):  # admission: the prefix of the counts
-        cnt[c + 1] += cnt[c]
-    for k in range(e):  # admission: the edges, in id order (stable)
-        var c = Int(cols[k])
-        by_col[cnt[c]] = k
-        cnt[c] += 1
-    for r in range(n + 1):  # admission: reset the counts
-        cnt[r] = 0
-    for k in range(e):  # admission: the edges
-        cnt[Int(rows[k]) + 1] += 1
-    for r in range(n):  # admission: the prefix of the counts
-        cnt[r + 1] += cnt[r]
-    for r in range(n + 1):  # admission: the row pointers
-        out[r] = Int32(cnt[r])
-    for t in range(e):  # admission: the edges in column order (stable by row)
-        var k = by_col[t]
-        var r = Int(rows[k])
-        var at = cnt[r]
-        cnt[r] += 1
-        out[n + 1 + at] = cols[k]
-        out[n + 1 + e + at] = Int32(k)
-    return out^
-
-
-def no_graph_build(src_addr: Int, dst_addr: Int, e_in: Int, n: Int, loops: Int, weight_addr: Int,
-                   fill: Float32) raises -> NoGraph:
-    """The graph of one call: `e_in` edges with int64 sources at `src_addr` and targets at `dst_addr` (row 0 and
-    row 1 of the caller's edge_index), each checked to lie in [0, n); the self-loop rule `loops`; edge weights from
-    `weight_addr` (float32, one per input edge; 0 for none: every weight 1) with `fill` the weight of an added loop.
-    Copies and integer work only."""
-    var sp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src_addr)
-    var dp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_addr)
-    var wp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=weight_addr)
-    var g = NoGraph(n)
-    var s_list = List[Int32]()
-    var d_list = List[Int32]()
-    for k in range(e_in):  # admission: the caller's edges, checked once
-        var s = Int(sp[k])
-        var d = Int(dp[k])
-        if s < 0 or s >= n or d < 0 or d >= n:
-            raise Error("ValueError: edge " + String(k) + " joins node " + String(s) + " to node " + String(d)
-                        + "; the graph has " + String(n) + " nodes")
-        if loops != NO_LOOPS_KEEP and s == d:
-            continue
-        s_list.append(Int32(s))
-        d_list.append(Int32(d))
-        g.w.append(wp[k] if weight_addr != 0 else Float32(1))
-    if loops != NO_LOOPS_KEEP:
-        var kept = len(s_list)
-        for i in range(n):  # admission: one loop per node, in node order
-            s_list.append(Int32(i))
-            d_list.append(Int32(i))
-            g.w.append(fill)
-        if loops == NO_LOOPS_REMAINING and weight_addr != 0:
-            for k in range(e_in):  # admission: an existing loop's weight (the last in edge order wins)
-                if Int(sp[k]) == Int(dp[k]):
-                    g.w[kept + Int(sp[k])] = wp[k]
-    g.e = len(s_list)
-    for k in range(g.e):  # admission: the edge list [src | dst]
-        g.edges.append(s_list[k])
-    for k in range(g.e):  # admission
-        g.edges.append(d_list[k])
-    if g.e == 0:
-        # an edgeless graph: the edge list keeps one unread word per row so its buffer has an address
-        g.edges.append(Int32(0))
-        g.edges.append(Int32(0))
-    g.tgt = _csr(d_list, s_list, n)
-    g.src = _csr(s_list, d_list, n)
-    if len(g.w) == 0:
-        g.w.append(Float32(0))
-    return g^
+# ---------------------------------------------------------------- the graph views (steps, on the running column)
 
 
 @fieldwise_init
 struct NoGraphIds(ImplicitlyCopyable, Movable):
-    """The program's ids of a graph's buffers."""
+    """The program's ids of a graph's buffers: the edge list [src (cap) | dst (cap)], the two views, the per-edge
+    weights, and the edge capacity (the caller's edges plus the added loops)."""
     var edges: Int
     var tgt: Int
     var src: Int
     var w: Int
+    var cap: Int
 
 
-def no_graph_ids(mut p: NoProgram, g: NoGraph) -> NoGraphIds:
-    var edges = p.ints(len(g.edges), g.edges_addr())
-    var tgt = p.ints(len(g.tgt), g.tgt_addr())
-    var src = p.ints(len(g.src), g.src_addr())
-    var w = p.input(len(g.w), g.w_addr())
-    return NoGraphIds(edges, tgt, src, w)
+def _sort_view(mut p: NoProgram, edges: Int, drop: Int, csr: Int, perm: Int, n: Int, cap: Int, pw: Int, view: Int):
+    """One view: the permutation's start, the bitonic network (stage sizes k = 2, 4, .. pw; distances j = k / 2 ..
+    1), the row pointers and the slots."""
+    var init = NoStep(NO_G_PERM_INIT)
+    init.q[0] = perm
+    init.n[0] = pw
+    init.n[1] = cap
+    p.push(init)
+    var k = 2
+    while k <= pw:  # driver-loop: over the sort's stage sizes (a function of the edge count)
+        var j = k // 2
+        while j >= 1:  # driver-loop: over the stage's distances
+            var s = NoStep(NO_G_BITONIC)
+            s.q[0] = perm
+            s.q[1] = edges
+            s.q[2] = drop
+            s.n[0] = pw
+            s.n[1] = j
+            s.n[2] = k
+            s.n[3] = cap
+            s.n[4] = view
+            s.n[5] = n
+            p.push(s)
+            j = j // 2
+        k = k * 2
+    var rp = NoStep(NO_G_ROWPTR)
+    rp.q[0] = perm
+    rp.q[1] = edges
+    rp.q[2] = drop
+    rp.q[3] = csr
+    rp.n[0] = n
+    rp.n[1] = cap
+    rp.n[2] = view
+    p.push(rp)
+    var fl = NoStep(NO_G_FILL)
+    fl.q[0] = perm
+    fl.q[1] = edges
+    fl.q[3] = csr
+    fl.n[0] = cap
+    fl.n[2] = view
+    fl.n[3] = n
+    p.push(fl)
+
+
+def no_graph_steps(mut p: NoProgram, n: Int, e_in: Int, ei: Int, loops: Int, w_in: Int, fill: Float32) -> NoGraphIds:
+    """The steps that build a graph's views from the int32 edge list `ei` ([src (e_in) | dst (e_in)], the caller's
+    edge_index, checked by the door) under the self-loop rule `loops`, with the per-edge weights from `w_in` (one
+    float32 per input edge; NO_NONE: every weight 1) and `fill` the weight of an added loop."""
+    var extra = n if loops != NO_LOOPS_KEEP else 0
+    var cap = e_in + extra
+    var pw = 1
+    while pw < cap:  # driver-loop: the sort's power-of-two size
+        pw = pw * 2
+    var edges = p.iscratch(2 * cap)
+    var drop = p.iscratch(cap)
+    var perm_t = p.iscratch(pw)
+    var perm_s = p.iscratch(pw)
+    var tgt = p.iscratch(n + 1 + 2 * cap)
+    var src = p.iscratch(n + 1 + 2 * cap)
+    var prep = NoStep(NO_G_PREP)
+    prep.q[0] = ei
+    prep.q[1] = edges
+    prep.q[2] = drop
+    prep.n[0] = cap
+    prep.n[1] = e_in
+    prep.n[2] = loops
+    p.push(prep)
+    _sort_view(p, edges, drop, tgt, perm_t, n, cap, pw, G_VIEW_TARGET)
+    _sort_view(p, edges, drop, src, perm_s, n, cap, pw, G_VIEW_SOURCE)
+    var w = p.scratch(cap)
+    var ws = NoStep(NO_G_WEIGHT)
+    ws.p[0] = w_in
+    ws.p[2] = w
+    ws.q[0] = perm_t
+    ws.q[1] = edges
+    ws.q[2] = drop
+    ws.n[0] = cap
+    ws.n[1] = e_in
+    ws.n[3] = n
+    ws.n[4] = loops
+    ws.n[5] = 1 if w_in != NO_NONE else 0
+    ws.c0 = fill
+    p.push(ws)
+    return NoGraphIds(edges, tgt, src, w, cap)
 
 
 # ---------------------------------------------------------------- step helpers
 
 
 def st_linear(mut p: NoProgram, x: Int, w: Int, b: Int, y: Int, add: Int, rows: Int, fin: Int, fout: Int,
-              bias: Int, act: Int, ldx: Int):
+              bias: Int, act: Int, ldx: Int, addend_first: Int = 0):
     var s = NoStep(NO_LINEAR)
     s.p[0] = x
     s.p[1] = w
@@ -348,6 +328,7 @@ def st_linear(mut p: NoProgram, x: Int, w: Int, b: Int, y: Int, add: Int, rows: 
     s.n[4] = act
     s.n[5] = 1 if add != NO_NONE else 0
     s.n[6] = ldx
+    s.n[7] = addend_first
     p.push(s)
 
 
@@ -397,13 +378,13 @@ def st_db(mut p: NoProgram, g: Int, db: Int, rows: Int, fout: Int, acc: Bool):
 
 
 def st_agg(mut p: NoProgram, h: Int, vals: Int, y: Int, self_in: Int, csr: Int, rows: Int, f_count: Int, mode: Int,
-           heads: Int, acc: Bool, nnz: Int, c_self: Float32):
+           heads: Int, acc: Bool, nnz: Int, c_self: Float32, mean_after: Int = 0):
     var s = NoStep(NO_AGG)
     s.p[0] = h
     s.p[1] = vals
     s.p[2] = y
     s.p[3] = self_in
-    s.q0 = csr
+    s.q[0] = csr
     s.n[0] = rows
     s.n[1] = f_count
     s.n[2] = mode
@@ -411,6 +392,7 @@ def st_agg(mut p: NoProgram, h: Int, vals: Int, y: Int, self_in: Int, csr: Int, 
     s.n[4] = 1 if self_in != NO_NONE else 0
     s.n[5] = 1 if acc else 0
     s.n[6] = nnz
+    s.n[7] = mean_after
     s.c0 = c_self
     p.push(s)
 
@@ -435,8 +417,8 @@ def st_edges(mut p: NoProgram, op: Int, a: Int, b: Int, dst: Int, extra: Int, ed
     s.p[1] = b
     s.p[2] = dst
     s.p[3] = extra
-    s.q0 = csr
-    s.q1 = edges
+    s.q[0] = csr
+    s.q[1] = edges
     s.n[0] = n0
     s.n[1] = n1
     s.n[2] = n2
@@ -446,80 +428,104 @@ def st_edges(mut p: NoProgram, op: Int, a: Int, b: Int, dst: Int, extra: Int, ed
     p.push(s)
 
 
-def st_fft(mut p: NoProgram, src: Int, dst: Int, lines: Int, length: Int, kind: Int):
+def st_cell(mut p: NoProgram, op: Int, a: Int, b: Int, c: Int, d: Int, e: Int, rows: Int, width: Int):
+    """A cell step over rows x width (neuralops/no_cells.mojo): p0 .. p4 as the code names them."""
+    var s = NoStep(op)
+    s.p[0] = a
+    s.p[1] = b
+    s.p[2] = c
+    s.p[3] = d
+    s.p[4] = e
+    s.n[0] = rows
+    s.n[1] = width
+    p.push(s)
+
+
+def st_cols(mut p: NoProgram, x: Int, y: Int, rows: Int, cols: Int, src_width: Int, dst_width: Int, src_off: Int,
+            dst_off: Int, acc: Bool):
+    var s = NoStep(NO_COPY_COLS)
+    s.p[0] = x
+    s.p[2] = y
+    s.n[0] = rows
+    s.n[1] = cols
+    s.n[2] = src_width
+    s.n[3] = dst_width
+    s.n[4] = src_off
+    s.n[5] = dst_off
+    s.n[6] = 1 if acc else 0
+    p.push(s)
+
+
+def st_fft(mut p: NoProgram, src: Int, dst: Int, lines: Int, length: Int, kind: Int, rows: Int = 0,
+           temp: Int = NO_NONE):
+    """A DFT step: 1-D along the last axis (rows 0), or 2-D over (rows, length) through `temp`."""
     var s = NoStep(NO_FFT)
     s.p[0] = src
+    s.p[1] = temp
     s.p[2] = dst
     s.n[0] = lines
     s.n[1] = length
     s.n[2] = kind
+    s.n[3] = rows
     p.push(s)
 
 
 # ---------------------------------------------------------------- the graph convolutions
 
 
-def no_build_gcn(mut p: NoProgram, g: NoGraph, x: Int, w: Int, b: Int, y: Int, fin: Int, fout: Int,
+def no_build_gcn(mut p: NoProgram, g: NoGraphIds, n: Int, x: Int, w: Int, b: Int, y: Int, fin: Int, fout: Int,
                  normalize: Bool):
     """GCNConv forward: z = x W^T; y = A_hat z (A_hat = D^-1/2 (A + loops) D^-1/2 when `normalize`, else the edge
     weights), in the target view's slot order; y += bias. (PyG: lin, propagate, bias.)"""
-    var ids = no_graph_ids(p, g)
-    var n = g.n
-    var vals = ids.w
+    var vals = g.w
     if normalize:
         var dis = p.scratch(n)
-        var norm = p.scratch(g.e)
-        st_edges(p, NO_GCN_DEG, ids.w, NO_NONE, dis, NO_NONE, NO_NONE, ids.tgt, n, 0, 0, 0, g.e, Float32(0))
-        st_edges(p, NO_GCN_NORM, ids.w, dis, norm, NO_NONE, ids.edges, NO_NONE, g.e, 0, 0, 0, 0, Float32(0))
+        var norm = p.scratch(g.cap)
+        st_edges(p, NO_GCN_DEG, g.w, NO_NONE, dis, NO_NONE, NO_NONE, g.tgt, n, 0, 0, 0, g.cap, Float32(0))
+        st_edges(p, NO_GCN_NORM, g.w, dis, norm, NO_NONE, g.edges, NO_NONE, g.cap, 0, 0, 0, 0, Float32(0))
         vals = norm
     var z = p.scratch(n * fout)
     st_linear(p, x, w, NO_NONE, z, NO_NONE, n, fin, fout, NO_BIAS_NONE, NO_ACT_NONE, fin)
-    st_agg(p, z, vals, y, NO_NONE, ids.tgt, n, fout, NO_AGG_COEF, 1, False, g.e, Float32(0))
+    st_agg(p, z, vals, y, NO_NONE, g.tgt, n, fout, NO_AGG_COEF, 1, False, g.cap, Float32(0))
     if b != NO_NONE:
         st_simple(p, NO_ADD_BIAS, y, b, y, n, fout, 0)
 
 
-def no_build_gcn_backward(mut p: NoProgram, g: NoGraph, go: Int, x: Int, w: Int, dx: Int, dw: Int, db: Int,
+def no_build_gcn_backward(mut p: NoProgram, g: NoGraphIds, n: Int, go: Int, x: Int, w: Int, dx: Int, dw: Int, db: Int,
                           fin: Int, fout: Int, normalize: Bool):
     """GCNConv backward: db = the column sums of g; dz = A_hat^T g (the SOURCE view, the same coefficients);
     dW = dz^T x; dx = dz W."""
-    var ids = no_graph_ids(p, g)
-    var n = g.n
-    var vals = ids.w
+    var vals = g.w
     if normalize:
         var dis = p.scratch(n)
-        var norm = p.scratch(g.e)
-        st_edges(p, NO_GCN_DEG, ids.w, NO_NONE, dis, NO_NONE, NO_NONE, ids.tgt, n, 0, 0, 0, g.e, Float32(0))
-        st_edges(p, NO_GCN_NORM, ids.w, dis, norm, NO_NONE, ids.edges, NO_NONE, g.e, 0, 0, 0, 0, Float32(0))
+        var norm = p.scratch(g.cap)
+        st_edges(p, NO_GCN_DEG, g.w, NO_NONE, dis, NO_NONE, NO_NONE, g.tgt, n, 0, 0, 0, g.cap, Float32(0))
+        st_edges(p, NO_GCN_NORM, g.w, dis, norm, NO_NONE, g.edges, NO_NONE, g.cap, 0, 0, 0, 0, Float32(0))
         vals = norm
     if db != NO_NONE:
         st_db(p, go, db, n, fout, False)
     var dz = p.scratch(n * fout)
-    st_agg(p, go, vals, dz, NO_NONE, ids.src, n, fout, NO_AGG_COEF, 1, False, g.e, Float32(0))
+    st_agg(p, go, vals, dz, NO_NONE, g.src, n, fout, NO_AGG_COEF, 1, False, g.cap, Float32(0))
     st_dw(p, dz, x, dw, n, fin, fout, False, fin)
     st_dx(p, dz, w, dx, n, fin, fout, False)
 
 
-def no_build_sage(mut p: NoProgram, g: NoGraph, x: Int, wl: Int, bl: Int, wr: Int, y: Int, fin: Int, fout: Int):
+def no_build_sage(mut p: NoProgram, g: NoGraphIds, n: Int, x: Int, wl: Int, bl: Int, wr: Int, y: Int, fin: Int, fout: Int):
     """SAGEConv (mean aggregation, root weight) forward: a = the mean of the sources' x over the target view;
     t = x W_r^T; y = (a W_l^T + b_l) + t (PyG: lin_l(aggr), then + lin_r(x))."""
-    var ids = no_graph_ids(p, g)
-    var n = g.n
     var a = p.scratch(n * fin)
-    st_agg(p, x, NO_NONE, a, NO_NONE, ids.tgt, n, fin, NO_AGG_MEAN, 1, False, g.e, Float32(0))
+    st_agg(p, x, NO_NONE, a, NO_NONE, g.tgt, n, fin, NO_AGG_MEAN, 1, False, g.cap, Float32(0))
     var t = p.scratch(n * fout)
     st_linear(p, x, wr, NO_NONE, t, NO_NONE, n, fin, fout, NO_BIAS_NONE, NO_ACT_NONE, fin)
     st_linear(p, a, wl, bl, y, t, n, fin, fout, NO_BIAS_COLUMN, NO_ACT_NONE, fin)
 
 
-def no_build_sage_backward(mut p: NoProgram, g: NoGraph, go: Int, x: Int, wl: Int, wr: Int, dx: Int, dwl: Int,
+def no_build_sage_backward(mut p: NoProgram, g: NoGraphIds, n: Int, go: Int, x: Int, wl: Int, wr: Int, dx: Int, dwl: Int,
                            dbl: Int, dwr: Int, fin: Int, fout: Int):
     """SAGEConv backward: db_l = sums of g; dW_l = g^T a; dW_r = g^T x; dx = g W_r, then + the mean's transpose
     of g W_l (scaled by 1 / count on the target rows, folded over the SOURCE view)."""
-    var ids = no_graph_ids(p, g)
-    var n = g.n
     var a = p.scratch(n * fin)
-    st_agg(p, x, NO_NONE, a, NO_NONE, ids.tgt, n, fin, NO_AGG_MEAN, 1, False, g.e, Float32(0))
+    st_agg(p, x, NO_NONE, a, NO_NONE, g.tgt, n, fin, NO_AGG_MEAN, 1, False, g.cap, Float32(0))
     if dbl != NO_NONE:
         st_db(p, go, dbl, n, fout, False)
     st_dw(p, go, a, dwl, n, fin, fout, False, fin)
@@ -531,33 +537,29 @@ def no_build_sage_backward(mut p: NoProgram, g: NoGraph, go: Int, x: Int, wl: In
     var s = NoStep(NO_MEAN_SCALE)
     s.p[0] = da
     s.p[2] = sc
-    s.q0 = ids.tgt
+    s.q0 = g.tgt
     s.n[0] = n
     s.n[1] = fin
     p.push(s)
-    st_agg(p, sc, NO_NONE, dx, NO_NONE, ids.src, n, fin, NO_AGG_SUM, 1, True, g.e, Float32(0))
+    st_agg(p, sc, NO_NONE, dx, NO_NONE, g.src, n, fin, NO_AGG_SUM, 1, True, g.cap, Float32(0))
 
 
-def no_build_gin(mut p: NoProgram, g: NoGraph, x: Int, w1: Int, b1: Int, w2: Int, b2: Int, y: Int, fin: Int,
+def no_build_gin(mut p: NoProgram, g: NoGraphIds, n: Int, x: Int, w1: Int, b1: Int, w2: Int, b2: Int, y: Int, fin: Int,
                  hidden: Int, fout: Int, one_eps: Float32):
     """GINConv with nn = Linear, ReLU, Linear: h = sum of the sources' x + (1 + eps) x; y = nn(h)."""
-    var ids = no_graph_ids(p, g)
-    var n = g.n
     var h = p.scratch(n * fin)
-    st_agg(p, x, NO_NONE, h, x, ids.tgt, n, fin, NO_AGG_SUM, 1, False, g.e, one_eps)
+    st_agg(p, x, NO_NONE, h, x, g.tgt, n, fin, NO_AGG_SUM, 1, False, g.cap, one_eps)
     var t = p.scratch(n * hidden)
     st_linear(p, h, w1, b1, t, NO_NONE, n, fin, hidden, NO_BIAS_COLUMN, NO_ACT_RELU, fin)
     st_linear(p, t, w2, b2, y, NO_NONE, n, hidden, fout, NO_BIAS_COLUMN, NO_ACT_NONE, hidden)
 
 
-def no_build_gin_backward(mut p: NoProgram, g: NoGraph, go: Int, x: Int, w1: Int, b1: Int, w2: Int, dx: Int,
+def no_build_gin_backward(mut p: NoProgram, g: NoGraphIds, n: Int, go: Int, x: Int, w1: Int, b1: Int, w2: Int, dx: Int,
                           dw1: Int, db1: Int, dw2: Int, db2: Int, fin: Int, hidden: Int, fout: Int, one_eps: Float32):
     """GINConv backward: the MLP's backward (ReLU read from its output), then dx = sum over the SOURCE view of dh
     + (1 + eps) dh."""
-    var ids = no_graph_ids(p, g)
-    var n = g.n
     var h = p.scratch(n * fin)
-    st_agg(p, x, NO_NONE, h, x, ids.tgt, n, fin, NO_AGG_SUM, 1, False, g.e, one_eps)
+    st_agg(p, x, NO_NONE, h, x, g.tgt, n, fin, NO_AGG_SUM, 1, False, g.cap, one_eps)
     var t = p.scratch(n * hidden)
     st_linear(p, h, w1, b1, t, NO_NONE, n, fin, hidden, NO_BIAS_COLUMN, NO_ACT_RELU, fin)
     st_db(p, go, db2, n, fout, False)
@@ -570,7 +572,7 @@ def no_build_gin_backward(mut p: NoProgram, g: NoGraph, go: Int, x: Int, w1: Int
     st_dw(p, dt2, h, dw1, n, fin, hidden, False, fin)
     var dh = p.scratch(n * fin)
     st_dx(p, dt2, w1, dh, n, fin, hidden, False)
-    st_agg(p, dh, NO_NONE, dx, dh, ids.src, n, fin, NO_AGG_SUM, 1, False, g.e, one_eps)
+    st_agg(p, dh, NO_NONE, dx, dh, g.src, n, fin, NO_AGG_SUM, 1, False, g.cap, one_eps)
 
 
 def _gat_forward_parts(mut p: NoProgram, ids: NoGraphIds, n: Int, e: Int, x: Int, w: Int, att_s: Int, att_d: Int,
@@ -591,40 +593,36 @@ def _gat_forward_parts(mut p: NoProgram, ids: NoGraphIds, n: Int, e: Int, x: Int
     return (z, a_s, a_d, s, alpha)
 
 
-def no_build_gat(mut p: NoProgram, g: NoGraph, x: Int, w: Int, att_s: Int, att_d: Int, b: Int, y: Int, fin: Int,
+def no_build_gat(mut p: NoProgram, g: NoGraphIds, n: Int, x: Int, w: Int, att_s: Int, att_d: Int, b: Int, y: Int, fin: Int,
                  heads: Int, width: Int, concat: Bool, slope: Float32):
     """GATConv forward (PyG, dropout 0): the heads' attention-weighted sums of z over the target view; concatenated
     (n, heads * width), or their mean (n, width); then + bias."""
-    var ids = no_graph_ids(p, g)
-    var n = g.n
-    var parts = _gat_forward_parts(p, ids, n, g.e, x, w, att_s, att_d, fin, heads, width, slope)
+    var parts = _gat_forward_parts(p, g, n, g.cap, x, w, att_s, att_d, fin, heads, width, slope)
     var z = parts[0]
     var alpha = parts[4]
     var hw = heads * width
     if concat:
-        st_agg(p, z, alpha, y, NO_NONE, ids.tgt, n, hw, NO_AGG_COEF, heads, False, g.e, Float32(0))
+        st_agg(p, z, alpha, y, NO_NONE, g.tgt, n, hw, NO_AGG_COEF, heads, False, g.cap, Float32(0))
         if b != NO_NONE:
             st_simple(p, NO_ADD_BIAS, y, b, y, n, hw, 0)
     else:
         var o = p.scratch(n * hw)
-        st_agg(p, z, alpha, o, NO_NONE, ids.tgt, n, hw, NO_AGG_COEF, heads, False, g.e, Float32(0))
+        st_agg(p, z, alpha, o, NO_NONE, g.tgt, n, hw, NO_AGG_COEF, heads, False, g.cap, Float32(0))
         st_simple(p, NO_HEAD_MEAN, o, NO_NONE, y, n, heads, width)
         if b != NO_NONE:
             st_simple(p, NO_ADD_BIAS, y, b, y, n, width, 0)
 
 
-def no_build_gat_backward(mut p: NoProgram, g: NoGraph, go: Int, x: Int, w: Int, att_s: Int, att_d: Int, dx: Int,
+def no_build_gat_backward(mut p: NoProgram, g: NoGraphIds, n: Int, go: Int, x: Int, w: Int, att_s: Int, att_d: Int, dx: Int,
                           dw: Int, datt_s: Int, datt_d: Int, db: Int, fin: Int, heads: Int, width: Int, concat: Bool,
                           slope: Float32):
     """GATConv backward (module docstring of neuralops/no_body.mojo for each step): the bias, the head mean, the
     attention coefficients' gradient (edge dots), the softmax and leaky ReLU backward, the gradients of a_src and
     a_dst (edge folds over the SOURCE and TARGET views), dz = the transposed attention fold + the two outer terms,
     the attention vectors' gradients, then the projection's."""
-    var ids = no_graph_ids(p, g)
-    var n = g.n
-    var e = g.e
+    var e = g.cap
     var hw = heads * width
-    var parts = _gat_forward_parts(p, ids, n, e, x, w, att_s, att_d, fin, heads, width, slope)
+    var parts = _gat_forward_parts(p, g, n, e, x, w, att_s, att_d, fin, heads, width, slope)
     var z = parts[0]
     var s = parts[3]
     var alpha = parts[4]
@@ -635,15 +633,15 @@ def no_build_gat_backward(mut p: NoProgram, g: NoGraph, go: Int, x: Int, w: Int,
         gh = p.scratch(n * hw)
         st_simple(p, NO_HEAD_SPREAD, go, NO_NONE, gh, n, heads, width)
     var d = p.scratch(e * heads)
-    st_edges(p, NO_EDGE_DOT, gh, z, d, NO_NONE, ids.edges, NO_NONE, e, heads, width, 0, 0, Float32(0))
+    st_edges(p, NO_EDGE_DOT, gh, z, d, NO_NONE, g.edges, NO_NONE, e, heads, width, 0, 0, Float32(0))
     var dpre = p.scratch(e * heads)
-    st_edges(p, NO_EDGE_SOFTMAX_BACK, alpha, d, dpre, s, NO_NONE, ids.tgt, n, heads, 0, 0, e, slope)
+    st_edges(p, NO_EDGE_SOFTMAX_BACK, alpha, d, dpre, s, NO_NONE, g.tgt, n, heads, 0, 0, e, slope)
     var da_s = p.scratch(n * heads)
     var da_d = p.scratch(n * heads)
-    st_agg(p, dpre, NO_NONE, da_s, NO_NONE, ids.src, n, heads, NO_AGG_EDGE, 1, False, e, Float32(0))
-    st_agg(p, dpre, NO_NONE, da_d, NO_NONE, ids.tgt, n, heads, NO_AGG_EDGE, 1, False, e, Float32(0))
+    st_agg(p, dpre, NO_NONE, da_s, NO_NONE, g.src, n, heads, NO_AGG_EDGE, 1, False, e, Float32(0))
+    st_agg(p, dpre, NO_NONE, da_d, NO_NONE, g.tgt, n, heads, NO_AGG_EDGE, 1, False, e, Float32(0))
     var dz = p.scratch(n * hw)
-    st_agg(p, gh, alpha, dz, NO_NONE, ids.src, n, hw, NO_AGG_COEF, heads, False, e, Float32(0))
+    st_agg(p, gh, alpha, dz, NO_NONE, g.src, n, hw, NO_AGG_COEF, heads, False, e, Float32(0))
     st_simple(p, NO_HEAD_OUTER_ADD, da_s, att_s, dz, n, heads, width)
     st_simple(p, NO_HEAD_OUTER_ADD, da_d, att_d, dz, n, heads, width)
     st_simple(p, NO_HEAD_ATT_GRAD, da_s, z, datt_s, n, heads, width)
@@ -652,255 +650,388 @@ def no_build_gat_backward(mut p: NoProgram, g: NoGraph, go: Int, x: Int, w: Int,
     st_dx(p, dz, w, dx, n, fin, hw, False)
 
 
-# ---------------------------------------------------------------- the message-passing network
+# ---------------------------------------------------------------- the message-passing network (round 2: the full MPNN)
+#
+# Gilmer et al.'s MPNN as PyTorch Geometric's QM9 example writes it (examples/qm9_nn_conv.py): lin0 + ReLU on the
+# atom features; T rounds of an edge network (NNConv: m_e = h_src A(e), A(e) = the (H, H) reshape of nn(e) with nn
+# one Linear(4, H H); aggregation 'add' or 'mean'; + root (lin, no bias) + bias; ReLU) feeding a GRU update
+# (torch.nn.GRU, one layer); Set2Set readout (processing steps S, an LSTM of input 2 H and hidden H); lin1 + ReLU;
+# lin2. The parameters, in the order of NO_MPNN_* below, carry PyG's state_dict names in the Python module.
+
+comptime NO_MPNN_PARAMS = 18
+comptime MP_LIN0_W = 0
+comptime MP_LIN0_B = 1
+comptime MP_NN_W = 2
+comptime MP_NN_B = 3
+comptime MP_ROOT_W = 4
+comptime MP_CONV_B = 5
+comptime MP_GRU_WIH = 6
+comptime MP_GRU_WHH = 7
+comptime MP_GRU_BIH = 8
+comptime MP_GRU_BHH = 9
+comptime MP_LSTM_WIH = 10
+comptime MP_LSTM_WHH = 11
+comptime MP_LSTM_BIH = 12
+comptime MP_LSTM_BHH = 13
+comptime MP_LIN1_W = 14
+comptime MP_LIN1_B = 15
+comptime MP_LIN2_W = 16
+comptime MP_LIN2_B = 17
 
 
-struct NoMolecules(Movable):
-    """A batch of molecules as the network reads it: the packed atom columns, the directed edge list's bond types
-    and the molecule view (rows = molecules, cols = their atoms), plus the per-atom molecule index."""
-    var atoms: Int
+@fieldwise_init
+struct NoMolIds(ImplicitlyCopyable, Movable):
+    """The program ids of the chem graph record's int32 columns (inputs, read in place)."""
+    var atom_ptr: Int
+    var atomic_num: Int
+    var charge: Int
+    var arom: Int
+    var hs: Int
+    var begin: Int
+    var end_atoms: Int
+    var bond_type: Int
     var molecules: Int
-    var atom_cols: List[Int32]
-    var bond_types: List[Int32]
-    var mol_csr: List[Int32]
-    var mol_of: List[Int32]
-
-    def __init__(out self):
-        self.atoms = 0
-        self.molecules = 0
-        self.atom_cols = List[Int32]()
-        self.bond_types = List[Int32]()
-        self.mol_csr = List[Int32]()
-        self.mol_of = List[Int32]()
-
-
-def no_molecules_build(atom_ptr: Int, m: Int, atomic_num: Int, charge: Int, arom: Int, hs: Int, a: Int,
-                       bond_type: Int, b: Int) raises -> NoMolecules:
-    """The network's view of the chem family's batched graph (int32 columns at the given addresses): the four atom
-    columns packed, each bond's type once per direction (forward edge first: the edge list `no_graph_build` reads
-    is [begin | end] then [end | begin]), and the molecule CSR [atom_ptr | atom ids | atom ids]. Copies only."""
-    var ap = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=atom_ptr)
-    var zp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=atomic_num)
-    var cp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=charge)
-    var rp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=arom)
-    var hp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=hs)
-    var tp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=bond_type)
-    var mol = NoMolecules()
-    mol.atoms = a
-    mol.molecules = m
-    if Int(ap[0]) != 0 or Int(ap[m]) != a:
-        raise Error("ValueError: atom_ptr must run from 0 to the atom count " + String(a))
-    for k in range(m):  # admission: the molecules' atom ranges
-        if Int(ap[k + 1]) < Int(ap[k]):
-            raise Error("ValueError: atom_ptr must not decrease (molecule " + String(k) + ")")
-    for k in range(a):  # admission: the packed atom columns
-        mol.atom_cols.append(zp[k])
-    for k in range(a):  # admission
-        mol.atom_cols.append(cp[k])
-    for k in range(a):  # admission
-        mol.atom_cols.append(rp[k])
-    for k in range(a):  # admission
-        mol.atom_cols.append(hp[k])
-    for _ in range(2):  # admission: the bond types, once per direction
-        for k in range(b):  # admission
-            mol.bond_types.append(tp[k])
-    for k in range(m + 1):  # admission: the molecule view's row pointers
-        mol.mol_csr.append(ap[k])
-    for _ in range(2):  # admission: its columns and slot ids (both the atom ids)
-        for k in range(a):  # admission
-            mol.mol_csr.append(Int32(k))
-    for k in range(m):  # admission: each atom's molecule
-        for _ in range(Int(ap[k]), Int(ap[k + 1])):  # admission
-            mol.mol_of.append(Int32(k))
-    if len(mol.mol_of) == 0:
-        mol.mol_of.append(Int32(0))
-    if len(mol.bond_types) == 0:
-        mol.bond_types.append(Int32(0))
-    return mol^
+    var atoms: Int
+    var bonds: Int
 
 
 @fieldwise_init
-struct NoMpnnIds(ImplicitlyCopyable, Movable):
-    """The program ids of the network's nine parameters (PyTorch state_dict names in the Python module)."""
-    var w_in: Int
-    var b_in: Int
-    var w_mh: Int
-    var w_me: Int
-    var b_m: Int
-    var w_uh: Int
-    var w_um: Int
-    var b_u: Int
-    var w_out: Int
-    var b_out: Int
+struct NoMpnnShape(ImplicitlyCopyable, Movable):
+    var hidden: Int
+    var out_features: Int
+    var steps: Int
+    var s2s_steps: Int
+    var aggr_mean: Bool
 
 
-def _mpnn_forward(mut p: NoProgram, g: NoGraph, ids: NoGraphIds, mol_cols: Int, bond_types: Int, mol_csr: Int,
-                  w: NoMpnnIds, hidden: Int, steps: Int, out_features: Int, y: Int, m: Int) -> List[Int]:
-    """The forward of `no_build_mpnn`; returns the ids it made: [x, ea, le, r, h_0 .. h_T, m_1 .. m_T, a_1 .. a_T]."""
-    var n = g.n
-    var e = g.e
-    var x = p.scratch(n * NO_ATOM_FEATURES)
-    var feat = NoStep(NO_ATOM_FEAT)
-    feat.q0 = mol_cols
-    feat.p[2] = x
-    feat.n[0] = n
-    p.push(feat)
-    var ea = p.scratch(e * NO_BOND_FEATURES)
-    var bf = NoStep(NO_BOND_FEAT)
-    bf.q0 = bond_types
-    bf.p[2] = ea
-    bf.n[0] = e
-    p.push(bf)
-    var le = p.scratch(e * hidden)
-    st_linear(p, ea, w.w_me, w.b_m, le, NO_NONE, e, NO_BOND_FEATURES, hidden, NO_BIAS_COLUMN, NO_ACT_NONE,
-              NO_BOND_FEATURES)
-    var hs = List[Int]()
-    var ms = List[Int]()
-    var aggs = List[Int]()
-    var h0 = p.scratch(n * hidden)
-    st_linear(p, x, w.w_in, w.b_in, h0, NO_NONE, n, NO_ATOM_FEATURES, hidden, NO_BIAS_COLUMN, NO_ACT_RELU,
-              NO_ATOM_FEATURES)
-    hs.append(h0)
-    var lh = p.scratch(n * hidden)
-    var u = p.scratch(n * hidden)
-    for t in range(steps):  # driver-loop: over the message-passing steps (step t + 1 reads step t)
-        var h = hs[t]
-        st_linear(p, h, w.w_mh, NO_NONE, lh, NO_NONE, n, hidden, hidden, NO_BIAS_NONE, NO_ACT_NONE, hidden)
-        var msg = p.scratch(e * hidden)
-        var es = NoStep(NO_EDGE_MSG)
-        es.p[0] = lh
-        es.p[1] = le
-        es.p[2] = msg
-        es.q1 = ids.edges
-        es.n[0] = e
-        es.n[1] = hidden
-        es.n[4] = NO_ACT_RELU
-        p.push(es)
-        ms.append(msg)
-        var a = p.scratch(n * hidden)
-        st_agg(p, msg, NO_NONE, a, NO_NONE, ids.tgt, n, hidden, NO_AGG_EDGE, 1, False, e, Float32(0))
-        aggs.append(a)
-        st_linear(p, h, w.w_uh, NO_NONE, u, NO_NONE, n, hidden, hidden, NO_BIAS_NONE, NO_ACT_NONE, hidden)
-        var h1 = p.scratch(n * hidden)
-        st_linear(p, a, w.w_um, w.b_u, h1, u, n, hidden, hidden, NO_BIAS_COLUMN, NO_ACT_RELU, hidden)
-        hs.append(h1)
-    var r = p.scratch(m * hidden)
-    st_agg(p, hs[steps], NO_NONE, r, NO_NONE, mol_csr, m, hidden, NO_AGG_SUM, 1, False, n, Float32(0))
-    st_linear(p, r, w.w_out, w.b_out, y, NO_NONE, m, hidden, out_features, NO_BIAS_COLUMN, NO_ACT_NONE, hidden)
-    var made: List[Int] = [x, ea, le, r]
-    for k in range(len(hs)):  # driver-loop: over the kept states
-        made.append(hs[k])
-    for k in range(len(ms)):  # driver-loop: over the kept messages
-        made.append(ms[k])
-    for k in range(len(aggs)):  # driver-loop: over the kept aggregates
-        made.append(aggs[k])
-    return made^
+struct NoMpnnKept(Movable):
+    """What the backward reads of the forward: the graph and molecule views, the features, the edge matrices, the
+    states and saved gates of every round and Set2Set step."""
+    var g: NoGraphIds
+    var mcsr: Int
+    var mof: Int
+    var x: Int
+    var ea: Int
+    var ae: Int
+    var hs: List[Int]
+    var convs: List[Int]
+    var gsave: List[Int]
+    var qs: List[Int]
+    var hl: List[Int]
+    var cs: List[Int]
+    var lsave: List[Int]
+    var alphas: List[Int]
+    var z1: Int
+
+    def __init__(out self, g: NoGraphIds):
+        self.g = g
+        self.mcsr = NO_NONE
+        self.mof = NO_NONE
+        self.x = NO_NONE
+        self.ea = NO_NONE
+        self.ae = NO_NONE
+        self.hs = List[Int]()
+        self.convs = List[Int]()
+        self.gsave = List[Int]()
+        self.qs = List[Int]()
+        self.hl = List[Int]()
+        self.cs = List[Int]()
+        self.lsave = List[Int]()
+        self.alphas = List[Int]()
+        self.z1 = NO_NONE
 
 
-def no_build_mpnn(mut p: NoProgram, g: NoGraph, mol: NoMolecules, w: NoMpnnIds, hidden: Int, steps: Int,
-                  out_features: Int, y: Int):
-    """The molecular message-passing network forward (docs/families/neuralops.md "mpnn"):
-      x = the atom features, ea = the bond features (chem/neuralops_features.mojo);
-      le = ea W_me^T + b_m (once); h_0 = relu(x W_in^T + b_in);
-      for t = 1 .. T: m_e = relu(h_{t-1}[src_e] W_mh^T + le_e); a_i = the sum of the messages into i (target view);
-                      h_t = relu((a W_um^T + b_u) + h_{t-1} W_uh^T);
-      r = the sum of h_T over each molecule's atoms; y = r W_out^T + b_out."""
-    var ids = no_graph_ids(p, g)
-    var cols = p.ints(len(mol.atom_cols), Int(mol.atom_cols.unsafe_ptr()))
-    var types = p.ints(len(mol.bond_types), Int(mol.bond_types.unsafe_ptr()))
-    var mcsr = p.ints(len(mol.mol_csr), Int(mol.mol_csr.unsafe_ptr()))
-    _ = _mpnn_forward(p, g, ids, cols, types, mcsr, w, hidden, steps, out_features, y, mol.molecules)
-
-
-@fieldwise_init
-struct NoMpnnGrads(ImplicitlyCopyable, Movable):
-    """The program ids of the nine parameter gradients (outputs)."""
-    var w_in: Int
-    var b_in: Int
-    var w_mh: Int
-    var w_me: Int
-    var b_m: Int
-    var w_uh: Int
-    var w_um: Int
-    var b_u: Int
-    var w_out: Int
-    var b_out: Int
-
-
-def no_build_mpnn_backward(mut p: NoProgram, g: NoGraph, mol: NoMolecules, w: NoMpnnIds, d: NoMpnnGrads, go: Int,
-                           hidden: Int, steps: Int, out_features: Int):
-    """The network's parameter gradients for the output gradient `go` (molecules, out_features): the forward
-    again (its states kept), then the steps in reverse; a weight shared by the T steps accumulates its gradient over
-    them, t = T first (existing + new)."""
-    var ids = no_graph_ids(p, g)
-    var cols = p.ints(len(mol.atom_cols), Int(mol.atom_cols.unsafe_ptr()))
-    var types = p.ints(len(mol.bond_types), Int(mol.bond_types.unsafe_ptr()))
-    var mcsr = p.ints(len(mol.mol_csr), Int(mol.mol_csr.unsafe_ptr()))
-    var mof = p.ints(len(mol.mol_of), Int(mol.mol_of.unsafe_ptr()))
-    var n = g.n
-    var e = g.e
+def _mpnn_forward(mut p: NoProgram, mol: NoMolIds, w: List[Int], sh: NoMpnnShape, y: Int) -> NoMpnnKept:
+    var a = mol.atoms
     var m = mol.molecules
-    var y = p.scratch(m * out_features)
-    var made = _mpnn_forward(p, g, ids, cols, types, mcsr, w, hidden, steps, out_features, y, m)
-    var x = made[0]
-    var ea = made[1]
-    var r = made[3]
-    var h_at = 4
-    var m_at = 4 + steps + 1
-    var a_at = m_at + steps
-    st_db(p, go, d.b_out, m, out_features, False)
-    st_dw(p, go, r, d.w_out, m, hidden, out_features, False, hidden)
-    var dr = p.scratch(m * hidden)
-    st_dx(p, go, w.w_out, dr, m, hidden, out_features, False)
-    var dh = p.scratch(n * hidden)
-    var gather = NoStep(NO_GATHER_ROWS)
-    gather.p[0] = dr
-    gather.p[2] = dh
-    gather.q1 = mof
-    gather.n[0] = n
-    gather.n[1] = hidden
-    p.push(gather)
-    var dpre = p.scratch(n * hidden)
-    var da = p.scratch(n * hidden)
-    var dm = p.scratch(e * hidden)
-    var dmpre = p.scratch(e * hidden)
-    var dlh = p.scratch(n * hidden)
-    var acc = False
-    var t = steps
-    while t >= 1:  # driver-loop: over the message-passing steps, last first
-        var h_t = made[h_at + t]
-        var h_prev = made[h_at + t - 1]
-        var msg = made[m_at + t - 1]
-        var agg = made[a_at + t - 1]
-        st_act_back(p, dh, h_t, dpre, n * hidden, NO_ACT_RELU)
-        st_db(p, dpre, d.b_u, n, hidden, acc)
-        st_dw(p, dpre, agg, d.w_um, n, hidden, hidden, acc, hidden)
-        st_dw(p, dpre, h_prev, d.w_uh, n, hidden, hidden, acc, hidden)
-        st_dx(p, dpre, w.w_um, da, n, hidden, hidden, False)
-        # the messages' gradient: dm_e = da[dst_e] (the edge list's second row: offset e), then the ReLU
-        var gm = NoStep(NO_GATHER_ROWS)
-        gm.p[0] = da
-        gm.p[2] = dm
-        gm.q1 = ids.edges
-        gm.n[0] = e
-        gm.n[1] = hidden
-        gm.n[2] = e
+    var b = mol.bonds
+    var e = 2 * b
+    var h = sh.hidden
+    var ei = p.iscratch(2 * e)
+    var me = NoStep(NO_M_EDGES)
+    me.q[0] = mol.begin
+    me.q[1] = mol.end_atoms
+    me.q[2] = ei
+    me.n[0] = b
+    p.push(me)
+    var g = no_graph_steps(p, a, e, ei, NO_LOOPS_KEEP, NO_NONE, Float32(1))
+    var k = NoMpnnKept(g)
+    k.mcsr = p.iscratch(m + 1 + 2 * a)
+    var mc = NoStep(NO_M_MOLCSR)
+    mc.q[0] = mol.atom_ptr
+    mc.q[2] = k.mcsr
+    mc.n[0] = m
+    mc.n[1] = a
+    p.push(mc)
+    k.mof = p.iscratch(a)
+    var mo = NoStep(NO_M_MOLOF)
+    mo.q[0] = mol.atom_ptr
+    mo.q[2] = k.mof
+    mo.n[0] = m
+    mo.n[1] = a
+    p.push(mo)
+    k.x = p.scratch(a * NO_ATOM_FEATURES)
+    var af = NoStep(NO_ATOM_FEAT)
+    af.q[0] = mol.atomic_num
+    af.q[1] = mol.charge
+    af.q[2] = mol.arom
+    af.q[3] = mol.hs
+    af.p[2] = k.x
+    af.n[0] = a
+    p.push(af)
+    k.ea = p.scratch(e * NO_BOND_FEATURES)
+    var bf = NoStep(NO_BOND_FEAT)
+    bf.q[0] = mol.bond_type
+    bf.p[2] = k.ea
+    bf.n[0] = e
+    bf.n[1] = b
+    p.push(bf)
+    k.ae = p.scratch(e * h * h)
+    st_linear(p, k.ea, w[MP_NN_W], w[MP_NN_B], k.ae, NO_NONE, e, NO_BOND_FEATURES, h * h, NO_BIAS_COLUMN,
+              NO_ACT_NONE, NO_BOND_FEATURES)
+    var h0 = p.scratch(a * h)
+    st_linear(p, k.x, w[MP_LIN0_W], w[MP_LIN0_B], h0, NO_NONE, a, NO_ATOM_FEATURES, h, NO_BIAS_COLUMN, NO_ACT_RELU,
+              NO_ATOM_FEATURES)
+    k.hs.append(h0)
+    var msg = p.scratch(e * h)
+    var agg = p.scratch(a * h)
+    var gi = p.scratch(a * 3 * h)
+    var gh = p.scratch(a * 3 * h)
+    for t in range(sh.steps):  # driver-loop: over the message-passing rounds (round t + 1 reads round t)
+        var hp = k.hs[t]
+        var mv = NoStep(NO_EDGE_MATVEC)
+        mv.p[0] = hp
+        mv.p[1] = k.ae
+        mv.p[2] = msg
+        mv.q[1] = g.edges
+        mv.n[0] = e
+        mv.n[1] = h
+        p.push(mv)
+        st_agg(p, msg, NO_NONE, agg, NO_NONE, g.tgt, a, h, NO_AGG_EDGE, 1, False, g.cap, Float32(0),
+               1 if sh.aggr_mean else 0)
+        var conv = p.scratch(a * h)
+        st_linear(p, hp, w[MP_ROOT_W], w[MP_CONV_B], conv, agg, a, h, h, NO_BIAS_COLUMN, NO_ACT_RELU, h, 1)
+        k.convs.append(conv)
+        st_linear(p, conv, w[MP_GRU_WIH], w[MP_GRU_BIH], gi, NO_NONE, a, h, 3 * h, NO_BIAS_COLUMN, NO_ACT_NONE, h)
+        st_linear(p, hp, w[MP_GRU_WHH], w[MP_GRU_BHH], gh, NO_NONE, a, h, 3 * h, NO_BIAS_COLUMN, NO_ACT_NONE, h)
+        var hn = p.scratch(a * h)
+        var sv = p.scratch(a * 4 * h)
+        st_cell(p, NO_GRU_GATE, gi, gh, hn, sv, hp, a, h)
+        k.gsave.append(sv)
+        k.hs.append(hn)
+    var ht = k.hs[sh.steps]
+    # Set2Set: q*_0, the LSTM's h and c start at zero
+    k.qs.append(p.scratch(m * 2 * h))
+    k.hl.append(p.scratch(m * h))
+    k.cs.append(p.scratch(m * h))
+    var gx = p.scratch(m * 4 * h)
+    var gates = p.scratch(m * 4 * h)
+    var en = p.scratch(a)
+    for s in range(sh.s2s_steps):  # driver-loop: over Set2Set's processing steps
+        st_linear(p, k.qs[s], w[MP_LSTM_WIH], w[MP_LSTM_BIH], gx, NO_NONE, m, 2 * h, 4 * h, NO_BIAS_COLUMN,
+                  NO_ACT_NONE, 2 * h)
+        st_linear(p, k.hl[s], w[MP_LSTM_WHH], w[MP_LSTM_BHH], gates, gx, m, h, 4 * h, NO_BIAS_COLUMN, NO_ACT_NONE, h)
+        var cn = p.scratch(m * h)
+        var hn = p.scratch(m * h)
+        var ls = p.scratch(m * 5 * h)
+        st_cell(p, NO_LSTM_GATE, gates, k.cs[s], cn, hn, ls, m, h)
+        k.cs.append(cn)
+        k.hl.append(hn)
+        k.lsave.append(ls)
+        var nd = NoStep(NO_NODE_DOT)
+        nd.p[0] = ht
+        nd.p[1] = hn
+        nd.p[2] = en
+        nd.q[1] = k.mof
+        nd.n[0] = a
+        nd.n[1] = h
+        p.push(nd)
+        var al = p.scratch(a)
+        var sm = NoStep(NO_MOL_SOFTMAX)
+        sm.p[0] = en
+        sm.p[2] = al
+        sm.q[0] = k.mcsr
+        sm.n[0] = m
+        p.push(sm)
+        k.alphas.append(al)
+        var r = p.scratch(m * h)
+        st_agg(p, ht, al, r, NO_NONE, k.mcsr, m, h, NO_AGG_COEF, 1, False, a, Float32(0))
+        var q = p.scratch(m * 2 * h)
+        st_cols(p, hn, q, m, h, h, 2 * h, 0, 0, False)
+        st_cols(p, r, q, m, h, h, 2 * h, 0, h, False)
+        k.qs.append(q)
+    k.z1 = p.scratch(m * h)
+    st_linear(p, k.qs[sh.s2s_steps], w[MP_LIN1_W], w[MP_LIN1_B], k.z1, NO_NONE, m, 2 * h, h, NO_BIAS_COLUMN,
+              NO_ACT_RELU, 2 * h)
+    st_linear(p, k.z1, w[MP_LIN2_W], w[MP_LIN2_B], y, NO_NONE, m, h, sh.out_features, NO_BIAS_COLUMN, NO_ACT_NONE, h)
+    return k^
+
+
+def no_build_mpnn(mut p: NoProgram, mol: NoMolIds, w: List[Int], sh: NoMpnnShape, y: Int):
+    """The network's forward (the comment above) into y (molecules, out_features)."""
+    _ = _mpnn_forward(p, mol, w, sh, y)
+
+
+def no_build_mpnn_backward(mut p: NoProgram, mol: NoMolIds, w: List[Int], d: List[Int], sh: NoMpnnShape, go: Int):
+    """The parameter gradients `d` (NO_MPNN_* order) for the output gradient `go`: the forward again (its states
+    kept), the head, Set2Set's steps in reverse, the rounds in reverse; a weight shared by the steps or rounds
+    accumulates its gradient over them, the last step first (existing + new)."""
+    var a = mol.atoms
+    var m = mol.molecules
+    var e = 2 * mol.bonds
+    var h = sh.hidden
+    var o = sh.out_features
+    var y = p.scratch(m * o)
+    var k = _mpnn_forward(p, mol, w, sh, y)
+    var ht = k.hs[sh.steps]
+    st_db(p, go, d[MP_LIN2_B], m, o, False)
+    st_dw(p, go, k.z1, d[MP_LIN2_W], m, h, o, False, h)
+    var dz1 = p.scratch(m * h)
+    st_dx(p, go, w[MP_LIN2_W], dz1, m, h, o, False)
+    var dz1p = p.scratch(m * h)
+    st_act_back(p, dz1, k.z1, dz1p, m * h, NO_ACT_RELU)
+    st_db(p, dz1p, d[MP_LIN1_B], m, h, False)
+    st_dw(p, dz1p, k.qs[sh.s2s_steps], d[MP_LIN1_W], m, 2 * h, h, False, 2 * h)
+    var dqs = p.scratch(m * 2 * h)
+    st_dx(p, dz1p, w[MP_LIN1_W], dqs, m, 2 * h, h, False)
+    var dht = p.scratch(a * h)
+    var dhl = p.scratch(m * h)
+    var dhl_next = p.scratch(m * h)
+    var dc_next = p.scratch(m * h)
+    var dr = p.scratch(m * h)
+    var da = p.scratch(a)
+    var de = p.scratch(a)
+    var dct = p.scratch(m * h)
+    var dg = p.scratch(m * 4 * h)
+    var s = sh.s2s_steps
+    while s >= 1:  # driver-loop: over Set2Set's steps, last first
+        var acc = s < sh.s2s_steps
+        var hl_s = k.hl[s]
+        var ls = k.lsave[s - 1]
+        var al = k.alphas[s - 1]
+        st_cols(p, dqs, dhl, m, h, 2 * h, h, 0, 0, False)
+        st_simple(p, NO_ADD, dhl, dhl_next, dhl, m * h, 0, 0)
+        st_cols(p, dqs, dr, m, h, 2 * h, h, h, 0, False)
+        var nd = NoStep(NO_NODE_DOT)
+        nd.p[0] = ht
+        nd.p[1] = dr
+        nd.p[2] = da
+        nd.q[1] = k.mof
+        nd.n[0] = a
+        nd.n[1] = h
+        p.push(nd)
+        var g1 = NoStep(NO_NODE_SCALE_GATHER)
+        g1.p[0] = al
+        g1.p[1] = dr
+        g1.p[2] = dht
+        g1.q[1] = k.mof
+        g1.n[0] = a
+        g1.n[1] = h
+        g1.n[3] = 1
+        p.push(g1)
+        var sb = NoStep(NO_MOL_SOFTMAX_BACK)
+        sb.p[0] = al
+        sb.p[1] = da
+        sb.p[2] = de
+        sb.q[0] = k.mcsr
+        sb.n[0] = m
+        p.push(sb)
+        st_agg(p, ht, de, dhl, NO_NONE, k.mcsr, m, h, NO_AGG_COEF, 1, True, a, Float32(0))
+        var g2 = NoStep(NO_NODE_SCALE_GATHER)
+        g2.p[0] = de
+        g2.p[1] = hl_s
+        g2.p[2] = dht
+        g2.q[1] = k.mof
+        g2.n[0] = a
+        g2.n[1] = h
+        g2.n[3] = 1
+        p.push(g2)
+        st_cell(p, NO_LSTM_DC, dhl, dc_next, dct, ls, NO_NONE, m, h)
+        st_cell(p, NO_LSTM_GATE_BACK, dhl, dct, dg, ls, k.cs[s - 1], m, h)
+        var gm = NoStep(NO_GATE_MUL)
+        gm.p[0] = dct
+        gm.p[1] = ls
+        gm.p[2] = dc_next
+        gm.n[0] = m
+        gm.n[1] = h
+        gm.n[2] = 1
+        gm.n[3] = 5
         p.push(gm)
-        st_act_back(p, dm, msg, dmpre, e * hidden, NO_ACT_RELU)
-        st_db(p, dmpre, d.b_m, e, hidden, acc)
-        st_dw(p, dmpre, ea, d.w_me, e, NO_BOND_FEATURES, hidden, acc, NO_BOND_FEATURES)
-        st_agg(p, dmpre, NO_NONE, dlh, NO_NONE, ids.src, n, hidden, NO_AGG_EDGE, 1, False, e, Float32(0))
-        st_dw(p, dlh, h_prev, d.w_mh, n, hidden, hidden, acc, hidden)
-        # dh for step t - 1: through the update's h term, then the message term
-        st_dx(p, dpre, w.w_uh, dh, n, hidden, hidden, False)
-        st_dx(p, dlh, w.w_mh, dh, n, hidden, hidden, True)
-        acc = True
+        st_dw(p, dg, k.hl[s - 1], d[MP_LSTM_WHH], m, h, 4 * h, acc, h)
+        st_db(p, dg, d[MP_LSTM_BHH], m, 4 * h, acc)
+        st_dw(p, dg, k.qs[s - 1], d[MP_LSTM_WIH], m, 2 * h, 4 * h, acc, 2 * h)
+        st_db(p, dg, d[MP_LSTM_BIH], m, 4 * h, acc)
+        st_dx(p, dg, w[MP_LSTM_WHH], dhl_next, m, h, 4 * h, False)
+        st_dx(p, dg, w[MP_LSTM_WIH], dqs, m, 2 * h, 4 * h, False)
+        s -= 1
+    # the rounds, last first; dh starts as Set2Set's gradient of h_T
+    var dh = dht
+    var dgi = p.scratch(a * 3 * h)
+    var dgh = p.scratch(a * 3 * h)
+    var dconv = p.scratch(a * h)
+    var dpre = p.scratch(a * h)
+    var dpre_s = p.scratch(a * h)
+    var dmsg = p.scratch(e * h)
+    var dv = p.scratch(e * h)
+    var dae = p.scratch(e * h * h)
+    var t = sh.steps
+    while t >= 1:  # driver-loop: over the rounds, last first
+        var acc = t < sh.steps
+        var hp = k.hs[t - 1]
+        var conv = k.convs[t - 1]
+        var sv = k.gsave[t - 1]
+        var dhp = p.scratch(a * h)
+        st_cell(p, NO_GRU_GATE_BACK, dh, sv, hp, dgi, dhp, a, h)
+        st_cell(p, NO_GRU_DGH, dgi, sv, dgh, NO_NONE, NO_NONE, a, h)
+        st_dw(p, dgi, conv, d[MP_GRU_WIH], a, h, 3 * h, acc, h)
+        st_db(p, dgi, d[MP_GRU_BIH], a, 3 * h, acc)
+        st_dx(p, dgi, w[MP_GRU_WIH], dconv, a, h, 3 * h, False)
+        st_dw(p, dgh, hp, d[MP_GRU_WHH], a, h, 3 * h, acc, h)
+        st_db(p, dgh, d[MP_GRU_BHH], a, 3 * h, acc)
+        st_dx(p, dgh, w[MP_GRU_WHH], dhp, a, h, 3 * h, True)
+        st_act_back(p, dconv, conv, dpre, a * h, NO_ACT_RELU)
+        st_db(p, dpre, d[MP_CONV_B], a, h, acc)
+        st_dw(p, dpre, hp, d[MP_ROOT_W], a, h, h, acc, h)
+        st_dx(p, dpre, w[MP_ROOT_W], dhp, a, h, h, True)
+        var dsrc = dpre
+        if sh.aggr_mean:
+            var ms = NoStep(NO_MEAN_SCALE)
+            ms.p[0] = dpre
+            ms.p[2] = dpre_s
+            ms.q[0] = k.g.tgt
+            ms.n[0] = a
+            ms.n[1] = h
+            p.push(ms)
+            dsrc = dpre_s
+        # the messages' gradient: dmsg_e = the aggregate's gradient at dst_e (the edge list's second row)
+        var gm = NoStep(NO_GATHER_ROWS)
+        gm.p[0] = dsrc
+        gm.p[2] = dmsg
+        gm.q[1] = k.g.edges
+        gm.n[0] = e
+        gm.n[1] = h
+        gm.n[2] = k.g.cap
+        p.push(gm)
+        var eo = NoStep(NO_EDGE_OUTER)
+        eo.p[0] = hp
+        eo.p[1] = dmsg
+        eo.p[2] = dae
+        eo.q[1] = k.g.edges
+        eo.n[0] = e
+        eo.n[1] = h
+        eo.n[3] = 1 if acc else 0
+        p.push(eo)
+        st_cell(p, NO_EDGE_MATVEC_T, k.ae, dmsg, dv, NO_NONE, NO_NONE, e, h)
+        st_agg(p, dv, NO_NONE, dhp, NO_NONE, k.g.src, a, h, NO_AGG_EDGE, 1, True, k.g.cap, Float32(0))
+        dh = dhp
         t -= 1
-    var h0 = made[h_at]
-    st_act_back(p, dh, h0, dpre, n * hidden, NO_ACT_RELU)
-    st_db(p, dpre, d.b_in, n, hidden, False)
-    st_dw(p, dpre, x, d.w_in, n, NO_ATOM_FEATURES, hidden, False, NO_ATOM_FEATURES)
-    # with steps == 0 the shared weights take no gradient: their outputs keep the runner's zero fill
+    st_dw(p, dae, k.ea, d[MP_NN_W], e, NO_BOND_FEATURES, h * h, False, NO_BOND_FEATURES)
+    st_db(p, dae, d[MP_NN_B], e, h * h, False)
+    var dpre0 = p.scratch(a * h)
+    st_act_back(p, dh, k.hs[0], dpre0, a * h, NO_ACT_RELU)
+    st_db(p, dpre0, d[MP_LIN0_B], a, h, False)
+    st_dw(p, dpre0, k.x, d[MP_LIN0_W], a, NO_ATOM_FEATURES, h, False, NO_ATOM_FEATURES)
+    # with steps == 0 (or s2s_steps == 0) the weights of the skipped part keep the runner's zero fill
 
 
 # ---------------------------------------------------------------- the spectral convolution (1-D)
@@ -978,6 +1109,98 @@ def no_build_spectral_backward(mut p: NoProgram, go: Int, x: Int, w: Int, dx: In
     var dxc = p.scratch(2 * batch * cin * n)
     st_fft(p, dxf, dxc, batch * cin, n, NO_FFT_INVERSE_UNSCALED)
     st_simple(p, NO_C2R, dxc, NO_NONE, dx, batch * cin * n, 0, 0)
+
+
+# ---------------------------------------------------------------- the spectral convolution (2-D, round 2)
+
+
+def no_build_spectral2d(mut p: NoProgram, x: Int, w: Int, y: Int, batch: Int, cin: Int, cout: Int, hh: Int, ww: Int,
+                        m1: Int, m2: Int):
+    """SpectralConv 2-D forward (pde/neuralops_spectral.mojo): R2C, the forward 2-D DFT of the B Cin planes (last
+    axis, then rows, through a temporary), the corner-mode product with its mirrored conjugates, the inverse 2-D DFT
+    (each axis scaled 1 / its length), the real part."""
+    var plane = hh * ww
+    var xc = p.scratch(2 * batch * cin * plane)
+    var xf = p.scratch(2 * batch * cin * plane)
+    var tx = p.scratch(2 * batch * cin * plane)
+    var yf = p.scratch(2 * batch * cout * plane)
+    var yc = p.scratch(2 * batch * cout * plane)
+    var ty = p.scratch(2 * batch * cout * plane)
+    st_simple(p, NO_R2C, x, NO_NONE, xc, batch * cin * plane, 0, 0)
+    st_fft(p, xc, xf, batch * cin, ww, NO_FFT_FORWARD, hh, tx)
+    var s = NoStep(NO_SPEC2_MUL)
+    s.p[0] = xf
+    s.p[1] = w
+    s.p[2] = yf
+    s.n[0] = batch
+    s.n[1] = cin
+    s.n[2] = cout
+    s.n[3] = hh
+    s.n[4] = ww
+    s.n[5] = m1
+    s.n[6] = m2
+    p.push(s)
+    st_fft(p, yf, yc, batch * cout, ww, NO_FFT_INVERSE, hh, ty)
+    st_simple(p, NO_C2R, yc, NO_NONE, y, batch * cout * plane, 0, 0)
+
+
+def no_build_spectral2d_backward(mut p: NoProgram, go: Int, x: Int, w: Int, dx: Int, dw: Int, batch: Int, cin: Int,
+                                 cout: Int, hh: Int, ww: Int, m1: Int, m2: Int):
+    """SpectralConv 2-D backward: G = DFT2(g); Gamma (c0 = 1 / (H W), c1 = 2 / (H W), made here); X = DFT2(x);
+    dW = sum_b Gamma conj(X); dX = sum_o Gamma conj(W) on the kept modes; dx = the real part of the unscaled inverse
+    2-D DFT of dX."""
+    var plane = hh * ww
+    var gc = p.scratch(2 * batch * cout * plane)
+    var gf = p.scratch(2 * batch * cout * plane)
+    var tg = p.scratch(2 * batch * cout * plane)
+    st_simple(p, NO_R2C, go, NO_NONE, gc, batch * cout * plane, 0, 0)
+    st_fft(p, gc, gf, batch * cout, ww, NO_FFT_FORWARD, hh, tg)
+    var gam = p.scratch(2 * batch * cout * 2 * m1 * m2)
+    var sg = NoStep(NO_SPEC2_GRAD)
+    sg.p[0] = gf
+    sg.p[2] = gam
+    sg.n[0] = batch
+    sg.n[2] = cout
+    sg.n[3] = hh
+    sg.n[4] = ww
+    sg.n[5] = m1
+    sg.n[6] = m2
+    sg.c0 = Float32(Float64(1) / Float64(plane))
+    sg.c1 = Float32(Float64(2) / Float64(plane))
+    p.push(sg)
+    var xc = p.scratch(2 * batch * cin * plane)
+    var xf = p.scratch(2 * batch * cin * plane)
+    var tx = p.scratch(2 * batch * cin * plane)
+    st_simple(p, NO_R2C, x, NO_NONE, xc, batch * cin * plane, 0, 0)
+    st_fft(p, xc, xf, batch * cin, ww, NO_FFT_FORWARD, hh, tx)
+    var sw = NoStep(NO_SPEC2_DW)
+    sw.p[0] = gam
+    sw.p[1] = xf
+    sw.p[2] = dw
+    sw.n[0] = batch
+    sw.n[1] = cin
+    sw.n[2] = cout
+    sw.n[3] = hh
+    sw.n[4] = ww
+    sw.n[5] = m1
+    sw.n[6] = m2
+    p.push(sw)
+    var dxf = p.scratch(2 * batch * cin * plane)
+    var sx = NoStep(NO_SPEC2_DX)
+    sx.p[0] = gam
+    sx.p[1] = w
+    sx.p[2] = dxf
+    sx.n[0] = batch
+    sx.n[1] = cin
+    sx.n[2] = cout
+    sx.n[3] = hh
+    sx.n[4] = ww
+    sx.n[5] = m1
+    sx.n[6] = m2
+    p.push(sx)
+    var dxc = p.scratch(2 * batch * cin * plane)
+    st_fft(p, dxf, dxc, batch * cin, ww, NO_FFT_INVERSE_UNSCALED, hh, tx)
+    st_simple(p, NO_C2R, dxc, NO_NONE, dx, batch * cin * plane, 0, 0)
 
 
 # ---------------------------------------------------------------- DeepONet

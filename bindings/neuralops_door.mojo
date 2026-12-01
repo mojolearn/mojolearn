@@ -11,7 +11,8 @@ RUN, then `x_neuralops_finish` (PACK, this file):
 UNPACK (this file, the only place a Python object is read): the arguments (refused in words: a wrong rank or
 shape, a bad index, a non-finite parameter, an unknown name), the float32 inputs (a float32 C-contiguous array is
 read without a copy, any other real dtype converted once, natively; the parameters are always copied, they are
-small), the edge index (int64, read once into the graph views: neuralops/no_plan.mojo `no_graph_build`), the
+small), the edge index (int32 words, each index checked once; the views are built by the program's steps on the
+running column: neuralops/no_plan.mojo `no_graph_steps`), the
 `device` word and from it the image that runs the work, and the program (neuralops/no_plan.mojo `no_build_*`),
 made once. RUN is typed Mojo only, the GIL released: in this image when the call's device and numeric mode select
 it, else through the selected image's `x_neuralops_run(words, count)`. PACK returns the new float32 Array(s).
@@ -37,11 +38,11 @@ from providers.python.estimator_binding_pyapi_door import estimator_binding_devi
 from chem.graph import elem_slot
 from neuralops.no_body import NO_ACT_RELU, NO_ACT_TANH
 from neuralops.no_plan import (
-    NoProgram, NoGraph, NoMolecules, NoMpnnIds, NoMpnnGrads, NO_NONE, NO_LOOPS_KEEP, NO_LOOPS_REMAINING,
-    NO_LOOPS_REPLACE, no_graph_build, no_molecules_build, no_build_gcn, no_build_gcn_backward, no_build_sage,
-    no_build_sage_backward, no_build_gat, no_build_gat_backward, no_build_gin, no_build_gin_backward, no_build_mpnn,
-    no_build_mpnn_backward, no_build_spectral, no_build_spectral_backward, no_build_deeponet,
-    no_build_deeponet_backward,
+    NoProgram, NoGraphIds, NoMolIds, NoMpnnShape, NO_MPNN_PARAMS, NO_NONE, NO_LOOPS_KEEP, NO_LOOPS_REMAINING,
+    NO_LOOPS_REPLACE, no_graph_steps, no_build_gcn, no_build_gcn_backward, no_build_sage, no_build_sage_backward,
+    no_build_gat, no_build_gat_backward, no_build_gin, no_build_gin_backward, no_build_mpnn, no_build_mpnn_backward,
+    no_build_spectral, no_build_spectral_backward, no_build_spectral2d, no_build_spectral2d_backward,
+    no_build_deeponet, no_build_deeponet_backward,
 )
 
 #: The binding name the image of a call is selected under (python/mojolearn/neuralops.py connects it at import).
@@ -70,31 +71,87 @@ comptime NOP_SPECTRAL = 11
 comptime NOP_SPECTRAL_BACKWARD = 12
 comptime NOP_DEEPONET = 13
 comptime NOP_DEEPONET_BACKWARD = 14
+comptime NOP_SPECTRAL2D = 15
+comptime NOP_SPECTRAL2D_BACKWARD = 16
 
-#: The message-passing network's parameter names (PyTorch state_dict keys), in NoMpnnIds order.
-comptime _MPNN_KEYS = 10
-
-
+#: The message-passing network's parameter names (PyTorch Geometric's QM9 example's state_dict keys), in the order of
+#: neuralops/no_plan.mojo MP_*.
 def _mpnn_key(k: Int) -> String:
     if k == 0:
-        return "lin_in.weight"
+        return "lin0.weight"
     if k == 1:
-        return "lin_in.bias"
+        return "lin0.bias"
     if k == 2:
-        return "msg_node.weight"
+        return "conv.nn.weight"
     if k == 3:
-        return "msg_edge.weight"
+        return "conv.nn.bias"
     if k == 4:
-        return "msg_edge.bias"
+        return "conv.lin.weight"
     if k == 5:
-        return "upd_node.weight"
+        return "conv.bias"
     if k == 6:
-        return "upd_msg.weight"
+        return "gru.weight_ih_l0"
     if k == 7:
-        return "upd_msg.bias"
+        return "gru.weight_hh_l0"
     if k == 8:
-        return "lin_out.weight"
-    return "lin_out.bias"
+        return "gru.bias_ih_l0"
+    if k == 9:
+        return "gru.bias_hh_l0"
+    if k == 10:
+        return "set2set.lstm.weight_ih_l0"
+    if k == 11:
+        return "set2set.lstm.weight_hh_l0"
+    if k == 12:
+        return "set2set.lstm.bias_ih_l0"
+    if k == 13:
+        return "set2set.lstm.bias_hh_l0"
+    if k == 14:
+        return "lin1.weight"
+    if k == 15:
+        return "lin1.bias"
+    if k == 16:
+        return "lin2.weight"
+    return "lin2.bias"
+
+
+def _mpnn_shape(k: Int, h: Int, o: Int) -> List[Int]:
+    """The shape parameter k must have for hidden width h and o outputs."""
+    var r = List[Int]()
+    if k == 0:
+        r.append(h)
+        r.append(16)
+    elif k == 2:
+        r.append(h * h)
+        r.append(4)
+    elif k == 3:
+        r.append(h * h)
+    elif k == 4:
+        r.append(h)
+        r.append(h)
+    elif k == 6 or k == 7:
+        r.append(3 * h)
+        r.append(h)
+    elif k == 8 or k == 9:
+        r.append(3 * h)
+    elif k == 10:
+        r.append(4 * h)
+        r.append(2 * h)
+    elif k == 11:
+        r.append(4 * h)
+        r.append(h)
+    elif k == 12 or k == 13:
+        r.append(4 * h)
+    elif k == 14:
+        r.append(h)
+        r.append(2 * h)
+    elif k == 16:
+        r.append(o)
+        r.append(h)
+    elif k == 17:
+        r.append(o)
+    else:  # lin0.bias, conv.bias, lin1.bias
+        r.append(h)
+    return r^
 
 
 def _b() raises -> PythonObject:
@@ -130,6 +187,10 @@ def _op_name(op: Int) -> String:
         return "deeponet"
     if op == NOP_DEEPONET_BACKWARD:
         return "deeponet_backward"
+    if op == NOP_SPECTRAL2D:
+        return "spectral_conv2d"
+    if op == NOP_SPECTRAL2D_BACKWARD:
+        return "spectral_conv2d_backward"
     return "unknown"
 
 
@@ -234,8 +295,7 @@ struct NoJob(Movable):
     var image: PythonObject
     var in0: Optional[AdmittedBuf]
     var in1: Optional[AdmittedBuf]
-    var graph: Optional[NoGraph]
-    var mol: Optional[NoMolecules]
+    var pad: List[Int32]
     var keeps: PythonObject
     var outs: PythonObject
     var scalar_addr: Int
@@ -249,8 +309,7 @@ struct NoJob(Movable):
         self.image = PythonObject(None)
         self.in0 = None
         self.in1 = None
-        self.graph = None
-        self.mol = None
+        self.pad = List[Int32](length=4, fill=Int32(0))
         self.keeps = Python.list()
         self.outs = Python.list()
         self.scalar_addr = 0
@@ -302,25 +361,44 @@ def _finish(var p: NoProgram, mut job: NoJob):
     job.words = p.words()
 
 
+def _int_rows(source: PythonObject, name: String, fname: String, context: PythonObject, mut job: NoJob,
+              mut p: NoProgram) raises -> Tuple[Int, Int, Int]:
+    """An int array as int32 C-order words (converted once, natively, and kept by the job): its program id, its
+    address and its word count (an empty array names the job's pad words, never read)."""
+    var buf = _admit(source, name, fname, context, -1, "<i4", True)
+    _ = py_call(py_attr(job.keeps, "append"), buf.keep)
+    var count = buf.count()
+    var addr = buf.addr
+    if count == 0:
+        addr = Int(job.pad.unsafe_ptr())
+    return (p.ints(count, addr), addr, count)
+
+
 def _graph(edge_index: PythonObject, n: Int, fname: String, context: PythonObject, loops: Int,
-           edge_weight: PythonObject, fill: Float32) raises -> NoGraph:
-    """The graph views of the call (neuralops/no_plan.mojo `no_graph_build`): edge_index (2, E) as int64, read
-    once; edge_weight (E,) float32 or None."""
-    var ei = _admit(edge_index, "edge_index", fname, context, 2, "<i8", False)
-    _need(ei.shape[0] == 2, fname, "edge_index must have shape (2, E), got " + ei.text())
-    var e = ei.shape[1]
-    var w_addr = 0
-    var wbuf = Optional[AdmittedBuf](None)
+           edge_weight: PythonObject, fill: Float32, mut job: NoJob, mut p: NoProgram) raises -> NoGraphIds:
+    """The graph of the call: edge_index (2, E) as int32 words, each index checked against the node count (the
+    admission's one read of it), and the steps that build its views on the running column
+    (neuralops/no_plan.mojo `no_graph_steps`); edge_weight (E,) float32 or None."""
+    var view = _admit(edge_index, "edge_index", fname, context, 2, "<i4", True)
+    _need(view.shape[0] == 2, fname, "edge_index must have shape (2, E), got " + view.text())
+    var e = view.shape[1]
+    _ = py_call(py_attr(job.keeps, "append"), view.keep)
+    var addr = view.addr if e > 0 else Int(job.pad.unsafe_ptr())
+    var ip = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)
+    for k in range(2 * e):  # admission: every index checked once
+        var v = Int(ip[k])
+        if v < 0 or v >= n:
+            raise Error("ValueError: " + _where(fname) + "edge " + String(k % e) + " names node " + String(v)
+                        + "; the graph has " + String(n) + " nodes")
+    var ei = p.ints(2 * e, addr)
+    var w_in = NO_NONE
     if edge_weight is not None:
-        var wb = _admit(edge_weight, "edge_weight", fname, context, 1, "<f4", False)
+        var wb = _admit(edge_weight, "edge_weight", fname, context, 1, "<f4", True)
         _need(wb.shape[0] == e, fname, "edge_weight has " + String(wb.shape[0]) + " entries; edge_index has "
               + String(e) + " edges")
-        w_addr = wb.addr
-        wbuf = Optional[AdmittedBuf](wb^)
-    var g = no_graph_build(ei.addr, ei.addr + 8 * e, e, n, loops, w_addr, fill)
-    _ = ei^
-    _ = wbuf^
-    return g^
+        _ = py_call(py_attr(job.keeps, "append"), wb.keep)
+        w_in = p.input(e, wb.addr if e > 0 else Int(job.pad.unsafe_ptr()))
+    return no_graph_steps(p, n, e, ei, loops, w_in, fill)
 
 
 def _node_input(source: PythonObject, name: String, fname: String, context: PythonObject) raises -> AdmittedBuf:
@@ -367,10 +445,12 @@ def _gcn(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
           "weight must have shape (out_channels, " + String(fin) + "), got " + w0.text())
     var fout = w0.shape[0]
     var improved = _flag(args[5 + k])
-    var loops = NO_LOOPS_REMAINING if _flag(args[6 + k]) else NO_LOOPS_KEEP
     var normalize = _flag(args[7 + k])
-    var g = _graph(args[1 + k], n, fname, context, loops, args[4 + k], Float32(2) if improved else Float32(1))
+    # PyG GCNConv adds the self loops inside gcn_norm only (normalize=True); x_cnn's GCNConv the same
+    var loops = NO_LOOPS_REMAINING if (_flag(args[6 + k]) and normalize) else NO_LOOPS_KEEP
     var p = NoProgram()
+    var g = _graph(args[1 + k], n, fname, context, loops, args[4 + k], Float32(2) if improved else Float32(1), job,
+                   p)
     var xi = p.input(n * fin, x.addr)
     var wi = p.input(fout * fin, w0.addr)
     if not back:
@@ -380,7 +460,7 @@ def _gcn(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
             bi = p.input(fout, bv.addr)
         var shape: List[Int] = [n, fout]
         var y = _output(shape, context, job, p)
-        no_build_gcn(p, g, xi, wi, bi, y, fin, fout, normalize)
+        no_build_gcn(p, g, n, xi, wi, bi, y, fin, fout, normalize)
     else:
         var go = _node_input(args[0], "grad_out", fname, context)
         _need(_shape_is(go, n, fout), fname, "grad_out must have shape (" + String(n) + ", " + String(fout)
@@ -396,10 +476,9 @@ def _gcn(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
             db = _output(sb, context, job, p)
         else:
             job.none_at = 2
-        no_build_gcn_backward(p, g, gi, xi, wi, dx, dw, db, fin, fout, normalize)
+        no_build_gcn_backward(p, g, n, gi, xi, wi, dx, dw, db, fin, fout, normalize)
         job.in1 = Optional[AdmittedBuf](go^)
     job.in0 = Optional[AdmittedBuf](x^)
-    job.graph = Optional[NoGraph](g^)
     _finish(p^, job)
     return job^
 
@@ -420,8 +499,8 @@ def _sage(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
     _need(len(wl0.shape) == 2 and wl0.shape[1] == fin and wl0.shape[0] >= 1, fname,
           "lin_l_weight must have shape (out_channels, " + String(fin) + "), got " + wl0.text())
     var fout = wl0.shape[0]
-    var g = _graph(args[1 + k], n, fname, context, NO_LOOPS_KEEP, PythonObject(None), Float32(1))
     var p = NoProgram()
+    var g = _graph(args[1 + k], n, fname, context, NO_LOOPS_KEEP, PythonObject(None), Float32(1), job, p)
     var xi = p.input(n * fin, x.addr)
     var wli = p.input(fout * fin, wl0.addr)
     if not back:
@@ -433,7 +512,7 @@ def _sage(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
             bi = p.input(fout, bv.addr)
         var shape: List[Int] = [n, fout]
         var y = _output(shape, context, job, p)
-        no_build_sage(p, g, xi, wli, bi, wri, y, fin, fout)
+        no_build_sage(p, g, n, xi, wli, bi, wri, y, fin, fout)
     else:
         var wr = _weight(args[4], "lin_r_weight", fname, context, job, fout, fin)
         var wri = p.input(fout * fin, wr.addr)
@@ -452,10 +531,9 @@ def _sage(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
         else:
             job.none_at = 2
         var dwr = _output(sw, context, job, p)
-        no_build_sage_backward(p, g, gi, xi, wli, wri, dx, dwl, dbl, dwr, fin, fout)
+        no_build_sage_backward(p, g, n, gi, xi, wli, wri, dx, dwl, dbl, dwr, fin, fout)
         job.in1 = Optional[AdmittedBuf](go^)
     job.in0 = Optional[AdmittedBuf](x^)
-    job.graph = Optional[NoGraph](g^)
     _finish(p^, job)
     return job^
 
@@ -485,8 +563,8 @@ def _gat(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
     var width = hw // heads
     var att_s = _vector(args[3 + k], "att_src", fname, context, job, hw)
     var att_d = _vector(args[4 + k], "att_dst", fname, context, job, hw)
-    var g = _graph(args[1 + k], n, fname, context, loops, PythonObject(None), Float32(1))
     var p = NoProgram()
+    var g = _graph(args[1 + k], n, fname, context, loops, PythonObject(None), Float32(1), job, p)
     var xi = p.input(n * fin, x.addr)
     var wi = p.input(hw * fin, w0.addr)
     var asi = p.input(hw, att_s.addr)
@@ -500,7 +578,7 @@ def _gat(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
             bi = p.input(out_w, bv.addr)
         var shape: List[Int] = [n, out_w]
         var y = _output(shape, context, job, p)
-        no_build_gat(p, g, xi, wi, asi, adi, bi, y, fin, heads, width, concat, slope32)
+        no_build_gat(p, g, n, xi, wi, asi, adi, bi, y, fin, heads, width, concat, slope32)
     else:
         var go = _node_input(args[0], "grad_out", fname, context)
         _need(_shape_is(go, n, out_w), fname, "grad_out must have shape (" + String(n) + ", " + String(out_w)
@@ -519,10 +597,9 @@ def _gat(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
             db = _output(sb, context, job, p)
         else:
             job.none_at = 4
-        no_build_gat_backward(p, g, gi, xi, wi, asi, adi, dx, dw, das, dad, db, fin, heads, width, concat, slope32)
+        no_build_gat_backward(p, g, n, gi, xi, wi, asi, adi, dx, dw, das, dad, db, fin, heads, width, concat, slope32)
         job.in1 = Optional[AdmittedBuf](go^)
     job.in0 = Optional[AdmittedBuf](x^)
-    job.graph = Optional[NoGraph](g^)
     _finish(p^, job)
     return job^
 
@@ -551,8 +628,8 @@ def _gin(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
     var eps = _float(args[6], "eps", fname)
     # 1 + eps: one rounding of the float64 sum to float32 (the coefficient word both columns read)
     var one_eps = Float32(1.0 + eps)
-    var g = _graph(args[1 + k], n, fname, context, NO_LOOPS_KEEP, PythonObject(None), Float32(1))
     var p = NoProgram()
+    var g = _graph(args[1 + k], n, fname, context, NO_LOOPS_KEEP, PythonObject(None), Float32(1), job, p)
     var xi = p.input(n * fin, x.addr)
     var w1i = p.input(hidden * fin, w1.addr)
     var b1i = p.input(hidden, b1.addr)
@@ -562,7 +639,7 @@ def _gin(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
         var b2i = p.input(fout, b2.addr)
         var shape: List[Int] = [n, fout]
         var y = _output(shape, context, job, p)
-        no_build_gin(p, g, xi, w1i, b1i, w2i, b2i, y, fin, hidden, fout, one_eps)
+        no_build_gin(p, g, n, xi, w1i, b1i, w2i, b2i, y, fin, hidden, fout, one_eps)
     else:
         var go = _node_input(args[0], "grad_out", fname, context)
         _need(_shape_is(go, n, fout), fname, "grad_out must have shape (" + String(n) + ", " + String(fout)
@@ -578,10 +655,9 @@ def _gin(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
         var db1 = _output(sb1, context, job, p)
         var dw2 = _output(s2, context, job, p)
         var db2 = _output(sb2, context, job, p)
-        no_build_gin_backward(p, g, gi, xi, w1i, b1i, w2i, dx, dw1, db1, dw2, db2, fin, hidden, fout, one_eps)
+        no_build_gin_backward(p, g, n, gi, xi, w1i, b1i, w2i, dx, dw1, db1, dw2, db2, fin, hidden, fout, one_eps)
         job.in1 = Optional[AdmittedBuf](go^)
     job.in0 = Optional[AdmittedBuf](x^)
-    job.graph = Optional[NoGraph](g^)
     _finish(p^, job)
     return job^
 
@@ -589,79 +665,86 @@ def _gin(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
 # ---------------------------------------------------------------- the message-passing network
 
 
-def _int_field(graph: PythonObject, name: String, fname: String, context: PythonObject,
-               length: Int) raises -> AdmittedBuf:
-    """One int32 column of the chem family's graph record (mojolearn.chem.read_smiles), checked for length."""
+def _int_field(graph: PythonObject, name: String, fname: String, context: PythonObject, length: Int,
+               mut job: NoJob) raises -> AdmittedBuf:
+    """One int32 column of the chem family's graph record (mojolearn.chem.read_smiles), checked for length, copied
+    (kept by the job: RUN reads it in place)."""
     var b = _b()
     var value = py_call(b.getattr, graph, PythonObject(name), PythonObject(None))
     if value is None:
         raise Error("TypeError: " + _where(fname) + "graph must be a molecular graph record "
                     + "(mojolearn.chem.read_smiles); it has no " + name)
-    var buf = _admit(value, name, fname, context, 1, "<i4", False)
+    var buf = _admit(value, name, fname, context, 1, "<i4", True)
     if length >= 0:
         _need(buf.shape[0] == length, fname, "graph." + name + " has " + String(buf.shape[0])
               + " entries, expected " + String(length))
+    _ = py_call(py_attr(job.keeps, "append"), buf.keep)
     return buf^
 
 
+def _int_addr(buf: AdmittedBuf, job: NoJob) -> Int:
+    """The address RUN reads (the job's pad words for an empty column, never read)."""
+    if buf.count() == 0:
+        return Int(job.pad.unsafe_ptr())
+    return buf.addr
+
+
 def _mpnn(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
-    """mpnn: (graph, params, steps, device); mpnn_backward: (grad_out, graph, params, steps, device)."""
+    """mpnn: (graph, params, steps, processing_steps, aggr, device);
+    mpnn_backward: (grad_out, graph, params, steps, processing_steps, aggr, device)."""
     var fname = _op_name(op)
     var back = op == NOP_MPNN_BACKWARD
     var k = 1 if back else 0
-    _need(len(args) == 4 + k, fname, "takes " + String(4 + k) + " arguments")
+    _need(len(args) == 6 + k, fname, "takes " + String(6 + k) + " arguments")
     var job = NoJob(op)
-    _route(args[3 + k], fname, context, job)
+    _route(args[5 + k], fname, context, job)
     var graph = args[k]
     var params = args[1 + k]
     var steps = _count(args[2 + k], "steps", fname, 0)
-    var ap = _int_field(graph, "atom_ptr", fname, context, -1)
+    var s2s = _count(args[3 + k], "processing_steps", fname, 0)
+    var aggr_word = args[4 + k]
+    if py_type(aggr_word) is not _b().str:
+        raise Error("TypeError: " + _where(fname) + "aggr must be 'add' or 'mean'")
+    var aggr = String(py=aggr_word)
+    _need(aggr == "add" or aggr == "mean", fname, "aggr must be 'add' or 'mean', got '" + aggr + "'")
+    var ap = _int_field(graph, "atom_ptr", fname, context, -1, job)
     var m = ap.shape[0] - 1
     _need(m >= 1, fname, "the graph has no molecules")
-    var bp = _int_field(graph, "bond_ptr", fname, context, m + 1)
-    var z = _int_field(graph, "atomic_num", fname, context, -1)
+    var z = _int_field(graph, "atomic_num", fname, context, -1, job)
     var a = z.shape[0]
-    var chg = _int_field(graph, "formal_charge", fname, context, a)
-    var arom = _int_field(graph, "is_aromatic", fname, context, a)
-    var hs = _int_field(graph, "num_hs", fname, context, a)
-    var begin = _int_field(graph, "bond_begin", fname, context, -1)
-    var nb = begin.shape[0]
-    var ends = _int_field(graph, "bond_end", fname, context, nb)
-    var bt = _int_field(graph, "bond_type", fname, context, nb)
     _need(a >= 1, fname, "the graph has no atoms")
+    var chg = _int_field(graph, "formal_charge", fname, context, a, job)
+    var arom = _int_field(graph, "is_aromatic", fname, context, a, job)
+    var hs = _int_field(graph, "num_hs", fname, context, a, job)
+    var begin = _int_field(graph, "bond_begin", fname, context, -1, job)
+    var nb = begin.shape[0]
+    var ends = _int_field(graph, "bond_end", fname, context, nb, job)
+    var bt = _int_field(graph, "bond_type", fname, context, nb, job)
+    # admission: the record's integers checked once (RUN trusts them)
+    var app = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ap.addr)
+    _need(Int(app[0]) == 0 and Int(app[m]) == a, fname, "atom_ptr must run from 0 to the atom count")
+    for i in range(m):  # admission: the molecules' atom ranges
+        _need(Int(app[i + 1]) >= Int(app[i]), fname, "atom_ptr must not decrease (molecule " + String(i) + ")")
     var zp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=z.addr)
     for i in range(a):  # admission: every element is one the features name
         if elem_slot(Int(zp[i])) < 0:
             raise Error("ValueError: " + _where(fname) + "atom " + String(i) + " has atomic number "
                         + String(Int(zp[i])) + ", which the atom features do not name")
-    var mol = no_molecules_build(ap.addr, m, z.addr, chg.addr, arom.addr, hs.addr, a, bt.addr, nb)
-    # the directed edge list: [begin | end] then [end | begin] (forward edges first), as int64 rows
-    var bpp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=begin.addr)
-    var epp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ends.addr)
-    var src64 = List[Int64]()
-    var dst64 = List[Int64]()
-    for i in range(nb):  # admission: the forward edges
-        src64.append(Int64(Int(bpp[i])))
-        dst64.append(Int64(Int(epp[i])))
-    for i in range(nb):  # admission: the reverse edges
-        src64.append(Int64(Int(epp[i])))
-        dst64.append(Int64(Int(bpp[i])))
-    if len(src64) == 0:
-        src64.append(Int64(0))
-        dst64.append(Int64(0))
-    var g = no_graph_build(Int(src64.unsafe_ptr()), Int(dst64.unsafe_ptr()), 2 * nb, a, NO_LOOPS_KEEP, 0,
-                           Float32(1))
-    _ = src64^
-    _ = dst64^
-    _ = bp^
-    var b = _b()
+    if nb > 0:
+        var bpp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=begin.addr)
+        var epp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ends.addr)
+        for i in range(nb):  # admission: every bond joins two atoms of the batch
+            var u = Int(bpp[i])
+            var v = Int(epp[i])
+            _need(u >= 0 and u < a and v >= 0 and v < a, fname, "bond " + String(i) + " names an atom outside "
+                  + "the batch")
     if py_type(params) is not py_type(Python.dict()):
         raise Error("TypeError: " + _where(fname) + "params must be a dict of the network's arrays (its "
-                    + "state_dict names: lin_in.weight, ...)")
+                    + "state_dict names: lin0.weight, ...)")
     var p = NoProgram()
     var ids = List[Int]()
     var shapes = List[List[Int]]()
-    for key in range(_MPNN_KEYS):  # driver-loop: over the network's parameters
+    for key in range(NO_MPNN_PARAMS):  # driver-loop: over the network's parameters
         var name = _mpnn_key(key)
         var value = py_get(params, PythonObject(name), PythonObject(None))
         if value is None:
@@ -669,51 +752,39 @@ def _mpnn(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
         var w = _param(value, name, fname, context, job)
         ids.append(p.input(w.count(), w.addr))
         shapes.append(w.shape.copy())
-    _ = b
     _need(len(shapes[0]) == 2 and shapes[0][1] == 16 and shapes[0][0] >= 1, fname,
-          "lin_in.weight must have shape (hidden, 16), got " + shape_text(shapes[0]))
+          "lin0.weight must have shape (hidden, 16), got " + shape_text(shapes[0]))
     var hidden = shapes[0][0]
-    _need(len(shapes[8]) == 2 and shapes[8][1] == hidden and shapes[8][0] >= 1, fname,
-          "lin_out.weight must have shape (out_features, " + String(hidden) + "), got " + shape_text(shapes[8]))
-    var out_f = shapes[8][0]
-    var want = List[List[Int]]()
-    want.append([hidden, 16])
-    want.append([hidden])
-    want.append([hidden, hidden])
-    want.append([hidden, 4])
-    want.append([hidden])
-    want.append([hidden, hidden])
-    want.append([hidden, hidden])
-    want.append([hidden])
-    want.append([out_f, hidden])
-    want.append([out_f])
-    for key in range(_MPNN_KEYS):  # driver-loop: over the network's parameters
-        var same = len(want[key]) == len(shapes[key])
+    _need(len(shapes[16]) == 2 and shapes[16][1] == hidden and shapes[16][0] >= 1, fname,
+          "lin2.weight must have shape (out_features, " + String(hidden) + "), got " + shape_text(shapes[16]))
+    var out_f = shapes[16][0]
+    for key in range(NO_MPNN_PARAMS):  # driver-loop: over the network's parameters
+        var want = _mpnn_shape(key, hidden, out_f)
+        var same = len(want) == len(shapes[key])
         if same:
-            for d in range(len(want[key])):  # driver-loop: over the axes
-                if want[key][d] != shapes[key][d]:
+            for d in range(len(want)):  # driver-loop: over the axes
+                if want[d] != shapes[key][d]:
                     same = False
-        _need(same, fname, _mpnn_key(key) + " must have shape " + shape_text(want[key]) + ", got "
+        _need(same, fname, _mpnn_key(key) + " must have shape " + shape_text(want) + ", got "
               + shape_text(shapes[key]))
-    var w = NoMpnnIds(ids[0], ids[1], ids[2], ids[3], ids[4], ids[5], ids[6], ids[7], ids[8], ids[9])
+    var mol = NoMolIds(p.ints(m + 1, ap.addr), p.ints(a, z.addr), p.ints(a, chg.addr), p.ints(a, arom.addr),
+                       p.ints(a, hs.addr), p.ints(nb, _int_addr(begin, job)), p.ints(nb, _int_addr(ends, job)),
+                       p.ints(nb, _int_addr(bt, job)), m, a, nb)
+    var sh = NoMpnnShape(hidden, out_f, steps, s2s, aggr == "mean")
     if not back:
         var shape: List[Int] = [m, out_f]
         var y = _output(shape, context, job, p)
-        no_build_mpnn(p, g, mol, w, hidden, steps, out_f, y)
+        no_build_mpnn(p, mol, ids, sh, y)
     else:
         var go = _admit(args[0], "grad_out", fname, context, 2, "<f4", False)
         _need(_shape_is(go, m, out_f), fname, "grad_out must have shape (" + String(m) + ", " + String(out_f)
               + "), got " + go.text())
         var gi = p.input(m * out_f, go.addr)
         var gids = List[Int]()
-        for key in range(_MPNN_KEYS):  # driver-loop: over the network's parameters (their gradients)
-            gids.append(_output(want[key], context, job, p))
-        var d = NoMpnnGrads(gids[0], gids[1], gids[2], gids[3], gids[4], gids[5], gids[6], gids[7], gids[8],
-                            gids[9])
-        no_build_mpnn_backward(p, g, mol, w, d, gi, hidden, steps, out_f)
+        for key in range(NO_MPNN_PARAMS):  # driver-loop: over the network's parameters (their gradients)
+            gids.append(_output(_mpnn_shape(key, hidden, out_f), context, job, p))
+        no_build_mpnn_backward(p, mol, ids, gids, sh, gi)
         job.in1 = Optional[AdmittedBuf](go^)
-    job.graph = Optional[NoGraph](g^)
-    job.mol = Optional[NoMolecules](mol^)
     _finish(p^, job)
     return job^
 
@@ -760,6 +831,54 @@ def _spectral(op: Int, args: PythonObject, context: PythonObject) raises -> NoJo
         var dx = _output(sx, context, job, p)
         var dw = _output(sw, context, job, p)
         no_build_spectral_backward(p, gi, xi, wi, dx, dw, batch, cin, cout, n, modes)
+        job.in1 = Optional[AdmittedBuf](go^)
+    job.in0 = Optional[AdmittedBuf](x^)
+    _finish(p^, job)
+    return job^
+
+
+def _spectral2d(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
+    """spectral_conv2d: (x, weight, device); spectral_conv2d_backward: (grad_out, x, weight, device)."""
+    var fname = _op_name(op)
+    var back = op == NOP_SPECTRAL2D_BACKWARD
+    var k = 1 if back else 0
+    _need(len(args) == 3 + k, fname, "takes " + String(3 + k) + " arguments")
+    var job = NoJob(op)
+    _route(args[2 + k], fname, context, job)
+    var x = _admit(args[k], "x", fname, context, 4, "<f4", False)
+    var batch = x.shape[0]
+    var cin = x.shape[1]
+    var hh = x.shape[2]
+    var ww = x.shape[3]
+    _need(batch >= 1 and cin >= 1 and hh >= 2 and ww >= 2, fname, "x must be (batch, in_channels, height, width) "
+          + "with at least 2 points on each axis, got " + x.text())
+    var w = _param(args[1 + k], "weight", fname, context, job)
+    _need(len(w.shape) == 5 and w.shape[0] == cin and w.shape[4] == 2 and w.shape[1] >= 1 and w.shape[2] >= 2
+          and w.shape[2] % 2 == 0 and w.shape[3] >= 1, fname, "weight must have shape (" + String(cin)
+          + ", out_channels, 2 * modes1, modes2, 2), got " + w.text())
+    var cout = w.shape[1]
+    var m1 = w.shape[2] // 2
+    var m2 = w.shape[3]
+    _need(2 * m1 <= hh, fname, "2 * modes1 (" + String(2 * m1) + ") must be at most the height (" + String(hh) + ")")
+    _need(m2 <= ww // 2, fname, "modes2 (" + String(m2) + ") must be at most width // 2 (" + String(ww // 2) + ")")
+    var p = NoProgram()
+    var xi = p.input(x.count(), x.addr)
+    var wi = p.input(w.count(), w.addr)
+    if not back:
+        var shape: List[Int] = [batch, cout, hh, ww]
+        var y = _output(shape, context, job, p)
+        no_build_spectral2d(p, xi, wi, y, batch, cin, cout, hh, ww, m1, m2)
+    else:
+        var go = _admit(args[0], "grad_out", fname, context, 4, "<f4", False)
+        _need(go.shape[0] == batch and go.shape[1] == cout and go.shape[2] == hh and go.shape[3] == ww, fname,
+              "grad_out must have shape (" + String(batch) + ", " + String(cout) + ", " + String(hh) + ", "
+              + String(ww) + "), got " + go.text())
+        var gi = p.input(go.count(), go.addr)
+        var sx: List[Int] = [batch, cin, hh, ww]
+        var sw: List[Int] = [cin, cout, 2 * m1, m2, 2]
+        var dx = _output(sx, context, job, p)
+        var dw = _output(sw, context, job, p)
+        no_build_spectral2d_backward(p, gi, xi, wi, dx, dw, batch, cin, cout, hh, ww, m1, m2)
         job.in1 = Optional[AdmittedBuf](go^)
     job.in0 = Optional[AdmittedBuf](x^)
     _finish(p^, job)
@@ -906,6 +1025,8 @@ def x_neuralops_prepare(call: PythonObject) raises -> NoJob:
         return _spectral(op, args, context)
     if op == NOP_DEEPONET or op == NOP_DEEPONET_BACKWARD:
         return _deeponet(op, args, context)
+    if op == NOP_SPECTRAL2D or op == NOP_SPECTRAL2D_BACKWARD:
+        return _spectral2d(op, args, context)
     raise Error("RuntimeError: mojolearn.neuralops: unknown operation " + String(op))
 
 
@@ -918,7 +1039,7 @@ def x_neuralops_finish(var job: NoJob) raises -> PythonObject:
     var result: PythonObject
     if job.op == NOP_MPNN_BACKWARD:
         result = Python.dict()
-        for key in range(_MPNN_KEYS):  # driver-loop: over the network's parameters
+        for key in range(NO_MPNN_PARAMS):  # driver-loop: over the network's parameters
             py_setitem(result, PythonObject(_mpnn_key(key)), outs[key])
     elif job.op == NOP_DEEPONET_BACKWARD:
         var parts = Python.list()

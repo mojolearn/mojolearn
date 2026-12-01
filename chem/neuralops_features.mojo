@@ -12,11 +12,12 @@ ATOM FEATURES (NO_ATOM_FEATURES = 16 words per atom, in this order):
   13        is_aromatic (0 or 1)
   14        the formal charge
   15        the hydrogens the atom holds (`num_hs`)
-The plan packs the four int32 atom columns as [atomic_num (A) | formal_charge (A) | is_aromatic (A) | num_hs (A)].
+The body reads the record's four int32 atom columns in place (uploaded once): atomic_num, formal_charge,
+is_aromatic, num_hs (round 2: no packing on the host).
 
 BOND FEATURES (NO_BOND_FEATURES = 4 words per directed edge): one-hot of single, double, triple, aromatic (RDKit's
 BondType 1, 2, 3, 12). The plan writes each bond's type once per direction (the edge list holds both directions of
-every bond, the forward edge first).
+every bond, the forward edge first: edge e reads bond e for e < B, bond e - B above).
 """
 from chem.graph import elem_slot, BOND_SINGLE, BOND_DOUBLE, BOND_TRIPLE, BOND_AROMATIC
 
@@ -29,29 +30,29 @@ comptime NO_BOND_FEATURES = 4
 
 
 @always_inline
-def no_atom_feature_point(i: Int, q: FeatIPtr, dst: FeatPtr, atoms: Int):
+def no_atom_feature_point(i: Int, z: FeatIPtr, charge: FeatIPtr, arom: FeatIPtr, hs: FeatIPtr, dst: FeatPtr):
     """Word f of atom a's features (module docstring)."""
     var a = i // NO_ATOM_FEATURES
     var f = i - a * NO_ATOM_FEATURES
     var v = 0
     if f < NO_ATOM_ELEMENT_SLOTS:
-        v = 1 if elem_slot(Int(q[a])) == f else 0
+        v = 1 if elem_slot(Int(z[a])) == f else 0
     elif f == NO_ATOM_ELEMENT_SLOTS:
-        v = Int(q[2 * atoms + a])
+        v = Int(arom[a])
     elif f == NO_ATOM_ELEMENT_SLOTS + 1:
-        v = Int(q[atoms + a])
+        v = Int(charge[a])
     else:
-        v = Int(q[3 * atoms + a])
+        v = Int(hs[a])
     dst[i] = Float32(v)
 
 
 @always_inline
-def no_bond_feature_point(i: Int, q: FeatIPtr, dst: FeatPtr):
-    """Word f of directed edge e's features: 1 when the bond's type is the f-th of (single, double, triple,
+def no_bond_feature_point(i: Int, q: FeatIPtr, dst: FeatPtr, bonds: Int):
+    """Word f of directed edge e's features: 1 when its bond's type is the f-th of (single, double, triple,
     aromatic), else 0."""
     var e = i // NO_BOND_FEATURES
     var f = i - e * NO_BOND_FEATURES
-    var t = Int(q[e])
+    var t = Int(q[e if e < bonds else e - bonds])
     var slot = -1
     if t == BOND_SINGLE:
         slot = 0

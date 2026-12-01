@@ -25,11 +25,11 @@ dst[e]) and two CSR views of it, made by neuralops/no_plan.mojo from the edge li
 THE HAZARD ROWS OF THIS FAMILY (docs/families/neuralops.md has the table):
   1. Every product that feeds a sum is the pinned multiply (`identical_mul`: no fused multiply-add on any vendor or
      on the host), and every sum and product is flushed (`ftz`).
-  2. EVERY REDUCTION HAS ONE SHAPE, `NoFold`: the terms in their stated order are added in leaves of NO_LEAF = 16
-     consecutive terms (left to right); the leaf sums are combined by the binary-counter tree: after leaf j closes,
-     while the count of closed leaves is even, the top two partial sums are replaced by (lower + upper); at the end
-     the remaining partials are combined from the top down, (lower + upper). The shape depends only on the term
-     count. The term order of each reduction is stated at its body: a channel dot runs k = 0, 1, ..; a graph row
+  2. EVERY REDUCTION HAS ONE SHAPE, `NoFold` (neuralops/no_fold.mojo): the pinned GEMM contract's fold, by the
+     contract's own helpers (leaves of contract_leaf_size(k) terms, one ordered chain for k <= 128, the balanced
+     tree above); a channel dot is the contract's multiply-add chain, so a linear step is the pinned GEMM's cell
+     bit for bit. The shape depends only on the term count. The graph row folds are the bodies x_cnn's GCNConv and
+     SAGEConv share (neuralops/no_graph_fold.mojo). The term order of each reduction is stated at its body: a channel dot runs k = 0, 1, ..; a graph row
      runs its CSR slots in order (ascending neighbour, then edge id); a column sum runs r = 0, 1, ...
   3. Decisions made on floating words: ReLU's branch (y > 0 keeps the gradient; 0 passes nothing), the leaky ReLU
      of the attention scores (s > 0 is the identity branch; the backward reads the stored score: for a slope >= 0,
@@ -37,14 +37,25 @@ THE HAZARD ROWS OF THIS FAMILY (docs/families/neuralops.md has the table):
      order of the words: no tie can depend on the fold order); GCN's degree (deg > 0 takes 1 / sqrt(deg), any other
      degree 0, as PyG's masked inf); the mean of an empty neighbourhood (0); the spectral truncation (an integer
      test on the mode index).
-  4. exp, sqrt, tanh and division are the portable correctly-rounded forms (`identical_exp`, `identical_sqrt`,
-     `identical_tanh`, `identical_div`), never a vendor's.
+  4. exp, rsqrt, sigmoid, tanh and division are the portable correctly-rounded forms (`identical_exp`,
+     `identical_rsqrt`, `identical_sigmoid`, `identical_tanh`, `identical_div`), never a vendor's.
 """
-from checks.numerics import ftz, identical_mul, identical_div, identical_sqrt, identical_exp, identical_tanh
+from checks.numerics import ftz, identical_mul, identical_div, identical_exp, identical_tanh
 from checks.numerics import portable_fmaxf
-from neuralops.no_fold import NoFold, NO_LEAF
+from neuralops.no_fold import NoFold
+from neuralops.no_graph_fold import graph_row_fold, graph_mean, gcn_dis, gcn_norm_value, GF_SUM, GF_COEF, GF_EDGE
+from neuralops.no_graph_build import (
+    g_prep_point, g_perm_init_point, g_bitonic_point, g_rowptr_point, g_fill_point, g_weight_point, m_edges_point,
+    m_molcsr_point, m_molof_point,
+)
+from neuralops.no_cells import (
+    edge_matvec_point, edge_matvec_t_point, edge_outer_point, gru_gate_point, gru_gate_back_point, gru_dgh_point,
+    lstm_gate_point, lstm_dc_point, lstm_gate_back_point, gate_mul_point, node_dot_point, mol_softmax_point,
+    mol_softmax_back_point, node_scale_gather_point,
+)
 from pde.neuralops_spectral import (
     no_r2c_point, no_c2r_point, no_spec_mul_point, no_spec_grad_point, no_spec_dx_point, no_spec_dw_point,
+    no_spec2_mul_point, no_spec2_grad_point, no_spec2_dx_point, no_spec2_dw_point,
 )
 from chem.neuralops_features import no_atom_feature_point, no_bond_feature_point, NO_ATOM_FEATURES, NO_BOND_FEATURES
 
@@ -100,7 +111,7 @@ comptime NO_HEAD_OUTER_ADD = 17
 comptime NO_HEAD_ATT_GRAD = 18
 comptime NO_HEAD_MEAN = 19
 comptime NO_HEAD_SPREAD = 20
-comptime NO_EDGE_MSG = 21
+comptime NO_EDGE_MATVEC = 21
 comptime NO_GATHER_ROWS = 22
 comptime NO_COPY = 23
 comptime NO_R2C = 24
@@ -111,25 +122,56 @@ comptime NO_SPEC_DX = 28
 comptime NO_SPEC_DW = 29
 comptime NO_ATOM_FEAT = 30
 comptime NO_BOND_FEAT = 31
-#: Not a point step: the runners call the FFT family's pass (n0 lines of n1 complex points, from p0 into p2;
-#: n2 is the pass kind NO_FFT_*).
+#: Not a point step: the runners call the FFT family's pass (n0 lines; n1 points of the last axis; n2 the pass kind
+#: NO_FFT_*; n3 the rows of a 2-D transform, 0 for 1-D: then axis 2 from p0 into p1, axis 1 from p1 into p2).
 comptime NO_FFT = 32
-comptime NO_OP_LAST = 32
+# round 2: the graph views on the device (neuralops/no_graph_build.mojo), integer steps over int buffers q0 .. q3
+comptime NO_G_PREP = 33
+comptime NO_G_PERM_INIT = 34
+comptime NO_G_BITONIC = 35
+comptime NO_G_ROWPTR = 36
+comptime NO_G_FILL = 37
+comptime NO_G_WEIGHT = 38
+comptime NO_M_EDGES = 39
+comptime NO_M_MOLCSR = 40
+comptime NO_M_MOLOF = 41
+# round 2: the full message-passing network's cells (neuralops/no_cells.mojo)
+comptime NO_EDGE_MATVEC_T = 42
+comptime NO_EDGE_OUTER = 43
+comptime NO_GRU_GATE = 44
+comptime NO_GRU_GATE_BACK = 45
+comptime NO_GRU_DGH = 46
+comptime NO_LSTM_GATE = 47
+comptime NO_LSTM_DC = 48
+comptime NO_LSTM_GATE_BACK = 49
+comptime NO_GATE_MUL = 50
+comptime NO_NODE_DOT = 51
+comptime NO_MOL_SOFTMAX = 52
+comptime NO_MOL_SOFTMAX_BACK = 53
+comptime NO_NODE_SCALE_GATHER = 54
+comptime NO_COPY_COLS = 55
+comptime NO_ADD = 56
+# round 2: the 2-D spectral convolution (pde/neuralops_spectral.mojo)
+comptime NO_SPEC2_MUL = 57
+comptime NO_SPEC2_GRAD = 58
+comptime NO_SPEC2_DX = 59
+comptime NO_SPEC2_DW = 60
+comptime NO_OP_LAST = 60
 
 
 @always_inline
 def no_dot(a: NoPtr, ia: Int, sa: Int, b: NoPtr, ib: Int, sb: Int, k: Int) -> Float32:
     """sum_j a[ia + j sa] * b[ib + j sb], j = 0 .. k - 1 in order, folded by `NoFold`."""
-    var f = NoFold()
-    for j in range(k):  # the dot's terms, in order
-        f.push(ftz(identical_mul(a[ia + j * sa], b[ib + j * sb])))
+    var f = NoFold(k)
+    for j in range(k):  # the dot's terms, in order: the contract's multiply-add step
+        f.push_mul_add(a[ia + j * sa], b[ib + j * sb])
     return f.result()
 
 
 @always_inline
 def no_sum(a: NoPtr, ia: Int, sa: Int, k: Int) -> Float32:
     """sum_j a[ia + j sa], j = 0 .. k - 1 in order, folded by `NoFold`."""
-    var f = NoFold()
+    var f = NoFold(k)
     for j in range(k):  # the sum's terms, in order
         f.push(a[ia + j * sa])
     return f.result()
@@ -164,17 +206,20 @@ def no_act_back(g: Float32, y: Float32, act: Int) -> Float32:
 
 @always_inline
 def no_linear_point(i: Int, x: NoPtr, w: NoPtr, b: NoPtr, y: NoPtr, add: NoPtr, rows: Int, fin: Int, fout: Int,
-                    bias: Int, act: Int, addend: Int, ldx: Int):
+                    bias: Int, act: Int, addend: Int, ldx: Int, addend_first: Int):
     """y[r, o] = act((dot(x[r, :fin], w[o, :]) + bias) + addend[r, o]): the dot over k = 0 .. fin - 1 (x's rows
-    are `ldx` words apart), then the bias word, then the addend, then the activation, in this order."""
+    are `ldx` words apart; the pinned GEMM's cell), then the bias word, then the addend, then the activation, in
+    this order; with `addend_first` (PyG NNConv: aggregate + root, then + bias) the addend comes before the bias."""
     var r = i // fout
     var o = i - r * fout
     var v = no_dot(x, r * ldx, 1, w, o * fin, 1, fin)
+    if addend != 0 and addend_first != 0:
+        v = ftz(add[i] + v)
     if bias == NO_BIAS_COLUMN:
         v = ftz(v + b[o])
     elif bias == NO_BIAS_SCALAR:
         v = ftz(v + b[0])
-    if addend != 0:
+    if addend != 0 and addend_first == 0:
         v = ftz(v + add[i])
     y[i] = no_act(v, act)
 
@@ -250,36 +295,24 @@ def no_gather_rows_point(i: Int, x: NoPtr, y: NoPtr, idx: NoIPtr, f_count: Int, 
 
 @always_inline
 def no_agg_point(i: Int, h: NoPtr, vals: NoPtr, y: NoPtr, self_in: NoPtr, q: NoIPtr, rows: Int, f_count: Int,
-                 mode: Int, heads: Int, self_flag: Int, acc: Int, nnz: Int, c_self: Float32):
-    """y[i_row, f] (+)= fold over row i_row's CSR slots, in slot order, of the mode's term (module constants),
-    then (MEAN) divided by the slot count, then (self_flag) + c_self * self_in[i_row, f] (GIN's (1 + eps) x_i),
-    then (acc) added to the word already there."""
+                 mode: Int, heads: Int, self_flag: Int, acc: Int, nnz: Int, mean_after: Int, c_self: Float32):
+    """y[i_row, f] (+)= the fold over row i_row's CSR slots of the mode's term (`graph_row_fold`, the body x_cnn's
+    `spmm_at` calls), then (MEAN, or `mean_after`) the mean (`graph_mean`), then (self_flag) + c_self *
+    self_in[i_row, f] (GIN's (1 + eps) x_i), then (acc) added to the word already there."""
     var r = i // f_count
     var f = i - r * f_count
     var lo = Int(q[r])
     var hi = Int(q[r + 1])
-    var col_base = rows + 1
-    var eid_base = rows + 1 + nnz
     var head_width = f_count // heads if heads > 0 else f_count
     var head = f // head_width if head_width > 0 else 0
-    var fold = NoFold()
-    for s in range(lo, hi):  # the row's slots, in CSR order (ascending neighbour, then edge id)
-        var c = Int(q[col_base + s])
-        var e = Int(q[eid_base + s])
-        var term: Float32
-        if mode == NO_AGG_EDGE:
-            term = h[e * f_count + f]
-        elif mode == NO_AGG_COEF:
-            term = ftz(identical_mul(vals[e * heads + head], h[c * f_count + f]))
-        else:
-            term = h[c * f_count + f]
-        fold.push(term)
-    var v = fold.result()
-    if mode == NO_AGG_MEAN:
-        if hi > lo:
-            v = identical_div(v, Float32(hi - lo))
-        else:
-            v = Float32(0)
+    var kind = GF_SUM
+    if mode == NO_AGG_COEF:
+        kind = GF_COEF
+    elif mode == NO_AGG_EDGE:
+        kind = GF_EDGE
+    var v = graph_row_fold(h, vals, q, lo, hi, rows + 1, rows + 1 + nnz, f_count, f, kind, heads, head)
+    if mode == NO_AGG_MEAN or mean_after != 0:
+        v = graph_mean(v, hi - lo)
     if self_flag != 0:
         v = ftz(v + ftz(identical_mul(c_self, self_in[i])))
     if acc != 0:
@@ -289,39 +322,31 @@ def no_agg_point(i: Int, h: NoPtr, vals: NoPtr, y: NoPtr, self_in: NoPtr, q: NoI
 
 @always_inline
 def no_mean_scale_point(i: Int, x: NoPtr, y: NoPtr, q: NoIPtr, f_count: Int):
-    """y[r, f] = x[r, f] / (row r's slot count), 0 for an empty row: the mean's backward scale, before the SUM fold
-    of the transposed view."""
+    """y[r, f] = x[r, f] / (row r's slot count), 0 for an empty row (`graph_mean`, x_cnn's mode 3): the mean's
+    backward scale, before the SUM fold of the transposed view."""
     var r = i // f_count
-    var count = Int(q[r + 1]) - Int(q[r])
-    if count > 0:
-        y[i] = identical_div(x[i], Float32(count))
-    else:
-        y[i] = Float32(0)
+    y[i] = graph_mean(x[i], Int(q[r + 1]) - Int(q[r]))
 
 
 @always_inline
 def no_gcn_deg_point(i: Int, w: NoPtr, dis: NoPtr, q: NoIPtr, rows: Int, nnz: Int):
-    """PyG gcn_norm: deg[i] = the fold of the weights of row i of the TARGET view (self loops already in the edge
-    list), in slot order; dis[i] = 1 / sqrt(deg) when deg > 0, else 0 (hazard row 3)."""
+    """PyG gcn_norm: deg[i] = the fold of row i's weights in the TARGET view (slot order), dis[i] = `gcn_dis` (the
+    bodies x_cnn's `gcn_deg_at` calls)."""
     var lo = Int(q[i])
     var hi = Int(q[i + 1])
     var eid_base = rows + 1 + nnz
-    var fold = NoFold()
+    var fold = NoFold(hi - lo)
     for s in range(lo, hi):  # the row's slots, in CSR order
         fold.push(w[Int(q[eid_base + s])])
-    var deg = fold.result()
-    if deg > Float32(0):
-        dis[i] = identical_div(Float32(1), identical_sqrt(deg))
-    else:
-        dis[i] = Float32(0)
+    dis[i] = gcn_dis(fold.result())
 
 
 @always_inline
 def no_gcn_norm_point(e: Int, w: NoPtr, dis: NoPtr, norm: NoPtr, edges: NoIPtr, n_edges: Int):
-    """norm[e] = (dis[src[e]] * w[e]) * dis[dst[e]], left to right as PyG writes it."""
+    """norm[e] = `gcn_norm_value`(dis[src[e]], w[e], dis[dst[e]]) (x_cnn's `gcn_norm_at` body)."""
     var s = Int(edges[e])
     var d = Int(edges[n_edges + e])
-    norm[e] = ftz(identical_mul(ftz(identical_mul(dis[s], w[e])), dis[d]))
+    norm[e] = gcn_norm_value(dis[s], w[e], dis[d])
 
 
 @always_inline
@@ -364,7 +389,7 @@ def no_edge_softmax_point(i: Int, s: NoPtr, alpha: NoPtr, q: NoIPtr, rows: Int, 
     var m = s[Int(q[eid_base + lo]) * heads + h]
     for k in range(lo + 1, hi):  # the row's slots, in CSR order
         m = portable_fmaxf(m, s[Int(q[eid_base + k]) * heads + h])
-    var fold = NoFold()
+    var fold = NoFold(hi - lo)
     for k in range(lo, hi):  # the row's slots, in CSR order
         fold.push(identical_exp(ftz(s[Int(q[eid_base + k]) * heads + h] - m)))
     var z = fold.result()
@@ -396,7 +421,7 @@ def no_edge_softmax_back_point(i: Int, alpha: NoPtr, d: NoPtr, dpre: NoPtr, s: N
     var lo = Int(q[r])
     var hi = Int(q[r + 1])
     var eid_base = rows + 1 + nnz
-    var fold = NoFold()
+    var fold = NoFold(hi - lo)
     for k in range(lo, hi):  # the row's slots, in CSR order
         var e = Int(q[eid_base + k])
         fold.push(ftz(identical_mul(alpha[e * heads + h], d[e * heads + h])))
@@ -445,13 +470,21 @@ def no_head_spread_point(i: Int, g: NoPtr, y: NoPtr, heads: Int, width: Int):
 
 
 @always_inline
-def no_edge_msg_point(i: Int, lh: NoPtr, le: NoPtr, m: NoPtr, edges: NoIPtr, n_edges: Int, f_count: Int, act: Int):
-    """m[e, f] = act(lh[src[e], f] + le[e, f]): the message of edge e (the source node's projection plus the edge
-    features' projection, whose bias the edge projection carries)."""
-    var e = i // f_count
-    var f = i - e * f_count
-    var j = Int(edges[e])
-    m[i] = no_act(ftz(lh[j * f_count + f] + le[i]), act)
+def no_copy_cols_point(i: Int, x: NoPtr, y: NoPtr, cols: Int, src_width: Int, dst_width: Int, src_off: Int,
+                       dst_off: Int, acc: Int):
+    """y[r, dst_off + c] (+)= x[r, src_off + c] for c < cols (a column block moved between row layouts)."""
+    var r = i // cols
+    var c = i - r * cols
+    var v = x[r * src_width + src_off + c]
+    var at = r * dst_width + dst_off + c
+    if acc != 0:
+        v = ftz(y[at] + v)
+    y[at] = v
+
+
+@always_inline
+def no_add_point(i: Int, a: NoPtr, b: NoPtr, y: NoPtr):
+    y[i] = ftz(a[i] + b[i])
 
 
 # ---------------------------------------------------------------- the dispatch both columns call
@@ -459,9 +492,7 @@ def no_edge_msg_point(i: Int, lh: NoPtr, le: NoPtr, m: NoPtr, edges: NoIPtr, n_e
 
 def no_step_count(op: Int, n0: Int, n1: Int, n2: Int, n3: Int, n4: Int) -> Int:
     """The element count of a step (its launch size on the device, its task range on the host)."""
-    if op == NO_ZERO or op == NO_COPY or op == NO_R2C or op == NO_C2R:
-        return n0
-    if op == NO_ACT_BACK:
+    if op == NO_ZERO or op == NO_COPY or op == NO_R2C or op == NO_C2R or op == NO_ACT_BACK or op == NO_ADD:
         return n0
     if op == NO_LINEAR:
         return n0 * n2
@@ -485,7 +516,19 @@ def no_step_count(op: Int, n0: Int, n1: Int, n2: Int, n3: Int, n4: Int) -> Int:
         return n1 * n2
     if op == NO_HEAD_MEAN:
         return n0 * n2
-    if op == NO_EDGE_MSG:
+    if op == NO_EDGE_MATVEC or op == NO_EDGE_MATVEC_T:
+        return n0 * n1
+    if op == NO_EDGE_OUTER:
+        return n0 * n1 * n1
+    if op == NO_GRU_GATE or op == NO_GRU_GATE_BACK or op == NO_LSTM_GATE or op == NO_LSTM_DC:
+        return n0 * n1
+    if op == NO_LSTM_GATE_BACK or op == NO_GATE_MUL or op == NO_NODE_SCALE_GATHER:
+        return n0 * n1
+    if op == NO_GRU_DGH:
+        return n0 * 3 * n1
+    if op == NO_NODE_DOT or op == NO_MOL_SOFTMAX or op == NO_MOL_SOFTMAX_BACK:
+        return n0
+    if op == NO_COPY_COLS:
         return n0 * n1
     if op == NO_SPEC_MUL:
         return n0 * n2 * n3
@@ -499,16 +542,49 @@ def no_step_count(op: Int, n0: Int, n1: Int, n2: Int, n3: Int, n4: Int) -> Int:
         return n0 * NO_ATOM_FEATURES
     if op == NO_BOND_FEAT:
         return n0 * NO_BOND_FEATURES
+    if op == NO_G_PREP or op == NO_G_FILL or op == NO_G_WEIGHT:
+        return n0
+    if op == NO_G_PERM_INIT or op == NO_G_BITONIC:
+        return n0
+    if op == NO_G_ROWPTR:
+        return n0 + 1
+    if op == NO_M_EDGES:
+        return 2 * n0
+    if op == NO_M_MOLCSR:
+        return n0 + 1 + 2 * n1
+    if op == NO_M_MOLOF:
+        return n1
     return 0
+
+
+def no_spec2_count(op: Int, n0: Int, n1: Int, n2: Int, n3: Int, n4: Int, n5: Int, n6: Int) -> Int:
+    """The element count of a 2-D spectral step (B n0, Cin n1, Cout n2, H n3, W n4, m1 n5, m2 n6)."""
+    if op == NO_SPEC2_MUL:
+        return n0 * n2 * n3 * n4
+    if op == NO_SPEC2_GRAD:
+        return n0 * n2 * 2 * n5 * n6
+    if op == NO_SPEC2_DX:
+        return n0 * n1 * n3 * n4
+    if op == NO_SPEC2_DW:
+        return n1 * n2 * 2 * n5 * n6
+    return 0
+
+
+def no_count(op: Int, n0: Int, n1: Int, n2: Int, n3: Int, n4: Int, n5: Int, n6: Int) -> Int:
+    """The element count of any point step."""
+    if op >= NO_SPEC2_MUL:
+        return no_spec2_count(op, n0, n1, n2, n3, n4, n5, n6)
+    return no_step_count(op, n0, n1, n2, n3, n4)
 
 
 @always_inline
 def no_step_point(op: Int, i: Int, p0: NoPtr, p1: NoPtr, p2: NoPtr, p3: NoPtr, p4: NoPtr, q0: NoIPtr, q1: NoIPtr,
-                  n0: Int, n1: Int, n2: Int, n3: Int, n4: Int, n5: Int, n6: Int, n7: Int, c0: Float32, c1: Float32):
-    """Element i of one step (neuralops/no_plan.mojo `NoStep` names each argument per code). The device kernel and
-    the host chunks both call THIS, so the two columns run one body."""
+                  q2: NoIPtr, q3: NoIPtr, n0: Int, n1: Int, n2: Int, n3: Int, n4: Int, n5: Int, n6: Int, n7: Int,
+                  c0: Float32, c1: Float32):
+    """Element i of one step (neuralops/no_plan.mojo's step helpers name each argument per code). The device
+    kernel and the host chunks both call THIS, so the two columns run one body."""
     if op == NO_LINEAR:
-        no_linear_point(i, p0, p1, p2, p3, p4, n0, n1, n2, n3, n4, n5, n6)
+        no_linear_point(i, p0, p1, p2, p3, p4, n0, n1, n2, n3, n4, n5, n6, n7)
     elif op == NO_LINEAR_DX:
         no_linear_dx_point(i, p0, p1, p2, n0, n1, n2, n3)
     elif op == NO_LINEAR_DW:
@@ -518,7 +594,7 @@ def no_step_point(op: Int, i: Int, p0: NoPtr, p1: NoPtr, p2: NoPtr, p3: NoPtr, p
     elif op == NO_ACT_BACK:
         no_act_back_point(i, p0, p1, p2, n1)
     elif op == NO_AGG:
-        no_agg_point(i, p0, p1, p2, p3, q0, n0, n1, n2, n3, n4, n5, n6, c0)
+        no_agg_point(i, p0, p1, p2, p3, q0, n0, n1, n2, n3, n4, n5, n6, n7, c0)
     elif op == NO_MEAN_SCALE:
         no_mean_scale_point(i, p0, p2, q0, n1)
     elif op == NO_GCN_DEG:
@@ -545,14 +621,16 @@ def no_step_point(op: Int, i: Int, p0: NoPtr, p1: NoPtr, p2: NoPtr, p3: NoPtr, p
         no_head_mean_point(i, p0, p2, n1, n2)
     elif op == NO_HEAD_SPREAD:
         no_head_spread_point(i, p0, p2, n1, n2)
-    elif op == NO_EDGE_MSG:
-        no_edge_msg_point(i, p0, p1, p2, q1, n0, n1, n4)
     elif op == NO_GATHER_ROWS:
         no_gather_rows_point(i, p0, p2, q1, n1, n2, n3)
     elif op == NO_COPY:
         no_copy_point(i, p0, p2)
     elif op == NO_ZERO:
         no_zero_point(i, p2)
+    elif op == NO_ADD:
+        no_add_point(i, p0, p1, p2)
+    elif op == NO_COPY_COLS:
+        no_copy_cols_point(i, p0, p2, n1, n2, n3, n4, n5, n6)
     elif op == NO_R2C:
         no_r2c_point(i, p0, p2)
     elif op == NO_C2R:
@@ -565,7 +643,61 @@ def no_step_point(op: Int, i: Int, p0: NoPtr, p1: NoPtr, p2: NoPtr, p3: NoPtr, p
         no_spec_dx_point(i, p0, p1, p2, n1, n2, n3, n4)
     elif op == NO_SPEC_DW:
         no_spec_dw_point(i, p0, p1, p2, n0, n1, n2, n3, n4)
+    elif op == NO_SPEC2_MUL:
+        no_spec2_mul_point(i, p0, p1, p2, n0, n1, n2, n3, n4, n5, n6)
+    elif op == NO_SPEC2_GRAD:
+        no_spec2_grad_point(i, p0, p2, n3, n4, n5, n6, c0, c1)
+    elif op == NO_SPEC2_DX:
+        no_spec2_dx_point(i, p0, p1, p2, n1, n2, n3, n4, n5, n6)
+    elif op == NO_SPEC2_DW:
+        no_spec2_dw_point(i, p0, p1, p2, n0, n1, n2, n3, n4, n5, n6)
     elif op == NO_ATOM_FEAT:
-        no_atom_feature_point(i, q0, p2, n0)
+        no_atom_feature_point(i, q0, q1, q2, q3, p2)
     elif op == NO_BOND_FEAT:
-        no_bond_feature_point(i, q0, p2)
+        no_bond_feature_point(i, q0, p2, n1)
+    elif op == NO_G_PREP:
+        g_prep_point(i, q0, q1, q2, n1, n0, n2)
+    elif op == NO_G_PERM_INIT:
+        g_perm_init_point(i, q0, n1)
+    elif op == NO_G_BITONIC:
+        g_bitonic_point(i, q0, q1, q2, n1, n2, n3, n4, n5)
+    elif op == NO_G_ROWPTR:
+        g_rowptr_point(i, q3, q0, q1, q2, n1, n2, n0)
+    elif op == NO_G_FILL:
+        g_fill_point(i, q3, q0, q1, n0, n2, n3)
+    elif op == NO_G_WEIGHT:
+        g_weight_point(i, p0, p2, q0, q1, q2, n1, n0, n3, n4, n5, c0)
+    elif op == NO_M_EDGES:
+        m_edges_point(i, q0, q1, q2, n0)
+    elif op == NO_M_MOLCSR:
+        m_molcsr_point(i, q0, q2, n0, n1)
+    elif op == NO_M_MOLOF:
+        m_molof_point(i, q0, q2, n0)
+    elif op == NO_EDGE_MATVEC:
+        edge_matvec_point(i, p0, p1, p2, q1, n1)
+    elif op == NO_EDGE_MATVEC_T:
+        edge_matvec_t_point(i, p0, p1, p2, n1)
+    elif op == NO_EDGE_OUTER:
+        edge_outer_point(i, p0, p1, p2, q1, n1, n3)
+    elif op == NO_GRU_GATE:
+        gru_gate_point(i, p0, p1, p2, p3, p4, n1)
+    elif op == NO_GRU_GATE_BACK:
+        gru_gate_back_point(i, p0, p1, p2, p3, p4, n1)
+    elif op == NO_GRU_DGH:
+        gru_dgh_point(i, p0, p1, p2, n1)
+    elif op == NO_LSTM_GATE:
+        lstm_gate_point(i, p0, p1, p2, p3, p4, n1)
+    elif op == NO_LSTM_DC:
+        lstm_dc_point(i, p0, p1, p2, p3, n1)
+    elif op == NO_LSTM_GATE_BACK:
+        lstm_gate_back_point(i, p0, p1, p2, p3, p4, n1)
+    elif op == NO_GATE_MUL:
+        gate_mul_point(i, p0, p1, p2, n1, n2, n3)
+    elif op == NO_NODE_DOT:
+        node_dot_point(i, p0, p1, p2, q1, n1)
+    elif op == NO_MOL_SOFTMAX:
+        mol_softmax_point(i, p0, p2, q0)
+    elif op == NO_MOL_SOFTMAX_BACK:
+        mol_softmax_back_point(i, p0, p1, p2, q0)
+    elif op == NO_NODE_SCALE_GATHER:
+        node_scale_gather_point(i, p0, p1, p2, q1, n1, n3)
