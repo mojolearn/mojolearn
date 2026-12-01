@@ -1,0 +1,13 @@
+diff --git a/seqmc/hmm_run.mojo b/seqmc/hmm_run.mojo
+index 4d8a4eec48..b479b2f383 100644
+--- a/seqmc/hmm_run.mojo
++++ b/seqmc/hmm_run.mojo
+@@ -472,7 +472,7 @@ def em_fit[C: HmmColumn](r: HmmRequest, mut col: C) raises:
+ 
+ def host_tree(s: F32P, groups: Int, n: Int, width: Int, op: Int):
+     """seqmc/reduce.mojo's row tree on the host cores: one parallel split per level."""
+-    var step = 1
++    var step = 2  # SABOTAGE seqmc-hmm-cpu (lane nf-particle-hmm): the host trees skip their first level
+     while step < n:  # driver-loop: over the tree's levels (log2 n)
+         var units = groups * level_pairs(n, step) * width
+         var tasks = tasks_for(units, units)

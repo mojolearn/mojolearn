@@ -1,0 +1,389 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Particle filters: the bodies every column runs (lane nf-particle-hmm, 2026-12-01).
+
+THE MODELS (built in; seqmc/pf_run.mojo `pf_prepare` makes the parameter block, PF_WORDS float32 words, once per
+call). The state is dx <= SEQ_PF_DIM numbers, the observation dy <= SEQ_PF_DIM.
+  transition   x_t = c + F x_{t-1} + L_X z,  z standard normal (L_X the lower Cholesky factor of cov_X; a
+               positive semi-definite cov_X is allowed: a zero pivot gives a zero column)
+  initial      x_0 = mu_0 + L_0 z
+  observation  OBS_LINEAR    y = G x + L_Y v (log-density through L_Y's forward substitution)
+               OBS_SV        y ~ N(0, exp(x_0)) (stochastic volatility)
+               OBS_BEARING   y = atan2(x_1 - s_y, x_0 - s_x) + sigma_Y v, the residual wrapped into (-pi, pi]
+LinearGauss, MVLinearGauss, StochVol and BearingsOnly (python/mojolearn/_seqmc_pf.py) are parameter sets of these.
+
+THE FILTER (B independent filters of N particles; seqmc/pf_run.mojo `pf_drive` orders the steps, the same on both
+columns). The log-weights lw are kept normalized (log-sum-exp 0). At step t:
+  a_j    = lw_j + log eta_j, with log eta_j = log p(y_t | c + F x_j) for the auxiliary filter and 0 for the
+           bootstrap filter (and 0 at t = 0)
+  decide the effective sample size of a, ESS = (sum e)^2 / sum e^2 with e = exp(a - max a), against ESSrmin N
+  ancestors when resampling: the inclusive prefix sums of e (seqmc/reduce.mojo's blocked scan) and, for particle j,
+           the smallest index i with cdf_i > u_j cdf_{N-1}; u_j = (j + U) / N (systematic: one U per filter and
+           step; stratified: one U_j per particle); else the particle's own index
+  move   x'_j = transition(x_{A_j}) (no move at t = 0, the particles of the initial draw)
+  weight lw'_j = base_j + log p(y_t | x'_j) - log eta_{A_j}; base_j = L_a - log N after resampling (L_a = max a +
+           log sum e), else a_j
+  record the increment log sum exp(lw') (the log-likelihood estimate's step; lw' renormalized by it), the
+           weighted mean and variance of the state (two passes)
+Every sum over particles is the row tree of seqmc/reduce.mojo over B groups of N rows (the family's pairwise order).
+
+PINNED DECISIONS (the family's hazard rows; docs/families/seqmc.md):
+  resample index  the smallest i with cdf_i > target (strict `>`, a binary search over the blocked-scan prefix sums,
+                  the same words on every device), clamped to N - 1; the target is u_j times the scan's LAST word
+                  (not the tree sum), so every target lies inside the scan
+  resample or not ESS < ESSrmin N, strict, on float32 words; never at t = 0
+  bearing wrap    seqmc/arith.mojo `wrap_angle`: d > pi subtracts 2 pi, d <= -pi adds 2 pi
+  draws           seqmc/streams.mojo: initial (filter, SEQ_INIT, j dx + d), move (filter, SEQ_MOVE, (t N + j) dx + d),
+                  resampling (filter, SEQ_RESAMPLE, t) systematic or t N + j stratified
+
+ONE DISPATCHER, ONE TABLE. `pf_unit(op, u, t, cur, tab)` runs unit u of step `op`; `tab` is the Int64 table of
+sizes, options and buffer addresses (PT_* below; host addresses on the host column, device addresses in a device
+buffer on the device), so the host's split and the device's one kernel call the same bodies.
+
+Typed Mojo only; no Python, no allocation, no launch.
+"""
+from std.memory import bitcast
+from seqmc.arith import (
+    F32P, I32P, I64P, f32p, i32p, ml, ad, sb, dv, ex, lg, sq, at2, wrap_angle, tree_sum, mx, LOG_2PI,
+)
+from seqmc.streams import seq_uniform, seq_normal, seq_stream, SEQ_INIT, SEQ_MOVE, SEQ_RESAMPLE
+from seqmc.reduce import scan_chunk_body, scan_offsets_body, scan_apply_body, chunk_count
+
+#: the largest state and observation dimension
+comptime SEQ_PF_DIM = 4
+#: scratch words per particle
+comptime PF_SCRATCH = 16
+
+comptime OBS_LINEAR = 0
+comptime OBS_SV = 1
+comptime OBS_BEARING = 2
+
+comptime RESAMPLE_SYSTEMATIC = 0
+comptime RESAMPLE_STRATIFIED = 1
+
+#: the parameter block (row stride SEQ_PF_DIM for every matrix)
+comptime PF_C = 0
+comptime PF_F = 4
+comptime PF_LX = 20
+comptime PF_MU0 = 36
+comptime PF_L0 = 40
+comptime PF_G = 56
+comptime PF_LY = 72
+comptime PF_OCONST = 88
+comptime PF_SX = 89
+comptime PF_SY = 90
+comptime PF_WORDS = 92
+
+#: the table's words: sizes and options, then addresses
+comptime PT_B = 0
+comptime PT_N = 1
+comptime PT_T = 2
+comptime PT_DX = 3
+comptime PT_DY = 4
+comptime PT_OBS = 5
+comptime PT_AUX = 6
+comptime PT_SCHEME = 7
+comptime PT_SEED = 8
+comptime PT_ESSMIN = 9     # the float32 bits of ESSrmin
+comptime PT_X0 = 16
+comptime PT_X1 = 17
+comptime PT_LW = 18
+comptime PT_A = 19
+comptime PT_LETA = 20
+comptime PT_E = 21
+comptime PT_CDF = 22
+comptime PT_TOT = 23
+comptime PT_ANC = 24
+comptime PT_SLAB = 25
+comptime PT_MX = 26
+comptime PT_LA = 27
+comptime PT_RS = 28
+comptime PT_LOGLT = 29
+comptime PT_INC = 30
+comptime PT_SP = 31
+comptime PT_MEAN = 32
+comptime PT_Y = 33
+comptime PT_MP = 34
+comptime PT_SCR = 35
+comptime PT_OUT_LOGLTS = 36
+comptime PT_OUT_ESS = 37
+comptime PT_OUT_RS = 38
+comptime PT_OUT_MEANS = 39
+comptime PT_OUT_VARS = 40
+comptime PT_OUT_X = 41
+comptime PT_OUT_LW = 42
+comptime PT_WORDS = 44
+
+#: the unit steps of `pf_unit`
+comptime PF_OP_INIT = 0         # B N
+comptime PF_OP_AUX = 1          # B N
+comptime PF_OP_TAKE = 2         # B
+comptime PF_OP_WEIGHTS = 3      # B N
+comptime PF_OP_DECIDE = 4       # B
+comptime PF_OP_SCAN_CHUNK = 5   # B chunks
+comptime PF_OP_SCAN_OFFSETS = 6 # B
+comptime PF_OP_SCAN_APPLY = 7   # B N
+comptime PF_OP_RESAMPLE = 8     # B N
+comptime PF_OP_PROPAGATE = 9    # B N
+comptime PF_OP_EXPW = 10        # B N
+comptime PF_OP_INC = 11         # B
+comptime PF_OP_NORM = 12        # B N
+comptime PF_OP_MEAN = 13        # B
+comptime PF_OP_VAR = 14         # B N
+comptime PF_OP_VARTAKE = 15     # B
+comptime PF_OP_FINAL = 16       # B N
+
+
+@always_inline
+def _fp(tab: I64P, slot: Int) -> F32P:
+    return f32p(Int(tab[slot]))
+
+
+@always_inline
+def _ip(tab: I64P, slot: Int) -> I32P:
+    return i32p(Int(tab[slot]))
+
+
+@always_inline
+def _ti(tab: I64P, slot: Int) -> Int:
+    return Int(tab[slot])
+
+
+# ================================================================ the model bodies
+
+
+@always_inline
+def lin_body(dst: F32P, base: F32P, mat: F32P, v: F32P, n: Int, scr: F32P):
+    """dst_d = base_d + tree_k(mat[d, k] v_k) for d < n (row stride SEQ_PF_DIM; base may be null-free zeros)."""
+    for d in range(n):  # small-loop(state dimensions)
+        for k in range(n):  # small-loop(state dimensions)
+            scr[k] = ml(mat[d * SEQ_PF_DIM + k], v[k])
+        dst[d] = ad(base[d], tree_sum(scr, n))
+
+
+@always_inline
+def move_body(xin: F32P, xout: F32P, mp: F32P, dx: Int, seed: UInt64, stream: UInt64, first: UInt64, scr: F32P):
+    """x' = c + F x + L_X z: z_d is draw first + d of the stream; F x and L_X z are trees over the state."""
+    var z = scr + 8
+    var fx = scr + 12
+    for d in range(dx):  # small-loop(state dimensions)
+        z[d] = seq_normal(seed, stream, first + UInt64(d))
+    lin_body(fx, mp + PF_C, mp + PF_F, xin, dx, scr)
+    for d in range(dx):  # small-loop(state dimensions)
+        for k in range(dx):  # small-loop(state dimensions)
+            scr[k] = ml(mp[PF_LX + d * SEQ_PF_DIM + k], z[k])
+        xout[d] = ad(fx[d], tree_sum(scr, dx))
+
+
+@always_inline
+def mean_body(xin: F32P, dst: F32P, mp: F32P, dx: Int, scr: F32P):
+    """The transition's mean c + F x (the auxiliary filter's look-ahead point)."""
+    lin_body(dst, mp + PF_C, mp + PF_F, xin, dx, scr)
+
+
+@always_inline
+def obs_logp_body(x: F32P, y: F32P, mp: F32P, obs: Int, dx: Int, dy: Int, scr: F32P) -> Float32:
+    """log p(y | x) of the observation model (module docstring); scratch words 0..7."""
+    if obs == OBS_SV:
+        var h = x[0]
+        var q = ml(ml(y[0], y[0]), ex(sb(Float32(0.0), h)))
+        return ml(Float32(-0.5), ad(ad(LOG_2PI, h), q))
+    if obs == OBS_BEARING:
+        var pred = at2(sb(x[1], mp[PF_SY]), sb(x[0], mp[PF_SX]))
+        var v = dv(wrap_angle(sb(y[0], pred)), mp[PF_LY])
+        return ad(mp[PF_OCONST], ml(Float32(-0.5), ml(v, v)))
+    # OBS_LINEAR: r = y - G x, L_Y v = r by forward substitution (each row's earlier terms a tree), quad = |v|^2
+    var v = scr + 4
+    for i in range(dy):  # small-loop(observation dimensions)
+        for k in range(dx):  # small-loop(state dimensions)
+            scr[k] = ml(mp[PF_G + i * SEQ_PF_DIM + k], x[k])
+        var r = sb(y[i], tree_sum(scr, dx))
+        for k in range(i):  # small-loop(earlier observation dimensions)
+            scr[k] = ml(mp[PF_LY + i * SEQ_PF_DIM + k], v[k])
+        v[i] = dv(sb(r, tree_sum(scr, i)), mp[PF_LY + i * SEQ_PF_DIM + i])
+    for i in range(dy):  # small-loop(observation dimensions)
+        scr[i] = ml(v[i], v[i])
+    return ad(mp[PF_OCONST], ml(Float32(-0.5), tree_sum(scr, dy)))
+
+
+@always_inline
+def search_body(cdf: F32P, n: Int, target: Float32) -> Int:
+    """The smallest i < n with cdf[i] > target (cdf non-decreasing), else n - 1. PINNED: strict `>`."""
+    var lo = 0
+    var hi = n - 1
+    while lo < hi:  # small-loop(binary search, log2 n steps)
+        var mid = (lo + hi) // 2
+        if cdf[mid] > target:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+
+
+# ================================================================ the steps
+
+
+@always_inline
+def pf_unit(op: Int, u: Int, t: Int, cur: Int, tab: I64P):
+    """Unit u of step `op` at time t; `cur` (0 or 1) names the particle buffer holding the current particles."""
+    var nb = _ti(tab, PT_B)
+    var n = _ti(tab, PT_N)
+    var dx = _ti(tab, PT_DX)
+    var dy = _ti(tab, PT_DY)
+    var seed = UInt64(tab[PT_SEED])
+    var mp = _fp(tab, PT_MP)
+    var xc = _fp(tab, PT_X1) if cur == 1 else _fp(tab, PT_X0)
+    var xn = _fp(tab, PT_X0) if cur == 1 else _fp(tab, PT_X1)
+    var lw = _fp(tab, PT_LW)
+    var aw = _fp(tab, PT_A)
+    var leta = _fp(tab, PT_LETA)
+    var e = _fp(tab, PT_E)
+    var slab = _fp(tab, PT_SLAB)
+    var log_n = lg(Float32(n))
+    if op == PF_OP_SCAN_CHUNK:
+        if u < nb * chunk_count(n):
+            scan_chunk_body(u, e, _fp(tab, PT_CDF), _fp(tab, PT_TOT), nb, n)
+        return
+    if op == PF_OP_SCAN_OFFSETS:
+        scan_offsets_body(u, _fp(tab, PT_TOT), nb, n)
+        return
+    if op == PF_OP_SCAN_APPLY:
+        if u < nb * n:
+            scan_apply_body(u, _fp(tab, PT_CDF), _fp(tab, PT_TOT), nb, n)
+        return
+    if op == PF_OP_TAKE or op == PF_OP_DECIDE or op == PF_OP_INC or op == PF_OP_MEAN or op == PF_OP_VARTAKE:
+        if u >= nb:
+            return
+        _filter_step(op, u, t, tab, n, dx, slab, log_n)
+        return
+    if u >= nb * n:
+        return
+    var b = u // n
+    var j = u % n
+    var scr = _fp(tab, PT_SCR) + u * PF_SCRATCH
+    var y = _fp(tab, PT_Y) + (b * _ti(tab, PT_T) + t) * dy
+    if op == PF_OP_INIT:
+        var z = scr + 8
+        for d in range(dx):  # small-loop(state dimensions)
+            z[d] = seq_normal(seed, seq_stream(b, SEQ_INIT), UInt64(j * dx + d))
+        for d in range(dx):  # small-loop(state dimensions)
+            for k in range(dx):  # small-loop(state dimensions)
+                scr[k] = ml(mp[PF_L0 + d * SEQ_PF_DIM + k], z[k])
+            xc[u * dx + d] = ad(mp[PF_MU0 + d], tree_sum(scr, dx))
+        lw[u] = sb(Float32(0.0), log_n)
+        return
+    if op == PF_OP_AUX:
+        var le = Float32(0.0)
+        if t > 0 and tab[PT_AUX] != Int64(0):
+            var m = scr + 12
+            mean_body(xc + u * dx, m, mp, dx, scr)
+            le = obs_logp_body(m, y, mp, _ti(tab, PT_OBS), dx, dy, scr)
+        leta[u] = le
+        var a = ad(lw[u], le)
+        aw[u] = a
+        slab[u] = a
+        return
+    if op == PF_OP_WEIGHTS:
+        var w = ex(sb(aw[u], _fp(tab, PT_MX)[b]))
+        e[u] = w
+        slab[u * 2] = w
+        slab[u * 2 + 1] = ml(w, w)
+        return
+    if op == PF_OP_RESAMPLE:
+        var anc = _ip(tab, PT_ANC)
+        if _ip(tab, PT_RS)[b] == Int32(0):
+            anc[u] = Int32(j)
+            return
+        var cdf = _fp(tab, PT_CDF) + b * n
+        var stream = seq_stream(b, SEQ_RESAMPLE)
+        var uu = seq_uniform(seed, stream, UInt64(t))
+        if _ti(tab, PT_SCHEME) == RESAMPLE_STRATIFIED:
+            uu = seq_uniform(seed, stream, UInt64(t * n + j))
+        var frac = dv(ad(Float32(j), uu), Float32(n))
+        var target = ml(frac, cdf[n - 1])
+        anc[u] = Int32(search_body(cdf, n, target))
+        return
+    if op == PF_OP_PROPAGATE:
+        var a_idx = Int(_ip(tab, PT_ANC)[u])
+        var src = xc + (b * n + a_idx) * dx
+        var dst = xn + u * dx
+        if t == 0:
+            for d in range(dx):  # small-loop(state dimensions)
+                dst[d] = src[d]
+        else:
+            move_body(src, dst, mp, dx, seed, seq_stream(b, SEQ_MOVE), UInt64((t * n + j) * dx), scr)
+        var base = aw[u]
+        if _ip(tab, PT_RS)[b] != Int32(0):
+            base = sb(_fp(tab, PT_LA)[b], log_n)
+        var lp = obs_logp_body(dst, y, mp, _ti(tab, PT_OBS), dx, dy, scr)
+        var w = sb(ad(base, lp), leta[b * n + a_idx])
+        lw[u] = w
+        slab[u] = w
+        return
+    if op == PF_OP_EXPW:
+        var w = ex(sb(lw[u], _fp(tab, PT_MX)[b]))
+        e[u] = w
+        slab[u] = w
+        return
+    if op == PF_OP_NORM:
+        lw[u] = sb(lw[u], _fp(tab, PT_INC)[b])
+        var wn = dv(e[u], _fp(tab, PT_SP)[b])
+        for d in range(dx):  # small-loop(state dimensions)
+            slab[u * dx + d] = ml(wn, xc[u * dx + d])
+        return
+    if op == PF_OP_VAR:
+        var wn = dv(e[u], _fp(tab, PT_SP)[b])
+        var mean = _fp(tab, PT_MEAN) + b * dx
+        for d in range(dx):  # small-loop(state dimensions)
+            var r = sb(xc[u * dx + d], mean[d])
+            slab[u * dx + d] = ml(wn, ml(r, r))
+        return
+    if op == PF_OP_FINAL:
+        var ox = _fp(tab, PT_OUT_X)
+        for d in range(dx):  # small-loop(state dimensions)
+            ox[u * dx + d] = xc[u * dx + d]
+        _fp(tab, PT_OUT_LW)[u] = lw[u]
+        return
+
+
+@always_inline
+def _filter_step(op: Int, b: Int, t: Int, tab: I64P, n: Int, dx: Int, slab: F32P, log_n: Float32):
+    """The per-filter steps: each reads row 0 of its group of the slab (the row tree's result)."""
+    var nt = _ti(tab, PT_T)
+    if op == PF_OP_TAKE:
+        _fp(tab, PT_MX)[b] = slab[b * n]
+        return
+    if op == PF_OP_DECIDE:
+        var s1 = slab[b * n * 2]
+        var s2 = slab[b * n * 2 + 1]
+        var ess = dv(ml(s1, s1), s2)
+        var thr = ml(bitcast[DType.float32](UInt32(Int(tab[PT_ESSMIN]))), Float32(n))
+        var rs = t > 0 and ess < thr
+        _ip(tab, PT_RS)[b] = Int32(1) if rs else Int32(0)
+        _fp(tab, PT_LA)[b] = ad(_fp(tab, PT_MX)[b], lg(s1))
+        _fp(tab, PT_OUT_ESS)[b * nt + t] = ess
+        _ip(tab, PT_OUT_RS)[b * nt + t] = Int32(1) if rs else Int32(0)
+        return
+    if op == PF_OP_INC:
+        var s = slab[b * n]
+        var inc = ad(_fp(tab, PT_MX)[b], lg(s))
+        _fp(tab, PT_INC)[b] = inc
+        _fp(tab, PT_SP)[b] = s
+        var total = ad(_fp(tab, PT_LOGLT)[b], inc)
+        if t == 0:
+            total = inc
+        _fp(tab, PT_LOGLT)[b] = total
+        _fp(tab, PT_OUT_LOGLTS)[b * nt + t] = total
+        return
+    if op == PF_OP_MEAN:
+        var mean = _fp(tab, PT_MEAN) + b * dx
+        var om = _fp(tab, PT_OUT_MEANS) + (b * nt + t) * dx
+        for d in range(dx):  # small-loop(state dimensions)
+            mean[d] = slab[b * n * dx + d]
+            om[d] = mean[d]
+        return
+    if op == PF_OP_VARTAKE:
+        var ov = _fp(tab, PT_OUT_VARS) + (b * nt + t) * dx
+        for d in range(dx):  # small-loop(state dimensions)
+            ov[d] = slab[b * n * dx + d]
+        return

@@ -1,0 +1,94 @@
+# seqmc: what the integrator registers (lane nf-particle-hmm, 2026-12-01)
+
+The family is code only and uncompiled. Every edit below is to a SHARED file this lane did not touch. Names follow
+the survival family's rows (lanes survival-2 and survival-3), which this family copies structurally.
+
+## Files this lane created outside the allowed prefixes, and why
+
+`tools/merged_bindings.py` requires a binding's module body at `bindings/<name>.mojo` with `build_<name>()`, the
+host family builder takes `bindings/build_<family>_host.sh`, and host_surface reads `_surface_<lane>.py` and the
+lazy names `_expansion_<lane>.py`. So these are new family-owned files (no existing file changed):
+`bindings/_mojolearn_x_seqmc.mojo`, `bindings/_mojolearn_x_seqmc_host.mojo`, `bindings/build_x_seqmc.sh`,
+`bindings/build_x_seqmc_host.sh`, `python/mojolearn/_surface_seqmc.py`, `python/mojolearn/_expansion_seqmc.py`.
+
+## 1. Bindings and groups
+
+- Generate the entries: `python3 tools/merged_bindings.py entries` writes
+  `bindings/entry/entry__mojolearn_x_seqmc.mojo` and `bindings/entry/entry__mojolearn_x_seqmc_host.mojo`.
+- `bindings/merged_groups.json`, in BOTH GPU-tier sections (beside `"_mojolearn_native_survival"`):
+  `"_mojolearn_native_seqmc": ["_mojolearn_x_seqmc"],`
+- `bindings/merged_groups.json`, host section (beside `"_mojolearn_native_x_survival_host"`):
+  `"_mojolearn_native_x_seqmc_host": ["_mojolearn_x_seqmc_host"],`
+- `bindings/merged_groups.json`, `darwin_metal1` list: `"_mojolearn_x_seqmc",` (bindings/build_x_seqmc.sh passes
+  `--target-accelerator metal:1` on macOS). Add a `_doc` line: "2026-12-01 (lane nf-particle-hmm):
+  _mojolearn_native_seqmc / _mojolearn_native_x_seqmc_host hold the sequential-models family's GPU and host
+  bindings (release family seqmc); new sources, no peak recorded yet."
+- `bindings/development_groups.json`: GPU section `"x_seqmc": ["_mojolearn_x_seqmc"]`; host section
+  `"x_seqmc": ["_mojolearn_x_seqmc_host"]`.
+- `bindings/release_families.json`: `"seqmc": ["_mojolearn_x_seqmc", "_mojolearn_x_seqmc_host"]`.
+- `tools/release_github_build.py` peak rows (start at the survival rows, no recorded peak yet):
+  `("host", "_mojolearn_native_x_seqmc_host", "cuda"): 14, ("host", "_mojolearn_native_x_seqmc_host", "hip"): 13,`
+  `("identical", "_mojolearn_native_seqmc", "cuda"): 13, ("identical", "_mojolearn_native_seqmc", "hip"): 13,`
+  `("fast", "_mojolearn_native_seqmc", "cuda"): 11, ("fast", "_mojolearn_native_seqmc", "hip"): 11,`
+- `tools/bench_board_families.py`: `_SEQMC = "_mojolearn_x_seqmc"` if the board lists families by binding.
+- `python/mojolearn/host_surface.py` `EXPANSION_LANES`: add `"seqmc"` (fragment `_surface_seqmc.py`), then
+  regenerate `python/mojolearn/_host_routes.py` with `python3 tools/host_routes_table.py --write` (it adds
+  `_mojolearn_x_seqmc` to the routed GPU lists and `'_mojolearn_x_seqmc': '_mojolearn_x_seqmc_host'` to both route
+  maps) and `SUPPORT_MATRIX.md`'s row if it is generated:
+  `| x_seqmc | _mojolearn_x_seqmc_host.so | _mojolearn_x_seqmc | fn-seqmc-hmm-categorical, fn-seqmc-hmm-gaussian, fn-seqmc-pf-bootstrap, fn-seqmc-pf-auxiliary | no | tools/identity_break.py (cpu-identity-gate.yml) | yes |`
+
+## 2. Public names (`python/mojolearn/__init__.py`)
+
+- `_LAZY_NAMES`: `"CategoricalHMM": "._expansion_seqmc", "GaussianHMM": "._expansion_seqmc",
+  "ParticleFilter": "._expansion_seqmc", "LinearGauss": "._expansion_seqmc", "MVLinearGauss": "._expansion_seqmc",
+  "StochVol": "._expansion_seqmc", "BearingsOnly": "._expansion_seqmc",` and the submodule
+  `"seqmc": None,` (as `"fft": None`), and `"seqmc"` in the module list beside `"fft"`.
+- The verify lanes use the top-level names (`ml.CategoricalHMM`, `ml.ParticleFilter`, `ml.StochVol`, ...).
+
+## 3. Verification
+
+- Lanes: `tools/identity_lanes/seqmc.py` (fragment id `seqmc`, loads after `functions`): `fn-seqmc-hmm-categorical`,
+  `fn-seqmc-hmm-gaussian`, `fn-seqmc-pf-bootstrap`, `fn-seqmc-pf-auxiliary`; both sides each; RECORD OWED. New lanes
+  carry no `LANE_REVISIONS` entry (no committed column) and no floor (no size-named revision); if the integrator
+  wants a revision string: `"seqmc-1"` for each. Declaration: `bindings/lane_tests/seqmc.json`.
+- `tools/identity_lanes/coverage_sabotage.tsv` rows (arm, patch, bindings, side, lanes, what moves):
+  ```
+  coverage-seqmc-hmm-ties	seqmc/sabotage/hmm_viterbi_ties.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-hmm-categorical	seqmc/hmm.mojo viterbi_body takes the highest index on equal scores (>=): part ties of fn-seqmc-hmm-categorical (every choice a tie) moves on both columns. Lane nf-particle-hmm, 2026-12-01 (RECORD OWED).
+  coverage-seqmc-hmm-shift	seqmc/sabotage/hmm_forward_shift.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-hmm-categorical,fn-seqmc-hmm-gaussian	seqmc/hmm.mojo forward_body drops the emission shift m_t from the log-likelihood: every score and the fit histories move on both columns. Lane nf-particle-hmm (RECORD OWED).
+  coverage-seqmc-hmm-gpu	seqmc/sabotage/hmm_device_tree.patch	build_x_seqmc	gpu	fn-seqmc-hmm-categorical,fn-seqmc-hmm-gaussian	seqmc/hmm_device.mojo dev_tree skips the first level: the device's counts and totals move; the host column is untouched. Lane nf-particle-hmm (RECORD OWED).
+  coverage-seqmc-hmm-cpu	seqmc/sabotage/hmm_host_tree.patch	build_x_seqmc_host	cpu	fn-seqmc-hmm-categorical,fn-seqmc-hmm-gaussian	seqmc/hmm_run.mojo host_tree skips the first level: the host column's counts and totals move; the device is untouched. Lane nf-particle-hmm (RECORD OWED).
+  coverage-seqmc-pf-index	seqmc/sabotage/pf_resample_index.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-pf-bootstrap,fn-seqmc-pf-auxiliary	seqmc/pf.mojo PF_OP_RESAMPLE takes the next particle after the pinned index: every resampling part moves on both columns. Lane nf-particle-hmm (RECORD OWED).
+  coverage-seqmc-pf-scan	seqmc/sabotage/pf_scan_offsets.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-pf-bootstrap,fn-seqmc-pf-auxiliary	seqmc/reduce.mojo scan_offsets_body doubles every chunk offset: the 300-particle parts (two chunks) move on both columns. Lane nf-particle-hmm (RECORD OWED).
+  coverage-seqmc-pf-wrap	seqmc/sabotage/pf_bearing_wrap.patch	build_x_seqmc,build_x_seqmc_host	cpu+gpu	fn-seqmc-pf-bootstrap	seqmc/arith.mojo wrap_angle leaves residuals in (pi, 2 pi] unwrapped: part bearings (bearings near +-pi) moves on both columns. Lane nf-particle-hmm (RECORD OWED).
+  coverage-seqmc-pf-gpu	seqmc/sabotage/pf_device_tree.patch	build_x_seqmc	gpu	fn-seqmc-pf-bootstrap,fn-seqmc-pf-auxiliary	seqmc/pf_device.mojo PfDevice.tree skips the first level: every device sum moves; the host column is untouched. Lane nf-particle-hmm (RECORD OWED).
+  coverage-seqmc-pf-cpu	seqmc/sabotage/pf_host_tree.patch	build_x_seqmc_host	cpu	fn-seqmc-pf-bootstrap,fn-seqmc-pf-auxiliary	seqmc/pf_run.mojo PfHost.tree skips the first level: every host sum moves; the device is untouched. Lane nf-particle-hmm (RECORD OWED).
+  ```
+- Native checks: the runner discovers `checks/native_tests/*.mojo` only. Copy the two wrappers
+  `seqmc/checks/hmm_check.mojo` and `seqmc/checks/pf_check.mojo` to `checks/native_tests/seqmc_hmm_check.mojo` and
+  `checks/native_tests/seqmc_pf_check.mojo` (header `# native-check: cpu`; they import
+  `seqmc.checks.hmm_suite` / `seqmc.checks.pf_suite`), or point the runner at `seqmc/checks/`.
+- The Metal float64 lint: no kernel in `seqmc/` uses Float64 (the door's float64 is admission only); the door's
+  `_check_sum` sums float64 words on the host.
+- `python -m mojolearn verify`: nothing it imports was touched; the family adds four lanes to it.
+
+## 4. Docs and README
+
+- `docs-site/`: an API page for `mojolearn.seqmc` (CategoricalHMM, GaussianHMM, ConvergenceMonitor, ParticleFilter,
+  LinearGauss, MVLinearGauss, StochVol, BearingsOnly), from the docstrings; until the lanes are recorded, list them
+  in `docs-site/api_exclude.txt` ("seqmc: uncompiled, lanes not recorded").
+- README family table row: `| Sequential models | CategoricalHMM, GaussianHMM, ParticleFilter (bootstrap, auxiliary) | hmmlearn, particles | GPU and CPU |`.
+- Paper hazards table rows: `docs/families/seqmc.md`, "Pinned decisions".
+
+## Depends on nf-randstreams
+
+`seqmc/streams.mojo` is the ONE adapter: it calls `core/philox.mojo` `philox4x32_10` directly (counter = (index,
+stream), key = seed). When `randstreams/INTERFACE.md` lands, replace the body of `_block` (and, if the interface
+supplies them, `seq_uniform` / `seq_normal`) with its calls; nothing else in the family names the generator. Bits
+change if the interface's draw differs (every column together).
+
+## Left (not in this lane)
+
+- A `mojolearn.ops` Program as the particle filter's model: refused by name today (`TypeError` naming the built-in
+  models). It needs a native call from `seqmc/pf.mojo`'s move and weight bodies into the ops program executor.
+- Rao-Blackwellized filters (the plan's row; needs nf-kalman's filter), hmmlearn's `sample`, `GaussianHMM`
+  'full' and 'tied' covariances, multinomial / residual / SSP resampling, array-valued Dirichlet priors.
