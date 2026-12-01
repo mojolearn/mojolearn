@@ -79,7 +79,12 @@ def _(ml, X, yc, yr, Xh=None):
         s.backward(loss)
         parts["grad"] = _h(*[np.asarray(s.grad(t)) for t in (h, w, x, b, sb)])  # glue: one array per input
     with ml.ops.Session(numeric_mode="identical") as s:
-        msg0 = np.ascontiguousarray((h0[src] @ w0).astype(np.float32))  # cpu-route: lane input built before the run
+        # The messages are the product's take + matmul (lane diverge-recipes-1, 2026-12-01). They were
+        # `h0[src] @ w0` in NumPy, whose fold order is the host BLAS's (OpenBLAS on Linux, Accelerate on macOS):
+        # parts["program"] differed by MACHINE on both sides (sides-diverge-1). The forward above computes the same
+        # messages; every column computes these words alike. Bits change on every column (RECORD OWED).
+        msg0 = np.ascontiguousarray(np.asarray(s.numpy(s.matmul(s.take(s.tensor(h0), s.ids(src), axis=0),
+                                                                s.tensor(w0))), dtype=np.float32))
         d = s.tensor(msg0)
         ids = s.ids(dst)
         base = s.tensor(x0)

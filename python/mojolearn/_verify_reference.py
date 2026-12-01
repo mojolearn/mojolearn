@@ -378,8 +378,14 @@ _EXCLUDED_PATH_TOKENS = ("partial", "probe", "unfixed", "post-merge-smoke")
 _EXCLUDED_BASENAME_TOKENS = ("sabotage",)
 #: the whole vocabulary, for readers and for anything that wants to report it
 _EXCLUDED_NAME_TOKENS = _EXCLUDED_PATH_TOKENS + _EXCLUDED_BASENAME_TOKENS
-#: n/a values that describe the RUN, not the estimator
-_SKIPPED_NA = ("n/a:skipped", "n/a:UNDECLARED")
+#: n/a values that describe the RUN, not the estimator. `n/a:gpu-install` (lane diverge-recipes-1, 2026-12-01) is the
+#: CPU side of a lane in tools/identity_break.py GPU_INSTALL_CPU_NA (the seven SambaStack lanes) on a GPU
+#: installation: that side is not part of the installation, and the lane's CPU column is the CPU-only installation's
+#: record, where the lane runs both sides. As a value it could be the newest cpu column of a cell part (every part
+#: but train) and the admission refused it as an undeclared cpu N/A (tools/identity_admission_guard.py
+#: `_cpu_problem`), or it hid the CPU-only record's hash. It is no value: the CPU-only installation's record decides
+#: the cpu column, and a release without that record reads "no cpu column" (the column is owed), never an N/A.
+_SKIPPED_NA = ("n/a:skipped", "n/a:UNDECLARED", "n/a:gpu-install")
 
 
 class TableError(Exception):

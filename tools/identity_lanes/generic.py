@@ -68,7 +68,33 @@ _generic_DIGESTS = ("digest_", "training_digest_")
 #: as `_mode.CheckMixin.digest_` documents; generic-digest does not hold them to an unmoved digest across a call
 _generic_DIGEST_MOVES_WHEN_USED = ("IterativeImputer", "LatentDirichletAllocation", "MinCovDet")
 #: attribute and dictionary-key words that name a record which is not arithmetic (timing, the box, the files)
-_generic_NOT_ARITHMETIC = r"time|elapsed|duration|seconds|vendor|thread|backend|platform|hostname|filename|filepath|directory"
+_generic_NOT_ARITHMETIC = (r"time|elapsed|duration|seconds|vendor|thread|backend|platform|hostname|filename|filepath|directory"
+                           r"|device|resident")
+#: SIDE WORDS (lane diverge-recipes-1, 2026-12-01). `device` and `resident` joined the words above: the release's
+#: comparison holds every column's lane value equal to the CPU column's (tools/identity_admission_guard.py
+#: `_cpu_problem`), and these lanes hashed the side itself. The optimizers' `resident_` property ("True once the
+#: optimizer state lives on the device", python/mojolearn/_training_impl.py `_Optimizer.resident_`, and
+#: _x_sequence_optim.py) read True on a GPU column and False on the CPU column in generic-attrs-sequence
+#: (Adafactor ... SGD, 10 classes, sides-diverge-1), and a `device` attribute or key names the side by definition.
+#: Neither is arithmetic: the model's answers are hashed through every other name. Bits change (RECORD OWED).
+#: Constructor parameters that name the side: `device`, and a nested estimator's `<name>__device` in
+#: get_params(deep=True). generic-params and generic-pickle (a class with no row answer hashes its parameters)
+#: hashed the value: "cpu" on the CPU column, the GPU's word or None on a GPU column, so all seven generic-params-*
+#: and seven generic-pickle-* lanes failed GPU against CPU on both vendors (sides-diverge-1; generic.py:877-880,
+#: 991-995 there). The name is still hashed (the parameter exists on both sides), its value is not.
+_generic_SIDE_PARAMS = ("device",)
+#: Fitted attributes a GPU fit keeps on the device and materializes on its first read through the native attribute
+#: slot (bindings/neighbor_query_native_door.mojo `neighbor_query_attribute_c`, its `early` names: IVFIndex
+#: `list_data_`, IVFPQIndex `codes_`): on a GPU column they are not in the instance dictionary, so `dir()` did not
+#: list them and generic-attrs read one name fewer than on the CPU column, where the fit stores them
+#: (generic-attrs-other IVFIndex, generic-attrs-neighbors IVFPQIndex, sides-diverge-1). They are read by name.
+#: Public records of WHICH ROUTE ran, not of the model: `n_boruvka_rounds_` (AgglomerativeClustering, HDBSCAN) is the
+#: GPU linkage's Boruvka round count and -1 on the host route (hierarchy/linkage_fit_host_impl.mojo; the host takes
+#: Prim's walk to the same tree), so generic-attrs-other differed GPU against CPU on both vendors (sides-diverge-1).
+#: python/mojolearn/_digest_fields.py lists it in NOT_STATE (neither digest hashes it) for the same reason.
+_generic_ROUTE_RECORDS = ("n_boruvka_rounds_",)
+_generic_DEVICE_HELD_ATTRIBUTES = {"IVFIndex": ("list_data_",), "IVFFlat": ("list_data_",),
+                                   "IVFPQIndex": ("codes_",)}
 #: fitted records whose name does not say they hold a time but whose value carries one: name -> how many leading
 #: members are arithmetic. `fit_loop_` is `(executed iterations, loop wall time in ms)` on every family that stores
 #: it (KMeans, MiniBatchKMeans, the forests and boosters, the decompositions, label propagation, the linear, recurrent
@@ -206,7 +232,22 @@ def _generic_recipe(name, Xp, ycp, yrp):
         for j in range(Xp.shape[1]):  # small-loop(the fixture's four features)
             diff = (Xp[:, j][:, None] - Xp[:, j][None, :]).astype(np.float32)
             d = (d + diff * diff).astype(np.float32)
-        return np.ascontiguousarray(np.exp(-d).astype(np.float32))
+        # 1 / (1 + d), float32 (lane diverge-recipes-1, 2026-12-01; was exp(-d)): NumPy's exp is the platform's
+        # (its SIMD tables differ between macOS arm64 and Linux x86), so the matrix, and the DiffusionMap,
+        # Louvain and PageRank answers, differed by MACHINE on both sides (sides-diverge-1). An add and a divide
+        # are correctly rounded everywhere: the same words on every host. Still symmetric, strictly positive,
+        # 1 on the diagonal and decreasing in the distance. Bits change on every column (RECORD OWED).
+        one = np.float32(1.0)
+        return np.ascontiguousarray((one / (one + d)).astype(np.float32))
+
+    def gram():
+        # X'X + 4 I, float32, summed row by row in row order (lane diverge-recipes-1, 2026-12-01; was `Xp.T @ Xp`,
+        # whose fold order is the host BLAS's: OpenBLAS on Linux, Accelerate on macOS). Elementwise products and
+        # adds are correctly rounded, so every host builds the same words. Bits change (RECORD OWED).
+        g = (np.float32(4.0) * np.eye(Xp.shape[1], dtype=np.float32)).astype(np.float32)
+        for i in range(rows):  # small-loop(the fixture's 64 rows, a fixed fold order)
+            g = (g + (Xp[i][:, None] * Xp[i][None, :]).astype(np.float32)).astype(np.float32)
+        return np.ascontiguousarray(g)
 
     def series2():
         return np.ascontiguousarray(np.stack([yrp, yrp[::-1]], axis=1).astype(np.float32))
@@ -231,9 +272,7 @@ def _generic_recipe(name, Xp, ycp, yrp):
         "Leiden": lambda: {"fit": (affinity(),)},
         "PageRank": lambda: {"fit": (affinity(),)},
         "PAGA": lambda: {"fit": (affinity(), np.ascontiguousarray(np.arange(rows, dtype=np.int64) % 4))},
-        "Cholesky": lambda: {"fit": (np.ascontiguousarray((Xp.T @ Xp + np.float32(4.0) * np.eye(Xp.shape[1],
-                                                                                              dtype=np.float32))
-                                                          .astype(np.float32)),)},
+        "Cholesky": lambda: {"fit": (gram(),)},
         "IVFIndex": lambda: {"params": dict(lists)},
         "IVFSQIndex": lambda: {"params": dict(lists)},
         "IVFRaBitQIndex": lambda: {"params": dict(lists)},
@@ -481,6 +520,16 @@ def _generic_tag(words):
 def _generic_not_arithmetic(name):
     import re
     return re.search(_generic_NOT_ARITHMETIC, str(name).lower()) is not None
+
+
+def _generic_param_value(key, value, out):
+    """Append parameter `key` and its value to `out`; a parameter that names the side (`_generic_SIDE_PARAMS`, also
+    as a nested `<name>__device`) by its name only."""
+    out.append(_generic_tag(key))
+    if str(key).rpartition("__")[2] in _generic_SIDE_PARAMS:
+        out.append(_generic_tag("<side>"))
+        return
+    _generic_arrays(value, out)
 
 
 def _generic_arrays(value, out, depth=0):
@@ -835,9 +884,11 @@ def _generic_properties(cls, settable):
 def _generic_attribute_names(est, cls):
     """Every public fitted attribute (a trailing `_`, not a method) and every public property of `est`, sorted."""
     names = set(_generic_properties(cls, settable=False))
+    # the device-held attributes are read by name; a CPU fit stores them, a GPU fit makes them on that read
+    names.update(_generic_DEVICE_HELD_ATTRIBUTES.get(cls.__name__, ()))
     for name in dir(est):  # driver-loop: over one fitted object's public names
         if (name.startswith("_") or not name.endswith("_") or name in _generic_DIGESTS
-                or _generic_not_arithmetic(name)):
+                or _generic_not_arithmetic(name) or name in _generic_ROUTE_RECORDS):
             continue
         static = _generic_static(cls, name)
         if static is not _generic_MISSING and _generic_is_method(static):
@@ -878,8 +929,7 @@ def _generic_params_part(ml, where, name, cls, est, args, fixture, recipe=None):
         for label, params in (("shallow", shallow), ("deep", deep)):
             out.append(_generic_tag(f"<{label} {len(params)}>"))
             for key in sorted(params):  # driver-loop: over one class's parameters
-                out.append(_generic_tag(key))
-                _generic_arrays(params[key], out)
+                _generic_param_value(key, params[key], out)
         if callable(getattr(est, "set_params", None)):
             est.set_params(**shallow)
             _generic_expect_same(shallow, est.get_params(deep=False), "set_params to its own values")
@@ -915,7 +965,8 @@ def _generic_params_part(ml, where, name, cls, est, args, fixture, recipe=None):
     for prop in _generic_properties(cls, settable=True):  # driver-loop: over one class's settable properties
         _generic_set_round_trip(est, prop, out)
     if _generic_static(cls, "__setattr__") is not object.__setattr__:
-        for attr in sorted(k for k in getattr(est, "__dict__", {}) if not k.startswith("_")):
+        for attr in sorted(k for k in getattr(est, "__dict__", {})
+                           if not k.startswith("_") and not _generic_not_arithmetic(k)):
             _generic_set_round_trip(est, attr, out)  # driver-loop: over one object's public instance attributes
     if callable(getattr(est, "get_n_splits", None)):
         try:
@@ -989,8 +1040,7 @@ def _generic_answers(est, args, Xp, recipe=None):
     elif callable(getattr(est, "get_params", None)):
         params = est.get_params(deep=False)
         for key in sorted(params):  # driver-loop: over one class's parameters
-            out.append(_generic_tag(key))
-            _generic_arrays(params[key], out)
+            _generic_param_value(key, params[key], out)
     return out
 
 

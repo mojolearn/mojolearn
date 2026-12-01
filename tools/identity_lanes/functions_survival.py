@@ -85,7 +85,12 @@ def _functions_survival_cox_fixture(n, tag):
     c = (_hw((n,), tag + ":c", 0.0, 1.0) > 0.5).astype(np.float64)
     X = np.ascontiguousarray(np.stack([np.round(a, 3), b, c], axis=1))
     u = _hw((n,), tag + ":t", 0.0, 1.0).astype(np.float64)
-    dur = np.round(0.1 + 9.9 * u * np.exp(-0.5 * X[:, 0]), 1)
+    # The covariate's effect on the time is 1 / (1 + x/2 + x*x/8), the second-order Pade-like stand-in for
+    # exp(-x/2) on [-1, 1] (lane diverge-recipes-1, 2026-12-01; was np.exp, the platform's transcendental, whose words
+    # differ between macOS arm64 and Linux x86: the fixture must be IEEE adds, multiplies and divides only). Still
+    # positive and decreasing in x. Bits change for fn-survival-cox and fn-survival-metrics (RECORD OWED).
+    x0 = X[:, 0]
+    dur = np.round(0.1 + 9.9 * u / (1.0 + 0.5 * x0 + 0.125 * (x0 * x0)), 1)
     ev = (_hw((n,), tag + ":e", 0.0, 3.0) > 1.0).astype(np.float64)
     w = np.round(_hw((n,), tag + ":w", 0.5, 2.0).astype(np.float64), 2)
     strata = (np.arange(n) % 2).astype(np.int32)
@@ -136,7 +141,10 @@ def _(ml, X, yc, yr, Xh=None):
     conventions, Uno's C with and without tau, the cumulative/dynamic AUC at four times, the Brier scores and the
     integrated Brier score."""
     Xc, dur, ev, _w, _s, _c = _functions_survival_cox_fixture(600, "fn-survival-metrics")
-    risk = np.round(Xc @ np.array([0.8, -0.3, 0.5]), 3)
+    # lane diverge-recipes-1 (2026-12-01): the score and the curves are elementwise IEEE operations in a fixed order;
+    # they were `Xc @ beta` (the host BLAS's fold) and np.exp (the platform's transcendental), and brier, censored and
+    # ibs differed by MACHINE on both sides (sides-diverge-1). Bits change (RECORD OWED).
+    risk = np.round((Xc[:, 0] * 0.8 + Xc[:, 1] * -0.3) + Xc[:, 2] * 0.5, 3)
     # lane audit-verify (2026-11-29): one tied, comparable pair in the training rows and one in the test rows (equal
     # risk; times 1.0 and 2.0 inside every row's range, the earlier an event), so the tie rule's arm
     # (coverage-survival-metrics-ties) moves the Harrell and Uno parts for certain
@@ -148,7 +156,9 @@ def _(ml, X, yc, yr, Xh=None):
     test = (ev[400:].astype(bool), np.minimum(dur[400:], dur[:400].max()))
     rt = risk[400:]
     times = np.array([1.0, 2.0, 3.0, 4.0])
-    surv = np.ascontiguousarray(np.round(np.exp(-np.outer(np.exp(rt), times) / 10.0), 6))
+    # S(t | r) = 1 / (1 + h t / 10) with h = 1 + (r - min r) >= 1: decreasing in t and in the risk, in (0, 1]
+    hz = 1.0 + (rt - rt.min())
+    surv = np.ascontiguousarray(np.round(1.0 / (1.0 + (hz[:, None] * times[None, :]) / 10.0), 6))
     return _functions_resident(ml, "concordance_index", lambda p: dict(
         harrell=_functions_d(ml.concordance_index(dur, -risk, ev)),
         censored=_functions_d(ml.concordance_index_censored(ev.astype(bool), dur, risk)),
