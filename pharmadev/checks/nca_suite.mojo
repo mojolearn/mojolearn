@@ -44,11 +44,11 @@ def _ip(mut v: List[Int32]) -> IPtr:
 
 struct _Nca(Movable):
     """One subject's outputs and int words."""
-    var out: List[Float32]
+    var words: List[Float32]
     var ints: List[Int32]
 
     def __init__(out self):
-        self.out = List[Float32](length=PD_NCA_WORDS, fill=Float32(0))
+        self.words = List[Float32](length=PD_NCA_WORDS, fill=Float32(0))
         self.ints = List[Int32](length=PD_NCA_INTS, fill=Int32(0))
 
 
@@ -57,7 +57,7 @@ def _run(mut t: List[Float32], mut c: List[Float32], method: Int, first_tmax: Bo
     var n = len(t)
     var ws = List[Float32](length=2 * n, fill=Float32(0))
     pd_nca_subject(method, PD_ROUTE_EXTRAVASCULAR, 3, False, first_tmax, Float32(1.0e-4), _fp(t), _fp(c), 0, n, n,
-                   Float32(100.0), Float32(0), _fp(ws), _fp(r.out), _ip(r.ints), 0, 1)
+                   Float32(100.0), Float32(0), _fp(ws), _fp(r.words), _ip(r.ints), 0, 1)
     return r^
 
 
@@ -81,10 +81,10 @@ def check_triangle() raises:
     var c: List[Float32] = [0.0, 2.0, 1.0, 0.0]
     var r = _run(t, c, PD_AUC_LINEAR, True)
     require(r.ints[0] == Int32(PD_OK), "triangle status")
-    require(r.out[PD_NCA_CMAX] == Float32(2.0) and r.out[PD_NCA_TMAX] == Float32(1.0), "triangle Cmax / Tmax")
-    require(r.out[PD_NCA_TLAST] == Float32(2.0), "triangle Tlast")
-    require(r.out[PD_NCA_AUCLAST] == Float32(2.5), "triangle AUClast 1 + 1.5")
-    require(pd_is_nan(r.out[PD_NCA_LAMBDA_Z]) and r.ints[1] == Int32(0), "too few terminal points")
+    require(r.words[PD_NCA_CMAX] == Float32(2.0) and r.words[PD_NCA_TMAX] == Float32(1.0), "triangle Cmax / Tmax")
+    require(r.words[PD_NCA_TLAST] == Float32(2.0), "triangle Tlast")
+    require(r.words[PD_NCA_AUCLAST] == Float32(2.5), "triangle AUClast 1 + 1.5")
+    require(pd_is_nan(r.words[PD_NCA_LAMBDA_Z]) and r.ints[1] == Int32(0), "too few terminal points")
 
 
 def check_monoexponential() raises:
@@ -99,20 +99,20 @@ def check_monoexponential() raises:
     require(r.ints[0] == Int32(PD_OK), "mono status")
     var k = 0.2
     var auc = 10.0 / k * (exp(-k * 1.0) - exp(-k * 8.0))
-    require(_rel(r.out[PD_NCA_AUCLAST], auc) < 2e-5, "log-down AUC " + String(r.out[PD_NCA_AUCLAST]) + " vs "
+    require(_rel(r.words[PD_NCA_AUCLAST], auc) < 2e-5, "log-down AUC " + String(r.words[PD_NCA_AUCLAST]) + " vs "
             + String(auc))
-    require(_rel(r.out[PD_NCA_LAMBDA_Z], k) < 1e-4, "lambda_z " + String(r.out[PD_NCA_LAMBDA_Z]))
+    require(_rel(r.words[PD_NCA_LAMBDA_Z], k) < 1e-4, "lambda_z " + String(r.words[PD_NCA_LAMBDA_Z]))
     require(r.ints[1] == Int32(n - 1), "every point after Tmax chosen: " + String(r.ints[1]))
-    require(_rel(r.out[PD_NCA_HALF_LIFE], log(2.0) / k) < 1e-4, "half life")
-    require(_rel(r.out[PD_NCA_AUCINF_OBS], 10.0 * exp(-k) / k) < 5e-5, "AUCinf_obs " + String(r.out[PD_NCA_AUCINF_OBS]))
+    require(_rel(r.words[PD_NCA_HALF_LIFE], log(2.0) / k) < 1e-4, "half life")
+    require(_rel(r.words[PD_NCA_AUCINF_OBS], 10.0 * exp(-k) / k) < 5e-5, "AUCinf_obs " + String(r.words[PD_NCA_AUCINF_OBS]))
     # AUMC from 1 to 8 of t c(t) = 10 [(t / k + 1 / k^2) e^{-k t}] from 8 to 1
     var aumc = 10.0 * ((1.0 / k + 1.0 / (k * k)) * exp(-k) - (8.0 / k + 1.0 / (k * k)) * exp(-8.0 * k))
-    require(_rel(r.out[PD_NCA_AUMCLAST], aumc) < 5e-5, "AUMClast " + String(r.out[PD_NCA_AUMCLAST]) + " vs "
+    require(_rel(r.words[PD_NCA_AUMCLAST], aumc) < 5e-5, "AUMClast " + String(r.words[PD_NCA_AUMCLAST]) + " vs "
             + String(aumc))
     var again = _run(t, c, PD_AUC_LINUP_LOGDOWN, True)
     for w in range(PD_NCA_WORDS):
-        var a = r.out[w]
-        var b = again.out[w]
+        var a = r.words[w]
+        var b = again.words[w]
         require((pd_is_nan(a) and pd_is_nan(b)) or a == b, "a second run gives the same words")
 
 
@@ -125,10 +125,10 @@ def check_biexponential_selection() raises:
         c[i] = Float32(20.0 * exp(-1.5 * tt) + 2.0 * exp(-0.1 * tt))
     var r = _run(times, c, PD_AUC_LINUP_LOGDOWN, True)
     require(r.ints[0] == Int32(PD_OK), "biexponential status")
-    require(_rel(r.out[PD_NCA_LAMBDA_Z], 0.1) < 0.02, "terminal lambda_z " + String(r.out[PD_NCA_LAMBDA_Z]))
+    require(_rel(r.words[PD_NCA_LAMBDA_Z], 0.1) < 0.02, "terminal lambda_z " + String(r.words[PD_NCA_LAMBDA_Z]))
     require(r.ints[1] >= Int32(3) and r.ints[1] < Int32(n - 1), "the distribution phase left out: "
             + String(r.ints[1]) + " points")
-    require(r.out[PD_NCA_ADJ_R_SQUARED] > Float32(0.999), "adjusted R^2")
+    require(r.words[PD_NCA_ADJ_R_SQUARED] > Float32(0.999), "adjusted R^2")
 
 
 def check_tmax_ties() raises:
@@ -136,8 +136,8 @@ def check_tmax_ties() raises:
     var c: List[Float32] = [0.0, 3.0, 3.0, 2.0, 1.0, 0.5, 0.25]
     var first = _run(t, c, PD_AUC_LINUP_LOGDOWN, True)
     var last = _run(t, c, PD_AUC_LINUP_LOGDOWN, False)
-    require(first.out[PD_NCA_TMAX] == Float32(1.0), "first Tmax")
-    require(last.out[PD_NCA_TMAX] == Float32(2.0), "last Tmax")
+    require(first.words[PD_NCA_TMAX] == Float32(1.0), "first Tmax")
+    require(last.words[PD_NCA_TMAX] == Float32(2.0), "last Tmax")
 
 
 def check_missing_sample_skipped() raises:
@@ -149,8 +149,8 @@ def check_missing_sample_skipped() raises:
     var b = _run(t2, c2, PD_AUC_LINUP_LOGDOWN, True)
     require(a.ints[1] == b.ints[1], "the same terminal points")
     for w in range(PD_NCA_WORDS):
-        var x = a.out[w]
-        var y = b.out[w]
+        var x = a.words[w]
+        var y = b.words[w]
         require((pd_is_nan(x) and pd_is_nan(y)) or x == y, "word " + String(w) + " with and without the NaN row")
 
 
@@ -165,11 +165,11 @@ def check_refusals() raises:
     require(r2.ints[0] == Int32(PD_ERR_CONC) and r2.ints[1] == Int32(1), "negative concentration refused at row 1")
 
 
-def _be(design: Int, mut test: List[Float64], n_t: Int, mut ref: List[Float64], n_r: Int,
+def _be(design: Int, mut test: List[Float64], n_t: Int, mut refv: List[Float64], n_r: Int,
         mut seq: List[Int32]) raises -> List[Float64]:
     var dst = List[Float64](length=PD_BE_WORDS, fill=0.0)
     var err = List[Int32](length=2, fill=Int32(0))
-    pd_be_run(design, Int(test.unsafe_ptr()), n_t, Int(ref.unsafe_ptr()), n_r, Int(seq.unsafe_ptr()), 1, 0.05, 0.8,
+    pd_be_run(design, Int(test.unsafe_ptr()), n_t, Int(refv.unsafe_ptr()), n_r, Int(seq.unsafe_ptr()), 1, 0.05, 0.8,
               1.25, Int(dst.unsafe_ptr()), Int(err.unsafe_ptr()))
     require(err[0] == Int32(0), "bioequivalence refusal " + String(err[0]))
     return dst^
@@ -178,11 +178,11 @@ def _be(design: Int, mut test: List[Float64], n_t: Int, mut ref: List[Float64], 
 def check_bioequivalence_paired() raises:
     var deltas: List[Float64] = [0.1, -0.1, 0.2, -0.2]
     var test = List[Float64](length=4, fill=0.0)
-    var ref = List[Float64](length=4, fill=1.0)
+    var refv = List[Float64](length=4, fill=1.0)
     for i in range(4):
         test[i] = exp(deltas[i])
     var seq = List[Int32](length=4, fill=Int32(0))
-    var r = _be(PD_BE_PAIRED, test, 4, ref, 4, seq)
+    var r = _be(PD_BE_PAIRED, test, 4, refv, 4, seq)
     require(abs(r[PD_BE_POINT] - 1.0) < 1e-12, "paired point estimate " + String(r[PD_BE_POINT]))
     require(r[PD_BE_DF] == 3.0, "paired df")
     var se = sqrt(0.1 / 3.0 / 4.0)

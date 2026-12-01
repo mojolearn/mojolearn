@@ -111,9 +111,9 @@ def pd_lz_fit(t: FPtr, c: FPtr, r0: Int, r1: Int, tmax: Float32, allow_tmax: Boo
             t_first = t[r]
             got += 1
         r -= 1
-    var fn = Float32(n)
-    var xbar = pk_q(st, fn)
-    var ybar = pk_q(sy, fn)
+    var nf = Float32(n)
+    var xbar = pk_q(st, nf)
+    var ybar = pk_q(sy, nf)
     var sxx = Float32(0)
     var sxy = Float32(0)
     var syy = Float32(0)

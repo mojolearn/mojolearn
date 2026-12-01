@@ -138,8 +138,8 @@ def check_equilibrium() raises:
     var state_of: List[Int] = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     for t in range(12):
         var ct = Float64(e.conc[PB_CONC + state_of[t]])
-        var out = ct * bp / Float64(phys[PB_KP0 + kp_of[t]])
-        require(abs(out - c_ven) <= 1e-3 * c_ven, "tissue state " + String(state_of[t]) + ": " + String(out)
+        var leaving = ct * bp / Float64(phys[PB_KP0 + kp_of[t]])
+        require(abs(leaving - c_ven) <= 1e-3 * c_ven, "tissue state " + String(state_of[t]) + ": " + String(leaving)
                 + " vs venous " + String(c_ven))
     require(abs(Float64(e.conc[PB_CONC + PB_N]) - c_ven / bp) <= 1e-5 * c_ven / bp, "venous plasma column")
 
