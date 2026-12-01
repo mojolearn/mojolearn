@@ -202,3 +202,40 @@ def test_stft_family_shapes_and_refusals():
         signal.spectrogram(x, mode="magnitude")
     with pytest.raises(ValueError, match="same shape"):
         signal.csd(x, x[:2])
+
+
+def test_wavelet_shapes_and_refusals():
+    x = np.zeros((2, 37), dtype=np.float32)
+    ca, cd = signal.dwt(x, "db2")
+    assert np.asarray(ca).shape == (2, 19) and np.asarray(cd).shape == (2, 19)
+    assert np.asarray(signal.idwt(ca, cd, "db2")).shape == (2, 36)
+    assert np.asarray(signal.idwt(None, cd, "db2")).shape == (2, 36)
+    coeffs = signal.wavedec(x, "haar", level=2)
+    assert len(coeffs) == 3 and np.asarray(coeffs[0]).shape == (2, 10)
+    assert np.asarray(signal.waverec(coeffs, "haar")).shape[0] == 2
+    wp = signal.WaveletPacket(np.zeros(32, dtype=np.float32), "haar", maxlevel=2)
+    assert [n.path for n in wp.get_level(2)] == ["aa", "ad", "da", "dd"]
+    assert [n.path for n in wp.get_level(2, "freq")] == ["aa", "ad", "dd", "da"]
+    coefs, freqs = signal.cwt(np.zeros(40, dtype=np.float32), [1.0, 2.0], "morl")
+    assert np.asarray(coefs).shape == (2, 40) and np.asarray(freqs).dtype == np.float64
+    with pytest.raises(ValueError, match="not available"):
+        signal.dwt(x, "sym8")
+    with pytest.raises(ValueError, match="Unknown wavelet name"):
+        signal.dwt(x, "db99x")
+    with pytest.raises(ValueError, match="not available"):
+        signal.dwt(x, "db2", mode="periodization")
+    with pytest.raises(ValueError, match="too small"):
+        signal.cwt(np.zeros(40, dtype=np.float32), [0.01], "morl")
+
+
+def test_changepoint_forms_and_refusals():
+    x = np.r_[np.zeros(20), np.ones(20) * 5.0, np.ones(20) * -2.0]
+    assert signal.Pelt(model="l2", jump=5).fit(x).predict(pen=1.0) == [20, 40, 60]
+    s_pos, s_neg = signal.cusum(np.r_[np.zeros(5), np.ones(5)].astype(np.float32), k=0.25)
+    assert np.asarray(s_pos).tolist() == [0.0] * 5 + [0.75, 1.5, 2.25, 3.0, 3.75]
+    R, maxes = signal.online_changepoint_detection(x[:30], lam=50.0)
+    assert np.asarray(R).shape == (31, 31) and np.asarray(maxes).dtype == np.int64
+    with pytest.raises(ValueError, match="model"):
+        signal.Pelt(model="rbf").fit(x)
+    with pytest.raises(ValueError):
+        signal.Pelt().fit(x).predict(pen=-1.0)
