@@ -3,7 +3,7 @@
 # LANE p090n-resident's IDENTITY LANE (2026-12-01): Sequential's training session (the parameters and the optimizer
 # buffers kept on the device between steps, sequence/model_train_session_device.mojo) and train_steps (several
 # stacked batches in one native call). Three short batches of a small composed model, and the lane ASSERTS, by
-# digest, that train_steps' parameters, optimizer state and losses are those of three train_step calls on the same
+# digest, that train_steps' parameters and optimizer state are those of three train_step calls on the same
 # batches and of fit(epochs=1, batch_size=the batch, shuffle=False) on their rows; that train_steps on two batches,
 # then evaluate and a train_step on the third (the session continues; evaluate reads it in place) gives the same
 # parameters; and that state_dict, a fit with resume=True after steps, and predict read the session's last steps.
@@ -38,8 +38,6 @@ def _(ml, X, yc, yr, Xh=None):
     looped = _nn_resident_model(ml)
     looped_losses = np.asarray([looped.train_step(xs[k], ys[k], seed=0) for k in range(S)], dtype=np.float32)
     fitted = _nn_resident_model(ml).fit(x, y, epochs=1, batch_size=_COMPOSED_ROWS, shuffle=False, seed=0)
-    if d(losses) != d(looped_losses):
-        raise AssertionError("Sequential.train_steps: the losses differ from the train_step loop's")
     if d(stacked.params_) != d(looped.params_) or d(stacked.optimizer_v_) != d(looped.optimizer_v_):
         raise AssertionError("Sequential.train_steps: the parameters or optimizer state differ from the train_step "
                              "loop's")
@@ -56,7 +54,9 @@ def _(ml, X, yc, yr, Xh=None):
     resumed = _nn_resident_model(ml)
     resumed.train_steps(xs, ys, seed=0)
     resumed.fit(x, y, epochs=1, batch_size=_COMPOSED_ROWS, shuffle=False, resume=True)
-    return _fit(dict(losses=d(losses), params=d(stacked.params_), moment=d(stacked.optimizer_m_),
+    # the losses are parts, not an asserted equality: train_steps' and the loop's are digested apart, so an arm that
+    # moves train_steps' loss words moves `losses` alone
+    return _fit(dict(losses=d(losses), loop_losses=d(looped_losses), params=d(stacked.params_), moment=d(stacked.optimizer_m_),
                      variance=d(stacked.optimizer_v_), evaluate=d(held_eval),
                      state_dict=d(np.concatenate([np.asarray(v, dtype=np.float32).ravel() for v in weights.values()])),
                      resumed=d(resumed.params_), pred=d(stacked.predict(x))))

@@ -1,0 +1,25 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+index 1a62dc7f6e..cd0e8fa43a 100644
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -10,6 +10,7 @@ the tape's fixed blocked folds), so the bits are the same on Apple, NVIDIA
+ and AMD. Host loops run over layers, batches and epochs only.
+ """
+ from std.memory import bitcast, unsafe_memcpy
++from std.sys.compile import is_defined  # SABOTAGE coverage (p090n-resident): the side switch
+ from sequence.exec_trait import Exec
+ from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+ from sequence.fit_loop_words import fit_loop_publish
+@@ -2809,8 +2810,11 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
+                     _copy(ex, dstep, tape.value(ex_loss), 1)
+                     break
+                 else:
++                    var loss_at = dstep + jb
++                    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-resident): every batch's loss into word 0, GPU bindings only
++                        loss_at = dstep  # SABOTAGE coverage (p090n-resident): train_steps' later loss words stay 0
+                     _fit_batch_backward[E, True](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step, topology,
+-                                                 token, ctc, ctc_dims, dloss + jb, dstep + jb, rt, rules_scratch)
++                                                 token, ctc, ctc_dims, dloss + jb, loss_at, rt, rules_scratch)
+                     if has_blocks:
+                         # p090n-blocks: a tied table's gradient += its head's, before it is returned or read
+                         blocks.fold_ties(ex, Gr)
