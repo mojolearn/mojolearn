@@ -1234,10 +1234,6 @@ def identical_mish_vjp(g: Float32, x: Float32) -> Float32:
 # (autograd/import_ops.mojo _extra_unary_value / _extra_unary_vjp_value), hence the Sequential layers 83 .. 92
 # (autograd/nn_extra.mojo) on the host column and every device. Each word is a function of its own input word, so
 # there is no order to declare. Products are `identical_mul`, every result is flushed.
-#
-# `-D MOJOLEARN_NN_EXTRA_SABOTAGE` is the family's fault-injection arm (a test define, never a product build):
-# selu loses its scale on the positive side and softsign's derivative loses the square of its denominator.
-comptime NN_EXTRA_SABOTAGE = is_defined["MOJOLEARN_NN_EXTRA_SABOTAGE"]()
 
 #: PyTorch's SELU constants (torch/nn/functional.py selu): alpha, scale and their product, each rounded once
 comptime SELU_ALPHA = Float32(1.6732632423543772)
@@ -1263,8 +1259,6 @@ def identical_hardtanh_vjp(g: Float32, x: Float32, low: Float32, high: Float32) 
 def identical_selu(x: Float32) -> Float32:
     """`scale * x` for x > 0, else `scale * alpha * (exp(x) - 1)` (PyTorch's SELU)."""
     if x > Float32(0):
-        comptime if NN_EXTRA_SABOTAGE:
-            return x
         return _act_mul(SELU_SCALE, x)
     return _act_mul(SELU_NEGATIVE, ftz(ftz(identical_exp(x)) - Float32(1)))
 
@@ -1310,8 +1304,6 @@ def identical_softsign(x: Float32) -> Float32:
 def identical_softsign_vjp(g: Float32, x: Float32) -> Float32:
     """g / (1 + |x|)^2."""
     var d = _act_one_plus_abs(x)
-    comptime if NN_EXTRA_SABOTAGE:
-        return ftz(identical_div(g, d))
     return ftz(identical_div(g, _act_mul(d, d)))
 
 
