@@ -129,7 +129,22 @@ def _checks_generic_recipe(name, Xp, ycp, yrp):
         for j in range(Xp.shape[1]):  # small-loop(the fixture's four features)
             diff = (Xp[:, j][:, None] - Xp[:, j][None, :]).astype(np.float32)
             d = (d + diff * diff).astype(np.float32)
-        return np.ascontiguousarray(np.exp(-d).astype(np.float32))
+        # 1 / (1 + d), float32 (lane diverge-recipes-1, 2026-12-01; was exp(-d)): NumPy's exp is the platform's
+        # (its SIMD tables differ between macOS arm64 and Linux x86), so the matrix, and the DiffusionMap,
+        # Louvain and PageRank answers, differed by MACHINE on both sides (sides-diverge-1). An add and a divide
+        # are correctly rounded everywhere: the same words on every host. Still symmetric, strictly positive,
+        # 1 on the diagonal and decreasing in the distance. Bits change on every column (RECORD OWED).
+        one = np.float32(1.0)
+        return np.ascontiguousarray((one / (one + d)).astype(np.float32))
+
+    def gram():
+        # X'X + 4 I, float32, summed row by row in row order (lane diverge-recipes-1, 2026-12-01; was `Xp.T @ Xp`,
+        # whose fold order is the host BLAS's: OpenBLAS on Linux, Accelerate on macOS). Elementwise products and
+        # adds are correctly rounded, so every host builds the same words. Bits change (RECORD OWED).
+        g = (np.float32(4.0) * np.eye(Xp.shape[1], dtype=np.float32)).astype(np.float32)
+        for i in range(rows):  # small-loop(the fixture's 64 rows, a fixed fold order)
+            g = (g + (Xp[i][:, None] * Xp[i][None, :]).astype(np.float32)).astype(np.float32)
+        return np.ascontiguousarray(g)
 
     def series2():
         return np.ascontiguousarray(np.stack([yrp, yrp[::-1]], axis=1).astype(np.float32))
@@ -160,9 +175,7 @@ def _checks_generic_recipe(name, Xp, ycp, yrp):
         "Leiden": lambda: {"fit": (affinity(),)},
         "PageRank": lambda: {"fit": (affinity(),)},
         "PAGA": lambda: {"fit": (affinity(), np.ascontiguousarray(np.arange(rows, dtype=np.int64) % 4))},
-        "Cholesky": lambda: {"fit": (np.ascontiguousarray((Xp.T @ Xp + np.float32(4.0) * np.eye(Xp.shape[1],
-                                                                                              dtype=np.float32))
-                                                          .astype(np.float32)),)},
+        "Cholesky": lambda: {"fit": (gram(),)},
         "IVFIndex": lambda: {"params": dict(lists)},
         "IVFSQIndex": lambda: {"params": dict(lists)},
         "IVFRaBitQIndex": lambda: {"params": dict(lists)},

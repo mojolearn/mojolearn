@@ -183,7 +183,11 @@ def _(ml, X, yc, yr, Xh=None):
     more than one block of the blocked running minimum and maximum); Benjamini-Hochberg along axis 0,
     Benjamini-Yekutieli along axis 1 and over all values; every multipletests method at alpha 0.1, the sorted
     input and the sorted output forms."""
-    u = np.asarray(_hw((2500, 4), "fn-stats-fdr:p", 0.0, 1.0), dtype=np.float64) ** 3
+    # the cube as two IEEE multiplies (lane diverge-recipes-1, 2026-12-01; was `** 3`, which NumPy hands to the
+    # platform's pow(): its words differ between macOS arm64 and Linux x86, so every part of this host-only lane
+    # differed between the arm64 and the x86 CPU column, sides-diverge-1). Bits change (RECORD OWED).
+    v = np.asarray(_hw((2500, 4), "fn-stats-fdr:p", 0.0, 1.0), dtype=np.float64)
+    u = (v * v) * v
     u[::5] = np.round(u[::5], 3)
     ps = np.ascontiguousarray(u)  # lane stats-kit-2: float64 p-values, as the corrections admit them
     col = np.ascontiguousarray(ps[:, 0])

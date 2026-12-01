@@ -150,7 +150,13 @@ NOT_STATE = ("input_copied_", "fortran_copied_", "last_shards_", "used_query_til
              # `h_last_`, `k_last_`, `v_last_`, `theta_last_`; bindings/mamba_public_native_door.mojo writes them
              # after every call): "reporting values, not the resumption state". Hashed, they moved `digest_` across
              # one read-only forward (L40S smoke of round 12, generic-digest-sequence; lane smoke4-recipes-1)
-             "h_last_", "k_last_", "v_last_", "theta_last_")
+             "h_last_", "k_last_", "v_last_", "theta_last_",
+             # the Boruvka round count of the linkage that ran (AgglomerativeClustering, HDBSCAN): the GPU solver's
+             # rounds, -1 on the host route (hierarchy/linkage_fit_host_impl.mojo writes -1; the host takes Prim's
+             # walk to the same tree). A record of the route, not of the model, so it was in TRAINING and moved
+             # training_digest_ between the GPU and the CPU column (generic-digest-other, sides-diverge-1; lane
+             # diverge-recipes-1, 2026-12-01). training_digest_ bits change for these two classes on every column.
+             "n_boruvka_rounds_")
 
 #: class name -> the public names (ending in "_") that record the class's last
 #: answer call, not what was fitted, where the same name is fitted state in
@@ -175,7 +181,7 @@ TRAINING = (
     "loss_", "loss_curve_", "losses_", "validation_loss_curve_", "validation_scores_", "best_loss_",
     "best_validation_score_", "training_loss_", "error_", "reconstruction_err_", "objective_", "dual_gap_", "kl_divergence_", "stress_",
     "lower_bound_", "converged_", "stopped_early_", "retcode_", "info_", "sse_", "criterion_",
-    "log_marginal_likelihood_value_", "n_boruvka_rounds_",
+    "log_marginal_likelihood_value_",
     # the optimizer's state, which only a resumed fit reads
     "optimizer_m_", "optimizer_v_", "optimizer_runs_",
     # the third state buffer (centered RMSprop with momentum; None for every other optimizer)

@@ -28,6 +28,16 @@ def _sor_first(r):
     return np.asarray(r)
 
 
+def _sor_log_softmax(ml, z0, axis):
+    """Log-probabilities of `z0` along `axis`, computed by the product's Session.log_softmax (lane diverge-recipes-1,
+    2026-12-01). They were `z0 - log(sum(exp(z0)))` in NumPy, whose exp and log are the platform's (SIMD tables that
+    differ between macOS arm64 and Linux x86): ops-layer-losses (kl_div, nll) and ops-layer-ctc (grad) differed by
+    MACHINE on both sides (sides-diverge-1). The input is now the product's words, which every column computes alike.
+    Bits change on every column (RECORD OWED)."""
+    with ml.ops.Session(numeric_mode="identical") as s:
+        return np.ascontiguousarray(np.asarray(s.numpy(s.log_softmax(s.tensor(z0), axis=axis)), dtype=np.float32))
+
+
 def _sor_backward(s, outs, key):
     """sum(c_k * out_k) over the outputs with fixed weights, then backward; returns the loss handle."""
     loss = None
@@ -158,7 +168,7 @@ def _(ml, X, yc, yr, Xh=None):
     p0 = _hw((3, 4), "sor-loss:p", -2.0, 2.0)
     t0 = _hw((3, 4), "sor-loss:t", -2.0, 2.0)
     z0 = _hw((3, 4), "sor-loss:z", -1.0, 1.0)
-    lp0 = (z0 - np.log(np.exp(z0).sum(axis=1, keepdims=True))).astype(np.float32)  # cpu-route: lane input
+    lp0 = _sor_log_softmax(ml, z0, 1)
     q0 = np.asarray([[0.5, 0.25, 0.25, 0.0], [0.1, 0.2, 0.3, 0.4], [0.25, 0.25, 0.25, 0.25]], np.float32)
     y0 = np.asarray([[1, 0, 1, 0], [0, 0, 1, 1], [1, 1, 0, 0]], np.float32)
     parts = {}
@@ -186,7 +196,7 @@ def _(ml, X, yc, yr, Xh=None):
     input length, and an empty target; targets and lengths given as ids, then as float tensors (the same words);
     'mean' and 'sum'. Parts: the two losses and the gradient of the log-probabilities; then a Program run."""
     z0 = _hw((5, 3, 4), "sor-ctc:z", -1.0, 1.0)
-    lp0 = np.ascontiguousarray((z0 - np.log(np.exp(z0).sum(axis=2, keepdims=True))).astype(np.float32))  # cpu-route
+    lp0 = _sor_log_softmax(ml, z0, 2)
     tg = np.asarray([[1, 1, 2], [3, 0, 0], [0, 0, 0]], np.int64)
     il = np.asarray([5, 4, 5], np.int64)
     tl = np.asarray([3, 1, 0], np.int64)
