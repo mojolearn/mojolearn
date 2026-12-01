@@ -498,3 +498,76 @@ def emit_row(r: Int, counts: WPI, picks: WPI, ratio: Int, srow: WPI, visit: WPI,
             mean_c = dadd(mean_c, y[Int(row)])
     if has_y:
         yeff[Int(mstart[r])] = dsub(y[Int(visit[r])], ddiv(mean_c, dfrom_int(got)))
+
+
+# ---------------------------------------------------------------- the doubly robust learner (causal/dr.mojo)
+
+#: The DR statistics vector: the folds of phi, T and the ATT terms, of the two squared spreads, then the estimates.
+comptime DRS_PHI = 0
+comptime DRS_N1 = 1
+comptime DRS_A = 2
+comptime DRS_SQ = 3
+comptime DRS_SQ2 = 4
+comptime DRS_ATE = 5
+comptime DRS_ATT = 6
+comptime DRS_ATE_SE = 7
+comptime DRS_ATT_SE = 8
+comptime DRS_COUNT = 9
+
+
+@always_inline
+def dr_pseudo_row(i: Int, y: WP64, t: WP64, e: WP64, m0: WP64, m1: WP64, n: Int, cols: WP64):
+    """Row i's pseudo-outcome phi, its ATT term a and its treatment flag (three vectors of n words of `cols`,
+    zeroed by the caller): phi = mu1 - mu0 + T (Y - mu1) / e - (1 - T) (Y - mu0) / (1 - e)."""
+    var ei = e[i]
+    var base = dsub(m1[i], m0[i])
+    var r0 = dsub(y[i], m0[i])
+    if deq(t[i], D64_ONE):
+        cols[i] = dadd(base, ddiv(dsub(y[i], m1[i]), ei))
+        cols[n + i] = r0
+        cols[2 * n + i] = D64_ONE
+    else:
+        cols[i] = dsub(base, ddiv(r0, dsub(D64_ONE, ei)))
+        cols[n + i] = dneg(dmul(ddiv(ei, dsub(D64_ONE, ei)), r0))
+
+
+@always_inline
+def dr_estimates(st: WP64, n: Int):
+    """ATE = fold(phi) / n, ATT = fold(a) / fold(T)."""
+    st[DRS_ATE] = ddiv(st[DRS_PHI], dfrom_int(n))
+    st[DRS_ATT] = ddiv(st[DRS_A], st[DRS_N1])
+
+
+@always_inline
+def dr_spread_row(i: Int, cols: WP64, n: Int, st: WP64, sq: WP64):
+    """(phi - ATE)^2 and psi^2, psi = (n / n1) (a - ATT T), into two vectors of n words of `sq`."""
+    var dv = dsub(cols[i], st[DRS_ATE])
+    sq[i] = dmul(dv, dv)
+    var psi = dmul(ddiv(dfrom_int(n), st[DRS_N1]), dsub(cols[n + i], dmul(st[DRS_ATT], cols[2 * n + i])))
+    sq[n + i] = dmul(psi, psi)
+
+
+@always_inline
+def dr_errors(st: WP64, n: Int):
+    """se(ATE) = sqrt(fold((phi - ATE)^2) / (n - 1) / n), se(ATT) = sqrt(fold(psi^2)) / n."""
+    st[DRS_ATE_SE] = sqrt_canon(ddiv(ddiv(st[DRS_SQ], dfrom_int(n - 1)), dfrom_int(n)))
+    st[DRS_ATT_SE] = ddiv(sqrt_canon(st[DRS_SQ2]), dfrom_int(n))
+
+
+# ---------------------------------------------------------------- the meta-learners (causal/meta.mojo)
+
+
+@always_inline
+def x_impute_row(i: Int, y: WP64, t: WP64, z0: WPF, z1: WPF, dst: WP64):
+    """The X-learner's imputed effect of row i: Y - mu0(x) treated, mu1(x) - Y control (mu the float32 decision
+    widened)."""
+    if deq(t[i], D64_ONE):
+        dst[i] = dsub(y[i], dfrom_f32(z0[i]))
+    else:
+        dst[i] = dsub(dfrom_f32(z1[i]), y[i])
+
+
+@always_inline
+def x_blend_word(g: D64, tau0: D64, tau1: D64) -> D64:
+    """g tau0 + (1 - g) tau1, products pinned."""
+    return dadd(dmul(g, tau0), dmul(dsub(D64_ONE, g), tau1))
