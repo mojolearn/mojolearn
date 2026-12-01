@@ -27,7 +27,16 @@ Connected regions and binary morphology take an image of 1 to 3 dimensions:
 * :func:`binary_erosion`, :func:`binary_dilation`, :func:`binary_opening`, :func:`binary_closing` and
   :func:`binary_fill_holes` (``scipy.ndimage``).
 
-Metric results are float32, like MONAI's; masks are uint8 0 and 1. The computation runs on the installation's device, or on the CPU with
+Registration aligns a moving image to a fixed one, in array-index coordinates:
+
+* :func:`register_rigid` and :func:`register_affine` (SimpleITK's registration method's names: the
+  ``'mean_squares'`` or ``'correlation'`` metric, a fixed number of gradient-descent steps per level of a
+  multi-resolution pyramid of ``shrink_factors`` and ``smoothing_sigmas``) return the
+  ``(matrix, offset)`` pair :func:`affine_transform` (``scipy.ndimage.affine_transform``) applies;
+* :func:`demons_registration` (SimpleITK's ``DemonsRegistrationFilter``) returns a displacement field
+  ``(ndim, *shape)``, which :func:`warp` applies and :func:`compose_displacement_fields` chains.
+
+Metric results are float32, like MONAI's; masks are uint8 0 and 1; images and fields are float32. The computation runs on the installation's device, or on the CPU with
 ``device='cpu'``. In ``identical`` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
 Examples
@@ -44,7 +53,8 @@ from . import _native_family_bridge as _medimg_bridge
 __all__ = ["compute_dice", "compute_iou", "get_confusion_matrix", "compute_confusion_matrix_metric",
            "compute_volume_similarity", "compute_hausdorff_distance", "compute_average_surface_distance",
            "label", "region_sizes", "get_largest_connected_component_mask", "binary_fill_holes", "binary_erosion",
-           "binary_dilation", "binary_opening", "binary_closing"]
+           "binary_dilation", "binary_opening", "binary_closing", "register_rigid", "register_affine",
+           "demons_registration", "affine_transform", "warp", "compose_displacement_fields"]
 
 # The medimg bindings (the GPU image and its CPU identical image), connected once, at this module's import, never
 # on a call.
@@ -583,3 +593,256 @@ def binary_closing(input, structure=None, iterations=1, output=None, origin=0, m
     """
     return _morph(15, input, structure, iterations, mask, output, border_value, origin, brute_force, numeric_mode,
                   device)
+
+
+def _register(op, fixed, moving, metric, learning_rate, number_of_iterations, shrink_factors, smoothing_sigmas,
+              numeric_mode, device):
+    return _DOOR(op, (None, fixed, moving, metric, learning_rate, number_of_iterations, shrink_factors,
+                      smoothing_sigmas, numeric_mode, device), _CONTEXT)
+
+
+def register_rigid(fixed, moving, metric="mean_squares", learning_rate=1.0, number_of_iterations=100,
+                   shrink_factors=(4, 2, 1), smoothing_sigmas=(2.0, 1.0, 0.0), *, numeric_mode=None, device=None):
+    """Rigid registration: the rotation and translation that best map ``fixed`` onto ``moving``.
+
+    The transform maps a fixed-image index ``x`` to the moving-image index ``R (x - c) + c + t``, with ``c`` the
+    fixed image's centre, ``R`` a rotation (one angle in 2-D; in 3-D three angles composed as in SimpleITK's
+    ``Euler3DTransform``) and ``t`` a translation. Each pyramid level smooths both images with a Gaussian of
+    ``smoothing_sigmas`` voxels and shrinks them by ``shrink_factors``, then takes ``number_of_iterations``
+    gradient-descent steps of the metric (every step runs: there is no early stop). The rotation's step is scaled
+    by the inverse variance of the fixed image's centred index, so ``learning_rate`` moves angles and
+    translations alike in voxels at the image's edge.
+
+    Parameters
+    ----------
+    fixed, moving : array_like
+        Images of 1 to 3 dimensions (the same number), any numeric dtype.
+    metric : {'mean_squares', 'correlation'}, default 'mean_squares'
+        SimpleITK's ``SetMetricAsMeanSquares`` (the mean of (m - f)^2) or ``SetMetricAsCorrelation`` (minus the
+        squared normalized cross-correlation), over the fixed voxels that map inside the moving image.
+    learning_rate : float, default 1.0
+        The gradient-descent step.
+    number_of_iterations : int, default 100
+        Steps per pyramid level.
+    shrink_factors : sequence of int, default (4, 2, 1)
+        One factor per level, coarse to fine (at most 8 levels).
+    smoothing_sigmas : sequence of float, default (2.0, 1.0, 0.0)
+        The Gaussian's standard deviation in voxels, one per level.
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    matrix : mojolearn.Array
+        float32 ``(ndim, ndim)``.
+    offset : mojolearn.Array
+        float32 ``(ndim,)``: ``affine_transform(moving, matrix, offset, output_shape=fixed.shape)`` resamples the
+        moving image onto the fixed one.
+    metric_values : mojolearn.Array
+        float32, the metric at the last step of each level.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> yy, xx = np.mgrid[:64, :64]
+    >>> fixed = np.exp(-((yy - 30) ** 2 + (xx - 34) ** 2) / 80.0).astype(np.float32)
+    >>> moving = np.roll(fixed, (3, -2), axis=(0, 1))
+    >>> matrix, offset, values = mojolearn.medimg.register_rigid(fixed, moving, learning_rate=20.0)
+    """
+    return _register(16, fixed, moving, metric, learning_rate, number_of_iterations, shrink_factors,
+                     smoothing_sigmas, numeric_mode, device)
+
+
+def register_affine(fixed, moving, metric="mean_squares", learning_rate=1.0, number_of_iterations=100,
+                    shrink_factors=(4, 2, 1), smoothing_sigmas=(2.0, 1.0, 0.0), *, numeric_mode=None, device=None):
+    """Affine registration: the matrix and translation that best map ``fixed`` onto ``moving``.
+
+    The transform maps a fixed-image index ``x`` to the moving-image index ``A (x - c) + c + t``; the matrix
+    entries' steps are scaled as :func:`register_rigid` scales its angles. Every other parameter and the result are
+    :func:`register_rigid`'s.
+
+    Parameters
+    ----------
+    fixed, moving, metric, learning_rate, number_of_iterations, shrink_factors, smoothing_sigmas
+        As in :func:`register_rigid`.
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    matrix, offset, metric_values : mojolearn.Array
+        As in :func:`register_rigid`.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> zz, yy, xx = np.mgrid[:24, :24, :24]
+    >>> fixed = np.exp(-((zz - 12) ** 2 + (yy - 11) ** 2 + (xx - 13) ** 2) / 30.0).astype(np.float32)
+    >>> matrix, offset, _ = mojolearn.medimg.register_affine(fixed, fixed, shrink_factors=(2, 1),
+    ...                                                       smoothing_sigmas=(1.0, 0.0))
+    """
+    return _register(17, fixed, moving, metric, learning_rate, number_of_iterations, shrink_factors,
+                     smoothing_sigmas, numeric_mode, device)
+
+
+def demons_registration(fixed, moving, number_of_iterations=50, standard_deviations=1.0,
+                        initial_displacement_field=None, *, numeric_mode=None, device=None):
+    """Deformable registration by Thirion's demons (SimpleITK ``DemonsRegistrationFilter``).
+
+    Every iteration moves each voxel's displacement ``u`` by ``(f - m) grad f / (|grad f|^2 + (f - m)^2)``, with
+    ``m`` the moving image read at ``x + u`` (linear interpolation) and ``grad f`` the fixed image's central
+    difference, then smooths every plane of the field with a Gaussian of ``standard_deviations`` voxels. Every
+    iteration runs (there is no early stop on the RMS change).
+
+    Parameters
+    ----------
+    fixed, moving : array_like
+        Images of the same shape, 1 to 3 dimensions.
+    number_of_iterations : int, default 50
+        The iterations.
+    standard_deviations : float, default 1.0
+        The Gaussian's standard deviation in voxels (one value for every axis); 0 does not smooth.
+    initial_displacement_field : array_like, optional
+        A starting field of shape ``(ndim, *fixed.shape)``; None starts from zero.
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    mojolearn.Array
+        float32 ``(ndim, *fixed.shape)``: plane ``i`` is the displacement along axis ``i`` in voxels, so
+        ``warp(moving, field)`` is the moving image registered to the fixed one.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> yy, xx = np.mgrid[:48, :48]
+    >>> fixed = np.exp(-((yy - 24) ** 2 + (xx - 24) ** 2) / 60.0).astype(np.float32)
+    >>> moving = np.exp(-((yy - 26) ** 2 + (xx - 23) ** 2) / 60.0).astype(np.float32)
+    >>> field = mojolearn.medimg.demons_registration(fixed, moving, number_of_iterations=100)
+    """
+    return _DOOR(18, (None, fixed, moving, number_of_iterations, standard_deviations, initial_displacement_field,
+                      numeric_mode, device), _CONTEXT)
+
+
+def affine_transform(input, matrix, offset=0.0, output_shape=None, output=None, order=3, mode="constant",
+                     cval=0.0, prefilter=True, *, numeric_mode=None, device=None):
+    """Apply an affine transform (``scipy.ndimage.affine_transform``): output voxel ``o`` reads the input at
+    ``matrix @ o + offset``.
+
+    Parameters
+    ----------
+    input : array_like
+        An image of 1 to 3 dimensions.
+    matrix : array_like
+        ``(ndim, ndim)``, a diagonal ``(ndim,)``, or a homogeneous ``(ndim + 1, ndim + 1)`` matrix (its last column
+        is then the offset).
+    offset : float or sequence of float, default 0.0
+        The offset, one value or one per axis.
+    output_shape : sequence of int, optional
+        The output's shape; None is the input's.
+    output : None
+        A new array is always returned.
+    order : int, default 3
+        Spline order 0 to 5.
+    mode : str, default 'constant'
+        scipy's boundary modes: ``'constant'``, ``'nearest'``, ``'reflect'``, ``'grid-mirror'``, ``'mirror'``,
+        ``'wrap'``, ``'grid-wrap'``, ``'grid-constant'``.
+    cval : float, default 0.0
+        The value outside the input under ``'constant'``.
+    prefilter : bool, default True
+        Whether orders 2 to 5 run the spline prefilter first.
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    mojolearn.Array
+        float32, ``output_shape``.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> img = np.arange(16, dtype=np.float32).reshape(4, 4)
+    >>> mojolearn.medimg.affine_transform(img, np.eye(2), offset=(0.5, 0.0), order=1)
+    """
+    return _DOOR(19, (None, input, matrix, offset, output_shape, output, order, mode, cval, prefilter,
+                      numeric_mode, device), _CONTEXT)
+
+
+def warp(image, displacement_field, order=1, mode="constant", cval=0.0, prefilter=True, *, numeric_mode=None,
+         device=None):
+    """Resample an image through a displacement field: output voxel ``x`` reads the image at
+    ``x + displacement_field[:, x]`` (``scipy.ndimage.map_coordinates(image, grid + field)``; MONAI's ``Warp``
+    without the batch axis).
+
+    Parameters
+    ----------
+    image : array_like
+        An image of 1 to 3 dimensions.
+    displacement_field : array_like
+        ``(ndim, *output_shape)``, in voxels, as :func:`demons_registration` returns.
+    order : int, default 1
+        Spline order 0 to 5 (1 is MONAI's ``'bilinear'``, 0 its ``'nearest'``).
+    mode : str, default 'constant'
+        scipy's boundary modes, as in :func:`affine_transform`.
+    cval : float, default 0.0
+        The value outside the image under ``'constant'``.
+    prefilter : bool, default True
+        Whether orders 2 to 5 run the spline prefilter first.
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    mojolearn.Array
+        float32, the field's spatial shape.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> img = np.arange(16, dtype=np.float32).reshape(4, 4)
+    >>> shift = np.zeros((2, 4, 4), np.float32); shift[1] = 1.0
+    >>> mojolearn.medimg.warp(img, shift)
+    """
+    return _DOOR(20, (None, image, displacement_field, order, mode, cval, prefilter, numeric_mode, device),
+                 _CONTEXT)
+
+
+def compose_displacement_fields(first, second, *, numeric_mode=None, device=None):
+    """Chain two displacement fields: the field ``c(x) = second(x) + first(x + second(x))`` (``first`` read
+    linearly, its edge value outside), so ``warp(image, c)`` is ``warp(warp(image, first), second)`` up to
+    interpolation.
+
+    Parameters
+    ----------
+    first, second : array_like
+        Fields of one shape ``(ndim, *spatial)``.
+    numeric_mode : {'identical', 'fast'}, optional
+        The numeric tier; None uses the package default.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs.
+
+    Returns
+    -------
+    mojolearn.Array
+        float32, the fields' shape.
+
+    Examples
+    --------
+    >>> import numpy as np, mojolearn
+    >>> a = np.zeros((2, 8, 8), np.float32); a[0] = 1.0
+    >>> b = np.zeros((2, 8, 8), np.float32); b[1] = -2.0
+    >>> mojolearn.medimg.compose_displacement_fields(a, b)
+    """
+    return _DOOR(21, (None, first, second, numeric_mode, device), _CONTEXT)

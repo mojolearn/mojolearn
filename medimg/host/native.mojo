@@ -10,13 +10,17 @@ from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from medimg.plan import (
     MEDIMG_NATIVE_ABI_NAME, MI_OP_NUMERIC_MODE, MI_OP_OVERLAP, MI_OP_SURFACE, MI_OP_LABEL, MI_OP_LABEL_MAX,
-    MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES, MI_OP_MORPH,
+    MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES, MI_OP_MORPH, MI_OP_REGISTER, MI_OP_DEMONS, MI_OP_AFFINE,
+    MI_OP_WARP, MI_OP_COMPOSE,
 )
 from medimg.words import medimg_native_words, MEDIMG_NATIVE_MAX_FLOATS
 from medimg.host.seg_host import medimg_overlap_host, medimg_surface_host
 from medimg.host.region_host import (
     medimg_label_host, medimg_label_max_host, medimg_bincount_host, medimg_largest_host, medimg_fill_holes_host,
     medimg_morph_host,
+)
+from medimg.host.reg_host import (
+    medimg_register_host, medimg_demons_host, medimg_affine_host, medimg_warp_host, medimg_compose_host,
 )
 
 
@@ -40,8 +44,18 @@ def medimg_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64
         medimg_largest_host(a, p, f)
     elif op == MI_OP_FILL_HOLES:
         medimg_fill_holes_host(a, p, f)
+    elif op == MI_OP_MORPH:
+        medimg_morph_host(a, p, f)
+    elif op == MI_OP_REGISTER:
+        medimg_register_host(a, p, f)
+    elif op == MI_OP_DEMONS:
+        medimg_demons_host(a, p, f)
+    elif op == MI_OP_AFFINE:
+        medimg_affine_host(a, p, f)
+    elif op == MI_OP_WARP:
+        medimg_warp_host(a, p, f)
     else:
-        medimg_morph_host(a, p, f)  # MI_OP_MORPH
+        medimg_compose_host(a, p, f)  # MI_OP_COMPOSE
     return 0
 
 

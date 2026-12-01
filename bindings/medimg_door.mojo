@@ -47,7 +47,14 @@ from medimg.region_body import MI_MAX_OFFSETS
 from medimg.plan import (
     MI_OPERATIONS, MEDIMG_NATIVE_ABI_NAME, MI_OP_OVERLAP, MI_OP_SURFACE, OC_TP, OC_FP, OC_TN, OC_FN, OC_WORDS,
     MI_KIND_HAUSDORFF, MI_KIND_AVERAGE, MI_OP_LABEL, MI_OP_LABEL_MAX, MI_OP_BINCOUNT, MI_OP_LARGEST,
-    MI_OP_FILL_HOLES, MI_OP_MORPH, MI_MORPH_ERODE, MI_MORPH_DILATE, MI_MORPH_OPEN, MI_MORPH_CLOSE,
+    MI_OP_FILL_HOLES, MI_OP_MORPH, MI_MORPH_ERODE, MI_MORPH_DILATE, MI_MORPH_OPEN, MI_MORPH_CLOSE, MI_OP_REGISTER,
+    MI_OP_DEMONS, MI_OP_AFFINE, MI_OP_WARP, MI_OP_COMPOSE, MI_MAX_LEVELS,
+)
+from medimg.reg_body import MI_METRIC_MEAN_SQUARES, MI_METRIC_CORRELATION
+from medimg.reg_finish import MI_TRANSFORM_RIGID, MI_TRANSFORM_AFFINE
+from image.resample_body import (
+    IMG_MODE_NEAREST, IMG_MODE_WRAP, IMG_MODE_REFLECT, IMG_MODE_MIRROR, IMG_MODE_CONSTANT, IMG_MODE_GRID_WRAP,
+    IMG_MODE_GRID_CONSTANT,
 )
 from medimg.finish import (
     mi_dice, mi_iou, mi_volume_similarity, mi_confusion_metric, MI_CM_TPR, MI_CM_TNR, MI_CM_PPV, MI_CM_NPV,
@@ -71,6 +78,12 @@ comptime MI_DOOR_EROSION = 12
 comptime MI_DOOR_DILATION = 13
 comptime MI_DOOR_OPENING = 14
 comptime MI_DOOR_CLOSING = 15
+comptime MI_DOOR_REGISTER_RIGID = 16
+comptime MI_DOOR_REGISTER_AFFINE = 17
+comptime MI_DOOR_DEMONS = 18
+comptime MI_DOOR_AFFINE_TRANSFORM = 19
+comptime MI_DOOR_WARP = 20
+comptime MI_DOOR_COMPOSE = 21
 
 #: The medimg binding and its table's factory entry (bindings/_mojolearn_x_medimg.mojo).
 comptime MI_BINDING = "_mojolearn_x_medimg"
@@ -699,6 +712,354 @@ def _mi_morph(args: PythonObject, op: Int, context: PythonObject) raises -> Pyth
     return out.keep
 
 
+# ---------------------------------------------------------------------------------------------------- registration
+
+
+def _mi_int(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Int:
+    var b = native_loaded_module("builtins")
+    if py_type(v) is b.bool or py_type(v) is b.float or family_is_str(v) or v is None:
+        raise Error("TypeError: " + where + ": " + what + " must be an int, got " + family_type_name(v))
+    host_inference_scalar(v, context)
+    return Int(py=v)
+
+
+def _mi_items(v: PythonObject, what: String, where: String, context: PythonObject) raises -> List[PythonObject]:
+    """The items of a tuple, list or 1-D ndarray; a scalar is one item."""
+    var out = List[PythonObject]()
+    if not _mi_is_seq(v, context):
+        out.append(v)
+        return out^
+    for i in range(len(v)):  # driver-loop: over a parameter's items (at most a few)
+        out.append(v[i])
+    return out^
+
+
+def _mi_padded(real: List[Int]) -> List[Int]:
+    var out = List[Int](length=MI_MAX_RANK, fill=1)
+    for r in range(len(real)):  # small-loop(rank <= MI_MAX_RANK)
+        out[MI_MAX_RANK - len(real) + r] = real[r]
+    return out^
+
+
+def _mi_scipy_mode(v: PythonObject, where: String) raises -> Int:
+    var m = _mi_str(v, "mode", where)
+    if m == "constant":
+        return IMG_MODE_CONSTANT
+    if m == "nearest":
+        return IMG_MODE_NEAREST
+    if m == "reflect" or m == "grid-mirror":
+        return IMG_MODE_REFLECT
+    if m == "mirror":
+        return IMG_MODE_MIRROR
+    if m == "wrap":
+        return IMG_MODE_WRAP
+    if m == "grid-wrap":
+        return IMG_MODE_GRID_WRAP
+    if m == "grid-constant":
+        return IMG_MODE_GRID_CONSTANT
+    raise Error("RuntimeError: " + where + ": boundary mode not supported: " + m)
+
+
+def _mi_order(v: PythonObject, where: String, context: PythonObject) raises -> Int:
+    var order = _mi_int(v, "order", where, context)
+    if order < 0 or order > 5:
+        raise Error("RuntimeError: " + where + ": spline order not supported")
+    return order
+
+
+def _mi_register(args: PythonObject, rigid: Bool, context: PythonObject) raises -> PythonObject:
+    """register_rigid / register_affine: args = (slot, fixed, moving, metric, learning_rate, number_of_iterations,
+    shrink_factors, smoothing_sigmas, numeric_mode, device); returns (matrix, offset, metric_values)."""
+    var where = _where(String("register_rigid") if rigid else String("register_affine"))
+    var fx = _mi_admit_image(args[1], "fixed", where, context)
+    var mv = _mi_admit_image(args[2], "moving", where, context)
+    var rank = len(fx.shape)
+    if len(mv.shape) != rank:
+        raise Error("ValueError: " + where + ": fixed and moving must have the same number of dimensions")
+    var metric_name = _mi_str(args[3], "metric", where)
+    var metric = MI_METRIC_MEAN_SQUARES
+    if metric_name == "correlation":
+        metric = MI_METRIC_CORRELATION
+    elif metric_name != "mean_squares":
+        raise Error("ValueError: " + where + ": metric must be 'mean_squares' or 'correlation', got '" + metric_name
+                    + "'")
+    var lr = _mi_real(args[4], "learning_rate", where, context)
+    if not (lr > 0.0):
+        raise Error("ValueError: " + where + ": learning_rate must be positive")
+    var iterations = _mi_int(args[5], "number_of_iterations", where, context)
+    if iterations < 0:
+        raise Error("ValueError: " + where + ": number_of_iterations must be non-negative")
+    var shrinks = _mi_items(args[6], "shrink_factors", where, context)
+    var sigmas = _mi_items(args[7], "smoothing_sigmas", where, context)
+    var levels = len(shrinks)
+    if levels < 1 or levels > MI_MAX_LEVELS:
+        raise Error("ValueError: " + where + ": shrink_factors must hold 1 to " + String(MI_MAX_LEVELS) + " levels")
+    if len(sigmas) != levels:
+        raise Error("ValueError: " + where + ": smoothing_sigmas must have one value per level of shrink_factors")
+    var ints = List[Int]()
+    ints.append(rank)
+    var fp = _mi_padded(fx.shape)
+    var mp = _mi_padded(mv.shape)
+    for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK padded lengths)
+        ints.append(fp[a])
+    for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK padded lengths)
+        ints.append(mp[a])
+    var transform = MI_TRANSFORM_RIGID if rigid else MI_TRANSFORM_AFFINE
+    ints.append(transform)
+    ints.append(metric)
+    ints.append(levels)
+    ints.append(iterations)
+    var floats = List[Float64]()
+    floats.append(lr)
+    for l in range(MI_MAX_LEVELS):  # small-loop(MI_MAX_LEVELS words)
+        if l < levels:
+            var s = _mi_int(shrinks[l], "shrink_factors", where, context)
+            if s < 1:
+                raise Error("ValueError: " + where + ": every shrink factor must be at least 1")
+            ints.append(s)
+            var g = _mi_real(sigmas[l], "smoothing_sigmas", where, context)
+            if not (g >= 0.0):
+                raise Error("ValueError: " + where + ": every smoothing sigma must be non-negative")
+            floats.append(g)
+        else:
+            ints.append(1)
+            floats.append(0.0)
+    var init = List[Float32](length=12, fill=Float32(0))
+    if not rigid:
+        for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+            init[i * rank + i] = Float32(1)
+    var result = List[Float32](length=12, fill=Float32(0))
+    var values = List[Float32](length=MI_MAX_LEVELS, fill=Float32(0))
+    var provider = _mi_provider(args, where, context)
+    _mi_run(provider, MI_OP_REGISTER, [fx.addr, mv.addr, Int(init.unsafe_ptr()), Int(result.unsafe_ptr()),
+                                       Int(values.unsafe_ptr())], ints, floats)
+    _ = fx^
+    _ = mv^
+    var matrix = _mi_out([rank, rank], context)
+    var offset = _mi_out([rank], context)
+    var metric_values = _mi_out([levels], context)
+    var mp_ = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=matrix.addr)
+    var op_ = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=offset.addr)
+    var vp_ = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=metric_values.addr)
+    for k in range(rank * rank):  # small-loop(rank^2 words)
+        mp_[k] = result[k]
+    for i in range(rank):  # small-loop(rank words)
+        op_[i] = result[rank * rank + i]
+    for l in range(levels):  # small-loop(one word per level)
+        vp_[l] = values[l]
+    return Python.tuple(matrix.keep, offset.keep, metric_values.keep)
+
+
+def _mi_demons(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """demons_registration: args = (slot, fixed, moving, number_of_iterations, standard_deviations,
+    initial_displacement_field, numeric_mode, device); returns the field (ndim, *fixed.shape)."""
+    var where = _where("demons_registration")
+    var fx = _mi_admit_image(args[1], "fixed", where, context)
+    var mv = _mi_admit_image(args[2], "moving", where, context)
+    var rank = len(fx.shape)
+    var same = len(mv.shape) == rank
+    if same:
+        for a in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+            if mv.shape[a] != fx.shape[a]:
+                same = False
+    if not same:
+        raise Error("ValueError: " + where + ": fixed and moving must have the same shape")
+    var iterations = _mi_int(args[3], "number_of_iterations", where, context)
+    if iterations < 0:
+        raise Error("ValueError: " + where + ": number_of_iterations must be non-negative")
+    var sds = _mi_items(args[4], "standard_deviations", where, context)
+    var sigma = _mi_real(sds[0], "standard_deviations", where, context)
+    for k in range(1, len(sds)):  # small-loop(one value per axis)
+        if _mi_real(sds[k], "standard_deviations", where, context) != sigma:
+            raise Error("NotImplementedError: " + where + ": standard_deviations must be one value for every axis")
+    if not (sigma >= 0.0):
+        raise Error("ValueError: " + where + ": standard_deviations must be non-negative")
+    var out_shape = List[Int]()
+    out_shape.append(rank)
+    for a in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+        out_shape.append(fx.shape[a])
+    var has_init = args[5] is not None
+    var init_addr = fx.addr
+    var init = AdmittedBuf(PythonObject(None), 0, List[Int]())
+    if has_init:
+        init = _mi_admit_field(args[5], "initial_displacement_field", where, context)
+        if len(init.shape) != rank + 1:
+            raise Error("ValueError: " + where + ": initial_displacement_field must have shape (ndim, *fixed.shape)")
+        for a in range(rank + 1):  # small-loop(rank + 1 lengths)
+            if init.shape[a] != out_shape[a]:
+                raise Error("ValueError: " + where + ": initial_displacement_field must have shape (ndim, "
+                            + "*fixed.shape)")
+        init_addr = init.addr
+    var ints = List[Int]()
+    ints.append(rank)
+    var dp = _mi_padded(fx.shape)
+    for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK padded lengths)
+        ints.append(dp[a])
+    ints.append(iterations)
+    ints.append(1 if has_init else 0)
+    var out = _mi_out(out_shape, context)
+    var provider = _mi_provider(args, where, context)
+    _mi_run(provider, MI_OP_DEMONS, [fx.addr, mv.addr, init_addr, out.addr], ints, [sigma])
+    _ = fx^
+    _ = mv^
+    _ = init^
+    return out.keep
+
+
+def _mi_admit_field(source: PythonObject, what: String, where: String, context: PythonObject) raises -> AdmittedBuf:
+    """A displacement field (ndim, *spatial) as C-order float32 words: 2 to MI_MAX_RANK + 1 dimensions."""
+    var nk = linalg_keys()
+    classical_admit_value(source, context)
+    var value = source
+    if not classical_is_array(value, context) and py_type(value) is not py_get(context, nk[].k_ndarray):
+        value = classical_view(value, context, what)
+    var pin = AdmittedTypedPin()
+    var view = admitted_typed_once(value, context, pin, True)
+    var nd = len(view.shape)
+    if nd < 2 or nd > MI_MAX_RANK + 1 or view.shape[0] != nd - 1:
+        raise Error("ValueError: " + where + ": " + what + " must have shape (ndim, *spatial) with 1 to "
+                    + String(MI_MAX_RANK) + " spatial axes, got " + family_repr(admitted_shape_tuple(view.shape)))
+    if view.count() == 0 or view.count() > MI_MAX_ELEMENTS:
+        raise Error("ValueError: " + where + ": " + what + " is empty or too large")
+    var item = 0
+    if _typed_kind(view, item) < 0:
+        raise Error("TypeError: " + where + ": " + what + " must be a numeric array")
+    return admitted_typed_c(view, pin^, "<f4", what, context)
+
+
+def _mi_affine_transform(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """scipy.ndimage.affine_transform: args = (slot, input, matrix, offset, output_shape, output, order, mode, cval,
+    prefilter, numeric_mode, device)."""
+    var where = _where("affine_transform")
+    var x = _mi_admit_image(args[1], "input", where, context)
+    var rank = len(x.shape)
+    var order = _mi_order(args[6], where, context)
+    var mode = _mi_scipy_mode(args[7], where)
+    var cval = _mi_real(args[8], "cval", where, context)
+    var prefilter = _mi_flag(args[9], "prefilter", where, context)
+    _mi_scipy_fixed(args[5], "output", where)
+    var m = _mi_admit_image(args[2], "matrix", where, context)
+    var mw = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=m.addr)
+    var words = List[Float32](length=rank * rank + rank, fill=Float32(0))
+    var homogeneous = False
+    if len(m.shape) == 1 and m.shape[0] == rank:
+        for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+            words[i * rank + i] = mw[i]
+    elif len(m.shape) == 2 and m.shape[0] == rank and m.shape[1] == rank:
+        for k in range(rank * rank):  # small-loop(rank^2 words)
+            words[k] = mw[k]
+    elif len(m.shape) == 2 and m.shape[0] == rank + 1 and m.shape[1] == rank + 1:
+        homogeneous = True
+        for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+            for j in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+                words[i * rank + j] = mw[i * (rank + 1) + j]
+            words[rank * rank + i] = mw[i * (rank + 1) + rank]
+    else:
+        raise Error("RuntimeError: " + where + ": invalid shape for the matrix (ndim,), (ndim, ndim) or (ndim + 1, "
+                    + "ndim + 1)")
+    if not homogeneous:
+        var off = _mi_items(args[3], "offset", where, context)
+        if len(off) == 1 and not _mi_is_seq(args[3], context):
+            var o = _mi_real(off[0], "offset", where, context)
+            for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+                words[rank * rank + i] = Float32(o)
+        elif len(off) == rank:
+            for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+                words[rank * rank + i] = Float32(_mi_real(off[i], "offset", where, context))
+        else:
+            raise Error("RuntimeError: " + where + ": offset must have one value per axis")
+    var out_real = x.shape.copy()
+    if args[4] is not None:
+        var shp = _mi_items(args[4], "output_shape", where, context)
+        if len(shp) != rank:
+            raise Error("RuntimeError: " + where + ": output_shape must have one length per axis")
+        for a in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+            out_real[a] = _mi_int(shp[a], "output_shape", where, context)
+            if out_real[a] < 1:
+                raise Error("ValueError: " + where + ": every output length must be positive")
+    var ints = List[Int]()
+    ints.append(rank)
+    var ip = _mi_padded(x.shape)
+    var op = _mi_padded(out_real)
+    for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK padded lengths)
+        ints.append(ip[a])
+    for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK padded lengths)
+        ints.append(op[a])
+    ints.append(order)
+    ints.append(mode)
+    ints.append(1 if prefilter else 0)
+    var out = _mi_out(out_real, context)
+    var provider = _mi_provider(args, where, context)
+    _mi_run(provider, MI_OP_AFFINE, [x.addr, Int(words.unsafe_ptr()), out.addr], ints, [cval])
+    _ = x^
+    _ = m^
+    return out.keep
+
+
+def _mi_warp(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """warp: args = (slot, image, displacement_field, order, mode, cval, prefilter, numeric_mode, device)."""
+    var where = _where("warp")
+    var x = _mi_admit_image(args[1], "image", where, context)
+    var rank = len(x.shape)
+    var fld = _mi_admit_field(args[2], "displacement_field", where, context)
+    if fld.shape[0] != rank:
+        raise Error("ValueError: " + where + ": displacement_field must have one plane per axis of image ("
+                    + String(rank) + "), got " + String(fld.shape[0]))
+    var order = _mi_order(args[3], where, context)
+    var mode = _mi_scipy_mode(args[4], where)
+    var cval = _mi_real(args[5], "cval", where, context)
+    var prefilter = _mi_flag(args[6], "prefilter", where, context)
+    var grid = List[Int]()
+    for a in range(1, len(fld.shape)):  # small-loop(rank <= MI_MAX_RANK)
+        grid.append(fld.shape[a])
+    var ints = List[Int]()
+    ints.append(rank)
+    var ip = _mi_padded(x.shape)
+    var gp = _mi_padded(grid)
+    for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK padded lengths)
+        ints.append(ip[a])
+    for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK padded lengths)
+        ints.append(gp[a])
+    ints.append(order)
+    ints.append(mode)
+    ints.append(1 if prefilter else 0)
+    var out = _mi_out(grid, context)
+    var provider = _mi_provider(args, where, context)
+    _mi_run(provider, MI_OP_WARP, [x.addr, fld.addr, out.addr], ints, [cval])
+    _ = x^
+    _ = fld^
+    return out.keep
+
+
+def _mi_compose(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """compose_displacement_fields: args = (slot, first, second, numeric_mode, device)."""
+    var where = _where("compose_displacement_fields")
+    var a1 = _mi_admit_field(args[1], "first", where, context)
+    var a2 = _mi_admit_field(args[2], "second", where, context)
+    var same = len(a1.shape) == len(a2.shape)
+    if same:
+        for a in range(len(a1.shape)):  # small-loop(rank + 1 lengths)
+            if a1.shape[a] != a2.shape[a]:
+                same = False
+    if not same:
+        raise Error("ValueError: " + where + ": first and second must have the same shape")
+    var rank = a1.shape[0]
+    var grid = List[Int]()
+    for a in range(1, len(a1.shape)):  # small-loop(rank <= MI_MAX_RANK)
+        grid.append(a1.shape[a])
+    var ints = List[Int]()
+    ints.append(rank)
+    var gp = _mi_padded(grid)
+    for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK padded lengths)
+        ints.append(gp[a])
+    var out = _mi_out(a1.shape, context)
+    var provider = _mi_provider(args, where, context)
+    _mi_run(provider, MI_OP_COMPOSE, [a1.addr, a2.addr, out.addr], ints, List[Float64]())
+    _ = a1^
+    _ = a2^
+    return out.keep
+
+
 # ---------------------------------------------------------------------------------------------------- dispatch
 
 
@@ -726,6 +1087,16 @@ def x_medimg_operation(operation: Int, var args: PythonObject, context: PythonOb
         return _mi_fill_holes(args, context)
     if operation >= MI_DOOR_EROSION and operation <= MI_DOOR_CLOSING:
         return _mi_morph(args, operation, context)
+    if operation == MI_DOOR_REGISTER_RIGID or operation == MI_DOOR_REGISTER_AFFINE:
+        return _mi_register(args, operation == MI_DOOR_REGISTER_RIGID, context)
+    if operation == MI_DOOR_DEMONS:
+        return _mi_demons(args, context)
+    if operation == MI_DOOR_AFFINE_TRANSFORM:
+        return _mi_affine_transform(args, context)
+    if operation == MI_DOOR_WARP:
+        return _mi_warp(args, context)
+    if operation == MI_DOOR_COMPOSE:
+        return _mi_compose(args, context)
     raise Error("RuntimeError: mojolearn.medimg: unknown operation " + String(operation))
 
 

@@ -25,6 +25,22 @@ three axes (a 2-D image is (1, H, W)), and `rank` (1..3) says how many of them a
     7   fill holes      image, mask (uint8 N)   region words                                      -
     8   morphology      image, mask (uint8 N)   region words + kind, iterations, border_value     -
 
+    9   register        fixed, moving, initial  rank, fixed d0..d2, moving d0..d2, transform,     learning_rate,
+                        parameters, result      metric, levels, iterations, shrink[MI_MAX_LEVELS]  sigma[MI_MAX_LEVELS]
+                        (matrix rank^2 then
+                        offset rank), metric
+                        per level
+    10  demons          fixed, moving, initial  rank, d0..d2, iterations, has_initial              sigma
+                        field (or any address
+                        when none), field
+    11  affine          input, matrix and       rank, input d0..d2, output d0..d2, order, mode,    cval
+                        offset, output          prefilter
+    12  warp            input, field, output    rank, input d0..d2, output d0..d2, order, mode,    cval
+                                                prefilter
+(orders 0 and 1 gather in place; orders 2 to 5 hand the mapped coordinates to the image family's map_coordinates
+operation, which runs the spline prefilter first)
+    13  compose         first, second, output   rank, d0..d2                                      -
+
 The REGION WORDS: rank, d0, d1, d2, the neighbourhood's offset count and MI_MAX_OFFSETS offset codes
 (medimg/region_body.mojo). Morphology kinds: 0 erosion, 1 dilation, 2 opening, 3 closing; iterations < 1 repeats
 until nothing changes.
@@ -46,7 +62,12 @@ comptime MI_OP_BINCOUNT = 5
 comptime MI_OP_LARGEST = 6
 comptime MI_OP_FILL_HOLES = 7
 comptime MI_OP_MORPH = 8
-comptime MI_OPERATIONS = 9
+comptime MI_OP_REGISTER = 9
+comptime MI_OP_DEMONS = 10
+comptime MI_OP_AFFINE = 11
+comptime MI_OP_WARP = 12
+comptime MI_OP_COMPOSE = 13
+comptime MI_OPERATIONS = 14
 
 comptime MEDIMG_NATIVE_ABI_NAME = "mojolearn.medimg.v1"
 
@@ -105,6 +126,44 @@ comptime MI_MORPH_ERODE = 0
 comptime MI_MORPH_DILATE = 1
 comptime MI_MORPH_OPEN = 2
 comptime MI_MORPH_CLOSE = 3
+
+#: The most pyramid levels of one registration.
+comptime MI_MAX_LEVELS = 8
+# op 9, register
+comptime GR_RANK = 0
+comptime GR_FIX = 1  # MI_MAX_RANK padded lengths
+comptime GR_MOV = GR_FIX + MI_MAX_RANK
+comptime GR_TRANSFORM = GR_MOV + MI_MAX_RANK
+comptime GR_METRIC = GR_TRANSFORM + 1
+comptime GR_LEVELS = GR_TRANSFORM + 2
+comptime GR_ITERATIONS = GR_TRANSFORM + 3
+comptime GR_SHRINK = GR_TRANSFORM + 4  # MI_MAX_LEVELS factors
+comptime GR_LEN = GR_SHRINK + MI_MAX_LEVELS
+comptime GF_LR = 0
+comptime GF_SIGMA = 1  # MI_MAX_LEVELS sigmas
+comptime GF_LEN = GF_SIGMA + MI_MAX_LEVELS
+# op 10, demons
+comptime DW_RANK = 0
+comptime DW_DIMS = 1
+comptime DW_ITERATIONS = DW_DIMS + MI_MAX_RANK
+comptime DW_HAS_INIT = DW_ITERATIONS + 1
+comptime DW_LEN = DW_HAS_INIT + 1
+comptime DF_SIGMA = 0
+comptime DF_LEN = 1
+# ops 11, 12
+comptime AW_RANK = 0
+comptime AW_IN = 1
+comptime AW_OUT = AW_IN + MI_MAX_RANK
+comptime AW_ORDER = AW_OUT + MI_MAX_RANK
+comptime AW_MODE = AW_ORDER + 1
+comptime AW_PREFILTER = AW_MODE + 1
+comptime AW_LEN = AW_PREFILTER + 1
+comptime AF_CVAL = 0
+comptime AF_LEN = 1
+# op 13
+comptime CW_RANK = 0
+comptime CW_DIMS = 1
+comptime CW_LEN = CW_DIMS + MI_MAX_RANK
 
 comptime MI_KIND_HAUSDORFF = 0
 comptime MI_KIND_AVERAGE = 1

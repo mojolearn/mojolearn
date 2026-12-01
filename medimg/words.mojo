@@ -4,7 +4,8 @@
 device table (medimg/native.mojo) and the host one (medimg/host/native.mojo). No GPU import."""
 from medimg.plan import (
     MI_OP_OVERLAP, MI_OP_SURFACE, MI_OP_LABEL, MI_OP_LABEL_MAX, MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES,
-    MI_OP_MORPH, OW_LEN, SW_LEN, SF_LEN, LW_LEN, LF_LEN, XW_LEN, BW_LEN, GW_LEN, HW_LEN, MW_LEN,
+    MI_OP_MORPH, OW_LEN, SW_LEN, SF_LEN, LW_LEN, LF_LEN, XW_LEN, BW_LEN, GW_LEN, HW_LEN, MW_LEN, MI_OP_REGISTER,
+    MI_OP_DEMONS, MI_OP_AFFINE, MI_OP_WARP, MI_OP_COMPOSE, GR_LEN, GF_LEN, DW_LEN, DF_LEN, AW_LEN, AF_LEN, CW_LEN,
 )
 
 #: The most Float64 scalars one operation carries.
@@ -47,6 +48,22 @@ def medimg_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) r
     elif op == MI_OP_MORPH:
         na = 2
         np = MW_LEN
+        nf = 0
+    elif op == MI_OP_REGISTER:
+        na = 5
+        np = GR_LEN
+        nf = GF_LEN
+    elif op == MI_OP_DEMONS:
+        na = 4
+        np = DW_LEN
+        nf = DF_LEN
+    elif op == MI_OP_AFFINE or op == MI_OP_WARP:
+        na = 3
+        np = AW_LEN
+        nf = AF_LEN
+    elif op == MI_OP_COMPOSE:
+        na = 3
+        np = CW_LEN
         nf = 0
     else:
         raise Error("medimg native ABI: unknown operation " + String(op))

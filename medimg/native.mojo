@@ -11,13 +11,17 @@ from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from medimg.plan import (
     MEDIMG_NATIVE_ABI_NAME, MI_OP_NUMERIC_MODE, MI_OP_OVERLAP, MI_OP_SURFACE, MI_OP_LABEL, MI_OP_LABEL_MAX,
-    MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES, MI_OP_MORPH,
+    MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES, MI_OP_MORPH, MI_OP_REGISTER, MI_OP_DEMONS, MI_OP_AFFINE,
+    MI_OP_WARP, MI_OP_COMPOSE,
 )
 from medimg.words import medimg_native_words, MEDIMG_NATIVE_MAX_FLOATS
 from medimg.seg_device import medimg_overlap_device, medimg_surface_device
 from medimg.region_device import (
     medimg_label_device, medimg_label_max_device, medimg_bincount_device, medimg_largest_device,
     medimg_fill_holes_device, medimg_morph_device,
+)
+from medimg.reg_device import (
+    medimg_register_device, medimg_demons_device, medimg_affine_device, medimg_warp_device, medimg_compose_device,
 )
 
 
@@ -41,8 +45,18 @@ def medimg_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64
         medimg_largest_device(a, p, f)
     elif op == MI_OP_FILL_HOLES:
         medimg_fill_holes_device(a, p, f)
+    elif op == MI_OP_MORPH:
+        medimg_morph_device(a, p, f)
+    elif op == MI_OP_REGISTER:
+        medimg_register_device(a, p, f)
+    elif op == MI_OP_DEMONS:
+        medimg_demons_device(a, p, f)
+    elif op == MI_OP_AFFINE:
+        medimg_affine_device(a, p, f)
+    elif op == MI_OP_WARP:
+        medimg_warp_device(a, p, f)
     else:
-        medimg_morph_device(a, p, f)  # MI_OP_MORPH
+        medimg_compose_device(a, p, f)  # MI_OP_COMPOSE
     return 0
 
 
