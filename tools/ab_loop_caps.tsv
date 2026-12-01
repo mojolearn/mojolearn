@@ -84,7 +84,6 @@ neural	transformer-decode	no	-	0	{}	-	autoregressive: the per-token cost grows w
 neural	mamba1-decode	no	-	0	{}	-	autoregressive generation: the cost per token is not the cost of the whole call
 neural	mamba2-decode	no	-	0	{}	-	autoregressive generation: the cost per token is not the cost of the whole call
 neural	mamba3-decode	no	-	0	{}	-	autoregressive generation: the cost per token is not the cost of the whole call
-neural	samba-decode	no	-	0	{}	-	autoregressive: the per-token cost grows with the context
 neural	causal-lm-generate	no	-	0	{}	-	autoregressive: the per-token cost grows with the context
 neural	causal-lm-generate-smollm2	no	-	0	{}	-	autoregressive: the per-token cost grows with the context
 neural	mlp-fit	yes	max_iter	2	{"tol": 0.0, "early_stopping": false, "n_iter_no_change": 1000000}	epoch	one pass over all rows at the recipe's fixed batch size per epoch

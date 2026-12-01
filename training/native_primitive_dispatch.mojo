@@ -10,7 +10,6 @@ from core.philox_neural import neural_rng_host
 from training.estimator import identical_ce_loss_host
 from training.accumulate_multi_gpu import parallel_accumulate_host
 from training.chunked_lm_head_v2 import chunked_lm_head_v2_loss_host, chunked_lm_head_v2_train_host
-from training.neural_identical_experiments import IDN_SAMBA_RESIDENT_STEP
 from training.native_resident_dispatch import native_resident_arity, native_resident_operation
 from training.samba_ops import (
     samba_embedding_forward_host, samba_embedding_backward_host,
@@ -23,8 +22,9 @@ comptime PRIMITIVE_CONTEXT = "MojolearnNeuralTrainingContextIdenticalV3" if GLOB
 
 
 def native_primitive_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    if op == 24:
-        return Int(IDN_SAMBA_RESIDENT_STEP)
+    # TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+    # (operation 24, the resident Samba step's enabled flag)
     if op == 28:
         # TOMBSTONE: MOJOLEARN_IDN_CHUNKED_LM_HEAD_V2 (opt-in chunked head, never measured) deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at 2ea7c618fc.
         # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHUNKED_LM_HEAD_V2.patch

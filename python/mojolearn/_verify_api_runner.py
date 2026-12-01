@@ -63,13 +63,12 @@ OPTIMIZER_DEVICE_METHODS=frozenset(('params_to_device','params_to_host','grads_t
     'grads_to_host','param_device','step_device'))
 DEVICE_ONLY_CLASSES=frozenset(('ParallelByteLanguageModelTrainer',))
 DEVICE_ONLY_METHODS=frozenset((('Embedding','to_device'),))
-# SambaInference always uses the host neural image, including on GPU installations.
 # Kaplan-Meier and the log-rank tests run on the host cores and refuse device='gpu' by name (lane survival-1;
 # their TARGETS rows lane audit-verify, 2026-11-29).
 # select_features_by_iv is a host step over a binning table and refuses device='gpu' by name
 # (bindings/prep_scorecard_native_door.mojo, `function_device_admit` with no GPU implementation); its GPU side
 # failed the endpoint checks of the L40S selftests of rounds 11 and 12 (lane smoke4-recipes-1, 2026-12-01).
-CPU_ONLY_CLASSES=frozenset(('mojolearn.SambaInference','mojolearn.KaplanMeierFitter','mojolearn.logrank_test',
+CPU_ONLY_CLASSES=frozenset(('mojolearn.KaplanMeierFitter','mojolearn.logrank_test',
                             'mojolearn.multivariate_logrank_test','mojolearn.select_features_by_iv'))
 #: `devices=` drivers whose workers run on the installation's own set whatever
 #: side their member carries (Andrew, 2026-11-24: the parallel drivers keep
@@ -78,14 +77,9 @@ CPU_ONLY_CLASSES=frozenset(('mojolearn.SambaInference','mojolearn.KaplanMeierFit
 #: beside a GPU set they run on the GPU side and the CPU side records them
 #: 'not applicable' (kind 'installation side'), never a GPU digest under the
 #: CPU label.
-#: SambaStack connects to the installation's training provider. Its CPU
-#: column comes from a CPU-only installation.
 INSTALLATION_SIDE_CLASSES={
     'ParallelCausalLM':"workers follow the installation vendor (bindings/parallel_causal_native_run.mojo); "
                       "its CPU route runs on a CPU-only installation",
-    'ParallelNeuralTrainer':"a devices= driver runs on this installation's GPU set; its one digest is the GPU side's",
-    'SambaStack':"the stack uses the installation's training provider (bindings/samba_route_unpack.mojo); "
-                 "a CPU-only installation supplies its CPU column",
 }
 
 

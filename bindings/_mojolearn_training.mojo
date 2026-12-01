@@ -133,28 +133,19 @@ from training.samba_ops import (
     samba_rms_norm_backward_host,
     samba_rms_norm_forward_host,
 )
-# lane afn-samba (2026-10-03): the fused Samba entries exist only in an
-# Apple FAST build with MOJOLEARN_AFN_SAMBA_FUSE (or _ALL); AFN_SAMBA_FUSE
-# is false everywhere else and nothing below registers.
+# lane afn-samba (2026-10-03): the fused Samba entries existed only in an
+# Apple FAST build with MOJOLEARN_AFN_SAMBA_FUSE (or _ALL); they served only
+# SambaStack and left with it (below).
 # TOMBSTONE: MOJOLEARN_AFN_SAMBA_FUSE (record read: EXP:2363 DELETED, superseded) deleted 2026-11-15 by lane/expdel2-01-base; code recoverable at 3b87ca11bd.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_SAMBA_FUSE.expdel2-01-base.patch
 # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-from training.samba_afn import AFN_SAMBA_FUSE
-from providers.python.training_samba_afn_pyapi_pack import (
-    samba_afn_embedding_backward_tied_binding,
-    samba_afn_tail_train_binding,
-)
-# lane S1 samba-resident (2026-10-07): the device-resident Samba forward and
-# train step, registered only when IDN_SAMBA_RESIDENT_STEP holds (IDENTICAL
-# default since 2026-10-08, lane grid-act-4); `samba_resident_enabled` is registered always so the Python
-# shell can ask (training/samba_resident.mojo).
-from training.neural_identical_experiments import IDN_SAMBA_RESIDENT_STEP
+# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+# (the fused Samba stack entries samba_afn_tail_train / samba_afn_embedding_backward_tied,
+# providers/python/training_samba_afn_pyapi_*, training/training_samba_afn_run.mojo; the
+# `samba_resident_enabled` entry; the Samba stack program table publication. The fused
+# bodies stay in training/samba_afn.mojo.)
 from core.philox_neural import neural_rng_host
-# lane x6-samba-on-executor (2026-11-09): the Samba stack program, the one
-# device path of SambaStack.forward / step and SambaDecodeSession
-# (training/samba_program.mojo), is reached through the Samba program table
-# (training/samba_program_entry.mojo, published by
-# publish_samba_training_primitives); no Python entry here.
 from training.causal_entry_device import publish_causal_training_device
 
 
@@ -895,52 +886,19 @@ def samba_head_loss_binding(
 
 
 # ===========================================================================
-# THE DEVICE-RESIDENT SAMBA FORWARD AND TRAIN STEP (lane S1 samba-resident,
-# 2026-10-07; IDENTICAL default since 2026-10-08 (lane grid-act-4, grid
-# ge123e6f9); its _OFF rollback was deleted 2026-11-15, lane expdel-04-neural).
-# One SambaResidentSession per SambaStack (the primitive entry's op 12; the
-# Python entries samba_resident_open/step/accumulated_step and
-# samba_resident_native_handle_v1 were deleted by lane samba-sessions-native,
-# 2026-11-12), then one call per optimizer step (ops 17/18; the forward runs
-# SambaStackProgram since lane x6): the registry, the gradient, the activations and the
-# block stages stay on the device; the Python side keeps no per-layer loop.
-# The optimizer's moments are the Python optimizer's resident pair (an
-# `optimizer_resident_open` handle). Same kernels, operands and order as the
-# per-op route, which stays as arm B (training/samba_resident.mojo).
-# ===========================================================================
-
-
-def samba_resident_enabled_binding() raises -> PythonObject:
-    """Whether this build carries the resident Samba entries."""
-    return PythonObject(IDN_SAMBA_RESIDENT_STEP)
-
-
+# The device-resident Samba forward and train step (lane S1 samba-resident,
+# 2026-10-07) and the Samba stack program (lane x6-samba-on-executor,
+# 2026-11-09; training/samba_program.mojo, its native registry handles since
+# lane samba-sessions-native, 2026-11-12) left with SambaStack on 2026-12-01
+# (the TOMBSTONE SAMBA note at this file's imports).
 # TOMBSTONE: SAMBA_THREE_TIER_FORWARD samba_resident_forward_binding (the resident forward entry; SambaStack.forward runs SambaStackProgram) deleted 2026-11-09 by lane/x6-samba-on-executor; code recoverable at 5b5490960d.
 # Restore: git apply experiments/removed/SAMBA_THREE_TIER_FORWARD.patch
-
-
-# ===========================================================================
-# THE SAMBA STACK PROGRAM (lane x6-samba-on-executor, 2026-11-09; plan row X6,
-# owed row N094; training/samba_program.mojo). ONE runtime path for every
-# Samba inference call on a device build: `SambaStack.forward` (stateless or
-# with a state), `SambaStack.step` and `SambaDecodeSession`. Each layer is one
-# executor step op; the hidden state never leaves the device. The per-call
-# doors open a program per (batch, capacity) and reload the caller's registry
-# and state on every call (the registry is the public truth); a decode session
-# owns its program, loaded once at open.
 # TOMBSTONE: SAMBA_THREE_TIER_FORWARD (DELETED: the resident forward
 # samba_resident_forward, the provider forward and the decode residency
 # SambaDecodeResident, superseded by SambaStackProgram, lane x6) deleted
 # 2026-11-09 by lane/x6-samba-on-executor; code recoverable at 5b5490960d.
 # Restore: git apply experiments/removed/SAMBA_THREE_TIER_FORWARD.patch
 # ===========================================================================
-
-# Lane samba-sessions-native (2026-11-12): the program and decode-session
-# entries (`samba_program_enabled/open/shape/forward`, `samba_decode_open/
-# step/tokens/export/load`) and their Python program objects moved behind
-# native registry handles: training/samba_program_entry.mojo (the same
-# SambaStackProgram calls, in the same order), published in the Samba
-# program table (core/samba_entry_table_programs.mojo) at module init.
 
 
 def accumulate_binding(
@@ -1200,10 +1158,6 @@ def build__mojolearn_training() -> PythonObject:
         m.def_function[residual_dropout_backward_binding]("residual_dropout_backward")
         m.def_function[linear_backward_binding]("linear_backward")
         m.def_function[samba_head_loss_binding]("samba_head_loss")
-        m.def_function[samba_resident_enabled_binding]("samba_resident_enabled")
-        comptime if AFN_SAMBA_FUSE:
-            m.def_function[samba_afn_tail_train_binding]("samba_afn_tail_train")
-            m.def_function[samba_afn_embedding_backward_tied_binding]("samba_afn_embedding_backward_tied")
         m.def_function[accumulate_binding]("accumulate")
         m.def_function[accumulation_is_aligned_binding]("accumulation_is_aligned")
         m.def_function[neural_rng_binding]("neural_rng")

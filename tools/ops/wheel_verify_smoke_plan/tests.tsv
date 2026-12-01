@@ -83,7 +83,6 @@ test_cpu_training_gp.py	0	ok	1.5	164
 test_cpu_training_mamba.py	0	ok	1.4	145
 test_cpu_training_misc.py	0	ok	0.9	160
 test_cpu_training_par_classical.py	1	failed	6.4	157
-test_cpu_training_samba.py	0	ok	1.1	145
 test_cross_vendor.py	0	ok	2.9	120
 test_cross_vendor_coordinator_native.py	1	failed	1.2	125
 test_cross_vendor_native.py	0	ok	0.9	118
@@ -392,7 +391,6 @@ test_parallel_forecasting.py	0	ok	8.7	167
 test_parallel_forest_first_call.py	0	ok	6.0	129
 test_parallel_gaussian_process.py	0	ok	4.2	144
 test_parallel_model_selection.py	0	ok	13.5	164
-test_parallel_neural_native.py	1	failed	242.5	149
 test_parallel_pool_numpy_parity.py	0	env	0.6	132
 test_parallel_public_drivers.py	0	ok	14.4	161
 test_parallel_shard_payloads.py	0	ok	12.8	179
@@ -448,18 +446,6 @@ test_runtime_sequential_partition.py	0	ok	0.7	133
 test_safetensors_f16_py310.py	0	ok	0.6	118
 test_safetensors_mmap_exporter_without_corpus.py	0	ok	0.8	118
 test_safetensors_native_ndarray.py	0	ok	0.7	134
-test_samba_attention_wiring.py	0	ok	1.0	146
-test_samba_checkpoint_native.py	1	failed	1.7	168
-test_samba_config_native.py	0	ok	1.1	118
-test_samba_construct_native.py	0	ok	1.1	140
-test_samba_cpu_inference_native.py	0	ok	1.7	153
-test_samba_decode_session.py	0	ok	1.0	142
-test_samba_gradients_native.py	1	failed	1.5	146
-test_samba_inference_native.py	0	ok	1.6	143
-test_samba_native_admission.py	0	ok	1.3	138
-test_samba_state_native.py	0	ok	1.5	147
-test_samba_step_native.py	0	ok	1.6	173
-test_samba_target_count_contract.py	0	ok	1.1	147
 test_scaler_complex_warning_native.py	0	ok	0.9	135
 test_scaler_input_snapshot_provider.py	0	ok	1.2	137
 test_scaler_rows_snapshot_native.py	0	ok	1.6	162

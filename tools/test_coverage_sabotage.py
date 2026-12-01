@@ -374,9 +374,13 @@ def test_any_other_movement_on_the_other_side_still_fails(tmp_path, lane, error)
 
 
 @pytest.mark.parametrize("problem", [None, "missing", "wrong backend", "different fixture", "unmoved", "N/A"])
-def test_gpu_batch_requires_cpu_only_evidence_for_samba(tmp_path, trial, problem):
+def test_gpu_batch_requires_cpu_only_evidence_for_samba(tmp_path, trial, problem, monkeypatch):
     from identity_break import GPU_INSTALL_CPU_NA
 
+    # The table is empty since the SambaStack lanes left (2026-12-01); the rule is held on a
+    # lane planted in it for this test ("samba" is only the fixture's lane name here).
+    monkeypatch.setitem(GPU_INSTALL_CPU_NA, "samba", "a training-stack lane's CPU column is verified on the "
+                        "CPU-only installation")
     arm, clean, sab, restored, _ = trial
     arm.update(side="cpu+gpu", lanes=["samba"])
     exclusion = {"verdict": "N/A", "hashes": ["n/a:gpu-install: " + GPU_INSTALL_CPU_NA["samba"]]}

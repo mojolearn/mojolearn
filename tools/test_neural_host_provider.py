@@ -104,7 +104,3 @@ def test_cpu_training_primitives_share_relocated_public_helpers():
     assert 'return ce_loss_host_into(' in provider
     assert 'op != 25' in provider
     assert '[neural_primitives_api_binding]("neural_primitives_api_v1")' in binding
-    samba=(ROOT/'providers/python/samba_execution_pyapi_door.mojo').read_text()
-    assert 'var use_session = not cpu and' in samba
-    assert 'operation = 33 if cpu else (35 if packed else 11)' in samba
-    assert '12 if use_session or layer_state is not None else 10' in samba

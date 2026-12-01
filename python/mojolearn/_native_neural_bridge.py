@@ -4,7 +4,7 @@
 `RUNTIME` and `CONTEXT` are written by `models/causal_lm.py` when it imports
 (`_connect_causal_native`). Nothing defines them here: the first read of
 either one imports `models.causal_lm`, which connects them, so every neural
-family (`_transformer_impl`, `_mamba_impl`, `_samba_impl`, `neural_inference`)
+family (`_transformer_impl`, `_mamba_impl`, `neural_inference`)
 reaches the same connection whatever is imported first.
 """
 
