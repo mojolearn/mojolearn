@@ -16,7 +16,8 @@
 #   device="gpu". `_lane_side()` names the running side; a lane reads it only to
 #   decide whether the device-resident run is owed (the GPU side), never to choose
 #   what it computes.
-# - Every function lane goes through `_functions_resident`: the host-input call
+# - Every function lane goes through `_functions_resident` (or its train / seq
+#   form, `_functions_resident_train` / `_functions_resident_seq`): the host-input call
 #   is the digest. On the GPU side the same call runs again with its inputs made
 #   device-resident by the product's convention for the function's family, and
 #   every part must be byte-for-byte the host-input digest of the same side (a
@@ -112,6 +113,13 @@ def _functions_seq_put(a):
 #: twice on the same buffers and the second must read them in place); "train":
 #: TrainDeviceArray; "seq": SequenceDeviceTensor; "scalar": the function takes no
 #: array input (a count, a box, a name), so there is nothing to make resident.
+#: ONE HELPER PER FORM (lane post090-vsplit-A, 2026-12-01): `_functions_resident`
+#: (arena, scalar), `_functions_resident_train` and `_functions_resident_seq`.
+#: tools/lane_select.py follows every helper a lane's helper names, so one helper
+#: that held every form charged each arena lane with `train_to_device` and
+#: `to_device` (the neural, tokenizer and linalg families, about 160 lanes) that
+#: it never calls. A lane names the helper of its own form; the work of each form
+#: is unchanged.
 _FUNCTIONS_FORMS = ("arena", "train", "seq", "scalar")
 
 
@@ -124,37 +132,55 @@ def _functions_compare(name, form, host, got, which):
 
 
 def _functions_resident(ml, name, run, form="arena"):
-    """THE FUNCTION LANES' ONE HELPER. `run(put)` calls the function(s) with
-    every input passed through `put` and returns {part: digest}. The host-input
-    call is the lane's answer on both sides. On the GPU side (`_lane_side()`)
-    the same call is made with device-resident inputs (`form`, see
-    _FUNCTIONS_FORMS) and must give the same digests part for part; an arena
-    form must also show a device-store hit. A failure raises, naming the
-    function and the parts that moved: the cell fails, it is never "n/a"."""
-    if form not in _FUNCTIONS_FORMS:
-        raise ValueError(f"_functions_resident: unknown form {form!r}")
+    """THE FUNCTION LANES' HELPER for the arena and scalar forms. `run(put)`
+    calls the function(s) with every input passed through `put` and returns
+    {part: digest}. The host-input call is the lane's answer on both sides. On
+    the GPU side (`_lane_side()`) an arena-form call is made again, twice, inside
+    a `resident()` scope and must give the same digests part for part and show a
+    device-store hit. A failure raises, naming the function and the parts that
+    moved: the cell fails, it is never "n/a". The train and seq forms are
+    `_functions_resident_train` and `_functions_resident_seq`."""
+    if form not in ("arena", "scalar"):
+        raise ValueError(f"_functions_resident: form {form!r} is not arena or scalar "
+                         f"(the train and seq forms have their own helpers; _FUNCTIONS_FORMS)")
     host = run(_functions_as_given)
     if form == "scalar" or _lane_side() != "gpu":
         return _fit(host)
-    if form == "arena":
-        from mojolearn._arena_io import resident
-        with resident(min_words=0):
-            first = run(_functions_as_given)      # uploads each input once into the store
-            second = run(_functions_as_given)     # the same buffers: read from the store in place
-            # `store_counts`, not `stats` (lane post090-verify-split-1): tools/lane_select.py resolves a lane's
-            # names against the package's public names, and a local `stats` read as `mojolearn.stats` charged
-            # every function lane with the stats family
-            store_counts = resident.stats() or {}
-        _functions_compare(name, form, host, first, "first call in the scope")
-        _functions_compare(name, form, host, second, "second call in the scope")
-        hits = sum(int(h) for _, h in store_counts.values())  # glue: the scope's per-binding counters
-        if hits == 0:
-            raise RuntimeError(f"{name}: the GPU side did not read a device-resident input in place "
-                               f"(a resident() scope over two calls on the same buffers made no store hit; "
-                               f"stats {store_counts})")
-    else:
-        put = _functions_train_put if form == "train" else _functions_seq_put
-        _functions_compare(name, form, host, run(put), "inputs uploaded once")
+    from mojolearn._arena_io import resident
+    with resident(min_words=0):
+        first = run(_functions_as_given)      # uploads each input once into the store
+        second = run(_functions_as_given)     # the same buffers: read from the store in place
+        # `store_counts`, not `stats` (lane post090-verify-split-1): tools/lane_select.py resolves a lane's
+        # names against the package's public names, and a local `stats` read as `mojolearn.stats` charged
+        # every function lane with the stats family
+        store_counts = resident.stats() or {}
+    _functions_compare(name, form, host, first, "first call in the scope")
+    _functions_compare(name, form, host, second, "second call in the scope")
+    hits = sum(int(h) for _, h in store_counts.values())  # glue: the scope's per-binding counters
+    if hits == 0:
+        raise RuntimeError(f"{name}: the GPU side did not read a device-resident input in place "
+                           f"(a resident() scope over two calls on the same buffers made no store hit; "
+                           f"stats {store_counts})")
+    return _fit(host)
+
+
+def _functions_resident_train(ml, name, run):
+    """`_functions_resident` for the training family's form: on the GPU side
+    the same call with every float32 input a TrainDeviceArray
+    (`_functions_train_put`) must give the host-input digests part for part."""
+    host = run(_functions_as_given)
+    if _lane_side() == "gpu":
+        _functions_compare(name, "train", host, run(_functions_train_put), "inputs uploaded once")
+    return _fit(host)
+
+
+def _functions_resident_seq(ml, name, run):
+    """`_functions_resident` for the sequence family's form: on the GPU side
+    the same call with every float32 input a SequenceDeviceTensor
+    (`_functions_seq_put`) must give the host-input digests part for part."""
+    host = run(_functions_as_given)
+    if _lane_side() == "gpu":
+        _functions_compare(name, "seq", host, run(_functions_seq_put), "inputs uploaded once")
     return _fit(host)
 
 

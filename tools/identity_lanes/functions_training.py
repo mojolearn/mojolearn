@@ -5,10 +5,10 @@
 # layer_norm_backward), sub-lane vdv-cov-func, 2026-11-24.
 #
 # Every lane calls its function through `ml` with no device= and hands the call
-# to `_functions_resident` (tools/identity_lanes/functions.py). The training
-# functions use the "train" form (float32 inputs as TrainDeviceArray on the GPU
+# to its form's helper (tools/identity_lanes/functions.py). The training
+# functions use the "train" form (`_functions_resident_train`: float32 inputs as TrainDeviceArray on the GPU
 # side, results downloaded once by `to_host()`), the layer norms the "seq" form
-# (SequenceDeviceTensor for the activations x and dy; weight and bias are the
+# (`_functions_resident_seq`: SequenceDeviceTensor for the activations x and dy; weight and bias are the
 # caller's host parameters, as LayerNorm keeps them). A function that writes its input in place
 # (clip_grad_norm_) gets fresh copies per call, so the two runs see the same
 # values. Nested runners are called through a lambda so the static endpoint
@@ -19,8 +19,8 @@
 def _(ml, X, yc, yr, Xh=None):
     a = _functions_mat(X, 64, 32, "fn-lin-f:a")
     w = _functions_mat(X[64:], 16, 32, "fn-lin-f:w")
-    return _functions_resident(ml, "training.linear_forward", lambda p: dict(
-        y=_functions_d(ml.training.linear_forward(p(a), p(w)))), form="train")
+    return _functions_resident_train(ml, "training.linear_forward", lambda p: dict(
+        y=_functions_d(ml.training.linear_forward(p(a), p(w)))))
 
 
 @lane("fn-training-linear-backward")
@@ -28,32 +28,32 @@ def _(ml, X, yc, yr, Xh=None):
     a = _functions_mat(X, 64, 32, "fn-lin-b:a")
     w = _functions_mat(X[64:], 16, 32, "fn-lin-b:w")
     dc = _functions_mat(X[128:], 64, 16, "fn-lin-b:dc")
-    return _functions_resident(ml, "training.linear_backward", lambda p: dict(
-        grads=_functions_d(ml.training.linear_backward(p(dc), p(a), p(w)))), form="train")
+    return _functions_resident_train(ml, "training.linear_backward", lambda p: dict(
+        grads=_functions_d(ml.training.linear_backward(p(dc), p(a), p(w)))))
 
 
 @lane("fn-training-embedding-forward")
 def _(ml, X, yc, yr, Xh=None):
     w = _functions_mat(X, 64, 32, "fn-emb-f:w")
     ids = np.ascontiguousarray((_ids(X, 1, 96).reshape(96) % 64).astype(np.int32))
-    return _functions_resident(ml, "training.embedding_forward", lambda p: dict(
-        y=_functions_d(ml.training.embedding_forward(p(w), p(ids)))), form="train")
+    return _functions_resident_train(ml, "training.embedding_forward", lambda p: dict(
+        y=_functions_d(ml.training.embedding_forward(p(w), p(ids)))))
 
 
 @lane("fn-training-embedding-backward")
 def _(ml, X, yc, yr, Xh=None):
     dy = _functions_mat(X, 96, 32, "fn-emb-b:dy")
     ids = np.ascontiguousarray((_ids(X, 1, 96).reshape(96) % 64).astype(np.int32))
-    return _functions_resident(ml, "training.embedding_backward", lambda p: dict(
-        dw=_functions_d(ml.training.embedding_backward(p(dy), p(ids), 64))), form="train")
+    return _functions_resident_train(ml, "training.embedding_backward", lambda p: dict(
+        dw=_functions_d(ml.training.embedding_backward(p(dy), p(ids), 64))))
 
 
 @lane("fn-training-rms-norm-forward")
 def _(ml, X, yc, yr, Xh=None):
     x = _functions_mat(X, 64, 32, "fn-rms-f:x")
     g = _functions_pos(X, 32, 5, "fn-rms-f:g")
-    return _functions_resident(ml, "training.rms_norm_forward", lambda p: dict(
-        y=_functions_d(ml.training.rms_norm_forward(p(x), p(g), 1e-5))), form="train")
+    return _functions_resident_train(ml, "training.rms_norm_forward", lambda p: dict(
+        y=_functions_d(ml.training.rms_norm_forward(p(x), p(g), 1e-5))))
 
 
 @lane("fn-training-rms-norm-backward")
@@ -61,8 +61,8 @@ def _(ml, X, yc, yr, Xh=None):
     x = _functions_mat(X, 64, 32, "fn-rms-b:x")
     g = _functions_pos(X, 32, 5, "fn-rms-b:g")
     dy = _functions_mat(X[64:], 64, 32, "fn-rms-b:dy")
-    return _functions_resident(ml, "training.rms_norm_backward", lambda p: dict(
-        grads=_functions_d(ml.training.rms_norm_backward(p(dy), p(x), p(g), 1e-5))), form="train")
+    return _functions_resident_train(ml, "training.rms_norm_backward", lambda p: dict(
+        grads=_functions_d(ml.training.rms_norm_backward(p(dy), p(x), p(g), 1e-5))))
 
 
 @lane("fn-training-cross-entropy")
@@ -73,11 +73,11 @@ def _(ml, X, yc, yr, Xh=None):
     t = np.ascontiguousarray(_ids(X, 1, 64, 40).reshape(-1).astype(np.int64))
     ti = t.copy()
     ti[::7] = -100
-    return _functions_resident(ml, "training.cross_entropy", lambda p: dict(
+    return _functions_resident_train(ml, "training.cross_entropy", lambda p: dict(
         mean=_functions_d(ml.training.cross_entropy(p(logits), p(t), label_smoothing=0.1, return_grad=True)),
         total=_functions_d(ml.training.cross_entropy(p(logits), p(t), reduction="sum")),
         ignored=_functions_d(ml.training.cross_entropy(p(logits), p(ti))),
-        top=_functions_d(ml.cross_entropy(p(logits), p(t), label_smoothing=0.1, return_grad=True))), form="train")
+        top=_functions_d(ml.cross_entropy(p(logits), p(t), label_smoothing=0.1, return_grad=True))))
 
 
 @lane("fn-training-chunked-lm-head-loss")
@@ -85,9 +85,9 @@ def _(ml, X, yc, yr, Xh=None):
     h = _functions_mat(X, 32, 16, "fn-chunk:h")
     w = _functions_mat(X[32:], 300, 16, "fn-chunk:w")
     t = np.ascontiguousarray(_ids(X, 1, 32, 300).reshape(-1))
-    return _functions_resident(ml, "training.chunked_lm_head_loss", lambda p: dict(
+    return _functions_resident_train(ml, "training.chunked_lm_head_loss", lambda p: dict(
         loss=_functions_d(ml.training.chunked_lm_head_loss(p(h), p(w), p(t))),
-        grads=_functions_d(ml.training.chunked_lm_head_loss(p(h), p(w), p(t), return_grad=True))), form="train")
+        grads=_functions_d(ml.training.chunked_lm_head_loss(p(h), p(w), p(t), return_grad=True))))
 
 
 @lane("fn-training-clip-grad-norm")
@@ -118,7 +118,7 @@ def _(ml, X, yc, yr, Xh=None):
                     unclipped=_functions_d(ml.training.clip_grad_norm_(b, 1e6), b),
                     top=_functions_d(ml.clip_grad_norm_(c, 0.5), c))
 
-    return _functions_resident(ml, "training.clip_grad_norm_", lambda p: clip(p), form="train")
+    return _functions_resident_train(ml, "training.clip_grad_norm_", lambda p: clip(p))
 
 
 @lane("fn-training-accumulate-grads")
@@ -134,7 +134,7 @@ def _(ml, X, yc, yr, Xh=None):
         return dict(aligned=_functions_d(ml.training.accumulate_grads(m, 1024)),
                     unaligned=_functions_d(ml.training.accumulate_grads(m, None)))
 
-    return _functions_resident(ml, "training.accumulate_grads", lambda p: acc(p), form="train")
+    return _functions_resident_train(ml, "training.accumulate_grads", lambda p: acc(p))
 
 
 @lane("fn-training-mlp-inference-sessions")
@@ -145,26 +145,24 @@ def _(ml, X, yc, yr, Xh=None):
     b2 = _hw((3,), "fn-mlp:b2", -0.1, 0.1)
     sessions = [_functions_mat(X, 5, 8, "fn-mlp:s0"), _functions_mat(X[5:], 1, 8, "fn-mlp:s1"),
                 _functions_mat(X[6:], 64, 8, "fn-mlp:s2")]
-    return _functions_resident(ml, "training.mlp_inference_sessions", lambda p: dict(
-        logits=_functions_d(ml.training.mlp_inference_sessions([p(s) for s in sessions], p(w1), p(b1), p(w2), p(b2)))),
-        form="train")
+    return _functions_resident_train(ml, "training.mlp_inference_sessions", lambda p: dict(
+        logits=_functions_d(ml.training.mlp_inference_sessions([p(s) for s in sessions], p(w1), p(b1), p(w2), p(b2)))))
 
 
 @lane("fn-training-residual-dropout")
 def _(ml, X, yc, yr, Xh=None):
     v = _functions_mat(X, 16, 8, "fn-rd:v")
     r = _functions_mat(X[16:], 16, 8, "fn-rd:r")
-    return _functions_resident(ml, "training.residual_dropout", lambda p: dict(
+    return _functions_resident_train(ml, "training.residual_dropout", lambda p: dict(
         drop=_functions_d(ml.training.residual_dropout(p(v), p(r), p=0.375, seed=42, stream=3, offset=17)),
-        plain=_functions_d(ml.training.residual_dropout(p(v), p(r), p=0.0, seed=42))), form="train")
+        plain=_functions_d(ml.training.residual_dropout(p(v), p(r), p=0.0, seed=42))))
 
 
 @lane("fn-training-residual-dropout-backward")
 def _(ml, X, yc, yr, Xh=None):
     g = _functions_mat(X, 16, 8, "fn-rdb:g")
-    return _functions_resident(ml, "training.residual_dropout_backward", lambda p: dict(
-        grads=_functions_d(ml.training.residual_dropout_backward(p(g), p=0.375, seed=42, stream=3, offset=17))),
-        form="train")
+    return _functions_resident_train(ml, "training.residual_dropout_backward", lambda p: dict(
+        grads=_functions_d(ml.training.residual_dropout_backward(p(g), p=0.375, seed=42, stream=3, offset=17))))
 
 
 @lane("fn-layer-norm-forward")
@@ -175,9 +173,9 @@ def _(ml, X, yc, yr, Xh=None):
     wgt = _functions_pos(X, 16, 5, "fn-ln-f:w").reshape(2, 8)
     bias = _functions_cont(X, 16, 6, "fn-ln-f:b").reshape(2, 8)
     x2 = _functions_mat(X[128:], 128, 16, "fn-ln-f:x2")
-    return _functions_resident(ml, "layer_norm_forward", lambda p: dict(
+    return _functions_resident_seq(ml, "layer_norm_forward", lambda p: dict(
         affine=_functions_d(ml.layer_norm_forward(p(x3), (2, 8), weight=wgt, bias=bias, eps=1e-3)),
-        plain=_functions_d(ml.layer_norm_forward(p(x2)))), form="seq")
+        plain=_functions_d(ml.layer_norm_forward(p(x2)))))
 
 
 @lane("fn-layer-norm-backward")
@@ -186,9 +184,9 @@ def _(ml, X, yc, yr, Xh=None):
     dy3 = _functions_mat(X[128:], 128, 16, "fn-ln-b:dy").reshape(128, 2, 8)
     wgt = _functions_pos(X, 16, 5, "fn-ln-b:w").reshape(2, 8)
     bias = _functions_cont(X, 16, 6, "fn-ln-b:b").reshape(2, 8)
-    return _functions_resident(ml, "layer_norm_backward", lambda p: dict(
+    return _functions_resident_seq(ml, "layer_norm_backward", lambda p: dict(
         affine=_functions_d(ml.layer_norm_backward(p(dy3), p(x3), (2, 8), weight=wgt, bias=bias, eps=1e-3)),
-        plain=_functions_d(ml.layer_norm_backward(p(dy3), p(x3), (2, 8)))), form="seq")
+        plain=_functions_d(ml.layer_norm_backward(p(dy3), p(x3), (2, 8)))))
 
 
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-training-linear-forward", "fn-training-linear-backward",

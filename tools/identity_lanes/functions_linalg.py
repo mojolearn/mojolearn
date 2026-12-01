@@ -5,7 +5,7 @@
 # sparse_encode), sub-lane vdv-cov-func, 2026-11-24.
 #
 # Every lane calls its function through `ml` with no device= and hands the call
-# to `_functions_resident` (tools/identity_lanes/functions.py) with the "train"
+# to `_functions_resident_train` (tools/identity_lanes/functions.py), the "train"
 # form: on the GPU side every float32 input is handed again as a
 # TrainDeviceArray (the training family's device form, which lane vdf-linalg2
 # connects for linalg, lowbit and the dense decompositions) and the answer must
@@ -34,11 +34,11 @@ def _(ml, X, yc, yr, Xh=None):
     a = _functions_mat(X, 96, 16, "fn-matmul:a")
     b = _functions_mat(X[96:], 16, 24, "fn-matmul:b")
     c = _functions_mat(X[200:], 24, 16, "fn-matmul:c")
-    return _functions_resident(ml, "linalg.matmul", lambda p: dict(
+    return _functions_resident_train(ml, "linalg.matmul", lambda p: dict(
         nn=_functions_d(ml.linalg.matmul(p(a), p(b))),
         nt=_functions_d(ml.linalg.matmul(p(a), p(c), transpose_b=True)),
         tn=_functions_d(ml.linalg.matmul(p(a), p(a), transpose_a=True)),
-        top=_functions_d(ml.matmul(p(a), p(b)))), form="train")
+        top=_functions_d(ml.matmul(p(a), p(b)))))
 
 
 @lane("fn-linalg-matmul-bf16")
@@ -57,32 +57,32 @@ def _(ml, X, yc, yr, Xh=None):
     (bindings/linalg_ops_lowbit_door.mojo), as fn-lu-solve's pivots come from lu_factor of the uploaded matrix."""
     a = _functions_mat(X, 64, 16, "fn-bf16:a")
     b = _functions_mat(X[64:], 32, 16, "fn-bf16:b")
-    return _functions_resident(ml, "linalg.matmul_bf16", lambda p: dict(
+    return _functions_resident_train(ml, "linalg.matmul_bf16", lambda p: dict(
         nt=_functions_d(ml.linalg.matmul_bf16(p(a), ml.linalg.to_bf16(p(b)), transpose_b=True)),
         bits=_functions_d(ml.linalg.matmul_bf16(ml.linalg.to_bf16(p(a)), ml.linalg.to_bf16(p(b)),
-                                                transpose_b=True))), form="train")
+                                                transpose_b=True))))
 
 
 @lane("fn-linalg-to-bf16")
 def _(ml, X, yc, yr, Xh=None):
     x = _functions_mat(X, 64, 16, "fn-to-bf16:x")
-    return _functions_resident(ml, "linalg.to_bf16", lambda p: dict(
-        bits=_functions_d(ml.linalg.to_bf16(p(x)))), form="train")
+    return _functions_resident_train(ml, "linalg.to_bf16", lambda p: dict(
+        bits=_functions_d(ml.linalg.to_bf16(p(x)))))
 
 
 @lane("fn-linalg-from-bf16")
 def _(ml, X, yc, yr, Xh=None):
     x = _functions_mat(X, 64, 16, "fn-from-bf16:x")
     bits = np.ascontiguousarray(np.asarray(ml.linalg.to_bf16(x)))
-    return _functions_resident(ml, "linalg.from_bf16", lambda p: dict(
-        values=_functions_d(ml.linalg.from_bf16(p(bits)))), form="train")
+    return _functions_resident_train(ml, "linalg.from_bf16", lambda p: dict(
+        values=_functions_d(ml.linalg.from_bf16(p(bits)))))
 
 
 @lane("fn-linalg-quantize-int8")
 def _(ml, X, yc, yr, Xh=None):
     x = _functions_mat(X, 64, 16, "fn-q8:x")
-    return _functions_resident(ml, "linalg.quantize_int8", lambda p: dict(
-        q=_functions_d(ml.linalg.quantize_int8(p(x)))), form="train")
+    return _functions_resident_train(ml, "linalg.quantize_int8", lambda p: dict(
+        q=_functions_d(ml.linalg.quantize_int8(p(x)))))
 
 
 @lane("fn-linalg-dequantize-int8")
@@ -90,8 +90,8 @@ def _(ml, X, yc, yr, Xh=None):
     x = _functions_mat(X, 64, 16, "fn-dq8:x")
     codes, exps = ml.linalg.quantize_int8(x)
     codes, exps = np.ascontiguousarray(np.asarray(codes)), np.ascontiguousarray(np.asarray(exps))
-    return _functions_resident(ml, "linalg.dequantize_int8", lambda p: dict(
-        x=_functions_d(ml.linalg.dequantize_int8(p(codes), p(exps)))), form="train")
+    return _functions_resident_train(ml, "linalg.dequantize_int8", lambda p: dict(
+        x=_functions_d(ml.linalg.dequantize_int8(p(codes), p(exps)))))
 
 
 @lane("fn-linalg-matmul-int8")
@@ -101,24 +101,24 @@ def _(ml, X, yc, yr, Xh=None):
     b = _functions_mat(X[64:], 32, 16, "fn-mm8:b")
     qa, ea = (np.ascontiguousarray(np.asarray(v)) for v in ml.linalg.quantize_int8(a))
     qb, eb = (np.ascontiguousarray(np.asarray(v)) for v in ml.linalg.quantize_int8(b))
-    return _functions_resident(ml, "linalg.matmul_int8", lambda p: dict(
+    return _functions_resident_train(ml, "linalg.matmul_int8", lambda p: dict(
         floats=_functions_d(ml.linalg.matmul_int8(p(a), p(b))),
-        codes=_functions_d(ml.linalg.matmul_int8((p(qa), p(ea)), (p(qb), p(eb))))), form="train")
+        codes=_functions_d(ml.linalg.matmul_int8((p(qa), p(ea)), (p(qb), p(eb))))))
 
 
 @lane("fn-linalg-quantize-int15")
 def _(ml, X, yc, yr, Xh=None):
     x = _functions_mat(X, 64, 16, "fn-q15:x")
-    return _functions_resident(ml, "linalg.quantize_int15", lambda p: dict(
-        planes=_functions_d(ml.linalg.quantize_int15(p(x)))), form="train")
+    return _functions_resident_train(ml, "linalg.quantize_int15", lambda p: dict(
+        planes=_functions_d(ml.linalg.quantize_int15(p(x)))))
 
 
 @lane("fn-linalg-dequantize-int15")
 def _(ml, X, yc, yr, Xh=None):
     x = _functions_mat(X, 64, 16, "fn-dq15:x")
     hi, lo, ex = (np.ascontiguousarray(np.asarray(v)) for v in ml.linalg.quantize_int15(x))
-    return _functions_resident(ml, "linalg.dequantize_int15", lambda p: dict(
-        x=_functions_d(ml.linalg.dequantize_int15(p(hi), p(lo), p(ex)))), form="train")
+    return _functions_resident_train(ml, "linalg.dequantize_int15", lambda p: dict(
+        x=_functions_d(ml.linalg.dequantize_int15(p(hi), p(lo), p(ex)))))
 
 
 @lane("fn-linalg-matmul-int15")
@@ -128,9 +128,9 @@ def _(ml, X, yc, yr, Xh=None):
     b = _functions_mat(X[64:], 32, 16, "fn-mm15:b")
     ah, al, ea = (np.ascontiguousarray(np.asarray(v)) for v in ml.linalg.quantize_int15(a))
     bh, bl, eb = (np.ascontiguousarray(np.asarray(v)) for v in ml.linalg.quantize_int15(b))
-    return _functions_resident(ml, "linalg.matmul_int15", lambda p: dict(
+    return _functions_resident_train(ml, "linalg.matmul_int15", lambda p: dict(
         floats=_functions_d(ml.linalg.matmul_int15(p(a), p(b))),
-        planes=_functions_d(ml.linalg.matmul_int15((p(ah), p(al), p(ea)), (p(bh), p(bl), p(eb))))), form="train")
+        planes=_functions_d(ml.linalg.matmul_int15((p(ah), p(al), p(ea)), (p(bh), p(bl), p(eb))))))
 
 
 @lane("fn-linalg-qr")
@@ -138,39 +138,39 @@ def _(ml, X, yc, yr, Xh=None):
     """linalg.qr of a tall and a wide matrix, every mode."""
     T = _functions_mat(X, 40, 8, "fn-qr:t")
     W = _functions_mat(X, 5, 8, "fn-qr:w")
-    return _functions_resident(ml, "linalg.qr", lambda p: dict(
+    return _functions_resident_train(ml, "linalg.qr", lambda p: dict(
         r=_functions_d(ml.linalg.qr(p(T))),
         reduced=_functions_d(ml.linalg.qr(p(T), mode="reduced")),
         complete=_functions_d(ml.linalg.qr(p(T), mode="complete")),
         raw=_functions_d(ml.linalg.qr(p(W), mode="raw")),
-        wide=_functions_d(ml.linalg.qr(p(W), mode="reduced"))), form="train")
+        wide=_functions_d(ml.linalg.qr(p(W), mode="reduced"))))
 
 
 @lane("fn-linalg-eigh")
 def _(ml, X, yc, yr, Xh=None):
     G = _functions_linalg_sym(X, 12, "fn-eigh:g")
-    return _functions_resident(ml, "linalg.eigh", lambda p: dict(
+    return _functions_resident_train(ml, "linalg.eigh", lambda p: dict(
         lower=_functions_d(ml.linalg.eigh(p(G))),
-        upper=_functions_d(ml.linalg.eigh(p(G), UPLO="U"))), form="train")
+        upper=_functions_d(ml.linalg.eigh(p(G), UPLO="U"))))
 
 
 @lane("fn-linalg-svd")
 def _(ml, X, yc, yr, Xh=None):
     T = _functions_mat(X, 40, 8, "fn-svd:t")
     W = _functions_mat(X, 5, 8, "fn-svd:w")
-    return _functions_resident(ml, "linalg.svd", lambda p: dict(
+    return _functions_resident_train(ml, "linalg.svd", lambda p: dict(
         thin=_functions_d(ml.linalg.svd(p(T), full_matrices=False)),
         full=_functions_d(ml.linalg.svd(p(W))),
-        values=_functions_d(ml.linalg.svd(p(T), compute_uv=False))), form="train")
+        values=_functions_d(ml.linalg.svd(p(T), compute_uv=False))))
 
 
 @lane("fn-linalg-svdvals")
 def _(ml, X, yc, yr, Xh=None):
     T = _functions_mat(X, 40, 8, "fn-svdvals:t")
     W = _functions_mat(X, 5, 8, "fn-svdvals:w")
-    return _functions_resident(ml, "linalg.svdvals", lambda p: dict(
+    return _functions_resident_train(ml, "linalg.svdvals", lambda p: dict(
         tall=_functions_d(ml.linalg.svdvals(p(T))),
-        wide=_functions_d(ml.linalg.svdvals(p(W)))), form="train")
+        wide=_functions_d(ml.linalg.svdvals(p(W)))))
 
 
 @lane("fn-lstsq")
@@ -178,9 +178,9 @@ def _(ml, X, yc, yr, Xh=None):
     a = _functions_mat(X, 300, 6, "fn-lstsq:a")
     b = _functions_cont(X, 300, 7, "fn-lstsq:b")
     B = _functions_mat(X[300:], 300, 3, "fn-lstsq:B")
-    return _functions_resident(ml, "lstsq", lambda p: dict(
+    return _functions_resident_train(ml, "lstsq", lambda p: dict(
         vector=_functions_d(ml.lstsq(p(a), p(b))),
-        matrix=_functions_d(ml.lstsq(p(a), p(B)))), form="train")
+        matrix=_functions_d(ml.lstsq(p(a), p(B)))))
 
 
 @lane("fn-solve")
@@ -188,16 +188,16 @@ def _(ml, X, yc, yr, Xh=None):
     A = _functions_linalg_square(X, 10, "fn-solve:a")
     b = _functions_cont(X, 10, 4, "fn-solve:b")
     B = _functions_mat(X[10:], 10, 3, "fn-solve:B")
-    return _functions_resident(ml, "solve", lambda p: dict(
+    return _functions_resident_train(ml, "solve", lambda p: dict(
         vector=_functions_d(ml.solve(p(A), p(b))),
-        matrix=_functions_d(ml.solve(p(A), p(B)))), form="train")
+        matrix=_functions_d(ml.solve(p(A), p(B)))))
 
 
 @lane("fn-lu-factor")
 def _(ml, X, yc, yr, Xh=None):
     A = _functions_linalg_square(X, 10, "fn-lu-factor:a")
-    return _functions_resident(ml, "lu_factor", lambda p: dict(
-        lu=_functions_d(ml.lu_factor(p(A)))), form="train")
+    return _functions_resident_train(ml, "lu_factor", lambda p: dict(
+        lu=_functions_d(ml.lu_factor(p(A)))))
 
 
 @lane("fn-lu-solve")
@@ -224,15 +224,15 @@ def _(ml, X, yc, yr, Xh=None):
         return dict(vector=_functions_d(ml.lu_solve(lp, p(b))),
                     matrix=_functions_d(ml.lu_solve(lp, p(B))),
                     trans=_functions_d(ml.lu_solve(lp, p(B), trans=1)))
-    return _functions_resident(ml, "lu_solve", run, form="train")
+    return _functions_resident_train(ml, "lu_solve", run)
 
 
 @lane("fn-randomized-svd")
 def _(ml, X, yc, yr, Xh=None):
     M = _functions_mat(X, 600, 8, "fn-rsvd:m")
-    return _functions_resident(ml, "randomized_svd", lambda p: dict(
+    return _functions_resident_train(ml, "randomized_svd", lambda p: dict(
         k3=_functions_d(ml.randomized_svd(p(M), 3, random_state=0)),
-        k2=_functions_d(ml.randomized_svd(p(M), 2, n_iter=2, random_state=1))), form="train")
+        k2=_functions_d(ml.randomized_svd(p(M), 2, n_iter=2, random_state=1))))
 
 
 @lane("fn-sparse-encode")
@@ -242,10 +242,10 @@ def _(ml, X, yc, yr, Xh=None):
     rows = _functions_mat(X, 32, 6, "fn-sparse:rows")
     eye = np.eye(6, dtype=np.float32)
     D = _functions_mat(X[32:], 6, 6, "fn-sparse:dict")
-    return _functions_resident(ml, "sparse_encode", lambda p: dict(
+    return _functions_resident_train(ml, "sparse_encode", lambda p: dict(
         threshold=_functions_d(ml.sparse_encode(p(rows), p(D), algorithm="threshold", alpha=0.125)),
         lasso=_functions_d(ml.sparse_encode(p(rows), p(eye), algorithm="lasso_cd", alpha=0.125, max_iter=30)),
-        omp=_functions_d(ml.sparse_encode(p(rows), p(eye), algorithm="omp", n_nonzero_coefs=2))), form="train")
+        omp=_functions_d(ml.sparse_encode(p(rows), p(eye), algorithm="omp", n_nonzero_coefs=2))))
 
 
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-linalg-matmul", "fn-linalg-matmul-bf16", "fn-linalg-to-bf16", "fn-linalg-from-bf16",
