@@ -2008,6 +2008,8 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
+    "cross-vendor-fold": "2026-11-30 (lane smoke3-lanes-tests): the lane hashes one more state part "
+                         "(cross_vendor.state_hash called without a device); fixture sizes unchanged",
     "nn-ep-samba-inference": "2026-11-27 (lane post-release-090): the inference fixture supplies deterministic weights "
                              "directly from the config's registry so it runs on the CPU of a GPU installation as "
                              "well; fixture sizes unchanged",

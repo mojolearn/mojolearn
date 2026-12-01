@@ -110,7 +110,9 @@ def _import_max():
         import max.dtype
     except ImportError as exc:
         from .._optional import absent as _absent
-        if not _absent(exc, "max"):
+        # absent: MAX itself, or its driver / dtype module, is not there (`import max.driver` with no MAX reports the
+        # submodule: "No module named max.driver; max is not a package", L40S smoke of round 11)
+        if not (_absent(exc, "max.driver") or _absent(exc, "max.dtype")):
             raise
         raise ImportError('mojolearn.adapters.max needs MAX. Install it with: pip install max',
                           name="max") from exc
