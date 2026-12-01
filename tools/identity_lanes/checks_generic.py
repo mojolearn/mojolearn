@@ -274,8 +274,12 @@ def _checks_generic_more_recipes(Xp, ycp, yrp):
         "OrderedRMSE": lambda: {"use": [("fit", (Xp, yrp), {"permutation": np.arange(rows, dtype=np.int64)[::-1]
                                                            .copy()})],
                                 "answer": ("predict", Xp)},
+        # thresholds from the rows three times: 64 rows hold only 55 finite values a column and
+        # `_trees_import_xgb` reads 100 (IndexError on the r13 smoke; lane arms-all-api-4, generic.py says more)
         "ImportedTreeModel": lambda: {"make": lambda ml, ctor: ctor(model_str=_trees_import_xgb(
-                                          imported(), "reg:squarederror", 0, 13)),
+                                          _trees_import_cols(np.concatenate(
+                                              [np.concatenate([Xp, Xp[:, :2]], axis=1)] * 3)),
+                                          "reg:squarederror", 0, 13)),
                                       "use": [], "answer": ("predict", imported())},
         "TreeExplainer": lambda: {"make": lambda ml, ctor: ctor(tree_model(ml), Xp[:16]), "use": [],
                                   "answer": ("shap_values", Xp[:8])},

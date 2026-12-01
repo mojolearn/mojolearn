@@ -261,7 +261,12 @@ def _(ml, X, yc, yr, Xh=None):
     """ExponentialSmoothing.score (the SSE), get_level, get_trend, get_season and predict(0, 152) (in
     sample, NaN before two periods, then the forecast) of the holtwinters lane's fit."""
     m = _m_predict_est(LANES["holtwinters"](ml, X, yc, yr, Xh), "ExponentialSmoothing")
-    return _fit(dict(score=_m_predict_h(m.score()), level=_m_predict_h(m.get_level()),
+    # The lazy components as attributes, read BEFORE get_level and its kin (lane arms-all-api-4, 2026-12-01):
+    # `level_`, `trend_` and `season_` are not stored by the fit; `ExponentialSmoothing.__getattr__` serves them
+    # (python/mojolearn/_tsa_impl.py `_LAZY_COMPONENTS`, bindings/tsa_public_native_door.mojo hw_attribute), and
+    # only the generic attrs lane ran that path, on a fit no fault arm reaches on the GPU side.
+    lazy = _m_predict_h(*(np.asarray(getattr(m, name)) for name in ("level_", "trend_", "season_")))
+    return _fit(dict(lazy=lazy, score=_m_predict_h(m.score()), level=_m_predict_h(m.get_level()),
                      trend=_m_predict_h(m.get_trend()), season=_m_predict_h(m.get_season()),
                      predict=_m_predict_h(m.predict(0, 152))),
                 m, lambda e: (np.asarray(e.predict(128, 128 + FORECAST_HORIZON)),))
@@ -471,7 +476,10 @@ def _(ml, X, yc, yr, Xh=None):
     y3 = _prep_three_class(X[:300], yr[:300])
     s = ms.GridSearchCV(ml.LinearDiscriminantAnalysis(), {"tol": [1e-4, 1e-3]}, cv=3, n_jobs=1,
                         error_score="raise").fit(rows, y3)
-    return _fit(dict(score=_h(np.float64(s.score(rows[:128], y3[:128]))), transform=_m_predict_h(s.transform(rows[:128]))),
+    # classes_ (lane arms-all-api-4, 2026-12-01): the refit classifier's labels through the search; before, only the
+    # generic attrs lane read GridSearchCV.classes_, on a regression search no GPU fault arm reaches
+    return _fit(dict(score=_h(np.float64(s.score(rows[:128], y3[:128]))), transform=_m_predict_h(s.transform(rows[:128])),
+                     classes=_m_predict_h(s.classes_)),
                 s.best_estimator_, lambda e: (np.asarray(e.transform(Xh[:128])),))
 
 

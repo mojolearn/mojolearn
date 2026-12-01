@@ -1721,7 +1721,7 @@ LANE_REVISIONS = {
     "x-glm-tweedie": "portable-positive-target-exp-1",
     "x-glm-poisson-sw": "portable-positive-target-exp-1",
 
-    "tokenizer": "synthetic-vocab-1",
+    "tokenizer": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
     # rows: these lanes fitted the full 20,000 x 16 fixture
     "gbdt-parametric-losses": "rows-1500-verify-light-20261128-2",
     # NaN moved onto the columns the fitted trees split on; until 2026-09-16
@@ -1751,7 +1751,7 @@ LANE_REVISIONS = {
     # where it is now lives on the lane, in @floor(...), not in a document.
     # lane diverge-state-1 (2026-12-01): byte LM exported state, scVI library statistics (NON_SIZE_REVISIONS)
     "byte-lm":"diverge-state-20261201-1",
-    "nn-tr-byte-lm": "diverge-state-20261201-1",
+    "nn-tr-byte-lm": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
     "neural-scvi": "diverge-state-20261201-1",
     # ARITHMETIC, not input (2026-09-27, lane/bytelm-div). 06073dba5 (0.8.14)
     # moved LanguageModelHostTrainer's default weight_decay 0.0 -> 0.01 to
@@ -1844,10 +1844,10 @@ LANE_REVISIONS = {
     # 2026-11-28, lane/verify-speed-2: 3 members (was 8), and the linear, decomp and neighbors groups' fitting lanes
     # bound an int max_iter / n_iter above 8 to 8 and an int n_init above 2 to 2 (generic.py `_generic_BOUNDS`,
     # checks_generic.py `_checks_generic_BOUNDS`)
-    "generic-attrs-trees": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
-    "generic-pickle-trees": "diverge-20261201-2",  # lanes diverge-recipes-1, diverge-state-1 (NON_SIZE_REVISIONS)
-    "generic-digest-trees": "class-recipes-20261130-1",
-    "check-generic-trees": "diverge-state-20261201-1",  # lanes smoke4-recipes-1, diverge-state-1 (NON_SIZE_REVISIONS)
+    "generic-attrs-trees": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
+    "generic-pickle-trees": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
+    "generic-digest-trees": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
+    "check-generic-trees": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
     "generic-attrs-linear": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
     "generic-pickle-linear": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
     "generic-digest-linear": "verify-light-20261128-2",
@@ -1900,12 +1900,12 @@ LANE_REVISIONS = {
     "generic-pickle-cluster": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
     "generic-digest-cluster": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
     "check-generic-cluster": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
-    "generic-attrs-sequence": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
+    "generic-attrs-sequence": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
     "generic-pickle-sequence": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
     "generic-digest-sequence": "smoke4-recipes-20261201-1",  # lane smoke4-recipes-1 (NON_SIZE_REVISIONS)
     "check-generic-sequence": "smoke4-recipes-20261201-1",  # lane smoke4-recipes-1 (NON_SIZE_REVISIONS)
-    "generic-attrs-other": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
-    "generic-pickle-other": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
+    "generic-attrs-other": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
+    "generic-pickle-other": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
     "generic-digest-other": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
     "check-generic-other": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
     "gbdt-yeti-rank-pointwise": "verify-light-20261128-2",
@@ -1935,9 +1935,9 @@ LANE_REVISIONS = {
     # classes of the params lanes that were n/a (optimizers, schedules, blocks, splitters, explainers), and psd-byte-lm
     # hashes cross_vendor.trainer_state_hash as one more part (NON_SIZE_REVISIONS)
     "generic-params-sequence": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
-    "generic-params-trees": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
+    "generic-params-trees": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
     "generic-params-other": "diverge-recipes-20261201-1",  # lane diverge-recipes-1 (NON_SIZE_REVISIONS)
-    "psd-byte-lm": "trainer-hash-20261130-1",
+    "psd-byte-lm": "arms-all-api-4-20261201-1",  # lane arms-all-api-4 (NON_SIZE_REVISIONS)
     # laplace-scratch-2 (2026-12-01): Laplace is the directional passes (nlme/laplace_hd.mojo): the nlme lane's three
     # Laplace fits are Laplace fits again, with new bits on every column together (NON_SIZE_REVISIONS)
     "nlme": "passes-20261201-2",
@@ -1962,6 +1962,13 @@ LANE_REVISIONS = {
     "fn-survival-metrics": "diverge-recipes-20261201-1",
     "fn-survival-cox": 'diverge-20261201-2',  # merged at integration (two lanes)
     "fn-stats-fdr": "diverge-recipes-20261201-1",
+    # lane arms-all-api-4 (2026-12-01): lanes that now read a public attribute only a generic lane read before (the
+    # other lanes it changed are re-stamped in place above). NON_SIZE_REVISIONS says what moved.
+    "bpe-trainer": "arms-all-api-4-20261201-1",
+    "nn-tr-small-mlp": "arms-all-api-4-20261201-1",
+    "holtwinters-methods": "arms-all-api-4-20261201-1",
+    "m-gridsearch-methods": "arms-all-api-4-20261201-1",
+    "public-randomized-search": "arms-all-api-4-20261201-1",
 }
 
 
@@ -2048,7 +2055,7 @@ NON_SIZE_REVISIONS = {
                "(Adam/AdamW, training/byte_lm_host_session.mojo), as every GPU step does, so the saved checkpoint "
                "(the model part) changes on the CPU column; the two AdamW steps of the earlier steps-2-1 floor and "
                "every fixture size unchanged",
-    "nn-tr-byte-lm": "2026-12-01 (lane diverge-state-1): a CPU trainer's step leaves the momentum flags as they were "
+    "nn-tr-byte-lm": "2026-12-01 (lane arms-all-api-4): new part schedule (step_ and data_schedule as sorted JSON); fixture sizes unchanged; ALSO 2026-12-01 (lane diverge-state-1): a CPU trainer's step leaves the momentum flags as they were "
                      "(training/byte_lm_host_session.mojo), so the state part changes on the CPU column; fixture "
                      "sizes unchanged",
     "neural-scvi": "2026-12-01 (lane diverge-state-1): the library statistics of a latent-library fit take scvi-tools' "
@@ -2065,13 +2072,13 @@ NON_SIZE_REVISIONS = {
                                "(optimizers, schedules, blocks), whose parameter parts are now digested; 2026-12-01 (lane "
                                "smoke4-recipes-1): an Array parameter set to its own value compares equal by content, so "
                                "Embedding's part is digested; fixture sizes unchanged; 2026-12-01 (lane diverge-recipes-1): the side-naming parameter device (and a nested <name>__device) is digested by its name only, never its value; fixture sizes unchanged",
-    "generic-params-trees": "2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
+    "generic-params-trees": "2026-12-01 (lane arms-all-api-4): ImportedTreeModel's generated xgb model draws its thresholds from the fixture rows taken three times (192 rows), so it is built (it read n/a:generic-fixture, IndexError); the 64 answer rows unchanged; ALSO 2026-11-30 (lane arms-all-api-3): the class recipes build classes that were n/a:generic-fixture "
                             "(the explainers, ImportedTreeModel, ExperimentalTwoLevelFeatureFreq), whose parameter parts "
                             "are now digested; fixture sizes unchanged; 2026-12-01 (lane diverge-recipes-1): the side-naming parameter device (and a nested <name>__device) is digested by its name only, never its value; fixture sizes unchanged",
     "generic-params-other": "2026-11-30 (lane arms-all-api-3): the class recipes build the splitters with a required size "
                             "(LeavePOut, LeavePGroupsOut, PredefinedSplit), whose parameter parts are now digested; fixture "
                             "sizes unchanged; 2026-12-01 (lane diverge-recipes-1): the side-naming parameter device (and a nested <name>__device) is digested by its name only, never its value; fixture sizes unchanged",
-    "psd-byte-lm": "2026-11-30 (lane arms-all-api-3): the lane hashes one more part, trainer_hash "
+    "psd-byte-lm": "2026-12-01 (lane arms-all-api-4): new part steps (step_ of the live, replica and restored trainers); fixture sizes unchanged; ALSO 2026-11-30 (lane arms-all-api-3): the lane hashes one more part, trainer_hash "
                    "(cross_vendor.trainer_state_hash of the trained trainer); fixture sizes and steps unchanged",
     "cross-vendor-fold": "2026-11-30 (lane smoke3-lanes-tests): the lane hashes one more state part "
                          "(cross_vendor.state_hash called without a device); fixture sizes unchanged",
@@ -2100,6 +2107,7 @@ NON_SIZE_REVISIONS = {
         "(holtwinters/impl/internal/hw_estimate.mojo). The lane still fits the same 512 observations; "
         "'heuristic' reproduces the old cells bit for bit"),
     "tokenizer": (
+        "2026-12-01 (lane arms-all-api-4): new part facts (eot_token and vocabulary_source); fixture sizes unchanged; ALSO "
         "what changed is the VOCABULARY, not a size: the lane swapped the GPT-2 table for a 512-rank "
         "synthetic one (2026-09-16, lane/identity-fixtures-light), and a vocabulary is a constructor "
         "choice with no integer in the body to floor. The thing worth watching here is not a count but "
@@ -2259,6 +2267,7 @@ NON_SIZE_REVISIONS = {
         "1024 replicates for every arm, in the lane body and its batch part, on 2026-11-05 "
         "(lane/slow-verification-lanes)."),
     "generic-attrs-trees": (
+        "2026-12-01 (lane arms-all-api-4): ImportedTreeModel's generated xgb model draws its thresholds from the fixture rows taken three times (192 rows), so it is built (it read n/a:generic-fixture, IndexError); the 64 answer rows unchanged; ALSO "
         "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
         "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
         "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
@@ -2267,6 +2276,7 @@ NON_SIZE_REVISIONS = {
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): attributes that name the side (device, resident) and the NOT_STATE records (n_boruvka_rounds_) are not digested; IVFIndex list_data_ and IVFPQIndex codes_ are read by name on every side; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations; fixture sizes unchanged"),
     "generic-pickle-trees": (
+        "2026-12-01 (lane arms-all-api-4): ImportedTreeModel's generated xgb model draws its thresholds from the fixture rows taken three times (192 rows), so it is built (it read n/a:generic-fixture, IndexError); the 64 answer rows unchanged; ALSO "
         "2026-12-01, lane diverge-state-1: the device explainer's forest folds its trees as the forest's predict "
         "does (xtrees/agnostic.mojo agn_model_unit), so KernelExplainer over the small forest changes on the GPU "
         "columns; fixture sizes unchanged. Before that: "
@@ -2278,6 +2288,7 @@ NON_SIZE_REVISIONS = {
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): a class with no row answer digests its parameters with device by name only; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
     "generic-digest-trees": (
+        "2026-12-01 (lane arms-all-api-4): ImportedTreeModel's generated xgb model draws its thresholds from the fixture rows taken three times (192 rows), so it is built (it read n/a:generic-fixture, IndexError); the 64 answer rows unchanged; ALSO "
         "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
         "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
         "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
@@ -2286,6 +2297,7 @@ NON_SIZE_REVISIONS = {
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "check-generic-trees": (
+        "2026-12-01 (lane arms-all-api-4): ImportedTreeModel's generated xgb model draws its thresholds from the fixture rows taken three times (192 rows), so it is built (it read n/a:generic-fixture, IndexError); the 64 answer rows unchanged; ALSO "
         # lane diverge-state-1 merged smoke4-recipes-1's note here: the dict carried this key twice, and the
         # later entry (this one) hid the earlier
         "2026-12-01, lane diverge-state-1: the device explainer's forest folds its trees as the forest's predict "
@@ -2533,6 +2545,7 @@ NON_SIZE_REVISIONS = {
     "check-generic-cluster": (
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
     "generic-attrs-sequence": (
+        "2026-12-01 (lane arms-all-api-4): the side record resident_ of the ten optimizers is read on every side, its type and CPU value (False) asserted, and digested as its name and type only (generic.py _generic_SIDE_RECORDS); fixture sizes unchanged; ALSO "
         "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
         "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
         "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
@@ -2549,6 +2562,7 @@ NON_SIZE_REVISIONS = {
     "generic-digest-sequence": "2026-12-01 (lane smoke4-recipes-1): digest_ leaves out the Mamba blocks' last-call reports (h_last_, k_last_, v_last_, theta_last_) and ProphetForecaster's trend_ of its last predict, so Mamba2Block, Mamba3Block and ProphetForecaster digests change and hold across a call; fixture sizes unchanged; ALSO 2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py _checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer step in place of fit, a named answer method); their parts change from the n/a words to digests; the 64 x 4 fixture and every other class unchanged. Before that: 2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged",  # merged at integration (two lanes)
     "check-generic-sequence": "2026-12-01 (lane smoke4-recipes-1): Mamba3Block.vendor_used answers from its route's image, so its check crosses and is digested (NOT RUN before); fixture sizes unchanged; ALSO 2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py _checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer step in place of fit, a named answer method); their parts change from the n/a words to digests; the 64 x 4 fixture and every other class unchanged. Before that: 2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged",  # merged at integration (two lanes)
     "generic-attrs-other": (
+        "2026-12-01 (lane arms-all-api-4): LanguageModelTrainer's recipe is found under its class name SmallByteLanguageModelTrainer, so it is built and stepped (it read n/a:generic-fixture); fixture sizes unchanged; ALSO "
         "2026-12-01, lane diverge-survival-1: CoxPHFitter's NVIDIA and AMD columns round every product of the "
         "float64 exp and log on its own (survival/w64.mojo `_dev_exp64` / `_dev_log64`), as the host and Apple columns "
         "did; the host and Apple words unchanged, fixture unchanged. Before that: "
@@ -2559,6 +2573,7 @@ NON_SIZE_REVISIONS = {
         "64 x 4 fixture and every other class unchanged. Before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): attributes that name the side (device, resident) and the NOT_STATE records (n_boruvka_rounds_) are not digested; IVFIndex list_data_ and IVFPQIndex codes_ are read by name on every side; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations; fixture sizes unchanged"),
     "generic-pickle-other": (
+        "2026-12-01 (lane arms-all-api-4): LanguageModelTrainer's recipe is found under its class name SmallByteLanguageModelTrainer, so it is built and stepped (it read n/a:generic-fixture); fixture sizes unchanged; ALSO "
         "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
         "recipes (tools/identity_lanes/generic.py _generic_more_recipes, checks_generic.py "
         "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
@@ -2635,6 +2650,12 @@ NON_SIZE_REVISIONS = {
     "fn-survival-cox": '2026-12-01 (lane diverge-survival-1): the NVIDIA and AMD device columns round every product of the float64 exp and log on its own (survival/w64.mojo `_dev_exp64` / `_dev_log64`; the devices had fused a product read twice into the subtraction it feeds), as the host and Apple columns did: the GPU column moves to the host words; fixture sizes unchanged; ALSO 2026-12-01 (lane diverge-recipes-1): the fixture durations take 1 / (1 + x/2 + x*x/8) in place of np.exp(-x/2); sizes unchanged',  # merged at integration (two lanes)
     "fn-survival-metrics": "2026-12-01 (lane diverge-recipes-1): fixture durations as fn-survival-cox; the risk score is elementwise (not a BLAS dot) and the survival curves are 1 / (1 + h t / 10) (not np.exp); sizes unchanged",
     "fn-stats-fdr": "2026-12-01 (lane diverge-recipes-1): the p-values are cubed by two multiplies, not pow(); sizes unchanged",
+    # lane arms-all-api-4 (2026-12-01): see LANE_REVISIONS
+    "bpe-trainer": "2026-12-01 (lane arms-all-api-4): new part tie_break (the vocabulary's tie-break rule word); fixture sizes unchanged",
+    "nn-tr-small-mlp": "2026-12-01 (lane arms-all-api-4): new part steps (step_ of the trained and the resumed trainer); fixture sizes unchanged",
+    "holtwinters-methods": "2026-12-01 (lane arms-all-api-4): new part lazy (level_, trend_ and season_ read as attributes through __getattr__ before the component calls); fixture sizes unchanged",
+    "m-gridsearch-methods": "2026-12-01 (lane arms-all-api-4): new part classes (the search's classes_); fixture sizes unchanged",
+    "public-randomized-search": "2026-12-01 (lane arms-all-api-4): new part classes (the classifier search's classes_); fixture sizes unchanged",
 }
 
 
@@ -8792,7 +8813,12 @@ def _(ml, X, yc, yr, Xh=None):
     # which the owed check (tools/cpu_identity_gate_check.py owed) does not
     # count as a catch. A production column hashes roundtrip=1 everywhere.
     roundtrip = np.int64(1 if back.tobytes() == raw else 0)
-    return _fit(dict(ids=_h(ids), decoded=_h(back), roundtrip=_h(roundtrip), n_vocab=_h(np.int64(tok.n_vocab))),
+    # eot_token and vocabulary_source (lane arms-all-api-4, 2026-12-01): the tokenizer's two other public facts
+    # (bindings/tokenizer_public_native_door.mojo `bpe_fact`), read beside n_vocab; before, only the generic attrs
+    # lane read them, and no fault arm reaches that lane's GPU side for this class
+    facts = _h(np.int64(tok.eot_token), np.frombuffer(str(tok.vocabulary_source).encode("utf-8"), dtype=np.uint8))
+    return _fit(dict(ids=_h(ids), decoded=_h(back), roundtrip=_h(roundtrip), n_vocab=_h(np.int64(tok.n_vocab)),
+                     facts=facts),
                 tok, lambda e: (np.asarray(e.encode_bytes(np.ascontiguousarray(Xh).tobytes()[:4096],
                                                           allow_endoftext=True), dtype=np.int32),))
 
@@ -8855,7 +8881,9 @@ def _(ml, X, yc, yr, Xh=None):
     return _fit(dict(ranks=_h(ranks), tokenizer_json=_h(tj),
                      n_tokens=_h(np.int64(v.n_tokens)),
                      n_merges=_h(np.int64(len(v.merges))),
-                     n_ties_broken=_h(np.int64(v.n_ties_broken))))
+                     n_ties_broken=_h(np.int64(v.n_ties_broken)),
+                     # the rule word the ties were broken by (lane arms-all-api-4, 2026-12-01)
+                     tie_break=_h(np.frombuffer(str(v.tie_break).encode("utf-8"), dtype=np.uint8))))
 
 
 @lane("bpe-vocabulary")
@@ -10244,6 +10272,14 @@ def _(ml, X, yc, yr, Xh=None):
     column is n/a:no-save; the probe searches 64 held-out rows."""
     m = ml.IVFIndex(n_lists=16, n_probes=4, n_neighbors=8, random_state=3).fit(X[:4096])
     d, i = m.search(X[4096:4160])
+    # The pickled copy (lane arms-all-api-4, 2026-12-01): IVFIndex.__getstate__ exports the index (a resident
+    # build's list vectors first) and the copy must search to the same bytes; before, only generic-pickle-other
+    # pickled an IVFIndex, on a 64-row fit no GPU fault arm reaches. Asserted, not a new part.
+    import pickle
+    twin = pickle.loads(pickle.dumps(m, protocol=pickle.HIGHEST_PROTOCOL))
+    td, ti = twin.search(X[4096:4160])
+    _same_bytes("search distances", d, "pickled copy search distances", td)
+    _same_bytes("search ids", i, "pickled copy search ids", ti)
     return _fit(dict(dist=_h(d), idx=_h(i), cand=_h(m.n_candidates_)),
                 m, lambda e: e.search(Xh[:64]) + (e.n_candidates_,))
 

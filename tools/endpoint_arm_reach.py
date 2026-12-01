@@ -42,6 +42,13 @@ REVIEW ROWS ARE THE WEAK FORM (lane arms-all-api-2). A `reviewed` reach is an at
 file the lane's source map holds. The summary counts the endpoint sides whose every reaching arm is `reviewed`
 (`rests_on_review_<side>`) and lists them, so the count is visible and can only go down.
 
+SIDE RECORDS (lane arms-all-api-4, 2026-12-01). A public attribute whose value names the side (an optimizer's
+`resident_`: True on a GPU column, False on the CPU column) cannot be hashed across columns, so no fault arm can move
+it; it must still run. generic.py `_generic_SIDE_RECORDS` lists them; generic-attrs reads each, asserts its type and
+its CPU value, and hashes the name and type only. This tool parses that same table: such a `<class>.<name>:get`
+endpoint whose lanes include a generic-attrs lane that runs the class is counted `side_record_run` and owes no arm;
+if no lane runs the class it still reads `no_lane_generic_not_run`.
+
 Usage (orchestrator; a lane runs nothing):
 
     python3 tools/endpoint_arm_reach.py --out DIR [--sides <smoke>/lanes/SIDES.tsv] [--check]
@@ -71,6 +78,9 @@ GENERIC_CLASSES = ROOT / "tools" / "identity_lanes" / "generic_class_arms.tsv"
 GENERIC_CLASS_FIELDS = ("lane", "class", "side", "arm", "why")
 GENERIC_NA = ROOT / "tools" / "identity_lanes" / "generic_fixture_na.tsv"
 OUTSIDE = ROOT / "tools" / "identity_lanes" / "endpoint_outside_census.tsv"
+#: The generic lanes' source: its `_generic_SIDE_RECORDS` table names the public attributes whose value names the side
+#: (read, type-checked and hashed by name only; lane arms-all-api-4). Parsed, never imported.
+GENERIC_PY = ROOT / "tools" / "identity_lanes" / "generic.py"
 #: The part values of a generic lane's class that ran nothing: the generic fixture did not apply, or the class has no
 #: GPU implementation and reads the same one-sided part on both sides (generic.py `_generic_NO_GPU_SIDE`, lane
 #: smoke3-lanes-tests, 2026-11-30).
@@ -313,6 +323,19 @@ def generic_na_from_json(directory):
     return {pair: why for pair, why in na.items() if pair not in ran}
 
 
+def read_side_records(path):
+    """{attribute name: why} of generic.py `_generic_SIDE_RECORDS` ({name: (type, cpu value, why)}), read with ast so
+    the tool and the generic-attrs recipe use one table. A missing table reads empty."""
+    import ast
+    if not path.exists():
+        return {}
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:  # driver-loop: over one module's statements
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "_generic_SIDE_RECORDS"
+                                                for t in node.targets):
+            return {name: spec[2] for name, spec in ast.literal_eval(node.value).items()}
+    return {}
+
+
 def read_outside(path, arms):
     """Public names outside the census (endpoint_outside_census.tsv): ({decision kind: [name]}, problems). A
     `lane:<lane>` row must name a lane some arm names; `open` rows are listed and fail --check."""
@@ -429,6 +452,7 @@ def main():
     stale += stale_classes
     outside, outside_problems = read_outside(root / OUTSIDE.relative_to(ROOT), arms)
     stale += outside_problems
+    side_records = read_side_records(root / GENERIC_PY.relative_to(ROOT))
     na_path = root / GENERIC_NA.relative_to(ROOT)
     generic_na, bad_na = read_generic_na(na_path)
     stale += bad_na
@@ -480,10 +504,10 @@ def main():
                     if direct(arm, lane, side, ep["endpoint"]):
                         class_reach[cls][side].add(arm)
 
-    rows, counts, lists, on_review = [], Counter(), defaultdict(list), defaultdict(list)
+    rows, counts, lists, on_review, side_run = [], Counter(), defaultdict(list), defaultdict(list), []
     for ep in endpoints:
         name, status = ep["endpoint"], ep["status"]
-        cls, _ = split_endpoint(name)
+        cls, op = split_endpoint(name)
         # a generic lane that runs nothing of this class (generic_fixture_na.tsv) is not one of its lanes
         census = sorted(ep.get("lanes") or [])
         dropped = [lane for lane in census if (lane, cls.split(".", 1)[-1]) in generic_na]
@@ -533,6 +557,12 @@ def main():
             counts["no_lane"] += 1
             lists["no_lane"].append(name)
             continue
+        if name.endswith(":get") and op in side_records and any(l.startswith("generic-attrs-") for l in lanes):
+            # a side record (generic.py `_generic_SIDE_RECORDS`): the generic-attrs lane that runs the class reads it
+            # and asserts its type and CPU value, never hashes its value, so no arm is owed (lane arms-all-api-4)
+            counts["side_record_run"] += 1
+            side_run.append(f"{name} ({','.join(lanes)}): {side_records[op]}")
+            continue
         for side in required:
             state, linked, reach, kind = cells[side]
             if reach and all(kind[a] == "reviewed" for a in reach):
@@ -573,6 +603,8 @@ def main():
     for key in sorted(on_review):  # listed for visibility; --check does not fail on them
         out.append(f"\n## {key} ({len(on_review[key])})")
         out.extend(on_review[key])
+    out.append(f"\n## side_record_run ({len(side_run)})")  # run and type-checked, never hashed; not a failure
+    out.extend(side_run)
     out.append(f"\n## arms_no_named_lane_reaches ({len(unreached)})")
     out.extend(f"{a} ({','.join(arm_files[a])}; lanes {','.join(arms[a]['lanes'])})" for a in unreached)
     out.append(f"\n## stale_review_rows ({len(stale)})")

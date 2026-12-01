@@ -14,6 +14,8 @@ mojolearn.Array.copy	cpu	Array uses native host storage and host array protocols
 mojolearn.Array.flags	cpu	Array uses native host storage and host array protocols.
 mojolearn.Array.from_list	cpu	Array uses native host storage and host array protocols.
 mojolearn.Array.min	cpu	Array uses native host storage and host array protocols.
+mojolearn.Array.__reduce__	cpu	Array uses native host storage and host array protocols (its pickle carries the host bytes; lane arms-all-api-4).
+mojolearn.Array.__setstate__	cpu	Array uses native host storage and host array protocols (its pickle carries the host bytes; lane arms-all-api-4).
 mojolearn.HostForest.model_sha256	cpu	This public API explicitly requests host inference.
 mojolearn.HostGBDT.__init__	cpu	This public API explicitly requests host inference.
 mojolearn.HostGBDT.from_file	cpu	This public API explicitly requests host inference.
@@ -57,6 +59,7 @@ mojolearn.ParallelByteLanguageModelTrainer.set_lr	gpu	This public interface take
 mojolearn.ParallelByteLanguageModelTrainer.shard_gradient	gpu	This public interface takes GPU device ordinals to distribute or own work.
 mojolearn.ParallelByteLanguageModelTrainer.shard_gradient_fold	gpu	This public interface takes GPU device ordinals to distribute or own work.
 mojolearn.ParallelByteLanguageModelTrainer.state_dict	gpu	This public interface takes GPU device ordinals to distribute or own work.
+mojolearn.ParallelByteLanguageModelTrainer.step_:get	gpu	This public interface takes GPU device ordinals to distribute or own work.
 mojolearn.ParallelByteLanguageModelTrainer.train_step	gpu	This public interface takes GPU device ordinals to distribute or own work.
 mojolearn.ParallelByteLanguageModelTrainer.train_step_from	gpu	This public interface takes GPU device ordinals to distribute or own work.
 mojolearn.models.ParallelCausalLM.__call__	gpu	This public interface takes GPU device ordinals to distribute or own work.
