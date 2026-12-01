@@ -1061,14 +1061,17 @@ def _param[E: Exec](
 
 def model_forward[E: Exec](
     mut tape: Tape, mut ex: E, spec: ModelSpec, P: FP, Gr: FP, x: Tensor, train: Bool,
-    seed: UInt64, step: Int,
+    seed: UInt64, step: Int, rt: Int = 0,
 ) raises -> Tensor:
     """Record the model's forward on the tape from input x (B, n_inputs).
     Dropout acts only when `train`; `step` (the optimizer step) and the
-    layer index pick its masks."""
+    layer index pick its masks. `rt` (lane p090n-kinds2): the address of the caller's BlockKindRuntime
+    (autograd/nn_block_kinds.mojo) for a description with block kinds or a tied lm_head, made with
+    nbk_runtime_setup and kept alive (and released) by the caller past the backward; 0 otherwise."""
     # Standalone callers may change their ModelSpec between calls. Only the
     # fit/predict loops below retain this topology across forwards.
     var topology = _ModelForwardTopology(spec)
+    topology.set_blocks(rt)  # p090n-kinds2: one field store a call
     return _model_forward_prepared(tape, ex, spec, P, Gr, x, train, seed, step, topology)
 
 
@@ -1746,18 +1749,22 @@ def _fit_loss[E: Exec](
 
 def model_token_loss[E: Exec](
     mut tape: Tape, mut ex: E, spec: ModelSpec, P: FP, Gr: FP, x: Tensor, codes: Tensor, train: Bool,
-    seed: UInt64, step: Int,
+    seed: UInt64, step: Int, rt: Int = 0,
 ) raises -> Tensor:
     """The token cross-entropy of a model ending in lm_head as the fit records it: the forward stops before
     the head (`_ModelForwardTopology.stop`) and the fused head and loss run on its input. codes holds one
-    class value per token, B * (the head input's rows per sample)."""
+    class value per token, B * (the head input's rows per sample). `rt` as model_forward's (lane p090n-kinds2:
+    a tied head's table and gradient buffer, the block kinds' runtime); a tied head's gradient is folded into
+    its table's by the caller (BlockKindRuntime.fold_ties) after the backward."""
     var i = spec.n_layers() - 1
     if spec.version != SPEC2_VERSION or spec.kinds[i] != LAYER_LM_HEAD:
         raise Error("model: token_cross_entropy needs a model ending in an lm_head layer")
     var topology = _ModelForwardTopology(spec)
     topology.stop = i
+    topology.set_blocks(rt)  # p090n-kinds2: one field store a call
     var h = _model_forward_prepared(tape, ex, spec, P, Gr, x, train, seed, step, topology)
-    return block_lm_head_loss(tape, ex, spec.xargs, i, spec.in_shape[i], P, Gr, spec.param_off[i], h, codes, train)
+    return block_lm_head_loss(tape, ex, spec.xargs, i, spec.in_shape[i], P, Gr, spec.param_off[i], h, codes, train,
+                              rt)
 # end lm_head
 
 
@@ -3409,12 +3416,19 @@ def model_forward_train[E: Exec](
     var dout = ex.alloc(N * O)
     var tape = Tape()
     var topology = _ModelForwardTopology(spec)
+    # lane p090n-kinds2: the block kinds' and tied heads' runtime, as the fit makes it (training mode: a tied head
+    # records its gradient leaf), only for a description that has them (one scan of the layer codes a call)
+    var blocks = BlockKindRuntime()
+    if spec.version == SPEC2_VERSION and nbk_runtime_wanted(spec.kinds, spec.xargs, LAYER_LM_HEAD):
+        nbk_runtime_setup(blocks, ex, spec.kinds, spec.xargs, spec.param_off, LAYER_LM_HEAD, True)
+        topology.set_blocks(Int(MutPointer(to=blocks)))
     tape.reset()
     var x = tape.variable(ex, dX, N, D, False)
     var out = _model_forward_prepared(tape, ex, spec, P, Gr, x, True, seed, step, topology, blens)
     _copy(ex, dout, tape.value(out), N * O)
     ex.sync()
     ex.download(dst, dout, N * O)
+    blocks.release(ex)  # p090n-kinds2 (named here: the runtime lives past the forward's run)
     tape.release(ex)
     return N * O
 

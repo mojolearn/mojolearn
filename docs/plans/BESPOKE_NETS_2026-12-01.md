@@ -61,6 +61,36 @@ built; their exact design:
   added after the step tags). A model with no graph kind refuses `graph=`; a graph kind without `graph=` is
   refused at fit.
 
+State after sub-lane p090n-kinds2 (2026-12-01, uncompiled):
+- `moe(intermediate_size, num_experts=8, top_k=2, norm_topk_prob=True, hidden_act="silu")` is built (code 99,
+  `autograd/nn_moe.mojo`): the forward is `moe_tape_train_step`'s launch sequence (route, grouping in training only,
+  the item-form hidden and out ops) into tape storage, and training records route_ops' own three nodes (MOE_ROUTE,
+  MOE_HIDDEN, MOE_OUT) with the layer's sizes and routing in each node's saved words; ModelRules answers tags
+  112..114 with route_ops' MoeRules built from those words. Three nodes, not one: they are MoEBlock's existing tape
+  graph, and the tape then adds x's two contributions as it does for MoEBlock. Lane `sequence-composed-moe`, arms
+  `coverage_composed_moe_scale_{cpu,gpu}`, native check `sequential_block_kinds` fixture 5 (the layer equals
+  `moe_tape_train_step` word for word). Not done: predict runs the item forms, not `moe_forward_core`'s tiled device
+  forms, because that body allocates its scratch with no free and syncs (`sequence/ops_impl.mojo`); taking caller
+  scratch there would let predict use the faster forms. `moe_tape_train_step` keeps its own copy of the four launches
+  (`autograd/route_ops.mojo` is reached through `sequence/ops_impl.mojo`; moving it onto `nn_moe`'s driver is a
+  one-line change for a build round).
+- `gcn_conv` / `sage_conv` are NOT built. The obstacle: their rules (`autograd/rules_graph.mojo` GraphRules) launch on
+  x_cnn's own device context (`cnn_ctx`, `gemm_m`, `spmm_m`, `graph_op_m`, `map2_m` with resident-handle operand
+  masks) and their forward (the normalised CSR build from `edge_index`, the SpMM, the GEMM) lives in
+  `bindings/xcnn_graph_native_door.mojo` over x_cnn resident handles, not in the Exec world the Sequential tape and
+  executors use; `rules_graph_host.mojo` runs x_cnn's host bodies over host arrays. Recording those nodes on a
+  Sequential tape would hand x_cnn entries DeviceExec addresses they cannot resolve. What it needs, in order: (1)
+  the forward bodies (normalised adjacency, CSR SpMM in fixed order, the transposed fold, SAGE's mean / max
+  aggregate and the L2 row normalisation) callable as Exec element ops, the x_cnn entries then calling the same
+  bodies (one body per operation), so GraphRules can take an `ex: E` and launch through it; (2) the graph input:
+  `fit / predict / train_step(..., graph=)` with `edge_index` (2, nnz) and optional `edge_weight`, admitted in the
+  Sequential UNPACK once a call, the CSR (forward and transposed, with GCN's normalised values) built and uploaded
+  once a call by native code, its addresses carried in `FitConfig` / the predict request and handed to the graph
+  kinds through the forward topology (as `blocks()` hands the block runtime); a model without a graph kind refuses
+  `graph=`, a graph kind without it is refused at fit; (3) the kinds over (n_nodes, channels) samples with B = 1
+  (the graph is the batch), parameters as PyG names them (`lin.weight`, `bias`; `lin_l.weight`, `lin_l.bias`,
+  `lin_r.weight`).
+
 Mixed precision (design only): training in float16 needs a float32 master copy of every parameter, a rounding op
 after each float16-compute layer (the inference plan `_HalfForwardTopology` in `autograd/model.mojo` already
 classifies layers the way `torch.autocast` does) and a loss scale; the gradient of the rounding op is the

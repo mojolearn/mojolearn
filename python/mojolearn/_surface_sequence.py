@@ -73,6 +73,8 @@ FAMILIES = (
                         "sequence-composed-train-step", "sequence-composed-train-step-ce",
                         # p090n-blocks: the fused blocks as layers, one seeded step (tools/identity_lanes/nn_block_kinds.py)
                         "sequence-composed-blocks", "sequence-composed-mamba1-block", "sequence-composed-mamba2-block",
+                        # p090n-kinds2: MoEBlock's block as a layer, one seeded step (tools/identity_lanes/nn_kinds2.py)
+                        "sequence-composed-moe",
                         # p090n-bytelm: LanguageModel, evaluate, next_tokens (tools/identity_lanes/nn_language_model.py)
                         "sequence-language-model",
                         # nn-norms begin: group and instance norm models, one seeded step
@@ -355,6 +357,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        "sequence-composed-blocks": "Sequential composed: embedding, mamba3_block, transformer_block, rms_norm, tied lm_head",
                        "sequence-composed-mamba1-block": "Sequential composed: mamba1_block",
                        "sequence-composed-mamba2-block": "Sequential composed: mamba2_block",
+                       "sequence-composed-moe": "Sequential composed: moe",
                        "sequence-language-model": "LanguageModel (registry parameters), train_step, evaluate, next_tokens",
                        # nn-activations end
                        # nn-norms begin
@@ -538,6 +541,7 @@ PUBLIC_PENDING_LANES = {
     "sequence-composed-blocks": "no reference",
     "sequence-composed-mamba1-block": "no reference",
     "sequence-composed-mamba2-block": "no reference",
+    "sequence-composed-moe": "no reference",
     "sequence-language-model": "no reference",
     # nn-activations end
     # nn-norms begin

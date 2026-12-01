@@ -680,8 +680,8 @@ def nbk_tied_weight[E: Exec](
     """The weight of tied lm_head layer i: the embedding's (vocab, width) table read in place; in training its
     gradient lands in the runtime's buffer (fold_ties adds it into the table's)."""
     if rt == 0:
-        raise Error("model: layer " + String(i) + " (lm_head tied to an embedding) runs only inside the model's "
-                    + "fit and predict")
+        raise Error("model: layer " + String(i) + " (lm_head tied to an embedding) needs the call's block runtime: "
+                    + "it runs inside fit, predict, forward, the training steps and sliding_window_inference")
     var r = _RtRef(unsafe_from_address=rt)
     var k = r[].tie_of(i)
     var vocab = _x(xargs, i, 0)
@@ -715,8 +715,8 @@ def nbk_forward[E: Exec](
     The output has h's shape. Host work here is the operand list and the layout arithmetic, once per recorded
     node."""
     if rt == 0:
-        raise Error("model: layer " + String(i) + " (" + _label(code) + ") runs only inside the model's fit and "
-                    + "predict")
+        raise Error("model: layer " + String(i) + " (" + _label(code) + ") needs the call's block runtime: it runs "
+                    + "inside fit, predict, forward, the training steps and sliding_window_inference")
     var r = _RtRef(unsafe_from_address=rt)
     var length = cur.d[0]
     var dm = cur.d[1]
