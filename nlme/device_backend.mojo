@@ -285,8 +285,9 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH](NlmeBackend):
         self.d_red_a = ctx.enqueue_create_buffer[DType.float32](red)
         self.d_red_b = ctx.enqueue_create_buffer[DType.float32](red)
         self.d_cross = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * p * p))
-        # every word is written before it is read (the engine's own words, the modal jets zeroed per run, the op
-        # slots per op, the trace scratch zeroed per pass): no upload
+        # every word is written before it is read (the engine's own words, the dose modifiers and rates set per run,
+        # the modal jets zeroed per run, the op slots per op, the Indiv tables and the trace scratch zeroed per use;
+        # lane nlme-audit-2 read each region against its first read): no upload and no zero fill, here or per fit
         var cap = max(1, n_sub)
         self.d_arena = ctx.enqueue_create_buffer[DType.float32](cap * NlmeLocalWords[Self.K].ARENA)
         self.arena_cap = cap
