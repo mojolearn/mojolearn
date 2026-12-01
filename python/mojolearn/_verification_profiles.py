@@ -54,6 +54,7 @@ ROUTINE_TAPE = frozenset(('sequence-tape-sequential', 'sequence-tape-program',
                           'sequence-composed-mamba2-block',
                           'sequence-composed-moe',  # p090n-kinds2: the moe layer, one seeded step
                           'sequence-composed-state',  # cov-neural: fitted-state members, digests, next_tokens
+                          'sequence-composed-cov-act', 'sequence-composed-pads2d-grad',  # cov-neural: one seeded step each
                           # p090n-bytelm: the language model recipe, one seeded step, evaluate, next_tokens
                           'sequence-language-model',
                           # nn-activations end

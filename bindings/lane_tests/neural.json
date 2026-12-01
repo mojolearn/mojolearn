@@ -1,5 +1,5 @@
 {
- "_note": "Batch D (lane covn-vsplitd, 2026-12-01): the lanes whose home family is neural, each with the families it loads by a reading of its public names, their modules' import-time connections and the neural runtime context. linalg: the lane reaches the neural runtime context (models/causal_lm.py `_connect_causal_native`: lowbit's linalg door, the int15 head's linalg images, models/safetensors.py) through a block, a model, mojolearn.training or Generator. metrics: the sequence estimators' owner connects the metrics door for score (_native_xseq_bridge.py `connect`). tokenizer: the lane runs a tokenizer.",
+ "_note": "Batch D (lane covn-vsplitd, 2026-12-01): the lanes whose home family is neural, each with the families it loads by a reading of its public names, their modules' import-time connections and the neural runtime context. linalg: the lane reaches the neural runtime context (models/causal_lm.py `_connect_causal_native`: lowbit's linalg door, the int15 head's linalg images, models/safetensors.py) through a block, a model, mojolearn.training or Generator. metrics: the sequence estimators' owner connects the metrics door for score (_native_xseq_bridge.py `connect`). tokenizer: the lane runs a tokenizer. Lane cov-neural adds its three lanes (sequence-composed-state, sequence-composed-cov-act, sequence-composed-pads2d-grad) as neural: each builds and fits Sequential models only.",
  "byte-lm": "neural",
  "byte-lm-host-infer": [
   "linalg",
@@ -499,5 +499,8 @@
  "x-cnn-resnet-block": "neural",
  "x-cnn-sage": "neural",
  "x-cnn-trainer": "neural",
- "x-cnn-trainer-options": "neural"
+ "x-cnn-trainer-options": "neural",
+ "sequence-composed-state": "neural",
+ "sequence-composed-cov-act": "neural",
+ "sequence-composed-pads2d-grad": "neural"
 }
