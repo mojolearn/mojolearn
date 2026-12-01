@@ -11,4 +11,4 @@ index ac37acd3c8..68612c9242 100644
 +            part[k * terms + t] = mi_tree_add(sh[t * MI_REG_TPB], sh[t * MI_REG_TPB + 1])
  
  
- def mi_reg_fold_kernel(part: MiF32Ptr, out: MiF32Ptr, k_in: Int32, terms_in: Int32):
+ def mi_reg_fold_kernel(part: MiF32Ptr, y_out: MiF32Ptr, k_in: Int32, terms_in: Int32):

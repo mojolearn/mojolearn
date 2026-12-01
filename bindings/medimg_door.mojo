@@ -137,16 +137,16 @@ def _mi_is_seq(v: PythonObject, context: PythonObject) raises -> Bool:
 def _mi_spacing(v: PythonObject, rank: Int, where: String, context: PythonObject) raises -> List[Float64]:
     """MONAI's `spacing`: None (1 on every axis), one positive value for every spatial axis, or one per spatial
     axis; padded at the front to MI_MAX_RANK axes with 1."""
-    var out = List[Float64](length=MI_MAX_RANK, fill=1.0)
+    var y_out = List[Float64](length=MI_MAX_RANK, fill=1.0)
     if v is None:
-        return out^
+        return y_out^
     if not _mi_is_seq(v, context):
         var x = _mi_real(v, "spacing", where, context)
         if not (x > 0.0):
             raise Error("ValueError: " + where + ": spacing must be positive, got " + String(x))
         for a in range(rank):  # small-loop(rank <= MI_MAX_RANK)
-            out[MI_MAX_RANK - rank + a] = x
-        return out^
+            y_out[MI_MAX_RANK - rank + a] = x
+        return y_out^
     var n = len(v)
     if n != rank:
         raise Error("ValueError: " + where + ": spacing must have one value per spatial axis (" + String(rank)
@@ -159,8 +159,8 @@ def _mi_spacing(v: PythonObject, rank: Int, where: String, context: PythonObject
         var x = _mi_real(item, "spacing", where, context)
         if not (x > 0.0):
             raise Error("ValueError: " + where + ": spacing must be positive, got " + String(x))
-        out[MI_MAX_RANK - rank + a] = x
-    return out^
+        y_out[MI_MAX_RANK - rank + a] = x
+    return y_out^
 
 
 # ---------------------------------------------------------------------------------------------------- arrays
@@ -294,8 +294,8 @@ def _mi_overlap_metric(args: PythonObject, op: Int, context: PythonObject) raise
     var b = 0
     var cs = 0
     var counts = _mi_counts(args, where, include_background, context, b, cs)
-    var out = _mi_out([b, cs], context)
-    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=out.addr)
+    var y_out = _mi_out([b, cs], context)
+    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y_out.addr)
     for g in range(b * cs):  # small-loop(per-volume finish of the counts)
         var tp = counts[OC_WORDS * g + OC_TP]
         var fp = counts[OC_WORDS * g + OC_FP]
@@ -306,7 +306,7 @@ def _mi_overlap_metric(args: PythonObject, op: Int, context: PythonObject) raise
             dst[g] = mi_iou(tp, fp, fneg, ignore_empty)
         else:
             dst[g] = mi_volume_similarity(tp, fp, fneg)
-    return out.keep
+    return y_out.keep
 
 
 def _mi_confusion(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -317,11 +317,11 @@ def _mi_confusion(args: PythonObject, context: PythonObject) raises -> PythonObj
     var b = 0
     var cs = 0
     var counts = _mi_counts(args, where, include_background, context, b, cs)
-    var out = _mi_out([b, cs, OC_WORDS], context)
-    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=out.addr)
+    var y_out = _mi_out([b, cs, OC_WORDS], context)
+    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y_out.addr)
     for i in range(OC_WORDS * b * cs):  # small-loop(per-volume count words)
         dst[i] = Float32(counts[i])
-    return out.keep
+    return y_out.keep
 
 
 def _mi_metric_code(name_in: String, where: String) raises -> Int:
@@ -393,14 +393,14 @@ def _mi_confusion_metric(args: PythonObject, context: PythonObject) raises -> Py
     var rows = 1
     for a in range(rank - 1):  # small-loop(the matrix's rank)
         rows *= shape[a]
-    var out = _mi_out(out_shape, context)
+    var y_out = _mi_out(out_shape, context)
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=cm.addr)
-    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=out.addr)
+    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y_out.addr)
     for r in range(rows):  # small-loop(per-volume count words)
         dst[r] = mi_confusion_metric(code, src[OC_WORDS * r + OC_TP], src[OC_WORDS * r + OC_FP],
                                      src[OC_WORDS * r + OC_TN], src[OC_WORDS * r + OC_FN])
     _ = cm^
-    return out.keep
+    return y_out.keep
 
 
 # ---------------------------------------------------------------------------------------------------- surface metrics
@@ -460,12 +460,12 @@ def _mi_surface(args: PythonObject, hausdorff: Bool, context: PythonObject) rais
     for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK spacings)
         floats.append(spacing[a])
     floats.append(percentile)
-    var out = _mi_out([b, cs], context)
+    var y_out = _mi_out([b, cs], context)
     var provider = _mi_provider(args, where, context)
-    _mi_run(provider, MI_OP_SURFACE, [yp.addr, yt.addr, out.addr], ints, floats)
+    _mi_run(provider, MI_OP_SURFACE, [yp.addr, yt.addr, y_out.addr], ints, floats)
     _ = yp^
     _ = yt^
-    return out.keep
+    return y_out.keep
 
 
 # ---------------------------------------------------------------------------------------------------- regions and morphology
@@ -506,7 +506,7 @@ def _mi_code(o0: Int, o1: Int, o2: Int) -> Int:
 def _mi_connectivity_offsets(rank: Int, connectivity: Int) -> List[Int]:
     """skimage's neighbourhood: every offset on the real axes (the last `rank` of three) with 1 to `connectivity`
     non-zero steps."""
-    var out = List[Int]()
+    var y_out = List[Int]()
     for o0 in range(-1, 2):  # small-loop(three steps per axis)
         for o1 in range(-1, 2):  # small-loop(three steps per axis)
             for o2 in range(-1, 2):  # small-loop(three steps per axis)
@@ -514,8 +514,8 @@ def _mi_connectivity_offsets(rank: Int, connectivity: Int) -> List[Int]:
                     continue
                 var nz = (1 if o0 != 0 else 0) + (1 if o1 != 0 else 0) + (1 if o2 != 0 else 0)
                 if nz >= 1 and nz <= connectivity:
-                    out.append(_mi_code(o0, o1, o2))
-    return out^
+                    y_out.append(_mi_code(o0, o1, o2))
+    return y_out^
 
 
 def _mi_connectivity(v: PythonObject, rank: Int, default: Int, where: String, context: PythonObject) raises -> Int:
@@ -547,7 +547,7 @@ def _mi_structure_offsets(v: PythonObject, rank: Int, where: String, context: Py
             raise Error("ValueError: " + where + ": structure must have length 3 on every axis (a 3^ndim "
                         + "neighbourhood about its centre); got shape " + family_repr(admitted_shape_tuple(st.shape)))
     var words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=st.addr)
-    var out = List[Int]()
+    var y_out = List[Int]()
     var count = 1
     for _ in range(rank):  # small-loop(rank <= MI_MAX_RANK)
         count *= 3
@@ -561,9 +561,9 @@ def _mi_structure_offsets(v: PythonObject, rank: Int, where: String, context: Py
             o[ax] = rest % 3 - 1
             rest = rest // 3
             ax -= 1
-        out.append(_mi_code(o[0], o[1], o[2]))
+        y_out.append(_mi_code(o[0], o[1], o[2]))
     _ = st^
-    return out^
+    return y_out^
 
 
 def _mi_region_words(shape: List[Int], offsets: List[Int]) -> List[Int]:
@@ -593,13 +593,13 @@ def _mi_label(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var connectivity = _mi_connectivity(args[4], rank, rank, where, context)
     var ints = _mi_region_words(x.shape, _mi_connectivity_offsets(rank, connectivity))
     ints.append(1)
-    var out = admitted_unfilled(x.shape, "<i8", context)
+    var y_out = admitted_unfilled(x.shape, "<i8", context)
     var provider = _mi_provider(args, where, context)
-    var count = neural_descriptor_execute(provider, MI_OP_LABEL, [x.addr, out.addr], ints, [background])
+    var count = neural_descriptor_execute(provider, MI_OP_LABEL, [x.addr, y_out.addr], ints, [background])
     _ = x^
     if return_num:
-        return Python.tuple(out.keep, count)
-    return out.keep
+        return Python.tuple(y_out.keep, count)
+    return y_out.keep
 
 
 def _mi_region_sizes(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -611,10 +611,10 @@ def _mi_region_sizes(args: PythonObject, context: PythonObject) raises -> Python
         n *= x.shape[a]
     var provider = _mi_provider(args, where, context)
     var top = neural_descriptor_execute(provider, MI_OP_LABEL_MAX, [x.addr], [n], List[Float64]())
-    var out = admitted_unfilled([top + 1], "<i8", context)
-    _mi_run(provider, MI_OP_BINCOUNT, [x.addr, out.addr], [n, top + 1], List[Float64]())
+    var y_out = admitted_unfilled([top + 1], "<i8", context)
+    _mi_run(provider, MI_OP_BINCOUNT, [x.addr, y_out.addr], [n, top + 1], List[Float64]())
     _ = x^
-    return out.keep
+    return y_out.keep
 
 
 def _mi_largest(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -633,11 +633,11 @@ def _mi_largest(args: PythonObject, context: PythonObject) raises -> PythonObjec
         raise Error("ValueError: " + where + ": num_components must be at least 1, got " + String(picks))
     var ints = _mi_region_words(x.shape, _mi_connectivity_offsets(rank, connectivity))
     ints.append(picks)
-    var out = admitted_unfilled(x.shape, "<u1", context)
+    var y_out = admitted_unfilled(x.shape, "<u1", context)
     var provider = _mi_provider(args, where, context)
-    _mi_run(provider, MI_OP_LARGEST, [x.addr, out.addr], ints, List[Float64]())
+    _mi_run(provider, MI_OP_LARGEST, [x.addr, y_out.addr], ints, List[Float64]())
     _ = x^
-    return out.keep
+    return y_out.keep
 
 
 def _mi_scipy_fixed(v: PythonObject, what: String, where: String) raises:
@@ -666,11 +666,11 @@ def _mi_fill_holes(args: PythonObject, context: PythonObject) raises -> PythonOb
     _mi_scipy_fixed(args[3], "output", where)
     _mi_origin(args[4], where, context)
     var ints = _mi_region_words(x.shape, offsets)
-    var out = admitted_unfilled(x.shape, "<u1", context)
+    var y_out = admitted_unfilled(x.shape, "<u1", context)
     var provider = _mi_provider(args, where, context)
-    _mi_run(provider, MI_OP_FILL_HOLES, [x.addr, out.addr], ints, List[Float64]())
+    _mi_run(provider, MI_OP_FILL_HOLES, [x.addr, y_out.addr], ints, List[Float64]())
     _ = x^
-    return out.keep
+    return y_out.keep
 
 
 def _mi_morph(args: PythonObject, op: Int, context: PythonObject) raises -> PythonObject:
@@ -705,11 +705,11 @@ def _mi_morph(args: PythonObject, op: Int, context: PythonObject) raises -> Pyth
     ints.append(kind)
     ints.append(iterations)
     ints.append(border)
-    var out = admitted_unfilled(x.shape, "<u1", context)
+    var y_out = admitted_unfilled(x.shape, "<u1", context)
     var provider = _mi_provider(args, where, context)
-    _mi_run(provider, MI_OP_MORPH, [x.addr, out.addr], ints, List[Float64]())
+    _mi_run(provider, MI_OP_MORPH, [x.addr, y_out.addr], ints, List[Float64]())
     _ = x^
-    return out.keep
+    return y_out.keep
 
 
 # ---------------------------------------------------------------------------------------------------- registration
@@ -725,20 +725,20 @@ def _mi_int(v: PythonObject, what: String, where: String, context: PythonObject)
 
 def _mi_items(v: PythonObject, what: String, where: String, context: PythonObject) raises -> List[PythonObject]:
     """The items of a tuple, list or 1-D ndarray; a scalar is one item."""
-    var out = List[PythonObject]()
+    var y_out = List[PythonObject]()
     if not _mi_is_seq(v, context):
-        out.append(v)
-        return out^
+        y_out.append(v)
+        return y_out^
     for i in range(len(v)):  # driver-loop: over a parameter's items (at most a few)
-        out.append(v[i])
-    return out^
+        y_out.append(v[i])
+    return y_out^
 
 
 def _mi_padded(real: List[Int]) -> List[Int]:
-    var out = List[Int](length=MI_MAX_RANK, fill=1)
+    var y_out = List[Int](length=MI_MAX_RANK, fill=1)
     for r in range(len(real)):  # small-loop(rank <= MI_MAX_RANK)
-        out[MI_MAX_RANK - len(real) + r] = real[r]
-    return out^
+        y_out[MI_MAX_RANK - len(real) + r] = real[r]
+    return y_out^
 
 
 def _mi_scipy_mode(v: PythonObject, where: String) raises -> Int:
@@ -897,13 +897,13 @@ def _mi_demons(args: PythonObject, context: PythonObject) raises -> PythonObject
         ints.append(dp[a])
     ints.append(iterations)
     ints.append(1 if has_init else 0)
-    var out = _mi_out(out_shape, context)
+    var y_out = _mi_out(out_shape, context)
     var provider = _mi_provider(args, where, context)
-    _mi_run(provider, MI_OP_DEMONS, [fx.addr, mv.addr, init_addr, out.addr], ints, [sigma])
+    _mi_run(provider, MI_OP_DEMONS, [fx.addr, mv.addr, init_addr, y_out.addr], ints, [sigma])
     _ = fx^
     _ = mv^
     _ = init^
-    return out.keep
+    return y_out.keep
 
 
 def _mi_admit_field(source: PythonObject, what: String, where: String, context: PythonObject) raises -> AdmittedBuf:
@@ -988,12 +988,12 @@ def _mi_affine_transform(args: PythonObject, context: PythonObject) raises -> Py
     ints.append(order)
     ints.append(mode)
     ints.append(1 if prefilter else 0)
-    var out = _mi_out(out_real, context)
+    var y_out = _mi_out(out_real, context)
     var provider = _mi_provider(args, where, context)
-    _mi_run(provider, MI_OP_AFFINE, [x.addr, Int(words.unsafe_ptr()), out.addr], ints, [cval])
+    _mi_run(provider, MI_OP_AFFINE, [x.addr, Int(words.unsafe_ptr()), y_out.addr], ints, [cval])
     _ = x^
     _ = m^
-    return out.keep
+    return y_out.keep
 
 
 def _mi_warp(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -1023,12 +1023,12 @@ def _mi_warp(args: PythonObject, context: PythonObject) raises -> PythonObject:
     ints.append(order)
     ints.append(mode)
     ints.append(1 if prefilter else 0)
-    var out = _mi_out(grid, context)
+    var y_out = _mi_out(grid, context)
     var provider = _mi_provider(args, where, context)
-    _mi_run(provider, MI_OP_WARP, [x.addr, fld.addr, out.addr], ints, [cval])
+    _mi_run(provider, MI_OP_WARP, [x.addr, fld.addr, y_out.addr], ints, [cval])
     _ = x^
     _ = fld^
-    return out.keep
+    return y_out.keep
 
 
 def _mi_compose(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -1052,12 +1052,12 @@ def _mi_compose(args: PythonObject, context: PythonObject) raises -> PythonObjec
     var gp = _mi_padded(grid)
     for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK padded lengths)
         ints.append(gp[a])
-    var out = _mi_out(a1.shape, context)
+    var y_out = _mi_out(a1.shape, context)
     var provider = _mi_provider(args, where, context)
-    _mi_run(provider, MI_OP_COMPOSE, [a1.addr, a2.addr, out.addr], ints, List[Float64]())
+    _mi_run(provider, MI_OP_COMPOSE, [a1.addr, a2.addr, y_out.addr], ints, List[Float64]())
     _ = a1^
     _ = a2^
-    return out.keep
+    return y_out.keep
 
 
 # ---------------------------------------------------------------------------------------------------- dispatch

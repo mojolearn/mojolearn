@@ -26,31 +26,31 @@ from medimg.native import medimg_native_operation as device_operation
 
 def _run(op: Int, inputs: List[Int], n_out: Int, ints: List[Int], floats: List[Float64]) raises -> List[Float32]:
     """A table operation whose last address is a float32 output of n_out words."""
-    var out = List[Float32](length=n_out, fill=Float32(-7))
+    var y_out = List[Float32](length=n_out, fill=Float32(-7))
     var a = inputs.copy()
-    a.append(Int(out.unsafe_ptr()))
+    a.append(Int(y_out.unsafe_ptr()))
     comptime if CPU_COLUMN_BUILD:
         _ = host_operation(op, a, ints, floats)
-        return out^
+        return y_out^
     else:
         _ = device_operation(op, a, ints, floats)
         var host = List[Float32](length=n_out, fill=Float32(-9))
         var b = inputs.copy()
         b.append(Int(host.unsafe_ptr()))
         _ = host_operation(op, b, ints, floats)
-        assert_same_words[DType.float32](out, host, "medimg op " + String(op) + ": device vs host column")
-        return out^
+        assert_same_words[DType.float32](y_out, host, "medimg op " + String(op) + ": device vs host column")
+        return y_out^
 
 
 def _blob(h: Int, w: Int) -> List[Float32]:
-    var out = List[Float32](length=h * w, fill=Float32(0))
+    var y_out = List[Float32](length=h * w, fill=Float32(0))
     for i in range(h):
         for j in range(w):
             var di = Float32(i) - Float32(h) * Float32(0.45)
             var dj = Float32(j) - Float32(w) * Float32(0.55)
             var r2 = di * di + dj * dj
-            out[i * w + j] = Float32(1) / (Float32(1) + r2 / Float32(20))
-    return out^
+            y_out[i * w + j] = Float32(1) / (Float32(1) + r2 / Float32(20))
+    return y_out^
 
 
 def test_identity_level_words() raises:
@@ -134,14 +134,14 @@ def test_self_registration_is_identity() raises:
         var values = List[Float32](length=MI_MAX_LEVELS, fill=Float32(-1))
         var inputs: List[Int] = [Int(img.unsafe_ptr()), Int(img.unsafe_ptr()), Int(init.unsafe_ptr())]
         var tail = List[Int]()
-        var out = List[Float32](length=12, fill=Float32(-7))
+        var y_out = List[Float32](length=12, fill=Float32(-7))
         var a = inputs.copy()
-        a.append(Int(out.unsafe_ptr()))
+        a.append(Int(y_out.unsafe_ptr()))
         a.append(Int(values.unsafe_ptr()))
         _ = host_operation(MI_OP_REGISTER, a, _reg_words(transform, h, w), floats)
-        require(out[0] == Float32(1) and out[1] == Float32(0) and out[2] == Float32(0) and out[3] == Float32(1),
+        require(y_out[0] == Float32(1) and y_out[1] == Float32(0) and y_out[2] == Float32(0) and y_out[3] == Float32(1),
                 "self registration: the identity matrix")
-        require(out[4] == Float32(0) and out[5] == Float32(0), "self registration: a zero offset")
+        require(y_out[4] == Float32(0) and y_out[5] == Float32(0), "self registration: a zero offset")
         require(values[1] == Float32(0), "self registration: the last level's metric is 0")
         comptime if not CPU_COLUMN_BUILD:
             var dout = List[Float32](length=12, fill=Float32(-9))
@@ -150,7 +150,7 @@ def test_self_registration_is_identity() raises:
             da.append(Int(dout.unsafe_ptr()))
             da.append(Int(dvalues.unsafe_ptr()))
             _ = device_operation(MI_OP_REGISTER, da, _reg_words(transform, h, w), floats)
-            assert_same_words[DType.float32](dout, out, "register: device vs host column")
+            assert_same_words[DType.float32](dout, y_out, "register: device vs host column")
             assert_same_words[DType.float32](dvalues, values, "register metric: device vs host column")
         _ = len(tail)
 

@@ -154,10 +154,18 @@ def mi_edges_kernel(yp: MiF32Ptr, yt: MiF32Ptr, edges: MiU8Ptr, bad: MiI32Ptr, g
     var g = rem // n
     var i = rem % n
     var base = mi_volume(g, Int(cs_in), Int(c_in), Int(c0_in)) * n
-    var src = yp if side == 0 else yt
-    if mi_binary(src[base + i]) < 0:
-        bad[0] = Int32(1)
-    edges[t] = UInt8(1) if mi_edge(src, base, i, Int(rank_in), Int(d0_in), Int(d1_in), Int(d2_in)) else UInt8(0)
+    # Each side reads through its own pointer expression (if/else): a conditional expression between two device
+    # pointers reads zeros on Metal (trap sub-lane E, 2026-12-01).
+    var edge = False
+    if side == 0:
+        if mi_binary(yp[base + i]) < 0:
+            bad[0] = Int32(1)
+        edge = mi_edge(yp, base, i, Int(rank_in), Int(d0_in), Int(d1_in), Int(d2_in))
+    else:
+        if mi_binary(yt[base + i]) < 0:
+            bad[0] = Int32(1)
+        edge = mi_edge(yt, base, i, Int(rank_in), Int(d0_in), Int(d1_in), Int(d2_in))
+    edges[t] = UInt8(1) if edge else UInt8(0)
 
 
 def mi_edt_init_kernel(edges: MiU8Ptr, f: MiF32Ptr, gn_in: Int32):
@@ -380,10 +388,16 @@ def medimg_surface_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var dist = ctx.enqueue_create_buffer[DType.float32](m)
     var keys = ctx.enqueue_create_buffer[DType.uint32](m if want_pct else 1)
     var vals = ctx.enqueue_create_buffer[DType.uint32](m if want_pct else 1)
-    ctx.enqueue_function[mi_sample_kernel](
-        fb.unsafe_ptr() if in_b else fa.unsafe_ptr(), edges.unsafe_ptr(), dist.unsafe_ptr(), keys.unsafe_ptr(),
-        vals.unsafe_ptr(), Int32(m), Int32(n), Int32(1 if want_pct else 0),
-        grid_dim=(_grid(m), 1, 1), block_dim=(MI_TPB, 1, 1))
+    if in_b:  # if/else, not a conditional pointer expression (reads zeros on Metal; trap sub-lane E, 2026-12-01)
+        ctx.enqueue_function[mi_sample_kernel](
+            fb.unsafe_ptr(), edges.unsafe_ptr(), dist.unsafe_ptr(), keys.unsafe_ptr(),
+            vals.unsafe_ptr(), Int32(m), Int32(n), Int32(1 if want_pct else 0),
+            grid_dim=(_grid(m), 1, 1), block_dim=(MI_TPB, 1, 1))
+    else:
+        ctx.enqueue_function[mi_sample_kernel](
+            fa.unsafe_ptr(), edges.unsafe_ptr(), dist.unsafe_ptr(), keys.unsafe_ptr(),
+            vals.unsafe_ptr(), Int32(m), Int32(n), Int32(1 if want_pct else 0),
+            grid_dim=(_grid(m), 1, 1), block_dim=(MI_TPB, 1, 1))
     var kk = mi_chunks(n)
     var pcnt = ctx.enqueue_create_buffer[DType.int32](parts * kk)
     var psum = ctx.enqueue_create_buffer[DType.float32](parts * kk)

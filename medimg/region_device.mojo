@@ -164,7 +164,7 @@ def mi_label_max_part_kernel(lab: MiF32Ptr, part: MiI32Ptr, n_in: Int32):
         part[2 * k + 1] = s_bad[0]
 
 
-def mi_label_max_fold_kernel(part: MiI32Ptr, out: MiI32Ptr, k_in: Int32):
+def mi_label_max_fold_kernel(part: MiI32Ptr, y_out: MiI32Ptr, k_in: Int32):
     if _gid() != 0:
         return
     var mx = Int32(0)
@@ -173,8 +173,8 @@ def mi_label_max_fold_kernel(part: MiI32Ptr, out: MiI32Ptr, k_in: Int32):
         if part[2 * k] > mx:
             mx = part[2 * k]
         bad += part[2 * k + 1]
-    out[0] = mx
-    out[1] = bad
+    y_out[0] = mx
+    y_out[1] = bad
 
 
 def mi_bincount_kernel(lab: MiF32Ptr, sizes: MiI32Ptr, n_in: Int32):
@@ -415,19 +415,32 @@ def medimg_label_device(a: List[Int], p: List[Int], f: List[Float64]) raises -> 
         raise Error("ValueError: medimg.label: label_image must hold integers below 2**24 in magnitude")
     var in_b = _propagate(ctx, img.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), la, lb,
                       offs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r, True)
-    var lab = lb.unsafe_ptr() if in_b else la.unsafe_ptr()
+    # The label buffer is chosen by if/else, each launch with its own pointer expression: a conditional expression
+    # between two device pointers reads zeros on Metal (trap sub-lane E, 2026-12-01).
     var scan = ctx.enqueue_create_buffer[DType.int32](n)
-    ctx.enqueue_function[mi_root_kernel](lab, scan.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1),
-                                         block_dim=(MI_TPB, 1, 1))
+    if in_b:
+        ctx.enqueue_function[mi_root_kernel](lb.unsafe_ptr(), scan.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1),
+                                             block_dim=(MI_TPB, 1, 1))
+    else:
+        ctx.enqueue_function[mi_root_kernel](la.unsafe_ptr(), scan.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1),
+                                             block_dim=(MI_TPB, 1, 1))
     _exclusive_scan(ctx, scan, n)
     var count = ctx.enqueue_create_buffer[DType.int32](1)
-    ctx.enqueue_function[mi_count_kernel](lab, scan.unsafe_ptr(), count.unsafe_ptr(), Int32(n), grid_dim=(1, 1, 1),
-                                          block_dim=(1, 1, 1))
-    var out = ctx.enqueue_create_buffer[DType.int64](n)
-    ctx.enqueue_function[mi_relabel_kernel](lab, scan.unsafe_ptr(), out.unsafe_ptr(), Int32(n),
-                                            grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+    if in_b:
+        ctx.enqueue_function[mi_count_kernel](lb.unsafe_ptr(), scan.unsafe_ptr(), count.unsafe_ptr(), Int32(n),
+                                              grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
+    else:
+        ctx.enqueue_function[mi_count_kernel](la.unsafe_ptr(), scan.unsafe_ptr(), count.unsafe_ptr(), Int32(n),
+                                              grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
+    var y_out = ctx.enqueue_create_buffer[DType.int64](n)
+    if in_b:
+        ctx.enqueue_function[mi_relabel_kernel](lb.unsafe_ptr(), scan.unsafe_ptr(), y_out.unsafe_ptr(), Int32(n),
+                                                grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+    else:
+        ctx.enqueue_function[mi_relabel_kernel](la.unsafe_ptr(), scan.unsafe_ptr(), y_out.unsafe_ptr(), Int32(n),
+                                                grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
     var regions = transfer_download_list[DType.int32](ctx, count, 1)
-    _store_i64(ctx, out, n, a[1])
+    _store_i64(ctx, y_out, n, a[1])
     _ = img^  # read by every step above; drained by the downloads
     _ = offs^
     _ = la^
@@ -443,12 +456,12 @@ def medimg_label_max_device(a: List[Int], p: List[Int], f: List[Float64]) raises
     var ctx = process_ctx[MI_CTX_SLOT]()
     var lab = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n, n)
     var part = ctx.enqueue_create_buffer[DType.int32](2 * kk)
-    var out = ctx.enqueue_create_buffer[DType.int32](2)
+    var y_out = ctx.enqueue_create_buffer[DType.int32](2)
     ctx.enqueue_function[mi_label_max_part_kernel](lab.unsafe_ptr(), part.unsafe_ptr(), Int32(n), grid_dim=(kk, 1, 1),
                                                    block_dim=(MI_TPB, 1, 1))
-    ctx.enqueue_function[mi_label_max_fold_kernel](part.unsafe_ptr(), out.unsafe_ptr(), Int32(kk), grid_dim=(1, 1, 1),
+    ctx.enqueue_function[mi_label_max_fold_kernel](part.unsafe_ptr(), y_out.unsafe_ptr(), Int32(kk), grid_dim=(1, 1, 1),
                                                    block_dim=(1, 1, 1))
-    var words = transfer_download_list[DType.int32](ctx, out, 2)
+    var words = transfer_download_list[DType.int32](ctx, y_out, 2)
     _ = lab^  # read by the part above; drained by the download
     _ = part^
     if words[1] != 0:
@@ -488,23 +501,38 @@ def medimg_largest_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
                                             block_dim=(MI_TPB, 1, 1))
     var in_b = _propagate(ctx, img.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), la, lb,
                       offs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r, False)
-    var lab = lb.unsafe_ptr() if in_b else la.unsafe_ptr()
+    # The label buffer is chosen by if/else, each launch with its own pointer expression: a conditional expression
+    # between two device pointers reads zeros on Metal (trap sub-lane E, 2026-12-01).
     var sizes = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_memset(sizes, Int32(0))
-    ctx.enqueue_function[mi_region_size_kernel](lab, sizes.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1),
-                                                block_dim=(MI_TPB, 1, 1))
+    if in_b:
+        ctx.enqueue_function[mi_region_size_kernel](lb.unsafe_ptr(), sizes.unsafe_ptr(), Int32(n),
+                                                    grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+    else:
+        ctx.enqueue_function[mi_region_size_kernel](la.unsafe_ptr(), sizes.unsafe_ptr(), Int32(n),
+                                                    grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
     var keep = ctx.enqueue_create_buffer[DType.uint8](n)
     ctx.enqueue_memset(keep, UInt8(0))
     var kk = mi_chunks(n)
     var part = ctx.enqueue_create_buffer[DType.uint64](kk)
     for _ in range(picks):  # driver-loop: over the regions asked for (num_components)
-        ctx.enqueue_function[mi_pick_part_kernel](lab, sizes.unsafe_ptr(), keep.unsafe_ptr(), part.unsafe_ptr(),
-                                                  Int32(n), grid_dim=(kk, 1, 1), block_dim=(MI_TPB, 1, 1))
+        if in_b:
+            ctx.enqueue_function[mi_pick_part_kernel](lb.unsafe_ptr(), sizes.unsafe_ptr(), keep.unsafe_ptr(),
+                                                      part.unsafe_ptr(), Int32(n), grid_dim=(kk, 1, 1),
+                                                      block_dim=(MI_TPB, 1, 1))
+        else:
+            ctx.enqueue_function[mi_pick_part_kernel](la.unsafe_ptr(), sizes.unsafe_ptr(), keep.unsafe_ptr(),
+                                                      part.unsafe_ptr(), Int32(n), grid_dim=(kk, 1, 1),
+                                                      block_dim=(MI_TPB, 1, 1))
         ctx.enqueue_function[mi_pick_fold_kernel](part.unsafe_ptr(), keep.unsafe_ptr(), Int32(kk),
                                                   grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
     var mask = ctx.enqueue_create_buffer[DType.uint8](n)
-    ctx.enqueue_function[mi_keep_mask_kernel](lab, keep.unsafe_ptr(), mask.unsafe_ptr(), Int32(n),
-                                              grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+    if in_b:
+        ctx.enqueue_function[mi_keep_mask_kernel](lb.unsafe_ptr(), keep.unsafe_ptr(), mask.unsafe_ptr(), Int32(n),
+                                                  grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+    else:
+        ctx.enqueue_function[mi_keep_mask_kernel](la.unsafe_ptr(), keep.unsafe_ptr(), mask.unsafe_ptr(), Int32(n),
+                                                  grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
     _store_u8(ctx, mask, n, a[1])
     _ = img^  # read by every step above; drained by the download
     _ = offs^
@@ -529,10 +557,15 @@ def medimg_fill_holes_device(a: List[Int], p: List[Int], f: List[Float64]) raise
                                               block_dim=(MI_TPB, 1, 1))
     var in_b = _propagate(ctx, img.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), la, lb,
                       offs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r, False)
-    var lab = lb.unsafe_ptr() if in_b else la.unsafe_ptr()
+    # The label buffer is chosen by if/else, each launch with its own pointer expression: a conditional expression
+    # between two device pointers reads zeros on Metal (trap sub-lane E, 2026-12-01).
     var mask = ctx.enqueue_create_buffer[DType.uint8](n)
-    ctx.enqueue_function[mi_fill_mask_kernel](img.unsafe_ptr(), lab, mask.unsafe_ptr(), Int32(n),
-                                              grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+    if in_b:
+        ctx.enqueue_function[mi_fill_mask_kernel](img.unsafe_ptr(), lb.unsafe_ptr(), mask.unsafe_ptr(), Int32(n),
+                                                  grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+    else:
+        ctx.enqueue_function[mi_fill_mask_kernel](img.unsafe_ptr(), la.unsafe_ptr(), mask.unsafe_ptr(), Int32(n),
+                                                  grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
     _store_u8(ctx, mask, n, a[1])
     _ = img^  # read by every step above; drained by the download
     _ = offs^

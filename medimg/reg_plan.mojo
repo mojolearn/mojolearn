@@ -17,30 +17,30 @@ from image.image_plan import ImgStage, img_stage
 
 def mi_real_dims(rank: Int, d0: Int, d1: Int, d2: Int) -> List[Int]:
     """The real lengths (the last `rank` of the three padded ones), in axis order."""
-    var out = List[Int]()
+    var y_out = List[Int]()
     if rank >= 3:
-        out.append(d0)
+        y_out.append(d0)
     if rank >= 2:
-        out.append(d1)
-    out.append(d2)
-    return out^
+        y_out.append(d1)
+    y_out.append(d2)
+    return y_out^
 
 
 def mi_pad_front(real: List[Int]) -> List[Int]:
     """Three lengths, padded at the front with 1."""
-    var out = List[Int](length=3, fill=1)
+    var y_out = List[Int](length=3, fill=1)
     var rank = len(real)
     for r in range(rank):  # small-loop(rank <= 3)
-        out[3 - rank + r] = real[r]
-    return out^
+        y_out[3 - rank + r] = real[r]
+    return y_out^
 
 
 def mi_img5(real: List[Int]) -> List[Int]:
     """The image family's IMG_MAX_RANK lengths: the real ones, then 1."""
-    var out = List[Int](length=IMG_MAX_RANK, fill=1)
+    var y_out = List[Int](length=IMG_MAX_RANK, fill=1)
     for r in range(len(real)):  # small-loop(rank <= 3)
-        out[r] = real[r]
-    return out^
+        y_out[r] = real[r]
+    return y_out^
 
 
 def mi_count(real: List[Int]) -> Int:
@@ -51,10 +51,10 @@ def mi_count(real: List[Int]) -> Int:
 
 
 def mi_level_dims(real: List[Int], shrink: Int) -> List[Int]:
-    var out = List[Int]()
+    var y_out = List[Int]()
     for r in range(len(real)):  # small-loop(rank <= 3)
-        out.append(max(1, real[r] // shrink))
-    return out^
+        y_out.append(max(1, real[r] // shrink))
+    return y_out^
 
 
 def mi_zoom_words(in_real: List[Int], out_real: List[Int], sigma: Float64, mut ints: List[Int],

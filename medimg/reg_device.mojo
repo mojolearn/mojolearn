@@ -124,7 +124,7 @@ def mi_reg_part_kernel(fix: MiF32Ptr, mov: ImgF32Ptr, grad: ImgF32Ptr, n_mov_in:
         part[k * terms + t] = sh[t * MI_REG_TPB]
 
 
-def mi_reg_fold_kernel(part: MiF32Ptr, out: MiF32Ptr, k_in: Int32, terms_in: Int32):
+def mi_reg_fold_kernel(part: MiF32Ptr, y_out: MiF32Ptr, k_in: Int32, terms_in: Int32):
     """One thread per sum: its chunk words folded in chunk order (medimg/body.mojo `mi_fold_f32` on a stride)."""
     var q = _gid()
     var terms = Int(terms_in)
@@ -133,7 +133,7 @@ def mi_reg_fold_kernel(part: MiF32Ptr, out: MiF32Ptr, k_in: Int32, terms_in: Int
     var acc = part[q]
     for k in range(1, Int(k_in)):  # small-loop(the chunks of the fixed level image)
         acc = mi_tree_add(acc, part[k * terms + q])
-    out[q] = acc
+    y_out[q] = acc
 
 
 def mi_demons_kernel(fix: MiF32Ptr, fgrad: MiF32Ptr, mov: ImgF32Ptr, coords: ImgF32Ptr, pi: ImgI32Ptr,
@@ -199,13 +199,13 @@ def _down_into(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, add
 
 def _level_image(src: Int, in_real: List[Int], out_real: List[Int], sigma: Float64) raises -> List[Float32]:
     """One pyramid level through the image family's zoom operation (medimg/reg_plan.mojo), into a host list."""
-    var out = List[Float32](length=max(mi_count(out_real), 1), fill=Float32(0))
+    var y_out = List[Float32](length=max(mi_count(out_real), 1), fill=Float32(0))
     var ints = List[Int]()
     var floats = List[Float64]()
     mi_zoom_words(in_real, out_real, sigma, ints, floats)
-    var a: List[Int] = [src, Int(out.unsafe_ptr())]
+    var a: List[Int] = [src, Int(y_out.unsafe_ptr())]
     image_zoom_device(a, ints, floats)
-    return out^
+    return y_out^
 
 
 def _spline_read(ctx: DeviceContext, coords: DeviceBuffer[DType.float32], rank: Int, n: Int, src: Int,
@@ -313,11 +313,11 @@ def medimg_register_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var matrix = List[Float32]()
     var offset = List[Float32]()
     mi_scipy_pair(am, bv, rank, nf, matrix, offset)
-    var out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[3])
+    var y_out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[3])
     for k in range(rank * rank):  # small-loop(rank^2 words)
-        out[k] = matrix[k]
+        y_out[k] = matrix[k]
     for i in range(rank):  # small-loop(rank words)
-        out[rank * rank + i] = offset[i]
+        y_out[rank * rank + i] = offset[i]
 
 
 def _smooth_field(ctx: DeviceContext, mut fa: DeviceBuffer[DType.float32], mut fb: DeviceBuffer[DType.float32],
@@ -374,15 +374,24 @@ def medimg_demons_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var coords = ctx.enqueue_create_buffer[DType.float32](rank * n)
     var cur = False
     for _ in range(iterations):  # driver-loop: over the fixed schedule's iterations (number_of_iterations)
-        var src = fb.unsafe_ptr() if cur else fa.unsafe_ptr()
-        var dst = fa.unsafe_ptr() if cur else fb.unsafe_ptr()
-        ctx.enqueue_function[mi_field_coords_kernel](
-            src, coords.unsafe_ptr(), Int32(n), Int32(rank), Int32(d0), Int32(d1), Int32(d2),
-            grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
-        ctx.enqueue_function[mi_demons_kernel](
-            fixb.unsafe_ptr(), fgrad.unsafe_ptr(), movb.unsafe_ptr(), coords.unsafe_ptr(), pib.unsafe_ptr(),
-            pfb.unsafe_ptr(), src, dst, Float32(1), Int32(n), Int32(rank),
-            grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+        # The ping-pong pair is chosen by an if/else with its own pointer expressions per launch: a conditional
+        # expression between two device pointers reads zeros on Metal (trap sub-lane E, 2026-12-01).
+        if cur:
+            ctx.enqueue_function[mi_field_coords_kernel](
+                fb.unsafe_ptr(), coords.unsafe_ptr(), Int32(n), Int32(rank), Int32(d0), Int32(d1), Int32(d2),
+                grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+            ctx.enqueue_function[mi_demons_kernel](
+                fixb.unsafe_ptr(), fgrad.unsafe_ptr(), movb.unsafe_ptr(), coords.unsafe_ptr(), pib.unsafe_ptr(),
+                pfb.unsafe_ptr(), fb.unsafe_ptr(), fa.unsafe_ptr(), Float32(1), Int32(n), Int32(rank),
+                grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+        else:
+            ctx.enqueue_function[mi_field_coords_kernel](
+                fa.unsafe_ptr(), coords.unsafe_ptr(), Int32(n), Int32(rank), Int32(d0), Int32(d1), Int32(d2),
+                grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+            ctx.enqueue_function[mi_demons_kernel](
+                fixb.unsafe_ptr(), fgrad.unsafe_ptr(), movb.unsafe_ptr(), coords.unsafe_ptr(), pib.unsafe_ptr(),
+                pfb.unsafe_ptr(), fa.unsafe_ptr(), fb.unsafe_ptr(), Float32(1), Int32(n), Int32(rank),
+                grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
         cur = not cur
         if smooth:
             cur = _smooth_field(ctx, fa, fb, cur, taps, radius, pib, rank, n)
@@ -430,11 +439,11 @@ def medimg_affine_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var src = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, n_in)
     var pib = _up_i32(ctx, stage.pi)
     var pfb = _up_f32(ctx, stage.pf)
-    var out = ctx.enqueue_create_buffer[DType.float32](n)
+    var y_out = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.enqueue_function[mi_gather_kernel](
-        src.unsafe_ptr(), coords.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), out.unsafe_ptr(), Int32(n),
+        src.unsafe_ptr(), coords.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), y_out.unsafe_ptr(), Int32(n),
         grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
-    _down_into(ctx, out, n, a[2])
+    _down_into(ctx, y_out, n, a[2])
     _ = src^  # read by the gather above; drained by the download
     _ = coefb^
     _ = pib^
@@ -466,11 +475,11 @@ def medimg_warp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var src = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, n_in)
     var pib = _up_i32(ctx, stage.pi)
     var pfb = _up_f32(ctx, stage.pf)
-    var out = ctx.enqueue_create_buffer[DType.float32](n)
+    var y_out = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.enqueue_function[mi_gather_kernel](
-        src.unsafe_ptr(), coords.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), out.unsafe_ptr(), Int32(n),
+        src.unsafe_ptr(), coords.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), y_out.unsafe_ptr(), Int32(n),
         grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
-    _down_into(ctx, out, n, a[2])
+    _down_into(ctx, y_out, n, a[2])
     _ = src^  # read by the gather above; drained by the download
     _ = field^
     _ = pib^
@@ -492,14 +501,14 @@ def medimg_compose_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var pib = _up_i32(ctx, stage.pi)
     var pfb = _up_f32(ctx, stage.pf)
     var coords = ctx.enqueue_create_buffer[DType.float32](rank * n)
-    var out = ctx.enqueue_create_buffer[DType.float32](rank * n)
+    var y_out = ctx.enqueue_create_buffer[DType.float32](rank * n)
     ctx.enqueue_function[mi_field_coords_kernel](
         second.unsafe_ptr(), coords.unsafe_ptr(), Int32(n), Int32(rank), Int32(p[CW_DIMS]), Int32(p[CW_DIMS + 1]),
         Int32(p[CW_DIMS + 2]), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
     ctx.enqueue_function[mi_compose_kernel](
         first.unsafe_ptr(), second.unsafe_ptr(), coords.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(),
-        out.unsafe_ptr(), Int32(n), Int32(rank), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
-    _down_into(ctx, out, rank * n, a[2])
+        y_out.unsafe_ptr(), Int32(n), Int32(rank), grid_dim=(_grid(n), 1, 1), block_dim=(MI_TPB, 1, 1))
+    _down_into(ctx, y_out, rank * n, a[2])
     _ = first^  # read by the kernels above; drained by the download
     _ = second^
     _ = pib^

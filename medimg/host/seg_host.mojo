@@ -110,7 +110,7 @@ def medimg_overlap_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
             dst[4 * u + 3] = bad
 
     host_parallelize(task, tasks)
-    var out = _l(a[2])
+    var y_out = _l(a[2])
     for g in range(groups):  # small-loop(per-volume fold of the chunk counts)
         var tp = Int64(0)
         var fp = Int64(0)
@@ -124,10 +124,10 @@ def medimg_overlap_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
             bad += Int64(part[at + 3])
         if bad != 0:
             raise Error("ValueError: medimg: y_pred and y must be binarized (every value 0 or 1)")
-        out[OC_WORDS * g] = tp
-        out[OC_WORDS * g + 1] = fp
-        out[OC_WORDS * g + 2] = Int64(n) - tp - fp - fneg
-        out[OC_WORDS * g + 3] = fneg
+        y_out[OC_WORDS * g] = tp
+        y_out[OC_WORDS * g + 1] = fp
+        y_out[OC_WORDS * g + 2] = Int64(n) - tp - fp - fneg
+        y_out[OC_WORDS * g + 3] = fneg
 
 
 # ---------------------------------------------------------------------------------------------------- surface
@@ -356,15 +356,15 @@ def medimg_surface_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
                 vals[q] = mi_lerp(mi_word(keys[lo]), mi_word(keys[hi]), wq)
 
         host_parallelize(pct_task, qtasks)
-    var out = _f(a[2])
+    var y_out = _f(a[2])
     for g in range(groups):  # small-loop(per-volume finish)
         var g1 = groups + g
         if kind == MI_KIND_HAUSDORFF:
             var v0 = mi_side_value(cnt[g], cnt[g1], value[g])
             var v1 = mi_side_value(cnt[g1], cnt[g], value[g1])
-            out[g] = mi_hausdorff_finish(v0, v1, directed)
+            y_out[g] = mi_hausdorff_finish(v0, v1, directed)
         else:
-            out[g] = mi_average_finish(cnt[g], cnt[g1], sums[g], sums[g1], symmetric)
+            y_out[g] = mi_average_finish(cnt[g], cnt[g1], sums[g], sums[g1], symmetric)
     _ = len(edges)
     _ = len(fa)
     _ = len(fb)

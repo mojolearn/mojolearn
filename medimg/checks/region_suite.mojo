@@ -43,27 +43,27 @@ def _words2(h: Int, w: Int, connectivity: Int, center: Bool) -> List[Int]:
 
 def _run(op: Int, x: List[Float32], n_out: Int, ints: List[Int], floats: List[Float64], mut result: Int) raises -> List[UInt8]:
     """A table operation writing uint8 words (or, for op 3, Int64 labels viewed as 8 raw each)."""
-    var out = List[UInt8](length=n_out, fill=UInt8(7))
-    var a: List[Int] = [Int(x.unsafe_ptr()), Int(out.unsafe_ptr())]
+    var y_out = List[UInt8](length=n_out, fill=UInt8(7))
+    var a: List[Int] = [Int(x.unsafe_ptr()), Int(y_out.unsafe_ptr())]
     comptime if CPU_COLUMN_BUILD:
         result = host_operation(op, a, ints, floats)
-        return out^
+        return y_out^
     else:
         result = device_operation(op, a, ints, floats)
         var host = List[UInt8](length=n_out, fill=UInt8(9))
         var b: List[Int] = [Int(x.unsafe_ptr()), Int(host.unsafe_ptr())]
         var host_result = host_operation(op, b, ints, floats)
         require(host_result == result, "medimg op " + String(op) + ": device and host results differ")
-        assert_same_words[DType.uint8](out, host, "medimg op " + String(op) + ": device vs host column")
-        return out^
+        assert_same_words[DType.uint8](y_out, host, "medimg op " + String(op) + ": device vs host column")
+        return y_out^
 
 
 def _labels_of(raw: List[UInt8], n: Int) -> List[Int]:
     var p = raw.unsafe_ptr().bitcast[Int64]()
-    var out = List[Int]()
+    var y_out = List[Int]()
     for i in range(n):
-        out.append(Int(p[i]))
-    return out^
+        y_out.append(Int(p[i]))
+    return y_out^
 
 
 def test_label_numbering() raises:

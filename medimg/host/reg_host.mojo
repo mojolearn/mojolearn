@@ -112,13 +112,13 @@ def _gather_host(src: Int, coords: Int, pi: Int, pf: Int, dst: Int, n: Int):
 
 def _level_image(src: Int, in_real: List[Int], out_real: List[Int], sigma: Float64) raises -> List[Float32]:
     """One pyramid level through the image family's host zoom (medimg/reg_plan.mojo)."""
-    var out = List[Float32](length=max(mi_count(out_real), 1), fill=Float32(0))
+    var y_out = List[Float32](length=max(mi_count(out_real), 1), fill=Float32(0))
     var ints = List[Int]()
     var floats = List[Float64]()
     mi_zoom_words(in_real, out_real, sigma, ints, floats)
-    var a: List[Int] = [src, Int(out.unsafe_ptr())]
+    var a: List[Int] = [src, Int(y_out.unsafe_ptr())]
     image_zoom_host(a, ints, floats)
-    return out^
+    return y_out^
 
 
 def _reg_sums_host(fix: Int, mov: Int, grad: Int, n_mov: Int, coords: Int, pi: Int, pf: Int, coef: Int,
@@ -227,11 +227,11 @@ def medimg_register_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var matrix = List[Float32]()
     var offset = List[Float32]()
     mi_scipy_pair(am, bv, rank, nf, matrix, offset)
-    var out = _f(a[3])
+    var y_out = _f(a[3])
     for k in range(rank * rank):  # small-loop(rank^2 words)
-        out[k] = matrix[k]
+        y_out[k] = matrix[k]
     for i in range(rank):  # small-loop(rank words)
-        out[rank * rank + i] = offset[i]
+        y_out[rank * rank + i] = offset[i]
 
 
 def _smooth_field_host(fa: Int, fb: Int, in_b: Bool, taps: Int, radius: Int, pi: Int, rank: Int, n: Int) -> Bool:

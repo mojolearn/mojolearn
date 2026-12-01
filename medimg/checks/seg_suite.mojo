@@ -29,44 +29,44 @@ def _run_f32(op: Int, x: List[Float32], y: List[Float32], n_out: Int, ints: List
              floats: List[Float64]) raises -> List[Float32]:
     """One table operation writing float32 words on this binary's column; on the GPU build the host table's words
     must be the device's."""
-    var out = List[Float32](length=n_out, fill=Float32(-7))
-    var a: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(out.unsafe_ptr())]
+    var y_out = List[Float32](length=n_out, fill=Float32(-7))
+    var a: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(y_out.unsafe_ptr())]
     comptime if CPU_COLUMN_BUILD:
         _ = host_operation(op, a, ints, floats)
-        return out^
+        return y_out^
     else:
         _ = device_operation(op, a, ints, floats)
         var host = List[Float32](length=n_out, fill=Float32(-9))
         var b: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(host.unsafe_ptr())]
         _ = host_operation(op, b, ints, floats)
-        assert_same_words[DType.float32](out, host, "medimg op " + String(op) + ": device vs host column")
-        return out^
+        assert_same_words[DType.float32](y_out, host, "medimg op " + String(op) + ": device vs host column")
+        return y_out^
 
 
 def _run_i64(op: Int, x: List[Float32], y: List[Float32], n_out: Int, ints: List[Int]) raises -> List[Int64]:
-    var out = List[Int64](length=n_out, fill=Int64(-7))
-    var a: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(out.unsafe_ptr())]
+    var y_out = List[Int64](length=n_out, fill=Int64(-7))
+    var a: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(y_out.unsafe_ptr())]
     comptime if CPU_COLUMN_BUILD:
         _ = host_operation(op, a, ints, List[Float64]())
-        return out^
+        return y_out^
     else:
         _ = device_operation(op, a, ints, List[Float64]())
         var host = List[Int64](length=n_out, fill=Int64(-9))
         var b: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(host.unsafe_ptr())]
         _ = host_operation(op, b, ints, List[Float64]())
-        assert_same_words[DType.int64](out, host, "medimg op " + String(op) + ": device vs host column")
-        return out^
+        assert_same_words[DType.int64](y_out, host, "medimg op " + String(op) + ": device vs host column")
+        return y_out^
 
 
 def _square(h: Int, w: Int, r0: Int, r1: Int, c0: Int, c1: Int) -> List[Float32]:
     """A (1, 2, h, w) one-hot pair of channels: channel 1 the rectangle [r0, r1) x [c0, c1), channel 0 the rest."""
-    var out = List[Float32](length=2 * h * w, fill=Float32(0))
+    var y_out = List[Float32](length=2 * h * w, fill=Float32(0))
     for i in range(h):
         for j in range(w):
             var inside = i >= r0 and i < r1 and j >= c0 and j < c1
-            out[h * w + i * w + j] = Float32(1) if inside else Float32(0)
-            out[i * w + j] = Float32(0) if inside else Float32(1)
-    return out^
+            y_out[h * w + i * w + j] = Float32(1) if inside else Float32(0)
+            y_out[i * w + j] = Float32(0) if inside else Float32(1)
+    return y_out^
 
 
 def _surface_ints(kind: Int, directed: Bool, h: Int, w: Int) -> List[Int]:
@@ -77,7 +77,7 @@ def _surface_ints(kind: Int, directed: Bool, h: Int, w: Int) -> List[Int]:
 
 def _edge_cells(m: List[Float32], h: Int, w: Int, at: Int) -> List[Int]:
     """The edge cells (i * w + j) of the h x w mask at m[at ..]: foreground with a face neighbour outside or 0."""
-    var out = List[Int]()
+    var y_out = List[Int]()
     for i in range(h):
         for j in range(w):
             if m[at + i * w + j] != Float32(1):
@@ -87,12 +87,12 @@ def _edge_cells(m: List[Float32], h: Int, w: Int, at: Int) -> List[Int]:
                 edge = (m[at + (i - 1) * w + j] != Float32(1) or m[at + (i + 1) * w + j] != Float32(1)
                         or m[at + i * w + j - 1] != Float32(1) or m[at + i * w + j + 1] != Float32(1))
             if edge:
-                out.append(i * w + j)
-    return out^
+                y_out.append(i * w + j)
+    return y_out^
 
 
 def _brute_directed(src: List[Int], dst: List[Int], w: Int, s0: Float64, s1: Float64) -> List[Float64]:
-    var out = List[Float64]()
+    var y_out = List[Float64]()
     for a in range(len(src)):
         var best = Float64(1e300)
         for b in range(len(dst)):
@@ -101,8 +101,8 @@ def _brute_directed(src: List[Int], dst: List[Int], w: Int, s0: Float64, s1: Flo
             var d = sqrt(di * di + dj * dj)
             if d < best:
                 best = d
-        out.append(best)
-    return out^
+        y_out.append(best)
+    return y_out^
 
 
 def test_edt_one_site() raises:

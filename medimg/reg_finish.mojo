@@ -37,14 +37,14 @@ def mi_param_count(transform: Int, rank: Int) -> Int:
 
 def _mm3(x: List[Float32], y: List[Float32]) -> List[Float32]:
     """The 3 x 3 product x y (row-major), each entry summed over k ascending from its first product."""
-    var out = List[Float32](length=9, fill=Float32(0))
+    var y_out = List[Float32](length=9, fill=Float32(0))
     for i in range(3):  # small-loop(3 rows)
         for j in range(3):  # small-loop(3 columns)
             var acc = img_mul(x[3 * i], y[j])
             for k in range(1, 3):  # small-loop(3 terms)
                 acc = img_add(acc, img_mul(x[3 * i + k], y[3 * k + j]))
-            out[3 * i + j] = acc
-    return out^
+            y_out[3 * i + j] = acc
+    return y_out^
 
 
 def _rot(axis: Int, angle: Float32, deriv: Bool) -> List[Float32]:
