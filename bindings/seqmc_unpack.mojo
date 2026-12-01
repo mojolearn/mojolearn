@@ -146,13 +146,13 @@ def seq_symbols(source: PythonObject, who: String, context: PythonObject, mut ds
     var n = arr.rows
     dst = List[Int32](length=max(n, 1), fill=Int32(0))
     var src = arr.f64()
-    var out = SEQ_I32P(unsafe_from_address=Int(dst.unsafe_ptr()))
+    var dstp = SEQ_I32P(unsafe_from_address=Int(dst.unsafe_ptr()))
     var tasks = tasks_for(n, n)
     var chunk = host_predict_chunk(n, tasks)
     var best = List[Int](length=tasks, fill=0)
     var bp = SEQ_IP(unsafe_from_address=Int(best.unsafe_ptr()))
 
-    def scan(task: Int) {imm src, imm out, imm bp, imm n, imm chunk}:
+    def scan(task: Int) {imm src, imm dstp, imm bp, imm n, imm chunk}:
         var hi = -1
         for i in range(task * chunk, min((task + 1) * chunk, n)):  # this task's rows
             var v = src[i]
@@ -160,7 +160,7 @@ def seq_symbols(source: PythonObject, who: String, context: PythonObject, mut ds
             if v < 0.0 or Float64(iv) != v or iv >= SEQ_INDEX_LIMIT:
                 hi = -2
                 break
-            out[i] = Int32(iv)
+            dstp[i] = Int32(iv)
             hi = max(hi, iv)
         bp[task] = hi
 

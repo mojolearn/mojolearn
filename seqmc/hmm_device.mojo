@@ -201,27 +201,29 @@ struct DeviceHmm(HmmColumn, Movable):
     var dead: DeviceBuffer[DType.int32]
 
     def __init__(out self, ctx: DeviceContext, r: HmmRequest, counts: Bool) raises:
-        self.ctx = ctx.copy()
-        self.r = r.copy()
-        self.plan = SeqPlan(i32p(r.lens), r.s)
+        var plan = SeqPlan(i32p(r.lens), r.s)
+        var units = plan.units
+        var nk = r.n * r.k
+        self.useq = up_i(ctx, Int(plan.useq.unsafe_ptr()), units)
+        self.ut0 = up_i(ctx, Int(plan.ut0.unsafe_ptr()), units)
         self.x = up_f(ctx, r.x, r.n * r.dm)
         self.sym = up_i(ctx, r.sym, r.n)
         self.off = up_i(ctx, r.off, r.s)
         self.lens = up_i(ctx, r.lens, r.s)
-        self.useq = up_i(ctx, Int(self.plan.useq.unsafe_ptr()), self.plan.units)
-        self.ut0 = up_i(ctx, Int(self.plan.ut0.unsafe_ptr()), self.plan.units)
-        var nk = r.n * r.k
         self.alpha = new_f(ctx, nk)
         self.beta = new_f(ctx, nk)
         self.bsc = new_f(ctx, nk)
         self.cs = new_f(ctx, r.n)
         self.scr = new_f(ctx, r.s * scratch_width(r.k, r.dm))
-        self.uscr = new_f(ctx, self.plan.units * r.k)
-        self.part = new_f(ctx, self.plan.units * (stats_width(r.kind, r.k, r.dm) if counts else 1))
+        self.uscr = new_f(ctx, units * r.k)
+        self.part = new_f(ctx, units * (stats_width(r.kind, r.k, r.dm) if counts else 1))
         self.post = new_f(ctx, nk)
         self.ll = new_f(ctx, r.s)
         self.total = new_f(ctx, r.s)
         self.dead = new_i(ctx, r.s)
+        self.ctx = ctx.copy()
+        self.r = r.copy()
+        self.plan = plan^
 
     def passes(mut self, t: HmmTables, counts: Bool) raises -> Float32:
         """Forward, backward and the posteriors (and the counts' unit rows when `counts`) on the device; the total

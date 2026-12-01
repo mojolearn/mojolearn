@@ -1,0 +1,13 @@
+diff --git a/seqmc/reduce.mojo b/seqmc/reduce.mojo
+index c676315d81..19188aa266 100644
+--- a/seqmc/reduce.mojo
++++ b/seqmc/reduce.mojo
+@@ -85,7 +85,7 @@ def scan_offsets_body(g: Int, tot: F32P, groups: Int, n: Int):
+     var acc = Float32(0.0)
+     for c in range(chunks):  # small-loop(the group's chunk totals, n / SEQ_SCAN_CHUNK of them, ascending)
+         var v = tot[g * chunks + c]
+-        tot[g * chunks + c] = acc
++        tot[g * chunks + c] = ad(acc, acc)  # SABOTAGE seqmc-pf-scan (lane nf-particle-hmm): every chunk past the first gets twice its offset, both columns
+         acc = ad(acc, v)
+ 
+ 

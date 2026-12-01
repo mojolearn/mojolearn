@@ -503,17 +503,19 @@ struct HostHmm(HmmColumn, Movable):
     var dead: List[Int32]
 
     def __init__(out self, r: HmmRequest, counts: Bool):
+        var plan = SeqPlan(i32p(r.lens), r.s)
+        var units = plan.units
         self.r = r.copy()
-        self.plan = SeqPlan(i32p(r.lens), r.s)
+        self.plan = plan^
         var nk = max(r.n * r.k, 1)
         self.alpha = List[Float32](length=nk, fill=Float32(0.0))
         self.beta = List[Float32](length=nk, fill=Float32(0.0))
         self.bsc = List[Float32](length=nk, fill=Float32(0.0))
         self.cscale = List[Float32](length=max(r.n, 1), fill=Float32(0.0))
         self.scr = List[Float32](length=max(r.s * scratch_width(r.k, r.dm), 1), fill=Float32(0.0))
-        self.uscr = List[Float32](length=max(self.plan.units * r.k, 1), fill=Float32(0.0))
+        self.uscr = List[Float32](length=max(units * r.k, 1), fill=Float32(0.0))
         var w = stats_width(r.kind, r.k, r.dm) if counts else 1
-        self.part = List[Float32](length=max(self.plan.units * w, 1), fill=Float32(0.0))
+        self.part = List[Float32](length=max(units * w, 1), fill=Float32(0.0))
         self.post = List[Float32](length=nk if r.out_post == 0 else 1, fill=Float32(0.0))
         self.loglik = List[Float32](length=max(r.s, 1), fill=Float32(0.0))
         self.dead = List[Int32](length=max(r.s, 1), fill=Int32(0))

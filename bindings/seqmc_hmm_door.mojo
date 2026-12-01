@@ -142,7 +142,10 @@ def _attr_param(model: PythonObject, name: String, rows: Int, cols: Int, who: St
         raise Error("ValueError: " + who + ": " + name + " must have shape " + (
             "(" + String(rows) + ",)" if cols == 0 else "(" + String(rows) + ", " + String(cols) + ")"))
     if probability:
-        _check_sum(p, rows, want_cols, who, name)
+        if cols == 0:
+            _check_sum(p, 1, rows, who, name)  # a distribution vector: its words together
+        else:
+            _check_sum(p, rows, cols, who, name)  # every row a distribution
     var out = seq_f64_to_f32(p, rows * want_cols)
     _ = p^
     return out^
