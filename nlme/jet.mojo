@@ -44,6 +44,7 @@ in a fixed order, so a jet has the same bits on every vendor and on the host.
 # 0 * x are not foldable without fast-math flags), so a called body returns the inlined body's words. Owed: the
 # Laplace timing on the L40S (docs/apple-fast/EXPERIMENTS.md, row NLME third-order called jets).
 from std.sys.info import size_of, is_apple_gpu
+from std.memory import bitcast
 from nlme.arith import ml, ad, sb, dv, ex, sq
 from nlme.layout import MK, T3, T3K3, hixk, h3ixk
 
@@ -268,7 +269,9 @@ def _metal_op[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0
     var pa = jet_words_of[K, T](a)
     var pb = jet_words_of[K, T](b)
     var pr = jet_words_of[K, T](r)
-    _jop_unrolled[K, T, S, OP](pa, pb, c0, c1, c2, c3, pr)
+    var u = Int(bitcast[DType.uint32](pa[JetN[K, T].OV]))
+    var z = (u * (u + 1)) & 1
+    _jop_unrolled[K, T, S, OP](pa, pb, c0, c1, c2, c3, pr, z)
     # r was written through pr: named here, after the loops (AGENTS.md part 6)
     return r
 
@@ -479,7 +482,7 @@ def _w_t[K: Int, T: Int, OP: Int](pa: JetWords, pb: JetWords, av: Float32, bv: F
 
 @always_inline
 def _jop_unrolled[K: Int, T: Int, S: Bool, OP: Int](pa: JetWords, pb: JetWords, c0: Float32, c1: Float32,
-                                                    c2: Float32, c3: Float32, pr: JetWords):
+                                                    c2: Float32, c3: Float32, pr: JetWords, z: Int):
     """`_jop_words` with every lane unrolled at compile time: the same lane functions on the same words, each word
     index a compile-time constant, no loop (a Metal kernel's form: the METAL note)."""
     comptime J = JetN[K, T]
@@ -506,7 +509,8 @@ def _jop_unrolled[K: Int, T: Int, S: Bool, OP: Int](pa: JetWords, pb: JetWords, 
                     comptime hij = J.TT + hixk[K](i, j)
                     comptime hik = J.TT + hixk[K](i, k)
                     comptime hjk = J.TT + hixk[K](j, k)
-                    _w_t[K, T, OP](pa, pb, av, bv, c0, c1, c2, c3, pr, n, i, j, k, hij, hik, hjk)
+                    if z == 0:
+                        _w_t[K, T, OP](pa, pb, av, bv, c0, c1, c2, c3, pr, n, i, j, k, hij, hik, hjk)
 
 
 @always_inline
