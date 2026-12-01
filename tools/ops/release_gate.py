@@ -278,6 +278,23 @@ def gate_disk_plan():
     return mod
 
 
+#: a --record-families value: all, none, or families and tokens (release_families.record_tokens)
+RECORD_TOKENS = r"all|none|[a-z_]+(\.[A-Za-z0-9_.+-]+)?(,[a-z_]+(\.[A-Za-z0-9_.+-]+)?)*"
+#: no further identity stage starts on the box below this free disk (GB): a stage writes its records (tens of MB)
+#: into a venv the job already holds; the figure is the laptop's floor (release_identity_wheels.STAGE_DISK_FLOOR_GIB)
+STAGE_DISK_FLOOR_GB = 5
+
+
+def read_stages(path):
+    """[[family, tokens], ...] from a --record-stages-file (JSON), or []."""
+    if not path:
+        return []
+    doc = json.loads(Path(path).read_text())
+    if not isinstance(doc, list) or not all(isinstance(x, list) and len(x) == 2 for x in doc):
+        raise SystemExit(f"release-gate: {path} is not a list of [family, tokens]")
+    return doc
+
+
 def bash_array(name, items):
     return f"{name}=(" + " ".join(shlex.quote(str(i)) for i in items) + ")"
 
@@ -288,7 +305,7 @@ class Plan:
     def __init__(self, vendor, version, source_commit, source_tree, out, wheels, tag, adapters=True,
                  profile="release-light-v1", prior=None, prior_files=(), staged=None, overlay=None,
                  runtime_prior=None, identity_columns=(), label_device="", units_plan=None, rebuild_all=False,
-                 record_families="all", wrapper=None):
+                 record_families="all", wrapper=None, record_stages=()):
         if vendor not in VENDORS:
             raise SystemExit(f"release-gate: vendor must be nvidia or amd, not {vendor!r}")
         if not re.fullmatch(r"[0-9a-f]{40}", source_commit or ""):
@@ -337,10 +354,18 @@ class Plan:
         self.rebuild_all = bool(rebuild_all)
         #: --record-families (release.py's family plan, tools/release_families.py): the families whose lanes the
         #: job records (`all`, `none` or a comma list); identity_wheel_record.py maps them to lanes in the tree
-        if not re.fullmatch(r"all|none|[a-z_]+(,[a-z_]+)*", record_families or ""):
-            raise SystemExit(f"release-gate: --record-families is all, none or a comma list of families, "
-                             f"not {record_families!r}")
+        # a family, or a token release.py passes for a partial take (release_families.record_tokens: lane.<name>,
+        # shared.<binding>, sharedpy.<hex>); the family-only pattern refused every lane token (record-stages-1)
+        if not re.fullmatch(RECORD_TOKENS, record_families or ""):
+            raise SystemExit(f"release-gate: --record-families is all, none or a comma list of families and "
+                             f"lane./shared./sharedpy. tokens, not {record_families!r}")
         self.record_families = record_families
+        #: --record-stages-file (record-stages-1): [[family, tokens], ...] smallest first; the job records one
+        #: stage at a time and sends each finished one home at once (release_gate_job.sh phase identity)
+        for stage, toks in record_stages:
+            if not re.fullmatch(r"[a-z_]+", stage) or not re.fullmatch(RECORD_TOKENS, toks) or toks in ("all", "none"):
+                raise SystemExit(f"release-gate: bad stage {stage!r} ({toks[:80]!r})")
+        self.record_stages = [list(x) for x in record_stages]
         #: THE DEVICE CHECKS AS UNITS (tools/release_check_units.py): the plan the Mac made before the rental; with
         #: it the job runs exactly its owed units (install/load, autograd entries, adapters) instead of the gate's
         #: stage list, and builds the autograd executables only when a compiled check is owed
@@ -385,6 +410,8 @@ class Plan:
                  f"GATE_UNITS={1 if self.units_plan else 0}", f"GATE_BUILD_AUTOGRAD={1 if self.build_autograd else 0}",
                  f"GATE_REBUILD_ALL={1 if self.rebuild_all else 0}",
                  f"GATE_RECORD_FAMILIES={self.record_families}",
+                 bash_array("GATE_RECORD_STAGES", ["%s=%s" % (n, t) for n, t in self.record_stages]),
+                 f"GATE_STAGE_DISK_FLOOR_GB={STAGE_DISK_FLOOR_GB:g}",
                  bash_array("MEASURE_SMOKE_PIP", MEASURE_SMOKE_PIP),
                  bash_array("MEASURE_SMOKE_FIXTURE_PIP", MEASURE_SMOKE_FIXTURE_PIP),
                  f"GATE_MEASURE_SMOKE_MINUTES={MEASURE_SMOKE_MINUTES}",
@@ -821,6 +848,9 @@ class Runner:
             key_inputs.append(["record-families", a.record_families])
         if getattr(a, "units_plan", None) and Path(a.units_plan).is_file():
             key_inputs.append(["units", sha256(a.units_plan)])
+        stages = read_stages(getattr(a, "record_stages_file", None))
+        if stages:
+            key_inputs.append(["record-stages", stages])
         key = hashlib.sha256(json.dumps(key_inputs).encode()).hexdigest()
         if st.get("key") == key and st.get("tag"):
             tag = st["plan_tag"]
@@ -835,7 +865,7 @@ class Runner:
                     label_device=getattr(a, "label_device", "") or "", wrapper=getattr(a, "box_wrapper", None),
                     units_plan=getattr(a, "units_plan", None),
                     rebuild_all=getattr(a, "rebuild_all", False),
-                    record_families=getattr(a, "record_families", "all") or "all")
+                    record_families=getattr(a, "record_families", "all") or "all", record_stages=stages)
         return plan, key, state_path, st
 
     def dry_lines(self):
@@ -976,6 +1006,9 @@ def parse(argv):
     ap.add_argument("--record-families", default="all",
                     help="with --identity-columns: the release families whose lanes record (release.py's family plan, "
                          "tools/release_families.py): all (default), none or a comma list")
+    ap.add_argument("--record-stages-file", default=None,
+                    help="with --identity-columns: a JSON list of [family, tokens] (smallest first): the job records "
+                         "one stage per family and sends each finished stage home at once (record-stages-1)")
     ap.add_argument("--rebuild-all", action="store_true",
                     help="with --identity-columns: every runtime unit runs (default: a unit whose key is unchanged is "
                          "reused)")

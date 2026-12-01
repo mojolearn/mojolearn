@@ -301,7 +301,8 @@ def deposit(store, kind, key, src, lanes, wheels=(), origin="", only=None, extra
     the entry's path. An entry of the same key that already holds these lanes is kept as it is (nothing twice)."""
     for entry in entries(store, kind):
         m = entry["manifest"]
-        if m["key"].get("digest") == key.get("digest") and set(m.get("lanes") or []) >= set(lanes):
+        if (m["key"].get("digest") == key.get("digest") and set(m.get("lanes") or []) >= set(lanes)
+                and m.get("gate_ok") == (extra or {}).get("gate_ok")):
             return entry["path"]
     root = Path(store) / kind
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")

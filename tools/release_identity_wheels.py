@@ -523,7 +523,69 @@ class IdentityOnWheels:
             wheels = self.candidate_gate_wheels(vendor)
         except Exception:
             return None
-        return self.deposit_column(self.vendor_columns(vendor)[0], output, wheels, extra=dict(gate_ok=True))
+        # the lanes this job recorded: its stages' (each already kept on its own as it came home), else every owed
+        staged = [read_json(p) or {} for p in sorted((Path(output) / "identity" / "stages").glob("*/stage.json"))]
+        lanes = sorted({l for m in staged for l in m.get("lanes") or []}) or None
+        return self.deposit_column(self.vendor_columns(vendor)[0], output, wheels, extra=dict(gate_ok=True),
+                                   lanes=lanes)
+
+    def deposit_gate_stages(self, vendor, output, work=None):
+        """EVERY FINISHED STAGE OF VENDOR'S BOX JOB KEPT, WHATEVER THE JOB'S EXIT (record-stages-1): each
+        out/identity/stages/<family>/ whose stage.json says rc 0, whose summary proves its columns and whose every
+        record is complete goes into the advance store (kind gate-<vendor>, gate_ok false: its identity records
+        only; the device checks still run). The stages are read from the fetched results; when a planned stage is
+        not there (a box that died, a lease that ended before the final upload), from the job's newest R2 snapshot
+        (tools/box_persist.py fetch --tag <the job's tag>). Never raises: a stage that cannot be kept stays owed.
+        Returns the stages kept."""
+        if self.dry or not self.single():
+            return []
+        kept = []
+        try:
+            wheels = self.candidate_gate_wheels(vendor)
+            cols = self.vendor_columns(vendor)
+            planned = [s for s, _t in (read_json(self.identity_dir() / "plan" / ("stages-%s.json" % vendor)) or [])]
+            roots = [Path(output) / "identity" / "stages"]
+            have = {p.parent.name for p in roots[0].glob("*/stage.json")}
+            if planned and not set(planned) <= have:
+                roots += self.gate_snapshot_stages(vendor, Path(output), work)
+            seen = set()
+            for root in roots:
+                for meta_path in sorted(Path(root).glob("*/stage.json")):
+                    d = meta_path.parent
+                    meta = read_json(meta_path) or {}
+                    if d.name in seen or meta.get("rc") != 0 or not meta.get("lanes"):
+                        continue
+                    errors = summary_errors(read_json(d / SUMMARY), cols) + self.stage_records_complete(d)
+                    if errors:
+                        self.say("  %s stage %s not kept: %s" % (vendor, d.name, "; ".join(errors)[:300]))
+                        continue
+                    path = self.deposit_column(cols[0], d, wheels, lanes=meta["lanes"], stage=d.name,
+                                               extra=dict(gate_ok=False))
+                    if path:
+                        seen.add(d.name)
+                        kept.append(d.name)
+                        self.say("  %s stage %s: %d lane(s) kept: %s" % (vendor, d.name, len(meta["lanes"]), path))
+        except Exception as exc:   # keeping is best effort; what is not kept stays owed and records again
+            self.say("  %s: the finished stages were not all kept (%s)" % (vendor, exc))
+        self.advance_refresh()
+        return kept
+
+    def gate_snapshot_stages(self, vendor, output, work=None):
+        """[dir] holding stages/<family>/ from the job's newest R2 snapshot (its tag from the job --state)."""
+        work = Path(work or self.rel / "gates")
+        st = read_json(work / ("%s-%s.job.json" % (vendor, output.name))) or {}
+        tag = st.get("tag")
+        if not tag:
+            return []
+        dest = work / ("stages-%s" % tag)
+        if dest.exists():
+            shutil.rmtree(dest)
+        rc = self.run([sys.executable, str(ROOT / "tools" / "box_persist.py"), "fetch", "--tag", tag, "--dest",
+                       str(dest), "--extract"], None, work / ("stages-%s.log" % tag), cwd=ROOT)
+        if rc != 0:
+            self.say("  %s: no R2 snapshot of job %s (rc %s)" % (vendor, tag, rc))
+            return []
+        return sorted({p.parent.parent for p in dest.rglob("identity/stages/*/stage.json")})
 
     # ------------------------------------------------------------------ composing a vendor's evidence with no box
     def runtime_prior_dir(self, vendor):
@@ -672,7 +734,22 @@ class IdentityOnWheels:
             args.append("--rebuild-all")
         if not self.dry and self.units_plan(vendor) is not None:
             args += ["--units-plan", str(self.units_plan_path(vendor))]
+        # IN STAGES (record-stages-1): the owed lanes of the vendor's columns cut by family, smallest first; the box
+        # job records one stage at a time and sends each finished one home at once (release_gate_job.sh)
+        stages = self.box_stages(vendor)
+        if stages:
+            path = self.identity_dir() / "plan" / ("stages-%s.json" % vendor)
+            write_json(path, [[s, ",".join("lane." + l for l in sorted(lanes))] for s, lanes in stages])
+            args += ["--record-stages-file", str(path)]
         return args
+
+    def box_stages(self, vendor):
+        """[(stage, [lanes])] the vendor's box job records (the union of its columns' owed lanes), or []."""
+        if self.dry:
+            return []
+        import release_content_key as K
+        owed = sorted({lane for c in self.vendor_columns(vendor) for lane in (self.lanes_owed(c) or [])})
+        return K.stages(self.advance_families(), owed) if owed else []
 
     def single_gate_ok(self, vendor, output, measure=None):
         """(ok, why) of the one box job under --identity-on-wheels: the identity summary of its columns, every owed
@@ -1071,10 +1148,10 @@ class IdentityOnWheels:
         if not groups or "install" not in groups:
             return False, "CPU checks failed or missing: %s" % (", ".join(bad) or "no checks.json")
         hard = ["cpu %s rc %s" % (k, groups[k]) for k in bad if not RV.is_soft("cpu/" + k, self.strict())]
-        for shard in range(doc.get("shards", 0)):
-            errors = summary_errors(read_json(out / "artifacts" / ("cpu-wheel-identity-%d" % shard) / SUMMARY), ["cpu"])
+        for part in doc.get("parts") or [str(i) for i in range(doc.get("shards", 0))]:
+            errors = summary_errors(read_json(out / "artifacts" / ("cpu-wheel-identity-%s" % part) / SUMMARY), ["cpu"])
             if errors:
-                hard.append("cpu column shard %d: %s" % (shard, "; ".join(errors)))
+                hard.append("cpu column part %s: %s" % (part, "; ".join(errors)))
         if hard:
             return False, "CPU checks failed: " + "; ".join(hard)
         soft = [k for k in bad if RV.is_soft("cpu/" + k, self.strict())]
@@ -1139,36 +1216,63 @@ class IdentityOnWheels:
         if prior:
             prior_url = self.r2_presigned_upload(prior, "release-identity/%s/%s/runtime-units-cpu.tgz" % (
                 self.version, self.commit[:12]))
+        # IN STAGES (record-stages-1): the owed lanes cut by family, each stage one or more matrix parts with its own
+        # artifact, stored here as each part's job ends (cpu_wait_parts); the families as before when nothing is owed
+        owed_now = self.lanes_owed("cpu") if not self.dry else None
+        stages = self.cpu_github_stages(owed_now) if owed_now else []
+        spec = ("stages:" + ";".join("%s*%d=%s" % (s, k, ",".join(sorted(l))) for s, l, k in stages)) if stages \
+            else (self.record_families("cpu") or "none")
+        parts = (["%s-%dof%d" % (s, i, k) for s, _l, k in stages for i in range(k)] if stages
+                 else [str(i) for i in range(CPU_SHARDS)])
         fields = dict(confirm="RUN-HEAVY", mode="wheel", wheel_url=url, wheel_name=core.name,
                       wheel_sha256=sha256(core), source_commit=self.commit, shards=str(CPU_SHARDS),
                       runtime_prior_url=prior_url, token=token, checks=",".join(groups), autograd_entries=entries,
-                      rebuild_all="true" if self.rebuild_all() else "false",
-                      record_families=self.record_families("cpu") or "none")
-        argv = ["workflow", "run", CPU_WORKFLOW, "--ref", "main"]
-        for k, v in fields.items():
-            argv += ["-f", "%s=%s" % (k, v)]
-        rc, _ = self.gh(*argv, log=self.rel / "identity-cpu.log")
-        if rc != 0:
-            raise StepFailed("could not dispatch %s (see %s)" % (CPU_WORKFLOW, self.rel / "identity-cpu.log"))
-        run_id, link = self.cpu_find_run(token)
-        self.say("  %s run %s: %s" % (CPU_WORKFLOW, run_id, link))
-        conclusion = self.cpu_wait(run_id)
+                      rebuild_all="true" if self.rebuild_all() else "false", record_families=spec)
         art = out / "artifacts"
-        # a fresh dir: `gh run download` into the previous run's extraction fails on existing files and leaves the
-        # stale checks.json in place (0.8.66 run g, 2026-11-07: the job PASSED, the release read run f's failures)
-        if art.exists():
-            shutil.rmtree(art)
+        pending = read_json(out / "run.json") or {}
+        if (pending.get("source_commit") == self.commit and pending.get("wheel_sha256") == fields["wheel_sha256"]
+                and pending.get("conclusion") is None and pending.get("run_id")):
+            # A RUN OF THESE WHEEL BYTES IS STILL GOING (this Mac stopped while it waited): adopt it, never dispatch
+            # a second one; its parts are stored as they end
+            run_id, link, token = pending["run_id"], pending.get("url", ""), pending.get("token", token)
+            parts, stages = pending.get("parts") or parts, [tuple(x) for x in pending.get("stages") or []]
+            self.say("  %s run %s of these wheel bytes is still going: adopted (%s)" % (CPU_WORKFLOW, run_id, link))
+        else:
+            argv = ["workflow", "run", CPU_WORKFLOW, "--ref", "main"]
+            for k, v in fields.items():
+                argv += ["-f", "%s=%s" % (k, v)]
+            rc, _ = self.gh(*argv, log=self.rel / "identity-cpu.log")
+            if rc != 0:
+                raise StepFailed("could not dispatch %s (see %s)" % (CPU_WORKFLOW, self.rel / "identity-cpu.log"))
+            run_id, link = self.cpu_find_run(token)
+            self.say("  %s run %s: %s" % (CPU_WORKFLOW, run_id, link))
+            # a fresh dir: `gh run download` into the previous run's extraction fails on existing files and leaves
+            # the stale checks.json in place (0.8.66 run g, 2026-11-07: the job PASSED, the release read run f's)
+            if art.exists():
+                shutil.rmtree(art)
         art.mkdir(parents=True, exist_ok=True)
-        self.gh("run", "download", run_id, "-D", str(art), log=self.rel / "identity-cpu.log")
         out.mkdir(parents=True, exist_ok=True)
-        (out / "run.json").write_text(json.dumps(dict(run_id=run_id, url=link, conclusion=conclusion,
-                                                      source_commit=self.commit, wheel_sha256=fields["wheel_sha256"],
-                                                      shards=CPU_SHARDS, token=token), indent=1) + "\n")
+        run_doc = dict(run_id=run_id, url=link, conclusion=None, source_commit=self.commit,
+                       wheel_sha256=fields["wheel_sha256"], shards=CPU_SHARDS, token=token, parts=parts,
+                       stages=[list(x) for x in stages])
+        (out / "run.json").write_text(json.dumps(run_doc, indent=1) + "\n")
+        conclusion = self.cpu_wait_parts(run_id, parts, stages, art, core)
+        tmp = out / "artifacts.tmp"
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        self.gh("run", "download", run_id, "-D", str(tmp), log=self.rel / "identity-cpu.log")
+        for child in sorted(tmp.glob("*")) if tmp.is_dir() else []:
+            if not (art / child.name).exists():
+                child.rename(art / child.name)
+        shutil.rmtree(tmp, ignore_errors=True)
+        run_doc["conclusion"] = conclusion
+        (out / "run.json").write_text(json.dumps(run_doc, indent=1) + "\n")
         ok, why = self.cpu_ok()
         if not ok:
-            raise StepFailed("the CPU run did not pass: %s (%s)" % (why, link))
-        # the column this run recorded, kept by the core wheel's content key (no later freeze records it again)
-        self.deposit_column("cpu", art, [Path(core)], only=["cpu-wheel-identity-%d" % i for i in range(CPU_SHARDS)])
+            raise StepFailed("the CPU run did not pass: %s (%s); every finished stage is kept" % (why, link))
+        # the column this run recorded, kept by the core wheel's content key (no later freeze records it again);
+        # a staged run kept each stage as it ended, so nothing is left owed here
+        self.deposit_column("cpu", art, [Path(core)], only=["cpu-wheel-identity-%s" % p for p in parts])
         if taken:
             why += "; %d cpu record(s) taken" % len(taken)
         if plan is not None:
@@ -1233,6 +1337,59 @@ class IdentityOnWheels:
                     return str(r["databaseId"]), r.get("url", "")
             self.sleep(5)
         raise StepFailed("the dispatched %s run (token %s) never appeared" % (CPU_WORKFLOW, token))
+
+    def cpu_github_stages(self, lanes):
+        """[(stage, [lanes], parts)] of the owed cpu LANES: each family a stage (release_content_key.stages), cut
+        into ceil(len / per-runner) matrix parts where per-runner is the owed count over CPU_SHARDS (the runners the
+        column used before stages), so no runner takes more lanes than it did."""
+        import math
+        import release_content_key as K
+        cap = max(1, math.ceil(len(lanes) / float(CPU_SHARDS)))
+        return [(s, l, max(1, math.ceil(len(l) / float(cap)))) for s, l in K.stages(self.advance_families(), lanes)]
+
+    def cpu_wait_parts(self, run_id, parts, stages, art, core, poll=120, hours=8):
+        """cpu_wait, and AS EACH PART'S JOB ENDS its artifact downloaded into ART; a stage whose every part ended
+        cleanly (summary, complete records) is kept in the advance store at once, so a later failure, a cancel or
+        this Mac stopping loses only the unfinished stages. The run's conclusion."""
+        got, kept = set(p.name[len("cpu-wheel-identity-"):] for p in Path(art).glob("cpu-wheel-identity-*")), set()
+        deadline = time.time() + hours * 3600
+        while time.time() < deadline:
+            rc, out = self.gh("run", "view", run_id, "--json", "status,conclusion,jobs")
+            doc = json.loads(out or "{}") if rc == 0 else {}
+            for job in doc.get("jobs") or []:
+                name = str(job.get("name") or "")
+                part = next((p for p in parts if name.endswith("cpu column " + p)), None)
+                if part is None or part in got or job.get("conclusion") != "success":
+                    continue
+                dest = Path(art) / ("cpu-wheel-identity-" + part)
+                if dest.exists():
+                    shutil.rmtree(dest)
+                rc_d, _ = self.gh("run", "download", run_id, "-n", dest.name, "-D", str(dest),
+                                  log=self.rel / "identity-cpu.log")
+                if rc_d == 0:
+                    got.add(part)
+            for stage, lanes, k in stages:
+                names = ["%s-%dof%d" % (stage, i, k) for i in range(k)]
+                if stage in kept or not set(names) <= got:
+                    continue
+                dirs = [Path(art) / ("cpu-wheel-identity-" + n) for n in names]
+                errors = [e for d in dirs for e in summary_errors(read_json(d / SUMMARY), ["cpu"])
+                          + self.stage_records_complete(d)]
+                if errors:
+                    self.say("  cpu stage %s not kept: %s" % (stage, "; ".join(errors)[:300]))
+                    kept.add(stage)   # judged; it stays owed
+                    continue
+                path = self.deposit_column("cpu", art, [Path(core)], only=[d.name for d in dirs], lanes=lanes,
+                                           stage=stage)
+                kept.add(stage)
+                self.say("  cpu stage %s: %d lane(s) kept: %s" % (stage, len(lanes), path))
+            if doc.get("status") == "completed":
+                self.advance_refresh()
+                return doc.get("conclusion")
+            self.sleep(poll)
+        self.advance_refresh()
+        raise StepFailed("%s run %s did not finish within %d h; every finished stage is kept" % (
+            CPU_WORKFLOW, run_id, hours))
 
     def cpu_wait(self, run_id, poll=120, hours=8):
         deadline = time.time() + hours * 3600

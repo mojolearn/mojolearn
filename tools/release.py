@@ -5536,7 +5536,13 @@ class Release(release_identity_wheels.IdentityOnWheels):
         work = self.rel / "gates"
         output = self.gate_out(vendor)
         if not job_ok:
-            self.launch_gate_job(vendor, run_id, work, output)
+            try:
+                self.launch_gate_job(vendor, run_id, work, output)
+            finally:
+                # every identity stage the job finished is kept, whatever its exit (record-stages-1): a box that
+                # died or a failed later phase loses only the unfinished stage
+                if not self.dry and self.single():
+                    self.deposit_gate_stages(vendor, output, work)
             if self.dry:
                 return None
             job_ok, job_why = self.gate_ok(vendor, measure=False)
