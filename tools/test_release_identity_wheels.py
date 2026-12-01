@@ -91,12 +91,18 @@ def test_one_box_job_per_vendor_records_the_columns(tmp_path, monkeypatch):
     # family reuse is the default: the box job records the families the plan records (tools/release_families.py)
     monkeypatch.setattr(r, "family_lanes", lambda: (["ols"], ["ols", "knn"], dict(families=[
         dict(family="shared", record=False), dict(family="linear", record=True), dict(family="cluster", record=False)])))
-    assert r.gate_identity_args("nvidia") == ["--identity-columns", "nvidia,ptx", "--label-device", "l40s",
-                                              "--record-families", "linear"]
-    assert r.gate_identity_args("amd") == ["--identity-columns", "amd", "--label-device", "mi325x",
-                                           "--record-families", "linear"]
+    import release_families as RF
+    r._advance_fam = RF.Families(dict(schema=RF.SCHEMA, families={"shared": [], "linear": [], "cluster": []},
+                                      lanes={"ols": "linear", "knn": "cluster"}))
+    # record-stages-1: the owed lanes go to the box job cut by family (one stage per family, smallest first)
+    nv = r.gate_identity_args("nvidia")
+    assert nv[:6] == ["--identity-columns", "nvidia,ptx", "--label-device", "l40s", "--record-families", "linear"]
+    assert nv[6] == "--record-stages-file" and json.loads(pathlib.Path(nv[7]).read_text()) == [["linear", "lane.ols"]]
+    assert r.gate_identity_args("amd")[:6] == ["--identity-columns", "amd", "--label-device", "mi325x",
+                                               "--record-families", "linear"]
     full = make(tmp_path / "r", identity_on_wheels=True, rebuild_all=True)
     monkeypatch.setattr(full, "units_plan", lambda vendor: None)
+    monkeypatch.setattr(full, "box_stages", lambda vendor: [])   # the stages are the lane test's above
     assert full.gate_identity_args("amd")[-3:] == ["--record-families", "all", "--rebuild-all"]
     assert not any("--reuse-unchanged" in a for a in full.gate_identity_args("amd") + r.gate_identity_args("amd"))
     none = make(tmp_path / "n", identity_on_wheels=True)

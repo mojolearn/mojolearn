@@ -25,6 +25,8 @@
 #            recorder's reuse rule and records them, every column on its own GPU(s) when the box has several,
 #            into out/identity/ (identity-wheels.json + the column records); the gate below then runs with
 #            --no-identity-lanes, so no lane runs twice;
+#            with GATE_RECORD_STAGES one recorder run per release family into out/identity/stages/<family>/,
+#            each finished stage copied into the results dir and uploaded at once (never lost with the job);
 #   pixi     the tree's locked default environment (the Mojo compiler the builder records);
 #   build    the eight autograd executables: tools/gate_autograd_artifacts.py build (BUILD_ARGV; with a
 #            retained set it reuses each proven-unchanged binary; a refused reuse falls back to a fresh
@@ -280,9 +282,114 @@ if [ -n "${GATE_IDENTITY_COLUMNS:-}" ]; then
     say "identity: columns $GATE_IDENTITY_COLUMNS on $ngpu GPU(s), $(alloc_cores) core(s) of $(nproc) visible, box ${IDENTITY_RECORD_BOX:-unnamed}"
     # THE FAMILIES THAT RECORD (AGENTS.md part 4, Andrew 2026-11-28): release.py's family plan names them in
     # GATE_RECORD_FAMILIES (all under --rebuild-all; none when every family keeps its columns)
+    [ -n "${GATE_RECORD_STAGES+x}" ] || GATE_RECORD_STAGES=()
+    if [ "${#GATE_RECORD_STAGES[@]}" -gt 0 ]; then
+        # IN STAGES (record-stages-1, Andrew 2026-12-01: "the verification should work that way for EVERYTHING"):
+        # one recorder run per release family (GATE_RECORD_STAGES: "<family>=lane.<a>,lane.<b>,...", smallest
+        # first, from tools/release.py), each into out/identity/stages/<family>/. A finished stage is copied into
+        # the results dir AT ONCE and uploaded (a `periodic` snapshot through the persist runner; else the runner's
+        # next periodic upload carries it), so a box that dies, a lease that ends or a failed later phase loses only
+        # the unfinished stage: the Mac takes every finished stage into its advance store whatever the job's exit.
+        # Below the stage floor (GATE_STAGE_DISK_FLOOR_GB) no further stage starts. The merged summary
+        # out/identity/identity-wheels.json is what the gate verdict reads, as before.
+        persist_stage() {
+            local runner=${MOJOLEARN_PERSIST_RUNNER:-/root/box-persist/bin/box_persist_run.sh} json=${MOJOLEARN_PERSIST_JSON:-}
+            if [ -z "$json" ] && [ -n "${MOJOLEARN_PERSIST_TAG:-}" ] && [ -f "/root/box-persist/active/$MOJOLEARN_PERSIST_TAG.env" ]; then
+                json=$(sed -n 's/^JSON=//p' "/root/box-persist/active/$MOJOLEARN_PERSIST_TAG.env" | head -n 1)
+            fi
+            if [ -n "$json" ] && [ -f "$json" ] && [ -f "$runner" ] && bash "$runner" --snapshot "$json" "$RES" periodic; then
+                say "identity stage $1: uploaded"
+            else
+                say "identity stage $1: in the results dir; the next periodic upload carries it"
+            fi
+        }
+        # the source recorder's stage flags, when it has them (from the source commit after 0.9.0): the extended
+        # references in the first stage only, one venv for every stage
+        stage_extra=(); first_extra=()
+        if grep -q -- '"--reuse-venv"' tools/identity_wheel_record.py; then first_extra+=(--reuse-venv); fi
+        stage_extra=("${first_extra[@]}")
+        if grep -q -- '"--extended"' tools/identity_wheel_record.py; then stage_extra+=(--extended no); fi
+        first_stage=1
+        for ent in "${GATE_RECORD_STAGES[@]}"; do
+            sname=${ent%%=*}; stoks=${ent#*=}
+            [[ "$sname" =~ ^[a-z_]+$ ]] && [ -n "$stoks" ] || { say "identity: bad stage entry ${ent:0:80}"; irc=2; continue; }
+            free=$(disk_free_gb)
+            if awk -v f="$free" -v n="${GATE_STAGE_DISK_FLOOR_GB:-5}" 'BEGIN { exit !(f < n) }'; then
+                say "identity stage $sname NOT started: ${free}GB free, below the stage floor ${GATE_STAGE_DISK_FLOOR_GB:-5}GB"
+                irc=1
+                break
+            fi
+            sout="$GATE_WORK/out/identity/stages/$sname"
+            mkdir -p "$sout"
+            say "identity stage $sname: $(tr ',' '\n' <<< "$stoks" | wc -l | tr -d ' ') lane(s), ${free}GB free"
+            src=0
+            python3 tools/identity_wheel_record.py --columns "$GATE_IDENTITY_COLUMNS" --record-families "$stoks" \
+                --label-device "$GATE_IDENTITY_LABEL_DEVICE" "${whl[@]}" "${shas[@]}" --gpus "$ngpu" \
+                --out "$sout" --venv "$GATE_WORK/identity-venv" \
+                $( [ "$first_stage" = 1 ] && printf '%s ' "${first_extra[@]}" || printf '%s ' "${stage_extra[@]}" ) \
+                > "$J/identity-$sname.log" 2>&1 || src=$?
+            first_stage=0
+            grep -E '^identity-wheels: (busy plan|timing|DONE|FAILED)' "$J/identity-$sname.log" | head -n 4 || true
+            # the stage's own record: its name and lanes (the Mac keeps it under this stage), and its evidence part
+            # renamed record-<stage> so the stages' parts sit side by side in verification/latest/<column>/
+            python3 - "$sout" "$sname" "$stoks" "$src" <<'PYSTAGE' || say "identity stage $sname: stage.json not written"
+import json, pathlib, sys
+out, name, toks, rc = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3], int(sys.argv[4])
+lanes = [t[len("lane."):] for t in toks.split(",") if t.startswith("lane.")]
+(out / "stage.json").write_text(json.dumps(dict(schema="mojolearn.record-stage.v1", stage=name, lanes=lanes,
+                                                rc=rc), indent=1, sort_keys=True) + "\n")
+for part in out.glob("evidence/*/record"):
+    m = part / "MANIFEST.json"
+    try:
+        doc = json.loads(m.read_text())
+    except (OSError, ValueError):
+        continue
+    doc["part"] = "record-" + name
+    m.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+    part.rename(part.with_name("record-" + name))
+PYSTAGE
+            [ "$src" = 0 ] || irc=$src
+            mkdir -p "$RES/out/identity/stages"
+            ( cd "$GATE_WORK/out/identity/stages" && tar cf - --exclude=venv --exclude='.venv' "$sname" ) \
+                | tar xf - -C "$RES/out/identity/stages" || say "identity stage $sname: copying it home failed"
+            persist_stage "$sname"
+            say "identity stage $sname exited $src"
+        done
+        # the merged summary the verdict reads: every stage's columns, chunks and failures; ok only when every
+        # stage was ok and every stage ran
+        python3 - "$GATE_WORK/out/identity" "${#GATE_RECORD_STAGES[@]}" > "$J/identity.log" 2>&1 <<'PYMERGE' || { [ "$irc" != 0 ] || irc=1; }
+import json, pathlib, sys
+root, want = pathlib.Path(sys.argv[1]), int(sys.argv[2])
+docs = []
+for p in sorted(root.glob("stages/*/identity-wheels.json")):
+    try:
+        docs.append((p.parent.name, json.loads(p.read_text())))
+    except (OSError, ValueError):
+        docs.append((p.parent.name, {}))
+merged = dict(schema="mojolearn.identity-wheels.v1", columns={}, stages=[n for n, _ in docs], failures=[], ok=True)
+for name, d in docs:
+    merged["ok"] = merged["ok"] and d.get("ok") is True
+    merged["failures"] += ["%s: %s" % (name, f) for f in d.get("failures") or []]
+    for k in ("nproc", "gpus", "box", "wheels", "workers_per_device"):
+        merged.setdefault(k, d.get(k))
+    for col, row in (d.get("columns") or {}).items():
+        m = merged["columns"].setdefault(col, dict(label=row.get("label"), owed=0, reused=None, chunks=[], rc=0))
+        m["owed"] += row.get("owed") or 0
+        m["chunks"] += row.get("chunks") or []
+        m["rc"] = m["rc"] or row.get("rc") or 0
+    merged.setdefault("extended_references", d.get("extended_references"))
+if len(docs) != want:
+    merged["ok"] = False
+    merged["failures"].append("%d of %d stage(s) left a summary" % (len(docs), want))
+(root / "identity-wheels.json").write_text(json.dumps(merged, indent=1, sort_keys=True) + "\n")
+print("identity-wheels: %s (%d stage(s))" % ("DONE" if merged["ok"] else "FAILED", len(docs)))
+sys.exit(0 if merged["ok"] else 1)
+PYMERGE
+    else
     python3 tools/identity_wheel_record.py --columns "$GATE_IDENTITY_COLUMNS" --record-families "${GATE_RECORD_FAMILIES:-all}" \
         --label-device "$GATE_IDENTITY_LABEL_DEVICE" "${whl[@]}" "${shas[@]}" --gpus "$ngpu" \
         --out "$GATE_WORK/out/identity" --venv "$GATE_WORK/identity-venv" > "$J/identity.log" 2>&1 || irc=$?
+    fi
     grep -E '^identity-wheels: (busy plan|timing|gpu memory|.*REUSED|DONE|FAILED)' "$J/identity.log" | head -n 12 || true
     say "identity record exited $irc"
 fi

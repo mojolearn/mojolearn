@@ -38,6 +38,11 @@ made, and records only the rest. Kinds: apple, cpu (the CPU column; recorded fro
 runner or from the macOS wheel on the laptop: the release takes a cpu record keyed on either wheel it ships, since the
 CPU bits agree across platforms and admission checks them against every column), gate-nvidia, gate-amd.
 
+STAGES (record-stages-1, Andrew 2026-12-01): every column records one recorder run per release family (stage_of,
+stages, smallest first), and each finished stage is an entry of its own (manifest `stage`, `stage_key` =
+stage_digest: the device class, the harness and the buckets of its lanes' families), so a lost run loses only its
+unfinished stage; the release takes the union per lane (cover), each lane from exactly one entry.
+
     python3 tools/release_content_key.py key --column apple --wheel W.whl [--wheel ...] --commit SHA
     python3 tools/release_content_key.py list [--kind apple]
 
@@ -219,6 +224,52 @@ def covered(old, new, lanes, fam):
     return ok, why
 
 
+# ---------------------------------------------------------------- stages (one recorder run per family)
+def stage_of(fam, lane):
+    """THE ONE STAGE A LANE RECORDS IN (Andrew 2026-12-01: "why can't the apple be done in stages?"): its family. A
+    lane that loads several families (`Families.lane_families` a tuple of two or more; 879 of the 1107 lanes at
+    f2929bd12ddd, since a merged binary loads several) records in the LAST of them in the map's family order
+    (bindings/release_families.json `families` lists the foundations first: linear, linalg, prep, metrics; the
+    specific families after), so a lane of linalg, metrics, tokenizer and neural records with neural. At
+    f2929bd12ddd that cuts 1107 lanes into neural 355, decomp 315, stats 159, trees 115, cluster 107, prep 23,
+    kernel 11, nlme 8, tokenizer 6, metrics 6, shared 1, series 1 (the first-family rule put 647 in linear). Every
+    lane is in exactly one stage; a
+    lane of unknown loads (`shared`) or one the map does not have records in the `shared` stage. Where a lane records
+    decides nothing about when its record is still valid: that stays `covered` (every bucket of its families)."""
+    fams = fam.lane_families(lane)
+    if fams is None or tuple(fams) == (SHARED,):
+        return SHARED
+    order = fam.names()
+    return max(fams, key=lambda f: order.index(f) if f in order else -1)
+
+
+def stages(fam, lanes):
+    """[(stage, [lanes in the given order])] of LANES by stage_of, SMALLEST FIRST (lane count, then name): a stage
+    that finishes is kept at once, so the short ones are banked before the long ones start."""
+    out = {}
+    for lane in lanes:
+        out.setdefault(stage_of(fam, lane), []).append(lane)
+    return sorted(out.items(), key=lambda kv: (len(kv[1]), kv[0]))
+
+
+def stage_families(fam, lanes):
+    """The families a stage's record rests on: every family of every lane in it, plus `shared`."""
+    out = {SHARED}
+    for lane in lanes:
+        fams = fam.lane_families(lane)
+        out |= set(fam.names()) if fams is None else set(fams)
+    return sorted(out)
+
+
+def stage_digest(key, families):
+    """THE KEY OF ONE STAGE: the device class, the harness and the buckets of the families its lanes load (plus
+    `shared`); another family's bytes are not in it. Kept in the stage's manifest (`stage_key`) to name the stage;
+    what the release takes is still decided per lane by `covered`, which reads the same buckets."""
+    b = key.get("buckets") or {}
+    return digest(dict(column=key.get("column"), harness=key.get("harness_digest"),
+                       buckets={f: b.get(f) for f in sorted(families)}))
+
+
 # ---------------------------------------------------------------- the store
 def store_root(evidence=None):
     """<evidence root>/release/advance-records (MOJOLEARN_EVIDENCE_ROOT moves it, as it moves the release state)."""
@@ -255,7 +306,8 @@ def deposit(store, kind, key, src, lanes, wheels=(), origin="", only=None, extra
     the entry's path. An entry of the same key that already holds these lanes is kept as it is (nothing twice)."""
     for entry in entries(store, kind):
         m = entry["manifest"]
-        if m["key"].get("digest") == key.get("digest") and set(m.get("lanes") or []) >= set(lanes):
+        if (m["key"].get("digest") == key.get("digest") and set(m.get("lanes") or []) >= set(lanes)
+                and m.get("gate_ok") == (extra or {}).get("gate_ok")):
             return entry["path"]
     root = Path(store) / kind
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
@@ -342,8 +394,10 @@ def main(argv=None):
     for kind in kinds:
         for e in entries(store, kind):
             m = e["manifest"]
-            print("%s %s %s lanes=%d made=%s origin=%s" % (kind, m["key"].get("column"), m["key"]["digest"][:12],
-                                                          len(m.get("lanes") or []), m.get("made"), m.get("origin")))
+            print("%s %s %s%s lanes=%d made=%s origin=%s" % (
+                kind, m["key"].get("column"), m["key"]["digest"][:12],
+                " stage=%s/%s" % (m["stage"], (m.get("stage_key") or "")[:12]) if m.get("stage") else "",
+                len(m.get("lanes") or []), m.get("made"), m.get("origin")))
     return 0
 
 

@@ -457,11 +457,12 @@ class IdentityOnWheels:
                 tmp.rename(target)
         return [dest / e["path"].name for e, _ in taken]
 
-    def deposit_column(self, column, src, wheels, only=None, extra=None):
+    def deposit_column(self, column, src, wheels, only=None, extra=None, lanes=None, stage=None):
         """Keep what this run recorded for COLUMN in the advance store under the content key of WHEELS, so no later
-        freeze or release records it again; the entry path, or None (nothing recorded, or no key)."""
+        freeze or release records it again; the entry path, or None (nothing recorded, or no key). LANES: what SRC
+        recorded (default: every lane owed); STAGE: the stage it is (its name and stage key go into the manifest)."""
         import release_content_key as K
-        lanes = self.lanes_owed(column)
+        lanes = self.lanes_owed(column) if lanes is None else list(lanes)
         if self.dry or not lanes or not wheels or not Path(src).is_dir():
             return None
         kind = self.ADVANCE_KIND[column]
@@ -472,6 +473,9 @@ class IdentityOnWheels:
             self.say("  not kept in the advance store (%s)" % exc)
             return None
         extra = dict(extra or {}, version=self.version, source_commit=self.commit)
+        if stage is not None:
+            fam = self.advance_families()
+            extra.update(stage=stage, stage_key=K.stage_digest(key, K.stage_families(fam, lanes)))
         if kind.startswith("gate-"):
             extra["columns"] = self.vendor_columns(kind[len("gate-"):])
         path = K.deposit(self.advance_store(), kind, key, src, lanes, wheels=wheels, origin=src, only=only,
@@ -519,7 +523,69 @@ class IdentityOnWheels:
             wheels = self.candidate_gate_wheels(vendor)
         except Exception:
             return None
-        return self.deposit_column(self.vendor_columns(vendor)[0], output, wheels, extra=dict(gate_ok=True))
+        # the lanes this job recorded: its stages' (each already kept on its own as it came home), else every owed
+        staged = [read_json(p) or {} for p in sorted((Path(output) / "identity" / "stages").glob("*/stage.json"))]
+        lanes = sorted({l for m in staged for l in m.get("lanes") or []}) or None
+        return self.deposit_column(self.vendor_columns(vendor)[0], output, wheels, extra=dict(gate_ok=True),
+                                   lanes=lanes)
+
+    def deposit_gate_stages(self, vendor, output, work=None):
+        """EVERY FINISHED STAGE OF VENDOR'S BOX JOB KEPT, WHATEVER THE JOB'S EXIT (record-stages-1): each
+        out/identity/stages/<family>/ whose stage.json says rc 0, whose summary proves its columns and whose every
+        record is complete goes into the advance store (kind gate-<vendor>, gate_ok false: its identity records
+        only; the device checks still run). The stages are read from the fetched results; when a planned stage is
+        not there (a box that died, a lease that ended before the final upload), from the job's newest R2 snapshot
+        (tools/box_persist.py fetch --tag <the job's tag>). Never raises: a stage that cannot be kept stays owed.
+        Returns the stages kept."""
+        if self.dry or not self.single():
+            return []
+        kept = []
+        try:
+            wheels = self.candidate_gate_wheels(vendor)
+            cols = self.vendor_columns(vendor)
+            planned = [s for s, _t in (read_json(self.identity_dir() / "plan" / ("stages-%s.json" % vendor)) or [])]
+            roots = [Path(output) / "identity" / "stages"]
+            have = {p.parent.name for p in roots[0].glob("*/stage.json")}
+            if planned and not set(planned) <= have:
+                roots += self.gate_snapshot_stages(vendor, Path(output), work)
+            seen = set()
+            for root in roots:
+                for meta_path in sorted(Path(root).glob("*/stage.json")):
+                    d = meta_path.parent
+                    meta = read_json(meta_path) or {}
+                    if d.name in seen or meta.get("rc") != 0 or not meta.get("lanes"):
+                        continue
+                    errors = summary_errors(read_json(d / SUMMARY), cols) + self.stage_records_complete(d)
+                    if errors:
+                        self.say("  %s stage %s not kept: %s" % (vendor, d.name, "; ".join(errors)[:300]))
+                        continue
+                    path = self.deposit_column(cols[0], d, wheels, lanes=meta["lanes"], stage=d.name,
+                                               extra=dict(gate_ok=False))
+                    if path:
+                        seen.add(d.name)
+                        kept.append(d.name)
+                        self.say("  %s stage %s: %d lane(s) kept: %s" % (vendor, d.name, len(meta["lanes"]), path))
+        except Exception as exc:   # keeping is best effort; what is not kept stays owed and records again
+            self.say("  %s: the finished stages were not all kept (%s)" % (vendor, exc))
+        self.advance_refresh()
+        return kept
+
+    def gate_snapshot_stages(self, vendor, output, work=None):
+        """[dir] holding stages/<family>/ from the job's newest R2 snapshot (its tag from the job --state)."""
+        work = Path(work or self.rel / "gates")
+        st = read_json(work / ("%s-%s.job.json" % (vendor, output.name))) or {}
+        tag = st.get("tag")
+        if not tag:
+            return []
+        dest = work / ("stages-%s" % tag)
+        if dest.exists():
+            shutil.rmtree(dest)
+        rc = self.run([sys.executable, str(ROOT / "tools" / "box_persist.py"), "fetch", "--tag", tag, "--dest",
+                       str(dest), "--extract"], None, work / ("stages-%s.log" % tag), cwd=ROOT)
+        if rc != 0:
+            self.say("  %s: no R2 snapshot of job %s (rc %s)" % (vendor, tag, rc))
+            return []
+        return sorted({p.parent.parent for p in dest.rglob("identity/stages/*/stage.json")})
 
     # ------------------------------------------------------------------ composing a vendor's evidence with no box
     def runtime_prior_dir(self, vendor):
@@ -668,7 +734,24 @@ class IdentityOnWheels:
             args.append("--rebuild-all")
         if not self.dry and self.units_plan(vendor) is not None:
             args += ["--units-plan", str(self.units_plan_path(vendor))]
+        # IN STAGES (record-stages-1): the owed lanes of the vendor's columns cut by family, smallest first; the box
+        # job records one stage at a time and sends each finished one home at once (release_gate_job.sh)
+        stages = self.box_stages(vendor)
+        if stages:
+            path = self.identity_dir() / "plan" / ("stages-%s.json" % vendor)
+            write_json(path, [[s, ",".join("lane." + l for l in sorted(lanes))] for s, lanes in stages])
+            args += ["--record-stages-file", str(path)]
         return args
+
+    def box_stages(self, vendor):
+        """[(stage, [lanes])] the vendor's box job records (the union of its columns' owed lanes), or []."""
+        if self.dry:
+            return []
+        import release_content_key as K
+        owed = sorted({lane for c in self.vendor_columns(vendor) for lane in (self.lanes_owed(c) or [])})
+        chosen = self.chosen_stages()
+        return [(s, l) for s, l in (K.stages(self.advance_families(), owed) if owed else [])
+                if chosen is None or s in chosen]
 
     def single_gate_ok(self, vendor, output, measure=None):
         """(ok, why) of the one box job under --identity-on-wheels: the identity summary of its columns, every owed
@@ -751,6 +834,220 @@ class IdentityOnWheels:
         content key (release_content_key.HARNESS_PATHS) at the same source commit."""
         return str(Path(self.src) / "tools" / "identity_wheel_record.py")
 
+    # ------------------------------------------------------------------ STAGES: one recorder run per family
+    # Andrew 2026-12-01, after a full disk killed the Apple record 2 h 45 min in and all of it was lost ("why can't the
+    # apple be done in stages? keep progress from being lost?"). The Mac's columns (gate-apple; identity-cpu
+    # --cpu-on laptop) run the SOURCE recorder (source_recorder) ONCE PER STAGE: a stage is a release family
+    # (release_content_key.stage_of: a lane's family; a lane of several families the first of them in the map's
+    # order; unknown loads or unmapped: `shared`), so every owed lane is in exactly one stage. Smallest first, each
+    # into <identity-wheels>/<column>-stages/<stage>/ with `--record-families lane.<a>,lane.<b>,...` (the recorder's
+    # own selection: exactly those lanes). A stage that finishes cleanly is kept in the advance store AT ONCE under
+    # the content key (stage, stage_key in its manifest) and its directory goes; a rerun takes every kept stage whose
+    # content is unchanged (advance_cover, per lane) and runs only what is still owed. An interrupted stage loses only
+    # itself, and not even its finished cells: its directory stays, and the rerun resumes it (stage_resume).
+    #
+    # WHAT THE RECORDER GUARANTEES ABOUT A PARTIAL RECORD (tools/identity_break.py atomic_json, resume_signature;
+    # tools/record_identity_column.sh): each chunk's record <label>.lanes-<hash of its lanes>.identical.json is
+    # rewritten whole after every finished cell through a temporary file, fsync and os.replace, so an interrupted
+    # file is the last finished checkpoint, never torn; it says `complete: false` until the chunk ends, and a
+    # complete:false record is refused by the admission ("credits nothing"). The recorder RESUMES a chunk whose
+    # record exists at the same commit (`--resume`: completed cells kept, the rest run) only when its resume
+    # signature is equal: the same installed files at the same resolved paths, options and MOJO*/thread
+    # environment. So a stage reruns with the same venv path (--venv <identity-wheels>/<column>-stages/.venv), the
+    # same lanes and the same worker count (stage.json: the chunks, and with them the record names, are a function
+    # of the lanes and the workers). A stage whose lanes changed starts fresh (its old directory is set aside); a
+    # refused resume sets the stage aside and says so. Only a stage whose every record is complete is kept.
+    STAGE_SCHEMA = "mojolearn.record-stage.v1"
+    #: THE FREE-DISK FLOOR BEFORE A STAGE STARTS (GiB; MOJOLEARN_RECORD_DISK_FLOOR_GIB overrides). Measured on the
+    #: laptop 2026-12-01 (0.9.1.dev0+f2929bd12ddd): the recorder's venv of the macOS wheel 0.56 GiB; the Apple
+    #: column's record at 586 of 1107 lanes 12 MB (a whole column about 25 MB), written three times (the stage
+    #: directory, the source checkout's retained copy, the advance store) and once more when taken: under 0.7 GiB
+    #: a stage. The record that died on `[Errno 28] No space left on device` wrote 12 MB itself; the disk was
+    #: filled around it. The floor is that 0.7 GiB plus 4 GiB for the other work on the laptop while a stage runs.
+    STAGE_DISK_FLOOR_GIB = 5.0
+
+    def chosen_stages(self):
+        """--families a,b: the stages this run records (the rest stay owed and are named); None: every stage."""
+        want = (getattr(getattr(self, "args", None), "families", "") or "").strip()
+        if not want:
+            return None
+        names = [f for f in want.split(",") if f]
+        known = set(self.advance_families().names())
+        unknown = [f for f in names if f not in known]
+        if unknown:
+            raise SystemExit("--families names unknown famil(y/ies) %s (bindings/release_families.json: %s)"
+                             % (", ".join(unknown), ", ".join(sorted(known))))
+        return set(names)
+
+    def advance_refresh(self):
+        """Forget the cached cover and owed lanes (a stage was just kept in the store)."""
+        for k in ("_advance_cover", "_lanes_owed"):
+            self.__dict__.pop(k, None)
+
+    def record_stages(self, column):
+        """[(stage, [lanes])] of COLUMN's owed lanes (lanes_owed), smallest first (release_content_key.stages)."""
+        import release_content_key as K
+        return K.stages(self.advance_families(), self.lanes_owed(column) or [])
+
+    def owed_stage_line(self, column):
+        """"owed: apple: trees (12 lanes), neural (300 lanes)", or "" when every lane is taken."""
+        owed = self.record_stages(column)
+        return ("owed: %s: %s" % (column, ", ".join("%s (%d lane%s)" % (s, len(l), "" if len(l) == 1 else "s")
+                                                     for s, l in owed))) if owed else ""
+
+    def stage_root(self, column):
+        return self.identity_dir() / ("%s-stages" % column)
+
+    def disk_floor_gib(self):
+        v = (os.environ.get("MOJOLEARN_RECORD_DISK_FLOOR_GIB") or "").strip()
+        try:
+            return float(v) if v else self.STAGE_DISK_FLOOR_GIB
+        except ValueError:
+            raise SystemExit("MOJOLEARN_RECORD_DISK_FLOOR_GIB must be a number of GiB, not %r" % v)
+
+    def free_gib(self, path):
+        p = Path(path)
+        while not p.exists() and p != p.parent:
+            p = p.parent
+        return shutil.disk_usage(str(p)).free / float(1 << 30)
+
+    def stage_disk_check(self, column, stage, where):
+        """Print the free space; refuse to start the stage below the floor (StepFailed, nothing started)."""
+        free, floor = self.free_gib(where), self.disk_floor_gib()
+        self.say("  %s stage %s: %.1f GiB free on %s (floor %.1f GiB)" % (column, stage, free, where, floor))
+        if free < floor:
+            raise StepFailed("%s stage %s not started: %.1f GiB free on %s, below the floor of %.1f GiB (a stage "
+                             "writes under 0.7 GiB: its venv and records; MOJOLEARN_RECORD_DISK_FLOOR_GIB); free "
+                             "space and rerun: every finished stage is kept" % (column, stage, free, where, floor))
+
+    def stage_resume(self, out, lanes, wheel_sha):
+        """The worker count to pass so an interrupted stage resumes its chunks, or None (a fresh stage). A stage
+        directory recorded for other lanes or another wheel is set aside (.stale-<stamp>) and the stage starts
+        fresh; a stage directory without stage.json (not made by a stage run) likewise."""
+        meta = read_json(Path(out) / "stage.json") if Path(out).is_dir() else None
+        if Path(out).exists() and (not meta or meta.get("lanes") != list(lanes) or meta.get("wheel_sha256") != wheel_sha):
+            Path(out).rename(Path(out).with_name(Path(out).name + ".stale-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S")))
+            return None
+        if not meta:
+            return None
+        workers = [int(p.name[1:]) for p in Path(out).glob("*/w*") if p.is_dir() and p.name[1:].isdigit()]
+        return (max(workers) + 1) if workers else meta.get("workers")
+
+    def stage_records_complete(self, out):
+        """[problems] of a finished stage's record files: every *.identical.json readable and `complete: true`."""
+        bad = []
+        files = sorted(Path(out).rglob("*.identical.json"))
+        for f in files:
+            if "evidence" in f.relative_to(out).parts:
+                continue
+            doc = read_json(f)
+            if not isinstance(doc, dict) or doc.get("complete") is not True:
+                bad.append("%s is %s" % (f.name, "unreadable" if not isinstance(doc, dict) else "complete:false"))
+        return bad if files else ["no record file"]
+
+    def name_stage_evidence(self, out, column, stage):
+        """The record's evidence part (evidence/<column>/record/, tools/verification_evidence.py) renamed
+        record-<stage>, so the stages' parts sit side by side in verification/latest/<column>/ instead of the last
+        one replacing the others."""
+        part = Path(out) / "evidence" / column / "record"
+        manifest = part / "MANIFEST.json"
+        doc = read_json(manifest)
+        if not doc:
+            return
+        doc["part"] = "record-" + stage
+        write_json(manifest, doc)
+        part.rename(part.with_name("record-" + stage))
+
+    def recorder_supports(self, flag):
+        """True when the SOURCE recorder (source_recorder) accepts FLAG: the 0.9.0 recorder (f2929bd12ddd) has
+        neither --extended nor --reuse-venv, so its stages each capture the extended references (the admission
+        takes agreeing captures of one column) and install their own venv at the same path."""
+        try:
+            return ('"%s"' % flag) in Path(self.source_recorder()).read_text()
+        except OSError:
+            return False
+
+    def staged_record(self, column, wheel, argv_of, what):
+        """Record COLUMN from WHEEL in stages (the section's comment). ARGV_OF(out, tokens, workers, venv) is the
+        recorder command of one stage. Returns the column's line; StepFailed while any stage is owed (failed, not
+        started, or not chosen by --families), naming the stages."""
+        import release_content_key as K
+        stages = self.record_stages(column)
+        chosen = self.chosen_stages()
+        run = [(s, l) for s, l in stages if chosen is None or s in chosen]
+        root = self.stage_root(column)
+        venv = root / ".venv"
+        wsha = sha256(wheel)
+        self.say("  %s: %d lane(s) owed in %d stage(s), smallest first: %s; this run: %s" % (
+            column, sum(len(l) for _s, l in stages), len(stages),
+            ", ".join("%s %d" % (s, len(l)) for s, l in stages) or "none",
+            ", ".join(s for s, _l in run) or "none"))
+        failed, kept = [], []
+        try:
+            for stage, lanes in run:
+                out = root / stage
+                try:
+                    self.stage_disk_check(column, stage, root)
+                except StepFailed as exc:
+                    failed.append("%s (%s)" % (stage, exc))
+                    break   # the disk is short for every later stage too
+                workers = self.stage_resume(out, lanes, wsha)
+                out.mkdir(parents=True, exist_ok=True)
+                if workers is None:
+                    workers = int(self.apple_workers()[1]) if column == "apple" and self.apple_workers() else None
+                    write_json(out / "stage.json", dict(schema=self.STAGE_SCHEMA, column=column, stage=stage,
+                                                        lanes=list(lanes), wheel_sha256=wsha, workers=workers,
+                                                        started=dt.datetime.now(dt.timezone.utc).isoformat()))
+                else:
+                    self.say("  %s stage %s: RESUMED with %d worker(s) (its finished cells are kept)" % (
+                        column, stage, workers))
+                tokens = ",".join("lane." + lane for lane in sorted(lanes))
+                log = self.rel / ("%s-stage-%s.log" % ("gate-apple-identity" if column == "apple"
+                                                       else "identity-%s-laptop" % column, stage))
+                # the source recorder's stage flags, when it has them (from the source commit after 0.9.0): the
+                # extended references captured in this run's first stage only, one venv for every stage
+                extra = (["--extended", "no"] if stage != run[0][0] and self.recorder_supports("--extended") else []) \
+                    + (["--reuse-venv"] if self.recorder_supports("--reuse-venv") else [])
+                try:
+                    self.must(argv_of(out, tokens, workers, venv) + extra, log=log,
+                              what="%s, stage %s (%d lanes)" % (what, stage, len(lanes)), cwd=self.src)
+                except StepFailed as exc:
+                    refused = [p for p in out.rglob("*.log") if "REFUSING TO RESUME" in p.read_text(errors="replace")]
+                    if refused:
+                        out.rename(out.with_name(out.name + ".refused-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S")))
+                        exc = StepFailed("%s (the recorder refused to resume it: %s; set aside, the rerun records "
+                                         "the stage fresh)" % (exc, refused[0]))
+                    failed.append("%s (%s)" % (stage, exc))
+                    self.say("  %s stage %s FAILED, kept for a resume: %s" % (column, stage, exc))
+                    continue
+                errors = summary_errors(read_json(out / SUMMARY), [column]) + self.stage_records_complete(out)
+                if errors:
+                    failed.append("%s (%s)" % (stage, "; ".join(errors)))
+                    self.say("  %s stage %s did not record: %s" % (column, stage, "; ".join(errors)))
+                    continue
+                self.name_stage_evidence(out, column, stage)
+                path = self.deposit_column(column, out, [Path(wheel)], lanes=lanes, stage=stage)
+                if path is None:
+                    failed.append("%s (not kept in the advance store)" % stage)
+                    continue
+                shutil.rmtree(out)
+                kept.append(stage)
+                self.advance_refresh()
+                self.say("  %s stage %s: %d lane(s) recorded and kept: %s" % (column, stage, len(lanes), path))
+        finally:
+            shutil.rmtree(venv, ignore_errors=True)
+        self.advance_refresh()
+        taken = self.take_records(column)
+        owed = self.owed_stage_line(column)
+        if failed or owed:
+            raise StepFailed("; ".join(x for x in (
+                ("stage(s) failed: " + "; ".join(failed)) if failed else "",
+                owed + (" (not chosen by --families)" if chosen is not None and not failed else ""),
+                ("kept: " + ", ".join(kept)) if kept else "") if x) +
+                ": every kept stage is taken by a rerun, which records only what is owed")
+        return "%s column: the union of %d stored record(s), every lane in exactly one%s" % (
+            column, len(taken), ("; recorded now: " + ", ".join(kept)) if kept else "")
+
     # ------------------------------------------------------------------ Apple: the column, in gate-apple
     def apple_identity_out(self):
         return self.identity_dir() / "apple"
@@ -773,25 +1070,29 @@ class IdentityOnWheels:
         if not w and not self.dry:
             raise StepFailed("no macOS wheel; run macos-build")
         self.refuse_device_lanes_after_publish("gate-apple")
-        out = self.apple_identity_out()
-        if out.exists() and not self.dry:
-            out.rename(out.with_name(out.name + ".failed-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S")))
         name = Path(w).name if w else "<macos wheel>"
         digest = sha256(w) if w and not self.dry else "DRY-RUN"
-        self.must([sys.executable, str(ROOT / "tools" / "mac_slot.py"), "--wait-timeout", "3600", "metal", "--",
-                   sys.executable, self.source_recorder(), "--columns", "apple",
-                   "--label-device", self.label_device("apple"), "--wheel", str(w or name), "--sha256", "%s=%s" % (name, digest),
-                   "--out", str(out), "--python", self.smoke_python() if not self.dry else "python3.12",
-                   "--record-families", self.record_families("apple") if not self.dry else "all"]
-                  + self.apple_workers(),
-                  log=self.rel / "gate-apple-identity.log", what="the Apple column from the macOS wheel", cwd=self.src)
+
+        def argv(out, families, workers, venv=None):
+            return ([sys.executable, str(ROOT / "tools" / "mac_slot.py"), "--wait-timeout", "3600", "metal", "--",
+                     sys.executable, self.source_recorder(), "--columns", "apple",
+                     "--label-device", self.label_device("apple"), "--wheel", str(w or name),
+                     "--sha256", "%s=%s" % (name, digest), "--out", str(out),
+                     "--python", self.smoke_python() if not self.dry else "python3.12", "--record-families", families]
+                    + (["--workers-per-gpu", str(workers)] if workers else [])
+                    + (["--venv", str(venv)] if venv else []))
         if self.dry:
+            # A DRY RUN DECIDES NO LANE (lanes_owed): the real run records one stage per family, smallest first
+            self.say("  gate-apple: the Apple column records in stages, one recorder run per family (%s)"
+                     % self.stage_root("apple"))
+            workers = self.apple_workers()
+            self.must(argv(self.stage_root("apple") / "<family>", "lane.<the family's owed lanes>",
+                           workers[1] if workers else None, self.stage_root("apple") / ".venv"),
+                      log=self.rel / "gate-apple-identity.log", what="the Apple column from the macOS wheel",
+                      cwd=self.src)
             return None
-        ok, why = self.apple_identity_ok()
-        if not ok:
-            raise StepFailed("the Apple column did not record: " + why)
-        self.deposit_column("apple", out, [Path(w)])
-        return why + ("; %d record(s) taken" % len(taken) if taken else "")
+        line = self.staged_record("apple", w, argv, "the Apple column from the macOS wheel")
+        return line + ("; %d record(s) taken before this run" % len(taken) if taken else "")
 
     # ------------------------------------------------------------------ Apple: adapters and runtime-apple as units
     def apple_adapter_plan(self):
@@ -862,10 +1163,10 @@ class IdentityOnWheels:
         if not groups or "install" not in groups:
             return False, "CPU checks failed or missing: %s" % (", ".join(bad) or "no checks.json")
         hard = ["cpu %s rc %s" % (k, groups[k]) for k in bad if not RV.is_soft("cpu/" + k, self.strict())]
-        for shard in range(doc.get("shards", 0)):
-            errors = summary_errors(read_json(out / "artifacts" / ("cpu-wheel-identity-%d" % shard) / SUMMARY), ["cpu"])
+        for part in doc.get("parts") or [str(i) for i in range(doc.get("shards", 0))]:
+            errors = summary_errors(read_json(out / "artifacts" / ("cpu-wheel-identity-%s" % part) / SUMMARY), ["cpu"])
             if errors:
-                hard.append("cpu column shard %d: %s" % (shard, "; ".join(errors)))
+                hard.append("cpu column part %s: %s" % (part, "; ".join(errors)))
         if hard:
             return False, "CPU checks failed: " + "; ".join(hard)
         soft = [k for k in bad if RV.is_soft("cpu/" + k, self.strict())]
@@ -930,36 +1231,63 @@ class IdentityOnWheels:
         if prior:
             prior_url = self.r2_presigned_upload(prior, "release-identity/%s/%s/runtime-units-cpu.tgz" % (
                 self.version, self.commit[:12]))
+        # IN STAGES (record-stages-1): the owed lanes cut by family, each stage one or more matrix parts with its own
+        # artifact, stored here as each part's job ends (cpu_wait_parts); the families as before when nothing is owed
+        owed_now = self.lanes_owed("cpu") if not self.dry else None
+        stages = self.cpu_github_stages(owed_now) if owed_now else []
+        spec = ("stages:" + ";".join("%s*%d=%s" % (s, k, ",".join(sorted(l))) for s, l, k in stages)) if stages \
+            else (self.record_families("cpu") or "none")
+        parts = (["%s-%dof%d" % (s, i, k) for s, _l, k in stages for i in range(k)] if stages
+                 else [str(i) for i in range(CPU_SHARDS)])
         fields = dict(confirm="RUN-HEAVY", mode="wheel", wheel_url=url, wheel_name=core.name,
                       wheel_sha256=sha256(core), source_commit=self.commit, shards=str(CPU_SHARDS),
                       runtime_prior_url=prior_url, token=token, checks=",".join(groups), autograd_entries=entries,
-                      rebuild_all="true" if self.rebuild_all() else "false",
-                      record_families=self.record_families("cpu") or "none")
-        argv = ["workflow", "run", CPU_WORKFLOW, "--ref", "main"]
-        for k, v in fields.items():
-            argv += ["-f", "%s=%s" % (k, v)]
-        rc, _ = self.gh(*argv, log=self.rel / "identity-cpu.log")
-        if rc != 0:
-            raise StepFailed("could not dispatch %s (see %s)" % (CPU_WORKFLOW, self.rel / "identity-cpu.log"))
-        run_id, link = self.cpu_find_run(token)
-        self.say("  %s run %s: %s" % (CPU_WORKFLOW, run_id, link))
-        conclusion = self.cpu_wait(run_id)
+                      rebuild_all="true" if self.rebuild_all() else "false", record_families=spec)
         art = out / "artifacts"
-        # a fresh dir: `gh run download` into the previous run's extraction fails on existing files and leaves the
-        # stale checks.json in place (0.8.66 run g, 2026-11-07: the job PASSED, the release read run f's failures)
-        if art.exists():
-            shutil.rmtree(art)
+        pending = read_json(out / "run.json") or {}
+        if (pending.get("source_commit") == self.commit and pending.get("wheel_sha256") == fields["wheel_sha256"]
+                and pending.get("conclusion") is None and pending.get("run_id")):
+            # A RUN OF THESE WHEEL BYTES IS STILL GOING (this Mac stopped while it waited): adopt it, never dispatch
+            # a second one; its parts are stored as they end
+            run_id, link, token = pending["run_id"], pending.get("url", ""), pending.get("token", token)
+            parts, stages = pending.get("parts") or parts, [tuple(x) for x in pending.get("stages") or []]
+            self.say("  %s run %s of these wheel bytes is still going: adopted (%s)" % (CPU_WORKFLOW, run_id, link))
+        else:
+            argv = ["workflow", "run", CPU_WORKFLOW, "--ref", "main"]
+            for k, v in fields.items():
+                argv += ["-f", "%s=%s" % (k, v)]
+            rc, _ = self.gh(*argv, log=self.rel / "identity-cpu.log")
+            if rc != 0:
+                raise StepFailed("could not dispatch %s (see %s)" % (CPU_WORKFLOW, self.rel / "identity-cpu.log"))
+            run_id, link = self.cpu_find_run(token)
+            self.say("  %s run %s: %s" % (CPU_WORKFLOW, run_id, link))
+            # a fresh dir: `gh run download` into the previous run's extraction fails on existing files and leaves
+            # the stale checks.json in place (0.8.66 run g, 2026-11-07: the job PASSED, the release read run f's)
+            if art.exists():
+                shutil.rmtree(art)
         art.mkdir(parents=True, exist_ok=True)
-        self.gh("run", "download", run_id, "-D", str(art), log=self.rel / "identity-cpu.log")
         out.mkdir(parents=True, exist_ok=True)
-        (out / "run.json").write_text(json.dumps(dict(run_id=run_id, url=link, conclusion=conclusion,
-                                                      source_commit=self.commit, wheel_sha256=fields["wheel_sha256"],
-                                                      shards=CPU_SHARDS, token=token), indent=1) + "\n")
+        run_doc = dict(run_id=run_id, url=link, conclusion=None, source_commit=self.commit,
+                       wheel_sha256=fields["wheel_sha256"], shards=CPU_SHARDS, token=token, parts=parts,
+                       stages=[list(x) for x in stages])
+        (out / "run.json").write_text(json.dumps(run_doc, indent=1) + "\n")
+        conclusion = self.cpu_wait_parts(run_id, parts, stages, art, core)
+        tmp = out / "artifacts.tmp"
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        self.gh("run", "download", run_id, "-D", str(tmp), log=self.rel / "identity-cpu.log")
+        for child in sorted(tmp.glob("*")) if tmp.is_dir() else []:
+            if not (art / child.name).exists():
+                child.rename(art / child.name)
+        shutil.rmtree(tmp, ignore_errors=True)
+        run_doc["conclusion"] = conclusion
+        (out / "run.json").write_text(json.dumps(run_doc, indent=1) + "\n")
         ok, why = self.cpu_ok()
         if not ok:
-            raise StepFailed("the CPU run did not pass: %s (%s)" % (why, link))
-        # the column this run recorded, kept by the core wheel's content key (no later freeze records it again)
-        self.deposit_column("cpu", art, [Path(core)], only=["cpu-wheel-identity-%d" % i for i in range(CPU_SHARDS)])
+            raise StepFailed("the CPU run did not pass: %s (%s); every finished stage is kept" % (why, link))
+        # the column this run recorded, kept by the core wheel's content key (no later freeze records it again);
+        # a staged run kept each stage as it ended, so nothing is left owed here
+        self.deposit_column("cpu", art, [Path(core)], only=["cpu-wheel-identity-%s" % p for p in parts])
         if taken:
             why += "; %d cpu record(s) taken" % len(taken)
         if plan is not None:
@@ -991,29 +1319,29 @@ class IdentityOnWheels:
         w = self.macos_wheel()
         if not w and not self.dry:
             raise StepFailed("--cpu-on laptop records from the macOS wheel; there is none under %s" % (self.rel / "macos"))
-        out = self.cpu_laptop_out()
         if not self.dry:
             taken = self.take_records("cpu")
             if self.lanes_owed("cpu") == []:
                 return "cpu column: TAKEN from %d record(s) of the same content, RUN 0 (nothing recorded)" % len(taken)
-            if out.exists():
-                out.rename(out.with_name(out.name + ".failed-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S")))
         name = Path(w).name if w else "<macos wheel>"
         digest = sha256(w) if w and not self.dry else "DRY-RUN"
-        self.must([sys.executable, self.source_recorder(), "--columns", "cpu",
-                   "--wheel", str(w or name), "--sha256", "%s=%s" % (name, digest), "--out", str(out),
-                   "--python", self.smoke_python() if not self.dry else "python3.12",
-                   "--record-families", self.record_families("cpu") if not self.dry else "all"],
-                  log=self.rel / "identity-cpu-laptop.log", what="the cpu column on this Mac from the macOS wheel",
-                  cwd=self.src)
+
+        def argv(out, families, workers, venv=None):
+            return ([sys.executable, self.source_recorder(), "--columns", "cpu",
+                     "--wheel", str(w or name), "--sha256", "%s=%s" % (name, digest), "--out", str(out),
+                     "--python", self.smoke_python() if not self.dry else "python3.12", "--record-families", families]
+                    + (["--workers-per-gpu", str(workers)] if workers else [])
+                    + (["--venv", str(venv)] if venv else []))
         if self.dry:
+            self.say("  identity-cpu: the cpu column records on this Mac in stages, one recorder run per family (%s)"
+                     % self.stage_root("cpu"))
+            self.must(argv(self.stage_root("cpu") / "<family>", "lane.<the family's owed lanes>", None,
+                           self.stage_root("cpu") / ".venv"),
+                      log=self.rel / "identity-cpu-laptop.log", what="the cpu column on this Mac from the macOS wheel",
+                      cwd=self.src)
             return None
-        errors = summary_errors(read_json(out / SUMMARY), ["cpu"])
-        if errors:
-            raise StepFailed("the cpu column did not record on this Mac: " + "; ".join(errors))
-        kept = self.deposit_column("cpu", out, [Path(w)])
-        return "cpu column recorded on this Mac from %s; kept at %s (the CPU check groups run where the release owes them)" % (
-            name, kept)
+        line = self.staged_record("cpu", w, argv, "the cpu column on this Mac from the macOS wheel")
+        return line + " (from %s; the CPU check groups run where the release owes them)" % name
 
     def cpu_find_run(self, token, tries=24):
         for _ in range(tries):
@@ -1024,6 +1352,61 @@ class IdentityOnWheels:
                     return str(r["databaseId"]), r.get("url", "")
             self.sleep(5)
         raise StepFailed("the dispatched %s run (token %s) never appeared" % (CPU_WORKFLOW, token))
+
+    def cpu_github_stages(self, lanes):
+        """[(stage, [lanes], parts)] of the owed cpu LANES: each family a stage (release_content_key.stages), cut
+        into ceil(len / per-runner) matrix parts where per-runner is the owed count over CPU_SHARDS (the runners the
+        column used before stages), so no runner takes more lanes than it did."""
+        import math
+        import release_content_key as K
+        cap = max(1, math.ceil(len(lanes) / float(CPU_SHARDS)))
+        chosen = self.chosen_stages()
+        return [(s, l, max(1, math.ceil(len(l) / float(cap)))) for s, l in K.stages(self.advance_families(), lanes)
+                if chosen is None or s in chosen]
+
+    def cpu_wait_parts(self, run_id, parts, stages, art, core, poll=120, hours=8):
+        """cpu_wait, and AS EACH PART'S JOB ENDS its artifact downloaded into ART; a stage whose every part ended
+        cleanly (summary, complete records) is kept in the advance store at once, so a later failure, a cancel or
+        this Mac stopping loses only the unfinished stages. The run's conclusion."""
+        got, kept = set(p.name[len("cpu-wheel-identity-"):] for p in Path(art).glob("cpu-wheel-identity-*")), set()
+        deadline = time.time() + hours * 3600
+        while time.time() < deadline:
+            rc, out = self.gh("run", "view", run_id, "--json", "status,conclusion,jobs")
+            doc = json.loads(out or "{}") if rc == 0 else {}
+            for job in doc.get("jobs") or []:
+                name = str(job.get("name") or "")
+                part = next((p for p in parts if name.endswith("cpu column " + p)), None)
+                if part is None or part in got or job.get("conclusion") != "success":
+                    continue
+                dest = Path(art) / ("cpu-wheel-identity-" + part)
+                if dest.exists():
+                    shutil.rmtree(dest)
+                rc_d, _ = self.gh("run", "download", run_id, "-n", dest.name, "-D", str(dest),
+                                  log=self.rel / "identity-cpu.log")
+                if rc_d == 0:
+                    got.add(part)
+            for stage, lanes, k in stages:
+                names = ["%s-%dof%d" % (stage, i, k) for i in range(k)]
+                if stage in kept or not set(names) <= got:
+                    continue
+                dirs = [Path(art) / ("cpu-wheel-identity-" + n) for n in names]
+                errors = [e for d in dirs for e in summary_errors(read_json(d / SUMMARY), ["cpu"])
+                          + self.stage_records_complete(d)]
+                if errors:
+                    self.say("  cpu stage %s not kept: %s" % (stage, "; ".join(errors)[:300]))
+                    kept.add(stage)   # judged; it stays owed
+                    continue
+                path = self.deposit_column("cpu", art, [Path(core)], only=[d.name for d in dirs], lanes=lanes,
+                                           stage=stage)
+                kept.add(stage)
+                self.say("  cpu stage %s: %d lane(s) kept: %s" % (stage, len(lanes), path))
+            if doc.get("status") == "completed":
+                self.advance_refresh()
+                return doc.get("conclusion")
+            self.sleep(poll)
+        self.advance_refresh()
+        raise StepFailed("%s run %s did not finish within %d h; every finished stage is kept" % (
+            CPU_WORKFLOW, run_id, hours))
 
     def cpu_wait(self, run_id, poll=120, hours=8):
         deadline = time.time() + hours * 3600
@@ -1093,6 +1476,21 @@ class IdentityOnWheels:
             raise StepFailed("owed: %s (%s not passed): nothing is admitted; every column recorded so far is kept by "
                              "its content key, so a rerun records only what is owed" % (
                                  ", ".join(names[s] for s in owed), ", ".join(owed)))
+        # THE UNION OF THE STAGES: a Mac column recorded in stages (staged_record) is complete only when every lane
+        # of the release is in exactly one taken stage (advance_cover takes each lane from one stored record); a
+        # stage still owed is named and nothing is admitted
+        # (gate-apple / identity-cpu pass only when nothing is owed; this re-reads the store for a column this
+        # freeze recorded in stages, where a stage may have been dropped from the store since)
+        staged = [c for c in ("apple", "cpu") if self.stage_root(c).is_dir()
+                  and not (c == "apple" and self.apple_identity_ok()[0])]
+        if not self.dry and staged:
+            self.advance_refresh()
+            missing = [line for column in staged for line in [self.owed_stage_line(column)] if line]
+            if missing:
+                raise StepFailed("%s: nothing is admitted; every kept stage is taken by a rerun, which records only "
+                                 "these" % "; ".join(missing))
+            for column in staged:
+                self.take_records(column)
         dirs = self.all_record_dirs()
         if self.dry:
             self.say("  would admit %d record dir(s) on ref/%s and repack the core and macOS wheels" % (len(dirs), self.commit[:12]))

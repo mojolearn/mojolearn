@@ -769,6 +769,9 @@ def parse(argv):
                     help="RECORD IN ADVANCE (AGENTS.md part 4, 2026-12-01): record one device's column from this "
                          "finished build's wheels now, with the release's own step (RECORD_STEPS), and keep it in the "
                          "advance store under its content key; the release takes it and never records it again")
+    ap.add_argument("--families", default="", help="--record: record only these stages (release families, comma "
+                    "list, e.g. trees,neural); each finished stage is kept at once, the rest stay owed and are named "
+                    "(record-stages-1). Default: every owed stage, smallest first")
     ap.add_argument("--apple-wheel", default="", help="--record apple / --record cpu --cpu-on laptop: the macOS wheel "
                     "of this commit, placed (copied) under <work>/<commit12>/macos/ when none is there")
     _amd_env = os.environ.get("MOJOLEARN_AMD_PROVIDER") or "auto"
@@ -811,6 +814,8 @@ def main(argv=None, release=None):
     if len(a.owed_arm) > 1:
         return run_arms(a, sys.argv[1:] if argv is None else argv)
     a.owed_arm = a.owed_arm[0] if a.owed_arm else ""
+    if getattr(a, "families", "") and not a.record:
+        raise SystemExit("candidate: --families picks the stages of a --record; give --record apple|cpu|nvidia|amd")
     if release is None:
         import release  # noqa: F811 - tools/release.py, when this file is run directly
     import release_github_build
@@ -1081,6 +1086,7 @@ def record_in_advance(a, release, release_reuse, work, src, state, version):
     argv = [version, "--only", ",".join(steps), "--state-dir", str(work), "--source-checkout", str(src),
             "--build-backend", "github", "--macos-build-backend", "github", "--identity-on-wheels",
             "--cpu-on", a.cpu_on, "--amd-provider", getattr(a, "amd_provider", None) or "auto"] \
+        + (["--families", a.families] if getattr(a, "families", "") else []) \
         + (["--dry-run"] if a.dry_run else [])
     args = release.release_parser().parse_args(argv)
     # the tiers the wheels were built with (the state's), never the caller's environment
