@@ -225,6 +225,7 @@ FAST_CLASSICAL_NAMES = (
     "_mojolearn_training", "_mojolearn_mamba",
     "_mojolearn_transformer", "_mojolearn_embedding",
     "_mojolearn_pkpd",  # lane pk-ode-1 (2026-11-29)
+    "_mojolearn_pharmadev", "_mojolearn_mcrisk", "_mojolearn_geostat", "_mojolearn_chem",  # nf-integrate-1 (2026-12-01): the manifest nf families, both tiers
 )
 #: Empty since the neural blocks gained FAST (lane neural, 2026-09-27); the
 #: optional byte LM is added by `tier_names(include_byte_lm=True)`.

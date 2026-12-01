@@ -451,6 +451,11 @@ IDENTICAL_ONLY_LAUNCHES = [
     ("_mojolearn_nlme_ext", _resolve("_mojolearn_nlme_ext")),
     # lane laplace-defer-1 (2026-11-30): the two Laplace units are deferred (the removed -D MOJOLEARN_NLME_LAPLACE (units deleted 2026-12-01: docs/TOMBSTONES.md MOJOLEARN_NLME_JETS)) and listed nowhere
     ("_mojolearn_pkpd", _pkpd),  # lane pk-ode-1
+    # nf-integrate-1 (2026-12-01): the manifest nf families; resolved (no family call yet: their lanes are RECORD OWED)
+    ("_mojolearn_pharmadev", _resolve("_mojolearn_pharmadev")),
+    ("_mojolearn_mcrisk", _resolve("_mojolearn_mcrisk")),
+    ("_mojolearn_geostat", _resolve("_mojolearn_geostat")),
+    ("_mojolearn_chem", _resolve("_mojolearn_chem")),
 ]
 
 # THE EXPANSION LANES' GPU BINDINGS (lane/algos-prep, 2026-09-27), from the

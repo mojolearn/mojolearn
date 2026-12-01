@@ -20,7 +20,9 @@ MODES = {'fast': 0, 'identical': 1}
 BINDINGS = {'_mojolearn' + suffix for suffix in ('', '_pkpd', '_gbdt', '_estimators', '_decomp', '_density','_rf', '_trees',
             '_svm', '_iforest', '_dart', '_solver', '_linkage', '_metrics', '_spectral', '_umap', '_score', '_preprocessing', '_tsa', '_linalg', '_arima', '_training', '_gp',
             '_mamba', '_transformer', '_kernel_methods', '_mixture', '_hdbscan', '_resample', '_ivf',
-            '_embedding', '_nlme', '_nlme_ext')}
+            '_embedding', '_nlme', '_nlme_ext',
+            # nf-integrate-1 (2026-12-01): the manifest nf families
+            '_pharmadev', '_mcrisk', '_geostat', '_chem')}
 CORPUS_CASES = ('base_b2_l4_d8', 'mamba2/m2_base_b2_l4_d32',
                 'mamba3/m3_base_b2_l4_d32')
 SURFACES = ('smoke', 'umap', 'umap-transform', 'umap-quality', 'ordered-rmse', 'mamba', 'transformer', 'arima')
@@ -209,6 +211,8 @@ CLASSICAL_FAST = frozenset({'_mojolearn' + suffix for suffix in (
     '_resample', '_ivf',
     # pharmacokinetic simulation (lane pk-ode-1, 2026-11-29)
     '_pkpd',
+    # the manifest nf families (nf-integrate-1, 2026-12-01)
+    '_pharmadev', '_mcrisk', '_geostat', '_chem',
     # the neural blocks (lane neural, 2026-09-27)
     '_training', '_mamba', '_transformer', '_embedding')})
 # The expansion lanes' GPU bindings, appended and never spelled here:

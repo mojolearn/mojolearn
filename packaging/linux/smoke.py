@@ -156,6 +156,7 @@ ALL_BINDINGS = (
     "_mojolearn_nlme_ext",
     # lane laplace-defer-1 (2026-11-30): the two Laplace units are deferred (the removed -D MOJOLEARN_NLME_LAPLACE (units deleted 2026-12-01: docs/TOMBSTONES.md MOJOLEARN_NLME_JETS)) and listed nowhere
     "_mojolearn_pkpd",  # lane pk-ode-1 (2026-11-29)
+    "_mojolearn_pharmadev", "_mojolearn_mcrisk", "_mojolearn_geostat", "_mojolearn_chem",  # nf-integrate-1 (2026-12-01)
 )
 
 #: EVERY BINDING BUT THE THREE TREE LANES BUILDS IDENTICAL ONLY (DEVIATION
@@ -190,6 +191,7 @@ CLASSICAL_FAST_BINDINGS = frozenset({
     "_mojolearn_training", "_mojolearn_mamba",
     "_mojolearn_transformer", "_mojolearn_embedding",
     "_mojolearn_pkpd",  # lane pk-ode-1
+    "_mojolearn_pharmadev", "_mojolearn_mcrisk", "_mojolearn_geostat", "_mojolearn_chem",  # nf-integrate-1 (2026-12-01)
 })
 
 
