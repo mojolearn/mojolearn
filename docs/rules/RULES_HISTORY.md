@@ -1187,3 +1187,14 @@ the Apple wheel was compiled once, at the release (laptop or hosted macOS runner
 note said never to compile NLME on the 16 GB laptop (an unsplit NLME group at -O0 had filled 8.8 GB of swap on
 2026-11-29). After the NLME split each unit compiles in 1 to 2.5 minutes with no swap growth. The new text is in
 AGENTS.md part 5 "Compiles" and three rules in part 6.
+
+## 2026-12-01 (Andrew): every check runs once per content; columns may be recorded in advance; the CPU column is not tied to GitHub
+
+"CHANGE RULES. we need to be less rigid. if we run things once and things don't change, and we enforce with code
+that things haven't changed, WE DO NOT NEED TO RUN AGAIN ... we check once, period." Before: "Verify once" read as
+one run inside the release run after the freeze ("freeze the source, run one verify ... from the built wheels"),
+and the CPU column was "recorded first, on GitHub runners (free)". On 2026-12-01 the Apple laptop and the L40S had
+already run every lane clean on the release's binaries, and the release run would have recorded them again, and
+waited for an AMD droplet before recording anything. The new text is in AGENTS.md part 2 "Identity and bits" (the
+CPU column) and part 4 "Verify once".
+
