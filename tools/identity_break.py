@@ -1983,6 +1983,10 @@ LANE_REVISIONS = {
     "gbdt-max-delta-step": "columns-diverge-20261201-1",
     "gbdt-scale-pos-weight": "columns-diverge-20261201-1",
     "x-neighbors-phenograph": "columns-diverge-20261201-1",
+    # lane r17-session-cnn (2026-12-01): the public Session's CNN ops are ordered against the x_cnn queue; the CNN
+    # classifier's probabilities and weights leave with the one NaN word (NON_SIZE_REVISIONS)
+    "nn-pg-session-blocks": "r17-session-cnn-20261201-1",
+    "x-cnn-trainer": "r17-session-cnn-20261201-1",
 }
 
 
@@ -2716,6 +2720,14 @@ NON_SIZE_REVISIONS = {
                               "lists over rank bins of column 3 (eight rows a bin) in place of half-unit bins, "
                               "which on wide collapsed to two bins and left the pruned graph without an edge; "
                               "lab_p, q_p, w_p, lab_u and q_u change on every column; fixture sizes unchanged",
+    # lane r17-session-cnn (2026-12-01): see LANE_REVISIONS
+    "nn-pg-session-blocks": "2026-12-01 (lane r17-session-cnn): the public Session's conv_block / conv_linear now drain the "
+                            "session queue before the x_cnn entry and wait for it (sequence/model_device_dispatch.mojo "
+                            "SESSION_OPEN sets cnn_other_queue), so part conv changes on the GPU columns (it was a race); "
+                            "fixture sizes unchanged",
+    "x-cnn-trainer": "2026-12-01 (lane r17-session-cnn): a NaN in the predicted probabilities or the trained weights is the "
+                     "one word 0x7FC00000 (sequence/cnn_classifier_program.mojo _proba_canon); proba, infer and batch "
+                     "change on the wide fixture on the NVIDIA, AMD and CPU columns; fixture sizes unchanged",
 }
 
 

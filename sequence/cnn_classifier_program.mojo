@@ -75,6 +75,7 @@ from sequence.exec_device import DeviceExec
 from autograd.tape import Tape
 from autograd.cast_ops import upload_cast
 from autograd.cnn_block_op import OPS_CNN_CONV_BLOCK, OPS_CNN_LINEAR
+from core.nan_canon import NAN_CANON_ON, nan_canon_f32
 
 # Program.fit's loss kind 5: cross_entropy over (rows, 1) class codes.
 comptime _LOSS_CROSS_ENTROPY = 5
@@ -301,11 +302,31 @@ def _device_nd[E: Exec & Movable & Deinitable](
     return s._add(t, Int(buf), False, 0)
 
 
+def _proba_canon(dst: Int, n: Int):
+    """The probabilities' NaN words, after their download, become the one
+    canonical word (core/nan_canon.mojo NAN_CANON_BITS) on every column.
+    Lane r17-session-cnn (2026-12-01): x-cnn-trainer on the `wide` fixture
+    (features up to 1e4, so the SGD fit diverges) returned three different
+    probability words: NVIDIA 0x7fffffff, Apple 0x7fc00000, AMD and the x86
+    host 0xffc00000, the vendors' word for a NaN computed by the head GEMM
+    (products overflowing to +inf and -inf) or by the softmax (inf - inf).
+    This door was on core/nan_canon.mojo's owed list ("x_cnn"); it now takes
+    the pass mlp_fit's predict door takes. Host pass over the caller's pages
+    after the synchronous download; no device work. BITS CHANGE on every
+    column, only in results that hold a NaN."""
+    comptime if NAN_CANON_ON:
+        _ = nan_canon_f32(FP(unsafe_from_address=dst), n)
+
+
 def _download_params[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], params: List[Int], addresses: List[Int], first: Int,
 ) raises:
     for i in range(len(params)):  # driver-loop: over parameter arrays (model structure)
         s.download(params[i], FP(unsafe_from_address=addresses[first + i]))
+        # the trained weights are computed floats: the one NaN word on every column (_proba_canon)
+        comptime if NAN_CANON_ON:
+            var slot = s._slot(params[i])
+            _proba_canon(addresses[first + i], s.rows[slot] * s.cols[slot])
 
 
 def cnn_fit_program[E: Exec & Movable & Deinitable](
@@ -507,6 +528,7 @@ def _resident_predict[E: Exec & Movable & Deinitable](
                         s.download(am, FP(unsafe_from_address=dst))
                     else:
                         s.ex.download(FP(unsafe_from_address=dst), src, n * k)
+                        _proba_canon(dst, n * k)
                 else:
                     var a = Args()
                     a.p0 = src
@@ -527,6 +549,7 @@ def _resident_predict[E: Exec & Movable & Deinitable](
                     s.download(am, FP(unsafe_from_address=dst))
                 else:
                     s.ex.download(FP(unsafe_from_address=dst), ob, n * k)
+                    _proba_canon(dst, n * k)
         finally:
             s._drop_temps(temps)
             s.tape.reset()

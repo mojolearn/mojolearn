@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Target-specific ownership only; both doors share the same whole-model engine.
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from autograd.ops_api import ops_session_open, ops_session_close, ops_session_registry_token, OPS_DEVICE
+from autograd.ops_api import ops_session_open, ops_session_close, ops_session_registry_token, ops_session, OPS_DEVICE
 from autograd.program_import_request import program_import_request
 from autograd.program_host_request import program_host_request
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -129,6 +129,17 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
             scope[0] = ops_session_registry_token()
             scope[1] = OPS_DEVICE
             var sid = ops_session_open[DeviceExec, OPS_DEVICE](DeviceExec(), options[0] != 0)
+            # The public ops.Session's executor is on the sequence context, not the x_cnn one
+            # (`cnn_ctx()`), so its CNN block ops (conv_block, conv_linear, forward and backward) must drain
+            # this session's queue before each x_cnn entry and the entry must wait for its own results
+            # (autograd/block_step_ops.mojo BlockStepScratch.cnn_other_queue, autograd/cnn_block_op.mojo Waits).
+            # Lane r17-session-cnn (2026-12-01): this door, the one Session() opens through since the shared
+            # native provider (ec806eaf6f), never set the flag (only the ops_session_create_py pack did),
+            # so the image upload on the session queue was not ordered before the conv on the x_cnn queue and
+            # `numpy(block)` was not ordered after it: nn-pg-session-blocks part `conv` differed on every column
+            # and between NVIDIA native and PTX on one GPU (a race).
+            var opened = ops_session[DeviceExec, OPS_DEVICE](sid)
+            opened[].steps.cnn_other_queue = True
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = sid
             return 0
         if op == SESSION_CLOSE:
