@@ -1,0 +1,13 @@
+diff --git a/conformal/classify.mojo b/conformal/classify.mojo
+index c892a52529..1debd717f4 100644
+--- a/conformal/classify.mojo
++++ b/conformal/classify.mojo
+@@ -150,7 +150,7 @@ def class_scores(proba: F64P, y: F64P, m: Int, k_classes: Int, kind: Int, k_reg:
+                 continue
+             var r = true_rank_body(row, k_classes, c)
+             rank_order(row, k_classes, ids)
+-            var cum = cum_to_rank(row, ids, r)
++            var cum = cum_to_rank(row, ids, r - 1)  # SABOTAGE conformal-aps (lane nf-conformal): the true class leaves its own cumulative score
+             var u = unit_draw(cal_key, i) if randomized else 0.0
+             dst[i] = aps_score_body(cum, row[c], r, k_reg, lam, u, randomized)
+ 

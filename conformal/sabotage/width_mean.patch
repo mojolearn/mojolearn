@@ -1,0 +1,13 @@
+diff --git a/conformal/metrics.mojo b/conformal/metrics.mojo
+index 6cb491a341..11636f7719 100644
+--- a/conformal/metrics.mojo
++++ b/conformal/metrics.mojo
+@@ -60,7 +60,7 @@ def regression_width(intervals: F64P, n: Int, n_levels: Int) -> List[Float64]:
+     host_parallelize(body, units)
+     var out = List[Float64](length=n_levels, fill=0.0)
+     for l in range(n_levels):  # small-loop(confidence levels)
+-        out[l] = fixed_sum(wp + l * n, n) / Float64(n)
++        out[l] = fixed_sum(wp + l * n, n) / Float64(n + 1)  # SABOTAGE conformal-width (lane nf-conformal): the mean width divides by n + 1
+     _ = len(widths)
+     return out^
+ 
