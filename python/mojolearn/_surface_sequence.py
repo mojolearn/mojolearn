@@ -68,6 +68,8 @@ FAMILIES = (
                         # nn-activations end
                         # nn-extra: relu6 .. glu (tools/identity_lanes/nn_activations.py)
                         "sequence-composed-activations-2",
+                        # p090n-blocks: the fused blocks as layers, one seeded step (tools/identity_lanes/nn_block_kinds.py)
+                        "sequence-composed-blocks", "sequence-composed-mamba1-block", "sequence-composed-mamba2-block",
                         # nn-norms begin: group and instance norm models, one seeded step
                         "sequence-norms-resnet1d-gn", "sequence-norms-instance",
                         # nn-norms end
@@ -340,6 +342,9 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        # nn-activations begin
                        "sequence-composed-activations": "Sequential composed: the activation and identity layers",
                        "sequence-composed-activations-2": "Sequential composed: relu6, hardtanh, selu, celu, softsign, tanhshrink, logsigmoid, the shrinks, threshold, softmin, glu",
+                       "sequence-composed-blocks": "Sequential composed: embedding, mamba3_block, transformer_block, rms_norm, tied lm_head",
+                       "sequence-composed-mamba1-block": "Sequential composed: mamba1_block",
+                       "sequence-composed-mamba2-block": "Sequential composed: mamba2_block",
                        # nn-activations end
                        # nn-norms begin
                        "sequence-norms-resnet1d-gn": "Sequential ResNet-1D with group_norm",
@@ -513,6 +518,9 @@ PUBLIC_PENDING_LANES = {
     # nn-activations begin
     "sequence-composed-activations": "no reference",
     "sequence-composed-activations-2": "no reference",
+    "sequence-composed-blocks": "no reference",
+    "sequence-composed-mamba1-block": "no reference",
+    "sequence-composed-mamba2-block": "no reference",
     # nn-activations end
     # nn-norms begin
     "sequence-norms-resnet1d-gn": "no reference",
