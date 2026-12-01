@@ -78,6 +78,8 @@ FAMILIES = (
                         "sequence-composed-blocks", "sequence-composed-mamba1-block", "sequence-composed-mamba2-block",
                         # p090n-kinds2: MoEBlock's block as a layer, one seeded step (tools/identity_lanes/nn_kinds2.py)
                         "sequence-composed-moe",
+                        # cov-neural: the fitted-state members, digests, pickled copy, next_tokens (tools/identity_lanes/nn_cov_state.py)
+                        "sequence-composed-state",
                         # p090n-bytelm: LanguageModel, evaluate, next_tokens (tools/identity_lanes/nn_language_model.py)
                         "sequence-language-model",
                         # nn-norms begin: group and instance norm models, one seeded step
@@ -356,6 +358,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        # nn-activations begin
                        "sequence-composed-activations": "Sequential composed: the activation and identity layers",
                        "sequence-composed-activations-2": "Sequential composed: relu6, hardtanh, selu, celu, softsign, tanhshrink, logsigmoid, the shrinks, threshold, softmin, glu",
+                       "sequence-composed-state": "Sequential params_, optimizer_m_ / _v_ / _w_, digest_, training_digest_, a pickled copy, next_tokens",  # cov-neural
                        "sequence-composed-train-step": "Sequential.train_step, loss_and_grads, apply_gradients, forward (mse)",
                        "sequence-composed-train-step-ce": "Sequential.train_step, loss_and_grads, apply_gradients, forward (cross_entropy)",
                        "sequence-composed-train-steps": "Sequential.train_steps and the training session: train_step, evaluate, state_dict, fit(resume=True) after steps",  # p090n-resident
@@ -542,6 +545,7 @@ PUBLIC_PENDING_LANES = {
     # nn-activations begin
     "sequence-composed-activations": "no reference",
     "sequence-composed-activations-2": "no reference",
+    "sequence-composed-state": "no reference",  # cov-neural
     "sequence-composed-train-step": "no reference",
     "sequence-composed-train-step-ce": "no reference",
     "sequence-composed-train-steps": "no reference",  # p090n-resident
