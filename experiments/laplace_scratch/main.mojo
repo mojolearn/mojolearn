@@ -28,6 +28,7 @@ from nlme.driver import _phi32
 from nlme.jet import NlmeArena
 from nlme.spec import NF, NI
 from experiments.laplace_scratch.pkh import HdLayout
+from experiments.laplace_scratch.hostcol import host_stages
 from experiments.laplace_scratch.hd import HW
 from experiments.laplace_scratch.lap import (
     NP2, NP3, CW, lap_stage_search, lap_stage_pair, lap_stage_mid, lap_stage_trace, lap_stage_final,
@@ -104,31 +105,9 @@ def host_eval(mut spec: List[Int32], mut fs: List[Float32], mut phi: List[Float3
     """The five stages on the host: the same bodies in the same order."""
     var eta_in = List[Float32](length=n_sub * MQ, fill=Float32(0.0))
     var eta = List[Float32](length=n_sub * MQ, fill=Float32(0.0))
-    var r2 = List[Float32](length=n_sub * NP2 * HW, fill=Float32(0.0))
-    var r3 = List[Float32](length=n_sub * NP3 * HW, fill=Float32(0.0))
-    var carry = List[Float32](length=n_sub * CW, fill=Float32(0.0))
     var y = List[Float32](length=n_sub * OUT_STRIDE, fill=Float32(0.0))
-    var lw = List[Float32](length=HdLayout.WORDS, fill=Float32(0.0))
-    var lp = _fp(lw)
-    var ar = NlmeArena(lp, lp + HdLayout.E)
-    var sp = _ip(spec)
-    var fsp = _fp(fs)
-    var php = _fp(phi)
-    var rfp = _fp(rf)
-    var rip = _ip(ri)
-    var offp = _ip(off)
-    var cov = _fp(covl)
-    for t in range(n_sub):
-        lap_stage_search(sp, fsp, php, rfp, rip, offp, cov, ncov, _fp(eta_in), _fp(eta), t, ar)
-    for g in range(n_sub * NP2):
-        lap_stage_pair(sp, fsp, php, rfp, rip, offp, cov, ncov, _fp(eta), _fp(r2), g // NP2, g % NP2, ar)
-    for t in range(n_sub):
-        lap_stage_mid(sp, fsp, php, cov, ncov, _fp(eta), _fp(r2), _fp(carry), _fp(y), t)
-    for g in range(n_sub * NP3):
-        lap_stage_trace(sp, fsp, php, rfp, rip, offp, cov, ncov, _fp(eta), _fp(carry), _fp(r3), g // NP3, g % NP3, ar)
-    for t in range(n_sub):
-        lap_stage_final(sp, fsp, php, cov, ncov, _fp(eta), _fp(carry), _fp(r3), _fp(y), t)
-    _ = lw^
+    host_stages(_ip(spec), _fp(fs), _fp(phi), _fp(rf), _ip(ri), _ip(off), _fp(covl), ncov, n_sub, _fp(eta_in), _fp(eta),
+                _fp(y), True)
     return y^
 
 
