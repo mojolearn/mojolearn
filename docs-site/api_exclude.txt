@@ -239,6 +239,9 @@ perfect_qini_curve	not yet in a release verification
 uplift_auc_score	not yet in a release verification
 qini_auc_score	not yet in a release verification
 # nf-integrate-1 end
+# nf-neural-ops begin: mojolearn.neuralops (lane nf-neural-ops, 2026-12-01): no lane recorded yet
+neuralops	not yet in a release verification
+# nf-neural-ops end
 # p090n-kinds2 begin: MoEBlock's block as a Sequential layer, built 2026-12-01, not yet compiled or verified
 Sequential.moe	built, not yet compiled; its verify lane sequence-composed-moe has no recorded column
 # p090n-kinds2 end

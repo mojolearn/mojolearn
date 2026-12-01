@@ -27,6 +27,9 @@ from std.sys.compile import is_defined
 from core.philox import philox4x32_10
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_exp, identical_log, identical_rsqrt, identical_sqrt
 from gemm.contract import GEMM_NUMERICAL_PROFILE
+# lane nf-neural-ops (2026-12-01, round 2): the graph bodies shared with mojolearn.neuralops (one body per operation)
+from neuralops.no_fold import NoFold
+from neuralops.no_graph_fold import graph_row_fold, graph_mean, gcn_dis, gcn_norm_value, GF_SUM, GF_COEF, GF_DIV
 # Launch-word layouts and shape rules (re-exported; see x_cnn/shape_words.mojo).
 from x_cnn.shape_words import CP_N, CP_C, CP_H, CP_W, CP_OC, CP_KH, CP_KW, CP_SH, CP_SW, CP_PH, CP_PW
 from x_cnn.shape_words import CP_DH, CP_DW, CP_OH, CP_OW, CP_BIAS, CP_REV, CP_LEN, conv_params
@@ -1259,24 +1262,22 @@ def spmm_at(i: Int, vals: FP, h: FP, dst: FP, f3: FP, q: IP, p: IP):
     var lo = _g(q, r)
     var hi = _g(q, r + 1)
     if mode == 3:
-        var d = Float32(0)
-        if hi > lo:
-            d = ftz(identical_div(ftz(h.unsafe_load(i)), Float32(hi - lo)))
-        dst.unsafe_store(i, d)
+        dst.unsafe_store(i, graph_mean(h.unsafe_load(i), hi - lo))
         return
     # TOMBSTONE: MOJOLEARN_NI57_GRAPH_TREE64 (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
     # Restore: git apply experiments/removed/MOJOLEARN_NI57_GRAPH_TREE64.expdel2-36-neural-series-linear.patch; record in docs/TOMBSTONES.md.
-    var acc = Float32(0)
-    for e in range(lo, hi):
-        var c = _g(q, n + 1 + e)
-        var v = ftz(h.unsafe_load(c * F + f))
-        if mode == 0:
-            v = ftz(identical_mul(ftz(vals.unsafe_load(e)), v))
-        elif mode == 2:
-            v = ftz(identical_div(v, ftz(vals.unsafe_load(e))))
-        acc = ftz(acc + v)
-    if mode == 1 and hi > lo:
-        acc = ftz(identical_div(acc, Float32(hi - lo)))
+    # lane nf-neural-ops (2026-12-01, round 2): ONE body with mojolearn.neuralops' graph functions
+    # (neuralops/no_graph_fold.mojo `graph_row_fold`, the pinned GEMM contract's fold). For a row of at most 128
+    # slots it is the ordered chain this loop always was (no bit moves); a longer row folds its 128-slot leaves by
+    # the contract's balanced tree (bits change on such rows only). The serial loop that stood here is deleted.
+    var kind = GF_SUM
+    if mode == 0:
+        kind = GF_COEF
+    elif mode == 2:
+        kind = GF_DIV
+    var acc = graph_row_fold(h, vals, q, lo, hi, n + 1, -1, F, f, kind, 1, 0)
+    if mode == 1:
+        acc = graph_mean(acc, hi - lo)
     dst.unsafe_store(i, acc)
 
 
@@ -1286,10 +1287,12 @@ def gcn_deg_at(r: Int, w: FP, dis: FP, f2: FP, f3: FP, q: IP, p: IP):
     included by the caller); dis = deg^-1/2, +0.0 where deg is 0."""
     var lo = _g(q, r)
     var hi = _g(q, r + 1)
-    var acc = Float32(0)
-    for e in range(lo, hi):
-        acc = ftz(acc + ftz(w.unsafe_load(e)))
-    dis.unsafe_store(r, ftz(identical_rsqrt(acc)) if acc > Float32(0) else Float32(0))
+    # lane nf-neural-ops (2026-12-01, round 2): the shared bodies (neuralops/no_graph_fold.mojo): the fold of the
+    # row's weights (`NoFold`, the ordered chain up to 128 slots) and `gcn_dis`, the expression that stood here
+    var fold = NoFold(hi - lo)
+    for e in range(lo, hi):  # the row's slots, in CSR order
+        fold.push(w.unsafe_load(e))
+    dis.unsafe_store(r, gcn_dis(fold.result()))
 
 
 @always_inline
@@ -1300,8 +1303,8 @@ def gcn_norm_at(e: Int, w: FP, dis: FP, vals: FP, f3: FP, q: IP, p: IP):
     var n = _g(p, 0); var nnz = _g(p, 2)
     var src = _g(q, n + 1 + e)
     var dst = _g(q, n + 1 + nnz + e)
-    var t = ftz(identical_mul(ftz(dis.unsafe_load(src)), ftz(w.unsafe_load(e))))
-    vals.unsafe_store(e, ftz(identical_mul(t, ftz(dis.unsafe_load(dst)))))
+    # lane nf-neural-ops (2026-12-01, round 2): the shared body (neuralops/no_graph_fold.mojo `gcn_norm_value`)
+    vals.unsafe_store(e, gcn_norm_value(dis.unsafe_load(src), w.unsafe_load(e), dis.unsafe_load(dst)))
 
 
 

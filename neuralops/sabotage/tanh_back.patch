@@ -1,0 +1,13 @@
+diff --git a/neuralops/no_body.mojo b/neuralops/no_body.mojo
+index 71f4940e7b..73306e0660 100644
+--- a/neuralops/no_body.mojo
++++ b/neuralops/no_body.mojo
+@@ -197,7 +197,7 @@ def no_act_back(g: Float32, y: Float32, act: Int) -> Float32:
+     if act == NO_ACT_RELU:
+         return g if y > Float32(0) else Float32(0)
+     if act == NO_ACT_TANH:
+-        return ftz(identical_mul(g, ftz(Float32(1) - ftz(identical_mul(y, y)))))
++        return ftz(identical_mul(g, ftz(Float32(1) + ftz(identical_mul(y, y)))))  # SABOTAGE neuralops-tanh-back (lane nf-neural-ops)
+     return g
+ 
+ 

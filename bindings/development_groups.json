@@ -196,6 +196,9 @@
       ],
       "x_medimg": [
         "_mojolearn_x_medimg"
+      ],
+      "x_neuralops": [
+        "_mojolearn_x_neuralops"
       ]
     },
     "host": {
@@ -477,6 +480,9 @@
       ],
       "x_medimg": [
         "_mojolearn_x_medimg_host"
+      ],
+      "x_neuralops": [
+        "_mojolearn_x_neuralops_host"
       ]
     }
   }

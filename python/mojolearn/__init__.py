@@ -400,6 +400,8 @@ _LAZY_NAMES = {
     "pde": None,
     # lane nf-medimg (2026-12-01): medical imaging (mojolearn.medimg)
     "medimg": None,
+    # lane nf-neural-ops (2026-12-01): graph layers and neural operators, loaded on first touch (mojolearn.neuralops)
+    "neuralops": None,
     # mojolearn.survx's classes and functions at the top level (its REGISTRATION.md)
     "AalenJohansenFitter": ".survx", "FineGrayFitter": ".survx", "CauseSpecificCoxFitter": ".survx",
     "WeibullAFTFitter": ".survx", "ExponentialAFTFitter": ".survx", "LogNormalAFTFitter": ".survx",
@@ -570,7 +572,7 @@ __all__ = [
     "pharmacometrics",
     # the new families (nf-integrate-1, 2026-12-01); the door-routed names join below
     "statespace", "seqmc", "signal", "astro", "mcrisk", "optimize", "survx", "mixedmodels", "causal", "conformal",
-    "bayes", "pharmadev", "chem", "pde", "medimg", "AalenJohansenFitter", "FineGrayFitter",
+    "bayes", "pharmadev", "chem", "pde", "medimg", "neuralops", "AalenJohansenFitter", "FineGrayFitter",
     "CauseSpecificCoxFitter", "WeibullAFTFitter", "ExponentialAFTFitter", "LogNormalAFTFitter",
     "LogLogisticAFTFitter", "vario_estimate", "standard_bins", "VariogramModel", "SimpleKriging",
     "OrdinaryKriging", "UniversalKriging", "OrdinaryKriging3D",
