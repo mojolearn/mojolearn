@@ -102,6 +102,8 @@ Session.lm_alive	no Python boundary test (lane nn-pg-session-blocks and the nati
 Session.conv_block	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
 Session.conv_linear	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
 Session.rnn	no Python boundary test (lane nn-pg-session-blocks and the native check cover it)
+Session.lstm	no fault-injection arm aimed at the op was found for its lanes (ops-per-step-weighted-embedding, projected LSTM)
+Session.gru	no fault-injection arm aimed at the op was found for its lanes (ops-per-step-weighted-embedding)
 check	added 2026-11-20, not yet run from an installed wheel on a GPU (also skips the estimator method `.check`, conf.py _skip_member by name)
 # Modules and names added 2026-11-22 onward carry the one reason "not yet in a release verification"; the release walks
 # docs/plans/RELEASE_NEW_SURFACE.md and removes them together once its verification records them.
