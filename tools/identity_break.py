@@ -1975,6 +1975,10 @@ LANE_REVISIONS = {
     "holtwinters-methods": "arms-all-api-4-20261201-1",
     "m-gridsearch-methods": "arms-all-api-4-20261201-1",
     "public-randomized-search": "arms-all-api-4-20261201-1",
+    # lane r17-session-cnn (2026-12-01): the public Session's CNN ops are ordered against the x_cnn queue; the CNN
+    # classifier's probabilities and weights leave with the one NaN word (NON_SIZE_REVISIONS)
+    "nn-pg-session-blocks": "r17-session-cnn-20261201-1",
+    "x-cnn-trainer": "r17-session-cnn-20261201-1",
 }
 
 
@@ -2685,6 +2689,14 @@ NON_SIZE_REVISIONS = {
     "holtwinters-methods": "2026-12-01 (lane arms-all-api-4): new part lazy (level_, trend_ and season_ read as attributes through __getattr__ before the component calls); fixture sizes unchanged",
     "m-gridsearch-methods": "2026-12-01 (lane arms-all-api-4): new part classes (the search's classes_); fixture sizes unchanged",
     "public-randomized-search": "2026-12-01 (lane arms-all-api-4): new part classes (the classifier search's classes_); fixture sizes unchanged",
+    # lane r17-session-cnn (2026-12-01): see LANE_REVISIONS
+    "nn-pg-session-blocks": "2026-12-01 (lane r17-session-cnn): the public Session's conv_block / conv_linear now drain the "
+                            "session queue before the x_cnn entry and wait for it (sequence/model_device_dispatch.mojo "
+                            "SESSION_OPEN sets cnn_other_queue), so part conv changes on the GPU columns (it was a race); "
+                            "fixture sizes unchanged",
+    "x-cnn-trainer": "2026-12-01 (lane r17-session-cnn): a NaN in the predicted probabilities or the trained weights is the "
+                     "one word 0x7FC00000 (sequence/cnn_classifier_program.mojo _proba_canon); proba, infer and batch "
+                     "change on the wide fixture on the NVIDIA, AMD and CPU columns; fixture sizes unchanged",
 }
 
 

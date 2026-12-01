@@ -72,7 +72,8 @@ comptime NAN_CANON_BITS: UInt32 = 0x7FC00000
 # hold floats): the dequantize and widening doors gemm/host/linalg_native.mojo (a passed-through input NaN); qr /
 # svdvals / eigen (decomposition/linalg_door_impl.mojo); estimator outputs that leave through a raw
 # `enqueue_copy(dst_ptr=...)` or a private `download_f32` (kernel_methods, mixture, gaussian_process, cholesky,
-# x_cnn, x_ann distances, resample statistics, embedding); the cross-entropy gradient training/estimator.mojo;
+# x_cnn (its layer entries; CNNClassifier's predict and fit downloads take the pass since lane r17-session-cnn,
+# sequence/cnn_classifier_program.mojo _proba_canon), x_ann distances, resample statistics, embedding); the cross-entropy gradient training/estimator.mojo;
 # state exports through plain `download_f32_into` (byte-LM state and gradients).
 comptime NAN_CANON_ON = (
     not is_defined["MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF"]() and GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
