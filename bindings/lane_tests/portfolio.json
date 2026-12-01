@@ -1,0 +1,7 @@
+{
+ "_doc": [
+  "DECLARED: the families each lane TESTS (lane nf-portfolio-rsf, 2026-12-01; tools/release_families.py module docstring, 'A LANE MAY DECLARE WHAT IT TESTS'; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md). mojolearn.portfolio (portfolio.py) connects only the portfolio images (`_mojolearn_x_portfolio`, `_mojolearn_x_portfolio_host`) at its import: portfolio. The portfolio images compile optimize/qp_body.mojo in, so a change there rebuilds the portfolio family too (its source closure says so); the lanes still test only the portfolio images."
+ ],
+ "fn-portfolio-qp": "portfolio",
+ "fn-portfolio-risk-parity": "portfolio"
+}
