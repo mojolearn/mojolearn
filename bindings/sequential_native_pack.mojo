@@ -59,6 +59,7 @@ from bindings.sequential_language_model_unpack import (  # lane p090n-bytelm
     language_model_input_shape,
     sequential_language_model_layers,
     sequential_language_model_parameters,
+    sequential_next_tokens,
     LM_ARG_DEVICE,
     LM_ARG_MODE,
     LM_ARG_PARAMETERS,
@@ -261,6 +262,9 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
                     result = sequential_step(mods, model, args, part, context)
                 elif name == "forward_train":
                     result = sequential_forward_train(mods, model, args, context)
+                elif name == "next_tokens":
+                    # lane p090n-bytelm: a language model's greedy next token of each row, one native predict
+                    result = sequential_next_tokens(mods, model, args, context)
                 elif name == "language_model":
                     # lane p090n-bytelm: LanguageModel(...) with the Sequential class as `model` (admitted by
                     # sequential_admit's class branch): a new Sequential constructed as Sequential(numeric_mode,

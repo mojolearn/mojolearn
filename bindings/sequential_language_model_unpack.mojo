@@ -44,8 +44,16 @@ from bindings.sequential_keys_unpack import sequential_keys
 from bindings.sequential_arrays_door import sequential_array, sequential_address, sequential_input
 from bindings.admitted_sequence_door import admit_nd_f32
 from bindings.byte_lm_metadata_pyapi_run import _config_names
+from bindings.py_balanced import py_get
+from bindings.sequential_arrays_door import sequential_x_snapshot
+from bindings.sequential_execution_pack import sequential_entries, _sequential_lengths, _sequential_resident_block
+from core.cast_in import CastIn
 from autograd.block_step_ops import OPS_ATTN_STEP, block_weight_sizes, block_offsets, block_guard
 from autograd.model_execution import model_counts_native
+from autograd.model import OUT_NEXT_TOKEN
+from autograd.model_blocks import LAYER_LM_HEAD
+from autograd.model_descriptor import MODEL_PREDICT, model_descriptor_words
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute
 
 # LanguageModel's argument tuple, as python/mojolearn/_x_sequence_language_model.py passes it
 comptime LM_ARG_CONFIG = 0
@@ -398,3 +406,64 @@ def sequential_language_model_parameters(mut mods: NativeModules, model: PythonO
     py_setitem(fields, nk[].k_loss_curve_, Python.list())
     py_setitem(fields, nk[].k__fit_state, PythonObject(None))
     py_setitem(fields, nk[].k__imported, True)
+
+
+# ---------------------------------------------------------------- next_tokens
+def sequential_next_tokens(mut mods: NativeModules, model: PythonObject, args: PythonObject,
+                           context: PythonObject) raises -> PythonObject:
+    """`Sequential.next_tokens(X, lengths)`: the (n_samples,) int32 greedy next token of each row of a fitted model
+    ending in lm_head: at the row's last position, or with `lengths` at position lengths[i] - 1, the vocabulary id
+    of the largest logit, the lowest id on ties. One native predict with OUT_NEXT_TOKEN (autograd/model.mojo): the
+    logits stay on the executor and only the ids come down. X is admitted as the label predict admits it
+    (sequential_predict_seg_labels); `lengths` are whole numbers from 1 to the sequence length, checked here."""
+    var nk = sequential_keys()
+    var fields = sequential_fields(model)
+    if len(args) != 2:
+        raise Error("TypeError: Sequential.next_tokens received the wrong number of arguments")
+    if not py_contains(fields, nk[].k_params_):
+        raise Error("call fit, train_step or load_state_dict before next_tokens")
+    var layers = py_item(fields, nk[].k__layers)
+    var sample = py_get(fields, nk[].k__sample_shape)
+    var refusal = String("next_tokens needs a language model: input_shape (length,) token ids and a final lm_head")
+    if sample is None or len(sample) != 1 or len(layers) < 1:
+        raise Error(refusal)
+    if Int(py=layers[len(layers) - 1][0]) != LAYER_LM_HEAD:
+        raise Error(refusal)
+    var length = Int(py=sample[0])
+    var x_snapshot = sequential_x_snapshot(mods, args[0], "X", context)
+    var x = x_snapshot.keep
+    if len(x_snapshot.shape) != 2 or x_snapshot.source.cols != length:
+        raise Error("X must be (n_samples, " + String(length) + ") token ids")
+    var rows = x_snapshot.source.rows
+    var positions = _sequential_lengths(args[1], rows, context)
+    if positions is not None:
+        var p = _F32P(unsafe_from_address=Int(py=sequential_address(positions)))
+        for r in range(rows):  # driver-loop: over the caller's row lengths (host admission, before any launch)
+            var v = p[r]
+            if not (v >= Float32(1)) or v > Float32(length) or Float32(Int(v)) != v:
+                raise Error("lengths must be whole numbers from 1 to " + String(length))
+        _ = positions  # p reads its storage
+    var entries = sequential_entries(model, context)
+    mods.released()
+    var params = py_item(fields, nk[].k_params_)
+    var description_owner = sequential_native_description(mods, model, py_item(fields, nk[].k_n_features_in_), sample)
+    var description = description_owner.downcast_value_ptr[SequentialDescription]()
+    ref native_program = description[].program
+    ref native_table = description[].scalars
+    var sources: List[CastIn] = [x_snapshot.source]
+    var provider = py_item(entries, nk[].k_native_model_provider)
+    var out = sequential_array(mods, Python.tuple(rows), py_item(context, nk[].k_int32), context)
+    var addresses: List[Int] = [0, Int(py=sequential_address(params)), Int(py=sequential_address(out))]
+    if positions is not None:
+        addresses.append(Int(py=sequential_address(positions)))
+    var options: List[Int] = [rows, 4096, OUT_NEXT_TOKEN]
+    # the model's resident float32 weight block, as every predict names it
+    options.extend(_sequential_resident_block(mods, model, fields, params, context, False))
+    var words = model_descriptor_words(native_program, options, sources)
+    _ = neural_descriptor_execute(provider, MODEL_PREDICT, addresses, words, native_table)
+    mods.released()
+    _ = description_owner^
+    _ = x^
+    _ = params^
+    _ = positions^
+    return out

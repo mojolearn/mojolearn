@@ -10,6 +10,7 @@ from autograd.model import (
     FS_EPOCH, FS_SOURCE, IP64, SPEC2_HEADER, SPEC2_VERSION, FitConfig, FitValidation, ModelSpec, model_fit,
     model_fit_state, model_fit_state_source, model_predict, parse_model,
     OUT_AUTOCAST_F16,  # lane fp16-infer-1
+    OUT_NEXT_TOKEN,  # lane p090n-bytelm
     FS_STEP, model_step_state, model_forward_train,  # lane p090n-step
 )
 from autograd.batch_source import (
@@ -377,8 +378,15 @@ def model_predict_native[E: Exec](
                                        model_fptr(addrs[2], "out"), model_seed(ip, 1), ip[3], tf_lengths)
         raise Error("model_predict: requires 3 addresses (4 with sequence lengths) and 3 integer parameters")
     var lengths = Optional[FP]()
+    var positions = 0  # lane p090n-bytelm
     if len(addrs) == base + 1 and addrs[base] != 0:
-        lengths = Optional[FP](model_fptr(addrs[base], "lengths"))
+        # lane p090n-bytelm: a next-token predict's fourth address holds its rows' lengths, which choose the position
+        # of each row's next token (the forward reads no lengths: causal attention never sees later positions);
+        # tested only when a fourth address is given
+        if not labels and (ip[2] == OUT_NEXT_TOKEN or ip[2] == OUT_AUTOCAST_F16 + OUT_NEXT_TOKEN):
+            positions = addrs[base]
+        else:
+            lengths = Optional[FP](model_fptr(addrs[base], "lengths"))
     var spec = parse_model(prog, model_float_words(table))
     var n = ip[0]
     if resident:
@@ -392,7 +400,7 @@ def model_predict_native[E: Exec](
     # lane small-fixes-1: model_predict returns the words it wrote (n * 2, n, n * outputs, or n * pixels for
     # OUT_SEG_ARGMAX); the compare chain that recomputed them here is gone
     return model_predict(ex, spec, source, n, model_fptr(addrs[1], "params"), model_fptr(addrs[2], "out"), ip[1],
-                         ip[2], 0, 0, 0, lengths, resident)
+                         ip[2], 0, 0, 0, lengths, resident, positions)
 
 
 def _resident_admit(spec: ModelSpec, count: Int, half: Bool, block_half: Bool) raises:
