@@ -33,7 +33,7 @@ in a fixed order, so a jet has the same bits on every vendor and on the host.
 # K = 7, 8; inlined at every one of its ~670 sites per Laplace unit (K = 8) it made the four Laplace compile units run past
 # the runner's 50-minute step (build-20261129/nlme-light-1-compile). So at third order each of jadd, jsub, jscale,
 # jmul and jchain is ONE plain-def instantiation per (K, T, S) (`_j*_called`), called with its operands' and its
-# result's words in the thread's workspace op slots on NVIDIA, AMD and the host column, in the jets' own storage on Apple
+# result's words in the thread's workspace op slots on NVIDIA, AMD and the host column, by reference with a `mut dst` on Apple (`_third_ref`)
 # (lane nlme-gpu-frame-1: `NlmeArena`, `_third`); the arithmetic stays the one `@always_inline` body (`_j*_body`), so every other order (FO, FOCE,
 # FOCEI, SAEM, predict, simulate, the Laplace objective's first- and second-order passes) inlines exactly the code
 # it inlined before (the `comptime if` folds away). Same bits: the ops are pinned (identical_mul is never fused,
@@ -136,7 +136,7 @@ comptime JetWords = MutPointer[Float32, MutAnyOrigin]
 # lane index forced every inlined site's jet into its own frame slot: run of 673f09157a, the MK3 / MKX Laplace
 # launches refused with CUDA_ERROR_INVALID_VALUE). Third-order ops use the first three jets of `jw` (operand a,
 # operand b, result): fixed slots reused by every op, so no op site keeps memory of its own (NVIDIA, AMD, host; on Apple
-# the third-order ops use the jets' own words and these slots are not touched). Register-passable
+# the third-order ops take the jets by reference, `_third_ref`, and these slots are not touched). Register-passable
 # (x_neighbors/graph_par.mojo `GA`'s form): it crosses a call as its two words, never through a reference (the RULE
 # beside `_jadd_called`). Its pointer fields are untracked-origin pointers (a struct field cannot expose AnyOrigin:
 # box compile of 2408c481ee; GA's FPU form), handed out as the family's any-origin JetWords by `ew()` / `jw()`; no
@@ -216,7 +216,7 @@ def _third[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: F
     writes the result's words through raw word pointers (no struct field is accessed through a reference across the
     call: the RULE beside `_jadd_called`). On NVIDIA, AMD and the host column the words go through the thread's three
     fixed op slots in its workspace (`NlmeArena`, slots a, b, r): no op site holds memory of its own. On Apple the
-    called body reads and writes the jets' own words (`_third_own`). The two forms before kept per-site memory in
+    called body takes the jets by reference and writes a `mut dst` (`_third_ref`, the ebf4c6e11d form). The two forms before kept per-site memory in
     the kernel's frame (three Arrays per site, 42b67a4435; the operands' and result's own storage, whose addresses
     made each site's jets memory-resident, 42aec9686b) and the Laplace kernels at widths MK3 and MKX ran the device
     out of memory with one subject (jobs nvc-measure-20261130T164711Z-e7eb80, -171518Z-610fa4). Same bits: the
@@ -228,17 +228,72 @@ def _third[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: F
     # NVIDIA kernel frame; the words and the one body are the same in both forms, so the bits are the same.
     # TARGET_HAS_APPLE_GPU is per build: in the Apple wheel the host column's third-order ops take the own-words form
     # too (its workspace is still `host_task_arena`); the NVIDIA and AMD wheels' host columns take the op slots.
+    # APPLE, call form (lane nlme-apple-laplace-1, 2026-11-30, measured on the laptop GPU, Apple M4, metal
+    # 32023.883, base NLME unit swapped into the installed wheel): with the ebf4c6e11d form (the called bodies take
+    # the jets by reference and write a `mut dst`: `_third_ref`) the first Laplace fit at width MK returns in 101 s
+    # with the CPU's OFV exactly (-24.81540820002556); with the raw-word form of nlme-bits-1 (21f295b211: operand and
+    # result words copied through pointers around every op) it did not return in 9 minutes, the process waiting in the
+    # driver's pipeline compile (~/mojolearn-evidence/apple-verify-504480fa9d/case4-ebf4c6e11d.log, laplace-21f.log).
+    # The raw-word form exists for an NVIDIA miscompile (the RULE beside `_jadd_called`); Apple never needed it.
     comptime if TARGET_HAS_APPLE_GPU:
-        return _third_own[K, T, S, OP](a, b, c0, c1, c2, c3)
+        return _third_ref[K, T, S, OP](a, b, c0, c1, c2, c3)
     else:
         return _third_slots[K, T, S, OP](a, b, c0, c1, c2, c3, ar)
 
 
+# TOMBSTONE: `jet_words_of` and `_third_own` (the Apple third-order form over the jets' own words, 34443620be) deleted
+# 2026-11-30 by lane nlme-apple-laplace-1: the Apple build takes `_third_ref` (the ebf4c6e11d call form), the only
+# form whose Laplace pipeline compile finished on the laptop GPU. Recoverable at this commit's parent.
+
+
 @always_inline
-def jet_words_of[K: Int, T: Int](ref j: JetN[K, T]) -> JetWords:
-    """The address of a jet's own words (no copy): a JetN is exactly `WORDS` Float32 words in layout order."""
-    comptime assert size_of[JetN[K, T]]() == 4 * JetN[K, T].WORDS, "JetN words != its size"
-    return UnsafePointer(to=j).unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]().bitcast[Float32]()
+def _third_ref[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: Float32, c1: Float32,
+                                                 c2: Float32, c3: Float32) -> JetN[K, T]:
+    """Apple: the ebf4c6e11d form: one `@no_inline` body per op taking the operands by reference and writing the
+    caller's result jet (`mut dst`), the one `_j*_body` inside."""
+    var dst = jconst[K, T](Float32(0.0))
+    comptime if OP == _OP_JADD:
+        _jadd_ref[S](a, b, dst)
+    comptime if OP == _OP_JSUB:
+        _jsub_ref[S](a, b, dst)
+    comptime if OP == _OP_JSCALE:
+        _jscale_ref[S](a, c0, dst)
+    comptime if OP == _OP_JMUL:
+        _jmul_ref[S](a, b, dst)
+    comptime if OP == _OP_JCHAIN:
+        _jchain_ref[S](a, c0, c1, c2, c3, dst)
+    return dst
+
+
+@no_inline
+def _jadd_ref[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], mut dst: JetN[K, T]):
+    """Apple, third order: `jadd`'s one called instantiation per (K, T, S) (the ebf4c6e11d form)."""
+    dst = _jadd_body[S](a, b)
+
+
+@no_inline
+def _jsub_ref[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], mut dst: JetN[K, T]):
+    """Apple, third order: `jsub`'s one called instantiation per (K, T, S) (the ebf4c6e11d form)."""
+    dst = _jsub_body[S](a, b)
+
+
+@no_inline
+def _jscale_ref[K: Int, T: Int, //, S: Bool](a: JetN[K, T], c: Float32, mut dst: JetN[K, T]):
+    """Apple, third order: `jscale`'s one called instantiation per (K, T, S) (the ebf4c6e11d form)."""
+    dst = _jscale_body[S](a, c)
+
+
+@no_inline
+def _jmul_ref[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T], mut dst: JetN[K, T]):
+    """Apple, third order: `jmul`'s one called instantiation per (K, T, S) (the ebf4c6e11d form)."""
+    dst = _jmul_body[S](a, b)
+
+
+@no_inline
+def _jchain_ref[K: Int, T: Int, //, S: Bool](a: JetN[K, T], f0: Float32, f1: Float32, f2: Float32, f3: Float32,
+                                             mut dst: JetN[K, T]):
+    """Apple, third order: `jchain`'s one called instantiation per (K, T, S) (the ebf4c6e11d form)."""
+    dst = _jchain_body[S](a, f0, f1, f2, f3)
 
 
 @always_inline
@@ -254,19 +309,6 @@ def _third_call[K: Int, T: Int, S: Bool, OP: Int](pa: JetWords, pb: JetWords, c0
         _jmul_called[K, T, S](pa, pb, pr)
     comptime if OP == _OP_JCHAIN:
         _jchain_called[K, T, S](pa, c0, c1, c2, c3, pr)
-
-
-@always_inline
-def _third_own[K: Int, T: Int, S: Bool, OP: Int](a: JetN[K, T], b: JetN[K, T], c0: Float32, c1: Float32,
-                                                 c2: Float32, c3: Float32) -> JetN[K, T]:
-    """Apple: the called body reads and writes the jets' own words."""
-    var r = jconst[K, T](Float32(0.0))
-    var pa = jet_words_of[K, T](a)
-    var pb = jet_words_of[K, T](b)
-    var pr = jet_words_of[K, T](r)
-    _third_call[K, T, S, OP](pa, pb, c0, c1, c2, c3, pr)
-    # r was written through pr by the call: named here, after it (AGENTS.md part 6)
-    return r
 
 
 @always_inline
@@ -304,7 +346,7 @@ def jadd[K: Int, T: Int, //, S: Bool](a: JetN[K, T], b: JetN[K, T]) -> JetN[K, T
 # fields through a reference parameter (operands or result). It takes scalars and raw Float32 word pointers
 # (`JetWords`), loads its operands into LOCAL jets (`jet_load_words`), runs the one inline body and stores the result
 # words (`jet_store_words`); its inline wrapper (`_third`) moves the operands' words to and from the thread's op
-# slots (`NlmeArena`) on NVIDIA, AMD and the host column, and passes the jets' own words on Apple.
+# slots (`NlmeArena`) on NVIDIA, AMD and the host column, and on Apple `_third_ref` calls the reference form `_j*_ref` instead (the Apple build only: NVIDIA needs this RULE, the Apple pipeline compile does not finish with it).
 # Measured on the L40S: with the operands built exactly, every third-order op run INLINE was exact while the same
 # body CALLED with JetN reference parameters returned ~63 % of its words with the low byte replaced by trunc(value)
 # (checks/native_tests/jet_return_device_check.mojo test_t3c_*, job nvc-measure-20261130T164157Z-f398b5: jadd host

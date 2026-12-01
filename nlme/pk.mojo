@@ -668,7 +668,7 @@ struct NlmeArenaLayout[K: Int]:
     once per fit by the backends: on NVIDIA and AMD the device one buffer of `threads x WORDS` words (the E engine words of every
     thread, thread t's at t E, then the J jet words of every thread, thread t's at cap E + t J), the host WORDS words per task; on Apple each
     device kernel holds its WORDS in its own frame (nlme/device_backend.mojo `NlmeLocalWords`; the third-order op
-    slots go unused there, nlme/jet.mojo `_third_own`).
+    slots go unused there, nlme/jet.mojo `_third_ref`).
       engine words (`ew`, contiguous): two dosing-engine regions of EDOSE words (the engine's workspace, then the
         dose modifiers: `SubjectDose` region r at r EDOSE), then the Laplace trace scratch (TRACE_WORDS at TRACE:
         nlme/subject.mojo `_laplace_trace`'s S a2, Q and Y);
