@@ -95,10 +95,36 @@ def _(ml, X, yc, yr, Xh=None):
         w=constant()), form="scalar")
 
 
+@lane("fn-causal-match")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.NearestNeighborMatch (lane nf-causal, 2026-12-01; RECORD OWED): 300 rows of `_causal_fixture`
+    matched on a score in thousandths (ties on purpose); greedy without replacement in the shuffled order (the
+    default, and random_state 9), with replacement at ratio 2, no caliper in row order. Each part digests the pairs,
+    the matched count, the caliper and the effect on the treated."""
+    Xc, t, y = _causal_fixture(300, 2, "fn-causal-match")
+    score = np.round(0.5 + 0.3 * Xc[:, 0].astype(np.float64) / (1.0 + np.abs(Xc[:, 0].astype(np.float64))), 3)
+
+    def parts(m):
+        pairs = m.match(score, t)
+        att = m.estimate_att(y, score, t)
+        return _functions_d(pairs, att, int(m.n_matched_), float(m.caliper_), m.treated_index_, m.control_index_,
+                            m.att_interval())
+
+    return _functions_resident(ml, "NearestNeighborMatch", lambda p: dict(
+        greedy=parts(ml.NearestNeighborMatch()),
+        seeded=parts(ml.NearestNeighborMatch(caliper=0.05, random_state=9)),
+        replace=parts(ml.NearestNeighborMatch(replace=True, ratio=2)),
+        plain=parts(ml.NearestNeighborMatch(caliper=None, shuffle=False))), form="scalar")
+
+
 _one_sided("fn-causal-ipw", missing="gpu",
            reason="the propensity model, trimming, overlap diagnostics and IPW run on the host cores (float64 "
                   "estimates around the CPU LogisticRegression fit); device='gpu' is refused by name")
 _one_sided("fn-causal-dr", missing="gpu",
            reason="DRLearner runs on the host cores (cross-fitted CPU LogisticRegression and LinearRegression fits, "
                   "float64 estimates); device='gpu' is refused by name")
-_batch_decl(_CAUSAL_BATCH_NA, "fn-causal-ipw", "fn-causal-dr")
+_one_sided("fn-causal-match", missing="gpu",
+           reason="NearestNeighborMatch runs on the host cores (greedy matching without replacement is sequential "
+                  "by nature; with replacement the treated rows are split across the cores); device='gpu' is "
+                  "refused by name")
+_batch_decl(_CAUSAL_BATCH_NA, "fn-causal-ipw", "fn-causal-dr", "fn-causal-match")

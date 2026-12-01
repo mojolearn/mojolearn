@@ -1,0 +1,13 @@
+diff --git a/causal/dr.mojo b/causal/dr.mojo
+index ccb3a1efab..ef62f286aa 100644
+--- a/causal/dr.mojo
++++ b/causal/dr.mojo
+@@ -162,7 +162,7 @@ def dr_fit(x: F32P, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int,
+             var base = m1p[i] - m0p[i]
+             var r0 = y[i] - m0p[i]
+             if t[i] == 1.0:
+-                phip[i] = base + (y[i] - m1p[i]) / ei
++                phip[i] = base + (y[i] - m1p[i]) / (2.0 * ei)  # SABOTAGE causal-dr (lane nf-causal): the treated residual is weighted 1 / (2 e)
+                 ap[i] = r0
+                 ttp[i] = 1.0
+             else:

@@ -9,12 +9,12 @@ natively inside that one call (lane nf-causal, 2026-12-01).
 """
 from ._causal_door import (
     CALL as _CALL, CONTEXT as _CONTEXT, PROPENSITY_FIT, PROPENSITY_PREDICT, TRIM, OVERLAP, IPW_FIT, INTERVAL,
-    DR_FIT, DR_EFFECT,
+    DR_FIT, DR_EFFECT, MATCH,
 )
 
 __all__ = [
     "LogisticRegressionPropensityModel", "compute_propensity_score", "trim_propensity", "overlap_diagnostics",
-    "OverlapResult", "IPWEstimator", "DRLearner",
+    "OverlapResult", "IPWEstimator", "DRLearner", "NearestNeighborMatch",
 ]
 
 _DEFAULT_CLIP = (1e-3, 1 - 1e-3)
@@ -477,4 +477,88 @@ class DRLearner:
         -------
         interval : tuple of two floats
         """
+        return _CALL(INTERVAL, (self.att_, self.att_stderr_, alpha), _CONTEXT)
+
+
+class NearestNeighborMatch:
+    """Nearest-neighbour matching of treated rows to control rows on a score (usually the propensity score).
+
+    Follows causalml's ``NearestNeighborMatch`` on one score column. The caliper is in standard deviations of the
+    score: a control is eligible when ``|score_t - score_c| <= caliper * std(score)`` (bound inclusive). Each treated
+    row takes its ``ratio`` eligible controls with the smallest distance; equal distances go to the control with the
+    smaller row index. Without replacement the treated rows are visited one after another (in a shuffled order when
+    ``shuffle``) and a taken control leaves the pool.
+
+    Parameters
+    ----------
+    caliper : float or None, default 0.2
+        Maximum distance in standard deviations of the score; None is no caliper.
+    replace : bool, default False
+        Whether a control may be matched to several treated rows.
+    ratio : int, default 1
+        Controls per treated row.
+    shuffle : bool, default True
+        Visit the treated rows in a shuffled order (it matters without replacement).
+    random_state : int or None, default None
+        Seed of the shuffled order; None uses 0, so a match is reproducible.
+    n_jobs : int, default -1
+        The host's cores are always used; any other value raises ValueError.
+    device : {None, 'cpu'}, default None
+
+    Attributes
+    ----------
+    treated_index_, control_index_ : Array of shape (n_pairs,), int64
+        Row indices of each matched pair (a treated row repeats once per matched control).
+    n_matched_ : int
+        Treated rows with at least one match.
+    caliper_ : float
+        The absolute caliper applied (``inf`` without a caliper).
+    att_, att_stderr_, att_pvalue_ : float
+        With an outcome: the mean over matched treated rows of ``y_t - mean(y of its controls)``, its standard error
+        ``sd / sqrt(n_matched)`` and two-sided p-value.
+
+    Examples
+    --------
+    >>> from mojolearn.causal import NearestNeighborMatch
+    >>> m = NearestNeighborMatch(caliper=None, replace=True, shuffle=False)
+    >>> treated, control = m.match([0.25, 0.5, 0.75, 0.625], [0, 1, 0, 1])
+    """
+
+    def __init__(self, caliper=0.2, replace=False, ratio=1, shuffle=True, random_state=None, n_jobs=-1, device=None):
+        self.caliper = caliper
+        self.replace = replace
+        self.ratio = ratio
+        self.shuffle = shuffle
+        self.random_state = random_state
+        self.n_jobs = n_jobs
+        self.device = device
+
+    def match(self, score, treatment):
+        """Match each treated row to control rows.
+
+        Parameters
+        ----------
+        score : array-like of shape (n_samples,)
+            The matching score of every row.
+        treatment : array-like of shape (n_samples,)
+            Treatment indicator (0 or 1).
+
+        Returns
+        -------
+        treated_index, control_index : Array of shape (n_pairs,), int64
+        """
+        return _CALL(MATCH, (self, score, treatment, None, False), _CONTEXT)
+
+    def estimate_att(self, y, score, treatment):
+        """Match, then estimate the average treatment effect on the treated.
+
+        Returns
+        -------
+        att : float
+        stderr : float
+        """
+        return _CALL(MATCH, (self, score, treatment, y, True), _CONTEXT)
+
+    def att_interval(self, alpha=0.05):
+        """Normal confidence interval of the fitted ATT at level ``1 - alpha``."""
         return _CALL(INTERVAL, (self.att_, self.att_stderr_, alpha), _CONTEXT)

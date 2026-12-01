@@ -6,5 +6,6 @@
   "python/mojolearn/_causal_door.py, and nothing of another family."
  ],
  "fn-causal-ipw": "causal",
- "fn-causal-dr": "causal"
+ "fn-causal-dr": "causal",
+ "fn-causal-match": "causal"
 }
