@@ -114,12 +114,16 @@ def _no_molecules():
 @lane("fn-neuralops-mpnn")
 def _(ml, X, yc, yr, Xh=None):
     """mpnn forward and mpnn_backward on two molecules (single, double, triple and aromatic bonds; H, C, N, O, Cl
-    atoms), hidden width 6, two outputs: two rounds, and zero rounds (the readout of the embedding alone)."""
+    atoms), hidden width 4, two outputs: two rounds and two Set2Set steps with mean aggregation; one round, one
+    Set2Set step with add aggregation; zero rounds (Set2Set over the embedding alone)."""
     g = _no_molecules()
-    h, o = 6, 2
-    shapes = {"lin_in.weight": (h, 16), "lin_in.bias": (1, h), "msg_node.weight": (h, h),
-              "msg_edge.weight": (h, 4), "msg_edge.bias": (1, h), "upd_node.weight": (h, h),
-              "upd_msg.weight": (h, h), "upd_msg.bias": (1, h), "lin_out.weight": (o, h), "lin_out.bias": (1, o)}
+    h, o = 4, 2
+    shapes = {"lin0.weight": (h, 16), "lin0.bias": (1, h), "conv.nn.weight": (h * h, 4), "conv.nn.bias": (1, h * h),
+              "conv.lin.weight": (h, h), "conv.bias": (1, h), "gru.weight_ih_l0": (3 * h, h),
+              "gru.weight_hh_l0": (3 * h, h), "gru.bias_ih_l0": (1, 3 * h), "gru.bias_hh_l0": (1, 3 * h),
+              "set2set.lstm.weight_ih_l0": (4 * h, 2 * h), "set2set.lstm.weight_hh_l0": (4 * h, h),
+              "set2set.lstm.bias_ih_l0": (1, 4 * h), "set2set.lstm.bias_hh_l0": (1, 4 * h),
+              "lin1.weight": (h, 2 * h), "lin1.bias": (1, h), "lin2.weight": (o, h), "lin2.bias": (1, o)}
     params = {}
     for k, s in shapes.items():  # glue: the fixture's parameters, by name
         a = _no_w(X, s[0], s[1], "fn-neuralops:mp:" + k, 0.4)
@@ -127,15 +131,19 @@ def _(ml, X, yc, yr, Xh=None):
     go = _functions_mat(X, 2, o, "fn-neuralops:mpgo")
     no = ml.neuralops
     return _functions_resident(ml, "neuralops.mpnn", lambda p: dict(
-        two_rounds=_functions_d(no.mpnn(g, params, steps=2), no.mpnn_backward(p(go), g, params, steps=2)),
-        no_rounds=_functions_d(no.mpnn(g, params, steps=0), no.mpnn_backward(p(go), g, params, steps=0))),
-        form="scalar")
+        two_rounds=_functions_d(no.mpnn(g, params, steps=2, processing_steps=2),
+                                no.mpnn_backward(p(go), g, params, steps=2, processing_steps=2)),
+        add_aggr=_functions_d(no.mpnn(g, params, steps=1, processing_steps=1, aggr="add"),
+                              no.mpnn_backward(p(go), g, params, steps=1, processing_steps=1, aggr="add")),
+        no_rounds=_functions_d(no.mpnn(g, params, steps=0, processing_steps=1),
+                               no.mpnn_backward(p(go), g, params, steps=0, processing_steps=1))), form="scalar")
 
 
 @lane("fn-neuralops-operators")
 def _(ml, X, yc, yr, Xh=None):
     """spectral_conv1d forward and backward on a 16-point radix line (2 x 3 channels in, 4 out, 5 modes) and a
-    7-point Bluestein line (3 modes); deeponet forward and backward with relu (two branch and two trunk layers)
+    7-point Bluestein line (3 modes); spectral_conv2d forward and backward on an 8 x 6 plane (modes (2, 3)) and a
+    7 x 5 Bluestein plane (modes (3, 2)); deeponet forward and backward with relu (two branch and two trunk layers)
     and with tanh (one layer each)."""
     no = ml.neuralops
     xa = np.ascontiguousarray(_functions_mat(X, 6, 16, "fn-neuralops:sx").reshape(2, 3, 16))
@@ -151,6 +159,12 @@ def _(ml, X, yc, yr, Xh=None):
     tw = [_no_w(X, 4, 2, "fn-neuralops:tw0"), _no_w(X, 5, 4, "fn-neuralops:tw1")]
     tb = [_no_v(X, 4, "fn-neuralops:tb0"), _no_v(X, 5, "fn-neuralops:tb1")]
     dg = _functions_mat(X, 3, 11, "fn-neuralops:dg")
+    x2 = np.ascontiguousarray(_functions_mat(X, 2 * 2 * 8, 6, "fn-neuralops:x2").reshape(2, 2, 8, 6))
+    w2 = np.ascontiguousarray(_no_w(X, 2 * 3 * 4 * 3, 2, "fn-neuralops:w2").reshape(2, 3, 4, 3, 2))
+    g2 = np.ascontiguousarray(_functions_mat(X, 2 * 3 * 8, 6, "fn-neuralops:g2").reshape(2, 3, 8, 6))
+    x3 = np.ascontiguousarray(_functions_mat(X, 7, 5, "fn-neuralops:x3").reshape(1, 1, 7, 5))
+    w3 = np.ascontiguousarray(_no_w(X, 1 * 2 * 6 * 2, 2, "fn-neuralops:w3").reshape(1, 2, 6, 2, 2))
+    g3 = np.ascontiguousarray(_functions_mat(X, 2 * 7, 5, "fn-neuralops:g3").reshape(1, 2, 7, 5))
     # the one-layer nets of the tanh part: a 4-wide branch layer (the first four rows of bw[0]) and the trunk's
     # first layer
     tb1w = [np.ascontiguousarray(bw[0][:4])]
@@ -161,6 +175,9 @@ def _(ml, X, yc, yr, Xh=None):
         spectral=_functions_d(no.spectral_conv1d(p(xa), wa), no.spectral_conv1d_backward(p(ga), p(xa), wa)),
         spectral_bluestein=_functions_d(no.spectral_conv1d(p(xb), wb),
                                         no.spectral_conv1d_backward(p(gb), p(xb), wb)),
+        spectral2d=_functions_d(no.spectral_conv2d(p(x2), w2), no.spectral_conv2d_backward(p(g2), p(x2), w2)),
+        spectral2d_bluestein=_functions_d(no.spectral_conv2d(p(x3), w3),
+                                          no.spectral_conv2d_backward(p(g3), p(x3), w3)),
         deeponet_relu=_functions_d(no.deeponet(p(u), p(yq), bw, bb, tw, tb, 0.3),
                                    no.deeponet_backward(p(dg), p(u), p(yq), bw, bb, tw, tb, 0.3)),
         deeponet_tanh=_functions_d(no.deeponet(p(u), p(yq), tb1w, tb1b, tw1w, tw1b, -0.2, activation="tanh"),

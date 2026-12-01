@@ -27,13 +27,17 @@ FAMILIES = (
             "neuralops.gcn_conv", "neuralops.gcn_conv_backward", "neuralops.sage_conv",
             "neuralops.sage_conv_backward", "neuralops.gat_conv", "neuralops.gat_conv_backward",
             "neuralops.gin_conv", "neuralops.gin_conv_backward", "neuralops.mpnn", "neuralops.mpnn_backward",
-            "neuralops.spectral_conv1d", "neuralops.spectral_conv1d_backward", "neuralops.deeponet",
+            "neuralops.spectral_conv1d", "neuralops.spectral_conv1d_backward", "neuralops.spectral_conv2d",
+            "neuralops.spectral_conv2d_backward", "neuralops.deeponet",
             "neuralops.deeponet_backward",
         ),
         display="the graph layers, the molecular message-passing network and the neural operators of "
                 "mojolearn.neuralops",
         host_modules=(
-            "neuralops/no_fold.mojo", "neuralops/no_body.mojo", "neuralops/no_plan.mojo",
+            "neuralops/no_fold.mojo", "neuralops/no_graph_fold.mojo", "neuralops/no_graph_build.mojo",
+            "neuralops/no_cells.mojo", "neuralops/no_body.mojo", "neuralops/no_plan.mojo",
+            "gemm/checks/gemm_oracle.mojo", "gemm/host/gemm_oracle.mojo", "gemm/contract.mojo",
+            "mamba/host/gen/gemm_identical_parts.mojo", "checks/rtf_seam.mojo",
             "neuralops/host/no_host.mojo", "pde/neuralops_spectral.mojo", "pde/pde_body.mojo",
             "chem/neuralops_features.mojo", "chem/graph.mojo",
             "x_fft/fft_body.mojo", "x_fft/fft_plan.mojo", "x_fft/host/fft_host.mojo", "x_fft/fft_tables.mojo",
@@ -53,10 +57,10 @@ TRAINING_LANE_NAMES = {
                           "weights, an isolated node, a node with no incoming edge",
     "fn-neuralops-gat": "gat_conv forward and backward: one and three heads, concatenated and averaged, with and "
                         "without self loops",
-    "fn-neuralops-mpnn": "mpnn and mpnn_backward over a hand-made molecular graph record (two molecules, every bond "
-                         "type), zero and two rounds",
-    "fn-neuralops-operators": "spectral_conv1d and deeponet forward and backward: a radix and a Bluestein length, "
-                              "relu and tanh nets",
+    "fn-neuralops-mpnn": "mpnn and mpnn_backward (edge network, GRU, Set2Set) over a hand-made molecular graph "
+                         "record (two molecules, every bond type): mean and add aggregation, zero to two rounds",
+    "fn-neuralops-operators": "spectral_conv1d, spectral_conv2d and deeponet forward and backward: radix and "
+                              "Bluestein lengths, relu and tanh nets",
 }
 PUBLIC_PENDING_LANES = {
     "fn-neuralops-graph": "no reference",

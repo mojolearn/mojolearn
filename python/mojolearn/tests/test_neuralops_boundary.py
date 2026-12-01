@@ -44,6 +44,17 @@ def _gcn_dense(x, w, b, n, improved=False):
     return (dis[:, None] * a * dis[None, :]) @ (x.astype(np.float64) @ w.T.astype(np.float64)) + b
 
 
+def test_gcn_without_normalize_adds_no_loops():
+    """PyG: the self loops belong to gcn_norm; normalize=False propagates the raw edges."""
+    x, w = _x(), _w(3, 6)
+    got = _a(neuralops.gcn_conv(x, EI, w, normalize=False))
+    z = x.astype(np.float64) @ w.T
+    want = np.zeros_like(z)
+    for s, t in EI.T:  # glue (test oracle): the edges as given
+        want[t] += z[s]
+    np.testing.assert_allclose(got, want, rtol=1e-5, atol=1e-5)
+
+
 def test_gcn_conv_is_the_normalised_propagation():
     x, w, b = _x(), _w(3, 6), np.float32([0.1, -0.2, 0.3])
     got = _a(neuralops.gcn_conv(x, EI, w, b))
@@ -143,21 +154,54 @@ def _molecules():
 
 
 def _mpnn_params(h=3, o=2):
-    shapes = {"lin_in.weight": (h, 16), "lin_in.bias": (h,), "msg_node.weight": (h, h), "msg_edge.weight": (h, 4),
-              "msg_edge.bias": (h,), "upd_node.weight": (h, h), "upd_msg.weight": (h, h), "upd_msg.bias": (h,),
-              "lin_out.weight": (o, h), "lin_out.bias": (o,)}
+    shapes = {"lin0.weight": (h, 16), "lin0.bias": (h,), "conv.nn.weight": (h * h, 4), "conv.nn.bias": (h * h,),
+              "conv.lin.weight": (h, h), "conv.bias": (h,), "gru.weight_ih_l0": (3 * h, h),
+              "gru.weight_hh_l0": (3 * h, h), "gru.bias_ih_l0": (3 * h,), "gru.bias_hh_l0": (3 * h,),
+              "set2set.lstm.weight_ih_l0": (4 * h, 2 * h), "set2set.lstm.weight_hh_l0": (4 * h, h),
+              "set2set.lstm.bias_ih_l0": (4 * h,), "set2set.lstm.bias_hh_l0": (4 * h,), "lin1.weight": (h, 2 * h),
+              "lin1.bias": (h,), "lin2.weight": (o, h), "lin2.bias": (o,)}
     rng = _rng(21)
     return {k: (0.3 * rng.standard_normal(s)).astype(np.float32) for k, s in shapes.items()}
 
 
 def test_mpnn_returns_one_row_per_molecule_and_named_gradients():
     params = _mpnn_params()
-    y = _a(neuralops.mpnn(_molecules(), params, steps=2))
+    y = _a(neuralops.mpnn(_molecules(), params, steps=2, processing_steps=2))
     assert y.shape == (2, 2)
-    grads = neuralops.mpnn_backward(np.ones((2, 2), np.float32), _molecules(), params, steps=2)
+    grads = neuralops.mpnn_backward(np.ones((2, 2), np.float32), _molecules(), params, steps=2, processing_steps=2)
     assert sorted(grads) == sorted(params)
     for k, v in grads.items():  # glue (test): every gradient has its parameter's shape
         assert np.asarray(v).shape == params[k].shape
+
+
+def test_mpnn_last_layer_identity():
+    """y - lin2.bias is linear in lin2.weight: <g, y - b> = <dW2, W2>, and dlin2.bias = the column sums of g."""
+    params = _mpnn_params()
+    g = _rng(5).standard_normal((2, 2)).astype(np.float32)
+    y = _a(neuralops.mpnn(_molecules(), params, steps=1, processing_steps=2, aggr="add"))
+    grads = neuralops.mpnn_backward(g, _molecules(), params, steps=1, processing_steps=2, aggr="add")
+    lhs = float(np.sum(g.astype(np.float64) * (y - params["lin2.bias"])))
+    rhs = float(np.sum(np.asarray(grads["lin2.weight"], np.float64) * params["lin2.weight"]))
+    assert abs(lhs - rhs) < 1e-4 * max(1.0, abs(lhs))
+    np.testing.assert_allclose(_a(grads["lin2.bias"]), g.sum(axis=0), rtol=1e-5, atol=1e-6)
+
+
+def test_spectral_conv2d_is_the_truncated_rfft2_product():
+    rng = _rng(31)
+    x = rng.standard_normal((2, 3, 8, 6)).astype(np.float32)
+    w = (0.3 * rng.standard_normal((3, 2, 4, 3, 2))).astype(np.float32)
+    y = _a(neuralops.spectral_conv2d(x, w))
+    wc = w[..., 0].astype(np.float64) + 1j * w[..., 1]
+    xf = np.fft.rfft2(x.astype(np.float64))
+    out = np.zeros((2, 2, 8, 4), complex)
+    out[:, :, :2, :3] = np.einsum("bixy,ioxy->boxy", xf[:, :, :2, :3], wc[:, :, :2])
+    out[:, :, -2:, :3] = np.einsum("bixy,ioxy->boxy", xf[:, :, -2:, :3], wc[:, :, 2:])
+    np.testing.assert_allclose(y, np.fft.irfft2(out, s=(8, 6)), rtol=1e-4, atol=1e-5)
+    g = rng.standard_normal((2, 2, 8, 6)).astype(np.float32)
+    gx, gw = neuralops.spectral_conv2d_backward(g, x, w)
+    gy = float(np.sum(g.astype(np.float64) * y))
+    assert abs(gy - float(np.sum(np.asarray(gx, np.float64) * x))) < 1e-4 * max(1.0, abs(gy))
+    assert abs(gy - float(np.sum(np.asarray(gw, np.float64) * w))) < 1e-4 * max(1.0, abs(gy))
 
 
 @pytest.mark.parametrize("call,match", [
@@ -174,7 +218,10 @@ def test_mpnn_returns_one_row_per_molecule_and_named_gradients():
     (lambda: neuralops.deeponet(np.ones((2, 3), np.float32), np.ones((4, 1), np.float32), [_w(5, 3)],
                                 [np.zeros(5, np.float32)], [_w(5, 1)], [np.zeros(5, np.float32)],
                                 activation="gelu"), "activation"),
-    (lambda: neuralops.mpnn(_molecules(), {}, steps=1), "lin_in.weight"),
+    (lambda: neuralops.mpnn(_molecules(), {}, steps=1), "lin0.weight"),
+    (lambda: neuralops.mpnn(_molecules(), _mpnn_params(), aggr="max"), "aggr"),
+    (lambda: neuralops.spectral_conv2d(np.ones((1, 2, 8, 6), np.float32), np.zeros((2, 3, 4, 4, 2), np.float32)),
+     "modes2"),
 ])
 def test_refusals_name_the_problem(call, match):
     with pytest.raises((ValueError, TypeError), match=match):
@@ -191,3 +238,18 @@ def test_device_cpu_matches_default_bits():
     a = _a(neuralops.gcn_conv(x, EI, w))
     b = _a(neuralops.gcn_conv(x, EI, w, device="cpu"))
     assert a.tobytes() == b.tobytes()
+
+
+def test_one_body_with_the_layer_classes():
+    """mojolearn.GCNConv / SAGEConv (x_cnn) and these functions run one body (the shared graph fold, the pinned
+    GEMM contract's cell, the same bias and root order): on the same weights they return the same words."""
+    import mojolearn
+    x, w, b = _x(), _w(3, 6), np.float32([0.1, -0.2, 0.3])
+    conv = mojolearn.GCNConv(6, 3, random_state=0)
+    conv.load_state_dict({"lin.weight": w, "bias": b})
+    assert np.asarray(conv.forward(x, EI)).tobytes() == _a(neuralops.gcn_conv(x, EI, w, b)).tobytes()
+    wl, wr = _w(2, 6, 4), _w(2, 6, 5)
+    bl = np.float32([0.5, -0.5])
+    sage = mojolearn.SAGEConv(6, 2, random_state=0)
+    sage.load_state_dict({"lin_l.weight": wl, "lin_l.bias": bl, "lin_r.weight": wr})
+    assert np.asarray(sage.forward(x, EI)).tobytes() == _a(neuralops.sage_conv(x, EI, wl, bl, wr)).tobytes()

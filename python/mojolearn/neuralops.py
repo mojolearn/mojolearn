@@ -5,9 +5,9 @@
 Graph convolutions over an edge list in PyTorch Geometric's convention (``edge_index`` of shape ``(2, E)``, row 0
 the source nodes, row 1 the target nodes): `gcn_conv` (Kipf and Welling), `sage_conv` (GraphSAGE with mean
 aggregation), `gat_conv` (graph attention, one or several heads) and `gin_conv` (the graph isomorphism network with
-a two-layer perceptron). A molecular message-passing network, `mpnn`, over the molecular graphs that
-:func:`mojolearn.chem.read_smiles` returns. Two neural operators: the Fourier neural operator's spectral
-convolution, `spectral_conv1d`, and `deeponet`.
+a two-layer perceptron). A molecular message-passing network, `mpnn` (edge network, GRU update, Set2Set readout),
+over the molecular graphs that :func:`mojolearn.chem.read_smiles` returns. Two neural operators: the Fourier neural
+operator's spectral convolution, `spectral_conv1d` and `spectral_conv2d`, and `deeponet`.
 
 Each layer has a ``*_backward`` function that returns the gradients of a loss with respect to the inputs and the
 parameters, given the gradient with respect to the output, so a training loop can be written around them. The
@@ -37,7 +37,7 @@ from . import _native_family_bridge as _no_bridge
 __all__ = [
     "gcn_conv", "gcn_conv_backward", "sage_conv", "sage_conv_backward", "gat_conv", "gat_conv_backward",
     "gin_conv", "gin_conv_backward", "mpnn", "mpnn_backward", "spectral_conv1d", "spectral_conv1d_backward",
-    "deeponet", "deeponet_backward",
+    "spectral_conv2d", "spectral_conv2d_backward", "deeponet", "deeponet_backward",
 ]
 
 # The neural-operator bindings (the GPU image and its CPU identical image), connected once, at this module's
@@ -77,6 +77,8 @@ _SPECTRAL = 11
 _SPECTRAL_BACKWARD = 12
 _DEEPONET = 13
 _DEEPONET_BACKWARD = 14
+_SPECTRAL2D = 15
+_SPECTRAL2D_BACKWARD = 16
 
 
 def gcn_conv(x, edge_index, weight, bias=None, *, edge_weight=None, improved=False, add_self_loops=True,
@@ -84,8 +86,9 @@ def gcn_conv(x, edge_index, weight, bias=None, *, edge_weight=None, improved=Fal
     """The graph convolution of Kipf and Welling, as PyTorch Geometric's ``GCNConv``.
 
     ``out = D^-1/2 (A + I) D^-1/2 (x @ weight.T) + bias``, the degree ``D`` summed over each target's incoming edge
-    weights. Self loops are added to the nodes that have none (weight 1, or 2 when `improved`); a node's existing
-    self loop keeps its weight.
+    weights. With `normalize` (and `add_self_loops`), self loops are added to the nodes that have none (weight 1,
+    or 2 when `improved`) and a node's existing self loop keeps its weight; without `normalize` the edge weights
+    are used as given, as in PyTorch Geometric.
 
     Parameters
     ----------
@@ -102,7 +105,7 @@ def gcn_conv(x, edge_index, weight, bias=None, *, edge_weight=None, improved=Fal
     improved : bool, default False
         Self loops of weight 2.
     add_self_loops : bool, default True
-        Add the self loops.
+        Add the self loops (when normalizing).
     normalize : bool, default True
         Apply the symmetric normalisation; without it the edge weights are used as they are.
     device : {None, "gpu", "cpu"}, default None
@@ -335,56 +338,68 @@ def gin_conv_backward(grad_out, x, edge_index, weight1, bias1, weight2, *, eps=0
     return _DOOR(_GIN_BACKWARD, (grad_out, x, edge_index, weight1, bias1, weight2, eps, device), _CONTEXT)
 
 
-def mpnn(graph, params, *, steps=3, device=None):
-    """A message-passing neural network over molecular graphs: one prediction per molecule.
+def mpnn(graph, params, *, steps=3, processing_steps=3, aggr="mean", device=None):
+    """The message-passing neural network of Gilmer et al. over molecular graphs, as PyTorch Geometric's QM9
+    example (``NNConv`` + ``GRU`` + ``Set2Set``): one prediction per molecule.
 
     Each atom starts from 16 features (the one-hot element among H, B, C, N, O, F, Si, P, S, Cl, Se, Br and I, the
     aromatic flag, the formal charge and the hydrogen count) and each bond from 4 (single, double, triple,
-    aromatic); every bond carries a message in both directions. With ``h_0 = relu(lin_in(x))``, each of the
-    `steps` rounds computes a message per directed bond, ``m = relu(msg_node(h_source) + msg_edge(bond))``, sums
-    the messages into each atom and updates ``h = relu(upd_msg(sum) + upd_node(h))``; the atoms of each molecule
-    are then summed and ``lin_out`` gives the prediction.
+    aromatic); every bond carries a message in both directions. ``h = relu(lin0(x))``; each of the `steps` rounds
+    runs the edge network ``m = relu(NNConv(h))`` (each bond's (hidden, hidden) matrix is ``conv.nn`` of its
+    features; messages are aggregated by `aggr`, then the root term and the bias are added) and the GRU update
+    ``h = GRU(m, h)``; Set2Set pools each molecule's atoms over `processing_steps` attention steps into a vector of
+    width 2 hidden; then ``lin2(relu(lin1(.)))``.
 
     Parameters
     ----------
     graph : record
         The molecular graph record of :func:`mojolearn.chem.read_smiles`.
     params : dict of str to array
-        The network's arrays by name: ``lin_in.weight`` (hidden, 16), ``lin_in.bias`` (hidden),
-        ``msg_node.weight`` (hidden, hidden), ``msg_edge.weight`` (hidden, 4), ``msg_edge.bias`` (hidden),
-        ``upd_node.weight`` (hidden, hidden), ``upd_msg.weight`` (hidden, hidden), ``upd_msg.bias`` (hidden),
-        ``lin_out.weight`` (out_features, hidden) and ``lin_out.bias`` (out_features).
+        The network's arrays by their PyTorch state_dict names (H the hidden width, O the outputs):
+        ``lin0.weight`` (H, 16), ``lin0.bias`` (H), ``conv.nn.weight`` (H * H, 4), ``conv.nn.bias`` (H * H),
+        ``conv.lin.weight`` (H, H), ``conv.bias`` (H), ``gru.weight_ih_l0`` (3 H, H), ``gru.weight_hh_l0``
+        (3 H, H), ``gru.bias_ih_l0`` (3 H), ``gru.bias_hh_l0`` (3 H), ``set2set.lstm.weight_ih_l0`` (4 H, 2 H),
+        ``set2set.lstm.weight_hh_l0`` (4 H, H), ``set2set.lstm.bias_ih_l0`` (4 H), ``set2set.lstm.bias_hh_l0``
+        (4 H), ``lin1.weight`` (H, 2 H), ``lin1.bias`` (H), ``lin2.weight`` (O, H), ``lin2.bias`` (O).
     steps : int, default 3
-        The number of message-passing rounds (the weights are shared between rounds).
+        The message-passing rounds (the weights are shared between rounds).
+    processing_steps : int, default 3
+        Set2Set's attention steps.
+    aggr : {"mean", "add"}, default "mean"
+        How the edge network's messages into an atom are combined.
     device : {None, "gpu", "cpu"}, default None
 
     Returns
     -------
-    mojolearn.Array of shape (molecules, out_features)
+    mojolearn.Array of shape (molecules, O)
 
     Examples
     --------
     >>> import numpy as np
     >>> from mojolearn import chem, neuralops
     >>> g = chem.read_smiles(["CCO", "c1ccccc1"])
-    >>> h = 8
-    >>> shapes = {"lin_in.weight": (h, 16), "lin_in.bias": (h,), "msg_node.weight": (h, h),
-    ...           "msg_edge.weight": (h, 4), "msg_edge.bias": (h,), "upd_node.weight": (h, h),
-    ...           "upd_msg.weight": (h, h), "upd_msg.bias": (h,), "lin_out.weight": (1, h), "lin_out.bias": (1,)}
+    >>> h = 4
+    >>> shapes = {"lin0.weight": (h, 16), "lin0.bias": (h,), "conv.nn.weight": (h * h, 4),
+    ...           "conv.nn.bias": (h * h,), "conv.lin.weight": (h, h), "conv.bias": (h,),
+    ...           "gru.weight_ih_l0": (3 * h, h), "gru.weight_hh_l0": (3 * h, h), "gru.bias_ih_l0": (3 * h,),
+    ...           "gru.bias_hh_l0": (3 * h,), "set2set.lstm.weight_ih_l0": (4 * h, 2 * h),
+    ...           "set2set.lstm.weight_hh_l0": (4 * h, h), "set2set.lstm.bias_ih_l0": (4 * h,),
+    ...           "set2set.lstm.bias_hh_l0": (4 * h,), "lin1.weight": (h, 2 * h), "lin1.bias": (h,),
+    ...           "lin2.weight": (1, h), "lin2.bias": (1,)}
     >>> params = {k: np.full(s, 0.1, np.float32) for k, s in shapes.items()}
     >>> y = neuralops.mpnn(g, params, steps=2)
     """
-    return _DOOR(_MPNN, (graph, params, steps, device), _CONTEXT)
+    return _DOOR(_MPNN, (graph, params, steps, processing_steps, aggr, device), _CONTEXT)
 
 
-def mpnn_backward(grad_out, graph, params, *, steps=3, device=None):
+def mpnn_backward(grad_out, graph, params, *, steps=3, processing_steps=3, aggr="mean", device=None):
     """The gradients of :func:`mpnn` with respect to its parameters.
 
     Parameters
     ----------
     grad_out : array of shape (molecules, out_features)
         The gradient of the loss with respect to the predictions.
-    graph, params, steps, device
+    graph, params, steps, processing_steps, aggr, device
         As for :func:`mpnn`.
 
     Returns
@@ -394,17 +409,10 @@ def mpnn_backward(grad_out, graph, params, *, steps=3, device=None):
 
     Examples
     --------
-    >>> import numpy as np
-    >>> from mojolearn import chem, neuralops
-    >>> g = chem.read_smiles(["CCO"])
-    >>> h = 4
-    >>> shapes = {"lin_in.weight": (h, 16), "lin_in.bias": (h,), "msg_node.weight": (h, h),
-    ...           "msg_edge.weight": (h, 4), "msg_edge.bias": (h,), "upd_node.weight": (h, h),
-    ...           "upd_msg.weight": (h, h), "upd_msg.bias": (h,), "lin_out.weight": (1, h), "lin_out.bias": (1,)}
-    >>> params = {k: np.full(s, 0.1, np.float32) for k, s in shapes.items()}
-    >>> grads = neuralops.mpnn_backward(np.ones((1, 1), np.float32), g, params, steps=2)
+    >>> # with g and params as in the example of mpnn
+    >>> grads = neuralops.mpnn_backward(np.ones((2, 1), np.float32), g, params, steps=2)  # doctest: +SKIP
     """
-    return _DOOR(_MPNN_BACKWARD, (grad_out, graph, params, steps, device), _CONTEXT)
+    return _DOOR(_MPNN_BACKWARD, (grad_out, graph, params, steps, processing_steps, aggr, device), _CONTEXT)
 
 
 def spectral_conv1d(x, weight, *, device=None):
@@ -454,6 +462,57 @@ def spectral_conv1d_backward(grad_out, x, weight, *, device=None):
     >>> gx, gw = neuralops.spectral_conv1d_backward(np.ones((1, 3, 8), np.float32), x, w)
     """
     return _DOOR(_SPECTRAL_BACKWARD, (grad_out, x, weight, device), _CONTEXT)
+
+
+def spectral_conv2d(x, weight, *, device=None):
+    """The Fourier neural operator's spectral convolution in two dimensions, as neuraloperator's ``SpectralConv``
+    with ``n_modes=(modes1, modes2)``.
+
+    ``y = irfft2(sum_i rfft2(x)[:, i, k1, k2] * weight[i, :, r(k1), k2])`` over the kept modes: the frequencies
+    ``k1 < modes1`` and the ``modes1`` highest (the negative ones) along the height, ``k2 < modes2`` along the
+    width.
+
+    Parameters
+    ----------
+    x : array of shape (batch, in_channels, height, width)
+    weight : array of shape (in_channels, out_channels, 2 * modes1, modes2, 2)
+        The complex weight as (real, imaginary) pairs; rows ``0 .. modes1 - 1`` are the low frequencies along the
+        height, rows ``modes1 ..`` the negative ones (FNO2d's ``weights1`` and ``weights2`` stacked);
+        ``2 * modes1 <= height`` and ``modes2 <= width // 2``.
+    device : {None, "gpu", "cpu"}, default None
+
+    Returns
+    -------
+    mojolearn.Array of shape (batch, out_channels, height, width)
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import neuralops
+    >>> x = np.ones((1, 2, 8, 8), np.float32)
+    >>> w = np.zeros((2, 3, 4, 3, 2), np.float32)
+    >>> y = neuralops.spectral_conv2d(x, w)
+    """
+    return _DOOR(_SPECTRAL2D, (x, weight, device), _CONTEXT)
+
+
+def spectral_conv2d_backward(grad_out, x, weight, *, device=None):
+    """The gradients of :func:`spectral_conv2d`.
+
+    Returns
+    -------
+    grad_x : mojolearn.Array of shape (batch, in_channels, height, width)
+    grad_weight : mojolearn.Array of shape (in_channels, out_channels, 2 * modes1, modes2, 2)
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from mojolearn import neuralops
+    >>> x = np.ones((1, 2, 8, 8), np.float32)
+    >>> w = np.zeros((2, 3, 4, 3, 2), np.float32)
+    >>> gx, gw = neuralops.spectral_conv2d_backward(np.ones((1, 3, 8, 8), np.float32), x, w)
+    """
+    return _DOOR(_SPECTRAL2D_BACKWARD, (grad_out, x, weight, device), _CONTEXT)
 
 
 def deeponet(u, y, branch_weights, branch_biases, trunk_weights, trunk_biases, bias=0.0, *, activation="relu",
