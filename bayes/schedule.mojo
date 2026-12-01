@@ -48,11 +48,11 @@ struct Schedule(Movable):
 def window_ends(num_warmup: Int, adapt_mass: Bool, mut win_lo: Int, mut win_hi: Int) -> List[Int]:
     """The iterations after which a slow window ends (module docstring); `win_lo`, `win_hi` bound the iterations
     whose point is added to the window's variance."""
-    var out = List[Int]()
+    var res = List[Int]()
     win_lo = 0
     win_hi = 0
     if not adapt_mass or num_warmup < 20:
-        return out^
+        return res^
     var init = 75
     var term = 50
     var base = 25
@@ -66,7 +66,7 @@ def window_ends(num_warmup: Int, adapt_mass: Bool, mut win_lo: Int, mut win_hi: 
     var next_window = init + window_size - 1
     for counter in range(num_warmup):  # driver-loop: over the warmup iterations (integers only)
         if counter == next_window and counter != num_warmup:
-            out.append(counter)
+            res.append(counter)
             # compute_next_window
             if next_window == num_warmup - term - 1:
                 continue
@@ -76,7 +76,7 @@ def window_ends(num_warmup: Int, adapt_mass: Bool, mut win_lo: Int, mut win_hi: 
                 var boundary = next_window + 2 * window_size
                 if boundary >= num_warmup - term:
                     next_window = num_warmup - term - 1
-    return out^
+    return res^
 
 
 def make_schedule(num_warmup: Int, num_samples: Int, adapt_mass: Bool) -> Schedule:

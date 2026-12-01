@@ -166,11 +166,11 @@ coverage-bayes-diagnostics	bayes/sabotage/diag_ess.patch	build_x_bayes_host	cpu	
 
 ## 3. Depends on other nf lanes
 
-- **nf-randstreams** (public random streams): not pushed when this lane ran (`origin/lane/nf-randstreams` absent), so
-  the family reads the tree's Philox stream through the ONE adapter `bayes/stream.mojo` (`bayes_block`,
-  `bayes_unit`, `bayes_normal`). When nf-randstreams lands, re-point those three functions at its interface; the
-  draws' keying (seed, chain, iteration, purpose, index) must stay a pure function of position. Bits change on every
-  column together (RECORD OWED).
+- **nf-randstreams** (public random streams): the ONE adapter `bayes/stream.mojo` (`bayes_block`, `bayes_unit`,
+  `bayes_normal`) reads randstreams' interface (`rs_stream_words`, `rs_block`, `rs_word`, `rs_unit`,
+  `rs_normal_words`): stream `chain | purpose << 32`, block `iteration | b << 32`, so the Philox counter is the
+  adapter's earlier (iteration, b, chain, purpose) and the draws are the same words. The build needs `randstreams/`
+  on the include path (`-I .`).
 
 ## 4. What the integrator builds and runs
 

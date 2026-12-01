@@ -163,25 +163,25 @@ def run_case(algo: Int, kind: Int, a: List[Float32], b: List[Float32], n: Int, p
     q.plan[PL_STRIDE] = Int64(workspace_stride(d, depth))
     q.a = Int(a.unsafe_ptr())
     q.b = Int(b.unsafe_ptr())
-    var out = Outputs()
+    var res = Outputs()
     var sizes = model_sites(kind, p, intercept)
     var draws = chains * samples
     for t in range(MODEL_MAX_SITES):
-        out.sites.append(List[Float32](length=max(draws * sizes[t], 1), fill=Float32(0.0)))
-        q.site[t] = Int(out.sites[t].unsafe_ptr()) if sizes[t] > 0 else 0
+        res.sites.append(List[Float32](length=max(draws * sizes[t], 1), fill=Float32(0.0)))
+        q.site[t] = Int(res.sites[t].unsafe_ptr()) if sizes[t] > 0 else 0
         q.size[t] = sizes[t]
     for f in range(EF_COUNT):
-        out.ef.append(List[Float32](length=draws, fill=Float32(0.0)))
-        q.ef[f] = Int(out.ef[f].unsafe_ptr())
+        res.ef.append(List[Float32](length=draws, fill=Float32(0.0)))
+        q.ef[f] = Int(res.ef[f].unsafe_ptr())
     for f in range(EI_COUNT):
-        out.ei.append(List[Int64](length=draws, fill=Int64(0)))
-        q.ei[f] = Int(out.ei[f].unsafe_ptr())
-    out.pos = List[Float32](length=chains * d, fill=Float32(0.0))
-    out.step = List[Float32](length=chains, fill=Float32(0.0))
-    out.invm = List[Float32](length=chains * d, fill=Float32(0.0))
-    q.out_pos = Int(out.pos.unsafe_ptr())
-    q.out_step = Int(out.step.unsafe_ptr())
-    q.out_invm = Int(out.invm.unsafe_ptr())
+        res.ei.append(List[Int64](length=draws, fill=Int64(0)))
+        q.ei[f] = Int(res.ei[f].unsafe_ptr())
+    res.pos = List[Float32](length=chains * d, fill=Float32(0.0))
+    res.step = List[Float32](length=chains, fill=Float32(0.0))
+    res.invm = List[Float32](length=chains * d, fill=Float32(0.0))
+    q.out_pos = Int(res.pos.unsafe_ptr())
+    q.out_step = Int(res.step.unsafe_ptr())
+    q.out_invm = Int(res.invm.unsafe_ptr())
     var words = q.write()
     if device:
         run_device(words.address(), words.count())
@@ -190,7 +190,7 @@ def run_case(algo: Int, kind: Int, a: List[Float32], b: List[Float32], n: Int, p
     _ = words^
     _ = len(a)
     _ = len(b)
-    return out^
+    return res^
 
 
 def same_outputs(dev: Outputs, host: Outputs, what: String) raises:
@@ -211,9 +211,9 @@ def same_outputs(dev: Outputs, host: Outputs, what: String) raises:
         require(dev.step[c] == host.step[c], what + ": step size of chain " + String(c))
 
 
-def _gauss_moments(out: Outputs, what: String, tol_mean: Float64, tol_var: Float64) raises:
+def _gauss_moments(res: Outputs, what: String, tol_mean: Float64, tol_var: Float64) raises:
     """x ~ N((1, -1), [[1, 0.5], [0.5, 2]]): mean, variances and covariance of the pooled draws."""
-    var x = out.sites[0].copy()
+    var x = res.sites[0].copy()
     var draws = len(x) // 2
     var m0 = 0.0
     var m1 = 0.0

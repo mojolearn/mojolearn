@@ -513,12 +513,12 @@ def _flat_copy(array: PythonObject, item: Int, typestr: String, context: PythonO
         var s = Int(py=shape_obj[i])
         shape.append(s)
         count *= s
-    var out = admitted_storage_native(shape, typestr, context)
+    var res = admitted_storage_native(shape, typestr, context)
     if count > 0:
-        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_addr(out)),
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_addr(res)),
                       src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_addr(array)),
                       count=count * item)
-    return out
+    return res
 
 
 def _stored(mcmc: PythonObject, name: String) raises -> PythonObject:
@@ -534,14 +534,14 @@ def bayes_get_samples(args: PythonObject, context: PythonObject) raises -> Pytho
     var b = mods.module("builtins")
     var stored = _stored(args[0], "_samples")
     var grouped = _flag(args[1], b)
-    var out = Python.dict()
+    var res = Python.dict()
     var keys = py_call(b.list, stored)
     var n = Int(py=py_call(b.len, keys))
     for i in range(n):  # driver-loop: over the named outputs
         var key = keys[i]
         var arr = py_get(stored, key)
-        py_setitem(out, key, arr if grouped else _flat_copy(arr, 4, "<f4", context, b))
-    return out
+        py_setitem(res, key, arr if grouped else _flat_copy(arr, 4, "<f4", context, b))
+    return res
 
 
 def bayes_get_extra(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -552,7 +552,7 @@ def bayes_get_extra(args: PythonObject, context: PythonObject) raises -> PythonO
     var stored = _stored(args[0], "_extra")
     var fields = _stored(args[0], "_extra_fields")
     var grouped = _flag(args[1], b)
-    var out = Python.dict()
+    var res = Python.dict()
     var n = Int(py=py_call(b.len, fields))
     for e in range(_N_EXTRA):  # driver-loop: over the extra fields, in their fixed order
         var name = _extra_name(e)
@@ -565,7 +565,7 @@ def bayes_get_extra(args: PythonObject, context: PythonObject) raises -> PythonO
         var is_float = e < EF_COUNT
         var typestr = String("<f4") if is_float else String("<i8")
         if grouped:
-            py_setitem(out, PythonObject(name), arr)
+            py_setitem(res, PythonObject(name), arr)
         else:
-            py_setitem(out, PythonObject(name), _flat_copy(arr, 4 if is_float else 8, typestr, context, b))
-    return out
+            py_setitem(res, PythonObject(name), _flat_copy(arr, 4 if is_float else 8, typestr, context, b))
+    return res

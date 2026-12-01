@@ -96,14 +96,14 @@ struct Series(Movable):
 
 def split_chains(x: Series) -> Series:
     var half = x.n // 2
-    var out = List[Float64](length=2 * x.m * half, fill=0.0)
+    var res = List[Float64](length=2 * x.m * half, fill=0.0)
     for q in range(x.m):  # the first halves, chains in order
         for i in range(half):
-            out[q * half + i] = x.v[q * x.n + i]
+            res[q * half + i] = x.v[q * x.n + i]
     for q in range(x.m):  # the last halves, chains in order
         for i in range(half):
-            out[(x.m + q) * half + i] = x.v[q * x.n + (x.n - half) + i]
-    return Series(out^, 2 * x.m, half)
+            res[(x.m + q) * half + i] = x.v[q * x.n + (x.n - half) + i]
+    return Series(res^, 2 * x.m, half)
 
 
 def _sorted(x: Series) -> List[Float64]:
@@ -174,38 +174,38 @@ def quantile_sorted(s: List[Float64], q: Float64) -> Float64:
 def z_scale(x: Series) -> Series:
     var s = _sorted(x)
     var size = Float64(len(x.v))
-    var out = List[Float64](length=len(x.v), fill=0.0)
+    var res = List[Float64](length=len(x.v), fill=0.0)
     for i in range(len(x.v)):  # every value's average rank of its ties
         var lo = _lower(s, x.v[i])
         var hi = _upper(s, x.v[i])
         var rank = Float64(lo + 1 + hi) / 2.0
-        out[i] = normal_inv_cdf64((rank - 0.375) / (size + 0.25))
-    return Series(out^, x.m, x.n)
+        res[i] = normal_inv_cdf64((rank - 0.375) / (size + 0.25))
+    return Series(res^, x.m, x.n)
 
 
 def _fold_abs(x: Series) -> Series:
     """|x - median(x)| over all values."""
     var med = quantile_sorted(_sorted(x), 0.5)
-    var out = List[Float64](length=len(x.v), fill=0.0)
+    var res = List[Float64](length=len(x.v), fill=0.0)
     for i in range(len(x.v)):
-        out[i] = abs(x.v[i] - med)
-    return Series(out^, x.m, x.n)
+        res[i] = abs(x.v[i] - med)
+    return Series(res^, x.m, x.n)
 
 
 def _indicator(x: Series, q: Float64) -> Series:
     """x <= quantile(x, q) as 1.0 or 0.0."""
     var cut = quantile_sorted(_sorted(x), q)
-    var out = List[Float64](length=len(x.v), fill=0.0)
+    var res = List[Float64](length=len(x.v), fill=0.0)
     for i in range(len(x.v)):
-        out[i] = 1.0 if x.v[i] <= cut else 0.0
-    return Series(out^, x.m, x.n)
+        res[i] = 1.0 if x.v[i] <= cut else 0.0
+    return Series(res^, x.m, x.n)
 
 
 def _square(x: Series) -> Series:
-    var out = List[Float64](length=len(x.v), fill=0.0)
+    var res = List[Float64](length=len(x.v), fill=0.0)
     for i in range(len(x.v)):
-        out[i] = _mul(x.v[i], x.v[i])
-    return Series(out^, x.m, x.n)
+        res[i] = _mul(x.v[i], x.v[i])
+    return Series(res^, x.m, x.n)
 
 
 def _chain_mean(x: Series, c: Int) -> Float64:
@@ -372,16 +372,16 @@ def mcse_method(x: Series, method: Int) -> Float64:
 
 def gather(addr: Int, wide: Bool, m: Int, n: Int, k: Int, j: Int) -> Series:
     """Parameter j's draws of a C-order (m, n, k) float32 (wide False) or float64 array at `addr`, as float64."""
-    var out = List[Float64](length=m * n, fill=0.0)
+    var res = List[Float64](length=m * n, fill=0.0)
     if wide:
         var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=addr)
         for t in range(m * n):
-            out[t] = p[t * k + j]
+            res[t] = p[t * k + j]
     else:
         var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr)
         for t in range(m * n):
-            out[t] = Float64(p[t * k + j])
-    return Series(out^, m, n)
+            res[t] = Float64(p[t * k + j])
+    return Series(res^, m, n)
 
 
 def diag_one(which: Int, method: Int, relative: Bool, x: Series) -> Float64:
@@ -417,12 +417,12 @@ def diag_run(which: Int, method: Int, relative: Bool, addr: Int, wide: Bool, m: 
 
     def task(unit: Int) {imm which, imm method, imm relative, imm addr, imm wide, imm m, imm n, imm k, imm dst,
                          imm chunk}:
-        var out = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
+        var res = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
         for j in range(unit * chunk, min((unit + 1) * chunk, k)):  # this task's parameters
             var x = gather(addr, wide, m, n, k, j)
             if which < 0:
-                summary_one(x, out + j * SUM_COUNT)
+                summary_one(x, res + j * SUM_COUNT)
             else:
-                out[j] = diag_one(which, method, relative, x)
+                res[j] = diag_one(which, method, relative, x)
 
     host_parallelize(task, units)

@@ -125,24 +125,24 @@ def _pack(values: List[Float64], dr: _Draws, context: PythonObject) raises -> Py
     var shape = List[Int]()
     for i in range(2, len(dr.buf.shape)):  # driver-loop: over the parameter axes
         shape.append(dr.buf.shape[i])
-    var out = admitted_storage_native(shape, "<f8", context)
-    unsafe_memcpy(dest=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(out))),
+    var res = admitted_storage_native(shape, "<f8", context)
+    unsafe_memcpy(dest=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(res))),
                   src=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())),
                   count=dr.k)
     _ = len(values)
-    return out
+    return res
 
 
 def _run(which: Int, method: Int, relative: Bool, dr: _Draws, width: Int) raises -> List[Float64]:
-    var out = List[Float64](length=dr.k * width, fill=0.0)
-    var dst = Int(out.unsafe_ptr())
+    var res = List[Float64](length=dr.k * width, fill=0.0)
+    var dst = Int(res.unsafe_ptr())
     var addr = dr.buf.addr
     var m = dr.m
     var n = dr.n
     var k = dr.k
     with GILReleased(Python()):
         diag_run(which, method, relative, addr, True, m, n, k, dst)
-    return out^
+    return res^
 
 
 def _names(data: PythonObject, var_names: PythonObject, who: String, b: PythonObject) raises -> PythonObject:
@@ -169,13 +169,13 @@ def bayes_diagnostic(which: Int, args: PythonObject, context: PythonObject) rais
     if py_type(data) is b.dict:
         var names = _names(data, args[1], who, b)
         var count = Int(py=py_call(b.len, names))
-        var out = Python.dict()
+        var res = Python.dict()
         for i in range(count):  # driver-loop: over the named arrays
             var key = names[i]
             var dr = _draws(py_get(data, key), who, String(key), context)
             var values = _run(which, method, relative, dr, 1)
-            py_setitem(out, key, _pack(values, dr, context))
-        return out
+            py_setitem(res, key, _pack(values, dr, context))
+        return res
     if args[1] is not None:
         raise Error("ValueError: " + who + ": var_names selects keys of a dict of arrays; leave it None for one array")
     var dr = _draws(data, who, "data", context)
@@ -221,7 +221,7 @@ def bayes_summary(args: PythonObject, context: PythonObject) raises -> PythonObj
         data = wrap
     var names = _names(data, args[1], who, b)
     var count = Int(py=py_call(b.len, names))
-    var out = Python.dict()
+    var res = Python.dict()
     for i in range(count):  # driver-loop: over the named arrays
         var key = names[i]
         var dr = _draws(py_get(data, key), who, String(key), context)
@@ -232,5 +232,5 @@ def bayes_summary(args: PythonObject, context: PythonObject) raises -> PythonObj
             for j in range(dr.k):  # small-loop(parameters: one word each, column c)
                 col[j] = values[j * SUM_COUNT + c]
             py_setitem(cols, PythonObject(_column(c)), _pack(col, dr, context))
-        py_setitem(out, key, cols)
-    return out
+        py_setitem(res, key, cols)
+    return res

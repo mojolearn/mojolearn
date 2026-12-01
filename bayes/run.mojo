@@ -182,15 +182,15 @@ def mvn_precision(cov_addr: Int, k: Int) raises -> List[Float32]:
             for t in range(j, i):
                 s = s + identical_mul64(l[i * k + t], li[t * k + j])
             li[i * k + j] = -s / l[i * k + i]
-    var out = List[Float32](length=k * k, fill=Float32(0.0))
+    var res = List[Float32](length=k * k, fill=Float32(0.0))
     for i in range(k):  # small-loop(k x k: the precision's words)
         for j in range(k):
             var s = 0.0
             var lo = i if i > j else j
             for t in range(lo, k):
                 s = s + identical_mul64(li[t * k + i], li[t * k + j])
-            out[i * k + j] = Float32(s)
-    return out^
+            res[i * k + j] = Float32(s)
+    return res^
 
 
 def status_check(status: F32P, chains: Int) raises:
