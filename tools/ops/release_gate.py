@@ -105,7 +105,7 @@ AMD_WRAPPERS = ("tools/do_amd_steward.sh", "tools/hotaisle_amd.sh")
 
 def box_wrapper(vendor, wrapper=None):
     """The wrapper of VENDOR's box: its VENDORS default, or (amd) one of AMD_WRAPPERS; anything else is refused."""
-    if not wrapper:
+    if not wrapper or wrapper == VENDORS[vendor]["wrapper"]:
         return VENDORS[vendor]["wrapper"]
     if vendor != "amd" or wrapper not in AMD_WRAPPERS:
         raise SystemExit(f"release-gate: --box-wrapper {wrapper!r} is not an {vendor} box wrapper "

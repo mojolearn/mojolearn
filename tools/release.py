@@ -5713,8 +5713,9 @@ class Release(release_identity_wheels.IdentityOnWheels):
         cmd += self.gate_identity_args(vendor)   # --identity-on-wheels: the one box job records the columns too
         if vendor == "amd":
             # the held AMD box's own wrapper (DigitalOcean or Hot Aisle; release_gate.py keeps it in its --state)
-            held = self.held_boxes().get("amd") or {}
-            cmd += ["--box-wrapper", self.amd_script(held.get("provider") or "do")]
+            held = (self.held_boxes().get("amd") or {}) if hasattr(self, "state") else {}
+            if held.get("provider") == "hotaisle":
+                cmd += ["--box-wrapper", self.amd_script("hotaisle")]
         self.refuse_device_lanes_after_publish("gate-" + vendor)
         if not self.dry:
             work.mkdir(parents=True, exist_ok=True)
