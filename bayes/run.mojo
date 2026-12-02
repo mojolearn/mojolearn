@@ -24,6 +24,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from checks.numerics import identical_mul64
 from bayes.common import F32P, I64P, fp, i64p
 from bayes.models import MODEL_MVN, MODEL_MAX_SITES, constrain_body
+from bayes.usermodel_view import plan_model_at  # lane nf-usermodels: a user model's view names its chain's scratch
 from bayes.schedule import Schedule, make_schedule, EVENT_WINDOW_END, EVENT_WARMUP_END
 from bayes.samplers import (
     Plan, plan_read, plan_model, init_body, segment_body, window_end_body, warmup_end_body, final_body,
@@ -260,7 +261,8 @@ def run_host(address: Int, count: Int) raises:
 
     def start(c: Int) {imm planp, imm a_addr, imm b_addr, imm wsp, imm initp}:
         var tp = plan_read(i64p(planp))
-        init_body(tp, plan_model(tp, a_addr, b_addr), c, fp(wsp) + c * tp.stride, fp(initp))
+        init_body(tp, plan_model_at(tp, a_addr, b_addr, wsp + 4 * c * tp.stride), c, fp(wsp) + c * tp.stride,
+                  fp(initp))
 
     host_parallelize(start, chains)
     for s in range(len(sch.starts)):  # driver-loop: over the schedule's segments
@@ -271,7 +273,7 @@ def run_host(address: Int, count: Int) raises:
         def seg(c: Int) {imm planp, imm a_addr, imm b_addr, imm wsp, imm up, imm efp, imm eip, imm it0, imm it1,
                          imm event}:
             var tp = plan_read(i64p(planp))
-            var m = plan_model(tp, a_addr, b_addr)
+            var m = plan_model_at(tp, a_addr, b_addr, wsp + 4 * c * tp.stride)
             var w = fp(wsp) + c * tp.stride
             segment_body(tp, m, c, it0, it1, w, fp(up), fp(efp), i64p(eip))
             if event == EVENT_WINDOW_END:

@@ -86,7 +86,9 @@
   "--target-accelerator metal:1 on macOS) and one host group each; new sources, no build has recorded a peak. The names",
   "follow each family's REGISTRATION.md (mcrisk, pharmadev, chem and geostat keep their _mojolearn_<family> bindings).",
   "tools/merged_bindings.py reads this file; bindings/merged_build.sh builds it.",
-  "2026-12-01 (lane cov-nf-b, GPU-gap round): _mojolearn_native_survx holds the survx family's GPU binding _mojolearn_x_survx and _mojolearn_native_mixedmodels the mixedmodels family's GPU binding _mojolearn_x_mixedmodels (darwin_metal1 like every family GPU binding); no build has recorded their peaks."
+  "2026-12-01 (lane cov-nf-b, GPU-gap round): _mojolearn_native_survx holds the survx family's GPU binding _mojolearn_x_survx and _mojolearn_native_mixedmodels the mixedmodels family's GPU binding _mojolearn_x_mixedmodels (darwin_metal1 like every family GPU binding); no build has recorded their peaks.",
+  "2026-12-01 (lane nf-portfolio-rsf): _mojolearn_native_portfolio / _host hold the portfolio family (minimum variance, mean-variance, maximum Sharpe, risk parity); they compile optimize/qp_body.mojo, optimize/linalg_body.mojo, optimize/words.mojo and pmx/words.mojo in (the one ADMM body) and import helpers from bindings/optimize_door.mojo; new sources, no build has recorded a peak.",
+  "2026-12-01 (lane nf-portfolio-rsf): _mojolearn_native_survx_rsf / _host hold the random survival forest (survx family); they compile the random forest's builder (ensemble/randomforest.mojo fit_forest with survx/rsf_objective.mojo; ensemble/host/rf_oracle.mojo on the host), so their peak is the RF image's; new sources, no build has recorded it."
  ],
  "index_file": "_mojolearn_merged.json",
  "dirs": {
@@ -224,6 +226,12 @@
     ],
     "_mojolearn_native_neuralops": [
      "_mojolearn_x_neuralops"
+    ],
+    "_mojolearn_native_portfolio": [
+     "_mojolearn_x_portfolio"
+    ],
+    "_mojolearn_native_survx_rsf": [
+     "_mojolearn_x_survx_rsf"
     ]
    },
    "optional": {
@@ -375,6 +383,12 @@
     ],
     "_mojolearn_native_neuralops": [
      "_mojolearn_x_neuralops"
+    ],
+    "_mojolearn_native_portfolio": [
+     "_mojolearn_x_portfolio"
+    ],
+    "_mojolearn_native_survx_rsf": [
+     "_mojolearn_x_survx_rsf"
     ]
    },
    "optional": {
@@ -605,6 +619,12 @@
     ],
     "_mojolearn_native_x_neuralops_host": [
      "_mojolearn_x_neuralops_host"
+    ],
+    "_mojolearn_native_portfolio_host": [
+     "_mojolearn_x_portfolio_host"
+    ],
+    "_mojolearn_native_survx_rsf_host": [
+     "_mojolearn_x_survx_rsf_host"
     ]
    },
    "optional": {}
@@ -652,7 +672,9 @@
   "_mojolearn_x_pde",
   "_mojolearn_x_medimg",
   "_mojolearn_x_neuralops",
-  "_mojolearn_x_mixedmodels"
+  "_mojolearn_x_mixedmodels",
+  "_mojolearn_x_portfolio",
+  "_mojolearn_x_survx_rsf"
  ],
  "darwin_metal1_suffix": "_m1"
 }

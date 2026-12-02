@@ -32,6 +32,8 @@ Module state: none.
 from bayes.common import (
     F32P, add, sub, mul, div, ex, lg, l1p, sigm, sofp, dot4, dot4s, fold4, zerov, copyv,
 )
+# lane nf-usermodels (2026-12-01): MODEL_USER, a log density stated as a program (bayes/usermodel_body.mojo)
+from bayes.usermodel_body import MODEL_USER, user_logp_grad, user_constrain
 
 comptime MODEL_MVN = 1
 comptime MODEL_LINREG = 2
@@ -60,6 +62,8 @@ struct ModelView(ImplicitlyCopyable, Movable):
 def model_dim(kind: Int, n_rows: Int, p: Int, intercept: Bool) -> Int:
     """The number of unconstrained parameters (for MODEL_MVN and MODEL_HIER `p` is k and J)."""
     var b = 1 if intercept else 0
+    if kind == MODEL_USER:  # lane nf-usermodels: p is the unknowns' word count
+        return p
     if kind == MODEL_MVN:
         return p
     if kind == MODEL_LINREG:
@@ -71,6 +75,8 @@ def model_dim(kind: Int, n_rows: Int, p: Int, intercept: Bool) -> Int:
 
 def model_data_words(kind: Int, n_rows: Int, p: Int, second: Bool) -> Int:
     """The float32 words of data buffer `a` (second False) or `b` (second True)."""
+    if kind == MODEL_USER:  # lane nf-usermodels: `a` is the plan (n_rows its words), `b` is not read
+        return 0 if second else n_rows
     if kind == MODEL_MVN:
         return p * p if second else p
     if kind == MODEL_HIER:
@@ -84,6 +90,8 @@ def model_sites(kind: Int, p: Int, intercept: Bool) -> List[Int]:
     HIER [mu: 1, tau: 1, theta: J, eta: J]."""
     var s = List[Int](length=MODEL_MAX_SITES, fill=0)
     var b = 1 if intercept else 0
+    if kind == MODEL_USER:  # lane nf-usermodels: the door reads the sites from the plan
+        return s^
     if kind == MODEL_MVN:
         s[0] = p
     elif kind == MODEL_LINREG:
@@ -324,6 +332,8 @@ def _hier(m: ModelView, th: F32P, g: F32P) -> Float32:
 @always_inline
 def model_logp_grad(m: ModelView, th: F32P, g: F32P) -> Float32:
     """THE ONE BODY of every model: the log density at `th` (d words), its gradient written to `g` (d words)."""
+    if m.kind == MODEL_USER:  # lane nf-usermodels: `a` the plan, `b` this chain's scratch
+        return user_logp_grad(m.a, m.b, th, g)
     if m.kind == MODEL_MVN:
         return _mvn(m, th, g)
     if m.kind == MODEL_HIER:
@@ -335,6 +345,9 @@ def model_logp_grad(m: ModelView, th: F32P, g: F32P) -> Float32:
 def constrain_body(m: ModelView, u: F32P, draw: Int, n_draws: Int, s0: F32P, s1: F32P, s2: F32P, s3: F32P):
     """One draw's unconstrained words `u` (d) into the named outputs: site t's word j of draw `draw` goes to
     s_t[draw * size_t + j] (each site array is (draws, size_t), C order). Scale parameters leave as exp(.)."""
+    if m.kind == MODEL_USER:  # lane nf-usermodels: input t of the program is site t
+        user_constrain(m.a, u, draw, s0, s1, s2, s3)
+        return
     if m.kind == MODEL_MVN:
         copyv(s0 + draw * m.d, u, m.d)
         return

@@ -29,6 +29,9 @@ _AFT_RECORDS = ("score_", "log_likelihood_", "AIC_", "BIC_", "iterations_")
 
 EXTRA_BY_NAME = {
     "CauseSpecificCoxFitter": ("_fitters",),
+    # lane nf-portfolio-rsf (2026-12-01): the private fitted arrays every prediction of the random survival forest
+    # reads (rule 3 already takes `unique_times_` and `n_features_in_`)
+    "RandomSurvivalForest": ("_offsets", "_colid", "_quesval", "_left", "_curves", "_slots"),
 }
 
 CALL_RECORDS_BY_NAME = {

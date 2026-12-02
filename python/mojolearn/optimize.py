@@ -42,8 +42,9 @@ from . import _backend as _optimize_backend
 from . import _native_family_bridge as _optimize_bridge
 from ._mode import CheckMixin as _CheckMixin
 from . import _digest_rows_optimize  # noqa: F401 - this family's digest rows, at its import (lane cov-nf-b)
+from ._optimize_usermodel import UserObjective  # lane nf-usermodels (2026-12-01): an objective stated as a program
 
-__all__ = ["solve_qp", "linprog", "minimize", "OptimizeResult", "QPResult", "QPInfo"]
+__all__ = ["solve_qp", "linprog", "minimize", "OptimizeResult", "QPResult", "QPInfo", "UserObjective"]
 
 # The optimize bindings (the GPU image and its CPU identical image), connected once, at this module's import, never
 # on a call.

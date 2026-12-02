@@ -5,10 +5,27 @@
   "`_mojolearn_x_survx` through python/mojolearn/survx.py and _survx_door.py. The Fine-Gray and cause-specific Cox",
   "steps run the survival family's Cox model: its door compiled into the survx host binding, and on a GPU",
   "installation the survival GPU image `_mojolearn_x_survival`, which _survx_door.py connects at import for every",
-  "survx lane. So every lane declares survival and survx."
+  "survx lane. So every lane declares survival and survx.",
+  "fn-survx-rsf (lane nf-portfolio-rsf, 2026-12-01; registered by untangle-lanes 2026-12-02) runs mojolearn.survx.RandomSurvivalForest: the rsf images (`_mojolearn_x_survx_rsf`, `_mojolearn_x_survx_rsf_host`, family survx) through survx.py, whose import connects the survx and survival images (_survx_door.py), so it declares survival and survx like the other survx lanes."
  ],
- "fn-survx-aft": ["survival", "survx"],
- "fn-survx-aj": ["survival", "survx"],
- "fn-survx-csh": ["survival", "survx"],
- "fn-survx-finegray": ["survival", "survx"]
+ "fn-survx-aft": [
+  "survival",
+  "survx"
+ ],
+ "fn-survx-aj": [
+  "survival",
+  "survx"
+ ],
+ "fn-survx-csh": [
+  "survival",
+  "survx"
+ ],
+ "fn-survx-finegray": [
+  "survival",
+  "survx"
+ ],
+ "fn-survx-rsf": [
+  "survival",
+  "survx"
+ ]
 }

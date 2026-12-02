@@ -24,6 +24,7 @@ from core.transfer import transfer_upload_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from bayes.common import F32P, I64P, fp
 from bayes.models import MODEL_MVN, MODEL_MAX_SITES, model_data_words, constrain_body
+from bayes.usermodel_view import plan_model_at  # lane nf-usermodels: a user model's view names its chain's scratch
 from bayes.schedule import EVENT_WINDOW_END, EVENT_WARMUP_END
 from bayes.samplers import (
     plan_read, plan_model, init_body, segment_body, window_end_body, warmup_end_body, final_body, PL_COUNT,
@@ -58,7 +59,7 @@ def k_init(plan: I64P, a: F32P, b: F32P, ws: F32P, init: F32P):
     var pl = plan_read(plan)
     if c >= pl.chains:
         return
-    init_body(pl, plan_model(pl, Int(a), Int(b)), c, ws + c * pl.stride, init)
+    init_body(pl, plan_model_at(pl, Int(a), Int(b), Int(ws) + 4 * c * pl.stride), c, ws + c * pl.stride, init)
 
 
 def k_segment(plan: I64P, a: F32P, b: F32P, ws: F32P, out_u: F32P, ef: F32P, ei: I64P, it0: Int32, it1: Int32,
@@ -67,7 +68,7 @@ def k_segment(plan: I64P, a: F32P, b: F32P, ws: F32P, out_u: F32P, ef: F32P, ei:
     var pl = plan_read(plan)
     if c >= pl.chains:
         return
-    var m = plan_model(pl, Int(a), Int(b))
+    var m = plan_model_at(pl, Int(a), Int(b), Int(ws) + 4 * c * pl.stride)
     var w = ws + c * pl.stride
     segment_body(pl, m, c, Int(it0), Int(it1), w, out_u, ef, ei)
     if Int(event) == EVENT_WINDOW_END:

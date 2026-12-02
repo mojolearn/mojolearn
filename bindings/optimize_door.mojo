@@ -68,6 +68,9 @@ from optimize.words import (
     OPT_OP_MINIMIZE, MIN_LBFGS, MIN_NELDER_MEAD, OBJ_ROSENBROCK, OBJ_QUADRATIC, OBJ_LEAST_SQUARES, OBJ_LOGISTIC,
     MI_STATUS, MI_ITER, MI_NFEV, MI_FUN, MI_LEN, MIN_SUCCESS, MIN_MAXFEV, MIN_MAXITER, MIN_LINE_SEARCH,
 )
+# lane nf-usermodels (2026-12-01): mojolearn.optimize.UserObjective (an objective stated as a program)
+from optimize.usermodel_objective import OBJ_USER
+from bindings.optimize_usermodel_door import optimize_usermodel_is, optimize_usermodel_buf, optimize_usermodel_scratch
 
 # The operation codes python/mojolearn/optimize.py passes (literals there, in this order).
 comptime OPT_DOOR_QP = 1
@@ -888,9 +891,12 @@ def _opt_linprog(args: PythonObject, context: PythonObject) raises -> PythonObje
 
 def _min_objective(v: PythonObject, where: String) raises -> Int:
     """`fun` names a built-in objective family; a Python callable is refused (it is never called during a solve)."""
+    if optimize_usermodel_is(v):  # lane nf-usermodels: a UserObjective over a saved mojolearn.ops program
+        return OBJ_USER
     if not family_is_str(v):
         raise Error("TypeError: " + where + ": fun must name a built-in objective ('rosenbrock', 'quadratic', "
-                    + "'least_squares', 'logistic'), got " + family_type_name(v) + ": a Python function is never "
+                    + "'least_squares', 'logistic') or be a mojolearn.optimize.UserObjective over a saved "
+                    + "mojolearn.ops program, got " + family_type_name(v) + ": a Python function is never "
                     + "called during the solve")
     var name = String(py=v)
     if name == "rosenbrock":
@@ -1047,7 +1053,7 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
     if py_type(data) is not bt.tuple:
         raise Error("TypeError: " + where + ": args must be a tuple, got " + family_type_name(data))
     var k = len(data)
-    var want = 0 if kind == OBJ_ROSENBROCK else 2
+    var want = 0 if (kind == OBJ_ROSENBROCK or kind == OBJ_USER) else 2
     var alpha = Float64(0)
     if kind == OBJ_LOGISTIC and k == 3:
         alpha = _opt_real(data[2], "args[2] (alpha)", where, context)
@@ -1063,6 +1069,9 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
     var m = 0
     var bA = False
     var bb = False
+    if kind == OBJ_USER:  # lane nf-usermodels: A is the program's plan (shared by every start), m its scratch words
+        A = optimize_usermodel_buf(args[1], n, where, context)
+        m = optimize_usermodel_scratch(A.addr)
     if want == 2:
         bA = _batched(A.shape, 2, batch, "args[0]", where)
         bb = _batched(rhs.shape, 1, batch, "args[1]", where)

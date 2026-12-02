@@ -40,6 +40,11 @@ from bayes.samplers import (
     EI_DIVERGING, EI_STEPS, EI_DEPTH, EI_COUNT, BAYES_MAX_HMC_STEPS, workspace_stride, word_of,
 )
 from bayes.run import McmcRequest, Words, run_host
+# lane nf-usermodels (2026-12-01): mojolearn.bayes.UserModel (a log density stated as a program)
+from bayes.usermodel_body import MODEL_USER, user_scratch_words, user_site_size
+from bindings.bayes_usermodel_door import (
+    bayes_usermodel_buf, bayes_usermodel_dim, bayes_usermodel_inputs, bayes_usermodel_site_name,
+)
 
 #: the samplers run on the host cores and on the device
 comptime _BAYES_HAS_GPU = True
@@ -80,6 +85,8 @@ def _site_name(kind: Int, t: Int) -> String:
 
 
 def _site_vector(kind: Int, t: Int) -> Bool:
+    if kind == MODEL_USER:  # lane nf-usermodels: every site of a user model keeps its vector axis
+        return True
     """Whether site t has its own axis (a vector parameter) or is a scalar per draw."""
     if kind == MODEL_MVN:
         return True
@@ -200,8 +207,8 @@ def _model(model: PythonObject, b: PythonObject, context: PythonObject) raises -
     var kind_word = py_call(b.getattr, model, PythonObject("_kind"), PythonObject(None))
     if kind_word is None or not _is_int(kind_word, b):
         raise Error("TypeError: MCMC: the sampler's model must be a mojolearn.bayes model (MultivariateNormalModel, "
-                    + "LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel); a Python "
-                    + "log-density callable is not run")
+                    + "LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel, or UserModel over a "
+                    + "saved mojolearn.ops program); a Python log-density callable is not run")
     var kind = Int(py=kind_word)
     if kind == MODEL_MVN:
         var who = String("MultivariateNormalModel")
@@ -253,6 +260,12 @@ def _model(model: PythonObject, b: PythonObject, context: PythonObject) raises -
         var s1 = _positive(family_raw_get(model, "mu_scale"), b, who, "mu_scale")
         var s2 = _positive(family_raw_get(model, "tau_scale"), b, who, "tau_scale")
         return _Model(kind, 0, nj, False, 1.0, s1, s2, y^, s^)
+    if kind == MODEL_USER:  # lane nf-usermodels: `a` (and `b`, not read) is the program's plan
+        var plan = bayes_usermodel_buf(model, b, context)
+        var words = plan.shape[0]
+        var dim = bayes_usermodel_dim(plan.addr)
+        var plan_b = AdmittedBuf(plan.keep, plan.addr, plan.shape.copy())
+        return _Model(kind, words, dim, False, 1.0, 1.0, 1.0, plan^, plan_b^)
     raise Error("ValueError: MCMC: unknown model kind " + String(kind))
 
 
@@ -405,6 +418,9 @@ def bayes_mcmc_run(args: PythonObject, context: PythonObject) raises -> PythonOb
     var image = bayes_image(device, context, "mojolearn.bayes.MCMC", b)
     # the outputs (the run writes every word)
     var sizes = model_sites(model.kind, model.p, model.intercept)
+    if model.kind == MODEL_USER:  # lane nf-usermodels: site t is input t of the program
+        for t in range(MODEL_MAX_SITES):  # small-loop(the four sites)
+            sizes[t] = user_site_size(model.a.addr, t)
     var q = McmcRequest()
     q.plan[PL_ALGO] = Int64(algo)
     q.plan[PL_KIND] = Int64(model.kind)
@@ -432,6 +448,8 @@ def bayes_mcmc_run(args: PythonObject, context: PythonObject) raises -> PythonOb
     q.plan[PL_SCALE] = word_of(Float32(scale))
     q.plan[PL_HAS_INIT] = Int64(1) if has_init else Int64(0)
     q.plan[PL_STRIDE] = Int64(workspace_stride(d, depth))
+    if model.kind == MODEL_USER:  # lane nf-usermodels: each chain's scratch (2 S words) after the sampler's words
+        q.plan[PL_STRIDE] = Int64(workspace_stride(d, depth) + user_scratch_words(model.a.addr))
     q.a = model.a.addr
     q.b = model.b.addr
     q.init = Int(init_list.unsafe_ptr()) if has_init else 0
@@ -479,7 +497,11 @@ def bayes_mcmc_run(args: PythonObject, context: PythonObject) raises -> PythonOb
     var samples = Python.dict()
     for t in range(MODEL_MAX_SITES):  # driver-loop: over the model's named outputs
         if sizes[t] > 0:
-            py_setitem(samples, PythonObject(_site_name(model.kind, t)), site_arrays[t])
+            if model.kind == MODEL_USER:  # lane nf-usermodels: the UserModel's param_names
+                py_setitem(samples, bayes_usermodel_site_name(family_raw_get(sampler, "model"), t,
+                                                              bayes_usermodel_inputs(model.a.addr), b), site_arrays[t])
+            else:
+                py_setitem(samples, PythonObject(_site_name(model.kind, t)), site_arrays[t])
     var extra = Python.dict()
     for e in range(_N_EXTRA):  # driver-loop: over the extra fields
         py_setitem(extra, PythonObject(_extra_name(e)), extra_arrays[e])

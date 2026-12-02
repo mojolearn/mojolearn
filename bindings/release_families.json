@@ -272,9 +272,15 @@
    "_mojolearn_x_optimize",
    "_mojolearn_x_optimize_host"
   ],
+  "portfolio": [
+   "_mojolearn_x_portfolio",
+   "_mojolearn_x_portfolio_host"
+  ],
   "survx": [
    "_mojolearn_x_survx",
-   "_mojolearn_x_survx_host"
+   "_mojolearn_x_survx_host",
+   "_mojolearn_x_survx_rsf",
+   "_mojolearn_x_survx_rsf_host"
   ],
   "mixedmodels": [
    "_mojolearn_x_mixedmodels",
@@ -7156,6 +7162,10 @@
     "bayes"
    ],
    [
+    "_bayes_usermodel.py",
+    "bayes"
+   ],
+   [
     "_causal_door.py",
     "causal"
    ],
@@ -7250,6 +7260,22 @@
    [
     "optimize.py",
     "optimize"
+   ],
+   [
+    "_optimize_usermodel.py",
+    "optimize"
+   ],
+   [
+    "portfolio.py",
+    "portfolio"
+   ],
+   [
+    "_surface_portfolio.py",
+    "portfolio"
+   ],
+   [
+    "_expansion_portfolio.py",
+    "portfolio"
    ],
    [
     "_expansion_pde.py",
@@ -7357,6 +7383,18 @@
    ],
    [
     "survx.py",
+    "survx"
+   ],
+   [
+    "_survx_rsf.py",
+    "survx"
+   ],
+   [
+    "_surface_survx_rsf.py",
+    "survx"
+   ],
+   [
+    "_expansion_survx_rsf.py",
     "survx"
    ],
    [

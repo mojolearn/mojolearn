@@ -66,6 +66,8 @@ NON_COMPUTING = frozenset((
     # the batch source (lane batch-source, 2026-11-25): a host file reader holding a shard directory and a
     # position; the Session whose Program.fit reads it carries the side
     "BatchSource",
+    # user-model specifications (nf-usermodels, 2026-12-01): bayes.MCMC and optimize.minimize carry the side
+    "UserModel", "UserObjective",
     "TrainedBpeVocabulary", "ByteLanguageModelConfig", "TensorInfo", "ParameterSampler", "ParameterGrid",
     # a predicate over two integers (whether a microbatch split keeps the bits)
     "accumulation_is_aligned",

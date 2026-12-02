@@ -205,6 +205,12 @@
       ],
       "x_neuralops": [
         "_mojolearn_x_neuralops"
+      ],
+      "x_portfolio": [
+        "_mojolearn_x_portfolio"
+      ],
+      "x_survx_rsf": [
+        "_mojolearn_x_survx_rsf"
       ]
     },
     "host": {
@@ -489,6 +495,12 @@
       ],
       "x_neuralops": [
         "_mojolearn_x_neuralops_host"
+      ],
+      "x_portfolio": [
+        "_mojolearn_x_portfolio_host"
+      ],
+      "x_survx_rsf": [
+        "_mojolearn_x_survx_rsf_host"
       ]
     }
   }

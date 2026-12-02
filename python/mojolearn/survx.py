@@ -12,9 +12,10 @@ from ._survx_door import CALL as _CALL, CONTEXT as _CONTEXT
 from ._survx_door import AJ_FIT, AJ_AT, FG_FIT, FG_PREDICT, CS_FIT, CS_PREDICT, AFT_FIT, AFT_PREDICT
 from ._mode import CheckMixin as _CheckMixin
 from . import _digest_rows_survx  # noqa: F401 - this family's digest rows, before its classes (lane cov-nf-b)
+from ._survx_rsf import RandomSurvivalForest  # lane nf-portfolio-rsf (2026-12-01)
 
 __all__ = ["AalenJohansenFitter", "FineGrayFitter", "CauseSpecificCoxFitter", "WeibullAFTFitter",
-           "ExponentialAFTFitter", "LogNormalAFTFitter", "LogLogisticAFTFitter"]
+           "ExponentialAFTFitter", "LogNormalAFTFitter", "LogLogisticAFTFitter", "RandomSurvivalForest"]
 
 # the model kinds and reads of survx/aft.mojo (AFT_*)
 _WEIBULL = 0

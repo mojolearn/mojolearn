@@ -382,6 +382,8 @@ _LAZY_NAMES = {
     "mcrisk": None,
     # lane nf-lpqp (2026-12-01): quadratic and linear programs and the minimizers (mojolearn.optimize)
     "optimize": None,
+    # lane nf-portfolio-rsf (2026-12-01): portfolio construction (mojolearn.portfolio)
+    "portfolio": None,
     # lane nf-survx (2026-12-01): competing risks and parametric survival (mojolearn.survx)
     "survx": None,
     # lane nf-mixed (2026-12-01): GEE, linear and generalized linear mixed models (statsmodels' names) (mojolearn.mixedmodels)
@@ -406,6 +408,7 @@ _LAZY_NAMES = {
     "AalenJohansenFitter": ".survx", "FineGrayFitter": ".survx", "CauseSpecificCoxFitter": ".survx",
     "WeibullAFTFitter": ".survx", "ExponentialAFTFitter": ".survx", "LogNormalAFTFitter": ".survx",
     "LogLogisticAFTFitter": ".survx",
+    "RandomSurvivalForest": ".survx",  # lane nf-portfolio-rsf (2026-12-01)
     # mojolearn.geostat's classes and functions at the top level (its REGISTRATION.md)
     "vario_estimate": ".geostat", "standard_bins": ".geostat", "VariogramModel": ".geostat",
     "SimpleKriging": ".geostat", "OrdinaryKriging": ".geostat", "UniversalKriging": ".geostat",
@@ -571,10 +574,10 @@ __all__ = [
     "image",
     "pharmacometrics",
     # the new families (nf-integrate-1, 2026-12-01); the door-routed names join below
-    "statespace", "seqmc", "signal", "astro", "mcrisk", "optimize", "survx", "mixedmodels", "causal", "conformal",
+    "statespace", "seqmc", "signal", "astro", "mcrisk", "optimize", "portfolio", "survx", "mixedmodels", "causal", "conformal",
     "bayes", "pharmadev", "chem", "pde", "medimg", "neuralops", "AalenJohansenFitter", "FineGrayFitter",
     "CauseSpecificCoxFitter", "WeibullAFTFitter", "ExponentialAFTFitter", "LogNormalAFTFitter",
-    "LogLogisticAFTFitter", "vario_estimate", "standard_bins", "VariogramModel", "SimpleKriging",
+    "LogLogisticAFTFitter", "RandomSurvivalForest", "vario_estimate", "standard_bins", "VariogramModel", "SimpleKriging",
     "OrdinaryKriging", "UniversalKriging", "OrdinaryKriging3D",
 ]
 

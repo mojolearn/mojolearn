@@ -17,15 +17,21 @@ FAMILIES = (
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
         # lane nf-lpqp (2026-12-01): RECORD OWED (the next release record)
-        training_lanes=("fn-optimize-qp", "fn-optimize-lp-pdlp", "fn-optimize-lp-simplex", "fn-optimize-minimize"),
+        training_lanes=("fn-optimize-qp", "fn-optimize-lp-pdlp", "fn-optimize-lp-simplex", "fn-optimize-minimize",
+                        "usermodel-optimize"),  # lane nf-usermodels (2026-12-01): RECORD OWED
         inference_lanes=(),
         forest_kinds=(),
-        classes=("optimize.solve_qp", "optimize.linprog", "optimize.minimize"),
+        classes=("optimize.solve_qp", "optimize.linprog", "optimize.minimize",
+                 "optimize.UserObjective"),  # lane nf-usermodels (2026-12-01)
         display="the quadratic and linear programs and the minimizers",
         host_modules=("optimize/host/host.mojo", "optimize/host/native.mojo", "optimize/simplex_body.mojo",
                       "core/d64_words.mojo", "core/soft_f64.mojo", "optimize/qp_body.mojo", "optimize/lp_body.mojo",
                       "optimize/linalg_body.mojo",
-                      "optimize/words.mojo", "optimize/min_body.mojo", "optimize/objective_body.mojo"),
+                      "optimize/words.mojo", "optimize/min_body.mojo", "optimize/objective_body.mojo",
+                      # lane nf-usermodels (2026-12-01): a user objective's language, lowering and evaluation
+                      "usermodel/arith.mojo", "usermodel/words.mojo", "usermodel/eval.mojo", "usermodel/lower.mojo",
+                      "optimize/usermodel_objective.mojo", "bindings/usermodel_unpack.mojo",
+                      "bindings/optimize_usermodel_door.mojo"),
         exports=(
             "x_optimize_host_numeric_mode", "x_optimize_host_vendor", "x_optimize_host_column",
             "x_optimize_host_sabotage", "x_optimize_numeric_mode", "x_optimize_vendor", "optimize_native_api_v1",
@@ -41,10 +47,12 @@ TRAINING_LANE_NAMES = {
     "fn-optimize-lp-pdlp": "batched linear programs by PDLP",
     "fn-optimize-lp-simplex": "linear programs by the revised simplex method with Bland's rule (CPU)",
     "fn-optimize-minimize": "L-BFGS and Nelder-Mead over the built-in objectives, batched",
+    "usermodel-optimize": "UserObjective through L-BFGS-B (three starts) and Nelder-Mead",
 }
 PUBLIC_PENDING_LANES = {
     "fn-optimize-qp": "no reference",
     "fn-optimize-lp-pdlp": "no reference",
     "fn-optimize-lp-simplex": "no reference",
     "fn-optimize-minimize": "no reference",
+    "usermodel-optimize": "no reference",
 }

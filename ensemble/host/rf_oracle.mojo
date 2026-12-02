@@ -131,6 +131,9 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from ensemble.host_layout import has_nan_f32_threaded
 from ensemble.nan_refusal import RF_NAN_REFUSAL
 from ensemble.rf_notices import rf_notice, RF_NOTICE_MAX_SAMPLES_IGNORED
+# lane nf-portfolio-rsf (2026-12-01): the random survival forest's log-rank statistic, the body its device
+# objective (survx/rsf_objective.mojo) calls
+from survx.rsf_body import rsf_host_logrank_gain
 
 
 #: The gate's negative control (see THE NEGATIVE CONTROL above).
@@ -146,6 +149,10 @@ comptime RF_POISSON = 4
 comptime RF_GAMMA = 5
 comptime RF_INVERSE_GAUSSIAN = 6
 comptime RF_CRITERION_END = 7
+# lane nf-portfolio-rsf (2026-12-01): the random survival forest's criterion (survx/rsf_words.mojo
+# RSF_HOST_LOGRANK), a classification forest over the time-slot codes whose gain is the log-rank statistic. Not a
+# cuML CRITERION: only the survx binding passes it.
+comptime RF_LOGRANK = 8
 
 #: `TPB_DEFAULT` (`builder.mojo:57`, `builder_kernels_impl.mojo:437`): the
 #: block width of `find_best_splits_kernel` and so of the Gain threads.
@@ -199,7 +206,7 @@ def rf_host_check_params(p: RfHostParams, classification: Bool) raises:
             " randomforest_common.pyx:147 raises NotImplementedError."
             " There is no upstream MAE path to implement."
         )
-    if p.criterion < RF_GINI or p.criterion > RF_CRITERION_END:
+    if p.criterion < RF_GINI or (p.criterion > RF_CRITERION_END and p.criterion != RF_LOGRANK):
         raise Error(
             "split_criterion=" + String(p.criterion)
             + " is not a CRITERION; algo_helper.h:10-18 enumerates 0"
@@ -240,7 +247,8 @@ def rf_host_check_params(p: RfHostParams, classification: Bool) raises:
     if p.max_batch_size < 1:
         raise Error("rf host: max_batch_size must be >= 1")
     if classification:
-        if p.criterion != RF_GINI and p.criterion != RF_ENTROPY and p.criterion != RF_CRITERION_END:
+        if (p.criterion != RF_GINI and p.criterion != RF_ENTROPY and p.criterion != RF_CRITERION_END
+                and p.criterion != RF_LOGRANK):
             raise Error(
                 "rf host: split criterion " + String(p.criterion)
                 + " has no arm in the classification objective (DEVIATION 407)"
@@ -1651,6 +1659,9 @@ def _node_best_split(
                             gain = host_weighted_entropy_gain(wraw, i, nb, n_classes, wscale)
                         else:
                             gain = host_weighted_gini_gain(wraw, i, nb, n_classes, wscale)
+                    elif classification and criterion == RF_LOGRANK:
+                        # lane nf-portfolio-rsf: survx/rsf_body.mojo F1, F2 (the device objective's statistic)
+                        gain = rsf_host_logrank_gain(counts, i, nb, n_classes)
                     elif classification:
                         if criterion == RF_ENTROPY:
                             gain = host_entropy_gain(counts, i, nb, n_classes)

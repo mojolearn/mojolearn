@@ -28,6 +28,7 @@ from ._bayes_door import CALL as _CALL, CONTEXT as _CONTEXT, RUN as _RUN, GET_SA
     GET_EXTRA as _GET_EXTRA, RHAT as _RHAT, ESS as _ESS, MCSE as _MCSE, SUMMARY as _SUMMARY
 from ._mode import CheckMixin as _CheckMixin
 from . import _digest_fields
+from ._bayes_usermodel import UserModel  # lane nf-usermodels (2026-12-01): a log density stated as a program
 
 # DIGESTS (lane cov-nf-c, 2026-12-01). A run MCMC takes `digest_` and `training_digest_` from the shared base
 # (`_mode.CheckMixin`): one native call that hashes, in Mojo, the fields entered below, so a user runs the same chains
@@ -39,7 +40,7 @@ from . import _digest_fields
 _digest_fields.rows(EXTRA_BY_NAME={"MCMC": ("_samples", "_extra", "_extra_fields", "last_state")})
 
 __all__ = ["MultivariateNormalModel", "LinearRegressionModel", "LogisticRegressionModel", "HierarchicalNormalModel",
-           "RandomWalkMetropolis", "HMC", "NUTS", "MCMC", "rhat", "ess", "mcse", "summary"]
+           "UserModel", "RandomWalkMetropolis", "HMC", "NUTS", "MCMC", "rhat", "ess", "mcse", "summary"]
 
 # bayes/models.mojo MODEL_* and bayes/samplers.mojo ALGO_*
 _MODEL_MVN = 1

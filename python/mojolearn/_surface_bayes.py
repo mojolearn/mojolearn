@@ -21,12 +21,15 @@ FAMILIES = (
             "bayes-nuts",
             "bayes-hmc-rwm",
             "bayes-diagnostics",
+            # lane nf-usermodels (2026-12-01); RECORD OWED
+            "usermodel-bayes",
         ),
         inference_lanes=(),
         forest_kinds=(),
         classes=(
             "bayes.MCMC", "bayes.NUTS", "bayes.HMC", "bayes.RandomWalkMetropolis", "bayes.MultivariateNormalModel",
             "bayes.LinearRegressionModel", "bayes.LogisticRegressionModel", "bayes.HierarchicalNormalModel",
+            "bayes.UserModel",  # lane nf-usermodels (2026-12-01)
             "bayes.rhat", "bayes.ess", "bayes.mcse", "bayes.summary",
         ),
         display="Bayesian sampling (random-walk Metropolis, HMC, NUTS) and convergence diagnostics (R-hat, ESS, MCSE)",
@@ -35,6 +38,10 @@ FAMILIES = (
             "bayes/schedule.mojo", "bayes/run.mojo", "bayes/diagnostics.mojo", "bayes/d64_normal.mojo",
             "core/d64_words.mojo", "core/soft_f64.mojo",
             "bindings/bayes_family_door.mojo", "bindings/bayes_mcmc_door.mojo", "bindings/bayes_diag_door.mojo",
+            # lane nf-usermodels (2026-12-01): a user model's language, lowering and the bayes view of it
+            "usermodel/arith.mojo", "usermodel/words.mojo", "usermodel/eval.mojo", "usermodel/lower.mojo",
+            "bayes/usermodel_body.mojo", "bayes/usermodel_view.mojo", "bindings/usermodel_unpack.mojo",
+            "bindings/bayes_usermodel_door.mojo",
         ),
         exports=(
             "x_bayes_call",
@@ -55,9 +62,11 @@ TRAINING_LANE_NAMES = {
                      "random-walk Metropolis with caller initial points",
     "bayes-diagnostics": "rhat (rank, split, folded, z_scale, identity), ess (bulk, tail, mean, sd, median, "
                          "identity), mcse (mean, sd) and summary",
+    "usermodel-bayes": "UserModel through NUTS (a user Gaussian) and HMC (a two-input user logistic regression)",
 }
 PUBLIC_PENDING_LANES = {
     "bayes-nuts": "no reference",
     "bayes-hmc-rwm": "no reference",
     "bayes-diagnostics": "no reference",
+    "usermodel-bayes": "no reference",
 }

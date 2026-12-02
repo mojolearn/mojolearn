@@ -25,6 +25,7 @@ from core.hostptr import f32_ptr
 from optimize.linalg_body import PF, PI
 from optimize.qp_body import opt_qp_problem, opt_qp_scratch
 from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch
+from optimize.usermodel_objective import user_data_words, user_rhs_words  # lane nf-usermodels
 from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.simplex_body import opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch, PW
 from core.d64_words import dw
@@ -357,8 +358,9 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var batch = p[MW_BATCH]
     var ctx = _opt_ctx()
     var dx0 = _up(ctx, a[0], opt_input_count(p[MW_SX0], n, batch))
-    var dA = _up(ctx, a[1], opt_input_count(p[MW_SA], opt_min_data_words(p), batch))
-    var db = _up(ctx, a[2], opt_input_count(p[MW_SB], opt_min_rhs_words(p), batch))
+    # lane nf-usermodels: a user objective's A is its plan (words read from the host plan), its b is not read
+    var dA = _up(ctx, a[1], opt_input_count(p[MW_SA], user_data_words(p, a[1], opt_min_data_words(p)), batch))
+    var db = _up(ctx, a[2], opt_input_count(p[MW_SB], user_rhs_words(p, opt_min_rhs_words(p)), batch))
     var dx = ctx.enqueue_create_buffer[DType.float32](batch * n)
     var dj = ctx.enqueue_create_buffer[DType.float32](batch * n)
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * MI_LEN)
