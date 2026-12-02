@@ -174,11 +174,13 @@ def _(ml, X, yc, yr, Xh=None):
     constrained to rise (the target rises with 0, so its splits are admissible and their mid-point bounds reach the
     children and the leaf values; it falls with 1, so those splits are refused); Lossguide Logloss with feature 0
     rising and feature 1 falling, given by position; and Depthwise RMSE with monotone_penalty above the tree depth,
-    which keeps the constrained feature out of every level; the first fit again with grow_policy left at None (it
+    which (as LightGBM's monotone_penalty) scales a constrained split's positive gain by 1e-15 on every level, so it
+    loses to any other candidate with positive gain but still wins where none has one: the penalty does not ban the
+    feature, and the monotone constraint still holds; the first fit again with grow_policy left at None (it
     must be the same model); and two fits with a sign on a one-hot column. score_function and leaf_estimation_method
     are left unset: the constraint resolves them to their Newton forms. Beside the digests, every constrained feature is swept over a
-    33-point grid with the other features held at eight rows' values and the scores must move in its direction (and
-    not at all under the penalty)."""
+    33-point grid with the other features held at eight rows' values and the scores must move in its direction
+    (under the penalty too: never decreasing in feature 0)."""
     F, y, yb = _gbdt_constraints_data(X)
     parts, said = {}, []
     dw = ml.GradientBoosting(**_gbdt_constraints_kw(
@@ -195,7 +197,12 @@ def _(ml, X, yc, yr, Xh=None):
     pen = ml.GradientBoosting(**_gbdt_constraints_kw(
         loss="RMSE", grow_policy="Depthwise", monotone_constraints={0: 1}, monotone_penalty=4.0)).fit(F, y)
     _gbdt_constraints_parts(parts, "depthwise_rmse_penalty", pen, F)
-    _gbdt_constraints_direction(said, "depthwise_rmse_penalty", pen, F, 0, 0)
+    # THE CONTRACT UNDER THE PENALTY IS THE CONSTRAINT, NOT A BAN (lane r17-wave3, 2026-12-02). This read
+    # "stay constant" (sign 0), as if the penalty kept feature 0 out of every level; the product follows LightGBM
+    # (gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo: a forbidden level scales a positive gain by
+    # 1e-15), so a feature-0 split still wins where no other candidate has positive gain (the `negative` fixture:
+    # 1 of 256 steps moved, the same hash on every column). The prediction must still never decrease in feature 0.
+    _gbdt_constraints_direction(said, "depthwise_rmse_penalty", pen, F, 0, 1)
     # grow_policy left at None ("choose for me"): with a constraint it resolves to Depthwise, so this fit is the
     # first one, byte for byte (the constraints work with every other setting at its default)
     auto = ml.GradientBoosting(**_gbdt_constraints_kw(loss="RMSE", monotone_constraints={0: 1, 1: 1})).fit(F, y)

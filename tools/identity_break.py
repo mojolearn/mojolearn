@@ -1986,7 +1986,7 @@ LANE_REVISIONS = {
     "public-randomized-search": "arms-all-api-4-20261201-1",
     # lane columns-diverge-1 (2026-12-01): recipes that refused on one fixture on every column of f2929bd12ddd
     # (NON_SIZE_REVISIONS says what moved)
-    "gbdt-monotone": "columns-diverge-20261201-1",
+    "gbdt-monotone": "r17-wave3-20261202-1",  # lanes r17-wave3, columns-diverge-1 (NON_SIZE_REVISIONS)
     "gbdt-interaction": "columns-diverge-20261201-1",
     "gbdt-reg-alpha": "columns-diverge-20261201-1",
     "gbdt-max-delta-step": "columns-diverge-20261201-1",
@@ -2737,7 +2737,8 @@ NON_SIZE_REVISIONS = {
     "holtwinters-methods": "2026-12-01 (lane arms-all-api-4): new part lazy (level_, trend_ and season_ read as attributes through __getattr__ before the component calls); fixture sizes unchanged",
     "m-gridsearch-methods": "2026-12-01 (lane arms-all-api-4): new part classes (the search's classes_); fixture sizes unchanged",
     "public-randomized-search": "2026-12-01 (lane arms-all-api-4): new part classes (the classifier search's classes_); fixture sizes unchanged",
-    "gbdt-monotone": "2026-12-01 (lane columns-diverge-1): the five constraint lanes fit 400 rows spread evenly over the fixture "
+    "gbdt-monotone": "2026-12-02 (lane r17-wave3): the monotone_penalty fit's oracle reads the constraint (never decreasing in feature 0), not a ban (stay constant): the penalty scales a constrained split's positive gain by 1e-15 as LightGBM does and does not ban it, so the verdict on `negative` (one feature-0 step) changes from DIVERGENT to agreed; the hashes, the fits and the fixture sizes unchanged; before that: "
+    "2026-12-01 (lane columns-diverge-1): the five constraint lanes fit 400 rows spread evenly over the fixture "
                  "(every (n // 400)-th row) in place of the first 400, which on denormal_ftz held all-zero features 0-2, a "
                  "constant target and a refused CTR fit; every part changes on every column; fixture sizes unchanged",
     "gbdt-interaction": "2026-12-01 (lane columns-diverge-1): the five constraint lanes fit 400 rows spread evenly over the fixture "
