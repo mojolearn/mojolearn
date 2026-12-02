@@ -75,7 +75,7 @@ def _completed_entry(cmd, log, timeout, env=None, cwd=None, *, skipped=0, tests=
     (3, 0, "ok", 0), (3, 3, "SKIPPED", 1), (3, 1, "PARTIAL", 1), (0, 0, "failed", 1),
 ])
 def test_pytest_coverage_and_isolation(monkeypatch, tmp_path, tests, skipped, status, rc):
-    def start(cmd, log, timeout, env, cwd):
+    def start(cmd, log, timeout, env, cwd, **_):
         assert cmd[1] == "-I"
         assert "PYTHONPATH" not in env and "MOJOLEARN_VENDOR_FORCE" not in env
         assert env["MOJOLEARN_VENDOR"] == "cuda" and env["MOJOLEARN_NUMERIC_MODE"] == "identical"
@@ -98,7 +98,7 @@ def test_probe_refusals_are_visible_and_old_log_lines_do_not_leak(monkeypatch, t
     logs = tmp_path / "report"
     logs.mkdir()
     (logs / "import-torch-smoke-metal.log").write_text("SKIPPED previous invocation\n")
-    def start(cmd, log, timeout, env, cwd):
+    def start(cmd, log, timeout, env, cwd, **_):
         assert "MOJOLEARN_VENDOR" not in env
         assert cmd[-2:] == ["--source-package", str(tmp_path)]
         return _completed_entry(cmd, log, timeout, env, cwd, marker=marker)
@@ -136,7 +136,7 @@ def test_an_entry_timer_replaces_the_callers_and_is_recorded(monkeypatch, tmp_pa
     assert public["timeout_s"] == 180
     assert [e["name"] for e in smoke.ENTRIES if "timeout_s" in e] == ["autograd-public"]
     seen = {}
-    def start(cmd, log, timeout, env, cwd):
+    def start(cmd, log, timeout, env, cwd, **_):
         seen[cmd[4]] = timeout
         return _completed_entry(cmd, log, timeout, env, cwd)
     monkeypatch.setattr(smoke, "start", start)
@@ -149,7 +149,7 @@ def test_an_entry_timer_replaces_the_callers_and_is_recorded(monkeypatch, tmp_pa
 
 def test_the_deadline_still_bounds_an_entry_timer(monkeypatch, tmp_path):
     seen = []
-    def start(cmd, log, timeout, env, cwd):
+    def start(cmd, log, timeout, env, cwd, **_):
         seen.append(timeout)
         return _completed_entry(cmd, log, timeout, env, cwd)
     monkeypatch.setattr(smoke, "start", start)
@@ -173,6 +173,30 @@ def test_completed_mlp_binary_checks_stored_digests_and_coverage(tmp_path):
     log.write_text("\n".join(text.splitlines()[:-1]))
     with pytest.raises(ValueError, match="incomplete MLP coverage"):
         smoke.check_mlp_digests(log)
+
+
+def test_start_pauses_the_timer_inside_third_party_setup_only(tmp_path):
+    # setup (torch import, export, weight download) is off the 0.5 s timer; our part is on it
+    child = ("import time; print('SMOKE_SETUP_BEGIN torch', flush=True); time.sleep(1.2); "
+             "print('SMOKE_SETUP_END', flush=True); time.sleep(0.1)")
+    timing = {}
+    assert smoke.start([sys.executable, "-c", child], tmp_path / "setup.log", 0.5, setup_timeout=30,
+                       timing=timing)[:2] == ("ok", 0)
+    assert timing["setup_seconds"] >= 1.0
+    # a hang in OUR part, after the setup ended, still reads STARTED at the timer
+    hang = ("import time; print('SMOKE_SETUP_BEGIN torch', flush=True); time.sleep(0.2); "
+            "print('SMOKE_SETUP_END', flush=True); time.sleep(10)")
+    assert smoke.start([sys.executable, "-c", hang], tmp_path / "hang.log", 0.5, setup_timeout=30)[:2] == ("STARTED", None)
+    # a setup that never ends is bounded and fails, never a pass
+    stuck = "import time; print('SMOKE_SETUP_BEGIN torch', flush=True); time.sleep(10)"
+    timing = {}
+    assert smoke.start([sys.executable, "-c", stuck], tmp_path / "stuck.log", 5, setup_timeout=0.5,
+                       timing=timing)[:2] == ("failed", 124)
+    assert timing["setup_timed_out"] >= 0.5
+    # without the markers the timer is the whole process, as before
+    assert smoke.start([sys.executable, "-c", "import time; time.sleep(10)"], tmp_path / "plain.log", 0.3,
+                       setup_timeout=30)[:2] == ("STARTED", None)
+    assert {e["name"] for e in smoke.ENTRIES if e.get("setup")} == {"import-torch-smoke", "real-model-smoke"}
 
 
 def test_start_preserves_exit_status_and_timeout(tmp_path):
@@ -272,7 +296,7 @@ def test_compiled_checks_run_with_the_wheel_runtime_first_never_only_the_inherit
     monkeypatch.setattr(smoke.sys, "platform", platform)
     monkeypatch.setenv("LD_LIBRARY_PATH", "/inherited/lib")
     seen = {}
-    monkeypatch.setattr(smoke, "start", lambda cmd, log, timeout, env, cwd: seen.update(env=env) or ("ok", 0, 0.1))
+    monkeypatch.setattr(smoke, "start", lambda cmd, log, timeout, env, cwd, **_: seen.update(env=env) or ("ok", 0, 0.1))
     smoke.run("amd", bins, str(py), tmp_path / "r.json", entries=["autograd-gradients"])
     want = (str(libs) + ":/inherited/lib") if platform == "linux" else "/inherited/lib"
     assert seen["env"] is not None and seen["env"]["LD_LIBRARY_PATH"] == want
@@ -293,7 +317,7 @@ def test_the_torch_entries_get_the_adapters_env_and_pytest_in_their_own_python(m
     monkeypatch.setattr(smoke, "ensure_pytest", lambda python, log: pytests.append(str(python)))
     seen = {}
 
-    def start(cmd, log, timeout, env, cwd):
+    def start(cmd, log, timeout, env, cwd, **_):
         seen[cmd[4]] = (cmd[0], env)
         return _completed_entry(cmd, log, timeout, env, cwd)
     monkeypatch.setattr(smoke, "start", start)
