@@ -43,14 +43,14 @@ check-generic-trees	GradientBoosting	gpu	coverage-gbdt-device_leaf_ulp	predict, 
 check-generic-trees	GradientBoostingRegressor	gpu	coverage-gbdt-device_leaf_ulp	predict, raw scores over leaves stored one ulp up
 check-generic-trees	RandomTreesEmbedding	gpu	coverage-gate-xtrees-onehot-gpu	transform: the one-hot 1.0 one binary64 ulp up
 check-generic-trees	IsolationForest	gpu	coverage-gate-isolation_forest-score_label-gpu	predict: if_predict_epilogue_kernel flips row 0's label
-generic-attrs-other	ARIMA	gpu	coverage-gate-arima-kalman_mv-gpu	the fitted parameters (log-likelihood through _mv) and the forecast answer
-generic-digest-other	ARIMA	gpu	coverage-gate-arima-kalman_mv-gpu	the fitted parameters (log-likelihood through _mv) and the forecast answer
-check-generic-other	ARIMA	gpu	coverage-gate-arima-kalman_mv-gpu	the fitted parameters (log-likelihood through _mv) and the forecast answer
-check-generic-other	ARIMA	cpu	coverage-sequence-e2e_arima_host_param_bit	the host fitted parameters, which the CPU side's forecast answer reads
-generic-attrs-other	UMAP	gpu	coverage-gate-umap-epochs_download-gpu	embedding_ and transform (every embedding value one ulp up at the epoch sink)
-generic-digest-other	UMAP	gpu	coverage-gate-umap-epochs_download-gpu	embedding_ and transform (every embedding value one ulp up at the epoch sink)
-check-generic-other	UMAP	gpu	coverage-gate-umap-epochs_download-gpu	embedding_ and transform (every embedding value one ulp up at the epoch sink)
-check-generic-other	UMAP	cpu	coverage-x_decomp-e2e_p2b_options	transform (the host UMAP vertex draws a late epoch)
+generic-attrs-series	ARIMA	gpu	coverage-gate-arima-kalman_mv-gpu	the fitted parameters (log-likelihood through _mv) and the forecast answer
+generic-digest-series	ARIMA	gpu	coverage-gate-arima-kalman_mv-gpu	the fitted parameters (log-likelihood through _mv) and the forecast answer
+check-generic-series	ARIMA	gpu	coverage-gate-arima-kalman_mv-gpu	the fitted parameters (log-likelihood through _mv) and the forecast answer
+check-generic-series	ARIMA	cpu	coverage-sequence-e2e_arima_host_param_bit	the host fitted parameters, which the CPU side's forecast answer reads
+generic-attrs-decomp	UMAP	gpu	coverage-gate-umap-epochs_download-gpu	embedding_ and transform (every embedding value one ulp up at the epoch sink)
+generic-digest-decomp	UMAP	gpu	coverage-gate-umap-epochs_download-gpu	embedding_ and transform (every embedding value one ulp up at the epoch sink)
+check-generic-decomp	UMAP	gpu	coverage-gate-umap-epochs_download-gpu	embedding_ and transform (every embedding value one ulp up at the epoch sink)
+check-generic-decomp	UMAP	cpu	coverage-x_decomp-e2e_p2b_options	transform (the host UMAP vertex draws a late epoch)
 check-generic-cluster	MiniBatchKMeans	gpu	coverage-x_cluster-e2e_kmeans_init	predict labels (rows nearest the last center are assigned elsewhere; the fit's centers move too)
 # Lane arms-all-api-2 (2026-11-30): label arms. Each moves a predicted label or cluster index in the device body the
 # class's predict / fit_predict runs, so the label moves whatever the row's margin (two or more classes or clusters).
@@ -71,7 +71,7 @@ check-generic-cluster	BisectingKMeans	gpu	post090-xc-descend-label-gpu	predict: 
 check-generic-cluster	BayesianGaussianMixture	gpu	post090-bgmm-argmax-gpu	predict: row 0's component one on (n_components 2, the checks_generic.py recipe)
 check-generic-cluster	OPTICS	gpu	post090-optics-xi-label-gpu	fit_predict: the first plotted point's label plus one (-1 becomes 0)
 generic-attrs-cluster	MeanShift	gpu	post090-xc-nearest-label-gpu	labels_: row 0's label one center on (the fit's ops.nearest), when the fit found two or more centers
-generic-attrs-other	AgglomerativeClustering	gpu	post090-agglo-leaf-label-gpu	labels_: row 0's label plus one (tree_leaf_kernel on the x_cluster ward route)
-generic-digest-other	AgglomerativeClustering	gpu	post090-agglo-leaf-label-gpu	digest_: it covers the state predict reads, and AgglomerativeClustering.predict answers from the fitted rows' labels_, whose row 0 moved
-check-generic-other	AgglomerativeClustering	gpu	post090-agglo-leaf-label-gpu	the GPU cell's answer, read from the fitted labels_ whose row 0 moved
-generic-pickle-other	AgglomerativeClustering	gpu	post090-agglo-leaf-label-gpu	the pickle, deepcopy and clone copies answer digest_ and predict(X) as the original: digest_ covers labels_, and AgglomerativeClustering.predict answers from the fitted rows' labels_, whose row 0 moved (lane arms-all-api-3: the arm now names generic-pickle-other, whose __getstate__ / __setstate__ endpoints were linked_no_reach_gpu in the r11 smoke)
+generic-attrs-cluster	AgglomerativeClustering	gpu	post090-agglo-leaf-label-gpu	labels_: row 0's label plus one (tree_leaf_kernel on the x_cluster ward route)
+generic-digest-cluster	AgglomerativeClustering	gpu	post090-agglo-leaf-label-gpu	digest_: it covers the state predict reads, and AgglomerativeClustering.predict answers from the fitted rows' labels_, whose row 0 moved
+check-generic-cluster	AgglomerativeClustering	gpu	post090-agglo-leaf-label-gpu	the GPU cell's answer, read from the fitted labels_ whose row 0 moved
+generic-pickle-cluster	AgglomerativeClustering	gpu	post090-agglo-leaf-label-gpu	the pickle, deepcopy and clone copies answer digest_ and predict(X) as the original: digest_ covers labels_, and AgglomerativeClustering.predict answers from the fitted rows' labels_, whose row 0 moved (lane arms-all-api-3: the arm now names generic-pickle-other, whose __getstate__ / __setstate__ endpoints were linked_no_reach_gpu in the r11 smoke)

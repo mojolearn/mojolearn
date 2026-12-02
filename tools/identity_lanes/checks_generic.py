@@ -35,16 +35,10 @@
 # (`_load_lane_fragments`): every lane name is literal, nothing existing is rebound, every helper is prefixed
 # `_checks_generic_`.
 
-#: (group, pattern over the defining module's last component); the first match wins; the rest is "other".
-_checks_generic_GROUPS = (
-    ("prep", r"prep"),
-    ("decomp", r"decomp|manifold"),
-    ("linear", r"linear|solver|svm|kernel|_gp|gpc|isotonic|naive|bayes|discriminant|density|calibrat"),
-    ("trees", r"tree|forest|ensemble|boost|gbdt"),
-    ("neighbors", r"neighbor|_ann\b|_ann_|expansion_ann"),
-    ("cluster", r"cluster|hdbscan|mixture|spectral|louvain|pagerank|graph"),
-    ("sequence", r"sequence|mamba|training|models|embedding|rnn|cnn|transformer"),
-)
+#: THE GROUPS ARE generic.py's (lane untangle-lanes, 2026-12-02): one group per release family, by the exact door
+#: (`_generic_DOOR_GROUP`, read through `_checks_generic_module_group`), so a class sits in the same group, and its
+#: check lane in the same family, as its generic lanes. The regex copy that stood here is removed (it was the second
+#: of two tables that had to be kept equal).
 #: the public namespaces walked, top level first. `manifold` (lane verify-endpoints-1): DiffusionMap is public as
 #: `mojolearn.manifold.DiffusionMap` only (not in `mojolearn.__all__`), so no namespace walked it; the other classes
 #: of `manifold.__all__` are top-level ones, walked once under their first name. Lane coverage-audit-1 (2026-11-30)
@@ -77,6 +71,8 @@ _checks_generic_ITERATION_PARAMS = (("max_iter", _checks_generic_ITER_BOUND, Fal
 _checks_generic_BOUNDS = {
     "trees": (("n_estimators", _checks_generic_ENSEMBLE_BOUND, True),),
     "linear": _checks_generic_ITERATION_PARAMS,
+    # the kernel classes were in the linear group until the family split (lane untangle-lanes): the same bounds
+    "kernel": _checks_generic_ITERATION_PARAMS,
     "decomp": _checks_generic_ITERATION_PARAMS,
     "neighbors": _checks_generic_ITERATION_PARAMS,
 }
@@ -296,13 +292,9 @@ def _checks_generic_more_recipes(Xp, ycp, yrp):
 
 
 def _checks_generic_module_group(module):
-    """The group of a module path: its last component against `_checks_generic_GROUPS`; the first match wins."""
-    import re
-    last = module.rpartition(".")[2]
-    for group, pattern in _checks_generic_GROUPS:
-        if re.search(pattern, last):
-            return group
-    return "other"
+    """The group of a module path: generic.py's `_generic_module_group` (one table for both fragments; resolved when
+    a lane runs, after every fragment is loaded)."""
+    return _generic_module_group(module)
 
 
 def _checks_generic_group(cls):
@@ -536,7 +528,7 @@ def _checks_generic_run(ml, X, yc, yr, group):
     side = _lane_side()
     Xp, ycp, yrp = _checks_generic_fixture(X, yc, yr)
     classes = _checks_generic_classes(group)
-    if not classes:
+    if not classes and group not in _generic_EMPTY_OK:
         raise AssertionError(f"check-generic-{group}: the registry walk found no class with check in this group")
     # lane verify-light-1, 2026-11-28: the classes are dealt (`_spread`, anchor 0), each class built, fitted and
     # checked on the `base` cell and on one of the other eight cells per side, not on all nine: `check` is the
@@ -647,6 +639,11 @@ def _(ml, X, yc, yr, Xh=None):
     return _checks_generic_run(ml, X, yc, yr, "linear")
 
 
+@lane("check-generic-kernel")
+def _(ml, X, yc, yr, Xh=None):
+    return _checks_generic_run(ml, X, yc, yr, "kernel")
+
+
 @lane("check-generic-trees")
 def _(ml, X, yc, yr, Xh=None):
     return _checks_generic_run(ml, X, yc, yr, "trees")
@@ -665,6 +662,61 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("check-generic-sequence")
 def _(ml, X, yc, yr, Xh=None):
     return _checks_generic_run(ml, X, yc, yr, "sequence")
+
+
+@lane("check-generic-series")
+def _(ml, X, yc, yr, Xh=None):
+    return _checks_generic_run(ml, X, yc, yr, "series")
+
+
+@lane("check-generic-survival")
+def _(ml, X, yc, yr, Xh=None):
+    return _checks_generic_run(ml, X, yc, yr, "survival")
+
+
+@lane("check-generic-survx")
+def _(ml, X, yc, yr, Xh=None):
+    return _checks_generic_run(ml, X, yc, yr, "survx")
+
+
+@lane("check-generic-stats")
+def _(ml, X, yc, yr, Xh=None):
+    return _checks_generic_run(ml, X, yc, yr, "stats")
+
+
+@lane("check-generic-causal")
+def _(ml, X, yc, yr, Xh=None):
+    return _checks_generic_run(ml, X, yc, yr, "causal")
+
+
+@lane("check-generic-seqmc")
+def _(ml, X, yc, yr, Xh=None):
+    return _checks_generic_run(ml, X, yc, yr, "seqmc")
+
+
+@lane("check-generic-randstreams")
+def _(ml, X, yc, yr, Xh=None):
+    return _checks_generic_run(ml, X, yc, yr, "randstreams")
+
+
+@lane("check-generic-geostat")
+def _(ml, X, yc, yr, Xh=None):
+    return _checks_generic_run(ml, X, yc, yr, "geostat")
+
+
+@lane("check-generic-nlme")
+def _(ml, X, yc, yr, Xh=None):
+    return _checks_generic_run(ml, X, yc, yr, "nlme")
+
+
+@lane("check-generic-tokenizer")
+def _(ml, X, yc, yr, Xh=None):
+    return _checks_generic_run(ml, X, yc, yr, "tokenizer")
+
+
+@lane("check-generic-msel")
+def _(ml, X, yc, yr, Xh=None):
+    return _checks_generic_run(ml, X, yc, yr, "msel")
 
 
 @lane("check-generic-other")
@@ -695,6 +747,9 @@ def _(ml, X, yc, yr, Xh=None):
 
 _batch_decl("n/a:verification-check (the lane runs mojolearn's own GPU-against-CPU check per class; it has no "
             "out-of-sample probe of its own, and the batch part of each class is measured on that class's own lane)",
-            "check-generic-prep", "check-generic-decomp", "check-generic-linear", "check-generic-trees",
-            "check-generic-neighbors", "check-generic-cluster", "check-generic-sequence", "check-generic-other",
+            "check-generic-prep", "check-generic-decomp", "check-generic-linear", "check-generic-kernel",
+            "check-generic-trees", "check-generic-neighbors", "check-generic-cluster", "check-generic-sequence",
+            "check-generic-series", "check-generic-survival", "check-generic-survx", "check-generic-stats",
+            "check-generic-causal", "check-generic-seqmc", "check-generic-randstreams", "check-generic-geostat",
+            "check-generic-nlme", "check-generic-tokenizer", "check-generic-msel", "check-generic-other",
             "check-function")
