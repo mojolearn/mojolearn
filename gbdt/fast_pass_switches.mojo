@@ -18,7 +18,7 @@ Each one has a row in docs/apple-fast/EXPERIMENTS.md (verdict: fast default by r
 NOT COMPILED.
 """
 
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.accelerator_target import TARGET_HAS_AMD_GPU, TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
 from checks.mode_policy import FAST_BUILD
 
 #: `fast` on a non-Apple target (NVIDIA, AMD; the CPU build reads it too, where the
@@ -129,3 +129,15 @@ comptime FAST_YETI_BLOCK_AMD = _FAST_OFF_APPLE
 #: launches four trees per `compute_bins_and_add_four_kernel`; `fast` NVIDIA/AMD launched one kernel per tree
 #: there. FAST_PREDICT_FOUR (above) is the same grouping on the non-resident predict; the resident site reads
 #: it too (one dispatch term), no new constant.
+
+# ---- lane fast-3-trees (2026-12-02, wave E): MultiClass Hessian layout opened to `fast` NVIDIA/AMD ----
+
+#: `MULTICLASS_HESSIAN_BATCH` (pointwise_oracle.mojo; Apple FAST default since the M3 A/B 2026-10-03, taximc
+#: 18,603 -> 17,857 ms, mlogloss and accuracy unchanged): the MultiClass Hessian's whole lower triangle in ONE
+#: second-derivative launch and ONE partition reduce (`launch_multilogit_second_der_all_rows`, layout 1), where
+#: `fast` NVIDIA/AMD launched one kernel and one reduce per class row (2k launches for k classes). The device
+#: walk already reads layout 1. The one-step device solve (`FAST_MC_ONE_STEP_DEVICE`, `multiclass_one_step_kernel`)
+#: reads layout 0; its inputs now come from the same one launch and one reduce, scattered into layout 0 by one
+#: small kernel (gbdt/methods/leaves_estimation/mc_hessian_tri_fast.mojo). Same element values, the same
+#: Newton step; only the partition reduce's float fold (`fast` bits) moves. GPU columns only (NVIDIA, AMD).
+comptime FAST_MC_HESSIAN_BATCH = FAST_BUILD and (TARGET_HAS_NVIDIA_GPU or TARGET_HAS_AMD_GPU)

@@ -106,6 +106,9 @@ from gbdt.methods.leaves_estimation.leaves_estimation_helper import (
 from gbdt.methods.leaves_estimation.leaves_estimation import (
     f32_stash_kernel,
 )
+# lane fast-3-trees: the `fast` NVIDIA/AMD MultiClass Hessian (fast-only file; False in identical)
+from gbdt.fast_pass_switches import FAST_MC_HESSIAN_BATCH
+from gbdt.methods.leaves_estimation.mc_hessian_tri_fast import enqueue_mc_hessian_rows_from_tri
 from gbdt.targets.kernel.multilogit import (
     launch_multilogit_second_der,
     launch_multilogit_second_der_all_rows,
@@ -1211,6 +1214,17 @@ struct BinOptimizedOracle(LeavesEstimationOracle, Movable):
         )
         self._stash_multi_stats(d_grad, 0, self.bin_count * self.cursor_dim)
         var hbs = self.single_bin_dim
+        comptime if FAST_MC_HESSIAN_BATCH:
+            # fast NVIDIA/AMD (mc_hessian_tri_fast.mojo): every row in one launch and one reduce, scattered
+            # to the layout below; the row loop then runs zero times (it serves when the scratch is row-wide)
+            if enqueue_mc_hessian_rows_from_tri(
+                self.ctx, _oracle_tri_planes(self.objective, hbs, self.n_rows), hbs,
+                self.num_classes, self.n_rows, self.bin_count,
+                self.d_weights, self.has_weights, self.d_cursor, self.d_multi_der,
+                self.d_leaves, self.d_p_off, self.d_p_sz,
+                self.d_multi_partials, self.d_multi_stats, self.sm_count, d_hess,
+            ):
+                hbs = 0
         for row in range(hbs):  # small-loop(hbs: the class dimensions of one cursor): enqueues one launch pair per class row
             var column_count = row + 1
             launch_multilogit_second_der(
@@ -1598,7 +1612,7 @@ def multiclass_hessian_batch_for[column: Int]() -> Bool:
     return False
 
 
-comptime MULTICLASS_HESSIAN_BATCH = multiclass_hessian_batch_for[TARGET_COLUMN]()
+comptime MULTICLASS_HESSIAN_BATCH = multiclass_hessian_batch_for[TARGET_COLUMN]() or FAST_MC_HESSIAN_BATCH  # last term: the fast NVIDIA/AMD default; False in identical
 
 
 def _check_removed_defines() -> Bool:
