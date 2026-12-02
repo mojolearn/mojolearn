@@ -43,7 +43,10 @@ def _kernel_methods(add, meta):
         add('apply_kernel_method',cls,None,'family_km_par_apply',(bind(cls._BINDING),a,arg(1)),(),mode=None,route='direct',output='predict' if cls is km.KernelRidge else 'transform')
     add('transform_rbf_sampler',km.RBFSampler,None,'transform_rbf_sampler',
         (('model',),a,arg(1),arg(2),bind(km.RBFSampler._BINDING)),(),mode=None,route='shard',output='transform')
-    shard.register(rbf_class=km.RBFSampler)
+    # RBFSampler's shard rows run on the kernel-methods image, connected here (lane untangle-bridges-2: it was the
+    # shared shard module's, which every driver's lane loaded).
+    shard.register(rbf_class=km.RBFSampler, worker_bindings={"_mojolearn_kernel_methods": shard._connect_binding(
+        "_mojolearn_kernel_methods", ("rbf_sampler_transform",), ("kernel_methods_numeric_mode",))})
 
 
 #: (modules that must be imported, plan rows): `_native_parallel_public.connect`.

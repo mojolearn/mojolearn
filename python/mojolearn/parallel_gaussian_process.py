@@ -14,7 +14,13 @@ from ._native_parallel_shard import _native_parallel_shard
 # GaussianProcessClassifier, for the Python-sharded drivers' native owner
 # (bindings/parallel_shard_native_door.mojo): one class column's binary fit or
 # latent pass is the plain native one in a worker process.
-_shard.register(gpc_class=_gpc_impl.GaussianProcessClassifier)
+# Its GP image and that image's CPU twin (the one-vs-rest combination on a host pool) are connected here, not
+# by the shared shard module (lane untangle-bridges-2, 2026-12-02).
+_shard.register(gpc_class=_gpc_impl.GaussianProcessClassifier,
+                worker_bindings={"_mojolearn_gp": _shard._connect_binding(
+                    "_mojolearn_gp", ("gp_native_api_v1",), ("gp_numeric_mode",))},
+                host_worker_bindings={"_mojolearn_gp": _shard._connect_binding(
+                    "_mojolearn_gp", ("gp_native_api_v1",), ("gp_numeric_mode",), host=True)})
 
 
 def fit_gaussian_process_classifier(estimator, X, y, *, devices=(0,)):

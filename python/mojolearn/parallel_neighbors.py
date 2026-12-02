@@ -37,10 +37,19 @@ _METHODS = {
 }
 
 # Import-time exact classes/methods; workers dispatch directly to native owners.
+# The query workers' own images (lane untangle-bridges-2: connected here, not by the shared shard module): the
+# x_neighbors row sort of a sorted radius query and KernelDensity's entries (the density binding).
 _shard.register(query_methods=_METHODS,
                 query_classes={cls.__name__: cls for cls in _METHODS},  # glue: fixed supported class metadata
                 nearest_class=_nb.NearestNeighbors, knc_class=_nb.KNeighborsClassifier,
-                knr_class=_nb.KNeighborsRegressor, kde_class=_den.KernelDensity)
+                knr_class=_nb.KNeighborsRegressor, kde_class=_den.KernelDensity,
+                worker_bindings={
+                    "_mojolearn_x_neighbors": _shard._connect_binding("_mojolearn_x_neighbors",
+                                                                      ("x_neighbors_native_api_v1",)),
+                    # lane binding-split-2: KernelDensity's entries are the density binding's.
+                    "neighbor_density": _shard._connect_binding("_mojolearn_density", ("kde_score_samples",),
+                        ("kde_fit_prepare", "kde_fit_release", "kde_score_samples_resident")),
+                })
 
 
 class ParallelQueries:

@@ -12,8 +12,29 @@ from ._ivf_impl import IVFIndex as _IVFIndex
 from . import _native_parallel_shard as _shard
 from ._native_parallel_shard import _native_parallel_shard
 
-# Import-time class metadata; admission, storage and partial searches are native.
-_shard.register(ivf_class=_IVFIndex)
+
+def _ivf_table_keys():
+    # glue: once at import, the (tier, vendor) key of the IVF image whose native table the owner calls (shard plan,
+    # shard merge, distance finalize; core/parallel_entry_table.mojo), and its CPU twin's for a host pool. A CPU
+    # install's IVF table is published by `_mojolearn_ivf_host` alone (the search-only host binding publishes
+    # none): load it. Moved here from the shared shard module (lane untangle-bridges-2, 2026-12-02).
+    from . import _backend
+    from ._native_table_key import connected_key
+    key = connected_key("_mojolearn_ivf")
+    if key is not None and key[1] == 0:
+        try:
+            _backend.load_host_module("_mojolearn_ivf_host")  # import-time: its init publishes the table
+        except ImportError:
+            pass
+    return {"ivf": key}, {"ivf": _shard._host_table_key("_mojolearn_ivf")}
+
+
+_IVF_KEYS, _IVF_HOST_KEYS = _ivf_table_keys()
+# Import-time class metadata; admission, storage and partial searches are native. The shard workers call the
+# image's IVF-Flat operations table (the module's `ivf_native_key`), not exports by name.
+_shard.register(ivf_class=_IVFIndex,
+                worker_bindings={"_mojolearn_ivf": _shard._connect_binding("_mojolearn_ivf", (), ("ivf_numeric_mode",))},
+                table_keys=_IVF_KEYS, host_table_keys=_IVF_HOST_KEYS)
 
 
 class DistributedIVFIndex:
