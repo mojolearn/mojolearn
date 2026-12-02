@@ -29,22 +29,33 @@ Every product is `_nd_mul`, every sum an ascending fold from +0.0.
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div
 from optimize.linalg_body import PF, PI, opt_abs, opt_sqrt, opt_max, opt_norm_inf, opt_dot
 from optimize.objective_body import opt_objective
+# lane nf-leftovers-2 (2026-12-02): the constrained method (SLSQP's class)
+from optimize.slsqp_body import opt_slsqp, opt_slsqp_rows, opt_slsqp_scratch
 from optimize.words import (
     MW_N, MW_M, MW_METHOD, MW_OBJECTIVE, MW_MAXITER, MW_MAXFEV, MW_MAXCOR, MW_MAXLS, MW_SX0, MW_SA, MW_SB,
     MF_GTOL, MF_FTOL, MF_XATOL, MF_FATOL, MF_ALPHA, MI_STATUS, MI_ITER, MI_NFEV, MI_FUN, MI_GNORM, MI_LEN,
     MIN_LBFGS, MIN_SUCCESS, MIN_MAXFEV, MIN_MAXITER, MIN_LINE_SEARCH,
 )
+from optimize.words import MIN_SLSQP, MW_MEQ, MW_MINEQ  # lane nf-leftovers-2
 
 comptime LBFGS_C1 = Float32(1.0e-4)
 comptime LBFGS_PAIR_EPS = Float32(1.0e-10)
 
 
 @always_inline
-def opt_min_scratch(n: Int, m: Int, maxcor: Int) -> Int:
-    """Float32 words of one problem's scratch: the larger of the two methods' needs, plus m for the objective."""
+def opt_min_scratch(n: Int, m: Int, maxcor: Int, sqp_rows: Int = 0) -> Int:
+    """Float32 words of one problem's scratch: the largest of the methods' needs, plus m for the objective.
+    `sqp_rows` (lane nf-leftovers-2): SLSQP's row capacity (opt_slsqp_rows), 0 for the other methods."""
     var lbfgs = 5 * n + 2 * maxcor * n + 2 * maxcor
     var nm = (n + 1) * n + (n + 1) + 4 * n
-    return max(lbfgs, nm) + max(m, 1)
+    var sqp = opt_slsqp_scratch(n, sqp_rows) if sqp_rows > 0 else 0
+    return max(max(lbfgs, nm), sqp) + max(m, 1)
+
+
+@always_inline
+def opt_min_sqp_rows(method: Int, n: Int, meq: Int, mineq: Int) -> Int:
+    """lane nf-leftovers-2: the scratch's SLSQP row capacity of a problem (0 unless method is SLSQP)."""
+    return opt_slsqp_rows(n, meq, mineq) if method == MIN_SLSQP else 0
 
 
 @always_inline
@@ -283,7 +294,7 @@ def _opt_nelder_mead(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Floa
 
 
 @always_inline
-def opt_min_problem(bidx: Int, x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, pi: PI, pf: PF, ws: PF):
+def opt_min_problem(bidx: Int, x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, pi: PI, pf: PF, ws: PF, Cb: PF):
     """Problem `bidx` of the batch: x0 / A / b at bidx times their strides, scratch `ws` (`opt_min_scratch`
     words), outputs x_out[bidx], jac_out[bidx], info[bidx]."""
     var n = Int(pi[MW_N])
@@ -294,7 +305,10 @@ def opt_min_problem(bidx: Int, x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, 
     var Ab = A + bidx * Int(pi[MW_SA])
     var bb = b + bidx * Int(pi[MW_SB])
     _copy(xb, x0b, n)
-    if Int(pi[MW_METHOD]) == MIN_LBFGS:
+    if Int(pi[MW_METHOD]) == MIN_SLSQP:  # lane nf-leftovers-2: Cb the constraint block, shared by the batch
+        opt_slsqp(xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Cb, Int(pi[MW_MEQ]), Int(pi[MW_MINEQ]), Int(pi[MW_MAXITER]),
+                  Int(pi[MW_MAXLS]), pf[MF_FTOL], ws, jac + bidx * n, info + bidx * MI_LEN)
+    elif Int(pi[MW_METHOD]) == MIN_LBFGS:
         _opt_lbfgs(xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Int(pi[MW_MAXITER]), Int(pi[MW_MAXCOR]), Int(pi[MW_MAXLS]),
                    pf[MF_GTOL], pf[MF_FTOL], ws, jac + bidx * n, info + bidx * MI_LEN)
     else:

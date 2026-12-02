@@ -228,5 +228,39 @@ def _(ml, X, yc, yr, Xh=None):
     return _functions_resident(ml, "minimize", lambda put: _optimize_min_parts(ml), form="scalar")
 
 
+def _optimize_slsqp_parts(ml):
+    """lane nf-leftovers-2: minimize(method="SLSQP") over linear constraints and bounds."""
+    op = ml.optimize
+    d = _functions_d
+    starts = _hw((4, 3), "opt-sqp:x0", -1.0, 1.0)
+    Aq = _optimize_spd(3, "opt-sqp:Aq")
+    bq = _hw((3,), "opt-sqp:bq", -1.0, 1.0)
+    As = _hw((7, 3), "opt-sqp:As", -1.0, 1.0)
+    bs = _hw((7,), "opt-sqp:bs", -1.0, 1.0)
+    G = _hw((2, 3), "opt-sqp:G", -1.0, 1.0)
+    h = _hw((2,), "opt-sqp:h", -2.0, -1.0)  # G x - h >= 0 holds at x = 0: a feasible region around the origin
+    eq = {"type": "eq", "A": np.ones(3, np.float32), "b": np.float32(0.5)}
+    ineq = {"type": "ineq", "A": G, "b": h}
+    box = [(-0.75, 0.75)] * 3
+    return dict(
+        quadratic=d(*_optimize_min_info(op.minimize("quadratic", starts[0], args=(Aq, bq), method="SLSQP",
+                                                    constraints=[eq, ineq], bounds=box), True)),
+        least_squares=d(*_optimize_min_info(op.minimize("least_squares", starts, args=(As, bs), method="SLSQP",
+                                                        constraints=ineq, bounds=box), True)),
+        rosen_bounds=d(*_optimize_min_info(op.minimize("rosenbrock", starts[1], method="SLSQP",
+                                                       bounds=[(-0.5, 0.5)] * 3), True)),
+    )
+
+
+@lane("fn-optimize-minimize-slsqp")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.optimize.minimize(method="SLSQP") (lane nf-leftovers-2, 2026-12-02): the constrained method of
+    optimize/slsqp_body.mojo over linear equalities, inequalities and bounds, 3 variables, at most 100 iterations.
+    Parts: quadratic (an equality, two inequalities and a box), least_squares (a batch of four starts over shared
+    data and constraints), rosen_bounds (bounds only). Sabotage arms coverage-optimize-slsqp-merit-cpu (the merit
+    weight halved, host only) and coverage-optimize-slsqp-dual-gpu (Hildreth's clamp dropped, device only)."""
+    return _functions_resident(ml, "minimize", lambda put: _optimize_slsqp_parts(ml), form="scalar")
+
+
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-optimize-qp", "fn-optimize-lp-pdlp", "fn-optimize-lp-simplex",
-            "fn-optimize-minimize")
+            "fn-optimize-minimize", "fn-optimize-minimize-slsqp")

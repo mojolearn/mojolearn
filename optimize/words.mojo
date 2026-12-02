@@ -153,7 +153,11 @@ comptime MW_MAXLS = 8
 comptime MW_SX0 = 9
 comptime MW_SA = 10
 comptime MW_SB = 11
-comptime MW_LEN = 12
+# lane nf-leftovers-2 (2026-12-02): SLSQP's linear constraints (optimize/slsqp_body.mojo), the counts of the
+# equality and inequality rows of the constraint block (the seventh address; 0 and 0 for the other methods)
+comptime MW_MEQ = 12
+comptime MW_MINEQ = 13
+comptime MW_LEN = 14
 
 comptime MF_GTOL = 0
 comptime MF_FTOL = 1
@@ -164,6 +168,7 @@ comptime MF_LEN = 5
 
 comptime MIN_LBFGS = 0
 comptime MIN_NELDER_MEAD = 1
+comptime MIN_SLSQP = 2  # lane nf-leftovers-2: the constrained method (optimize/slsqp_body.mojo)
 
 #: The built-in objective families (optimize/objective_body.mojo).
 comptime OBJ_ROSENBROCK = 0
@@ -183,6 +188,7 @@ comptime MIN_SUCCESS = 0
 comptime MIN_MAXFEV = 1
 comptime MIN_MAXITER = 2
 comptime MIN_LINE_SEARCH = 3
+comptime MIN_INFEASIBLE = 4  # lane nf-leftovers-2: SLSQP stopped with its constraints violated
 
 
 def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
@@ -203,7 +209,7 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
         np = SW_LEN
         nf = SF_LEN
     elif op == OPT_OP_MINIMIZE:
-        na = 6
+        na = 7  # lane nf-leftovers-2: the seventh, the constraint block (a stand-in, never read, without SLSQP)
         np = MW_LEN
         nf = MF_LEN
     else:

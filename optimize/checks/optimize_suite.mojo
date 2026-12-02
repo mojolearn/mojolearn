@@ -39,6 +39,7 @@ from optimize.words import (
     OPT_OP_MINIMIZE, MI_STATUS, MI_FUN, MI_LEN, MIN_SUCCESS, MIN_LBFGS, MIN_NELDER_MEAD, OBJ_ROSENBROCK,
     OBJ_QUADRATIC,
 )
+from optimize.words import MIN_SLSQP  # lane nf-leftovers-2
 from optimize.min_body import _nm_sort
 from optimize.linalg_body import PF
 
@@ -332,13 +333,20 @@ def _minimize(x0: List[Float32], A: List[Float32], b: List[Float32], n: Int, met
               maxiter: Int) raises -> List[Float32]:
     """One problem of the minimize operation; returns x then the info row. On the GPU build the host table's words
     must be the device's."""
-    var ints: List[Int] = [n, 0, 1, method, kind, maxiter, 200 * n * 10, 10, 20, n, 0, 0]
-    var floats: List[Float64] = [1e-5, 2.220446049250313e-09, 1e-4, 1e-4, 0.0]
+    var none: List[Float32] = [0.0]
+    return _minimize_c(x0, A, b, n, method, kind, maxiter, none, 0, 0, 2.220446049250313e-09)
+
+
+def _minimize_c(x0: List[Float32], A: List[Float32], b: List[Float32], n: Int, method: Int, kind: Int,
+                maxiter: Int, cblock: List[Float32], meq: Int, mineq: Int, ftol: Float64) raises -> List[Float32]:
+    """_minimize with SLSQP's constraint block (lane nf-leftovers-2): meq equality and mineq inequality rows."""
+    var ints: List[Int] = [n, 0, 1, method, kind, maxiter, 200 * n * 10, 10, 20, n, 0, 0, meq, mineq]
+    var floats: List[Float64] = [1e-5, ftol, 1e-4, 1e-4, 0.0]
     var x = List[Float32](length=n, fill=Float32(-7))
     var g = List[Float32](length=n, fill=Float32(-7))
     var info = List[Float32](length=MI_LEN, fill=Float32(-7))
     var a: List[Int] = [Int(x0.unsafe_ptr()), Int(A.unsafe_ptr()), Int(b.unsafe_ptr()), Int(x.unsafe_ptr()),
-                        Int(g.unsafe_ptr()), Int(info.unsafe_ptr())]
+                        Int(g.unsafe_ptr()), Int(info.unsafe_ptr()), Int(cblock.unsafe_ptr())]
     comptime if CPU_COLUMN_BUILD:
         _ = host_operation(OPT_OP_MINIMIZE, a, ints, floats)
     else:
@@ -347,7 +355,7 @@ def _minimize(x0: List[Float32], A: List[Float32], b: List[Float32], n: Int, met
         var hg = List[Float32](length=n, fill=Float32(-9))
         var hi = List[Float32](length=MI_LEN, fill=Float32(-9))
         var c: List[Int] = [Int(x0.unsafe_ptr()), Int(A.unsafe_ptr()), Int(b.unsafe_ptr()), Int(hx.unsafe_ptr()),
-                            Int(hg.unsafe_ptr()), Int(hi.unsafe_ptr())]
+                            Int(hg.unsafe_ptr()), Int(hi.unsafe_ptr()), Int(cblock.unsafe_ptr())]
         _ = host_operation(OPT_OP_MINIMIZE, c, ints, floats)
         assert_same_words[DType.float32](x, hx, "minimize x: device vs host column")
         assert_same_words[DType.float32](g, hg, "minimize jac: device vs host column")
@@ -382,6 +390,27 @@ def check_minimize_quadratic() raises:
     _near(r[2 + MI_FUN], -9.0, 1e-3, "lbfgs quadratic f")
 
 
+def check_minimize_slsqp() raises:
+    """lane nf-leftovers-2: scipy's SLSQP tutorial problem, (x - 1)^2 + (y - 2.5)^2 (as 1/2 x'Ax - b'x with
+    A = 2 I, b = (2, 5)) s.t. x - 2y + 2 >= 0, -x - 2y + 6 >= 0, -x + 2y + 2 >= 0, x, y >= 0, from (2, 0):
+    x = (1.4, 1.7)."""
+    var x0: List[Float32] = [2.0, 0.0]
+    var A: List[Float32] = [2.0, 0.0, 0.0, 2.0]
+    var b: List[Float32] = [2.0, 5.0]
+    # rows [a | b] with fun = a'x - b >= 0, then lb, then ub (1e30: none)
+    var cb: List[Float32] = [1.0, -2.0, -2.0, -1.0, -2.0, -6.0, -1.0, 2.0, -2.0, 0.0, 0.0, 1.0e30, 1.0e30]
+    var r = _minimize_c(x0, A, b, 2, MIN_SLSQP, OBJ_QUADRATIC, 100, cb, 0, 3, 1e-6)
+    require(Int(r[2 + MI_STATUS]) == MIN_SUCCESS, "slsqp tutorial: status " + String(r[2 + MI_STATUS]))
+    _near(r[0], 1.4, 1e-3, "slsqp tutorial x0")
+    _near(r[1], 1.7, 1e-3, "slsqp tutorial x1")
+    # an equality: the same objective on the line x + y = 1: x = (-0.25, 1.25)
+    var eq: List[Float32] = [1.0, 1.0, 1.0, -1.0e30, -1.0e30, 1.0e30, 1.0e30]
+    var e = _minimize_c(x0, A, b, 2, MIN_SLSQP, OBJ_QUADRATIC, 100, eq, 1, 0, 1e-6)
+    require(Int(e[2 + MI_STATUS]) == MIN_SUCCESS, "slsqp equality: status " + String(e[2 + MI_STATUS]))
+    _near(e[0], -0.25, 1e-3, "slsqp equality x0")
+    _near(e[1], 1.25, 1e-3, "slsqp equality x1")
+
+
 def check_nelder_mead_stable_order() raises:
     """M4: vertices with f = (2, 1, 1) sort to (1, 1, 2) with the two equal ones in their previous order."""
     var sim: List[Float32] = [0.0, 0.0, 10.0, 10.0, 20.0, 20.0]
@@ -408,5 +437,6 @@ def run_checks() raises:
     check_pdlp_doc()
     check_minimize_rosenbrock()
     check_minimize_quadratic()
+    check_minimize_slsqp()  # lane nf-leftovers-2
     check_nelder_mead_stable_order()
     print("optimize checks: PASS")

@@ -25,7 +25,10 @@ from core.hostptr import f32_ptr
 from optimize.linalg_body import PF, PI
 from optimize.qp_body import opt_qp_problem, opt_qp_scratch
 from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch
+from optimize.usermodel_objective import user_data_words, user_rhs_words  # lane nf-usermodels
 from optimize.min_body import opt_min_problem, opt_min_scratch
+from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
+from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ, MIN_SLSQP  # lane nf-leftovers-2
 from optimize.simplex_body import opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch, PW
 from core.d64_words import dw
 from optimize.words import (
@@ -80,13 +83,14 @@ def opt_pdlp_kernel(c: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb: PF, ub: PF, x
     opt_pdlp_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pi, pf, ws + t * words)
 
 
-def opt_min_kernel(x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, pi: PI, pf: PF, ws: PF, first_in: Int32,
-                   count_in: Int32):
+def opt_min_kernel(x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, pi: PI, pf: PF, ws: PF, Cb: PF,
+                   first_in: Int32, count_in: Int32):
     var t = _gid()
     if t >= Int(count_in):
         return
-    var words = opt_min_scratch(Int(pi[MW_N]), Int(pi[MW_M]), Int(pi[MW_MAXCOR]))
-    opt_min_problem(Int(first_in) + t, x0, A, b, xo, jac, info, pi, pf, ws + t * words)
+    var words = opt_min_scratch(Int(pi[MW_N]), Int(pi[MW_M]), Int(pi[MW_MAXCOR]),
+                                opt_min_sqp_rows(Int(pi[MW_METHOD]), Int(pi[MW_N]), Int(pi[MW_MEQ]), Int(pi[MW_MINEQ])))
+    opt_min_problem(Int(first_in) + t, x0, A, b, xo, jac, info, pi, pf, ws + t * words, Cb)
 
 
 def opt_simplex_kernel(c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo: PW, dual: PW, info: PW, pi: PI,
@@ -357,8 +361,9 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var batch = p[MW_BATCH]
     var ctx = _opt_ctx()
     var dx0 = _up(ctx, a[0], opt_input_count(p[MW_SX0], n, batch))
-    var dA = _up(ctx, a[1], opt_input_count(p[MW_SA], opt_min_data_words(p), batch))
-    var db = _up(ctx, a[2], opt_input_count(p[MW_SB], opt_min_rhs_words(p), batch))
+    # lane nf-usermodels: a user objective's A is its plan (words read from the host plan), its b is not read
+    var dA = _up(ctx, a[1], opt_input_count(p[MW_SA], user_data_words(p, a[1], opt_min_data_words(p)), batch))
+    var db = _up(ctx, a[2], opt_input_count(p[MW_SB], user_rhs_words(p, opt_min_rhs_words(p)), batch))
     var dx = ctx.enqueue_create_buffer[DType.float32](batch * n)
     var dj = ctx.enqueue_create_buffer[DType.float32](batch * n)
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * MI_LEN)
@@ -366,7 +371,11 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var floats = opt_floats32(f)
     var pib = _up_i32(ctx, words)
     var pfb = _up_f32(ctx, floats)
-    var per = opt_min_scratch(n, m, p[MW_MAXCOR])
+    var per = opt_min_scratch(n, m, p[MW_MAXCOR], opt_min_sqp_rows(p[MW_METHOD], n, p[MW_MEQ], p[MW_MINEQ]))
+    # lane nf-leftovers-2: SLSQP's constraint block, one block for the batch ((meq + mineq) (n + 1) + 2 n words);
+    # one word (never read) for the other methods
+    var c_words = (p[MW_MEQ] + p[MW_MINEQ]) * (n + 1) + 2 * n if p[MW_METHOD] == MIN_SLSQP else 1
+    var dC = _up(ctx, a[6], c_words)
     var span = opt_range(per, batch)
     var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
     var first = 0
@@ -374,7 +383,7 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
         var count = min(span, batch - first)
         ctx.enqueue_function[opt_min_kernel](
             dx0.unsafe_ptr(), dA.unsafe_ptr(), db.unsafe_ptr(), dx.unsafe_ptr(), dj.unsafe_ptr(), dinfo.unsafe_ptr(),
-            pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), Int32(first), Int32(count),
+            pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), dC.unsafe_ptr(), Int32(first), Int32(count),
             grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
         first += count
     ctx.synchronize()
@@ -384,6 +393,7 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = dx0^
     _ = dA^
     _ = db^
+    _ = dC^  # lane nf-leftovers-2
     _ = ws^
     _ = pib^
     _ = pfb^
