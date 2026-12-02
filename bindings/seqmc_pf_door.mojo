@@ -10,8 +10,10 @@ shape (T,) or (T, dy) for one filter, (B, T, dy) for B independent filters. RUN:
 the GPU image. PACK: the results on the filter object (float64 Arrays widened exactly from float32; for one filter
 without the leading axis).
 
-A model is one of the built-in parameter sets; a Python callable (a custom `particles` model or Feynman-Kac class)
-is never called: anything but the built-in models is refused by name. No module state.
+A model is one of the built-in parameter sets, or UserStateSpace: its transition and observation are user programs
+(saved mojolearn.ops Programs or their record tuples, lowered once here; usermodel/eval.mojo evaluates them per
+particle; lane nf-leftovers, 2026-12-02). A Python callable (a custom `particles` model or Feynman-Kac class) is
+never called: it is refused by name. No module state.
 """
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_setattr
@@ -23,7 +25,10 @@ from bindings.seqmc_unpack import (
 )
 from seqmc.arith import ml, sb, dv, sq
 from seqmc.words import Words
-from seqmc.pf import SEQ_PF_DIM, OBS_LINEAR, OBS_SV, OBS_BEARING, RESAMPLE_SYSTEMATIC, RESAMPLE_STRATIFIED
+from seqmc.pf import SEQ_PF_DIM, OBS_LINEAR, OBS_SV, OBS_BEARING, OBS_USER, RESAMPLE_SYSTEMATIC, RESAMPLE_STRATIFIED
+from bindings.usermodel_unpack import usermodel_plan
+from usermodel.lower import um_plan_header
+from usermodel.words import UH_NIN, UH_IN_SIZE, UH_OUTN, UH_SLOTS
 from seqmc.pf_run import (
     RUN_PF_FILTER, PM_C, PM_F, PM_COVX, PM_MU0, PM_COV0, PM_G, PM_COVY, PM_SX, PM_SY, PM_WORDS,
 )
@@ -33,6 +38,7 @@ comptime MODEL_LINEAR_GAUSS = 0
 comptime MODEL_MV_LINEAR_GAUSS = 1
 comptime MODEL_STOCH_VOL = 2
 comptime MODEL_BEARINGS = 3
+comptime MODEL_USER = 4
 
 
 struct _Model(Movable):
@@ -42,6 +48,9 @@ struct _Model(Movable):
     var dy: Int
     var obs: Int
     var factor_x: Bool
+    var ut: List[Float32]  # UserStateSpace: the transition's plan words (empty: built in)
+    var uo: List[Float32]  # UserStateSpace: the observation's plan words
+    var user_w: Int        # the programs' scratch words per particle
 
     def __init__(out self):
         self.w = List[Float32](length=PM_WORDS, fill=Float32(0.0))
@@ -49,6 +58,9 @@ struct _Model(Movable):
         self.dy = 1
         self.obs = OBS_LINEAR
         self.factor_x = False
+        self.ut = List[Float32]()
+        self.uo = List[Float32]()
+        self.user_w = 0
 
 
 def _scalar32(model: PythonObject, name: String, who: String, b: PythonObject) raises -> Float32:
@@ -89,7 +101,7 @@ def _read_model(model: PythonObject, context: PythonObject, b: PythonObject) rai
     var kind_word = family_raw_get_or(model, "_KIND", PythonObject(None))
     if kind_word is None:
         raise Error("TypeError: ParticleFilter: model must be one of mojolearn.seqmc.LinearGauss, MVLinearGauss, "
-                    + "StochVol or BearingsOnly; a Python model class is never called")
+                    + "StochVol, BearingsOnly or UserStateSpace; a Python model class is never called")
     var kind = Int(py=kind_word)
     if kind == MODEL_LINEAR_GAUSS:
         var who = String("LinearGauss")
@@ -179,6 +191,36 @@ def _read_model(model: PythonObject, context: PythonObject, b: PythonObject) rai
             for i in range(SEQ_PF_DIM * SEQ_PF_DIM):  # small-loop(the 4 x 4 block: particles' default cov0 = covX)
                 m.w[PM_COV0 + i] = m.w[PM_COVX + i]
         return m^
+    if kind == MODEL_USER:
+        var who = String("UserStateSpace")
+        m.ut = usermodel_plan(family_raw_get(model, "transition"), who, "the transition", context, b)
+        m.uo = usermodel_plan(family_raw_get(model, "observation"), who, "the observation log-density", context, b)
+        var dx = um_plan_header(m.ut, UH_IN_SIZE)
+        var t_ok = (um_plan_header(m.ut, UH_NIN) == 2 and dx >= 1 and dx <= SEQ_PF_DIM
+                    and um_plan_header(m.ut, UH_IN_SIZE + 1) == dx and um_plan_header(m.ut, UH_OUTN) == dx)
+        if not t_ok:
+            raise Error("ValueError: " + who + ": the transition program takes two inputs, the state x and the "
+                        + "standard normal noise z (each dx numbers, dx at most " + String(SEQ_PF_DIM) + "), and "
+                        + "returns the next state (dx numbers)")
+        var dy = um_plan_header(m.uo, UH_IN_SIZE + 1)
+        var o_ok = (um_plan_header(m.uo, UH_NIN) == 2 and um_plan_header(m.uo, UH_IN_SIZE) == dx and dy >= 1
+                    and dy <= SEQ_PF_DIM and um_plan_header(m.uo, UH_OUTN) == 1)
+        if not o_ok:
+            raise Error("ValueError: " + who + ": the observation program takes two inputs, the state x (" + String(dx)
+                        + " numbers) and the observation y (at most " + String(SEQ_PF_DIM) + " numbers), and "
+                        + "returns one number, log p(y | x)")
+        m.dx = dx
+        m.dy = dy
+        m.obs = OBS_USER
+        m.user_w = max(2 * um_plan_header(m.ut, UH_SLOTS), 2 * um_plan_header(m.uo, UH_SLOTS))
+        if family_raw_get(model, "mu0") is not None:
+            _matrix(model, "mu0", dx, 0, m.w, PM_MU0, who, context)
+        if family_raw_get(model, "cov0") is not None:
+            _matrix(model, "cov0", dx, dx, m.w, PM_COV0, who, context)
+        else:
+            for i in range(dx):  # small-loop(state dimensions: the default cov0 is the identity)
+                m.w[PM_COV0 + i * SEQ_PF_DIM + i] = Float32(1.0)
+        return m^
     raise Error("TypeError: ParticleFilter: unknown model kind " + String(kind))
 
 
@@ -266,12 +308,19 @@ def seqmc_pf_filter(args: PythonObject, context: PythonObject) raises -> PythonO
     words.put(Int(vars_.unsafe_ptr()))
     words.put(Int(xs.unsafe_ptr()))
     words.put(Int(lws.unsafe_ptr()))
+    words.put(Int(m.ut.unsafe_ptr()) if len(m.ut) > 0 else 0)
+    words.put(len(m.ut))
+    words.put(Int(m.uo.unsafe_ptr()) if len(m.uo) > 0 else 0)
+    words.put(len(m.uo))
+    words.put(m.user_w)
     var image = seq_image(device, context, "mojolearn." + who, b)
     # RUN
     seq_run(image, words)
     mods.released()
     _ = data.address  # the admitted inputs stay alive through the run above
     _ = len(m.w)
+    _ = len(m.ut)
+    _ = len(m.uo)
     # PACK
     var one = data.nd < 3
     var final_lt = List[Float64](length=nb, fill=0.0)
