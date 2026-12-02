@@ -55,7 +55,7 @@ from core.soft_f64 import sf64_from_int, sf64_lt, sf64_mul
 # TOMBSTONE: MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-01-cluster; code recoverable at 336732d51d.
 # Restore: git apply experiments/removed/MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_OFF.patch; record in docs/TOMBSTONES.md.
 # lane fast-classical (2026-12-02): `or CF_MINIBATCH_DEV` opens the resident step groups on the NVIDIA and AMD
-# fast set under -D MOJOLEARN_CLASSICAL_FAST_MINIBATCH_DEV (default off, L40S A/B owed; core/classical_fast_nvamd.mojo).
+# fast set by default (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 # The zero-copy input (MBK_ZEROCOPY, x_cluster/minibatch_ptr.mojo) keeps its own Apple term: unified memory only.
 comptime MINIBATCH_FAST_DEV = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_MINIBATCH_DEV
 # AFCL-G07: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.

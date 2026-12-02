@@ -106,7 +106,7 @@ from std.sys.compile import is_defined
 # TOMBSTONE: MOJOLEARN_QN_FAST_XTDZ_OFF (old path; EXP:1930 record read, the default is the kept path) deleted 2026-11-15 by lane/expdel2-20-linear; code recoverable at 83e86f6d61.
 # Restore: git apply experiments/removed/MOJOLEARN_QN_FAST_XTDZ_OFF.patch; record in docs/TOMBSTONES.md.
 # lane fast-classical (2026-12-02): `or CF_QN_XTDZ` opens it (and QN_FAST_COALESCED) on the NVIDIA and AMD fast
-# set under -D MOJOLEARN_CLASSICAL_FAST_QN_XTDZ (default off, L40S A/B owed; core/classical_fast_nvamd.mojo).
+# set by default (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime QN_FAST_XTDZ = (
     GLOBAL_NUMERIC_MODE == NUMERIC_FAST
     and TARGET_HAS_APPLE_GPU
@@ -319,8 +319,8 @@ def mean_kernel(
 # `-D MOJOLEARN_QN_FAST_BLOCKS` name is harmless.
 # TOMBSTONE: MOJOLEARN_QN_FAST_BLOCKS_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 1385d5e6ff.
 # Restore: git apply experiments/removed/MOJOLEARN_QN_FAST_BLOCKS_OFF.patch; record in docs/TOMBSTONES.md.
-# lane fast-classical (2026-12-02): `or CF_QN_BLOCKS` opens it on the NVIDIA and AMD fast set under
-# -D MOJOLEARN_CLASSICAL_FAST_QN_BLOCKS (default off, L40S A/B owed; core/classical_fast_nvamd.mojo).
+# lane fast-classical (2026-12-02): `or CF_QN_BLOCKS` opens it on the NVIDIA and AMD fast set by default
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 # `_qnb_barrier` is `barrier()` off Apple, which orders the block's device-memory writes there.
 comptime QN_FAST_BLOCKS = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_QN_BLOCKS
 comptime QNB_ROWS = 1024
@@ -529,8 +529,8 @@ comptime QNT_TPB = 256
 # ---------------------------------------------------------------------------
 
 # lane fast-classical (2026-12-02): `or CF_QN_LSVR` opens the whole set below (SLIM, LS_BATCH, FUSED, TILED,
-# DCONV) on the NVIDIA and AMD fast set under -D MOJOLEARN_CLASSICAL_FAST_QN_LSVR (default off, L40S A/B owed;
-# core/classical_fast_nvamd.mojo). The name stays; it reads "the Apple-measured FAST objective".
+# DCONV) on the NVIDIA and AMD fast set by default (fast default by
+# reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo). The name stays; it reads "the Apple-measured FAST objective".
 comptime QN_FAST_APPLE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_QN_LSVR
 # TOMBSTONE: MOJOLEARN_LSVR_EVAL_SLIM_OFF (old path; EXP:285 promoted on Apple only; NVIDIA/AMD A/B owed (FAST is Apple only)) deleted 2026-11-15 by lane/expdel2-20-linear; code recoverable at e9b815205e.
 # Restore: git apply experiments/removed/MOJOLEARN_LSVR_EVAL_SLIM_OFF.patch; record in docs/TOMBSTONES.md.
