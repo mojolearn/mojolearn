@@ -1855,9 +1855,9 @@ LANE_REVISIONS = {
     "generic-pickle-trees": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: pickle-explainers-20261201-1
     "generic-digest-trees": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: integrate-20261201-3
     "check-generic-trees": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: integrate-20261201-3
-    "generic-attrs-linear": "consolidate-20261202-1",  # lane post090-consolidate: post090 vsplit-f-walk-20261201-1 and main r17-cpu-side-20261201-1 merged (NON_SIZE_REVISIONS)
+    "generic-attrs-linear": "consolidate-20261202-2",  # lane post090-consolidate: consolidate-20261202-1 and r17-wave3-20261202-1 (lane r17-wave3, DBSCAN CPU ball-cover order) merged (NON_SIZE_REVISIONS)
     "generic-pickle-linear": "consolidate-20261202-1",  # lane post090-consolidate: post090 vsplit-f-walk-20261201-1 and main r17-cpu-side-20261201-1 merged (NON_SIZE_REVISIONS)
-    "generic-digest-linear": "consolidate-20261202-1",  # lane post090-consolidate: post090 vsplit-f-walk-20261201-1 and main r17-cpu-side-20261201-1 merged (NON_SIZE_REVISIONS)
+    "generic-digest-linear": "consolidate-20261202-2",  # lane post090-consolidate: consolidate-20261202-1 and r17-wave3-20261202-1 (lane r17-wave3, DBSCAN CPU ball-cover order) merged (NON_SIZE_REVISIONS)
     "check-generic-linear": "consolidate-20261202-1",  # lane post090-consolidate: post090 vsplit-f-walk-20261201-1 and main r17-cpu-side-20261201-1 merged (NON_SIZE_REVISIONS)
     "generic-attrs-decomp": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: diverge-recipes-20261201-1
     "generic-pickle-decomp": "vsplit-f-walk-20261201-1",  # lane post090-vsplit-F (NON_SIZE_REVISIONS); before: diverge-recipes-20261201-1
@@ -1988,7 +1988,7 @@ LANE_REVISIONS = {
     "public-randomized-search": "arms-all-api-4-20261201-1",
     # lane columns-diverge-1 (2026-12-01): recipes that refused on one fixture on every column of f2929bd12ddd
     # (NON_SIZE_REVISIONS says what moved)
-    "gbdt-monotone": "columns-diverge-20261201-1",
+    "gbdt-monotone": "r17-wave3-20261202-1",  # lanes r17-wave3, columns-diverge-1 (NON_SIZE_REVISIONS)
     "gbdt-interaction": "columns-diverge-20261201-1",
     "gbdt-reg-alpha": "columns-diverge-20261201-1",
     "gbdt-max-delta-step": "columns-diverge-20261201-1",
@@ -2386,6 +2386,7 @@ NON_SIZE_REVISIONS = {
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: "
         "2026-11-28, lane/verify-speed-2: every class of the trees group whose n_estimators is unset or above 3 fits at 3 (was 8 since 2026-11-26, lane/slow-lanes-1; GradientBoosting's unset 1000 and the forests' 100 -> 3): 3 members still fold a first, a middle and a last member through the same build, predict, vote and sum kernels; the 0.9.0 Apple record had check-generic-trees at 59.6 s and generic-attrs-trees at 19.9 s a cell (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged"),
     "generic-attrs-linear": (
+        "2026-12-02 (lane r17-wave3): the CPU column's DBSCAN ball-cover rows are sorted ascending before the label passes, DEVIATION 551's canonical order that every IDENTICAL device fill writes (dbscan/host/dbscan_oracle.mojo host_dbscan_fit), so the CPU n_iter_ (training_digest_) is the devices' pass count; the GPU columns, the labels and the fixture sizes unchanged; before that: "
         "2026-12-02 (lane post090-consolidate): post090's and main's changes both apply; ALSO "
         "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: BayesianGaussianMixture, CalibratedClassifierCV and OneClassSVM out; the parts move with them; fixture sizes unchanged; ALSO "
         "2026-12-01 (lane r17-cpu-side): DBSCAN's label propagation is synchronous on every column (each pass reads its start state; dbscan/impl/sparse/detail/csr.mojo, dbscan/host/dbscan_oracle.mojo host_weak_cc), so n_iter_ (training_digest_) changes where the pass count moved, on every column together; the labels and fixture sizes unchanged; before that: "
@@ -2396,6 +2397,7 @@ NON_SIZE_REVISIONS = {
         "2026-12-01 (lane r17-cpu-side): DBSCAN's label propagation is synchronous on every column (each pass reads its start state; dbscan/impl/sparse/detail/csr.mojo, dbscan/host/dbscan_oracle.mojo host_weak_cc), so n_iter_ (training_digest_) changes where the pass count moved, on every column together; the labels and fixture sizes unchanged; before that: "
         "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; before that: 2026-11-28, lane/verify-speed-2: every class of the group whose int max_iter or n_iter is above 8 fits at 8, and an int n_init above 2 at 2 (generic.py `_generic_BOUNDS`); unset and non-positive values are the class's own and left alone; 8 iterations run the same iteration body and stopping test the mechanism reads; the 0.9.0 Apple record had the linear, decomp and neighbors mechanism lanes at 17-51 s a cell against 0.2-0.5 s on the CPU column (tools/identity_record_seconds/apple.json); the class list, the parts, the nine fixtures and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): a class with no row answer digests its parameters with device by name only; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
     "generic-digest-linear": (
+        "2026-12-02 (lane r17-wave3): the CPU column's DBSCAN ball-cover rows are sorted ascending before the label passes, DEVIATION 551's canonical order that every IDENTICAL device fill writes (dbscan/host/dbscan_oracle.mojo host_dbscan_fit), so the CPU n_iter_ (training_digest_) is the devices' pass count; the GPU columns, the labels and the fixture sizes unchanged; before that: "
         "2026-12-02 (lane post090-consolidate): post090's and main's changes both apply; ALSO "
         "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: BayesianGaussianMixture, CalibratedClassifierCV and OneClassSVM out; the parts move with them; fixture sizes unchanged; ALSO "
         "2026-12-01 (lane r17-cpu-side): DBSCAN's label propagation is synchronous on every column (each pass reads its start state; dbscan/impl/sparse/detail/csr.mojo, dbscan/host/dbscan_oracle.mojo host_weak_cc), so n_iter_ (training_digest_) changes where the pass count moved, on every column together; the labels and fixture sizes unchanged; before that: "
@@ -2754,7 +2756,8 @@ NON_SIZE_REVISIONS = {
     "holtwinters-methods": "2026-12-01 (lane arms-all-api-4): new part lazy (level_, trend_ and season_ read as attributes through __getattr__ before the component calls); fixture sizes unchanged",
     "m-gridsearch-methods": "2026-12-01 (lane arms-all-api-4): new part classes (the search's classes_); fixture sizes unchanged",
     "public-randomized-search": "2026-12-01 (lane arms-all-api-4): new part classes (the classifier search's classes_); fixture sizes unchanged",
-    "gbdt-monotone": "2026-12-01 (lane columns-diverge-1): the five constraint lanes fit 400 rows spread evenly over the fixture "
+    "gbdt-monotone": "2026-12-02 (lane r17-wave3): the monotone_penalty fit's oracle reads the constraint (never decreasing in feature 0), not a ban (stay constant): the penalty scales a constrained split's positive gain by 1e-15 as LightGBM does and does not ban it, so the verdict on `negative` (one feature-0 step) changes from DIVERGENT to agreed; the hashes, the fits and the fixture sizes unchanged; before that: "
+    "2026-12-01 (lane columns-diverge-1): the five constraint lanes fit 400 rows spread evenly over the fixture "
                  "(every (n // 400)-th row) in place of the first 400, which on denormal_ftz held all-zero features 0-2, a "
                  "constant target and a refused CTR fit; every part changes on every column; fixture sizes unchanged",
     "gbdt-interaction": "2026-12-01 (lane columns-diverge-1): the five constraint lanes fit 400 rows spread evenly over the fixture "
