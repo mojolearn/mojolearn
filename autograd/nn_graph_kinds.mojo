@@ -512,16 +512,18 @@ def _ngk_run[E: Exec](mut ex: E, p: NoProgram, zero_outputs: Bool, mut made: Lis
     var dummy = ex.alloc(1)
     made.append(Int(dummy))
     var df = Int(dummy)
+    # audit-e-neural: the step's address lists made once a run and refilled a step (they were two heap lists a step,
+    # every graph layer's forward and backward of every batch)
+    var f = List[Int](length=5, fill=0)
+    var q = List[Int](length=4, fill=0)
     for s in range(p.step_count()):  # driver-loop: over the program's steps (step s + 1 reads step s)
         var op = p.step_word(s, 0)
-        var f = List[Int]()
         for k in range(5):  # driver-loop: over the step's buffer slots
             var b = p.step_word(s, 1 + k)
-            f.append(fa[b] if b >= 0 else df)
-        var q = List[Int]()
+            f[k] = fa[b] if b >= 0 else df
         for k in range(4):  # driver-loop: over the step's int buffer slots
             var b = p.step_word(s, 6 + k)
-            q.append(ia[b] if b >= 0 else df)
+            q[k] = ia[b] if b >= 0 else df
         var n0 = p.step_word(s, 10)
         var n1 = p.step_word(s, 11)
         var n2 = p.step_word(s, 12)

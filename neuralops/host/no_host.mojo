@@ -102,16 +102,17 @@ def no_run_host(p: NoProgram) raises:
     var dummy_i = List[Int32](length=1, fill=Int32(0))
     var df = Int(dummy_f.unsafe_ptr())
     var di = Int(dummy_i.unsafe_ptr())
+    # audit-e-neural: the step's address lists made once a run and refilled a step (they were two heap lists a step)
+    var fa = List[Int](length=5, fill=0)
+    var qa = List[Int](length=4, fill=0)
     for s in range(p.step_count()):  # driver-loop: over the program's steps (step s + 1 reads step s)
         var op = p.step_word(s, 0)
-        var fa = List[Int]()
         for k in range(5):  # driver-loop: over the step's buffer slots
             var b = p.step_word(s, 1 + k)
-            fa.append(addr[b] if b >= 0 else df)
-        var qa = List[Int]()
+            fa[k] = addr[b] if b >= 0 else df
         for k in range(4):  # driver-loop: over the step's int buffer slots
             var b = p.step_word(s, 6 + k)
-            qa.append(iaddr[b] if b >= 0 else di)
+            qa[k] = iaddr[b] if b >= 0 else di
         var q0 = _ip(qa[0])
         var q1 = _ip(qa[1])
         var q2 = _ip(qa[2])

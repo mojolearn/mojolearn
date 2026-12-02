@@ -36,6 +36,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
 from chem.graph import elem_slot
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from neuralops.no_body import NO_ACT_RELU, NO_ACT_TANH
 from neuralops.no_plan import (
     NoProgram, NoGraphIds, NoMolIds, NoMpnnShape, NO_MPNN_PARAMS, NO_NONE, NO_LOOPS_KEEP, NO_LOOPS_REMAINING,
@@ -56,6 +58,52 @@ comptime _MAX_WORDS = 1 << 30
 #: The longest channel dot a step folds (its words stay well inside the fold's 2**31 leaves; a bound on input
 #: sizes, not on a board).
 comptime _MAX_CHANNELS = 1 << 20
+
+# audit-e-neural (2026-12-02): the admission's walks over the caller's int32 words (edge indices, atoms, bonds,
+# molecule ranges) were serial host loops over elements; they are split across the host's cores here. Each task
+# walks its own contiguous range in order and keeps its first refused word; the smallest refused index wins, so a
+# refusal names the same word, with the same message, as the serial walk did.
+comptime _CHECK_RANGE = 0  # every word in [lo, hi)
+comptime _CHECK_ELEMENT = 1  # every word an atomic number the atom features name (chem/graph.mojo elem_slot)
+comptime _CHECK_RISING = 2  # word k + 1 >= word k (the caller's array holds count + 1 words)
+
+
+def _first_refused(addr: Int, count: Int, check: Int, lo: Int, hi: Int) -> Int:
+    """The smallest k < count whose int32 word at `addr` the admission `check` refuses, or -1 (note above)."""
+    if count <= 0:
+        return -1
+    var tasks = host_predict_task_count_work(count, count)
+    var chunk = host_predict_chunk(count, tasks)
+    var first = List[Int](length=tasks, fill=-1)
+    var fa = Int(first.unsafe_ptr())
+
+    def _walk(t: Int) {imm addr, imm count, imm check, imm lo, imm hi, imm chunk, imm fa}:
+        var ip = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)
+        var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=fa)
+        var b = t * chunk
+        var e = min(b + chunk, count)
+        for k in range(b, e):  # the task's words, in order
+            var v = Int(ip[k])
+            var bad = False
+            if check == _CHECK_RANGE:
+                bad = v < lo or v >= hi
+            elif check == _CHECK_ELEMENT:
+                bad = elem_slot(v) < 0
+            else:
+                bad = Int(ip[k + 1]) < v
+            if bad:
+                dst[t] = k
+                return
+
+    host_parallelize(_walk, tasks)
+    var found = -1
+    for t in range(tasks):  # small-loop(the tasks, at most the host's cores): the first refused word
+        if first[t] >= 0:
+            found = first[t]
+            break
+    _ = first^  # written through `fa` by the tasks: named again so it outlives them
+    return found
+
 
 comptime NOP_GCN = 1
 comptime NOP_GCN_BACKWARD = 2
@@ -298,6 +346,10 @@ struct NoJob(Movable):
     var pad: List[Int32]
     var keeps: PythonObject
     var outs: PythonObject
+    # audit-e-neural: the two lists' bound `append`, resolved once a call (they were looked up per admitted buffer,
+    # inside the parameter and layer loops)
+    var keep: PythonObject
+    var out_append: PythonObject
     var scalar_addr: Int
     var groups: List[Int]
     var none_at: Int
@@ -312,6 +364,8 @@ struct NoJob(Movable):
         self.pad = List[Int32](length=4, fill=Int32(0))
         self.keeps = Python.list()
         self.outs = Python.list()
+        self.keep = py_attr(self.keeps, "append")
+        self.out_append = py_attr(self.outs, "append")
         self.scalar_addr = 0
         self.groups = List[Int]()
         self.none_at = -1
@@ -343,7 +397,7 @@ def x_neuralops_run_elsewhere(job: NoJob) raises:
 def _param(source: PythonObject, name: String, fname: String, context: PythonObject, mut job: NoJob) raises -> AdmittedBuf:
     """A parameter array (any rank), copied (small: its words are the program's own for the call)."""
     var buf = _admit(source, name, fname, context, -1, "<f4", True)
-    _ = py_call(py_attr(job.keeps, "append"), buf.keep)
+    _ = py_call(job.keep, buf.keep)
     return buf^
 
 
@@ -353,7 +407,7 @@ def _output(shape: List[Int], context: PythonObject, mut job: NoJob, mut p: NoPr
     var count = 1
     for i in range(len(shape)):  # driver-loop: over the output's axes
         count *= shape[i]
-    _ = py_call(py_attr(job.outs, "append"), buf.keep)
+    _ = py_call(job.out_append, buf.keep)
     return p.output(count, buf.addr)
 
 
@@ -366,7 +420,7 @@ def _int_rows(source: PythonObject, name: String, fname: String, context: Python
     """An int array as int32 C-order words (converted once, natively, and kept by the job): its program id, its
     address and its word count (an empty array names the job's pad words, never read)."""
     var buf = _admit(source, name, fname, context, -1, "<i4", True)
-    _ = py_call(py_attr(job.keeps, "append"), buf.keep)
+    _ = py_call(job.keep, buf.keep)
     var count = buf.count()
     var addr = buf.addr
     if count == 0:
@@ -382,21 +436,22 @@ def _graph(edge_index: PythonObject, n: Int, fname: String, context: PythonObjec
     var view = _admit(edge_index, "edge_index", fname, context, 2, "<i4", True)
     _need(view.shape[0] == 2, fname, "edge_index must have shape (2, E), got " + view.text())
     var e = view.shape[1]
-    _ = py_call(py_attr(job.keeps, "append"), view.keep)
+    _ = py_call(job.keep, view.keep)
     var addr = view.addr if e > 0 else Int(job.pad.unsafe_ptr())
     var ip = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)
-    for k in range(2 * e):  # admission: every index checked once
+    # admission: every index checked once, split across the host's cores (_first_refused)
+    var k = _first_refused(addr, 2 * e, _CHECK_RANGE, 0, n)
+    if k >= 0:
         var v = Int(ip[k])
-        if v < 0 or v >= n:
-            raise Error("ValueError: " + _where(fname) + "edge " + String(k % e) + " names node " + String(v)
-                        + "; the graph has " + String(n) + " nodes")
+        raise Error("ValueError: " + _where(fname) + "edge " + String(k % e) + " names node " + String(v)
+                    + "; the graph has " + String(n) + " nodes")
     var ei = p.ints(2 * e, addr)
     var w_in = NO_NONE
     if edge_weight is not None:
         var wb = _admit(edge_weight, "edge_weight", fname, context, 1, "<f4", True)
         _need(wb.shape[0] == e, fname, "edge_weight has " + String(wb.shape[0]) + " entries; edge_index has "
               + String(e) + " edges")
-        _ = py_call(py_attr(job.keeps, "append"), wb.keep)
+        _ = py_call(job.keep, wb.keep)
         w_in = p.input(e, wb.addr if e > 0 else Int(job.pad.unsafe_ptr()))
     return no_graph_steps(p, n, e, ei, loops, w_in, fill)
 
@@ -678,7 +733,7 @@ def _int_field(graph: PythonObject, name: String, fname: String, context: Python
     if length >= 0:
         _need(buf.shape[0] == length, fname, "graph." + name + " has " + String(buf.shape[0])
               + " entries, expected " + String(length))
-    _ = py_call(py_attr(job.keeps, "append"), buf.keep)
+    _ = py_call(job.keep, buf.keep)
     return buf^
 
 
@@ -723,21 +778,21 @@ def _mpnn(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
     # admission: the record's integers checked once (RUN trusts them)
     var app = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ap.addr)
     _need(Int(app[0]) == 0 and Int(app[m]) == a, fname, "atom_ptr must run from 0 to the atom count")
-    for i in range(m):  # admission: the molecules' atom ranges
-        _need(Int(app[i + 1]) >= Int(app[i]), fname, "atom_ptr must not decrease (molecule " + String(i) + ")")
+    # admission: the molecules' atom ranges, every element, every bond, split across the host's cores
+    var bad_mol = _first_refused(ap.addr, m, _CHECK_RISING, 0, 0)
+    if bad_mol >= 0:
+        _need(False, fname, "atom_ptr must not decrease (molecule " + String(bad_mol) + ")")
     var zp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=z.addr)
-    for i in range(a):  # admission: every element is one the features name
-        if elem_slot(Int(zp[i])) < 0:
-            raise Error("ValueError: " + _where(fname) + "atom " + String(i) + " has atomic number "
-                        + String(Int(zp[i])) + ", which the atom features do not name")
+    var bad_atom = _first_refused(z.addr, a, _CHECK_ELEMENT, 0, 0)
+    if bad_atom >= 0:
+        raise Error("ValueError: " + _where(fname) + "atom " + String(bad_atom) + " has atomic number "
+                    + String(Int(zp[bad_atom])) + ", which the atom features do not name")
     if nb > 0:
-        var bpp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=begin.addr)
-        var epp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ends.addr)
-        for i in range(nb):  # admission: every bond joins two atoms of the batch
-            var u = Int(bpp[i])
-            var v = Int(epp[i])
-            _need(u >= 0 and u < a and v >= 0 and v < a, fname, "bond " + String(i) + " names an atom outside "
-                  + "the batch")
+        var bad_u = _first_refused(begin.addr, nb, _CHECK_RANGE, 0, a)
+        var bad_v = _first_refused(ends.addr, nb, _CHECK_RANGE, 0, a)
+        var bad_bond = bad_u if bad_v < 0 or (bad_u >= 0 and bad_u < bad_v) else bad_v
+        if bad_bond >= 0:
+            _need(False, fname, "bond " + String(bad_bond) + " names an atom outside the batch")
     if py_type(params) is not py_type(Python.dict()):
         raise Error("TypeError: " + _where(fname) + "params must be a dict of the network's arrays (its "
                     + "state_dict names: lin0.weight, ...)")
@@ -955,7 +1010,7 @@ def _deeponet(op: Int, args: PythonObject, context: PythonObject) raises -> NoJo
     var bias_buf = admitted_unfilled(one, "<f4", context)
     var bias_ptr = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=bias_buf.addr)
     bias_ptr[0] = Float32(_float(args[6 + k], "bias", fname))
-    _ = py_call(py_attr(job.keeps, "append"), bias_buf.keep)
+    _ = py_call(job.keep, bias_buf.keep)
     var bi = p.input(1, bias_buf.addr)
     if not back:
         var shape: List[Int] = [batch, points]
@@ -984,7 +1039,7 @@ def _deeponet(op: Int, args: PythonObject, context: PythonObject) raises -> NoJo
             dtb.append(_output(s, context, job, p))
         # the bias gradient: one word PACK returns as a float (not one of the listed outputs)
         var gbuf = admitted_unfilled(one, "<f4", context)
-        _ = py_call(py_attr(job.keeps, "append"), gbuf.keep)
+        _ = py_call(job.keep, gbuf.keep)
         job.scalar_addr = gbuf.addr
         var dbias = p.output(1, gbuf.addr)
         no_build_deeponet_backward(p, gi, ui, yi, bw, bb, bdims, tw, tb, tdims, bi, dbw, dbb, dtw, dtb, dbias, batch,
@@ -995,7 +1050,7 @@ def _deeponet(op: Int, args: PythonObject, context: PythonObject) raises -> NoJo
         job.groups.append(len(tw))
         job.in1 = Optional[AdmittedBuf](go^)
     job.in0 = Optional[AdmittedBuf](u^)
-    _ = py_call(py_attr(job.keeps, "append"), yq.keep)
+    _ = py_call(job.keep, yq.keep)
     _ = yq^
     _finish(p^, job)
     return job^
@@ -1053,7 +1108,7 @@ def x_neuralops_finish(var job: NoJob) raises -> PythonObject:
                 at += 1
             _ = py_call(parts_append, group)
         var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=job.scalar_addr)
-        _ = py_call(py_attr(parts, "append"), PythonObject(Float64(sp[0])))
+        _ = py_call(parts_append, PythonObject(Float64(sp[0])))
         result = py_call(b.tuple, parts)
     elif count == 1 and job.none_at < 0:
         result = outs[0]
