@@ -57,13 +57,15 @@ class InstalledInventoryTests(unittest.TestCase):
             return set(loaded), context['readback']
 
     def test_all_advertised_bindings_and_only_supported_tiers_load(self):
-        # fast = TIERED + CLASSICAL_FAST (32 bindings, the expansion lanes
-        # included); identical = all 32 plus the byte LM in a release profile.
-        for mode, count in [('fast', 32), ('identical', 33)]:
+        # fast = TIERED + CLASSICAL_FAST (the expansion lanes included); identical = those, the identical-only
+        # bindings and the byte LM in a release profile: one row per expected binding (the counts 32 / 33 were
+        # written out and drifted with every family)
+        for mode in ('fast', 'identical'):
             with self.subTest(mode=mode):
                 loaded, rows = self.readback(mode)
                 self.assertEqual(loaded, expected_bindings(mode, True))
-                self.assertEqual(len(rows), count)
+                self.assertEqual(set(rows), expected_bindings(mode, True))
+                # every binding admission requires a readback of carries one
                 for name in loaded & (MODE_READBACK | {'_mojolearn_byte_lm'}):
                     self.assertEqual(rows[name]['mode_code'],
                                      {'fast': 0, 'identical': 1}[mode])
