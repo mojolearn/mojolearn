@@ -35,7 +35,8 @@ def test_public_query_forwards_untouched_to_one_native_call(filename, classname,
     method = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == name)
     assert [ast.unparse(n) for n in method.decorator_list] == ["_native_query_method"]
     assert sum(isinstance(n, ast.Call) for n in ast.walk(method)) == 1
-    decorator_tree = ast.parse((PACKAGE / "_native_robust_bridge.py").read_text())
+    # the marker left the RobustScaler bridge unchanged (f87c578054, _native_method_marker.py)
+    decorator_tree = ast.parse((PACKAGE / "_native_method_marker.py").read_text())
     decorator = next(n for n in decorator_tree.body if isinstance(n, ast.FunctionDef) and n.name == "native_method")
     calls, sentinel, context = [], object(), object()
 
@@ -128,9 +129,13 @@ def test_native_owner_replaces_lazy_python_getter_and_keeps_host_classes():
     tree = ast.parse((PACKAGE / "_ivf_impl.py").read_text())
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "IVFIndex")
     assert not any(isinstance(n, ast.FunctionDef) and n.name == "__getattr__" for n in cls.body)
-    host = (PACKAGE / "_classical_host.py").read_text()
+    # the host glue split one module per family (c979a02a6b): _host_neighbors.py publishes the neighbor host
+    # classes and _classical_host.py routes each name to it
+    host = (PACKAGE / "_host_neighbors.py").read_text()
+    routes = (PACKAGE / "_classical_host.py").read_text()
     for name in ("HostNearestNeighbors", "HostKNeighborsClassifier", "HostKNeighborsRegressor", "HostRadiusNeighbors", "HostIVFIndex"):
-        assert name in host[host.index("_connect_neighbor_host({"):]
+        assert f"{name}={name}" in host[host.index("_c.publish("):]
+        assert f'"{name}": "_host_neighbors"' in routes
     native = (ROOT / "bindings/neighbor_query_native_door.mojo").read_text()
     assert "Python.import_module" not in native
     # The IVF queries call the image's operations table through the typed RUN
