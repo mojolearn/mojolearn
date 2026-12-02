@@ -41,15 +41,6 @@ def xprep_fast_folds_on() -> Bool:
     return not env_is_once["MojolearnEnvXprepFastFoldsOffV1"]("MOJOLEARN_XPREP_FAST_FOLDS", "0", False)
 
 
-def x_linear_gram_sse_on() -> Bool:
-    """MOJOLEARN_X_LINEAR_GRAM_SSE: anything but "0": the Gram SSE route."""
-    return not env_is_once["MojolearnEnvXLinearGramSseOffV1"]("MOJOLEARN_X_LINEAR_GRAM_SSE", "0", False)
-
-
-def x_linear_enetcv_fast_on() -> Bool:
-    """MOJOLEARN_X_LINEAR_ENETCV_FAST: anything but "0": the ElasticNetCV fast route."""
-    return not env_is_once["MojolearnEnvXLinearEnetcvFastOffV1"]("MOJOLEARN_X_LINEAR_ENETCV_FAST", "0", False)
-
 
 
 def x_prep_fast_ii_conv_on() -> Bool:

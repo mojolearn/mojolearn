@@ -105,7 +105,6 @@ from max.gpu.sync import barrier
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.resident_upload_count import RUC_ISOTONIC, RUC_X_LINEAR, resident_upload_note
-from core.env_switches import x_linear_enetcv_fast_on, x_linear_gram_sse_on
 
 
 struct _LinearContext(Defaultable, Movable):
@@ -521,7 +520,7 @@ def bayes_step_kernel(fw: FP, res: FP, fp: FP, d: Int32, nb: Int32, parts: FP, s
 #: - ev_k z_k^2), z_k = vty_k / (ev_k+ + lam/alpha)) in place of the row
 #: pass (`bayes_resid_kernel` + `bayes_part_kernel`): O(d) an iteration on
 #: one thread. yy = |y - ym|^2 once, on the grid (`bayes_yy_parts_kernel`).
-#: hip[5] turns it on (`MOJOLEARN_X_LINEAR_GRAM_SSE=0` is the A/B arm).
+#: hip[5] turns it on (always, on that build; the run-time off-switch was deleted 2026-12-02).
 #: IDENTICAL and the other vendors never compile it.
 def bayes_yy_parts_kernel(y: FP, n: Int32, state: FP, parts: FP, wf: IP, woff: Int32, nonce: Int32):
     """Thread b: row block b's |y - ym|^2 from zero (ym = state[2])."""
@@ -5597,9 +5596,11 @@ def fit_device(
     var ctx = linear_ctx()
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
         # LassoCV / ElasticNetCV with every row pass on the grid
-        # (x_linear/enetcv_fast.mojo, lane/apple-fast-classical); `=0` is the A/B arm
+        # (x_linear/enetcv_fast.mojo, lane/apple-fast-classical)
         # (the weighted fit, ip[7] = 1, takes the grid's weighted arm)
-        if (algo == ALGO_ENETCV and n > 0 and x_linear_enetcv_fast_on()
+        # TOMBSTONE: MOJOLEARN_X_LINEAR_ENETCV_FAST (unmeasured run-time off-switch of the FAST Apple ElasticNetCV grid route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
+        # Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_ENETCV_FAST.patch
+        if (algo == ALGO_ENETCV and n > 0
                 and not (len(ip) > 7 and Int(ip[7]) != 0)):
             if enetcv_fast(ctx, x, n_x, y, n_y, n, d, ip, fp, n_out, res):
                 return
@@ -5662,11 +5663,13 @@ def fit_device(
     var fast_gram = False
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
         # x_linear/bayes.mojo `X_LINEAR_GRAM_SSE`: ip[5], the sse from the
-        # normal equations (lane/apple-fast-classical); `=0` is the A/B arm
+        # normal equations (lane/apple-fast-classical)
+        # TOMBSTONE: MOJOLEARN_X_LINEAR_GRAM_SSE (unmeasured run-time off-switch of the FAST Apple Gram SSE route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
+        # Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch
         if bayes_like:
             while len(hip) < 6:
                 hip.append(Int32(0))
-            hip[5] = Int32(1 if x_linear_gram_sse_on() else 0)
+            hip[5] = Int32(1)
         # lane/apple-fast-gram: the shared grid Gram (x_linear/fast_gram.mojo,
         # row chunks across the grid) fills the words main's moments grid
         # fills on one block per tile pair (taxi's 16 features: ONE block);
