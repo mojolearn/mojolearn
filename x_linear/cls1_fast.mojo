@@ -39,7 +39,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
-from x_linear.ops import FP, IP, ld, st, ldi, i2f
+from x_linear.ops import FP, IP, ld, st, ldi, i2f, c1_code_targets_row
 from x_linear.tops import fold_parts, fold_blocks, FOLD_BLOCK
 from x_linear.witness import witness_end
 
@@ -170,11 +170,6 @@ def c1_codes_targets_kernel(codes: IP, n: Int32, t_n: Int32, dst: FP):
     var i = Int(block_idx.x) * C1_TPB + Int(thread_idx.x)
     var tn = Int(t_n)
     if i < Int(n):
-        var c = Int(ldi(codes, i))
-        if tn == 1:
-            st(dst, i, Float32(1) if c == 1 else Float32(-1))
-        else:
-            for t in range(tn):
-                st(dst, i * tn + t, Float32(1) if c == t else Float32(-1))
+        c1_code_targets_row(codes, i, tn, dst)
 # TOMBSTONE: MOJOLEARN_RIDGE_FAST_CLS1_PREDICT (DROPPED-noise) deleted 2026-10-03 by 9decae29f; code recoverable at 9decae29f^.
 # Restore: git apply experiments/removed/MOJOLEARN_RIDGE_FAST_CLS1_PREDICT.patch; record in docs/TOMBSTONES.md.
