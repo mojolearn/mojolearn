@@ -13,8 +13,10 @@ from core.host_predict_threads import host_predict_task_count, host_predict_chun
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
+from x_prep.host.padjust_host import sc_padjust_host, sc_multitest_host
 from x_prep.scorecard_table import (
-    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, sc_ops_check_spans,
+    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, SC_OP_PADJUST,
+    SC_OP_MULTITEST, sc_ops_check_spans,
 )
 from x_prep.scorecard import (
     ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_COV_NONROBUST, sc_wi_stride, sc_wf_stride, sc_bin_fit_unit,
@@ -373,6 +375,10 @@ def scorecard_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             sc_ks_host(a, p)
         elif operation == SC_OP_IV_SELECT:
             sc_iv_select_host(a, p)
+        elif operation == SC_OP_PADJUST:
+            sc_padjust_host(a, p)
+        elif operation == SC_OP_MULTITEST:
+            sc_multitest_host(a, p)
         else:
             sc_logit_host(a, p, f)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0

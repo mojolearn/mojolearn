@@ -27,7 +27,8 @@ from x_prep.markers import _f32
 from x_prep.scorecard import _ks_outside
 from std.memory import bitcast
 from x_prep.scorecard_table import (
-    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, SC_OPERATION_COUNT,
+    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, SC_OP_PADJUST, SC_OP_MULTITEST,
+    SC_OPERATION_COUNT,
     sc_ops_check_spans,
 )
 from x_prep.host.scorecard_host import scorecard_ops_host_v1
@@ -309,12 +310,14 @@ def _refused(op: Int, na: Int, np: Int, nf: Int) -> Bool:
 
 
 def test_table_spans() raises:
-    require(SC_OPERATION_COUNT == 7, "seven operations")
+    require(SC_OPERATION_COUNT == 9, "nine operations")
     require(not _refused(SC_OP_BIN_FIT, 8, 17, 1), "BIN_FIT's spans")
     require(_refused(SC_OP_BIN_FIT, 8, 15, 1), "BIN_FIT with 15 integers")
     require(not _refused(SC_OP_LOGIT, 7, 4, 2), "LOGIT's spans")
     require(_refused(SC_OPERATION_COUNT, 0, 0, 0), "an unknown operation")
     require(not _refused(SC_OP_IV_SELECT, 3, 5, 0), "IV_SELECT's spans")
+    require(not _refused(SC_OP_PADJUST, 2, 6, 0), "PADJUST's spans")
+    require(not _refused(SC_OP_MULTITEST, 4, 8, 0), "MULTITEST's spans")
 
 
 def test_iv_select_order() raises:

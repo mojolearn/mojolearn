@@ -113,8 +113,8 @@ mojolearn.KaplanMeierFitter.__init__	cpu	KaplanMeierFitter runs on the host core
 mojolearn.KaplanMeierFitter.fit	cpu	KaplanMeierFitter runs on the host cores in float64 and refuses device='gpu' by name (python/mojolearn/_survival.py); lane coverage-audit-1 (2026-11-30): fit joins the six methods scoped on 2026-11-29.
 mojolearn.KaplanMeierFitter.digest_:get	cpu	KaplanMeierFitter runs on the host cores in float64 and refuses device='gpu' by name; its digest_ hashes that fit (lane cov-audit-all, 2026-12-01: lane fn-survival-digest-km is one-sided).
 mojolearn.KaplanMeierFitter.training_digest_:get	cpu	KaplanMeierFitter runs on the host cores in float64 and refuses device='gpu' by name; its training_digest_ hashes that fit (lane cov-audit-all, 2026-12-01: lane fn-survival-digest-km is one-sided).
-mojolearn.false_discovery_control.call	cpu	false_discovery_control corrects float64 p-values on the host cores and takes device None or 'cpu' only (python/mojolearn/_stats.py; lane fn-stats-fdr is one-sided).
-mojolearn.multipletests.call	cpu	multipletests corrects float64 p-values on the host cores and takes device None or 'cpu' only (python/mojolearn/_stats.py; lane fn-stats-fdr is one-sided).
+mojolearn.false_discovery_control.call	gpu	false_discovery_control runs SC_OP_PADJUST on the call's image, the GPU set too (core/padjust_words.mojo; lane gpu-owed, 2026-12-02; lane fn-stats-fdr is two-sided).
+mojolearn.multipletests.call	gpu	multipletests runs SC_OP_MULTITEST on the call's image, the GPU set too (core/padjust_words.mojo; lane gpu-owed, 2026-12-02; lane fn-stats-fdr is two-sided).
 mojolearn.select_features_by_iv.call	gpu	select_features_by_iv runs SC_OP_IV_SELECT on the call's image, one thread per feature on the GPU (x_prep/scorecard.mojo sc_iv_rank_unit; lane gpu-owed, 2026-12-02; lane fn-select-features-by-iv is two-sided).
 mojolearn.host_predict.call	cpu	This public API explicitly requests host inference.
 mojolearn.host_model.call	cpu	This public API explicitly requests host inference.

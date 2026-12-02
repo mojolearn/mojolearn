@@ -1,12 +1,208 @@
 diff --git a/bindings/stats_tests_native_door.mojo b/bindings/stats_tests_native_door.mojo
+index 2ee94fb83b..5f2a6a9cb5 100644
 --- a/bindings/stats_tests_native_door.mojo
 +++ b/bindings/stats_tests_native_door.mojo
-@@ -658,7 +658,7 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
+@@ -10,8 +10,9 @@ corrections' p-values as float64 words. RUN: for a test ONE x_prep program (bind
+ x_prep/stats_tests.mojo and rank_genes_groups' x_prep/markers.mojo): the operands go to the device once, every
+ feature is a unit, and the program returns each feature's statistic and THE TAIL WORDS; then the float64 tails,
+ once per feature on the host (bindings/stats_tests_run.mojo `st_rank_tails`, `st_t_tails`: core/tails64.mojo, the features split across the host
+-cores), the documented final small step, O(features), never over samples. The corrections are core/padjust64.mojo
+-on the float64 p-values, one set per task, no program. PACK: the result object the Python made (statistic, pvalue
++cores), the documented final small step, O(features), never over samples. The corrections are the x_prep image's
++SC_OP_PADJUST / SC_OP_MULTITEST (core/padjust_words.mojo on the float64 p-values, on the host cores or the GPU set;
++lane gpu-owed, 2026-12-02). PACK: the result object the Python made (statistic, pvalue
+ and the test's other attributes, a float for one feature, a float64 Array for many: every value SciPy returns as
+ float64 is float64, the statistics widened once from their float32 words) or the corrections' arrays;
+ nan_policy='raise' refuses from the program's NaN flag.
+@@ -37,14 +38,15 @@ from bindings.family_common_array_pack import _xc_array
+ from providers.python.x_cluster_out_pyapi_pack import _py_array
+ from core.host_parallel import host_parallelize
+ from core.tails64 import student_ppf, inf64
+-from core.padjust64 import (
+-    padjust_set, padjust_set_wide, harmonic, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY,
++from core.padjust64 import harmonic
++from core.padjust_words import (
++    ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY, MT_SIMES_HOCHBERG, MT_HOMMEL, MT_FDR_TSBH,
++    MT_FDR_TSBKY, MT_FDR_GBS,
+ )
+-from core.host_sort64 import host_sort_ids64
+-from core.multitest64 import (
+-    multitest_sorted, MT_SIMES_HOCHBERG, MT_HOMMEL, MT_FDR_TSBH, MT_FDR_TSBKY, MT_FDR_GBS,
+-)
+-from std.builtin.sort import sort
++from std.python._cpython import GILReleased
++from core.native_descriptor_abi import NativeDescriptorCall
++from core.neighbors_entry_table import NeighborsEntryKey
++from x_prep.scorecard_table import SC_OP_PADJUST, SC_OP_MULTITEST, sc_ops_entry, sc_call
+ from std.memory import bitcast
+ from std.math import nan
+ from checks.numerics import identical_mul64, identical_pow64
+@@ -785,16 +787,22 @@ def _check_sets(src: _F64P, m: Int, sets: Int, si: Int, sc: Int) -> Bool:
+     return True
+ 
+ 
+-#: lane devices-gaps-a: below this many sets false_discovery_control runs each set across the cores (ONE WIDE SET,
+-#: core/padjust64.mojo), from it one serial set per task (the sets fill the cores); the same words either way
+-comptime _FDR_SPLIT_SETS = 8
+-#: hypotheses per task of multipletests' reject mask
+-comptime _MT_CHUNK = 16384
++def _corrections_entry(context: PythonObject, b: PythonObject) raises -> NativeDescriptorCall:
++    """The x_prep table of the image this call runs on (lane gpu-owed: SC_OP_PADJUST, SC_OP_MULTITEST): the
++    `(mode, vendor)` the image recorded when it published its table (`x_prep_scorecard_native_key`), one exact
++    dictionary read (bindings/prep_scorecard_native_door.mojo `_scorecard_entry`'s read). The split of the sets
++    across the cores or the device moved into the image (x_prep/host/padjust_host.mojo PADJ_SPLIT_SETS)."""
++    var module = py_item(_run_entries(context), PythonObject("arena_binding"))
++    var key = py_get(py_fields(module), PythonObject("x_prep_scorecard_native_key"))
++    if (key is None or py_type(key) is not b.tuple or len(key) != 2 or py_type(key[0]) is not b.int
++            or py_type(key[1]) is not b.int):
++        raise Error("ImportError: mojolearn: this x_prep binding publishes no corrections table; rebuild it")
++    return sc_ops_entry(NeighborsEntryKey(Int(py=key[0]), Int(py=key[1])))
+ 
+ 
+ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
+     """false_discovery_control: args = (None, device, ps, axis, method). Each set of p-values along `axis` is one
+-    `padjust_set` (fdr_bh / fdr_by), the sets split across the host cores."""
++    correction (fdr_bh / fdr_by), RUN by the call's image (SC_OP_PADJUST)."""
+     var mods = NativeModules()
+     var b = mods.module("builtins")
+     var who = String("false_discovery_control")
+@@ -824,24 +832,17 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
      if not _check_sets(src, m, lay.d, lay.si, lay.sc):
          raise Error("ValueError: false_discovery_control: `ps` must include only numbers between 0 and 1.")
      var method = ADJ_BY if mtext == "by" else ADJ_BH
 -    var cm = harmonic(m) if mtext == "by" else 1.0
 +    var cm = 0.5 * harmonic(m) if mtext == "by" else 1.0  # SABOTAGE stats-fdr-by (lane stats-kit-2): Benjamini-Yekutieli divides by half its factor
      var vals = List[Float64](length=m * lay.d, fill=0.0)
-     var dst = _F64P(unsafe_from_address=Int(vals.unsafe_ptr()))
-     var si = lay.si
+-    var dst = _F64P(unsafe_from_address=Int(vals.unsafe_ptr()))
+-    var si = lay.si
+-    var sc = lay.sc
+-
+-    if lay.d < _FDR_SPLIT_SETS:
+-        # lane devices-gaps-a: a few sets (one vector, axis None) each run across the cores (core/padjust64.mojo
+-        # ONE WIDE SET: the same words as the serial set); many sets split across the cores, one serial set each
+-        for c in range(lay.d):  # driver-loop: over a few sets (below _FDR_SPLIT_SETS)
+-            padjust_set_wide(src + c * sc, si, m, method, cm, dst + c * sc, si, False, False, dst, 0)
+-    else:
+-
+-        def task(c: Int) {imm src, imm dst, imm m, imm si, imm sc, imm method, imm cm}:
+-            # the set's values in the input's layout (axis None: the flattened order, si = 1)
+-            padjust_set(src + c * sc, si, m, method, cm, dst + c * sc, si, False, False, dst, 0)
+-
+-        host_parallelize(task, lay.d)
++    # lane gpu-owed (2026-12-02): RUN is the x_prep image's SC_OP_PADJUST (x_prep/host/padjust_host.mojo on the host
++    # cores, x_prep/padjust_device.mojo on the GPU set; core/padjust_words.mojo's units in both), so device='gpu'
++    # runs the correction on the GPU. Before (lanes stats-kit-2, devices-gaps-a): a host step here, 'gpu' refused.
++    var addresses: List[Int] = [ps.address, Int(vals.unsafe_ptr())]
++    var ints: List[Int] = [m, lay.d, lay.si, lay.sc, method, Int(bitcast[DType.int64](cm))]
++    var floats = List[Float64]()
++    var entry = _corrections_entry(context, b)
++    with GILReleased(Python()):
++        _ = sc_call(entry, SC_OP_PADJUST, addresses, ints, floats)
+     var shape: PythonObject
+     if ax.flat or lay.nd < 2:
+         shape = Python.tuple(m * lay.d)
+@@ -855,8 +856,8 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
+ 
+ def stats_multipletests(args: PythonObject, context: PythonObject) raises -> PythonObject:
+     """multipletests: args = (None, device, pvals, alpha, method, maxiter, is_sorted, returnsorted). Returns
+-    (reject, pvals_corrected, alphacSidak, alphacBonf), statsmodels' tuple: one sorted set (core/multitest64.mojo
+-    `multitest_sorted`), gathered, sorted and scattered across the host cores."""
++    (reject, pvals_corrected, alphacSidak, alphacBonf), statsmodels' tuple: one sorted set, RUN by the call's image
++    (SC_OP_MULTITEST: core/padjust_words.mojo `mt_sorted_words`)."""
+     var mods = NativeModules()
+     var b = mods.module("builtins")
+     var who = String("multipletests")
+@@ -921,66 +922,27 @@ def stats_multipletests(args: PythonObject, context: PythonObject) raises -> Pyt
+     # returned alphacSidak is the same word on every host
+     var sidak_level = 1.0 - identical_pow64(1.0 - alpha, 1.0 / Float64(m)) if m > 0 else nan[DType.float64]()
+     var bonf_level = alpha / Float64(m) if m > 0 else nan[DType.float64]()
+-    # the sorted p-values (statsmodels' argsort; is_sorted takes the input's order as sorted), -0.0 read as +0.0.
+-    # merge-wave-11: api-gaps-tab's sorted-space rules (core/multitest64.mojo) with devices-gaps-a's parallel host
+-    # form: the gather, the sort (core/host_sort64.mojo, the one parallel stable sort; p-values in [0, 1] with no NaN
+-    # order by value as by their bits) and the scatter run in chunks of _MT_CHUNK hypotheses across the cores
+-    var chunks = (m + _MT_CHUNK - 1) // _MT_CHUNK
+-    var vals = List[Float64](length=m, fill=0.0)
+-    var vlp = _F64P(unsafe_from_address=Int(vals.unsafe_ptr()))
+-
+-    def gather(c: Int) {imm m, imm src, imm vlp}:
+-        for i in range(c * _MT_CHUNK, min((c + 1) * _MT_CHUNK, m)):  # the chunk's p-values
+-            vlp[i] = src[i] + 0.0
+-
+-    host_parallelize(gather, chunks)
+-    var srt: List[Float64]
+-    if is_sorted or m == 0:
+-        srt = vals.copy()
+-    else:
+-        srt = List[Float64](length=m, fill=0.0)
+-        var ids = host_sort_ids64(vlp, m)
+-        var idp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(ids.unsafe_ptr()))
+-        var sop = _F64P(unsafe_from_address=Int(srt.unsafe_ptr()))
+-
+-        def order(c: Int) {imm m, imm vlp, imm sop, imm idp}:
+-            for l in range(c * _MT_CHUNK, min((c + 1) * _MT_CHUNK, m)):  # the chunk's sorted positions
+-                sop[l] = vlp[idp[l]]
+-
+-        host_parallelize(order, chunks)
+-        _ = len(ids)
+-    var stp = _F64P(unsafe_from_address=Int(srt.unsafe_ptr()))
++    # lane gpu-owed (2026-12-02): RUN is the x_prep image's SC_OP_MULTITEST (x_prep/host/padjust_host.mojo: the
++    # gather, the parallel stable sort and the scatter across the host cores; x_prep/padjust_device.mojo: the same
++    # stages on the GPU set; core/padjust_words.mojo `mt_sorted_words` the rules in both). Before (lanes api-gaps-tab,
++    # devices-gaps-a, merge-wave-11): those stages ran here on the host and device='gpu' was refused.
+     var cm = harmonic(m) if method == ADJ_BY else 1.0
+-    var res = multitest_sorted(srt, method, alpha, maxiter, cm, sidak_level, bonf_level)
+-    var corrected_words = List[Float64](length=m, fill=0.0)
+-    var mask = List[UInt8](length=m, fill=0)
+-    var cwp = _F64P(unsafe_from_address=Int(corrected_words.unsafe_ptr()))
+-    var mp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(mask.unsafe_ptr()))
+-    var rcp = _F64P(unsafe_from_address=Int(res.corrected.unsafe_ptr()))
+-    var rjp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(res.reject.unsafe_ptr()))
+-    var in_sorted = is_sorted or returnsorted
+-
+-    def scatter(c: Int) {imm m, imm in_sorted, imm vlp, imm stp, imm rcp, imm rjp, imm cwp, imm mp}:
+-        for i in range(c * _MT_CHUNK, min((c + 1) * _MT_CHUNK, m)):  # the chunk's hypotheses
+-            var at = i
+-            if not in_sorted:
+-                # each value's last sorted position (a binary search over the sorted values; ties share it)
+-                var v = vlp[i]
+-                var lo = 0
+-                var hi = m
+-                while lo < hi:  # small-loop(log2 m: the binary search)
+-                    var mid = (lo + hi) // 2
+-                    if stp[mid] <= v:
+-                        lo = mid + 1
+-                    else:
+-                        hi = mid
+-                at = lo - 1
+-            cwp[i] = rcp[at]
+-            mp[i] = rjp[at]
+-
+-    host_parallelize(scatter, chunks)
+-    _ = len(vals)
+-    _ = len(srt)
++    var corrected_words = List[Float64](length=max(m, 1), fill=0.0)
++    var mask = List[UInt8](length=max(m, 1), fill=0)
++    var status = List[Int64](length=1, fill=0)
++    var flags = (1 if is_sorted else 0) | (2 if returnsorted else 0)
++    var addresses: List[Int] = [ps.address, Int(corrected_words.unsafe_ptr()), Int(mask.unsafe_ptr()),
++                                Int(status.unsafe_ptr())]
++    var ints: List[Int] = [m, method, maxiter, flags, Int(bitcast[DType.int64](alpha)), Int(bitcast[DType.int64](cm)),
++                           Int(bitcast[DType.int64](sidak_level)), Int(bitcast[DType.int64](bonf_level))]
++    var floats = List[Float64]()
++    if m > 0:
++        var entry = _corrections_entry(context, b)
++        with GILReleased(Python()):
++            _ = sc_call(entry, SC_OP_MULTITEST, addresses, ints, floats)
++        if status[0] != 0:
++            # statsmodels fdrcorrection_twostage's assertion (a later stage rejected fewer)
++            raise Error("RuntimeError:  oops - should not be here")
+     mods.released()
+     var shape = Python.tuple(m)
+     var corrected = _f64_block(corrected_words, 0, m, shape, mods, context)
+@@ -997,5 +959,5 @@ def stats_multipletests(args: PythonObject, context: PythonObject) raises -> Pyt
+     else:
+         reject = _xc_array(flat, shape, "<u1", "B", context)
+     _ = ps^
+-    _ = len(res.corrected)
++    _ = len(status)
+     return Python.tuple(reject, corrected, PythonObject(sidak_level), PythonObject(bonf_level))

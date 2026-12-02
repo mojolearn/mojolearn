@@ -23,7 +23,7 @@ from std.sys.info import is_gpu
 from core.soft_f64 import sf64_pow
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dw, dv, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, dlt, dle, dge, dneg,
-    dabs, dfloor, dfrom_int,
+    dabs, dfloor, dfrom_int, deq,
 )
 from checks.numerics import identical_pow64
 
@@ -224,3 +224,26 @@ def dbessel_i0(x: D64) -> D64:
         if dle(term, dmul(total, _I0_STOP)):
             break
     return total
+
+
+@always_inline
+def dlog1p(x: D64) -> D64:
+    """log(1 + x) for x > -1: core/tails64.mojo `log1p64` statement for statement (Goldberg: log(u) x / (u - 1),
+    u = 1 + x rounded, exact where u == 1; lane gpu-owed, 2026-12-02)."""
+    var u = dadd(D64_ONE, x)
+    if deq(u, D64_ONE):
+        return x
+    return dmul(dlog(u), ddiv(x, dsub(u, D64_ONE)))
+
+
+@always_inline
+def dexpm1(x: D64) -> D64:
+    """exp(x) - 1: core/tails64.mojo `expm1_64` statement for statement (Kahan: (u - 1) x / log(u), u = exp(x),
+    exact where u == 1; lane gpu-owed, 2026-12-02)."""
+    var u = dexp(x)
+    if deq(u, D64_ONE):
+        return x
+    var um = dsub(u, D64_ONE)
+    if deq(um, dneg(D64_ONE)):
+        return dneg(D64_ONE)
+    return dmul(um, ddiv(x, dlog(u)))

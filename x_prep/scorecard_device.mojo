@@ -18,8 +18,10 @@ from x_prep.store_slot import x_prep_ctx
 from x_prep.common import key, canon
 from gbdt.gpu_util.kernel.segmented_sort import launch_segmented_radix_sort
 from gbdt.gpu_util.kernel.reorder_one_bit import REORDER_BLOCK
+from x_prep.padjust_device import sc_padjust_device, sc_multitest_device
 from x_prep.scorecard_table import (
-    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, sc_ops_check_spans,
+    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, SC_OP_PADJUST,
+    SC_OP_MULTITEST, sc_ops_check_spans,
 )
 from x_prep.scorecard import (
     ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_METRIC_INDICES, SC_COV_NONROBUST, SC_KS_OI, SC_KS_OF, SC_LOGIT_ROW,
@@ -816,6 +818,10 @@ def scorecard_ops_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
             sc_ks_device(a, p)
         elif operation == SC_OP_IV_SELECT:
             sc_iv_select_device(a, p)
+        elif operation == SC_OP_PADJUST:
+            sc_padjust_device(a, p)
+        elif operation == SC_OP_MULTITEST:
+            sc_multitest_device(a, p)
         else:
             sc_logit_device(a, p, f)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
