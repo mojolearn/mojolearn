@@ -13,7 +13,7 @@ from training.byte_lm import (
     _require_profile, _byte_validate_allocations, _require_device_finite,
     _require_finite, byte_glue_update_launch, _FAULT_NAN, _FAULT_INF, _FAULT_MINUS_ONE, _BYTE_VALIDATE_CTX,
 )
-from core.neural_context import process_device_ctx
+from core.process_device_ctx import process_device_ctx
 from training.byte_lm_optimizer_pool import pool_maybe_fault
 from training.byte_lm_afn import afn_upload_ids
 from training.byte_lm_config import ByteConfig
@@ -198,8 +198,8 @@ struct ByteModelPoolTier[MODE: Int](Movable, Writable):
         self.completed = completed
         self.logical_shards = shards
         self.layers.open(devices,p,shape,reserve_head_device=True)
-        # one process-lifetime context per device (core/neural_context.mojo
-        # process_device_ctx, lane metal-long-process): a context per open was a new
+        # one process-lifetime context per device (core/process_device_ctx.mojo,
+        # lane metal-long-process): a context per open was a new
         # Metal command queue per trainer, and a long Apple process ran out of them
         self.head_context = process_device_ctx[_BYTE_VALIDATE_CTX](devices[0])
         self.head = BytePooledHead(self.head_context.value(),shape)

@@ -6,7 +6,7 @@ from max.gpu.host import DeviceContext
 from sequence.exec_device import DeviceExec
 from sequence.launch_profile import launch_profile_level
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.neural_context import process_device_ctx
+from core.process_device_ctx import process_device_ctx
 
 #: The distributed drivers' per-device process-lifetime contexts (a
 #: `_NeuralContext` slot, core/neural_context.mojo; not the binding's own
