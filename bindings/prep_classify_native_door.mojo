@@ -283,7 +283,7 @@ def _base_scores(mut pr: ClsProg, model: PythonObject, fields: PythonObject, kin
     var attrs = _score_attrs(kind, fields, K, context)
     var p64 = (want & W_PROBA) != 0 and _proba64_on(mode, context)
     var o = cls_score_program(pr.program, attrs.kind, xo, n, d, K, attrs.words(0), attrs.words(1), attrs.words(2),
-                              want, p64, pair, attrs.kind == CLS_KIND_CAT, attrs.has_threshold,
+                              want, p64, pair, attrs.has_threshold,
                               attrs.threshold, attrs.cmax)
     if xo == NONE:
         pr.own(x_owner)
@@ -463,7 +463,7 @@ def _gnb_fit(model: PythonObject, fields: PythonObject, args: PythonObject, cont
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     var onepass = (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0
     var pr = ClsProg(model)
-    var o = cls_gnb_fit_program(pr.program, n, d, K, w is not None, var_smoothing, has_priors, priors, True,
+    var o = cls_gnb_fit_program(pr.program, n, d, K, w is not None, var_smoothing, has_priors, priors,
                                 onepass)
     pr.own(arr.value)
     pr.own(codes)
@@ -518,7 +518,7 @@ def _gnb_partial_fit(model: PythonObject, fields: PythonObject, args: PythonObje
     var onepass = (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0
     var pr = ClsProg(model)
     var o = cls_gnb_partial_program(pr.program, n, d, K, labels, var_smoothing, w is not None, prev, has_priors,
-                                    priors, True, onepass)
+                                    priors, onepass)
     pr.own(arr.value)
     own_partial_labels(pr, pc)
     if w is not None:
@@ -623,7 +623,7 @@ def _fit_counts(mut pr: ClsProg, model: PythonObject, fields: PythonObject, kind
     var threshold = cls_float(binarize) if has_threshold else 0.0
     var prior = _dnb_prior(fields, K, cls_name(model), context)
     var c = cls_dnb_counts(pr.program, _kind_word(kind), xo, n, d, K, w is not None, has_threshold, threshold,
-                           nb_onepass(mode, context), True, prior.choice, prior.priors)
+                           nb_onepass(mode, context), prior.choice, prior.priors)
     if xo == NONE:
         pr.own(x_owner)
     if w is not None:
@@ -778,7 +778,7 @@ def _dnb_partial_fit(model: PythonObject, fields: PythonObject, kind: String, ar
     var prior = _dnb_prior(fields, K, cls_name(model), context)
     var pr = ClsProg(model)
     var o = cls_dnb_partial_program(pr.program, _kind_word(kind), n, d, K, labels, w is not None, has_threshold,
-                                    threshold, onepass, True, prev, prior.choice, prior.priors)
+                                    threshold, onepass, prev, prior.choice, prior.priors)
     pr.own(arr.value)
     if w is not None:
         pr.own(w)
@@ -865,7 +865,7 @@ def _cat_fit_programs(model: PythonObject, fields: PythonObject, arr: XIn, pc: P
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     var pr = ClsProg(model)
     var o = cls_cat_count_program(pr.program, n, d, K, labels, weighted, prev_words[0] if merge else 0, merge,
-                                  prior.choice, prior.priors, True)
+                                  prior.choice, prior.priors)
     pr.own(arr.value)
     own_partial_labels(pr, pc)
     if weighted:
@@ -899,8 +899,7 @@ def _cat_fit_programs(model: PythonObject, fields: PythonObject, arr: XIn, pc: P
             _prev_block(fields, "_cc", table_words, table_owners, context)
     var q = ClsProg(model)
     var t = cls_cat_table_program(q.program, n, d, K, labels, ncat, cmax, cls_float(py_item(fields, nk[].k_alpha)),
-                                  weighted, merge, prev_cmax, table_words[0] if len(table_words) > 0 else 0,
-                                  True)
+                                  weighted, merge, prev_cmax, table_words[0] if len(table_words) > 0 else 0)
     q.own(arr.value)
     own_partial_labels(q, pc)
     q.own(class_count)

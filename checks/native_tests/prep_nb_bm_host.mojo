@@ -112,8 +112,8 @@ def gnb_empty() -> GnbState:
     return GnbState(e.copy(), e.copy(), e.copy(), e.copy(), e.copy())
 
 
-def gnb_partial(state: GnbState, x: List[Float32], codes: List[Int32], weights: List[Float32], d: Int, K: Int,
-                blocked: Bool) raises -> GnbState:
+def gnb_partial(state: GnbState, x: List[Float32], codes: List[Int32], weights: List[Float32], d: Int,
+                K: Int) raises -> GnbState:
     """GaussianNB.partial_fit as `_gnb_partial_fit` builds it (var_smoothing 1e-9, no priors; `weights` empty:
     unweighted). Records: X, the label words, the class words, the weights, then the previous class_count_, theta_
     and `_raw_var`."""
@@ -125,7 +125,7 @@ def gnb_partial(state: GnbState, x: List[Float32], codes: List[Int32], weights: 
         prev = [K, K * d, K * d]
     var program = ClsProgram(False)
     var o = cls_gnb_partial_program(program, n, d, K, dev_labels(n, K), 1e-9, weighted, prev, False,
-        List[Float64](), blocked, blocked and IDN_CLASS_ONEPASS)
+        List[Float64](), IDN_CLASS_ONEPASS)
     var buffers = List[List[Float32]]()
     buffers.append(x.copy())
     add_dev_labels(buffers, codes, K)
@@ -162,7 +162,7 @@ def dnb_empty() -> DnbState:
 
 
 def dnb_partial(kind: Int, state: DnbState, x: List[Float32], codes: List[Int32], weights: List[Float32], d: Int,
-                K: Int, blocked: Bool) raises -> DnbState:
+                K: Int) raises -> DnbState:
     """MultinomialNB / ComplementNB / BernoulliNB.partial_fit with the default parameters (alpha 1.0, fit_prior,
     BernoulliNB's binarize 0.0, ComplementNB's norm False) as `_dnb_partial_fit` builds it. Records: X, the weights,
     the label words, the class words, then the previous class_count_ and feature_count_."""
@@ -175,7 +175,7 @@ def dnb_partial(kind: Int, state: DnbState, x: List[Float32], codes: List[Int32]
     var has_threshold = kind == CLS_KIND_BNB
     var program = ClsProgram(False)
     var o = cls_dnb_partial_program(program, kind, n, d, K, dev_labels(n, K), weighted, has_threshold, 0.0,
-        blocked and IDN_NB_ONEPASS, blocked, prev, CLS_PRIOR_FIT, List[Float64]())
+        IDN_NB_ONEPASS, prev, CLS_PRIOR_FIT, List[Float64]())
     var c = o.counts
     var p = cls_dnb_params(program, kind, c, 1.0, False)
     var buffers = List[List[Float32]]()
@@ -219,7 +219,7 @@ def cat_empty() -> CatState:
 
 
 def cat_fit(state: CatState, x: List[Float32], codes: List[Int32], weights: List[Float32], d: Int, K: Int,
-            alpha: Float64, has_min: Bool, mins: List[Int], dev: Bool, blocked: Bool) raises -> CatState:
+            alpha: Float64, has_min: Bool, mins: List[Int], dev: Bool) raises -> CatState:
     """CategoricalNB's two programs as `_cat_fit_programs` builds them (`state` not empty: partial_fit after the first
     call, which merges; `dev`: the partial_fit labels, else the fit's codes). Records of the first program: X, the
     labels, the weights, then the previous class_count_; of the second: X, the labels, the first program's
@@ -230,7 +230,7 @@ def cat_fit(state: CatState, x: List[Float32], codes: List[Int32], weights: List
     var labels = dev_labels(n, K) if dev else walk_labels(n)
     var first_program = ClsProgram(False)
     var o = cls_cat_count_program(first_program, n, d, K, labels, weighted, K if merge else 0, merge, CLS_PRIOR_FIT,
-        List[Float64](), blocked)
+        List[Float64]())
     var buffers = List[List[Float32]]()
     buffers.append(x.copy())
     if dev:
@@ -250,7 +250,7 @@ def cat_fit(state: CatState, x: List[Float32], codes: List[Int32], weights: List
     _ = arena^
     var second = ClsProgram(False)
     var t = cls_cat_table_program(second, n, d, K, labels, ncat, cmax, alpha, weighted, merge, state.cmax,
-        len(state.cc), blocked)
+        len(state.cc))
     var tables = List[List[Float32]]()
     tables.append(x.copy())
     if dev:
@@ -284,8 +284,8 @@ struct NbProba(Movable):
     var codes: List[Int32]
 
 
-def nb_proba(kind: Int, x: List[Float32], n: Int, d: Int, K: Int, var records: List[List[Float32]], cmax: Int,
-             blocked: Bool) raises -> NbProba:
+def nb_proba(kind: Int, x: List[Float32], n: Int, d: Int, K: Int, var records: List[List[Float32]],
+             cmax: Int) raises -> NbProba:
     """`_score`'s program (`cls_score_program`) asked for the probabilities and the codes, over X and the fitted
     records in `cls_jll_stages` order (BernoulliNB with binarize 0.0; CategoricalNB with its bound `cmax`)."""
     var words = List[Int](length=3, fill=0)
@@ -293,7 +293,7 @@ def nb_proba(kind: Int, x: List[Float32], n: Int, d: Int, K: Int, var records: L
         words[i] = len(records[i])
     var program = ClsProgram(False)
     var o = cls_score_program(program, kind, CLS_NONE, n, d, K, words[0], words[1], words[2],
-        CLS_W_PROBA | CLS_W_PREDICT, False, False, kind == CLS_KIND_CAT and blocked, kind == CLS_KIND_BNB, 0.0, cmax)
+        CLS_W_PROBA | CLS_W_PREDICT, False, False, kind == CLS_KIND_BNB, 0.0, cmax)
     var buffers = List[List[Float32]]()
     buffers.append(x.copy())
     for i in range(len(records)):  # small-loop(params: at most three fitted records)
@@ -303,15 +303,15 @@ def nb_proba(kind: Int, x: List[Float32], n: Int, d: Int, K: Int, var records: L
     return NbProba(arena_words(arena, o.pp, n * K), arena_codes(arena, o.am, n))
 
 
-def gnb_proba(m: GnbState, x: List[Float32], n: Int, d: Int, K: Int, blocked: Bool) raises -> NbProba:
+def gnb_proba(m: GnbState, x: List[Float32], n: Int, d: Int, K: Int) raises -> NbProba:
     var records = List[List[Float32]]()
     records.append(m.theta.copy())
     records.append(m.var_.copy())
     records.append(m.cst.copy())
-    return nb_proba(CLS_KIND_GNB, x, n, d, K, records^, 0, blocked)
+    return nb_proba(CLS_KIND_GNB, x, n, d, K, records^, 0)
 
 
-def dnb_proba(kind: Int, m: DnbState, x: List[Float32], n: Int, d: Int, K: Int, blocked: Bool) raises -> NbProba:
+def dnb_proba(kind: Int, m: DnbState, x: List[Float32], n: Int, d: Int, K: Int) raises -> NbProba:
     var records = List[List[Float32]]()
     if kind == CLS_KIND_BNB:
         records.append(m.w.copy())
@@ -320,11 +320,11 @@ def dnb_proba(kind: Int, m: DnbState, x: List[Float32], n: Int, d: Int, K: Int, 
         records.append(m.flp.copy())
         # ComplementNB adds the class log prior only with one class
         records.append(m.clp.copy() if kind == CLS_KIND_MNB else List[Float32]())
-    return nb_proba(kind, x, n, d, K, records^, 0, blocked)
+    return nb_proba(kind, x, n, d, K, records^, 0)
 
 
-def cat_proba(m: CatState, x: List[Float32], n: Int, d: Int, K: Int, blocked: Bool) raises -> NbProba:
+def cat_proba(m: CatState, x: List[Float32], n: Int, d: Int, K: Int) raises -> NbProba:
     var records = List[List[Float32]]()
     records.append(m.flp.copy())
     records.append(m.clp.copy())
-    return nb_proba(CLS_KIND_CAT, x, n, d, K, records^, m.cmax, blocked)
+    return nb_proba(CLS_KIND_CAT, x, n, d, K, records^, m.cmax)
