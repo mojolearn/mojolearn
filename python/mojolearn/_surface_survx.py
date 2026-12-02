@@ -28,6 +28,9 @@ FAMILIES = (
             "fn-survx-finegray",
             "fn-survx-csh",
             "fn-survx-aft",
+            # lane fault-verify (2026-12-02): digest_, training_digest_ and check of every class; RECORD OWED
+            "fn-survx-digest",
+            "fn-survx-check",
         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -60,6 +63,8 @@ TRAINING_LANE_NAMES = {
     "fn-survx-aj": "AalenJohansenFitter: cumulative incidence, delta-method variance, log(-log) band, left truncation, weights, timeline reads",
     "fn-survx-finegray": "FineGrayFitter: the IPCW counting-process rows, Breslow and Efron fits through the survival Cox door, robust variance, cumulative incidence",
     "fn-survx-csh": "CauseSpecificCoxFitter: one Cox fit per cause, weights, left truncation, robust variance, the cumulative incidence of each cause",
+    "fn-survx-digest": "digest_ and training_digest_ of every survx class, stable across reads and a read-only call",
+    "fn-survx-check": "check of the survx classes: the GPU and CPU answers of one fitted model compared",
     "fn-survx-aft": "WeibullAFTFitter, ExponentialAFTFitter, LogNormalAFTFitter, LogLogisticAFTFitter: Newton fits, variance, L2 penalty, intercept-only, curve and quantile predictions",
 }
 PUBLIC_PENDING_LANES = {
@@ -67,4 +72,6 @@ PUBLIC_PENDING_LANES = {
     "fn-survx-finegray": "no reference",
     "fn-survx-csh": "no reference",
     "fn-survx-aft": "no reference",
+    "fn-survx-digest": "no reference",
+    "fn-survx-check": "no reference",
 }

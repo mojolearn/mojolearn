@@ -1,0 +1,26 @@
+{
+ "_doc": [
+  "DECLARED (lane fault-verify, 2026-12-02): the lanes of tools/identity_lanes/fault_verify.py, one family each, read",
+  "from the families' own declarations. fn-survx-digest and fn-survx-check fit the survx classes, whose Fine-Gray and",
+  "cause-specific Cox steps run the survival family's Cox door (survx.json): survival, survx. fn-causal-check fits the",
+  "causal classes, whose propensity, outcome and CATE fits are the linear family's members (causal.json): causal,",
+  "linear. byte-lm-host-infer-loss is byte-lm-host-infer's model and fixture (neural.json): linalg, neural. fn-seqmc-digest fits the HMMs and runs a particle filter (seqmc.json): seqmc."
+ ],
+ "fn-survx-digest": [
+  "survival",
+  "survx"
+ ],
+ "fn-survx-check": [
+  "survival",
+  "survx"
+ ],
+ "fn-causal-check": [
+  "causal",
+  "linear"
+ ],
+ "byte-lm-host-infer-loss": [
+  "linalg",
+  "neural"
+ ],
+ "fn-seqmc-digest": "seqmc"
+}

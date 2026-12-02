@@ -1101,6 +1101,8 @@ TRAINING_LANE_NAMES = {
     # inference boundary keeps.
     "byte-lm-host-infer": "the byte LM forward pass on its reference path (inference)",
     "byte-lm-host-infer-threaded": "the byte LM forward pass on its threaded path (inference)",
+    # lane fault-verify (2026-12-02): LanguageModelInference.loss, which no lane called
+    "byte-lm-host-infer-loss": "the byte LM mean next-token loss on its reference path (inference)",
     "byte-lm-host-train": "the published byte LM host training step",
     # lane/laneless-public-classes (2026-09-19): LanguageModelConfig, the
     # public name of ByteLanguageModelConfig, at two shapes no other lane
@@ -1889,7 +1891,9 @@ FAMILIES = (
                         "byte-lm", "byte-lm-resident", "language-model-config",
                         # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table was admitted;
                         # RECORD OWED: the release's one verification records them
-                        "nn-tr-byte-lm",),
+                        "nn-tr-byte-lm",
+                        # lane fault-verify (2026-12-02): LanguageModelInference.loss; RECORD OWED
+                        "byte-lm-host-infer-loss",),
         inference_lanes=(),
         forest_kinds=(),
         classes=("LanguageModelInference", "SmallByteLanguageModelTrainer"),
@@ -5673,6 +5677,8 @@ PUBLIC_PENDING_LANES = {
     # ~/mojolearn-evidence/briefs-20261122/w3-fix-13-s2-map.tsv).
     "agglomerative-fit-predict": "no reference",
     "check-function": "no reference",
+    # lane fault-verify (2026-12-02): new lane; RECORD OWED (the release's one verification records it)
+    "byte-lm-host-infer-loss": "no reference",
     "check-generic-cluster": "no reference",
     "check-generic-decomp": "no reference",
     "check-generic-linear": "no reference",

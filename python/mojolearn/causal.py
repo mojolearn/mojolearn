@@ -100,6 +100,11 @@ class LogisticRegressionPropensityModel(_CheckMixin):
     >>> p = LogisticRegressionPropensityModel().fit_predict(X, [0, 0, 1, 1])
     """
 
+    # `device=` runs this class on the GPU or the CPU from one fitted state held in the instance dictionary, so
+    # `check` hands that state to its other-device twin (python/mojolearn/_check_both.py `on_device`; lane
+    # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
+    _mojolearn_device = True
+
     def __init__(self, C=1.0, penalty="l2", tol=1e-4, max_iter=1000, fit_intercept=True, clip_bounds=_DEFAULT_CLIP,
                  device=None):
         self.C = C
@@ -340,6 +345,11 @@ class IPWEstimator(_CheckMixin):
     >>> est = IPWEstimator().fit(X, t, y)
     """
 
+    # `device=` runs this class on the GPU or the CPU from one fitted state held in the instance dictionary, so
+    # `check` hands that state to its other-device twin (python/mojolearn/_check_both.py `on_device`; lane
+    # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
+    _mojolearn_device = True
+
     def __init__(self, estimand="ate", weighting="hajek", propensity_model=None, clip_bounds=_DEFAULT_CLIP, trim=None,
                  alpha=0.05, device=None):
         self.estimand = estimand
@@ -448,6 +458,11 @@ class DRLearner(_CheckMixin):
     >>> est = DRLearner(random_state=0).fit(Y, T, X=X)
     >>> cate = est.effect(X[:5])
     """
+
+    # `device=` runs this class on the GPU or the CPU from one fitted state held in the instance dictionary, so
+    # `check` hands that state to its other-device twin (python/mojolearn/_check_both.py `on_device`; lane
+    # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
+    _mojolearn_device = True
 
     def __init__(self, *, model_propensity="auto", model_regression="auto", model_final=None, featurizer=None,
                  min_propensity=1e-6, categories="auto", cv=2, mc_iters=None, random_state=None, device=None):
@@ -572,6 +587,11 @@ class NearestNeighborMatch(_CheckMixin):
     >>> treated, control = m.match([0.25, 0.5, 0.75, 0.625], [0, 1, 0, 1])
     """
 
+    # `device=` runs this class on the GPU or the CPU from one fitted state held in the instance dictionary, so
+    # `check` hands that state to its other-device twin (python/mojolearn/_check_both.py `on_device`; lane
+    # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
+    _mojolearn_device = True
+
     def __init__(self, caliper=0.2, replace=False, ratio=1, shuffle=True, random_state=None, n_jobs=-1, device=None):
         self.caliper = caliper
         self.replace = replace
@@ -614,6 +634,11 @@ class NearestNeighborMatch(_CheckMixin):
 
 class _MetaLearner(_CheckMixin):
     """The shared methods of the S-, T- and X-learner (one native call each)."""
+
+    # `device=` runs this class on the GPU or the CPU from one fitted state held in the instance dictionary, so
+    # `check` hands that state to its other-device twin (python/mojolearn/_check_both.py `on_device`; lane
+    # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
+    _mojolearn_device = True
 
     _kind = _META_S
 

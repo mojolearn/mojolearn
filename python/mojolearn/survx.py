@@ -85,6 +85,11 @@ class AalenJohansenFitter(_CheckMixin):
     0.5
     """
 
+    # `device=` runs this class on the GPU or the CPU from one fitted state held in the instance dictionary, so
+    # `check` hands that state to its other-device twin (python/mojolearn/_check_both.py `on_device`; lane
+    # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
+    _mojolearn_device = True
+
     def __init__(self, alpha=0.05, jitter_level=0.0001, seed=None, calculate_variance=True, *, device=None):
         self.alpha = alpha
         self.jitter_level = jitter_level
@@ -209,6 +214,11 @@ class FineGrayFitter(_CheckMixin):
     knots = None
     breakpoints = None
 
+    # `device=` runs this class on the GPU or the CPU from one fitted state held in the instance dictionary, so
+    # `check` hands that state to its other-device twin (python/mojolearn/_check_both.py `on_device`; lane
+    # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
+    _mojolearn_device = True
+
     def __init__(self, penalizer=0.0, l1_ratio=0.0, *, alpha=0.05, ties="breslow", device=None):
         self.penalizer = penalizer
         self.l1_ratio = l1_ratio
@@ -328,6 +338,11 @@ class CauseSpecificCoxFitter(_CheckMixin):
     (2, 1)
     """
 
+    # `device=` runs this class on the GPU or the CPU from one fitted state held in the instance dictionary, so
+    # `check` hands that state to its other-device twin (python/mojolearn/_check_both.py `on_device`; lane
+    # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
+    _mojolearn_device = True
+
     def __init__(self, penalizer=0.0, l1_ratio=0.0, *, alpha=0.05, ties="efron", device=None):
         self.penalizer = penalizer
         self.l1_ratio = l1_ratio
@@ -385,6 +400,11 @@ class CauseSpecificCoxFitter(_CheckMixin):
 
 class _AFTFitter(_CheckMixin):
     _KIND = _WEIBULL
+
+    # `device=` runs this class on the GPU or the CPU from one fitted state held in the instance dictionary, so
+    # `check` hands that state to its other-device twin (python/mojolearn/_check_both.py `on_device`; lane
+    # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
+    _mojolearn_device = True
 
     def __init__(self, alpha=0.05, penalizer=0.0, l1_ratio=0.0, fit_intercept=True, model_ancillary=False, *,
                  device=None):
