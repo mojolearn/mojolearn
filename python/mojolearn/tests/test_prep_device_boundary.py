@@ -252,3 +252,40 @@ def test_classifier_check_runs_both_devices_in_this_process(spec, capsys):
     capsys.readouterr()
     assert result["ran"] and result["transfer"] == "device"   # no save, no host_model, no child process
     assert result["verdict"]["match"]
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Stored-buffer layouts (lane edge-hunt-classical round 2, 2026-12-02). CategoricalNB read n_categories_'s address as
+# int64 words whatever the field held: an assigned or restored int32, strided or list n_categories_ was misread (a
+# wrong out-of-range refusal, or none), a short one read past its end. The same values in any layout now score as the
+# fitted field does, and a wrong length is refused.
+@pytest.mark.parametrize("device", ["cpu", None])
+@pytest.mark.parametrize("layout", ["int32", "strided", "list", "float64"])
+def test_categorical_nb_stored_n_categories_layouts(device, layout):
+    import numpy as np
+    import mojolearn as ml
+    rng = np.random.default_rng(4)
+    X = rng.integers(0, 4, size=(80, 3)).astype(np.float32)
+    y = rng.integers(0, 2, size=80)
+    kw = {} if device is None else {"device": device}
+    model = ml.CategoricalNB(**kw).fit(X, y)
+    fitted = np.array(model.n_categories_, dtype=np.int64)
+    expected = np.asarray(model.predict_proba(X))
+    if layout == "int32":
+        model.n_categories_ = fitted.astype(np.int32)
+    elif layout == "strided":
+        wide = np.zeros(2 * fitted.size, dtype=np.int64)
+        wide[::2] = fitted
+        model.n_categories_ = wide[::2]
+    elif layout == "list":
+        model.n_categories_ = fitted.tolist()
+    else:
+        model.n_categories_ = fitted.astype(np.float64)
+    np.testing.assert_array_equal(np.asarray(model.predict_proba(X)), expected)
+    beyond = X.copy()
+    beyond[0, 0] = fitted[0]  # one past the fitted range of feature 0: refused in every layout
+    with pytest.raises(IndexError):
+        model.predict(beyond)
+    model.n_categories_ = fitted[:2]
+    with pytest.raises(ValueError):
+        model.predict(X)
