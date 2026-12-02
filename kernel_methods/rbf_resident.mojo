@@ -69,8 +69,8 @@ from core.shared_slot import SharedSlot
 # TOMBSTONE: MOJOLEARN_FAMILY_CTX_PER_CALL (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 26b4b3147a.
 # Restore: git apply experiments/removed/MOJOLEARN_FAMILY_CTX_PER_CALL.patch; record in docs/TOMBSTONES.md.
 # lane fast-classical (2026-12-02): `or CF_RBF_RESIDENT` opens it (and STAGED / PIPE, which follow it) on the
-# NVIDIA and AMD fast set under -D MOJOLEARN_CLASSICAL_FAST_RBF_RESIDENT (default off, L40S A/B owed;
-# core/classical_fast_nvamd.mojo). The GEMM there is `_fast_vendor_gemm` (AFN_GEMM_FP32_MMA is Apple only).
+# NVIDIA and AMD fast set by default (fast default by
+# reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo). The GEMM there is `_fast_vendor_gemm` (AFN_GEMM_FP32_MMA is Apple only).
 comptime KM_FAST_RBF_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_RBF_RESIDENT
 
 

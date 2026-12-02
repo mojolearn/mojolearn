@@ -69,8 +69,8 @@ from x_linear.lbfgs import LBFGS_M
 # Restore: git apply experiments/removed/MOJOLEARN_HUBER_DEVICE_LBFGS_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_HUBER_FAST_BLOCK512 (force-on knob of the FAST Apple default, EXP:1423 KEEP; the default is unchanged) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at e7c79bbf05.
 # Restore: git apply experiments/removed/MOJOLEARN_HUBER_FAST_BLOCK512.patch; record in docs/TOMBSTONES.md.
-# lane fast-classical (2026-12-02): `or CF_HUBER_LBFGS` opens it on the NVIDIA and AMD fast set under
-# -D MOJOLEARN_CLASSICAL_FAST_HUBER_LBFGS (default off, L40S A/B owed; core/classical_fast_nvamd.mojo).
+# lane fast-classical (2026-12-02): `or CF_HUBER_LBFGS` opens it on the NVIDIA and AMD fast set by default
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime HUBER_DEVICE_LBFGS = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_HUBER_LBFGS
 #: (FAST + Apple, default ON since 2026-10-05; needs HUBER_DEVICE_LBFGS) the partials of
 #: the fast fit over 512-row blocks instead of FOLD_BLOCK: eight times the

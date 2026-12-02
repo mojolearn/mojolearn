@@ -108,8 +108,8 @@ from x_decomp.eigh_tridiag_cells import (
 #: Same synchronized output storage as the Jacobi.
 # TOMBSTONE: MOJOLEARN_EIGH_FAST_TRIDIAG_PANELS_OFF (unmeasured old path beside the FAST Apple default, EXP:931 M3 43765.6 -> 700.3 ms) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 15bbecfc2b.
 # Restore: git apply experiments/removed/MOJOLEARN_EIGH_FAST_TRIDIAG_PANELS_OFF.patch; record in docs/TOMBSTONES.md.
-# lane fast-classical (2026-12-02): `or CF_EIGH_TRIDIAG` opens this FAST route on the NVIDIA and AMD fast set under
-# -D MOJOLEARN_CLASSICAL_FAST_EIGH_TRIDIAG (default off, L40S A/B owed; core/classical_fast_nvamd.mojo). False in identical.
+# lane fast-classical (2026-12-02): `or CF_EIGH_TRIDIAG` opens this FAST route on the NVIDIA and AMD fast set by default
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo). False in identical.
 comptime EIGH_FAST_TRIDIAG = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_EIGH_TRIDIAG
 #: lane gap-linalg (2026-10-08; plan gaps-2026-10-08 (git history) section 3.1):
 #: the same algorithm promoted to IDENTICAL on NVIDIA and AMD. Default on

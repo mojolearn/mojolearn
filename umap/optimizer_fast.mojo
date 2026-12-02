@@ -214,8 +214,8 @@ def optimize_layout_fast(
 #: same terms in the same order, so the layout is the same bytes.
 # TOMBSTONE: MOJOLEARN_UMAP_FUSED_EPOCH_OFF (old path, no A/B recorded beside the Apple fast default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at 507a0aa5ac.
 # Restore: git apply experiments/removed/MOJOLEARN_UMAP_FUSED_EPOCH_OFF.patch; record in docs/TOMBSTONES.md.
-# lane fast-classical (2026-12-02): `or CF_UMAP_FUSED_EPOCH` opens it on the NVIDIA and AMD fast set under
-# -D MOJOLEARN_CLASSICAL_FAST_UMAP_FUSED_EPOCH (default off, L40S A/B owed; core/classical_fast_nvamd.mojo).
+# lane fast-classical (2026-12-02): `or CF_UMAP_FUSED_EPOCH` opens it on the NVIDIA and AMD fast set by default
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime UMAP_FUSED_EPOCH = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_UMAP_FUSED_EPOCH
 
 
