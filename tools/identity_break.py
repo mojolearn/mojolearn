@@ -583,6 +583,10 @@ def _process_age_seconds():
 #: native float32 (test_shipped_verifier_hashes_like_the_harness).
 __mojolearn_internal__ = True
 
+#: seconds between the run loop's checkpoint writes of the record (see `checkpoint` in _run_reference)
+IDENTITY_DUMP_SECONDS = float(os.environ.get("MOJOLEARN_IDENTITY_DUMP_SECONDS", "30"))
+
+
 def atomic_json(path, value):
     path = Path(path)
     fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
@@ -3059,6 +3063,53 @@ def call_lane(name, ml, side, X, yc, yr, Xh=None):
     bound = device_view(ml, side, name)
     with _verify_device().side(side):
         return LANES[name](bound, X, yc, yr, Xh), bound
+
+
+#: BASE FITS REUSED IN THIS PROCESS (lane light-fixtures, 2026-12-02). A `<base>-score` or `-methods` lane asks
+#: its base lane's fitted estimator through `_base_fit("<base>", ...)` and digests one more method of it; until
+#: now it re-ran the base lane in full, so every such cell paid the base fit twice in one process (about 14 s a
+#: column-cell on the MI325X gate across the 65 reuse sites). The base lane's own cell now leaves its Fit here,
+#: keyed by the base, the side and the digest of the exact inputs (X, both targets, the held-out rows) taken
+#: BEFORE the call, and the reusing lane takes it when the key matches; otherwise it runs the base lane itself.
+#: The fit is a deterministic function of that key (the identity contract), so the bytes are the same either
+#: way; nothing is reused across processes, sides or inputs. Bases are found from the lanes' code (a function
+#: that calls `_base_fit` names its base as a string constant), so a fragment registers nothing.
+_BASE_FITS = {}
+_BASE_FIT_CAP = 512
+_REUSED_BASES = [None, None]
+
+
+def _reused_bases():
+    """The lane names some lane passes to `_base_fit`, derived once per LANES table."""
+    if _REUSED_BASES[0] is not LANES or _REUSED_BASES[1] is None:
+        out = set()
+        for fn in LANES.values():
+            code = getattr(fn, "__code__", None)
+            if code is not None and "_base_fit" in code.co_names:
+                out.update(c for c in code.co_consts if isinstance(c, str) and c in LANES)
+        _REUSED_BASES[:] = [LANES, frozenset(out)]
+    return _REUSED_BASES[1]
+
+
+def _base_key(name, X, yc, yr, Xh):
+    return (name, _lane_side(), _h(X, yc, yr) + ("" if Xh is None else _h(Xh)))
+
+
+def _remember_base(key, fit):
+    if len(_BASE_FITS) >= _BASE_FIT_CAP:
+        _BASE_FITS.pop(next(iter(_BASE_FITS)))      # oldest first; a later reuser refits
+    _BASE_FITS[key] = fit
+
+
+def _base_fit(name, ml, X, yc, yr, Xh=None):
+    """`LANES[name](ml, X, yc, yr, Xh)`, or the same Fit this process already computed for exactly these inputs on
+    this side (see _BASE_FITS)."""
+    key = _base_key(name, X, yc, yr, Xh)
+    fit = _BASE_FITS.get(key)
+    if fit is None:
+        fit = LANES[name](ml, X, yc, yr, Xh)
+        _remember_base(key, fit)
+    return fit
 
 
 class OneSidedAbsent(Exception):
@@ -14282,6 +14333,16 @@ def _run_reference(args):
                                or ([previous["timing_env"]] if previous.get("timing_env") else []))
         print(f"# RESUME {len(cells)} completed cells", flush=True)
 
+    _dumped = [float("-inf")]
+
+    def checkpoint():
+        """`dump(False)` when IDENTITY_DUMP_SECONDS have passed since the last write (the first cell always)."""
+        if args.json and time.monotonic() - _dumped[0] >= IDENTITY_DUMP_SECONDS:
+            dump(False)
+            _dumped[0] = time.monotonic()
+
+    _degenerate = {}
+
     def dump(complete):
         record = dict(mode=mode, repeats=args.repeats, platform=platform.platform(),
                       vendor=vendor, side=side, commit=commit, commit_source=commit_source,
@@ -14332,7 +14393,9 @@ def _run_reference(args):
             _col = dict(cpu="cpu-host", metal="apple-metal",
                         cuda="nvidia-1gpu", hip="amd-1gpu").get("cpu" if side == "cpu" else str(ml.vendor()))
             if _col:
-                _deg = set(_la.degenerate(_col))
+                if _col not in _degenerate:          # invariant for the process: derived once per column
+                    _degenerate[_col] = set(_la.degenerate(_col))
+                _deg = _degenerate[_col]
                 _hit = sorted({k.split("/", 1)[0] for k in cells} & _deg)
                 if _hit:
                     record["degenerate_lanes"] = _hit
@@ -14396,7 +14459,7 @@ def _run_reference(args):
         # the package's Python modules) is what `import mojolearn` and the lanes of this process loaded, which
         # tools/release_families.py `record_problems` checks against each lane's declared families
         # (`lane_tests` of bindings/release_families.json). `loads_protocol` marks a record taken this way.
-        _previous_loads = package.pop("_loads_previous", [])
+        _previous_loads = package.get("_loads_previous", [])   # read every write, never popped
         try:
             from mojolearn._verify_provenance import loaded_python_modules
             package["loaded_python"] = sorted(set(loaded_python_modules()) | set(_previous_loads or ()))
@@ -14414,7 +14477,7 @@ def _run_reference(args):
             package.pop("bindings_error", None)
         except Exception as exc:                        # never lose a column over provenance
             package["bindings_error"] = f"{type(exc).__name__}: {exc}"[:200]
-        record["package"] = package
+        record["package"] = {k: v for k, v in package.items() if k != "_loads_previous"}
         record["resume_signature"] = signature
         record["execution_leases"] = leases
         try:
@@ -14450,201 +14513,220 @@ def _run_reference(args):
     print(f"| {'lane':<{W}} | " + " | ".join(f"{f:<16}" for f in fixtures) + " |")
     print(f"|{'-'*(W+2)}|" + "|".join("-" * 18 for _ in fixtures) + "|")
     na = {}
-    for name in lanes:
-        row, row_infer, row_model, row_batch, row_rl = [], [], [], [], []
-        row_extra = {}
-        for f in fixtures:
-            if f"{name}/{f}" in cells:
-                cached = cells[f"{name}/{f}"]
-                display = cached["hashes"][0] if cached["verdict"] == "STABLE" else cached["verdict"]
-                row.append(f"{display:<16}")
-                for col, target in (("infer", row_infer), ("model", row_model), ("batch", row_batch),
-                                    ("rlpair", row_rl)) + tuple((part, row_extra.setdefault(part, [])) for part in extra):
-                    if col == "rlpair" and name not in RLPAIR:
+    # A CHECKPOINT, NOT A WRITE PER CELL (lane light-fixtures, 2026-12-02). `dump` rebuilds and re-serialises the
+    # whole record (every cell so far, indent=1, fsync), so writing it after every cell cost O(cells^2): a
+    # 2493-cell CPU record spent 277 s of its 440 s outside its cells. The record is written after the first
+    # cell, then at most every IDENTITY_DUMP_SECONDS, at the end, and on any interruption (the except below),
+    # so a resume still finds every finished cell; only a SIGKILL or a native crash can lose the cells of the
+    # last interval, which the resume runs again.
+    try:
+        for name in lanes:
+            row, row_infer, row_model, row_batch, row_rl = [], [], [], [], []
+            row_extra = {}
+            for f in fixtures:
+                if f"{name}/{f}" in cells:
+                    cached = cells[f"{name}/{f}"]
+                    display = cached["hashes"][0] if cached["verdict"] == "STABLE" else cached["verdict"]
+                    row.append(f"{display:<16}")
+                    for col, target in (("infer", row_infer), ("model", row_model), ("batch", row_batch),
+                                        ("rlpair", row_rl)) + tuple((part, row_extra.setdefault(part, [])) for part in extra):
+                        if col == "rlpair" and name not in RLPAIR:
+                            continue
+                        verdict = cached.get(f"{col}_verdict", "REFUSED")
+                        target.append(_shown(verdict, cached.get(col, [])))
+                    print(f"# REUSED {name}/{f} {cached['verdict']}", flush=True)
+                    continue
+                timer = CellTimer(f"{name}/{f}")
+                X, yc, yr = data[f]
+                absent = one_sided_na(name, side)
+                if absent is not None:
+                    # THE MISSING SIDE OF A ONE-SIDED LANE (`_one_sided`): named, never
+                    # run, never a hash; every part reads the same n/a sentence.
+                    cell = dict(verdict="N/A", hashes=[absent], parts=[], infer=[absent], infer_verdict="N/A",
+                                model=[absent], model_verdict="N/A", batch=[absent], batch_verdict="N/A")
+                    for part in extra:
+                        cell.update({part: [absent], f"{part}_verdict": "N/A"})
+                    if name in RLPAIR:
+                        cell.update(rlpair=[absent], rlpair_verdict="N/A", rlpair_sides=[])
+                    cell["timing"] = timer.result()
+                    cells[f"{name}/{f}"] = cell
+                    if args.json:
+                        checkpoint()
+                    print(f"# CELL {name}/{f} N/A {absent}", flush=True)
+                    row.append(f"{'N/A':<16}")
+                    for target in (row_infer, row_model, row_batch) + tuple(row_extra.setdefault(part, []) for part in extra):
+                        target.append(absent)
+                    if name in RLPAIR:
+                        row_rl.append(absent)
+                    na.setdefault(f"{name} {side}", absent)
+                    continue
+                # the lane and every probe of its fit see the package bound to
+                # this side (device=side on every public call), in this process
+                lml = device_view(ml, side, name)
+                side_scope = on_side(side)
+                side_scope.__enter__()
+                hs, parts, err = [], [], None
+                infers, models, reloads, errs2 = [], [], [], []
+                oracle_errors = []
+                batches, errs3 = [], []
+                extras = {part: dict(values=[], errors=[], notes=None) for part in extra}
+                rls, errs4, rl_sides = [], [], None
+                for repeat in range(args.repeats):
+                    try:
+                        # each fit gets its own held-out bytes, so a lane cannot
+                        # hand the next fit rows it wrote to
+                        global _DUMP_TAG
+                        _DUMP_TAG = f"{name}/{f}/{repeat}"
+                        with timer.stage(f"repeat={repeat + 1}/train"):
+                            Xh_fit = held[f].copy()
+                            # a base another lane reuses leaves its Fit for that lane (_base_fit); the key is taken before the call
+                            base_key = _base_key(name, X, yc, yr, Xh_fit) if name in _reused_bases() else None
+                            p = LANES[name](lml, X, yc, yr, Xh_fit)
+                            if base_key is not None:
+                                _remember_base(base_key, p)
+                        parts.append(dict(p))
+                        hs.append(_train_hash(p))
+                    except NumericalMismatch as exc:
+                        # Repeat the actual computation and retain its bytes. An
+                        # oracle mismatch is a failed numerical check, never a
+                        # STABLE reference and never an arbitrary REFUSED control.
+                        parts.append(exc.parts)
+                        hs.append(_train_hash(exc.parts))
+                        oracle_errors.append(str(exc))
                         continue
-                    verdict = cached.get(f"{col}_verdict", "REFUSED")
-                    target.append(_shown(verdict, cached.get(col, [])))
-                print(f"# REUSED {name}/{f} {cached['verdict']}", flush=True)
-                continue
-            timer = CellTimer(f"{name}/{f}")
-            X, yc, yr = data[f]
-            absent = one_sided_na(name, side)
-            if absent is not None:
-                # THE MISSING SIDE OF A ONE-SIDED LANE (`_one_sided`): named, never
-                # run, never a hash; every part reads the same n/a sentence.
-                cell = dict(verdict="N/A", hashes=[absent], parts=[], infer=[absent], infer_verdict="N/A",
-                            model=[absent], model_verdict="N/A", batch=[absent], batch_verdict="N/A")
-                for part in extra:
-                    cell.update({part: [absent], f"{part}_verdict": "N/A"})
-                if name in RLPAIR:
-                    cell.update(rlpair=[absent], rlpair_verdict="N/A", rlpair_sides=[])
+                    except Exception as exc:
+                        err = _exc_text(None, exc)
+                        if args.verbose:
+                            traceback.print_exc()
+                        break
+                    with timer.stage(f"repeat={repeat + 1}/infer-save-reload"):
+                        inf, mod, rel, err2 = _probe_fit(p, name)
+                    infers.append(inf); models.append(mod); reloads.append(rel)
+                    if err2:
+                        errs2.append(_clip_error(err2, f"{name}/{f} infer-model"))
+                        if args.verbose:
+                            traceback.print_exc()
+                    # the batch part runs after the infer and model columns so it
+                    # cannot change what they hash; its own copy of the held-out rows
+                    if args.no_batch:
+                        bat, err3 = "n/a:skipped (--no-batch)", None
+                    else:
+                        with timer.stage(f"repeat={repeat + 1}/batch"):
+                            bat, err3 = _probe_batch(p, name, lml, held[f].copy(), args.batch_alone, batch_sabotage)
+                    batches.append(bat)
+                    if err3:
+                        errs3.append(_clip_error(err3, f"{name}/{f} batch"))
+                        if args.verbose:
+                            print(err3)
+                    for part in extra:
+                        with timer.stage(f"repeat={repeat + 1}/{part}"):
+                            val, errp, notes = _probe_part(part, p, name, lml, held[f].copy(), args.batch_alone,
+                                                           extra_sabotage[part])
+                        extras[part]["values"].append(val)
+                        if errp:
+                            extras[part]["errors"].append(_clip_error(errp, f"{name}/{f} {part}"))
+                            if args.verbose:
+                                print(errp)
+                        if extras[part]["notes"] is None:
+                            extras[part]["notes"] = notes
+                    # the rlpair part last, on the lanes that declare it; a lane
+                    # that does not carries no rlpair key at all
+                    if name in RLPAIR:
+                        if args.no_rlpair:
+                            rl, err4, sd = "n/a:skipped (--no-rlpair)", None, []
+                        else:
+                            with timer.stage(f"repeat={repeat + 1}/rlpair"):
+                                rl, err4, sd = _probe_rlpair(p, name, lml, held[f].copy(), rlpair_sabotage)
+                        rls.append(rl)
+                        rl_sides = rl_sides if rl_sides is not None else sd
+                        if err4:
+                            errs4.append(_clip_error(err4, f"{name}/{f} rlpair"))
+                            if args.verbose:
+                                print(err4)
+                side_scope.__exit__(None, None, None)
+                if err:
+                    cell = dict(verdict="REFUSED", error=_clip_error(err, f"{name}/{f} train"),
+                                hashes=hs, parts=parts)
+                    shown = "REFUSED"
+                elif oracle_errors:
+                    cell = dict(verdict="DIVERGENT", hashes=hs, parts=parts, oracle_errors=oracle_errors)
+                    shown = "DIVERGENT"
+                elif len(set(hs)) == 1:
+                    cell = dict(verdict="STABLE", hashes=hs, parts=parts)
+                    shown = hs[0]
+                else:
+                    cell = dict(verdict="MOVED", hashes=hs, parts=parts)
+                    shown = "MOVED " + hs[0][:8]
+                # the two new columns; a REFUSED train column has no fit to probe
+                if not err and not oracle_errors:
+                    iv = _column_verdict(infers)
+                    has_reload = all(r is not None for r in reloads)
+                    mv = _column_verdict(models, reloads if has_reload else None, infers)
+                    cell.update(infer=infers, infer_verdict=iv, model=models, model_verdict=mv)
+                    if any(r is not None for r in reloads):
+                        cell["reload"] = reloads
+                    if errs2:
+                        cell["probe_error"] = errs2[0]
+                    bv = _batch_column_verdict(batches)
+                    cell.update(batch=batches, batch_verdict=bv)
+                    if errs3:
+                        cell["batch_error"] = errs3[0]
+                    row_infer.append(_shown(iv, infers))
+                    row_model.append(_shown(mv, models))
+                    row_batch.append("BATCH_MOVED" if bv == "BATCH_MOVED" else _shown(bv, batches))
+                    if name in RLPAIR:
+                        rv = _rlpair_column_verdict(rls)
+                        cell.update(rlpair=rls, rlpair_verdict=rv, rlpair_sides=rl_sides or [])
+                        if errs4:
+                            cell["rlpair_error"] = errs4[0]
+                        row_rl.append("RLPAIR_MOVED" if rv == "RLPAIR_MOVED" else _shown(rv, rls))
+                        if rv == "N/A":
+                            na.setdefault(f"{name} rlpair", rls[0])
+                    if iv == "N/A":
+                        na.setdefault(f"{name} infer", infers[0])
+                    if mv == "N/A":
+                        na.setdefault(f"{name} model", models[0])
+                    if bv == "N/A":
+                        na.setdefault(f"{name} batch", batches[0])
+                    for part in extra:
+                        vals = extras[part]["values"]
+                        pv = _batch_column_verdict(vals)
+                        cell.update({part: vals, f"{part}_verdict": pv})
+                        if extras[part]["errors"]:
+                            cell[f"{part}_error"] = extras[part]["errors"][0]
+                        if extras[part]["notes"]:
+                            cell[f"{part}_notes"] = extras[part]["notes"]
+                        row_extra.setdefault(part, []).append("BATCH_MOVED" if pv == "BATCH_MOVED" else _shown(pv, vals))
+                        if pv == "N/A":
+                            na.setdefault(f"{name} {part}", vals[0])
+                else:
+                    row_infer.append("REFUSED"); row_model.append("REFUSED"); row_batch.append("REFUSED")
+                    for part in extra:
+                        row_extra.setdefault(part, []).append("REFUSED")
+                    if name in RLPAIR:
+                        row_rl.append("REFUSED")
                 cell["timing"] = timer.result()
                 cells[f"{name}/{f}"] = cell
+                # the cell's fit (and the model it holds) is done with: drop the last reference this frame keeps and
+                # what `_built` recorded, outside the cell's clock (lane verify-speed-2, 2026-11-28)
+                p = None
+                _end_cell()
                 if args.json:
-                    dump(False)
-                print(f"# CELL {name}/{f} N/A {absent}", flush=True)
-                row.append(f"{'N/A':<16}")
-                for target in (row_infer, row_model, row_batch) + tuple(row_extra.setdefault(part, []) for part in extra):
-                    target.append(absent)
-                if name in RLPAIR:
-                    row_rl.append(absent)
-                na.setdefault(f"{name} {side}", absent)
-                continue
-            # the lane and every probe of its fit see the package bound to
-            # this side (device=side on every public call), in this process
-            lml = device_view(ml, side, name)
-            side_scope = on_side(side)
-            side_scope.__enter__()
-            hs, parts, err = [], [], None
-            infers, models, reloads, errs2 = [], [], [], []
-            oracle_errors = []
-            batches, errs3 = [], []
-            extras = {part: dict(values=[], errors=[], notes=None) for part in extra}
-            rls, errs4, rl_sides = [], [], None
-            for repeat in range(args.repeats):
-                try:
-                    # each fit gets its own held-out bytes, so a lane cannot
-                    # hand the next fit rows it wrote to
-                    global _DUMP_TAG
-                    _DUMP_TAG = f"{name}/{f}/{repeat}"
-                    with timer.stage(f"repeat={repeat + 1}/train"):
-                        p = LANES[name](lml, X, yc, yr, held[f].copy())
-                    parts.append(dict(p))
-                    hs.append(_train_hash(p))
-                except NumericalMismatch as exc:
-                    # Repeat the actual computation and retain its bytes. An
-                    # oracle mismatch is a failed numerical check, never a
-                    # STABLE reference and never an arbitrary REFUSED control.
-                    parts.append(exc.parts)
-                    hs.append(_train_hash(exc.parts))
-                    oracle_errors.append(str(exc))
-                    continue
-                except Exception as exc:
-                    err = _exc_text(None, exc)
-                    if args.verbose:
-                        traceback.print_exc()
-                    break
-                with timer.stage(f"repeat={repeat + 1}/infer-save-reload"):
-                    inf, mod, rel, err2 = _probe_fit(p, name)
-                infers.append(inf); models.append(mod); reloads.append(rel)
-                if err2:
-                    errs2.append(_clip_error(err2, f"{name}/{f} infer-model"))
-                    if args.verbose:
-                        traceback.print_exc()
-                # the batch part runs after the infer and model columns so it
-                # cannot change what they hash; its own copy of the held-out rows
-                if args.no_batch:
-                    bat, err3 = "n/a:skipped (--no-batch)", None
-                else:
-                    with timer.stage(f"repeat={repeat + 1}/batch"):
-                        bat, err3 = _probe_batch(p, name, lml, held[f].copy(), args.batch_alone, batch_sabotage)
-                batches.append(bat)
-                if err3:
-                    errs3.append(_clip_error(err3, f"{name}/{f} batch"))
-                    if args.verbose:
-                        print(err3)
-                for part in extra:
-                    with timer.stage(f"repeat={repeat + 1}/{part}"):
-                        val, errp, notes = _probe_part(part, p, name, lml, held[f].copy(), args.batch_alone,
-                                                       extra_sabotage[part])
-                    extras[part]["values"].append(val)
-                    if errp:
-                        extras[part]["errors"].append(_clip_error(errp, f"{name}/{f} {part}"))
-                        if args.verbose:
-                            print(errp)
-                    if extras[part]["notes"] is None:
-                        extras[part]["notes"] = notes
-                # the rlpair part last, on the lanes that declare it; a lane
-                # that does not carries no rlpair key at all
-                if name in RLPAIR:
-                    if args.no_rlpair:
-                        rl, err4, sd = "n/a:skipped (--no-rlpair)", None, []
-                    else:
-                        with timer.stage(f"repeat={repeat + 1}/rlpair"):
-                            rl, err4, sd = _probe_rlpair(p, name, lml, held[f].copy(), rlpair_sabotage)
-                    rls.append(rl)
-                    rl_sides = rl_sides if rl_sides is not None else sd
-                    if err4:
-                        errs4.append(_clip_error(err4, f"{name}/{f} rlpair"))
-                        if args.verbose:
-                            print(err4)
-            side_scope.__exit__(None, None, None)
-            if err:
-                cell = dict(verdict="REFUSED", error=_clip_error(err, f"{name}/{f} train"),
-                            hashes=hs, parts=parts)
-                shown = "REFUSED"
-            elif oracle_errors:
-                cell = dict(verdict="DIVERGENT", hashes=hs, parts=parts, oracle_errors=oracle_errors)
-                shown = "DIVERGENT"
-            elif len(set(hs)) == 1:
-                cell = dict(verdict="STABLE", hashes=hs, parts=parts)
-                shown = hs[0]
-            else:
-                cell = dict(verdict="MOVED", hashes=hs, parts=parts)
-                shown = "MOVED " + hs[0][:8]
-            # the two new columns; a REFUSED train column has no fit to probe
-            if not err and not oracle_errors:
-                iv = _column_verdict(infers)
-                has_reload = all(r is not None for r in reloads)
-                mv = _column_verdict(models, reloads if has_reload else None, infers)
-                cell.update(infer=infers, infer_verdict=iv, model=models, model_verdict=mv)
-                if any(r is not None for r in reloads):
-                    cell["reload"] = reloads
-                if errs2:
-                    cell["probe_error"] = errs2[0]
-                bv = _batch_column_verdict(batches)
-                cell.update(batch=batches, batch_verdict=bv)
-                if errs3:
-                    cell["batch_error"] = errs3[0]
-                row_infer.append(_shown(iv, infers))
-                row_model.append(_shown(mv, models))
-                row_batch.append("BATCH_MOVED" if bv == "BATCH_MOVED" else _shown(bv, batches))
-                if name in RLPAIR:
-                    rv = _rlpair_column_verdict(rls)
-                    cell.update(rlpair=rls, rlpair_verdict=rv, rlpair_sides=rl_sides or [])
-                    if errs4:
-                        cell["rlpair_error"] = errs4[0]
-                    row_rl.append("RLPAIR_MOVED" if rv == "RLPAIR_MOVED" else _shown(rv, rls))
-                    if rv == "N/A":
-                        na.setdefault(f"{name} rlpair", rls[0])
-                if iv == "N/A":
-                    na.setdefault(f"{name} infer", infers[0])
-                if mv == "N/A":
-                    na.setdefault(f"{name} model", models[0])
-                if bv == "N/A":
-                    na.setdefault(f"{name} batch", batches[0])
-                for part in extra:
-                    vals = extras[part]["values"]
-                    pv = _batch_column_verdict(vals)
-                    cell.update({part: vals, f"{part}_verdict": pv})
-                    if extras[part]["errors"]:
-                        cell[f"{part}_error"] = extras[part]["errors"][0]
-                    if extras[part]["notes"]:
-                        cell[f"{part}_notes"] = extras[part]["notes"]
-                    row_extra.setdefault(part, []).append("BATCH_MOVED" if pv == "BATCH_MOVED" else _shown(pv, vals))
-                    if pv == "N/A":
-                        na.setdefault(f"{name} {part}", vals[0])
-            else:
-                row_infer.append("REFUSED"); row_model.append("REFUSED"); row_batch.append("REFUSED")
-                for part in extra:
-                    row_extra.setdefault(part, []).append("REFUSED")
-                if name in RLPAIR:
-                    row_rl.append("REFUSED")
-            cell["timing"] = timer.result()
-            cells[f"{name}/{f}"] = cell
-            # the cell's fit (and the model it holds) is done with: drop the last reference this frame keeps and
-            # what `_built` recorded, outside the cell's clock (lane verify-speed-2, 2026-11-28)
-            p = None
-            _end_cell()
-            if args.json:
+                    checkpoint()
+                print(f"# CELL {name}/{f} {cell['verdict']} {cell['timing']['total_seconds']:.3f}s", flush=True)
+                row.append(f"{shown:<16}")
+            _end_lane()
+            print(f"| {name:<{W}} | " + " | ".join(row) + " |", flush=True)
+            for label, r in (("infer", row_infer), ("model", row_model), ("batch", row_batch), ("rlpair", row_rl)) + tuple(row_extra.items()):
+                if any(not s.startswith("n/a") for s in r):
+                    print(f"| {name + ' ' + label:<{W}} | " + " | ".join(f"{s:<16}" for s in r) + " |", flush=True)
+    except BaseException:
+        if args.json:
+            try:
                 dump(False)
-            print(f"# CELL {name}/{f} {cell['verdict']} {cell['timing']['total_seconds']:.3f}s", flush=True)
-            row.append(f"{shown:<16}")
-        _end_lane()
-        print(f"| {name:<{W}} | " + " | ".join(row) + " |", flush=True)
-        for label, r in (("infer", row_infer), ("model", row_model), ("batch", row_batch), ("rlpair", row_rl)) + tuple(row_extra.items()):
-            if any(not s.startswith("n/a") for s in r):
-                print(f"| {name + ' ' + label:<{W}} | " + " | ".join(f"{s:<16}" for s in r) + " |", flush=True)
+            except Exception as exc:                # the interruption is the error to raise; say this one too
+                print(f"# CHECKPOINT FAILED on interruption: {type(exc).__name__}: {exc}"[:300], flush=True)
+        raise
 
     refused = {k: v["error"] for k, v in cells.items() if v["verdict"] == "REFUSED"}
     moved = [k for k, v in cells.items() if v["verdict"] in ("MOVED", "DIVERGENT")]
