@@ -6,6 +6,7 @@ same x_linear/ source (`fit_dispatch`, `decision_one`) directly on the CPU."""
 from x_linear.ridge_descriptor_host import RIDGE_FIT_HOST_API
 from x_linear.x_linear_host_binding_run import _publish_linear_entry_table
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from x_linear.tsqr_descriptor_host import X_LINEAR_TSQR_HOST_API
 from x_linear.ops_entry_host import (
     xl_x_status_host, xl_class_prep_host_run, xl_spearman_host_run,
     xl_best_alpha_host_run,
@@ -31,6 +32,13 @@ def best_alpha_binding(scores_addr: PythonObject, n: PythonObject) raises -> Pyt
     """Lane py-runtime round 2: RidgeCV's best alpha index over the n mean
     CV scores (`ridge_best_alpha`, x_linear/ridgecv.mojo); -1 if all NaN."""
     return PythonObject(xl_best_alpha_host_run(Int(py=scores_addr), Int(py=n)))
+
+
+# LinearRegression's TSQR table (x_linear/tsqr_descriptor_host.mojo; lane untangle-loads-2, 2026-12-02):
+# python/mojolearn/_native_classical_bridge.py connects it (`_tsqr_cells`) as the route's TSQR entries.
+def x_linear_tsqr_native_api_v1_binding() raises -> PythonObject:
+    var api = X_LINEAR_TSQR_HOST_API.get_or_create_ptr()
+    return neural_descriptor_capsule(api[].name, api[].entries)
 
 
 def ridge_fit_native_api_v1_binding() raises -> PythonObject:
@@ -120,6 +128,7 @@ def build__mojolearn_x_linear_host() -> PythonObject:
         m.def_function[x_linear_host_sabotage_binding]("x_linear_host_sabotage")
         m.def_function[fit_binding]("x_linear_fit")
         m.def_function[ridge_fit_native_api_v1_binding]("ridge_fit_native_api_v1")
+        m.def_function[x_linear_tsqr_native_api_v1_binding]("x_linear_tsqr_native_api_v1")
         m.def_function[best_alpha_binding]("x_linear_best_alpha")
         # TOMBSTONE: x_linear_glm_ydom, x_linear_cls1_flags (dead native entries: constant / switch-word probes nothing reads) deleted 2026-10-26 by 44fc3b5bb; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_linear.patch

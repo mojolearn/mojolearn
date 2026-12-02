@@ -17,7 +17,7 @@ from providers.python.neural_descriptor_pyapi_door import (
 from core.entry_table import entry_table_same_call
 from core.linear_entry_table import (
     LinearEntryKey, linear_table_entry, LINEAR_TABLE_ESTIMATORS,
-    LINEAR_TABLE_X_LINEAR, LINEAR_TABLE_DECOMP, LINEAR_TABLE_METRICS,
+    LINEAR_TABLE_X_LINEAR, LINEAR_TABLE_METRICS, LINEAR_TABLE_TSQR,
 )
 from core.linear_fit_types import LINEAR_FIT_ABI, LINEAR_FIT_OPERATION_COUNT, RIDGE_FIT_ABI
 from core.linear_metadata import linear_vendor_code
@@ -101,7 +101,10 @@ def linear_entry_connect(family_source: PythonObject, mode_entry: PythonObject,
     if family == LINEAR_TABLE_X_LINEAR:
         schema = String(RIDGE_FIT_ABI)
         count = 1
-    elif family == LINEAR_TABLE_DECOMP:
+    elif family == LINEAR_TABLE_TSQR:
+        # LinearRegression's TSQR table on the x_linear binding, the x_decomp ABI (lane untangle-loads-2,
+        # 2026-12-02). TOMBSTONE: LINEAR_TABLE_DECOMP was connected here only for that table, read from the
+        # decomposition binding; no caller connects it now. Code recoverable at 55f7b25ed1.
         schema = String(XD_ABI_NAME)
         count = XD_OPERATION_COUNT
     elif family == LINEAR_TABLE_METRICS:
@@ -128,8 +131,8 @@ def linear_entry_connect(family_source: PythonObject, mode_entry: PythonObject,
         published = linear_table_entry[LINEAR_TABLE_ESTIMATORS](key, 0, schema, count)
     elif family == LINEAR_TABLE_X_LINEAR:
         published = linear_table_entry[LINEAR_TABLE_X_LINEAR](key, 0, schema, count)
-    elif family == LINEAR_TABLE_DECOMP:
-        published = linear_table_entry[LINEAR_TABLE_DECOMP](key, 0, schema, count)
+    elif family == LINEAR_TABLE_TSQR:
+        published = linear_table_entry[LINEAR_TABLE_TSQR](key, 0, schema, count)
     else:
         published = linear_table_entry[LINEAR_TABLE_METRICS](key, 0, schema, count)
     if native[].module is not module or not entry_table_same_call(published, native[].record[0].entry):

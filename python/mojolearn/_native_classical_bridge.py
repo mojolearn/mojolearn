@@ -21,7 +21,6 @@ def _native_table_cells(module, prefix):
     from ._native_host_owner import _binding
     families = {"estimators": (0, "linear_fit_native_api_v1"),
                 "x_linear": (1, "ridge_fit_native_api_v1"),
-                "x_decomp": (2, "x_decomp_native_api_v1"),
                 "x_metrics": (3, "metrics_program_native_api_v1")}
     family, factory = families[prefix]
     owner = _binding()._module.linear_entry_connection_v1(
@@ -30,16 +29,22 @@ def _native_table_cells(module, prefix):
     return {"_native_entry_connection": owner}
 
 
-def _decomp_cells(decomp):
-    # glue: the selected CPU/device TSQR image publishes its native table
-    # during initialization. No capsule factory is needed by converted OLS.
-    return _native_table_cells(decomp, "x_decomp")
+def _tsqr_cells(linear):
+    # glue: LinearRegression's TSQR table, connected once at import from the
+    # x_linear image (LINEAR_TABLE_TSQR = 4, x_linear/tsqr_descriptor_*.mojo;
+    # lane untangle-loads-2, 2026-12-02). It was the decomposition image's
+    # table (`_mojolearn_x_decomp`), so every LinearRegression process and
+    # lane loaded the decomposition family's binding.
+    from ._native_host_owner import _binding
+    owner = _binding()._module.linear_entry_connection_v1(
+        4, linear.x_linear_numeric_mode, linear.x_linear_vendor, linear.x_linear_tsqr_native_api_v1)
+    return {"_native_entry_connection": owner}
 
 
 def connect_host(host_ridge_class, host_linear_class, helpers):
     # glue: connect the existing explicit Host* CPU ABI once at setup;
-    # `helpers` is the CPU (decomposition, x_linear) binary pair
-    # `_classical_host._host_fit_helpers` loads.
+    # `helpers` is the CPU x_linear binary (`_host_linear._host_fit_helpers`):
+    # Ridge's weighted solve and LinearRegression's TSQR table.
     entry, context = connect(host_ridge_class, host_linear_class)
     owner = object.__new__(host_ridge_class)
     object.__setattr__(owner, "numeric_mode", "identical")
@@ -53,11 +58,13 @@ def connect_host(host_ridge_class, host_linear_class, helpers):
     # The TSQR and x_linear helpers are the CPU binaries too: the device
     # ones report the device vendor, which the native fit refuses beside
     # the CPU estimator entries (and would not give the CPU column's bits).
-    decomp, linear = helpers
+    linear = helpers
     try:
-        cpu["decomp"] = _decomp_cells(decomp)
+        if isinstance(linear, ImportError):
+            raise linear
+        cpu["tsqr"] = _tsqr_cells(linear)
     except (ImportError, AttributeError, TypeError, ValueError, RuntimeError) as error:
-        cpu["decomp"] = type(error).__name__ + ": " + str(error)
+        cpu["tsqr"] = type(error).__name__ + ": " + str(error)
     weighted = _native_table_cells(linear, "x_linear")
     cpu["_native_weighted_connection"] = weighted["_native_entry_connection"]
     connected = {mode: dict(cpu) for mode in context["classical_bindings"]}  # glue: one CPU entry family per connected mode
@@ -299,10 +306,11 @@ def _connect_classes(context, ridge_class, linear_class):
         linear_saved_names=() if linear_class is None else tuple(cls.__name__ for cls in linear_class.__mro__))  # glue: preserve the declared saved-estimator ancestry
 
 
-def _connect_tables(context, decomp):
+def _connect_tables(context, tsqr):
     # glue: connect the linear estimators' compiled entries of both numeric
-    # modes into the context's tables, in place, once at setup; `decomp` also
-    # connects LinearRegression's TSQR image. Linear family only: `connect`
+    # modes into the context's tables, in place, once at setup; `tsqr` also
+    # connects LinearRegression's TSQR table (the x_linear image's own, lane
+    # untangle-loads-2: it was `_mojolearn_x_decomp`'s). Linear family only: `connect`
     # and `connect_public_classes` (`linear_model`); a decomposition bridge
     # never calls it (`connect_shared`).
     from types import BuiltinFunctionType
@@ -321,11 +329,11 @@ def _connect_tables(context, decomp):
             entries = _native_table_cells(estimator, "estimators")
             weighted = _native_table_cells(linear, "x_linear")
             entries["_native_weighted_connection"] = weighted["_native_entry_connection"]
-            if decomp:
+            if tsqr:
                 try:
-                    entries["decomp"] = _decomp_cells(_backend.binding("_mojolearn_x_decomp", mode))
+                    entries["tsqr"] = _tsqr_cells(linear)
                 except (ImportError, AttributeError, TypeError, ValueError, RuntimeError) as error:
-                    entries["decomp"] = type(error).__name__ + ": " + str(error)
+                    entries["tsqr"] = type(error).__name__ + ": " + str(error)
             connected[mode] = entries
         except (ImportError, AttributeError, TypeError, ValueError, RuntimeError) as error:
             connected[mode] = type(error).__name__ + ": " + str(error)
@@ -438,8 +446,9 @@ def connect_public_classes(entry, context, ridge_class, linear_class, publish):
 
 #: The CPU binaries `device="cpu"` runs on a GPU installation: the estimators
 #: host (fit and predict entries), the x_linear host (Ridge's weighted solve)
-#: and the decomposition host (LinearRegression's TSQR).
-_CPU_DEVICE_HOSTS = ("_mojolearn_estimators_host", "_mojolearn_x_linear_host", "_mojolearn_x_decomp_host")
+#: LinearRegression's TSQR table is the x_linear host's too (lane
+#: untangle-loads-2, 2026-12-02: it was the decomposition host's).
+_CPU_DEVICE_HOSTS = ("_mojolearn_estimators_host", "_mojolearn_x_linear_host")
 _CPU_DEVICE_METRICS_HOST = "_mojolearn_x_metrics_host"
 
 
@@ -478,15 +487,16 @@ def _load_cpu_device(holder):
     if "identical" in holder:
         return
     errors = (ImportError, AttributeError, TypeError, ValueError, RuntimeError)
-    estimators, linear, decomp = _CPU_DEVICE_HOSTS
+    estimators, linear = _CPU_DEVICE_HOSTS
     try:
         cpu = _native_table_cells(_backend.load_host_module(estimators), "estimators")
-        weighted = _native_table_cells(_backend.load_host_module(linear), "x_linear")
+        linear_module = _backend.load_host_module(linear)
+        weighted = _native_table_cells(linear_module, "x_linear")
         cpu["_native_weighted_connection"] = weighted["_native_entry_connection"]
         try:
-            cpu["decomp"] = _decomp_cells(_backend.load_host_module(decomp))
+            cpu["tsqr"] = _tsqr_cells(linear_module)
         except errors as error:
-            cpu["decomp"] = type(error).__name__ + ": " + str(error)
+            cpu["tsqr"] = type(error).__name__ + ": " + str(error)
         # `score` of a device="cpu" estimator runs its R^2 program on the CPU
         # metrics table (providers/python/metrics_route_boundary_door.mojo).
         try:
