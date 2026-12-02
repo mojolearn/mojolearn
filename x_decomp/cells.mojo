@@ -72,6 +72,17 @@ def svd_rotation_significant(app: Float32, aqq: Float32) -> Bool:
 
 
 comptime F32Ptr = MutPointer[Float32, MutAnyOrigin]
+
+
+@always_inline
+def sym_from_triangle_cell(a: F32Ptr, n: Int, t: Int, uplo: Int):
+    """numpy eigh's UPLO at cell t of the n x n matrix a: uplo 1 copies the lower triangle over the upper
+    (a_ij := a_ji, i < j), 2 the upper over the lower; the read triangle is never written, so the cells are
+    independent. The one body of `x_decomp/jacobi_par.mojo`'s kernel (one thread a cell) and the host loop."""
+    var i = t // n
+    var j = t - i * n
+    if (uplo == 1 and i < j) or (uplo == 2 and i > j):
+        a.unsafe_store(t, a.unsafe_load(j * n + i))
 comptime I32Ptr = MutPointer[Int32, MutAnyOrigin]
 
 # elementwise op codes (python/mojolearn/_expansion_decomp.py `_OP`)
