@@ -2,9 +2,10 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE `fast` BODIES OF THE SEQUENCE LANE'S GEMM REDUCTION AND RECURRENT-CELL MATH (lane fast-neural, 2026-12-02).
 
-Compiled into a build only where it does NOT promise identical bits (`checks/mode_policy.mojo` `CONTRACT_IDENTICAL`
-False: the fast-rows set of NVIDIA and AMD, whose `GLOBAL_NUMERIC_MODE` is NUMERIC_IDENTICAL because it compiles the
-identical kernels with the contract off, and the legacy Apple fast set). `sequence/ops.mojo` reaches these through one
+Compiled into a build only where it does NOT promise identical bits (`checks/mode_policy.mojo` `FAST_BUILD`, lane
+fast-guard-fix: every fast build form, i.e. the shipped `fast` set on NVIDIA, AMD and Apple, built with no numeric
+define, and the fast-rows measurement set, whose `GLOBAL_NUMERIC_MODE` is NUMERIC_IDENTICAL because it compiles the
+identical kernels with the contract off). `sequence/ops.mojo` reaches these through one
 comptime dispatch at the top of `gemm_dot`, `sigm` and `tanh_`; their identical bodies are unchanged and are what every
 identical build compiles. THE fast path, by reasoning (Andrew, 2026-12-02: no A/B, no define):
 

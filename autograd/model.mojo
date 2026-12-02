@@ -1747,32 +1747,47 @@ def _token_ids[E: Exec](mut ex: E, Y: CastIn, N: Int, T: Int, dst: FP, what: Str
 def model_step_class_targets[E: Exec](mut ex: E, Y: CastIn, N: Int, TW: Int, target: Int, O: Int, dY: FP) raises:
     """A training step's classification target words (lane p090n-step): Y holds the batch's N class indices as
     C-ordered float32 values (the binding's own copy), each a whole number from 0 to classes - 1 (the model's
-    outputs for cross_entropy and nll, 2 for bce_with_logits), refused otherwise: one comparison a row on the host,
-    before any launch, as model_lengths_check admits lengths. A negative zero is written back as 0. dY receives
-    the words the fit's codes give: the index values themselves for a (N, 1) target (fused cross_entropy,
-    bce_with_logits: OP_ONE_HOT's i1 = 1 words are the codes as floats) and the one-hot rows for nll (OP_ONE_HOT's
-    float-index form, i1 = 2, as a streamed nll fit makes them)."""
+    outputs for cross_entropy and nll, 2 for bce_with_logits). dY receives the words the fit's codes give: the
+    index values themselves for a (N, 1) target (fused cross_entropy, bce_with_logits: OP_ONE_HOT's i1 = 1 words
+    are the codes as floats) and the one-hot rows for nll (OP_ONE_HOT's float-index form, i1 = 2, as a streamed
+    nll fit makes them).
+
+    Lane care-2-neural (2026-12-02): the indices are admitted on the device, in the one OP_ONE_HOT launch that
+    writes these words (its i1 = 3 / 4 forms), not by a host loop over the batch's rows (docs/plans/
+    GPU_PATH_HOST_LOOPS.md: a bounds check over values is a data loop). dY holds N TW + 1 zero-filled words: the
+    last is the flag word an index that is not admitted is stored into. The caller queues its download before
+    the existing setup `ex.sync()` of the fit loop and refuses there (model_step_class_refuse), before any batch
+    is trained: the step adds no synchronization, and nothing the caller holds has changed when it refuses (a
+    continuing session's buffers are first written by the batch loop)."""
     if Y.count() != N or Y.kind != CAST_KIND_FLOAT or Y.itemsize != 4 or not Y.is_c_order():
         raise Error("model step: the class indices must be N C-contiguous float32 values")
-    var classes = 2 if target == TARGET_CODE_VALUES else O
-    var values = FP(unsafe_from_address=Y.addr)
-    for r in range(N):  # driver-loop: admission of the batch's class indices on the host, before any launch
-        var v = values[r]
-        if not (v >= Float32(0) and v < Float32(classes)) or Float32(Int(v)) != v:
-            raise Error("ValueError: y must hold class indices from 0 to " + String(classes - 1)
-                        + " (one a sample); got " + String(v))
-        values[r] = Float32(Int(v))
+    var oh = Args()
+    oh.p2 = dY + N * TW  # the flag word
+    oh.i0 = TW
+    oh.i2 = 2 if target == TARGET_CODE_VALUES else O
     if TW == 1:
-        ex.upload(dY, values, N)
+        # the values uploaded in place, then admitted and rewritten in place (each thread its own word)
+        ex.upload(dY, FP(unsafe_from_address=Y.addr), N)
+        oh.p0 = dY
+        oh.p1 = dY
+        oh.i1 = 3
+        ex.launch[OP_ONE_HOT](oh, N)
         return
     var dC = ex.alloc(N)
-    ex.upload(dC, values, N)
-    var oh = Args()
+    ex.upload(dC, FP(unsafe_from_address=Y.addr), N)
     oh.p0 = dC
     oh.p1 = dY
-    oh.i0 = TW
-    oh.i1 = 2
+    oh.i1 = 4
     ex.launch[OP_ONE_HOT](oh, N * TW)
+
+
+def model_step_class_refuse(flag: Float32, target: Int, O: Int) raises:
+    """The step's refusal of a class index OP_ONE_HOT's i1 = 3 / 4 form did not admit (model_step_class_targets):
+    `flag` is the flag word read after the setup sync, 0 when every index was admitted."""
+    if flag != Float32(0):
+        var classes = 2 if target == TARGET_CODE_VALUES else O
+        raise Error("ValueError: y must hold class indices from 0 to " + String(classes - 1)
+                    + " (one a sample); got " + String(flag))
 
 
 def _fit_loss[E: Exec](
@@ -2435,6 +2450,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         raise Error("ValueError: model fit: target_lengths apply to the ctc loss")
     # nn-losses-2 end
     var dY = dummy_ptr()
+    var step_classes = False  # lane care-2-neural: a step's class indices are admitted on the device (flag word)
     comptime if streamed:
         # lane stream-fits: the targets come with each batch (one row of floats a record): a dense loss reads O
         # words a record; cross_entropy and bce_with_logits read one class index, admitted once a fit
@@ -2460,7 +2476,11 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             batch_source_check_classes(stream[], 2 if cfg.target == TARGET_CODE_VALUES else O,
                                        "Sequential.fit(source=)")
     else:
-        dY = ex.alloc(N * TW)
+        comptime if stepped:
+            # lane care-2-neural: one more zero-filled word, the class-index flag (model_step_class_targets)
+            dY = ex.alloc(N * TW + 1)
+        else:
+            dY = ex.alloc(N * TW)
         if no_batch:
             pass  # lane p090n-step: apply_gradients reads no targets (one test a call; False for every fit)
         elif token:
@@ -2478,9 +2498,10 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         # nn-losses-2 end
         elif cfg.target == TARGET_CODES or cfg.target == TARGET_CODE_VALUES:
             comptime if stepped:
-                # lane p090n-step: a step's class indices (the binding's float32 copy), admitted on the host and
-                # expanded to the fit's target words
+                # lane p090n-step: a step's class indices (the binding's float32 copy), expanded to the fit's target
+                # words (lane care-2-neural: and admitted in that launch; refused after the setup sync below)
                 model_step_class_targets(ex, Y, N, TW, cfg.target, O, dY)
+                step_classes = True
             else:
                 # the codes' int32 bits travel in float32 words (op_one_hot reads them)
                 var dC: FP
@@ -2726,7 +2747,14 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     var loop_record = FitLoop.empty()
     # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
     # clock, outside the loop, so the loop region holds loop work only
+    comptime if stepped:
+        if step_classes:
+            # lane care-2-neural: the class-index flag word, read by this sync (no wait added)
+            ex.download_async(FP(unsafe_from_address=Int(word.unsafe_ptr())), dY + N * TW, 1)
     ex.sync()
+    comptime if stepped:
+        if step_classes:
+            model_step_class_refuse(word[0], cfg.target, O)
     # lane stream-fits: the streamed instance's batches trained in this call, the iteration's first and end batch,
     # its rows, and the upload words staged since the loop's last wait (autograd/batch_source.mojo THE WAIT)
     var taken = 0
