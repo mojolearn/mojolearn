@@ -28,7 +28,10 @@ objective-change tolerance is ``0.1 * tol``. This follows cuML's
 
 from ._mode import NumericModeMixin as _NumericModeMixin
 from . import _native_family_bridge
-from ._svm_impl import SVC, SVR
+# SVC and SVR are bound on first touch (`_EXPORTS`, `__getattr__` below; lane untangle-loads-2, 2026-12-02).
+# Imported here eagerly, `_svm_impl` loaded `_mojolearn_svm` and its kernel-methods and k-NN (cluster)
+# bindings into every LinearSVC/LinearSVR process and lane map, though the linear machines never call them.
+# The package's own `SVC`/`SVR` already resolve from `_svm_impl` (`__init__._LAZY_NAMES`); same objects.
 # The solver's loss ids, from the family-neutral table (lane host-glue-finish-1:
 # they were imported from `linear_model`, which loaded the linear family here).
 from ._qn_losses import _QN_LOSS_SVC_L1, _QN_LOSS_SVC_L2, _QN_LOSS_SVR_L1, _QN_LOSS_SVR_L2
@@ -427,7 +430,23 @@ class LinearSVR(_LinearSVMBase):
 # the package at first use (`_sklearn_modules`), so `from mojolearn.svm import ...`
 # takes the same names as scikit-learn's module.
 from ._sklearn_modules import LAYOUT as _SKLEARN_LAYOUT, lazy_exports as _lazy_exports  # noqa: E402
-__getattr__ = _lazy_exports("svm")
+_sklearn_getattr = _lazy_exports("svm")
+
+# name -> the module beside this one that defines it (the lazy-door table tools/lane_select.py reads).
+_EXPORTS = {"SVC": "_svm_impl", "SVR": "_svm_impl"}
+
+
+def __getattr__(name):
+    # glue: once per name, at its first read: import the one module that defines it
+    where = _EXPORTS.get(name)
+    if where is None:
+        return _sklearn_getattr(name)
+    from importlib import import_module
+    value = getattr(import_module(f"{__package__}.{where}"), name)
+    globals()[name] = value
+    return value
+
+
 __all__ += _SKLEARN_LAYOUT["svm"]
 
 # Import connection only; each native public operation admits the live registry.
