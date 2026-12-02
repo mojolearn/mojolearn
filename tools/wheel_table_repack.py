@@ -43,8 +43,9 @@ REFERENCE_MODULES = ("mojolearn/_verification_light_reference.py", "mojolearn/_v
 #: THE VERIFY FIXTURE MODULES a repack may replace (lane verify-getstate-timing, 2026-12-02): pure-Python modules of
 #: `python -m mojolearn verify` that no product operation imports. Exactly the files patched after the 0.9.0 freeze:
 #: _verify_api_estimators.py (the `__getstate__` endpoint output drops _digest_fields.NOT_STATE, i.e. fit_loop_'s
-#: wall seconds). Never a binding, a product module or a generated reference: a new entry needs the same review.
-VERIFY_FIXTURE_MODULES = ("mojolearn/_verify_api_estimators.py",)
+#: wall seconds); round 2: _verify_api_runner.py (the CPU column judged against its own witness). Never a binding,
+#: a product module or a generated reference: a new entry needs the same review.
+VERIFY_FIXTURE_MODULES = ("mojolearn/_verify_api_estimators.py", "mojolearn/_verify_api_runner.py")
 
 
 def reference_module_data(name, data):
@@ -79,7 +80,7 @@ class RepackError(RuntimeError):
 
 def verify_fixture_module(name, data):
     """Check one replacement verify fixture module: listed, Python that parses, and reaching the package only through
-    its public names, sibling verify modules (`_verify*`) and `_digest_fields`: an import of any other private module
+    its public names, sibling verify modules (`_verify*`, `_verification*`) and `_digest_fields`: an import of any other private module
     (a binding, a native door, a product internal) is refused."""
     import ast
     if name not in VERIFY_FIXTURE_MODULES:
@@ -88,7 +89,7 @@ def verify_fixture_module(name, data):
         tree = ast.parse(data.decode())
     except (SyntaxError, UnicodeDecodeError) as exc:
         raise RepackError("%s does not parse: %s" % (name, exc))
-    allowed = ("_verify", "_digest_fields")
+    allowed = ("_verify", "_verification", "_digest_fields")
     for node in ast.walk(tree):
         mods = []
         if isinstance(node, ast.ImportFrom) and node.level:
@@ -97,7 +98,7 @@ def verify_fixture_module(name, data):
             mods = node.module.split(".")[1:] + [a.name for a in node.names]
         elif isinstance(node, ast.Import):
             mods = [part for a in node.names if a.name.split(".")[0] == "mojolearn" for part in a.name.split(".")[1:]]
-        bad = [m for m in mods if m.startswith("_") and not m.startswith(allowed)]
+        bad = [m for m in mods if m.startswith("_") and not m.startswith(allowed + ("__",))]   # `__version__` is public
         if bad:
             raise RepackError("%s imports %s (line %d): a verify fixture module reaches only public names and "
                               "verify modules" % (name, ", ".join(bad), node.lineno))

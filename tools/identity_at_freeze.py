@@ -64,7 +64,7 @@ RECORD_OUTPUTS = (TABLE_PATH, "verification/records/identity/", "bench/results/i
 #: ONLY where an admission commit is compared with its freeze (source_equal(..., admission=True)), never as a record
 #: output: a lane record made at another commit still owes a change here (an identity lane imports
 #: _verify_api_misc, which imports _verify_api_estimators.dataset).
-VERIFY_FIXTURES = ("python/mojolearn/_verify_api_estimators.py",)
+VERIFY_FIXTURES = ("python/mojolearn/_verify_api_estimators.py", "python/mojolearn/_verify_api_runner.py")
 #: The harness every column runs: a change here invalidates the table rows of every lane (their
 #: lane_admission harness_sha256 no longer matches), so every lane of the column is owed.
 HARNESS_PATHS = ("tools/identity_break.py", "tools/identity_lanes/")

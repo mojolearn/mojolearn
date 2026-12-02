@@ -261,15 +261,20 @@ def test_host_only_reference_uses_cpu_evidence(monkeypatch):
     reference=api.admit({'cuda':cuda,'cpu':cpu})
     assert reference['witness']['endpoints']==cuda['endpoints']
     assert reference['cpu_only_witness']=={endpoint:row()}
+    assert reference['cpu_witness']=={endpoint:row(),shared:row(3.)}
     assert reference['device_validation']['cuda']['compared']==1
     assert reference['device_validation']['cpu']['compared']==2
     assert api._judge_side(cpu,reference,'all')['status']=='MATCH'
     changed=dict(cpu,endpoints={endpoint:row(2.),shared:row(3.)})
     assert api._judge_side(changed,reference,'all')['status']=='FAILED'
-    reference['cpu_only_witness'][shared]=row(8.)
-    assert api._judge_side(cpu,reference,'all')['status']=='MATCH'
+    # a reference admitted before the CPU column's own witness: the host-only rows only
+    old=dict(reference);del old['cpu_witness']
+    old['cpu_only_witness'][shared]=row(8.)
+    assert api._judge_side(cpu,old,'all')['status']=='MATCH'
+    assert api._judge_side(dict(cpu,endpoints={endpoint:row(),shared:row(8.)}),old,'all')['status']=='FAILED'
+    # the CPU side is judged against its own witness
     assert api._judge_side(dict(cpu,endpoints={endpoint:row(),shared:row(8.)}),reference,'all')['status']=='FAILED'
-    del reference['cpu_only_witness']
+    del reference['cpu_only_witness'],reference['cpu_witness']
     assert api._judge_side(cpu,reference,'all')['status']=='OWED'
     with pytest.raises(ValueError,match='cpu only'):
         api.admit({'cuda':dict(cuda,endpoints=cpu['endpoints']),'cpu':cpu})
@@ -579,3 +584,37 @@ def test_unchanged_vjp_derivative_fails_even_when_forward_changes(monkeypatch):
         endpoint + ' did not detect the fault in input_gradients',
         endpoint + ' did not detect the fault in parameter_gradient',
     ]
+
+
+def test_the_cpu_column_has_its_own_witness_and_side_labels_admit(monkeypatch):
+    # lane verify-getstate-timing round 2: the CPU side's side-descriptive outputs (device label, a residency flag)
+    # admit; a CPU numeric output that differs from NVIDIA refuses; the runtime judges the CPU side against 'cpu'.
+    names=['example.call','example.params','mojolearn.Adam.resident_:get']
+    monkeypatch.setattr(api,'TARGETS',[{'endpoint':e} for e in names])
+    monkeypatch.setattr(api,'registry',lambda:{e:('neural',None,'example',e.rsplit('.',1)[-1]) for e in names})
+    monkeypatch.setattr(api,'sources',lambda:{'neural':'current'})
+    def params(device):
+        return {'status':'captured','kind':'metadata','output':{'device':device,'alpha':1,
+                'estimators':[['tiny',{'params':{'device':device}}]],'fit_loop_':[1,{'s':device}]}}
+    flag=lambda v:{'status':'captured','kind':'metadata','output':v}
+    gpu=dict(vendor='cuda',side='gpu',numeric_mode='identical',version='release',expected=names,
+             bindings=[{'sha256':'gpu'}],sources={'neural':'current'},pending=[],families={e:'neural' for e in names},
+             endpoints={'example.call':row(3.),'example.params':params('gpu'),
+                        'mojolearn.Adam.resident_:get':flag(True)})
+    cpu=copy.deepcopy(gpu);cpu.update(vendor='cpu',side='cpu',bindings=[{'sha256':'cpu'}])
+    cpu['endpoints'].update({'example.params':params('cpu'),'mojolearn.Adam.resident_:get':flag(False)})
+    reference=api.admit({'cuda':gpu,'cpu':cpu})
+    assert reference['validated_vendors']==['cpu','cuda']
+    assert reference['cpu_witness']==cpu['endpoints']
+    assert api._judge_side(cpu,reference,'all')['status']=='MATCH'
+    assert api._judge_side(gpu,reference,'all')['status']=='MATCH'
+    # the CPU side moved a number: refused at admit
+    moved=copy.deepcopy(cpu);moved['endpoints']['example.call']=row(2.)
+    with pytest.raises(ValueError,match='beyond its side label'):api.admit({'cuda':gpu,'cpu':moved})
+    # a CPU side that reports the GPU label, or another value, is not neutralised
+    wrong=copy.deepcopy(cpu);wrong['endpoints']['example.params']=params('gpu')
+    with pytest.raises(ValueError,match='beyond its side label'):api.admit({'cuda':gpu,'cpu':wrong})
+    other=copy.deepcopy(cpu);other['endpoints']['example.params']['output']['alpha']=2
+    with pytest.raises(ValueError,match='beyond its side label'):api.admit({'cuda':gpu,'cpu':other})
+    # at run time a CPU side that drifts from the CPU witness fails
+    assert api._judge_side(moved,reference,'all')['status']=='FAILED'

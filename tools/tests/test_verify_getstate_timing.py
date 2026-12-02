@@ -142,3 +142,24 @@ def test_endpoint_captures_of_other_fixture_sources_are_set_aside():
     assert [p for p, _ in out["endpoints"]["nvidia"]] == ["new.json"]
     assert "apple" not in out["endpoints"]          # left with none: the column is OWED, nothing admitted from fewer
     assert out["tape"] == caps["tape"] and len(said) == 2
+
+
+def test_cpu_sides_of_two_boxes_that_disagree_are_refused():
+    # round 2: the CPU column's witness is the agreed CPU-side capture; every box's CPU side must agree with it
+    import admit_public_references as P
+
+    class Api:
+        @staticmethod
+        def differences(a, b):
+            return ["output differs: " + e for e in a["expected"] if a["endpoints"][e] != b["endpoints"][e]]
+
+        @staticmethod
+        def admit(columns):
+            return dict(columns=sorted(columns))
+    cap = lambda v: {"endpoints": {"x": {"status": "captured", "output": v}}}
+    caps = {"endpoints": {c: [(c + ".json", cap(1))] for c in ("nvidia", "amd", "apple")},
+            "endpoints-cpu": {"nvidia": [("n-cpu.json", cap(1))], "amd": [("a-cpu.json", cap(1))]}}
+    assert P.admit_endpoints(caps, Api)["columns"] == ["cpu", "cuda", "hip", "metal"]
+    caps["endpoints-cpu"]["amd"] = [("a-cpu.json", cap(2))]
+    with pytest.raises(P.AdmitError, match="two CPU-side captures differ"):
+        P.admit_endpoints(caps, Api)
