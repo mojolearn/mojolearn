@@ -1934,3 +1934,12 @@ mojolearn.neuralops.spectral_conv2d.call	fn-neuralops-operators	called by the la
 mojolearn.neuralops.spectral_conv2d_backward.call	fn-neuralops-operators	called by the lane (lane nf-neural-ops, 2026-12-01)
 mojolearn.neuralops.deeponet.call	fn-neuralops-operators	called by the lane (lane nf-neural-ops, 2026-12-01)
 mojolearn.neuralops.deeponet_backward.call	fn-neuralops-operators	called by the lane (lane nf-neural-ops, 2026-12-01)
+# Lane nf-portfolio-rsf (2026-12-01; portfolio/REGISTRATION.md and survx/REGISTRATION_RSF.md, applied by untangle-lanes 2026-12-02).
+mojolearn.portfolio.min_variance.call	fn-portfolio-qp	the portfolio lane calls it through ml.portfolio (lane nf-portfolio-rsf, 2026-12-01)
+mojolearn.portfolio.mean_variance.call	fn-portfolio-qp	the portfolio lane calls it through ml.portfolio (utility and target-return forms)
+mojolearn.portfolio.max_sharpe.call	fn-portfolio-qp	the portfolio lane calls it through ml.portfolio (lane nf-portfolio-rsf, 2026-12-01)
+mojolearn.portfolio.risk_parity.call	fn-portfolio-risk-parity	the portfolio lane calls it through ml.portfolio (lane nf-portfolio-rsf, 2026-12-01)
+mojolearn.survx.RandomSurvivalForest.fit	fn-survx-rsf	the lane fits three forests (lane nf-portfolio-rsf, 2026-12-01)
+mojolearn.survx.RandomSurvivalForest.predict	fn-survx-rsf	risk scores of 24 subjects per part
+mojolearn.survx.RandomSurvivalForest.predict_cumulative_hazard_function	fn-survx-rsf	per part
+mojolearn.survx.RandomSurvivalForest.predict_survival_function	fn-survx-rsf	per part

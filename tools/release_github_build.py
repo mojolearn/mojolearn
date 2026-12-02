@@ -359,6 +359,10 @@ UNIT_PEAK_GIB = {
     ("identical", "_mojolearn_native_geostat", "cuda"): 13, ("identical", "_mojolearn_native_geostat", "hip"): 13,
     ("identical", "_mojolearn_native_pde", "cuda"): 13, ("identical", "_mojolearn_native_pde", "hip"): 13,
     ("identical", "_mojolearn_native_medimg", "cuda"): 13, ("identical", "_mojolearn_native_medimg", "hip"): 13,
+    # lane nf-portfolio-rsf (2026-12-01; registered by untangle-lanes 2026-12-02): portfolio at the optimize rows (it compiles
+    # the same ADMM body); the survx random survival forest at the random forest's rows (it compiles the same builder)
+    ("identical", "_mojolearn_native_portfolio", "cuda"): 13, ("identical", "_mojolearn_native_portfolio", "hip"): 13,
+    ("identical", "_mojolearn_native_survx_rsf", "cuda"): 13, ("identical", "_mojolearn_native_survx_rsf", "hip"): 12,
     ("fast", "_mojolearn_native_randstreams", "cuda"): 11, ("fast", "_mojolearn_native_randstreams", "hip"): 11,
     ("fast", "_mojolearn_native_statespace", "cuda"): 11, ("fast", "_mojolearn_native_statespace", "hip"): 11,
     ("fast", "_mojolearn_native_seqmc", "cuda"): 11, ("fast", "_mojolearn_native_seqmc", "hip"): 11,
@@ -372,6 +376,8 @@ UNIT_PEAK_GIB = {
     ("fast", "_mojolearn_native_geostat", "cuda"): 11, ("fast", "_mojolearn_native_geostat", "hip"): 11,
     ("fast", "_mojolearn_native_pde", "cuda"): 11, ("fast", "_mojolearn_native_pde", "hip"): 11,
     ("fast", "_mojolearn_native_medimg", "cuda"): 11, ("fast", "_mojolearn_native_medimg", "hip"): 11,
+    ("fast", "_mojolearn_native_portfolio", "cuda"): 11, ("fast", "_mojolearn_native_portfolio", "hip"): 11,
+    ("fast", "_mojolearn_native_survx_rsf", "cuda"): 10, ("fast", "_mojolearn_native_survx_rsf", "hip"): 10,
     ("host", "_mojolearn_native_x_randstreams_host", "cuda"): 14, ("host", "_mojolearn_native_x_randstreams_host", "hip"): 13,
     ("host", "_mojolearn_native_x_statespace_host", "cuda"): 14, ("host", "_mojolearn_native_x_statespace_host", "hip"): 13,
     ("host", "_mojolearn_native_x_seqmc_host", "cuda"): 14, ("host", "_mojolearn_native_x_seqmc_host", "hip"): 13,
@@ -389,6 +395,8 @@ UNIT_PEAK_GIB = {
     ("host", "_mojolearn_native_geostat_host", "cuda"): 14, ("host", "_mojolearn_native_geostat_host", "hip"): 13,
     ("host", "_mojolearn_native_x_pde_host", "cuda"): 14, ("host", "_mojolearn_native_x_pde_host", "hip"): 13,
     ("host", "_mojolearn_native_x_medimg_host", "cuda"): 14, ("host", "_mojolearn_native_x_medimg_host", "hip"): 13,
+    ("host", "_mojolearn_native_portfolio_host", "cuda"): 14, ("host", "_mojolearn_native_portfolio_host", "hip"): 13,
+    ("host", "_mojolearn_native_survx_rsf_host", "cuda"): 11, ("host", "_mojolearn_native_survx_rsf_host", "hip"): 11,
     # 2026-11-28 (lane lane-loads-2): the families metrics and linalg take their own files; each is a subset of
     # _mojolearn_native_prep / _linear (and their host groups) and starts at that group's row.
     ("identical", "_mojolearn_native_metrics", "cuda"): 13, ("identical", "_mojolearn_native_metrics", "hip"): 13,

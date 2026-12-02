@@ -1,8 +1,10 @@
+diff --git a/bayes/device.mojo b/bayes/device.mojo
+index a5c18ea7c0..52ee14aa6a 100644
 --- a/bayes/device.mojo
 +++ b/bayes/device.mojo
-@@ -69,7 +69,8 @@
+@@ -70,7 +70,8 @@ def k_segment(plan: I64P, a: F32P, b: F32P, ws: F32P, out_u: F32P, ef: F32P, ei:
          return
-     var m = plan_model(pl, Int(a), Int(b))
+     var m = plan_model_at(pl, Int(a), Int(b), Int(ws) + 4 * c * pl.stride)
      var w = ws + c * pl.stride
 -    segment_body(pl, m, c, Int(it0), Int(it1), w, out_u, ef, ei)
 +    # SABOTAGE (coverage-bayes-gpu): the device column reads the next chain's stream

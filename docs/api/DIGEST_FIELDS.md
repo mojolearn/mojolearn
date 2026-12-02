@@ -215,6 +215,7 @@ private fields a row names), under the class name followed by `#training`.
 | `RadiusNeighborsRegressor` | public fitted attributes | every public fitted attribute |
 | `RandomForestClassifier` | save schema (answer members) | `format`, `estimator`, `device`, `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `meta`, `classes`, `(step forest_engine)` |
 | `RandomForestRegressor` | save schema (answer members) | `format`, `estimator`, `device`, `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `meta`, `classes`, `(step forest_engine)` |
+| `RandomSurvivalForest` | public fitted attributes | every public fitted attribute; plus `_offsets`, `_colid`, `_quesval`, `_left`, `_curves`, `_slots` |
 | `RandomTreesEmbedding` | public fitted attributes | every public fitted attribute; plus `_tree_base`, `_node_col` |
 | `RegressOut` | public fitted attributes | every public fitted attribute |
 | `Ridge` | public fitted attributes | every public fitted attribute |
