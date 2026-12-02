@@ -537,7 +537,7 @@ def no_build_sage_backward(mut p: NoProgram, g: NoGraphIds, n: Int, go: Int, x: 
     var s = NoStep(NO_MEAN_SCALE)
     s.p[0] = da
     s.p[2] = sc
-    s.q0 = g.tgt
+    s.q[0] = g.tgt
     s.n[0] = n
     s.n[1] = fin
     p.push(s)

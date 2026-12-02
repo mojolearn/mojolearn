@@ -242,7 +242,7 @@ def _gc_fd_message(r: GradcheckResult) -> String:
     for k in range(len(r.entries)):  # driver-loop: over the checked inputs (message text)
         if r.entries[k].agrees:
             continue
-        if len(names) > 0:
+        if names.byte_length() > 0:
             names += ", "
         names += "input " + String(r.entries[k].input_index)
         lines += "\n  input " + String(r.entries[k].input_index) + " (shape " + shape_text(r.entries[k].shape)
@@ -257,7 +257,7 @@ def _gc_expected_message(r: GradcheckResult, rtol: Float64) -> String:
     for k in range(len(r.entries)):  # driver-loop: over the checked inputs (message text)
         if r.entries[k].agrees:
             continue
-        if len(names) > 0:
+        if names.byte_length() > 0:
             names += ", "
         names += "input " + String(r.entries[k].input_index)
         lines += "\n  input " + String(r.entries[k].input_index) + " (shape " + shape_text(r.entries[k].shape)
