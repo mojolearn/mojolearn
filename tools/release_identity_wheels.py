@@ -50,7 +50,10 @@ ROOT = Path(__file__).resolve().parent.parent
 SUMMARY = "identity-wheels.json"
 #: the admission tooling run from HEAD inside the frozen admission tree (admit_records; never committed there)
 ADMIT_TOOLING = ("tools/admit_identity_columns.sh", "tools/identity_columns.py", "tools/release_content_key.py",
-                 "tools/admit_batch_decl.py")
+                 "tools/admit_batch_decl.py",
+                 # the reuse-check's record-output list (RECORD_OUTPUTS: the verify references admitted in the same
+                 # commit); the frozen copy predates them (0.9.0 resume 2026-12-02 refused on the light reference)
+                 "tools/identity_at_freeze.py")
 #: the default NVIDIA columns: what main records today (the native sm_89 column and the PTX column)
 DEFAULT_NVIDIA_COLUMNS = ("nvidia", "ptx")
 #: the device slug of each vendor's column labels (MOJOLEARN_IDENTITY_LABEL_<VENDOR> overrides); only the label
