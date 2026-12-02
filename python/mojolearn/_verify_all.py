@@ -4677,7 +4677,7 @@ def cmd_verify_all(args):
     # case (Andrew, 2026-11-26).
     from . import _verify_extended as extended
     extended_on = profile_name == "all" and not asked and depth != "quick" and not models_only
-    extended_units = extended.units(vclass) if extended_on else []
+    extended_units = extended.extended_units(vclass) if extended_on else []
     extended_values = {}
     extended_dir = tempfile.mkdtemp(prefix="mojolearn-verify-extended-") if extended_units else None
 

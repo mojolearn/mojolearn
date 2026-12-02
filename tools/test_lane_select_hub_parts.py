@@ -51,6 +51,17 @@ class HubPartRule(unittest.TestCase):
         self.assertEqual(edges.get(DOOR), set())
         self.assertEqual(lane_select._region_import_edges(DOOR, frozenset()).get(SGD), None)
 
+    def test_a_door_seed_asked_by_name_starts_in_that_region(self):
+        # lane untangle-loads (2026-12-02): a door the lane reaches as a seed by a name it binds charges that
+        # name's part only, as a door reached by an import does; a door taken as a module object stays whole
+        self.assertEqual(lane_select._hub_door_seed_names({DOOR: {"RidgeCV"}, RIDGE: {"RidgeCV"}}),
+                         {DOOR: frozenset({"RidgeCV"})})
+        self.assertEqual(lane_select._hub_door_seed_names({DOOR: None}), {})
+        files = lane_select._region_closure({DOOR, RIDGE}, seed_names={DOOR: frozenset({"RidgeCV"})})
+        self.assertIn(RIDGE, files)
+        self.assertNotIn(SGD, files)
+        self.assertIn(SGD, lane_select._region_closure({DOOR}))
+
     def test_the_whole_file_walk_and_the_edit_narrowing_see_every_part(self):
         self.assertIn(RIDGE, lane_select._python_imports(DOOR))
         self.assertIn(SGD, lane_select._python_imports(DOOR))

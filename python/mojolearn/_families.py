@@ -86,6 +86,9 @@ EAGER_BEFORE = (
     "conformal", "_conformal_estimators", "bayes", "pharmadev", "chem", "geostat", "pde", "medimg",
     # lane nf-neural-ops (2026-12-01): mojolearn.neuralops is lazy in import mojolearn; load_all() (verify) loads it
     "neuralops",
+    # lane untangle-loads (2026-12-02): `mojolearn.models` binds ParallelCausalLM, Tokenizer and PATTERNS on first
+    # touch; load_all() (verify) loads the two modules the package init used to import
+    "models.parallel_causal_lm", "models.tokenizer",
 )
 
 #: The expansion doors (host_surface.EXPANSION_LANES order). Each one's
@@ -118,9 +121,10 @@ SPLIT_DOORS = frozenset((
 #: repeated until a pass imports nothing new). Each entry names the module
 #: whose import writes what the key family's native boundary reads; the
 #: populator -> consumer map (lane lazy-import-fix, 2026-11-12):
-#: - `_expansion_linear`, `linear_model`, `svm` -> `_expansion_trees`: the tree
-#:   door's default member estimators (Ridge, LogisticRegression, LinearSVC) and
-#:   its linear-predict identity (PermutationExplainer).
+#: - `_expansion_linear`, `linear_model`, `svm` -> `_trees_stacking`, `_trees_calibration`,
+#:   `_trees_multioutput`, `_trees_explainers`: the tree meta-estimators' default member
+#:   estimators (Ridge, LogisticRegression, LinearSVC) and the linear-predict identity
+#:   (PermutationExplainer); keyed on those parts, not on the tree door (lane untangle-loads).
 #: - `models` (models/causal_lm.py `_connect_causal_native`) -> the neural block
 #:   modules: it writes `_native_neural_bridge.RUNTIME/CONTEXT`; importing it
 #:   after the block modules finish keeps the connection at family import
@@ -164,7 +168,15 @@ SPLIT_DOORS = frozenset((
 #: context is created (`_native_family_bridge.shared_context`,
 #: `_native_msel_dispatch.connect`), so they need no entry here.
 DEPENDS = {
-    "_expansion_trees": ("_expansion_linear", "linear_model", "svm", "model_selection"),
+    # lane untangle-loads (2026-12-02): keyed on the tree parts that read what the values write (the default
+    # members: stacking, calibration, multioutput; the linear-predict identity and the CV tables: explainers,
+    # stacking, calibration), not on the tree door, which every tree part imports: through the door a forest
+    # or a single tree reached the linear model, SVM and model selection modules. The door loads every part,
+    # so the process imports the same modules at the same pass.
+    "_trees_stacking": ("_expansion_linear", "linear_model", "svm", "model_selection"),
+    "_trees_calibration": ("_expansion_linear", "linear_model", "svm", "model_selection"),
+    "_trees_multioutput": ("_expansion_linear", "linear_model", "svm", "model_selection"),
+    "_trees_explainers": ("_expansion_linear", "linear_model", "svm", "model_selection"),
     "_expansion_linear": ("model_selection",),
     "_prep_encode": ("model_selection", "linear_model"),
     "neural_inference": ("models",),
@@ -540,7 +552,8 @@ def _connect_pass(package):
     if hub:
         # Default member estimators are constructed only after every constructor above is connected.
         # The trees' defaults (`_native_msel_prep.connect_estimator_defaults`) are entered here by the
-        # tree door's import (`_expansion_trees`, lane hub-reach-1): this module names no family's
+        # imports of the tree parts that read them (`_trees_stacking`, `_trees_calibration`,
+        # `_trees_multioutput`; lane hub-reach-1, then lane untangle-loads): this module names no family's
         # function, so `import mojolearn` does not reach the linear model and SVM modules it builds.
         for connect_defaults in tuple(AFTER_CONSTRUCTORS):  # glue: the connections families entered, once per pass
             connect_defaults()

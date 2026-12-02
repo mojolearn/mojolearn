@@ -1024,7 +1024,11 @@ def _est(name, params, data, seed=None, predict="predict", on="test", score=True
             "data": data, "outputs": {"digest": True, "predict": {"method": predict, "on": on}, "score": score}}
 
 
-def _seq(shape, layers, data_rows=32, epochs=2, batch=16, seed=0, lr=0.01):
+# Named `_recipe_seq`, not `_seq` (lane untangle-loads, 2026-12-02): tools/lane_select.py seeds a lane with every
+# package definition whose name its fixture spells, and the identity harness has its own `_seq` (the sequence
+# slab helper), so 72 neural lanes were seeded with this module, whose `_check_both` import reaches `_verify`
+# (`_families.load_all()`) and `_families` whole.
+def _recipe_seq(shape, layers, data_rows=32, epochs=2, batch=16, seed=0, lr=0.01):
     return {"format": FORMAT,
             "model": {"sequential": {"numeric_mode": "identical", "input_shape": list(shape), "layers": layers,
                                      "compile": {"loss": "mse", "optimizer": "sgd", "lr": lr}}},
@@ -1035,8 +1039,8 @@ def _seq(shape, layers, data_rows=32, epochs=2, batch=16, seed=0, lr=0.01):
 
 
 def _seq_compiled(shape, layers, compile_kw, **kw):
-    """_seq with its own compile options (lane nn-optim)."""
-    r = _seq(shape, layers, **kw)
+    """_recipe_seq with its own compile options (lane nn-optim)."""
+    r = _recipe_seq(shape, layers, **kw)
     r["model"]["sequential"]["compile"] = dict(compile_kw)
     return r
 
@@ -1056,7 +1060,7 @@ EXAMPLES = {
                              seed=0, score=False),
     # residual(source) adds the output of layer `source`: the blocks' skips. (residual_block with a Sequential
     # body is refused by the Sequential input admission at 555135703f; reported, not worked around here.)
-    "seq-transformer": _seq((8, 16), [
+    "seq-transformer": _recipe_seq((8, 16), [
         ["linear", 16], ["rms_norm"], ["attention", 2, {"kv_heads": 1}], ["residual", 0],
         ["rms_norm"], ["linear", 32], ["silu"], ["linear", 16], ["residual", 3],
         ["flatten"], ["linear", 1]]),
@@ -1064,32 +1068,32 @@ EXAMPLES = {
     # sums 128 positive products after softplus; first loss 5744) and SGD diverged to NaN at lr 0.01, 1e-3 and
     # 1e-4; with it the head sees 512 unit-scale features and SGD is stable below about 2 / (2 * 512), so lr 1e-3
     # (lane mamba2-nan, 2026-11-23: checks/native_tests/sequential_finite_fit.mojo _SSD_LR has the loss curves)
-    "seq-mamba2": _seq((8, 2), [["linear", 321], ["softplus"], ["ssd_scan", 1], ["rms_norm"], ["flatten"],
+    "seq-mamba2": _recipe_seq((8, 2), [["linear", 321], ["softplus"], ["ssd_scan", 1], ["rms_norm"], ["flatten"],
                                 ["linear", 1]], lr=0.001),
-    "seq-recurrent": _seq((8, 4), [["lstm", 8], ["gru", 6], ["flatten"], ["linear", 1]]),
+    "seq-recurrent": _recipe_seq((8, 4), [["lstm", 8], ["gru", 6], ["flatten"], ["linear", 1]]),
     # nn-recurrent: a two-layer bidirectional GRU with dropout between the layers, its final states
-    "seq-bigru": _seq((8, 4), [["gru", 6, {"num_layers": 2, "bidirectional": True, "dropout": 0.25,
+    "seq-bigru": _recipe_seq((8, 4), [["gru", 6, {"num_layers": 2, "bidirectional": True, "dropout": 0.25,
                                            "output": "final"}], ["flatten"], ["linear", 1]]),
-    "seq-conv1d-residual": _seq((4, 8), [
+    "seq-conv1d-residual": _recipe_seq((4, 8), [
         ["conv1d", 8, 3, {"padding": 1}], ["silu"],
         ["conv1d", 8, 3, {"padding": 1}], ["silu"], ["conv1d", 8, 3, {"padding": 1}], ["residual", 1],
         ["flatten"], ["linear", 1]]),
     # nn-conv begin: the convolution and shape layers (lane nn-conv, 2026-11-23)
-    "seq-conv-transpose": _seq((1, 16), [
+    "seq-conv-transpose": _recipe_seq((1, 16), [
         ["conv1d", 4, 5, {"stride": 2, "padding": 2}], ["tanh"],
         ["conv_transpose1d", 4, 4, {"stride": 2, "padding": 1}], ["reflection_pad1d", 2],
         ["adaptive_max_pool1d", 5], ["flatten"], ["linear", 1]]),
-    "seq-upsample-2d": _seq((2, 6, 6), [
+    "seq-upsample-2d": _recipe_seq((2, 6, 6), [
         ["upsample", {"scale_factor": 2}], ["conv2d", 4, 3, {"padding": 1}], ["relu"],
         ["upsample", {"size": [8, 8], "mode": "bilinear"}], ["replication_pad2d", 1], ["adaptive_avg_pool2d", 4],
         ["pixel_unshuffle", 2], ["global_max_pool"], ["linear", 1]]),
-    "seq-pads-shuffle": _seq((4, 4, 4), [
+    "seq-pads-shuffle": _recipe_seq((4, 4, 4), [
         ["pixel_shuffle", 2], ["constant_pad2d", 1, 0.5], ["zero_pad2d", 1],
         ["conv_transpose2d", 2, 3, {"stride": 2, "padding": 1, "output_padding": 1}],
         ["adaptive_max_pool2d", 3], ["flatten"], ["linear", 1]]),
     # nn-conv end
     # nn-activations begin: every activation layer and the identity layer in one model
-    "seq-activations": _seq((4, 8), [
+    "seq-activations": _recipe_seq((4, 8), [
         ["linear", 8], ["leaky_relu", 0.1], ["elu"], ["prelu", 4], ["mish"], ["identity"], ["hardswish"],
         ["linear", 8], ["hardsigmoid"], ["prelu"], ["flatten"], ["linear", 1]]),
     # nn-activations end
@@ -1102,7 +1106,7 @@ EXAMPLES = {
                                         "schedule": "cosine", "T_max": 2}),
     # lane nn-optim end
     # nn-conv3d begin
-    "seq-conv3d": _seq((1, 4, 6, 6), [
+    "seq-conv3d": _recipe_seq((1, 4, 6, 6), [
         ["conv3d", 4, 3, {"padding": 1}], ["relu"], ["max_pool3d", [2, 2, 2]],
         ["conv3d", 6, [1, 3, 3], {"padding": [0, 1, 1], "groups": 2}], ["silu"],
         ["avg_pool3d", 3, {"stride": 2, "padding": 1, "ceil_mode": True, "count_include_pad": False}],
@@ -1110,14 +1114,14 @@ EXAMPLES = {
     # nn-conv3d end
 }
 # nn-norms begin: group norm (4 groups) and instance norm (affine, tracked running statistics) in a residual stack
-EXAMPLES["seq-norms"] = _seq((4, 8), [
+EXAMPLES["seq-norms"] = _recipe_seq((4, 8), [
     ["conv1d", 8, 3, {"padding": 1}], ["group_norm", 4, 8], ["silu"],
     ["conv1d", 8, 3, {"padding": 1}], ["instance_norm1d", 8, {"affine": True, "track_running_stats": True}],
     ["silu"], ["residual", 2], ["flatten"], ["linear", 1]])
 # nn-norms end
 
 # nn-attention begin: classic attention (positional_encoding, the encoder and decoder layers, cross-attention)
-EXAMPLES["seq-attention"] = _seq((6, 4), [
+EXAMPLES["seq-attention"] = _recipe_seq((6, 4), [
     ["linear", 8], ["positional_encoding", 8, {"dropout": 0.0}],
     ["transformer_encoder_layer", 8, 2, 16, {"dropout": 0.0}],
     ["transformer_decoder_layer", 8, 2, 16, {"dropout": 0.0, "memory": 0, "tgt_is_causal": True}],
@@ -1128,7 +1132,7 @@ EXAMPLES["seq-attention"] = _seq((6, 4), [
 
 # nn-losses begin (2026-11-23): the regression losses of lane nn-losses on a small sequence model
 def _nn_losses_seq(compile_options):
-    shipped = _seq((8, 4), [["linear", 8], ["tanh"], ["flatten"], ["linear", 1]])
+    shipped = _recipe_seq((8, 4), [["linear", 8], ["tanh"], ["flatten"], ["linear", 1]])
     shipped["model"]["sequential"]["compile"] = compile_options
     return shipped
 

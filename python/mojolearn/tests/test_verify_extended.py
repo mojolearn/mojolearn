@@ -22,7 +22,7 @@ def program_report(digest="a" * 64, status="PASS"):
 
 @pytest.mark.parametrize("vclass, sides", [("cpu", 1), ("nvidia", 2)])
 def test_units_are_one_device_and_cover_every_profile(vclass, sides):
-    units = ext.units(vclass)
+    units = ext.extended_units(vclass)
     assert {p for p, _ in units} == set(ext.PROFILES)
     assert sum(p == "verify-causal-lm" for p, _ in units) == sides
     assert dict(units)["verify-model"][0] == "save"
