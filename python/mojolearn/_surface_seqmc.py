@@ -31,6 +31,9 @@ FAMILIES = (
             "seqmc/hmm_run.mojo", "seqmc/pf.mojo", "seqmc/pf_run.mojo", "seqmc/run.mojo",
             "bindings/seqmc_family_door.mojo", "bindings/seqmc_hmm_door.mojo", "bindings/seqmc_pf_door.mojo",
             "bindings/seqmc_unpack.mojo",
+            # UserStateSpace (lane nf-leftovers, 2026-12-02): the user programs' lowering and the one body
+            "usermodel/arith.mojo", "usermodel/words.mojo", "usermodel/eval.mojo", "usermodel/lower.mojo",
+            "bindings/usermodel_unpack.mojo", "training/checkpoint.mojo",
         ),
         exports=(
             "x_seqmc_call",

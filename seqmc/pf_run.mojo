@@ -19,11 +19,11 @@ from seqmc.words import WordReader
 from seqmc.reduce import level_body, level_pairs, chunk_count, REDUCE_SUM, REDUCE_MAX
 from seqmc.hmm_run import tasks_for
 from seqmc.pf import (
-    SEQ_PF_DIM, PF_SCRATCH, OBS_LINEAR, OBS_SV, OBS_BEARING, PF_C, PF_F, PF_LX, PF_MU0, PF_L0, PF_G, PF_LY,
+    SEQ_PF_DIM, PF_SCRATCH, OBS_LINEAR, OBS_SV, OBS_BEARING, OBS_USER, PF_C, PF_F, PF_LX, PF_MU0, PF_L0, PF_G, PF_LY,
     PF_OCONST, PF_SX, PF_SY, PF_WORDS, PT_B, PT_N, PT_T, PT_DX, PT_DY, PT_OBS, PT_AUX, PT_SCHEME, PT_SEED, PT_ESSMIN,
     PT_X0, PT_X1, PT_LW, PT_A, PT_LETA, PT_E, PT_CDF, PT_TOT, PT_ANC, PT_SLAB, PT_MX, PT_LA, PT_RS, PT_LOGLT, PT_INC,
     PT_SP, PT_MEAN, PT_Y, PT_MP, PT_SCR, PT_OUT_LOGLTS, PT_OUT_ESS, PT_OUT_RS, PT_OUT_MEANS, PT_OUT_VARS, PT_OUT_X,
-    PT_OUT_LW, PT_WORDS, PF_OP_INIT, PF_OP_AUX, PF_OP_TAKE, PF_OP_WEIGHTS, PF_OP_DECIDE, PF_OP_SCAN_CHUNK,
+    PT_OUT_LW, PT_WORDS, PT_UT, PT_UO, PT_USCR, PT_UW, PF_OP_INIT, PF_OP_AUX, PF_OP_TAKE, PF_OP_WEIGHTS, PF_OP_DECIDE, PF_OP_SCAN_CHUNK,
     PF_OP_SCAN_OFFSETS, PF_OP_SCAN_APPLY, PF_OP_RESAMPLE, PF_OP_PROPAGATE, PF_OP_EXPW, PF_OP_INC, PF_OP_NORM,
     PF_OP_MEAN, PF_OP_VAR, PF_OP_VARTAKE, PF_OP_FINAL, pf_unit,
 )
@@ -66,6 +66,11 @@ struct PfRequest(Copyable, Movable):
     var out_vars: Int    # float32 B x T x dx
     var out_x: Int       # float32 B x N x dx
     var out_lw: Int      # float32 B x N
+    var user_t: Int      # float32 plan words of the user transition (0: built in)
+    var user_tn: Int
+    var user_o: Int      # float32 plan words of the user observation (OBS_USER)
+    var user_on: Int
+    var user_w: Int      # the user programs' scratch words per particle
 
     def __init__(out self):
         self.b = 0
@@ -88,6 +93,11 @@ struct PfRequest(Copyable, Movable):
         self.out_vars = 0
         self.out_x = 0
         self.out_lw = 0
+        self.user_t = 0
+        self.user_tn = 0
+        self.user_o = 0
+        self.user_on = 0
+        self.user_w = 0
 
     @staticmethod
     def read(mut r: WordReader) raises -> PfRequest:
@@ -113,6 +123,11 @@ struct PfRequest(Copyable, Movable):
         q.out_vars = r.int()
         q.out_x = r.int()
         q.out_lw = r.int()
+        q.user_t = r.int()
+        q.user_tn = r.int()
+        q.user_o = r.int()
+        q.user_on = r.int()
+        q.user_w = r.int()
         return q^
 
 
@@ -163,7 +178,7 @@ def pf_prepare(r: PfRequest) raises -> List[Float32]:
     chol_body(w + PM_COV0, pp + PF_L0, r.dx, True, sp)
     pp[PF_SX] = w[PM_SX]
     pp[PF_SY] = w[PM_SY]
-    if r.obs == OBS_SV:
+    if r.obs == OBS_SV or r.obs == OBS_USER:
         pp[PF_OCONST] = Float32(0.0)
     elif r.obs == OBS_BEARING:
         var sigma = sq(w[PM_COVY])
@@ -241,6 +256,7 @@ def pf_table_sizes(r: PfRequest, mut tab: List[Int64]):
     tab[PT_SCHEME] = Int64(r.scheme)
     tab[PT_SEED] = Int64(r.seed)
     tab[PT_ESSMIN] = Int64(Int(bitcast[DType.uint32](Float32(r.essmin))))
+    tab[PT_UW] = Int64(r.user_w)
 
 
 # ================================================================ the host column
@@ -253,6 +269,7 @@ struct PfHost(PfColumn, Movable):
     var anc: List[Int32]
     var rs: List[Int32]
     var params: List[Float32]
+    var uscr: List[Float32]
     var tab: List[Int64]
 
     def __init__(out self, r: PfRequest) raises:
@@ -286,8 +303,14 @@ struct PfHost(PfColumn, Movable):
         tab[PT_OUT_VARS] = Int64(r.out_vars)
         tab[PT_OUT_X] = Int64(r.out_x)
         tab[PT_OUT_LW] = Int64(r.out_lw)
+        # the user programs (UserStateSpace): the door's plan words, and one scratch area per particle
+        var uscr = List[Float32](length=max(units * r.user_w, 1), fill=Float32(0.0))
+        tab[PT_UT] = Int64(r.user_t)
+        tab[PT_UO] = Int64(r.user_o)
+        tab[PT_USCR] = Int64(Int(uscr.unsafe_ptr()))
         self.r = r.copy()
         self.bufs = bufs^
+        self.uscr = uscr^
         self.anc = anc^
         self.rs = rs^
         self.params = params^

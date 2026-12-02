@@ -141,6 +141,45 @@ class BearingsOnly(_Model):
         self.sensor = sensor
 
 
+class UserStateSpace(_Model):
+    """A state-space model whose transition and observation are your own programs.
+
+    ``X_0 ~ N(mu0, cov0)``, ``X_t = transition(X_{t-1}, Z_t)`` with ``Z_t`` standard normal noise of the state's
+    size, and the observation's log-density ``log p(Y_t | X_t) = observation(X_t, Y_t)``. Each program is captured
+    with ``mojolearn.ops.Session.capture`` and saved with ``Program.save(path)``: pass the path (or the program's
+    record tuple ``(int_words, float_words, parameters)``). The transition takes two inputs, the state and the
+    noise (dx numbers each), and returns the next state (dx numbers); the observation takes the state and the
+    observation (dy numbers) and returns one number. The state and the observation have at most 4 dimensions. The
+    auxiliary filter's look-ahead point is the transition at zero noise.
+
+    Parameters
+    ----------
+    transition : str or path-like or tuple
+        The transition program.
+    observation : str or path-like or tuple
+        The observation log-density program.
+    mu0 : array-like of shape (dx,) or None, default None
+        None is zeros.
+    cov0 : array-like of shape (dx, dx) or None, default None
+        None is the identity.
+
+    Examples
+    --------
+    >>> from mojolearn import seqmc
+    >>> model = seqmc.UserStateSpace("transition.mlprog", "observation.mlprog")  # doctest: +SKIP
+    >>> pf = seqmc.ParticleFilter(model, N=1000).filter(data)  # doctest: +SKIP
+    """
+
+    _KIND = 4
+    _PARAM_NAMES = ("transition", "observation", "mu0", "cov0")
+
+    def __init__(self, transition=None, observation=None, mu0=None, cov0=None):
+        self.transition = transition
+        self.observation = observation
+        self.mu0 = mu0
+        self.cov0 = cov0
+
+
 class ParticleFilter:
     """Bootstrap or auxiliary particle filter on a built-in state-space model.
 

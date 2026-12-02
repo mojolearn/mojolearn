@@ -790,6 +790,11 @@ for _cls in (Conv2d, Conv1d, _Pool2d, MaxPool2d, AvgPool2d, MaxPool1d, AvgPool1d
              Dropout2d, _AdaptivePool, AdaptiveAvgPool2d, AdaptiveMaxPool2d, BasicBlock):  # glue: the fixed layer classes
     _digest_fields.declare(_cls)
 del _cls
+# glue: BatchNorm's running statistics stay on the device after a resident training forward (`_run_stale`); the
+# digest door reads them back through the layer's own compiled read first (bindings/xcnn_bn_native_door.mojo
+# `_sync_running`), so `digest_` hashes the statistics the next eval forward uses (lane nf-leftovers, 2026-12-02)
+if "xcnn_unavailable" not in _XCNN_CONTEXT:  # glue: only the compiled entry (a builtin) is ever registered
+    _digest_fields.sync(BatchNorm2d, _XCNN, "bn_running_get", ("running_mean_",), "_run_stale", _XCNN_CONTEXT)
 
 # glue: these classes' owner keys and their rows of the device="cpu" answer,
 # once at import (the single hub module's one `register` call; each CNN module

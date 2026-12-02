@@ -233,6 +233,15 @@ SCHEMA_NOT_ANSWERS = NOT_STATE + TRAINING + (
 #: Filled by `layer` when the layer module is imported.
 LAYERS = []
 
+#: class -> (entry, operation, arguments, flag, entry_context): a class whose
+#: fitted fields can lag behind state its compiled owner keeps on a device
+#: (BatchNorm's running statistics after a device-resident training forward,
+#: `_run_stale`). When the instance field `flag` is true, the digest door
+#: first calls the compiled `entry(model, operation, arguments,
+#: entry_context)` (the owner's own read-back), then hashes the fields.
+#: Filled by `sync` when the layer module is imported.
+SYNC = {}
+
 #: class name -> why it has no digest yet, in words a user reads.
 REFUSED_BY_NAME = {}
 
@@ -478,6 +487,12 @@ def layer(cls):
         LAYERS.append(cls)
 
 
+def sync(cls, entry, operation, arguments, flag, entry_context):
+    """Declare the compiled read-back the digest calls first for `cls` (and
+    its subclasses) when the instance field `flag` is true (`SYNC`)."""
+    SYNC[cls] = (entry, operation, arguments, flag, entry_context)
+
+
 def connect(base):
     """Connect the compiled digest entry once: `(entry, context)`. `base` is
     the shared estimator base whose `digest_` property this serves. On an
@@ -495,7 +510,7 @@ def connect(base):
         context.update(digest_base=base, digest_extra=EXTRA, digest_refused=REFUSED,
                        digest_skip=NOT_STATE + TRAINING, digest_not_state=NOT_STATE, digest_training=TRAINING,
                        digest_training_extra=TRAINING_EXTRA, digest_layers=LAYERS, digest_canonical=CANONICAL,
-                       digest_schemas=SCHEMAS, digest_call_records=CALL_RECORDS)
+                       digest_schemas=SCHEMAS, digest_call_records=CALL_RECORDS, digest_sync=SYNC)
         CONNECTION["entry"] = entry
     CONNECTION["context"] = context
     return entry, context
