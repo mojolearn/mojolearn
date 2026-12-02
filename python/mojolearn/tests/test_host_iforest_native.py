@@ -73,11 +73,17 @@ def test_iforest_existing_sparse_refusal_remains_native(tmp_path, method, format
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("layout", ["c", "fortran", "readonly"])
 def test_iforest_saved_buffer_physical_layout_is_preserved(tmp_path, method, layout):
+    # The reference is the C-order model (edge-hunt-trees round 2): the former oracle scored the same raw address and
+    # so read a Fortran buffer's columns as rows exactly as the old door did.
+    x = _input(2, "float32")
+    reference = _check(_model(tmp_path), x, method)
     model = _model(tmp_path)
     model._x = np.array(model._x, order="F" if layout == "fortran" else "C", copy=True)
     if layout == "readonly":
         model._x.flags.writeable = False
-    _check(model, _input(2, "float32"), method)
+    actual = audit_native_call(getattr(model, method), x).assert_native()
+    assert type(actual) is np.ndarray and actual.dtype == reference.dtype
+    assert _state(actual) == _state(reference)
 
 
 @pytest.mark.parametrize("method", METHODS)
