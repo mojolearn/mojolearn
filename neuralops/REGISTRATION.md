@@ -190,7 +190,18 @@ mojolearn.neuralops.deeponet_backward.call	fn-neuralops-operators	called by the 
 - Own state: the DeviceContext slot `MojolearnXNeuralopsContext{Identical,Fast}V1` and the download pool
   `MojolearnXNeuralopsDownloadV1`.
 
-## 8. Sequential / compose layer kinds (designed, NOT built: shared files of the neural family)
+## 8. Sequential / compose layer kinds (BUILT 2026-12-02 by lane nf-leftovers-2, uncompiled; the design below is kept)
+
+Built: codes 100..104 (`gcn_conv`, `sage_conv`, `gat_conv`, `gin_conv`, `spectral_conv1d`) in
+`autograd/nn_graph_kinds.mojo`; every point step one launch of OP_NGK_STEP (`autograd/nn_graph_ops.mojo`,
+7720..7729 in `sequence/dispatch.mojo`) over `no_step_point`, the DFT steps through `autograd/spectral_api.mojo`
+`spx_pass`; the graph rides `fit / predict / predict_proba(graph=)` (`bindings/sequential_graph_unpack.mojo`,
+MODEL_GRAPH_MARK in `autograd/model_descriptor.mojo`) into the BlockKindRuntime's NgkGraph; one graph is one batch
+(B = 1). Differences from the design: tape nodes are one custom node per layer (NgkRules runs the layer's
+`no_build_*_backward` program), not one node per step; `deeponet` (a two-input container) is NOT built (it needs a
+second model input of its own, the query points); `train_step` / `forward` / `fit(source=)` refuse a graph layer
+(no graph words on those requests). Lanes `sequence-composed-graph`, `sequence-composed-spectral`.
+
 
 The brief asks for these as `Sequential` members. The bodies are written as element ops (neuralops/no_body.mojo,
 one signature, no device context of their own), which is step (1) of `docs/plans/BESPOKE_NETS_2026-12-01.md`
