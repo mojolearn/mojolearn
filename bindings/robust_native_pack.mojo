@@ -177,7 +177,7 @@ def robust_fit(model: PythonObject, source: PythonObject, target: PythonObject, 
     _ = fraction_values  # keep the Python object alive through the native call above
     var inputs = Python.tuple(Python.tuple(0,values),Python.tuple(fractions,Python.tuple(0,fraction_values,PythonObject(None),3,1)))
     var program = List[Int32]()
-    _robust_fit_program(program,select,True,unit,fused,centering,scaling,n,d,blocks,sorted,part,stats,fractions,q,center,scale,dest)
+    _robust_fit_program(program,select,unit,fused,centering,scaling,n,d,blocks,sorted,part,stats,fractions,q,center,scale,dest)
     xprep_run_caps(arena,host,scratch,PythonObject(None),0,program^,inputs,entries,context,scaler_held_caps(held))
     var scaled = xprep_take(arena[0],dest,n,d,context["output_context"]) if fused else PythonObject(None)
     py_setitem(fields,"center_",xprep_take(arena[0],center,d,0,context["output_context"]) if centering else PythonObject(None))

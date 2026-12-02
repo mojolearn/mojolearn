@@ -35,7 +35,7 @@ def test_lof_runtime_ignores_replaced_legacy_numerical_entries(monkeypatch, unfu
         called.append(args)
         raise AssertionError("legacy LOF Python numerical entry executed")
 
-    for name in ("xn_sqdist", "xn_knn_select", "xn_knn_sq", "xn_knn_sq_tiled", "xn_unary",
+    for name in ("xn_sqdist", "xn_knn_select", "xn_knn_sq_tiled", "xn_unary",
                  "xn_lof_lrd", "xn_lof_score", "xn_p2m_row_sort", "xn_p2m_sign_label"):
         monkeypatch.setattr(module, name, old_entry)
     fit_predict = LocalOutlierFactor(n_neighbors=2, contamination=0.25).fit_predict(_data())

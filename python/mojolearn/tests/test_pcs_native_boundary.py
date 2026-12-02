@@ -25,7 +25,7 @@ def test_pcs_public_paths_do_not_call_legacy_python_entries(monkeypatch):
         raise AssertionError("legacy PCS argument-list dispatch called")
 
     binding = _backend.binding("_mojolearn_x_neighbors", "identical")
-    for name in ("xn_pcs", "xn_pcs_resident", "x_neighbors_kfeat_pcs_draw_idn"):
+    for name in ("xn_pcs_resident", "x_neighbors_kfeat_pcs_draw_idn"):
         monkeypatch.setattr(binding, name, forbidden, raising=False)
     model = _model()
     assert np.asarray(model.fit_transform(_data())).shape == (4, 16)

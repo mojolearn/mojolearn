@@ -36,7 +36,7 @@ only moves buffers and keeps exact integer bookkeeping.
 | 5210 | LOF densities | ranks ascending | `fold_check.mojo`, `5210_lrd_ranks_reversed.patch` |
 | 5212 | NearestCentroid std / shrink / discriminant | rows ascending; the distance square-rooted then squared, as theirs | `model_check.mojo`, `5212_nc_std_rows_reversed.patch` |
 | 5213 | chi-squared samplers | cosh as the mean of two exps, tan as sin / cos, sqrt(step / cosh) | `sketch_check.mojo`, `5213_sech_factor_split.patch` |
-| 5214 | label propagation / spreading | soft clamp as product then add; Laplacian `/ w_j` then `/ w_i` | `checks/semi_check.mojo`, `5214_laplacian_divide_wi_first.patch` |
+| 5214 | label propagation / spreading | soft clamp as product then add; Laplacian `/ w_j` then `/ w_i` | `checks/semi_check.mojo`, `5214_laplacian_deg_divide_wi_first.patch` |
 | 5215 | KNNImputer donors | nearest first, the lower row on a tie | `semi_check.mojo`, `5215_donor_tie_high.patch` |
 | 5216 | PageRank step | x @ Q ascending, the dangling mass, the teleport, pinned fmas | `graph_check.mojo`, `5216_pagerank_fold_reversed.patch` |
 | 5217 | connected components | the MIN label (integers) | `graph_check.mojo`, `5217_cc_max_label.patch` |

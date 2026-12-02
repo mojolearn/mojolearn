@@ -20,10 +20,10 @@ from x_neighbors.fit_loop_words import xn_loop_words_store
 from core.host_parallel import host_parallelize
 from x_neighbors.items import (
     FP, IP, absdiff_sum_item, matmul_item, lp_clamp_item, ls_clamp_item,
-    pcs_item, knn_sq_item, nc_stats_item,
+    nc_stats_item,
 )
 
-from x_neighbors.host_ops import op_knn_impute_cells, X_NEIGHBORS_HOST_SABOTAGE, xn_host_status
+from x_neighbors.host_ops import op_knn_impute_cells, op_knn_sq, op_pcs, X_NEIGHBORS_HOST_SABOTAGE, xn_host_status
 from x_neighbors.host_ops import op_unary as _host_unary, op_p2m_sign_label as _host_sign_label
 from x_neighbors.host_ops import op_p2m_relabel as _host_relabel, op_p2m_iota as _host_iota
 from x_neighbors.host_ops import (
@@ -178,32 +178,22 @@ def op_pcs_resident(
     x: Int, hidx: Int, hbit: Int, res: Int,
     n: Int, d_in: Int, nf: Int, nc: Int, degree: Int, gamma: Float32, coef0: Float32,
 ) raises:
-    """The CPU column: `pcs_item` itself (the GPU's split runs its statements)."""
-    var scr = List[Float32](length=n * 2 * nc if n * nc > 0 else 1, fill=Float32(0))
-    var ps = FP(unsafe_from_address=Int(scr.unsafe_ptr()))
-    for t in range(n):
-        pcs_item(t, FP(unsafe_from_address=x), IP(unsafe_from_address=hidx), IP(unsafe_from_address=hbit),
-                 FP(unsafe_from_address=res), ps, n, d_in, nf, nc, degree, gamma, coef0)
-    comptime if _SABOTAGE:
-        if n * nc > 0:
-            FP(unsafe_from_address=res).unsafe_store(0, FP(unsafe_from_address=res).unsafe_load(0) + Float32(1e-3))
-    _ = scr^
+    """The CPU column: `pcs_item` itself (the GPU's split runs its statements),
+    one item per row over host tasks (host_ops.op_pcs: each row's scratch is its
+    own slice, so the split moves no bit; lane dead-ops, 2026-12-02: was a
+    one-thread row loop)."""
+    op_pcs(x, hidx, hbit, res, n, d_in, nf, nc, degree, gamma, coef0)
 
 
 def op_knn_sq_tiled(
     x: Int, y: Int, dist: Int, idx: Int, n: Int, m: Int, d: Int, k: Int, exclude_self: Int,
     status: Int = 0,
 ) raises:
-    """The CPU column: `knn_sq_item` itself (`status`: x's finite status
-    word, `xn_host_status`)."""
-    if not xn_host_status(x, n * d, status):
-        return
-    for t in range(n):
-        knn_sq_item(t, FP(unsafe_from_address=x), FP(unsafe_from_address=y), FP(unsafe_from_address=dist),
-                    IP(unsafe_from_address=idx), n, m, d, k, exclude_self)
-    comptime if _SABOTAGE:
-        if n * k > 0:
-            FP(unsafe_from_address=dist).unsafe_store(0, FP(unsafe_from_address=dist).unsafe_load(0) + Float32(1e-3))
+    """The CPU column: `knn_sq_item` itself, one item per query row over host
+    tasks (host_ops.op_knn_sq; rows are independent, so the split moves no bit;
+    lane dead-ops, 2026-12-02: was a one-thread row loop). `status`: x's
+    finite status word, `xn_host_status`."""
+    op_knn_sq(x, y, dist, idx, n, m, d, k, exclude_self, status)
 
 
 def op_knn_impute_tiled(

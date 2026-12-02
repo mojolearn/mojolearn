@@ -135,8 +135,8 @@ OPS = [
       ("n", "int"), ("c", "int")]),
     ("ls_clamp", "items", "ls_clamp_item", "count",
      [("ld", "fin", "count"), ("ystatic", "fin", "count"), ("res", "fout", "count"), ("count", "int"), ("alpha", "float")]),
-    ("ls_laplacian", "items", "ls_laplacian_item", "n * n",
-     [("a", "fin", "n * n"), ("res", "fout", "n * n"), ("n", "int")]),
+    # TOMBSTONE: the per-cell `ls_laplacian` op and `ls_laplacian_item` (degrees refolded per cell; no product
+    # caller: LabelSpreading runs col_degree + ls_laplacian_deg) deleted 2026-12-02 by lane/dead-ops; recoverable at 784e476c5c.
     ("knn_impute", "items", "knn_impute_item", "n * d",
      [("x", "fin", "n * d"), ("fx", "fin", "m * d"), ("best_d", "fscr", "n * d * k"), ("best_i", "iscr", "n * d * k"),
       ("res", "fout", "n * d"), ("n", "int"), ("m", "int"), ("d", "int"), ("k", "int"), ("weights", "int")]),
@@ -354,6 +354,16 @@ STATUS_OPS = {
 #: resident PolynomialCountSketch launches the pcs_* kernels) but have no op_*
 #: driver: the drivers and exports were removed as dead doors (96bf2ce898).
 KERNEL_ONLY = {"pcs_sketch", "pcs_conv", "pcs_copy0"}
+#: ops whose drivers are internal callees only, with no binding export and no
+#: native descriptor id (lane dead-ops, 2026-12-02: their one-op doors had no
+#: product caller after MOJOLEARN_XN_OLD_ITEMS went): `knn_sq` is the GPU
+#: fallback of iter_device.op_knn_sq_tiled and the host column of
+#: iter_host.op_knn_sq_tiled; `knn_impute_cells` is the wide-d fallback and the
+#: host column of op_knn_impute_tiled; `pcs` is the host column of
+#: iter_host.op_pcs_resident.
+NO_EXPORT = {"knn_sq", "knn_impute_cells", "pcs"}
+#: of those, ops with no GPU driver (the device runs iter_device.op_pcs_resident's pcs_* kernels).
+HOST_ONLY = {"pcs"}
 
 
 HDR = "# SPDX-License-Identifier: Apache-2.0\n# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632\n"
@@ -498,6 +508,8 @@ def _i(addr: Int) -> IP:
     return IP(unsafe_from_address=addr)
 """]
     for name, mod, item, count, params in OPS:
+        if name in HOST_ONLY:
+            continue
         bufs, scal = split(params)
         kp = [f"{b[0]}: {'IP' if is_int_buf(b[1]) else 'FP'}" for b in bufs]
         kp += [f"{p[0]}_: {'Int64' if p[1] == 'int' else 'Float32'}" for p in scal]
@@ -764,7 +776,7 @@ HOST_ITEM_WORK = {
     "sqdist": "n * m * d", "nan_sqdist": "n * m * d", "l1dist": "n * m * d", "kernel": "n * m * d",
     "matmul": "n * m * k", "knn_sq": "n * m * d", "nc_decision": "n * n_classes * d",
     "nc_shrink": "n_classes * d * n", "skew_transform": "n * nc * d", "svgp_var": "n * m * m",
-    "ls_laplacian": "n * n * n", "knn_impute": "n * d * m * d", "knn_impute_cells": "nc * m * d",
+    "knn_impute": "n * d * m * d", "knn_impute_cells": "nc * m * d",
 }
 
 
@@ -845,7 +857,7 @@ def _f(v: PythonObject, k: Int) raises -> Float32:
 def x_neighbors_numeric_mode_binding() raises -> PythonObject:
     return PythonObject(Int(GLOBAL_NUMERIC_MODE))
 """]
-    for name, params in [(o[0], o[4]) for o in OPS] + CUSTOM_OPS + [(k, v[2]) for k, v in OWN_DRIVERS.items()]:
+    for name, params in [(o[0], o[4]) for o in OPS if o[0] not in NO_EXPORT] + CUSTOM_OPS + [(k, v[2]) for k, v in OWN_DRIVERS.items()]:
         bufs, scal = split(params)
         lines = []
         ai = 0
@@ -866,7 +878,7 @@ def x_neighbors_numeric_mode_binding() raises -> PythonObject:
         body = "\n".join(lines)
         s.append(f"\n\ndef {name}_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises -> PythonObject:\n"
                  f"{body}\n    with GILReleased(Python()):\n        op_{name}({', '.join(args)})\n    return PythonObject(None)\n")
-    reg = "".join(f'    m.def_function[{name}_binding]("xn_{name}")\n' for name in [o[0] for o in OPS] + [c[0] for c in CUSTOM_OPS] + list(OWN_DRIVERS))
+    reg = "".join(f'    m.def_function[{name}_binding]("xn_{name}")\n' for name in [o[0] for o in OPS if o[0] not in NO_EXPORT] + [c[0] for c in CUSTOM_OPS] + list(OWN_DRIVERS))
     s.append(f"""
 
 comptime _KPCA_NEIGHBOR_API_NAME = (("MojolearnKPCANeighborDevice" if KPCA_NEIGHBOR_DEVICE else "MojolearnKPCANeighborHost")
@@ -923,7 +935,7 @@ def own_imports(col):
 
 
 def gpu_binding():
-    ops = ", ".join(f"op_{o[0]}" for o in OPS)
+    ops = ", ".join(f"op_{o[0]}" for o in OPS if o[0] not in NO_EXPORT)
     return (HDR + GEN + '"""THE NEIGHBORS EXPANSION LANE\'S GPU BINDING:\nevery export is xn_<op>(addresses, ints, floats) over x_neighbors/device_ops.mojo."""\n'
             + BIND_HEAD + "from x_neighbors.native_descriptor_device import XN_NATIVE_API\n" + "from x_neighbors.ocsvm_resident_native_device import OcDeviceResident as OcResidentBackend\ncomptime OC_RESIDENT_DEVICE = True\n" + "from checks.vendor import COMPILED_VENDOR\n"
             + f"from x_neighbors.device_ops import {ops}\n"
@@ -969,7 +981,7 @@ def build__mojolearn_x_neighbors() -> PythonObject:
 
 
 def host_binding():
-    ops = ", ".join(f"op_{o[0]}" for o in OPS)
+    ops = ", ".join(f"op_{o[0]}" for o in OPS if o[0] not in NO_EXPORT)
     return (HDR + GEN + '"""CPU binding for `_mojolearn_x_neighbors`: the GPU binding\'s export names and\naddress contract over the host drivers x_neighbors/host_ops.mojo. HOST ONLY."""\n'
             + BIND_HEAD + "from x_neighbors.native_descriptor_host import XN_NATIVE_API\n" + "from x_neighbors.ocsvm_resident_native_host import OcHostResident as OcResidentBackend\ncomptime OC_RESIDENT_DEVICE = False\n" + "from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name\n"
             + f"from x_neighbors.host_ops import X_NEIGHBORS_HOST_SABOTAGE, {ops}\n"
@@ -1033,7 +1045,7 @@ def write_hand_maintained():
     a = t.index("# BEGIN GENERATED EXPORTS")
     b = t.index("# END GENERATED EXPORTS")
     names = ["x_neighbors_host_numeric_mode", "x_neighbors_host_vendor", "x_neighbors_host_column",
-             "x_neighbors_host_sabotage"] + [f"xn_{o[0]}" for o in OPS] + [f"xn_{c[0]}" for c in CUSTOM_OPS] + [f"xn_{k}" for k in OWN_DRIVERS] + ["x_neighbors_numeric_mode",
+             "x_neighbors_host_sabotage"] + [f"xn_{o[0]}" for o in OPS if o[0] not in NO_EXPORT] + [f"xn_{c[0]}" for c in CUSTOM_OPS] + [f"xn_{k}" for k in OWN_DRIVERS] + ["x_neighbors_numeric_mode",
                                                                             "x_neighbors_vendor",
                                                                             "x_neighbors_kpca_resident"]
     body = "# BEGIN GENERATED EXPORTS\n" + "".join(f'            "{x}",\n' for x in names) + "            "

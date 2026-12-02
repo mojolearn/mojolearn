@@ -96,7 +96,7 @@ def maxabs_fit(model: PythonObject, source: PythonObject, target: PythonObject, 
         var arena = xprep_storage(host+(0 if device_scratch else scratch),context)
         var sc = n*d
         var program = List[Int32]()
-        var ma = _maxabs_fit_program(program,True,work,fused,n,d,blocks,host,sc,dest)
+        var ma = _maxabs_fit_program(program,work,fused,n,d,blocks,host,sc,dest)
         xprep_run_caps(arena,host,scratch,PythonObject(None),0,program^,Python.tuple(Python.tuple(0,values)),entries,context,scaler_held_caps(held))
         maximum = xprep_take(arena[0],ma,d,0,context["output_context"])
         scale = xprep_take(arena[0],sc,d,0,context["output_context"])

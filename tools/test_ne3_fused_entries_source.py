@@ -26,7 +26,9 @@ def test_extra_operations_are_appended_and_generated():
     for path, expected in generated(ROOT).items():
         assert _read(path) == expected, path
     schema = _read('x_neighbors/descriptor_schema.mojo')
-    assert 'comptime XN_OPERATION_COUNT = 90' in schema
+    # The count follows the packed table (lane dead-ops, 2026-12-02: derived, it had gone stale at 90).
+    packed = int(re.search(r'comptime XN_MODE_OPERATION = (\d+)', schema).group(1))
+    assert f'comptime XN_OPERATION_COUNT = {packed + 1 + len(EXTRA)}' in schema
     # The auxiliary ids follow the packed table and the mode operation, so they
     # move when a packed op is removed (457fe9f524 dropped group_mean).
     first_aux = int(re.search(r'comptime XN_MODE_OPERATION = (\d+)', schema).group(1)) + 1
