@@ -117,6 +117,7 @@ struct SequentialKeys(Defaultable, Movable):
     var k_optimizer_codes: PythonObject
     var k_optimizer_m_: PythonObject
     var k_optimizer_v_: PythonObject
+    var k_optimizer_w_: PythonObject  # care-review-neural: interned once (was a PythonObject build a train_step)
     var k_params_: PythonObject
     var k_scalar_types: PythonObject
     var k_sched: PythonObject
@@ -216,6 +217,7 @@ struct SequentialKeys(Defaultable, Movable):
         self.k_optimizer_codes = PythonObject(None)
         self.k_optimizer_m_ = PythonObject(None)
         self.k_optimizer_v_ = PythonObject(None)
+        self.k_optimizer_w_ = PythonObject(None)
         self.k_params_ = PythonObject(None)
         self.k_scalar_types = PythonObject(None)
         self.k_sched = PythonObject(None)
@@ -247,7 +249,8 @@ struct SequentialKeys(Defaultable, Movable):
 # k__sequential_layer.
 # V5 (lane fp16-infer-1, 2026-11-29): the ops dict gained "predict_autocast".
 # V6 (lane fp16-infer-2, 2026-11-29): the ops dict lost "predict_autocast" (a V5 binary keeps its own table).
-comptime _SEQUENTIAL_KEYS = SharedSlot[SequentialKeys, "MojolearnSequentialKeysV6"]
+# V7 (lane care-review-neural, 2026-12-02): the struct gained k_optimizer_w_.
+comptime _SEQUENTIAL_KEYS = SharedSlot[SequentialKeys, "MojolearnSequentialKeysV7"]
 
 
 def _sequential_keys_fill(nk: UnsafePointer[SequentialKeys, MutUntrackedOrigin]) raises:
@@ -324,6 +327,7 @@ def _sequential_keys_fill(nk: UnsafePointer[SequentialKeys, MutUntrackedOrigin])
     nk[].k_optimizer_codes = py_key("optimizer_codes")
     nk[].k_optimizer_m_ = py_key("optimizer_m_")
     nk[].k_optimizer_v_ = py_key("optimizer_v_")
+    nk[].k_optimizer_w_ = py_key("optimizer_w_")
     nk[].k_params_ = py_key("params_")
     nk[].k_scalar_types = py_key("scalar_types")
     nk[].k_sched = py_key("sched")

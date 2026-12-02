@@ -950,13 +950,23 @@ struct DeviceExec(Exec, Movable):
         the executor moves."""
         return MutPointer[_SeqPool, MutUntrackedOrigin](unsafe_from_address=Int(self.own.unsafe_ptr()))
 
-    def _find(self, p: FP, n: Int) raises -> Tuple[Int, Int]:
+    @always_inline
+    def _find_at(self, p: FP, n: Int) -> Tuple[Int, Int]:
+        """_find without the refusal: (-1, 0) when no buffer this executor allocated holds [p, p + n)
+        (lane care-review-neural: autograd/block_step_ops.mojo _view tests a training session's storage with it,
+        where a raised and caught refusal built an error string a view, several views a block layer a step)."""
         var addr = Int(p)
         for i in range(len(self.base)):  # small-loop(base: buffers this Exec allocated): address-to-buffer lookup, no data
             var off = (addr - self.base[i]) // 4
             if addr >= self.base[i] and off + n <= self.size[i]:
                 return (i, off)
-        raise Error("sequence: a copy names no buffer this device Exec allocated")
+        return (-1, 0)
+
+    def _find(self, p: FP, n: Int) raises -> Tuple[Int, Int]:
+        var found = self._find_at(p, n)
+        if found[0] < 0:
+            raise Error("sequence: a copy names no buffer this device Exec allocated")
+        return found
 
     def upload(mut self, dst: FP, src: FP, n: Int) raises:
         var started = self.execution_profile.clock()

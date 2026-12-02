@@ -123,7 +123,7 @@ def sequential_save(mut mods: NativeModules, model: PythonObject, path: PythonOb
         buffers[4] = Int(py=sequential_address(py_item(fields, nk[].k__curve)))
         # lane stream-fits: centered RMSprop's third optimizer state buffer (record version 4)
         if nn_opt_keeps_third(ip[3], ip[4]):
-            third = py_get(fields, PythonObject("optimizer_w_"))
+            third = py_get(fields, nk[].k_optimizer_w_)
             if third is None:
                 raise Error("this model's centered RMSprop state has no optimizer_w_; fit it again before saving")
             buffers.append(Int(py=sequential_address(third)))
@@ -324,6 +324,6 @@ def sequential_load_checkpoint(mut mods: NativeModules, cls: PythonObject, path:
     if not export:
         py_setitem(fields, nk[].k_optimizer_m_, m)
         py_setitem(fields, nk[].k_optimizer_v_, v)
-        py_setitem(fields, PythonObject("optimizer_w_"), third)
+        py_setitem(fields, nk[].k_optimizer_w_, third)
         py_setitem(fields, nk[].k__curve, curve)
     return model

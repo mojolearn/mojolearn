@@ -266,10 +266,13 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             # lane nn-3d-infer: Sequential.sliding_window_inference (one native predict over the windows) on the
             # no-match path: its name is not in the family's shared operation table (bindings/sequential_keys_unpack.mojo,
             # which 23 bindings compile in), so py_op_code answers -1 and no operation of before pays a test
-            if operation == -1 and String(py=call[1]) == "sliding_window":
+            # care-review-neural: the no-match name is copied into a String once a call (the post-release wave's
+            # branches had converted call[1] up to three times on train_step's path, once a branch)
+            var name = String(py=call[1]) if operation == -1 else String()
+            if operation == -1 and name == "sliding_window":
                 sequential_session_settle(mods, model, context)  # lane p090n-resident
                 result = sequential_sliding_window(mods, model, args, context)
-            elif operation == -1 and String(py=call[1]) == "numeric_mode_used":
+            elif operation == -1 and name == "numeric_mode_used":
                 # lane mode-readback-2: Sequential.numeric_mode_used(), on the same no-match path (the shared
                 # table is unchanged; no operation of before pays a test): the tier word the route's binary
                 # reports (`x_sequence_numeric_mode`, the getter the route resolution checked against the
@@ -280,7 +283,6 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
                 # lane p090n-step: train_step, loss_and_grads, apply_gradients and forward (the training-mode
                 # forward), on the same no-match path (the shared table is unchanged; no operation of before pays a
                 # test): one native call each (bindings/sequential_step_pack.mojo)
-                var name = String(py=call[1])
                 var part = sequential_step_part(name)
                 if part >= 0:
                     result = sequential_step(mods, model, args, part, context)
