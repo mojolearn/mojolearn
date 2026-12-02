@@ -40,6 +40,8 @@ boosting loop that check does not run. DEVIATION 259.
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+# lane fast-trees (2026-12-02): `fast` NVIDIA/AMD opt-in arm (default OFF, False in identical)
+from gbdt.fast_pass_switches import FAST_NS_PREDICT_PACKED
 from gbdt.gpu_data.compressed_index_builder import CompressedIndexLayout
 from gbdt.methods.kernel_add_model_value import (
     ABMV_BLOCK,
@@ -262,7 +264,10 @@ def add_non_symmetric_tree_to_cursor(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GBDT_NS_PREDICT_PACKED_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (DELETE-OLD-PATH, EXP:2438 master old-path switch already deleted, rule e; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 931e7ca76a.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
-comptime IDN_NS_PREDICT_PACKED = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+comptime IDN_NS_PREDICT_PACKED = (
+    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    or FAST_NS_PREDICT_PACKED  # fast-only, -D MOJOLEARN_GBDT_FAST_NS_PREDICT_PACKED, default off
+)
 
 
 def add_non_symmetric_trees_packed(

@@ -388,6 +388,12 @@ from max.gpu import (
     thread_idx,
 )
 from core.accelerator_target import TARGET_HAS_AMD_GPU, TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
+# lane fast-trees (2026-12-02): `fast` NVIDIA/AMD opt-in arms (default OFF, False in identical)
+from ensemble.decisiontree.batched_levelalgo.fast_pass_switches import (
+    FAST_RF_HIST_SIMD_AGG,
+    FAST_RF_HIST_COLUMNS4_AMD,
+    FAST_RF_FBS_WARP,
+)
 from std.math import ceildiv
 from std.memory import stack_allocation
 from std.sys.compile import is_defined
@@ -492,6 +498,8 @@ comptime HIST_SPLIT_CANDIDATES_DEFAULT = BUILD_MODE == NUMERIC_IDENTICAL or (
     and (
         is_defined["MOJOLEARN_RF_SPLIT_CANDIDATES"]()
         or TARGET_HAS_APPLE_GPU
+        # lane fast-trees: the warp split kernel's candidate slots (the Apple FAST pair)
+        or FAST_RF_FBS_WARP
     )
 )
 """IDENTICAL, EVERY VENDOR (DEVIATION 5611, 2026-09-27): the node's split
@@ -2679,7 +2687,11 @@ are integers: the same per-bin totals in another order, so no bit moves.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path switch; EXP:2438 DELETED) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-38-trees.patch; record in docs/TOMBSTONES.md.
 
-comptime HIST_SIMD_AGG_DEFAULT = TARGET_HAS_APPLE_GPU or IDN_RF_HIST_SIMD_AGG
+comptime HIST_SIMD_AGG_DEFAULT = (
+    TARGET_HAS_APPLE_GPU
+    or IDN_RF_HIST_SIMD_AGG
+    or FAST_RF_HIST_SIMD_AGG  # fast NVIDIA/AMD, -D MOJOLEARN_RF_FAST_HIST_SIMD_AGG, default off
+)
 """Apple, FAST since 2026-09-25 and IDENTICAL since 2026-09-28: in the column-tile histogram, the lanes of a SIMD group
 whose bin equals lane 0's bin add their contributions with one SIMD sum and
 lane 0 issues ONE threadgroup atomic for them; the other lanes add as
@@ -2965,6 +2977,8 @@ def launch_build_histograms_kernel[
                         "MOJOLEARN_IDN_RF_HIST_COLUMNS4_AMD_OFF"
                     ]()
                 )
+                # lane fast-trees: fast AMD, -D MOJOLEARN_RF_FAST_HIST_COLUMNS4_AMD, default off
+                or FAST_RF_HIST_COLUMNS4_AMD
             )
             comptime TILE = (10 if is_defined[
                 "MOJOLEARN_RF_HIST_COLUMNS10"
@@ -3413,7 +3427,7 @@ def find_best_splits_kernel[
 comptime FBS_WARP_DEFAULT = (
     BUILD_MODE == NUMERIC_FAST
     and TARGET_HAS_APPLE_GPU
-)
+) or FAST_RF_FBS_WARP  # fast NVIDIA/AMD, -D MOJOLEARN_RF_FAST_FBS_WARP, default off
 """FAST on Apple: `find_best_splits` gives each (node, column) ONE SIMD
 group instead of a 128-thread block (`find_best_splits_warp_kernel`). The
 cumulative histogram is built in threadgroup memory (per-lane chunk sums,
