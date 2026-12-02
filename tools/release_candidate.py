@@ -627,6 +627,10 @@ def source_tree(work, commit, dry):
     if (tree / ".git").exists():
         head = sh("git", "-C", str(tree), "rev-parse", "HEAD", check=False)
         dirty = sh("git", "-C", str(tree), "status", "--porcelain", "--untracked-files=no", check=False)
+        # the identity records' own outputs are not source (2026-12-01: a staged Apple record running from this
+        # tree writes them per stage; the same rule as release.py _source_problem)
+        record_outputs = ("verification/records/identity/INDEX.tsv", "docs/verification/latest/auto/")
+        dirty = "\n".join(l for l in (dirty or "").splitlines() if not l.split(None, 1)[-1].startswith(record_outputs))
         if head != commit or dirty:
             raise SystemExit(f"candidate: {tree} is not a clean checkout of {commit}; "
                              f"git worktree remove --force {tree} and rerun")
