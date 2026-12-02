@@ -28,9 +28,11 @@ import release_github_build as rgb  # noqa: E402
 import bincache  # noqa: E402
 
 sys.argv = [sys.argv[0]]
-SPEC = importlib.util.spec_from_file_location("release", HERE / "release.py")
-rel = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(rel)
+# ONE release module per process: a second copy made here rebinds release_identity_wheels.StepFailed to
+# its own class (release.py does at import), so every other file's pytest.raises(release.StepFailed)
+# stopped catching the refusals once this file was collected (the full-suite run).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import release as rel  # noqa: E402
 C = "c" * 40
 WF = ROOT / ".github/workflows/release-linux-build.yml"
 

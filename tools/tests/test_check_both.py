@@ -8,6 +8,7 @@ carries what it says, MATCH and MISMATCH are decided by one compare, a MISMATCH 
 fast mode and a CPU-only install are refused before anything runs, and verify has no compare or print of its own.
 """
 import ast
+import contextlib
 import hashlib
 import importlib.util
 import json
@@ -274,7 +275,11 @@ def harness(batch="n/a:no row axis"):
     def probe_batch(fit, name, ml, Xh, alone, sabotage):
         return (batch, None) if batch.startswith("n/a") else (digest(fit.est.predict(Xh)), None)
 
+    # the harness's one lane call on a side and its device view (899e3c8e86: cross_check fits through
+    # harness.call_lane(lane, ml, "gpu", ...) and reads the CPU view through harness.device_view)
     return SimpleNamespace(LANES=dict(lin=lane), fixture=lambda fx: (X, None, None), heldout=lambda fx: held,
+                           call_lane=lambda name, ml, side, X, yc, yr, Xh=None: (lane(ml, X, yc, yr, Xh), ml),
+                           device_view=lambda ml, side, name=None: ml,
                            _save_load=lambda est: ("save", "load", ".npz"), _public_est=lambda lane, est: est,
                            _h=digest, _probe_batch=probe_batch, BATCH_ALONE=4, Fit=Fit,
                            cpu_model=lambda: "Test CPU 16-Core")
@@ -284,7 +289,9 @@ def verify_functions(monkeypatch):
     monkeypatch.setattr(cb, "side_environment",
                         lambda ml, side, describe_device=None, cpu_model=None, _real=cb.side_environment:
                         _real(ml, side, describe_device=LABELS["describe_device"], cpu_model=LABELS["cpu_model"]))
+    # vd: the device-side context the cells enter (`with vd.side("gpu")`, 899e3c8e86); the stub install has one device
     ns = dict(cb=cb, time=time, os=os, vref=SimpleNamespace(VENDOR_CLASS=dict(cuda="nvidia")),
+              vd=SimpleNamespace(side=lambda side: contextlib.nullcontext()),
               _require_forest_host_binding=lambda report: None)
     return source_functions("_verify_all.py", ("cross_check", "_cross_check_result", "format_cross_check"), ns)
 

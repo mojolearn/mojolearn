@@ -504,6 +504,7 @@ def reset_caches():
     if "lane_map_import_graph" in sys.modules:
         sys.modules["lane_map_import_graph"]._DERIVED = None
         sys.modules["lane_map_import_graph"]._CLOSURES.clear()
+        sys.modules["lane_map_import_graph"]._FILE_IMPORTS.clear()
     _door_routes.reset()
 
 
@@ -5189,6 +5190,14 @@ def _binding_names_in_uncached(rel, nodes):
         for node in ast.walk(top):
             if isinstance(node, ast.Call):
                 name = getattr(node.func, "attr", None) or getattr(node.func, "id", None)
+                if name == "register_basenames":
+                    # THE HOST GLUE SPLIT (c979a02a6b): each `_host_<family>.py` enters its rows of the basename
+                    # table `load_host_module(_HOST_BASENAMES[name])` reads (`_host_common.register_basenames`); the
+                    # table a family module registers is the bindings it loads, as the whole table was when
+                    # `_classical_host.py` held it
+                    for arg in node.args:
+                        if isinstance(arg, ast.Name):
+                            table_values(arg.id)
                 if name in _BINDING_CALLS:
                     for arg in node.args:
                         if isinstance(arg, ast.Constant):

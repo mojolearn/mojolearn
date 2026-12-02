@@ -81,9 +81,14 @@ def test_cross_compile_and_mac_commands_select_only_identical(tmp_path, monkeypa
     obj.gpu_smoke = lambda: False
     import mac_slot
     monkeypatch.setattr(mac_slot, "slot_count", lambda: 4)
+    # the Apple wheel builds on GitHub's runners by default (ff5d410eba): the modes ride on --modes
     obj.step_macos_build()
-    assert calls[1][1]["env"][modes.ENV] == "identical"
-    assert "--build-only" in calls[1][0]
+    assert calls[1][0][calls[1][0].index("--modes") + 1] == "identical"
+    # the laptop route (--macos-build-backend laptop) passes them in the build's environment
+    obj.args.macos_build_backend = "laptop"
+    obj.step_macos_build()
+    assert calls[2][1]["env"][modes.ENV] == "identical"
+    assert "--build-only" in calls[2][0]
 
 
 def test_new_tier_selection_cannot_reuse_legacy_completed_state(tmp_path, monkeypatch):

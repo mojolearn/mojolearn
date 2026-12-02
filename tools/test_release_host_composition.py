@@ -236,7 +236,7 @@ def test_pack_requires_receipt_and_attributes_only_the_selected_host(fixture, tm
             {row['leg'] + '/identical/' + f: root / 'identical' / f for f in DEVICE_FILES},
             {'libRuntime.so': root / '.libs/libRuntime.so'}, hc.decoded(row['manifest']),
             {name: root / 'host' / f for f, names in hc.host_plan().items() for name in names},
-            None, 'merged', {'host/' + hc.INDEX: root / 'host' / hc.INDEX}, {}))
+            None, 'merged', {'host/' + hc.INDEX: root / 'host' / hc.INDEX}))
     proofs = [b / 'build-provenance.json' for b in builds]
     options = dict(source_root=source, required={tuple(s['leg'].split('/')) for s in doc['sources']},
                    profile=pw.RELEASE_SPLIT_PROFILE)

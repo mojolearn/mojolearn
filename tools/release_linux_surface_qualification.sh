@@ -156,8 +156,17 @@ for name in sorted(all_bindings):
     if architecture:
         assert member.startswith(os.environ['MOJOLEARN_EXPECT_VENDOR'] + '/' + architecture['selected_architecture'] + '/')
     assert audit['extension_hashes'].get(member) == row['sha256'], ('Installed binary differs from wheel', member)
-    if name in getters:
-        row['mode_code'] = int(getattr(binding, getters[name])())
+    # Every binding reads its tier back: the table above, else the binding's own `<stem>_numeric_mode` or
+    # `x_<stem>_numeric_mode` (or an expansion binding's `<lane>_numeric_mode`), the getters the bindings export.
+    # Admission (check_linux_release_qualification MODE_READBACK) requires the readback of every binding but a few,
+    # and this list held only the first twenty, so geostat, nlme, pkpd, dart, decomp and the other newer bindings
+    # reached admission without one (lane tooling-tests-e, 2026-12-02).
+    stem = name[len('_mojolearn_'):] if name != '_mojolearn' else 'mojolearn'
+    getter = next((g for g in (getters.get(name), stem + '_numeric_mode', 'x_' + stem + '_numeric_mode',
+                               stem[len('x_'):] + '_numeric_mode' if stem.startswith('x_') else None)
+                   if g and hasattr(binding, g)), None)
+    if getter is not None:
+        row['mode_code'] = int(getattr(binding, getter)())
         assert row['mode_code'] == {'fast': 0, 'identical': 1}[os.environ['MOJOLEARN_NUMERIC_MODE']]
     else:
         row['mode_readback'] = 'unavailable; build provenance and functional gate required'

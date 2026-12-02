@@ -149,8 +149,11 @@ class CandidateSelectionTests(unittest.TestCase):
         write_candidate(self.ev, version, self.prev, self.rows(changed, reasons), rr.runtime_identity(self.facts))
 
     def plan(self, prev, candidates=None):
+        # the per-binding candidate choice; a release then makes its rows whole per family (a191e2a860,
+        # tools/test_release_reuse_families.py), which would build the whole family of each changed binding here
         return rr.make_plan(self.cur, self.cache, self.repo, host_toolchain=XCODE, prev=prev,
-                            evidence_root=self.ev if candidates is None else None, candidates=candidates)
+                            evidence_root=self.ev if candidates is None else None, candidates=candidates,
+                            families=False)
 
     def builds(self, plan):
         return sorted({r["name"] for r in rr.plan_rows(plan, decision="BUILD")

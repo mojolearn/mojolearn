@@ -96,19 +96,20 @@ def mojo_closure(script):
         shells = [Path(ROOT, script), Path(ROOT, BINDINGS, "build_host_family.sh")]
     else:
         roots, incs, shells = plan
+        if bincache._DIR_NAMES is None:
+            bincache.cache_directory_listings()   # the tree does not change in one run (lane_select.reset_caches)
         todo = list(roots)
         while todo:
             f = todo.pop()
             if f in files:
                 continue
             files.add(f)
-            for module, names in bincache.parse_imports(f.read_text(errors="replace")):
-                got = bincache.resolve(module, names, f, incs)
-                if got is None:
-                    scope = "tree"
-                    todo = []
-                    break
-                todo.extend(g.resolve() for g in got if g.resolve() not in files)
+            got = _file_imports(f, incs)
+            if got is None:
+                scope = "tree"
+                todo = []
+                break
+            todo.extend(g for g in got if g not in files)
     if scope == "tree":
         files = set(p.resolve() for p in bincache.tree_sources(ROOT))
     rels = {os.path.relpath(f, ROOT) for f in files}
@@ -117,6 +118,24 @@ def mojo_closure(script):
 
 
 _CLOSURES = {}
+#: (file, include roots) -> the resolved files its imports name, or None when one names this tree and nothing matches.
+#: The bindings' closures share most of their files (core/, checks/, the doors), so each file is read, parsed and
+#: resolved once per run, not once per binding (the 166 closures took about 2.6 s each, over 7 minutes, before).
+_FILE_IMPORTS = {}
+
+
+def _file_imports(f, incs):
+    key = (f, tuple(incs))
+    if key not in _FILE_IMPORTS:
+        out = set()
+        for module, names in bincache.parse_imports(f.read_text(errors="replace")):
+            got = bincache.resolve(module, names, f, incs)
+            if got is None:
+                out = None
+                break
+            out.update(g.resolve() for g in got)
+        _FILE_IMPORTS[key] = frozenset(out) if out is not None else None
+    return _FILE_IMPORTS[key]
 
 
 def binding_closure(name):

@@ -66,7 +66,9 @@ def test_census_overcredit_is_dropped():
 def test_removed_census_names_have_no_row():
     rows = _rows()
     assert "mojolearn.SmallMLPTrainer" not in rows
-    assert "mojolearn.SmallMLPTrainer" in cf.STALE
+    # the census was regenerated after wave D (51a37a5ce7) and no longer names it; a census name the package
+    # dropped is listed in STALE and never given a row
+    assert not set(cf.STALE) & set(rows)
 
 
 def test_unlisted_gap_and_stale_owed_row_fail(tmp_path):
@@ -83,5 +85,18 @@ def test_one_body_finds_restated_kernels_and_not_the_fixed_soft_pass():
     # the HDBSCAN soft pass's host column calls the kernels' bodies (lane cov-audit-all, 2026-12-01)
     assert not [h for h in hits if h[0] == "hdbscan/host/hdbscan_host_oracle.mojo"
                 and h[1].startswith(("soft_", "dist_membership", "exemplar_min_dist"))]
-    # a known restatement still listed (owed): k-means' host oracle names its device kernels in comments
-    assert any(h[0].startswith("cluster/host/") for h in hits)
+    # every listed restatement was converted (one-body-2, ce1d0a95da: 16 -> 0 rows)
+    assert hits == []
+
+
+def test_one_body_still_finds_a_restated_kernel(tmp_path, monkeypatch):
+    # the detector on a small tree: a host file naming a device kernel in a comment and never in code is a hit; one
+    # that calls it, or names it under the independent-oracle marker, is not
+    (tmp_path / "fam" / "host").mkdir(parents=True)
+    (tmp_path / "fam" / "device.mojo").write_text("def scale_kernel(x):\n    pass\ndef shift_kernel(x):\n    pass\n"
+                                                   "def other_kernel(x):\n    pass\n")
+    (tmp_path / "fam" / "host" / "oracle.mojo").write_text(
+        "# scale_kernel\nvar y = x * 2\nvar z = shift_kernel(x)\n" + cf.INDEPENDENT_ORACLE + " other_kernel\n")
+    monkeypatch.setattr(cf, "ROOT", tmp_path)
+    assert cf.mirrored_bodies(["fam/device.mojo", "fam/host/oracle.mojo"]) == [
+        ("fam/host/oracle.mojo", "scale_kernel", "fam/device.mojo")]

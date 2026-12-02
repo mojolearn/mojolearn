@@ -391,6 +391,7 @@ def test_release_plan_embeds_the_report_totals_line(tmp_path):
     r = release_with_rows(tmp_path, fake_ledger(), plan=True, plan_json=str(tmp_path / "plan" / "plan.json"),
                           dry_run=True, plan_columns="")
     r.plan_facts = lambda: dict(version="0.8.66", commit=r.commit, changes=[], groups={}, lanes={}, gates={}, notes=[])
+    r.plan = lambda: dict(families={})   # the family table reads the build plan of the (fake) commit
     r.release_plan()
     plan = json.loads((tmp_path / "plan" / "plan.json").read_text())
     assert plan["report_totals"].startswith("REPORT 0.8.66 passed=1 reused=1 failed=1 ")

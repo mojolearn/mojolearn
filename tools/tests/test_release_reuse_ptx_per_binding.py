@@ -96,8 +96,9 @@ class PlanTests(unittest.TestCase):
         return prev
 
     def plan(self, prev, evidence_root=None):
+        # per binding: a release then makes the rows whole per family (a191e2a860), which the families tests cover
         return rr.make_plan(self.cur, self.cache, self.repo, host_toolchain=dict(xcode="16"), prev=prev,
-                            evidence_root=evidence_root)
+                            evidence_root=evidence_root, families=False)
 
     def original_identity(self):
         """The set identity the leg that built the published PTX bytes recorded."""

@@ -312,6 +312,10 @@ def _cond_codes(text, cond, consts):
         joined = "\n".join(body)
         m = re.search(r"code >= ([A-Z0-9_]+) and code <= ([A-Z0-9_]+)", joined)
         allc = {k.group(1): int(k.group(2)) for k in re.finditer(r"^comptime ([A-Z0-9_]+) = (\d+)\b", text, re.M)}
+        # a bound named by another constant (nn_block_kinds: `comptime NBK_FIRST = LAYER_MAMBA1_BLOCK`)
+        for k in re.finditer(r"^comptime ([A-Z0-9_]+) = ([A-Z][A-Z0-9_]*)\s*(?:#.*)?$", text, re.M):
+            if k.group(2) in allc:
+                allc[k.group(1)] = allc[k.group(2)]
         if m and m.group(1) in allc and m.group(2) in allc:
             lo, hi = allc[m.group(1)], allc[m.group(2)]
             found |= {k for k, v in consts.items() if k.startswith("LAYER_") and lo <= v <= hi}
@@ -413,6 +417,11 @@ def check_delegate(path, text, admit, tables, blocks_text):
             m = re.match(r"^\s*(?:el)?if\b(.*):", line)
             if m:
                 named |= _cond_codes(text, m.group(1), consts)
+            # a body generic over its codes dispatches through a helper of the code (nn_block_kinds' nbk_forward:
+            # `var scode = nbk_step_code(code)`): the codes that helper maps are the rules
+            a = re.match(r"^\s*var\s+\w+(?:\s*:\s*\w+)?\s*=\s*(_?[a-z][a-z0-9_]*\(code\b.*)$", line)
+            if a:
+                named |= _cond_codes(text, a.group(1), consts)
         for code in counts:
             if code not in named:
                 problems.append(f"{path} {fn}: no rule for {code}")

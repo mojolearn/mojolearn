@@ -218,7 +218,7 @@ def test_packer_reports_original_sources_and_zero_new_compilations(fixture, tmp_
         {'cuda/sm_89/identical/' + f: root / 'identical' / f for f in DEVICE_FILES},
         {'libRuntime.so': root / '.libs/libRuntime.so'}, hc.decoded(proof['original_device']['manifest']),
         {name: root / 'host' / f for f, names in hc.host_plan().items() for name in names}, None, 'merged',
-        {'host/' + hc.INDEX: root / 'host' / hc.INDEX, 'identical/' + hc.INDEX: root / 'identical' / hc.INDEX}, {})
+        {'host/' + hc.INDEX: root / 'host' / hc.INDEX, 'identical/' + hc.INDEX: root / 'identical' / hc.INDEX})
     result = pw.release_inventory([s], [output / 'assembly-proof.json'], '0.8.57', source_root=source,
                                   required={('cuda','sm_89')}, profile=pw.RELEASE_SPLIT_PROFILE)
     assert result['sets']['cuda/sm_89']['origin'] == 'retained-composition'

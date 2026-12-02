@@ -309,7 +309,7 @@ def _pack_groups(directory, admission, tree, archive):
     import bincache
     provenance = directory / "cache-provenance"
     rows_ref = reference(provenance / "provenance.tsv")
-    refs, groups, generated = [rows_ref], {}, None
+    refs, groups, generated, skipped = [rows_ref], {}, None, {}
     for line in Path(rows_ref["path"]).read_text().splitlines():
         cells = line.split("\t")
         require(len(cells) == 6, "malformed packer cache provenance row")
@@ -317,7 +317,17 @@ def _pack_groups(directory, admission, tree, archive):
         require("build-failed" not in outcome and "declared-output-not-written" not in outcome,
                 "Apple pack has a failed or unwritten build: " + outcome)
         if not ("+built-cached" in outcome or "+built-not-cached:" in outcome):
-            continue  # hits and retained placements are not compilations in this run
+            # hits and retained placements are not compilations in this run: never admitted, but each member is
+            # named in the review with why (a pack that compiled nothing still says which requirement it missed)
+            for item in files.split(" "):
+                out = PurePosixPath(item.split("=", 1)[0])
+                if out.parts[:2] == ("python", "mojolearn") and len(out.parts) == 4 and out.suffix == ".so":
+                    index = f"mojolearn/{out.parts[2]}/_mojolearn_merged.json"
+                    members = ((json.loads(archive.read(index)).get("files") or {}).get(out.stem + ".so")
+                               if index in archive.namelist() else None) or []
+                    for name in members:
+                        skipped.setdefault((out.parts[2], name), outcome)
+            continue
         key_ref = reference(provenance / "keys" / (key + ".json")); refs.append(key_ref)
         fields = load(key_ref["path"])
         local = fields.get("local") or {}
@@ -362,7 +372,8 @@ def _pack_groups(directory, admission, tree, archive):
         groups[stem] = dict(tier=tier, members=sorted(members), key=key, toolchain=fields.get("toolchain"),
                             host_toolchain=local["host_toolchain"], build_env=fields.get("build_env") or {},
                             raw_sha256=raw[outputs[0]], wheel_sha256=sha_bytes(archive.read(member)), key_ref=key_ref)
-    return groups, refs
+    compiled = {(g["tier"], name) for g in groups.values() for name in g["members"]}
+    return groups, refs, {"%s/%s" % k: v for k, v in sorted(skipped.items()) if k not in compiled}
 
 
 def _pack_facts(root, producer):
@@ -395,10 +406,10 @@ def _pack_facts(root, producer):
     with zipfile.ZipFile(wheel_ref["path"]) as archive:
         require(not any(n.startswith("mojolearn/_adapters/") for n in archive.namelist()),
                 "the Mac wheel ships framework adapters: they were removed on 2026-11-30 (docs/TOMBSTONES.md)")
-        groups, refs = _pack_groups(directory, admission, tree, archive)
+        groups, refs, not_compiled = _pack_groups(directory, admission, tree, archive)
     return dict(producer="apple-pack", source_root=str(Path(root).resolve()), source_revision=revision,
                 compiler_sha256=admission["compiler_sha256"], host_toolchain=admission["host_toolchain"],
-                compiled_sources=dependencies, groups=groups,
+                compiled_sources=dependencies, groups=groups, not_compiled=not_compiled,
                 evidence=[proof_ref, launch_ref, dict(path=str(Path(wheel_ref["path"]).resolve()),
                                                       sha256=wheel_ref["sha256"])] + refs)
 
@@ -417,6 +428,16 @@ def _pack_collect(root, document, producer):
                 specs = ("compile-apple",)
             for spec in specs:
                 units[spec + "/" + key] = dict(what="binding", group=stem, binding_key=key)
+    for tier_name, outcome in (facts.get("not_compiled") or {}).items():
+        tier, name = tier_name.split("/", 1)
+        if tier == "host":
+            key = f"{MAC}/host/-/host/{name}"
+            specs = ("compile-apple", "compile-cpu") if cpu_target == MAC else ("compile-apple",)
+        else:
+            key = f"{MAC}/metal/apple/{tier}/{name}"
+            specs = ("compile-apple",)
+        for spec in specs:
+            units.setdefault(spec + "/" + key, dict(what="not-compiled", outcome=outcome, binding_key=key))
     configuration = dict(release_modes=["identical"], build_flags={},
                          dependency_context=dict(apple_toolchain=facts["host_toolchain"], cpu_target=MAC))
     return dict(source_revision=facts["source_revision"], facts=facts, units=units,
@@ -451,6 +472,8 @@ def _pack_binding_check(requirement_id, wanted, facts, unit):
 def _pack_check(requirement_id, wanted, facts, unit):
     if unit["what"] == "binding":
         return _pack_binding_check(requirement_id, wanted, facts, unit)
+    require(unit["what"] != "not-compiled", "the pack did not compile this binding in this run (packer outcome %s):"
+            " a cache hit or a retained placement is not a compilation" % unit.get("outcome"))
     require(False, "unsupported compile target/configuration")
 
 

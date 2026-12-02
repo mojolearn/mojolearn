@@ -152,7 +152,10 @@ def test_a_binding_table_read_as_code_routes_the_saved_model_classes():
     inference-only host bindings it names reach the map through that table,
     and a public class it subclasses routes to the host binding a saved model
     of it loads."""
-    names = lane_select._binding_names(os.path.join(lane_select.PKG, "_classical_host.py"))
+    # the host glue split one module per family (c979a02a6b): each registers its rows of the table
+    names = set()
+    for module in ("_host_cluster.py", "_host_kernel.py", "_host_linear.py"):
+        names |= lane_select._binding_names(os.path.join(lane_select.PKG, module))
     assert {"_mojolearn_gp_infer_host", "_mojolearn_hdbscan_infer_host", "_mojolearn_mixture_infer_host",
             "_mojolearn_estimators_host"} <= names, sorted(names)
     routes = lane_select.host_class_routes()

@@ -468,8 +468,12 @@ class IdentityOnWheels:
         freeze or release records it again; the entry path, or None (nothing recorded, or no key). LANES: what SRC
         recorded (default: every lane owed); STAGE: the stage it is (its name and stage key go into the manifest)."""
         import release_content_key as K
+        # the cheap refusals first: a dry run, no wheels or no results directory keep nothing, so they never plan the
+        # release (lanes_owed reads the family plan, which resolves the run's commit in git)
+        if self.dry or not wheels or not Path(src).is_dir():
+            return None
         lanes = self.lanes_owed(column) if lanes is None else list(lanes)
-        if self.dry or not lanes or not wheels or not Path(src).is_dir():
+        if not lanes:
             return None
         kind = self.ADVANCE_KIND[column]
         kcol = "nvidia" if column == "ptx" else column

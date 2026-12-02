@@ -1,4 +1,4 @@
-"""The board's GPU inference rows (*-decode, mlp-predict): tables, planning and
+"""The board's GPU inference rows (*-decode-n, mlp-predict): tables, planning and
 the ours runners' decode loops over fake public classes. CPU only; no
 bindings, no torch, no GPU launches."""
 import importlib.util
@@ -33,18 +33,18 @@ class Tables(unittest.TestCase):
                 self.assertEqual(n.DEVICE_OF[lane], 'cpu')
 
     def test_opponents(self):
+        # the one-call decode rows (69d8614b1d, 2026-11-30) replaced the per-token rows: every peer decodes one
+        # token per Python call, not comparable with one call, so no opponent is planned
         for v in n.VENDORS:
-            # mamba1/2-decode race mamba_ssm's own carried-state step (FAIRNESS FIX 2026-10-30, MambaSsmArm)
-            for lane in ('mamba1-decode', 'mamba2-decode'):
-                self.assertEqual(n.opponents(v, lane), tuple(n.MAMBA_SSM_VENDOR_ARMS.get(v, ())))
-            self.assertEqual(n.opponents(v, 'mamba3-decode'), ())
-            td = n.opponents(v, 'transformer-decode')
-            self.assertTrue(td and all('-compile-' not in a and '-cpu-' not in a for a in td))
+            for lane in GPU_INFER:
+                self.assertEqual(n.opponents(v, lane), ())
 
     def test_decode_quality_has_host_reference_or_nll(self):
-        for lane in ('transformer-decode', 'mamba1-decode', 'mamba2-decode', 'mamba3-decode'):
+        for lane in GPU_INFER:
             self.assertIn(lane, n.FORWARD_REFERENCE_LANES)
-        self.assertIn('decode calls', n.lane_settings('mamba2-decode')['clock'])
+        self.assertIn('ONE decode(x) call', n.lane_settings('mamba2-decode-n')['clock'])
+        self.assertEqual(set(n.ONE_CALL_DECODE.values()),
+                         {'transformer-decode', 'mamba1-decode', 'mamba2-decode', 'mamba3-decode'})
 
 
 class Planning(unittest.TestCase):
@@ -67,13 +67,13 @@ class _Session:
     def load_state(self):
         self.log.append(('load_state', self.state.cached_tokens))
 
-    def step(self, x):
-        self.state.cached_tokens += 1
+    def decode(self, x):
+        self.log.append(('decode', np.asarray(x).shape))
         return np.asarray(x) * 2
 
 
 class _StepBlock:
-    """A prior wheel's Mamba-2/3 block: public per-call step, no decode_session."""
+    """A prior wheel's Mamba-2/3 block: public per-call step, no decode_session (the decode rows refuse it)."""
     log = None
 
     def __init__(self, w, **kw):
@@ -135,7 +135,7 @@ class DecodeRunners(unittest.TestCase):
         return {'x': x, 'w:weight': np.ones(1, np.float32)}
 
     def test_resident_session_decode(self):
-        for lane in ('transformer-decode', 'mamba1-decode'):
+        for lane in ('transformer-decode-n', 'mamba1-decode-n'):
             self.log.clear()
             d = self.data(lane)
             r = n.OursBlock(lane, 'small', d)
@@ -147,17 +147,15 @@ class DecodeRunners(unittest.TestCase):
             self.assertEqual(sum(e[0] == 'open' for e in self.log), 1)   # weights once
             self.assertEqual([e for e in self.log if e[0] == 'load_state'],
                              [('load_state', 0), ('load_state', 0)])    # zero reset per round
+            # ONE decode(x) call per round for all L tokens
+            self.assertEqual([e for e in self.log if e[0] == 'decode'], [('decode', d['x'].shape)] * 2)
             self.assertEqual(len(r.digest()), 16)
 
-    def test_per_call_step_decode(self):
-        for lane in ('mamba2-decode', 'mamba3-decode'):
-            self.log.clear()
-            d = self.data(lane)
-            r = n.OursBlock(lane, 'small', d)
-            r.call()
-            r.call()
-            np.testing.assert_array_equal(r.outputs()['y'], d['x'] * 3)
-            self.assertEqual([e for e in self.log if e[0] == 'allocate'], [('allocate', 2)] * 2)
+    def test_a_block_without_decode_session_is_refused(self):
+        # the prior-wheel per-call step fallback went with the per-token rows (69d8614b1d)
+        for lane in ('mamba2-decode-n', 'mamba3-decode-n'):
+            with self.assertRaisesRegex(RuntimeError, 'needs the public decode_session'):
+                n.OursBlock(lane, 'small', self.data(lane))
 
 
 if __name__ == '__main__':
