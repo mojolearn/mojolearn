@@ -5,10 +5,11 @@ only new files; every edit below is to a shared or existing file, exact. Release
 Public name: `mojolearn.survx.RandomSurvivalForest` (module `python/mojolearn/_survx_rsf.py`). Nothing here is compiled
 or run yet.
 
-## 1. The forest's host builder (the CPU column): apply the patch
+## 1. The forest's host builder (the CPU column): DONE
 
-`git apply survx/registration/rf_oracle_logrank.patch` (checked with `git apply --check` against the lane's head). It
-edits `ensemble/host/rf_oracle.mojo`: imports `survx.rsf_body.rsf_host_logrank_gain`; adds `comptime RF_LOGRANK = 8`;
+The edit is in `ensemble/host/rf_oracle.mojo` (applied during registration; the patch file
+`survx/registration/rf_oracle_logrank.patch` was deleted by lane bugfix-f on 2026-12-02 because it no longer applied,
+its every line being in the file already). The edit imports `survx.rsf_body.rsf_host_logrank_gain`; adds `comptime RF_LOGRANK = 8`;
 admits it in `rf_host_check_params` (both the range test and the classification criterion test); adds the branch
 `elif classification and criterion == RF_LOGRANK: gain = rsf_host_logrank_gain(counts, i, nb, n_classes)` in
 `_node_best_split`. No existing criterion's path changes (no bits change for any forest). Every binding that compiles

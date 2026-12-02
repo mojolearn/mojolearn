@@ -28,7 +28,9 @@ def mc_tri_to_rows_kernel(
 ):
     """dst[bin_count * r (r + 1) / 2 + leaf * (r + 1) + c] = src[leaf * tri + r (r + 1) / 2 + c], c <= r:
     the reduced lower triangle (layout 1, `d_multi_stats` after one reduce over `tri` planes) in the
-    per-row stash layout 0 the row loop writes. One thread per (leaf, cell). A byte move: no value changes."""
+    per-row stash layout 0 the row loop writes. One thread per (leaf, cell). A byte move: no value changes.
+    `multiclass_one_step_kernel` reads this at an `n_leaves` stride; its one launch site is gated on
+    `oracle.bin_count == n_leaves` (the stash stride invariant, doc_parallel_boosting.mojo)."""
     var tri = Int(tri_in)
     var bin_count = Int(bin_count_in)
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)

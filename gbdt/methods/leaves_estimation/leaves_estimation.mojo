@@ -392,6 +392,10 @@ def multiclass_one_step_kernel(
       `grad_stats[leaf * cursor_dim + d]`: `sum(der)` of class plane `d`;
       `hess_stats`: Hessian row `r` (columns `0..r`) at offset
       `n_leaves * r (r + 1) / 2`, `[leaf * (r + 1) + c]`.
+    The writers stride by the oracle's `bin_count`; the one caller
+    (`doc_parallel_boosting`, the `mc_one_step_device` gate) launches this
+    only when `oracle.bin_count == n_leaves`, the stash stride invariant
+    stated there. No other launch site may exist without that check.
 
     The host walker, step for step (doubles are `UInt64` bit patterns):
       gradient[d] = double(der[d]);  gradient[k-1] = -(0 + der[0] + ...)

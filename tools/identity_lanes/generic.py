@@ -364,6 +364,11 @@ def _generic_recipe(name, Xp, ycp, yrp):
         # coverage-survx-aft-newton-candidate, coverage-geostat-model-spherical) name these lanes. checks_generic.py
         # spells the survx ones too (VariogramModel has no `check`). Bits change on those lanes (RECORD OWED; none had
         # a reference).
+        # lane bugfix-f (2026-12-02): GaussianHMM at two hidden states (its default n_components=1 has a 1 x 1
+        # transition matrix fixed at 1.0 and no posterior to split, so no fault in the transition or forward-backward
+        # math could move its lanes: coverage-seqmc-hmm-cpu / -gpu); diagonal covariances, five Baum-Welch rounds.
+        # The means start at evenly spaced fixture rows (no draw). Bits change on generic-*-seqmc (RECORD OWED).
+        "GaussianHMM": lambda: {"params": {"n_components": 2, "n_iter": 5}},
         "RandomSurvivalForest": lambda: {"params": {"n_estimators": 8}, "fit": (Xp, surv())},
         "WeibullAFTFitter": lambda: {"fit": (Xp, yrp)},
         "ExponentialAFTFitter": lambda: {"fit": (Xp, yrp)},

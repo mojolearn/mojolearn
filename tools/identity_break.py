@@ -2032,6 +2032,11 @@ LANE_REVISIONS = {
     "trees-adaboost-reg-score": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
     "trees-calibrated-score": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
     "trees-adaboost-clf-methods": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    # lane bugfix-f, 2026-12-02: GaussianHMM fits at two hidden states in the generic recipes
+    "generic-params-seqmc": "bugfix-f-20261202-1",  # lane bugfix-f (NON_SIZE_REVISIONS)
+    "generic-attrs-seqmc": "bugfix-f-20261202-1",  # lane bugfix-f (NON_SIZE_REVISIONS)
+    "generic-pickle-seqmc": "bugfix-f-20261202-1",  # lane bugfix-f (NON_SIZE_REVISIONS)
+    "generic-digest-seqmc": "bugfix-f-20261202-1",  # lane bugfix-f (NON_SIZE_REVISIONS)
 }
 
 
@@ -2893,6 +2898,10 @@ NON_SIZE_REVISIONS = {
     "trees-adaboost-reg-score": ("2026-12-02 (lane light-fixtures): its base lane trees-adaboost-reg fits on 2113 rows (was 20000), so the scored estimator moved; the 256 scored rows unchanged"),
     "trees-calibrated-score": ("2026-12-02 (lane light-fixtures): its base lane trees-calibrated fits on 2113 rows (was 7001), so the scored estimator moved; the 256 scored rows unchanged"),
     "trees-adaboost-clf-methods": ("2026-12-02 (lane light-fixtures): its base lane trees-adaboost-clf fits on 2113 rows (was 20000), so the probed estimator moved; the probed rows unchanged"),
+    "generic-params-seqmc": ("2026-12-02 (lane bugfix-f): GaussianHMM runs at n_components=2, n_iter=5 (was the default one state, whose transition math is the constant 1.0); fixture sizes unchanged"),
+    "generic-attrs-seqmc": ("2026-12-02 (lane bugfix-f): GaussianHMM runs at n_components=2, n_iter=5 (was the default one state, whose transition math is the constant 1.0); fixture sizes unchanged"),
+    "generic-pickle-seqmc": ("2026-12-02 (lane bugfix-f): GaussianHMM runs at n_components=2, n_iter=5 (was the default one state, whose transition math is the constant 1.0); fixture sizes unchanged"),
+    "generic-digest-seqmc": ("2026-12-02 (lane bugfix-f): GaussianHMM runs at n_components=2, n_iter=5 (was the default one state, whose transition math is the constant 1.0); fixture sizes unchanged"),
 }
 
 
