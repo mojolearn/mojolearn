@@ -399,11 +399,15 @@ comptime OP_DOOR_COUNT = 7
 #                 (python/mojolearn/_native_trees_bridge.py) serves the tree ensembles, whose operations are the tree
 #                 door's, and the estimators that hold a member (Bagging*, AdaBoost*, DART*, Voting*, ...), whose
 #                 operations are the composition door's
-#   "host"        OP_DOOR_TREES and OP_DOOR_COMPOSITION: the explicit CPU host models and saved-model inference
-#                 (python/mojolearn/_host_common.py): `host_infer_*`, `host_tree_*` (tree door) and the archive readers
-#                 `host_archive_*` (composition door)
 #   "composition" OP_DOOR_COMPOSITION: `load(path)` of every public estimator (`host_archive_load`,
-#                 python/mojolearn/_native_archive_bridge.py) and the composition estimators' own modules
+#                 python/mojolearn/_native_archive_bridge.py), the composition estimators' own modules, and the
+#                 explicit CPU host models and saved-model inference (python/mojolearn/_host_common.py: the host
+#                 saved-model block, `host_infer_*`, `archive_infer_*`, `archive_knn_*`, the density operations and
+#                 the archive readers `host_archive_*`). TOMBSTONE (lane untangle-loads-2, 2026-12-02): the glue
+#                 family "host" (OP_DOOR_TREES and OP_DOOR_COMPOSITION) is retired: the host saved-model block left the
+#                 tree door for the composition door, so its set was "composition"'s, and the tree door it added put
+#                 `_mojolearn_runtime_trees_host` into the host model of every family. The tree twins (`host_tree_*`,
+#                 python/mojolearn/_forest_host.py) connect "trees" themselves. Code recoverable at 55f7b25ed1.
 #   "kernel"      OP_DOOR_FAMILY: `family_km_*`, `family_svm_*`, `family_svc_*`, `family_gp_*` (and the two context
 #                 forwards `family_msel_*`, `family_mani_*`, which no package module passes through this entry today:
 #                 model selection and manifold call their own hosts' entries)
@@ -421,7 +425,7 @@ comptime OP_DOOR_COUNT = 7
 # imported, which connected that family's set. The linear, prep, decomposition, series and neural glue pass no
 # operation of a door: they connect none (their `load` connects "composition" through the archive bridge).
 #: The number of glue families (`classical_glue_family`).
-comptime CLASSICAL_GLUE_FAMILIES = 9
+comptime CLASSICAL_GLUE_FAMILIES = 8
 
 
 def classical_glue_family(index: Int) -> String:
@@ -430,20 +434,18 @@ def classical_glue_family(index: Int) -> String:
     if index == 0:
         return "trees"
     if index == 1:
-        return "host"
-    if index == 2:
         return "composition"
-    if index == 3:
+    if index == 2:
         return "kernel"
-    if index == 4:
+    if index == 3:
         return "cluster"
-    if index == 5:
+    if index == 4:
         return "metrics"
-    if index == 6:
+    if index == 5:
         return "linalg"
-    if index == 7:
+    if index == 6:
         return "parallel"
-    if index == 8:
+    if index == 7:
         return "family"
     return ""
 
@@ -452,7 +454,7 @@ def classical_glue_doors(family: String) -> Int:
     """The door set of a glue family: bit `d` set for door `OP_DOOR_*` == d. -1 for a name that is not a glue
     family (python/mojolearn/_native_classical_bridge.py refuses it; tools/lane_select.py charges every door)."""
     comptime assert OP_DOOR_COUNT == OP_DOOR_PARALLEL + 1, "operation doors: OP_DOOR_PARALLEL is the last door"
-    if family == "trees" or family == "host":
+    if family == "trees":
         return (1 << OP_DOOR_TREES) | (1 << OP_DOOR_COMPOSITION)
     if family == "composition":
         return 1 << OP_DOOR_COMPOSITION
@@ -664,7 +666,7 @@ struct OperationTable(Defaultable, Movable):
     var doors: List[Int]
     # What the classical door's STRING path acts on for each name (bindings/classical_native_pack.mojo
     # `classical_operation_leaf`), resolved once here (lane sc-hotpath-fix-1, 2026-11-28): this door's own leaf; for
-    # the five host archive readers the composition door's leaf (they are compiled there: it was a two-compare
+    # the host saved-model block (the five host archive readers until lane untangle-loads-2) the composition door's leaf (they are compiled there: it was a two-compare
     # test on every string call, Ridge's included); for another door's name that door's leaf. `leaves` and
     # `doors` are unchanged, so every refusal that reads them is the one it was.
     var sent: List[Int]

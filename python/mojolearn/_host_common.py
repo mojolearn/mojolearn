@@ -48,14 +48,20 @@ from . import _native_host_archive_bridge, _native_host_archive_predict
 from . import _classical_owner
 from ._classical_owner import _CLASSICAL, _native_classical
 
-# The doors of the operations the host models and the saved-model inference
-# pass (`host_infer_*`, `host_tree_*`: tree door; `host_archive_*`: composition
-# door), connected at this module's import, which every host module imports
-# (lane family-door-1, 2026-11-28: bindings/native_operation_codes.mojo
-# `classical_glue_doors`, "host"). An install without the compiled owner
-# connects nothing: its entry already raises what is missing.
+# The door of the operations the host models and the saved-model inference
+# pass (the host saved-model block: `host_infer_*`, `archive_infer_*`,
+# `archive_knn_*`, the density operations, `host_bound_hash`, `host_archive_*`),
+# connected at this module's import, which every host module imports (lane
+# family-door-1, 2026-11-28: bindings/native_operation_codes.mojo
+# `classical_glue_doors`). It is the composition door (lane untangle-loads-2,
+# 2026-12-02): the block was the tree door's, and the glue family "host" this
+# module named connected the tree door too, so the host model of every family
+# loaded `_mojolearn_runtime_trees_host`. The tree twins' `host_tree_*`
+# operations are the tree door's; `_forest_host` connects "trees" itself. An
+# install without the compiled owner connects nothing: its entry already
+# raises what is missing.
 if "classical_unavailable" not in _CLASSICAL:
-    _native_classical_bridge.connect_doors("host")
+    _native_classical_bridge.connect_doors("composition")
 
 #: The module path the host classes are known by: `cls.__module__`, the name
 #: pickles and reprs carry, the module the class connections scan

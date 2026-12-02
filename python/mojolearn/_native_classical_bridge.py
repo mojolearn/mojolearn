@@ -142,7 +142,7 @@ _DOORS_CONNECTED = set()
 def connect_doors(*families):
     """Connect the host bindings behind the doors of the named glue families
     (bindings/native_operation_codes.mojo `classical_glue_doors`: "trees",
-    "host", "composition", "kernel", "cluster", "metrics", "linalg",
+    "composition", "kernel", "cluster", "metrics", "linalg",
     "parallel", "family"), once per family per process, at the import of the
     family's module and never on a call (lane family-door-1, 2026-11-28).
 

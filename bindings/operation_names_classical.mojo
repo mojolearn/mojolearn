@@ -51,7 +51,8 @@ comptime CLASSICAL_OPN_PREDICT = 22
 comptime CLASSICAL_OPN_SCORE = 23
 comptime CLASSICAL_OPN_NUMERIC_MODE_USED = 24
 comptime CLASSICAL_OPN_VENDOR_USED = 25
-# The tree door's (bindings/classical_trees_door.mojo `_trees_leaf`).
+# The host saved-model block: the composition door's (bindings/classical_composition_door.mojo
+# `_composition_leaf`; the tree door's `_trees_leaf` until lane untangle-loads-2, 2026-12-02).
 comptime CLASSICAL_OPN_HOST_KDE_FIT = 26
 comptime CLASSICAL_OPN_HOST_IFOREST_FIT = 27
 comptime CLASSICAL_OPN_HOST_DENSITY_SAVE = 28
@@ -77,9 +78,11 @@ comptime CLASSICAL_OPN_HOST_INFER_INVERSE_TRANSFORM = 46
 comptime CLASSICAL_OPN_HOST_INFER_SCORE = 47
 comptime CLASSICAL_OPN_HOST_INFER_SCORE_SAMPLES = 48
 
-#: The first leaf the classical door forwards to the tree door.
+#: The first leaf of the host saved-model block, which the classical door forwards to the composition door
+#: (bindings/classical_door_routes.mojo `classical_composition_classical_leaf`; the tree door's until lane
+#: untangle-loads-2, 2026-12-02; the name is kept, the leaves did not move).
 comptime CLASSICAL_TREES_FIRST = CLASSICAL_OPN_HOST_KDE_FIT
-#: The first leaf the tree door forwards by name (host_inference_operation).
+#: The first leaf the composition door forwards by name (host_inference_operation).
 comptime CLASSICAL_INFER_FIRST = CLASSICAL_OPN_HOST_INFER_PREDICT
 #: `classical_operation_leaf` answers for a table name of another door: a
 #: `trees_*` / `host_tree_*` name (the tree door) or a `family_*` name.
