@@ -207,9 +207,11 @@ CPU_NOT_APPLICABLE = {
         'test_device_row_failure_releases_operation_slots_and_retains_scope_owner[True]': 'GPU ranges/store ABI is not applicable to the CPU facade',
         'test_every_owned_release_is_attempted_and_primary_error_is_retained[False]': 'GPU ranges/store ABI is not applicable to the CPU facade',
         'test_every_owned_release_is_attempted_and_primary_error_is_retained[True]': 'GPU ranges/store ABI is not applicable to the CPU facade',
-        'test_resident_class_hooks_are_refused_before_cache_allocation[dict]': 'GPU ranges/store ABI is not applicable to the CPU facade',
-        'test_resident_class_hooks_are_refused_before_cache_allocation[finalizer]': 'GPU ranges/store ABI is not applicable to the CPU facade',
-        'test_resident_class_hooks_are_refused_before_cache_allocation[base]': 'GPU ranges/store ABI is not applicable to the CPU facade',
+        # arena unit E (8a8f454229, 2026-11-21) replaced test_resident_class_hooks_are_refused_before_cache_allocation
+        # [dict|finalizer|base] by these two; the stale names left them undeclared and the CPU column read the unit
+        # incomplete (0.9.1.dev0+669a8529a4d4, GitHub run 46795664938)
+        'test_resident_scope_caches_are_native_and_reach_no_class_hook[finalizer]': 'GPU ranges/store ABI is not applicable to the CPU facade',
+        'test_resident_scope_caches_are_native_and_reach_no_class_hook[getattribute]': 'GPU ranges/store ABI is not applicable to the CPU facade',
     },
     "test_robust_scaler_native_transport.py": {
         'test_every_owned_release_is_attempted_and_primary_error_is_retained[False]': "GPU ranges/store ABI is not applicable to the CPU facade",
@@ -218,9 +220,11 @@ CPU_NOT_APPLICABLE = {
         'test_resident_snapshot_counters_and_slot_lifetime_are_preserved[True]': "GPU ranges/store ABI is not applicable to the CPU facade",
         'test_device_row_failure_releases_operation_slots_and_retains_scope_owner[False]': "GPU ranges/store ABI is not applicable to the CPU facade",
         'test_device_row_failure_releases_operation_slots_and_retains_scope_owner[True]': "GPU ranges/store ABI is not applicable to the CPU facade",
-        'test_resident_class_hooks_are_refused_before_cache_allocation[dict]': "GPU ranges/store ABI is not applicable to the CPU facade",
-        'test_resident_class_hooks_are_refused_before_cache_allocation[finalizer]': "GPU ranges/store ABI is not applicable to the CPU facade",
-        'test_resident_class_hooks_are_refused_before_cache_allocation[base]': "GPU ranges/store ABI is not applicable to the CPU facade",
+        # arena unit E (8a8f454229, 2026-11-21) replaced test_resident_class_hooks_are_refused_before_cache_allocation
+        # [dict|finalizer|base] by these two; the stale names left them undeclared and the CPU column read the unit
+        # incomplete (0.9.1.dev0+669a8529a4d4, GitHub run 46795664938)
+        'test_resident_scope_caches_are_native_and_reach_no_class_hook[finalizer]': "GPU ranges/store ABI is not applicable to the CPU facade",
+        'test_resident_scope_caches_are_native_and_reach_no_class_hook[getattribute]': "GPU ranges/store ABI is not applicable to the CPU facade",
     },
     "test_training_device_native_rollback.py": {
         'test_native_device_allocation_refusal_destroys_prepared_owner_without_python': "training device rollback requires the GPU binding",
@@ -240,8 +244,16 @@ CPU_NOT_APPLICABLE = {
         'test_native_training_cleanup_survives_import_shutdown[shutdown]': "training device arrays require the GPU binding"
     },
     "test_native_owner_qualification.py": {
-        "test_failed_native_sequence_transfer_releases_allocated_handle[seq_tensor_upload]": CPU_RESIDENT_SKIP,
-        "test_failed_native_sequence_transfer_releases_allocated_handle[seq_tensor_copy]": CPU_RESIDENT_SKIP,
+        # one case since the seq_tensor_upload/seq_tensor_copy parametrize was dropped (dd70fb250f); the stale
+        # parametrized names left it undeclared (0.9.1.dev0+669a8529a4d4, GitHub run 46795664938)
+        "test_failed_native_sequence_transfer_releases_allocated_handle": CPU_RESIDENT_SKIP,
+    },
+    # the resident Samba forward is a device route (training/samba_resident.mojo); the host route of a CPU build
+    # records no forward route, and these three skip with exactly these reasons there (the rest of the file runs)
+    "test_samba_inference_native.py": {
+        "test_device_stateless_forward_takes_the_resident_route": "host route: no device forward route on this build",
+        "test_resident_forward_uploads_unchanged_weights_once": "no resident forward on this build",
+        "test_resident_forward_two_models_alternating_upload_once_each": "no resident forward on this build",
     },
     "test_sequence_shutdown_native.py": {
         "test_sequence_cleanup_without_imports[shutdown]": CPU_RESIDENT_SKIP,

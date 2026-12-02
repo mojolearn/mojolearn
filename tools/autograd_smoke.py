@@ -64,6 +64,10 @@ tool never builds), then `run` starts each entry with a 5 s timer:
     python3 tools/autograd_smoke.py build-commands --vendor nvidia --mojo MOJO --bin-dir DIR
     python3 tools/autograd_smoke.py run --vendor nvidia --bin-dir DIR --python PY --out FILE.json
 
+The timer times OUR code: a probe that needs third-party setup first (torch import, torch.onnx.export, a published
+weight download: import-torch-smoke, real-model-smoke) prints SMOKE_SETUP_BEGIN / SMOKE_SETUP_END around it and the
+timer pauses there, that span bounded on its own by SETUP_TIMEOUT_S (past it: `failed`, our code not reached).
+
 A row is `ok` (exited 0 inside its timer), `STARTED` (still running at the timer: it started, no
 verdict), `failed` (non-zero exit, with its last lines) or `not built` (no binary: refused by name,
 never a pass); a probe that prints a `SKIPPED <reason>` line reads `SKIPPED` (never silence, never
@@ -162,10 +166,11 @@ ENTRIES = (
     {"name": "import-model-smoke", "probe": "import",
      "what": "mojolearn.import_model of a tiny ONNX file written in process, then one Program.run"},
     # 2026-10-20 (lane ag-torch-twins; 2026-10-22 two-step): a torch module through ONNX; RUN or SKIPPED, never silent
-    {"name": "import-torch-smoke", "torch": True, "probe": "import-torch",
+    # "setup": the probe brackets its third-party setup with SETUP_BEGIN / SETUP_END and the timer pauses there
+    {"name": "import-torch-smoke", "torch": True, "probe": "import-torch", "setup": True,
      "what": "a tiny torch module exported with torch.onnx.export, the file imported, then one Program.run (SKIPPED without torch)"},
     # 2026-10-20 (lane ag-real-models): a real pretrained model, tools/real_model_import.py in miniature
-    {"name": "real-model-smoke", "torch": True, "probe": "real-model",
+    {"name": "real-model-smoke", "torch": True, "probe": "real-model", "setup": True,
      "what": "torchvision squeezenet1_1 (published weights) exported at 1x3x64x64, imported, one Program.run"},
 )
 
@@ -377,10 +382,12 @@ def probe_import_torch():
     # leads with torch/lib (python/mojolearn/_rocm_runtime.py); real-model-smoke already
     # imports mojolearn first.
     import mojolearn
+    print(SETUP_BEGIN + " torch import, module build, torch.onnx.export", flush=True)
     try:
         import torch
         import torch.onnx  # noqa: F401
     except Exception as exc:  # torch absent, or without its ONNX exporter
+        print(SETUP_END, flush=True)
         print("SKIPPED no torch (%s: %s)" % (type(exc).__name__, str(exc)[:160]), flush=True)
         if os.environ.get("MOJOLEARN_REQUIRE_TORCH") == "1":
             print("SMOKE_FAIL import-torch MOJOLEARN_REQUIRE_TORCH=1 and torch does not import")
@@ -403,6 +410,7 @@ def probe_import_torch():
         path = os.path.join(tmp, "module.onnx")
         with torch.no_grad():
             torch.onnx.export(module, (torch.from_numpy(x),), path, opset_version=17)
+        print(SETUP_END, flush=True)
         model = mojolearn.import_model(path)
     y = model.run(x)
     y = np.asarray(y[0] if isinstance(y, (list, tuple)) else y)
@@ -426,10 +434,12 @@ def probe_real_model():
     spec = importlib.util.spec_from_file_location("real_model_import", ROOT / "tools" / "real_model_import.py")
     rm = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(rm)
+    print(SETUP_BEGIN + " torch/torchvision import, published weights download, torch.onnx.export", flush=True)
     try:
         import torch  # noqa: F401
         import torchvision  # noqa: F401
     except ImportError as exc:
+        print(SETUP_END, flush=True)
         # The CPU column installs no torch: the framework interop runs on a GPU (the adapters refuse
         # MOJOLEARN_VENDOR=cpu by design), so there it reads SKIPPED with the reason, like import-torch-smoke.
         if mojolearn.vendor() == "cpu" and os.environ.get("MOJOLEARN_REQUIRE_TORCH") != "1":
@@ -442,6 +452,7 @@ def probe_real_model():
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         path, shapes, arrays, _ = rm.source_torchvision(model, 1, 7, {}, tmp)
+        print(SETUP_END, flush=True)
         try:
             prog = mojolearn.import_model(path, shapes=shapes)
         except UnsupportedModel as e:
@@ -587,29 +598,83 @@ def _tail(path, n=6, width=300):
     return [l[:width] for l in lines[-n:]]
 
 
-def start(cmd, log, timeout, env=None, cwd=None):
+def _kill_group(proc):
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(proc.pid, sig)
+        except ProcessLookupError:
+            break
+        try:
+            proc.wait(timeout=2)
+            break
+        except subprocess.TimeoutExpired:
+            continue
+
+
+#: the markers a probe prints around THIRD-PARTY setup (torch / torchvision import, torch.onnx.export, a published
+#: weight download): the smoke timer is paused between them, so the 5 s "does it start" (Andrew, 2026-10-14) times
+#: our code only. 0.9.1.dev0+669a8529a4d4 NVIDIA gate (2026-12-02): import-torch-smoke printed its SMOKE_DIGEST at
+#: 5.5 s, most of it torch import + export, and real-model-smoke was still downloading squeezenet weights at 5 s;
+#: both read STARTED. Our part (interpreter start, binding readback, import mojolearn, import_model, Program.run)
+#: still runs on the entry's own timer, so a hang in our import or run still reads STARTED and a crash `failed`.
+SETUP_BEGIN = "SMOKE_SETUP_BEGIN"
+SETUP_END = "SMOKE_SETUP_END"
+#: the bound on one third-party setup span (a cold torch import + export + a ~5 MB weight download on a slow link);
+#: past it the row is `failed` with a detail naming the setup, never a pass (our code was never reached)
+SETUP_TIMEOUT_S = 300
+
+
+def start(cmd, log, timeout, env=None, cwd=None, setup_timeout=0, timing=None):
     """(status, rc, seconds): ok / STARTED / failed for one bounded start; the process group is
-    killed at the timer."""
+    killed at the timer. SETUP_TIMEOUT > 0: the timer is paused while the process is between a
+    SETUP_BEGIN and a SETUP_END line of its log (third-party setup), each such span bounded by
+    SETUP_TIMEOUT; TIMING (a dict) receives setup_seconds and, on that bound, setup_timed_out."""
     t0 = time.time()
     if timeout <= 0:
         return "failed", 124, 0.0
+    timing = {} if timing is None else timing
     with open(log, "ab", buffering=0) as stream:
+        pos = os.fstat(stream.fileno()).st_size
         proc = subprocess.Popen(cmd, stdout=stream, stderr=subprocess.STDOUT, start_new_session=True,
                                 env=env, cwd=cwd)
-        try:
-            rc = proc.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            rc = None
-            for sig in (signal.SIGTERM, signal.SIGKILL):
-                try:
-                    os.killpg(proc.pid, sig)
-                except ProcessLookupError:
+        if setup_timeout <= 0:
+            try:
+                rc = proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                rc = None
+                _kill_group(proc)
+        else:
+            began, paused, pending, rc = None, 0.0, b"", None
+            while True:
+                rc = proc.poll()
+                with open(log, "rb") as fh:
+                    fh.seek(pos)
+                    chunk = fh.read()
+                pos += len(chunk)
+                lines = (pending + chunk).split(b"\n")
+                pending = lines.pop()
+                now = time.time()
+                for line in lines:
+                    if line.startswith(SETUP_BEGIN.encode()) and began is None:
+                        began = now
+                    elif line.startswith(SETUP_END.encode()) and began is not None:
+                        paused, began = paused + (now - began), None
+                if rc is not None:
                     break
-                try:
-                    proc.wait(timeout=2)
+                in_setup = now - began if began is not None else 0.0
+                if in_setup > setup_timeout:
+                    timing["setup_timed_out"] = round(in_setup, 2)
+                    _kill_group(proc)
                     break
-                except subprocess.TimeoutExpired:
-                    continue
+                if now - t0 - paused - in_setup > timeout:
+                    _kill_group(proc)
+                    break
+                time.sleep(0.05)
+            if began is not None:
+                paused += time.time() - began
+            timing["setup_seconds"] = round(paused, 2)
+            if timing.get("setup_timed_out") is not None:
+                return "failed", 124, round(time.time() - t0, 2)
     seconds = round(time.time() - t0, 2)
     if rc is None:
         return "STARTED", None, seconds
@@ -794,9 +859,19 @@ def run(vendor, bin_dir, python, out, timeout=TIMEOUT_S, *, entries=None, source
             if "pytest" in e:
                 row["junit"] = str(junit)
         offset = log.stat().st_size if log.exists() else 0
-        limit = min(entry_timeout, max(0, deadline - 2 - time.time())) if deadline else entry_timeout
-        status, rc, seconds = start(cmd, log, limit, env=env, cwd=str(ROOT))
+        remaining = max(0, deadline - 2 - time.time()) if deadline else None
+        limit = min(entry_timeout, remaining) if deadline else entry_timeout
+        # third-party setup (torch import, export, weight download) is off the timer, bounded on its own and by
+        # the caller's deadline (SETUP_BEGIN above)
+        setup = (min(SETUP_TIMEOUT_S, max(0, remaining - limit)) if deadline else SETUP_TIMEOUT_S) if e.get("setup") else 0
+        timing = {}
+        status, rc, seconds = start(cmd, log, limit, env=env, cwd=str(ROOT), setup_timeout=setup, timing=timing)
         row.update(command=cmd, status=status, rc=rc, seconds=seconds)
+        if e.get("setup"):
+            row.update(setup_timeout_s=setup, setup_seconds=timing.get("setup_seconds"))
+            if timing.get("setup_timed_out") is not None:
+                row["detail"] = ("third-party setup (torch import, export, weight download) still running after %s s; "
+                                 "our code was not reached, no verdict" % timing["setup_timed_out"])
         if status == "ok":
             try:
                 if "source" not in e:

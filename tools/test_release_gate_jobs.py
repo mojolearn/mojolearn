@@ -815,3 +815,28 @@ def test_stage_streams_fit_the_link_and_timeouts_scale_with_size():
     assert ten > 900 and ten > 2 * two                    # ten streams share the link: 0.26 MB/s each, 3x slack
     assert RG.stage_copy_timeout(2 * mb54, 2, link_mbps=2.6) > two      # scales with the size
     assert RG.stage_copy_timeout(1600, 2) < 310                         # a small file keeps the base allowance
+
+
+def _units_home(out, *, exit_=0, ok=True, vendor="amd", version="0.9.1.dev0+d3871a85f1d3"):
+    (out / "units").mkdir(parents=True)
+    (out / RG.HARD_MARKER).write_text(json.dumps(dict(schema="mojolearn.release-gate-hard.v1", vendor=vendor,
+                                                      version=version, exit=exit_)))
+    (out / RG.UNITS_SUMMARY).write_text(json.dumps(dict(vendor=vendor, ok=ok)))
+
+
+def test_a_units_job_writes_no_gate_smoke_and_its_hard_marker_and_units_summary_are_its_verdict(tmp_path):
+    # 0.9.1.dev0+d3871a85f1d3 AMD gate (2026-12-02): a --units-plan job exited 0 in phase complete with gate-hard
+    # exit 0, and the controller said "no gate-smoke.json came home" (tools/release.py SOFT FAIL box-exit)
+    v = "0.9.1.dev0+d3871a85f1d3"
+    _units_home(tmp_path / "ok")
+    assert RG.gate_verdict_home(tmp_path / "ok", "amd", v, units=True)[0] is True
+    # without --units-plan a missing gate-smoke.json is still a failure
+    assert RG.gate_verdict_home(tmp_path / "ok", "amd", v) == (False, "no gate-smoke.json came home")
+    for name, kw in (("hard", dict(exit_=1)), ("units", dict(ok=False)), ("vendor", dict(vendor="nvidia")),
+                     ("version", dict(version="0.9.0"))):
+        _units_home(tmp_path / name, **kw)
+        assert RG.gate_verdict_home(tmp_path / name, "amd", v, units=True)[0] is False, name
+    assert RG.gate_verdict_home(tmp_path / "nothing", "amd", v, units=True)[0] is False
+    # a gate-smoke.json that came home is judged as before, units or not
+    (tmp_path / "ok" / "gate-smoke.json").write_text(json.dumps(dict(vendor="amd", version=v, verdict="FAIL")))
+    assert RG.gate_verdict_home(tmp_path / "ok", "amd", v, units=True)[0] is False
