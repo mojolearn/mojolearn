@@ -90,6 +90,14 @@ def _index():
                   and node.targets[0].id == "_LAZY_EXPORTS"):
                 for key, (module, attr) in ast.literal_eval(node.value).items():
                     names[key] = (".".join([p for p in here if p] + [module]), attr)
+            elif (isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+                  and node.targets[0].id == "_EXPORTS"):
+                # a door split one module per algorithm (2ccd344d78, _expansion_cnn.py): name -> the sibling module
+                # that defines it, written as {**dict.fromkeys((names...), "module"), ...}
+                table = eval(compile(ast.Expression(node.value), str(path), "eval"),  # noqa: S307 (literal table)
+                             {"__builtins__": {}, "dict": dict})
+                for key, module in table.items():
+                    names[key] = (".".join([p for p in here if p] + [module]), key)
         out[name] = (classes, names)
     return out
 

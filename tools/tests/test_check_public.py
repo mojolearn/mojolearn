@@ -55,7 +55,7 @@ def package(tmp_path, monkeypatch):
         getattr_node = next(node for node in _init_tree().body
                             if isinstance(node, ast.FunctionDef) and node.name == "__getattr__")
         vars(ml).update(_LAZY_NAMES=_literal("_LAZY_NAMES"), _importlib=importlib, _NOT_YET={},
-                        _families=types.SimpleNamespace(EAGER_BEFORE=()), tokenizer=None)
+                        _families=types.SimpleNamespace(EAGER_BEFORE=(), SPLIT_DOORS=frozenset()), tokenizer=None)
         exec(compile(ast.Module(body=[getattr_node], type_ignores=[]), str(INIT), "exec"), vars(ml))
         monkeypatch.setitem(sys.modules, "mojolearn", ml)
         return ml

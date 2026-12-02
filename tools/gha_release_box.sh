@@ -284,7 +284,7 @@ if [[ -n "${GHA_REUSE_SHARDS_RUN:-}" ]]; then
     echo "reuse_shards_run=$GHA_REUSE_SHARDS_RUN" > "$G/reuse-shards.txt"
 fi
 [[ "$MODE" = shard ]] && export MOJOLEARN_BINCACHE_SHARD_ONLY="$GHA_SHARD_ONLY"
-# (The shard-only MOJOLEARN_RELEASE_ADAPTERS=0 of 2026-11-26 went with the framework adapters, 2026-11-30.)
+# (The shard-only adapter-build skip switch of 2026-11-26 went with the framework adapters, 2026-11-30.)
 [[ -f /root/.mojolearn_bincache/urls.tsv ]] || { say "no URL map at /root/.mojolearn_bincache/urls.tsv"; exit 3; }
 say "release_linux_cpu_box.sh, $JOBS jobs, map $(grep -c '^get' /root/.mojolearn_bincache/urls.tsv) gets / $(grep -c '^put' /root/.mojolearn_bincache/urls.tsv) slots, hot $(ls /root/.mojolearn_bincache/hot 2>/dev/null | wc -l)"
 rc=0
