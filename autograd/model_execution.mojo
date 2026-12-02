@@ -26,6 +26,9 @@ from autograd.cast_ops import gather_labels
 from autograd.profile import ag_profile_on, ag_profile_reset, ag_profile_report
 from autograd.sliding_window import SWI_MARK, model_sliding_window_native  # nn-3d-infer
 from autograd.sliding_window import SWI_OPT_PRECISION, SWI_PRECISION_F16  # fp16-infer-2
+from std.sys.info import size_of  # lane care-2-neural: the step setup store's entry layout word
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 comptime FIT_INTS = 14
 comptime FIT_FLOATS = 9
@@ -193,6 +196,155 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
     return ModelFitSetup(spec^, cfg^)
 
 
+# Lane care-2-neural (2026-12-02): a training session's parsed description, kept per session. Before, every
+# train_step / train_steps / loss_and_grads / apply_gradients / evaluate call re-ran model_fit_setup: parse_model's
+# lists (a dozen plus two shapes a layer), the float table, LAMB's or the groups' layout names and tables and
+# Adafactor's tensor walk, all from words that do not change while the binding holds the model's training session
+# (any other operation on the model, set_params and compile included, settles the session first and the next step
+# opens a new token: sequence/model_train_session_device.mojo). A step that runs on a device session (the dispatch
+# resolved one: `session` != 0) now finds its setup here by the session's token and reads it in place; only the
+# call's own words (batch, seed, init) are written into it. The words it was made from are kept and compared
+# (description, floats and every option word but N, batch, seed, init and resume): a difference, never expected
+# within a session, makes the call parse as before. Steps without a device session (the host column, a full session
+# store) parse as before and keep nothing. An entry is PINNED while its step runs (a second call on the same token
+# meanwhile parses its own); at most _STEP_SETUP_SLOTS entries are kept (memory reasoning: a few models trained at
+# once in a process; an ended session's entry is the first unpinned one replaced). Entries live on the heap, the
+# store holds their addresses; each entry's first word is its layout word, and an entry of another layout (a binary
+# built from other source met this store's name) is never read past that word, used or freed.
+comptime _STEP_SETUP_SLOTS = 16
+
+
+struct _StepSetup(Movable):
+    var layout: Int  # FIRST field: read before anything else (store note above)
+    var token: Int
+    var pins: Int
+    var prog: List[Int]
+    var ip: List[Int]
+    var fp: List[Float64]
+    var setup: ModelFitSetup
+
+    def __init__(out self, token: Int, prog: List[Int], ip: List[Int], fp: List[Float64], var setup: ModelFitSetup):
+        self.layout = _step_setup_layout()
+        self.token = token
+        self.pins = 1
+        self.prog = prog.copy()
+        self.ip = ip.copy()
+        self.fp = fp.copy()
+        self.setup = setup^
+
+
+struct _StepSetupStore(Defaultable, Movable):
+    var addr: List[Int]
+    var lock: List[Int64]
+
+    def __init__(out self):
+        self.addr = List[Int]()
+        self.lock = List[Int64](length=1, fill=Int64(0))
+
+
+comptime _STEP_SETUP_NAME = (
+    "MojolearnSequentialStepSetupIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnSequentialStepSetupFastV1"
+)
+comptime _STEP_SETUP_STORE = SharedSlot[_StepSetupStore, _STEP_SETUP_NAME]
+comptime _StepSetupPtr = UnsafePointer[_StepSetup, MutUntrackedOrigin]
+
+
+def _step_setup_layout() -> Int:
+    """An entry's layout word: the sizes of the entry, the description and the fit options (a field added to any
+    of them changes it)."""
+    return 0x5353 * (1 << 48) + size_of[ModelSpec]() * (1 << 32) + size_of[FitConfig]() * (1 << 16) + size_of[
+        _StepSetup
+    ]()
+
+
+def _step_setup_lock_word(
+    s: UnsafePointer[_StepSetupStore, MutUntrackedOrigin]
+) -> MutPointer[Int64, MutUntrackedOrigin]:
+    # The list's buffer is allocated once at creation and never grows.
+    return rebind[MutPointer[Int64, MutUntrackedOrigin]](s[].lock.unsafe_ptr())
+
+
+def _step_setup_same(e: _StepSetupPtr, prog: List[Int], ip: List[Int], fp: List[Float64]) -> Bool:
+    """The entry was made from these words: the description, the floats, and every option word but the call's own
+    (0 N, 7 batch, 10 and 11 the seed, 13 init, 14 resume). Word compares, no allocation."""
+    if len(e[].prog) != len(prog) or len(e[].ip) != len(ip) or len(e[].fp) != len(fp):
+        return False
+    for i in range(len(prog)):  # driver-loop: over the description's words (model structure, no data)
+        if e[].prog[i] != prog[i]:
+            return False
+    for i in range(len(fp)):  # driver-loop: over the fit's float option words (head, layer and option words)
+        if e[].fp[i] != fp[i]:
+            return False
+    for i in range(len(ip)):  # small-loop(FIT_INTS_STATE = 15 option words)
+        if i != 0 and i != 7 and i != 10 and i != 11 and i != 13 and i != 14 and e[].ip[i] != ip[i]:
+            return False
+    return True
+
+
+def _step_setup_take(token: Int, prog: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
+    """The address of the session's kept setup made from these words, pinned for the caller; 0 when none is kept
+    or it is pinned (the caller makes one: _step_setup_keep)."""
+    var s = _STEP_SETUP_STORE.get_or_create_ptr()
+    var lock = _step_setup_lock_word(s)
+    var layout = _step_setup_layout()
+    var found = 0
+    shared_slot_lock(lock)
+    for i in range(len(s[].addr)):  # small-loop(_STEP_SETUP_SLOTS kept step setups): a token lookup, no data
+        var e = _StepSetupPtr(unsafe_from_address=s[].addr[i])
+        if e[].layout == layout and e[].token == token:
+            if e[].pins == 0 and _step_setup_same(e, prog, ip, fp):
+                e[].pins = 1
+                found = s[].addr[i]
+            break
+    shared_slot_unlock(lock)
+    return found
+
+
+def _step_setup_keep(made: Int) raises -> Bool:
+    """Keep the new pinned entry at `made` (an alloc'ed _StepSetup); when the store is full, the first unpinned
+    entry of this layout is replaced and freed. False: every slot is pinned or of another layout, nothing is kept
+    (the caller frees `made` after its step)."""
+    var s = _STEP_SETUP_STORE.get_or_create_ptr()
+    var lock = _step_setup_lock_word(s)
+    var layout = _step_setup_layout()
+    var gone = 0
+    var kept = True
+    shared_slot_lock(lock)
+    if len(s[].addr) >= _STEP_SETUP_SLOTS:
+        kept = False
+        for i in range(len(s[].addr)):  # small-loop(_STEP_SETUP_SLOTS kept step setups): the oldest unpinned one
+            var e = _StepSetupPtr(unsafe_from_address=s[].addr[i])
+            if e[].layout == layout and e[].pins == 0:
+                gone = s[].addr.pop(i)
+                kept = True
+                break
+    if kept:
+        s[].addr.append(made)
+    shared_slot_unlock(lock)
+    if gone != 0:
+        _step_setup_free(gone)  # out of the store: no lookup reaches it
+    return kept
+
+
+def _step_setup_free(address: Int):
+    var p = _StepSetupPtr(unsafe_from_address=address)
+    p.unsafe_deinit_pointee()
+    p.free()
+
+
+def _step_setup_release(address: Int, kept: Bool) raises:
+    """The step that pinned the entry at `address` has run (or raised): unpin it, or free it when it was not kept."""
+    if not kept:
+        _step_setup_free(address)
+        return
+    var s = _STEP_SETUP_STORE.get_or_create_ptr()
+    var lock = _step_setup_lock_word(s)
+    shared_slot_lock(lock)
+    _StepSetupPtr(unsafe_from_address=address)[].pins = 0
+    shared_slot_unlock(lock)
+
+
 def model_fit_source_native[E: Exec](
     mut ex: E, addrs: List[Int], prog: List[Int], ip: List[Int], fp: List[Float64],
     words: List[Int], source_out: Int, loop_words: Int = 0, state3: Int = 0,
@@ -348,15 +500,16 @@ def model_fit_native[E: Exec](
 
 def model_step_native[E: Exec](
     mut ex: E, addrs: List[Int], sources: List[CastIn], prog: List[Int], ip: List[Int], fp: List[Float64],
-    state3: Int, part: Int, step_loss: Int, step_grads: Int, session: Int = 0,
+    state3: Int, part: Int, step_loss: Int, step_grads: Int, session: Int = 0, token: Int = 0,
 ) raises -> Int:
     """Sequential's training step (lane p090n-step): a fit request whose options end in FIT_STEP_MARK
     (autograd/model_descriptor.mojo). The stateful fit's 8 addresses (9 with the sequence lengths, 10 with the
     ctc target lengths; addresses 3 and 7, the curves, are not read) and 15 integer words (batch N, one epoch, no
     shuffle), the fit's floats; `part`, `step_loss` and `step_grads` as model_step_state's; `session` (lane
     p090n-resident) as model_step_state's: 0, or the address of the session's four buffer addresses the dispatch
-    resolved (autograd/model_descriptor.mojo NativeModelRequest.session_address). Returns the optimizer steps
-    completed (the state's FS_STEP)."""
+    resolved (autograd/model_descriptor.mojo NativeModelRequest.session_address); `token` (lane care-2-neural) the
+    session's token, under which a step with a session keeps its parsed setup (_step_setup_take). Returns the
+    optimizer steps completed (the state's FS_STEP)."""
     var with_lengths = len(addrs) == FIT_ADDRS_STATE + 1
     var with_targets = len(addrs) == FIT_ADDRS_STATE + 2
     if (len(addrs) != FIT_ADDRS_STATE and not with_lengths and not with_targets) or len(ip) != FIT_INTS_STATE:
@@ -364,7 +517,6 @@ def model_step_native[E: Exec](
                     + "and 15 integer parameters")
     if len(fp) < FIT_FLOATS + 1 or len(sources) != 2:
         raise Error("model step: requires 9 floats plus one per layer and the X and y descriptors")
-    var setup = model_fit_setup(prog, ip, fp)
     var sa = addrs[6]
     if sa == 0:
         raise Error("model step: null training-state buffer")
@@ -375,9 +527,35 @@ def model_step_native[E: Exec](
     if with_targets:
         target_lengths = Optional[FP](model_fptr(addrs[9], "target_lengths"))
     var state = IP64(unsafe_from_address=sa)
-    _ = model_step_state(ex, setup.spec, setup.cfg, sources[0], sources[1], ip[0], model_fptr(addrs[2], "params"),
-                         model_fptr(addrs[4], "m"), model_fptr(addrs[5], "v"), state, ip[14] != 0, lengths,
-                         target_lengths, state3, part, step_loss, step_grads, session)
+    if session == 0 or token <= 0:
+        # no device session (the host column, a full session store): the setup made for this call, as before
+        var setup = model_fit_setup(prog, ip, fp)
+        _ = model_step_state(ex, setup.spec, setup.cfg, sources[0], sources[1], ip[0],
+                             model_fptr(addrs[2], "params"), model_fptr(addrs[4], "m"), model_fptr(addrs[5], "v"),
+                             state, ip[14] != 0, lengths, target_lengths, state3, part, step_loss, step_grads, session)
+        return Int(state[FS_STEP])
+    # lane care-2-neural: the session's kept setup (made by its first step), the call's own words written into it
+    var at = _step_setup_take(token, prog, ip, fp)
+    var kept = True
+    if at == 0:
+        var entry = _StepSetup(token, prog, ip, fp, model_fit_setup(prog, ip, fp))  # a refusal here keeps nothing
+        var made = alloc[_StepSetup](1)
+        made.unsafe_write(entry^)
+        at = Int(made)
+        kept = _step_setup_keep(at)
+    var e = _StepSetupPtr(unsafe_from_address=at)
+    # the call's own FitConfig words, as model_fit_setup's constructor takes them (batch, seed, init)
+    e[].setup.cfg.batch = ip[7]
+    e[].setup.cfg.init = ip[13] != 0
+    try:
+        e[].setup.cfg.seed = model_seed(ip, 10)
+        _ = model_step_state(ex, e[].setup.spec, e[].setup.cfg, sources[0], sources[1], ip[0],
+                             model_fptr(addrs[2], "params"), model_fptr(addrs[4], "m"), model_fptr(addrs[5], "v"),
+                             state, ip[14] != 0, lengths, target_lengths, state3, part, step_loss, step_grads, session)
+    except e:
+        _step_setup_release(at, kept)
+        raise e
+    _step_setup_release(at, kept)
     return Int(state[FS_STEP])
 
 

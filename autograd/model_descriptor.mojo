@@ -315,7 +315,7 @@ def model_request_execute[E: Exec](mut ex: E, op: Int, request: NativeModelReque
             # lane p090n-step: Sequential's training step (one compare more an array fit request)
             return model_step_native(ex, request.addresses, request.sources, request.program, request.options,
                                      request.floats, request.state3, request.step_part, request.step_loss,
-                                     request.step_grads, request.session_address())
+                                     request.step_grads, request.session_address(), request.session_token)
         return model_fit_native(ex, request.addresses, request.sources, request.program,
                                 request.options, request.floats, loop_words=request.loop_words,
                                 state3=request.state3, graph=request.graph_address())
