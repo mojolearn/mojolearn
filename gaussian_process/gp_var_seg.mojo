@@ -67,19 +67,27 @@ def gp_var_tree8(
     return ftz(a + b)
 
 
+@always_inline
+def gp_var_sumsq_part(v: MutPointer[Float32, MutAnyOrigin], lo: Int, hi: Int, n_star: Int, t: Int) -> Float32:
+    """The variance fold's chain for test point t over training rows [lo, hi) ascending: ftz(fma(vv, vv, acc)),
+    vv = ftz(v[i, t]), from +0.0 (`v` row-major n_train x n_star). The one body of the GPR / GPC variance kernels
+    (serial and segmented) and the host columns (lane one-body, 2026-12-02)."""
+    var acc = Float32(0.0)
+    for i in range(lo, hi):  # one segment's training rows
+        var vv = ftz(v.unsafe_load(i * n_star + t))
+        acc = ftz(identical_mul_add(vv, vv, acc))
+    return acc
+
+
 def gp_var_seg_sumsq_host(
     v: List[Float32], n_train: Int, n_star: Int, t: Int
 ) -> Float32:
     """The host column's replay of the device fold for test point `t`;
     `v` is `n_train x n_star` row-major."""
     var seg_len = gp_var_seg_len(n_train)
+    var vp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(v.unsafe_ptr()))
     var p = SIMD[DType.float32, GP_VAR_SEGS](0.0)
     for s in range(GP_VAR_SEGS):
         var lo = s * seg_len
-        var hi = min(lo + seg_len, n_train)
-        var acc = Float32(0.0)
-        for i in range(lo, hi):
-            var vv = ftz(v[i * n_star + t])
-            acc = ftz(identical_mul_add(vv, vv, acc))
-        p[s] = acc
+        p[s] = gp_var_sumsq_part(vp, lo, min(lo + seg_len, n_train), n_star, t)
     return gp_var_tree8(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7])

@@ -100,6 +100,7 @@ from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from gaussian_process.gp_var_seg import (
+    gp_var_sumsq_part,
     GP_IDN_VAR_SEG,
     GP_VAR_PTS,
     GP_VAR_SEGS,
@@ -1200,9 +1201,7 @@ def gp_variance_seg_kernel(
     var hi = min(lo + seg_len, n_train)
     var acc = Float32(0.0)
     if t < n_star:
-        for i in range(lo, hi):
-            var vv = ftz(v.unsafe_load(i * n_star + t))
-            acc = ftz(identical_mul_add(vv, vv, acc))
+        acc = gp_var_sumsq_part(v, lo, hi, n_star, t)
     part[unsafe_offset=ty * GP_VAR_PTS + tx] = acc
     barrier()
     if ty != 0 or t >= n_star:
