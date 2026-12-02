@@ -24,6 +24,7 @@ one owner is ever combined with a float from another.
 from std.os import getenv
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx_on
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.multi_gpu import copy_columns_kernel, transfer_bytes
@@ -90,6 +91,7 @@ def chol_trailing_rows(
     # The packed operand must be complete before any owner reads its copy.
     ctx.synchronize()
     var shards = List[CholTrailingShard]()
+    var seen = List[Int]()  # the device of each rank so far (driver_device_ctx_on)
     for rank in range(active):
         var first = n_trail * rank // active
         var width = n_trail * (rank + 1) // active - first
@@ -98,7 +100,7 @@ def chol_trailing_rows(
             # Check-only arm: later owners read their left rows one row early.
             if rank > 0:
                 source = first - 1
-        var device = DeviceContext(device_id=device_plan_device(rank))
+        var device = driver_device_ctx_on(device_plan_device(rank), seen)
         var left = device.enqueue_create_buffer[DType.float32](width * w)
         var output = device.enqueue_create_buffer[DType.float32](width * n_trail)
         var need = identical_gemm_workspace_max_floats(width, n_trail, w)

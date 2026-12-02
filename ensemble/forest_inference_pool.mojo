@@ -12,6 +12,7 @@ from std.sys.compile import is_defined
 from std.memory import bitcast, stack_allocation
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceContext, DeviceBuffer
+from core.driver_device_ctx import driver_device_ctx_on
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div
@@ -249,8 +250,9 @@ struct ForestGroveOwner(Movable):
     var trees: Int
     var nodes: Int
 
-    def __init__(out self, rank: Int) raises:
-        """An empty owner on device `rank`; `load_groves` fills it."""
+    def __init__(out self, rank: Int, mut seen: List[Int]) raises:
+        """An empty owner on device `rank`; `load_groves` fills it. `seen`
+        holds the device of every earlier owner of this pool (driver_device_ctx_on)."""
         self.ctx = Optional[DeviceContext]()
         self.offsets = Optional[DeviceBuffer[DType.int32]]()
         self.columns = Optional[DeviceBuffer[DType.int32]]()
@@ -263,7 +265,7 @@ struct ForestGroveOwner(Movable):
         self.mask = UInt32(0)
         self.trees = 0
         self.nodes = 0
-        self.ctx = DeviceContext(device_id=device_plan_device(rank))
+        self.ctx = driver_device_ctx_on(device_plan_device(rank), seen)
 
     def load_groves(mut self, mut flat: _ForestFlat, plan: _GrovePlan, rank: Int,
         outputs: Int, features: Int) raises:
@@ -448,8 +450,9 @@ struct PooledForest(Movable):
         var nodes = len(columns)
         var groves = min(32, self.trees)
         var active = min(requested, groves)
+        var seen = List[Int]()
         for rank in range(active):  # small-loop(active: owner devices, at most 32): one context per owner device
-            self.owners.append(ForestGroveOwner(rank))
+            self.owners.append(ForestGroveOwner(rank, seen))
         var flat0 = _ForestFlat(self.owners[0].ctx.value(), offsets, columns, thresholds, left, leaves)
         var dsz = self.owners[0].ctx.value().enqueue_create_buffer[DType.int32](64)
         var hsz = self.owners[0].ctx.value().enqueue_create_host_buffer[DType.int32](64)

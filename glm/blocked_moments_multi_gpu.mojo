@@ -29,6 +29,7 @@ read its rows one row early; lengths and offsets keep the true first leaf. A
 """
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_plan import DevicePlan
 from core.multi_gpu import peer_clone
@@ -138,7 +139,7 @@ def bm_centered_gram_cross_dispatch(
             # Check-only arm: later owners read their rows one row early.
             if rank > 0:
                 source_row = begin_row - 1
-        var device = DeviceContext(device_id=plan.device(rank))
+        var device = driver_device_ctx(plan, rank)
         var x_view = x.create_sub_buffer[DType.float32](source_row * d, rows * d)
         var y_view = y.create_sub_buffer[DType.float32](source_row, rows)
         var local_x = peer_clone(ctx, device, x_view)

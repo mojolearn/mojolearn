@@ -40,6 +40,7 @@ from std.os import getenv
 from std.sys.compile import is_defined
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceContext, DeviceBuffer
+from core.driver_device_ctx import driver_device_ctx
 from core.host_parallel import host_parallelize
 from core.multi_gpu import peer_clone, copy_columns_kernel
 from core.step_phase import STEP_PHASE_TIMERS
@@ -158,7 +159,7 @@ def parallel_gram_outputs[tn: Bool](plan: DevicePlan, ctx: DeviceContext,
             # Check-only arm: later owners contract from one row early.
             if rank > 0:
                 source = first - 1
-        var device = DeviceContext(device_id=plan.device(rank))
+        var device = driver_device_ctx(plan, rank)
         var a: DeviceBuffer[DType.float32]
         var b: DeviceBuffer[DType.float32]
         var need = 1
@@ -272,7 +273,7 @@ def gram_splitk_parallel[centered: Bool](
         var end = live_chunks * (rank + 1) // active
         var begin_row = first * kc
         var rows = min(k, end * kc) - begin_row
-        var device = DeviceContext(device_id=plan.device(rank))
+        var device = driver_device_ctx(plan, rank)
         var source_row = begin_row
         comptime if is_defined["MOJOLEARN_GRAM_PARALLEL_SABOTAGE"]():
             # Check-only arm: later owners read their rows one row early. The
