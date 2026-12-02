@@ -295,7 +295,8 @@ def _rsf_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var nodes = Int(_f32(finfo.addr)[FI_NODES])
     var model = args[0]
     # the previous fit's device copy goes now, not at the next predict (lane care-2-trees)
-    prepared_drop(NativeModules(), _RSF_RESIDENT_SLOT, model)
+    var drop_mods = NativeModules()
+    prepared_drop(drop_mods, _RSF_RESIDENT_SLOT, model)
     py_setattr(model, "unique_times_", _copy_out(times.addr, T, "<f4", context))
     py_setattr(model, "n_features_in_", PythonObject(d))
     py_setattr(model, "_offsets", offsets.keep)
