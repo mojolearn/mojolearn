@@ -1,0 +1,520 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The LOWERING of a user model (lane nf-usermodels, 2026-12-01): an autograd captured program, in the record form
+`program_words` writes (autograd/program.mojo) and `Program.save` stores, into the plan the evaluator runs
+(usermodel/words.mojo). Host only, typed Mojo, once per public call, before any work (a refusal names the node, its
+operation and the supported alternative). No loop here runs over data during sampling or minimization.
+
+THE RECORD (autograd/program.mojo `program_words`): ints [version, n_in, (ndim, dims...) per input, (version 2 and
+3) one kind word per input, n_params, (ndim, dims...) per parameter, (version 3) one kind word per parameter, n_nodes,
+per node (code, n_args, the refs, n_ints, the ints, n_floats), n_out, the output refs, (ndim, dims...) per output];
+floats: every node's float arguments in node order. A ref r >= 0 is input r (r < n_in) or node r - n_in; r < 0 is
+parameter -r - 1. The parameters' values come from the checkpoint's payload (one block per parameter, in order).
+
+THE LANGUAGE (the operation codes are autograd/ops_api.mojo OPS_*, the record's own words; tensors of one or two
+dimensions, NumPy broadcasting with a one-dimensional (k,) read as a row (1, k)):
+    add 2, sub 3, mul 4, div 5, pow 65 (two tensors, or one and floats [exponent]), minimum 66, maximum 67
+    scale 12 (floats [factor]), exp 9, log 10, sqrt 11, sigmoid 7, tanh 8, softplus 50, abs 57, sin 61, cos 62,
+    reciprocal 64, relu 6, erf 48
+    sum 15 and mean 16 (ints [axis]: -1 every element, 0 the columns' sums (1, C), 1 the rows' sums (R, 1)); sum_n 35
+    and mean_n 36 (ints [keepdims, axes...], no axes: every element)
+    matmul 1 and matmul_n 38 (two matrices), transpose 13, reshape 14 (ints [rows, cols]) and reshape_n 33 (ints [0,
+    dims...], one dimension may be -1), full 30 (ints [dims...], floats [value]), detach 29
+Everything else (softmax, linear, convolutions, losses, indexing, control flow) is refused by name: write it from
+the operations above. A mean is the sum times the float32 word 1 / K (`_nd_div`), a fixed product.
+
+THE PLAN'S SCRATCH: every input and every node result gets its own words (S in total; a reshape names its operand's
+words again: no copy). Module state: none.
+"""
+from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
+from checks.numerics import _nd_div
+from usermodel.arith import int_word, word_int
+from usermodel.words import (
+    UM_MAGIC, UM_VERSION, UM_MAX_INPUTS, UH_MAGIC, UH_VERSION, UH_NINST, UH_SLOTS, UH_D, UH_NIN, UH_IN_SIZE,
+    UH_IN_SLOT, UH_INST, UH_CONST, UH_NCONST, UH_OUT, UH_OUTN, UH_OUT_ROWS, UH_OUT_COLS, UH_WORDS, UI_WORDS, UO_ADD,
+    UO_SUB, UO_MUL, UO_DIV, UO_POW, UO_MIN, UO_MAX, UO_POWF, UO_SCALE, UO_EXP, UO_LOG, UO_SQRT, UO_SIGMOID, UO_TANH,
+    UO_SOFTPLUS, UO_ABS, UO_SIN, UO_COS, UO_RECIP, UO_RELU, UO_ERF, UO_COPY, UO_DETACH, UO_REDUCE, UO_MATMUL,
+)
+
+# The record's operation codes (autograd/ops_api.mojo OPS_*; the words a saved program holds).
+comptime _OPS_MATMUL = 1
+comptime _OPS_ADD = 2
+comptime _OPS_SUB = 3
+comptime _OPS_MUL = 4
+comptime _OPS_DIV = 5
+comptime _OPS_RELU = 6
+comptime _OPS_SIGMOID = 7
+comptime _OPS_TANH = 8
+comptime _OPS_EXP = 9
+comptime _OPS_LOG = 10
+comptime _OPS_SQRT = 11
+comptime _OPS_SCALE = 12
+comptime _OPS_TRANSPOSE = 13
+comptime _OPS_RESHAPE = 14
+comptime _OPS_SUM = 15
+comptime _OPS_MEAN = 16
+comptime _OPS_DETACH = 29
+comptime _OPS_FULL = 30
+comptime _OPS_RESHAPE_N = 33
+comptime _OPS_SUM_N = 35
+comptime _OPS_MEAN_N = 36
+comptime _OPS_MATMUL_N = 38
+comptime _OPS_ERF = 48
+comptime _OPS_SOFTPLUS = 50
+comptime _OPS_ABS = 57
+comptime _OPS_SIN = 61
+comptime _OPS_COS = 62
+comptime _OPS_RECIPROCAL = 64
+comptime _OPS_POW = 65
+comptime _OPS_MINIMUM = 66
+comptime _OPS_MAXIMUM = 67
+
+
+
+def _language() -> String:
+    return String("add, sub, mul, div, pow, minimum, maximum, scale, exp, log, sqrt, sigmoid, tanh, softplus, abs, "
+                  + "sin, cos, reciprocal, relu, erf, sum, mean, matmul, transpose, reshape, full and detach")
+
+#: the most scratch words one evaluation may hold (S): 16 M float32 words of values
+comptime UM_MAX_SLOTS = 1 << 24
+
+
+@fieldwise_init
+struct UmShape(ImplicitlyCopyable, Movable):
+    """A value's shape: its rank (1 or 2) and (rows, cols); a one-dimensional (k,) is (1, k)."""
+    var rank: Int
+    var rows: Int
+    var cols: Int
+
+    def count(self) -> Int:
+        return self.rows * self.cols
+
+
+struct _Words(Movable):
+    """The record being read."""
+    var at: Int
+
+    def __init__(out self):
+        self.at = 0
+
+    def take(mut self, xi: List[Int64], what: String) raises -> Int:
+        if self.at >= len(xi):
+            raise Error("ValueError: " + what + ": the program record ends early")
+        var v = Int(xi[self.at])
+        self.at += 1
+        return v
+
+    def shape(mut self, xi: List[Int64], what: String, role: String) raises -> UmShape:
+        var nd = self.take(xi, what)
+        if nd < 1 or nd > 2:
+            raise Error("ValueError: " + what + ": " + role + " has " + String(nd) + " dimensions; a user model's "
+                        + "tensors have one or two")
+        var d0 = self.take(xi, what)
+        if nd == 1:
+            if d0 < 1:
+                raise Error("ValueError: " + what + ": " + role + " has an empty dimension")
+            return UmShape(1, 1, d0)
+        var d1 = self.take(xi, what)
+        if d0 < 1 or d1 < 1:
+            raise Error("ValueError: " + what + ": " + role + " has an empty dimension")
+        return UmShape(2, d0, d1)
+
+
+struct _Plan(Movable):
+    """The plan being written: instructions, constants and the scratch count."""
+    var inst: List[Float32]
+    var consts: List[Float32]
+    var n_inst: Int
+    var slots: Int
+
+    def __init__(out self):
+        self.inst = List[Float32]()
+        self.consts = List[Float32]()
+        self.n_inst = 0
+        self.slots = 0
+
+    def alloc(mut self, n: Int, what: String) raises -> Int:
+        var r = self.slots
+        self.slots += n
+        if self.slots > UM_MAX_SLOTS:
+            raise Error("ValueError: " + what + ": the program's values need more than " + String(UM_MAX_SLOTS)
+                        + " float32 words per evaluation")
+        return r
+
+    def constant(mut self, values: List[Float32], first: Int, n: Int) -> Int:
+        """n words of `values` from `first` as constants; returns their reference (negative)."""
+        var at = len(self.consts)
+        for e in range(n):  # admission: the parameter's words, once per call
+            self.consts.append(values[first + e])
+        return -(at + 1)
+
+    def fill(mut self, value: Float32, n: Int) -> Int:
+        var at = len(self.consts)
+        for _ in range(n):  # admission: a `full` constant's words, once per call
+            self.consts.append(value)
+        return -(at + 1)
+
+    def emit(mut self, op: Int, dst: Int, a: Int, b: Int, rows: Int, cols: Int, k: Int, sar: Int, sac: Int,
+             sbr: Int, sbc: Int, f: Float32):
+        self.inst.append(int_word(op))
+        self.inst.append(int_word(dst))
+        self.inst.append(int_word(a))
+        self.inst.append(int_word(b))
+        self.inst.append(int_word(rows))
+        self.inst.append(int_word(cols))
+        self.inst.append(int_word(k))
+        self.inst.append(int_word(sar))
+        self.inst.append(int_word(sac))
+        self.inst.append(int_word(sbr))
+        self.inst.append(int_word(sbc))
+        self.inst.append(f)
+        self.n_inst += 1
+
+
+def _unary_op(code: Int) -> Int:
+    """The plan operation of a unary record code without arguments (0: not one)."""
+    if code == _OPS_EXP:
+        return UO_EXP
+    if code == _OPS_LOG:
+        return UO_LOG
+    if code == _OPS_SQRT:
+        return UO_SQRT
+    if code == _OPS_SIGMOID:
+        return UO_SIGMOID
+    if code == _OPS_TANH:
+        return UO_TANH
+    if code == _OPS_SOFTPLUS:
+        return UO_SOFTPLUS
+    if code == _OPS_ABS:
+        return UO_ABS
+    if code == _OPS_SIN:
+        return UO_SIN
+    if code == _OPS_COS:
+        return UO_COS
+    if code == _OPS_RECIPROCAL:
+        return UO_RECIP
+    if code == _OPS_RELU:
+        return UO_RELU
+    if code == _OPS_ERF:
+        return UO_ERF
+    return 0
+
+
+def _binary_op(code: Int) -> Int:
+    if code == _OPS_ADD:
+        return UO_ADD
+    if code == _OPS_SUB:
+        return UO_SUB
+    if code == _OPS_MUL:
+        return UO_MUL
+    if code == _OPS_DIV:
+        return UO_DIV
+    if code == _OPS_POW:
+        return UO_POW
+    if code == _OPS_MINIMUM:
+        return UO_MIN
+    if code == _OPS_MAXIMUM:
+        return UO_MAX
+    return 0
+
+
+def _need(cond: Bool, what: String, node: Int, text: String) raises:
+    if not cond:
+        raise Error("ValueError: " + what + ": node " + String(node) + ": " + text)
+
+
+def _dims(ints: List[Int], first: Int, count: Int, total: Int, what: String, node: Int) raises -> UmShape:
+    """A one- or two-dimensional shape from `count` dims at ints[first] (one may be -1: inferred from `total`; total
+    < 0: no inference allowed)."""
+    _need(count == 1 or count == 2, what, node, "a reshape or full to " + String(count) + " dimensions; a user "
+          + "model's tensors have one or two")
+    var d0 = ints[first]
+    var d1 = ints[first + 1] if count == 2 else 1
+    if total >= 0:
+        if d0 == -1 and d1 > 0 and total % d1 == 0:
+            d0 = total // d1
+        elif d1 == -1 and d0 > 0 and total % d0 == 0:
+            d1 = total // d0
+    _need(d0 >= 1 and d1 >= 1, what, node, "a dimension must be positive")
+    if count == 1:
+        return UmShape(1, 1, d0)
+    return UmShape(2, d0, d1)
+
+
+def um_lower_record(xi: List[Int64], xf: List[Float32], params: List[Float32], what: String) raises -> List[Float32]:
+    """The plan of a program record (module docstring) whose parameters' values are `params` (one block per
+    parameter in order; a program without parameters may pass one unused word)."""
+    var r = _Words()
+    var version = r.take(xi, what)
+    _need(version == 1 or version == 2 or version == 3, what, -1, "an unknown program record version "
+          + String(version))
+    var n_in = r.take(xi, what)
+    if n_in < 1 or n_in > UM_MAX_INPUTS:
+        raise Error("ValueError: " + what + ": a user model's program has 1 to " + String(UM_MAX_INPUTS)
+                    + " inputs (the unknowns), not " + String(n_in))
+    var pl = _Plan()
+    var vref = List[Int]()
+    var vshape = List[UmShape]()
+    var in_size = List[Int]()
+    var in_slot = List[Int]()
+    var d = 0
+    for k in range(n_in):  # the program's inputs (at most four)
+        var sh = r.shape(xi, what, "input " + String(k))
+        var slot = pl.alloc(sh.count(), what)
+        vref.append(slot)
+        vshape.append(sh)
+        in_size.append(sh.count())
+        in_slot.append(slot)
+        d += sh.count()
+    if version != 1:
+        for k in range(n_in):  # the inputs' kinds
+            var kind = r.take(xi, what)
+            if kind != 0:
+                raise Error("ValueError: " + what + ": input " + String(k) + " holds integer ids; a user model's "
+                            + "inputs are float32 values")
+    var n_p = r.take(xi, what)
+    _need(n_p >= 0, what, -1, "a damaged parameter count")
+    var pshape = List[UmShape]()
+    for j in range(n_p):  # the program's parameters (the model's data)
+        pshape.append(r.shape(xi, what, "parameter " + String(j)))
+    if version == 3:
+        for j in range(n_p):  # the parameters' kinds
+            if r.take(xi, what) != 0:
+                raise Error("ValueError: " + what + ": parameter " + String(j) + " is carried state; a user model "
+                            + "reads its parameters as data")
+    var total_p = 0
+    for j in range(n_p):  # the parameters' word counts
+        total_p += pshape[j].count()
+    if not (len(params) == total_p or (total_p == 0 and len(params) <= 1)):
+        raise Error("ValueError: " + what + ": the program's parameters hold " + String(len(params)) + " values; "
+                    + "their shapes need " + String(total_p))
+    var pref = List[Int]()
+    var p_at = 0
+    for j in range(n_p):  # admission: the data into the plan's constants, once per call
+        pref.append(pl.constant(params, p_at, pshape[j].count()))
+        p_at += pshape[j].count()
+    var nn = r.take(xi, what)
+    _need(nn >= 0, what, -1, "a damaged node count")
+    var f_at = 0
+    for node in range(nn):  # driver-loop: over the program's nodes (lowering, once per call)
+        var code = r.take(xi, what)
+        var na = r.take(xi, what)
+        _need(na >= 0 and na <= 3, what, node, "a damaged argument count")
+        var refs = List[Int]()
+        for _ in range(na):  # small-loop(a node's input refs)
+            var rf = r.take(xi, what)
+            _need(rf >= -n_p and rf < n_in + node, what, node, "reads a value that is not before it")
+            refs.append(rf)
+        var ni = r.take(xi, what)
+        _need(ni >= 0 and ni <= 16, what, node, "a damaged integer count")
+        var ints = List[Int]()
+        for _ in range(ni):  # small-loop(a node's integer arguments)
+            ints.append(r.take(xi, what))
+        var nf = r.take(xi, what)
+        _need(nf >= 0 and f_at + nf <= len(xf), what, node, "a damaged float count")
+        var fs = List[Float32]()
+        for e in range(nf):  # small-loop(a node's float arguments)
+            fs.append(xf[f_at + e])
+        f_at += nf
+        # the operands' references and shapes
+        var oref = List[Int]()
+        var oshape = List[UmShape]()
+        for k in range(na):  # small-loop(a node's operands)
+            var rf = refs[k]
+            if rf >= 0:
+                oref.append(vref[rf])
+                oshape.append(vshape[rf])
+            else:
+                oref.append(pref[-rf - 1])
+                oshape.append(pshape[-rf - 1])
+        var bop = _binary_op(code)
+        var uop = _unary_op(code)
+        if bop != 0 and na == 2:
+            var sa = oshape[0]
+            var sb = oshape[1]
+            _need((sa.rows == sb.rows or sa.rows == 1 or sb.rows == 1)
+                  and (sa.cols == sb.cols or sa.cols == 1 or sb.cols == 1), what, node,
+                  "operands of shapes that do not broadcast")
+            var rows = sb.rows if sa.rows == 1 else sa.rows
+            var cols = sb.cols if sa.cols == 1 else sa.cols
+            var rank = sa.rank if sa.rank >= sb.rank else sb.rank
+            var dst = pl.alloc(rows * cols, what)
+            pl.emit(bop, dst, oref[0], oref[1], rows, cols, 0,
+                    sa.cols if (sa.rows == rows and rows > 1) else 0, 1 if (sa.cols == cols and cols > 1) else 0,
+                    sb.cols if (sb.rows == rows and rows > 1) else 0, 1 if (sb.cols == cols and cols > 1) else 0,
+                    Float32(0.0))
+            vref.append(dst)
+            vshape.append(UmShape(rank, rows, cols))
+            continue
+        if (uop != 0 and na == 1 and nf == 0) or ((code == _OPS_POW or code == _OPS_SCALE) and na == 1 and nf == 1):
+            var sa = oshape[0]
+            var op = uop
+            var f = Float32(0.0)
+            if code == _OPS_POW:
+                op = UO_POWF
+                f = fs[0]
+            elif code == _OPS_SCALE:
+                op = UO_SCALE
+                f = fs[0]
+            var dst = pl.alloc(sa.count(), what)
+            pl.emit(op, dst, oref[0], 0, sa.rows, sa.cols, 0, sa.cols, 1, 0, 0, f)
+            vref.append(dst)
+            vshape.append(sa)
+            continue
+        if code == _OPS_DETACH and na == 1:
+            var sa = oshape[0]
+            var dst = pl.alloc(sa.count(), what)
+            pl.emit(UO_DETACH, dst, oref[0], 0, sa.rows, sa.cols, 0, sa.cols, 1, 0, 0, Float32(0.0))
+            vref.append(dst)
+            vshape.append(sa)
+            continue
+        if code == _OPS_TRANSPOSE and na == 1:
+            var sa = oshape[0]
+            _need(sa.rank == 2, what, node, "transpose takes a matrix")
+            var dst = pl.alloc(sa.count(), what)
+            # dst(i, j) = A(j, i) = A[j C + i]
+            pl.emit(UO_COPY, dst, oref[0], 0, sa.cols, sa.rows, 0, 1, sa.cols, 0, 0, Float32(0.0))
+            vref.append(dst)
+            vshape.append(UmShape(2, sa.cols, sa.rows))
+            continue
+        if (code == _OPS_MATMUL or code == _OPS_MATMUL_N) and na == 2:
+            var sa = oshape[0]
+            var sb = oshape[1]
+            _need(sa.rank == 2 and sb.rank == 2 and sa.cols == sb.rows, what, node,
+                  "matmul takes two matrices (R, K) and (K, C)")
+            var dst = pl.alloc(sa.rows * sb.cols, what)
+            pl.emit(UO_MATMUL, dst, oref[0], oref[1], sa.rows, sb.cols, sa.cols, sa.cols, 1, sb.cols, 1,
+                    Float32(0.0))
+            vref.append(dst)
+            vshape.append(UmShape(2, sa.rows, sb.cols))
+            continue
+        if (code == _OPS_RESHAPE and na == 1 and ni == 2) or (code == _OPS_RESHAPE_N and na == 1 and ni >= 2
+                                                               and ints[0] == 0):
+            var sa = oshape[0]
+            var sh: UmShape
+            if code == _OPS_RESHAPE:
+                sh = _dims(ints, 0, 2, sa.count(), what, node)
+            else:
+                sh = _dims(ints, 1, ni - 1, sa.count(), what, node)
+            _need(sh.count() == sa.count(), what, node, "a reshape to " + String(sh.count()) + " values of "
+                  + String(sa.count()))
+            vref.append(oref[0])  # the same words: no copy, no instruction
+            vshape.append(sh)
+            continue
+        if code == _OPS_FULL and na == 0 and ni >= 1 and nf >= 1:
+            var sh = _dims(ints, 0, ni, -1, what, node)
+            vref.append(pl.fill(fs[0], sh.count()))
+            vshape.append(sh)
+            continue
+        if (code == _OPS_SUM or code == _OPS_MEAN or code == _OPS_SUM_N or code == _OPS_MEAN_N) and na == 1:
+            var sa = oshape[0]
+            var axis = -1  # -1 every element, 0 down the rows (per column), 1 along the columns (per row)
+            var keep = sa.rank == 2
+            if code == _OPS_SUM or code == _OPS_MEAN:
+                _need(ni == 1, what, node, "sum and mean take one axis word")
+                axis = ints[0]
+                if sa.rank == 1 and axis == 0:
+                    axis = -1
+            else:
+                _need(ni >= 1 and ni <= 2, what, node, "sum and mean over one axis or every axis")
+                if ints[0] == 0:
+                    keep = False
+                elif ints[0] == 1:
+                    keep = True
+                if ni == 2:
+                    axis = ints[1]
+                    if axis < 0:
+                        axis += sa.rank
+                    if sa.rank == 1:
+                        _need(axis == 0, what, node, "the axis of a one-dimensional tensor is 0")
+                        axis = -1
+            _need(axis >= -1 and axis <= 1, what, node, "an axis of a matrix is 0 or 1")
+            var outn: Int
+            var kk: Int
+            var sar: Int
+            var sac: Int
+            var sh: UmShape
+            if axis == -1:
+                outn = 1
+                kk = sa.count()
+                sar = 0
+                sac = 1
+                sh = UmShape(sa.rank if keep else 1, 1, 1)
+            elif axis == 0:
+                outn = sa.cols
+                kk = sa.rows
+                sar = 1
+                sac = sa.cols
+                sh = UmShape(2, 1, sa.cols) if keep else UmShape(1, 1, sa.cols)
+            else:
+                outn = sa.rows
+                kk = sa.cols
+                sar = sa.cols
+                sac = 1
+                sh = UmShape(2, sa.rows, 1) if keep else UmShape(1, 1, sa.rows)
+            var dst = pl.alloc(outn, what)
+            pl.emit(UO_REDUCE, dst, oref[0], 0, outn, 1, kk, sar, sac, 0, 0, Float32(0.0))
+            if code == _OPS_MEAN or code == _OPS_MEAN_N:
+                var inv = _nd_div(Float32(1.0), Float32(kk))
+                var m = pl.alloc(outn, what)
+                pl.emit(UO_SCALE, m, dst, 0, 1, outn, 0, 0, 1, 0, 0, inv)
+                dst = m
+            vref.append(dst)
+            vshape.append(sh)
+            continue
+        raise Error("ValueError: " + what + ": node " + String(node) + " (operation code " + String(code) + " with "
+                    + String(na) + " tensors) is not in the user-model language; write the model from " + _language()
+                    + " (a Python callable is never run)")
+    _need(f_at == len(xf), what, -1, "the program record holds extra float words")
+    var n_out = r.take(xi, what)
+    if n_out != 1:
+        raise Error("ValueError: " + what + ": a user model's program has exactly one output, not " + String(n_out))
+    var orf = r.take(xi, what)
+    _need(orf >= -n_p and orf < n_in + nn, what, -1, "the output names no value of the program")
+    var out_ref: Int
+    var out_shape: UmShape
+    if orf >= 0:
+        out_ref = vref[orf]
+        out_shape = vshape[orf]
+    else:
+        out_ref = pref[-orf - 1]
+        out_shape = pshape[-orf - 1]
+    var rec = r.shape(xi, what, "the output")
+    _need(rec.count() == out_shape.count(), what, -1, "the recorded output shape disagrees with the program's")
+    # the plan: header, instructions, constants
+    var plan = List[Float32](length=UH_WORDS, fill=Float32(0.0))
+    plan[UH_MAGIC] = int_word(UM_MAGIC)
+    plan[UH_VERSION] = int_word(UM_VERSION)
+    plan[UH_NINST] = int_word(pl.n_inst)
+    plan[UH_SLOTS] = int_word(pl.slots if pl.slots > 0 else 1)
+    plan[UH_D] = int_word(d)
+    plan[UH_NIN] = int_word(n_in)
+    for k in range(n_in):  # the inputs' sizes and scratch words
+        plan[UH_IN_SIZE + k] = int_word(in_size[k])
+        plan[UH_IN_SLOT + k] = int_word(in_slot[k])
+    plan[UH_INST] = int_word(UH_WORDS)
+    plan[UH_CONST] = int_word(UH_WORDS + len(pl.inst))
+    plan[UH_NCONST] = int_word(len(pl.consts))
+    plan[UH_OUT] = int_word(out_ref)
+    plan[UH_OUTN] = int_word(out_shape.count())
+    plan[UH_OUT_ROWS] = int_word(out_shape.rows)
+    plan[UH_OUT_COLS] = int_word(out_shape.cols)
+    for e in range(len(pl.inst)):  # the instruction words
+        plan.append(pl.inst[e])
+    for e in range(len(pl.consts)):  # admission: the constants, once per call
+        plan.append(pl.consts[e])
+    return plan^
+
+
+def um_lower_file(path: String) raises -> List[Float32]:
+    """The plan of a saved program (`Program.save(path)`: a captured-program checkpoint, its magic, sizes and both
+    hashes checked by training/checkpoint.mojo)."""
+    var ck = read_checkpoint_unchecked(path)
+    if ck.section_kind != CKPT_SECTION_PROGRAM:
+        raise Error("ValueError: '" + path + "' is not a saved program (save one with mojolearn.ops Program.save)")
+    return um_lower_record(ck.ext_ints, ck.ext_floats, ck.param, "the program '" + path + "'")
+
+
+def um_plan_header(plan: List[Float32], w: Int) -> Int:
+    """Header word `w` of a plan held on the host."""
+    return word_int(plan[w])

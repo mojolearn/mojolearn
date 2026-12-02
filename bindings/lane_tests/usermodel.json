@@ -1,0 +1,10 @@
+{
+ "_doc": [
+  "DECLARED: the families each lane TESTS (lane nf-usermodels, 2026-12-01; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md).",
+  "A user model rides on the family that runs it: usermodel-bayes runs mojolearn.bayes.UserModel through the bayes",
+  "bindings only; usermodel-optimize runs a user objective through the optimize bindings only. Their fixtures are",
+  "program records written word by word (tools/identity_lanes/usermodel.py), so no autograd binding is loaded."
+ ],
+ "usermodel-bayes": "bayes",
+ "usermodel-optimize": "optimize"
+}

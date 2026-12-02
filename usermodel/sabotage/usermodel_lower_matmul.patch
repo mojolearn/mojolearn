@@ -1,0 +1,12 @@
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
+@@ -383,7 +383,8 @@
+             _need(sa.rank == 2 and sb.rank == 2 and sa.cols == sb.rows, what, node,
+                   "matmul takes two matrices (R, K) and (K, C)")
+             var dst = pl.alloc(sa.rows * sb.cols, what)
+-            pl.emit(UO_MATMUL, dst, oref[0], oref[1], sa.rows, sb.cols, sa.cols, sa.cols, 1, sb.cols, 1,
++            # SABOTAGE (coverage-usermodel-lower): the product drops the last term of every inner sum
++            pl.emit(UO_MATMUL, dst, oref[0], oref[1], sa.rows, sb.cols, sa.cols - 1, sa.cols, 1, sb.cols, 1,
+                     Float32(0.0))
+             vref.append(dst)
+             vshape.append(UmShape(2, sa.rows, sb.cols))

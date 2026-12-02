@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The user-defined objective of `mojolearn.optimize.minimize` (lane nf-usermodels, 2026-12-01): OBJ_USER, an
+objective the caller states as a program (usermodel/words.mojo), minimized by the same L-BFGS and Nelder-Mead bodies
+as the built-in families (optimize/min_body.mojo). The hook in optimize/objective_body.mojo `opt_objective` calls
+`user_objective` (optimize/usermodel_hooks.patch); L-BFGS's gradient is the plan's reverse sweep
+(usermodel/eval.mojo).
+
+THE PROBLEM'S WORDS (optimize/words.mojo MW_*):
+    MW_OBJECTIVE  OBJ_USER
+    A             the plan (one block shared by every problem of a batch: MW_SA = 0; many starts x0 at once)
+    b             not read (the door passes a live stand-in; no words are uploaded)
+    MW_M          the plan's scratch words 2 S: `opt_min_scratch` reserves max(m, 1) words for the objective's
+                  `tmp`, which is the evaluation's scratch, so every problem has its own
+The program's inputs are the variables in order (their words concatenated: n in total); its one output is the
+objective. Module state: none.
+"""
+from optimize.linalg_body import PF
+from optimize.words import MW_OBJECTIVE
+from usermodel.eval import um_value, um_value_grad, um_plan_words, um_scratch_words, um_header
+from usermodel.arith import ufp
+from usermodel.words import UH_D
+
+comptime OBJ_USER = 4
+
+
+@always_inline
+def user_objective(plan: PF, x: PF, g: PF, want_grad: Bool, scr: PF) -> Float32:
+    """THE objective of a user program at x; with `want_grad`, its gradient into g (n words). `scr` holds the plan's
+    2 S scratch words; without `want_grad` nothing but `scr` is written (Nelder-Mead passes g = scr)."""
+    if want_grad:
+        return um_value_grad(plan, scr, x, g)
+    return um_value(plan, scr, x)
+
+
+def user_data_words(p: List[Int], plan_addr: Int, built_in: Int) -> Int:
+    """The words of A one problem reads: the plan's for OBJ_USER (read at its HOST address), else `built_in`."""
+    if p[MW_OBJECTIVE] == OBJ_USER:
+        return um_plan_words(ufp(plan_addr))
+    return built_in
+
+
+def user_rhs_words(p: List[Int], built_in: Int) -> Int:
+    """The words of b one problem reads: none for OBJ_USER, else `built_in`."""
+    if p[MW_OBJECTIVE] == OBJ_USER:
+        return 0
+    return built_in
+
+
+def user_variables(plan_addr: Int) -> Int:
+    """The variables' word count of the plan at a host address."""
+    return um_header(ufp(plan_addr), UH_D)
+
+
+def user_scratch(plan_addr: Int) -> Int:
+    """The scratch words (2 S) of the plan at a host address: the problem's MW_M."""
+    return um_scratch_words(ufp(plan_addr))

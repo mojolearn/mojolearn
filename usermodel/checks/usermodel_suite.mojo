@@ -1,0 +1,273 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Native checks of the user-model language (lane nf-usermodels, 2026-12-01). Suite bodies only (`run_checks`);
+the TestSuite entry is usermodel/checks/usermodel_check.mojo. No external oracle: closed forms worked here.
+
+    the Gaussian      -1/2 |x - m|^2 at x = (1, 2), m = (0.5, -1): -4.625, gradient (-0.5, -3), every word exact
+    broadcasting      sum(sum(A * x, axis=1)) with A (2, 3) and x (3,): 26.5, gradient the column sums (5, 7, 9)
+    matmul            the Bernoulli log likelihood sum(y z - softplus(z)), z = X w (X 3 x 2, w reshaped to (2, 1)),
+                      against the float64 closed form and its gradient X'(y - sigmoid(z))
+    the mean          mean(exp(t) over a (1, 4) row) times 1 / 4 exactly; gradient exp(t_j) / 4
+    the same words    two evaluations of one plan give the same bits (the scratch is rewritten, not accumulated)
+    refusals          an operation outside the language, a three-dimensional input, five inputs, two outputs
+"""
+from std.math import exp, log
+from std.memory import bitcast
+from checks.native_tests.testsuite_cases import require
+from usermodel.arith import ufp
+from usermodel.lower import um_lower_record
+from usermodel.eval import um_value, um_value_grad, um_scratch_words
+
+
+struct Rec(Movable):
+    """A program record being written (autograd/program.mojo `program_words`, version 1)."""
+    var xi: List[Int64]
+    var xf: List[Float32]
+
+    def __init__(out self):
+        self.xi = List[Int64]()
+        self.xf = List[Float32]()
+        self.xi.append(Int64(1))
+
+    def put(mut self, v: Int):
+        self.xi.append(Int64(v))
+
+    def shape1(mut self, n: Int):
+        self.put(1)
+        self.put(n)
+
+    def shape2(mut self, r: Int, c: Int):
+        self.put(2)
+        self.put(r)
+        self.put(c)
+
+    def node(mut self, code: Int, refs: List[Int], ints: List[Int], fs: List[Float32]):
+        self.put(code)
+        self.put(len(refs))
+        for k in range(len(refs)):
+            self.put(refs[k])
+        self.put(len(ints))
+        for k in range(len(ints)):
+            self.put(ints[k])
+        self.put(len(fs))
+        for k in range(len(fs)):
+            self.xf.append(fs[k])
+
+
+def _near(a: Float64, b: Float64, tol: Float64) -> Bool:
+    return abs(a - b) <= tol * max(1.0, abs(b))
+
+
+def gauss_record() -> Rec:
+    """inputs [x (2,)], parameters [m (2,)]: -1/2 sum((x - m)^2)."""
+    var r = Rec()
+    r.put(1)
+    r.shape1(2)
+    r.put(1)
+    r.shape1(2)
+    r.put(4)
+    var none = List[Int]()
+    var nf = List[Float32]()
+    var a0: List[Int] = [0, -1]
+    r.node(3, a0, none, nf)              # node 0 (ref 1): sub(x, m)
+    var a1: List[Int] = [1, 1]
+    r.node(4, a1, none, nf)              # node 1 (ref 2): mul
+    var a2: List[Int] = [2]
+    var ax: List[Int] = [-1]
+    r.node(15, a2, ax, nf)               # node 2 (ref 3): sum, every element
+    var a3: List[Int] = [3]
+    var half: List[Float32] = [-0.5]
+    r.node(12, a3, none, half)           # node 3 (ref 4): scale -0.5
+    r.put(1)
+    r.put(4)
+    r.shape2(1, 1)
+    return r^
+
+
+def check_gauss() raises:
+    var r = gauss_record()
+    var m: List[Float32] = [0.5, -1.0]
+    var plan = um_lower_record(r.xi, r.xf, m, "gauss")
+    var scr = List[Float32](length=um_scratch_words(ufp(Int(plan.unsafe_ptr()))), fill=Float32(0.0))
+    var x: List[Float32] = [1.0, 2.0]
+    var g = List[Float32](length=2, fill=Float32(0.0))
+    var v = um_value_grad(ufp(Int(plan.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(x.unsafe_ptr())),
+                          ufp(Int(g.unsafe_ptr())))
+    require(v == Float32(-4.625), "gauss: value " + String(v))
+    require(g[0] == Float32(-0.5) and g[1] == Float32(-3.0), "gauss: gradient " + String(g[0]) + ", " + String(g[1]))
+    var v2 = um_value(ufp(Int(plan.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(x.unsafe_ptr())))
+    require(bitcast[DType.uint32](v2) == bitcast[DType.uint32](v), "gauss: the value alone gives the same word")
+
+
+def check_broadcast() raises:
+    var r = Rec()
+    r.put(1)
+    r.shape1(3)
+    r.put(1)
+    r.shape2(2, 3)
+    r.put(3)
+    var none = List[Int]()
+    var nf = List[Float32]()
+    var a0: List[Int] = [-1, 0]
+    r.node(4, a0, none, nf)              # node 0 (ref 1): A * x, x read as a row
+    var a1: List[Int] = [1]
+    var rows: List[Int] = [1]
+    r.node(15, a1, rows, nf)             # node 1 (ref 2): the rows' sums (2, 1)
+    var a2: List[Int] = [2]
+    var every: List[Int] = [-1]
+    r.node(35, a2, every, nf)            # node 2 (ref 3): sum_n over every element
+    r.put(1)
+    r.put(3)
+    r.shape1(1)
+    var A: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    var plan = um_lower_record(r.xi, r.xf, A, "broadcast")
+    var scr = List[Float32](length=um_scratch_words(ufp(Int(plan.unsafe_ptr()))), fill=Float32(0.0))
+    var x: List[Float32] = [1.0, 0.5, 2.0]
+    var g = List[Float32](length=3, fill=Float32(0.0))
+    var v = um_value_grad(ufp(Int(plan.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(x.unsafe_ptr())),
+                          ufp(Int(g.unsafe_ptr())))
+    require(v == Float32(26.5), "broadcast: value " + String(v))
+    require(g[0] == Float32(5.0) and g[1] == Float32(7.0) and g[2] == Float32(9.0), "broadcast: gradient")
+
+
+def logistic_record() -> Rec:
+    """inputs [w (2,)], parameters [X (3, 2), y (3, 1)]: sum(y z - softplus(z)), z = X reshape(w, (2, 1))."""
+    var r = Rec()
+    r.put(1)
+    r.shape1(2)
+    r.put(2)
+    r.shape2(3, 2)
+    r.shape2(3, 1)
+    r.put(6)
+    var none = List[Int]()
+    var nf = List[Float32]()
+    var a0: List[Int] = [0]
+    var col: List[Int] = [2, 1]
+    r.node(14, a0, col, nf)              # node 0 (ref 1): reshape to (2, 1)
+    var a1: List[Int] = [-1, 1]
+    r.node(1, a1, none, nf)              # node 1 (ref 2): z = X w
+    var a2: List[Int] = [-2, 2]
+    r.node(4, a2, none, nf)              # node 2 (ref 3): y z
+    var a3: List[Int] = [2]
+    r.node(50, a3, none, nf)             # node 3 (ref 4): softplus(z)
+    var a4: List[Int] = [3, 4]
+    r.node(3, a4, none, nf)              # node 4 (ref 5): y z - softplus(z)
+    var a5: List[Int] = [5]
+    var every: List[Int] = [-1]
+    r.node(15, a5, every, nf)            # node 5 (ref 6): the sum
+    r.put(1)
+    r.put(6)
+    r.shape2(1, 1)
+    return r^
+
+
+def check_matmul() raises:
+    var r = logistic_record()
+    var data: List[Float32] = [1.0, 0.5, -1.0, 2.0, 0.25, -0.75, 1.0, 0.0, 1.0]  # X (3 x 2), then y (3)
+    var plan = um_lower_record(r.xi, r.xf, data, "logistic")
+    var scr = List[Float32](length=um_scratch_words(ufp(Int(plan.unsafe_ptr()))), fill=Float32(0.0))
+    var w: List[Float32] = [0.3, -0.7]
+    var g = List[Float32](length=2, fill=Float32(0.0))
+    var v = um_value_grad(ufp(Int(plan.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(w.unsafe_ptr())),
+                          ufp(Int(g.unsafe_ptr())))
+    var ll = 0.0
+    var g0 = 0.0
+    var g1 = 0.0
+    for i in range(3):
+        var z = Float64(data[2 * i]) * 0.3 + Float64(data[2 * i + 1]) * -0.7
+        var y = Float64(data[6 + i])
+        ll += y * z - log(1.0 + exp(z))
+        var resid = y - 1.0 / (1.0 + exp(-z))
+        g0 += resid * Float64(data[2 * i])
+        g1 += resid * Float64(data[2 * i + 1])
+    require(_near(Float64(v), ll, 1e-5), "logistic: value " + String(v) + " vs " + String(ll))
+    require(_near(Float64(g[0]), g0, 1e-5) and _near(Float64(g[1]), g1, 1e-5), "logistic: gradient")
+    var g2 = List[Float32](length=2, fill=Float32(0.0))
+    var v2 = um_value_grad(ufp(Int(plan.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(w.unsafe_ptr())),
+                           ufp(Int(g2.unsafe_ptr())))
+    require(bitcast[DType.uint32](v2) == bitcast[DType.uint32](v) and bitcast[DType.uint32](g2[0])
+            == bitcast[DType.uint32](g[0]) and bitcast[DType.uint32](g2[1]) == bitcast[DType.uint32](g[1]),
+            "logistic: a second evaluation gives the same words")
+
+
+def check_mean() raises:
+    var r = Rec()
+    r.put(1)
+    r.shape2(1, 4)
+    r.put(0)
+    r.put(2)
+    var none = List[Int]()
+    var nf = List[Float32]()
+    var a0: List[Int] = [0]
+    r.node(9, a0, none, nf)              # node 0 (ref 1): exp
+    var a1: List[Int] = [1]
+    var every: List[Int] = [-1]
+    r.node(16, a1, every, nf)            # node 1 (ref 2): mean
+    r.put(1)
+    r.put(2)
+    r.shape2(1, 1)
+    var empty = List[Float32]()
+    var plan = um_lower_record(r.xi, r.xf, empty, "mean")
+    var scr = List[Float32](length=um_scratch_words(ufp(Int(plan.unsafe_ptr()))), fill=Float32(0.0))
+    var t: List[Float32] = [0.0, 0.0, 0.0, 0.0]
+    var g = List[Float32](length=4, fill=Float32(0.0))
+    var v = um_value_grad(ufp(Int(plan.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(t.unsafe_ptr())),
+                          ufp(Int(g.unsafe_ptr())))
+    require(v == Float32(1.0), "mean: exp(0) averaged is 1, got " + String(v))
+    for j in range(4):
+        require(g[j] == Float32(0.25), "mean: gradient word " + String(j))
+
+
+def _refused(xi: List[Int64], xf: List[Float32], params: List[Float32], words: String) -> Bool:
+    try:
+        _ = um_lower_record(xi, xf, params, "refusal")
+    except error:
+        return String(error).find(words) >= 0
+    return False
+
+
+def check_refusals() raises:
+    var none = List[Int]()
+    var nf = List[Float32]()
+    var empty = List[Float32]()
+    # softmax (17) is not in the language
+    var r = Rec()
+    r.put(1)
+    r.shape1(3)
+    r.put(0)
+    r.put(1)
+    var a0: List[Int] = [0]
+    r.node(17, a0, none, nf)
+    r.put(1)
+    r.put(1)
+    r.shape1(3)
+    require(_refused(r.xi, r.xf, empty, "not in the user-model language"), "refusal: softmax")
+    # a three-dimensional input
+    var r3 = Rec()
+    r3.put(1)
+    r3.put(3)
+    r3.put(2)
+    r3.put(2)
+    r3.put(2)
+    require(_refused(r3.xi, r3.xf, empty, "one or two"), "refusal: a three-dimensional input")
+    # five inputs
+    var r5 = Rec()
+    r5.put(5)
+    require(_refused(r5.xi, r5.xf, empty, "1 to 4 inputs"), "refusal: five inputs")
+    # two outputs
+    var r2 = Rec()
+    r2.put(1)
+    r2.shape1(1)
+    r2.put(0)
+    r2.put(0)
+    r2.put(2)
+    require(_refused(r2.xi, r2.xf, empty, "exactly one output"), "refusal: two outputs")
+
+
+def run_checks() raises:
+    check_gauss()
+    check_broadcast()
+    check_matmul()
+    check_mean()
+    check_refusals()
+    print("usermodel language: all checks passed")

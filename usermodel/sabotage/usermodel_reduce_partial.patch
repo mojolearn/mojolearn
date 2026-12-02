@@ -1,0 +1,19 @@
+--- a/usermodel/eval.mojo
++++ b/usermodel/eval.mojo
+@@ -161,6 +161,7 @@
+ @always_inline
+ def _reduce_one(a: UF32P, base: Int, stride: Int, k_count: Int) -> Float32:
+     """sum over k < K of a[base + k stride] in the stated fold order."""
++    # SABOTAGE (coverage-usermodel-reduce): the fourth partial of every reduction is dropped
+     var p0 = Float32(0.0)
+     var p1 = Float32(0.0)
+     var p2 = Float32(0.0)
+@@ -176,7 +177,7 @@
+             p2 = uadd(p2, v)
+         else:
+             p3 = uadd(p3, v)
+-    return ufold4(p0, p1, p2, p3)
++    return ufold4(p0, p1, p2, Float32(0.0))
+ 
+ 
+ @always_inline

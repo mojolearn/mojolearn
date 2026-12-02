@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The user-model PLAN (lane nf-usermodels, 2026-12-01): the layout of the float32 words that a lowered user model
+occupies, shared word for word by the lowering (usermodel/lower.mojo, host, once per call), the evaluator
+(usermodel/eval.mojo, every column) and the families that run it (bayes/usermodel_body.mojo, optimize/
+usermodel_objective.mojo, seqmc/usermodel_pf.mojo).
+
+THE MODEL LANGUAGE is the autograd captured program (`mojolearn.ops.Session.capture`, autograd/program.mojo), in the
+record form `program_words` writes and `Program.save` stores (a CKPT_SECTION_PROGRAM checkpoint): the program's
+INPUTS are the model's unknowns (the sampled parameters, the minimized variables, a filter's state), its PARAMETERS
+(session tensors it reads that are not inputs) are the model's data, and its one OUTPUT is the log density, the
+objective, or the new state. Nothing of the user's Python runs: the program is an exported graph (AGENTS.md
+"Exported graph boundary"). The lowering turns the record into the plan below; the evaluator runs it in ONE thread
+(one chain, one problem, one particle), forward for the value and backward (reverse mode) for the gradient.
+
+A PLAN is one float32 buffer. Integer words are int32 bit patterns stored through `bitcast` (exact).
+
+    header  UH_* (UH_WORDS words)
+    insts   n_inst instructions of UI_WORDS words each, at word UH_INST
+    consts  the program's parameters (the data) and its `full` constants, at word UH_CONST
+
+A VALUE REFERENCE (an instruction's operand or destination) is an Int: r >= 0 names scratch word r of the
+evaluation's value region; r < 0 names constant word (-r - 1). Every scratch value is contiguous, row-major. The
+scratch of one evaluation is 2 S words (UH_SLOTS = S): values [0, S), their adjoints [S, 2 S).
+
+AN INSTRUCTION writes the contiguous R x C (or R) result at UI_DST from operands A and B read with strides:
+element (i, j) of A is A[i * SAR + j * SAC] (a stride 0 broadcasts), B likewise.
+"""
+
+comptime UM_MAGIC = 0x554D5031  # "UMP1"
+comptime UM_VERSION = 1
+
+#: the largest number of inputs (named unknowns) a user model has
+comptime UM_MAX_INPUTS = 4
+
+# ---- header words
+comptime UH_MAGIC = 0
+comptime UH_VERSION = 1
+comptime UH_NINST = 2
+comptime UH_SLOTS = 3
+comptime UH_D = 4           # the unknowns' total word count (the sum of the inputs' counts)
+comptime UH_NIN = 5         # the inputs
+comptime UH_IN_SIZE = 6     # 4 words: each input's word count
+comptime UH_IN_SLOT = 10    # 4 words: each input's scratch reference
+comptime UH_INST = 14       # the first instruction word
+comptime UH_CONST = 15      # the first constant word
+comptime UH_NCONST = 16
+comptime UH_OUT = 17        # the output's reference
+comptime UH_OUTN = 18       # the output's word count
+comptime UH_OUT_ROWS = 19
+comptime UH_OUT_COLS = 20
+comptime UH_WORDS = 24
+
+# ---- instruction words
+comptime UI_OP = 0
+comptime UI_DST = 1
+comptime UI_A = 2
+comptime UI_B = 3
+comptime UI_R = 4
+comptime UI_C = 5
+comptime UI_K = 6
+comptime UI_SAR = 7
+comptime UI_SAC = 8
+comptime UI_SBR = 9
+comptime UI_SBC = 10
+comptime UI_F = 11          # a float immediate (the float word itself, not a bit pattern)
+comptime UI_WORDS = 12
+
+# ---- operations. Binary elementwise: dst(i, j) = A(i, j) op B(i, j).
+comptime UO_ADD = 1
+comptime UO_SUB = 2
+comptime UO_MUL = 3
+comptime UO_DIV = 4
+comptime UO_POW = 5         # A ** B
+comptime UO_MIN = 6         # PINNED: A when A <= B (a tie takes A), else B; a NaN operand gives the other rule's pick
+comptime UO_MAX = 7         # PINNED: A when A >= B (a tie takes A), else B
+# Unary elementwise: dst(i, j) = f(A(i, j)); F is the immediate where the operation takes one.
+comptime UO_POWF = 10       # A ** F
+comptime UO_SCALE = 11      # A * F
+comptime UO_EXP = 12
+comptime UO_LOG = 13
+comptime UO_SQRT = 14
+comptime UO_SIGMOID = 15
+comptime UO_TANH = 16
+comptime UO_SOFTPLUS = 17
+comptime UO_ABS = 18
+comptime UO_SIN = 19
+comptime UO_COS = 20
+comptime UO_RECIP = 21
+comptime UO_RELU = 22       # PINNED: A when A > 0, else 0 (a zero and a NaN give 0); the gradient flows when A > 0
+comptime UO_ERF = 23
+comptime UO_COPY = 24       # a strided copy (transpose); the gradient flows back
+comptime UO_DETACH = 25     # a strided copy; no gradient flows back
+# Reduction: dst(t) = sum over k < K of A[t * SAR + k * SAC], t < R, in the fold order of usermodel/arith.mojo.
+comptime UO_REDUCE = 30
+# Matrix product: dst(i, j) = sum over k < K of A[i * SAR + k * SAC] * B[k * SBR + j * SBC] (the same fold order).
+comptime UO_MATMUL = 40
+
+
+@always_inline
+def um_is_binary(op: Int) -> Bool:
+    return op >= UO_ADD and op <= UO_MAX
+
+
+@always_inline
+def um_is_unary(op: Int) -> Bool:
+    return op >= UO_POWF and op <= UO_DETACH
