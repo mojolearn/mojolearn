@@ -263,6 +263,7 @@ def model_fit_source_native[E: Exec](
 def model_fit_native[E: Exec](
     mut ex: E, addrs: List[Int], sources: List[CastIn], prog: List[Int], ip: List[Int], fp: List[Float64],
     codes_dev: Int = 0, n_classes: Int = 0, loop_words: Int = 0, state3: Int = 0, masked: Bool = False,
+    graph: Int = 0,
 ) raises -> Int:
     # `masked` (lane p090n-loss2): the label sort's codes hold -1 for the rows whose label was compile's
     # ignore_index (autograd/nn_losses3.mojo nn_ignore_class_drop); the fit trains the masked form of its loss
@@ -288,6 +289,7 @@ def model_fit_native[E: Exec](
     var spec = setup.spec.copy()
     var cfg = setup.cfg.copy()
     cfg.masked = masked  # lane p090n-loss2
+    cfg.graph = graph  # lane nf-leftovers-2: the graph words' address (0: none)
     var N = ip[0]
     # MOJOLEARN_AG_PROFILE (lane ag-pass2-kernels): this fit's launch
     # profile, counted by the executor, printed after it
@@ -382,6 +384,7 @@ def model_step_native[E: Exec](
 def model_predict_native[E: Exec](
     mut ex: E, addrs: List[Int], source: CastIn, prog: List[Int], table: List[Float64], ip: List[Int],
     labels: Bool = False, resident: Bool = False, resident_count: Int = 0, resident_half: Bool = False,
+    graph: Int = 0,
 ) raises -> Int:
     # lane seq-blocks-3: one more trailing address holds N float32 sequence lengths (0: none)
     # lane fp16-infer-2: `resident`: addrs[1] is the model's resident weight block of `resident_count` floats (the
@@ -442,12 +445,13 @@ def model_predict_native[E: Exec](
         if addrs[2] == 0 or addrs[3] == 0:
             raise Error("model_gather_labels: null buffer address")
         _ = model_predict(ex, spec, source, n, model_fptr(addrs[1], "params"),
-                          FP(unsafe_from_address=addrs[3]), ip[1], ip[2], addrs[2], ip[3], ip[4], lengths, resident)
+                          FP(unsafe_from_address=addrs[3]), ip[1], ip[2], addrs[2], ip[3], ip[4], lengths, resident,
+                          graph=graph)
         return n
     # lane small-fixes-1: model_predict returns the words it wrote (n * 2, n, n * outputs, or n * pixels for
     # OUT_SEG_ARGMAX); the compare chain that recomputed them here is gone
     return model_predict(ex, spec, source, n, model_fptr(addrs[1], "params"), model_fptr(addrs[2], "out"), ip[1],
-                         ip[2], 0, 0, 0, lengths, resident, positions)
+                         ip[2], 0, 0, 0, lengths, resident, positions, graph)
 
 
 def _resident_admit(spec: ModelSpec, count: Int, half: Bool, block_half: Bool) raises:

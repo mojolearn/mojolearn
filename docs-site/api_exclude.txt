@@ -253,3 +253,10 @@ Sequential.next_tokens	built, not yet compiled; its verify lane sequence-languag
 # p090n-resident begin: Sequential.train_steps, built 2026-12-01, not yet compiled or verified
 Sequential.train_steps	built, not yet compiled; its verify lane sequence-composed-train-steps has no recorded column
 # p090n-resident end
+# nf-leftovers-2 begin: the graph and spectral convolutions as Sequential layers, built 2026-12-02, not yet compiled or verified
+Sequential.gcn_conv	built, not yet compiled; its verify lane sequence-composed-graph has no recorded column
+Sequential.sage_conv	built, not yet compiled; its verify lane sequence-composed-graph has no recorded column
+Sequential.gat_conv	built, not yet compiled; its verify lane sequence-composed-graph has no recorded column
+Sequential.gin_conv	built, not yet compiled; its verify lane sequence-composed-graph has no recorded column
+Sequential.spectral_conv1d	built, not yet compiled; its verify lane sequence-composed-spectral has no recorded column
+# nf-leftovers-2 end
