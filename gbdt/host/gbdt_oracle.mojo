@@ -161,6 +161,7 @@ from checks.numerics import (
 )
 from gbdt.data.permutation import TRandom, generate_seed_for_borders
 from gbdt.gpu_util.bootstrap_body import bootstrap_draw, bootstrap_seed
+from gbdt.methods.greedy_subsets_searcher.hist_scan_body import hist_scan_run, hist_subtract_cell
 from gbdt.targets.pointwise_bodies import (
     BODY_OBJ_RMSE,
     cross_entropy_row,
@@ -2475,7 +2476,9 @@ def _scan_histograms(
     var folds_p = rebind[GbdtIntPtr](folds.unsafe_ptr())
     var hist_p = rebind[HostF32Ptr](hist.unsafe_ptr())
 
-    def scan(unit: Int) {imm units, imm items, imm n_scan, imm stat_count, imm hist_cells, imm ids_p, imm first_p, imm folds_p, imm hist_p}:
+    var hist_a = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(hist_p))
+
+    def scan(unit: Int) {imm units, imm items, imm n_scan, imm stat_count, imm hist_cells, imm ids_p, imm first_p, imm folds_p, imm hist_a}:
         var item = unit
         while item < items:
             var f = item % n_scan
@@ -2484,10 +2487,7 @@ def _scan_histograms(
             var base = (
                 slot * stat_count * hist_cells + z * hist_cells + first_p[f]
             )
-            var running = Float32(0.0)
-            for i in range(folds_p[f]):
-                running = ftz(running + hist_p[base + i])
-                hist_p[base + i] = running
+            hist_scan_run(hist_a, base, folds_p[f])  # the device kernel's body
             item += units
 
     host_parallelize(scan, units)
@@ -2517,7 +2517,9 @@ def _subtract_histograms(
     var what_p = rebind[GbdtIntPtr](sub_what.unsafe_ptr())
     var hist_p = rebind[HostF32Ptr](hist.unsafe_ptr())
 
-    def subtract(unit: Int) {imm units, imm items, imm stat_count, imm hist_cells, imm from_p, imm what_p, imm hist_p}:
+    var hist_a = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(hist_p))
+
+    def subtract(unit: Int) {imm units, imm items, imm stat_count, imm hist_cells, imm from_p, imm what_p, imm hist_a}:
         var item = unit
         while item < items:
             var j = item // stat_count
@@ -2525,10 +2527,7 @@ def _subtract_histograms(
             var from_base = from_p[j] * stat_count * hist_cells + z * hist_cells
             var what_base = what_p[j] * stat_count * hist_cells + z * hist_cells
             for bf in range(hist_cells):
-                var new_val = ftz(hist_p[from_base + bf] - hist_p[what_base + bf])
-                if z == 0:
-                    new_val = max(new_val, Float32(0.0))
-                hist_p[from_base + bf] = new_val
+                hist_subtract_cell(hist_a, from_base + bf, what_base + bf, z == 0)  # the device kernel's body
             item += units
 
     host_parallelize(subtract, units)

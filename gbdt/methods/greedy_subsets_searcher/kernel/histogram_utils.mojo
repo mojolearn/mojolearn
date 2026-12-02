@@ -30,6 +30,7 @@ from max.gpu.sync import barrier
 
 from checks.numerics import ftz, identical_mul
 from gbdt.methods.greedy_subsets_searcher.hist2_quantize_body import hist2_dither, hist2_quantize
+from gbdt.methods.greedy_subsets_searcher.hist_scan_body import hist_scan_run, hist_subtract_cell
 
 
 def hist2_level_quantize_kernel(
@@ -284,13 +285,7 @@ def substract_histograms_kernel(
         # (kernel-to-kernel seam -- the score kernel reads this cell), so
         # the histogram buffer never holds a denormal on any backend.
         # Comptime no-op under FAST.
-        var new_val = ftz(
-            histogram.unsafe_load(bin_feature_id + from_offset)
-            - histogram.unsafe_load(bin_feature_id + what_offset)
-        )
-        if stat_id == 0:
-            new_val = max(new_val, Scalar[DType.float32](0.0))
-        histogram.unsafe_store(bin_feature_id + from_offset, new_val)
+        hist_subtract_cell(histogram, bin_feature_id + from_offset, bin_feature_id + what_offset, stat_id == 0)
 
 
 def scan_histograms_kernel(
@@ -355,14 +350,8 @@ def scan_histograms_kernel(
         leaf_id * bin_feature_count * stat_count + stat_id * bin_feature_count
     ) + Int(feature_first_bin.unsafe_load(feature_id))
 
-    var running = Scalar[DType.float32](0.0)
-    for i in range(folds):
-        # IDENTITY_PATHS ROW 10: the running prefix is both an
-        # intermediate and a stored seam (the score kernel reads every
-        # cell), flushed so a denormal crossing cannot split the vendors.
-        # Comptime no-op under FAST.
-        running = ftz(running + histogram.unsafe_load(base + i))
-        histogram.unsafe_store(base + i, running)
+    # the one body (hist_scan_body.mojo); IDENTITY_PATHS ROW 10's flushed prefix
+    hist_scan_run(histogram, base, folds)
 
 
 def zero_histograms_kernel(

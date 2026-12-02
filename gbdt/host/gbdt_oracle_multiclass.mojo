@@ -1480,10 +1480,10 @@ def gbdt_multi_host_fit(
                         )
                     block_first_bin += total
 
-                # `scan_histograms_kernel` over the computed leaves, every plane
+                # the device scan kernel's body over the computed leaves, every plane
                 _scan_histograms(hist, s_hist_cells, stat_count, compute, s_layout, n_cols)
 
-                # `substract_histograms_kernel`: the larger sibling, in place
+                # the device subtraction kernel's body: the larger sibling, in place
                 if planned and half > 0:
                     _subtract_histograms(hist, s_hist_cells, sub_from, sub_what, half, stat_count)
 
