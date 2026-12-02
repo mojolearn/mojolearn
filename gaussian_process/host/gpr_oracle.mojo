@@ -71,7 +71,7 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
-from gaussian_process.gp_fp_items import gp_fp_value
+from gaussian_process.gp_fp_items import gp_fp_value, gp_combine_cell, gp_white_cell
 
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
@@ -599,16 +599,12 @@ def gpr_host_kernel_matrix(
     for t in range(len(spec.kinds)):
         var kind = Int(spec.kinds[t])
         if kind == GPR_K_SUM or kind == GPR_K_PROD:
-            # gp_combine_kernel: into the LEFT (deeper) operand's slot.
+            # the device combine kernel's body: into the LEFT (deeper) operand's slot.
             var rhs = stack.pop()
             var lhs = stack.pop()
+            var is_prod = kind == GPR_K_PROD
             for c in range(cells):
-                var av = ftz(lhs[c])
-                var bv = ftz(rhs[c])
-                if kind == GPR_K_PROD:
-                    lhs[c] = ftz(identical_mul(av, bv))
-                else:
-                    lhs[c] = ftz(av + bv)
+                lhs[c] = gp_combine_cell(lhs[c], rhs[c], is_prod)
             stack.append(lhs^)
             _ = rhs^
             continue
@@ -619,19 +615,17 @@ def gpr_host_kernel_matrix(
         var slot = List[Float32](length=cells, fill=Float32(0.0))
         var slotp = host_list_ptr(slot)
         if kind == GPR_K_CONST:
-            # gp_const_kernel
+            # the device constant kernel: one flushed value in every cell
             var v = ftz(spec.params[t])
             for c in range(cells):
                 slotp.unsafe_store(c, v)
         elif kind == GPR_K_WHITE:
-            # gp_white_kernel: the STRUCTURAL test (DEVIATION 1762), global
-            # row start 0.
+            # the device white kernel's body: the STRUCTURAL test (DEVIATION 1762),
+            # global row start 0.
+            var noise = spec.params[t]
             for i in range(m):
                 for j in range(n):
-                    if is_self and i == j:
-                        slotp.unsafe_store(i * n + j, ftz(spec.params[t]))
-                    else:
-                        slotp.unsafe_store(i * n + j, Float32(0.0))
+                    slotp.unsafe_store(i * n + j, gp_white_cell(i, j, is_self, noise))
         elif kind < GPR_K_SUM:
             # RBF and MATERN (lane chem-graph-4: the one compare that sends the
             # fingerprint leaves past this branch)
@@ -706,7 +700,7 @@ def gpr_host_kernel_matrix(
             _ = ys^
             _ = ysp^
         else:
-            # lane chem-graph-4: GPR_K_TANIMOTO / GPR_K_MINMAX, `gp_fp_kernel`'s
+            # lane chem-graph-4: GPR_K_TANIMOTO / GPR_K_MINMAX, the device fingerprint kernel's
             # cell (gaussian_process/gp_fp_items.mojo, the one spelling), whole
             # rows per task as the RBF above
             var minmax = kind == GPR_K_MINMAX
@@ -726,7 +720,7 @@ def gpr_host_kernel_matrix(
             else:
                 host_parallelize(_fp_rows, fp_tasks)
         stack.append(slot^)
-    # gp_copy_kernel: bit for bit, no ftz.
+    # the device's final copy kernel: bit for bit, no ftz (no arithmetic).
     return stack.pop()
 
 
