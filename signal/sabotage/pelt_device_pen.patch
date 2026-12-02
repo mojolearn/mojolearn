@@ -1,12 +1,13 @@
 diff --git a/signal/device/sig_device.mojo b/signal/device/sig_device.mojo
+index cc3f48c201..0e0dd7d8ce 100644
 --- a/signal/device/sig_device.mojo
 +++ b/signal/device/sig_device.mojo
-@@ -470,7 +470,7 @@
+@@ -473,7 +473,7 @@ def _changepoint_device(ctx: DeviceContext, p: SigProgram) raises:
          var iw = ctx.enqueue_create_buffer[DType.int64](pelt_int_words(n))
          var fw = ctx.enqueue_create_buffer[DType.uint64](pelt_d64_words(n, p.nc))
          ctx.enqueue_function[sig_pelt_kernel](
--            x.unsafe_ptr(), Int32(n), Int32(p.nc), Int32(p.p0), Int32(p.p1), UInt64(p.w19), out.unsafe_ptr(),
-+            x.unsafe_ptr(), Int32(n), Int32(p.nc), Int32(p.p0), Int32(p.p0), UInt64(p.w19), out.unsafe_ptr(),  # SABOTAGE signal-pelt-gpu (lane cov-nf-a): the device reads min_size as jump; the host column is untouched
+-            x.unsafe_ptr(), Int32(n), Int32(p.nc), Int32(p.p0), Int32(p.p1), UInt64(p.w19), dst.unsafe_ptr(),
++            x.unsafe_ptr(), Int32(n), Int32(p.nc), Int32(p.p0), Int32(p.p0), UInt64(p.w19), dst.unsafe_ptr(),  # SABOTAGE signal-pelt-gpu (lane cov-nf-a): the device reads min_size as jump; the host column is untouched
              iw.unsafe_ptr(), fw.unsafe_ptr(), Int32(1), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
          )
-         _down_i64(ctx, out, n + 1, p.y)
+         _down_i64(ctx, dst, n + 1, p.y)

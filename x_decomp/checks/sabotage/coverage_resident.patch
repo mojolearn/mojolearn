@@ -1,19 +1,19 @@
+diff --git a/x_decomp/resident.mojo b/x_decomp/resident.mojo
+index 9bebbea265..e65e3b25e9 100644
 --- a/x_decomp/resident.mojo
 +++ b/x_decomp/resident.mojo
-@@ -16,6 +16,7 @@
- is written only after every earlier launch that read it. Free capacity past
+@@ -17,6 +17,7 @@ is written only after every earlier launch that read it. Free capacity past
  POOL_KEEP_BYTES is released after a sync."""
+ from core.classical_fast_nvamd import CF_IDN_CD_RESIDENT, CF_IDN_SVD_RESIDENT, CF_IDN_LU_RESIDENT, CF_IDN_CODE_RESIDENT, CF_IDN_EIGH_RESIDENT
  from std.sys.compile import is_defined
 +from std.memory import bitcast
  from max.gpu.host import DeviceBuffer, DeviceContext
  from core.device_zero import enqueue_fill
  from core.admitted_finite_status import enqueue_finite_word
-@@ -284,16 +285,40 @@
-         return F32Ptr(unsafe_from_address=Int(p[].bufs[id].unsafe_ptr()))
-     finally:
+@@ -287,14 +288,38 @@ def _ptr(id: Int, n: Int) raises -> F32Ptr:
          shared_slot_unlock(lock)
-+
-+
+ 
+ 
 +@always_inline
 +def cov_sab_flip(v: Float32) -> Float32:
 +    """SABOTAGE coverage_resident: v one ulp off (zero / subnormal -> the
@@ -24,8 +24,8 @@
 +    if (b & UInt32(0x7F800000)) == UInt32(0x7F800000):
 +        return v
 +    return bitcast[DType.float32](b + UInt32(1))
- 
- 
++
++
 +def cov_sab_res_flip_kernel(p: F32Ptr, count: Int32):
 +    """SABOTAGE coverage_resident: p[t] = cov_sab_flip(p[t]) for t < count."""
 +    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -50,7 +50,7 @@
      _ = buffer^
      return cnt
  
-@@ -311,12 +336,18 @@
+@@ -312,12 +337,18 @@ def dev_upload_finite_run(i: Int, src: F32Ptr, cnt: Int) raises -> Int:
      var buffer = pool_buffer(i, cnt)
      var dp = F32Ptr(unsafe_from_address=Int(buffer.unsafe_ptr()))
      var ctx = xd_ctx()
@@ -70,7 +70,7 @@
      var flagged = Int(word.unsafe_ptr()[0])
      _ = word^
      _ = status^
-@@ -331,6 +362,8 @@
+@@ -332,6 +363,8 @@ def dev_download_run(i: Int, dst: F32Ptr, cnt: Int) raises -> Int:
      _down(ctx, buffer, dst, cnt)
      ctx.synchronize()
      _ = buffer^
@@ -79,7 +79,7 @@
      return cnt
  
  
-@@ -1022,6 +1055,8 @@
+@@ -1033,6 +1066,8 @@ def dev_move_run(
      var pi = _ptr(idx, max(nidx, 1))
      var pd = _ptr(dst, max(ndst, 1))
      launch_move(xd_ctx(), op, ps, pi, pd, count, a1, a2, a3, ist, ioff)

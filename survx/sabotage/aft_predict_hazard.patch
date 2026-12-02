@@ -1,12 +1,13 @@
 diff --git a/survx/reads.mojo b/survx/reads.mojo
+index 56632ade56..6b4930c71f 100644
 --- a/survx/reads.mojo
 +++ b/survx/reads.mojo
-@@ -136,7 +136,7 @@
+@@ -145,7 +145,7 @@ def aft_read_body(i: Int, kind: Int, read_kind: Int, eps: D64, x: WP64, p: Int,
                  cum = d_softplus(w)
                  surv = dexp(dneg(cum))
              else:
 -                cum = dexp(w)
 +                cum = dexp(dmul(UInt64(0x3FEFF7CED916872B), w))  # SABOTAGE (coverage-survx-aft-predict-hazard)
                  surv = dexp(dneg(cum))
-         dst[c * m + i] = surv if read == _SURVIVAL else cum
+         dst[c * m + i] = surv if read_kind == _SURVIVAL else cum
  

@@ -1,16 +1,16 @@
 diff --git a/preprocessing/minmax.mojo b/preprocessing/minmax.mojo
-index a50f736ca6..151691c400 100644
+index d86f53d75a..648098cf49 100644
 --- a/preprocessing/minmax.mojo
 +++ b/preprocessing/minmax.mojo
-@@ -15,6 +15,7 @@ rejects nonfinite statistics/results and nonpositive scale; no CPU reduction.
- """
+@@ -16,6 +16,7 @@ rejects nonfinite statistics/results and nonpositive scale; no CPU reduction.
+ from core.classical_fast_nvamd import CF_PREP_FAST_MINMAX
  from max.gpu import block_idx, block_dim, thread_idx
  from std.memory import bitcast, stack_allocation
 +from std.sys.compile import is_defined  # SABOTAGE gate-gpu (lane vdv-sab2-a)
  from max.gpu.host import DeviceContext, DeviceBuffer
  from max.gpu.memory import AddressSpace
  from max.gpu.sync import barrier
-@@ -176,6 +177,9 @@ def minmax_transform_kernel(
+@@ -179,6 +180,9 @@ def minmax_transform_kernel(
                  # numpy's clip keeps a NaN (sklearn's transform propagates
                  # missing values); max/min would replace it with `lower`
                  value = min(max(value,lower),upper)

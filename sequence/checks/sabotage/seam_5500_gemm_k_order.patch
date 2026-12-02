@@ -1,10 +1,10 @@
 diff --git a/sequence/exec_device.mojo b/sequence/exec_device.mojo
-index 9b620f3373..7329f99b61 100644
+index 4403329fc0..3dd1c5c52e 100644
 --- a/sequence/exec_device.mojo
 +++ b/sequence/exec_device.mojo
-@@ -104,7 +104,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+@@ -105,7 +105,7 @@ from core.neural_fast_nvamd import NF_SEQ_COOP  # lane fast-2-neural: the NVIDIA
  comptime SEQ_COOP_NVAMD = (
-     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+     (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_SEQ_COOP)
  )
 -comptime SEQ_COOP = TARGET_HAS_APPLE_GPU or SEQ_COOP_NVAMD
 +comptime SEQ_COOP = False
@@ -25,12 +25,12 @@ index c467d2dde0..6cb7fd3f8d 100644
  
  @always_inline
 diff --git a/sequence/ops.mojo b/sequence/ops.mojo
-index a2320c4495..db8b2f98ed 100644
+index 84588c3107..e1e34be7c1 100644
 --- a/sequence/ops.mojo
 +++ b/sequence/ops.mojo
-@@ -492,7 +492,8 @@ def gemm_dot(
-     recurrent steps (`op_cell_fwd_h`, `op_cell_bwd_h`) all fold through it, so
-     one seam (5500) holds every GEMM of the lane."""
+@@ -502,7 +502,8 @@ def gemm_dot(
+     comptime if FAST_BUILD:
+         return gemm_dot_fast(pa, abase, sak, pb, bbase, sbk, K, acc0)
      var acc = acc0
 -    comptime if SEQUENCE_HOST_SABOTAGE:
 +    # SABOTAGE 5500: the GEMM reduction folds k DESCENDING on every column.
