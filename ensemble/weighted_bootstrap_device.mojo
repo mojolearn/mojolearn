@@ -48,10 +48,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.math import ceildiv
 from max.gpu.host import DeviceBuffer, DeviceContext
 from ensemble.launch_clock import log_launch_ctx
-from ensemble.decisiontree.batched_levelalgo.quantiles import (
-    PCGenerator,
-    custom_next_uniform_int_u64,
-)
+from ensemble.pcg_body import wb_draw_row
 
 #: elements per scan / max tile, and threads per block
 comptime WB_TILE = 256
@@ -184,28 +181,6 @@ def wb_finish_kernel(
     if t % WB_TILE != 0:
         off += incl3.unsafe_load(t - 1)
     cdf.unsafe_store(i, cdf.unsafe_load(i) + off)
-
-
-@always_inline
-def wb_draw_row(cdf: MutPointer[UInt64, MutAnyOrigin], n_rows: Int, seed: UInt64, sub: UInt64) -> Int32:
-    """One weighted-bootstrap row: an integer in [0, total) from the PCG stream (seed, subsequence `sub`), then
-    `upper_bound` over the integer CDF -- the first row whose cumulative quantum is STRICTLY GREATER than the draw,
-    clamped to the last row. The one body of `weighted_bootstrap_rows_kernel` and the host column
-    (ensemble/host/rf_oracle.mojo)."""
-    var total = cdf.unsafe_load(n_rows - 1)
-    var gen = PCGenerator.init_pcg(seed, sub, UInt64(0))
-    var u = custom_next_uniform_int_u64(gen, UInt64(0), total)
-    var lo = 0
-    var hi = n_rows
-    while lo < hi:  # small-loop(log2 n_rows: a binary search)
-        var mid = (lo + hi) // 2
-        if cdf.unsafe_load(mid) <= u:
-            lo = mid + 1
-        else:
-            hi = mid
-    if lo > n_rows - 1:
-        lo = n_rows - 1
-    return Int32(lo)
 
 
 def weighted_bootstrap_rows_kernel(

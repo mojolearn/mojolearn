@@ -4,11 +4,11 @@
 (workstream E batch 3, the rf-clf and rf-reg lanes, 2026-09-14).
 
 HOST ONLY. Nothing here imports `max.gpu`, `std.gpu`, a `DeviceContext` or
-any module under `ensemble/` that defines a kernel. The only library
-imports are the `checks/numerics.mojo` seams (`ftz`, `identical_mul_add`,
-`identical_log`). Every other construct the device fit reaches is RESTATED
-below, with the file and line of the device routine it MIRRORS, so a
-disagreement between the two is a finding and not a shared bug.
+any module under `ensemble/` that defines a kernel. Constructs the device fit
+reaches are RESTATED below with the file and line of the device routine they
+MIRROR, except where the device's own body is GPU-free and shared (AGENTS.md
+"One body per operation"): the PCG generator and the weighted-bootstrap draw
+(ensemble/pcg_body.mojo, lane one-body, 2026-12-02).
 
 WHAT IS MIRRORED, IN THE ORDER `fit_forest` REACHES IT
 (`ensemble/randomforest.mojo:2299-2849`, IDENTICAL build, the default
@@ -130,8 +130,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identic
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from ensemble.host_layout import has_nan_f32_threaded
 from ensemble.nan_refusal import RF_NAN_REFUSAL
-from ensemble.decisiontree.batched_levelalgo.quantiles import PCGenerator, custom_next_uniform_int_u64
-from ensemble.weighted_bootstrap_device import wb_draw_row
+from ensemble.pcg_body import PCGenerator, custom_next_uniform_int_u64, wb_draw_row
 from ensemble.rf_notices import rf_notice, RF_NOTICE_MAX_SAMPLES_IGNORED
 
 
