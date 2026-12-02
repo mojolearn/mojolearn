@@ -224,4 +224,3 @@ def dbessel_i0(x: D64) -> D64:
         if dle(term, dmul(total, _I0_STOP)):
             break
     return total
-
