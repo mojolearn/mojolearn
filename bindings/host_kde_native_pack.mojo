@@ -16,6 +16,7 @@ from bindings.host_inference_features_unpack import host_inference_feature_names
 from bindings.host_kde_bandwidth_native_unpack import kde_bandwidth_code, kde_native_bandwidth
 from bindings.host_kernel_inference_native_unpack import _kernel_entry, _kernel_buffer
 from bindings.host_svc_native_door import _svc_input
+from bindings.host_kde_fit_native_door import _kde_cast
 from bindings.host_iforest_native_door import host_iforest_alias_types
 from bindings.host_rest_keys_unpack import host_rest_keys
 from bindings.py_balanced import py_item
@@ -95,9 +96,14 @@ def host_kde_inference(model: PythonObject, fields: PythonObject, source: Python
         raise Error("KernelDensity fitted sample shape differs from fitted dimensions")
     if not classical_is_f32(train, context) or (not classical_is_array(train, context) and not Bool(py=train.dtype.isnative)):
         raise Error("KernelDensity fitted samples require native float32 storage")
-    var f_order = String(train.order) == "F" if classical_is_array(train, context) else Bool(py=train.flags.f_contiguous)
-    if not classical_c_order(train, context) and not f_order:
-        raise Error("KernelDensity fitted samples require contiguous storage")
+    # edge-hunt-classical round 2 (2026-12-02): kde_score_samples reads `train` as row-major words (it takes no
+    # layout word), but a Fortran-order `_x` (a saved buffer reassigned or restored in F order) was accepted as it is
+    # and its column-major bytes scored as rows: silently wrong densities for any `_x` with more than one row and
+    # column. Such a buffer (or a strided one, refused before) is copied once into C-order float32 (_kde_cast, the
+    # fit's own cast) for this call; `_x` itself is unchanged. A C-order `_x` (every fit's and load's) takes no copy.
+    # The same defect and fix as IsolationForest's (host_iforest_native_door.mojo, edge-hunt-trees).
+    if not classical_c_order(train, context):
+        train = _kde_cast(train, context, "KernelDensity fitted samples")
     var count = Int(py=train.shape[0])
     if features < 1 or count < 1 or count > 2147483647 // features:
         raise Error("KernelDensity fitted dimensions exceed native indexing")
