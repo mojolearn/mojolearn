@@ -347,6 +347,12 @@ class IPWEstimator(_CheckMixin):
     # `check` hands that state to its other-device twin (python/mojolearn/_check_both.py `on_device`; lane
     # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
     _mojolearn_device = True
+    # `check` with fit=(X, treatment, y[, p]) runs the fit on each device and compares what each device computed:
+    # the propensity scores, weights, kept rows and the effect with its error and arm means
+    # (python/mojolearn/_check_both.py `_mojolearn_check_fit`; lane fault-verify-2, 2026-12-02: before, `check` read
+    # conf_int, host interval arithmetic on two fitted scalars)
+    _mojolearn_check_fit = ("fit", ("propensity_", "weights_", "kept_", "n_kept_", "effect_", "stderr_", "mu1_",
+                                    "mu0_", "n_iter_"))
 
     def __init__(self, estimand="ate", weighting="hajek", propensity_model=None, clip_bounds=_DEFAULT_CLIP, trim=None,
                  alpha=0.05, device=None):
@@ -588,6 +594,12 @@ class NearestNeighborMatch(_CheckMixin):
     # `check` hands that state to its other-device twin (python/mojolearn/_check_both.py `on_device`; lane
     # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
     _mojolearn_device = True
+    # `check` with fit=(y, score, treatment) runs `estimate_att` on each device and compares what each device
+    # computed: the matched pairs (the distances are |score_t - score_c| of these pairs), the matched count, the
+    # absolute caliper and the ATT with its error (python/mojolearn/_check_both.py `_mojolearn_check_fit`; lane
+    # fault-verify-2, 2026-12-02: before, `check` read att_interval, host interval arithmetic on two fitted scalars)
+    _mojolearn_check_fit = ("estimate_att", ("treated_index_", "control_index_", "n_matched_", "caliper_", "att_",
+                                             "att_stderr_"))
 
     def __init__(self, caliper=0.2, replace=False, ratio=1, shuffle=True, random_state=None, n_jobs=-1, device=None):
         self.caliper = caliper

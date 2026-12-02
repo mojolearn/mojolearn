@@ -378,8 +378,8 @@ class CauseSpecificCoxFitter(_CheckMixin):
         return _CALL(CS_FIT, (self, X, durations, event_observed, weights, entry, robust, fit_options,
                               _CauseCoxModel), _CONTEXT)
 
-    def predict_cumulative_incidence(self, X, times=None, *, event_of_interest):
-        """Cumulative incidence of one cause for each row of `X`, from all the causes' models.
+    def predict_cumulative_incidence(self, X, times=None, *, event_of_interest=None):
+        """Cumulative incidence of one cause, or of every cause, for each row of `X`, from all the causes' models.
 
         Parameters
         ----------
@@ -387,13 +387,14 @@ class CauseSpecificCoxFitter(_CheckMixin):
             Covariates.
         times : array-like or None, default None
             Times to read (sorted ascending in the result); None uses the models' baseline times.
-        event_of_interest : int
-            The cause to read.
+        event_of_interest : int or None, default None
+            The cause to read; None reads every cause in ``causes_`` order.
 
         Returns
         -------
         incidence : Array of shape (n_times, n_rows), float64
-            One row per time, one column per subject.
+            One row per time, one column per subject. With ``event_of_interest=None`` the shape is
+            (n_causes, n_times, n_rows), the block of each cause equal to its own read.
         """
         return _CALL(CS_PREDICT, (self, X, times, event_of_interest), _CONTEXT)
 

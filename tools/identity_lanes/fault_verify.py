@@ -19,9 +19,10 @@
 # Their arms are rows of tools/identity_lanes/coverage_sabotage.tsv (block "lane fault-verify"), among them the digest
 # mechanism's own fault, coverage-core-fitted_digest_stale (a digest that no longer covers the last fitted field).
 #
-# `check` runs both devices in this process (python/mojolearn/_check_both.py): a fault in one device's code moves the
-# other side's twin too and the verdict refuses on both sides, so only cpu+gpu arms (one body, both columns) name the
-# check lanes. A one-sided fault is caught by the family's own lanes and by fn-survx-digest.
+# `check` runs both devices in this process (python/mojolearn/_check_both.py). Each side's cell is that side's own
+# answer digest, so a fault in one device's code moves that side's cell only (the verdict reads MISMATCH and the
+# columns differ) and a fault in a body both columns share moves both cells alike (the verdict still MATCH). So cpu,
+# gpu and cpu+gpu arms all name the check lanes (lane fault-verify-2, 2026-12-02).
 #
 # Fixtures are the families' own generators (survx.py `_survx_fixture`, causal.py `_causal_fixture`), called at run
 # time when every fragment is loaded; light, seeded, IEEE adds, multiplies, divides and rounding only.
@@ -58,47 +59,35 @@ def _fault_verify_digests(label, model, answer=None):
 
 
 def _fault_verify_side(result, side, label, failed):
-    """This side's output digest from one `check` result, or None with the reason appended to `failed`: a
-    MISMATCH, a NOT RUN with a reason, or (on an installation without a GPU) the CPU side's digest."""
+    """This side's output digest from one `check` result (on an installation without a GPU, the CPU side's), or None
+    with the reason appended to `failed` for a NOT RUN. A MISMATCH records each side's OWN digest, not a failure: the
+    side whose code moved reads MOVED and the other side stays put, which is what tools/coverage_sabotage.py
+    `check-sides` requires of a one-sided arm, and the two columns then differ, which the release's cross-device
+    comparison refuses (lane fault-verify-2, 2026-12-02: failing the cell on both sides made a one-sided fault move
+    the clean side too, so no cpu or gpu arm could name a check lane)."""
     from mojolearn import _check_both as cb
     sides = result.get("sides") or {}
-    if result.get("ran"):
-        if not result["verdict"]["match"]:
-            failed.append(f"{label}: {cb.verdict_line(result['verdict'])}")
-            return None
-    elif not (side == "cpu" and result.get("gpu_side") == cb.NOT_APPLICABLE and "cpu" in sides):
+    if not result.get("ran") and not (side == "cpu" and result.get("gpu_side") == cb.NOT_APPLICABLE and "cpu" in sides):
         failed.append(f"{label}: NOT RUN: {result.get('reason')}"[:400])
         return None
     return _h(np.frombuffer(bytes.fromhex(sides[side]["digest"]), dtype=np.uint8))
 
 
-def _fault_verify_check(parts, failed, side, label, model, given, method):
-    """`model.check(given, method=method)`, its report kept out of the record; this side's digest is the part."""
+def _fault_verify_check(parts, failed, side, label, model, given, method, fit=None):
+    """`model.check(given, method=method, fit=fit)`, its report kept out of the record; this side's digest is the
+    part. With `fit` and no `method`, a class whose answers are its fit (`_mojolearn_check_fit`) runs that fit on each
+    device and compares the fitted fields."""
     import contextlib
     import io
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            result = model.check(given, method=method)
+            result = model.check(given, method=method, fit=fit)
     except Exception as exc:  # noqa: BLE001 -- a failure of check, collected and raised by the lane
         failed.append(f"{label}.check raised {type(exc).__name__}: {' '.join(str(exc).split())[:240]}")
         return
     part = _fault_verify_side(result, side, label, failed)
     if part is not None:
         parts[label] = part
-
-
-def _fault_verify_refusal(label, call):
-    """The part of an endpoint that refuses by its signature on every side: the exception type and its words (the
-    same on both sides, so a one-sided or different refusal is a digest difference); a call that does NOT refuse
-    fails the cell (the refusal it recorded is gone and the endpoint needs its real part)."""
-    import contextlib
-    import io
-    try:
-        with contextlib.redirect_stdout(io.StringIO()):
-            call()
-    except TypeError as exc:
-        return f"n/a:refused:{type(exc).__name__}:{' '.join(str(exc).split())[:200]}"
-    raise AssertionError(f"{label}: the recorded refusal is gone; give the endpoint its answer part")
 
 
 @lane("fn-survx-digest")
@@ -133,12 +122,14 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """`check` of the survx classes (lane fault-verify, 2026-12-02; RECORD OWED): 200 subjects of `_survx_fixture`;
     each class fitted on this side, then `model.check(...)` answers on the GPU and on the CPU twin from the same fitted
-    state and compares; the part is this side's answer digest and a MISMATCH or a NOT RUN fails the cell.
+    state and compares; the part is this side's answer digest (a MISMATCH leaves the two sides' parts different) and a
+    NOT RUN fails the cell.
     AalenJohansenFitter: cumulative_density_at_times at five times; FineGrayFitter: predict_cumulative_incidence of 16
-    subjects; the AFT models: predict_median of 16 subjects. CauseSpecificCoxFitter's only answer,
-    predict_cumulative_incidence, requires `event_of_interest`, which `check` does not pass: its part is that refusal
-    (the same on both sides). Both sides. Arms (cpu+gpu: a one-sided fault moves both sides of check):
-    fv-survx-check-aj-read, -fg-predict, -aft-percentile."""
+    subjects; CauseSpecificCoxFitter: predict_cumulative_incidence of 16 subjects with no event_of_interest, every
+    cause's incidence in one (n_causes, n_times, n_rows) read, so check compares every cause (lane fault-verify-2,
+    2026-12-02: it recorded a refusal before); the AFT models: predict_median of 16 subjects. Both sides. Arms:
+    fv-survx-check-aj-read, -fg-predict, -aft-percentile, -csh-order, -csh-all (cpu+gpu), -csh-read-gpu (gpu),
+    -csh-all-cpu (cpu)."""
     side = _lane_side()
     Xs, dur, codes, _ent, _w = _survx_fixture(200, "fn-survx-check")
     ev = (codes > 0.0).astype(np.float64)
@@ -151,9 +142,8 @@ def _(ml, X, yc, yr, Xh=None):
     _fault_verify_check(parts, failed, side, "FineGrayFitter",
                         ml.FineGrayFitter().fit(Xs, dur, codes, event_of_interest=1), X16,
                         "predict_cumulative_incidence")
-    cs = ml.CauseSpecificCoxFitter().fit(Xs, dur, codes)
-    parts["CauseSpecificCoxFitter"] = _fault_verify_refusal(
-        "CauseSpecificCoxFitter.check", lambda: cs.check(X16, method="predict_cumulative_incidence"))
+    _fault_verify_check(parts, failed, side, "CauseSpecificCoxFitter",
+                        ml.CauseSpecificCoxFitter().fit(Xs, dur, codes), X16, "predict_cumulative_incidence")
     for name in _FAULT_VERIFY_AFT:  # driver-loop: over the four AFT classes, one bounded fit and check each
         _fault_verify_check(parts, failed, side, name, getattr(ml, name)().fit(Xs, dur, ev), X16, "predict_median")
     if failed:
@@ -165,24 +155,28 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """`check` of the causal classes and OverlapResult's digests (lane fault-verify, 2026-12-02; RECORD OWED): 240
     rows of 3 covariates of `_causal_fixture`; each class fitted on this side, then `model.check(...)` answers on the
-    GPU and on the CPU twin from the same fitted state and compares; the part is this side's answer digest and a
-    MISMATCH or a NOT RUN fails the cell. LogisticRegressionPropensityModel, SLearner, TLearner, XLearner: predict of
-    40 rows; DRLearner: effect of 40 rows; IPWEstimator: conf_int at level 0.9; NearestNeighborMatch (after
-    estimate_att on a score in thousandths): att_interval at level 0.9. OverlapResult (overlap_diagnostics of the
-    fitted scores): digest_ (read twice) and training_digest_. Both sides. Arms (cpu+gpu): fv-causal-check-propensity,
-    -dr-pseudo, -ipw-hajek, -match-tie, -x-impute, and coverage-core-fitted_digest_stale (OverlapResult)."""
+    GPU and on the CPU twin from the same fitted state and compares; the part is this side's answer digest (a MISMATCH
+    leaves the two sides' parts different) and a NOT RUN fails the cell. LogisticRegressionPropensityModel, SLearner, TLearner, XLearner: predict of
+    40 rows; DRLearner: effect of 40 rows. IPWEstimator and NearestNeighborMatch answer from their fit, so their
+    check runs the fit on each device (`_mojolearn_check_fit`) and compares what each device computed (lane
+    fault-verify-2, 2026-12-02: it compared conf_int / att_interval, host arithmetic on two scalars): IPWEstimator.fit
+    on the 240 rows (propensity scores, weights, kept rows, effect, error, arm means, iterations);
+    NearestNeighborMatch.estimate_att on a score in thousandths, caliper 0.05 (the matched pairs, matched count,
+    absolute caliper, ATT and its error). OverlapResult (overlap_diagnostics of the fitted scores): digest_ (read
+    twice) and training_digest_. Both sides. Arms: fv-causal-check-propensity, -dr-pseudo, -ipw-hajek, -match-tie,
+    -x-impute (cpu+gpu), -ipw-gpu-predict, -ipw-gpu-se, -match-gpu (gpu), -ipw-cpu, -match-cpu (cpu), and
+    coverage-core-fitted_digest_stale (OverlapResult)."""
     side = _lane_side()
     Xc, t, y = _causal_fixture(240, 3, "fn-causal-check")
     Xq = np.ascontiguousarray(Xc[:40])
     parts, failed = {}, []
     _fault_verify_check(parts, failed, side, "LogisticRegressionPropensityModel",
                         ml.LogisticRegressionPropensityModel(C=10.0).fit(Xc, t), Xq, "predict")
-    _fault_verify_check(parts, failed, side, "IPWEstimator", ml.IPWEstimator().fit(Xc, t, y), 0.1, "conf_int")
+    _fault_verify_check(parts, failed, side, "IPWEstimator", ml.IPWEstimator(), None, None, fit=(Xc, t, y))
     _fault_verify_check(parts, failed, side, "DRLearner", ml.DRLearner(random_state=3).fit(y, t, X=Xc), Xq, "effect")
     score = np.round(0.5 + 0.3 * Xc[:, 0].astype(np.float64) / (1.0 + np.abs(Xc[:, 0].astype(np.float64))), 3)
-    match = ml.NearestNeighborMatch(caliper=0.05, random_state=9)
-    match.estimate_att(y, score, t)
-    _fault_verify_check(parts, failed, side, "NearestNeighborMatch", match, 0.1, "att_interval")
+    _fault_verify_check(parts, failed, side, "NearestNeighborMatch", ml.NearestNeighborMatch(caliper=0.05,
+                        random_state=9), None, None, fit=(y, score, t))
     _fault_verify_check(parts, failed, side, "SLearner", ml.SLearner().fit(y, t, X=Xc), Xq, "predict")
     _fault_verify_check(parts, failed, side, "TLearner", ml.TLearner().fit(y, t, X=Xc), Xq, "predict")
     _fault_verify_check(parts, failed, side, "XLearner",

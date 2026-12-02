@@ -596,7 +596,10 @@ class CheckMixin:
         fit : tuple, optional
             Arguments for `fit`. When given, the estimator is fitted on the
             GPU first, then the fitted model is checked on both sides. Fitting
-            is never done unless asked for.
+            is never done unless asked for. For `IPWEstimator` and
+            `NearestNeighborMatch`, whose results are their fit, `fit` holds
+            the arguments of `fit` (`estimate_att`), which runs on each side,
+            and the fitted results are compared; `X` is not used.
 
         Returns
         -------

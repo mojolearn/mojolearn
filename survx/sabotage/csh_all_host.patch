@@ -1,0 +1,22 @@
+diff --git a/survx/reads.mojo b/survx/reads.mojo
+index 63b45a18e8..8874097014 100644
+--- a/survx/reads.mojo
++++ b/survx/reads.mojo
+@@ -26,6 +26,7 @@ buffer they name alive for the call and runs them here or in the GPU image's `x_
+ No module state.
+ """
+ from std.memory import bitcast
++from std.sys.compile import is_defined
+ from core.host_parallel import host_parallelize
+ from core.host_predict_threads import host_predict_chunk
+ from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, dexp, dlog, dlt, dgt, dneg
+@@ -251,6 +252,9 @@ def survx_reads_host(address: Int, count: Int) raises:
+     if op == READ_CSH:
+         var k_count = r[R_K]
+         var which = r[R_WHICH]
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE (fv-survx-check-csh-all-cpu): the host bindings only
++            if which < 0:
++                which = k_count - 1
+         # every cause (which = CSH_ALL_CAUSES) reads the row K times
+         var cause_reads = k_count if which == CSH_ALL_CAUSES else 1
+         var units = tasks_for(m, m * cause_reads * (nb * k_count + p * k_count + nt))

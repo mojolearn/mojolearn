@@ -71,6 +71,9 @@ HEAD_VALUES = 4
 SAVE_FORMS = (("save", ".npz"), ("save_checkpoint", ".json"))
 #: the method checked when none is named: the first of these the estimator has
 DEFAULT_METHODS = ("predict", "transform", "forward")
+#: the method name a check reports for a class whose answer is its fitted
+#: state (`_mojolearn_check_fit`)
+FITTED_STATE = "fitted state"
 
 #: the host binding whose `activity_begin` / `activity_end` switch and read the
 #: runtime's process-wide activity record (core/activity_record.mojo)
@@ -737,15 +740,16 @@ def _require_two_devices(ml, gpu, cpu):
                          "cannot be established; this would compare a thing to itself")
 
 
-def _timed_fit_and_call(est, fit, method, X, walls):
-    """`est.fit(*fit)` when asked, then `est.<method>(X)`; the two wall times
-    go into `walls`."""
+def _timed_fit_and_call(est, fit, method, X, walls, fit_method="fit", answer=None):
+    """`est.<fit_method>(*fit)` when asked, then `est.<method>(X)` (or
+    `answer(est)`, a class's fitted-state answer); the two wall times go into
+    `walls`."""
     if fit is not None:
         started = time.perf_counter()
-        est.fit(*fit)
+        getattr(est, fit_method)(*fit)
         walls["fit"] = round(time.perf_counter() - started, 6)
     started = time.perf_counter()
-    result = getattr(est, method)(X)
+    result = answer(est) if answer is not None else getattr(est, method)(X)
     walls["call"] = round(time.perf_counter() - started, 6)
     return result
 
@@ -777,7 +781,7 @@ def rebuilt(est, device):
 def _cap_rows(fit, max_rows):
     """The fit arguments cut to their first `max_rows` rows (every array
     argument that has the first argument's row count)."""
-    rows = len(fit[0])
+    rows = len(fit[0]) if hasattr(fit[0], "__len__") else 0
     if not max_rows or rows <= max_rows:
         return fit, rows, rows
     return (tuple(a[:max_rows] if hasattr(a, "__len__") and len(a) == rows else a for a in fit),
@@ -842,10 +846,31 @@ def check_estimator(ml, est, X, method=None, fit=None, saved=None, describe_devi
         result.update(refused="fast", reason=str(exc))
         return result
     has_gpu = ml.vendor() != "cpu"
+    # A class whose answers ARE its fit (`_mojolearn_check_fit = (fit method,
+    # fitted fields)`: IPWEstimator's propensity scores, weights and effect,
+    # NearestNeighborMatch's matched pairs, caliper and ATT) has nothing to
+    # answer from a handed fitted state: its default check runs the fit once
+    # on each side and compares those fields (lane fault-verify-2,
+    # 2026-12-02: before, its check compared host interval arithmetic on
+    # scalars the GPU side had already rounded to).
+    fit_method, answer = "fit", None
+    declared = getattr(type(est), "_mojolearn_check_fit", None)
+    if declared is not None and method is None:
+        fit_method, fields = declared
+        method = FITTED_STATE
+        result.update(method=method, form="fit-both")
+        if fit is None:
+            result.update(reason=f"{name} answers from its fit: pass fit=(the arguments of {name}.{fit_method}) "
+                                 "and the fit runs on each side")
+            return result
+        fit_both = True
+
+        def answer(model):
+            return {field: getattr(model, field) for field in fields}
     if method is None:
         method = next((m for m in DEFAULT_METHODS if callable(getattr(est, m, None))), None)
         result["method"] = method
-    if method is None or not callable(getattr(est, method, None)):
+    if answer is None and (method is None or not callable(getattr(est, method, None))):
         result.update(reason=f"{name} has no method {method!r}" if method else
                       f"{name} has none of predict, transform, forward; name the method to check")
         return result
@@ -869,12 +894,12 @@ def check_estimator(ml, est, X, method=None, fit=None, saved=None, describe_devi
             cpu_est = on_device(est, "cpu", fitted=False) if device else rebuilt(est, "cpu")
             if has_gpu:
                 gpu_est = on_device(est, "gpu", fitted=False) if device else est
-                gpu, gpu_arrays = run_side("gpu", lambda: _timed_fit_and_call(gpu_est, fit, method, X, walls),
-                                           ml=ml)
+                gpu, gpu_arrays = run_side("gpu", lambda: _timed_fit_and_call(gpu_est, fit, method, X, walls,
+                                                                              fit_method, answer), ml=ml)
                 gpu.update(wall_s=walls["call"], fit_wall_s=walls["fit"], route=_route_of(gpu_est))
             cpu_walls = {}
-            cpu, cpu_arrays = run_side("cpu", lambda: _timed_fit_and_call(cpu_est, fit, method, X, cpu_walls),
-                                       ml=ml)
+            cpu, cpu_arrays = run_side("cpu", lambda: _timed_fit_and_call(cpu_est, fit, method, X, cpu_walls,
+                                                                          fit_method, answer), ml=ml)
             cpu.update(wall_s=cpu_walls["call"], fit_wall_s=cpu_walls["fit"], route=_route_of(cpu_est))
         elif device:
             # the fitted-model form of an estimator that takes device=: the
