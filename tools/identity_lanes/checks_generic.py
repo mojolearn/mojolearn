@@ -145,6 +145,13 @@ def _checks_generic_recipe(name, Xp, ycp, yrp):
     def series2():
         return np.ascontiguousarray(np.stack([yrp, yrp[::-1]], axis=1).astype(np.float32))
 
+    def surv():
+        # lane arms-e (2026-12-02): generic.py `_generic_recipe`'s surv(), the same structured (event, time) target
+        y = np.zeros(rows, dtype=[("event", "?"), ("time", "<f8")])
+        y["event"] = (np.arange(rows) % 4) != 3
+        y["time"] = yrp.astype(np.float64)
+        return y
+
     lists = {"n_lists": 2, "n_probes": 2}
     table = {
         "BayesianGaussianMixture": lambda: {"params": {"n_components": 2}},
@@ -188,6 +195,13 @@ def _checks_generic_recipe(name, Xp, ycp, yrp):
         "SparseCoder": lambda: {"params": {"dictionary": np.ascontiguousarray(Xp[:3])}},
         "KaplanMeierFitter": lambda: {"fit": (yrp,)},
         "MultiLabelBinarizer": lambda: {"fit": ([(0,), (1,), (0, 1)],)},
+        # lane arms-e (2026-12-02): generic.py's survx recipes (read its comment). RandomSurvivalForest's check
+        # compares predict; the AFT fitters have no predict or transform, so their check stays n/a by construction.
+        "RandomSurvivalForest": lambda: {"params": {"n_estimators": 8}, "fit": (Xp, surv())},
+        "WeibullAFTFitter": lambda: {"fit": (Xp, yrp)},
+        "ExponentialAFTFitter": lambda: {"fit": (Xp, yrp)},
+        "LogNormalAFTFitter": lambda: {"fit": (Xp, yrp)},
+        "LogLogisticAFTFitter": lambda: {"fit": (Xp, yrp)},
     }
     for recurrent in ("RNN", "LSTM", "GRU"):  # small-loop(the three recurrent cells): rows as 2 steps of 2 features
         table[recurrent + "Classifier"] = lambda: {"fit": (np.ascontiguousarray(Xp.reshape(rows, 2, 2)), ycp)}
