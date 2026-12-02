@@ -1574,7 +1574,12 @@ def gbdt_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObje
         classes = GBDT_CLASSES_DIM_PLUS_ONE
     elif _eq(loss, "MultiClassOneVsAll"):
         classes = GBDT_CLASSES_DIM
-    var row_major = x.c_order
+    # One row or one column has the same bytes in either order, and admit_f32 marks it c_order even when this door
+    # asked for Fortran order (admitted_input_unpack.mojo: `rows == 1 or cols == 1`). The row-major entry is asked for
+    # only when the image has it (row_major_ok); otherwise the column-major fit reads the same bytes. 0.9.0 sent every
+    # one-column fit to `gbdt_fit_rowmajor` on images without it ("this gbdt binding has no gbdt_fit_rowmajor"). A
+    # true C-order block of several rows and columns comes only from trees_forest_x, which runs only when row_major_ok.
+    var row_major = x.c_order and (row_major_ok or (x.rows > 1 and x.cols > 1))
     var pins = Python.tuple(flags_holder, held, group_holder, pair_holders, category_map)
     return GbdtFitCall(gkey, row_major, fit_args^, n_features, n_eval_rows, classes, x^, ya^, weights^, pins)
 

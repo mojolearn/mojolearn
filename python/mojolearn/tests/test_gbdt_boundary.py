@@ -648,3 +648,21 @@ def test_ctr_models_match(tmp_path, options):
     model.save(path)
     Q = X[:20] + [["unseen", None, 0.5], [None, "c01", -1.0]]
     np.testing.assert_array_equal(np.asarray(_hgc_host(path).predict(Q)), np.asarray(model.predict(Q)))
+
+
+@pytest.mark.parametrize("device", ["cpu", None])
+@pytest.mark.parametrize("order", ["C", "F"])
+@pytest.mark.parametrize("loss", ["RMSE", "Logloss"])
+def test_one_column_x_fits_and_predicts(order, loss, device):
+    """One column (and one row) has the same bytes in either order; the fit door asks for the row-major entry only on
+    an image that has it. 0.9.0 refused every one-column fit on images without `gbdt_fit_rowmajor`."""
+    rng = np.random.default_rng(0)
+    X = np.asarray(rng.normal(size=(64, 1)), dtype=np.float32, order=order)
+    y = (X[:, 0] > 0).astype(np.float32) if loss == "Logloss" else (2.0 * X[:, 0]).astype(np.float32)
+    kw = {} if device is None else dict(device=device)
+    est = ml.GradientBoosting(loss=loss, n_estimators=5, random_state=0, **kw)
+    assert est.fit(X, y) is est
+    pred = np.asarray(est.predict(X))
+    assert pred.shape[0] == 64 and np.isfinite(pred).all()
+    one_row = np.asarray(est.predict(X[:1]))
+    assert one_row.shape[0] == 1 and one_row.ravel()[0] == pred.ravel()[0]
