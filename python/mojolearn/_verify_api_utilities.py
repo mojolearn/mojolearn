@@ -30,8 +30,8 @@ METHOD_ROUTES = frozenset((('SelfOrganizingMap','predict'),('FlowSOM','predict')
 
 
 # lane audit-verify (2026-11-29): the wave's survival, image and pharmacometrics names, which had no TARGETS rows
-# (survival-1/2/3, image-resample, nlme-sim-1, pk-ode-1). One small fixture each in `_wave_check`; KaplanMeierFitter
-# and the two log-rank tests run on the host cores only (runner CPU_ONLY_CLASSES).
+# (survival-1/2/3, image-resample, nlme-sim-1, pk-ode-1). One small fixture each in `_wave_check`; none of them is
+# in the runner's CPU_ONLY_CLASSES (empty since lane gpu-owed-2, 2026-12-02).
 SURVIVAL = frozenset(('KaplanMeierFitter','CoxPHFitter','logrank_test','multivariate_logrank_test',
                       'concordance_index','concordance_index_censored','concordance_index_ipcw',
                       'cumulative_dynamic_auc','brier_score','integrated_brier_score'))
