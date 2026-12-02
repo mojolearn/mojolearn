@@ -38,6 +38,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from x_linear.ops import FP, IP, ld, st
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.classical_fast_nvamd import CF_RIDGE_GRAM
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 
 #: FAST + Apple default since the M3 re-A/B on lane head c338b88dd (n=1, taxi,
@@ -47,7 +48,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 #: Grams (x_linear/device.mojo) from `fast_gram_into`.
 # TOMBSTONE: MOJOLEARN_X_LINEAR_RIDGE_FAST_GRAM_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 9eb96f91e6.
 # Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_RIDGE_FAST_GRAM_OFF.patch; record in docs/TOMBSTONES.md.
-comptime XL_RIDGE_FAST_GRAM = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-classical (2026-12-02): `or CF_RIDGE_GRAM` opens it on the NVIDIA and AMD fast set under
+# -D MOJOLEARN_CLASSICAL_FAST_RIDGE_GRAM (default off, L40S A/B owed; core/classical_fast_nvamd.mojo).
+comptime XL_RIDGE_FAST_GRAM = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_RIDGE_GRAM
 
 # AFCL-L01/L02: NEVER RUN — PENDING MEASUREMENT. Source-only, uncompiled,
 # unverified; defaults OFF. Half-sized row chunks increase independent

@@ -100,14 +100,17 @@ from glm.impl.qn.multi_gpu import glm_device_plan, gradient_columns
 from glm.impl.qn.fast_xtdz import fast_xtdz, fast_xtdz_applies, fast_xtdz_into, fast_xtdz_workspace_floats
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.classical_fast_nvamd import CF_QN_BLOCKS, CF_QN_LSVR, CF_QN_XTDZ
 from std.sys.compile import is_defined
 
 # TOMBSTONE: MOJOLEARN_QN_FAST_XTDZ_OFF (old path; EXP:1930 record read, the default is the kept path) deleted 2026-11-15 by lane/expdel2-20-linear; code recoverable at 83e86f6d61.
 # Restore: git apply experiments/removed/MOJOLEARN_QN_FAST_XTDZ_OFF.patch; record in docs/TOMBSTONES.md.
+# lane fast-classical (2026-12-02): `or CF_QN_XTDZ` opens it (and QN_FAST_COALESCED) on the NVIDIA and AMD fast
+# set under -D MOJOLEARN_CLASSICAL_FAST_QN_XTDZ (default off, L40S A/B owed; core/classical_fast_nvamd.mojo).
 comptime QN_FAST_XTDZ = (
     GLOBAL_NUMERIC_MODE == NUMERIC_FAST
     and TARGET_HAS_APPLE_GPU
-)
+) or CF_QN_XTDZ
 """FAST on Apple: the gradient's `X^T dZ` through `fast_xtdz` (rows split
 across blocks, X read once) instead of one block per output cell walking
 every row at a stride of D floats."""
@@ -316,7 +319,10 @@ def mean_kernel(
 # `-D MOJOLEARN_QN_FAST_BLOCKS` name is harmless.
 # TOMBSTONE: MOJOLEARN_QN_FAST_BLOCKS_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 1385d5e6ff.
 # Restore: git apply experiments/removed/MOJOLEARN_QN_FAST_BLOCKS_OFF.patch; record in docs/TOMBSTONES.md.
-comptime QN_FAST_BLOCKS = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-classical (2026-12-02): `or CF_QN_BLOCKS` opens it on the NVIDIA and AMD fast set under
+# -D MOJOLEARN_CLASSICAL_FAST_QN_BLOCKS (default off, L40S A/B owed; core/classical_fast_nvamd.mojo).
+# `_qnb_barrier` is `barrier()` off Apple, which orders the block's device-memory writes there.
+comptime QN_FAST_BLOCKS = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_QN_BLOCKS
 comptime QNB_ROWS = 1024
 comptime QNB_TPB = 256
 
@@ -522,7 +528,10 @@ comptime QNT_TPB = 256
 # DUAL_CD (unjudged).
 # ---------------------------------------------------------------------------
 
-comptime QN_FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-classical (2026-12-02): `or CF_QN_LSVR` opens the whole set below (SLIM, LS_BATCH, FUSED, TILED,
+# DCONV) on the NVIDIA and AMD fast set under -D MOJOLEARN_CLASSICAL_FAST_QN_LSVR (default off, L40S A/B owed;
+# core/classical_fast_nvamd.mojo). The name stays; it reads "the Apple-measured FAST objective".
+comptime QN_FAST_APPLE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_QN_LSVR
 # TOMBSTONE: MOJOLEARN_LSVR_EVAL_SLIM_OFF (old path; EXP:285 promoted on Apple only; NVIDIA/AMD A/B owed (FAST is Apple only)) deleted 2026-11-15 by lane/expdel2-20-linear; code recoverable at e9b815205e.
 # Restore: git apply experiments/removed/MOJOLEARN_LSVR_EVAL_SLIM_OFF.patch; record in docs/TOMBSTONES.md.
 comptime QN_FAST_SLIM = QN_FAST_APPLE
