@@ -1971,6 +1971,16 @@ def _estimate_and_apply(
             and oracle.cursor_dim == approx_dim
             and mc_k == approx_dim + 1
             and oracle.hessian_block_size() == mc_k
+            # THE STASH STRIDE INVARIANT (lane bugfix-f, 2026-12-02), checked
+            # here once per tree and nowhere else: every writer of the
+            # one-step Hessian stash (`enqueue_multiclass_one_step_inputs`'s
+            # row loop and `mc_hessian_tri_fast.mc_tri_to_rows_kernel`) puts
+            # row `r` at `oracle.bin_count * r (r + 1) / 2`, and
+            # `multiclass_one_step_kernel` reads it at `n_leaves * r (r + 1)
+            # / 2` (and sizes its grid, `leaf_sizes` and `d_est` by
+            # `n_leaves`). The two are one stride only because this gate
+            # refuses a task where they differ; such a task keeps the host
+            # walker, the same arithmetic, so no column's bits depend on it.
             and oracle.bin_count == n_leaves
             # a weighted fit needs the constructor's per-leaf weight sums
             # already on the host (not the deferred-weights oracle)
