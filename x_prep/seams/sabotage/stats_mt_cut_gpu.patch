@@ -1,0 +1,13 @@
+diff --git a/core/padjust_words.mojo b/core/padjust_words.mojo
+--- a/core/padjust_words.mojo
++++ b/core/padjust_words.mojo
+@@ -472,6 +472,9 @@ def mt_cut_unit(c: Int, kind: Int, srt: PW, m: Int, cm: D64, st: PW, cut: PW):
+         while l >= lo:  # the chunk's positions, from the top, to the first pass
+             if mt_cut_hit(kind, srt, l, m, a, cm):
+                 w = UInt64(l + 1)
++                from std.sys import is_defined
++                comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage-stats-mt-cut-gpu (lane gpu-owed-2): a step-up leaves its last passing position unrejected
++                    w = UInt64(l)
+                 break
+             l -= 1
+         cut[c] = w

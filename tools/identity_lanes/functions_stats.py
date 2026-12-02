@@ -183,7 +183,8 @@ def _(ml, X, yc, yr, Xh=None):
     more than one block of the blocked running minimum and maximum); Benjamini-Hochberg along axis 0,
     Benjamini-Yekutieli along axis 1 (many sets: one set per thread) and over all values; every multipletests method
     at alpha 0.1 (lane gpu-owed, 2026-12-02: simes-hochberg, hommel, the two-stage and gbs methods joined, so every
-    unit of core/padjust_words.mojo runs on both sides), the sorted input and the sorted output forms."""
+    unit of core/padjust_words.mojo runs on both sides), the sorted input and the sorted output forms, and five methods on
+    one set of more than two blocks (lane gpu-owed-2)."""
     # the cube as two IEEE multiplies (lane diverge-recipes-1, 2026-12-01; was `** 3`, which NumPy hands to the
     # platform's pow(): its words differ between macOS arm64 and Linux x86, so every part of this host-only lane
     # differed between the arm64 and the x86 CPU column, sides-diverge-1). Bits change (RECORD OWED).
@@ -197,6 +198,13 @@ def _(ml, X, yc, yr, Xh=None):
     for method in ("bonferroni", "sidak", "holm", "hs", "fdr_bh", "fdr_by", "sh", "hommel", "fdr_tsbh", "fdr_tsbky",
                    "fdr_gbs"):  # glue: the methods, in order
         parts["mt_" + method] = lambda method=method: _functions_d(ml.multipletests(col, alpha=0.1, method=method))
+    # lane gpu-owed-2 (2026-12-02): one set longer than two blocks of core/padjust_words.mojo PJ_CHUNK (16384), so
+    # multipletests' blocked running extrema and blocked step decisions cross block boundaries on both sides
+    w = np.asarray(_hw((2 * 16384 + 1000,), "fn-stats-fdr:wide", 0.0, 1.0), dtype=np.float64)
+    wide = np.ascontiguousarray((w * w) * w)
+    for method in ("holm", "fdr_bh", "sh", "fdr_tsbky", "fdr_gbs"):  # glue: the methods of the wide set, in order
+        parts["mt_wide_" + method] = lambda method=method: _functions_d(ml.multipletests(wide, alpha=0.1,
+                                                                                         method=method))
     return _functions_resident(ml, "false_discovery_control", lambda p: dict(
         bh=_functions_d(ml.false_discovery_control(ps)),
         by_axis1=_functions_d(ml.false_discovery_control(ps, axis=1, method="by")),

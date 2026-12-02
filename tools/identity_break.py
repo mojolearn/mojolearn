@@ -1979,7 +1979,7 @@ LANE_REVISIONS = {
     "ops-scatter-segment": "diverge-recipes-20261201-1",
     "fn-survival-metrics": "diverge-recipes-20261201-1",
     "fn-survival-cox": 'diverge-20261201-2',  # merged at integration (two lanes)
-    "fn-stats-fdr": "gpu-owed-20261202-1",
+    "fn-stats-fdr": "gpu-owed-2-20261202-1",  # lane gpu-owed-2 (NON_SIZE_REVISIONS); before: gpu-owed-20261202-1
     # lane arms-all-api-4 (2026-12-01): lanes that now read a public attribute only a generic lane read before (the
     # other lanes it changed are re-stamped in place above). NON_SIZE_REVISIONS says what moved.
     "bpe-trainer": "arms-all-api-4-20261201-1",
@@ -2770,7 +2770,7 @@ NON_SIZE_REVISIONS = {
     "ops-scatter-segment": "2026-12-01 (lane diverge-recipes-1): the Program messages are the product take + matmul, not a host BLAS h0[src] @ w0; sizes unchanged",
     "fn-survival-cox": '2026-12-01 (lane diverge-survival-1): the NVIDIA and AMD device columns round every product of the float64 exp and log on its own (survival/w64.mojo `_dev_exp64` / `_dev_log64`; the devices had fused a product read twice into the subtraction it feeds), as the host and Apple columns did: the GPU column moves to the host words; fixture sizes unchanged; ALSO 2026-12-01 (lane diverge-recipes-1): the fixture durations take 1 / (1 + x/2 + x*x/8) in place of np.exp(-x/2); sizes unchanged',  # merged at integration (two lanes)
     "fn-survival-metrics": "2026-12-01 (lane diverge-recipes-1): fixture durations as fn-survival-cox; the risk score is elementwise (not a BLAS dot) and the survival curves are 1 / (1 + h t / 10) (not np.exp); sizes unchanged",
-    "fn-stats-fdr": "2026-12-01 (lane diverge-recipes-1): the p-values are cubed by two multiplies, not pow(); sizes unchanged; ALSO 2026-12-02 (lane gpu-owed): the corrections run on the GPU too (two-sided) and the parts mt_sh, mt_hommel, mt_fdr_tsbh, mt_fdr_tsbky and mt_fdr_gbs joined; fixture sizes unchanged",
+    "fn-stats-fdr": "2026-12-01 (lane diverge-recipes-1): the p-values are cubed by two multiplies, not pow(); sizes unchanged; ALSO 2026-12-02 (lane gpu-owed): the corrections run on the GPU too (two-sided) and the parts mt_sh, mt_hommel, mt_fdr_tsbh, mt_fdr_tsbky and mt_fdr_gbs joined; fixture sizes unchanged; ALSO 2026-12-02 (lane gpu-owed-2): multipletests runs in stages (blocked running extrema and step decisions, one unit per position or block, was one device thread), and the parts mt_wide_holm, mt_wide_fdr_bh, mt_wide_sh, mt_wide_fdr_tsbky and mt_wide_fdr_gbs joined on one set of more than two blocks",
     # lane arms-all-api-4 (2026-12-01): see LANE_REVISIONS
     "bpe-trainer": "2026-12-01 (lane arms-all-api-4): new part tie_break (the vocabulary's tie-break rule word); fixture sizes unchanged",
     "holtwinters-methods": "2026-12-01 (lane arms-all-api-4): new part lazy (level_, trend_ and season_ read as attributes through __getattr__ before the component calls); fixture sizes unchanged",
