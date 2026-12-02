@@ -30,6 +30,7 @@ layout, not an arithmetic, and.
 
 from std.builtin.sort import sort
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.classical_fast_nvamd import CF_SVC_FUSED_DECISION
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast, stack_allocation
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -735,7 +736,8 @@ def svc_predict_dev_into(
     # the kernel evaluation; no tile, no batch loop. Apple only, like the
     # other FAST SVM paths: the width-unrolled kernels never finished
     # compiling for NVPTX or AMDGPU (0.8.19); elsewhere the tiled path runs.
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+    # lane fast-3-classical (2026-12-02): `or CF_SVC_FUSED_DECISION`, the NVIDIA/AMD fast default too (Andrew, no A/B).
+    comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SVC_FUSED_DECISION:
         if not card.enabled and n_cols <= SVC_FUSED_KREG and (
             kp.kernel == KERNEL_RBF or kp.kernel == KERNEL_LINEAR
         ):

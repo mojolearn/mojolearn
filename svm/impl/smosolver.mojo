@@ -65,7 +65,7 @@ float `diff`: `diff > diff_prev * 1.5` and `abs(diff - diff_prev) < 0.001
 NaN throw is the same sentence.
 """
 
-from core.classical_fast_nvamd import CF_SVM_IDN_NAN_SCAN_ONE
+from core.classical_fast_nvamd import CF_SVM_IDN_NAN_SCAN_ONE, CF_SVM_FUSED_UPDATE_F
 from core.device_plan import DevicePlan
 from std.builtin.sort import sort
 from max.gpu import block_dim, block_idx, thread_idx
@@ -143,9 +143,11 @@ comptime SMO_MAX_INNER_ITER = 10000
 #: every mode (cpu-gpu-cleanup c-svm, 2026-10-02: the host sort and upload of
 #: the fold order and its `MOJOLEARN_SVM_*SYNCS_OFF` switches are gone).
 
-comptime SVM_FUSED_UPDATE_F = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and not is_defined[
+# lane fast-3-classical (2026-12-02): `or CF_SVM_FUSED_UPDATE_F` makes it the NVIDIA/AMD fast default too (Andrew, no
+# A/B); the site takes it on one device only, as the identical fused update.
+comptime SVM_FUSED_UPDATE_F = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and not is_defined[
     "MOJOLEARN_SVM_FUSED_UPDATE_F_OFF"
-]()
+]()) or CF_SVM_FUSED_UPDATE_F
 """FAST on Apple: the gradient update computes each kernel value where it
 is used (`fast_update_f.mojo`) instead of writing the `nnz x batch` kernel
 tile and reading it back; RBF and linear kernels, n_cols <= 64."""
@@ -909,7 +911,7 @@ struct SmoSolver(Movable):
                 t0 = st.start()
                 var fused_f = False
                 comptime if SVM_FUSED_UPDATE_F:
-                    if cache.kp.kernel == KERNEL_RBF or cache.kp.kernel == KERNEL_LINEAR:
+                    if one_device and (cache.kp.kernel == KERNEL_RBF or cache.kp.kernel == KERNEL_LINEAR):
                         fused_f = fast_update_f(
                             ctx, self.f, x, cache.matrix_l2, cache.x_ws_dense,
                             cache.matrix_l2_ws, self.nz_da, nnz_da, n_rows,

@@ -119,6 +119,7 @@ from checks.numerics import (
 )
 # lane fast-2-trees (2026-12-02): `fast` AMD default (fast-only gate; False in identical)
 from gbdt.fast_pass_switches import FAST_YETI_BLOCK_AMD
+from core.classical_fast_nvamd import CF_YETI_FAST_SORT
 from gbdt.data.yeti_rank_tasks import (
     YETI_TASK_POSITIONS,
     yeti_rank_cuda_seed,
@@ -267,6 +268,11 @@ def yeti_fast_sort_for[column: Int]() -> Bool:
     # TOMBSTONE: MOJOLEARN_YETI_FAST_SORT_OFF (DELETE-OLD-PATH, rule e, EXP:228 NEUTRAL) deleted 2026-11-15 by lane/expdel2-45-trees; code recoverable at e04b81c34a. The 16 KiB task kernel (measured winner over the 32 KiB rank merge, yeti-task16k) is kept though `yeti_task_16k_for` is now False everywhere.
     # Restore: git apply experiments/removed/MOJOLEARN_YETI_FAST_SORT_OFF.patch
     comptime if column == COLUMN_APPLE and GLOBAL_NUMERIC_MODE == NUMERIC_FAST:
+        return True
+    # lane fast-3-classical (2026-12-02): the NVIDIA/AMD fast default too (Andrew, no A/B; same bits). Wave64-safe:
+    # lanes are `tid % YETI_SIMD_W` (32) and every shuffle_xor mask is below 32, so a 64-lane AMD wave runs two
+    # independent 32-lane runs; the merge-path passes use shared memory and block barriers only.
+    comptime if (column == COLUMN_NVIDIA or column == COLUMN_AMD) and CF_YETI_FAST_SORT:
         return True
     return False
 

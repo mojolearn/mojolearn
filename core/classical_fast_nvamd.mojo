@@ -299,3 +299,49 @@ comptime CF_IVF_FAST_DEVICE_VALIDATE = CLASSICAL_FAST_NVAMD
 comptime CF_ENETCV_GRID = CLASSICAL_FAST_NVAMD
 comptime CF_XLINEAR_GRAM_ROUTES = CLASSICAL_FAST_NVAMD
 comptime CF_CLASS_COV_GRID = CLASSICAL_FAST_NVAMD
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Pass 3 (lane fast-3-classical, 2026-12-02; Andrew 2026-12-02: no A/B, what is known faster is THE fast path).
+#
+# Apple-only FAST routes that pass 2 kept back, now opened on the NVIDIA and AMD columns of the fast set after a
+# port where one was needed:
+#   CF_MCD_BATCH             MCD_BATCH_MMA (x_decomp/mcd_fast.mojo): every MinCovDet / EllipticEnvelope candidate's
+#                            C-steps on the device (Apple M3 taxi 70,878 -> 3,587 ms; the win is the batched device
+#                            search, the 11 x 11 products are a small share). Off Apple the three batched products
+#                            run on `x_decomp/mcd_bgemm.mojo`'s portable tiled FP32 GEMM (shared-memory tiles,
+#                            FP32 accumulation, the same split-K by f32 atomics) instead of the simdgroup MMA.
+#   CF_LANCZOS_FAST          LANCZOS_FAST, SPMV_WARP, LANCZOS_RESTART_FAST (spectral lanczos.mojo): unpinned block
+#                            sums, a warp per long CSR row, the restart as one device sequence. Its block sum and
+#                            warp-per-row SpMV now read the hardware warp width (`lanczos_fast_wave.mojo`): 32
+#                            lanes on NVIDIA and Apple, 64 on AMD (the 32-lane form double-counted on wave64).
+#   CF_SVM_FUSED_UPDATE_F    SVM_FUSED_UPDATE_F (svm/impl/smosolver.mojo): the SMO gradient update with each
+#                            kernel value computed where it is used, no nnz x batch tile (one device only, as the
+#                            identical fused update). Same width-unrolled shape as `idn_update_f.mojo`, which
+#                            already compiles for NVPTX and AMDGPU in the identical set.
+#   CF_SVM_RBF_FUSED_TILE    svm/impl/distance/kernel_matrices.mojo DEVIATION 2492: the RBF kernel tile in one
+#                            launch (k <= 64) instead of GEMM + epilogue.
+#   CF_SVC_FUSED_DECISION    svm/impl/svc_impl.mojo DEVIATION 2493: SVC decision folded into the kernel evaluation,
+#                            no tile, no batch loop. (0.8.19's NVPTX/AMDGPU fast hang was the kernel_op cycle, now
+#                            gated in svm/multi_gpu.mojo, not these kernels: kernel_matrices.mojo's note.)
+#   CF_YETI_FAST_SORT        YETI_FAST_SORT (gbdt/targets/kernel/yeti_rank.mojo): the block kernel's 1024-key sort as
+#                            a 32-lane register bitonic + three merge-path passes (Apple -37%). Same bits (distinct
+#                            composites). Wave64-safe as written: lanes are `tid % 32`, every shuffle_xor mask is
+#                            below 32, so on AMD each 64-lane wave runs two independent 32-lane runs.
+#
+# Not opened (one line each, also in docs/plans/FAST_PASS_CLASSICAL_2026-12-02.tsv):
+#   fast_mma_knn             the L40S matrix-unit k-NN distance A/B was NOISE (MOJOLEARN_NEIGHBORS_FAST_MATRIX_UNITS,
+#                            median 0.99, tombstoned) and the Apple kernel's own record says the matrix unit alone did
+#                            not help (its win was the selection code); fast_topk_knn is already open.
+#   fast_mma_eps             DBSCAN `algorithm='brute'` only (the default ball cover never reaches it); a tensor-core
+#                            port needs per-vendor fragment layouts (mma.sync vs MFMA): design needed.
+#   fast_mma_boruvka /       SL_FAST_BORUVKA was chosen for Apple's allocation limit, not measured faster than the
+#   SL_FAST_BORUVKA          device MST NVIDIA/AMD fast already runs (CF_IDN_MST_ON, CF_IDN_HDB_ON); its MMA filter
+#                            needs the same tensor-core port: design needed.
+#   fft / signal             no vendor FFT in MAX: waits on Modular.
+comptime CF_MCD_BATCH = CLASSICAL_FAST_NVAMD
+comptime CF_LANCZOS_FAST = CLASSICAL_FAST_NVAMD
+comptime CF_SVM_FUSED_UPDATE_F = CLASSICAL_FAST_NVAMD
+comptime CF_SVM_RBF_FUSED_TILE = CLASSICAL_FAST_NVAMD
+comptime CF_SVC_FUSED_DECISION = CLASSICAL_FAST_NVAMD
+comptime CF_YETI_FAST_SORT = CLASSICAL_FAST_NVAMD
