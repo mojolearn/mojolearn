@@ -123,6 +123,27 @@ def _api_differ(api):
     return differ
 
 
+def current_only(caps, api, say=print):
+    """CAPS without the endpoint captures of OTHER fixture bytes than TREE's (their `sources` differ from
+    `_verify_api_runner.sources()`): a capture of an earlier fixture is no evidence for this tree and `api.admit` would
+    refuse it anyway (lane verify-getstate-timing, 2026-12-02: 0.9.0's first captures, of the `__getstate__` fixture
+    that captured fit_loop_'s wall seconds, stay beside the new ones). Each one set aside is said; a column left
+    with none is OWED, so nothing is admitted from fewer columns."""
+    current = api.sources()
+    out = dict(caps)
+    for name in ("endpoints", "endpoints-cpu"):
+        kept = {}
+        for column, rows in (caps.get(name) or {}).items():
+            fresh = [(p, r) for p, r in rows if r.get("sources") == current]
+            for p, _ in rows:
+                if all(p is not q for q, _ in fresh):
+                    say("admit-public: set aside %s (captured from other fixture sources than the tree's)" % p)
+            if fresh:
+                kept[column] = fresh
+        out[name] = kept
+    return out
+
+
 def admit_endpoints(caps, api):
     differ = _api_differ(api)
     gpu, cpu = caps.get("endpoints", {}), caps.get("endpoints-cpu", {})
@@ -166,7 +187,7 @@ def admit(dirs, tree=ROOT, say=print):
     (nothing written)."""
     tree = Path(tree)
     light, command, api = tree_modules(tree)
-    caps = all_captures(dirs)
+    caps = current_only(all_captures(dirs), api, say)
     staged, owed = [], []
     for rel, build, writer in ((TAPE_FILE, lambda: admit_tape(caps, light, command), write_tape),
                                (API_FILE, lambda: admit_endpoints(caps, api), write_endpoints)):

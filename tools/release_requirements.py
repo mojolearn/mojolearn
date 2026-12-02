@@ -530,14 +530,15 @@ class RequirementsLedger:
         """The revision whose committed table judges the identity rows of the freeze REVISION: the freeze itself,
         or, under tools/release.py --identity-on-wheels, the admission commit of its one run on the built wheels
         (MOJOLEARN_IDENTITY_REFERENCE_AT=<freeze>:<admission>). The admission is honoured only when it is
-        source-equal to the freeze (they differ in record outputs only, tools/identity_at_freeze.py); otherwise
+        source-equal to the freeze (they differ in record outputs and the patched verify fixtures only,
+        tools/identity_at_freeze.py VERIFY_FIXTURES); otherwise
         the rows are judged at the freeze, as without the option."""
         for pair in (os.environ.get("MOJOLEARN_IDENTITY_REFERENCE_AT") or "").split(","):
             freeze, _, admitted = pair.partition(":")
             if freeze == revision and re.fullmatch(r"[0-9a-f]{40}", admitted or ""):
                 import identity_at_freeze
                 try:
-                    if identity_at_freeze.source_equal(root, revision, admitted):
+                    if identity_at_freeze.source_equal(root, revision, admitted, admission=True):
                         return admitted
                 except identity_at_freeze.GitError:
                     pass

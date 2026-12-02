@@ -13,6 +13,19 @@ METHODS = frozenset(('score', 'fit_transform', 'fit_predict', 'inverse_transform
     'get_depth', 'classes_:get', 'n_candidate_distances_', 'used_query_tile_',
     'estimators_:get', 'estimators_:set', 'fit', 'transform', 'set_output', 'pseudotime'))
 
+def state_output(state):
+    """The `__getstate__` endpoint's output: the state without `_digest_fields.NOT_STATE` (how the call ran, e.g.
+    `fit_loop_` = the fit loop's count and wall seconds), so the fixture compares the fitted state only and
+    every other key bit for bit. `__setstate__` still round-trips the FULL state."""
+    # lane verify-getstate-timing (2026-12-02): the raw state carried fit_loop_'s wall seconds, so the 0.9.0
+    # NVIDIA and Apple captures differed on 9 endpoints (trees, GradientBoosting, IsolationForest, KMeans)
+    # in that one key only and the public endpoint reference could never be admitted.
+    if not isinstance(state, dict):
+        return state
+    from ._digest_fields import NOT_STATE
+    return {key: value for key, value in state.items() if key not in NOT_STATE}
+
+
 # Neural/stateful programs and raw arrays have their own tiny shape contracts.
 SEPARATE = ('Adam', 'SGD', 'Adagrad', 'Adamax', 'Adafactor', 'Lion', 'LAMB', 'RMSprop',
             'NAdam', 'Mamba', 'Transformer', 'Sequential', 'MoE', 'Embedding', 'HostForest')
@@ -289,7 +302,7 @@ def estimator_checks(recorder, public, methods):
         if method == 'staged_predict':
             return list(m.staged_predict(x))
         if method == '__getstate__':
-            return m.__getstate__()
+            return state_output(m.__getstate__())
         if method == '__setstate__':
             state=m.__getstate__()
             restored=object.__new__(type(m))

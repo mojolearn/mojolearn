@@ -32,6 +32,17 @@ ls ./*.whl > /dev/null
 if command -v sha256sum > /dev/null; then sha256sum -c SHA256SUMS; else shasum -a 256 -c SHA256SUMS; fi
 PY=${PYTHON:-python3}
 VENV="$IN/venv"
+# the AMD droplet's python3 has no venv support ("ensurepip is not available", 0.9.0): install python<X.Y>-venv
+# first, as tools/ops/release_gate_job.sh does (Linux only)
+if [ "$(uname -s)" = Linux ] && ! "$PY" -c 'import ensurepip, venv' 2>/dev/null; then
+    echo "public-reference-job: $PY lacks venv support; installing it"
+    export DEBIAN_FRONTEND=noninteractive
+    pyv=$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+    SUDO=""; [ "$(id -u)" = 0 ] || SUDO="sudo"
+    { $SUDO apt-get -o DPkg::Lock::Timeout=300 update -qq \
+        && $SUDO apt-get -o DPkg::Lock::Timeout=300 install -y -qq "python$pyv-venv"; } > "$RES/job/apt.log" 2>&1 \
+        || { tail -n 20 "$RES/job/apt.log"; exit 1; }
+fi
 "$PY" -m venv --clear "$VENV"
 "$VENV/bin/python" -m pip install --disable-pip-version-check --no-input -q --no-cache-dir ./*.whl numpy \
     > "$RES/job/install.log" 2>&1 || { tail -n 20 "$RES/job/install.log"; exit 1; }

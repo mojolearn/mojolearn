@@ -1510,7 +1510,7 @@ class IdentityOnWheels:
             return "nothing recorded (every lane reused): the table at the freeze ships as built; no repack"
         commit = self.admit_records(dirs)
         import identity_at_freeze
-        if not identity_at_freeze.source_equal(self.src, self.commit, commit):
+        if not identity_at_freeze.source_equal(self.src, self.commit, commit, admission=True):
             raise StepFailed("the admission commit %s is not source-equal to the freeze %s" % (commit[:12], self.commit[:12]))
         table = self.identity_dir() / "admitted-table.json"
         table.write_bytes(subprocess.run(["git", "-C", str(self.src), "show", "%s:%s" % (commit, TABLE)],
@@ -1616,6 +1616,7 @@ class IdentityOnWheels:
         # are admitted HERE, before the script runs, from this release's captures (tools/public_reference_capture.py:
         # the records' public-references/<column>/, or identity-wheels/public-references/<column>/ fetched from a
         # capture job), fail closed; a column still owed leaves them as they are and the SELFTEST names it.
+        fixture_paths = self.place_verify_fixtures(tree)
         public_paths = self.admit_public(tree)
 
         # CROSS-VENDOR AGREEMENT IN FULL (AGENTS.md part 4): every lane is selected, the kept families' too, so the
@@ -1637,7 +1638,7 @@ class IdentityOnWheels:
         # tables (verify-complete, Andrew 2026-11-26): every column's capture equal, else nothing is admitted
         import admit_extended_references as X
         try:
-            paths = list(paths) + public_paths + X.admit(self.evidence_roots(), tree=tree, commit=self.commit,
+            paths = list(paths) + fixture_paths + public_paths + X.admit(self.evidence_roots(), tree=tree, commit=self.commit,
                                                          say=lambda m: self.say("  " + m))
         except X.AdmitError as exc:
             raise StepFailed("the single-device verify references were refused: %s" % exc)
@@ -1650,6 +1651,26 @@ class IdentityOnWheels:
                   what="pushing " + branch, log=self.rel / "identity-admit-push.log")
         return subprocess.run(["git", "-C", str(tree), "rev-parse", "HEAD"], capture_output=True, text=True,
                               check=True).stdout.strip()
+
+    def place_verify_fixtures(self, tree):
+        """THE VERIFY FIXTURES PATCHED AFTER THE FREEZE (lane verify-getstate-timing, 2026-12-02; Andrew: patch verify,
+        repack, no refreeze): each identity_at_freeze.VERIFY_FIXTURES module the tooling (HEAD) holds in other bytes
+        than the frozen tree is copied into the admission tree BEFORE the public references are admitted (their
+        fixture fingerprints must be this module's: admit_public refuses a capture of other fixture bytes) and is
+        committed with the admission; extended_members then repacks it into the core and macOS wheels, which the
+        publish ships (shipped_wheel). 0.9.0: _verify_api_estimators.py, whose `__getstate__` endpoint captured
+        fit_loop_'s wall seconds. The relative paths placed."""
+        import identity_at_freeze
+        placed = []
+        for rel in identity_at_freeze.VERIFY_FIXTURES:
+            src, dst = ROOT / rel, Path(tree) / rel
+            if not src.is_file() or not dst.is_file():
+                raise StepFailed("verify fixture %s is missing from the tooling or the admission tree" % rel)
+            if src.read_bytes() != dst.read_bytes():
+                shutil.copy2(src, dst)
+                placed.append(rel)
+                self.say("  verify fixture %s placed from the tooling (repacked into the wheels)" % rel)
+        return placed
 
     def public_reference_roots(self):
         """Where public tape / endpoint captures are looked for: the records' roots and the fetched capture jobs'
@@ -1695,9 +1716,12 @@ class IdentityOnWheels:
             path = self.identity_dir() / "admit-tree" / X.REFERENCE_DIR / (profile + ".json")
             if path.is_file() and (read_json(path) or {}).get("admitted"):
                 out["mojolearn/verify_reference/extended/%s.json" % profile] = str(path)
-        # the public tape / endpoint references when the admission commit changed them (admit_public)
+        # the public tape / endpoint references when the admission commit changed them (admit_public), and the
+        # verify fixtures it carries patched (place_verify_fixtures; wheel_table_repack.VERIFY_FIXTURE_MODULES)
+        import identity_at_freeze
         tree = self.identity_dir() / "admit-tree"
-        for rel in ("python/mojolearn/_verification_light_reference.py", "python/mojolearn/_verification_api_reference.py"):
+        for rel in ("python/mojolearn/_verification_light_reference.py", "python/mojolearn/_verification_api_reference.py",
+                    *identity_at_freeze.VERIFY_FIXTURES):
             changed = subprocess.run(["git", "-C", str(tree), "diff", "--quiet", self.commit, "HEAD", "--", rel],
                                      capture_output=True)
             if (tree / rel).is_file() and changed.returncode == 1:

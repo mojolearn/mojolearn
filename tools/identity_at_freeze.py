@@ -57,6 +57,14 @@ RECORD_OUTPUTS = (TABLE_PATH, "verification/records/identity/", "bench/results/i
                   "python/mojolearn/verify_reference/extended/",
                   "python/mojolearn/_verification_light_reference.py",
                   "python/mojolearn/_verification_api_reference.py")
+#: THE VERIFY FIXTURE MODULES PATCHED AFTER A FREEZE (lane verify-getstate-timing, 2026-12-02; Andrew: patch verify,
+#: repack, no refreeze): pure-Python `verify` fixtures the identity-admit step copies from the tooling into the
+#: admission commit (release_identity_wheels.admit_records) and repacks into the core and macOS wheels
+#: (wheel_table_repack.VERIFY_FIXTURE_MODULES, the same list: tools/test_wheel_table_repack.py pins it). Accepted
+#: ONLY where an admission commit is compared with its freeze (source_equal(..., admission=True)), never as a record
+#: output: a lane record made at another commit still owes a change here (an identity lane imports
+#: _verify_api_misc, which imports _verify_api_estimators.dataset).
+VERIFY_FIXTURES = ("python/mojolearn/_verify_api_estimators.py",)
 #: The harness every column runs: a change here invalidates the table rows of every lane (their
 #: lane_admission harness_sha256 no longer matches), so every lane of the column is owed.
 HARNESS_PATHS = ("tools/identity_break.py", "tools/identity_lanes/")
@@ -97,11 +105,15 @@ def diff_paths(root, a, b):
     return sorted(out)
 
 
-def source_equal(root, a, b):
-    """True when commits A and B hold the same source: equal, or differing only in record outputs."""
+def source_equal(root, a, b, admission=False):
+    """True when commits A and B hold the same source: equal, or differing only in record outputs. ADMISSION (B is
+    the identity admission of the freeze A): the listed VERIFY_FIXTURES may differ too."""
     if a == b:
         return True
-    return not source_paths(diff_paths(root, a, b))
+    rest = source_paths(diff_paths(root, a, b))
+    if admission:
+        rest = [p for p in rest if p not in VERIFY_FIXTURES]
+    return not rest
 
 
 def is_placeholder(ent):
