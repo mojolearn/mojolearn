@@ -36,6 +36,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
 from chem.graph import elem_slot
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from neuralops.no_body import NO_ACT_RELU, NO_ACT_TANH
 from neuralops.no_plan import (
     NoProgram, NoGraphIds, NoMolIds, NoMpnnShape, NO_MPNN_PARAMS, NO_NONE, NO_LOOPS_KEEP, NO_LOOPS_REMAINING,
@@ -56,6 +58,52 @@ comptime _MAX_WORDS = 1 << 30
 #: The longest channel dot a step folds (its words stay well inside the fold's 2**31 leaves; a bound on input
 #: sizes, not on a board).
 comptime _MAX_CHANNELS = 1 << 20
+
+# audit-e-neural (2026-12-02): the admission's walks over the caller's int32 words (edge indices, atoms, bonds,
+# molecule ranges) were serial host loops over elements; they are split across the host's cores here. Each task
+# walks its own contiguous range in order and keeps its first refused word; the smallest refused index wins, so a
+# refusal names the same word, with the same message, as the serial walk did.
+comptime _CHECK_RANGE = 0  # every word in [lo, hi)
+comptime _CHECK_ELEMENT = 1  # every word an atomic number the atom features name (chem/graph.mojo elem_slot)
+comptime _CHECK_RISING = 2  # word k + 1 >= word k (the caller's array holds count + 1 words)
+
+
+def _first_refused(addr: Int, count: Int, check: Int, lo: Int, hi: Int) -> Int:
+    """The smallest k < count whose int32 word at `addr` the admission `check` refuses, or -1 (note above)."""
+    if count <= 0:
+        return -1
+    var tasks = host_predict_task_count_work(count, count)
+    var chunk = host_predict_chunk(count, tasks)
+    var first = List[Int](length=tasks, fill=-1)
+    var fa = Int(first.unsafe_ptr())
+
+    def _walk(t: Int) {imm addr, imm count, imm check, imm lo, imm hi, imm chunk, imm fa}:
+        var ip = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)
+        var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=fa)
+        var b = t * chunk
+        var e = min(b + chunk, count)
+        for k in range(b, e):  # the task's words, in order
+            var v = Int(ip[k])
+            var bad = False
+            if check == _CHECK_RANGE:
+                bad = v < lo or v >= hi
+            elif check == _CHECK_ELEMENT:
+                bad = elem_slot(v) < 0
+            else:
+                bad = Int(ip[k + 1]) < v
+            if bad:
+                dst[t] = k
+                return
+
+    host_parallelize(_walk, tasks)
+    var found = -1
+    for t in range(tasks):  # small-loop(the tasks, at most the host's cores): the first refused word
+        if first[t] >= 0:
+            found = first[t]
+            break
+    _ = first^  # written through `fa` by the tasks: named again so it outlives them
+    return found
+
 
 comptime NOP_GCN = 1
 comptime NOP_GCN_BACKWARD = 2
@@ -385,11 +433,12 @@ def _graph(edge_index: PythonObject, n: Int, fname: String, context: PythonObjec
     _ = py_call(py_attr(job.keeps, "append"), view.keep)
     var addr = view.addr if e > 0 else Int(job.pad.unsafe_ptr())
     var ip = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)
-    for k in range(2 * e):  # admission: every index checked once
+    # admission: every index checked once, split across the host's cores (_first_refused)
+    var k = _first_refused(addr, 2 * e, _CHECK_RANGE, 0, n)
+    if k >= 0:
         var v = Int(ip[k])
-        if v < 0 or v >= n:
-            raise Error("ValueError: " + _where(fname) + "edge " + String(k % e) + " names node " + String(v)
-                        + "; the graph has " + String(n) + " nodes")
+        raise Error("ValueError: " + _where(fname) + "edge " + String(k % e) + " names node " + String(v)
+                    + "; the graph has " + String(n) + " nodes")
     var ei = p.ints(2 * e, addr)
     var w_in = NO_NONE
     if edge_weight is not None:
@@ -723,21 +772,21 @@ def _mpnn(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
     # admission: the record's integers checked once (RUN trusts them)
     var app = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ap.addr)
     _need(Int(app[0]) == 0 and Int(app[m]) == a, fname, "atom_ptr must run from 0 to the atom count")
-    for i in range(m):  # admission: the molecules' atom ranges
-        _need(Int(app[i + 1]) >= Int(app[i]), fname, "atom_ptr must not decrease (molecule " + String(i) + ")")
+    # admission: the molecules' atom ranges, every element, every bond, split across the host's cores
+    var bad_mol = _first_refused(ap.addr, m, _CHECK_RISING, 0, 0)
+    if bad_mol >= 0:
+        _need(False, fname, "atom_ptr must not decrease (molecule " + String(bad_mol) + ")")
     var zp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=z.addr)
-    for i in range(a):  # admission: every element is one the features name
-        if elem_slot(Int(zp[i])) < 0:
-            raise Error("ValueError: " + _where(fname) + "atom " + String(i) + " has atomic number "
-                        + String(Int(zp[i])) + ", which the atom features do not name")
+    var bad_atom = _first_refused(z.addr, a, _CHECK_ELEMENT, 0, 0)
+    if bad_atom >= 0:
+        raise Error("ValueError: " + _where(fname) + "atom " + String(bad_atom) + " has atomic number "
+                    + String(Int(zp[bad_atom])) + ", which the atom features do not name")
     if nb > 0:
-        var bpp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=begin.addr)
-        var epp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ends.addr)
-        for i in range(nb):  # admission: every bond joins two atoms of the batch
-            var u = Int(bpp[i])
-            var v = Int(epp[i])
-            _need(u >= 0 and u < a and v >= 0 and v < a, fname, "bond " + String(i) + " names an atom outside "
-                  + "the batch")
+        var bad_u = _first_refused(begin.addr, nb, _CHECK_RANGE, 0, a)
+        var bad_v = _first_refused(ends.addr, nb, _CHECK_RANGE, 0, a)
+        var bad_bond = bad_u if bad_v < 0 or (bad_u >= 0 and bad_u < bad_v) else bad_v
+        if bad_bond >= 0:
+            _need(False, fname, "bond " + String(bad_bond) + " names an atom outside the batch")
     if py_type(params) is not py_type(Python.dict()):
         raise Error("TypeError: " + _where(fname) + "params must be a dict of the network's arrays (its "
                     + "state_dict names: lin0.weight, ...)")

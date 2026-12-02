@@ -136,19 +136,21 @@ def no_run_device(p: NoProgram) raises:
             var qd = _q(ib[dummy_i])
             _launch(ctx, NO_ZERO, z, z, z, z, z, qd, qd, qd, qd, zero_n, Float32(0), Float32(0), p.f_len[b])
     var hold = List[DeviceBuffer[DType.float32]]()
+    # audit-e-neural: the step's slot and size lists made once a run and refilled a step (they were three heap
+    # lists a step)
+    var ids = List[Int](length=5, fill=0)
+    var iq = List[Int](length=4, fill=0)
+    var n = List[Int](length=8, fill=0)
     for s in range(p.step_count()):  # driver-loop: over the program's steps (step s + 1 reads step s)
         var op = p.step_word(s, 0)
-        var ids = List[Int]()
         for k in range(5):  # driver-loop: over the step's buffer slots
             var b = p.step_word(s, 1 + k)
-            ids.append(b if b >= 0 else dummy_f)
-        var iq = List[Int]()
+            ids[k] = b if b >= 0 else dummy_f
         for k in range(4):  # driver-loop: over the step's int buffer slots
             var b = p.step_word(s, 6 + k)
-            iq.append(b if b >= 0 else dummy_i)
-        var n = List[Int]()
+            iq[k] = b if b >= 0 else dummy_i
         for k in range(8):  # driver-loop: over the step's size words
-            n.append(p.step_word(s, 10 + k))
+            n[k] = p.step_word(s, 10 + k)
         # each pointer from its own buffer, one statement each (never a conditional expression between two device
         # pointers: it reads zeros on Metal, pde/device/pde_device.mojo)
         var f0 = _p(fb[ids[0]])

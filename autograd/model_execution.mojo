@@ -292,10 +292,11 @@ def _step_setup_take(token: Int, prog: List[Int], ip: List[Int], fp: List[Float6
     shared_slot_lock(lock)
     for i in range(len(s[].addr)):  # small-loop(_STEP_SETUP_SLOTS kept step setups): a token lookup, no data
         var e = _StepSetupPtr(unsafe_from_address=s[].addr[i])
-        if e[].layout == layout and e[].token == token:
-            if e[].pins == 0 and _step_setup_same(e, prog, ip, fp):
-                e[].pins = 1
-                found = s[].addr[i]
+        # audit-e-neural: a pinned or stale entry of the token is passed over, not the end of the search (a stale
+        # first entry had made every later call of the session re-parse and allocate a new entry)
+        if e[].layout == layout and e[].token == token and e[].pins == 0 and _step_setup_same(e, prog, ip, fp):
+            e[].pins = 1
+            found = s[].addr[i]
             break
     shared_slot_unlock(lock)
     return found
@@ -552,9 +553,10 @@ def model_step_native[E: Exec](
         _ = model_step_state(ex, e[].setup.spec, e[].setup.cfg, sources[0], sources[1], ip[0],
                              model_fptr(addrs[2], "params"), model_fptr(addrs[4], "m"), model_fptr(addrs[5], "v"),
                              state, ip[14] != 0, lengths, target_lengths, state3, part, step_loss, step_grads, session)
-    except e:
+    except err:
+        # audit-e-neural: the error's name is not `e` (the entry pointer above is `e` in this scope)
         _step_setup_release(at, kept)
-        raise e
+        raise err
     _step_setup_release(at, kept)
     return Int(state[FS_STEP])
 
