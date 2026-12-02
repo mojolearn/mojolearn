@@ -8,7 +8,7 @@ NOT COMPILED.
 """
 
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+from checks.mode_policy import FAST_BUILD
 
 #: The two tiled search kernels (`node_feature_range_tiled_kernel`, `node_feature_score_reg_tiled_kernel`) over a
 #: row-major X, which Apple (both modes) and IDENTICAL NVIDIA/AMD (`IDN_ET_TILED_SEARCH`) take and `fast`
@@ -20,6 +20,6 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 #: (Not the deleted `MOJOLEARN_ET_RANGE_TILED` / `MOJOLEARN_ET_SCORE_TILED` force knobs, which were removed
 #: unmeasured on 2026-11-15 and stay refused; this is the pair together, the `fast` default.)
 comptime FAST_ET_TILED_SEARCH = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
+    FAST_BUILD
     and not TARGET_HAS_APPLE_GPU
 )

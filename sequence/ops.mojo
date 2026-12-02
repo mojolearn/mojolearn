@@ -43,6 +43,10 @@ from core.row_cells import softmax_row_from_max_f32
 # (Sweep 2026-11-15: NN42_INPUT_BIAS_FUSED = False removed; autograd/rules_recurrent.mojo keeps the bias in GX.)
 
 from core.f32_pointer import FP
+# THE fast dispatch (lane fast-neural, 2026-12-02): where the build does not promise identical bits,
+# gemm_dot, sigm and tanh_ return their sequence/ops_fast.mojo bodies; the identical bodies below are unchanged.
+from checks.mode_policy import FAST_BUILD
+from sequence.ops_fast import gemm_dot_fast, sigmoid_fast, tanh_fast
 
 #: lane/apple-fast-tier (2026-10-02). Under FAST `identical_mul_add` is the
 #: unfused `a * b + c` (two roundings, two instructions); the board's theta
@@ -474,11 +478,15 @@ def sumsq_fold(p: FP, start: Int, n: Int, stride: Int) -> Float32:
 
 @always_inline
 def sigm(x: Float32) -> Float32:
+    comptime if FAST_BUILD:
+        return sigmoid_fast(x)
     return ftz(identical_sigmoid(x))
 
 
 @always_inline
 def tanh_(x: Float32) -> Float32:
+    comptime if FAST_BUILD:
+        return tanh_fast(x)
     return ftz(identical_tanh(x))
 
 
@@ -491,6 +499,8 @@ def gemm_dot(
     k ascending, one fused multiply-add per term. `op_gemm` and the fused
     recurrent steps (`op_cell_fwd_h`, `op_cell_bwd_h`) all fold through it, so
     one seam (5500) holds every GEMM of the lane."""
+    comptime if FAST_BUILD:
+        return gemm_dot_fast(pa, abase, sak, pb, bbase, sbk, K, acc0)
     var acc = acc0
     comptime if SEQUENCE_HOST_SABOTAGE:
         var k = K - 1
