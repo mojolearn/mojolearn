@@ -8,6 +8,13 @@ NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED �
 # TOMBSTONE: MOJOLEARN_TREES_T16 (slower) deleted 2026-10-07 by 359df2d05; code recoverable at 359df2d05^.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T16.patch; record in docs/TOMBSTONES.md.
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+# lane fast-trees (2026-12-02): the `fast` NVIDIA/AMD default of three switches below
+# (dispatch into gbdt/fast_pass_switches.mojo; False in every identical build, so identical values are unchanged)
+from gbdt.fast_pass_switches import (
+    FAST_ORD_STD_GRIDFOLD,
+    FAST_ORD_SKIP_UNSEARCHED_PERM,
+    FAST_ORD_CAT_PLANES,
+)
 
 # T16 (resident Lossguide frontier, = I17) removed 2026-10-07: lost on NVIDIA and AMD.
 
@@ -155,7 +162,10 @@ comptime T22 = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # The old opt-in define is refused in core/six_lane_experiment_guards.mojo.
 # TOMBSTONE: MOJOLEARN_TREES_ORD_STD_GRIDFOLD_OFF (DELETE-OLD-PATH, rule e, EXP:1637 PROMOTED: the full-grid fold above is the measured default) deleted 2026-11-15 by lane/expdel2-45-trees; code recoverable at 56ec6a17df.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_ORD_STD_GRIDFOLD_OFF.patch
-comptime ORD_STD_GRIDFOLD = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+comptime ORD_STD_GRIDFOLD = (
+    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    or FAST_ORD_STD_GRIDFOLD  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
+)
 
 # NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED.
 # LG_LEVEL_ROUNDS (gbdt-lossguide): when the leaf budget cannot bind
@@ -201,7 +211,10 @@ comptime ORD_STD_GRIDFOLD = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # host column (`gbdt_oracle_ordered`) is untouched.
 # TOMBSTONE: MOJOLEARN_ORD_SKIP_UNSEARCHED_PERM_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-45-trees; code recoverable at b54053d9c0.
 # Restore: git apply experiments/removed/MOJOLEARN_ORD_SKIP_UNSEARCHED_PERM_OFF.patch
-comptime ORD_SKIP_UNSEARCHED_PERM = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+comptime ORD_SKIP_UNSEARCHED_PERM = (
+    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    or FAST_ORD_SKIP_UNSEARCHED_PERM  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
+)
 
 # C IDN_ORD_CAT_PLANES (always on under IDENTICAL, launch removal).
 # Each learn permutation's F fold cursors live in ONE buffer at the
@@ -219,7 +232,10 @@ comptime ORD_SKIP_UNSEARCHED_PERM = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # operands; the fold bins are the same integers). Host column untouched.
 # TOMBSTONE: MOJOLEARN_IDN_ORD_CAT_PLANES_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-45-trees; code recoverable at c435213440.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ORD_CAT_PLANES_OFF.patch
-comptime IDN_ORD_CAT_PLANES = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+comptime IDN_ORD_CAT_PLANES = (
+    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    or FAST_ORD_CAT_PLANES  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
+)
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (DELETE-OLD-PATH, rule e, EXP:2438; non-owner fold to False) deleted 2026-11-15 by lane/expdel2-45-trees; code recoverable at 882d15f175.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-45-trees.patch; record in docs/TOMBSTONES.md.
 
