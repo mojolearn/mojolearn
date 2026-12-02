@@ -21,12 +21,9 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            `identical_mul_add` with no flush inside, the
                            halving tree of `pinned_block_sum`, the total
                            flushed and stored.
-  `host_equilibration_scale`
-                           `ols_equilibration_scale`, `glm/impl/linalg/
-                           detail/lstsq.mojo` (DEVIATION 2620): integer
-                           arithmetic on the bits, copied.
-  `host_pinv_threshold`    `ols_pinv_threshold` (DEVIATION 2621):
-                           `Float32(Float64(n) * eps32 * Float64(max_abs))`.
+  `ols_equilibration_scale`, `ols_pinv_threshold`
+                           glm/impl/ols_cells.mojo, the device's own bodies
+                           (DEVIATIONS 2620, 2621; lane one-body).
   `host_lstsq_eig`         `lstsq_eig_traced`, `lstsq.mojo:269`, in its
                            order: `gemm_tn` (the split-K Gram), `xty`, the
                            diagonal, the equilibration scales, `G <- S G S`
@@ -91,6 +88,7 @@ The restatement is a prediction until measured. The CPU identity gate
 ols,ridge --require-columns 4`) is the measurement.
 """
 from std.memory import bitcast
+from glm.impl.ols_cells import ols_equilibration_scale, ols_pinv_threshold
 
 from checks.numerics import ftz, identical_mul_add, identical_mul_add_simd, identical_sqrt
 from core.classical_host_predict import host_gemm_nt
@@ -109,8 +107,6 @@ from decomposition.host.pca_oracle import (
 )
 
 
-#: `OLS_PINV_EPS32`, `numpy.finfo(numpy.float32).eps`, 2^-23 exactly.
-comptime OLS_PINV_EPS32 = Float64(1.1920928955078125e-07)
 
 #: `RIDGE_SMALL_THRESH` (`ridge.mojo:63`) and the `1e-10` of
 #: `matrix_vector_binary_div_skip_zero_kernel`, one literal each there.
@@ -171,32 +167,6 @@ def host_xty_launch(
     return host_xty(x, y, n_rows, n_cols)
 
 
-def host_equilibration_scale(diag: Float32) -> Float32:
-    """`ols_equilibration_scale`, DEVIATION 2620, copied."""
-    var bits = bitcast[DType.uint32](diag)
-    var field = Int((bits >> 23) & UInt32(0xFF))
-    var frac = bits & UInt32(0x7FFFFF)
-    if (bits >> 31) != UInt32(0) or field == 255:
-        return Float32(1.0)
-    if field == 0 and frac == UInt32(0):
-        return Float32(1.0)
-    var e = field - 127
-    if field == 0:
-        var width = 0
-        var f = frac
-        while f != UInt32(0):
-            f = f >> 1
-            width += 1
-        e = (width - 1) - 149
-    var k = (e + 1) // 2 if e >= 0 else -((-e) // 2)
-    return bitcast[DType.float32](UInt32(127 - k) << 23)
-
-
-def host_pinv_threshold(max_abs_eig: Float32, n: Int) -> Float32:
-    """`ols_pinv_threshold`, DEVIATION 2621."""
-    return Float32(Float64(n) * OLS_PINV_EPS32 * Float64(max_abs_eig))
-
-
 def _diagonal(a: List[Float32], n: Int) -> List[Float32]:
     """`diagonal_to_vector_kernel`: a copy, no arithmetic."""
     var out = List[Float32](length=n, fill=Float32(0.0))
@@ -219,7 +189,7 @@ def host_lstsq_eig(
     var diag0 = _diagonal(cov, n_cols)
     var scale = List[Float32](length=n_cols, fill=Float32(0.0))
     for i in range(n_cols):
-        scale[i] = host_equilibration_scale(diag0[i])
+        scale[i] = ols_equilibration_scale(diag0[i])
     var cells = n_cols * n_cols
     for idx in range(cells):
         cov[idx] = ftz(cov[idx] * scale[idx // n_cols])
@@ -253,7 +223,7 @@ def host_lstsq_eig(
         var mag = abs(s_vec[i])
         if mag > max_abs:
             max_abs = mag
-    var thresh = host_pinv_threshold(max_abs, n_cols)
+    var thresh = ols_pinv_threshold(max_abs, n_cols)
 
     # QS <- Q invS, with DivideByNonZero.
     var qs = List[Float32](length=cells, fill=Float32(0.0))
@@ -310,7 +280,7 @@ def host_lstsq_min_norm(
     var diag0 = _diagonal(gram, n_rows)
     var scale = List[Float32](length=n_rows, fill=Float32(0.0))
     for i in range(n_rows):
-        scale[i] = host_equilibration_scale(diag0[i])
+        scale[i] = ols_equilibration_scale(diag0[i])
     var cells = n_rows * n_rows
     for idx in range(cells):
         gram[idx] = ftz(gram[idx] * scale[idx // n_rows])
@@ -345,7 +315,7 @@ def host_lstsq_min_norm(
         var mag = abs(s_vec[i])
         if mag > max_abs:
             max_abs = mag
-    var thresh = host_pinv_threshold(max_abs, n_rows)
+    var thresh = ols_pinv_threshold(max_abs, n_rows)
 
     # STEP 3. QS <- Q invS, `divide_columns_by_nonzero_kernel`.
     var qs = List[Float32](length=cells, fill=Float32(0.0))
@@ -429,7 +399,7 @@ def host_svd_eig(
     for i in range(n_cols):
         order[spectrum_rank_desc(skp, n_cols, i)] = i
 
-    # `gather_columns_kernel` and `gather_vector_kernel`: data movement.
+    # the device's two gather kernels (glm/impl/matrix/math.mojo): data movement, no arithmetic.
     var cells = n_cols * n_cols
     var v = List[Float32](length=cells, fill=Float32(0.0))
     var vt = List[Float32](length=cells, fill=Float32(0.0))
