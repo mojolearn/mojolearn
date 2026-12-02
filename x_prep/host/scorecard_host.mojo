@@ -23,6 +23,7 @@ from x_prep.scorecard import (
     sc_apply_unit, sc_score_unit, sc_points_scale_unit, sc_points_unit, sc_psi_unit, sc_ks_unit, sc_logit_entries,
     sc_logit_chunks, sc_logit_row_unit, sc_logit_part_unit, sc_logit_fold_unit, sc_logit_solve_unit, SC_LOGIT_ROW,
     SC_KS_OI, SC_KS_EXACT, sc_ks_exact_live, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
+    sc_iv_count_unit, sc_iv_rank_unit,
 )
 
 

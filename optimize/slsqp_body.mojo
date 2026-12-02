@@ -230,14 +230,14 @@ def opt_slsqp(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb
             continue
         var t = Float32(1)
         var ok = False
-        var fn = f
+        var f_trial = f
         for _ in range(max(maxls, 1)):  # native data loop (the pinned backtracking trials)
             for j in range(n):  # native data loop (the trial point)
                 xn[j] = _nd_add(x[j], _nd_mul(t, d[j]))
-            fn = opt_objective(kind, xn, n, A, b, m, alpha, gn, True, tmp)
+            f_trial = opt_objective(kind, xn, n, A, b, m, alpha, gn, True, tmp)
             nfev += 1
             _values(C, rb, xn, n, rows, cn)
-            var phi = _nd_add(fn, _nd_mul(mu, _viol(cn, rk, rows)))
+            var phi = _nd_add(f_trial, _nd_mul(mu, _viol(cn, rk, rows)))
             if phi <= _nd_add(phi0, _nd_mul(SQP_C1, _nd_mul(t, D))):
                 ok = True
                 break
@@ -256,13 +256,13 @@ def opt_slsqp(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb
             y[j] = _nd_sub(gn[j], g[j])
         if opt_dot(s, y, n) > _nd_mul(SQP_PAIR_EPS, opt_dot(y, y, n)):
             _bfgs(H, n, s, y, hy)
-        var df = opt_abs(_nd_sub(f, fn))
+        var df = opt_abs(_nd_sub(f, f_trial))
         for j in range(n):  # native data loop (accept the step)
             x[j] = xn[j]
             g[j] = gn[j]
         for i in range(rows):  # native data loop (the rows' values at the new x)
             c[i] = cn[i]
-        f = fn
+        f = f_trial
         it += 1
         if df < acc and _viol(c, rk, rows) < acc:
             status = MIN_SUCCESS

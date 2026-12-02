@@ -24,9 +24,9 @@ from bindings.seqmc_unpack import (
 from seqmc.words import Words
 from seqmc.hmm import EMIT_CATEGORICAL, EMIT_GAUSSIAN
 from seqmc.hmm_run import (
-    RUN_HMM_FIT, RUN_HMM_POSTERIOR, RUN_HMM_VITERBI, HMM_P_START, HMM_P_TRANS, HMM_P_EMIT, HMM_P_COVARS,
-    HMM_OUT_ITER, HMM_OUT_CONVERGED, HMM_OUT_WORDS,
+    RUN_HMM_FIT, RUN_HMM_POSTERIOR, RUN_HMM_VITERBI, HMM_OUT_ITER, HMM_OUT_CONVERGED, HMM_OUT_WORDS,
 )
+from seqmc.hmm_em import HMM_P_START, HMM_P_TRANS, HMM_P_EMIT, HMM_P_COVARS
 
 #: the `what` words of SEQ_OP_HMM_INFER (python/mojolearn/_seqmc_hmm.py spells the same numbers)
 comptime HMM_SCORE = 0

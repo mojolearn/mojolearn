@@ -69,7 +69,7 @@ def aj_read(times: F64P, cif: F64P, count: Int, xs: F64P, n_x: Int, dst: F64P) r
     survx_reads_host(w.address(), w.count())
 
 
-def aft_predict(kind: Int, read: Int, q: Float64, x: F64P, m: Int, p: Int, params: F64P, log_scale: Float64,
+def aft_predict(kind: Int, read_kind: Int, q: Float64, x: F64P, m: Int, p: Int, params: F64P, log_scale: Float64,
                 times: F64P, nt: Int, dst: F64P) raises:
     """The AFT read request (survx/reads.mojo READ_AFT) on the host column, with the door's percentile eps."""
     var w = ReadWords(READ_AFT)
@@ -77,8 +77,8 @@ def aft_predict(kind: Int, read: Int, q: Float64, x: F64P, m: Int, p: Int, param
     w.set(R_P, p)
     w.set(R_NT, nt)
     w.set(R_KIND, kind)
-    w.set(R_READ, read)
-    w.set_word(R_EPS, aft_quantile_eps(kind, q) if read == AFT_PERCENTILE else 0.0)
+    w.set(R_READ, read_kind)
+    w.set_word(R_EPS, aft_quantile_eps(kind, q) if read_kind == AFT_PERCENTILE else 0.0)
     w.set_word(R_LOGS, log_scale)
     w.set(R_X, Int(x))
     w.set(R_PARAMS, Int(params))

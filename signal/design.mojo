@@ -26,7 +26,7 @@ PINNED DECISIONS (the family's hazard rows; every tie has one stated rule):
   * the Kaiser I0 series stops on a pinned word (core/d64_math.mojo `dbessel_i0`).
 """
 from core.d64_words import dw, dv
-from signal.sig_math import C64, m64, pow64
+from signal.sig_math import C64, m64, pow64, PI64
 from signal.windows import WinSpec, WIN_EXPONENTIAL
 from signal.design_words import (
     DW, FT_BUTTER as _FT_BUTTER, FT_CHEBY1 as _FT_CHEBY1, FT_CHEBY2 as _FT_CHEBY2, BT_LOWPASS as _BT_LOWPASS,

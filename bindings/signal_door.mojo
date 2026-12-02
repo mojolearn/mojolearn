@@ -1585,7 +1585,7 @@ def _wave_mode(value: PythonObject, fname: String) raises -> Int:
     raise Error("ValueError: Unknown mode name '" + s + "'.")
 
 
-def _wave_job(route: _Route, f: WaveletFilters, dec: Bool) -> SigJob:
+def _wave_job(route: _Route, f: WaveletFilters, dec: Bool) raises -> SigJob:
     """A wavelet job: the filters (float32) in its tables, no program yet."""
     var job = SigJob()
     job.run_here = route.here

@@ -66,9 +66,9 @@ def _l2_cost(s1: DP, s2: DP, d: Int, t: Int, e: Int) -> D64:
 
 
 @always_inline
-def pelt_body(x: DP, n: Int, d: Int, min_size: Int, jump: Int, pen: D64, out: IP, iw: IP, fw: DP):
+def pelt_body(x: DP, n: Int, d: Int, min_size: Int, jump: Int, pen: D64, dst: IP, iw: IP, fw: DP):
     """ruptures' Pelt(model="l2", min_size, jump).fit(x).predict(pen) over one (n, d) float64 series: writes
-    [count, breakpoints (ascending, the last n)] as Int64 words at `out` (n + 1 words), or count
+    [count, breakpoints (ascending, the last n)] as Int64 words at `dst` (n + 1 words), or count
     PELT_NO_SEGMENTATION. `iw` (pelt_int_words) and `fw` (pelt_d64_words) are this series' workspace."""
     var known = iw
     var back = iw + (n + 2)
@@ -134,18 +134,18 @@ def pelt_body(x: DP, n: Int, d: Int, min_size: Int, jump: Int, pen: D64, out: IP
                 adm[na] = cand[ci]
                 na += 1
     if known[n] == Int64(0):
-        out[0] = Int64(PELT_NO_SEGMENTATION)
+        dst[0] = Int64(PELT_NO_SEGMENTATION)
         return
     var count = 0
     var at = n
     while at > 0:  # back along the optimal partition: its length
         count += 1
         at = Int(back[at])
-    out[0] = Int64(count)
+    dst[0] = Int64(count)
     at = n
     var i = count
     while i > 0:  # the breakpoints, written ascending
-        out[i] = Int64(at)
+        dst[i] = Int64(at)
         at = Int(back[at])
         i -= 1
 
@@ -155,10 +155,10 @@ def pelt_run(x_addr: Int, n: Int, d: Int, min_size: Int, jump: Int, pen: Float64
     var iw = List[Int64](length=pelt_int_words(n), fill=Int64(0))
     var fw = List[UInt64](length=pelt_d64_words(n, d), fill=UInt64(0))
     var x = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=x_addr).unsafe_origin_cast[MutAnyOrigin]()
-    var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=out_addr).unsafe_origin_cast[MutAnyOrigin]()
+    var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=out_addr).unsafe_origin_cast[MutAnyOrigin]()
     var ip = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(iw.unsafe_ptr()))
     var fp = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(fw.unsafe_ptr()))
-    pelt_body(x, n, d, min_size, jump, dw(pen), out, ip.unsafe_origin_cast[MutAnyOrigin](),
+    pelt_body(x, n, d, min_size, jump, dw(pen), dst, ip.unsafe_origin_cast[MutAnyOrigin](),
               fp.unsafe_origin_cast[MutAnyOrigin]())
     _ = len(iw)
     _ = len(fw)
@@ -167,8 +167,8 @@ def pelt_run(x_addr: Int, n: Int, d: Int, min_size: Int, jump: Int, pen: Float64
 
 def pelt_check(out_addr: Int) raises:
     """The refusal of a series with no segmentation (the count word), for either column."""
-    var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=out_addr)
-    if out[0] == Int64(PELT_NO_SEGMENTATION):
+    var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=out_addr)
+    if dst[0] == Int64(PELT_NO_SEGMENTATION):
         raise Error("ValueError: mojolearn.signal.Pelt: no segmentation satisfies min_size and jump")
 
 

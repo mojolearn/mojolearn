@@ -178,7 +178,7 @@ def conf_seed(random_state: PythonObject, who: String) raises -> UInt64:
     # The low 63 bits of the seed: os.urandom's draw is masked to them; a caller's int must fit (scikit-learn takes
     # seeds up to 2**32 - 1).
     if random_state is None:
-        state = py_call(b.int.__and__, state, PythonObject(0x7FFFFFFFFFFFFFFF))
+        state = state & PythonObject(0x7FFFFFFFFFFFFFFF)
     var s = Int(py=state)
     if s < 0:
         raise Error("ValueError: " + who + ": random_state must be None or a non-negative int")

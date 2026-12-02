@@ -24,6 +24,19 @@ from checks.numerics import (
 from checks.mode_policy import ROW_FLUSH_OFF
 
 comptime FP = MutPointer[Float32, MutAnyOrigin]
+
+
+@always_inline
+def strided_v[N: Int](p: FP, stride: Int) -> SIMD[DType.float32, N]:
+    """N float32 words `stride` apart, as one vector: lane k = p[k * stride]. The same loads as the pointer's
+    `strided_load` (the same bits), built lane by lane: the standard library's strided_load lowers to
+    llvm.masked.gather with a runtime alignment, which the unoptimised (-O0) lowering refuses."""
+    var v = SIMD[DType.float32, N](0)
+    comptime for k in range(N):
+        v[k] = p[k * stride]
+    return v
+
+
 # The CPU gate's negative control: a host build with this define folds every
 # dot product in DESCENDING order, so each lane's CPU hash must move.
 comptime X_LINEAR_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
@@ -360,7 +373,7 @@ def row_dots(x: FP, lo: Int, hi: Int, d: Int, w: FP, woff: Int, dst: FP):
             var base = x + i * d
             for jj in range(d):
                 var j = d - 1 - jj if X_LINEAR_HOST_SABOTAGE else jj
-                var xv = (base + j).unsafe_strided_load[width=8](d)
+                var xv = strided_v[8](base + j, d)
                 acc = fmadv[8](xv, SIMD[DType.float32, 8](ld(w, woff + j)), acc)
             dst.unsafe_store[width=8](i, acc)
             i += 8

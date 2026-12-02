@@ -417,7 +417,7 @@ comptime _DP = MutPointer[UInt64, MutAnyOrigin]
 comptime _IP = MutPointer[Int64, MutAnyOrigin]
 
 
-def sig_pelt_kernel(x: _DP, n: Int32, d: Int32, min_size: Int32, jump: Int32, pen: UInt64, out: _IP, iw: _IP,
+def sig_pelt_kernel(x: _DP, n: Int32, d: Int32, min_size: Int32, jump: Int32, pen: UInt64, dst: _IP, iw: _IP,
                     fw: _DP, series: Int32):
     """One series per thread: `pelt_body` (signal/changepoint.mojo) over this series' slice of the workspaces
     (lane cov-nf-a, the GPU-gap round). The public call passes one series."""
@@ -426,7 +426,7 @@ def sig_pelt_kernel(x: _DP, n: Int32, d: Int32, min_size: Int32, jump: Int32, pe
         return
     var nn = Int(n)
     var dd = Int(d)
-    pelt_body(x + s * nn * dd, nn, dd, Int(min_size), Int(jump), pen, out + s * (nn + 1),
+    pelt_body(x + s * nn * dd, nn, dd, Int(min_size), Int(jump), pen, dst + s * (nn + 1),
               iw + s * pelt_int_words(nn), fw + s * pelt_d64_words(nn, dd))
 
 
@@ -469,16 +469,16 @@ def _changepoint_device(ctx: DeviceContext, p: SigProgram) raises:
     var n = p.n
     if p.op == SIG_OP_PELT:
         var x = _up64(ctx, p.x, n * p.nc)
-        var out = ctx.enqueue_create_buffer[DType.int64](n + 1)
+        var dst = ctx.enqueue_create_buffer[DType.int64](n + 1)
         var iw = ctx.enqueue_create_buffer[DType.int64](pelt_int_words(n))
         var fw = ctx.enqueue_create_buffer[DType.uint64](pelt_d64_words(n, p.nc))
         ctx.enqueue_function[sig_pelt_kernel](
-            x.unsafe_ptr(), Int32(n), Int32(p.nc), Int32(p.p0), Int32(p.p1), UInt64(p.w19), out.unsafe_ptr(),
+            x.unsafe_ptr(), Int32(n), Int32(p.nc), Int32(p.p0), Int32(p.p1), UInt64(p.w19), dst.unsafe_ptr(),
             iw.unsafe_ptr(), fw.unsafe_ptr(), Int32(1), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
         )
-        _down_i64(ctx, out, n + 1, p.y)
+        _down_i64(ctx, dst, n + 1, p.y)
         _ = x^
-        _ = out^
+        _ = dst^
         _ = iw^
         _ = fw^
         pelt_check(p.y)

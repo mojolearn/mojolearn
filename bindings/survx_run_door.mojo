@@ -59,7 +59,7 @@ def survx_read_run(image: PythonObject, words: ReadWords) raises:
         raise Error(String(got))
 
 
-def survx_cox_device(device: FunctionDevice) -> PythonObject:
+def survx_cox_device(device: FunctionDevice) raises -> PythonObject:
     """The `device` word a survx fit hands the survival family's Cox door for its Cox steps: the caller's own
     choice, so an explicit "cpu" runs the host column and None / "gpu" the survival GPU image."""
     if device.host_beside:
