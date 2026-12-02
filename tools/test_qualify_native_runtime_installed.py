@@ -648,10 +648,11 @@ class InstalledNativeAudit(unittest.TestCase):
         name = "test_native_owner_qualification.py"
         summary = self.scope_fixture(name, passed=7)
         scope = q.test_scope_summary(summary, [name], "cpu")
-        self.assertEqual((scope["applicable_passed"], scope["not_applicable_count"]), (7, 2))
+        # one declared case since dd70fb250f dropped the seq_tensor_upload/seq_tensor_copy parametrize
+        self.assertEqual((scope["applicable_passed"], scope["not_applicable_count"]), (7, 1))
         self.assertEqual(scope["scopes"][name]["status"], "passed")
         self.assertEqual(q.selected_test_status(0, summary, scope, True), "selected-tests-passed")
-        self.assertEqual(len(summary["cases"]), 9)  # original skip cases are retained
+        self.assertEqual(len(summary["cases"]), 8)  # original skip cases are retained
 
     def test_all_cpu_shutdown_cases_are_na_and_never_a_passing_qualification(self):
         name = "test_sequence_shutdown_native.py"
@@ -684,7 +685,7 @@ class InstalledNativeAudit(unittest.TestCase):
 
     def test_junit_case_identity_distinguishes_a_declared_cpu_skip(self):
         path = self.root / "tests.xml"
-        path.write_text('<testsuites><testsuite><testcase classname="mojolearn.tests.test_native_owner_qualification" name="test_failed_native_sequence_transfer_releases_allocated_handle[seq_tensor_copy]"><skipped message="the CPU binding has no resident tensor pool"/></testcase></testsuite></testsuites>')
+        path.write_text('<testsuites><testsuite><testcase classname="mojolearn.tests.test_native_owner_qualification" name="test_failed_native_sequence_transfer_releases_allocated_handle"><skipped message="the CPU binding has no resident tensor pool"/></testcase></testsuite></testsuites>')
         summary = q.junit_summary(path)
         scope = q.test_scope_summary(summary, ["test_native_owner_qualification.py"], "cpu")
         self.assertEqual(scope["not_applicable_count"], 1)
